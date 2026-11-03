@@ -190,7 +190,8 @@ def turn(label: str, body: dict) -> ChatEnd | None:
         if '"response.output_item.done"' in line and '"reasoning"' in line:
             item = json.loads(line[5:])["item"]
             out(
-                f"  raw reasoning item keys: {sorted(item)} content={str(item.get('content'))[:120]}"
+                f"  raw reasoning item keys: {sorted(item)}",
+                f"content={str(item.get('content'))[:120]}",
             )
         if '"response.completed"' in line:
             out(f"  raw usage: {json.dumps(json.loads(line[5:])['response'].get('usage'))}")
