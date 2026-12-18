@@ -2023,6 +2023,15 @@ models:
       not_object: "the arguments of “{name}” are not a JSON object"
       refused_with: "the provider refused the tool call: {said}"
       refused: "the provider refused the malformed tool call"
+  # `models/cloud_catalog.py` (C2): why a provider's model list is not up to date.
+  cloud_catalog:
+    key_missing: "No key: the list of {provider}'s models is only read with a key."
+    key_refused: "Key refused by {provider} (HTTP {status}): the model list was not read."
+    rate_limited: "{provider} limits calls (HTTP 429): previous list kept."
+    http_error: "{provider} answered HTTP {status}: previous list kept."
+    unreachable: "{provider} unreachable ({cause}): previous list kept."
+    unreadable: "The answer of {provider} is unreadable: previous list kept."
+    host_refused: "Host refused by the network guard ({host}): list not read."
   # `models/servers.py` (AD-5, AD-16): an already-running local server.
   servers:
     unreachable: "Local server unreachable ({url}): {cause}"

@@ -1064,6 +1064,17 @@ class ServerCacheUsedPayload(BaseModel):
     message_text: str
 
 
+class CloudCatalogUpdatedPayload(BaseModel):
+    """C2: a cloud provider's model list was read (or its reading failed). Neither the list nor
+    the key: `count` models of kind text, `fetched_at` of the list the page now holds (None when
+    there is none), `error_text` why it is not up to date (masked), None when it is."""
+
+    provider_id: str
+    fetched_at: str | None
+    count: int = Field(ge=0)
+    error_text: str | None = None
+
+
 class ModelLoadStartedPayload(BaseModel):
     """A model load starts, out of any turn: at launch or on a switch. Its `ts` anchors the
     « Chargement du modèle… » stopwatch."""
@@ -2265,6 +2276,7 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "outbound_response": OutboundResponsePayload,
     "harness_error": HarnessErrorPayload,
     "server_cache_used": ServerCacheUsedPayload,
+    "cloud_catalog_updated": CloudCatalogUpdatedPayload,
     "session_state": SessionStatePayload,
     "architecture_changed": ArchitectureChangedPayload,
     "turn_started": TurnStartedPayload,

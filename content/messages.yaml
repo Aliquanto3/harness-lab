@@ -2055,6 +2055,15 @@ models:
       not_object: "les arguments de « {name} » ne sont pas un objet JSON"
       refused_with: "le fournisseur a refusé l'appel d'outil : {said}"
       refused: "le fournisseur a refusé l'appel d'outil mal formé"
+  # `models/cloud_catalog.py` (C2): why a provider's model list is not up to date.
+  cloud_catalog:
+    key_missing: "Clé absente : la liste des modèles de {provider} ne se lit qu'avec une clé."
+    key_refused: "Clé refusée par {provider} (HTTP {status}) : la liste des modèles n'a pas été lue."
+    rate_limited: "{provider} limite les appels (HTTP 429) : liste précédente gardée."
+    http_error: "{provider} a répondu HTTP {status} : liste précédente gardée."
+    unreachable: "{provider} injoignable ({cause}) : liste précédente gardée."
+    unreadable: "La réponse de {provider} est illisible : liste précédente gardée."
+    host_refused: "Hôte refusé par le garde-fou réseau ({host}) : liste non lue."
   # `models/servers.py` (AD-5, AD-16): an already-running local server.
   servers:
     unreachable: "Serveur local injoignable ({url}) : {cause}"

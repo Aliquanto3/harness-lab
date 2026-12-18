@@ -1049,6 +1049,7 @@ main:
       context_prefill_started: "Cache prefill started"
       context_prefill_ended: "Cache prefill ended"
       server_cache_used: "Local server cache"
+      cloud_catalog_updated: "Cloud model list read"
       mcp_connect_started: "MCP connection started"
       mcp_connect_ended: "MCP connection ended"
       hook_decided: "Hook decision"

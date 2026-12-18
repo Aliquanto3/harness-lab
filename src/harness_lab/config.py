@@ -1152,6 +1152,16 @@ class Config:
         return self._seconds("cloud", "read_timeout_s", default=60.0)
 
     @property
+    def cloud_catalog_ttl_hours(self) -> float:
+        """C2: how long a provider's saved model list stays fresh, `[cloud] catalog_ttl_hours`
+        (24 by default; 0 reads it at every opening). Not a finite number >= 0: the default."""
+        try:
+            hours = float(self.get("cloud", "catalog_ttl_hours", default=24))
+        except (TypeError, ValueError):
+            return 24.0
+        return hours if math.isfinite(hours) and hours >= 0 else 24.0
+
+    @property
     def cloud_markers(self) -> list[str]:
         """AD-4, chat mode: template markers neutralized in every harness text."""
         return [str(m) for m in self.get("cloud", "neutralize_markers", default=[])]
