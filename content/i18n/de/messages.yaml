@@ -231,6 +231,7 @@ session:
       budget_checked: "Budget bestätigt: vor der Freigabe des vorigen Modells geprüft."
       budget_cloud: "Budget bestätigt: Auf diesem Arbeitsplatz ist nichts zu laden (Cloud-Modell)."
       budget_server: "Budget bestätigt: {cost} bereits im Speicher bei {provider}, ohne Ablehnung angerechnet (Budget von {budget})."
+      budget_vram: "Budget bestätigt: etwa {cost} benötigt bei {provider}, im Grafikspeicher geschätzt ({free} frei auf der freiesten Karte), ohne RAM angerechnet (Budget von {budget})."
       budget_file: "Budget bestätigt (vor der Freigabe geprüft): etwa {cost} angefordert, Budget von {budget}."
       engine_cloud: Vorbereitung, ohne Laden (Cloud-Modell)
       engine_server: "Verbindung zu {provider}"
@@ -2135,9 +2136,10 @@ models:
     size_range: "{low} bis {high}"
   # `models/load_registry.py` (AD-8, stories 24 and 26): a load refused by the budget.
   load_registry:
-    refused: "Wechsel abgelehnt: {label} benötigt etwa {cost}; HarnessLab belegt {without} ohne das aktive Modell, bei einem Budget von {budget}.{stays} {advice}"
+    refused: "Wechsel abgelehnt: {label} benötigt etwa {cost}; HarnessLab belegt {without} ohne das aktive Modell, bei einem Budget von {budget}.{stays}{vram} {advice}"
     stays: " {label} bleibt aktiv."
-    window_refused: "Fenster von {window} Tokens abgelehnt: {label} würde etwa {cost} benötigen; HarnessLab belegt {without} ohne das aktive Modell, bei einem Budget von {budget}. {label} bleibt mit {current} Tokens aktiv. {advice}"
+    vram_insufficient: " Freier Grafikspeicher: {free}, nicht genug für das ganze Modell ({cost})."
+    window_refused: "Fenster von {window} Tokens abgelehnt: {label} würde etwa {cost} benötigen; HarnessLab belegt {without} ohne das aktive Modell, bei einem Budget von {budget}. {label} bleibt mit {current} Tokens aktiv.{vram} {advice}"
     component_refused: "Nicht genug Speicher, um {label} zu laden: HarnessLab belegt {without}, es braucht etwa {cost} mehr, über das Budget von {budget} hinaus. {advice}"
     advice:
       model_ram: Wählen Sie ein kleineres Modell, oder schließen Sie Anwendungen und starten Sie HarnessLab dann neu.

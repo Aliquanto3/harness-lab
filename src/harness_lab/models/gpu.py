@@ -121,3 +121,13 @@ def detect_gpus(timeout: float = 1.5) -> list[GpuInfo]:
     worker.start()
     worker.join(timeout)
     return [] if worker.is_alive() else list(found)
+
+
+def free_vram_per_card(timeout: float = 1.5) -> list[int] | None:
+    """B3: the free video memory of each card seen, read again now (a load's or a reload's
+    check, never during a turn), by `detect_gpus` (same bound, never an exception). `None`
+    when no card is seen; a card whose free memory is unreadable is left out."""
+    cards = detect_gpus(timeout)
+    if not cards:
+        return None
+    return [card.free_bytes for card in cards if card.free_bytes is not None]

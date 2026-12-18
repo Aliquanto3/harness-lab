@@ -298,6 +298,19 @@ def _header_dimensions(path: str | None) -> dict[str, int | None]:
     return {name: value for name, value in sizes.items() if value is not None}
 
 
+def _vram_part(value: Any, size: int | None) -> int | None:
+    """B3 (F3): `size_vram` of `/api/ps`, bounded to [0 ; size]; `None` when absent,
+    unreadable or without a size to bound it (all in RAM). Never `_positive`: 0 says all in
+    RAM, not unknown."""
+    if size is None or value is None or isinstance(value, bool):
+        return None
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return min(max(n, 0), size)
+
+
 def _positive(value: Any) -> int | None:
     try:
         n = int(value)
@@ -854,6 +867,9 @@ class ServedModel:
     # the memory it reports there (`resident_size`).
     resident: bool = False
     resident_size: int | None = None
+    # B3 (F3): the part of `resident_size` Ollama holds in video memory (`size_vram` of
+    # `/api/ps`), bounded to [0 ; resident_size]; `None` when absent: all in RAM.
+    resident_vram: int | None = None
     # Lot E (E1): llama-server's whole context (`/props`), whose KV cache it reserved at
     # launch, and one slot's (`-np N` shares the whole between N slots).
     n_ctx: int | None = None
@@ -892,6 +908,13 @@ def _served_by(client: httpx.Client, engine: str, url: str) -> list[ServedModel]
             for m in running
             if isinstance(m, dict)
         }
+        in_vram = {
+            str(m.get("name") or m.get("model")): _vram_part(
+                m.get("size_vram"), _positive(m.get("size"))
+            )
+            for m in running
+            if isinstance(m, dict)
+        }
         served = []
         for model in tags.get("models") or []:
             name = str(model.get("name") or model.get("model") or "")
@@ -908,6 +931,7 @@ def _served_by(client: httpx.Client, engine: str, url: str) -> list[ServedModel]
                     size=_positive(model.get("size")),
                     resident=name in loaded,
                     resident_size=loaded.get(name),
+                    resident_vram=in_vram.get(name),
                     family=_text(details.get("family")),
                     parameter_size=_text(details.get("parameter_size")),
                     quantization=_text(details.get("quantization_level")),
@@ -1019,6 +1043,21 @@ def served_bytes(model: ServedModel, path: str | None, window: int | None = None
     if model.engine == "llama_server" and total is not None:
         return total + SERVER_BUFFERS_BYTES
     return total
+
+
+def served_split(
+    model: ServedModel, path: str | None, window: int | None = None
+) -> tuple[int | None, int]:
+    """B3 (F3): `served_bytes` split into (RAM part, video memory part). An Ollama model in
+    memory: `(size - size_vram, size_vram)` as `/api/ps` reports them; any other (llama-server,
+    whose `/props` does not expose its video memory; a model not loaded yet): all in RAM,
+    `(served_bytes, 0)`."""
+    total = served_bytes(model, path, window)
+    vram = model.resident_vram or 0
+    if model.engine != "ollama" or not model.resident or total is None or vram <= 0:
+        return total, 0
+    vram = min(vram, total)
+    return total - vram, vram
 
 
 def _server_rss(url: str) -> int | None:

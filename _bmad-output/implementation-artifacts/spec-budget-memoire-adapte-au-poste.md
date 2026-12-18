@@ -322,3 +322,30 @@ Règles de l'orchestrateur, qui priment sur T3/T4 (décisions d'Anaël inchangé
 9. **Refus** : le texte RAM actuel, plus, quand une carte est vue, la phrase
    `models.load_registry.vram_insufficient` (« Mémoire vidéo libre : X Mo, pas assez pour
    le modèle entier (Y Mo). »), fr, en, de.
+
+## Story B3 livrée (T3, T4 selon la fiche relue)
+
+- `models/servers.py` : `ServedModel.resident_vram` (`size_vram` de `/api/ps` par `_vram_part` :
+  borné à [0 ; `size`], absent, illisible ou booléen = `None`, tout en RAM) ;
+  `served_split(model, path, window) -> (part RAM, part VRAM)` ; `served_bytes` inchangé (somme).
+- `models/gpu.py` : `free_vram_per_card(timeout=1.5) -> list[int] | None` (relit `detect_gpus` ;
+  `None` sans carte ; une carte sans mémoire libre lisible est omise).
+- `models/load_registry.py` : `VramFit(cost, free)` (`free` = maximum par carte), `vram_fit(cost,
+  fresh=True)` (`None` avec `gpu = "off"` ou sans carte), `check(..., vram=)` et
+  `check_window(..., vram=)` acceptent sans RAM un `VramFit` qui tient, sinon règle RAM ;
+  `_Grant.vram`, `_Grant.estimated_vram`, `granted(slot)`. Refus : `{vram}` ajouté aux gabarits
+  `refused` et `window_refused` (vide sans carte vue : texte inchangé), phrase
+  `models.load_registry.vram_insufficient` ; étape `session.load.steps.budget_vram`
+  (« estimé en mémoire vidéo ») ; fr, en, de.
+- `models/discovery.py` : `ModelCandidate.served_vram_bytes` (exclu du payload, B4 l'affichera).
+- `session/app_session.py` : `_cost` d'un modèle servi résident = part RAM (`_served_vram`, 0 avec
+  `gpu = "off"`) ; `_vram_fit` (Ollama non résident, ou rechargement d'un Ollama) relu avant le
+  verrou ; `_vram_pending` porte l'acceptation jusqu'au `grant` (`cost = 0`, `vram = coût`,
+  `estimated_vram=True`) ; `_window_check` ; l'aperçu des fenêtres (`fresh=False`) lit la valeur
+  du lancement, jamais `nvidia-smi`.
+- Écarts avec la fiche : (a) carte vue mais mémoire libre illisible : refus sans la phrase VRAM
+  (pas de chiffre à donner) ; (b) l'aperçu des fenêtres de l'écran contexte juge la VRAM sur la
+  valeur du lancement pour ne pas lancer `nvidia-smi` à chaque ligne ; le rechargement, lui,
+  relit ; (c) fichier `discovery.py` touché en plus (le candidat porte la part VRAM jusqu'à la
+  session).
+- Reports : B4 (fiche modèle « dont X en mémoire vidéo », champ du catalogue).

@@ -39,6 +39,10 @@ class ModelCandidate(BaseModel):
     ref: str | None = None
     provider: str | None = None
     served_bytes: int | None = None
+    # B3 (F3): the part of `served_bytes` an Ollama model in memory holds in video memory
+    # (`size_vram` of `/api/ps`), 0 otherwise; kept out of the payload until the model's card
+    # shows it (B4).
+    served_vram_bytes: int = Field(default=0, exclude=True)
     # Already in memory when listed (llama-server; an Ollama model in `/api/ps`): counted,
     # never refused by the budget, and never unloaded by HarnessLab (AD-8).
     resident: bool | None = None
@@ -233,9 +237,9 @@ def _server_candidates(
             )
             candidate.context_counted = servers.served_kv(model, candidate.gguf_path) is not None
         # Story 24: an Ollama model not loaded yet counts its KV at the window, as `_cost`.
-        candidate.served_bytes = servers.served_bytes(
-            model, candidate.gguf_path, cfg.context_window
-        )
+        ram, vram = servers.served_split(model, candidate.gguf_path, cfg.context_window)
+        candidate.served_bytes = None if ram is None else ram + vram
+        candidate.served_vram_bytes = vram
         candidate.resident = model.resident
         candidates.append(candidate)
     return candidates

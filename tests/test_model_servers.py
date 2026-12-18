@@ -21,6 +21,7 @@ from gguf_writer import make_sparse, write_gguf
 from starlette.testclient import TestClient
 
 from harness_lab import config
+from harness_lab.messages import render
 from harness_lab.models import discovery, servers
 from harness_lab.models.capabilities import capabilities_for
 from harness_lab.models.engine import CancelToken, EngineMetadata, LlamaCppEngine, VocabTokenizer
@@ -147,6 +148,8 @@ class FakeServer:
             thinking,
             ps_size,
         )
+        # B3: `size_vram` of `/api/ps` for the model (any JSON value), left out when `None`.
+        self.ps_vram: object = None
         self.bodies: list[tuple[str, dict]] = []  # (path, JSON body) of every POST
         self.completions = 0
         self.down = False  # the server stopped: every request refused
@@ -234,6 +237,8 @@ class FakeServer:
             return httpx.Response(200, json={"models": [model]})
         if path == "/api/ps":
             models = [{"name": OLLAMA_NAME, "size": self.ps_size}] if self.ps_size else []
+            if models and self.ps_vram is not None:
+                models[0]["size_vram"] = self.ps_vram
             models += [{"name": "autre:latest", "size": GIB}]  # another client's model
             return httpx.Response(200, json={"models": models})
         if path == "/api/generate":
@@ -2051,3 +2056,262 @@ def test_ollama_not_resident_blob_unreadable_costs_the_diagnostic_figure(fake):
 
     assert candidate.served_bytes == 2 * GIB  # the diagnostic's fallback: Ollama's size
     assert session._cost(ModelChoice.served(candidate)) == 2 * GIB + 256 * MIB
+
+
+# ---------- B3: RAM / video memory split of a served model ----------
+
+GB = 10**9
+
+
+def _cards(monkeypatch, *free: int | None) -> list[float]:
+    """B3: the cards `detect_gpus` sees now (their free video memory), and each call's time."""
+    from harness_lab.models import gpu
+
+    calls: list[float] = []
+
+    def detect(timeout: float = 1.5) -> list:
+        calls.append(timeout)
+        return [gpu.GpuInfo(f"GPU {i}", 12 * GIB, f, "nvidia-smi") for i, f in enumerate(free)]
+
+    monkeypatch.setattr(gpu, "detect_gpus", detect)
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("size_vram", "resident_vram", "split"),
+    [
+        (int(4.9 * GB), int(4.9 * GB), (int(0.5 * GB), int(4.9 * GB))),  # CA3
+        (None, None, (int(5.4 * GB), 0)),  # absent: all in RAM
+        (0, 0, (int(5.4 * GB), 0)),  # 0 says all in RAM, never « unknown »
+        (6 * GB, int(5.4 * GB), (0, int(5.4 * GB))),  # above `size`: bounded to it
+        (-5, 0, (int(5.4 * GB), 0)),  # below 0: bounded to 0
+        ("beaucoup", None, (int(5.4 * GB), 0)),  # unreadable: all in RAM
+        (True, None, (int(5.4 * GB), 0)),  # a boolean is no size
+    ],
+)
+def test_served_split_reads_size_vram_bounded(fake, size_vram, resident_vram, split):
+    fake.ps_size, fake.ps_vram = int(5.4 * GB), size_vram
+
+    model = {m.engine: m for m in servers.list_served(config.load_config())}["ollama"]
+
+    assert model.resident and model.resident_size == int(5.4 * GB)
+    assert model.resident_vram == resident_vram
+    assert servers.served_split(model, None) == split
+    assert servers.served_bytes(model, None) == int(5.4 * GB)  # the sum, unchanged
+
+
+def test_served_split_of_llama_server_and_of_a_model_not_loaded(fake):
+    """llama-server's `/props` does not tell its video memory; an Ollama model not loaded
+    yet has no split: all in RAM, `(served_bytes, 0)`."""
+    by_engine = {m.engine: m for m in servers.list_served(config.load_config())}
+    ollama, llama = by_engine["ollama"], by_engine["llama_server"]
+    assert not ollama.resident and ollama.resident_vram is None
+    assert servers.served_split(ollama, None) == (GIB, 0)  # the size `/api/tags` reports
+    llama.resident_vram = GIB  # never read for llama-server
+    assert servers.served_split(llama, None) == (servers.served_bytes(llama, None), 0)
+
+
+def test_discovery_keeps_the_video_memory_part_apart(fake, monkeypatch, tmp_path):
+    root = tmp_path / "ollama"
+    monkeypatch.setenv("OLLAMA_MODELS", str(root))
+    manifest = root / "manifests" / "registry.ollama.ai" / "library" / "qwen3.5" / "2b"
+    manifest.parent.mkdir(parents=True)
+    blob = root / "blobs" / "sha256-abc"
+    blob.parent.mkdir(parents=True)
+    blob.write_bytes(b"GGUF" + b"\0" * 60)
+    layer = {"mediaType": "application/vnd.ollama.image.model", "digest": "sha256:abc"}
+    manifest.write_text(json.dumps({"layers": [layer]}), encoding="utf-8")
+    fake.ps_size, fake.ps_vram = int(5.4 * GB), int(4.9 * GB)
+
+    candidates = discovery._server_candidates(
+        config.load_config(), transport=httpx.MockTransport(fake)
+    )
+
+    ollama = {c.engine: c for c in candidates}["ollama"]
+    assert ollama.served_bytes == int(5.4 * GB) and ollama.served_vram_bytes == int(4.9 * GB)
+    assert "served_vram_bytes" not in ollama.model_dump()  # B4 shows it, not this story
+
+
+def _resident_ollama(tmp_path) -> discovery.ModelCandidate:
+    candidate = _candidate("ollama", str(tmp_path / "blob"), resident=True)
+    candidate.served_bytes, candidate.served_vram_bytes = int(5.4 * GB), int(4.9 * GB)
+    return candidate
+
+
+def test_resident_ollama_counts_only_its_ram_part(fake, tmp_path, monkeypatch):
+    """CA3 as the B3 sheet reads it: accepted (never refused, AD-8), granted 0,5 Go in RAM,
+    its video memory part kept; the free video memory is never read for it."""
+    calls = _cards(monkeypatch, 1 * GIB)
+    session = _session(rss_fn=lambda: GIB)
+    assert session.boot("A.gguf").result() == "ok"
+    calls.clear()  # the launch's detection
+
+    _, future = session.switch_model(ModelChoice.served(_resident_ollama(tmp_path)))
+
+    assert future.result() == "ok"
+    grant = session._load_registry.granted()
+    assert (grant.cost, grant.vram, grant.estimated_vram) == (int(0.5 * GB), int(4.9 * GB), False)
+    assert calls == []
+
+
+def test_resident_ollama_with_gpu_off_counts_everything_in_ram(fake, tmp_path):
+    """CA4: `[memory] gpu = "off"` ignores `size_vram`: the whole 5,4 Go granted in RAM."""
+    cfg = config.load_config()
+    cfg.values["memory"] = {"budget_mb": 4096, "load_margin_mb": 0, "gpu": "off"}
+    session = AppSession(
+        cfg,
+        engine_factory=lambda path, n_ctx: FakeEngine(),
+        server_factory=_factory(),
+        rss_fn=lambda: 0,
+    )
+    assert session.boot("A.gguf").result() == "ok"
+
+    _, future = session.switch_model(ModelChoice.served(_resident_ollama(tmp_path)))
+
+    assert future.result() == "ok"
+    grant = session._load_registry.granted()
+    assert (grant.cost, grant.vram) == (int(5.4 * GB), 0)
+
+
+def _f4_session(tmp_path, gpu: str = "auto") -> tuple[AppSession, ModelChoice]:
+    """The case of 2026-12-18: an Ollama model not loaded yet costing 5,0 Go (its blob,
+    no readable KV, and the 256 Mo margin), a 4 Go budget."""
+    blob = tmp_path / "blob"
+    make_sparse(blob, 5 * GIB - 256 * 1024**2)
+    cfg = config.load_config()
+    cfg.values["memory"] = {"budget_mb": 4096, "load_margin_mb": 256, "gpu": gpu}
+    session = AppSession(
+        cfg,
+        engine_factory=lambda path, n_ctx: FakeEngine(),
+        server_factory=_factory(),
+        rss_fn=lambda: GIB,
+    )
+    assert session.boot("A.gguf").result() == "ok"
+    return session, ModelChoice.served(_candidate("ollama", str(blob)))
+
+
+@pytest.mark.parametrize("free", [(6 * GIB,), (1 * GIB, 10 * GIB), (5 * GIB,)])
+def test_f4_ollama_not_loaded_fits_the_freest_card(fake, tmp_path, monkeypatch, free):
+    """F4: the most free card holds the whole 5,0 Go (equal included): accepted without any
+    RAM, said « estimé en mémoire vidéo », granted as an estimate."""
+    calls = _cards(monkeypatch, *free)
+    session, choice = _f4_session(tmp_path)
+    calls.clear()  # the launch's detection
+    mark = get_journal().last_seq()
+
+    _, future = session.switch_model(choice)
+
+    assert future.result() == "ok" and session.active_model()["kind"] == "server"
+    assert len(calls) == 1  # read again for this check, once
+    grant = session._load_registry.granted()
+    assert (grant.cost, grant.vram, grant.estimated_vram, grant.in_process) == (
+        0,
+        5 * GIB,
+        True,
+        False,
+    )
+    steps = [
+        e.payload["label_text"]
+        for e in get_journal().events_since(mark)
+        if e.kind == "model_load_step" and e.payload["step"] == "check"
+    ]
+    assert len(steps) == 1 and "estimé en mémoire vidéo" in steps[0]
+    assert "5,0 Go demandés chez Ollama" in steps[0]
+
+
+_NOTE_3_GB = (
+    " Mémoire vidéo libre : 3\u202f072 Mo, pas assez pour le modèle entier (5\u202f120 Mo)."
+)
+
+
+@pytest.mark.parametrize(
+    ("free", "note"),
+    [
+        (
+            (3 * GIB,),
+            _NOTE_3_GB,
+        ),
+        (
+            (3 * GIB, 3 * GIB),  # the sum (6 Go) would hold it: never the sum
+            _NOTE_3_GB,
+        ),
+        ((None,), ""),  # a card seen, its free memory unreadable: no figure to give
+    ],
+)
+def test_f4_refused_when_no_card_holds_it(fake, tmp_path, monkeypatch, free, note):
+    _cards(monkeypatch, *free)
+    session, choice = _f4_session(tmp_path)
+
+    with pytest.raises(SendRefused) as refused:
+        session.switch_model(choice)
+
+    text = str(refused.value.reason_text)
+    assert text.startswith(f"Changement refusé : {OLLAMA_NAME} demande environ 5,0 Go")
+    assert text.endswith(f"A reste actif.{note} Choisissez un modèle plus petit.")
+    assert session.active_model()["label"] == "A"
+    assert fake.posts("/api/generate") == []
+
+
+def test_f4_refusal_sentence_in_english_and_german(fake, tmp_path, monkeypatch):
+    _cards(monkeypatch, 3 * GIB)
+    session, choice = _f4_session(tmp_path)
+
+    with pytest.raises(SendRefused) as refused:
+        session.switch_model(choice)
+
+    assert " Free video memory: 3,072 MB, not enough for the whole model (5,120 MB)." in render(
+        refused.value.reason_text, "en"
+    )
+    assert "Freier Grafikspeicher: 3.072 MB" in render(refused.value.reason_text, "de")
+
+
+def test_f4_with_gpu_off_is_refused_as_before(fake, tmp_path, monkeypatch):
+    """CA4: `gpu = "off"`: the card is never read, the refusal is the RAM one, unchanged."""
+    calls = _cards(monkeypatch, 6 * GIB)
+    session, choice = _f4_session(tmp_path, gpu="off")
+
+    with pytest.raises(SendRefused) as refused:
+        session.switch_model(choice)
+
+    assert str(refused.value.reason_text).endswith(
+        "A reste actif. Choisissez un modèle plus petit."
+    )
+    assert calls == []
+
+
+def test_f4_window_reload_of_an_ollama_model_follows_the_same_rule(fake, tmp_path, monkeypatch):
+    """`check_window` of an Ollama model: accepted on the freest card, else refused with the
+    video memory sentence; the preview of the windows never reads the card again."""
+    calls = _cards(monkeypatch, 6 * GIB)
+    session, choice = _f4_session(tmp_path)
+    assert session.switch_model(choice)[1].result() == "ok"
+    active = session._active
+    calls.clear()
+
+    refusal, fit = session._window_check(active, 8192, 4096)
+    assert refusal is None and fit is not None and fit.fits and fit.free == 6 * GIB
+    assert len(calls) == 1
+
+    _cards(monkeypatch, 3 * GIB)
+    refusal = str(session._window_refusal(active, 8192, 4096))
+    assert refusal.startswith("Fenêtre de 8\u202f192 tokens refusée")
+    assert (
+        "Mémoire vidéo libre : 3\u202f072 Mo, pas assez pour le modèle entier (5\u202f120 Mo)."
+        in refusal
+    )
+
+    previewed = _cards(monkeypatch, 6 * GIB)
+    session._window_refusal(active, 8192, 4096, fresh=False)
+    assert previewed == []  # the launch's figure (here: no card, the conftest's), no subprocess
+
+
+def test_f4_window_reload_is_granted_as_an_estimate(fake, tmp_path, monkeypatch):
+    _cards(monkeypatch, 6 * GIB)
+    session, choice = _f4_session(tmp_path)
+    assert session.switch_model(choice)[1].result() == "ok"
+
+    _, future = session.set_context_window(8192)
+    assert future is not None and future.result() == "ok"
+
+    grant = session._load_registry.granted()
+    assert (grant.cost, grant.vram, grant.estimated_vram) == (0, 5 * GIB, True)

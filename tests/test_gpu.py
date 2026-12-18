@@ -220,3 +220,31 @@ def test_sentence_in_three_languages():
     budget = _cfg().memory_budget
     assert budget.gpu_fr("en") == "No graphics card seen."
     assert budget.gpu_fr("de") == "Keine Grafikkarte erkannt."
+
+
+# ---------- B3: the free video memory, read again at a load's check ----------
+
+
+@pytest.mark.parametrize(
+    ("cards", "free"),
+    [
+        ([], None),  # no card seen
+        ([GpuInfo("A", 8 * 1024**3, 6 * 1024**3, "nvml")], [6 * 1024**3]),
+        (
+            [GpuInfo("A", 4 * 1024**3, 1024**3, "nvidia-smi"), GpuInfo("B", 12, 10, "nvidia-smi")],
+            [1024**3, 10],
+        ),
+        ([GpuInfo("A", None, None, "nvidia-smi")], []),  # seen, its free memory unreadable
+    ],
+)
+def test_free_vram_per_card(monkeypatch, cards, free):
+    timeouts: list[float] = []
+
+    def detect(timeout: float = 1.5) -> list[GpuInfo]:
+        timeouts.append(timeout)
+        return cards
+
+    monkeypatch.setattr(gpu, "detect_gpus", detect)
+    assert gpu.free_vram_per_card() == free
+    assert gpu.free_vram_per_card(0.4) == free
+    assert timeouts == [1.5, 0.4]  # the same bounded detection, read again at each call

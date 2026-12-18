@@ -1170,3 +1170,63 @@ def test_web_diagnostic_carries_the_load_errors(monkeypatch, tmp_path):
     [error] = client.get("/api/diagnostic").json()["load_errors"]
     assert (error["kind"], error["ref"]) == ("file", b)
     assert isinstance(error["reason_text"], str) and "B" in error["reason_text"]
+
+
+# ---------- B3: the video memory in the registry's check ----------
+
+
+def _registry(gpu_mode: str = "auto", gpus: tuple = ()) -> LoadRegistry:
+    budget = config.MemoryBudget(4 * GIB, "fixed", 4 * GIB, 0.6, gpus=gpus, gpu_mode=gpu_mode)
+    return LoadRegistry(budget, 0, rss_fn=lambda: GIB)
+
+
+def test_vram_fit_takes_the_freest_card_never_the_sum(monkeypatch):
+    from harness_lab.models import gpu
+    from harness_lab.models.load_registry import VramFit
+
+    def cards(*free):  # noqa: ANN202
+        return lambda timeout=1.5: [gpu.GpuInfo("G", 12 * GIB, f, "nvml") for f in free]
+
+    registry = _registry()
+    monkeypatch.setattr(gpu, "detect_gpus", cards(GIB, 10 * GIB))
+    assert registry.vram_fit(5 * GIB) == VramFit(5 * GIB, 10 * GIB)
+    monkeypatch.setattr(gpu, "detect_gpus", cards(3 * GIB, 3 * GIB))
+    fit = registry.vram_fit(5 * GIB)
+    assert fit == VramFit(5 * GIB, 3 * GIB) and not fit.fits
+    monkeypatch.setattr(gpu, "detect_gpus", cards(None))
+    assert registry.vram_fit(5 * GIB) == VramFit(5 * GIB, None)
+    monkeypatch.setattr(gpu, "detect_gpus", cards())
+    assert registry.vram_fit(5 * GIB) is None  # no card seen
+    assert _registry("off").vram_fit(5 * GIB) is None  # CA4: never read
+
+
+def test_vram_fit_preview_uses_the_launch_figure(monkeypatch):
+    from harness_lab.models import gpu
+
+    monkeypatch.setattr(gpu, "detect_gpus", lambda timeout=1.5: pytest.fail("read again"))
+    launch = (gpu.GpuInfo("G", 12 * GIB, 6 * GIB, "nvml"),)
+    assert _registry(gpus=launch).vram_fit(5 * GIB, fresh=False).fits
+    assert _registry().vram_fit(5 * GIB, fresh=False) is None
+
+
+def test_check_with_a_vram_fit():
+    from harness_lab.models.load_registry import VramFit
+
+    registry = _registry()
+    assert registry.check("M", 5 * GIB, vram=VramFit(5 * GIB, 5 * GIB)) is None
+    assert registry.check("M", 0, vram=VramFit(0, 0)) is None
+    without_card = str(registry.check("M", 5 * GIB))
+    unknown = str(registry.check("M", 5 * GIB, vram=VramFit(5 * GIB, None)))
+    assert unknown == without_card and "vidéo" not in without_card
+    short = str(registry.check("M", 5 * GIB, vram=VramFit(5 * GIB, 4 * GIB)))
+    assert short == without_card.replace(
+        "budget_mb). ",
+        "budget_mb). Mémoire vidéo libre : 4\u202f096 Mo, pas assez pour le modèle entier"
+        " (5\u202f120 Mo). ",
+    )
+    window = str(registry.check_window("M", 8192, 4096, 5 * GIB, vram=VramFit(5 * GIB, 4 * GIB)))
+    assert window.endswith(
+        "4\u202f096 tokens. Mémoire vidéo libre : 4\u202f096 Mo, pas assez pour le modèle entier"
+        " (5\u202f120 Mo). Choisissez une fenêtre plus petite."
+    )
+    assert registry.check_window("M", 8192, 4096, 5 * GIB, vram=VramFit(5 * GIB, 6 * GIB)) is None
