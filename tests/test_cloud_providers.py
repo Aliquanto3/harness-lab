@@ -730,3 +730,71 @@ def test_the_last_model_chosen_by_provider_is_kept_for_each_provider(no_network)
         "model": "acme/model:free",
     }
     assert _load({"cloud_last_models": ["x"]}).cloud_last_models == {}
+
+
+# ---------- C3, revue (passe 1) ----------
+
+
+def test_a_disabled_declaration_keeps_the_model_out_of_the_list_choice(no_network):
+    seed_catalog("mistral", [{"id": "mistral-small-latest"}, {"id": "open-mistral-nemo"}])
+    cfg = _load({"cloud": {"models": [{"id": "mistral", "enabled": False}]}})
+
+    with pytest.raises(config.CloudChoiceRefused) as refused:
+        cfg.cloud_model_for("mistral", "mistral-small-latest")
+
+    assert refused.value.message.key == "config.cloud.choice_disabled"
+    assert "est désactivé" in render(refused.value.message, "fr")
+    derived = config.catalog_model_id("mistral", "mistral-small-latest")
+    assert cfg.cloud_model("mistral") is None and cfg.cloud_model(derived) is None
+    # the other models of the list stay choosable
+    assert cfg.cloud_model_for("mistral", "open-mistral-nemo").from_catalog is True
+
+
+def test_a_forged_id_names_only_its_own_provider_list(no_network):
+    seed_catalog("openrouter", [{"id": "acme/model"}])
+    cfg = _load()
+    forged = config.catalog_model_id("mistral", "acme/model")
+
+    assert cfg.cloud_model(forged) is None
+    assert cfg.cloud_model(config.catalog_model_id("openrouter", "acme/model")) is not None
+    with pytest.raises(config.CloudChoiceRefused) as refused:
+        cfg.cloud_model_for("mistral", "acme/model")
+    assert refused.value.message.key == "config.cloud.choice_never_read"
+
+
+def test_a_declared_id_of_the_derived_form_is_rejected(no_network):
+    seed_catalog("openrouter", [{"id": "acme_model"}])
+    derived = config.catalog_model_id("openrouter", "acme_model")
+    declared = {
+        "id": derived,
+        "provider_id": "openrouter",
+        "model": "acme/other",
+        "context": 4096,
+    }
+    cfg = _load({"cloud": {"models": [declared]}})
+
+    models, errors = cfg.cloud_models
+    assert all(m.id != derived for m in models)
+    assert any(f"« {derived} » écarté" in render(e, "fr") for e in errors)
+    found = cfg.cloud_model(derived)  # the list's model, not masked by the declaration
+    assert found is not None and found.model == "acme_model" and found.from_catalog
+
+
+def test_concurrent_choices_keep_each_provider_last_model():
+    from harness_lab.session.effects import SettingWrite, apply_setting
+
+    providers = [f"p{n}" for n in range(8)]
+
+    def choose(provider_id: str) -> None:
+        for i in range(5):
+            apply_setting(
+                SettingWrite(key="cloud_last_models", value={provider_id: f"m{i}"}, merge=True)
+            )
+
+    threads = [threading.Thread(target=choose, args=(p,)) for p in providers]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert config.read_settings()["cloud_last_models"] == dict.fromkeys(providers, "m4")

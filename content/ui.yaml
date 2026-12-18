@@ -1011,6 +1011,7 @@ main:
     text: "{label}entrée {input} · sortie {output}"
     turn_label: "coût estimé "
     free_text: "Coût estimé : 0 $, offre gratuite (aucun prix déclaré)."
+    unknown_text: "Coût non compté : prix inconnu (modèle de la liste du fournisseur, hors du total et du plafond de séance)."
   footprint:
     call_label: "Empreinte estimée : "
     unavailable: "Empreinte estimée : indisponible"

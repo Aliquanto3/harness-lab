@@ -1437,6 +1437,8 @@ class LlmGenerationEndedPayload(BaseModel):
     # Story 17.2 (recette v1.7.0): read back from `model_call_ended` as is, like the cost
     # above; a cloud call with no declared price (Gemma), never for a local one.
     unpriced: bool = False
+    # C3 (T5): a catalog model whose price is unknown: « non compté », never « offre gratuite ».
+    price_unknown: bool = False
     energy_wh_min: float | None = None
     energy_wh_max: float | None = None
     gco2e_min: float | None = None

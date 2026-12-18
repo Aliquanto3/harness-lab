@@ -48,6 +48,9 @@ class SettingWrite(BaseModel):
     kind: Literal["setting_write"] = "setting_write"
     key: str
     value: Any
+    # C3 (F4): `value` (an object) is merged into the key's object, under the settings lock,
+    # instead of replacing it (`config.merge_setting`).
+    merge: bool = False
 
 
 class ApiKeySet(BaseModel):
@@ -71,7 +74,10 @@ def apply_setting(effect: SettingWrite | ApiKeySet) -> None:
         config.write_api_key(effect.id, effect.host, effect.key)
         payload = {"effect": "api_key_set", "id": effect.id, "key_set": True}
     else:
-        config.save_setting(effect.key, effect.value)
+        if effect.merge:
+            config.merge_setting(effect.key, effect.value)
+        else:
+            config.save_setting(effect.key, effect.value)
         payload = {"effect": "setting_write", "key": effect.key}
     with scoped(component=None):
         get_journal().emit("effect_applied", payload)
@@ -83,15 +89,16 @@ def model_choice_writes(
     """AD-20, C3: what choosing a model writes, in order: `selected_model`
     (`config.selected_model_value`: `{kind, ref}`, or `{kind: cloud, provider, model}` for a
     catalog model), then for a cloud model of a provider (F4) its provider's last chosen model
-    in `cloud_last_models`, the other providers' kept."""
+    in `cloud_last_models`, the other providers' kept (merged under the settings lock)."""
     writes = [
         SettingWrite(key="selected_model", value=config.selected_model_value(kind, ref, entry))
     ]
     if kind == "cloud" and entry is not None and entry.provider_id:
-        last = config.read_settings().get("cloud_last_models")
-        value = dict(last) if isinstance(last, dict) else {}
-        value[entry.provider_id] = entry.model
-        writes.append(SettingWrite(key="cloud_last_models", value=value))
+        writes.append(
+            SettingWrite(
+                key="cloud_last_models", value={entry.provider_id: entry.model}, merge=True
+            )
+        )
     return writes
 
 

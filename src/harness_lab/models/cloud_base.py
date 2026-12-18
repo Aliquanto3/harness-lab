@@ -1330,12 +1330,11 @@ def run_call(
             # Story 17.2 (recette v1.7.0): a cloud call with no declared price (Gemma's free
             # offer), same classification the bar's `unpriced_calls` uses (`_add_cells`), read
             # by the Atelier LLM to show « 0 $, offre gratuite » instead of nothing.
-            payload["unpriced"] = True
-            # C3 (T5, decision 2): a catalog model whose price is unknown, not a free offer:
-            # no cost (`cost_*_usd` null), « non compté » in the spend, out of the session cap.
+            # C3 (T5, decision 2): a catalog model whose price is unknown is not a free offer:
+            # no cost (`cost_*_usd` null), « non compté » in the spend, out of the session cap,
+            # and never `unpriced` (the Atelier LLM would say « offre gratuite »).
             price_unknown = entry.from_catalog
-            if price_unknown:
-                payload["price_unknown"] = True
+            payload["price_unknown" if price_unknown else "unpriced"] = True
         # GreenOps: nor has it a footprint; EcoLogits' latency is `duration_ms`.
         if withhold and not out.calls:  # story 5: the final answer, before its check
             payload["text"] = payload["raw_output"] = ""

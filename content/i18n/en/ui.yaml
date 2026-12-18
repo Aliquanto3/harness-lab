@@ -999,6 +999,7 @@ main:
     text: "{label}input {input} · output {output}"
     turn_label: "estimated cost "
     free_text: "Estimated cost: $0, free offer (no declared price)."
+    unknown_text: "Cost not counted: unknown price (a model of the provider's list, outside the total and the session cap)."
   footprint:
     call_label: "Estimated footprint: "
     unavailable: "Estimated footprint: unavailable"

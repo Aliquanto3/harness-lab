@@ -84,7 +84,38 @@ non estimée). Réaligné : la photo v2.2.0 des 7 recommandés exclut `from_cata
   fournisseur (`set_api_key` d'un modèle de catalogue écrit encore dans l'emplacement de son id).
 - C5 : `cloud_last_models` à relire pour présélectionner le menu de chaque carte.
 - Hors story : l'Atelier RAG, le juge RAG et le cache Claude ne listent que les modèles
-  déclarés (`cloud_models[0]`) ; l'Atelier LLM ne recopie pas `price_unknown` (il recopie
-  `unpriced`).
-- Un modèle déclaré désactivé (`enabled = false`) mais présent dans la liste redevient
-  choisissable comme modèle de catalogue, avec des réglages par défaut.
+  déclarés (`cloud_models[0]`).
+- C5 : `cloud_last_models` n'est exposé par aucune route (`Config.cloud_last_models` seulement) :
+  la route de la page Modèles que C5 lira doit l'ajouter.
+
+## Revue
+
+### Passe 1 (2026-12-18, SHA revu 34611433, CI absente)
+
+Branche rebasée sur C2 revue puis sur `origin/main` (C1, C4 : `save_setting` sous verrou,
+écriture atomique), sans conflit ; diff jugé : `34611433~1..34611433`. Pas de push (consigne de
+l'orchestrateur) : CI de branche non jouée, tests ciblés locaux à la place.
+
+- Important · medium · second avis 1 · corrigé : un `[[cloud.models]]` `enabled = false` était
+  reconstruit depuis la liste du fournisseur (choisissable, testable). `Config._cloud_model_table`
+  garde les déclarations désactivées ; `cloud_model_for` les refuse (`config.cloud.choice_disabled`).
+- Important · medium · second avis 2 · corrigé : un modèle de catalogue au prix inconnu portait
+  `unpriced` et l'Atelier LLM affichait « 0 $, offre gratuite ». `run_call` pose `price_unknown`
+  à la place de `unpriced`, `llm_generation_ended` le recopie, `llm.js` affiche
+  `main.cost.unknown_text` (fr, en, de).
+- Important · medium · second avis 3 · corrigé : `cloud_last_models` était lu hors verrou puis
+  réécrit en entier (choix concurrents perdus). `SettingWrite.merge` et `config.merge_setting` :
+  lecture-fusion-écriture sous `_SETTINGS_LOCK`, écriture atomique de C4 (`_write_settings`).
+- Nit · low · second avis 4 · corrigé : « ne sait pas raisonner » pour un modèle de catalogue →
+  « raisonnement non déclaré par le fournisseur » (fr, en, de).
+- Nit · low · second avis 5 · reporté (C5) : `cloud_last_models` écrit mais exposé par aucune
+  route ; noté dans les reports.
+- Nit · low · second avis 6 · corrigé : un id déclaré de forme `<fournisseur>__…` masquait le
+  modèle de catalogue de même id dérivé ; la déclaration est écartée (`config.cloud.reserved_id`).
+- Tests ajoutés : déclaration désactivée refusée, id forgé d'un autre fournisseur, id réservé,
+  fusions concurrentes de `cloud_last_models`, Atelier LLM « non compté ». `max_output_tokens`
+  pour `openai_responses` était déjà couvert (`test_an_openai_catalog_model_names_…`).
+- Nit · low · relecture · non corrigé : la phrase « Hors anneau : {calls} sans prix déclaré » de
+  la barre compte aussi les appels au prix inconnu (vrai, mais moins précis que « non compté »).
+- Complexité : 0 constat (`Config._catalog_model` relit la liste sauvegardée à chaque appel de
+  `cloud_model` pour un id dérivé, appelé au choix, au test et au relancement seulement).

@@ -999,6 +999,7 @@ main:
     text: "{label}Eingabe {input} · Ausgabe {output}"
     turn_label: "geschätzte Kosten "
     free_text: "Geschätzte Kosten: 0 $, kostenloses Angebot (kein angegebener Preis)."
+    unknown_text: "Kosten nicht gezählt: Preis unbekannt (Modell aus der Liste des Anbieters, außerhalb der Summe und der Ausgabengrenze der Sitzung)."
   footprint:
     call_label: "Geschätzter Fußabdruck: "
     unavailable: "Geschätzter Fußabdruck: nicht verfügbar"

@@ -2042,6 +2042,9 @@ function renderImpact(p) {
         output: `${guess}${usd(p.cost_out_usd)}`,
       })
     );
+  } else if (p.price_unknown) {
+    // C3 (T5) : un modèle de la liste d'un fournisseur au prix inconnu n'est pas gratuit.
+    parts.push(t("main.cost.unknown_text"));
   } else if (p.unpriced) {
     parts.push(t("main.cost.free_text"));
   }

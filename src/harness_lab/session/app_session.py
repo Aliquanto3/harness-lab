@@ -10592,6 +10592,8 @@ class AppSession:
                             ended[key] = call[key]
                     if call.get("unpriced"):
                         ended["unpriced"] = True
+                    if call.get("price_unknown"):  # C3 (T5): « non compté », not free
+                        ended["price_unknown"] = True
             except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
                 ended["status"] = "error"
                 ended["message_text"] = (

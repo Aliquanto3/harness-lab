@@ -592,6 +592,24 @@ def test_free_cloud_screen_generation_has_no_cost_but_is_marked_unpriced():
     assert ended["energy_wh_min"] > 0
 
 
+def test_catalog_model_with_unknown_price_is_not_counted_never_a_free_offer():
+    """C3 (T5, decision 2, revue): a model of a provider's list with no price is
+    `price_unknown`, never `unpriced`: the Atelier LLM says « non compté », not « 0 $, offre
+    gratuite »."""
+    from test_cloud_providers import seed_catalog
+
+    seed_catalog("mistral", [{"id": "open-mistral-nemo"}])
+    model_id = config.catalog_model_id("mistral", "open-mistral-nemo")
+    provider = Provider(sse(delta(content="Salut"), delta("stop")))
+    session = _cloud_session(model_id, provider)
+    events = _generate(session)
+    call = next(e.payload for e in events if e.kind == "model_call_ended")
+    ended = next(e.payload for e in events if e.kind == "llm_generation_ended")
+    assert call["price_unknown"] is True and "unpriced" not in call
+    assert ended["price_unknown"] is True and ended["unpriced"] is False
+    assert ended["cost_in_usd"] is None and ended["cost_out_usd"] is None
+
+
 def test_local_screen_generation_has_no_cost(monkeypatch):
     """A local call never costs anything: no `cost_*` field joins `llm_generation_ended`."""
     engine = FakeEngine(output="Salut !")

@@ -1387,7 +1387,7 @@ def test_an_unknown_price_is_not_counted_and_the_cap_applies_to_the_others(monke
         session.close()
 
     [ended] = [e.payload for e in _of(events, "model_call_ended")]
-    assert ended["price_unknown"] is True and ended["unpriced"] is True
+    assert ended["price_unknown"] is True and "unpriced" not in ended  # never « offre gratuite »
     assert "cost_in_usd" not in ended and "cost_out_usd" not in ended
     assert spend["calls"] == 0 and spend["total_usd"] == 0
     assert spend["unknown_price_calls"] == 1 and spend["conversation"]["unknown_price_calls"] == 1

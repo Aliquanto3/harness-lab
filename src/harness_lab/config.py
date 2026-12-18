@@ -1113,15 +1113,23 @@ class Config:
     def cloud_provider(self, provider_id: str) -> CloudProvider | None:
         return next((p for p in self.cloud_providers if p.id == provider_id), None)
 
-    @cached_property
+    @property
     def cloud_models(self) -> tuple[list[CloudModel], list[str]]:
         """The enabled, valid cloud models, and why each invalid entry (or provider) was left
         out (French). C1: an entry with a `provider_id` inherits from that provider before its
         validation (`_with_provider`); an unknown or invalid provider is an error, never
         ignored; a disabled provider leaves its models out."""
+        valid, _, errors = self._cloud_model_table
+        return valid, errors
+
+    @cached_property
+    def _cloud_model_table(self) -> tuple[list[CloudModel], list[CloudModel], list[str]]:
+        """`cloud_models`, plus the valid entries left out as disabled (C3: a disabled
+        declaration of a provider's model keeps it from being chosen from its list)."""
         providers, errors = self._cloud_provider_table
         errors = list(errors)
         valid: list[CloudModel] = []
+        disabled: list[CloudModel] = []
         for entry in _as_list(self.get("cloud", "models", default=[])):
             name = entry.get("id", "?") if isinstance(entry, dict) else "?"
             provider_id = entry.get("provider_id") if isinstance(entry, dict) else None
@@ -1136,6 +1144,11 @@ class Config:
                     )
                 )
                 continue
+            if isinstance(name, str) and any(name.startswith(f"{p}__") for p in providers):
+                # C3: `<provider>__…` is the form of a catalog model's derived id
+                # (`catalog_model_id`): a declaration of that form would mask one.
+                errors.append(_message("config.cloud.reserved_id", name=name))
+                continue
             try:
                 model = CloudModel.model_validate(
                     _with_provider(entry, provider) if provider else entry
@@ -1146,7 +1159,9 @@ class Config:
             enabled = model.enabled and (provider is None or provider.enabled)
             if enabled and all(m.id != model.id for m in valid):
                 valid.append(model)
-        return valid, errors
+            elif not enabled:
+                disabled.append(model)
+        return valid, disabled, errors
 
     def cloud_model(self, model_id: str) -> CloudModel | None:
         """A declared cloud model by its id; C3: else a catalog model by its derived id
@@ -1185,7 +1200,7 @@ class Config:
         of that provider and model (a recommended one) is returned as it is, whatever the list
         says. Any other is built from the provider's last list read (`cached_catalog`, never a
         network call): refused (`CloudChoiceRefused`, with the reason) when the list was never
-        read or no longer holds it."""
+        read or no longer holds it, or when a declaration of that model is disabled."""
         provider = self.cloud_provider(provider_id)
         if provider is None:
             raise CloudChoiceRefused(
@@ -1194,6 +1209,12 @@ class Config:
         declared = self._declared_for(provider_id, model_id)
         if declared is not None:
             return declared
+        if any(
+            m.provider_id == provider_id and m.model == model_id for m in self._cloud_model_table[1]
+        ):  # a declaration with `enabled = false`: the operator set it aside
+            raise CloudChoiceRefused(
+                _message("config.cloud.choice_disabled", model=model_id, provider=provider.provider)
+            )
         from harness_lab.models.cloud_catalog import cached_catalog
 
         state = cached_catalog(provider)
@@ -1869,10 +1890,26 @@ def read_settings() -> dict[str, Any]:
 def save_setting(key: str, value: Any) -> None:
     """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
     atomic replace. Raises OSError on write failure (the file is then left as it was)."""
-    path = settings_path()
     with _SETTINGS_LOCK:
         settings = read_settings()
         settings[key] = value
+        _write_settings(settings)
+
+
+def merge_setting(key: str, entries: dict[str, Any]) -> None:
+    """C3 (F4): adds `entries` to the object held by `key` (others kept; a non-object is
+    replaced), the read and the write under the same `_SETTINGS_LOCK`, by an atomic replace.
+    Raises OSError on write failure."""
+    with _SETTINGS_LOCK:
+        settings = read_settings()
+        current = settings.get(key)
+        settings[key] = {**(current if isinstance(current, dict) else {}), **entries}
+        _write_settings(settings)
+
+
+def _write_settings(settings: dict[str, Any]) -> None:
+    path = settings_path()
+    with _SETTINGS_LOCK:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         try:
