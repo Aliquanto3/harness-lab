@@ -108,3 +108,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:59 · C2 · review · lancé (Opus), C2 rebasée sur C1 revue · ef658bf9
 - 2026-12-18 20:59 · C4 · dev · fini : CA9 tenu, 14 cartes sur 14 visibles à 1 600 × 900 ; rebasée sur main · 546a8fac
 - 2026-12-18 20:59 · C4 · second-avis · lancé · 546a8fac
+- 2026-12-18 21:02 · C4 · second-avis · 3 medium (save_setting non atomique, libellé de bascule contradictoire au lecteur d'écran, échec bloquant non testé en E2E), 7 low · 546a8fac
+- 2026-12-18 21:02 · C4 · review · lancé (Opus), rebase sur main 6d31f542 d'abord · 546a8fac
