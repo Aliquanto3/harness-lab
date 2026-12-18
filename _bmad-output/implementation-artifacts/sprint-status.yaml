@@ -64,7 +64,7 @@ development_status:
   # Run du 2026-12-18 (run-autonome.md) : correctif D1, budget mémoire B1-B4, fournisseurs cloud C1-C6
   d1-e2e-diagnostic-test-reussi-cloud: done
   d2-barre-commune-1280: in-progress
-  b1-plafond-proportionnel: review
+  b1-plafond-proportionnel: done
   b2-detection-gpu-et-diagnostic: in-progress
   b3-repartition-ram-vram-et-controle: ready-for-dev
   b4-fiche-modele-memoire-video: ready-for-dev

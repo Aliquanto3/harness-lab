@@ -86,3 +86,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:40 · C1 · dev · fini, rebasée sur main ; 7 modèles effectifs figés en fixture, 4 fichiers de tests réalignés · 0825e991
 - 2026-12-18 20:40 · C1 · second-avis · lancé · 0825e991
 - 2026-12-18 20:40 · C2 · dev · lancé, empilée sur C1 · 0825e991
+- 2026-12-18 20:41 · B1 · CI · verte (8/8) · 1d67a661
+- 2026-12-18 20:41 · B1 · fusion · #187 fusionnée (squash) · bb81d2e1
