@@ -165,3 +165,7 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:51 · B4 · CI · verte (8/8) · af233d1b
 - 2026-12-18 21:51 · B4 · fusion · #195 fusionnée (squash), main vérifié (317 tests ciblés) · 18825305
 - 2026-12-18 21:51 · B · attente humaine · recette sur carte graphique (T7) possible sur main 18825305, notifiée à Anaël ; le run continue sur C5 · 18825305
+- 2026-12-18 21:55 · C5a · dev · fini, 6070 tests ciblés, contrats JSON figés ; rebasée sur main · 1baa664f
+- 2026-12-18 21:55 · C5a · second-avis · lancé · 1baa664f
+- 2026-12-18 21:55 · C5b · dev · lancé (empilée sur C5a) · 1baa664f
+- 2026-12-18 21:55 · C6 · décision · rebasée sur main · e9f809c9
