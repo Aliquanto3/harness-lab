@@ -56,8 +56,8 @@ comportement de la PR #184) :
 
 ## Revue
 
-### Passe 1 (2026-12-18, SHA revu b2c3beba, CI absente)
-Branche rebasée sur `origin/main` (6d31f542, B2) sans conflit ; non poussée (consigne de
+### Passe 1 (2026-12-18, SHA revu 9364e5dc, CI absente)
+Branche rebasée sur `origin/main` (cab775a5, B2 et D2) ; seul conflit, la capture `59-gemini-raisonnement.jpg` (version de main gardée) ; non poussée (consigne de
 l'orchestrateur), donc pas de run de CI de branche : tests ciblés et E2E en local.
 - Important · medium · second avis 1 · corrigé : `save_setting` sans verrou ni écriture
   atomique, désormais appelé aussi par l'intention web (fil du pool) ; un fichier lu tronqué se
