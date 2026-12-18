@@ -520,3 +520,62 @@ def test_gemini_mode_signs_only_the_first_call_of_a_parallel_set():
         sent = {"role": "assistant", "tool_calls": calls}
         body = _gemini(ask, sent, result, tools=("get_datetime", "calculator"))
         assert fake.plan_reply(body).status == status
+
+
+# ---------- C5b: the providers' model lists ----------
+
+
+def test_the_fake_catalog_list_needs_the_key_and_holds_more_than_twenty_chat_models():
+    from harness_lab.models.cloud_catalog import read_openai
+
+    client = TestClient(fake.create_app())
+    assert client.get("/catalog/v1/models").status_code == 401
+    answer = client.get(
+        "/catalog/v1/models", headers={"Authorization": f"Bearer {fake.EXPECTED_KEY}"}
+    )
+    assert answer.status_code == 200
+    models = read_openai(answer.json())
+    text = [m.id for m in models if m.kind == "text"]
+    assert len(text) == fake.CATALOG_SIZE == 24
+    assert [m.id for m in models if m.kind != "text"] == [fake.CATALOG_EMBEDDING]
+    assert client.get("/_e2e/catalog_hits").json()["catalog"] == 2
+
+
+def test_the_fake_router_list_is_public_in_openrouters_shape_and_counts_a_key_sent():
+    from harness_lab.models.cloud_catalog import read_openrouter
+
+    client = TestClient(fake.create_app())
+    models = read_openrouter(client.get("/router/v1/models").json())
+    assert [m.id for m in models] == ["acme/router-model-a", "beta/router-model-b"]
+    first = models[0]
+    assert (first.context, first.tools, first.upstream) == (65536, True, "acme")
+    assert (first.input_usd_per_mtok, first.output_usd_per_mtok) == (0.2, 0.6)
+    assert models[1].label == "Beta: <b>gras</b>"  # a name the page must escape
+    assert client.get("/_e2e/catalog_hits").json() == {
+        "catalog": 0,
+        "router": 1,
+        "router_with_key": 0,
+    }
+    client.get("/router/v1/models", headers={"Authorization": "Bearer x"})
+    assert client.get("/_e2e/catalog_hits").json()["router_with_key"] == 1
+
+
+def test_the_control_routes_drop_a_model_and_fail_every_list_until_told_otherwise():
+    client = TestClient(fake.create_app())
+    headers = {"Authorization": f"Bearer {fake.EXPECTED_KEY}"}
+
+    def names() -> list[str]:
+        return [m["id"] for m in client.get("/catalog/v1/models", headers=headers).json()["data"]]
+
+    assert "catalog-model-24" in names()
+    assert client.post("/_e2e/catalog_drop", json={"model": "catalog-model-24"}).json() == {
+        "dropped": ["catalog-model-24"]
+    }
+    assert "catalog-model-24" not in names() and len(names()) == 24  # 23 chat models + embedding
+    client.post("/_e2e/catalog_drop", json={"model": None})
+    assert "catalog-model-24" in names()
+    assert client.post("/_e2e/catalog_fail", json={"fail": True}).json() == {"fail": True}
+    assert client.get("/catalog/v1/models", headers=headers).status_code == 503
+    assert client.get("/router/v1/models").status_code == 503
+    client.post("/_e2e/catalog_fail", json={"fail": False})
+    assert client.get("/router/v1/models").status_code == 200

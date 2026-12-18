@@ -31,6 +31,16 @@ story 16: `GET /_e2e/reranker.gguf` is the fake reranker's, served unless
 a 503 until `{"fail": false}`); `POST /_e2e/reranker_slow` (`{"slow": true}`) serves it a
 byte a second, for « Arrêter » (finition V1, 2026-10-04), until `{"slow": false}`.
 
+C5b, the providers' model lists (`spec-c5b-cartes-fournisseurs-front.md`): `GET /catalog/v1/models`
+is an OpenAI-shaped list of `CATALOG_SIZE` chat models (`catalog-model-01`…) and one embedding
+model, the key `EXPECTED_KEY` required (a 401 otherwise, like a real provider);
+`GET /router/v1/models` is an OpenRouter-shaped list, public (it never gets the key: a request
+that carries an `Authorization` header is counted apart). Control routes: `GET
+/_e2e/catalog_hits` (the reads, by list), `POST /_e2e/catalog_drop` (`{"model": "…"}` leaves
+the model out of the next reads, `{"model": null}` puts them back), `POST /_e2e/catalog_fail`
+(`{"fail": true}`: every list answers a 503 until `{"fail": false}`). Both prefixes also serve
+`POST …/chat/completions` (the same script as `/v1`).
+
 Run: `uv run python tools/e2e/fake_openai.py --port 8765`.
 """
 
@@ -51,6 +61,8 @@ from starlette.routing import Route
 
 MODEL_ID = "harness-lab-fake"
 EXPECTED_KEY = "e2e-fake-key"  # any other key gets a 401, like a real provider
+CATALOG_SIZE = 24  # C5b: the chat models of `/catalog/v1/models` (more than the menu's 20)
+CATALOG_EMBEDDING = "catalog-embed-1"  # listed, never offered (text models only)
 CHUNK_DELAY_S = 0.02  # between two SSE chunks: the UI sees a real stream
 SLOW_DELAY_S = 0.4  # with the « [lent] » trigger: time to click « Arrêter » or test a 409
 
@@ -814,6 +826,66 @@ def create_app() -> Starlette:
             {"object": "list", "data": [{"id": MODEL_ID, "object": "model", "owned_by": "e2e"}]}
         )
 
+    lists = {
+        "fail": False,
+        "dropped": set(),
+        "hits": {"catalog": 0, "router": 0, "router_with_key": 0},
+    }
+
+    async def catalog_models(request: Request) -> JSONResponse:
+        """C5b: an OpenAI-shaped list, the key required."""
+        lists["hits"]["catalog"] += 1
+        if lists["fail"]:
+            return JSONResponse({"error": {"message": "indisponible (e2e)"}}, status_code=503)
+        if request.headers.get("authorization") != f"Bearer {EXPECTED_KEY}":
+            return JSONResponse({"error": {"message": "Invalid API key"}}, status_code=401)
+        names = [f"catalog-model-{n:02d}" for n in range(1, CATALOG_SIZE + 1)]
+        names = [n for n in names if n not in lists["dropped"]] + [CATALOG_EMBEDDING]
+        return JSONResponse(
+            {
+                "object": "list",
+                "data": [{"id": n, "object": "model", "owned_by": "e2e"} for n in names],
+            }
+        )
+
+    async def router_models(request: Request) -> JSONResponse:
+        """C5b: an OpenRouter-shaped list, public."""
+        lists["hits"]["router"] += 1
+        if request.headers.get("authorization"):
+            lists["hits"]["router_with_key"] += 1
+        if lists["fail"]:
+            return JSONResponse({"error": {"message": "indisponible (e2e)"}}, status_code=503)
+        data = [
+            {
+                "id": f"{publisher}/{name}",
+                # A name with a tag: the page must show it as text, never as markup.
+                "name": f"{publisher.title()}: {name}"
+                if publisher == "acme"
+                else "Beta: <b>gras</b>",
+                "context_length": window,
+                "pricing": {"prompt": prompt, "completion": completion},
+                "supported_parameters": ["tools", "temperature"],
+                "architecture": {"output_modalities": ["text"]},
+            }
+            for publisher, name, window, prompt, completion in (
+                ("acme", "router-model-a", 65536, "0.0000002", "0.0000006"),
+                ("beta", "router-model-b", 32768, "0.000001", "0.000003"),
+            )
+        ]
+        return JSONResponse({"data": data})
+
+    async def catalog_hits(_: Request) -> JSONResponse:
+        return JSONResponse(lists["hits"])
+
+    async def catalog_drop(request: Request) -> JSONResponse:
+        name = json.loads(await request.body()).get("model")
+        lists["dropped"] = {name} if name else set()
+        return JSONResponse({"dropped": sorted(lists["dropped"])})
+
+    async def catalog_fail(request: Request) -> JSONResponse:
+        lists["fail"] = bool(json.loads(await request.body()).get("fail"))
+        return JSONResponse({"fail": lists["fail"]})
+
     async def completions(request: Request) -> Response:
         if request.headers.get("authorization") != f"Bearer {EXPECTED_KEY}":
             return JSONResponse({"error": {"message": "Invalid API key"}}, status_code=401)
@@ -917,6 +989,13 @@ def create_app() -> Starlette:
         routes=[
             Route("/v1/models", models),
             Route("/v1/chat/completions", completions, methods=["POST"]),
+            Route("/catalog/v1/models", catalog_models),
+            Route("/catalog/v1/chat/completions", completions, methods=["POST"]),
+            Route("/router/v1/models", router_models),
+            Route("/router/v1/chat/completions", completions, methods=["POST"]),
+            Route("/_e2e/catalog_hits", catalog_hits),
+            Route("/_e2e/catalog_drop", catalog_drop, methods=["POST"]),
+            Route("/_e2e/catalog_fail", catalog_fail, methods=["POST"]),
             Route("/v1/messages", messages, methods=["POST"]),
             Route("/_e2e/requests", requests_log),
             Route("/_e2e/reset", reset, methods=["POST"]),

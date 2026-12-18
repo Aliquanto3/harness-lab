@@ -316,6 +316,11 @@ def test_the_models_filters_and_sort_keys_exist_in_every_language():
             "test_warn",
             "test_fail",
             "testing",
+            # C5b: a provider's card, by the state of its key.
+            "key_stored",
+            "key_env",
+            "key_refused",
+            "key_reenter",
         }, lang
         assert set(diagnostic["sections"]) == {
             "sources",
