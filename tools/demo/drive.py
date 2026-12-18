@@ -35,6 +35,7 @@ MAIN_BOXES = {
     "picker": "#scenario-picker",
     "gauge": "#cache-gauge",
     "spend": "#bar-spend-toggle",
+    "tools_desc": "[data-demo=tools-desc]",  # marked by show_tool_descriptions
 }
 SHEET_INDEX = 0  # which entry of the Fiches list the take opens
 MAP_BOXES = {"map": "#harness-map-body .harness-map-grid"}
@@ -153,8 +154,30 @@ def main_sequence(page: Page, folder: Path) -> None:
         page.locator("#composer-input").click()
         rec.type(PROMPT, f"{prefix}_type")
         turn(rec, f"{prefix}_turn")
+    show_tool_descriptions(page)
     rec.hold("tools_final", 2)
     rec.save()
+
+
+def show_tool_descriptions(page: Page) -> None:
+    """Bring the tool descriptions into Contexte LLM's view and mark their heading.
+
+    After a turn the pane sits at its end, and later calls fold what was already read
+    (« Déjà lu à l'appel précédent »): take the first unfolded heading, measured, not in pixels.
+    """
+    page.evaluate(
+        """() => {
+          const label = [...document.querySelectorAll("#ctx .ctx-section-label")].find(
+            (node) => !node.closest("details:not([open])")
+              && /^\\s*Descriptions d.outils · \\d/.test(node.textContent));
+          if (!label) return;
+          label.dataset.demo = "tools-desc";
+          const pane = document.getElementById("ctx");
+          const top = label.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+          pane.scrollTop += top - pane.clientHeight * 0.3;
+        }"""
+    )
+    page.wait_for_timeout(400)
 
 
 def map_sequence(page: Page, folder: Path) -> None:

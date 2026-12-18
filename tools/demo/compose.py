@@ -207,7 +207,7 @@ def build(frames: Path) -> Film:
         [
             answer,
             ((1186, 200, 1580, 362), "Cycle d'appel de get_datetime", ORANGE, "below"),
-            ((748, 290, 1145, 330), "Descriptions d'outils : 271 tokens", PRIMARY),
+            ("tools_desc", "Descriptions d'outils : 271 tokens", PRIMARY),
             ((476, 655, 626, 776), "Schéma : outils sur le poste", PRIMARY),
         ],
     )

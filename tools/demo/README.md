@@ -54,11 +54,12 @@ contrôle et une limite dépliés). À refaire quand l'interface change.
    parlant), refaites-la seule, `main`, `map`, `llm`, `rag`, `mcp` ou `security`, en ajoutant son nom à la commande
    de `drive.py` (`map` lit la conversation laissée par `main` : rejouez `main` d'abord si le
    serveur a redémarré), puis relancez `compose.py`. Les cadres de mise en évidence nommés (réponse du
-   modèle, sélecteur de scénario, éléments des ateliers) sont mesurés sur chaque capture ;
-   ceux de l'écran principal après le tour avec outils sont placés en pixels, et les nombres de
-   leurs étiquettes (17 et 271 tokens de contexte) sont écrits dans `compose.py` (fonction
-   `build`) : vérifiez-les si la mise en page, le modèle ou les descriptions d'outils ont changé.
+   modèle, sélecteur de scénario, descriptions d'outils dans Contexte LLM, éléments des ateliers)
+   sont mesurés sur chaque capture ; les autres cadres de l'écran principal sont placés en pixels,
+   et les nombres des étiquettes (17 et 271 tokens de contexte) sont écrits dans `compose.py`
+   (fonction `build`) : vérifiez-les si la mise en page, le modèle ou les descriptions d'outils ont
+   changé.
 
-Le GIF pèse environ 2,7 Mo et dure 72 s (la vidéo MP4, 2,1 Mo). La dernière capture de l'écran principal (dossier
+Le GIF pèse environ 2,8 Mo et dure 72 s (la vidéo MP4, 2,1 Mo). La dernière capture de l'écran principal (dossier
 `main`, phase `tools_final`) sert aussi d'illustration au guide : `docs/assets/atelier.jpg`,
 en 1280 × 720.
