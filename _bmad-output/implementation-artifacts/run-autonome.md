@@ -69,3 +69,8 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:27 · B1 · review · lancé (Opus) · 5ad92dd0
 - 2026-12-18 20:32 · B1 · review · 1 medium et 2 tests corrigés, note de version ajoutée · 1d67a661
 - 2026-12-18 20:32 · B1 · PR · #187 ouverte · 1d67a661
+- 2026-12-18 20:34 · B2 · dev · fini, rebasée sur B1 revue (1d67a661), 142 tests ciblés verts · c62adb13
+- 2026-12-18 20:34 · B2 · second-avis · lancé · c62adb13
+- 2026-12-18 20:34 · D2 · dev · fini : écarts de la barre réduits sous 1400 px (pages.css), corrige aussi annex_language (allemand, déjà rouge sur main) · 3cb9eedf
+- 2026-12-18 20:34 · D2 · second-avis · lancé · 3cb9eedf
+- 2026-12-18 20:34 · B3 · décision · relecture de la spec lancée (second-avis) avant le code · c62adb13
