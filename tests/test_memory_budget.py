@@ -560,3 +560,31 @@ def test_budget_total_ratio_is_bounded(monkeypatch, value, cap_mb):
     _ram(monkeypatch, 32768, 32000)
 
     assert _cfg(budget_total_ratio=value).memory_budget.cap_bytes == cap_mb * MIB
+
+
+def test_ram_total_cap_said_when_the_available_ram_reads_zero(monkeypatch):
+    # B1 review: the total read (32 Go) but no available RAM: the proportional cap is said as
+    # such, never as a « [memory] budget_mb » nobody wrote.
+    _ram(monkeypatch, 32768, 0)
+    budget = _cfg().memory_budget
+
+    assert (budget.bytes, budget.cap_source, budget.measured) == (8192 * MIB, "ram_total", False)
+    assert budget.calc_fr() == (
+        f"plafond de 8{NB}192 Mo = 25{PCT} des 32,0 Go de RAM, RAM du poste non mesurée"
+    )
+    assert "budget_mb" not in budget.calc_fr(lang="en")
+
+
+@pytest.mark.parametrize("value", [float("inf"), True, -5, "abc"])
+def test_invalid_budget_mb_follows_the_total_ram(monkeypatch, value):
+    _ram(monkeypatch, 32768, 30000)
+    budget = _cfg(budget_mb=value).memory_budget
+
+    assert (budget.cap_bytes, budget.cap_source) == (8192 * MIB, "ram_total")
+
+
+def test_budget_total_ratio_has_no_effect_with_a_written_budget_mb(monkeypatch):
+    _ram(monkeypatch, 65536, 60000)
+    budget = _cfg(budget_mb=6144, budget_total_ratio=0.5).memory_budget
+
+    assert (budget.cap_bytes, budget.cap_source) == (6144 * MIB, "setting")

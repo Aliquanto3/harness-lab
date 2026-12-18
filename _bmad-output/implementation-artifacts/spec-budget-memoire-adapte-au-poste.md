@@ -225,3 +225,28 @@ légère (`dev-story` → `second-avis` → `reviewer`).
 - CA1 : `cap_source` reste `"default"` quand 25 % de la RAM totale ne dépasse pas 4 096 Mo, donc les textes du PC 16 Go sont ceux de 2.1.1. `"ram_total"` seulement au-dessus.
 - `harness-lab.toml` : `budget_mb` mis en commentaire (écrit, il imposerait le plafond et neutraliserait T1).
 - Reports : GPU (B2), part vidéo des modèles servis (T3 à T5).
+- Note de version : un `harness-lab.toml` local qui garde `budget_mb = 4096` actif (copie
+  modifiée de l'ancien fichier) reste plafonné à 4 096 Mo, comme le veut F7 ; le mettre en
+  commentaire pour profiter du plafond proportionnel.
+
+## Revue B1
+
+### Passe 1 (2026-12-18, SHA revu 5ad92dd0, CI absente)
+
+Base : origin/main 02edf7cc, à jour (pas de rebase). CI de branche non lancée (branche non
+poussée, consigne de l'orchestrateur) : jugement sur tests ciblés locaux.
+
+- Important · medium · second avis 1 · corrigé : RAM totale lue mais RAM disponible à 0, le
+  `MemoryBudget` n'avait pas `total_bytes`, donc un plafond `ram_total` de 8 192 Mo était
+  annoncé « plafond [memory] budget_mb de 8 192 Mo » alors que l'utilisateur n'a rien écrit.
+  `total_bytes` passé dans cette branche ; test `test_ram_total_cap_said_when_the_available_ram_reads_zero`.
+- Nit · low · second avis 2 · corrigé : tests ajoutés pour un `budget_mb` invalide (`inf`,
+  `true`, -5, texte) qui retombe sur le plafond proportionnel, et pour `budget_total_ratio`
+  sans effet quand `budget_mb` est écrit.
+- Nit · low · second avis 3 · corrigé (doc) : note de version ci-dessus (budget_mb local
+  gardé actif). Pas de section « non publiée » dans le CHANGELOG : à reprendre à la release.
+- Constats confirmés sans défaut : aucun écrivain de `budget_mb` dans l'application ; CA1
+  (textes 2.1.1 sur 16 Go), CA2 (8 192 Mo, modèle de 5 Go accepté, ligne `mémoire` ok) et
+  CA6 (fixed 6 144 Mo) couverts par des tests à valeurs littérales ; textes fr/en/de présents ;
+  arrondi du plafond au Mo jamais sous 4 096 Mo ; budget calculé une seule fois (pas d'état
+  partagé nouveau). Complexité : 0 constat.

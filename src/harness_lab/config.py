@@ -693,6 +693,8 @@ def compute_memory_budget(
             mode="fixed" if fixed else "dynamic",
             cap_bytes=cap,
             ratio=ratio,
+            # the total read, for the « = 25 % des 32 Go » of a proportional cap
+            total_bytes=total if total > 0 else None,
             **kept,
         )
     total = total if total > 0 else None
