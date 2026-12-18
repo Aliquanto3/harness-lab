@@ -1,48 +1,51 @@
-# Run autonome LFM3 (2026-10-28)
+# Run autonome budget mémoire et fournisseurs cloud (2026-12-18)
 
-Spec : `_bmad-output/specs/spec-harness-lab-lfm3/`. Enchaînement par story : dev-story → second-avis → reviewer → PR → CI verte → fusion.
+Specs : `spec-budget-memoire-adapte-au-poste.md` (stories B1 à B4) et
+`spec-fournisseurs-cloud-catalogue.md` (stories C1 à C6), plus le correctif D1 du scénario E2E
+`diagnostic`. Enchaînement par story : dev-story → second-avis → reviewer → PR → CI verte →
+fusion. Fichier d'état sur la branche `chore/etat-run-2026-12-18` (worktree
+`../harness-lab-etat`), jamais dans les PR de story.
 
 ## Périmètre
 
 | Périmètre | Epics | Note |
 |-----------|-------|------|
-| Dans le run | Epics 1 à 1 | Stories LFM3 1 (PR seule, déjà revue), 2 et 3 |
+| Dans le run | Correctif D1, budget mémoire B1 à B4, fournisseurs cloud C1 à C6 | Base `main` 02edf7cc (v2.2.0) |
+| Hors run | Déploiement sur serveur web | Entrée de `deferred-work.md` du 2026-12-18, à cadrer |
 
-Au plus 1 stories en développement à la fois
+Au plus 3 stories en développement à la fois
 
-## Sprint 1 — LFM3
+## Sprint 1 — Budget mémoire et fournisseurs cloud
 
 | Vague | Stories en parallèle | Après |
 |-------|----------------------|-------|
-| V0 | 1 · 2 | — |
-| V1 | 3 | 3 ← 2 |
+| V0 | D1 · B1 · C1 ★ | — |
+| V1 | B2 · C2 · C4 | B2 ← B1 ; C2 ← C1 ; C4 ← D1 |
+| V2 | B3 ★ · C3 | B3 ← B2 ; C3 ← C2 |
+| V3 | B4 · C6 | B4 ← B3, C4 ; C6 ← C2 |
+| V4 | C5 ★ | C5 ← C3, C4, B4 |
+
+| Story | Objet | Fichiers principaux |
+|-------|-------|---------------------|
+| D1 | E2E `diagnostic` : « Test réussi » absent sur le faux modèle cloud (échoue sur `main` depuis 440b4592) | `tools/e2e/run_e2e.py`, faux fournisseur |
+| B1 | T1 plafond proportionnel (25 % de la RAM totale, 4 096 Mo minimum) | `config.py`, textes, `tests/test_memory_budget.py` |
+| B2 | T2 détection GPU et ligne `mémoire` du diagnostic | `models/gpu.py`, `session/diagnostic.py`, `config.py` (`MemoryBudget.gpus`) |
+| B3 | T3 + T4 répartition RAM / VRAM et contrôle du budget (à risque : fiche relue avant le code) | `models/servers.py`, `models/load_registry.py`, textes |
+| B4 | T5 fiche modèle « dont X en mémoire vidéo », E2E | page Modèles, `tools/e2e/` |
+| C1 | T1 + T2 `CloudProvider`, héritage, clé par fournisseur, OpenRouter, `allowed_hosts` (à risque : fiche relue avant le code) | `config.py`, `harness-lab.toml` |
+| C2 | T3 lecture des listes, cache, événement | `models/cloud_catalog.py` |
+| C3 | T4 + T5 + T6 du catalogue au `CloudModel`, prix inconnu, empreinte | `config.py`, `greenops.py`, session |
+| C4 | F12 densité de la page Modèles (vue compacte, bascule, groupes repliables) | `diagnostic.html` et son script, E2E |
+| C5 | T7 cartes fournisseurs, menu, « Actualiser », textes en/de, E2E (transverse, revue Opus) | `diagnostic.html`, routes web, E2E |
+| C6 | T9 flux « liste des modèles » sur la page Sécurité | page Sécurité |
 
 ## Règles et décisions
 
-- 2026-10-28 : vérification préalable de la story 3 : `psutil.net_connections` trouve sans droits admin (session non élevée) le PID d'un processus enfant à l'écoute, en 5 ms, et `memory_info().rss` est lisible.
-- 2026-10-28 : llama-cpp-python 0.3.35 crée le contexte avec `swa_full = True` par défaut et HarnessLab ne le passe jamais : le chemin direct garde le calcul KV complet (story 2).
-- Story 2 part de la branche de la story 1 (même fichier `probe.py`) ; sa PR est reciblée sur `main` après fusion de #166.
+- Fichiers partagés : `config.py` (B1, B2, C1, C3 dans des zones distinctes ; rebase avant revue), textes `content/` (clés par préfixe : `config.budget.*` et `models.load_registry.*` pour B, `models.cloud.*` / `models.providers.*` pour C), page Modèles (C4 puis B4 puis C5, jamais deux dans la même vague), `tools/e2e/run_e2e.py` (D1 puis C4 puis B4 puis C5).
+- CI = pytest sur Windows et Ubuntu en 4 groupes, pas d'E2E : E2E locaux par tranches de 4 à 6 scénarios, jamais deux à la fois, après la CI verte de la story.
+- Pas de suite complète en local pendant le run (CI de branche).
+- Arrêts prévus pour Anaël : recette sur carte graphique (B, T7 de la spec) et clé OpenRouter (C, vérification finale avec de vraies clés). Le reste avance pendant l'attente.
 
 ## Journal
 
-- 2026-10-28 09:46 · 1 · PR · #166 ouverte · 75439216
-- 2026-10-28 09:52 · 2 · dev · spec prête, lancé · f92da5ba
-- 2026-10-28 09:58 · 1 · CI · verte (8/8) · 75439216
-- 2026-10-28 09:59 · 1 · fusion · #166 fusionnée (squash) · dc846bdc
-- 2026-10-28 10:06 · 2 · dev · fini, rebasée sur main, 291 tests verts · 2e596cfd
-- 2026-10-28 10:06 · 2 · second-avis · lancé · 2e596cfd
-- 2026-10-28 10:13 · 2 · second-avis · 6 constats (1 medium) · 2e596cfd
-- 2026-10-28 10:13 · 2 · review · 2 medium corrigés, 1 low différé, relu par l'orchestrateur · 63a1afb5
-- 2026-10-28 10:13 · 2 · PR · #167 ouverte · 63a1afb5
-- 2026-10-28 10:13 · 3 · dev · spec prête, lancé depuis la branche de la story 2 · 79a066db
-- 2026-10-28 10:25 · 2 · CI · verte (8/8) · 63a1afb5
-- 2026-10-28 10:25 · 2 · fusion · #167 fusionnée (squash) · 7119e8e7
-- 2026-10-28 10:30 · 3 · dev · fini, rebasée sur main · ddfb0301
-- 2026-10-28 10:30 · 3 · second-avis · lancé · ddfb0301
-- 2026-10-28 10:35 · 3 · second-avis · 5 constats (1 medium) · ddfb0301
-- 2026-10-28 10:35 · 3 · review · lancé · ddfb0301
-- 2026-10-28 10:44 · 3 · review · 2 medium corrigés, 2 low différés, relu par l'orchestrateur · b8175103
-- 2026-10-28 10:44 · 3 · PR · #168 ouverte · b8175103
-- 2026-10-28 10:54 · 3 · CI · verte (8/8) · b8175103
-- 2026-10-28 10:54 · 3 · fusion · #168 fusionnée (squash) · 46fb1580
-- 2026-10-28 10:55 · run · décision · run terminé : stories 1, 2 et 3 fusionnées (#166, #167, #168) · 46fb1580
+- 2026-12-18 20:16 · run · décision · run lancé, base main 02edf7cc, vagues V0 à V4 · 02edf7cc

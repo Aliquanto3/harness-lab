@@ -61,3 +61,15 @@ development_status:
   17-3-atelier-mcp-pictogrammes-colonne-modele: done
   17-4-atelier-rag-contexte-long-apres-appliquer: done
   17-5-securite-regle-en-pastille-filtre-vide: done
+  # Run du 2026-12-18 (run-autonome.md) : correctif D1, budget mémoire B1-B4, fournisseurs cloud C1-C6
+  d1-e2e-diagnostic-test-reussi-cloud: ready-for-dev
+  b1-plafond-proportionnel: ready-for-dev
+  b2-detection-gpu-et-diagnostic: ready-for-dev
+  b3-repartition-ram-vram-et-controle: ready-for-dev
+  b4-fiche-modele-memoire-video: ready-for-dev
+  c1-configuration-fournisseurs: ready-for-dev
+  c2-catalogue-des-modeles: ready-for-dev
+  c3-du-catalogue-au-modele: ready-for-dev
+  c4-densite-page-modeles: ready-for-dev
+  c5-interface-fournisseurs: ready-for-dev
+  c6-page-securite-flux-catalogue: ready-for-dev
