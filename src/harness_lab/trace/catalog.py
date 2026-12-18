@@ -83,6 +83,10 @@ class HarnessErrorPayload(BaseModel):
     http_status: int | None = None
     retry_after_s: float | None = None
     quota_scope: Literal["second", "minute", "day", "unknown"] | None = None
+    # 2026-12-18: a file's failed probe (shown on its card, never among the checks).
+    # "probe" is the only value the page reads; any other is kept as is (former payloads).
+    source: str | None = None
+    path: str | None = None
 
 
 SessionState = Literal[

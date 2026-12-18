@@ -1958,6 +1958,18 @@ models:
   count_filtered:
     one: "{count} modèle sur {total}"
     other: "{count} modèles sur {total}"
+  # 2026-12-18: what works first, what does not in a folded section below the cards.
+  usable_summary:
+    one: "{count} modèle utilisable"
+    other: "{count} modèles utilisables"
+  unusable_summary:
+    one: "{count} non utilisable"
+    other: "{count} non utilisables"
+  unusable:
+    title:
+      one: "Modèle non utilisable ({count})"
+      other: "Modèles non utilisables ({count})"
+    hint: "Ces modèles ont été trouvés mais ne peuvent pas être chargés ici."
   filters:
     name: "Filtrer les modèles"
     hosting: "Hébergement"

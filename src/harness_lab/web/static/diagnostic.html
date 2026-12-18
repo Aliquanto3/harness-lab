@@ -238,6 +238,7 @@
       <h2 id="candidates-title" data-i18n="diagnostic.candidates_title">💻 Modèles locaux détectés</h2>
       <!-- Story 3 of 2026-09-30: until the `model` check, the search and its probes, never
            « Aucun candidat trouvé. » -->
+      <p id="models-summary" class="models-summary" hidden></p>
       <div id="candidates-search" class="search-status" role="status" hidden>
         <p data-i18n="diagnostic.searching">Recherche et test des modèles en cours…</p>
         <p id="candidates-progress-text" class="search-count" hidden></p>
@@ -430,6 +431,10 @@
     const items = new Map(); // check key -> its line
     const checkStates = new Map(); // check key -> { check, status, blocking }
     let panelChosen = false; // the user opened or closed it: their choice holds
+    // A file's failed probe (`source: "probe"`): its loader message, by path. It belongs to the
+    // model's card, not to the workstation checks.
+    const probeErrors = new Map();
+    let unusableOpen = false; // the « Modèles non utilisables » section: the user's choice holds
 
     function fillLine(li, label, text, detail) {
       const strong = node("strong", "", label);
@@ -497,6 +502,11 @@
     // `live`: false for the history replayed by the stream; its line is shown, but an error of
     // an earlier moment (a brick's, a turn's) neither counts as a failure nor opens the panel.
     function renderHarnessError(payload, live) {
+      if (payload.source === "probe") {
+        if (payload.path) probeErrors.set(payload.path, payload.cause || payload.message_text);
+        if (body) paint();
+        return;
+      }
       const li = node("li", "fail");
       fillLine(li, t("diagnostic.error"), payload.message_text, payload.cause);
       dropLoadingNote();
@@ -1006,12 +1016,45 @@
       filterEls.publisher.value = seen.has(value) ? value : "";
     }
 
+    // « Modèles non utilisables (N) »: one line per card whose sources are all incompatible, under
+    // the groups, folded unless the user unfolded it.
+    function unusableNode(cards) {
+      const element = node("details", "unusable-models");
+      element.dataset.key = "unusable";
+      // The section on screen, if any, is the truth: a repaint between a click on its summary
+      // and the (asynchronous) `toggle` must not fold it back.
+      const current = localEl.querySelector(":scope > details.unusable-models");
+      element.open = current ? current.open : unusableOpen;
+      const summary = node("summary", "", t("models.unusable.title", { count: cards.length }));
+      const hint = node("p", "unusable-hint", t("models.unusable.hint"));
+      const list = node("ul", "unusable-list");
+      for (const v of cards) {
+        const m = v.members.find((x) => !x.usable) ?? v.members[0];
+        const c = candidateOf(m);
+        const reason = m.disabled_text || c?.reason || t("diagnostic.served.unusable");
+        const item = node("li", "unusable-item");
+        item.dataset.key = v.card.id;
+        item.dataset.card = v.card.id;
+        const head = node("span", "unusable-head");
+        head.append(node("strong", "unusable-name", v.card.name), node("span", "unusable-publisher", v.group.publisher_text));
+        item.append(head, node("span", "unusable-reason", reason));
+        const technical = (c?.path && probeErrors.get(c.path)) || "";
+        if (technical && technical !== reason) item.append(node("small", "unusable-technical", technical));
+        list.append(item);
+      }
+      element.append(summary, hint, list);
+      return element;
+    }
+
     function zone(all, hosting, wanted) {
       const mine = all.filter((v) => v.card.hosting === hosting);
       const shown = mine.filter((v) => matches(v, wanted));
       const sort = SORT_KEYS[filterEls.sort.value];
       const groups = new Map();
+      // Cloud cards are never « incompatible »; a local card with one usable source stays put.
+      const unusable = shown.filter((v) => v.state === "incompatible");
       for (const v of shown) {
+        if (v.state === "incompatible") continue;
         const key = `${v.group.hosting}:${v.group.publisher_id}`;
         if (!groups.has(key)) groups.set(key, { group: v.group, cards: [] });
         groups.get(key).cards.push(v);
@@ -1020,7 +1063,8 @@
         if (sort) cards.sort((a, b) => compareValues(sort(a), sort(b)) || a.order - b.order);
         return groupNode(group, cards);
       });
-      return { rows, mine, shown };
+      if (unusable.length) rows.push(unusableNode(unusable));
+      return { rows, mine, shown, unusable };
     }
 
     function zoneNote(text, key) {
@@ -1072,6 +1116,11 @@
         patchList(cloudEl, cloudRows);
       }
       // The counter: « 17 modèles (19 sources) au dernier diagnostic », « 5 modèles sur 17 ».
+      const summaryEl = $("models-summary");
+      const bad = all.filter((v) => v.state === "incompatible" && !v.cloud).length;
+      const good = local.mine.length - bad;
+      summaryEl.hidden = !local.mine.length;
+      summaryEl.textContent = [t("models.usable_summary", { count: good }), bad ? t("models.unusable_summary", { count: bad }) : ""].filter(Boolean).join(" · ");
       const total = all.length;
       const sources = all.reduce((n, v) => n + v.members.length, 0);
       const shown = local.shown.length + network.shown.length;
@@ -1406,6 +1455,10 @@
     // The user opens or closes the checks: their choice holds until the page reloads (a
     // click on the summary, Entrée and Espace included).
     checksPanel.querySelector("summary").addEventListener("click", () => { panelChosen = true; });
+    // `toggle` does not bubble: caught on the way down.
+    localEl.addEventListener("toggle", (event) => {
+      if (event.target.classList?.contains("unusable-models")) unusableOpen = event.target.open;
+    }, true);
     for (const button of $("filter-hosting").querySelectorAll("button")) {
       button.addEventListener("click", () => setHosting(button.dataset.value));
     }
