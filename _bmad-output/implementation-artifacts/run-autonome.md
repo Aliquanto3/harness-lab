@@ -194,3 +194,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-19 00:02 · D3 · dev · fini : 3 régressions corrigées (résumé cloud_catalog_updated C2, 8 flux security_page C6, compteur à 1272 px C4) ; 13 rag_lab* = faux échecs de découpage (prérequis rag/rag_rerank) ; 5 préexistants · 1b55407d
 - 2026-12-19 00:02 · D3 · second-avis · 5 low (nom du fournisseur, raison en français, commentaire CSS) · 1b55407d
 - 2026-12-19 00:02 · D3 · review · lancée (Sonnet) · 1b55407d
+- 2026-12-19 00:05 · D3 · review · passe 1 (Sonnet) : nom du fournisseur dans le résumé, commentaire CSS ; raison en français reportée ; E2E 123/1 (préexistant) · d587d5ca
+- 2026-12-19 00:05 · D3 · décision · PR #199 ouverte · d587d5ca
