@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.2.0 — 2026-12-18
+
+Page Modèles centrée sur ce qui marche, README à la charte v2.1, specs du budget mémoire et des fournisseurs cloud.
+
+### Contenu
+
+- **Page Modèles** : les modèles locaux dont la sonde échoue ne sont plus listés parmi les contrôles. Ils sont rangés dans un volet replié « Modèles non utilisables (N) », avec une aide pour creuser. Le résumé annonce « N modèles utilisables · M non utilisables ».
+- **Éditeurs et logos** : Nemotron est rattaché à NVIDIA (`names_first` dans `publishers.yaml`, en fr, en et de). Logos Liquid AI (LFM) et OpenBMB (MiniCPM) ajoutés, provenance dans `SOURCES.md`.
+- **Événement `harness_error`** : champs facultatifs `source` (« probe » pour une sonde en échec) et `path`. Les anciens événements restent valides.
+- **README** : GIF et vidéo de démonstration refaits à la charte v2.1. Le cadre « Descriptions d'outils » est désormais mesuré dans la page.
+- **Specs prêtes à développer** (`_bmad-output/implementation-artifacts/`) : budget mémoire adapté au poste et à la carte graphique (25 % de la RAM totale, VRAM estimée) ; fournisseurs cloud (liste, OpenRouter, catalogue des modèles de chaque API, page Modèles plus dense).
+- **Reports** : déploiement futur sur un serveur web multi-utilisateurs (sécurité, FinOps).
+- **Tests** : l'erreur de sonde est cherchée parmi tous les événements du journal, plus seulement le premier (test instable en CI).
+
+### Limites
+
+- Le scénario E2E `diagnostic` échoue sur `main` (« le modèle n'a pas appelé l'outil de test »), indépendamment de cette version.
+- Les deux specs ne sont pas encore implémentées : le budget mémoire reste plafonné à 4096 Mo.
+
 ## 2.1.1 — 2026-11-06
 
 Correctif : filet or des titres en thème clair.
