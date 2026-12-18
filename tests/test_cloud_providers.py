@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 from pydantic import SecretStr, ValidationError
 
 from harness_lab import config
+from harness_lab.messages import render
 
 SHIPPED = Path(__file__).parent / "fixtures" / "cloud_models_effective_v2_2_0.json"
 PROVIDERS = ["groq", "mistral", "google", "anthropic", "openai", "openrouter"]
@@ -52,7 +54,10 @@ def test_shipped_models_keep_their_effective_fields_after_inheritance():
     expected = json.loads(SHIPPED.read_text(encoding="utf-8"))
     models, _ = _load().cloud_models
 
-    got = [m.model_dump(mode="json", exclude={"provider_id", "recommended"}) for m in models]
+    got = [
+        m.model_dump(mode="json", exclude={"provider_id", "recommended", "from_catalog"})
+        for m in models
+    ]
 
     assert got == expected
 
@@ -441,3 +446,355 @@ def test_a_provider_key_env_is_refused_as_otlp_auth_env():
 
     settings["otel"]["auth_env"] = "LANGFUSE_AUTH"
     assert _load(settings).otel_auth_env == "LANGFUSE_AUTH"
+
+
+# ---------- C3: from a provider's list to a `CloudModel` ----------
+
+FETCHED = "2026-12-18T09:12:00+00:00"
+
+
+def seed_catalog(provider_id: str, models: list[dict], fetched_at: str = FETCHED) -> None:
+    """A provider's list as `read_catalog` saves it (`data_dir()/cloud_catalog/<id>.json`)."""
+    rows = [
+        {
+            "label": m["id"],
+            "context": None,
+            "tools": None,
+            "reasoning": None,
+            "input_usd_per_mtok": None,
+            "output_usd_per_mtok": None,
+            "kind": "text",
+            "upstream": None,
+            **m,
+        }
+        for m in models
+    ]
+    path = config.data_dir() / "cloud_catalog" / f"{provider_id}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = {"fetched_at": fetched_at, "other_count": 0, "models": rows}
+    path.write_text(json.dumps(body), encoding="utf-8")
+
+
+@pytest.fixture
+def no_network(monkeypatch):
+    """C3 reads the saved list only: any client opened for a list is a failure (AD-15)."""
+    from harness_lab.models import cloud_catalog
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("aucun appel réseau attendu")
+
+    monkeypatch.setattr(cloud_catalog, "create_client", refuse)
+
+
+TRICKY_IDS = [
+    "a/b",
+    "a_b",
+    "A_b",
+    "a-b",
+    "a.b",
+    "a__b",
+    "a_b_",
+    "_a_b",
+    "openai/gpt-4o",
+    "openai/gpt-4o:free",
+    "openai/gpt-4o:beta",
+    "openai_gpt_4o",
+    "mistral-small-latest",
+    "mistral_small_latest",
+    "Mistral-Small-Latest",
+    "models/gemini-2.5-flash",
+    "é",
+    "è",
+    "",
+]
+
+
+def test_catalog_model_id_is_injective_and_matches_the_id_pattern():
+    ids = [config.catalog_model_id("openrouter", m) for m in TRICKY_IDS]
+
+    assert len(set(ids)) == len(TRICKY_IDS)
+    for model_id in ids:
+        assert re.fullmatch(r"[a-z0-9_]+", model_id)
+        assert model_id.startswith("openrouter__")
+
+
+def test_catalog_model_id_keeps_a_clean_id_and_hashes_any_lossy_one():
+    assert config.catalog_model_id("groq", "llama_3_70b") == "groq__llama_3_70b"
+    lossy = config.catalog_model_id("openrouter", "openai/gpt-4o:free")
+    base, _, digest = lossy.removeprefix("openrouter__").rpartition("__")
+    assert base == "openai_gpt_4o_free" and len(digest) == 10
+    assert all(c in "0123456789abcdef" for c in digest)
+    # the same model always gets the same id (the saved choice depends on it)
+    assert lossy == config.catalog_model_id("openrouter", "openai/gpt-4o:free")
+    assert config.catalog_model_id("x", "a__b") != config.catalog_model_id("x", "a_b")
+
+
+def test_a_declared_model_is_recognised_by_provider_and_model_even_never_listed(no_network):
+    cfg = _load()
+
+    entry = cfg.cloud_model_for("mistral", "mistral-small-latest")
+
+    assert entry is cfg.cloud_model("mistral")  # the declared entry, as it is: no duplicate
+    assert entry.recommended is True and entry.from_catalog is False
+    assert cfg.cloud_ref("mistral", "mistral-small-latest") == "mistral"
+
+
+def test_a_catalog_model_is_built_with_prudent_defaults(no_network):
+    seed_catalog("mistral", [{"id": "open-mistral-nemo", "context": 131072, "tools": True}])
+    cfg = _load()
+
+    entry = cfg.cloud_model_for("mistral", "open-mistral-nemo")
+
+    assert entry.id == config.catalog_model_id("mistral", "open-mistral-nemo")
+    assert (entry.provider_id, entry.model, entry.provider) == (
+        "mistral",
+        "open-mistral-nemo",
+        "Mistral AI",
+    )
+    assert (entry.base_url, entry.key_env, entry.training) == (
+        "https://api.mistral.ai/v1",
+        "MISTRAL_API_KEY",
+        "opt_out",
+    )
+    assert (entry.context, entry.tools, entry.reasoning) == (131072, True, None)
+    assert (entry.pricing, entry.recommended, entry.from_catalog) == (None, False, True)
+    # not passed on to a model not tuned by hand: the provider's sampling and stream_usage
+    assert (entry.sampling, entry.stream_usage) == ([], False)
+    assert entry.min_interval_s == 1  # the provider's pace is kept
+    assert entry.max_tokens_field == "max_tokens"
+
+
+def test_a_catalog_model_without_window_nor_tools_gets_8192_and_no_tools(no_network):
+    seed_catalog("groq", [{"id": "some-model"}])
+
+    entry = _load().cloud_model_for("groq", "some-model")
+
+    assert (entry.context, entry.tools) == (config.DEFAULT_CATALOG_CONTEXT, False)
+    assert config.DEFAULT_CATALOG_CONTEXT == 8192
+
+
+def test_an_openai_catalog_model_names_its_output_limit_for_the_responses_api(no_network):
+    seed_catalog("openai", [{"id": "gpt-4.1-mini"}])
+
+    entry = _load().cloud_model_for("openai", "gpt-4.1-mini")
+
+    assert entry.api == "openai_responses" and entry.max_tokens_field == "max_output_tokens"
+
+
+def test_an_openrouter_model_takes_the_list_prices_and_an_unknown_training(no_network):
+    seed_catalog(
+        "openrouter",
+        [
+            {
+                "id": "mistralai/mistral-small-3.2-24b-instruct",
+                "context": 32768,
+                "tools": True,
+                "input_usd_per_mtok": 0.1,
+                "output_usd_per_mtok": 0.3,
+            },
+            {"id": "acme/free-model:free", "input_usd_per_mtok": 0.0, "output_usd_per_mtok": 0.0},
+            {"id": "acme/half-priced", "input_usd_per_mtok": 1.0},
+        ],
+    )
+    cfg = _load()
+
+    priced = cfg.cloud_model_for("openrouter", "mistralai/mistral-small-3.2-24b-instruct")
+    free = cfg.cloud_model_for("openrouter", "acme/free-model:free")
+    half = cfg.cloud_model_for("openrouter", "acme/half-priced")
+
+    assert priced.pricing is not None
+    assert (priced.pricing.input_usd_per_mtok, priced.pricing.output_usd_per_mtok) == (0.1, 0.3)
+    assert priced.pricing.checked.isoformat() == "2026-12-18"
+    assert priced.training == "unknown" and priced.sampling == []
+    assert free.pricing is not None and free.pricing.output_usd_per_mtok == 0
+    assert half.pricing is None  # one price missing: unknown, never half counted
+
+
+def test_a_model_absent_from_the_last_list_is_refused_with_the_reason(no_network):
+    seed_catalog("mistral", [{"id": "open-mistral-nemo"}])
+    cfg = _load()
+
+    with pytest.raises(config.CloudChoiceRefused) as refused:
+        cfg.cloud_model_for("mistral", "mistral-tiny-2023")
+
+    assert refused.value.message.key == "config.cloud.choice_withdrawn"
+    text = render(refused.value.message, "fr")
+    assert "« mistral-tiny-2023 » n'est plus proposé par le fournisseur Mistral AI" in text
+    assert cfg.cloud_model(config.catalog_model_id("mistral", "mistral-tiny-2023")) is None
+    # the recommended one stays choosable whatever the list says (CA4)
+    assert cfg.cloud_model_for("mistral", "mistral-small-latest").id == "mistral"
+
+
+def test_a_list_never_read_accepts_the_recommended_only(no_network):
+    cfg = _load()
+
+    with pytest.raises(config.CloudChoiceRefused) as refused:
+        cfg.cloud_model_for("mistral", "open-mistral-nemo")
+
+    assert refused.value.message.key == "config.cloud.choice_never_read"
+    assert "seuls ses modèles recommandés" in render(refused.value.message, "fr")
+    assert cfg.cloud_model_for("google", "gemma-4-26b-a4b-it").id == "gemma"
+
+
+@pytest.mark.parametrize("provider_id", ["nope", "openrouter"])
+def test_an_unknown_or_disabled_provider_is_refused(no_network, provider_id):
+    seed_catalog("openrouter", [{"id": "acme/model"}])
+    settings = {"cloud": {"providers": [{"id": "openrouter", "enabled": False}]}}
+    cfg = _load(settings)
+
+    with pytest.raises(config.CloudChoiceRefused) as refused:
+        cfg.cloud_model_for(provider_id, "acme/model")
+
+    assert refused.value.message.key == "config.cloud.choice_no_provider"
+    assert cfg.cloud_model(config.catalog_model_id(provider_id, "acme/model")) is None
+
+
+def test_cloud_model_finds_a_catalog_model_by_its_derived_id_until_it_leaves_the_list(no_network):
+    seed_catalog("openrouter", [{"id": "acme/model:free"}])
+    model_id = config.catalog_model_id("openrouter", "acme/model:free")
+
+    found = _load().cloud_model(model_id)
+    seed_catalog("openrouter", [{"id": "acme/other"}])
+
+    assert found is not None and (found.id, found.model) == (model_id, "acme/model:free")
+    assert _load().cloud_model(model_id) is None
+
+
+def test_selected_model_reads_the_new_form_and_still_the_old_one():
+    seed_catalog("openrouter", [{"id": "acme/model:free"}])
+    derived = config.catalog_model_id("openrouter", "acme/model:free")
+
+    catalog = _load(
+        {"selected_model": {"kind": "cloud", "provider": "openrouter", "model": "acme/model:free"}}
+    )
+    recommended = _load(
+        {
+            "selected_model": {
+                "kind": "cloud",
+                "provider": "mistral",
+                "model": "mistral-small-latest",
+            }
+        }
+    )
+    old = _load({"selected_model": {"kind": "cloud", "ref": "groq"}})
+    broken = _load({"selected_model": {"kind": "cloud", "provider": "", "model": "x"}})
+
+    assert catalog.selected_model == {
+        "kind": "cloud",
+        "ref": derived,
+        "provider": "openrouter",
+        "model": "acme/model:free",
+    }
+    assert recommended.selected_model is not None
+    assert recommended.selected_model["ref"] == "mistral"
+    assert old.selected_model == {"kind": "cloud", "ref": "groq"}
+    assert broken.selected_model == {"kind": "cloud", "ref": ""}
+
+
+def test_selected_model_value_writes_a_catalog_model_by_provider_and_model(no_network):
+    seed_catalog("openrouter", [{"id": "acme/model:free"}])
+    cfg = _load()
+    catalog = cfg.cloud_model_for("openrouter", "acme/model:free")
+    declared = cfg.cloud_model("groq")
+
+    assert config.selected_model_value("cloud", catalog.id, catalog) == {
+        "kind": "cloud",
+        "provider": "openrouter",
+        "model": "acme/model:free",
+    }
+    assert config.selected_model_value("cloud", "groq", declared) == {
+        "kind": "cloud",
+        "ref": "groq",
+    }
+    assert config.selected_model_value("file", "C:/m.gguf") == {"kind": "file", "ref": "C:/m.gguf"}
+
+
+def test_the_last_model_chosen_by_provider_is_kept_for_each_provider(no_network):
+    from harness_lab.session.effects import apply_setting, model_choice_writes
+
+    seed_catalog("openrouter", [{"id": "acme/model:free"}])
+    cfg = _load()
+    for entry in (cfg.cloud_model("groq"), cfg.cloud_model_for("openrouter", "acme/model:free")):
+        for write in model_choice_writes("cloud", entry.id, entry):
+            apply_setting(write)
+
+    settings = config.read_settings()
+    assert settings["cloud_last_models"] == {
+        "groq": "openai/gpt-oss-120b",
+        "openrouter": "acme/model:free",
+    }
+    assert config.load_config().cloud_last_models == settings["cloud_last_models"]
+    assert settings["selected_model"] == {
+        "kind": "cloud",
+        "provider": "openrouter",
+        "model": "acme/model:free",
+    }
+    assert _load({"cloud_last_models": ["x"]}).cloud_last_models == {}
+
+
+# ---------- C3, revue (passe 1) ----------
+
+
+def test_a_disabled_declaration_keeps_the_model_out_of_the_list_choice(no_network):
+    seed_catalog("mistral", [{"id": "mistral-small-latest"}, {"id": "open-mistral-nemo"}])
+    cfg = _load({"cloud": {"models": [{"id": "mistral", "enabled": False}]}})
+
+    with pytest.raises(config.CloudChoiceRefused) as refused:
+        cfg.cloud_model_for("mistral", "mistral-small-latest")
+
+    assert refused.value.message.key == "config.cloud.choice_disabled"
+    assert "est désactivé" in render(refused.value.message, "fr")
+    derived = config.catalog_model_id("mistral", "mistral-small-latest")
+    assert cfg.cloud_model("mistral") is None and cfg.cloud_model(derived) is None
+    # the other models of the list stay choosable
+    assert cfg.cloud_model_for("mistral", "open-mistral-nemo").from_catalog is True
+
+
+def test_a_forged_id_names_only_its_own_provider_list(no_network):
+    seed_catalog("openrouter", [{"id": "acme/model"}])
+    cfg = _load()
+    forged = config.catalog_model_id("mistral", "acme/model")
+
+    assert cfg.cloud_model(forged) is None
+    assert cfg.cloud_model(config.catalog_model_id("openrouter", "acme/model")) is not None
+    with pytest.raises(config.CloudChoiceRefused) as refused:
+        cfg.cloud_model_for("mistral", "acme/model")
+    assert refused.value.message.key == "config.cloud.choice_never_read"
+
+
+def test_a_declared_id_of_the_derived_form_is_rejected(no_network):
+    seed_catalog("openrouter", [{"id": "acme_model"}])
+    derived = config.catalog_model_id("openrouter", "acme_model")
+    declared = {
+        "id": derived,
+        "provider_id": "openrouter",
+        "model": "acme/other",
+        "context": 4096,
+    }
+    cfg = _load({"cloud": {"models": [declared]}})
+
+    models, errors = cfg.cloud_models
+    assert all(m.id != derived for m in models)
+    assert any(f"« {derived} » écarté" in render(e, "fr") for e in errors)
+    found = cfg.cloud_model(derived)  # the list's model, not masked by the declaration
+    assert found is not None and found.model == "acme_model" and found.from_catalog
+
+
+def test_concurrent_choices_keep_each_provider_last_model():
+    from harness_lab.session.effects import SettingWrite, apply_setting
+
+    providers = [f"p{n}" for n in range(8)]
+
+    def choose(provider_id: str) -> None:
+        for i in range(5):
+            apply_setting(
+                SettingWrite(key="cloud_last_models", value={provider_id: f"m{i}"}, merge=True)
+            )
+
+    threads = [threading.Thread(target=choose, args=(p,)) for p in providers]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert config.read_settings()["cloud_last_models"] == dict.fromkeys(providers, "m4")

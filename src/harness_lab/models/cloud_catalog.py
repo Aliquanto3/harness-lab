@@ -13,6 +13,7 @@ Contract for C3 and C5:
                  kind, upstream)   # None = the API does not say
     CatalogState(provider_id, fetched_at, models, error_text, stale, other_count, error)
     read_catalog(provider, key, *, force=False, now=None, transport=None) -> CatalogState
+    cached_catalog(provider) -> CatalogState | None   # C3: the saved list only, no call
     refresh_catalog(provider, key, *, force=False, now=None, transport=None) -> CatalogState
 `models` holds the kind text only (decision 3); `other_count` counts what was left out.
 `transport` is for tests only (`httpx.MockTransport`).
@@ -379,6 +380,15 @@ def _state_from_cache(
     text = mask_key(str(failure), key)
     fetched_at, models, other = cached if cached else (None, (), 0)
     return CatalogState(provider.id, fetched_at, models, text, True, other, failure)
+
+
+def cached_catalog(provider: CloudProvider) -> CatalogState | None:
+    """C3 (T4, CA4): the provider's last list read, as saved, however old: never a network
+    call. `None` when none was ever read (or its file is unreadable)."""
+    cached = _load_cache(provider.id)
+    if cached is None:
+        return None
+    return CatalogState(provider.id, cached[0], cached[1], None, False, cached[2])
 
 
 def read_catalog(

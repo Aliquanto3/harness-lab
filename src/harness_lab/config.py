@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import dataclasses
 import errno
+import hashlib
 import ipaddress
 import json
 import math
 import os
+import re
 import sys
 import threading
 import tomllib
@@ -320,6 +322,9 @@ class CloudModel(_Strict):
     provider_id: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$")
     # Cloud providers (C1): set and tested by hand for the demo, listed first by the catalog.
     recommended: bool = False
+    # Cloud providers (C3): built from its provider's model list (`Config.cloud_model_for`),
+    # never declared: its price is unknown when the list gives none (« non compté », T5).
+    from_catalog: bool = False
 
     @field_validator("base_url")
     @classmethod
@@ -497,6 +502,75 @@ def _rejected(key: str, name: Any, exc: ValidationError) -> str:
         if e["loc"][:1] in (("auth_header",), ("extra_headers",)) and e["type"] == "value_error"
     )
     return _message(key, name=name, fields=fields, reasons=reasons)
+
+
+# Cloud providers (C3, F7): the window of a catalog model whose list does not give one.
+DEFAULT_CATALOG_CONTEXT = 8192
+_LOSSLESS_SLUG = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
+
+
+def catalog_model_id(provider_id: str, model_id: str) -> str:
+    """C3: the `CloudModel.id` of a provider's catalog model, `<provider_id>__<slug>`, matching
+    `^[a-z0-9_]+$` and injective. A model id already of the form `a_b1` (no `__`) is its own
+    slug; any other (capitals, `/`, `:`, `.`, `-`, `__`) is normalised, then given `__` and 10
+    hexadecimal digits of its SHA-256: a normalised slug always holds `__`, a kept one never,
+    so `a/b`, `a_b` and `A_b` never share an id."""
+    if _LOSSLESS_SLUG.match(model_id):
+        return f"{provider_id}__{model_id}"
+    base = re.sub(r"[^a-z0-9]+", "_", model_id.lower()).strip("_") or "m"
+    digest = hashlib.sha256(model_id.encode("utf-8")).hexdigest()[:10]
+    return f"{provider_id}__{base}__{digest}"
+
+
+class CloudChoiceRefused(ValueError):
+    """C3: why a provider's model cannot be chosen (CA4), as a `Message`."""
+
+    def __init__(self, message: Message) -> None:
+        super().__init__(str(message))
+        self.message = message
+
+
+def catalog_cloud_model(provider: CloudProvider, row: Any, fetched_at: date | None) -> CloudModel:
+    """C3 (T4, F7): the `CloudModel` of `row` (a `CatalogModel` of `provider`'s list), with
+    prudent defaults: the provider's fields (`_with_provider`), the list's window (else
+    `DEFAULT_CATALOG_CONTEXT`) and tool calling (else none), no driven reasoning, neither the
+    provider's `sampling` nor `stream_usage`, the list's prices (OpenRouter) else none, the
+    output limit's name of the provider's API, the EcoLogits names when EcoLogits knows the
+    model (T6). Raises `ValidationError` when the list's description cannot make one."""
+    from harness_lab.greenops import ecologits_match
+
+    entry: dict[str, Any] = {
+        "id": catalog_model_id(provider.id, row.id),
+        "provider_id": provider.id,
+        "model": row.id,
+        "context": row.context if row.context and row.context > 0 else DEFAULT_CATALOG_CONTEXT,
+        "tools": row.tools is True,
+        "max_tokens_field": (
+            "max_output_tokens" if provider.api == "openai_responses" else "max_tokens"
+        ),
+        "stream_usage": False,
+        "sampling": [],
+        "from_catalog": True,
+    }
+    prices = (row.input_usd_per_mtok, row.output_usd_per_mtok)
+    if all(isinstance(v, int | float) and v >= 0 for v in prices) and fetched_at is not None:
+        entry["pricing"] = {
+            "input_usd_per_mtok": prices[0],
+            "output_usd_per_mtok": prices[1],
+            "checked": fetched_at,
+        }
+    impacts = ecologits_match(provider.ecologits_provider, row.id, aggregator=provider.aggregator)
+    if impacts is not None:
+        entry["impacts"] = impacts
+    return CloudModel.model_validate(_with_provider(entry, provider))
+
+
+def selected_model_value(kind: str, ref: str, entry: CloudModel | None = None) -> dict[str, str]:
+    """AD-20, C3: the `selected_model` written to settings.json: `{kind, ref}`, or for a
+    catalog model `{kind: cloud, provider, model}` (its id is derived, never stored)."""
+    if kind == "cloud" and entry is not None and entry.from_catalog and entry.provider_id:
+        return {"kind": "cloud", "provider": entry.provider_id, "model": entry.model}
+    return {"kind": kind, "ref": ref}
 
 
 class ModelFile(_Strict):
@@ -1039,15 +1113,23 @@ class Config:
     def cloud_provider(self, provider_id: str) -> CloudProvider | None:
         return next((p for p in self.cloud_providers if p.id == provider_id), None)
 
-    @cached_property
+    @property
     def cloud_models(self) -> tuple[list[CloudModel], list[str]]:
         """The enabled, valid cloud models, and why each invalid entry (or provider) was left
         out (French). C1: an entry with a `provider_id` inherits from that provider before its
         validation (`_with_provider`); an unknown or invalid provider is an error, never
         ignored; a disabled provider leaves its models out."""
+        valid, _, errors = self._cloud_model_table
+        return valid, errors
+
+    @cached_property
+    def _cloud_model_table(self) -> tuple[list[CloudModel], list[CloudModel], list[str]]:
+        """`cloud_models`, plus the valid entries left out as disabled (C3: a disabled
+        declaration of a provider's model keeps it from being chosen from its list)."""
         providers, errors = self._cloud_provider_table
         errors = list(errors)
         valid: list[CloudModel] = []
+        disabled: list[CloudModel] = []
         for entry in _as_list(self.get("cloud", "models", default=[])):
             name = entry.get("id", "?") if isinstance(entry, dict) else "?"
             provider_id = entry.get("provider_id") if isinstance(entry, dict) else None
@@ -1062,6 +1144,11 @@ class Config:
                     )
                 )
                 continue
+            if isinstance(name, str) and any(name.startswith(f"{p}__") for p in providers):
+                # C3: `<provider>__…` is the form of a catalog model's derived id
+                # (`catalog_model_id`): a declaration of that form would mask one.
+                errors.append(_message("config.cloud.reserved_id", name=name))
+                continue
             try:
                 model = CloudModel.model_validate(
                     _with_provider(entry, provider) if provider else entry
@@ -1072,10 +1159,103 @@ class Config:
             enabled = model.enabled and (provider is None or provider.enabled)
             if enabled and all(m.id != model.id for m in valid):
                 valid.append(model)
-        return valid, errors
+            elif not enabled:
+                disabled.append(model)
+        return valid, disabled, errors
 
     def cloud_model(self, model_id: str) -> CloudModel | None:
-        return next((m for m in self.cloud_models[0] if m.id == model_id), None)
+        """A declared cloud model by its id; C3: else a catalog model by its derived id
+        (`catalog_model_id`), read in its provider's saved list (no network call), `None`
+        when that list no longer holds it."""
+        found = next((m for m in self.cloud_models[0] if m.id == model_id), None)
+        return found if found is not None else self._catalog_model(model_id)
+
+    def _catalog_model(self, model_id: str) -> CloudModel | None:
+        from harness_lab.models.cloud_catalog import cached_catalog
+
+        for provider in self.cloud_providers:
+            if not model_id.startswith(f"{provider.id}__"):
+                continue
+            state = cached_catalog(provider)
+            for row in state.models if state is not None else ():
+                if catalog_model_id(provider.id, row.id) == model_id:
+                    try:
+                        return self.cloud_model_for(provider.id, row.id)
+                    except CloudChoiceRefused:
+                        return None
+        return None
+
+    def _declared_for(self, provider_id: str, model_id: str) -> CloudModel | None:
+        return next(
+            (
+                m
+                for m in self.cloud_models[0]
+                if m.provider_id == provider_id and m.model == model_id
+            ),
+            None,
+        )
+
+    def cloud_model_for(self, provider_id: str, model_id: str) -> CloudModel:
+        """C3 (T4, CA4): the model `model_id` of the provider `provider_id`. A declared entry
+        of that provider and model (a recommended one) is returned as it is, whatever the list
+        says. Any other is built from the provider's last list read (`cached_catalog`, never a
+        network call): refused (`CloudChoiceRefused`, with the reason) when the list was never
+        read or no longer holds it, or when a declaration of that model is disabled."""
+        provider = self.cloud_provider(provider_id)
+        if provider is None:
+            raise CloudChoiceRefused(
+                _message("config.cloud.choice_no_provider", provider_id=provider_id)
+            )
+        declared = self._declared_for(provider_id, model_id)
+        if declared is not None:
+            return declared
+        if any(
+            m.provider_id == provider_id and m.model == model_id for m in self._cloud_model_table[1]
+        ):  # a declaration with `enabled = false`: the operator set it aside
+            raise CloudChoiceRefused(
+                _message("config.cloud.choice_disabled", model=model_id, provider=provider.provider)
+            )
+        from harness_lab.models.cloud_catalog import cached_catalog
+
+        state = cached_catalog(provider)
+        if state is None:
+            raise CloudChoiceRefused(
+                _message("config.cloud.choice_never_read", provider=provider.provider)
+            )
+        row = next((m for m in state.models if m.id == model_id), None)
+        if row is None:
+            raise CloudChoiceRefused(
+                _message(
+                    "config.cloud.choice_withdrawn", model=model_id, provider=provider.provider
+                )
+            )
+        fetched = state.fetched_at.date() if state.fetched_at is not None else None
+        try:
+            return catalog_cloud_model(provider, row, fetched)
+        except ValidationError as exc:
+            fields = ", ".join(".".join(str(p) for p in e["loc"]) for e in exc.errors())
+            raise CloudChoiceRefused(
+                _message(
+                    "config.cloud.choice_invalid",
+                    model=model_id,
+                    provider=provider.provider,
+                    fields=fields,
+                )
+            ) from None
+
+    def cloud_ref(self, provider_id: str, model_id: str) -> str:
+        """C3: the id `cloud_model` finds `(provider_id, model_id)` by: the declared entry's,
+        else the derived one."""
+        declared = self._declared_for(provider_id, model_id)
+        return declared.id if declared is not None else catalog_model_id(provider_id, model_id)
+
+    @property
+    def cloud_last_models(self) -> dict[str, str]:
+        """C3 (F4): the last model chosen by provider, `cloud_last_models` of settings.json."""
+        value = self.get("cloud_last_models")
+        if not isinstance(value, dict):
+            return {}
+        return {str(k): v for k, v in value.items() if isinstance(v, str) and v}
 
     def _float(self, *path: str, default: float, low: float, high: float) -> float:
         try:
@@ -1603,8 +1783,15 @@ class Config:
 
     @property
     def selected_model(self) -> dict[str, str] | None:
-        """AD-20: `{kind: file|server|cloud, ref}`; a plain string (story 1b) is a file."""
+        """AD-20: `{kind: file|server|cloud, ref}`; a plain string (story 1b) is a file. C3: a
+        catalog model is saved as `{kind: cloud, provider, model}`; read, it gains the `ref`
+        `cloud_model` finds it by (`cloud_ref`) and keeps `provider` and `model`."""
         value = self.get("selected_model")
+        if isinstance(value, dict) and value.get("kind") == "cloud" and not value.get("ref"):
+            provider, model = value.get("provider"), value.get("model")
+            if isinstance(provider, str) and provider and isinstance(model, str) and model:
+                ref = self.cloud_ref(provider, model)
+                return {"kind": "cloud", "ref": ref, "provider": provider, "model": model}
         if isinstance(value, dict) and value.get("kind") in ("file", "server", "cloud"):
             return {"kind": str(value["kind"]), "ref": str(value.get("ref") or "")}
         return {"kind": "file", "ref": str(value)} if isinstance(value, str) and value else None
@@ -1703,10 +1890,26 @@ def read_settings() -> dict[str, Any]:
 def save_setting(key: str, value: Any) -> None:
     """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
     atomic replace. Raises OSError on write failure (the file is then left as it was)."""
-    path = settings_path()
     with _SETTINGS_LOCK:
         settings = read_settings()
         settings[key] = value
+        _write_settings(settings)
+
+
+def merge_setting(key: str, entries: dict[str, Any]) -> None:
+    """C3 (F4): adds `entries` to the object held by `key` (others kept; a non-object is
+    replaced), the read and the write under the same `_SETTINGS_LOCK`, by an atomic replace.
+    Raises OSError on write failure."""
+    with _SETTINGS_LOCK:
+        settings = read_settings()
+        current = settings.get(key)
+        settings[key] = {**(current if isinstance(current, dict) else {}), **entries}
+        _write_settings(settings)
+
+
+def _write_settings(settings: dict[str, Any]) -> None:
+    path = settings_path()
+    with _SETTINGS_LOCK:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         try:

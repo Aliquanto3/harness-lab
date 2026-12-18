@@ -502,6 +502,9 @@ class ModelCallEndedPayload(BaseModel):
     # (Gemma's free offer), the bar's own classification (`_add_cells`'s `unpriced_calls`)
     # carried per call, so the Atelier LLM can show « 0 $, offre gratuite » instead of nothing.
     unpriced: bool = False
+    # C3 (T5, decision 2): a catalog model whose price is unknown (`cost_*_usd` null): the
+    # spend says « non compté », never « offre gratuite ».
+    price_unknown: bool = False
     # CAP-7: the cloud cache's own line, absent when this call read or wrote no cache.
     # `cache_full_usd`: the input at the plain price, with no cache at all. `cache_write_usd`:
     # this call's write, a distinct line, never a saving. `cache_saved_usd`: the signed net
@@ -590,6 +593,7 @@ class SpendColumn(BaseModel):
     ring: RingUsd = RingUsd()
     ring_calls: int = 0
     unpriced_calls: int = 0
+    unknown_price_calls: int = 0  # C3 (T5): calls of a model whose price is unknown
 
 
 class ConsumptionUpdatedPayload(BaseModel):
@@ -629,6 +633,7 @@ class ConsumptionUpdatedPayload(BaseModel):
     ring: RingUsd = RingUsd()
     ring_calls: int = 0
     unpriced_calls: int = 0  # counted calls with no declared price, out of the ring
+    unknown_price_calls: int = 0  # C3 (T5): « non comptés », a price unknown
     conversation: SpendColumn = SpendColumn()
 
 
@@ -1432,6 +1437,8 @@ class LlmGenerationEndedPayload(BaseModel):
     # Story 17.2 (recette v1.7.0): read back from `model_call_ended` as is, like the cost
     # above; a cloud call with no declared price (Gemma), never for a local one.
     unpriced: bool = False
+    # C3 (T5): a catalog model whose price is unknown: « non compté », never « offre gratuite ».
+    price_unknown: bool = False
     energy_wh_min: float | None = None
     energy_wh_max: float | None = None
     gco2e_min: float | None = None

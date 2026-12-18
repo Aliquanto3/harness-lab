@@ -522,6 +522,9 @@ _EMPTY: dict[str, Any] = {
     "ring": dict.fromkeys(RING_POSTS, 0.0),
     "ring_calls": 0,  # priced calls in the ring
     "unpriced_calls": 0,  # counted calls with no declared price, out of the ring
+    # C3 (T5): calls of a catalog model whose price is unknown, « non comptés » in the spend
+    # (a part of `unpriced_calls` when their cells are counted): never an « offre gratuite ».
+    "unknown_price_calls": 0,
 }
 
 
@@ -570,7 +573,10 @@ def _accumulate(
     kv_time_saved_s: float | None,
     cache: dict[str, Any] | None,
     ring: dict[str, float] | None,
+    price_unknown: bool = False,
 ) -> None:
+    if price_unknown:
+        reg["unknown_price_calls"] += 1
     if cost is not None:
         reg["in"] += cost.input_usd
         reg["out"] += cost.output_usd
@@ -624,6 +630,7 @@ def _cache_part(reg: dict[str, Any]) -> dict[str, Any]:
         "ring": dict(reg["ring"]),
         "ring_calls": reg["ring_calls"],
         "unpriced_calls": reg["unpriced_calls"],
+        "unknown_price_calls": reg["unknown_price_calls"],
     }
 
 
@@ -663,6 +670,7 @@ def record_spend(
     cache: dict[str, Any] | None = None,
     ring: dict[str, float] | None = None,
     in_conversation: bool = False,
+    price_unknown: bool = False,
 ) -> dict[str, Any]:
     """Adds one call's cost (a cloud call with prices) and its footprint (GreenOps, when
     estimated; a local call has one and no cost) to the session's registry; returns the
@@ -673,9 +681,19 @@ def record_spend(
     in seconds) add to the session's running totals, for the bar-flyout's bilan.
     V1.3 CAP-3: `cache` (the call's five `cache_*` fields of `model_call_ended`) and `ring`
     (its cost by post, `cost_ring`, a priced call only) join them too; `in_conversation` (a
-    call of a turn) adds the call to « Cette conversation » as well as to the session."""
+    call of a turn) adds the call to « Cette conversation » as well as to the session. C3
+    (T5): `price_unknown`, a call of a catalog model with no price, counted apart."""
     with _spend_lock:
-        args = (cost, impact, cache_saved_usd, compression_saved_usd, kv_time_saved_s, cache, ring)
+        args = (
+            cost,
+            impact,
+            cache_saved_usd,
+            compression_saved_usd,
+            kv_time_saved_s,
+            cache,
+            ring,
+            price_unknown,
+        )
         _accumulate(_spend, *args)
         if in_conversation:
             _accumulate(_spend_conv, *args)
@@ -694,6 +712,7 @@ def session_spend(eur_per_usd: float) -> dict[str, Any] | None:
             or _spend["impact_calls"]
             or _spend["kv_time_saved_s"]
             or _spend["cache_calls"]
+            or _spend["unknown_price_calls"]
         )
         return _spend_payload(eur_per_usd) if counted else None
 
@@ -1269,6 +1288,7 @@ def run_call(
         pricing = entry.pricing if isinstance(entry, CloudModel) else None
         cache: dict[str, Any] | None = None
         ring: dict[str, float] | None = None
+        price_unknown = False
         # FinOps: a call refused before any output (an HTTP error, the network) is not billed,
         # unless the provider's usage came before the error (native providers 3/5).
         produced = stop_reason != "error" or first_at is not None or out.usage is not None
@@ -1310,7 +1330,11 @@ def run_call(
             # Story 17.2 (recette v1.7.0): a cloud call with no declared price (Gemma's free
             # offer), same classification the bar's `unpriced_calls` uses (`_add_cells`), read
             # by the Atelier LLM to show « 0 $, offre gratuite » instead of nothing.
-            payload["unpriced"] = True
+            # C3 (T5, decision 2): a catalog model whose price is unknown is not a free offer:
+            # no cost (`cost_*_usd` null), « non compté » in the spend, out of the session cap,
+            # and never `unpriced` (the Atelier LLM would say « offre gratuite »).
+            price_unknown = entry.from_catalog
+            payload["price_unknown" if price_unknown else "unpriced"] = True
         # GreenOps: nor has it a footprint; EcoLogits' latency is `duration_ms`.
         if withhold and not out.calls:  # story 5: the final answer, before its check
             payload["text"] = payload["raw_output"] = ""
@@ -1326,7 +1350,7 @@ def run_call(
         # V1.3 CAP-3: a counted call (cells of a produced answer) joins the totals even with
         # no cost nor footprint (Groq, Mistral…); its ring only when priced.
         cells = {k: v for k, v in payload.items() if k.startswith("cache_")} if produced else None
-        if out.cost is not None or impact is not None or cells is not None:
+        if out.cost is not None or impact is not None or cells is not None or price_unknown:
             record_spend(
                 out.cost,
                 eur_per_usd,
@@ -1336,6 +1360,7 @@ def run_call(
                 cache=cells,
                 ring=ring,
                 in_conversation=current().turn_id is not None,
+                price_unknown=price_unknown,
             )
 
     try:

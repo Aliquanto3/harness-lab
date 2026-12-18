@@ -126,6 +126,7 @@ common:
       summary_none: "Aucune économie mesurée pour l'instant."
       summary_overcost: "Le cache de prompt a coûté {amount} de plus qu'il n'a fait économiser : ses écritures coûtent plus cher que ses relectures n'ont rapporté."
       free_tier: "Offre gratuite"
+      not_counted: "non compté ({calls}, prix inconnu)"
       cache:
         conversation: "Cette conversation"
         launch: "Depuis le lancement"
@@ -1010,6 +1011,7 @@ main:
     text: "{label}entrée {input} · sortie {output}"
     turn_label: "coût estimé "
     free_text: "Coût estimé : 0 $, offre gratuite (aucun prix déclaré)."
+    unknown_text: "Coût non compté : prix inconnu (modèle de la liste du fournisseur, hors du total et du plafond de séance)."
   footprint:
     call_label: "Empreinte estimée : "
     unavailable: "Empreinte estimée : indisponible"
@@ -1024,6 +1026,7 @@ main:
     reset_totals: "Seul un relancement de HarnessLab remet ces totaux à zéro."
     cap_sentence: "Plafond de dépense de la séance : {total} sur {cap} ; une fois le plafond atteint, aucun appel payant ne part."
     free_sentence: "Dépense API de la séance : 0 $, offre gratuite ({calls}, aucun prix déclaré)."
+    not_counted_sentence: "Non compté : {calls} d'un modèle au prix inconnu, hors du total et du plafond de séance."
   log:
     kinds:
       diagnostic_check: "Vérification du diagnostic"

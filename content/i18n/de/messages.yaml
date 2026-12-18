@@ -323,6 +323,8 @@ session:
     unknown_brick: "Den Baustein „{brick}“ gibt es in dieser Version nicht."
     requires: "Erfordert den Baustein „{brick}“: Aktivieren Sie ihn zuerst."
     cloud_no_tools: "Das Cloud-Modell „{model}“ deklariert keinen Tool-Aufruf (tools): keine Tool-Aktion. Deklarieren Sie tools = true, wenn das Modell ihn unterstützt, oder wählen Sie ein anderes Modell."
+    cloud_catalog_no_tools: "Das Modell „{model}“ von {provider} stammt aus der Liste des Anbieters, die für es keinen Tool-Aufruf (tools) deklariert: keine Tool-Aktion. Wählen Sie ein empfohlenes Modell oder eines, das Tools deklariert."
+    cloud_catalog_no_reasoning: "Nicht verfügbar: Denkprozess vom Anbieter nicht deklariert. Das Modell „{model}“ von {provider} stammt aus seiner Liste, die nicht angibt, ob es nachdenkt: Standardeinstellungen, kein gesteuerter Denkprozess. Wählen Sie ein empfohlenes Modell, das nachdenkt."
     lacks: "Das geladene Modell bietet {needs} nicht: Wählen Sie ein anderes Modell."
     no_model: "Nicht verfügbar: kein Modell geladen."
     cloud_no_reasoning: "Nicht verfügbar: Das aktive Modell kann nicht nachdenken. Das Cloud-Modell „{model}“ deklariert keinen Denkprozess (reasoning): Deklarieren Sie ihn, wenn das Modell ihn unterstützt, oder wählen Sie ein anderes Modell."
@@ -919,6 +921,12 @@ config:
   cloud:
     provider_rejected: "Cloud-Anbieter „{name}“ ausgeschlossen: ungültige Deklaration ({fields}).{reasons} Seine Modelle sind ebenfalls ausgeschlossen. Korrigieren Sie harness-lab.toml oder settings.json und starten Sie HarnessLab dann neu."
     unknown_provider: "Cloud-Modell „{name}“ ausgeschlossen: Der Anbieter „{provider_id}“ ist nicht deklariert oder seine Deklaration ist ungültig (gültige Anbieter: {known}). Korrigieren Sie provider_id in harness-lab.toml oder settings.json und starten Sie HarnessLab dann neu."
+    choice_no_provider: "Der Cloud-Anbieter „{provider_id}“ ist nicht deklariert (oder ist deaktiviert)."
+    choice_disabled: "„{model}“ von {provider} ist in harness-lab.toml oder settings.json deaktiviert (enabled = false): Es kann nicht aus der Liste des Anbieters gewählt werden."
+    reserved_id: "Cloud-Modell „{name}“ ausgeschlossen: Eine ID der Form „<Anbieter>__…“ ist den Modellen aus der Liste eines Anbieters vorbehalten. Benennen Sie es in harness-lab.toml oder settings.json um und starten Sie HarnessLab dann neu."
+    choice_never_read: "Die Modellliste von {provider} wurde noch nicht gelesen: Nur die empfohlenen Modelle sind wählbar. Öffnen Sie die Seite Modelle mit Netzwerk, um sie zu lesen."
+    choice_withdrawn: "„{model}“ wird vom Anbieter {provider} nicht mehr angeboten: Es fehlt in seiner zuletzt gelesenen Liste."
+    choice_invalid: "„{model}“ von {provider} kann nicht verwendet werden: Seine Beschreibung in der Liste des Anbieters ist unbrauchbar ({fields})."
   cloud_quota: "Nicht verfügbar: Das Kontingent von {tpm} Tokens pro Minute lässt keinen Platz für den Kontext, sobald die Antwort reserviert ist ({reserve} Tokens)."
   rag_embedding:
     absent: "Der Abschnitt [rag.embedding] von harness-lab.toml fehlt: Er nennt das Embedding-Modell. Stellen Sie ihn wieder her und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
@@ -952,6 +960,7 @@ greenops:
   not_estimated: "Fußabdruck nicht geschätzt: {why}."
   cloud:
     not_declared: "Fußabdruck nicht geschätzt: Für dieses Modell ist keine EcoLogits-Zuordnung deklariert (Feld impacts seines Eintrags [[cloud.models]])."
+    not_matched: "Fußabdruck nicht geschätzt: EcoLogits kennt das Modell „{model}“ nicht (Modell aus der Liste des Anbieters, ohne deklarierte Zuordnung)."
     failed: "Fußabdruck nicht geschätzt: EcoLogits ist fehlgeschlagen ({kind}: {cause})."
     unknown_model: "EcoLogits kennt das Modell „{model}“ beim Anbieter „{provider}“ nicht (Feld impacts des Eintrags)"
     unknown_zone: "EcoLogits kennt die Stromzone „{zone}“ nicht"
@@ -1818,6 +1827,8 @@ diagnostic:
     retained: "Übernommenes Modell: {label} (Cloud-Modell)."
     chosen: "Gewähltes Modell: {label}. Wird vorbereitet.{not_saved}"
     not_saved: " Diese Wahl konnte nicht gespeichert werden."
+    price_unknown: " Preis unbekannt: Die Ausgabengrenze der Sitzung kann es nicht zählen, seine Aufrufe werden in den Ausgaben „nicht gezählt“."
+    catalog_defaults: " Standardeinstellungen: Einige Bausteine greifen möglicherweise nicht."
     key_undeclared: "Das Cloud-Modell „{id}“ ist nicht deklariert (oder deaktiviert)."
     key_empty: "Leerer Schlüssel: Fügen Sie den API-Schlüssel aus der Konsole des Anbieters ein."
     key_not_saved: "Der Schlüssel konnte nicht gespeichert werden ({path}): {cause}."

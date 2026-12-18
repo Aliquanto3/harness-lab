@@ -53,7 +53,7 @@ from harness_lab.models.load_registry import ModelChoice
 from harness_lab.models.openai_chat import ChatBody, ProviderError, run_call
 from harness_lab.net.factory import create_client
 from harness_lab.net.guard import NetworkBlocked
-from harness_lab.session.effects import ApiKeySet, SettingWrite, apply_setting
+from harness_lab.session.effects import ApiKeySet, SettingWrite, apply_setting, model_choice_writes
 from harness_lab.tools.parser import tool_call_id
 from harness_lab.trace.journal import get_journal
 from harness_lab.trace.scope import scoped
@@ -73,6 +73,17 @@ def _m(key: str, /, **kw: Any) -> Message:
 def _cat(*parts: Any) -> Lazy:
     """Pieces written one after the other, each in the language of the text they end in."""
     return Lazy(lambda lang: "".join(render(p, lang) for p in parts))
+
+
+def _catalog_notices(entry: CloudModel) -> list[Message]:
+    """C3 (F7, T5): what the choice of a catalog model says besides: its default settings,
+    and its unknown price (decision 2: chosen, « non compté » in the spend)."""
+    if not entry.from_catalog:
+        return []
+    notices = [_m("cloud.catalog_defaults")]
+    if entry.pricing is None:
+        notices.append(_m("cloud.price_unknown"))
+    return notices
 
 
 def _probe_argv(path: str, window: int) -> list[str]:
@@ -158,6 +169,10 @@ class DiagnosticSession:
         )
         self.selected_cloud: str | None = (
             selected["ref"] if selected.get("kind") == "cloud" else None
+        )
+        # C3: a saved catalog model, `(provider, model)`, checked again against its list.
+        self._selected_catalog: tuple[str, str] | None = (
+            (selected["provider"], selected["model"]) if "provider" in selected else None
         )
         self.selected_server: str | None = (  # story 18: `ollama/{name}`, `llama_server/{file}`
             selected["ref"] if selected.get("kind") == "server" else None
@@ -570,8 +585,7 @@ class DiagnosticSession:
         )
         notice_text: str | Message = ""
         if self.selected_cloud:
-            entry = self.cfg.cloud_model(self.selected_cloud)
-            reason = self._cloud_refusal(entry, self.selected_cloud)
+            entry, reason = self._saved_cloud()
             if entry is not None and reason is None:  # AD-21: no request, no new warning
                 self.handed_out = True
                 self._emit_check(
@@ -806,10 +820,15 @@ class DiagnosticSession:
         )
         return result
 
-    def _save_choice(self, kind: str, ref: str) -> bool:
-        """AD-20: `selected_model = {kind, ref}`, by the single applier (AD-23)."""
-        value = {"kind": kind, "ref": ref}
-        return self._persist(lambda: apply_setting(SettingWrite(key="selected_model", value=value)))
+    def _save_choice(self, kind: str, ref: str, entry: CloudModel | None = None) -> bool:
+        """AD-20: `selected_model = {kind, ref}` (C3: `{kind, provider, model}` for a catalog
+        model, and the provider's last choice, F4), by the single applier (AD-23)."""
+
+        def write() -> None:
+            for effect in model_choice_writes(kind, ref, entry):
+                apply_setting(effect)
+
+        return self._persist(write)
 
     def hand_to(self, app_session: Any, result: DiagnosticResult, *, launch: bool = False) -> None:
         """Boot the model `result` hands out on `app_session`: the cloud model, else the file.
@@ -898,14 +917,20 @@ class DiagnosticSession:
             return
         if status != "ok":
             return
-        saved = config.read_settings().get("selected_model") == {
-            "kind": choice.kind,
-            "ref": choice.ref,
-        }
+        saved = config.read_settings().get("selected_model") == config.selected_model_value(
+            choice.kind, choice.ref, choice.entry
+        )
         with self._lock:
             if saved:
                 self.selected_model_path = choice.ref if choice.kind == "file" else None
                 self.selected_cloud = choice.ref if choice.kind == "cloud" else None
+                self._selected_catalog = (
+                    (choice.entry.provider_id, choice.entry.model)
+                    if choice.entry is not None
+                    and choice.entry.from_catalog
+                    and choice.entry.provider_id
+                    else None
+                )
                 self.selected_server = choice.ref if choice.kind == "server" else None
             if self.last_result is not None:
                 self.last_result.ready, self.last_result.blocking_checks = True, []
@@ -965,6 +990,19 @@ class DiagnosticSession:
         return True
 
     # ---------- cloud models (story 11, AD-20, AD-21) ----------
+
+    def _saved_cloud(self) -> tuple[CloudModel | None, Any]:
+        """The saved cloud model and why it cannot be taken back (`None` when it can). C3: a
+        catalog model is looked for again in its provider's last list read (CA4)."""
+        if self._selected_catalog is not None:
+            try:
+                entry = self.cfg.cloud_model_for(*self._selected_catalog)
+            except config.CloudChoiceRefused as refused:
+                return None, refused.message
+            return entry, self._cloud_refusal(entry, entry.id)
+        assert self.selected_cloud is not None
+        entry = self.cfg.cloud_model(self.selected_cloud)
+        return entry, self._cloud_refusal(entry, self.selected_cloud)
 
     def _cloud_refusal(self, entry: CloudModel | None, model_id: str) -> str | None:
         """Why `entry` can be neither tested nor chosen; `None` when it can. A `Message`
@@ -1040,16 +1078,33 @@ class DiagnosticSession:
         return {"models": rows, "key_hint_text": content.key_hint_text if content else ""}
 
     def select_cloud(
-        self, model_id: str, acknowledged: bool, *, hot: bool = False
+        self,
+        model_id: str,
+        acknowledged: bool,
+        *,
+        hot: bool = False,
+        provider: str | None = None,
+        model: str | None = None,
     ) -> DiagnosticResult:
         """Intention `select_model{kind: cloud}` (AD-21): refused without the warning's
         confirmation or a usable key, nothing written then (`Refused`). Before any model is
-        handed out, the caller boots it; after (`hot`), it is a hot switch (story 17)."""
+        handed out, the caller boots it; after (`hot`), it is a hot switch (story 17). C3:
+        `provider` and `model` name a model of a provider's list (`cloud_model_for`), refused
+        with the reason when its last list read no longer holds it (CA4)."""
         with self._lock:
-            entry = self.cfg.cloud_model(model_id)
+            reason: Any = None
+            entry: CloudModel | None
+            if provider and model:
+                try:
+                    entry = self.cfg.cloud_model_for(provider, model)
+                except config.CloudChoiceRefused as refused:
+                    entry, reason = None, refused.message
+                model_id = entry.id if entry is not None else model
+            else:
+                entry = self.cfg.cloud_model(model_id)
             if entry is not None and not acknowledged:
                 raise Refused(self._t("cloud.unacknowledged"))
-            reason = self._cloud_refusal(entry, model_id)
+            reason = reason or self._cloud_refusal(entry, model_id)
             if entry is None or reason is not None:
                 raise Refused(self._t("cloud.choice_refused", reason=reason))
             previous = self.last_result or DiagnosticResult(ready=False)
@@ -1067,7 +1122,12 @@ class DiagnosticSession:
                 None,
                 None,
             )
-            saved = self._save_choice("cloud", entry.id)
+            saved = self._save_choice("cloud", entry.id, entry)
+            self._selected_catalog = (
+                (entry.provider_id, entry.model)
+                if entry.from_catalog and entry.provider_id
+                else None
+            )
             label = _m("model.cloud_label", model=entry.model, provider=entry.provider)
             self.handed_out = True
             self._emit_check("model", "ok", self._t("cloud.retained", label=label), blocking=False)
@@ -1079,7 +1139,9 @@ class DiagnosticSession:
                 message_text=self._t(
                     "cloud.chosen",
                     label=label,
-                    not_saved="" if saved else _m("cloud.not_saved"),
+                    not_saved=_cat(
+                        "" if saved else _m("cloud.not_saved"), *_catalog_notices(entry)
+                    ),
                 ),
             )
             return self.last_result
