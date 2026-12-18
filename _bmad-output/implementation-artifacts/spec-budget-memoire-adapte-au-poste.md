@@ -250,3 +250,11 @@ poussée, consigne de l'orchestrateur) : jugement sur tests ciblés locaux.
   CA6 (fixed 6 144 Mo) couverts par des tests à valeurs littérales ; textes fr/en/de présents ;
   arrondi du plafond au Mo jamais sous 4 096 Mo ; budget calculé une seule fois (pas d'état
   partagé nouveau). Complexité : 0 constat.
+
+
+## Story B2 livrée (T2, détection GPU, diagnostic)
+
+- `models/gpu.py` : `GpuInfo`, `detect_gpus(timeout=1.5)` (pynvml si importable, sinon `nvidia-smi` ; toute erreur : `[]`).
+- `MemoryBudget.gpus`, `gpu_mode`, `vram_free_bytes`, `gpu_fr(lang)` ; `[memory] gpu = "auto" | "off"` (inconnu : auto) ; clés `config.budget.gpu.*` (fr, en, de ; la clé « ignored », car `off` est un booléen en YAML).
+- La phrase s'ajoute à la fin de la ligne `mémoire` du diagnostic. `conftest.py` fixe la détection à « aucune carte » pour tous les tests.
+- Reports : part vidéo des modèles servis (T3 à T5).
