@@ -412,27 +412,120 @@ neutralize_markers = [
     "<|start_header_id|>", "<|end_header_id|>", "[INST]", "[/INST]", "<s>", "</s>",
 ]
 
-# Préréglage Groq : le plus rapide ; tous ses modèles gèrent l'appel d'outils.
-# gpt-oss raisonne toujours : réserve de 1 536 tokens. Quota de 8 000 tokens par minute :
-# fenêtre de 4 000 (tpm // 2), donc 2 464 tokens utilisables.
-[[cloud.models]]
+# Fournisseurs cloud (C1) : ce que partagent tous les modèles d'un fournisseur, déclaré une
+# fois. Une entrée [[cloud.models]] qui nomme son fournisseur (provider_id) en hérite les champs
+# qu'elle ne redéclare pas : provider (nom affiché), base_url, api, key_env, auth_header,
+# extra_headers (fusionnés, ceux du modèle gagnent), hosting_text, training, notes_text et
+# defaults (stream_usage, min_interval_s, sampling). Jamais hérités : model, context, reasoning,
+# max_tokens_field, tpm, window, pricing, impacts. Un agrégateur (catalog = "openrouter") ne
+# transmet ni training (« inconnu » sauf déclaration du modèle) ni sampling. Une entrée sans
+# provider_id reste complète et valide telle quelle.
+# catalog : format de la liste des modèles (openai, anthropic, gemini ou openrouter), lue sur
+# base_url + catalog_path, avec la clé sauf key_required_for_catalog = false. enabled = false
+# écarte le fournisseur, son hôte (liste d'adresses autorisées) et ses modèles. Dans
+# settings.json, les fournisseurs fusionnent par id, champ par champ, comme les modèles.
+# Une clé saisie pour un fournisseur (rangée provider:<id> dans api_keys.json) sert à tous ses
+# modèles ; elle passe avant une clé saisie pour un modèle, qui passe avant key_env.
+[[cloud.providers]]
 id = "groq"
 provider = "Groq"
 base_url = "https://api.groq.com/openai/v1"
-model = "openai/gpt-oss-120b"
-stream_usage = true
-tools = true
-context = 131072
-tpm = 8000
+catalog = "openai"
+catalog_path = "/models"
+key_env = "GROQ_API_KEY"
 hosting_text = "États-Unis (Groq)"
 training = "no"
 notes_text = "Aucune rétention des entrées et sorties par défaut, 30 jours au plus pour le débogage ou la lutte contre les abus. Quotas à lire dans la console Groq."
+defaults = { stream_usage = true, sampling = ["temperature", "top_p"] }
+
+[[cloud.providers]]
+id = "mistral"
+provider = "Mistral AI"
+base_url = "https://api.mistral.ai/v1"
+catalog = "openai"
+catalog_path = "/models"
+key_env = "MISTRAL_API_KEY"
+hosting_text = "Mistral AI, France (hébergement dans l'UE plausible, non confirmé)"
+training = "opt_out"
+notes_text = "Avant le premier appel, activez un plan dans la console Mistral : « Experiment », gratuit, ou payant ; sans plan, le compte n'a aucun quota et chaque appel répond 429. Sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez l'option dans Admin Console > Privacy. Quotas à lire dans la console Mistral. Coût réel nul sur le plan gratuit seulement : le prix affiché est le prix catalogue, facturé sur un plan payant."
+ecologits_provider = "mistralai"
+defaults = { stream_usage = false, min_interval_s = 1, sampling = ["temperature", "top_p"] }
+
+# Google AI Studio : un seul fournisseur pour Gemini et Gemma (même hôte, même clé). La liste
+# se lit sur le point compatible OpenAI (base_url + /models).
+[[cloud.providers]]
+id = "google"
+provider = "Google AI Studio"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+catalog = "gemini"
+catalog_path = "/models"
+key_env = "GEMINI_API_KEY"
+hosting_text = "Google (hébergement non précisé)"
+training = "no"
+notes_text = "Google réserve l'offre payante aux clients d'API mis à disposition d'utilisateurs de l'EEE, de Suisse ou du Royaume-Uni ; ces utilisateurs ont les règles de données de l'offre payante, quota gratuit compris : rien n'est utilisé pour l'entraînement (conditions relues le 2026-09-30). Prix et quotas à lire dans la console Google AI Studio."
+ecologits_provider = "google_genai"
+defaults = { stream_usage = true }
+
+[[cloud.providers]]
+id = "anthropic"
+provider = "Anthropic"
+base_url = "https://api.anthropic.com/v1"
+api = "anthropic_messages"
+catalog = "anthropic"
+catalog_path = "/models"
+auth_header = { name = "x-api-key", scheme = "" }
+extra_headers = { "anthropic-version" = "2023-06-01" }
+key_env = "ANTHROPIC_API_KEY"
+hosting_text = "Anthropic, États-Unis (inférence « global » par défaut ; pas de résidence dans l'UE)"
+training = "no"
+notes_text = "Les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse et sont supprimées sous 30 jours (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console Anthropic."
+ecologits_provider = "anthropic"
+
+[[cloud.providers]]
+id = "openai"
+provider = "OpenAI"
+base_url = "https://api.openai.com/v1"
+api = "openai_responses"
+catalog = "openai"
+catalog_path = "/models"
+key_env = "OPENAI_API_KEY"
+hosting_text = "OpenAI, États-Unis (résidence dans l'UE seulement par un projet dédié et eu.api.openai.com)"
+training = "no"
+notes_text = "Les données envoyées par l'API ne servent pas à l'entraînement par défaut ; journaux de lutte contre les abus gardés jusqu'à 30 jours, même sans stockage des réponses ; cache de prompt gardé 24 heures par défaut (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console OpenAI."
+ecologits_provider = "openai"
+
+# OpenRouter : agrégateur, qui relaie la requête vers l'hébergeur du modèle choisi. Sa liste de
+# modèles est publique (lue sans clé). Aucun modèle recommandé pour l'instant. En-têtes
+# d'attribution (HTTP-Referer, X-Title) absents par défaut : aucune identité n'est envoyée sans
+# l'accord de l'opérateur, qui peut les ajouter dans extra_headers (settings.json).
+[[cloud.providers]]
+id = "openrouter"
+provider = "OpenRouter"
+base_url = "https://openrouter.ai/api/v1"
+api = "openai_chat"
+catalog = "openrouter"
+catalog_path = "/models"
+key_required_for_catalog = false
+key_env = "OPENROUTER_API_KEY"
+hosting_text = "Relais OpenRouter (États-Unis) puis l'hébergeur du modèle"
+training = "unknown"
+notes_text = "OpenRouter transmet chaque requête à l'hébergeur du modèle choisi : la conservation des données et leur usage pour l'entraînement dépendent de cet hébergeur. Les réglages de confidentialité du compte OpenRouter permettent d'écarter les hébergeurs qui entraînent sur les prompts et de choisir si OpenRouter lui-même journalise les entrées et sorties : vérifiez-les avant la séance, ainsi que les conditions publiées sur openrouter.ai."
+
+# Préréglage Groq : le plus rapide ; tous ses modèles gèrent l'appel d'outils.
+# gpt-oss raisonne toujours : réserve de 1 536 tokens. Quota de 8 000 tokens par minute :
+# fenêtre de 4 000 (tpm // 2), donc 2 464 tokens utilisables.
+# Hérite du fournisseur groq : nom, adresse, clé, hébergement, conditions, stream_usage et
+# sampling (écran « LLM nu », story 29 : température et top-p ; top-k et min-p ne sont jamais
+# envoyés à un fournisseur ; les tours de l'atelier n'en envoient aucun).
+[[cloud.models]]
+id = "groq"
+provider_id = "groq"
+recommended = true
+model = "openai/gpt-oss-120b"
+tools = true
+context = 131072
+tpm = 8000
 reasoning = { format = "field", always = true, on = { reasoning_effort = "low" }, resend = false }
-key_env = "GROQ_API_KEY"
-# Écran « LLM nu » (story 29) : les réglages d'échantillonnage que l'API compatible OpenAI
-# accepte ; top-k et min-p ne sont jamais envoyés à un fournisseur. Les tours de l'atelier
-# n'en envoient aucun (réglés par le fournisseur).
-sampling = ["temperature", "top_p"]
 # FinOps : prix catalogue en dollars par million de tokens, relevés sur groq.com/pricing.
 pricing = { input_usd_per_mtok = 0.15, output_usd_per_mtok = 0.60, checked = "2026-09-29" }
 # GreenOps : EcoLogits ne connaît pas Groq ; gpt-oss-120b y figure chez Hugging Face, le plus
@@ -442,27 +535,22 @@ impacts = { provider = "huggingface_hub", model = "openai/gpt-oss-120b", note_te
 # Préréglage Mistral : fournisseur français, plan gratuit « Experiment » (décision du
 # 2026-09-25 : mistral-small-latest). Un plan, gratuit ou payant, s'active dans la console
 # avant le premier appel : sans lui, chaque appel répond 429 (quota nul, recette du 02/10).
+# Hérite du fournisseur mistral : nom, adresse, clé, hébergement, conditions, stream_usage,
+# sampling (température et top-p) et min_interval_s.
 [[cloud.models]]
 id = "mistral"
-provider = "Mistral AI"
-base_url = "https://api.mistral.ai/v1"
+provider_id = "mistral"
+recommended = true
 model = "mistral-small-latest"
-stream_usage = false
 tools = true
 context = 131072
-hosting_text = "Mistral AI, France (hébergement dans l'UE plausible, non confirmé)"
-training = "opt_out"
-notes_text = "Avant le premier appel, activez un plan dans la console Mistral : « Experiment », gratuit, ou payant ; sans plan, le compte n'a aucun quota et chaque appel répond 429. Sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez l'option dans Admin Console > Privacy. Quotas à lire dans la console Mistral. Coût réel nul sur le plan gratuit seulement : le prix affiché est le prix catalogue, facturé sur un plan payant."
 # Story 7 des restes différés (E055, 2026-10-03) : `resend = true`. Mistral accepte ses blocs
 # `thinking` renvoyés (200) ; sans eux, brique Raisonnement allumée, il rappelle le même outil
 # jusqu'à la limite d'étapes (mesuré sur le PC cible).
 reasoning = { format = "content_blocks", on = { reasoning_effort = "high" }, off = { reasoning_effort = "none" }, resend = true }
-key_env = "MISTRAL_API_KEY"
-# Écran « LLM nu » (story 29) : température et top-p réglables, comme chez Groq.
-sampling = ["temperature", "top_p"]
-# Le plan gratuit refuse (429) deux requêtes à moins d'une seconde : au moins 1 s entre deux
-# envois à ce modèle (tour ou « Tester »). Augmentez la valeur si des 429 persistent.
-min_interval_s = 1
+# min_interval_s hérité (1) : le plan gratuit refuse (429) deux requêtes à moins d'une seconde,
+# au moins 1 s entre deux envois à ce modèle (tour ou « Tester »). Augmentez la valeur (ici ou
+# sur le fournisseur) si des 429 persistent.
 # FinOps : prix catalogue de Mistral Small 4, relevés sur mistral.ai/pricing (nuls en réalité
 # sur le plan gratuit, facturés sur un plan payant, voir notes_text).
 pricing = { input_usd_per_mtok = 0.15, output_usd_per_mtok = 0.60, checked = "2026-09-29" }
@@ -509,16 +597,12 @@ impacts = { provider = "mistralai", model = "mistral-small-latest" }
 #   raisonne alors sans montrer son raisonnement.
 [[cloud.models]]
 id = "gemini"
-provider = "Google AI Studio"
-base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+provider_id = "google"
+recommended = true
 model = "gemini-3.5-flash-lite"
-stream_usage = true
 tools = true
 context = 1048576
-hosting_text = "Google (hébergement non précisé)"
-training = "no"
 notes_text = "Offre payante obligatoire (clause EEE : un client d'API mis à disposition d'utilisateurs de l'EEE, de Suisse ou du Royaume-Uni doit utiliser l'offre payante). Sur l'offre payante, rien n'est utilisé pour l'entraînement ; ces règles de données s'appliquent aussi aux utilisateurs de l'EEE sur le quota gratuit (conditions relues le 2026-09-30). Prix à vérifier dans la console : hausse au 2027-01-01 pour les 3.6 à 3.8 Flash."
-key_env = "GEMINI_API_KEY"
 # FinOps : prix de gemini-3.5-flash-lite, relevés sur ai.google.dev/pricing (offre payante).
 # Les tokens de réflexion sont facturés comme sortie.
 pricing = { input_usd_per_mtok = 0.30, output_usd_per_mtok = 2.50, checked = "2026-09-29" }
@@ -553,17 +637,13 @@ resend = false
 #   "impacts": {"provider": "google_genai", "model": "gemma-4-31b-it"}}.
 [[cloud.models]]
 id = "gemma"
-provider = "Google AI Studio"
-base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+provider_id = "google"
+recommended = true
 model = "gemma-4-26b-a4b-it"
-stream_usage = true
 tools = true
 context = 262144
-hosting_text = "Google (hébergement non précisé)"
-training = "no"
 trial = true
 notes_text = "Modèle ouvert servi seulement sur l'offre gratuite de Google AI Studio (aucun prix, aucun quota publié), et Google réserve l'offre payante aux clients d'API mis à disposition d'utilisateurs de l'EEE : usage personnel de votre clé sur votre poste, pas une mise à disposition. Données : la page tarifaire dit que l'offre gratuite sert à améliorer les produits Google, mais les utilisateurs de l'EEE, de Suisse et du Royaume-Uni ont les règles de l'offre payante, quota gratuit compris (conditions relues le 2026-09-30) : rien n'est utilisé pour l'entraînement. Même clé que Gemini : à saisir aussi sur cette ligne, ou GEMINI_API_KEY."
-key_env = "GEMINI_API_KEY"
 # FinOps : pas de pricing, le modèle est gratuit ; aucun coût n'est estimé ni affiché.
 # GreenOps : EcoLogits connaît les deux Gemma 4 chez google_genai (architecture publiée).
 impacts = { provider = "google_genai", model = "gemma-4-26b-a4b-it" }
@@ -603,20 +683,16 @@ resend = false
 # à la réponse) ; température réglable au « LLM nu », réflexion éteinte seulement (Anthropic
 # la refuse avec la réflexion). Pas de top-p : Haiku 4.5 refuse temperature et top_p ensemble
 # (400, guide de migration d'Anthropic relu le 2026-10-03).
+# Hérite du fournisseur anthropic : nom, adresse, API, en-tête de clé, anthropic-version,
+# hébergement, conditions et clé ; l'en-tête bêta s'ajoute à anthropic-version.
 [[cloud.models]]
 id = "claude_haiku"
-provider = "Anthropic"
-base_url = "https://api.anthropic.com/v1"
+provider_id = "anthropic"
+recommended = true
 model = "claude-haiku-4-5"
-api = "anthropic_messages"
-auth_header = { name = "x-api-key", scheme = "" }
-extra_headers = { "anthropic-version" = "2023-06-01", "anthropic-beta" = "thinking-binding-controls-2026-08-01" }
+extra_headers = { "anthropic-beta" = "thinking-binding-controls-2026-08-01" }
 tools = true
 context = 200000
-hosting_text = "Anthropic, États-Unis (inférence « global » par défaut ; pas de résidence dans l'UE)"
-training = "no"
-notes_text = "Les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse et sont supprimées sous 30 jours (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console Anthropic."
-key_env = "ANTHROPIC_API_KEY"
 sampling = ["temperature"]
 pricing = { input_usd_per_mtok = 1.0, output_usd_per_mtok = 5.0, cache_read_usd_per_mtok = 0.10, cache_write_usd_per_mtok = 1.25, cache_write_1h_usd_per_mtok = 2.0, checked = "2026-10-03" }
 # GreenOps : EcoLogits 0.11.2 connaît claude-haiku-4-5 chez anthropic.
@@ -635,18 +711,13 @@ resend = true
 # d'échantillonnage (température et top-p refusés par Sonnet 5).
 [[cloud.models]]
 id = "claude_sonnet"
-provider = "Anthropic"
-base_url = "https://api.anthropic.com/v1"
+provider_id = "anthropic"
+recommended = true
 model = "claude-sonnet-5"
-api = "anthropic_messages"
-auth_header = { name = "x-api-key", scheme = "" }
-extra_headers = { "anthropic-version" = "2023-06-01", "anthropic-beta" = "thinking-binding-controls-2026-08-01" }
+extra_headers = { "anthropic-beta" = "thinking-binding-controls-2026-08-01" }
 tools = true
 context = 1000000
 hosting_text = "Anthropic, États-Unis (inférence « global » par défaut, ou « us » ; pas de résidence dans l'UE)"
-training = "no"
-notes_text = "Les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse et sont supprimées sous 30 jours (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console Anthropic."
-key_env = "ANTHROPIC_API_KEY"
 pricing = { input_usd_per_mtok = 2.0, output_usd_per_mtok = 10.0, cache_read_usd_per_mtok = 0.20, cache_write_usd_per_mtok = 2.50, cache_write_1h_usd_per_mtok = 4.0, checked = "2026-10-03" }
 # GreenOps : EcoLogits 0.11.2 connaît claude-sonnet-5 chez anthropic.
 impacts = { provider = "anthropic", model = "claude-sonnet-5" }
@@ -700,19 +771,15 @@ resend = true
 # repartent tels quels au seul modèle qui les a produits (resend, format reasoning_items) ; le
 # résumé (summary = "auto") s'affiche au canal Raisonnement. Luna n'a pas d'effort « minimal » :
 # éteint, effort « none ».
+# Hérite du fournisseur openai : nom, adresse, API Responses, hébergement, conditions et clé.
 [[cloud.models]]
 id = "openai_luna"
-provider = "OpenAI"
-base_url = "https://api.openai.com/v1"
+provider_id = "openai"
+recommended = true
 model = "gpt-6-luna"
-api = "openai_responses"
 max_tokens_field = "max_output_tokens"
 tools = true
 context = 1050000
-hosting_text = "OpenAI, États-Unis (résidence dans l'UE seulement par un projet dédié et eu.api.openai.com)"
-training = "no"
-notes_text = "Les données envoyées par l'API ne servent pas à l'entraînement par défaut ; journaux de lutte contre les abus gardés jusqu'à 30 jours, même sans stockage des réponses ; cache de prompt gardé 24 heures par défaut (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console OpenAI."
-key_env = "OPENAI_API_KEY"
 # Température et top-p réglables au « LLM nu », raisonnement éteint seulement : mesuré le
 # 2026-10-03, OpenAI les accepte avec l'effort « none » et les refuse avec « low » (400
 # « Unsupported parameter: 'temperature' is not supported with this model »).

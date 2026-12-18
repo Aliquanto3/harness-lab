@@ -20,6 +20,7 @@ training_text:
   "yes": "ja, die Prompts dienen dem Training seiner Modelle"
   "no": "nein"
   opt_out: "standardmäßig ja, abschaltbar in der Konsole des Anbieters"
+  unknown: "unbekannt, abhängig vom Hoster, an den die Anfrage weitergeleitet wird"
 trial_text: " Testangebot: nicht für eine dauerhafte Nutzung gedacht."
 
 key_hint_text: Auf diesem Arbeitsplatz gespeichert, nie angezeigt oder protokolliert.

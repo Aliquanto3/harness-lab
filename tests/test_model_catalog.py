@@ -115,8 +115,10 @@ def _entry(candidate: ModelCandidate) -> catalog.ModelEntry:
 
 
 def _cloud_entry(**update) -> catalog.ModelEntry:
-    base = _preset("mistral").model_copy(update=update)
-    cfg = config.Config(values={"cloud": {"models": [base.model_dump(exclude_none=True)]}})
+    base = _preset("mistral").model_copy(update=update)  # C1: self-contained, no provider
+    cfg = config.Config(
+        values={"cloud": {"models": [base.model_dump(exclude_none=True, exclude={"provider_id"})]}}
+    )
     [entry] = catalog.cloud_entries(cfg)
     return entry
 
@@ -251,7 +253,9 @@ def test_cloud_window_as_the_session():
 
 def test_cloud_disabled_by_its_row():
     base = _preset("mistral")
-    cfg = config.Config(values={"cloud": {"models": [base.model_dump(exclude_none=True)]}})
+    cfg = config.Config(
+        values={"cloud": {"models": [base.model_dump(exclude_none=True, exclude={"provider_id"})]}}
+    )
     rows = [{"id": "mistral", "disabled_text": "Désactivé : saisissez d'abord la clé API."}]
     [entry] = catalog.cloud_entries(cfg, rows)
     assert not entry.usable and entry.disabled_text.startswith("Désactivé")
@@ -510,7 +514,7 @@ def test_nemotron_borrowing_gemma4_is_nvidia_in_every_language(lang):
 
 
 def test_unknown_publisher_is_last_of_its_hosting():
-    mistral = _preset("mistral").model_dump(exclude_none=True)
+    mistral = _preset("mistral").model_dump(exclude_none=True, exclude={"provider_id"})
     fake = {**mistral, "id": "fake", "model": "harness-lab-fake"}
     cfg = config.Config(values={"cloud": {"models": [fake, mistral]}})
     groups = catalog.group_models(catalog.cloud_entries(cfg) + [_entry(_ollama_missing())])

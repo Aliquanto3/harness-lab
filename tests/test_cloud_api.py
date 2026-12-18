@@ -168,9 +168,10 @@ def test_openai_chat_bodies_are_byte_for_byte_those_before_the_refactoring():
 
 def test_harness_lab_toml_entries_declare_their_api_and_only_anthropic_has_extra_headers():
     """Except Anthropic's (native providers 3/5), with its two fixed headers, and OpenAI's
-    (native providers 4/5), through the Responses API without any."""
-    raw = config.load_config().get("cloud", "models", default=[])
-    entries = [config.CloudModel.model_validate(item) for item in raw]
+    (native providers 4/5), through the Responses API without any. C1: the entries as
+    loaded, completed by their provider."""
+    entries, errors = config.load_config().cloud_models
+    assert errors == []
     assert {e.id for e in entries} >= set(ENTRIES)
     native = [e for e in entries if e.provider == "Anthropic"]
     assert {e.id for e in native} == {"claude_haiku", "claude_sonnet"}

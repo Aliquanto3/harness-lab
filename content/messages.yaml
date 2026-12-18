@@ -929,6 +929,9 @@ config:
       total_only: "{name}, {total} de mémoire vidéo"
       unknown: "{name}, mémoire vidéo inconnue"
   cloud_rejected: "Modèle cloud « {name} » écarté : déclaration invalide ({fields}).{reasons} Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab."
+  cloud:
+    provider_rejected: "Fournisseur cloud « {name} » écarté : déclaration invalide ({fields}).{reasons} Ses modèles sont écartés aussi. Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab."
+    unknown_provider: "Modèle cloud « {name} » écarté : le fournisseur « {provider_id} » n'est pas déclaré ou sa déclaration est invalide (fournisseurs valides : {known}). Corrigez provider_id dans harness-lab.toml ou settings.json, puis relancez HarnessLab."
   cloud_quota: "Indisponible : le quota de {tpm} tokens par minute ne laisse pas de place au contexte une fois la réponse réservée ({reserve} tokens)."
   rag_embedding:
     absent: "La section [rag.embedding] de harness-lab.toml est absente : elle nomme le modèle d'embedding. Rétablissez-la, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."

@@ -20,6 +20,7 @@ training_text:
   "yes": "yes, the prompts are used to train its models"
   "no": "no"
   opt_out: "yes by default, can be turned off in the provider's console"
+  unknown: "unknown, depends on the host the request is relayed to"
 trial_text: " Trial offer: not designed for lasting use."
 
 key_hint_text: Stored on this workstation, never displayed or logged.

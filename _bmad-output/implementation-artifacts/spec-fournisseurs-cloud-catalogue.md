@@ -313,3 +313,34 @@ defaults = { stream_usage = false, min_interval_s = 1, sampling = ["temperature"
 
 Stories 1 et 5 transverses : revue Opus. Vérification finale sur PC avec de vraies clés
 (Mistral, OpenRouter) : lecture des listes, choix d'un modèle non recommandé, un tour.
+
+## Fiche C1 relue avant le code (2026-12-18)
+
+Relecture de la spec contre le code (second avis, 15 constats). Règles ajoutées par
+l'orchestrateur, sans changer les décisions d'Anaël :
+
+1. **Ordre des clés** : `provider:<id>` d'abord (saisie explicite sur la carte), puis l'ancienne
+   clé par modèle (`entry.id`), puis `key_env`. `key_source` dit laquelle est utilisée.
+   Remplace l'ordre de T2.
+2. **Héritage** : la fusion fournisseur → modèle a lieu avant la validation de `CloudModel`.
+   Champs hérités s'ils ne sont pas redéclarés : `provider` (nom affiché), `base_url`, `api`,
+   `key_env`, `auth_header`, `extra_headers` (fusionnés, ceux du modèle gagnent),
+   `hosting_text`, `training`, `notes_text`, `defaults` (`stream_usage`, `min_interval_s`,
+   `sampling`). Jamais hérités, propres au modèle : `model`, `context`, `reasoning`,
+   `max_tokens_field`, `tpm`, `window`, `pricing`, `impacts`.
+3. **Agrégateur** (`catalog = "openrouter"`) : `training` n'est pas hérité (valeur
+   « inconnu », ajoutée à l'énumération si absente) ; `sampling` non hérité.
+4. **`CloudProvider`** déclare aussi `auth_header`, `extra_headers`, `ecologits_provider`,
+   `enabled` (défaut `true`), `catalog_path` validé (commence par `/`, sans `?`, `#`, `\`,
+   ni `//`).
+5. **Fusion des réglages** : `[[cloud.providers]]` fusionnés par `id` comme
+   `_merge_cloud_models` ; un `provider_id` inconnu est une erreur de configuration listée,
+   jamais ignorée.
+6. **`allowed_hosts`** : l'hôte d'un fournisseur `enabled` est permis, même sans modèle
+   activé (le catalogue en a besoin). `tests/test_cloud.py` vers la ligne 390 est réaligné :
+   désactiver Mistral = `enabled = false` sur le fournisseur.
+7. **Clés** : `delete_api_key(slot)` ; `api_key_host_changed` regarde les deux emplacements ;
+   `write_api_key` sous verrou ; la garde OTLP (`otel_auth_env`) inclut les `key_env` des
+   fournisseurs.
+8. `Config.cloud_model(id)` reste la recherche des modèles déclarés ; les appelants et la
+   forme `selected_model = {kind, provider, model}` relèvent de C3.
