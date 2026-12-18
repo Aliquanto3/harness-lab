@@ -258,7 +258,11 @@ class DiagnosticSession:
         def mo(n: int) -> Lazy:  # « 4 096 » in French, « 4,096 » in English
             return Lazy(lambda lang: _mo(n, lang))
 
-        figures = _m("memory.figures", size=mo(budget.bytes), calc=Lazy(budget.calc_fr))
+        figures = _cat(
+            _m("memory.figures", size=mo(budget.bytes), calc=Lazy(budget.calc_fr)),
+            " ",
+            Lazy(budget.gpu_fr),  # B2: the graphics card seen, or none
+        )
         if not budget.measured or budget.available_bytes is None:
             action = self._t(
                 "memory.fixed_action" if budget.mode == "fixed" else "memory.cap_action"

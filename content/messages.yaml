@@ -919,6 +919,15 @@ config:
       ram_limited: "= {percent} des {available} de RAM disponibles au lancement"
       capped: "= plafond [memory] budget_mb"
       capped_ram_total: "= plafond de {size} = {percent} des {total} de RAM"
+    gpu:
+      none: "Aucune carte graphique vue."
+      ignored: "Carte graphique ignorée ([memory] gpu = off)."
+      one: "Carte graphique : {cards}."
+      many: "Cartes graphiques : {cards}."
+      sep: " ; "
+      item: "{name}, {total} de mémoire vidéo, dont {free} libres"
+      total_only: "{name}, {total} de mémoire vidéo"
+      unknown: "{name}, mémoire vidéo inconnue"
   cloud_rejected: "Modèle cloud « {name} » écarté : déclaration invalide ({fields}).{reasons} Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab."
   cloud_quota: "Indisponible : le quota de {tpm} tokens par minute ne laisse pas de place au contexte une fois la réponse réservée ({reserve} tokens)."
   rag_embedding:

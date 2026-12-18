@@ -905,6 +905,15 @@ config:
       ram_limited: "= {percent} von {available} beim Start verfügbarem RAM"
       capped: "= Obergrenze [memory] budget_mb"
       capped_ram_total: "= Obergrenze von {size} = {percent} von {total} RAM"
+    gpu:
+      none: "Keine Grafikkarte erkannt."
+      ignored: "Grafikkarte ignoriert ([memory] gpu = off)."
+      one: "Grafikkarte: {cards}."
+      many: "Grafikkarten: {cards}."
+      sep: "; "
+      item: "{name}, {total} Grafikspeicher, davon {free} frei"
+      total_only: "{name}, {total} Grafikspeicher"
+      unknown: "{name}, Grafikspeicher unbekannt"
   cloud_rejected: "Cloud-Modell „{name}“ ausgeschlossen: ungültige Deklaration ({fields}).{reasons} Korrigieren Sie harness-lab.toml oder settings.json und starten Sie HarnessLab dann neu."
   cloud_quota: "Nicht verfügbar: Das Kontingent von {tpm} Tokens pro Minute lässt keinen Platz für den Kontext, sobald die Antwort reserviert ist ({reserve} Tokens)."
   rag_embedding:

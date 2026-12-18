@@ -202,3 +202,12 @@ def _fixed_system_memory(monkeypatch):
     from harness_lab import config
 
     monkeypatch.setattr(config, "system_memory", lambda: (16 * GIB, 12 * GIB))
+
+
+@pytest.fixture(autouse=True)
+def _no_gpu_detected(monkeypatch):
+    """B2: the graphics cards seen, pinned (none): the diagnostic's `memory` line does not
+    depend on the machine running the tests; `tests/test_gpu.py` sets its own."""
+    from harness_lab.models import gpu
+
+    monkeypatch.setattr(gpu, "detect_gpus", lambda timeout=1.5: [])
