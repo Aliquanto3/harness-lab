@@ -144,3 +144,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:29 · C4 · fusion · #192 fusionnée (squash) · d56a6d13
 - 2026-12-18 21:29 · C3 · second-avis · 3 medium (modèle désactivé rechoisissable par le catalogue, « offre gratuite » dans l'Atelier LLM pour un prix inconnu, écriture des réglages hors verrou), 3 low · 2c530056
 - 2026-12-18 21:29 · C3 · review · lancé (Opus), pile rebasée sur C2 et main d'abord · 2c530056
+- 2026-12-18 21:30 · B3 · CI · verte (8/8) · d81508d3
+- 2026-12-18 21:30 · B3 · fusion · #193 fusionnée (squash) · a4251b06
+- 2026-12-18 21:30 · B4 · dev · lancé (base main a4251b06) · a4251b06
