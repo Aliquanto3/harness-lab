@@ -122,3 +122,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:10 · C1 · décision · rebasée sur main (conflit d'import résolu), 5 873 tests ciblés verts, CI relancée · dccd70a0
 - 2026-12-18 21:10 · B3 · second-avis · 6 low, aucun medium ; F4 prouvé sur switch_model, aucun relâchement hors F4 · b71b00d9
 - 2026-12-18 21:10 · B3 · review · lancé (Opus) · b71b00d9
+- 2026-12-18 21:17 · C4 · review · 3 medium corrigés (settings.json sous verrou et atomique, bascule sans aria-pressed, échec bloquant testé), 5 low corrigés, contrastes ≥ 5,68:1 · 14df2523
+- 2026-12-18 21:17 · C4 · PR · #192 ouverte · 14df2523
+- 2026-12-18 21:17 · C6 · dev · lancé, empilée sur C2 · 55761892
