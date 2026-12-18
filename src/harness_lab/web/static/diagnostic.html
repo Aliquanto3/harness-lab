@@ -243,7 +243,7 @@
         </select>
       </label>
       <button type="button" id="filters-reset" class="button-secondary" data-i18n="models.filters.reset">Réinitialiser les filtres</button>
-      <button type="button" id="models-view-toggle" class="button-secondary" aria-pressed="false" data-i18n="models.view.to_detailed">Vue détaillée</button>
+      <button type="button" id="models-view-toggle" class="button-secondary" data-i18n="models.view.to_detailed">Vue détaillée</button>
       <p id="models-status" class="models-count" role="status" aria-live="polite"></p>
     </div>
     <p id="models-view-error" class="models-error" role="alert" hidden></p>
@@ -327,6 +327,8 @@
     let hostingFilter = "";
     let blockCompact = null; // the previous view, to fold the path block once on entering the compact one
     let viewChosen = false; // the user pressed the view button: their choice holds over a reload of the answer
+    let viewRequest = 0; // the last click's request: an earlier answer, arriving late, is ignored
+    let viewSaved = Promise.resolve(); // the saves, one after the other: the last click is the one kept
     // F12: « compact » (default) or « detailed », remembered in settings.json by the session.
     let modelsView = "compact";
     const closedGroups = new Set(); // the groups the user folded (compact view): their choice holds
@@ -451,6 +453,7 @@
     const items = new Map(); // check key -> its line
     const checkStates = new Map(); // check key -> { check, status, blocking }
     let panelChosen = false; // the user opened or closed it: their choice holds
+    let wasBlocking = false; // a check blocked at the last render: a new block opens the panel
     // A file's failed probe (`source: "probe"`): its loader message, by path. It belongs to the
     // model's card, not to the workstation checks.
     const probeErrors = new Map();
@@ -496,10 +499,12 @@
         ? "blocking"
         : states.some((s) => s.status === "fail") ? "fail" : states.some((s) => s.status === "warn") ? "warn" : "ok";
       checksSummaryEl.dataset.state = running ? "" : worst;
-      const wanted = modelsView === "compact"
-        ? states.some((s) => s.status === "fail" && s.blocking)
-        : running || states.some((s) => s.status !== "ok");
-      if (!panelChosen && checksPanel.open !== wanted) checksPanel.open = wanted;
+      const blocking = worst === "blocking";
+      const wanted = modelsView === "compact" ? blocking : running || states.some((s) => s.status !== "ok");
+      // A check that turns blocking opens the panel, whatever the user chose before.
+      if (blocking && !wasBlocking) checksPanel.open = true;
+      else if (!panelChosen && checksPanel.open !== wanted) checksPanel.open = wanted;
+      wasBlocking = blocking;
     }
 
     // `live`: false for the journal's history, replayed by the stream when the page opens;
@@ -1052,8 +1057,7 @@
       const button = $("models-view-toggle");
       const key = compact ? "models.view.to_detailed" : "models.view.to_compact";
       button.textContent = t(key);
-      button.title = t(`${key}_title`);
-      button.setAttribute("aria-pressed", String(!compact));
+      button.title = t(`${key}_title`); // the label says the action: no aria-pressed
     }
 
     async function setView(view) {
@@ -1064,10 +1068,14 @@
       applyView();
       renderChecksSummary();
       paint();
+      const request = ++viewRequest;
+      const save = viewSaved.then(() => post("/api/intentions/settings", { models_view: view }));
+      viewSaved = save.catch(() => {});
       try {
-        const { ok, body: answer } = await post("/api/intentions/settings", { models_view: view });
+        const { ok, body: answer } = await save;
         if (!ok) throw new Error(answer.detail || "");
       } catch (cause) {
+        if (request !== viewRequest) return;
         // Not remembered: the view stays for this page, the user is told.
         error.textContent = t("models.view.not_saved", { cause: cause.message || String(cause) });
         error.hidden = false;

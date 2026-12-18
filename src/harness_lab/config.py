@@ -12,6 +12,7 @@ import json
 import math
 import os
 import sys
+import threading
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -1479,25 +1480,39 @@ def _cloud_list(values: dict[str, Any]) -> Any:
     return cloud.get("models") if isinstance(cloud, dict) else None
 
 
+# settings.json has several writers (session, web intentions, probes) on several threads: one
+# lock for reading and writing (on Windows, a reader holding the file would make the replace
+# fail), and an atomic replace, so a reader never sees a truncated file and wipes it.
+_SETTINGS_LOCK = threading.RLock()
+
+
 def read_settings() -> dict[str, Any]:
-    """The raw settings.json overrides; empty when absent or unreadable."""
+    """The raw settings.json overrides; empty when absent or unreadable (not JSON, not UTF-8)."""
     path = settings_path()
-    if not path.exists():
-        return {}
-    try:
-        settings = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {}
+    with _SETTINGS_LOCK:
+        if not path.exists():
+            return {}
+        try:
+            settings = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:  # JSONDecodeError, UnicodeDecodeError
+            return {}
     return settings if isinstance(settings, dict) else {}
 
 
 def save_setting(key: str, value: Any) -> None:
-    """Read-modify-write one top-level key of settings.json. Raises OSError on write failure."""
-    settings = read_settings()
-    settings[key] = value
+    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
+    atomic replace. Raises OSError on write failure (the file is then left as it was)."""
     path = settings_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+    with _SETTINGS_LOCK:
+        settings = read_settings()
+        settings[key] = value
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        try:
+            tmp.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def content_dir() -> Path:

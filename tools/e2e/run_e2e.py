@@ -10531,7 +10531,7 @@ def _diagnostic_card_states(r: Run) -> None:
         "load_errors": [{"kind": "file", "ref": failed["ref"], "reason_text": "Panne simulée."}],
     }
 
-    def checks(network_status: str) -> str:
+    def checks(network_status: str, blocking: bool = False) -> str:
         frames = []
         for i, (check, status) in enumerate(
             (("memory", "ok"), ("model", "ok"), ("network", network_status), ("port", "ok"))
@@ -10548,7 +10548,7 @@ def _diagnostic_card_states(r: Run) -> None:
                     "status": status,
                     "message_text": f"{check} simulé",
                     "action_text": None,
-                    "blocking": False,
+                    "blocking": blocking and check == "network",
                 },
             }
             frames.append(f"id: {i + 1}\nevent: diagnostic_check\ndata: {json.dumps(envelope)}\n\n")
@@ -10630,6 +10630,18 @@ def _diagnostic_card_states(r: Run) -> None:
             and "1 avertissement : réseau" in page.inner_text("#checks-summary"),
             "un contrôle en avertissement : panneau replié en vue compacte, résumé « 1 "
             "avertissement », malgré deux sondes en échec qui ne comptent pas",
+            page.inner_text("#checks-summary"),
+        )
+        # F12 (C4): a blocking failure opens the panel in the compact view too.
+        stream["body"] = checks("fail", blocking=True)
+        page.reload()
+        expect(page.locator("#checks-summary")).to_contain_text(
+            "1 échec bloquant : réseau", timeout=10_000
+        )
+        r.check(
+            page.locator(".model-groups.is-compact").count() == 2
+            and panel.get_attribute("open") is not None,
+            "un échec bloquant : panneau des contrôles ouvert d'office, en vue compacte aussi",
             page.inner_text("#checks-summary"),
         )
         stream["body"] = checks("ok")
