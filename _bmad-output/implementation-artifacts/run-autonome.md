@@ -101,3 +101,10 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:54 · C2 · second-avis · 2 medium (modèles inactifs/dépréciés et non-chat OpenAI non filtrés), 5 low ; revue après la revue C1 (rebase de la pile) · e19b6859
 - 2026-12-18 20:56 · D2 · review · 1 medium corrigé (allemand en projection : −116 px → +41 px), 2 low corrigés, contrôle E2E ajouté (content_language) · e81ba351
 - 2026-12-18 20:56 · D2 · PR · #189 ouverte, rebasée sur main · dd093144
+- 2026-12-18 20:59 · B2 · CI · verte (8/8) · bc429fe6
+- 2026-12-18 20:59 · B2 · fusion · #188 fusionnée (squash) · 6d31f542
+- 2026-12-18 20:59 · C1 · review · aucun Important, 2 low corrigés (api_keys.json illisible jamais réécrit, catalog_path sans .. ni %) · accd7519
+- 2026-12-18 20:59 · C1 · PR · #190 ouverte · accd7519
+- 2026-12-18 20:59 · C2 · review · lancé (Opus), C2 rebasée sur C1 revue · ef658bf9
+- 2026-12-18 20:59 · C4 · dev · fini : CA9 tenu, 14 cartes sur 14 visibles à 1 600 × 900 ; rebasée sur main · 546a8fac
+- 2026-12-18 20:59 · C4 · second-avis · lancé · 546a8fac
