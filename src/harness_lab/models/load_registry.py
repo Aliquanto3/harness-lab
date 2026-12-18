@@ -24,7 +24,7 @@ from harness_lab.config import CloudModel, MemoryBudget
 from harness_lab.config import mo_fr as _mo
 from harness_lab.config import size_fr as _size
 from harness_lab.messages import Lazy, Message, msg, number
-from harness_lab.models import probe
+from harness_lab.models import gpu, probe
 
 GENERATIVE = "generative"
 EMBEDDING = "embedding"  # story 15: the RAG brick's embedding model
@@ -140,6 +140,27 @@ class _Grant:
     # Story 24: HarnessLab's RSS measured just before this holder's engine was created (after
     # the previous one's release): the floor of what HarnessLab weighs without it.
     base: int | None = None
+    # B3: a served model's part in video memory (never in any RSS), and whether it is an
+    # estimate (F4: an Ollama model not loaded yet, accepted on the free video memory).
+    vram: int = 0
+    estimated_vram: bool = False
+
+
+@dataclass(frozen=True)
+class VramFit:
+    """B3 (F4): an Ollama model not loaded yet against the video memory read now: `cost`,
+    its whole estimated cost; `free`, the most free card's free memory (the maximum by card,
+    never the sum: a model is not split between cards here), `None` when unreadable; `ram`,
+    the part of `cost` that stays in RAM all the same (the margin, which covers the tokenizer
+    HarnessLab opens `vocab_only`): weighed in RAM even when the card holds the model."""
+
+    cost: int
+    free: int | None
+    ram: int = 0
+
+    @property
+    def fits(self) -> bool:
+        return self.free is not None and self.cost <= self.free
 
 
 class LoadRegistry:
@@ -180,10 +201,52 @@ class LoadRegistry:
         entry = probe.probed_entry(path) or {}
         return int(entry.get("rss_bytes") or 0) or _file_size(path)
 
-    def check(self, label: str, cost_bytes: int, slot: str = GENERATIVE) -> str | None:
+    @property
+    def gpu_active(self) -> bool:
+        """B3 (CA4): the graphics card is weighed unless `[memory] gpu = "off"`."""
+        return self.budget is None or self.budget.gpu_mode != "off"
+
+    def vram_fit(self, cost_bytes: int, *, ram: int = 0, fresh: bool = True) -> VramFit | None:
+        """B3 (F4): `cost_bytes` against the free video memory, read again now (`fresh`: a
+        load's or a reload's check), else the launch's figure (a preview, never a subprocess);
+        `None` with `[memory] gpu = "off"` or without any card seen."""
+        if not self.gpu_active:
+            return None
+        if fresh:
+            free = gpu.free_vram_per_card()
+        else:
+            cards = self.budget.gpus if self.budget is not None else ()
+            free = [c.free_bytes for c in cards if c.free_bytes is not None] if cards else None
+        if free is None:
+            return None
+        return VramFit(cost_bytes, max(free) if free else None, max(min(ram, cost_bytes), 0))
+
+    @staticmethod
+    def _vram_note(vram: VramFit | None) -> Message | str:
+        """B3: what a refusal adds when a card is seen: its free memory, short of the model."""
+        if vram is None or vram.free is None or vram.fits:
+            return ""
+        return Message(
+            "models.load_registry.vram_insufficient",
+            free=_in(_mo_unit, vram.free),
+            cost=_in(_mo_unit, vram.cost),
+        )
+
+    def check(
+        self,
+        label: str,
+        cost_bytes: int,
+        slot: str = GENERATIVE,
+        *,
+        vram: VramFit | None = None,
+    ) -> str | None:
         """The refusal (a `Message`, French as a text, its figures written in the language it
         is rendered in) when loading `label` into `slot` would exceed the budget, else
-        `None`. A zero cost (a cloud model) is never refused: it only frees memory."""
+        `None`. A zero cost (a cloud model) is never refused: it only frees memory. B3 (F4):
+        `vram`, an Ollama model not loaded yet that fits the most free card weighs only its
+        RAM part (`vram.ram`, the margin); else its whole cost is weighed in RAM, as before."""
+        if vram is not None and vram.fits:
+            cost_bytes = vram.ram  # the card holds the model: only its RAM part is weighed
         if cost_bytes <= 0:
             return None
         held = self._slots.get(slot)
@@ -203,14 +266,26 @@ class LoadRegistry:
             without=_in(_size, without),
             budget=self._budget(_size),
             stays=stays,
+            vram=self._vram_note(vram),
             advice=advice,
         )
 
-    def check_window(self, label: str, window: int, current: int, cost_bytes: int) -> str | None:
+    def check_window(
+        self,
+        label: str,
+        window: int,
+        current: int,
+        cost_bytes: int,
+        *,
+        vram: VramFit | None = None,
+    ) -> str | None:
         """Story 26 (AD-8): the refusal (a `Message`), in figures, when reloading the active model
         `label` with a window of `window` tokens would exceed the budget, else `None`. The
         same check as `check`: the active model comes off (`_without`), and `cost_bytes` is
-        the whole reload's cost, weights included. `current`: the window it keeps."""
+        the whole reload's cost, weights included. `current`: the window it keeps. B3:
+        `vram`, the same rule as `check` for an Ollama model."""
+        if vram is not None and vram.fits:
+            cost_bytes = vram.ram  # the card holds the model: only its RAM part is weighed
         if cost_bytes <= 0:
             return None
         without = self._without(self._slots.get(GENERATIVE))
@@ -229,6 +304,7 @@ class LoadRegistry:
             without=_in(_size, without),
             budget=self._budget(_size),
             current=_tokens(current),
+            vram=self._vram_note(vram),
             advice=advice,
         )
 
@@ -305,11 +381,20 @@ class LoadRegistry:
         in_process: bool = True,
         share: int | None = None,
         base: int | None = None,
+        vram: int = 0,
+        estimated_vram: bool = False,
     ) -> None:
         """`label` is loaded in `slot`: one holder per slot (the generative one: AD-8).
         `in_process`: its cost is in HarnessLab's RSS; `share`: what it weighs there, when
-        known (lot E, E3); `base`: the RSS measured before its engine (story 24)."""
-        self._slots[slot] = _Grant(label, cost_bytes, in_process, share, base)
+        known (lot E, E3); `base`: the RSS measured before its engine (story 24). B3: `vram`,
+        a served model's part in video memory, `estimated_vram` when it is an estimate (F4)."""
+        self._slots[slot] = _Grant(
+            label, cost_bytes, in_process, share, base, max(vram, 0), estimated_vram
+        )
+
+    def granted(self, slot: str = GENERATIVE) -> _Grant | None:
+        """B3: what `slot`'s holder was granted (RAM cost, video memory part), if any."""
+        return self._slots.get(slot)
 
     def release(self, slot: str = GENERATIVE) -> None:
         self._slots.pop(slot, None)

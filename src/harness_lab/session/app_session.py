@@ -187,6 +187,7 @@ from harness_lab.models.load_registry import (
     RERANKER,
     LoadRegistry,
     ModelChoice,
+    VramFit,
     process_rss,
 )
 from harness_lab.models.openai_chat import (
@@ -989,6 +990,9 @@ class AppSession:
         self._download_cancel: CancelToken | None = None  # « Arrêter » a download or a build
         # Lot E (E4): « Arrêter » a model load, read by `_load` at its checkpoints.
         self._load_cancel: CancelToken | None = None
+        # B3 (F4): an Ollama model accepted on the free video memory, `(ref, window, fit)`,
+        # granted as such once installed (set under the lock with the load's state).
+        self._vram_pending: tuple[str, int | None, VramFit] | None = None
         # Story 16 (AD-8): the reranking sub-option, its model (`[rag.reranker]`, or why it is
         # invalid), the files missing, and the reranker loaded.
         self._reranker_factory = reranker_factory or reranker_module.open_reranker
@@ -1945,7 +1949,9 @@ class AppSession:
         if choice.kind == "server":  # AD-8: the served model's memory, outside HarnessLab
             served = choice.server
             if served.resident or not served.gguf_path:
-                return served.served_bytes or 0  # already in memory: what it takes there
+                # Already in memory: what it takes there; B3 (F3): in RAM only, its part in
+                # video memory (`size_vram`) never weighs on the budget.
+                return max((served.served_bytes or 0) - self._served_vram(served), 0)
             # Ollama will load it in its own process: its file, its KV cache (f16) at the
             # window, and the margin, which also covers its tokenizer opened `vocab_only` in
             # HarnessLab. Story 24: never the probe's RSS of the blob, which measured
@@ -1964,6 +1970,36 @@ class AppSession:
             kv = probe_module.gguf_kv_bytes_per_token(choice.ref) or 0
             cost += kv * max(window - probed, 0)
         return cost
+
+    def _served_vram(self, served: Any) -> int:
+        """B3 (F3): a served model in memory's part in video memory, 0 with `[memory] gpu =
+        "off"` (CA4) or when the server does not tell it."""
+        if not served.resident or not self._load_registry.gpu_active:
+            return 0
+        return int(getattr(served, "served_vram_bytes", 0) or 0)
+
+    def _vram_fit(
+        self, choice: ModelChoice, cost: int | None, *, reload: bool = False, fresh: bool = True
+    ) -> VramFit | None:
+        """B3 (F4): an Ollama model Ollama will load (not in memory yet, or reloaded at
+        another window) against the free video memory, read again now (`fresh`); `None` for
+        any other model, an unknown cost, `[memory] gpu = "off"` or no card seen. Switching
+        from one Ollama model on the card to another: the old one's video memory is still
+        taken when it is read, hence the RAM rule (prudent)."""
+        served = choice.server if choice.kind == "server" else None
+        if served is None or served.engine != "ollama" or cost is None:
+            return None
+        if served.resident and not reload:
+            return None
+        margin = self._load_registry.margin_bytes  # HarnessLab's own part, in RAM anyway
+        return self._load_registry.vram_fit(cost, ram=margin, fresh=fresh)
+
+    def _vram_pending_for(self, choice: ModelChoice, window: int | None) -> VramFit | None:
+        """B3: the fit `choice` was accepted on, for this load (`window`), if any."""
+        pending = self._vram_pending
+        if pending is None or pending[:2] != (choice.ref, window):
+            return None
+        return pending[2]
 
     def _reload_cost(self, choice: ModelChoice, window: int) -> int | None:
         """Story 26 (AD-8): what reloading the active model with `window` costs. Ollama loads
@@ -2059,6 +2095,13 @@ class AppSession:
         loads (or « Arrêter » killed it: story 24, `cancel` is the load's token), else why.
         Returns the French answer and the load's future (`None`: already active)."""
         cost = self._cost(choice)
+        with self._lock:  # B3: refused or already active before reading the video memory
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+            if choice.same_as(self._active):
+                return Message("session.load.already_active", label=choice.label), None
+        # B3 (F4): the free video memory read once, outside the lock (up to 1,5 s).
+        fit = self._vram_fit(choice, cost) if self._checked(choice) else None
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
@@ -2066,10 +2109,13 @@ class AppSession:
             if choice.same_as(previous):
                 return Message("session.load.already_active", label=choice.label), None
             refusal = (
-                self._load_registry.check(choice.label, cost) if self._checked(choice) else None
+                self._load_registry.check(choice.label, cost, vram=fit)
+                if self._checked(choice)
+                else None
             )
             if refusal is None:  # switched under the lock: a second choice racing it is refused
                 self.state, self.reason_text = "model_load", self._load_reason(choice)
+                self._vram_pending = (choice.ref, None, fit) if fit and fit.fits else None
                 self._load_cancel = CancelToken()  # lot E (E4): « Arrêter » from now on
         if refusal is not None:
             self._error(
@@ -2189,9 +2235,11 @@ class AppSession:
                         self._before_active = previous
             except _LoadCancelled:
                 self._last_checkpoint(None)
+                self._vram_pending = None  # B3: never granted to the way back
                 reason_text, idle_text, status = self._load_cancelled(fallback, window is not None)
             except Exception as exc:  # noqa: BLE001 - AD-16
                 self._last_checkpoint(None)  # « Arrêter » cannot stop the way back
+                self._vram_pending = None  # B3: never granted to the way back
                 reason_text, idle_text, status = self._load_failed(
                     choice, fallback, exc, window, failed_effect
                 )
@@ -2282,8 +2330,17 @@ class AppSession:
     def _check_label_fr(self, choice: ModelChoice, window: int | None) -> str:
         if choice.kind == "cloud":
             return Message("session.load.steps.budget_cloud")
-        cost = self._size_lazy(self._cost(choice, window))
         budget = self._size_lazy(self._load_registry.budget_bytes)
+        fit = self._vram_pending_for(choice, window)
+        if fit is not None and fit.free is not None:  # B3 (F4): accepted on the video memory
+            return Message(
+                "session.load.steps.budget_vram",
+                cost=self._size_lazy(fit.cost),
+                provider=choice.provider,
+                free=self._size_lazy(fit.free),
+                budget=budget,
+            )
+        cost = self._size_lazy(self._cost(choice, window))
         if choice.kind == "server" and not self._checked(choice):
             return Message(
                 "session.load.steps.budget_server",
@@ -2580,13 +2637,25 @@ class AppSession:
         share = self._load_registry.file_share(choice.ref) if in_process else None
         # Story 26: a window reload is granted the cost it was checked with.
         cost = self._reload_cost(choice, configured) if window is not None else None
-        self._load_registry.grant(
-            choice.label,
-            self._cost(choice, configured) if cost is None else cost,
-            in_process=in_process,
-            share=share,
-            base=base,
-        )
+        fit = self._vram_pending_for(choice, window)
+        self._vram_pending = None
+        if fit is not None:  # B3 (F4): accepted on the video memory, only the margin in RAM
+            self._load_registry.grant(
+                choice.label,
+                fit.ram,
+                in_process=False,
+                vram=fit.cost - fit.ram,
+                estimated_vram=True,
+            )
+        else:
+            self._load_registry.grant(
+                choice.label,
+                self._cost(choice, configured) if cost is None else cost,
+                in_process=in_process,
+                share=share,
+                base=base,
+                vram=self._served_vram(choice.server) if choice.kind == "server" else 0,
+            )
         # GreenOps: CodeCarbon imported (within the budget) and the CPU detected in the
         # background, so that the first local call does not wait seconds for them (a call
         # that starts meanwhile waits); nothing without the extra, nor for a cloud model.
@@ -2742,12 +2811,13 @@ class AppSession:
                 effective=self._num_lazy(effective),
                 bound=self._bound_lazy(source, effective, active.provider),
             ), None
-        refusal = self._window_refusal(active, window, current)
+        refusal, fit = self._window_check(active, window, current)
         with self._lock:
             if self.state != "idle" or self._active is not active:
                 raise SendRefused(self._refusal_reason())
             if refusal is None:  # switched under the lock: a second intention is refused
                 self.state, self.reason_text = "model_load", self._reload_reason(active, window)
+                self._vram_pending = (active.ref, window, fit) if fit and fit.fits else None
                 self._load_cancel = CancelToken()  # « Arrêter » from now on
         if refusal is not None:
             self._error(
@@ -2760,14 +2830,25 @@ class AppSession:
         future = self._executor.submit(self._load, active, active, None, False, window)
         return self._reload_reason(active, window), future
 
-    def _window_refusal(self, active: ModelChoice, window: int, current: int) -> str | None:
+    def _window_refusal(
+        self, active: ModelChoice, window: int, current: int, *, fresh: bool = True
+    ) -> str | None:
         """Story 26 (AD-8): why reloading the local or served `active` model with `window`
         is refused, else `None`. Never for llama-server (its `-c` fixes its memory) nor for a
-        window smaller than the effective one `current` (shrinking only frees memory)."""
+        window smaller than the effective one `current` (shrinking only frees memory). B3:
+        `fresh`, the free video memory read again now (a reload), else the launch's (a
+        preview)."""
+        return self._window_check(active, window, current, fresh=fresh)[0]
+
+    def _window_check(
+        self, active: ModelChoice, window: int, current: int, *, fresh: bool = True
+    ) -> tuple[str | None, VramFit | None]:
+        """`_window_refusal` and, B3 (F4), the video memory fit an Ollama reload was weighed
+        with (granted as such once reloaded)."""
         if active.kind == "server" and active.provider == "llama-server":
-            return None
+            return None, None
         if window < current:
-            return None
+            return None, None
         cost = self._reload_cost(active, window)
         if cost is None:
             return Message(
@@ -2775,8 +2856,9 @@ class AppSession:
                 window=self._num_lazy(window),
                 label=active.label,
                 current=self._num_lazy(current),
-            )
-        return self._load_registry.check_window(active.label, window, current, cost)
+            ), None
+        fit = self._vram_fit(active, cost, reload=True, fresh=fresh)
+        return self._load_registry.check_window(active.label, window, current, cost, vram=fit), fit
 
     def _after_window_change(self) -> None:
         """A cloud model's new window (AD-9): the preview, the bricks (the reasoning card
@@ -2927,7 +3009,7 @@ class AppSession:
             kv_bytes = kv_per_token * effective if kv_per_token else None
             kv_text = self._t("session.window.kv", size=kv_fr(kv_bytes, self._language))
         read_s = read_seconds(effective, tps)
-        refusal = None if current else self._window_refusal(active, window, now)
+        refusal = None if current else self._window_refusal(active, window, now, fresh=False)
         return row | {
             "effective": effective,
             "source": source,
