@@ -98,3 +98,4 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:52 · C2 · dev · fini, 416 tests ciblés verts · e19b6859
 - 2026-12-18 20:52 · C2 · second-avis · lancé · e19b6859
 - 2026-12-18 20:52 · run · décision · test_memory_budget.py::test_run_probe_kills_the_child_when_stopped instable sous charge (agents en parallèle), vert seul et sur main : à surveiller en CI · bc429fe6
+- 2026-12-18 20:54 · C2 · second-avis · 2 medium (modèles inactifs/dépréciés et non-chat OpenAI non filtrés), 5 low ; revue après la revue C1 (rebase de la pile) · e19b6859
