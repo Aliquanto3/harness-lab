@@ -135,3 +135,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:22 · C6 · décision · texte gardé au présent ; C6 fusionnée seulement avec ou après C5 · 720ccf59
 - 2026-12-18 21:22 · C6 · review · lancé (Sonnet, story courte) · 720ccf59
 - 2026-12-18 21:24 · C6 · review · 4 low corrigés, 1 rejeté (décision : fusion avec ou après C5) ; PR après C5 · df6f3e0a
+- 2026-12-18 21:26 · C3 · dev · fini, 6 797 tests ciblés verts ; reste à C5 : menu, préselection, saisie de la clé fournisseur · 2c530056
+- 2026-12-18 21:26 · C3 · second-avis · lancé · 2c530056
