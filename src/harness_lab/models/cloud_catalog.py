@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import uuid
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -43,10 +44,14 @@ Kind = Literal["text", "other"]
 MAX_PAGES = 10
 PAGE_SIZE = 1000
 ANTHROPIC_VERSION = "2023-06-01"
-# Models that are not text generators, by their name (the API says it only for some).
+# Models that are not text generators, by their name (the API says it only for some). OpenAI's
+# list also holds models no text call can use: completions only (babbage, davinci, *-instruct),
+# chat completions only while its provider uses Responses (search), or a mandatory built-in tool
+# (computer-use, deep-research). Responses-only models (`-pro`, `codex`) are text: kept.
 _OTHER_NAME = re.compile(
     r"embed|whisper|moderat|image|audio|rerank|transcri|speech|realtime|dall-e|sora|imagen|veo"
-    r"|(^|[-_/.])tts($|[-_/.])",
+    r"|(^|[-_/.])(tts|ocr|live)($|[-_/.])|^aqa$"
+    r"|^(babbage|davinci)-|turbo-instruct|computer-use|deep-research|search-(preview|api)",
     re.IGNORECASE,
 )
 
@@ -86,6 +91,21 @@ def _kind(model_id: str, *, chat: bool = True) -> Kind:
     return "text" if chat and not _OTHER_NAME.search(model_id) else "other"
 
 
+def _withdrawn(item: dict[str, Any]) -> bool:
+    """Groq's `active: false`, Mistral's `archived: true` or a `deprecation` date already past:
+    listed, but no longer callable."""
+    if item.get("active") is False or item.get("archived") is True:
+        return True
+    date = item.get("deprecation")
+    if not isinstance(date, str) or not date:
+        return False
+    try:
+        when = datetime.fromisoformat(date)
+    except ValueError:
+        return False
+    return (when if when.tzinfo else when.replace(tzinfo=UTC)) <= datetime.now(UTC)
+
+
 def _items(payload: object, key: str = "data") -> list[dict[str, Any]]:
     """The objects of `payload[key]`; raises `ValueError` when it is not a list of objects."""
     items = payload.get(key) if isinstance(payload, dict) else None
@@ -112,7 +132,9 @@ def read_openai(payload: object) -> list[CatalogModel]:
             reasoning=None,
             input_usd_per_mtok=None,
             output_usd_per_mtok=None,
-            kind=_kind(model_id, chat=caps.get("completion_chat") is not False),
+            kind=_kind(
+                model_id, chat=caps.get("completion_chat") is not False and not _withdrawn(item)
+            ),
             upstream=None,
         )
     return list(models.values())
@@ -215,6 +237,26 @@ def _cache_path(provider_id: str) -> Path:
     return data_dir() / "cloud_catalog" / f"{provider_id}.json"
 
 
+def _valid(model: CatalogModel) -> bool:
+    """A saved model of the shape `read_catalog` writes (kind text only, decision 3)."""
+
+    def opt(value: object, *types: type) -> bool:
+        return value is None or (isinstance(value, types) and not isinstance(value, bool))
+
+    return (
+        isinstance(model.id, str)
+        and bool(model.id)
+        and isinstance(model.label, str)
+        and model.kind == "text"
+        and opt(model.context, int)
+        and (model.tools is None or isinstance(model.tools, bool))
+        and (model.reasoning is None or isinstance(model.reasoning, bool))
+        and opt(model.input_usd_per_mtok, int, float)
+        and opt(model.output_usd_per_mtok, int, float)
+        and (model.upstream is None or isinstance(model.upstream, str))
+    )
+
+
 def _load_cache(provider_id: str) -> tuple[datetime, tuple[CatalogModel, ...], int] | None:
     """The saved list, or `None` when there is none or the file is not readable (ignored)."""
     try:
@@ -224,9 +266,9 @@ def _load_cache(provider_id: str) -> tuple[datetime, tuple[CatalogModel, ...], i
             fetched_at = fetched_at.replace(tzinfo=UTC)
         models = tuple(CatalogModel(**entry) for entry in raw["models"])
         other = raw.get("other_count", 0)
-        if not all(isinstance(m.id, str) and m.id for m in models) or not isinstance(other, int):
+        if not all(_valid(m) for m in models) or not isinstance(other, int) or other < 0:
             return None
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
         return None
     return fetched_at, models, other
 
@@ -237,7 +279,8 @@ def _save_cache(
     """Atomic. Only what the API listed: no header, no key (AD-20). A failure to write is not
     an error of the reading."""
     path = _cache_path(provider_id)
-    tmp = path.with_suffix(".tmp")
+    # A name of its own: two readings at once (opening and « Actualiser ») never share it.
+    tmp = path.with_name(f"{path.stem}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
     body = {
         "fetched_at": fetched_at.isoformat(),
         "other_count": other,
@@ -286,7 +329,7 @@ def _get_json(
         response = client.get(url, headers=headers, params=params or None)
     except NetworkBlocked as exc:
         raise _Failure(Message("models.cloud_catalog.host_refused", host=provider.host)) from exc
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         cause = type(exc).__name__  # never `str(exc)`: it may carry the URL
         raise _Failure(
             Message("models.cloud_catalog.unreachable", provider=name, cause=cause)
@@ -323,7 +366,7 @@ def _fetch(
         payload = _get_json(client, provider, headers, {})
         readers = {"openai": read_openai, "gemini": read_gemini, "openrouter": read_openrouter}
         return readers[provider.catalog](payload)
-    except ValueError as exc:  # `_items`: the payload is not a list of models
+    except (ValueError, RecursionError) as exc:  # `_items`: not a list of models
         raise unreadable from exc
 
 
@@ -366,6 +409,12 @@ def read_catalog(
             listed = _fetch(client, provider, key)
     except _Failure as failure:
         return _state_from_cache(provider, cached, failure.message, key)
+    except Exception as exc:  # noqa: BLE001 - the contract: never an exception (C5's page)
+        cause = type(exc).__name__  # never `str(exc)`: it may carry the URL or the key
+        failure = Message(
+            "models.cloud_catalog.unreachable", provider=provider.provider, cause=cause
+        )
+        return _state_from_cache(provider, cached, failure, key)
     models = tuple(sorted((m for m in listed if m.kind == "text"), key=lambda m: m.id.lower()))
     other = len(listed) - len(models)
     _save_cache(provider.id, now, models, other)

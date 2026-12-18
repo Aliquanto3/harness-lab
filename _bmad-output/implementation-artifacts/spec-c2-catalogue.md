@@ -46,3 +46,43 @@ pourquoi elle n'est pas à jour. Sans interface (C5), sans `cloud_model_for` (C3
 - C3 : `CatalogModel.upstream` d'OpenRouter est le préfixe de l'identifiant (auteur), pas
   l'hébergeur réel, que l'API de liste ne donne pas.
 - Les listes Mistral/Groq/Gemini ne disent ni prix ni raisonnement : `None`.
+
+## Revue
+
+### Passe 1 (2026-12-18, SHA revu ef658bf9, CI absente)
+
+Base : `accd7519` (C1, PR #190), qui contient `origin/main` (bb81d2e1) ; branche non poussée
+(consigne), donc pas de run de CI sur ce SHA : tests ciblés locaux à la place.
+
+- Important · medium · second avis 1 · corrigé : Groq `active: false`, Mistral `archived: true`
+  ou `deprecation` passée restaient proposés ; ils passent en `other` (comptés dans
+  `other_count`). Une date de retrait future ou illisible garde le modèle.
+- Important · medium · second avis 2 · corrigé en partie : le fournisseur OpenAI appelle l'API
+  Responses (`api = "openai_responses"`) ; « non texte » = inutilisable par cet appel. Écartés :
+  completions seules (`babbage-`, `davinci-`, `turbo-instruct`), chat completions seules
+  (`search-preview`, `search-api`), outil intégré obligatoire (`computer-use`, `deep-research`).
+  Gardés, car Responses seul : `o1-pro`, `o3-pro`, `codex-mini-latest`. Rejeté : `audio` écarte
+  bien `gpt-4o-audio-preview` (chat completions seul, sortie audio). `-instruct` n'est pas
+  écarté : les modèles chat de Groq et Mistral le portent (test).
+- Important · medium · second avis 4 · corrigé : `httpx.InvalidURL` (hors `HTTPError`) et toute
+  exception inattendue de la lecture remontaient ; `read_catalog` rend désormais un état
+  « injoignable (<classe>) » avec la liste précédente. `RecursionError` d'un JSON trop profond :
+  « illisible », et ignorée à la relecture du cache.
+- Nit · low · second avis 6 · corrigé : fichier temporaire du cache nommé par écriture (pid +
+  uuid), plus de collision entre l'ouverture et « Actualiser ».
+- Nit · low · second avis 7 · corrigé : le cache relu revalide chaque champ (`kind == "text"`,
+  `context` entier, `tools`/`reasoning` booléens, prix numériques, `label`/`upstream` chaînes)
+  et `other_count >= 0`.
+- Nit · low · second avis 3 · rejeté : 10 pages de 1 000 = 10 000 modèles, hors d'atteinte pour
+  Anthropic ; la borne ne sert que contre un `has_more` sans fin (testé).
+- Nit · low · second avis 5 · reporté : pas de borne de taille de réponse ; la plus grosse liste
+  (OpenRouter) fait environ 1 Mo, hôte contrôlé par `allowed_hosts`. À reprendre si un
+  fournisseur non vérifié est ajouté.
+- Nit · low · revue · corrigé : écartés aussi par le nom `ocr`, `live` (API Live de Gemini) et
+  `aqa` (Gemini), inutilisables en appel de texte.
+- Complexité : 0 constat (déduplication par dictionnaire, tri unique, pas de parcours par
+  événement).
+
+Vérifié sans constat : clé absente du cache, des erreurs et du journal ; aucune redirection
+suivie ; TTL et `force` ; événement émis seulement après une lecture ou un échec ; textes
+fr/en/de. Tests : 6 tests de revue ajoutés (`tests/test_cloud_catalog.py`, 53 au total).

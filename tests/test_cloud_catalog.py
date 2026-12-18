@@ -479,3 +479,119 @@ def test_messages_exist_in_the_three_languages():
             "host_refused": {"host": "h"},
         }.items():
             assert msg(f"models.cloud_catalog.{key}", lang, **kw)
+
+
+# ---------- review C2, pass 1 ----------
+
+
+def test_withdrawn_models_are_left_out():
+    """Groq `active: false`, Mistral `archived` or a past `deprecation`: no longer callable."""
+    payload = {
+        "data": [
+            {"id": "llama-old", "active": False},
+            {"id": "mistral-archived", "archived": True},
+            {"id": "mistral-gone", "deprecation": "2025-03-30T00:00:00Z"},
+            {"id": "mistral-soon", "deprecation": "2099-01-01T00:00:00Z"},
+            {"id": "mistral-odd", "deprecation": "bientôt"},
+            {"id": "llama-new", "active": True, "archived": False, "deprecation": None},
+        ]
+    }
+
+    state = _read("mistral", _answering(payload))
+
+    assert _ids(state) == ["llama-new", "mistral-odd", "mistral-soon"]
+    assert state.other_count == 3
+
+
+def test_openai_models_no_text_call_can_use_are_left_out():
+    usable = ["gpt-5.5", "o3-pro", "codex-mini-latest", "chatgpt-4o-latest", "gpt-4.1-mini"]
+    unusable = [
+        "babbage-002",
+        "davinci-002",
+        "gpt-3.5-turbo-instruct",
+        "computer-use-preview",
+        "o3-deep-research",
+        "gpt-4o-mini-search-preview",
+        "gpt-5-search-api",
+        "gpt-4o-audio-preview",
+        "gpt-realtime",
+        "gpt-4o-mini-tts",
+        "omni-moderation-latest",
+        "gpt-image-1",
+    ]
+    payload = {"data": [{"id": i, "object": "model"} for i in usable + unusable]}
+
+    state = _read("openai", _answering(payload))
+
+    assert sorted(_ids(state)) == sorted(usable)
+    assert state.other_count == len(unusable)
+
+
+def test_instruct_chat_models_of_other_providers_stay_text():
+    payload = {"data": [{"id": "meta-llama/llama-4-scout-17b-16e-instruct", "active": True}]}
+
+    assert _ids(_read("groq", _answering(payload))) == ["meta-llama/llama-4-scout-17b-16e-instruct"]
+
+
+@pytest.mark.parametrize("error", [httpx.InvalidURL("bad"), RuntimeError("boom"), KeyError("x")])
+def test_any_failure_of_the_reading_gives_a_state_never_an_exception(error):
+    previous = _with_previous_list("groq", "groq.json")
+
+    def fail(request: httpx.Request) -> httpx.Response:
+        raise error
+
+    state = _read("groq", Server(fail), now=NOW + timedelta(days=2))
+
+    assert state.stale and state.models == previous.models
+    assert (
+        state.error_text == f"Groq injoignable ({type(error).__name__}) : liste précédente gardée."
+    )
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"kind": "other"},
+        {"context": "128k"},
+        {"tools": "yes"},
+        {"input_usd_per_mtok": "1.0"},
+        {"label": None},
+    ],
+)
+def test_saved_model_of_a_wrong_type_is_ignored(entry):
+    model = {
+        "id": "x",
+        "label": "x",
+        "context": None,
+        "tools": None,
+        "reasoning": None,
+        "input_usd_per_mtok": None,
+        "output_usd_per_mtok": None,
+        "kind": "text",
+        "upstream": None,
+    } | entry
+    path = _cache_file("groq")
+    path.parent.mkdir(parents=True)
+    content = {"fetched_at": NOW.isoformat(), "other_count": 0, "models": [model]}
+    path.write_text(json.dumps(content), encoding="utf-8")
+    server = _answering(_json("groq.json"))
+
+    state = _read("groq", server)
+
+    assert len(server.requests) == 1 and "x" not in _ids(state)
+
+
+def test_two_writings_use_their_own_temporary_file(monkeypatch):
+    seen: list[str] = []
+    replace = cloud_catalog.os.replace
+
+    def spy(src, dst):  # noqa: ANN001
+        seen.append(Path(src).name)
+        replace(src, dst)
+
+    monkeypatch.setattr(cloud_catalog.os, "replace", spy)
+    _read("groq", _answering(_json("groq.json")))
+    _read("groq", _answering(_json("groq.json")), force=True)
+
+    assert len(seen) == 2 and seen[0] != seen[1]
+    assert not list(_cache_file("groq").parent.glob("*.tmp"))
