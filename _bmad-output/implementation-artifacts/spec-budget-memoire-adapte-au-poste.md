@@ -2,7 +2,7 @@
 title: 'Budget mémoire adapté au poste et à la carte graphique'
 type: 'feature'
 created: '2026-12-18'
-status: 'draft'
+status: 'ready-for-dev'
 baseline_revision: '440b4592'
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/deferred-work.md'
@@ -95,7 +95,10 @@ doit jamais le faire ramer ni planter. Il vaut aujourd'hui
 - **CA6.** Given `budget_mode = "fixed"` et `budget_mb = 6144`, When HarnessLab démarre,
   Then le budget vaut 6 144 Mo, quels que soient la RAM et le GPU.
 
-### Points à trancher par Anaël
+### Décisions d'Anaël (2026-12-18)
+
+Les trois recommandations sont retenues : 25 % de la RAM totale ; pas de plafond absolu ;
+modèle servi pas encore chargé accepté sur la mémoire vidéo libre estimée.
 
 1. **Taux du plafond proportionnel** : 25 % de la RAM totale (16 Go → 4 096 Mo, 32 Go →
    8 192 Mo, 64 Go → 16 384 Mo) ; recommandé, car il redonne exactement 4 096 Mo sur le PC
