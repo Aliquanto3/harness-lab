@@ -10,6 +10,8 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -77,6 +79,10 @@ def _from_nvidia_smi(timeout: float) -> list[GpuInfo]:
             ],
             capture_output=True,
             text=True,
+            # Not the locale's code page (cp1252 under a French Windows): a non-ASCII byte
+            # neither loses the card nor raises.
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             check=False,
             stdin=subprocess.DEVNULL,
@@ -97,8 +103,21 @@ def _from_nvidia_smi(timeout: float) -> list[GpuInfo]:
 
 
 def detect_gpus(timeout: float = 1.5) -> list[GpuInfo]:
-    """The NVIDIA cards seen (NVML, else `nvidia-smi`), `[]` when there is none or on any error."""
-    try:
-        return _from_nvml() or _from_nvidia_smi(timeout)
-    except Exception:  # noqa: BLE001 - never an exception at launch
-        return []
+    """The NVIDIA cards seen (NVML, else `nvidia-smi`), `[]` when there is none or on any error.
+
+    The whole detection runs in a daemon thread bounded by `timeout`: a hanging NVML driver
+    (`nvmlInit` has no timeout of its own) delays the launch by `timeout` at most (CA5);
+    `nvidia-smi` gets the time NVML left."""
+    deadline = time.monotonic() + timeout
+    found: list[GpuInfo] = []
+
+    def work() -> None:
+        try:
+            found.extend(_from_nvml() or _from_nvidia_smi(max(0.1, deadline - time.monotonic())))
+        except Exception:  # noqa: BLE001, S110 - never an exception at launch
+            pass
+
+    worker = threading.Thread(target=work, name="harness-gpu-detect", daemon=True)
+    worker.start()
+    worker.join(timeout)
+    return [] if worker.is_alive() else list(found)

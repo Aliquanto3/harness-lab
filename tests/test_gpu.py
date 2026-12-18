@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
+import time
 import types
 
 import pytest
@@ -51,7 +53,8 @@ def test_nvidia_smi_one_card(real_detect, monkeypatch):
         "--query-gpu=name,memory.total,memory.free",
         "--format=csv,noheader,nounits",
     ]
-    assert kw["timeout"] == 1.5
+    assert 1.0 < kw["timeout"] <= 1.5  # what NVML (absent here) left of the 1.5 s
+    assert (kw["encoding"], kw["errors"]) == ("utf-8", "replace")  # not the locale's page
 
 
 def test_nvidia_smi_two_cards_and_unknown_memory(real_detect, monkeypatch):
@@ -111,6 +114,21 @@ def test_pynvml_without_driver_falls_back_to_nvidia_smi(real_detect, monkeypatch
     monkeypatch.setitem(sys.modules, "pynvml", types.SimpleNamespace(nvmlInit=boom))
     _smi(monkeypatch, "Card A, 2, 1\n")
     assert gpu.detect_gpus() == [GpuInfo("Card A", 2 * MIB, MIB, "nvidia-smi")]
+
+
+def test_hanging_nvml_is_cut_at_the_timeout(real_detect, monkeypatch):
+    """CA5: `nvmlInit` has no timeout of its own; the detection still returns in time."""
+    release = threading.Event()
+    monkeypatch.setitem(
+        sys.modules, "pynvml", types.SimpleNamespace(nvmlInit=lambda: release.wait(10))
+    )
+    _smi(monkeypatch, "Card A, 2, 1\n")
+    start = time.monotonic()
+    try:
+        assert gpu.detect_gpus(timeout=0.3) == []
+        assert time.monotonic() - start < 1.0
+    finally:
+        release.set()
 
 
 # ---------- the budget and the diagnostic ----------
@@ -184,6 +202,17 @@ def test_other_values_mean_auto(monkeypatch, value):
     seen = []
     monkeypatch.setattr(gpu, "detect_gpus", lambda timeout=1.5: seen.append(1) or [])
     assert _cfg(gpu=value).memory_budget.gpu_mode == "auto"
+    assert seen == [1]
+
+
+def test_detected_once_per_config(monkeypatch):
+    """T2: read once at launch: the budget, the diagnostic and a second read reuse it."""
+    seen = []
+    monkeypatch.setattr(gpu, "detect_gpus", lambda timeout=1.5: seen.append(1) or [])
+    cfg = _cfg()
+    cfg.memory_budget  # noqa: B018 - as cli.py does at launch
+    _message(cfg)
+    assert cfg.memory_budget_bytes > 0
     assert seen == [1]
 
 

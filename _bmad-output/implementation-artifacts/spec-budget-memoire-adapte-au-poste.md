@@ -258,3 +258,33 @@ poussée, consigne de l'orchestrateur) : jugement sur tests ciblés locaux.
 - `MemoryBudget.gpus`, `gpu_mode`, `vram_free_bytes`, `gpu_fr(lang)` ; `[memory] gpu = "auto" | "off"` (inconnu : auto) ; clés `config.budget.gpu.*` (fr, en, de ; la clé « ignored », car `off` est un booléen en YAML).
 - La phrase s'ajoute à la fin de la ligne `mémoire` du diagnostic. `conftest.py` fixe la détection à « aucune carte » pour tous les tests.
 - Reports : part vidéo des modèles servis (T3 à T5).
+
+## Revue B2
+
+### Passe 1 (2026-12-18, SHA revu c62adb13, CI absente)
+
+Branche empilée sur B1 (1d67a661, PR #187 en CI), non poussée (consigne de l'orchestrateur) :
+jugement sur tests ciblés locaux. Diff relu : `1d67a661..c62adb13`.
+
+- Nit · low · second avis 1 · corrigé · `nvidia-smi` décodé selon la locale (cp1252 sous
+  Windows FR) : `encoding="utf-8", errors="replace"`, vérifié par le test à une carte.
+- Nit · low · second avis 2 · corrigé · `nvmlInit` sans délai propre : toute la détection
+  tourne dans un fil démon borné par `timeout` (1,5 s), `nvidia-smi` reçoit le temps que NVML a
+  laissé ; test `test_hanging_nvml_is_cut_at_the_timeout` (NVML bloqué, retour `[]` en moins
+  de 1 s pour 0,3 s). Un fil bloqué reste en démon, sans effet sur la suite.
+- Nit · low · second avis 3 · corrigé · test `test_detected_once_per_config` : budget,
+  diagnostic et `memory_budget_bytes` ne lancent la détection qu'une fois.
+- Nit · low · relecture · non corrigé · CA1 (« ligne mémoire identique à la 2.1.1 ») et CA5/T5
+  (« Aucune carte graphique vue. » ajouté) se contredisent ; le code suit CA5/T5, à acter.
+- Nit · low · relecture · non corrigé · `gpu = false` (booléen TOML) vaut `auto`, comme toute
+  valeur inconnue : conforme au contrat `"auto" | "off"`, le commentaire du TOML le montre.
+- Vérifié : branchement (`cli.py` évalue `memory_budget` au lancement, partagé par les deux
+  sessions ; `load_config` de `discovery`/`probe` ne lit pas le budget), `gpu = off` n'appelle
+  rien, aucune exception possible, `CREATE_NO_WINDOW`, clés fr/en/de, fixture autouse qui ne
+  masque pas `test_gpu.py`. Détection réelle sur ce poste (RTX 3050, `nvidia-smi`) : 0,39 s.
+  Complexité : 0 constat (liste de cartes lue une fois).
+- Pre-existing · low · relecture · reporté · `test_memory_budget.py::test_run_probe_kills_the_child_when_stopped`
+  instable sur ce poste : échoue puis passe au même SHA, sur B1 (1d67a661) comme sur B2 (le fil
+  de la sonde reste vivant après 5 s) ; B2 ne touche pas `_run_probe`. À surveiller en CI.
+- Tests : ciblés (gpu, memory_budget, cli_diagnostic, backend_messages, i18n, greenops) :
+  6 022 passés, 1 sauté, 1 échec instable ci-dessus ; contrôle rapide vert.
