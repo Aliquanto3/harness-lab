@@ -180,3 +180,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 22:25 · C5b · second-avis · lancé · 36315a97
 - 2026-12-18 22:27 · C5b · second-avis · sécurité et échappement sans défaut ; 2 medium (CA9 non asserté dans cloud_catalog, tranches themes/markdown/context_window non rejouées), 3 low · 36315a97
 - 2026-12-18 22:27 · C5b · review · lancée (Opus) · 36315a97
+- 2026-12-18 22:32 · C5b · review · passe 1 : aucun Important, 3 low corrigés ; E2E cloud_catalog 45/0, diagnostic+model_catalog 79/0, themes+markdown+context_window 82/0 · 0526f028
+- 2026-12-18 22:32 · C5b · décision · PR #197 ouverte · 0526f028
