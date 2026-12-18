@@ -246,7 +246,19 @@ def test_a_disabled_provider_leaves_its_models_out_silently():
 
 
 @pytest.mark.parametrize(
-    "path", ["models", "/a?b=1", "/a#b", "/a\\b", "//evil.example/models", "/v1//models"]
+    "path",
+    [
+        "models",
+        "/a?b=1",
+        "/a#b",
+        "/a\\b",
+        "//evil.example/models",
+        "/v1//models",
+        "/../models",
+        "/v1/./models",
+        "/%2e%2e/models",
+        "/%2F%2Fevil.example",
+    ],
 )
 def test_a_catalog_path_that_could_leave_the_host_is_refused(path):
     with pytest.raises(ValidationError, match="catalog_path"):
@@ -338,6 +350,19 @@ def test_delete_api_key_removes_one_slot_only():
     assert config.delete_api_key("provider:mistral") is False
     saved = json.loads(config.api_keys_path().read_text(encoding="utf-8"))
     assert saved == {"mistral": {"host": "api.mistral.ai", "key": "a"}}
+
+
+@pytest.mark.parametrize("content", ["{not json", "[1, 2]"])
+def test_an_unreadable_key_file_is_never_rewritten_from_scratch(content):
+    path = config.api_keys_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(OSError, match="api_keys.json"):
+        config.write_api_key("provider:groq", "api.groq.com", SecretStr("k"))
+    with pytest.raises(OSError, match="api_keys.json"):
+        config.delete_api_key("provider:groq")
+    assert path.read_text(encoding="utf-8") == content
 
 
 def test_delete_api_key_without_a_file_is_false():

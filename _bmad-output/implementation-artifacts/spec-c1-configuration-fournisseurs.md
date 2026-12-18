@@ -53,3 +53,30 @@ héritage), `tests/test_model_catalog.py` et `tests/test_model_cards.py` (entré
   clé enregistrée (seul `env` est distingué). L'interface saisit encore la clé par modèle.
 - Doc : les commentaires du toml sur la clé « propre à chaque ligne » (Gemma) et l'exemple
   OpenRouter commenté en `[[cloud.models]]` complet restent à réécrire avec C5.
+
+## Revue
+
+### Passe 1 (2026-12-18, SHA revu 5d89c64b, CI absente : non poussée, tests ciblés locaux)
+
+Rebase sur `origin/main` (B1, bb81d2e1) sans conflit. Sécurité relue (AD-15, AD-20) : clé
+d'emplacement `provider:<id>` liée à l'hôte (un modèle qui change de `base_url` ne la reçoit
+pas), aucun champ de clé dans `CloudProvider`, hôte d'un fournisseur désactivé absent de
+`allowed_hosts`, garde OTLP étendue, ids de modèle sans `:` (pas de collision avec
+`provider:`). Aucun constat Important.
+
+- Nit · low · second avis 1 · corrigé : un `api_keys.json` illisible ou qui n'est pas un objet
+  était lu comme `{}` puis réécrit, ce qui effaçait les autres clés. `write_api_key` et
+  `delete_api_key` partent de `_api_keys_to_update` : `{}` seulement si le fichier est absent,
+  sinon OSError (message « clé non enregistrée » au diagnostic), fichier laissé intact.
+- Nit · low · second avis 2 · reporté (C5) : aucun écrivain de `provider:<id>` avant la carte
+  fournisseur.
+- Nit · low · second avis 3 · rejeté : le texte de Gemma (« à saisir aussi sur cette ligne »)
+  reste vrai en C1, la clé se saisit encore par modèle ; à réécrire avec C5 (déjà en report).
+- Nit · low · second avis 4 · reporté (C5) : `key_source = "provider"` affiché comme une clé
+  enregistrée, attendu jusqu'à la carte fournisseur.
+- Nit · low · second avis 5 · corrigé : `catalog_path` refuse aussi `%` et les segments `.`
+  et `..`.
+- Complexité : 0 constat (listes de fournisseurs et de modèles bornées par la configuration).
+
+Tests : `tests/test_cloud_providers.py` (+ fichier de clés illisible, chemins `..`, `%`),
+cibles de la story et tests qui écrivent `api_keys.json` : verts ; contrôle rapide vert.

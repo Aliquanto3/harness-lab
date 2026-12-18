@@ -7,6 +7,7 @@ overrides in ``settings.json`` (data dir), written by the session only.
 from __future__ import annotations
 
 import dataclasses
+import errno
 import ipaddress
 import json
 import math
@@ -422,8 +423,10 @@ class CloudProvider(_Strict):
     def _path_on_the_same_host(cls, value: str) -> str:
         """AD-15: the list is read on the provider's own host, under `base_url`: a path that
         could name another host or leave the URL's path is refused."""
-        if not value.startswith("/") or any(part in value for part in ("?", "#", "\\", "//")):
-            raise ValueError("catalog_path must start with / and hold no ?, #, \\ nor //")
+        if not value.startswith("/") or any(part in value for part in ("?", "#", "\\", "//", "%")):
+            raise ValueError("catalog_path must start with / and hold no ?, #, \\, // nor %")
+        if any(segment in (".", "..") for segment in value.split("/")):
+            raise ValueError("catalog_path may not hold a . or .. segment")
         return value
 
     @property
@@ -1785,6 +1788,21 @@ def _api_keys() -> dict[str, Any]:
     return keys if isinstance(keys, dict) else {}
 
 
+def _api_keys_to_update() -> dict[str, Any]:
+    """The saved keys a writer starts from: `{}` only when the file is absent. An unreadable
+    or invalid file raises OSError: rewriting it from scratch would erase every other key."""
+    path = api_keys_path()
+    try:
+        keys = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        keys = None
+    if not isinstance(keys, dict):
+        raise OSError(errno.EINVAL, f"{path.name} is not a valid JSON object: left untouched")
+    return keys
+
+
 def _key_slots(entry: CloudModel) -> list[tuple[str, Literal["provider", "file"]]]:
     """C1: where a key for `entry` may be saved, in reading order: its provider's slot (typed
     explicitly on the provider's card), then its own id (the former, per-model slot)."""
@@ -1851,7 +1869,7 @@ def write_api_key(slot: str, host: str, key: SecretStr) -> None:
     """The only writer of a key in `api_keys.json`: an atomic replace, under a lock (C1).
     `slot`: a model's id, or `provider_key_slot(id)`. Raises OSError on failure."""
     with _API_KEYS_LOCK:
-        keys = _api_keys()
+        keys = _api_keys_to_update()
         keys[slot] = {"host": host, "key": key.get_secret_value()}
         _replace_api_keys(keys)
 
@@ -1860,7 +1878,7 @@ def delete_api_key(slot: str) -> bool:
     """C1: forget the key of `slot` (atomic replace, under the lock); `False` when there was
     none. Raises OSError on failure."""
     with _API_KEYS_LOCK:
-        keys = _api_keys()
+        keys = _api_keys_to_update()
         if slot not in keys:
             return False
         del keys[slot]
