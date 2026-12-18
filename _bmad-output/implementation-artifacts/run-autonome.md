@@ -49,3 +49,6 @@ Au plus 3 stories en développement à la fois
 ## Journal
 
 - 2026-12-18 20:16 · run · décision · run lancé, base main 02edf7cc, vagues V0 à V4 · 02edf7cc
+- 2026-12-18 20:17 · D1 · dev · lancé · 02edf7cc
+- 2026-12-18 20:17 · B1 · dev · lancé · 02edf7cc
+- 2026-12-18 20:17 · C1 · décision · relecture de la spec lancée (second-avis) avant le code · 02edf7cc
