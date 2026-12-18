@@ -152,3 +152,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:35 · C6 · décision · rebasée sur main (captures en conflit reprises de main), 12 tests verts ; PR avec ou après C5 · 6865445c
 - 2026-12-18 21:35 · B4 · dev · fini, E2E 159/159 (faux Ollama sur GPU ajouté à la pile) · aed4a032
 - 2026-12-18 21:35 · B4 · second-avis · lancé · aed4a032
+- 2026-12-18 21:38 · B4 · second-avis · 1 medium à vérifier (15 cartes à 1600×900), 4 low · aed4a032
+- 2026-12-18 21:38 · B4 · review · lancée (Opus) · aed4a032
+- 2026-12-18 21:38 · C3 · review · passe 1 : 3 medium corrigés (modèle désactivé, prix inconnu, dernier choix sous verrou), rebasée sur main · e053e6d1
