@@ -135,3 +135,10 @@ Base à jour (main 18825305). Contrats JSON de « C5a livrée » inchangés.
 - Nit · low · second avis 4 · rejeté : `self.cfg` sert aux fournisseurs et modèles déclarés, `load_config()` au seul `cloud_last_models` (une lecture par requête), comme le veut la fiche (la photo `session.cfg` ne voit pas le dernier choix). Pas de divergence à corriger.
 - Nit · low · second avis (tests manquants) · corrigé : `test_a_refused_key_never_reaches_the_logs` (caplog DEBUG sur le chemin 401, la clé absente des logs).
 - Complexité : 0 constat (`_catalog_states` borné par le nombre de fournisseurs ; `cached_summary` mémorisé par mtime et taille).
+
+### Passe 2 (2026-12-18, SHA revu f239d9ae, CI absente : vérifiée après push)
+Passe 2 : rien d'Important. Revue limitée au correctif de la passe 1 (`git diff 1baa664f..f239d9ae`).
+- Nit · low · reviewer · corrigé : le compteur de génération montait avant l'écriture de la clé ; une lecture lancée dans cet intervalle lisait le compteur neuf avec l'ancienne clé et pouvait encore écrire un « clé refusée ». Le compteur monte désormais après `apply_setting` (sous `_catalog_lock`) : toute lecture lancée avant l'écriture est écartée, toute lecture lancée après lit la nouvelle clé. Un échec d'écriture (`OSError`) ne touche plus au compteur.
+- Vérifié, sans constat : compteur lu sous verrou avant `provider_key`, comparaison et écriture sous le même verrou, réseau hors verrou ; une lecture réussie tardive avec l'ancienne clé est écartée de la même façon. Pas de chemin « clé effacée » côté fournisseur (clé vide refusée). Le `cfg` passé ne sert qu'à la liste des modèles déclarés : les clés sont relues dans `api_keys.json` à chaque appel, une clé saisie après le lancement reste vue. AD-20 tenu (aucune valeur de clé dans les réponses ni les logs).
+- Nit · low · reviewer · reporté : `set_cloud_key` (clé d'un modèle, ancien emplacement lu par `provider_key` en repli) ne monte pas le compteur ni ne relit la liste ; un état « clé refusée » du fournisseur peut rester affiché jusqu'à la lecture suivante. À reprendre si C5b garde la saisie par modèle.
+- Complexité : 0 constat.

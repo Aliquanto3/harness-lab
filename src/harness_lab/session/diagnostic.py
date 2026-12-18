@@ -1394,8 +1394,6 @@ class DiagnosticSession:
             raise Refused(self._t("cloud.key_empty"))
         key = SecretStr(key.get_secret_value().strip())
         effect = ApiKeySet(id=config.provider_key_slot(provider.id), host=provider.host, key=key)
-        with self._catalog_lock:  # a reading under way with the former key is now outdated
-            self._key_generations[provider.id] = self._key_generations.get(provider.id, 0) + 1
         try:
             apply_setting(effect)
         except OSError as exc:
@@ -1406,6 +1404,10 @@ class DiagnosticSession:
                     cause=exc.strerror or type(exc).__name__,
                 )
             ) from None
+        # Raised once the key is written: a reading begun before (former key) is outdated;
+        # one begun after reads the new key.
+        with self._catalog_lock:
+            self._key_generations[provider.id] = self._key_generations.get(provider.id, 0) + 1
         card = self.refresh_provider_catalog(provider.id, force=True)["provider"]
         return {
             "key_set": True,
