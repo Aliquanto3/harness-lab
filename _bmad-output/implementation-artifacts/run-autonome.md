@@ -169,3 +169,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:55 · C5a · second-avis · lancé · 1baa664f
 - 2026-12-18 21:55 · C5b · dev · lancé (empilée sur C5a) · 1baa664f
 - 2026-12-18 21:55 · C6 · décision · rebasée sur main · e9f809c9
+- 2026-12-18 21:57 · C5a · second-avis · aucune fuite de clé ; 5 low (course actualisation/clé, 404 avant 409, sources de config, perf, test d'ordre) · 1baa664f
+- 2026-12-18 21:57 · C5a · review · lancée (Opus) · 1baa664f
