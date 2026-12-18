@@ -62,3 +62,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:26 · D2 · décision · nouvelle story : barre commune 1312 px pour 1262 à 1280 px (gemini_shape), défaut masqué par D1 · 02edf7cc
 - 2026-12-18 20:26 · D2 · dev · lancé · 02edf7cc
 - 2026-12-18 20:26 · B2 · dev · lancé, empilée sur B1 · 5ad92dd0
+- 2026-12-18 20:26 · D1 · second-avis · 1 low (sonde en/de non reconnue) · 786fb4e3
+- 2026-12-18 20:26 · D1 · review · low corrigé (déclencheur fr/en/de), relu par l'orchestrateur (une ligne de faux serveur) · 14ce9a78
+- 2026-12-18 20:26 · D1 · PR · #186 ouverte · 14ce9a78
