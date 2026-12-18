@@ -83,3 +83,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:36 · B2 · second-avis · 3 low, rien de medium · c62adb13
 - 2026-12-18 20:36 · B2 · review · lancé (Opus) · c62adb13
 - 2026-12-18 20:36 · B3 · décision · spec relue : 12 constats (5 high) ; un modèle servi résident n'est jamais refusé (AD-8), F4 est le vrai sujet ; fiche B3 écrite (VRAM relue à chaque chargement, carte la plus libre, sinon tout en RAM), lancement après la revue B2 (gpu.py commun) · c62adb13
+- 2026-12-18 20:40 · C1 · dev · fini, rebasée sur main ; 7 modèles effectifs figés en fixture, 4 fichiers de tests réalignés · 0825e991
+- 2026-12-18 20:40 · C1 · second-avis · lancé · 0825e991
+- 2026-12-18 20:40 · C2 · dev · lancé, empilée sur C1 · 0825e991

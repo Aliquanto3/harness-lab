@@ -68,8 +68,8 @@ development_status:
   b2-detection-gpu-et-diagnostic: in-progress
   b3-repartition-ram-vram-et-controle: ready-for-dev
   b4-fiche-modele-memoire-video: ready-for-dev
-  c1-configuration-fournisseurs: in-progress
-  c2-catalogue-des-modeles: ready-for-dev
+  c1-configuration-fournisseurs: review
+  c2-catalogue-des-modeles: in-progress
   c3-du-catalogue-au-modele: ready-for-dev
   c4-densite-page-modeles: in-progress
   c5-interface-fournisseurs: ready-for-dev
