@@ -171,3 +171,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:55 · C6 · décision · rebasée sur main · e9f809c9
 - 2026-12-18 21:57 · C5a · second-avis · aucune fuite de clé ; 5 low (course actualisation/clé, 404 avant 409, sources de config, perf, test d'ordre) · 1baa664f
 - 2026-12-18 21:57 · C5a · review · lancée (Opus) · 1baa664f
+- 2026-12-18 22:01 · C5a · review · passe 1 : 1 medium corrigé (course lecture de liste / nouvelle clé), 3 low corrigés, contrats inchangés · f239d9ae
+- 2026-12-18 22:01 · C5a · décision · PR #196 ouverte ; revue passe 2 lancée sur le correctif · f239d9ae
