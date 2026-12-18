@@ -196,3 +196,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-19 00:02 · D3 · review · lancée (Sonnet) · 1b55407d
 - 2026-12-19 00:05 · D3 · review · passe 1 (Sonnet) : nom du fournisseur dans le résumé, commentaire CSS ; raison en français reportée ; E2E 123/1 (préexistant) · d587d5ca
 - 2026-12-19 00:05 · D3 · décision · PR #199 ouverte · d587d5ca
+- 2026-12-19 00:24 · D3 · CI · verte (8/8, après relance d'un délai dépassé du test d'installeur sans rapport) · d587d5ca
+- 2026-12-19 00:24 · D3 · fusion · #199 fusionnée (squash) · 5a0a501e
+- 2026-12-19 00:24 · run · décision · run terminé : 13 PR fusionnées (#186 à #199 sauf #185) ; restent à Anaël la recette GPU (T7) et la vérification avec les vraies clés Mistral et OpenRouter · 5a0a501e
