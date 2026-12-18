@@ -269,7 +269,7 @@ def _plan(
     """The tool calls a prompt leads to, in order; unavailable tools are skipped later.
     A trigger whose server is not connected falls through to the next ones."""
     low = user.lower()
-    if "test de connexion harness-lab" in low:
+    if "test de connexion harnesslab" in low:  # the probe of content/cloud.yaml
         return [("get_datetime", {})]
     if "sous-agent" in low and "délègue" in low:  # story 19: the main agent delegates
         task = (
