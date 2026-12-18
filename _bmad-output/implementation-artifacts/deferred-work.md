@@ -1048,7 +1048,52 @@
 - source_spec: demande d'Anaël du 2026-12-18 (refus de NVIDIA-Nemotron-3.5-Bolt-E4B sur un poste à 32 Go avec carte graphique)
   summary: Rendre le budget mémoire plus souple selon les capacités du poste, en particulier quand il a une carte graphique. Aujourd'hui le budget vaut min(plafond `[memory] budget_mb` de 4 096 Mo ; 60 % de la RAM disponible au lancement) : le plafond fixe, pensé pour le PC cible de 16 Go sans GPU, refuse un modèle de 5 Go alors que 15,5 Go de RAM sont libres, et la mémoire vidéo n'est jamais comptée (un modèle servi par Ollama ou llama-server sur GPU est pourtant imputé à la RAM).
   evidence: Message du 2026-12-18 sur la page Modèles : « Changement refusé : hf.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:UD-Q4_K_XL demande environ 5,0 Go ; HarnessLab occupe 73 Mo sans le modèle actif, pour un budget de 4,0 Go (= plafond [memory] budget_mb) » ; diagnostic : RAM 31 862 Mo, dont 15 487 Mo disponibles. Contournement actuel : `budget_mode = "fixed"` et `budget_mb` plus grand, à la main. Pistes : plafond proportionnel à la RAM totale (au lieu de 4 096 Mo fixes) ; détecter la VRAM (NVIDIA via `nvidia-smi` ou NVML, sans dépendance obligatoire) et budgéter à part les couches déchargées sur GPU ; pour un modèle servi, lire la répartition RAM/VRAM rendue par le serveur (`/api/ps` d'Ollama : `size_vram`) ; afficher dans la ligne `memory` du diagnostic la VRAM vue et la règle appliquée ; garder 4 096 Mo comme défaut sur un poste sans GPU de 16 Go (NFR-2). Spec : `_bmad-output/implementation-artifacts/spec-budget-memoire-adapte-au-poste.md` (prête, décisions du 2026-12-18).
+  closed: run du 2026-12-18 — stories B1 (plafond proportionnel, #187), B2 (détection GPU, #188), B3 (répartition RAM/VRAM, Ollama non chargé accepté sur la carte, #193), B4 (part en mémoire vidéo sur la fiche, #195). Recette sur carte graphique (T7) à faire par Anaël.
 
 - source_spec: demande d'Anaël du 2026-12-18 (déploiement futur sur un serveur web)
   summary: Déployer HarnessLab entier sur un serveur web, accessible par URL et identifiants depuis n'importe où, sans cloner le dépôt, pour le faire tester par plusieurs personnes en même temps. Enjeux majeurs : sécurité et FinOps.
   evidence: L'application est aujourd'hui conçue pour un seul utilisateur sur son poste : serveur sur la boucle locale (127.0.0.1:8420), une seule `AppSession` partagée (`web/app.py`, `create_app`), dossier de données et clés (`api_keys.json`) propres à la machine, modèles locaux chargés dans le processus (un seul à la fois, AD-8), plafond de dépense par séance (`[finops] max_session_usd`), pas d'authentification. Chantiers à cadrer : (1) authentification (comptes ou SSO) et HTTPS ; (2) une session isolée par utilisateur (conversation, briques, mémoire, journal, fichiers), plus l'état partagé actuel ; (3) modèles locaux partagés sur le serveur (file d'attente, mémoire, CPU ou GPU) ou cloud seulement ; (4) clés des fournisseurs : clés de l'opérateur côté serveur, jamais exposées, ou clé de chaque utilisateur ; (5) FinOps : plafond par utilisateur, par jour et global, quotas, tableau de bord des dépenses, coupure automatique ; (6) sécurité : outils qui touchent fichiers et réseau (bac à sable par utilisateur, liste d'hôtes AD-15 côté serveur), serveurs MCP, injection de prompt depuis le corpus RAG, limitation de débit, journaux d'audit par utilisateur, données personnelles (RGPD) ; (7) hébergement et exploitation : conteneur, mises à jour, sauvegardes, supervision (l'export OTLP existe déjà). Point de départ conseillé : une spec d'architecture (`bmad-architecture`) avant toute story.
+
+- source_spec: spec-fournisseurs-cloud-catalogue.md (D2, run du 2026-12-18)
+  summary: En allemand, mode projection, la pastille « Mehrkosten des Cache » de la barre déborde.
+  evidence: Vu pendant D2 ; ui_language (de, 1600 × 1000 projection) échoue aussi avant le run (préexistant), avec moins de débordement depuis D2.
+
+- source_spec: spec-c4-densite-page-modeles.md (run du 2026-12-18)
+  summary: Noms des cartes cloud tronqués à 1600 px en vue compacte.
+  evidence: Constaté à la revue C4 ; sans gêne de lecture majeure.
+
+- source_spec: spec-c4-densite-page-modeles.md (run du 2026-12-18)
+  summary: `save_setting` réécrit un `settings.json` illisible au lieu de le préserver (comportement antérieur à C4, gardé tel quel sous verrou).
+  evidence: Revue C4 : préexistant.
+
+- source_spec: spec-c2-catalogue.md (run du 2026-12-18)
+  summary: Aucune limite de taille sur la réponse d'une liste de modèles d'un fournisseur (OpenRouter ~1 Mo, relue à chaque `GET /api/cloud/catalog`).
+  evidence: Reports C2, C5a et C5b ; à mettre en mémoire comme `count` si la page l'appelle souvent.
+
+- source_spec: spec-c3-catalogue-au-modele.md (run du 2026-12-18)
+  summary: Atelier RAG, juge et cache Claude ne listent que les modèles cloud déclarés, pas ceux des listes des fournisseurs ; l'Atelier LLM gère `price_unknown` mais pas toutes les vues de coût.
+  evidence: Reports C3.
+
+- source_spec: spec-c5a-cartes-fournisseurs-back.md (run du 2026-12-18)
+  summary: Clé saisie sur un modèle (`set_api_key{id}`) : ne relance pas la lecture de la liste du fournisseur ; un ancien « clé refusée » peut rester jusqu'à la lecture suivante.
+  evidence: Revue C5a passe 2.
+
+- source_spec: spec-d3-e2e-fin-de-run.md (run du 2026-12-18)
+  summary: `error_text` d'une lecture de liste échouée reste en français quelle que soit la langue (journal et cartes).
+  evidence: Revue D3 : le payload ne porte que le texte masqué, pas un `Message` traduisible.
+
+- source_spec: spec-d3-e2e-fin-de-run.md (run du 2026-12-18)
+  summary: Les scénarios rag_lab* supposent `rag` et `rag_rerank` lancés avant eux dans le même appel ; `--only` par tranches les fait échouer à tort.
+  evidence: Passe E2E finale du run : 13 faux échecs. Rendre les prérequis explicites (lancés d'office ou avertissement).
+
+- source_spec: spec-d3-e2e-fin-de-run.md (run du 2026-12-18)
+  summary: Échecs E2E préexistants : `--color-produced-soft` (native_tools), style des deux boutons (harness_map), légende des couleurs à l'étape 6 (llm_screen), débordements en projection (ui_language de, linked_view zoom 150 %).
+  evidence: Échouent aussi sur 14b2e321 (2.2.0 + D1).
+
+- source_spec: run du 2026-12-18
+  summary: Test instable `tests/test_memory_budget.py::test_run_probe_kills_the_child_when_stopped` sous charge (agents en parallèle) ; passe seul et sur main.
+  evidence: Vu pendant le run.
+
+- source_spec: run du 2026-12-18
+  summary: Captures E2E 01/01b/01c/01d/22/43/44/44b et celles des thèmes et langues montrent l'ancienne zone cloud : à régénérer à la prochaine recette.
+  evidence: Reports B4 et C5b.
