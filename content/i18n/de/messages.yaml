@@ -890,6 +890,7 @@ config:
   budget:
     calc:
       cap: "[memory] budget_mb von {size}"
+      cap_ram_total: "von {size} = {percent} von {total} RAM"
       fixed: "fester Wert {cap} (budget_mode = „fixed“)"
       not_measured: "Obergrenze {cap}, RAM des Arbeitsplatzes nicht gemessen"
       share: "{percent} von {available}"
@@ -903,6 +904,7 @@ config:
       floored: "= Untergrenze, beim Start wenig RAM verfügbar"
       ram_limited: "= {percent} von {available} beim Start verfügbarem RAM"
       capped: "= Obergrenze [memory] budget_mb"
+      capped_ram_total: "= Obergrenze von {size} = {percent} von {total} RAM"
   cloud_rejected: "Cloud-Modell „{name}“ ausgeschlossen: ungültige Deklaration ({fields}).{reasons} Korrigieren Sie harness-lab.toml oder settings.json und starten Sie HarnessLab dann neu."
   cloud_quota: "Nicht verfügbar: Das Kontingent von {tpm} Tokens pro Minute lässt keinen Platz für den Kontext, sobald die Antwort reserviert ist ({reserve} Tokens)."
   rag_embedding:

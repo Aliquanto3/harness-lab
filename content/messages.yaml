@@ -904,6 +904,7 @@ config:
   budget:
     calc:
       cap: "[memory] budget_mb de {size}"
+      cap_ram_total: "de {size} = {percent} des {total} de RAM"
       fixed: "valeur fixe {cap} (budget_mode = « fixed »)"
       not_measured: "plafond {cap}, RAM du poste non mesurée"
       share: "{percent} des {available} de RAM"
@@ -917,6 +918,7 @@ config:
       floored: "= plancher, RAM disponible au lancement faible"
       ram_limited: "= {percent} des {available} de RAM disponibles au lancement"
       capped: "= plafond [memory] budget_mb"
+      capped_ram_total: "= plafond de {size} = {percent} des {total} de RAM"
   cloud_rejected: "Modèle cloud « {name} » écarté : déclaration invalide ({fields}).{reasons} Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab."
   cloud_quota: "Indisponible : le quota de {tpm} tokens par minute ne laisse pas de place au contexte une fois la réponse réservée ({reserve} tokens)."
   rag_embedding:

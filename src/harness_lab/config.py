@@ -515,6 +515,9 @@ _GIB = 1024 * _MIB
 DEFAULT_BUDGET_MB = 4096  # AD-8, NFR-2: `[memory] budget_mb`, the cap in `dynamic` mode
 DEFAULT_BUDGET_RAM_RATIO = 0.6  # story 24: `[memory] budget_ram_ratio`
 BUDGET_RAM_RATIO_BOUNDS = (0.1, 0.9)
+DEFAULT_BUDGET_TOTAL_RATIO = 0.25  # B1: `[memory] budget_total_ratio`, the cap's share of the RAM
+BUDGET_TOTAL_RATIO_BOUNDS = (0.1, 0.5)
+BUDGET_MIN_CAP_MB = DEFAULT_BUDGET_MB  # B1: the proportional cap never goes below it
 BUDGET_FLOOR_MB = 512  # story 24: the dynamic budget never goes below it (nor above the cap)
 
 
@@ -586,6 +589,11 @@ class MemoryBudget:
     ram_limited: bool = False
     measured: bool = False
     floored: bool = False
+    # B1: where the cap comes from: `[memory] budget_mb` written by the user ("setting"), the
+    # 4 096 Mo minimum ("default": also when 25 % of the RAM is not above it, so a 16 Go PC
+    # keeps the 2.1.1 messages), or the share of the total RAM ("ram_total").
+    cap_source: Literal["setting", "default", "ram_total"] = "default"
+    total_ratio: float = DEFAULT_BUDGET_TOTAL_RATIO
 
     def calc_fr(self, lang: str = "fr") -> str:
         """How the budget was reached, in Mo (the diagnostic), in `lang` (French by
@@ -596,6 +604,13 @@ class MemoryBudget:
             return msg(f"config.budget.calc.{key}", lang, **kw)
 
         cap = t("cap", size=_with_mo(self.cap_bytes, lang))
+        if self.cap_source == "ram_total" and self.total_bytes:
+            cap = t(
+                "cap_ram_total",
+                size=_with_mo(self.cap_bytes, lang),
+                percent=_percent_fr(self.total_ratio, lang),
+                total=go_fr(self.total_bytes, lang),
+            )
         if self.mode == "fixed":
             return t("fixed", cap=cap)
         if not self.measured or self.available_bytes is None:
@@ -637,21 +652,50 @@ class MemoryBudget:
                 percent=_percent_fr(self.ratio, lang),
                 available=available,
             )
+        if self.cap_source == "ram_total" and self.total_bytes:
+            return msg(
+                "config.budget.short.capped_ram_total",
+                lang,
+                size=_with_mo(self.cap_bytes, lang),
+                percent=_percent_fr(self.total_ratio, lang),
+                total=go_fr(self.total_bytes, lang),
+            )
         return msg("config.budget.short.capped", lang)
 
 
-def compute_memory_budget(mode: str, cap_mb: int, ratio: float) -> MemoryBudget:
+def compute_memory_budget(
+    mode: str,
+    cap_mb: int | None,
+    ratio: float,
+    total_ratio: float = DEFAULT_BUDGET_TOTAL_RATIO,
+) -> MemoryBudget:
     """Story 24: the budget from the `[memory]` settings (already bounded) and the RAM read
-    now. The RAM unreadable (or said to be 0): the cap, said in the calculation."""
-    cap = max(1, cap_mb) * _MIB
+    now. The RAM unreadable (or said to be 0): the cap, said in the calculation.
+
+    B1: `cap_mb` is the cap the user wrote (`[memory] budget_mb`); `None` (dynamic): the cap is
+    `max(BUDGET_MIN_CAP_MB, total_ratio × total RAM)`, 4 096 Mo when the RAM is unreadable."""
     fixed = mode == "fixed"
     try:
         total, available = system_memory()
     except Exception:  # noqa: BLE001 - any failure of the OS reading: the cap, never a crash
         total = available = 0
+    cap_source: Literal["setting", "default", "ram_total"]
+    if cap_mb is not None:
+        cap, cap_source = max(1, cap_mb) * _MIB, "setting"
+    else:
+        cap, cap_source = BUDGET_MIN_CAP_MB * _MIB, "default"
+        if not fixed and total > 0 and int(total_ratio * total) > cap:
+            cap, cap_source = int(total_ratio * total) // _MIB * _MIB, "ram_total"
+    kept = {"cap_source": cap_source, "total_ratio": total_ratio}
     if available <= 0:
         return MemoryBudget(
-            bytes=cap, mode="fixed" if fixed else "dynamic", cap_bytes=cap, ratio=ratio
+            bytes=cap,
+            mode="fixed" if fixed else "dynamic",
+            cap_bytes=cap,
+            ratio=ratio,
+            # the total read, for the « = 25 % des 32 Go » of a proportional cap
+            total_bytes=total if total > 0 else None,
+            **kept,
         )
     total = total if total > 0 else None
     if fixed:  # the RAM is read for the diagnostic only
@@ -663,6 +707,7 @@ def compute_memory_budget(mode: str, cap_mb: int, ratio: float) -> MemoryBudget:
             total_bytes=total,
             available_bytes=available,
             measured=True,
+            **kept,
         )
     part = int(ratio * available)
     floor = BUDGET_FLOOR_MB * _MIB
@@ -676,6 +721,7 @@ def compute_memory_budget(mode: str, cap_mb: int, ratio: float) -> MemoryBudget:
         ram_limited=part < cap,
         measured=True,
         floored=part < floor < cap,
+        **kept,
     )
 
 
@@ -929,14 +975,31 @@ class Config:
         )
         if not math.isfinite(ratio):
             ratio = DEFAULT_BUDGET_RAM_RATIO
-        raw_cap = self.get("memory", "budget_mb", default=DEFAULT_BUDGET_MB)
-        try:  # `inf`, `true`, a text, 0 or less: the default, never a crash nor a 1 Mo budget
-            cap_mb = DEFAULT_BUDGET_MB if isinstance(raw_cap, bool) else int(raw_cap)
+        # B1: a `budget_mb` the user wrote is the cap; absent or invalid (`inf`, `true`, a text,
+        # 0 or less): `None`, the cap follows the RAM (never a crash nor a 1 Mo budget).
+        raw_cap = self.get("memory", "budget_mb", default=None)
+        cap_mb: int | None
+        try:
+            cap_mb = None if raw_cap is None or isinstance(raw_cap, bool) else int(raw_cap)
         except (TypeError, ValueError, OverflowError):
-            cap_mb = DEFAULT_BUDGET_MB
-        if cap_mb < 1:
-            cap_mb = DEFAULT_BUDGET_MB
-        return compute_memory_budget(mode, cap_mb, ratio)
+            cap_mb = None
+        if cap_mb is not None and cap_mb < 1:
+            cap_mb = None
+        low_t, high_t = BUDGET_TOTAL_RATIO_BOUNDS
+        raw_total = self.get("memory", "budget_total_ratio", default=DEFAULT_BUDGET_TOTAL_RATIO)
+        total_ratio = (
+            DEFAULT_BUDGET_TOTAL_RATIO
+            if isinstance(raw_total, bool)
+            or (isinstance(raw_total, float) and not math.isfinite(raw_total))
+            else self._float(
+                "memory",
+                "budget_total_ratio",
+                default=DEFAULT_BUDGET_TOTAL_RATIO,
+                low=low_t,
+                high=high_t,
+            )
+        )
+        return compute_memory_budget(mode, cap_mb, ratio, total_ratio)
 
     @property
     def memory_budget_bytes(self) -> int:
