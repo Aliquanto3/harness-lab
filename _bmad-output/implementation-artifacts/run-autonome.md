@@ -191,3 +191,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 23:24 · run · CI · main verte (8/8) · c7d224d7
 - 2026-12-18 23:24 · run · décision · passe E2E complète : 86 scénarios, ~1 900 vérifications, 32 échecs dans 9 tranches ; tri régression / préexistant / instable contre la release 2.2.0, correctif D3 lancé · c7d224d7
 - 2026-12-18 23:24 · D3 · dev · lancé (Opus) · c7d224d7
+- 2026-12-19 00:02 · D3 · dev · fini : 3 régressions corrigées (résumé cloud_catalog_updated C2, 8 flux security_page C6, compteur à 1272 px C4) ; 13 rag_lab* = faux échecs de découpage (prérequis rag/rag_rerank) ; 5 préexistants · 1b55407d
+- 2026-12-19 00:02 · D3 · second-avis · 5 low (nom du fournisseur, raison en français, commentaire CSS) · 1b55407d
+- 2026-12-19 00:02 · D3 · review · lancée (Sonnet) · 1b55407d
