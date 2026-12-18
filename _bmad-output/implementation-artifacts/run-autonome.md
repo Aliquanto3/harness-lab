@@ -155,3 +155,4 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:38 · B4 · second-avis · 1 medium à vérifier (15 cartes à 1600×900), 4 low · aed4a032
 - 2026-12-18 21:38 · B4 · review · lancée (Opus) · aed4a032
 - 2026-12-18 21:38 · C3 · review · passe 1 : 3 medium corrigés (modèle désactivé, prix inconnu, dernier choix sous verrou), rebasée sur main · e053e6d1
+- 2026-12-18 21:39 · C3 · décision · tests ciblés après rebase : 6208 passés ; PR #194 ouverte · 21738735
