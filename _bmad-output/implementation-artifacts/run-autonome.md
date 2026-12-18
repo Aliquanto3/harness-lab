@@ -88,3 +88,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:40 · C2 · dev · lancé, empilée sur C1 · 0825e991
 - 2026-12-18 20:41 · B1 · CI · verte (8/8) · 1d67a661
 - 2026-12-18 20:41 · B1 · fusion · #187 fusionnée (squash) · bb81d2e1
+- 2026-12-18 20:45 · C1 · second-avis · 5 low, rien de medium (fuite de clé, ordre, verrou, AD-15 vérifiés) · 0825e991
+- 2026-12-18 20:45 · C1 · review · lancé (Opus), après rebase sur main bb81d2e1 · 0825e991
