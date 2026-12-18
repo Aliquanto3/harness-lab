@@ -1,0 +1,220 @@
+---
+title: 'Budget mémoire adapté au poste et à la carte graphique'
+type: 'feature'
+created: '2026-12-18'
+status: 'ready-for-dev'
+baseline_revision: '440b4592'
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/deferred-work.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/spec-lot-e-modeles-memoire-refus-arret.md'
+  - '{project-root}/CLAUDE.md'
+---
+
+# Budget mémoire adapté au poste et à la carte graphique
+
+Origine : demande d'Anaël du 2026-12-18 (entrée correspondante de `deferred-work.md`). Sur un
+poste à 32 Go de RAM, dont 15,5 Go libres, avec une carte graphique NVIDIA, HarnessLab refuse
+NVIDIA-Nemotron-3.5-Bolt-E4B servi par Ollama : « demande environ 5,0 Go […] pour un budget de
+4,0 Go (= plafond [memory] budget_mb) ».
+
+## Partie 1 — Spec fonctionnelle
+
+### Problème
+
+Le budget mémoire protège le PC cible de la formation (16 Go, sans GPU, NFR-2) : HarnessLab ne
+doit jamais le faire ramer ni planter. Il vaut aujourd'hui
+`min(4 096 Mo ; 60 % de la RAM disponible au lancement)`. Deux défauts sur un poste mieux doté :
+
+1. **Plafond fixe.** 4 096 Mo, quelle que soit la RAM du poste. Un poste à 32 ou 64 Go est
+   traité comme le PC cible ; seul un réglage à la main (`budget_mode = "fixed"`) débloque un
+   modèle de 5 Go, et ce réglage reste ensuite fixe, même sur un poste plus petit.
+2. **Carte graphique ignorée.** Un modèle servi par Ollama ou llama-server sur GPU loge tout
+   ou partie de ses poids en mémoire vidéo. HarnessLab compte pourtant toute sa taille en RAM :
+   le refus est faux, et le formateur ne voit nulle part que la carte graphique existe.
+
+### Utilisateurs et situations
+
+- **Formateur sur le PC cible (16 Go, sans GPU).** Rien ne change : mêmes budget, refus et
+  messages qu'aujourd'hui.
+- **Formateur ou développeur sur un poste puissant (32 Go ou plus).** Il charge un modèle
+  de 5 à 8 Go sans toucher au fichier de réglages, tant que la RAM libre le permet.
+- **Poste avec carte graphique et modèle servi.** La part du modèle en mémoire vidéo ne pèse
+  pas sur le budget RAM ; elle est montrée à part.
+
+### Comportement attendu
+
+- **F1. Plafond proportionnel à la RAM totale.** En mode `dynamic`, le plafond suit la RAM
+  totale du poste au lieu de 4 096 Mo fixes, avec 4 096 Mo minimum : un poste de 16 Go garde
+  4 096 Mo. Le budget reste borné par la part de RAM disponible au lancement (60 %).
+- **F2. Mémoire vidéo vue.** Au diagnostic, HarnessLab dit s'il voit une carte graphique,
+  laquelle et sa mémoire vidéo (totale et libre), ou qu'il n'en voit pas. La détection ne doit
+  jamais bloquer ni ralentir le lancement, ni demander d'installer quoi que ce soit.
+- **F3. Part GPU d'un modèle servi.** Pour un modèle servi déjà chargé, HarnessLab sépare ce
+  que le serveur loge en RAM de ce qu'il loge en mémoire vidéo. Seule la part RAM est comparée
+  au budget. La part vidéo est comparée à la mémoire vidéo libre : au-delà, le serveur
+  déborde en RAM, et c'est alors cette part débordée qui compte.
+- **F4. Modèle servi pas encore chargé.** Sans répartition connue (Ollama ne la donne
+  qu'une fois le modèle chargé), HarnessLab suppose que tout tient en RAM, comme aujourd'hui,
+  sauf si la mémoire vidéo libre suffit à tout le modèle : il l'accepte alors et le dit
+  (« estimé en mémoire vidéo »). Le refus reste possible au premier appel réel.
+- **F5. Fichier GGUF chargé par HarnessLab.** Inchangé : le moteur intégré est la version CPU
+  de llama-cpp-python, tout est en RAM.
+- **F6. Messages.** La ligne `mémoire` du diagnostic dit la règle appliquée (« plafond de
+  8 192 Mo = 25 % des 32 Go de RAM ») et la mémoire vidéo vue. Un refus dit quelle mémoire
+  manque (RAM ou vidéo). Fiche modèle : « Mémoire du modèle servi : ≈ 5,4 Go, dont 4,9 Go en
+  mémoire vidéo ». En français, anglais et allemand.
+- **F7. Réglages respectés.** `budget_mode = "fixed"` garde sa valeur exacte. Un `budget_mb`
+  écrit par l'utilisateur en mode `dynamic` reste un plafond imposé (pas de plafond
+  proportionnel au-dessus). Un nouveau réglage `[memory] gpu = "auto" | "off"` permet
+  d'ignorer la carte graphique (`off` = comportement actuel).
+
+### Hors périmètre
+
+- Charger un GGUF sur GPU dans le processus de HarnessLab (version CUDA ou Vulkan de
+  llama-cpp-python) : autre story, contraire à l'installation sans droits administrateur.
+- Piloter Ollama ou llama-server (nombre de couches sur GPU, relance) : HarnessLab lit, il
+  ne commande pas (lot E).
+- Cartes AMD et Intel : détection « carte vue, mémoire inconnue » au mieux ; mesure fine plus
+  tard.
+
+### Critères d'acceptation
+
+- **CA1.** Given un poste de 16 Go sans GPU, réglages par défaut, When HarnessLab démarre,
+  Then le budget et la ligne `mémoire` du diagnostic sont identiques à la version 2.1.1.
+- **CA2.** Given un poste de 32 Go dont 15,5 Go libres, sans réglage `budget_mb`, When on
+  choisit un modèle de 5 Go, Then il est accepté et la ligne `mémoire` dit le plafond
+  proportionnel appliqué.
+- **CA3.** Given un modèle Ollama chargé dont `/api/ps` donne `size` = 5,4 Go et
+  `size_vram` = 4,9 Go, When on le choisit avec un budget RAM de 4 Go, Then il est accepté
+  (0,5 Go en RAM) et sa fiche montre la part en mémoire vidéo.
+- **CA4.** Given `[memory] gpu = "off"`, When on refait CA3, Then il est refusé comme
+  aujourd'hui.
+- **CA5.** Given un poste sans `nvidia-smi` ni pilote NVIDIA, When HarnessLab démarre, Then
+  le diagnostic dit « aucune carte graphique vue », sans erreur ni délai visible (moins de
+  2 s de plus).
+- **CA6.** Given `budget_mode = "fixed"` et `budget_mb = 6144`, When HarnessLab démarre,
+  Then le budget vaut 6 144 Mo, quels que soient la RAM et le GPU.
+
+### Décisions d'Anaël (2026-12-18)
+
+Les trois recommandations sont retenues : 25 % de la RAM totale ; pas de plafond absolu ;
+modèle servi pas encore chargé accepté sur la mémoire vidéo libre estimée.
+
+1. **Taux du plafond proportionnel** : 25 % de la RAM totale (16 Go → 4 096 Mo, 32 Go →
+   8 192 Mo, 64 Go → 16 384 Mo) ; recommandé, car il redonne exactement 4 096 Mo sur le PC
+   cible.
+2. **Plafond absolu** au-dessus du proportionnel (par exemple 16 384 Mo) : recommandé non,
+   la part de RAM disponible (60 %) protège déjà le poste.
+3. **Modèle servi pas encore chargé sur GPU (F4)** : accepter sur la seule estimation de la
+   mémoire vidéo libre (recommandé, le serveur décide de toute façon), ou refuser tant que
+   la répartition n'est pas connue.
+
+## Partie 2 — Spec technique
+
+### Code concerné
+
+| Fichier | Rôle aujourd'hui | Changement |
+|---|---|---|
+| `src/harness_lab/config.py` | `DEFAULT_BUDGET_MB`, `MemoryBudget`, `compute_memory_budget(mode, cap_mb, ratio)`, `Config.memory_budget` | Plafond proportionnel, champs GPU, réglage `[memory] gpu` |
+| `src/harness_lab/models/gpu.py` (nouveau) | — | Détection de la carte graphique et de sa mémoire vidéo |
+| `src/harness_lab/models/servers.py` | `ServedModel.resident_size`, `_served_by` lit `/api/ps` (`size`), `served_bytes` | Lire `size_vram`, rendre la part RAM et la part vidéo |
+| `src/harness_lab/models/load_registry.py` | `check`, `_budget_fr`, `_Grant` | Comparer la part RAM au budget, la part vidéo à la VRAM libre ; refus nommant la mémoire qui manque |
+| `src/harness_lab/session/diagnostic.py` | ligne `mémoire` (`MemoryBudget.calc_fr`) | Ajout de la mémoire vidéo vue |
+| `content/messages.yaml`, `content/ui.yaml` (fr) et `content/i18n/{en,de}/` | `config.budget.calc.*`, `config.budget.short.*`, `models.load_registry.*` | Nouveaux textes |
+| Fiche modèle (`web/static/app.js`, texte `ui.yaml` « Mémoire du modèle servi ») | taille seule | « dont X en mémoire vidéo » |
+
+### T1. Plafond proportionnel (`config.py`)
+
+- Nouvelles constantes : `DEFAULT_BUDGET_TOTAL_RATIO = 0.25` (point 1), `BUDGET_MIN_CAP_MB =
+  DEFAULT_BUDGET_MB` (4 096).
+- `Config.memory_budget` distingue un `budget_mb` **écrit** par l'utilisateur d'un défaut :
+  `self.get("memory", "budget_mb", default=None)`. Écrit : plafond imposé, comportement actuel
+  (F7). Absent : `cap = max(BUDGET_MIN_CAP_MB, total_ratio × RAM totale)`.
+- `compute_memory_budget` reçoit `cap_mb: int | None` ; si `None`, il calcule le plafond
+  depuis `total` (lu par `system_memory()`, déjà appelé) ; RAM illisible : 4 096 Mo.
+- `MemoryBudget` gagne `cap_source: Literal["setting", "default", "ram_total"]` ; `calc_fr`
+  et `short_fr` disent « plafond de 8 192 Mo = 25 % des 32 Go de RAM » pour `ram_total`.
+- Formule finale inchangée par ailleurs : `min(cap, max(floor, ratio × disponible))`.
+- Réglage optionnel `[memory] budget_total_ratio`, borné à [0,1 ; 0,5], pour ajuster le 25 %.
+
+### T2. Détection de la carte graphique (`models/gpu.py`)
+
+- `@dataclass(frozen=True) class GpuInfo: name: str; total_bytes: int | None;
+  free_bytes: int | None; source: Literal["nvml", "nvidia-smi"]`.
+- `detect_gpus(timeout: float = 1.5) -> list[GpuInfo]`, appelé une fois au lancement
+  (comme `system_memory`), jamais pendant un tour :
+  1. NVML par `pynvml` **s'il est importable** (aucune dépendance ajoutée au projet) ;
+  2. sinon `nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader,nounits`
+     par `subprocess.run(..., timeout=timeout)`, binaire cherché par `shutil.which` ;
+  3. toute erreur (absent, délai, sortie illisible) : liste vide, jamais d'exception.
+- `[memory] gpu = "off"` : `detect_gpus` n'est pas appelé.
+- Résultat rangé dans `MemoryBudget.gpus: tuple[GpuInfo, ...]` (frozen) ; `vram_free_bytes`
+  = somme des `free_bytes` connus, ou `None`.
+
+### T3. Répartition RAM / VRAM d'un modèle servi (`servers.py`)
+
+- `ServedModel` gagne `resident_vram: int | None`. `_served_by` (Ollama) lit
+  `size_vram` dans chaque entrée de `/api/ps`, à côté de `size` (déjà lu en `resident_size`).
+- Nouvelle fonction `served_split(model, path, window) -> tuple[int | None, int]` :
+  `(part_ram, part_vram)`. Ollama chargé : `(size - size_vram, size_vram)`. llama-server :
+  `(_server_rss, 0)` (la RSS du processus ne compte que la RAM ; la VRAM de llama-server
+  n'est pas exposée par `/props` : 0, prudent). Pas chargé : `(served_bytes(...), 0)`.
+- `served_bytes` reste la somme, pour l'affichage et les appelants actuels.
+
+### T4. Contrôle du budget (`load_registry.py`)
+
+- `check(label, cost_bytes, slot, vram_bytes: int = 0)` : la part RAM (`cost_bytes`) est
+  comparée au budget comme aujourd'hui ; si `vram_bytes > 0` et la VRAM libre est connue,
+  `vram_bytes > vram_free` reporte l'excédent en RAM (`cost_bytes += vram_bytes - vram_free`)
+  avant la comparaison.
+- F4 (point 3, option recommandée) : modèle Ollama non chargé, `gpu` actif, VRAM libre ≥
+  coût estimé : `check` appelé avec `cost_bytes = 0, vram_bytes = coût` ; un `_Grant` marqué
+  `estimated_vram=True` ; au premier `/api/ps` qui donne la vraie répartition, le registre
+  remplace l'estimation.
+- `_Grant` gagne `vram: int = 0` ; `_without` n'en tient pas compte (la RSS ne contient
+  jamais la VRAM).
+- Refus : nouveau message `models.load_registry.refused_vram` quand c'est la VRAM qui manque
+  (après débordement, la RAM ne suffit pas non plus), avec les deux chiffres.
+
+### T5. Diagnostic et interface
+
+- Ligne `mémoire` : après la phrase actuelle, « Carte graphique : NVIDIA GeForce RTX 4070,
+  12 282 Mo de mémoire vidéo, dont 10 950 Mo libres. » ou « Aucune carte graphique vue. »
+  (`config.budget.gpu.*`). Avec `gpu = "off"` : « Carte graphique ignorée ([memory] gpu =
+  off). »
+- Événement de catalogue des modèles : le champ de mémoire d'une source servie gagne
+  `vram_bytes` ; `app.js` affiche « dont X en mémoire vidéo » quand il est positif.
+- Textes fr, puis en et de sous `content/i18n/{en,de}/`, mêmes clés.
+
+### T6. Tests
+
+- `tests/test_memory_budget.py` : plafond
+  proportionnel à 16, 32 et 64 Go (`system_memory` simulé) ; `budget_mb` écrit gardé ;
+  `fixed` inchangé (CA1, CA2, CA6) ; RAM illisible → 4 096 Mo.
+- `tests/test_gpu.py` : `nvidia-smi` simulé (sortie normale, deux cartes, sortie vide,
+  délai dépassé, binaire absent) ; `pynvml` absent ; `gpu = "off"` n'appelle rien (CA5).
+- `tests/test_model_servers.py` : `/api/ps` avec `size_vram` par `httpx.MockTransport` →
+  `served_split` (CA3) ; sans `size_vram` → tout en RAM.
+- `tests/test_model_switch.py` : acceptation CA3, refus CA4, débordement VRAM → RAM, refus
+  `refused_vram`.
+- Textes : les tests de couverture des langues existants doivent trouver les nouvelles clés
+  en, de.
+- E2E : la fiche modèle d'un modèle servi avec part vidéo (faux serveur Ollama du parcours
+  E2E, `size_vram` ajouté), une capture.
+
+### T7. À vérifier sur PC
+
+- Poste du 2026-12-18 (32 Go, NVIDIA) : Nemotron 3.5 Bolt E4B via Ollama accepté, fiche
+  avec la part vidéo, ligne `mémoire` du diagnostic.
+- PC cible (16 Go, sans GPU) : CA1, durée du lancement inchangée.
+
+### Découpage proposé
+
+Une story par couche, dans cet ordre (chacune au plus 3 fichiers source) :
+1. T1 plafond proportionnel (config, textes, tests) ;
+2. T2 détection GPU et ligne du diagnostic (gpu.py, diagnostic, textes) ;
+3. T3 + T4 répartition et contrôle (servers, load_registry, textes) ;
+4. T5 fiche modèle (app.js, E2E).
+
+Story 3 à risque moyen (règle de refus) : fiche relue avant le code. Les autres : voie
+légère (`dev-story` → `second-avis` → `reviewer`).
