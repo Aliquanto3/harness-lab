@@ -362,13 +362,15 @@ def test_without_tools_declared_the_tools_brick_is_unavailable(monkeypatch):
 
 
 def test_cloud_models_merge_by_id_and_invalid_entries_are_left_out():
+    """C1: a provider's host is allowed while it is enabled, even without an enabled model:
+    leaving Mistral out is `enabled = false` on its provider."""
     settings = {
         "cloud": {
+            "providers": [{"id": "mistral", "enabled": False}],
             "models": [
                 {"id": "groq", "tpm": 6000},
-                {"id": "mistral", "enabled": False},
                 {"id": "Bad-Id", "provider": "x"},
-            ]
+            ],
         }
     }
     config.settings_path().parent.mkdir(parents=True, exist_ok=True)

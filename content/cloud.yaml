@@ -20,6 +20,7 @@ training_text:
   "yes": "oui, les prompts servent à entraîner ses modèles"
   "no": "non"
   opt_out: "oui par défaut, désactivable dans la console du fournisseur"
+  unknown: "inconnu, selon l'hébergeur vers lequel la requête est relayée"
 trial_text: " Offre d'essai : pas conçue pour un usage durable."
 
 key_hint_text: Stockée sur ce poste, jamais affichée ni tracée.

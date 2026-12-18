@@ -1,0 +1,436 @@
+[
+ {
+  "id": "groq",
+  "provider": "Groq",
+  "base_url": "https://api.groq.com/openai/v1",
+  "model": "openai/gpt-oss-120b",
+  "api": "openai_chat",
+  "auth_header": {
+   "name": "Authorization",
+   "scheme": "Bearer"
+  },
+  "extra_headers": {},
+  "max_tokens_field": "max_tokens",
+  "stream_usage": true,
+  "tools": true,
+  "reasoning": {
+   "format": "field",
+   "on": {
+    "reasoning_effort": "low"
+   },
+   "off": {},
+   "always": true,
+   "resend": false,
+   "tags": [
+    "<think>",
+    "</think>"
+   ]
+  },
+  "context": 131072,
+  "tpm": 8000,
+  "window": null,
+  "hosting_text": "États-Unis (Groq)",
+  "training": "no",
+  "trial": false,
+  "notes_text": "Aucune rétention des entrées et sorties par défaut, 30 jours au plus pour le débogage ou la lutte contre les abus. Quotas à lire dans la console Groq.",
+  "enabled": true,
+  "key_env": "GROQ_API_KEY",
+  "min_interval_s": null,
+  "sampling": [
+   "temperature",
+   "top_p"
+  ],
+  "tool_call_extra": {},
+  "pricing": {
+   "input_usd_per_mtok": 0.15,
+   "output_usd_per_mtok": 0.6,
+   "cache_read_usd_per_mtok": null,
+   "cache_write_usd_per_mtok": null,
+   "cache_write_1h_usd_per_mtok": null,
+   "checked": "2026-09-29"
+  },
+  "impacts": {
+   "provider": "huggingface_hub",
+   "model": "openai/gpt-oss-120b",
+   "zone": null,
+   "note_text": "EcoLogits ne connaît pas Groq (puces LPU) : estimation par gpt-oss-120b sur GPU chez Hugging Face"
+  }
+ },
+ {
+  "id": "mistral",
+  "provider": "Mistral AI",
+  "base_url": "https://api.mistral.ai/v1",
+  "model": "mistral-small-latest",
+  "api": "openai_chat",
+  "auth_header": {
+   "name": "Authorization",
+   "scheme": "Bearer"
+  },
+  "extra_headers": {},
+  "max_tokens_field": "max_tokens",
+  "stream_usage": false,
+  "tools": true,
+  "reasoning": {
+   "format": "content_blocks",
+   "on": {
+    "reasoning_effort": "high"
+   },
+   "off": {
+    "reasoning_effort": "none"
+   },
+   "always": false,
+   "resend": true,
+   "tags": [
+    "<think>",
+    "</think>"
+   ]
+  },
+  "context": 131072,
+  "tpm": null,
+  "window": null,
+  "hosting_text": "Mistral AI, France (hébergement dans l'UE plausible, non confirmé)",
+  "training": "opt_out",
+  "trial": false,
+  "notes_text": "Avant le premier appel, activez un plan dans la console Mistral : « Experiment », gratuit, ou payant ; sans plan, le compte n'a aucun quota et chaque appel répond 429. Sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez l'option dans Admin Console > Privacy. Quotas à lire dans la console Mistral. Coût réel nul sur le plan gratuit seulement : le prix affiché est le prix catalogue, facturé sur un plan payant.",
+  "enabled": true,
+  "key_env": "MISTRAL_API_KEY",
+  "min_interval_s": 1.0,
+  "sampling": [
+   "temperature",
+   "top_p"
+  ],
+  "tool_call_extra": {},
+  "pricing": {
+   "input_usd_per_mtok": 0.15,
+   "output_usd_per_mtok": 0.6,
+   "cache_read_usd_per_mtok": null,
+   "cache_write_usd_per_mtok": null,
+   "cache_write_1h_usd_per_mtok": null,
+   "checked": "2026-09-29"
+  },
+  "impacts": {
+   "provider": "mistralai",
+   "model": "mistral-small-latest",
+   "zone": null,
+   "note_text": null
+  }
+ },
+ {
+  "id": "gemini",
+  "provider": "Google AI Studio",
+  "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "model": "gemini-3.5-flash-lite",
+  "api": "openai_chat",
+  "auth_header": {
+   "name": "Authorization",
+   "scheme": "Bearer"
+  },
+  "extra_headers": {},
+  "max_tokens_field": "max_tokens",
+  "stream_usage": true,
+  "tools": true,
+  "reasoning": {
+   "format": "think_tags",
+   "on": {
+    "extra_body": {
+     "google": {
+      "thinking_config": {
+       "thinking_level": "high",
+       "include_thoughts": true
+      }
+     }
+    }
+   },
+   "off": {
+    "reasoning_effort": "minimal"
+   },
+   "always": false,
+   "resend": false,
+   "tags": [
+    "<thought>",
+    "</thought>"
+   ]
+  },
+  "context": 1048576,
+  "tpm": null,
+  "window": null,
+  "hosting_text": "Google (hébergement non précisé)",
+  "training": "no",
+  "trial": false,
+  "notes_text": "Offre payante obligatoire (clause EEE : un client d'API mis à disposition d'utilisateurs de l'EEE, de Suisse ou du Royaume-Uni doit utiliser l'offre payante). Sur l'offre payante, rien n'est utilisé pour l'entraînement ; ces règles de données s'appliquent aussi aux utilisateurs de l'EEE sur le quota gratuit (conditions relues le 2026-09-30). Prix à vérifier dans la console : hausse au 2027-01-01 pour les 3.6 à 3.8 Flash.",
+  "enabled": true,
+  "key_env": "GEMINI_API_KEY",
+  "min_interval_s": null,
+  "sampling": [],
+  "tool_call_extra": {},
+  "pricing": {
+   "input_usd_per_mtok": 0.3,
+   "output_usd_per_mtok": 2.5,
+   "cache_read_usd_per_mtok": null,
+   "cache_write_usd_per_mtok": null,
+   "cache_write_1h_usd_per_mtok": null,
+   "checked": "2026-09-29"
+  },
+  "impacts": {
+   "provider": "google_genai",
+   "model": "gemini-3.5-flash-lite",
+   "zone": null,
+   "note_text": null
+  }
+ },
+ {
+  "id": "gemma",
+  "provider": "Google AI Studio",
+  "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "model": "gemma-4-26b-a4b-it",
+  "api": "openai_chat",
+  "auth_header": {
+   "name": "Authorization",
+   "scheme": "Bearer"
+  },
+  "extra_headers": {},
+  "max_tokens_field": "max_tokens",
+  "stream_usage": true,
+  "tools": true,
+  "reasoning": {
+   "format": "think_tags",
+   "on": {
+    "extra_body": {
+     "google": {
+      "thinking_config": {
+       "include_thoughts": true
+      }
+     }
+    }
+   },
+   "off": {
+    "reasoning_effort": "minimal"
+   },
+   "always": false,
+   "resend": false,
+   "tags": [
+    "<thought>",
+    "</thought>"
+   ]
+  },
+  "context": 262144,
+  "tpm": null,
+  "window": null,
+  "hosting_text": "Google (hébergement non précisé)",
+  "training": "no",
+  "trial": true,
+  "notes_text": "Modèle ouvert servi seulement sur l'offre gratuite de Google AI Studio (aucun prix, aucun quota publié), et Google réserve l'offre payante aux clients d'API mis à disposition d'utilisateurs de l'EEE : usage personnel de votre clé sur votre poste, pas une mise à disposition. Données : la page tarifaire dit que l'offre gratuite sert à améliorer les produits Google, mais les utilisateurs de l'EEE, de Suisse et du Royaume-Uni ont les règles de l'offre payante, quota gratuit compris (conditions relues le 2026-09-30) : rien n'est utilisé pour l'entraînement. Même clé que Gemini : à saisir aussi sur cette ligne, ou GEMINI_API_KEY.",
+  "enabled": true,
+  "key_env": "GEMINI_API_KEY",
+  "min_interval_s": null,
+  "sampling": [],
+  "tool_call_extra": {},
+  "pricing": null,
+  "impacts": {
+   "provider": "google_genai",
+   "model": "gemma-4-26b-a4b-it",
+   "zone": null,
+   "note_text": null
+  }
+ },
+ {
+  "id": "claude_haiku",
+  "provider": "Anthropic",
+  "base_url": "https://api.anthropic.com/v1",
+  "model": "claude-haiku-4-5",
+  "api": "anthropic_messages",
+  "auth_header": {
+   "name": "x-api-key",
+   "scheme": ""
+  },
+  "extra_headers": {
+   "anthropic-version": "2023-06-01",
+   "anthropic-beta": "thinking-binding-controls-2026-08-01"
+  },
+  "max_tokens_field": "max_tokens",
+  "stream_usage": false,
+  "tools": true,
+  "reasoning": {
+   "format": "thinking_blocks",
+   "on": {
+    "thinking": {
+     "type": "enabled",
+     "budget_tokens": 1024,
+     "block_binding": {
+      "prefix_mismatch_behavior": "drop_block"
+     }
+    }
+   },
+   "off": {
+    "thinking": {
+     "type": "disabled"
+    }
+   },
+   "always": false,
+   "resend": true,
+   "tags": [
+    "<think>",
+    "</think>"
+   ]
+  },
+  "context": 200000,
+  "tpm": null,
+  "window": null,
+  "hosting_text": "Anthropic, États-Unis (inférence « global » par défaut ; pas de résidence dans l'UE)",
+  "training": "no",
+  "trial": false,
+  "notes_text": "Les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse et sont supprimées sous 30 jours (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console Anthropic.",
+  "enabled": true,
+  "key_env": "ANTHROPIC_API_KEY",
+  "min_interval_s": null,
+  "sampling": [
+   "temperature"
+  ],
+  "tool_call_extra": {},
+  "pricing": {
+   "input_usd_per_mtok": 1.0,
+   "output_usd_per_mtok": 5.0,
+   "cache_read_usd_per_mtok": 0.1,
+   "cache_write_usd_per_mtok": 1.25,
+   "cache_write_1h_usd_per_mtok": 2.0,
+   "checked": "2026-10-03"
+  },
+  "impacts": {
+   "provider": "anthropic",
+   "model": "claude-haiku-4-5",
+   "zone": null,
+   "note_text": null
+  }
+ },
+ {
+  "id": "claude_sonnet",
+  "provider": "Anthropic",
+  "base_url": "https://api.anthropic.com/v1",
+  "model": "claude-sonnet-5",
+  "api": "anthropic_messages",
+  "auth_header": {
+   "name": "x-api-key",
+   "scheme": ""
+  },
+  "extra_headers": {
+   "anthropic-version": "2023-06-01",
+   "anthropic-beta": "thinking-binding-controls-2026-08-01"
+  },
+  "max_tokens_field": "max_tokens",
+  "stream_usage": false,
+  "tools": true,
+  "reasoning": {
+   "format": "thinking_blocks",
+   "on": {
+    "thinking": {
+     "type": "adaptive",
+     "display": "summarized",
+     "block_binding": {
+      "prefix_mismatch_behavior": "drop_block"
+     }
+    }
+   },
+   "off": {
+    "thinking": {
+     "type": "disabled"
+    }
+   },
+   "always": false,
+   "resend": true,
+   "tags": [
+    "<think>",
+    "</think>"
+   ]
+  },
+  "context": 1000000,
+  "tpm": null,
+  "window": null,
+  "hosting_text": "Anthropic, États-Unis (inférence « global » par défaut, ou « us » ; pas de résidence dans l'UE)",
+  "training": "no",
+  "trial": false,
+  "notes_text": "Les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse et sont supprimées sous 30 jours (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console Anthropic.",
+  "enabled": true,
+  "key_env": "ANTHROPIC_API_KEY",
+  "min_interval_s": null,
+  "sampling": [],
+  "tool_call_extra": {},
+  "pricing": {
+   "input_usd_per_mtok": 2.0,
+   "output_usd_per_mtok": 10.0,
+   "cache_read_usd_per_mtok": 0.2,
+   "cache_write_usd_per_mtok": 2.5,
+   "cache_write_1h_usd_per_mtok": 4.0,
+   "checked": "2026-10-03"
+  },
+  "impacts": {
+   "provider": "anthropic",
+   "model": "claude-sonnet-5",
+   "zone": null,
+   "note_text": null
+  }
+ },
+ {
+  "id": "openai_luna",
+  "provider": "OpenAI",
+  "base_url": "https://api.openai.com/v1",
+  "model": "gpt-6-luna",
+  "api": "openai_responses",
+  "auth_header": {
+   "name": "Authorization",
+   "scheme": "Bearer"
+  },
+  "extra_headers": {},
+  "max_tokens_field": "max_output_tokens",
+  "stream_usage": false,
+  "tools": true,
+  "reasoning": {
+   "format": "reasoning_items",
+   "on": {
+    "reasoning": {
+     "effort": "low",
+     "summary": "auto"
+    }
+   },
+   "off": {
+    "reasoning": {
+     "effort": "none"
+    }
+   },
+   "always": false,
+   "resend": true,
+   "tags": [
+    "<think>",
+    "</think>"
+   ]
+  },
+  "context": 1050000,
+  "tpm": null,
+  "window": null,
+  "hosting_text": "OpenAI, États-Unis (résidence dans l'UE seulement par un projet dédié et eu.api.openai.com)",
+  "training": "no",
+  "trial": false,
+  "notes_text": "Les données envoyées par l'API ne servent pas à l'entraînement par défaut ; journaux de lutte contre les abus gardés jusqu'à 30 jours, même sans stockage des réponses ; cache de prompt gardé 24 heures par défaut (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console OpenAI.",
+  "enabled": true,
+  "key_env": "OPENAI_API_KEY",
+  "min_interval_s": null,
+  "sampling": [
+   "temperature",
+   "top_p"
+  ],
+  "tool_call_extra": {},
+  "pricing": {
+   "input_usd_per_mtok": 0.1,
+   "output_usd_per_mtok": 0.5,
+   "cache_read_usd_per_mtok": 0.01,
+   "cache_write_usd_per_mtok": null,
+   "cache_write_1h_usd_per_mtok": null,
+   "checked": "2026-10-03"
+  },
+  "impacts": {
+   "provider": "openai",
+   "model": "gpt-6-luna",
+   "zone": null,
+   "note_text": null
+  }
+ }
+]

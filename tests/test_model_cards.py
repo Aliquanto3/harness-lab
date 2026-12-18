@@ -201,7 +201,7 @@ def test_never_a_local_and_a_cloud_model(tmp_path):
     from test_reasoning import _preset
 
     path = _gguf(tmp_path / "hf" / "mistral-small-latest.gguf", general__architecture="llama")
-    cloud = _preset("mistral").model_dump(exclude_none=True)
+    cloud = _preset("mistral").model_dump(exclude_none=True, exclude={"provider_id"})
     cfg = config.Config(values={"cloud": {"models": [cloud]}})
     groups = _groups([_file(path)], cfg)
     cards = [(g["hosting"], c["source_values"]) for g in groups for c in g["cards"]]

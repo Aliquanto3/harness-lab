@@ -912,6 +912,9 @@ config:
       total_only: "{name}, {total} of video memory"
       unknown: "{name}, video memory unknown"
   cloud_rejected: "Cloud model “{name}” left out: invalid declaration ({fields}).{reasons} Fix harness-lab.toml or settings.json, then restart HarnessLab."
+  cloud:
+    provider_rejected: "Cloud provider “{name}” left out: invalid declaration ({fields}).{reasons} Its models are left out too. Fix harness-lab.toml or settings.json, then restart HarnessLab."
+    unknown_provider: "Cloud model “{name}” left out: the provider “{provider_id}” is not declared or its declaration is invalid (valid providers: {known}). Fix provider_id in harness-lab.toml or settings.json, then restart HarnessLab."
   cloud_quota: "Unavailable: the quota of {tpm} tokens per minute leaves no room for the context once the answer is reserved ({reserve} tokens)."
   rag_embedding:
     absent: "The [rag.embedding] section of harness-lab.toml is missing: it names the embedding model. Restore it, then restart HarnessLab (the configuration is only read at launch)."

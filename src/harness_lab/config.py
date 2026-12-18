@@ -12,6 +12,7 @@ import json
 import math
 import os
 import sys
+import threading
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -227,6 +228,43 @@ DEFAULT_MAX_SESSION_USD = 5.0  # FinOps (CAP-4): `[finops] max_session_usd`
 DEFAULT_LOCAL_GCO2E_PER_KWH = 41.4
 
 
+# Cloud providers (C1): `unknown`, what an aggregator's model gets when it declares nothing
+# (the data policy depends on the host the request is routed to).
+Training = Literal["yes", "no", "opt_out", "unknown"]
+CloudApi = Literal["openai_chat", "anthropic_messages", "openai_responses"]
+
+
+def _https_base_url(value: str) -> str:
+    parts = urlsplit(value)
+    host = parts.hostname or ""
+    if parts.scheme != "https" and not (parts.scheme == "http" and is_loopback(host)):
+        raise ValueError("base_url must be https (http for the loopback only)")
+    if not host or parts.query or parts.fragment:
+        raise ValueError("base_url needs a host and no query nor fragment")
+    return value.rstrip("/")
+
+
+def _extra_headers_allowed(value: dict[str, str], info: ValidationInfo) -> dict[str, str]:
+    """AD-5: a fixed header traced in clear would hide nothing, and one that replaces
+    `Content-Type` or the key's header would change what is sent: both are refused.
+    `auth_header` is declared before: read from `info.data` (absent if it was invalid)."""
+    auth = info.data.get("auth_header")
+    reserved = {"content-type"} | ({auth.name.strip().lower()} if auth else set())
+    for name in value:
+        lowered = name.strip().lower()
+        if lowered in reserved:
+            raise ValueError(
+                f"L'en-tête « {name} » est posé par l'adaptateur lui-même "
+                "(Content-Type ou authentification) : extra_headers ne peut pas le remplacer."
+            )
+        if lowered in PUBLIC_HEADERS:
+            raise ValueError(
+                f"L'en-tête « {name} » est tracé en clair dans le journal : "
+                "il ne peut pas figurer dans extra_headers."
+            )
+    return value
+
+
 def output_reserve(reasoning: bool) -> int:
     """AD-9, the single rule of the output reserve: 1 536 while the model reasons, else 512."""
     return MAX_RESERVE if reasoning else OUTPUT_RESERVE
@@ -246,7 +284,7 @@ class CloudModel(_Strict):
     provider: str = Field(min_length=1)
     base_url: str
     model: str = Field(min_length=1)
-    api: Literal["openai_chat", "anthropic_messages", "openai_responses"] = "openai_chat"
+    api: CloudApi = "openai_chat"
     auth_header: AuthHeader = AuthHeader()
     extra_headers: dict[str, str] = {}
     # Native providers 4/5: the Responses API names its output limit `max_output_tokens`.
@@ -260,7 +298,7 @@ class CloudModel(_Strict):
     tpm: int | None = Field(default=None, gt=0)
     window: int | None = Field(default=None, gt=0)
     hosting_text: str = Field(min_length=1, validation_alias=_text_alias("hosting"))
-    training: Literal["yes", "no", "opt_out"]
+    training: Training
     trial: bool = False
     notes_text: str = Field(default="", validation_alias=_text_alias("notes"))
     enabled: bool = True
@@ -276,41 +314,23 @@ class CloudModel(_Strict):
     pricing: CloudPricing | None = None
     # GreenOps: the model's names in EcoLogits; without them, no footprint is estimated.
     impacts: CloudImpacts | None = None
+    # Cloud providers (C1): the `[[cloud.providers]]` entry the model inherits from (fields
+    # it does not declare, see `_with_provider`); `None`, a self-contained entry as before.
+    provider_id: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$")
+    # Cloud providers (C1): set and tested by hand for the demo, listed first by the catalog.
+    recommended: bool = False
 
     @field_validator("base_url")
     @classmethod
     def _https_without_query(cls, value: str) -> str:
-        parts = urlsplit(value)
-        host = parts.hostname or ""
-        if parts.scheme != "https" and not (parts.scheme == "http" and is_loopback(host)):
-            raise ValueError("base_url must be https (http for the loopback only)")
-        if not host or parts.query or parts.fragment:
-            raise ValueError("base_url needs a host and no query nor fragment")
-        return value.rstrip("/")
+        return _https_base_url(value)
 
     @field_validator("extra_headers")
     @classmethod
     def _extra_headers_not_reserved(
         cls, value: dict[str, str], info: ValidationInfo
     ) -> dict[str, str]:
-        """AD-5: a fixed header traced in clear would hide nothing, and one that replaces
-        `Content-Type` or the key's header would change what is sent: both are refused.
-        `auth_header` is declared before: read from `info.data` (absent if it was invalid)."""
-        auth = info.data.get("auth_header")
-        reserved = {"content-type"} | ({auth.name.strip().lower()} if auth else set())
-        for name in value:
-            lowered = name.strip().lower()
-            if lowered in reserved:
-                raise ValueError(
-                    f"L'en-tête « {name} » est posé par l'adaptateur lui-même "
-                    "(Content-Type ou authentification) : extra_headers ne peut pas le remplacer."
-                )
-            if lowered in PUBLIC_HEADERS:
-                raise ValueError(
-                    f"L'en-tête « {name} » est tracé en clair dans le journal : "
-                    "il ne peut pas figurer dans extra_headers."
-                )
-        return value
+        return _extra_headers_allowed(value, info)
 
     @property
     def host(self) -> str:
@@ -348,6 +368,132 @@ class CloudModel(_Strict):
         on = reasoning or self.reasoning.always
         params = self.reasoning.on if on else self.reasoning.off
         return {key: value for key, value in params.items() if value is not None}
+
+
+class ProviderDefaults(_Strict):
+    """Cloud providers (C1): the per-call settings a provider's models inherit when they do
+    not declare them (`stream_usage`, `min_interval_s`, `sampling`); unset, the model's own
+    default."""
+
+    stream_usage: bool | None = None
+    min_interval_s: float | None = Field(default=None, gt=0, le=60)
+    sampling: list[Literal["temperature", "top_p"]] | None = None
+
+
+class CloudProvider(_Strict):
+    """One `[[cloud.providers]]` entry (C1, AD-20): what every model of a provider shares (its
+    host, API, key, data policy), declared once. No key field, as for `CloudModel`. `catalog`:
+    the format of its model list, read at `base_url + catalog_path` (story C2), with the key
+    unless `key_required_for_catalog` is false (OpenRouter's public list). `enabled = false`
+    leaves out the provider, its host (AD-15) and its models. `ecologits_provider`: its name
+    in EcoLogits, for the models that declare no `impacts` (story C3)."""
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    provider: str = Field(min_length=1)
+    base_url: str
+    api: CloudApi = "openai_chat"
+    catalog: Literal["openai", "anthropic", "gemini", "openrouter"]
+    catalog_path: str = "/models"
+    key_env: str | None = Field(default=None, pattern=r"^[A-Z_][A-Z0-9_]*$")
+    key_required_for_catalog: bool = True
+    auth_header: AuthHeader = AuthHeader()
+    extra_headers: dict[str, str] = {}
+    hosting_text: str = Field(min_length=1, validation_alias=_text_alias("hosting"))
+    training: Training
+    notes_text: str = Field(default="", validation_alias=_text_alias("notes"))
+    defaults: ProviderDefaults = ProviderDefaults()
+    ecologits_provider: str | None = Field(default=None, min_length=1)
+    enabled: bool = True
+
+    @field_validator("base_url")
+    @classmethod
+    def _https_without_query(cls, value: str) -> str:
+        return _https_base_url(value)
+
+    @field_validator("extra_headers")
+    @classmethod
+    def _extra_headers_not_reserved(
+        cls, value: dict[str, str], info: ValidationInfo
+    ) -> dict[str, str]:
+        return _extra_headers_allowed(value, info)
+
+    @field_validator("catalog_path")
+    @classmethod
+    def _path_on_the_same_host(cls, value: str) -> str:
+        """AD-15: the list is read on the provider's own host, under `base_url`: a path that
+        could name another host or leave the URL's path is refused."""
+        if not value.startswith("/") or any(part in value for part in ("?", "#", "\\", "//")):
+            raise ValueError("catalog_path must start with / and hold no ?, #, \\ nor //")
+        return value
+
+    @property
+    def host(self) -> str:
+        return urlsplit(self.base_url).hostname or ""
+
+    @property
+    def aggregator(self) -> bool:
+        """A relay to other hosts (OpenRouter): its data policy and sampling are not its
+        models'."""
+        return self.catalog == "openrouter"
+
+
+# C1: the fields a `[[cloud.models]]` entry inherits from its provider when it does not
+# declare them, with the names a declaration may use (`_text_alias`).
+_INHERITED_NAMES = {
+    "hosting_text": ("hosting_text", "hosting_fr"),
+    "notes_text": ("notes_text", "notes_fr"),
+}
+
+
+def _with_provider(entry: dict[str, Any], provider: CloudProvider) -> dict[str, Any]:
+    """C1: `entry` completed by its provider before validation. Inherited when not declared:
+    the provider's name, `base_url`, `api`, `key_env`, `auth_header`, `hosting_text`,
+    `training`, `notes_text` and its `defaults`; `extra_headers` merge (the model's win, names
+    compared without case). Never inherited: the model's own fields (`model`, `context`,
+    `reasoning`, `max_tokens_field`, `tpm`, `window`, `pricing`, `impacts`). An aggregator's
+    `training` is `unknown` and its `sampling` is not passed on."""
+    inherited: dict[str, Any] = {
+        "provider": provider.provider,
+        "base_url": provider.base_url,
+        "api": provider.api,
+        "auth_header": provider.auth_header.model_dump(),
+        "hosting_text": provider.hosting_text,
+        "training": "unknown" if provider.aggregator else provider.training,
+        "notes_text": provider.notes_text,
+        **provider.defaults.model_dump(exclude_none=True),
+    }
+    if provider.key_env:
+        inherited["key_env"] = provider.key_env
+    if provider.aggregator:
+        inherited.pop("sampling", None)
+    merged = {
+        name: value
+        for name, value in inherited.items()
+        if not any(alias in entry for alias in _INHERITED_NAMES.get(name, (name,)))
+    }
+    merged.update(entry)
+    own = entry.get("extra_headers", {})
+    if isinstance(own, dict):  # anything else is left to the validation, which refuses it
+        lowered = {str(name).strip().lower() for name in own}
+        shared = {
+            name: value
+            for name, value in provider.extra_headers.items()
+            if name.strip().lower() not in lowered
+        }
+        merged["extra_headers"] = {**shared, **own}
+    return merged
+
+
+def _rejected(key: str, name: Any, exc: ValidationError) -> str:
+    """Why a cloud entry was left out: the invalid fields, and the reason of a header's
+    (story 23, native providers 1/5) in French (the other reasons are not)."""
+    fields = ", ".join(".".join(str(p) for p in e["loc"]) or "entrée" for e in exc.errors())
+    reasons = "".join(
+        f" {e['msg'].removeprefix('Value error, ')}"
+        for e in exc.errors()
+        if e["loc"][:1] in (("auth_header",), ("extra_headers",)) and e["type"] == "value_error"
+    )
+    return _message(key, name=name, fields=fields, reasons=reasons)
 
 
 class ModelFile(_Strict):
@@ -498,7 +644,8 @@ class FastembedModel(_Strict):
 
 
 def _merge_cloud_models(base: Any, override: Any) -> list[Any]:
-    """AD-20: `[[cloud.models]]` entries merge by `id`, field by field, on the raw dicts."""
+    """AD-20: `[[cloud.models]]` entries merge by `id`, field by field, on the raw dicts; so do
+    `[[cloud.providers]]` entries (C1)."""
     merged: dict[Any, Any] = {}
     entries = [
         *(base if isinstance(base, list) else []),
@@ -792,9 +939,12 @@ class Config:
 
     @property
     def allowed_hosts(self) -> list[str]:
-        """AD-15: the configured hosts, plus the host of every enabled cloud model."""
+        """AD-15: the configured hosts, plus the host of every enabled cloud provider (C1: its
+        model list needs it, even without an enabled model) and of every enabled cloud model."""
         hosts = list(self.get("net", "allowed_hosts", default=[]))
-        hosts += [m.host for m in self.cloud_models[0] if m.host not in hosts]
+        for host in [p.host for p in self.cloud_providers] + [m.host for m in self.cloud_models[0]]:
+            if host not in hosts:
+                hosts.append(host)
         # V1.2 story 16 (CAP-12): the OTLP collector's host, allowed only by its URL set.
         otel = self.otel_endpoint
         otel_host = urlsplit(otel).hostname if otel else None
@@ -830,15 +980,18 @@ class Config:
     def otel_auth_env(self) -> str | None:
         """`[otel] auth_env`: the environment variable whose value is the collector's
         `Authorization` header (Langfuse's Basic key). A name, never the value; `None` when
-        unset, not a valid variable name, or the name of a model's key: a cloud entry's
-        `key_env`, `OPENROUTER_API_KEY` (the decision), `HF_TOKEN`, any `…_API_KEY` (never a
-        cloud model's key sent to the collector)."""
+        unset, not a valid variable name, or the name of a model's key: a cloud entry's or
+        a cloud provider's `key_env` (C1), `OPENROUTER_API_KEY` (the decision), `HF_TOKEN`, any
+        `…_API_KEY` (never a cloud model's key sent to the collector)."""
         value = self.get("otel", "auth_env", default="")
         valid = isinstance(value, str) and value.isascii() and value.replace("_", "A").isalnum()
         if not valid or value[0].isdigit():
             return None
-        raw = self.get("cloud", "models", default=[])
-        entries = raw if isinstance(raw, list) else []
+        entries = [
+            entry
+            for section in ("models", "providers")
+            for entry in _as_list(self.get("cloud", section, default=[]))
+        ]
         model_keys = {
             str(e["key_env"]).upper() for e in entries if isinstance(e, dict) and e.get("key_env")
         }
@@ -860,32 +1013,61 @@ class Config:
         return value if valid else DEFAULT_NET_CONTACT
 
     @cached_property
-    def cloud_models(self) -> tuple[list[CloudModel], list[str]]:
-        """The enabled, valid cloud models, and why each invalid entry was left out (French)."""
-        valid: list[CloudModel] = []
+    def _cloud_provider_table(self) -> tuple[dict[str, CloudProvider], list[str]]:
+        """C1: every valid `[[cloud.providers]]` entry by id, enabled or not, and why each
+        invalid one was left out."""
+        table: dict[str, CloudProvider] = {}
         errors: list[str] = []
-        raw = self.get("cloud", "models", default=[])
-        for entry in raw if isinstance(raw, list) else []:
+        for entry in _as_list(self.get("cloud", "providers", default=[])):
+            name = entry.get("id", "?") if isinstance(entry, dict) else "?"
             try:
-                model = CloudModel.model_validate(entry)
+                provider = CloudProvider.model_validate(entry)
             except ValidationError as exc:
-                name = entry.get("id", "?") if isinstance(entry, dict) else "?"
-                fields = ", ".join(
-                    ".".join(str(p) for p in e["loc"]) or "entrée" for e in exc.errors()
-                )
-                # Story 23: the key header's reason, in French (the other reasons are not);
-                # likewise a fixed header's (native providers 1/5).
-                reasons = "".join(
-                    f" {e['msg'].removeprefix('Value error, ')}"
-                    for e in exc.errors()
-                    if e["loc"][:1] in (("auth_header",), ("extra_headers",))
-                    and e["type"] == "value_error"
-                )
+                errors.append(_rejected("config.cloud.provider_rejected", name, exc))
+                continue
+            table.setdefault(provider.id, provider)
+        return table, errors
+
+    @property
+    def cloud_providers(self) -> list[CloudProvider]:
+        """C1: the enabled, valid cloud providers, in their declaration order."""
+        return [p for p in self._cloud_provider_table[0].values() if p.enabled]
+
+    def cloud_provider(self, provider_id: str) -> CloudProvider | None:
+        return next((p for p in self.cloud_providers if p.id == provider_id), None)
+
+    @cached_property
+    def cloud_models(self) -> tuple[list[CloudModel], list[str]]:
+        """The enabled, valid cloud models, and why each invalid entry (or provider) was left
+        out (French). C1: an entry with a `provider_id` inherits from that provider before its
+        validation (`_with_provider`); an unknown or invalid provider is an error, never
+        ignored; a disabled provider leaves its models out."""
+        providers, errors = self._cloud_provider_table
+        errors = list(errors)
+        valid: list[CloudModel] = []
+        for entry in _as_list(self.get("cloud", "models", default=[])):
+            name = entry.get("id", "?") if isinstance(entry, dict) else "?"
+            provider_id = entry.get("provider_id") if isinstance(entry, dict) else None
+            provider = providers.get(provider_id) if isinstance(provider_id, str) else None
+            if provider_id is not None and provider is None:
                 errors.append(
-                    _message("config.cloud_rejected", name=name, fields=fields, reasons=reasons)
+                    _message(
+                        "config.cloud.unknown_provider",
+                        name=name,
+                        provider_id=str(provider_id),
+                        known=", ".join(providers) or "—",
+                    )
                 )
                 continue
-            if model.enabled and all(m.id != model.id for m in valid):
+            try:
+                model = CloudModel.model_validate(
+                    _with_provider(entry, provider) if provider else entry
+                )
+            except ValidationError as exc:
+                errors.append(_rejected("config.cloud_rejected", name, exc))
+                continue
+            enabled = model.enabled and (provider is None or provider.enabled)
+            if enabled and all(m.id != model.id for m in valid):
                 valid.append(model)
         return valid, errors
 
@@ -1458,9 +1640,12 @@ def load_config() -> Config:
 
     settings = _legacy_text_keys(read_settings())
     values = _deep_merge(defaults, settings)
-    models = _merge_cloud_models(_cloud_list(defaults), _cloud_list(settings))
-    if models:  # AD-20: merged by `id`, where `_deep_merge` replaces lists
-        values["cloud"] = {**(values.get("cloud") or {}), "models": models}
+    for section in ("models", "providers"):  # AD-20: merged by `id`, `_deep_merge` replaces lists
+        entries = _merge_cloud_models(
+            _cloud_list(defaults, section), _cloud_list(settings, section)
+        )
+        if entries:
+            values["cloud"] = {**(values.get("cloud") or {}), section: entries}
     # Lots 5c-1 and 5c-2: the workshop's embedding and reranking models are harness-lab.toml's
     # only, never settings.json's.
     lab = values.get("rag_lab")
@@ -1474,9 +1659,13 @@ def load_config() -> Config:
     return Config(values=values)
 
 
-def _cloud_list(values: dict[str, Any]) -> Any:
+def _cloud_list(values: dict[str, Any], section: str = "models") -> Any:
     cloud = values.get("cloud")
-    return cloud.get("models") if isinstance(cloud, dict) else None
+    return cloud.get(section) if isinstance(cloud, dict) else None
+
+
+def _as_list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
 
 
 def read_settings() -> dict[str, Any]:
@@ -1572,8 +1761,20 @@ def settings_path() -> Path:
 
 
 def api_keys_path() -> Path:
-    """AD-20: `{id: {host, key}}`; read by `cloud_key` only, written by `write_api_key` only."""
+    """AD-20: `{slot: {host, key}}`, a slot being a model's id or, C1, `provider:<id>` for a
+    key shared by a provider's models; read by `cloud_key` only, written by `write_api_key`
+    and `delete_api_key` only."""
     return data_dir() / "api_keys.json"
+
+
+PROVIDER_KEY_PREFIX = "provider:"
+# C1: one writer at a time on `api_keys.json` (read, change, replace), whatever the thread.
+_API_KEYS_LOCK = threading.Lock()
+
+
+def provider_key_slot(provider_id: str) -> str:
+    """C1: the `api_keys.json` slot of the key typed on a provider's card."""
+    return f"{PROVIDER_KEY_PREFIX}{provider_id}"
 
 
 def _api_keys() -> dict[str, Any]:
@@ -1584,11 +1785,22 @@ def _api_keys() -> dict[str, Any]:
     return keys if isinstance(keys, dict) else {}
 
 
-def _file_key(entry: CloudModel) -> str | None:
-    saved = _api_keys().get(entry.id)
-    if not isinstance(saved, dict) or saved.get("host") != entry.host or not saved.get("key"):
-        return None
-    return str(saved["key"])
+def _key_slots(entry: CloudModel) -> list[tuple[str, Literal["provider", "file"]]]:
+    """C1: where a key for `entry` may be saved, in reading order: its provider's slot (typed
+    explicitly on the provider's card), then its own id (the former, per-model slot)."""
+    slots: list[tuple[str, Literal["provider", "file"]]] = []
+    if entry.provider_id:
+        slots.append((provider_key_slot(entry.provider_id), "provider"))
+    return [*slots, (entry.id, "file")]
+
+
+def _file_key(entry: CloudModel) -> tuple[str, Literal["provider", "file"]] | None:
+    keys = _api_keys()
+    for slot, source in _key_slots(entry):
+        saved = keys.get(slot)
+        if isinstance(saved, dict) and saved.get("host") == entry.host and saved.get("key"):
+            return str(saved["key"]), source
+    return None
 
 
 def _env_key(entry: CloudModel) -> str | None:
@@ -1598,34 +1810,62 @@ def _env_key(entry: CloudModel) -> str | None:
 
 
 def cloud_key(entry: CloudModel) -> SecretStr | None:
-    """The only reader of a key (AD-20): `api_keys.json` for this host first, else the
-    variable `key_env` names (blank counts as absent); `None` when neither gives one."""
-    key = _file_key(entry) or _env_key(entry)
+    """The only reader of a key (AD-20): `api_keys.json` for this host first (C1: the
+    provider's slot, then the model's own), else the variable `key_env` names (blank counts as
+    absent); `None` when none gives one."""
+    found = _file_key(entry)
+    key = found[0] if found else _env_key(entry)
     return SecretStr(key) if key else None
 
 
-def cloud_key_source(entry: CloudModel) -> Literal["file", "env"] | None:
-    """Where `cloud_key` finds the key, for display only: never the key itself."""
-    if _file_key(entry):
-        return "file"
+def cloud_key_source(entry: CloudModel) -> Literal["provider", "file", "env"] | None:
+    """Where `cloud_key` finds the key, for display only: never the key itself. C1:
+    `provider` for the provider's slot, `file` for the model's own."""
+    found = _file_key(entry)
+    if found:
+        return found[1]
     return "env" if _env_key(entry) else None
 
 
 def api_key_host_changed(entry: CloudModel) -> bool:
-    """A key was saved for this entry, but for another host: it must be typed again."""
-    saved = _api_keys().get(entry.id)
-    return isinstance(saved, dict) and bool(saved.get("key")) and saved.get("host") != entry.host
-
-
-def write_api_key(model_id: str, host: str, key: SecretStr) -> None:
-    """The only writer of `api_keys.json`: an atomic replace. Raises OSError on failure."""
+    """No usable saved key for this entry, but one was saved (in either slot, C1) for another
+    host: it must be typed again."""
+    if _file_key(entry):
+        return False
     keys = _api_keys()
-    keys[model_id] = {"host": host, "key": key.get_secret_value()}
+    return any(
+        isinstance(saved, dict) and bool(saved.get("key")) and saved.get("host") != entry.host
+        for saved in (keys.get(slot) for slot, _ in _key_slots(entry))
+    )
+
+
+def _replace_api_keys(keys: dict[str, Any]) -> None:
     path = api_keys_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(keys, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(tmp, path)
+
+
+def write_api_key(slot: str, host: str, key: SecretStr) -> None:
+    """The only writer of a key in `api_keys.json`: an atomic replace, under a lock (C1).
+    `slot`: a model's id, or `provider_key_slot(id)`. Raises OSError on failure."""
+    with _API_KEYS_LOCK:
+        keys = _api_keys()
+        keys[slot] = {"host": host, "key": key.get_secret_value()}
+        _replace_api_keys(keys)
+
+
+def delete_api_key(slot: str) -> bool:
+    """C1: forget the key of `slot` (atomic replace, under the lock); `False` when there was
+    none. Raises OSError on failure."""
+    with _API_KEYS_LOCK:
+        keys = _api_keys()
+        if slot not in keys:
+            return False
+        del keys[slot]
+        _replace_api_keys(keys)
+        return True
 
 
 def hf_token_path() -> Path:
