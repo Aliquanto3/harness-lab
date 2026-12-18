@@ -128,3 +128,4 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:18 · B3 · review · 5 low corrigés (marge pesée en F4, lecture de carte après les refus rapides, pending vidé, un seul fil de détection), 1 rejeté (fiche précisée) · d81508d3
 - 2026-12-18 21:18 · B3 · PR · #193 ouverte · d81508d3
 - 2026-12-18 21:18 · B4 · décision · lancement après la fusion de C4 (#192, même page) · d81508d3
+- 2026-12-18 21:19 · C1 · CI · rouge : 1 job Windows, checkout en 503 (GitHub) ; 7/8 verts, job relancé · dccd70a0
