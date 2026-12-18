@@ -65,3 +65,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:26 · D1 · second-avis · 1 low (sonde en/de non reconnue) · 786fb4e3
 - 2026-12-18 20:26 · D1 · review · low corrigé (déclencheur fr/en/de), relu par l'orchestrateur (une ligne de faux serveur) · 14ce9a78
 - 2026-12-18 20:26 · D1 · PR · #186 ouverte · 14ce9a78
+- 2026-12-18 20:27 · B1 · second-avis · 1 medium (texte « budget_mb » quand RAM dispo nulle), 2 tests manquants, 1 low · 5ad92dd0
+- 2026-12-18 20:27 · B1 · review · lancé (Opus) · 5ad92dd0
