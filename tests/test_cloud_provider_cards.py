@@ -632,3 +632,77 @@ def test_a_declared_model_uses_a_former_key_of_its_sibling_not_of_another_provid
 
     assert config.cloud_key(_provider_model("gemma")).get_secret_value() == "gemini-key"
     assert config.cloud_key(_provider_model("mistral")) is None
+
+
+# ---------- review C5a ----------
+
+
+def test_a_siblings_former_key_comes_before_the_variable(env_free, monkeypatch):
+    """C5a order: a key typed for a sibling (same provider, same host) passes before key_env."""
+    gemma = _provider_model("gemma")
+    monkeypatch.setenv(gemma.key_env, "env-key")
+    assert config.cloud_key(gemma).get_secret_value() == "env-key"
+
+    _write_keys({"gemini": {"host": gemma.host, "key": "gemini-key"}})
+
+    assert config.cloud_key(gemma).get_secret_value() == "gemini-key"
+    assert config.cloud_key_source(gemma) == "file"
+
+
+def test_a_reading_with_the_former_key_never_overwrites_the_new_keys_state(app):
+    """A slow reading begun with the former key (refused) ends after the new key is saved and
+    read: the card keeps the new key's reading."""
+    session, client = app
+    _write_keys({"provider:mistral": {"host": MISTRAL_HOST, "key": "old-key"}})
+    nested: list[dict] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.headers["Authorization"] == "Bearer old-key":
+            nested.append(session.set_provider_key("mistral", SecretStr(KEY)))
+            return httpx.Response(401, json={"message": "invalid"})
+        return httpx.Response(200, json=_mistral_list())
+
+    session.catalog_transport = httpx.MockTransport(handle)
+
+    card = client.post(
+        "/api/intentions/cloud_catalog_refresh", json={"provider": "mistral", "force": True}
+    ).json()["provider"]
+
+    assert nested and nested[0]["provider"]["key_state"] == "stored"
+    assert (card["key_state"], card["error_text"], card["count"]) == ("stored", None, 3)
+    assert _cards(client)["mistral"]["key_state"] == "stored"
+
+
+def test_an_unknown_provider_is_404_even_while_the_session_is_busy(app):
+    from harness_lab.session.app_session import AppSession
+
+    session, _ = app
+    app_session = AppSession(session.cfg)
+    client = TestClient(
+        create_app(session, port=8421, version="test", app_session=app_session),
+        base_url="http://127.0.0.1:8421",
+        headers={"origin": "http://127.0.0.1:8421"},
+    )
+    app_session.state = "turn"
+
+    unknown = client.post("/api/intentions/set_provider_key", json={"provider": "x", "key": KEY})
+    known = client.post(
+        "/api/intentions/set_provider_key", json={"provider": "mistral", "key": KEY}
+    )
+
+    assert (unknown.status_code, known.status_code) == (404, 409)
+    assert not config.api_keys_path().exists()
+
+
+def test_a_refused_key_never_reaches_the_logs(app, caplog):
+    session, client = app
+    session.catalog_transport = Server({"message": f"invalid key {KEY}"}, status=401).transport
+    _write_keys({"provider:mistral": {"host": MISTRAL_HOST, "key": KEY}})
+
+    with caplog.at_level("DEBUG"):
+        client.post(
+            "/api/intentions/cloud_catalog_refresh", json={"provider": "mistral", "force": True}
+        )
+        client.get("/api/diagnostic")
+
+    _no_key_anywhere(caplog.text)

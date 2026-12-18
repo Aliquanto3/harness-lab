@@ -263,6 +263,9 @@ class DiagnosticSession:
         self._last_tests: dict[str, dict[str, object]] = {}
         # C5a: each provider's last list reading (its error, « clé refusée »), lost at exit.
         self._catalog_states: dict[str, CatalogState] = {}
+        # C5a: each provider's key generation, raised by `set_provider_key`: a reading begun
+        # with a former key never overwrites the state of the new key's reading.
+        self._key_generations: dict[str, int] = {}
         self._catalog_lock = threading.Lock()
         # C5a: the transport of the list readings, for tests only (`httpx.MockTransport`).
         self.catalog_transport: httpx.BaseTransport | None = None
@@ -1084,9 +1087,9 @@ class DiagnosticSession:
         variable of the text it ends in, or `render`ed."""
         if entry is None:
             return _m("cloud.undeclared", id=model_id)
-        if config.cloud_key(entry) is None:
+        if config.cloud_key(entry, self.cfg) is None:
             content = self._cloud_content()
-            if config.api_key_host_changed(entry):
+            if config.api_key_host_changed(entry, self.cfg):
                 return content.host_changed_text if content else _m("cloud.key_again")
             return fill(content.no_key_text, entry, content) if content else _m("cloud.no_key")
         return config.cloud_unavailable_fr(entry)
@@ -1133,7 +1136,7 @@ class DiagnosticSession:
                         if content
                         else entry.training
                     ),
-                    "key_set": config.cloud_key(entry) is not None,
+                    "key_set": config.cloud_key(entry, self.cfg) is not None,
                     # AD-20: where the key comes from, and the variable's name, never its value.
                     "key_source": config.cloud_key_source(entry),
                     "key_env": entry.key_env,
@@ -1257,6 +1260,8 @@ class DiagnosticSession:
         call, unless `force`), kept for its card. A key the list needs and none found: no
         call, the saved list with the reason. Raises `UnknownProvider`."""
         provider = self._provider(provider_id)
+        with self._catalog_lock:
+            generation = self._key_generations.get(provider.id, 0)
         key = config.provider_key(provider, self.cfg)
         if provider.key_required_for_catalog and key is None:
             cached = cached_catalog(provider)
@@ -1273,7 +1278,8 @@ class DiagnosticSession:
         else:
             state = refresh_catalog(provider, key, force=force, transport=self.catalog_transport)
         with self._catalog_lock:
-            self._catalog_states[provider.id] = state
+            if self._key_generations.get(provider.id, 0) == generation:
+                self._catalog_states[provider.id] = state
         return {"provider": self._card(provider)}
 
     def _remembered(self, provider: config.CloudProvider) -> tuple[str | None, str | None]:
@@ -1367,7 +1373,7 @@ class DiagnosticSession:
             "price_text": None if price is None else self._rendered(price),
             "price_unknown": entry.pricing is None,
             "disabled_text": None if reason is None else self._rendered(reason),
-            "key_set": config.cloud_key(entry) is not None,
+            "key_set": config.cloud_key(entry, self.cfg) is not None,
             "disclosure": disclosure(entry),
             "training_text": (
                 content.training_text.get(entry.training, entry.training)
@@ -1388,6 +1394,8 @@ class DiagnosticSession:
             raise Refused(self._t("cloud.key_empty"))
         key = SecretStr(key.get_secret_value().strip())
         effect = ApiKeySet(id=config.provider_key_slot(provider.id), host=provider.host, key=key)
+        with self._catalog_lock:  # a reading under way with the former key is now outdated
+            self._key_generations[provider.id] = self._key_generations.get(provider.id, 0) + 1
         try:
             apply_setting(effect)
         except OSError as exc:

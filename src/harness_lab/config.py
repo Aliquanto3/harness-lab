@@ -2090,14 +2090,16 @@ def _legacy_slots(
     ]
 
 
-def _file_key(entry: CloudModel) -> tuple[str, Literal["provider", "file"]] | None:
+def _file_key(
+    entry: CloudModel, cfg: Config | None = None
+) -> tuple[str, Literal["provider", "file"]] | None:
     keys = _api_keys()
     for slot, source in _key_slots(entry):
         key = _saved_key(keys, slot, entry.host)
         if key:
             return key, source
     if entry.provider_id:  # C5a: a key typed for a sibling model of the same provider and host
-        for slot in _legacy_slots(entry.provider_id, entry.host, keys, None):
+        for slot in _legacy_slots(entry.provider_id, entry.host, keys, cfg):
             key = _saved_key(keys, slot, entry.host)
             if key:
                 return key, "file"
@@ -2110,12 +2112,13 @@ def _env_key(entry: CloudModel) -> str | None:
     return os.environ.get(entry.key_env, "").strip() or None
 
 
-def cloud_key(entry: CloudModel) -> SecretStr | None:
+def cloud_key(entry: CloudModel, cfg: Config | None = None) -> SecretStr | None:
     """The only reader of a key (AD-20): `api_keys.json` for this host first (C1: the
     provider's slot, then the model's own; C5a: then the former slots of its provider's other
     declared models), else the variable `key_env` names (blank counts as absent); `None` when
-    none gives one."""
-    found = _file_key(entry)
+    none gives one. `cfg` (default: `load_config()`, read only when a sibling's key may
+    exist) gives the declared models."""
+    found = _file_key(entry, cfg)
     key = found[0] if found else _env_key(entry)
     return SecretStr(key) if key else None
 
@@ -2129,10 +2132,10 @@ def cloud_key_source(entry: CloudModel) -> Literal["provider", "file", "env"] | 
     return "env" if _env_key(entry) else None
 
 
-def api_key_host_changed(entry: CloudModel) -> bool:
+def api_key_host_changed(entry: CloudModel, cfg: Config | None = None) -> bool:
     """No usable saved key for this entry, but one was saved (in either slot, C1) for another
     host: it must be typed again."""
-    if _file_key(entry):
+    if _file_key(entry, cfg):
         return False
     keys = _api_keys()
     return any(

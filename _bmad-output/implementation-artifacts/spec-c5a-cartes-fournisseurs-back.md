@@ -121,3 +121,17 @@ key_set: true}` ; modèle cloud actif de ce fournisseur : `use_api_key` ; puis l
   `api_keys.json` contient une clé du même hôte hors emplacement fournisseur ; coût borné.
 - Logos : table `PROVIDER_LOGOS` en code (4 logos déjà sourcés) ; à déplacer en contenu si
   C5b ajoute des logos.
+
+## Revue
+
+### Passe 1 (2026-12-18, SHA revu 1baa664f, CI absente : branche non poussée, consigne de l'orchestrateur)
+
+Base à jour (main 18825305). Contrats JSON de « C5a livrée » inchangés.
+
+- Important · medium · second avis 2 · corrigé : une lecture de liste lancée avec l'ancienne clé (401) qui finit après `set_provider_key` écrasait l'état de la lecture faite avec la nouvelle clé (carte « refusée » avec une clé bonne). Jeton de génération par fournisseur (`_key_generations`, levé par `set_provider_key` sous `_catalog_lock`) : une lecture n'écrit son état que si la génération n'a pas bougé. Test `test_a_reading_with_the_former_key_never_overwrites_the_new_keys_state` (échoue sans le correctif).
+- Nit · low · second avis 3 · corrigé : `set_provider_key` vérifie le fournisseur avant la classe (b) (404 avant 409). Test `test_an_unknown_provider_is_404_even_while_the_session_is_busy`.
+- Nit · low · second avis 1 · corrigé : test de l'ordre clé d'un modèle frère > `key_env` (`test_a_siblings_former_key_comes_before_the_variable`).
+- Nit · low · second avis 5 · corrigé : `cloud_key`, `api_key_host_changed` (et `_file_key`) prennent un `cfg` facultatif ; le diagnostic passe `self.cfg` (plus de relecture de `harness-lab.toml`, ~3,4 ms, par modèle sans clé propre). Le chemin d'envoi garde `load_config()` (une lecture par envoi, seulement si une clé d'un frère peut exister).
+- Nit · low · second avis 4 · rejeté : `self.cfg` sert aux fournisseurs et modèles déclarés, `load_config()` au seul `cloud_last_models` (une lecture par requête), comme le veut la fiche (la photo `session.cfg` ne voit pas le dernier choix). Pas de divergence à corriger.
+- Nit · low · second avis (tests manquants) · corrigé : `test_a_refused_key_never_reaches_the_logs` (caplog DEBUG sur le chemin 401, la clé absente des logs).
+- Complexité : 0 constat (`_catalog_states` borné par le nombre de fournisseurs ; `cached_summary` mémorisé par mtime et taille).

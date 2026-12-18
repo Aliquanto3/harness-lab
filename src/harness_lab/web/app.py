@@ -1439,6 +1439,8 @@ def create_app(
     def set_provider_key(intention: SetProviderKeyIntention) -> dict[str, object]:
         """C5a, class (b): the key of a provider's card, saved with its host; the active cloud
         model, if it is of this provider, sends it at once. The answer never repeats it."""
+        if session.cfg.cloud_provider(intention.provider) is None:  # 404 before 409
+            raise _unknown_provider()
         _diagnostic_class_b()
         try:
             answer = session.set_provider_key(intention.provider, intention.key)
