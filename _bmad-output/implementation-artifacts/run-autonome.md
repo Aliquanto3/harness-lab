@@ -158,3 +158,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:39 · C3 · décision · tests ciblés après rebase : 6208 passés ; PR #194 ouverte · 21738735
 - 2026-12-18 21:41 · B4 · review · passe 1 : aucun Important, 2 low corrigés (Config.gpu_off, test non chargé), CA9 15/15 · af233d1b
 - 2026-12-18 21:41 · B4 · décision · PR #195 ouverte · af233d1b
+- 2026-12-18 21:44 · C5 · décision · spec relue avant le code : 15 ambiguïtés tranchées par l'orchestrateur, découpage C5a back / C5b front (C5b après les contrats JSON de C5a) · 6e801773
+- 2026-12-18 21:44 · C5a · dev · lancé (Opus, base C3) · 6e801773
