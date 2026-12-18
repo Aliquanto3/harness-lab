@@ -173,3 +173,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:57 · C5a · review · lancée (Opus) · 1baa664f
 - 2026-12-18 22:01 · C5a · review · passe 1 : 1 medium corrigé (course lecture de liste / nouvelle clé), 3 low corrigés, contrats inchangés · f239d9ae
 - 2026-12-18 22:01 · C5a · décision · PR #196 ouverte ; revue passe 2 lancée sur le correctif · f239d9ae
+- 2026-12-18 22:18 · C5a · review · passe 2 : rien d'Important, 1 low corrigé (compteur après écriture de la clé), 1 reporté (clé par modèle) · 8125013a
+- 2026-12-18 22:18 · C5a · CI · verte (8/8) · 8125013a
+- 2026-12-18 22:18 · C5a · fusion · #196 fusionnée (squash), le front actuel reste fonctionnel · 99e33568
