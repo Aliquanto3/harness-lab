@@ -134,3 +134,4 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:22 · C6 · second-avis · 1 medium (flux décrit mais pas encore branché avant C5), 4 low · 720ccf59
 - 2026-12-18 21:22 · C6 · décision · texte gardé au présent ; C6 fusionnée seulement avec ou après C5 · 720ccf59
 - 2026-12-18 21:22 · C6 · review · lancé (Sonnet, story courte) · 720ccf59
+- 2026-12-18 21:24 · C6 · review · 4 low corrigés, 1 rejeté (décision : fusion avec ou après C5) ; PR après C5 · df6f3e0a
