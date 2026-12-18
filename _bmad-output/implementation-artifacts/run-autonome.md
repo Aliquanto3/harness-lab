@@ -182,3 +182,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 22:27 · C5b · review · lancée (Opus) · 36315a97
 - 2026-12-18 22:32 · C5b · review · passe 1 : aucun Important, 3 low corrigés ; E2E cloud_catalog 45/0, diagnostic+model_catalog 79/0, themes+markdown+context_window 82/0 · 0526f028
 - 2026-12-18 22:32 · C5b · décision · PR #197 ouverte · 0526f028
+- 2026-12-18 22:49 · C5b · CI · verte (8/8) · 0526f028
+- 2026-12-18 22:49 · C5b · fusion · #197 fusionnée (squash) · d58cddb1
+- 2026-12-18 22:49 · C6 · décision · rebasée sur main après C5b ; 2 tests de guillemets en/de rouges (règle venue avec C5b), corrigés ; E2E security 22/0 ; PR #198 · adfc79d6
