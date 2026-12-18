@@ -9950,7 +9950,6 @@ def s_local_server(r: Run) -> None:
     )
     _unfold(llama_row)
     r.check("palier 2" not in page.inner_text("body"), "diagnostic : plus de « palier 2 »")
-
     # « Choisir » at the diagnostic: a hot switch from the cloud fake model, at the first
     # click (the page no longer rebuilds its rows while it replays the journal).
     seq = r.ev.mark()
@@ -9966,6 +9965,21 @@ def s_local_server(r: Run) -> None:
         llama_row.get_by_role("button", name="Choisir").count() == 0
         and "is-active" in (llama_row.get_attribute("class") or ""),
         "diagnostic : issue affichée, carte « Actif » à bordure épaisse, sans « Choisir »",
+    )
+    # B4: the fake Ollama's second model is in `/api/ps` with a `size_vram`: its card says so
+    # (the page reads `size_vram` only, whatever this machine's graphics card).
+    gpu_row = _card(r, "server:ollama/faux-ollama-gpu:latest")
+    expect(gpu_row).to_be_visible(timeout=20_000)
+    _unfold(gpu_row)
+    gpu_text = gpu_row.inner_text().replace("\u202f", " ").replace("\u00a0", " ")
+    r.check(
+        "≈ 2,0 Go, dont 1,7 Go en mémoire vidéo, déjà en mémoire" in gpu_text,
+        "diagnostic : la carte d'un modèle Ollama en mémoire dit « dont 1,7 Go en mémoire vidéo »",
+        gpu_text.replace("\n", " · "),
+    )
+    r.shot_element(
+        "01e-diagnostic-memoire-video",
+        '.model-card[data-values~="server:ollama/faux-ollama-gpu:latest"]',
     )
 
     r.goto_app()

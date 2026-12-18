@@ -34,6 +34,7 @@ REPO = Path(__file__).resolve().parents[2]
 TEMPLATE = (REPO / "tests" / "fixtures" / "qwen3_5_chat_template.jinja").read_text("utf-8")
 MODEL_FILE = "faux-llama-server.gguf"
 OLLAMA_MODEL = "faux-ollama:latest"
+OLLAMA_GPU_MODEL = "faux-ollama-gpu:latest"  # B4: in `/api/ps`, with a `size_vram`
 SPECIAL = {"<|im_start|>": 1001, "<|im_end|>": 1002, "<|endoftext|>": 1003}
 PIECES = {v: k.encode() for k, v in SPECIAL.items()}
 CHUNK_DELAY_S = 0.02
@@ -234,10 +235,13 @@ def create_app(flavor: str) -> Starlette:
         # Story 25: `details`, as a real Ollama, for the model table's publisher and size.
         details = {"family": "qwen3", "parameter_size": "0.6B"}
         model = {"name": OLLAMA_MODEL, "size": 1_000_000_000, "details": details}
-        return JSONResponse({"models": [model]})
+        # B4: a second model, whose GGUF `stack.py` writes, loaded with a part in video memory.
+        gpu = {"name": OLLAMA_GPU_MODEL, "size": 2_100_000_000, "details": details}
+        return JSONResponse({"models": [model, gpu]})
 
     async def ps(_: Request) -> JSONResponse:
-        return JSONResponse({"models": []})
+        loaded = {"name": OLLAMA_GPU_MODEL, "size": 2_100_000_000, "size_vram": 1_800_000_000}
+        return JSONResponse({"models": [loaded]})
 
     async def generate(request: Request) -> JSONResponse:
         await body_of(request)

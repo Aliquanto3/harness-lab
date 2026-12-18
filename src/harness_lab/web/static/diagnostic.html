@@ -811,10 +811,15 @@
       const size = c.served_bytes
         ? t("diagnostic.served.size", { size: gb.format(c.served_bytes / 1024 ** 3) })
         : t("diagnostic.served.unknown");
+      // B4: a model in memory that holds part of it in video memory (never with `gpu = "off"`).
+      const vram =
+        c.resident && c.vram_bytes > 0
+          ? t("diagnostic.served.vram", { size: gb.format(c.vram_bytes / 1024 ** 3) })
+          : "";
       const where = c.resident ? t("diagnostic.served.resident") : t("diagnostic.served.on_first_call");
       // Lot E (E1): llama-server's context cache, when its GGUF could not be read here.
       const cache = c.engine === "llama_server" && c.context_counted === false ? t("diagnostic.served.no_cache") : "";
-      return t("diagnostic.served.memory", { size, cache, where });
+      return t("diagnostic.served.memory", { size, vram, cache, where });
     }
 
     // A source's messages, in full: its last load's failure, why it cannot be used, its

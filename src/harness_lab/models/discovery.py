@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from harness_lab import config
 from harness_lab.messages import Message
@@ -40,9 +40,15 @@ class ModelCandidate(BaseModel):
     provider: str | None = None
     served_bytes: int | None = None
     # B3 (F3): the part of `served_bytes` an Ollama model in memory holds in video memory
-    # (`size_vram` of `/api/ps`), 0 otherwise; kept out of the payload until the model's card
-    # shows it (B4).
+    # (`size_vram` of `/api/ps`), 0 otherwise (and with `[memory] gpu = "off"`); the payload
+    # carries it as `vram_bytes` (B4), which the model's card shows.
     served_vram_bytes: int = Field(default=0, exclude=True)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def vram_bytes(self) -> int:
+        return max(self.served_vram_bytes, 0)
+
     # Already in memory when listed (llama-server; an Ollama model in `/api/ps`): counted,
     # never refused by the budget, and never unloaded by HarnessLab (AD-8).
     resident: bool | None = None
@@ -239,7 +245,7 @@ def _server_candidates(
         # Story 24: an Ollama model not loaded yet counts its KV at the window, as `_cost`.
         ram, vram = servers.served_split(model, candidate.gguf_path, cfg.context_window)
         candidate.served_bytes = None if ram is None else ram + vram
-        candidate.served_vram_bytes = vram
+        candidate.served_vram_bytes = 0 if cfg.gpu_off else vram
         candidate.resident = model.resident
         candidates.append(candidate)
     return candidates

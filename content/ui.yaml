@@ -1916,7 +1916,8 @@ diagnostic:
     resident: "déjà en mémoire"
     on_first_call: "chargé par le serveur au premier appel"
     no_cache: ", sans son cache de contexte (fichier du modèle illisible depuis HarnessLab)"
-    memory: "Mémoire du modèle servi : {size}{cache}, {where} (processus distinct de HarnessLab)"
+    vram: ", dont {size} Go en mémoire vidéo"
+    memory: "Mémoire du modèle servi : {size}{vram}{cache}, {where} (processus distinct de HarnessLab)"
     unusable: "Modèle inutilisable."
   no_cloud: "Aucun modèle cloud déclaré (voir harness-lab.toml)."
   key:

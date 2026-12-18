@@ -201,6 +201,20 @@ def settings(fake_port: int, data_dir: Path, llama_port: int = 0, ollama_port: i
     return values
 
 
+def _write_ollama_blob(root: Path) -> None:
+    """B4: the GGUF of the fake Ollama's second model (`faux-ollama-gpu`, in `/api/ps` with a
+    `size_vram`), so that its card is usable and shows its part in video memory. The first
+    model (`faux-ollama`) keeps no file on this disk. Independent of the machine's GPU: the
+    page shows `size_vram`, whatever the detection says."""
+    manifest = root / "manifests" / "registry.ollama.ai" / "library" / "faux-ollama-gpu" / "latest"
+    blob = root / "blobs" / "sha256-e2egpu"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    blob.parent.mkdir(parents=True, exist_ok=True)
+    blob.write_bytes(b"GGUF" + b"\0" * 60)
+    layer = {"mediaType": "application/vnd.ollama.image.model", "digest": "sha256:e2egpu"}
+    manifest.write_text(json.dumps({"layers": [layer]}), encoding="utf-8")
+
+
 def wait_http(url: str, timeout_s: float = 60.0) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
@@ -336,6 +350,7 @@ def running_stack(
             ),
             encoding="utf-8",
         )
+        _write_ollama_blob(data_dir / "ollama")
         stack = Stack(
             app_url=f"http://127.0.0.1:{app_port}",
             fake_url=f"http://127.0.0.1:{fake_port}",

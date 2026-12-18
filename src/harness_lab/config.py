@@ -1415,12 +1415,17 @@ class Config:
         )
         budget = compute_memory_budget(mode, cap_mb, ratio, total_ratio)
         # B2: `[memory] gpu`: "auto" (default, an unknown value too) or "off" (nothing is called).
-        raw_gpu = self.get("memory", "gpu", default="auto")
-        if isinstance(raw_gpu, str) and raw_gpu.strip().lower() == "off":
+        if self.gpu_off:
             return dataclasses.replace(budget, gpu_mode="off")
         from harness_lab.models import gpu
 
         return dataclasses.replace(budget, gpus=tuple(gpu.detect_gpus()))
+
+    @property
+    def gpu_off(self) -> bool:
+        """B2, B4: `[memory] gpu = "off"` (any other value, or none, is "auto")."""
+        raw_gpu = self.get("memory", "gpu", default="auto")
+        return isinstance(raw_gpu, str) and raw_gpu.strip().lower() == "off"
 
     @property
     def memory_budget_bytes(self) -> int:
