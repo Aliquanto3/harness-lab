@@ -90,3 +90,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:41 · B1 · fusion · #187 fusionnée (squash) · bb81d2e1
 - 2026-12-18 20:45 · C1 · second-avis · 5 low, rien de medium (fuite de clé, ordre, verrou, AD-15 vérifiés) · 0825e991
 - 2026-12-18 20:45 · C1 · review · lancé (Opus), après rebase sur main bb81d2e1 · 0825e991
+- 2026-12-18 20:49 · C4 · dev · premier jet : vue compacte et bascule OK, mais CA9 non tenu (1 carte visible sur 14 à 1 600 × 900) · af974946
+- 2026-12-18 20:49 · C4 · décision · en vue compacte, « Contrôles » replié même avec avertissement (compte dans le résumé), chemin GGUF dans un bloc repliable, filtres sur une ligne ; vue détaillée inchangée ; reprise du dev · af974946
