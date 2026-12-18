@@ -67,3 +67,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:26 · D1 · PR · #186 ouverte · 14ce9a78
 - 2026-12-18 20:27 · B1 · second-avis · 1 medium (texte « budget_mb » quand RAM dispo nulle), 2 tests manquants, 1 low · 5ad92dd0
 - 2026-12-18 20:27 · B1 · review · lancé (Opus) · 5ad92dd0
+- 2026-12-18 20:32 · B1 · review · 1 medium et 2 tests corrigés, note de version ajoutée · 1d67a661
+- 2026-12-18 20:32 · B1 · PR · #187 ouverte · 1d67a661
