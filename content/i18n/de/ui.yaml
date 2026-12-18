@@ -49,6 +49,9 @@ common:
     line:
       one: "{count} Zeile"
       other: "{count} Zeilen"
+    model:
+      one: "{count} Modell"
+      other: "{count} Modelle"
     node:
       one: "{count} Knoten"
       other: "{count} Knoten"

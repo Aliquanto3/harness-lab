@@ -6197,6 +6197,8 @@ function eventSummary(group) {
     }
     case "language_changed":
       return LANGUAGE_NAMES[p.language] ?? p.language;
+    case "cloud_catalog_updated": // C2: the provider, its count of text models or why not read
+      return [p.provider_name ?? p.provider_id, p.error_text ?? plural(p.count, "model")].join(" · ");
     case "turn_started":
       return quote(p.message);
     case "turn_ended":

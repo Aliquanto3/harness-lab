@@ -18375,16 +18375,22 @@ def s_security_page(r: Run) -> None:
                 len(body_text) > 0, f"Sécurité : le dépli « {label} » n'est pas vide", body_text
             )
 
-        # C6 (T9): « Où vont mes données » lists the model-list flow of each enabled provider.
+        # C6 (T9): « Où vont mes données » lists the model-list flow of each enabled provider:
+        # the six of harness-lab.toml and, D3, the stack's two fake ones (C5b), the public relay
+        # without key, as OpenRouter.
+        from stack import CATALOG_PROVIDER, ROUTER_PROVIDER
+
         flows_row = page.locator("#sec-controls .sec-row", has_text="Où vont mes données")
         flows_text = flows_row.locator(".disclosure-row-body").inner_text()
         r.check(
-            flows_text.count("Liste des modèles") == 6
+            flows_text.count("Liste des modèles") == 8
             and "openrouter.ai" in flows_text
             and "api.openai.com" in flows_text
-            and flows_text.count("Sans clé ni donnée de l'utilisateur") == 1,
-            "Sécurité : « Où vont mes données » montre 6 flux « Liste des modèles », "
-            "OpenRouter sans clé ni donnée",
+            and CATALOG_PROVIDER in flows_text
+            and ROUTER_PROVIDER in flows_text
+            and flows_text.count("Sans clé ni donnée de l'utilisateur") == 2,
+            "Sécurité : « Où vont mes données » montre 8 flux « Liste des modèles » (6 réels, "
+            "2 factices), OpenRouter et le relais public sans clé ni donnée",
             flows_text,
         )
 

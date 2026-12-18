@@ -432,6 +432,7 @@ def test_refresh_emits_the_event_without_the_list():
     [event] = [e for e in get_journal().events_since(mark) if e.kind == "cloud_catalog_updated"]
     assert event.payload == {
         "provider_id": "groq",
+        "provider_name": _provider("groq").provider,
         "fetched_at": NOW.isoformat(),
         "count": 2,
         "error_text": None,
