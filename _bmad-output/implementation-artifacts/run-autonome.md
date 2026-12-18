@@ -19,7 +19,7 @@ Au plus 3 stories en développement à la fois
 
 | Vague | Stories en parallèle | Après |
 |-------|----------------------|-------|
-| V0 | D1 · B1 · C1 ★ | — |
+| V0 | D1 · B1 · C1 ★ · D2 | — |
 | V1 | B2 · C2 · C4 | B2 ← B1 ; C2 ← C1 ; C4 ← D1 |
 | V2 | B3 ★ · C3 | B3 ← B2 ; C3 ← C2 |
 | V3 | B4 · C6 | B4 ← B3, C4 ; C6 ← C2 |
@@ -27,6 +27,7 @@ Au plus 3 stories en développement à la fois
 
 | Story | Objet | Fichiers principaux |
 |-------|-------|---------------------|
+| D2 | Barre commune trop large à 1280 px en projection (E2E `gemini_shape`), découvert par D1 | CSS/JS de la barre commune |
 | D1 | E2E `diagnostic` : « Test réussi » absent sur le faux modèle cloud (échoue sur `main` depuis 440b4592) | `tools/e2e/run_e2e.py`, faux fournisseur |
 | B1 | T1 plafond proportionnel (25 % de la RAM totale, 4 096 Mo minimum) | `config.py`, textes, `tests/test_memory_budget.py` |
 | B2 | T2 détection GPU et ligne `mémoire` du diagnostic | `models/gpu.py`, `session/diagnostic.py`, `config.py` (`MemoryBudget.gpus`) |
@@ -54,3 +55,10 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:17 · C1 · décision · relecture de la spec lancée (second-avis) avant le code · 02edf7cc
 - 2026-12-18 20:20 · C1 · décision · spec relue : 15 constats (3 high), règles ajoutées en « Fiche C1 » de la spec ; points C2 (error_text masqué) et C3 (appelants de cloud_model, selected_model {provider, model}, slug injectif, sampling non hérité du catalogue) gardés pour ces stories · c2793d30
 - 2026-12-18 20:20 · C1 · dev · lancé (Opus) · c2793d30
+- 2026-12-18 20:26 · D1 · dev · fini : déclencheur du faux fournisseur périmé depuis le renommage HarnessLab (tools/e2e/fake_openai.py), diagnostic 2× vert · 786fb4e3
+- 2026-12-18 20:26 · D1 · second-avis · lancé · 786fb4e3
+- 2026-12-18 20:26 · B1 · dev · fini : plafond 25 % RAM totale, budget_mb = 4096 du gabarit mis en commentaire · 5ad92dd0
+- 2026-12-18 20:26 · B1 · second-avis · lancé · 5ad92dd0
+- 2026-12-18 20:26 · D2 · décision · nouvelle story : barre commune 1312 px pour 1262 à 1280 px (gemini_shape), défaut masqué par D1 · 02edf7cc
+- 2026-12-18 20:26 · D2 · dev · lancé · 02edf7cc
+- 2026-12-18 20:26 · B2 · dev · lancé, empilée sur B1 · 5ad92dd0
