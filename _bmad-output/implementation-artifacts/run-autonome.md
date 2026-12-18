@@ -120,3 +120,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:10 · D2 · fusion · #189 fusionnée (squash) · cab775a5
 - 2026-12-18 21:10 · C1 · CI · rouge : 1 job Ubuntu, téléchargement de llama-cpp-python refusé (réseau GitHub) ; PR en conflit après B2 · accd7519
 - 2026-12-18 21:10 · C1 · décision · rebasée sur main (conflit d'import résolu), 5 873 tests ciblés verts, CI relancée · dccd70a0
+- 2026-12-18 21:10 · B3 · second-avis · 6 low, aucun medium ; F4 prouvé sur switch_model, aucun relâchement hors F4 · b71b00d9
+- 2026-12-18 21:10 · B3 · review · lancé (Opus) · b71b00d9
