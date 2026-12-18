@@ -1526,6 +1526,20 @@ def current_language() -> str:
         return DEFAULT_LANGUAGE
 
 
+# Densité de la page Modèles (F12): « compact » par défaut, « detailed » la présentation d'avant.
+MODELS_VIEWS: tuple[str, ...] = ("compact", "detailed")
+DEFAULT_MODELS_VIEW = "compact"
+
+
+def current_models_view() -> str:
+    """The `models_view` `settings.json` holds (`compact` when absent, unknown or unreadable)."""
+    try:
+        value = read_settings().get("models_view")
+    except OSError:
+        return DEFAULT_MODELS_VIEW
+    return value if isinstance(value, str) and value in MODELS_VIEWS else DEFAULT_MODELS_VIEW
+
+
 def localized_path(root: Path, rel: str | PurePosixPath, lang: str | None = None) -> Path:
     """`root/i18n/{lang}/{rel}` when that translation exists, else `root/{rel}` (French).
     `lang=None` reads the setting. The only resolution rule; `content_file` applies it."""

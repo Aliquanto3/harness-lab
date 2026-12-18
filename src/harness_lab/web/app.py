@@ -109,6 +109,13 @@ class LanguageIntention(BaseModel):
     language: Literal["fr", "en", "de"]
 
 
+class SettingsIntention(BaseModel):
+    """Display settings of the Models page (F12): `models_view`, one of `config.MODELS_VIEWS`;
+    any other value is refused (422)."""
+
+    models_view: Literal["compact", "detailed"]
+
+
 class BrickIntention(BaseModel):
     brick: str
     wanted: bool
@@ -1212,6 +1219,7 @@ def create_app(
                 "searching": result is None,
                 "progress": _search_progress() if result is None else None,
                 "seq": tip,
+                "models_view": config.current_models_view(),
             }
         )
         lap("shown")
@@ -1675,6 +1683,18 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
         return {"language": intention.language}
+
+    @app.post("/api/intentions/settings")
+    def settings(intention: SettingsIntention) -> dict[str, str]:
+        """Class (a), F12: remembers the Models page's view in `settings.json` (500 when the
+        file cannot be written)."""
+        try:
+            config.save_setting("models_view", intention.models_view)
+        except OSError as exc:
+            raise HTTPException(
+                status_code=500, detail=t("web.settings_not_saved", cause=exc.strerror or exc)
+            ) from None
+        return {"models_view": intention.models_view}
 
     @app.post("/api/intentions/memory")
     def memory(intention: MemoryIntention) -> dict[str, bool]:

@@ -494,6 +494,105 @@ def _key_applied_at_once(r: Run) -> None:
     )
 
 
+def _density_shown(r: Run) -> None:
+    """F12 (CA9): at 1600 x 900, the compact view shows at least 16 cards without scrolling
+    (all of them when the stack lists fewer than 16: then the first row on one line, 4 columns
+    at least); « Vue détaillée » gives back the current cards and the choice holds after a
+    reload; the screenshots of both views."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    page.goto(f"{r.stack.app_url}/diagnostic")
+    expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+    r.poll(lambda: "en cours" not in page.inner_text("#checks-summary"), 15)
+    time.sleep(0.5)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    measure = """() => {
+      const cards = [...document.querySelectorAll('.model-card')];
+      const boxes = cards.map((c) => c.getBoundingClientRect());
+      const top = Math.min(...boxes.map((b) => b.top));
+      return {
+        total: cards.length,
+        visible: boxes.filter((b) => b.top >= 0 && b.bottom <= innerHeight).length,
+        columns: getComputedStyle(document.querySelector('.model-grid')).gridTemplateColumns.split(' ').length,
+        biggest: Math.max(...[...document.querySelectorAll('.model-grid')].map((g) => {
+          const row = [...g.querySelectorAll(':scope > .model-card')].map((c) => c.getBoundingClientRect());
+          return row.filter((b) => b.top < row[0].top + 4).length;
+        })),
+        maxHeight: Math.max(...boxes.map((b) => b.height)),
+        compact: document.querySelectorAll('.model-groups.is-compact').length,
+        groups: document.querySelectorAll('details.publisher-group[open]').length,
+        sources: [...document.querySelectorAll('.model-card .sources-chip')].filter((e) => e.offsetParent).length,
+        top,
+      };
+    }"""
+    m = page.evaluate(measure)
+    if m["total"] >= 16:
+        ok = m["visible"] >= 16
+    else:
+        ok = m["columns"] >= 4 and m["biggest"] >= min(m["total"], 4)
+    r.check(
+        ok
+        and m["compact"] == 2
+        and m["groups"] >= 1
+        and m["sources"] == 0
+        and m["maxHeight"] <= 90,
+        "CA9 : vue compacte par défaut à 1600 x 900, cartes basses sur deux lignes, sans ligne des "
+        + (
+            "sources, 16 cartes visibles sans défilement"
+            if m["total"] >= 16
+            else "sources ; la pile n'a que %d cartes (%d visibles sans défilement) : 4 colonnes au "
+            "moins, 4 cartes d'un groupe sur une même ligne" % (m["total"], m["visible"])
+        ),
+        str(m),
+    )
+    r.shot("01c-diagnostic-vue-compacte")
+    # A group folds with its summary, by the keyboard too; it unfolds back.
+    summary = page.locator("details.publisher-group > summary").first
+    summary.focus()
+    page.keyboard.press("Enter")
+    r.check(
+        page.locator("details.publisher-group").first.get_attribute("open") is None,
+        "groupe d'éditeurs ou de fournisseurs : Entrée sur l'en-tête le replie",
+    )
+    page.keyboard.press("Enter")
+    r.check(
+        page.locator("details.publisher-group").first.get_attribute("open") is not None,
+        "groupe replié : Entrée le rouvre",
+    )
+    page.locator("#models-view-toggle").click()
+    expect(page.locator("#models-view-toggle")).to_have_text("Vue compacte")
+    detailed = page.evaluate(
+        """() => ({
+          compact: document.querySelectorAll('.model-groups.is-compact').length,
+          headings: document.querySelectorAll('section.publisher-group > h3.publisher-group-header').length,
+          details: document.querySelectorAll('details.publisher-group').length,
+          minHeight: Math.min(...[...document.querySelectorAll('.model-card-head')].map((h) => h.getBoundingClientRect().height)),
+        })"""
+    )
+    r.check(
+        detailed["compact"] == 0
+        and detailed["headings"] >= 1
+        and detailed["details"] == 0
+        and detailed["minHeight"] >= 140,
+        "« Vue détaillée » : la présentation d'avant (cartes hautes, groupes en section)",
+        str(detailed),
+    )
+    r.shot("01d-diagnostic-vue-detaillee")
+    page.reload()
+    expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+    expect(page.locator("#models-view-toggle")).to_have_text("Vue compacte")
+    r.check(
+        page.locator(".model-groups.is-compact").count() == 0
+        and r.api("GET", "/api/diagnostic").json()["models_view"] == "detailed",
+        "le choix « vue détaillée » tient après rechargement (settings.json)",
+    )
+    page.locator("#models-view-toggle").click()
+    expect(page.locator("#models-view-toggle")).to_have_text("Vue détaillée")
+    page.reload()
+    expect(page.locator(".model-groups.is-compact").first).to_be_attached(timeout=20_000)
+    r.check(True, "retour à « Vue compacte » : le choix tient aussi après rechargement")
+
+
 def _diagnostic_cards(r: Run) -> None:
     """Lot 3 of 2026-10-04: the checks folded once green, opened at a warning; the columns at
     1280 and 1440 px (and 2 when zoomed, 1 under 640 px); one card unfolded at a time, Échap
@@ -511,22 +610,43 @@ def _diagnostic_cards(r: Run) -> None:
         "contrôles : résumé dans le panneau, ouvert d'office à un avertissement",
         f"{summary} · {states}",
     )
-    columns = []
-    for width, zoom in ((1280, 1), (1440, 1), (1280, 1.6), (600, 1)):
-        page.set_viewport_size({"width": round(width / zoom), "height": 900})
-        time.sleep(0.3)
-        columns.append(
-            page.eval_on_selector(
-                "#cloud-models .model-grid",
-                "g => getComputedStyle(g).gridTemplateColumns.split(' ').length",
+    # F12: the compact view is the default; « Vue détaillée » gives back the 310 px grid.
+    toggle = page.locator("#models-view-toggle")
+    expect(toggle).to_have_text("Vue détaillée")
+
+    def grid_columns() -> list[int]:
+        found = []
+        for width, zoom in ((1280, 1), (1440, 1), (1280, 1.6), (600, 1)):
+            page.set_viewport_size({"width": round(width / zoom), "height": 900})
+            time.sleep(0.3)
+            found.append(
+                page.eval_on_selector(
+                    "#cloud-models .model-grid",
+                    "g => getComputedStyle(g).gridTemplateColumns.split(' ').length",
+                )
             )
-        )
-    page.set_viewport_size({"width": 1600, "height": 1000})
+        return found
+
+    compact = grid_columns()
+    r.check(
+        compact[0] in (3, 4) and compact[1] >= 4 and compact[2] >= 2 and compact[3] >= 1,
+        "grille compacte (minmax 260 px) : 3 ou 4 colonnes à 1280 px, 4 au moins à 1440 px, "
+        "2 au moins en projection agrandie",
+        str(compact),
+    )
+    _density_shown(r)
+    toggle.click()
+    expect(toggle).to_have_text("Vue compacte")
+    columns = grid_columns()
     r.check(
         columns[0] == 3 and columns[1] in (4, 5) and columns[2] == 2 and columns[3] == 1,
-        "grille : 3 colonnes à 1280 px, 4 ou 5 à 1440 px, 2 en projection agrandie, 1 sous 640 px",
+        "vue détaillée : 3 colonnes à 1280 px, 4 ou 5 à 1440 px, 2 en projection agrandie, "
+        "1 sous 640 px",
         str(columns),
     )
+    toggle.click()
+    expect(toggle).to_have_text("Vue détaillée")
+    page.set_viewport_size({"width": 1600, "height": 1000})
     heads = page.locator("#cloud-models .model-card-head")
     first, second = heads.nth(0), heads.nth(1)
     first.click()

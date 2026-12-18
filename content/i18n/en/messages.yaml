@@ -1941,6 +1941,7 @@ web:
   origin_refused: Origin refused.
   json_expected: JSON expected.
   model_ref_missing: "Invalid intention: give the chosen model (ref) or the path (path)."
+  settings_not_saved: "Setting not saved: {cause}."
   audit_unreadable: "The audit log ({path}) is unreadable: {cause}"
   cloud_test:
     label: "{model} at {provider}"

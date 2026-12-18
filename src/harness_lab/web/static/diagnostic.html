@@ -231,8 +231,10 @@
         </select>
       </label>
       <button type="button" id="filters-reset" class="button-secondary" data-i18n="models.filters.reset">Réinitialiser les filtres</button>
+      <button type="button" id="models-view-toggle" class="button-secondary" aria-pressed="false" data-i18n="models.view.to_detailed">Vue détaillée</button>
       <p id="models-status" class="models-count" role="status" aria-live="polite"></p>
     </div>
+    <p id="models-view-error" class="models-error" role="alert" hidden></p>
 
     <section class="models-zone" aria-labelledby="candidates-title">
       <h2 id="candidates-title" data-i18n="diagnostic.candidates_title">💻 Modèles locaux détectés</h2>
@@ -310,6 +312,10 @@
       sort: $("filter-sort"),
     };
     let hostingFilter = "";
+    let viewChosen = false; // the user pressed the view button: their choice holds over a reload of the answer
+    // F12: « compact » (default) or « detailed », remembered in settings.json by the session.
+    let modelsView = "compact";
+    const closedGroups = new Set(); // the groups the user folded (compact view): their choice holds
 
     // ---------- what /api/diagnostic said ----------
     let body = null; // the last answer
@@ -728,6 +734,7 @@
       head.setAttribute("aria-expanded", String(open));
       if (open) head.setAttribute("aria-controls", detailId(card.id));
       head.setAttribute("aria-label", cardName(v));
+      if (modelsView === "compact") head.title = card.name; // the name may be cut on one line
       const title = node("span", "model-card-title");
       title.append(node("span", "model-card-name", card.name), node("span", "model-card-origin", card.origin_text));
       const size = node("span", "model-card-size");
@@ -987,16 +994,54 @@
       return region;
     }
 
+    // Compact view (F12): a `<details open>` the user can fold, its summary on one line with the
+    // count; detailed view: the section and heading as before.
     function groupNode(group, shown) {
-      const element = node("section", "publisher-group");
-      element.dataset.key = `${group.hosting}:${group.publisher_id}`;
-      const header = node("h3", "publisher-group-header");
+      const key = `${group.hosting}:${group.publisher_id}`;
+      const compact = modelsView === "compact";
+      const element = node(compact ? "details" : "section", "publisher-group");
+      element.dataset.key = key;
+      const header = node(compact ? "summary" : "h3", "publisher-group-header");
       const logo = logoNode(group, "", "model-logo is-small");
       header.append(logo, node("span", "publisher-group-name", group.publisher_text), node("span", "publisher-group-count", t("diagnostic.card.publisher_count", { count: shown.length })));
       const grid = node("div", "model-grid");
       grid.append(...shown.map(cardNode));
+      if (compact) {
+        // The group on screen, if any, is the truth until its (asynchronous) `toggle`.
+        const current = [...document.querySelectorAll("details.publisher-group")].find((d) => d.dataset.key === key);
+        element.open = current ? current.open : !closedGroups.has(key);
+      }
       element.append(header, grid);
       return element;
+    }
+
+    // F12: the view's class on both zones, the button's label and state.
+    function applyView() {
+      const compact = modelsView === "compact";
+      for (const el of [localEl, cloudEl]) el.classList.toggle("is-compact", compact);
+      document.querySelector("main").classList.toggle("is-compact-view", compact);
+      const button = $("models-view-toggle");
+      const key = compact ? "models.view.to_detailed" : "models.view.to_compact";
+      button.textContent = t(key);
+      button.title = t(`${key}_title`);
+      button.setAttribute("aria-pressed", String(!compact));
+    }
+
+    async function setView(view) {
+      const error = $("models-view-error");
+      error.hidden = true;
+      viewChosen = true;
+      modelsView = view;
+      applyView();
+      paint();
+      try {
+        const { ok, body: answer } = await post("/api/intentions/settings", { models_view: view });
+        if (!ok) throw new Error(answer.detail || "");
+      } catch (cause) {
+        // Not remembered: the view stays for this page, the user is told.
+        error.textContent = t("models.view.not_saved", { cause: cause.message || String(cause) });
+        error.hidden = false;
+      }
     }
 
     // The publishers of the cards served, in the catalogue's order (groups come by publisher).
@@ -1084,6 +1129,7 @@
     // The cards, the zones and the counter; a card, a typed key and the focus survive it.
     function paint() {
       if (!body) return;
+      applyView();
       const error = $("publishers-error");
       const errorText = body.models?.publishers_error_text ?? "";
       error.hidden = !errorText;
@@ -1378,6 +1424,7 @@
       const answer = await response.json();
       if (historyUpTo === null) historyUpTo = answer.seq ?? 0;
       body = answer;
+      if (!viewChosen) modelsView = answer.models_view === "detailed" ? "detailed" : "compact";
       selectedModel = answer.selected;
       loadedModel = answer.loaded;
       cloud = answer.cloud || cloud;
@@ -1459,6 +1506,15 @@
     localEl.addEventListener("toggle", (event) => {
       if (event.target.classList?.contains("unusable-models")) unusableOpen = event.target.open;
     }, true);
+    for (const el of [localEl, cloudEl]) {
+      el.addEventListener("toggle", (event) => {
+        const target = event.target;
+        if (!target.classList?.contains("publisher-group") || target.nodeName !== "DETAILS") return;
+        if (target.open) closedGroups.delete(target.dataset.key);
+        else closedGroups.add(target.dataset.key);
+      }, true);
+    }
+    $("models-view-toggle").addEventListener("click", () => setView(modelsView === "compact" ? "detailed" : "compact"));
     for (const button of $("filter-hosting").querySelectorAll("button")) {
       button.addEventListener("click", () => setHosting(button.dataset.value));
     }
