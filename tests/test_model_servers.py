@@ -2141,6 +2141,14 @@ def test_discovery_keeps_the_video_memory_part_apart(fake, monkeypatch, tmp_path
     assert ollama_off.model_dump()["vram_bytes"] == 0  # gpu = "off": no video memory part
     assert ollama_off.served_bytes == int(5.4 * GB)
 
+    fake.ps_size = None  # B4: a model not loaded yet has no part in video memory
+    unloaded = discovery._server_candidates(
+        config.load_config(), transport=httpx.MockTransport(fake)
+    )
+    ollama_unloaded = {c.engine: c for c in unloaded}["ollama"]
+    assert not ollama_unloaded.resident
+    assert ollama_unloaded.model_dump()["vram_bytes"] == 0
+
 
 def _resident_ollama(tmp_path) -> discovery.ModelCandidate:
     candidate = _candidate("ollama", str(tmp_path / "blob"), resident=True)

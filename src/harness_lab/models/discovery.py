@@ -245,8 +245,7 @@ def _server_candidates(
         # Story 24: an Ollama model not loaded yet counts its KV at the window, as `_cost`.
         ram, vram = servers.served_split(model, candidate.gguf_path, cfg.context_window)
         candidate.served_bytes = None if ram is None else ram + vram
-        gpu_off = str(cfg.get("memory", "gpu", default="auto")).strip().lower() == "off"
-        candidate.served_vram_bytes = 0 if gpu_off else vram
+        candidate.served_vram_bytes = 0 if cfg.gpu_off else vram
         candidate.resident = model.resident
         candidates.append(candidate)
     return candidates

@@ -394,3 +394,15 @@ embeddings, `gpu = "off"` et carte illisible gardent la règle RAM (lecture du c
 - `ModelCandidate.vram_bytes` (champ calculé du payload, = `served_vram_bytes`, 0 avec `[memory] gpu = "off"`) ; `diagnostic.html` (`servedMemory`) ajoute « , dont X Go en mémoire vidéo » (clé `diagnostic.served.vram`, fr/en/de) pour un modèle servi en mémoire, en vue détaillée et dans la carte dépliée de la vue compacte.
 - E2E : second modèle du faux Ollama (`faux-ollama-gpu`, GGUF écrit par `stack.py`, `size_vram` dans `/api/ps`), vérifié dans `local_server`, capture `01e-diagnostic-memoire-video`. L'affichage ne dépend que de `size_vram`, pas de la carte du poste.
 - Report : les captures 01b/01c/01d/43/44 changent avec ce nouveau modèle de la pile E2E ; à régénérer au prochain passage de recette.
+
+### Revue B4
+
+#### Passe 1 (2026-12-18, SHA revu f0791229, CI absente : branche non poussée, tests ciblés et E2E `diagnostic` sur le poste)
+
+Rebasée sur `origin/main` (C2 e09d462e) sans conflit.
+
+- Nit · low · second avis 1 (`_density_shown`, 15 cartes à 1600 × 900) · rejeté · non avéré : E2E `diagnostic` rejoué après rebase, CA9 « 15 cartes visibles sur 15 », 22/22.
+- Nit · low · second avis 2 (`/api/ps` du faux Ollama annonce `faux-ollama-gpu` résident pour toute la pile) · rejeté · voulu par la story ; `model_switch` et `local_server` rejoués par le dev (159/159).
+- Nit · low · second avis 3 (deux lectures de `[memory] gpu`) · corrigé · propriété `Config.gpu_off`, utilisée par `memory_budget` et `discovery._server_candidates`.
+- Nit · low · second avis 4 (pas de test « modèle non chargé → `vram_bytes` 0 ») · corrigé · ajouté à `test_discovery_keeps_the_video_memory_part_apart`.
+- Constat propre : aucun défaut Important. Complexité : 0 constat. Captures 01/01b/01c/01d bougent au run E2E (nouveau modèle), non commitées (report déjà noté).
