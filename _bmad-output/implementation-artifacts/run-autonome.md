@@ -110,3 +110,7 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:59 · C4 · second-avis · lancé · 546a8fac
 - 2026-12-18 21:02 · C4 · second-avis · 3 medium (save_setting non atomique, libellé de bascule contradictoire au lecteur d'écran, échec bloquant non testé en E2E), 7 low · 546a8fac
 - 2026-12-18 21:02 · C4 · review · lancé (Opus), rebase sur main 6d31f542 d'abord · 546a8fac
+- 2026-12-18 21:05 · D2 · CI · rouge : 2 jobs Ubuntu en échec au checkout (réseau GitHub), relancés · dd093144
+- 2026-12-18 21:05 · C2 · review · 3 Important corrigés (modèles retirés, non-Responses chez OpenAI, exception inattendue), 3 low · 55761892
+- 2026-12-18 21:05 · C2 · PR · #191 ouverte, empilée sur #190 · 55761892
+- 2026-12-18 21:05 · C3 · dev · lancé (Opus), empilée sur C2 · 55761892

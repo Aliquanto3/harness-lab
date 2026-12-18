@@ -70,7 +70,7 @@ development_status:
   b4-fiche-modele-memoire-video: ready-for-dev
   c1-configuration-fournisseurs: review
   c2-catalogue-des-modeles: review
-  c3-du-catalogue-au-modele: ready-for-dev
+  c3-du-catalogue-au-modele: in-progress
   c4-densite-page-modeles: review
   c5-interface-fournisseurs: ready-for-dev
   c6-page-securite-flux-catalogue: ready-for-dev
