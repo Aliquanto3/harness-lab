@@ -2131,6 +2131,7 @@ security:
       injection: "Garde-fou : repère les consignes cachées dans un message."
       hooks: "Du code du harnais qui s'exécute à un moment précis, sans le modèle."
       network_whitelist: "Les seuls sites que l'application peut joindre."
+      data_flows: "Ce qui sort du poste, vers quel hôte, avec quoi."
       github: "Le jeton qui permet les outils GitHub, à droits limités."
     allow_count:
       one: "{count} autorisé"
@@ -2162,6 +2163,22 @@ security:
     github_expires: "expire dans {time}"
     github_scope_label: "Droits"
     github_server_label: "Serveur"
+  # C6 (T9) : le flux « liste des modèles », ligne des contrôles actifs.
+  flows:
+    title: "Où vont mes données"
+    count:
+      one: "{count} flux"
+      other: "{count} flux"
+    catalog: "Liste des modèles"
+    host: "Hôte"
+    sent: "Ce qui part"
+    sent_key: "La clé du fournisseur, rien de vos données"
+    sent_nothing: "Sans clé ni donnée de l'utilisateur"
+    when: "Quand"
+    when_text: "À l'ouverture de la page Modèles, au plus une fois par {hours} h, ou sur « Actualiser »"
+    kept: "Ce qui est gardé"
+    kept_text: "La liste, dans le dossier de données, sans clé"
+    empty: "Aucun fournisseur cloud activé : aucun flux sortant."
   journal:
     title: "Journal de sécurité"
     subtitle: "Tous les événements de la séance, le plus récent en haut. Aucun secret n'y figure."

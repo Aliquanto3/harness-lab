@@ -2108,6 +2108,7 @@ security:
       injection: "Guardrail: spots hidden instructions in a message."
       hooks: "Code of the harness that runs at a precise moment, without the model."
       network_whitelist: "The only sites the app can reach."
+      data_flows: "What leaves this machine, to which host, with what."
       github: "The token that enables the GitHub tools, with limited rights."
     allow_count:
       one: "{count} allowed"
@@ -2139,6 +2140,22 @@ security:
     github_expires: "expires in {time}"
     github_scope_label: "Rights"
     github_server_label: "Server"
+  # C6 (T9) : le flux « liste des modèles », ligne des contrôles actifs.
+  flows:
+    title: "Where my data goes"
+    count:
+      one: "{count} flow"
+      other: "{count} flows"
+    catalog: "Model list"
+    host: "Host"
+    sent: "What is sent"
+    sent_key: "The provider key, none of your data"
+    sent_nothing: "No key and no user data"
+    when: "When"
+    when_text: "When the Models page opens, at most once every {hours} h, or on « Refresh »"
+    kept: "What is kept"
+    kept_text: "The list, in the data folder, without the key"
+    empty: "No cloud provider enabled: no outgoing flow."
   journal:
     title: "Security journal"
     subtitle: "Every event of the session, most recent first. No secret ever appears in it."

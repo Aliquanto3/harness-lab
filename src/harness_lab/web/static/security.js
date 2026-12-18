@@ -440,6 +440,23 @@ function renderControls(controls) {
     ),
   );
 
+  // C6 (T9): the model-list flows leaving the machine, host and what goes with them, no content.
+  const flows = controls.data_flows ?? [];
+  const flowBody = flows.length
+    ? flows.flatMap((flow) =>
+        kv([
+          [t("security.flows.catalog"), flow.provider],
+          [t("security.flows.host"), flow.host],
+          [t("security.flows.sent"), t(flow.key_sent ? "security.flows.sent_key" : "security.flows.sent_nothing")],
+          [t("security.flows.when"), t("security.flows.when_text", { hours: flow.ttl_hours })],
+          [t("security.flows.kept"), t("security.flows.kept_text")],
+        ]),
+      )
+    : kv([[t("security.flows.title"), t("security.flows.empty")]]);
+  rows.push(
+    discRow(t("security.flows.title"), sub(t("security.flows.count", { count: flows.length })), flowBody, whatText("data_flows")),
+  );
+
   const gh = controls.github;
   const ghLevel = gh.status === "connected" ? "low" : gh.status === "expired" || gh.status === "error" ? "high" : "off";
   const ghDetail = [[t("security.controls.github_scope_label"), gh.scope], [t("security.controls.github_server_label"), gh.server]];

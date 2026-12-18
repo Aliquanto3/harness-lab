@@ -13737,6 +13737,7 @@ class AppSession:
             "guardrails": self._guardrails_card(),
             "hooks": self._hook_options(),
             "network_whitelist": list(self.cfg.allowed_hosts),
+            "data_flows": self._catalog_data_flows(),
             "github": {
                 "status": github.get("status"),
                 "expires_in_s": github.get("expires_in_s"),
@@ -13744,6 +13745,22 @@ class AppSession:
                 "server": github_auth.MCP_URL,
             },
         }
+
+    def _catalog_data_flows(self) -> list[dict[str, Any]]:
+        """C6 (T9, AD-15, AD-20): one outgoing « model list » flow per enabled cloud provider,
+        read from the configuration alone (no request): its host, whether the key goes with it
+        (`key_required_for_catalog`, never for OpenRouter's public list) and the keep time."""
+        ttl = self.cfg.cloud_catalog_ttl_hours
+        return [
+            {
+                "id": f"catalog_{provider.id}",
+                "provider": provider.provider,
+                "host": provider.host,
+                "key_sent": provider.key_required_for_catalog,
+                "ttl_hours": int(ttl) if float(ttl).is_integer() else ttl,
+            }
+            for provider in self.cfg.cloud_providers
+        ]
 
     def _limit_dict(self, limit_id: str) -> dict[str, str]:
         return {

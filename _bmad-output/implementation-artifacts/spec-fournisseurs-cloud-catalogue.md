@@ -396,3 +396,11 @@ Relue contre main + C3 (21738735). Décisions de l'orchestrateur ci-dessous (amb
 - Scénarios à réaligner (`run_e2e.py`) : `_goto_diagnostic`, `_cloud_card` (sélecteur par nom de fournisseur), `diagnostic` (`_diagnostic_cards`, `_density_shown`), `model_switch`, `model_catalog` (`_models_row("cloud:gemini")`, `cloud_count`, `_models_sort_and_filters`, `_models_page_language`), `themes`, `annex_language`, `markdown` (`_LISTS_JS`), `context_window`.
 - Nouveau scénario `cloud_catalog` (CA1–CA5, CA7, CA8 côté page) dans `SCENARIOS`. E2E : la clé n'apparaît ni dans la page, ni dans `/api/diagnostic`, ni dans le SSE, ni dans `cloud_catalog/*.json`.
 - Captures 1600×900 clair et sombre.
+
+### C6 : flux « liste des modèles » sur la page Sécurité (review)
+
+Aucune section « Où vont mes données » n'existait sur la page Sécurité (c'est un scénario) :
+le flux est une ligne dépliable « Où vont mes données » de « Contrôles actifs »
+(`controls.data_flows`, `AppSession._catalog_data_flows`, lu dans la config, sans requête) :
+un flux par fournisseur activé (hôte, clé ou rien, quand, ce qui est gardé). Textes
+`security.flows.*` (fr, en, de). Tests : `tests/test_security_page.py` ; E2E `security_page`.
