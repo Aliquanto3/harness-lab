@@ -114,3 +114,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:05 · C2 · review · 3 Important corrigés (modèles retirés, non-Responses chez OpenAI, exception inattendue), 3 low · 55761892
 - 2026-12-18 21:05 · C2 · PR · #191 ouverte, empilée sur #190 · 55761892
 - 2026-12-18 21:05 · C3 · dev · lancé (Opus), empilée sur C2 · 55761892
+- 2026-12-18 21:06 · B3 · dev · fini, rebasée sur main (B2 fusionnée) ; 6 167 tests ciblés verts · b71b00d9
+- 2026-12-18 21:06 · B3 · second-avis · lancé · b71b00d9
