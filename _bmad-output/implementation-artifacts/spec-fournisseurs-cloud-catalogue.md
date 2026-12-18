@@ -2,7 +2,7 @@
 title: 'Fournisseurs cloud : liste des fournisseurs, OpenRouter, tous les modèles de chaque API'
 type: 'feature'
 created: '2026-12-18'
-status: 'draft'
+status: 'ready-for-dev'
 baseline_revision: '440b4592'
 context:
   - '{project-root}/harness-lab.toml'
@@ -121,7 +121,11 @@ OpenAI). Changer de modèle demande d'éditer la configuration.
 - **CA8.** Given une clé saisie, When la liste est lue, Then la clé n'apparaît ni dans le
   journal, ni dans les traces, ni dans le fichier de liste gardée (AD-20).
 
-### Points à trancher par Anaël
+### Décisions d'Anaël (2026-12-18)
+
+Les quatre recommandations sont retenues : liste gardée 24 h plus « Actualiser » ; modèle à
+prix inconnu choisissable, « non compté » dans la dépense ; modèles de génération de texte
+seulement ; les cinq fournisseurs actuels plus OpenRouter.
 
 1. **Durée de vie de la liste gardée.** Recommandé : 24 h, plus « Actualiser ». Option :
    à chaque ouverture de la page (plus d'appels, liste toujours fraîche).
