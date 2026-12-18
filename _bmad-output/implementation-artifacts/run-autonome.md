@@ -160,3 +160,7 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:41 · B4 · décision · PR #195 ouverte · af233d1b
 - 2026-12-18 21:44 · C5 · décision · spec relue avant le code : 15 ambiguïtés tranchées par l'orchestrateur, découpage C5a back / C5b front (C5b après les contrats JSON de C5a) · 6e801773
 - 2026-12-18 21:44 · C5a · dev · lancé (Opus, base C3) · 6e801773
+- 2026-12-18 21:51 · C3 · CI · verte (8/8) · 21738735
+- 2026-12-18 21:51 · C3 · fusion · #194 fusionnée (squash) · 60b29a98
+- 2026-12-18 21:51 · B4 · CI · verte (8/8) · af233d1b
+- 2026-12-18 21:51 · B4 · fusion · #195 fusionnée (squash), main vérifié (317 tests ciblés) · 18825305
