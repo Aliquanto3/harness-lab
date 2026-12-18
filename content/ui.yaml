@@ -1946,6 +1946,13 @@ models:
     reasoning: "Raisonnement"
     price: "Prix"
   note: "Capacités lues comme au chargement : mêmes règles que les cartes des briques."
+  view:
+    add_file: "Ajouter un fichier…"
+    to_detailed: "Vue détaillée"
+    to_compact: "Vue compacte"
+    to_detailed_title: "Passer à la vue détaillée : cartes plus grandes, avec leurs sources"
+    to_compact_title: "Passer à la vue compacte : cartes basses, plus de modèles à l'écran"
+    not_saved: "Réglage de l'affichage non enregistré : {cause}"
   list_unavailable: "Liste des modèles indisponible ({cause}) : rechargez la page."
   table_unavailable: "Tableau des modèles indisponible : voir le terminal de HarnessLab."
   count:

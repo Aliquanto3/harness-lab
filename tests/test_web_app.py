@@ -17,6 +17,8 @@ from harness_lab.trace.journal import get_journal
 from harness_lab.web import app as web_app
 from harness_lab.web.app import _sse_stream, create_app
 
+_ORIGIN = {"origin": "http://127.0.0.1:8421"}
+
 
 def _client(app):
     # TrustedHostMiddleware only allows the app's own host:port; point the
@@ -647,3 +649,30 @@ def test_the_answer_bubble_alone_uses_the_markdown_rendering():
     assert re.search(
         r"body\.focus-mode \.right:has\([^)]*\.pane\.is-focused\) \{\s*min-height: 0;", css
     )
+
+
+def test_settings_intention_remembers_the_models_view(monkeypatch, tmp_path):
+    """F12: `/api/diagnostic` serves `models_view` (`compact` by default); the `settings`
+    intention saves `detailed`, then `compact`, in settings.json; any other value is a 422."""
+    client = _client(_build(monkeypatch, tmp_path))
+    assert client.get("/api/diagnostic").json()["models_view"] == "compact"
+    answer = client.post(
+        "/api/intentions/settings", json={"models_view": "detailed"}, headers=_ORIGIN
+    )
+    assert answer.status_code == 200 and answer.json() == {"models_view": "detailed"}
+    assert config.read_settings()["models_view"] == "detailed"
+    assert client.get("/api/diagnostic").json()["models_view"] == "detailed"
+    client.post("/api/intentions/settings", json={"models_view": "compact"}, headers=_ORIGIN)
+    assert client.get("/api/diagnostic").json()["models_view"] == "compact"
+    for bad in ({"models_view": "huge"}, {"models_view": None}, {}):
+        assert client.post("/api/intentions/settings", json=bad, headers=_ORIGIN).status_code == 422
+    assert config.read_settings()["models_view"] == "compact"
+
+
+def test_an_unknown_models_view_in_settings_falls_back_to_compact(monkeypatch, tmp_path):
+    client = _client(_build(monkeypatch, tmp_path))
+    config.save_setting("models_view", "gigantic")
+    assert config.current_models_view() == "compact"
+    assert client.get("/api/diagnostic").json()["models_view"] == "compact"
+    config.save_setting("models_view", 3)
+    assert config.current_models_view() == "compact"

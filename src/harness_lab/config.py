@@ -1671,25 +1671,39 @@ def _as_list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+# settings.json has several writers (session, web intentions, probes) on several threads: one
+# lock for reading and writing (on Windows, a reader holding the file would make the replace
+# fail), and an atomic replace, so a reader never sees a truncated file and wipes it.
+_SETTINGS_LOCK = threading.RLock()
+
+
 def read_settings() -> dict[str, Any]:
-    """The raw settings.json overrides; empty when absent or unreadable."""
+    """The raw settings.json overrides; empty when absent or unreadable (not JSON, not UTF-8)."""
     path = settings_path()
-    if not path.exists():
-        return {}
-    try:
-        settings = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {}
+    with _SETTINGS_LOCK:
+        if not path.exists():
+            return {}
+        try:
+            settings = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:  # JSONDecodeError, UnicodeDecodeError
+            return {}
     return settings if isinstance(settings, dict) else {}
 
 
 def save_setting(key: str, value: Any) -> None:
-    """Read-modify-write one top-level key of settings.json. Raises OSError on write failure."""
-    settings = read_settings()
-    settings[key] = value
+    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
+    atomic replace. Raises OSError on write failure (the file is then left as it was)."""
     path = settings_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+    with _SETTINGS_LOCK:
+        settings = read_settings()
+        settings[key] = value
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        try:
+            tmp.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def content_dir() -> Path:
@@ -1716,6 +1730,20 @@ def current_language() -> str:
         return as_language(read_settings().get("language"))
     except OSError:
         return DEFAULT_LANGUAGE
+
+
+# Densité de la page Modèles (F12): « compact » par défaut, « detailed » la présentation d'avant.
+MODELS_VIEWS: tuple[str, ...] = ("compact", "detailed")
+DEFAULT_MODELS_VIEW = "compact"
+
+
+def current_models_view() -> str:
+    """The `models_view` `settings.json` holds (`compact` when absent, unknown or unreadable)."""
+    try:
+        value = read_settings().get("models_view")
+    except OSError:
+        return DEFAULT_MODELS_VIEW
+    return value if isinstance(value, str) and value in MODELS_VIEWS else DEFAULT_MODELS_VIEW
 
 
 def localized_path(root: Path, rel: str | PurePosixPath, lang: str | None = None) -> Path:

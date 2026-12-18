@@ -1947,6 +1947,7 @@ web:
   origin_refused: Herkunft abgelehnt.
   json_expected: JSON erwartet.
   model_ref_missing: "Ungültige Absicht: Geben Sie das gewählte Modell (ref) oder den Pfad (path) an."
+  settings_not_saved: "Einstellung nicht gespeichert: {cause}."
   audit_unreadable: "Das Audit-Protokoll ({path}) ist unlesbar: {cause}"
   cloud_test:
     label: "{model} bei {provider}"

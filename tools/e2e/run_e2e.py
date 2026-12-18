@@ -494,6 +494,110 @@ def _key_applied_at_once(r: Run) -> None:
     )
 
 
+def _density_shown(r: Run) -> None:
+    """F12 (CA9): at 1600 x 900, the compact view shows at least 16 cards without scrolling
+    (all of them when the stack lists fewer than 16: then the first row on one line, 4 columns
+    at least); « Vue détaillée » gives back the current cards and the choice holds after a
+    reload; the screenshots of both views."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    page.goto(f"{r.stack.app_url}/diagnostic")
+    expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+    r.poll(lambda: "en cours" not in page.inner_text("#checks-summary"), 15)
+    time.sleep(0.5)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    measure = """() => {
+      const cards = [...document.querySelectorAll('.model-card')];
+      const boxes = cards.map((c) => c.getBoundingClientRect());
+      const top = Math.min(...boxes.map((b) => b.top));
+      return {
+        total: cards.length,
+        visible: boxes.filter((b) => b.top >= 0 && b.bottom <= innerHeight).length,
+        columns: new Set([...document.querySelectorAll('#cloud-models > .publisher-group')]
+          .map((g) => Math.round(g.getBoundingClientRect().left))).size,
+        maxHeight: Math.max(...boxes.map((b) => b.height)),
+        checksOpen: document.getElementById('checks-panel').open,
+        filtersHeight: document.getElementById('models-filters').getBoundingClientRect().height,
+        pathVisible: document.getElementById('select-model').open,
+        compact: document.querySelectorAll('.model-groups.is-compact').length,
+        groups: document.querySelectorAll('details.publisher-group[open]').length,
+        sources: [...document.querySelectorAll('.model-card .sources-chip')]
+          .filter((e) => e.offsetParent).length,
+        top,
+      };
+    }"""
+    m = page.evaluate(measure)
+    ok = m["visible"] >= min(16, m["total"]) and m["columns"] >= 4  # columns of groups
+    r.check(
+        ok
+        and m["compact"] == 2
+        and m["groups"] >= 1
+        and m["sources"] == 0
+        and m["maxHeight"] <= 90
+        and m["filtersHeight"] <= 110
+        and not m["pathVisible"]
+        and not m["checksOpen"],
+        "CA9 : vue compacte par défaut à 1600 x 900, cartes basses sur deux lignes, sans "
+        "ligne des sources, contrôles repliés, filtres sur une ligne : "
+        f"{m['visible']} cartes visibles sans défilement sur {m['total']} "
+        f"(au moins {min(16, m['total'])})",
+        str(m),
+    )
+    r.shot("01c-diagnostic-vue-compacte")
+    # A group folds with its summary, by the keyboard too; it unfolds back.
+    summary = page.locator("details.publisher-group > summary").first
+    summary.focus()
+    page.keyboard.press("Enter")
+    r.check(
+        page.locator("details.publisher-group").first.get_attribute("open") is None,
+        "groupe d'éditeurs ou de fournisseurs : Entrée sur l'en-tête le replie",
+    )
+    page.keyboard.press("Enter")
+    r.check(
+        page.locator("details.publisher-group").first.get_attribute("open") is not None,
+        "groupe replié : Entrée le rouvre",
+    )
+    page.locator("#models-view-toggle").click()
+    expect(page.locator("#models-view-toggle")).to_have_text("Vue compacte")
+    detailed = page.evaluate(
+        """() => ({
+          compact: document.querySelectorAll('.model-groups.is-compact').length,
+          headings: document
+            .querySelectorAll('section.publisher-group > h3.publisher-group-header').length,
+          details: document.querySelectorAll('details.publisher-group').length,
+          checksOpen: document.getElementById('checks-panel').open,
+          pathVisible: document.getElementById('select-model').open,
+          minHeight: Math.min(...[...document.querySelectorAll('.model-card-head')]
+            .map((h) => h.getBoundingClientRect().height)),
+        })"""
+    )
+    r.check(
+        detailed["compact"] == 0
+        and detailed["headings"] >= 1
+        and detailed["details"] == 0
+        and detailed["minHeight"] >= 140
+        and detailed["checksOpen"]
+        and detailed["pathVisible"],
+        "« Vue détaillée » : la présentation d'avant (cartes hautes, groupes en section, contrôles "
+        "ouverts à l'avertissement, champ du chemin visible)",
+        str(detailed),
+    )
+    r.shot("01d-diagnostic-vue-detaillee")
+    page.reload()
+    expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+    expect(page.locator("#models-view-toggle")).to_have_text("Vue compacte")
+    r.check(
+        page.locator(".model-groups.is-compact").count() == 0
+        and r.api("GET", "/api/diagnostic").json()["models_view"] == "detailed",
+        "le choix « vue détaillée » tient après rechargement (settings.json)",
+    )
+    page.locator("#models-view-toggle").click()
+    expect(page.locator("#models-view-toggle")).to_have_text("Vue détaillée")
+    page.reload()
+    expect(page.locator(".model-groups.is-compact").first).to_be_attached(timeout=20_000)
+    r.check(True, "retour à « Vue compacte » : le choix tient aussi après rechargement")
+
+
 def _diagnostic_cards(r: Run) -> None:
     """Lot 3 of 2026-10-04: the checks folded once green, opened at a warning; the columns at
     1280 and 1440 px (and 2 when zoomed, 1 under 640 px); one card unfolded at a time, Échap
@@ -507,26 +611,54 @@ def _diagnostic_cards(r: Run) -> None:
     r.check(
         summary.startswith("· ")
         and ("avertissement" in summary or "échec" in summary or "contrôles OK" in summary)
-        and (ok == any(s != "ok" for s in states)),
-        "contrôles : résumé dans le panneau, ouvert d'office à un avertissement",
+        and not ok,  # F12: folded in the compact view, even at a warning
+        "contrôles : résumé dans le panneau, replié en vue compacte même à un avertissement",
         f"{summary} · {states}",
     )
-    columns = []
-    for width, zoom in ((1280, 1), (1440, 1), (1280, 1.6), (600, 1)):
-        page.set_viewport_size({"width": round(width / zoom), "height": 900})
-        time.sleep(0.3)
-        columns.append(
-            page.eval_on_selector(
-                "#cloud-models .model-grid",
-                "g => getComputedStyle(g).gridTemplateColumns.split(' ').length",
+    # F12: the compact view is the default; « Vue détaillée » gives back the 310 px grid.
+    toggle = page.locator("#models-view-toggle")
+    expect(toggle).to_have_text("Vue détaillée")
+
+    def grid_columns() -> list[int]:
+        found = []
+        for width, zoom in ((1280, 1), (1440, 1), (1280, 1.6), (600, 1)):
+            page.set_viewport_size({"width": round(width / zoom), "height": 900})
+            time.sleep(0.3)
+            found.append(
+                page.eval_on_selector(
+                    "#cloud-models",
+                    """c => {
+                      const g = c.querySelector('.model-grid');
+                      if (!c.classList.contains('is-compact')) {
+                        return getComputedStyle(g).gridTemplateColumns.split(' ').length;
+                      }
+                      return new Set([...c.querySelectorAll(':scope > .publisher-group')]
+                        .map((e) => Math.round(e.getBoundingClientRect().left))).size;
+                    }""",
+                )
             )
-        )
-    page.set_viewport_size({"width": 1600, "height": 1000})
+        return found
+
+    compact = grid_columns()
+    r.check(
+        compact[0] in (3, 4) and compact[1] >= 4 and compact[2] >= 2 and compact[3] >= 1,
+        "grille compacte (minmax 260 px) : 3 ou 4 colonnes à 1280 px, 4 au moins à 1440 px, "
+        "2 au moins en projection agrandie",
+        str(compact),
+    )
+    _density_shown(r)
+    toggle.click()
+    expect(toggle).to_have_text("Vue compacte")
+    columns = grid_columns()
     r.check(
         columns[0] == 3 and columns[1] in (4, 5) and columns[2] == 2 and columns[3] == 1,
-        "grille : 3 colonnes à 1280 px, 4 ou 5 à 1440 px, 2 en projection agrandie, 1 sous 640 px",
+        "vue détaillée : 3 colonnes à 1280 px, 4 ou 5 à 1440 px, 2 en projection agrandie, "
+        "1 sous 640 px",
         str(columns),
     )
+    toggle.click()
+    expect(toggle).to_have_text("Vue détaillée")
+    page.set_viewport_size({"width": 1600, "height": 1000})
     heads = page.locator("#cloud-models .model-card-head")
     first, second = heads.nth(0), heads.nth(1)
     first.click()
@@ -9701,6 +9833,9 @@ def _slow_probe_stopped(r: Run) -> None:
     slow.write_bytes(b"octets quelconques, jamais charges")
     try:
         seq = r.ev.mark()
+        # F12: the path field sits in a block folded by default in the compact view.
+        if not page.locator("#select-model").evaluate("d => d.open"):
+            page.locator("#select-model > summary").click()
         page.fill("#model-path", str(slow))
         page.click("#submit-path")
         r.ev.wait("model_load_started", seq, timeout=10)
@@ -10396,7 +10531,7 @@ def _diagnostic_card_states(r: Run) -> None:
         "load_errors": [{"kind": "file", "ref": failed["ref"], "reason_text": "Panne simulée."}],
     }
 
-    def checks(network_status: str) -> str:
+    def checks(network_status: str, blocking: bool = False) -> str:
         frames = []
         for i, (check, status) in enumerate(
             (("memory", "ok"), ("model", "ok"), ("network", network_status), ("port", "ok"))
@@ -10413,7 +10548,7 @@ def _diagnostic_card_states(r: Run) -> None:
                     "status": status,
                     "message_text": f"{check} simulé",
                     "action_text": None,
-                    "blocking": False,
+                    "blocking": blocking and check == "network",
                 },
             }
             frames.append(f"id: {i + 1}\nevent: diagnostic_check\ndata: {json.dumps(envelope)}\n\n")
@@ -10491,10 +10626,22 @@ def _diagnostic_card_states(r: Run) -> None:
         )
         panel = page.locator("#checks-panel")
         r.check(
-            panel.get_attribute("open") is not None
+            panel.get_attribute("open") is None  # F12: compact view, folded
             and "1 avertissement : réseau" in page.inner_text("#checks-summary"),
-            "un contrôle en avertissement : panneau des contrôles ouvert d'office, malgré deux "
-            "sondes en échec qui ne comptent pas",
+            "un contrôle en avertissement : panneau replié en vue compacte, résumé « 1 "
+            "avertissement », malgré deux sondes en échec qui ne comptent pas",
+            page.inner_text("#checks-summary"),
+        )
+        # F12 (C4): a blocking failure opens the panel in the compact view too.
+        stream["body"] = checks("fail", blocking=True)
+        page.reload()
+        expect(page.locator("#checks-summary")).to_contain_text(
+            "1 échec bloquant : réseau", timeout=10_000
+        )
+        r.check(
+            page.locator(".model-groups.is-compact").count() == 2
+            and panel.get_attribute("open") is not None,
+            "un échec bloquant : panneau des contrôles ouvert d'office, en vue compacte aussi",
             page.inner_text("#checks-summary"),
         )
         stream["body"] = checks("ok")

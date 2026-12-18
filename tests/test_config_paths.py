@@ -69,3 +69,39 @@ def test_save_setting_keeps_the_other_keys(monkeypatch, tmp_path):
     config.save_setting("selected_model", "b.gguf")
     assert config.read_settings()["selected_model"] == "b.gguf"
     assert "m.gguf" in config.read_settings()["probed_models"]
+
+
+def test_concurrent_save_setting_loses_no_key(monkeypatch, tmp_path):
+    """Several threads write settings.json at once (web intentions, session, probes): every
+    key lands, the file always parses, no temporary file is left behind."""
+    import threading
+
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
+    config.save_setting("language", "de")
+    errors: list[BaseException] = []
+
+    def writer(n: int) -> None:
+        try:
+            for i in range(20):
+                config.save_setting(f"k{n}", i)
+                assert config.read_settings()["language"] == "de"
+        except BaseException as exc:  # noqa: BLE001 - reported by the main thread
+            errors.append(exc)
+
+    threads = [threading.Thread(target=writer, args=(n,)) for n in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert errors == []
+    settings = json.loads(config.settings_path().read_text(encoding="utf-8"))
+    assert settings == {"language": "de", **{f"k{n}": 19 for n in range(6)}}
+    assert [p.name for p in tmp_path.iterdir()] == ["settings.json"]
+
+
+def test_a_settings_file_not_in_utf8_reads_as_empty(monkeypatch, tmp_path):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
+    config.settings_path().write_bytes('{"language": "de", "x": "é"}'.encode("latin-1"))
+    assert config.read_settings() == {}
+    assert config.current_language() == "fr"
+    assert config.current_models_view() == "compact"

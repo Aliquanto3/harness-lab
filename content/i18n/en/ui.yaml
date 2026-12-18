@@ -1926,6 +1926,13 @@ models:
     reasoning: "Reasoning"
     price: "Price"
   note: "Capabilities read as at loading time: the same rules as the brick cards."
+  view:
+    add_file: "Add a file…"
+    to_detailed: "Detailed view"
+    to_compact: "Compact view"
+    to_detailed_title: "Switch to the detailed view: larger cards with their sources"
+    to_compact_title: "Switch to the compact view: low cards, more models on screen"
+    not_saved: "Display setting not saved: {cause}"
   list_unavailable: "Model list unavailable ({cause}): reload the page."
   table_unavailable: "Model table unavailable: see the HarnessLab terminal."
   count:

@@ -2487,3 +2487,235 @@ body.focus-mode .pane.is-focused .pane-body {
   border-radius: var(--rounded-full);
   background: var(--color-title-rule);
 }
+
+/* F12 (2026-12-18), compact view of the Models page, the default: a low card on two lines
+   (logo, name and state pill; size or provider), no sources line, a denser grid, the groups
+   folded by their summary. Colours by the tokens only, so both themes hold; the focus ring is
+   the charte v2.1's. The unfolded card keeps its whole line and its detail as before. */
+.annex-page .model-groups.is-compact .publisher-group {
+  margin-top: var(--spacing-3);
+}
+
+.annex-page .model-groups.is-compact .publisher-group-header {
+  margin: 0 0 var(--spacing-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.annex-page .model-groups.is-compact .publisher-group-header::-webkit-details-marker {
+  display: none;
+}
+
+.annex-page .model-groups.is-compact .publisher-group-header::before {
+  content: "▾";
+  color: var(--color-ink-soft);
+}
+
+.annex-page .model-groups.is-compact details.publisher-group:not([open]) > .publisher-group-header::before {
+  content: "▸";
+}
+
+.annex-page .model-groups.is-compact .publisher-group-header:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.annex-page .model-groups.is-compact .model-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: var(--spacing-2);
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-head {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "logo title foot"
+    "logo size foot";
+  align-items: center;
+  gap: 0 var(--spacing-2);
+  min-height: 0;
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-head > .model-logo {
+  grid-area: logo;
+  width: 32px;
+  height: 32px;
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-title {
+  grid-area: title;
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-size {
+  grid-area: size;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  gap: var(--spacing-1);
+  color: var(--color-ink-soft);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+  white-space: nowrap;
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-bytes {
+  font: inherit;
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot {
+  grid-area: foot;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-origin,
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .sources-chip {
+  display: none;
+}
+
+/* F12: the rest of the page tightened in the compact view (checks on several columns, the
+   filters band and the zones closer), so that more cards fit in the first screen. */
+.annex-page .diagnostic-models.is-compact-view .diagnostic-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: var(--spacing-2);
+}
+
+.annex-page .diagnostic-models.is-compact-view .diagnostic-list > li {
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+.annex-page .diagnostic-models.is-compact-view .models-filters {
+  margin-top: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+.annex-page .diagnostic-models.is-compact-view .models-zone {
+  margin-top: var(--spacing-3);
+}
+
+.annex-page .diagnostic-models.is-compact-view .models-zone-cloud {
+  margin-top: var(--spacing-4);
+}
+
+/* F12: the checks panel's summary carries a sign of the worst state (never colour alone). */
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="warn"]::before { content: "⚠ "; }
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="fail"]::before,
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="blocking"]::before { content: "✕ "; }
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="ok"]::before { content: "✓ "; }
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="warn"],
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="fail"],
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="blocking"] {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+/* F12: the filters on a single line from 1200 px, the count last, the name field shrinking. */
+@media (width >= 1200px) {
+  .annex-page .diagnostic-models.is-compact-view .models-filters {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: var(--spacing-2);
+  }
+
+  .annex-page .diagnostic-models.is-compact-view .models-filters .field-text {
+    flex: 1 1 120px;
+    min-width: 120px;
+  }
+
+  .annex-page .diagnostic-models.is-compact-view .models-filters > button,
+  .annex-page .diagnostic-models.is-compact-view .models-count {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .annex-page .diagnostic-models.is-compact-view .models-count {
+    align-self: center;
+  }
+}
+
+/* F12: in the compact view the groups themselves sit side by side (a column of cards each,
+   260 px at least), so that a publisher with one model does not take a whole line. A group
+   holding the unfolded card takes the whole line, as the unfolded card does. */
+.annex-page .model-groups.is-compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: var(--spacing-1) var(--spacing-2);
+  align-items: start;
+}
+
+.annex-page .model-groups.is-compact > .publisher-group {
+  margin-top: var(--spacing-2);
+  min-width: 0;
+}
+
+.annex-page .model-groups.is-compact > :not(.publisher-group),
+.annex-page .model-groups.is-compact > .publisher-group:has(.model-card.is-expanded) {
+  grid-column: 1 / -1;
+}
+
+.annex-page .model-groups.is-compact .publisher-group-header {
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-1);
+  font: 700 var(--typography-body-font-size) / var(--typography-body-line-height)
+    var(--typography-body-font-family);
+}
+
+/* F12: the compact view, last touches. The state pill and the marks wrap beside the name; the
+   network tag is cut at the card's edge; a group of several cards spans several columns; the
+   titles, notes and the folded « non utilisable » section take less room. */
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot {
+  flex-wrap: wrap;
+  max-width: 132px;
+  gap: 2px var(--spacing-1);
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .hosting-tag-network {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+}
+
+@media (width >= 1200px) {
+  .annex-page .model-groups.is-compact > .publisher-group[style*="--span"] {
+    grid-column: span var(--span);
+  }
+
+  .annex-page .model-groups.is-compact > .publisher-group:has(.model-card.is-expanded) {
+    grid-column: 1 / -1;
+  }
+
+  .annex-page .model-groups.is-compact > details.unusable-models:not([open]) {
+    grid-column: auto;
+  }
+}
+
+.annex-page .diagnostic-models.is-compact-view h1 {
+  margin: var(--spacing-2) 0;
+}
+
+.annex-page .diagnostic-models.is-compact-view h2 {
+  margin: var(--spacing-2) 0 var(--spacing-1);
+}
+
+.annex-page .diagnostic-models.is-compact-view .models-summary {
+  display: none;
+}
+
+.annex-page .diagnostic-models.is-compact-view .diagnostic-help {
+  margin: 0 0 var(--spacing-1);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.annex-page .diagnostic-models.is-compact-view .models-zone-cloud {
+  margin-top: var(--spacing-3);
+  padding-top: 0;
+}

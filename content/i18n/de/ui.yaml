@@ -1926,6 +1926,13 @@ models:
     reasoning: "Denkprozess"
     price: "Preis"
   note: "Fähigkeiten wie beim Laden gelesen: dieselben Regeln wie bei den Karten der Bausteine."
+  view:
+    add_file: "Datei hinzufügen…"
+    to_detailed: "Detailansicht"
+    to_compact: "Kompaktansicht"
+    to_detailed_title: "Zur Detailansicht wechseln: größere Karten mit ihren Quellen"
+    to_compact_title: "Zur Kompaktansicht wechseln: flache Karten, mehr Modelle auf dem Bildschirm"
+    not_saved: "Anzeigeeinstellung nicht gespeichert: {cause}"
   list_unavailable: "Modellliste nicht verfügbar ({cause}): Laden Sie die Seite neu."
   table_unavailable: "Modelltabelle nicht verfügbar: siehe das Terminal von HarnessLab."
   count:

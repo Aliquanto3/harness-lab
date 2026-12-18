@@ -1972,6 +1972,7 @@ web:
   origin_refused: Origine refusée.
   json_expected: JSON attendu.
   model_ref_missing: "Intention invalide : indiquez le modèle choisi (ref) ou le chemin (path)."
+  settings_not_saved: "Réglage non enregistré : {cause}."
   audit_unreadable: "Le journal d'audit ({path}) est illisible : {cause}"
   cloud_test:
     label: "{model} chez {provider}"

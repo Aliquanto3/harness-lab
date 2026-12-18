@@ -73,6 +73,18 @@
       accent-color: var(--color-primary);
     }
     #select-model { margin-top: var(--spacing-5); }
+    #select-model > summary { display: none; }
+    .is-compact-view #select-model { margin-top: var(--spacing-2); }
+    .is-compact-view #select-model > summary {
+      display: list-item;
+      cursor: pointer;
+      color: var(--color-ink);
+      font-weight: 700;
+    }
+    .is-compact-view #select-model > summary:focus-visible {
+      outline: var(--spacing-stroke-min) solid var(--color-focus);
+      outline-offset: 2px;
+    }
     #select-model p { margin: 0 0 var(--spacing-1); color: var(--color-ink-soft); }
     .path-row { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
     .path-row .field-input { flex: 1 1 60%; }
@@ -231,8 +243,10 @@
         </select>
       </label>
       <button type="button" id="filters-reset" class="button-secondary" data-i18n="models.filters.reset">Réinitialiser les filtres</button>
+      <button type="button" id="models-view-toggle" class="button-secondary" data-i18n="models.view.to_detailed">Vue détaillée</button>
       <p id="models-status" class="models-count" role="status" aria-live="polite"></p>
     </div>
+    <p id="models-view-error" class="models-error" role="alert" hidden></p>
 
     <section class="models-zone" aria-labelledby="candidates-title">
       <h2 id="candidates-title" data-i18n="diagnostic.candidates_title">💻 Modèles locaux détectés</h2>
@@ -245,14 +259,15 @@
         <progress id="candidates-progress" class="search-bar" max="1" value="0" aria-labelledby="candidates-progress-text" hidden></progress>
       </div>
       <div id="candidates" class="model-groups"><p class="models-zone-note loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</p></div>
-      <div id="select-model">
+      <details id="select-model" open>
+        <summary data-i18n="models.view.add_file">Ajouter un fichier…</summary>
         <p id="model-path-label" data-i18n="diagnostic.path_label">Ou indiquez le chemin d'un fichier GGUF :</p>
         <div class="path-row">
           <input type="text" id="model-path" class="field-input" aria-labelledby="model-path-label" placeholder="C:\chemin\vers\modele.gguf" data-i18n-placeholder="diagnostic.path_placeholder" />
           <button id="submit-path" type="button" class="button-primary" data-i18n="diagnostic.path_button">Choisir ce fichier</button>
         </div>
-        <p id="select-model-status" role="status"></p>
-      </div>
+      </details>
+      <p id="select-model-status" role="status"></p>
     </section>
 
     <section class="models-zone models-zone-cloud" aria-labelledby="cloud-title">
@@ -310,6 +325,13 @@
       sort: $("filter-sort"),
     };
     let hostingFilter = "";
+    let blockCompact = null; // the previous view, to fold the path block once on entering the compact one
+    let viewChosen = false; // the user pressed the view button: their choice holds over a reload of the answer
+    let viewRequest = 0; // the last click's request: an earlier answer, arriving late, is ignored
+    let viewSaved = Promise.resolve(); // the saves, one after the other: the last click is the one kept
+    // F12: « compact » (default) or « detailed », remembered in settings.json by the session.
+    let modelsView = "compact";
+    const closedGroups = new Set(); // the groups the user folded (compact view): their choice holds
 
     // ---------- what /api/diagnostic said ----------
     let body = null; // the last answer
@@ -431,6 +453,7 @@
     const items = new Map(); // check key -> its line
     const checkStates = new Map(); // check key -> { check, status, blocking }
     let panelChosen = false; // the user opened or closed it: their choice holds
+    let wasBlocking = false; // a check blocked at the last render: a new block opens the panel
     // A file's failed probe (`source: "probe"`): its loader message, by path. It belongs to the
     // model's card, not to the workstation checks.
     const probeErrors = new Map();
@@ -470,8 +493,18 @@
         parts.push(t("diagnostic.checks_summary.ok", { count: states.length, names: names.join(", ") }));
       }
       checksSummaryEl.textContent = `· ${parts.join(" · ")}`;
-      const wanted = running || states.some((s) => s.status !== "ok");
-      if (!panelChosen && checksPanel.open !== wanted) checksPanel.open = wanted;
+      // F12: the compact view keeps the panel folded (its one-line summary and its state sign say
+      // enough), unless a check blocks the launch; the detailed view opens it as before.
+      const worst = states.some((s) => s.status === "fail" && s.blocking)
+        ? "blocking"
+        : states.some((s) => s.status === "fail") ? "fail" : states.some((s) => s.status === "warn") ? "warn" : "ok";
+      checksSummaryEl.dataset.state = running ? "" : worst;
+      const blocking = worst === "blocking";
+      const wanted = modelsView === "compact" ? blocking : running || states.some((s) => s.status !== "ok");
+      // A check that turns blocking opens the panel, whatever the user chose before.
+      if (blocking && !wasBlocking) checksPanel.open = true;
+      else if (!panelChosen && checksPanel.open !== wanted) checksPanel.open = wanted;
+      wasBlocking = blocking;
     }
 
     // `live`: false for the journal's history, replayed by the stream when the page opens;
@@ -728,6 +761,7 @@
       head.setAttribute("aria-expanded", String(open));
       if (open) head.setAttribute("aria-controls", detailId(card.id));
       head.setAttribute("aria-label", cardName(v));
+      if (modelsView === "compact") head.title = card.name; // the name may be cut on one line
       const title = node("span", "model-card-title");
       title.append(node("span", "model-card-name", card.name), node("span", "model-card-origin", card.origin_text));
       const size = node("span", "model-card-size");
@@ -987,16 +1021,65 @@
       return region;
     }
 
+    // Compact view (F12): a `<details open>` the user can fold, its summary on one line with the
+    // count; detailed view: the section and heading as before.
     function groupNode(group, shown) {
-      const element = node("section", "publisher-group");
-      element.dataset.key = `${group.hosting}:${group.publisher_id}`;
-      const header = node("h3", "publisher-group-header");
+      const key = `${group.hosting}:${group.publisher_id}`;
+      const compact = modelsView === "compact";
+      const element = node(compact ? "details" : "section", "publisher-group");
+      element.dataset.key = key;
+      // A group of several cards spans several columns of the compact grid (1200 px and more).
+      if (compact && shown.length > 2) element.style.setProperty("--span", String(Math.min(3, Math.ceil(shown.length / 2))));
+      const header = node(compact ? "summary" : "h3", "publisher-group-header");
       const logo = logoNode(group, "", "model-logo is-small");
       header.append(logo, node("span", "publisher-group-name", group.publisher_text), node("span", "publisher-group-count", t("diagnostic.card.publisher_count", { count: shown.length })));
       const grid = node("div", "model-grid");
       grid.append(...shown.map(cardNode));
+      if (compact) {
+        // The group on screen, if any, is the truth until its (asynchronous) `toggle`.
+        const current = [...document.querySelectorAll("details.publisher-group")].find((d) => d.dataset.key === key);
+        element.open = current ? current.open : !closedGroups.has(key);
+      }
       element.append(header, grid);
       return element;
+    }
+
+    // F12: the view's class on both zones, the button's label and state.
+    function applyView() {
+      const compact = modelsView === "compact";
+      for (const el of [localEl, cloudEl]) el.classList.toggle("is-compact", compact);
+      document.querySelector("main").classList.toggle("is-compact-view", compact);
+      // The GGUF path field: a foldable block, folded by default, in the compact view only.
+      const block = $("select-model");
+      if (!compact) block.open = true;
+      else if (blockCompact !== true) block.open = false;
+      blockCompact = compact;
+      const button = $("models-view-toggle");
+      const key = compact ? "models.view.to_detailed" : "models.view.to_compact";
+      button.textContent = t(key);
+      button.title = t(`${key}_title`); // the label says the action: no aria-pressed
+    }
+
+    async function setView(view) {
+      const error = $("models-view-error");
+      error.hidden = true;
+      viewChosen = true;
+      modelsView = view;
+      applyView();
+      renderChecksSummary();
+      paint();
+      const request = ++viewRequest;
+      const save = viewSaved.then(() => post("/api/intentions/settings", { models_view: view }));
+      viewSaved = save.catch(() => {});
+      try {
+        const { ok, body: answer } = await save;
+        if (!ok) throw new Error(answer.detail || "");
+      } catch (cause) {
+        if (request !== viewRequest) return;
+        // Not remembered: the view stays for this page, the user is told.
+        error.textContent = t("models.view.not_saved", { cause: cause.message || String(cause) });
+        error.hidden = false;
+      }
     }
 
     // The publishers of the cards served, in the catalogue's order (groups come by publisher).
@@ -1084,6 +1167,7 @@
     // The cards, the zones and the counter; a card, a typed key and the focus survive it.
     function paint() {
       if (!body) return;
+      applyView();
       const error = $("publishers-error");
       const errorText = body.models?.publishers_error_text ?? "";
       error.hidden = !errorText;
@@ -1378,6 +1462,8 @@
       const answer = await response.json();
       if (historyUpTo === null) historyUpTo = answer.seq ?? 0;
       body = answer;
+      if (!viewChosen) modelsView = answer.models_view === "detailed" ? "detailed" : "compact";
+      renderChecksSummary();
       selectedModel = answer.selected;
       loadedModel = answer.loaded;
       cloud = answer.cloud || cloud;
@@ -1459,6 +1545,15 @@
     localEl.addEventListener("toggle", (event) => {
       if (event.target.classList?.contains("unusable-models")) unusableOpen = event.target.open;
     }, true);
+    for (const el of [localEl, cloudEl]) {
+      el.addEventListener("toggle", (event) => {
+        const target = event.target;
+        if (!target.classList?.contains("publisher-group") || target.nodeName !== "DETAILS") return;
+        if (target.open) closedGroups.delete(target.dataset.key);
+        else closedGroups.add(target.dataset.key);
+      }, true);
+    }
+    $("models-view-toggle").addEventListener("click", () => setView(modelsView === "compact" ? "detailed" : "compact"));
     for (const button of $("filter-hosting").querySelectorAll("button")) {
       button.addEventListener("click", () => setHosting(button.dataset.value));
     }
