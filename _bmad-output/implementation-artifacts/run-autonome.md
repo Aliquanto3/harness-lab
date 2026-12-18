@@ -185,3 +185,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 22:49 · C5b · CI · verte (8/8) · 0526f028
 - 2026-12-18 22:49 · C5b · fusion · #197 fusionnée (squash) · d58cddb1
 - 2026-12-18 22:49 · C6 · décision · rebasée sur main après C5b ; 2 tests de guillemets en/de rouges (règle venue avec C5b), corrigés ; E2E security 22/0 ; PR #198 · adfc79d6
+- 2026-12-18 22:57 · C6 · CI · verte (8/8) · adfc79d6
+- 2026-12-18 22:57 · C6 · fusion · #198 fusionnée (squash) · c7d224d7
+- 2026-12-18 22:57 · run · décision · toutes les stories fusionnées ; vérification finale : CI de main + 86 scénarios E2E par tranches de 6 · c7d224d7
