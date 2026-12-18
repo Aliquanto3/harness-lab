@@ -116,3 +116,7 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:05 · C3 · dev · lancé (Opus), empilée sur C2 · 55761892
 - 2026-12-18 21:06 · B3 · dev · fini, rebasée sur main (B2 fusionnée) ; 6 167 tests ciblés verts · b71b00d9
 - 2026-12-18 21:06 · B3 · second-avis · lancé · b71b00d9
+- 2026-12-18 21:10 · D2 · CI · verte (8/8) après relance · dd093144
+- 2026-12-18 21:10 · D2 · fusion · #189 fusionnée (squash) · cab775a5
+- 2026-12-18 21:10 · C1 · CI · rouge : 1 job Ubuntu, téléchargement de llama-cpp-python refusé (réseau GitHub) ; PR en conflit après B2 · accd7519
+- 2026-12-18 21:10 · C1 · décision · rebasée sur main (conflit d'import résolu), 5 873 tests ciblés verts, CI relancée · dccd70a0
