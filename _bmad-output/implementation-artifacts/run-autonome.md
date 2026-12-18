@@ -137,3 +137,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:24 · C6 · review · 4 low corrigés, 1 rejeté (décision : fusion avec ou après C5) ; PR après C5 · df6f3e0a
 - 2026-12-18 21:26 · C3 · dev · fini, 6 797 tests ciblés verts ; reste à C5 : menu, préselection, saisie de la clé fournisseur · 2c530056
 - 2026-12-18 21:26 · C3 · second-avis · lancé · 2c530056
+- 2026-12-18 21:27 · C1 · CI · verte (8/8) après relance · dccd70a0
+- 2026-12-18 21:27 · C1 · fusion · #190 fusionnée (squash), #191 reciblée sur main avant · 7fa5c750
+- 2026-12-18 21:27 · C2 · décision · rebasée sur main (sans les commits de C1), 186 tests ciblés verts, CI lancée · 661f7fba

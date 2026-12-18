@@ -68,7 +68,7 @@ development_status:
   b2-detection-gpu-et-diagnostic: done
   b3-repartition-ram-vram-et-controle: review
   b4-fiche-modele-memoire-video: ready-for-dev
-  c1-configuration-fournisseurs: review
+  c1-configuration-fournisseurs: done
   c2-catalogue-des-modeles: review
   c3-du-catalogue-au-modele: in-progress
   c4-densite-page-modeles: review
