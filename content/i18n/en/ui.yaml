@@ -1927,6 +1927,7 @@ models:
     price: "Price"
   note: "Capabilities read as at loading time: the same rules as the brick cards."
   view:
+    add_file: "Add a file…"
     to_detailed: "Detailed view"
     to_compact: "Compact view"
     to_detailed_title: "Switch to the detailed view: larger cards with their sources"

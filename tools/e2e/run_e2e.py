@@ -513,14 +513,12 @@ def _density_shown(r: Run) -> None:
       return {
         total: cards.length,
         visible: boxes.filter((b) => b.top >= 0 && b.bottom <= innerHeight).length,
-        columns: getComputedStyle(document.querySelector('.model-grid'))
-          .gridTemplateColumns.split(' ').length,
-        biggest: Math.max(...[...document.querySelectorAll('.model-grid')].map((g) => {
-          const row = [...g.querySelectorAll(':scope > .model-card')]
-            .map((c) => c.getBoundingClientRect());
-          return row.filter((b) => b.top < row[0].top + 4).length;
-        })),
+        columns: new Set([...document.querySelectorAll('#cloud-models > .publisher-group')]
+          .map((g) => Math.round(g.getBoundingClientRect().left))).size,
         maxHeight: Math.max(...boxes.map((b) => b.height)),
+        checksOpen: document.getElementById('checks-panel').open,
+        filtersHeight: document.getElementById('models-filters').getBoundingClientRect().height,
+        pathVisible: document.getElementById('select-model').open,
         compact: document.querySelectorAll('.model-groups.is-compact').length,
         groups: document.querySelectorAll('details.publisher-group[open]').length,
         sources: [...document.querySelectorAll('.model-card .sources-chip')]
@@ -529,25 +527,20 @@ def _density_shown(r: Run) -> None:
       };
     }"""
     m = page.evaluate(measure)
-    if m["total"] >= 16:
-        ok = m["visible"] >= 16
-    else:
-        ok = m["columns"] >= 4 and m["biggest"] >= min(m["total"], 4)
+    ok = m["visible"] >= min(16, m["total"]) and m["columns"] >= 4  # columns of groups
     r.check(
         ok
         and m["compact"] == 2
         and m["groups"] >= 1
         and m["sources"] == 0
-        and m["maxHeight"] <= 90,
-        "CA9 : vue compacte par défaut à 1600 x 900, cartes basses sur deux lignes, sans ligne des "
-        + (
-            "sources, 16 cartes visibles sans défilement"
-            if m["total"] >= 16
-            else (
-                f"sources ; la pile n'a que {m['total']} cartes ({m['visible']} visibles sans "
-                "défilement) : 4 colonnes au moins, 4 cartes d'un groupe sur une même ligne"
-            )
-        ),
+        and m["maxHeight"] <= 90
+        and m["filtersHeight"] <= 110
+        and not m["pathVisible"]
+        and not m["checksOpen"],
+        "CA9 : vue compacte par défaut à 1600 x 900, cartes basses sur deux lignes, sans "
+        "ligne des sources, contrôles repliés, filtres sur une ligne : "
+        f"{m['visible']} cartes visibles sans défilement sur {m['total']} "
+        f"(au moins {min(16, m['total'])})",
         str(m),
     )
     r.shot("01c-diagnostic-vue-compacte")
@@ -572,6 +565,8 @@ def _density_shown(r: Run) -> None:
           headings: document
             .querySelectorAll('section.publisher-group > h3.publisher-group-header').length,
           details: document.querySelectorAll('details.publisher-group').length,
+          checksOpen: document.getElementById('checks-panel').open,
+          pathVisible: document.getElementById('select-model').open,
           minHeight: Math.min(...[...document.querySelectorAll('.model-card-head')]
             .map((h) => h.getBoundingClientRect().height)),
         })"""
@@ -580,8 +575,11 @@ def _density_shown(r: Run) -> None:
         detailed["compact"] == 0
         and detailed["headings"] >= 1
         and detailed["details"] == 0
-        and detailed["minHeight"] >= 140,
-        "« Vue détaillée » : la présentation d'avant (cartes hautes, groupes en section)",
+        and detailed["minHeight"] >= 140
+        and detailed["checksOpen"]
+        and detailed["pathVisible"],
+        "« Vue détaillée » : la présentation d'avant (cartes hautes, groupes en section, contrôles "
+        "ouverts à l'avertissement, champ du chemin visible)",
         str(detailed),
     )
     r.shot("01d-diagnostic-vue-detaillee")
@@ -613,8 +611,8 @@ def _diagnostic_cards(r: Run) -> None:
     r.check(
         summary.startswith("· ")
         and ("avertissement" in summary or "échec" in summary or "contrôles OK" in summary)
-        and (ok == any(s != "ok" for s in states)),
-        "contrôles : résumé dans le panneau, ouvert d'office à un avertissement",
+        and not ok,  # F12: folded in the compact view, even at a warning
+        "contrôles : résumé dans le panneau, replié en vue compacte même à un avertissement",
         f"{summary} · {states}",
     )
     # F12: the compact view is the default; « Vue détaillée » gives back the 310 px grid.
@@ -628,8 +626,15 @@ def _diagnostic_cards(r: Run) -> None:
             time.sleep(0.3)
             found.append(
                 page.eval_on_selector(
-                    "#cloud-models .model-grid",
-                    "g => getComputedStyle(g).gridTemplateColumns.split(' ').length",
+                    "#cloud-models",
+                    """c => {
+                      const g = c.querySelector('.model-grid');
+                      if (!c.classList.contains('is-compact')) {
+                        return getComputedStyle(g).gridTemplateColumns.split(' ').length;
+                      }
+                      return new Set([...c.querySelectorAll(':scope > .publisher-group')]
+                        .map((e) => Math.round(e.getBoundingClientRect().left))).size;
+                    }""",
                 )
             )
         return found
@@ -9828,6 +9833,9 @@ def _slow_probe_stopped(r: Run) -> None:
     slow.write_bytes(b"octets quelconques, jamais charges")
     try:
         seq = r.ev.mark()
+        # F12: the path field sits in a block folded by default in the compact view.
+        if not page.locator("#select-model").evaluate("d => d.open"):
+            page.locator("#select-model > summary").click()
         page.fill("#model-path", str(slow))
         page.click("#submit-path")
         r.ev.wait("model_load_started", seq, timeout=10)
@@ -10618,10 +10626,10 @@ def _diagnostic_card_states(r: Run) -> None:
         )
         panel = page.locator("#checks-panel")
         r.check(
-            panel.get_attribute("open") is not None
+            panel.get_attribute("open") is None  # F12: compact view, folded
             and "1 avertissement : réseau" in page.inner_text("#checks-summary"),
-            "un contrôle en avertissement : panneau des contrôles ouvert d'office, malgré deux "
-            "sondes en échec qui ne comptent pas",
+            "un contrôle en avertissement : panneau replié en vue compacte, résumé « 1 "
+            "avertissement », malgré deux sondes en échec qui ne comptent pas",
             page.inner_text("#checks-summary"),
         )
         stream["body"] = checks("ok")

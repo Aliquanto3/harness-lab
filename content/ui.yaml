@@ -1947,6 +1947,7 @@ models:
     price: "Prix"
   note: "Capacités lues comme au chargement : mêmes règles que les cartes des briques."
   view:
+    add_file: "Ajouter un fichier…"
     to_detailed: "Vue détaillée"
     to_compact: "Vue compacte"
     to_detailed_title: "Passer à la vue détaillée : cartes plus grandes, avec leurs sources"

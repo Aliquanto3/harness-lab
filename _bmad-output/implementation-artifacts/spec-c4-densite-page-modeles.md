@@ -38,3 +38,18 @@ sur la page refaite par `spec-modeles-focus-utilisables.md`. La refonte en carte
   1600 x 900) : le contrôle est proportionné (5 colonnes, 5 cartes d'un groupe sur une ligne,
   cartes de 59 px). Atteindre 16 visibles demande une décision (panneau des contrôles replié en
   vue compacte, ordre des zones) : à arbitrer avec C5.
+
+## Décision de l'orchestrateur (2026-12-18) : CA9 doit tenir
+Le report ci-dessus est levé. En vue **compacte seulement** (la vue détaillée garde le
+comportement de la PR #184) :
+- « Contrôles » reste replié, même à un avertissement ; son résumé d'une ligne porte un signe
+  d'état (⚠, ✕, ✓, jamais la couleur seule). Il s'ouvre d'office à un échec **bloquant**.
+- Le champ du chemin GGUF passe dans un bloc repliable « Ajouter un fichier… » (`<details
+  id="select-model">`, replié par défaut en compact, toujours ouvert en détaillé ; l'état
+  « X est actif » reste hors du bloc).
+- Filtres sur une seule ligne dès 1200 px ; résumé « n modèles utilisables » masqué ; titres et
+  aides resserrés ; la section « non utilisable » replié devient une cellule de la grille.
+- Les groupes eux-mêmes se rangent en colonnes (260 px au moins) ; un groupe de plus de 2 cartes
+  s'étend sur 2 ou 3 colonnes ; un groupe qui contient la carte dépliée prend toute la ligne.
+- Mesure E2E (pile de 14 cartes, 1600 x 900) : 14 cartes visibles sans défilement sur 14 ; le
+  contrôle exige au moins min(16, nombre de cartes).

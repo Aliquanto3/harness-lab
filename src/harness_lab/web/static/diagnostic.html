@@ -73,6 +73,18 @@
       accent-color: var(--color-primary);
     }
     #select-model { margin-top: var(--spacing-5); }
+    #select-model > summary { display: none; }
+    .is-compact-view #select-model { margin-top: var(--spacing-2); }
+    .is-compact-view #select-model > summary {
+      display: list-item;
+      cursor: pointer;
+      color: var(--color-ink);
+      font-weight: 700;
+    }
+    .is-compact-view #select-model > summary:focus-visible {
+      outline: var(--spacing-stroke-min) solid var(--color-focus);
+      outline-offset: 2px;
+    }
     #select-model p { margin: 0 0 var(--spacing-1); color: var(--color-ink-soft); }
     .path-row { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
     .path-row .field-input { flex: 1 1 60%; }
@@ -247,14 +259,15 @@
         <progress id="candidates-progress" class="search-bar" max="1" value="0" aria-labelledby="candidates-progress-text" hidden></progress>
       </div>
       <div id="candidates" class="model-groups"><p class="models-zone-note loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</p></div>
-      <div id="select-model">
+      <details id="select-model" open>
+        <summary data-i18n="models.view.add_file">Ajouter un fichier…</summary>
         <p id="model-path-label" data-i18n="diagnostic.path_label">Ou indiquez le chemin d'un fichier GGUF :</p>
         <div class="path-row">
           <input type="text" id="model-path" class="field-input" aria-labelledby="model-path-label" placeholder="C:\chemin\vers\modele.gguf" data-i18n-placeholder="diagnostic.path_placeholder" />
           <button id="submit-path" type="button" class="button-primary" data-i18n="diagnostic.path_button">Choisir ce fichier</button>
         </div>
-        <p id="select-model-status" role="status"></p>
-      </div>
+      </details>
+      <p id="select-model-status" role="status"></p>
     </section>
 
     <section class="models-zone models-zone-cloud" aria-labelledby="cloud-title">
@@ -312,6 +325,7 @@
       sort: $("filter-sort"),
     };
     let hostingFilter = "";
+    let blockCompact = null; // the previous view, to fold the path block once on entering the compact one
     let viewChosen = false; // the user pressed the view button: their choice holds over a reload of the answer
     // F12: « compact » (default) or « detailed », remembered in settings.json by the session.
     let modelsView = "compact";
@@ -476,7 +490,15 @@
         parts.push(t("diagnostic.checks_summary.ok", { count: states.length, names: names.join(", ") }));
       }
       checksSummaryEl.textContent = `· ${parts.join(" · ")}`;
-      const wanted = running || states.some((s) => s.status !== "ok");
+      // F12: the compact view keeps the panel folded (its one-line summary and its state sign say
+      // enough), unless a check blocks the launch; the detailed view opens it as before.
+      const worst = states.some((s) => s.status === "fail" && s.blocking)
+        ? "blocking"
+        : states.some((s) => s.status === "fail") ? "fail" : states.some((s) => s.status === "warn") ? "warn" : "ok";
+      checksSummaryEl.dataset.state = running ? "" : worst;
+      const wanted = modelsView === "compact"
+        ? states.some((s) => s.status === "fail" && s.blocking)
+        : running || states.some((s) => s.status !== "ok");
       if (!panelChosen && checksPanel.open !== wanted) checksPanel.open = wanted;
     }
 
@@ -1001,6 +1023,8 @@
       const compact = modelsView === "compact";
       const element = node(compact ? "details" : "section", "publisher-group");
       element.dataset.key = key;
+      // A group of several cards spans several columns of the compact grid (1200 px and more).
+      if (compact && shown.length > 2) element.style.setProperty("--span", String(Math.min(3, Math.ceil(shown.length / 2))));
       const header = node(compact ? "summary" : "h3", "publisher-group-header");
       const logo = logoNode(group, "", "model-logo is-small");
       header.append(logo, node("span", "publisher-group-name", group.publisher_text), node("span", "publisher-group-count", t("diagnostic.card.publisher_count", { count: shown.length })));
@@ -1020,6 +1044,11 @@
       const compact = modelsView === "compact";
       for (const el of [localEl, cloudEl]) el.classList.toggle("is-compact", compact);
       document.querySelector("main").classList.toggle("is-compact-view", compact);
+      // The GGUF path field: a foldable block, folded by default, in the compact view only.
+      const block = $("select-model");
+      if (!compact) block.open = true;
+      else if (blockCompact !== true) block.open = false;
+      blockCompact = compact;
       const button = $("models-view-toggle");
       const key = compact ? "models.view.to_detailed" : "models.view.to_compact";
       button.textContent = t(key);
@@ -1033,6 +1062,7 @@
       viewChosen = true;
       modelsView = view;
       applyView();
+      renderChecksSummary();
       paint();
       try {
         const { ok, body: answer } = await post("/api/intentions/settings", { models_view: view });
@@ -1425,6 +1455,7 @@
       if (historyUpTo === null) historyUpTo = answer.seq ?? 0;
       body = answer;
       if (!viewChosen) modelsView = answer.models_view === "detailed" ? "detailed" : "compact";
+      renderChecksSummary();
       selectedModel = answer.selected;
       loadedModel = answer.loaded;
       cloud = answer.cloud || cloud;
