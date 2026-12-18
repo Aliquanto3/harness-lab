@@ -190,3 +190,28 @@ def test_launcher_reaches_the_loopback_whatever_the_workstation_proxy(tmp_path, 
             )
             assert running.fake_requests() == [{"path": "/_e2e/requests"}]
             assert running.local_requests(url) == [{"path": "/_e2e/requests"}]
+
+
+def test_the_settings_declare_two_fake_providers_on_the_fake_server(stack, tmp_path):
+    """C5b: the lists of the providers' cards are served by the fake server, the loopback
+    only; the recommended model of the first is a declared model of that provider."""
+    from harness_lab.config import CloudProvider
+
+    values = stack.settings(8765, tmp_path)["cloud"]
+    providers = {p["id"]: CloudProvider.model_validate(p) for p in values["providers"]}
+    catalog, router = providers[stack.CATALOG_PROVIDER_ID], providers[stack.ROUTER_PROVIDER_ID]
+    assert (catalog.base_url, catalog.catalog, catalog.key_required_for_catalog) == (
+        "http://127.0.0.1:8765/catalog/v1",
+        "openai",
+        True,
+    )
+    assert (router.base_url, router.catalog, router.key_required_for_catalog) == (
+        "http://127.0.0.1:8765/router/v1",
+        "openrouter",
+        False,
+    )
+    assert catalog.key_env == stack.CATALOG_KEY_ENV != router.key_env
+    recommended = [m for m in values["models"] if m.get("provider_id") == stack.CATALOG_PROVIDER_ID]
+    assert [(m["id"], m["model"], m["recommended"]) for m in recommended] == [
+        ("e2e_catalog_reco", stack.CATALOG_RECOMMENDED, True)
+    ]

@@ -55,6 +55,17 @@ PRICED_PROVIDER = "Faux fournisseur M (e2e)"
 ANTHROPIC_ENTRY_ID = "fake_a"
 ANTHROPIC_MODEL = "faux-claude"
 ANTHROPIC_PROVIDER = "Faux Anthropic (e2e)"
+# C5b: two fake providers whose lists the fake server serves (`/catalog/v1/models`, the key
+# required, more than 20 models; `/router/v1/models`, OpenRouter's shape, public), neither with a
+# key at first (their variables are never set). The six real providers of harness-lab.toml stay
+# enabled: their lists are read through the closed proxy and fail, explained (CA7).
+CATALOG_PROVIDER_ID = "e2e_catalog"
+CATALOG_PROVIDER = "Fournisseur à liste (e2e)"
+CATALOG_KEY_ENV = "HARNESS_LAB_E2E_CATALOG_KEY"
+CATALOG_RECOMMENDED = "catalog-model-02"
+ROUTER_PROVIDER_ID = "e2e_router"
+ROUTER_PROVIDER = "Relais public (e2e)"
+ROUTER_KEY_ENV = "HARNESS_LAB_E2E_ROUTER_KEY"
 
 
 # The launcher's own requests only reach the loopback: never through the workstation's proxy.
@@ -170,16 +181,48 @@ def rag_settings(fake_port: int, data_dir: Path) -> dict:
     }
 
 
+def _catalog_providers(fake_port: int) -> list[dict]:
+    """C5b: the two fake providers, on the loopback, declared as `[[cloud.providers]]`."""
+    base = f"http://127.0.0.1:{fake_port}"
+    return [
+        {
+            "id": CATALOG_PROVIDER_ID,
+            "provider": CATALOG_PROVIDER,
+            "base_url": f"{base}/catalog/v1",
+            "catalog": "openai",
+            "key_env": CATALOG_KEY_ENV,
+            "hosting_text": "Ce poste (faux serveur de test, boucle locale)",
+            "training": "no",
+            "notes_text": "Faux fournisseur scripté pour les tests de bout en bout.",
+            "defaults": {"stream_usage": True, "sampling": ["temperature", "top_p"]},
+        },
+        {
+            "id": ROUTER_PROVIDER_ID,
+            "provider": ROUTER_PROVIDER,
+            "base_url": f"{base}/router/v1",
+            "catalog": "openrouter",
+            "key_required_for_catalog": False,
+            "key_env": ROUTER_KEY_ENV,
+            "hosting_text": "Relais factice (e2e) puis l'hébergeur du modèle",
+            "training": "unknown",
+            "notes_text": "Faux relais scripté pour les tests de bout en bout.",
+            "defaults": {"stream_usage": True},
+        },
+    ]
+
+
 def settings(fake_port: int, data_dir: Path, llama_port: int = 0, ollama_port: int = 0) -> dict:
     """The `settings.json` override: six cloud models, all on the fake server (the third
     always reasons, story 33; the fourth is shaped as Gemini; the fifth is priced and never
     asks for `usage`, restes différés story 6; the sixth speaks Anthropic's Messages API,
+    C5b: two fake providers whose model lists it serves, and a recommended model;
     finition V1); the RAG's
     index and fake embedding model (story 15); the ports of the fake local servers (story
     18)."""
     values: dict = {
         "rag": rag_settings(fake_port, data_dir),
         "cloud": {
+            "providers": _catalog_providers(fake_port),
             "models": [
                 _entry(fake_port, MODEL_ENTRY_ID, "Faux fournisseur (e2e)", "harness-lab-fake"),
                 _entry(fake_port, SECOND_ENTRY_ID, "Faux fournisseur B (e2e)", SECOND_MODEL),
@@ -193,7 +236,16 @@ def settings(fake_port: int, data_dir: Path, llama_port: int = 0, ollama_port: i
                 _gemini_entry(fake_port),
                 _priced_entry(fake_port),
                 _anthropic_entry(fake_port),
-            ]
+                # C5b: the recommended model of the fake list provider.
+                {
+                    "id": "e2e_catalog_reco",
+                    "provider_id": CATALOG_PROVIDER_ID,
+                    "model": CATALOG_RECOMMENDED,
+                    "recommended": True,
+                    "tools": True,
+                    "context": 32768,
+                },
+            ],
         },
     }
     if llama_port and ollama_port:

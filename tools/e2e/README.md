@@ -74,6 +74,16 @@ vrais services.
   `POST /_e2e/reranker_fail` `{"fail": true}` (503 jusqu'à `{"fail": false}`, story 6 des
   restes différés) ; `POST /_e2e/reranker_slow` `{"slow": true}` le sert à un octet par seconde
   jusqu'à `{"slow": false}` (« Arrêter », finition V1).
+  C5b, les listes de modèles des cartes fournisseurs : `GET /catalog/v1/models` (au format
+  OpenAI, 24 modèles de texte `catalog-model-01`… et un embedding `catalog-embed-1` que la page
+  ne propose pas, la clé exigée : 401 sinon) ; `GET /router/v1/models` (au format OpenRouter,
+  publique, deux modèles dont un au nom `<b>gras</b>`, pour l'échappement ; une requête qui porte
+  un en-tête `Authorization` est comptée à part). Les deux préfixes servent aussi
+  `POST …/chat/completions` (le même script que `/v1`). Routes de contrôle : `GET
+  /_e2e/catalog_hits` (les lectures, `{catalog, router, router_with_key}`), `POST
+  /_e2e/catalog_drop` (`{"model": "catalog-model-24"}` retire le modèle des prochaines
+  lectures, `{"model": null}` le remet), `POST /_e2e/catalog_fail` (`{"fail": true}` : toute
+  liste répond 503 jusqu'à `{"fail": false}`).
   Mode Gemini quand le `model` du corps commence par `gemini`, calqué sur les formes relevées
   sur le vrai `gemini-3.5-flash-lite` le 2026-09-29 : appels d'outil en un seul fragment, sans
   `index`, le premier seul avec `extra_content.google.thought_signature` (`signature-fausse-…`),
@@ -432,6 +442,36 @@ Vérifications ajoutées aux scénarios existants :
   direct, jamais « Aucun candidat trouvé. » (capture `49b-diagnostic-recherche.jpg`) ; la vraie
   réponse rend ensuite la liste. Dans `annex_language`, en `de` à 1 280 px : « Fenster » puis
   « Netzwerk », les seules lignes réseau, par fenêtre, compteur juste.
+
+## Cartes fournisseurs de la page Modèles (C5b)
+
+- `stack.py` `settings()` déclare deux fournisseurs factices sur le faux serveur
+  (`[[cloud.providers]]`, boucle locale) : « Fournisseur à liste (e2e) » (liste `/catalog/v1`, clé
+  exigée, variable `HARNESS_LAB_E2E_CATALOG_KEY` jamais posée, un modèle recommandé
+  `catalog-model-02`) et « Relais public (e2e) » (liste `/router/v1`, publique). Les six vrais
+  fournisseurs de `harness-lab.toml` restent activés : leurs listes sont lues à travers le
+  proxy fermé et échouent, expliquées (CA7) ; leur carte « Clé par variable » dépend des variables
+  d'environnement du poste, aucune vérification ne s'y appuie.
+- `cloud_catalog`, joué après `diagnostic` (CA1 à CA5, CA7, CA8 côté page) : huit cartes (une par
+  fournisseur, dans l'ordre déclaré) ; la liste publique lue sans clé à l'ouverture, l'autre pas
+  tant que la clé manque ; OpenRouter factice sans clé : menu « Tous les modèles » avec fenêtre,
+  outils et prix, « Éditeur » jamais « hébergeur », nom à balise échappé, « Tester » désactivé avec
+  sa raison, qui donne le focus au champ de la clé ; clé saisie sur la carte (champ
+  `type=password`, vidé après l'envoi), liste lue (24 modèles, embedding écarté), « Recommandés »
+  puis « Tous les modèles », recommandé présélectionné ; au-delà de 20 modèles, le filtre garde
+  les recommandés et l'option choisie ; modèle hors recommandés : « Réglages par défaut » et
+  « Prix inconnu » ; contrastes AA en clair et en sombre ; « Tester » réussit sur un modèle de la
+  liste ; réouverture de la page : aucun appel (CA3), « Actualiser » : un appel ; modèle mémorisé
+  retiré de la liste : option `disabled`, signalé, le recommandé reste choisi (CA4) ; liste en
+  503 : la carte dit pourquoi, la dernière liste reste, et OpenRouter (le vrai, réseau fermé)
+  aussi (CA7) ; la clé n'est ni dans la page, ni dans `/api/diagnostic`, ni dans les flux SSE, ni
+  dans `cloud_catalog/*.json`, ni en stockage du navigateur, ni dans une requête autre que
+  `set_provider_key` (CA8). Captures `01e-cartes-fournisseurs.jpg`,
+  `01f-cartes-fournisseurs-sombre.jpg`, `01g-cartes-fournisseurs-modele-disparu.jpg`.
+- Réalignés : `diagnostic` (colonnes comptées sur les cartes ; CA9 avec les cartes fournisseurs),
+  `model_catalog` (un modèle d'un fournisseur est une option de sa carte, pas une carte : les
+  préréglages Gemini et Gemma se lisent sur la carte Google AI Studio ; `_api_cards` ne compte que
+  les cartes dessinées ; le filtre autre que l'hébergement ne touche pas les fournisseurs).
 
 ## Fenêtre de contexte réglable (story 26)
 

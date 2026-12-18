@@ -2719,3 +2719,48 @@ body.focus-mode .pane.is-focused .pane-body {
   margin-top: var(--spacing-3);
   padding-top: 0;
 }
+
+/* C5b: a provider's card (the cloud zone): the list's date and « Actualiser » on one line, the
+   menu and its filter on the column's width, the reason of a disabled button a link to the
+   key's field. Colours by the tokens only, both themes. */
+.annex-page .provider-list-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+}
+
+.annex-page .provider-list-date {
+  flex: 1 1 200px;
+  color: var(--color-ink-soft);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+}
+
+.annex-page .provider-select,
+.annex-page .provider-search {
+  width: 100%;
+  margin-bottom: var(--spacing-2);
+}
+
+.annex-page .card-actions .link-button {
+  padding: 0;
+  background: none;
+  color: var(--color-ink);
+  border: 0;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.annex-page .card-actions .link-button:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* C5b: the providers' group takes the whole line of the compact grid, its cards side by side. */
+.annex-page .model-groups.is-compact > .publisher-group.provider-group {
+  grid-column: 1 / -1;
+}

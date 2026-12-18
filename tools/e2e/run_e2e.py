@@ -409,11 +409,17 @@ def _card_info(r: Run, value: str) -> dict[str, Any]:
 
 
 def _api_cards(r: Run) -> list[dict[str, Any]]:
-    """Each card of `/api/diagnostic`, with its group and its sources (`members`)."""
+    """Each card the page draws from `/api/diagnostic`, with its group and its sources
+    (`members`). C5b: a model of a provider is no card of its own, but an option of its
+    provider's card (`_provider_card`), which the filters leave alone."""
+    answer = r.api("GET", "/api/diagnostic").json()
+    owned = {f"cloud:{m['id']}" for m in answer["cloud"]["models"] if m["provider_id"]}
     cards = []
-    for group in r.api("GET", "/api/diagnostic").json()["models"]["groups"]:
+    for group in answer["models"]["groups"]:
         by_value = {m["value"]: m for m in group["models"]}
         for card in group["cards"]:
+            if all(v in owned for v in card["source_values"]):
+                continue
             members = [by_value[v] for v in card["source_values"]]
             cards.append({**card, "group": group, "members": members})
     return cards
@@ -432,7 +438,7 @@ def s_diagnostic(r: Run) -> None:
         "la carte du faux modèle, dépliée, indique la clé lue dans key_env",
     )
     r.check("e2e-fake-key" not in page.content(), "la valeur de la clé n'apparaît pas dans la page")
-    row.get_by_role("button", name="Tester").click()
+    row.get_by_role("button", name="Tester", exact=True).click()
     expect(row.locator(".card-message.is-ok")).to_contain_text("Test réussi", timeout=20_000)
     expect(row.locator(".model-card-head .state-pill")).to_have_text("Test réussi")
     r.check(True, "« Tester » réussit (appel d'outil get_datetime reçu), pastille « Test réussi »")
@@ -513,7 +519,7 @@ def _density_shown(r: Run) -> None:
       return {
         total: cards.length,
         visible: boxes.filter((b) => b.top >= 0 && b.bottom <= innerHeight).length,
-        columns: new Set([...document.querySelectorAll('#cloud-models > .publisher-group')]
+        columns: new Set([...document.querySelectorAll('#cloud-models .model-card')]
           .map((g) => Math.round(g.getBoundingClientRect().left))).size,
         maxHeight: Math.max(...boxes.map((b) => b.height)),
         checksOpen: document.getElementById('checks-panel').open,
@@ -527,7 +533,7 @@ def _density_shown(r: Run) -> None:
       };
     }"""
     m = page.evaluate(measure)
-    ok = m["visible"] >= min(16, m["total"]) and m["columns"] >= 4  # columns of groups
+    ok = m["visible"] >= min(16, m["total"]) and m["columns"] >= 4  # columns of cards
     r.check(
         ok
         and m["compact"] == 2
@@ -632,7 +638,8 @@ def _diagnostic_cards(r: Run) -> None:
                       if (!c.classList.contains('is-compact')) {
                         return getComputedStyle(g).gridTemplateColumns.split(' ').length;
                       }
-                      return new Set([...c.querySelectorAll(':scope > .publisher-group')]
+                      // C5b: the providers' cards fill the first line (a group of its own).
+                      return new Set([...c.querySelectorAll('.model-card')]
                         .map((e) => Math.round(e.getBoundingClientRect().left))).size;
                     }""",
                 )
@@ -10182,6 +10189,28 @@ def _picker_groups(r: Run) -> list[dict[str, Any]]:
     )
 
 
+def _provider_option(card, model: str) -> dict[str, str]:
+    """C5b: a provider's card, unfolded, its menu on `model`: the pill of its key, the picked
+    option's capabilities as the card says them, the card's action line (the reason of a
+    disabled « Tester » included)."""
+    card.locator("select.provider-select").select_option(model)
+    expect(card.locator("section[data-key='capabilities']")).to_be_visible(timeout=10_000)
+    expect(card.locator(".card-actions")).to_contain_text("Tester", timeout=10_000)
+    facts = card.locator("section[data-key='capabilities'] dl").evaluate(
+        "dl => Object.fromEntries([...dl.querySelectorAll('dt')]"
+        ".map((dt) => [dt.textContent, dt.nextElementSibling.textContent]))"
+    )
+    plain = lambda t: t.replace("\u202f", " ").replace("\xa0", " ")  # noqa: E731
+    return {
+        "state": card.locator(".model-card-head .state-pill").inner_text(),
+        "window": plain(facts.get("Fenêtre", "")),
+        "tools": facts.get("Appel d'outils", ""),
+        "reasoning": facts.get("Raisonnement", ""),
+        "price": plain(facts.get("Prix", "")),
+        "actions": plain(card.locator(".card-actions").inner_text()),
+    }
+
+
 def _models_row(r: Run, value: str) -> dict[str, str]:
     """Lot 3 of 2026-10-04: story 25's row, read on the card of `value`, unfolded: its
     publisher, size, state and each capability with its reason."""
@@ -10206,7 +10235,8 @@ def _models_row(r: Run, value: str) -> dict[str, str]:
 
 # ---------- story 3 of 2026-09-30, lot 3 of 2026-10-04: sort and filters of the cards ------
 
-_CARDS_SHOWN_JS = """() => [...document.querySelectorAll('.publisher-group')].map((g) => ({
+_CARDS_SHOWN_JS = """() => [...document.querySelectorAll('.publisher-group:not(.provider-group)')]
+  .map((g) => ({
   group: g.dataset.key,
   cards: [...g.querySelectorAll('article.model-card')].map((c) => c.dataset.card),
 }))"""
@@ -10310,9 +10340,13 @@ def _models_sort_and_filters(r: Run) -> None:
     page.fill("#filter-text", "zzz")
     r.check(
         not _shown_ids(r)
-        and "Aucun modèle cloud ne correspond à ces filtres." in page.inner_text("#cloud-models")
-        and page.inner_text("#models-status") == f"0 modèle sur {total}",
-        "filtres : « zzz », aucun résultat, message dans chaque zone",
+        and "Aucun modèle local ne correspond à ces filtres." in page.inner_text("#candidates")
+        and page.inner_text("#models-status") == f"0 modèle sur {total}"
+        # C5b: only the hosting filter applies to the providers' cards, and the page says so.
+        and page.locator("#cloud-models .model-card.is-provider").count() > 0
+        and "ne s'appliquent pas aux fournisseurs" in page.inner_text("#cloud-models"),
+        "filtres : « zzz », aucune carte de modèle ; les fournisseurs restent (seul le filtre "
+        "d'hébergement les touche), la page le dit",
         page.inner_text("#models-status"),
     )
     page.locator("#filters-reset").click()
@@ -10412,6 +10446,9 @@ def _diagnostic_search_shown(r: Run) -> None:
     network = [g for g in real["models"]["groups"] if g["hosting"] == "network"]
     fake["models"] = {**real["models"], "groups": network}
     fake["ready"] = False
+    # C5b: no provider card, hence no reading of a list whose end would read this simulated
+    # answer again and reset the progress the live event sets.
+    fake["cloud"] = {**real["cloud"], "providers": []}
     envelope = {
         "seq": real["seq"] + 1000,
         "ts": "2026-10-01T00:00:00Z",
@@ -10725,6 +10762,327 @@ def _open_models_page(r: Run) -> None:
     _goto_diagnostic(r)
 
 
+# ---------- C5b: the providers' cards ----------
+
+
+def _provider_card(r: Run, name: str):
+    """A provider's card by its name (`.model-card-name`)."""
+    return r.page.locator("#cloud-models .model-card.is-provider").filter(
+        has=r.page.locator(".model-card-name", has_text=re.compile(rf"^{re.escape(name)}$"))
+    )
+
+
+def _fake_json(r: Run, method: str, path: str, body: Any = None) -> Any:
+    """The fake server's control routes (`/_e2e/catalog_*`), on the loopback."""
+    with httpx.Client(trust_env=False, timeout=10) as client:
+        return client.request(method, f"{r.stack.fake_url}{path}", json=body).json()
+
+
+def _provider_json(r: Run, provider_id: str) -> dict[str, Any]:
+    cards = r.api("GET", "/api/diagnostic").json()["cloud"]["providers"]
+    return next(c for c in cards if c["id"] == provider_id)
+
+
+def _menu(card) -> dict[str, Any]:
+    """The menu of an unfolded provider's card: its groups, its options, the selected one."""
+    return card.locator("select.provider-select").evaluate(
+        """s => ({
+          groups: [...s.querySelectorAll('optgroup')].map((g) => ({
+            label: g.label,
+            options: [...g.querySelectorAll('option')].map((o) => ({
+              value: o.value, text: o.textContent, disabled: o.disabled })),
+          })),
+          selected: s.value,
+        })"""
+    )
+
+
+def s_cloud_catalog(r: Run) -> None:
+    """C5b (CA1 to CA5, CA7, CA8 on the page): one card per provider, the menu of its list, the
+    key typed on the card, the list read once per load, the model that is gone, the reasons."""
+    from stack import (
+        CATALOG_PROVIDER,
+        CATALOG_PROVIDER_ID,
+        CATALOG_RECOMMENDED,
+        ROUTER_PROVIDER,
+        ROUTER_PROVIDER_ID,
+    )
+
+    page = r.page
+    key = "e2e-fake-key"
+    sent: list[tuple[str, str]] = []  # (url, body) of every request the page makes
+    page.on("request", lambda q: sent.append((q.url, q.post_data or "")))
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _goto_diagnostic(r)
+
+    # CA1: one card per provider of the configuration, the six real ones and the two fake ones.
+    providers = r.api("GET", "/api/diagnostic").json()["cloud"]["providers"]
+    names = [p["name"] for p in providers]
+    cards = page.locator("#cloud-models .model-card.is-provider")
+    expect(cards).to_have_count(len(providers), timeout=20_000)
+    six = ["Groq", "Mistral AI", "Google AI Studio", "Anthropic", "OpenAI", "OpenRouter"]
+    r.check(
+        len(providers) == 8
+        and all(n in names for n in [*six, CATALOG_PROVIDER, ROUTER_PROVIDER])
+        and [c.strip() for c in cards.locator(".model-card-name").all_inner_texts()] == names,
+        "CA1 : une carte par fournisseur (les six vrais et deux faux), dans l'ordre déclaré",
+        ", ".join(names),
+    )
+    openrouter = next(p for p in providers if p["id"] == "openrouter")
+    r.check(
+        openrouter["aggregator"] and not openrouter["key_required"],
+        "OpenRouter : relais (« Éditeur »), liste publique",
+    )
+
+    # The lists are read once per load, in parallel; never at a repaint.
+    expect(_provider_card(r, ROUTER_PROVIDER).locator(".model-card-params")).to_have_text(
+        "2 modèles", timeout=20_000
+    )
+    hits = _fake_json(r, "GET", "/_e2e/catalog_hits")
+    r.check(
+        hits["catalog"] == 0 and hits["router"] == 1 and hits["router_with_key"] == 0,
+        "à l'ouverture : la liste publique est lue sans clé ; celle qui exige une clé n'est "
+        "pas lue tant que la clé manque",
+        str(hits),
+    )
+    expect(_provider_card(r, CATALOG_PROVIDER).locator(".state-pill")).to_have_text("Clé manquante")
+
+    # CA5: no key, the public list is shown, « Tester » asks for the key.
+    router = _unfold(_provider_card(r, ROUTER_PROVIDER))
+    expect(router.locator("select.provider-select")).to_be_visible(timeout=10_000)
+    expect(router.locator(".provider-list-date")).to_contain_text("Liste du ")
+    menu = _menu(router)
+    texts = [o["text"] for g in menu["groups"] for o in g["options"]]
+    r.check(
+        [g["label"] for g in menu["groups"]] == ["Tous les modèles"]
+        and len(texts) == 2
+        and any("fenêtre 65" in t and "outils" in t and "$/Mtok" in t for t in texts),
+        "CA5 : sans clé, la liste publique d'OpenRouter est affichée (fenêtre, outils, prix)",
+        str(texts),
+    )
+    expect(router.locator(".card-facts").last).to_contain_text("65 536 tokens", timeout=10_000)
+    r.check(
+        router.locator(".card-facts").last.inner_text().count("Éditeur") == 1
+        and "hébergeur" not in router.locator(".card-facts").last.inner_text().lower(),
+        "OpenRouter : « Éditeur » du modèle choisi, jamais « hébergeur »",
+    )
+    # What a list holds is text: a name with a tag stays a name.
+    r.check(
+        any("<b>gras</b>" in t for t in texts) and router.locator("b").count() == 0,
+        "un nom de modèle venu d'un fournisseur est échappé (aucune balise créée)",
+    )
+    test = router.get_by_role("button", name="Tester", exact=True)
+    reason = router.locator(".card-actions .is-reason").first
+    r.check(
+        test.is_disabled() and "demandent la clé" in reason.inner_text(),
+        "« Tester » désactivé sans clé, avec sa raison",
+        reason.inner_text(),
+    )
+    reason.click()
+    r.check(
+        page.evaluate("() => document.activeElement?.dataset?.keyInput")
+        == f"provider:{ROUTER_PROVIDER_ID}"
+        and page.evaluate("() => document.activeElement?.type") == "password",
+        "la raison donne le focus au champ de la clé (type=password)",
+    )
+    r.check(
+        _fake_json(r, "GET", "/_e2e/catalog_hits")["router_with_key"] == 0,
+        "la liste publique n'a jamais reçu de clé",
+    )
+
+    # F2, CA2: a key typed on the card; the field empties; the list is read with it.
+    catalog = _unfold(_provider_card(r, CATALOG_PROVIDER))
+    field = catalog.locator("input[type=password]")
+    r.check(
+        field.get_attribute("autocomplete") == "off"
+        and catalog.locator(".state-pill").inner_text() == "Clé manquante",
+        "carte à clé : champ type=password autocomplete=off, pastille « Clé manquante »",
+    )
+    field.fill(key)
+    catalog.get_by_role("button", name="Enregistrer la clé").click()
+    expect(catalog.locator(".card-status")).to_contain_text(
+        f"Clé enregistrée pour {CATALOG_PROVIDER}", timeout=20_000
+    )
+    expect(catalog.locator(".state-pill").first).to_have_text("Clé enregistrée", timeout=20_000)
+    r.check(
+        field.input_value() == "" and key not in page.content(),
+        "la clé est vidée du champ après l'envoi et ne figure pas dans la page",
+    )
+    expect(catalog.locator("select.provider-select")).to_be_visible(timeout=20_000)
+    menu = _menu(catalog)
+    recommended = next((g for g in menu["groups"] if g["label"] == "Recommandés"), {"options": []})
+    others = next((g for g in menu["groups"] if g["label"] == "Tous les modèles"), {"options": []})
+    listed = _provider_json(r, CATALOG_PROVIDER_ID)
+    r.check(
+        listed["count"] == 24
+        and [o["value"] for o in recommended["options"]] == [CATALOG_RECOMMENDED]
+        and len(others["options"]) == 23
+        and not any("embed" in o["value"] for o in others["options"])
+        and menu["selected"] == CATALOG_RECOMMENDED,
+        "CA2 : « Recommandés » (le modèle réglé) puis « Tous les modèles » (le reste de la liste, "
+        "sans embedding) ; le recommandé est présélectionné",
+        f"{listed['count']} · {len(others['options'])} · {menu['selected']}",
+    )
+    expect(catalog.locator(".model-card-params").first).to_have_text("24 modèles")
+
+    # More than 20 models: a filter; the recommended ones and the picked option stay.
+    search = catalog.locator("input[type=search]")
+    catalog.locator("select.provider-select").select_option("catalog-model-10")
+    search.fill("model-24")
+    values = [o["value"] for g in _menu(catalog)["groups"] for o in g["options"]]
+    r.check(
+        values == [CATALOG_RECOMMENDED, "catalog-model-10", "catalog-model-24"]
+        and _menu(catalog)["selected"] == "catalog-model-10",
+        "au-delà de 20 modèles : le filtre garde les recommandés et l'option choisie",
+        str(values),
+    )
+    search.fill("")
+    catalog.locator("select.provider-select").select_option("catalog-model-24")
+    expect(catalog.locator(".card-section").filter(has_text="Capacités")).to_contain_text(
+        "inconnu", timeout=10_000
+    )
+    expect(catalog.locator(".card-message.is-warn").first).to_contain_text(
+        "Réglages par défaut", timeout=10_000
+    )
+    r.check(
+        "Prix inconnu" in catalog.inner_text(),
+        "modèle hors « Recommandés » : réglages par défaut et prix inconnu annoncés sur la carte",
+    )
+    r.shot("01e-cartes-fournisseurs")
+    light = _contrast_sweep(r, ["#cloud-models"])
+    _pick_theme(page, "dark")
+    dark = _contrast_sweep(r, ["#cloud-models"])
+    r.shot("01f-cartes-fournisseurs-sombre")
+    _pick_theme(page, "system")
+    r.check(
+        not light and not dark,
+        "cartes fournisseurs : contrastes WCAG AA, thème clair et thème sombre",
+        f"{light[:3]} · {dark[:3]}",
+    )
+
+    # F4: the recommended model, tested and chosen behind the warning.
+    catalog.locator("select.provider-select").select_option(CATALOG_RECOMMENDED)
+    test = catalog.get_by_role("button", name="Tester", exact=True)
+    expect(test).to_be_enabled(timeout=10_000)
+    test.click()
+    expect(catalog.locator(".card-message.is-ok")).to_contain_text("Test réussi", timeout=30_000)
+    r.check(True, "« Tester » réussit sur un modèle d'une liste (clé de la carte)")
+
+    # CA3: reopened within the day, no call; « Actualiser » makes one.
+    before = _fake_json(r, "GET", "/_e2e/catalog_hits")
+    page.reload()
+    expect(_provider_card(r, CATALOG_PROVIDER).locator(".model-card-params")).to_have_text(
+        "24 modèles", timeout=20_000
+    )
+    page.wait_for_timeout(1500)  # the page's readings of every list are over
+    after = _fake_json(r, "GET", "/_e2e/catalog_hits")
+    r.check(
+        after == before,
+        "CA3 : liste gardée depuis moins d'un jour, la réouverture de la page ne fait aucun appel",
+        f"{before} → {after}",
+    )
+    catalog = _unfold(_provider_card(r, CATALOG_PROVIDER))
+    catalog.get_by_role("button", name="Actualiser").click()
+    ok, _ = r.poll(
+        lambda: _fake_json(r, "GET", "/_e2e/catalog_hits")["catalog"] == before["catalog"] + 1, 10
+    )
+    r.check(ok, "CA3 : « Actualiser » relit la liste (un appel)")
+
+    # CA4: a remembered model that left the list is flagged and not choosable.
+    expect(catalog.locator("select.provider-select")).to_be_visible(timeout=10_000)
+    catalog.locator("select.provider-select").select_option("catalog-model-24")
+    choose = catalog.get_by_role("button", name="Choisir ce modèle…")
+    expect(choose).to_be_enabled(timeout=10_000)
+    choose.click()
+    expect(page.locator("#cloud-warning")).to_be_visible()
+    page.locator("#cloud-warning-confirm").click()
+    expect(_provider_card(r, CATALOG_PROVIDER).locator(".state-pill").first).to_have_text(
+        "Actif", timeout=20_000
+    )
+    _fake_json(r, "POST", "/_e2e/catalog_drop", {"model": "catalog-model-24"})
+    catalog = _unfold(_provider_card(r, CATALOG_PROVIDER))
+    catalog.get_by_role("button", name="Actualiser").click()
+    gone = catalog.locator("option[disabled]")
+    expect(gone).to_have_count(1, timeout=20_000)
+    menu = _menu(catalog)
+    r.check(
+        f"n'est plus proposé par {CATALOG_PROVIDER}" in (gone.text_content() or "")
+        and gone.get_attribute("value") == "catalog-model-24"
+        and menu["selected"] == CATALOG_RECOMMENDED
+        and "n'est plus proposé" in catalog.locator(".card-message.is-warn").first.inner_text(),
+        "CA4 : le modèle mémorisé disparu est signalé, non choisissable ; le recommandé reste "
+        "choisi",
+        f"{menu['selected']} · {catalog.locator('.card-message.is-warn').all_inner_texts()}",
+    )
+    r.shot("01g-cartes-fournisseurs-modele-disparu")
+    _fake_json(r, "POST", "/_e2e/catalog_drop", {"model": None})
+    r.api(
+        "POST",
+        "/api/intentions/select_model",
+        {"kind": "cloud", "ref": MODEL_ENTRY_ID, "acknowledged": True},
+    )
+
+    # CA7: the list unreachable, the card says why; the recommended ones stay choosable.
+    _fake_json(r, "POST", "/_e2e/catalog_fail", {"fail": True})
+    catalog = _unfold(_provider_card(r, CATALOG_PROVIDER))
+    catalog.get_by_role("button", name="Actualiser").click()
+    expect(catalog.locator(".card-message.is-warn").first).to_contain_text(
+        "Liste non à jour", timeout=20_000
+    )
+    r.check(
+        _menu(catalog)["selected"] == CATALOG_RECOMMENDED
+        and catalog.locator(f'option[value="{CATALOG_RECOMMENDED}"]').count() == 1
+        and _provider_json(r, CATALOG_PROVIDER_ID)["error_text"] is not None,
+        "CA7 : liste illisible (503), la carte dit pourquoi, la dernière liste et les "
+        "recommandés restent",
+        str(_provider_json(r, CATALOG_PROVIDER_ID)["error_text"]),
+    )
+    router = _unfold(_provider_card(r, "OpenRouter"))
+    expect(router.locator(".card-message.is-warn").first).to_contain_text(
+        "Liste non à jour", timeout=20_000
+    )
+    r.check(
+        True,
+        "CA7 : OpenRouter (le vrai), réseau fermé : la carte dit pourquoi sa liste n'est pas "
+        "à jour",
+    )
+    _fake_json(r, "POST", "/_e2e/catalog_fail", {"fail": False})
+
+    # CA8 (AD-20): the key left the field once, to `set_provider_key`, and is nowhere else.
+    stream = ""
+    with httpx.Client(trust_env=False, timeout=httpx.Timeout(5, read=3)) as client:
+        try:
+            with client.stream("GET", f"{r.stack.app_url}/api/diagnostic/stream") as response:
+                stream = "".join(response.iter_text())
+        except httpx.ReadTimeout:
+            pass
+    saved = "\n".join(
+        p.read_text(encoding="utf-8") for p in (r.stack.data_dir / "cloud_catalog").glob("*.json")
+    )
+    leaks = [
+        url
+        for url, body in sent
+        if key in body and not url.endswith("/api/intentions/set_provider_key")
+    ]
+    r.check(
+        key not in page.content()
+        and key not in r.api("GET", "/api/diagnostic").text
+        and key not in stream
+        and key not in json.dumps(r.ev.items)
+        and key not in saved
+        and bool(saved)
+        and not leaks
+        and "e2e-fake-key"
+        not in page.evaluate("() => JSON.stringify({...localStorage, ...sessionStorage})"),
+        "CA8 : la clé n'est ni dans la page, ni dans /api/diagnostic, ni dans les flux, ni dans "
+        "cloud_catalog/*.json, ni en stockage du navigateur, ni dans une autre requête",
+        str(leaks),
+    )
+    # Back on the main screen, in the window the other scenarios expect.
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+
+
 def s_model_catalog(r: Run) -> None:
     """Story 25: the picker grouped by hosting then publisher, sorted by size, with its
     legend; the « Tableau des modèles » entry and the `/models` page (capabilities as the
@@ -10841,30 +11199,28 @@ def s_model_catalog(r: Run) -> None:
     )
     reasoning_r = _models_row(r, f"cloud:{REASONING_ENTRY_ID}")
     r.check(reasoning_r.get("reasoning") == "toujours", "carte : modèle R « toujours »")
-    gemini = _models_row(r, "cloud:gemini")
+    # C5b: the presets of harness-lab.toml are options of their provider's card (Google AI
+    # Studio holds Gemini and Gemma): the capabilities of the picked option, its key's state.
+    google = _unfold(_provider_card(r, "Google AI Studio"))
+    gemini = _provider_option(google, "gemini-3.5-flash-lite")
     r.check(
-        gemini.get("size") == "RÉSEAU · Google AI Studio"
-        and gemini.get("name") == "gemini-3.5-flash-lite"
-        and gemini.get("publisher") == "Gemini (Google)"
-        and gemini.get("reasoning") == "activable"
-        and gemini.get("state") == "key_missing"
-        and "clé API" in gemini.get("text", "")
-        and gemini.get("price") == "0,30 $ / 2,50 $"
-        and "par million de tokens" in gemini.get("price_why", ""),
-        "carte : préréglage Gemini, éditeur « Gemini (Google) », raisonnement « activable », "
-        "« Clé manquante » avec la raison, prix « 0,30 $ / 2,50 $ » par million de tokens",
-        str({k: v for k, v in gemini.items() if k != "text"}),
+        gemini["state"] == "Clé manquante"
+        and gemini["reasoning"] == "Oui"
+        and "0,30 $ / 2,50 $" in gemini["price"]
+        and "par million de tokens" in gemini["price"]
+        and "clé API" in gemini["actions"],
+        "carte Google AI Studio, option Gemini : « Clé manquante » avec la raison, raisonnement "
+        "« Oui », prix « 0,30 $ / 2,50 $ » par million de tokens",
+        str(gemini),
     )
-    gemma = _models_row(r, "cloud:gemma")
+    gemma = _provider_option(google, "gemma-4-26b-a4b-it")
     r.check(
-        gemma.get("name") == "gemma-4-26b-a4b-it"
-        and gemma.get("publisher") == "Gemma (Google)"
-        and gemma.get("reasoning") == "activable"
-        and gemma.get("state") == "key_missing"
-        and gemma.get("price") == "—",
-        "carte : préréglage Gemma, éditeur « Gemma (Google) », raisonnement « activable », "
-        "« Clé manquante », prix « — » (gratuit, sans pricing)",
-        str({k: v for k, v in gemma.items() if k != "text"}),
+        gemma["state"] == "Clé manquante"
+        and gemma["reasoning"] == "Oui"
+        and gemma["price"] == "inconnu",
+        "carte Google AI Studio, option Gemma : « Clé manquante », raisonnement « Oui », prix "
+        "inconnu (gratuit, sans pricing)",
+        str(gemma),
     )
     fake_a = _models_row(r, f"cloud:{MODEL_ENTRY_ID}")
     r.check(fake_a.get("reasoning") == "jamais", "carte : harness-lab-fake « jamais »")
@@ -10880,24 +11236,50 @@ def s_model_catalog(r: Run) -> None:
         ollama.text_content() if ollama.count() else "absent",
     )
     network = page.locator("#cloud-models .model-card")
-    cloud_count = len(r.api("GET", "/api/diagnostic").json()["cloud"]["models"])
-    tags = page.locator("#cloud-models .model-card-head .hosting-tag-network")
+    answer = r.api("GET", "/api/diagnostic").json()
+    own_models = sum(1 for m in answer["cloud"]["models"] if not m["provider_id"])
+    providers = len(answer["cloud"]["providers"])
+    tags = page.locator(
+        "#cloud-models .model-card:not(.is-provider) .model-card-head .hosting-tag-network"
+    )
     r.check(
-        network.count() == cloud_count >= 3
-        and tags.count() == cloud_count
+        network.count() == own_models + providers
+        and own_models >= 3
+        and page.locator("#cloud-models .model-card.is-provider").count() == providers
+        and tags.count() == own_models
         and all("RÉSEAU" in t for t in tags.all_inner_texts()),
-        "zone cloud : chaque carte montre « 🌐 RÉSEAU · {fournisseur} »",
-        f"{network.count()} cartes, {cloud_count} modèles cloud",
+        "zone cloud : une carte par fournisseur, puis une carte « 🌐 RÉSEAU · {fournisseur} » par "
+        "modèle déclaré sans fournisseur",
+        f"{network.count()} cartes, {providers} fournisseurs, {own_models} modèles sans "
+        "fournisseur",
     )
     r.check(
         r.css(tags.first, "background-color") == r.token_color("--color-hosting-network"),
         "carte cloud : étiquette réseau sur le jeton jaune",
     )
     headers = page.locator(".publisher-group-name").all_inner_texts()
+    # The picker lists every model; the page shows the groups of the cards it draws, and the
+    # providers' group first in the cloud zone (the models of a provider are its options).
+    drawn = {c["group"]["publisher_id"] + c["group"]["hosting"] for c in _api_cards(r)}
+    drawn_labels = [
+        label
+        for label, group in zip(
+            labels, r.api("GET", "/api/diagnostic").json()["models"]["groups"], strict=False
+        )
+        if group["publisher_id"] + group["hosting"] in drawn
+    ]
+    local_headers = [
+        label.split(" · ", 1)[1] for label in drawn_labels if label.startswith("Sur ce poste")
+    ]
+    network_headers = [
+        label.split(" · ", 1)[1] for label in drawn_labels if label.startswith("Réseau")
+    ]
     r.check(
-        headers == [label.split(" · ", 1)[1] for label in labels],
-        "un en-tête par groupe d'éditeur, ceux du sélecteur, dans son ordre",
-        f"{headers} · {labels}",
+        headers == [*local_headers, "Fournisseurs", *network_headers],
+        "un en-tête par groupe d'éditeur des cartes dessinées, dans l'ordre du sélecteur, le "
+        "groupe "
+        "des fournisseurs en tête de la zone cloud",
+        f"{headers} · {drawn_labels}",
     )
     r.check(
         "Capacités lues comme au chargement" in page.inner_text("body"),
@@ -20351,6 +20733,7 @@ def s_agent_eval(r: Run) -> None:
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic", s_diagnostic),
+    ("cloud_catalog", s_cloud_catalog),  # C5b: the providers' cards
     ("programme", s_programme),
     ("bare_llm", s_bare_llm),
     ("short_memory", s_short_memory),
