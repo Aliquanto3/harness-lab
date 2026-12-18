@@ -57,7 +57,7 @@ from harness_lab.session.app_session import (
     DistributionMissing,
     SendRefused,
 )
-from harness_lab.session.diagnostic import DiagnosticSession, Refused
+from harness_lab.session.diagnostic import DiagnosticSession, Refused, UnknownProvider
 from harness_lab.trace import otel as trace_otel
 from harness_lab.trace.envelope import Envelope
 from harness_lab.trace.journal import get_journal
@@ -87,6 +87,20 @@ class SelectModelIntention(BaseModel):
 
 class SetApiKeyIntention(BaseModel):
     id: str
+    key: SecretStr  # AD-15: a secret from the intention to the adapter
+
+
+class CatalogRefreshIntention(BaseModel):
+    """C5a: a provider's model list read again for its card; `force`, « Actualiser »."""
+
+    provider: str
+    force: bool = False
+
+
+class SetProviderKeyIntention(BaseModel):
+    """C5a: the key typed on a provider's card."""
+
+    provider: str
     key: SecretStr  # AD-15: a secret from the intention to the adapter
 
 
@@ -1397,6 +1411,50 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
         app_session.use_api_key(intention.id)
+        return shown(answer)
+
+    def _unknown_provider() -> HTTPException:
+        return HTTPException(status_code=404, detail=t("web.unknown.cloud_provider"))
+
+    @app.post("/api/intentions/cloud_catalog_refresh")
+    def cloud_catalog_refresh(intention: CatalogRefreshIntention) -> dict[str, object]:
+        """C5a (F5, F6): a provider's list read again, then its card. Not class (b): the page
+        reads its cards at each opening, whatever the session does. AD-15: the provider is
+        one of the configuration's, 404 otherwise."""
+        try:
+            return shown(session.refresh_provider_catalog(intention.provider, intention.force))
+        except UnknownProvider:
+            raise _unknown_provider() from None
+
+    @app.get("/api/cloud/catalog/{provider}")
+    def cloud_catalog(provider: str, model: str | None = None) -> dict[str, object]:
+        """C5a: a provider's card's menu, from its saved list (no network call); `model`,
+        that model's detail."""
+        try:
+            return shown(session.provider_catalog(provider, model))
+        except UnknownProvider:
+            raise _unknown_provider() from None
+
+    @app.post("/api/intentions/set_provider_key")
+    def set_provider_key(intention: SetProviderKeyIntention) -> dict[str, object]:
+        """C5a, class (b): the key of a provider's card, saved with its host; the active cloud
+        model, if it is of this provider, sends it at once. The answer never repeats it."""
+        if session.cfg.cloud_provider(intention.provider) is None:  # 404 before 409
+            raise _unknown_provider()
+        _diagnostic_class_b()
+        try:
+            answer = session.set_provider_key(intention.provider, intention.key)
+        except UnknownProvider:
+            raise _unknown_provider() from None
+        except Refused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        active = app_session.active_choice()
+        if active is not None and active.kind == "cloud":
+            entry = session.cfg.cloud_model(active.ref)
+            if entry is not None and entry.provider_id == intention.provider:
+                app_session.use_api_key(active.ref)
         return shown(answer)
 
     @app.post("/api/intentions/test_cloud_model")

@@ -344,3 +344,55 @@ l'orchestrateur, sans changer les décisions d'Anaël :
    fournisseurs.
 8. `Config.cloud_model(id)` reste la recherche des modèles déclarés ; les appelants et la
    forme `selected_model = {kind, provider, model}` relèvent de C3.
+
+
+## Fiche C5 relue avant le code (2026-12-18)
+
+Relue contre main + C3 (21738735). Décisions de l'orchestrateur ci-dessous (ambiguïtés de la spec tranchées, rien qui revienne à Anaël). Story découpée : **C5a back** puis **C5b front**.
+
+### 1. Existant
+- `models/cloud_catalog.py` : `CatalogModel`, `CatalogState`, `cached_catalog` (sans réseau), `read_catalog`, `refresh_catalog` (émet `cloud_catalog_updated`) ; synchrones, sans exception.
+- `config.py` : `CloudProvider` (`.host`), `cloud_providers`, `cloud_provider(id)`, `catalog_cloud_model`, `cloud_model_for`, `cloud_ref`, `cloud_last_models`, `provider_key_slot`, `_key_slots`, `cloud_key(entry)`, `cloud_key_source`, `api_key_host_changed`, `write_api_key`, `delete_api_key`.
+- Session : `diagnostic.cloud_rows`, `select_cloud(provider=, model=)`, `set_api_key(model_id)`, `test_cloud_model`, `effects.ApiKeySet`, `app_session.use_api_key(model_id)`.
+- Web : `GET /api/diagnostic`, `select_model{kind:cloud,provider,model}`, `set_api_key{id}`, `test_cloud_model{provider,model}`.
+
+### 2. C5a — back (contrats JSON figés ici, C5b les consomme)
+- (a) `config.provider_key(provider)` / `provider_key_source(provider)` : ordre `provider:<id>` (même hôte) > anciens emplacements des modèles déclarés de ce fournisseur (même hôte) > `key_env`. Plus `provider_key_host_changed`.
+- (b) `POST /api/intentions/cloud_catalog_refresh {provider, force}` : un appel par fournisseur ; la page les lance en parallèle une fois par chargement (jamais au repeint) ; « Actualiser » = `force=true`. Clé exigée absente → `cached_catalog` + raison, sans `refresh_catalog`.
+- (c) `DiagnosticSession` garde le dernier `CatalogState` par fournisseur (pour l'erreur : CA7, « clé refusée » `models.cloud_catalog.key_refused`). Perdu au redémarrage : accepté.
+- (d) `/api/diagnostic` gagne `cloud.providers[]`, sans réseau ni liste : id, name, logo, `key_state` (absent | stored | env | refused | reenter), `key_source`, `key_env`, hosting, training, notes, `count`, `fetched_at`, `stale`, `error_text`, `last_model`. `last_model` via `load_config().cloud_last_models` (pas `session.cfg`). `count` mémorisé selon le mtime du cache (OpenRouter ~1 Mo).
+- (e) `GET /api/cloud/catalog/{provider}` : `recommended[]` puis `others[]` (id, window, tools, reasoning, price ou null), modèle mémorisé disparu marqué `gone`. `?model=` → détail d'un modèle via `cloud_model_for` (capacités, `price_text`, `warning`, `disabled_text`).
+- (f) `POST /api/intentions/set_provider_key {provider, key: SecretStr}` : `ApiKeySet(id=provider_key_slot(id), host=provider.host)`, clé appliquée au modèle actif s'il est de ce fournisseur, puis refresh(force).
+- `provider` validé par `cloud_provider()` → 404 sinon (AD-15 : aucune URL venue du front).
+- `harness-lab.toml` : commentaires :388-392, :637 (« la clé saisie au diagnostic est propre à chaque ligne », devenu faux), :684 ; exemple OpenRouter ; commentaire clé Gemma.
+- Textes `content/messages.yaml` + en/de.
+- Tests : nouveau `tests/test_cloud_provider_cards.py` ; réaligner `test_web_app`, `test_cloud_providers`, `test_model_catalog`. Test : un 401/403 n'écho jamais la clé ; aucune réponse/événement ne contient la clé.
+
+- **C5a livrée** : contrats JSON exacts dans `spec-c5a-cartes-fournisseurs-back.md`, section « C5a livrée ».
+
+### 3. Sécurité (AD-15, AD-20)
+- La clé : `SecretStr` seulement ; le gestionnaire 422 n'écho jamais la valeur ; jamais dans une réponse, un événement, un log, le cache, OTLP ; `error_text` masqué (`mask_key`) ; jamais envoyée à une liste publique (OpenRouter).
+- Front : `type=password autocomplete=off`, champ vidé après envoi, jamais dans `localStorage`.
+
+### 4. Décisions (ambiguïtés de la spec)
+1. Ordre des clés : celui de 2(a).
+2. F5 « à l'ouverture » : intention par fournisseur 2(b), aucun réseau dans `/api/diagnostic`.
+3. `models.groups` garde une entrée par modèle cloud (sélecteur de l'atelier) ; `#cloud-models` affiche les cartes fournisseurs ; le sélecteur ajoute le modèle de catalogue actif.
+4. `[[cloud.models]]` sans `provider_id` (anciens réglages, 6 faux modèles E2E) : carte de pseudo-fournisseur à une option, sans « Actualiser », clé via `set_api_key{id}`.
+5. « Recommandés » = modèles déclarés `recommended = true` ; autres déclarés dans « Tous les modèles » ; déclaré ∩ liste : une seule option, la déclarée gagne.
+6. Filtres : seul le filtre d'hébergement s'applique aux cartes fournisseurs ; le dire dans le texte de la page.
+7. CA4 : `<option disabled>` + « n'est plus proposé par le fournisseur » ; avertissement sur la carte si c'est l'actif.
+8. CA5 : « Tester » désactivé sans clé, avec la raison ; focus sur le champ de clé.
+9. F9 OpenRouter : afficher « Éditeur », jamais « hébergeur ».
+10. > 20 modèles : `<input type=search>` au-dessus du `<select>` ; recommandés et option sélectionnée toujours visibles.
+11. Présélection : choix enregistré s'il est de ce fournisseur > `cloud_last_models[id]` > premier recommandé > premier de la liste.
+12. Logos : pastille d'initiales par défaut (Groq, OpenRouter) ; un logo seulement avec sa source dans `logos/SOURCES.md`.
+13. T9 page Sécurité : hors C5 (C6).
+14. E2E : les six vrais fournisseurs restent activés ; OpenRouter (public) échoue à travers le proxy fermé et sert de CA7 réel ; surveiller les contrôles « rien ne sort du poste ».
+
+### 5. C5b — front
+- `web/static/diagnostic.html` (vue compacte C4 : ne pas casser la densité, CA9), `content/ui.yaml` + en/de, éventuellement `content/models/publishers.yaml`, logos.
+- E2E : `tools/e2e/fake_openai.py` sert déjà `GET /v1/models` ; ajouter un préfixe `/catalog/v1` (> 20 modèles, un embedding, clé exigée) et `/router/v1/models` au format OpenRouter (public) ; routes de contrôle `/_e2e/catalog_hits` (CA3), `/_e2e/catalog_drop` (CA4), `/_e2e/catalog_fail` (CA7). `tools/e2e/stack.py` `settings()` : deux fournisseurs factices. `tools/e2e/README.md`.
+- Scénarios à réaligner (`run_e2e.py`) : `_goto_diagnostic`, `_cloud_card` (sélecteur par nom de fournisseur), `diagnostic` (`_diagnostic_cards`, `_density_shown`), `model_switch`, `model_catalog` (`_models_row("cloud:gemini")`, `cloud_count`, `_models_sort_and_filters`, `_models_page_language`), `themes`, `annex_language`, `markdown` (`_LISTS_JS`), `context_window`.
+- Nouveau scénario `cloud_catalog` (CA1–CA5, CA7, CA8 côté page) dans `SCENARIOS`. E2E : la clé n'apparaît ni dans la page, ni dans `/api/diagnostic`, ni dans le SSE, ni dans `cloud_catalog/*.json`.
+- Captures 1600×900 clair et sombre.

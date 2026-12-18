@@ -386,9 +386,10 @@ codecarbon_cost_mb = 80
 
 [cloud]
 # Modèles cloud compatibles OpenAI (story 11, AD-4, AD-5, AD-20). Aucune clé ici : la clé
-# se saisit au diagnostic et reste dans api_keys.json, dans le dossier de données, ou vient
-# de la variable d'environnement que nomme key_env (jamais sa valeur ici). Une clé saisie
-# passe avant la variable.
+# se saisit sur la carte de son fournisseur, page Modèles (C5), et reste dans api_keys.json,
+# dans le dossier de données, ou vient de la variable d'environnement que nomme key_env (jamais
+# sa valeur ici). Une clé saisie passe avant la variable. Elle ne part que vers l'hôte pour
+# lequel elle a été saisie, jamais vers une liste publique (celle d'OpenRouter se lit sans clé).
 # hosting_text et notes_text d'une entrée [[cloud.models]] sont saisis par l'opérateur et
 # affichés tels quels dans l'avertissement et le bandeau du modèle, quelle que soit la langue
 # de l'interface (fr, en ou de), même après un changement de langue en cours de séance : ils
@@ -428,7 +429,9 @@ neutralize_markers = [
 # écarte le fournisseur, son hôte (liste d'adresses autorisées) et ses modèles. Dans
 # settings.json, les fournisseurs fusionnent par id, champ par champ, comme les modèles.
 # Une clé saisie pour un fournisseur (rangée provider:<id> dans api_keys.json) sert à tous ses
-# modèles ; elle passe avant une clé saisie pour un modèle, qui passe avant key_env.
+# modèles ; elle passe avant une clé saisie pour un modèle, qui passe avant key_env. C5 : une
+# clé saisie avant C5 pour un modèle déclaré du fournisseur (même hôte) sert aussi à sa carte
+# et à ses autres modèles, sans réécrire api_keys.json.
 [[cloud.providers]]
 id = "groq"
 provider = "Groq"
@@ -501,6 +504,11 @@ ecologits_provider = "openai"
 # modèles est publique (lue sans clé). Aucun modèle recommandé pour l'instant. En-têtes
 # d'attribution (HTTP-Referer, X-Title) absents par défaut : aucune identité n'est envoyée sans
 # l'accord de l'opérateur, qui peut les ajouter dans extra_headers (settings.json).
+# Exemple de modèle recommandé, dans settings.json (cloud.models, même forme qu'ici) :
+#   {"id": "openrouter_llama", "provider_id": "openrouter", "recommended": true,
+#    "model": "meta-llama/llama-3.3-70b-instruct", "tools": true, "context": 131072}
+# Sur sa carte, OpenRouter affiche l'éditeur du modèle (préfixe de l'id), pas l'hébergeur réel,
+# que sa liste ne donne pas.
 [[cloud.providers]]
 id = "openrouter"
 provider = "OpenRouter"
@@ -634,7 +642,7 @@ resend = false
 # contenus de l'offre gratuite servent à améliorer les produits Google, mais les utilisateurs
 # de l'EEE, de Suisse et du Royaume-Uni ont les règles de l'offre payante, quota gratuit
 # compris : d'où training = "no", et trial = true (offre gratuite seule, quota non publié).
-# La clé saisie au diagnostic est propre à chaque ligne ; GEMINI_API_KEY sert aux deux.
+# La clé saisie sur la carte Google AI Studio sert aux deux lignes, comme GEMINI_API_KEY.
 # Secours, dans settings.json : gemma-4-31b-it (dense, plus lent, même API), avec son
 # empreinte : {"id": "gemma", "model": "gemma-4-31b-it",
 #   "impacts": {"provider": "google_genai", "model": "gemma-4-31b-it"}}.
@@ -681,7 +689,7 @@ resend = false
 # les deux modèles le 2026-10-03), et sans réflexion aucun bloc n'est renvoyé.
 # Réflexion : renvoyée telle quelle, signature comprise (resend, format thinking_blocks), au
 # seul modèle qui l'a produite ; sans elle, une boucle d'outils avec réflexion est refusée.
-# La clé vient de ANTHROPIC_API_KEY ou se saisit au diagnostic (en-tête x-api-key).
+# La clé vient de ANTHROPIC_API_KEY ou se saisit sur la carte Anthropic (en-tête x-api-key).
 # Haiku 4.5 : réflexion manuelle, budget de 1 024 tokens, sous la réserve de 1 536 (512 restent
 # à la réponse) ; température réglable au « LLM nu », réflexion éteinte seulement (Anthropic
 # la refuse avec la réflexion). Pas de top-p : Haiku 4.5 refuse temperature et top_p ensemble
