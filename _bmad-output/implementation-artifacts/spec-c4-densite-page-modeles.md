@@ -32,7 +32,7 @@ sur la page refaite par `spec-modeles-focus-utilisables.md`. La refonte en carte
 - Tests : `tests/test_web_app.py` (réglage, repli sur `compact`) ; E2E `diagnostic` (grille
   compacte et détaillée, CA9, repli au clavier, persistance, captures `01c`, `01d`).
 
-## Report
+## Report (levé, voir la décision ci-dessous)
 - La pile E2E n'a que 14 cartes et le panneau des contrôles, ouvert à un avertissement, plus la
   zone locale poussent les cartes cloud sous la ligne de flottaison (1 carte visible à
   1600 x 900) : le contrôle est proportionné (5 colonnes, 5 cartes d'un groupe sur une ligne,
@@ -53,3 +53,39 @@ comportement de la PR #184) :
   s'étend sur 2 ou 3 colonnes ; un groupe qui contient la carte dépliée prend toute la ligne.
 - Mesure E2E (pile de 14 cartes, 1600 x 900) : 14 cartes visibles sans défilement sur 14 ; le
   contrôle exige au moins min(16, nombre de cartes).
+
+## Revue
+
+### Passe 1 (2026-12-18, SHA revu b2c3beba, CI absente)
+Branche rebasée sur `origin/main` (6d31f542, B2) sans conflit ; non poussée (consigne de
+l'orchestrateur), donc pas de run de CI de branche : tests ciblés et E2E en local.
+- Important · medium · second avis 1 · corrigé : `save_setting` sans verrou ni écriture
+  atomique, désormais appelé aussi par l'intention web (fil du pool) ; un fichier lu tronqué se
+  lisait `{}` et la réécriture effaçait tout. `_SETTINGS_LOCK` (RLock) sur lecture et écriture,
+  fichier temporaire unique puis `os.replace` ; test de 6 fils concurrents (échouait avant).
+- Important · medium · second avis 2 · corrigé : libellé de la bascule qui change avec
+  `aria-pressed` (« Vue compacte, enfoncé » en vue détaillée). Le libellé dit l'action,
+  `aria-pressed` retiré.
+- Important · medium · second avis 3 · corrigé : aucun E2E de l'ouverture de « Contrôles » à un
+  échec bloquant en vue compacte. Cas ajouté au scénario `model_catalog`.
+- Nit · low · second avis 4 · corrigé : un contrôle qui devient bloquant rouvre « Contrôles »
+  même après un repli de l'utilisateur (`wasBlocking`).
+- Nit · low · second avis 5 · corrigé : CA3 de `spec-modeles-focus-utilisables.md` amendé.
+- Nit · low · second avis 6 · corrigé : section « Report » marquée levée.
+- Nit · low · second avis 7 · rejeté : les groupes ne sont pas recréés au repeint, `patchList`
+  et `morph` gardent les nœuds de même balise (le `summary` focalisé survit) ; seule la
+  bascule de vue change la balise, et le focus est alors sur le bouton.
+- Nit · low · second avis 8 · corrigé : enregistrements de la vue mis en série (chaîne de
+  promesses), seule l'erreur du dernier clic s'affiche.
+- Nit · low · second avis 9 · corrigé : `read_settings` attrape `ValueError` (UTF-8 invalide
+  compris) ; test ajouté.
+- Nit · low · second avis 10 · vérifié : rendu 1600 x 900 clair et sombre, contraste du texte
+  des nouveaux éléments ≥ 5,68:1 (taille et fournisseur de la carte en sombre, le plus bas).
+- Nit · low · reviewer · non corrigé : à 1600 px, les noms des cartes cloud sont coupés à 6 à
+  10 caractères (pastille « Clé manquante » et étiquette réseau à côté) ; le `title` donne le
+  nom entier. À revoir avec C5 (cartes fournisseurs).
+- Nit · low · reviewer · non corrigé : un groupe replié garde son `--span` de 2 ou 3 colonnes.
+- Pre-existing · low · reviewer : `save_setting` réécrit un `settings.json` illisible (édité à
+  la main) avec la seule clé écrite ; seul `first_launch` s'en garde.
+- Complexité : 0 constat (`closedGroups` et la recherche du groupe courant par clé, en
+  O(groupes) par groupe au repeint, restent négligeables : quelques dizaines de groupes).

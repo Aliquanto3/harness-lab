@@ -75,7 +75,10 @@ consultables, repliés, pour qui cherche un modèle manquant.
   dans aucun groupe d'éditeur, la section « Modèles non utilisables (2) » est fermée, et une
   fois ouverte elle montre pour chacun la raison et le message technique.
 - **CA3.** Given un contrôle du poste en avertissement (réseau), When la page s'ouvre, Then
-  « Contrôles » s'ouvre d'office comme aujourd'hui.
+  « Contrôles » s'ouvre d'office comme aujourd'hui, en vue détaillée. Amendé par C4 (F12,
+  `spec-c4-densite-page-modeles.md`) : en vue compacte, la vue par défaut, « Contrôles » reste
+  replié avec son résumé d'une ligne (compte et signe ⚠), et ne s'ouvre d'office qu'à un échec
+  bloquant.
 - **CA4.** Given une carte à deux sources, une active et une incompatible, When la liste
   s'affiche, Then elle reste dans son groupe avec la pastille « Actif ».
 - **CA5.** Given un GGUF d'architecture `gemma4` nommé `NVIDIA-Nemotron-3.5-Bolt-E4B`, When
