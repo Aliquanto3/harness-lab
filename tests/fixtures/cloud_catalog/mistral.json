@@ -1,0 +1,15 @@
+{"object": "list", "data": [
+  {"id": "mistral-small-latest", "object": "model", "owned_by": "mistralai", "max_context_length": 131072,
+   "capabilities": {"completion_chat": true, "function_calling": true, "vision": false}},
+  {"id": "mistral-small-2506", "object": "model", "owned_by": "mistralai", "max_context_length": 131072,
+   "capabilities": {"completion_chat": true, "function_calling": true}},
+  {"id": "mistral-small-latest", "object": "model", "owned_by": "mistralai", "max_context_length": 131072,
+   "capabilities": {"completion_chat": true, "function_calling": true}},
+  {"id": "codestral-mamba", "object": "model", "owned_by": "mistralai", "max_context_length": 262144,
+   "capabilities": {"completion_chat": true, "function_calling": false}},
+  {"id": "mistral-embed", "object": "model", "owned_by": "mistralai", "max_context_length": 8192,
+   "capabilities": {"completion_chat": false, "function_calling": false}},
+  {"id": "mistral-moderation-latest", "object": "model", "owned_by": "mistralai", "max_context_length": 8192,
+   "capabilities": {"completion_chat": true, "function_calling": false}},
+  {"object": "model", "owned_by": "mistralai"}
+]}

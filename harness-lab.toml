@@ -405,6 +405,9 @@ estimate_ratio = 1.0
 # Délais de l'appel au modèle cloud, en secondes : connexion, puis lecture du flux.
 connect_timeout_s = 10
 read_timeout_s = 60
+# C2 : la liste des modèles d'un fournisseur est gardée dans le dossier de données et relue au
+# plus une fois par ce nombre d'heures (0 : à chaque ouverture) ; « Actualiser » la relit.
+catalog_ttl_hours = 24
 # Marqueurs de gabarit neutralisés dans tout texte du harnais (AD-4, étape 2).
 neutralize_markers = [
     "<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|start|>", "<|end|>", "<|message|>",

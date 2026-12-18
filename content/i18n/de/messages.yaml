@@ -2028,6 +2028,15 @@ models:
       not_object: "die Argumente von „{name}“ sind kein JSON-Objekt"
       refused_with: "der Anbieter hat den Tool-Aufruf abgelehnt: {said}"
       refused: "der Anbieter hat den fehlerhaften Tool-Aufruf abgelehnt"
+  # `models/cloud_catalog.py` (C2): why a provider's model list is not up to date.
+  cloud_catalog:
+    key_missing: "Kein Schlüssel: die Modellliste von {provider} wird nur mit Schlüssel gelesen."
+    key_refused: "Schlüssel von {provider} abgelehnt (HTTP {status}): die Modellliste wurde nicht gelesen."
+    rate_limited: "{provider} begrenzt die Aufrufe (HTTP 429): vorherige Liste behalten."
+    http_error: "{provider} antwortete mit HTTP {status}: vorherige Liste behalten."
+    unreachable: "{provider} nicht erreichbar ({cause}): vorherige Liste behalten."
+    unreadable: "Die Antwort von {provider} ist unlesbar: vorherige Liste behalten."
+    host_refused: "Host vom Netzwerkschutz abgelehnt ({host}): Liste nicht gelesen."
   # `models/servers.py` (AD-5, AD-16): an already-running local server.
   servers:
     unreachable: "Lokaler Server nicht erreichbar ({url}): {cause}"

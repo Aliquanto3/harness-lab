@@ -1061,6 +1061,7 @@ main:
       context_prefill_started: "Préremplissage du cache commencé"
       context_prefill_ended: "Préremplissage du cache terminé"
       server_cache_used: "Cache du serveur local"
+      cloud_catalog_updated: "Liste des modèles cloud lue"
       mcp_connect_started: "Connexion MCP commencée"
       mcp_connect_ended: "Connexion MCP terminée"
       hook_decided: "Décision d'un hook"
