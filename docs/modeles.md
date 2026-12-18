@@ -120,7 +120,7 @@ retrancher la mesure de la sonde pouvait donner « 0 Mo », ce que la mesure d'a
 évite.
 
 **Budget calculé au lancement.** Par défaut (`budget_mode = "dynamic"`), le budget vaut le plus
-petit de deux nombres : le plafond `budget_mb` (4 096 Mo, NFR-2) et 60 % de la RAM disponible
+petit de deux nombres : le plafond (`budget_mb` s'il est écrit ; sinon le plus grand de 4 096 Mo, NFR-2, et de 25 % de la RAM totale du poste, `budget_total_ratio`) et 60 % de la RAM disponible
 au lancement (`budget_ram_ratio`). Il est calculé une seule fois, au lancement, puis ne bouge
 plus pendant la séance. La ligne « memory » du diagnostic donne la RAM du poste, la RAM
 disponible, la part retenue, le plafond et le budget ; chaque refus donne le même budget et son
@@ -146,7 +146,8 @@ elle, n'a pas de bouton « Arrêter ». Le budget se règle dans `harness-lab.to
 ```toml
 [memory]
 budget_mode = "dynamic"  # ou "fixed"
-budget_mb = 4096         # plafond (dynamic) ou valeur (fixed), en Mo, modèle compris
+# budget_mb = 4096      # plafond imposé (dynamic) ou valeur (fixed), en Mo, modèle compris
+# budget_total_ratio = 0.25  # sans budget_mb : plafond = max(4096 Mo, cette part de la RAM totale ; de 0,1 à 0,5)
 budget_ram_ratio = 0.6   # part de la RAM disponible au lancement (de 0,1 à 0,9)
 load_margin_mb = 256     # marge ajoutée au coût estimé de chaque modèle local
 ```

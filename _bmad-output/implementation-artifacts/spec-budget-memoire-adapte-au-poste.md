@@ -2,7 +2,7 @@
 title: 'Budget mémoire adapté au poste et à la carte graphique'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'review'
 baseline_revision: '440b4592'
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/deferred-work.md'
@@ -218,3 +218,10 @@ Une story par couche, dans cet ordre (chacune au plus 3 fichiers source) :
 
 Story 3 à risque moyen (règle de refus) : fiche relue avant le code. Les autres : voie
 légère (`dev-story` → `second-avis` → `reviewer`).
+
+## Story B1 livrée (T1, plafond proportionnel)
+
+- `config.py` : `DEFAULT_BUDGET_TOTAL_RATIO`, `BUDGET_MIN_CAP_MB`, `compute_memory_budget(mode, cap_mb | None, ratio, total_ratio)`, `MemoryBudget.cap_source` et `total_ratio`, réglage `[memory] budget_total_ratio` borné à [0,1 ; 0,5].
+- CA1 : `cap_source` reste `"default"` quand 25 % de la RAM totale ne dépasse pas 4 096 Mo, donc les textes du PC 16 Go sont ceux de 2.1.1. `"ram_total"` seulement au-dessus.
+- `harness-lab.toml` : `budget_mb` mis en commentaire (écrit, il imposerait le plafond et neutraliserait T1).
+- Reports : GPU (B2), part vidéo des modèles servis (T3 à T5).
