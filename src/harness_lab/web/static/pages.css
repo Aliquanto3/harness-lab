@@ -225,6 +225,16 @@
   }
 }
 
+/* D2: at 1280 px the bar overflowed: 1312 px for 1262 in projection mode (labels × 1.2,
+   « Dépense » with its economy chip), 1257 px for 1230 in German. Under 1400 px it tightens
+   its gaps and padding; nothing is hidden, « Dépense » stays whole in every language. */
+@media (width < 1400px) {
+  .site-nav {
+    gap: var(--spacing-2);
+    padding: 0 var(--spacing-2);
+  }
+}
+
 /* Story 17.1: under 640 px (360 px phone), the links, « Dépense », « Journal » and the menu
    wrap onto several lines instead of pushing the page sideways (the flyouts stay anchored to
    the bar's right edge, inside the window). */
