@@ -288,3 +288,37 @@ jugement sur tests ciblés locaux. Diff relu : `1d67a661..c62adb13`.
   de la sonde reste vivant après 5 s) ; B2 ne touche pas `_run_probe`. À surveiller en CI.
 - Tests : ciblés (gpu, memory_budget, cli_diagnostic, backend_messages, i18n, greenops) :
   6 022 passés, 1 sauté, 1 échec instable ci-dessus ; contrôle rapide vert.
+
+## Fiche B3 relue avant le code (2026-12-18)
+
+Relecture de T3/T4 contre le code (second avis, 12 constats dont 5 high). Constat clé :
+un modèle servi déjà en mémoire n'est jamais refusé (`AppSession._checked`, AD-8). Le refus
+du 2026-12-18 portait donc sur un modèle Ollama **pas encore chargé** : c'est F4 qui le lève.
+Règles de l'orchestrateur, qui priment sur T3/T4 (décisions d'Anaël inchangées) :
+
+1. **Modèle servi résident** : toujours accepté (AD-8, inchangé). Son `_Grant` ne compte que
+   la part RAM (`size - size_vram`), pour ne pas refuser à tort un autre chargement (RAG).
+   CA3 se lit ainsi : accepté, compté 0,5 Go en RAM, part vidéo connue pour la fiche (B4).
+   Jamais de comparaison d'un modèle résident à la VRAM libre (elle l'exclut déjà).
+2. **VRAM libre relue** à chaque contrôle de chargement ou de rechargement (changement de
+   modèle, `check_window`), jamais pendant un tour : fonction de `models/gpu.py` (même
+   délai, même absence d'exception), pas la valeur figée de `MemoryBudget`.
+3. **Carte la plus libre** : le test « tient en mémoire vidéo » prend le maximum de
+   `free_bytes` par carte, pas la somme.
+4. **F4, Ollama non chargé, `gpu = "auto"`** : si VRAM libre (règle 3) ≥ coût estimé, accepté
+   sans compter de RAM, `_Grant(estimated_vram=True)`, raison « estimé en mémoire vidéo » ;
+   sinon tout le coût en RAM, exactement comme aujourd'hui (pas de calcul de débordement
+   partiel). La garde `cost_bytes <= 0` ne court-circuite pas ce chemin.
+5. **Rechargement d'un Ollama à une autre fenêtre** (`check_window`, `_reload_cost`) : même
+   règle 4.
+6. **llama-server** : inchangé (`served_bytes` en RAM, 0 en VRAM, pas de partage par RSS).
+7. **Lecture de `size_vram`** : sans `_positive` (0 = tout en RAM), bornée à [0 ; `size`],
+   absente = tout en RAM ; ignorée quand `gpu = "off"` (comportement actuel, CA4 : avec
+   `off`, le cas F4 est refusé comme aujourd'hui).
+8. **Pas de remplacement de l'estimation** au premier `/api/ps` ni de « refus au premier appel
+   réel » : si Ollama manque de mémoire, son erreur remonte comme aujourd'hui. Passer d'un
+   Ollama sur GPU à un autre : la VRAM de l'ancien est encore occupée à la relecture, donc
+   repli prudent sur la règle RAM actuelle ; documenté, pas de `_without_vram`.
+9. **Refus** : le texte RAM actuel, plus, quand une carte est vue, la phrase
+   `models.load_registry.vram_insufficient` (« Mémoire vidéo libre : X Mo, pas assez pour
+   le modèle entier (Y Mo). »), fr, en, de.
