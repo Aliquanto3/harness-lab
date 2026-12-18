@@ -388,3 +388,9 @@ embeddings, `gpu = "off"` et carte illisible gardent la règle RAM (lecture du c
   tests « marge » et « pas de lecture » échouent sans le correctif.
 - Report : vérification sur PC avec carte NVIDIA (T7) : charger un Ollama non résident plus
   gros que le budget RAM, voir « estimé en mémoire vidéo » puis la fiche B4.
+
+## B4 livrée (fiche modèle : part en mémoire vidéo)
+
+- `ModelCandidate.vram_bytes` (champ calculé du payload, = `served_vram_bytes`, 0 avec `[memory] gpu = "off"`) ; `diagnostic.html` (`servedMemory`) ajoute « , dont X Go en mémoire vidéo » (clé `diagnostic.served.vram`, fr/en/de) pour un modèle servi en mémoire, en vue détaillée et dans la carte dépliée de la vue compacte.
+- E2E : second modèle du faux Ollama (`faux-ollama-gpu`, GGUF écrit par `stack.py`, `size_vram` dans `/api/ps`), vérifié dans `local_server`, capture `01e-diagnostic-memoire-video`. L'affichage ne dépend que de `size_vram`, pas de la carte du poste.
+- Report : les captures 01b/01c/01d/43/44 changent avec ce nouveau modèle de la pile E2E ; à régénérer au prochain passage de recette.

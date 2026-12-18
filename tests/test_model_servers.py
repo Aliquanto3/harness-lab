@@ -2129,7 +2129,17 @@ def test_discovery_keeps_the_video_memory_part_apart(fake, monkeypatch, tmp_path
 
     ollama = {c.engine: c for c in candidates}["ollama"]
     assert ollama.served_bytes == int(5.4 * GB) and ollama.served_vram_bytes == int(4.9 * GB)
-    assert "served_vram_bytes" not in ollama.model_dump()  # B4 shows it, not this story
+    payload = ollama.model_dump()
+    assert "served_vram_bytes" not in payload
+    assert payload["vram_bytes"] == int(4.9 * GB)  # B4: the card shows « dont 4,9 Go »
+    assert payload["served_bytes"] == int(5.4 * GB)
+
+    cfg = config.load_config()
+    cfg.values["memory"] = {"gpu": "off"}
+    off = discovery._server_candidates(cfg, transport=httpx.MockTransport(fake))
+    ollama_off = {c.engine: c for c in off}["ollama"]
+    assert ollama_off.model_dump()["vram_bytes"] == 0  # gpu = "off": no video memory part
+    assert ollama_off.served_bytes == int(5.4 * GB)
 
 
 def _resident_ollama(tmp_path) -> discovery.ModelCandidate:

@@ -1893,7 +1893,8 @@ diagnostic:
     resident: "bereits im Speicher"
     on_first_call: "vom Server beim ersten Aufruf geladen"
     no_cache: ", ohne seinen Kontext-Cache (Modelldatei für HarnessLab nicht lesbar)"
-    memory: "Speicher des bereitgestellten Modells: {size}{cache}, {where} (von HarnessLab getrennter Prozess)"
+    vram: ", davon {size} GB im Grafikspeicher"
+    memory: "Speicher des bereitgestellten Modells: {size}{vram}{cache}, {where} (von HarnessLab getrennter Prozess)"
     unusable: "Modell nicht nutzbar."
   no_cloud: "Kein Cloud-Modell deklariert (siehe harness-lab.toml)."
   key:
