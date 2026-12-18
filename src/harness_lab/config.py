@@ -6,6 +6,7 @@ overrides in ``settings.json`` (data dir), written by the session only.
 
 from __future__ import annotations
 
+import dataclasses
 import ipaddress
 import json
 import math
@@ -36,6 +37,7 @@ from pydantic import (
 
 if TYPE_CHECKING:  # `messages` imports `config`
     from harness_lab.messages import Message
+    from harness_lab.models.gpu import GpuInfo
 
 
 def data_dir() -> Path:
@@ -594,6 +596,43 @@ class MemoryBudget:
     # keeps the 2.1.1 messages), or the share of the total RAM ("ram_total").
     cap_source: Literal["setting", "default", "ram_total"] = "default"
     total_ratio: float = DEFAULT_BUDGET_TOTAL_RATIO
+    # B2: the graphics cards seen at launch (`[memory] gpu = "auto"`), or `gpu_mode == "off"`.
+    gpus: tuple[GpuInfo, ...] = ()
+    gpu_mode: Literal["auto", "off"] = "auto"
+
+    @property
+    def vram_free_bytes(self) -> int | None:
+        """B2: the free video memory, summed over the cards that say it; `None` if none does."""
+        known = [g.free_bytes for g in self.gpus if g.free_bytes is not None]
+        return sum(known) if known else None
+
+    def gpu_fr(self, lang: str = "fr") -> str:
+        """B2: the graphics card(s) seen, for the diagnostic's `memory` line, in `lang`."""
+        from harness_lab.messages import msg
+
+        def t(key: str, **kw: Any) -> str:
+            return msg(f"config.budget.gpu.{key}", lang, **kw)
+
+        if self.gpu_mode == "off":
+            return t("ignored")
+        if not self.gpus:
+            return t("none")
+        items = []
+        for g in self.gpus:
+            if g.total_bytes is None:
+                items.append(t("unknown", name=g.name))
+            elif g.free_bytes is None:
+                items.append(t("total_only", name=g.name, total=_with_mo(g.total_bytes, lang)))
+            else:
+                items.append(
+                    t(
+                        "item",
+                        name=g.name,
+                        total=_with_mo(g.total_bytes, lang),
+                        free=_with_mo(g.free_bytes, lang),
+                    )
+                )
+        return t("many" if len(items) > 1 else "one", cards=t("sep").join(items))
 
     def calc_fr(self, lang: str = "fr") -> str:
         """How the budget was reached, in Mo (the diagnostic), in `lang` (French by
@@ -999,7 +1038,14 @@ class Config:
                 high=high_t,
             )
         )
-        return compute_memory_budget(mode, cap_mb, ratio, total_ratio)
+        budget = compute_memory_budget(mode, cap_mb, ratio, total_ratio)
+        # B2: `[memory] gpu`: "auto" (default, an unknown value too) or "off" (nothing is called).
+        raw_gpu = self.get("memory", "gpu", default="auto")
+        if isinstance(raw_gpu, str) and raw_gpu.strip().lower() == "off":
+            return dataclasses.replace(budget, gpu_mode="off")
+        from harness_lab.models import gpu
+
+        return dataclasses.replace(budget, gpus=tuple(gpu.detect_gpus()))
 
     @property
     def memory_budget_bytes(self) -> int:

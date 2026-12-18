@@ -902,6 +902,15 @@ config:
       ram_limited: "= {percent} of the {available} of RAM available at launch"
       capped: "= cap [memory] budget_mb"
       capped_ram_total: "= cap of {size} = {percent} of the {total} of RAM"
+    gpu:
+      none: "No graphics card seen."
+      ignored: "Graphics card ignored ([memory] gpu = off)."
+      one: "Graphics card: {cards}."
+      many: "Graphics cards: {cards}."
+      sep: "; "
+      item: "{name}, {total} of video memory, {free} of it free"
+      total_only: "{name}, {total} of video memory"
+      unknown: "{name}, video memory unknown"
   cloud_rejected: "Cloud model “{name}” left out: invalid declaration ({fields}).{reasons} Fix harness-lab.toml or settings.json, then restart HarnessLab."
   cloud_quota: "Unavailable: the quota of {tpm} tokens per minute leaves no room for the context once the answer is reserved ({reserve} tokens)."
   rag_embedding:

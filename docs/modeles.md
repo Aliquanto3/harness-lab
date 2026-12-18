@@ -149,8 +149,15 @@ budget_mode = "dynamic"  # ou "fixed"
 # budget_mb = 4096      # plafond imposé (dynamic) ou valeur (fixed), en Mo, modèle compris
 # budget_total_ratio = 0.25  # sans budget_mb : plafond = max(4096 Mo, cette part de la RAM totale ; de 0,1 à 0,5)
 budget_ram_ratio = 0.6   # part de la RAM disponible au lancement (de 0,1 à 0,9)
+# gpu = "auto"          # "auto" : cherche une carte NVIDIA au lancement ; "off" : l'ignore
 load_margin_mb = 256     # marge ajoutée au coût estimé de chaque modèle local
 ```
+
+**Carte graphique.** Au lancement, HarnessLab cherche une carte NVIDIA (`pynvml` s'il est
+installé, sinon `nvidia-smi`, 1,5 s au plus ; rien n'est installé pour cela) et la dit sur la
+ligne « memory » du diagnostic : nom, mémoire vidéo totale et libre, ou « Aucune carte graphique
+vue ». `[memory] gpu = "off"` l'ignore (rien n'est appelé). Pour l'instant, elle ne change pas
+le budget.
 
 ## Fenêtre de contexte
 
