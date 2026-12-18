@@ -470,6 +470,9 @@ def test_size_text():
         # []` on `llama`, too generic a tag to say Llama on its own: `other`, as today).
         (["llama"], ["SelfMerge-7B"], "other"),
         ([], ["NVIDIA-Nemotron-Nano-9B-v2"], "nemotron"),
+        # `names_first` on Nemotron: a model borrowing another's architecture stays NVIDIA's.
+        (["gemma4"], ["NVIDIA-Nemotron-3.5-Bolt-E4B"], "nemotron"),
+        (["gemma4"], ["gemma-3-4b"], "gemma"),
         ([], ["openai/gpt-oss-120b"], "gpt_oss"),
         ([], ["MiniCPM4-0.5B"], "minicpm"),
         ([], ["llama3.2:3b"], "llama"),
@@ -496,6 +499,14 @@ def test_publisher_for(architectures, names, expected):
 def test_lfm3_served_without_header_is_lfm_in_every_language(lang):
     """Story LFM3: `names_first` on LFM holds in the en and de overlays too."""
     assert catalog.publisher_for(["qwen3"], ["LFM3-1.7B-QAD-Q4_0.gguf"], lang).id == "lfm"
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_nemotron_borrowing_gemma4_is_nvidia_in_every_language(lang):
+    """CA5: `names_first` on Nemotron holds in the en and de overlays too."""
+    nemotron = catalog.publisher_for(["gemma4"], ["NVIDIA-Nemotron-3.5-Bolt-E4B"], lang)
+    assert nemotron.id == "nemotron"
+    assert catalog.publisher_for(["gemma4"], ["gemma-3-4b"], lang).id == "gemma"
 
 
 def test_unknown_publisher_is_last_of_its_hosting():

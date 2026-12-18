@@ -23,5 +23,7 @@ partenariat. Aucun logo n'est chargé depuis le réseau.
 | `claude.png` | Claude (Anthropic) | entier | non renseignée | marque deposee - usage editorial nominatif | client |
 | `deepseek.png` | DeepSeek (DeepSeek AI) | symbole | non renseignée | marque deposee - usage editorial nominatif | client |
 | `huggingface.png` | SmolLM (Hugging Face) | symbole | non renseignée | marque deposee - usage editorial nominatif | client |
+| `liquid.png` | LFM (Liquid AI) | entier (avatar de l'organisation, détouré) | https://avatars.githubusercontent.com/u/134113674 (Liquid4All, Liquid AI) (relevé le 2026-12-18) | marque de son propriétaire, usage nominatif | interne |
+| `openbmb.png` | MiniCPM (OpenBMB) | entier (avatar de l'organisation, détouré) | https://avatars.githubusercontent.com/u/89920203 (OpenBMB) (relevé le 2026-12-18) | marque de son propriétaire, usage nominatif | interne |
 
-Sans logo (LFM, MiniCPM, « Autres éditeurs ») : la page montre l'initiale de l'éditeur.
+Sans logo (« Autres éditeurs ») : la page montre l'initiale de l'éditeur.

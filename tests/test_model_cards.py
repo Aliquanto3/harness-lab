@@ -266,7 +266,8 @@ def test_every_logo_of_the_publishers_is_shipped(lang):
     )
     publishers = yaml.safe_load(path.read_text(encoding="utf-8"))["publishers"]
     logos = {p["id"]: p.get("logo") for p in publishers}
-    assert {i for i, logo in logos.items() if not logo} == {"lfm", "minicpm"}  # the initial
+    assert {i for i, logo in logos.items() if not logo} == set()  # every publisher has one
+    assert logos["lfm"] == "liquid.png" and logos["minicpm"] == "openbmb.png"  # 2026-12-18
     assert logos["granite"] == "ibm.png" and logos["llama"] == "meta.png"  # Anaël, 2026-10-04
     for logo in filter(None, logos.values()):
         assert (LOGOS / logo).is_file(), logo
@@ -279,7 +280,7 @@ def test_every_shipped_logo_is_referenced_small_and_traced():
     sources = (LOGOS / "SOURCES.md").read_text(encoding="utf-8")
     assert "formation interne, à vérifier avant usage client" in sources
     for name in shipped:
-        assert max(_png_size(LOGOS / name)) == 128, name
+        assert 120 <= max(_png_size(LOGOS / name)) <= 128, name  # 126 for a square one
         assert f"`{name}`" in sources, name
     # Served from the page's own folder, never from the network.
     page = (STATIC / "diagnostic.html").read_text(encoding="utf-8")
@@ -302,4 +303,4 @@ def test_logos_reach_the_entries_and_the_groups(tmp_path):
     groups = {g["publisher_id"]: g for g in _groups([_file(path), _file(other)])}
     assert groups["qwen"]["logo"] == "qwen.png"
     assert groups["qwen"]["models"][0]["logo"] == "qwen.png"
-    assert groups["lfm"]["logo"] is None  # the page shows its initial
+    assert groups["lfm"]["logo"] == "liquid.png"

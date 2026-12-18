@@ -1040,6 +1040,8 @@ def test_incompatible_probe_keeps_the_loader_message_as_the_cause(monkeypatch, t
     error = [e.payload for e in get_journal().events_since(before) if e.kind == "harness_error"][0]
     assert error["message_text"] == f"Modèle incompatible : {reason}"
     assert error["cause"] == f"Failed to load model from file: {path}"
+    # The page tells a file's probe failure from a workstation error by these two fields.
+    assert (error["source"], error["path"]) == ("probe", path)
 
 
 def _hf_gguf(monkeypatch, tmp_path, name="hf.gguf"):

@@ -205,11 +205,25 @@ class DiagnosticSession:
         third party's text as it is."""
         return self._rendered(exc)
 
-    def _error(self, message_text: str, cause: str | None, effect_text: str) -> None:
-        get_journal().emit(
-            "harness_error",
-            {"message_text": message_text, "cause": cause, "effect_text": effect_text},
-        )
+    def _error(
+        self,
+        message_text: str,
+        cause: str | None,
+        effect_text: str,
+        *,
+        probe_path: str | None = None,
+    ) -> None:
+        payload: dict[str, str | None] = {
+            "message_text": message_text,
+            "cause": cause,
+            "effect_text": effect_text,
+        }
+        if probe_path is not None:
+            # A file's failed probe: the Models page shows it on the model's card, not among
+            # the workstation checks.
+            payload["source"] = "probe"
+            payload["path"] = probe_path
+        get_journal().emit("harness_error", payload)
 
     def _emit_state(self, reason_text: str) -> None:
         get_journal().emit("session_state", {"state": self.state, "reason_text": reason_text})
@@ -368,6 +382,7 @@ class DiagnosticSession:
             # Lot E (E6): the loader's own message, as the technical detail.
             result.detail or result.reason,
             self._t("probe.marked_incompatible"),
+            probe_path=candidate.path,
         )
         candidate.status = "incompatible"
         candidate.reason = result.reason

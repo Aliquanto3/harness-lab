@@ -9797,17 +9797,18 @@ def s_local_server(r: Run) -> None:
         "diagnostic : llama-server à grand contexte, conseil « -c 4096 »",
         text.replace("\n", " · "),
     )
-    ollama_row = _card(r, "server:ollama/faux-ollama:latest")
-    if ollama_row.count():
-        _unfold(ollama_row)
+    # 2026-12-18: an incompatible-only card leaves its group for the folded section.
+    ollama_row = page.locator(".unusable-item", has_text="faux-ollama:latest")
+    unusable = page.locator("details.unusable-models")
+    if ollama_row.count() and unusable.get_attribute("open") is None:
+        unusable.locator("summary").click()
     r.check(
         ollama_row.count() == 1
+        and _card(r, "server:ollama/faux-ollama:latest").count() == 0
         and "introuvable" in ollama_row.inner_text()
-        and "is-unusable" in (ollama_row.get_attribute("class") or "")
-        and ollama_row.locator(".model-card-head .state-pill").inner_text() == "Incompatible"
-        and ollama_row.get_by_role("button", name="Choisir").count() == 0,
-        "diagnostic : un modèle Ollama sans GGUF lisible est « Incompatible », sa raison dans la "
-        "carte dépliée, sans « Choisir »",
+        and ollama_row.get_by_role("button").count() == 0,
+        "diagnostic : un modèle Ollama sans GGUF lisible est dans « Modèles non utilisables », "
+        "sa raison sur sa ligne, sans carte ni « Choisir »",
         ollama_row.inner_text().replace("\n", " · ") if ollama_row.count() else "absent",
     )
     _unfold(llama_row)
@@ -10066,7 +10067,10 @@ def _cards_shown(r: Run) -> list[dict[str, Any]]:
 
 
 def _shown_ids(r: Run) -> list[str]:
-    return sorted(c for g in _cards_shown(r) for c in g["cards"])
+    """Every card the filters keep: those of the groups, and the lines of the folded section
+    « Modèles non utilisables » (2026-12-18), whose cards left their group."""
+    lines = r.page.eval_on_selector_all(".unusable-item", "ls => ls.map((l) => l.dataset.card)")
+    return sorted([c for g in _cards_shown(r) for c in g["cards"]] + lines)
 
 
 def _order_problems(r: Run, key) -> list[str]:  # noqa: ANN001 - card -> tuple, None unknown
@@ -10346,14 +10350,44 @@ def _diagnostic_card_states(r: Run) -> None:
     }
     lone = {**card, "id": "card:e2e-panne", "name": "e2e-panne", "origin_text": "e2e"}
     lone["source_values"] = [failed["value"]]
-    fake_group = {**group, "hosting": "local", "models": [active, broken, failed]}
-    fake_group["cards"] = [card, lone]
+    # 2026-12-18: two files whose probe failed, every source incompatible.
+    old_paths = ["E:/e2e/vieux-a.gguf", "E:/e2e/vieux-b.gguf"]
+    old_members, old_cards, old_candidates = [], [], []
+    for letter, old_path in zip("ab", old_paths, strict=True):
+        member = {
+            **base,
+            "kind": "file",
+            "ref": old_path,
+            "value": f"file:{old_path}",
+            "usable": False,
+            "disabled_text": "Architecture trop récente (simulée).",
+        }
+        old_members.append(member)
+        old_cards.append(
+            {
+                **card,
+                "id": f"card:e2e-vieux-{letter}",
+                "name": f"e2e-vieux-{letter}",
+                "origin_text": "e2e",
+                "source_values": [member["value"]],
+            }
+        )
+        old_candidates.append(
+            {
+                "source": "models_dir",
+                "status": "incompatible",
+                "path": old_path,
+                "reason": "Architecture trop récente (simulée).",
+            }
+        )
+    fake_group = {**group, "hosting": "local", "models": [active, broken, failed, *old_members]}
+    fake_group["cards"] = [card, lone, *old_cards]
     network = [g for g in real["models"]["groups"] if g["hosting"] == "network"]
     fake = {
         **real,
         "searching": False,
         "progress": None,
-        "candidates": [],
+        "candidates": old_candidates,
         "models": {**real["models"], "groups": [fake_group, *network]},
         "loaded": {"kind": "file", "ref": active["ref"], "label": "e2e-actif"},
         "selected": {"kind": "file", "ref": active["ref"]},
@@ -10381,6 +10415,25 @@ def _diagnostic_card_states(r: Run) -> None:
                 },
             }
             frames.append(f"id: {i + 1}\nevent: diagnostic_check\ndata: {json.dumps(envelope)}\n\n")
+        # The two failed probes: `harness_error` with `source: "probe"` (never a check).
+        for j, old_path in enumerate(old_paths):
+            seq = 5 + j
+            envelope = {
+                "seq": seq,
+                "ts": "2026-10-04T00:00:00Z",
+                "session_epoch": 0,
+                "kind": "harness_error",
+                "actor": "harness",
+                "trigger": "harness",
+                "payload": {
+                    "message_text": "Modèle incompatible : architecture trop récente.",
+                    "cause": f"Failed to load model from file: {old_path}",
+                    "effect_text": "Marqué incompatible.",
+                    "source": "probe",
+                    "path": old_path,
+                },
+            }
+            frames.append(f"id: {seq}\nevent: harness_error\ndata: {json.dumps(envelope)}\n\n")
         return "".join(frames)
 
     stream = {"body": checks("warn")}
@@ -10438,7 +10491,8 @@ def _diagnostic_card_states(r: Run) -> None:
         r.check(
             panel.get_attribute("open") is not None
             and "1 avertissement : réseau" in page.inner_text("#checks-summary"),
-            "un contrôle en avertissement : panneau des contrôles ouvert d'office",
+            "un contrôle en avertissement : panneau des contrôles ouvert d'office, malgré deux "
+            "sondes en échec qui ne comptent pas",
             page.inner_text("#checks-summary"),
         )
         stream["body"] = checks("ok")
@@ -10448,6 +10502,54 @@ def _diagnostic_card_states(r: Run) -> None:
             panel.get_attribute("open") is None,
             "tous les contrôles OK : panneau replié",
             page.inner_text("#checks-summary"),
+        )
+        # CA1: the two failed probes are not among the checks, nor counted.
+        r.check(
+            page.locator("#checks > li").count() == 4
+            and "Modèle incompatible" not in page.inner_text("#checks-panel")
+            and "échec" not in page.inner_text("#checks-summary"),
+            "sondes en échec : aucune ligne « Modèle incompatible » dans les contrôles, résumé OK",
+            page.inner_text("#checks-panel"),
+        )
+        # CA2: out of every publisher group, in the folded section; unfolded, the reason and the
+        # loader's own message of each.
+        section = page.locator("details.unusable-models")
+        expect(section).to_have_count(1, timeout=10_000)
+        names = page.locator(".publisher-group .model-card-name").all_inner_texts()
+        r.check(
+            section.get_attribute("open") is None
+            and section.locator("summary").inner_text() == "Modèles non utilisables (2)"
+            and not any(n.startswith("e2e-vieux") for n in names)
+            and "e2e-actif" in names
+            and "e2e-panne" in names,
+            "deux fichiers incompatibles : hors des groupes, section « Modèles non utilisables "
+            "(2) » repliée ; les cartes « Actif » et « Erreur » restent dans leur groupe",
+            f"{names} · {section.locator('summary').inner_text()}",
+        )
+        r.check(
+            page.inner_text("#models-summary") == "2 modèles utilisables · 2 non utilisables",
+            "résumé : « 2 modèles utilisables · 2 non utilisables »",
+            page.inner_text("#models-summary"),
+        )
+        section.locator("summary").click()
+        expect(section.locator(".unusable-item")).to_have_count(2)
+        first_line = section.locator(".unusable-item").first
+        r.check(
+            "Architecture trop récente (simulée)." in first_line.inner_text()
+            and "e2e-vieux-a" in first_line.inner_text()
+            and f"Failed to load model from file: {old_paths[0]}" in first_line.inner_text()
+            and section.locator(".unusable-item").nth(1).locator(".unusable-technical").count()
+            == 1,
+            "section dépliée : par modèle, son nom, la raison et le message technique du chargeur",
+            first_line.inner_text().replace("\n", " · "),
+        )
+        section.scroll_into_view_if_needed()
+        r.shot("44c-modeles-non-utilisables", full_page=True)
+        page.reload()
+        expect(page.locator("#models-summary")).to_contain_text("non utilisables", timeout=10_000)
+        r.check(
+            page.locator("details.unusable-models").get_attribute("open") is None,
+            "section « Modèles non utilisables » : fermée par défaut à l'ouverture de la page",
         )
     finally:
         page.unroute("**/api/diagnostic")
@@ -10603,11 +10705,15 @@ def s_model_catalog(r: Run) -> None:
     fake_a = _models_row(r, f"cloud:{MODEL_ENTRY_ID}")
     r.check(fake_a.get("reasoning") == "jamais", "carte : harness-lab-fake « jamais »")
     r.check(fake_a.get("state") == "active", "carte : celle du modèle actif dit « Actif »")
-    ollama = _models_row(r, "server:ollama/faux-ollama:latest")
+    # 2026-12-18: the faux Ollama, incompatible, is a line of the folded section, not a card.
+    ollama = page.locator(".unusable-item", has_text="faux-ollama:latest")
     r.check(
-        ollama.get("reasoning") == "inconnu" and "introuvable" in ollama["reasoning_why"],
-        "carte : faux Ollama « inconnu », raison visible « introuvable »",
-        str({k: v for k, v in ollama.items() if k != "text"}),
+        ollama.count() == 1
+        and "introuvable" in (ollama.text_content() or "")
+        and _card(r, "server:ollama/faux-ollama:latest").count() == 0,
+        "faux Ollama : une ligne de « Modèles non utilisables », raison « introuvable », "
+        "pas de carte",
+        ollama.text_content() if ollama.count() else "absent",
     )
     network = page.locator("#cloud-models .model-card")
     cloud_count = len(r.api("GET", "/api/diagnostic").json()["cloud"]["models"])

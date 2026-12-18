@@ -1938,6 +1938,17 @@ models:
   count_filtered:
     one: "{count} Modell von {total}"
     other: "{count} Modelle von {total}"
+  usable_summary:
+    one: "{count} nutzbares Modell"
+    other: "{count} nutzbare Modelle"
+  unusable_summary:
+    one: "{count} nicht nutzbar"
+    other: "{count} nicht nutzbar"
+  unusable:
+    title:
+      one: "Nicht nutzbares Modell ({count})"
+      other: "Nicht nutzbare Modelle ({count})"
+    hint: "Diese Modelle wurden gefunden, lassen sich hier aber nicht laden."
   filters:
     name: "Modelle filtern"
     hosting: "Hosting"

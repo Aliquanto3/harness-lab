@@ -781,6 +781,84 @@ body.annex-page {
   padding: 0 var(--spacing-4) var(--spacing-4);
 }
 
+/* 2026-12-18: the summary « n modèles utilisables · m non utilisables », and the folded
+   section of the models that cannot be used, under the groups (same look as checks-panel). */
+.annex-page .models-summary {
+  margin: var(--spacing-3) 0 0;
+  color: var(--color-ink-soft);
+}
+
+.annex-page .models-summary[hidden] {
+  display: none;
+}
+
+.annex-page .unusable-models {
+  margin-top: var(--spacing-4);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-md);
+}
+
+.annex-page .unusable-models > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-2) var(--spacing-4);
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--rounded-md);
+  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
+    var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
+.annex-page .unusable-models > summary::-webkit-details-marker {
+  display: none;
+}
+
+.annex-page .unusable-models > summary::before {
+  content: "▸";
+  color: var(--color-ink-soft);
+}
+
+.annex-page .unusable-models[open] > summary::before {
+  content: "▾";
+}
+
+.annex-page .unusable-models > summary:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.annex-page .unusable-list {
+  margin: 0;
+  padding: 0 var(--spacing-4) var(--spacing-3);
+  list-style: none;
+}
+
+.annex-page .unusable-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.annex-page .unusable-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.annex-page .unusable-publisher,
+.annex-page .unusable-technical {
+  color: var(--color-ink-soft);
+}
+
+.annex-page .unusable-technical {
+  overflow-wrap: anywhere;
+}
+
 /* models-filters: story 3's band, the hosting in a segmented button, the count last. */
 .annex-page .models-filters {
   display: flex;
