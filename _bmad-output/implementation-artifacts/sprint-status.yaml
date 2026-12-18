@@ -69,7 +69,7 @@ development_status:
   b3-repartition-ram-vram-et-controle: done
   b4-fiche-modele-memoire-video: in-progress
   c1-configuration-fournisseurs: done
-  c2-catalogue-des-modeles: review
+  c2-catalogue-des-modeles: done
   c3-du-catalogue-au-modele: in-progress
   c4-densite-page-modeles: done
   c5-interface-fournisseurs: ready-for-dev

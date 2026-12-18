@@ -147,3 +147,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:30 · B3 · CI · verte (8/8) · d81508d3
 - 2026-12-18 21:30 · B3 · fusion · #193 fusionnée (squash) · a4251b06
 - 2026-12-18 21:30 · B4 · dev · lancé (base main a4251b06) · a4251b06
+- 2026-12-18 21:35 · C2 · CI · verte (8/8) · 661f7fba
+- 2026-12-18 21:35 · C2 · fusion · #191 fusionnée (squash) · e09d462e
+- 2026-12-18 21:35 · C6 · décision · rebasée sur main (captures en conflit reprises de main), 12 tests verts ; PR avec ou après C5 · 6865445c
