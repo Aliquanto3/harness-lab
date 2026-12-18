@@ -1,0 +1,123 @@
+---
+title: 'Fournisseurs cloud, story C5a : cartes fournisseurs (back)'
+type: 'feature'
+created: '2026-12-18'
+status: 'review'
+route: ''
+review_loop_iteration: 0
+context: ['_bmad-output/implementation-artifacts/spec-fournisseurs-cloud-catalogue.md']
+---
+
+## Intent
+
+Section 2 de la « Fiche C5 relue avant le code » de la spec mère, (a) à (f) : le back des
+cartes fournisseurs. Une clé par fournisseur, une intention de lecture de liste par carte, le
+résumé de chaque fournisseur dans `/api/diagnostic` (sans réseau), le menu d'une carte et
+l'enregistrement de la clé d'un fournisseur. Pas de HTML ni de `ui.yaml` (C5b).
+
+## C5a livrée
+
+### Contrats JSON (C5b les consomme tels quels)
+
+**`GET /api/diagnostic` → `cloud.providers[]`** (un par fournisseur activé, ordre de
+déclaration ; aucun appel réseau, aucune liste) :
+
+```json
+{
+  "id": "mistral", "name": "Mistral AI",
+  "logo": "mistral.png",            // fichier de static/logos/, ou null (pastille d'initiales)
+  "initials": "MA",                 // capitales du nom, 2 au plus
+  "host": "api.mistral.ai",
+  "aggregator": false,              // true : OpenRouter (afficher « Éditeur », décision 9)
+  "key_required": true,             // false : liste publique, lue sans clé
+  "key_state": "absent|stored|env|refused|reenter",
+  "key_source": "provider|file|env|null",   // file : ancien emplacement d'un modèle déclaré
+  "key_env": "MISTRAL_API_KEY",     // le nom, jamais la valeur
+  "hosting_text": "…", "training": "yes|no|unknown|…", "training_text": "…", "notes_text": "…",
+  "count": 3,                       // null : liste jamais lue
+  "fetched_at": "2026-12-18T09:12:00+00:00",   // ou null
+  "stale": false,                   // liste absente, plus vieille que le TTL, ou dernière lecture en échec
+  "error_text": null,               // raison de la dernière lecture de la séance (langue de séance, masquée)
+  "last_model": "codestral-mamba"   // cloud_last_models[id] de settings.json, ou null
+}
+```
+
+`key_state` : `refused` si la dernière lecture de la séance a eu 401/403 et qu'une clé
+existe ; sinon `stored` (clé enregistrée), `env`, `reenter` (enregistrée pour un autre hôte),
+`absent`. Sans lecture dans la séance, `count`/`fetched_at` viennent du cache
+(`cached_summary`, relu seulement si mtime ou taille changent) et `error_text` vaut null.
+`cloud.models[]` gagne `provider_id` (null : entrée autonome, pseudo-fournisseur, décision 4)
+et `recommended`.
+
+**`POST /api/intentions/cloud_catalog_refresh`** `{"provider": "mistral", "force": false}` →
+`200 {"provider": <carte ci-dessus>}`. Pas de classe (b) (lisible pendant un tour). Dans le TTL
+et sans `force` : aucun appel. Clé exigée absente : aucun appel, liste gardée,
+`error_text` = « Clé absente : … », pas d'événement. Sinon `refresh_catalog` (événement
+`cloud_catalog_updated {provider_id, fetched_at, count, error_text}`). `404` si fournisseur
+inconnu ou désactivé, `detail` = `web.unknown.cloud_provider`. `422` sans `provider`.
+
+**`GET /api/cloud/catalog/{provider}`** (aucun appel réseau, liste gardée) → `200` :
+
+```json
+{
+  "provider": "mistral", "fetched_at": "…|null", "count": 3,   // null : jamais lue
+  "recommended": [<option>], "others": [<option>],
+  "saved": "…|null",          // modèle du choix enregistré s'il est de ce fournisseur
+  "last_model": "…|null",
+  "preselected": "…|null"     // saved > last_model (s'ils sont proposés) > 1er recommandé > 1er autre
+}
+```
+
+`<option>` = `{"id": "<nom chez le fournisseur, à envoyer en select_model.model>", "ref":
+"<CloudModel.id, loaded.ref, set_api_key.id>", "label", "window": int|null, "tools":
+bool|null, "reasoning": bool|null, "price": {"input_usd_per_mtok", "output_usd_per_mtok"}|null,
+"publisher": "<préfixe OpenRouter>"|null, "declared": bool, "gone": bool}` ; une option `gone`
+(modèle mémorisé absent de la liste lue, jamais quand la liste n'a jamais été lue) a `ref`
+null et `gone_text`. `recommended` = déclarés `recommended = true` ; `others` = autres
+déclarés, puis la liste (le déclaré gagne, une déclaration désactivée masque la ligne), puis
+les `gone`.
+
+`?model=<nom>` → `200 {"provider", "model": {"id", "ref", "label", "window", "tools",
+"reasoning", "from_catalog", "recommended", "price_text"|null, "price_unknown", "disabled_text"|null,
+"key_set", "disclosure", "training_text", "test_hint_text", "warning": {title_text, sent_text,
+provider_text, unseen_text, confirm_text, cancel_text, "catalog_text": "Réglages par défaut… Prix
+inconnu…"|null}|null, "last_test"}}`. Modèle refusé (`CloudChoiceRefused`) : `200 {"provider",
+"model": {"id", "ref": null, "disabled_text"}}`. `404` fournisseur inconnu.
+
+**`POST /api/intentions/set_provider_key`** `{"provider": "mistral", "key": "<SecretStr>"}` →
+`200 {"key_set": true, "message_text": "Clé enregistrée pour Mistral AI…", "provider": <carte>}`.
+Classe (b) (`409` hors `idle`/`diagnostic`). Clé rognée, `ApiKeySet(id="provider:<id>",
+host=provider.host)` → événement `effect_applied {effect: api_key_set, id: "provider:<id>",
+key_set: true}` ; modèle cloud actif de ce fournisseur : `use_api_key` ; puis lecture `force`.
+`409` clé vide (`diagnostic.cloud.key_empty`) ou non enregistrée ; `404` fournisseur inconnu ;
+`422 {"detail", "errors": [{"loc", "type"}]}` sans la valeur.
+
+### Livré
+
+- `config.py` : `provider_key(provider, cfg=None)`, `provider_key_source`,
+  `provider_key_host_changed` ; ordre `provider:<id>` > anciens emplacements des modèles
+  déclarés (activés ou non) du fournisseur, même hôte > `key_env`. `cloud_key(entry)` lit
+  aussi, en dernier recours avant `key_env`, les emplacements des modèles frères (même
+  fournisseur, même hôte) : un modèle de catalogue et Gemma prennent une clé saisie avant C5
+  pour Gemini. La configuration n'est relue que si une telle clé peut exister.
+  `Config.cloud_models_disabled`.
+- `models/cloud_catalog.py` : `cached_summary(provider_id)`, mémo par mtime et taille.
+- `session/diagnostic.py` : `UnknownProvider`, `PROVIDER_LOGOS`, cartes, `refresh_provider_catalog`
+  (dernier `CatalogState` par fournisseur, perdu au redémarrage), `provider_catalog`,
+  `set_provider_key`, `catalog_transport` (tests).
+- `web/app.py` : les trois routes ci-dessus.
+- `harness-lab.toml` : commentaires de clé (:388, :430, Gemma, Anthropic), exemple OpenRouter.
+- `content/messages.yaml` + en/de : `diagnostic.cloud.gone`, `web.unknown.cloud_provider`.
+- Tests : `tests/test_cloud_provider_cards.py` (33 cas). Aucun réalignement nécessaire
+  (`test_web_app`, `test_cloud_providers`, `test_model_catalog` passent tels quels).
+
+## Reports
+
+- C5b : `diagnostic.html`, `ui.yaml`, E2E (fiche C5, section 5). Le front actuel garde
+  `cloud.models`, `set_api_key{id}`, `select_model`, `test_cloud_model`.
+- `GET /api/cloud/catalog/{provider}` relit la liste gardée à chaque appel (OpenRouter
+  ~1 Mo) ; à mémoriser comme `cached_summary` si la page l'appelle souvent.
+- `cloud_key(entry)` d'un modèle sans clé propre relit `harness-lab.toml` quand
+  `api_keys.json` contient une clé du même hôte hors emplacement fournisseur ; coût borné.
+- Logos : table `PROVIDER_LOGOS` en code (4 logos déjà sourcés) ; à déplacer en contenu si
+  C5b ajoute des logos.

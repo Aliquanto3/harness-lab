@@ -1163,6 +1163,11 @@ class Config:
                 disabled.append(model)
         return valid, disabled, errors
 
+    @property
+    def cloud_models_disabled(self) -> list[CloudModel]:
+        """C5a: the valid declarations left out as disabled (`enabled = false`)."""
+        return self._cloud_model_table[1]
+
     def cloud_model(self, model_id: str) -> CloudModel | None:
         """A declared cloud model by its id; C3: else a catalog model by its derived id
         (`catalog_model_id`), read in its provider's saved list (no network call), `None`
@@ -2058,12 +2063,44 @@ def _key_slots(entry: CloudModel) -> list[tuple[str, Literal["provider", "file"]
     return [*slots, (entry.id, "file")]
 
 
+def _saved_key(keys: dict[str, Any], slot: str, host: str) -> str | None:
+    saved = keys.get(slot)
+    if isinstance(saved, dict) and saved.get("host") == host and saved.get("key"):
+        return str(saved["key"])
+    return None
+
+
+def _legacy_slots(
+    provider_id: str, host: str, keys: dict[str, Any], cfg: Config | None
+) -> list[str]:
+    """C5a: the former per-model slots of `provider_id`'s declared models (enabled or not)
+    holding a key for `host`, in declaration order. The configuration is read only when such
+    a slot may exist (a saved key for `host` outside any provider's slot)."""
+    candidates = {
+        slot
+        for slot in keys
+        if not slot.startswith(PROVIDER_KEY_PREFIX) and _saved_key(keys, slot, host)
+    }
+    if not candidates:
+        return []
+    cfg = cfg or load_config()
+    valid, disabled = cfg.cloud_models[0], cfg.cloud_models_disabled
+    return [
+        m.id for m in (*valid, *disabled) if m.provider_id == provider_id and m.id in candidates
+    ]
+
+
 def _file_key(entry: CloudModel) -> tuple[str, Literal["provider", "file"]] | None:
     keys = _api_keys()
     for slot, source in _key_slots(entry):
-        saved = keys.get(slot)
-        if isinstance(saved, dict) and saved.get("host") == entry.host and saved.get("key"):
-            return str(saved["key"]), source
+        key = _saved_key(keys, slot, entry.host)
+        if key:
+            return key, source
+    if entry.provider_id:  # C5a: a key typed for a sibling model of the same provider and host
+        for slot in _legacy_slots(entry.provider_id, entry.host, keys, None):
+            key = _saved_key(keys, slot, entry.host)
+            if key:
+                return key, "file"
     return None
 
 
@@ -2075,8 +2112,9 @@ def _env_key(entry: CloudModel) -> str | None:
 
 def cloud_key(entry: CloudModel) -> SecretStr | None:
     """The only reader of a key (AD-20): `api_keys.json` for this host first (C1: the
-    provider's slot, then the model's own), else the variable `key_env` names (blank counts as
-    absent); `None` when none gives one."""
+    provider's slot, then the model's own; C5a: then the former slots of its provider's other
+    declared models), else the variable `key_env` names (blank counts as absent); `None` when
+    none gives one."""
     found = _file_key(entry)
     key = found[0] if found else _env_key(entry)
     return SecretStr(key) if key else None
@@ -2100,6 +2138,63 @@ def api_key_host_changed(entry: CloudModel) -> bool:
     return any(
         isinstance(saved, dict) and bool(saved.get("key")) and saved.get("host") != entry.host
         for saved in (keys.get(slot) for slot, _ in _key_slots(entry))
+    )
+
+
+def _provider_file_key(
+    provider: CloudProvider, cfg: Config | None
+) -> tuple[str, Literal["provider", "file"]] | None:
+    keys = _api_keys()
+    key = _saved_key(keys, provider_key_slot(provider.id), provider.host)
+    if key:
+        return key, "provider"
+    for slot in _legacy_slots(provider.id, provider.host, keys, cfg):
+        key = _saved_key(keys, slot, provider.host)
+        if key:
+            return key, "file"
+    return None
+
+
+def _provider_env_key(provider: CloudProvider) -> str | None:
+    if not provider.key_env:
+        return None
+    return os.environ.get(provider.key_env, "").strip() or None
+
+
+def provider_key(provider: CloudProvider, cfg: Config | None = None) -> SecretStr | None:
+    """C5a (AD-20): a provider's key, for its model list and its card. In order: its slot
+    `provider:<id>`, then the former slots of its declared models, each only when saved for
+    the provider's host; else the variable `key_env` names. `cfg` (default: `load_config()`)
+    gives the declared models."""
+    found = _provider_file_key(provider, cfg)
+    key = found[0] if found else _provider_env_key(provider)
+    return SecretStr(key) if key else None
+
+
+def provider_key_source(
+    provider: CloudProvider, cfg: Config | None = None
+) -> Literal["provider", "file", "env"] | None:
+    """C5a: where `provider_key` finds the key (`provider`, `file` for a model's former slot,
+    `env`), for display only: never the key itself."""
+    found = _provider_file_key(provider, cfg)
+    if found:
+        return found[1]
+    return "env" if _provider_env_key(provider) else None
+
+
+def provider_key_host_changed(provider: CloudProvider, cfg: Config | None = None) -> bool:
+    """C5a: no usable saved key for the provider, but one was saved (its slot or a declared
+    model's) for another host: it must be typed again."""
+    if _provider_file_key(provider, cfg):
+        return False
+    keys = _api_keys()
+    cfg = cfg or load_config()
+    valid, disabled = cfg.cloud_models[0], cfg.cloud_models_disabled
+    slots = [provider_key_slot(provider.id)]
+    slots += [m.id for m in (*valid, *disabled) if m.provider_id == provider.id]
+    return any(
+        isinstance(saved, dict) and bool(saved.get("key")) and saved.get("host") != provider.host
+        for saved in (keys.get(slot) for slot in slots)
     )
 
 

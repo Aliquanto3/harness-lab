@@ -368,6 +368,8 @@ Relue contre main + C3 (21738735). Décisions de l'orchestrateur ci-dessous (amb
 - Textes `content/messages.yaml` + en/de.
 - Tests : nouveau `tests/test_cloud_provider_cards.py` ; réaligner `test_web_app`, `test_cloud_providers`, `test_model_catalog`. Test : un 401/403 n'écho jamais la clé ; aucune réponse/événement ne contient la clé.
 
+- **C5a livrée** : contrats JSON exacts dans `spec-c5a-cartes-fournisseurs-back.md`, section « C5a livrée ».
+
 ### 3. Sécurité (AD-15, AD-20)
 - La clé : `SecretStr` seulement ; le gestionnaire 422 n'écho jamais la valeur ; jamais dans une réponse, un événement, un log, le cache, OTLP ; `error_text` masqué (`mask_key`) ; jamais envoyée à une liste publique (OpenRouter).
 - Front : `type=password autocomplete=off`, champ vidé après envoi, jamais dans `localStorage`.

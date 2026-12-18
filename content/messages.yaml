@@ -1857,6 +1857,7 @@ diagnostic:
     test_no_tool: "{provider} répond{rate}, mais le modèle n'a pas appelé l'outil de test : l'appel d'outils risque d'échouer pendant la séance."
     test_tool_called: " Appel d'outil reçu : {name}."
     test_ok: "Test réussi : {provider} répond{rate}.{called}"
+    gone: "{model} n'est plus proposé par {provider}."
 
 # `cli.py`: the terminal, always in English (`msg(key, "en")`); French kept as the reference.
 cli:
@@ -2002,6 +2003,7 @@ web:
     mcp_tool_rule: "Règle invalide : autoriser, demander ou refuser."
     mcp_authorization: Aucune demande d'autorisation en attente avec cet identifiant.
     guardrail_mode: "Garde-fou ou mode inconnu : bloquer, signaler ou désactivé, sur toxicité, données personnelles ou injection (une fois installée)."
+    cloud_provider: Fournisseur cloud inconnu ou désactivé.
 
 models:
   # `models/openai_chat.py` (AD-16): a cloud provider's refusal, its hints, a malformed call.

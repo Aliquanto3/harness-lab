@@ -14,6 +14,7 @@ Contract for C3 and C5:
     CatalogState(provider_id, fetched_at, models, error_text, stale, other_count, error)
     read_catalog(provider, key, *, force=False, now=None, transport=None) -> CatalogState
     cached_catalog(provider) -> CatalogState | None   # C3: the saved list only, no call
+    cached_summary(provider_id) -> (fetched_at, count) | None   # C5a: memo by mtime
     refresh_catalog(provider, key, *, force=False, now=None, transport=None) -> CatalogState
 `models` holds the kind text only (decision 3); `other_count` counts what was left out.
 `transport` is for tests only (`httpx.MockTransport`).
@@ -24,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
@@ -389,6 +391,33 @@ def cached_catalog(provider: CloudProvider) -> CatalogState | None:
     if cached is None:
         return None
     return CatalogState(provider.id, cached[0], cached[1], None, False, cached[2])
+
+
+# C5a: `cached_summary`'s memo, by cache file: `(mtime_ns, size, fetched_at, count)`.
+_SUMMARIES: dict[str, tuple[int, int, datetime, int]] = {}
+_SUMMARIES_LOCK = threading.Lock()
+
+
+def cached_summary(provider_id: str) -> tuple[datetime, int] | None:
+    """C5a (`/api/diagnostic`, never a network call): when the saved list was read and how
+    many models of kind text it holds. Parsed again only when the file's mtime or size
+    changed (OpenRouter's list is about 1 MB); `None` without a readable list."""
+    path = _cache_path(provider_id)
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    memo_key = str(path)
+    with _SUMMARIES_LOCK:
+        memo = _SUMMARIES.get(memo_key)
+    if memo is not None and memo[:2] == (stat.st_mtime_ns, stat.st_size):
+        return memo[2], memo[3]
+    cached = _load_cache(provider_id)
+    if cached is None:
+        return None
+    with _SUMMARIES_LOCK:
+        _SUMMARIES[memo_key] = (stat.st_mtime_ns, stat.st_size, cached[0], len(cached[1]))
+    return cached[0], len(cached[1])
 
 
 def read_catalog(

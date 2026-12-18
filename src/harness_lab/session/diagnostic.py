@@ -24,6 +24,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +48,14 @@ from harness_lab.context.segments import Part, SegmentKind
 from harness_lab.messages import KeyedError, Lazy, Message, Said, msg, render
 from harness_lab.models import catalog, discovery, gguf_meta, probe
 from harness_lab.models.cloud_api import create_cloud_engine
-from harness_lab.models.cloud_base import CloudEngine
+from harness_lab.models.cloud_base import CloudEngine, mask_key
+from harness_lab.models.cloud_catalog import (
+    CatalogModel,
+    CatalogState,
+    cached_catalog,
+    cached_summary,
+    refresh_catalog,
+)
 from harness_lab.models.engine import CancelToken, is_pooled, pooling_of
 from harness_lab.models.load_registry import ModelChoice
 from harness_lab.models.openai_chat import ChatBody, ProviderError, run_call
@@ -152,6 +160,67 @@ class Refused(Exception):
         self.reason_text = reason_text
 
 
+class UnknownProvider(LookupError):
+    """C5a (AD-15): no enabled cloud provider has this id; the web answers 404."""
+
+
+# C5a (decision 12): a provider's logo, a file of `web/static/logos/` whose source
+# `logos/SOURCES.md` gives; none: the page shows its initials.
+PROVIDER_LOGOS = {
+    "mistral": "mistral.png",
+    "anthropic": "claude.png",
+    "openai": "openai.png",
+    "google": "gemini.png",
+}
+
+
+def _initials(name: str) -> str:
+    """« OpenRouter » → « OR », « Groq » → « G »: the capitals, two at most."""
+    capitals = [c for c in name if c.isupper()]
+    return "".join(capitals[:2]) or name[:1].upper()
+
+
+def _price(input_usd: float | None, output_usd: float | None) -> dict[str, float] | None:
+    if input_usd is None or output_usd is None:
+        return None
+    return {"input_usd_per_mtok": input_usd, "output_usd_per_mtok": output_usd}
+
+
+def _declared_option(entry: CloudModel) -> dict[str, object]:
+    """C5a: a declared model of a provider, an option of its card's menu."""
+    pricing = entry.pricing
+    return {
+        "id": entry.model,
+        "ref": entry.id,
+        "label": entry.model,
+        "window": entry.context,
+        "tools": entry.tools,
+        "reasoning": entry.reasoning is not None,
+        "price": _price(pricing.input_usd_per_mtok, pricing.output_usd_per_mtok)
+        if pricing
+        else None,
+        "publisher": None,
+        "declared": True,
+        "gone": False,
+    }
+
+
+def _listed_option(provider_id: str, row: CatalogModel) -> dict[str, object]:
+    """C5a: a model of a provider's list, an option of its card's menu."""
+    return {
+        "id": row.id,
+        "ref": config.catalog_model_id(provider_id, row.id),
+        "label": row.label,
+        "window": row.context,
+        "tools": row.tools,
+        "reasoning": row.reasoning,
+        "price": _price(row.input_usd_per_mtok, row.output_usd_per_mtok),
+        "publisher": row.upstream,
+        "declared": False,
+        "gone": False,
+    }
+
+
 CloudFactory = Callable[[CloudModel, SecretStr], CloudEngine]
 
 
@@ -192,6 +261,11 @@ class DiagnosticSession:
         self._tests = 0  # « Tester » runs, for their `diag.{n}` ids (AD-21)
         # model id -> its last « Tester » outcome, for the page opened after it
         self._last_tests: dict[str, dict[str, object]] = {}
+        # C5a: each provider's last list reading (its error, « clé refusée »), lost at exit.
+        self._catalog_states: dict[str, CatalogState] = {}
+        self._catalog_lock = threading.Lock()
+        # C5a: the transport of the list readings, for tests only (`httpx.MockTransport`).
+        self.catalog_transport: httpx.BaseTransport | None = None
         self._cloud_factory = cloud_factory or (
             lambda entry, key: create_cloud_engine(
                 entry,
@@ -1073,9 +1147,263 @@ class DiagnosticSession:
                     "last_test": self._last_tests.get(entry.id),
                     # FinOps: the declared prices, `None` without them.
                     "price_text": None if price is None else self._rendered(price),
+                    # C5a: its provider (`None`: a self-contained entry, decision 4).
+                    "provider_id": entry.provider_id,
+                    "recommended": entry.recommended,
                 }
             )
-        return {"models": rows, "key_hint_text": content.key_hint_text if content else ""}
+        last_models = config.load_config().cloud_last_models
+        return {
+            "models": rows,
+            "key_hint_text": content.key_hint_text if content else "",
+            # C5a: one card per enabled provider, without any network call nor list.
+            "providers": [
+                self._provider_card(provider, content, last_models)
+                for provider in self.cfg.cloud_providers
+            ],
+        }
+
+    # ---------- cloud providers' cards (C5a, AD-15, AD-20) ----------
+
+    def _provider(self, provider_id: str) -> config.CloudProvider:
+        """AD-15: an enabled provider of the configuration, never anything the page names."""
+        provider = self.cfg.cloud_provider(provider_id)
+        if provider is None:
+            raise UnknownProvider(provider_id)
+        return provider
+
+    def _key_state(
+        self, provider: config.CloudProvider, state: CatalogState | None
+    ) -> tuple[str, str | None]:
+        """`(key_state, key_source)`: `refused` when the last reading had the key refused,
+        else `stored` (saved), `env`, `reenter` (saved for another host) or `absent`."""
+        source = config.provider_key_source(provider, self.cfg)
+        error = state.error if state is not None else None
+        if (
+            source is not None
+            and error is not None
+            and error.key == "models.cloud_catalog.key_refused"
+        ):
+            return "refused", source
+        if source in ("provider", "file"):
+            return "stored", source
+        if source == "env":
+            return "env", source
+        if config.provider_key_host_changed(provider, self.cfg):
+            return "reenter", None
+        return "absent", None
+
+    def _provider_card(
+        self,
+        provider: config.CloudProvider,
+        content: CloudContent | None,
+        last_models: dict[str, str],
+    ) -> dict[str, object]:
+        """C5a: a provider's card for `/api/diagnostic`: its key's state (never the key), its
+        data policy and its list's summary (the session's last reading, else the saved list,
+        `cached_summary`): never a network call."""
+        with self._catalog_lock:
+            state = self._catalog_states.get(provider.id)
+        error: Message | None = None
+        if state is not None:
+            fetched_at, count, stale, error = (
+                state.fetched_at,
+                len(state.models) if state.fetched_at is not None else None,
+                state.stale,
+                state.error,
+            )
+        else:
+            summary = cached_summary(provider.id)
+            fetched_at, count = summary if summary is not None else (None, None)
+            ttl = timedelta(hours=self.cfg.cloud_catalog_ttl_hours)
+            stale = fetched_at is None or not (timedelta(0) <= datetime.now(UTC) - fetched_at < ttl)
+        key_state, source = self._key_state(provider, state)
+        error_text = None
+        if error is not None:
+            error_text = mask_key(
+                render(error, self.language()), config.provider_key(provider, self.cfg)
+            )
+        training = "unknown" if provider.aggregator else provider.training
+        return {
+            "id": provider.id,
+            "name": provider.provider,
+            "logo": PROVIDER_LOGOS.get(provider.id),
+            "initials": _initials(provider.provider),
+            "host": provider.host,
+            "aggregator": provider.aggregator,
+            "key_required": provider.key_required_for_catalog,
+            "key_state": key_state,
+            "key_source": source,
+            "key_env": provider.key_env,
+            "hosting_text": provider.hosting_text,
+            "training": training,
+            "training_text": content.training_text.get(training, training) if content else training,
+            "notes_text": provider.notes_text,
+            "count": count,
+            "fetched_at": fetched_at.isoformat() if fetched_at is not None else None,
+            "stale": stale,
+            "error_text": error_text,
+            "last_model": last_models.get(provider.id),
+        }
+
+    def _card(self, provider: config.CloudProvider) -> dict[str, object]:
+        return self._provider_card(
+            provider, self._cloud_content(), config.load_config().cloud_last_models
+        )
+
+    def refresh_provider_catalog(self, provider_id: str, force: bool) -> dict[str, object]:
+        """Intention `cloud_catalog_refresh` (C5a, F5, F6): the provider's list read
+        (`refresh_catalog`: within `[cloud] catalog_ttl_hours`, the saved one without any
+        call, unless `force`), kept for its card. A key the list needs and none found: no
+        call, the saved list with the reason. Raises `UnknownProvider`."""
+        provider = self._provider(provider_id)
+        key = config.provider_key(provider, self.cfg)
+        if provider.key_required_for_catalog and key is None:
+            cached = cached_catalog(provider)
+            failure = Message("models.cloud_catalog.key_missing", provider=provider.provider)
+            state = CatalogState(
+                provider.id,
+                cached.fetched_at if cached else None,
+                cached.models if cached else (),
+                str(failure),
+                True,
+                cached.other_count if cached else 0,
+                failure,
+            )
+        else:
+            state = refresh_catalog(provider, key, force=force, transport=self.catalog_transport)
+        with self._catalog_lock:
+            self._catalog_states[provider.id] = state
+        return {"provider": self._card(provider)}
+
+    def _remembered(self, provider: config.CloudProvider) -> tuple[str | None, str | None]:
+        """`(saved, last)`: the saved choice's model when it is of this provider, and the
+        provider's last chosen model (`cloud_last_models`)."""
+        saved = None
+        if self._selected_catalog is not None and self._selected_catalog[0] == provider.id:
+            saved = self._selected_catalog[1]
+        elif self.selected_cloud:
+            entry = self.cfg.cloud_model(self.selected_cloud)
+            if entry is not None and entry.provider_id == provider.id:
+                saved = entry.model
+        return saved, config.load_config().cloud_last_models.get(provider.id)
+
+    def provider_catalog(self, provider_id: str, model: str | None = None) -> dict[str, object]:
+        """`GET /api/cloud/catalog/{provider}` (C5a): its card's menu, from the saved list
+        only (no network call). `recommended`: its declared models `recommended = true`;
+        `others`: its other declared models, then the list's (a declared one wins over the
+        list's of the same name, decision 5; a disabled declaration hides it); a remembered
+        model the list no longer holds comes last, `gone`. `model`: that model's detail
+        instead. Raises `UnknownProvider`."""
+        provider = self._provider(provider_id)
+        if model is not None:
+            return {"provider": provider.id, "model": self._model_detail(provider, model)}
+        declared = [m for m in self.cfg.cloud_models[0] if m.provider_id == provider.id]
+        hidden = {m.model for m in self.cfg.cloud_models_disabled if m.provider_id == provider.id}
+        recommended = [_declared_option(m) for m in declared if m.recommended]
+        others = [_declared_option(m) for m in declared if not m.recommended]
+        names = {m.model for m in declared} | hidden
+        state = cached_catalog(provider)
+        rows = state.models if state is not None else ()
+        others += [_listed_option(provider.id, r) for r in rows if r.id not in names]
+        present = {str(o["id"]) for o in (*recommended, *others)}
+        saved, last = self._remembered(provider)
+        if state is not None:
+            for name in dict.fromkeys(n for n in (saved, last) if n and n not in present):
+                others.append(
+                    {
+                        "id": name,
+                        "ref": None,
+                        "label": name,
+                        "window": None,
+                        "tools": None,
+                        "reasoning": None,
+                        "price": None,
+                        "publisher": None,
+                        "declared": False,
+                        "gone": True,
+                        "gone_text": self._t("cloud.gone", model=name, provider=provider.provider),
+                    }
+                )
+        first = next((str(o["id"]) for o in (*recommended, *others) if not o["gone"]), None)
+        preselected = next((n for n in (saved, last) if n and n in present), first)
+        return {
+            "provider": provider.id,
+            "fetched_at": state.fetched_at.isoformat()
+            if state is not None and state.fetched_at
+            else None,
+            "count": len(rows) if state is not None else None,
+            "recommended": recommended,
+            "others": others,
+            "saved": saved,
+            "last_model": last,
+            "preselected": preselected,
+        }
+
+    def _model_detail(self, provider: config.CloudProvider, model: str) -> dict[str, object]:
+        """C5a: one model of a provider (`cloud_model_for`, no network call): its
+        capabilities, price, why it cannot be chosen, its warning (with the notices of a
+        catalog model: default settings, unknown price)."""
+        try:
+            entry = self.cfg.cloud_model_for(provider.id, model)
+        except config.CloudChoiceRefused as refused:
+            return {"id": model, "ref": None, "disabled_text": self._rendered(refused.message)}
+        content = self._cloud_content()
+        reason = self._cloud_refusal(entry, entry.id)
+        price = price_line_fr(entry, self.language())
+        warning: dict[str, object] | None = None
+        if content is not None:
+            notices = "".join(render(n, self.language()) for n in _catalog_notices(entry))
+            warning = {**warning_fr(entry, content), "catalog_text": notices.strip() or None}
+        return {
+            "id": entry.model,
+            "ref": entry.id,
+            "label": entry.model,
+            "window": entry.context,
+            "tools": entry.tools,
+            "reasoning": entry.reasoning is not None,
+            "from_catalog": entry.from_catalog,
+            "recommended": entry.recommended,
+            "price_text": None if price is None else self._rendered(price),
+            "price_unknown": entry.pricing is None,
+            "disabled_text": None if reason is None else self._rendered(reason),
+            "key_set": config.cloud_key(entry) is not None,
+            "disclosure": disclosure(entry),
+            "training_text": (
+                content.training_text.get(entry.training, entry.training)
+                if content
+                else entry.training
+            ),
+            "test_hint_text": fill(content.test_hint_text, entry, content) if content else "",
+            "warning": warning,
+            "last_test": self._last_tests.get(entry.id),
+        }
+
+    def set_provider_key(self, provider_id: str, key: SecretStr) -> dict[str, object]:
+        """Intention `set_provider_key` (C5a, AD-20): the key saved in the provider's slot
+        with its host, by the single applier, then its list read again (`force`). The answer
+        never carries the key. Raises `UnknownProvider`, `Refused`."""
+        provider = self._provider(provider_id)
+        if not key.get_secret_value().strip():
+            raise Refused(self._t("cloud.key_empty"))
+        key = SecretStr(key.get_secret_value().strip())
+        effect = ApiKeySet(id=config.provider_key_slot(provider.id), host=provider.host, key=key)
+        try:
+            apply_setting(effect)
+        except OSError as exc:
+            raise Refused(
+                self._t(
+                    "cloud.key_not_saved",
+                    path=config.api_keys_path(),
+                    cause=exc.strerror or type(exc).__name__,
+                )
+            ) from None
+        card = self.refresh_provider_catalog(provider.id, force=True)["provider"]
+        return {
+            "key_set": True,
+            "message_text": self._t("cloud.key_saved", provider=provider.provider),
+            "provider": card,
+        }
 
     def select_cloud(
         self,
