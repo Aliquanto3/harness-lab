@@ -8980,6 +8980,8 @@ def _content_language(r: Run, lang: str) -> None:
                 time.sleep(0.4)
                 mode = "projection" if projection else "normal"
                 r.shot(f"content-language-de-{width}-{mode}")
+                nav = _site_nav_problems(r)  # D2: the shared bar whole, even in German
+                r.check(not nav, f"de, {width} px, {mode} : barre commune entière", f"{nav}")
                 if projection:
                     _toggle_projection(page)
         page.set_viewport_size({"width": 1600, "height": 1000})
