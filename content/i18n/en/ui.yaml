@@ -115,6 +115,7 @@ common:
       summary_none: "No savings measured yet."
       summary_overcost: "The prompt cache cost {amount} more than it saved: its writes cost more than its reads brought back."
       free_tier: "Free offer"
+      not_counted: "not counted ({calls}, unknown price)"
       cache:
         conversation: "This conversation"
         launch: "Since launch"
@@ -1012,6 +1013,7 @@ main:
     reset_totals: "Only restarting HarnessLab resets these totals to zero."
     cap_sentence: "Session spending cap: {total} of {cap}; once the cap is reached, no paid call is sent."
     free_sentence: "Session API spend: $0, free offer ({calls}, no declared price)."
+    not_counted_sentence: "Not counted: {calls} of a model with an unknown price, outside the total and the session cap."
   log:
     kinds:
       diagnostic_check: "Diagnostics check"

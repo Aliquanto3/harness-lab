@@ -670,3 +670,54 @@ def test_real_codecarbon_measures_a_local_call(monkeypatch):
     assert impact.estimated and impact.method == "codecarbon", impact.note_text
     assert impact.energy_wh_min > 0
     assert impact.gco2e_min == pytest.approx(impact.energy_wh_min / 1000 * 41.4)
+
+
+# ---------- C3 (T6, F10): a model of a provider's list ----------
+
+
+@pytest.mark.parametrize(
+    ("ecologits_provider", "model_id", "aggregator", "expected"),
+    [
+        ("mistralai", "mistral-large-latest", False, ("mistralai", "mistral-large-latest")),
+        ("openai", "gpt-4.1-mini", False, ("openai", "gpt-4.1-mini")),
+        ("openai", "models/gpt-4.1-mini", False, ("openai", "gpt-4.1-mini")),
+        (None, "openai/gpt-4.1-mini:free", True, ("openai", "gpt-4.1-mini")),
+        (None, "mistralai/mistral-large-latest", True, ("mistralai", "mistral-large-latest")),
+        ("mistralai", "open-mistral-inconnu", False, None),
+        (None, "gpt-4.1-mini", False, None),  # a provider with no EcoLogits name
+        (None, "acme/gpt-4.1-mini", True, None),  # an author EcoLogits does not know
+        (None, "gpt-4.1-mini", True, None),  # an aggregator's id without its author
+    ],
+)
+def test_ecologits_match_finds_a_catalog_model_by_its_name(
+    ecologits_provider, model_id, aggregator, expected
+):
+    found = greenops.ecologits_match(ecologits_provider, model_id, aggregator=aggregator)
+
+    assert (None if found is None else (found.provider, found.model)) == expected
+
+
+def test_a_catalog_model_ecologits_knows_gets_a_footprint():
+    from test_cloud_providers import seed_catalog
+
+    seed_catalog("mistral", [{"id": "mistral-large-latest"}])
+    entry = config.load_config().cloud_model_for("mistral", "mistral-large-latest")
+
+    impact = greenops.cloud_impacts(entry, 1000, 5.0)
+
+    assert (entry.impacts.provider, entry.impacts.model) == ("mistralai", "mistral-large-latest")
+    assert impact.estimated and impact.energy_wh_min > 0
+
+
+def test_a_catalog_model_ecologits_does_not_know_is_not_estimated_and_says_why():
+    from test_cloud_providers import seed_catalog
+
+    seed_catalog("mistral", [{"id": "open-mistral-inconnu"}])
+    entry = config.load_config().cloud_model_for("mistral", "open-mistral-inconnu")
+
+    impact = greenops.cloud_impacts(entry, 1000, 5.0)
+
+    assert entry.impacts is None and not impact.estimated
+    assert impact.note_text.startswith("Empreinte non estimée : EcoLogits ne connaît pas")
+    assert "« open-mistral-inconnu »" in impact.note_text
+    assert "[[cloud.models]]" not in impact.note_text

@@ -77,6 +77,24 @@ def apply_setting(effect: SettingWrite | ApiKeySet) -> None:
         get_journal().emit("effect_applied", payload)
 
 
+def model_choice_writes(
+    kind: str, ref: str, entry: config.CloudModel | None = None
+) -> list[SettingWrite]:
+    """AD-20, C3: what choosing a model writes, in order: `selected_model`
+    (`config.selected_model_value`: `{kind, ref}`, or `{kind: cloud, provider, model}` for a
+    catalog model), then for a cloud model of a provider (F4) its provider's last chosen model
+    in `cloud_last_models`, the other providers' kept."""
+    writes = [
+        SettingWrite(key="selected_model", value=config.selected_model_value(kind, ref, entry))
+    ]
+    if kind == "cloud" and entry is not None and entry.provider_id:
+        last = config.read_settings().get("cloud_last_models")
+        value = dict(last) if isinstance(last, dict) else {}
+        value[entry.provider_id] = entry.model
+        writes.append(SettingWrite(key="cloud_last_models", value=value))
+    return writes
+
+
 class ToolReply(NamedTuple):
     """A tool's reply that carries effects besides the text reinjected to the model."""
 

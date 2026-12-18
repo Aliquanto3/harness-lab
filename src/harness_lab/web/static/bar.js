@@ -237,13 +237,18 @@ function renderSpend() {
   if (paid && net !== null) {
     saved.textContent =
       net >= 0 ? t("common.bar.spend.saved", { amount: money(net) }) : t("common.bar.spend.overcost", { amount: money(-net) });
-  } else if (!paid && c.unpriced_calls > 0) {
+  } else if (!paid && freeCalls(c) > 0) {
     saved.textContent = t("common.bar.spend.free_tier");
   } else if (c.kv_time_saved_s > 0) {
     // A local session costs nothing: the time the KV-cache saved is its one economy.
     saved.textContent = t("common.bar.spend.time_saved", { seconds: kvSeconds(c.kv_time_saved_s) });
   } else {
     saved.textContent = "";
+  }
+  // C3 (T5) : un modèle de catalogue à prix inconnu n'est pas une offre gratuite : « non compté ».
+  if ((c.unknown_price_calls ?? 0) > 0) {
+    const notCounted = t("common.bar.spend.not_counted", { calls: t("common.count.call", { count: c.unknown_price_calls }) });
+    saved.textContent = [saved.textContent, notCounted].filter(Boolean).join(" · ");
   }
   saved.hidden = !saved.textContent;
   toggle.setAttribute(
@@ -252,6 +257,12 @@ function renderSpend() {
   );
   toggle.title = detailSentence(c);
   renderSpendPanel();
+}
+
+// C3 (T5) : les appels sans prix déclaré d'un modèle recommandé (offre gratuite), hors ceux
+// d'un modèle de catalogue au prix inconnu (« non comptés »).
+function freeCalls(c) {
+  return Math.max(0, c.unpriced_calls - (c.unknown_price_calls ?? 0));
 }
 
 // The former gauge's sentence: the spend in dollars, the cap, the footprint, and what resets
@@ -273,8 +284,11 @@ function detailSentence(c) {
     if (maxSessionUsd != null) {
       sentences.push(t("main.consumption.cap_sentence", { total: `${guess()}${usd(c.total_usd)}`, cap: usd(maxSessionUsd) }));
     }
-  } else if (c.unpriced_calls > 0) {
-    sentences.push(t("main.consumption.free_sentence", { calls: t("common.count.call", { count: c.unpriced_calls }) }));
+  } else if (freeCalls(c) > 0) {
+    sentences.push(t("main.consumption.free_sentence", { calls: t("common.count.call", { count: freeCalls(c) }) }));
+  }
+  if ((c.unknown_price_calls ?? 0) > 0) {
+    sentences.push(t("main.consumption.not_counted_sentence", { calls: t("common.count.call", { count: c.unknown_price_calls }) }));
   }
   if (green) {
     sentences.push(

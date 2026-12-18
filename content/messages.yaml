@@ -327,6 +327,8 @@ session:
     unknown_brick: "La brique « {brick} » n'existe pas dans cette version."
     requires: "Nécessite la brique « {brick} » : activez-la d'abord."
     cloud_no_tools: "Le modèle cloud « {model} » ne déclare pas l'appel d'outils (tools) : aucune action d'outil. Déclarez tools = true si le modèle le gère, ou choisissez un autre modèle."
+    cloud_catalog_no_tools: "Le modèle « {model} » de {provider} vient de la liste du fournisseur, qui ne déclare pas l'appel d'outils (tools) pour lui : aucune action d'outil. Choisissez un modèle recommandé ou un modèle qui déclare les outils."
+    cloud_catalog_no_reasoning: "Indisponible : le modèle actif ne sait pas raisonner. Le modèle « {model} » de {provider} vient de la liste du fournisseur : réglages par défaut, sans raisonnement piloté. Choisissez un modèle recommandé qui raisonne."
     lacks: "Le modèle chargé n'offre pas {needs} : choisissez un autre modèle."
     no_model: "Indisponible : aucun modèle chargé."
     cloud_no_reasoning: "Indisponible : le modèle actif ne sait pas raisonner. Le modèle cloud « {model} » ne déclare pas de raisonnement (reasoning) : déclarez-le si le modèle le gère, ou choisissez un autre modèle."
@@ -933,6 +935,10 @@ config:
   cloud:
     provider_rejected: "Fournisseur cloud « {name} » écarté : déclaration invalide ({fields}).{reasons} Ses modèles sont écartés aussi. Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab."
     unknown_provider: "Modèle cloud « {name} » écarté : le fournisseur « {provider_id} » n'est pas déclaré ou sa déclaration est invalide (fournisseurs valides : {known}). Corrigez provider_id dans harness-lab.toml ou settings.json, puis relancez HarnessLab."
+    choice_no_provider: "le fournisseur cloud « {provider_id} » n'est pas déclaré (ou est désactivé)."
+    choice_never_read: "la liste des modèles de {provider} n'a pas encore été lue : seuls ses modèles recommandés sont choisissables. Ouvrez la page Modèles avec le réseau pour la lire."
+    choice_withdrawn: "« {model} » n'est plus proposé par le fournisseur {provider} : il manque à sa dernière liste lue."
+    choice_invalid: "« {model} » de {provider} ne peut pas servir : sa description dans la liste du fournisseur est inutilisable ({fields})."
   cloud_quota: "Indisponible : le quota de {tpm} tokens par minute ne laisse pas de place au contexte une fois la réponse réservée ({reserve} tokens)."
   rag_embedding:
     absent: "La section [rag.embedding] de harness-lab.toml est absente : elle nomme le modèle d'embedding. Rétablissez-la, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
@@ -967,6 +973,7 @@ greenops:
   not_estimated: "Empreinte non estimée : {why}."
   cloud:
     not_declared: "Empreinte non estimée : aucune correspondance EcoLogits n'est déclarée pour ce modèle (champ impacts de son entrée [[cloud.models]])."
+    not_matched: "Empreinte non estimée : EcoLogits ne connaît pas le modèle « {model} » (modèle de la liste du fournisseur, sans correspondance déclarée)."
     failed: "Empreinte non estimée : EcoLogits a échoué ({kind} : {cause})."
     unknown_model: "EcoLogits ne connaît pas le modèle « {model} » chez le fournisseur « {provider} » (champ impacts de l'entrée)"
     unknown_zone: "EcoLogits ne connaît pas la zone électrique « {zone} »"
@@ -1834,6 +1841,8 @@ diagnostic:
     retained: "Modèle retenu : {label} (modèle cloud)."
     chosen: "Modèle choisi : {label}. Préparation en cours.{not_saved}"
     not_saved: " Ce choix n'a pas pu être mémorisé."
+    price_unknown: " Prix inconnu : le plafond de séance ne peut pas le compter, ses appels sont « non comptés » dans la dépense."
+    catalog_defaults: " Réglages par défaut : certaines briques peuvent ne pas s'appliquer."
     key_undeclared: "Le modèle cloud « {id} » n'est pas déclaré (ou est désactivé)."
     key_empty: "Clé vide : collez la clé API fournie par la console du fournisseur."
     key_not_saved: "La clé n'a pas pu être enregistrée ({path}) : {cause}."

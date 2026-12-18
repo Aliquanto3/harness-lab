@@ -26,7 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from harness_lab.config import CloudModel
+from harness_lab.config import CloudImpacts, CloudModel
 from harness_lab.messages import Lazy, Message, msg, render
 
 logger = logging.getLogger(__name__)
@@ -118,11 +118,54 @@ def _bounds(value: Any) -> tuple[float, float]:
     return float(low), float(high)
 
 
+# C3 (T6): OpenRouter's authors, the prefix of its ids, under their EcoLogits provider names.
+_ECOLOGITS_AUTHORS = {
+    "openai": "openai",
+    "anthropic": "anthropic",
+    "mistralai": "mistralai",
+    "google": "google_genai",
+    "cohere": "cohere",
+}
+
+
+def ecologits_match(
+    ecologits_provider: str | None, model_id: str, *, aggregator: bool = False
+) -> CloudImpacts | None:
+    """C3 (T6, F10): the EcoLogits names of a catalog model, found by its name in EcoLogits'
+    model repository (the table `llm_impacts` reads): `(ecologits_provider, model_id)`, or
+    without a `models/` prefix; for an aggregator (OpenRouter), `author/name` under the
+    author's EcoLogits name, a `:variant` suffix (`:free`) left out. `None` when EcoLogits
+    does not know it (« empreinte non estimée »)."""
+    name = model_id.split(":", 1)[0]
+    candidates: list[tuple[str, str]] = []
+    if aggregator:
+        author, _, rest = name.partition("/")
+        if rest and author in _ECOLOGITS_AUTHORS:
+            candidates.append((_ECOLOGITS_AUTHORS[author], rest))
+    elif ecologits_provider:
+        candidates += [
+            (ecologits_provider, model_id),
+            (ecologits_provider, name.removeprefix("models/")),
+        ]
+    if not candidates:
+        return None
+    try:
+        from ecologits.model_repository import models
+    except Exception:  # noqa: BLE001 - no footprint rather than no model
+        return None
+    for provider, model in candidates:
+        if models.find_model(provider, model) is not None:
+            return CloudImpacts(provider=provider, model=model)
+    return None
+
+
 def cloud_impacts(entry: CloudModel, output_tokens: int, latency_s: float) -> Impact:
     """EcoLogits' estimate of one cloud call: its output tokens (the reasoning included) and
     its latency (`duration_ms`), under the entry's `impacts` names. Without them, or for a
     model EcoLogits does not know, no figures and the reason."""
     declared = entry.impacts
+    if declared is None and entry.from_catalog:  # C3 (T6): EcoLogits does not know it
+        return Impact(ECOLOGITS, Message("greenops.cloud.not_matched", model=entry.model))
     if declared is None:
         return Impact(ECOLOGITS, Message("greenops.cloud.not_declared"))
     try:

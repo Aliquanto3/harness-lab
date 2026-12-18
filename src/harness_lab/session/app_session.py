@@ -243,6 +243,7 @@ from harness_lab.session.effects import (
     ToolDocLoaded,
     ToolReply,
     apply_setting,
+    model_choice_writes,
 )
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
 from harness_lab.subagent import SubagentContent, load_subagent_content
@@ -2718,9 +2719,9 @@ class AppSession:
         """AD-20: `selected_model`, by the single applier (AD-23), after a success only.
         Returns the French notice when it could not be written; whatever the failure, the
         model loaded stays active."""
-        value = {"kind": choice.kind, "ref": choice.ref}
         try:
-            apply_setting(SettingWrite(key="selected_model", value=value))
+            for write in model_choice_writes(choice.kind, choice.ref, choice.entry):
+                apply_setting(write)
         except Exception as exc:  # noqa: BLE001 - AD-16: a success is never undone by this
             notice = Message("session.settings.choice_not_saved", label=choice.label)
             self._error(Message("session.settings.unwritable"), exc, notice)
@@ -4217,6 +4218,12 @@ class AppSession:
         if brick_id == "reasoning" and (too_small := reasoning_window_fr(self._window)):
             return too_small  # AD-9, as the cloud `tpm` guard
         if missing and self._cloud is not None:  # AD-6: a capability not declared is absent
+            if self._cloud.from_catalog:  # C3 (CA6): the provider's list said nothing of tools
+                return Message(
+                    "session.availability.cloud_catalog_no_tools",
+                    model=self._cloud.model,
+                    provider=self._cloud.provider,
+                )
             return Message("session.availability.cloud_no_tools", model=self._cloud.id)
         if missing:
             needs = ", ".join(
@@ -4233,6 +4240,12 @@ class AppSession:
         declaration."""
         if self._caps is None:
             return Message("session.availability.no_model")
+        if self._cloud is not None and self._cloud.from_catalog:  # C3 (F7): default settings
+            return Message(
+                "session.availability.cloud_catalog_no_reasoning",
+                model=self._cloud.model,
+                provider=self._cloud.provider,
+            )
         if self._cloud is not None:
             return Message("session.availability.cloud_no_reasoning", model=self._cloud.id)
         return Message("session.availability.no_reasoning")

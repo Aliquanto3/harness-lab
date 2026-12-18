@@ -321,6 +321,8 @@ session:
     unknown_brick: "The “{brick}” brick does not exist in this version."
     requires: "Requires the “{brick}” brick: enable it first."
     cloud_no_tools: "The cloud model “{model}” does not declare tool calling (tools): no tool action. Declare tools = true if the model supports it, or choose another model."
+    cloud_catalog_no_tools: "The model “{model}” of {provider} comes from the provider's list, which does not declare tool calling (tools) for it: no tool action. Choose a recommended model or one that declares tools."
+    cloud_catalog_no_reasoning: "Unavailable: the active model cannot reason. The model “{model}” of {provider} comes from the provider's list: default settings, no driven reasoning. Choose a recommended model that reasons."
     lacks: "The loaded model does not offer {needs}: choose another model."
     no_model: "Unavailable: no model loaded."
     cloud_no_reasoning: "Unavailable: the active model cannot reason. The cloud model “{model}” does not declare reasoning (reasoning): declare it if the model supports it, or choose another model."
@@ -916,6 +918,10 @@ config:
   cloud:
     provider_rejected: "Cloud provider “{name}” left out: invalid declaration ({fields}).{reasons} Its models are left out too. Fix harness-lab.toml or settings.json, then restart HarnessLab."
     unknown_provider: "Cloud model “{name}” left out: the provider “{provider_id}” is not declared or its declaration is invalid (valid providers: {known}). Fix provider_id in harness-lab.toml or settings.json, then restart HarnessLab."
+    choice_no_provider: "the cloud provider “{provider_id}” is not declared (or is disabled)."
+    choice_never_read: "the model list of {provider} has not been read yet: only its recommended models can be chosen. Open the Models page with the network to read it."
+    choice_withdrawn: "“{model}” is no longer offered by the provider {provider}: it is missing from its last list read."
+    choice_invalid: "“{model}” of {provider} cannot be used: its description in the provider's list is unusable ({fields})."
   cloud_quota: "Unavailable: the quota of {tpm} tokens per minute leaves no room for the context once the answer is reserved ({reserve} tokens)."
   rag_embedding:
     absent: "The [rag.embedding] section of harness-lab.toml is missing: it names the embedding model. Restore it, then restart HarnessLab (the configuration is only read at launch)."
@@ -949,6 +955,7 @@ greenops:
   not_estimated: "Footprint not estimated: {why}."
   cloud:
     not_declared: "Footprint not estimated: no EcoLogits mapping is declared for this model (impacts field of its [[cloud.models]] entry)."
+    not_matched: "Footprint not estimated: EcoLogits does not know the model “{model}” (a model of the provider's list, with no declared mapping)."
     failed: "Footprint not estimated: EcoLogits failed ({kind}: {cause})."
     unknown_model: "EcoLogits does not know the model “{model}” at the provider “{provider}” (impacts field of the entry)"
     unknown_zone: "EcoLogits does not know the electricity zone “{zone}”"
@@ -1815,6 +1822,8 @@ diagnostic:
     retained: "Model used: {label} (cloud model)."
     chosen: "Model chosen: {label}. Preparing.{not_saved}"
     not_saved: " This choice could not be remembered."
+    price_unknown: " Unknown price: the session cap cannot count it, its calls are “not counted” in the spend."
+    catalog_defaults: " Default settings: some bricks may not apply."
     key_undeclared: "The cloud model “{id}” is not declared (or is disabled)."
     key_empty: "Empty key: paste the API key given by the provider's console."
     key_not_saved: "The key could not be saved ({path}): {cause}."

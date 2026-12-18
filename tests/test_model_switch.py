@@ -13,6 +13,7 @@ import pytest
 from fake_engine import CHATML, FakeEngine
 from pydantic import SecretStr
 from starlette.testclient import TestClient
+from test_cloud_providers import seed_catalog
 from test_reasoning import NO_REASONING
 from test_tools import QWEN
 
@@ -1230,3 +1231,277 @@ def test_check_with_a_vram_fit():
         " (5\u202f120 Mo). Choisissez une fenêtre plus petite."
     )
     assert registry.check_window("M", 8192, 4096, 5 * GIB, vram=VramFit(5 * GIB, 6 * GIB)) is None
+
+
+# ---------- C3: a model of a provider's list ----------
+
+NEMO = "open-mistral-nemo"
+
+
+def _provider_key(provider_id: str = "mistral", host: str = "api.mistral.ai") -> None:
+    config.write_api_key(config.provider_key_slot(provider_id), host, SecretStr("k-test"))
+
+
+def _choose_catalog(client, model: str = NEMO, provider: str = "mistral"):  # noqa: ANN001, ANN202
+    return client.post(
+        "/api/intentions/select_model",
+        json={"kind": "cloud", "provider": provider, "model": model, "acknowledged": True},
+        headers=ORIGIN,
+    )
+
+
+def test_a_catalog_model_is_chosen_saved_by_provider_and_model_then_taken_back(
+    monkeypatch, tmp_path
+):
+    seed_catalog("mistral", [{"id": NEMO, "context": 131072, "tools": True}])
+    _provider_key()
+    session, app_session, client, tracker = _web(monkeypatch, tmp_path)
+    derived = config.catalog_model_id("mistral", NEMO)
+
+    answer = _choose_catalog(client)
+    app_session.join()
+
+    body = answer.json()
+    assert answer.status_code == 200 and body["switching"] is True and body["ref"] == derived
+    assert tracker.log[-1] == "open cloud"
+    active = app_session.active_model()
+    assert (active["kind"], active["ref"]) == ("cloud", derived)
+    settings = config.read_settings()
+    assert settings["selected_model"] == {"kind": "cloud", "provider": "mistral", "model": NEMO}
+    assert settings["cloud_last_models"] == {"mistral": NEMO}
+
+    relaunched = DiagnosticSession(config.load_config(), port=8420)
+    monkeypatch.setattr(relaunched, "_probe_candidate", lambda candidate, cancel=None: None)
+    result = relaunched.check_model()  # AD-21: no request at a relaunch
+    assert result.cloud_model is not None and result.cloud_model.id == derived
+    assert result.cloud_model.from_catalog is True
+
+
+def test_choosing_a_catalog_model_says_its_defaults_and_its_unknown_price(monkeypatch, tmp_path):
+    seed_catalog("mistral", [{"id": NEMO}])
+    _provider_key()
+    session = DiagnosticSession(config.load_config(), port=8420)
+
+    result = session.select_cloud("", True, provider="mistral", model=NEMO)
+
+    text = render(result.message_text, "fr")
+    assert text.startswith(f"Modèle choisi : {NEMO} chez Mistral AI. Préparation en cours.")
+    assert "Réglages par défaut : certaines briques peuvent ne pas s'appliquer." in text
+    assert "Prix inconnu : le plafond de séance ne peut pas le compter" in text
+    session.language = lambda: "en"
+    again = session.select_cloud("", True, provider="mistral", model=NEMO)
+    english = str(again.message_text)
+    assert "Default settings: some bricks may not apply." in english
+    assert "Unknown price: the session cap cannot count it" in english
+
+
+def test_a_recommended_model_chosen_by_provider_and_model_keeps_its_declared_entry(
+    monkeypatch, tmp_path
+):
+    _cloud_entry("mistral")  # its key; no list ever read (offline)
+    session = DiagnosticSession(config.load_config(), port=8420)
+
+    result = session.select_cloud("", True, provider="mistral", model="mistral-small-latest")
+
+    assert result.cloud_model is not None and result.cloud_model.id == "mistral"
+    assert "Réglages par défaut" not in render(result.message_text, "fr")
+    assert config.read_settings()["selected_model"] == {"kind": "cloud", "ref": "mistral"}
+
+
+def test_a_model_gone_from_the_list_is_refused_and_not_taken_back(monkeypatch, tmp_path):
+    """CA4: the list read again no longer holds the saved model: refused with the reason;
+    nothing is written; the relaunch says why and takes the file back."""
+    seed_catalog("mistral", [{"id": NEMO}])
+    _provider_key()
+    session, app_session, client, _ = _web(monkeypatch, tmp_path)
+    assert _choose_catalog(client).status_code == 200
+    app_session.join()
+    seed_catalog("mistral", [{"id": "mistral-medium-2604"}])  # « Actualiser »: NEMO is gone
+    before = config.read_settings()
+
+    refused = _choose_catalog(client)
+
+    assert refused.status_code == 409
+    detail = refused.json()["detail"]
+    assert detail == (
+        f"Choix refusé : « {NEMO} » n'est plus proposé par le fournisseur Mistral AI : "
+        "il manque à sa dernière liste lue."
+    )
+    assert config.read_settings() == before
+    mark = get_journal().last_seq()
+    relaunched = DiagnosticSession(config.load_config(), port=8420)
+    monkeypatch.setattr(relaunched, "_probe_candidate", lambda candidate, cancel=None: None)
+    result = relaunched.check_model()
+    assert result.cloud_model is None
+    said = " ".join(render(p["message_text"], "fr") for p in _events(mark, "diagnostic_check"))
+    assert "n'est plus proposé par le fournisseur Mistral AI" in said
+    # the recommended model stays choosable
+    _cloud_entry("mistral")
+    recommended = client.post(
+        "/api/intentions/select_model",
+        json={
+            "kind": "cloud",
+            "provider": "mistral",
+            "model": "mistral-small-latest",
+            "acknowledged": True,
+        },
+        headers=ORIGIN,
+    )
+    assert recommended.status_code == 200
+
+
+def test_a_list_never_read_refuses_a_catalog_model(monkeypatch, tmp_path):
+    _provider_key()
+    _, _, client, _ = _web(monkeypatch, tmp_path)
+
+    refused = _choose_catalog(client)
+
+    assert refused.status_code == 409
+    assert "n'a pas encore été lue" in refused.json()["detail"]
+
+
+def test_an_unknown_price_is_not_counted_and_the_cap_applies_to_the_others(monkeypatch):
+    """T5, decision 2: a catalog model with no price is chosen; each call traces no cost and
+    `price_unknown`; the spend counts it apart (« non compté »), never as a free offer; the
+    session cap refuses a priced call, never this one."""
+    from test_cloud import Provider, _cloud_session, _of, _turn, delta, sse
+
+    from harness_lab.models.cloud_base import (
+        CallCost,
+        record_spend,
+        reset_spend,
+        session_cap_error,
+    )
+    from harness_lab.trace.catalog import ConsumptionUpdatedPayload
+
+    reset_spend()
+    seed_catalog("mistral", [{"id": NEMO}])
+    model_id = config.catalog_model_id("mistral", NEMO)
+    usage = {"prompt_tokens": 40, "completion_tokens": 2}
+    provider = Provider(sse(delta(content="Oui."), {**delta("stop"), "usage": usage}))
+    session = _cloud_session(model_id, provider)
+    try:
+        events = _turn(session, "Bonjour")
+        spend = session.consumption()
+    finally:
+        session.close()
+
+    [ended] = [e.payload for e in _of(events, "model_call_ended")]
+    assert ended["price_unknown"] is True and ended["unpriced"] is True
+    assert "cost_in_usd" not in ended and "cost_out_usd" not in ended
+    assert spend["calls"] == 0 and spend["total_usd"] == 0
+    assert spend["unknown_price_calls"] == 1 and spend["conversation"]["unknown_price_calls"] == 1
+    ConsumptionUpdatedPayload.model_validate(spend)
+
+    cfg = config.load_config()
+    record_spend(CallCost(10.0, 0.0, "api"), cfg.eur_per_usd)  # over any cap
+    catalog = cfg.cloud_model(model_id)
+    assert session_cap_error(catalog, 1.0) is None  # not counted: never refused by the cap
+    refused = session_cap_error(cfg.cloud_model("mistral"), 1.0)
+    assert refused is not None and refused.cause == "max_session_usd"
+    reset_spend()
+
+
+def test_a_declared_model_without_price_stays_a_free_offer_not_an_unknown_price():
+    from test_cloud import Provider, _cloud_session, _of, _turn, delta, sse
+
+    from harness_lab.models.cloud_base import reset_spend
+
+    reset_spend()
+    usage = {"prompt_tokens": 40, "completion_tokens": 2}
+    session = _cloud_session(
+        "gemma", Provider(sse(delta(content="Oui."), {**delta("stop"), "usage": usage}))
+    )
+    try:
+        events = _turn(session, "Bonjour")
+        spend = session.consumption()
+    finally:
+        session.close()
+
+    [ended] = [e.payload for e in _of(events, "model_call_ended")]
+    assert ended["unpriced"] is True and "price_unknown" not in ended
+    assert spend["unknown_price_calls"] == 0 and spend["unpriced_calls"] == 1
+    reset_spend()
+
+
+def test_a_catalog_model_without_declared_tools_makes_the_tool_bricks_unavailable(tmp_path):
+    """CA6: the scenario « Outils natifs » with a catalog model whose list says nothing of
+    tool calling: the brick `tools` is unavailable with the reason, as for a local model
+    without a tool call format."""
+    seed_catalog("mistral", [{"id": NEMO}])
+    tracker = Tracker({})
+    session = _session(tracker)
+    entry = session.cfg.cloud_model_for("mistral", NEMO)
+    _provider_key()
+    assert session.boot_cloud(entry).result() == "ok"
+    mark = get_journal().last_seq()
+
+    session.launch_scenario("native_tools")
+    session.join()
+
+    changed = [e.payload for e in get_journal().events_since(mark) if e.kind == "scenario_changed"]
+    [tools] = changed[-1]["unavailable"]
+    assert tools["brick"] == "tools"
+    reason = render(tools["reason_text"], "fr")
+    assert reason == (
+        f"Le modèle « {NEMO} » de Mistral AI vient de la liste du fournisseur, qui ne déclare pas "
+        "l'appel d'outils (tools) pour lui : aucune action d'outil. Choisissez un modèle "
+        "recommandé ou un modèle qui déclare les outils."
+    )
+    assert session._availability("tools")[0] is False
+    session.close()
+
+
+def test_a_catalog_model_with_declared_tools_offers_the_tool_bricks(tmp_path):
+    seed_catalog("mistral", [{"id": NEMO, "tools": True}])
+    session = _session(Tracker({}))
+    _provider_key()
+    assert session.boot_cloud(session.cfg.cloud_model_for("mistral", NEMO)).result() == "ok"
+
+    session.launch_scenario("native_tools")
+    session.join()
+
+    changed = [e.payload for e in get_journal().all_events() if e.kind == "scenario_changed"]
+    assert changed[-1]["unavailable"] == []
+    session.close()
+
+
+def test_tester_runs_on_a_catalog_model_named_by_provider_and_model(monkeypatch):
+    """« Tester » on a model of a provider's list: its real body, sent to its provider's host
+    with the provider's key; a model gone from the list is refused with the reason."""
+    import json as _json
+
+    from test_cloud import MISTRAL_TEXT, Provider, _app
+
+    seed_catalog("mistral", [{"id": NEMO, "tools": False}])
+    _provider_key()
+    provider = Provider(MISTRAL_TEXT)
+    _, _, _, client = _app(monkeypatch, provider)
+
+    response = client.post(
+        "/api/intentions/test_cloud_model",
+        json={"provider": "mistral", "model": NEMO},
+        headers=ORIGIN,
+    )
+    by_id = client.post(
+        "/api/intentions/test_cloud_model",
+        json={"id": config.catalog_model_id("mistral", NEMO)},
+        headers=ORIGIN,
+    )
+
+    assert response.status_code == 200 and by_id.status_code == 200
+    assert "Test réussi : Mistral AI répond" in response.json()["message_text"]
+    sent = provider.requests[0]
+    assert sent.url.host == "api.mistral.ai"
+    assert sent.headers["authorization"] == "Bearer k-test"
+    body = _json.loads(sent.content)
+    assert body["model"] == NEMO and "tools" not in body and "stream_options" not in body
+    assert "temperature" not in body and "max_tokens" in body
+
+    gone = client.post(
+        "/api/intentions/test_cloud_model",
+        json={"provider": "mistral", "model": "mistral-tiny-2023"},
+        headers=ORIGIN,
+    )
+    assert gone.status_code == 409
+    assert "n'est plus proposé par le fournisseur Mistral AI" in gone.json()["detail"]

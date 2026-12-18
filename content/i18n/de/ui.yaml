@@ -115,6 +115,7 @@ common:
       summary_none: "Noch keine Einsparung gemessen."
       summary_overcost: "Der Prompt-Cache hat {amount} mehr gekostet als er eingespart hat: seine Schreibvorgänge kosten mehr, als seine Lesevorgänge eingebracht haben."
       free_tier: "Kostenloses Angebot"
+      not_counted: "nicht gezählt ({calls}, Preis unbekannt)"
       cache:
         conversation: "Diese Unterhaltung"
         launch: "Seit dem Start"
@@ -1012,6 +1013,7 @@ main:
     reset_totals: "Nur ein Neustart von HarnessLab setzt diese Summen auf null zurück."
     cap_sentence: "Ausgabenobergrenze der Sitzung: {total} von {cap}; sobald sie erreicht ist, wird kein kostenpflichtiger Aufruf gesendet."
     free_sentence: "API-Ausgaben der Sitzung: 0 $, kostenloses Angebot ({calls}, kein angegebener Preis)."
+    not_counted_sentence: "Nicht gezählt: {calls} eines Modells mit unbekanntem Preis, außerhalb der Summe und der Ausgabengrenze der Sitzung."
   log:
     kinds:
       diagnostic_check: "Diagnoseprüfung"

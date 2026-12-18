@@ -80,6 +80,9 @@ class SelectModelIntention(BaseModel):
     ref: str | None = None
     path: str | None = None
     acknowledged: bool = False  # a cloud model: the `cloud-warning` was confirmed
+    # C3: a model of a provider's list, `kind = cloud`, instead of `ref` (`cloud_model_for`).
+    provider: str | None = None
+    model: str | None = None
 
 
 class SetApiKeyIntention(BaseModel):
@@ -88,7 +91,11 @@ class SetApiKeyIntention(BaseModel):
 
 
 class CloudTestIntention(BaseModel):
-    id: str
+    """`id`, a cloud model's id; C3: or `provider` and `model`, a model of a provider's list."""
+
+    id: str = ""
+    provider: str | None = None
+    model: str | None = None
 
 
 class SendIntention(BaseModel):
@@ -1287,6 +1294,9 @@ def create_app(
         (AD-21)."""
         _diagnostic_class_b()
         ref = intention.ref or intention.path or ""
+        catalog = intention.kind == "cloud" and bool(intention.provider and intention.model)
+        if catalog:
+            ref = intention.model or ""
         if not ref.strip():
             raise HTTPException(
                 status_code=422,
@@ -1295,7 +1305,13 @@ def create_app(
         hot = session.handed_out or app_session.state != "diagnostic"
         if intention.kind == "cloud":
             try:
-                result = session.select_cloud(ref, intention.acknowledged, hot=hot)
+                result = session.select_cloud(
+                    ref,
+                    intention.acknowledged,
+                    hot=hot,
+                    provider=intention.provider if catalog else None,
+                    model=intention.model if catalog else None,
+                )
             except Refused as refused:
                 raise HTTPException(
                     status_code=409, detail=render(refused.reason_text, app_session.language)
@@ -1387,18 +1403,27 @@ def create_app(
     def test_cloud_model(intention: CloudTestIntention) -> dict[str, object]:
         """Class (b): holds `model_load` (« Test de {modèle} ») for its duration (AD-3)."""
         _diagnostic_class_b()
-        entry = session.cfg.cloud_model(intention.id)
+        model_id = intention.id
+        if intention.provider and intention.model:  # C3: a model of a provider's list
+            try:
+                model_id = session.cfg.cloud_model_for(intention.provider, intention.model).id
+            except config.CloudChoiceRefused as refused:
+                reason = render(refused.message, app_session.language)
+                raise HTTPException(
+                    status_code=409, detail=t("diagnostic.cloud.test_refused", reason=reason)
+                ) from None
+        entry = session.cfg.cloud_model(model_id)
         label = (
             t("web.cloud_test.label", model=entry.model, provider=entry.provider)
             if entry
-            else intention.id
+            else model_id
         )
         try:
             return shown(
                 app_session.hold(
                     "model_load",
                     t("web.cloud_test.reason", label=label),
-                    lambda: session.test_cloud_model(intention.id),
+                    lambda: session.test_cloud_model(model_id),
                 )
             )
         except Refused as refused:
