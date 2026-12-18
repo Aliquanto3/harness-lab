@@ -58,6 +58,9 @@ common:
     line:
       one: "{count} ligne"
       other: "{count} lignes"
+    model:
+      one: "{count} modèle"
+      other: "{count} modèles"
     node:
       one: "{count} nœud"
       other: "{count} nœuds"

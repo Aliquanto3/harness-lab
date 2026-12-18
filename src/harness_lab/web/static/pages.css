@@ -2618,8 +2618,11 @@ body.focus-mode .pane.is-focused .pane-body {
 
 /* F12: the filters on a single line from 1200 px, the count last, the name field shrinking. */
 @media (width >= 1200px) {
+  /* D3: the filters hold one line from 1200 px; the band still wraps, so that the count
+     (« n modèles au dernier diagnostic ») drops under them, right-aligned, when it does not fit
+     beside them (1272 px: the page was 245 px wider than the window). */
   .annex-page .diagnostic-models.is-compact-view .models-filters {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--spacing-2);
   }

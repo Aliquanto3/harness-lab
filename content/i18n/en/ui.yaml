@@ -49,6 +49,9 @@ common:
     line:
       one: "{count} line"
       other: "{count} lines"
+    model:
+      one: "{count} model"
+      other: "{count} models"
     node:
       one: "{count} node"
       other: "{count} nodes"
