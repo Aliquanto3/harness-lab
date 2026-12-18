@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 
 import httpx2
 import pytest
@@ -11,6 +12,7 @@ from test_mcp import McpWeb, loop, mcp_session, web  # noqa: F401
 from test_mcp_github import GITHUB_TOOLS, connected
 from test_mcp_lab import _client, lab_call
 
+from harness_lab import config
 from harness_lab.mcp.security_log import SecurityJournal
 from harness_lab.tools.registry import ToolError
 from harness_lab.trace.catalog import SecurityEventPayload
@@ -223,4 +225,42 @@ def test_a_github_403_is_journalled_as_refused_by_github_and_counted_blocked(loo
     assert last["decision"] == "deny"
     assert "403" in last["reason_text"] and "Envoyé à GitHub : oui" in last["reason_text"]
     assert session.security_state()["questions"]["blocked"]["count"] == 1
+    session.close()
+
+
+def _shipped_session(loop, settings=None):  # noqa: F811
+    """A session on the shipped configuration (its six cloud providers), `settings` on top."""
+    if settings is not None:
+        config.settings_path().parent.mkdir(parents=True, exist_ok=True)
+        config.settings_path().write_text(json.dumps(settings), encoding="utf-8")
+    session = mcp_session(loop)
+    session.cfg = config.load_config()
+    return session
+
+
+def test_controls_list_one_model_list_flow_per_enabled_provider(loop):  # noqa: F811
+    """C6 (T9): « Où vont mes données » names each enabled provider's model-list flow by its
+    host; only a provider whose list needs the key sends it, never OpenRouter."""
+    session = _shipped_session(loop)
+    flows = session.security_state()["controls"]["data_flows"]
+    providers = session.cfg.cloud_providers
+    assert len(flows) == 6 == len(providers)
+    by_id = {flow["id"]: flow for flow in flows}
+    for provider in providers:
+        flow = by_id[f"catalog_{provider.id}"]
+        assert flow["host"] == provider.host and flow["host"]
+        assert flow["key_sent"] is provider.key_required_for_catalog
+        assert flow["ttl_hours"] == 24
+    assert by_id["catalog_openrouter"]["key_sent"] is False
+    assert by_id["catalog_openrouter"]["host"] == "openrouter.ai"
+    assert all(set(flow) == {"id", "provider", "host", "key_sent", "ttl_hours"} for flow in flows)
+    session.close()
+
+
+def test_a_disabled_provider_has_no_model_list_flow(loop):  # noqa: F811
+    session = _shipped_session(
+        loop, {"cloud": {"providers": [{"id": "openrouter", "enabled": False}]}}
+    )
+    ids = [flow["id"] for flow in session.security_state()["controls"]["data_flows"]]
+    assert "catalog_openrouter" not in ids and len(ids) == 5
     session.close()

@@ -2108,6 +2108,7 @@ security:
       injection: "Schutzmechanismus: erkennt versteckte Anweisungen in einer Nachricht."
       hooks: "Code des Harness, der zu einem genauen Zeitpunkt läuft, ohne das Modell."
       network_whitelist: "Die einzigen Seiten, die die Anwendung erreichen kann."
+      data_flows: "Was den Rechner verlässt, zu welchem Host, womit."
       github: "Das Token, das die GitHub-Werkzeuge mit begrenzten Rechten ermöglicht."
     allow_count:
       one: "{count} erlaubt"
@@ -2139,6 +2140,22 @@ security:
     github_expires: "läuft ab in {time}"
     github_scope_label: "Rechte"
     github_server_label: "Server"
+  # C6 (T9) : le flux « liste des modèles », ligne des contrôles actifs.
+  flows:
+    title: "Wohin gehen meine Daten"
+    count:
+      one: "{count} Fluss"
+      other: "{count} Flüsse"
+    catalog: "Modellliste"
+    host: "Host"
+    sent: "Was gesendet wird"
+    sent_key: "Der Schlüssel des Anbieters, falls vorhanden, keine Ihrer Daten"
+    sent_nothing: "Weder Schlüssel noch Daten des Nutzers"
+    when: "Wann"
+    when_text: "Beim Öffnen der Seite Modelle, höchstens einmal alle {hours} h, wenn das Lesen gelingt, oder bei „Aktualisieren“"
+    kept: "Was gespeichert wird"
+    kept_text: "Die Liste, im Datenordner, ohne Schlüssel"
+    empty: "Kein Cloud-Anbieter aktiviert: kein ausgehender Fluss."
   journal:
     title: "Sicherheitsprotokoll"
     subtitle: "Alle Ereignisse der Sitzung, die neuesten zuerst. Es enthält kein Geheimnis."
