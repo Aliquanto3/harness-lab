@@ -176,3 +176,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 22:18 · C5a · review · passe 2 : rien d'Important, 1 low corrigé (compteur après écriture de la clé), 1 reporté (clé par modèle) · 8125013a
 - 2026-12-18 22:18 · C5a · CI · verte (8/8) · 8125013a
 - 2026-12-18 22:18 · C5a · fusion · #196 fusionnée (squash), le front actuel reste fonctionnel · 99e33568
+- 2026-12-18 22:25 · C5b · dev · fini, E2E cloud_catalog diagnostic model_switch model_catalog 140/0, security content_language local_server 79/0 ; rebasée sur main · 36315a97
+- 2026-12-18 22:25 · C5b · second-avis · lancé · 36315a97
