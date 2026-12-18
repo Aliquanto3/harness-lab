@@ -513,15 +513,18 @@ def _density_shown(r: Run) -> None:
       return {
         total: cards.length,
         visible: boxes.filter((b) => b.top >= 0 && b.bottom <= innerHeight).length,
-        columns: getComputedStyle(document.querySelector('.model-grid')).gridTemplateColumns.split(' ').length,
+        columns: getComputedStyle(document.querySelector('.model-grid'))
+          .gridTemplateColumns.split(' ').length,
         biggest: Math.max(...[...document.querySelectorAll('.model-grid')].map((g) => {
-          const row = [...g.querySelectorAll(':scope > .model-card')].map((c) => c.getBoundingClientRect());
+          const row = [...g.querySelectorAll(':scope > .model-card')]
+            .map((c) => c.getBoundingClientRect());
           return row.filter((b) => b.top < row[0].top + 4).length;
         })),
         maxHeight: Math.max(...boxes.map((b) => b.height)),
         compact: document.querySelectorAll('.model-groups.is-compact').length,
         groups: document.querySelectorAll('details.publisher-group[open]').length,
-        sources: [...document.querySelectorAll('.model-card .sources-chip')].filter((e) => e.offsetParent).length,
+        sources: [...document.querySelectorAll('.model-card .sources-chip')]
+          .filter((e) => e.offsetParent).length,
         top,
       };
     }"""
@@ -540,8 +543,10 @@ def _density_shown(r: Run) -> None:
         + (
             "sources, 16 cartes visibles sans défilement"
             if m["total"] >= 16
-            else "sources ; la pile n'a que %d cartes (%d visibles sans défilement) : 4 colonnes au "
-            "moins, 4 cartes d'un groupe sur une même ligne" % (m["total"], m["visible"])
+            else (
+                f"sources ; la pile n'a que {m['total']} cartes ({m['visible']} visibles sans "
+                "défilement) : 4 colonnes au moins, 4 cartes d'un groupe sur une même ligne"
+            )
         ),
         str(m),
     )
@@ -564,9 +569,11 @@ def _density_shown(r: Run) -> None:
     detailed = page.evaluate(
         """() => ({
           compact: document.querySelectorAll('.model-groups.is-compact').length,
-          headings: document.querySelectorAll('section.publisher-group > h3.publisher-group-header').length,
+          headings: document
+            .querySelectorAll('section.publisher-group > h3.publisher-group-header').length,
           details: document.querySelectorAll('details.publisher-group').length,
-          minHeight: Math.min(...[...document.querySelectorAll('.model-card-head')].map((h) => h.getBoundingClientRect().height)),
+          minHeight: Math.min(...[...document.querySelectorAll('.model-card-head')]
+            .map((h) => h.getBoundingClientRect().height)),
         })"""
     )
     r.check(

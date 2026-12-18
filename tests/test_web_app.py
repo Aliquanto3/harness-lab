@@ -17,7 +17,6 @@ from harness_lab.trace.journal import get_journal
 from harness_lab.web import app as web_app
 from harness_lab.web.app import _sse_stream, create_app
 
-
 _ORIGIN = {"origin": "http://127.0.0.1:8421"}
 
 
