@@ -85,4 +85,4 @@ Base : `accd7519` (C1, PR #190), qui contient `origin/main` (bb81d2e1) ; branche
 
 Vérifié sans constat : clé absente du cache, des erreurs et du journal ; aucune redirection
 suivie ; TTL et `force` ; événement émis seulement après une lecture ou un échec ; textes
-fr/en/de. Tests : 6 tests de revue ajoutés (`tests/test_cloud_catalog.py`, 53 au total).
+fr/en/de. Tests : 6 tests de revue ajoutés (`tests/test_cloud_catalog.py`, 47 cas au total).
