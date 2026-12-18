@@ -52,7 +52,7 @@ Aucun champ ajouté côté back.
   préfixes, routes `/_e2e/catalog_hits`, `catalog_drop`, `catalog_fail`.
 - `stack.py` : deux fournisseurs factices (`e2e_catalog`, `e2e_router`) et un modèle recommandé.
 - `run_e2e.py` : scénario `cloud_catalog` (CA1 à CA5, CA7, CA8 côté page, contrastes clair et sombre,
-  captures `01e`, `01f`, `01g`) ; réalignés `diagnostic` (colonnes comptées sur les cartes),
+  captures `01h`, `01f`, `01g`) ; réalignés `diagnostic` (colonnes comptées sur les cartes),
   `model_catalog` (`_api_cards`, préréglages Gemini et Gemma lus sur la carte Google AI Studio via
   `_provider_option`, compte des cartes, en-têtes, filtre « zzz »). `README.md` à jour.
 - Tests Python : `tests/test_e2e_fake_openai.py`, `tests/test_e2e_stack.py`,
@@ -76,3 +76,34 @@ Aucun champ ajouté côté back.
   (report de C5a : OpenRouter ~1 Mo) ; à mémoriser côté back si la page l'appelle plus souvent.
 - Les captures d'autres scénarios (thèmes, langues…) montrent l'ancienne zone cloud : à régénérer
   par leur propre story.
+
+## Revue
+
+### Passe 1 (2026-12-18, SHA revu 36315a97, CI absente)
+
+Base `main` 99e33568 à jour (C5a fusionnée) ; branche non poussée à la demande de l'orchestrateur,
+donc pas de CI de branche sur ce SHA : jugé sur les tests ciblés et les E2E rejoués.
+
+- Nit · medium · second avis 1 · rejeté : CA9 est déjà assertée par `_density_shown`
+  (`s_diagnostic`), cartes fournisseurs comprises : au moins 16 cartes visibles à 1600 × 900,
+  « Vue détaillée », choix tenu après rechargement dans les deux sens ; rejoué vert.
+- Nit · medium · second avis 2 · vérifié : tranche `themes markdown context_window` rejouée avec
+  les deux fournisseurs factices, 82 vérifications, 0 échec ; rien à corriger.
+- Nit · low · second avis 3 · corrigé : sans clé (`absent`, `reenter`), la raison de « Tester »
+  et son focus sur le champ s'affichent même sans détail (liste non lue, menu vide) ; vérification
+  E2E ajoutée sur la carte à clé avant la saisie.
+- Nit · low · second avis 4 · corrigé : un échec de `GET /api/cloud/catalog/{id}` (HTTP ou
+  réseau) s'affiche sur la carte (`diagnostic.failed`) au lieu de « en cours de lecture… » ;
+  « Actualiser » ou un nouveau dépliage relance la lecture. Pas d'E2E (chemin d'erreur simple).
+- Nit · low · second avis 5 · corrigé : capture renommée `01h-cartes-fournisseurs.jpg`
+  (`01e` reste à B4), `run_e2e.py`, `README.md` et cette fiche alignés.
+- Nit · low · revue · reporté : à l'ouverture, chaque lecture de liste relance
+  `loadDiagnostic()` (8 lectures de `/api/diagnostic` avec la pile E2E) ; sans effet mesurable.
+- Complexité : 0 constat à impact (menu reconstruit à chaque frappe du filtre, O(n) par
+  événement, n ≈ quelques centaines pour OpenRouter ; `invalidateProvider` parcourt les détails
+  demandés seulement).
+- Pre-existing · low · dev · reporté : `bar_journal` à 1272 px (`p.models-count` déborde,
+  défaut de C4).
+
+E2E : `cloud_catalog` 45/0, `diagnostic model_catalog` 79/0, `themes markdown context_window`
+82/0. Tests ciblés : 146 réussis.

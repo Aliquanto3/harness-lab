@@ -1273,6 +1273,7 @@
     const providerDetails = new Map(); // `{id}\n{model}` -> a model's detail (null: asked)
     const providerPicks = new Map(); // provider id -> the model name picked in its menu
     const providerSearch = new Map(); // provider id -> the typed filter
+    const menuErrors = new Map(); // provider id -> why its menu could not be read
     const providerEpoch = new Map(); // provider id -> bumps when its answers are stale
     const refreshing = new Set(); // provider ids whose list or key is being sent
     let listsRead = false; // the lists are read once per load
@@ -1316,6 +1317,7 @@
     function invalidateProvider(id) {
       providerEpoch.set(id, epochOf(id) + 1);
       providerMenus.delete(id);
+      menuErrors.delete(id);
       for (const key of [...providerDetails.keys()]) if (key.startsWith(`${id}\n`)) providerDetails.delete(key);
       const p = providerOf(id);
       if (p && expanded === providerCardId(p)) ensureMenu(p);
@@ -1330,12 +1332,16 @@
       const epoch = epochOf(p.id);
       try {
         const response = await fetch(`/api/cloud/catalog/${encodeURIComponent(p.id)}`);
-        if (!response.ok) return;
-        const menu = await response.json();
+        const menu = await response.json().catch(() => ({}));
         if (epoch !== epochOf(p.id) || providerMenus.has(p.id)) return;
+        if (!response.ok) throw new Error(menu.detail || `HTTP ${response.status}`);
+        menuErrors.delete(p.id);
         providerMenus.set(p.id, menu);
-      } catch {
-        return; // the next unfolding asks again
+      } catch (error) {
+        // Said on the card; « Actualiser » or the next unfolding asks again.
+        if (epoch === epochOf(p.id)) menuErrors.set(p.id, t("diagnostic.failed", { cause: error.message }));
+        paint();
+        return;
       }
       paint();
       ensureDetail(p);
@@ -1598,7 +1604,8 @@
       // « Tester » and « Choisir » need a key, public list or not; the list itself, only if it does.
       const needsKey = ["absent", "reenter"].includes(p.key_state);
       if (p.error_text && !(p.key_required && needsKey)) modelSection.append(message("warn", t("diagnostic.providers.list_error", { reason: p.error_text })));
-      if (!menu) modelSection.append(node("p", "card-why", t("diagnostic.providers.menu_loading")));
+      if (!menu && menuErrors.has(p.id)) modelSection.append(message("error", menuErrors.get(p.id)));
+      else if (!menu) modelSection.append(node("p", "card-why", t("diagnostic.providers.menu_loading")));
       else if (!optionsOf(menu).length) modelSection.append(node("p", "card-why", t("diagnostic.providers.menu_empty")));
       else {
         if (optionsOf(menu).filter((o) => !o.gone).length > SEARCH_FROM) {
@@ -1645,8 +1652,9 @@
       }
       actions.append(test);
       if (!active) actions.append(choose);
-      if (detail && !target) {
-        const reason = detail.disabled_text || "";
+      // Without a key, the reason is known before any detail (an empty or unread menu too).
+      if (!target && (detail || needsKey)) {
+        const reason = detail?.disabled_text || "";
         if (needsKey || reason) {
           const why = node("button", "card-hint is-reason link-button", needsKey ? t("diagnostic.providers.key_reason", { provider: p.name }) : reason);
           why.type = "button";

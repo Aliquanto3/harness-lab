@@ -466,7 +466,7 @@ Vérifications ajoutées aux scénarios existants :
   503 : la carte dit pourquoi, la dernière liste reste, et OpenRouter (le vrai, réseau fermé)
   aussi (CA7) ; la clé n'est ni dans la page, ni dans `/api/diagnostic`, ni dans les flux SSE, ni
   dans `cloud_catalog/*.json`, ni en stockage du navigateur, ni dans une requête autre que
-  `set_provider_key` (CA8). Captures `01e-cartes-fournisseurs.jpg`,
+  `set_provider_key` (CA8). Captures `01h-cartes-fournisseurs.jpg`,
   `01f-cartes-fournisseurs-sombre.jpg`, `01g-cartes-fournisseurs-modele-disparu.jpg`.
 - Réalignés : `diagnostic` (colonnes comptées sur les cartes ; CA9 avec les cartes fournisseurs),
   `model_catalog` (un modèle d'un fournisseur est une option de sa carte, pas une carte : les

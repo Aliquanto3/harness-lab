@@ -10898,6 +10898,14 @@ def s_cloud_catalog(r: Run) -> None:
         and catalog.locator(".state-pill").inner_text() == "Clé manquante",
         "carte à clé : champ type=password autocomplete=off, pastille « Clé manquante »",
     )
+    # Its list unread (no key), « Tester » still says why, before any menu.
+    expect(catalog.locator(".card-actions .is-reason").first).to_contain_text(
+        "demandent la clé", timeout=10_000
+    )
+    r.check(
+        catalog.get_by_role("button", name="Tester", exact=True).is_disabled(),
+        "liste non lue faute de clé : « Tester » désactivé, avec sa raison",
+    )
     field.fill(key)
     catalog.get_by_role("button", name="Enregistrer la clé").click()
     expect(catalog.locator(".card-status")).to_contain_text(
@@ -10948,7 +10956,7 @@ def s_cloud_catalog(r: Run) -> None:
         "Prix inconnu" in catalog.inner_text(),
         "modèle hors « Recommandés » : réglages par défaut et prix inconnu annoncés sur la carte",
     )
-    r.shot("01e-cartes-fournisseurs")
+    r.shot("01h-cartes-fournisseurs")
     light = _contrast_sweep(r, ["#cloud-models"])
     _pick_theme(page, "dark")
     dark = _contrast_sweep(r, ["#cloud-models"])
