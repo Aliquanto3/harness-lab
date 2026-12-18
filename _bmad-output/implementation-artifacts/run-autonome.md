@@ -79,3 +79,7 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:35 · D1 · CI · verte (8/8) · 14ce9a78
 - 2026-12-18 20:35 · D1 · fusion · #186 fusionnée (squash) · 14b2e321
 - 2026-12-18 20:35 · C4 · dev · lancé · 14b2e321
+- 2026-12-18 20:36 · C4 · dev · lancé (base 14b2e321) · 14b2e321
+- 2026-12-18 20:36 · B2 · second-avis · 3 low, rien de medium · c62adb13
+- 2026-12-18 20:36 · B2 · review · lancé (Opus) · c62adb13
+- 2026-12-18 20:36 · B3 · décision · spec relue : 12 constats (5 high) ; un modèle servi résident n'est jamais refusé (AD-8), F4 est le vrai sujet ; fiche B3 écrite (VRAM relue à chaque chargement, carte la plus libre, sinon tout en RAM), lancement après la revue B2 (gpu.py commun) · c62adb13
