@@ -92,3 +92,9 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:45 · C1 · review · lancé (Opus), après rebase sur main bb81d2e1 · 0825e991
 - 2026-12-18 20:49 · C4 · dev · premier jet : vue compacte et bascule OK, mais CA9 non tenu (1 carte visible sur 14 à 1 600 × 900) · af974946
 - 2026-12-18 20:49 · C4 · décision · en vue compacte, « Contrôles » replié même avec avertissement (compte dans le résumé), chemin GGUF dans un bloc repliable, filtres sur une ligne ; vue détaillée inchangée ; reprise du dev · af974946
+- 2026-12-18 20:52 · B2 · review · 3 low corrigés (UTF-8, délai NVML, appel unique testé) ; écart CA1 acté : la ligne mémoire gagne « Aucune carte graphique vue. » (CA5/T5) · 65591c74
+- 2026-12-18 20:52 · B2 · PR · #188 ouverte, rebasée sur main après fusion de B1 · bc429fe6
+- 2026-12-18 20:52 · B3 · dev · lancé (Opus), empilée sur B2, fiche B3 · f8828313
+- 2026-12-18 20:52 · C2 · dev · fini, 416 tests ciblés verts · e19b6859
+- 2026-12-18 20:52 · C2 · second-avis · lancé · e19b6859
+- 2026-12-18 20:52 · run · décision · test_memory_budget.py::test_run_probe_kills_the_child_when_stopped instable sous charge (agents en parallèle), vert seul et sur main : à surveiller en CI · bc429fe6
