@@ -71,6 +71,6 @@ development_status:
   c1-configuration-fournisseurs: done
   c2-catalogue-des-modeles: review
   c3-du-catalogue-au-modele: in-progress
-  c4-densite-page-modeles: review
+  c4-densite-page-modeles: done
   c5-interface-fournisseurs: ready-for-dev
   c6-page-securite-flux-catalogue: in-progress

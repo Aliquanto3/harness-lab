@@ -140,3 +140,7 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:27 · C1 · CI · verte (8/8) après relance · dccd70a0
 - 2026-12-18 21:27 · C1 · fusion · #190 fusionnée (squash), #191 reciblée sur main avant · 7fa5c750
 - 2026-12-18 21:27 · C2 · décision · rebasée sur main (sans les commits de C1), 186 tests ciblés verts, CI lancée · 661f7fba
+- 2026-12-18 21:29 · C4 · CI · verte (8/8) · 14df2523
+- 2026-12-18 21:29 · C4 · fusion · #192 fusionnée (squash) · d56a6d13
+- 2026-12-18 21:29 · C3 · second-avis · 3 medium (modèle désactivé rechoisissable par le catalogue, « offre gratuite » dans l'Atelier LLM pour un prix inconnu, écriture des réglages hors verrou), 3 low · 2c530056
+- 2026-12-18 21:29 · C3 · review · lancé (Opus), pile rebasée sur C2 et main d'abord · 2c530056
