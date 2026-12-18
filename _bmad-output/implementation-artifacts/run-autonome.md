@@ -52,3 +52,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:17 · D1 · dev · lancé · 02edf7cc
 - 2026-12-18 20:17 · B1 · dev · lancé · 02edf7cc
 - 2026-12-18 20:17 · C1 · décision · relecture de la spec lancée (second-avis) avant le code · 02edf7cc
+- 2026-12-18 20:20 · C1 · décision · spec relue : 15 constats (3 high), règles ajoutées en « Fiche C1 » de la spec ; points C2 (error_text masqué) et C3 (appelants de cloud_model, selected_model {provider, model}, slug injectif, sampling non hérité du catalogue) gardés pour ces stories · c2793d30
+- 2026-12-18 20:20 · C1 · dev · lancé (Opus) · c2793d30
