@@ -1075,6 +1075,7 @@ class CloudCatalogUpdatedPayload(BaseModel):
     there is none), `error_text` why it is not up to date (masked), None when it is."""
 
     provider_id: str
+    provider_name: str  # display name, shown in the journal summary
     fetched_at: str | None
     count: int = Field(ge=0)
     error_text: str | None = None

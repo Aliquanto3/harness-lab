@@ -478,6 +478,7 @@ def refresh_catalog(
             "cloud_catalog_updated",
             {
                 "provider_id": provider.id,
+                "provider_name": provider.provider,
                 "fetched_at": state.fetched_at.isoformat() if state.fetched_at else None,
                 "count": len(state.models),
                 "error_text": state.error_text,

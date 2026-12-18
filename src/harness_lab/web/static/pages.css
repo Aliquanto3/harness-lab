@@ -2616,7 +2616,8 @@ body.focus-mode .pane.is-focused .pane-body {
   font-weight: 700;
 }
 
-/* F12: the filters on a single line from 1200 px, the count last, the name field shrinking. */
+/* F12: the filters on one line from 1200 px, the count last, the name field shrinking; D3: the
+   band may wrap, the count then dropping under them. */
 @media (width >= 1200px) {
   /* D3: the filters hold one line from 1200 px; the band still wraps, so that the count
      (« n modèles au dernier diagnostic ») drops under them, right-aligned, when it does not fit

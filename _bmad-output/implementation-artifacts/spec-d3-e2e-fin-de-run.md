@@ -32,3 +32,13 @@ connexion », aucun modèle ne devient actif et tous les scénarios échouent.
 - Rendre les prérequis des scénarios rag_lab* explicites dans `run_e2e.py` (lancés d'office, ou
   un avertissement si `--only` les omet), pour que le découpage par tranches reste sûr.
 - Les échecs P ci-dessus restent à traiter, chacun dans sa propre story.
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu 1b55407d, CI absente : worktree local, pas de push)
+
+- Nit, low, second avis : résumé `cloud_catalog_updated` affichait `provider_id` : corrigé, `provider_name` ajouté au payload (sans clé) et affiché.
+- Nit, low, second avis : `error_text` en français quelle que soit la langue : reporté (le payload ne porte que le texte masqué, pas de `Message` ; refonte hors D3).
+- Nit, low, second avis : commentaire CSS F12 contredit par D3 : réécrit.
+- Nit, low, second avis : « 0 modèle » au singulier en fr : rejeté (règle CLDR).
+- CA9 et bar_journal rejoués : voir rapport.
