@@ -178,3 +178,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 22:18 · C5a · fusion · #196 fusionnée (squash), le front actuel reste fonctionnel · 99e33568
 - 2026-12-18 22:25 · C5b · dev · fini, E2E cloud_catalog diagnostic model_switch model_catalog 140/0, security content_language local_server 79/0 ; rebasée sur main · 36315a97
 - 2026-12-18 22:25 · C5b · second-avis · lancé · 36315a97
+- 2026-12-18 22:27 · C5b · second-avis · sécurité et échappement sans défaut ; 2 medium (CA9 non asserté dans cloud_catalog, tranches themes/markdown/context_window non rejouées), 3 low · 36315a97
+- 2026-12-18 22:27 · C5b · review · lancée (Opus) · 36315a97
