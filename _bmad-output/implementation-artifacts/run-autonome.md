@@ -164,3 +164,4 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:51 · C3 · fusion · #194 fusionnée (squash) · 60b29a98
 - 2026-12-18 21:51 · B4 · CI · verte (8/8) · af233d1b
 - 2026-12-18 21:51 · B4 · fusion · #195 fusionnée (squash), main vérifié (317 tests ciblés) · 18825305
+- 2026-12-18 21:51 · B · attente humaine · recette sur carte graphique (T7) possible sur main 18825305, notifiée à Anaël ; le run continue sur C5 · 18825305
