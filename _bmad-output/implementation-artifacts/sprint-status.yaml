@@ -63,7 +63,7 @@ development_status:
   17-5-securite-regle-en-pastille-filtre-vide: done
   # Run du 2026-12-18 (run-autonome.md) : correctif D1, budget mémoire B1-B4, fournisseurs cloud C1-C6
   d1-e2e-diagnostic-test-reussi-cloud: done
-  d2-barre-commune-1280: in-progress
+  d2-barre-commune-1280: review
   b1-plafond-proportionnel: done
   b2-detection-gpu-et-diagnostic: review
   b3-repartition-ram-vram-et-controle: in-progress
