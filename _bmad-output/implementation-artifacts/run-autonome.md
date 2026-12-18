@@ -188,3 +188,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 22:57 · C6 · CI · verte (8/8) · adfc79d6
 - 2026-12-18 22:57 · C6 · fusion · #198 fusionnée (squash) · c7d224d7
 - 2026-12-18 22:57 · run · décision · toutes les stories fusionnées ; vérification finale : CI de main + 86 scénarios E2E par tranches de 6 · c7d224d7
+- 2026-12-18 23:24 · run · CI · main verte (8/8) · c7d224d7
+- 2026-12-18 23:24 · run · décision · passe E2E complète : 86 scénarios, ~1 900 vérifications, 32 échecs dans 9 tranches ; tri régression / préexistant / instable contre la release 2.2.0, correctif D3 lancé · c7d224d7
+- 2026-12-18 23:24 · D3 · dev · lancé (Opus) · c7d224d7
