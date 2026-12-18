@@ -66,7 +66,7 @@ development_status:
   d2-barre-commune-1280: done
   b1-plafond-proportionnel: done
   b2-detection-gpu-et-diagnostic: done
-  b3-repartition-ram-vram-et-controle: in-progress
+  b3-repartition-ram-vram-et-controle: review
   b4-fiche-modele-memoire-video: ready-for-dev
   c1-configuration-fournisseurs: review
   c2-catalogue-des-modeles: review

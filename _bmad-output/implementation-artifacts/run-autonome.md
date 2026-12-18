@@ -125,3 +125,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:17 · C4 · review · 3 medium corrigés (settings.json sous verrou et atomique, bascule sans aria-pressed, échec bloquant testé), 5 low corrigés, contrastes ≥ 5,68:1 · 14df2523
 - 2026-12-18 21:17 · C4 · PR · #192 ouverte · 14df2523
 - 2026-12-18 21:17 · C6 · dev · lancé, empilée sur C2 · 55761892
+- 2026-12-18 21:18 · B3 · review · 5 low corrigés (marge pesée en F4, lecture de carte après les refus rapides, pending vidé, un seul fil de détection), 1 rejeté (fiche précisée) · d81508d3
+- 2026-12-18 21:18 · B3 · PR · #193 ouverte · d81508d3
+- 2026-12-18 21:18 · B4 · décision · lancement après la fusion de C4 (#192, même page) · d81508d3
