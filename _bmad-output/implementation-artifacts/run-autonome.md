@@ -156,3 +156,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:38 · B4 · review · lancée (Opus) · aed4a032
 - 2026-12-18 21:38 · C3 · review · passe 1 : 3 medium corrigés (modèle désactivé, prix inconnu, dernier choix sous verrou), rebasée sur main · e053e6d1
 - 2026-12-18 21:39 · C3 · décision · tests ciblés après rebase : 6208 passés ; PR #194 ouverte · 21738735
+- 2026-12-18 21:41 · B4 · review · passe 1 : aucun Important, 2 low corrigés (Config.gpu_off, test non chargé), CA9 15/15 · af233d1b
+- 2026-12-18 21:41 · B4 · décision · PR #195 ouverte · af233d1b
