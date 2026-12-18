@@ -370,7 +370,7 @@ embeddings, `gpu = "off"` et carte illisible gardent la règle RAM (lecture du c
   sa clé `ref` diffère du précédent), mais une valeur périmée ne survit plus.
 - Nit, low, second avis 3 : corrigé. `switch_model` refuse (`SendRefused`) ou répond « déjà
   actif » avant de lire la carte (jusqu'à 1,5 s) ; contrôle final inchangé sous le verrou.
-- Important, medium, second avis 4 : corrigé. En F4, la marge (tokenizer `vocab_only` dans
+- Nit, low, second avis 4 : corrigé (écart de quelques centaines de Mo, admis par la règle 4). En F4, la marge (tokenizer `vocab_only` dans
   HarnessLab) n'était plus pesée en RAM : un budget déjà plein acceptait le chargement.
   `VramFit.ram` (la marge) est pesée par `check` et `check_window` même quand la carte tient
   le modèle ; le `_Grant` compte la marge en RAM et `coût - marge` en VRAM. Le test VRAM
