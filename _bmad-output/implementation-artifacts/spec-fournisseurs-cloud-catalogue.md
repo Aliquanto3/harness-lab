@@ -404,3 +404,18 @@ le flux est une ligne dépliable « Où vont mes données » de « Contrôles ac
 (`controls.data_flows`, `AppSession._catalog_data_flows`, lu dans la config, sans requête) :
 un flux par fournisseur activé (hôte, clé ou rien, quand, ce qui est gardé). Textes
 `security.flows.*` (fr, en, de). Tests : `tests/test_security_page.py` ; E2E `security_page`.
+
+Décision de l'orchestrateur : le texte du flux reste au présent (lecture à l'ouverture de la page
+Modèles, « Actualiser ») alors que rien ne l'appelle encore sur cette branche ; C5 le branche, et
+C6 ne sera fusionnée qu'avec ou après C5.
+
+#### Revue C6
+
+##### Passe 1 (2026-12-18, SHA revu 720ccf59, CI absente)
+
+- Nit, low, second avis : texte décrivant un flux que C5 branchera. Rejeté, décision ci-dessus.
+- Nit, low, second avis : « La clé du fournisseur » affiché sans clé. Corrigé : « si elle est renseignée » (fr, en, de).
+- Nit, low, second avis : « au plus une fois par {hours} h » faux si la lecture échoue. Corrigé : « quand la lecture réussit » (fr, en, de).
+- Nit, low, second avis : E2E, clic qui repliait la ligne déjà dépliée par la boucle. Corrigé : clic retiré.
+- Nit, low, second avis : captures 01 et 01b sans rapport. Corrigé : remises à l'état de la base.
+- Complexité : 0 constat.

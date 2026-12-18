@@ -18377,7 +18377,6 @@ def s_security_page(r: Run) -> None:
 
         # C6 (T9): « Où vont mes données » lists the model-list flow of each enabled provider.
         flows_row = page.locator("#sec-controls .sec-row", has_text="Où vont mes données")
-        flows_row.get_by_role("button").click()
         flows_text = flows_row.locator(".disclosure-row-body").inner_text()
         r.check(
             flows_text.count("Liste des modèles") == 6
