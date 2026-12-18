@@ -150,3 +150,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:35 · C2 · CI · verte (8/8) · 661f7fba
 - 2026-12-18 21:35 · C2 · fusion · #191 fusionnée (squash) · e09d462e
 - 2026-12-18 21:35 · C6 · décision · rebasée sur main (captures en conflit reprises de main), 12 tests verts ; PR avec ou après C5 · 6865445c
+- 2026-12-18 21:35 · B4 · dev · fini, E2E 159/159 (faux Ollama sur GPU ajouté à la pile) · aed4a032
+- 2026-12-18 21:35 · B4 · second-avis · lancé · aed4a032
