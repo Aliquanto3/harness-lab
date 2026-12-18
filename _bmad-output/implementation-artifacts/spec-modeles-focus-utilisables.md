@@ -101,3 +101,20 @@ consultables, repliés, pour qui cherche un modèle manquant.
   capture `tools/e2e/screenshots/` de la section dépliée.
 - Lancer les E2E par tranches : `uv run --with playwright==1.56.0 python
   tools/e2e/run_e2e.py --channel msedge --only diagnostic,local_server,model_catalog`.
+
+## Revue
+
+### Passe 1 (2026-12-18, SHA revu bd7d7e09, CI absente)
+
+Base origin/main 440b4592 à jour (fetch du jour). Branche non poussée (push exclu par l'orchestrateur) : pas de run CI ; tests ciblés et E2E locaux à la place.
+
+- **Important**, high, second avis 1 : corrigé. Une sonde transitoire (mémoire, délai) ou en exception rend la carte `incompatible` mais son erreur n'avait ni `source` ni `path` : elle restait dans « Contrôles », comptait en échec et ouvrait le panneau. `probe_path` passé aux deux branches ; `source`/`path` déclarés dans `HarnessErrorPayload`.
+- **Important**, medium, second avis 2 : corrigé. Ajout de `test_every_probe_failure_is_tagged_for_the_card` (transitoire, délai, réponse illisible), qui échoue sans le correctif.
+- **Nit**, low, second avis 3 : rejeté. Le résumé compte tout le diagnostic, comme le compteur « N modèles » ; la section suit les filtres, comme les groupes.
+- **Nit**, low, second avis 4 : rejeté. `probeErrors` est borné par le nombre de fichiers, et le message n'est affiché que pour une carte `incompatible` ; une nouvelle sonde l'écrase.
+- **Nit**, low, second avis 5 : corrigé. `open` est lu sur la section affichée, sinon sur `unusableOpen`.
+- **Nit**, low, second avis 6 : corrigé. Le contrôle CA1 lit `textContent` de `#checks`.
+- **Nit**, low, second avis 7 : corrigé. `models.unusable.hint` est affiché sous le titre de la section (`.unusable-hint`).
+- **Nit**, low, second avis 8 : rejeté. 120 à 128 px est plus strict que la règle (côté max ≤ 128) ; les logos ne descendent pas sous 120.
+- **Nit**, low, consigne (a) : corrigé. Le test touché par la story cherche l'erreur par son `path`, pas par `errors[0]`.
+- **Pre-existing**, E2E `diagnostic` (« Test réussi » absent sur le faux modèle cloud) : échoue aussi sur origin/main 440b4592, rejoué le 2026-12-18. Hors story.

@@ -10506,10 +10506,11 @@ def _diagnostic_card_states(r: Run) -> None:
         # CA1: the two failed probes are not among the checks, nor counted.
         r.check(
             page.locator("#checks > li").count() == 4
-            and "Modèle incompatible" not in page.inner_text("#checks-panel")
+            # textContent: the folded panel's lines are not in its innerText.
+            and "Modèle incompatible" not in page.text_content("#checks")
             and "échec" not in page.inner_text("#checks-summary"),
             "sondes en échec : aucune ligne « Modèle incompatible » dans les contrôles, résumé OK",
-            page.inner_text("#checks-panel"),
+            page.text_content("#checks"),
         )
         # CA2: out of every publisher group, in the folded section; unfolded, the reason and the
         # loader's own message of each.

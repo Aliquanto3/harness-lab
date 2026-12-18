@@ -1021,8 +1021,12 @@
     function unusableNode(cards) {
       const element = node("details", "unusable-models");
       element.dataset.key = "unusable";
-      element.open = unusableOpen;
+      // The section on screen, if any, is the truth: a repaint between a click on its summary
+      // and the (asynchronous) `toggle` must not fold it back.
+      const current = localEl.querySelector(":scope > details.unusable-models");
+      element.open = current ? current.open : unusableOpen;
       const summary = node("summary", "", t("models.unusable.title", { count: cards.length }));
+      const hint = node("p", "unusable-hint", t("models.unusable.hint"));
       const list = node("ul", "unusable-list");
       for (const v of cards) {
         const m = v.members.find((x) => !x.usable) ?? v.members[0];
@@ -1038,7 +1042,7 @@
         if (technical && technical !== reason) item.append(node("small", "unusable-technical", technical));
         list.append(item);
       }
-      element.append(summary, list);
+      element.append(summary, hint, list);
       return element;
     }
 

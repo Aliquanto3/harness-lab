@@ -360,6 +360,7 @@ class DiagnosticSession:
                 self._t("probe.failed", path=candidate.path),
                 self._cause(exc),
                 self._t("probe.marked_incompatible"),
+                probe_path=candidate.path,
             )
             candidate.status = "incompatible"
             # A `Message` (French as a text): `/api/diagnostic` renders it in its language.
@@ -400,6 +401,7 @@ class DiagnosticSession:
             self._t("probe.unmeasured", path=candidate.path),
             cause,
             self._t("probe.unmeasured_effect"),
+            probe_path=candidate.path,  # the card becomes « incompatible »: shown there
         )
         candidate.status, candidate.reason = "incompatible", reason_text
 

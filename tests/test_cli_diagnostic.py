@@ -1037,11 +1037,51 @@ def test_incompatible_probe_keeps_the_loader_message_as_the_cause(monkeypatch, t
     listed = next(c for c in session.last_result.candidates if c.path == path)
     assert (listed.status, listed.reason) == ("incompatible", reason)
     assert reason.startswith("llama-cpp-python") and "ne sait pas charger ce fichier" in reason
-    error = [e.payload for e in get_journal().events_since(before) if e.kind == "harness_error"][0]
+    # The journal is process-wide: an earlier test's background load may log its own error here.
+    errors = [e.payload for e in get_journal().events_since(before) if e.kind == "harness_error"]
+    error = next(e for e in errors if e.get("path") == path)
     assert error["message_text"] == f"Modèle incompatible : {reason}"
     assert error["cause"] == f"Failed to load model from file: {path}"
     # The page tells a file's probe failure from a workstation error by these two fields.
     assert (error["source"], error["path"]) == ("probe", path)
+
+
+@pytest.mark.parametrize("outcome", ["transient", "timeout", "garbage"])
+def test_every_probe_failure_is_tagged_for_the_card(monkeypatch, tmp_path, outcome):
+    """2026-12-18: whatever made the file « incompatible » (memory, time, an unreadable
+    answer), its error carries `source: "probe"` and the path, so the Models page shows it on
+    the card and never among the workstation checks."""
+    session, _ = _build(monkeypatch, tmp_path, models=("bad.gguf",))
+    monkeypatch.setattr(
+        session, "_probe_candidate", DiagnosticSession._probe_candidate.__get__(session)
+    )
+    path = str(config.models_dir() / "bad.gguf")
+
+    class _Done:
+        returncode = 1
+        stdout = (
+            probe.ProbeResult(
+                ok=False, path=path, reason=probe.transient_fr(), detail="oom", transient=True
+            ).model_dump_json()
+            if outcome == "transient"
+            else "not json"
+        )
+
+    def run(cmd, **kwargs):  # noqa: ANN001, ANN202
+        if outcome == "timeout":
+            raise subprocess.TimeoutExpired(cmd, 1)
+        return _Done()
+
+    monkeypatch.setattr(diagnostic_module, "_run_probe", run)
+    before = get_journal().last_seq()
+
+    session.check_model()
+
+    listed = next(c for c in session.last_result.candidates if c.path == path)
+    assert listed.status == "incompatible"
+    errors = [e.payload for e in get_journal().events_since(before) if e.kind == "harness_error"]
+    mine = [e for e in errors if path in (e.get("message_text") or "") or e.get("path") == path]
+    assert mine and all((e.get("source"), e.get("path")) == ("probe", path) for e in mine), mine
 
 
 def _hf_gguf(monkeypatch, tmp_path, name="hf.gguf"):

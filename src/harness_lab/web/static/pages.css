@@ -830,6 +830,12 @@ body.annex-page {
   outline-offset: 2px;
 }
 
+.annex-page .unusable-hint {
+  margin: 0;
+  padding: 0 var(--spacing-4) var(--spacing-2);
+  color: var(--color-ink-soft);
+}
+
 .annex-page .unusable-list {
   margin: 0;
   padding: 0 var(--spacing-4) var(--spacing-3);
