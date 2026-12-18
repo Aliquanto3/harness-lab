@@ -74,3 +74,5 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 20:34 · D2 · dev · fini : écarts de la barre réduits sous 1400 px (pages.css), corrige aussi annex_language (allemand, déjà rouge sur main) · 3cb9eedf
 - 2026-12-18 20:34 · D2 · second-avis · lancé · 3cb9eedf
 - 2026-12-18 20:34 · B3 · décision · relecture de la spec lancée (second-avis) avant le code · c62adb13
+- 2026-12-18 20:35 · D2 · second-avis · 1 medium (projection allemande non mesurée), 3 low · 3cb9eedf
+- 2026-12-18 20:35 · D2 · review · lancé (Sonnet, story mécanique) · 3cb9eedf
