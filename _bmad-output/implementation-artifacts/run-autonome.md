@@ -131,3 +131,6 @@ Au plus 3 stories en développement à la fois
 - 2026-12-18 21:19 · C1 · CI · rouge : 1 job Windows, checkout en 503 (GitHub) ; 7/8 verts, job relancé · dccd70a0
 - 2026-12-18 21:20 · C6 · dev · fini : ligne « Où vont mes données » ajoutée aux contrôles actifs (pas de section existante), E2E security_page 45/45 · 720ccf59
 - 2026-12-18 21:20 · C6 · second-avis · lancé · 720ccf59
+- 2026-12-18 21:22 · C6 · second-avis · 1 medium (flux décrit mais pas encore branché avant C5), 4 low · 720ccf59
+- 2026-12-18 21:22 · C6 · décision · texte gardé au présent ; C6 fusionnée seulement avec ou après C5 · 720ccf59
+- 2026-12-18 21:22 · C6 · review · lancé (Sonnet, story courte) · 720ccf59
