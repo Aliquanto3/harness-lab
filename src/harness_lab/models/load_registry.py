@@ -150,10 +150,13 @@ class _Grant:
 class VramFit:
     """B3 (F4): an Ollama model not loaded yet against the video memory read now: `cost`,
     its whole estimated cost; `free`, the most free card's free memory (the maximum by card,
-    never the sum: a model is not split between cards here), `None` when unreadable."""
+    never the sum: a model is not split between cards here), `None` when unreadable; `ram`,
+    the part of `cost` that stays in RAM all the same (the margin, which covers the tokenizer
+    HarnessLab opens `vocab_only`): weighed in RAM even when the card holds the model."""
 
     cost: int
     free: int | None
+    ram: int = 0
 
     @property
     def fits(self) -> bool:
@@ -203,7 +206,7 @@ class LoadRegistry:
         """B3 (CA4): the graphics card is weighed unless `[memory] gpu = "off"`."""
         return self.budget is None or self.budget.gpu_mode != "off"
 
-    def vram_fit(self, cost_bytes: int, *, fresh: bool = True) -> VramFit | None:
+    def vram_fit(self, cost_bytes: int, *, ram: int = 0, fresh: bool = True) -> VramFit | None:
         """B3 (F4): `cost_bytes` against the free video memory, read again now (`fresh`: a
         load's or a reload's check), else the launch's figure (a preview, never a subprocess);
         `None` with `[memory] gpu = "off"` or without any card seen."""
@@ -216,12 +219,12 @@ class LoadRegistry:
             free = [c.free_bytes for c in cards if c.free_bytes is not None] if cards else None
         if free is None:
             return None
-        return VramFit(cost_bytes, max(free) if free else None)
+        return VramFit(cost_bytes, max(free) if free else None, max(min(ram, cost_bytes), 0))
 
     @staticmethod
     def _vram_note(vram: VramFit | None) -> Message | str:
         """B3: what a refusal adds when a card is seen: its free memory, short of the model."""
-        if vram is None or vram.free is None:
+        if vram is None or vram.free is None or vram.fits:
             return ""
         return Message(
             "models.load_registry.vram_insufficient",
@@ -240,10 +243,10 @@ class LoadRegistry:
         """The refusal (a `Message`, French as a text, its figures written in the language it
         is rendered in) when loading `label` into `slot` would exceed the budget, else
         `None`. A zero cost (a cloud model) is never refused: it only frees memory. B3 (F4):
-        `vram`, an Ollama model not loaded yet that fits the most free card is accepted
-        without any RAM; else its whole cost is weighed in RAM, as before."""
+        `vram`, an Ollama model not loaded yet that fits the most free card weighs only its
+        RAM part (`vram.ram`, the margin); else its whole cost is weighed in RAM, as before."""
         if vram is not None and vram.fits:
-            return None
+            cost_bytes = vram.ram  # the card holds the model: only its RAM part is weighed
         if cost_bytes <= 0:
             return None
         held = self._slots.get(slot)
@@ -282,7 +285,7 @@ class LoadRegistry:
         the whole reload's cost, weights included. `current`: the window it keeps. B3:
         `vram`, the same rule as `check` for an Ollama model."""
         if vram is not None and vram.fits:
-            return None
+            cost_bytes = vram.ram  # the card holds the model: only its RAM part is weighed
         if cost_bytes <= 0:
             return None
         without = self._without(self._slots.get(GENERATIVE))

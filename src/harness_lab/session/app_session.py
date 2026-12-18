@@ -1991,7 +1991,8 @@ class AppSession:
             return None
         if served.resident and not reload:
             return None
-        return self._load_registry.vram_fit(cost, fresh=fresh)
+        margin = self._load_registry.margin_bytes  # HarnessLab's own part, in RAM anyway
+        return self._load_registry.vram_fit(cost, ram=margin, fresh=fresh)
 
     def _vram_pending_for(self, choice: ModelChoice, window: int | None) -> VramFit | None:
         """B3: the fit `choice` was accepted on, for this load (`window`), if any."""
@@ -2094,7 +2095,12 @@ class AppSession:
         loads (or « Arrêter » killed it: story 24, `cancel` is the load's token), else why.
         Returns the French answer and the load's future (`None`: already active)."""
         cost = self._cost(choice)
-        # B3 (F4): the free video memory read once, before the lock (up to 1,5 s).
+        with self._lock:  # B3: refused or already active before reading the video memory
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+            if choice.same_as(self._active):
+                return Message("session.load.already_active", label=choice.label), None
+        # B3 (F4): the free video memory read once, outside the lock (up to 1,5 s).
         fit = self._vram_fit(choice, cost) if self._checked(choice) else None
         with self._lock:
             if self.state != "idle":
@@ -2229,9 +2235,11 @@ class AppSession:
                         self._before_active = previous
             except _LoadCancelled:
                 self._last_checkpoint(None)
+                self._vram_pending = None  # B3: never granted to the way back
                 reason_text, idle_text, status = self._load_cancelled(fallback, window is not None)
             except Exception as exc:  # noqa: BLE001 - AD-16
                 self._last_checkpoint(None)  # « Arrêter » cannot stop the way back
+                self._vram_pending = None  # B3: never granted to the way back
                 reason_text, idle_text, status = self._load_failed(
                     choice, fallback, exc, window, failed_effect
                 )
@@ -2631,9 +2639,13 @@ class AppSession:
         cost = self._reload_cost(choice, configured) if window is not None else None
         fit = self._vram_pending_for(choice, window)
         self._vram_pending = None
-        if fit is not None:  # B3 (F4): accepted on the video memory, no RAM counted
+        if fit is not None:  # B3 (F4): accepted on the video memory, only the margin in RAM
             self._load_registry.grant(
-                choice.label, 0, in_process=False, vram=fit.cost, estimated_vram=True
+                choice.label,
+                fit.ram,
+                in_process=False,
+                vram=fit.cost - fit.ram,
+                estimated_vram=True,
             )
         else:
             self._load_registry.grant(

@@ -2205,8 +2205,8 @@ def test_f4_ollama_not_loaded_fits_the_freest_card(fake, tmp_path, monkeypatch, 
     assert len(calls) == 1  # read again for this check, once
     grant = session._load_registry.granted()
     assert (grant.cost, grant.vram, grant.estimated_vram, grant.in_process) == (
-        0,
-        5 * GIB,
+        256 * MIB,  # the margin (HarnessLab's tokenizer) stays in RAM
+        5 * GIB - 256 * MIB,
         True,
         False,
     )
@@ -2314,4 +2314,73 @@ def test_f4_window_reload_is_granted_as_an_estimate(fake, tmp_path, monkeypatch)
     assert future is not None and future.result() == "ok"
 
     grant = session._load_registry.granted()
-    assert (grant.cost, grant.vram, grant.estimated_vram) == (0, 5 * GIB, True)
+    assert (grant.cost, grant.vram, grant.estimated_vram) == (256 * MIB, 5 * GIB - 256 * MIB, True)
+
+
+def test_f4_margin_still_weighed_in_ram(fake, tmp_path, monkeypatch):
+    """Review B3: the card holds the model, but the margin (HarnessLab's tokenizer) is in
+    HarnessLab's RAM: a budget already full refuses it, as before."""
+    _cards(monkeypatch, 6 * GIB)
+    session, choice = _f4_session(tmp_path)
+    session._load_registry._rss = lambda: 4 * GIB - 128 * MIB  # 128 Mo left, margin 256 Mo
+
+    with pytest.raises(SendRefused):
+        session.switch_model(choice)
+    assert session.active_model()["label"] == "A"
+
+
+def test_f4_no_video_memory_read_when_already_active_or_busy(fake, tmp_path, monkeypatch):
+    """Review B3: the card (up to 1,5 s) is read only for a load that can start."""
+    calls = _cards(monkeypatch, 6 * GIB)
+    session, choice = _f4_session(tmp_path)
+    calls.clear()
+    with session._lock:
+        session.state = "turn"
+    try:
+        with pytest.raises(SendRefused):
+            session.switch_model(choice)  # busy
+    finally:
+        with session._lock:
+            session.state = "idle"
+    assert calls == []
+
+    assert session.switch_model(choice)[1].result() == "ok"
+    calls.clear()
+    _, future = session.switch_model(choice)
+    assert future is None and calls == []  # already active
+
+
+def test_f4_failed_load_never_grants_the_estimate_to_the_way_back(fake, tmp_path, monkeypatch):
+    """Review B3: Ollama's engine fails after the F4 acceptance: A comes back, granted in
+    RAM as a file, and nothing is left pending."""
+    _cards(monkeypatch, 6 * GIB)
+    session, choice = _f4_session(tmp_path)
+
+    def broken(candidate, n_ctx):  # noqa: ANN001, ANN202
+        raise RuntimeError("Ollama hors service")
+
+    session._server_factory = broken
+    _, future = session.switch_model(choice)
+
+    assert future.result() == "restored" and session.active_model()["label"] == "A"
+    grant = session._load_registry.granted()
+    assert (grant.label, grant.estimated_vram, grant.vram) == ("A", False, 0)
+    assert session._vram_pending is None
+
+
+def test_f4_cancelled_load_never_grants_the_estimate_to_the_way_back(fake, tmp_path, monkeypatch):
+    """Review B3 (E4): « Arrêter » after the F4 acceptance, before Ollama's engine: A comes
+    back, granted in RAM as a file, and nothing is left pending."""
+    _cards(monkeypatch, 6 * GIB)
+    session, choice = _f4_session(tmp_path)
+    gate = threading.Event()
+    session._executor.submit(gate.wait, 10)  # the load waits behind it: « Arrêter » first
+
+    _, future = session.switch_model(choice)
+    assert session.stop() is True
+    gate.set()
+
+    assert future.result() == "cancelled" and session.active_model()["label"] == "A"
+    grant = session._load_registry.granted()
+    assert (grant.label, grant.estimated_vram, grant.vram) == ("A", False, 0)
+    assert session._vram_pending is None

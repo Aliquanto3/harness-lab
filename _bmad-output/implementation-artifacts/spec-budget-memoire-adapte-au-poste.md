@@ -349,3 +349,42 @@ Règles de l'orchestrateur, qui priment sur T3/T4 (décisions d'Anaël inchangé
   relit ; (c) fichier `discovery.py` touché en plus (le candidat porte la part VRAM jusqu'à la
   session).
 - Reports : B4 (fiche modèle « dont X en mémoire vidéo », champ du catalogue).
+
+## Revue B3
+
+### Passe 1 (2026-12-18, SHA revu f5dab7e7, CI absente)
+
+Branche rebasée sur `main` (`cab775a5`, D2) sans conflit ; branche non poussée (consigne de
+l'orchestrateur), donc pas de CI de branche : jugement sur tests ciblés locaux. Sécurité du
+poste vérifiée d'abord : le budget RAM n'est relâché que pour un Ollama non résident (ou son
+rechargement) dont la carte la plus libre tient le coût entier ; llama-server, GGUF, cloud,
+embeddings, `gpu = "off"` et carte illisible gardent la règle RAM (lecture du code et tests F4).
+
+- Nit, low, second avis 1 : rejeté (fiche amendée par ce motif). `_vram_fit` relit la VRAM
+  même quand l'actif est un Ollama sur la carte. La règle 8 ne demande pas de forcer la règle
+  RAM : la VRAM relue inclut encore l'ancien modèle, donc le nouveau n'est accepté que s'il
+  tient **en plus** de lui ; sinon repli RAM naturel. Forcer le repli refuserait à tort une
+  grande carte qui tient les deux. Lecture retenue de la règle 8.
+- Nit, low, second avis 2 : corrigé. `_vram_pending` vidé sur échec et sur « Arrêter ».
+  Sans effet observable avant (tout chemin de retour passe par `_install`, qui le vide, et
+  sa clé `ref` diffère du précédent), mais une valeur périmée ne survit plus.
+- Nit, low, second avis 3 : corrigé. `switch_model` refuse (`SendRefused`) ou répond « déjà
+  actif » avant de lire la carte (jusqu'à 1,5 s) ; contrôle final inchangé sous le verrou.
+- Important, medium, second avis 4 : corrigé. En F4, la marge (tokenizer `vocab_only` dans
+  HarnessLab) n'était plus pesée en RAM : un budget déjà plein acceptait le chargement.
+  `VramFit.ram` (la marge) est pesée par `check` et `check_window` même quand la carte tient
+  le modèle ; le `_Grant` compte la marge en RAM et `coût - marge` en VRAM. Le test VRAM
+  garde le coût entier (prudent).
+- Nit, low, second avis 5 : corrigé. `detect_gpus` ne lance plus de second fil tant qu'une
+  détection précédente pend (NVML sans délai) : « aucune carte vue », donc règle RAM.
+  Un seul fil bloqué au plus, quel que soit le nombre de chargements.
+- Nit, low, second avis 6 : corrigé. Tests ajoutés : échec du moteur et « Arrêter » après
+  acceptation F4 (A revient, attribué en RAM, rien en attente), marge pesée en F4, pas de
+  lecture de carte si occupé ou déjà actif, fil de détection unique.
+- Complexité : 0 constat (aucune structure qui grossit ; une lecture de carte par contrôle).
+- Tests : ciblés (model_servers, model_switch, gpu, memory_budget, backend_messages,
+  context_window_setting) 5 971 passés ; appelants de `switch_model` (compression, rag_rerank,
+  rag_review, scenarios, cli_diagnostic) 179 passés, 8 sautés ; contrôle rapide vert. Les deux
+  tests « marge » et « pas de lecture » échouent sans le correctif.
+- Report : vérification sur PC avec carte NVIDIA (T7) : charger un Ollama non résident plus
+  gros que le budget RAM, voir « estimé en mémoire vidéo » puis la fiche B4.
