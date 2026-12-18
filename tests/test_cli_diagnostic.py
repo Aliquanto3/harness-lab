@@ -224,7 +224,8 @@ def test_probe_failure_marks_candidate_incompatible_and_stays_blocking(monkeypat
     assert result.ready is False
     assert result.blocking_checks == ["model"]
     errors = [e for e in get_journal().events_since(before) if e.kind == "harness_error"]
-    assert errors and "Fichier corrompu." in errors[0].payload["cause"]
+    # The journal is process-wide: an earlier test's background load may log its own error here.
+    assert any("Fichier corrompu." in e.payload["cause"] for e in errors), errors
 
 
 def test_probe_subprocess_crash_marks_candidate_incompatible(monkeypatch, tmp_path):
