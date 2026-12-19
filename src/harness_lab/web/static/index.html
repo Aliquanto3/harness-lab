@@ -283,6 +283,9 @@
        name kept); its lists and panels open upwards. -->
   <header class="top-bar">
     <select id="scenario-picker" class="scenario-picker" aria-label="Scénario" data-i18n-aria-label="main.top_bar.scenario"></select>
+    <button type="button" id="scenario-prev" class="scenario-nav" aria-label="Scénario précédent" data-i18n-aria-label="main.scenario_nav_prev" aria-describedby="scenario-nav-reason" disabled>‹</button>
+    <button type="button" id="scenario-next" class="scenario-nav" aria-label="Scénario suivant" data-i18n-aria-label="main.scenario_nav_next" aria-describedby="scenario-nav-reason" disabled>›</button>
+    <p class="scenario-nav-reason" id="scenario-nav-reason" role="status" hidden></p>
     <div class="gauge" id="gauge">
       <div class="gauge-stack">
         <div class="gauge-bar" id="gauge-bar" role="group" aria-label="Jauge de contexte" data-i18n-aria-label="main.gauge.label">

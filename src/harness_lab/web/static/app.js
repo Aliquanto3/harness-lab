@@ -2974,6 +2974,42 @@ function initCompactMenu() {
   });
 }
 
+// Lot A (A2): before the first turn and without a scenario, the Vue humain opens on a card
+// « Commencez ici · Module 1 · … » (in the page, never a modal): a button launches the first
+// scenario, a link closes the card. It goes with the first turn or the first scenario.
+let welcomeClosed = false;
+const WELCOME_SCENARIO = "bare_llm";
+
+function welcomeCard() {
+  if (welcomeClosed || store.scenarios?.active || store.turns.length > 0) return null;
+  const scenario = findScenario(WELCOME_SCENARIO);
+  if (!scenario) return null;
+  const card = el("section", "welcome-card");
+  card.setAttribute("aria-label", t("main.welcome_title", { n: "1", title: scenario.title_text }));
+  const start = el("button", "primary welcome-start", t("main.welcome_start"));
+  start.type = "button";
+  start.dataset.focusKey = "welcome:start";
+  start.disabled = store.sessionState?.state !== "idle";
+  start.addEventListener("click", () =>
+    scenarioIntention("/api/intentions/scenario", { scenario_id: WELCOME_SCENARIO }, t("main.scenario.no_answer"))
+  );
+  const explore = el("button", "welcome-explore", t("main.welcome_explore"));
+  explore.type = "button";
+  explore.dataset.focusKey = "welcome:explore";
+  explore.addEventListener("click", () => {
+    welcomeClosed = true;
+    render();
+    document.getElementById("composer-input").focus();
+  });
+  card.append(
+    el("h3", "welcome-title", t("main.welcome_title", { n: "1", title: scenario.title_text })),
+    el("p", "welcome-text", t("main.welcome_text")),
+    el("div", "welcome-actions")
+  );
+  card.lastChild.append(start, explore);
+  return card;
+}
+
 function renderChat() {
   const chat = document.getElementById("chat");
   const followTail = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
@@ -2983,7 +3019,11 @@ function renderChat() {
   const cards = new Map();
   const answers = new Map();
   const turns = shownTurns();
-  if (turns.length === 0) nodes.push(emptyNote(cleared() ? clearedText() : noTurnText()));
+  if (turns.length === 0) {
+    const card = welcomeCard();
+    if (card) nodes.push(card);
+    nodes.push(emptyNote(cleared() ? clearedText() : t("main.welcome_human_empty")));
+  }
   let shownBefore = null;
   for (const turn of turns) {
     // V1.4 story 4: the marker of a strategy in place of the first exchange it removed; the
@@ -3313,6 +3353,45 @@ function renderScenarioTodo(scenario) {
   }
 }
 
+// Lot A (A2): « previous / next scenario » arrows beside the picker, in the program's order
+// (modules, then the cross-cutting ones). At a bound the arrow is disabled and its reason is
+// written on the page (never in a tooltip alone).
+function scenarioOrder() {
+  const program = store.scenarios?.program;
+  if (!program) return [];
+  return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse].map((s) => s.id);
+}
+
+function renderScenarioNav(idle, busyReason) {
+  const order = scenarioOrder();
+  const active = store.scenarios?.active ?? "";
+  const index = active ? order.indexOf(active) : -1;
+  const prev = document.getElementById("scenario-prev");
+  const next = document.getElementById("scenario-next");
+  let boundReason = "";
+  const prevBound = index < 0 ? t("main.scenario_nav_none") : index === 0 ? t("main.scenario_nav_first") : "";
+  const nextBound = order.length && index === order.length - 1 ? t("main.scenario_nav_last") : "";
+  prev.disabled = !idle || !order.length || Boolean(prevBound);
+  next.disabled = !idle || !order.length || Boolean(nextBound);
+  if (!order.length) boundReason = "";
+  else boundReason = [prevBound, nextBound].filter(Boolean).join(" ");
+  for (const [button, bound] of [[prev, prevBound], [next, nextBound]]) {
+    button.title = bound || (idle ? "" : busyReason);
+  }
+  const note = document.getElementById("scenario-nav-reason");
+  note.textContent = boundReason;
+  note.hidden = !boundReason;
+}
+
+function stepScenario(delta) {
+  const order = scenarioOrder();
+  const active = store.scenarios?.active ?? "";
+  const index = active ? order.indexOf(active) : -1;
+  const target = order[index < 0 ? 0 : index + delta];
+  if (!target) return;
+  scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
+}
+
 function renderScenarioControls(state) {
   const idle = state?.state === "idle"; // class (b)
   const reason = idle ? "" : state?.reason_text || t("common.unavailable_outside_turn");
@@ -3344,6 +3423,7 @@ function renderScenarioControls(state) {
   if (picker.value !== active) picker.value = active;
   picker.disabled = !idle;
   picker.title = reason;
+  renderScenarioNav(idle, reason);
   const reset = document.getElementById("reset-button");
   reset.disabled = !idle;
   reset.title = reason || t("main.top_bar.reset_title");
@@ -3431,6 +3511,7 @@ function launchScenario(event) {
 }
 
 function resetHarness() {
+  welcomeClosed = false; // back to the first launch: the welcome card is offered again
   store.openExplanations.clear();
   store.openBrickHelp.clear();
   scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"));
@@ -7382,6 +7463,8 @@ async function boot() {
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("replay-last").addEventListener("click", replayLast);
   document.getElementById("scenario-picker").addEventListener("change", launchScenario);
+  document.getElementById("scenario-prev").addEventListener("click", () => stepScenario(-1));
+  document.getElementById("scenario-next").addEventListener("click", () => stepScenario(1));
   setupScenarioInfo();
   const modelPicker = document.getElementById("model-picker");
   modelPicker.addEventListener("change", notePick);

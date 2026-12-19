@@ -3335,6 +3335,107 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   box-shadow: 0 0 0 1px var(--color-line);
 }
 
+/* Lot A (A2): « previous / next scenario » arrows beside the picker; the reason of a disabled
+   arrow is written over the bar's left end (out of its flow, like .top-status). */
+.scenario-nav {
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  padding: 0;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+  border: 1px solid var(--color-on-ink-soft);
+  border-radius: var(--rounded-full);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  cursor: pointer;
+}
+
+.scenario-nav:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.scenario-nav:focus-visible,
+.welcome-card button:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.top-bar > .scenario-nav-reason {
+  position: absolute;
+  bottom: calc(100% + var(--spacing-1));
+  left: var(--spacing-4);
+  z-index: 20;
+  margin: 0;
+  max-width: min(36rem, calc(100% - 2 * var(--spacing-4)));
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink-soft);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-md);
+  font-size: var(--typography-body-sm-font-size);
+  white-space: normal;
+  pointer-events: none;
+}
+
+.top-bar > .scenario-nav-reason[hidden] {
+  display: none;
+}
+
+/* Lot A (A2): the welcome card, in the Vue humain's flow (no modal); it goes with the first
+   turn or scenario. */
+.welcome-card {
+  margin: 0 0 var(--spacing-2);
+  padding: var(--spacing-3);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--rounded-md);
+}
+
+.welcome-title {
+  margin: 0 0 var(--spacing-1);
+  font-size: var(--typography-body-font-size);
+  font-weight: 700;
+}
+
+.welcome-text {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--typography-body-sm-font-size);
+  overflow-wrap: anywhere;
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.welcome-start {
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-3);
+  border-radius: var(--rounded-md);
+  cursor: pointer;
+}
+
+.welcome-start:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.welcome-explore {
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-1);
+  background: none;
+  border: 0;
+  color: var(--color-primary-deep);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* Neutral and flat, at the far right: not to draw the click by mistake. */
 .reset-button {
   min-height: var(--spacing-hit-target-min);
