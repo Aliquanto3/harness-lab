@@ -337,3 +337,9 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 20:01 · B5 · E2E · 94 réussies, 1 échec (diagnostic CA9 : 14 cartes sur 16 à 1600 × 900, bloc du plafond plus haut) ; renvoyée au dev · 7ca08a75
 - 2026-12-19 20:01 · A2 · review · 3 medium corrigés + 1 trouvé par la revue (carte après Réinitialiser) ; flèches déplacées dans la Vue humain faute de place dans la barre à 1280 px ; E2E 123/124 (échec restant antérieur au run) · 09727f45
 - 2026-12-19 20:01 · A2 · attente humaine · emplacement des flèches de scénario à arbitrer par Anaël · 09727f45
+- 2026-12-19 20:02 · B1 · second-avis · 1 high (3 tests rag_attack cassés), 2 medium (classement rag_erasure changé par la retouche du corpus ; texte qui annonce une mesure des plafonds non faite), 6 low · 5faa2248
+- 2026-12-19 20:02 · B1 · décision · orchestrateur : corpus RAG rendu à l'identique et exclu du test (documents fictifs, leur texte exact compte) ; texte des plafonds sans fait non mesuré · 5faa2248
+- 2026-12-19 20:02 · B1 · review · lancé · 5faa2248
+- 2026-12-19 20:16 · B5 · E2E · diagnostic, gemini_shape 61/61 après correctif ; cache_bilan, security_page 58/58 · 4724dc1b
+- 2026-12-19 20:16 · B5 · CI · verte (run 50527415101) · 4724dc1b
+- 2026-12-19 20:16 · B5 · fusion · PR #214 MERGED (parties 1 et 2 ; point 3 → B5b) · 4d2a749e
