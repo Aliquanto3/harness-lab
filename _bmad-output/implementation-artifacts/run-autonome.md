@@ -288,3 +288,6 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 18:21 · A3 · CI · verte (run 50515402345) · 02ae081b
 - 2026-12-19 18:21 · A3 · fusion · PR #207 MERGED · 0dc55116
 - 2026-12-19 18:21 · B3 · dev · lancé (V1b) · 0dc55116
+- 2026-12-19 18:25 · A1 · CI · verte (run 50515898426) · dce06ee2
+- 2026-12-19 18:25 · A1 · fusion · PR #208 MERGED ; V1a terminée · aeacf4db
+- 2026-12-19 18:25 · A1 · attente humaine · relecture des lignes « À faire » (todo_text fr) par Anaël, sans bloquer la chaîne · aeacf4db

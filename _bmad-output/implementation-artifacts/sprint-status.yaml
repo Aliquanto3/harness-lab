@@ -81,7 +81,7 @@ development_status:
 
   # Lots A à H après l'audit externe du 2026-12-19 (run-autonome.md, stories.yaml du dossier de spec)
   epic-a: in-progress  # savoir quoi faire
-  a1-consigne-visible-au-changement-de-scenario: review
+  a1-consigne-visible-au-changement-de-scenario: done
   a2-accueil-du-harnais-integre-a-la-page: backlog
   a3-accueil-de-la-page-modeles: done
   a4-ponts-entre-le-programme-et-les-ateliers: backlog
