@@ -439,3 +439,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:32 · C4 · review · lancé · 0bae5e57
 - 2026-12-19 23:32 · D4 · dev · fini, sauf 2 replis de index.html refusés à l'agent (consigne de l'orchestrateur, index.html libre depuis la fusion de B2) : posés par l'orchestrateur · 4c3d312c
 - 2026-12-19 23:32 · D4 · décision · agent : blocages des hooks non comptés, écrit sur la carte « Qu'est-ce qui a été bloqué ? » (déjà tracés dans le journal d'audit) ; bouton « Journal » de la barre du haut renommé « Activité » · 4c3d312c
+- 2026-12-19 23:40 · D4 · décision · orchestrateur : replis HTML et titres « journal de sécurité complet » alignés dans les six pages ; tests ciblés 355 verts · 6f61eb90
+- 2026-12-19 23:40 · D4 · second-avis · 0 high, 1 medium (docs/securite.md périmé), 3 low · 6f61eb90
+- 2026-12-19 23:40 · D4 · review · lancé (Sonnet, story de textes) · 6f61eb90
