@@ -3460,9 +3460,10 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   font-weight: 700;
 }
 
-/* Lot A (A1): the scenario's « À faire » line, one line above the suggested prompts (it
-   ellipsizes rather than take room from the answer); in projection mode, a banner at the head
-   of the page takes its place. */
+/* Lot A (A1): the scenario's « À faire » line above the suggested prompts; it wraps (never an
+   ellipsis: the « i » holds the description, not this sentence, and nothing is read on hover
+   only) and the chat above, `min-height: 0`, gives up the room. In projection mode, a banner at
+   the head of the page takes its place. */
 .scenario-todo,
 .scenario-todo-banner {
   margin: 0;
@@ -3472,9 +3473,9 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-ink);
   font-size: var(--typography-body-sm-font-size);
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 0 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .scenario-todo[hidden],

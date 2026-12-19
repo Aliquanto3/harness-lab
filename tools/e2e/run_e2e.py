@@ -20894,6 +20894,10 @@ def s_agent_eval(r: Run) -> None:
             r.check(False, "nettoyage : français, 4 096, prompt par défaut", repr(exc))
 
 
+# inner_text ignores an ellipsis or a clip: the line must show its whole text.
+_NOT_CLIPPED_JS = "e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1"
+
+
 def s_scenario_todo(r: Run) -> None:
     """Lot A (A1): with a scenario, the « À faire : … » line sits above the suggested prompts
     without opening the « i »; in projection it is a banner at the head of the page; without
@@ -20911,13 +20915,19 @@ def s_scenario_todo(r: Run) -> None:
                 and page.locator("#scenario-todo-banner").is_hidden(),
                 f"{lang} : sans scénario, aucune ligne « À faire »",
             )
+        else:  # no gesture goes back to « no scenario »: said, not skipped silently
+            print(
+                f"  SKIP {lang} : un scénario est déjà actif, contrôle « sans scénario » non joué"
+            )
         r.launch("reasoning")
         for width, height in ((1280, 720), (1440, 900)):
             page.set_viewport_size({"width": width, "height": height})
             time.sleep(0.3)
             line = page.locator("#scenario-todo")
             r.check(
-                line.is_visible() and _flat(line.inner_text()) == expected,
+                line.is_visible()
+                and _flat(line.inner_text()) == expected
+                and line.evaluate(_NOT_CLIPPED_JS),
                 f"{lang}, {width} px : la ligne « À faire » est visible, sans ouvrir le « i »",
                 _flat(line.inner_text()),
             )
@@ -20945,6 +20955,7 @@ def s_scenario_todo(r: Run) -> None:
             r.check(
                 banner.is_visible()
                 and _flat(banner.inner_text()) == expected
+                and banner.evaluate(_NOT_CLIPPED_JS)
                 and page.locator("#scenario-todo").is_hidden()
                 and bool(head and pane)
                 and head["y"] < pane["y"]
