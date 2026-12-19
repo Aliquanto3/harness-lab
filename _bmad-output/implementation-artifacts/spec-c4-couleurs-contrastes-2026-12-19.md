@@ -34,3 +34,11 @@ Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml
 - Pre-existing · low · second avis 7 · reporté : `pages.css` (0,4 et 0,6, déjà reporté à C5) ; `.brick-toggle:disabled` 0,4 (interrupteur sans texte) ; `rag.css`/`llm.css` n'ont plus de `:disabled` avec opacité (balayage du test sur toutes les feuilles).
 - Complexité : 0 constat (CSS et tests statiques).
 - E2E à rejouer : `themes`, `disciplines`, `mcp_full`, `mcp_lab_page`, `agent_case`, `agent_eval`, `raisons_grisees`, `accueil_harnais`, `model_switch`, `compact_button`, `global_memory`, `reload_and_reset`.
+
+### Passe 2 (2026-12-19, SHA revu 6680a409, CI verte)
+
+Relu : `git diff 0bae5e57..6680a409` (base à jour sur `origin/main` f9398d3c).
+- Nit · low · reviewer · rejeté : dans la barre du haut, `.reset-button:disabled` (et pickers) remplace la bordure `on-ink-soft` de `.top-bar > …` (même spécificité, règle postérieure) par des tirets `line-strong` ; mesuré 3,0:1 sur `ink-fill` en sombre, 5,1:1 en clair, texte `ink-soft` sur `surface` 6,6 et 8,2:1. Lisible, le contrôle inerte reste distinct.
+- Nit · low · reviewer · rejeté : la puce GitHub couvre les cinq statuts de `github_auth.py` (`disconnected` neutre par défaut, `connected`, `waiting`, `expired`, `error`) ; texte `ink` sur `surface` 15,7:1 au moins. Aucun autre statut n'est posé par `renderGithub` (`mcp.js`).
+- Nit · low · reviewer · rejeté : les sélecteurs `:disabled` ajoutés ne visent que l'état inerte (aucun `aria-disabled="false"`, `.is-active` ni bouton pressé touché). Le test balaie aussi les règles `:not(:disabled)` (sans opacité aujourd'hui) et ne contrôle l'encre que des règles qui posent une opacité : limite connue, les autres règles inertes relevées ont toutes `ink-soft`.
+- Complexité : 0 constat.
