@@ -203,11 +203,11 @@ l'appel au modèle. C'est une dépendance optionnelle, non installée par `uv ru
 installez-la une fois, depuis le dossier de HarnessLab, avant une séance qui l'utilise.
 
 ```bash
-uv sync --extra compression
+uv sync --extra compression --inexact
 uv run harness-lab
 ```
 
-- **Installation et mise à jour.** Relancez `uv sync --extra compression` après chaque mise à
+- **Installation et mise à jour.** Relancez `uv sync --extra compression --inexact` après chaque mise à
   jour. Attention : un `uv sync` sans `--extra compression` retire Headroom et ses dépendances
   (`uv run harness-lab`, lui, les garde).
 - **Réseau à l'installation.** L'extra se télécharge depuis PyPI (`pypi.org`,
@@ -529,7 +529,7 @@ Apache-2.0, avec `pyarrow` 25.0.1). Ce sont des dépendances optionnelles, l'ext
 non installées par `uv run harness-lab` seul. Depuis le dossier de HarnessLab :
 
 ```bash
-uv sync --extra compression --extra rag-alt
+uv sync --extra compression --extra rag-alt --inexact
 uv run harness-lab
 ```
 
@@ -555,7 +555,7 @@ uv run harness-lab
   car il ajoute onnxruntime et un client de téléchargement que le parcours n'a pas vérifiés hors
   ligne sous la garde réseau, ni sous Windows. Un formateur qui veut le montrer l'ajoute sur son
   poste seulement, depuis le dossier de HarnessLab : `uv add --optional fastembed
-  "fastembed==0.8.1"`, puis `uv sync --extra compression --extra rag-alt --extra fastembed` ;
+  "fastembed==0.8.1"`, puis `uv sync --extra compression --extra rag-alt --extra fastembed --inexact` ;
   `git checkout pyproject.toml uv.lock` le retire avant une mise à jour. Son import est compté
   à vie par le budget (`[rag_lab] fastembed_cost_mb = 150`), son modèle à part, le temps d'une
   exécution.
@@ -766,7 +766,7 @@ cycle de vie : l'électricité des serveurs et une part de leur fabrication. Les
 dans la séance, mais ne se comparent pas terme à terme.
 
 ```bash
-uv sync --extra compression --extra greenops   # gardez vos autres extras dans la commande
+uv sync --extra compression --extra greenops --inexact   # gardez vos autres extras dans la commande
 ```
 
 Environ 150 Mo installés : l'installation de l'extra demande le réseau (PyPI) ou un cache local
