@@ -9612,7 +9612,7 @@ def _first_turn_after(r: Run, gesture: str, turn_id: str) -> None:
     r.check(
         started == [turn_id]
         and shown == ["Tour 1"]
-        and tooltip == f"Identifiant du tour dans le journal : {turn_id}"
+        and tooltip == f"Identifiant du tour dans le journal des événements : {turn_id}"
         and total.startswith("Tour 1 · "),
         f"après « {gesture} » : Orchestration et Contexte LLM « Tour 1 », infobulle et journal "
         f"en {turn_id}",
