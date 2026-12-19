@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
 from fake_engine import FakeEngine
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from starlette.testclient import TestClient
 
 from harness_lab import config
@@ -1130,3 +1131,358 @@ def test_search_more_lists_hf_cache_without_probing_and_keeps_it(monkeypatch, tm
     assert session.last_result.ready is True  # what was ready stays ready
     other = session.select_model(str(config.models_dir() / "a.gguf"))
     assert str(hf_file) in {c.path for c in other.candidates if c.source == "hf_cache"}
+
+
+# ---------- E2: a saved choice taken back at once, the search behind it ----------
+
+
+def _measure(path: Path) -> None:
+    """A complete entry of the current probe for `path` (`probe.measured`)."""
+    stat = path.stat()
+    probe.record_success(
+        probe.ProbeResult(
+            ok=True,
+            path=str(path),
+            architecture="qwen35",
+            size_bytes=stat.st_size,
+            mtime=stat.st_mtime,
+            rss_bytes=1,
+            kv_bytes_per_token=128,
+            probe_version=probe.PROBE_VERSION,
+            probe_window=4096,
+            rss_eval_tokens=512,
+        )
+    )
+    assert probe.measured(str(path))
+
+
+def _saved_cloud(monkeypatch, tmp_path):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path / "data"))
+    config.save_setting("selected_model", {"kind": "cloud", "ref": "groq"})
+    config.write_api_key("groq", "api.groq.com", SecretStr("gsk_E2_0123456789_abcdefWXYZ"))
+
+
+def _recorded(monkeypatch, session):
+    """The order of probes (their file names) and network checks."""
+    order = []
+
+    def probe_ok(candidate, cancel=None):
+        order.append(Path(candidate.path).name)
+        candidate.architecture = "qwen35"
+
+    monkeypatch.setattr(session, "_probe_candidate", probe_ok)
+    monkeypatch.setattr(session, "check_network", lambda: order.append("network"))
+    return order
+
+
+def _checks(before: int) -> list[str]:
+    return [
+        e.payload["check"]
+        for e in get_journal().events_since(before)
+        if e.kind == "diagnostic_check"
+    ]
+
+
+def test_a_saved_cloud_model_is_handed_out_before_any_probe(monkeypatch, tmp_path):
+    _saved_cloud(monkeypatch, tmp_path)
+    session, app = _build(monkeypatch, tmp_path, models=("a.gguf", "b.gguf"))
+    order = _recorded(monkeypatch, session)
+    monkeypatch.setattr(
+        discovery, "discover", lambda *a, **k: pytest.fail("no discovery for a cloud model")
+    )
+    before = get_journal().last_seq()
+
+    result = session.run()
+
+    assert order == []  # no probe, no network check before the model is handed out
+    assert result.ready is True and result.blocking_checks == []
+    assert result.cloud_model is not None and result.cloud_model.id == "groq"
+    assert result.candidates == [] and session.handed_out and session.searching
+    assert _checks(before) == ["memory", "port", "model"]
+    body = _client(app).get("/api/diagnostic").json()
+    assert body["searching"] is True and body["ready"] is True
+
+
+def test_the_background_search_probes_publishes_then_checks_the_network(monkeypatch, tmp_path):
+    _saved_cloud(monkeypatch, tmp_path)
+    session, app = _build(monkeypatch, tmp_path, models=("a.gguf", "b.gguf"))
+    order = _recorded(monkeypatch, session)
+    result = session.run()
+    before = get_journal().last_seq()
+
+    session.finish_launch()
+
+    assert order == ["a.gguf", "b.gguf", "network"]
+    published = session.last_result
+    assert published.ready is True and published.blocking_checks == []
+    assert published.cloud_model is result.cloud_model and published.model_path is None
+    assert sorted(Path(c.path).name for c in published.candidates) == ["a.gguf", "b.gguf"]
+    assert {c.architecture for c in published.candidates} == {"qwen35"}
+    assert session.searching is False
+    assert _progress(before) == [(0, 2), (1, 2), (2, 2)]
+    body = _client(app).get("/api/diagnostic").json()
+    assert body["searching"] is False and body["progress"] is None
+    assert len(body["candidates"]) == 2
+    session.finish_launch()  # once only
+    assert order == ["a.gguf", "b.gguf", "network"]
+
+
+def test_the_background_search_without_probe_says_its_end(monkeypatch, tmp_path):
+    _saved_cloud(monkeypatch, tmp_path)
+    session, _ = _build(monkeypatch, tmp_path)
+    order = _recorded(monkeypatch, session)
+    session.run()
+    before = get_journal().last_seq()
+
+    session.finish_launch()
+
+    assert order == ["network"] and _progress(before) == [(0, 0)]
+
+
+def test_a_measured_saved_file_is_handed_out_without_probing_the_others(monkeypatch, tmp_path):
+    session, _ = _build(monkeypatch, tmp_path, models=("a.gguf", "b.gguf"), saved="b.gguf")
+    order = _recorded(monkeypatch, session)
+    b = config.models_dir() / "b.gguf"
+    _measure(b)
+    before = get_journal().last_seq()
+
+    result = session.run()
+
+    assert order == [] and result.ready is True and result.model_path == str(b)
+    assert _checks(before) == ["memory", "port", "model"] and session.searching
+    session.finish_launch()
+    assert order == ["a.gguf", "network"]
+    assert session.last_result.model_path == str(b) and session.last_result.ready is True
+
+
+@pytest.mark.parametrize("measured", [False, True])
+def test_a_saved_file_to_probe_keeps_the_search_before_the_decision(
+    monkeypatch, tmp_path, measured
+):
+    """E2: unmeasured, or with a remembered failure, the saved file needs the full search."""
+    session, _ = _build(monkeypatch, tmp_path, models=("a.gguf", "b.gguf"), saved="b.gguf")
+    order = _recorded(monkeypatch, session)
+    b = config.models_dir() / "b.gguf"
+    if measured:
+        _measure(b)
+        failed = {
+            str(b): {
+                "reason": "Fichier corrompu.",
+                "size_bytes": b.stat().st_size,
+                "mtime": b.stat().st_mtime,
+                "llama_cpp_version": "1",
+                "probe_version": probe.PROBE_VERSION,
+            }
+        }
+        config.save_setting("failed_probes", failed)
+        monkeypatch.setattr(probe, "_llama_cpp_version", lambda: "1")
+        assert probe.failed_entry(str(b)) is not None
+    before = get_journal().last_seq()
+
+    result = session.run()
+
+    assert order == (["a.gguf", "network"] if measured else ["a.gguf", "b.gguf", "network"])
+    assert _checks(before) == ["memory", "port", "model"]  # network stubbed: no event
+    assert session.searching is False and result.model_path == str(b)
+    session.finish_launch()  # nothing left to do
+    assert order.count("network") == 1
+
+
+def test_without_saved_choice_the_launch_searches_first(monkeypatch, tmp_path):
+    session, _ = _build(monkeypatch, tmp_path, models=("a.gguf",))
+    order = _recorded(monkeypatch, session)
+
+    result = session.run()
+
+    assert order == ["a.gguf", "network"] and result.ready is True
+    assert session.searching is False
+    session.finish_launch()
+    assert order == ["a.gguf", "network"]
+
+
+def test_a_saved_served_model_is_taken_back_from_a_discovery_without_probe(monkeypatch, tmp_path):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path / "data"))
+    config.save_setting("selected_model", {"kind": "server", "ref": "ollama/qwen3:1.7b"})
+    session, _ = _build(monkeypatch, tmp_path, models=("a.gguf",))
+    served = discovery.ModelCandidate(
+        source="server",
+        status="server",
+        name="qwen3:1.7b",
+        provider="ollama",
+        server_url="http://127.0.0.1:11434",
+        ref="ollama/qwen3:1.7b",
+    )
+    monkeypatch.setattr(discovery, "_server_candidates", lambda cfg: [served])
+    order = _recorded(monkeypatch, session)
+
+    result = session.run()
+
+    assert order == [] and result.server is not None and result.server.ref == served.ref
+    session.finish_launch()
+    assert order == ["a.gguf", "network"] and session.last_result.server is result.server
+
+
+def test_a_choice_during_the_background_search_does_not_wait_for_it(monkeypatch, tmp_path):
+    _saved_cloud(monkeypatch, tmp_path)
+    session, app = _build(monkeypatch, tmp_path, models=("a.gguf", "b.gguf"))
+    b = config.models_dir() / "b.gguf"
+    _measure(b)
+    entered, release = threading.Event(), threading.Event()
+
+    def blocked(candidate, cancel=None):
+        entered.set()
+        assert release.wait(10)
+
+    monkeypatch.setattr(session, "_probe_candidate", blocked)
+    session.run()
+    worker = threading.Thread(target=session.finish_launch, daemon=True)
+    worker.start()
+    try:
+        assert entered.wait(5)
+        answers = []
+        chooser = threading.Thread(
+            target=lambda: answers.extend(
+                [
+                    session.select_model(str(b), hot=True),
+                    session.select_cloud("groq", True, hot=True),
+                ]
+            ),
+            daemon=True,
+        )
+        chooser.start()
+        chooser.join(5)
+        assert not chooser.is_alive(), "a choice waited for the background probes"
+        file_answer, cloud_answer = answers
+        assert file_answer.hot and file_answer.model_path == str(b)
+        assert cloud_answer.hot and cloud_answer.cloud_model.id == "groq"
+        assert _client(app).get("/api/diagnostic").json()["searching"] is True
+    finally:
+        release.set()
+        worker.join(5)
+    assert not worker.is_alive() and session.searching is False
+
+
+def test_a_success_meanwhile_wins_over_the_background_failure(monkeypatch, tmp_path):
+    """E2: the file probed twice (the background, a choice's own probe): the success wins."""
+    _saved_cloud(monkeypatch, tmp_path)
+    session, _ = _build(monkeypatch, tmp_path, models=("a.gguf",))
+    a = config.models_dir() / "a.gguf"
+
+    def crossed(candidate, cancel=None):
+        _measure(a)  # the other probe of the same file succeeded meanwhile
+        candidate.status, candidate.reason = "incompatible", "Mémoire insuffisante."
+
+    monkeypatch.setattr(session, "_probe_candidate", crossed)
+    session.run()
+    session.finish_launch()
+
+    [listed] = session.last_result.candidates
+    assert (listed.status, listed.reason, listed.architecture) == ("found", None, "qwen35")
+
+
+def test_a_failure_meanwhile_is_kept_over_the_background_listing(monkeypatch, tmp_path):
+    _saved_cloud(monkeypatch, tmp_path)
+    session, _ = _build(monkeypatch, tmp_path, models=("a.gguf",))
+    a = str(config.models_dir() / "a.gguf")
+
+    def failed_meanwhile(candidate, cancel=None):  # a hot switch's probe of it failed
+        session.last_result.candidates.append(
+            discovery.ModelCandidate(
+                source="explicit", status="incompatible", path=a, name="a", reason="Corrompu."
+            )
+        )
+
+    monkeypatch.setattr(session, "_probe_candidate", failed_meanwhile)
+    session.run()
+    session.finish_launch()
+
+    [listed] = session.last_result.candidates
+    assert (listed.status, listed.reason) == ("incompatible", "Corrompu.")
+
+
+def test_a_background_error_keeps_the_model_and_checks_the_network(monkeypatch, tmp_path):
+    """AD-16: traced, the thread lives, the handed-out model stays."""
+    _saved_cloud(monkeypatch, tmp_path)
+    session, _ = _build(monkeypatch, tmp_path, models=("a.gguf",))
+    order = _recorded(monkeypatch, session)
+
+    def broken(candidate, cancel=None):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(session, "_probe_candidate", broken)
+    result = session.run()
+    before = get_journal().last_seq()
+
+    session.finish_launch()
+
+    assert order == ["network"] and session.searching is False
+    assert session.last_result is result and result.ready and result.cloud_model is not None
+    events = get_journal().events_since(before)
+    assert any(e.kind == "harness_error" and "boom" in e.payload["cause"] for e in events)
+    assert "model" not in _checks(before)
+    assert _progress(before) == [(0, 1), (0, 0)]  # the end said: the page reads again
+
+
+def test_a_transient_background_probe_leaves_the_file_found(monkeypatch, tmp_path):
+    """E2 (review): beside the model just loaded, short of memory says nothing about the
+    file: it stays « found », unprobed and unremembered, probed again when chosen."""
+    _saved_cloud(monkeypatch, tmp_path)
+    session, _ = _build(monkeypatch, tmp_path, models=("m.gguf",))
+    monkeypatch.setattr(
+        session, "_probe_candidate", DiagnosticSession._probe_candidate.__get__(session)
+    )
+    monkeypatch.setattr(session, "check_network", lambda: None)
+    path = str(config.models_dir() / "m.gguf")
+
+    class _Done:
+        returncode = 1
+        stdout = probe.ProbeResult(
+            ok=False, path=path, reason=probe.transient_fr(), detail="oom", transient=True
+        ).model_dump_json()
+
+    monkeypatch.setattr(diagnostic_module, "_run_probe", lambda cmd, **kw: _Done())
+    session.run()
+    before = get_journal().last_seq()
+
+    session.finish_launch()
+
+    [listed] = session.last_result.candidates
+    assert (listed.status, listed.reason) == ("found", None)
+    assert not probe.measured(path) and probe.failed_entry(path) is None
+    assert not any(e.kind == "harness_error" for e in get_journal().events_since(before))
+    # Outside the background search, the same outcome still marks it, as before E2.
+    [candidate] = session._discover(None)
+    assert (candidate.status, candidate.reason) == ("incompatible", probe.transient_fr())
+
+
+@pytest.mark.parametrize("kind", ["file", "cloud"])
+def test_the_background_search_waits_for_a_local_launch_load(monkeypatch, tmp_path, kind):
+    """E2 (review): no probe beside the local model the launch is loading; a cloud model
+    has no such race and does not delay the search."""
+    from concurrent.futures import Future
+
+    if kind == "cloud":
+        _saved_cloud(monkeypatch, tmp_path)
+        session, _ = _build(monkeypatch, tmp_path, models=("a.gguf",))
+    else:
+        session, _ = _build(monkeypatch, tmp_path, models=("a.gguf", "b.gguf"), saved="b.gguf")
+        _measure(config.models_dir() / "b.gguf")
+    order = _recorded(monkeypatch, session)
+    loading: Future[str] = Future()
+
+    class _App:
+        def boot(self, *args, **kwargs):
+            return loading
+
+        boot_cloud = boot_server = boot
+
+    result = session.run()
+    session.hand_to(_App(), result, launch=True)
+    worker = threading.Thread(target=session.finish_launch, daemon=True)
+    worker.start()
+    worker.join(0.5)
+    if kind == "file":
+        assert worker.is_alive() and order == []
+        loading.set_result("ok")
+        worker.join(5)
+    assert not worker.is_alive() and order == ["a.gguf", "network"]
