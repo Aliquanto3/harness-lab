@@ -21,6 +21,9 @@ class Scenario(BaseModel):
 
     title_text: str = Field(min_length=1)
     description_text: str = Field(min_length=1)
+    # Lot A (A1): the one-line « À faire » above the suggested prompts, an action sentence (not
+    # the whole instructions); E3 keeps it beside its three blocks, H1 reads the steps.
+    todo_text: str = Field(min_length=1)
     bricks: list[str] = []
     # Sub-options enabled; `None` (absent) keeps the launch values.
     tools: list[str] | None = None
@@ -76,6 +79,7 @@ class ScenariosContent(BaseModel):
                 "id": scenario_id,
                 "title_text": s.title_text,
                 "description_text": fill(s.description_text),
+                "todo_text": s.todo_text,
                 "prompts": s.prompts,
             }
 

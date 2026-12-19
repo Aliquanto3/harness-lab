@@ -3299,6 +3299,20 @@ function renderScenarioInfo(scenario) {
   button.classList.add("is-new");
 }
 
+// Lot A (A1): the « À faire : … » line, always visible with an active scenario, above the
+// suggested prompts; the « i » keeps the detail. In projection mode CSS shows the banner at the
+// head of the page instead (same text, two nodes), so nothing here depends on the mode.
+function renderScenarioTodo(scenario) {
+  const text = scenario?.todo_text
+    ? `${t("main.scenario.scenario_todo_label")} ${scenario.todo_text}`
+    : "";
+  for (const id of ["scenario-todo", "scenario-todo-banner"]) {
+    const node = document.getElementById(id);
+    node.hidden = !text;
+    node.textContent = text;
+  }
+}
+
 function renderScenarioControls(state) {
   const idle = state?.state === "idle"; // class (b)
   const reason = idle ? "" : state?.reason_text || t("common.unavailable_outside_turn");
@@ -3347,6 +3361,7 @@ function renderScenarioControls(state) {
   const sameScenario = Boolean(scenario) && renderedGuide?.id === scenario.id;
   renderedGuide = scenario;
   renderScenarioInfo(scenario);
+  renderScenarioTodo(scenario);
   if (sameScenario) document.getElementById("scenario-info").classList.remove("is-new");
   const chips = document.getElementById("suggested-prompts");
   chips.hidden = !scenario;

@@ -371,6 +371,7 @@ main:
       other: "Scenario bricks unavailable with this model:"
     no_answer: "HarnessLab does not answer: the scenario was not started."
     prompts_label: "Suggested prompts"
+    scenario_todo_label: "To do:"
   model:
     served_title: "Model served by {provider} on this workstation ({url}): a process separate from HarnessLab; the text sent is built by the harness."
     local_title: "Local model {model}, on this workstation. Click to open the Models page."

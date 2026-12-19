@@ -20894,6 +20894,71 @@ def s_agent_eval(r: Run) -> None:
             r.check(False, "nettoyage : français, 4 096, prompt par défaut", repr(exc))
 
 
+def s_scenario_todo(r: Run) -> None:
+    """Lot A (A1): with a scenario, the « À faire : … » line sits above the suggested prompts
+    without opening the « i »; in projection it is a banner at the head of the page; without
+    a scenario nothing shows. Whole at 1280 x 720 and 1440 x 900, in fr and de, the answer's
+    area left in view."""
+    page = r.page
+    labels = {"fr": "À faire :", "de": "Zu tun:"}
+    for lang in ("fr", "de"):
+        _switch_language(r, lang)
+        todo = _content(lang, "scenarios.yaml")["scenarios"]["reasoning"]["todo_text"]
+        expected = f"{labels[lang]} {todo}"
+        if page.input_value("#scenario-picker") == "":
+            r.check(
+                page.locator("#scenario-todo").is_hidden()
+                and page.locator("#scenario-todo-banner").is_hidden(),
+                f"{lang} : sans scénario, aucune ligne « À faire »",
+            )
+        r.launch("reasoning")
+        for width, height in ((1280, 720), (1440, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.3)
+            line = page.locator("#scenario-todo")
+            r.check(
+                line.is_visible() and _flat(line.inner_text()) == expected,
+                f"{lang}, {width} px : la ligne « À faire » est visible, sans ouvrir le « i »",
+                _flat(line.inner_text()),
+            )
+            popover_open = page.locator("#scenario-info-popover").evaluate(
+                "e => e.matches(':popover-open')"
+            )
+            box = line.bounding_box()
+            chips = page.locator("#suggested-prompts").bounding_box()
+            chat = page.locator("#chat").bounding_box()
+            r.check(
+                not popover_open
+                and bool(box and chips and chat)
+                and box["y"] + box["height"] <= chips["y"] + 1
+                and chat["height"] >= 60
+                and box["x"] + box["width"] <= (page.viewport_size or {}).get("width", 0),
+                f"{lang}, {width} px : au-dessus des prompts suggérés, la réponse reste en vue",
+                f"{box} {chips} {chat}",
+            )
+            r.shot(f"scenario-todo-{lang}-{width}")
+            _toggle_projection(page)
+            time.sleep(0.4)
+            banner = page.locator("#scenario-todo-banner")
+            head = banner.bounding_box()
+            pane = page.locator("section[data-pane='human']").bounding_box()
+            r.check(
+                banner.is_visible()
+                and _flat(banner.inner_text()) == expected
+                and page.locator("#scenario-todo").is_hidden()
+                and bool(head and pane)
+                and head["y"] < pane["y"]
+                and head["x"] >= 0
+                and head["x"] + head["width"] <= (page.viewport_size or {}).get("width", 0),
+                f"{lang}, {width} px, projection : bandeau en tête de page",
+                f"{head} {pane}",
+            )
+            r.shot(f"scenario-todo-{lang}-{width}-projection")
+            _toggle_projection(page)
+    _switch_language(r, "fr")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic", s_diagnostic),
     ("cloud_catalog", s_cloud_catalog),  # C5b: the providers' cards
@@ -20957,6 +21022,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("language", s_language),
     ("ui_language", s_ui_language),
     ("content_language", s_content_language),
+    ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("annex_language", s_annex_language),
     ("backend_language", s_backend_language),  # story 7 of 2026-09-30 (languages 5/5)
     ("stream_resync", s_stream_resync),

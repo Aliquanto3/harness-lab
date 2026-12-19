@@ -349,7 +349,7 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             (m.duration_min, m.scenarios) for m in fr.program
         ]
         assert tr.transverse == fr.transverse and tr.scenarios.keys() == fr.scenarios.keys()
-        texts = {"title_text", "description_text", "prompts"}
+        texts = {"title_text", "description_text", "todo_text", "prompts"}
         for scenario_id, french_scenario in fr.scenarios.items():
             scenario = tr.scenarios[scenario_id]
             assert scenario.model_dump(exclude=texts) == french_scenario.model_dump(exclude=texts)

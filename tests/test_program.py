@@ -550,7 +550,9 @@ def _verdict(
 def test_verdict_honours_expects_overflow_the_safety_factor_and_the_room():
     fits = {"usable": 3584, "overflow": False}
     full = {"usable": 3584, "overflow": True}
-    plain = scenarios.Scenario(title_text="t", description_text="d", prompts=["x" * 40])
+    plain = scenarios.Scenario(
+        title_text="t", description_text="d", todo_text="t", prompts=["x" * 40]
+    )
     over = plain.model_copy(update={"expects_overflow": True})
     assert _verdict(plain, 1000, fits, 20) is None and _verdict(plain, 3584, full, 20)
     assert _verdict(over, 3584, full, 20) is None and _verdict(over, 1000, fits, 20) == "tient"

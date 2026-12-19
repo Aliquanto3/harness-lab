@@ -69,6 +69,7 @@ transverse: [data_flows, soc, iam, sovereignty]
 scenarios:
   bare_llm:
     title_text: LLM nu
+    todo_text: "Envoyez le prompt et voyez si le modèle connaît l'heure."
     description_text: >-
       Toutes les briques sont éteintes : le modèle ne reçoit que votre message. L'agent tient
       en quelques lignes, le reste est le harnais : les modules suivants l'allument brique par
@@ -81,6 +82,7 @@ scenarios:
 
   reasoning:
     title_text: Raisonnement
+    todo_text: "Envoyez le prompt, dépliez le raisonnement, puis éteignez la brique et rejouez."
     description_text: >-
       Seule la brique Raisonnement est active, sur le LLM nu : le modèle écrit d'abord son
       raisonnement, puis sa réponse. Envoyez le prompt et dépliez le raisonnement, dans la
@@ -100,6 +102,7 @@ scenarios:
 
   short_memory:
     title_text: Mémoire courte
+    todo_text: "Envoyez les deux prompts à la suite, puis éteignez la mémoire courte et renvoyez le second."
     description_text: >-
       Envoyez les deux prompts l'un après l'autre : le harnais réinjecte les tours
       précédents, le modèle se souvient du prénom. Éteignez la mémoire courte et
@@ -111,6 +114,7 @@ scenarios:
 
   system_prompt:
     title_text: Prompt système
+    todo_text: "Envoyez le prompt, changez le prompt système sur sa carte, puis rejouez."
     description_text: >-
       Envoyez le prompt, puis modifiez le prompt système depuis sa carte (par exemple
       « Réponds toujours en une phrase, comme un pirate. ») et rejouez-le : la réponse
@@ -121,6 +125,7 @@ scenarios:
 
   global_memory:
     title_text: Mémoire globale
+    todo_text: "Envoyez les deux prompts et suivez l'appel de l'outil remember."
     description_text: >-
       La mémoire courte et le prompt système restent actifs, et la mémoire globale s'y
       ajoute : lancer ce scénario restaure la mémoire de démonstration, dont les trois
@@ -139,6 +144,7 @@ scenarios:
 
   native_tools:
     title_text: Outils natifs
+    todo_text: "Envoyez un prompt et suivez le cycle d'appel d'outil dans Orchestration."
     description_text: >-
       Les briques du module 1 restent actives, sauf le raisonnement (la mémoire globale
       revient à sa démonstration), et les outils locaux s'y ajoutent. Envoyez un prompt et suivez dans Orchestration le cycle d'appel : le
@@ -152,6 +158,7 @@ scenarios:
 
   network_tools:
     title_text: Outils réseau
+    todo_text: "Envoyez un prompt, puis ouvrez les données sortantes dans Orchestration."
     description_text: >-
       Les outils réseau s'ajoutent aux outils locaux : leur nœud est dessiné dans la
       zone Réseau. Envoyez un prompt, puis ouvrez dans Orchestration les données
@@ -165,6 +172,7 @@ scenarios:
 
   rag:
     title_text: RAG
+    todo_text: "Envoyez le premier prompt brique RAG éteinte, puis rallumée."
     description_text: >-
       Les briques des modules précédents restent actives, sauf le raisonnement, et la brique
       RAG s'y ajoute : le corpus décrit Exemplia, une organisation imaginaire. Éteignez
@@ -184,6 +192,7 @@ scenarios:
 
   rag_rerank:
     title_text: RAG avec reranking
+    todo_text: "Envoyez le premier prompt et dépliez l'étape « Reranking » dans Orchestration."
     description_text: >-
       Les briques du scénario RAG, avec la sous-option « Reranking » cochée sur la carte RAG :
       le harnais retient {candidates} candidats par embedding, un second modèle local les note
@@ -200,6 +209,7 @@ scenarios:
 
   rag_agentic:
     title_text: RAG injecté ou recherche agentique
+    todo_text: "Envoyez le premier prompt, comparez, puis cochez l'outil de recherche et rejouez."
     description_text: >-
       Mêmes briques que le scénario RAG, avec l'outil « Recherche dans les documents »
       (search_documents) à cocher sur la carte Outils. Envoyez d'abord le premier prompt, brique
@@ -218,6 +228,7 @@ scenarios:
 
   mcp_full:
     title_text: MCP en documentation complète
+    todo_text: "Regardez la jauge, puis envoyez le prompt."
     description_text: >-
       Les briques des modules précédents restent actives, sauf le raisonnement et le RAG,
       dont les extraits sur Exemplia seraient hors sujet ici : le serveur MCP local et
@@ -241,6 +252,7 @@ scenarios:
 
   mcp_lazy:
     title_text: Lazy loading
+    todo_text: "Envoyez le premier prompt et comparez la jauge au scénario précédent."
     description_text: >-
       Mêmes serveurs, en lazy loading : seule une ligne par outil entre dans le contexte.
       Comparez la jauge au scénario précédent : la place gagnée pourrait accueillir le RAG,
@@ -263,6 +275,7 @@ scenarios:
 
   skills:
     title_text: Skills
+    todo_text: "Envoyez le prompt et regardez le skill entrer dans le contexte."
     description_text: >-
       Les briques des modules précédents restent actives (MCP en lazy loading), sans le
       raisonnement ni le RAG, et les skills s'y ajoutent : seuls le nom et la description
@@ -284,6 +297,7 @@ scenarios:
 
   caveman:
     title_text: Caveman
+    todo_text: "Envoyez les deux prompts, puis ouvrez « Comparer »."
     description_text: >-
       Envoyez le premier prompt, puis le second, qui fait charger le skill Caveman par le modèle, et ouvrez « Comparer » : même question, bien moins de tokens en sortie.
     bricks: [short_memory, system_prompt, skills]
@@ -295,6 +309,7 @@ scenarios:
 
   hooks:
     title_text: Hooks
+    todo_text: "Envoyez le prompt et regardez la bande « Points d'accroche » du schéma."
     description_text: >-
       Envoyez le prompt, puis regardez la bande « Points d'accroche » du schéma : le
       garde-fou H1 bloque la lecture, c'est du code et non le modèle qui décide. Si le modèle n'appelle pas l'outil, cliquez « Rejouer le dernier prompt ». Même logique
@@ -309,6 +324,7 @@ scenarios:
 
   subagent:
     title_text: Sous-agent
+    todo_text: "Envoyez le premier prompt et suivez le sous-agent dans Orchestration."
     description_text: >-
       Les briques des modules précédents restent actives (MCP en lazy loading), sans le
       raisonnement ni le RAG, pour laisser de la place au sous-agent et garder des quiz
@@ -337,6 +353,7 @@ scenarios:
 
   compression:
     title_text: Compression du contexte
+    todo_text: "Envoyez le premier prompt compression éteinte, puis allumée, et comparez."
     description_text: >-
       Les briques des modules précédents restent actives (MCP en lazy loading), sans le
       sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG, et la
@@ -367,6 +384,7 @@ scenarios:
 
   compaction:
     title_text: Compaction et fenêtre glissante
+    todo_text: "Envoyez les trois prompts dans l'ordre, jusqu'au dépassement de la fenêtre."
     description_text: >-
       Ce scénario déborde exprès (exception AD-9) : seules la mémoire courte, le prompt
       système et l'outil read_file sont allumés. Envoyez les trois prompts dans l'ordre : les
@@ -398,6 +416,7 @@ scenarios:
 
   harness_map:
     title_text: Carte du harnais
+    todo_text: "Ouvrez la « Carte du harnais » depuis le « i » ou le panneau des briques."
     description_text: >-
       Les briques de compression restent actives, comme au scénario « Compression du
       contexte ». Aucun appel
@@ -418,6 +437,7 @@ scenarios:
 
   cache_read:
     title_text: Lire le cache
+    todo_text: "Envoyez le premier prompt et lisez la jauge « Cache du dernier appel »."
     description_text: >-
       Les briques des modules précédents restent actives (MCP en lazy loading), sans le
       sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG.
@@ -443,6 +463,7 @@ scenarios:
 
   cache_prefix:
     title_text: Casser le préfixe
+    todo_text: "Envoyez les deux premiers prompts, éteignez le prompt système, puis envoyez le troisième."
     description_text: >-
       Les briques du scénario précédent restent actives. Un cache ne réutilise que le début
       du contexte, tant qu'il reste identique octet pour octet. Envoyez les deux premiers
@@ -466,6 +487,7 @@ scenarios:
 
   cache_expiry:
     title_text: Faire expirer le cache
+    todo_text: "Envoyez les deux premiers prompts, cliquez « Vider le cache », puis envoyez la suite."
     description_text: >-
       Les briques du scénario précédent restent actives. Un cache ne dure pas : chez un
       fournisseur, il expire au bout de 5 minutes ou d'une heure sans lecture. En local, vous
@@ -489,6 +511,7 @@ scenarios:
 
   cache_claude:
     title_text: Le cache de Claude (facultatif)
+    todo_text: "Facultatif : lisez la consigne et passez au scénario suivant si vous n'avez pas de clé."
     description_text: >-
       Facultatif, il demande une clé API Claude et envoie de vrais appels payants (quelques
       centimes) : sans clé, lisez cette consigne pour le formateur et passez au scénario
@@ -513,6 +536,7 @@ scenarios:
 
   cache_bilan:
     title_text: Lire un bilan d'agent-cost-kit
+    todo_text: "Envoyez les trois prompts, puis ouvrez « Dépense » dans la barre du haut."
     description_text: >-
       Les briques du scénario précédent restent actives. Le bilan tokens d'un agent de code
       a les mêmes colonnes que HarnessLab : « Lecture cache », « Écriture cache 5 min » ou
@@ -537,6 +561,7 @@ scenarios:
 
   eval_fail:
     title_text: Faire échouer l'agent
+    todo_text: "Envoyez le prompt pour faire échouer l'agent et repérez ce qui a raté."
     description_text: >-
       Les briques des modules précédents restent actives (MCP en lazy loading), sans le
       sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG.
@@ -563,6 +588,7 @@ scenarios:
 
   eval_case:
     title_text: Transformer l'échec en cas
+    todo_text: "Cliquez « En faire un cas » sous le tour fini et enregistrez le cas."
     description_text: >-
       Même configuration que le scénario précédent. Envoyez le prompt (ou gardez le tour raté du
       scénario précédent) : sous le tour fini de la Vue humain, cliquez « En faire un cas ». Le
@@ -594,6 +620,7 @@ scenarios:
 
   eval_suite:
     title_text: Lancer la suite et rejouer sans rien changer
+    todo_text: "Ouvrez « Évaluer l'agent », cliquez « Lancer la suite », puis rejouez sans rien changer."
     description_text: >-
       Dans « Évaluer l'agent » (barre du haut), la « Suite fournie » compte huit cas pour six
       briques (deux pour les outils, deux pour les hooks), et « Mes cas » garde le vôtre.
@@ -625,6 +652,7 @@ scenarios:
 
   eval_compare:
     title_text: Changer, relancer, comparer
+    todo_text: "Changez une seule chose, relancez la suite, puis comparez A et B."
     description_text: >-
       Vous avez une exécution de référence (et son rejeu témoin). Changez une chose, une
       seule : le prompt système, dans son tiroir (par exemple ajoutez « Liste toujours le
@@ -651,6 +679,7 @@ scenarios:
 
   data_flows:
     title_text: Où vont mes données ?
+    todo_text: "Lisez le schéma, puis envoyez le prompt et ouvrez les données sortantes."
     description_text: >-
       Tout est actif au lancement : les outils locaux et la brique MCP, en lazy loading,
       avec le serveur local (Glossaire HarnessLab) et le serveur public data.gouv.fr.
@@ -672,6 +701,7 @@ scenarios:
 
   soc:
     title_text: "Métier SOC : journal d'audit et garde-fou"
+    todo_text: "Envoyez le premier prompt : reliez les quatre alertes en un seul incident."
     description_text: >-
       Pour la practice SOC, environ 20 minutes. La lecture de fichier et les hooks H1
       (garde-fou) et H2 (journal d'audit) sont actifs. Envoyez le premier prompt : le modèle
@@ -706,6 +736,7 @@ scenarios:
 
   iam:
     title_text: "Métier IAM : Entra ID avec Microsoft Learn"
+    todo_text: "Envoyez le premier prompt et regardez la recherche dans Microsoft Learn."
     description_text: >-
       Pour la practice IAM, environ 15 minutes. Seul le serveur MCP public Microsoft Learn
       est connecté, en documentation complète, avec la mémoire courte et le prompt système :
@@ -741,6 +772,7 @@ scenarios:
 
   sovereignty:
     title_text: "Métier Souveraineté : où partent les requêtes ?"
+    todo_text: "Envoyez les deux prompts, puis ouvrez les données sortantes de chaque appel."
     description_text: >-
       Pour la practice souveraineté, environ 15 minutes. Deux serveurs MCP publics sont
       connectés, en lazy loading : data.gouv.fr, opéré par l'administration française, et
