@@ -483,3 +483,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:24 · D1b · fusion · PR #224 MERGED · 3596b5a0
 - 2026-12-20 00:26 · B6 · CI · verte (8/8) · 53eb4859
 - 2026-12-20 00:26 · B6 · fusion · PR #225 MERGED (partie documentation ; captures après B5b) · bd8d9e16
+- 2026-12-20 00:30 · D2 · CI · verte (8/8) · aa12c75c
+- 2026-12-20 00:30 · D2 · fusion · PR #223 MERGED (porte aussi le réalignement E2E de l'infobulle après D4) · e4874b1e
