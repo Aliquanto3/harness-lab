@@ -194,8 +194,8 @@ common:
   # B5: the Spend summary in plain words (bar.js).
   spend_help:
     without_optimization: "“Without optimization”: what the session would have cost with no prompt cache and no compression."
-    not_counted_title: "What the estimate does not count:"
-    not_counted_text: "calls with no declared price (“outside the ring”), local models (free, but they use electricity), taxes and discounts, and the provider's real invoice. It is an estimate, not your bill."
+    not_counted_title: "What the estimate does not count"
+    not_counted_text: "Calls with no declared price (“outside the ring”), local models (free, but they use electricity), taxes and discounts, and the provider's real invoice. It is an estimate, not your bill."
 
 main:
   page_title: "HarnessLab — Harness workshop"
@@ -2054,9 +2054,6 @@ models:
     state: "State"
 
 security:
-  # B5: a missing component, said in plain words; the command is in a folded detail.
-  install_missing: "Not installed on this workstation: ask your trainer."
-  install_for_installer: "For the installer"
   page_title: "HarnessLab — Harness security"
   title: "Harness security"
   subtitle: "What the harness controls, refuses and logs during this session. Settings live where they act."

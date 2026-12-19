@@ -318,30 +318,13 @@ function discRow(label, badge, bodyNodes, whatText) {
   return li;
 }
 
-// B5 (S-06): a missing component is said in plain words; the `uv sync ...` command is only
-// in a folded « Pour l'installateur » detail (a real <details>: keyboard-reachable).
-const INSTALL_COMMAND = /`?(uv sync(?: --extra [\w-]+)+(?: --inexact)?)`?/;
-
-function installerNodes(text) {
-  const found = typeof text === "string" ? INSTALL_COMMAND.exec(text) : null;
-  if (!found) return [text];
-  const details = document.createElement("details");
-  details.className = "sec-installer";
-  const summary = document.createElement("summary");
-  summary.textContent = t("security.install_for_installer");
-  const code = document.createElement("code");
-  code.textContent = found[1];
-  details.append(summary, code);
-  return [t("security.install_missing"), details];
-}
-
 function kv(pairs) {
   const dl = document.createElement("dl");
   for (const [key, value] of pairs) {
     const dt = document.createElement("dt");
     dt.textContent = key;
     const dd = document.createElement("dd");
-    dd.append(...installerNodes(value));
+    dd.textContent = value;
     dl.append(dt, dd);
   }
   return [dl];

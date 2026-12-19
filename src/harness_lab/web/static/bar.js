@@ -338,23 +338,26 @@ function renderSpendPanel() {
   }
   if (c.kv_time_saved_s > 0) lines.push(t("common.bar.spend.summary_kv", { seconds: kvSeconds(c.kv_time_saved_s) }));
   summary.textContent = lines.join(" ");
-  // B5: « Sans optimisation » and what the estimate leaves out, said in words, always visible.
+  // B5: « Sans optimisation » said in words, always visible; what the estimate leaves out in
+  // a folded <details> (keyboard-reachable), so the 460 px panel stays short in every language.
   let help = $("bar-spend-help");
   if (!help) {
-    help = document.createElement("p");
+    help = document.createElement("div");
     help.id = "bar-spend-help";
     help.className = "bar-flyout-note";
     summary.after(help);
   }
-  const strong = document.createElement("strong");
-  strong.textContent = t("common.spend_help.not_counted_title");
-  help.replaceChildren(
-    t("common.spend_help.without_optimization"),
-    " ",
-    strong,
-    " ",
-    t("common.spend_help.not_counted_text"),
-  );
+  const meaning = document.createElement("p");
+  meaning.className = "bar-flyout-note";
+  meaning.textContent = t("common.spend_help.without_optimization");
+  const notCounted = document.createElement("details");
+  const notCountedTitle = document.createElement("summary");
+  notCountedTitle.textContent = t("common.spend_help.not_counted_title");
+  const notCountedText = document.createElement("p");
+  notCountedText.className = "bar-flyout-note";
+  notCountedText.textContent = t("common.spend_help.not_counted_text");
+  notCounted.append(notCountedTitle, notCountedText);
+  help.replaceChildren(meaning, notCounted);
   const footprint = $("bar-spend-footprint");
   const green = (c.impact_calls ?? 0) > 0;
   if (footprint) {
