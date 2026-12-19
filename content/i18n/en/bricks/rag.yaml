@@ -13,9 +13,9 @@ explanation_text:
     The search is semantic (by meaning, not by exact words): a small local embedding model
     turns the question into a vector (a list of numbers that sums up its meaning), and the
     index (rag_index.sqlite) returns the excerpts whose vector is closest.
-    The score ranges from 0 to 1: the closer to 1, the more the excerpt resembles the
+    The score ranges from −1 to 1: the closer to 1, the more the excerpt resembles the
     question (a cosine similarity: it rises when the two vectors point in the same
-    direction); no threshold is applied: the excerpts are sent even when they do not
+    direction; 0: unrelated, −1: opposite meaning); no threshold is applied: the excerpts are sent even when they do not
     answer.
   - - "Gain: the model answers from documents it never saw during training."
     - >-
@@ -54,6 +54,6 @@ explanation_text:
     read_file (“search, then read”). RAG adds an embedding model and excerpts at every turn,
     useful or not; agentic search only adds the tool-call turns, but a small model may pick
     poor words or forget to read. RAG suits a corpus the model cannot browse; search suits a
-    corpus of files where exact words matter. Coding harnesses (Claude Code, Codex, Cursor)
+    corpus of files where exact words matter. Coding harnesses (Claude Code, Codex)
     make this second choice: they search with grep and open the files, rather than indexing
     the code with embeddings.

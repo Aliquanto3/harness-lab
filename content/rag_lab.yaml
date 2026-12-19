@@ -570,7 +570,7 @@ presets:
   graphrag:
     label_text: "GraphRAG"
     explain_text: >-
-      Aucun vecteur : un graphe des entités du corpus, de leurs relations et de leurs
+      Aucun vecteur d'embedding dans la version simplifiée de l'atelier : un graphe des entités du corpus, de leurs relations et de leurs
       communautés résumées, construit une fois. En local, le modèle nomme les entités de la
       question et lit les preuves de leurs voisins ; en global, il lit les communautés proches.
       Coûteux à construire et à mettre à jour avec un modèle, plusieurs appels à la requête.
@@ -582,11 +582,13 @@ presets:
       chaque question, le modèle choisit dans l'index les pages à lire. Des pages à compiler
       et à recompiler à chaque mise à jour, un appel à la requête.
   raptor:  # V1.2 story 12
+    # Consulté le 2026-12-19 : l'article RAPTOR (arXiv 2401.18059) embarque les passages ; ici, les mots seuls.
     label_text: "RAPTOR"
-    explain_text: "Aucun vecteur : un arbre de résumés construit une fois, les passages regroupés et résumés, puis les résumés regroupés et résumés. La requête cherche sur tous les niveaux à la fois, sans appel au modèle. Coûteux à construire avec un modèle, des résumés à refaire à chaque mise à jour."
+    explain_text: "Aucun vecteur d'embedding dans la version simplifiée de l'atelier (l'article en calcule) : un arbre de résumés construit une fois, les passages regroupés par leurs mots et résumés, puis les résumés regroupés et résumés. La requête cherche sur tous les niveaux à la fois, sans appel au modèle. Coûteux à construire avec un modèle, des résumés à refaire à chaque mise à jour."
   crag:  # V1.2 story 12
+    # Consulté le 2026-12-19 : le papier CRAG (arXiv 2401.15884) étend la recherche au web.
     label_text: "Corrective RAG"
-    explain_text: "Le RAG hybride, puis le filtre de passages de System One ; si le filtre ne garde rien, le modèle réécrit la question et la recherche repasse une fois, puis l'atelier répond « je ne sais pas ». Sans recherche web : l'atelier est hors ligne."
+    explain_text: "Le RAG hybride, puis le filtre de passages de System One ; si le filtre ne garde rien, le modèle réécrit la question et la recherche repasse une fois, puis l'atelier répond « je ne sais pas ». Sans la recherche web du papier : l'atelier est hors ligne."
 # V1.2 story 10 (vues.md) : les familles d'architectures, dans l'ordre de PRESET_FAMILIES.
 preset_families:
   search:

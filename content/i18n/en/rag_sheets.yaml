@@ -591,7 +591,7 @@ architectures:
   hypotheses:
   - H7
   - H12
-  purpose_text: After a hybrid search, judge each passage; if the passages are not enough, rewrite the question and search again, or answer "I don't know".
+  purpose_text: After a hybrid search, judge each passage; if the passages are not enough, rewrite the question and search again in the same corpus (without the paper's web search), or answer "I don't know".
   when_text: 'Use it when a wrong answer is costly and a refusal is preferred. Avoid it if the decision model lets unsupported claims through: the filter reassures wrongly.'
   cost_text: 'Build: the hybrid RAG''s. Update: the hybrid RAG''s. Query: the hybrid search, one judgement per passage, then if needed a rewrite and a second search.'
   literature_text: 'H7 (a decision model replaces LLM judges without loss): not demonstrated. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'

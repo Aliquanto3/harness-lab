@@ -1,4 +1,5 @@
 # Brique « RAG » (AD-12, AD-19, AD-22).
+# Consulté le 2026-12-19 : Cursor propose une recherche sémantique par embeddings en plus de grep (docs Cursor, cursor.com/docs/context/semantic-search) ; il n'est donc plus cité parmi les outils « par grep ».
 label_text: RAG
 category_text: context engineering
 hosting_text: Local
@@ -13,9 +14,9 @@ explanation_text:
     La recherche est sémantique (par le sens, pas par les mots exacts) : un petit modèle
     d'embedding, local, transforme la question en vecteur (une liste de nombres qui résume
     son sens), et l'index (rag_index.sqlite) renvoie les extraits dont le vecteur est le plus
-    proche. Le score va de 0 à 1 : plus il est proche de 1, plus l'extrait ressemble à la
+    proche. Le score va de −1 à 1 : plus il est proche de 1, plus l'extrait ressemble à la
     question (une similarité cosinus : elle monte quand les deux vecteurs pointent dans la
-    même direction) ; aucun seuil n'est appliqué : les extraits partent même quand ils ne
+    même direction ; 0 : sans rapport, −1 : sens opposé) ; aucun seuil n'est appliqué : les extraits partent même quand ils ne
     répondent pas.
   - - "Gain : le modèle répond à partir de documents qu'il n'a jamais vus à l'entraînement."
     - >-
@@ -56,5 +57,5 @@ explanation_text:
     agentique n'ajoute que les tours d'appel d'outil, mais un petit modèle peut mal choisir
     ses mots ou oublier de lire. Le RAG convient à un corpus que le modèle ne sait pas
     parcourir, la recherche à un corpus de fichiers dont les mots exacts comptent. Les
-    harnais de code (Claude Code, Codex, Cursor) font ce second choix : ils cherchent avec
+    harnais de code (Claude Code, Codex) font ce second choix : ils cherchent avec
     grep et ouvrent les fichiers, plutôt que d'indexer le code par embeddings.

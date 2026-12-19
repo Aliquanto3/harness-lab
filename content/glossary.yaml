@@ -42,10 +42,10 @@ terms:
     definition: "Une phase où le modèle écrit ses étapes avant de répondre. Elle améliore souvent la réponse, mais consomme des tokens de sortie et allonge le tour."
   temperature:
     term: "Température"
-    definition: "Le réglage qui rend le choix du token suivant plus ou moins aléatoire. À zéro, le modèle choisit toujours le plus probable ; plus haut, deux essais identiques peuvent différer."
+    definition: "Le réglage qui rend le choix du token suivant plus ou moins aléatoire. À zéro, un modèle local choisit toujours le plus probable (chez un fournisseur cloud, ce n'est pas garanti) ; plus haut, deux essais identiques peuvent différer."
   sampling:
     term: "Échantillonnage"
-    definition: "La manière de choisir le token suivant parmi les plus probables (température, top-k, top-p). C'est elle qui rend une même demande non déterministe."
+    definition: "La manière de choisir le token suivant parmi les plus probables (température, top-k, top-p, min-p). C'est elle qui rend une même demande non déterministe."
   hallucination:
     term: "Hallucination"
     definition: "Une réponse fausse énoncée avec assurance, parce que le modèle produit du texte plausible sans vérifier. Le RAG, les outils et les vérifications servent à la limiter."
@@ -183,7 +183,7 @@ terms:
     definition: "La part des cas qui réussissent à chacun des k essais. Elle mesure la fiabilité : c'est la valeur qui compte pour un agent qui doit marcher à tous les coups."
   llm_judge:
     term: "Juge LLM"
-    definition: "Un second modèle chargé de noter la réponse d'un premier. Pratique, mais lui aussi se trompe et varie d'un essai à l'autre ; HarnessLab s'en passe et vérifie des faits du journal."
+    definition: "Un second modèle chargé de noter la réponse d'un premier. Pratique, mais lui aussi se trompe et varie d'un essai à l'autre ; l'agent de HarnessLab s'en passe et vérifie des faits du journal, mais l'atelier RAG (onglet Évaluer, décisions du filtre) utilise un petit modèle local comme juge."
   guide:
     term: "guide"
     definition: "Un élément du harnais qui oriente le modèle avant qu'il agisse : une règle, une instruction ou un exemple placé dans le contexte (prompt système, mémoire, description d'un outil). Il cadre par avance, sans rien contrôler après coup."
