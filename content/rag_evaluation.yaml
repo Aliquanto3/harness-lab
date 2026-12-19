@@ -84,6 +84,7 @@ texts:
     title_text: En un coup d'œil
     question_title_text: Question posée
     question_recorded_text: Question du jeu enregistré (aucune exécution de cette session pour l'instant)
+    question_free_text: 'question libre, hors du jeu : les barres portent sur les questions du jeu'
     none_text: Aucune question à afficher.
     hint_text: 'Une barre par architecture et par mesure, calculée sur les {n} questions du jeu ; la valeur est écrite à côté (1 = le mieux). Le détail est plus bas.'
     no_value_text: sans objet

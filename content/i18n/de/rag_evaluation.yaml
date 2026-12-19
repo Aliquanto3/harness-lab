@@ -84,6 +84,7 @@ texts:
     title_text: Auf einen Blick
     question_title_text: Gestellte Frage
     question_recorded_text: Frage aus dem aufgezeichneten Satz (noch kein Durchlauf in dieser Sitzung)
+    question_free_text: 'freie Frage, nicht im Satz: die Balken beziehen sich auf die Fragen des Satzes'
     none_text: Keine Frage anzuzeigen.
     hint_text: 'Ein Balken pro Architektur und Maß, berechnet über die {n} Fragen des Satzes; der Wert steht daneben (1 = am besten). Die Details folgen weiter unten.'
     no_value_text: nicht zutreffend

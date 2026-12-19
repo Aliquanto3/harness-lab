@@ -58,7 +58,9 @@ function collectRun() {
   const question = questionOfRun(run);
   if (!question) return; // a free question has no expected passage and does not count in n
   const preset = presetOfRun(run);
-  ev.runs.set(`${question.id}/${preset}`, {
+  const key = `${question.id}/${preset}`;
+  ev.runs.delete(key); // a replayed run moves to the end: the Map order is the order of the runs
+  ev.runs.set(key, {
     run_id: run.runId,
     question_id: question.id,
     preset,
@@ -255,12 +257,15 @@ function drawPanel() {
 
 // ----- the question and the bars (R-03): the top of the view -----
 
+// The question of the last run on the page, even a free one; else the last kept run; else the recorded set.
 const asked = () => {
+  const current = store.run?.question;
+  if (current) return { text: current, note: questionOfRun(store.run) ? "" : "summary.question_free_text" };
   const last = [...ev.runs.values()].pop();
   const question = last ? store.questions.find((q) => q.id === last.question_id) : null;
-  if (question) return { text: question.question_text, recorded: false };
+  if (question) return { text: question.question_text, note: "" };
   const row = ev.body.table.rows[0];
-  return row ? { text: row.question_text, recorded: true } : null;
+  return row ? { text: row.question_text, note: "summary.question_recorded_text" } : null;
 };
 
 function drawBars() {
@@ -279,6 +284,7 @@ function drawBars() {
     track.append(fill);
     const value = a.value === null || a.value === undefined ? t("summary.no_value_text") : `${number(a.value)} (${t("aggregates.n_text", { n: a.n })})`;
     item.append(el("span", "", `${a.preset} · ${measure}${who}`), track, el("span", "rag-eval-bar-value rag-num", value));
+    if (a.too_few) item.append(el("span", "rag-cmp-mark rag-eval-bar-few", t("aggregates.too_few_text")));
     list.append(item);
   }
   return list;
@@ -288,7 +294,7 @@ function drawSummary() {
   $("rag-eval-summary-title").textContent = t("summary.title_text");
   $("rag-eval-question-label").textContent = t("summary.question_title_text");
   const q = asked();
-  $("rag-eval-question").textContent = q ? `${quote(q.text)}${q.recorded ? ` (${t("summary.question_recorded_text")})` : ""}` : t("summary.none_text");
+  $("rag-eval-question").textContent = q ? `${quote(q.text)}${q.note ? ` (${t(q.note)})` : ""}` : t("summary.none_text");
   $("rag-eval-summary-hint").textContent = t("summary.hint_text", { n: ev.body.table.n });
   $("rag-eval-bars").replaceChildren(drawBars());
   $("rag-eval-terms-title").textContent = t("terms.title_text");

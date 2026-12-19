@@ -2436,3 +2436,7 @@ body.rag-page {
 .rag-eval-rejected {
   margin: var(--spacing-2) 0;
 }
+
+.rag-eval-bar-few {
+  grid-column: 1 / -1;
+}

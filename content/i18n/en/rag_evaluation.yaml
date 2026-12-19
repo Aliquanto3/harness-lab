@@ -84,6 +84,7 @@ texts:
     title_text: At a glance
     question_title_text: Question asked
     question_recorded_text: Question from the recorded set (no run from this session yet)
+    question_free_text: 'free question, outside the set: the bars are about the questions of the set'
     none_text: No question to show.
     hint_text: 'One bar per architecture and per measure, computed over the {n} questions of the set; the value is written next to it (1 = best). Details are further down.'
     no_value_text: not applicable
