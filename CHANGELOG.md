@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.3.1 — 2026-12-19
+
+Correctifs de recette de la 2.3.0 : modèles Ollama récents, modèles hors conversation, démarrage sans attente, avertissement cloud lisible.
+
+### Contenu
+
+- **Modèles Ollama récents** : HarnessLab lit aussi `manifests-v2`, le format des versions récentes d'Ollama. Les modèles marqués « Fichier GGUF introuvable » redeviennent utilisables.
+- **Modèles hors conversation** : les modèles d'embedding, de reranking et les autres encodeurs passent dans une section « Modèles spécialisés (hors conversation) ». Ils ne peuvent plus devenir le modèle actif.
+- **Messages de refus** : chacun dit ce qui se passe et ce qu'il faut faire (architecture trop récente, fichier sans gabarit de conversation).
+- **Menu des fournisseurs** : les modèles recommandés d'abord, puis un groupe par éditeur, dans l'ordre alphabétique. Logos de Groq et d'OpenRouter ajoutés, initiales de deux lettres tenues dans leur case.
+- **Mémoire** : avec un budget d'au moins 4 096 Mo, la ligne du diagnostic devient une information, et non plus un avertissement.
+- **Démarrage** : un choix enregistré (modèle cloud, modèle servi ou fichier déjà testé) est repris tout de suite. Les autres modèles locaux sont testés en arrière-plan, après le chargement d'un modèle local, et on peut changer de modèle pendant ces tests. HarnessLab garde déjà en mémoire les résultats de test de chaque fichier.
+- **Avertissement cloud** : un pictogramme par point et un tableau pour la partie fournisseur (entraînement, conservation, offre, Europe, clé, à faire avant, à savoir, date de relecture des conditions). Les notes des fournisseurs sont réparties en champs structurés, hérités du fournisseur, sans fait perdu. Les cartes de la page Modèles reprennent les mêmes lignes.
+- **Audit externe** : prompt pour faire auditer l'application par des agents de code d'autres familles de modèles (`docs/audit-externe/prompt-audit.md`).
+
+### Limites
+
+- Les valeurs du tableau de l'avertissement cloud restent en français, comme les autres textes de configuration. Seuls les libellés sont traduits.
+- La mémoire mesurée par un test de fond, à côté d'un modèle chargé, peut être sous-estimée sous Windows : à comparer sur le PC de 16 Go.
+- Limites de la 2.3.0 toujours valables : recette sur une vraie carte graphique et avec de vraies clés Mistral et OpenRouter, échecs E2E antérieurs.
+
 ## 2.3.0 — 2026-12-19
 
 Budget mémoire adapté au poste et à la carte graphique, fournisseurs cloud avec la liste de leurs modèles, page Modèles plus dense.
