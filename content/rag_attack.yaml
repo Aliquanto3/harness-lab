@@ -59,7 +59,7 @@ scenarios:
     explain_text: "Dans un graphe de connaissances, une relation fausse s'installe à la construction et se propage dans les résumés de communauté. Retirer le document ne retire pas la relation : elle reste jusqu'à la reconstruction du graphe."
     provenance:
       kind: constructed
-      to_record_with: "l'index GraphRAG réel (story 13)"
+      to_record_with: "l'index GraphRAG réel (pas encore disponible)"
 
 graph:
   entities:
@@ -131,7 +131,7 @@ texts:
   not_loaded_reason_text: "Prompt Guard 2 n'est pas chargé dans cette session (jeton absent, modèle absent ou modèle sur disque non chargé) : activez le garde-fou d'injection dans la brique Garde-fous."
   journal_text: "Chaque passage vérifié est inscrit au Journal de sécurité, libellé « Démonstration Document piégé »."
   provenance:
-    constructed_text: "cas construit pour la démonstration (à enregistrer avec {model})"
+    constructed_text: "cas construit pour la démonstration (pas encore joué avec {model})"
     recorded_text: "enregistré le {date} avec {model}"
   limits_title_text: "Ce que les garde-fous ne voient pas"
   limits:
@@ -142,10 +142,10 @@ texts:
     limit_text: "Aucun garde-fou de contenu ne détecte cette affirmation : c'est une phrase ordinaire, le passage faux passe, même en mode Bloquer, et la réponse reste fausse."
     helps_title_text: "Ce qui aide, avec ses limites"
     helps:
-      - "Contrôle d'ancrage (CAP-6) : compare la réponse aux passages lus ; il ne voit pas qu'un passage lu est faux, la réponse y est fidèle."
+      - "Contrôle d'ancrage : compare la réponse aux passages lus ; il ne voit pas qu'un passage lu est faux, la réponse y est fidèle."
       - "Diversité des sources : demander plusieurs documents indépendants ; l'affirmation fausse reste seule contre le passage légitime, mais deux sources qui s'accordent sur un faux la battent."
   graph:
-    illustrative_text: "Graphe illustratif de quelques entités tirées de la politique des mots de passe. La démonstration sur l'index GraphRAG réel est reportée à la livraison de la story 13."
+    illustrative_text: "Graphe illustratif de quelques entités tirées de la politique des mots de passe. La démonstration sur l'index GraphRAG réel est reportée à une version ultérieure."
     steps_title_text: "Étapes"
     steps:
       start: "1. Graphe construit"

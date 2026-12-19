@@ -31,7 +31,7 @@ session:
     build: Cliquez sur « Construire l'index » sur la carte RAG
     download_then_build: Téléchargez d'abord le modèle d'embedding, puis cliquez sur « Construire l'index »
     vec_unavailable: "Indisponible : l'extension sqlite-vec ne se charge pas dans ce Python ({why}). Le RAG ne peut pas lire son index ; les autres briques fonctionnent."
-    index_absent: "Indisponible : index absent ({path}). {build} (ou lancez uv run python {script})."
+    index_absent: "Indisponible : index absent ({path}). {build}."
     index_unreadable: "Indisponible : l'index {path} est illisible ({kind}). {build} pour le reconstruire."
     built_file: ", fichier de {size} Mo"
     other_model: "Indisponible : l'index a été construit avec le modèle d'embedding « {built_id} » ({built_dims} dimensions{built_file}), alors que [rag.embedding] déclare « {model} » ({dims} dimensions, fichier de {size} Mo). {build} pour le reconstruire."
@@ -190,7 +190,7 @@ session:
     server: "Préparation du modèle servi par {provider}…"
     file: "Chargement du modèle {file}…"
     already_active: "{label} est déjà actif."
-    budget_cause: budget mémoire dépassé (AD-8)
+    budget_cause: budget mémoire dépassé
     nothing_released: Rien n'est libéré ni écrit.
     loading: "Chargement de {label}…"
     incompatible_model: Modèle incompatible.
@@ -364,7 +364,7 @@ session:
     github_not_connected: "Connectez-vous d'abord à GitHub, dans l'atelier MCP : la connexion ne peut pas s'ouvrir sans jeton."
     # AD-9 (E089): the live tools/list against content/mcp_snapshots/, beyond the threshold.
     drift:
-      message: "{server} s'écarte de son instantané de {gap} % (seuil : {threshold} %) : {changes}. La jauge prévue pour ses scénarios peut ne plus tenir ; relancez scripts/snapshot_mcp.py pour mettre l'instantané à jour."
+      message: "{server} s'écarte de son instantané de {gap} % (seuil : {threshold} %) : {changes}. La jauge prévue pour ses scénarios peut ne plus tenir ; l'instantané est à mettre à jour."
       added:
         one: "{count} outil ajouté ({names})"
         other: "{count} outils ajoutés ({names})"
@@ -456,7 +456,7 @@ session:
       effect: "Il laisse passer : le tour continue."
     not_allowed:
       message: "Le hook « {label} » a rendu la décision « {decision} », non permise au point « {point} »."
-      cause: Décision hors de la liste permise (AD-13).
+      cause: Décision hors de la liste permise.
       effect: "Elle vaut « allow » : le tour continue."
     audit_unwritable:
       message: Le journal d'audit n'a pas pu être écrit.
@@ -533,7 +533,7 @@ session:
   rag_lab:
     content_invalid: "Textes de l'atelier RAG illisibles (content/rag_lab.yaml) : corrigez le fichier puis rechargez la page."
     content_invalid_effect: La page « Atelier RAG » reste servie sans eux.
-    fastembed_missing: "Indisponible : fastembed n'est pas installé (ce n'est pas une dépendance de HarnessLab, seulement le repli de la story 12)."
+    fastembed_missing: "Indisponible : fastembed n'est pas installé (ce n'est pas une dépendance de HarnessLab, seulement un repli facultatif)."
     fastembed_files: "Indisponible : les fichiers du modèle fastembed ne sont pas dans {folder}. Copiez-les à la main : l'atelier RAG ne télécharge rien."
     corpus_unreadable: "Le corpus de la brique RAG (content/rag.yaml) est illisible : l'atelier RAG ne peut rien découper."
     texts_unreadable: Textes de l'atelier RAG illisibles.
@@ -797,7 +797,7 @@ tools:
     cut: "[Texte coupé à {limit} caractères sur {total}.]"
   registry:
     collision: "Deux outils portent le nom « {name} » : le second est indisponible."
-    collision_cause: "Collision de noms dans le registre d'outils (AD-14)."
+    collision_cause: "Collision de noms dans le registre d'outils."
     collision_effect: "Le premier outil déclaré reste utilisable."
   # Lot B (N3): appended to a network or MCP tool's result the harness cut, seen by the model.
   truncated: "[Résultat tronqué par le harnais : {kept} tokens sur {total}. Réponds avec ce qui est gardé, ou relance l'outil avec une demande plus précise.]"
@@ -1737,11 +1737,11 @@ build_rag_index:
 context:
   attribution:
     message: "Attribution approximative : le rendu d'attribution diffère du prompt envoyé."
-    cause: "Le gabarit transforme le texte des messages (contrôle 4 d'AD-4)."
+    cause: "Le gabarit transforme le texte des messages (contrôle 4)."
     effect: "Le prompt envoyé est inchangé ; le texte non localisé est compté dans le gabarit."
   tokens:
     message: "Contrôle des tokens en échec : les octets des tokens ne recomposent pas le prompt."
-    cause: "Le découpage du tokenizer ne correspond pas au texte (contrôle 6 d'AD-4)."
+    cause: "Le découpage du tokenizer ne correspond pas au texte (contrôle 6)."
     effect: "Le total de tokens reste exact ; leur répartition par segment peut être décalée."
   neutralized: "Le texte contenait {count} marqueur(s) réservé(s) du modèle ({tokens}). Ils ont été neutralisés : un contenu ne peut pas modifier la structure de la conversation."
   window:
@@ -1756,7 +1756,7 @@ context:
     read:
       unknown: "pas encore mesuré, envoyez un message"
       at_least: "au moins ≈ {duration}"
-      beyond: ", au-delà des {target} s visées au premier token (NFR-1)"
+      beyond: ", au-delà des {target} s visées au premier token"
     unknown: inconnu
 
 # `session/diagnostic.py`: the launch diagnostic's checks, the model choice and the cloud

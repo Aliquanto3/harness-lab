@@ -14,7 +14,7 @@ texts:
   reference_text: Reference
   annotation_draft_text: Reference annotation proposed, to be validated
   annotation_human_text: Annotated by {by} on {on}
-  provenance_constructed_text: Case constructed for the demonstration (to be recorded with {local} and
+  provenance_constructed_text: Case constructed for the demonstration (not played yet with {local} and
     {cloud})
   provenance_recorded_text: Recorded on {date} with {local} and {cloud}
   translated_text: Justifications translated from the recording ({lang})

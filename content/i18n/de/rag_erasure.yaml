@@ -128,7 +128,7 @@ places:
     erase_mode: reload
     provenance:
       kind: constructed
-      to_record_with: "dem echten CAG-Cache, Story 10"
+      to_record_with: "dem echten CAG-Cache"
     story: 10
     architectures: [cag]
     label_text: "Prompt-Cache (CAG)"
@@ -139,7 +139,7 @@ places:
     erase_mode: reload
     provenance:
       kind: constructed
-      to_record_with: "dem echten Präfix des langen Kontexts, Story 10"
+      to_record_with: "dem echten Präfix des langen Kontexts"
     story: 10
     architectures: [long_context]
     label_text: "Zwischengespeichertes Präfix des langen Kontexts"
@@ -194,7 +194,7 @@ texts:
   source_gone_text: "der Code ist nicht mehr in der Quelle"
   measured_text: "gemessen"
   illustrative_text: "illustrativ · {provenance}"
-  upcoming_text: "Architektur kommt, Story {story}; Ort gemessen an {on}"
+  upcoming_text: "Architektur kommt; Ort gemessen an {on}"
   vectors_text: "Die Vektoren werden nicht berechnet (kein Embedding-Modell): Die Zeile \"Chunks und Vektoren\" misst den Text der Passagen, und der Vektor geht mit seiner Passage."
   cost_text: "Konformität von {architecture} wiederherstellen: {update}"
   costs_title_text: "Was die Wiederherstellung der Konformität kostet (in Worten)"
@@ -206,10 +206,10 @@ texts:
   holding_title_text: "Was den Code noch enthält"
   holding_none_text: "Keine Kopie enthält den Code mehr."
   provenance:
-    constructed_text: "für die Demonstration konstruierter Fall (aufzuzeichnen mit {model})"
+    constructed_text: "für die Demonstration konstruierter Fall (noch nicht gespielt mit {model})"
     recorded_text: "aufgezeichnet am {date} mit {model}"
   limits_title_text: "Was die Karte nicht sagt"
   limits:
-    - "Die illustrativen Orte sind für die Demonstration geschrieben: Sie werden an die echten Ableitungen angeschlossen, wenn die Stories 10 bis 14 sie liefern."
-    - "Der echte SQLite-Index und seine Vektortabelle werden nicht gelesen: Das Löschen per Dokumentkennung wird dort in einer späteren Story geprüft."
+    - "Die illustrativen Orte sind für die Demonstration geschrieben: Sie werden an die echten Ableitungen angeschlossen, sobald die zugehörigen Architekturen geliefert sind."
+    - "Der echte SQLite-Index und seine Vektortabelle werden nicht gelesen: Das Löschen per Dokumentkennung wird dort in einer späteren Version geprüft."
     - "Die ausgelieferte Kontextdatei wird so gelesen, wie sie ist, und nie verändert: ohne die Sentinel gebaut, enthält sie sie nicht."

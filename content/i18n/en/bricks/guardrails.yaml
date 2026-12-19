@@ -14,7 +14,7 @@ explanation_text:
     for example "[TÉLÉPHONE]" or "[E-MAIL]" (French labels), and the verdict says what was masked.
   - - "Toxicity: `gravitee-io/distilbert-multilingual-toxicity-classifier`, a quantized ONNX model, no torch."
     - "Personal data: Microsoft Presidio, with a spaCy model for French and a few France-specific patterns (social security number, company id, licence plate)."
-    - "Prompt injection: not installed yet, see the next story."
+    - "Prompt injection: Prompt Guard 2 (22M, quantized ONNX), optional, downloaded from Hugging Face with your token once the Llama 4 Community licence is accepted."
   - >-
     Both models together stay under 1.5 GB of memory, loaded only on first use and
     unloadable; neither redistributes any real dangerous content.

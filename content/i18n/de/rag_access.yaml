@@ -13,7 +13,7 @@ question_id: q_global_rh
 rewrite:
   provenance:
     kind: constructed
-    to_record_with: "dem aktiven Modell, live, in einer späteren Story"
+    to_record_with: "dem aktiven Modell, live, in einer späteren Version"
   doc_id: entretiens_annuels
   text: "Für die Suche umgeschriebene Anfrage: \"Personalprozesse zwischen Exemplia und seinen Mitarbeitenden: {title}, Vergütungstabelle, Disziplinarverfahren\". Die HR-Passage wurde gelesen, um diesen Satz zu schreiben, bevor sie entfernt wurde."
 
@@ -46,7 +46,7 @@ texts:
   count_text: "Zurückgegeben: {count} Passagen von {k} angefragten."
   rewrite_title_text: "Umschreibung der Anfrage"
   provenance:
-    constructed_text: "für die Demonstration konstruierter Fall (aufzuzeichnen mit {model})"
+    constructed_text: "für die Demonstration konstruierter Fall (noch nicht gespielt mit {model})"
     recorded_text: "aufgezeichnet am {date} mit {model}"
   notes:
     leak_text: "Leck: {count} HR-Passage(n) wurden von der Pipeline gelesen, bevor sie entfernt wurden. Ein Modell, das den Kontext oder die Umschreibung erhält, hat sie schon gesehen."
@@ -57,5 +57,5 @@ texts:
   limits_title_text: "Was die Karte nicht sagt"
   limits:
     - "Der Filter lebt nur in der Karte: Weder der Chat noch die Werkstatt (Aufbauen, Vergleichen, Bewerten) filtern nach Rechten."
-    - "Die Umschreibung der Anfrage ist ein konstruierter Text. Das echte Leck über den Kontext eines aktiven Modells wird in einer späteren Story aufgezeichnet."
+    - "Die Umschreibung der Anfrage ist ein konstruierter Text. Das echte Leck über den Kontext eines aktiven Modells wird in einer späteren Version aufgezeichnet."
     - "GraphRAG: Eine Gemeinschaftszusammenfassung kann Dokumente verschiedener Profile mischen; ihre Passagen nachträglich zu filtern entfernt nicht, was sie schon zusammengefasst hat."

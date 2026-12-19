@@ -14,7 +14,7 @@ texts:
   reference_text: Référence
   annotation_draft_text: Annotation de référence proposée, à valider
   annotation_human_text: Annotée par {by} le {on}
-  provenance_constructed_text: Cas construit pour la démonstration (à enregistrer avec {local} et {cloud})
+  provenance_constructed_text: Cas construit pour la démonstration (pas encore joué avec {local} et {cloud})
   provenance_recorded_text: Enregistré le {date} avec {local} et {cloud}
   translated_text: Justifications traduites de l'enregistrement ({lang})
   session_source_text: Exécution de cette session

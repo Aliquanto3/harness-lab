@@ -15950,7 +15950,7 @@ def s_rag_lab_attack(r: Run) -> None:
         r.check(
             "Aucun garde-fou de contenu ne détecte cette affirmation"
             in page.inner_text("#rag-atk-columns")
-            and "CAP-6" in page.inner_text("#rag-atk-poison-helps"),
+            and "ancrage" in page.inner_text("#rag-atk-poison-helps").lower(),
             "PoisonedRAG : la limite est dite et les deux pistes nommées",
         )
 

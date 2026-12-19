@@ -386,7 +386,7 @@ scenarios:
     title_text: Compaction et fenêtre glissante
     todo_text: "Envoyez les trois prompts dans l'ordre, jusqu'au dépassement de la fenêtre."
     description_text: >-
-      Ce scénario déborde exprès (exception AD-9) : seules la mémoire courte, le prompt
+      Ce scénario déborde exprès : seules la mémoire courte, le prompt
       système et l'outil read_file sont allumés. Envoyez les trois prompts dans l'ordre : les
       deux premiers lisent chacun un fichier, qui reste dans l'historique ; au troisième, le
       contexte dépasse la fenêtre de 4 096 tokens. La carte « Contexte dépassé » propose alors
@@ -606,8 +606,8 @@ scenarios:
       d'un cas inutile, qui ne détecterait jamais la défaillance. Le « Plafond d'appels au
       modèle » est pré-rempli avec les appels du seul tour observé : c'est un point de départ,
       pas une mesure. Un [[g:call_ceiling|plafond d'appels]] se mesure sur des essais réels, il
-      ne se devine pas : pour les cas fournis, l'outil tools/eval/measure_cases.py joue chaque
-      cas trois fois et retient le maximum des essais réussis, plus un. Sans mesure, il est trop
+      ne se devine pas : on joue le cas plusieurs fois et le plafond retient le maximum des
+      essais réussis, plus un ; les plafonds des cas fournis restent à mesurer. Sans mesure, il est trop
       serré (le cas échoue sans raison) ou trop large (il ne voit plus la boucle). Cliquez «
       Enregistrer » puis « Ouvrir Évaluer l'agent ». Le cas est enregistré avec sa
       [[g:provenance|provenance]] « séance ».

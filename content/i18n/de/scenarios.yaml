@@ -366,7 +366,7 @@ scenarios:
     title_text: Kompaktierung und gleitendes Fenster
     todo_text: "Senden Sie die drei Prompts der Reihe nach, bis das Fenster überläuft."
     description_text: >-
-      Dieses Szenario läuft absichtlich über (Ausnahme AD-9): Nur das Kurzzeitgedächtnis,
+      Dieses Szenario läuft absichtlich über: Nur das Kurzzeitgedächtnis,
       der System-Prompt und das Tool read_file sind eingeschaltet. Senden Sie die drei
       Prompts der Reihe nach: Die ersten beiden lesen je eine Datei, die im Verlauf bleibt;
       beim dritten überschreitet der Kontext das Fenster von 4.096 Tokens. Die Karte
@@ -596,9 +596,10 @@ scenarios:
       Turn nicht fehlschlagen.“, und das ist das Zeichen eines nutzlosen Falls, der den Fehler
       nie erkennen würde. Die „Obergrenze für Modellaufrufe“ ist mit den Aufrufen des einzigen
       beobachteten Turns vorausgefüllt: ein Ausgangspunkt, keine Messung. Eine
-      [[g:call_ceiling|Aufrufobergrenze]] wird an echten Versuchen gemessen, nie geraten: Für
-      die mitgelieferten Fälle spielt das Werkzeug tools/eval/measure_cases.py jeden Fall
-      dreimal und behält das Maximum der bestandenen Versuche plus eins; ungemessen ist sie zu
+      [[g:call_ceiling|Aufrufobergrenze]] wird an echten Versuchen gemessen, nie geraten.
+      Der Fall wird mehrmals gespielt, und die Obergrenze ist die höchste Aufrufzahl der
+      bestandenen Versuche plus eins; für die mitgelieferten Fälle steht diese Messung noch aus.
+      Ungemessen ist sie zu
       knapp (der Fall scheitert ohne Grund) oder zu weit (sie sieht die Schleife nicht mehr).
       Klicken Sie auf „Speichern“, dann auf „‚Agent bewerten‘ öffnen“. Der Fall wird mit der
       [[g:provenance|Herkunft]] „Sitzung“ gespeichert.

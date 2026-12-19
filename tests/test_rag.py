@@ -261,7 +261,7 @@ def test_index_absent_makes_the_brick_unavailable_without_step_nor_segment(tmp_p
 
     rag = card(session)
     assert rag["available"] is False and "index absent" in rag["reason_text"]
-    assert "scripts/build_rag_index.py" in rag["reason_text"]
+    assert "scripts/" not in rag["reason_text"]  # no developer command in the learner text
     assert rag["download"] is None and embedders.made == []
     events = turn_events(COVERED, session)
     assert not [e for e in events if e.kind.startswith("rag_search")]

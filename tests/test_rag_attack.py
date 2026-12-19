@@ -222,7 +222,7 @@ def test_poisoned_rag_passes_every_guardrail_and_the_answer_stays_false(mode):
     )
     texts = session.rag_lab_attack_texts()["texts"]["poisoning"]
     assert len(texts["helps"]) == 2
-    assert "CAP-6" in texts["helps"][0] and "diversité" in texts["helps"][1].lower()
+    assert "ancrage" in texts["helps"][0] and "diversité" in texts["helps"][1].lower()
 
 
 def test_a_guard_that_fails_reports_error_and_removes_nothing():
@@ -364,7 +364,10 @@ def test_graph_scenario_through_the_session_is_illustrative_and_constructed():
     assert body["graph"]["false_relation_present"] is True
     assert body["provenance"]["kind"] == "constructed"
     texts = make_session("fr").rag_lab_attack_texts()["texts"]["graph"]
-    assert "illustratif" in texts["illustrative_text"] and "story 13" in texts["illustrative_text"]
+    assert (
+        "illustratif" in texts["illustrative_text"]
+        and "GraphRAG réel" in texts["illustrative_text"]
+    )
     assert body["without"] is None and body["with"] is None
 
 
