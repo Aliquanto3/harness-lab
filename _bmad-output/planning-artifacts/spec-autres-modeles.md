@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-autres-modeles
-status: 'cadrage — décisions D1 à D8 en attente d'Anaël'
+status: 'cadrage — D1 à D8 tranchées par Anaël le 2026-12-19 (recommandations retenues) ; D9 en attente'
 created: '2026-12-19'
 sources:
   - demande d'Anaël du 2026-12-19 (page Modèles en deux onglets)
@@ -36,7 +36,7 @@ Pédagogie visée : « un harnais, ce n'est pas un modèle, c'est une dizaine de
 | 10 | spaCy `fr_core_news_sm` | Garde-fou (NER) | Garde-fou « données personnelles » | Dépendance Python (roue) | ~15 Mo | non mesurée | `uv sync` (pas un téléchargement de l'application) |
 
 **Sans modèle, mais à montrer :**
-- **Compression** : Headroom tourne avec `kompress_model = "disabled"` (ni modèle, ni torch) et compte les tokens avec la table tiktoken `cl100k_base` livrée dans le dépôt. Caveman est un style de sortie, sans modèle. La catégorie existe donc, mais vide de modèle (voir D3).
+- **Compression** : Headroom tourne avec `kompress_model = "disabled"` (ni modèle, ni torch) et compte les tokens avec la table tiktoken `cl100k_base` livrée dans le dépôt. Caveman est un style de sortie, sans modèle. La catégorie existe donc, mais vide de modèle (voir D3). La brique passe déjà par une interface `Compressor` (`compression/port.py`, AD-22) : d'autres compresseurs s'y branchent sans refonte (voir § 4 bis et D9). Distincte de cette brique, la « compaction » de la V1.4 résume déjà l'historique quand la fenêtre déborde (`on_overflow = "compaction"`).
 - **Retrieval** : BM25 (lexical), sqlite-vec, FAISS et LanceDB sont des moteurs d'index, pas des modèles. Leur coût mémoire est déclaré (`faiss_cost_mb`, `lancedb_cost_mb`), mais aucun ne se télécharge (voir D2).
 - **Décision cloud** : l'API de décision d'OpenRouter (`[rag_lab.decision]`, modèles `typesafe/jev-1.14` et `perplexity/pplx-decider-flash-v1.2`) est déjà un équivalent cloud du classifieur n° 7.
 
@@ -103,6 +103,23 @@ Règles communes :
 - L'index garde l'`id` du modèle cloud. Sans clé valide, la recherche de la brique est indisponible, avec la raison, et rien ne repasse en local en silence.
 - Un document à audience restreinte (`audience` autre que `all` dans `rag.yaml`, celle que montre la carte « Droits d'accès » de `rag/access.py`) ne part pas vers un embedding cloud. À confirmer en D7.
 
+## 4 bis. Variantes de compression à comparer (demande d'Anaël du 2026-12-19)
+
+La compression ne se fait pas seulement par règles. Il existe quatre familles, toutes branchables sur le port `Compressor`. Elles s'appliquent aux mêmes textes que la brique actuelle, les résultats d'outils et les extraits RAG. Les tailles et la faisabilité sur CPU sont à confirmer par un court banc (story AM-12a) :
+
+| Variante | Principe | Modèle | Coût sur le PC cible | Ce qu'elle montre |
+|---|---|---|---|---|
+| **Règles** (Headroom, actuel) | Réduit le texte structuré (JSON, journaux), laisse la prose | Aucun | Quasi nul | Une compression sans modèle |
+| **Extractive par surprise** (famille Selective Context / LLMLingua 1) | Un LLM calcule la surprise de chaque token ; on retire les plus prévisibles | **Le SLM déjà chargé** (une passe de lecture, sans génération) | Une lecture du texte par le SLM | Le LLM sert d'outil de mesure, pas de générateur |
+| **Extractive par classifieur** (LLMLingua-2, Microsoft) | Un petit encodeur classe chaque token : garder ou jeter | À télécharger (encodeur BERT ou XLM-RoBERTa multilingue, quelques centaines de Mo, à vérifier) | Rapide, une passe d'encodeur | Un modèle spécialisé, entraîné pour compresser |
+| **Abstractive** (résumé) | Le LLM actif réécrit le texte en plus court | Le LLM actif, local ou cloud | Une génération par texte (lente sur CPU) | Le résumé peut inventer ou perdre un fait |
+
+Variante possible pour le RAG seul : l'élagage par reranker (famille Provence de Naver, à vérifier), qui retire d'un extrait les phrases hors sujet en même temps qu'il le note.
+
+**Comparaison.** Dans la carte de la brique, ou à l'étape « Compression » du tour, une vue « Comparer » passe le même texte par chaque variante disponible. Elle affiche côte à côte le texte obtenu, les tokens avant et après, le taux, la durée et la RAM ajoutée. La variante active de la brique se choisit comme un « modèle actif » (§ 2, catégorie Compression), sans rien à reconstruire. L'onglet « Autres modèles » montre la variante LLMLingua-2 comme un modèle téléchargeable, et les trois autres comme des cartes sans téléchargement.
+
+**Ce qui part hors du poste.** Une variante abstractive avec un LLM cloud envoie chaque résultat d'outil et chaque extrait à compresser. C'est déjà le cas quand le LLM cloud est actif, mais la vue « Comparer » le rappelle.
+
 ## 5. Question d'architecture séparée : un serveur partagé par plusieurs personnes
 
 Hors du périmètre des stories ci-dessous. Aujourd'hui, tout est **unique au poste** : un dossier de données, un `settings.json` (modèle choisi, `active_models` demain), un `api_keys.json`, une mémoire, une trace, un index RAG, et une session (`app_session`) avec un seul état `idle`/`download`/`model_load`. Un serveur partagé pose des questions qui touchent tout le harnais, pas seulement cet onglet :
@@ -131,6 +148,10 @@ Préfixe AM. Taille : **P** = petite (au plus 3 fichiers source, `dev-story` dir
 | AM-9 | Avertissement « Le corpus part hors du poste » : chiffres, confirmation, redemande si le corpus change | `session/app_session.py`, `other-models.js`, `content/ui.yaml` | R |
 | AM-10 | Reranking cloud (selon D6) : nouveau fournisseur, hôte autorisé, adaptateur | `harness-lab.toml`, `models/cloud_rerank.py` (nouveau), `config.py` | R |
 | AM-11 | Documentation : `docs/modeles.md` (section « Autres modèles »), surcouches en/de | `docs/modeles.md`, `content/i18n/{en,de}/…` | P, en parallèle des revues |
+| AM-12a | Banc court des variantes de compression sur le PC cible : taille, RAM, durée, qualité sur 10 textes français (résultats d'outils, extraits RAG) | `tools/bench/compression_variants.py` (nouveau), rapport sous `_bmad-output/` | P (banc, pas de code livré) |
+| AM-12b | Variantes « surprise » (SLM chargé) et « abstractive » (LLM actif) sur le port `Compressor`, choix de la variante active | `compression/surprisal.py`, `compression/abstractive.py` (nouveaux), `session/app_session.py` | M |
+| AM-12c | Variante LLMLingua-2 (selon le banc) : déclaration dans le toml, téléchargement, chargement ONNX | `harness-lab.toml`, `compression/llmlingua2.py` (nouveau), `config.py` | M |
+| AM-12d | Vue « Comparer » : même texte, toutes les variantes, côte à côte | `web/static/app.js` (carte de la brique), `content/compression.yaml`, `web/app.py` | M |
 
 **Vagues par fichiers touchés** (deux stories qui partagent un fichier ne vont pas dans la même vague) :
 
@@ -145,6 +166,15 @@ Préfixe AM. Taille : **P** = petite (au plus 3 fichiers source, `dev-story` dir
 | V6 | AM-10 | selon D6, AM-10 ← AM-8 (`config.py`, toml) |
 
 Les vagues V0 à V3 (onglet et modèle actif, tout en local) forment un premier lot livrable seul. V4 à V6 (cloud) forment un second lot.
+
+Lot compression (selon D9), indépendant du cloud :
+
+| Vague | Stories en parallèle | Après |
+|---|---|---|
+| C0 | AM-12a | — (peut tourner pendant le lot 1, ne touche aucun fichier livré) |
+| C1 | AM-12b | AM-12b ← AM-6 (même `app_session.py`), AM-12a |
+| C2 | AM-12c | AM-12c ← AM-12b, AM-12a (si le banc la retient) ; après AM-8 si le lot cloud est en cours (`config.py`, toml) |
+| C3 | AM-12d | AM-12d ← AM-12b ; après AM-7 (`app.js`) |
 
 **À réaligner** : `tests/test_specialized_models.py`, `tests/test_ui_texts.py`, `tests/test_rag_lab_embeddings.py` ; E2E `_diagnostic_card_states`, `s_rag`, `s_rag_rerank`, plus un nouveau scénario `other_models`.
 
@@ -200,4 +230,11 @@ Aucun fournisseur déclaré n'en propose.
 - C. Le cloud d'abord, pour préparer le serveur partagé.
 - **Recommandation : A.** Le lot 1 est utile tout de suite et ne dépend d'aucune clé. Le lot 2 a besoin d'une décision d'architecture et de clés réelles pour la recette.
 
-Réponse courte possible : « 1 A ; 2 A ; 3 A ; 4 A ; 5 A ; 6 A ; 7 B ; 8 A ».
+**Réponse d'Anaël (2026-12-19)** : recommandations retenues, soit 1 A ; 2 A ; 3 A ; 4 A ; 5 A ; 6 A ; 7 B ; 8 A. D3 est complétée par D9.
+
+**D9. Des variantes de compression à comparer dans le harnais ?** (§ 4 bis)
+Aujourd'hui, une seule compression, par règles, qui ne touche pas la prose.
+- A. Lot compression complet : banc, puis les variantes « surprise » et « abstractive » (aucun modèle en plus), LLMLingua-2 si le banc la juge utilisable sur CPU, et la vue « Comparer ». *Conséquence* : quatre stories, dont un banc. La plus démonstrative montre qu'un LLM peut servir à mesurer et pas seulement à générer.
+- B. Seulement les deux variantes sans nouveau modèle, plus « Comparer ». *Conséquence* : pas de téléchargement, la catégorie Compression de l'onglet reste sans modèle téléchargeable.
+- C. Reporter.
+- **Recommandation : A, en lot à part après le lot 1,** avec le banc AM-12a lancé tout de suite, puisqu'il ne touche aucun fichier livré. Si le banc écarte LLMLingua-2 (trop lourd ou mauvais en français), on retombe sur B sans rien perdre.
