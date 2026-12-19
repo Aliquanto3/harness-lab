@@ -36,10 +36,10 @@ terms:
     definition: "Eine Phase, in der das Modell seine Schritte aufschreibt, bevor es antwortet. Sie verbessert die Antwort oft, verbraucht aber Ausgabe-Tokens und verlängert die Runde."
   temperature:
     term: "Temperatur"
-    definition: "Die Einstellung, die die Wahl des nächsten Tokens mehr oder weniger zufällig macht. Bei null wählt das Modell immer das wahrscheinlichste; höher können zwei gleiche Versuche abweichen."
+    definition: "Die Einstellung, die die Wahl des nächsten Tokens mehr oder weniger zufällig macht. Bei null wählt ein lokales Modell immer das wahrscheinlichste (HarnessLab prüft nicht, ob das bei einem Cloud-Anbieter ebenso gilt); höher können zwei gleiche Versuche abweichen."
   sampling:
     term: "Sampling"
-    definition: "Die Art, das nächste Token unter den wahrscheinlichsten auszuwählen (Temperatur, Top-k, Top-p). Sie macht dieselbe Anfrage nichtdeterministisch."
+    definition: "Die Art, das nächste Token unter den wahrscheinlichsten auszuwählen (Temperatur, Top-k, Top-p, Min-p). Sie macht dieselbe Anfrage nichtdeterministisch."
   hallucination:
     term: "Halluzination"
     definition: "Eine falsche, selbstsicher vorgebrachte Antwort, weil das Modell plausiblen Text erzeugt, ohne zu prüfen. RAG, Werkzeuge und Prüfungen helfen, sie zu begrenzen."
@@ -177,7 +177,7 @@ terms:
     definition: "Der Anteil der Fälle, die bei jedem der k Versuche bestehen. Er misst die Zuverlässigkeit: der Wert, der für einen Agenten zählt, der jedes Mal funktionieren muss."
   llm_judge:
     term: "LLM-Richter"
-    definition: "Ein zweites Modell, das die Antwort eines ersten bewerten soll. Praktisch, aber auch es irrt und schwankt von Versuch zu Versuch; HarnessLab verzichtet darauf und prüft Fakten des Journals."
+    definition: "Ein zweites Modell, das die Antwort eines ersten bewerten soll. Praktisch, aber auch es irrt und schwankt von Versuch zu Versuch; der Agent von HarnessLab verzichtet darauf und prüft Fakten des Journals, doch die RAG-Werkstatt nutzt Richter: im Tab Bewerten und für die Entscheidungen unter der Schwelle, wenn die Kaskade zum SLM-Richter aktiviert ist."
   guide:
     term: "Guide"
     definition: "Ein Element des Harness, das das Modell lenkt, bevor es handelt: eine Regel, eine Anweisung oder ein Beispiel im Kontext (Systemprompt, Gedächtnis, Beschreibung eines Werkzeugs). Es rahmt im Voraus, es prüft nichts im Nachhinein."

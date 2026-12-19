@@ -295,7 +295,7 @@ session:
       hooks: Die Texte der Hooks sind ungültig.
       subagent: Die Texte des Sub-Agenten sind ungültig.
       compression: Die Texte der Kompression sind ungültig.
-      guardrails: Die Texte der Garde-fous sind ungültig.
+      guardrails: Die Texte der Leitplanken sind ungültig.
       system_prompt: Der Standard-System-Prompt ist unlesbar.
       global_memory: Die Texte des globalen Gedächtnisses sind ungültig.
       rag: Die Texte des RAG-Bausteins sind ungültig.
@@ -306,7 +306,7 @@ session:
       hooks: "Der Baustein „Hooks“ ist nicht verfügbar; der Rest von HarnessLab funktioniert."
       subagent: "Der Baustein „Sub-Agent“ ist nicht verfügbar; der Rest von HarnessLab funktioniert."
       compression: "Der Baustein „Kompression“ ist nicht verfügbar; der Rest funktioniert."
-      guardrails: "Der Baustein „Garde-fous“ ist nicht verfügbar; der Rest funktioniert."
+      guardrails: "Der Baustein „Leitplanken“ ist nicht verfügbar; der Rest funktioniert."
       system_prompt: "Der Baustein „System-Prompt“ ist nicht verfügbar; der Rest funktioniert."
       global_memory: "Der Baustein „Globales Gedächtnis“ ist nicht verfügbar; der Rest von HarnessLab funktioniert."
       rag: "Der Baustein „RAG“ ist nicht verfügbar; der Rest von HarnessLab funktioniert."
@@ -1867,7 +1867,7 @@ compression:
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
   install: "Installieren Sie sie aus dem Ordner von HarnessLab mit `{command}`"
-  missing: "Nicht installiert: Die Bibliotheken der Garde-fous (onnxruntime, Presidio, spaCy), eine optionale Abhängigkeit, sind nicht installiert. {install}, und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
+  missing: "Nicht installiert: Die Bibliotheken der Leitplanken (onnxruntime, Presidio, spaCy), eine optionale Abhängigkeit, sind nicht installiert. {install}, und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
   labels:
     toxicity: Toxizität
     pii: Personenbezogene Daten
@@ -1889,13 +1889,13 @@ guardrails:
     partial: "nichts erkannt (teilweise analysiert)"
     not_installed: "nicht geladen"
   banner:
-    blocked_input: "Vom Garde-fou {guardrail} blockiert. Das Modell hat sie nicht erhalten."
-    blocked_output: "Vom Garde-fou {guardrail} blockiert. Sie haben die Antwort nicht erhalten."
-    masked_input: "Vom Garde-fou {guardrail} vor dem Versand an das Modell maskiert."
-    masked_output: "Vom Garde-fou {guardrail} vor der Anzeige der Antwort maskiert."
-    partial: "Garde-fou {guardrail}: Nachricht zu lang, nur ihr Anfang wurde analysiert (nichts erkannt)."
-    flagged: "Vom Garde-fou {guardrail} gemeldet."
-    error: "Der Garde-fou {guardrail} ist fehlgeschlagen: {detail}. Die Runde geht weiter."
+    blocked_input: "Von der Leitplanke {guardrail} blockiert. Das Modell hat sie nicht erhalten."
+    blocked_output: "Von der Leitplanke {guardrail} blockiert. Sie haben die Antwort nicht erhalten."
+    masked_input: "Von der Leitplanke {guardrail} vor dem Versand an das Modell maskiert."
+    masked_output: "Von der Leitplanke {guardrail} vor der Anzeige der Antwort maskiert."
+    partial: "Leitplanke {guardrail}: Nachricht zu lang, nur ihr Anfang wurde analysiert (nichts erkannt)."
+    flagged: "Von der Leitplanke {guardrail} gemeldet."
+    error: "Die Leitplanke {guardrail} ist fehlgeschlagen: {detail}. Die Runde geht weiter."
   decisions:
     blocked_input: "{guardrail}: Nachricht blockiert, das Modell hat sie nicht erhalten."
     blocked_output: "{guardrail}: Antwort blockiert, sie wurde nicht angezeigt."
@@ -1914,9 +1914,9 @@ guardrails:
   install_extra:
     installing: "Installation läuft…"
     already_installed: "Bereits installiert."
-    done: "Bibliotheken der Garde-fous installiert (onnxruntime, Presidio, spaCy); der Baustein ist nutzbar, ohne HarnessLab neu zu starten."
+    done: "Bibliotheken der Leitplanken installiert (onnxruntime, Presidio, spaCy); der Baustein ist nutzbar, ohne HarnessLab neu zu starten."
     restart_needed: "Bibliotheken installiert, aber eine davon lädt nur beim Start: Starten Sie HarnessLab neu, um sie zu nutzen."
-    failed_message: "Die Installation der Garde-fous ist fehlgeschlagen."
+    failed_message: "Die Installation der Leitplanken ist fehlgeschlagen."
     failed_effect: "Nichts ist installiert: Der Baustein bleibt « nicht installiert »."
   injection:
     no_token: "Nicht installiert: Ein Hugging-Face-Token ist erforderlich."
@@ -1925,7 +1925,7 @@ guardrails:
     token_not_saved: "Das Token konnte nicht gespeichert werden: {cause}"
     installing: "Prompt Guard 2 wird heruntergeladen…"
     model_noun: "von Prompt Guard"
-    install_done: "Garde-fou Injection installiert (Prompt Guard 2, 22M, ONNX-quantisiert)."
+    install_done: "Leitplanke Injection installiert (Prompt Guard 2, 22M, ONNX-quantisiert)."
     install_failed: "Der Download von Prompt Guard 2 ist fehlgeschlagen: {cause}. Prüfen Sie das Token (Llama-4-Community-Lizenz akzeptiert?) und das Netzwerk, und klicken Sie dann erneut auf « Installieren »."
     licence_refused: "Zugriff auf das offizielle Modell von Meta verweigert: Akzeptieren Sie zuerst die Llama-4-Community-Lizenz auf der Meta-Seite des Modells ({url}), angemeldet mit dem Konto dieses Tokens, und klicken Sie dann erneut auf « Installieren »."
     licence_unchecked: "Kreuzen Sie « Ich habe die Llama-4-Community-Lizenz auf Hugging Face akzeptiert » an, bevor Sie Prompt Guard 2 installieren."
@@ -1979,7 +1979,7 @@ web:
     download_target: Unbekanntes Download-Ziel.
     mcp_tool_rule: "Ungültige Regel: Erlauben, Fragen oder Ablehnen."
     mcp_authorization: Keine ausstehende Autorisierungsanfrage mit dieser ID.
-    guardrail_mode: "Unbekannter Schutzmechanismus oder Modus: Blockieren, Melden oder Deaktiviert, für Toxizität, personenbezogene Daten oder Injection (sobald installiert)."
+    guardrail_mode: "Unbekannte Leitplanke oder unbekannter Modus: Blockieren, Melden oder Deaktiviert, für Toxizität, personenbezogene Daten oder Injection (sobald installiert)."
     cloud_provider: Unbekannter oder deaktivierter Cloud-Anbieter.
 
 models:
@@ -2227,7 +2227,7 @@ net:
   loopback_refused: "Host außerhalb der lokalen Schleife abgelehnt: {host}"
 
 security:
-  guardrail_name: "Garde-fou {guardrail}"
+  guardrail_name: "Leitplanke {guardrail}"
   tools:
     local__list_terms: "Glossar: Liste der Begriffe"
     local__define_term: "Glossar: Definition"
@@ -2290,16 +2290,16 @@ security:
       other: "{count} bekannte Grenzen, die man im Kopf behalten sollte"
   limits:
     guardrails_wrong:
-      statement: "Die Garde-fous irren sich manchmal."
+      statement: "Die Leitplanken irren sich manchmal."
       reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. HarnessLab misst ihre Fehlerquote nicht, weder auf Französisch noch auf Englisch."
       production: "Mehrere Schichten, auf eigene Daten kalibrierte Schwellenwerte, eine menschliche Überprüfung der Grenzfälle."
     guardrails_scope:
-      statement: "Die Garde-fous sehen nur die Hauptkonversation."
+      statement: "Die Leitplanken sehen nur die Hauptkonversation."
       reason: "Sie prüfen die gesendete Nachricht und die endgültige Antwort. Werkzeugergebnisse, das Reasoning, die Zwischenschritte, der Subagent und die Werkstätten (reines LLM, RAG, MCP) laufen nicht durch sie. Eine sehr lange Nachricht wird von Toxizität und Injektion nur teilweise analysiert (Prompt Guard 2: nur die ersten 512 Token; das Urteil sagt es)."
       production: "Eine Prüfung jeder Ein- und Ausgabe des Modells, Subagenten und Werkzeuge eingeschlossen."
     injection_indirect:
       statement: "Indirekte Injektion wird in der Konversation nicht geprüft."
-      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Garde-fous lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur die Karte „Präpariertes Dokument“ (RAG-Werkstatt, Tab „3 Angreifen“) zeigt einen Detektor auf den gelesenen Passagen."
+      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Leitplanken lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur die Karte „Präpariertes Dokument“ (RAG-Werkstatt, Tab „3 Angreifen“) zeigt einen Detektor auf den gelesenen Passagen."
       production: "Erkennung bei jedem eingehenden Inhalt, nicht nur bei der Nachricht der Nutzerin oder des Nutzers."
     tool_name_only:
       statement: "Die Autorisierung bezieht sich auf den Namen des Werkzeugs, nicht auf seine Funktion."

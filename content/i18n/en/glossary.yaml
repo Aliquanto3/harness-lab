@@ -36,10 +36,10 @@ terms:
     definition: "A phase where the model writes its steps before answering. It often improves the answer, but uses output tokens and lengthens the turn."
   temperature:
     term: "Temperature"
-    definition: "The setting that makes the choice of the next token more or less random. At zero the model always picks the most likely one; higher, two identical attempts may differ."
+    definition: "The setting that makes the choice of the next token more or less random. At zero a local model always picks the most likely one (HarnessLab does not check that the same holds with a cloud provider); higher, two identical attempts may differ."
   sampling:
     term: "Sampling"
-    definition: "How the next token is chosen among the most likely ones (temperature, top-k, top-p). It is what makes the same request non-deterministic."
+    definition: "How the next token is chosen among the most likely ones (temperature, top-k, top-p, min-p). It is what makes the same request non-deterministic."
   hallucination:
     term: "Hallucination"
     definition: "A false answer stated with confidence, because the model produces plausible text without checking. RAG, tools and checks help limit it."
@@ -177,7 +177,7 @@ terms:
     definition: "The share of cases that pass on every one of the k attempts. It measures reliability: it is the value that matters for an agent that must work every time."
   llm_judge:
     term: "LLM judge"
-    definition: "A second model asked to grade a first one's answer. Convenient, but it also errs and varies from one attempt to the next; HarnessLab does without it and checks facts of the journal."
+    definition: "A second model asked to grade a first one's answer. Convenient, but it also errs and varies from one attempt to the next; HarnessLab's agent does without it and checks facts of the journal, but the RAG workshop uses judges: in the Evaluate tab, and for the decisions under the threshold when the cascade to the SLM judge is on."
   guide:
     term: "guide"
     definition: "A harness element that steers the model before it acts: a rule, instruction or example placed in the context (system prompt, memory, a tool's description). It frames ahead of time, it checks nothing afterwards."

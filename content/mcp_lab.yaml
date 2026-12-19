@@ -12,11 +12,12 @@ intro_text: >-
 busy_text: "Indisponible pour l'instant : {reason}"
 
 servers_help_text: >-
-  Les trois serveurs de la brique MCP. Le glossaire est un processus Python que l'hôte lance sur
+  Les quatre serveurs de la brique MCP. Le glossaire est un processus Python que l'hôte lance sur
   ce poste et auquel il parle par l'entrée et la sortie standard (les canaux texte par lesquels
-  un programme lit et écrit) ; les deux autres sont des services publics joints en HTTP (le
-  protocole standard du web), avec la garde réseau de HarnessLab (le filtre qui bloque toute
-  adresse hors de la liste autorisée).
+  un programme lit et écrit) ; data.gouv.fr et Microsoft Learn sont des services publics joints
+  en HTTP (le protocole standard du web) ; GitHub est un service distant réservé aux comptes
+  connectés : il n'est pas public, il demande un jeton. Les services distants passent par la
+  garde réseau de HarnessLab (le filtre qui bloque toute adresse hors de la liste autorisée).
 handshake_help_text: >-
   Comme au restaurant : « Bonjour, je suis le serveur de salle de HarnessLab » (initialize) ;
   « Bonjour, voici ce que nous servons : des plats à la carte, ce que nous posons sur la table,

@@ -14,10 +14,11 @@ explanation_text:
     Die Suche ist semantisch (nach dem Sinn, nicht nach den genauen Wörtern): Ein kleines,
     lokales Embedding-Modell wandelt die Frage in einen Vektor um (eine Liste von Zahlen, die
     ihren Sinn zusammenfasst), und der Index (rag_index.sqlite) liefert die Auszüge, deren Vektor am
-    nächsten liegt. Der Score reicht von 0 bis 1: Je näher an 1, desto ähnlicher ist der
-    Auszug der Frage (eine Kosinus-Ähnlichkeit: Sie steigt, wenn die beiden Vektoren in
-    dieselbe Richtung zeigen); es gilt keine Schwelle: Die Auszüge gehen mit, auch wenn sie die
-    Frage nicht beantworten.
+    nächsten liegt. Der Score ist eine Kosinus-Ähnlichkeit: Theoretisch reicht sie von −1
+    bis 1 und steigt, wenn die beiden Vektoren in dieselbe Richtung zeigen (0: kein Bezug,
+    −1: entgegengesetzter Sinn). Die Werkstatt setzt negative Werte auf 0 und zeigt daher
+    einen Score von 0 bis 1: Je näher an 1, desto ähnlicher ist der Auszug der Frage. Es gilt
+    keine Schwelle: Die Auszüge gehen mit, auch wenn sie die Frage nicht beantworten.
   - - "Nutzen: Das Modell antwortet anhand von Dokumenten, die es im Training nie gesehen hat."
     - >-
       Kosten: Die Auszüge belegen in jeder Runde Kontext, und ein Embedding-Modell wird
@@ -58,5 +59,5 @@ explanation_text:
     Suche fügt nur die Durchläufe der Werkzeugaufrufe hinzu, doch ein kleines Modell wählt
     schlechte Wörter oder vergisst das Lesen. Das RAG passt zu einem Korpus, den das Modell
     nicht durchsuchen kann; die Suche passt zu Dateien, bei denen genaue Wörter zählen.
-    Coding-Harnesse (Claude Code, Codex, Cursor) treffen diese zweite Wahl: Sie suchen mit grep
+    Coding-Harnesse (Claude Code, Codex) treffen diese zweite Wahl: Sie suchen mit grep
     und öffnen die Dateien, statt den Code mit Embeddings zu indexieren.

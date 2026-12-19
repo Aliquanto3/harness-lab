@@ -11,11 +11,13 @@ intro_text: >-
 busy_text: "Derzeit nicht verfügbar: {reason}"
 
 servers_help_text: >-
-  Die drei Server des MCP-Bausteins. Das Glossar ist ein Python-Prozess, den der Host auf diesem
+  Die vier Server des MCP-Bausteins. Das Glossar ist ein Python-Prozess, den der Host auf diesem
   Arbeitsplatz startet und über Standardein- und -ausgabe (die Textkanäle, über die ein Programm
-  liest und schreibt) anspricht; die beiden anderen sind öffentliche Dienste, über HTTP (das
-  Standardprotokoll des Webs) erreicht, hinter dem Netzwerkschutz von HarnessLab (dem Filter, der
-  jede Adresse außerhalb der erlaubten Liste sperrt).
+  liest und schreibt) anspricht; data.gouv.fr und Microsoft Learn sind öffentliche Dienste, über
+  HTTP (das Standardprotokoll des Webs) erreicht; GitHub ist ein Dienst aus der Ferne nur für
+  angemeldete Konten: Er ist nicht öffentlich und verlangt ein Token. Die entfernten Dienste
+  laufen hinter dem Netzwerkschutz von HarnessLab (dem Filter, der jede Adresse außerhalb der
+  erlaubten Liste sperrt).
 handshake_help_text: >-
   Wie im Restaurant: „Guten Tag, ich bin die Bedienung von HarnessLab“ (initialize); „Guten Tag,
   das servieren wir: Gerichte à la carte, was wir auf den Tisch stellen, Menüs“ (Fähigkeiten:

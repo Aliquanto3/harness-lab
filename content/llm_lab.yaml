@@ -387,8 +387,10 @@ sampling:
     temperature:
       label_text: "Température"
       help_text: >-
-        Aplatit ou creuse les probabilités avant le tirage. À 0, le modèle prend toujours le
-        token le plus probable (réponse identique à chaque fois) ; au-dessus de 1, les tokens
+        Aplatit ou creuse les probabilités avant le tirage. À 0, un modèle local prend toujours
+        le token le plus probable (réponse identique à chaque fois, mêmes réglages) ;
+        HarnessLab ne vérifie pas que c'est le cas chez un fournisseur cloud ; au-dessus de 1,
+        les tokens
         peu probables ont leur chance.
     top_k:
       label_text: "Top-k"

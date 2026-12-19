@@ -10,11 +10,12 @@ intro_text: >-
 busy_text: "Unavailable for now: {reason}"
 
 servers_help_text: >-
-  The three servers of the MCP brick. The glossary is a Python process the host launches on this
+  The four servers of the MCP brick. The glossary is a Python process the host launches on this
   workstation and talks to through standard input and output (the text channels a program reads
-  and writes through); the other two are public services reached over HTTP (the standard web
-  protocol), behind HarnessLab's network guard (the filter that blocks any address outside the
-  allowed list).
+  and writes through); data.gouv.fr and Microsoft Learn are public services reached over HTTP
+  (the standard web protocol); GitHub is a remote service for signed-in accounts only: it is not
+  public, it needs a token. The remote services go through HarnessLab's network guard (the
+  filter that blocks any address outside the allowed list).
 handshake_help_text: >-
   As in a restaurant: “Hello, I am HarnessLab's waiter” (initialize); “Hello, here is what we
   serve: dishes à la carte, what we put on the table, set menus” (capabilities: tools,
