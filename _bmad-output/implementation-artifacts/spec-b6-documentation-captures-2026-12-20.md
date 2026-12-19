@@ -31,3 +31,6 @@ Captures d'écran (orchestrateur). `docs/audit-externe/prompt-audit.md` laissé 
 - Nit, low, second avis : docs/modeles.md, « case » au lieu d'un groupe de trois boutons, panneau « Fenêtre de contexte » ; corrigé, ainsi que le même libellé de panneau dans guide.md et cache-de-prompt.md.
 - Nit, low, second avis : ligne trop longue de docs/modeles.md ; recoupée.
 - Grep des noms bannis du lexique dans docs/ et README.md (hors audit-externe) : aucun résultat.
+
+### Passe 2 (2026-12-20, SHA revu 128e3ea2, CI absente)
+- Aucun constat. Libellés « Activité », « Fenêtre de contexte », « Cache de prompt de Claude » (trois choix : Désactivé, 5 minutes, 1 heure), « Modèles » vérifiés contre content/ui.yaml et window-picker.js ; liens et ancres valides (tests_docs_links, test_recette_docs : 15 passés).
