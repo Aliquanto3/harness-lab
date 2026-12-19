@@ -444,3 +444,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:40 · D4 · review · lancé (Sonnet, story de textes) · 6f61eb90
 - 2026-12-19 23:43 · D4 · review · 1 medium et 2 low corrigés (docs/securite.md, ancre gardée pour docs/guide.md:29 → B6, lien « Journal de sécurité (page Sécurité) » sans « complet »), 1 rejeté (commentaires) ; PR #222 ouverte · 3bb701cd
 - 2026-12-19 23:43 · D4 · E2E · en file (après l'E2E de la revue D2) · 3bb701cd
+- 2026-12-19 23:50 · D4 · E2E · security_page bar_journal bar_panels hooks h5 cache_bilan : 121/121 · 3bb701cd
+- 2026-12-19 23:50 · C4 · review · passe 1 : 2 Important corrigés (puce MCP déconnectée, 6 boutons désactivés à 0,6), test durci ; CI verte ; PR #221 · 6680a409
+- 2026-12-19 23:50 · C4 · review · passe 2 lancée · 6680a409
+- 2026-12-19 23:50 · C4 · report · DESIGN.md (copie de travail, section « Après l'audit externe », puce « Bouton désactivé ») : texte en ink-soft et non muted (4,21:1) → à poser dans les documents de planification d'Anaël · 6680a409
