@@ -15,6 +15,7 @@ const ATTRIBUTES = [
   ["i18nTitle", "title"],
   ["i18nAriaLabel", "aria-label"],
   ["i18nPlaceholder", "placeholder"],
+  ["i18nContent", "content"], // B2: the pages' `<meta name="description">`
 ];
 
 let lang = "fr";

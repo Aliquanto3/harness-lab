@@ -123,7 +123,7 @@ texts:
     unknown_generator_text: family of the model judged unknown, set aside as a precaution
     no_grammar_text: no GBNF grammar (Ollama)
     no_key_text: 'no key: the cases are shown from the recording'
-    cap_text: 'Session cap reached ({spent} of {cap}): call refused before sending.'
+    cap_text: 'Spending cap reached ({spent} of {cap}): call refused before sending.'
     spend_text: 'Session cloud spend: {spent} of {cap}'
     no_generator_known_text: 'The model that wrote this run is unknown: no way to pick a judge of another
       family.'

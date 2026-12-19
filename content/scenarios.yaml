@@ -90,7 +90,7 @@ scenarios:
       Seule la brique Raisonnement est active, sur le LLM nu : le modèle écrit d'abord son
       raisonnement, puis sa réponse. Envoyez le prompt et dépliez le raisonnement, dans la
       Vue humain ou dans Contexte LLM ; la jauge montre la réserve de sortie passée à
-      1 536 tokens. Éteignez ensuite la brique, rejouez le prompt et ouvrez « Comparer » :
+      1 536 tokens. Éteignez ensuite la brique, rejouez le prompt et ouvrez « Comparer deux tours » :
       moins de tokens en sortie et un tour plus court, mais une réponse souvent moins sûre.
       Si le modèle ne sait pas raisonner, la carte de la brique en donne la raison. Un petit
       modèle local réfléchit jusqu'au bout de son budget même pour un message simple comme
@@ -181,7 +181,7 @@ scenarios:
       RAG s'y ajoute : le corpus décrit Exemplia, une organisation imaginaire. Éteignez
       d'abord la brique RAG et envoyez le premier prompt : le modèle ne connaît pas Exemplia,
       il invente ou avoue ne pas savoir. Rallumez la brique, rejouez le prompt et ouvrez
-      « Comparer » : les extraits RAG sont dans votre message, et la réponse s'appuie sur le
+      « Comparer deux tours » : les extraits RAG sont dans votre message, et la réponse s'appuie sur le
       bon document.
       Dépliez l'étape « Recherche RAG » dans Orchestration (requête, extraits, scores) et
       regardez le fichier d'index dans le schéma. Première installation : si la carte
@@ -205,7 +205,7 @@ scenarios:
       avec la question, puis seuls les {keep} premiers entrent dans votre message. Envoyez le
       premier prompt et dépliez l'étape « Reranking » dans Orchestration : l'ordre avant et
       après, les extraits gardés et écartés, et les deux scores. Décochez « Reranking »,
-      rejouez et ouvrez « Comparer » : quels extraits ont changé ? Première utilisation : si
+      rejouez et ouvrez « Comparer deux tours » : quels extraits ont changé ? Première utilisation : si
       la carte propose « Télécharger le modèle de reranking », cliquez-y d'abord.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     rag_rerank: true
@@ -220,7 +220,7 @@ scenarios:
       Mêmes briques que le scénario RAG, avec l'outil « Recherche dans les documents »
       (search_documents) à cocher sur la carte Outils. Envoyez d'abord le premier prompt, brique
       RAG allumée et outil décoché : le harnais injecte des extraits dans votre message. Ouvrez
-      « Comparer » et regardez le contexte. Puis cliquez sur « Vider la conversation »,
+      « Comparer deux tours » et regardez le contexte. Puis cliquez sur « Vider la conversation »,
       éteignez la brique RAG, cochez « Recherche dans les documents » et envoyez le second
       prompt, qui pose la même question en nommant l'outil (un petit modèle ne fait pas seul le
       lien) : le modèle cherche des mots (search_documents), puis lit le document trouvé
@@ -306,9 +306,9 @@ scenarios:
 
   caveman:
     title_text: Caveman
-    todo_text: "Envoyez les deux prompts, puis ouvrez « Comparer »."
+    todo_text: "Envoyez les deux prompts, puis ouvrez « Comparer deux tours »."
     description_text: >-
-      Envoyez le premier prompt, puis le second, qui fait charger le skill Caveman par le modèle, et ouvrez « Comparer » : même question, bien moins de tokens en sortie.
+      Envoyez le premier prompt, puis le second, qui fait charger le skill Caveman par le modèle, et ouvrez « Comparer deux tours » : même question, bien moins de tokens en sortie.
     bricks: [short_memory, system_prompt, skills]
     prompts:
       - Explique en quelques phrases ce qu'est un harnais d'agent.
@@ -373,7 +373,7 @@ scenarios:
       gros résultats d'outils avant l'appel au modèle. Éteignez d'abord la compression et
       envoyez le premier prompt : le modèle appelle read_file et le journal de sauvegarde
       entre en entier dans le contexte. S'il ne lit pas le journal, cliquez « Rejouer le dernier prompt », compression toujours éteinte. Rallumez-la, rejouez le
-      prompt et ouvrez « Comparer ». Dépliez l'étape « Compression (Headroom) » dans
+      prompt et ouvrez « Comparer deux tours ». Dépliez l'étape « Compression (Headroom) » dans
       Orchestration : tokens avant et après, texte d'origine et version courte, où l'erreur
       est restée. Dans Contexte LLM, le résultat d'outil est marqué « compressé » et
       l'en-tête donne le total sans compression. Headroom ne réduit que la redondance : un
@@ -634,7 +634,7 @@ scenarios:
     title_text: Lancer la suite et rejouer sans rien changer
     todo_text: "Ouvrez « Évaluer l'agent », cliquez « Lancer la suite », puis rejouez sans rien changer."
     description_text: >-
-      Dans « Évaluer l'agent » (barre du haut), la « Suite fournie » compte huit cas pour six
+      Dans « Évaluer l'agent » (barre du bas), la « Suite fournie » compte huit cas pour six
       briques (deux pour les outils, deux pour les hooks), et « Mes cas » garde le vôtre.
       Cliquez « Lancer la suite » (au premier lancement, la page prévient que la conversation
       sera vidée, puis « Lancer »). Les cas passent l'un après l'autre sur le modèle courant,

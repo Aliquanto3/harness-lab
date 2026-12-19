@@ -9,6 +9,7 @@
   <script type="module" src="/static/bar.js"></script>
   <title data-i18n="main.page_title">HarnessLab — Atelier Harnais</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <meta name="description" content="HarnessLab, l'Atelier Harnais : discutez avec un modèle local et ajoutez le raisonnement, la mémoire, les outils, le RAG et les garde-fous brique par brique, pour voir ce que chacune change." data-i18n-content="b2_ui.meta.index" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="/static/fonts.css" />
   <link rel="stylesheet" href="/static/tokens.css" />
@@ -26,7 +27,7 @@
     <a href="/rag" title="Atelier RAG : l'architecture RAG à manipuler (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
-    <a href="/diagnostic">🛠️ Modèles</a>
+    <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="b2_ui.diagnostic_title">🛠️ Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
     <div class="bar-group">
@@ -281,7 +282,7 @@
 
   <!-- Story 2 (2026-09-30): the main screen's controls, under the panes (its historical
        name kept); its lists and panels open upwards. -->
-  <header class="top-bar">
+  <header class="top-bar" role="toolbar" aria-label="Commandes de l'écran : scénario, jauge, fenêtre, évaluation de l'agent, volets, modèle, réinitialisation" data-i18n-aria-label="b2_ui.toolbar_label">
     <select id="scenario-picker" class="scenario-picker" aria-label="Scénario" data-i18n-aria-label="main.top_bar.scenario"></select>
     <div class="gauge" id="gauge">
       <div class="gauge-stack">

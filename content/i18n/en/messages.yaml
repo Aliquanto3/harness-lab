@@ -200,7 +200,7 @@ session:
       effect: "The loading finishes; each brick's card stays correct."
     back: "Back to the previous model: {label}."
     previous_failed: "The previous model ({label}) could not be reloaded."
-    way_back_failed: "Going back to {label} failed: no model is active ({refused} is unloaded). Choose a model in the top bar."
+    way_back_failed: "Going back to {label} failed: no model is active ({refused} is unloaded). Choose a model in the bottom bar."
     failed:
       cloud: "The cloud model {label} could not be prepared."
       server: "The model {label}, served by {provider}, could not be prepared."
@@ -211,7 +211,7 @@ session:
     # E119: a served model whose architecture its server cannot run, seen at the first turn.
     unsupported:
       back: "HarnessLab goes back to the previous model, {label}."
-      none: "The turn is over; choose another model in the top bar."
+      none: "The turn is over; choose another model in the bottom bar."
       restored: "{label} does not run under Ollama (architecture “{architecture}”): {previous} is active again."
     stopped:
       none: "Loading stopped: no model is active."
@@ -1826,7 +1826,7 @@ diagnostic:
     retained: "Model used: {label} (cloud model)."
     chosen: "Model chosen: {label}. Preparing.{not_saved}"
     not_saved: " This choice could not be remembered."
-    price_unknown: " Unknown price: the session cap cannot count it, its calls are “not counted” in the spend."
+    price_unknown: " Unknown price: the spending cap cannot count it, its calls are “not counted” in the spend."
     catalog_defaults: " Default settings: some bricks may not apply."
     key_undeclared: "The cloud model “{id}” is not declared (or is disabled)."
     key_empty: "Empty key: paste the API key given by the provider's console."
@@ -1982,7 +1982,7 @@ web:
 models:
   # `models/openai_chat.py` (AD-16): a cloud provider's refusal, its hints, a malformed call.
   openai_chat:
-    back_to_local: "Go back to the local model from the model selector in the top bar."
+    back_to_local: "Go back to the local model from the model selector in the bottom bar."
     with_provider_message: "{message} Provider's message: {said}"
     timeout: "Timeout: {provider} did not answer in time."
     no_network: "No network: {provider} ({host}) cannot be reached from this workstation."

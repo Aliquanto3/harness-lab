@@ -532,7 +532,7 @@ def test_catalog_model_detail_with_an_unknown_price_warns(app):
     )
     assert detail["warning"]["catalog_text"] == (
         "Réglages par défaut : certaines briques peuvent ne pas s'appliquer. "
-        "Prix inconnu : le plafond de séance ne peut pas le compter, ses appels sont "
+        "Prix inconnu : le plafond de dépense ne peut pas le compter, ses appels sont "
         "« non comptés » dans la dépense."
     )
     assert detail["warning"]["confirm_text"]

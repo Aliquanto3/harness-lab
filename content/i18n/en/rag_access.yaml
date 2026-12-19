@@ -55,6 +55,6 @@ texts:
     no_leak_text: "No HR passage came up for this question."
   limits_title_text: "What the card does not say"
   limits:
-    - "The filter lives in the card only: neither the chat nor the workshop (Build, Compare, Evaluate) filters by rights."
+    - "The filter lives in the card only: neither the chat nor the workshop (Build, Compare runs, Evaluate) filters by rights."
     - "The query rewriting is a constructed text. The real leak through an active model's context will be recorded in a later version."
     - "GraphRAG: a community summary can mix documents of different profiles; filtering its passages afterwards does not remove what it has already summarized."

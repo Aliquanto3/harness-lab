@@ -1,7 +1,7 @@
 # English translation of content/rag_lab.yaml (languages 4/5, AD-19): same keys, same
 # stage, option and param ids, same placeholders. Validated by harness_lab.rag.lab.RagLabContent.
 
-title_text: "Document search workshop: the search architecture to handle"
+title_text: "RAG workshop: the search architecture to handle"
 intro_text: >-
   A RAG (Retrieval-Augmented Generation: the model answers from passages found in
   documents) works in two phases. Indexing (build) splits the corpus, the set of documents to
@@ -634,7 +634,7 @@ costs:
 tabs:
   label_text: "Workshop views"
   build_text: "1 Build"
-  compare_text: "2 Compare"
+  compare_text: "2 Compare runs"
   evaluate_text: "4 Evaluate"
   attack_text: "3 Attack"
   sheets_text: "Reference"

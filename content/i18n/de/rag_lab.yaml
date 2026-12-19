@@ -1,7 +1,7 @@
 # German translation of content/rag_lab.yaml (languages 4/5, AD-19): same keys, same stage,
 # option and param ids, same placeholders.
 
-title_text: "Werkstatt Dokumentensuche: die Suchmaschinen-Architektur zum Ausprobieren"
+title_text: "RAG-Werkstatt: die Suchmaschinen-Architektur zum Ausprobieren"
 intro_text: >-
   Ein RAG (Retrieval-Augmented Generation: Das Modell antwortet anhand von Passagen, die in
   Dokumenten gefunden wurden) arbeitet in zwei Phasen. Die Indexierung (Build) zerlegt den
@@ -645,7 +645,7 @@ costs:
 tabs:
   label_text: "Ansichten der Werkstatt"
   build_text: "1 Aufbauen"
-  compare_text: "2 Vergleichen"
+  compare_text: "2 Läufe vergleichen"
   evaluate_text: "4 Bewerten"
   attack_text: "3 Angreifen"
   sheets_text: "Referenz"

@@ -1170,7 +1170,7 @@ def _cache_gauge(r: Run) -> None:
         "() => { const b = document.querySelector('.top-bar'); "
         "return b.scrollWidth <= b.clientWidth + 1; }"
     )
-    r.check(fits, "jauge du cache : la barre du haut ne déborde pas")
+    r.check(fits, "jauge du cache : la barre du bas ne déborde pas")
     # DESIGN.md: one line at 1 280 px; the gauge visible, no child of the bar overflows it.
     for width, height in [(1366, 768), (1280, 720)]:
         page.set_viewport_size({"width": width, "height": height})
@@ -1189,7 +1189,7 @@ def _cache_gauge(r: Run) -> None:
             not over
             and box.get("width", 0) > 0
             and reset.get("x", 1e9) + reset.get("width", 0) <= width + 1,
-            f"jauge du cache, {width} × {height} : visible, la barre du haut tient sur sa "
+            f"jauge du cache, {width} × {height} : visible, la barre du bas tient sur sa "
             "largeur et « Réinitialiser » reste dans la fenêtre",
             f"{over} · {box} · {reset}",
         )
@@ -16463,12 +16463,13 @@ def _rag_lab_tabs(r: Run) -> None:
     tabs = page.locator('#rag-tabs [role="tab"]')
     r.check(
         tabs.all_inner_texts()
-        == ["1 Construire", "2 Comparer", "3 Attaquer", "4 Évaluer", "Référence"]
+        == ["1 Construire", "2 Comparer les exécutions", "3 Attaquer", "4 Évaluer", "Référence"]
         and page.locator('#rag-tab-build[aria-selected="true"]').count() == 1
         and page.locator("#rag-panel-build").is_visible()
         and page.locator("#rag-panel-compare").is_hidden()
         and page.locator("#rag-run").count() == 1,
-        "onglets : 1 Construire · 2 Comparer · 3 Attaquer · 4 Évaluer · Référence, 1 par défaut",
+        "onglets : 1 Construire · 2 Comparer les exécutions · 3 Attaquer · 4 Évaluer · "
+        "Référence, 1 par défaut",
         str(tabs.all_inner_texts()),
     )
     # Audit A5: the « À faire ici » line heads the tab; with no pin, Comparer has nothing to
@@ -16897,13 +16898,12 @@ def _rag_lab(r: Run, errors: list[str]) -> None:
     )
     r.check(
         page.locator("nav.site-nav a[aria-current=page]").inner_text() == "RAG"
-        and page.title() == "HarnessLab — Atelier recherche documentaire"
-        and page.locator("h1").inner_text().startswith("Atelier recherche documentaire")
+        and page.title() == "HarnessLab — Atelier RAG"
+        and page.locator("h1").inner_text().startswith("Atelier RAG")
         and page.locator("select[data-theme-picker]").count() == 1
         and not page.locator("#rag-compare, #rag-chain-b, #rag-comparison").count()
         and not _site_nav_problems(r),
-        "/rag : barre commune entière, « RAG » courant, titre « Atelier recherche "
-        "documentaire », plus de "
+        "/rag : barre commune entière, « RAG » courant, titre « Atelier RAG », plus de "
         "comparaison A/B",
     )
     generation = page.locator('#rag-seq [data-step="generation"]')

@@ -1287,12 +1287,12 @@ def test_choosing_a_catalog_model_says_its_defaults_and_its_unknown_price(monkey
     text = render(result.message_text, "fr")
     assert text.startswith(f"Modèle choisi : {NEMO} chez Mistral AI. Préparation en cours.")
     assert "Réglages par défaut : certaines briques peuvent ne pas s'appliquer." in text
-    assert "Prix inconnu : le plafond de séance ne peut pas le compter" in text
+    assert "Prix inconnu : le plafond de dépense ne peut pas le compter" in text
     session.language = lambda: "en"
     again = session.select_cloud("", True, provider="mistral", model=NEMO)
     english = str(again.message_text)
     assert "Default settings: some bricks may not apply." in english
-    assert "Unknown price: the session cap cannot count it" in english
+    assert "Unknown price: the spending cap cannot count it" in english
 
 
 def test_a_recommended_model_chosen_by_provider_and_model_keeps_its_declared_entry(

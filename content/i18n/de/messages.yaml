@@ -202,7 +202,7 @@ session:
       effect: "Das Laden wird abgeschlossen; die Karte jedes Bausteins bleibt korrekt."
     back: "Zurück zum vorigen Modell: {label}."
     previous_failed: "Das vorige Modell ({label}) konnte nicht neu geladen werden."
-    way_back_failed: "Die Rückkehr zu {label} ist fehlgeschlagen: Kein Modell ist aktiv ({refused} ist entladen). Wählen Sie ein Modell in der oberen Leiste."
+    way_back_failed: "Die Rückkehr zu {label} ist fehlgeschlagen: Kein Modell ist aktiv ({refused} ist entladen). Wählen Sie ein Modell in der unteren Leiste."
     failed:
       cloud: "Das Cloud-Modell {label} konnte nicht vorbereitet werden."
       server: "Das von {provider} bereitgestellte Modell {label} konnte nicht vorbereitet werden."
@@ -213,7 +213,7 @@ session:
     # E119: a served model whose architecture its server cannot run, seen at the first turn.
     unsupported:
       back: "HarnessLab kehrt zum vorherigen Modell zurück: {label}."
-      none: "Die Runde ist beendet; wählen Sie in der oberen Leiste ein anderes Modell."
+      none: "Die Runde ist beendet; wählen Sie in der unteren Leiste ein anderes Modell."
       restored: "{label} läuft nicht unter Ollama (Architektur „{architecture}“): {previous} ist wieder aktiv."
     stopped:
       none: "Laden gestoppt: Es ist kein Modell aktiv."
@@ -582,7 +582,7 @@ session:
     compress_not_wanted: "Die Karte Kompression ist nicht aktiv: Aktivieren Sie sie, damit die Option die Auszüge komprimiert."
     # V1.2 story 10: the architectures without an index (long context, CAG).
     window_needed: "Nicht verfügbar: Es braucht ein effektives Fenster von mindestens {needed} Tokens, die Sitzung hat {effective}. {where}"
-    window_set: "Stellen Sie das Fenster in der Leiste der Seite Konversation oder im Reiter RAG-Werkstatt mit der Auswahl „Fenster“ auf {needed}."
+    window_set: "Stellen Sie das Fenster in der unteren Leiste des Harness oder im Reiter RAG-Werkstatt mit der Auswahl „Fenster“ auf {needed}."
     window_bound: "Das konfigurierte Fenster beträgt bereits {configured}{bound}: Wählen Sie ein Modell oder einen Server, der mehr bietet."
     cag_local_only: "Mit einem Cloud-Modell nicht verfügbar: CAG hält den Korpus im Speicher (KV-Cache) eines lokalen Modells, und die Werkstatt steuert den Cache eines Anbieters nicht. Wählen Sie ein lokales Modell."
     cag_no_model: "Nicht verfügbar: CAG hält den Korpus im Speicher eines lokalen Modells. Laden Sie ein lokales Modell (GGUF-Datei oder lokaler Server)."
@@ -1985,7 +1985,7 @@ web:
 models:
   # `models/openai_chat.py` (AD-16): a cloud provider's refusal, its hints, a malformed call.
   openai_chat:
-    back_to_local: "Wechseln Sie über die Modellauswahl in der oberen Leiste zurück zum lokalen Modell."
+    back_to_local: "Wechseln Sie über die Modellauswahl in der unteren Leiste zurück zum lokalen Modell."
     with_provider_message: "{message} Meldung des Anbieters: {said}"
     timeout: "Zeitüberschreitung: {provider} hat nicht rechtzeitig geantwortet."
     no_network: "Kein Netzwerk: {provider} ({host}) ist von diesem Arbeitsplatz aus nicht erreichbar."

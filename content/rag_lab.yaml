@@ -2,7 +2,7 @@
 # (harness_lab.rag.lab.RagLabContent). Un fichier invalide : la page reste servie et dit
 # pourquoi. `{…}` : une valeur que la session ou la page place.
 
-title_text: "Atelier recherche documentaire : l'architecture de recherche à manipuler"
+title_text: "Atelier RAG : l'architecture de recherche à manipuler"
 intro_text: >-
   Un RAG (Retrieval-Augmented Generation : le modèle répond à partir de passages retrouvés
   dans des documents) fonctionne en deux temps. L'indexation (build) découpe une fois pour
@@ -643,7 +643,7 @@ costs:
 tabs:
   label_text: "Vues de l'atelier"
   build_text: "1 Construire"
-  compare_text: "2 Comparer"
+  compare_text: "2 Comparer les exécutions"
   evaluate_text: "4 Évaluer"
   attack_text: "3 Attaquer"
   sheets_text: "Référence"

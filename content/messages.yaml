@@ -205,7 +205,7 @@ session:
     back: "Retour au modèle précédent : {label}."
     previous_failed: "Le modèle précédent ({label}) n'a pas pu être rechargé."
     # Finition V1 (#11): E119's way back failed in its turn; `refused`, the model unloaded.
-    way_back_failed: "Le retour à {label} a échoué : aucun modèle n'est actif ({refused} est déchargé). Choisissez un modèle dans la barre haute."
+    way_back_failed: "Le retour à {label} a échoué : aucun modèle n'est actif ({refused} est déchargé). Choisissez un modèle dans la barre du bas."
     failed:
       cloud: "Le modèle cloud {label} n'a pas pu être préparé."
       server: "Le modèle {label}, servi par {provider}, n'a pas pu être préparé."
@@ -216,7 +216,7 @@ session:
     # E119: a served model whose architecture its server cannot run, seen at the first turn.
     unsupported:
       back: "HarnessLab revient au modèle précédent, {label}."
-      none: "Le tour est terminé ; choisissez un autre modèle dans la barre haute."
+      none: "Le tour est terminé ; choisissez un autre modèle dans la barre du bas."
       restored: "{label} ne tourne pas sous Ollama (architecture « {architecture} ») : {previous} est de nouveau actif."
     stopped:
       none: "Chargement arrêté : aucun modèle n'est actif."
@@ -587,7 +587,7 @@ session:
     compress_not_wanted: "La carte Compression n'est pas activée : activez-la pour que l'option compresse les extraits."
     # V1.2 story 10: the architectures without an index (long context, CAG).
     window_needed: "Indisponible : il faut une fenêtre effective de {needed} tokens au moins, la session en a {effective}. {where}"
-    window_set: "Portez la fenêtre à {needed} avec le sélecteur « Fenêtre » de la barre de la page Conversation ou de l'onglet Atelier RAG."
+    window_set: "Portez la fenêtre à {needed} avec le sélecteur « Fenêtre » de la barre du bas du Harnais ou de l'onglet Atelier RAG."
     window_bound: "La fenêtre configurée est déjà de {configured}{bound} : choisissez un modèle ou un serveur qui en offre davantage."
     cag_local_only: "Indisponible avec un modèle cloud : le CAG garde le corpus dans la mémoire (cache KV) d'un modèle local, et l'atelier ne pilote pas le cache d'un fournisseur. Choisissez un modèle local."
     cag_no_model: "Indisponible : le CAG garde le corpus dans la mémoire d'un modèle local. Chargez un modèle local (fichier GGUF ou serveur local)."
@@ -1845,7 +1845,7 @@ diagnostic:
     retained: "Modèle retenu : {label} (modèle cloud)."
     chosen: "Modèle choisi : {label}. Préparation en cours.{not_saved}"
     not_saved: " Ce choix n'a pas pu être mémorisé."
-    price_unknown: " Prix inconnu : le plafond de séance ne peut pas le compter, ses appels sont « non comptés » dans la dépense."
+    price_unknown: " Prix inconnu : le plafond de dépense ne peut pas le compter, ses appels sont « non comptés » dans la dépense."
     catalog_defaults: " Réglages par défaut : certaines briques peuvent ne pas s'appliquer."
     key_undeclared: "Le modèle cloud « {id} » n'est pas déclaré (ou est désactivé)."
     key_empty: "Clé vide : collez la clé API fournie par la console du fournisseur."
@@ -2010,7 +2010,7 @@ web:
 models:
   # `models/openai_chat.py` (AD-16): a cloud provider's refusal, its hints, a malformed call.
   openai_chat:
-    back_to_local: "Revenez au modèle local depuis le sélecteur de modèle de la barre haute."
+    back_to_local: "Revenez au modèle local depuis le sélecteur de modèle de la barre du bas."
     with_provider_message: "{message} Message du fournisseur : {said}"
     timeout: "Délai dépassé : {provider} n'a pas répondu à temps."
     no_network: "Réseau absent : {provider} ({host}) est injoignable depuis ce poste."
@@ -2384,7 +2384,7 @@ agent_case:
     unfinished: "Ce tour n'est pas terminé."
   error:
     required: "Ce champ est obligatoire."
-    max_calls: "Le plafond doit être au moins 1."
+    max_calls: "Le plafond d'appels doit être au moins 1."
     checks_count: "Choisissez une ou deux vérifications."
     checks_kind: "Ce type de vérification n'existe pas."
     unreadable: "Le fichier de vos cas est illisible : le cas n'a pas été enregistré. Vous pouvez l'effacer depuis « Évaluer l'agent » (« Effacer mes cas »)."

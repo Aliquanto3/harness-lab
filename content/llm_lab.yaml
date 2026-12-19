@@ -527,7 +527,7 @@ compare:
     ci-dessous. Un seul modèle tourne sur le processeur : B commence quand A a fini.
     « Arrêter » arrête les deux.
   b_settings_text: "Réglages B"
-  button_text: "Comparer"
+  button_text: "Comparer les réglages"
   running_text: "Comparaison en cours : A, puis B…"
   lane_a_text: "A"
   lane_b_text: "B"
