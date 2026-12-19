@@ -481,3 +481,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:15 · D2 · E2E · reload_and_reset effacement_annulable : 53/53 après réalignement ; autres tranches 264 réussies · aa12c75c
 - 2026-12-20 00:24 · D1b · CI · verte (8/8) · 84f89962
 - 2026-12-20 00:24 · D1b · fusion · PR #224 MERGED · 3596b5a0
+- 2026-12-20 00:26 · B6 · CI · verte (8/8) · 53eb4859
+- 2026-12-20 00:26 · B6 · fusion · PR #225 MERGED (partie documentation ; captures après B5b) · bd8d9e16
