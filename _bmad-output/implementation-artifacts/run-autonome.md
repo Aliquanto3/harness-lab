@@ -90,7 +90,7 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 | D2 | **app.js** (7365, 7377, carte de validation 5046-5054, avertissement cloud 2713-2726), état de séance (Python) | Contrat d'annulation côté séance annoncé dans le rapport. |
 | D3 | index.html, **app.js** (1824), security.js (60), lien d'évitement sur les six pages, **pages.css** | Points non vérifiés du § 4 de la consolidation rejoués. |
 | D4 | **ui.yaml** `common` (160), `security` (2195), mcp/security_log.py, security.js | Choix « compter ou l'écrire » dans le rapport. |
-| C1 | index.html, **app.js**, **pages.css** | Menu « ⋯ » au clavier ; mesure avant et après. |
+| C1 | index.html, **app.js**, **pages.css** | Menu « ⋯ » au clavier ; mesure avant et après. Doit rendre de la hauteur à la zone de réponse de la Vue humain avec la ligne « À faire » de A1 : aujourd’hui 0 px à 1280 × 720 même sans la ligne, 50 px (fr) ramenés à 0 à 1440 × 900 (E2E `scenario_todo`, rapport du 2026-12-19). |
 | C2 | index.html, **app.js**, **pages.css** | Suivi ouvert `deferred-work.md:970`. |
 | C3 | `panes.js` (`initProjection` y est déjà exporté, ligne 445 ; appelé par app.js:7331 et mcp.js:2601), **app.js**, mcp.js, site-nav.js, **tokens.css** (135), **pages.css** (2195), les six pages, tests/test_web_app.py:120 | Effort L, Opus. Maquette à 1280 × 720 validée avant le code. |
 | C4 | **tokens.css**, app.css (2268, 2445, 2651, 4586), diagnostic.html (37-38), tests/test_web_tokens.py, DESIGN.md | Jeton `ok-soft` posé dans `tokens.css` et le frontmatter de `DESIGN.md` ensemble ; écart à la charte générique noté. |
@@ -277,3 +277,11 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 18:08 · G6 · CI · verte (run 50514097376) · 2ff72b73
 - 2026-12-19 18:08 · G6 · fusion · PR #209 MERGED (pas d'E2E : story sans écran) · 9411e07b
 - 2026-12-19 18:08 · A1 · CI · verte (run 50513933843) ; E2E en attente de la fin de ceux de A3 · 931f0c63
+- 2026-12-19 18:10 · A3 · E2E · 2 échecs corrigés par le dev (marque sur faux-llama-server, bouton sur la ligne du titre, CA9 16/16) ; 29 vérifications réussies ; nouvelle CI en cours · 02ae081b
+- 2026-12-19 18:10 · A1 · E2E · scenario_todo : 5 échecs (#chat de hauteur 0 aux quatre tailles, bandeau de projection décalé en de 1440) ; renvoyée au dev · 931f0c63
+- 2026-12-19 18:11 · A5 · CI · verte (run 50514252601) ; E2E en attente (A1 en cours d'E2E) · fe77782c
+- 2026-12-19 18:14 · A1 · E2E · scenario_todo 8/8 après correctif du contrôle ; zone de réponse de la Vue humain déjà à 0 px à 1280 × 720 sans la ligne (en-tête de 229 px) : critère « réponse visible » reporté sur C1 · dce06ee2
+- 2026-12-19 18:14 · A1 · décision · fusion sans attendre C1 (la chaîne n'attend pas, décision du 2026-12-19) ; défaut existant signalé : .arch-zone-label déborde de 39 px en de à 1440 px (à prendre par C2 ou C5) · dce06ee2
+- 2026-12-19 18:17 · A5 · E2E · rag, rag_rerank, rag_lab, rag_lab_views, rag_lab_sheets : 182 réussies, 0 échec · fe77782c
+- 2026-12-19 18:17 · A5 · fusion · PR #210 MERGED · c6d6757f
+- 2026-12-19 18:17 · F2 · dev · lancé (place libre : B3 attend A3) · c6d6757f

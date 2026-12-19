@@ -85,7 +85,7 @@ development_status:
   a2-accueil-du-harnais-integre-a-la-page: backlog
   a3-accueil-de-la-page-modeles: review
   a4-ponts-entre-le-programme-et-les-ateliers: backlog
-  a5-chemin-conseille-dans-l-atelier-rag: review
+  a5-chemin-conseille-dans-l-atelier-rag: done
 
   epic-b: backlog  # des textes justes, sans jargon interne
   b1-plus-de-notes-internes-dans-les-textes-visibles: backlog
@@ -117,9 +117,9 @@ development_status:
   e5-scenario-expliquer-simplement-et-exemples-familiers: backlog
   e6-premier-tour-lisible: backlog
 
-  epic-f: backlog  # des ateliers plus digestes
+  epic-f: in-progress  # des ateliers plus digestes
   f1-introduction-de-l-atelier-rag-en-francais: backlog
-  f2-rag-evaluer-ouvert-sur-la-question: backlog
+  f2-rag-evaluer-ouvert-sur-la-question: in-progress
   f3-rag-attaquer-en-cartes-questions-fiches-sans-codes-internes: backlog
   f4-atelier-llm-plus-simple: backlog
   f5-atelier-mcp-sans-mots-coupes: backlog
