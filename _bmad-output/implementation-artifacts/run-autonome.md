@@ -497,3 +497,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:54 · B5b · review · passe 2 lancée (Opus ; + --inexact dans docs/installation.md) · 38c4bcae
 - 2026-12-20 00:56 · B5b · review · passe 2 : 0 Important ; --inexact dans docs/installation.md · c5bb9c01
 - 2026-12-20 00:56 · B5b · décision · orchestrateur : --inexact ajouté aussi dans docs/guide.md et docs/securite.md ; E2E et CI en cours · 6406c066
+- 2026-12-20 00:59 · R1 · décision · fausse alerte : rag_lab_decision et rag_lab_mcp exigent « rag rag_rerank » avant eux dans la même séance (faux modèle d'embedding) ; « rag rag_rerank rag_lab_decision rag_lab_mcp » : 104/104 sur main. Aucun correctif ; branche supprimée. Règle du run : toujours préfixer les scénarios rag_lab* par « rag rag_rerank » · e4874b1e
