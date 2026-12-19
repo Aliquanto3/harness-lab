@@ -308,3 +308,9 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 18:55 · B3 · E2E · rag, rag_rerank, rag_lab, rag_lab_attack, security_page : 207 réussies, 0 échec · 2a0163ba
 - 2026-12-19 18:55 · B3 · fusion · PR #212 MERGED · df5607c8
 - 2026-12-19 18:55 · B4 · dev · lancé (V1c) · df5607c8
+- 2026-12-19 19:08 · B4 · dev · fini · c513079b
+- 2026-12-19 19:08 · B4 · second-avis · lancé · c513079b
+- 2026-12-19 19:11 · B4 · second-avis · 2 high (cosinus −1 à 1 alors que l'atelier borne à 0-1 ; commentaire Cursor daté sans lecture), 2 medium (dates de consultation sans URL ; température cloud sans source), 4 low · c513079b
+- 2026-12-19 19:11 · B4 · décision · orchestrateur : cosinus décrit en théorie −1 à 1 et l'atelier qui ramène le négatif à 0, sans changer le code ; température cloud reformulée sans fait externe · c513079b
+- 2026-12-19 19:11 · B4 · review · lancé · c513079b
+- 2026-12-19 19:20 · B4 · review · 5 Important et 3 low corrigés (cosinus, Cursor, URL arXiv, température cloud, Leitplanken partout en allemand) ; PR #213 ouverte · 22ed282c
