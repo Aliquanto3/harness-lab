@@ -179,7 +179,7 @@
 }
 
 .ae-verdict.fails {
-  background: var(--color-accent-soft);
+  background: var(--color-ok-soft);
   border-color: var(--color-state-ok);
 }
 

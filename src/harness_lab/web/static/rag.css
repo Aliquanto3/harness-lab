@@ -2444,7 +2444,10 @@ body.rag-page {
 /* D1 (K-02): an option that cannot act stays focusable (aria-disabled); its reason is written
    beside it, never only in a tooltip. */
 [data-d1][aria-disabled="true"] {
-  opacity: 0.55;
+  opacity: 1;
+  color: var(--color-ink-soft);
+  background: var(--color-surface);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
   cursor: not-allowed;
 }
 .d1-reason {

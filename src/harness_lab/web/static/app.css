@@ -202,7 +202,7 @@ body {
   max-height: calc(100vh - var(--spacing-top-bar-height) - var(--site-nav-height) - 5 * var(--spacing-gutter));
   overflow-y: auto;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   list-style: none;
   margin: 0;
@@ -476,7 +476,7 @@ body {
   align-self: flex-start;
   background: var(--color-surface-raised);
   border-bottom-left-radius: 6px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
 }
 
 /* Recette du 02/10: the answer rendered from its Markdown (markdown.js). Its own line
@@ -1409,7 +1409,7 @@ body {
 /* DESIGN.md harness-event: thick side rule, red for failure, primary for information. */
 .harness-event {
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-left: 4px solid var(--color-primary);
   border-radius: var(--rounded-md);
   padding: var(--spacing-2);
@@ -1468,7 +1468,10 @@ body {
 
 .composer button:disabled,
 .composer input:disabled {
-  opacity: 0.5;
+  opacity: 1;
+  color: var(--color-ink-soft);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  background: var(--color-surface);
 }
 
 /* ---------- orchestration rail (DESIGN.md > turn-rail, turn-step, harness-prep, event-log) ---------- */
@@ -1531,7 +1534,7 @@ body {
 .turn-group {
   margin-bottom: var(--spacing-2);
   background: var(--color-surface-raised);
-  border: var(--spacing-stroke-min) solid var(--color-line);
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
   border-radius: var(--rounded-md);
 }
 
@@ -1723,7 +1726,7 @@ body {
   display: grid;
   place-items: center;
   background: var(--color-surface-raised);
-  border: var(--spacing-stroke-min) solid var(--color-line);
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
   border-radius: var(--rounded-sm);
   font: var(--typography-label-font-weight) var(--typography-body-sm-font-size) / 1
     var(--typography-label-font-family);
@@ -2116,7 +2119,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 .brick-card {
   position: relative;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   box-shadow: 0 0 0 1px var(--color-line);
   padding: var(--spacing-3);
@@ -2450,7 +2453,10 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 
 .brick-edit:disabled,
 .drawer-actions button:disabled {
-  opacity: 0.4;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -2463,7 +2469,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   gap: var(--spacing-2);
   padding: var(--spacing-pane-padding);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-lg);
   box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
 }
@@ -2606,7 +2612,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   flex-direction: column;
   gap: var(--spacing-1);
   padding: var(--spacing-2);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-left: var(--spacing-stroke-min) solid var(--color-segment-global-memory);
   border-radius: var(--rounded-sm);
 }
@@ -2656,7 +2662,10 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .memory-entry-actions button:disabled {
-  opacity: 0.4;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -2673,7 +2682,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   gap: var(--spacing-2);
   padding: var(--spacing-pane-padding);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-lg);
   box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
 }
@@ -3125,7 +3134,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   position: relative;
   min-width: 0;
   padding: 14px 6px 6px;
-  border: var(--spacing-stroke-min) solid var(--color-line);
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   background: var(--color-surface-raised);
 }
@@ -3356,7 +3365,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   padding: var(--spacing-3);
   background: var(--color-primary-soft);
   color: var(--color-ink);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-left: 3px solid var(--color-accent);
   border-radius: var(--rounded-md);
 }
@@ -3506,7 +3515,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   max-height: min(70vh, 32em);
   overflow-y: auto;
   padding: var(--spacing-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   background: var(--color-surface-raised);
   box-shadow: 0 0 0 1px var(--color-line);
@@ -4475,7 +4484,7 @@ body > .site-nav {
 .harness-map-box {
   padding: var(--spacing-2);
   background: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
 }
 
@@ -4620,7 +4629,7 @@ body > .site-nav {
   padding: var(--spacing-2);
   background: var(--color-surface-raised);
   color: var(--color-ink);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
 }
@@ -4688,7 +4697,10 @@ body > .site-nav {
 }
 
 .compact-choice-button:disabled {
-  opacity: 0.4;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -4719,7 +4731,10 @@ body > .site-nav {
 /* D1 (K-02): an option that cannot act stays focusable (aria-disabled); its reason is written
    beside it, never only in a tooltip. */
 [data-d1][aria-disabled="true"] {
-  opacity: 0.55;
+  opacity: 1;
+  color: var(--color-ink-soft);
+  background: var(--color-surface);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
   cursor: not-allowed;
 }
 .d1-reason {
