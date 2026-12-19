@@ -412,3 +412,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 22:27 · D1 · review · passe 2 : 0 Important, 1 low accepté · 53a27152
 - 2026-12-19 22:27 · D1 · E2E · tranches 3 et 4 : 271 réussies ; llm_screen ×2 antérieurs (F4) ; compact_button repassé seul (lenteur pendant les tests de la revue) ; model_switch « Arrêter pendant la sonde » 3,4 à 3,9 s pour 3 s attendues, vert sur main fabbfbb8 → enquête lancée · 53a27152
 - 2026-12-19 22:35 · D1 · E2E · model_switch : cause non liée à D1 (charge du poste) ; 6 passages verts sur D1 (0,2 à 1,9 s), main 1,8 à 2,4 s ; seuil de 3 s fragile sous charge · 6f3dd0ee
+- 2026-12-19 22:45 · D1 · CI · verte (8/8) · 6f3dd0ee
+- 2026-12-19 22:45 · D1 · fusion · PR #219 MERGED ; reste le sélecteur de langue de site-nav.js (aria-disabled + raison), à faire après B2 · 83d94387
