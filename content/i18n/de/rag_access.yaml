@@ -56,6 +56,6 @@ texts:
     no_leak_text: "Für diese Frage ist keine HR-Passage aufgetaucht."
   limits_title_text: "Was die Karte nicht sagt"
   limits:
-    - "Der Filter lebt nur in der Karte: Weder der Chat noch die Werkstatt (Aufbauen, Vergleichen, Bewerten) filtern nach Rechten."
+    - "Der Filter lebt nur in der Karte: Weder der Chat noch die Werkstatt (Aufbauen, Läufe vergleichen, Bewerten) filtern nach Rechten."
     - "Die Umschreibung der Anfrage ist ein konstruierter Text. Das echte Leck über den Kontext eines aktiven Modells wird in einer späteren Version aufgezeichnet."
     - "GraphRAG: Eine Gemeinschaftszusammenfassung kann Dokumente verschiedener Profile mischen; ihre Passagen nachträglich zu filtern entfernt nicht, was sie schon zusammengefasst hat."

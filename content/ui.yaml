@@ -206,6 +206,17 @@ common:
     without_optimization: "« Sans optimisation » : ce que la séance aurait coûté sans le cache de prompt ni la compression."
     not_counted_title: "Ce que l'estimation ne compte pas"
     not_counted_text: "Les appels sans prix déclaré (« hors anneau »), les modèles locaux (gratuits, mais ils consomment de l'électricité), les taxes et remises, et la facture réelle du fournisseur. C'est une estimation, pas votre facture."
+  # Story B2 (2026-12-19) : descriptions des pages (meta), infobulle du lien « Modèles », nom de la barre du bas.
+  b2_ui:
+    toolbar_label: "Barre du bas : scénario, jauge, fenêtre, évaluation de l'agent, volets, modèle, réinitialisation"
+    diagnostic_title: "Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine"
+    meta:
+      index: "HarnessLab, l'Atelier Harnais : discutez avec un modèle local et ajoutez le raisonnement, la mémoire, les outils, le RAG et les garde-fous brique par brique, pour voir ce que chacune change."
+      llm: "Atelier LLM de HarnessLab : l'intérieur du modèle actif, ses tokens, ses vecteurs et sa génération token par token."
+      rag: "Atelier RAG de HarnessLab : construisez une chaîne de recherche (découpage, embedding, base vectorielle, reranking), comparez-la, attaquez-la et évaluez-la."
+      mcp: "Atelier MCP de HarnessLab : le protocole MCP pas à pas, de la poignée de main JSON-RPC à l'appel d'un outil."
+      security: "Sécurité de HarnessLab : matrice des risques, contrôles actifs, journal complet et limites du harnais."
+      diagnostic: "Modèles de HarnessLab : modèles installés, capacités, téléchargement et diagnostic de la machine."
 
 main:
   # Lot 1 of 2026-10-04 (D2): the full title, in <title> and the visually hidden h1.
@@ -537,7 +548,7 @@ main:
     output: "Sortie : {tokens} tokens{diff}"
     time: "Temps : {time}{diff}"
     no_context: "Aucun contexte rendu pour ces tours."
-    button: "Comparer"
+    button: "Comparer deux tours"
   agent_case:
     form:
       action: "En faire un cas"
@@ -640,8 +651,8 @@ main:
       empty: "Aucun cas de séance : faites « En faire un cas » sur un tour de la Vue humain."
       unreadable: "Le fichier de vos cas est illisible : vos cas ne peuvent pas être lancés. « Effacer mes cas » le vide ; les cas fournis restent jouables."
     case:
-      meta: "· {brick} · plafond {max}"
-      meta_session: "· séance · {turn} · plafond {max}"
+      meta: "· {brick} · plafond d'appels {max}"
+      meta_session: "· séance · {turn} · plafond d'appels {max}"
       window_hint: "Pour le jouer, choisissez cette fenêtre dans « Fenêtre ▾ » (le modèle se recharge), puis relancez ce cas."
       ignored: "Joué sans : {ids} (absents de cette séance)."
       run: "Lancer"
@@ -1027,7 +1038,7 @@ main:
     text: "{label}entrée {input} · sortie {output}"
     turn_label: "coût estimé "
     free_text: "Coût estimé : 0 $, offre gratuite (aucun prix déclaré)."
-    unknown_text: "Coût non compté : prix inconnu (modèle de la liste du fournisseur, hors du total et du plafond de séance)."
+    unknown_text: "Coût non compté : prix inconnu (modèle de la liste du fournisseur, hors du total et du plafond de dépense)."
   footprint:
     call_label: "Empreinte estimée : "
     unavailable: "Empreinte estimée : indisponible"
@@ -1042,7 +1053,7 @@ main:
     reset_totals: "Seul un relancement de HarnessLab remet ces totaux à zéro."
     cap_sentence: "Plafond de dépense de la séance : {total} sur {cap} ; une fois le plafond atteint, aucun appel payant ne part."
     free_sentence: "Dépense API de la séance : 0 $, offre gratuite ({calls}, aucun prix déclaré)."
-    not_counted_sentence: "Non compté : {calls} d'un modèle au prix inconnu, hors du total et du plafond de séance."
+    not_counted_sentence: "Non compté : {calls} d'un modèle au prix inconnu, hors du total et du plafond de dépense."
   log:
     kinds:
       diagnostic_check: "Vérification du diagnostic"
@@ -1350,7 +1361,7 @@ llm:
   distribution_list: "Candidats du token choisi"
 
 rag:
-  page_title: "HarnessLab — Atelier recherche documentaire"
+  page_title: "HarnessLab — Atelier RAG"
   chain: "Chaîne {label}"
   rank:
     one: "{count}er"
@@ -1983,7 +1994,7 @@ diagnostic:
     unknown: "inconnu"
     public_list: "La liste de {provider} est publique : aucune clé n'est envoyée pour la lire."
     key_reason: "« Tester » et « Choisir ce modèle… » demandent la clé de {provider} : saisissez-la dans le champ ci-dessus."
-    price_unknown: "Prix inconnu : le plafond de séance ne peut pas compter ce modèle."
+    price_unknown: "Prix inconnu : le plafond de dépense ne peut pas compter ce modèle."
     filter_note: "Les filtres autres que l'hébergement ne s'appliquent pas aux fournisseurs."
     status_key_saved: "Clé enregistrée pour {provider}."
   no_cloud: "Aucun modèle cloud déclaré (voir harness-lab.toml)."
@@ -2183,7 +2194,7 @@ security:
     hook_inactive: "inactif"
     hooks_empty: "Aucun hook pour l'instant."
     guardrail_mode_label: "Mode"
-    change_in_bricks: "Modifier dans la brique Garde-fous, page d'accueil."
+    change_in_bricks: "Modifier dans la brique Garde-fous, écran Harnais."
     network_whitelist_empty: "Aucun hôte autorisé pour l'instant : aucun modèle cloud actif."
     group_local: "Sur ce poste"
     group_github: "GitHub"

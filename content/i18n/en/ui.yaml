@@ -196,6 +196,17 @@ common:
     without_optimization: "“Without optimization”: what the session would have cost with no prompt cache and no compression."
     not_counted_title: "What the estimate does not count"
     not_counted_text: "Calls with no declared price (“outside the ring”), local models (free, but they use electricity), taxes and discounts, and the provider's real invoice. It is an estimate, not your bill."
+  # Story B2 (2026-12-19): page descriptions (meta), tooltip of the “Models” link, name of the bottom bar.
+  b2_ui:
+    toolbar_label: "Bottom bar: scenario, gauge, window, agent evaluation, panes, model, reset"
+    diagnostic_title: "Models: the installed models, their capabilities, download and the machine's diagnostic"
+    meta:
+      index: "HarnessLab, the Harness workshop: chat with a local model and add reasoning, memory, tools, RAG and guardrails brick by brick, to see what each one changes."
+      llm: "HarnessLab's LLM workshop: inside the active model, its tokens, its vectors and its token-by-token generation."
+      rag: "HarnessLab's RAG workshop: build a search chain (chunking, embedding, vector database, reranking), compare it, attack it and evaluate it."
+      mcp: "HarnessLab's MCP workshop: the MCP protocol step by step, from the JSON-RPC handshake to a tool call."
+      security: "HarnessLab security: risk matrix, active controls, full journal and the harness's limits."
+      diagnostic: "HarnessLab models: installed models, capabilities, download and the machine's diagnostic."
 
 main:
   page_title: "HarnessLab — Harness workshop"
@@ -525,7 +536,7 @@ main:
     output: "Output: {tokens} tokens{diff}"
     time: "Time: {time}{diff}"
     no_context: "No context rendered for these turns."
-    button: "Compare"
+    button: "Compare two turns"
   agent_case:
     form:
       action: "Make it a case"
@@ -628,8 +639,8 @@ main:
       empty: "No session case yet: use “Make it a case” on a turn of the Human view."
       unreadable: "The file with your cases is unreadable: your cases cannot be run. “Clear my cases” empties it; the provided cases can still be run."
     case:
-      meta: "· {brick} · limit {max}"
-      meta_session: "· session · {turn} · limit {max}"
+      meta: "· {brick} · call limit {max}"
+      meta_session: "· session · {turn} · call limit {max}"
       window_hint: "To run it, pick this window in “Window ▾” (the model reloads), then run this case again."
       ignored: "Run without: {ids} (missing from this session)."
       run: "Run"
@@ -1015,7 +1026,7 @@ main:
     text: "{label}input {input} · output {output}"
     turn_label: "estimated cost "
     free_text: "Estimated cost: $0, free offer (no declared price)."
-    unknown_text: "Cost not counted: unknown price (a model of the provider's list, outside the total and the session cap)."
+    unknown_text: "Cost not counted: unknown price (a model of the provider's list, outside the total and the spending cap)."
   footprint:
     call_label: "Estimated footprint: "
     unavailable: "Estimated footprint: unavailable"
@@ -1030,7 +1041,7 @@ main:
     reset_totals: "Only restarting HarnessLab resets these totals to zero."
     cap_sentence: "Session spending cap: {total} of {cap}; once the cap is reached, no paid call is sent."
     free_sentence: "Session API spend: $0, free offer ({calls}, no declared price)."
-    not_counted_sentence: "Not counted: {calls} of a model with an unknown price, outside the total and the session cap."
+    not_counted_sentence: "Not counted: {calls} of a model with an unknown price, outside the total and the spending cap."
   log:
     kinds:
       diagnostic_check: "Diagnostics check"
@@ -1337,7 +1348,7 @@ llm:
   distribution_list: "Candidates of the chosen token"
 
 rag:
-  page_title: "HarnessLab — Document search workshop"
+  page_title: "HarnessLab — RAG workshop"
   chain: "Pipeline {label}"
   rank:
     one: "No. {count}"
@@ -1963,7 +1974,7 @@ diagnostic:
     unknown: "unknown"
     public_list: "{provider}'s list is public: no key is sent to read it."
     key_reason: "\"Test\" and \"Choose this model…\" need {provider}'s key: type it in the field above."
-    price_unknown: "Price unknown: the session's spending cap cannot count this model."
+    price_unknown: "Price unknown: the spending cap cannot count this model."
     filter_note: "Filters other than hosting do not apply to providers."
     status_key_saved: "Key saved for {provider}."
   no_cloud: "No cloud model declared (see harness-lab.toml)."
@@ -2160,7 +2171,7 @@ security:
     hook_inactive: "inactive"
     hooks_empty: "No hook yet."
     guardrail_mode_label: "Mode"
-    change_in_bricks: "Change it in the Guardrails brick, home page."
+    change_in_bricks: "Change it in the Guardrails brick, Harness screen."
     network_whitelist_empty: "No allowed host yet: no cloud model is active."
     group_local: "On this machine"
     group_github: "GitHub"

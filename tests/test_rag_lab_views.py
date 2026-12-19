@@ -52,7 +52,9 @@ def test_the_page_is_the_document_search_workshop_with_five_tabs():
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
     for tab in ("build", "compare", "evaluate", "attack", "sheets"):
         assert f'data-tab="{tab}"' in html and f'id="rag-panel-{tab}"' in html
-    assert "Atelier recherche documentaire" in html and "Atelier RAG" not in html.split("<main")[1]
+    assert (
+        "Atelier recherche documentaire" not in html and "Atelier RAG :" in html.split("<main")[1]
+    )
     # The common bar gains no tab; the lot 5 selectors stay (the A/B ids stay gone).
     assert html.count('class="site-nav-brand"') == 1 and 'id="rag-run"' in html
     assert 'id="rag-compare"' not in html and 'id="rag-comparison"' not in html

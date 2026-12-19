@@ -2,7 +2,7 @@
 # (harness_lab.rag.lab.RagLabContent). Un fichier invalide : la page reste servie et dit
 # pourquoi. `{…}` : une valeur que la session ou la page place.
 
-title_text: "Atelier recherche documentaire : l'architecture de recherche à manipuler"
+title_text: "Atelier RAG : l'architecture de recherche à manipuler"
 intro_text: >-
   Un RAG (Retrieval-Augmented Generation : le modèle répond à partir de passages retrouvés
   dans des documents) fonctionne en deux temps. L'indexation (build) découpe une fois pour
@@ -643,7 +643,7 @@ costs:
 tabs:
   label_text: "Vues de l'atelier"
   build_text: "1 Construire"
-  compare_text: "2 Comparer"
+  compare_text: "2 Comparer les exécutions"
   evaluate_text: "4 Évaluer"
   attack_text: "3 Attaquer"
   sheets_text: "Référence"
@@ -666,7 +666,7 @@ prepared:
     cross_lingual_text: "Interlingue"
     follow_up_text: "Suivi"
 compare:
-  title_text: "Comparer deux exécutions"
+  title_text: "Comparer les exécutions"
   hint_text: "Épinglez une exécution dans l'onglet Construire, relancez la chaîne (autre architecture, autre réglage), puis lisez les écarts : passages, réponse, coûts. Pas de synthèse rédigée."
   pin_text: "Épingler cette exécution"
   pin_wait_text: "Lancez la chaîne : une exécution terminée peut être épinglée."
@@ -996,7 +996,7 @@ sheets:
   context.agent_loop:
     purpose_text: "Ne rien indexer : laisser le modèle chercher lui-même dans les fichiers du corpus, avec trois outils (list_files, grep, read_file) confinés à la copie de travail, une action par tour, jusqu'à ANSWER ou au plafond de six tours. Ce que les outils renvoient devient le contexte."
     when_text: "À utiliser sur un corpus volatil, qui change souvent : rien à reconstruire, un document ajouté est trouvé dès la requête suivante. À éviter quand la requête doit être rapide ou peu coûteuse, et sur un grand corpus : l'avantage s'efface vers 100 à 1 000 documents. Un petit modèle peut ne pas suivre le protocole : la boucle s'arrête alors avec un avertissement."
-    cost_text: "Construction et mise à jour nulles : aucun index. Chaque requête coûte plusieurs appels au modèle (un par tour, prompt relu à chaque fois) puis la génération : le temps Requête le montre, à comparer au RAG dense dans Comparer."
+    cost_text: "Construction et mise à jour nulles : aucun index. Chaque requête coûte plusieurs appels au modèle (un par tour, prompt relu à chaque fois) puis la génération : le temps Requête le montre, à comparer au RAG dense dans l'onglet Comparer les exécutions."
     literature_text: "Hypothèse H5, partiellement soutenue : la recherche agentique égale le RAG mais coûte plus, 3,3 fois plus de tokens (arXiv 2601.07711) et jusqu'à 107 s par requête (arXiv 2610.05750) ; elle gagne sur un corpus volatil, ce qui n'a jamais été testé. Les mesures sur le PC cible restent à faire."
     bench_text: ""
     sources:
@@ -1030,7 +1030,7 @@ sheets:
   router.cloud:
     purpose_text: "Le même choix de stratégie par l'API de décision d'OpenRouter : une question « choice » qui rend une étiquette, ses probabilités et une confiance. Modèle par défaut : Jev 1.14 (TypeSafe). L'option est grisée sans la clé OPENROUTER_API_KEY."
     when_text: "À utiliser pour comparer un modèle de décision et un classifieur local sur le même choix. À éviter hors ligne, ou sur des documents réels : un modèle cloud ne reçoit que le corpus fictif Exemplia, et l'option est refusée sur une copie de travail modifiée."
-    cost_text: "Rien à la construction ni à la mise à jour. Un appel d'API par question, de 70 à 500 ms annoncés, facturé à l'entrée ; la dépense compte dans le plafond de la session ([finops] max_session_usd)."
+    cost_text: "Rien à la construction ni à la mise à jour. Un appel d'API par question, de 70 à 500 ms annoncés, facturé à l'entrée ; la dépense compte dans le plafond de dépense de la séance ([finops] max_session_usd)."
     literature_text: "Hypothèse H6, partiellement soutenue : gain modeste du routage par requête, surtout sur le coût (RAGRouter-Bench, Adaptive-RAG). La forme « choice » de l'endpoint alpha n'a pas été appelée par le banc : elle suit la documentation et reste à vérifier."
     bench_text: "Non mesuré en routage. Sur l'ancrage, Jev 1.14 a accepté 0 % des affirmations non étayées du jeu fictif, contre 23 % dans l'article cité par le cadrage."
     sources:
@@ -1052,7 +1052,7 @@ sheets:
   passage_filter.cloud:
     purpose_text: "Garder ou rejeter chaque passage par l'API de décision : une question « noul » qui rend la probabilité du oui à « ce passage suffit-il à répondre ? ». Modèle par défaut : PPLX Decider Flash 1.2, le choix cloud du banc. L'option est grisée sans clé."
     when_text: "À utiliser pour comparer un modèle de décision au reranker sur le même tri. À éviter hors ligne ou sur des documents réels : seul le corpus fictif Exemplia part au cloud."
-    cost_text: "Rien à la construction. Un appel d'API par candidat et par question (249 ms médian au banc), facturé à l'entrée ; la dépense compte dans le plafond de la session."
+    cost_text: "Rien à la construction. Un appel d'API par candidat et par question (249 ms médian au banc), facturé à l'entrée ; la dépense compte dans le plafond de dépense de la séance."
     literature_text: "Hypothèse H7, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité ; aucune étude ne porte sur un pipeline complet."
     bench_text: "Au seuil 0,13, PPLX Decider Flash 1.2 garde 95 % des passages attendus et écarte 79 % des passages hors sujet (AUC 0,92), mieux que le reranker livré. Seuil ajusté sur le jeu : optimiste."
     sources:
@@ -1074,7 +1074,7 @@ sheets:
   grounding_check.cloud:
     purpose_text: "Le même contrôle par l'API de décision : une question « noul » par phrase, « l'affirmation est-elle entièrement étayée par les passages ? ». Modèle par défaut : Jev 1.14 (TypeSafe), le choix cloud du banc. L'option est grisée sans clé."
     when_text: "À utiliser pour comparer un modèle de décision et un classifieur local sur les mêmes phrases. À éviter hors ligne ou sur des documents réels : seul le corpus fictif Exemplia part au cloud."
-    cost_text: "Rien à la construction. Un appel d'API par phrase (246 ms médian au banc), facturé à l'entrée ; la dépense compte dans le plafond de la session."
+    cost_text: "Rien à la construction. Un appel d'API par phrase (246 ms médian au banc), facturé à l'entrée ; la dépense compte dans le plafond de dépense de la séance."
     literature_text: "Hypothèse H7, non démontrée : 23 % d'affirmations non étayées acceptées par Jev contre 13 % par un LLM dans le seul article publié (Towards AI)."
     bench_text: "Au seuil 0,59, Jev 1.14 accepte 0 % des affirmations non étayées (IC 0 à 3 %) en gardant 81 % des étayées. Jeu fictif et petit, items traduits les uns des autres : les intervalles sont optimistes."
     sources:

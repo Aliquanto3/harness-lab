@@ -130,11 +130,11 @@ def test_the_main_screen_bar_is_under_the_panes(monkeypatch, tmp_path):
     client = _client(_build(monkeypatch, tmp_path))
     index = client.get("/").text
     bar = index[
-        index.index('<header class="top-bar">') : index.index(
-            "</header>", index.index('<header class="top-bar">')
+        index.index('<header class="top-bar"') : index.index(
+            "</header>", index.index('<header class="top-bar"')
         )
     ]
-    assert index.index("</main>") < index.index('<header class="top-bar">')
+    assert index.index("</main>") < index.index('<header class="top-bar"')
     assert 'id="reset-button"' in bar and 'id="scenario-picker"' in bar
     assert 'id="display-menu"' not in bar and "screen-link" not in bar
     for path in SITE_PAGES:

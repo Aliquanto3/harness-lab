@@ -58,7 +58,7 @@ scenarios:
       Only the Reasoning brick is on, over the bare LLM: the model first writes its
       reasoning, then its answer. Send the prompt and unfold the reasoning, in the Human
       view or in LLM context; the gauge shows the output reserve raised to 1,536 tokens.
-      Then turn the brick off, replay the prompt and open “Compare”: fewer output tokens
+      Then turn the brick off, replay the prompt and open “Compare two turns”: fewer output tokens
       and a shorter turn, but an answer that is often less reliable. If the model cannot
       reason, the brick's card gives the reason. A small local model thinks up to the end
       of its budget even for a simple message such as “Hello”: the harness then cuts the
@@ -149,7 +149,7 @@ scenarios:
       is added: the corpus describes Exemplia, an imaginary organisation. First turn the
       RAG brick off and send the first prompt: the model does not know Exemplia, so it
       makes things up or admits it does not know. Turn the brick back on, replay the prompt
-      and open “Compare”: the RAG excerpts are in your message, and the answer relies on
+      and open “Compare two turns”: the RAG excerpts are in your message, and the answer relies on
       the right document.
       Unfold the “RAG search” step in Orchestration (query, excerpts, scores) and look at
       the index file in the diagram. First installation: if the card offers “Download”,
@@ -173,7 +173,7 @@ scenarios:
       model scores them against the question, then only the top {keep} enter your message.
       Send the first prompt and unfold the “Reranking” step in Orchestration: the order
       before and after, the excerpts kept and discarded, and the two scores. Untick
-      “Reranking”, replay and open “Compare”: which excerpts changed? First use: if the
+      “Reranking”, replay and open “Compare two turns”: which excerpts changed? First use: if the
       card offers “Download the reranking model”, click it first.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     rag_rerank: true
@@ -187,7 +187,7 @@ scenarios:
     description_text: >-
       The same bricks as the RAG scenario, with the “Document search” tool (search_documents)
       to tick on the Tools card. First send the first prompt with the RAG brick on and the tool
-      unticked: the harness injects excerpts into your message. Open “Compare” and look at the
+      unticked: the harness injects excerpts into your message. Open “Compare two turns” and look at the
       context. Then click “Clear the conversation”, turn the RAG brick off, tick “Document search”
       and send the second prompt, which asks the same question and names the tool (a small
       model does not make the link on its own): the model searches for words
@@ -269,9 +269,9 @@ scenarios:
 
   caveman:
     title_text: Caveman
-    todo_text: "Send the two prompts, then open “Compare”."
+    todo_text: "Send the two prompts, then open “Compare two turns”."
     description_text: >-
-      Send the first prompt, then the second, which makes the model load the Caveman skill, and open “Compare”: same question, far fewer output tokens.
+      Send the first prompt, then the second, which makes the model load the Caveman skill, and open “Compare two turns”: same question, far fewer output tokens.
     bricks: [short_memory, system_prompt, skills]
     prompts:
       - Explain in a few sentences what an agent harness is.
@@ -333,7 +333,7 @@ scenarios:
       Compression brick is added: Headroom shortens large
       tool results before the model call. First turn compression off and send the first
       prompt: the model calls read_file and the backup log enters the context in full. If it does not read the log, click “Replay the last prompt”, with compression still off. Turn it back on,
-      replay the prompt and open “Compare”. Unfold the “Compression (Headroom)” step in
+      replay the prompt and open “Compare two turns”. Unfold the “Compression (Headroom)” step in
       Orchestration: tokens before and after, original text and short version, where the
       error was kept. In LLM context, the tool result is marked “compressed” and the header
       gives the total without compression. Headroom only reduces redundancy: a text without
@@ -587,7 +587,7 @@ scenarios:
     title_text: Run the suite and replay without changing anything
     todo_text: "Open “Evaluate the agent”, click “Run the suite”, then replay without changing anything."
     description_text: >-
-      In “Evaluate the agent” (top bar), the “Provided suite” holds eight cases for six bricks
+      In “Evaluate the agent” (bottom bar), the “Provided suite” holds eight cases for six bricks
       (two for the tools, two for the hooks), and “My cases” keeps yours. Click “Run the suite”
       (on the first run, the page warns that the conversation will be cleared, then “Run”). The
       cases go one after the other on the current model, without reloading it: the Human view

@@ -1,7 +1,7 @@
 # English translation of content/rag_lab.yaml (languages 4/5, AD-19): same keys, same
 # stage, option and param ids, same placeholders. Validated by harness_lab.rag.lab.RagLabContent.
 
-title_text: "Document search workshop: the search architecture to handle"
+title_text: "RAG workshop: the search architecture to handle"
 intro_text: >-
   A RAG (Retrieval-Augmented Generation: the model answers from passages found in
   documents) works in two phases. Indexing (build) splits the corpus, the set of documents to
@@ -634,7 +634,7 @@ costs:
 tabs:
   label_text: "Workshop views"
   build_text: "1 Build"
-  compare_text: "2 Compare"
+  compare_text: "2 Compare runs"
   evaluate_text: "4 Evaluate"
   attack_text: "3 Attack"
   sheets_text: "Reference"
@@ -657,7 +657,7 @@ prepared:
     cross_lingual_text: "Cross-lingual"
     follow_up_text: "Follow-up"
 compare:
-  title_text: "Compare two runs"
+  title_text: "Compare runs"
   hint_text: "Pin a run in the Build tab, run the chain again (another architecture, another setting), then read the differences: passages, answer, costs. No written summary."
   pin_text: "Pin this run"
   pin_wait_text: "Run the chain: a finished run can be pinned."
@@ -986,7 +986,7 @@ sheets:
   context.agent_loop:
     purpose_text: "Index nothing: let the model search the corpus files by itself, with three tools (list_files, grep, read_file) confined to the work copy, one action per round, until ANSWER or the limit of six rounds. What the tools return becomes the context."
     when_text: "To use on a volatile corpus that changes often: nothing to rebuild, an added document is found from the next query. To avoid when the query must be fast or cheap, and on a large corpus: the advantage fades towards 100 to 1,000 documents. A small model may not follow the protocol: the loop then stops with a warning."
-    cost_text: "No build and no update: no index. Each query costs several model calls (one per round, the prompt read again each time) then the generation: the Query time shows it, to compare with dense RAG in Compare."
+    cost_text: "No build and no update: no index. Each query costs several model calls (one per round, the prompt read again each time) then the generation: the Query time shows it, to compare with dense RAG in the Compare runs tab."
     literature_text: "Hypothesis H5, partly supported: agentic search matches RAG but costs more, 3.3 times more tokens (arXiv 2601.07711) and up to 107 s per query (arXiv 2610.05750); it wins on a volatile corpus, which was never tested. The measures on the target PC remain to be made."
     bench_text: ""
     sources:
@@ -1020,7 +1020,7 @@ sheets:
   router.cloud:
     purpose_text: "The same choice of strategy by OpenRouter's decision API: a “choice” question that returns a label, its probabilities and a confidence. Default model: Jev 1.14 (TypeSafe). The option is greyed out without the OPENROUTER_API_KEY key."
     when_text: "Use it to compare a decision model and a local classifier on the same choice. Avoid it offline, or on real documents: a cloud model only receives the fictitious Exemplia corpus, and the option is refused on a modified work copy."
-    cost_text: "Nothing at build or update time. One API call per question, 70 to 500 ms announced, billed on input; the spend counts within the session's cap ([finops] max_session_usd)."
+    cost_text: "Nothing at build or update time. One API call per question, 70 to 500 ms announced, billed on input; the spend counts within the session's spending cap ([finops] max_session_usd)."
     literature_text: "Hypothesis H6, partly supported: a modest gain from per-query routing, mostly on cost (RAGRouter-Bench, Adaptive-RAG). The “choice” shape of the alpha endpoint was not called by the bench: it follows the documentation and remains to be checked."
     bench_text: "Not measured for routing. On grounding, Jev 1.14 accepted 0 % of the unsupported claims of the fictitious set, against 23 % in the article the framing cites."
     sources:
@@ -1042,7 +1042,7 @@ sheets:
   passage_filter.cloud:
     purpose_text: "Keep or reject each passage by the decision API: a “noul” question that returns the probability of yes to “is this passage enough to answer?”. Default model: PPLX Decider Flash 1.2, the bench's cloud choice. The option is greyed out without a key."
     when_text: "Use it to compare a decision model with the reranker on the same sorting. Avoid it offline or on real documents: only the fictitious Exemplia corpus goes to the cloud."
-    cost_text: "Nothing at build time. One API call per candidate and per question (249 ms median at the bench), billed on input; the spend counts within the session's cap."
+    cost_text: "Nothing at build time. One API call per candidate and per question (249 ms median at the bench), billed on input; the spend counts within the session's spending cap."
     literature_text: "Hypothesis H7, not shown: a decision model would replace the intermediate LLM judges without loss of quality; no study covers a whole pipeline."
     bench_text: "At the 0.13 threshold, PPLX Decider Flash 1.2 keeps 95 % of the expected passages and drops 79 % of the off-topic ones (AUC 0.92), better than the shipped reranker. Threshold fitted on the set: optimistic."
     sources:
@@ -1064,7 +1064,7 @@ sheets:
   grounding_check.cloud:
     purpose_text: "The same check by the decision API: one “noul” question per sentence, “is the claim fully supported by the passages?”. Default model: Jev 1.14 (TypeSafe), the bench's cloud choice. The option is greyed out without a key."
     when_text: "Use it to compare a decision model and a local classifier on the same sentences. Avoid it offline or on real documents: only the fictitious Exemplia corpus goes to the cloud."
-    cost_text: "Nothing at build time. One API call per sentence (246 ms median at the bench), billed on input; the spend counts within the session's cap."
+    cost_text: "Nothing at build time. One API call per sentence (246 ms median at the bench), billed on input; the spend counts within the session's spending cap."
     literature_text: "Hypothesis H7, not shown: 23 % of unsupported claims accepted by Jev against 13 % by an LLM in the only published article (Towards AI)."
     bench_text: "At the 0.59 threshold, Jev 1.14 accepts 0 % of the unsupported claims (CI 0 to 3 %) while keeping 81 % of the supported ones. A small fictitious set, items translated from one another: the intervals are optimistic."
     sources:

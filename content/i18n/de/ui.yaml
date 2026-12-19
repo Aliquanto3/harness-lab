@@ -196,6 +196,17 @@ common:
     without_optimization: "„Ohne Optimierung“: was die Sitzung ohne Prompt-Cache und ohne Komprimierung gekostet hätte."
     not_counted_title: "Was die Schätzung nicht zählt"
     not_counted_text: "Aufrufe ohne angegebenen Preis („außerhalb des Rings“), lokale Modelle (kostenlos, verbrauchen aber Strom), Steuern und Rabatte sowie die echte Rechnung des Anbieters. Es ist eine Schätzung, nicht Ihre Rechnung."
+  # Story B2 (2026-12-19): Seitenbeschreibungen (meta), Tooltip des Links „Modelle“, Name der unteren Leiste.
+  b2_ui:
+    toolbar_label: "Untere Leiste: Szenario, Füllstandsanzeige, Fenster, Agentenbewertung, Bereiche, Modell, Zurücksetzen"
+    diagnostic_title: "Modelle: die installierten Modelle, ihre Fähigkeiten, der Download und die Diagnose des Rechners"
+    meta:
+      index: "HarnessLab, die Harness-Werkstatt: Chatten Sie mit einem lokalen Modell und fügen Sie Baustein für Baustein Denken, Gedächtnis, Tools, RAG und Leitplanken hinzu, um zu sehen, was jeder ändert."
+      llm: "Die LLM-Werkstatt von HarnessLab: das Innere des aktiven Modells, seine Tokens, seine Vektoren und die Generierung Token für Token."
+      rag: "Die RAG-Werkstatt von HarnessLab: Bauen Sie eine Suchkette (Zerlegung, Embedding, Vektordatenbank, Reranking), vergleichen, attackieren und bewerten Sie sie."
+      mcp: "Die MCP-Werkstatt von HarnessLab: das MCP-Protokoll Schritt für Schritt, vom JSON-RPC-Handshake bis zum Tool-Aufruf."
+      security: "Sicherheit in HarnessLab: Risikomatrix, aktive Kontrollen, vollständiges Journal und Grenzen des Harness."
+      diagnostic: "Modelle in HarnessLab: installierte Modelle, Fähigkeiten, Download und Diagnose des Rechners."
 
 main:
   page_title: "HarnessLab — Harness-Werkstatt"
@@ -525,7 +536,7 @@ main:
     output: "Ausgabe: {tokens} Tokens{diff}"
     time: "Zeit: {time}{diff}"
     no_context: "Für diese Runden wurde kein Kontext gerendert."
-    button: "Vergleichen"
+    button: "Zwei Runden vergleichen"
   agent_case:
     form:
       action: "Als Fall speichern"
@@ -628,8 +639,8 @@ main:
       empty: "Noch kein Sitzungsfall: Nutzen Sie „Als Fall speichern“ bei einem Turn der Ansicht Mensch."
       unreadable: "Die Datei mit Ihren Fällen ist nicht lesbar: Ihre Fälle können nicht gestartet werden. „Meine Fälle löschen“ leert sie; die mitgelieferten Fälle bleiben spielbar."
     case:
-      meta: "· {brick} · Obergrenze {max}"
-      meta_session: "· Sitzung · {turn} · Obergrenze {max}"
+      meta: "· {brick} · Aufrufobergrenze {max}"
+      meta_session: "· Sitzung · {turn} · Aufrufobergrenze {max}"
       window_hint: "Um ihn zu spielen, wählen Sie dieses Fenster unter „Fenster ▾“ (das Modell wird neu geladen) und starten Sie den Fall erneut."
       ignored: "Ohne gespielt: {ids} (in dieser Sitzung nicht vorhanden)."
       run: "Starten"
@@ -1337,7 +1348,7 @@ llm:
   distribution_list: "Kandidaten des gewählten Tokens"
 
 rag:
-  page_title: "HarnessLab — Werkstatt Dokumentensuche"
+  page_title: "HarnessLab — RAG-Werkstatt"
   chain: "Kette {label}"
   rank:
     one: "Nr. {count}"
@@ -2160,7 +2171,7 @@ security:
     hook_inactive: "inaktiv"
     hooks_empty: "Noch kein Hook."
     guardrail_mode_label: "Modus"
-    change_in_bricks: "In der Kachel „Leitplanken“ ändern, Startseite."
+    change_in_bricks: "In der Kachel „Leitplanken“ ändern, Bildschirm Harness."
     network_whitelist_empty: "Noch kein zugelassener Host: kein Cloud-Modell aktiv."
     group_local: "Auf diesem Rechner"
     group_github: "GitHub"

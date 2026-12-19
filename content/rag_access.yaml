@@ -56,6 +56,6 @@ texts:
     no_leak_text: "Aucun passage RH n'est remonté pour cette question."
   limits_title_text: "Ce que la carte ne dit pas"
   limits:
-    - "Le filtre vit dans la carte seulement : ni le chat ni l'atelier (Construire, Comparer, Évaluer) ne filtrent par droits."
+    - "Le filtre vit dans la carte seulement : ni le chat ni l'atelier (Construire, Comparer les exécutions, Évaluer) ne filtrent par droits."
     - "La réécriture de requête est un texte construit. La fuite réelle par le contexte d'un modèle actif sera enregistrée dans une version ultérieure."
     - "GraphRAG : un résumé de communauté peut mêler des documents de profils différents ; filtrer ses passages après coup ne suffit pas à retirer ce qu'il a déjà résumé."

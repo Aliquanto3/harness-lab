@@ -521,13 +521,13 @@ distribution:
     candidats gardés seulement : une approximation, fidèle tant que ce reste est petit.
 
 compare:
-  title_text: "Comparer deux réglages"
+  title_text: "Comparer les réglages"
   intro_text: >-
     Le même prompt, généré deux fois : A avec les réglages de l'étape 3, B avec ceux
     ci-dessous. Un seul modèle tourne sur le processeur : B commence quand A a fini.
     « Arrêter » arrête les deux.
   b_settings_text: "Réglages B"
-  button_text: "Comparer"
+  button_text: "Comparer les réglages"
   running_text: "Comparaison en cours : A, puis B…"
   lane_a_text: "A"
   lane_b_text: "B"

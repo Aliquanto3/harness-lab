@@ -499,12 +499,12 @@ distribution:
     the candidates kept only: an approximation, faithful as long as this rest is small.
 
 compare:
-  title_text: "Compare two settings"
+  title_text: "Compare settings"
   intro_text: >-
     The same prompt, generated twice: A with the settings of stage 3, B with those below.
     A single model runs on the processor: B starts once A has finished. “Stop” stops both.
   b_settings_text: "Settings B"
-  button_text: "Compare"
+  button_text: "Compare settings"
   running_text: "Comparison in progress: A, then B…"
   lane_a_text: "A"
   lane_b_text: "B"

@@ -644,7 +644,7 @@ def test_a_way_back_that_fails_leaves_no_model_and_says_so(fake):
     back = events["harness_error"][-1]
     assert back["effect_text"] == (
         f"Le retour à A a échoué : aucun modèle n'est actif ({OLLAMA_NAME} est déchargé). "
-        "Choisissez un modèle dans la barre haute."
+        "Choisissez un modèle dans la barre du bas."
     )
     assert session.active_model() is None and session.state == "idle"
     assert fake.posts("/api/generate")[-1] == {"model": OLLAMA_NAME, "keep_alive": 0}

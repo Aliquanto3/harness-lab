@@ -60,7 +60,7 @@ scenarios:
       zuerst seinen Denkprozess, dann seine Antwort. Senden Sie den Prompt und klappen Sie
       den Denkprozess auf, in der Nutzeransicht oder im LLM-Kontext; die Füllstandsanzeige
       zeigt die auf 1.536 Tokens erhöhte Ausgabereserve. Schalten Sie dann den Baustein aus,
-      wiederholen Sie den Prompt und öffnen Sie „Vergleichen“: weniger Ausgabe-Tokens und
+      wiederholen Sie den Prompt und öffnen Sie „Zwei Runden vergleichen“: weniger Ausgabe-Tokens und
       eine kürzere Runde, aber eine oft weniger sichere Antwort. Beherrscht das Modell
       keinen Denkprozess, nennt die Karte des Bausteins den Grund. Ein kleines lokales
       Modell denkt selbst bei einer einfachen Nachricht wie „Hallo“ bis zum Ende seines
@@ -156,7 +156,7 @@ scenarios:
       Baustein RAG kommt hinzu: Der Korpus beschreibt Exemplia, eine erfundene Organisation.
       Schalten Sie zuerst den Baustein RAG aus und senden Sie den ersten Prompt: Das Modell
       kennt Exemplia nicht, es erfindet oder gibt zu, es nicht zu wissen. Schalten Sie den
-      Baustein wieder ein, wiederholen Sie den Prompt und öffnen Sie „Vergleichen“: Die
+      Baustein wieder ein, wiederholen Sie den Prompt und öffnen Sie „Zwei Runden vergleichen“: Die
       RAG-Auszüge stehen in Ihrer Nachricht, und die Antwort stützt sich auf das richtige
       Dokument.
       Klappen Sie den Schritt „RAG-Suche“ im Bereich Orchestrierung auf (Suchanfrage, Auszüge,
@@ -182,7 +182,7 @@ scenarios:
       in Ihre Nachricht. Senden Sie den ersten Prompt und klappen Sie den Schritt
       „Reranking“ im Bereich Orchestrierung auf: die Reihenfolge vorher und nachher, die behaltenen
       und verworfenen Auszüge und die beiden Scores. Wählen Sie „Reranking“ ab, wiederholen
-      Sie und öffnen Sie „Vergleichen“: Welche Auszüge haben sich geändert? Erste Nutzung:
+      Sie und öffnen Sie „Zwei Runden vergleichen“: Welche Auszüge haben sich geändert? Erste Nutzung:
       Bietet die Karte „Reranking-Modell herunterladen“ an, klicken Sie zuerst darauf.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     rag_rerank: true
@@ -197,7 +197,7 @@ scenarios:
       Dieselben Bausteine wie im Szenario RAG, mit dem Werkzeug „Dokumentensuche“
       (search_documents), das Sie auf der Karte Werkzeuge ankreuzen. Senden Sie zuerst den
       ersten Prompt, mit eingeschaltetem Baustein RAG und abgewähltem Werkzeug: Der Harness
-      speist Auszüge in Ihre Nachricht ein. Öffnen Sie „Vergleichen“ und sehen Sie sich den
+      speist Auszüge in Ihre Nachricht ein. Öffnen Sie „Zwei Runden vergleichen“ und sehen Sie sich den
       Kontext an. Klicken Sie dann auf „Unterhaltung leeren“, schalten Sie den Baustein RAG
       aus, kreuzen Sie „Dokumentensuche“ an und senden Sie den zweiten Prompt, der dieselbe
       Frage stellt und das Werkzeug nennt (ein kleines Modell stellt die Verbindung nicht
@@ -286,9 +286,9 @@ scenarios:
 
   caveman:
     title_text: Caveman
-    todo_text: "Senden Sie die zwei Prompts und öffnen Sie dann „Vergleichen“."
+    todo_text: "Senden Sie die zwei Prompts und öffnen Sie dann „Zwei Runden vergleichen“."
     description_text: >-
-      Senden Sie den ersten Prompt, dann den zweiten, mit dem das Modell den Skill Caveman lädt, und öffnen Sie „Vergleichen“: dieselbe Frage, deutlich weniger Ausgabe-Tokens.
+      Senden Sie den ersten Prompt, dann den zweiten, mit dem das Modell den Skill Caveman lädt, und öffnen Sie „Zwei Runden vergleichen“: dieselbe Frage, deutlich weniger Ausgabe-Tokens.
     bricks: [short_memory, system_prompt, skills]
     prompts:
       - Erkläre in ein paar Sätzen, was ein Agent-Harness ist.
@@ -353,7 +353,7 @@ scenarios:
       Tool-Ergebnisse vor dem Modellaufruf. Schalten Sie zuerst die Kompression aus und
       senden Sie den ersten Prompt: Das Modell ruft read_file auf, und das
       Sicherungsprotokoll kommt vollständig in den Kontext. Liest es das Protokoll nicht, klicken Sie auf „Letzten Prompt wiederholen“, die Kompression weiterhin ausgeschaltet. Schalten Sie sie wieder ein, wiederholen Sie den
-      Prompt und öffnen Sie „Vergleichen“. Klappen Sie den Schritt „Komprimierung des
+      Prompt und öffnen Sie „Zwei Runden vergleichen“. Klappen Sie den Schritt „Komprimierung des
       Kontexts“ im Bereich Orchestrierung auf: Tokens vorher und nachher, Originaltext und
       Kurzfassung, wo der Fehler geblieben ist. Im LLM-Kontext ist das Tool-Ergebnis mit
       „komprimiert“ markiert, und die Kopfzeile nennt die Summe ohne Komprimierung. Headroom
@@ -626,7 +626,7 @@ scenarios:
     title_text: Die Suite starten und ohne Änderung wiederholen
     todo_text: "Öffnen Sie „Agent bewerten“, klicken Sie „Suite starten“ und spielen Sie dann ohne Änderung neu ab."
     description_text: >-
-      In „Agent bewerten“ (obere Leiste) enthält die „Mitgelieferte Suite“ acht Fälle für sechs
+      In „Agent bewerten“ (untere Leiste) enthält die „Mitgelieferte Suite“ acht Fälle für sechs
       Bausteine (zwei für die Tools, zwei für die Hooks), und „Meine Fälle“ hält Ihren. Klicken
       Sie auf „Suite starten“ (beim ersten Start warnt die Seite, dass die Unterhaltung geleert
       wird, dann „Starten“). Die Fälle laufen nacheinander auf dem aktuellen Modell, ohne es neu
