@@ -83,14 +83,14 @@ development_status:
   epic-a: in-progress  # savoir quoi faire
   a1-consigne-visible-au-changement-de-scenario: review
   a2-accueil-du-harnais-integre-a-la-page: backlog
-  a3-accueil-de-la-page-modeles: review
+  a3-accueil-de-la-page-modeles: done
   a4-ponts-entre-le-programme-et-les-ateliers: backlog
   a5-chemin-conseille-dans-l-atelier-rag: done
 
-  epic-b: backlog  # des textes justes, sans jargon interne
+  epic-b: in-progress  # des textes justes, sans jargon interne
   b1-plus-de-notes-internes-dans-les-textes-visibles: backlog
   b2-emplacements-justes-et-un-seul-nom-par-objet: backlog
-  b3-limites-de-securite-justes: backlog
+  b3-limites-de-securite-justes: in-progress
   b4-justesse-technique-des-textes: backlog
   b5-depense-et-installation-en-mots-simples: backlog
   b6-documentation-et-captures-de-reference-a-jour: backlog
