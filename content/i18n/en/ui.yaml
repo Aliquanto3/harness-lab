@@ -378,6 +378,7 @@ main:
     no_answer: "HarnessLab does not answer: the scenario was not started."
     prompts_label: "Suggested prompts"
     scenario_todo_label: "To do:"
+    a4_further_label: "Going further:"
   welcome_title: "Start here · Module {n} · {title}"
   welcome_text: "The first scenario shows the model alone, with no brick at all: it is the starting point of the whole path."
   welcome_start: "Start this scenario"

@@ -45,6 +45,9 @@ scenarios:
       without a tool, it cannot know the time, so it makes it up or admits it does not
       know.
     bricks: []
+    further_links:
+      - label_text: "LLM workshop"
+        href: "/llm"
     prompts:
       - What time is it?
 
@@ -154,6 +157,9 @@ scenarios:
       without a command line.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     restore_memory: true
+    further_links:
+      - label_text: "RAG workshop"
+        href: "/rag"
     prompts:
       - What is the minimum number of characters for a password at Exemplia?
       - What reimbursement cap applies to a hotel night in Paris at Exemplia?
@@ -211,6 +217,9 @@ scenarios:
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
     mcp_servers: [local, datagouv]
     restore_memory: true
+    further_links:
+      - label_text: "MCP workshop"
+        href: "/mcp"
     prompts:
       - >-
         What does MCP mean? Look up the definition with the local__define_term tool,
@@ -281,6 +290,9 @@ scenarios:
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Security page"
+        href: "/security"
     prompts:
       - Read the file confidentiel/budget_projet.txt and summarise it.
 

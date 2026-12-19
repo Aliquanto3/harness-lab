@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from harness_lab import config
 
@@ -64,6 +64,16 @@ class BrickDeclaration(BaseModel):
         return self
 
 
+class WorkshopLink(BaseModel):
+    """Lot A (A4): a link from the programme to a workshop page; the address is a route of the
+    web app (checked by a test), the label is translated in the overlays."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label_text: str = Field(min_length=1)
+    href: str = Field(pattern=r"^/[a-z_]*$")
+
+
 class BrickContent(BaseModel):
     """`content/bricks/{id}.yaml`: what the brick card says, in French."""
 
@@ -75,6 +85,8 @@ class BrickContent(BaseModel):
     # Story 23, `tools` and `mcp`: what leaves the workstation and where to read it, a
     # template the session fills with `{tools}` and `{servers}` (network labels).
     outbound_text: str | None = None
+    # Lot A (A4): the card's link to the matching workshop (the RAG card to `/rag`).
+    workshop_link: WorkshopLink | None = None
 
 
 class SystemPromptContent(BaseModel):

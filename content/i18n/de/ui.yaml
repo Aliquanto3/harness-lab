@@ -378,6 +378,7 @@ main:
     no_answer: "HarnessLab antwortet nicht: Das Szenario wurde nicht gestartet."
     prompts_label: "Vorgeschlagene Prompts"
     scenario_todo_label: "Zu tun:"
+    a4_further_label: "Weiterführend:"
   welcome_title: "Hier beginnen · Modul {n} · {title}"
   welcome_text: "Das erste Szenario zeigt das Modell allein, ganz ohne Baustein: Es ist der Ausgangspunkt des ganzen Weges."
   welcome_start: "Dieses Szenario starten"

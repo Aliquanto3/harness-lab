@@ -755,6 +755,8 @@ class BrickState(BaseModel):
     rerank: RerankOption | None = None
     # Story 23, `tools` and `mcp` bricks: what leaves the workstation and where to read it.
     outbound_text: str | None = None
+    # Lot A (A4): the card's link to its workshop page (`{label_text, href}`).
+    workshop_link: dict[str, str] | None = None
     # Story 5, `guardrails` brick only: one row per guardrail (mode switch, examples).
     guardrails: list[GuardrailCard] | None = None
     # Story 13, `guardrails` brick only: a real « Installer » for its extra (pip packages),

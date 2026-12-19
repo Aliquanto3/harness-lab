@@ -2,6 +2,9 @@
 label_text: RAG
 category_text: context engineering
 hosting_text: Local
+workshop_link:
+  label_text: "Atelier RAG"
+  href: "/rag"
 explanation_text:
   - >-
     Le RAG (Retrieval-Augmented Generation : une réponse nourrie par une recherche dans des

@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from harness_lab import config
+from harness_lab.bricks.contract import WorkshopLink
 from harness_lab.config import localized_path
 
 
@@ -41,6 +42,9 @@ class Scenario(BaseModel):
     # on purpose (AD-9), for the compaction; never the first one, nor with `expects_overflow`.
     overflow_prompt: int | None = None
     prompts: list[str] = Field(min_length=1)
+    # Lot A (A4): « Pour aller plus loin », links at the end of the instructions (workshop
+    # pages); E3 and H1 read them from here, never from the free text.
+    further_links: list[WorkshopLink] = []
 
     @model_validator(mode="after")
     def _overflow_prompt_after_an_exchange(self) -> Scenario:
@@ -81,6 +85,7 @@ class ScenariosContent(BaseModel):
                 "description_text": fill(s.description_text),
                 "todo_text": s.todo_text,
                 "prompts": s.prompts,
+                "further_links": [link.model_dump() for link in s.further_links],
             }
 
         return {

@@ -2382,6 +2382,14 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   outline-offset: 2px;
 }
 
+/* Lot A (A4): the « Pour aller plus loin » line at the end of a scenario's instructions. */
+.scenario-further { margin: var(--spacing-2) 0 0; font-size: var(--typography-body-sm-font-size); }
+.scenario-further-link { color: var(--color-primary); }
+.scenario-further-link:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .brick-options summary {
   cursor: pointer;
   font-size: var(--typography-body-sm-font-size);

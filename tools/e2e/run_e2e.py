@@ -7207,7 +7207,8 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(ok, "barre commune entière avec six onglets, sur une ligne, à 1600 × 1000", detail)
     r.check(
         page.locator('a.brick-workshop-link[href="/mcp"]').count() == 1
-        and page.locator("a.brick-workshop-link").inner_text().strip() == "Atelier MCP",
+        and page.locator('a.brick-workshop-link[href="/mcp"]').inner_text().strip()
+        == "Atelier MCP",
         "la carte de la brique MCP renvoie à l'atelier MCP (« Atelier MCP »)",
     )
     link.click()
@@ -21126,6 +21127,47 @@ def s_accueil_harnais(r: Run) -> None:
     r.check(card.is_visible(), "« Réinitialiser » propose à nouveau la carte d'accueil")
 
 
+def s_ponts_ateliers(r: Run) -> None:
+    """Lot A (A4): the « Pour aller plus loin » line closes the LLM nu instructions, its link
+    leads to the LLM workshop, and each workshop has its way back to the Harnais (the
+    navigation's « Harnais » link, not a second one)."""
+    page = r.page
+    r.launch("bare_llm")
+    page.locator("#scenario-info").click()
+    further = page.locator("#scenario-info-popover > :last-child")
+    r.check(
+        further.get_attribute("id") == "scenario-further"
+        and _flat(further.inner_text()) == "Pour aller plus loin : Atelier LLM",
+        "la consigne de LLM nu se termine par « Pour aller plus loin : Atelier LLM »",
+        _flat(further.inner_text()),
+    )
+    rag_card = page.locator('#bricks article.brick-card[data-brick="rag"] a.brick-workshop-link')
+    r.check(
+        rag_card.count() == 1
+        and rag_card.get_attribute("href") == "/rag"
+        and _flat(rag_card.inner_text()) == "Atelier RAG",
+        "la carte de la brique RAG renvoie à l'atelier RAG (« Atelier RAG »)",
+    )
+    link = further.locator("a")
+    r.check(link.get_attribute("href") == "/llm", "le lien vise l'atelier LLM")
+    link.click()
+    page.wait_for_url("**/llm")
+    r.check(page.url.endswith("/llm"), "le lien ouvre l'atelier LLM", page.url)
+    for path in ("/llm", "/rag", "/mcp", "/security"):
+        page.goto(f"{r.stack.app_url}{path}")
+        back = page.locator('nav.site-nav a[href="/"]:not(.site-nav-brand)')
+        r.check(
+            back.count() == 1 and back.is_visible() and _flat(back.inner_text()) == "Harnais",
+            f"{path} : le lien « Harnais » de la barre est visible",
+        )
+        back.click()
+        page.wait_for_url(f"{r.stack.app_url}/")
+        r.check(
+            page.locator("#scenario-picker").count() == 1,
+            f"{path} : le lien ramène à la page principale",
+        )
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
@@ -21192,6 +21234,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
+    ("ponts_ateliers", s_ponts_ateliers),  # lot A (A4): « Pour aller plus loin », retour au Harnais
     ("annex_language", s_annex_language),
     ("backend_language", s_backend_language),  # story 7 of 2026-09-30 (languages 5/5)
     ("stream_resync", s_stream_resync),

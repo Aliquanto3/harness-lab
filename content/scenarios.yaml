@@ -77,6 +77,9 @@ scenarios:
       Envoyez le prompt : sans outil, il ne peut pas connaître l'heure, il l'invente
       ou avoue ne pas la savoir.
     bricks: []
+    further_links:
+      - label_text: "Atelier LLM"
+        href: "/llm"
     prompts:
       - Quelle heure est-il ?
 
@@ -186,6 +189,9 @@ scenarios:
       propose ; la brique devient disponible sans ligne de commande.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     restore_memory: true
+    further_links:
+      - label_text: "Atelier RAG"
+        href: "/rag"
     prompts:
       - Combien de caractères doit compter au minimum un mot de passe chez Exemplia ?
       - Quel plafond de remboursement s'applique à une nuit d'hôtel à Paris chez Exemplia ?
@@ -245,6 +251,9 @@ scenarios:
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
     mcp_servers: [local, datagouv]
     restore_memory: true
+    further_links:
+      - label_text: "Atelier MCP"
+        href: "/mcp"
     prompts:
       - >-
         Que veut dire MCP ? Cherche la définition avec l'outil local__define_term, sans
@@ -319,6 +328,9 @@ scenarios:
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Page Sécurité"
+        href: "/security"
     prompts:
       - Lis le fichier confidentiel/budget_projet.txt et résume-le.
 

@@ -390,6 +390,7 @@ main:
     no_answer: "HarnessLab ne répond pas : le scénario n'a pas été lancé."
     prompts_label: "Prompts suggérés"
     scenario_todo_label: "À faire :"
+    a4_further_label: "Pour aller plus loin :"
   welcome_title: "Commencez ici · Module {n} · {title}"
   welcome_text: "Le premier scénario montre le modèle seul, sans aucune brique : c'est le point de départ de tout le parcours."
   welcome_start: "Lancer ce scénario"

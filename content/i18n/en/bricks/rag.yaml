@@ -3,6 +3,9 @@
 label_text: RAG
 category_text: context engineering
 hosting_text: Local
+workshop_link:
+  label_text: "RAG workshop"
+  href: "/rag"
 explanation_text:
   - >-
     With RAG (Retrieval-Augmented Generation: an answer fed by a search through documents),
