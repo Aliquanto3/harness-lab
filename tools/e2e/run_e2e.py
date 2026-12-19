@@ -21258,16 +21258,21 @@ def s_effacement_annulable(r: Run) -> None:
     page.keyboard.press("Enter")  # reachable and usable from the keyboard
     r.ev.wait("clear_undone", seq, timeout=10)
     ok, _ = r.poll(lambda: _flat(page.inner_text("#chat")) == before, 5)
-    r.check(ok, "« Annuler » : les deux tours reviennent", _flat(page.inner_text("#chat"))[:200])
+    r.check(
+        ok,
+        "« Annuler » : les deux tours reviennent",
+        f"{before!r} -> {_flat(page.inner_text('#chat'))!r}",
+    )
     # 2. « Réinitialiser » then « Annuler »: bricks and conversation come back.
     r.launch("short_memory")
     r.send("Je m'appelle Pascal.")
-    bricks_before = _flat(page.inner_text("#bricks"))
+    toggles = "els => els.map(e => e.checked)"  # the bricks' state, not their token counts
+    bricks_before = page.eval_on_selector_all("#bricks input.brick-toggle", toggles)
     chat_before = _flat(page.inner_text("#chat"))
     page.click("#reset-button")
     expect(banner).to_be_visible(timeout=5000)
     r.check(
-        _flat(page.inner_text("#bricks")) != bricks_before
+        page.eval_on_selector_all("#bricks input.brick-toggle", toggles) != bricks_before
         or "Pascal" not in page.inner_text("#chat"),
         "réinitialisé : l'état a changé",
     )
@@ -21277,15 +21282,20 @@ def s_effacement_annulable(r: Run) -> None:
     ok, _ = r.poll(
         lambda: (
             _flat(page.inner_text("#chat")) == chat_before
-            and _flat(page.inner_text("#bricks")) == bricks_before
+            and page.eval_on_selector_all("#bricks input.brick-toggle", toggles) == bricks_before
         ),
         8,
     )
-    r.check(ok, "« Annuler » après « Réinitialiser » : briques et conversation reviennent")
+    r.check(
+        ok,
+        "« Annuler » après « Réinitialiser » : briques et conversation reviennent",
+        f"{bricks_before} -> {page.eval_on_selector_all('#bricks input.brick-toggle', toggles)}",
+    )
     # 3. Ten seconds without « Annuler »: the banner leaves and the route refuses.
     page.click("#clear-conversation")
     expect(banner).to_be_visible(timeout=5000)
     expect(banner).to_be_hidden(timeout=13_000)
+    time.sleep(1.5)  # past the server's 1 s margin for a click's trip (`undo.GRACE_S`)
     late = page.evaluate(
         "() => fetch('/api/intentions/undo', {method: 'POST', headers: "
         "{'Content-Type': 'application/json'}, body: '{}'})"

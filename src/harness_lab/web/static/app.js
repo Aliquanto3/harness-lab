@@ -90,6 +90,7 @@ const store = {
   // `harness_reset`, the first journal index the event log shows, and the top bar's message.
   scenarios: null,
   resetSeq: null,
+  beforeErase: null, // D2: chatFrom, clearedSeq and resetSeq before the last erasure
   logFrom: 0,
   topStatus: null,
   connectionLost: false, // E003: the live stream failed several times in a row
@@ -364,13 +365,19 @@ function applyEnvelope(envelope) {
       if (isLive(envelope) && store.language) store.language.language_locked = false;
       dropSelection(); // story 34: its keys named what is gone
       clearCtxFolds(); // story 32: the folds of calls that are gone
+      store.beforeErase = frontSnapshot(); // D2: what « Annuler » puts back, in every tab
       store.chatFrom = store.turns.length;
       store.clearedSeq = envelope.seq;
       store.compare = null;
       break;
     case "clear_undone":
-      // D2: the erasure is undone; the panes show the turns the erasure had hidden again.
-      if (isLive(envelope)) restoreFront();
+      // D2: the erasure is undone; the panes show the turns the erasure had hidden again (in
+      // every tab, and on a reload that replays the journal). The prompt hid nothing.
+      if (p.kind !== "default_prompt" && store.beforeErase) {
+        Object.assign(store, store.beforeErase);
+        store.beforeErase = null;
+      }
+      store.compare = null;
       break;
     case "history_compacted":
       // V1.4 story 4: the exchanges out of the history leave the Vue humain and Contexte LLM;
@@ -402,6 +409,7 @@ function applyEnvelope(envelope) {
       if (isLive(envelope) && store.language) store.language.language_locked = false;
       dropSelection();
       clearCtxFolds();
+      store.beforeErase = frontSnapshot(); // D2: what « Annuler » puts back, in every tab
       store.chatFrom = store.turns.length;
       store.resetSeq = envelope.seq;
       store.compare = null;
@@ -1858,7 +1866,7 @@ async function saveSystemPrompt(text) {
     const response = await postIntention("/api/intentions/system_prompt", { text });
     if (!response.ok) throw new Error();
     const saved = await response.json();
-    if (text === null && saved.undo) offerUndo("default_prompt", frontSnapshot());
+    if (text === null && saved.undo) offerUndo("default_prompt");
     // The session's answer, so closing right away is not flagged as unsaved.
     if (store.bricks) store.bricks.system_prompt = saved;
     drawerText().value = saved.text;
@@ -2069,62 +2077,61 @@ async function saveMemoryEntries(ids) {
 
 const UNDO_PATH = "/api/intentions/undo";
 const UNDO_MS = 10000; // the server accepts the undo for 10 s (plus a margin)
-const undoOffer = { kind: null, front: null, timer: null };
+const undoOffer = { kind: null, timer: null, busy: false };
 
-// The front's own view of an erasure (what the panes hide), put back with the session's state.
+// The front's own view of an erasure (what the panes hide), put back by `clear_undone`.
 function frontSnapshot() {
   return { chatFrom: store.chatFrom, clearedSeq: store.clearedSeq, resetSeq: store.resetSeq };
 }
 
-function restoreFront() {
-  if (undoOffer.front) Object.assign(store, undoOffer.front);
-  store.compare = null;
-  render();
-}
-
+// The live region is in the page from the start and stays there, empty between two offers
+// (an empty fixed box takes no room): a region created or unhidden with its text is not
+// reliably read out.
 function undoBanner() {
   let box = document.getElementById("d2-undo");
   if (!box) {
     box = el("div", "d2-undo");
     box.id = "d2-undo";
-    box.setAttribute("role", "status"); // a polite live region, created empty, then filled
+    box.setAttribute("role", "status");
     box.setAttribute("aria-live", "polite");
-    box.hidden = true;
     document.body.appendChild(box);
   }
   return box;
 }
 
-function hideUndoBanner() {
-  clearTimeout(undoOffer.timer);
-  Object.assign(undoOffer, { kind: null, front: null, timer: null });
-  const box = document.getElementById("d2-undo");
-  if (box) {
-    box.replaceChildren();
-    box.hidden = true;
-  }
+function showUndoBanner(...children) {
+  const inner = el("div", "d2-undo-box");
+  inner.append(...children);
+  undoBanner().replaceChildren(inner);
 }
 
-function offerUndo(kind, front) {
+function hideUndoBanner() {
   clearTimeout(undoOffer.timer);
-  const box = undoBanner();
+  Object.assign(undoOffer, { kind: null, timer: null });
+  document.getElementById("d2-undo")?.replaceChildren();
+}
+
+function offerUndo(kind) {
+  clearTimeout(undoOffer.timer);
   const button = el("button", "d2-undo-button", t("main.d2_undo.button"));
   button.type = "button";
   button.id = "d2-undo-button";
   button.addEventListener("click", undoErase);
   const seconds = String(UNDO_MS / 1000);
-  box.replaceChildren(
+  showUndoBanner(
     el("span", "d2-undo-text", `${t(`main.d2_undo.${kind}`)} ${t("main.d2_undo.hint", { seconds })}`),
     button,
   );
-  box.hidden = false;
   undoOffer.kind = kind;
-  undoOffer.front = front;
   undoOffer.timer = setTimeout(hideUndoBanner, UNDO_MS);
 }
 
 async function undoErase() {
+  if (undoOffer.busy) return; // a double click sends one undo, not a 409 after the success
+  undoOffer.busy = true;
   clearTimeout(undoOffer.timer);
+  // The button leaves with the answer: the keyboard's focus goes to the composer.
+  const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
   let text;
   try {
     const response = await postIntention(UNDO_PATH, {});
@@ -2137,23 +2144,22 @@ async function undoErase() {
   } catch {
     text = t("common.action_refused");
   }
-  const box = undoBanner();
-  box.replaceChildren(el("span", "d2-undo-text", text)); // the answer, read out once
-  box.hidden = false;
+  undoOffer.busy = false;
+  showUndoBanner(el("span", "d2-undo-text", text)); // the answer, read out once
   undoOffer.timer = setTimeout(hideUndoBanner, 4000);
+  if (hadFocus) document.getElementById("composer-input")?.focus();
   render();
 }
 
 async function clearConversation() {
   store.composerError = null;
   try {
-    const front = frontSnapshot();
     const response = await postIntention("/api/intentions/clear_conversation", {});
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       store.composerError = typeof body.detail === "string" ? body.detail : t("common.action_refused");
     } else if ((await response.json().catch(() => ({}))).undo) {
-      offerUndo("clear_conversation", front);
+      offerUndo("clear_conversation");
     }
   } catch {
     store.composerError = t("main.chat.clear_no_answer");
@@ -3593,7 +3599,7 @@ function renderScenarioUnavailable(unavailable) {
   box.replaceChildren(el("strong", "", title), list);
 }
 
-async function scenarioIntention(path, body, failure, undoKind = null, front = null) {
+async function scenarioIntention(path, body, failure, undoKind = null) {
   store.composerError = null;
   try {
     const response = await postIntention(path, body);
@@ -3601,7 +3607,7 @@ async function scenarioIntention(path, body, failure, undoKind = null, front = n
       const detail = await response.json().catch(() => ({}));
       store.composerError = typeof detail.detail === "string" ? detail.detail : t("common.action_refused");
     } else if (undoKind && (await response.json().catch(() => ({}))).undo) {
-      offerUndo(undoKind, front);
+      offerUndo(undoKind);
     }
   } catch {
     store.composerError = failure;
@@ -3620,7 +3626,7 @@ function resetHarness() {
   setWelcomeClosed(false); // back to the first launch: the welcome card is offered again
   store.openExplanations.clear();
   store.openBrickHelp.clear();
-  scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"), "reset", frontSnapshot());
+  scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"), "reset");
 }
 
 // ---------- languages (1/5): the language picker, in « Affichage ▾ » of the shared bar ----------
@@ -7586,6 +7592,7 @@ async function boot() {
   modelPicker.addEventListener("blur", renderModelPicker); // a rebuild waiting for the close
   document.getElementById("model-picker-apply").addEventListener("click", applyPick);
   bindCloudWarning();
+  undoBanner(); // D2: the live region, empty, before any offer
   document.getElementById("reset-button").addEventListener("click", resetHarness);
   document.getElementById("compare-turns").addEventListener("click", () => openCompare());
   document.getElementById("follow-live").addEventListener("click", followLive);

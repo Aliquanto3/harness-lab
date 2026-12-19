@@ -31,3 +31,23 @@ Préfixe `d2_` : `main.d2_undo.*` (`ui.yaml`), `web.d2_undo_*` (`messages.yaml`)
 
 - Effacer une conversation déjà vide offre quand même l'annulation (la cause de cache change).
 - Restauration de l'affichage du journal d'événements après « Réinitialiser » annulé.
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu a7b53dbb, CI absente : pas de run pour ce SHA ; E2E et tests ciblés lancés sur le poste)
+
+Base : main 83d94387, inchangée (pas de rebase nécessaire).
+
+- Important · high · E2E A (orchestrateur) · corrigé : « Annuler » après « Réinitialiser » marchait côté séance et page (reproduit : la conversation revient). Le test comparait le texte des briques, pris juste après le tour, avant que l'aperçu mette à jour « Mémoire courte : ≈ 10 tokens » (« 0 token » avant, « ≈ 10 tokens » après) ; il compare désormais l'état des interrupteurs de briques. Test séance ajouté (scénario lancé, tour, reset, annulation).
+- Important · high · E2E B (orchestrateur) · corrigé : « Réinitialiser » arme bien l'instantané ; le 200 `clear_conversation` venait du « Vider » de l'étape 3 elle-même, interrogé juste après la disparition du bandeau, donc dans la marge serveur d'1 s (contrat : 10 s + 1 s). Le test attend la marge (1,5 s) avant d'appeler la route. Test séance ajouté (reset qui remplace un « Vider », expiration, instantané jeté).
+- Nit · medium→low · second avis 1 · rejeté : un seul instantané, remplacé au prochain effacement, jeté à l'expiration constatée ou au changement d'état ; il ne grossit pas et ne peut plus servir passé 11 s.
+- Important · medium · second avis 2 · corrigé : mémoire illisible au moment du reset : l'annulation ne réécrit plus `[]` par-dessus la démonstration écrite par le reset (`_memory` exclu de l'instantané quand `_memory_error`). Les octets d'origine étaient déjà perdus par le reset (comportement FR-39 antérieur, Pre-existing). Test ajouté.
+- Important · medium · second avis 3 · corrigé : après « Annuler » au clavier, le focus va au champ du composeur.
+- Important · medium · second avis 4 · corrigé : `clear_undone` rétablit `chatFrom`/`clearedSeq`/`resetSeq` dans tous les onglets et au rechargement (valeurs gardées par la page à chaque `conversation_cleared`/`harness_reset`, `store.beforeErase`), plus seulement dans l'onglet qui a cliqué ; avant, un rechargement après annulation cachait de nouveau la conversation.
+- Important · medium · second avis 5 · corrigé : la région `role=status` est posée vide au chargement et reste dans la page ; seul son contenu change (boîte intérieure `.d2-undo-box`).
+- Important · medium · second avis 6 · corrigé : l'instantané est pris sous le même verrou que l'effacement (`clear_conversation`, `save_system_prompt`, `_reconfigure(undo_kind=…)`).
+- Important · medium · second avis 7 · corrigé : changement de modèle, de fenêtre ou de langue jette l'instantané. Test ajouté (langue).
+- Nit · low · second avis 8 · corrigé : double clic ignoré pendant la requête d'annulation.
+- Nit · low · second avis 9 · corrigé : tests ajoutés (hors `idle`, langue, reset après scénario, expiration après reset, mémoire illisible).
+- Complexité : 0 constat (un instantané à la fois, copie superficielle des conteneurs à chaque effacement seulement).
+- Vérifications : `tests/test_undo.py` (18, dont 5 neufs ; 2 échouent sans les correctifs), test_bricks et test_web_app (91), les 37 fichiers de tests qui appellent reset, vider, prompt, fenêtre, langue ou modèle (1648 réussis, 8 ignorés). E2E `effacement_annulable reload_and_reset system_prompt h5` : 98/99, un échec de temps à l'étape 1 (texte du fil comparé trop tôt), vert à la relance seule puis en relance des quatre (99/99).

@@ -2137,6 +2137,7 @@ class AppSession:
                 else None
             )
             if refusal is None:  # switched under the lock: a second choice racing it is refused
+                self._undo = None  # D2: an erasure is not undone under another model
                 self.state, self.reason_text = "model_load", self._load_reason(choice)
                 self._vram_pending = (choice.ref, None, fit) if fit and fit.fits else None
                 self._load_cancel = CancelToken()  # lot E (E4): « Arrêter » from now on
@@ -2794,6 +2795,7 @@ class AppSession:
                 return Message("session.window.already", window=self._num_lazy(window)), None
             # V1.2 story 10: a CAG state is kept for one window.
             self._cag_forget()
+            self._undo = None  # D2: an erasure is not undone under another window
             active, cloud = self._active, self._cloud
             if cloud is not None:
                 locked = self._locked_fr(cloud)
@@ -6424,8 +6426,10 @@ class AppSession:
     def save_system_prompt(self, text: str | None) -> dict[str, Any]:
         """Class (a): `None` (or a blank text) restores the default. Returns the saved state."""
         text = (text or "").strip() or None
-        snap = self._undo_capture("default_prompt") if text is None else None
-        with self._lock:
+        snap = None
+        with self._lock:  # D2: the snapshot and the change under the same hold of the lock
+            if text is None:
+                snap = self._undo_capture("default_prompt")
             self._custom_prompt = text
         self._emit_bricks()
         self._refresh_preview()
@@ -6436,10 +6440,10 @@ class AppSession:
     def clear_conversation(self) -> bool:
         """Class (b): empties the active branch; bricks and system prompt are untouched.
         Returns whether « Annuler » can put it back (D2)."""
-        snap = self._undo_capture("clear_conversation")
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
+            snap = self._undo_capture("clear_conversation")
             self._history.clear()
             self._loaded_docs.clear()  # AD-25: the documentations leave with the conversation
             self._loaded_skills.clear()  # and so do the skills
@@ -6457,16 +6461,20 @@ class AppSession:
     # ---------- D2: « Annuler » after an erasure ----------
 
     def _undo_capture(self, kind: str) -> undo.UndoSnapshot:
-        """Before an erasure: the state the erasure may change, and the conversation's spend."""
-        with self._lock:
-            state = undo.capture(self)
+        """Under `_lock`, in the erasure's own hold of it: the state the erasure may change,
+        and the conversation's spend. An unreadable memory file is not put back by an undo
+        (the erasure wrote the demonstration over it, `_restore_memory`)."""
+        state = undo.capture(self)
+        if self._memory_error is not None:
+            del state["_memory"]
         return undo.UndoSnapshot(kind, 0.0, state, snapshot_conversation_spend())
 
     def _undo_arm(self, snap: undo.UndoSnapshot) -> bool:
         """After the erasure: keep `snap` (one at a time) when the erasure changed something,
         with the state as it stands now, which an undo must still find."""
         with self._lock:
-            snap.after = undo.capture(self)
+            now = undo.capture(self)
+            snap.after = {name: now[name] for name in snap.before}
             if snap.after == snap.before:  # nothing was erased: no banner, the former one stays
                 return False
             snap.taken_at = self._undo_clock()
@@ -6494,7 +6502,8 @@ class AppSession:
                 if self._undo_clock() - snap.taken_at > undo.WINDOW_S + undo.GRACE_S:
                     self._undo = None
                     raise UndoRefused("expired")
-                if undo.capture(self) != snap.after:
+                now = undo.capture(self)
+                if {name: now[name] for name in snap.after} != snap.after:
                     self._undo = None
                     raise UndoRefused("changed")
                 self._undo = None
@@ -7033,6 +7042,7 @@ class AppSession:
                     raise SendRefused(_language_locked_reason(self._language))
                 if language == self._language:
                     return
+                self._undo = None  # D2: the snapshot holds the former language's texts
                 old_default = self._default_prompt
                 old_demo = list(self._memory_content.demo) if self._memory_content else None
             try:
@@ -7255,14 +7265,18 @@ class AppSession:
         2026-10-04 (AD-27): the MCP workshop's connection closed too, its series forgotten.
         Returns whether « Annuler » can put it back (D2)."""
         # V1.2 story 5: the workshop's questions, read by `follow_up`, are forgotten too.
-        snap = self._undo_capture("reset")
-        self._reconfigure(None, self._rag_lab_asked.clear)
+        snap = self._reconfigure(None, self._rag_lab_asked.clear, undo_kind="reset")
         self._mcp_lab_reset()
-        return self._undo_arm(snap)
+        return snap is not None and self._undo_arm(snap)
 
     def _reconfigure(
-        self, scenario_id: str | None, apply: Callable[[], None], *, restore_memory: bool = False
-    ) -> None:
+        self,
+        scenario_id: str | None,
+        apply: Callable[[], None],
+        *,
+        restore_memory: bool = False,
+        undo_kind: str | None = None,
+    ) -> undo.UndoSnapshot | None:
         """One `bricks_changed`, one `architecture_changed`, one preview; MCP servers
         connect or close on the difference only (AD-15). The reset, and a scenario that
         declares `restore_memory` (story 21), restore the demonstration memory. E122: a
@@ -7274,6 +7288,8 @@ class AppSession:
                 if self.state != "idle":
                     raise SendRefused(self._refusal_reason())
                 before = set(self._mcp_enabled) if "mcp" in self._wanted else set()
+                # D2: the state before the reset, in the reset's own hold of the lock.
+                snap = self._undo_capture(undo_kind) if undo_kind else None
                 self._clear_conversation()
                 self._apply_launch_config()
                 apply()
@@ -7290,6 +7306,7 @@ class AppSession:
             with self._lock:
                 self._prefill_pending = scenario_id
             self._maybe_prefill()
+        return snap
 
     def _clear_conversation(self) -> None:
         """Under `_lock`: the conversation emptied, as a reset does."""

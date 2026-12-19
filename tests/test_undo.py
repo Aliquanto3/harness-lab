@@ -9,7 +9,7 @@ from test_bricks import HEADERS, _client
 from test_turn import _run
 
 from harness_lab.session import undo
-from harness_lab.session.app_session import AppSession, UndoRefused
+from harness_lab.session.app_session import AppSession, SendRefused, UndoRefused
 
 
 class _Clock:
@@ -177,3 +177,70 @@ def test_undo_state_belongs_to_the_session():
     assert second._undo is None
     with pytest.raises(UndoRefused):
         second.undo_erase()
+
+
+def test_undo_after_a_scenario_reset_puts_the_scenario_back():
+    """The E2E's path: a scenario launched, a turn, « Réinitialiser », then « Annuler »."""
+    session, _ = _session()
+    session.launch_scenario("short_memory")
+    session.join()
+    _run(session, "Je m'appelle Pascal.")
+    wanted, history = set(session._wanted), list(session._history)
+
+    assert session.reset() is True
+    session.join()  # the reset's own syncs (preview, RAG, compression) do not void the offer
+    assert session._active_scenario is None
+    assert session.undo_erase() == "reset"
+    session.join()
+    assert session._active_scenario == "short_memory"
+    assert session._wanted == wanted and session._history == history
+
+
+def test_a_reset_replaces_a_former_clear_and_expires_with_its_own_window():
+    session, clock = _session()
+    _run(session, "Un")
+    session.clear_conversation()
+    _run(session, "Deux")
+    clock.now += 5
+    assert session.reset() is True
+    assert session._undo is not None and session._undo.kind == "reset"
+    clock.now += undo.WINDOW_S + undo.GRACE_S + 0.1
+    with pytest.raises(UndoRefused) as late:
+        session.undo_erase()
+    assert late.value.reason == "expired"
+    with pytest.raises(UndoRefused) as again:  # the expired snapshot is gone
+        session.undo_erase()
+    assert again.value.reason == "none"
+
+
+def test_undo_outside_idle_is_refused_and_keeps_the_offer():
+    session, _ = _session()
+    _run(session, "Un")
+    session.clear_conversation()
+    session.state = "model_load"
+    with pytest.raises(SendRefused):
+        session.undo_erase()
+    session.state = "idle"
+    assert session.undo_erase() == "clear_conversation"
+
+
+def test_a_language_change_voids_the_offer():
+    session, _ = _session()
+    _run(session, "Un")
+    session.clear_conversation()  # the language can change once the conversation is empty
+    session.set_language("en")
+    with pytest.raises(UndoRefused) as void:
+        session.undo_erase()
+    assert void.value.reason == "none"
+
+
+def test_an_unreadable_memory_is_not_put_back():
+    session, _ = _session()
+    session._memory, session._memory_error = [], "unreadable"  # unreadable at boot
+    session.reset()  # writes the demonstration over it (FR-39, H5)
+    session.join()
+    demo = list(session._memory)
+    assert demo and session._memory_error is None
+    session.undo_erase()
+    session.join()
+    assert session._memory == demo
