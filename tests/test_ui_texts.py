@@ -308,6 +308,7 @@ def test_the_models_filters_and_sort_keys_exist_in_every_language():
             "available",
             "warning",
             "incompatible",
+            "specialized",  # E1
             "error",
             "loading",
             "key_missing",

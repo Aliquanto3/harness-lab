@@ -539,7 +539,12 @@ def test_unreadable_blob_is_incompatible(monkeypatch, tmp_path, fake):
     ollama = next(
         c for c in discovery._server_candidates(config.load_config()) if c.engine == "ollama"
     )
-    assert ollama.status == "incompatible" and "introuvable" in (ollama.reason or "")
+    assert ollama.status == "incompatible"
+    reason = str(ollama.reason)
+    # E1: both folders looked in, and the blobs'.
+    assert "n'a pas trouvé le fichier GGUF de ce modèle" in reason
+    assert f"{root / 'manifests-v2'}, {root / 'manifests'}" in reason
+    assert f"ses fichiers dans {root / 'blobs'}" in reason
 
 
 def test_vocab_only_failure_keeps_the_previous_model(monkeypatch, fake):
@@ -1406,7 +1411,7 @@ def test_saved_served_model_now_incompatible_shows_its_reason(monkeypatch, tmp_p
         for e in get_journal().events_since(mark)
         if e.kind == "diagnostic_check" and e.payload["check"] == "model"
     ][-1]
-    assert "Fichier GGUF du modèle introuvable dans le dossier d'Ollama" in check["message_text"]
+    assert "n'a pas trouvé le fichier GGUF de ce modèle" in check["message_text"]
 
 
 def _web_file_loaded(monkeypatch, tmp_path):
@@ -2402,3 +2407,25 @@ def test_f4_cancelled_load_never_grants_the_estimate_to_the_way_back(fake, tmp_p
     grant = session._load_registry.granted()
     assert (grant.label, grant.estimated_vram, grant.vram) == ("A", False, 0)
     assert session._vram_pending is None
+
+
+def test_a_model_of_manifests_v2_is_served_not_missing(monkeypatch, tmp_path, fake):
+    """E1: recent Ollama versions keep their manifests in `manifests-v2/ollama.com/...`; the
+    served model finds its blob there (it was « introuvable »)."""
+    root = tmp_path / "ollama"
+    monkeypatch.setenv("OLLAMA_MODELS", str(root))
+    manifest = root / "manifests-v2" / "ollama.com" / "library" / "qwen3.5" / "2b"
+    manifest.parent.mkdir(parents=True)
+    blob = root / "blobs" / "sha256-v2"
+    blob.parent.mkdir(parents=True)
+    blob.write_bytes(b"GGUF" + b"\0" * 60)
+    layer = {"mediaType": "application/vnd.ollama.image.model", "digest": "sha256:v2"}
+    manifest.write_text(json.dumps({"layers": [layer]}), encoding="utf-8")
+
+    candidates = discovery._server_candidates(
+        config.load_config(), transport=httpx.MockTransport(fake)
+    )
+
+    ollama = next(c for c in candidates if c.engine == "ollama")
+    assert (ollama.name, ollama.status, ollama.gguf_path) == (OLLAMA_NAME, "server", str(blob))
+    assert ollama.reason is None

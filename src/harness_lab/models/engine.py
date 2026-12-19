@@ -218,6 +218,39 @@ def is_pooled(pooling_type: int | None) -> bool:
     return pooling_type is not None and pooling_type > 0
 
 
+# E1: llama.cpp's encoder architectures (BERT and its heirs): no text generation, whatever
+# their header says of pooling (Laya Multilingual, `modern-bert`, a classifier).
+ENCODER_ARCHITECTURES = frozenset(
+    {
+        "bert",
+        "nomic-bert",
+        "nomic-bert-moe",
+        "modern-bert",
+        "neo-bert",
+        "jina-bert-v2",
+        "jina-bert-v3",
+        "xlm-roberta",
+        "roberta",
+        "eurobert",
+        "t5encoder",
+    }
+)
+_RANK_POOLING = 4  # llama.cpp's `LLAMA_POOLING_TYPE_RANK`
+
+SpecializedRole = Literal["embedding", "reranking", "encoder"]
+
+
+def specialized_role(architecture: str | None, pooling_type: int | None) -> SpecializedRole | None:
+    """E1: what a model that is no chat model is for, read in its GGUF header before any load:
+    `reranking` (RANK pooling), `embedding` (any other pooling), `encoder` (an encoder
+    architecture without pooling); `None` for a generative model."""
+    if is_pooled(pooling_type):
+        return "reranking" if pooling_type == _RANK_POOLING else "embedding"
+    if architecture and architecture.casefold() in ENCODER_ARCHITECTURES:
+        return "encoder"
+    return None
+
+
 def common_prefix_len(a: Sequence[int], b: Sequence[int]) -> int:
     """How many ids `a` and `b` share from their start."""
     n = 0

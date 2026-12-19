@@ -57,7 +57,12 @@ from harness_lab.models.capabilities import (
     tools_summary,
 )
 from harness_lab.models.discovery import ModelCandidate, reason_message
-from harness_lab.models.engine import EngineMetadata, pooling_of
+from harness_lab.models.engine import (
+    EngineMetadata,
+    SpecializedRole,
+    pooling_of,
+    specialized_role,
+)
 from harness_lab.models.servers import local_path
 
 log = logging.getLogger(__name__)
@@ -528,6 +533,9 @@ class ModelEntry(BaseModel):
     reason_text: str | None = None  # why it reasons (or not) so
     usable: bool
     disabled_text: str | None = None
+    # E1: a model that is no chat model (embedding, reranking, other encoder), read in its
+    # GGUF header: never usable, shown in its own section with what it is for.
+    specialized: SpecializedRole | None = None
     # FinOps: a cloud model's declared prices, « 0,30 $ / 2,50 $ » per million tokens (input /
     # output); « — » for a local model, or a cloud one without `pricing`.
     price_text: str = "—"
@@ -662,6 +670,15 @@ def _identity(path: str | None, raw: dict[str, Any], quantization: str | None) -
     }
 
 
+def _specialized_text(role: SpecializedRole, meta: EngineMetadata, lang: str) -> str:
+    """E1: what a model that is no chat model is for, and where it could serve."""
+    return msg(
+        f"models.catalog.specialized.{role}",
+        lang,
+        architecture=meta.architecture or "?",
+    )
+
+
 def _local_entry(
     candidate: ModelCandidate,
     cfg: config.Config,
@@ -697,9 +714,13 @@ def _local_entry(
     else:
         meta = header[0] if header else None
     caps = capabilities_for(meta) if meta is not None and found else None
+    # E1: read before the load (an encoder llama-cpp-python refuses is still one), whatever
+    # discovery or the probe said of the file.
+    head = header[0] if header is not None else None
+    role = specialized_role(head.architecture, head.pooling_type) if head is not None else None
     # AD-6: a model without a template fails to load (« Modèle incompatible »): not usable.
     incompatible = caps.incompatible_reason if caps else None
-    usable = found and not incompatible
+    usable = found and not incompatible and role is None
     if not found:
         reason = reason_message(candidate.reason)
         unknown_text = render(reason or msg("models.catalog.unusable", lang), lang)
@@ -766,7 +787,10 @@ def _local_entry(
         **_window(window, source, meta.native_context if meta is not None else None, lang),
         **_capabilities(caps, unknown_text, window, lang),
         usable=usable,
-        disabled_text=None if usable else render(incompatible or unknown_text, lang),
+        disabled_text=_specialized_text(role, head, lang)
+        if role is not None and head is not None
+        else (None if usable else render(incompatible or unknown_text, lang)),
+        specialized=role,
         bytes_text=None
         if not size_bytes
         else (

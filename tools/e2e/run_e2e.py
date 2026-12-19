@@ -9949,7 +9949,7 @@ def s_local_server(r: Run) -> None:
     r.check(
         ollama_row.count() == 1
         and _card(r, "server:ollama/faux-ollama:latest").count() == 0
-        and "introuvable" in ollama_row.inner_text()
+        and "n'a pas trouvé le fichier GGUF" in ollama_row.inner_text()
         and ollama_row.get_by_role("button").count() == 0,
         "diagnostic : un modèle Ollama sans GGUF lisible est dans « Modèles non utilisables », "
         "sa raison sur sa ligne, sans carte ni « Choisir »",
@@ -10568,8 +10568,29 @@ def _diagnostic_card_states(r: Run) -> None:
                 "reason": "Architecture trop récente (simulée).",
             }
         )
-    fake_group = {**group, "hosting": "local", "models": [active, broken, failed, *old_members]}
-    fake_group["cards"] = [card, lone, *old_cards]
+    # E1: an embedding model, in « Modèles spécialisés », never among the unusable ones.
+    embed = {
+        **base,
+        "kind": "file",
+        "ref": "E:/e2e/embed.gguf",
+        "value": "file:E:/e2e/embed.gguf",
+        "usable": False,
+        "specialized": "embedding",
+        "disabled_text": "Modèle d'embedding (simulé).",
+    }
+    embed_card = {
+        **card,
+        "id": "card:e2e-embed",
+        "name": "e2e-embed",
+        "origin_text": "e2e",
+        "source_values": [embed["value"]],
+    }
+    fake_group = {
+        **group,
+        "hosting": "local",
+        "models": [active, broken, failed, *old_members, embed],
+    }
+    fake_group["cards"] = [card, lone, *old_cards, embed_card]
     network = [g for g in real["models"]["groups"] if g["hosting"] == "network"]
     fake = {
         **real,
@@ -10744,6 +10765,31 @@ def _diagnostic_card_states(r: Run) -> None:
             "section dépliée : par modèle, son nom, la raison et le message technique du chargeur",
             first_line.inner_text().replace("\n", " · "),
         )
+        # E1: the embedding model in its own folded section, out of the groups and of the
+        # unusable ones (the counter above leaves it out).
+        specialized = page.locator("details.specialized-models")
+        r.check(
+            specialized.count() == 1
+            and specialized.get_attribute("open") is None
+            and specialized.locator("summary").inner_text()
+            == "Modèle spécialisé (hors conversation) (1)"
+            and "e2e-embed" not in " ".join(page.locator(".publisher-group").all_inner_texts())
+            and section.locator(".unusable-item", has_text="e2e-embed").count() == 0,
+            "E1 : modèle d'embedding dans « Modèle spécialisé (hors conversation) (1) », "
+            "repliée, "
+            "ni dans un groupe ni dans « non utilisables »",
+            specialized.locator("summary").inner_text() if specialized.count() else "absente",
+        )
+        specialized.locator("summary").click()
+        item = specialized.locator(".specialized-item")
+        r.check(
+            item.count() == 1
+            and "e2e-embed" in item.inner_text()
+            and "Modèle d'embedding (simulé)." in item.inner_text()
+            and item.get_by_role("button").count() == 0,
+            "E1 : dépliée, le modèle spécialisé dit son rôle, sans « Choisir »",
+            item.inner_text().replace("\n", " · ") if item.count() else "",
+        )
         section.scroll_into_view_if_needed()
         r.shot("44c-modeles-non-utilisables", full_page=True)
         page.reload()
@@ -10828,6 +10874,49 @@ def s_cloud_catalog(r: Run) -> None:
         "CA1 : une carte par fournisseur (les six vrais et deux faux), dans l'ordre déclaré",
         ", ".join(names),
     )
+    # E1: Groq and OpenRouter show their logo; the fake providers their initials, inside
+    # their tile (« RP » was « OR », out of its box).
+    logos = page.eval_on_selector_all(
+        "#cloud-models .model-card.is-provider .model-card-name",
+        """ns => ns.map((n) => {
+          const card = n.closest('.model-card');
+          const tile = card.querySelector('.model-logo');
+          const fits = (t) => t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight;
+          return { name: n.textContent.trim(),
+                   img: tile?.querySelector('img')?.getAttribute('src') ?? null,
+                   initials: tile?.classList.contains('is-initial') ? tile.textContent : null,
+                   fits: tile ? fits(tile) : false };
+        })""",
+    )
+    by_name = {logo["name"]: logo for logo in logos}
+    # No provider of the stack has two capitals left: a tile of « OR » and « WM », big and
+    # small, placed where the cards' tiles are, says whether two letters fit.
+    tiles = page.evaluate(
+        """() => {
+          const host = document.querySelector('#cloud-models');
+          const sizes = ['model-logo', 'model-logo is-small'];
+          return sizes.flatMap((cls) => ['OR', 'WM', 'G'].map((text) => {
+            const tile = document.createElement('span');
+            tile.className = `${cls} is-initial`;
+            tile.textContent = text;
+            host.append(tile);
+            const fits = tile.scrollWidth <= tile.clientWidth
+              && tile.scrollHeight <= tile.clientHeight;
+            tile.remove();
+            return `${cls}:${text}:${fits}`;
+          }));
+        }"""
+    )
+    r.check(
+        (by_name.get("Groq", {}).get("img") or "").endswith("groq.png")
+        and (by_name.get("OpenRouter", {}).get("img") or "").endswith("openrouter.png")
+        and by_name.get(ROUTER_PROVIDER, {}).get("initials") == "R"
+        and all(logo["fits"] for logo in logos if logo["initials"])
+        and all(t.endswith(":true") for t in tiles),
+        "E1 : logos de Groq et d'OpenRouter ; une pastille d'une ou deux lettres tient dans sa "
+        "case",
+        f"{logos} {tiles}",
+    )
     openrouter = next(p for p in providers if p["id"] == "openrouter")
     r.check(
         openrouter["aggregator"] and not openrouter["key_required"],
@@ -10836,7 +10925,7 @@ def s_cloud_catalog(r: Run) -> None:
 
     # The lists are read once per load, in parallel; never at a repaint.
     expect(_provider_card(r, ROUTER_PROVIDER).locator(".model-card-params")).to_have_text(
-        "2 modèles", timeout=20_000
+        "22 modèles", timeout=20_000
     )
     hits = _fake_json(r, "GET", "/_e2e/catalog_hits")
     r.check(
@@ -10854,12 +10943,29 @@ def s_cloud_catalog(r: Run) -> None:
     menu = _menu(router)
     texts = [o["text"] for g in menu["groups"] for o in g["options"]]
     r.check(
-        [g["label"] for g in menu["groups"]] == ["Tous les modèles"]
-        and len(texts) == 2
+        len(texts) == 22
         and any("fenêtre 65" in t and "outils" in t and "$/Mtok" in t for t in texts),
         "CA5 : sans clé, la liste publique d'OpenRouter est affichée (fenêtre, outils, prix)",
         str(texts),
     )
+    # E1: one group per publisher, publishers then models by their shown name.
+    delta = next((g for g in menu["groups"] if g["label"] == "Delta"), {"options": []})
+    r.check(
+        [g["label"] for g in menu["groups"]] == ["Acme", "Beta", "Delta"]
+        and [o["value"] for o in delta["options"]]
+        == [f"delta/router-model-d{n:02d}" for n in range(1, 21)],
+        "E1 : menu d'OpenRouter, un groupe par éditeur (Acme, Beta, Delta), modèles triés",
+        str([(g["label"], len(g["options"])) for g in menu["groups"]]),
+    )
+    router.locator("input[type=search]").fill("model-b")
+    filtered = _menu(router)
+    r.check(
+        [g["label"] for g in filtered["groups"]] == ["Acme", "Beta"]
+        and filtered["selected"] == "acme/router-model-a",
+        "E1 : le filtre masque les groupes vides (Delta), l'option choisie reste (Acme)",
+        str([(g["label"], len(g["options"])) for g in filtered["groups"]]),
+    )
+    router.locator("input[type=search]").fill("")
     expect(router.locator(".card-facts").last).to_contain_text("65 536 tokens", timeout=10_000)
     r.check(
         router.locator(".card-facts").last.inner_text().count("Éditeur") == 1
@@ -11237,9 +11343,10 @@ def s_model_catalog(r: Run) -> None:
     ollama = page.locator(".unusable-item", has_text="faux-ollama:latest")
     r.check(
         ollama.count() == 1
-        and "introuvable" in (ollama.text_content() or "")
+        and "n'a pas trouvé le fichier GGUF" in (ollama.text_content() or "")
+        and "manifests-v2" in (ollama.text_content() or "")
         and _card(r, "server:ollama/faux-ollama:latest").count() == 0,
-        "faux Ollama : une ligne de « Modèles non utilisables », raison « introuvable », "
+        "faux Ollama : une ligne de « Modèles non utilisables », raison « n'a pas trouvé », "
         "pas de carte",
         ollama.text_content() if ollama.count() else "absent",
     )

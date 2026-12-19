@@ -1851,6 +1851,7 @@ diagnostic:
     available: "Available"
     warning: "Warning"
     incompatible: "Incompatible"
+    specialized: "Not for chat"
     error: "Error"
     loading: "Loading…"
     key_missing: "Key missing"
@@ -1929,6 +1930,7 @@ diagnostic:
     filter_placeholder: "Model name…"
     recommended: "Recommended"
     others: "All models"
+    no_publisher: "Other models"
     menu_loading: "Reading the list of models…"
     menu_empty: "No model to offer."
     opt_window: "window {window}"
@@ -2003,6 +2005,12 @@ models:
       one: "Unusable model ({count})"
       other: "Unusable models ({count})"
     hint: "These models were found but cannot be loaded here."
+  # E1: the models that are no chat model, in their own folded section.
+  specialized:
+    title:
+      one: "Specialised model (not for chat) ({count})"
+      other: "Specialised models (not for chat) ({count})"
+    hint: "These models were found, but they are not chat models (embedding, reranking, encoders): HarnessLab does not offer them as the active model."
   filters:
     name: "Filter the models"
     hosting: "Hosting"

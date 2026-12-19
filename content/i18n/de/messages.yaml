@@ -1759,6 +1759,7 @@ diagnostic:
     where_available: "den beim Start verfügbaren RAM"
     fixed_over: "Das feste Budget übersteigt {where}: Schließen Sie Anwendungen und starten Sie HarnessLab dann neu, oder senken Sie [memory] budget_mb."
     ram_limited: "Der verfügbare RAM begrenzt das Budget unter seine Obergrenze: Schließen Sie Anwendungen und starten Sie HarnessLab dann neu."
+    ram_follows: "Das Budget folgt dem beim Start freien RAM."
     low: "Der verfügbare RAM ist gering: Schließen Sie Anwendungen und starten Sie HarnessLab dann neu."
   network:
     unavailable: "Netzwerkzugang nicht verfügbar."
@@ -2096,8 +2097,9 @@ models:
   # `models/capabilities.py` (AD-6, AD-9, story 25): what a model can do, and why.
   capabilities:
     no_tool_parser: "kein bekanntes Aufrufformat für diese Modellfamilie"
-    no_template: "Diese GGUF-Datei enthält keine Chat-Vorlage (tokenizer.chat_template): HarnessLab kann den Prompt nicht aufbauen. Wählen Sie ein anderes Modell."
-    pooling: "Diese GGUF-Datei ist ein Embedding- oder Reranking-Modell (Schlüssel pooling_type in ihrem Header), kein Chat-Modell: HarnessLab bietet sie nicht als aktives Modell an. Wählen Sie ein anderes Modell."
+    no_template: "Diese GGUF-Datei hat keine Chat-Vorlage (tokenizer.chat_template): Sie ist nicht für Gespräche gemacht oder wurde ohne ihre Vorlage konvertiert, und HarnessLab kann den Prompt nicht aufbauen. Nehmen Sie die „Instruct“- oder „Chat“-Version dieses Modells in einer GGUF-Datei mit Vorlage, oder wählen Sie ein anderes Modell."
+    pooling: "Diese GGUF-Datei ist ein Embedding- oder Reranking-Modell (Schlüssel pooling_type in ihrem Header): Sie erzeugt keinen Text. HarnessLab bietet sie nicht als aktives Modell an; wählen Sie ein Chat-Modell."
+    encoder: "Diese GGUF-Datei ist ein Encoder (BERT-artige Architektur): Sie klassifiziert oder repräsentiert einen Text, erzeugt aber keinen. HarnessLab bietet sie nicht als aktives Modell an; wählen Sie ein Chat-Modell."
     window_too_small: "Nicht verfügbar: Das Kontextfenster ({window} Tokens) lässt keinen Platz für den Kontext, sobald die {reserve} Ausgabe-Tokens des Denkprozesses reserviert sind. Vergrößern Sie das Fenster in der Konfiguration."
     reasoning:
       never: nie
@@ -2141,6 +2143,11 @@ models:
     tokens: "{n} Tokens"
     unusable: Modell nicht nutzbar.
     header_unreadable: "GGUF-Header unlesbar: Fähigkeiten unbekannt."
+    # E1: a model that is no chat model, in « Modèles spécialisés ».
+    specialized:
+      embedding: "Embedding-Modell: Es wandelt einen Text in einen Vektor für die Ähnlichkeitssuche um, es führt kein Gespräch. Es könnte einem RAG dienen, aber die RAG-Werkstatt von HarnessLab nutzt nur die in ihrer Konfiguration deklarierten Modelle unter models/embedding/, nicht die hier gefundenen."
+      reranking: "Reranking-Modell: Es bewertet, wie relevant ein Auszug für eine Frage ist, es führt kein Gespräch. Es könnte einem RAG dienen, aber die RAG-Werkstatt von HarnessLab nutzt nur die in ihrer Konfiguration deklarierten Modelle unter models/reranker/, nicht die hier gefundenen."
+      encoder: "Encoder (Architektur „{architecture}“): Er klassifiziert oder repräsentiert einen Text (Klassifikation, Routing, Embedding), erzeugt aber keinen. HarnessLab kann ihn hier nicht bereitstellen; die RAG-Werkstatt nutzt nur die in ihrer Konfiguration deklarierten Modelle."
     prefix_local: "Lokal · {served_by}"
     prefix_network: "NETZWERK · {provider}"
     served_title: "{provider} auf {url}"
@@ -2188,8 +2195,8 @@ models:
     unreachable: "Server nicht erreichbar ({kind}): Der Arbeitsplatz hat keinen Zugang zu {host}"
   # `models/probe.py` (lot E): why a GGUF file could not be probed.
   probe:
-    incompatible: "{lib} kann diese Datei nicht laden (nicht unterstützte Architektur, unvollständige oder beschädigte Datei). Wählen Sie ein anderes Modell, oder stellen Sie es mit Ollama oder llama-server bereit."
-    incompatible_architecture: "{lib} kann diese Datei der Architektur « {architecture} » nicht laden: vermutlich zu neu dafür (oder eine unvollständige oder beschädigte Datei). Stellen Sie sie mit llama-server, in einer aktuellen Version von llama.cpp, bereit, oder wählen Sie ein anderes Modell."
+    incompatible: "{lib} kann diese Datei nicht laden (nicht unterstützte Architektur, unvollständige oder beschädigte Datei). Stellen Sie sie mit Ollama oder llama-server bereit (siehe docs/modeles.md, Abschnitt „Utiliser un serveur déjà lancé“), oder wählen Sie ein anderes Modell."
+    incompatible_architecture: "{lib} kann diese Datei der Architektur „{architecture}“ nicht laden, vermutlich neuer als er (oder eine unvollständige oder beschädigte Datei). Stellen Sie sie mit llama-server in einer aktuellen Version von llama.cpp bereit (siehe docs/modeles.md, Abschnitt „Utiliser un serveur déjà lancé“), oder wählen Sie ein anderes Modell."
     transient: "Die Prüfung konnte diese Datei nicht messen, aus Mangel an Speicher oder Zeit (Erstellen des Kontexts oder Lesen eines ersten Prompts). Schließen Sie Anwendungen und wählen Sie sie dann erneut: Es wird nichts gespeichert."
     not_found: Datei nicht gefunden.
     not_installed: llama-cpp-python nicht installiert.
@@ -2197,7 +2204,7 @@ models:
   discovery:
     ollama_tensor: Ollama-Tensorformat, nicht im Prozess ladbar.
     not_gguf: "Die Modelldatei ist kein lesbares GGUF."
-    blob_missing: "GGUF-Datei des Modells im Ordner von Ollama ({root}) nicht gefunden: HarnessLab kann seinen Tokenizer nicht lesen."
+    blob_missing: "HarnessLab hat die GGUF-Datei dieses Modells nicht gefunden: Es hat seine Manifeste in {folders} und seine Dateien in {blobs} gesucht, und ohne diese Datei kann es seinen Tokenizer nicht lesen. Legt Ollama seine Modelle anderswo ab, geben Sie diesen Ordner in der Umgebungsvariable OLLAMA_MODELS an; sonst laden Sie das Modell erneut herunter (ollama pull)."
   # `models/embedding.py`, `models/reranker.py` (stories 15, 16, 30): a RAG model refused.
   embedding:
     wrong_dims: "das Modell erzeugt Vektoren mit {found} Dimensionen, während [rag.embedding] {declared} deklariert"

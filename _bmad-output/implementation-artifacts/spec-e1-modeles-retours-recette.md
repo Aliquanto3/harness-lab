@@ -1,6 +1,6 @@
 # E1 — Page Modèles : retours de la première recette (2026-12-19)
 
-Status: ready-for-dev. Décisions d'Anaël du 2026-12-19 (recommandations 1 A, 2 A, 3 oui, plus points 4 et 5).
+Status: review. Décisions d'Anaël du 2026-12-19 (recommandations 1 A, 2 A, 3 oui, plus points 4 et 5).
 
 ## Objectif
 Corriger ce qu'Anaël a vu sur la page Modèles avec ses vrais modèles (v2.3.0, poste 32 Go + RTX 3050).
@@ -23,3 +23,17 @@ Corriger ce qu'Anaël a vu sur la page Modèles avec ses vrais modèles (v2.3.0,
 
 ## Contraintes
 Textes fr/en/de alignés. AD-8, AD-15, AD-20 inchangés. Vue compacte C4 : CA9 (toutes les cartes visibles à 1600×900) doit tenir. E2E à réaligner si une section ou un compte change (`diagnostic`, `cloud_catalog`, `model_catalog`, `local_server`).
+
+## E1 livrée (2026-12-19)
+
+Fichiers : `models/discovery.py` (`MANIFEST_DIRS`, `_manifest_candidates`, `_ollama_name` pour `ollama.com`, `_blob_missing` qui cite les deux dossiers et `blobs`), `models/engine.py` (`ENCODER_ARCHITECTURES`, `specialized_role`), `models/capabilities.py` (`ENCODER_FR`), `models/catalog.py` (`ModelEntry.specialized`, texte de rôle en `disabled_text`), `session/diagnostic.py` (`_specialized_role` avant la sonde, `RAM_LIMITED_WARN_MB`, `PROVIDER_LOGOS` Groq et OpenRouter), `web/static/diagnostic.html` (état `specialized`, section `details.specialized-models`, menu par éditeur), `web/static/pages.css` (sections, pastille d'initiales), `web/static/logos/{groq,openrouter}.png` + `SOURCES.md`, textes fr/en/de (`messages.yaml`, `ui.yaml`). Tests : `test_specialized_models.py` (nouveau), `test_discovery.py`, `test_model_servers.py`, `test_memory_budget.py`, `test_model_cards.py`, `test_cloud_provider_cards.py`, `test_rag_lab_embeddings.py`, `test_ui_texts.py`, `test_e2e_fake_openai.py`. E2E réalignés : `cloud_catalog` (faux relais à 22 modèles de trois éditeurs, groupes, filtre, logos, pastilles), `model_catalog` (section spécialisée), `diagnostic`/`local_server` (texte du fichier introuvable).
+
+Écarts et choix :
+- Atelier RAG vérifié : il n'utilise que les modèles déclarés dans sa configuration (`[rag.embedding]`, `[[rag_lab.embeddings]]`, `[[rag_lab.rerankers]]`) rangés sous `models/embedding/` ou `models/reranker/` ; les textes le disent tel quel.
+- Rôle lu dans l'en-tête : `pooling_type` 4 → reranking, autre `pooling_type` > 0 → embedding, architecture d'encodeur sans pooling (Laya : `modern-bert`, `classifier.pooling_type`) → encodeur. Un encodeur avec gabarit est aussi refusé comme modèle de conversation (`models.capabilities.encoder`).
+- Le compteur « N modèles utilisables · N non utilisables » ne compte les spécialisés ni d'un côté ni de l'autre : leur section porte leur nombre.
+- Menu : le nom affiché d'un éditeur est le préfixe du libellé OpenRouter (« Anthropic: … »), sinon le préfixe de l'id ; les options sans éditeur (déclarées, disparues) vont dans un dernier groupe « Autres modèles ». Un seul éditeur : groupe unique « Tous les modèles », ordre inchangé.
+- Aide llama-server : pas de lien cliquable dans un texte de refus ; le texte cite `docs/modeles.md`, section « Utiliser un serveur déjà lancé ».
+- Pastille : taille fixe (18 px, 11 px en petit), plus liée à l'échelle typographique (23 px en projection) ; vérifiée par E2E sur « OR », « WM », « G ». Thème sombre : seules les couleurs changent, non revérifié à l'œil.
+
+Reports : aucun.

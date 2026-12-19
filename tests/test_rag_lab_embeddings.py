@@ -509,8 +509,11 @@ def test_a_pooling_type_of_0_is_a_generative_model(tmp_path):
     )
     meta = model_catalog.header_metadata(str(path))[0]
     assert meta.pooling_type == 0 and capabilities_for(meta).incompatible_reason is None
-    assert not diagnostic_module._embedding_or_reranking(str(path))
-    assert diagnostic_module._embedding_or_reranking(str(_embedding_gguf(tmp_path / "e.gguf")))
+    assert diagnostic_module._specialized_role(str(path)) is None
+    assert (
+        diagnostic_module._specialized_role(str(_embedding_gguf(tmp_path / "e.gguf")))
+        == "embedding"
+    )
 
 
 def test_the_header_reader_can_stop_at_the_tokenizer(tmp_path):
@@ -571,6 +574,9 @@ def test_an_embedding_gguf_in_the_hf_cache_is_incompatible_never_chosen(monkeypa
         for e in model_catalog.local_entries([candidate], session.cfg)
         if e.gguf_path == str(embedding)
     ]
-    assert not entry.usable and "modèle d'embedding ou de reranking" in entry.disabled_text
+    # E1: in « Modèles spécialisés », with what it is for (and what the RAG workshop uses).
+    assert not entry.usable and entry.specialized == "embedding"
+    assert entry.disabled_text.startswith("Modèle d'embedding : il transforme un texte en vecteur")
+    assert "rangés sous models/embedding/" in entry.disabled_text
     english = model_catalog.local_entries([candidate], session.cfg, lang="en")[0]
-    assert "embedding or reranking model" in english.disabled_text
+    assert english.disabled_text.startswith("Embedding model: it turns a text into a vector")

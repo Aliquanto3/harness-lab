@@ -182,7 +182,8 @@ def test_diagnostic_lists_one_card_per_provider_without_any_call_nor_key(app):
         "error_text": None,
         "last_model": None,
     }
-    assert cards["groq"]["key_state"] == "absent" and cards["groq"]["logo"] is None
+    assert cards["groq"]["key_state"] == "absent" and cards["groq"]["logo"] == "groq.png"
+    assert cards["openrouter"]["logo"] == "openrouter.png"
     assert cards["groq"]["initials"] == "G"
     assert cards["openrouter"]["initials"] == "OR"
     assert cards["openrouter"]["training"] == "unknown"

@@ -56,7 +56,7 @@ from harness_lab.models.cloud_catalog import (
     cached_summary,
     refresh_catalog,
 )
-from harness_lab.models.engine import CancelToken, is_pooled, pooling_of
+from harness_lab.models.engine import CancelToken, SpecializedRole, pooling_of, specialized_role
 from harness_lab.models.load_registry import ModelChoice
 from harness_lab.models.openai_chat import ChatBody, ProviderError, run_call
 from harness_lab.net.factory import create_client
@@ -68,6 +68,8 @@ from harness_lab.trace.scope import scoped
 
 # Story 24: below this RAM available at launch, the memory check warns whatever the budget.
 MEMORY_WARN_MB = 1024
+# E1: a budget the free RAM lowers stays an information down to this size.
+RAM_LIMITED_WARN_MB = 4096
 NETWORK_CHECK_TIMEOUT = 3.0
 PROBE_TIMEOUT_S = 300  # lot E: the probe also reads a first batch of 512 tokens
 PROBE_POLL_S = 0.2  # story 24: how often a hot switch's probe looks at « Arrêter »
@@ -171,6 +173,8 @@ PROVIDER_LOGOS = {
     "anthropic": "claude.png",
     "openai": "openai.png",
     "google": "gemini.png",
+    "groq": "groq.png",
+    "openrouter": "openrouter.png",
 }
 
 
@@ -380,8 +384,16 @@ class DiagnosticSession:
                 else "memory.where_available"
             )
             why = self._t("memory.fixed_over", where=where)
-        elif budget.ram_limited:
+        elif budget.ram_limited and budget.bytes < RAM_LIMITED_WARN_MB * 1024 * 1024:
             why = self._t("memory.ram_limited")
+        elif budget.ram_limited:
+            # E1: a budget of 4 096 Mo or more is enough for the demo: an information, not a
+            # warning (« fermez des applications » was too much on a 32 Go machine).
+            follows = _cat(figures, " ", _m("memory.ram_follows"))
+            self._emit_check(
+                "memory", "ok", self._t("memory.measured", ram=ram, figures=follows), blocking=False
+            )
+            return
         elif available < MEMORY_WARN_MB * 1024 * 1024:
             why = self._t("memory.low")
         else:
@@ -593,11 +605,17 @@ class DiagnosticSession:
             if candidate.status != "found" or not candidate.path:
                 continue
             path = candidate.path
-            if _embedding_or_reranking(path):
+            role = _specialized_role(path)
+            if role is not None:
                 # Lot 5c-1: `{arch}.pooling_type` in its header, wherever it lies (models
                 # folder, HF cache, LM Studio): never a chat model, never probed nor chosen.
+                # E1: nor an encoder architecture (`modern-bert`), before any load.
                 candidate.status = "incompatible"
-                candidate.reason = Message("models.capabilities.pooling")
+                candidate.reason = Message(
+                    "models.capabilities.encoder"
+                    if role == "encoder"
+                    else "models.capabilities.pooling"
+                )
                 continue
             probing = probe_only is None or path in probe_only
             entry = probe.probed_entry(path)
@@ -1696,15 +1714,16 @@ def _served(
     return next((c for c in candidates if c.ref == ref and c.status == "server"), None)
 
 
-def _embedding_or_reranking(path: str) -> bool:
+def _specialized_role(path: str) -> SpecializedRole | None:
     """Lot 5c-1: the GGUF's header carries `{arch}.pooling_type` above 0, the mark of an
-    embedding or reranking model. Only the header's head is read, up to the tokenizer's keys
-    (R1: the whole header, its vocabulary, is the model table's, read in the background)."""
+    embedding or reranking model; E1: or an encoder architecture (`specialized_role`). Only
+    the header's head is read, up to the tokenizer's keys (R1: the whole header, its
+    vocabulary, is the model table's, read in the background)."""
     head = gguf_meta.try_read_metadata(path, stop_at="tokenizer.")
     arch = head.get("general.architecture") if head else None
     if not isinstance(arch, str) or not arch:
-        return False
-    return is_pooled(pooling_of(head.get(f"{arch}.pooling_type")))
+        return None
+    return specialized_role(arch, pooling_of(head.get(f"{arch}.pooling_type")))
 
 
 def _usable(

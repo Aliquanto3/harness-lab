@@ -859,9 +859,9 @@ def create_app() -> Starlette:
             {
                 "id": f"{publisher}/{name}",
                 # A name with a tag: the page must show it as text, never as markup.
-                "name": f"{publisher.title()}: {name}"
-                if publisher == "acme"
-                else "Beta: <b>gras</b>",
+                "name": "Beta: <b>gras</b>"
+                if publisher == "beta"
+                else f"{publisher.title()}: {name}",
                 "context_length": window,
                 "pricing": {"prompt": prompt, "completion": completion},
                 "supported_parameters": ["tools", "temperature"],
@@ -870,6 +870,12 @@ def create_app() -> Starlette:
             for publisher, name, window, prompt, completion in (
                 ("acme", "router-model-a", 65536, "0.0000002", "0.0000006"),
                 ("beta", "router-model-b", 32768, "0.000001", "0.000003"),
+                # E1: more than 20 models (the menu's filter), a third publisher, listed
+                # before the others and named in reverse, for the menu's sorting.
+                *(
+                    ("delta", f"router-model-d{n:02d}", 8192, "0.000001", "0.000002")
+                    for n in range(20, 0, -1)
+                ),
             )
         ]
         return JSONResponse({"data": data})
