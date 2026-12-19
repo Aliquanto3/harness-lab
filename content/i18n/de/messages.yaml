@@ -998,6 +998,7 @@ rag_lab:
     missing: "OTLP-Export nicht verfügbar: Das Extra otel ist nicht installiert (uv sync --extra otel)."
     unset: "OTLP-Export nicht eingestellt: [otel] endpoint in harness-lab.toml oder settings.json eintragen, dann neu starten. Nichts verlässt den Rechner."
     no_run: "Kein abgeschlossener Lauf zum Exportieren."
+    no_turn: "Kein abgeschlossener Zug zum Exportieren."
     blocked: "OTLP-Export vom Netzwerkschutz abgelehnt: {cause}"
     unreachable: "OTLP-Collector nicht erreichbar ({cause})."
     refused: "Der OTLP-Collector hat den Export abgelehnt (Status {status})."

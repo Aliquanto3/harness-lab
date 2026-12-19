@@ -13,6 +13,14 @@ conventions` 0.65b0. The run is an `invoke_workflow` span, a model call a `chat`
 span, a search stage a `retrieval` span; the other stages and their parts are `INTERNAL` spans
 with `harness_lab.*` attributes.
 
+The main conversation (`encode_turn`, E-03): GenAI semantic conventions, repository
+`open-telemetry/semantic-conventions-genai` (release v0.1.0; docs/gen-ai/, which the pages of
+opentelemetry.io/docs/specs/semconv/gen-ai/ now redirect to, built on semantic-conventions
+v1.46.0), read on 2026-12-19, status Development. A turn is an `invoke_agent` span (name
+`{gen_ai.operation.name} {gen_ai.agent.name}`), its model calls `chat` spans, its tool calls
+`execute_tool` spans (name `{gen_ai.operation.name} {gen_ai.tool.name}`). Same switch for
+the content (`[otel] capture_content`), same sender, same endpoint as the workshop's.
+
 Content: by default no text leaves (the conventions' default, and HarnessLab's journal rule:
 the question, the passages, the prompts and the answers stay on the workstation). With
 `[otel] capture_content = true` the run carries the question and the answer, a model call
@@ -26,6 +34,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -35,11 +44,14 @@ from harness_lab.messages import Message
 from harness_lab.net.factory import create_client
 from harness_lab.net.guard import NetworkBlocked
 from harness_lab.trace.catalog import RagLabStep
+from harness_lab.trace.envelope import Envelope
 from harness_lab.trace.tree import Texts
 
 SCHEMA = "https://opentelemetry.io/schemas/1.44.0"
 SCOPE = "harness_lab.rag_lab"
 WORKFLOW = "harness_lab.rag_lab"
+TURN_SCOPE = "harness_lab.conversation"
+AGENT = "harness-lab"
 TRACES_PATH = "/v1/traces"
 # The stages that search the corpus: GenAI `retrieval` spans.
 RETRIEVAL_KINDS = frozenset({"vector_search", "lexical_search"})
@@ -155,21 +167,9 @@ def encode(
     if (why := missing()) is not None:
         raise ExportFailed(why)
     from opentelemetry import trace
-    from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
-    from opentelemetry.sdk.resources import Resource
-    from opentelemetry.sdk.trace import TracerProvider
-    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
     from opentelemetry.trace import Status, StatusCode
 
-    # Never the environment's resource (`OTEL_RESOURCE_ATTRIBUTES`): only these attributes.
-    resource = Resource(
-        {"service.name": "harness-lab", "service.version": service_version}, schema_url=SCHEMA
-    )
-    provider = TracerProvider(resource=resource)
-    memory = InMemorySpanExporter()
-    provider.add_span_processor(SimpleSpanProcessor(memory))
-    tracer = provider.get_tracer(SCOPE, service_version, schema_url=SCHEMA)
+    provider, memory, tracer = _tracer(SCOPE, service_version)
     fallback = _ns(tree.started_at) or 0
 
     def emit(node: RagLabStep, parent: Any) -> None:
@@ -187,9 +187,157 @@ def encode(
         span.end(end_time=max(start, _ns(node.ended_at) or start))
 
     emit(tree, None)
+    return _finish(provider, memory)
+
+
+def _tracer(scope: str, service_version: str) -> tuple[Any, Any, Any]:
+    """An in-memory provider and its tracer (the SDK makes the spans, nothing is exported)."""
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    # Never the environment's resource (`OTEL_RESOURCE_ATTRIBUTES`): only these attributes.
+    resource = Resource(
+        {"service.name": "harness-lab", "service.version": service_version}, schema_url=SCHEMA
+    )
+    provider = TracerProvider(resource=resource)
+    memory = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(memory))
+    return provider, memory, provider.get_tracer(scope, service_version, schema_url=SCHEMA)
+
+
+def _finish(provider: Any, memory: Any) -> tuple[bytes, int]:
+    from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
+
     spans = memory.get_finished_spans()
     provider.shutdown()
     return encode_spans(spans).SerializeToString(), len(spans)
+
+
+def turn_events(events: Sequence[Envelope], turn_id: str) -> list[Envelope]:
+    """The main conversation's events of turn `turn_id` (the sub-agents' have their own
+    context), from `turn_started` to `turn_ended`; empty while the turn is not over."""
+    mine = [e for e in events if e.turn_id == turn_id and e.context_id in (None, "main")]
+    starts = [i for i, e in enumerate(mine) if e.kind == "turn_started"]
+    if starts:  # a turn id can come back after a new conversation: the latest one only
+        mine = mine[starts[-1] :]
+    if not any(e.kind == "turn_started" for e in mine) or not any(
+        e.kind == "turn_ended" for e in mine
+    ):
+        return []
+    return mine
+
+
+def encode_turn(
+    events: Sequence[Envelope],
+    *,
+    model: dict[str, Any] | None = None,
+    capture_content: bool = False,
+    service_version: str = "",
+) -> tuple[bytes, int]:
+    """A finished turn of the main conversation (`turn_events`) as an OTLP
+    `ExportTraceServiceRequest` and its number of spans: the turn (`invoke_agent`), under it
+    a `chat` span per model call and an `execute_tool` span per tool call. `model`: its `id`
+    and `provider` (`llama_cpp` when unset). `capture_content`: the opt-in texts (the
+    message, the answer, a call's text, a tool's arguments and result); off, none leave.
+    Raises `ExportFailed` without the extra."""
+    if (why := missing()) is not None:
+        raise ExportFailed(why)
+    from opentelemetry import trace
+    from opentelemetry.trace import SpanKind, Status, StatusCode
+
+    model = model or {}
+    model_name = model.get("id") or "unknown"
+    provider_name = model.get("provider") or "llama_cpp"
+    cloud = provider_name != "llama_cpp"
+    provider, memory, tracer = _tracer(TURN_SCOPE, service_version)
+    first = events[0].ts
+    started = next((e for e in events if e.kind == "turn_started"), events[0])
+    ended = next(e for e in reversed(events) if e.kind == "turn_ended")
+    fallback = _ns(first) or 0
+
+    root_attrs: dict[str, Any] = {
+        "gen_ai.operation.name": "invoke_agent",
+        "gen_ai.agent.name": AGENT,
+        "harness_lab.turn.id": str(started.turn_id),
+        "harness_lab.turn.status": ended.payload.get("status", ""),
+    }
+    if ended.payload.get("duration_ms") is not None:
+        root_attrs["harness_lab.duration_ms"] = ended.payload["duration_ms"]
+    answer = ended.payload.get("text") or ""
+    last_text = ""
+    open_models: dict[str, Envelope] = {}
+    open_tools: list[Envelope] = []
+    finished: list[tuple[str, Any, dict[str, Any], int, int, bool]] = []
+
+    for e in events:
+        if e.kind == "model_call_started":
+            open_models[e.call_id or ""] = e
+        elif e.kind == "model_call_ended" and (begin := open_models.pop(e.call_id or "", None)):
+            p = e.payload
+            attrs: dict[str, Any] = {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": provider_name,
+                "gen_ai.request.model": model_name,
+                "gen_ai.response.finish_reasons": [str(p.get("stop_reason", ""))],
+            }
+            if p.get("prompt_tokens") is not None:
+                attrs["gen_ai.usage.input_tokens"] = p["prompt_tokens"]
+            if p.get("output_tokens") is not None:
+                attrs["gen_ai.usage.output_tokens"] = p["output_tokens"]
+            text = p.get("text") or ""
+            if capture_content and text:
+                attrs["gen_ai.output.messages"] = _messages("assistant", text)
+            if text and not p.get("tool_calls"):
+                last_text = text
+            kind = SpanKind.CLIENT if cloud else SpanKind.INTERNAL
+            bad = p.get("stop_reason") in ("error", "cancelled")
+            if bad:
+                attrs["error.type"] = str(p["stop_reason"])
+            finished.append((f"chat {model_name}", kind, attrs, _ns(begin.ts), _ns(e.ts), bad))
+        elif e.kind == "tool_started":
+            open_tools.append(e)
+        elif e.kind == "tool_ended" and open_tools:
+            begin = open_tools.pop(0)
+            p, name = e.payload, str(begin.payload.get("tool", ""))
+            attrs = {"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": name}
+            if capture_content:
+                attrs["gen_ai.tool.call.arguments"] = json.dumps(
+                    begin.payload.get("arguments", {}), ensure_ascii=False
+                )
+                if p.get("result") is not None:
+                    attrs["gen_ai.tool.call.result"] = str(p["result"])
+            bad = p.get("status") != "ok"
+            if bad:
+                attrs["error.type"] = str(p.get("status"))
+            finished.append(
+                (f"execute_tool {name}", SpanKind.INTERNAL, attrs, _ns(begin.ts), _ns(e.ts), bad)
+            )
+
+    if capture_content:
+        if started.payload.get("message"):
+            root_attrs["gen_ai.input.messages"] = _messages("user", started.payload["message"])
+        if answer or last_text:
+            root_attrs["gen_ai.output.messages"] = _messages("assistant", answer or last_text)
+    start = _ns(started.ts) or fallback
+    end = max(start, _ns(ended.ts) or start)
+    root = tracer.start_span(
+        f"invoke_agent {AGENT}", kind=SpanKind.INTERNAL, attributes=root_attrs, start_time=start
+    )
+    if ended.payload.get("status") not in ("completed", "blocked"):
+        root.set_attribute("error.type", str(ended.payload.get("status")))
+        root.set_status(Status(StatusCode.ERROR))
+    context = trace.set_span_in_context(root)
+    for name, kind, attrs, t0, t1, bad in finished:
+        span = tracer.start_span(
+            name, context=context, kind=kind, attributes=attrs, start_time=t0 or start
+        )
+        if bad:
+            span.set_status(Status(StatusCode.ERROR))
+        span.end(end_time=max(t0 or start, t1 or t0 or start))
+    root.end(end_time=end)
+    return _finish(provider, memory)
 
 
 def send(body: bytes, endpoint: str, auth_env: str | None = None) -> None:
