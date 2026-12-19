@@ -558,8 +558,9 @@ scenarios:
       appears, and it is the sign of a useless case, which would never detect the failure. The
       “Model-call limit” is pre-filled with the calls of the single observed turn: it is a
       starting point, not a measure. A [[g:call_ceiling|call ceiling]] is measured on real
-      tries, it is never guessed: for the provided cases, each case
-      was played three times and the ceiling keeps the highest count among the passed tries, plus one.
+      tries, it is never guessed: the case is played several times and the ceiling keeps the
+      highest count among the passed tries, plus one; the ceilings of the provided cases are
+      still to be measured.
       Unmeasured, it is too tight (the case fails for no reason) or too loose (it no longer sees
       the loop). Click “Save”, then “Open Evaluate the agent”. The case is saved with the
       [[g:provenance|provenance]] “session”.

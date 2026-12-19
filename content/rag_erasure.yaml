@@ -212,6 +212,6 @@ texts:
     recorded_text: "enregistré le {date} avec {model}"
   limits_title_text: "Ce que la carte ne dit pas"
   limits:
-    - "Les endroits illustratifs sont écrits pour la démonstration : ils seront branchés sur les vrais dérivés quand elles seront livrées."
+    - "Les endroits illustratifs sont écrits pour la démonstration : ils seront branchés sur les vrais dérivés quand les architectures correspondantes seront livrées."
     - "L'index SQLite réel et sa table de vecteurs ne sont pas lus : la suppression par identifiant de document y sera vérifiée dans une version ultérieure."
     - "Le fichier de contextes livré est lu tel quel et jamais modifié : construit sans la sentinelle, il ne la contient pas."

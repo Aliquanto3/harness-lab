@@ -16,7 +16,7 @@ explanation_text:
     maskiert wurde.
   - - "Toxizität: `gravitee-io/distilbert-multilingual-toxicity-classifier`, ein quantisiertes ONNX-Modell, ohne torch."
     - "Personenbezogene Daten: Microsoft Presidio, mit einem spaCy-Modell für Französisch und einigen frankreichspezifischen Mustern (Sozialversicherungsnummer, Unternehmens-ID, Kennzeichen)."
-    - "Prompt-Injection: in dieser Version noch nicht installiert."
+    - "Prompt-Injection: Prompt Guard 2 (22M, quantisiertes ONNX), optional, mit Ihrem Token von Hugging Face heruntergeladen, nachdem Sie die Llama-4-Community-Lizenz akzeptiert haben."
   - >-
     Beide Modelle zusammen bleiben unter 1,5 GB Speicher, werden nur bei der ersten
     Nutzung geladen und können wieder entladen werden; keines verteilt echten

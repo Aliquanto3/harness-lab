@@ -596,9 +596,10 @@ scenarios:
       Turn nicht fehlschlagen.“, und das ist das Zeichen eines nutzlosen Falls, der den Fehler
       nie erkennen würde. Die „Obergrenze für Modellaufrufe“ ist mit den Aufrufen des einzigen
       beobachteten Turns vorausgefüllt: ein Ausgangspunkt, keine Messung. Eine
-      [[g:call_ceiling|Aufrufobergrenze]] wird an echten Versuchen gemessen, nie geraten: Für
-      die mitgelieferten Fälle wurde jeder Fall
-      dreimal gespielt, und die Obergrenze behält das Maximum der bestandenen Versuche plus eins; ungemessen ist sie zu
+      [[g:call_ceiling|Aufrufobergrenze]] wird an echten Versuchen gemessen, nie geraten.
+      Der Fall wird mehrmals gespielt, und die Obergrenze ist die höchste Aufrufzahl der
+      bestandenen Versuche plus eins; für die mitgelieferten Fälle steht diese Messung noch aus.
+      Ungemessen ist sie zu
       knapp (der Fall scheitert ohne Grund) oder zu weit (sie sieht die Schleife nicht mehr).
       Klicken Sie auf „Speichern“, dann auf „‚Agent bewerten‘ öffnen“. Der Fall wird mit der
       [[g:provenance|Herkunft]] „Sitzung“ gespeichert.

@@ -210,6 +210,6 @@ texts:
     recorded_text: "recorded on {date} with {model}"
   limits_title_text: "What the card does not say"
   limits:
-    - "The illustrative places are written for the demonstration: they will be plugged into the real derivatives when they are delivered."
+    - "The illustrative places are written for the demonstration: they will be plugged into the real derivatives once the matching architectures are delivered."
     - "The real SQLite index and its vector table are not read: deletion by document identifier will be checked there in a later version."
     - "The shipped contexts file is read as it is and never modified: built without the sentinel, it does not contain it."

@@ -1,6 +1,6 @@
 """K-01: no development note in a learner-visible text. Every text value of `content/` and of its
-translations (`content/i18n/{en,de}/`), YAML and Markdown, is scanned. YAML comments (#) and keys
-are not text values and stay free.
+translations (`content/i18n/{en,de}/`), YAML, JSON, Markdown and plain text, is scanned. YAML
+comments (#) and keys are not text values and stay free.
 
 Refused: story numbers (« story 12 », « Stories 10 à 14 », « Story {story} », « next story »), the
 identifiers AD-n, CAP-n, NFR-n, FR-n, the folders of internal tools (`tools/`, `scripts/`, `_bmad`,
@@ -11,11 +11,19 @@ Exceptions, on purpose:
 - `uv sync --extra …` is an installation instruction for the optional extras (Headroom, ONNX, OTLP):
   the learner runs it on their own copy, so it is allowed; `uv run`/`uv add` are developer commands.
 - HTML comments of the Markdown files (`<!-- … -->`) are comments, like YAML ones: not scanned.
-- « story » has no legitimate use in the content (no English text tells a « story »): no exception.
+- « story » has no legitimate use in the content today (no English text tells a « story »): no
+  exception. A future English text that needs the word (« success story ») will have to be listed
+  here as an exception, not silenced by loosening the pattern.
+- The demo corpus (`content/corpus/` and its translations) is not scanned: these are fictitious
+  documents of the demonstration set, whose exact text drives the retrieval rankings and the
+  attack and erasure demos (tests/test_rag_erasure.py, tests/test_rag_attack.py); a « story »
+  there describes the fictitious project, and rewording them moves the rankings.
+- Paths under `content/` stay allowed: the error messages name the file the trainer must fix.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -53,6 +61,8 @@ def _strings(node, path=""):
 def _texts(file: Path):
     if file.suffix == ".yaml":
         yield from _strings(yaml.safe_load(file.read_text(encoding="utf-8")))
+    elif file.suffix == ".json":
+        yield from _strings(json.loads(file.read_text(encoding="utf-8")))
     else:
         yield "", re.sub(r"<!--.*?-->", "", file.read_text(encoding="utf-8"), flags=re.S)
 
@@ -65,7 +75,15 @@ def _hits(file: Path) -> list[str]:
     ]
 
 
-FILES = sorted(p for p in CONTENT.rglob("*") if p.suffix in (".yaml", ".md"))
+def _is_corpus(file: Path) -> bool:
+    return "corpus" in file.relative_to(CONTENT).parts
+
+
+FILES = sorted(
+    p
+    for p in CONTENT.rglob("*")
+    if p.suffix in (".yaml", ".md", ".json", ".txt") and not _is_corpus(p)
+)
 
 
 def test_the_scan_covers_the_translations():
