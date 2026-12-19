@@ -360,3 +360,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 20:35 · B1 · E2E · 202 réussies, 1 échec (rag_lab_attack attend « CAP-6 ») ; renvoyée à la revue · 14f22b9e
 - 2026-12-19 20:37 · run · décision · pause demandée par Anaël (redémarrage du PC) ; revue de B1 arrêtée, son correctif commité et poussé ; section « Reprise » écrite · 729712af
 - 2026-12-19 20:41 · A2 · décision · Anaël : option 1, flèches de scénario retirées de A2 et confiées à C2 · 09727f45
+- 2026-12-19 20:50 · run · décision · reprise du run depuis main 4d2a749e ; git worktree prune · 4d2a749e
+- 2026-12-19 20:50 · B1 · CI · rouge sur 729712af (ruff format, tests/test_context_window_setting.py) ; format corrigé, poussé · fcfc00d1
+- 2026-12-19 20:50 · B1 · E2E · lancé (rag rag_rerank rag_lab rag_lab_attack rag_lab_sheets rag_lab_evaluate) · fcfc00d1
+- 2026-12-19 20:50 · A2 · dev · lancé (retrait des flèches, option 1, puis rebase sur main) · 09727f45
