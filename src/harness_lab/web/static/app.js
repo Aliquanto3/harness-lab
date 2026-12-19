@@ -405,6 +405,7 @@ function applyEnvelope(envelope) {
       Object.assign(eventLog, { groups: [], processed: store.logFrom, rows: [], list: null });
       store.memoryDrafts.clear();
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
+      setWelcomeClosed(false); // lot A (A2): the welcome card is offered again
       store.topStatus = resetStatusText();
       // A4: a discreet confirmation, over the panes: it leaves on its own.
       clearTimeout(resetStatusTimer);
@@ -2974,6 +2975,76 @@ function initCompactMenu() {
   });
 }
 
+// Lot A (A2): before the first turn and without a scenario, the Vue humain opens on a card
+// « Commencez ici · Module 1 · … » (in the page, never a modal): a button launches the first
+// scenario of the program, a link closes the card. It goes with the first turn or the first
+// scenario. « Explorer librement » is a display choice kept for the browser tab
+// (sessionStorage): a reload or a language change keeps it, « Réinitialiser » offers the card again.
+const WELCOME_CLOSED_KEY = "harness-lab.welcome-closed";
+
+function welcomeClosed() {
+  try {
+    return sessionStorage.getItem(WELCOME_CLOSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setWelcomeClosed(closed) {
+  try {
+    if (closed) sessionStorage.setItem(WELCOME_CLOSED_KEY, "1");
+    else sessionStorage.removeItem(WELCOME_CLOSED_KEY);
+  } catch {
+    // storage unavailable: the card simply comes back on the next load
+  }
+}
+
+// The first scenario of the program and its module's number (1-based), or null.
+function welcomeScenario() {
+  const modules = store.scenarios?.program?.modules ?? [];
+  const index = modules.findIndex((m) => m.scenarios.length > 0);
+  return index < 0 ? null : { scenario: modules[index].scenarios[0], n: String(index + 1) };
+}
+
+function welcomeShown() {
+  // Before the first turn since the last reset (a cleared conversation is no first launch).
+  if (welcomeClosed() || store.scenarios?.active || shownTurns().length > 0 || cleared()) return false;
+  return Boolean(welcomeScenario());
+}
+
+function welcomeCard() {
+  if (!welcomeShown()) return null;
+  const { scenario, n } = welcomeScenario();
+  const title = t("main.welcome_title", { n, title: scenario.title_text });
+  const card = el("section", "welcome-card");
+  card.setAttribute("aria-label", title);
+  const start = el("button", "primary welcome-start", t("main.welcome_start"));
+  start.type = "button";
+  start.dataset.focusKey = "welcome:start";
+  start.disabled = store.sessionState?.state !== "idle";
+  // Outside a rest, the reason is written under the conversation (#composer-reason).
+  if (start.disabled) start.setAttribute("aria-describedby", "composer-reason");
+  start.addEventListener("click", () =>
+    scenarioIntention("/api/intentions/scenario", { scenario_id: scenario.id }, t("main.scenario.no_answer"))
+  );
+  const explore = el("button", "welcome-explore", t("main.welcome_explore"));
+  explore.type = "button";
+  explore.dataset.focusKey = "welcome:explore";
+  explore.addEventListener("click", () => {
+    setWelcomeClosed(true);
+    render();
+    const input = document.getElementById("composer-input");
+    (input.disabled ? document.getElementById("scenario-picker") : input).focus();
+  });
+  card.append(
+    el("h3", "welcome-title", title),
+    el("p", "welcome-text", t("main.welcome_text")),
+    el("div", "welcome-actions")
+  );
+  card.lastChild.append(start, explore);
+  return card;
+}
+
 function renderChat() {
   const chat = document.getElementById("chat");
   const followTail = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
@@ -2983,7 +3054,11 @@ function renderChat() {
   const cards = new Map();
   const answers = new Map();
   const turns = shownTurns();
-  if (turns.length === 0) nodes.push(emptyNote(cleared() ? clearedText() : noTurnText()));
+  if (turns.length === 0) {
+    const card = welcomeCard();
+    if (card) nodes.push(card);
+    nodes.push(emptyNote(cleared() ? clearedText() : t("main.welcome_human_empty")));
+  }
   let shownBefore = null;
   for (const turn of turns) {
     // V1.4 story 4: the marker of a strategy in place of the first exchange it removed; the
@@ -3431,6 +3506,7 @@ function launchScenario(event) {
 }
 
 function resetHarness() {
+  setWelcomeClosed(false); // back to the first launch: the welcome card is offered again
   store.openExplanations.clear();
   store.openBrickHelp.clear();
   scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"));

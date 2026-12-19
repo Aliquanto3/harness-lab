@@ -390,6 +390,11 @@ main:
     no_answer: "HarnessLab ne répond pas : le scénario n'a pas été lancé."
     prompts_label: "Prompts suggérés"
     scenario_todo_label: "À faire :"
+  welcome_title: "Commencez ici · Module {n} · {title}"
+  welcome_text: "Le premier scénario montre le modèle seul, sans aucune brique : c'est le point de départ de tout le parcours."
+  welcome_start: "Lancer ce scénario"
+  welcome_explore: "Explorer librement"
+  welcome_human_empty: "Aucun tour pour l'instant. Écrivez un message dans le champ ci-dessous : l'échange tel que l'utilisateur le voit apparaîtra ici."
   model:
     served_title: "Modèle servi par {provider} sur ce poste ({url}) : processus distinct de HarnessLab ; le texte envoyé est construit par le harnais."
     local_title: "Modèle local {model}, sur ce poste. Cliquez pour ouvrir la page Modèles."

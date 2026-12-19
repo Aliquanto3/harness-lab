@@ -21059,6 +21059,73 @@ def s_scenario_todo(r: Run) -> None:
     page.set_viewport_size({"width": 1600, "height": 1000})
 
 
+def _first_launch(r: Run) -> None:
+    """Back to the first launch: « Réinitialiser » (no scenario, no turn, card offered again)."""
+    r.wait_idle()
+    seq = r.ev.mark()
+    r.page.click("#reset-button")
+    r.ev.wait("harness_reset", seq, timeout=10)
+    r.wait_idle()
+    time.sleep(0.3)
+
+
+def s_accueil_harnais(r: Run) -> None:
+    """Lot A (A2): the Vue humain opens on a « Commencez ici · Module 1 · LLM nu » card (button +
+    « Explorer librement ») and its empty text differs from Contexte LLM's. The scenario
+    arrows moved to C2."""
+    page = r.page
+    card = page.locator("#chat .welcome-card")
+    _first_launch(r)
+    r.check(card.is_visible(), "premier lancement : la carte d'accueil est dans la Vue humain")
+    r.check(
+        _flat(card.locator(".welcome-title").inner_text()) == "Commencez ici · Module 1 · LLM nu",
+        "titre « Commencez ici · Module 1 · LLM nu »",
+        _flat(card.inner_text()),
+    )
+    r.check(
+        card.locator("button.welcome-start").is_visible()
+        and card.locator("button.welcome-explore").is_visible()
+        and page.locator("dialog[open], [aria-modal='true']:visible").count() == 0,
+        "bouton et lien « Explorer librement » présents, aucune fenêtre modale",
+    )
+    human = _flat(page.locator("#chat .empty-note").inner_text())
+    ctx = _flat(page.locator("#ctx .empty-note").first.inner_text())
+    r.check(
+        human != ctx and human, "le texte vide de la Vue humain n'est plus celui de Contexte LLM"
+    )
+    # Keyboard: the button takes the focus and Enter launches the scenario.
+    card.locator("button.welcome-start").focus()
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "bare_llm", 30)
+    r.wait_idle()
+    r.check(page.input_value("#scenario-picker") == "bare_llm", "le bouton lance LLM nu")
+    r.check(card.count() == 0, "la carte disparaît une fois le scénario lancé")
+    todo = page.locator("#scenario-todo")
+    r.check(todo.is_visible() and "À faire" in todo.inner_text(), "la ligne « À faire » s'affiche")
+    # « Explorer librement » closes the card, no scenario launched.
+    _first_launch(r)
+    link = card.locator("button.welcome-explore")
+    link.focus()
+    page.keyboard.press("Enter")
+    time.sleep(0.3)
+    r.check(card.count() == 0, "« Explorer librement » ferme la carte")
+    r.check(
+        page.input_value("#scenario-picker") == "", "« Explorer librement » ne lance aucun scénario"
+    )
+    r.check(
+        "Aucun tour" in page.locator("#chat .empty-note").inner_text(),
+        "la Vue humain garde son propre texte vide",
+    )
+    # The choice holds for the tab: a reload keeps it, « Réinitialiser » brings the card back.
+    page.reload()
+    r.wait_idle()
+    time.sleep(0.3)
+    r.check(card.count() == 0, "« Explorer librement » tient après un rechargement de l'onglet")
+    _first_launch(r)
+    r.check(card.is_visible(), "« Réinitialiser » propose à nouveau la carte d'accueil")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
@@ -21124,6 +21191,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("ui_language", s_ui_language),
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
+    ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("annex_language", s_annex_language),
     ("backend_language", s_backend_language),  # story 7 of 2026-09-30 (languages 5/5)
     ("stream_resync", s_stream_resync),
