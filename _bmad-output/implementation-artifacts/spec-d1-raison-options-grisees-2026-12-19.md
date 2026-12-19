@@ -65,3 +65,13 @@ Relu `b4c30448..2a80df42` (correctifs de la passe 1), base toujours `origin/main
 - Nit · low · revue · accepté : un interrupteur de brique indisponible mais encore voulu (actif pour l'éteindre) n'est pas relié à `brick-why-<id>` ; il n'est pas bloqué, la ligne reste visible juste dessous.
 - Complexité : 0 constat.
 - Rejeté · medium · E2E `model_switch` (arrêt de la sonde < 3 s, vu à 3,4 s et 3,9 s) : pas de cause dans D1. La mesure part avant `stop.click()` (attentes Playwright) et couvre deux lectures de la page ; sur main (fabbfbb8) le même scénario donne 1,8 à 2,4 s sous la charge du poste, sur D1 0,2 à 1,9 s (6 passages, tous verts). Variance due à la charge des agents parallèles, seuil laissé à 3 s.
+
+## D1b : sélecteur de langue de la barre commune
+
+Reste de D1. `site-nav.js` (`renderLanguagePicker`) remplace `disabled` + `title` par `setUnavailable(picker, raison)` : le sélecteur verrouillé (`common.language.locked`) ou hors tour (`busy_text` ou `common.unavailable_outside_turn`) reste focalisable (`aria-disabled`), la raison est écrite après `#language-picker-box` (`.d1-reason`, reliée par `aria-describedby`) et disparaît à la réactivation. `changeLanguage` ignore tout changement tant que le sélecteur est inerte (`reasons.js` avale déjà clic, souris et touches d'un `<select>` inerte, inchangé). Seul le `changing` d'une requête en cours garde `disabled`. E2E réalignés : `_language` et le scénario `/diagnostic` lisent la raison via `_picker_reason` (aria-describedby).
+
+### Revue D1b (2026-12-20, SHA revu fc8749cb après rebase sur be41d6cd, CI : non lue, E2E réels verts)
+- Important, high, second avis : l'E2E `language` focalisait le sélecteur sans ouvrir le menu « Affichage » (panneau masqué) : corrigé (`_open_display` avant `focus()`), confirmé par l'échec puis le vert.
+- Important, medium, second avis : `.d1-reason` sans style sur mcp, security et diagnostic : corrigé (règle commune dans `pages.css`, copie de celle d'app.css).
+- Nit, low, second avis : `renderLanguagePicker(null)` laissait aria-disabled et la raison : corrigé (`setUnavailable(picker, "")`).
+- E2E `language diagnostic mcp_lab_page security_page` : 81 réussies, 0 échec. `ui_language` (1600 × 1000) : antérieur, confié à C2, ignoré.
