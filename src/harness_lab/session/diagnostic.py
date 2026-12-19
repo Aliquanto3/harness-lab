@@ -602,6 +602,18 @@ class DiagnosticSession:
         to_probe: list[discovery.ModelCandidate] = []
         siblings: dict[str, list[discovery.ModelCandidate]] = {}
         for candidate in candidates:
+            if candidate.status == "server" and candidate.gguf_path:
+                # E1 (revue): a served embedding or encoder model (Ollama's `nomic-embed-text`)
+                # is no chat model either: never chosen, by the API nor from a saved choice.
+                served_role = _specialized_role(candidate.gguf_path)
+                if served_role is not None:
+                    candidate.status = "incompatible"
+                    candidate.reason = Message(
+                        "models.capabilities.encoder"
+                        if served_role == "encoder"
+                        else "models.capabilities.pooling"
+                    )
+                continue
             if candidate.status != "found" or not candidate.path:
                 continue
             path = candidate.path

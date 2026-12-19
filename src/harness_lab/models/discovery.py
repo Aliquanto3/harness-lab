@@ -169,11 +169,17 @@ def _manifest_candidates(manifests_dir: Path, blobs_dir: Path) -> dict[str, list
         if not isinstance(manifest, dict):
             continue
         name = _ollama_name(manifest_path, manifests_dir)
-        found = by_name.setdefault(name, [])
-        for layer in manifest.get("layers", []):
+        found: list[ModelCandidate] = []
+        layers = manifest.get("layers")
+        for layer in layers if isinstance(layers, list) else []:
+            if not isinstance(layer, dict):
+                continue
             media_type = layer.get("mediaType", "")
             digest = layer.get("digest", "")
-            blob_path = blobs_dir / digest.replace(":", "-")
+            blob_name = digest.replace(":", "-") if isinstance(digest, str) else ""
+            if not blob_name or blob_name in (".", "..") or Path(blob_name).name != blob_name:
+                continue  # E1 (revue): a digest never leaves `blobs/` (`../x`, an absolute path)
+            blob_path = blobs_dir / blob_name
             if media_type == "application/vnd.ollama.image.model":
                 if blob_path.exists():
                     found.append(
@@ -191,7 +197,19 @@ def _manifest_candidates(manifests_dir: Path, blobs_dir: Path) -> dict[str, list
                         reason=Message("models.discovery.ollama_tensor"),
                     )
                 )
+        _keep_readable(by_name, name, found)  # one name under two hosts: one model (E1)
     return by_name
+
+
+def _keep_readable(
+    kept: dict[str, list[ModelCandidate]], name: str, found: list[ModelCandidate]
+) -> None:
+    """The first listing of `name`, unless only `found` has its model blob."""
+    previous = kept.get(name)
+    if previous is None or (
+        not any(c.status == "found" for c in previous) and any(c.status == "found" for c in found)
+    ):
+        kept[name] = found
 
 
 def _ollama_candidates() -> list[ModelCandidate]:
@@ -202,12 +220,7 @@ def _ollama_candidates() -> list[ModelCandidate]:
     merged: dict[str, list[ModelCandidate]] = {}
     for folder in MANIFEST_DIRS:
         for name, found in _manifest_candidates(root / folder, blobs_dir).items():
-            kept = merged.get(name)
-            if kept is None or (
-                not any(c.status == "found" for c in kept)
-                and any(c.status == "found" for c in found)
-            ):
-                merged[name] = found
+            _keep_readable(merged, name, found)
     return [candidate for found in merged.values() for candidate in found]
 
 

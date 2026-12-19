@@ -1517,11 +1517,22 @@
       return parts.length ? `${o.label} (${parts.join(" · ")})` : o.label;
     }
 
-    // E1: a publisher's shown name: OpenRouter's labels start with it (« Anthropic: Claude… »),
-    // else its id prefix.
-    function publisherName(o) {
-      const head = (o.label ?? "").split(": ");
-      return head.length > 1 && head[0].trim() ? head[0].trim() : o.publisher;
+    // E1: a publisher's shown name: the prefix most of its OpenRouter labels start with
+    // (« Anthropic: Claude… »), whatever the filter; else its id prefix.
+    function publisherNames(options) {
+      const counts = new Map();
+      for (const o of options) {
+        const head = (o.label ?? "").split(": ");
+        if (!o.publisher || head.length < 2 || !head[0].trim()) continue;
+        const seen = counts.get(o.publisher) ?? new Map();
+        seen.set(head[0].trim(), (seen.get(head[0].trim()) ?? 0) + 1);
+        counts.set(o.publisher, seen);
+      }
+      const names = new Map();
+      for (const [publisher, seen] of counts) {
+        names.set(publisher, [...seen].sort((a, b) => b[1] - a[1])[0][0]);
+      }
+      return names;
     }
 
     // The menu: « Recommandés » then « Tous les modèles »; the recommended ones and the picked
@@ -1552,10 +1563,11 @@
       if (new Set(menu.others.map((o) => o.publisher).filter(Boolean)).size > 1) {
         const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
         const publishers = new Map();
+        const names = publisherNames(menu.others);
         const rest = [];
         for (const o of others) {
           if (!o.publisher) { rest.push(o); continue; }
-          if (!publishers.has(o.publisher)) publishers.set(o.publisher, { name: publisherName(o), options: [] });
+          if (!publishers.has(o.publisher)) publishers.set(o.publisher, { name: names.get(o.publisher) ?? o.publisher, options: [] });
           publishers.get(o.publisher).options.push(o);
         }
         for (const { name, options } of [...publishers.values()].sort((a, b) => byName(a.name, b.name))) {

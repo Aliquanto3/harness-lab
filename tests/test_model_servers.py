@@ -872,6 +872,36 @@ def test_saved_server_choice_with_the_server_off(monkeypatch, tmp_path, fake):
     )
 
 
+def test_a_served_embedding_model_is_never_chosen(monkeypatch, tmp_path, fake):
+    """E1 (revue): a served model whose GGUF is an embedding one is refused, by the intention
+    and from a saved choice, and stays in « Modèles spécialisés » of the model table."""
+    fake.ollama = False
+    fake.model_path = str(
+        write_gguf(
+            tmp_path / "nomic-embed.gguf",
+            {"general.architecture": "nomic-bert", "nomic-bert.pooling_type": 1},
+        )
+    )
+    ref = "llama_server/nomic-embed.gguf"
+    config.save_setting("selected_model", {"kind": "server", "ref": ref})
+    session = _diagnostic(monkeypatch, tmp_path, models=("A.gguf",))
+
+    result = session.check_model()  # the saved choice is not taken back
+    assert result.server is None and result.model_path == str(config.models_dir() / "A.gguf")
+    [served] = [c for c in result.candidates if c.source == "server"]
+    assert served.status == "incompatible"
+
+    refused = session.select_server(ref)  # nor chosen by `select_model{kind: server}`
+    assert refused.server is None and "il ne génère pas de texte" in (
+        render(refused.message_text, "fr") if refused.message_text else ""
+    )
+    from harness_lab.models import catalog as model_catalog
+
+    entries = model_catalog.local_entries(refused.candidates, config.load_config(), lang="fr")
+    [entry] = [e for e in entries if e.kind == "server"]
+    assert entry.specialized == "embedding" and entry.usable is False
+
+
 def test_servers_only_block_with_a_choice(monkeypatch, tmp_path, fake):
     fake.ollama = False
     session = _diagnostic(monkeypatch, tmp_path)

@@ -245,3 +245,31 @@ def test_blob_missing_says_both_folders(monkeypatch, tmp_path):
     assert f"{root / 'manifests-v2'}, {root / 'manifests'}" in text
     assert f"ses fichiers dans {root / 'blobs'}" in text
     assert "OLLAMA_MODELS" in text
+
+
+def test_one_name_under_two_hosts_of_one_folder_is_one_model(monkeypatch, tmp_path):
+    """E1 (revue): `ollama.com/library/x` and `registry.ollama.ai/library/x` are both `x`."""
+    root = tmp_path / "ollama"
+    monkeypatch.setenv("OLLAMA_MODELS", str(root))
+    kept = _manifest(root, "manifests-v2", "ollama.com/library/x/latest", "aa", blob=True)
+    _manifest(root, "manifests-v2", "registry.ollama.ai/library/x/latest", "bb", blob=True)
+
+    candidates = [c for c in discovery._ollama_candidates() if c.name == "x:latest"]
+
+    assert [(c.status, c.path) for c in candidates] == [("found", str(kept))]
+
+
+@pytest.mark.parametrize("digest", ["sha256:../../secret", "../outside", "..", ""])
+def test_a_digest_never_leaves_the_blobs_folder(monkeypatch, tmp_path, digest):
+    """E1 (revue): a manifest's digest names a file of `blobs/`, nothing above it."""
+    root = tmp_path / "ollama"
+    monkeypatch.setenv("OLLAMA_MODELS", str(root))
+    (root / "blobs").mkdir(parents=True)
+    (tmp_path / "secret").write_bytes(b"GGUF")
+    (root / "outside").write_bytes(b"GGUF")
+    path = root / "manifests-v2" / "ollama.com" / "library" / "x" / "latest"
+    path.parent.mkdir(parents=True)
+    layer = {"mediaType": "application/vnd.ollama.image.model", "digest": digest}
+    path.write_text(json.dumps({"layers": [layer, "not a layer"]}), encoding="utf-8")
+
+    assert [c for c in discovery._ollama_candidates() if c.status == "found"] == []

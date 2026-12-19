@@ -37,3 +37,15 @@ Fichiers : `models/discovery.py` (`MANIFEST_DIRS`, `_manifest_candidates`, `_oll
 - Pastille : taille fixe (18 px, 11 px en petit), plus liée à l'échelle typographique (23 px en projection) ; vérifiée par E2E sur « OR », « WM », « G ». Thème sombre : seules les couleurs changent, non revérifié à l'œil.
 
 Reports : aucun.
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu 22cef1a5, CI absente)
+Base `main` ec5e5d4d à jour ; branche non poussée (consigne), pas de run de CI de branche : tests ciblés et E2E locaux.
+- Important · medium · second avis 1 · corrigé : un modèle servi (Ollama ou llama-server) dont le GGUF est un embedding ou un encodeur restait choisissable (`select_model{kind: server}`, choix mémorisé), la découverte ne lisant l'en-tête que des fichiers. `_discover` lit désormais le rôle des candidats `server` qui ont un `gguf_path` et les passe `incompatible` (raison pooling ou encodeur) : `_served` les refuse ; la carte reste dans « Modèles spécialisés » (le catalogue lit le rôle dans l'en-tête). Test `test_a_served_embedding_model_is_never_chosen` (échoue sans le correctif).
+- Nit · low · second avis 2 · corrigé : le nom d'un groupe d'éditeur venait du libellé de sa première option visible ; il vient maintenant du préfixe le plus fréquent de ses libellés, sur la liste non filtrée (`publisherNames`), sinon du préfixe d'id.
+- Pre-existing · low · second avis 3 · corrigé (garde triviale) : un `digest` de manifeste pouvait viser un fichier hors de `blobs/` (`../x`) ; il est ignoré, ainsi qu'une couche qui n'est pas un objet. Test `test_a_digest_never_leaves_the_blobs_folder`.
+- Nit · low · second avis 4 · corrigé : un même nom sous deux hôtes d'un dossier (`ollama.com` et `registry.ollama.ai`) donnait deux candidats ; même règle que entre dossiers (`_keep_readable`). Test `test_one_name_under_two_hosts_of_one_folder_is_one_model`.
+- Vérifié : CA9 (1600 × 900, vue compacte) passe dans l'E2E `diagnostic` ; capture `01f` en thème sombre : logos Groq et OpenRouter, pastilles d'une lettre dans leur case (pastille de deux lettres non capturée en sombre, seules les couleurs changent).
+- Complexité : aucun constat (listes bornées par le nombre de modèles, une passe par rendu).
+Tests : 595 tests ciblés verts, contrôle rapide vert, E2E `diagnostic cloud_catalog model_catalog local_server` 148/148 (captures inchangées restaurées).
