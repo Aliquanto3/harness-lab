@@ -386,3 +386,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 21:20 · A4 · E2E · ponts_ateliers, accueil_harnais, scenario_todo, rag : 90 réussies, 0 échec · fa8b71ae
 - 2026-12-19 21:20 · A4 · second-avis · 1 high (locator .brick-workshop-link ambigu dans l'E2E MCP, deux cartes avec lien), 2 low · fa8b71ae
 - 2026-12-19 21:20 · A4 · review · lancé · fa8b71ae
+- 2026-12-19 21:27 · A4 · review · 1 high corrigé (locator de la carte MCP), 3 low corrigés ; E2E ponts_ateliers, mcp_lab, mcp_lab_page 76/76 ; PR #217 ouverte · 449b495c
+- 2026-12-19 21:27 · A4 · décision · orchestrateur : pas de 2e passe (correctif limité au test E2E, vérifié par l'E2E) · 449b495c
