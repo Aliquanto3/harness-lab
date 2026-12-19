@@ -18,3 +18,15 @@ Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml
 ## Reports
 
 - Seuls les scénarios nommés portent le pont ; `rag_rerank`, `rag_agentic`, `mcp_lazy` n'en ont pas.
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu fa8b71ae, CI absente)
+
+CI de branche : aucune sur ce SHA (branche non poussée) ; elle tourne sur la PR. Base à jour (origin/main 95718e22).
+
+- Important · high · second avis 1 · corrigé : `_mcp_lab` (run_e2e.py) lisait `a.brick-workshop-link` sans filtre ; avec la carte RAG, deux liens matchent et le mode strict de Playwright casse le scénario. Sélecteur limité à `[href="/mcp"]` ; seul usage dans run_e2e.py.
+- Nit · low · second avis 2 · corrigé : le lien de la carte RAG est vérifié dans l'E2E `ponts_ateliers` (adresse `/rag`, libellé « Atelier RAG »).
+- Nit · low · second avis 3 · corrigé : `test_labels_are_translated_and_addresses_identical` vérifie aussi le libellé traduit de la carte RAG (fr, en, de) ; `test_i18n` reste sur l'adresse (libellés libres).
+- Nit · low · reviewer · corrigé : `data-focus-key="workshop"` du lien de carte, non qualifié, deviendrait ambigu au deuxième lien de carte ; passe à `workshop:<brique>`.
+- Complexité : 0 constat.

@@ -1312,7 +1312,7 @@ function renderBricks() {
       // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
       const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
       link.href = brick.workshop_link.href;
-      link.dataset.focusKey = "workshop";
+      link.dataset.focusKey = `workshop:${brick.id}`;
       card.appendChild(link);
     }
     if (brick.id === "mcp") {

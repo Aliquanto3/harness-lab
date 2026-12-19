@@ -56,6 +56,8 @@ def test_labels_are_translated_and_addresses_identical():
         "en": "LLM workshop",
         "de": "LLM-Werkstatt",
     }
+    card_labels = {lang: load_brick_content("rag", lang).workshop_link.label_text for lang in LANGS}
+    assert card_labels == {"fr": "Atelier RAG", "en": "RAG workshop", "de": "RAG-Werkstatt"}
     assert _scenarios("fr").scenarios["hooks"].further_links[0].label_text == "Page Sécurité"
     for lang in LANGS:
         assert [link.href for link in _scenarios(lang).scenarios["mcp_full"].further_links] == [

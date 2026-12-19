@@ -7207,7 +7207,8 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(ok, "barre commune entière avec six onglets, sur une ligne, à 1600 × 1000", detail)
     r.check(
         page.locator('a.brick-workshop-link[href="/mcp"]').count() == 1
-        and page.locator("a.brick-workshop-link").inner_text().strip() == "Atelier MCP",
+        and page.locator('a.brick-workshop-link[href="/mcp"]').inner_text().strip()
+        == "Atelier MCP",
         "la carte de la brique MCP renvoie à l'atelier MCP (« Atelier MCP »)",
     )
     link.click()
@@ -21139,6 +21140,13 @@ def s_ponts_ateliers(r: Run) -> None:
         and _flat(further.inner_text()) == "Pour aller plus loin : Atelier LLM",
         "la consigne de LLM nu se termine par « Pour aller plus loin : Atelier LLM »",
         _flat(further.inner_text()),
+    )
+    rag_card = page.locator('#bricks article.brick-card[data-brick="rag"] a.brick-workshop-link')
+    r.check(
+        rag_card.count() == 1
+        and rag_card.get_attribute("href") == "/rag"
+        and _flat(rag_card.inner_text()) == "Atelier RAG",
+        "la carte de la brique RAG renvoie à l'atelier RAG (« Atelier RAG »)",
     )
     link = further.locator("a")
     r.check(link.get_attribute("href") == "/llm", "le lien vise l'atelier LLM")
