@@ -84,7 +84,7 @@ common:
     mcp: "MCP"
     mcp_title: "Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)"
     security: "Sécurité"
-    security_title: "Sécurité : matrice des risques, contrôles actifs, journal complet et limites du harnais"
+    security_title: "Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais"
   glossary:
     button: "Glossaire"
     title: "Glossaire du harnais"
@@ -110,7 +110,7 @@ common:
     announce: "Étape {n} sur {total} : {name}"
   # Lot 4 (AD-28): the panes' mechanics (static/panes.js), shared by the workshops.
   # Story 9 (CAP-7, CAP-9): the barre commune's two buttons (`bar.js`), shared by the five
-  # pages: « Dépense » (the session's spend and its economies) and « Journal » (its refusals
+  # pages: « Dépense » (the session's spend and its economies) and « Activité » (its refusals
   # and blocks, with a 5-event preview).
   bar:
     spend:
@@ -155,9 +155,9 @@ common:
         ring_unpriced: "Hors anneau : {calls} sans prix déclaré (impossible à chiffrer, donc absent de l'anneau)."
         empty: "Rien de compté pour l'instant."
     log:
-      label: "Journal"
+      label: "Activité"
       panel_title: "Derniers événements"
-      all_link: "Tout le journal"
+      all_link: "Journal de sécurité complet (page Sécurité)"
       empty: "Aucun événement pour l'instant."
       filter_security: "Sécurité seulement"
       more: "Voir plus"
@@ -173,9 +173,9 @@ common:
         one: "{count} refus"
         other: "{count} refus"
       aria_label:
-        one: "Journal, {count} refus ou blocage"
-        other: "Journal, {count} refus ou blocages"
-      aria_label_zero: "Journal, aucun refus ni blocage"
+        one: "Activité, {count} refus ou blocage"
+        other: "Activité, {count} refus ou blocages"
+      aria_label_zero: "Activité, aucun refus ni blocage"
       decisions:
         allow: "Autorisé"
         allow_once: "Autorisé une fois"
@@ -215,7 +215,7 @@ common:
       llm: "Atelier LLM de HarnessLab : l'intérieur du modèle actif, ses tokens, ses vecteurs et sa génération token par token."
       rag: "Atelier RAG de HarnessLab : construisez une chaîne de recherche (découpage, embedding, base vectorielle, reranking), comparez-la, attaquez-la et évaluez-la."
       mcp: "Atelier MCP de HarnessLab : le protocole MCP pas à pas, de la poignée de main JSON-RPC à l'appel d'un outil."
-      security: "Sécurité de HarnessLab : matrice des risques, contrôles actifs, journal complet et limites du harnais."
+      security: "Sécurité de HarnessLab : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais."
       diagnostic: "Modèles de HarnessLab : modèles installés, capacités, téléchargement et diagnostic de la machine."
 
 main:
@@ -534,7 +534,7 @@ main:
   turn:
     name: "Tour {n}"
     name_inline: "tour {n}"
-    id_title: "Identifiant du tour dans le journal : {id}"
+    id_title: "Identifiant du tour dans le journal des événements : {id}"
   compare:
     no_brick: "Hors brique (message et gabarit)"
     absent: "{turn} : absent de ce contexte{delta}."
@@ -579,7 +579,7 @@ main:
           one: "Reprendre l'historique ({count} échange)"
           other: "Reprendre l'historique ({count} échanges)"
         compacted: "L'historique a été compacté ou réduit avant ce tour : il est repris tel que le modèle l'a reçu (résumé compris)."
-        unavailable: "L'historique de ce tour ne peut pas être reconstitué depuis le journal : il ne sera pas repris."
+        unavailable: "L'historique de ce tour ne peut pas être reconstitué depuis le journal des événements : il ne sera pas repris."
       freeze_prompt: "Figer ce prompt système dans le cas"
       approval:
         label: "Validation humaine (H5) pendant l'exécution"
@@ -999,9 +999,9 @@ main:
     label: "Données sortantes"
     request: "Requête"
     headers: "En-têtes"
-    masked: "Valeur masquée par le harnais : jamais écrite dans le journal"
+    masked: "Valeur masquée par le harnais : jamais écrite dans le journal des événements"
     headers_not_traced: "En-têtes non tracés pour cet événement."
-    masked_note: "[masqué] : valeur secrète ou propre à la session (clé, cookie, identifiant de session…), remplacée par le harnais avant le journal. Le nom de l'en-tête reste visible."
+    masked_note: "[masqué] : valeur secrète ou propre à la session (clé, cookie, identifiant de session…), remplacée par le harnais avant le journal des événements. Le nom de l'en-tête reste visible."
     headers_at_send: "Posés par le client HTTP à l'envoi (User-Agent, Accept…) : si l'appel est accepté, ils seront visibles dans les données sortantes de l'étape de l'outil."
     body: "Corps"
     no_body: "Aucun corps : seule l'adresse sort du poste."
@@ -1259,7 +1259,7 @@ main:
     core:
       loop: "Boucle d'appels au modèle, avec des bornes sur le nombre d'appels et de relances."
       llm: "Moteur local ou fournisseur cloud, et gabarit de conversation."
-      orchestration: "Journal des étapes et vue Orchestration."
+      orchestration: "Journal des événements et vue Orchestration."
   outbound_summary:
     no_turn: "Aucun tour affiché : rien n'a quitté le poste pendant un tour."
     at_turn: "Au tour {n}"
@@ -1740,7 +1740,7 @@ mcp:
     allow_once: "Autoriser une fois"
     deny: "Refuser"
   security_journal:
-    download: "Télécharger le journal (CSV)"
+    download: "Télécharger le journal de sécurité (CSV)"
   # CAP-4 : bloc GitHub de l'atelier MCP (connexion par code, OAuth App HarnessLab).
   github:
     title: "GitHub"
@@ -2102,7 +2102,7 @@ security:
     blocked: "Qu'est-ce qui a été bloqué ?"
     not_covered: "Qu'est-ce qui n'est pas couvert ?"
     go_matrix: "Voir dans la matrice"
-    go_journal: "Voir dans le journal"
+    go_journal: "Voir dans le journal de sécurité"
     go_limits: "Voir les limites"
   # Story 16.7 (CAP-10) : le schéma « Le chemin d'un message », 5 étapes.
   path:
@@ -2123,7 +2123,7 @@ security:
       text: "Le harnais applique la règle de l'outil : autoriser, vous demander, refuser."
       go: "Matrice des risques"
     journal:
-      title: "Journal"
+      title: "Journal de sécurité"
       text: "Chaque décision y est notée, sans aucun secret."
       go: "Journal de sécurité"
     events:

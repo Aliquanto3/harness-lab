@@ -75,7 +75,7 @@ common:
     mcp: "MCP"
     mcp_title: "MCP-Werkstatt: das MCP-Protokoll zum Ausprobieren (JSON-RPC-Handshake, Dokumentation der Tools, Aufruf)"
     security: "Sicherheit"
-    security_title: "Sicherheit: Risikomatrix, aktive Kontrollen, vollständiges Protokoll und die Grenzen des Harness"
+    security_title: "Sicherheit: Risikomatrix, aktive Kontrollen, vollständiges Sicherheitsprotokoll und die Grenzen des Harness"
   glossary:
     button: "Glossar"
     title: "Glossar des Harness"
@@ -99,7 +99,7 @@ common:
     position: "Schritt {n} / {total}"
     announce: "Schritt {n} von {total}: {name}"
   # Story 9 (CAP-7, CAP-9): the barre commune's two buttons (`bar.js`), shared by the five
-  # pages: « Dépense » (the session's spend and its economies) and « Journal » (its refusals
+  # pages: « Dépense » (the session's spend and its economies) and « Activité » (its refusals
   # and blocks, with a 5-event preview).
   bar:
     spend:
@@ -144,9 +144,9 @@ common:
         ring_unpriced: "Außerhalb des Rings: {calls} ohne angegebenen Preis (nicht bezifferbar, daher nicht im Ring)."
         empty: "Noch nichts gezählt."
     log:
-      label: "Protokoll"
+      label: "Aktivität"
       panel_title: "Letzte Ereignisse"
-      all_link: "Gesamtes Protokoll"
+      all_link: "Vollständiges Sicherheitsprotokoll (Seite Sicherheit)"
       empty: "Noch kein Ereignis."
       filter_security: "Nur Sicherheit"
       more: "Mehr anzeigen"
@@ -162,9 +162,9 @@ common:
         one: "{count} Ablehnung"
         other: "{count} Ablehnungen"
       aria_label:
-        one: "Protokoll, {count} Ablehnung oder Blockierung"
-        other: "Protokoll, {count} Ablehnungen oder Blockierungen"
-      aria_label_zero: "Protokoll, keine Ablehnung oder Blockierung"
+        one: "Aktivität, {count} Ablehnung oder Blockierung"
+        other: "Aktivität, {count} Ablehnungen oder Blockierungen"
+      aria_label_zero: "Aktivität, keine Ablehnung oder Blockierung"
       decisions:
         allow: "Erlaubt"
         allow_once: "Einmal erlaubt"
@@ -205,7 +205,7 @@ common:
       llm: "Die LLM-Werkstatt von HarnessLab: das Innere des aktiven Modells, seine Tokens, seine Vektoren und die Generierung Token für Token."
       rag: "Die RAG-Werkstatt von HarnessLab: Bauen Sie eine Suchkette (Zerlegung, Embedding, Vektordatenbank, Reranking), vergleichen, attackieren und bewerten Sie sie."
       mcp: "Die MCP-Werkstatt von HarnessLab: das MCP-Protokoll Schritt für Schritt, vom JSON-RPC-Handshake bis zum Tool-Aufruf."
-      security: "Sicherheit in HarnessLab: Risikomatrix, aktive Kontrollen, vollständiges Journal und Grenzen des Harness."
+      security: "Sicherheit in HarnessLab: Risikomatrix, aktive Kontrollen, vollständiges Sicherheitsprotokoll und Grenzen des Harness."
       diagnostic: "Modelle in HarnessLab: installierte Modelle, Fähigkeiten, Download und Diagnose des Rechners."
 
 main:
@@ -522,7 +522,7 @@ main:
   turn:
     name: "Runde {n}"
     name_inline: "Runde {n}"
-    id_title: "Kennung der Runde im Protokoll: {id}"
+    id_title: "Kennung der Runde im Ereignisprotokoll: {id}"
   compare:
     no_brick: "Kein Baustein (Nachricht und Vorlage)"
     absent: "{turn}: fehlt in diesem Kontext{delta}."
@@ -567,7 +567,7 @@ main:
           one: "Verlauf übernehmen ({count} Austausch)"
           other: "Verlauf übernehmen ({count} Austausche)"
         compacted: "Der Verlauf wurde vor diesem Turn verdichtet oder gekürzt: Er wird so übernommen, wie das Modell ihn erhalten hat (Zusammenfassung inbegriffen)."
-        unavailable: "Der Verlauf dieses Turns lässt sich aus dem Journal nicht rekonstruieren: Er wird nicht übernommen."
+        unavailable: "Der Verlauf dieses Turns lässt sich aus dem Ereignisprotokoll nicht rekonstruieren: Er wird nicht übernommen."
       freeze_prompt: "Diesen Systemprompt im Fall festhalten"
       approval:
         label: "Menschliche Freigabe (H5) während des Laufs"
@@ -987,9 +987,9 @@ main:
     label: "Ausgehende Daten"
     request: "Anfrage"
     headers: "Header"
-    masked: "Vom Harness maskierter Wert: wird nie ins Protokoll geschrieben"
+    masked: "Vom Harness maskierter Wert: wird nie ins Ereignisprotokoll geschrieben"
     headers_not_traced: "Für dieses Ereignis wurden keine Header erfasst."
-    masked_note: "[masqué]: geheimer oder sitzungsspezifischer Wert (Schlüssel, Cookie, Sitzungskennung…), vom Harness vor dem Protokoll ersetzt. Der Name des Headers bleibt sichtbar."
+    masked_note: "[masqué]: geheimer oder sitzungsspezifischer Wert (Schlüssel, Cookie, Sitzungskennung…), vom Harness vor dem Ereignisprotokoll ersetzt. Der Name des Headers bleibt sichtbar."
     headers_at_send: "Vom HTTP-Client beim Senden gesetzt (User-Agent, Accept…): Wird der Aufruf erlaubt, sind sie in den ausgehenden Daten des Tool-Schritts sichtbar."
     body: "Body"
     no_body: "Kein Body: Nur die Adresse verlässt den Arbeitsplatz."
@@ -1195,7 +1195,7 @@ main:
       model_binding_mismatch: "anderes Modell"
       organization_binding_mismatch: "andere Organisation"
     estimate: "{tokens} Tokens (Schätzung)"
-    cleared: "die vorigen Runden bleiben in diesem Protokoll"
+    cleared: "die vorigen Runden bleiben in diesem Ereignisprotokoll"
     reset: "zurück zum nackten LLM; die vorigen Ereignisse bleiben auf dem Server"
     no_scenario: "kein aktives Szenario"
   pane_subtitles:
@@ -1247,7 +1247,7 @@ main:
     core:
       loop: "Schleife von Modellaufrufen, mit Grenzen für Aufrufe und Wiederholungen."
       llm: "Lokale Engine oder Cloud-Anbieter und Gesprächsvorlage."
-      orchestration: "Schrittprotokoll und Ansicht Orchestrierung."
+      orchestration: "Ereignisprotokoll und Ansicht Orchestrierung."
   outbound_summary:
     no_turn: "Keine Runde angezeigt: Während einer Runde hat nichts den Arbeitsplatz verlassen."
     at_turn: "In Runde {n}"
@@ -1721,7 +1721,7 @@ mcp:
     allow_once: "Einmal erlauben"
     deny: "Ablehnen"
   security_journal:
-    download: "Journal herunterladen (CSV)"
+    download: "Sicherheitsprotokoll herunterladen (CSV)"
   github:
     title: "GitHub"
     intro: "Verbindung mit Ihrem GitHub-Konto per OAuth (einer delegierten Berechtigung, ohne Ihr Passwort zu teilen), OAuth-App HarnessLab, per Code. HarnessLab erhält nur die Rechte, die Sie zulassen, in Form eines Tokens (eines auf diese Rechte begrenzten Zugangsnachweises)."
@@ -2080,7 +2080,7 @@ security:
     blocked: "Was wurde blockiert?"
     not_covered: "Was ist nicht abgedeckt?"
     go_matrix: "In der Matrix ansehen"
-    go_journal: "Im Protokoll ansehen"
+    go_journal: "Im Sicherheitsprotokoll ansehen"
     go_limits: "Die Grenzen ansehen"
   path:
     title: "Der Weg einer Nachricht"
@@ -2100,7 +2100,7 @@ security:
       text: "Der Harness wendet die Regel des Werkzeugs an: erlauben, nachfragen, ablehnen."
       go: "Risikomatrix"
     journal:
-      title: "Protokoll"
+      title: "Sicherheitsprotokoll"
       text: "Jede Entscheidung wird dort vermerkt, ohne jedes Geheimnis."
       go: "Sicherheitsprotokoll"
     events:
@@ -2206,7 +2206,7 @@ security:
     subtitle: "Alle Ereignisse der Sitzung, die neuesten zuerst. Es enthält kein Geheimnis."
     download: "Herunterladen (CSV)"
     empty: "Noch kein Ereignis."
-    why: "Eine Entscheidung, die man nicht nachlesen kann, lässt sich nicht kontrollieren. Das Protokoll zeigt, wer was entschieden hat, und warum."
+    why: "Eine Entscheidung, die man nicht nachlesen kann, lässt sich nicht kontrollieren. Das Sicherheitsprotokoll zeigt, wer was entschieden hat, und warum."
     filter_empty: "Kein Ereignis für diesen Filter."
     filters:
       all: "Alle ({count})"

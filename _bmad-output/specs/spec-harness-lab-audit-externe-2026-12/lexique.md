@@ -19,3 +19,14 @@ Un nom par objet dans les textes visibles (fr, en, de). À réutiliser par E3, E
 Contenus nouveaux : utiliser ces noms ; le test refuse les noms bannis dans les textes visibles.
 
 Clés des textes neufs de B2 : `common.b2_ui.*` (`toolbar_label`, `diagnostic_title`, `meta.<page>`) dans `content/ui.yaml` et ses surcouches.
+
+## Journaux (story D4, 2026-12-19)
+
+| Objet | Nom retenu (fr / en / de) | Noms bannis |
+|---|---|---|
+| Bouton de la barre du haut (refus et blocages, 5 derniers événements) | « Activité » / « Activity » / « Aktivität » ; lien du panneau : « Journal de sécurité complet (page Sécurité) » | « Journal » / « Log » / « Protokoll » seuls pour ce bouton |
+| Journal d'événements de la séance (Harnais, replié) | « Journal des événements » / « Event log » / « Ereignisprotokoll » | « journal » seul |
+| Journal de la page Sécurité (décisions des outils et garde-fous) | « Journal de sécurité » / « Security journal » / « Sicherheitsprotokoll » | « journal complet », « Journal » seul |
+| Fichier écrit par le hook de journalisation | « Journal d'audit » / « Audit log » / « Audit-Protokoll » (inchangé) | |
+
+La carte « Qu'est-ce qui a été bloqué ? » ne compte pas les blocages des hooks et le dit (`security.questions.d4_hooks_not_counted`).

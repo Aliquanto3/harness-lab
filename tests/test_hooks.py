@@ -839,3 +839,23 @@ def test_h5_is_not_concerned_by_the_local_mcp_server():
     ctx = HookContext("before_tool", "t1", call=ToolCall("local__define_term", {}), spec=spec)
     assert spec.preview is None and ask(ctx) is None
     session.close()
+
+
+def test_d4_a_hook_block_is_not_counted_by_the_security_page_and_the_card_says_so():
+    """D4: the page Sécurité counts tool refusals and guardrail blocks, not a hook's block;
+    the « bloqué » card says so, and no security-journal entry carries the prompt or answer."""
+    engine, session = hooks_session([call("read_file", path=SECRET), "Je ne peux pas le lire."])
+    events = _run(session, "Quel est le budget du projet ?")
+    assert ("h1", "before_tool", "block") in decisions(events)
+
+    blocked = session.security_state()["questions"]["blocked"]
+    assert blocked["count"] == 0
+    assert blocked["detail_text"] == (
+        "Aucun refus ni blocage pour l'instant. Les blocages des hooks ne sont pas comptés ici : "
+        "ils se lisent dans le journal d'audit (écran Harnais)."
+    )
+    assert session.security_journal_denied_count() == 0
+    for entry in session.security_journal_entries():  # whatever is logged, never the exchange
+        assert "budget du projet" not in json.dumps(entry, ensure_ascii=False)
+        assert "Je ne peux pas le lire" not in json.dumps(entry, ensure_ascii=False)
+    session.close()

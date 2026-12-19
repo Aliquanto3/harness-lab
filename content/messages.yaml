@@ -2320,6 +2320,7 @@ security:
       one: "{count} message bloqué"
       other: "{count} messages bloqués"
     nothing_blocked: "Aucun refus ni blocage pour l'instant."
+    d4_hooks_not_counted: "Les blocages des hooks ne sont pas comptés ici : ils se lisent dans le journal d'audit (écran Harnais)."
     not_covered:
       one: "{count} limite connue, à garder en tête"
       other: "{count} limites connues, à garder en tête"
