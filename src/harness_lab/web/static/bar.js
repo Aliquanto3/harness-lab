@@ -338,6 +338,23 @@ function renderSpendPanel() {
   }
   if (c.kv_time_saved_s > 0) lines.push(t("common.bar.spend.summary_kv", { seconds: kvSeconds(c.kv_time_saved_s) }));
   summary.textContent = lines.join(" ");
+  // B5: « Sans optimisation » and what the estimate leaves out, said in words, always visible.
+  let help = $("bar-spend-help");
+  if (!help) {
+    help = document.createElement("p");
+    help.id = "bar-spend-help";
+    help.className = "bar-flyout-note";
+    summary.after(help);
+  }
+  const strong = document.createElement("strong");
+  strong.textContent = t("common.spend_help.not_counted_title");
+  help.replaceChildren(
+    t("common.spend_help.without_optimization"),
+    " ",
+    strong,
+    " ",
+    t("common.spend_help.not_counted_text"),
+  );
   const footprint = $("bar-spend-footprint");
   const green = (c.impact_calls ?? 0) > 0;
   if (footprint) {

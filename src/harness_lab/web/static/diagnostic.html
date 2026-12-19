@@ -300,7 +300,7 @@
       <h2 id="cloud-title" data-i18n="diagnostic.cloud_title">☁️ Modèles cloud</h2>
       <p class="diagnostic-help" data-i18n="diagnostic.cloud_help">Hors du poste : chaque appel envoie tout le contexte au fournisseur.</p>
       <!-- Finition V1 (#27): the session's cap and its spend so far (diagnostic.cloud_cap). -->
-      <p class="diagnostic-help" id="cloud-cap" hidden></p>
+      <div class="diagnostic-help" id="cloud-cap" hidden></div>
       <div id="cloud-models" class="model-groups"><p class="models-zone-note loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</p></div>
     </section>
     <p class="models-note" data-i18n="models.note">Capacités lues comme au chargement : mêmes règles que les cartes des briques.</p>
@@ -619,7 +619,16 @@
       if (capEl.hidden) return;
       const usd = (n) => t("common.format.usd", { amount: numberFormat({ maximumSignificantDigits: 4 }).format(n) });
       const total = `${spendCap.approx ? "≈ " : ""}${usd(spendCap.total_usd)}`;
-      capEl.textContent = t("diagnostic.cloud_cap", { total, cap: usd(spendCap.cap_usd) });
+      // B5: the cap said by its meaning; the technical setting in a folded detail.
+      const meaning = document.createElement("p");
+      meaning.textContent = t("diagnostic.cloud_cap", { total, cap: usd(spendCap.cap_usd) });
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = t("diagnostic.cloud_cap_setting_title");
+      const setting = document.createElement("p");
+      setting.textContent = t("diagnostic.cloud_cap_setting");
+      details.append(summary, setting);
+      capEl.replaceChildren(meaning, details);
     }
 
     // ---------- each card's state (EXPERIENCE.md > State Patterns) ----------

@@ -141,7 +141,7 @@ common:
         ring_label: "Wohin das Geld geht: {post} {percent} % der Kosten"
         ring_item: "{post}: {amount} ({percent} %)"
         ring_none: "Kein Aufruf mit Preis."
-        ring_unpriced: "Außerhalb des Rings: {calls} ohne angegebenen Preis."
+        ring_unpriced: "Außerhalb des Rings: {calls} ohne angegebenen Preis (nicht bezifferbar, daher nicht im Ring)."
         empty: "Noch nichts gezählt."
     log:
       label: "Protokoll"
@@ -190,6 +190,12 @@ common:
     resize_left: "Größe zwischen {pane} und den anderen Bereichen ändern"
     resize_bottom: "Größe zwischen der oberen Reihe ({names}) und {pane} ändern"
     resize_between: "Größe zwischen {a} und {b} ändern"
+
+  # B5: die Ausgabenübersicht in einfachen Worten (bar.js).
+  spend_help:
+    without_optimization: "„Ohne Optimierung“: was die Sitzung ohne Prompt-Cache und ohne Komprimierung gekostet hätte."
+    not_counted_title: "Was die Schätzung nicht zählt:"
+    not_counted_text: "Aufrufe ohne angegebenen Preis („außerhalb des Rings“), lokale Modelle (kostenlos, verbrauchen aber Strom), Steuern und Rabatte sowie die echte Rechnung des Anbieters. Es ist eine Schätzung, nicht Ihre Rechnung."
 
 main:
   page_title: "HarnessLab — Harness-Werkstatt"
@@ -1819,7 +1825,9 @@ diagnostic:
   candidates_title: "💻 Erkannte lokale Modelle"
   cloud_title: "☁️ Cloud-Modelle"
   cloud_help: "Außerhalb des Arbeitsplatzes: Jeder Aufruf sendet den gesamten Kontext an den Anbieter."
-  cloud_cap: "Ausgabenobergrenze der Sitzung: {total} von {cap} ausgegeben. Sobald sie erreicht ist, sendet HarnessLab keine kostenpflichtigen Aufrufe mehr; die Obergrenze wird über [finops] max_session_usd in settings.json eingestellt, bei gestopptem HarnessLab, das danach neu gestartet wird."
+  cloud_cap: "Ausgabenobergrenze der Sitzung: {total} von {cap} ausgegeben. Sie schützt vor einer unerwarteten Rechnung: Sobald sie erreicht ist, sendet HarnessLab keine kostenpflichtigen Aufrufe mehr (lokale Modelle bleiben nutzbar)."
+  cloud_cap_setting_title: "Obergrenze einstellen (für die Installation)"
+  cloud_cap_setting: "Die Obergrenze wird über [finops] max_session_usd in settings.json eingestellt, bei gestopptem HarnessLab, das danach neu gestartet wird."
   path_label: "Oder geben Sie den Pfad einer GGUF-Datei an:"
   path_placeholder: 'C:\Pfad\zum\Modell.gguf'
   path_button: "Diese Datei wählen"
@@ -2046,6 +2054,9 @@ models:
     state: "Status"
 
 security:
+  # B5: eine fehlende Komponente in einfachen Worten; der Befehl steht in einem eingeklappten Detail.
+  install_missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihre Schulungsleitung."
+  install_for_installer: "Für die Installation"
   page_title: "HarnessLab — Sicherheit des Harness"
   title: "Sicherheit des Harness"
   subtitle: "Was der Harness während dieser Sitzung kontrolliert, ablehnt und protokolliert. Die Einstellungen liegen dort, wo sie wirken."
