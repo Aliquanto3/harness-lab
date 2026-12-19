@@ -20956,7 +20956,7 @@ def s_scenario_todo(r: Run) -> None:
                 and box["y"] >= body["y"]
                 and box["x"] + box["width"] <= (page.viewport_size or {}).get("width", 0)
                 and chat["height"] >= bare["height"] - box["height"] - 16,
-                f"{lang}, {width} px : au-dessus des prompts suggérés, sans prendre plus que sa place",
+                f"{lang}, {width} px : au-dessus des prompts suggérés, sans prendre plus de place",
                 f"{box} {chips} {chat} sans la ligne : {bare}",
             )
             r.shot(f"scenario-todo-{lang}-{width}")
