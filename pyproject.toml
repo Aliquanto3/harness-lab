@@ -1,6 +1,6 @@
 [project]
 name = "harness-lab"
-version = "2.2.0"
+version = "2.3.0"
 description = "Démonstrateur pédagogique d'un harnais agentique, brique par brique, en local sur CPU."
 readme = "README.md"
 license = "Apache-2.0"
