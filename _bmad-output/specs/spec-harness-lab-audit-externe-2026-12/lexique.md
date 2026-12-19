@@ -7,7 +7,7 @@ Un nom par objet dans les textes visibles (fr, en, de). À réutiliser par E3, E
 | Écran principal | « Harnais » (lien) ; titre complet « Atelier Harnais » / « Harness » / « Harness » | « page d'accueil », « home page », « Startseite », « page Conversation » |
 | Page RAG | « Atelier RAG » (titre) ; « RAG » (lien) / « RAG workshop » / « RAG-Werkstatt » | « Atelier recherche documentaire », « Document search workshop », « Werkstatt Dokumentensuche » |
 | Barre du bas de l'écran Harnais (scénario, jauge, fenêtre, Évaluer l'agent, volets, sélecteur de modèle, Réinitialiser) | « barre du bas » / « bottom bar » / « untere Leiste » (balisée `role="region"`, nom accessible « Barre du bas : … » ; le vrai `role="toolbar"` avec flèches est laissé à D3) | « barre du haut », « barre haute », « top bar », « obere Leiste » pour ces commandes |
-| Barre du haut (lien « Dépense » et « Journal ») | « barre du haut » / « top bar » / « obere Leiste », seulement pour « Dépense » et « Journal » (cités entre guillemets) | tout autre usage |
+| Barre du haut (lien « Dépense » et « Activité ») | « barre du haut » / « top bar » / « obere Leiste », seulement pour « Dépense » et « Activité » (cités entre guillemets) | tout autre usage |
 | Limite d'appels au modèle d'un cas ou d'un tour | « plafond d'appels » / « call limit » / « Aufrufobergrenze » | « plafond » seul pour des appels |
 | Limite d'argent de la séance | « plafond de dépense » / « spending cap » / « Ausgabenobergrenze » | « plafond de séance », « plafond de (la) session », « session cap », « session's cap », « Sitzungslimit », « Obergrenze der Sitzung » sans « Ausgaben » |
 | Comparer des tours (Harnais) | « Comparer deux tours » / « Compare two turns » / « Zwei Runden vergleichen » (bouton et titre) | « Comparer » seul (« « Comparer » » dans un texte, ou bouton « Comparer » dans le HTML) |
@@ -24,7 +24,7 @@ Clés des textes neufs de B2 : `common.b2_ui.*` (`toolbar_label`, `diagnostic_ti
 
 | Objet | Nom retenu (fr / en / de) | Noms bannis |
 |---|---|---|
-| Bouton de la barre du haut (refus et blocages, 5 derniers événements) | « Activité » / « Activity » / « Aktivität » ; lien du panneau : « Journal de sécurité complet (page Sécurité) » | « Journal » / « Log » / « Protokoll » seuls pour ce bouton |
+| Bouton de la barre du haut (refus et blocages, 5 derniers événements) | « Activité » / « Activity » / « Aktivität » ; lien du panneau : « Journal de sécurité (page Sécurité) » (sans « complet » : la page ne liste pas les appels de modèle du panneau) | « Journal » / « Log » / « Protokoll » seuls pour ce bouton |
 | Journal d'événements de la séance (Harnais, replié) | « Journal des événements » / « Event log » / « Ereignisprotokoll » | « journal » seul |
 | Journal de la page Sécurité (décisions des outils et garde-fous) | « Journal de sécurité » / « Security journal » / « Sicherheitsprotokoll » | « journal complet », « Journal » seul |
 | Fichier écrit par le hook de journalisation | « Journal d'audit » / « Audit log » / « Audit-Protokoll » (inchangé) | |

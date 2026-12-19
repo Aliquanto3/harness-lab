@@ -146,7 +146,7 @@ common:
     log:
       label: "Activity"
       panel_title: "Latest events"
-      all_link: "Full security journal (Security page)"
+      all_link: "Security journal (Security page)"
       empty: "No event yet."
       filter_security: "Security only"
       more: "Show more"

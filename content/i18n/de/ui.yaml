@@ -146,7 +146,7 @@ common:
     log:
       label: "Aktivität"
       panel_title: "Letzte Ereignisse"
-      all_link: "Vollständiges Sicherheitsprotokoll (Seite Sicherheit)"
+      all_link: "Sicherheitsprotokoll (Seite Sicherheit)"
       empty: "Noch kein Ereignis."
       filter_security: "Nur Sicherheit"
       more: "Mehr anzeigen"

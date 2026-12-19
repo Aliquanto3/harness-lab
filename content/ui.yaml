@@ -157,7 +157,7 @@ common:
     log:
       label: "Activité"
       panel_title: "Derniers événements"
-      all_link: "Journal de sécurité complet (page Sécurité)"
+      all_link: "Journal de sécurité (page Sécurité)"
       empty: "Aucun événement pour l'instant."
       filter_security: "Sécurité seulement"
       more: "Voir plus"
