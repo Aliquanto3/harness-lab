@@ -1845,8 +1845,8 @@ diagnostic:
   candidates_title: "💻 Modèles locaux détectés"
   cloud_title: "☁️ Modèles cloud"
   cloud_help: "Hors du poste : chaque appel envoie tout le contexte au fournisseur."
-  cloud_cap: "Plafond de dépense de la séance : {total} dépensés sur {cap}. Il sert à vous éviter une facture imprévue : une fois atteint, HarnessLab n'envoie plus d'appel payant (les modèles locaux restent utilisables)."
-  cloud_cap_setting_title: "Régler le plafond (pour l'installateur)"
+  cloud_cap: "Plafond de dépense de la séance : {total} dépensés sur {cap}. Il évite une facture imprévue : une fois atteint, plus aucun appel payant."
+  cloud_cap_setting_title: "Régler (installateur)"
   cloud_cap_setting: "Le plafond se règle par [finops] max_session_usd dans settings.json, HarnessLab arrêté, puis relancé."
   path_label: "Ou indiquez le chemin d'un fichier GGUF :"
   path_placeholder: 'C:\chemin\vers\modele.gguf'

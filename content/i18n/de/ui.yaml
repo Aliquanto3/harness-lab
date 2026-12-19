@@ -1825,8 +1825,8 @@ diagnostic:
   candidates_title: "💻 Erkannte lokale Modelle"
   cloud_title: "☁️ Cloud-Modelle"
   cloud_help: "Außerhalb des Arbeitsplatzes: Jeder Aufruf sendet den gesamten Kontext an den Anbieter."
-  cloud_cap: "Ausgabenobergrenze der Sitzung: {total} von {cap} ausgegeben. Sie schützt vor einer unerwarteten Rechnung: Sobald sie erreicht ist, sendet HarnessLab keine kostenpflichtigen Aufrufe mehr (lokale Modelle bleiben nutzbar)."
-  cloud_cap_setting_title: "Obergrenze einstellen (für die Installation)"
+  cloud_cap: "Ausgabenobergrenze der Sitzung: {total} von {cap} ausgegeben. Sie verhindert eine unerwartete Rechnung: Danach keine kostenpflichtigen Aufrufe mehr."
+  cloud_cap_setting_title: "Ändern (Installation)"
   cloud_cap_setting: "Die Obergrenze wird über [finops] max_session_usd in settings.json eingestellt, bei gestopptem HarnessLab, das danach neu gestartet wird."
   path_label: "Oder geben Sie den Pfad einer GGUF-Datei an:"
   path_placeholder: 'C:\Pfad\zum\Modell.gguf'

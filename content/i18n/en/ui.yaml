@@ -1825,8 +1825,8 @@ diagnostic:
   candidates_title: "💻 Local models detected"
   cloud_title: "☁️ Cloud models"
   cloud_help: "Outside the workstation: each call sends the whole context to the provider."
-  cloud_cap: "Session spending cap: {total} spent of {cap}. It protects you from an unexpected bill: once it is reached, HarnessLab sends no more paid calls (local models stay usable)."
-  cloud_cap_setting_title: "Change the cap (for the installer)"
+  cloud_cap: "Session spending cap: {total} spent of {cap}. It prevents an unexpected bill: once reached, no more paid calls."
+  cloud_cap_setting_title: "Change (installer)"
   cloud_cap_setting: "The cap is set by [finops] max_session_usd in settings.json, with HarnessLab stopped, then restarted."
   path_label: "Or give the path of a GGUF file:"
   path_placeholder: 'C:\path\to\model.gguf'
