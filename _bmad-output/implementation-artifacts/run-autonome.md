@@ -274,3 +274,6 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 17:59 · A5 · review · 0 Important, 4 low corrigés ; PR #210 ouverte · fe77782c
 - 2026-12-19 18:00 · A3 · CI · verte (run 50513355815) · 0e561411
 - 2026-12-19 18:00 · A3 · E2E · 2 échecs (diagnostic_accueil : marque attendue 1 ; diagnostic CA9 : 10 cartes visibles sur 16 à 1600 × 900) ; renvoyée au dev · 0e561411
+- 2026-12-19 18:08 · G6 · CI · verte (run 50514097376) · 2ff72b73
+- 2026-12-19 18:08 · G6 · fusion · PR #209 MERGED (pas d'E2E : story sans écran) · 9411e07b
+- 2026-12-19 18:08 · A1 · CI · verte (run 50513933843) ; E2E en attente de la fin de ceux de A3 · 931f0c63

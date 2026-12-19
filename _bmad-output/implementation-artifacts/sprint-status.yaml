@@ -132,7 +132,7 @@ development_status:
   g3-prereglages-et-prix-a-jour-alerte-d-anciennete: backlog
   g4-fiches-d-etat-de-l-art: backlog
   g5-demonstration-des-sorties-structurees: backlog
-  g6-traces-opentelemetry-de-la-conversation-principale: review
+  g6-traces-opentelemetry-de-la-conversation-principale: done
   g7-placement-d-un-skill-charge-presente-comme-un-choix: backlog
   g8-mcp-sans-etat-sur-le-serveur-local-du-glossaire: backlog
 
