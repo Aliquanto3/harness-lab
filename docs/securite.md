@@ -23,8 +23,6 @@ Quelques mots utilisés ici :
 - [Garde-fous (toxicité, données personnelles, injection)](#garde-fous-toxicité-données-personnelles-injection)
 - [Ce que le harnais ne protège pas](#ce-que-le-harnais-ne-protège-pas)
 
-<a id="page-sécurité-et-bouton-journal"></a>
-
 ## Page Sécurité et bouton Activité
 
 L'onglet **Sécurité** de la barre de navigation (`/security`, entre MCP et Modèles) est
