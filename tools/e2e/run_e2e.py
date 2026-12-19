@@ -15058,7 +15058,8 @@ def s_rag_lab(r: Run) -> None:
 
 def s_rag_lab_views(r: Run) -> None:
     """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the five tabs of
-    `/rag` (Construire by default, Évaluer, Attaquer and Fiches « à venir »), the selector of
+    `/rag` (1 Construire by default, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
+    Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
     another question: the differences marked, the costs by time), the pin kept after a reload
     (and `#compare` opening the tab). Back to `/`."""
@@ -16395,7 +16396,19 @@ def _rag_lab_tabs(r: Run) -> None:
         "onglets : 1 Construire · 2 Comparer · 3 Attaquer · 4 Évaluer · Référence, 1 par défaut",
         str(tabs.all_inner_texts()),
     )
-    # V1.2 story 19: Fiches shows its list (components, 11 architectures), its note stays hidden.
+    # Audit A5: the « À faire ici » line heads the tab; with no pin, Comparer has nothing to
+    # compare and leads back to Construire.
+    r.check(
+        page.locator("#rag-panel-build .rag-todo").inner_text().startswith("À faire ici"),
+        "Construire : la ligne « À faire ici » en tête",
+    )
+    page.click("#rag-tab-compare")
+    expect(page.locator("#rag-cmp-go-build")).to_have_text("Aller à Construire", timeout=5000)
+    page.click("#rag-cmp-go-build")
+    expect(page.locator('#rag-tab-build[aria-selected="true"]')).to_have_count(1)
+    expect(page.locator("#rag-panel-build")).to_be_visible()
+    # V1.2 story 19: Référence (ex-Fiches) shows its list (components, 11 architectures), its
+    # note stays hidden.
     page.click("#rag-tab-sheets")
     expect(page.locator("#rag-sh-list .rag-sh-entry")).to_have_count(
         _sheet_entries(page), timeout=10_000

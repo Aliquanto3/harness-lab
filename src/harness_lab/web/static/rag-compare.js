@@ -206,15 +206,15 @@ function renderCompare() {
   if (pinned && current) {
     if (pinned.question !== current.question) parts.push(el("p", "rag-note rag-cmp-warning", text("compare.other_question_text")));
     parts.push(passageRow("search", pinned, current), passageRow("context", pinned, current), answerRow(pinned, current), costsRow(pinned, current));
-  } else if (!pinned && !current) {
+  } else {
+    // Audit A5: nothing to compare yet (one side or both missing), so the way back to Construire,
+    // where a run is made and pinned.
+    if (pinned || current) parts.push(el("p", "rag-note", text(pinned ? "compare.need_current_text" : "compare.need_pin_text")));
     const go = el("button", "rag-button-secondary rag-cmp-go", text("compare.go_build_text"));
     go.type = "button";
     go.id = "rag-cmp-go-build";
     go.addEventListener("click", () => $("rag-tab-build").click());
     parts.push(go);
-  }
-  if (!(pinned && current) && (pinned || current)) {
-    parts.push(el("p", "rag-note", text(pinned ? "compare.need_current_text" : "compare.need_pin_text")));
   }
   box.replaceChildren(...parts);
 }

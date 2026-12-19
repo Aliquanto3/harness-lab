@@ -309,7 +309,7 @@ def build(frames: Path) -> Film:
         [
             (
                 "tabs",
-                "Cinq onglets : Construire, Comparer, Évaluer, Attaquer, Fiches",
+                "Cinq onglets : 1 Construire, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence",
                 PRIMARY,
                 "below",
             )
