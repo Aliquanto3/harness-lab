@@ -435,3 +435,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:29 · C4 · dev · fini (ok-soft, bordures line-strong, désactivés opaques) ; frontmatter ok-soft de DESIGN.md ajouté par l'orchestrateur dans la branche (les tests de jetons le lisent) · 0bae5e57
 - 2026-12-19 23:29 · C4 · report · règles de pages.css à reprendre (volets .pane en line-strong, .status-chip et state-pill en ok-soft, .pane-actions :disabled 0,4) → C5 (pages.css 649-658) · 0bae5e57
 - 2026-12-19 23:29 · C4 · second-avis · lancé · 0bae5e57
+- 2026-12-19 23:32 · C4 · second-avis · 2 medium (puce MCP « Déconnecté » en vert ; 5 boutons désactivés à opacité 0,6), 5 low · 0bae5e57
+- 2026-12-19 23:32 · C4 · review · lancé · 0bae5e57
+- 2026-12-19 23:32 · D4 · dev · fini, sauf 2 replis de index.html refusés à l'agent (consigne de l'orchestrateur, index.html libre depuis la fusion de B2) : posés par l'orchestrateur · 4c3d312c
+- 2026-12-19 23:32 · D4 · décision · agent : blocages des hooks non comptés, écrit sur la carte « Qu'est-ce qui a été bloqué ? » (déjà tracés dans le journal d'audit) ; bouton « Journal » de la barre du haut renommé « Activité » · 4c3d312c
