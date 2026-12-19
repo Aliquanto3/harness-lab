@@ -452,3 +452,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:50 · D2 · review · passe 2 lancée · 0ed16bf8
 - 2026-12-19 23:54 · C4 · review · passe 2 : 0 Important, 3 low rejetés · 855e022e
 - 2026-12-19 23:54 · D4 · CI · rouge (test_docs_links : ancre HTML gardée pour docs/guide.md:29 non reconnue ; test_engine_candidates sur ubuntu, vert en local) ; lien du guide repointé par l'orchestrateur, ancre retirée · 3bb701cd
+- 2026-12-20 00:04 · C4 · E2E · themes disciplines mcp_full mcp_lab_page agent_case agent_eval : 165/165 ; raisons_grisees accueil_harnais model_switch compact_button global_memory reload_and_reset : 151/151 · 6680a409
+- 2026-12-20 00:04 · C4 · CI · verte (8/8) · 855e022e
+- 2026-12-20 00:04 · C4 · fusion · PR #221 MERGED ; la copie de travail harness-lab (documents de planification non commités, dont DESIGN.md) n'est plus tirée : orchestrateur sur origin/main seulement · 8f2b9c49
