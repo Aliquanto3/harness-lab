@@ -469,3 +469,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:09 · D2 · décision · rebase sur be41d6cd (C4 et D4 fusionnées) ; E2E en file · f0efb67d
 - 2026-12-20 00:09 · B6 · dev · fini, documentation (guide, modèles, guide du testeur, README) ; onglet des fiches = « Référence » dans le code · cd241829
 - 2026-12-20 00:09 · B6 · second-avis · lancé · cd241829
+- 2026-12-20 00:10 · B6 · second-avis · 0 high, 2 medium (guide.md:28 « Journal » ; installation.md appelle la page Modèles « diagnostic »), 2 low · cd241829
+- 2026-12-20 00:10 · B6 · review · lancé (Sonnet, story mécanique) · cd241829
