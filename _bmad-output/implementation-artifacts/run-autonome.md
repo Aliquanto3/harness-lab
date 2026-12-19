@@ -485,3 +485,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:26 · B6 · fusion · PR #225 MERGED (partie documentation ; captures après B5b) · bd8d9e16
 - 2026-12-20 00:30 · D2 · CI · verte (8/8) · aa12c75c
 - 2026-12-20 00:30 · D2 · fusion · PR #223 MERGED (porte aussi le réalignement E2E de l'infobulle après D4) · e4874b1e
+- 2026-12-20 00:31 · B5b · dev · lancé (phrase simple + commande dans « Pour l'installateur », séparées dans les données) · e4874b1e
+- 2026-12-20 00:31 · D3 · décision · orchestrateur : D3 après B5b (app.js et page Sécurité partagés) · e4874b1e
