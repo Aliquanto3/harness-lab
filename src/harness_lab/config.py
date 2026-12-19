@@ -791,6 +791,12 @@ def system_memory() -> tuple[int, int]:
     return int(memory.total), int(memory.available)
 
 
+def starter_key(text: str) -> str:
+    """A3: a model's name or the starter fragment compared without case nor punctuation, so
+    `qwen3-4b` matches « Qwen3 4B Instruct » and `qwen3:4b`."""
+    return "".join(ch for ch in text.casefold() if ch.isalnum())
+
+
 def mo_fr(n: int, lang: str = "fr") -> str:
     """Bytes in Mo, rounded, French thousands separator: « 4 096 » (the unit apart); in
     `lang`'s style for another language (languages 5/5)."""
@@ -1061,6 +1067,13 @@ class Config:
         otel = self.otel_endpoint
         otel_host = urlsplit(otel).hostname if otel else None
         return hosts + [otel_host] if otel_host and otel_host not in hosts else hosts
+
+    @property
+    def starter_model(self) -> str:
+        """A3 (Mo-01): `[models] starter`, the fragment naming the model the « Modèles » page marks
+        « pour débuter » (see `starter_key`). Empty when unset or not a text."""
+        value = self.get("models", "starter", default="")
+        return value.strip() if isinstance(value, str) else ""
 
     @property
     def otel_endpoint(self) -> str | None:

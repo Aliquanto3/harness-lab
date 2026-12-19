@@ -18,6 +18,18 @@
        diagnostic-row): a check's background says its state. Story 3 of 2026-09-30: sizes by
        the tokens too. Lot 3 of 2026-10-04: the cards, the filters, the checks panel, the
        badges, the buttons and the fields in pages.css (`body.annex-page`). */
+    /* A3 (Mo-01): the welcome and the way on to the Harness. */
+    .welcome { margin: 0 0 var(--spacing-3); color: var(--color-ink); }
+    .welcome > p { margin: 0 0 var(--spacing-1); }
+    .page-head { display: flex; align-items: center; flex-wrap: wrap; column-gap: var(--spacing-4); margin: var(--spacing-2) 0; }
+    .annex-page .diagnostic-models .page-head > h1 { margin: 0; }
+    .welcome-harness { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
+    .welcome-reason { color: var(--color-ink-soft); }
+    .filters-panel > .models-filters { margin-top: var(--spacing-2); }
+    /* Once a model is chosen the panel is plain: only the filters, as before A3. */
+    .annex-page .filters-panel.plain { border: 0; padding: 0; background: none; }
+    .filters-panel.plain > summary { display: none; }
+    .filters-panel.plain > .models-filters { margin-top: 0; }
     .diagnostic-help { margin: 0 0 var(--spacing-2); color: var(--color-ink-soft); }
     .diagnostic-list {
       display: flex;
@@ -189,7 +201,19 @@
   <!-- Lot 3 of 2026-10-04: « Diagnostic et modèles », the diagnostic and story 25's table
        merged (EXPERIENCE.md > diagnostic-models-page; DESIGN.md > Diagnostic et modèles). -->
   <main class="diagnostic-models">
+    <div class="page-head">
     <h1 data-i18n="diagnostic.title">Modèles</h1>
+    <div class="welcome-harness">
+      <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
+      <span id="go-harness-reason" class="welcome-reason" role="status"></span>
+    </div>
+    </div>
+    <!-- A3 (Mo-01): the welcome of a workstation with no saved choice, and the way on to the
+         Harness, greyed with its reason written beside it until a model is active. -->
+    <section id="welcome" class="welcome" hidden>
+      <p data-i18n="diagnostic.welcome_line1">Bienvenue : HarnessLab fait tourner un petit modèle de langage sur votre poste, sans compte ni clé.</p>
+      <p id="welcome-line2" data-i18n="diagnostic.welcome_line2">Pour commencer, choisissez le modèle marqué « pour débuter », puis ouvrez le Harnais.</p>
+    </section>
     <p id="publishers-error" class="models-error" role="alert" hidden></p>
 
     <details id="checks-panel" class="checks-panel" open>
@@ -200,6 +224,8 @@
 
     <!-- Story 3 of 2026-09-30, lot 3 of 2026-10-04: filters and sort on the cards already
          served, nothing reloaded, nothing asked of the server. -->
+    <details id="filters-panel" class="checks-panel filters-panel" hidden>
+      <summary><span class="checks-panel-title" data-i18n="diagnostic.welcome_filters_title">Filtres et tri</span></summary>
     <div id="models-filters" class="models-filters" role="search" aria-label="Filtrer les modèles" data-i18n-aria-label="models.filters.name" hidden>
       <div class="field" role="group" aria-labelledby="filter-hosting-label">
         <span id="filter-hosting-label" data-i18n="models.filters.hosting">Hébergement</span>
@@ -245,6 +271,7 @@
       <button type="button" id="models-view-toggle" class="button-secondary" data-i18n="models.view.to_detailed">Vue détaillée</button>
       <p id="models-status" class="models-count" role="status" aria-live="polite"></p>
     </div>
+    </details>
     <p id="models-view-error" class="models-error" role="alert" hidden></p>
 
     <section class="models-zone" aria-labelledby="candidates-title">
@@ -309,6 +336,11 @@
     const localEl = $("candidates");
     const cloudEl = $("cloud-models");
     const filtersEl = $("models-filters");
+    const filtersPanel = $("filters-panel");
+    const welcomeEl = $("welcome");
+    const welcomeLine2El = $("welcome-line2");
+    const goHarnessEl = $("go-harness");
+    const goHarnessReasonEl = $("go-harness-reason");
     const statusEl = $("models-status");
     const liveEl = $("cards-live");
     const selectStatusEl = $("select-model-status");
@@ -452,6 +484,9 @@
     const items = new Map(); // check key -> its line
     const checkStates = new Map(); // check key -> { check, status, blocking }
     let panelChosen = false; // the user opened or closed it: their choice holds
+    let filtersChosen = false; // A3: likewise for the filters' panel
+    // A3 (Mo-01): the first launch, no choice saved (and no model loaded): the answer says it.
+    const firstLaunch = () => Boolean(body) && !body.selected && !body.loaded;
     let wasBlocking = false; // a check blocked at the last render: a new block opens the panel
     // A file's failed probe (`source: "probe"`): its loader message, by path. It belongs to the
     // model's card, not to the workstation checks.
@@ -500,7 +535,8 @@
         : states.some((s) => s.status === "fail") ? "fail" : states.some((s) => s.status === "warn") ? "warn" : "ok";
       checksSummaryEl.dataset.state = running ? "" : worst;
       const blocking = worst === "blocking";
-      const wanted = modelsView === "compact" ? blocking : running || states.some((s) => s.status !== "ok");
+      // A3: the first launch keeps the checks folded (their summary says enough) unless one blocks.
+      const wanted = modelsView === "compact" || firstLaunch() ? blocking : running || states.some((s) => s.status !== "ok");
       // A check that turns blocking opens the panel, whatever the user chose before.
       if (blocking && !wasBlocking) checksPanel.open = true;
       else if (!panelChosen && checksPanel.open !== wanted) checksPanel.open = wanted;
@@ -784,6 +820,7 @@
       if (members.length > 1) foot.append(node("span", "sources-chip", t("diagnostic.card.sources", { count: members.length })));
       const saved = members.some((m) => isModel(selectedModel, m.kind, m.ref) && !isModel(loadedModel, m.kind, m.ref));
       if (saved) foot.append(node("span", "model-mark", t("diagnostic.saved_choice")));
+      if (card.starter) foot.append(node("span", "model-mark starter-mark", t("diagnostic.welcome_starter_mark")));
       if (v.row?.disclosure?.trial) foot.append(node("span", "model-mark", t("diagnostic.card.trial")));
       head.append(logoNode(group, group.publisher_text), title, size, foot);
       article.append(head);
@@ -1194,6 +1231,27 @@
       paint();
     }
 
+    // A3 (Mo-01): the welcome and the filters folded at the first launch, the way on to the Harness
+    // greyed with its reason written beside it until a model is active.
+    function renderWelcome(total) {
+      const first = firstLaunch();
+      welcomeEl.hidden = !first;
+      // No card marked (key unset, unknown, model absent): the second sentence names none.
+      const marked = (body?.models?.groups || []).some((g) => (g.cards || []).some((c) => c.starter));
+      const line2 = marked ? "diagnostic.welcome_line2" : "diagnostic.welcome_line2_none";
+      if (welcomeLine2El.dataset.i18n !== line2) {
+        welcomeLine2El.dataset.i18n = line2;
+        welcomeLine2El.textContent = t(line2);
+      }
+      filtersPanel.hidden = !total;
+      filtersPanel.classList.toggle("plain", !first && !filtersChosen);
+      if (!filtersChosen && filtersPanel.open === first) filtersPanel.open = !first;
+      const active = Boolean(loadedModel);
+      goHarnessEl.disabled = !active;
+      goHarnessReasonEl.textContent = t(active ? "diagnostic.welcome_harness_reason_ready" : "diagnostic.welcome_harness_reason_none");
+      goHarnessEl.title = goHarnessReasonEl.textContent;
+    }
+
     // The cards, the zones and the counter; a card, a typed key and the focus survive it.
     function paint() {
       if (!body) return;
@@ -1247,6 +1305,7 @@
       const sources = all.reduce((n, v) => n + v.members.length, 0);
       const shown = local.shown.length + network.shown.length;
       filtersEl.hidden = !total;
+      renderWelcome(total);
       $("submit-path").disabled = busy || pending !== null; // one choice at a time
       statusEl.textContent = !total
         ? t("models.none")
@@ -2121,6 +2180,8 @@
     // The user opens or closes the checks: their choice holds until the page reloads (a
     // click on the summary, Entrée and Espace included).
     checksPanel.querySelector("summary").addEventListener("click", () => { panelChosen = true; });
+    filtersPanel.querySelector("summary").addEventListener("click", () => { filtersChosen = true; });
+    goHarnessEl.addEventListener("click", () => { if (!goHarnessEl.disabled) location.href = "/"; });
     // `toggle` does not bubble: caught on the way down.
     localEl.addEventListener("toggle", (event) => {
       if (event.target.classList?.contains("unusable-models")) unusableOpen = event.target.open;
