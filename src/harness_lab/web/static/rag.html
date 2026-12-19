@@ -109,12 +109,13 @@
     <div class="rag-tabs" id="rag-tabs" role="tablist" aria-label="Vues">
       <button type="button" role="tab" id="rag-tab-build" data-tab="build" aria-selected="true" aria-controls="rag-panel-build">Construire</button>
       <button type="button" role="tab" id="rag-tab-compare" data-tab="compare" aria-selected="false" aria-controls="rag-panel-compare" tabindex="-1">Comparer</button>
-      <button type="button" role="tab" id="rag-tab-evaluate" data-tab="evaluate" aria-selected="false" aria-controls="rag-panel-evaluate" tabindex="-1">Évaluer</button>
       <button type="button" role="tab" id="rag-tab-attack" data-tab="attack" aria-selected="false" aria-controls="rag-panel-attack" tabindex="-1">Attaquer</button>
-      <button type="button" role="tab" id="rag-tab-sheets" data-tab="sheets" aria-selected="false" aria-controls="rag-panel-sheets" tabindex="-1">Fiches</button>
+      <button type="button" role="tab" id="rag-tab-evaluate" data-tab="evaluate" aria-selected="false" aria-controls="rag-panel-evaluate" tabindex="-1">Évaluer</button>
+      <button type="button" role="tab" id="rag-tab-sheets" data-tab="sheets" aria-selected="false" aria-controls="rag-panel-sheets" tabindex="-1">Référence</button>
     </div>
 
     <div id="rag-panel-build" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-build">
+      <p class="rag-note rag-todo" data-text="todo.build_text"></p>
     <section class="rag-section" id="sec-chain" aria-labelledby="sec-chain-title">
       <h2 class="rag-section-title" id="sec-chain-title"><span class="rag-step" aria-hidden="true">1</span> <span data-text="chain_title_text">La chaîne RAG, étape par étape</span></h2>
       <p class="rag-note" data-text="chain_help_text"></p>
@@ -283,6 +284,7 @@
 
     <!-- V1.2 story 4 (CAP-9): the pinned run beside the current one. -->
     <div id="rag-panel-compare" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-compare" hidden>
+      <p class="rag-note rag-todo" data-text="todo.compare_text"></p>
       <section class="rag-section" aria-labelledby="rag-cmp-title">
         <h2 class="rag-section-title" id="rag-cmp-title" data-text="compare.title_text">Comparer deux exécutions</h2>
         <p class="rag-note" data-text="compare.hint_text"></p>
@@ -293,6 +295,7 @@
       </section>
     </div>
     <div id="rag-panel-evaluate" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-evaluate" hidden>
+      <p class="rag-note rag-todo" data-text="todo.evaluate_text"></p>
       <!-- V1.2 story 15 (CAP-11): the judges against the reference, the aggregates, the traps.
            The shell still writes its « à venir » text into this note; it stays hidden. -->
       <p class="rag-note rag-soon" hidden></p>
@@ -326,6 +329,7 @@
       </section>
     </div>
     <div id="rag-panel-attack" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-attack" hidden>
+      <p class="rag-note rag-todo" data-text="todo.attack_text"></p>
       <!-- V1.2 story 17 (CAP-13): the « Document piégé » card. The shell still writes its « à venir »
            text into this note; it stays hidden. The card of the story 18 (Effacement, Droits) keeps its place below. -->
       <p class="rag-note rag-soon" hidden></p>
@@ -424,6 +428,7 @@
       </section>
     </div>
     <div id="rag-panel-sheets" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-sheets" hidden>
+      <p class="rag-note rag-todo" data-text="todo.sheets_text"></p>
       <!-- V1.2 story 19 (CAP-16, CAP-17): the sheets. The shell still writes its « à venir » text into
            this note (`renderTabs`); it stays hidden. -->
       <p class="rag-note rag-soon" hidden></p>

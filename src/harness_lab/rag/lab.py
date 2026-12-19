@@ -647,6 +647,16 @@ class TabTexts(_Strict):
     soon_text: str = Field(min_length=1)  # `{name}`: the tab, not yet built
 
 
+class TodoTexts(_Strict):
+    """Audit A5: the « À faire ici » line at the head of each tab."""
+
+    build_text: str = Field(min_length=1)
+    compare_text: str = Field(min_length=1)
+    evaluate_text: str = Field(min_length=1)
+    attack_text: str = Field(min_length=1)
+    sheets_text: str = Field(min_length=1)
+
+
 class SourceText(_Strict):
     label_text: str = Field(min_length=1)
     url: str = Field(pattern=r"^https://")
@@ -695,6 +705,7 @@ class CompareTexts(_Strict):
     pinned_text: str = Field(min_length=1)
     current_text: str = Field(min_length=1)
     empty_pin_text: str = Field(min_length=1)
+    go_build_text: str = Field(min_length=1)  # Audit A5: « Aller à Construire »
     empty_current_text: str = Field(min_length=1)
     need_pin_text: str = Field(min_length=1)
     need_current_text: str = Field(min_length=1)
@@ -806,6 +817,7 @@ class RagLabContent(_Strict):
     queries_text: str = Field(min_length=1)  # V1.2 story 5: « Requêtes produites »
     costs: CostTexts
     tabs: TabTexts
+    todo: TodoTexts
     prepared: PreparedTexts
     compare: CompareTexts
     status: StatusTexts

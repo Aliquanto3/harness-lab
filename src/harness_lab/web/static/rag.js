@@ -2170,7 +2170,7 @@ export function registerTab(id, hooks) {
   }
 }
 
-const TAB_IDS = ["build", "compare", "evaluate", "attack", "sheets"];
+const TAB_IDS = ["build", "compare", "attack", "evaluate", "sheets"];
 
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");

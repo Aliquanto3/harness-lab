@@ -631,12 +631,18 @@ costs:
 # V1.2 story 4: the view tabs, the prepared question, the comparison of two runs.
 tabs:
   label_text: "Workshop views"
-  build_text: "Build"
-  compare_text: "Compare"
-  evaluate_text: "Evaluate"
-  attack_text: "Attack"
-  sheets_text: "Sheets"
+  build_text: "1 Build"
+  compare_text: "2 Compare"
+  evaluate_text: "4 Evaluate"
+  attack_text: "3 Attack"
+  sheets_text: "Reference"
   soon_text: "{name}: coming soon."
+todo:
+  build_text: "To do here: pick a question and a chain, then run it to see each step."
+  compare_text: "To do here: pin a run, run again with another setting, then compare the two columns."
+  attack_text: "To do here: launch an attack on the chain you built and see what it lets through."
+  evaluate_text: "To do here: measure the chain on reference questions to see whether it answers correctly."
+  sheets_text: "To read: the sheets on components and architectures, whenever you need them."
 prepared:
   label_text: "Prepared question"
   free_text: "Free question"
@@ -658,6 +664,7 @@ compare:
   pinned_text: "Pinned"
   current_text: "Current"
   empty_pin_text: "No run pinned."
+  go_build_text: "Go to Build"
   empty_current_text: "No finished run to compare."
   need_pin_text: "Pin the current run (Build tab), then run the chain again with another setting."
   need_current_text: "Run the chain to get the current run."

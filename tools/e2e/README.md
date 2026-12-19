@@ -831,7 +831,8 @@ d'autres (story 21) :
   alors la copie (le Chunking le dit), « Revenir à l'état livré » supprime la copie ; capture `60-atelier-rag-couts.jpg`.
 
 - `rag_lab_views`, V1.2 story 4 (CAP-9, CAP-2), après `rag` et `rag_rerank` : les cinq onglets de
-  `/rag` (Construire par défaut, Évaluer, Attaquer et Fiches « à venir »), le sélecteur de questions
+  `/rag` (1 Construire par défaut, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence ; ligne « À faire ici »,
+  « Aller à Construire » tant que Comparer n'a rien à comparer), le sélecteur de questions
   préparées et son badge, une exécution épinglée puis relancée (même question : mêmes passages ;
   autre question : passages perdus et ajoutés marqués, avertissement), les coûts B/U/Q des deux
   colonnes, l'épingle conservée après rechargement (`/rag#compare` ouvre l'onglet) ; capture
@@ -897,7 +898,7 @@ d'autres (story 21) :
   filtre, moins de k rendus, réécriture construite), avant la recherche (aucune fuite), profil RH ;
   la carte « Document piégé » répond encore ; corpus de Construire inchangé ; aucune requête hors de
   `127.0.0.1` ; capture `69-atelier-rag-attaquer-effacement-droits.jpg`.
-- `rag_lab_sheets`, V1.2 story 19 (CAP-16, CAP-17), après `rag` et `rag_rerank` : l'onglet Fiches,
+- `rag_lab_sheets`, V1.2 story 19 (CAP-16, CAP-17), après `rag` et `rag_rerank` : l'onglet Référence (ex-Fiches),
   sans modèle, sans index, sans clé. Échec de `/api/rag_lab/sheets` simulé : texte d'erreur, puis
   la réouverture de l'onglet réessaie. Liste (tous les composants, dont les familles de la story 19b, 11 architectures ; le compte est lu de
   `/api/rag_lab/sheets`, aucune famille en attente), fiche `vector_store.faiss` (sources H14), fiche `chunking.semantic` (cinq blocs, « Pas encore mesuré »), fiche `hybrid`

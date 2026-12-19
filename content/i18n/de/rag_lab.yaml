@@ -642,12 +642,18 @@ costs:
 # V1.2 Story 4: die Ansichts-Tabs, die vorbereitete Frage, der Vergleich zweier Läufe.
 tabs:
   label_text: "Ansichten der Werkstatt"
-  build_text: "Aufbauen"
-  compare_text: "Vergleichen"
-  evaluate_text: "Bewerten"
-  attack_text: "Angreifen"
-  sheets_text: "Steckbriefe"
+  build_text: "1 Aufbauen"
+  compare_text: "2 Vergleichen"
+  evaluate_text: "4 Bewerten"
+  attack_text: "3 Angreifen"
+  sheets_text: "Referenz"
   soon_text: "{name}: folgt."
+todo:
+  build_text: "Hier zu tun: Frage und Kette wählen, dann starten und jeden Schritt ansehen."
+  compare_text: "Hier zu tun: einen Lauf anheften, mit anderer Einstellung neu starten und beide Spalten vergleichen."
+  attack_text: "Hier zu tun: die gebaute Kette angreifen und sehen, was sie durchlässt."
+  evaluate_text: "Hier zu tun: die Kette an Referenzfragen messen, um zu sehen, ob sie richtig antwortet."
+  sheets_text: "Zum Nachlesen: die Steckbriefe zu Komponenten und Architekturen, wenn Sie sie brauchen."
 prepared:
   label_text: "Vorbereitete Frage"
   free_text: "Freie Frage"
@@ -669,6 +675,7 @@ compare:
   pinned_text: "Angepinnt"
   current_text: "Aktuell"
   empty_pin_text: "Kein Lauf angepinnt."
+  go_build_text: "Zu Aufbauen wechseln"
   empty_current_text: "Kein beendeter Lauf zum Vergleichen."
   need_pin_text: "Pinnen Sie den aktuellen Lauf an (Tab Aufbauen) und starten Sie die Kette mit einer anderen Einstellung erneut."
   need_current_text: "Starten Sie die Kette, um den aktuellen Lauf zu erhalten."

@@ -31,6 +31,18 @@ body.rag-page {
   max-width: 80rem;
 }
 
+/* Audit A5: the « À faire ici » line at the head of each tab, set apart from the plain notes;
+   hidden while empty, before the content is rendered. */
+.rag-todo {
+  color: var(--color-ink);
+  border-left: 3px solid var(--color-primary);
+  padding-left: var(--spacing-2);
+}
+
+.rag-todo:empty {
+  display: none;
+}
+
 .rag-error,
 .rag-busy {
   margin: var(--spacing-3) 0;
