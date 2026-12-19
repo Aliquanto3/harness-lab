@@ -90,7 +90,7 @@ development_status:
   epic-b: in-progress  # des textes justes, sans jargon interne
   b1-plus-de-notes-internes-dans-les-textes-visibles: backlog
   b2-emplacements-justes-et-un-seul-nom-par-objet: backlog
-  b3-limites-de-securite-justes: in-progress
+  b3-limites-de-securite-justes: review
   b4-justesse-technique-des-textes: backlog
   b5-depense-et-installation-en-mots-simples: backlog
   b6-documentation-et-captures-de-reference-a-jour: backlog
@@ -119,7 +119,7 @@ development_status:
 
   epic-f: in-progress  # des ateliers plus digestes
   f1-introduction-de-l-atelier-rag-en-francais: backlog
-  f2-rag-evaluer-ouvert-sur-la-question: in-progress
+  f2-rag-evaluer-ouvert-sur-la-question: review
   f3-rag-attaquer-en-cartes-questions-fiches-sans-codes-internes: backlog
   f4-atelier-llm-plus-simple: backlog
   f5-atelier-mcp-sans-mots-coupes: backlog

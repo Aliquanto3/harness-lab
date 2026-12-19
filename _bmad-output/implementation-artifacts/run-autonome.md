@@ -291,3 +291,13 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 18:25 · A1 · CI · verte (run 50515898426) · dce06ee2
 - 2026-12-19 18:25 · A1 · fusion · PR #208 MERGED ; V1a terminée · aeacf4db
 - 2026-12-19 18:25 · A1 · attente humaine · relecture des lignes « À faire » (todo_text fr) par Anaël, sans bloquer la chaîne · aeacf4db
+- 2026-12-19 18:29 · F2 · dev · fini · 56343455
+- 2026-12-19 18:29 · F2 · second-avis · lancé · 56343455
+- 2026-12-19 18:31 · F2 · second-avis · 1 medium (question posée fausse après relance d'une exécution existante), 3 low · 56343455
+- 2026-12-19 18:31 · F2 · review · lancé · 56343455
+- 2026-12-19 18:34 · B3 · dev · fini · b307f68b
+- 2026-12-19 18:34 · B3 · second-avis · lancé · b307f68b
+- 2026-12-19 18:35 · F2 · review · 1 medium corrigé (question rejouée), 2 low corrigés ; PR #211 ouverte · f5ffda67
+- 2026-12-19 18:36 · B3 · second-avis · 2 medium (« plus faibles hors de l'anglais » sans source ; atelier « Attaques RAG » inexistant), 2 low ; 7 faits vérifiés dans le code · b307f68b
+- 2026-12-19 18:36 · B3 · review · lancé · b307f68b
+- 2026-12-19 18:43 · B3 · review · 2 medium corrigés (phrase non sourcée retirée, vrai nom de la carte « Document piégé »), test de textes interdits élargi ; PR #212 ouverte · 2a0163ba
