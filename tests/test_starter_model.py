@@ -73,6 +73,7 @@ def test_the_starter_texts_exist_in_the_three_languages():
         for key in (
             "welcome_line1",
             "welcome_line2",
+            "welcome_line2_none",
             "welcome_starter_mark",
             "welcome_harness_button",
             "welcome_harness_reason_none",
@@ -80,3 +81,26 @@ def test_the_starter_texts_exist_in_the_three_languages():
             "welcome_filters_title",
         ):
             assert section[key].strip(), (path, key)
+
+
+def test_an_unusable_source_never_marks_the_card(tmp_path):
+    """Review A3: a source's own name marks the card only if that source is usable."""
+    qwen = _file(_gguf(tmp_path / "q" / "Qwen3-4B.gguf", **QWEN3))
+    gemma = _file(_gguf(tmp_path / "g" / "gemma-3-1b.gguf", **GEMMA))
+    cfg = config.Config(values={"cloud": {"models": []}})
+    local = catalog.local_entries([qwen, gemma], cfg)
+    catalog.group_sources(local)
+    groups = catalog.group_models(local)
+    qwen_group = next(g for g in groups if any("Qwen3" in c.name for c in g.cards))
+    gemma_group = next(g for g in groups if any("Gemma" in c.name for c in g.cards))
+    qwen_entry = qwen_group.models[0]
+    qwen_group.models.remove(qwen_entry)
+    qwen_group.cards[0].source_values.clear()
+    qwen_entry.usable = False
+    gemma_group.models.append(qwen_entry)  # the Gemma card, its unusable « Qwen3-4B » source
+    gemma_group.cards[0].source_values.append(qwen_entry.value)
+    catalog.mark_starter(groups, "qwen3-4b")
+    assert not any(c.starter for g in groups for c in g.cards)
+    qwen_entry.usable = True
+    catalog.mark_starter(groups, "qwen3-4b")
+    assert gemma_group.cards[0].starter

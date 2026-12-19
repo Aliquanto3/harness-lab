@@ -200,7 +200,7 @@
          Harness, greyed with its reason written beside it until a model is active. -->
     <section id="welcome" class="welcome" hidden>
       <p data-i18n="diagnostic.welcome_line1">Bienvenue : HarnessLab fait tourner un petit modèle de langage sur votre poste, sans compte ni clé.</p>
-      <p data-i18n="diagnostic.welcome_line2">Pour commencer, choisissez le modèle marqué « pour débuter », puis ouvrez le Harnais.</p>
+      <p id="welcome-line2" data-i18n="diagnostic.welcome_line2">Pour commencer, choisissez le modèle marqué « pour débuter », puis ouvrez le Harnais.</p>
     </section>
     <div class="welcome-harness">
       <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
@@ -330,6 +330,7 @@
     const filtersEl = $("models-filters");
     const filtersPanel = $("filters-panel");
     const welcomeEl = $("welcome");
+    const welcomeLine2El = $("welcome-line2");
     const goHarnessEl = $("go-harness");
     const goHarnessReasonEl = $("go-harness-reason");
     const statusEl = $("models-status");
@@ -1227,6 +1228,13 @@
     function renderWelcome(total) {
       const first = firstLaunch();
       welcomeEl.hidden = !first;
+      // No card marked (key unset, unknown, model absent): the second sentence names none.
+      const marked = (body?.models?.groups || []).some((g) => (g.cards || []).some((c) => c.starter));
+      const line2 = marked ? "diagnostic.welcome_line2" : "diagnostic.welcome_line2_none";
+      if (welcomeLine2El.dataset.i18n !== line2) {
+        welcomeLine2El.dataset.i18n = line2;
+        welcomeLine2El.textContent = t(line2);
+      }
       filtersPanel.hidden = !total;
       if (!filtersChosen && filtersPanel.open === first) filtersPanel.open = !first;
       const active = Boolean(loadedModel);

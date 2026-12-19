@@ -1071,8 +1071,9 @@ def sort_key(entry: ModelEntry) -> tuple[bool, float, bool, int, str]:
 
 
 def mark_starter(groups: Sequence[ModelGroup], starter: str) -> None:
-    """A3 (Mo-01): marks the first local card with a usable source whose name, or one source's
-    name or reference, contains `[models] starter` (`config.starter_key`). None when unset."""
+    """A3 (Mo-01): marks the first local card with a usable source whose name, or one usable
+    source's name or reference, contains `[models] starter` (`config.starter_key`). None when
+    unset."""
     wanted = config.starter_key(starter)
     if not wanted:
         return
@@ -1082,10 +1083,11 @@ def mark_starter(groups: Sequence[ModelGroup], starter: str) -> None:
         by_value = {m.value: m for m in group.models}
         for card in group.cards:
             members = [by_value[v] for v in card.source_values if v in by_value]
-            names = [card.name] + [n for m in members for n in (m.name, m.ref)]
-            if any(m.usable for m in members) and any(
-                wanted in config.starter_key(n) for n in names
-            ):
+            # The card's name (its model's) counts once a source is usable; a source's own name
+            # or reference only if that source is usable: an unusable one never marks the card.
+            usable = [m for m in members if m.usable]
+            names = ([card.name] if usable else []) + [n for m in usable for n in (m.name, m.ref)]
+            if any(wanted in config.starter_key(n) for n in names):
                 card.starter = True
                 return
 

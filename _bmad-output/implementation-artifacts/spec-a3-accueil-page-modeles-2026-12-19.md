@@ -24,3 +24,17 @@ Un poste neuf (aucun choix dans settings.json) ouvre /diagnostic sur deux phrase
 
 - pytest : tests/test_starter_model.py.
 - E2E à lancer : `diagnostic_accueil` (poste neuf, avant `diagnostic`) et `diagnostic` (bouton actif après activation).
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu a4b46e67, CI absente)
+
+Branche à jour sur origin/main 7d9ed253 (pas de rebase), non poussée sur consigne de l'orchestrateur : CI de branche à lire par l'orchestrateur avant fusion.
+
+- Important · medium · second avis 1 · corrigé · `mark_starter` marquait une carte sur le nom d'une source inutilisable dès qu'une autre source l'était ; le nom d'une source ne compte plus que si elle est utilisable (le nom de la carte, celui du modèle, compte dès qu'une source l'est). Test `test_an_unusable_source_never_marks_the_card`, rouge sur l'ancien code.
+- Nit · low · second avis 2 · corrigé · sans carte marquée (clé vide, inconnue, modèle absent), la 2e phrase devient `diagnostic.welcome_line2_none` (fr, en, de), qui ne cite plus de marque.
+- Nit · low · second avis 3 · rejeté · un modèle cloud actif compte comme actif (décision de l'orchestrateur) ; l'accueil est alors masqué (`loaded` non nul), aucune phrase ne le contredit.
+- Nit · low · second avis 4 · corrigé · « Grisé : … » décrivait le style ; devient « Pas encore disponible : … » (en, de alignés), sous-chaîne E2E « aucun modèle n'est actif » conservée.
+- Nit · low · second avis 5 · rejeté · au premier lancement le panneau des contrôles reste replié même pendant les contrôles (`wanted = blocking`) : la valeur de `r.poll` ne change pas l'assertion.
+- Nit · low · second avis 6 · rejeté · l'ordre est garanti : `diagnostic_accueil` précède `diagnostic` dans `SCENARIOS`, et `--only` conserve cet ordre ; dit dans la docstring.
+- Complexité : 0 constat (`mark_starter` en un parcours des cartes, appelé une fois par réponse).
