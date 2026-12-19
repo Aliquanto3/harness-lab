@@ -138,13 +138,13 @@ def test_read_time_texts():
     assert read_time_fr(4096, None) == "pas encore mesuré, envoyez un message"
     assert read_time_fr(4096, 200) == "au moins ≈ 20 s"
     assert read_time_fr(4096, 91) == (
-        "au moins ≈ 45 s, au-delà des 30 s visées au premier token (NFR-1)"
+        "au moins ≈ 45 s, au-delà des 30 s visées au premier token"
     )
     assert read_time_fr(16384, 164) == (
-        "au moins ≈ 1 min 40 s, au-delà des 30 s visées au premier token (NFR-1)"
+        "au moins ≈ 1 min 40 s, au-delà des 30 s visées au premier token"
     )
     assert read_time_fr(12000, 100) == (
-        "au moins ≈ 2 min, au-delà des 30 s visées au premier token (NFR-1)"
+        "au moins ≈ 2 min, au-delà des 30 s visées au premier token"
     )
     assert read_time_fr(10, 1000) == "au moins ≈ 1 s"
 
@@ -152,7 +152,7 @@ def test_read_time_texts():
 def test_read_time_compares_the_value_shown():
     assert read_time_fr(4096 * 10, 4096 * 10 / 30.3) == "au moins ≈ 30 s"
     assert read_time_fr(31 * 100, 100) == (
-        "au moins ≈ 31 s, au-delà des 30 s visées au premier token (NFR-1)"
+        "au moins ≈ 31 s, au-delà des 30 s visées au premier token"
     )
 
 
