@@ -273,9 +273,13 @@ class Run:
         return details.evaluate(
             "d => ({ summary: d.querySelector('summary').textContent,"
             " switches: [...d.querySelectorAll('input.brick-toggle')].map(t => ({"
-            " key: t.dataset.focusKey, disabled: t.disabled,"
-            " title: t.closest('.brick-option').title,"
-            " described: t.getAttribute('aria-description') || '' })) })"
+            " key: t.dataset.focusKey,"
+            " disabled: t.disabled || t.getAttribute('aria-disabled') === 'true',"
+            # D1: the reason is written in the row (« .d1-reason »), linked by aria-describedby.
+            " title: (t.closest('.brick-option').querySelector('.d1-reason') || {})"
+            ".textContent || '',"
+            " described: (document.getElementById(t.getAttribute('aria-describedby'))"
+            " || {}).textContent || '' })) })"
         )
 
     def set_brick(self, name: str, on: bool) -> None:
@@ -6527,10 +6531,10 @@ def s_rag(r: Run) -> None:
     row = card.locator("label.brick-option:has(input[data-focus-key='option:rag:rerank'])")
     r.check(
         rerank.is_disabled()
-        and row.get_attribute("title") == rag["reason_text"]
-        and rerank.get_attribute("aria-description") == rag["reason_text"],
-        "RAG voulue mais indisponible : « Reranking » désactivé, raison de la brique au survol",
-        f"« {row.get_attribute('title')} » · raison « {rag['reason_text']} »",
+        and row.locator(".d1-reason").inner_text() == rag["reason_text"]
+        and rerank.get_attribute("aria-disabled") == "true",
+        "RAG voulue mais indisponible : « Reranking » inerte, raison de la brique écrite à côté",
+        f"raison « {rag['reason_text']} »",
     )
 
     # The file is not served yet: the download fails, explained on the card.
@@ -7095,22 +7099,29 @@ def s_rag_rerank(r: Run) -> None:
     look = toggle.evaluate("t => getComputedStyle(t).backgroundColor")
     primary = r.page.evaluate(_CSS_COLOR_JS, "--color-primary")
     muted = r.page.evaluate(_CSS_COLOR_JS, "--color-muted")
-    title = row.get_attribute("title") or ""
+    # D1: the reason is written under the row, not only on hover; the switch stays focusable.
+    title = row.locator(".d1-reason").inner_text()
     r.check(
         toggle.is_checked()
         and toggle.is_disabled()
+        and toggle.get_attribute("aria-disabled") == "true"
         and look != primary
         and look == muted
         and "Activez la brique RAG" in title
-        and toggle.get_attribute("aria-description") == title,
-        "brique RAG éteinte : « Reranking » coché mais grisé, désactivé, raison au survol",
+        and _flat(page_text_of(toggle.get_attribute("aria-describedby"), r)) == _flat(title),
+        "brique RAG éteinte : « Reranking » coché mais grisé, inerte, raison écrite à côté",
         f"fond {look} (violet {primary}) · « {title} »",
     )
     r.shot("27-reranking-brique-rag-eteinte")
     r.set_brick("RAG", True)
     # The option re-renders after bricks_changed: poll, as an immediate read is flaky.
     relit, _ = r.poll(
-        lambda: toggle.is_checked() and toggle.is_enabled() and not row.get_attribute("title"), 5
+        lambda: (
+            toggle.is_checked()
+            and toggle.is_enabled()
+            and toggle.get_attribute("aria-disabled") is None
+        ),
+        5,
     )
     r.check(relit, "brique RAG rallumée : « Reranking » de nouveau réglable, toujours coché")
 
@@ -11725,9 +11736,9 @@ def s_context_window(r: Run) -> None:
         )
         apply = page.locator("#window-apply")
         r.check(
-            apply.is_disabled() and "déjà de 4 096" in (apply.get_attribute("title") or ""),
-            "« Appliquer » désactivé sur la fenêtre actuelle, raison en infobulle",
-            apply.get_attribute("title") or "",
+            apply.is_disabled() and "déjà de 4 096" in page.inner_text("#window-apply-d1-why"),
+            "« Appliquer » désactivé sur la fenêtre actuelle, raison écrite à côté (D1)",
+            page.inner_text("#window-apply-d1-why"),
         )
         page.keyboard.press("Escape")
         expect(panel).to_be_hidden(timeout=5000)
@@ -12631,11 +12642,11 @@ def _llm_screen(r: Run) -> None:
         {"prompt": "Bonjour", "sampling": _LAB_SAMPLING},
     )
     r.check(
-        "tour" in (button.get_attribute("title") or "")
+        button.get_attribute("aria-describedby") == "llm-busy"  # D1: the line « llm-busy » says why
         and "tour" in page.inner_text("#llm-busy")
         and refused.status_code == 409,
         "tour de l'atelier en cours : « Générer » désactivé avec la raison, appel direct 409",
-        f"{button.get_attribute('title')} · {refused.status_code} {refused.text[:120]}",
+        f"{button.get_attribute('aria-describedby')} · {refused.status_code} {refused.text[:120]}",
     )
     r.api("POST", "/api/intentions/stop")
     r.ev.wait("turn_ended", seq, timeout=30)
@@ -14715,10 +14726,10 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
     r.check(
         page.locator("#token-chips .token-chip.is-produced").count() == 0
         and draw.is_disabled()
-        and draw.get_attribute("title") == first
+        and _flat(page.inner_text("#llm-step-button-d1-why")) == first  # D1: written beside
         and page.inner_text("#llm-step-status") == first,
         "texte changé : les ajouts sont effacés, « Tirer » attend le découpage de ce texte",
-        f"{draw.get_attribute('title')!r}",
+        f"{page.inner_text('#llm-step-button-d1-why')!r}",
     )
     page.fill("#llm-prompt", _LOOP_TEXT)
     expect(draw).to_be_enabled(timeout=5000)
@@ -19170,10 +19181,10 @@ def s_compact_button(r: Run) -> None:
     r.launch("compaction")
     expect(toggle).to_be_disabled(timeout=5000)
     r.check(
-        "vide" in (toggle.get_attribute("title") or "")
-        and "vide" in (toggle.get_attribute("aria-label") or ""),
-        "« Compacter ▾ » désactivé sans conversation, raison en infobulle et en nom accessible",
-        toggle.get_attribute("title") or "",
+        "vide" in page.locator("#compact-conversation-d1-why").inner_text()
+        and "d1-why" in (toggle.get_attribute("aria-describedby") or ""),
+        "« Compacter ▾ » désactivé sans conversation, raison écrite à côté (D1)",
+        page.locator("#compact-conversation-d1-why").inner_text(),
     )
     ended = r.send("Résume : " + "mot " * 5000)  # alone too long: no exchange to compact
     card = page.locator("#orch-scroll .overflow-card").last
@@ -19190,9 +19201,10 @@ def s_compact_button(r: Run) -> None:
     expect(panel).to_be_visible(timeout=5000)
     item = panel.locator(".compact-menu-item[data-strategy='sliding_window']")
     r.check(
-        item.is_disabled() and "Pas assez" in (item.get_attribute("title") or ""),
-        "menu : une entrée sans rien à retirer est désactivée, sa raison dite",
-        item.get_attribute("title") or "",
+        item.get_attribute("aria-disabled") == "true"
+        and "Pas assez" in item.locator(".compact-menu-reason").inner_text(),
+        "menu : une entrée sans rien à retirer est inerte (D1), sa raison écrite dessous",
+        item.locator(".compact-menu-reason").inner_text(),
     )
     page.keyboard.press("Escape")
     expect(panel).to_be_hidden(timeout=5000)
@@ -19225,9 +19237,9 @@ def s_compact_button(r: Run) -> None:
     page.press("#composer-input", "Enter")
     r.ev.wait("model_first_token", seq, timeout=20)
     r.check(
-        toggle.is_disabled() and bool(toggle.get_attribute("title")),
-        "« Compacter ▾ » désactivé pendant un tour, raison en infobulle",
-        toggle.get_attribute("title") or "",
+        toggle.is_disabled() and bool(page.locator("#compact-conversation-d1-why").inner_text()),
+        "« Compacter ▾ » désactivé pendant un tour, raison écrite à côté (D1)",
+        page.locator("#compact-conversation-d1-why").inner_text(),
     )
     page.click("#composer-stop")
     r.ev.wait("turn_ended", seq)
@@ -21127,6 +21139,96 @@ def s_accueil_harnais(r: Run) -> None:
     r.check(card.is_visible(), "« Réinitialiser » propose à nouveau la carte d'accueil")
 
 
+def page_text_of(element_id: str | None, r: Run) -> str:
+    """D1: the text of the element an `aria-describedby` points to (empty if none)."""
+    if not element_id:
+        return ""
+    return r.page.locator(f"[id='{element_id}']").inner_text()
+
+
+def s_raisons_grisees(r: Run) -> None:
+    """Lot D (D1, K-02): a greyed option stays reachable by keyboard and its reason is written
+    beside it, visible without hovering (never only in a tooltip); activating it does nothing."""
+    page = r.page
+    r.launch("bare_llm")
+
+    def reason_of(control_id: str) -> str:
+        why = page.locator(f"#{control_id}-d1-why")
+        r.check(
+            why.count() == 1 and why.is_visible(), f"#{control_id} : raison visible sans survol"
+        )
+        return _flat(why.inner_text())
+
+    def reachable(control_id: str) -> bool:
+        page.locator(f"#{control_id}").focus()
+        return bool(page.evaluate("id => document.activeElement?.id === id", control_id))
+
+    # 1. « Rejouer » with no turn yet.
+    replay = page.locator("#replay-last")
+    r.check(replay.get_attribute("aria-disabled") == "true", "« Rejouer » : inerte (aria-disabled)")
+    r.check(
+        reason_of("replay-last") == "Aucun prompt à rejouer : envoyez d'abord un message.",
+        "« Rejouer » : raison écrite à côté",
+    )
+    r.check(
+        replay.get_attribute("title") is None, "« Rejouer » : la raison n'est pas qu'une infobulle"
+    )
+    r.check(reachable("replay-last"), "« Rejouer » : atteignable au clavier")
+    seq = r.ev.mark()
+    replay.dispatch_event("click")
+    page.keyboard.press("Enter")
+    page.keyboard.press("Space")
+    page.wait_for_timeout(300)
+    r.check(
+        not r.ev.since(seq, "turn_started") and replay.get_attribute("aria-disabled") == "true",
+        "« Rejouer » : clic, Entrée et Espace ne déclenchent rien",
+    )
+
+    # 2. « Comparer » needs two turns.
+    compare = page.locator("#compare-turns")
+    r.check(
+        reason_of("compare-turns") == "Il faut au moins deux tours pour comparer."
+        and reachable("compare-turns")
+        and compare.get_attribute("aria-disabled") == "true",
+        "« Comparer » : raison écrite à côté, atteignable au clavier",
+    )
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(200)
+    r.check(
+        page.locator("#compare-turns").get_attribute("aria-disabled") == "true",
+        "« Comparer » : Entrée ne l'ouvre pas",
+    )
+
+    # 3. During a turn: the model picker, the scenario picker and « Vider le cache ».
+    seq = r.ev.mark()
+    page.fill("#composer-input", "Explique le harnais [lent] [long]")
+    page.press("#composer-input", "Enter")
+    r.ev.wait("model_first_token", seq, timeout=20)
+    for control_id in ("model-picker", "scenario-picker", "clear-cache", "reset-button"):
+        r.check(
+            page.locator(f"#{control_id}").get_attribute("aria-disabled") == "true"
+            and reason_of(control_id) == "Disponible hors d'un tour."
+            and reachable(control_id),
+            f"#{control_id} pendant un tour : raison écrite à côté, atteignable au clavier",
+        )
+    before = page.locator("#model-picker").input_value()
+    page.locator("#model-picker").focus()
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(200)
+    r.check(
+        page.locator("#model-picker").input_value() == before,
+        "sélecteur de modèle inerte : une flèche ne change pas le choix",
+    )
+    page.click("#composer-stop")
+    r.ev.wait("turn_ended", seq)
+    r.wait_idle()
+    r.check(
+        page.locator("#model-picker-d1-why").count() == 0
+        and page.locator("#model-picker").get_attribute("aria-disabled") is None,
+        "tour fini : plus de raison, le sélecteur de modèle redevient actif",
+    )
+
+
 def s_ponts_ateliers(r: Run) -> None:
     """Lot A (A4): the « Pour aller plus loin » line closes the LLM nu instructions, its link
     leads to the LLM workshop, and each workshop has its way back to the Harnais (the
@@ -21234,6 +21336,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
+    ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées
     ("ponts_ateliers", s_ponts_ateliers),  # lot A (A4): « Pour aller plus loin », retour au Harnais
     ("annex_language", s_annex_language),
     ("backend_language", s_backend_language),  # story 7 of 2026-09-30 (languages 5/5)

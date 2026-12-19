@@ -8,6 +8,7 @@ import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready 
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
 import { languageChanging, renderLanguagePicker as drawLanguagePicker, setDisplayMenu, useSessionState } from "./site-nav.js";
 import { feedBar } from "./bar.js";
+import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
 import { renderMarkdown } from "./markdown.js";
 // Lot 2 (2026-10-04): the shared diagram's primitives (blocks, halo, wires, layer).
@@ -1248,7 +1249,7 @@ function renderBricks() {
     toggle.setAttribute("role", "switch");
     toggle.checked = always || brick.wanted;
     // A wanted brick can always be turned off, except one the model keeps on.
-    toggle.disabled = always || (!brick.available && !brick.wanted);
+    markBlocked(toggle, always || (!brick.available && !brick.wanted)); // D1: reason already written below the switch
     toggle.dataset.focusKey = `toggle:${brick.id}`;
     toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
     head.append(toggle);
@@ -1444,10 +1445,9 @@ function parentOffReason(brick) {
 // and disabled; the session would still accept it (the API is unchanged), the UI does not.
 function markParentOff(row, toggle, offReason) {
   if (!offReason) return;
-  toggle.disabled = true;
-  toggle.setAttribute("aria-description", offReason);
+  // D1 (K-02): focusable, inert, and the reason written under the row (not only on hover).
   row.classList.add("is-parent-off");
-  row.title = offReason;
+  setUnavailable(toggle, offReason, { after: row.lastElementChild });
 }
 
 function sessionKey() {
@@ -1513,12 +1513,12 @@ function rerankParts(brick, offReason = null) {
   toggle.setAttribute("role", "switch");
   toggle.checked = option.enabled;
   // Always switchable off; switchable on only when available (like a brick).
-  toggle.disabled = !option.available && !option.enabled;
+  markBlocked(toggle, !option.available && !option.enabled); // D1: its reason is the line « rerank-why » below
   toggle.dataset.focusKey = "option:rag:rerank";
   toggle.addEventListener("change", () => setOption("rag_rerank", null, toggle.checked));
-  markParentOff(row, toggle, offReason);
   // CAP-4 (panneau allégé): no « Local » tag on sub-options; reranking never leaves the workstation.
   row.append(toggle, el("span", "brick-option-name", option.label_text));
+  markParentOff(row, toggle, offReason);
   box.appendChild(row);
   if (!option.available && option.reason_text) {
     const why = el("p", "brick-reason", option.reason_text);
@@ -1533,8 +1533,7 @@ function rerankParts(brick, offReason = null) {
     const button = el("button", "brick-edit brick-download-rerank", option.download.label_text);
     button.type = "button";
     button.dataset.focusKey = "download:rag:rerank";
-    button.disabled = state !== "idle";
-    if (button.disabled) button.title = store.sessionState?.reason_text || t("common.busy");
+    setUnavailable(button, state !== "idle" ? store.sessionState?.reason_text || t("common.busy") : null); // D1
     button.addEventListener("click", () => ragAction("/api/intentions/download_model", { target: option.download.target }));
     box.appendChild(button);
     // A refusal (409) is said here when the card's own offer does not already say it.
@@ -1710,10 +1709,10 @@ function brickOptions(brick, offReason = null) {
     toggle.checked = option.enabled;
     toggle.dataset.focusKey = `option:${brick.id}:${option.id}`;
     toggle.addEventListener("change", () => setOption(brick.id, option.id, toggle.checked));
-    markParentOff(row, toggle, offReason);
     row.append(toggle, el("span", "brick-option-name", option.label_text));
     // CAP-4 (panneau allégé): no more « Local » tag per row; only the network one matters.
     if (option.network) row.appendChild(el("span", "hosting-tag-network", option.hosting_text));
+    markParentOff(row, toggle, offReason);
     const li = el("li", "brick-option-item");
     li.appendChild(row);
     list.appendChild(li);
@@ -1728,8 +1727,8 @@ function brickOptions(brick, offReason = null) {
     toggle.checked = brick.mode === "lazy";
     toggle.dataset.focusKey = "option:mcp:lazy";
     toggle.addEventListener("change", () => setOption("mcp_mode", null, toggle.checked));
-    markParentOff(row, toggle, offReason);
     row.append(toggle, el("span", "brick-option-name", brick.lazy_label_text));
+    markParentOff(row, toggle, offReason);
     details.appendChild(row);
   }
   return details;
@@ -2467,13 +2466,13 @@ function renderModelPicker() {
   const apply = document.getElementById("model-picker-apply");
   const state = store.sessionState;
   const idle = state?.state === "idle"; // class (b): between two turns only
-  picker.disabled = !idle || !store.modelList;
   const legend = store.modelList?.models?.legend_text;
-  picker.title = !idle
-    ? state?.reason_text || t("common.unavailable_outside_turn")
-    : !store.modelList
-      ? t("main.model.list_unavailable")
-      : `${t("main.model.picker_title")}${legend ? ` ${legend}` : ""}`;
+  // D1: the reason is written beside the picker (reasons.js); the help stays a tooltip.
+  setUnavailable(
+    picker,
+    !idle ? t("common.unavailable_outside_turn") : !store.modelList ? t("main.model.list_unavailable") : null
+  );
+  if (idle && store.modelList) picker.title = `${t("main.model.picker_title")}${legend ? ` ${legend}` : ""}`;
   if (!idle) store.pickerPending = "";
   const active = store.activeModel;
   const key = JSON.stringify([store.modelList, modelKey(active)]);
@@ -2486,7 +2485,7 @@ function renderModelPicker() {
   if (picker.value !== store.pickerPending) store.pickerPending = ""; // its option left
   const pending = store.pickerPending;
   apply.hidden = !pending;
-  apply.disabled = !idle;
+  setUnavailable(apply, idle || apply.hidden ? null : t("common.unavailable_outside_turn"));
   setText(
     apply,
     pending === PICK_OTHER
@@ -2868,12 +2867,11 @@ function compactChoices(turn, view) {
     button.type = "button";
     button.dataset.strategy = choice.strategy;
     button.dataset.focusKey = `compact:${view}:${turn.id}:${choice.strategy}`;
-    button.disabled = used || !choice.available;
+    markBlocked(button, used || !choice.available); // D1: focusable; its reason is written beside
     row.append(button, el("span", "compact-choice-detail", choice.detail_text));
     if (!choice.available && choice.reason_text) {
       const reason = el("span", "compact-choice-reason", choice.reason_text);
       reason.id = `compact-reason-${view}-${turn.id}-${choice.strategy}`;
-      button.title = choice.reason_text;
       button.setAttribute("aria-describedby", reason.id);
       row.appendChild(reason);
     }
@@ -2924,10 +2922,7 @@ function renderCompactMenu(state) {
   if (state?.state !== "idle") reason = state?.reason_text || t("main.chat.compact_disabled.turn");
   else if (!(brick?.wanted && brick?.available)) reason = t("main.chat.compact_disabled.short_memory");
   else if (shownTurns().length === 0) reason = t("main.chat.compact_disabled.empty");
-  toggle.disabled = reason !== null;
-  toggle.title = reason ?? "";
-  if (reason) toggle.setAttribute("aria-label", `${t("main.chat.compact")} : ${reason}`);
-  else toggle.removeAttribute("aria-label");
+  setUnavailable(toggle, reason, { after: document.getElementById("compact-menu") });
   if (reason && !panel.hidden) setCompactMenu(false);
   const choices = store.compactionState?.choices || [];
   for (const item of panel.querySelectorAll(".compact-menu-item")) {
@@ -2936,8 +2931,8 @@ function renderCompactMenu(state) {
     const text = t(`main.chat.compact_menu.${item.dataset.strategy}`, { keep: String(keep) });
     setText(item.querySelector(".compact-menu-text"), text);
     const why = choice && !choice.available ? choice.reason_text : null;
-    item.disabled = !choice || !choice.available;
-    item.title = why ?? "";
+    item.setAttribute("aria-disabled", String(!choice || !choice.available)); // D1: stays focusable, the reason is written under it
+    item.dataset.d1 = "";
     setText(item.querySelector(".compact-menu-reason"), why ?? "");
     item.querySelector(".compact-menu-reason").hidden = !why;
   }
@@ -2966,7 +2961,7 @@ function initCompactMenu() {
   const panel = document.getElementById("compact-menu-panel");
   toggle.addEventListener("click", () => {
     setCompactMenu(panel.hidden);
-    if (!panel.hidden) panel.querySelector(".compact-menu-item:not(:disabled)")?.focus();
+    if (!panel.hidden) panel.querySelector('.compact-menu-item:not([aria-disabled="true"])')?.focus();
   });
   for (const item of panel.querySelectorAll(".compact-menu-item")) {
     item.addEventListener("click", () => compactFromMenu(item.dataset.strategy));
@@ -3264,22 +3259,25 @@ function renderComposer() {
   const ready = state?.state === "idle" && !state.reason_text;
   document.getElementById("composer-input").disabled = !ready;
   document.getElementById("composer-send").disabled = !ready;
+  // D1 (K-02): `aria-disabled` and the reason written beside each button (reasons.js); the
+  // long reason of a busy session stays in « composer-reason », the short one is beside.
   const clear = document.getElementById("clear-conversation");
-  clear.disabled = state?.state !== "idle"; // class (b)
-  clear.title = clear.disabled ? state?.reason_text || t("common.unavailable_outside_turn") : "";
+  const outsideTurn = state?.state !== "idle"; // class (b)
+  const busyShort = t("common.unavailable_outside_turn");
+  setUnavailable(clear, outsideTurn ? busyShort : null);
   // V1.3 story 3 (CAP-4): a provider's cache does not purge, so the button is grey in cloud.
   const clearCacheButton = document.getElementById("clear-cache");
   const inCloud = store.activeModel?.hosting === "network";
-  clearCacheButton.disabled = clear.disabled || inCloud;
-  clearCacheButton.title = clear.disabled ? clear.title : inCloud ? t("main.chat.clear_cache_cloud") : "";
+  setUnavailable(clearCacheButton, outsideTurn ? busyShort : inCloud ? t("main.chat.clear_cache_cloud") : null);
   renderCompactMenu(state); // V1.4 story 4
   const replay = document.getElementById("replay-last");
   // Class (b), story 9b; V1.4 story 4: nothing to replay after a strategy without a resend.
-  replay.disabled = clear.disabled || shownTurns().length === 0 || store.replayGone;
-  replay.title = clear.disabled ? clear.title : replay.disabled ? t("main.chat.nothing_to_replay") : "";
+  setUnavailable(
+    replay,
+    outsideTurn ? busyShort : shownTurns().length === 0 || store.replayGone ? t("main.chat.nothing_to_replay") : null
+  );
   const compare = document.getElementById("compare-turns");
-  compare.disabled = shownTurns().length < 2;
-  compare.title = compare.disabled ? t("main.chat.compare_needs_two") : "";
+  setUnavailable(compare, shownTurns().length < 2 ? t("main.chat.compare_needs_two") : null);
   const stop = document.getElementById("composer-stop");
   // Lot E (E4): « Arrêter » also stops a model load (the previous model comes back).
   const loading = state?.state === "model_load" && Boolean(store.modelLoad);
@@ -3437,11 +3435,10 @@ function renderScenarioControls(state) {
   }
   const active = store.scenarios?.active ?? "";
   if (picker.value !== active) picker.value = active;
-  picker.disabled = !idle;
-  picker.title = reason;
+  setUnavailable(picker, idle ? null : t("common.unavailable_outside_turn")); // D1 (K-02)
   const reset = document.getElementById("reset-button");
-  reset.disabled = !idle;
-  reset.title = reason || t("main.top_bar.reset_title");
+  setUnavailable(reset, idle ? null : t("common.unavailable_outside_turn"));
+  if (idle) reset.title = t("main.top_bar.reset_title");
   // E003: a lost connection first, whatever the page last heard (a load, a reset…).
   const lost = store.connectionLost ? t("main.top_bar.connection_lost") : null;
   const topText = lost ?? modelLoadText() ?? store.topStatus ?? "";
@@ -6262,12 +6259,12 @@ function renderMenu() {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.checked = visible;
-    checkbox.disabled = !panes.canHide(paneId);
-    if (checkbox.disabled) checkbox.title = t("common.panes.one_visible");
     checkbox.addEventListener("change", () => togglePane(paneId));
     label.appendChild(checkbox);
     label.append(PANE_LABELS[paneId]);
     li.appendChild(label);
+    // D1: the last visible pane cannot be hidden; the reason is written beside, not only a tooltip.
+    setUnavailable(checkbox, panes.canHide(paneId) ? null : t("common.panes.one_visible"), { after: label });
     list.appendChild(li);
   }
   // Story 11b: the diagnostic, besides the model indicator, after a separator.
