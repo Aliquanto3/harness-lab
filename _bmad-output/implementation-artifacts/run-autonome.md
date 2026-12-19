@@ -367,3 +367,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 20:52 · B1 · E2E · rag, rag_rerank, rag_lab, rag_lab_attack, rag_lab_sheets, rag_lab_evaluate : 203 réussies, 0 échec ; agent_case, mcp_lab lancés · fcfc00d1
 - 2026-12-19 20:52 · A2 · dev · fini (flèches retirées, rebase sans conflit sur 4d2a749e) · 78e03a19
 - 2026-12-19 20:52 · A2 · second-avis · lancé (retrait) · 78e03a19
+- 2026-12-19 20:54 · B1 · E2E · agent_case, mcp_lab : 74 réussies, 0 échec ; CI de fcfc00d1 en cours · fcfc00d1
+- 2026-12-19 20:54 · A2 · second-avis · 0 Important, 2 low (docstring E2E corrigée ; constats caducs gardés dans la spec) · 78e03a19
+- 2026-12-19 20:54 · A2 · décision · orchestrateur : pas de passe reviewer Opus sur le retrait (mécanique, 0 Important au second avis, code d'origine déjà revu) · 6a6e5990
+- 2026-12-19 20:54 · A2 · E2E · lancé (accueil_harnais scenario_todo ui_language system_prompt linked_view) ; PR ouverte · 6a6e5990
