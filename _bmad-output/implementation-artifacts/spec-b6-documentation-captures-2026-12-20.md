@@ -22,3 +22,12 @@ Partie documentation seulement. Les captures de `tools/e2e/screenshots/` sont r�
 
 ## Reports
 Captures d'écran (orchestrateur). `docs/audit-externe/prompt-audit.md` laissé tel quel (entrée historique de l'audit).
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu cd241829, CI absente : branche non poussée)
+- Important, medium, second avis : docs/guide.md, bouton « Journal » alors que l'interface affiche « Activité » (ui.yaml:158) ; corrigé.
+- Important, medium, second avis : docs/installation.md, page Modèles appelée « diagnostic » (6 occurrences) ; corrigé, l'URL `/diagnostic` reste citée comme adresse.
+- Nit, low, second avis : docs/modeles.md, « case » au lieu d'un groupe de trois boutons, panneau « Fenêtre de contexte » ; corrigé, ainsi que le même libellé de panneau dans guide.md et cache-de-prompt.md.
+- Nit, low, second avis : ligne trop longue de docs/modeles.md ; recoupée.
+- Grep des noms bannis du lexique dans docs/ et README.md (hors audit-externe) : aucun résultat.

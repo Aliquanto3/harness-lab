@@ -467,8 +467,9 @@ La température (Atelier LLM, Haiku seulement) ne part que raisonnement éteint 
 refuse avec le raisonnement. Pas de top-p : Haiku 4.5 refuse la température et le top-p
 ensemble. Le cache de prompt d'Anthropic
 est réglable (désactivé par défaut, 5 minutes ou 1 heure : `claude_cache` de `[cloud]` dans
-`harness-lab.toml`, ou, dans le panneau « Fenêtre », la case « Cache de prompt de Claude »). Opus 5.5 figure en commentaire dans `harness-lab.toml` (son raisonnement ne
-s'éteint pas). Un compte sans crédit est refusé avec « le crédit du compte est épuisé » :
+`harness-lab.toml`, ou, dans le panneau « Fenêtre de contexte », le groupe de trois boutons
+« Cache de prompt de Claude »). Opus 5.5 figure en commentaire dans `harness-lab.toml` (son
+raisonnement ne s'éteint pas). Un compte sans crédit est refusé avec « le crédit du compte est épuisé » :
 ajoutez du crédit dans la console Anthropic (forme de l'erreur lue dans la documentation
 d'Anthropic, non mesurée).
 
