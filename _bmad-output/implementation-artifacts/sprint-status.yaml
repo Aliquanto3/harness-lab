@@ -83,7 +83,7 @@ development_status:
   epic-a: in-progress  # savoir quoi faire
   a1-consigne-visible-au-changement-de-scenario: in-progress
   a2-accueil-du-harnais-integre-a-la-page: backlog
-  a3-accueil-de-la-page-modeles: in-progress
+  a3-accueil-de-la-page-modeles: review
   a4-ponts-entre-le-programme-et-les-ateliers: backlog
   a5-chemin-conseille-dans-l-atelier-rag: in-progress
 
@@ -126,13 +126,13 @@ development_status:
   f6-rag-sans-chemins-locaux-chargement-annonce: backlog
   f7-preliminaire-facultatif-qu-est-ce-qu-un-llm: backlog
 
-  epic-g: backlog  # à jour fin 2026
+  epic-g: in-progress  # à jour fin 2026
   g1-mcp-version-nommee-et-encadre-date: backlog
   g2-securite-reperes-ai-act-et-owasp-trio-letal: backlog
   g3-prereglages-et-prix-a-jour-alerte-d-anciennete: backlog
   g4-fiches-d-etat-de-l-art: backlog
   g5-demonstration-des-sorties-structurees: backlog
-  g6-traces-opentelemetry-de-la-conversation-principale: backlog
+  g6-traces-opentelemetry-de-la-conversation-principale: in-progress
   g7-placement-d-un-skill-charge-presente-comme-un-choix: backlog
   g8-mcp-sans-etat-sur-le-serveur-local-du-glossaire: backlog
 

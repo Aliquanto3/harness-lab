@@ -156,7 +156,7 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 | G5 | models/engine.py (534), atelier LLM ou brique Outils | Lieu annoncé dans le rapport. |
 | G6 | trace/otel.py, boucle principale (Python) | Conventions GenAI d'OpenTelemetry relues, version citée. |
 | G7 | bricks/skills.yaml (15-21), docs/cache-de-prompt.md (31-34), assemblage du prompt (Python), **app.js** (option) | Source Anthropic « Tool use with prompt caching » relue. |
-| G8 | mcp/connection.py, mcp/lab.py, serveur local du glossaire (`content/mcp_local`), mcp.js, mcp_lab.yaml | Essai d'une heure d'abord (règles). |
+| G8 | mcp/lab.py, app_session.py (transmission du choix), mcp.js, mcp_lab.yaml et surcouches, test_mcp_lab.py, E2E MCP | Option A retenue par Anaël le 2026-12-19 : choix de révision dans l'atelier (ancienne avec poignée de main, ou 2026-07-28 sans état), révision 2026-07-28 affichée par défaut ; mcp 2.2.0 gardée ; connection.py hors G8. Rapport d'essai : scratchpad g8/rapport-essai-g8.md. |
 
 ## Sprint 4 — Guide et outils du formateur (V4 : lot H)
 
@@ -248,3 +248,7 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 17:37 · A5 · dev · lancé · 7d9ed253
 - 2026-12-19 17:37 · G8 · dev · essai d'une heure lancé (rapport seulement, aucun code dans le dépôt) · 7d9ed253
 - 2026-12-19 17:42 · G8 · attente humaine · essai fini : mcp 2.2.0 parle déjà la révision 2026-07-28 (client et serveur, serveur du glossaire inchangé) ; reco option A (choix de révision dans l'atelier, sans dépendance), A+ si temps (serveur HTTP) ; décision d'Anaël avant le code · 7d9ed253
+- 2026-12-19 17:43 · A3 · dev · fini · a4b46e67
+- 2026-12-19 17:43 · A3 · second-avis · lancé · a4b46e67
+- 2026-12-19 17:43 · G6 · dev · lancé (place libre : B3 attend la fusion de A3) · 7d9ed253
+- 2026-12-19 17:44 · G8 · décision · Anaël retient l'option A : choix de révision dans l'atelier, 2026-07-28 par défaut à l'affichage, sans montée de mcp ; code après G1 (V3e) · 7d9ed253
