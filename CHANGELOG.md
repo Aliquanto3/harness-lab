@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.4.0 — 2026-12-19
+
+Lot A de l'audit externe (savoir quoi faire), avec les premières stories du lot B (textes justes), F2 et G6 : le Harnais dit quoi faire à chaque scénario et renvoie vers les ateliers.
+
+### Contenu
+
+- **Consigne visible** (A1) : au changement de scénario, une ligne « À faire » dit l'action à mener, à la ligne plutôt que coupée.
+- **Accueil du Harnais** (A2) : une carte « Commencez ici · Module 1 · LLM nu » dans la Vue humain, avec « Explorer librement » retenu pour l'onglet ; texte vide propre à la Vue humain.
+- **Accueil de la page Modèles** (A3) : le modèle conseillé pour débuter vient de la configuration et ressort sur la page.
+- **Ponts vers les ateliers** (A4) : « Pour aller plus loin » en fin de consigne (LLM nu, RAG, MCP, Hooks) et lien de la carte RAG vers l'atelier RAG.
+- **Chemin conseillé dans l'atelier RAG** (A5).
+- **Textes justes** (B1, B3, B4, B5) : plus de notes internes dans les textes visibles, limites de sécurité exactes, faits techniques relus à la source, plafond et bilan Dépense en mots simples.
+- **RAG / Évaluer** (F2) : la vue s'ouvre sur la question et une synthèse en barres.
+- **Traces OpenTelemetry** (G6) : export d'un tour de la conversation principale (route `POST /api/otel/turn/export`, sans bouton pour l'instant).
+
+### Limites
+
+- Flèches « scénario précédent / suivant » reportées à la story C2 (barre du bas).
+- Échecs E2E antérieurs, confiés à des stories à venir : `ui_language` (allemand, 1600 × 1000, projection) et `linked_view` (projection à 150 % de zoom, défilement horizontal) à C2, `llm_screen` (légende des couleurs) à F4.
+- Lignes « À faire » en attente de relecture par le formateur.
+
 ## 2.3.1 — 2026-12-19
 
 Correctifs de recette de la 2.3.0 : modèles Ollama récents, modèles hors conversation, démarrage sans attente, avertissement cloud lisible.
