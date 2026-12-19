@@ -425,3 +425,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:08 · B2 · review · passe 2 : 0 Important, 1 low corrigé (max_calls en/de), 1 rejeté (test_i18n instable sous charge, vert en CI) · a2524b31
 - 2026-12-19 23:09 · D2 · dev · fini (wip gardé ; route POST /api/intentions/undo, 10 s, un instantané dans AppSession ; Refuser en avant, focus Annuler sur l'avertissement cloud) · a7b53dbb
 - 2026-12-19 23:09 · D2 · second-avis · lancé · a7b53dbb
+- 2026-12-19 23:13 · D2 · E2E · effacement_annulable reload_and_reset system_prompt h5 network_tools model_switch : 159 réussies, 2 échecs D2 (annuler après Réinitialiser ne rétablit rien ; après 10 s la route annule un ancien « Vider ») · a7b53dbb
+- 2026-12-19 23:13 · D2 · second-avis · 7 medium (instantané jamais purgé, mémoire illisible, focus perdu, autre onglet, région live, capture hors verrou, changement de modèle non invalidant), 2 low · a7b53dbb
+- 2026-12-19 23:13 · D2 · review · lancé · a7b53dbb
