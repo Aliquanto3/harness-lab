@@ -942,7 +942,16 @@ def test_the_evaluate_tab_leaves_the_banner_outside_any_folding_section():
 def test_the_evaluate_view_opens_on_the_question_and_bars_then_the_tables():
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
     panel = html.split('id="rag-panel-evaluate"')[1].split('id="rag-panel-attack"')[0]
-    order = [panel.index(i) for i in ('id="rag-eval-question"', 'id="rag-eval-bars"', 'id="rag-eval-terms"', 'id="rag-eval-table"', 'id="rag-eval-aggs"')]
+    order = [
+        panel.index(i)
+        for i in (
+            'id="rag-eval-question"',
+            'id="rag-eval-bars"',
+            'id="rag-eval-terms"',
+            'id="rag-eval-table"',
+            'id="rag-eval-aggs"',
+        )
+    ]
     assert order == sorted(order)
     assert panel.index('id="rag-eval-summary-box"') < panel.index('id="rag-eval-panel"')
     js = (STATIC / "rag-evaluate.js").read_text(encoding="utf-8")
@@ -958,7 +967,9 @@ def test_the_evaluate_texts_explain_recall_mrr_and_gbnf_and_the_rejected_judges(
 
     texts = rag_evaluation.load_evaluation(lang).texts
     terms = texts["terms"]
-    assert "@k" in terms["recall_text"] and "MRR" in terms["mrr_text"] and "GBNF" in terms["gbnf_text"]
+    assert (
+        "@k" in terms["recall_text"] and "MRR" in terms["mrr_text"] and "GBNF" in terms["gbnf_text"]
+    )
     assert all(len(terms[k]) > 40 for k in ("recall_text", "mrr_text", "gbnf_text"))
     assert "{n}" in texts["panel"]["rejected_title_text"] and "{n}" in texts["summary"]["hint_text"]
     assert texts["summary"]["question_title_text"] and texts["summary"]["title_text"]
