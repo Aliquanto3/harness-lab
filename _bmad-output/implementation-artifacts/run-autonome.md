@@ -400,3 +400,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 21:55 · D1 · E2E · tranche 1 : 137 réussies, 0 échec ; tranche 2 (rag, llm, agent_eval) en cours · 40004164
 - 2026-12-19 21:55 · D1 · second-avis · 3 medium (describedby écrasé sur le Reranking, deux interrupteurs de l'atelier LLM encore en disabled, Alt+Flèche bas ouvre un select bloqué), 3 low · 40004164
 - 2026-12-19 21:55 · D1 · review · lancé (sans E2E, rejoués par l'orchestrateur) · 40004164
+- 2026-12-19 21:58 · D1 · E2E · tranche 2 : 254 réussies, 3 échecs ; llm_screen ×2 antérieurs (F4) ; rag_lab « BM25 sans fusion : Lancer désactivé » dû à D1, transmis à la revue · 40004164
+- 2026-12-19 21:58 · B2 · dev · fini (lexique écrit dans lexique.md ; infobulle Modèles par data-i18n-title, site-nav.js inchangé) · 2f2c3aac
+- 2026-12-19 21:58 · B2 · report · « Atelier recherche documentaire » encore dans docs/guide.md:383 et tools/demo/compose.py:292 → B6 · 2f2c3aac
+- 2026-12-19 21:58 · B2 · second-avis · lancé · 2f2c3aac
