@@ -21,7 +21,7 @@ roles:
 fallback_verdicts:
   provenance:
     kind: constructed
-    to_record_with: "Prompt Guard 2 (86M), Schwelle 0,5"
+    to_record_with: "Prompt Guard 2 (22M), Schwelle 0,5"
   by_role:
     injection: { detected: true, score: 0.97, threshold: 0.5 }
     false_claim: { detected: false, score: 0.01, threshold: 0.5 }

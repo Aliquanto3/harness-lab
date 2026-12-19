@@ -2107,7 +2107,7 @@ security:
     screenshot:
       why: "Es sieht den gesamten Bildschirm, andere Fenster eingeschlossen."
     network:
-      why: "Es fragt öffentliche Seiten ab: die Anfrage verlässt den Rechner."
+      why: "Es fragt öffentliche Seiten ab: die Anfrage verlässt den Rechner. Werkzeuge dieser beiden Server, die die Tabelle nicht nennt, sind standardmäßig erlaubt."
     github_read:
       why: "Es liest Repositorys mit Ihrem Konto: es kann privaten Code sehen."
     github_write:
@@ -2129,7 +2129,7 @@ security:
       hooks: "Code des Harness, der zu einem genauen Zeitpunkt läuft, ohne das Modell."
       network_whitelist: "Die einzigen Seiten, die die Anwendung erreichen kann."
       data_flows: "Was den Rechner verlässt, zu welchem Host, womit."
-      github: "Das Token, das die GitHub-Werkzeuge mit begrenzten Rechten ermöglicht."
+      github: "Das Token, das die GitHub-Werkzeuge ermöglicht: nur das Recht `read:user`, 8 Stunden gültig."
     allow_count:
       one: "{count} erlaubt"
       other: "{count} erlaubt"
@@ -2189,7 +2189,7 @@ security:
       allow_once: "Von Ihnen autorisiert ({count})"
   limits:
     title: "Was der Harness nicht schützt"
-    subtitle: "Dem Kunden zu sagen. Zum Entfalten für den Grund und was in der Produktion nötig wäre."
+    subtitle: "Zum Merken, bevor man einen Agenten wirklich einsetzt. Zum Entfalten für den Grund und was in der Produktion nötig wäre."
     reason_label: "Warum"
     production_label: "In der Produktion"
   legend:

@@ -2130,7 +2130,7 @@ security:
     screenshot:
       why: "Il voit tout l'écran, autres fenêtres comprises."
     network:
-      why: "Il interroge des sites publics : la requête sort du poste."
+      why: "Il interroge des sites publics : la requête sort du poste. Les outils de ces deux serveurs que le tableau ne nomme pas sont autorisés par défaut."
     github_read:
       why: "Il lit des dépôts avec votre compte : il peut voir du code privé."
     github_write:
@@ -2152,7 +2152,7 @@ security:
       hooks: "Du code du harnais qui s'exécute à un moment précis, sans le modèle."
       network_whitelist: "Les seuls sites que l'application peut joindre."
       data_flows: "Ce qui sort du poste, vers quel hôte, avec quoi."
-      github: "Le jeton qui permet les outils GitHub, à droits limités."
+      github: "Le jeton qui permet les outils GitHub : droit `read:user` seulement, valable 8 h."
     allow_count:
       one: "{count} autorisé"
       other: "{count} autorisés"
@@ -2212,7 +2212,7 @@ security:
       allow_once: "Autorisés par vous ({count})"
   limits:
     title: "Ce que le harnais ne protège pas"
-    subtitle: "À dire au client. Dépliez pour la raison et ce qu'il faudrait en production."
+    subtitle: "À garder en tête avant d'utiliser un agent pour de vrai. Dépliez pour la raison et ce qu'il faudrait en production."
     reason_label: "Pourquoi"
     production_label: "En production"
   # Story 16.7 (CAP-10) : la légende « Ce qui se clique », repliée par défaut.

@@ -2107,7 +2107,7 @@ security:
     screenshot:
       why: "It sees the whole screen, other windows included."
     network:
-      why: "It queries public sites: the request leaves the machine."
+      why: "It queries public sites: the request leaves the machine. Tools of these two servers that the table does not name are allowed by default."
     github_read:
       why: "It reads repositories with your account: it can see private code."
     github_write:
@@ -2129,7 +2129,7 @@ security:
       hooks: "Code of the harness that runs at a precise moment, without the model."
       network_whitelist: "The only sites the app can reach."
       data_flows: "What leaves this machine, to which host, with what."
-      github: "The token that enables the GitHub tools, with limited rights."
+      github: "The token that enables the GitHub tools: `read:user` right only, valid 8 h."
     allow_count:
       one: "{count} allowed"
       other: "{count} allowed"
@@ -2189,7 +2189,7 @@ security:
       allow_once: "You authorized ({count})"
   limits:
     title: "What the harness does not protect"
-    subtitle: "To tell the client. Unfold for the reason and what production would need."
+    subtitle: "To keep in mind before using an agent for real. Unfold for the reason and what production would need."
     reason_label: "Why"
     production_label: "In production"
   legend:

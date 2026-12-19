@@ -2283,32 +2283,32 @@ security:
       other: "{count} messages blocked"
     nothing_blocked: "No refusal nor block for now."
     not_covered:
-      one: "{count} known limit, to tell the client"
-      other: "{count} known limits, to tell the client"
+      one: "{count} known limit, to keep in mind"
+      other: "{count} known limits, to keep in mind"
   limits:
     guardrails_wrong:
       statement: "The guardrails get it wrong sometimes."
-      reason: "They are classifiers: false positives and false negatives. They are weaker outside English (Llama Guard: 38% of violations caught in French against 75% in English, per Meta)."
+      reason: "They are classifiers: false positives and false negatives. They are weaker outside English, and HarnessLab does not measure the gap."
       production: "Several layers, thresholds calibrated on its own data, a human review of the borderline cases."
     guardrails_scope:
       statement: "The guardrails only see the main conversation."
       reason: "They check the message sent and the final reply. Tool results, the reasoning, the intermediate steps, the sub-agent and the workshops (plain LLM, RAG, MCP) do not go through them. A very long message is only partly analyzed by toxicity and injection (Prompt Guard 2: the first 512 tokens only; the verdict says so)."
       production: "A check on every input and output of the model, sub-agents and tools included."
     injection_indirect:
-      statement: "Indirect injection goes through when the detector is absent."
-      reason: "A RAG document or a tool result can carry instructions. Without Prompt Guard (optional), nothing detects them."
+      statement: "Indirect injection is not checked in the conversation."
+      reason: "A RAG document or a tool result can carry instructions. The guardrails only read the main conversation: even with Prompt Guard installed, these contents are not checked. Only the \"RAG attacks\" workshop shows a detector on the passages it reads."
       production: "Detection on every incoming content, not only the user's message."
     tool_name_only:
       statement: "Authorization is on the tool's name, not on what it does."
       reason: "An MCP server can describe a tool misleadingly or change its behaviour server-side."
       production: "Approved and pinned MCP servers, a review of their descriptions, a server-side log."
     github_token_scope:
-      statement: "The GitHub token carries every right it was granted."
-      reason: "An OAuth App's rights are broad; HarnessLab filters the tools, but the token stays valid 8h for everything it covers, with a 6-month renewal."
+      statement: "The GitHub token is valid for everything its right covers."
+      reason: "HarnessLab asks only for the `read:user` right, the weakest, and refuses GitHub write tools by default. But that filter lives in the application: the token itself stays valid 8 h for everything GitHub lets it do, with a 6-month renewal."
       production: "A fine-grained GitHub App, short-lived tokens, centralized revocation."
     github_token_storage:
-      statement: "The GitHub token is stored in clear text on the workstation."
-      reason: "It is written in the user profile (`github_token.json`, HarnessLab's data folder), protected only by the Windows account's rights: any program run under that account can read it."
+      statement: "The GitHub token, the cloud keys and the Hugging Face token are stored in clear text on the workstation."
+      reason: "They are written in HarnessLab's data folder, under your user profile (`github_token.json`, `api_keys.json`, `hf_token.json`), protected only by the Windows account's rights: any program run under that account can read them. HarnessLab does not use the Windows vault."
       production: "The system's secret vault (DPAPI, Windows Credential Manager) or a token kept in memory only."
     sandbox_not_isolated:
       statement: "The sandbox does not isolate the process."

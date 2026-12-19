@@ -2286,32 +2286,32 @@ security:
       other: "{count} blockierte Nachrichten"
     nothing_blocked: "Bisher keine Ablehnung und keine Blockierung."
     not_covered:
-      one: "{count} bekannte Grenze, dem Kunden zu sagen"
-      other: "{count} bekannte Grenzen, dem Kunden zu sagen"
+      one: "{count} bekannte Grenze, die man im Kopf behalten sollte"
+      other: "{count} bekannte Grenzen, die man im Kopf behalten sollte"
   limits:
     guardrails_wrong:
       statement: "Die Garde-fous irren sich manchmal."
-      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. Außerhalb des Englischen sind sie schwächer (Llama Guard: 38 % der erkannten Verstöße auf Französisch gegenüber 75 % auf Englisch, laut Meta)."
+      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. Außerhalb des Englischen sind sie schwächer, und HarnessLab misst den Unterschied nicht."
       production: "Mehrere Schichten, auf eigene Daten kalibrierte Schwellenwerte, eine menschliche Überprüfung der Grenzfälle."
     guardrails_scope:
       statement: "Die Garde-fous sehen nur die Hauptkonversation."
       reason: "Sie prüfen die gesendete Nachricht und die endgültige Antwort. Werkzeugergebnisse, das Reasoning, die Zwischenschritte, der Subagent und die Werkstätten (reines LLM, RAG, MCP) laufen nicht durch sie. Eine sehr lange Nachricht wird von Toxizität und Injektion nur teilweise analysiert (Prompt Guard 2: nur die ersten 512 Token; das Urteil sagt es)."
       production: "Eine Prüfung jeder Ein- und Ausgabe des Modells, Subagenten und Werkzeuge eingeschlossen."
     injection_indirect:
-      statement: "Indirekte Injektion kommt durch, wenn der Detektor fehlt."
-      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Ohne Prompt Guard (optional) erkennt nichts sie."
+      statement: "Indirekte Injektion wird in der Konversation nicht geprüft."
+      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Garde-fous lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur die Werkstatt „RAG-Angriffe“ zeigt einen Detektor auf den gelesenen Passagen."
       production: "Erkennung bei jedem eingehenden Inhalt, nicht nur bei der Nachricht der Nutzerin oder des Nutzers."
     tool_name_only:
       statement: "Die Autorisierung bezieht sich auf den Namen des Werkzeugs, nicht auf seine Funktion."
       reason: "Ein MCP-Server kann ein Werkzeug irreführend beschreiben oder sein Verhalten serverseitig ändern."
       production: "Zugelassene und festgelegte MCP-Server, eine Überprüfung ihrer Beschreibungen, ein serverseitiges Protokoll."
     github_token_scope:
-      statement: "Das GitHub-Token trägt alle gewährten Rechte."
-      reason: "Die Rechte einer OAuth App sind weit gefasst; HarnessLab filtert die Werkzeuge, aber das Token bleibt 8 Stunden für alles gültig, was es abdeckt, mit einer 6-monatigen Erneuerung."
+      statement: "Das GitHub-Token gilt für alles, was sein Recht abdeckt."
+      reason: "HarnessLab fragt nur das Recht `read:user` an, das schwächste, und lehnt GitHub-Schreibwerkzeuge standardmäßig ab. Dieser Filter liegt aber in der Anwendung: Das Token selbst bleibt 8 Stunden für alles gültig, was GitHub ihm erlaubt, mit einer 6-monatigen Erneuerung."
       production: "Eine GitHub App mit feingranularen Berechtigungen, kurzlebige Token, zentrale Widerrufung."
     github_token_storage:
-      statement: "Das GitHub-Token wird im Klartext auf dem Arbeitsplatz gespeichert."
-      reason: "Es wird im Benutzerprofil geschrieben (`github_token.json`, Datenordner von HarnessLab), nur durch die Rechte des Windows-Kontos geschützt: Jedes unter diesem Konto gestartete Programm kann es lesen."
+      statement: "Das GitHub-Token, die Cloud-Schlüssel und das Hugging-Face-Token werden im Klartext auf dem Arbeitsplatz gespeichert."
+      reason: "Sie werden im Datenordner von HarnessLab unter Ihrem Benutzerprofil geschrieben (`github_token.json`, `api_keys.json`, `hf_token.json`), nur durch die Rechte des Windows-Kontos geschützt: Jedes unter diesem Konto gestartete Programm kann sie lesen. HarnessLab nutzt den Windows-Tresor nicht."
       production: "Der Secrets-Speicher des Systems (DPAPI, Windows-Anmeldeinformationsverwaltung) oder ein nur im Speicher gehaltenes Token."
     sandbox_not_isolated:
       statement: "Die Sandbox isoliert den Prozess nicht."

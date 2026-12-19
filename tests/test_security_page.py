@@ -5,9 +5,11 @@ from __future__ import annotations
 import csv
 import io
 import json
+from pathlib import Path
 
 import httpx2
 import pytest
+import yaml
 from test_mcp import McpWeb, loop, mcp_session, web  # noqa: F401
 from test_mcp_github import GITHUB_TOOLS, connected
 from test_mcp_lab import _client, lab_call
@@ -264,3 +266,37 @@ def test_a_disabled_provider_has_no_model_list_flow(loop):  # noqa: F811
     ids = [flow["id"] for flow in session.security_state()["controls"]["data_flows"]]
     assert "catalog_openrouter" not in ids and len(ids) == 5
     session.close()
+
+
+def test_security_texts_state_the_true_limits():
+    """B3: no « brouillon », no « à dire au client », no unsourced Llama Guard figure, no
+    86M claim, and the stored secrets and the passport are told as the code does."""
+    root = config.content_dir()
+    files = [root / "messages.yaml", root / "ui.yaml", root / "rag_attack.yaml"]
+    files += [
+        root / "i18n" / lang / name
+        for lang in ("en", "de")
+        for name in ("messages.yaml", "ui.yaml", "rag_attack.yaml")
+    ]
+    for path in files:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = json.dumps(data, ensure_ascii=False).lower()
+        for banned in (
+            "brouillon",
+            "à dire au client",
+            "to tell the client",
+            "dem kunden zu sagen",
+            "llama guard",
+            "86m",
+        ):
+            assert banned not in text, (path, banned)
+    for lang_root in (root, root / "i18n" / "en", root / "i18n" / "de"):
+        limits = yaml.safe_load((lang_root / "messages.yaml").read_text(encoding="utf-8"))[
+            "security"
+        ]["limits"]
+        storage = limits["github_token_storage"]
+        assert "api_keys.json" in storage["reason"] and "hf_token.json" in storage["reason"]
+        assert "read:user" in limits["github_token_scope"]["reason"]
+    doc = (Path(__file__).parents[1] / "docs" / "securite.md").read_text(encoding="utf-8")
+    assert "brouillon" not in doc.lower()
+    assert "passeport : il n'est pas détecté" in doc

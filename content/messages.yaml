@@ -2321,34 +2321,34 @@ security:
       other: "{count} messages bloqués"
     nothing_blocked: "Aucun refus ni blocage pour l'instant."
     not_covered:
-      one: "{count} limite connue, à dire au client"
-      other: "{count} limites connues, à dire au client"
-  # Les 12 lignes de « Ce que le harnais ne protège pas » (limites-harnais.md), à dire au
-  # client ; chaque id dans l'ordre de `AppSession._LIMIT_IDS`.
+      one: "{count} limite connue, à garder en tête"
+      other: "{count} limites connues, à garder en tête"
+  # Les 12 lignes de « Ce que le harnais ne protège pas » (limites-harnais.md), à connaître
+  # avant un usage réel ; chaque id dans l'ordre de `AppSession._LIMIT_IDS`.
   limits:
     guardrails_wrong:
       statement: "Les garde-fous se trompent."
-      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. Ils sont plus faibles hors de l'anglais (Llama Guard : 38 % de violations évitées en français contre 75 % en anglais, selon Meta)."
+      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. Ils sont plus faibles hors de l'anglais, et HarnessLab ne mesure pas l'écart."
       production: "Plusieurs couches, des seuils calibrés sur ses propres données, une revue humaine des cas limites."
     guardrails_scope:
       statement: "Les garde-fous ne voient que la conversation principale."
       reason: "Ils contrôlent le message envoyé et la réponse finale. Les résultats d'outils, le raisonnement, les étapes intermédiaires, le sous-agent et les ateliers (LLM nu, RAG, MCP) ne passent pas par eux. Un très long message n'est analysé qu'en partie par la toxicité et par l'injection (Prompt Guard 2 : les 512 premiers tokens seulement ; le verdict le dit)."
       production: "Un contrôle sur chaque entrée et chaque sortie du modèle, sous-agents et outils compris."
     injection_indirect:
-      statement: "L'injection indirecte passe si le détecteur est absent."
-      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Sans Prompt Guard (optionnel), rien ne les détecte."
+      statement: "L'injection indirecte n'est pas contrôlée dans la conversation."
+      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seul l'atelier « Attaques RAG » montre un détecteur sur les passages lus."
       production: "Détection sur tout contenu entrant, pas seulement sur le message de l'utilisateur."
     tool_name_only:
       statement: "L'autorisation porte sur le nom de l'outil, pas sur ce qu'il fait."
       reason: "Un serveur MCP peut décrire un outil de façon trompeuse ou changer son comportement côté serveur."
       production: "Serveurs MCP approuvés et épinglés, revue de leurs descriptions, journal côté serveur."
     github_token_scope:
-      statement: "Le jeton GitHub donne tous les droits accordés."
-      reason: "Les droits d'une OAuth App sont larges ; HarnessLab filtre les outils, mais le jeton reste valable 8 h pour tout ce qu'il couvre, et son renouvellement 6 mois."
+      statement: "Le jeton GitHub vaut pour tout ce que son droit couvre."
+      reason: "HarnessLab ne demande que le droit `read:user`, le plus faible, et refuse par défaut les outils GitHub d'écriture. Mais ce filtre est dans l'application : le jeton lui-même reste valable 8 h pour tout ce que GitHub lui permet, et son renouvellement 6 mois."
       production: "GitHub App à permissions fines, jetons courts, révocation centralisée."
     github_token_storage:
-      statement: "Le jeton GitHub est stocké en clair sur le poste."
-      reason: "Il est écrit dans le profil utilisateur (`github_token.json`, dossier de données de HarnessLab), protégé seulement par les droits du compte Windows : tout programme lancé sous ce compte peut le lire."
+      statement: "Le jeton GitHub, les clés cloud et le jeton Hugging Face sont stockés en clair sur le poste."
+      reason: "Ils sont écrits dans le dossier de données de HarnessLab, sous votre profil utilisateur (`github_token.json`, `api_keys.json`, `hf_token.json`), protégés seulement par les droits du compte Windows : tout programme lancé sous ce compte peut les lire. HarnessLab n'utilise pas le coffre de Windows."
       production: "Coffre de secrets du système (DPAPI, Gestionnaire d'identification Windows) ou jeton gardé en mémoire seulement."
     sandbox_not_isolated:
       statement: "Le bac à sable n'isole pas le processus."
