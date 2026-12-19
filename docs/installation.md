@@ -333,19 +333,19 @@ scénarios, les ateliers), voir le [guide d'utilisation](guide.md).
 
 ### Page ouverte au lancement
 
-- Au premier lancement sur le poste, le navigateur s'ouvre sur le diagnostic
+- Au premier lancement sur le poste, le navigateur s'ouvre sur la page Modèles
   (`http://127.0.0.1:8420/diagnostic`) au bout d'une seconde, pour voir défiler les vérifications.
-- Aux lancements suivants, il s'ouvre une fois le diagnostic terminé : sur l'interface principale
-  (`/`) si tout est prêt, sinon sur le diagnostic. Si le diagnostic dure plus de 30 s, le
-  diagnostic s'ouvre.
+- Aux lancements suivants, il s'ouvre une fois les vérifications terminées : sur l'interface principale
+  (`/`) si tout est prêt, sinon sur la page Modèles. Si les vérifications durent plus de 30 s, la
+  page Modèles s'ouvre.
 - Si HarnessLab tourne déjà, la commande ouvre l'interface principale quand l'instance est prête,
-  sinon le diagnostic.
-- Le diagnostic reste accessible par l'indicateur de modèle de la barre du bas et par le lien
+  sinon la page Modèles.
+- La page Modèles reste accessible par l'indicateur de modèle de la barre du bas et par le lien
   « 🛠️ Modèles » de la barre de navigation, en haut de chaque page.
 
 ### Premier lancement long sur un poste qui a beaucoup de modèles
 
-Au démarrage, le diagnostic teste chaque fichier GGUF lu (dossier des modèles, chemins
+Au démarrage, la page Modèles teste chaque fichier GGUF lu (dossier des modèles, chemins
 explicites, Ollama), chacun dans un processus à part ; ceux qu'ajoute « Ajouter d'autres
 modèles… » ne sont testés qu'au moment où vous en choisissez un. Sur un poste qui a beaucoup
 de modèles Ollama, comptez une dizaine de minutes (18 modèles le 2026-10-02) ; la page dit

@@ -16,7 +16,7 @@ Sur un réseau d'entreprise, tapez d'abord `$env:UV_SYSTEM_CERTS = "1"`. En cas 
 
 | # | Où | À faire | À observer |
 |---|---|---|---|
-| 1 | Diagnostic (1er lancement) | Choisir Qwen3.5-2B, puis le lien « Harnais » | Le modèle est trouvé ; les messages sont compréhensibles |
+| 1 | Modèles (1er lancement) | Choisir Qwen3.5-2B, puis le lien « Harnais » | Le modèle est trouvé ; les messages sont compréhensibles |
 | 2 | Atelier Harnais | Scénario « LLM nu » (en bas à gauche), suivre sa consigne | Le modèle ne connaît pas l'heure |
 | 3 | Atelier Harnais | Allumer la brique Outils, reposer la même question | Appel de `get_datetime` visible pas à pas ; les quatre volets restent cohérents |
 | 4 | Atelier Harnais | Enchaîner 2 ou 3 scénarios du programme (mémoire, RAG, skills…) | Consignes claires, prompts proposés utiles |

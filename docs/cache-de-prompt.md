@@ -40,7 +40,7 @@ vidée, atelier qui a pris le cache du moteur. Règle : le stable d'abord, le va
   du volet « Vue humain ») le fait oublier à la demande, pour montrer l'expiration.
 - **Chez Claude**, le cache expire sans lecture : 5 minutes (écriture ×1,25) ou 1 heure
   (écriture ×2). Chaque lecture le prolonge. Le bouton est grisé en cloud, le cache ne se purge pas.
-  Réglage dans « Fenêtre », « Cache de prompt de Claude » (désactivé par défaut, grisé sans clé
+  Réglage dans « Fenêtre de contexte », « Cache de prompt de Claude » (désactivé par défaut, grisé sans clé
   Claude). Sous un seuil de tokens propre à chaque modèle, rien n'est mis en cache : tout reste
   « Non caché ». Pour le dépasser dans la démonstration, collez un texte long dans le message.
 - Un cache ne vaut que s'il est relu : l'écriture est plus chère que l'entrée, une seule lecture

@@ -81,7 +81,7 @@ Pendant le chargement, la barre du bas et la Vue humain affichent « Chargement 
 un chronomètre ; l'envoi est désactivé. La conversation est conservée : l'historique est
 reconstruit à chaque tour avec le gabarit du nouveau modèle, et « Rejouer le dernier prompt »
 le fait jouer par le nouveau modèle. Une ligne « Modèle : … » marque dans la Vue humain le
-premier tour d'un autre modèle, et « Comparer » affiche le modèle de chaque tour. Les briques
+premier tour d'un autre modèle, et « Comparer deux tours » affiche le modèle de chaque tour. Les briques
 qui exigent une capacité absente (appel d'outils, raisonnement) passent indisponibles avec leur
 raison, et redeviennent disponibles au retour à un modèle qui l'offre. Un scénario qui en veut
 une le signale sous sa consigne, avec la raison : par exemple, la famille Llama (Llama 3.2 via
@@ -466,8 +466,10 @@ produire cette ligne : avec les préréglages actifs, Haiku 4.5 et Sonnet 5, ell
 La température (Atelier LLM, Haiku seulement) ne part que raisonnement éteint : Anthropic la
 refuse avec le raisonnement. Pas de top-p : Haiku 4.5 refuse la température et le top-p
 ensemble. Le cache de prompt d'Anthropic
-n'est jamais activé. Opus 5.5 figure en commentaire dans `harness-lab.toml` (son raisonnement ne
-s'éteint pas). Un compte sans crédit est refusé avec « le crédit du compte est épuisé » :
+est réglable (désactivé par défaut, 5 minutes ou 1 heure : `claude_cache` de `[cloud]` dans
+`harness-lab.toml`, ou, dans le panneau « Fenêtre de contexte », le groupe de trois boutons
+« Cache de prompt de Claude »). Opus 5.5 figure en commentaire dans `harness-lab.toml` (son
+raisonnement ne s'éteint pas). Un compte sans crédit est refusé avec « le crédit du compte est épuisé » :
 ajoutez du crédit dans la console Anthropic (forme de l'erreur lue dans la documentation
 d'Anthropic, non mesurée).
 
