@@ -301,3 +301,6 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 18:36 · B3 · second-avis · 2 medium (« plus faibles hors de l'anglais » sans source ; atelier « Attaques RAG » inexistant), 2 low ; 7 faits vérifiés dans le code · b307f68b
 - 2026-12-19 18:36 · B3 · review · lancé · b307f68b
 - 2026-12-19 18:43 · B3 · review · 2 medium corrigés (phrase non sourcée retirée, vrai nom de la carte « Document piégé »), test de textes interdits élargi ; PR #212 ouverte · 2a0163ba
+- 2026-12-19 18:48 · F2 · CI · verte (run 50518063916) · f5ffda67
+- 2026-12-19 18:48 · F2 · E2E · rag, rag_rerank, rag_lab, rag_lab_evaluate : 177 réussies, 0 échec · f5ffda67
+- 2026-12-19 18:48 · F2 · fusion · PR #211 MERGED · 3f0b0392
