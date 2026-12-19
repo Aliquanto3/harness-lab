@@ -442,3 +442,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:40 · D4 · décision · orchestrateur : replis HTML et titres « journal de sécurité complet » alignés dans les six pages ; tests ciblés 355 verts · 6f61eb90
 - 2026-12-19 23:40 · D4 · second-avis · 0 high, 1 medium (docs/securite.md périmé), 3 low · 6f61eb90
 - 2026-12-19 23:40 · D4 · review · lancé (Sonnet, story de textes) · 6f61eb90
+- 2026-12-19 23:43 · D4 · review · 1 medium et 2 low corrigés (docs/securite.md, ancre gardée pour docs/guide.md:29 → B6, lien « Journal de sécurité (page Sécurité) » sans « complet »), 1 rejeté (commentaires) ; PR #222 ouverte · 3bb701cd
+- 2026-12-19 23:43 · D4 · E2E · en file (après l'E2E de la revue D2) · 3bb701cd
