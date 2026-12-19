@@ -371,8 +371,8 @@ sampling:
       label_text: "Temperature"
       help_text: >-
         Flattens or sharpens the probabilities before the draw. At 0, a local model always takes
-        the most probable token (the same answer every time, same settings); with a cloud
-        provider, 0 does not guarantee an identical answer; above 1, unlikely tokens get
+        the most probable token (the same answer every time, same settings); HarnessLab does
+        not check that this holds with a cloud provider; above 1, unlikely tokens get
         their chance.
     top_k:
       label_text: "Top-k"

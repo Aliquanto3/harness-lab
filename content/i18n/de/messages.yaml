@@ -1979,7 +1979,7 @@ web:
     download_target: Unbekanntes Download-Ziel.
     mcp_tool_rule: "Ungültige Regel: Erlauben, Fragen oder Ablehnen."
     mcp_authorization: Keine ausstehende Autorisierungsanfrage mit dieser ID.
-    guardrail_mode: "Unbekannter Schutzmechanismus oder Modus: Blockieren, Melden oder Deaktiviert, für Toxizität, personenbezogene Daten oder Injection (sobald installiert)."
+    guardrail_mode: "Unbekannte Leitplanke oder unbekannter Modus: Blockieren, Melden oder Deaktiviert, für Toxizität, personenbezogene Daten oder Injection (sobald installiert)."
     cloud_provider: Unbekannter oder deaktivierter Cloud-Anbieter.
 
 models:

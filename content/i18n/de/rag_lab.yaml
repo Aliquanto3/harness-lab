@@ -584,11 +584,11 @@ presets:
       kontrolliert; bei jeder Frage wählt das Modell im Index die zu lesenden Seiten. Seiten
       zum Kompilieren und bei jeder Aktualisierung neu, ein Aufruf je Anfrage.
   raptor:  # V1.2 story 12
-    # Abgerufen am 2026-12-19: Der RAPTOR-Artikel (arXiv 2401.18059) bettet die Passagen ein; hier nur die Wörter.
+    # Abgerufen am 2026-12-19 (https://arxiv.org/abs/2401.18059): Der RAPTOR-Artikel bettet die Passagen ein ("recursively embedding, clustering, and summarizing"); hier nur die Wörter.
     label_text: "RAPTOR"
     explain_text: "Keine Embedding-Vektoren in der vereinfachten Version der Werkstatt (der Artikel berechnet sie): ein Baum von Zusammenfassungen, einmal aufgebaut, die Passagen nach ihren Wörtern gruppiert und zusammengefasst, dann die Zusammenfassungen gruppiert und zusammengefasst. Die Anfrage sucht auf allen Ebenen zugleich, ohne Modellaufruf. Teuer im Aufbau mit einem Modell, Zusammenfassungen bei jeder Aktualisierung zu erneuern."
   crag:  # V1.2 story 12
-    # Abgerufen am 2026-12-19: Der CRAG-Artikel (arXiv 2401.15884) erweitert die Suche auf das Web.
+    # Abgerufen am 2026-12-19 (https://arxiv.org/abs/2401.15884): Der CRAG-Artikel erweitert die Suche auf das Web ("large-scale web searches are utilized as an extension").
     label_text: "Corrective RAG"
     explain_text: "Das hybride RAG, dann der Passagenfilter von System One; behält der Filter nichts, formuliert das Modell die Frage um und die Suche läuft ein zweites Mal, dann antwortet die Werkstatt „Ich weiß es nicht“. Ohne die Websuche des Artikels: Die Werkstatt ist offline."
 # V1.2 story 10 (vues.md): the families of architectures, in the order of PRESET_FAMILIES.

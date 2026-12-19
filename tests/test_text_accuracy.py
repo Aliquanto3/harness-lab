@@ -14,35 +14,64 @@ def _text(lang: str, name: str) -> str:
     return (LANGS[lang] / name).read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("name", ["ui.yaml", "messages.yaml"])
-def test_german_overlays_do_not_keep_the_french_guardrail_word(name: str) -> None:
-    text = _text("de", name).lower()
-    assert "garde-fou" not in text
-    assert "leitplanke" in text
+def _flat(lang: str, name: str) -> str:
+    return " ".join(_text(lang, name).split())
+
+
+def test_german_overlays_do_not_keep_the_french_guardrail_word() -> None:
+    """« Garde-fous » translated, and one German word for the brick everywhere."""
+    for path in (LANGS["de"]).rglob("*.yaml"):
+        text = path.read_text(encoding="utf-8").lower()
+        assert "garde-fou" not in text, path
+        assert "schutzmechanism" not in text, path
+    assert "label_text: Leitplanken" in _text("de", "bricks/guardrails.yaml")
+    for name in ("ui.yaml", "messages.yaml"):
+        assert "leitplanke" in _text("de", name).lower()
 
 
 @pytest.mark.parametrize(
-    ("lang", "old", "new"),
+    ("lang", "theory", "shown"),
     [
-        ("fr", "Le score va de 0 à 1", "Le score va de −1 à 1"),
-        ("en", "ranges from 0 to 1", "ranges from −1 to 1"),
-        ("de", "reicht von 0 bis 1", "reicht von −1 bis 1"),
+        ("fr", "elle va de −1 à 1 en théorie", "affiche donc un score de 0 à 1"),
+        ("en", "in theory it ranges from −1 to 1", "it shows a score from 0 to 1"),
+        ("de", "Theoretisch reicht sie von −1 bis 1", "zeigt daher einen Score von 0 bis 1"),
     ],
 )
-def test_cosine_range_is_minus_one_to_one(lang: str, old: str, new: str) -> None:
-    text = " ".join(_text(lang, "bricks/rag.yaml").split())
-    assert old not in text
-    assert new in text
+def test_cosine_range_theory_and_clamped_score(lang: str, theory: str, shown: str) -> None:
+    """The cosine goes from −1 to 1, the workshop clamps it to [0, 1] (`score_of`)."""
+    text = _flat(lang, "bricks/rag.yaml")
+    assert theory in text
+    assert shown in text
+
+
+def test_clamped_score_matches_the_text() -> None:
+    from harness_lab.rag.retriever import score_of
+
+    assert score_of(2.0) == 0.0  # opposite vectors: cosine −1, shown 0
+    assert score_of(0.0) == 1.0
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
-def test_cursor_is_not_listed_among_grep_tools(lang: str) -> None:
-    lines = _text(lang, "bricks/rag.yaml").splitlines()
-    assert not [line for line in lines if "Cursor" in line and not line.startswith("#")]
+def test_cursor_is_not_cited_in_the_rag_brick(lang: str) -> None:
+    """Not among the « grep » harnesses, and no unread source attesting it either."""
+    assert "cursor" not in _text(lang, "bricks/rag.yaml").lower()
 
 
 @pytest.mark.parametrize(
     ("lang", "word"), [("fr", "quatre serveurs"), ("en", "four servers"), ("de", "vier server")]
 )
-def test_mcp_lab_counts_four_servers(lang: str, word: str) -> None:
-    assert word in " ".join(_text(lang, "mcp_lab.yaml").split()).lower()
+def test_mcp_lab_counts_four_servers_with_github_not_public(lang: str, word: str) -> None:
+    text = _flat(lang, "mcp_lab.yaml")
+    assert word in text.lower()
+    assert "GitHub" in text
+
+
+@pytest.mark.parametrize(
+    ("name", "urls"),
+    [("rag_lab.yaml", ["https://arxiv.org/abs/2401.18059", "https://arxiv.org/abs/2401.15884"])],
+)
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_external_facts_cite_their_source(lang: str, name: str, urls: list[str]) -> None:
+    text = _text(lang, name)
+    for url in urls:
+        assert url in text

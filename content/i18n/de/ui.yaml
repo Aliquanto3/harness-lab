@@ -2064,7 +2064,7 @@ security:
       title: "Ihre Nachricht"
       text: "Was Sie in das Gespräch eingeben."
     guardrails:
-      title: "Schutzmechanismen"
+      title: "Leitplanken"
       text: "Sie lesen die Nachricht und die Antwort: sie blockieren, maskieren oder melden."
       go: "Aktive Kontrollen"
     model:
@@ -2123,9 +2123,9 @@ security:
     github: "GitHub-Verbindung"
     what:
       tool_rules: "Eine Regel pro Werkzeug, angewendet vor jedem Aufruf."
-      toxicity: "Schutzmechanismus: blockiert eine beleidigende Nachricht oder Antwort."
-      pii: "Schutzmechanismus: maskiert Telefonnummern, E-Mails und Namen vor dem Versand."
-      injection: "Schutzmechanismus: erkennt versteckte Anweisungen in einer Nachricht."
+      toxicity: "Leitplanke: blockiert eine beleidigende Nachricht oder Antwort."
+      pii: "Leitplanke: maskiert Telefonnummern, E-Mails und Namen vor dem Versand."
+      injection: "Leitplanke: erkennt versteckte Anweisungen in einer Nachricht."
       hooks: "Code des Harness, der zu einem genauen Zeitpunkt läuft, ohne das Modell."
       network_whitelist: "Die einzigen Seiten, die die Anwendung erreichen kann."
       data_flows: "Was den Rechner verlässt, zu welchem Host, womit."
@@ -2146,7 +2146,7 @@ security:
     hook_inactive: "inaktiv"
     hooks_empty: "Noch kein Hook."
     guardrail_mode_label: "Modus"
-    change_in_bricks: "In der Kachel „Schutzmechanismen“ ändern, Startseite."
+    change_in_bricks: "In der Kachel „Leitplanken“ ändern, Startseite."
     network_whitelist_empty: "Noch kein zugelassener Host: kein Cloud-Modell aktiv."
     group_local: "Auf diesem Rechner"
     group_github: "GitHub"

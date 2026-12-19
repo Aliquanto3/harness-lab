@@ -573,11 +573,11 @@ presets:
       question, the model picks in the index the pages to read. Pages to compile and to
       recompile at each update, one call per query.
   raptor:  # V1.2 story 12
-    # Consulted 2026-12-19: the RAPTOR paper (arXiv 2401.18059) embeds the passages; here, words only.
+    # Consulted 2026-12-19 (https://arxiv.org/abs/2401.18059): the RAPTOR paper embeds the passages ("recursively embedding, clustering, and summarizing"); here, words only.
     label_text: "RAPTOR"
     explain_text: "No embedding vectors in the workshop's simplified version (the paper computes them): a tree of summaries built once, the passages clustered by their words and summarized, then the summaries clustered and summarized. The query searches every level at once, without any model call. Costly to build with a model, summaries to redo at each update."
   crag:  # V1.2 story 12
-    # Consulted 2026-12-19: the CRAG paper (arXiv 2401.15884) extends the search to the web.
+    # Consulted 2026-12-19 (https://arxiv.org/abs/2401.15884): the CRAG paper extends the search to the web ("large-scale web searches are utilized as an extension").
     label_text: "Corrective RAG"
     explain_text: "Hybrid RAG, then System One's passage filter; when the filter keeps nothing, the model rewrites the question and the search runs once more, then the workshop answers “I don't know”. Without the paper's web search: the workshop is offline."
 # V1.2 story 10 (vues.md): the families of architectures, in the order of PRESET_FAMILIES.

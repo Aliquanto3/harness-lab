@@ -375,7 +375,7 @@ sampling:
       help_text: >-
         Glättet oder verschärft die Wahrscheinlichkeiten vor dem Ziehen. Bei 0 nimmt ein
         lokales Modell immer das wahrscheinlichste Token (jedes Mal dieselbe Antwort, gleiche
-        Einstellungen); bei einem Cloud-Anbieter garantiert 0 keine identische Antwort; über 1 haben
+        Einstellungen); HarnessLab prüft nicht, ob das bei einem Cloud-Anbieter ebenso gilt; über 1 haben
         auch unwahrscheinliche Tokens eine Chance.
     top_k:
       label_text: "Top-k"
