@@ -6,7 +6,7 @@ story : dev-story → second-avis → reviewer → PR → CI verte → fusion, a
 (Opus pour C3, E1, G8, H1, H7). Fichier d'état et `sprint-status.yaml` sur une branche `chore/etat-run-…` à part
 (worktree dédié), jamais dans les PR de story. Run précédent archivé dans `run-autonome-budget-cloud-2026-12-18.md`.
 
-**État : run en pause depuis le 2026-12-19 20:37 (redémarrage du PC demandé par Anaël). Reprise : section « Reprise » ci-dessous.** Base prévue : `main` 7d9ed253
+**État : run en pause depuis le 2026-12-19 22:49 (redémarrage du PC demandé par Anaël). Reprise : section « Reprise » ci-dessous.** Base prévue : `main` 7d9ed253
 (v2.3.1).
 
 ## Périmètre
@@ -238,17 +238,16 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
   CI de `main` et passe E2E complète par tranches de 6, puis attente d'Anaël : rejouer le prompt d'audit
   (`docs/audit-externe/prompt-audit.md`) sur la version livrée, et signaler l'écart `ok-soft` à la charte générique.
 
-## Reprise (pause du 2026-12-19 20:37)
+## Reprise (pause du 2026-12-19 22:49)
 
-Base : `main` 4d2a749e. Fusionnées : G6 (#209), A5 (#210), A3 (#207), A1 (#208), F2 (#211), B3 (#212), B4 (#213), B5 (#214). Aucun agent en cours.
+Base : `main` 83d94387 (v2.4.0 publiée, lot A fini). Fusionnées depuis la reprise de 20:49 : B1 (#215), A2 (#216), A4 (#217), version 2.4.0 (#218), D1 (#219). Aucun agent en cours.
 
-1. **B1** (PR #215, worktree `hl2-b1`, tête 729712af) : CI rouge corrigée par 729712af (attentes de `test_context_window_setting` et de l'E2E `rag_lab_attack` réalignées). À faire : attendre la CI de 729712af, puis E2E `--only rag rag_rerank rag_lab rag_lab_attack rag_lab_sheets rag_lab_evaluate` (avant : 202/203, seul échec « CAP-6 » corrigé) et `--only agent_case mcp_lab`, puis fusion.
-2. **A2** (worktree `hl2-a2`, tête 09727f45, non poussée, pas de PR) : décision d'Anaël du 2026-12-19 = **option 1** : retirer de A2 les flèches de scénario et leur raison (ligne de la Vue humain et E2E `scenario_fleches` qui les vérifie), garder carte d'accueil, « Explorer librement » gardé pour l'onglet, raisons des boutons grisés ; les flèches passent à C2. Puis petite repasse de revue sur le retrait, rebase sur main, push, PR, CI, E2E `--only accueil_harnais scenario_todo ui_language system_prompt linked_view` (échec `ui_language` de 1600 × 1000 projection antérieur au run), fusion.
-3. **B5b** (nouvelle, après A2 et B1) : commandes `uv sync` dans un détail « Pour l'installateur » partout, directement dans messages.yaml (section `security` et autres) et app.js (`install_text`, ~1552), sans perdre la raison ni « relancez HarnessLab ».
-4. Puis **V1e** A4 (← A2, B1), **V1f** B2 ★, **V1g** B6 ; versions 2.4.0 (lot A) et 2.5.0 (lot B) après la dernière story de chaque lot.
-5. **Attentes d'Anaël en cours** : relecture des 32 lignes « À faire » de A1 (liste dans la PR #208 et le message de session) ; décision A2 ci-dessus.
+1. **B2** ★ (PR #220, worktree `hl2-b2`, tête 16b27e6e, poussée) : revue passe 1 faite (constats du second avis corrigés : section b2_ui → clés sous common, « Comparer » et plafond unifiés, role="group" au lieu de toolbar) ; la revue a été arrêtée pendant sa sélection large de tests, sans rapport final. À faire : lire la section `## Revue` de la fiche `spec-b2-emplacements-un-nom-2026-12-19.md`, rebaser sur main (D1 a touché run_e2e.py), CI, E2E (`rag rag_rerank rag_lab rag_lab_views` puis `ui_language content_language accueil_harnais security_page agent_eval llm_screen`), passe 2 de revue si la passe 1 a corrigé des Important (oui : test_ui_texts), fusion. Copier le lexique final dans la PR et le transmettre à E3, E4, E5.
+2. **D2** (worktree `hl2-d2`, commit local 3d7c615d « wip », non poussé, NON relu, fait sans les contrôles de commit) : dev interrompu ; fichiers touchés : messages.yaml, ui.yaml et surcouches, cloud_base.py, app_session.py, trace/catalog.py, web/app.py, nouveau session/undo.py ; pas encore app.js ni E2E. Relancer dev-story sur ce worktree avec le même prompt (objectif, contrat d'annulation côté séance, 10 s, focus Refuser / Annuler, E2E `effacement_annulable`) en lui disant de reprendre le wip (le garder ou l'amender).
+3. **Après B2** : B5b (commandes `uv sync` dans « Pour l'installateur », messages.yaml section session + app.js ~1553 : après D2 pour app.js), sélecteur de langue de site-nav.js passé à `setUnavailable` (reste de D1, E2E `#language-picker` à réaligner), C4 et D4 (← B2), puis B6 (« Atelier recherche documentaire » restant dans docs/guide.md:383 et tools/demo/compose.py), version 2.5.0 (lot B).
+4. **Attentes d'Anaël** : relecture des 32 lignes « À faire » de A1 (PR #208) ; relecture des noms anglais et allemands du lexique (`lexique.md`).
 
-Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONUTF8=1` sinon les émojis font échouer l'affichage ; restaurer `tools/e2e/screenshots` avant tout commit de story ; worktree `hl2-main` (détaché) sert aux comparaisons avec une version antérieure.
+Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONUTF8=1` ; restaurer `tools/e2e/screenshots` avant tout commit de story ; seuils de temps des E2E (model_switch 3 s) fragiles quand des agents tournent : relancer seul avant de conclure ; worktree `hl2-main` (détaché, fabbfbb8) sert aux comparaisons. Échecs E2E antérieurs connus : llm_screen ×2 (F4), ui_language de 1600 × 1000 et linked_view ×3 projection zoom 150 % (C2).
 
 ## Journal
 
@@ -415,3 +414,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 22:45 · D1 · CI · verte (8/8) · 6f3dd0ee
 - 2026-12-19 22:45 · D1 · fusion · PR #219 MERGED ; reste le sélecteur de langue de site-nav.js (aria-disabled + raison), à faire après B2 · 83d94387
 - 2026-12-19 22:45 · D2 · dev · lancé (V2b, chemin critique) · 83d94387
+- 2026-12-19 22:49 · B2 · review · arrêtée par la pause pendant la sélection large de tests ; passe 1 commitée et poussée, PR #220 ouverte · 16b27e6e
+- 2026-12-19 22:49 · D2 · dev · arrêté par la pause ; travail en cours sauvé en commit local wip non relu · 3d7c615d
+- 2026-12-19 22:49 · run · décision · pause demandée par Anaël (redémarrage du PC) ; section « Reprise » réécrite · 83d94387
