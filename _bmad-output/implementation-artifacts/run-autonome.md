@@ -247,3 +247,4 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 17:37 · A3 · dev · lancé · 7d9ed253
 - 2026-12-19 17:37 · A5 · dev · lancé · 7d9ed253
 - 2026-12-19 17:37 · G8 · dev · essai d'une heure lancé (rapport seulement, aucun code dans le dépôt) · 7d9ed253
+- 2026-12-19 17:42 · G8 · attente humaine · essai fini : mcp 2.2.0 parle déjà la révision 2026-07-28 (client et serveur, serveur du glossaire inchangé) ; reco option A (choix de révision dans l'atelier, sans dépendance), A+ si temps (serveur HTTP) ; décision d'Anaël avant le code · 7d9ed253
