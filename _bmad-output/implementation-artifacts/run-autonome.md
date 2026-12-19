@@ -255,3 +255,22 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 17:45 · A3 · second-avis · 1 medium (marquage sur membre inutilisable), 5 low · a4b46e67
 - 2026-12-19 17:45 · A3 · review · lancé · a4b46e67
 - 2026-12-19 17:46 · G8 · décision · même décision confirmée dans la session d'audit : « je choisis A (avec la nouvelle version affichée par défaut si elle fonctionne) » ; condition remplie d'après l'essai, repli sur la poignée de main prévu sinon · 7d9ed253
+- 2026-12-19 17:48 · A1 · dev · fini · 81723b0f
+- 2026-12-19 17:48 · A1 · second-avis · lancé · 81723b0f
+- 2026-12-19 17:49 · A3 · review · 1 medium corrigé (marquage sur source utilisable), 2 low corrigés, 3 rejetés ; PR #207 ouverte · 0e561411
+- 2026-12-19 17:51 · A1 · second-avis · 2 medium (ligne et bandeau tronqués par ellipse, consigne illisible), 4 low · 81723b0f
+- 2026-12-19 17:51 · A1 · review · lancé · 81723b0f
+- 2026-12-19 17:51 · A5 · dev · fini · 445a01f9
+- 2026-12-19 17:51 · A5 · second-avis · lancé · 445a01f9
+- 2026-12-19 17:52 · G6 · dev · fini (export par route POST /api/otel/turn/export, sans bouton : app.js réservé au chemin critique) · dfde2c38
+- 2026-12-19 17:52 · G6 · second-avis · lancé · dfde2c38
+- 2026-12-19 17:52 · G6 · report · bouton « Exporter la trace » dans la conversation à ajouter par la prochaine story qui tient app.js sans conflit (à placer) · dfde2c38
+- 2026-12-19 17:53 · G6 · second-avis · 1 medium (modèle courant au lieu du modèle du tour), 4 low · dfde2c38
+- 2026-12-19 17:53 · G6 · review · lancé · dfde2c38
+- 2026-12-19 17:55 · A5 · second-avis · 1 medium (« À consulter » sur Référence, gardé par décision de l'orchestrateur : Référence n'est pas une étape), 5 low · 445a01f9
+- 2026-12-19 17:55 · A5 · review · lancé · 445a01f9
+- 2026-12-19 17:55 · A1 · review · 2 medium corrigés (consigne à la ligne au lieu de l'ellipse), E2E de troncature ajouté ; PR #208 ouverte · 931f0c63
+- 2026-12-19 17:57 · G6 · review · 1 medium corrigé (modèle du tour), appariement des outils par étape ; PR #209 ouverte · 2ff72b73
+- 2026-12-19 17:59 · A5 · review · 0 Important, 4 low corrigés ; PR #210 ouverte · fe77782c
+- 2026-12-19 18:00 · A3 · CI · verte (run 50513355815) · 0e561411
+- 2026-12-19 18:00 · A3 · E2E · 2 échecs (diagnostic_accueil : marque attendue 1 ; diagnostic CA9 : 10 cartes visibles sur 16 à 1600 × 900) ; renvoyée au dev · 0e561411
