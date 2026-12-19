@@ -12180,7 +12180,9 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
     r.check(
         said.startswith("Plafond de dépense de la séance : ")
         and f" $ dépensés sur {cap_text} $." in said
-        and "max_session_usd" in said,
+        # B5: the setting is in a folded detail (text_content reads it closed).
+        and "max_session_usd" in (line.text_content() or "")
+        and "max_session_usd" not in said,
         "Finition V1 (#27) : le diagnostic dit le plafond et la dépense de la séance",
         said,
     )

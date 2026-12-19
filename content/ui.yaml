@@ -152,7 +152,7 @@ common:
         ring_label: "Où part l'argent : {post} {percent} % du coût"
         ring_item: "{post} : {amount} ({percent} %)"
         ring_none: "Aucun appel chiffré."
-        ring_unpriced: "Hors anneau : {calls} sans prix déclaré."
+        ring_unpriced: "Hors anneau : {calls} sans prix déclaré (impossible à chiffrer, donc absent de l'anneau)."
         empty: "Rien de compté pour l'instant."
     log:
       label: "Journal"
@@ -200,6 +200,12 @@ common:
     resize_left: "Redimensionner entre {pane} et les autres volets"
     resize_bottom: "Redimensionner entre la rangée du haut ({names}) et {pane}"
     resize_between: "Redimensionner entre {a} et {b}"
+
+  # B5 : le bilan Dépense en mots simples (bar.js).
+  spend_help:
+    without_optimization: "« Sans optimisation » : ce que la séance aurait coûté sans le cache de prompt ni la compression."
+    not_counted_title: "Ce que l'estimation ne compte pas"
+    not_counted_text: "Les appels sans prix déclaré (« hors anneau »), les modèles locaux (gratuits, mais ils consomment de l'électricité), les taxes et remises, et la facture réelle du fournisseur. C'est une estimation, pas votre facture."
 
 main:
   # Lot 1 of 2026-10-04 (D2): the full title, in <title> and the visually hidden h1.
@@ -1839,7 +1845,9 @@ diagnostic:
   candidates_title: "💻 Modèles locaux détectés"
   cloud_title: "☁️ Modèles cloud"
   cloud_help: "Hors du poste : chaque appel envoie tout le contexte au fournisseur."
-  cloud_cap: "Plafond de dépense de la séance : {total} dépensés sur {cap}. Une fois le plafond atteint, HarnessLab n'envoie plus d'appel payant ; le plafond se règle par [finops] max_session_usd dans settings.json, HarnessLab arrêté, puis relancé."
+  cloud_cap: "Plafond de dépense de la séance : {total} dépensés sur {cap}. Il évite une facture imprévue : une fois atteint, plus aucun appel payant."
+  cloud_cap_setting_title: "Régler (installateur)"
+  cloud_cap_setting: "Le plafond se règle par [finops] max_session_usd dans settings.json, HarnessLab arrêté, puis relancé."
   path_label: "Ou indiquez le chemin d'un fichier GGUF :"
   path_placeholder: 'C:\chemin\vers\modele.gguf'
   path_button: "Choisir ce fichier"

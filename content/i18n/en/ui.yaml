@@ -141,7 +141,7 @@ common:
         ring_label: "Where the money goes: {post} {percent}% of the cost"
         ring_item: "{post}: {amount} ({percent}%)"
         ring_none: "No priced call."
-        ring_unpriced: "Outside the ring: {calls} with no declared price."
+        ring_unpriced: "Outside the ring: {calls} with no declared price (it cannot be priced, so it is not in the ring)."
         empty: "Nothing counted yet."
     log:
       label: "Log"
@@ -190,6 +190,12 @@ common:
     resize_left: "Resize between {pane} and the other panes"
     resize_bottom: "Resize between the top row ({names}) and {pane}"
     resize_between: "Resize between {a} and {b}"
+
+  # B5: the Spend summary in plain words (bar.js).
+  spend_help:
+    without_optimization: "“Without optimization”: what the session would have cost with no prompt cache and no compression."
+    not_counted_title: "What the estimate does not count"
+    not_counted_text: "Calls with no declared price (“outside the ring”), local models (free, but they use electricity), taxes and discounts, and the provider's real invoice. It is an estimate, not your bill."
 
 main:
   page_title: "HarnessLab — Harness workshop"
@@ -1819,7 +1825,9 @@ diagnostic:
   candidates_title: "💻 Local models detected"
   cloud_title: "☁️ Cloud models"
   cloud_help: "Outside the workstation: each call sends the whole context to the provider."
-  cloud_cap: "Session spending cap: {total} spent of {cap}. Once the cap is reached, HarnessLab sends no more paid calls; the cap is set by [finops] max_session_usd in settings.json, with HarnessLab stopped, then restarted."
+  cloud_cap: "Session spending cap: {total} spent of {cap}. It prevents an unexpected bill: once reached, no more paid calls."
+  cloud_cap_setting_title: "Change (installer)"
+  cloud_cap_setting: "The cap is set by [finops] max_session_usd in settings.json, with HarnessLab stopped, then restarted."
   path_label: "Or give the path of a GGUF file:"
   path_placeholder: 'C:\path\to\model.gguf'
   path_button: "Choose this file"

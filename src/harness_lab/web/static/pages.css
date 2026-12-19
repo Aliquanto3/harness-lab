@@ -2841,3 +2841,19 @@ dialog#cloud-warning {
 .cloud-warning-table th .cloud-warning-icon {
   margin-right: var(--spacing-1);
 }
+
+/* B5: the cap's sentence and its folded setting on one line (keeps the model grid high). */
+.annex-page #cloud-cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--spacing-2);
+}
+
+.annex-page #cloud-cap p {
+  margin: 0;
+}
+
+.annex-page #cloud-cap details[open] p {
+  flex-basis: 100%;
+}
