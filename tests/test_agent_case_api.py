@@ -189,7 +189,7 @@ def test_the_verdict_refuses_a_check_of_the_cap_or_an_unknown_kind_and_bad_count
         {"field": "checks", "message_text": "Choisissez une ou deux vérifications."}
     ]
     assert errors(max_model_calls=0) == [
-        {"field": "max_model_calls", "message_text": "Le plafond doit être au moins 1."}
+        {"field": "max_model_calls", "message_text": "Le plafond d'appels doit être au moins 1."}
     ]
 
 

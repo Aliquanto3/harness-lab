@@ -23,7 +23,7 @@ Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml
 
 ## Revue
 
-### Passe 1 (2026-12-19, SHA revu ed9711e2, CI de PR lancée après la passe ; jugée sur les tests locaux)
+### Passe 1 (2026-12-19, SHA revu ed9711e2, CI de PR rouge au premier push sur un test non réaligné, corrigé dans la passe ; verte ensuite)
 
 Rebasée sur `origin/main` (fabbfbb8, version seulement). Second avis Haiku repris point par point.
 
@@ -33,6 +33,7 @@ Rebasée sur `origin/main` (fabbfbb8, version seulement). Second avis Haiku repr
 - Important · medium · second avis 3 · corrigé : « Plafond de la session atteint » (fr), « Sitzungslimit » (de) et « plafond de la session » / « session's cap » / « Obergrenze der Sitzung » des fiches cloud de `rag_lab.yaml` passent à « plafond de dépense » / « spending cap » / « Ausgabenobergrenze » ; motifs ajoutés au test.
 - Important · medium · second avis 4 · corrigé (décision de l'orchestrateur) : `role="toolbar"` sans navigation aux flèches remplacé par `role="region"`, nom accessible « Barre du bas : … » (fr, en, de). L'ancien rôle implicite `banner` du `<header>` (une barre du bas n'est pas une bannière) est remplacé par une région nommée, qui reste un repère. Le vrai `role="toolbar"` avec flèches est laissé à D3 (accessibilité au clavier, il demande `app.js`).
 - Important · medium · revue · corrigé : `tests/test_rag_lab_no_index.py` attendait encore « page Conversation » dans le motif d'indisponibilité du contexte long (2 échecs, hors des tests listés par la story) : réaligné sur « barre du bas du Harnais ».
+- Important · medium · CI · corrigé : `tests/test_agent_case_api.py` attendait « Le plafond doit être au moins 1. » (devenu « plafond d'appels ») : réaligné (échec de la CI de PR, quart 1).
 - Nit · low · second avis 5 · corrigé : `test_lexique` lit désormais tous les `content/**/*.yaml` (hors `corpus`, `demo_files`, `mcp_snapshots`), `TOP_BAR_OK` est par langue et exige « Dépense »/« Journal » cités, le HTML est scanné pour un bouton « Comparer » nu.
 - Nit · low · second avis 6 · corrigé : `de/rag_access.yaml` « Vergleichen » nu → « Läufe vergleichen ».
 - Nit · low · second avis 7 · corrigé : `tools/demo/compose.py` (« Atelier RAG », onglet « 2 Comparer les exécutions »).
