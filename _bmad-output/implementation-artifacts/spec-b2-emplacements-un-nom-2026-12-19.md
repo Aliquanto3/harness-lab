@@ -42,3 +42,11 @@ Rebasée sur `origin/main` (fabbfbb8, version seulement). Second avis Haiku repr
 Complexité : 0 constat (textes et tests statiques).
 
 E2E à rejouer (non lancés ici) : scénarios de `/rag` (titre, h1, onglets dont « 2 Comparer les exécutions », panneau Comparer), de l'Atelier LLM (section 6, bouton et titre « Comparer les réglages »), de la barre du bas de l'écran Harnais (balise et nom, `.top-bar`), du bouton « Comparer deux tours », du plafond de dépense en évaluation RAG.
+
+### Passe 2 (2026-12-19, SHA revu eb4f8115, CI verte)
+
+Relu : `git diff HEAD~2..HEAD` (correctifs de la passe 1). Aucune clé `b2_ui.*` encore lue sous l'ancien nom (HTML, JS, Python, tests) ; `common.b2_ui` présent en fr, en et de avec les six `meta` ; `i18n.js` applique bien `data-i18n-content` ; replis HTML des trois « Comparer » égaux aux clés fr (vérifié par `test_ui_texts`) ; `test_lexique` lit 16 088 / 15 463 / 14 870 textes (fr / en / de), garde `> 1000` contre un scan vide, exclusions limitées à `corpus`, `demo_files`, `mcp_snapshots` ; lexique.md conforme aux textes.
+- Nit · low · revue · corrigé : `content/i18n/{en,de}/messages.yaml` `agent_case.error.max_calls` disait encore « The limit » / « Die Obergrenze » alors que le fr dit « plafond d'appels » ; aligné sur « call limit » / « Aufrufobergrenze » du lexique (aucun test n'épinglait l'ancien texte).
+- Nit · low · revue · rejeté : `test_i18n::test_the_real_local_server_answers_in_english_after_the_change` a échoué une fois en local, passe seul et en CI ; contention du poste (E2E de l'orchestrateur en parallèle), pas la story.
+
+Complexité : 0 constat.

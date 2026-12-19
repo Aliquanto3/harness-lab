@@ -2344,7 +2344,7 @@ agent_case:
     unfinished: "This turn is not finished yet."
   error:
     required: "This field is required."
-    max_calls: "The limit must be at least 1."
+    max_calls: "The call limit must be at least 1."
     checks_count: "Choose one or two checks."
     checks_kind: "This check type does not exist."
     unreadable: "The file with your cases is unreadable: the case was not saved. You can clear it from “Evaluate the agent” (“Clear my cases”)."
