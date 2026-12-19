@@ -304,3 +304,7 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 18:48 · F2 · CI · verte (run 50518063916) · f5ffda67
 - 2026-12-19 18:48 · F2 · E2E · rag, rag_rerank, rag_lab, rag_lab_evaluate : 177 réussies, 0 échec · f5ffda67
 - 2026-12-19 18:48 · F2 · fusion · PR #211 MERGED · 3f0b0392
+- 2026-12-19 18:55 · B3 · CI · verte (run 50518965287) · 2a0163ba
+- 2026-12-19 18:55 · B3 · E2E · rag, rag_rerank, rag_lab, rag_lab_attack, security_page : 207 réussies, 0 échec · 2a0163ba
+- 2026-12-19 18:55 · B3 · fusion · PR #212 MERGED · df5607c8
+- 2026-12-19 18:55 · B4 · dev · lancé (V1c) · df5607c8

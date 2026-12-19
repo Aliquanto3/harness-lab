@@ -90,8 +90,8 @@ development_status:
   epic-b: in-progress  # des textes justes, sans jargon interne
   b1-plus-de-notes-internes-dans-les-textes-visibles: backlog
   b2-emplacements-justes-et-un-seul-nom-par-objet: backlog
-  b3-limites-de-securite-justes: review
-  b4-justesse-technique-des-textes: backlog
+  b3-limites-de-securite-justes: done
+  b4-justesse-technique-des-textes: in-progress
   b5-depense-et-installation-en-mots-simples: backlog
   b6-documentation-et-captures-de-reference-a-jour: backlog
 
