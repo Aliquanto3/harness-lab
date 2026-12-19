@@ -38,6 +38,7 @@ transverse: [data_flows, soc, iam, sovereignty]
 scenarios:
   bare_llm:
     title_text: Nacktes LLM
+    todo_text: "Senden Sie den Prompt und sehen Sie, ob das Modell die Uhrzeit kennt."
     description_text: >-
       Alle Bausteine sind ausgeschaltet: Das Modell erhält nur Ihre Nachricht. Der Agent
       passt in wenige Zeilen, der Rest ist der Harness: Die folgenden Module schalten ihn
@@ -50,6 +51,7 @@ scenarios:
 
   reasoning:
     title_text: Denkprozess
+    todo_text: "Senden Sie den Prompt, klappen Sie den Denkprozess auf, schalten Sie dann den Baustein aus und spielen Sie neu ab."
     description_text: >-
       Nur der Baustein Denkprozess ist aktiv, auf dem nackten LLM: Das Modell schreibt
       zuerst seinen Denkprozess, dann seine Antwort. Senden Sie den Prompt und klappen Sie
@@ -71,6 +73,7 @@ scenarios:
 
   short_memory:
     title_text: Kurzzeitgedächtnis
+    todo_text: "Senden Sie beide Prompts, schalten Sie das Kurzzeitgedächtnis aus und senden Sie den zweiten erneut."
     description_text: >-
       Senden Sie die beiden Prompts nacheinander: Der Harness speist die vorigen Runden
       wieder ein, das Modell erinnert sich an den Vornamen. Schalten Sie das
@@ -83,6 +86,7 @@ scenarios:
 
   system_prompt:
     title_text: System-Prompt
+    todo_text: "Senden Sie den Prompt, ändern Sie den Systemprompt auf seiner Karte und spielen Sie neu ab."
     description_text: >-
       Senden Sie den Prompt, ändern Sie dann den System-Prompt über seine Karte (zum
       Beispiel „Antworte immer in einem Satz, wie ein Pirat.“) und wiederholen Sie den
@@ -93,6 +97,7 @@ scenarios:
 
   global_memory:
     title_text: Globales Gedächtnis
+    todo_text: "Senden Sie die zwei Prompts und verfolgen Sie den Aufruf des Tools remember."
     description_text: >-
       Das Kurzzeitgedächtnis und der System-Prompt bleiben aktiv, und das globale Gedächtnis
       kommt hinzu: Der Start dieses Szenarios stellt das Demo-Gedächtnis wieder her, dessen
@@ -113,6 +118,7 @@ scenarios:
 
   native_tools:
     title_text: Native Tools
+    todo_text: "Senden Sie einen Prompt und verfolgen Sie den Tool-Aufrufzyklus in der Orchestrierung."
     description_text: >-
       Die Bausteine aus Modul 1 bleiben aktiv, außer dem Denkprozess (das globale Gedächtnis
       kehrt zu seiner Demo zurück), und die lokalen Tools kommen hinzu. Senden Sie einen
@@ -127,6 +133,7 @@ scenarios:
 
   network_tools:
     title_text: Netzwerk-Tools
+    todo_text: "Senden Sie einen Prompt und öffnen Sie dann die ausgehenden Daten in der Orchestrierung."
     description_text: >-
       Die Netzwerk-Tools kommen zu den lokalen Tools hinzu: Ihr Knoten ist in der Zone
       Netzwerk gezeichnet. Senden Sie einen Prompt und öffnen Sie dann im Bereich Orchestrierung die
@@ -140,6 +147,7 @@ scenarios:
 
   rag:
     title_text: RAG
+    todo_text: "Senden Sie den ersten Prompt bei ausgeschaltetem RAG-Baustein und dann bei eingeschaltetem."
     description_text: >-
       Die Bausteine der vorigen Module bleiben aktiv, außer dem Denkprozess, und der
       Baustein RAG kommt hinzu: Der Korpus beschreibt Exemplia, eine erfundene Organisation.
@@ -160,6 +168,7 @@ scenarios:
 
   rag_rerank:
     title_text: RAG mit Reranking
+    todo_text: "Senden Sie den ersten Prompt und klappen Sie den Schritt „Reranking“ in der Orchestrierung auf."
     description_text: >-
       Die Bausteine des Szenarios RAG, mit der auf der Karte RAG angekreuzten Unteroption
       „Reranking“: Der Harness behält {candidates} Kandidaten per Embedding, ein zweites
@@ -177,6 +186,7 @@ scenarios:
 
   rag_agentic:
     title_text: Eingespeistes RAG oder agentische Suche
+    todo_text: "Senden Sie den ersten Prompt, vergleichen Sie, haken Sie dann das Suchtool an und spielen Sie neu ab."
     description_text: >-
       Dieselben Bausteine wie im Szenario RAG, mit dem Werkzeug „Dokumentensuche“
       (search_documents), das Sie auf der Karte Werkzeuge ankreuzen. Senden Sie zuerst den
@@ -196,6 +206,7 @@ scenarios:
 
   mcp_full:
     title_text: MCP mit vollständiger Dokumentation
+    todo_text: "Sehen Sie sich die Anzeige an und senden Sie dann den Prompt."
     description_text: >-
       Die Bausteine der vorigen Module bleiben aktiv, außer dem Denkprozess und RAG, dessen
       Auszüge über Exemplia hier nicht zum Thema passen würden: Der lokale MCP-Server und
@@ -220,6 +231,7 @@ scenarios:
 
   mcp_lazy:
     title_text: Lazy Loading
+    todo_text: "Senden Sie den ersten Prompt und vergleichen Sie die Anzeige mit dem vorigen Szenario."
     description_text: >-
       Dieselben Server, mit Lazy Loading: Nur eine Zeile pro Tool kommt in den Kontext.
       Vergleichen Sie die Füllstandsanzeige mit dem vorigen Szenario: Der gewonnene Platz
@@ -243,6 +255,7 @@ scenarios:
 
   skills:
     title_text: Skills
+    todo_text: "Senden Sie den Prompt und beobachten Sie, wie der Skill in den Kontext gelangt."
     description_text: >-
       Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
       Denkprozess und RAG, und die Skills kommen hinzu: Nur Name und Beschreibung jedes
@@ -264,6 +277,7 @@ scenarios:
 
   caveman:
     title_text: Caveman
+    todo_text: "Senden Sie die zwei Prompts und öffnen Sie dann „Vergleichen“."
     description_text: >-
       Senden Sie den ersten Prompt, dann den zweiten, mit dem das Modell den Skill Caveman lädt, und öffnen Sie „Vergleichen“: dieselbe Frage, deutlich weniger Ausgabe-Tokens.
     bricks: [short_memory, system_prompt, skills]
@@ -275,6 +289,7 @@ scenarios:
 
   hooks:
     title_text: Hooks
+    todo_text: "Senden Sie den Prompt und sehen Sie sich die Leiste „Einhängepunkte“ im Schema an."
     description_text: >-
       Senden Sie den Prompt und sehen Sie sich dann das Band „Einhängepunkte“ im Schema an:
       Der Schutz H1 blockiert das Lesen; es entscheidet Code, nicht das Modell. Ruft das Modell das Tool nicht auf, klicken Sie auf „Letzten Prompt wiederholen“. Dieselbe Logik gilt für einen Skill oder ein Plugin von Dritten: ein Paket, das
@@ -288,6 +303,7 @@ scenarios:
 
   subagent:
     title_text: Sub-Agent
+    todo_text: "Senden Sie den ersten Prompt und verfolgen Sie den Sub-Agenten in der Orchestrierung."
     description_text: >-
       Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
       Denkprozess und RAG, um dem Sub-Agenten Platz zu lassen und die Quizfragen schnell zu
@@ -317,6 +333,7 @@ scenarios:
 
   compression:
     title_text: Komprimierung des Kontexts
+    todo_text: "Senden Sie den ersten Prompt bei ausgeschalteter und dann bei eingeschalteter Kompression und vergleichen Sie."
     description_text: >-
       Die Bausteine der vorigen Module bleiben aktiv (MCP im Lazy Loading), ohne den
       Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG, und der Baustein
@@ -347,6 +364,7 @@ scenarios:
 
   compaction:
     title_text: Kompaktierung und gleitendes Fenster
+    todo_text: "Senden Sie die drei Prompts der Reihe nach, bis das Fenster überläuft."
     description_text: >-
       Dieses Szenario läuft absichtlich über (Ausnahme AD-9): Nur das Kurzzeitgedächtnis,
       der System-Prompt und das Tool read_file sind eingeschaltet. Senden Sie die drei
@@ -380,6 +398,7 @@ scenarios:
 
   harness_map:
     title_text: Harness-Karte
+    todo_text: "Öffnen Sie die „Harness-Karte“ über das „i“ oder das Baustein-Panel."
     description_text: >-
       Die Kompressions-Bausteine bleiben aktiv, wie im Szenario „Komprimierung des Kontexts“. Hier gibt es keinen
       Tool-Aufruf: Klicken Sie unter diesem Text (oder am Fuß des Baustein-Bereichs) auf
@@ -400,6 +419,7 @@ scenarios:
 
   cache_read:
     title_text: Den Cache lesen
+    todo_text: "Senden Sie den ersten Prompt und lesen Sie die Anzeige zum Cache des letzten Aufrufs."
     description_text: >-
       Die Bausteine der vorigen Module bleiben aktiv (MCP im Lazy Loading), ohne den
       Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG. Die Tools bleiben
@@ -426,6 +446,7 @@ scenarios:
 
   cache_prefix:
     title_text: Das Präfix brechen
+    todo_text: "Senden Sie die ersten zwei Prompts, schalten Sie den Systemprompt aus und senden Sie dann den dritten."
     description_text: >-
       Die Bausteine des vorigen Szenarios bleiben aktiv. Ein Cache verwendet nur den Anfang
       des Kontexts wieder, solange er Byte für Byte identisch bleibt. Senden Sie die ersten
@@ -451,6 +472,7 @@ scenarios:
 
   cache_expiry:
     title_text: Den Cache ablaufen lassen
+    todo_text: "Senden Sie die ersten zwei Prompts, klicken Sie „Cache leeren“ und senden Sie dann die übrigen."
     description_text: >-
       Die Bausteine des vorigen Szenarios bleiben aktiv. Ein Cache hält nicht ewig: Bei einem
       Anbieter läuft er nach 5 Minuten oder einer Stunde ohne Lesezugriff ab. Lokal lösen Sie
@@ -475,6 +497,7 @@ scenarios:
 
   cache_claude:
     title_text: Der Cache von Claude (optional)
+    todo_text: "Optional: Lesen Sie die Anleitung und gehen Sie ohne Schlüssel zum nächsten Szenario weiter."
     description_text: >-
       Optional: Es braucht einen Claude-API-Schlüssel und sendet echte kostenpflichtige
       Aufrufe (einige Cent). Ohne Schlüssel lesen Sie diese Anleitung als Trainer und gehen
@@ -500,6 +523,7 @@ scenarios:
 
   cache_bilan:
     title_text: Eine Bilanz von agent-cost-kit lesen
+    todo_text: "Senden Sie die drei Prompts und öffnen Sie dann „Ausgaben“ in der oberen Leiste."
     description_text: >-
       Die Bausteine des vorigen Szenarios bleiben aktiv. Die Token-Bilanz eines Coding-Agenten
       hat dieselben Spalten wie HarnessLab: „Cache-Lesen“, „Cache-Schreiben 5 Min.“ oder „1
@@ -525,6 +549,7 @@ scenarios:
 
   eval_fail:
     title_text: Den Agenten scheitern lassen
+    todo_text: "Senden Sie den Prompt, um den Agenten scheitern zu lassen, und finden Sie heraus, was schiefging."
     description_text: >-
       Die Bausteine der vorigen Module bleiben aktiv (MCP im Lazy Loading), ohne den
       Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG. Dieses Modul
@@ -552,6 +577,7 @@ scenarios:
 
   eval_case:
     title_text: Den Fehler in einen Fall verwandeln
+    todo_text: "Klicken Sie unter der beendeten Runde auf „Als Fall speichern“ und speichern Sie den Fall."
     description_text: >-
       Gleiche Konfiguration wie im vorigen Szenario. Senden Sie den Prompt (oder behalten Sie
       den fehlgeschlagenen Turn des vorigen Szenarios): Klicken Sie unter dem beendeten Turn der
@@ -585,6 +611,7 @@ scenarios:
 
   eval_suite:
     title_text: Die Suite starten und ohne Änderung wiederholen
+    todo_text: "Öffnen Sie „Agent bewerten“, klicken Sie „Suite starten“ und spielen Sie dann ohne Änderung neu ab."
     description_text: >-
       In „Agent bewerten“ (obere Leiste) enthält die „Mitgelieferte Suite“ acht Fälle für sechs
       Bausteine (zwei für die Tools, zwei für die Hooks), und „Meine Fälle“ hält Ihren. Klicken
@@ -618,6 +645,7 @@ scenarios:
 
   eval_compare:
     title_text: Ändern, neu starten, vergleichen
+    todo_text: "Ändern Sie nur eine Sache, starten Sie die Suite erneut und vergleichen Sie dann A und B."
     description_text: >-
       Sie haben einen Referenzlauf (und seine Zeugen-Wiedergabe). Ändern Sie eine Sache, nur
       eine: den Systemprompt in seiner Schublade (zum Beispiel „Liste immer den Ordner auf,
@@ -646,6 +674,7 @@ scenarios:
 
   data_flows:
     title_text: Wohin gehen meine Daten?
+    todo_text: "Lesen Sie das Schema, senden Sie dann den Prompt und öffnen Sie die ausgehenden Daten."
     description_text: >-
       Beim Start ist alles aktiv: die lokalen Tools und der Baustein MCP, mit Lazy Loading,
       mit dem lokalen Server (HarnessLab-Glossar) und dem öffentlichen Server data.gouv.fr.
@@ -668,6 +697,7 @@ scenarios:
 
   soc:
     title_text: "Fachbereich SOC: Audit-Protokoll und Dateischutz"
+    todo_text: "Senden Sie den ersten Prompt: Verknüpfen Sie die vier Alarme zu einem Vorfall."
     description_text: >-
       Für die SOC-Practice, etwa 20 Minuten. Das Lesen von Dateien und die Hooks H1 (Schutz
       sensibler Dateien) und H2 (Audit-Protokoll) sind aktiv. Senden Sie den ersten Prompt:
@@ -706,6 +736,7 @@ scenarios:
 
   iam:
     title_text: "Fachbereich IAM: Entra ID mit Microsoft Learn"
+    todo_text: "Senden Sie den ersten Prompt und beobachten Sie die Suche in Microsoft Learn."
     description_text: >-
       Für die IAM-Practice, etwa 15 Minuten. Nur der öffentliche MCP-Server Microsoft Learn
       ist verbunden, mit vollständiger Dokumentation, zusammen mit dem Kurzzeitgedächtnis
@@ -742,6 +773,7 @@ scenarios:
 
   sovereignty:
     title_text: "Fachbereich Souveränität: Wohin gehen die Anfragen?"
+    todo_text: "Senden Sie die zwei Prompts und öffnen Sie dann die ausgehenden Daten jedes Aufrufs."
     description_text: >-
       Für die Practice Souveränität, etwa 15 Minuten. Zwei öffentliche MCP-Server sind
       verbunden, mit Lazy Loading: data.gouv.fr, betrieben von der französischen

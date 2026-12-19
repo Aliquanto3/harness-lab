@@ -383,6 +383,7 @@ main:
       other: "Briques du scénario indisponibles avec ce modèle :"
     no_answer: "HarnessLab ne répond pas : le scénario n'a pas été lancé."
     prompts_label: "Prompts suggérés"
+    scenario_todo_label: "À faire :"
   model:
     served_title: "Modèle servi par {provider} sur ce poste ({url}) : processus distinct de HarnessLab ; le texte envoyé est construit par le harnais."
     local_title: "Modèle local {model}, sur ce poste. Cliquez pour ouvrir la page Modèles."

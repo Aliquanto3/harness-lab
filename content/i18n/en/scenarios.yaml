@@ -37,6 +37,7 @@ transverse: [data_flows, soc, iam, sovereignty]
 scenarios:
   bare_llm:
     title_text: Bare LLM
+    todo_text: "Send the prompt and see whether the model knows the time."
     description_text: >-
       All the bricks are off: the model receives only your message. The agent fits in a few
       lines, the rest is the harness: the following modules turn it on brick by brick, and the
@@ -49,6 +50,7 @@ scenarios:
 
   reasoning:
     title_text: Reasoning
+    todo_text: "Send the prompt, unfold the reasoning, then switch the brick off and replay."
     description_text: >-
       Only the Reasoning brick is on, over the bare LLM: the model first writes its
       reasoning, then its answer. Send the prompt and unfold the reasoning, in the Human
@@ -67,6 +69,7 @@ scenarios:
 
   short_memory:
     title_text: Short-term memory
+    todo_text: "Send the two prompts in a row, then switch short memory off and resend the second."
     description_text: >-
       Send the two prompts one after the other: the harness reinjects the previous turns,
       and the model remembers the first name. Turn short-term memory off and send the
@@ -78,6 +81,7 @@ scenarios:
 
   system_prompt:
     title_text: System prompt
+    todo_text: "Send the prompt, change the system prompt on its card, then replay."
     description_text: >-
       Send the prompt, then edit the system prompt from its card (for example “Always
       answer in one sentence, like a pirate.”) and replay it: the answer changes although
@@ -88,6 +92,7 @@ scenarios:
 
   global_memory:
     title_text: Global memory
+    todo_text: "Send the two prompts and follow the call to the remember tool."
     description_text: >-
       Short-term memory and the system prompt stay on, and global memory is added:
       launching this scenario restores the demonstration memory, whose three pieces of
@@ -106,6 +111,7 @@ scenarios:
 
   native_tools:
     title_text: Native tools
+    todo_text: "Send a prompt and follow the tool-call cycle in Orchestration."
     description_text: >-
       The bricks of module 1 stay on, except the reasoning (global memory goes back to its
       demonstration), and the local tools are added. Send a prompt and follow the call
@@ -120,6 +126,7 @@ scenarios:
 
   network_tools:
     title_text: Network tools
+    todo_text: "Send a prompt, then open the outbound data in Orchestration."
     description_text: >-
       The network tools are added to the local tools: their node is drawn in the network
       zone, outside the workstation. Send a prompt, then open the outbound data in
@@ -133,6 +140,7 @@ scenarios:
 
   rag:
     title_text: RAG
+    todo_text: "Send the first prompt with the RAG brick off, then on again."
     description_text: >-
       The bricks of the previous modules stay on, except the reasoning, and the RAG brick
       is added: the corpus describes Exemplia, an imaginary organisation. First turn the
@@ -152,6 +160,7 @@ scenarios:
 
   rag_rerank:
     title_text: RAG with reranking
+    todo_text: "Send the first prompt and unfold the “Reranking” step in Orchestration."
     description_text: >-
       The bricks of the RAG scenario, with the “Reranking” sub-option ticked on the RAG
       card: the harness retrieves {candidates} candidates by embedding, a second local
@@ -168,6 +177,7 @@ scenarios:
 
   rag_agentic:
     title_text: Injected RAG or agentic search
+    todo_text: "Send the first prompt, compare, then tick the search tool and replay."
     description_text: >-
       The same bricks as the RAG scenario, with the “Document search” tool (search_documents)
       to tick on the Tools card. First send the first prompt with the RAG brick on and the tool
@@ -185,6 +195,7 @@ scenarios:
 
   mcp_full:
     title_text: MCP with full documentation
+    todo_text: "Look at the gauge, then send the prompt."
     description_text: >-
       The bricks of the previous modules stay on, except the reasoning and the RAG, whose
       excerpts on Exemplia would be off topic here: the local MCP server and data.gouv.fr
@@ -207,6 +218,7 @@ scenarios:
 
   mcp_lazy:
     title_text: Lazy loading
+    todo_text: "Send the first prompt and compare the gauge with the previous scenario."
     description_text: >-
       Same servers, with lazy loading: only one line per tool enters the context. Compare
       the gauge with the previous scenario: the room saved could take the RAG, left off
@@ -228,6 +240,7 @@ scenarios:
 
   skills:
     title_text: Skills
+    todo_text: "Send the prompt and watch the skill enter the context."
     description_text: >-
       The bricks of the previous modules stay on (MCP with lazy loading), without the
       reasoning or the RAG, and the skills are added: only the name and description of each
@@ -247,6 +260,7 @@ scenarios:
 
   caveman:
     title_text: Caveman
+    todo_text: "Send the two prompts, then open “Compare”."
     description_text: >-
       Send the first prompt, then the second, which makes the model load the Caveman skill, and open “Compare”: same question, far fewer output tokens.
     bricks: [short_memory, system_prompt, skills]
@@ -258,6 +272,7 @@ scenarios:
 
   hooks:
     title_text: Hooks
+    todo_text: "Send the prompt and look at the hooks strip of the diagram."
     description_text: >-
       Send the prompt, then look at the “Hook points” strip of the diagram: the H1 guard
       blocks the reading; it is code, not the model, that decides. If the model does not call the tool, click “Replay the last prompt”. Same logic for a third-party skill or plugin: a
@@ -271,6 +286,7 @@ scenarios:
 
   subagent:
     title_text: Sub-agent
+    todo_text: "Send the first prompt and follow the sub-agent in Orchestration."
     description_text: >-
       The bricks of the previous modules stay on (MCP with lazy loading), without the
       reasoning or the RAG, to leave room for the sub-agent and keep the quizzes quick, and
@@ -298,6 +314,7 @@ scenarios:
 
   compression:
     title_text: Context compression
+    todo_text: "Send the first prompt with compression off, then on, and compare."
     description_text: >-
       The bricks of the previous modules stay on (MCP in lazy loading), without the
       sub-agent, without context injection (H3), and without the reasoning or the RAG, and the
@@ -325,6 +342,7 @@ scenarios:
 
   compaction:
     title_text: Compaction and sliding window
+    todo_text: "Send the three prompts in order, until the window overflows."
     description_text: >-
       This scenario overflows on purpose (AD-9 exception): only the short memory, the system
       prompt and the read_file tool are on. Send the three prompts in order: the first two
@@ -355,6 +373,7 @@ scenarios:
 
   harness_map:
     title_text: Harness map
+    todo_text: "Open the “Harness map” from the “i” or from the bricks panel."
     description_text: >-
       The compression bricks stay on, as in the “Context compression” scenario. No tool call here: click
       “Harness map” under this text (or at the foot of the bricks panel) to open the map.
@@ -373,6 +392,7 @@ scenarios:
 
   cache_read:
     title_text: Reading the cache
+    todo_text: "Send the first prompt and read the “Cache of the last call” gauge."
     description_text: >-
       The bricks of the previous modules stay on (MCP in lazy loading), without the
       sub-agent, without context injection (H3), and without the reasoning or the RAG.
@@ -398,6 +418,7 @@ scenarios:
 
   cache_prefix:
     title_text: Breaking the prefix
+    todo_text: "Send the first two prompts, switch the system prompt off, then send the third."
     description_text: >-
       The bricks of the previous scenario stay on. A cache only reuses the start of the
       context, as long as it stays identical byte for byte. Send the first two prompts: the
@@ -421,6 +442,7 @@ scenarios:
 
   cache_expiry:
     title_text: Letting the cache expire
+    todo_text: "Send the first two prompts, click “Clear the cache”, then send the rest."
     description_text: >-
       The bricks of the previous scenario stay on. A cache does not last: with a provider
       it expires after 5 minutes or an hour without a read. Locally, you trigger it by
@@ -444,6 +466,7 @@ scenarios:
 
   cache_claude:
     title_text: Claude cache (optional)
+    todo_text: "Optional: read the instructions and move on to the next scenario if you have no key."
     description_text: >-
       Optional: it needs a Claude API key and sends real paid calls (a few cents). Without a
       key, read this instruction as the trainer and go on to the next scenario. The suggested
@@ -467,6 +490,7 @@ scenarios:
 
   cache_bilan:
     title_text: Reading an agent-cost-kit summary
+    todo_text: "Send the three prompts, then open “Spend” in the top bar."
     description_text: >-
       The bricks of the previous scenario stay on. The token summary of a coding agent has
       the same columns as HarnessLab: “Cache read”, “Cache write 5 min” or “1 h”, “Uncached”
@@ -490,6 +514,7 @@ scenarios:
 
   eval_fail:
     title_text: Make the agent fail
+    todo_text: "Send the prompt to make the agent fail and spot what went wrong."
     description_text: >-
       The bricks of the previous modules stay on (MCP in lazy loading), without the
       sub-agent, without context injection (H3), and without the reasoning or the RAG.
@@ -516,6 +541,7 @@ scenarios:
 
   eval_case:
     title_text: Turn the failure into a case
+    todo_text: "Click “Make it a case” under the finished turn and save the case."
     description_text: >-
       Same configuration as the previous scenario. Send the prompt (or keep the failed turn of
       the previous scenario): under the finished turn in the Human view, click “Make it a case”.
@@ -546,6 +572,7 @@ scenarios:
 
   eval_suite:
     title_text: Run the suite and replay without changing anything
+    todo_text: "Open “Evaluate the agent”, click “Run the suite”, then replay without changing anything."
     description_text: >-
       In “Evaluate the agent” (top bar), the “Provided suite” holds eight cases for six bricks
       (two for the tools, two for the hooks), and “My cases” keeps yours. Click “Run the suite”
@@ -575,6 +602,7 @@ scenarios:
 
   eval_compare:
     title_text: Change, rerun, compare
+    todo_text: "Change one thing only, rerun the suite, then compare A and B."
     description_text: >-
       You have a reference run (and its witness replay). Change one thing, only one: the
       system prompt, in its drawer (for example add “Always list the folder before reading a
@@ -600,6 +628,7 @@ scenarios:
 
   data_flows:
     title_text: Where does my data go?
+    todo_text: "Read the diagram, then send the prompt and open the outbound data."
     description_text: >-
       Everything is on at launch: the local tools and the MCP brick, with lazy loading,
       with the local server (HarnessLab glossary) and the public server data.gouv.fr. First
@@ -621,6 +650,7 @@ scenarios:
 
   soc:
     title_text: "Business: SOC, audit log and guard"
+    todo_text: "Send the first prompt: link the four alerts into one incident."
     description_text: >-
       For the SOC practice, about 20 minutes. File reading and the hooks H1 (guard) and H2
       (audit log) are on. Send the first prompt: the model reads the alerts of a fictitious
@@ -655,6 +685,7 @@ scenarios:
 
   iam:
     title_text: "Business: IAM, Entra ID with Microsoft Learn"
+    todo_text: "Send the first prompt and watch the search in Microsoft Learn."
     description_text: >-
       For the IAM practice, about 15 minutes. Only the public MCP server Microsoft Learn is
       connected, with full documentation, along with short-term memory and the system
@@ -688,6 +719,7 @@ scenarios:
 
   sovereignty:
     title_text: "Business: Sovereignty, where do the requests go?"
+    todo_text: "Send the two prompts, then open the outbound data of each call."
     description_text: >-
       For the sovereignty practice, about 15 minutes. Two public MCP servers are connected,
       with lazy loading: data.gouv.fr, run by the French administration, and Microsoft

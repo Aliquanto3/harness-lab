@@ -245,6 +245,7 @@ _UNKNOWN_BRICK = (
     "  rag:\n"
     "    title_text: RAG\n"
     "    description_text: Pas encore construit.\n"
+    "    todo_text: Envoyez le prompt.\n"
     "    bricks: [reranking]\n"
     "    prompts: [Bonjour]\n"
 )
@@ -257,6 +258,7 @@ _MISSING_ENTRY = (
     "  rag:\n"
     "    title_text: RAG\n"
     "    description_text: Rien.\n"
+    "    todo_text: Envoyez le prompt.\n"
     "    prompts: [Bonjour]\n"
 )
 
@@ -356,3 +358,35 @@ def test_a_failing_scenario_refresh_never_blocks_the_load_end(tmp_path, monkeypa
     assert _latest("model_load_ended", mark)["status"] == "ok"
     assert "relecture en panne" in _latest("harness_error", mark)["cause"]
     session.close()
+
+
+# Lot A (A1): the « À faire » line, a short action sentence per scenario, in the three languages.
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_scenario_has_a_short_todo_text_in_each_language(lang):
+    path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
+    scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
+    assert len(scenarios) == 32
+    for scenario_id, scenario in scenarios.items():
+        todo = scenario.get("todo_text")
+        assert isinstance(todo, str) and todo.strip(), (lang, scenario_id)
+        # An action sentence, not the instructions: one line, far shorter than the description.
+        assert len(todo) <= 120 and "\n" not in todo, (lang, scenario_id, len(todo))
+        assert len(todo) < len(scenario["description_text"]) / 2, (lang, scenario_id)
+    # The translations are not the French sentence.
+    if lang != "fr":
+        fr = yaml.safe_load(
+            config.localized_path(config.content_dir(), "scenarios.yaml", "fr").read_text(
+                encoding="utf-8"
+            )
+        )["scenarios"]
+        assert all(scenarios[i]["todo_text"] != fr[i]["todo_text"] for i in fr)
+
+
+def test_scenario_changed_program_carries_todo_text():
+    booted_session(FakeEngine())
+    program = _latest("scenario_changed")["program"]
+    entries = [s for m in program["modules"] for s in m["scenarios"]] + program["transverse"]
+    assert len(entries) == 32
+    by_id = {s["id"]: s["todo_text"] for s in entries}
+    assert by_id["bare_llm"] == "Envoyez le prompt et voyez si le modèle connaît l'heure."
+    assert all(by_id.values())

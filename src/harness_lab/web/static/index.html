@@ -96,6 +96,10 @@
     </div>
   </nav>
 
+  <!-- Lot A (A1): in projection mode the scenario's « À faire » line is a banner at the head of
+       the page (the one of the Vue humain is then hidden); both are filled by app.js. -->
+  <p class="scenario-todo-banner" id="scenario-todo-banner" hidden></p>
+
   <main class="layout" id="layout">
     <!-- Lot 1 of 2026-10-04 (D2): the page's full title, visually hidden (absolute: no height
          taken nor flex item, on the main screen as in projection). -->
@@ -198,6 +202,7 @@
             <div class="sr-only" id="chat-live" aria-live="polite"></div>
             <p class="composer-reason" id="composer-reason" hidden></p>
             <div class="scenario-unavailable" id="scenario-unavailable" role="status" hidden></div>
+            <p class="scenario-todo" id="scenario-todo" hidden></p>
             <div class="suggested-prompts" id="suggested-prompts" role="group" aria-label="Prompts suggérés" data-i18n-aria-label="main.scenario.prompts_label" hidden></div>
             <form class="composer" id="composer">
               <input id="composer-input" type="text" autocomplete="off"

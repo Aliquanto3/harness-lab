@@ -371,6 +371,7 @@ main:
       other: "Bausteine des Szenarios mit diesem Modell nicht verfügbar:"
     no_answer: "HarnessLab antwortet nicht: Das Szenario wurde nicht gestartet."
     prompts_label: "Vorgeschlagene Prompts"
+    scenario_todo_label: "Zu tun:"
   model:
     served_title: "Modell, bereitgestellt von {provider} auf diesem Arbeitsplatz ({url}): ein von HarnessLab getrennter Prozess; der gesendete Text wird vom Harness erstellt."
     local_title: "Lokales Modell {model}, auf diesem Arbeitsplatz. Klicken Sie, um die Seite Modelle zu öffnen."
