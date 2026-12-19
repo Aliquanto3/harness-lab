@@ -2857,3 +2857,14 @@ dialog#cloud-warning {
 .annex-page #cloud-cap details[open] p {
   flex-basis: 100%;
 }
+
+/* D1: the reason written beside a greyed control (same rule as app.css, llm.css, rag.css). */
+.d1-reason {
+  display: inline-block;
+  max-width: 28ch;
+  margin-inline: 0.35rem;
+  font-size: var(--typography-body-sm-font-size);
+  line-height: 1.25;
+  color: var(--color-ink-soft);
+  vertical-align: middle;
+}

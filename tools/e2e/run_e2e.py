@@ -8688,6 +8688,7 @@ def _language(r: Run) -> None:
     r.send("Bonjour")
     ok, took = r.poll(lambda: picker.is_disabled(), 10)  # aria-disabled counts (D1b)
     title = _picker_reason(page)
+    _open_display(page)  # the picker is in the « Affichage » menu: hidden, it takes no focus
     picker.focus()
     r.check(
         ok

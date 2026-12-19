@@ -69,6 +69,7 @@ export function renderLanguagePicker(next = info) {
   if (code && code.textContent !== current.toUpperCase()) code.textContent = current.toUpperCase();
   if (!info) {
     picker.disabled = true;
+    setUnavailable(picker, "", { after: $("language-picker-box") ?? picker });
     return;
   }
   const locked = Boolean(info.language_locked);
