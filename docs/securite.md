@@ -62,11 +62,17 @@ s'affichent sous l'outil choisi dans « Serveurs et outils ». Règles par défa
 
 | Outil | Risque | Règle |
 |---|---|---|
-| Glossaire, lecture de la RAM et du système, outils de data.gouv.fr et de Microsoft Learn | faible | Autoriser |
+| Glossaire, lecture de la RAM et du système, outils de data.gouv.fr et de Microsoft Learn (tous, nommés ou non) | faible | Autoriser |
 | Créer un fichier ou un dossier (dans le bac à sable) | moyen | Demander |
 | Capture d'écran | élevé | Demander |
 | Lecture GitHub (alertes de secrets et Dependabot, fichiers, tickets) | moyen | Autoriser |
 | Écriture GitHub (fusion ou création de PR) et tout outil GitHub non listé | élevé | Refuser |
+
+Les outils de data.gouv.fr et de Microsoft Learn ne sont pas nommés un par un : tout outil
+de ces deux serveurs, y compris un outil que HarnessLab ne connaît pas, reçoit la règle par
+défaut (risque faible, Autoriser). C'est un choix assumé, pour des serveurs publics en
+lecture. À l'inverse, un outil GitHub non listé est refusé. La matrice de la page Sécurité le
+rappelle sur la ligne « data.gouv.fr, Microsoft Learn ».
 
 Le **bac à sable** est un dossier réservé de HarnessLab. Les outils locaux n'écrivent que
 dedans. Un fichier créé y fait au plus 1 Mo. Seules les 20 dernières captures d'écran sont
@@ -113,7 +119,7 @@ chacun avec son propre réglage :
 | Garde-fou | Modes | Ce qu'il détecte |
 |---|---|---|
 | Toxicité | Bloquer, Signaler, Désactivé | Un message insultant ou agressif, en français comme en anglais |
-| Données personnelles | Bloquer, Masquer, Désactivé | Téléphone, e-mail, IBAN, numéro de sécurité sociale, SIRET, plaque, passeport… |
+| Données personnelles | Bloquer, Masquer, Désactivé | Téléphone, e-mail, IBAN, numéro de sécurité sociale, SIRET, plaque (pas le passeport : il n'est pas détecté) |
 | Injection de prompt (optionnel) | Bloquer, Signaler, Désactivé | Une consigne cachée qui tente de détourner le modèle |
 
 - **Bloquer** : le message ne part pas au modèle, ou la réponse ne vous est pas montrée.
@@ -139,18 +145,24 @@ le poste de référence.
 ## Ce que le harnais ne protège pas
 
 La page Sécurité liste 12 limites. Chacune se déplie : pourquoi, et ce qu'il faudrait en
-production. Résumé (ce texte est encore un brouillon, à valider) :
+production. Résumé :
 
-- Les garde-fous se trompent (faux positifs, faux négatifs), plus souvent hors de l'anglais.
+- Les garde-fous se trompent (faux positifs, faux négatifs). HarnessLab ne mesure pas leur taux
+  d'erreur, en français comme en anglais.
 - Ils ne voient que la conversation principale : ni les outils, ni le sous-agent, ni les
   ateliers. Un très long message n'est analysé qu'en partie. Pour l'injection, ce sont les
   512 premiers tokens. Le verdict le signale.
-- Sans Prompt Guard, l'injection indirecte (cachée dans un document ou un résultat d'outil)
-  n'est pas détectée.
+- L'injection indirecte (cachée dans un document ou un résultat d'outil) n'est pas contrôlée
+  dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message et la
+  réponse finale. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un
+  détecteur sur les passages lus.
 - L'autorisation porte sur le nom d'un outil, pas sur ce qu'il fait vraiment côté serveur.
-- Le jeton GitHub donne tous les droits accordés à l'application GitHub de HarnessLab
-  (une « OAuth App »), pendant 8 h.
-- Ce jeton est stocké en clair sur le poste, protégé par les seuls droits du compte Windows.
+- Le jeton GitHub ne demande que le droit `read:user`, et HarnessLab refuse par défaut les
+  outils d'écriture. Mais ce filtre est dans l'application : le jeton reste valable 8 h pour
+  tout ce que GitHub lui permet.
+- Ce jeton, les clés cloud (`api_keys.json`) et le jeton Hugging Face (`hf_token.json`) sont
+  stockés en clair dans le dossier de données de HarnessLab, protégés par les seuls droits du
+  compte Windows. HarnessLab n'utilise pas le coffre de Windows.
 - Le bac à sable est un contrôle de chemin dans l'application. Ce n'est ni un conteneur ni un
   compte système isolé.
 - La capture d'écran voit tout l'écran, pas seulement HarnessLab.
