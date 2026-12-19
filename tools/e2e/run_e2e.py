@@ -8213,7 +8213,10 @@ def s_compression(r: Run) -> None:
     )
     brick = r.bricks()["compression"]
     reason = brick.get("reason_text") or ""
-    if not brick["available"] and brick.get("install_command") == "uv sync --extra compression":
+    if (
+        not brick["available"]
+        and brick.get("install_command") == "uv sync --extra compression --inexact"
+    ):
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
         text = r.card("Compression").inner_text()
         install = r.card("Compression").locator("details.b5b-install")  # B5b
@@ -8222,7 +8225,7 @@ def s_compression(r: Run) -> None:
             and "uv sync" not in text
             and install.count() == 1
             and install.get_attribute("open") is None
-            and (install.text_content() or "").endswith("uv sync --extra compression")
+            and install.locator("code").text_content() == "uv sync --extra compression --inexact"
             and "Pour l'installateur" in (install.locator("summary").text_content() or ""),
             "headroom-ai absent : la carte dit une phrase simple, la commande dans le détail "
             "« Pour l'installateur » replié, scénario sauté",
@@ -15605,7 +15608,10 @@ def _context_compression_ready(r: Run) -> bool:
     """The Compression card activated when Headroom is installed (loaded before the workshop's
     page reads its catalog); `False`: the extra is absent, the card cannot serve."""
     brick = r.bricks()["compression"]
-    if not brick["available"] and brick.get("install_command") == "uv sync --extra compression":
+    if (
+        not brick["available"]
+        and brick.get("install_command") == "uv sync --extra compression --inexact"
+    ):
         return False
     seq = r.ev.mark()
     r.set_brick("Compression", True)
@@ -17857,7 +17863,7 @@ def _rag_lab_alt(r: Run) -> None:
             and len(reasons) == 2
             and all("formateur" in t and "uv sync" not in t for t in reasons)
             and _seq_row(r, "vector_store").locator("details.b5b-install").count() == 2
-            and "uv sync --extra compression --extra rag-alt"
+            and "uv sync --extra rag-alt --inexact"
             in (
                 _seq_row(r, "vector_store").locator("details.b5b-install").first.text_content()
                 or ""

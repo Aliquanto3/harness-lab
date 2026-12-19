@@ -26,6 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from harness_lab import extras
 from harness_lab.config import CloudImpacts, CloudModel
 from harness_lab.messages import Lazy, Message, msg, render
 
@@ -33,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 ECOLOGITS = "ecologits"
 CODECARBON = "codecarbon"
-INSTALL_COMMAND = "uv sync --extra greenops"
+INSTALL_COMMAND = extras.install_command("greenops")
 COUNTRY = "FRA"  # the local mix is `[greenops] local_gco2e_per_kwh`; this only names it
 
 # EcoLogits' warnings, their texts in `messages.yaml` (`greenops.warnings`, its codes with

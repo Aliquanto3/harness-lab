@@ -11,6 +11,9 @@ export function installDetails(command) {
   summary.textContent = t("common.b5b_installer_summary");
   const code = document.createElement("code");
   code.textContent = command;
-  details.append(summary, code);
+  // Review: where to run it, and why `--inexact` (it keeps the other extras installed).
+  const note = document.createElement("p");
+  note.textContent = t("common.b5b_installer_note");
+  details.append(summary, code, note);
   return details;
 }

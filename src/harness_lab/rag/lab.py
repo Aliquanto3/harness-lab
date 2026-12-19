@@ -31,7 +31,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from harness_lab import config, greenops
+from harness_lab import config, extras, greenops
 from harness_lab.compression.port import Compressor
 from harness_lab.greenops import Measure, Probe, StageCost
 from harness_lab.messages import (
@@ -1704,8 +1704,9 @@ class MemoryStore:
 
 # Increment 3: the vector stores of the `rag-alt` extra, their module and French name.
 LIBRARIES = {"faiss": ("faiss", "FAISS"), "lancedb": ("lancedb", "LanceDB")}
-INSTALL_COMMAND = "uv sync --extra compression --extra rag-alt"
-DECISION_INSTALL_COMMAND = "uv sync --extra decision"  # keep the other extras (compression…)
+# B5b review: `--inexact` keeps the other extras (Headroom…), no need to list them.
+INSTALL_COMMAND = extras.install_command("rag-alt")
+DECISION_INSTALL_COMMAND = extras.install_command("decision")
 
 
 def _find_spec(name: str) -> Any:

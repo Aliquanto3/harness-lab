@@ -8,8 +8,9 @@ identifiers AD-n, CAP-n, NFR-n, FR-n, the folders of internal tools (`tools/`, `
 
 Exceptions, on purpose:
 - `tools/list` and `tools/call` are MCP protocol methods, taught by the MCP lab.
-- `uv sync --extra …` is an installation instruction for the optional extras (Headroom, ONNX, OTLP):
-  the learner runs it on their own copy, so it is allowed; `uv run`/`uv add` are developer commands.
+- `uv sync` is not refused by this test, but since story B5b no content text names it: the
+  installation command of an optional extra lives in the code (`harness_lab.extras`) and shows in
+  the « Pour l'installateur » detail (tests/test_b5b_install_command.py).
 - HTML comments of the Markdown files (`<!-- … -->`) are comments, like YAML ones: not scanned.
 - « story » has no legitimate use in the content today (no English text tells a « story »): no
   exception. A future English text that needs the word (« success story ») will have to be listed

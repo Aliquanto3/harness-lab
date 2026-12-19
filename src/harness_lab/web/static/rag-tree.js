@@ -74,9 +74,15 @@ function renderExport() {
   else if (state && !state.ready) message = text("tree.otel_unset_text");
   else if (state) message = text(state.capture_content ? "tree.otel_content_text" : "tree.otel_ready_text", { endpoint: state.endpoint });
   note.textContent = message;
-  note.parentNode?.querySelector(".b5b-install")?.remove();
-  const install = state && !state.available ? installDetails(state.install_command) : null; // B5b
-  if (install) note.after(install);
+  // B5b: the command, folded; kept across renders so an opened detail stays open.
+  const command = state && !state.available ? state.install_command : null;
+  const shown = note.parentNode?.querySelector(".b5b-install");
+  if (shown && shown.dataset.command !== command) shown.remove();
+  if (command && shown?.dataset.command !== command) {
+    const install = installDetails(command);
+    install.dataset.command = command;
+    note.after(install);
+  }
   button.hidden = !state?.ready;
   button.disabled = otel.busy || !store.run?.ended?.steps;
   result.textContent = otel.busy ? text("tree.export_running_text") : (otel.result ?? "");

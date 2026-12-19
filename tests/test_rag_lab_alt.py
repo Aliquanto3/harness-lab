@@ -35,7 +35,7 @@ from harness_lab import config
 from harness_lab.rag import lab as rag_lab
 from harness_lab.session.app_session import SendRefused
 
-INSTALL = "uv sync --extra compression --extra rag-alt"
+INSTALL = "uv sync --extra rag-alt --inexact"
 
 
 def options(session) -> dict:  # noqa: ANN001

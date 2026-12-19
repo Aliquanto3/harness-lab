@@ -208,6 +208,7 @@ common:
     not_counted_text: "Les appels sans prix déclaré (« hors anneau »), les modèles locaux (gratuits, mais ils consomment de l'électricité), les taxes et remises, et la facture réelle du fournisseur. C'est une estimation, pas votre facture."
   # Story B5b : la commande d'installation, repliée, hors de la phrase de l'apprenant.
   b5b_installer_summary: "Pour l'installateur"
+  b5b_installer_note: "Depuis le dossier de HarnessLab, HarnessLab arrêté, puis relancez-le. --inexact garde les autres extras déjà installés : sans lui, la commande les désinstallerait."
   # Story B2 (2026-12-19) : descriptions des pages (meta), infobulle du lien « Modèles », nom de la barre du bas.
   b2_ui:
     toolbar_label: "Barre du bas : scénario, jauge, fenêtre, évaluation de l'agent, volets, modèle, réinitialisation"

@@ -41,7 +41,7 @@ import yaml
 from mcp.shared.exceptions import MCPError
 from pydantic import SecretStr
 
-from harness_lab import __version__, config, greenops
+from harness_lab import __version__, config, extras, greenops
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import AgentCase
 from harness_lab.agent_eval.runs import Run
@@ -3822,10 +3822,7 @@ class AppSession:
                 # (install.ps1 puts it under %LOCALAPPDATA%, not in the project folder).
                 [
                     os.environ.get("UV", "uv"),
-                    "sync",
-                    "--extra",
-                    "guardrails",
-                    "--inexact",
+                    *extras.sync_args("guardrails"),  # B5b: the command the detail shows
                     "--no-install-project",
                 ],
                 cwd=config.repo_root(),

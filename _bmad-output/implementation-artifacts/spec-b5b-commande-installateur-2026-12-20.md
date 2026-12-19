@@ -40,3 +40,20 @@ Reste de B5 (constats Mo-02, S-06 de l'audit externe). Lexique : `_bmad-output/s
 - GreenOps : la commande n'est plus affichée (pas de détail dans l'infobulle d'un appel).
 - Page Sécurité : détail sans style dédié (pages.css hors périmètre), rendu natif.
 - Les textes de l'atelier RAG hors option (préréglages) n'affichent pas le détail.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 011e7273, CI absente)
+
+Base à jour (origin/main e4874b1e). CI de branche : pas de run sur ce SHA avant la PR (les contrôles de la PR font foi).
+
+- Important, high, second avis 1 : commandes affichées nues (`uv sync --extra decision`, `--extra otel`, `--extra greenops`…) : lancées telles quelles, elles désinstallent les autres extras ; la consigne « gardez vos autres extras » avait disparu. Corrigé : module `harness_lab/extras.py`, source unique (`install_command(*extras)` = `uv sync --extra X --inexact`), toutes les constantes `INSTALL_COMMAND` en dérivent ; rag-alt n'a plus besoin de `--extra compression`. Consigne pour l'installateur (dossier, HarnessLab arrêté, rôle de `--inexact`) dans le détail : `common.b5b_installer_note` (fr, en, de).
+- Important, medium, second avis 2 : commande affichée différente de celle que lance le bouton « Installer ». Corrigé : `_run_install_extra` lance `uv` + `extras.sync_args("guardrails")` + `--no-install-project` (option propre à une installation HarnessLab ouvert) ; test `test_one_command_per_extra_shown_as_the_app_runs_it` (exécute `_run_install_extra` et compare à la commande affichée).
+- Nit, low, second avis 3 : `renderExport` (rag-tree.js) recréait le détail à chaque rendu (détail refermé). Corrigé : détail gardé tant que la commande ne change pas. rag.js : rejeté, tout l'éditeur d'étape est reconstruit à chaque changement, le détail suit le sort des autres contrôles.
+- Nit, low, second avis 4 : docstring périmée de test_content_no_dev_notes. Corrigé.
+- Nit, low, second avis 5 : assertion faible (`"uv" not in text.split()`). Corrigé (`"uv sync"`, `--extra`, accent grave absents).
+- Nit, low, second avis 6 : journaux sans la commande. Rejeté : ces raisons ne sont pas journalisées en texte (l'erreur journalisée est `load_failed` + l'exception), la commande reste une variable du `Message` et figure dans docs/installation.md.
+- Nit, low, second avis 7 : GreenOps sans commande visible. Reporté (déjà dans « Reports ») : l'infobulle d'un appel n'a pas de place pour un détail ; docs/installation.md donne la commande.
+- Pre-existing, low, revue : docs/installation.md (« Extras optionnels ») donne `uv sync --extra compression --extra rag-alt --extra greenops` sans `--inexact` ; cohérent (liste complète), pas modifié.
+
+Tests : ciblés de la fiche (596 passés, 14 sautés), contrôle rapide, `ruff format --check`, `node --check`. E2E compression, security_page, reasoning_dropped non relancés par la revue : un autre run_e2e tournait (rag_lab_decision, autre branche) ; à relancer par l'orchestrateur (contrôles `code` du détail Compression et rag-alt réalignés sur `--inexact`).

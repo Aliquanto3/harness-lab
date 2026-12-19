@@ -27,6 +27,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from harness_lab import extras
 from harness_lab.compression import env as compression_env
 from harness_lab.compression.env import apply_offline_env
 from harness_lab.compression.port import Compressed
@@ -39,7 +40,7 @@ HEADROOM_VERSION = "0.38.0"
 # `gpt-4o` read `o200k_base`, missing from the target PC's cache (2026-09-27), so tiktoken tried
 # to download it (AD-15). Lot F.
 COUNTING_MODEL = "gpt-4"
-INSTALL_COMMAND = "uv sync --extra compression"  # B5b: shown to the installer only
+INSTALL_COMMAND = extras.install_command("compression")  # B5b: shown to the installer only
 # A short JSON array: the warm-up call pays the lazy imports once, at load time.
 _WARM_UP = '[{"id": 1, "etat": "ok"}, {"id": 2, "etat": "ok"}, {"id": 3, "etat": "erreur"}]'
 # Indirections, so a test can pretend Headroom is absent without patching `importlib` itself.
