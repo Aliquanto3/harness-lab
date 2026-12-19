@@ -493,3 +493,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:48 · B5b · second-avis · 1 high (commandes nues sans « gardez vos autres extras », Headroom retiré si copiée), 1 medium (commande affichée ≠ commande exécutée --inexact), 5 low · 011e7273
 - 2026-12-20 00:48 · B5b · review · lancé (Opus) · 011e7273
 - 2026-12-20 00:48 · R1 · dev · lancé : réparer rag_lab_decision et rag_lab_mcp (régression sur main, cause à trouver) · e4874b1e
+- 2026-12-20 00:54 · B5b · review · passe 1 : 2 Important corrigés (source unique extras.py, commande affichée = commande exécutée avec --inexact, consigne pour l'installateur), 3 low corrigés, 2 rejetés/reportés ; PR #226 · 38c4bcae
+- 2026-12-20 00:54 · B5b · review · passe 2 lancée (Opus ; + --inexact dans docs/installation.md) · 38c4bcae
