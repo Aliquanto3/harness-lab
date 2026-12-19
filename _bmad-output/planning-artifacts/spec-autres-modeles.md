@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-autres-modeles
-status: 'cadrage — D1 à D8 tranchées par Anaël le 2026-12-19 (recommandations retenues) ; D9 en attente'
+status: 'cadrage terminé — D1 à D9 tranchées par Anaël le 2026-12-19 (recommandations retenues)'
 created: '2026-12-19'
 sources:
   - demande d'Anaël du 2026-12-19 (page Modèles en deux onglets)
@@ -238,3 +238,5 @@ Aujourd'hui, une seule compression, par règles, qui ne touche pas la prose.
 - B. Seulement les deux variantes sans nouveau modèle, plus « Comparer ». *Conséquence* : pas de téléchargement, la catégorie Compression de l'onglet reste sans modèle téléchargeable.
 - C. Reporter.
 - **Recommandation : A, en lot à part après le lot 1,** avec le banc AM-12a lancé tout de suite, puisqu'il ne touche aucun fichier livré. Si le banc écarte LLMLingua-2 (trop lourd ou mauvais en français), on retombe sur B sans rien perdre.
+
+**Réponse d'Anaël (2026-12-19)** : D9 A. Lot compression complet, après le lot 1 ; banc AM-12a à lancer tout de suite.
