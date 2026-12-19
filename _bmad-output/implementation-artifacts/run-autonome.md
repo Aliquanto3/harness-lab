@@ -414,3 +414,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 22:35 · D1 · E2E · model_switch : cause non liée à D1 (charge du poste) ; 6 passages verts sur D1 (0,2 à 1,9 s), main 1,8 à 2,4 s ; seuil de 3 s fragile sous charge · 6f3dd0ee
 - 2026-12-19 22:45 · D1 · CI · verte (8/8) · 6f3dd0ee
 - 2026-12-19 22:45 · D1 · fusion · PR #219 MERGED ; reste le sélecteur de langue de site-nav.js (aria-disabled + raison), à faire après B2 · 83d94387
+- 2026-12-19 22:45 · D2 · dev · lancé (V2b, chemin critique) · 83d94387
