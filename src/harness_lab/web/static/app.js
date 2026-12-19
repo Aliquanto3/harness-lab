@@ -1308,6 +1308,13 @@ function renderBricks() {
     if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
 
     const options = brick.options?.length ? brickOptions(brick, offReason) : null;
+    if (brick.workshop_link) {
+      // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
+      const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
+      link.href = brick.workshop_link.href;
+      link.dataset.focusKey = "workshop";
+      card.appendChild(link);
+    }
     if (brick.id === "mcp") {
       // CAP-4 (panneau allégé): the Atelier MCP link joins the servers summary row instead
       // of a line of its own; a sibling of `<details>`, never inside its `<summary>`, so a
@@ -3360,6 +3367,19 @@ function renderScenarioInfo(scenario) {
     el("p", "scenario-info-title", scenario.title_text),
     el("p", "scenario-info-text", scenario.description_text)
   );
+  // Lot A (A4): « Pour aller plus loin », the workshop pages linked by `further_links`.
+  if (scenario.further_links?.length) {
+    const more = el("p", "scenario-further");
+    more.id = "scenario-further";
+    more.append(`${t("main.scenario.a4_further_label")} `);
+    scenario.further_links.forEach((link, i) => {
+      if (i) more.append(" · ");
+      const anchor = el("a", "scenario-further-link", link.label_text);
+      anchor.href = link.href;
+      more.append(anchor);
+    });
+    popover.append(more);
+  }
   if (scenario.id === "harness_map") {
     // V1.4-2: the map opens from the last scenario's instructions, as from the bricks panel.
     const open = el("button", "harness-map-open", t("main.harness_map.open"));

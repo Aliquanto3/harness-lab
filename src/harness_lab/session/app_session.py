@@ -1728,6 +1728,11 @@ class AppSession:
                     ),
                     "limits_text": self._limits_fr() if brick.id == "tools" else None,
                     "outbound_text": self._outbound_fr(brick.id, content),
+                    "workshop_link": (
+                        content.workshop_link.model_dump()
+                        if content and content.workshop_link
+                        else None
+                    ),
                 }
             )
             if brick.id == "reasoning":

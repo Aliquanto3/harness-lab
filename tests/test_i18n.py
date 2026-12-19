@@ -342,6 +342,10 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
         fr, tr = load_brick_content(brick_id, "fr"), load_brick_content(brick_id, lang)
         assert _shape(tr.explanation_text) == _shape(fr.explanation_text)
         assert (tr.outbound_text is None) == (fr.outbound_text is None)
+        # Lot A (A4): the label is translated, the address is the same route.
+        assert (tr.workshop_link and tr.workshop_link.href) == (
+            fr.workshop_link and fr.workshop_link.href
+        )
     elif rel == "scenarios.yaml":
         fr = load_scenarios(_known_ids(), "fr")
         tr = load_scenarios(_known_ids(), lang)
@@ -349,11 +353,14 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             (m.duration_min, m.scenarios) for m in fr.program
         ]
         assert tr.transverse == fr.transverse and tr.scenarios.keys() == fr.scenarios.keys()
-        texts = {"title_text", "description_text", "todo_text", "prompts"}
+        texts = {"title_text", "description_text", "todo_text", "prompts", "further_links"}
         for scenario_id, french_scenario in fr.scenarios.items():
             scenario = tr.scenarios[scenario_id]
             assert scenario.model_dump(exclude=texts) == french_scenario.model_dump(exclude=texts)
             assert len(scenario.prompts) == len(french_scenario.prompts), scenario_id
+            assert [k.href for k in scenario.further_links] == [
+                k.href for k in french_scenario.further_links
+            ], scenario_id
             pairs = [
                 (french_scenario.description_text, scenario.description_text),
                 *zip(french_scenario.prompts, scenario.prompts, strict=True),
