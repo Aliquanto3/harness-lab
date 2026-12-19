@@ -1,201 +1,249 @@
-# Run autonome budget mémoire et fournisseurs cloud (2026-12-18)
+# Run autonome des lots A à H : après l'audit externe du 2026-12-19
 
-Specs : `spec-budget-memoire-adapte-au-poste.md` (stories B1 à B4) et
-`spec-fournisseurs-cloud-catalogue.md` (stories C1 à C6), plus le correctif D1 du scénario E2E
-`diagnostic`. Enchaînement par story : dev-story → second-avis → reviewer → PR → CI verte →
-fusion. Fichier d'état sur la branche `chore/etat-run-2026-12-18` (worktree
-`../harness-lab-etat`), jamais dans les PR de story.
+Spec : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/` (`SPEC.md`, `stories.yaml` : 48 stories, A1 à
+H7), d'après `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-19-audit-externe.md`. Enchaînement par
+story : dev-story → second-avis → reviewer → PR → CI verte → fusion, avec le modèle conseillé dans `stories.yaml`
+(Opus pour C3, E1, G8, H1, H7). Fichier d'état et `sprint-status.yaml` sur une branche `chore/etat-run-…` à part
+(worktree dédié), jamais dans les PR de story. Run précédent archivé dans `run-autonome-budget-cloud-2026-12-18.md`.
+
+**État : run lancé le 2026-12-19 à 17:37 (V1a et essai de G8).** Base prévue : `main` 7d9ed253
+(v2.3.1).
 
 ## Périmètre
 
 | Périmètre | Epics | Note |
 |-----------|-------|------|
-| Dans le run | Correctif D1, budget mémoire B1 à B4, fournisseurs cloud C1 à C6 | Base `main` 02edf7cc (v2.2.0) |
-| Hors run | Déploiement sur serveur web | Entrée de `deferred-work.md` du 2026-12-18, à cadrer |
+| Dans le run | Stories A1 à A5, B1 à B6, C1 à C6, D1 à D4, E1 à E6, F1 à F7, G1 à G8, H1 à H7 (sauf H6) | Lots A à H, 48 stories ; base `main` 7d9ed253 (v2.3.1) |
+| Hors run | H6 | Dictée vocale non ouverte (décision 5). Lot I (serveur partagé) reporté après A à H (`deferred-work.md`, PRD § 7.2). |
 
 Au plus 3 stories en développement à la fois
 
-## Sprint 1 — Budget mémoire et fournisseurs cloud
+Les sous-vagues découpent les vagues V1 à V4 du SPEC par fichiers touchés : deux stories d'une même sous-vague ne
+modifient aucun fichier partagé en commun (règles plus bas). La colonne « Après » donne les dépendances directes,
+de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précédente y figurent aussi.
+
+## Sprint 1 — Savoir quoi faire et des textes justes (V1 : lots A et B)
 
 | Vague | Stories en parallèle | Après |
 |-------|----------------------|-------|
-| V0 | D1 · B1 · C1 ★ · D2 | — |
-| V1 | B2 · C2 · C4 | B2 ← B1 ; C2 ← C1 ; C4 ← D1 |
-| V2 | B3 ★ · C3 | B3 ← B2 ; C3 ← C2 |
-| V3 | B4 · C6 | B4 ← B3, C4 ; C6 ← C2 |
-| V4 | C5 ★ | C5 ← C3, C4, B4 |
+| V1a | A1 ★ (mixte) · A3 · A5 | — |
+| V1b | B3 | B3 ← A3 |
+| V1c | B4 | B4 ← A5, B3 |
+| V1d | A2 · B1 · B5 | A2 ← A1, B4 ; B1 ← A1, B4 ; B5 ← B4 |
+| V1e | A4 | A4 ← A2, B1 |
+| V1f | B2 ★ | B2 ← B5, A4 |
+| V1g | B6 | B6 ← B2 |
 
-| Story | Objet | Fichiers principaux |
-|-------|-------|---------------------|
-| D2 | Barre commune trop large à 1280 px en projection (E2E `gemini_shape`), découvert par D1 | CSS/JS de la barre commune |
-| D1 | E2E `diagnostic` : « Test réussi » absent sur le faux modèle cloud (échoue sur `main` depuis 440b4592) | `tools/e2e/run_e2e.py`, faux fournisseur |
-| B1 | T1 plafond proportionnel (25 % de la RAM totale, 4 096 Mo minimum) | `config.py`, textes, `tests/test_memory_budget.py` |
-| B2 | T2 détection GPU et ligne `mémoire` du diagnostic | `models/gpu.py`, `session/diagnostic.py`, `config.py` (`MemoryBudget.gpus`) |
-| B3 | T3 + T4 répartition RAM / VRAM et contrôle du budget (à risque : fiche relue avant le code) | `models/servers.py`, `models/load_registry.py`, textes |
-| B4 | T5 fiche modèle « dont X en mémoire vidéo », E2E | page Modèles, `tools/e2e/` |
-| C1 | T1 + T2 `CloudProvider`, héritage, clé par fournisseur, OpenRouter, `allowed_hosts` (à risque : fiche relue avant le code) | `config.py`, `harness-lab.toml` |
-| C2 | T3 lecture des listes, cache, événement | `models/cloud_catalog.py` |
-| C3 | T4 + T5 + T6 du catalogue au `CloudModel`, prix inconnu, empreinte | `config.py`, `greenops.py`, session |
-| C4 | F12 densité de la page Modèles (vue compacte, bascule, groupes repliables) | `diagnostic.html` et son script, E2E |
-| C5 | T7 cartes fournisseurs, menu, « Actualiser », textes en/de, E2E (transverse, revue Opus) | `diagnostic.html`, routes web, E2E |
-| C6 | T9 flux « liste des modèles » sur la page Sécurité | page Sécurité |
+- A1 : Consigne visible au changement de scénario
+- A2 : Accueil du Harnais intégré à la page
+- A3 : Accueil de la page Modèles
+- A4 : Ponts entre le programme et les ateliers
+- A5 : Chemin conseillé dans l'atelier RAG
+- B1 : Plus de notes internes dans les textes visibles
+- B2 : Emplacements justes et un seul nom par objet
+- B3 : Limites de sécurité justes
+- B4 : Justesse technique des textes
+- B5 : Dépense et installation en mots simples
+- B6 : Documentation et captures de référence à jour
+
+| Story | Fichiers principaux (partagés en gras) | Note |
+|-------|----------------------------------------|------|
+| A1 | **scenarios.yaml** (champ `todo_text`) et surcouches, **app.js** (bulle `scenario-info`, 3235-3300), app.css | Contrat des champs de consigne ci-dessous. E2E à 1280 × 720 et 1440 × 900, fr et de. |
+| A2 | **app.js** (texte vide 1169, carte d'accueil, flèches), **ui.yaml** `main` (321), index.html, app.css | Lien vers le préliminaire F7 ajouté par F7, pas ici. |
+| A3 | `diagnostic.html` (script de page en ligne 293 : il n'y a pas de `diagnostic.js`), harness-lab.toml, config.py | Le modèle « pour débuter » vient de la configuration. |
+| A4 | **scenarios.yaml** (champ de liens), **app.js** (fin de consigne), bricks/rag.yaml, llm.html, rag.html, mcp.html, security.html | Test : chaque lien vise une route existante. |
+| A5 | rag.html, rag.js, rag_lab.yaml et surcouches | Réaligner les E2E `rag_lab*`. |
+| B1 | **messages.yaml** (`session`, `tools`, `context`), **scenarios.yaml** (371, 432, 528, 583), rag_attack, rag_erasure, rag_sheets, bricks/guardrails | Nouveau test des textes visibles ; avant E3. |
+| B2 | **scenarios.yaml** (598), **messages.yaml** (208, 219, 2012), **ui.yaml** `security` (2163), index.html et `meta` des six pages | Lexique arrêté, repris par E3, E4, E5 (règles). |
+| B3 | **messages.yaml** `security` (2330-2350), **ui.yaml** `security` (2146, 2206), rag_attack.yaml, config.py, docs/securite.md | Réglage des outils MCP non nommés écrit (décision 10). |
+| B4 | rag_lab, bricks/rag, rag_sheets, mcp_lab, llm_lab, glossary ; surcouches allemandes de **ui.yaml** (`main`, `security`) et **messages.yaml** (`session`) | Faits RAPTOR, GraphRAG, Cursor relus à la source. |
+| B5 | **ui.yaml** `common` (123, 155), `diagnostic` (1833), `security` | Commandes `uv sync` dans un détail « Pour l'installateur ». |
+| B6 | docs/guide.md, docs/modeles.md, docs/guide-testeur.md, tools/e2e/screenshots/ | Captures refaites une seconde fois en fin de run (règles). |
+
+## Sprint 2 — Gestes sûrs et lisible en salle (V2 : lots D puis C)
+
+| Vague | Stories en parallèle | Après |
+|-------|----------------------|-------|
+| V2a | D1 · C4 · D4 | D1 ← A4 ; C4 ← B2 ; D4 ← B2 |
+| V2b | D2 | D2 ← D1 |
+| V2c | D3 | D3 ← C4, D2, D4 |
+| V2d | C1 (mixte) | C1 ← D3 |
+| V2e | C2 | C2 ← C1 |
+| V2f | C3 ★ (mixte) | C3 ← C2 |
+| V2g | C5 | C5 ← C3 |
+| V2h | C6 | C6 ← C5 |
+
+- C1 : En-tête compact de la Vue humain
+- C2 : Barre du bas sans troncature
+- C3 : Mode projection sur les six pages et volets en scène
+- C4 : Couleurs d'état, contrastes et boutons désactivés
+- C5 : Finitions et composants communs
+- C6 : Pictogrammes au trait à la place des émojis porteurs de sens
+- D1 : Raison des options grisées écrite en clair
+- D2 : Effacements annulables et choix sûrs par défaut
+- D3 : Accessibilité au clavier et au lecteur d'écran
+- D4 : Un nom par journal et un compteur juste
+
+| Story | Fichiers principaux (partagés en gras) | Note |
+|-------|----------------------------------------|------|
+| D1 | **app.js** (1440 et inventaire), site-nav.js (79-84), rag.js, llm.js | Transverse : inventaire des `disabled` avec `title` dans le rapport. |
+| D2 | **app.js** (7365, 7377, carte de validation 5046-5054, avertissement cloud 2713-2726), état de séance (Python) | Contrat d'annulation côté séance annoncé dans le rapport. |
+| D3 | index.html, **app.js** (1824), security.js (60), lien d'évitement sur les six pages, **pages.css** | Points non vérifiés du § 4 de la consolidation rejoués. |
+| D4 | **ui.yaml** `common` (160), `security` (2195), mcp/security_log.py, security.js | Choix « compter ou l'écrire » dans le rapport. |
+| C1 | index.html, **app.js**, **pages.css** | Menu « ⋯ » au clavier ; mesure avant et après. |
+| C2 | index.html, **app.js**, **pages.css** | Suivi ouvert `deferred-work.md:970`. |
+| C3 | `panes.js` (`initProjection` y est déjà exporté, ligne 445 ; appelé par app.js:7331 et mcp.js:2601), **app.js**, mcp.js, site-nav.js, **tokens.css** (135), **pages.css** (2195), les six pages, tests/test_web_app.py:120 | Effort L, Opus. Maquette à 1280 × 720 validée avant le code. |
+| C4 | **tokens.css**, app.css (2268, 2445, 2651, 4586), diagnostic.html (37-38), tests/test_web_tokens.py, DESIGN.md | Jeton `ok-soft` posé dans `tokens.css` et le frontmatter de `DESIGN.md` ensemble ; écart à la charte générique noté. |
+| C5 | **pages.css** (649-658), security.html, diagnostic.html, llm.css, panes.js | Composants communs (bouton, onglets) repris par F3. |
+| C6 | SVG sous `static/`, site-nav.js, **app.js** (cartes), diagnostic.html, **pages.css** | Pictogrammes en `aria-hidden`, libellé toujours écrit. |
+
+## Sprint 3 — Programme, ateliers et état de l'art (V3 : lots E, F et G)
+
+| Vague | Stories en parallèle | Après |
+|-------|----------------------|-------|
+| V3a | E3 ★ (mixte) · G1 · F1 | E3 ← B1, B2, C6 ; G1 ← C3 ; F1 ← C3 |
+| V3b | F4 · G6 · G3 (mixte) | F4 ← C5 ; G3 ← C6 |
+| V3c | F2 · F6 | F6 ← C3 |
+| V3d | E2 · F3 · F7 | E2 ← B6, E3 ; F3 ← C5, F1 ; F7 ← E3, F4 |
+| V3e | G8 (mixte) | G8 ← G1 |
+| V3f | E1 (mixte) · G4 · E6 | E1 ← E2 ; G4 ← F3 ; E6 ← F7 |
+| V3g | F5 · G5 | F5 ← G8 ; G5 ← F7 |
+| V3h | E5 · G2 | E5 ← E1 ; G2 ← E1, G4 |
+| V3i | E4 | E4 ← E5 |
+| V3j | G7 | G7 ← E4, E6 |
+
+- E1 : Module Sécurité
+- E2 : Retouches de l'ordre du programme
+- E3 : Consignes en trois blocs
+- E4 : Glossaire relié et simple
+- E5 : Scénario « Expliquer simplement » et exemples familiers
+- E6 : Premier tour lisible
+- F1 : Introduction de l'atelier RAG en français
+- F2 : RAG / Évaluer ouvert sur la question
+- F3 : RAG / Attaquer en cartes-questions, Fiches sans codes internes
+- F4 : Atelier LLM plus simple
+- F5 : Atelier MCP sans mots coupés
+- F6 : RAG sans chemins locaux, chargement annoncé
+- F7 : Préliminaire facultatif « Qu'est-ce qu'un LLM ? »
+- G1 : MCP, version nommée et encadré daté
+- G2 : Sécurité, repères AI Act et OWASP, trio létal
+- G3 : Préréglages et prix à jour, alerte d'ancienneté
+- G4 : Fiches d'état de l'art
+- G5 : Démonstration des sorties structurées
+- G6 : Traces OpenTelemetry de la conversation principale
+- G7 : Placement d'un skill chargé présenté comme un choix
+- G8 : MCP sans état sur le serveur local du glossaire
+
+| Story | Fichiers principaux (partagés en gras) | Note |
+|-------|----------------------------------------|------|
+| E3 | **scenarios.yaml** et surcouches, **app.js** (bulle `scenario-info`), lecture des scénarios (Python) | Après A1, B1, B2 (lexique). Trois consignes témoins relues avant les autres. |
+| E2 | **scenarios.yaml** (70-140, 514-536, commentaire 15), docs/guide.md (94-100, durées), README, tools/demo/compose.py | Tests du programme. Le préliminaire est F7. |
+| E1 | **scenarios.yaml**, document piégé du corpus, hooks H1 et H5, brique Garde-fous, security.html, security.js, **ui.yaml** `security`, docs/guide.md | Effort L, Opus. Rejouable avec le faux moteur. Définit le trio létal (règles). |
+| E5 | **scenarios.yaml** et surcouches, `content/skills/explain_like_ten/` | Pas de palier « Français simple ». |
+| E4 | glossary.yaml et surcouches, `content/bricks/`, **scenarios.yaml** (liens `[[g:terme]]`) | Après E3, sinon ses liens sont perdus dans la réécriture des consignes. |
+| E6 | **app.js** (Contexte LLM), **ui.yaml** `main` (libellé « Hors brique ») | Vérifier en local et avec le faux fournisseur cloud. |
+| F1 | rag.html, rag_lab.yaml et surcouches | |
+| F2 | `rag-evaluate.js` (vue Évaluer), rag_evaluation.yaml | Moyennes permises dans cette vue seulement. |
+| F3 | rag.html (328-425), rag_sheets.yaml, rag_lab.yaml, rag-attack.js, rag-sheets.js | Composants communs de C5. |
+| F4 | llm.js (233-236), llm_lab.yaml (514), llm.html, llm.css | Vérifier d'abord si la section répond déjà plus bas. |
+| F5 | mcp.js, mcp.css, **ui.yaml** `mcp` (1766) | E2E en projection. |
+| F6 | rag.js et modules `rag-*.js`, code Python du RAG | Reproduire d'abord en direct ; sinon le dire et ne rien changer. |
+| F7 | llm_lab.yaml, llm.js, **app.js** (lien depuis la carte d'accueil de A2) | Réutilise le mode « essentiel » de F4. |
+| G1 | mcp/connection.py (119), mcp/lab.py (671), mcp_lab.yaml (20-25) et surcouches, mcp.js | Encadré limité aux « Faits MCP vérifiés » du SPEC, date de consultation. |
+| G2 | security.html, security.js, **ui.yaml** `security`, rag_sheets.yaml (120) | Dates de l'AI Act reprises de la consolidation ; OWASP relu à la source. |
+| G3 | harness-lab.toml (455-463, 556-562, 727-740), diagnostic.html (alerte), dépendance EcoLogits | Prix relus le jour de la story ; mise à jour d'EcoLogits sur accord d'Anaël. |
+| G4 | fiches (rag_sheets.yaml ou fiches de composant) | Faits datés et sourcés (A2A 1.0 à confirmer). |
+| G5 | models/engine.py (534), atelier LLM ou brique Outils | Lieu annoncé dans le rapport. |
+| G6 | trace/otel.py, boucle principale (Python) | Conventions GenAI d'OpenTelemetry relues, version citée. |
+| G7 | bricks/skills.yaml (15-21), docs/cache-de-prompt.md (31-34), assemblage du prompt (Python), **app.js** (option) | Source Anthropic « Tool use with prompt caching » relue. |
+| G8 | mcp/connection.py, mcp/lab.py, serveur local du glossaire (`content/mcp_local`), mcp.js, mcp_lab.yaml | Essai d'une heure d'abord (règles). |
+
+## Sprint 4 — Guide et outils du formateur (V4 : lot H)
+
+| Vague | Stories en parallèle | Après |
+|-------|----------------------|-------|
+| V4a | H1 ★ (mixte) | H1 ← C1, E3, G7 |
+| V4b | H2 · H7 (mixte) | H2 ← H1 ; H7 ← F6, H1 |
+| V4c | H4 (mixte) | H4 ← H2 |
+| V4d | H3 | H3 ← H4 |
+| V4e | H5 | H5 ← H7, H3 |
+
+- H1 : Parcours guidé scripté
+- H2 : Parcours éclair et progression sauvegardée
+- H3 : Quiz de fin de module et « Prédire avant de voir »
+- H4 : Mode formateur
+- H5 : Mémo de séance exporté
+- H7 : Réponses tirées des contenus du dépôt
+
+| Story | Fichiers principaux (partagés en gras) | Note |
+|-------|----------------------------------------|------|
+| H1 | **scenarios.yaml** (étapes), **app.js**, état de séance (`AppSession`), module du parcours guidé | Opus. Ne clique jamais à la place de l'apprenant, sauf « Faire cette étape », écrit au Journal. |
+| H2 | **app.js** (sélecteur), état de séance | Progression dans la séance, jamais dans un état global (lot I). |
+| H7 | recherche BM25 de l'atelier RAG (Python), module du parcours guidé, route web | Opus. Canal séparé : ni cache, ni journal du tour, ni compteurs ; jamais les documents piégés. Reste hors de `app.js` ; sinon passe après H2. |
+| H4 | **app.js**, état de séance | Notes d'animation = champ de E3. |
+| H3 | questions sous `content/` et surcouches, **app.js** | Aucune note conservée hors de la séance. |
+| H5 | **app.js**, état de séance, route d'export | Test : le mémo ne contient aucun texte de la conversation. |
 
 ## Règles et décisions
 
-- Fichiers partagés : `config.py` (B1, B2, C1, C3 dans des zones distinctes ; rebase avant revue), textes `content/` (clés par préfixe : `config.budget.*` et `models.load_registry.*` pour B, `models.cloud.*` / `models.providers.*` pour C), page Modèles (C4 puis B4 puis C5, jamais deux dans la même vague), `tools/e2e/run_e2e.py` (D1 puis C4 puis B4 puis C5).
-- CI = pytest sur Windows et Ubuntu en 4 groupes, pas d'E2E : E2E locaux par tranches de 4 à 6 scénarios, jamais deux à la fois, après la CI verte de la story.
-- Pas de suite complète en local pendant le run (CI de branche).
-- Arrêts prévus pour Anaël : recette sur carte graphique (B, T7 de la spec) et clé OpenRouter (C, vérification finale avec de vraies clés). Le reste avance pendant l'attente.
+- **Fichiers partagés** (SPEC) : `scenarios.yaml`, `app.js`, `pages.css` et `tokens.css` ne sont modifiés que par une
+  story à la fois. Pour `ui.yaml` et `messages.yaml` (surcouches en et de comprises), la règle s'applique par section
+  de premier niveau (`main`, `rag`, `mcp`, `diagnostic`, `security`, `common` ; `session`, `security`…) et seulement
+  aux lignes existantes : une story qui ajoute des textes neufs les range sous un préfixe de clés qui lui est propre.
+  Pages (`*.html` et leur script) : une story à la fois. Rebase avant revue dans tous les cas. Règle par section
+  retenue par Anaël le 2026-12-19 : appliquée au fichier entier, elle mettrait en série une vingtaine de stories de
+  plus.
+- **Chemin critique** : 24 stories en série, surtout par `app.js` et `scenarios.yaml` (A3 → B3 → B4 → A2 → A4 → D1 →
+  D2 → D3 → C1 → C2 → C3 → C5 → C6 → E3 → E2 → E1 → E5 → E4 → G7 → H1 → H2 → H4 → H3 → H5). Au rythme du run du
+  2026-12-18 (environ 40 min par story, du lancement à la fusion), compter au moins 16 h, hors attentes d'Anaël.
+- **Places libres** : priorité à la vague la plus ancienne. Une story d'une vague suivante prend une place libre
+  seulement si aucune story d'une vague précédente n'est prête, que ses dépendances (« Après ») sont fusionnées et
+  qu'aucune story en cours ne touche ses fichiers. Exemples : G6, F2 et l'essai de G8 sont libres de toute
+  dépendance de fichier.
+- **Contrats à fixer avant le code** (envoyés aux stories en cours dès qu'ils changent) :
+  - **Champs de consigne** (A1, E3, H1, H4) : A1 crée `todo_text`, une phrase d'action par scénario, dans
+    `scenarios.yaml` et ses surcouches. E3 garde ce champ pour la ligne « À faire » et ajoute les trois blocs en
+    champs séparés, plus un champ de notes d'animation lu par H4 ; H1 lit les étapes du bloc « À faire ». E3 fixe les
+    noms de ses champs dans son rapport et l'orchestrateur les transmet.
+  - **Lexique de B2** : copié à la fusion de B2 dans `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/lexique.md`,
+    transmis à E3, E4 et E5.
+  - **Trio létal** : E1 l'écrit une fois dans `content/`, avec ses sources (Willison 2025-06-16 ; Beurer-Kellner et
+    al. 2025-06-10) relues ; G2 réutilise cette définition pour sa carte, sans en écrire une seconde.
+  - **État de séance** : progression (H2), mode formateur (H4) et mémo (H5) dans `AppSession`, jamais dans un état
+    global (décision 9, lot I).
+- **Points de contrôle d'Anaël** (stories marquées `(mixte)`) ; ce qui peut se préparer tôt se prépare sur une place
+  libre, pour qu'Anaël réponde en une fois :
+  - **A1** : lignes « À faire » relues par Anaël après la fusion (décision du 2026-12-19) : la chaîne de
+    `scenarios.yaml` n'attend pas. Ses corrections sont reprises par E3, qui réécrit les consignes, ou par un
+    correctif court si elles arrivent après E3.
+  - **C1** : liste des actions qui passent dans le menu « ⋯ », montrée à Anaël avant le code (décision du
+    2026-12-19).
+  - **C3** : maquette à 1280 × 720 validée avant le code, préparable pendant V2a à V2e.
+  - **E1** : déroulé du module validé avant le code, préparable pendant V3a à V3d.
+  - **E3** : trois consignes témoins relues avant les autres (arrêt au milieu de la story).
+  - **G3** : accord pour la mise à jour d'EcoLogits (nouvelle version d'une dépendance).
+  - **G8** : rapport de l'essai d'une heure (la bibliothèque `mcp` 2.2.0 parle-t-elle le mode sans état ?), avant le
+    code ; l'essai se fait sur une place libre, dès V1.
+  - **H1** : déroulé du module 1 validé. **H4** : où s'affichent les notes quand l'écran est projeté. **H7** :
+    périmètre indexé. Ces trois questions peuvent partir ensemble avant V4.
+- **Faits externes** (B4, E1, G1 à G4, G6, G7) : relus à la source le jour de la story, date de consultation dans le
+  texte ou dans un commentaire de `content/` ; sinon, ne pas les écrire.
+- **Dépendances** : aucune nouvelle dépendance Python ou JS sans accord d'Anaël (G3 seulement est prévue).
+- **CI et E2E** : CI de branche = pytest sur Windows et Ubuntu en 4 groupes, sans E2E. E2E en local par tranches de
+  4 à 6 scénarios après la CI verte de la story, jamais deux à la fois ; RAM libre vérifiée avant de lancer des
+  agents en parallèle. Pas de suite complète en local pendant le run.
+- **Versions** : à la fusion de la dernière story d'un lot, version mineure suivante (2.4.0, 2.5.0…), tag annoté et
+  release GitHub avec notes, par une PR `chore/version-…` à part. Ordre probable : A, B, D, C, F, E, G, puis H.
+- **Fin de run** : captures de référence régénérées une seconde fois (les écrans changent avec C, E et H, après B6),
+  CI de `main` et passe E2E complète par tranches de 6, puis attente d'Anaël : rejouer le prompt d'audit
+  (`docs/audit-externe/prompt-audit.md`) sur la version livrée, et signaler l'écart `ok-soft` à la charte générique.
 
 ## Journal
 
-- 2026-12-18 20:16 · run · décision · run lancé, base main 02edf7cc, vagues V0 à V4 · 02edf7cc
-- 2026-12-18 20:17 · D1 · dev · lancé · 02edf7cc
-- 2026-12-18 20:17 · B1 · dev · lancé · 02edf7cc
-- 2026-12-18 20:17 · C1 · décision · relecture de la spec lancée (second-avis) avant le code · 02edf7cc
-- 2026-12-18 20:20 · C1 · décision · spec relue : 15 constats (3 high), règles ajoutées en « Fiche C1 » de la spec ; points C2 (error_text masqué) et C3 (appelants de cloud_model, selected_model {provider, model}, slug injectif, sampling non hérité du catalogue) gardés pour ces stories · c2793d30
-- 2026-12-18 20:20 · C1 · dev · lancé (Opus) · c2793d30
-- 2026-12-18 20:26 · D1 · dev · fini : déclencheur du faux fournisseur périmé depuis le renommage HarnessLab (tools/e2e/fake_openai.py), diagnostic 2× vert · 786fb4e3
-- 2026-12-18 20:26 · D1 · second-avis · lancé · 786fb4e3
-- 2026-12-18 20:26 · B1 · dev · fini : plafond 25 % RAM totale, budget_mb = 4096 du gabarit mis en commentaire · 5ad92dd0
-- 2026-12-18 20:26 · B1 · second-avis · lancé · 5ad92dd0
-- 2026-12-18 20:26 · D2 · décision · nouvelle story : barre commune 1312 px pour 1262 à 1280 px (gemini_shape), défaut masqué par D1 · 02edf7cc
-- 2026-12-18 20:26 · D2 · dev · lancé · 02edf7cc
-- 2026-12-18 20:26 · B2 · dev · lancé, empilée sur B1 · 5ad92dd0
-- 2026-12-18 20:26 · D1 · second-avis · 1 low (sonde en/de non reconnue) · 786fb4e3
-- 2026-12-18 20:26 · D1 · review · low corrigé (déclencheur fr/en/de), relu par l'orchestrateur (une ligne de faux serveur) · 14ce9a78
-- 2026-12-18 20:26 · D1 · PR · #186 ouverte · 14ce9a78
-- 2026-12-18 20:27 · B1 · second-avis · 1 medium (texte « budget_mb » quand RAM dispo nulle), 2 tests manquants, 1 low · 5ad92dd0
-- 2026-12-18 20:27 · B1 · review · lancé (Opus) · 5ad92dd0
-- 2026-12-18 20:32 · B1 · review · 1 medium et 2 tests corrigés, note de version ajoutée · 1d67a661
-- 2026-12-18 20:32 · B1 · PR · #187 ouverte · 1d67a661
-- 2026-12-18 20:34 · B2 · dev · fini, rebasée sur B1 revue (1d67a661), 142 tests ciblés verts · c62adb13
-- 2026-12-18 20:34 · B2 · second-avis · lancé · c62adb13
-- 2026-12-18 20:34 · D2 · dev · fini : écarts de la barre réduits sous 1400 px (pages.css), corrige aussi annex_language (allemand, déjà rouge sur main) · 3cb9eedf
-- 2026-12-18 20:34 · D2 · second-avis · lancé · 3cb9eedf
-- 2026-12-18 20:34 · B3 · décision · relecture de la spec lancée (second-avis) avant le code · c62adb13
-- 2026-12-18 20:35 · D2 · second-avis · 1 medium (projection allemande non mesurée), 3 low · 3cb9eedf
-- 2026-12-18 20:35 · D2 · review · lancé (Sonnet, story mécanique) · 3cb9eedf
-- 2026-12-18 20:35 · D1 · CI · verte (8/8) · 14ce9a78
-- 2026-12-18 20:35 · D1 · fusion · #186 fusionnée (squash) · 14b2e321
-- 2026-12-18 20:35 · C4 · dev · lancé · 14b2e321
-- 2026-12-18 20:36 · C4 · dev · lancé (base 14b2e321) · 14b2e321
-- 2026-12-18 20:36 · B2 · second-avis · 3 low, rien de medium · c62adb13
-- 2026-12-18 20:36 · B2 · review · lancé (Opus) · c62adb13
-- 2026-12-18 20:36 · B3 · décision · spec relue : 12 constats (5 high) ; un modèle servi résident n'est jamais refusé (AD-8), F4 est le vrai sujet ; fiche B3 écrite (VRAM relue à chaque chargement, carte la plus libre, sinon tout en RAM), lancement après la revue B2 (gpu.py commun) · c62adb13
-- 2026-12-18 20:40 · C1 · dev · fini, rebasée sur main ; 7 modèles effectifs figés en fixture, 4 fichiers de tests réalignés · 0825e991
-- 2026-12-18 20:40 · C1 · second-avis · lancé · 0825e991
-- 2026-12-18 20:40 · C2 · dev · lancé, empilée sur C1 · 0825e991
-- 2026-12-18 20:41 · B1 · CI · verte (8/8) · 1d67a661
-- 2026-12-18 20:41 · B1 · fusion · #187 fusionnée (squash) · bb81d2e1
-- 2026-12-18 20:45 · C1 · second-avis · 5 low, rien de medium (fuite de clé, ordre, verrou, AD-15 vérifiés) · 0825e991
-- 2026-12-18 20:45 · C1 · review · lancé (Opus), après rebase sur main bb81d2e1 · 0825e991
-- 2026-12-18 20:49 · C4 · dev · premier jet : vue compacte et bascule OK, mais CA9 non tenu (1 carte visible sur 14 à 1 600 × 900) · af974946
-- 2026-12-18 20:49 · C4 · décision · en vue compacte, « Contrôles » replié même avec avertissement (compte dans le résumé), chemin GGUF dans un bloc repliable, filtres sur une ligne ; vue détaillée inchangée ; reprise du dev · af974946
-- 2026-12-18 20:52 · B2 · review · 3 low corrigés (UTF-8, délai NVML, appel unique testé) ; écart CA1 acté : la ligne mémoire gagne « Aucune carte graphique vue. » (CA5/T5) · 65591c74
-- 2026-12-18 20:52 · B2 · PR · #188 ouverte, rebasée sur main après fusion de B1 · bc429fe6
-- 2026-12-18 20:52 · B3 · dev · lancé (Opus), empilée sur B2, fiche B3 · f8828313
-- 2026-12-18 20:52 · C2 · dev · fini, 416 tests ciblés verts · e19b6859
-- 2026-12-18 20:52 · C2 · second-avis · lancé · e19b6859
-- 2026-12-18 20:52 · run · décision · test_memory_budget.py::test_run_probe_kills_the_child_when_stopped instable sous charge (agents en parallèle), vert seul et sur main : à surveiller en CI · bc429fe6
-- 2026-12-18 20:54 · C2 · second-avis · 2 medium (modèles inactifs/dépréciés et non-chat OpenAI non filtrés), 5 low ; revue après la revue C1 (rebase de la pile) · e19b6859
-- 2026-12-18 20:56 · D2 · review · 1 medium corrigé (allemand en projection : −116 px → +41 px), 2 low corrigés, contrôle E2E ajouté (content_language) · e81ba351
-- 2026-12-18 20:56 · D2 · PR · #189 ouverte, rebasée sur main · dd093144
-- 2026-12-18 20:59 · B2 · CI · verte (8/8) · bc429fe6
-- 2026-12-18 20:59 · B2 · fusion · #188 fusionnée (squash) · 6d31f542
-- 2026-12-18 20:59 · C1 · review · aucun Important, 2 low corrigés (api_keys.json illisible jamais réécrit, catalog_path sans .. ni %) · accd7519
-- 2026-12-18 20:59 · C1 · PR · #190 ouverte · accd7519
-- 2026-12-18 20:59 · C2 · review · lancé (Opus), C2 rebasée sur C1 revue · ef658bf9
-- 2026-12-18 20:59 · C4 · dev · fini : CA9 tenu, 14 cartes sur 14 visibles à 1 600 × 900 ; rebasée sur main · 546a8fac
-- 2026-12-18 20:59 · C4 · second-avis · lancé · 546a8fac
-- 2026-12-18 21:02 · C4 · second-avis · 3 medium (save_setting non atomique, libellé de bascule contradictoire au lecteur d'écran, échec bloquant non testé en E2E), 7 low · 546a8fac
-- 2026-12-18 21:02 · C4 · review · lancé (Opus), rebase sur main 6d31f542 d'abord · 546a8fac
-- 2026-12-18 21:05 · D2 · CI · rouge : 2 jobs Ubuntu en échec au checkout (réseau GitHub), relancés · dd093144
-- 2026-12-18 21:05 · C2 · review · 3 Important corrigés (modèles retirés, non-Responses chez OpenAI, exception inattendue), 3 low · 55761892
-- 2026-12-18 21:05 · C2 · PR · #191 ouverte, empilée sur #190 · 55761892
-- 2026-12-18 21:05 · C3 · dev · lancé (Opus), empilée sur C2 · 55761892
-- 2026-12-18 21:06 · B3 · dev · fini, rebasée sur main (B2 fusionnée) ; 6 167 tests ciblés verts · b71b00d9
-- 2026-12-18 21:06 · B3 · second-avis · lancé · b71b00d9
-- 2026-12-18 21:10 · D2 · CI · verte (8/8) après relance · dd093144
-- 2026-12-18 21:10 · D2 · fusion · #189 fusionnée (squash) · cab775a5
-- 2026-12-18 21:10 · C1 · CI · rouge : 1 job Ubuntu, téléchargement de llama-cpp-python refusé (réseau GitHub) ; PR en conflit après B2 · accd7519
-- 2026-12-18 21:10 · C1 · décision · rebasée sur main (conflit d'import résolu), 5 873 tests ciblés verts, CI relancée · dccd70a0
-- 2026-12-18 21:10 · B3 · second-avis · 6 low, aucun medium ; F4 prouvé sur switch_model, aucun relâchement hors F4 · b71b00d9
-- 2026-12-18 21:10 · B3 · review · lancé (Opus) · b71b00d9
-- 2026-12-18 21:17 · C4 · review · 3 medium corrigés (settings.json sous verrou et atomique, bascule sans aria-pressed, échec bloquant testé), 5 low corrigés, contrastes ≥ 5,68:1 · 14df2523
-- 2026-12-18 21:17 · C4 · PR · #192 ouverte · 14df2523
-- 2026-12-18 21:17 · C6 · dev · lancé, empilée sur C2 · 55761892
-- 2026-12-18 21:18 · B3 · review · 5 low corrigés (marge pesée en F4, lecture de carte après les refus rapides, pending vidé, un seul fil de détection), 1 rejeté (fiche précisée) · d81508d3
-- 2026-12-18 21:18 · B3 · PR · #193 ouverte · d81508d3
-- 2026-12-18 21:18 · B4 · décision · lancement après la fusion de C4 (#192, même page) · d81508d3
-- 2026-12-18 21:19 · C1 · CI · rouge : 1 job Windows, checkout en 503 (GitHub) ; 7/8 verts, job relancé · dccd70a0
-- 2026-12-18 21:20 · C6 · dev · fini : ligne « Où vont mes données » ajoutée aux contrôles actifs (pas de section existante), E2E security_page 45/45 · 720ccf59
-- 2026-12-18 21:20 · C6 · second-avis · lancé · 720ccf59
-- 2026-12-18 21:22 · C6 · second-avis · 1 medium (flux décrit mais pas encore branché avant C5), 4 low · 720ccf59
-- 2026-12-18 21:22 · C6 · décision · texte gardé au présent ; C6 fusionnée seulement avec ou après C5 · 720ccf59
-- 2026-12-18 21:22 · C6 · review · lancé (Sonnet, story courte) · 720ccf59
-- 2026-12-18 21:24 · C6 · review · 4 low corrigés, 1 rejeté (décision : fusion avec ou après C5) ; PR après C5 · df6f3e0a
-- 2026-12-18 21:26 · C3 · dev · fini, 6 797 tests ciblés verts ; reste à C5 : menu, préselection, saisie de la clé fournisseur · 2c530056
-- 2026-12-18 21:26 · C3 · second-avis · lancé · 2c530056
-- 2026-12-18 21:27 · C1 · CI · verte (8/8) après relance · dccd70a0
-- 2026-12-18 21:27 · C1 · fusion · #190 fusionnée (squash), #191 reciblée sur main avant · 7fa5c750
-- 2026-12-18 21:27 · C2 · décision · rebasée sur main (sans les commits de C1), 186 tests ciblés verts, CI lancée · 661f7fba
-- 2026-12-18 21:29 · C4 · CI · verte (8/8) · 14df2523
-- 2026-12-18 21:29 · C4 · fusion · #192 fusionnée (squash) · d56a6d13
-- 2026-12-18 21:29 · C3 · second-avis · 3 medium (modèle désactivé rechoisissable par le catalogue, « offre gratuite » dans l'Atelier LLM pour un prix inconnu, écriture des réglages hors verrou), 3 low · 2c530056
-- 2026-12-18 21:29 · C3 · review · lancé (Opus), pile rebasée sur C2 et main d'abord · 2c530056
-- 2026-12-18 21:30 · B3 · CI · verte (8/8) · d81508d3
-- 2026-12-18 21:30 · B3 · fusion · #193 fusionnée (squash) · a4251b06
-- 2026-12-18 21:30 · B4 · dev · lancé (base main a4251b06) · a4251b06
-- 2026-12-18 21:35 · C2 · CI · verte (8/8) · 661f7fba
-- 2026-12-18 21:35 · C2 · fusion · #191 fusionnée (squash) · e09d462e
-- 2026-12-18 21:35 · C6 · décision · rebasée sur main (captures en conflit reprises de main), 12 tests verts ; PR avec ou après C5 · 6865445c
-- 2026-12-18 21:35 · B4 · dev · fini, E2E 159/159 (faux Ollama sur GPU ajouté à la pile) · aed4a032
-- 2026-12-18 21:35 · B4 · second-avis · lancé · aed4a032
-- 2026-12-18 21:38 · B4 · second-avis · 1 medium à vérifier (15 cartes à 1600×900), 4 low · aed4a032
-- 2026-12-18 21:38 · B4 · review · lancée (Opus) · aed4a032
-- 2026-12-18 21:38 · C3 · review · passe 1 : 3 medium corrigés (modèle désactivé, prix inconnu, dernier choix sous verrou), rebasée sur main · e053e6d1
-- 2026-12-18 21:39 · C3 · décision · tests ciblés après rebase : 6208 passés ; PR #194 ouverte · 21738735
-- 2026-12-18 21:41 · B4 · review · passe 1 : aucun Important, 2 low corrigés (Config.gpu_off, test non chargé), CA9 15/15 · af233d1b
-- 2026-12-18 21:41 · B4 · décision · PR #195 ouverte · af233d1b
-- 2026-12-18 21:44 · C5 · décision · spec relue avant le code : 15 ambiguïtés tranchées par l'orchestrateur, découpage C5a back / C5b front (C5b après les contrats JSON de C5a) · 6e801773
-- 2026-12-18 21:44 · C5a · dev · lancé (Opus, base C3) · 6e801773
-- 2026-12-18 21:51 · C3 · CI · verte (8/8) · 21738735
-- 2026-12-18 21:51 · C3 · fusion · #194 fusionnée (squash) · 60b29a98
-- 2026-12-18 21:51 · B4 · CI · verte (8/8) · af233d1b
-- 2026-12-18 21:51 · B4 · fusion · #195 fusionnée (squash), main vérifié (317 tests ciblés) · 18825305
-- 2026-12-18 21:51 · B · attente humaine · recette sur carte graphique (T7) possible sur main 18825305, notifiée à Anaël ; le run continue sur C5 · 18825305
-- 2026-12-18 21:55 · C5a · dev · fini, 6070 tests ciblés, contrats JSON figés ; rebasée sur main · 1baa664f
-- 2026-12-18 21:55 · C5a · second-avis · lancé · 1baa664f
-- 2026-12-18 21:55 · C5b · dev · lancé (empilée sur C5a) · 1baa664f
-- 2026-12-18 21:55 · C6 · décision · rebasée sur main · e9f809c9
-- 2026-12-18 21:57 · C5a · second-avis · aucune fuite de clé ; 5 low (course actualisation/clé, 404 avant 409, sources de config, perf, test d'ordre) · 1baa664f
-- 2026-12-18 21:57 · C5a · review · lancée (Opus) · 1baa664f
-- 2026-12-18 22:01 · C5a · review · passe 1 : 1 medium corrigé (course lecture de liste / nouvelle clé), 3 low corrigés, contrats inchangés · f239d9ae
-- 2026-12-18 22:01 · C5a · décision · PR #196 ouverte ; revue passe 2 lancée sur le correctif · f239d9ae
-- 2026-12-18 22:18 · C5a · review · passe 2 : rien d'Important, 1 low corrigé (compteur après écriture de la clé), 1 reporté (clé par modèle) · 8125013a
-- 2026-12-18 22:18 · C5a · CI · verte (8/8) · 8125013a
-- 2026-12-18 22:18 · C5a · fusion · #196 fusionnée (squash), le front actuel reste fonctionnel · 99e33568
-- 2026-12-18 22:25 · C5b · dev · fini, E2E cloud_catalog diagnostic model_switch model_catalog 140/0, security content_language local_server 79/0 ; rebasée sur main · 36315a97
-- 2026-12-18 22:25 · C5b · second-avis · lancé · 36315a97
-- 2026-12-18 22:27 · C5b · second-avis · sécurité et échappement sans défaut ; 2 medium (CA9 non asserté dans cloud_catalog, tranches themes/markdown/context_window non rejouées), 3 low · 36315a97
-- 2026-12-18 22:27 · C5b · review · lancée (Opus) · 36315a97
-- 2026-12-18 22:32 · C5b · review · passe 1 : aucun Important, 3 low corrigés ; E2E cloud_catalog 45/0, diagnostic+model_catalog 79/0, themes+markdown+context_window 82/0 · 0526f028
-- 2026-12-18 22:32 · C5b · décision · PR #197 ouverte · 0526f028
-- 2026-12-18 22:49 · C5b · CI · verte (8/8) · 0526f028
-- 2026-12-18 22:49 · C5b · fusion · #197 fusionnée (squash) · d58cddb1
-- 2026-12-18 22:49 · C6 · décision · rebasée sur main après C5b ; 2 tests de guillemets en/de rouges (règle venue avec C5b), corrigés ; E2E security 22/0 ; PR #198 · adfc79d6
-- 2026-12-18 22:57 · C6 · CI · verte (8/8) · adfc79d6
-- 2026-12-18 22:57 · C6 · fusion · #198 fusionnée (squash) · c7d224d7
-- 2026-12-18 22:57 · run · décision · toutes les stories fusionnées ; vérification finale : CI de main + 86 scénarios E2E par tranches de 6 · c7d224d7
-- 2026-12-18 23:24 · run · CI · main verte (8/8) · c7d224d7
-- 2026-12-18 23:24 · run · décision · passe E2E complète : 86 scénarios, ~1 900 vérifications, 32 échecs dans 9 tranches ; tri régression / préexistant / instable contre la release 2.2.0, correctif D3 lancé · c7d224d7
-- 2026-12-18 23:24 · D3 · dev · lancé (Opus) · c7d224d7
-- 2026-12-19 00:02 · D3 · dev · fini : 3 régressions corrigées (résumé cloud_catalog_updated C2, 8 flux security_page C6, compteur à 1272 px C4) ; 13 rag_lab* = faux échecs de découpage (prérequis rag/rag_rerank) ; 5 préexistants · 1b55407d
-- 2026-12-19 00:02 · D3 · second-avis · 5 low (nom du fournisseur, raison en français, commentaire CSS) · 1b55407d
-- 2026-12-19 00:02 · D3 · review · lancée (Sonnet) · 1b55407d
-- 2026-12-19 00:05 · D3 · review · passe 1 (Sonnet) : nom du fournisseur dans le résumé, commentaire CSS ; raison en français reportée ; E2E 123/1 (préexistant) · d587d5ca
-- 2026-12-19 00:05 · D3 · décision · PR #199 ouverte · d587d5ca
-- 2026-12-19 00:24 · D3 · CI · verte (8/8, après relance d'un délai dépassé du test d'installeur sans rapport) · d587d5ca
-- 2026-12-19 00:24 · D3 · fusion · #199 fusionnée (squash) · 5a0a501e
-- 2026-12-19 00:24 · run · décision · run terminé : 13 PR fusionnées (#186 à #199 sauf #185) ; restent à Anaël la recette GPU (T7) et la vérification avec les vraies clés Mistral et OpenRouter · 5a0a501e
+- 2026-12-19 17:31 · run · décision · plan préparé au sprint planning : 48 stories, sous-vagues V1a à V4e, run pas encore lancé ; lignes du run du 2026-12-18 archivées dans sprint-status.yaml · 7d9ed253
+- 2026-12-19 17:35 · run · décision · arbitrages d'Anaël : règle des fichiers partagés par section pour ui.yaml et messages.yaml, A1 relue après fusion, point de contrôle de C1 = actions du menu « ⋯ » avant le code · 7d9ed253
+- 2026-12-19 17:37 · run · décision · run lancé depuis main 7d9ed253 ; worktrees hl2-a1, hl2-a3, hl2-a5 ; état sur chore/etat-run-2026-12-19 (worktree harness-lab-etat2) · 7d9ed253
+- 2026-12-19 17:37 · A1 · dev · lancé · 7d9ed253
+- 2026-12-19 17:37 · A3 · dev · lancé · 7d9ed253
+- 2026-12-19 17:37 · A5 · dev · lancé · 7d9ed253
+- 2026-12-19 17:37 · G8 · dev · essai d'une heure lancé (rapport seulement, aucun code dans le dépôt) · 7d9ed253
