@@ -421,3 +421,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 22:59 · B2 · décision · rebase sur 83d94387 sans conflit, tests ciblés 302 verts, poussée · eb4f8115
 - 2026-12-19 22:59 · B2 · review · passe 2 lancée (correctifs Important de la passe 1) ; E2E tranches 1 et 2 lancées · eb4f8115
 - 2026-12-19 22:59 · D2 · dev · relancé depuis le wip 3d7c615d · 3d7c615d
+- 2026-12-19 23:08 · B2 · E2E · rag, rag_rerank, rag_lab, rag_lab_views, rag_lab_evaluate : 185/185 ; ui_language, content_language, accueil_harnais, security_page, agent_eval, llm_screen : 177 réussies, 3 échecs antérieurs (ui_language de → C2 ; llm_screen ×2 → F4) · eb4f8115
+- 2026-12-19 23:08 · B2 · review · passe 2 : 0 Important, 1 low corrigé (max_calls en/de), 1 rejeté (test_i18n instable sous charge, vert en CI) · a2524b31
