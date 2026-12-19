@@ -58,7 +58,9 @@ function collectRun() {
   const question = questionOfRun(run);
   if (!question) return; // a free question has no expected passage and does not count in n
   const preset = presetOfRun(run);
-  ev.runs.set(`${question.id}/${preset}`, {
+  const key = `${question.id}/${preset}`;
+  ev.runs.delete(key); // a replayed run moves to the end: the Map order is the order of the runs
+  ev.runs.set(key, {
     run_id: run.runId,
     question_id: question.id,
     preset,
@@ -222,19 +224,81 @@ function drawPanel() {
   if (!panel) return box;
   const gen = panel.generator;
   box.append(el("p", "rag-note", gen ? t("panel.generator_text", { model: gen.label, family: gen.family_label }) : t("panel.no_generator_text")));
+  const rejected = [];
   const local = el("div", "rag-eval-local");
   local.append(el("h4", "rag-cost-title", t("panel.local_title_text")));
   if (!panel.local.some((o) => !o.reason)) local.append(el("p", "rag-note", t("panel.no_local_text")));
-  for (const o of panel.local) local.append(el("p", "rag-note", o.reason ? `${o.label} — ${t("panel.rejected_text", { reason: o.reason })}` : o.label));
+  for (const o of panel.local) {
+    if (o.reason) rejected.push(o);
+    else local.append(el("p", "rag-note", o.label));
+  }
   const cloud = el("div", "rag-eval-cloud");
   cloud.append(el("h4", "rag-cost-title", t("panel.cloud_title_text")));
   if (!panel.cloud.length) cloud.append(el("p", "rag-note", t("panel.no_cloud_text")));
   for (const o of panel.cloud) {
-    const said = o.reason ? t("panel.rejected_text", { reason: o.reason }) : o.has_key ? "" : t("panel.no_key_text");
+    if (o.reason) {
+      rejected.push(o);
+      continue;
+    }
+    const said = o.has_key ? "" : t("panel.no_key_text");
     cloud.append(el("p", "rag-note", said ? `${o.label} — ${said}` : o.label));
   }
   box.append(local, cloud);
+  if (rejected.length) {
+    // The set-aside judges are folded: the title says how many and why, the list is one click (or Enter) away.
+    const folded = el("details", "rag-details rag-eval-rejected");
+    folded.append(el("summary", "", t("panel.rejected_title_text", { n: rejected.length })));
+    for (const o of rejected) folded.append(el("p", "rag-note", `${o.label} — ${t("panel.rejected_text", { reason: o.reason })}`));
+    box.append(folded);
+  }
+  box.append(el("p", "rag-note", t("terms.gbnf_text")));
   return box;
+}
+
+// ----- the question and the bars (R-03): the top of the view -----
+
+// The question of the last run on the page, even a free one; else the last kept run; else the recorded set.
+const asked = () => {
+  const current = store.run?.question;
+  if (current) return { text: current, note: questionOfRun(store.run) ? "" : "summary.question_free_text" };
+  const last = [...ev.runs.values()].pop();
+  const question = last ? store.questions.find((q) => q.id === last.question_id) : null;
+  if (question) return { text: question.question_text, note: "" };
+  const row = ev.body.table.rows[0];
+  return row ? { text: row.question_text, note: "summary.question_recorded_text" } : null;
+};
+
+function drawBars() {
+  const { aggregates } = ev.body.table;
+  const list = el("ul", "rag-eval-bars");
+  for (const a of aggregates.filter((x) => x.who === "metric" || x.who === "reference")) {
+    const measure = a.measure === "recall_at_k" ? t("recall_text", { k: "k" }) : a.measure === "reciprocal_rank" ? t("mrr_text") : t(`criteria.${a.measure}.label_text`);
+    const who = a.who === "metric" ? "" : ` · ${t("aggregates.who.reference")}`;
+    const item = el("li", "rag-eval-bar");
+    item.dataset.measure = a.measure;
+    item.dataset.preset = a.preset;
+    const track = el("span", "rag-eval-bar-track");
+    const fill = el("span", "rag-eval-bar-fill");
+    const share = a.value === null || a.value === undefined ? 0 : Math.max(0, Math.min(1, a.value));
+    fill.style.width = `${Math.round(share * 100)}%`;
+    track.append(fill);
+    const value = a.value === null || a.value === undefined ? t("summary.no_value_text") : `${number(a.value)} (${t("aggregates.n_text", { n: a.n })})`;
+    item.append(el("span", "", `${a.preset} · ${measure}${who}`), track, el("span", "rag-eval-bar-value rag-num", value));
+    if (a.too_few) item.append(el("span", "rag-cmp-mark rag-eval-bar-few", t("aggregates.too_few_text")));
+    list.append(item);
+  }
+  return list;
+}
+
+function drawSummary() {
+  $("rag-eval-summary-title").textContent = t("summary.title_text");
+  $("rag-eval-question-label").textContent = t("summary.question_title_text");
+  const q = asked();
+  $("rag-eval-question").textContent = q ? `${quote(q.text)}${q.note ? ` (${t(q.note)})` : ""}` : t("summary.none_text");
+  $("rag-eval-summary-hint").textContent = t("summary.hint_text", { n: ev.body.table.n });
+  $("rag-eval-bars").replaceChildren(drawBars());
+  $("rag-eval-terms-title").textContent = t("terms.title_text");
+  $("rag-eval-terms").replaceChildren(...["recall_text", "mrr_text", "gbnf_text"].map((key) => el("li", "", t(`terms.${key}`))));
 }
 
 // ----- judging one run, one criterion, one judge -----
@@ -392,6 +456,7 @@ function draw() {
   if (!ev.body?.texts) return;
   const table = ev.body.table;
   $("rag-eval-banner").textContent = t("banner_text", { n: table.n, a: table.architectures.length, j: table.judges_n });
+  drawSummary();
   $("rag-eval-title").textContent = t("title_text");
   $("rag-eval-hint").textContent = t("hint_text");
   $("rag-eval-provenance").textContent = `${provenanceText()} · ${annotationText()}`;

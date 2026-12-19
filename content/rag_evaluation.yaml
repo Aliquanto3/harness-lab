@@ -80,6 +80,19 @@ texts:
       yes_text: La réponse refuse, comme il le faut sans passage utile.
       partly_text: La réponse hésite entre refuser et répondre.
       no_text: La réponse invente au lieu de refuser.
+  summary:
+    title_text: En un coup d'œil
+    question_title_text: Question posée
+    question_recorded_text: Question du jeu enregistré (aucune exécution de cette session pour l'instant)
+    question_free_text: 'question libre, hors du jeu : les barres portent sur les questions du jeu'
+    none_text: Aucune question à afficher.
+    hint_text: 'Une barre par architecture et par mesure, calculée sur les {n} questions du jeu ; la valeur est écrite à côté (1 = le mieux). Le détail est plus bas.'
+    no_value_text: sans objet
+  terms:
+    title_text: Trois mots à connaître
+    recall_text: 'rappel@k : la part des bons passages retrouvés parmi les k premiers résultats de la recherche (1 = tous retrouvés).'
+    mrr_text: 'MRR : mesure à quelle place arrive le premier bon passage ; 1 = en tête, 0,5 = en deuxième position, et ainsi de suite.'
+    gbnf_text: 'Grammaire GBNF : une règle d''écriture qui force le modèle à répondre dans une forme précise (par exemple « oui », « en partie » ou « non ») ; un juge qui ne sait pas l''utiliser est écarté.'
   aggregates:
     title_text: Agrégats par architecture
     hint_text: Moyenne des verdicts (oui = 1, en partie = 0,5, non = 0), pour chaque juge et pour la référence.
@@ -105,6 +118,7 @@ texts:
     cloud_choose_text: Choisir le juge cloud
     no_cloud_text: Aucun modèle cloud déclaré.
     rejected_text: 'écarté : {reason}'
+    rejected_title_text: '{n} juge(s) écarté(s) : seuls les juges d''une autre famille que le modèle jugé, et dont la famille est connue, sont gardés, pour éviter qu''un modèle favorise ses proches.'
     same_family_text: même famille que le modèle jugé (biais d'auto-préférence)
     unknown_judge_text: famille inconnue, écarté par prudence
     unknown_generator_text: famille du modèle jugé inconnue, écarté par prudence
