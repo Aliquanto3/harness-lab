@@ -6,7 +6,7 @@ story : dev-story → second-avis → reviewer → PR → CI verte → fusion, a
 (Opus pour C3, E1, G8, H1, H7). Fichier d'état et `sprint-status.yaml` sur une branche `chore/etat-run-…` à part
 (worktree dédié), jamais dans les PR de story. Run précédent archivé dans `run-autonome-budget-cloud-2026-12-18.md`.
 
-**État : run en pause depuis le 2026-12-19 22:49 (redémarrage du PC demandé par Anaël). Reprise : section « Reprise » ci-dessous.** Base prévue : `main` 7d9ed253
+**État : run repris le 2026-12-19 à 22:56 (section « Reprise » ci-dessous = point de départ).** Base prévue : `main` 7d9ed253
 (v2.3.1).
 
 ## Périmètre
@@ -417,3 +417,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 22:49 · B2 · review · arrêtée par la pause pendant la sélection large de tests ; passe 1 commitée et poussée, PR #220 ouverte · 16b27e6e
 - 2026-12-19 22:49 · D2 · dev · arrêté par la pause ; travail en cours sauvé en commit local wip non relu · 3d7c615d
 - 2026-12-19 22:49 · run · décision · pause demandée par Anaël (redémarrage du PC) ; section « Reprise » réécrite · 83d94387
+- 2026-12-19 22:59 · run · décision · reprise après redémarrage depuis main 83d94387 ; git worktree prune · 83d94387
+- 2026-12-19 22:59 · B2 · décision · rebase sur 83d94387 sans conflit, tests ciblés 302 verts, poussée · eb4f8115
+- 2026-12-19 22:59 · B2 · review · passe 2 lancée (correctifs Important de la passe 1) ; E2E tranches 1 et 2 lancées · eb4f8115
+- 2026-12-19 22:59 · D2 · dev · relancé depuis le wip 3d7c615d · 3d7c615d
