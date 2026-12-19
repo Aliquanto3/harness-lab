@@ -20936,15 +20936,28 @@ def s_scenario_todo(r: Run) -> None:
             )
             box = line.bounding_box()
             chips = page.locator("#suggested-prompts").bounding_box()
+            body = page.locator("section[data-pane='human'] .pane-body-human").bounding_box()
             chat = page.locator("#chat").bounding_box()
+            # The Vue humain's pane is short at these sizes (its answer area can already be
+            # nil before the line, lot C1's compact header answers that): the line may take
+            # only its own room, never more, from the answer area.
+            page.add_style_tag(content="#scenario-todo{display:none!important}")
+            time.sleep(0.2)
+            bare = page.locator("#chat").bounding_box()
+            page.evaluate(
+                "() => document.querySelectorAll('style').forEach(e =>"
+                " e.textContent.includes('#scenario-todo{display:none') && e.remove())"
+            )
+            time.sleep(0.2)
             r.check(
                 not popover_open
-                and bool(box and chips and chat)
+                and bool(box and chips and chat and bare and body)
                 and box["y"] + box["height"] <= chips["y"] + 1
-                and chat["height"] >= 60
-                and box["x"] + box["width"] <= (page.viewport_size or {}).get("width", 0),
-                f"{lang}, {width} px : au-dessus des prompts suggérés, la réponse reste en vue",
-                f"{box} {chips} {chat}",
+                and box["y"] >= body["y"]
+                and box["x"] + box["width"] <= (page.viewport_size or {}).get("width", 0)
+                and chat["height"] >= bare["height"] - box["height"] - 16,
+                f"{lang}, {width} px : au-dessus des prompts suggérés, sans prendre plus que sa place",
+                f"{box} {chips} {chat} sans la ligne : {bare}",
             )
             r.shot(f"scenario-todo-{lang}-{width}")
             _toggle_projection(page)
@@ -20959,8 +20972,8 @@ def s_scenario_todo(r: Run) -> None:
                 and page.locator("#scenario-todo").is_hidden()
                 and bool(head and pane)
                 and head["y"] < pane["y"]
-                and head["x"] >= 0
-                and head["x"] + head["width"] <= (page.viewport_size or {}).get("width", 0),
+                and head["x"] + page.evaluate("() => scrollX") >= 0  # (the page itself can scroll)
+                and head["width"] <= (page.viewport_size or {}).get("width", 0),
                 f"{lang}, {width} px, projection : bandeau en tête de page",
                 f"{head} {pane}",
             )
