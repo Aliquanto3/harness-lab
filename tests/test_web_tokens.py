@@ -227,6 +227,7 @@ _SOFT_BACKGROUNDS = [
     "accent-soft",
     "warning-soft",
     "danger-soft",
+    "ok-soft",
     *(f"discipline-{n}-soft" for n in ("prompt", "context", "harness", "network", "neutral")),
     "produced-soft",
     "reasoning-soft",
@@ -265,6 +266,10 @@ _THEME_PAIRS = [
     ("danger", "danger-soft", 4.5),
     ("warning-line", "surface-raised", 4.5),
     ("warning-line", "warning-soft", 3.0),
+    # C4 (decision 3 a): « OK » and « à confirmer » are readable with their own text and mark.
+    ("state-ok", "ok-soft", 4.5),
+    ("warning-line", "warning-soft", 4.5),
+    ("state-ok", "surface-raised", 4.5),
     # Non-text, 3:1: control borders, the focus ring, the marks of a state, a discipline's
     # fill (the yellow network one is never alone: a label or a 🌐 sits beside it).
     ("line-strong", "surface-raised", 3.0),
@@ -317,6 +322,11 @@ def test_the_contrast_check_catches_a_weak_pair():
     assert _contrast(palette["ink-soft"], palette["surface"]) >= 4.5
     assert _contrast(palette["ink-soft"], palette["ink-soft"]) < 4.5
     assert round(_contrast(palette["surface"], palette["surface"]), 1) == 1.0
+
+
+# C4 (decision 3 a): the one colour of HarnessLab the generic charte v2.1 does not publish, the
+# soft green of « OK, réussi, faible, Autoriser » (a gap to report to the charte's maintainers).
+_HARNESSLAB_ONLY = {"ok-soft"}
 
 
 def test_every_color_comes_from_a_charte_v21_value():
@@ -383,7 +393,11 @@ def test_every_color_comes_from_a_charte_v21_value():
     strays = []
     for theme, palette in _palettes().items():
         allowed = charte[theme] | _CAT_SEQ[theme]
-        strays += [f"{theme}: {k} = {v}" for k, v in palette.items() if v.upper() not in allowed]
+        strays += [
+            f"{theme}: {k} = {v}"
+            for k, v in palette.items()
+            if v.upper() not in allowed and k not in _HARNESSLAB_ONLY
+        ]
     assert not strays, strays
 
 
@@ -839,3 +853,107 @@ def test_the_gold_rule_sits_under_the_page_titles():
     }
     for name, (block, value) in blocks.items():
         assert re.findall(r"--color-title-rule: (#\w+);", block) == [value], name
+
+
+# ---------- C4: state colours, readable secondary text, disabled buttons ----------
+
+
+def test_ok_soft_is_a_harnesslab_token_in_both_themes():
+    palettes = _palettes()
+    assert palettes["clair"]["ok-soft"] == "#E2F1E6"
+    assert palettes["sombre"]["ok-soft"] == "#14301E"
+    # the soft green is told apart from the warning fill by hue, not by luminance (DESIGN.md)
+    for palette in palettes.values():
+        assert palette["ok-soft"].upper() != palette["warning-soft"].upper()
+        assert palette["ok-soft"].upper() != palette["accent-soft"].upper()
+
+
+def test_secondary_text_reads_at_4_5_on_the_page_and_the_cards_in_both_themes():
+    for theme, palette in _palettes().items():
+        for bg in ("surface", "surface-raised", "ok-soft", "warning-soft", "danger-soft"):
+            ratio = _contrast(palette["ink-soft"], palette[bg])
+            assert ratio >= 4.5, f"{theme}: ink-soft on {bg} = {ratio:.2f}"
+        # the muted grey stays non-textual: only 3:1 is asked of it
+        assert _contrast(palette["muted"], palette["surface-raised"]) >= 3.0
+
+
+def test_ok_and_to_confirm_are_readable_with_their_text():
+    for theme, palette in _palettes().items():
+        assert _contrast(palette["ink"], palette["ok-soft"]) >= 12.0, theme
+        assert _contrast(palette["state-ok"], palette["ok-soft"]) >= 5.0, theme
+        assert _contrast(palette["ink"], palette["warning-soft"]) >= 4.5, theme
+        assert _contrast(palette["warning-line"], palette["warning-soft"]) >= 4.5, theme
+
+
+_DISABLED_RULE = re.compile(r"([^{}]*(?::disabled|aria-disabled=\"true\")[^{}]*)\{([^{}]*)\}")
+
+
+def _disabled_rules(text: str) -> list[tuple[str, str]]:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return [(sel.strip(), body) for sel, body in _DISABLED_RULE.findall(text)]
+
+
+def test_a_disabled_button_keeps_its_text_readable():
+    """C4: a disabled control is never faded (even 0.6 leaves its text at 4.4:1): opacity 1,
+    its text in ink-soft. The brick toggles keep theirs (a switch has no text); pages.css
+    is C5's (its .pane-actions and pickers)."""
+    offenders = []
+    sources = sorted(STATIC_DIR.glob("*.css")) + sorted(STATIC_DIR.glob("*.html"))
+    for path in sources:
+        if path.name == "pages.css":
+            continue
+        for selector, body in _disabled_rules(path.read_text(encoding="utf-8")):
+            if "brick-toggle" in selector:
+                continue
+            for value in re.findall(r"opacity:\s*([\d.]+)", body):
+                if float(value) != 1:
+                    offenders.append(f"{path.name}: {selector} opacity {value}")
+                elif "color: var(--color-ink-soft)" not in body:
+                    offenders.append(f"{path.name}: {selector} without ink-soft text")
+    assert not offenders, offenders
+
+
+def test_the_d1_inert_button_is_opaque_and_drawn_with_a_dashed_strong_border():
+    for name in ("app.css", "diagnostic.html", "rag.css", "llm.css"):
+        text = (STATIC_DIR / name).read_text(encoding="utf-8")
+        rules = [b for sel, b in _disabled_rules(text) if "data-d1" in sel]
+        assert len(rules) == 1, name
+        body = rules[0]
+        assert "opacity: 1;" in body, name
+        assert "color: var(--color-ink-soft)" in body, name
+        assert "dashed var(--color-line-strong)" in body, name
+
+
+def test_ok_states_use_the_soft_green_not_the_gold():
+    expectations = {
+        "diagnostic.html": ".diagnostic-list > li.ok {",
+        "agent-eval.css": ".ae-status.passed {",
+        "agent-case-form.css": ".ae-verdict.fails {",
+        "mcp.css": ".mcp-risk-chip {",
+    }
+    for name, selector in expectations.items():
+        text = (STATIC_DIR / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+        start = text.index(selector)
+        body = text[start : text.index("}", start)]
+        assert "var(--color-ok-soft)" in body, (name, selector)
+        assert "accent-soft" not in body, (name, selector)
+    mcp = (STATIC_DIR / "mcp.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+    allow = mcp[mcp.index('[data-value="allow"][aria-checked="true"] {') :]
+    allow = allow[: allow.index("}")]
+    assert "var(--color-ok-soft)" in allow and "var(--color-accent)" not in allow
+    # the GitHub chip: green only for « connected », « disconnected » (its default) neutral
+    base = mcp[mcp.index(".mcp-chip {") :]
+    assert "ok-soft" not in base[: base.index("}")]
+    connected = mcp[mcp.index('.mcp-chip[data-status="connected"] {') :]
+    assert "var(--color-ok-soft)" in connected[: connected.index("}")]
+
+
+def test_no_text_is_written_in_the_muted_or_line_grey():
+    offenders = []
+    for path in _static_sources():
+        if path.suffix not in {".css", ".html"}:
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"(?<![\w-])color:\s*var\(--color-(muted|line|line-strong)\)", line):
+                offenders.append(f"{path.name}:{number}: {line.strip()}")
+    assert not offenders, offenders

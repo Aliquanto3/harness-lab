@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/static/pages.css" />
   <style>
     /* D1 (K-02): inert but focusable; its reason is written beside it. */
-    [data-d1][aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+    [data-d1][aria-disabled="true"] { opacity: 1; color: var(--color-ink-soft); background: var(--color-surface); border: var(--spacing-stroke-min) dashed var(--color-line-strong); cursor: not-allowed; }
     /* Story 31: colours by the tokens of tokens.css only, in both themes (DESIGN.md >
        diagnostic-row): a check's background says its state. Story 3 of 2026-09-30: sizes by
        the tokens too. Lot 3 of 2026-10-04: the cards, the filters, the checks panel, the
@@ -45,11 +45,11 @@
     .diagnostic-list > li {
       padding: var(--spacing-3);
       background: var(--color-surface-raised);
-      border: 1px solid var(--color-line);
+      border: 1px solid var(--color-line-strong);
       border-radius: var(--rounded-md);
       overflow-wrap: anywhere;
     }
-    .diagnostic-list > li.ok { background: var(--color-accent-soft); }
+    .diagnostic-list > li.ok { background: var(--color-ok-soft); }
     .diagnostic-list > li.warn { background: var(--color-warning-soft); }
     .diagnostic-list > li.fail { background: var(--color-danger-soft); }
     /* R1 (recette du 02/10): the wait for /api/diagnostic, until each list's first rendering. */

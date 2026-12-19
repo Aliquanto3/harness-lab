@@ -69,6 +69,7 @@
   --color-warning-soft: #3A2614;
   --color-danger-soft: #3B1C1A;
   --color-logo-tile: #FFFFFF;
+  --color-ok-soft: #14301E;
   --color-picto-tile: #3B6FD0;
   --color-picto-bars: #0A1733;
   --color-picto-dot: #F0D27A;
@@ -202,6 +203,7 @@
   --color-warning-soft: #FDEBDA;
   --color-danger-soft: #FCE4E1;
   --color-logo-tile: #FFFFFF;
+  --color-ok-soft: #E2F1E6;
   --color-picto-tile: #1D5BC2;
   --color-picto-bars: #FFFFFF;
   --color-picto-dot: #E0B54A;
@@ -272,6 +274,7 @@
     --color-warning-soft: #FDEBDA;
     --color-danger-soft: #FCE4E1;
     --color-logo-tile: #FFFFFF;
+    --color-ok-soft: #E2F1E6;
     --color-picto-tile: #1D5BC2;
     --color-picto-bars: #FFFFFF;
     --color-picto-dot: #E0B54A;

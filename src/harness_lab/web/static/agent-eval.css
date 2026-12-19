@@ -141,7 +141,7 @@
 }
 
 .ae-status.passed {
-  background: var(--color-accent-soft);
+  background: var(--color-ok-soft);
   color: var(--color-ink);
 }
 
