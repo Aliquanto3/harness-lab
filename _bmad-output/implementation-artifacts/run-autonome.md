@@ -477,3 +477,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:14 · B6 · review · passe 2 lancée (Sonnet) · 128e3ea2
 - 2026-12-20 00:14 · B6 · review · passe 2 : 0 constat · 53eb4859
 - 2026-12-20 00:14 · D2 · E2E · 264 réussies, 2 échecs reload_and_reset : infobulle du tour renommée par D4 (« journal des événements ») sans réalignement de l'E2E (défaut de main) ; réaligné dans la branche D2, relance en cours · f0efb67d
+- 2026-12-20 00:14 · D1b · review · passe 2 : 0 constat · 84f89962
