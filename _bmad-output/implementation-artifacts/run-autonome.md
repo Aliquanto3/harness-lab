@@ -460,3 +460,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:06 · D4 · fusion · PR #222 MERGED (bouton « Activité » : sans réponse d'Anaël, réversible par une ligne de ui.yaml et des replis HTML) · be41d6cd
 - 2026-12-20 00:06 · B6 · dev · lancé, partie documentation ; captures régénérées par l'orchestrateur après B5b (dernière story du lot B) · be41d6cd
 - 2026-12-20 00:06 · run · décision · SPEC.md et stories.yaml du lot ne sont pas sur main (fichiers non suivis de la copie de travail) : les prompts donnent leur chemin absolu · be41d6cd
+- 2026-12-20 00:07 · D1b · dev · fini · 67f0f82d
+- 2026-12-20 00:07 · D1b · second-avis · lancé ; E2E language ui_language diagnostic content_language raisons_grisees en file · 67f0f82d
