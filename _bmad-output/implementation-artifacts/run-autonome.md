@@ -458,3 +458,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:05 · D1b · dev · lancé (sélecteur de langue de site-nav.js au motif D1) · 8f2b9c49
 - 2026-12-20 00:06 · D4 · CI · verte (8/8) · 9bb2b27b
 - 2026-12-20 00:06 · D4 · fusion · PR #222 MERGED (bouton « Activité » : sans réponse d'Anaël, réversible par une ligne de ui.yaml et des replis HTML) · be41d6cd
+- 2026-12-20 00:06 · B6 · dev · lancé, partie documentation ; captures régénérées par l'orchestrateur après B5b (dernière story du lot B) · be41d6cd
+- 2026-12-20 00:06 · run · décision · SPEC.md et stories.yaml du lot ne sont pas sur main (fichiers non suivis de la copie de travail) : les prompts donnent leur chemin absolu · be41d6cd
