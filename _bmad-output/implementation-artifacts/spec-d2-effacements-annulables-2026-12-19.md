@@ -51,3 +51,12 @@ Base : main 83d94387, inchangée (pas de rebase nécessaire).
 - Nit · low · second avis 9 · corrigé : tests ajoutés (hors `idle`, langue, reset après scénario, expiration après reset, mémoire illisible).
 - Complexité : 0 constat (un instantané à la fois, copie superficielle des conteneurs à chaque effacement seulement).
 - Vérifications : `tests/test_undo.py` (18, dont 5 neufs ; 2 échouent sans les correctifs), test_bricks et test_web_app (91), les 37 fichiers de tests qui appellent reset, vider, prompt, fenêtre, langue ou modèle (1648 réussis, 8 ignorés). E2E `effacement_annulable reload_and_reset system_prompt h5` : 98/99, un échec de temps à l'étape 1 (texte du fil comparé trop tôt), vert à la relance seule puis en relance des quatre (99/99).
+
+### Passe 2 (2026-12-19, SHA revu 0ed16bf8, CI verte après correctif)
+
+CI du SHA revu rouge (run 50549865084, quart 4 sur Ubuntu et Windows) : `test_web_tokens::test_static_files_write_no_color_outside_the_tokens`, ombre du bandeau écrite en `rgb(0 0 0 / 20%)` dans `app.css` (introduite par 9aaf8eaf, passe 1 sans CI). Corrigé avant de juger : `color-mix(in srgb, var(--color-ink) 20%, transparent)`, comme les autres ombres.
+
+- Aucun constat Important sur les correctifs de la passe 1.
+- Vérifié, sans constat : ordre des verrous inchangé (`_memory_lock` puis `_lock` dans `undo_erase` et `_reconfigure` ; `_undo_capture` ne prend plus le verrou et n'est appelé que sous lui, `_undo_arm` le reprend après sa libération, `_lock` non réentrant donc pas de double prise) ; `store.beforeErase` réécrit à chaque `conversation_cleared` ou `harness_reset` et consommé par `clear_undone` (le store est propre à la page, pas de fuite entre séances) ; lancement de scénario, sous-options, mémoire, compaction et `restore_case_config` changent un attribut de `undo.ATTRS`, donc l'annulation est refusée (« changed ») : prouvé sur vider puis relancer le même scénario ; région `role=status` vide sans taille, donc `to_be_hidden` de l'E2E reste juste ; l'E2E compare aussi le texte du fil (`chat_before`), la restauration de la conversation est donc prouvée en plus des interrupteurs.
+- Complexité : 0 constat.
+- Tests : contrôle rapide, `ruff format --check`, test_undo, test_bricks, test_web_app (91 réussis), test_web_tokens (28 réussis).
