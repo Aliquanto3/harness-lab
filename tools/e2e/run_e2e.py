@@ -21117,12 +21117,6 @@ def s_accueil_harnais(r: Run) -> None:
         "Aucun tour" in page.locator("#chat .empty-note").inner_text(),
         "la Vue humain garde son propre texte vide",
     )
-    note = page.locator("#scenario-nav-reason")
-    r.check(
-        note.is_visible() and "pas de scénario précédent" in note.inner_text(),
-        "carte fermée, sans scénario : la raison de « précédent » désactivé est écrite",
-        note.inner_text(),
-    )
     # The choice holds for the tab: a reload keeps it, « Réinitialiser » brings the card back.
     page.reload()
     r.wait_idle()
@@ -21130,71 +21124,6 @@ def s_accueil_harnais(r: Run) -> None:
     r.check(card.count() == 0, "« Explorer librement » tient après un rechargement de l'onglet")
     _first_launch(r)
     r.check(card.is_visible(), "« Réinitialiser » propose à nouveau la carte d'accueil")
-
-
-def s_scenario_fleches(r: Run) -> None:
-    """Lot A (A2): « précédent / suivant », in a row of the Vue humain (the bar at 1280 px has no
-    room left), follow the program's order and are disabled at the bounds, the reason written
-    beside them."""
-    page = r.page
-    prev, nxt = page.locator("#scenario-prev"), page.locator("#scenario-next")
-    note = page.locator("#scenario-nav-reason")
-    row = page.locator("#scenario-nav-row")
-    _first_launch(r)
-    r.check(
-        row.is_hidden() and page.locator("#chat .welcome-card").is_visible(),
-        "premier lancement : la carte dit quoi faire, ni flèches ni raison en plus",
-    )
-    page.locator("#chat .welcome-explore").click()
-    r.check(
-        row.is_visible() and prev.is_disabled() and nxt.is_enabled(),
-        "sans scénario : précédent désactivé, suivant actif",
-    )
-    r.check(
-        note.is_visible() and "pas de scénario précédent" in note.inner_text(),
-        "sans scénario : la raison est écrite",
-        note.inner_text(),
-    )
-    seq = r.ev.mark()
-    nxt.click()
-    r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "bare_llm", 30)
-    r.wait_idle()
-    r.check(
-        page.input_value("#scenario-picker") == "bare_llm", "suivant sans scénario : le premier"
-    )
-    r.check(
-        prev.is_disabled() and "Premier scénario" in note.inner_text(),
-        "premier scénario : précédent désactivé, raison écrite",
-        note.inner_text(),
-    )
-    covered = page.evaluate(
-        "() => { const n = document.getElementById('scenario-nav-reason').getBoundingClientRect();"
-        " const pane = document.querySelector('.pane-body-human').getBoundingClientRect();"
-        " const box = document.getElementById('composer').getBoundingClientRect();"
-        " return n.top < pane.top || n.bottom > pane.bottom + 1 || n.bottom > box.top + 1; }"
-    )
-    r.check(not covered, "la raison est dans la Vue humain, au-dessus du champ, sans rien couvrir")
-    seq = r.ev.mark()
-    nxt.focus()
-    page.keyboard.press("Enter")
-    r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "reasoning", 30)
-    r.wait_idle()
-    r.check(
-        prev.is_enabled() and nxt.is_enabled(), "scénario intermédiaire : les deux flèches actives"
-    )
-    r.check(note.is_hidden(), "scénario intermédiaire : aucune raison affichée")
-    seq = r.ev.mark()
-    prev.click()
-    r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "bare_llm", 30)
-    r.wait_idle()
-    last = page.locator("#scenario-picker option").last.get_attribute("value")
-    r.launch(last)
-    r.check(
-        nxt.is_disabled() and prev.is_enabled() and "Dernier scénario" in note.inner_text(),
-        "dernier scénario : suivant désactivé, raison écrite",
-        note.inner_text(),
-    )
-    r.launch("bare_llm")
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
@@ -21263,7 +21192,6 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
-    ("scenario_fleches", s_scenario_fleches),  # lot A (A2): précédent / suivant
     ("annex_language", s_annex_language),
     ("backend_language", s_backend_language),  # story 7 of 2026-09-30 (languages 5/5)
     ("stream_resync", s_stream_resync),

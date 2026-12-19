@@ -6,8 +6,8 @@ Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml
 
 - Avant le premier tour et sans scénario, la Vue humain montre une carte « Commencez ici · Module 1 · LLM nu » (dans la page, jamais une modale), avec un bouton qui lance le scénario et un lien « Explorer librement ».
 - Le texte vide de la Vue humain est distinct de celui de Contexte LLM.
-- Flèches « scénario précédent / suivant », désactivées aux bornes avec leur raison écrite (jamais au seul survol).
-- Jetons de `tokens.css`, textes fr, en, de. E2E : premier lancement, bouton, flèches (`accueil_harnais`, `scenario_fleches`).
+- Flèches « scénario précédent / suivant » : reportées à la story C2 (décision d'Anaël du 2026-12-19), retirées de A2 (balisage, logique, styles, textes, E2E `scenario_fleches`). Les constats de revue ci-dessous qui les citent sont caducs.
+- Jetons de `tokens.css`, textes fr, en, de. E2E : premier lancement, bouton, « Explorer librement » (`accueil_harnais`).
 
 ## Revue
 

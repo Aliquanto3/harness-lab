@@ -3388,48 +3388,6 @@ function renderScenarioTodo(scenario) {
   }
 }
 
-// Lot A (A2): « previous / next scenario » arrows beside the picker, in the program's order
-// (modules, then the cross-cutting ones). At a bound the arrow is disabled and its reason is
-// written on the page (never in a tooltip alone).
-function scenarioOrder() {
-  const program = store.scenarios?.program;
-  if (!program) return [];
-  return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse].map((s) => s.id);
-}
-
-function renderScenarioNav(idle, busyReason) {
-  const order = scenarioOrder();
-  const active = store.scenarios?.active ?? "";
-  const index = active ? order.indexOf(active) : -1;
-  const prev = document.getElementById("scenario-prev");
-  const next = document.getElementById("scenario-next");
-  let boundReason = "";
-  const prevBound = index < 0 ? t("main.scenario_nav_none") : index === 0 ? t("main.scenario_nav_first") : "";
-  const nextBound = order.length && index === order.length - 1 ? t("main.scenario_nav_last") : "";
-  prev.disabled = !idle || !order.length || Boolean(prevBound);
-  next.disabled = !idle || !order.length || Boolean(nextBound);
-  if (!order.length) boundReason = "";
-  else boundReason = [prevBound, nextBound].filter(Boolean).join(" ");
-  for (const [button, bound] of [[prev, prevBound], [next, nextBound]]) {
-    button.title = bound || (idle ? "" : busyReason);
-  }
-  // A row of the Vue humain's flow (it covers nothing); not while the welcome card already says
-  // what to do. Outside a rest, #composer-reason writes why.
-  document.getElementById("scenario-nav-row").hidden = !order.length || welcomeShown();
-  const note = document.getElementById("scenario-nav-reason");
-  note.textContent = boundReason;
-  note.hidden = !boundReason;
-}
-
-function stepScenario(delta) {
-  const order = scenarioOrder();
-  const active = store.scenarios?.active ?? "";
-  const index = active ? order.indexOf(active) : -1;
-  const target = order[index < 0 ? 0 : index + delta];
-  if (!target) return;
-  scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
-}
-
 function renderScenarioControls(state) {
   const idle = state?.state === "idle"; // class (b)
   const reason = idle ? "" : state?.reason_text || t("common.unavailable_outside_turn");
@@ -3461,7 +3419,6 @@ function renderScenarioControls(state) {
   if (picker.value !== active) picker.value = active;
   picker.disabled = !idle;
   picker.title = reason;
-  renderScenarioNav(idle, reason);
   const reset = document.getElementById("reset-button");
   reset.disabled = !idle;
   reset.title = reason || t("main.top_bar.reset_title");
@@ -7501,8 +7458,6 @@ async function boot() {
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("replay-last").addEventListener("click", replayLast);
   document.getElementById("scenario-picker").addEventListener("change", launchScenario);
-  document.getElementById("scenario-prev").addEventListener("click", () => stepScenario(-1));
-  document.getElementById("scenario-next").addEventListener("click", () => stepScenario(1));
   setupScenarioInfo();
   const modelPicker = document.getElementById("model-picker");
   modelPicker.addEventListener("change", notePick);

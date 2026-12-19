@@ -395,12 +395,6 @@ main:
   welcome_start: "Lancer ce scénario"
   welcome_explore: "Explorer librement"
   welcome_human_empty: "Aucun tour pour l'instant. Écrivez un message dans le champ ci-dessous : l'échange tel que l'utilisateur le voit apparaîtra ici."
-  scenario_nav_group: "Changer de scénario"
-  scenario_nav_prev: "Scénario précédent"
-  scenario_nav_next: "Scénario suivant"
-  scenario_nav_first: "Premier scénario du programme : il n'y a pas de scénario précédent."
-  scenario_nav_last: "Dernier scénario du programme : il n'y a pas de scénario suivant."
-  scenario_nav_none: "Aucun scénario choisi : il n'y a pas de scénario précédent."
   model:
     served_title: "Modèle servi par {provider} sur ce poste ({url}) : processus distinct de HarnessLab ; le texte envoyé est construit par le harnais."
     local_title: "Modèle local {model}, sur ce poste. Cliquez pour ouvrir la page Modèles."

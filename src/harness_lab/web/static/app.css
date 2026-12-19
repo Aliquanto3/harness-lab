@@ -3335,55 +3335,10 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   box-shadow: 0 0 0 1px var(--color-line);
 }
 
-/* Lot A (A2): « previous / next scenario » arrows, compact icons (their name in aria-label), in a
-   row of the Vue humain with the reason of a disabled arrow (.scenario-nav-row). */
-.scenario-nav {
-  min-width: var(--spacing-hit-target-min);
-  min-height: var(--spacing-hit-target-min);
-  padding: 0;
-  background: var(--color-primary-soft);
-  color: var(--color-primary-deep);
-  border: 1px solid var(--color-on-ink-soft);
-  border-radius: var(--rounded-full);
-  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  cursor: pointer;
-}
-
-.scenario-nav:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.scenario-nav:focus-visible,
+/* Lot A (A2): focus ring of the welcome card's buttons. */
 .welcome-card button:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
-}
-
-/* In the Vue humain's flow, above the « À faire » line: it covers nothing. */
-.scenario-nav-row {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  flex: 0 0 auto;
-}
-
-.scenario-nav-row[hidden] {
-  display: none;
-}
-
-.scenario-nav-reason {
-  margin: 0;
-  min-width: 0;
-  font-size: var(--typography-body-sm-font-size);
-  color: var(--color-ink-soft);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.scenario-nav-reason[hidden] {
-  display: none;
 }
 
 /* Lot A (A2): the welcome card, in the Vue humain's flow (no modal); it goes with the first
