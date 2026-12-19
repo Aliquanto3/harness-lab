@@ -38,6 +38,7 @@ from harness_lab.cloud import (
     disclosure,
     fill,
     load_cloud_content,
+    policy_rows,
     price_line_fr,
     warning_fr,
 )
@@ -1191,7 +1192,7 @@ class DiagnosticSession:
                     "provider": entry.provider,
                     "model": entry.model,
                     "host": entry.host,
-                    "disclosure": disclosure(entry),
+                    "disclosure": disclosure(entry, content),
                     "training_text": (
                         content.training_text.get(entry.training, entry.training)
                         if content
@@ -1303,6 +1304,11 @@ class DiagnosticSession:
             "training": training,
             "training_text": content.training_text.get(training, training) if content else training,
             "notes_text": provider.notes_text,
+            # E3: the data policy's fields, and the warning's rows from them (the card's list).
+            **{name: getattr(provider, name) for name in config.POLICY_FIELDS},
+            "policy_rows": (
+                policy_rows(provider, training, False, content) if content is not None else None
+            ),
             "count": count,
             "fetched_at": fetched_at.isoformat() if fetched_at is not None else None,
             "stale": stale,
@@ -1435,7 +1441,7 @@ class DiagnosticSession:
             "price_unknown": entry.pricing is None,
             "disabled_text": None if reason is None else self._rendered(reason),
             "key_set": config.cloud_key(entry, self.cfg) is not None,
-            "disclosure": disclosure(entry),
+            "disclosure": disclosure(entry, content),
             "training_text": (
                 content.training_text.get(entry.training, entry.training)
                 if content

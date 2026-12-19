@@ -98,6 +98,9 @@ def _entry(
         "hosting_text": "Ce poste (faux serveur de test, boucle locale)",
         "training": "no",
         "notes_text": "Faux modèle scripté pour les tests de bout en bout.",
+        # E3: two rows of the warning's table (« Offre », « Conditions relues le »).
+        "offer_text": "Gratuit, sans quota (faux serveur).",
+        "terms_checked": "2026-12-19",
         "key_env": KEY_ENV,
         # Story 29: as the Groq and Mistral presets, for the « LLM nu » screen.
         "sampling": ["temperature", "top_p"],
@@ -194,6 +197,8 @@ def _catalog_providers(fake_port: int) -> list[dict]:
             "hosting_text": "Ce poste (faux serveur de test, boucle locale)",
             "training": "no",
             "notes_text": "Faux fournisseur scripté pour les tests de bout en bout.",
+            "offer_text": "Gratuit, sans quota (faux serveur).",
+            "terms_checked": "2026-12-19",
             "defaults": {"stream_usage": True, "sampling": ["temperature", "top_p"]},
         },
         {

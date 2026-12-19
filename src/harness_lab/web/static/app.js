@@ -2659,6 +2659,36 @@ async function selectModel(body) {
 // before « Utiliser ce modèle ».
 let warningModel = null;
 
+// E3: a pictogram, decorative: hidden from screen readers, which read the text beside it.
+function cloudWarningIcon(icon) {
+  const mark = el("span", "cloud-warning-icon", icon ?? "");
+  mark.setAttribute("aria-hidden", "true");
+  return mark;
+}
+
+function cloudWarningPoint(icon, text) {
+  const li = el("li", "cloud-warning-point");
+  li.append(cloudWarningIcon(icon), el("span", "cloud-warning-text", text));
+  return li;
+}
+
+// E3: the provider's facts, one row each, read « libellé, valeur » (`<th scope="row">`).
+function cloudWarningTable(rows) {
+  const body = el("tbody");
+  for (const row of rows) {
+    const tr = el("tr");
+    tr.dataset.row = row.key;
+    const th = el("th");
+    th.scope = "row";
+    th.append(cloudWarningIcon(row.icon), document.createTextNode(row.label_text));
+    tr.append(th, el("td", "", row.value_text));
+    body.append(tr);
+  }
+  const table = el("table", "cloud-warning-table");
+  table.append(body);
+  return table;
+}
+
 function openCloudWarning(model) {
   if (!model?.warning) {
     // Without its warning text, a cloud model cannot be confirmed, hence not chosen (AD-21).
@@ -2669,9 +2699,17 @@ function openCloudWarning(model) {
   warningModel = model;
   const w = model.warning;
   setText(document.getElementById("cloud-warning-title"), w.title_text);
+  // E3: three points, each with its pictogram; the provider's facts in a table.
+  const icons = w.icons ?? {};
+  const provider = cloudWarningPoint(icons.provider, w.provider_heading_text ?? w.provider_text);
+  if (w.provider_rows?.length) provider.append(cloudWarningTable(w.provider_rows));
   document
     .getElementById("cloud-warning-points")
-    .replaceChildren(...["sent_text", "provider_text", "unseen_text"].map((k) => el("li", "", w[k])));
+    .replaceChildren(
+      cloudWarningPoint(icons.sent, w.sent_text),
+      provider,
+      cloudWarningPoint(icons.unseen, w.unseen_text),
+    );
   setText(document.getElementById("cloud-warning-confirm"), w.confirm_text);
   setText(document.getElementById("cloud-warning-cancel"), w.cancel_text);
   document.getElementById("cloud-warning").showModal();

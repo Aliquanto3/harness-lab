@@ -363,6 +363,14 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
     elif rel == "cloud.yaml":
         fr, tr = load_cloud_content("fr"), load_cloud_content(lang)
         assert tr.training_text.keys() == fr.training_text.keys()
+        # E3: the same rows and pictograms; the labels translated.
+        assert tr.warning.rows.keys() == fr.warning.rows.keys()
+        assert tr.warning.icons == fr.warning.icons
+        assert {k: r.icon for k, r in tr.warning.rows.items()} == {
+            k: r.icon for k, r in fr.warning.rows.items()
+        }
+        assert tr.warning.rows["offer"].label_text != fr.warning.rows["offer"].label_text
+        assert tr.warning.provider_text != fr.warning.provider_text
         assert (tr.test.tool.name, tr.test.tool_reply) == (fr.test.tool.name, fr.test.tool_reply)
         assert tr.test.prompt != fr.test.prompt
     elif rel == "compression.yaml":

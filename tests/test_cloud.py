@@ -1288,10 +1288,21 @@ def test_the_gemma_entry_is_the_free_open_model_on_the_gemini_host():
     assert gemma.trial and gemma.training == "no" and gemma.pricing is None
     assert gemma.impacts is not None and gemma.impacts.model == "gemma-4-26b-a4b-it"
     assert gemma.context == 262144 and gemma.tools and gemma.stream_usage
-    assert "offre gratuite" in gemma.notes_text and "EEE" in gemma.notes_text
-    assert "usage personnel" in gemma.notes_text and "GEMINI_API_KEY" in gemma.notes_text
+    # E3: the facts in their own fields; outside the EEA, the free tier serves Google.
+    assert gemma.notes_text.startswith("Hors EEE, Suisse et Royaume-Uni : ")
+    assert (
+        "offre gratuite" in gemma.notes_text and "améliorer les produits Google" in gemma.notes_text
+    )
+    assert gemma.training_note_text == (
+        "règles de l'offre payante pour l'EEE, la Suisse et le Royaume-Uni, quota gratuit compris"
+    )
+    assert "offre gratuite" in gemma.offer_text and "aucun quota publié" in gemma.offer_text
+    assert "usage personnel" in gemma.region_text and "EEE" in gemma.region_text
+    assert "GEMINI_API_KEY" in gemma.key_note_text
+    assert gemma.terms_checked == gemini.terms_checked == "2026-09-30"
     # Gemini keeps « obligatoire »: Google reserves paid services to API clients in the EEA.
-    assert "obligatoire" in gemini.notes_text and "EEE" in gemini.notes_text
+    assert "obligatoire" in gemini.offer_text and "2027-01-01" in gemini.offer_text
+    assert "EEE" in gemini.region_text and gemini.notes_text == ""
     assert gemma.reasoning is not None and not gemma.reasoning.always
     assert gemma.reasoning.tags == ("<thought>", "</thought>")
     thinking = {"google": {"thinking_config": {"include_thoughts": True}}}

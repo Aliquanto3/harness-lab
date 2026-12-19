@@ -90,7 +90,6 @@
     .path-row .field-input { flex: 1 1 60%; }
     #select-model-status { margin: var(--spacing-2) 0 0; }
     dialog#cloud-warning {
-      max-width: 560px;
       padding: var(--spacing-4);
       border: var(--spacing-stroke-min) solid var(--color-ink);
       border-radius: var(--rounded-lg);
@@ -284,7 +283,7 @@
 
   <dialog id="cloud-warning" aria-labelledby="cloud-warning-title">
     <h3 id="cloud-warning-title"></h3>
-    <ul id="cloud-warning-points"></ul>
+    <ul class="cloud-warning-points" id="cloud-warning-points"></ul>
     <div class="row-actions">
       <button type="button" id="cloud-warning-confirm" class="button-primary"></button>
       <button type="button" id="cloud-warning-cancel" class="button-secondary"></button>
@@ -964,7 +963,10 @@
       const data = node("dl", "card-facts");
       const fact = (label, text) => data.append(node("dt", "", label), node("dd", "", text));
       if (d.hosting_text) fact(t("diagnostic.card.hosting"), d.hosting_text);
-      fact(t("diagnostic.card.training"), row.training_text);
+      const rows = row.warning?.provider_rows;
+      // E3: the warning's rows, in place of `training_text` and the notes' paragraph.
+      if (rows) policyFacts(data, rows, t("diagnostic.card.training"));
+      else fact(t("diagnostic.card.training"), row.training_text);
       if (d.trial) fact(t("diagnostic.card.trial"), t("models.filters.answer_yes"));
       if (row.host) {
         data.append(node("dt", "", t("diagnostic.sections.address")));
@@ -972,7 +974,7 @@
         dd.append(node("span", "card-path is-inline", row.host));
         data.append(dd);
       }
-      const notes = d.notes_text ? node("p", "card-why", d.notes_text) : null;
+      const notes = !rows && d.notes_text ? node("p", "card-why", d.notes_text) : null;
       const dataSection = cardSection("data", "diagnostic.sections.data", data, notes);
 
       // The key: its field and « Enregistrer la clé », where it comes from, the hint.
@@ -1611,9 +1613,12 @@
       // Where the data goes: hosting, training, address, notes. OpenRouter relays: « Éditeur ».
       const data = node("dl", "card-facts");
       data.append(node("dt", "", t("diagnostic.card.hosting")), node("dd", "", p.hosting_text));
-      data.append(node("dt", "", t("diagnostic.card.training")), node("dd", "", p.training_text));
+      // E3: the provider's rows, in place of `training_text` and the notes' paragraph.
+      if (p.policy_rows) policyFacts(data, p.policy_rows, t("diagnostic.card.training"));
+      else data.append(node("dt", "", t("diagnostic.card.training")), node("dd", "", p.training_text));
       data.append(node("dt", "", t("diagnostic.sections.address")), node("dd", "card-path is-inline", p.host));
-      const dataSection = cardSection("data", "diagnostic.sections.data", data, p.notes_text ? node("p", "card-why", p.notes_text) : null);
+      const notes = !p.policy_rows && p.notes_text ? node("p", "card-why", p.notes_text) : null;
+      const dataSection = cardSection("data", "diagnostic.sections.data", data, notes);
 
       // The key: its field (password, never kept), « Enregistrer la clé », where it comes from.
       const keyRow = node("div", "card-key");
@@ -1810,6 +1815,47 @@
     let warningFor = null;
     let warningOpener = null; // the « Choisir ce modèle… » button that opened the warning
 
+    // E3: a pictogram, decorative: hidden from screen readers, which read the text beside it.
+    function warningIcon(icon) {
+      const mark = node("span", "cloud-warning-icon", icon ?? "");
+      mark.setAttribute("aria-hidden", "true");
+      return mark;
+    }
+
+    function warningPoint(icon, text) {
+      const li = node("li", "cloud-warning-point");
+      li.append(warningIcon(icon), node("span", "cloud-warning-text", text));
+      return li;
+    }
+
+    // E3: the provider's facts, one row each, read « libellé, valeur » (`<th scope="row">`).
+    function warningTable(rows) {
+      const body = node("tbody");
+      for (const row of rows) {
+        const tr = node("tr");
+        tr.dataset.row = row.key;
+        const th = node("th");
+        th.scope = "row";
+        th.append(warningIcon(row.icon), document.createTextNode(row.label_text));
+        tr.append(th, node("td", "", row.value_text));
+        body.append(tr);
+      }
+      const table = node("table", "cloud-warning-table");
+      table.append(body);
+      return table;
+    }
+
+    // E3: the cards' facts from the warning's rows (no pictogram: the card's list is plain);
+    // « Entraînement » takes the place of `training_text`, with its note.
+    function policyFacts(data, rows, trainingLabel) {
+      for (const row of rows ?? []) {
+        const label = row.key === "training" ? trainingLabel : row.label_text;
+        const dd = node("dd", "", row.value_text);
+        dd.dataset.row = row.key;
+        data.append(node("dt", "", label), dd);
+      }
+    }
+
     function openWarning(m, opener) {
       if (!m.warning) {
         // Without its warning, a cloud model cannot be confirmed, hence not chosen (AD-21).
@@ -1820,7 +1866,12 @@
       warningFor = m;
       warningOpener = opener;
       $("cloud-warning-title").textContent = m.warning.title_text;
-      const points = ["sent_text", "provider_text", "unseen_text"].map((k) => node("li", "", m.warning[k]));
+      // E3: three points, each with its pictogram; the provider's facts in a table.
+      const w = m.warning;
+      const icons = w.icons ?? {};
+      const provider = warningPoint(icons.provider, w.provider_heading_text ?? w.provider_text);
+      if (w.provider_rows?.length) provider.append(warningTable(w.provider_rows));
+      const points = [warningPoint(icons.sent, w.sent_text), provider, warningPoint(icons.unseen, w.unseen_text)];
       if (m.warning.catalog_text) points.push(node("li", "catalog-notice", m.warning.catalog_text));
       $("cloud-warning-points").replaceChildren(...points);
       $("cloud-warning-confirm").textContent = m.warning.confirm_text;

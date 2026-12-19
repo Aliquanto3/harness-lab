@@ -54,12 +54,32 @@ def test_shipped_models_keep_their_effective_fields_after_inheritance():
     expected = json.loads(SHIPPED.read_text(encoding="utf-8"))
     models, _ = _load().cloud_models
 
-    got = [
-        m.model_dump(mode="json", exclude={"provider_id", "recommended", "from_catalog"})
-        for m in models
-    ]
+    # E3: the notes now spread over the data policy's fields, checked below.
+    moved = {"provider_id", "recommended", "from_catalog", "notes_text", *config.POLICY_FIELDS}
+    got = [m.model_dump(mode="json", exclude=moved) for m in models]
 
-    assert got == expected
+    assert got == [{k: v for k, v in m.items() if k != "notes_text"} for m in expected]
+
+
+def test_shipped_notes_keep_every_date_and_variable_in_the_new_fields():
+    """E3: no fact lost when `notes_text` was split: each date and each variable name of a
+    v2.2.0 note is in one of the model's text fields now; so is each number (« 30 jours »,
+    « 429 »), each « quoted » name and each menu path (« Admin Console > Privacy »)."""
+    expected = {m["id"]: m["notes_text"] for m in json.loads(SHIPPED.read_text(encoding="utf-8"))}
+    models = {m.id: m for m in _load().cloud_models[0]}
+
+    for model_id, notes in expected.items():
+        facts = re.findall(
+            r"\d{4}-\d{2}-\d{2}|\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\d+(?:\.\d+)?|« [^»]+ »"
+            r"|[A-Z]\w*(?: [A-Z]\w*)* > [A-Z]\w*",
+            notes,
+        )
+        model = models[model_id]
+        now = " ".join(
+            str(getattr(model, name) or "") for name in ("notes_text", *config.POLICY_FIELDS)
+        )
+        for fact in facts:
+            assert fact in now, (model_id, fact)
 
 
 def test_openrouter_is_declared_as_a_keyless_catalog_without_attribution_headers():
@@ -77,7 +97,9 @@ def test_openrouter_is_declared_as_a_keyless_catalog_without_attribution_headers
     assert provider.extra_headers == {}
     assert provider.hosting_text == "Relais OpenRouter (États-Unis) puis l'hébergeur du modèle"
     assert provider.training == "unknown" and provider.aggregator
-    assert "OpenRouter" in provider.notes_text and "entraînement" in provider.notes_text
+    assert "entraînement" in provider.retention_text and "hébergeur" in provider.retention_text
+    assert "OpenRouter" in provider.notes_text and "openrouter.ai" in provider.notes_text
+    assert provider.training_note_text == "" and provider.terms_checked is None
     models, _ = _load().cloud_models
     assert not [m for m in models if m.provider_id == "openrouter"]
 
@@ -233,6 +255,55 @@ def test_an_aggregator_passes_on_neither_its_training_nor_its_sampling():
     declared = {**entry, "training": "no", "sampling": ["temperature"]}
     model = config.CloudModel.model_validate(config._with_provider(declared, aggregator))
     assert (model.training, model.sampling) == ("no", ["temperature"])
+
+
+_POLICY = {
+    "training_note_text": "sauf accord écrit",
+    "retention_text": "30 jours",
+    "offer_text": "Quotas en console",
+    "region_text": "Clause EEE",
+    "key_note_text": "Clé partagée",
+    "before_text": "Activez un plan",
+    "terms_checked": "2026-12-01",
+}
+
+
+def test_the_data_policy_is_inherited_field_by_field_and_an_empty_value_blocks_it():
+    """E3: each field as `notes_text`; `""` declared keeps the field empty."""
+    entry = {"id": "acme_one", "provider_id": "acme", "model": "one", "context": 1000}
+    model = config.CloudModel.model_validate(config._with_provider(entry, _provider(**_POLICY)))
+
+    assert {name: getattr(model, name) for name in config.POLICY_FIELDS} == _POLICY
+
+    own = {**entry, "offer_text": "", "region_text": "Ailleurs", "terms_checked": "2026-12-02"}
+    model = config.CloudModel.model_validate(config._with_provider(own, _provider(**_POLICY)))
+    assert (model.offer_text, model.region_text, model.terms_checked) == (
+        "",
+        "Ailleurs",
+        "2026-12-02",
+    )
+    assert (model.retention_text, model.key_note_text) == ("30 jours", "Clé partagée")
+
+
+def test_the_training_note_goes_with_the_training_only():
+    """E3: a model that declares its own `training`, or an aggregator's, gets no note."""
+    entry = {"id": "acme_one", "provider_id": "acme", "model": "one", "context": 1000}
+    own = config.CloudModel.model_validate(
+        config._with_provider({**entry, "training": "yes"}, _provider(**_POLICY))
+    )
+    relayed = config.CloudModel.model_validate(
+        config._with_provider(entry, _provider(catalog="openrouter", **_POLICY))
+    )
+
+    assert (own.training, own.training_note_text, own.retention_text) == ("yes", "", "30 jours")
+    assert (relayed.training, relayed.training_note_text) == ("unknown", "")
+    assert relayed.offer_text == "Quotas en console"
+
+
+@pytest.mark.parametrize("date", ["2026-1-01", "01/12/2026", "2026-12-01T00:00", "hier"])
+def test_terms_checked_is_a_yyyy_mm_dd_date(date):
+    with pytest.raises(ValidationError, match="terms_checked"):
+        _provider(terms_checked=date)
 
 
 def test_a_disabled_provider_leaves_its_models_out_silently():

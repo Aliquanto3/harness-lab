@@ -7,21 +7,55 @@ from functools import cache
 from typing import Any
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from harness_lab import config
 from harness_lab.config import CloudModel
 from harness_lab.messages import msg
 from harness_lab.models.engine import Sampling
 
+# E3: the rows of the warning's provider point, in their order; `training` is always shown,
+# the others only with a value.
+ROW_KEYS = ("training", "retention", "offer", "region", "key", "before", "notes", "terms_checked")
+_ROW_FIELDS = {
+    "retention": "retention_text",
+    "region": "region_text",
+    "key": "key_note_text",
+    "before": "before_text",
+    "notes": "notes_text",
+    "terms_checked": "terms_checked",
+}
+
+
+class WarningRow(BaseModel):
+    icon: str
+    label_text: str
+    row_text: str | None = None  # its plain line, when `warning.row_text` does not suit it
+
+
+class WarningIcons(BaseModel):
+    sent: str
+    provider: str
+    unseen: str
+
 
 class WarningText(BaseModel):
     title_text: str
     sent_text: str
-    provider_text: str
+    provider_text: str  # E3: the provider point's heading; its facts are `rows`
     unseen_text: str
     confirm_text: str
     cancel_text: str
+    row_text: str  # E3: « {libelle} : {valeur}. », one line of the plain text
+    icons: WarningIcons
+    rows: dict[str, WarningRow]
+
+    @field_validator("rows")
+    @classmethod
+    def _every_row(cls, value: dict[str, WarningRow]) -> dict[str, WarningRow]:
+        if set(value) != set(ROW_KEYS):
+            raise ValueError(f"warning.rows must hold exactly {', '.join(ROW_KEYS)}")
+        return value
 
 
 class CloudTestTool(BaseModel):
@@ -68,17 +102,70 @@ def fill(text: str, entry: CloudModel, content: CloudContent) -> str:
     )
 
 
-def warning_fr(entry: CloudModel, content: CloudContent) -> dict[str, str]:
-    """The `cloud-warning` of EXPERIENCE.md: common text, provider part from the entry."""
+def _first_upper(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def policy_rows(
+    source: Any, training: str, trial: bool, content: CloudContent
+) -> list[dict[str, str]]:
+    """E3: the provider point's rows (`ROW_KEYS` order, `warning.rows` labels), from the data
+    policy's fields of `source` (a `CloudModel` or a `CloudProvider`). « Entraînement » is
+    always there, its note after « — »; the trial's mention ends « Offre »; an empty value
+    leaves its row out."""
+    training_value = _first_upper(content.training_text.get(training, training))
+    # The note explains the source's own `training`: never shown with another one (an
+    # aggregator's card is shown `unknown`, whatever its provider declares).
+    note = getattr(source, "training_note_text", "").strip()
+    if note and training == getattr(source, "training", training):
+        training_value += f" — {note}"
+    offer = [getattr(source, "offer_text", "").strip()]
+    if trial:
+        offer.append(content.trial_text.strip())
+    values = {
+        "training": training_value,
+        "offer": " ".join(part for part in offer if part),
+        **{key: (getattr(source, name, "") or "").strip() for key, name in _ROW_FIELDS.items()},
+    }
+    rows = content.warning.rows
+    return [
+        {
+            "key": key,
+            "icon": rows[key].icon,
+            "label_text": rows[key].label_text,
+            "value_text": values[key],
+        }
+        for key in ROW_KEYS
+        if values[key]
+    ]
+
+
+def rows_text(rows: list[dict[str, str]], content: CloudContent) -> list[str]:
+    """E3: one plain line per row, « libellé : valeur. » (the tooltip, `provider_text`)."""
     w = content.warning
-    points = [fill(t, entry, content) for t in (w.sent_text, w.provider_text, w.unseen_text)]
-    if entry.notes_text:
-        points[1] += f" {entry.notes_text}"
+    return [
+        (w.rows[row["key"]].row_text or w.row_text).format(
+            libelle=row["label_text"], valeur=row["value_text"].rstrip(".")
+        )
+        for row in rows
+    ]
+
+
+def warning_fr(entry: CloudModel, content: CloudContent) -> dict[str, Any]:
+    """The `cloud-warning` of EXPERIENCE.md: common text, provider part from the entry. E3:
+    the provider point's facts as `provider_rows` (the windows' table) and as `provider_text`,
+    the plain text (its heading, then one line per row)."""
+    w = content.warning
+    rows = policy_rows(entry, entry.training, entry.trial, content)
+    heading = fill(w.provider_text, entry, content)
     return {
         "title_text": w.title_text,
-        "sent_text": points[0],
-        "provider_text": points[1],
-        "unseen_text": points[2],
+        "sent_text": fill(w.sent_text, entry, content),
+        "provider_heading_text": heading,
+        "provider_text": "\n".join([heading, *rows_text(rows, content)]),
+        "provider_rows": rows,
+        "unseen_text": fill(w.unseen_text, entry, content),
+        "icons": w.icons.model_dump(),
         "confirm_text": w.confirm_text,
         "cancel_text": w.cancel_text,
     }
@@ -144,13 +231,22 @@ def price_line_fr(entry: CloudModel, lang: str = "fr") -> str | None:
     return msg("cloud.price.line", lang, price=price, reason=price_reason_fr(entry, lang))
 
 
-def disclosure(entry: CloudModel) -> dict[str, Any]:
-    """AD-20: `active_model.disclosure` of a cloud model."""
+def disclosure(entry: CloudModel, content: CloudContent | None) -> dict[str, Any]:
+    """AD-20: `active_model.disclosure` of a cloud model. E3: with the data policy's fields
+    and, with a readable `content`, their lines (`lines_text`, one per row); without it, the
+    fields alone."""
+    lines = (
+        rows_text(policy_rows(entry, entry.training, entry.trial, content), content)
+        if content
+        else None
+    )
     return {
         "hosting_text": entry.hosting_text,
         "training": entry.training,
         "trial": entry.trial,
         "notes_text": entry.notes_text,
+        **{name: getattr(entry, name) for name in config.POLICY_FIELDS},
+        "lines_text": lines,
     }
 
 
@@ -173,7 +269,7 @@ def active_model(entry: CloudModel, lang: str = config.DEFAULT_LANGUAGE) -> dict
         "kind": "cloud",
         "ref": entry.id,
         "provider": entry.provider,
-        "disclosure": disclosure(entry),
+        "disclosure": disclosure(entry, content),
         "warning_text": (
             " ".join(
                 [

@@ -8,12 +8,47 @@ warning:
   sent_text: >-
     Ce qui part : chaque appel envoie tout le contexte (messages, prompt système, résultats
     d'outils, mémoire) à {fournisseur}, {hebergement}.
-  provider_text: "Ce qu'en fait le fournisseur : entraînement {entrainement}.{essai}"
+  # E3 : intitulé du point fournisseur ; ses faits sont les lignes de `rows`, tirées des
+  # champs de la déclaration (training_note_text, retention_text, offer_text, region_text,
+  # key_note_text, before_text, notes_text, terms_checked), une ligne vide n'est pas affichée.
+  provider_text: Ce qu'en fait le fournisseur
   unseen_text: >-
     Ce que le harnais ne voit plus : le gabarit et l'analyse des appels d'outils sont
     appliqués chez le fournisseur, et les tokens par segment sont estimés.
   confirm_text: Utiliser ce modèle
   cancel_text: Annuler
+  # Une ligne du tableau dans le texte brut (infobulle) ; {libelle} et {valeur} sont remplacés.
+  row_text: "{libelle} : {valeur}."
+  icons:
+    sent: "📤"
+    provider: "🏢"
+    unseen: "👁️"
+  rows:
+    training:
+      icon: "🎓"
+      label_text: Entraînement
+    retention:
+      icon: "🗄️"
+      label_text: Conservation
+    offer:
+      icon: "💳"
+      label_text: Offre
+    region:
+      icon: "🇪🇺"
+      label_text: Europe
+    key:
+      icon: "🔑"
+      label_text: Clé
+    before:
+      icon: "⚠️"
+      label_text: Avant le premier appel
+    notes:
+      icon: "📝"
+      label_text: À savoir
+    terms_checked:
+      icon: "📅"
+      label_text: Conditions relues le
+      row_text: "{libelle} {valeur}."
 
 # Valeurs de `training` et mention d'une offre d'essai.
 training_text:

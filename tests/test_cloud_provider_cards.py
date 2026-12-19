@@ -175,13 +175,39 @@ def test_diagnostic_lists_one_card_per_provider_without_any_call_nor_key(app):
         "hosting_text": mistral["hosting_text"],
         "training": _provider("mistral").training,
         "training_text": mistral["training_text"],
-        "notes_text": _provider("mistral").notes_text,
+        "notes_text": "",
+        "training_note_text": (
+            "sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez"
+            " l'option dans Admin Console > Privacy"
+        ),
+        "retention_text": "",
+        "offer_text": _provider("mistral").offer_text,
+        "region_text": "",
+        "key_note_text": "",
+        "before_text": _provider("mistral").before_text,
+        "terms_checked": None,
+        "policy_rows": mistral["policy_rows"],
         "count": None,
         "fetched_at": None,
         "stale": True,
         "error_text": None,
         "last_model": None,
     }
+    # E3: the card's list, the warning's rows (no trial on a provider), « Entraînement » first.
+    assert [(r["key"], r["label_text"]) for r in mistral["policy_rows"]] == [
+        ("training", "Entraînement"),
+        ("offer", "Offre"),
+        ("before", "Avant le premier appel"),
+    ]
+    assert mistral["policy_rows"][0]["value_text"].startswith(
+        "Oui par défaut, désactivable dans la console du fournisseur — sur le plan gratuit"
+    )
+    assert [r["key"] for r in cards["openrouter"]["policy_rows"]] == [
+        "training",
+        "retention",
+        "notes",
+    ]
+    assert cards["google"]["policy_rows"][-1]["value_text"] == "2026-09-30"
     assert cards["groq"]["key_state"] == "absent" and cards["groq"]["logo"] == "groq.png"
     assert cards["openrouter"]["logo"] == "openrouter.png"
     assert cards["groq"]["initials"] == "G"

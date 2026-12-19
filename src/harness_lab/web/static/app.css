@@ -3693,17 +3693,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-ink-soft);
 }
 
-.cloud-warning {
-  width: min(560px, 90vw);
-}
-
-.cloud-warning-points {
-  margin: 0;
-  padding-left: var(--spacing-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1);
-}
+/* E3: its width, points and table are pages.css's (shared with the Modèles page). */
 
 /* ---------- story 19: sub-agent (EXPERIENCE: Sous-agent au travail) ---------- */
 
