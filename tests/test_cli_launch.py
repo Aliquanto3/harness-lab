@@ -158,9 +158,12 @@ def test_the_launch_result_is_known_before_the_model_is_handed_out(monkeypatch):
         def hand_to(self, app_session, given, *, launch=False):
             seen.append((launched.done.is_set(), given, launch))
 
+        def finish_launch(self):  # E2: the search left for later, once the model is booting
+            seen.append("finish_launch")
+
     cli._run_diagnostic_then_boot(Session(), object(), launched)
 
-    assert seen == [(True, result, True)]
+    assert seen == [(True, result, True), "finish_launch"]
     assert launched.result is result and launch_page(launched.result) == "/"
 
 

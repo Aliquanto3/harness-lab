@@ -230,11 +230,13 @@ def _run_diagnostic_then_boot(
     session: DiagnosticSession, app_session: AppSession, launched: _Launched | None = None
 ) -> None:
     """The launch's diagnostic, then its model: a cloud model chosen at an earlier launch is
-    prepared without any request (AD-21). `launched` learns the result first."""
+    prepared without any request (AD-21). `launched` learns the result first. E2: then the
+    search a saved choice taken back at once left for later (`finish_launch`)."""
     result = session.run()
     if launched is not None:
         launched.set(result)
     session.hand_to(app_session, result, launch=True)
+    session.finish_launch()
 
 
 def _open_browser(port: int, first: bool, launched: _Launched) -> None:

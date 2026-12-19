@@ -23,7 +23,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -261,6 +261,9 @@ class DiagnosticSession:
         # CAP-4: off at launch (`discovery.discover` skips the Hugging Face cache and LM
         # Studio); turned on once, by `search_more`, for the rest of the session.
         self._extended = False
+        # E2: a saved choice taken back at once (`run`); the full search, its probes and the
+        # network check go on in `finish_launch`, after the boot. True until it publishes.
+        self.searching = False
         self._lock = threading.Lock()
         self._tests = 0  # « Tester » runs, for their `diag.{n}` ids (AD-21)
         # model id -> its last « Tester » outcome, for the page opened after it
@@ -526,9 +529,13 @@ class DiagnosticSession:
             )
             return False
 
-    def _handle_unexpected(self, exc: Exception) -> DiagnosticResult:
-        """AD-16: no exception crosses the session boundary, not even an unforeseen one."""
+    def _handle_unexpected(self, exc: Exception, *, keep: bool = False) -> DiagnosticResult:
+        """AD-16: no exception crosses the session boundary, not even an unforeseen one. E2:
+        `keep` (the quick decision, the background search) traces it only: the model handed
+        out, if any, stays."""
         self._error(self._t("unexpected.message"), self._cause(exc), self._t("unexpected.effect"))
+        if keep:
+            return self.last_result or DiagnosticResult(ready=False)
         self._emit_check(
             "model",
             "fail",
@@ -582,6 +589,8 @@ class DiagnosticSession:
         probe_only: set[str] | None = None,
         reprobe: frozenset[str] | set[str] = frozenset(),
         report_progress: bool = False,
+        plan_only: list[tuple[discovery.ModelCandidate, list[discovery.ModelCandidate]]]
+        | None = None,
     ) -> list[discovery.ModelCandidate]:
         """Every candidate, architecture from the probe cache. Unprobed files are probed in a
         child process, all of them or only those in `probe_only`. Lot E (E2): a file whose
@@ -594,7 +603,8 @@ class DiagnosticSession:
         `diagnostic_progress{done: 0, total}` once the cache has been read (`total` = the
         probes actually needed), then one after each probe. Several Ollama tags sharing one
         blob are probed once; the others take its outcome. R1: their headers are read for
-        the model table in the background (`catalog.warm_headers`)."""
+        the model table in the background (`catalog.warm_headers`). E2: with `plan_only`, no
+        probe: the files to probe, with their siblings, are appended to it."""
         candidates = discovery.discover(explicit_path, extended=self._extended)
         # R1: the model table's headers read now, beside the probes, not by the first
         # `/api/diagnostic` after the search.
@@ -646,18 +656,24 @@ class DiagnosticSession:
             elif entry is not None:
                 candidate.architecture = entry.get("architecture")
                 candidate.size_label = entry.get("size_label")
+        if plan_only is not None:  # E2: the background search probes them itself
+            plan_only.extend((candidate, siblings[candidate.path]) for candidate in to_probe)
+            return candidates
         total = len(to_probe)
         self._emit_progress(0, total, report_progress)
         for done, candidate in enumerate(to_probe, start=1):
-            self._probe_candidate(candidate)
-            for sibling in siblings[candidate.path]:
-                sibling.architecture, sibling.size_label = (
-                    candidate.architecture,
-                    candidate.size_label,
-                )
-                sibling.status, sibling.reason = candidate.status, candidate.reason
+            self._probe_one(candidate, siblings[candidate.path])
             self._emit_progress(done, total, report_progress)
         return candidates
+
+    def _probe_one(
+        self, candidate: discovery.ModelCandidate, siblings: list[discovery.ModelCandidate]
+    ) -> None:
+        """Probe `candidate`; the Ollama tags sharing its blob take its outcome."""
+        self._probe_candidate(candidate)
+        for sibling in siblings:
+            sibling.architecture, sibling.size_label = candidate.architecture, candidate.size_label
+            sibling.status, sibling.reason = candidate.status, candidate.reason
 
     def _emit_progress(self, done: int, total: int, report: bool) -> None:
         if report:
@@ -682,9 +698,26 @@ class DiagnosticSession:
         )
         return self.last_result
 
-    def _check_model_locked(self) -> DiagnosticResult:
+    def _emit_cloud_warnings(self) -> None:
         for error_text in self.cfg.cloud_models[1]:  # AD-20: left out, never blocking
             self._emit_check("cloud", "warn", self._rendered(error_text), blocking=False)
+
+    def _hand_out_cloud(
+        self, entry: CloudModel, candidates: list[discovery.ModelCandidate]
+    ) -> DiagnosticResult:
+        """The saved cloud model, taken back: AD-21, no request, no new warning."""
+        self.handed_out = True
+        self._emit_check(
+            "model",
+            "ok",
+            self._t("model.retained_saved_cloud", model=entry.model, provider=entry.provider),
+            blocking=False,
+        )
+        self.last_result = DiagnosticResult(ready=True, candidates=candidates, cloud_model=entry)
+        return self.last_result
+
+    def _check_model_locked(self) -> DiagnosticResult:
+        self._emit_cloud_warnings()
         saved = self.selected_model_path
         # Lot E (E2): the saved file, about to boot, is measured again if its entry is old.
         candidates = self._discover(
@@ -694,19 +727,7 @@ class DiagnosticSession:
         if self.selected_cloud:
             entry, reason = self._saved_cloud()
             if entry is not None and reason is None:  # AD-21: no request, no new warning
-                self.handed_out = True
-                self._emit_check(
-                    "model",
-                    "ok",
-                    self._t(
-                        "model.retained_saved_cloud", model=entry.model, provider=entry.provider
-                    ),
-                    blocking=False,
-                )
-                self.last_result = DiagnosticResult(
-                    ready=True, candidates=candidates, cloud_model=entry
-                )
-                return self.last_result
+                return self._hand_out_cloud(entry, candidates)
             notice_text = _m("model.notice_cloud", reason=reason)
         if self.selected_server:
             served = _served(candidates, self.selected_server)
@@ -1692,15 +1713,139 @@ class DiagnosticSession:
         get_journal().emit("diagnostic_check", payload)
 
     def run(self) -> DiagnosticResult:
-        """Run every diagnostic check once, in the order the story mandates."""
+        """Run every diagnostic check once: memory, port, model, network. E2: a saved choice
+        taken back without probing any file (`_resume_saved`) is returned at once; the
+        search, its probes and the network check are then `finish_launch`'s, after the
+        boot. Otherwise the probes come before the decision, as before E2."""
         try:
             self.check_memory()
+            self.check_port()
+            resumed = self._resume_saved()
+            if resumed is not None:
+                return resumed
             model_result = self.check_model()
             self.check_network()
-            self.check_port()
             return model_result
         except Exception as exc:  # noqa: BLE001 - AD-16: never let the thread die silently
             return self._handle_unexpected(exc)
+
+    def _resume_saved(self) -> DiagnosticResult | None:
+        """E2: the saved choice, handed out without probing any file, or `None` when it needs
+        the full search (first launch, no choice, a file to probe, a model no longer served
+        or a cloud model refused): `check_model` then decides, as before. A cloud model is
+        taken back without any discovery nor request (AD-21); a file only when measured by
+        the current probe and without remembered failure; a served model when a discovery
+        without probe (the servers' local lists) still serves it."""
+        with self._lock:
+            try:
+                resumed = self._resume_saved_locked()
+            except Exception as exc:  # noqa: BLE001 - AD-16: the full search decides then
+                self._handle_unexpected(exc, keep=True)
+                return None
+            self.searching = resumed is not None
+            return resumed
+
+    def _resume_saved_locked(self) -> DiagnosticResult | None:
+        if self.selected_cloud:
+            entry, reason = self._saved_cloud()
+            if entry is None or reason is not None:
+                return None
+            self._emit_cloud_warnings()
+            return self._hand_out_cloud(entry, [])
+        saved = self.selected_model_path
+        if saved:
+            if not probe.measured(saved) or probe.failed_entry(saved) is not None:
+                return None  # `measured` says the file is there, unchanged
+            candidates = self._discover(saved, probe_only=set())
+            chosen = _usable(candidates, saved)
+            if chosen is None:  # a specialized model, say
+                return None
+            self._emit_cloud_warnings()
+            return self._hand_out(chosen, candidates)
+        if self.selected_server:
+            candidates = self._discover(None, probe_only=set())
+            served = _served(candidates, self.selected_server)  # never a specialized one
+            if served is None:
+                return None
+            self._emit_cloud_warnings()
+            return self._hand_out_server(served, candidates, _m("model.previous_launch"))
+        return None
+
+    def finish_launch(self) -> None:
+        """E2: after `run` took a saved choice back and the boot began, the full search: the
+        discovery, the probes still needed (`diagnostic_progress` as at the launch), then the
+        network check. The probes run without the session's lock, so a choice made meanwhile
+        (`select_*`, `search_more`) never waits for them; the lock only publishes the
+        candidates, without changing what is ready, handed out or blocking (as
+        `search_more`). Nothing to do after a launch whose model check already searched."""
+        if not self.searching:
+            return
+        total = 0
+        try:
+            total = self._search_in_background()
+        except Exception as exc:  # noqa: BLE001 - AD-16: the model handed out stays
+            with self._lock:
+                self.searching = False
+            self._handle_unexpected(exc, keep=True)
+        # The last progress once published: the page reads the candidates again (E2).
+        self._emit_progress(total, total, True)
+        try:
+            self.check_network()
+        except Exception as exc:  # noqa: BLE001 - AD-16: never let the thread die silently
+            self._handle_unexpected(exc, keep=True)
+
+    def _search_in_background(self) -> int:
+        """E2: `finish_launch`'s search; the number of files probed."""
+        with self._lock:
+            extended, saved = self._extended, self.selected_model_path
+        planned: list[tuple[discovery.ModelCandidate, list[discovery.ModelCandidate]]] = []
+        candidates = self._discover(saved, plan_only=planned)
+        total = len(planned)
+        if total:
+            self._emit_progress(0, total, True)
+        for done, (candidate, siblings) in enumerate(planned, start=1):
+            # A file chosen meanwhile is probed by its own path too (`probe_path`, on the
+            # application session's worker): probed twice then, which is acceptable; the
+            # publication below never lets the slower outcome mark it incompatible wrongly.
+            self._probe_one(candidate, siblings)
+            if done < total:  # the last one once published
+                self._emit_progress(done, total, True)
+        probed = {candidate.path for candidate, _ in planned}
+        with self._lock:
+            previous = self.last_result or DiagnosticResult(ready=False)
+            self.last_result = replace(
+                previous,
+                candidates=self._merged(candidates, previous.candidates, probed, extended),
+            )
+            self.searching = False
+        return total
+
+    def _merged(
+        self,
+        candidates: list[discovery.ModelCandidate],
+        listed: list[discovery.ModelCandidate],
+        probed: set[str | None],
+        extended: bool,
+    ) -> list[discovery.ModelCandidate]:
+        """E2: the background search's candidates, with what happened meanwhile: a failure a
+        choice's own probe found (as `search_more`), a success that wins over this search's
+        failure of the same file, and the files `search_more` added after it began."""
+        known = {c.path: c for c in listed if c.status == "incompatible" and c.path}
+        for candidate in candidates:
+            path = candidate.path
+            if not path:
+                continue
+            if candidate.status == "found" and path in known and not probe.measured(path):
+                candidate.status, candidate.reason = "incompatible", known[path].reason
+            elif candidate.status == "incompatible" and path in probed and probe.measured(path):
+                entry = probe.probed_entry(path) or {}
+                candidate.status, candidate.reason = "found", None
+                candidate.architecture = entry.get("architecture")
+                candidate.size_label = entry.get("size_label")
+        if self._extended and not extended:
+            seen = {(c.source, c.path, c.ref) for c in candidates}
+            candidates += [c for c in listed if (c.source, c.path, c.ref) not in seen]
+        return candidates
 
 
 def launch_page(result: DiagnosticResult) -> str:

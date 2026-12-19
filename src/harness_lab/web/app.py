@@ -1237,8 +1237,9 @@ def create_app(
                 },
                 # Story 3 (corrections): the model search runs until the `model` check's
                 # first result; meanwhile, its last progress (probes done on probes needed).
-                "searching": result is None,
-                "progress": _search_progress() if result is None else None,
+                # E2: also while a saved choice taken back at once is searched behind it.
+                "searching": (searching := result is None or session.searching),
+                "progress": _search_progress() if searching else None,
                 "seq": tip,
                 "models_view": config.current_models_view(),
             }

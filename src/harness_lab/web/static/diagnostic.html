@@ -571,6 +571,9 @@
       if (!searching || !live) return;
       progress = payload;
       renderSearch();
+      // E2: the search behind a saved choice taken back at once ends with its last progress,
+      // sent once its candidates are published: they are read again.
+      if (payload.done >= payload.total) loadDiagnostic();
     }
 
     // Finition V1 (#27): « Plafond de dépense de la séance : x $ dépensés sur 5 $ », with the
