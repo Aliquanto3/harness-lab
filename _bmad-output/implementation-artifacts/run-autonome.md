@@ -364,3 +364,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 20:50 · B1 · CI · rouge sur 729712af (ruff format, tests/test_context_window_setting.py) ; format corrigé, poussé · fcfc00d1
 - 2026-12-19 20:50 · B1 · E2E · lancé (rag rag_rerank rag_lab rag_lab_attack rag_lab_sheets rag_lab_evaluate) · fcfc00d1
 - 2026-12-19 20:50 · A2 · dev · lancé (retrait des flèches, option 1, puis rebase sur main) · 09727f45
+- 2026-12-19 20:52 · B1 · E2E · rag, rag_rerank, rag_lab, rag_lab_attack, rag_lab_sheets, rag_lab_evaluate : 203 réussies, 0 échec ; agent_case, mcp_lab lancés · fcfc00d1
+- 2026-12-19 20:52 · A2 · dev · fini (flèches retirées, rebase sans conflit sur 4d2a749e) · 78e03a19
+- 2026-12-19 20:52 · A2 · second-avis · lancé (retrait) · 78e03a19
