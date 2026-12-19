@@ -8664,6 +8664,15 @@ def s_language(r: Run) -> None:
             r.goto_app()
 
 
+def _picker_reason(page: Page) -> str:
+    """The reason written beside the language picker (aria-describedby), empty if none."""
+    return page.evaluate(
+        "() => { const p = document.getElementById('language-picker');"
+        " const ids = (p.getAttribute('aria-describedby') || '').split(/\\s+/).filter(Boolean);"
+        " return ids.map(i => document.getElementById(i)?.textContent || '').join(' '); }"
+    )
+
+
 def _language(r: Run) -> None:
     page = r.page
     picker = page.locator("#language-picker")
@@ -8677,11 +8686,15 @@ def _language(r: Run) -> None:
         labels == ["Français", "English", "Deutsch"], "langues écrites en elles-mêmes", str(labels)
     )
     r.send("Bonjour")
-    ok, took = r.poll(lambda: picker.is_disabled(), 10)
-    title = picker.get_attribute("title") or ""
+    ok, took = r.poll(lambda: picker.is_disabled(), 10)  # aria-disabled counts (D1b)
+    title = _picker_reason(page)
+    picker.focus()
     r.check(
-        ok and "Videz d'abord la conversation" in title,
-        "après un tour : sélecteur désactivé, l'infobulle dit de vider la conversation",
+        ok
+        and "Videz d'abord la conversation" in title
+        and picker.evaluate("e => e === document.activeElement"),
+        "après un tour : sélecteur inerte mais focalisable, la raison écrite à côté dit de vider "
+        "la conversation",
         f"{title} ({took:.1f} s)",
     )
     refused = r.api("POST", "/api/intentions/language", {"language": "en"})
@@ -11549,12 +11562,12 @@ def _models_page_language(r: Run) -> None:
         panel = page.locator("#display-menu-panel")
         # A conversation under way: the picker locked, its tooltip says why.
         _open_display(page)
-        ok, took = r.poll(lambda: picker.is_disabled(), 10)
-        title = picker.get_attribute("title") or ""
+        ok, took = r.poll(lambda: picker.is_disabled(), 10)  # aria-disabled counts (D1b)
+        title = _picker_reason(page)
         r.check(
             ok and "Videz d'abord la conversation" in title,
-            "/diagnostic, un tour joué : sélecteur de langue désactivé, l'infobulle dit de vider "
-            "la conversation",
+            "/diagnostic, un tour joué : sélecteur de langue inerte, la raison écrite à côté dit "
+            "de vider la conversation",
             f"{title} ({took:.1f} s)",
         )
         cleared = r.api("POST", "/api/intentions/clear_conversation", {})

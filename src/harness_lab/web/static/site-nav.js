@@ -14,6 +14,7 @@
 //   main screen follows the session's events).
 
 import { language, ready, t } from "./i18n.js";
+import { isUnavailable, setUnavailable } from "./reasons.js";
 
 let changing = false; // the intention is on its way: the page reloads on success
 let external = false; // the page gives the picker's state (app.js)
@@ -76,10 +77,14 @@ export function renderLanguagePicker(next = info) {
   if (available && !offered) sayRefusal(null);
   offered = available;
   if (picker.value !== info.language) picker.value = info.language;
-  picker.disabled = locked || !info.idle || changing;
   const busy = info.busy_text || t("common.unavailable_outside_turn");
-  const title = locked ? t("common.language.locked") : info.idle ? t("common.language.help") : busy;
-  picker.title = title;
+  const reason = locked ? t("common.language.locked") : info.idle ? "" : busy;
+  // D1b: locked or busy, the picker stays focusable (aria-disabled) with its reason written
+  // beside it; only the request on its way really disables it.
+  picker.disabled = changing;
+  setUnavailable(picker, reason, { after: $("language-picker-box") ?? picker });
+  const title = reason ? "" : t("common.language.help");
+  if (!reason) picker.title = title;
   const box = $("language-picker-box");
   if (box) box.title = title;
   picker.setAttribute("aria-label", t("common.language.name"));
@@ -107,6 +112,10 @@ async function refreshState() {
 }
 
 async function changeLanguage(event) {
+  if (isUnavailable(event.target)) {
+    event.target.value = info?.language ?? language();
+    return;
+  }
   const wanted = event.target.value;
   const current = info?.language ?? language();
   event.target.value = current; // the option shown follows the session until the reload

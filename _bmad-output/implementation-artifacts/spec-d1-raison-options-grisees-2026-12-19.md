@@ -65,3 +65,7 @@ Relu `b4c30448..2a80df42` (correctifs de la passe 1), base toujours `origin/main
 - Nit · low · revue · accepté : un interrupteur de brique indisponible mais encore voulu (actif pour l'éteindre) n'est pas relié à `brick-why-<id>` ; il n'est pas bloqué, la ligne reste visible juste dessous.
 - Complexité : 0 constat.
 - Rejeté · medium · E2E `model_switch` (arrêt de la sonde < 3 s, vu à 3,4 s et 3,9 s) : pas de cause dans D1. La mesure part avant `stop.click()` (attentes Playwright) et couvre deux lectures de la page ; sur main (fabbfbb8) le même scénario donne 1,8 à 2,4 s sous la charge du poste, sur D1 0,2 à 1,9 s (6 passages, tous verts). Variance due à la charge des agents parallèles, seuil laissé à 3 s.
+
+## D1b : sélecteur de langue de la barre commune
+
+Reste de D1. `site-nav.js` (`renderLanguagePicker`) remplace `disabled` + `title` par `setUnavailable(picker, raison)` : le sélecteur verrouillé (`common.language.locked`) ou hors tour (`busy_text` ou `common.unavailable_outside_turn`) reste focalisable (`aria-disabled`), la raison est écrite après `#language-picker-box` (`.d1-reason`, reliée par `aria-describedby`) et disparaît à la réactivation. `changeLanguage` ignore tout changement tant que le sélecteur est inerte (`reasons.js` avale déjà clic, souris et touches d'un `<select>` inerte, inchangé). Seul le `changing` d'une requête en cours garde `disabled`. E2E réalignés : `_language` et le scénario `/diagnostic` lisent la raison via `_picker_reason` (aria-describedby).
