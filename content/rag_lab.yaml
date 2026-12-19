@@ -640,12 +640,18 @@ costs:
 # V1.2 story 4 : les onglets de vue, la question préparée, la comparaison de deux exécutions.
 tabs:
   label_text: "Vues de l'atelier"
-  build_text: "Construire"
-  compare_text: "Comparer"
-  evaluate_text: "Évaluer"
-  attack_text: "Attaquer"
-  sheets_text: "Fiches"
+  build_text: "1 Construire"
+  compare_text: "2 Comparer"
+  evaluate_text: "4 Évaluer"
+  attack_text: "3 Attaquer"
+  sheets_text: "Référence"
   soon_text: "{name} : à venir."
+todo:
+  build_text: "À faire ici : choisissez une question et une chaîne, puis lancez-la pour voir chaque étape."
+  compare_text: "À faire ici : épinglez une exécution, relancez avec un autre réglage, puis comparez les deux colonnes."
+  attack_text: "À faire ici : lancez une attaque contre la chaîne construite et regardez ce qu'elle laisse passer."
+  evaluate_text: "À faire ici : mesurez la chaîne sur des questions de référence pour savoir si elle répond juste."
+  sheets_text: "À consulter : les fiches des composants et des architectures, à lire quand vous en avez besoin."
 prepared:
   label_text: "Question préparée"
   free_text: "Question libre"
@@ -667,6 +673,7 @@ compare:
   pinned_text: "Épinglée"
   current_text: "Courante"
   empty_pin_text: "Aucune exécution épinglée."
+  go_build_text: "Aller à Construire"
   empty_current_text: "Aucune exécution terminée à comparer."
   need_pin_text: "Épinglez l'exécution courante (onglet Construire), puis relancez la chaîne avec un autre réglage."
   need_current_text: "Lancez la chaîne pour obtenir l'exécution courante."

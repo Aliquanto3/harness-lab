@@ -16386,12 +16386,13 @@ def _rag_lab_tabs(r: Run) -> None:
     page.locator("#rag-reset-chain").click()
     tabs = page.locator('#rag-tabs [role="tab"]')
     r.check(
-        tabs.all_inner_texts() == ["Construire", "Comparer", "Évaluer", "Attaquer", "Fiches"]
+        tabs.all_inner_texts()
+        == ["1 Construire", "2 Comparer", "3 Attaquer", "4 Évaluer", "Référence"]
         and page.locator('#rag-tab-build[aria-selected="true"]').count() == 1
         and page.locator("#rag-panel-build").is_visible()
         and page.locator("#rag-panel-compare").is_hidden()
         and page.locator("#rag-run").count() == 1,
-        "onglets : Construire · Comparer · Évaluer · Attaquer · Fiches, Construire par défaut",
+        "onglets : 1 Construire · 2 Comparer · 3 Attaquer · 4 Évaluer · Référence, 1 par défaut",
         str(tabs.all_inner_texts()),
     )
     # V1.2 story 19: Fiches shows its list (components, 11 architectures), its note stays hidden.
