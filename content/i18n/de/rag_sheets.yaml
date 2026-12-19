@@ -7,8 +7,8 @@ texts:
   levels_note_text: 'Expositionsstufen: Vorschlag, zu prüfen.'
   level_hint_text: 'Die Stufe benennt eine Exposition (niedrig: wenig exponiert, hoch: stark exponiert), nie ein Konformitätsurteil.'
   bench_empty_text: Noch nicht gemessen
-  upcoming_text: Architektur kommt in die Werkstatt (Story {story})
-  pending_text: 'Blätter folgen (Story 19b): {kinds}'
+  upcoming_text: Architektur kommt in die Werkstatt
+  pending_text: 'Blätter folgen: {kinds}'
   components_title_text: Komponenten
   architectures_title_text: Architekturen
   list_label_text: Verfügbare Blätter

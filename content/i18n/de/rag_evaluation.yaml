@@ -14,7 +14,7 @@ texts:
   reference_text: Referenz
   annotation_draft_text: Referenzannotation vorgeschlagen, zu validieren
   annotation_human_text: Annotiert von {by} am {on}
-  provenance_constructed_text: Für die Demonstration konstruierter Fall (aufzuzeichnen mit {local} und
+  provenance_constructed_text: Für die Demonstration konstruierter Fall (noch nicht gespielt mit {local} und
     {cloud})
   provenance_recorded_text: Aufgezeichnet am {date} mit {local} und {cloud}
   translated_text: Begründungen aus der Aufzeichnung übersetzt ({lang})

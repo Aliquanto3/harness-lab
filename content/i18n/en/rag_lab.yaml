@@ -1011,7 +1011,7 @@ sheets:
     when_text: "Use it to see what a per-question choice costs and brings, against a fixed chain. Avoid it when one strategy suits the corpus: the router adds a call and can be wrong. It only leaves steps of the chain out, it never adds one."
     cost_text: "Nothing at build or update time. At each query, one pass of the classifier per candidate strategy (a few tens of milliseconds on CPU); the bench measured 351 MB of added RAM. It saves the time of the steps it leaves out."
     literature_text: "Hypothesis H6, partly supported: per-query routing beats the best fixed choice, but the gain is modest and far from the oracle (43.7 against 39.3 fixed and 60.8 oracle, RAGRouter-Bench); it is mostly about cost (Adaptive-RAG)."
-    bench_text: "Routing was not measured by the preliminary bench (story 2: filter and grounding only). The routing hypotheses and the 50 % threshold are proposals. deberta-v3-xsmall is the model the V2 CAP-6 bench chose for routing by specialty."
+    bench_text: "Routing was not measured by the preliminary bench (filter and grounding only). The routing hypotheses and the 50 % threshold are proposals. deberta-v3-xsmall is the model the V2 bench chose for routing by specialty."
     sources:
       - label_text: "RAGRouter-Bench: per-query routing, 43.7 against 39.3 fixed and 60.8 oracle"
         url: "https://arxiv.org/html/2602.00296v2"
@@ -1033,7 +1033,7 @@ sheets:
     when_text: "Use it to remove from the context the off-topic passages that distract the model. Avoid a high threshold: a useful passage rejected does not come back, and the answer loses its support. A reranker's score is not a calibrated probability: its threshold holds for that model only."
     cost_text: "Nothing at build or update time. At each query, one pass of the reranker per candidate (141 ms median at the bench), even after a Reranking: the filter reads the candidates again."
     literature_text: "Hypothesis H7, not shown: a decision model would replace the intermediate LLM judges without loss of quality. Its accuracy is close to an LLM's, but it accepts more unsupported claims; no study covers a whole pipeline."
-    bench_text: "Bench of story 2 (fictitious set, 279 pairs in fr, en, de): at the 0.02 threshold, the reranker keeps 95 % of the expected passages and drops 64 % of the off-topic ones (92 % at 0.5). Threshold fitted on the set itself: optimistic."
+    bench_text: "Preliminary bench (fictitious set, 279 pairs in fr, en, de): at the 0.02 threshold, the reranker keeps 95 % of the expected passages and drops 64 % of the off-topic ones (92 % at 0.5). Threshold fitted on the set itself: optimistic."
     sources:
       - label_text: "Towards AI: Jev as a judge of claim verification (23 % against 13 %)"
         url: "https://pub.towardsai.net/jev-as-a-judge-for-rag-claim-verification-7b356619814c"

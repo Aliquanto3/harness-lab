@@ -108,7 +108,7 @@ def test_a_server_beyond_the_threshold_is_said_on_the_mcp_card(loop, web, snapsh
     text = ended["drift_text"]
     assert text.startswith("Microsoft Learn s'écarte de son instantané de")
     assert "1 outil ajouté (microsoft_learn_quiz)" in text and "seuil : 20 %" in text
-    assert "scripts/snapshot_mcp.py" in text
+    assert "scripts/" not in text  # no developer command in the learner text
     options = {o["id"]: o for o in _mcp_card()["options"]}
     assert options["mslearn"]["drift_text"] == text
     assert options["local"]["drift_text"] is None and options["datagouv"]["drift_text"] is None

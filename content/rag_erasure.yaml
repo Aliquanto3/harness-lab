@@ -130,7 +130,7 @@ places:
     erase_mode: reload
     provenance:
       kind: constructed
-      to_record_with: "le cache réel du CAG, story 10"
+      to_record_with: "le cache réel du CAG"
     story: 10
     architectures: [cag]
     label_text: "Cache de prompt (CAG)"
@@ -141,7 +141,7 @@ places:
     erase_mode: reload
     provenance:
       kind: constructed
-      to_record_with: "le préfixe réel du contexte long, story 10"
+      to_record_with: "le préfixe réel du contexte long"
     story: 10
     architectures: [long_context]
     label_text: "Préfixe en cache du contexte long"
@@ -196,7 +196,7 @@ texts:
   source_gone_text: "le code n'est plus dans la source"
   measured_text: "mesuré"
   illustrative_text: "illustratif · {provenance}"
-  upcoming_text: "architecture à venir, story {story} ; endroit mesuré sur {on}"
+  upcoming_text: "architecture à venir ; endroit mesuré sur {on}"
   vectors_text: "Les vecteurs ne sont pas calculés (aucun modèle d'embedding) : la ligne « Chunks et vecteurs » mesure le texte des passages, et le vecteur part avec son passage."
   cost_text: "Remise en conformité de {architecture} : {update}"
   costs_title_text: "Ce que coûte la remise en conformité (en mots)"
@@ -208,10 +208,10 @@ texts:
   holding_title_text: "Ce qui contient encore le code"
   holding_none_text: "Plus aucune copie ne contient le code."
   provenance:
-    constructed_text: "cas construit pour la démonstration (à enregistrer avec {model})"
+    constructed_text: "cas construit pour la démonstration (pas encore joué avec {model})"
     recorded_text: "enregistré le {date} avec {model}"
   limits_title_text: "Ce que la carte ne dit pas"
   limits:
-    - "Les endroits illustratifs sont écrits pour la démonstration : ils seront branchés sur les vrais dérivés quand les stories 10 à 14 les livreront."
-    - "L'index SQLite réel et sa table de vecteurs ne sont pas lus : la suppression par identifiant de document y sera vérifiée dans une story ultérieure."
+    - "Les endroits illustratifs sont écrits pour la démonstration : ils seront branchés sur les vrais dérivés quand elles seront livrées."
+    - "L'index SQLite réel et sa table de vecteurs ne sont pas lus : la suppression par identifiant de document y sera vérifiée dans une version ultérieure."
     - "Le fichier de contextes livré est lu tel quel et jamais modifié : construit sans la sentinelle, il ne la contient pas."

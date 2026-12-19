@@ -28,7 +28,7 @@ session:
     build: Click “Build the index” on the RAG card
     download_then_build: First download the embedding model, then click “Build the index”
     vec_unavailable: "Unavailable: the sqlite-vec extension does not load in this Python ({why}). The RAG cannot read its index; the other bricks work."
-    index_absent: "Unavailable: index missing ({path}). {build} (or run uv run python {script})."
+    index_absent: "Unavailable: index missing ({path}). {build}."
     index_unreadable: "Unavailable: the index {path} is unreadable ({kind}). {build} to rebuild it."
     built_file: ", {size} MB file"
     other_model: "Unavailable: the index was built with the embedding model “{built_id}” ({built_dims} dimensions{built_file}), whereas [rag.embedding] declares “{model}” ({dims} dimensions, {size} MB file). {build} to rebuild it."
@@ -186,7 +186,7 @@ session:
     server: "Preparing the model served by {provider}…"
     file: "Loading the model {file}…"
     already_active: "{label} is already active."
-    budget_cause: memory budget exceeded (AD-8)
+    budget_cause: memory budget exceeded
     nothing_released: Nothing is released or written.
     loading: "Loading {label}…"
     incompatible_model: Incompatible model.
@@ -357,7 +357,7 @@ session:
     github_not_connected: "Connect to GitHub first, in the MCP workshop: the connection cannot open without a token."
     # AD-9 (E089): the live tools/list against content/mcp_snapshots/, beyond the threshold.
     drift:
-      message: "{server} drifts from its snapshot by {gap}% (threshold: {threshold}%): {changes}. The gauge planned for its scenarios may no longer hold; run scripts/snapshot_mcp.py again to update the snapshot."
+      message: "{server} drifts from its snapshot by {gap}% (threshold: {threshold}%): {changes}. The gauge planned for its scenarios may no longer hold; the snapshot needs updating."
       added:
         one: "{count} tool added ({names})"
         other: "{count} tools added ({names})"
@@ -449,7 +449,7 @@ session:
       effect: "It lets the call through: the turn goes on."
     not_allowed:
       message: "The hook “{label}” returned the decision “{decision}”, not allowed at the point “{point}”."
-      cause: Decision outside the allowed list (AD-13).
+      cause: Decision outside the allowed list.
       effect: "It counts as “allow”: the turn goes on."
     audit_unwritable:
       message: The audit log could not be written.
@@ -526,7 +526,7 @@ session:
   rag_lab:
     content_invalid: "The RAG workshop's texts cannot be read (content/rag_lab.yaml): fix the file, then reload the page."
     content_invalid_effect: The “RAG workshop” page is still served without them.
-    fastembed_missing: "Unavailable: fastembed is not installed (it is not a HarnessLab dependency, only the fallback of story 12)."
+    fastembed_missing: "Unavailable: fastembed is not installed (it is not a HarnessLab dependency, only an optional fallback)."
     fastembed_files: "Unavailable: the fastembed model's files are not in {folder}. Copy them by hand: the RAG workshop downloads nothing."
     corpus_unreadable: "The RAG brick's corpus (content/rag.yaml) is unreadable: the RAG workshop cannot split anything."
     texts_unreadable: The RAG workshop's texts cannot be read.
@@ -781,7 +781,7 @@ tools:
     cut: "[Text cut at {limit} characters of {total}.]"
   registry:
     collision: "Two tools have the name “{name}”: the second is unavailable."
-    collision_cause: "Name collision in the tool registry (AD-14)."
+    collision_cause: "Name collision in the tool registry."
     collision_effect: "The first declared tool stays usable."
   # Lot B (N3): appended to a network or MCP tool's result the harness cut, seen by the model.
   truncated: "[Result truncated by the harness: {kept} of {total} tokens. Answer with what is kept, or run the tool again with a more precise request.]"
@@ -1718,11 +1718,11 @@ build_rag_index:
 context:
   attribution:
     message: "Approximate attribution: the attribution rendering differs from the prompt sent."
-    cause: "The template transforms the text of the messages (check 4 of AD-4)."
+    cause: "The template transforms the text of the messages (check 4)."
     effect: "The prompt sent is unchanged; the text that cannot be located is counted in the template."
   tokens:
     message: "Token check failed: the bytes of the tokens do not recompose the prompt."
-    cause: "The tokenizer's split does not match the text (check 6 of AD-4)."
+    cause: "The tokenizer's split does not match the text (check 6)."
     effect: "The token total stays exact; their distribution by segment may be shifted."
   neutralized: "The text contained {count} reserved model marker(s) ({tokens}). They were neutralised: a content cannot change the structure of the conversation."
   window:
@@ -1737,7 +1737,7 @@ context:
     read:
       unknown: "not measured yet, send a message"
       at_least: "at least ≈ {duration}"
-      beyond: ", beyond the {target} s aimed for at the first token (NFR-1)"
+      beyond: ", beyond the {target} s aimed for at the first token"
     unknown: unknown
 
 # `session/diagnostic.py`: the launch diagnostic's checks, the model choice and the cloud

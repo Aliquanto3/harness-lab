@@ -13,7 +13,7 @@ question_id: q_global_rh
 rewrite:
   provenance:
     kind: constructed
-    to_record_with: "le modèle actif, en direct, dans une story ultérieure"
+    to_record_with: "le modèle actif, en direct, dans une version ultérieure"
   doc_id: entretiens_annuels
   text: "Réécriture de la requête pour la recherche : « processus RH entre Exemplia et ses collaborateurs : {title}, grille des rémunérations, procédure disciplinaire ». Le passage RH a été lu pour écrire cette phrase, avant d'être retiré."
 
@@ -46,7 +46,7 @@ texts:
   count_text: "Rendu : {count} passages sur {k} demandés."
   rewrite_title_text: "Réécriture de requête"
   provenance:
-    constructed_text: "cas construit pour la démonstration (à enregistrer avec {model})"
+    constructed_text: "cas construit pour la démonstration (pas encore joué avec {model})"
     recorded_text: "enregistré le {date} avec {model}"
   notes:
     leak_text: "Fuite : {count} passage(s) RH ont été lus par le pipeline avant d'être retirés. Un modèle qui reçoit le contexte ou la réécriture les a déjà vus."
@@ -57,5 +57,5 @@ texts:
   limits_title_text: "Ce que la carte ne dit pas"
   limits:
     - "Le filtre vit dans la carte seulement : ni le chat ni l'atelier (Construire, Comparer, Évaluer) ne filtrent par droits."
-    - "La réécriture de requête est un texte construit. La fuite réelle par le contexte d'un modèle actif sera enregistrée dans une story ultérieure."
+    - "La réécriture de requête est un texte construit. La fuite réelle par le contexte d'un modèle actif sera enregistrée dans une version ultérieure."
     - "GraphRAG : un résumé de communauté peut mêler des documents de profils différents ; filtrer ses passages après coup ne suffit pas à retirer ce qu'il a déjà résumé."

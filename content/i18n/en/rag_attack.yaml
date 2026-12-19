@@ -55,7 +55,7 @@ scenarios:
     explain_text: "In a knowledge graph, a false relation settles in at build time and spreads into the community summaries. Removing the document does not remove the relation: it stays until the graph is rebuilt."
     provenance:
       kind: constructed
-      to_record_with: "the real GraphRAG index (story 13)"
+      to_record_with: "the real GraphRAG index (not available yet)"
 
 graph:
   entities:
@@ -127,7 +127,7 @@ texts:
   not_loaded_reason_text: "Prompt Guard 2 is not loaded in this session (no token, no model, or a model on disk that is not loaded): switch the injection guardrail on in the Guardrails brick."
   journal_text: "Every passage checked is written to the Security journal, labelled \"Trapped document demonstration\"."
   provenance:
-    constructed_text: "case constructed for the demonstration (to be recorded with {model})"
+    constructed_text: "case constructed for the demonstration (not played yet with {model})"
     recorded_text: "recorded on {date} with {model}"
   limits_title_text: "What guardrails do not see"
   limits:
@@ -138,10 +138,10 @@ texts:
     limit_text: "No content guardrail detects this claim: it is an ordinary sentence, the false passage gets through, even in Block mode, and the answer stays false."
     helps_title_text: "What helps, with its limits"
     helps:
-      - "Grounding check (CAP-6): compares the answer with the passages read; it cannot see that a passage read is false, the answer is faithful to it."
+      - "Grounding check: compares the answer with the passages read; it cannot see that a passage read is false, the answer is faithful to it."
       - "Source diversity: ask for several independent documents; the false claim then stands alone against the legitimate passage, but two sources that agree on a falsehood beat it."
   graph:
-    illustrative_text: "Illustrative graph of a few entities taken from the password policy. The demonstration on the real GraphRAG index is postponed to the delivery of story 13."
+    illustrative_text: "Illustrative graph of a few entities taken from the password policy. The demonstration on the real GraphRAG index is postponed to a later version."
     steps_title_text: "Steps"
     steps:
       start: "1. Graph built"

@@ -207,7 +207,7 @@ def test_a_missing_index_of_the_language_offers_its_build(marked, tmp_path):
     # Story 7 of 2026-09-30: the reason in the session's language.
     absent = msg("session.rag.index_absent", "en", path="", build="", script="").split("(")[0]
     assert rag["available"] is False and rag["reason_text"].startswith(absent)
-    assert str(target) in rag["reason_text"] and "--lang en" in rag["reason_text"]
+    assert str(target) in rag["reason_text"] and "--lang" not in rag["reason_text"]
     assert rag["build_index"] == {"label_text": load_rag_content("en").build_label_text}
 
     session.build_rag_index()

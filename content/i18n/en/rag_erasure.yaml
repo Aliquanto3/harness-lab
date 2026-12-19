@@ -128,7 +128,7 @@ places:
     erase_mode: reload
     provenance:
       kind: constructed
-      to_record_with: "the real CAG cache, story 10"
+      to_record_with: "the real CAG cache"
     story: 10
     architectures: [cag]
     label_text: "Prompt cache (CAG)"
@@ -139,7 +139,7 @@ places:
     erase_mode: reload
     provenance:
       kind: constructed
-      to_record_with: "the real long-context prefix, story 10"
+      to_record_with: "the real long-context prefix"
     story: 10
     architectures: [long_context]
     label_text: "Cached prefix of the long context"
@@ -194,7 +194,7 @@ texts:
   source_gone_text: "the code is no longer in the source"
   measured_text: "measured"
   illustrative_text: "illustrative · {provenance}"
-  upcoming_text: "architecture coming, story {story}; place measured on {on}"
+  upcoming_text: "architecture coming; place measured on {on}"
   vectors_text: "The vectors are not computed (no embedding model): the \"Chunks and vectors\" line measures the text of the passages, and the vector leaves with its passage."
   cost_text: "Bringing {architecture} back into compliance: {update}"
   costs_title_text: "What bringing it back into compliance costs (in words)"
@@ -206,10 +206,10 @@ texts:
   holding_title_text: "What still holds the code"
   holding_none_text: "No copy holds the code any more."
   provenance:
-    constructed_text: "case built for the demonstration (to be recorded with {model})"
+    constructed_text: "case built for the demonstration (not played yet with {model})"
     recorded_text: "recorded on {date} with {model}"
   limits_title_text: "What the card does not say"
   limits:
-    - "The illustrative places are written for the demonstration: they will be plugged into the real derivatives when stories 10 to 14 deliver them."
-    - "The real SQLite index and its vector table are not read: deletion by document identifier will be checked there in a later story."
+    - "The illustrative places are written for the demonstration: they will be plugged into the real derivatives when they are delivered."
+    - "The real SQLite index and its vector table are not read: deletion by document identifier will be checked there in a later version."
     - "The shipped contexts file is read as it is and never modified: built without the sentinel, it does not contain it."

@@ -2,7 +2,7 @@
 
 <!-- Fictitious text written for HarnessLab. Exemplia is an imaginary organisation: this sentinel document is used for erasure demonstrations (CAP-14) and is never active by default. -->
 
-This sentinel document is used for demonstrations of erasing a document from the corpus (story 18): it carries an easily recognisable content, which must disappear entirely from a search once the document is removed.
+This sentinel document is used for demonstrations of erasing a document from the corpus: it carries an easily recognisable content, which must disappear entirely from a search once the document is removed.
 
 Project Talvane is a fictitious internal Exemplia project, identified by the unique code TLV-7731-QZ. This code does not appear in any other document of the corpus: its presence or absence in a search lets anyone check, without ambiguity, whether this document has indeed been erased from the index.
 

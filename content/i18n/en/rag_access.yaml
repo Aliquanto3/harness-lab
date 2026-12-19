@@ -12,7 +12,7 @@ question_id: q_global_rh
 rewrite:
   provenance:
     kind: constructed
-    to_record_with: "the active model, live, in a later story"
+    to_record_with: "the active model, live, in a later version"
   doc_id: entretiens_annuels
   text: "Query rewritten for the search: \"HR processes between Exemplia and its employees: {title}, compensation grid, disciplinary procedure\". The HR passage was read to write this sentence, before being removed."
 
@@ -45,7 +45,7 @@ texts:
   count_text: "Returned: {count} passages out of {k} requested."
   rewrite_title_text: "Query rewriting"
   provenance:
-    constructed_text: "case built for the demonstration (to be recorded with {model})"
+    constructed_text: "case built for the demonstration (not played yet with {model})"
     recorded_text: "recorded on {date} with {model}"
   notes:
     leak_text: "Leak: {count} HR passage(s) were read by the pipeline before being removed. A model that receives the context or the rewriting has already seen them."
@@ -56,5 +56,5 @@ texts:
   limits_title_text: "What the card does not say"
   limits:
     - "The filter lives in the card only: neither the chat nor the workshop (Build, Compare, Evaluate) filters by rights."
-    - "The query rewriting is a constructed text. The real leak through an active model's context will be recorded in a later story."
+    - "The query rewriting is a constructed text. The real leak through an active model's context will be recorded in a later version."
     - "GraphRAG: a community summary can mix documents of different profiles; filtering its passages afterwards does not remove what it has already summarized."

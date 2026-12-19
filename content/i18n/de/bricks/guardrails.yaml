@@ -16,7 +16,7 @@ explanation_text:
     maskiert wurde.
   - - "Toxizität: `gravitee-io/distilbert-multilingual-toxicity-classifier`, ein quantisiertes ONNX-Modell, ohne torch."
     - "Personenbezogene Daten: Microsoft Presidio, mit einem spaCy-Modell für Französisch und einigen frankreichspezifischen Mustern (Sozialversicherungsnummer, Unternehmens-ID, Kennzeichen)."
-    - "Prompt-Injection: noch nicht installiert, siehe die nächste Story."
+    - "Prompt-Injection: in dieser Version noch nicht installiert."
   - >-
     Beide Modelle zusammen bleiben unter 1,5 GB Speicher, werden nur bei der ersten
     Nutzung geladen und können wieder entladen werden; keines verteilt echten

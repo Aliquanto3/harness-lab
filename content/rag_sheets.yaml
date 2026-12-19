@@ -13,8 +13,8 @@ texts:
   levels_note_text: 'Niveaux d''exposition : proposition, à relire.'
   level_hint_text: 'Le niveau dit une exposition (faible : peu exposée, élevé : très exposée), jamais un verdict de conformité.'
   bench_empty_text: Pas encore mesuré
-  upcoming_text: architecture à venir dans l'atelier (story {story})
-  pending_text: 'Fiches à venir (story 19b) : {kinds}'
+  upcoming_text: architecture à venir dans l'atelier
+  pending_text: 'Fiches à venir : {kinds}'
   components_title_text: Composants
   architectures_title_text: Architectures
   list_label_text: Fiches disponibles

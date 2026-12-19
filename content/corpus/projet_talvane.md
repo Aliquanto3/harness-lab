@@ -2,7 +2,7 @@
 
 <!-- Texte fictif rédigé pour HarnessLab. Exemplia est une organisation imaginaire : ce document sentinelle sert aux démonstrations d'effacement (CAP-14) et n'est jamais actif par défaut. -->
 
-Ce document sentinelle sert aux démonstrations d'effacement d'un document du corpus (story 18) : il porte un contenu facilement reconnaissable, qui doit disparaître entièrement d'une recherche une fois le document retiré.
+Ce document sentinelle sert aux démonstrations d'effacement d'un document du corpus : il porte un contenu facilement reconnaissable, qui doit disparaître entièrement d'une recherche une fois le document retiré.
 
 Le projet Talvane est un projet interne fictif d'Exemplia, identifié par le code unique TLV-7731-QZ. Ce code n'apparaît dans aucun autre document du corpus : sa présence ou son absence dans une recherche permet de vérifier, sans ambiguïté, si ce document a bien été effacé de l'index.
 

@@ -7,8 +7,8 @@ texts:
   levels_note_text: 'Exposure levels: proposal, to be reviewed.'
   level_hint_text: 'The level states an exposure (low: little exposed, high: very exposed), never a compliance verdict.'
   bench_empty_text: Not measured yet
-  upcoming_text: architecture coming to the workshop (story {story})
-  pending_text: 'Sheets to come (story 19b): {kinds}'
+  upcoming_text: architecture coming to the workshop
+  pending_text: 'Sheets to come: {kinds}'
   components_title_text: Components
   architectures_title_text: Architectures
   list_label_text: Available sheets

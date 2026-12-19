@@ -1021,7 +1021,7 @@ sheets:
     when_text: "À utiliser pour voir ce qu'un choix par question coûte et rapporte, face à une chaîne figée. À éviter quand une seule stratégie convient au corpus : le routeur ajoute un appel et peut se tromper. Il ne fait qu'écarter des étapes de la chaîne, il n'en ajoute jamais."
     cost_text: "Rien à la construction ni à la mise à jour. À chaque requête, un passage du classifieur par stratégie candidate (quelques dizaines de millisecondes sur CPU) ; le banc a mesuré 351 Mo de RAM ajoutée. Il fait gagner le temps des étapes qu'il écarte."
     literature_text: "Hypothèse H6, partiellement soutenue : le routage par requête bat le meilleur choix figé, mais le gain est modeste et loin de l'oracle (43,7 contre 39,3 figé et 60,8 oracle, RAGRouter-Bench) ; il porte surtout sur le coût (Adaptive-RAG)."
-    bench_text: "Le routage n'a pas été mesuré par le banc préalable (story 2 : filtre et ancrage seulement). Les hypothèses de routage et le seuil de 50 % sont des propositions. deberta-v3-xsmall est le modèle que le banc CAP-6 de la V2 avait retenu pour le routage par spécialité."
+    bench_text: "Le routage n'a pas été mesuré par le banc préalable (filtre et ancrage seulement). Les hypothèses de routage et le seuil de 50 % sont des propositions. deberta-v3-xsmall est le modèle que le banc de la V2 avait retenu pour le routage par spécialité."
     sources:
       - label_text: "RAGRouter-Bench : routage par requête, 43,7 contre 39,3 figé et 60,8 oracle"
         url: "https://arxiv.org/html/2602.00296v2"
@@ -1043,7 +1043,7 @@ sheets:
     when_text: "À utiliser pour retirer du contexte les passages hors sujet qui distraient le modèle. À éviter avec un seuil haut : un passage utile rejeté ne revient pas, et la réponse perd son appui. Le score d'un reranker n'est pas une probabilité calibrée : son seuil ne vaut que pour ce modèle."
     cost_text: "Rien à la construction ni à la mise à jour. À chaque requête, un passage du reranker par candidat (141 ms médian au banc), même si un Reranking précède : le filtre relit les candidats."
     literature_text: "Hypothèse H7, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité. Son exactitude est proche d'un LLM, mais il accepte plus d'affirmations non étayées ; aucune étude ne porte sur un pipeline complet."
-    bench_text: "Banc de la story 2 (jeu fictif, 279 paires en fr, en, de) : au seuil 0,02, le reranker garde 95 % des passages attendus et écarte 64 % des passages hors sujet (92 % au seuil 0,5). Seuil ajusté sur le jeu lui-même : optimiste."
+    bench_text: "Banc préalable (jeu fictif, 279 paires en fr, en, de) : au seuil 0,02, le reranker garde 95 % des passages attendus et écarte 64 % des passages hors sujet (92 % au seuil 0,5). Seuil ajusté sur le jeu lui-même : optimiste."
     sources:
       - label_text: "Towards AI : Jev comme juge de vérification d'affirmations (23 % contre 13 %)"
         url: "https://pub.towardsai.net/jev-as-a-judge-for-rag-claim-verification-7b356619814c"

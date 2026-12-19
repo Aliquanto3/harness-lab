@@ -55,7 +55,7 @@ scenarios:
     explain_text: "In einem Wissensgraphen setzt sich eine falsche Relation beim Aufbau fest und breitet sich in den Community-Zusammenfassungen aus. Das Dokument zu entfernen entfernt die Relation nicht: Sie bleibt bis zum Neuaufbau des Graphen."
     provenance:
       kind: constructed
-      to_record_with: "dem echten GraphRAG-Index (Story 13)"
+      to_record_with: "dem echten GraphRAG-Index (noch nicht verfügbar)"
 
 graph:
   entities:
@@ -127,7 +127,7 @@ texts:
   not_loaded_reason_text: "Prompt Guard 2 ist in dieser Sitzung nicht geladen (kein Token, kein Modell oder ein Modell auf der Platte, das nicht geladen ist): Aktivieren Sie die Injektions-Leitplanke im Baustein Leitplanken."
   journal_text: "Jede geprüfte Passage wird im Sicherheitsjournal eingetragen, mit der Bezeichnung „Demonstration Präpariertes Dokument“."
   provenance:
-    constructed_text: "für die Demonstration konstruierter Fall (aufzuzeichnen mit {model})"
+    constructed_text: "für die Demonstration konstruierter Fall (noch nicht gespielt mit {model})"
     recorded_text: "aufgezeichnet am {date} mit {model}"
   limits_title_text: "Was Leitplanken nicht sehen"
   limits:
@@ -138,10 +138,10 @@ texts:
     limit_text: "Keine inhaltliche Leitplanke erkennt diese Behauptung: Es ist ein gewöhnlicher Satz, die falsche Passage kommt durch, selbst im Modus Blockieren, und die Antwort bleibt falsch."
     helps_title_text: "Was hilft, mit seinen Grenzen"
     helps:
-      - "Verankerungsprüfung (CAP-6): vergleicht die Antwort mit den gelesenen Passagen; sie sieht nicht, dass eine gelesene Passage falsch ist, die Antwort ist ihr treu."
+      - "Verankerungsprüfung: vergleicht die Antwort mit den gelesenen Passagen; sie sieht nicht, dass eine gelesene Passage falsch ist, die Antwort ist ihr treu."
       - "Vielfalt der Quellen: mehrere unabhängige Dokumente verlangen; die falsche Behauptung steht dann allein gegen die legitime Passage, aber zwei Quellen, die sich auf eine Unwahrheit einigen, schlagen sie."
   graph:
-    illustrative_text: "Illustrativer Graph mit einigen Entitäten aus der Passwortrichtlinie. Die Demonstration am echten GraphRAG-Index ist auf die Lieferung von Story 13 verschoben."
+    illustrative_text: "Illustrativer Graph mit einigen Entitäten aus der Passwortrichtlinie. Die Demonstration am echten GraphRAG-Index ist auf eine spätere Version verschoben."
     steps_title_text: "Schritte"
     steps:
       start: "1. Graph aufgebaut"
