@@ -11,6 +11,7 @@ from harness_lab.cloud import (
     active_model,
     disclosure,
     load_cloud_content,
+    policy_rows,
     warning_fr,
 )
 
@@ -105,6 +106,28 @@ def test_a_bare_entry_keeps_its_training_row_alone():
             "value_text": "Inconnu, selon l'hébergeur vers lequel la requête est relayée",
         }
     ]
+
+
+def test_a_training_note_is_never_shown_with_another_training():
+    """An aggregator's card is shown `unknown`: its provider's note on `training` stays out."""
+    provider = config.CloudProvider.model_validate(
+        {
+            "id": "relay",
+            "provider": "Relay",
+            "base_url": "https://relay.example/v1",
+            "api": "openai_chat",
+            "hosting_text": "Relay",
+            "training": "no",
+            "training_note_text": "jamais sur l'offre payante",
+            "catalog": "openrouter",
+        }
+    )
+    content = load_cloud_content("fr")
+
+    assert "—" not in policy_rows(provider, "unknown", False, content)[0]["value_text"]
+    assert policy_rows(provider, "no", False, content)[0]["value_text"].endswith(
+        "— jamais sur l'offre payante"
+    )
 
 
 @pytest.mark.parametrize(

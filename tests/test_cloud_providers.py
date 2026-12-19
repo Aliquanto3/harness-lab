@@ -63,12 +63,17 @@ def test_shipped_models_keep_their_effective_fields_after_inheritance():
 
 def test_shipped_notes_keep_every_date_and_variable_in_the_new_fields():
     """E3: no fact lost when `notes_text` was split: each date and each variable name of a
-    v2.2.0 note is in one of the model's text fields now."""
+    v2.2.0 note is in one of the model's text fields now; so is each number (« 30 jours »,
+    « 429 »), each « quoted » name and each menu path (« Admin Console > Privacy »)."""
     expected = {m["id"]: m["notes_text"] for m in json.loads(SHIPPED.read_text(encoding="utf-8"))}
     models = {m.id: m for m in _load().cloud_models[0]}
 
     for model_id, notes in expected.items():
-        facts = re.findall(r"\d{4}-\d{2}-\d{2}|\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b", notes)
+        facts = re.findall(
+            r"\d{4}-\d{2}-\d{2}|\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\d+(?:\.\d+)?|« [^»]+ »"
+            r"|[A-Z]\w*(?: [A-Z]\w*)* > [A-Z]\w*",
+            notes,
+        )
         model = models[model_id]
         now = " ".join(
             str(getattr(model, name) or "") for name in ("notes_text", *config.POLICY_FIELDS)

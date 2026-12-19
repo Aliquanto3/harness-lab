@@ -114,7 +114,10 @@ def policy_rows(
     always there, its note after « — »; the trial's mention ends « Offre »; an empty value
     leaves its row out."""
     training_value = _first_upper(content.training_text.get(training, training))
-    if note := getattr(source, "training_note_text", "").strip():
+    # The note explains the source's own `training`: never shown with another one (an
+    # aggregator's card is shown `unknown`, whatever its provider declares).
+    note = getattr(source, "training_note_text", "").strip()
+    if note and training == getattr(source, "training", training):
         training_value += f" — {note}"
     offer = [getattr(source, "offer_text", "").strip()]
     if trial:

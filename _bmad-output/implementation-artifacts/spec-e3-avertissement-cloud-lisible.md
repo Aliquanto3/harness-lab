@@ -92,3 +92,16 @@ Répartir le `notes_text` actuel de chaque `[[cloud.providers]]` et de chaque `[
 - Cartes de la page Modèles : les lignes en `<dt>`/`<dd>` sans pictogramme (les clés des faits lues par l'E2E restent du texte), « Entraînement » garde son libellé de carte et prend la valeur avec sa note.
 - Le titre de la fenêtre n'a pas de pictogramme (☁️ de la maquette) : le contrat ne prévoit que `icons.{sent,provider,unseen}`.
 - E2E : `_cloud_warning_table` vérifie le tableau dans `diagnostic` et `model_switch` ; capture `22a-avertissement-cloud-atelier.jpg`.
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu 0cba352f, CI absente)
+Base origin/main 05c2ce86 inchangée, pas de rebase. CI absente : le workflow ne part que sur une PR (`pull_request`) et la branche n'en a pas encore ; elle jouera la suite complète à l'ouverture de la PR.
+- Nit, low, second avis 1 (`lines_text` lu par aucune interface) : rejeté. La précision 5 et le § « disclosure() » le demandent (une ligne par champ, `None` sans contenu lisible) ; il fait partie du contrat `active_model.disclosure` (AD-20), testé.
+- Nit, low, second avis 2 (note d'entraînement d'un agrégateur affichée « Inconnu — note » sur sa carte) : corrigé. `policy_rows` n'ajoute la note que si l'entraînement affiché est celui de la source ; test `test_a_training_note_is_never_shown_with_another_training`.
+- Nit, low, second avis 3 (test « aucun fait perdu » limité aux dates et variables) : corrigé. Il vérifie aussi les nombres (« 30 », « 429 », « 3.6 »), les segments « entre guillemets » et les chemins de menu (« Admin Console > Privacy »).
+- Nit, low, second avis 4 (pas de contrôle contre une clé collée dans les nouveaux champs) : rejeté. `notes_text` n'a jamais eu ce contrôle (aucun dans config.py) ; ces champs viennent de harness-lab.toml, écrit par l'opérateur.
+- Nit, low, second avis 5 (gemma : « Entraînement : Non », réserve hors EEE dans « À savoir ») : rejeté, choix de la précision 4.
+- Nit, low, reviewer (carte de modèle d'essai, gemma) : la ligne « Offre » reprend la mention d'essai et la carte garde aussi « Essai : Oui ». Redondance visible, pas fausse ; reporté.
+- Ajouts hors contrat (`provider_heading_text`, `row_text`, `lines_text`, `policy_rows`) : relus, cohérents avec la Réalisation, aucun constat. CSS : couleurs par jetons (`--color-line`, `--color-ink-soft`) définis en clair et en sombre, police `body-sm` agrandie en projection ; libellés `nowrap` au plus « Bedingungen geprüft am », tient dans 40rem.
+- Complexité : 0 constat (aucune structure qui grossit à l'exécution).
