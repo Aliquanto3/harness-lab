@@ -17,13 +17,13 @@ Quelques mots utilisés ici :
 - **Token** : un morceau de mot. Les modèles comptent leur lecture et leur écriture en tokens,
   et les fournisseurs cloud facturent au token.
 
-- [Page Sécurité et bouton Journal](#page-sécurité-et-bouton-journal)
+- [Page Sécurité et bouton Activité](#page-sécurité-et-bouton-activité)
 - [Autorisations des outils MCP](#autorisations-des-outils-mcp)
 - [Connexion à GitHub](#connexion-à-github)
 - [Garde-fous (toxicité, données personnelles, injection)](#garde-fous-toxicité-données-personnelles-injection)
 - [Ce que le harnais ne protège pas](#ce-que-le-harnais-ne-protège-pas)
 
-## Page Sécurité et bouton Journal
+## Page Sécurité et bouton Activité
 
 L'onglet **Sécurité** de la barre de navigation (`/security`, entre MCP et Modèles) est
 fait pour un RSSI. Il ne règle rien : les réglages restent dans l'Atelier MCP et dans la brique
@@ -41,7 +41,7 @@ Garde-fous. La page montre, de haut en bas :
 - **Les contrôles actifs**, à déplier : autorisations des outils, les trois garde-fous, les
   hooks (contrôles automatiques avant ou après une étape), la liste blanche réseau (les seuls
   sites joignables) et la connexion GitHub.
-- **Le journal de sécurité complet**, le plus récent en haut. Chaque ligne se déplie et donne
+- **Le journal de sécurité**, le plus récent en haut. Chaque ligne se déplie et donne
   la raison : qui a décidé, et ce qui n'est pas parti. Le bouton « Télécharger (CSV) »
   l'enregistre en tableur.
 - **Les 12 limites** de ce que le harnais ne protège pas (voir
@@ -49,10 +49,10 @@ Garde-fous. La page montre, de haut en bas :
 
 La page se met à jour en direct pendant la séance.
 
-Le bouton **Journal** est dans la barre de navigation des six pages. Son compteur rouge
+Le bouton **Activité** est dans la barre de navigation des six pages. Son compteur rouge
 compte les refus et les blocages de la séance. Il ne revient à zéro qu'au redémarrage de
-HarnessLab, comme le journal. Un clic ouvre les 5 derniers événements (outil ou garde-fou,
-décision, raison). Le lien « Tout le journal » ouvre la page Sécurité.
+HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil ou garde-fou,
+décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité.
 
 ## Autorisations des outils MCP
 

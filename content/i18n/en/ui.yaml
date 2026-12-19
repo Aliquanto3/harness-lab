@@ -75,7 +75,7 @@ common:
     mcp: "MCP"
     mcp_title: "MCP workshop: the MCP protocol to handle (JSON-RPC handshake, tool documentation, call)"
     security: "Security"
-    security_title: "Security: risk matrix, active controls, full journal and the harness's limits"
+    security_title: "Security: risk matrix, active controls, full security journal and the harness's limits"
   glossary:
     button: "Glossary"
     title: "Harness glossary"
@@ -99,7 +99,7 @@ common:
     position: "Step {n} / {total}"
     announce: "Step {n} of {total}: {name}"
   # Story 9 (CAP-7, CAP-9): the barre commune's two buttons (`bar.js`), shared by the five
-  # pages: « Dépense » (the session's spend and its economies) and « Journal » (its refusals
+  # pages: « Dépense » (the session's spend and its economies) and « Activité » (its refusals
   # and blocks, with a 5-event preview).
   bar:
     spend:
@@ -144,9 +144,9 @@ common:
         ring_unpriced: "Outside the ring: {calls} with no declared price (it cannot be priced, so it is not in the ring)."
         empty: "Nothing counted yet."
     log:
-      label: "Log"
+      label: "Activity"
       panel_title: "Latest events"
-      all_link: "Whole log"
+      all_link: "Security journal (Security page)"
       empty: "No event yet."
       filter_security: "Security only"
       more: "Show more"
@@ -162,9 +162,9 @@ common:
         one: "{count} refusal"
         other: "{count} refusals"
       aria_label:
-        one: "Log, {count} refusal or block"
-        other: "Log, {count} refusals or blocks"
-      aria_label_zero: "Log, no refusal or block"
+        one: "Activity, {count} refusal or block"
+        other: "Activity, {count} refusals or blocks"
+      aria_label_zero: "Activity, no refusal or block"
       decisions:
         allow: "Allowed"
         allow_once: "Allowed once"
@@ -205,7 +205,7 @@ common:
       llm: "HarnessLab's LLM workshop: inside the active model, its tokens, its vectors and its token-by-token generation."
       rag: "HarnessLab's RAG workshop: build a search chain (chunking, embedding, vector database, reranking), compare it, attack it and evaluate it."
       mcp: "HarnessLab's MCP workshop: the MCP protocol step by step, from the JSON-RPC handshake to a tool call."
-      security: "HarnessLab security: risk matrix, active controls, full journal and the harness's limits."
+      security: "HarnessLab security: risk matrix, active controls, full security journal and the harness's limits."
       diagnostic: "HarnessLab models: installed models, capabilities, download and the machine's diagnostic."
 
 main:
@@ -567,7 +567,7 @@ main:
           one: "Reuse the history ({count} exchange)"
           other: "Reuse the history ({count} exchanges)"
         compacted: "The history was compacted or trimmed before this turn: it is reused as the model received it (summary included)."
-        unavailable: "This turn's history cannot be rebuilt from the journal: it will not be reused."
+        unavailable: "This turn's history cannot be rebuilt from the event log: it will not be reused."
       freeze_prompt: "Freeze this system prompt in the case"
       approval:
         label: "Human approval (H5) during the run"
@@ -1247,7 +1247,7 @@ main:
     core:
       loop: "Loop of model calls, with bounds on the number of calls and retries."
       llm: "Local engine or cloud provider, and conversation template."
-      orchestration: "Step log and the Orchestration view."
+      orchestration: "Event log and the Orchestration view."
   outbound_summary:
     no_turn: "No turn shown: nothing left the workstation during a turn."
     at_turn: "At turn {n}"
@@ -1721,7 +1721,7 @@ mcp:
     allow_once: "Allow once"
     deny: "Deny"
   security_journal:
-    download: "Download the journal (CSV)"
+    download: "Download the security journal (CSV)"
   github:
     title: "GitHub"
     intro: "Connect with your GitHub account by OAuth (a delegated authorization, without sharing your password), HarnessLab app, device flow (a code to enter). HarnessLab only gets the rights you accept, as a token (a proof of access limited to those rights)."
@@ -2080,7 +2080,7 @@ security:
     blocked: "What got blocked?"
     not_covered: "What is not covered?"
     go_matrix: "See it in the matrix"
-    go_journal: "See it in the journal"
+    go_journal: "See it in the security journal"
     go_limits: "See the limits"
   path:
     title: "The path of a message"
@@ -2100,7 +2100,7 @@ security:
       text: "The harness applies the tool's rule: allow, ask you, refuse."
       go: "Risk matrix"
     journal:
-      title: "Journal"
+      title: "Security journal"
       text: "Every decision is logged there, with no secret."
       go: "Security journal"
     events:

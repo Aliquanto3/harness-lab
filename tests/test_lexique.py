@@ -46,9 +46,9 @@ TOP_BAR = {
     "de": re.compile(r"obere Leiste", re.I),
 }
 TOP_BAR_OK = {
-    "fr": re.compile(r"«\s*(Dépense|Journal)"),
-    "en": re.compile(r"[“«]\s*(Spend|Log)\b"),
-    "de": re.compile(r"[„«]\s*(Ausgaben|Journal)"),
+    "fr": re.compile(r"«\s*(Dépense|Activité)"),
+    "en": re.compile(r"[“«]\s*(Spend|Activity)\b"),
+    "de": re.compile(r"[„«]\s*(Ausgaben|Aktivität)"),
 }
 SKIPPED = ("corpus", "demo_files", "mcp_snapshots", "i18n")
 
@@ -141,3 +141,58 @@ def test_the_bottom_bar_is_a_named_region():
     assert 'role="region"' in tag and 'role="toolbar"' not in tag
     assert re.search(r'aria-label="Barre du bas : [^"]{10,}"', tag)
     assert 'data-i18n-aria-label="common.b2_ui.toolbar_label"' in tag
+
+
+# D4: one name per journal. Bar button « Activité », event log « Journal des événements »,
+# security page « Journal de sécurité », hook file « Journal d'audit ».
+JOURNALS = {
+    "fr": {
+        "bar": "Activité",
+        "events": "Journal des événements",
+        "security": "Journal de sécurité",
+    },
+    "en": {"bar": "Activity", "events": "Event log", "security": "Security journal"},
+    "de": {"bar": "Aktivität", "events": "Ereignisprotokoll", "security": "Sicherheitsprotokoll"},
+}
+
+
+def _ui(lang: str) -> dict:
+    base = CONTENT if lang == "fr" else CONTENT / "i18n" / lang
+    return yaml.safe_load((base / "ui.yaml").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_each_journal_has_its_own_name(lang):
+    ui = _ui(lang)
+    names = JOURNALS[lang]
+    assert ui["common"]["bar"]["log"]["label"] == names["bar"]
+    assert ui["main"]["log"]["label"] == names["events"]
+    assert ui["security"]["journal"]["title"] == names["security"]
+    assert ui["security"]["path"]["journal"]["title"] == names["security"]
+    assert len({*names.values(), ui["main"]["audit"]["title"]}) == 4  # four objects, four names
+    for text in (ui["common"]["bar"]["log"]["aria_label"]["other"],):
+        assert text.startswith(names["bar"] + ",")
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_bar_link_says_where_it_goes(lang):
+    link = _ui(lang)["common"]["bar"]["log"]["all_link"]
+    assert JOURNALS[lang]["security"].split()[-1].lower() in link.lower()
+    page = {"fr": "Sécurité", "en": "Security", "de": "Sicherheit"}[lang]
+    assert page in link
+    assert link != {"fr": "Tout le journal", "en": "Whole log", "de": "Gesamtes Protokoll"}[lang]
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_no_bare_journal_names_the_top_bar_button(lang):
+    banned = {
+        "fr": r"«\s*Journal\s*»",
+        "en": r"[“«]\s*Log\s*[”»]",
+        "de": r"[„«]\s*Protokoll\s*[“»]",
+    }
+    found = [w for w, t in _texts(lang) if re.search(banned[lang], t)]
+    assert not found, found
+    if lang == "fr":  # index.html's fallback text belongs to D2's file: aligned with the merge
+        for page in PAGES:
+            if page != "index":
+                assert ">Journal<" not in _html(page)

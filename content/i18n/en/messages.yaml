@@ -2282,6 +2282,7 @@ security:
       one: "{count} message blocked"
       other: "{count} messages blocked"
     nothing_blocked: "No refusal nor block for now."
+    d4_hooks_not_counted: "Hook blocks are not counted here: read them in the audit log (Harness screen)."
     not_covered:
       one: "{count} known limit, to keep in mind"
       other: "{count} known limits, to keep in mind"

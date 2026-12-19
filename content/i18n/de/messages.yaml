@@ -2285,6 +2285,7 @@ security:
       one: "{count} blockierte Nachricht"
       other: "{count} blockierte Nachrichten"
     nothing_blocked: "Bisher keine Ablehnung und keine Blockierung."
+    d4_hooks_not_counted: "Blockierungen durch Hooks werden hier nicht gezählt: Sie stehen im Audit-Protokoll (Harness-Bildschirm)."
     not_covered:
       one: "{count} bekannte Grenze, die man im Kopf behalten sollte"
       other: "{count} bekannte Grenzen, die man im Kopf behalten sollte"

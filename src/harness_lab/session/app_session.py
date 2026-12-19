@@ -13699,20 +13699,28 @@ class AppSession:
             },
             "blocked": {
                 "count": tool_denied + guardrail_blocked,
-                "detail_text": ", ".join(
-                    filter(
-                        None,
-                        [
-                            self._t("security.questions.tool_denied", count=tool_denied)
-                            if tool_denied
-                            else None,
-                            self._t("security.questions.guardrail_blocked", count=guardrail_blocked)
-                            if guardrail_blocked
-                            else None,
-                        ],
+                # D4: the count is the tools' refusals and the guardrails' blocks; a hook's
+                # block lives in the audit log, and the card says so.
+                "detail_text": (
+                    ", ".join(
+                        filter(
+                            None,
+                            [
+                                self._t("security.questions.tool_denied", count=tool_denied)
+                                if tool_denied
+                                else None,
+                                self._t(
+                                    "security.questions.guardrail_blocked", count=guardrail_blocked
+                                )
+                                if guardrail_blocked
+                                else None,
+                            ],
+                        )
                     )
-                )
-                or self._t("security.questions.nothing_blocked"),
+                    or self._t("security.questions.nothing_blocked")
+                ).rstrip(".")
+                + ". "
+                + self._t("security.questions.d4_hooks_not_counted"),
             },
         }
 

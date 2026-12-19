@@ -26,7 +26,7 @@ chaque écran est celui de l'onglet du navigateur et de la page. Elle porte auss
 boutons communs aux six pages : **Dépense** (coût et économies de la séance, voir
 [FinOps visible](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale))
 et **Journal** (compteur des refus et blocages, voir
-[Page Sécurité et bouton Journal](securite.md#page-sécurité-et-bouton-journal)).
+[Page Sécurité et bouton Activité](securite.md#page-sécurité-et-bouton-activité)).
 
 | Onglet | Écran | Adresse | À quoi il sert |
 |---|---|---|---|
