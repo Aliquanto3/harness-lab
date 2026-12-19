@@ -1807,6 +1807,13 @@ mcp:
 diagnostic:
   page_title: "HarnessLab — Models"
   title: "Models"
+  welcome_line1: "Welcome: HarnessLab runs a small language model on your computer, with no account and no key."
+  welcome_line2: "To start, pick the model marked \"to start with\", then open the Harness."
+  welcome_starter_mark: "To start with"
+  welcome_harness_button: "Go to the Harness"
+  welcome_harness_reason_none: "Greyed out: no model is active. Pick a model below first."
+  welcome_harness_reason_ready: "A model is active: the Harness uses it."
+  welcome_filters_title: "Filters and sort"
   candidates_title: "💻 Local models detected"
   cloud_title: "☁️ Cloud models"
   cloud_help: "Outside the workstation: each call sends the whole context to the provider."

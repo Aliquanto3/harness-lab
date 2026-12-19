@@ -454,6 +454,50 @@ def _cloud_warning_table(r: Run, dialog) -> None:
 # ---------- scenarios ----------
 
 
+def s_diagnostic_accueil(r: Run) -> None:
+    """A3 (Mo-01): a new workstation (no saved choice; it must run before `diagnostic`, which
+    chooses a model): two welcome sentences, one card marked « pour débuter » (the one
+    `[models] starter` names), the checks and the filters folded, « Aller au Harnais » greyed
+    with its reason written beside it. Nothing opens over the page."""
+    page = r.page
+    _goto_diagnostic(r)
+    expect(page.locator("#welcome")).to_be_visible(timeout=20_000)
+    sentences = page.locator("#welcome > p")
+    r.check(
+        sentences.count() == 2 and all(x.strip() for x in sentences.all_inner_texts()),
+        "poste neuf : deux phrases d'accueil",
+    )
+    marked = page.locator(".model-card .starter-mark")
+    expect(marked).to_have_count(1, timeout=20_000)
+    r.check(
+        marked.first.inner_text() == "Pour débuter"
+        and "faux-ollama"
+        in (marked.first.locator("xpath=ancestor::article").get_attribute("data-values") or ""),
+        "poste neuf : un seul modèle marqué « Pour débuter », celui de harness-lab.toml",
+    )
+    r.poll(lambda: "en cours" not in page.inner_text("#checks-summary"), 15)
+    r.check(
+        page.locator("#checks-panel").get_attribute("open") is None
+        and page.locator("#filters-panel").get_attribute("open") is None
+        and not page.locator("#filter-text").is_visible(),
+        "poste neuf : les contrôles et les filtres sont repliés",
+    )
+    button = page.locator("#go-harness")
+    reason = page.locator("#go-harness-reason")
+    r.check(
+        button.is_disabled()
+        and "aucun modèle n'est actif" in reason.inner_text()
+        and reason.is_visible(),
+        "poste neuf : « Aller au Harnais » grisé, sa raison écrite à côté (pas au seul survol)",
+        reason.inner_text(),
+    )
+    r.check(
+        page.locator("dialog[open], [role=dialog]:visible").count() == 0,
+        "poste neuf : aucune fenêtre par-dessus",
+    )
+    r.shot("01i-diagnostic-accueil")
+
+
 def s_diagnostic(r: Run) -> None:
     page = r.page
     _goto_diagnostic(r)
@@ -483,6 +527,14 @@ def s_diagnostic(r: Run) -> None:
         "is-active" in (row.get_attribute("class") or "")
         and row.locator(".model-card-head").get_attribute("aria-expanded") == "true",
         "« Utiliser ce modèle » : la carte passe à « Actif », bordure épaisse, toujours dépliée",
+    )
+    # A3 (Mo-01): a model is active: the welcome leaves, the way on to the Harness opens.
+    harness = page.locator("#go-harness")
+    expect(harness).to_be_enabled(timeout=20_000)
+    r.check(
+        not page.locator("#welcome").is_visible()
+        and "le Harnais l'utilise" in page.locator("#go-harness-reason").inner_text(),
+        "modèle activé : « Aller au Harnais » actif, l'accueil disparu",
     )
     _diagnostic_cards(r)
     # Story 2 (2026-09-30): « Ouvrir HarnessLab » gave way to « Atelier » of the shared bar.
@@ -20895,6 +20947,7 @@ def s_agent_eval(r: Run) -> None:
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
+    ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
     ("cloud_catalog", s_cloud_catalog),  # C5b: the providers' cards
     ("programme", s_programme),

@@ -1807,6 +1807,13 @@ mcp:
 diagnostic:
   page_title: "HarnessLab — Modelle"
   title: "Modelle"
+  welcome_line1: "Willkommen: HarnessLab lässt ein kleines Sprachmodell auf Ihrem Rechner laufen, ohne Konto und ohne Schlüssel."
+  welcome_line2: "Wählen Sie zum Start das Modell mit der Markierung \"zum Einstieg\" und öffnen Sie dann den Harness."
+  welcome_starter_mark: "Zum Einstieg"
+  welcome_harness_button: "Zum Harness"
+  welcome_harness_reason_none: "Ausgegraut: Es ist kein Modell aktiv. Wählen Sie zuerst unten ein Modell."
+  welcome_harness_reason_ready: "Ein Modell ist aktiv: Der Harness verwendet es."
+  welcome_filters_title: "Filter und Sortierung"
   candidates_title: "💻 Erkannte lokale Modelle"
   cloud_title: "☁️ Cloud-Modelle"
   cloud_help: "Außerhalb des Arbeitsplatzes: Jeder Aufruf sendet den gesamten Kontext an den Anbieter."

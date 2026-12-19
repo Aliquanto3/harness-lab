@@ -974,6 +974,8 @@ class ModelCard(BaseModel):
     origin_text: str  # « Fichier GGUF · Hugging Face », « 2 sources · Hugging Face, Ollama »
     quantization_text: str | None = None
     source_values: list[str]
+    # A3 (Mo-01): the card `[models] starter` names, marked « pour débuter » by the page.
+    starter: bool = False
 
 
 def _bytes_text(size_bytes: int, lang: str) -> str:
@@ -1068,6 +1070,26 @@ def sort_key(entry: ModelEntry) -> tuple[bool, float, bool, int, str]:
     )
 
 
+def mark_starter(groups: Sequence[ModelGroup], starter: str) -> None:
+    """A3 (Mo-01): marks the first local card with a usable source whose name, or one source's
+    name or reference, contains `[models] starter` (`config.starter_key`). None when unset."""
+    wanted = config.starter_key(starter)
+    if not wanted:
+        return
+    for group in groups:
+        if group.hosting != "local":
+            continue
+        by_value = {m.value: m for m in group.models}
+        for card in group.cards:
+            members = [by_value[v] for v in card.source_values if v in by_value]
+            names = [card.name] + [n for m in members for n in (m.name, m.ref)]
+            if any(m.usable for m in members) and any(
+                wanted in config.starter_key(n) for n in names
+            ):
+                card.starter = True
+                return
+
+
 def group_models(
     entries: Iterable[ModelEntry], lang: str = config.DEFAULT_LANGUAGE
 ) -> list[ModelGroup]:
@@ -1130,7 +1152,9 @@ def models_payload(
     timings.lap(LOCAL_STEP)
     cloud = cloud_entries(cfg, cloud_rows, window, lang)
     timings.lap("cloud_entries")
-    groups = [g.model_dump(mode="json") for g in group_models(local + cloud, lang)]
+    grouped = group_models(local + cloud, lang)
+    mark_starter(grouped, cfg.starter_model)
+    groups = [g.model_dump(mode="json") for g in grouped]
     timings.lap("group_models")
     return {
         "legend_text": content.legend_text,

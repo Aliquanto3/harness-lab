@@ -54,6 +54,12 @@ auth_env = ""
 connect_timeout_s = 2
 read_timeout_s = 300
 
+[models]
+# Page « Modèles » : le modèle marqué « pour débuter » (un seul, le premier modèle local utilisable
+# qui correspond). Fragment du nom du modèle, sans tenir compte de la casse ni de la ponctuation
+# (« qwen3-4b » reconnaît « Qwen3 4B Instruct » comme « qwen3:4b »). Vide : aucun modèle marqué.
+starter = "qwen3-4b"
+
 [context]
 # Fenêtre de contexte, en tokens (AD-9) : 4 096 par défaut, la taille pour laquelle les
 # scénarios sont conçus. Elle se règle aussi dans l'interface (« Fenêtre ▾ » de la barre haute :

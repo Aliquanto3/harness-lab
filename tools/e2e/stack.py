@@ -226,6 +226,8 @@ def settings(fake_port: int, data_dir: Path, llama_port: int = 0, ollama_port: i
     18)."""
     values: dict = {
         "rag": rag_settings(fake_port, data_dir),
+        # A3 (Mo-01): the model marked « pour débuter », one of the fake Ollama's.
+        "models": {"starter": "faux-ollama:latest"},
         "cloud": {
             "providers": _catalog_providers(fake_port),
             "models": [
