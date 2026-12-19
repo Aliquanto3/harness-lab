@@ -57,3 +57,16 @@ Base à jour (origin/main e4874b1e). CI de branche : pas de run sur ce SHA avant
 - Pre-existing, low, revue : docs/installation.md (« Extras optionnels ») donne `uv sync --extra compression --extra rag-alt --extra greenops` sans `--inexact` ; cohérent (liste complète), pas modifié.
 
 Tests : ciblés de la fiche (596 passés, 14 sautés), contrôle rapide, `ruff format --check`, `node --check`. E2E compression, security_page, reasoning_dropped non relancés par la revue : un autre run_e2e tournait (rag_lab_decision, autre branche) ; à relancer par l'orchestrateur (contrôles `code` du détail Compression et rag-alt réalignés sur `--inexact`).
+
+### Passe 2 (2026-12-20, SHA revu 38c4bcae, CI absente)
+
+Relu : `git diff 011e7273..38c4bcae` (base à jour sur origin/main e4874b1e ; aucun run de CI pour ce SHA).
+
+- Vérifié, sans constat : `_run_install_extra` passe toujours `uv sync --extra guardrails --inexact --no-install-project` (même ordre, un seul `--inexact`, aucun extra ajouté) ; tests/test_guardrails_install.py vert, route web/app.py `install_guardrails_extra` inchangée.
+- Vérifié, sans constat : `harness_lab.extras` n'importe rien, donc pas d'import circulaire depuis greenops, availability, otel, headroom_adapter ou rag.lab.
+- Vérifié, sans constat : l'extra `rag-alt` (pyproject : faiss-cpu, lancedb) n'exige pas Headroom ; `compression` n'était dans l'ancienne commande que pour ne pas le désinstaller, ce que fait `--inexact`.
+- Vérifié, sans constat : consigne `common.b5b_installer_note` exacte sur `--inexact` (garde les extras déjà installés) et alignée en fr, en et de ; rag-tree.js ne recrée le détail que si la commande change (ouvert conservé, retiré si le composant est installé).
+- Nit, low, orchestrateur : docs/installation.md, section « Extras optionnels » et puce FAISS et LanceDB, sans `--inexact`. Corrigé : `--inexact` ajouté, avec la consigne « HarnessLab arrêté » et le lien au détail « Pour l'installateur ». Remplace le constat Pre-existing de la passe 1.
+- Nit, low, revue : docs/guide.md (lignes 206, 210, 532, 558) et docs/securite.md:134 montrent encore `uv sync --extra …` sans `--inexact`, ce qui désinstalle les extras non nommés. Reporté : hors du périmètre demandé, à aligner dans une passe doc.
+
+Tests : contrôle rapide, `ruff format --check`, test_b5b_install_command, test_guardrails_install, test_compression, test_rag_lab_alt, test_rag_lab_decision, test_i18n, test_docs_links, test_content_no_dev_notes (511 passés, 8 sautés). Pas d'E2E (lancés par l'orchestrateur).
