@@ -331,3 +331,9 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 19:48 · A2 · second-avis · 3 medium (carte qui revient au rechargement, raison des flèches par-dessus les volets, barre du bas à 1280), 4 low · f8d9780c
 - 2026-12-19 19:48 · A2 · review · lancé · f8d9780c
 - 2026-12-19 19:51 · B5 · review · masquage retiré, « non compté » replié ; PR #214 ouverte · 7ca08a75
+- 2026-12-19 19:56 · B1 · dev · fini (test de notes internes sur tout content/ ; corpus faq_mots_de_passe et projet_talvane retouchés) · 5faa2248
+- 2026-12-19 19:56 · B1 · second-avis · lancé · 5faa2248
+- 2026-12-19 19:59 · B5 · CI · terminée, E2E en attente (la revue de A2 lance les siens) · 7ca08a75
+- 2026-12-19 20:01 · B5 · E2E · 94 réussies, 1 échec (diagnostic CA9 : 14 cartes sur 16 à 1600 × 900, bloc du plafond plus haut) ; renvoyée au dev · 7ca08a75
+- 2026-12-19 20:01 · A2 · review · 3 medium corrigés + 1 trouvé par la revue (carte après Réinitialiser) ; flèches déplacées dans la Vue humain faute de place dans la barre à 1280 px ; E2E 123/124 (échec restant antérieur au run) · 09727f45
+- 2026-12-19 20:01 · A2 · attente humaine · emplacement des flèches de scénario à arbitrer par Anaël · 09727f45
