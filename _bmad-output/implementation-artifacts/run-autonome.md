@@ -380,3 +380,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 21:10 · A2 · fusion · PR #216 MERGED · 95718e22
 - 2026-12-19 21:10 · A4 · dev · lancé (V1e, chemin critique) · 95718e22
 - 2026-12-19 21:10 · B5b · décision · orchestrateur : B5b après A4 (même fichier app.js, rendu de install_text ~1553), en parallèle de B2 · 95718e22
+- 2026-12-19 21:17 · A4 · dev · fini (champ further_links {label_text, href} dans scenarios.yaml, contrat pour E3 et H1 ; workshop_link sur la carte RAG) · fa8b71ae
+- 2026-12-19 21:17 · A4 · décision · orchestrateur : « Retour au Harnais » = lien « Harnais » de la barre site-nav déjà présent sur toutes les pages, rien ajouté · fa8b71ae
+- 2026-12-19 21:17 · A4 · second-avis · lancé ; E2E anticipés (ponts_ateliers accueil_harnais scenario_todo rag) · fa8b71ae
