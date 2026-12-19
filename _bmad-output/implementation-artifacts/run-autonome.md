@@ -6,7 +6,7 @@ story : dev-story → second-avis → reviewer → PR → CI verte → fusion, a
 (Opus pour C3, E1, G8, H1, H7). Fichier d'état et `sprint-status.yaml` sur une branche `chore/etat-run-…` à part
 (worktree dédié), jamais dans les PR de story. Run précédent archivé dans `run-autonome-budget-cloud-2026-12-18.md`.
 
-**État : run lancé le 2026-12-19 à 17:37 (V1a et essai de G8).** Base prévue : `main` 7d9ed253
+**État : run en pause depuis le 2026-12-19 20:37 (redémarrage du PC demandé par Anaël). Reprise : section « Reprise » ci-dessous.** Base prévue : `main` 7d9ed253
 (v2.3.1).
 
 ## Périmètre
@@ -238,6 +238,18 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
   CI de `main` et passe E2E complète par tranches de 6, puis attente d'Anaël : rejouer le prompt d'audit
   (`docs/audit-externe/prompt-audit.md`) sur la version livrée, et signaler l'écart `ok-soft` à la charte générique.
 
+## Reprise (pause du 2026-12-19 20:37)
+
+Base : `main` 4d2a749e. Fusionnées : G6 (#209), A5 (#210), A3 (#207), A1 (#208), F2 (#211), B3 (#212), B4 (#213), B5 (#214). Aucun agent en cours.
+
+1. **B1** (PR #215, worktree `hl2-b1`, tête 729712af) : CI rouge corrigée par 729712af (attentes de `test_context_window_setting` et de l'E2E `rag_lab_attack` réalignées). À faire : attendre la CI de 729712af, puis E2E `--only rag rag_rerank rag_lab rag_lab_attack rag_lab_sheets rag_lab_evaluate` (avant : 202/203, seul échec « CAP-6 » corrigé) et `--only agent_case mcp_lab`, puis fusion.
+2. **A2** (worktree `hl2-a2`, tête 09727f45, non poussée, pas de PR) : **attend la décision d'Anaël** sur les flèches de scénario. Options : 1 retirées de A2 et confiées à C2 (recommandé) ; 2 gardées dans la Vue humain (état actuel du commit) ; 3 place faite dans la barre du bas maintenant. Ensuite : rebase sur main, push, PR, CI, E2E `--only accueil_harnais scenario_fleches scenario_todo ui_language system_prompt linked_view` (échec `ui_language` de 1600 × 1000 projection antérieur au run), fusion.
+3. **B5b** (nouvelle, après A2 et B1) : commandes `uv sync` dans un détail « Pour l'installateur » partout, directement dans messages.yaml (section `security` et autres) et app.js (`install_text`, ~1552), sans perdre la raison ni « relancez HarnessLab ».
+4. Puis **V1e** A4 (← A2, B1), **V1f** B2 ★, **V1g** B6 ; versions 2.4.0 (lot A) et 2.5.0 (lot B) après la dernière story de chaque lot.
+5. **Attentes d'Anaël en cours** : relecture des 32 lignes « À faire » de A1 (liste dans la PR #208 et le message de session) ; décision A2 ci-dessus.
+
+Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONUTF8=1` sinon les émojis font échouer l'affichage ; restaurer `tools/e2e/screenshots` avant tout commit de story ; worktree `hl2-main` (détaché) sert aux comparaisons avec une version antérieure.
+
 ## Journal
 
 - 2026-12-19 17:31 · run · décision · plan préparé au sprint planning : 48 stories, sous-vagues V1a à V4e, run pas encore lancé ; lignes du run du 2026-12-18 archivées dans sprint-status.yaml · 7d9ed253
@@ -343,3 +355,7 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 20:16 · B5 · E2E · diagnostic, gemini_shape 61/61 après correctif ; cache_bilan, security_page 58/58 · 4724dc1b
 - 2026-12-19 20:16 · B5 · CI · verte (run 50527415101) · 4724dc1b
 - 2026-12-19 20:16 · B5 · fusion · PR #214 MERGED (parties 1 et 2 ; point 3 → B5b) · 4d2a749e
+- 2026-12-19 20:23 · B1 · review · 4 Important corrigés (tests rag_attack, corpus rendu intact et exclu, plafonds non mesurés, ligne Prompt Guard 2 fausse), rebase sur 4d2a749e ; PR #215 ouverte · 14f22b9e
+- 2026-12-19 20:35 · B1 · CI · rouge (test_context_window_setting attend « (NFR-1) ») · 14f22b9e
+- 2026-12-19 20:35 · B1 · E2E · 202 réussies, 1 échec (rag_lab_attack attend « CAP-6 ») ; renvoyée à la revue · 14f22b9e
+- 2026-12-19 20:37 · run · décision · pause demandée par Anaël (redémarrage du PC) ; revue de B1 arrêtée, son correctif commité et poussé ; section « Reprise » écrite · 729712af
