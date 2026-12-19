@@ -376,3 +376,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 20:58 · A2 · E2E · 125 réussies, 4 échecs tous déjà sur main 4d2a749e : ui_language (de 1600 × 1000, déjà confié à C2) et linked_view ×3 (projection zoom 150 % à 840-911 px : la page défile de 34 à 105 px en largeur) · 6a6e5990
 - 2026-12-19 20:58 · run · report · linked_view (projection zoom 150 %, défilement horizontal de la barre) confié à C2 avec ui_language · a7f834d8
 - 2026-12-19 20:58 · A2 · décision · rebase sur a7f834d8 sans conflit, PR #216 poussée, CI en cours · c66d53cc
+- 2026-12-19 21:10 · A2 · CI · verte (8/8) · c66d53cc
+- 2026-12-19 21:10 · A2 · fusion · PR #216 MERGED · 95718e22
+- 2026-12-19 21:10 · A4 · dev · lancé (V1e, chemin critique) · 95718e22
+- 2026-12-19 21:10 · B5b · décision · orchestrateur : B5b après A4 (même fichier app.js, rendu de install_text ~1553), en parallèle de B2 · 95718e22
