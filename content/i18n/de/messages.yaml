@@ -2291,7 +2291,7 @@ security:
   limits:
     guardrails_wrong:
       statement: "Die Garde-fous irren sich manchmal."
-      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. Außerhalb des Englischen sind sie schwächer, und HarnessLab misst den Unterschied nicht."
+      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. HarnessLab misst ihre Fehlerquote nicht, weder auf Französisch noch auf Englisch."
       production: "Mehrere Schichten, auf eigene Daten kalibrierte Schwellenwerte, eine menschliche Überprüfung der Grenzfälle."
     guardrails_scope:
       statement: "Die Garde-fous sehen nur die Hauptkonversation."
@@ -2299,7 +2299,7 @@ security:
       production: "Eine Prüfung jeder Ein- und Ausgabe des Modells, Subagenten und Werkzeuge eingeschlossen."
     injection_indirect:
       statement: "Indirekte Injektion wird in der Konversation nicht geprüft."
-      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Garde-fous lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur die Werkstatt „RAG-Angriffe“ zeigt einen Detektor auf den gelesenen Passagen."
+      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Garde-fous lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur die Karte „Präpariertes Dokument“ (RAG-Werkstatt, Tab „3 Angreifen“) zeigt einen Detektor auf den gelesenen Passagen."
       production: "Erkennung bei jedem eingehenden Inhalt, nicht nur bei der Nachricht der Nutzerin oder des Nutzers."
     tool_name_only:
       statement: "Die Autorisierung bezieht sich auf den Namen des Werkzeugs, nicht auf seine Funktion."

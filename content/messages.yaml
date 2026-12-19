@@ -2328,7 +2328,7 @@ security:
   limits:
     guardrails_wrong:
       statement: "Les garde-fous se trompent."
-      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. Ils sont plus faibles hors de l'anglais, et HarnessLab ne mesure pas l'écart."
+      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. HarnessLab ne mesure pas leur taux d'erreur, en français comme en anglais."
       production: "Plusieurs couches, des seuils calibrés sur ses propres données, une revue humaine des cas limites."
     guardrails_scope:
       statement: "Les garde-fous ne voient que la conversation principale."
@@ -2336,7 +2336,7 @@ security:
       production: "Un contrôle sur chaque entrée et chaque sortie du modèle, sous-agents et outils compris."
     injection_indirect:
       statement: "L'injection indirecte n'est pas contrôlée dans la conversation."
-      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seul l'atelier « Attaques RAG » montre un détecteur sur les passages lus."
+      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un détecteur sur les passages lus."
       production: "Détection sur tout contenu entrant, pas seulement sur le message de l'utilisateur."
     tool_name_only:
       statement: "L'autorisation porte sur le nom de l'outil, pas sur ce qu'il fait."

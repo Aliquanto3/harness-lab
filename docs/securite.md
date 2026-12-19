@@ -147,13 +147,15 @@ le poste de référence.
 La page Sécurité liste 12 limites. Chacune se déplie : pourquoi, et ce qu'il faudrait en
 production. Résumé :
 
-- Les garde-fous se trompent (faux positifs, faux négatifs), plus souvent hors de l'anglais ; l'écart n'est pas mesuré.
+- Les garde-fous se trompent (faux positifs, faux négatifs). HarnessLab ne mesure pas leur taux
+  d'erreur, en français comme en anglais.
 - Ils ne voient que la conversation principale : ni les outils, ni le sous-agent, ni les
   ateliers. Un très long message n'est analysé qu'en partie. Pour l'injection, ce sont les
   512 premiers tokens. Le verdict le signale.
 - L'injection indirecte (cachée dans un document ou un résultat d'outil) n'est pas contrôlée
   dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message et la
-  réponse finale. Seul l'atelier « Attaques RAG » montre un détecteur sur les passages lus.
+  réponse finale. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un
+  détecteur sur les passages lus.
 - L'autorisation porte sur le nom d'un outil, pas sur ce qu'il fait vraiment côté serveur.
 - Le jeton GitHub ne demande que le droit `read:user`, et HarnessLab refuse par défaut les
   outils d'écriture. Mais ce filtre est dans l'application : le jeton reste valable 8 h pour

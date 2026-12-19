@@ -2288,7 +2288,7 @@ security:
   limits:
     guardrails_wrong:
       statement: "The guardrails get it wrong sometimes."
-      reason: "They are classifiers: false positives and false negatives. They are weaker outside English, and HarnessLab does not measure the gap."
+      reason: "They are classifiers: false positives and false negatives. HarnessLab does not measure their error rate, in French or in English."
       production: "Several layers, thresholds calibrated on its own data, a human review of the borderline cases."
     guardrails_scope:
       statement: "The guardrails only see the main conversation."
@@ -2296,7 +2296,7 @@ security:
       production: "A check on every input and output of the model, sub-agents and tools included."
     injection_indirect:
       statement: "Indirect injection is not checked in the conversation."
-      reason: "A RAG document or a tool result can carry instructions. The guardrails only read the main conversation: even with Prompt Guard installed, these contents are not checked. Only the \"RAG attacks\" workshop shows a detector on the passages it reads."
+      reason: "A RAG document or a tool result can carry instructions. The guardrails only read the main conversation: even with Prompt Guard installed, these contents are not checked. Only the \"Trapped document\" card (RAG workshop, \"3 Attack\" tab) shows a detector on the passages it reads."
       production: "Detection on every incoming content, not only the user's message."
     tool_name_only:
       statement: "Authorization is on the tool's name, not on what it does."

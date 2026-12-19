@@ -287,7 +287,14 @@ def test_security_texts_state_the_true_limits():
             "to tell the client",
             "dem kunden zu sagen",
             "llama guard",
+            "llama-guard",
             "86m",
+            "hors de l'anglais",
+            "outside english",
+            "außerhalb des englischen",
+            "attaques rag",
+            "rag attacks",
+            "rag-angriffe",
         ):
             assert banned not in text, (path, banned)
     for lang_root in (root, root / "i18n" / "en", root / "i18n" / "de"):
@@ -298,5 +305,7 @@ def test_security_texts_state_the_true_limits():
         assert "api_keys.json" in storage["reason"] and "hf_token.json" in storage["reason"]
         assert "read:user" in limits["github_token_scope"]["reason"]
     doc = (Path(__file__).parents[1] / "docs" / "securite.md").read_text(encoding="utf-8")
-    assert "brouillon" not in doc.lower()
+    for banned in ("brouillon", "hors de l'anglais", "attaques rag", "llama guard", "llama-guard"):
+        assert banned not in doc.lower(), banned
+    assert "« Document piégé » (Atelier RAG, onglet « 3 Attaquer »)" in doc
     assert "passeport : il n'est pas détecté" in doc
