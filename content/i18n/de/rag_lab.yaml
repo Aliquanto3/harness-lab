@@ -668,7 +668,7 @@ prepared:
     cross_lingual_text: "Sprachübergreifend"
     follow_up_text: "Nachfrage"
 compare:
-  title_text: "Zwei Läufe vergleichen"
+  title_text: "Läufe vergleichen"
   hint_text: "Pinnen Sie einen Lauf im Tab Aufbauen, starten Sie die Kette erneut (andere Architektur, andere Einstellung) und lesen Sie dann die Unterschiede: Passagen, Antwort, Kosten. Keine geschriebene Zusammenfassung."
   pin_text: "Diesen Lauf anpinnen"
   pin_wait_text: "Starten Sie die Kette: ein beendeter Lauf lässt sich anpinnen."
@@ -997,7 +997,7 @@ sheets:
   context.agent_loop:
     purpose_text: "Nichts indexieren: Das Modell durchsucht die Korpusdateien selbst, mit drei Werkzeugen (list_files, grep, read_file), auf die Arbeitskopie beschränkt, eine Aktion je Runde, bis ANSWER oder zur Obergrenze von sechs Runden. Was die Werkzeuge zurückgeben, wird der Kontext."
     when_text: "Zu verwenden bei einem volatilen Korpus, der sich oft ändert: nichts neu aufzubauen, ein hinzugefügtes Dokument wird ab der nächsten Anfrage gefunden. Zu vermeiden, wenn die Anfrage schnell oder günstig sein muss, und bei einem großen Korpus: Der Vorteil verschwindet bei 100 bis 1 000 Dokumenten. Ein kleines Modell befolgt das Protokoll vielleicht nicht: Die Schleife endet dann mit einer Warnung."
-    cost_text: "Kein Aufbau, keine Aktualisierung: kein Index. Jede Anfrage kostet mehrere Modellaufrufe (einer je Runde, der Prompt jedes Mal neu gelesen) und dann die Generierung: Die Zeit Anfrage zeigt es, zum Vergleich mit dem dichten RAG in Vergleichen."
+    cost_text: "Kein Aufbau, keine Aktualisierung: kein Index. Jede Anfrage kostet mehrere Modellaufrufe (einer je Runde, der Prompt jedes Mal neu gelesen) und dann die Generierung: Die Zeit Anfrage zeigt es, zum Vergleich mit dem dichten RAG im Tab Läufe vergleichen."
     literature_text: "Hypothese H5, teilweise gestützt: Die agentische Suche erreicht ein RAG, kostet aber mehr, 3,3-mal mehr Tokens (arXiv 2601.07711) und bis zu 107 s je Anfrage (arXiv 2610.05750); sie gewinnt bei einem volatilen Korpus, was nie getestet wurde. Die Messungen auf dem Ziel-PC stehen noch aus."
     bench_text: ""
     sources:
@@ -1031,7 +1031,7 @@ sheets:
   router.cloud:
     purpose_text: "Dieselbe Strategiewahl durch die Entscheidungs-API von OpenRouter: eine Frage „choice“, die ein Label, seine Wahrscheinlichkeiten und eine Konfidenz liefert. Standardmodell: Jev 1.14 (TypeSafe). Ohne den Schlüssel OPENROUTER_API_KEY ist die Option ausgegraut."
     when_text: "Verwenden, um ein Entscheidungsmodell und einen lokalen Klassifikator bei derselben Wahl zu vergleichen. Vermeiden offline oder bei echten Dokumenten: Ein Cloud-Modell erhält nur den fiktiven Korpus Exemplia, und auf einer geänderten Arbeitskopie wird die Option abgelehnt."
-    cost_text: "Nichts beim Aufbau oder bei der Aktualisierung. Ein API-Aufruf pro Frage, angekündigt 70 bis 500 ms, auf die Eingabe berechnet; die Ausgabe zählt zur Obergrenze der Sitzung ([finops] max_session_usd)."
+    cost_text: "Nichts beim Aufbau oder bei der Aktualisierung. Ein API-Aufruf pro Frage, angekündigt 70 bis 500 ms, auf die Eingabe berechnet; die Ausgabe zählt zur Ausgabenobergrenze der Sitzung ([finops] max_session_usd)."
     literature_text: "Hypothese H6, teilweise gestützt: bescheidener Gewinn des Routings pro Anfrage, vor allem bei den Kosten (RAGRouter-Bench, Adaptive-RAG). Die Form „choice“ des Alpha-Endpunkts wurde vom Prüfstand nicht aufgerufen: Sie folgt der Dokumentation und ist noch zu prüfen."
     bench_text: "Beim Routing nicht gemessen. Bei der Verankerung hat Jev 1.14 0 % der nicht gestützten Aussagen des fiktiven Satzes akzeptiert, gegen 23 % im vom Rahmen zitierten Artikel."
     sources:
@@ -1053,7 +1053,7 @@ sheets:
   passage_filter.cloud:
     purpose_text: "Jede Passage durch die Entscheidungs-API behalten oder verwerfen: eine Frage „noul“, die die Wahrscheinlichkeit des Ja auf „Reicht diese Passage zur Antwort?“ liefert. Standardmodell: PPLX Decider Flash 1.2, die Cloud-Wahl des Prüfstands. Ohne Schlüssel ist die Option ausgegraut."
     when_text: "Verwenden, um ein Entscheidungsmodell und den Reranker bei derselben Sortierung zu vergleichen. Vermeiden offline oder bei echten Dokumenten: Nur der fiktive Korpus Exemplia geht in die Cloud."
-    cost_text: "Nichts beim Aufbau. Ein API-Aufruf pro Kandidat und pro Frage (249 ms Median im Prüfstand), auf die Eingabe berechnet; die Ausgabe zählt zur Obergrenze der Sitzung."
+    cost_text: "Nichts beim Aufbau. Ein API-Aufruf pro Kandidat und pro Frage (249 ms Median im Prüfstand), auf die Eingabe berechnet; die Ausgabe zählt zur Ausgabenobergrenze der Sitzung."
     literature_text: "Hypothese H7, nicht belegt: Ein Entscheidungsmodell würde die zwischengeschalteten LLM-Richter ohne Qualitätsverlust ersetzen; keine Studie betrifft eine ganze Pipeline."
     bench_text: "Bei der Schwelle 0,13 behält PPLX Decider Flash 1.2 95 % der erwarteten Passagen und verwirft 79 % der themenfremden (AUC 0,92), besser als der mitgelieferte Reranker. Schwelle am Satz angepasst: optimistisch."
     sources:
@@ -1075,7 +1075,7 @@ sheets:
   grounding_check.cloud:
     purpose_text: "Dieselbe Prüfung durch die Entscheidungs-API: eine Frage „noul“ pro Satz, „Wird die Aussage von den Abschnitten vollständig gestützt?“. Standardmodell: Jev 1.14 (TypeSafe), die Cloud-Wahl des Prüfstands. Ohne Schlüssel ist die Option ausgegraut."
     when_text: "Verwenden, um ein Entscheidungsmodell und einen lokalen Klassifikator an denselben Sätzen zu vergleichen. Vermeiden offline oder bei echten Dokumenten: Nur der fiktive Korpus Exemplia geht in die Cloud."
-    cost_text: "Nichts beim Aufbau. Ein API-Aufruf pro Satz (246 ms Median im Prüfstand), auf die Eingabe berechnet; die Ausgabe zählt zur Obergrenze der Sitzung."
+    cost_text: "Nichts beim Aufbau. Ein API-Aufruf pro Satz (246 ms Median im Prüfstand), auf die Eingabe berechnet; die Ausgabe zählt zur Ausgabenobergrenze der Sitzung."
     literature_text: "Hypothese H7, nicht belegt: 23 % nicht gestützte Aussagen von Jev akzeptiert gegen 13 % von einem LLM im einzigen veröffentlichten Artikel (Towards AI)."
     bench_text: "Bei der Schwelle 0,59 akzeptiert Jev 1.14 0 % der nicht gestützten Aussagen (KI 0 bis 3 %) und behält 81 % der gestützten. Kleiner fiktiver Satz, Items voneinander übersetzt: Die Intervalle sind optimistisch."
     sources:

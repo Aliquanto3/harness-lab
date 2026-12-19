@@ -9,7 +9,7 @@
   <script type="module" src="/static/bar.js"></script>
   <title data-i18n="rag.page_title">HarnessLab — Atelier RAG</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
-  <meta name="description" content="Atelier RAG de HarnessLab : construisez une chaîne de recherche (découpage, embedding, base vectorielle, reranking), comparez-la, attaquez-la et évaluez-la." data-i18n-content="b2_ui.meta.rag" />
+  <meta name="description" content="Atelier RAG de HarnessLab : construisez une chaîne de recherche (découpage, embedding, base vectorielle, reranking), comparez-la, attaquez-la et évaluez-la." data-i18n-content="common.b2_ui.meta.rag" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="/static/fonts.css" />
   <link rel="stylesheet" href="/static/tokens.css" />
@@ -27,7 +27,7 @@
     <a href="/rag" title="Atelier RAG : l'architecture RAG à manipuler (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title" aria-current="page">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
-    <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="b2_ui.diagnostic_title">🛠️ Modèles</a>
+    <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title">🛠️ Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
     <div class="bar-group">
@@ -109,7 +109,7 @@
          CAP-9; the three others stay « à venir » until their stories. -->
     <div class="rag-tabs" id="rag-tabs" role="tablist" aria-label="Vues">
       <button type="button" role="tab" id="rag-tab-build" data-tab="build" aria-selected="true" aria-controls="rag-panel-build">Construire</button>
-      <button type="button" role="tab" id="rag-tab-compare" data-tab="compare" aria-selected="false" aria-controls="rag-panel-compare" tabindex="-1">Comparer</button>
+      <button type="button" role="tab" id="rag-tab-compare" data-tab="compare" aria-selected="false" aria-controls="rag-panel-compare" tabindex="-1">Comparer les exécutions</button>
       <button type="button" role="tab" id="rag-tab-attack" data-tab="attack" aria-selected="false" aria-controls="rag-panel-attack" tabindex="-1">Attaquer</button>
       <button type="button" role="tab" id="rag-tab-evaluate" data-tab="evaluate" aria-selected="false" aria-controls="rag-panel-evaluate" tabindex="-1">Évaluer</button>
       <button type="button" role="tab" id="rag-tab-sheets" data-tab="sheets" aria-selected="false" aria-controls="rag-panel-sheets" tabindex="-1">Référence</button>
@@ -287,7 +287,7 @@
     <div id="rag-panel-compare" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-compare" hidden>
       <p class="rag-note rag-todo" data-text="todo.compare_text"></p>
       <section class="rag-section" aria-labelledby="rag-cmp-title">
-        <h2 class="rag-section-title" id="rag-cmp-title" data-text="compare.title_text">Comparer deux exécutions</h2>
+        <h2 class="rag-section-title" id="rag-cmp-title" data-text="compare.title_text">Comparer les exécutions</h2>
         <p class="rag-note" data-text="compare.hint_text"></p>
         <div class="rag-toolbar">
           <button type="button" id="rag-unpin" class="rag-button-secondary" data-text="compare.unpin_text" hidden>Désépingler</button>

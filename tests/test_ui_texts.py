@@ -175,6 +175,7 @@ def test_every_key_of_the_page_is_in_french_and_the_html_says_it(name):
             ("data-i18n-title", "title"),
             ("data-i18n-aria-label", "aria-label"),
             ("data-i18n-placeholder", "placeholder"),
+            ("data-i18n-content", "content"),  # story B2: the meta description
         ):
             if data in attrs:
                 assert _node(FRENCH, attrs[data]) == html.unescape(attrs[attribute]), attrs

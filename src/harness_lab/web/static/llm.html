@@ -9,7 +9,7 @@
   <script type="module" src="/static/bar.js"></script>
   <title data-i18n="llm.page_title">HarnessLab — Atelier LLM</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
-  <meta name="description" content="Atelier LLM de HarnessLab : l'intérieur du modèle actif, ses tokens, ses vecteurs et sa génération token par token." data-i18n-content="b2_ui.meta.llm" />
+  <meta name="description" content="Atelier LLM de HarnessLab : l'intérieur du modèle actif, ses tokens, ses vecteurs et sa génération token par token." data-i18n-content="common.b2_ui.meta.llm" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="/static/fonts.css" />
   <link rel="stylesheet" href="/static/tokens.css" />
@@ -27,7 +27,7 @@
     <a href="/rag" title="Atelier RAG : l'architecture RAG à manipuler (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
-    <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="b2_ui.diagnostic_title">🛠️ Modèles</a>
+    <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title">🛠️ Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
     <div class="bar-group">
@@ -324,13 +324,13 @@
       <p class="llm-figure" id="generation-impact" hidden></p>
       <!-- Story 5 (2026-09-30): the same prompt with two samplings, A then B, side by side. -->
       <div class="compare" id="compare">
-        <h3 class="compare-title" data-text="compare.title_text">Comparer deux réglages</h3>
+        <h3 class="compare-title" data-text="compare.title_text">Comparer les réglages</h3>
         <p class="llm-note" data-text="compare.intro_text"></p>
         <fieldset class="compare-settings" id="compare-settings">
           <legend data-text="compare.b_settings_text">Réglages B</legend>
         </fieldset>
         <div class="llm-actions">
-          <button type="button" id="compare-button" class="llm-button-secondary" data-text="compare.button_text">Comparer</button>
+          <button type="button" id="compare-button" class="llm-button-secondary" data-text="compare.button_text">Comparer les réglages</button>
           <span class="llm-status" id="compare-status" role="status" aria-live="polite"></span>
         </div>
         <div class="compare-lanes" id="compare-lanes" hidden>

@@ -507,7 +507,7 @@ distribution:
     ist.
 
 compare:
-  title_text: "Zwei Einstellungen vergleichen"
+  title_text: "Einstellungen vergleichen"
   intro_text: >-
     Derselbe Prompt, zweimal erzeugt: A mit den Einstellungen aus Stufe 3, B mit den
     folgenden. Ein einziges Modell läuft auf dem Prozessor: B beginnt, wenn A fertig ist.

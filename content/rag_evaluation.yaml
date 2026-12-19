@@ -124,7 +124,7 @@ texts:
     unknown_generator_text: famille du modèle jugé inconnue, écarté par prudence
     no_grammar_text: pas de grammaire GBNF (Ollama)
     no_key_text: 'pas de clé : les cas s''affichent depuis l''enregistrement'
-    cap_text: 'Plafond de la session atteint ({spent} sur {cap}) : appel refusé avant envoi.'
+    cap_text: 'Plafond de dépense atteint ({spent} sur {cap}) : appel refusé avant envoi.'
     spend_text: 'Dépense cloud de la session : {spent} sur {cap}'
     no_generator_known_text: 'Le modèle qui a écrit cette exécution est inconnu : impossible de choisir
       un juge d''une autre famille.'

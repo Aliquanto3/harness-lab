@@ -124,7 +124,7 @@ texts:
     unknown_generator_text: Familie des bewerteten Modells unbekannt, vorsichtshalber ausgeschlossen
     no_grammar_text: keine GBNF-Grammatik (Ollama)
     no_key_text: 'kein Schlüssel: Die Fälle werden aus der Aufzeichnung gezeigt'
-    cap_text: 'Sitzungslimit erreicht ({spent} von {cap}): Aufruf vor dem Senden abgelehnt.'
+    cap_text: 'Ausgabenobergrenze erreicht ({spent} von {cap}): Aufruf vor dem Senden abgelehnt.'
     spend_text: 'Cloud-Ausgaben der Sitzung: {spent} von {cap}'
     no_generator_known_text: 'Das Modell, das diesen Lauf geschrieben hat, ist unbekannt: Ein Richter
       einer anderen Familie lässt sich nicht wählen.'

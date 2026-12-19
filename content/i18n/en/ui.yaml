@@ -196,6 +196,17 @@ common:
     without_optimization: "“Without optimization”: what the session would have cost with no prompt cache and no compression."
     not_counted_title: "What the estimate does not count"
     not_counted_text: "Calls with no declared price (“outside the ring”), local models (free, but they use electricity), taxes and discounts, and the provider's real invoice. It is an estimate, not your bill."
+  # Story B2 (2026-12-19): page descriptions (meta), tooltip of the “Models” link, name of the bottom bar.
+  b2_ui:
+    toolbar_label: "Bottom bar: scenario, gauge, window, agent evaluation, panes, model, reset"
+    diagnostic_title: "Models: the installed models, their capabilities, download and the machine's diagnostic"
+    meta:
+      index: "HarnessLab, the Harness workshop: chat with a local model and add reasoning, memory, tools, RAG and guardrails brick by brick, to see what each one changes."
+      llm: "HarnessLab's LLM workshop: inside the active model, its tokens, its vectors and its token-by-token generation."
+      rag: "HarnessLab's RAG workshop: build a search chain (chunking, embedding, vector database, reranking), compare it, attack it and evaluate it."
+      mcp: "HarnessLab's MCP workshop: the MCP protocol step by step, from the JSON-RPC handshake to a tool call."
+      security: "HarnessLab security: risk matrix, active controls, full journal and the harness's limits."
+      diagnostic: "HarnessLab models: installed models, capabilities, download and the machine's diagnostic."
 
 main:
   page_title: "HarnessLab — Harness workshop"
@@ -2218,15 +2229,3 @@ security:
     filter: "Toggle chip: checked, it turns solid with a ✓."
     action: "Button and action link: relief for a button, underline and → for a link."
     static: "What is not clickable: status chips, figures, the “Your message” and “The model” steps."
-
-# Story B2 (2026-12-19): page descriptions (meta), tooltip of the “Models” link, name of the bottom bar.
-b2_ui:
-  toolbar_label: "Screen controls: scenario, gauge, window, agent evaluation, panes, model, reset"
-  diagnostic_title: "Models: the installed models, their capabilities, download and the machine's diagnostic"
-  meta:
-    index: "HarnessLab, the Harness workshop: chat with a local model and add reasoning, memory, tools, RAG and guardrails brick by brick, to see what each one changes."
-    llm: "HarnessLab's LLM workshop: inside the active model, its tokens, its vectors and its token-by-token generation."
-    rag: "HarnessLab's RAG workshop: build a search chain (chunking, embedding, vector database, reranking), compare it, attack it and evaluate it."
-    mcp: "HarnessLab's MCP workshop: the MCP protocol step by step, from the JSON-RPC handshake to a tool call."
-    security: "HarnessLab security: risk matrix, active controls, full journal and the harness's limits."
-    diagnostic: "HarnessLab models: installed models, capabilities, download and the machine's diagnostic."
