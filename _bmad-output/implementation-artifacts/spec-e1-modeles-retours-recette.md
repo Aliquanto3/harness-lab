@@ -49,3 +49,7 @@ Base `main` ec5e5d4d à jour ; branche non poussée (consigne), pas de run de CI
 - Vérifié : CA9 (1600 × 900, vue compacte) passe dans l'E2E `diagnostic` ; capture `01f` en thème sombre : logos Groq et OpenRouter, pastilles d'une lettre dans leur case (pastille de deux lettres non capturée en sombre, seules les couleurs changent).
 - Complexité : aucun constat (listes bornées par le nombre de modèles, une passe par rendu).
 Tests : 595 tests ciblés verts, contrôle rapide vert, E2E `diagnostic cloud_catalog model_catalog local_server` 148/148 (captures inchangées restaurées).
+
+### Passe 2 (2026-12-19, SHA revu 45fa36d6, CI non consultée)
+
+- Rien d'Important. Lecture d'en-tête des modèles servis : tête seulement (`stop_at="tokenizer."`), comme pour les modèles trouvés, sans cache propre (coût identique aux fichiers locaux) ; `gguf_path` absent ou blob illisible : `try_read_metadata` rend `None`, le modèle reste utilisable comme avant. Modèle mémorisé devenu `incompatible` : refusé avec la raison encodeur/pooling, sans plantage. Tests ciblés 241 verts, contrôle rapide vert.
