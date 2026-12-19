@@ -388,3 +388,9 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 21:20 · A4 · review · lancé · fa8b71ae
 - 2026-12-19 21:27 · A4 · review · 1 high corrigé (locator de la carte MCP), 3 low corrigés ; E2E ponts_ateliers, mcp_lab, mcp_lab_page 76/76 ; PR #217 ouverte · 449b495c
 - 2026-12-19 21:27 · A4 · décision · orchestrateur : pas de 2e passe (correctif limité au test E2E, vérifié par l'E2E) · 449b495c
+- 2026-12-19 21:37 · A4 · CI · verte (8/8) · 449b495c
+- 2026-12-19 21:37 · A4 · fusion · PR #217 MERGED ; lot A terminé · e650dec8
+- 2026-12-19 21:37 · B2 · dev · lancé (V1f ; site-nav.js réservé à B2) · e650dec8
+- 2026-12-19 21:37 · D1 · dev · lancé (place libre, V2a, chemin critique ; site-nav.js seulement après B2) · e650dec8
+- 2026-12-19 21:37 · B5b · décision · orchestrateur : B5b après B2 (même section session de messages.yaml, règle par section) · e650dec8
+- 2026-12-19 21:37 · run · version · PR #218 chore/version-2.4.0 ouverte (lot A) · e650dec8
