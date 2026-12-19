@@ -8,7 +8,7 @@ import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready 
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
 import { languageChanging, renderLanguagePicker as drawLanguagePicker, setDisplayMenu, useSessionState } from "./site-nav.js";
 import { feedBar } from "./bar.js";
-import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
+import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
 import { renderMarkdown } from "./markdown.js";
 // Lot 2 (2026-10-04): the shared diagram's primitives (blocks, halo, wires, layer).
@@ -1280,13 +1280,18 @@ function renderBricks() {
       card.append(status);
     }
 
-    if (!brick.available && brick.reason_text) card.appendChild(el("p", "brick-reason", brick.reason_text));
+    if (!brick.available && brick.reason_text) {
+      const why = el("p", "brick-reason", brick.reason_text);
+      why.id = `brick-why-${brick.id}`;
+      describedBy(toggle, why.id, isUnavailable(toggle)); // D1: the blocked switch points to its reason
+      card.appendChild(why);
+    }
     if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
     if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
     if (always) {
       const why = el("p", "brick-reason brick-always", brick.always_text);
       why.id = `always-${brick.id}`;
-      toggle.setAttribute("aria-describedby", why.id);
+      describedBy(toggle, why.id, true);
       card.appendChild(why);
     }
     if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
@@ -1523,7 +1528,7 @@ function rerankParts(brick, offReason = null) {
   if (!option.available && option.reason_text) {
     const why = el("p", "brick-reason", option.reason_text);
     why.id = "rerank-why";
-    toggle.setAttribute("aria-describedby", why.id);
+    describedBy(toggle, why.id, true); // D1: kept beside the parent-off reason (markParentOff)
     box.appendChild(why);
   }
   // The last failure of its download or load (`harness_error`), while still unavailable.

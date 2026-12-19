@@ -28,7 +28,9 @@ document.addEventListener(
 document.addEventListener(
   "keydown",
   (event) => {
-    if (event.key === "Tab" || event.key === "Escape" || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Tab" || event.key === "Escape" || event.ctrlKey || event.metaKey) return;
+    // Alt+Up/Down opens a native <select> (Windows); other Alt shortcuts (history…) pass.
+    if (event.altKey && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     if (event.target.matches?.(`select${SELECTOR}`)) swallow(event);
   },
   true
@@ -38,7 +40,8 @@ let counter = 0;
 
 export const isUnavailable = (control) => control.getAttribute("aria-disabled") === "true";
 
-function describedBy(control, id, on) {
+// Adds (or removes) one id in `aria-describedby`, keeping the others.
+export function describedBy(control, id, on) {
   const ids = new Set((control.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
   if (on) ids.add(id);
   else ids.delete(id);

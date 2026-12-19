@@ -1,6 +1,6 @@
 # Story D1 : Raison des options grisées écrite en clair
 
-Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml` (D1), constat K-02. Statut : review.
+Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml` (D1), constat K-02. Statut : review (passe 1 faite).
 
 ## Attendu
 
@@ -35,3 +35,20 @@ Traités (raison écrite à côté, atteignable) :
 
 - `site-nav.js` 79-84 (langue, à faire après B2) : `aria-disabled` plutôt que `disabled`, phrase écrite à côté (`common.language.locked`, `common.unavailable_outside_turn`), `import { setUnavailable } from "./reasons.js"`, refus du changement dans le gestionnaire (le module avale déjà souris et touches d'un `<select>`).
 - E2E : les assertions sur `#language-picker` (`is_disabled`, titre) attendent ce changement.
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu b4c30448, CI absente)
+
+Rebasée sur `origin/main` (fabbfbb8, version 2.4.0). Pas de CI de branche avant la PR : jugée sur contrôle rapide, ruff, pytest ciblé et E2E du poste.
+
+- Important · medium · E2E orchestrateur (`rag_lab`) · corrigé : « BM25 sans fusion » lisait `title` sur « Lancer la chaîne », retiré par `setUnavailable` ; l'attente lit maintenant la phrase reliée par `aria-describedby` (le bouton restait bien bloqué).
+- Important · medium · second avis 1 · corrigé : `rerankParts` écrasait `aria-describedby` (raison « brique éteinte » perdue quand Reranking est aussi indisponible) ; ajout par `describedBy` (exporté de `reasons.js`), idem pour `always-*`. `page_text_of` et `bricks_off` des E2E lisent plusieurs ids.
+- Important · medium · second avis 2 · corrigé : `#reasoning-toggle` et `#candidates-toggle` (`llm.js`) gardaient `disabled` + `title` ; passés en `markBlocked` reliés à `#reasoning-reason` / `#candidates-reason` (raison déjà écrite dessous).
+- Important · medium · second avis 3 · corrigé : Alt+Flèche haut/bas ouvrait un `<select>` inerte sous Windows ; seules ces deux combinaisons Alt sont avalées (Alt+Gauche, historique, passe).
+- Nit · low · second avis 4 · corrigé : interrupteur de brique indisponible relié à sa ligne `brick-why-<id>` ; boutons du diagnostic reliés à `card-why-<id>`.
+- Nit · low · second avis 5 · reporté : la phrase `.d1-reason` des sous-options est dans le `<label>`, donc lue deux fois (nom et description). La sortir du label touche la mise en page et trois E2E ; à faire avec une passe de mise en page.
+- Rejeté · low · second avis 6 : `.compact-menu-reason` est dans le bouton, elle fait déjà partie de son nom accessible.
+- Vérifié : Playwright 1.56 (`getAriaDisabled` = `disabled` natif ou `aria-disabled="true"` sur les rôles button, checkbox, switch, combobox/select…) : `is_disabled`/`to_be_enabled` restent valables sur les contrôles convertis.
+- Nit · low · revue · accepté : `rag.js` (`button:not(:disabled)`) donne maintenant le focus à un « Télécharger » inerte (avec sa raison) au lieu d'attendre ; conforme à D1.
+- Complexité : 0 constat.

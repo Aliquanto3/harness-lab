@@ -278,8 +278,9 @@ class Run:
             # D1: the reason is written in the row (« .d1-reason »), linked by aria-describedby.
             " title: (t.closest('.brick-option').querySelector('.d1-reason') || {})"
             ".textContent || '',"
-            " described: (document.getElementById(t.getAttribute('aria-describedby'))"
-            " || {}).textContent || '' })) })"
+            " described: (t.getAttribute('aria-describedby') || '').split(/\\s+/)"
+            ".filter(Boolean).map(i => (document.getElementById(i) || {}).textContent || '')"
+            ".join(' ') })) })"
         )
 
     def set_brick(self, name: str, on: bool) -> None:
@@ -17513,7 +17514,8 @@ def _rag_lab_hybrid(r: Run) -> None:
         "Deux recherches demandent une fusion après elles"
         in bm25.locator(".rag-chain-refusal").inner_text()
         and run.is_disabled()
-        and "fusion" in (run.get_attribute("title") or ""),
+        # D1: the reason is written beside « Lancer » (aria-describedby), no longer a tooltip.
+        and "fusion" in page_text_of(run.get_attribute("aria-describedby"), r),
         "BM25 sans fusion : la ligne BM25 dit « Deux recherches demandent une fusion après "
         "elles », « Lancer » désactivé",
         bm25.locator(".rag-chain-refusal").inner_text(),
@@ -21143,7 +21145,8 @@ def page_text_of(element_id: str | None, r: Run) -> str:
     """D1: the text of the element an `aria-describedby` points to (empty if none)."""
     if not element_id:
         return ""
-    return r.page.locator(f"[id='{element_id}']").inner_text()
+    # Several ids (a reason written beside, another line below): their texts, in order.
+    return " ".join(r.page.locator(f"[id='{i}']").inner_text() for i in element_id.split())
 
 
 def s_raisons_grisees(r: Run) -> None:

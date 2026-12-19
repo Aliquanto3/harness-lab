@@ -1079,11 +1079,15 @@
         button.type = "button";
         button.dataset.id = row.id;
         // D1: focusable and inert; the reason is the « card-hint is-reason » line just below.
-        markBlocked(button, busy || pending !== null || Boolean(row.disabled_text));
+        markBlocked(button, busy || pending !== null || Boolean(row.disabled_text), `card-why-${row.id}`, Boolean(row.disabled_text));
       }
       actions.append(test);
       if (!active) actions.append(choose);
-      if (row.disabled_text) actions.append(node("span", "card-hint is-reason", row.disabled_text));
+      if (row.disabled_text) {
+        const why = node("span", "card-hint is-reason", row.disabled_text);
+        why.id = `card-why-${row.id}`;
+        actions.append(why);
+      }
       actions.append(node("span", "card-hint", row.test_hint_text));
       if (!active) actions.append(node("span", "card-hint", t("diagnostic.card.cloud_hint")));
       region.append(actions);

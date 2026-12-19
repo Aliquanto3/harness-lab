@@ -2169,7 +2169,7 @@ function renderReasoning() {
   if (!r) return;
   const always = r.mode === "always";
   const can = r.mode === "toggle";
-  toggle.disabled = !can;
+  markBlocked(toggle, !can, "reasoning-reason", Boolean(r.reason_text) || always); // D1: the reason is written below
   if (always) toggle.checked = true;
   if (!can && !always) toggle.checked = false;
   box.classList.toggle("is-disabled", !can);
@@ -2178,7 +2178,6 @@ function renderReasoning() {
     : can
       ? ""
       : r.reason_text || "";
-  toggle.title = can ? "" : r.reason_text || "";
   $("reasoning-budget").textContent = [
     r.budget_text,
     text("reasoning.reserve_text", { reserve: decimals().format(r.reserve), count: r.reserve }),
@@ -2210,10 +2209,9 @@ function renderCandidatesOffer() {
   const offer = store.candidates;
   if (!offer) return;
   const toggle = $("candidates-toggle");
-  toggle.disabled = !offer.available;
+  markBlocked(toggle, !offer.available, "candidates-reason", Boolean(offer.reason_text)); // D1: the reason is written below
   if (!offer.available) toggle.checked = false;
   $("candidates-toggle-box").classList.toggle("is-disabled", !offer.available);
-  toggle.title = offer.reason_text || "";
   $("candidates-reason").textContent = offer.available ? text("candidates.help_text") : offer.reason_text;
 }
 
