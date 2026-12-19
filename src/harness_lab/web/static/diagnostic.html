@@ -458,6 +458,7 @@
     // model's card, not to the workstation checks.
     const probeErrors = new Map();
     let unusableOpen = false; // the « Modèles non utilisables » section: the user's choice holds
+    let specializedOpen = false; // E1: the « Modèles spécialisés » section, likewise
 
     function fillLine(li, label, text, detail) {
       const strong = node("strong", "", label);
@@ -595,7 +596,7 @@
       if (isModel(loadedModel, m.kind, m.ref)) return "active";
       if (isModel(pending, m.kind, m.ref)) return "loading";
       if (failed(m)) return "error";
-      if (!m.usable) return "incompatible";
+      if (!m.usable) return m.specialized ? "specialized" : "incompatible"; // E1
       if (candidateOf(m)?.warning_text) return "warning";
       return "available";
     }
@@ -611,12 +612,13 @@
     }
 
     // The most useful state of a card's sources, in this order.
-    const AGGREGATE = ["active", "loading", "error", "available", "warning", "incompatible"];
+    const AGGREGATE = ["active", "loading", "error", "available", "warning", "specialized", "incompatible"];
     const PILL = {
       active: "is-active",
       test_ok: "is-ok",
       error: "is-error",
       incompatible: "is-error",
+      specialized: "is-unavailable",
       test_fail: "is-error",
       warning: "is-warning",
       test_warn: "is-warning",
@@ -691,7 +693,7 @@
 
     // « Trier par »: within each group, unknown values always last; ties keep the catalogue's
     // order. Texts by the language's collator.
-    const STATE_RANK = ["active", "loading", "error", "test_ok", "ready", "available", "testing", "test_warn", "warning", "key_missing", "test_fail", "incompatible"];
+    const STATE_RANK = ["active", "loading", "error", "test_ok", "ready", "available", "testing", "test_warn", "warning", "key_missing", "test_fail", "specialized", "incompatible"];
     const SORT_KEYS = {
       size: (v) => [v.card.size_bytes_min ?? null, v.members[0].params_b ?? null],
       name: (v) => [v.card.name],
@@ -1114,32 +1116,39 @@
     }
 
     // « Modèles non utilisables (N) »: one line per card whose sources are all incompatible, under
-    // the groups, folded unless the user unfolded it.
-    function unusableNode(cards) {
-      const element = node("details", "unusable-models");
-      element.dataset.key = "unusable";
+    // the groups, folded unless the user unfolded it. E1: « Modèles spécialisés (N) », the
+    // models that are no chat model (embedding, reranking, encoders), the same way, with what
+    // each is for.
+    const FOLDED = {
+      unusable: { cls: "unusable", state: "incompatible", title: "models.unusable.title", hint: "models.unusable.hint" },
+      specialized: { cls: "specialized", state: "specialized", title: "models.specialized.title", hint: "models.specialized.hint" },
+    };
+
+    function foldedNode(kind, cards) {
+      const { cls, state, title, hint } = FOLDED[kind];
+      const element = node("details", `${cls}-models`);
+      element.dataset.key = kind;
       // The section on screen, if any, is the truth: a repaint between a click on its summary
       // and the (asynchronous) `toggle` must not fold it back.
-      const current = localEl.querySelector(":scope > details.unusable-models");
-      element.open = current ? current.open : unusableOpen;
-      const summary = node("summary", "", t("models.unusable.title", { count: cards.length }));
-      const hint = node("p", "unusable-hint", t("models.unusable.hint"));
-      const list = node("ul", "unusable-list");
+      const current = localEl.querySelector(`:scope > details.${cls}-models`);
+      element.open = current ? current.open : kind === "unusable" ? unusableOpen : specializedOpen;
+      const summary = node("summary", "", t(title, { count: cards.length }));
+      const list = node("ul", `${cls}-list`);
       for (const v of cards) {
-        const m = v.members.find((x) => !x.usable) ?? v.members[0];
+        const m = v.members.find((x) => sourceState(x) === state) ?? v.members.find((x) => !x.usable) ?? v.members[0];
         const c = candidateOf(m);
         const reason = m.disabled_text || c?.reason || t("diagnostic.served.unusable");
-        const item = node("li", "unusable-item");
+        const item = node("li", `${cls}-item`);
         item.dataset.key = v.card.id;
         item.dataset.card = v.card.id;
-        const head = node("span", "unusable-head");
-        head.append(node("strong", "unusable-name", v.card.name), node("span", "unusable-publisher", v.group.publisher_text));
-        item.append(head, node("span", "unusable-reason", reason));
+        const head = node("span", `${cls}-head`);
+        head.append(node("strong", `${cls}-name`, v.card.name), node("span", `${cls}-publisher`, v.group.publisher_text));
+        item.append(head, node("span", `${cls}-reason`, reason));
         const technical = (c?.path && probeErrors.get(c.path)) || "";
-        if (technical && technical !== reason) item.append(node("small", "unusable-technical", technical));
+        if (technical && technical !== reason) item.append(node("small", `${cls}-technical`, technical));
         list.append(item);
       }
-      element.append(summary, hint, list);
+      element.append(summary, node("p", `${cls}-hint`, t(hint)), list);
       return element;
     }
 
@@ -1150,8 +1159,9 @@
       const groups = new Map();
       // Cloud cards are never « incompatible »; a local card with one usable source stays put.
       const unusable = shown.filter((v) => v.state === "incompatible");
+      const specialized = shown.filter((v) => v.state === "specialized");
       for (const v of shown) {
-        if (v.state === "incompatible") continue;
+        if (v.state === "incompatible" || v.state === "specialized") continue;
         const key = `${v.group.hosting}:${v.group.publisher_id}`;
         if (!groups.has(key)) groups.set(key, { group: v.group, cards: [] });
         groups.get(key).cards.push(v);
@@ -1160,7 +1170,8 @@
         if (sort) cards.sort((a, b) => compareValues(sort(a), sort(b)) || a.order - b.order);
         return groupNode(group, cards);
       });
-      if (unusable.length) rows.push(unusableNode(unusable));
+      if (specialized.length) rows.push(foldedNode("specialized", specialized));
+      if (unusable.length) rows.push(foldedNode("unusable", unusable));
       return { rows, mine, shown, unusable };
     }
 
@@ -1222,8 +1233,9 @@
       }
       // The counter: « 17 modèles (19 sources) au dernier diagnostic », « 5 modèles sur 17 ».
       const summaryEl = $("models-summary");
+      // E1: the specialised models are neither usable nor « non utilisables »: their section counts them.
       const bad = all.filter((v) => v.state === "incompatible" && !v.cloud).length;
-      const good = local.mine.length - bad;
+      const good = local.mine.length - bad - all.filter((v) => v.state === "specialized" && !v.cloud).length;
       summaryEl.hidden = !local.mine.length;
       summaryEl.textContent = [t("models.usable_summary", { count: good }), bad ? t("models.unusable_summary", { count: bad }) : ""].filter(Boolean).join(" · ");
       const total = all.length;
@@ -1505,6 +1517,24 @@
       return parts.length ? `${o.label} (${parts.join(" · ")})` : o.label;
     }
 
+    // E1: a publisher's shown name: the prefix most of its OpenRouter labels start with
+    // (« Anthropic: Claude… »), whatever the filter; else its id prefix.
+    function publisherNames(options) {
+      const counts = new Map();
+      for (const o of options) {
+        const head = (o.label ?? "").split(": ");
+        if (!o.publisher || head.length < 2 || !head[0].trim()) continue;
+        const seen = counts.get(o.publisher) ?? new Map();
+        seen.set(head[0].trim(), (seen.get(head[0].trim()) ?? 0) + 1);
+        counts.set(o.publisher, seen);
+      }
+      const names = new Map();
+      for (const [publisher, seen] of counts) {
+        names.set(publisher, [...seen].sort((a, b) => b[1] - a[1])[0][0]);
+      }
+      return names;
+    }
+
     // The menu: « Recommandés » then « Tous les modèles »; the recommended ones and the picked
     // one stay whatever the filter (decision 10).
     function menuNode(p, menu, picked) {
@@ -1513,10 +1543,10 @@
       select.autocomplete = "off";
       select.setAttribute("aria-label", t("diagnostic.providers.select_label", { provider: p.name }));
       const wanted = folded((providerSearch.get(p.id) ?? "").trim());
-      const group = (labelKey, options) => {
+      const group = (label, options) => {
         if (!options.length) return null;
         const optgroup = node("optgroup");
-        optgroup.label = t(labelKey);
+        optgroup.label = label;
         for (const o of options) {
           const option = node("option", "", optionText(o));
           option.value = o.id;
@@ -1526,7 +1556,28 @@
         return optgroup;
       };
       const others = menu.others.filter((o) => !wanted || o.id === picked || o.gone || folded(`${o.label} ${o.id}`).includes(wanted));
-      select.append(...[group("diagnostic.providers.recommended", menu.recommended), group("diagnostic.providers.others", others)].filter(Boolean));
+      const groups = [group(t("diagnostic.providers.recommended"), menu.recommended)];
+      // E1: a list of several publishers (OpenRouter), one group per publisher, publishers and
+      // models by their shown name; the options without one (declared, gone) last. A group the
+      // filter empties is left out.
+      if (new Set(menu.others.map((o) => o.publisher).filter(Boolean)).size > 1) {
+        const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+        const publishers = new Map();
+        const names = publisherNames(menu.others);
+        const rest = [];
+        for (const o of others) {
+          if (!o.publisher) { rest.push(o); continue; }
+          if (!publishers.has(o.publisher)) publishers.set(o.publisher, { name: names.get(o.publisher) ?? o.publisher, options: [] });
+          publishers.get(o.publisher).options.push(o);
+        }
+        for (const { name, options } of [...publishers.values()].sort((a, b) => byName(a.name, b.name))) {
+          groups.push(group(name, options.sort((a, b) => byName(a.label, b.label))));
+        }
+        groups.push(group(t("diagnostic.providers.no_publisher"), rest));
+      } else {
+        groups.push(group(t("diagnostic.providers.others"), others));
+      }
+      select.append(...groups.filter(Boolean));
       return select;
     }
 
@@ -2019,6 +2070,7 @@
     // `toggle` does not bubble: caught on the way down.
     localEl.addEventListener("toggle", (event) => {
       if (event.target.classList?.contains("unusable-models")) unusableOpen = event.target.open;
+      if (event.target.classList?.contains("specialized-models")) specializedOpen = event.target.open;
     }, true);
     for (const el of [localEl, cloudEl]) {
       el.addEventListener("toggle", (event) => {

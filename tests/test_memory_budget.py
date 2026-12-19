@@ -113,6 +113,32 @@ def test_ram_at_the_cap_is_ok(monkeypatch):
     assert f"Budget mémoire de HarnessLab : 4{NB}096 Mo (plafond" in check["message_text"]
 
 
+def test_a_budget_the_ram_lowers_to_4096_or_more_is_an_information(monkeypatch):
+    """E1: Anaël's 32 Go machine, 9 529 Mo free: the budget (5 717 Mo) follows the free RAM
+    under its cap (8 000 Mo): no « fermez des applications »."""
+    _ram(monkeypatch, 32000, 9529)
+    cfg = _cfg()
+
+    assert cfg.memory_budget.ram_limited and cfg.memory_budget.bytes // MIB == 5717
+    check = _memory_check(cfg)
+    assert (check["status"], check["action_text"]) == ("ok", None)
+    assert check["message_text"].endswith("Le budget suit la RAM libre au lancement.")
+    assert "fermez des applications" not in check["message_text"]
+
+
+@pytest.mark.parametrize(("available_mb", "status"), [(6827, "ok"), (6826, "warn"), (3000, "warn")])
+def test_the_ram_limited_warning_starts_under_4096(monkeypatch, available_mb, status):
+    """60 % of 6 827 Mo is 4 096,2 Mo, of 6 826 Mo 4 095,6 Mo: the boundary, in bytes."""
+    _ram(monkeypatch, 32000, available_mb)
+    cfg = _cfg()
+
+    assert cfg.memory_budget.ram_limited
+    check = _memory_check(cfg)
+    assert check["status"] == status
+    if status == "warn":
+        assert check["action_text"].startswith("La RAM disponible limite le budget")
+
+
 @pytest.mark.parametrize(
     ("available_mb", "budget_mb", "said"),
     [

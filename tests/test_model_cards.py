@@ -276,7 +276,12 @@ def test_every_logo_of_the_publishers_is_shipped(lang):
 def test_every_shipped_logo_is_referenced_small_and_traced():
     shipped = sorted(p.name for p in LOGOS.glob("*.png"))
     publishers = yaml.safe_load(catalog.publishers_path().read_text(encoding="utf-8"))
-    assert shipped == sorted({p["logo"] for p in publishers["publishers"] if p.get("logo")})
+    # E1: the cloud providers' cards have theirs too (Groq, OpenRouter).
+    from harness_lab.session.diagnostic import PROVIDER_LOGOS
+
+    referenced = {p["logo"] for p in publishers["publishers"] if p.get("logo")}
+    assert shipped == sorted(referenced | set(PROVIDER_LOGOS.values()))
+    assert {"groq.png", "openrouter.png"} <= set(shipped)
     sources = (LOGOS / "SOURCES.md").read_text(encoding="utf-8")
     assert "formation interne, à vérifier avant usage client" in sources
     for name in shipped:

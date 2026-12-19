@@ -1851,6 +1851,7 @@ diagnostic:
     available: "Verfügbar"
     warning: "Warnung"
     incompatible: "Inkompatibel"
+    specialized: "Nicht für Gespräche"
     error: "Fehler"
     loading: "Wird geladen…"
     key_missing: "Schlüssel fehlt"
@@ -1929,6 +1930,7 @@ diagnostic:
     filter_placeholder: "Modellname…"
     recommended: "Empfohlen"
     others: "Alle Modelle"
+    no_publisher: "Weitere Modelle"
     menu_loading: "Modellliste wird gelesen…"
     menu_empty: "Kein Modell anzubieten."
     opt_window: "Fenster {window}"
@@ -2003,6 +2005,12 @@ models:
       one: "Nicht nutzbares Modell ({count})"
       other: "Nicht nutzbare Modelle ({count})"
     hint: "Diese Modelle wurden gefunden, lassen sich hier aber nicht laden."
+  # E1: the models that are no chat model, in their own folded section.
+  specialized:
+    title:
+      one: "Spezialisiertes Modell (nicht für Gespräche) ({count})"
+      other: "Spezialisierte Modelle (nicht für Gespräche) ({count})"
+    hint: "Diese Modelle wurden gefunden, sind aber keine Chat-Modelle (Embedding, Reranking, Encoder): HarnessLab bietet sie nicht als aktives Modell an."
   filters:
     name: "Modelle filtern"
     hosting: "Hosting"

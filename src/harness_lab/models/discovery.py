@@ -136,44 +136,59 @@ def _ollama_root() -> Path:
     return Path(override) if override else Path.home() / ".ollama" / "models"
 
 
+# E1: recent Ollama versions keep their manifests in `manifests-v2/<host>/...` (hosts
+# `ollama.com`, `hf.co`), older ones in `manifests/registry.ollama.ai/...`; both are read.
+MANIFEST_DIRS = ("manifests-v2", "manifests")
+_OLLAMA_HOSTS = ("registry.ollama.ai", "ollama.com")
+
+
 def _ollama_name(manifest_path: Path, manifests_dir: Path) -> str:
-    """`registry.ollama.ai/library/qwen3.5/9b` -> `qwen3.5:9b`, as `ollama list` shows it."""
+    """`registry.ollama.ai/library/qwen3.5/9b` (or `ollama.com/library/...` of
+    `manifests-v2`) -> `qwen3.5:9b`, as `ollama list` shows it; `hf.co/u/r/tag` ->
+    `hf.co/u/r:tag`."""
     parts = list(manifest_path.relative_to(manifests_dir).parts)
-    if parts[:1] == ["registry.ollama.ai"]:
+    if parts[:1] and parts[0] in _OLLAMA_HOSTS:
         parts = parts[1:]
         if parts[:1] == ["library"]:
             parts = parts[1:]
     return "/".join(parts[:-1]) + ":" + parts[-1] if len(parts) > 1 else parts[-1]
 
 
-def _ollama_candidates() -> list[ModelCandidate]:
-    root = _ollama_root()
-    manifests_dir = root / "manifests"
-    blobs_dir = root / "blobs"
-    candidates: list[ModelCandidate] = []
+def _manifest_candidates(manifests_dir: Path, blobs_dir: Path) -> dict[str, list[ModelCandidate]]:
+    """The candidates of one manifests folder, by model name."""
+    by_name: dict[str, list[ModelCandidate]] = {}
     if not manifests_dir.is_dir():
-        return candidates
-    for manifest_path in manifests_dir.rglob("*"):
+        return by_name
+    for manifest_path in sorted(manifests_dir.rglob("*")):
         if not manifest_path.is_file():
             continue
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if not isinstance(manifest, dict):
             continue
         name = _ollama_name(manifest_path, manifests_dir)
-        for layer in manifest.get("layers", []):
+        found: list[ModelCandidate] = []
+        layers = manifest.get("layers")
+        for layer in layers if isinstance(layers, list) else []:
+            if not isinstance(layer, dict):
+                continue
             media_type = layer.get("mediaType", "")
             digest = layer.get("digest", "")
-            blob_path = blobs_dir / digest.replace(":", "-")
+            blob_name = digest.replace(":", "-") if isinstance(digest, str) else ""
+            if not blob_name or blob_name in (".", "..") or Path(blob_name).name != blob_name:
+                continue  # E1 (revue): a digest never leaves `blobs/` (`../x`, an absolute path)
+            blob_path = blobs_dir / blob_name
             if media_type == "application/vnd.ollama.image.model":
                 if blob_path.exists():
-                    candidates.append(
+                    found.append(
                         ModelCandidate(
                             source="ollama", status="found", path=str(blob_path), name=name
                         )
                     )
             elif media_type == "application/vnd.ollama.image.tensor":
-                candidates.append(
+                found.append(
                     ModelCandidate(
                         source="ollama",
                         status="incompatible",
@@ -182,7 +197,31 @@ def _ollama_candidates() -> list[ModelCandidate]:
                         reason=Message("models.discovery.ollama_tensor"),
                     )
                 )
-    return candidates
+        _keep_readable(by_name, name, found)  # one name under two hosts: one model (E1)
+    return by_name
+
+
+def _keep_readable(
+    kept: dict[str, list[ModelCandidate]], name: str, found: list[ModelCandidate]
+) -> None:
+    """The first listing of `name`, unless only `found` has its model blob."""
+    previous = kept.get(name)
+    if previous is None or (
+        not any(c.status == "found" for c in previous) and any(c.status == "found" for c in found)
+    ):
+        kept[name] = found
+
+
+def _ollama_candidates() -> list[ModelCandidate]:
+    """Every model of Ollama's folders, `manifests-v2` first then `manifests` (E1); a name
+    in both keeps the folder whose model blob is there."""
+    root = _ollama_root()
+    blobs_dir = root / "blobs"
+    merged: dict[str, list[ModelCandidate]] = {}
+    for folder in MANIFEST_DIRS:
+        for name, found in _manifest_candidates(root / folder, blobs_dir).items():
+            _keep_readable(merged, name, found)
+    return [candidate for found in merged.values() for candidate in found]
 
 
 def _is_gguf(path: str) -> bool:
@@ -316,7 +355,13 @@ def _file_size(path: str) -> int | None:
 
 
 def _blob_missing() -> Message:
-    return Message("models.discovery.blob_missing", root=str(_ollama_root()))
+    """E1: says both folders HarnessLab looked in."""
+    root = _ollama_root()
+    return Message(
+        "models.discovery.blob_missing",
+        blobs=str(root / "blobs"),
+        folders=", ".join(str(root / folder) for folder in MANIFEST_DIRS),
+    )
 
 
 def reason_message(reason: str | None) -> str | None:
@@ -334,6 +379,7 @@ def reason_message(reason: str | None) -> str | None:
         Message("models.discovery.ollama_tensor"),
         Message("models.discovery.not_gguf"),
         Message("models.capabilities.pooling"),
+        Message("models.capabilities.encoder"),
         _blob_missing(),
     )
     exact = next((message for message in known if message == reason), None)

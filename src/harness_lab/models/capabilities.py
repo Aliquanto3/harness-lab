@@ -13,7 +13,12 @@ from typing import TYPE_CHECKING, Literal
 
 from harness_lab.config import MAX_RESERVE
 from harness_lab.messages import Lazy, Message, number
-from harness_lab.models.engine import EngineMetadata, is_pooled, partial_suffix_len
+from harness_lab.models.engine import (
+    EngineMetadata,
+    is_pooled,
+    partial_suffix_len,
+    specialized_role,
+)
 
 if TYPE_CHECKING:
     from harness_lab.config import CloudModel
@@ -47,6 +52,8 @@ CLOUD_FAMILY = "openai_chat"  # a cloud model: capabilities declared, no templat
 NO_TOOL_PARSER_FR = Message("models.capabilities.no_tool_parser")
 # Lot 5c-1: a GGUF with `{arch}.pooling_type` is an embedding or reranking model, no chat model.
 POOLING_FR = Message("models.capabilities.pooling")
+# E1: an encoder architecture (`bert`, `modern-bert`…) generates no text either.
+ENCODER_FR = Message("models.capabilities.encoder")
 
 
 @dataclass(frozen=True)
@@ -115,9 +122,10 @@ def capabilities_for(meta: EngineMetadata) -> Capabilities:
     rules."""
     arch = meta.architecture or ""
     template = meta.chat_template
-    if is_pooled(meta.pooling_type):
+    if specialized_role(arch, meta.pooling_type):
         # Lot 5c-1: an embedding or reranking model (Qwen3-Embedding, Qwen3-Reranker) has a
-        # chat template too; `{arch}.pooling_type` says what it is: never a chat model.
+        # chat template too; `{arch}.pooling_type` says what it is: never a chat model. E1:
+        # nor is an encoder architecture (`modern-bert`), whatever its header says.
         return Capabilities(
             family=arch or "unknown",
             chat_template=None,
@@ -126,7 +134,7 @@ def capabilities_for(meta: EngineMetadata) -> Capabilities:
             reasoning_variable=None,
             native_context=meta.native_context,
             reasoning_tags=None,
-            incompatible_reason=POOLING_FR,
+            incompatible_reason=POOLING_FR if is_pooled(meta.pooling_type) else ENCODER_FR,
         )
     if not template:
         return Capabilities(

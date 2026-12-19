@@ -546,7 +546,11 @@ def test_the_fake_router_list_is_public_in_openrouters_shape_and_counts_a_key_se
 
     client = TestClient(fake.create_app())
     models = read_openrouter(client.get("/router/v1/models").json())
-    assert [m.id for m in models] == ["acme/router-model-a", "beta/router-model-b"]
+    assert [m.id for m in models] == [
+        "acme/router-model-a",
+        "beta/router-model-b",
+        *(f"delta/router-model-d{n:02d}" for n in range(20, 0, -1)),  # E1
+    ]
     first = models[0]
     assert (first.context, first.tools, first.upstream) == (65536, True, "acme")
     assert (first.input_usd_per_mtok, first.output_usd_per_mtok) == (0.2, 0.6)

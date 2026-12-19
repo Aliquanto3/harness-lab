@@ -1756,6 +1756,7 @@ diagnostic:
     where_available: "the RAM available at launch"
     fixed_over: "The fixed budget exceeds {where}: close some applications then restart HarnessLab, or lower [memory] budget_mb."
     ram_limited: "The available RAM limits the budget below its cap: close some applications then restart HarnessLab."
+    ram_follows: "The budget follows the RAM free at launch."
     low: "The available RAM is low: close some applications then restart HarnessLab."
   network:
     unavailable: "Network access unavailable."
@@ -2093,8 +2094,9 @@ models:
   # `models/capabilities.py` (AD-6, AD-9, story 25): what a model can do, and why.
   capabilities:
     no_tool_parser: "no known call format for this model family"
-    no_template: "This GGUF file contains no chat template (tokenizer.chat_template): HarnessLab cannot build the prompt. Choose another model."
-    pooling: "This GGUF file is an embedding or reranking model (pooling_type key in its header), not a chat model: HarnessLab does not offer it as the active model. Choose another model."
+    no_template: "This GGUF file has no chat template (tokenizer.chat_template): it is not made for chat, or it was converted without its template, and HarnessLab cannot build the prompt. Take the “instruct” or “chat” version of this model in a GGUF that contains its template, or choose another model."
+    pooling: "This GGUF file is an embedding or reranking model (pooling_type key in its header): it does not generate text. HarnessLab does not offer it as the active model; choose a chat model."
+    encoder: "This GGUF file is an encoder (a BERT-like architecture): it classifies or represents a text, it does not generate any. HarnessLab does not offer it as the active model; choose a chat model."
     window_too_small: "Unavailable: the context window ({window} tokens) leaves no room for the context once the {reserve} output tokens of the reasoning are reserved. Enlarge the window in the configuration."
     reasoning:
       never: never
@@ -2138,6 +2140,11 @@ models:
     tokens: "{n} tokens"
     unusable: Unusable model.
     header_unreadable: "GGUF header unreadable: capabilities unknown."
+    # E1: a model that is no chat model, in « Modèles spécialisés ».
+    specialized:
+      embedding: "Embedding model: it turns a text into a vector for similarity search, it does not chat. It could serve a RAG, but HarnessLab's RAG workshop only uses the models declared in its configuration and stored under models/embedding/, not the models found here."
+      reranking: "Reranking model: it scores how relevant an excerpt is to a question, it does not chat. It could serve a RAG, but HarnessLab's RAG workshop only uses the models declared in its configuration and stored under models/reranker/, not the models found here."
+      encoder: "Encoder (architecture “{architecture}”): it classifies or represents a text (classification, routing, embedding), it does not generate any. HarnessLab cannot serve it here; the RAG workshop only uses the models declared in its configuration."
     prefix_local: "Local · {served_by}"
     prefix_network: "NETWORK · {provider}"
     served_title: "{provider} on {url}"
@@ -2185,8 +2192,8 @@ models:
     unreachable: "server unreachable ({kind}): the workstation has no access to {host}"
   # `models/probe.py` (lot E): why a GGUF file could not be probed.
   probe:
-    incompatible: "{lib} cannot load this file (unsupported architecture, incomplete or damaged file). Choose another model, or serve it with Ollama or llama-server."
-    incompatible_architecture: "{lib} cannot load this file of architecture « {architecture} »: probably too recent for it (or an incomplete or damaged file). Serve it with llama-server, in a recent version of llama.cpp, or choose another model."
+    incompatible: "{lib} cannot load this file (unsupported architecture, incomplete or damaged file). Serve it with Ollama or llama-server (see docs/modeles.md, section “Utiliser un serveur déjà lancé”), or choose another model."
+    incompatible_architecture: "{lib} cannot load this file of architecture “{architecture}”, probably more recent than it (or an incomplete or damaged file). Serve it with llama-server in a recent version of llama.cpp (see docs/modeles.md, section “Utiliser un serveur déjà lancé”), or choose another model."
     transient: "The probe could not measure this file, for lack of memory or time (creating the context or reading a first prompt). Close some applications, then choose it again: nothing is remembered."
     not_found: File not found.
     not_installed: llama-cpp-python not installed.
@@ -2194,7 +2201,7 @@ models:
   discovery:
     ollama_tensor: Ollama tensor format, cannot be loaded in process.
     not_gguf: "The model file is not a readable GGUF."
-    blob_missing: "The model's GGUF file was not found in Ollama's folder ({root}): HarnessLab cannot read its tokenizer."
+    blob_missing: "HarnessLab did not find this model's GGUF file: it looked for its manifests in {folders} and for its files in {blobs}, and without this file it cannot read its tokenizer. If Ollama keeps its models elsewhere, give that folder in the OLLAMA_MODELS environment variable; otherwise, download the model again (ollama pull)."
   # `models/embedding.py`, `models/reranker.py` (stories 15, 16, 30): a RAG model refused.
   embedding:
     wrong_dims: "the model produces vectors of {found} dimensions, whereas [rag.embedding] declares {declared}"
