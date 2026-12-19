@@ -1921,3 +1921,19 @@ body.llm-page {
   flex: 1 1 0;
   min-width: 2rem;
 }
+
+/* D1 (K-02): an option that cannot act stays focusable (aria-disabled); its reason is written
+   beside it, never only in a tooltip. */
+[data-d1][aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.d1-reason {
+  display: inline-block;
+  max-width: 28ch;
+  margin-inline: 0.35rem;
+  font-size: var(--typography-body-sm-font-size);
+  line-height: 1.25;
+  color: var(--color-ink-soft);
+  vertical-align: middle;
+}

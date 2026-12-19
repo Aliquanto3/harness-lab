@@ -162,7 +162,8 @@ def test_the_module_exports_its_interface_and_imports_only_its_two_neighbours():
     exported = re.findall(r"^export (?:async )?function (\w+)", SCRIPT, re.M)
     assert sorted(exported) == ["caseBadge", "closeView", "openView", "sessionStateChanged"]
     imports = re.findall(r'^import .* from "([^"]+)";', SCRIPT, re.M)
-    assert sorted(imports) == ["./agent-case-form.js", "./i18n.js"]
+    # D1 (K-02): plus the shared module that writes a greyed control's reason beside it.
+    assert sorted(imports) == ["./agent-case-form.js", "./i18n.js", "./reasons.js"]
     assert "registerOpenView(" in SCRIPT and "onCaseSaved(" in SCRIPT
     # The data never go through HTML.
     assert "innerHTML" not in SCRIPT and "insertAdjacentHTML" not in SCRIPT

@@ -3,6 +3,7 @@
 // Every figure and text of the panel comes from `context_window_state` (AD-1): the browser
 // only lays them out, marks the choice noted and says why « Appliquer » is disabled.
 import { numberFormat, t } from "./i18n.js";
+import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 
 let page = null; // { getSessionState, onStatus }, once mounted
 let windowState = null;
@@ -186,14 +187,14 @@ export function renderWindowPicker() {
   const ws = windowState;
   const toggle = $("window-toggle");
   setText($("window-toggle-value"), ws ? fmt(ws.window) : "…");
-  toggle.disabled = !ws;
+  setUnavailable(toggle, ws ? null : t("main.window.waiting")); // D1: the reason is written beside
   // Lot K (A3): the button shows the effective window; the one chosen, when it differs
   // (llama-server's `-c`, the native context…), is in its tooltip.
   const chosen = ws && ws.configured !== ws.window ? t("main.window.chosen", { window: ws.configured }) : "";
   const title = !ws
     ? t("main.window.waiting")
     : t("main.window.toggle_title", { window: ws.window, bound: ws.bound_text ? `, ${ws.bound_text}` : "", chosen });
-  if (toggle.title !== title) toggle.title = title;
+  if (ws && toggle.title !== title) toggle.title = title;
   toggle.setAttribute("aria-label", ws ? t("main.window.toggle_label", { window: ws.window }) : t("main.window.panel_title"));
   if (!ws || windowPanel().hidden) return;
   const pick = windowPick ?? ws.configured;
@@ -226,14 +227,14 @@ export function renderWindowPicker() {
     : ws.claude_cache_locked_text || (sessionState()?.state !== "idle" ? betweenTurns() : null);
   for (const input of document.querySelectorAll('input[name="claude-cache"]')) {
     input.checked = input.value === (claudeCacheApplying ? claudeCachePick : ws.claude_cache);
-    input.disabled = Boolean(cacheReason);
+    markBlocked(input, Boolean(cacheReason)); // D1: the reason is the note « claude-cache-note » below
   }
   setText($("claude-cache-note"), cacheReason ?? ws.claude_cache_note_text ?? "");
   const apply = $("window-apply");
   const reason = windowApplying ? t("main.window.request_pending") : windowApplyReason(ws, pick);
-  apply.disabled = Boolean(reason);
-  const applyTitle = reason ?? t("main.window.apply_title", { window: pick });
-  if (apply.title !== applyTitle) apply.title = applyTitle;
+  setUnavailable(apply, reason); // D1: why « Appliquer » waits is written beside it
+  const applyTitle = t("main.window.apply_title", { window: pick });
+  if (!reason && apply.title !== applyTitle) apply.title = applyTitle;
   const alert = $("window-alert");
   alert.hidden = !windowError;
   setText(alert, windowError ?? "");
@@ -248,7 +249,7 @@ function windowChoiceNode(choice) {
   input.type = "radio";
   input.name = "window-choice";
   input.value = String(choice.window);
-  input.disabled = !choice.fits; // AD-9: a refused choice is only disabled, its reason shown
+  markBlocked(input, !choice.fits); // AD-9: a refused choice is only inert, its reason shown (verdict)
   const details = el("div", "window-choice-details");
   const figures = el("span", "window-choice-figures");
   figures.id = `window-choice-${choice.window}`;

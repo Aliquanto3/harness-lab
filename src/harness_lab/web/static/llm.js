@@ -10,6 +10,7 @@
 import { createStepper, explain, light, svgEl } from "./diagram.js";
 import { locale, numberFormat, rangeText, ready as textsReady, section, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
+import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 
 const $ = (id) => document.getElementById(id);
 const quote = (value) => t("common.format.quote", { text: value });
@@ -191,8 +192,7 @@ function renderBusy() {
   const pending = anyPending();
   for (const id of ["tokenize-button", "generate-button", "compare-button"]) {
     const button = $(id);
-    button.disabled = Boolean(reason) || pending;
-    button.title = reason || "";
+    markBlocked(button, Boolean(reason) || pending, "llm-busy", Boolean(reason)); // D1: the reason is the « llm-busy » line
   }
   // « Arrêter »: while the screen generates (class c, `/api/intentions/stop`).
   $("stop-button").disabled = store.session.state !== "llm_lab";
@@ -471,7 +471,7 @@ async function tokenize() {
   }
   status.classList.remove("is-error");
   status.textContent = text("tokenization.running_text") || "…";
-  $("tokenize-button").disabled = true;
+  markBlocked($("tokenize-button"), true);
   const answer = await post("/api/intentions/llm_tokenize", { text: value });
   if (!answer.ok) {
     store.auto = null; // refused: no step follows
@@ -1496,8 +1496,10 @@ function renderStep() {
   const pending = anyPending();
   const draw = $("llm-step-button");
   // Correction F (2026-10-05): in the example, greyed only while its own draw is in flight.
-  draw.disabled = example ? step.drawing : Boolean(reason) || pending;
-  draw.title = reason || "";
+  // D1: the reason is written beside « Tirer » (busy, no model, limit, tokenize first).
+  setUnavailable(draw, !example && reason ? reason : null);
+  if (!(example ? step.drawing : Boolean(reason) || pending)) markBlocked(draw, false);
+  else if (!draw.d1Why) markBlocked(draw, true);
   const drawn = $("llm-step-drawn");
   drawn.replaceChildren();
   if (step.drawn?.example) {
@@ -2167,7 +2169,7 @@ function renderReasoning() {
   if (!r) return;
   const always = r.mode === "always";
   const can = r.mode === "toggle";
-  toggle.disabled = !can;
+  markBlocked(toggle, !can, "reasoning-reason", Boolean(r.reason_text) || always); // D1: the reason is written below
   if (always) toggle.checked = true;
   if (!can && !always) toggle.checked = false;
   box.classList.toggle("is-disabled", !can);
@@ -2176,7 +2178,6 @@ function renderReasoning() {
     : can
       ? ""
       : r.reason_text || "";
-  toggle.title = can ? "" : r.reason_text || "";
   $("reasoning-budget").textContent = [
     r.budget_text,
     text("reasoning.reserve_text", { reserve: decimals().format(r.reserve), count: r.reserve }),
@@ -2208,10 +2209,9 @@ function renderCandidatesOffer() {
   const offer = store.candidates;
   if (!offer) return;
   const toggle = $("candidates-toggle");
-  toggle.disabled = !offer.available;
+  markBlocked(toggle, !offer.available, "candidates-reason", Boolean(offer.reason_text)); // D1: the reason is written below
   if (!offer.available) toggle.checked = false;
   $("candidates-toggle-box").classList.toggle("is-disabled", !offer.available);
-  toggle.title = offer.reason_text || "";
   $("candidates-reason").textContent = offer.available ? text("candidates.help_text") : offer.reason_text;
 }
 

@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="/static/tokens.css" />
   <link rel="stylesheet" href="/static/pages.css" />
   <style>
+    /* D1 (K-02): inert but focusable; its reason is written beside it. */
+    [data-d1][aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
     /* Story 31: colours by the tokens of tokens.css only, in both themes (DESIGN.md >
        diagnostic-row): a check's background says its state. Story 3 of 2026-09-30: sizes by
        the tokens too. Lot 3 of 2026-10-04: the cards, the filters, the checks panel, the
@@ -326,6 +328,7 @@
     // them out; it never groups nor computes a capability.
     import { dateTimeFormat, locale, numberFormat, ready, section, t } from "/static/i18n.js";
     import { BAR_MODEL_KINDS, feedBar } from "/static/bar.js";
+    import { markBlocked } from "/static/reasons.js"; // D1 (K-02)
 
     const $ = (id) => document.getElementById(id);
     const quote = (value) => t("common.format.quote", { text: value });
@@ -1075,12 +1078,16 @@
       for (const button of [test, choose]) {
         button.type = "button";
         button.dataset.id = row.id;
-        button.disabled = busy || pending !== null || Boolean(row.disabled_text);
-        if (row.disabled_text) button.title = row.disabled_text;
+        // D1: focusable and inert; the reason is the « card-hint is-reason » line just below.
+        markBlocked(button, busy || pending !== null || Boolean(row.disabled_text), `card-why-${row.id}`, Boolean(row.disabled_text));
       }
       actions.append(test);
       if (!active) actions.append(choose);
-      if (row.disabled_text) actions.append(node("span", "card-hint is-reason", row.disabled_text));
+      if (row.disabled_text) {
+        const why = node("span", "card-hint is-reason", row.disabled_text);
+        why.id = `card-why-${row.id}`;
+        actions.append(why);
+      }
       actions.append(node("span", "card-hint", row.test_hint_text));
       if (!active) actions.append(node("span", "card-hint", t("diagnostic.card.cloud_hint")));
       region.append(actions);
@@ -1999,7 +2006,7 @@
     // One listener for every card's buttons: a kept button reads the model as it is now.
     document.querySelector("main").addEventListener("click", (event) => {
       const button = event.target.closest("button[data-action]");
-      if (!button || button.disabled) return;
+      if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
       const id = button.dataset.id;
       switch (button.dataset.action) {
         case "toggle":
