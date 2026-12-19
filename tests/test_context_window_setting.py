@@ -137,9 +137,7 @@ def test_bound_texts_by_source():
 def test_read_time_texts():
     assert read_time_fr(4096, None) == "pas encore mesuré, envoyez un message"
     assert read_time_fr(4096, 200) == "au moins ≈ 20 s"
-    assert read_time_fr(4096, 91) == (
-        "au moins ≈ 45 s, au-delà des 30 s visées au premier token"
-    )
+    assert read_time_fr(4096, 91) == ("au moins ≈ 45 s, au-delà des 30 s visées au premier token")
     assert read_time_fr(16384, 164) == (
         "au moins ≈ 1 min 40 s, au-delà des 30 s visées au premier token"
     )
