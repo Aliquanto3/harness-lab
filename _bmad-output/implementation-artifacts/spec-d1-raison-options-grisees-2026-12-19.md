@@ -53,3 +53,14 @@ Rebasée sur `origin/main` (fabbfbb8, version 2.4.0). Pas de CI de branche avant
 - Nit · low · revue · accepté : `rag.js` (`button:not(:disabled)`) donne maintenant le focus à un « Télécharger » inerte (avec sa raison) au lieu d'attendre ; conforme à D1.
 - Important · medium · CI de branche (quart 1) · corrigé : `tests/test_agent_eval_ui.py` figeait les imports d'`agent-eval.js` ; `./reasons.js` ajouté à la liste.
 - Complexité : 0 constat.
+
+### Passe 2 (2026-12-19, SHA revu 2a80df42, CI verte)
+
+Relu `b4c30448..2a80df42` (correctifs de la passe 1), base toujours `origin/main` fabbfbb8. CI de PR verte sur 2a80df42 (Windows et Ubuntu, 4 quarts).
+
+- Vérifié : pas de `aria-describedby` dupliqué ni périmé : les interrupteurs de brique, de Reranking et les boutons du diagnostic sont recréés à chaque rendu ; `markBlocked(…, by, said)` retire l'id dès que le contrôle redevient actif ou que la raison manque (`card-why-<id>` n'est relié que si la ligne existe, `reasoning-reason` / `candidates-reason` seulement quand une raison y est écrite).
+- Vérifié : `#reasoning-toggle` / `#candidates-toggle` ne gardent plus aucun `disabled` dans `llm.js` (aucune autre écriture), donc se débloquent dès `mode === "toggle"` / `available` ; le clic (souris, label, Espace) est avalé par l'écouteur de capture tant qu'ils sont bloqués ; l'envoi lit toujours `mode`/`available`, pas l'état de la case.
+- Vérifié : Alt+Flèche n'est avalé que sur `select[data-d1][aria-disabled="true"]` ; un `<select>` actif s'ouvre normalement.
+- Vérifié : les autres `setAttribute("aria-describedby")` restants (`downloadParts`, menu de compaction, accueil, échantillonnage, `rag.js`) portent sur des contrôles sans id D1 : aucun écrasement.
+- Nit · low · revue · accepté : un interrupteur de brique indisponible mais encore voulu (actif pour l'éteindre) n'est pas relié à `brick-why-<id>` ; il n'est pas bloqué, la ligne reste visible juste dessous.
+- Complexité : 0 constat.
