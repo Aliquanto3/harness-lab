@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.3.0 — 2026-12-19
+
+Budget mémoire adapté au poste et à la carte graphique, fournisseurs cloud avec la liste de leurs modèles, page Modèles plus dense.
+
+### Contenu
+
+- **Budget mémoire** : plafond proportionnel à la RAM totale (25 %, au moins 4 096 Mo : le PC cible de 16 Go est inchangé). Carte graphique NVIDIA détectée (`nvidia-smi` ou NVML, sans dépendance obligatoire, `[memory] gpu`) et nommée dans la ligne mémoire du diagnostic. Un modèle Ollama qui tient dans la mémoire vidéo est accepté même s'il dépasse le budget RAM ; un modèle servi résident n'est jamais refusé. La fiche d'un modèle servi affiche « ≈ X Go, dont Y Go en mémoire vidéo ».
+- **Fournisseurs cloud** : déclarés une fois (`[[cloud.providers]]`), une clé par fournisseur, OpenRouter ajouté. HarnessLab lit la liste des modèles de chaque fournisseur (gardée 24 h, liste publique d'OpenRouter lue sans clé) ; n'importe quel modèle de la liste devient choisissable, le dernier choix est retenu par fournisseur. Un modèle au prix inconnu affiche « coût non compté », jamais « offre gratuite ».
+- **Page Modèles** : vue compacte par défaut (16 cartes visibles sur 16 à 1600 × 900, contre 1), une carte par fournisseur avec le menu de ses modèles (recommandés d'abord, filtre au-delà de 20), « Actualiser », champ de clé du fournisseur, « Tester » désactivé sans clé.
+- **Page Sécurité** : « Où vont mes données » montre le flux « liste des modèles » de chaque fournisseur.
+- **Barre commune** : tient de nouveau à 1280 px en projection, en allemand compris.
+- **Sécurité** : une clé ne part que vers l'hôte de son fournisseur ; elle n'apparaît dans aucune réponse, événement, journal, cache ni erreur (revues dédiées).
+- **E2E** : scénario `diagnostic` réparé (sonde reconnue en fr, en et de), nouveau scénario `cloud_catalog` avec un faux fournisseur, faux Ollama sur carte graphique ; régressions de fin de run corrigées (résumé de `cloud_catalog_updated` dans le journal, flux de la page Sécurité, compteur à 1272 px).
+
+### Limites
+
+- Recette sur une vraie carte graphique et essai avec de vraies clés Mistral et OpenRouter pas encore faits.
+- La raison d'échec d'une lecture de liste reste en français quelle que soit la langue.
+- Échecs E2E antérieurs à cette version : couleur `--color-produced-soft` (native_tools), style des boutons (harness_map), légende des couleurs (llm_screen), débordements en projection (ui_language en allemand, linked_view à 150 %). Les scénarios `rag_lab*` demandent `rag rag_rerank` dans le même appel.
+- Captures de recette à régénérer (ancienne zone cloud).
+
 ## 2.2.0 — 2026-12-18
 
 Page Modèles centrée sur ce qui marche, README à la charte v2.1, specs du budget mémoire et des fournisseurs cloud.
