@@ -3335,8 +3335,8 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   box-shadow: 0 0 0 1px var(--color-line);
 }
 
-/* Lot A (A2): « previous / next scenario » arrows beside the picker; the reason of a disabled
-   arrow is written over the bar's left end (out of its flow, like .top-status). */
+/* Lot A (A2): « previous / next scenario » arrows, compact icons (their name in aria-label), in a
+   row of the Vue humain with the reason of a disabled arrow (.scenario-nav-row). */
 .scenario-nav {
   min-width: var(--spacing-hit-target-min);
   min-height: var(--spacing-hit-target-min);
@@ -3361,24 +3361,28 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   outline-offset: 2px;
 }
 
-.top-bar > .scenario-nav-reason {
-  position: absolute;
-  bottom: calc(100% + var(--spacing-1));
-  left: var(--spacing-4);
-  z-index: 20;
-  margin: 0;
-  max-width: min(36rem, calc(100% - 2 * var(--spacing-4)));
-  padding: var(--spacing-1) var(--spacing-3);
-  background: var(--color-surface-raised);
-  color: var(--color-ink-soft);
-  border: 1px solid var(--color-line);
-  border-radius: var(--rounded-md);
-  font-size: var(--typography-body-sm-font-size);
-  white-space: normal;
-  pointer-events: none;
+/* In the Vue humain's flow, above the « À faire » line: it covers nothing. */
+.scenario-nav-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  flex: 0 0 auto;
 }
 
-.top-bar > .scenario-nav-reason[hidden] {
+.scenario-nav-row[hidden] {
+  display: none;
+}
+
+.scenario-nav-reason {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.scenario-nav-reason[hidden] {
   display: none;
 }
 

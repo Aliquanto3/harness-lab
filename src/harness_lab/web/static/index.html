@@ -202,6 +202,13 @@
             <div class="sr-only" id="chat-live" aria-live="polite"></div>
             <p class="composer-reason" id="composer-reason" hidden></p>
             <div class="scenario-unavailable" id="scenario-unavailable" role="status" hidden></div>
+            <!-- Lot A (A2): « previous / next scenario » in the program's order, in the Vue humain's
+                 flow (the bar at 1280 px has no room left); a disabled arrow's reason beside them. -->
+            <div class="scenario-nav-row" id="scenario-nav-row" role="group" aria-label="Changer de scénario" data-i18n-aria-label="main.scenario_nav_group" hidden>
+              <button type="button" id="scenario-prev" class="scenario-nav" aria-label="Scénario précédent" data-i18n-aria-label="main.scenario_nav_prev" aria-describedby="scenario-nav-reason composer-reason" disabled>‹</button>
+              <button type="button" id="scenario-next" class="scenario-nav" aria-label="Scénario suivant" data-i18n-aria-label="main.scenario_nav_next" aria-describedby="scenario-nav-reason composer-reason" disabled>›</button>
+              <p class="scenario-nav-reason" id="scenario-nav-reason" hidden></p>
+            </div>
             <p class="scenario-todo" id="scenario-todo" hidden></p>
             <div class="suggested-prompts" id="suggested-prompts" role="group" aria-label="Prompts suggérés" data-i18n-aria-label="main.scenario.prompts_label" hidden></div>
             <form class="composer" id="composer">
@@ -283,9 +290,6 @@
        name kept); its lists and panels open upwards. -->
   <header class="top-bar">
     <select id="scenario-picker" class="scenario-picker" aria-label="Scénario" data-i18n-aria-label="main.top_bar.scenario"></select>
-    <button type="button" id="scenario-prev" class="scenario-nav" aria-label="Scénario précédent" data-i18n-aria-label="main.scenario_nav_prev" aria-describedby="scenario-nav-reason" disabled>‹</button>
-    <button type="button" id="scenario-next" class="scenario-nav" aria-label="Scénario suivant" data-i18n-aria-label="main.scenario_nav_next" aria-describedby="scenario-nav-reason" disabled>›</button>
-    <p class="scenario-nav-reason" id="scenario-nav-reason" role="status" hidden></p>
     <div class="gauge" id="gauge">
       <div class="gauge-stack">
         <div class="gauge-bar" id="gauge-bar" role="group" aria-label="Jauge de contexte" data-i18n-aria-label="main.gauge.label">

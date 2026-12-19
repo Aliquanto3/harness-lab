@@ -383,6 +383,7 @@ main:
   welcome_start: "Dieses Szenario starten"
   welcome_explore: "Frei erkunden"
   welcome_human_empty: "Noch keine Runde. Schreiben Sie unten eine Nachricht: Der Austausch, wie ihn der Benutzer sieht, erscheint hier."
+  scenario_nav_group: "Szenario wechseln"
   scenario_nav_prev: "Vorheriges Szenario"
   scenario_nav_next: "Nächstes Szenario"
   scenario_nav_first: "Erstes Szenario des Programms: Es gibt kein vorheriges Szenario."

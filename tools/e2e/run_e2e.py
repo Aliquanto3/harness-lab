@@ -21060,11 +21060,13 @@ def s_scenario_todo(r: Run) -> None:
 
 
 def _first_launch(r: Run) -> None:
-    """Back to the first launch: reset (no scenario, no turn), then reload (card offered again)."""
+    """Back to the first launch: « Réinitialiser » (no scenario, no turn, card offered again)."""
     r.wait_idle()
-    r.api("POST", "/api/intentions/reset")
-    r.page.reload()
+    seq = r.ev.mark()
+    r.page.click("#reset-button")
+    r.ev.wait("harness_reset", seq, timeout=10)
     r.wait_idle()
+    time.sleep(0.3)
 
 
 def s_accueil_harnais(r: Run) -> None:
@@ -21115,17 +21117,37 @@ def s_accueil_harnais(r: Run) -> None:
         "Aucun tour" in page.locator("#chat .empty-note").inner_text(),
         "la Vue humain garde son propre texte vide",
     )
+    note = page.locator("#scenario-nav-reason")
+    r.check(
+        note.is_visible() and "pas de scénario précédent" in note.inner_text(),
+        "carte fermée, sans scénario : la raison de « précédent » désactivé est écrite",
+        note.inner_text(),
+    )
+    # The choice holds for the tab: a reload keeps it, « Réinitialiser » brings the card back.
+    page.reload()
+    r.wait_idle()
+    time.sleep(0.3)
+    r.check(card.count() == 0, "« Explorer librement » tient après un rechargement de l'onglet")
+    _first_launch(r)
+    r.check(card.is_visible(), "« Réinitialiser » propose à nouveau la carte d'accueil")
 
 
 def s_scenario_fleches(r: Run) -> None:
-    """Lot A (A2): « précédent / suivant » beside the picker follow the program's order and are
-    disabled at the bounds, the reason written on the page."""
+    """Lot A (A2): « précédent / suivant », in a row of the Vue humain (the bar at 1280 px has no
+    room left), follow the program's order and are disabled at the bounds, the reason written
+    beside them."""
     page = r.page
     prev, nxt = page.locator("#scenario-prev"), page.locator("#scenario-next")
     note = page.locator("#scenario-nav-reason")
+    row = page.locator("#scenario-nav-row")
     _first_launch(r)
     r.check(
-        prev.is_disabled() and nxt.is_enabled(),
+        row.is_hidden() and page.locator("#chat .welcome-card").is_visible(),
+        "premier lancement : la carte dit quoi faire, ni flèches ni raison en plus",
+    )
+    page.locator("#chat .welcome-explore").click()
+    r.check(
+        row.is_visible() and prev.is_disabled() and nxt.is_enabled(),
         "sans scénario : précédent désactivé, suivant actif",
     )
     r.check(
@@ -21145,6 +21167,13 @@ def s_scenario_fleches(r: Run) -> None:
         "premier scénario : précédent désactivé, raison écrite",
         note.inner_text(),
     )
+    covered = page.evaluate(
+        "() => { const n = document.getElementById('scenario-nav-reason').getBoundingClientRect();"
+        " const pane = document.querySelector('.pane-body-human').getBoundingClientRect();"
+        " const box = document.getElementById('composer').getBoundingClientRect();"
+        " return n.top < pane.top || n.bottom > pane.bottom + 1 || n.bottom > box.top + 1; }"
+    )
+    r.check(not covered, "la raison est dans la Vue humain, au-dessus du champ, sans rien couvrir")
     seq = r.ev.mark()
     nxt.focus()
     page.keyboard.press("Enter")

@@ -395,6 +395,7 @@ main:
   welcome_start: "Lancer ce scénario"
   welcome_explore: "Explorer librement"
   welcome_human_empty: "Aucun tour pour l'instant. Écrivez un message dans le champ ci-dessous : l'échange tel que l'utilisateur le voit apparaîtra ici."
+  scenario_nav_group: "Changer de scénario"
   scenario_nav_prev: "Scénario précédent"
   scenario_nav_next: "Scénario suivant"
   scenario_nav_first: "Premier scénario du programme : il n'y a pas de scénario précédent."
