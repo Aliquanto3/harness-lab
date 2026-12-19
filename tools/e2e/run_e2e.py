@@ -21071,8 +21071,8 @@ def _first_launch(r: Run) -> None:
 
 def s_accueil_harnais(r: Run) -> None:
     """Lot A (A2): the Vue humain opens on a « Commencez ici · Module 1 · LLM nu » card (button +
-    « Explorer librement »), its empty text differs from Contexte LLM's, and the picker's
-    arrows are disabled at the bounds with their reason written on the page."""
+    « Explorer librement ») and its empty text differs from Contexte LLM's. The scenario
+    arrows moved to C2."""
     page = r.page
     card = page.locator("#chat .welcome-card")
     _first_launch(r)
