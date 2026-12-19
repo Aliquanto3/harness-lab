@@ -409,3 +409,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 22:12 · B2 · review · lancé · 2f2c3aac
 - 2026-12-19 22:21 · D1 · review · passe 1 : 5 Important corrigés (attente E2E rag_lab, describedby écrasé, toggles LLM, Alt+Flèche, import du test agent_eval), 2 low corrigés, 1 reporté, 1 rejeté ; rag rag_rerank rag_lab 163/163 ; CI verte ; PR #219 · 2a80df42
 - 2026-12-19 22:21 · D1 · review · passe 2 lancée (correctifs Important) ; E2E tranches 3 et 4 en cours · 2a80df42
+- 2026-12-19 22:27 · D1 · review · passe 2 : 0 Important, 1 low accepté · 53a27152
+- 2026-12-19 22:27 · D1 · E2E · tranches 3 et 4 : 271 réussies ; llm_screen ×2 antérieurs (F4) ; compact_button repassé seul (lenteur pendant les tests de la revue) ; model_switch « Arrêter pendant la sonde » 3,4 à 3,9 s pour 3 s attendues, vert sur main fabbfbb8 → enquête lancée · 53a27152
