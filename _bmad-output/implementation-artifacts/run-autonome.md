@@ -487,3 +487,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:30 · D2 · fusion · PR #223 MERGED (porte aussi le réalignement E2E de l'infobulle après D4) · e4874b1e
 - 2026-12-20 00:31 · B5b · dev · lancé (phrase simple + commande dans « Pour l'installateur », séparées dans les données) · e4874b1e
 - 2026-12-20 00:31 · D3 · décision · orchestrateur : D3 après B5b (app.js et page Sécurité partagés) · e4874b1e
+- 2026-12-20 00:42 · B5b · dev · fini (install_command dans les données, install-hint.js, plus aucun « uv sync » dans content/) ; plus large que prévu : revue Opus · 011e7273
+- 2026-12-20 00:42 · B5b · second-avis · lancé ; E2E compression reasoning_dropped rag_lab_decision rag_lab_mcp / security_page hooks raisons_grisees ui_language en file · 011e7273
