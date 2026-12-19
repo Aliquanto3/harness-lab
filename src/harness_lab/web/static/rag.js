@@ -23,6 +23,7 @@
 import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
+import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 
 const $ = (id) => document.getElementById(id);
@@ -371,8 +372,7 @@ function fillDownloads(box) {
       button.dataset.target = target;
       button.setAttribute("aria-label", labelled(option.label_text, option.download.label_text));
       const busy = busyReason();
-      button.disabled = Boolean(busy || store.download);
-      if (busy) button.title = busy;
+      markBlocked(button, Boolean(busy || store.download), "rag-busy", Boolean(busy)); // D1: « rag-busy » says why
       button.addEventListener("click", () => downloadModel(kind, target));
       line.append(button);
     }
@@ -2059,8 +2059,9 @@ function setContextButtons(root = document) {
   const blocked = Boolean(busyReason()) || store.pending;
   for (const button of root.querySelectorAll(".rag-contexts button")) {
     const rebuild = button.dataset.action === "rebuild";
-    button.disabled = blocked || (rebuild ? Boolean(store.contexts?.rebuild_blocked_text) : !store.contexts?.rebuilt);
-    button.title = (rebuild && store.contexts?.rebuild_blocked_text) || "";
+    const reason = (rebuild && store.contexts?.rebuild_blocked_text) || null;
+    setUnavailable(button, reason); // D1: the reason of « Reconstruire » is written beside it
+    if (!reason) markBlocked(button, blocked || (!rebuild && !store.contexts?.rebuilt));
   }
 }
 
@@ -2144,8 +2145,9 @@ function renderBusy() {
   busy.textContent = reason || "";
   const run = $("rag-run");
   const blocked = runBlocked();
-  run.disabled = Boolean(blocked) || store.pending || !store.content;
-  run.title = blocked || "";
+  // D1: « Lancer » stays focusable; why it waits is written beside it (a chain refused, the session busy).
+  setUnavailable(run, blocked || null);
+  if (!blocked) markBlocked(run, store.pending || !store.content);
   // Lot 5c-4: « Arrêter » stops a download too (even one launched before a reload).
   $("rag-stop").disabled = !["rag_lab", "download"].includes(store.session.state);
   renderCopyControls();
@@ -2449,7 +2451,7 @@ async function main() {
   everyTab("render");
   setTab(tabFromHash());
   question.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !$("rag-run").disabled) runChain();
+    if (event.key === "Enter" && $("rag-run").getAttribute("aria-disabled") !== "true") runChain();
   });
   $("rag-run").addEventListener("click", runChain);
   $("rag-stop").addEventListener("click", stopRun);

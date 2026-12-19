@@ -11,6 +11,7 @@
 
 import { onCaseSaved, registerOpenView } from "./agent-case-form.js";
 import { dateTimeFormat, t } from "./i18n.js";
+import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 
 const API = "/api/agent_eval";
 const POLL_MS = 1000;
@@ -577,13 +578,12 @@ function caseActions(summary, mine, found) {
   }
   choice.value = String(view.trials.get(summary.id) ?? 1);
   choice.addEventListener("change", () => view.trials.set(summary.id, Number(choice.value)));
-  choice.disabled = busy;
-  choice.title = reason;
   const run = button("ae-button", ta("case.run"), `run:${summary.id}`, () => launch(summary.id, Number(choice.value)));
   run.setAttribute("aria-label", ta("case.run_label", { title: summary.title_text }));
-  run.disabled = busy;
-  run.title = reason;
   actions.append(choice, run);
+  // D1 (K-02): focusable; the reason is written beside « Lancer », the others point to it.
+  setUnavailable(run, busy ? reason : null);
+  markBlocked(choice, busy, `${run.d1Id}-d1-why`);
   const result = found?.result;
   if (result && result.trials.some((x) => x.has_trace)) {
     const key = `${found.run.run_id}|${summary.id}`;
@@ -595,9 +595,8 @@ function caseActions(summary, mine, found) {
   if (mine) {
     const remove = button("ae-text", ta("case.delete"), `delete:${summary.id}`, () => deleteCase(summary.id));
     remove.setAttribute("aria-label", ta("case.delete_label", { title: summary.title_text }));
-    remove.disabled = busy;
-    remove.title = reason;
     actions.appendChild(remove);
+    markBlocked(remove, busy, `${run.d1Id}-d1-why`);
   }
   return actions;
 }
@@ -639,9 +638,8 @@ function mainActions() {
   const busy = blocked();
   const reason = busy ? blockedReason() : "";
   const suite = button("ae-button primary", ta("run_suite"), "suite", () => launch(null, 1));
-  suite.disabled = busy;
-  suite.title = reason;
   actions.appendChild(suite);
+  setUnavailable(suite, busy ? reason : null); // D1 (K-02)
   const listing = view.cases;
   if (listing.session.length || listing.session_error === "unreadable") {
     const clear = button("ae-text ae-danger", ta("clear"), "clear", () => {
@@ -649,9 +647,8 @@ function mainActions() {
       render();
       view.panel.querySelector('[data-focus-key="clear-no"]')?.focus();
     });
-    clear.disabled = busy;
-    clear.title = reason;
     actions.appendChild(clear);
+    markBlocked(clear, busy, `${suite.d1Id}-d1-why`); // D1: same reason, written beside « Lancer la suite »
   }
   return actions;
 }
