@@ -51,4 +51,5 @@ Rebasée sur `origin/main` (fabbfbb8, version 2.4.0). Pas de CI de branche avant
 - Rejeté · low · second avis 6 : `.compact-menu-reason` est dans le bouton, elle fait déjà partie de son nom accessible.
 - Vérifié : Playwright 1.56 (`getAriaDisabled` = `disabled` natif ou `aria-disabled="true"` sur les rôles button, checkbox, switch, combobox/select…) : `is_disabled`/`to_be_enabled` restent valables sur les contrôles convertis.
 - Nit · low · revue · accepté : `rag.js` (`button:not(:disabled)`) donne maintenant le focus à un « Télécharger » inerte (avec sa raison) au lieu d'attendre ; conforme à D1.
+- Important · medium · CI de branche (quart 1) · corrigé : `tests/test_agent_eval_ui.py` figeait les imports d'`agent-eval.js` ; `./reasons.js` ajouté à la liste.
 - Complexité : 0 constat.
