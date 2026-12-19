@@ -5,9 +5,9 @@ raisonnement, mémoire, prompt système, outils, RAG, MCP, skills, hooks, sous-a
 compression du contexte et cache. Démonstrateur pédagogique local, qui tourne sur CPU, sans GPU ;
 interface en français, en anglais et en allemand.
 
-![Démonstration de HarnessLab : le LLM nu ne connaît pas l'heure ; avec la brique Outils, le modèle appelle get_datetime et chaque étape s'affiche ; puis la jauge du cache, la carte du harnais, les ateliers LLM, recherche documentaire et MCP, et la page Sécurité](docs/assets/harness-lab-demo.gif)
+![Démonstration de HarnessLab : le LLM nu ne connaît pas l'heure ; avec la brique Outils, le modèle appelle get_datetime et chaque étape s'affiche ; puis la jauge du cache, la carte du harnais, les ateliers LLM, RAG et MCP, et la page Sécurité](docs/assets/harness-lab-demo.gif)
 
-*Même question, sans puis avec outils : le LLM nu avoue ne pas connaître l'heure ; avec les outils, il appelle `get_datetime` et chaque étape s'affiche. Puis la jauge du cache et la carte du harnais, l'Atelier LLM, l'Atelier recherche documentaire, l'Atelier MCP et la page Sécurité. [Version vidéo (MP4)](docs/assets/harness-lab-demo.mp4). [Captures à la charte v2.1, en clair et en sombre](docs/media/charte-v2/).*
+*Même question, sans puis avec outils : le LLM nu avoue ne pas connaître l'heure ; avec les outils, il appelle `get_datetime` et chaque étape s'affiche. Puis la jauge du cache et la carte du harnais, l'Atelier LLM, l'Atelier RAG, l'Atelier MCP et la page Sécurité. [Version vidéo (MP4)](docs/assets/harness-lab-demo.mp4). [Captures à la charte v2.1, en clair et en sombre](docs/media/charte-v2/).*
 
 ## Comment ça marche
 
@@ -23,8 +23,8 @@ en réinjecte les résultats, jusqu'à la réponse. HarnessLab montre cette bouc
   Une **carte du harnais** range les briques dans les sept sous-systèmes d'un harnais ; la barre du bas montre le cache
   du dernier appel (lu, écrit, non mis en cache) et le bouton « Dépense », en haut, le coût de la séance.
 - **Trois ateliers pour regarder à l'intérieur** : l'Atelier LLM (texte, tokens, vecteurs,
-  probabilités, token tiré), l'Atelier recherche documentaire (cinq onglets : Construire,
-  Comparer, Évaluer, Attaquer, Fiches ; du RAG classique aux architectures sans index, à
+  probabilités, token tiré), l'Atelier RAG (cinq onglets : Construire,
+  Comparer les exécutions, Attaquer, Évaluer, Référence ; du RAG classique aux architectures sans index, à
   PageIndex, RAPTOR, GraphRAG ou au LLM wiki, avec coûts, document piégé, droits d'effacement et
   fiches de conformité) et l'Atelier MCP (les messages JSON-RPC du protocole).
 - **Un petit modèle local** (Qwen3.5-2B, 1,3 Go), sans droits administrateur, ou un modèle cloud.
@@ -70,7 +70,7 @@ En cas d'échec du téléchargement, prenez [le fichier](https://huggingface.co/
 
 **Modèles du RAG.** Les modèles d'embedding et de reranking (121 à 639 Mo) se téléchargent depuis
 l'interface : carte RAG de l'Atelier Harnais pour la brique RAG, bouton « Télécharger » de
-l'Atelier recherche documentaire pour ses composants. [Détails et copie à la main](docs/installation.md#modèles-du-rag).
+l'Atelier RAG pour ses composants. [Détails et copie à la main](docs/installation.md#modèles-du-rag).
 
 **Pour commencer**, choisissez le scénario « LLM nu » en bas à gauche et suivez sa consigne ;
 le [programme de formation](docs/guide.md#programme-de-formation) enchaîne les modules. Ctrl+C
