@@ -64,3 +64,4 @@ Relu `b4c30448..2a80df42` (correctifs de la passe 1), base toujours `origin/main
 - Vérifié : les autres `setAttribute("aria-describedby")` restants (`downloadParts`, menu de compaction, accueil, échantillonnage, `rag.js`) portent sur des contrôles sans id D1 : aucun écrasement.
 - Nit · low · revue · accepté : un interrupteur de brique indisponible mais encore voulu (actif pour l'éteindre) n'est pas relié à `brick-why-<id>` ; il n'est pas bloqué, la ligne reste visible juste dessous.
 - Complexité : 0 constat.
+- Rejeté · medium · E2E `model_switch` (arrêt de la sonde < 3 s, vu à 3,4 s et 3,9 s) : pas de cause dans D1. La mesure part avant `stop.click()` (attentes Playwright) et couvre deux lectures de la page ; sur main (fabbfbb8) le même scénario donne 1,8 à 2,4 s sous la charge du poste, sur D1 0,2 à 1,9 s (6 passages, tous verts). Variance due à la charge des agents parallèles, seuil laissé à 3 s.
