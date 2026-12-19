@@ -450,3 +450,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:50 · C4 · report · DESIGN.md (copie de travail, section « Après l'audit externe », puce « Bouton désactivé ») : texte en ink-soft et non muted (4,21:1) → à poser dans les documents de planification d'Anaël · 6680a409
 - 2026-12-19 23:50 · D2 · review · passe 1 : échecs E2E A et B venaient du test (aperçu relu trop tôt ; marge serveur de 1 s) ; 6 Important corrigés (mémoire illisible, focus, autres onglets et rechargement, région live, verrou, changement de modèle/fenêtre/langue), 2 low corrigés, 1 rejeté ; rebase sur f9398d3c ; E2E 99/99 ; PR #223 · 0ed16bf8
 - 2026-12-19 23:50 · D2 · review · passe 2 lancée · 0ed16bf8
+- 2026-12-19 23:54 · C4 · review · passe 2 : 0 Important, 3 low rejetés · 855e022e
+- 2026-12-19 23:54 · D4 · CI · rouge (test_docs_links : ancre HTML gardée pour docs/guide.md:29 non reconnue ; test_engine_candidates sur ubuntu, vert en local) ; lien du guide repointé par l'orchestrateur, ancre retirée · 3bb701cd
