@@ -82,17 +82,17 @@ development_status:
   # Lots A à H après l'audit externe du 2026-12-19 (run-autonome.md, stories.yaml du dossier de spec)
   epic-a: in-progress  # savoir quoi faire
   a1-consigne-visible-au-changement-de-scenario: done
-  a2-accueil-du-harnais-integre-a-la-page: backlog
+  a2-accueil-du-harnais-integre-a-la-page: in-progress
   a3-accueil-de-la-page-modeles: done
   a4-ponts-entre-le-programme-et-les-ateliers: backlog
   a5-chemin-conseille-dans-l-atelier-rag: done
 
   epic-b: in-progress  # des textes justes, sans jargon interne
-  b1-plus-de-notes-internes-dans-les-textes-visibles: backlog
+  b1-plus-de-notes-internes-dans-les-textes-visibles: in-progress
   b2-emplacements-justes-et-un-seul-nom-par-objet: backlog
   b3-limites-de-securite-justes: done
-  b4-justesse-technique-des-textes: review
-  b5-depense-et-installation-en-mots-simples: backlog
+  b4-justesse-technique-des-textes: done
+  b5-depense-et-installation-en-mots-simples: in-progress
   b6-documentation-et-captures-de-reference-a-jour: backlog
 
   epic-c: backlog  # lisible à l'écran et en salle

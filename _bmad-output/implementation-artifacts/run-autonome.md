@@ -91,7 +91,7 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 | D3 | index.html, **app.js** (1824), security.js (60), lien d'évitement sur les six pages, **pages.css** | Points non vérifiés du § 4 de la consolidation rejoués. |
 | D4 | **ui.yaml** `common` (160), `security` (2195), mcp/security_log.py, security.js | Choix « compter ou l'écrire » dans le rapport. |
 | C1 | index.html, **app.js**, **pages.css** | Menu « ⋯ » au clavier ; mesure avant et après. Doit rendre de la hauteur à la zone de réponse de la Vue humain avec la ligne « À faire » de A1 : aujourd’hui 0 px à 1280 × 720 même sans la ligne, 50 px (fr) ramenés à 0 à 1440 × 900 (E2E `scenario_todo`, rapport du 2026-12-19). |
-| C2 | index.html, **app.js**, **pages.css** | Suivi ouvert `deferred-work.md:970`. |
+| C2 | index.html, **app.js**, **pages.css** | Suivi ouvert `deferred-work.md:970`. Corrige aussi l’échec E2E antérieur `ui_language` (de, 1600 × 1000, projection : sélecteur de modèle et chiffres de la jauge coupés) et le débordement de `.arch-zone-label` en de à 1440 px. |
 | C3 | `panes.js` (`initProjection` y est déjà exporté, ligne 445 ; appelé par app.js:7331 et mcp.js:2601), **app.js**, mcp.js, site-nav.js, **tokens.css** (135), **pages.css** (2195), les six pages, tests/test_web_app.py:120 | Effort L, Opus. Maquette à 1280 × 720 validée avant le code. |
 | C4 | **tokens.css**, app.css (2268, 2445, 2651, 4586), diagnostic.html (37-38), tests/test_web_tokens.py, DESIGN.md | Jeton `ok-soft` posé dans `tokens.css` et le frontmatter de `DESIGN.md` ensemble ; écart à la charte générique noté. |
 | C5 | **pages.css** (649-658), security.html, diagnostic.html, llm.css, panes.js | Composants communs (bouton, onglets) repris par F3. |
@@ -145,7 +145,7 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 | F1 | rag.html, rag_lab.yaml et surcouches | |
 | F2 | `rag-evaluate.js` (vue Évaluer), rag_evaluation.yaml | Moyennes permises dans cette vue seulement. |
 | F3 | rag.html (328-425), rag_sheets.yaml, rag_lab.yaml, rag-attack.js, rag-sheets.js | Composants communs de C5. |
-| F4 | llm.js (233-236), llm_lab.yaml (514), llm.html, llm.css | Vérifier d'abord si la section répond déjà plus bas. |
+| F4 | llm.js (233-236), llm_lab.yaml (514), llm.html, llm.css | Vérifier d’abord si la section répond déjà plus bas. Corrige aussi l’échec E2E antérieur `llm_screen` (légende des couleurs à l’étape 6). |
 | F5 | mcp.js, mcp.css, **ui.yaml** `mcp` (1766) | E2E en projection. |
 | F6 | rag.js et modules `rag-*.js`, code Python du RAG | Reproduire d'abord en direct ; sinon le dire et ne rien changer. |
 | F7 | llm_lab.yaml, llm.js, **app.js** (lien depuis la carte d'accueil de A2) | Réutilise le mode « essentiel » de F4. |
@@ -314,3 +314,10 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 19:11 · B4 · décision · orchestrateur : cosinus décrit en théorie −1 à 1 et l'atelier qui ramène le négatif à 0, sans changer le code ; température cloud reformulée sans fait externe · c513079b
 - 2026-12-19 19:11 · B4 · review · lancé · c513079b
 - 2026-12-19 19:20 · B4 · review · 5 Important et 3 low corrigés (cosinus, Cursor, URL arXiv, température cloud, Leitplanken partout en allemand) ; PR #213 ouverte · 22ed282c
+- 2026-12-19 19:41 · B4 · CI · verte (run 50522804567) · 22ed282c
+- 2026-12-19 19:41 · B4 · E2E · rag*, mcp_lab : 211 réussies ; mcp_lab_page, glossary, llm_screen, ui_language, content/backend/annex_language : 181 réussies, 3 échecs déjà présents sur 7d9ed253 (v2.3.1) et df5607c8, donc hors B4 · 22ed282c
+- 2026-12-19 19:41 · B4 · fusion · PR #213 MERGED · 2d63eb98
+- 2026-12-19 19:41 · run · report · échecs E2E antérieurs au run : llm_screen (légende des couleurs à l'étape 6, cloud A et llama-server) → à corriger par F4 ; ui_language (de, 1600 × 1000, projection : sélecteur de modèle et chiffres de la jauge coupés) → à corriger par C2 · 2d63eb98
+- 2026-12-19 19:41 · A2 · dev · lancé (V1d) · 2d63eb98
+- 2026-12-19 19:41 · B1 · dev · lancé (V1d) · 2d63eb98
+- 2026-12-19 19:41 · B5 · dev · lancé (V1d) · 2d63eb98
