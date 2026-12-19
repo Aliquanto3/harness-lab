@@ -428,3 +428,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:13 · D2 · E2E · effacement_annulable reload_and_reset system_prompt h5 network_tools model_switch : 159 réussies, 2 échecs D2 (annuler après Réinitialiser ne rétablit rien ; après 10 s la route annule un ancien « Vider ») · a7b53dbb
 - 2026-12-19 23:13 · D2 · second-avis · 7 medium (instantané jamais purgé, mémoire illisible, focus perdu, autre onglet, région live, capture hors verrou, changement de modèle non invalidant), 2 low · a7b53dbb
 - 2026-12-19 23:13 · D2 · review · lancé · a7b53dbb
+- 2026-12-19 23:20 · B2 · CI · verte (8/8) · a2524b31
+- 2026-12-19 23:20 · B2 · fusion · PR #220 MERGED ; lexique final dans _bmad-output/specs/spec-harness-lab-audit-externe-2026-12/lexique.md (à transmettre à E3, E4, E5) · f9398d3c
