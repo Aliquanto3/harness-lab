@@ -404,3 +404,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 21:58 · B2 · dev · fini (lexique écrit dans lexique.md ; infobulle Modèles par data-i18n-title, site-nav.js inchangé) · 2f2c3aac
 - 2026-12-19 21:58 · B2 · report · « Atelier recherche documentaire » encore dans docs/guide.md:383 et tools/demo/compose.py:292 → B6 · 2f2c3aac
 - 2026-12-19 21:58 · B2 · second-avis · lancé · 2f2c3aac
+- 2026-12-19 22:12 · B2 · second-avis · 1 high (section b2_ui absente de test_ui_texts : 5 échecs), 3 medium (deux noms pour « Comparer », plafond de séance en fr/de, role=toolbar sans flèches), 3 low · 2f2c3aac
+- 2026-12-19 22:12 · B2 · décision · orchestrateur : role="group" nommé « barre du bas » au lieu de toolbar ; vraie barre d'outils avec flèches laissée à D3 (app.js) · 2f2c3aac
+- 2026-12-19 22:12 · B2 · review · lancé · 2f2c3aac
