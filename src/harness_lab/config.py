@@ -304,6 +304,15 @@ class CloudModel(_Strict):
     training: Training
     trial: bool = False
     notes_text: str = Field(default="", validation_alias=_text_alias("notes"))
+    # E3: the provider's data policy, one fact per field (the warning's table); operator texts,
+    # never translated, inherited from the provider as `notes_text` (`_with_provider`).
+    training_note_text: str = ""
+    retention_text: str = ""
+    offer_text: str = ""
+    region_text: str = ""
+    key_note_text: str = ""
+    before_text: str = ""
+    terms_checked: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     enabled: bool = True
     key_env: str | None = Field(default=None, pattern=r"^[A-Z_][A-Z0-9_]*$")
     min_interval_s: float | None = Field(default=None, gt=0, le=60)
@@ -407,6 +416,15 @@ class CloudProvider(_Strict):
     hosting_text: str = Field(min_length=1, validation_alias=_text_alias("hosting"))
     training: Training
     notes_text: str = Field(default="", validation_alias=_text_alias("notes"))
+    # E3: the provider's data policy, one fact per field (the warning's table); operator texts,
+    # never translated, inherited from the provider as `notes_text` (`_with_provider`).
+    training_note_text: str = ""
+    retention_text: str = ""
+    offer_text: str = ""
+    region_text: str = ""
+    key_note_text: str = ""
+    before_text: str = ""
+    terms_checked: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     defaults: ProviderDefaults = ProviderDefaults()
     ecologits_provider: str | None = Field(default=None, min_length=1)
     enabled: bool = True
@@ -452,14 +470,27 @@ _INHERITED_NAMES = {
     "notes_text": ("notes_text", "notes_fr"),
 }
 
+# E3: the data policy's fields, inherited one by one as `notes_text` (`training_note_text`
+# only with `training`, see `_with_provider`).
+POLICY_FIELDS = (
+    "training_note_text",
+    "retention_text",
+    "offer_text",
+    "region_text",
+    "key_note_text",
+    "before_text",
+    "terms_checked",
+)
+
 
 def _with_provider(entry: dict[str, Any], provider: CloudProvider) -> dict[str, Any]:
     """C1: `entry` completed by its provider before validation. Inherited when not declared:
     the provider's name, `base_url`, `api`, `key_env`, `auth_header`, `hosting_text`,
-    `training`, `notes_text` and its `defaults`; `extra_headers` merge (the model's win, names
-    compared without case). Never inherited: the model's own fields (`model`, `context`,
-    `reasoning`, `max_tokens_field`, `tpm`, `window`, `pricing`, `impacts`). An aggregator's
-    `training` is `unknown` and its `sampling` is not passed on."""
+    `training`, `notes_text`, the data policy's `POLICY_FIELDS` (`training_note_text` only
+    with `training`, never from an aggregator) and its `defaults`; `extra_headers` merge (the
+    model's win, names compared without case). Never inherited: the model's own fields
+    (`model`, `context`, `reasoning`, `max_tokens_field`, `tpm`, `window`, `pricing`,
+    `impacts`). An aggregator's `training` is `unknown` and its `sampling` is not passed on."""
     inherited: dict[str, Any] = {
         "provider": provider.provider,
         "base_url": provider.base_url,
@@ -468,8 +499,12 @@ def _with_provider(entry: dict[str, Any], provider: CloudProvider) -> dict[str, 
         "hosting_text": provider.hosting_text,
         "training": "unknown" if provider.aggregator else provider.training,
         "notes_text": provider.notes_text,
+        **{name: getattr(provider, name) for name in POLICY_FIELDS},
         **provider.defaults.model_dump(exclude_none=True),
     }
+    if provider.aggregator or "training" in entry:
+        # E3: the note explains the provider's `training`; never passed with another one.
+        inherited.pop("training_note_text")
     if provider.key_env:
         inherited["key_env"] = provider.key_env
     if provider.aggregator:

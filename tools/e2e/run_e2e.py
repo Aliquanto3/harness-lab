@@ -425,6 +425,32 @@ def _api_cards(r: Run) -> list[dict[str, Any]]:
     return cards
 
 
+def _cloud_warning_table(r: Run, dialog) -> None:
+    """E3: the provider's point is a table, one `<th scope="row">` per label, its
+    pictograms hidden from screen readers; « Offre » and the terms' date from stack.py."""
+    table = dialog.locator("table.cloud-warning-table")
+    rows = table.locator("tr").evaluate_all(
+        "(trs) => trs.map((tr) => ({key: tr.dataset.row,"
+        " scope: tr.querySelector('th').getAttribute('scope'),"
+        " icon: tr.querySelector('th [aria-hidden=true]')?.textContent ?? '',"
+        " label: [...tr.querySelector('th').childNodes]"
+        ".filter((n) => n.nodeType === 3).map((n) => n.textContent).join(''),"
+        " value: tr.querySelector('td').textContent}))"
+    )
+    by_key = {row["key"]: row for row in rows}
+    r.check(
+        table.count() == 1
+        and by_key.get("offer", {}).get("label") == "Offre"
+        and by_key["offer"]["value"] == "Gratuit, sans quota (faux serveur)."
+        and by_key.get("terms_checked", {}).get("value") == "2026-12-19"
+        and all(row["scope"] == "row" and row["icon"] and row["value"] for row in rows)
+        and [row["key"] for row in rows][0] == "training",
+        "E3 : le point fournisseur est un tableau (Entraînement, Offre…, sans ligne vide),"
+        " pictogrammes masqués aux lecteurs d'écran",
+        str([(row["key"], row["label"]) for row in rows]),
+    )
+
+
 # ---------- scenarios ----------
 
 
@@ -449,6 +475,7 @@ def s_diagnostic(r: Run) -> None:
         "Faux fournisseur (e2e)" in dialog.inner_text(),
         "l'avertissement cloud nomme le fournisseur",
     )
+    _cloud_warning_table(r, dialog)
     r.shot("01-diagnostic-avertissement-cloud")
     page.locator("#cloud-warning-confirm").click()
     expect(row.locator(".model-card-head .state-pill")).to_have_text("Actif", timeout=20_000)
@@ -9667,6 +9694,8 @@ def s_model_switch(r: Run) -> None:
         "Faux fournisseur B (e2e)" in dialog.inner_text(),
         "« Choisir… » : avertissement cloud dans la page, qui nomme le fournisseur",
     )
+    _cloud_warning_table(r, dialog)
+    r.shot("22a-avertissement-cloud-atelier")
     page.click("#cloud-warning-cancel")
     time.sleep(0.5)
     r.check(

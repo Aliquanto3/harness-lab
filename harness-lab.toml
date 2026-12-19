@@ -390,10 +390,10 @@ codecarbon_cost_mb = 80
 # dans le dossier de données, ou vient de la variable d'environnement que nomme key_env (jamais
 # sa valeur ici). Une clé saisie passe avant la variable. Elle ne part que vers l'hôte pour
 # lequel elle a été saisie, jamais vers une liste publique (celle d'OpenRouter se lit sans clé).
-# hosting_text et notes_text d'une entrée [[cloud.models]] sont saisis par l'opérateur et
-# affichés tels quels dans l'avertissement et le bandeau du modèle, quelle que soit la langue
-# de l'interface (fr, en ou de), même après un changement de langue en cours de séance : ils
-# n'ont pas de traduction. Pour une séance dans une autre langue que le français, redéclarez-
+# hosting_text et les champs de politique de données d'une entrée [[cloud.models]] sont saisis
+# par l'opérateur et affichés tels quels dans l'avertissement et le bandeau du modèle, quelle
+# que soit la langue de l'interface (fr, en ou de), même après un changement de langue en
+# cours de séance : ils n'ont pas de traduction. Pour une séance dans une autre langue que le français, redéclarez-
 # les dans settings.json (même id) dans cette langue (décision d'Anaël du 2026-10-01).
 # Tokens estimés en mode chat : caractères / chars_per_token, puis corrigés par le ratio
 # réel usage.prompt_tokens / estimation (borné à [0,8 ; 1,5], initialisé à estimate_ratio).
@@ -419,8 +419,8 @@ neutralize_markers = [
 # Fournisseurs cloud (C1) : ce que partagent tous les modèles d'un fournisseur, déclaré une
 # fois. Une entrée [[cloud.models]] qui nomme son fournisseur (provider_id) en hérite les champs
 # qu'elle ne redéclare pas : provider (nom affiché), base_url, api, key_env, auth_header,
-# extra_headers (fusionnés, ceux du modèle gagnent), hosting_text, training, notes_text et
-# defaults (stream_usage, min_interval_s, sampling). Jamais hérités : model, context, reasoning,
+# extra_headers (fusionnés, ceux du modèle gagnent), hosting_text, training, notes_text, la
+# politique de données (voir plus bas) et defaults (stream_usage, min_interval_s, sampling). Jamais hérités : model, context, reasoning,
 # max_tokens_field, tpm, window, pricing, impacts. Un agrégateur (catalog = "openrouter") ne
 # transmet ni training (« inconnu » sauf déclaration du modèle) ni sampling. Une entrée sans
 # provider_id reste complète et valide telle quelle.
@@ -428,6 +428,14 @@ neutralize_markers = [
 # base_url + catalog_path, avec la clé sauf key_required_for_catalog = false. enabled = false
 # écarte le fournisseur, son hôte (liste d'adresses autorisées) et ses modèles. Dans
 # settings.json, les fournisseurs fusionnent par id, champ par champ, comme les modèles.
+# Politique de données (E3), tous facultatifs, une ligne chacun dans le tableau de
+# l'avertissement (une ligne vide n'est pas affichée) : training_note_text (précision après
+# « Entraînement : non — »), retention_text (Conservation), offer_text (Offre : quotas, prix,
+# plan), region_text (Europe : clauses EEE, Suisse, Royaume-Uni), key_note_text (Clé),
+# before_text (Avant le premier appel), notes_text (À savoir : le reste) et terms_checked
+# (date AAAA-MM-JJ de relecture des conditions). Ils s'héritent un par un, comme notes_text ;
+# training_note_text seulement avec training, jamais d'un agrégateur. Une valeur "" bloque
+# l'héritage. Une entrée qui n'a que notes_text reste valide : il s'affiche dans « À savoir ».
 # Une clé saisie pour un fournisseur (rangée provider:<id> dans api_keys.json) sert à tous ses
 # modèles ; elle passe avant une clé saisie pour un modèle, qui passe avant key_env. C5 : une
 # clé saisie avant C5 pour un modèle déclaré du fournisseur (même hôte) sert aussi à sa carte
@@ -441,7 +449,8 @@ catalog_path = "/models"
 key_env = "GROQ_API_KEY"
 hosting_text = "États-Unis (Groq)"
 training = "no"
-notes_text = "Aucune rétention des entrées et sorties par défaut, 30 jours au plus pour le débogage ou la lutte contre les abus. Quotas à lire dans la console Groq."
+retention_text = "Aucune rétention des entrées et sorties par défaut, 30 jours au plus pour le débogage ou la lutte contre les abus."
+offer_text = "Quotas à lire dans la console Groq."
 defaults = { stream_usage = true, sampling = ["temperature", "top_p"] }
 
 [[cloud.providers]]
@@ -453,7 +462,9 @@ catalog_path = "/models"
 key_env = "MISTRAL_API_KEY"
 hosting_text = "Mistral AI, France (hébergement dans l'UE plausible, non confirmé)"
 training = "opt_out"
-notes_text = "Avant le premier appel, activez un plan dans la console Mistral : « Experiment », gratuit, ou payant ; sans plan, le compte n'a aucun quota et chaque appel répond 429. Sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez l'option dans Admin Console > Privacy. Quotas à lire dans la console Mistral. Coût réel nul sur le plan gratuit seulement : le prix affiché est le prix catalogue, facturé sur un plan payant."
+training_note_text = "sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez l'option dans Admin Console > Privacy"
+offer_text = "Quotas à lire dans la console Mistral. Coût réel nul sur le plan gratuit seulement : le prix affiché est le prix catalogue, facturé sur un plan payant."
+before_text = "Activez un plan dans la console Mistral : « Experiment », gratuit, ou payant ; sans plan, le compte n'a aucun quota et chaque appel répond 429."
 ecologits_provider = "mistralai"
 defaults = { stream_usage = false, min_interval_s = 1, sampling = ["temperature", "top_p"] }
 
@@ -468,7 +479,10 @@ catalog_path = "/models"
 key_env = "GEMINI_API_KEY"
 hosting_text = "Google (hébergement non précisé)"
 training = "no"
-notes_text = "Google réserve l'offre payante aux clients d'API mis à disposition d'utilisateurs de l'EEE, de Suisse ou du Royaume-Uni ; ces utilisateurs ont les règles de données de l'offre payante, quota gratuit compris : rien n'est utilisé pour l'entraînement (conditions relues le 2026-09-30). Prix et quotas à lire dans la console Google AI Studio."
+training_note_text = "les utilisateurs de l'EEE, de Suisse ou du Royaume-Uni ont les règles de données de l'offre payante, quota gratuit compris : rien n'est utilisé pour l'entraînement"
+offer_text = "Prix et quotas à lire dans la console Google AI Studio."
+region_text = "Google réserve l'offre payante aux clients d'API mis à disposition d'utilisateurs de l'EEE, de Suisse ou du Royaume-Uni."
+terms_checked = "2026-09-30"
 ecologits_provider = "google_genai"
 defaults = { stream_usage = true }
 
@@ -484,7 +498,10 @@ extra_headers = { "anthropic-version" = "2023-06-01" }
 key_env = "ANTHROPIC_API_KEY"
 hosting_text = "Anthropic, États-Unis (inférence « global » par défaut ; pas de résidence dans l'UE)"
 training = "no"
-notes_text = "Les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse et sont supprimées sous 30 jours (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console Anthropic."
+training_note_text = "les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse"
+retention_text = "Données supprimées sous 30 jours."
+offer_text = "Prix et quotas à lire dans la console Anthropic."
+terms_checked = "2026-10-03"
 ecologits_provider = "anthropic"
 
 [[cloud.providers]]
@@ -497,7 +514,10 @@ catalog_path = "/models"
 key_env = "OPENAI_API_KEY"
 hosting_text = "OpenAI, États-Unis (résidence dans l'UE seulement par un projet dédié et eu.api.openai.com)"
 training = "no"
-notes_text = "Les données envoyées par l'API ne servent pas à l'entraînement par défaut ; journaux de lutte contre les abus gardés jusqu'à 30 jours, même sans stockage des réponses ; cache de prompt gardé 24 heures par défaut (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console OpenAI."
+training_note_text = "les données envoyées par l'API ne servent pas à l'entraînement par défaut"
+retention_text = "Journaux de lutte contre les abus gardés jusqu'à 30 jours, même sans stockage des réponses ; cache de prompt gardé 24 heures par défaut."
+offer_text = "Prix et quotas à lire dans la console OpenAI."
+terms_checked = "2026-10-03"
 ecologits_provider = "openai"
 
 # OpenRouter : agrégateur, qui relaie la requête vers l'hébergeur du modèle choisi. Sa liste de
@@ -520,7 +540,8 @@ key_required_for_catalog = false
 key_env = "OPENROUTER_API_KEY"
 hosting_text = "Relais OpenRouter (États-Unis) puis l'hébergeur du modèle"
 training = "unknown"
-notes_text = "OpenRouter transmet chaque requête à l'hébergeur du modèle choisi : la conservation des données et leur usage pour l'entraînement dépendent de cet hébergeur. Les réglages de confidentialité du compte OpenRouter permettent d'écarter les hébergeurs qui entraînent sur les prompts et de choisir si OpenRouter lui-même journalise les entrées et sorties : vérifiez-les avant la séance, ainsi que les conditions publiées sur openrouter.ai."
+retention_text = "OpenRouter transmet chaque requête à l'hébergeur du modèle choisi : la conservation des données et leur usage pour l'entraînement dépendent de cet hébergeur."
+notes_text = "Les réglages de confidentialité du compte OpenRouter permettent d'écarter les hébergeurs qui entraînent sur les prompts et de choisir si OpenRouter lui-même journalise les entrées et sorties : vérifiez-les avant la séance, ainsi que les conditions publiées sur openrouter.ai."
 
 # Préréglage Groq : le plus rapide ; tous ses modèles gèrent l'appel d'outils.
 # gpt-oss raisonne toujours : réserve de 1 536 tokens. Quota de 8 000 tokens par minute :
@@ -563,7 +584,7 @@ reasoning = { format = "content_blocks", on = { reasoning_effort = "high" }, off
 # au moins 1 s entre deux envois à ce modèle (tour ou « Tester »). Augmentez la valeur (ici ou
 # sur le fournisseur) si des 429 persistent.
 # FinOps : prix catalogue de Mistral Small 4, relevés sur mistral.ai/pricing (nuls en réalité
-# sur le plan gratuit, facturés sur un plan payant, voir notes_text).
+# sur le plan gratuit, facturés sur un plan payant, voir offer_text).
 pricing = { input_usd_per_mtok = 0.15, output_usd_per_mtok = 0.60, checked = "2026-09-29" }
 # GreenOps : le modèle tel qu'EcoLogits le connaît chez Mistral AI (zone du fournisseur).
 impacts = { provider = "mistralai", model = "mistral-small-latest" }
@@ -613,7 +634,10 @@ recommended = true
 model = "gemini-3.5-flash-lite"
 tools = true
 context = 1048576
-notes_text = "Offre payante obligatoire (clause EEE : un client d'API mis à disposition d'utilisateurs de l'EEE, de Suisse ou du Royaume-Uni doit utiliser l'offre payante). Sur l'offre payante, rien n'est utilisé pour l'entraînement ; ces règles de données s'appliquent aussi aux utilisateurs de l'EEE sur le quota gratuit (conditions relues le 2026-09-30). Prix à vérifier dans la console : hausse au 2027-01-01 pour les 3.6 à 3.8 Flash."
+training_note_text = "sur l'offre payante, rien n'est utilisé pour l'entraînement ; ces règles de données s'appliquent aussi aux utilisateurs de l'EEE sur le quota gratuit"
+offer_text = "Offre payante obligatoire. Prix à vérifier dans la console : hausse au 2027-01-01 pour les 3.6 à 3.8 Flash."
+region_text = "Clause EEE : un client d'API mis à disposition d'utilisateurs de l'EEE, de Suisse ou du Royaume-Uni doit utiliser l'offre payante."
+terms_checked = "2026-09-30"
 # FinOps : prix de gemini-3.5-flash-lite, relevés sur ai.google.dev/pricing (offre payante).
 # Les tokens de réflexion sont facturés comme sortie.
 pricing = { input_usd_per_mtok = 0.30, output_usd_per_mtok = 2.50, checked = "2026-09-29" }
@@ -654,7 +678,13 @@ model = "gemma-4-26b-a4b-it"
 tools = true
 context = 262144
 trial = true
-notes_text = "Modèle ouvert servi seulement sur l'offre gratuite de Google AI Studio (aucun prix, aucun quota publié), et Google réserve l'offre payante aux clients d'API mis à disposition d'utilisateurs de l'EEE : usage personnel de votre clé sur votre poste, pas une mise à disposition. Données : la page tarifaire dit que l'offre gratuite sert à améliorer les produits Google, mais les utilisateurs de l'EEE, de Suisse et du Royaume-Uni ont les règles de l'offre payante, quota gratuit compris (conditions relues le 2026-09-30) : rien n'est utilisé pour l'entraînement. Même clé que Gemini : à saisir aussi sur cette ligne, ou GEMINI_API_KEY."
+training = "no"
+training_note_text = "règles de l'offre payante pour l'EEE, la Suisse et le Royaume-Uni, quota gratuit compris"
+offer_text = "Modèle ouvert servi seulement sur l'offre gratuite de Google AI Studio (aucun prix, aucun quota publié)."
+region_text = "Google réserve l'offre payante aux clients d'API mis à disposition d'utilisateurs de l'EEE : usage personnel de votre clé sur votre poste, pas une mise à disposition."
+key_note_text = "Même clé que Gemini : à saisir aussi sur cette ligne, ou GEMINI_API_KEY."
+notes_text = "Hors EEE, Suisse et Royaume-Uni : la page tarifaire dit que l'offre gratuite sert à améliorer les produits Google."
+terms_checked = "2026-09-30"
 # FinOps : pas de pricing, le modèle est gratuit ; aucun coût n'est estimé ni affiché.
 # GreenOps : EcoLogits connaît les deux Gemma 4 chez google_genai (architecture publiée).
 impacts = { provider = "google_genai", model = "gemma-4-26b-a4b-it" }
@@ -756,7 +786,10 @@ resend = true
 #  "enabled": true, "tools": true, "context": 1000000, "key_env": "ANTHROPIC_API_KEY",
 #  "hosting_text": "Anthropic, États-Unis (inférence « global » par défaut ; pas de résidence dans l'UE)",
 #  "training": "no",
-#  "notes_text": "Les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse et sont supprimées sous 30 jours (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console Anthropic.",
+#  "training_note_text": "les données envoyées par l'API ne servent pas à l'entraînement sans permission expresse",
+#  "retention_text": "Données supprimées sous 30 jours.",
+#  "offer_text": "Prix et quotas à lire dans la console Anthropic.",
+#  "terms_checked": "2026-10-03",
 #  "impacts": {"provider": "anthropic", "model": "claude-opus-5-5"},
 #  "pricing": {"input_usd_per_mtok": 4.0, "output_usd_per_mtok": 20.0,
 #    "cache_read_usd_per_mtok": 0.20, "cache_write_usd_per_mtok": 5.0, "checked": "2026-10-03"},
@@ -816,7 +849,10 @@ resend = true
 #  "enabled": true, "tools": true, "context": 1050000, "key_env": "OPENAI_API_KEY",
 #  "hosting_text": "OpenAI, États-Unis (résidence dans l'UE seulement par un projet dédié et eu.api.openai.com)",
 #  "training": "no",
-#  "notes_text": "Les données envoyées par l'API ne servent pas à l'entraînement par défaut ; journaux de lutte contre les abus gardés jusqu'à 30 jours, même sans stockage des réponses ; cache de prompt gardé 24 heures par défaut (conditions relevées le 2026-10-03). Prix et quotas à lire dans la console OpenAI.",
+#  "training_note_text": "les données envoyées par l'API ne servent pas à l'entraînement par défaut",
+#  "retention_text": "Journaux de lutte contre les abus gardés jusqu'à 30 jours, même sans stockage des réponses ; cache de prompt gardé 24 heures par défaut.",
+#  "offer_text": "Prix et quotas à lire dans la console OpenAI.",
+#  "terms_checked": "2026-10-03",
 #  "impacts": {"provider": "openai", "model": "gpt-6.1-sol"},
 #  "pricing": {"input_usd_per_mtok": 2.0, "output_usd_per_mtok": 10.0,
 #    "cache_read_usd_per_mtok": 0.10, "checked": "2026-10-03"},
@@ -837,7 +873,9 @@ resend = true
 #  "enabled": true, "tools": true, "context": 131072, "key_env": "MISTRAL_API_KEY",
 #  "min_interval_s": 1, "training": "opt_out",
 #  "hosting_text": "Mistral AI, France (hébergement dans l'UE plausible, non confirmé)",
-#  "notes_text": "Avant le premier appel, activez un plan dans la console Mistral : « Experiment », gratuit, ou payant ; sans plan, le compte n'a aucun quota et chaque appel répond 429. Sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez l'option dans Admin Console > Privacy. Quotas à lire dans la console Mistral. Coût réel nul sur le plan gratuit seulement : le prix affiché est le prix catalogue, facturé sur un plan payant.",
+#  "training_note_text": "sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez l'option dans Admin Console > Privacy",
+#  "offer_text": "Quotas à lire dans la console Mistral. Coût réel nul sur le plan gratuit seulement : le prix affiché est le prix catalogue, facturé sur un plan payant.",
+#  "before_text": "Activez un plan dans la console Mistral : « Experiment », gratuit, ou payant ; sans plan, le compte n'a aucun quota et chaque appel répond 429.",
 #  "reasoning": {"format": "reasoning_items", "always": true, "resend": true,
 #    "on": {"reasoning": {"effort": "low"}}}}
 
@@ -870,7 +908,7 @@ resend = true
 # hosting_text = "NVIDIA (hébergement non précisé)"
 # training = "yes"
 # trial = true
-# notes_text = "Offre d'essai réservée à l'évaluation interne, pas à un usage durable. Environ 40 requêtes par minute."
+# offer_text = "Offre d'essai réservée à l'évaluation interne, pas à un usage durable. Environ 40 requêtes par minute."
 #
 # OpenRouter : le catalogue « :free » change presque chaque jour, et la politique de
 # données dépend du fournisseur vers lequel la requête est routée. 50 requêtes par jour
@@ -884,4 +922,6 @@ resend = true
 # context = 131072
 # hosting_text = "Selon le fournisseur routé par OpenRouter"
 # training = "yes"
-# notes_text = "Catalogue gratuit instable : vérifiez le nom du modèle avant la séance. Politique de données propre à chaque fournisseur routé. 50 requêtes par jour sans crédits."
+# retention_text = "Politique de données propre à chaque fournisseur routé."
+# offer_text = "50 requêtes par jour sans crédits."
+# before_text = "Catalogue gratuit instable : vérifiez le nom du modèle avant la séance."
