@@ -394,3 +394,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 21:37 · D1 · dev · lancé (place libre, V2a, chemin critique ; site-nav.js seulement après B2) · e650dec8
 - 2026-12-19 21:37 · B5b · décision · orchestrateur : B5b après B2 (même section session de messages.yaml, règle par section) · e650dec8
 - 2026-12-19 21:37 · run · version · PR #218 chore/version-2.4.0 ouverte (lot A) · e650dec8
+- 2026-12-19 21:46 · run · version · PR #218 MERGED, tag v2.4.0 et release publiés (lot A) · fabbfbb8
