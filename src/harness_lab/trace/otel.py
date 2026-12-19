@@ -229,6 +229,17 @@ def turn_events(events: Sequence[Envelope], turn_id: str) -> list[Envelope]:
     return mine
 
 
+def turn_model(active: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The model a turn ran on, from the `active_model` its `turn_started` recorded (never
+    the one loaded at export time), named as `encode_turn` reads it: a cloud entry's model
+    and provider, a local model's id under `llama_cpp`."""
+    if not active:
+        return None
+    if active.get("kind") == "cloud":
+        return {"id": active.get("label") or active.get("id"), "provider": active.get("provider")}
+    return {"id": active.get("id"), "provider": "llama_cpp"}
+
+
 def encode_turn(
     events: Sequence[Envelope],
     *,
@@ -260,6 +271,9 @@ def encode_turn(
     root_attrs: dict[str, Any] = {
         "gen_ai.operation.name": "invoke_agent",
         "gen_ai.agent.name": AGENT,
+        # Conditionally required when the invocation is not nested: a turn never is.
+        "gen_ai.agent.invocation.root": True,
+        "gen_ai.request.model": model_name,
         "harness_lab.turn.id": str(started.turn_id),
         "harness_lab.turn.status": ended.payload.get("status", ""),
     }
@@ -268,7 +282,8 @@ def encode_turn(
     answer = ended.payload.get("text") or ""
     last_text = ""
     open_models: dict[str, Envelope] = {}
-    open_tools: list[Envelope] = []
+    # A tool call's events share its step (`{turn}.main.s{n}`): paired by it, never in order.
+    open_tools: dict[tuple[str | None, str | None], Envelope] = {}
     finished: list[tuple[str, Any, dict[str, Any], int, int, bool]] = []
 
     for e in events:
@@ -297,9 +312,8 @@ def encode_turn(
                 attrs["error.type"] = str(p["stop_reason"])
             finished.append((f"chat {model_name}", kind, attrs, _ns(begin.ts), _ns(e.ts), bad))
         elif e.kind == "tool_started":
-            open_tools.append(e)
-        elif e.kind == "tool_ended" and open_tools:
-            begin = open_tools.pop(0)
+            open_tools[(e.call_id, e.step_id)] = e
+        elif e.kind == "tool_ended" and (begin := open_tools.pop((e.call_id, e.step_id), None)):
             p, name = e.payload, str(begin.payload.get("tool", ""))
             attrs = {"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": name}
             if capture_content:

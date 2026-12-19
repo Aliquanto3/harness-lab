@@ -12323,7 +12323,7 @@ class AppSession:
             raise SendRefused(Message("rag_lab.otel.no_turn"))
         body, count = trace_otel.encode_turn(
             events,
-            model=self._rag_lab_model_info(),
+            model=trace_otel.turn_model(events[0].payload.get("active_model")),
             capture_content=self.cfg.otel_capture_content,
             service_version=__version__,
         )

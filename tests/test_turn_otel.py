@@ -69,6 +69,7 @@ def test_turn_exports_one_root_one_model_span_per_call_one_tool_span():
     root = spans["invoke_agent harness-lab"]
     assert attrs(root)["gen_ai.operation.name"] == "invoke_agent"
     assert attrs(root)["gen_ai.agent.name"] == "harness-lab"
+    assert attrs(root)["gen_ai.agent.invocation.root"] is True
     assert attrs(root)["harness_lab.turn.id"] == turn_id
     assert attrs(root)["harness_lab.turn.status"] == "completed"
     assert root.parent_span_id == b""
@@ -149,3 +150,44 @@ def test_route_exports_and_refuses_with_409():
         done = client.post("/api/otel/turn/export", json={"turn_id": turn_id}, headers=HEADERS)
         assert done.status_code == 200 and done.json()["spans"] == 4
         assert len(collector.requests) == 1
+
+
+def test_model_is_the_one_the_turn_ran_on_not_the_one_loaded_at_export():
+    otel_needed()
+    with Collector() as collector:
+        session, turn_id = played(endpoint=collector.url)
+        # a cloud model chosen after the turn: the export still names the turn's model
+        session.active_model = lambda: {"id": "c", "label": "gpt-x", "kind": "cloud"}
+        session._rag_lab_model_info = lambda: {"id": "gpt-x", "provider": "openai"}
+        session.export_turn_otel(turn_id)
+        spans = decoded(collector.requests[0][2])
+    chats = [s for s in spans if s.name.startswith("chat ")]
+    assert [s.name for s in chats] == ["chat fake", "chat fake"]
+    for chat in chats:
+        assert attrs(chat)["gen_ai.provider.name"] == "llama_cpp"
+        assert attrs(chat)["gen_ai.request.model"] == "fake"
+        assert chat.kind == 1  # SPAN_KIND_INTERNAL: a local model, no remote call
+
+
+def test_tool_in_error_is_an_error_span():
+    otel_needed()
+    engine = FakeEngine(
+        outputs=[call("calculator", expression="1/0"), ANSWER],
+        template=QWEN.decode("utf-8"),
+        architecture="qwen35",
+    )
+    with Collector() as collector:
+        session = booted_session(engine, values={"otel": {"endpoint": collector.url}})
+        session.set_brick("tools", True)
+        mark = get_journal().last_seq()
+        _run(session, QUESTION)
+        events = get_journal().events_since(mark)
+        turn_id = next(e.turn_id for e in events if e.kind == "turn_started")
+        status = next(e.payload["status"] for e in events if e.kind == "tool_ended")
+        session.export_turn_otel(turn_id)
+        spans = spans_of(collector)
+    assert status != "ok"
+    tool = spans["execute_tool calculator"]
+    assert attrs(tool)["error.type"] == status
+    assert tool.status.code == 2  # STATUS_CODE_ERROR
+    assert "error.type" not in attrs(spans["invoke_agent harness-lab"])  # the turn went on
