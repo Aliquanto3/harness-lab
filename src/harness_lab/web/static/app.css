@@ -4755,3 +4755,39 @@ body > .site-nav {
   color: var(--color-ink-soft);
   vertical-align: middle;
 }
+
+/* D2: « Annuler » after an erasure: a banner in the page (no dialog), over the bottom edge. */
+.d2-undo {
+  position: fixed;
+  left: 50%;
+  bottom: var(--spacing-4, 1rem);
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: min(40rem, calc(100vw - 2rem));
+}
+
+/* The live region stays in the page, empty (no size) between two offers; its box is inside. */
+.d2-undo-box {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3, 0.75rem);
+  padding: var(--spacing-2, 0.5rem) var(--spacing-3, 0.75rem);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-ink) 20%, transparent);
+}
+
+.d2-undo-button {
+  background: var(--color-button);
+  color: var(--color-on-button);
+  border: 1px solid var(--color-button);
+  cursor: pointer;
+}
+
+/* D2: the human validation's third answer is set apart, dashed, and comes last. */
+.approval-actions .approval-always {
+  margin-left: auto;
+  border-style: dashed;
+}

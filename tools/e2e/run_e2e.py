@@ -9626,7 +9626,7 @@ def _first_turn_after(r: Run, gesture: str, turn_id: str) -> None:
     r.check(
         started == [turn_id]
         and shown == ["Tour 1"]
-        and tooltip == f"Identifiant du tour dans le journal : {turn_id}"
+        and tooltip == f"Identifiant du tour dans le journal des événements : {turn_id}"
         and total.startswith("Tour 1 · "),
         f"après « {gesture} » : Orchestration et Contexte LLM « Tour 1 », infobulle et journal "
         f"en {turn_id}",
@@ -21246,6 +21246,113 @@ def s_raisons_grisees(r: Run) -> None:
     )
 
 
+def s_effacement_annulable(r: Run) -> None:
+    """Lot D (D2): « Vider la conversation », « Réinitialiser » and « Rétablir le prompt par
+    défaut » are undone by the banner's « Annuler » (10 s, no dialog); the human validation's
+    focus is on « Refuser » (« Autoriser et ne plus demander » last), the cloud warning's on
+    « Annuler »."""
+    page = r.page
+    banner = page.locator("#d2-undo")
+    r.launch("short_memory")
+    r.send("Je m'appelle Pascal.")
+    r.send("Comment je m'appelle ?")
+    before = _flat(page.inner_text("#chat"))
+    # 1. « Vider la conversation » then « Annuler ».
+    page.click("#clear-conversation")
+    expect(banner).to_be_visible(timeout=5000)
+    r.check(
+        banner.get_attribute("role") == "status"
+        and banner.get_attribute("aria-live") == "polite"
+        and page.locator("dialog[open]").count() == 0,
+        "le bandeau est une région live polie, sans fenêtre modale",
+    )
+    r.check("Pascal" not in page.inner_text("#chat"), "vidée : la conversation a quitté la page")
+    seq = r.ev.mark()
+    page.locator("#d2-undo-button").focus()
+    page.keyboard.press("Enter")  # reachable and usable from the keyboard
+    r.ev.wait("clear_undone", seq, timeout=10)
+    ok, _ = r.poll(lambda: _flat(page.inner_text("#chat")) == before, 5)
+    r.check(
+        ok,
+        "« Annuler » : les deux tours reviennent",
+        f"{before!r} -> {_flat(page.inner_text('#chat'))!r}",
+    )
+    # 2. « Réinitialiser » then « Annuler »: bricks and conversation come back.
+    r.launch("short_memory")
+    r.send("Je m'appelle Pascal.")
+    toggles = "els => els.map(e => e.checked)"  # the bricks' state, not their token counts
+    bricks_before = page.eval_on_selector_all("#bricks input.brick-toggle", toggles)
+    chat_before = _flat(page.inner_text("#chat"))
+    page.click("#reset-button")
+    expect(banner).to_be_visible(timeout=5000)
+    r.check(
+        page.eval_on_selector_all("#bricks input.brick-toggle", toggles) != bricks_before
+        or "Pascal" not in page.inner_text("#chat"),
+        "réinitialisé : l'état a changé",
+    )
+    seq = r.ev.mark()
+    page.click("#d2-undo-button")
+    r.ev.wait("clear_undone", seq, timeout=10)
+    ok, _ = r.poll(
+        lambda: (
+            _flat(page.inner_text("#chat")) == chat_before
+            and page.eval_on_selector_all("#bricks input.brick-toggle", toggles) == bricks_before
+        ),
+        8,
+    )
+    r.check(
+        ok,
+        "« Annuler » après « Réinitialiser » : briques et conversation reviennent",
+        f"{bricks_before} -> {page.eval_on_selector_all('#bricks input.brick-toggle', toggles)}",
+    )
+    # 3. Ten seconds without « Annuler »: the banner leaves and the route refuses.
+    page.click("#clear-conversation")
+    expect(banner).to_be_visible(timeout=5000)
+    expect(banner).to_be_hidden(timeout=13_000)
+    time.sleep(1.5)  # past the server's 1 s margin for a click's trip (`undo.GRACE_S`)
+    late = page.evaluate(
+        "() => fetch('/api/intentions/undo', {method: 'POST', headers: "
+        "{'Content-Type': 'application/json'}, body: '{}'})"
+        ".then(async r => [r.status, await r.text()])"
+    )
+    r.check(
+        late[0] == 409 and "10 secondes" in late[1],
+        "au bout de 10 s : le bandeau part et la route refuse proprement",
+        str(late),
+    )
+    # 4. The human validation: « Refuser » has the focus, « Autoriser et ne plus demander » is last.
+    r.launch("network_tools")
+    r.set_brick("Hooks", True)
+    r.set_option("Hooks", "Validation humaine", True)
+    r.send("Quels sont les jours fériés en France cette année ?", expect_approval=True)
+    card = page.locator("#chat .approval-card").last
+    expect(card).to_be_visible(timeout=10_000)
+    ok, _ = r.poll(
+        lambda: page.evaluate("() => document.activeElement?.textContent") == "Refuser", 5
+    )
+    r.check(ok, "carte de validation : le focus initial est sur « Refuser »")
+    names = [b.inner_text() for b in card.locator("button").all()]
+    r.check(
+        names[-1] == "Autoriser et ne plus demander" and names[0] == "Refuser",
+        "« Autoriser et ne plus demander » vient en dernier dans l'ordre de tabulation",
+        str(names),
+    )
+    seq = r.ev.mark()
+    card.get_by_role("button", name="Refuser", exact=True).click()
+    r.ev.wait("approval_resolved", seq, timeout=10)
+    # 5. The cloud warning: the focus is on « Annuler ».
+    b_label = f"☁️ RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}"
+    r.wait_idle()
+    page.select_option("#model-picker", label=b_label)
+    page.click("#model-picker-apply")
+    expect(page.locator("#cloud-warning")).to_be_visible(timeout=5000)
+    r.check(
+        page.evaluate("() => document.activeElement?.id") == "cloud-warning-cancel",
+        "avertissement cloud : le focus initial est sur « Annuler »",
+    )
+    page.click("#cloud-warning-cancel")
+
+
 def s_ponts_ateliers(r: Run) -> None:
     """Lot A (A4): the « Pour aller plus loin » line closes the LLM nu instructions, its link
     leads to the LLM workshop, and each workshop has its way back to the Harnais (the
@@ -21354,6 +21461,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées
+    ("effacement_annulable", s_effacement_annulable),  # lot D (D2): « Annuler » après un effacement
     ("ponts_ateliers", s_ponts_ateliers),  # lot A (A4): « Pour aller plus loin », retour au Harnais
     ("annex_language", s_annex_language),
     ("backend_language", s_backend_language),  # story 7 of 2026-09-30 (languages 5/5)

@@ -1955,6 +1955,9 @@ cloud:
 
 # `web/app.py`: the HTTP `detail` of a refused intention.
 web:
+  d2_undo_none: "Nichts rückgängig zu machen."
+  d2_undo_expired: "Zu spät: Rückgängig ist nur 10 Sekunden lang möglich."
+  d2_undo_changed: "Rückgängig nicht möglich: eine andere Aktion hat den Zustand seither geändert."
   body: Body
   invalid_intention: "Ungültige Absicht: Prüfen Sie {fields}."
   busy: HarnessLab ist beschäftigt.

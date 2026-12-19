@@ -90,6 +90,7 @@ const store = {
   // `harness_reset`, the first journal index the event log shows, and the top bar's message.
   scenarios: null,
   resetSeq: null,
+  beforeErase: null, // D2: chatFrom, clearedSeq and resetSeq before the last erasure
   logFrom: 0,
   topStatus: null,
   connectionLost: false, // E003: the live stream failed several times in a row
@@ -364,8 +365,18 @@ function applyEnvelope(envelope) {
       if (isLive(envelope) && store.language) store.language.language_locked = false;
       dropSelection(); // story 34: its keys named what is gone
       clearCtxFolds(); // story 32: the folds of calls that are gone
+      store.beforeErase = frontSnapshot(); // D2: what « Annuler » puts back, in every tab
       store.chatFrom = store.turns.length;
       store.clearedSeq = envelope.seq;
+      store.compare = null;
+      break;
+    case "clear_undone":
+      // D2: the erasure is undone; the panes show the turns the erasure had hidden again (in
+      // every tab, and on a reload that replays the journal). The prompt hid nothing.
+      if (p.kind !== "default_prompt" && store.beforeErase) {
+        Object.assign(store, store.beforeErase);
+        store.beforeErase = null;
+      }
       store.compare = null;
       break;
     case "history_compacted":
@@ -398,6 +409,7 @@ function applyEnvelope(envelope) {
       if (isLive(envelope) && store.language) store.language.language_locked = false;
       dropSelection();
       clearCtxFolds();
+      store.beforeErase = frontSnapshot(); // D2: what « Annuler » puts back, in every tab
       store.chatFrom = store.turns.length;
       store.resetSeq = envelope.seq;
       store.compare = null;
@@ -1854,6 +1866,7 @@ async function saveSystemPrompt(text) {
     const response = await postIntention("/api/intentions/system_prompt", { text });
     if (!response.ok) throw new Error();
     const saved = await response.json();
+    if (text === null && saved.undo) offerUndo("default_prompt");
     // The session's answer, so closing right away is not flagged as unsaved.
     if (store.bricks) store.bricks.system_prompt = saved;
     drawerText().value = saved.text;
@@ -2060,6 +2073,84 @@ async function saveMemoryEntries(ids) {
   return true;
 }
 
+// ---------- D2: « Annuler » after an erasure (a banner in the page, no dialog) ----------
+
+const UNDO_PATH = "/api/intentions/undo";
+const UNDO_MS = 10000; // the server accepts the undo for 10 s (plus a margin)
+const undoOffer = { kind: null, timer: null, busy: false };
+
+// The front's own view of an erasure (what the panes hide), put back by `clear_undone`.
+function frontSnapshot() {
+  return { chatFrom: store.chatFrom, clearedSeq: store.clearedSeq, resetSeq: store.resetSeq };
+}
+
+// The live region is in the page from the start and stays there, empty between two offers
+// (an empty fixed box takes no room): a region created or unhidden with its text is not
+// reliably read out.
+function undoBanner() {
+  let box = document.getElementById("d2-undo");
+  if (!box) {
+    box = el("div", "d2-undo");
+    box.id = "d2-undo";
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-live", "polite");
+    document.body.appendChild(box);
+  }
+  return box;
+}
+
+function showUndoBanner(...children) {
+  const inner = el("div", "d2-undo-box");
+  inner.append(...children);
+  undoBanner().replaceChildren(inner);
+}
+
+function hideUndoBanner() {
+  clearTimeout(undoOffer.timer);
+  Object.assign(undoOffer, { kind: null, timer: null });
+  document.getElementById("d2-undo")?.replaceChildren();
+}
+
+function offerUndo(kind) {
+  clearTimeout(undoOffer.timer);
+  const button = el("button", "d2-undo-button", t("main.d2_undo.button"));
+  button.type = "button";
+  button.id = "d2-undo-button";
+  button.addEventListener("click", undoErase);
+  const seconds = String(UNDO_MS / 1000);
+  showUndoBanner(
+    el("span", "d2-undo-text", `${t(`main.d2_undo.${kind}`)} ${t("main.d2_undo.hint", { seconds })}`),
+    button,
+  );
+  undoOffer.kind = kind;
+  undoOffer.timer = setTimeout(hideUndoBanner, UNDO_MS);
+}
+
+async function undoErase() {
+  if (undoOffer.busy) return; // a double click sends one undo, not a 409 after the success
+  undoOffer.busy = true;
+  clearTimeout(undoOffer.timer);
+  // The button leaves with the answer: the keyboard's focus goes to the composer.
+  const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
+  let text;
+  try {
+    const response = await postIntention(UNDO_PATH, {});
+    if (response.ok) {
+      text = t("main.d2_undo.done");
+    } else {
+      const body = await response.json().catch(() => ({}));
+      text = typeof body.detail === "string" ? body.detail : t("common.action_refused");
+    }
+  } catch {
+    text = t("common.action_refused");
+  }
+  undoOffer.busy = false;
+  showUndoBanner(el("span", "d2-undo-text", text)); // the answer, read out once
+  undoOffer.timer = setTimeout(hideUndoBanner, 4000);
+  if (hadFocus) document.getElementById("composer-input")?.focus();
+  render();
+}
+
 async function clearConversation() {
   store.composerError = null;
   try {
@@ -2067,6 +2158,8 @@ async function clearConversation() {
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       store.composerError = typeof body.detail === "string" ? body.detail : t("common.action_refused");
+    } else if ((await response.json().catch(() => ({}))).undo) {
+      offerUndo("clear_conversation");
     }
   } catch {
     store.composerError = t("main.chat.clear_no_answer");
@@ -2725,7 +2818,7 @@ function openCloudWarning(model) {
   setText(document.getElementById("cloud-warning-confirm"), w.confirm_text);
   setText(document.getElementById("cloud-warning-cancel"), w.cancel_text);
   document.getElementById("cloud-warning").showModal();
-  document.getElementById("cloud-warning-confirm").focus();
+  document.getElementById("cloud-warning-cancel").focus(); // D2: the safe choice first
 }
 
 function bindCloudWarning() {
@@ -3506,13 +3599,15 @@ function renderScenarioUnavailable(unavailable) {
   box.replaceChildren(el("strong", "", title), list);
 }
 
-async function scenarioIntention(path, body, failure) {
+async function scenarioIntention(path, body, failure, undoKind = null) {
   store.composerError = null;
   try {
     const response = await postIntention(path, body);
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
       store.composerError = typeof detail.detail === "string" ? detail.detail : t("common.action_refused");
+    } else if (undoKind && (await response.json().catch(() => ({}))).undo) {
+      offerUndo(undoKind);
     }
   } catch {
     store.composerError = failure;
@@ -3531,7 +3626,7 @@ function resetHarness() {
   setWelcomeClosed(false); // back to the first launch: the welcome card is offered again
   store.openExplanations.clear();
   store.openBrickHelp.clear();
-  scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"));
+  scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"), "reset");
 }
 
 // ---------- languages (1/5): the language picker, in « Affichage ▾ » of the shared bar ----------
@@ -3553,6 +3648,7 @@ function renderLanguagePicker() {
 }
 
 async function postIntention(path, body) {
+  if (path !== UNDO_PATH) hideUndoBanner(); // D2: the next action that changes the state ends the offer
   return fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -5158,17 +5254,24 @@ function approvalCard(step) {
       render();
     };
     const waiting = store.sessionState?.state === "awaiting_human";
+    // D2: « Refuser » is the main button and has the first focus; « Autoriser et ne plus
+    // demander » comes last, set apart.
     for (const [label, approved, disableHook, primary, key] of [
-      [t("main.orch.approval.allow"), true, false, true, "allow"],
-      [t("main.orch.approval.refuse"), false, false, false, "refuse"],
+      [t("main.orch.approval.refuse"), false, false, true, "refuse"],
+      [t("main.orch.approval.allow"), true, false, false, "allow"],
       [t("main.orch.approval.allow_always"), true, true, false, "allow-always"],
     ]) {
-      const button = el("button", primary ? "primary" : "", label);
+      const button = el("button", primary ? "primary" : key === "allow-always" ? "approval-always" : "", label);
       button.type = "button";
       button.disabled = !waiting || Boolean(step.answering);
       button.dataset.focusKey = `approval:${a.approval_id}:${key}`;
       button.addEventListener("click", () => answer(approved, disableHook));
       actions.appendChild(button);
+      if (primary && waiting && !step.answering && !step.focused) {
+        step.focused = true; // the first time the card waits: the safe answer has the focus
+        const selector = `[data-focus-key="${cssEscape(button.dataset.focusKey)}"]`;
+        setTimeout(() => quietFocus(document.querySelector(selector)), 0);
+      }
     }
     lines.push(actions);
   }
@@ -6539,6 +6642,8 @@ function eventSummary(group) {
       return t("main.log.cleared");
     case "harness_reset":
       return t("main.log.reset");
+    case "clear_undone":
+      return t("main.d2_undo.done");
     case "scenario_changed":
       return p.active ? (findScenario(p.active)?.title_text ?? p.active) : t("main.log.no_scenario");
     default:
@@ -7487,6 +7592,7 @@ async function boot() {
   modelPicker.addEventListener("blur", renderModelPicker); // a rebuild waiting for the close
   document.getElementById("model-picker-apply").addEventListener("click", applyPick);
   bindCloudWarning();
+  undoBanner(); // D2: the live region, empty, before any offer
   document.getElementById("reset-button").addEventListener("click", resetHarness);
   document.getElementById("compare-turns").addEventListener("click", () => openCompare());
   document.getElementById("follow-live").addEventListener("click", followLive);

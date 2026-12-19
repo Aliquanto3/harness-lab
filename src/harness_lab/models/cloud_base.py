@@ -734,6 +734,19 @@ def reset_conversation_spend(
         return touched
 
 
+def snapshot_conversation_spend() -> dict[str, Any]:
+    """D2: a copy of « Cette conversation »'s column, taken before an erasure that can be undone."""
+    with _spend_lock:
+        return copy.deepcopy(_spend_conv)
+
+
+def restore_conversation_spend(snapshot: dict[str, Any]) -> None:
+    """D2: the column of `snapshot_conversation_spend` put back (the erasure undone)."""
+    with _spend_lock:
+        _spend_conv.clear()
+        _spend_conv.update(copy.deepcopy(snapshot))
+
+
 def emit_spend(eur_per_usd: float, emit: Callable[[dict[str, Any]], Any]) -> None:
     """The current totals, emitted under the lock (same order as `record_spend`)."""
     with _spend_lock:
