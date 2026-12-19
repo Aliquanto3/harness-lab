@@ -432,3 +432,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 23:20 · B2 · fusion · PR #220 MERGED ; lexique final dans _bmad-output/specs/spec-harness-lab-audit-externe-2026-12/lexique.md (à transmettre à E3, E4, E5) · f9398d3c
 - 2026-12-19 23:21 · C4 · dev · lancé (V2a ; DESIGN.md non modifié par la story : frontmatter ok-soft à poser par l'orchestrateur dans la copie de travail des documents de planification, non commités sur main) · f9398d3c
 - 2026-12-19 23:21 · D4 · dev · lancé (V2a) · f9398d3c
+- 2026-12-19 23:29 · C4 · dev · fini (ok-soft, bordures line-strong, désactivés opaques) ; frontmatter ok-soft de DESIGN.md ajouté par l'orchestrateur dans la branche (les tests de jetons le lisent) · 0bae5e57
+- 2026-12-19 23:29 · C4 · report · règles de pages.css à reprendre (volets .pane en line-strong, .status-chip et state-pill en ok-soft, .pane-actions :disabled 0,4) → C5 (pages.css 649-658) · 0bae5e57
+- 2026-12-19 23:29 · C4 · second-avis · lancé · 0bae5e57
