@@ -1421,3 +1421,68 @@ def test_a_background_error_keeps_the_model_and_checks_the_network(monkeypatch, 
     assert any(e.kind == "harness_error" and "boom" in e.payload["cause"] for e in events)
     assert "model" not in _checks(before)
     assert _progress(before) == [(0, 1), (0, 0)]  # the end said: the page reads again
+
+
+def test_a_transient_background_probe_leaves_the_file_found(monkeypatch, tmp_path):
+    """E2 (review): beside the model just loaded, short of memory says nothing about the
+    file: it stays « found », unprobed and unremembered, probed again when chosen."""
+    _saved_cloud(monkeypatch, tmp_path)
+    session, _ = _build(monkeypatch, tmp_path, models=("m.gguf",))
+    monkeypatch.setattr(
+        session, "_probe_candidate", DiagnosticSession._probe_candidate.__get__(session)
+    )
+    monkeypatch.setattr(session, "check_network", lambda: None)
+    path = str(config.models_dir() / "m.gguf")
+
+    class _Done:
+        returncode = 1
+        stdout = probe.ProbeResult(
+            ok=False, path=path, reason=probe.transient_fr(), detail="oom", transient=True
+        ).model_dump_json()
+
+    monkeypatch.setattr(diagnostic_module, "_run_probe", lambda cmd, **kw: _Done())
+    session.run()
+    before = get_journal().last_seq()
+
+    session.finish_launch()
+
+    [listed] = session.last_result.candidates
+    assert (listed.status, listed.reason) == ("found", None)
+    assert not probe.measured(path) and probe.failed_entry(path) is None
+    assert not any(e.kind == "harness_error" for e in get_journal().events_since(before))
+    # Outside the background search, the same outcome still marks it, as before E2.
+    [candidate] = session._discover(None)
+    assert (candidate.status, candidate.reason) == ("incompatible", probe.transient_fr())
+
+
+@pytest.mark.parametrize("kind", ["file", "cloud"])
+def test_the_background_search_waits_for_a_local_launch_load(monkeypatch, tmp_path, kind):
+    """E2 (review): no probe beside the local model the launch is loading; a cloud model
+    has no such race and does not delay the search."""
+    from concurrent.futures import Future
+
+    if kind == "cloud":
+        _saved_cloud(monkeypatch, tmp_path)
+        session, _ = _build(monkeypatch, tmp_path, models=("a.gguf",))
+    else:
+        session, _ = _build(monkeypatch, tmp_path, models=("a.gguf", "b.gguf"), saved="b.gguf")
+        _measure(config.models_dir() / "b.gguf")
+    order = _recorded(monkeypatch, session)
+    loading: Future[str] = Future()
+
+    class _App:
+        def boot(self, *args, **kwargs):
+            return loading
+
+        boot_cloud = boot_server = boot
+
+    result = session.run()
+    session.hand_to(_App(), result, launch=True)
+    worker = threading.Thread(target=session.finish_launch, daemon=True)
+    worker.start()
+    worker.join(0.5)
+    if kind == "file":
+        assert worker.is_alive() and order == []
+        loading.set_result("ok")
+        worker.join(5)
+    assert not worker.is_alive() and order == ["a.gguf", "network"]

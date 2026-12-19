@@ -235,8 +235,10 @@ def _run_diagnostic_then_boot(
     result = session.run()
     if launched is not None:
         launched.set(result)
-    session.hand_to(app_session, result, launch=True)
-    session.finish_launch()
+    try:
+        session.hand_to(app_session, result, launch=True)
+    finally:  # E2 (review): the search ends, even after a failed boot
+        session.finish_launch()
 
 
 def _open_browser(port: int, first: bool, launched: _Launched) -> None:

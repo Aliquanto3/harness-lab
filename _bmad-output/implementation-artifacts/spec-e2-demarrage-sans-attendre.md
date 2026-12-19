@@ -67,3 +67,16 @@ Quand le choix enregistré peut être repris sans tester d'autres fichiers, le h
 ## Reports
 - Un plantage natif d'un test causé par le chargement simultané du même fichier (double test) reste retenu comme échec (`failed_probes`), comme avant E2 pour tout plantage natif.
 - Deux écritures simultanées de `probed_models` (test de fond et test d'un choix) peuvent perdre une entrée : le fichier est alors retesté au lancement suivant.
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu eacb7f59, CI absente : branche non poussée, consigne de l'orchestrateur)
+Base `origin/main` bd780094 à jour, rebase inutile. Tests ciblés (4 fichiers) verts, contrôle rapide vert ; le test `model` (vrai GGUF) n'est pas joué.
+- **Important**, medium, second avis n° 1, corrigé : la phase de fond testait les autres fichiers pendant le chargement du modèle local remis (`hand_to` rend la main tout de suite). Sur 16 Go, un test pouvait finir en « transitoire mémoire » et marquer le fichier incompatible à tort, ou gêner le chargement du modèle choisi. Correctif en deux parties. D'abord, `finish_launch` attend la fin du chargement local de lancement (`_launch_boot`, ni pour le cloud ni pour un serveur seul). Ensuite, pendant la phase de fond (marqueur propre au fil, `threading.local`), un résultat transitoire laisse le fichier « found », sans test ni erreur : il sera testé au moment où on le choisira. Ailleurs, rien ne change. Tests : `test_a_transient_background_probe_leaves_the_file_found`, `test_the_background_search_waits_for_a_local_launch_load[file|cloud]`.
+- **Pre-existing**, low, second avis n° 2, reporté : `search_more` reconstruit `DiagnosticResult` sans `model_path`, `cloud_model`, `server` ni `hot`. C'était déjà le cas après chaque lancement. Seuls `ready`, `blocking_checks` et `candidates` de `last_result` sont lus (`/api/diagnostic`), donc il n'y a pas d'effet visible ; `_search_in_background` (`replace`) n'ajoute pas de perte.
+- **Nit**, low, second avis n° 3, rejeté : `_resume_saved_locked` fait une découverte sans test sous `self._lock`, au démarrage. Avant E2, la découverte **et** tous les tests se faisaient sous ce verrou : c'est strictement mieux.
+- **Nit**, low, second avis n° 4, rejeté : un candidat « found » non testé après une erreur de fond est l'état que laisse déjà `search_more`. La sélection le teste (`probe_path`).
+- **Nit**, low, second avis n° 5, corrigé : `cli._run_diagnostic_then_boot` appelle `finish_launch` dans un `finally`, ce qui remet `searching` à faux même si `hand_to` lève.
+- **Nit**, low, second avis n° 6, rejeté : le scénario E2E simule son propre flux de contrôles, et le front ne dépend pas de leur ordre. Attendre la phase de fond avant le contrôle réseau est conforme à la spec.
+- **Nit**, low, revue, reporté : le pic de mémoire (`rss_bytes`) d'un test de fond est mesuré à côté du modèle chargé. Sous pression mémoire, Windows peut réduire l'ensemble de travail et sous-estimer ce pic. À vérifier en recette sur le PC de 16 Go : comparer `probed_models[...].rss_bytes` d'un même fichier testé au lancement (avant E2) et en phase de fond.
+- Complexité : 0 constat (`_merged` en O(n) par dictionnaire, une seule publication).

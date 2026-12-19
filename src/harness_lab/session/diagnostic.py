@@ -264,6 +264,11 @@ class DiagnosticSession:
         # E2: a saved choice taken back at once (`run`); the full search, its probes and the
         # network check go on in `finish_launch`, after the boot. True until it publishes.
         self.searching = False
+        # E2 (review): the launch's local load (`hand_to`), awaited before the background
+        # probes; the thread probing in the background (`_background.on`), whose memory or
+        # time failures leave the file « found », probed again when chosen.
+        self._launch_boot: Any = None
+        self._background = threading.local()
         self._lock = threading.Lock()
         self._tests = 0  # « Tester » runs, for their `diag.{n}` ids (AD-21)
         # model id -> its last « Tester » outcome, for the page opened after it
@@ -506,7 +511,10 @@ class DiagnosticSession:
         self, candidate: discovery.ModelCandidate, reason_text: str, detail: str | None
     ) -> None:
         """Lot E: the probe lacked memory or time. Unusable for now, never remembered: the
-        file is probed again when chosen."""
+        file is probed again when chosen. E2 (review): in the background search, beside the
+        model just loaded, the file stays « found », unprobed, without any error."""
+        if getattr(self._background, "on", False):
+            return
         cause = detail or self._rendered(reason_text)
         self._error(
             self._t("probe.unmeasured", path=candidate.path),
@@ -971,6 +979,8 @@ class DiagnosticSession:
             future = app_session.boot(result.model_path, _name(result, result.model_path))
         elif launch and result.ready:
             app_session.boot(None)  # a server only: no model, the session says why
+        if launch and result.cloud_model is None:  # E2 (review): no RAM race for a cloud one
+            self._launch_boot = future
         if hasattr(future, "add_done_callback"):  # lot E: a boot left without any model
             future.add_done_callback(lambda f: self._booted(f, _loaded(app_session)))
 
@@ -1780,13 +1790,22 @@ class DiagnosticSession:
         `search_more`). Nothing to do after a launch whose model check already searched."""
         if not self.searching:
             return
+        boot, self._launch_boot = self._launch_boot, None
+        if hasattr(boot, "result"):  # E2 (review): no probe beside a local model loading
+            try:
+                boot.result()
+            except Exception:  # noqa: BLE001, S110 - the load's own error, traced by its session
+                pass
         total = 0
+        self._background.on = True
         try:
             total = self._search_in_background()
         except Exception as exc:  # noqa: BLE001 - AD-16: the model handed out stays
             with self._lock:
                 self.searching = False
             self._handle_unexpected(exc, keep=True)
+        finally:
+            self._background.on = False
         # The last progress once published: the page reads the candidates again (E2).
         self._emit_progress(total, total, True)
         try:
