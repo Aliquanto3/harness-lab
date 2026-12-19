@@ -471,7 +471,7 @@ def s_diagnostic_accueil(r: Run) -> None:
     expect(marked).to_have_count(1, timeout=20_000)
     r.check(
         marked.first.inner_text() == "Pour débuter"
-        and "faux-ollama"
+        and "faux-llama-server"
         in (marked.first.locator("xpath=ancestor::article").get_attribute("data-values") or ""),
         "poste neuf : un seul modèle marqué « Pour débuter », celui de harness-lab.toml",
     )

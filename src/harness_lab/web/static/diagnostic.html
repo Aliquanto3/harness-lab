@@ -21,9 +21,15 @@
     /* A3 (Mo-01): the welcome and the way on to the Harness. */
     .welcome { margin: 0 0 var(--spacing-3); color: var(--color-ink); }
     .welcome > p { margin: 0 0 var(--spacing-1); }
-    .welcome-harness { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); margin: 0 0 var(--spacing-4); }
+    .page-head { display: flex; align-items: center; flex-wrap: wrap; column-gap: var(--spacing-4); margin: var(--spacing-2) 0; }
+    .annex-page .diagnostic-models .page-head > h1 { margin: 0; }
+    .welcome-harness { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
     .welcome-reason { color: var(--color-ink-soft); }
     .filters-panel > .models-filters { margin-top: var(--spacing-2); }
+    /* Once a model is chosen the panel is plain: only the filters, as before A3. */
+    .annex-page .filters-panel.plain { border: 0; padding: 0; background: none; }
+    .filters-panel.plain > summary { display: none; }
+    .filters-panel.plain > .models-filters { margin-top: 0; }
     .diagnostic-help { margin: 0 0 var(--spacing-2); color: var(--color-ink-soft); }
     .diagnostic-list {
       display: flex;
@@ -195,17 +201,19 @@
   <!-- Lot 3 of 2026-10-04: « Diagnostic et modèles », the diagnostic and story 25's table
        merged (EXPERIENCE.md > diagnostic-models-page; DESIGN.md > Diagnostic et modèles). -->
   <main class="diagnostic-models">
+    <div class="page-head">
     <h1 data-i18n="diagnostic.title">Modèles</h1>
+    <div class="welcome-harness">
+      <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
+      <span id="go-harness-reason" class="welcome-reason" role="status"></span>
+    </div>
+    </div>
     <!-- A3 (Mo-01): the welcome of a workstation with no saved choice, and the way on to the
          Harness, greyed with its reason written beside it until a model is active. -->
     <section id="welcome" class="welcome" hidden>
       <p data-i18n="diagnostic.welcome_line1">Bienvenue : HarnessLab fait tourner un petit modèle de langage sur votre poste, sans compte ni clé.</p>
       <p id="welcome-line2" data-i18n="diagnostic.welcome_line2">Pour commencer, choisissez le modèle marqué « pour débuter », puis ouvrez le Harnais.</p>
     </section>
-    <div class="welcome-harness">
-      <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
-      <span id="go-harness-reason" class="welcome-reason" role="status"></span>
-    </div>
     <p id="publishers-error" class="models-error" role="alert" hidden></p>
 
     <details id="checks-panel" class="checks-panel" open>
@@ -1236,6 +1244,7 @@
         welcomeLine2El.textContent = t(line2);
       }
       filtersPanel.hidden = !total;
+      filtersPanel.classList.toggle("plain", !first && !filtersChosen);
       if (!filtersChosen && filtersPanel.open === first) filtersPanel.open = !first;
       const active = Boolean(loadedModel);
       goHarnessEl.disabled = !active;
