@@ -390,9 +390,16 @@ body.mcp-page {
   padding: 0 var(--spacing-2);
   border-radius: var(--rounded-full);
   color: var(--color-ink);
-  background: var(--color-ok-soft);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-line-strong);
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+/* C4: green only says « connected »; « disconnected » stays neutral. */
+.mcp-chip[data-status="connected"] {
+  background: var(--color-ok-soft);
+  box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-state-ok);
 }
 
 .mcp-chip[data-status="waiting"] {

@@ -34,7 +34,10 @@
 }
 
 .ae-button:disabled {
-  opacity: 0.6;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  opacity: 1;
   cursor: default;
 }
 

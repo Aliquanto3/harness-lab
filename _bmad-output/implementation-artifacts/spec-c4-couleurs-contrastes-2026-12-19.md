@@ -20,3 +20,17 @@ Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml
 
 - `tests/test_web_tokens.py` : `ok-soft` dans les deux thèmes (valeurs exactes), paires de contraste (ink/ink-soft/JSON sur `ok-soft`, `state-ok` sur `ok-soft` ≥ 4,5, `warning-line` sur `warning-soft` ≥ 4,5), texte secondaire ≥ 4,5 sur page, carte et fonds doux, gardes CSS : aucune opacité < 0,6 sur un contrôle désactivé, bouton inerte D1 opaque en tirets, états OK en `ok-soft`, aucun texte en gris `muted`/`line`.
 - E2E : aucun scénario ne lit ces couleurs ou opacités (la seule opacité lue, 0,5, est l'estompage du survol de brique).
+
+## Revue
+
+### Passe 1 (2026-12-19, SHA revu 0bae5e57, CI absente au moment de la revue : branche non poussée, la CI de la PR fait porte)
+
+- Important · medium · second avis 1 · corrigé : `.mcp-chip` avait un fond `ok-soft` par défaut, donc « Déconnecté » (état par défaut, `github_auth.py:308`) s'affichait en vert. Fond `surface` et filet `line-strong` par défaut, `ok-soft` et filet `state-ok` pour `data-status="connected"` seulement ; test étendu.
+- Important · medium · second avis 2 · corrigé : `.welcome-start`, `.scenario-picker`, `.reset-button`, `.model-picker`, `.model-picker-apply` et `.ae-button` (agent-case-form.css) désactivés restaient à 0,6 (texte vers 4,4:1). Même traitement que les autres (opacité 1, fond `surface`, texte `ink-soft`, tirets `line-strong`). Le test exige désormais une opacité 1 et un texte `ink-soft` sur toute règle `:disabled`/`aria-disabled` de toutes les feuilles et pages, sauf `pages.css` (C5) et `.brick-toggle` (sans texte) ; il échoue sur l'ancien `app.css`.
+- Nit · low · second avis 3 · rejeté : `.ae-verdict.fails` affiche « Le tour d'origine échoue bien à ce cas. », un succès pour l'auteur du cas (le cas attrape la défaillance) ; le vert est voulu.
+- Nit · low · second avis 4 · rejeté : bouton inerte et bouton secondaire actif se distinguent par la bordure en tirets et l'encre douce, plus la raison écrite à côté (D1) : c'est le traitement de DESIGN.md.
+- Nit · low · second avis 5 · reporté à l'orchestrateur : DESIGN.md (« Après l'audit externe », bouton désactivé) dit texte `muted` ; le code met `ink-soft` (`muted` à 4,21:1 sur `surface`). Phrase à corriger dans DESIGN.md.
+- Nit · low · second avis 6 · rejeté en partie : le sélecteur `.mcp-risk-chip {` vise bien la règle de base ; le bloc `prefers-color-scheme: light` est déjà comparé au bloc clair (`test_media_block_is_the_light_block`), donc au frontmatter. La puce GitHub est maintenant testée.
+- Pre-existing · low · second avis 7 · reporté : `pages.css` (0,4 et 0,6, déjà reporté à C5) ; `.brick-toggle:disabled` 0,4 (interrupteur sans texte) ; `rag.css`/`llm.css` n'ont plus de `:disabled` avec opacité (balayage du test sur toutes les feuilles).
+- Complexité : 0 constat (CSS et tests statiques).
+- E2E à rejouer : `themes`, `disciplines`, `mcp_full`, `mcp_lab_page`, `agent_case`, `agent_eval`, `raisons_grisees`, `accueil_harnais`, `model_switch`, `compact_button`, `global_memory`, `reload_and_reset`.

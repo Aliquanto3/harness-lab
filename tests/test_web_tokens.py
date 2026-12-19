@@ -894,17 +894,22 @@ def _disabled_rules(text: str) -> list[tuple[str, str]]:
 
 
 def test_a_disabled_button_keeps_its_text_readable():
-    """C4: no opacity under 0.6 on a disabled control of app.css and diagnostic.html (the
-    toggles keep theirs: a switch has no text)."""
+    """C4: a disabled control is never faded (even 0.6 leaves its text at 4.4:1): opacity 1,
+    its text in ink-soft. The brick toggles keep theirs (a switch has no text); pages.css
+    is C5's (its .pane-actions and pickers)."""
     offenders = []
-    for name in ("app.css", "diagnostic.html", "rag.css", "llm.css"):
-        text = (STATIC_DIR / name).read_text(encoding="utf-8")
-        for selector, body in _disabled_rules(text):
+    sources = sorted(STATIC_DIR.glob("*.css")) + sorted(STATIC_DIR.glob("*.html"))
+    for path in sources:
+        if path.name == "pages.css":
+            continue
+        for selector, body in _disabled_rules(path.read_text(encoding="utf-8")):
             if "brick-toggle" in selector:
                 continue
             for value in re.findall(r"opacity:\s*([\d.]+)", body):
-                if float(value) < 0.6:
-                    offenders.append(f"{name}: {selector} opacity {value}")
+                if float(value) != 1:
+                    offenders.append(f"{path.name}: {selector} opacity {value}")
+                elif "color: var(--color-ink-soft)" not in body:
+                    offenders.append(f"{path.name}: {selector} without ink-soft text")
     assert not offenders, offenders
 
 
@@ -936,6 +941,11 @@ def test_ok_states_use_the_soft_green_not_the_gold():
     allow = mcp[mcp.index('[data-value="allow"][aria-checked="true"] {') :]
     allow = allow[: allow.index("}")]
     assert "var(--color-ok-soft)" in allow and "var(--color-accent)" not in allow
+    # the GitHub chip: green only for « connected », « disconnected » (its default) neutral
+    base = mcp[mcp.index(".mcp-chip {") :]
+    assert "ok-soft" not in base[: base.index("}")]
+    connected = mcp[mcp.index('.mcp-chip[data-status="connected"] {') :]
+    assert "var(--color-ok-soft)" in connected[: connected.index("}")]
 
 
 def test_no_text_is_written_in_the_muted_or_line_grey():

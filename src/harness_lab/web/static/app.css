@@ -3397,8 +3397,11 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .welcome-start:disabled {
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  opacity: 1;
   cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .welcome-explore {
@@ -3427,8 +3430,11 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 
 .scenario-picker:disabled,
 .reset-button:disabled {
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  opacity: 1;
   cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .scenario-picker:focus-visible,
@@ -3757,8 +3763,11 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 
 .model-picker:disabled,
 .model-picker-apply:disabled {
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  opacity: 1;
   cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .model-picker:focus-visible {
