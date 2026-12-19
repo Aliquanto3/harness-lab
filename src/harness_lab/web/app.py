@@ -430,6 +430,12 @@ class McpLabAskIntention(BaseModel):
     doc_mode: Literal["full", "lazy"] = "full"
 
 
+class TurnOtelIntention(BaseModel):
+    """E-03: the finished turn of the main conversation whose trace goes to the collector."""
+
+    turn_id: str = Field(min_length=1, max_length=64)
+
+
 class RagLabOtelIntention(BaseModel):
     """V1.2 story 16 (CAP-12): the finished run whose tree goes to the OTLP collector."""
 
@@ -865,6 +871,21 @@ def create_app(
         extra, the URL or the run, 502 when the collector cannot be reached or refuses."""
         try:
             return shown(app_session.export_rag_lab_otel(intention.run_id))
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        except trace_otel.ExportFailed as failed:
+            raise HTTPException(
+                status_code=502, detail=render(failed.reason_text, app_session.language)
+            ) from None
+
+    @app.post("/api/otel/turn/export")
+    def turn_otel_export(intention: TurnOtelIntention) -> dict[str, object]:
+        """E-03: a finished turn's trace sent as OTLP spans, on request only; 409 without the
+        extra, the URL or the turn, 502 when the collector cannot be reached or refuses."""
+        try:
+            return shown(app_session.export_turn_otel(intention.turn_id))
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)

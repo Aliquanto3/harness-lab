@@ -12310,6 +12310,27 @@ class AppSession:
             trace_otel.send(body, status["endpoint"], self.cfg.otel_auth_env)
         return {"run_id": run_id, "spans": count, "endpoint": status["endpoint"]}
 
+    def export_turn_otel(self, turn_id: str) -> dict[str, Any]:
+        """`POST /api/otel/turn/export` (E-03): a finished turn of the main conversation sent
+        as OTLP spans (`invoke_agent`, `chat`, `execute_tool`), as the workshop's run is: same
+        endpoint, same content switch, same sender (AD-15). Only on request; refused
+        (`SendRefused`) without the extra, without a URL or without that finished turn."""
+        status = self.rag_lab_otel()
+        if not status["ready"]:
+            raise SendRefused(status["reason_text"])
+        events = trace_otel.turn_events(self._journal().all_events(), turn_id)
+        if not events:
+            raise SendRefused(Message("rag_lab.otel.no_turn"))
+        body, count = trace_otel.encode_turn(
+            events,
+            model=trace_otel.turn_model(events[0].payload.get("active_model")),
+            capture_content=self.cfg.otel_capture_content,
+            service_version=__version__,
+        )
+        with scoped(turn_id=turn_id, context_id="main", origin="otel"):
+            trace_otel.send(body, status["endpoint"], self.cfg.otel_auth_env)
+        return {"turn_id": turn_id, "spans": count, "endpoint": status["endpoint"]}
+
     def _rag_lab_generate(
         self, ask: rag_lab.GenerationAsk, cancel: CancelToken
     ) -> rag_lab.Generated:

@@ -995,6 +995,7 @@ rag_lab:
     missing: "OTLP export unavailable: the otel extra is not installed (uv sync --extra otel)."
     unset: "OTLP export not set: fill in [otel] endpoint in harness-lab.toml or settings.json, then restart. Nothing leaves the workstation."
     no_run: "No finished run to export."
+    no_turn: "No finished turn to export."
     blocked: "OTLP export refused by the network guard: {cause}"
     unreachable: "OTLP collector unreachable ({cause})."
     refused: "The OTLP collector refused the export (status {status})."
