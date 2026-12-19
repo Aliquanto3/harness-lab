@@ -371,3 +371,8 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 20:54 · A2 · second-avis · 0 Important, 2 low (docstring E2E corrigée ; constats caducs gardés dans la spec) · 78e03a19
 - 2026-12-19 20:54 · A2 · décision · orchestrateur : pas de passe reviewer Opus sur le retrait (mécanique, 0 Important au second avis, code d'origine déjà revu) · 6a6e5990
 - 2026-12-19 20:54 · A2 · E2E · lancé (accueil_harnais scenario_todo ui_language system_prompt linked_view) ; PR ouverte · 6a6e5990
+- 2026-12-19 20:58 · B1 · CI · verte (8/8) · fcfc00d1
+- 2026-12-19 20:58 · B1 · fusion · PR #215 MERGED · a7f834d8
+- 2026-12-19 20:58 · A2 · E2E · 125 réussies, 4 échecs tous déjà sur main 4d2a749e : ui_language (de 1600 × 1000, déjà confié à C2) et linked_view ×3 (projection zoom 150 % à 840-911 px : la page défile de 34 à 105 px en largeur) · 6a6e5990
+- 2026-12-19 20:58 · run · report · linked_view (projection zoom 150 %, défilement horizontal de la barre) confié à C2 avec ui_language · a7f834d8
+- 2026-12-19 20:58 · A2 · décision · rebase sur a7f834d8 sans conflit, PR #216 poussée, CI en cours · c66d53cc
