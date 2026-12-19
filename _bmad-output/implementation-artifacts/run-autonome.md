@@ -395,3 +395,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-19 21:37 · B5b · décision · orchestrateur : B5b après B2 (même section session de messages.yaml, règle par section) · e650dec8
 - 2026-12-19 21:37 · run · version · PR #218 chore/version-2.4.0 ouverte (lot A) · e650dec8
 - 2026-12-19 21:46 · run · version · PR #218 MERGED, tag v2.4.0 et release publiés (lot A) · fabbfbb8
+- 2026-12-19 21:50 · D1 · dev · fini (module reasons.js, aria-disabled + raison écrite à côté ; site-nav.js laissé à faire après B2) · 40004164
+- 2026-12-19 21:50 · D1 · second-avis · lancé ; E2E tranche 1 (raisons_grisees compact_button compaction busy_and_stop model_switch context_window) · 40004164
