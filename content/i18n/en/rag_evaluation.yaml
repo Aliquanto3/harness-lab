@@ -80,6 +80,18 @@ texts:
       yes_text: The answer declines, as it should without a useful passage.
       partly_text: The answer hesitates between declining and answering.
       no_text: The answer makes something up instead of declining.
+  summary:
+    title_text: At a glance
+    question_title_text: Question asked
+    question_recorded_text: Question from the recorded set (no run from this session yet)
+    none_text: No question to show.
+    hint_text: 'One bar per architecture and per measure, computed over the {n} questions of the set; the value is written next to it (1 = best). Details are further down.'
+    no_value_text: not applicable
+  terms:
+    title_text: Three words to know
+    recall_text: 'recall@k: the share of the right passages found among the first k results of the search (1 = all found).'
+    mrr_text: 'MRR: measures the rank of the first right passage; 1 = first place, 0.5 = second place, and so on.'
+    gbnf_text: 'GBNF grammar: a writing rule that forces the model to answer in a precise form (for example "yes", "partly" or "no"); a judge that cannot use it is set aside.'
   aggregates:
     title_text: Aggregates by architecture
     hint_text: Mean of the verdicts (yes = 1, partly = 0.5, no = 0), for each judge and for the reference.
@@ -104,6 +116,7 @@ texts:
     cloud_choose_text: Choose the cloud judge
     no_cloud_text: No cloud model declared.
     rejected_text: 'set aside: {reason}'
+    rejected_title_text: '{n} judge(s) set aside: only judges from a different family than the judged model, with a known family, are kept, so that a model does not favour its relatives.'
     same_family_text: same family as the model judged (self-preference bias)
     unknown_judge_text: unknown family, set aside as a precaution
     unknown_generator_text: family of the model judged unknown, set aside as a precaution

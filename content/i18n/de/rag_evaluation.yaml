@@ -80,6 +80,18 @@ texts:
       yes_text: Die Antwort verweigert, wie es ohne nützliche Passage sein soll.
       partly_text: Die Antwort schwankt zwischen Verweigern und Antworten.
       no_text: Die Antwort erfindet etwas, statt zu verweigern.
+  summary:
+    title_text: Auf einen Blick
+    question_title_text: Gestellte Frage
+    question_recorded_text: Frage aus dem aufgezeichneten Satz (noch kein Durchlauf in dieser Sitzung)
+    none_text: Keine Frage anzuzeigen.
+    hint_text: 'Ein Balken pro Architektur und Maß, berechnet über die {n} Fragen des Satzes; der Wert steht daneben (1 = am besten). Die Details folgen weiter unten.'
+    no_value_text: nicht zutreffend
+  terms:
+    title_text: Drei Begriffe
+    recall_text: 'Recall@k: der Anteil der richtigen Textstellen, der unter den ersten k Suchergebnissen gefunden wird (1 = alle gefunden).'
+    mrr_text: 'MRR: misst den Rang der ersten richtigen Textstelle; 1 = an erster Stelle, 0,5 = an zweiter Stelle usw.'
+    gbnf_text: 'GBNF-Grammatik: eine Schreibregel, die das Modell zwingt, in einer genauen Form zu antworten (zum Beispiel „ja“, „teilweise“ oder „nein“); ein Richter, der sie nicht nutzen kann, wird ausgeschlossen.'
   aggregates:
     title_text: Aggregate je Architektur
     hint_text: Mittelwert der Urteile (ja = 1, teilweise = 0,5, nein = 0) je Richter und für die Referenz.
@@ -105,6 +117,7 @@ texts:
     cloud_choose_text: Cloud-Richter wählen
     no_cloud_text: Kein Cloud-Modell deklariert.
     rejected_text: 'ausgeschlossen: {reason}'
+    rejected_title_text: '{n} Richter ausgeschlossen: Behalten werden nur Richter aus einer anderen Familie als das beurteilte Modell, deren Familie bekannt ist, damit ein Modell seine Verwandten nicht bevorzugt.'
     same_family_text: gleiche Familie wie das bewertete Modell (Selbstbevorzugung)
     unknown_judge_text: unbekannte Familie, vorsichtshalber ausgeschlossen
     unknown_generator_text: Familie des bewerteten Modells unbekannt, vorsichtshalber ausgeschlossen

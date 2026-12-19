@@ -2387,3 +2387,52 @@ body.rag-page {
 .rag-tree-otel {
   margin-top: 0.75rem;
 }
+
+/* ---------- Évaluer: the question and the bars (F2) ---------- */
+
+.rag-eval-question {
+  margin: var(--spacing-2) 0;
+  color: var(--color-ink);
+}
+
+.rag-eval-bars {
+  display: grid;
+  gap: var(--spacing-2);
+  margin: var(--spacing-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rag-eval-bar {
+  display: grid;
+  grid-template-columns: minmax(10rem, 18rem) minmax(8rem, 1fr) 5rem;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.rag-eval-bar-track {
+  height: 0.75rem;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  overflow: hidden;
+}
+
+.rag-eval-bar-fill {
+  height: 100%;
+  background: var(--color-primary);
+}
+
+.rag-eval-bar-value {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.rag-eval-terms li {
+  margin: var(--spacing-1) 0;
+  color: var(--color-ink);
+}
+
+.rag-eval-rejected {
+  margin: var(--spacing-2) 0;
+}

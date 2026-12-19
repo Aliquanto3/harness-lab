@@ -15767,6 +15767,14 @@ def s_rag_lab_evaluate(r: Run) -> None:
             and "n = 8" in page.inner_text("#rag-eval-aggs"),
             "Évaluer : les agrégats portent leur n, « trop peu pour conclure » sous n = 5",
         )
+        r.check(
+            page.locator("#rag-eval-question").inner_text().strip() != ""
+            and page.locator("#rag-eval-bars .rag-eval-bar").count() >= 2
+            and "@k" in page.inner_text("#rag-eval-terms")
+            and "MRR" in page.inner_text("#rag-eval-terms")
+            and "GBNF" in page.inner_text("#rag-eval-terms"),
+            "Évaluer : la question posée, les barres et les trois termes expliqués en tête",
+        )
         r.shot("67-atelier-rag-evaluer", full_page=True)
 
         # The four traps, replayed with no model.
