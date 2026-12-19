@@ -456,3 +456,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:04 · C4 · CI · verte (8/8) · 855e022e
 - 2026-12-20 00:04 · C4 · fusion · PR #221 MERGED ; la copie de travail harness-lab (documents de planification non commités, dont DESIGN.md) n'est plus tirée : orchestrateur sur origin/main seulement · 8f2b9c49
 - 2026-12-20 00:05 · D1b · dev · lancé (sélecteur de langue de site-nav.js au motif D1) · 8f2b9c49
+- 2026-12-20 00:06 · D4 · CI · verte (8/8) · 9bb2b27b
+- 2026-12-20 00:06 · D4 · fusion · PR #222 MERGED (bouton « Activité » : sans réponse d'Anaël, réversible par une ligne de ui.yaml et des replis HTML) · be41d6cd
