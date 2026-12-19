@@ -471,3 +471,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:09 · B6 · second-avis · lancé · cd241829
 - 2026-12-20 00:10 · B6 · second-avis · 0 high, 2 medium (guide.md:28 « Journal » ; installation.md appelle la page Modèles « diagnostic »), 2 low · cd241829
 - 2026-12-20 00:10 · B6 · review · lancé (Sonnet, story mécanique) · cd241829
+- 2026-12-20 00:13 · D1b · review · passe 1 : 2 Important corrigés (E2E sans ouverture du menu ; .d1-reason dans pages.css), 1 low corrigé ; E2E language diagnostic mcp_lab_page security_page 81/81 ; PR #224 · 84f89962
+- 2026-12-20 00:13 · D1b · review · passe 2 lancée (Sonnet) · 84f89962
