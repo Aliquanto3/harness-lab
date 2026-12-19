@@ -462,3 +462,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:06 · run · décision · SPEC.md et stories.yaml du lot ne sont pas sur main (fichiers non suivis de la copie de travail) : les prompts donnent leur chemin absolu · be41d6cd
 - 2026-12-20 00:07 · D1b · dev · fini · 67f0f82d
 - 2026-12-20 00:07 · D1b · second-avis · lancé ; E2E language ui_language diagnostic content_language raisons_grisees en file · 67f0f82d
+- 2026-12-20 00:09 · D1b · E2E · 93 réussies, 2 échecs : language (focus du sélecteur dans un menu fermé) dû à D1b ; ui_language de antérieur (C2) · 67f0f82d
+- 2026-12-20 00:09 · D1b · second-avis · 1 high (test E2E sans ouverture du menu), 1 medium (.d1-reason sans style sur mcp, security, diagnostic), 1 low · 67f0f82d
+- 2026-12-20 00:09 · D1b · review · lancé (Sonnet ; pages.css ouvert à la seule règle .d1-reason) · 67f0f82d
