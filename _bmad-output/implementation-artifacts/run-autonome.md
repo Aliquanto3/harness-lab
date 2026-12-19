@@ -321,3 +321,13 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 - 2026-12-19 19:41 · A2 · dev · lancé (V1d) · 2d63eb98
 - 2026-12-19 19:41 · B1 · dev · lancé (V1d) · 2d63eb98
 - 2026-12-19 19:41 · B5 · dev · lancé (V1d) · 2d63eb98
+- 2026-12-19 19:45 · A2 · dev · fini · f8d9780c
+- 2026-12-19 19:45 · A2 · second-avis · lancé · f8d9780c
+- 2026-12-19 19:46 · B5 · dev · fini, point 3 partiel : commandes uv sync masquées au rendu sur la page Sécurité seulement (textes dans messages.yaml et app.js, tenus par B1 et A2) · 228b6342
+- 2026-12-19 19:46 · B5 · second-avis · lancé · 228b6342
+- 2026-12-19 19:48 · B5 · second-avis · 1 medium (le masquage remplace tout le texte, perd « relancez HarnessLab » et la liste des bibliothèques), 5 low (regex partielle, textes utilisateur touchés) · 228b6342
+- 2026-12-19 19:48 · B5 · décision · orchestrateur : retirer le masquage par regex de security.js ; le point 3 (commande dans « Pour l'installateur » partout) passe dans une story courte B5b, après la fusion de B1 et A2, sur messages.yaml et app.js · 228b6342
+- 2026-12-19 19:48 · B5 · review · lancé · 228b6342
+- 2026-12-19 19:48 · A2 · second-avis · 3 medium (carte qui revient au rechargement, raison des flèches par-dessus les volets, barre du bas à 1280), 4 low · f8d9780c
+- 2026-12-19 19:48 · A2 · review · lancé · f8d9780c
+- 2026-12-19 19:51 · B5 · review · masquage retiré, « non compté » replié ; PR #214 ouverte · 7ca08a75
