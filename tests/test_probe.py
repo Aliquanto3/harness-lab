@@ -175,7 +175,7 @@ def test_incompatible_file_reason_is_french_with_the_raw_detail(tmp_path):
     assert result.ok is False
     assert result.reason == probe.incompatible_fr()
     assert "ne sait pas charger ce fichier" in result.reason
-    assert "Choisissez un autre modèle, ou servez-le avec Ollama ou llama-server." in result.reason
+    assert "Servez-le avec Ollama ou llama-server" in result.reason
     assert "Failed to load model" in (result.detail or "")
     assert "Failed" not in result.reason and result.transient is False
 
