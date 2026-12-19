@@ -196,6 +196,7 @@ common:
     without_optimization: "“Without optimization”: what the session would have cost with no prompt cache and no compression."
     not_counted_title: "What the estimate does not count"
     not_counted_text: "Calls with no declared price (“outside the ring”), local models (free, but they use electricity), taxes and discounts, and the provider's real invoice. It is an estimate, not your bill."
+  b5b_installer_summary: "For the installer"
   # Story B2 (2026-12-19): page descriptions (meta), tooltip of the “Models” link, name of the bottom bar.
   b2_ui:
     toolbar_label: "Bottom bar: scenario, gauge, window, agent evaluation, panes, model, reset"

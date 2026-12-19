@@ -4,6 +4,7 @@
 // The export button shows only when the `otel` extra is installed and `[otel] endpoint` set
 // (`GET /api/rag_lab/otel`); nothing leaves otherwise.
 
+import { installDetails } from "./install-hint.js"; // B5b
 import { $, el, fmtInt, post, registerTab, store, text } from "./rag.js";
 
 const otel = { state: null, busy: false, result: null, resultRun: null };
@@ -73,6 +74,9 @@ function renderExport() {
   else if (state && !state.ready) message = text("tree.otel_unset_text");
   else if (state) message = text(state.capture_content ? "tree.otel_content_text" : "tree.otel_ready_text", { endpoint: state.endpoint });
   note.textContent = message;
+  note.parentNode?.querySelector(".b5b-install")?.remove();
+  const install = state && !state.available ? installDetails(state.install_command) : null; // B5b
+  if (install) note.after(install);
   button.hidden = !state?.ready;
   button.disabled = otel.busy || !store.run?.ended?.steps;
   result.textContent = otel.busy ? text("tree.export_running_text") : (otel.result ?? "");

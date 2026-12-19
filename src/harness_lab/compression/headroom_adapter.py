@@ -39,7 +39,7 @@ HEADROOM_VERSION = "0.38.0"
 # `gpt-4o` read `o200k_base`, missing from the target PC's cache (2026-09-27), so tiktoken tried
 # to download it (AD-15). Lot F.
 COUNTING_MODEL = "gpt-4"
-_INSTALL = "uv sync --extra compression"
+INSTALL_COMMAND = "uv sync --extra compression"  # B5b: shown to the installer only
 # A short JSON array: the warm-up call pays the lazy imports once, at load time.
 _WARM_UP = '[{"id": 1, "etat": "ok"}, {"id": 2, "etat": "ok"}, {"id": 3, "etat": "erreur"}]'
 # Indirections, so a test can pretend Headroom is absent without patching `importlib` itself.
@@ -51,9 +51,9 @@ def missing_fr() -> str | None:
     """Why Headroom cannot be used, with the command to run: a `Message` (French as a
     text), rendered in the session's language where it is shown; `None` when the pinned
     version is installed and the tiktoken table HarnessLab ships is intact."""
-    install = Message("compression.install", command=_INSTALL)
+    command = INSTALL_COMMAND
     if _find_spec("headroom") is None:
-        return Message("compression.missing", version=HEADROOM_VERSION, install=install)
+        return Message("compression.missing", version=HEADROOM_VERSION, command=command)
     try:
         version: str = _version("headroom-ai")
     except importlib.metadata.PackageNotFoundError:
@@ -63,7 +63,7 @@ def missing_fr() -> str | None:
             "compression.wrong_version",
             version=version,
             pinned=HEADROOM_VERSION,
-            install=install,
+            command=command,
         )
     # Story 4: without the shipped table (or with an altered one), tiktoken would go to the
     # network at Headroom's import; the brick says why instead.

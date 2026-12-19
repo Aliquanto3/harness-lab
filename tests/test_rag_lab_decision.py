@@ -220,7 +220,9 @@ def test_the_local_classifier_without_its_extra_or_files_says_why(index):
     session, _ = ready(index)
     session._decision_installed = lambda: False
     local = catalog_of(session)["router"]["local"]
-    assert local["available"] is False and "--extra decision" in local["reason_text"]
+    assert local["available"] is False and "uv sync" not in local["reason_text"]
+    assert "formateur" in local["reason_text"]  # B5b: the command is apart
+    assert local["install_command"] == "uv sync --extra decision"
     session._decision_installed = lambda: True
     (config.models_dir() / "decision/fake/model.onnx").unlink()
     local = catalog_of(session)["grounding_check"]["local"]

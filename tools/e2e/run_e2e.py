@@ -8213,12 +8213,19 @@ def s_compression(r: Run) -> None:
     )
     brick = r.bricks()["compression"]
     reason = brick.get("reason_text") or ""
-    if not brick["available"] and "uv sync --extra compression" in reason:
+    if not brick["available"] and brick.get("install_command") == "uv sync --extra compression":
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
         text = r.card("Compression").inner_text()
+        install = r.card("Compression").locator("details.b5b-install")  # B5b
         r.check(
-            "uv sync --extra compression" in text,
-            "headroom-ai absent : la carte donne la commande d'installation, scénario sauté",
+            "formateur" in text
+            and "uv sync" not in text
+            and install.count() == 1
+            and install.get_attribute("open") is None
+            and (install.text_content() or "").endswith("uv sync --extra compression")
+            and "Pour l'installateur" in (install.locator("summary").text_content() or ""),
+            "headroom-ai absent : la carte dit une phrase simple, la commande dans le détail "
+            "« Pour l'installateur » replié, scénario sauté",
             reason[:160],
         )
         seq = r.ev.mark()
@@ -12378,10 +12385,11 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
         r.check(
             bool(calls)
             and all("energy_wh_min" not in c for c in calls)
-            and all("uv sync --extra greenops" in n for n in notes)
+            and all("formateur" in n and "uv sync" not in n for n in notes)
             and text == "Empreinte estimée : indisponible"
-            and "uv sync --extra greenops" in title,
-            "GreenOps sans l'extra : empreinte locale « indisponible », la commande en infobulle",
+            and "formateur" in title
+            and "uv sync" not in title,
+            "GreenOps sans l'extra : empreinte locale « indisponible », phrase simple en infobulle",
             f"{text} · {title[:160]}",
         )
 
@@ -15587,7 +15595,7 @@ def _rag_lab_decision(r: Run) -> None:
     if local.is_disabled():
         text = _seq_row(r, "grounding_check").inner_text()
         r.check(
-            "--extra decision" in text or "Télécharger" in text or "absents" in text,
+            "formateur" in text or "Télécharger" in text or "absents" in text,
             "le classifieur local indisponible dit pourquoi (extra ou fichiers)",
             text,
         )
@@ -15597,7 +15605,7 @@ def _context_compression_ready(r: Run) -> bool:
     """The Compression card activated when Headroom is installed (loaded before the workshop's
     page reads its catalog); `False`: the extra is absent, the card cannot serve."""
     brick = r.bricks()["compression"]
-    if not brick["available"] and "uv sync --extra compression" in (brick.get("reason_text") or ""):
+    if not brick["available"] and brick.get("install_command") == "uv sync --extra compression":
         return False
     seq = r.ev.mark()
     r.set_brick("Compression", True)
@@ -15714,7 +15722,7 @@ def _rag_lab_context(r: Run, headroom: bool) -> None:
     note = _seq_row(r, "context").locator(".rag-chain-note")
     if not headroom:
         r.check(
-            note.count() == 1 and "uv sync --extra compression" in note.inner_text(),
+            note.count() == 1 and "formateur" in note.inner_text(),
             "sans l'extra : la raison près de l'option",
             note.inner_text() if note.count() else "",
         )
@@ -15726,10 +15734,10 @@ def _rag_lab_context(r: Run, headroom: bool) -> None:
     if not headroom:
         r.check(
             ended["payload"]["status"] == "ok"
-            and "uv sync --extra compression" in (context.get("warning_text") or "")
+            and "formateur" in (context.get("warning_text") or "")
             and all(i["tokens_after"] == i["tokens"] for i in context["items"])
             and [i["placed"] for i in context["items"]] == [1, 3, 2]
-            and "uv sync --extra compression" in focus["text"],
+            and "formateur" in focus["text"],
             "sans l'extra : contexte construit comme avec l'ordre, la raison dite dans l'étape",
             str(context.get("warning_text")),
         )
@@ -17847,9 +17855,15 @@ def _rag_lab_alt(r: Run) -> None:
             and any(t.startswith("LanceDB") for t in disabled)
             and hidden
             and len(reasons) == 2
-            and all("uv sync --extra compression --extra rag-alt" in t for t in reasons),
-            "sans l'extra : FAISS et LanceDB désactivés ; la ligne sélectionnée donne la raison "
-            "et la commande",
+            and all("formateur" in t and "uv sync" not in t for t in reasons)
+            and _seq_row(r, "vector_store").locator("details.b5b-install").count() == 2
+            and "uv sync --extra compression --extra rag-alt"
+            in (
+                _seq_row(r, "vector_store").locator("details.b5b-install").first.text_content()
+                or ""
+            ),
+            "sans l'extra : FAISS et LanceDB désactivés ; la ligne sélectionnée donne la phrase "
+            "simple, la commande dans le détail « Pour l'installateur »",
             str(reasons)[:300],
         )
         page.locator("#rag-reset-chain").click()

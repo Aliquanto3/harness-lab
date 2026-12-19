@@ -206,6 +206,8 @@ common:
     without_optimization: "« Sans optimisation » : ce que la séance aurait coûté sans le cache de prompt ni la compression."
     not_counted_title: "Ce que l'estimation ne compte pas"
     not_counted_text: "Les appels sans prix déclaré (« hors anneau »), les modèles locaux (gratuits, mais ils consomment de l'électricité), les taxes et remises, et la facture réelle du fournisseur. C'est une estimation, pas votre facture."
+  # Story B5b : la commande d'installation, repliée, hors de la phrase de l'apprenant.
+  b5b_installer_summary: "Pour l'installateur"
   # Story B2 (2026-12-19) : descriptions des pages (meta), infobulle du lien « Modèles », nom de la barre du bas.
   b2_ui:
     toolbar_label: "Barre du bas : scénario, jauge, fenêtre, évaluation de l'agent, volets, modèle, réinitialisation"

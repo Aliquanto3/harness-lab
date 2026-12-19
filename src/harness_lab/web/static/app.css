@@ -4791,3 +4791,19 @@ body > .site-nav {
   margin-left: auto;
   border-style: dashed;
 }
+
+/* B5b: the install command, folded under the learner's sentence ("Pour l'installateur"). */
+.b5b-install {
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+}
+
+.b5b-install > summary {
+  cursor: pointer;
+}
+
+.b5b-install code {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

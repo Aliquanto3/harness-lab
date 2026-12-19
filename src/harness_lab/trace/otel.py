@@ -55,6 +55,7 @@ AGENT = "harness-lab"
 TRACES_PATH = "/v1/traces"
 # The stages that search the corpus: GenAI `retrieval` spans.
 RETRIEVAL_KINDS = frozenset({"vector_search", "lexical_search"})
+INSTALL_COMMAND = "uv sync --extra otel"  # B5b: shown to the installer only
 _MODULES = ("opentelemetry.sdk.trace", "opentelemetry.exporter.otlp.proto.common")
 
 
@@ -72,7 +73,7 @@ def missing() -> Message | None:
         except ModuleNotFoundError:
             found = False
         if not found:
-            return Message("rag_lab.otel.missing")
+            return Message("rag_lab.otel.missing", command=INSTALL_COMMAND)
     return None
 
 

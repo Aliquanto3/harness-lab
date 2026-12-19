@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 ECOLOGITS = "ecologits"
 CODECARBON = "codecarbon"
-INSTALL_FR = "uv sync --extra greenops"
+INSTALL_COMMAND = "uv sync --extra greenops"
 COUNTRY = "FRA"  # the local mix is `[greenops] local_gco2e_per_kwh`; this only names it
 
 # EcoLogits' warnings, their texts in `messages.yaml` (`greenops.warnings`, its codes with
@@ -238,7 +238,7 @@ def _load_codecarbon() -> Any:
 
 def missing_fr() -> str:
     """Why there is no local footprint: a `Message`, rendered where it is shown."""
-    return Message("greenops.local.missing", install=INSTALL_FR)
+    return Message("greenops.local.missing", command=INSTALL_COMMAND)
 
 
 @dataclass
@@ -321,7 +321,7 @@ class LocalMeter:
                     "greenops.local.not_loaded",
                     kind=type(exc).__name__,
                     cause=exc,
-                    install=INSTALL_FR,
+                    command=INSTALL_COMMAND,
                 )
                 return None, self._broken
             logging.getLogger("codecarbon").setLevel(logging.ERROR)

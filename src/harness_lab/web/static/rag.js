@@ -23,6 +23,7 @@
 import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
+import { installDetails } from "./install-hint.js"; // B5b
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 
@@ -325,6 +326,8 @@ function stageControls(stage, index) {
   for (const other of info?.options ?? []) {
     if (!other.available && other.reason_text) {
       box.append(el("p", "rag-chain-unavailable", labelled(other.label_text, other.reason_text)));
+      const install = installDetails(other.install_command); // B5b: the command, folded
+      if (install) box.append(install);
     }
   }
   const downloads = el("div", "rag-chain-downloads");

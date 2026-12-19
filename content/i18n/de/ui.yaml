@@ -196,6 +196,7 @@ common:
     without_optimization: "„Ohne Optimierung“: was die Sitzung ohne Prompt-Cache und ohne Komprimierung gekostet hätte."
     not_counted_title: "Was die Schätzung nicht zählt"
     not_counted_text: "Aufrufe ohne angegebenen Preis („außerhalb des Rings“), lokale Modelle (kostenlos, verbrauchen aber Strom), Steuern und Rabatte sowie die echte Rechnung des Anbieters. Es ist eine Schätzung, nicht Ihre Rechnung."
+  b5b_installer_summary: "Für den Installateur"
   # Story B2 (2026-12-19): Seitenbeschreibungen (meta), Tooltip des Links „Modelle“, Name der unteren Leiste.
   b2_ui:
     toolbar_label: "Untere Leiste: Szenario, Füllstandsanzeige, Fenster, Agentenbewertung, Bereiche, Modell, Zurücksetzen"

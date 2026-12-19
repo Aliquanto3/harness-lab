@@ -705,7 +705,7 @@ tree:
   tokens_text: "{input} → {output} Tokens"
   tokens_count_text: "{count} Tokens"
   length_text: "Ausgabereserve erreicht"
-  otel_missing_text: "OTLP-Export: Installieren Sie das Extra otel (uv sync --extra otel) und stellen Sie die URL Ihres Langfuse oder Phoenix ein. Sonst verlässt nichts den Rechner."
+  otel_missing_text: "OTLP-Export: Das Extra otel ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer und stellen Sie die URL Ihres Langfuse oder Phoenix ein. Sonst verlässt nichts den Rechner."
   otel_unset_text: "OTLP-Export: Stellen Sie [otel] endpoint ein, die URL Ihres Langfuse oder Phoenix, und starten Sie HarnessLab neu. Sonst verlässt nichts den Rechner."
   otel_ready_text: "OTLP-Export an {endpoint}, nach den GenAI-Konventionen von OpenTelemetry. Ohne die Texte: keine Frage, keine Passage, keine Antwort."
   otel_content_text: "OTLP-Export an {endpoint}, nach den GenAI-Konventionen von OpenTelemetry. Die Texte gehen mit: Frage, Prompts mit den Passagen des Korpus, und Antworten (capture_content)."

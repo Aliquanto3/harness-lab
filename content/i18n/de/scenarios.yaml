@@ -361,8 +361,8 @@ scenarios:
       durch; das ist die Grenze des Tools. Um das zu zeigen, bitten Sie das Modell, guide_harnais.md zu lesen, und klappen Sie den Schritt auf: Der Leitfaden geht unverändert durch.
       Stellen Sie schließlich den zweiten Prompt: Was Headroom abgeschnitten hat, ist für
       das Modell verloren. Die Kompression verkleinert, was hineingeht, Caveman, was
-      herauskommt. Meldet die Karte, dass Headroom nicht installiert ist, führen Sie
-      `uv sync --extra compression` aus und starten Sie HarnessLab neu.
+      herauskommt. Meldet die Karte, dass Headroom nicht installiert ist, fragen Sie
+      Ihren Trainer: Die Installation erfolgt außerhalb der Anwendung.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true

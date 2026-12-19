@@ -133,6 +133,7 @@ from harness_lab.messages import (
     Lazy,
     Message,
     in_language,
+    install_command,
     join,
     load_messages,
     msg,
@@ -1731,6 +1732,7 @@ class AppSession:
                     "wanted": brick.id in wanted,
                     "available": available,
                     "reason_text": reason_text,
+                    "install_command": install_command(reason_text),  # B5b: not in the sentence
                     "pending": brick.id in pending,
                     "options": (
                         self._tool_options()
@@ -3721,6 +3723,7 @@ class AppSession:
                         "modes": [],
                         "examples": [],
                         "install_text": self._guardrails_missing,
+                        "install_command": install_command(self._guardrails_missing),
                     }
                 )
                 continue
@@ -4157,7 +4160,10 @@ class AppSession:
                     Message("session.compression.unavailable_effect"),
                 )
             return None, Message(
-                "session.compression.load_failed_reason", kind=type(exc).__name__, cause=exc
+                "session.compression.load_failed_reason",
+                kind=type(exc).__name__,
+                cause=exc,
+                command=headroom_adapter.INSTALL_COMMAND,
             )
         self._compressor_imported = True
         self._load_registry.grant(compressor.label_text, cost, COMPRESSOR)
@@ -12192,7 +12198,9 @@ class AppSession:
             state.label_text = model.label_text
             if not self._decision_installed():
                 state.available = False
-                state.reason_text = Message("session.rag_lab.decision_extra")
+                state.reason_text = Message(
+                    "session.rag_lab.decision_extra", command=rag_lab.DECISION_INSTALL_COMMAND
+                )
             absent = self._rag_lab_decision_absent(model)
             if absent is not None and state.available:
                 state.available, state.reason_text = False, absent
@@ -12249,7 +12257,9 @@ class AppSession:
         if model is None:
             raise rag_lab.StageSkipped(why)
         if not self._decision_installed():
-            raise rag_lab.StageSkipped(Message("session.rag_lab.decision_extra"))
+            raise rag_lab.StageSkipped(
+                Message("session.rag_lab.decision_extra", command=rag_lab.DECISION_INSTALL_COMMAND)
+            )
         dest = config.models_dir()
 
         def open_model() -> Any:
@@ -12407,6 +12417,7 @@ class AppSession:
             "capture_content": self.cfg.otel_capture_content,
             "ready": reason is None,
             "reason_text": reason,
+            "install_command": install_command(missing),  # B5b
         }
 
     def export_rag_lab_otel(self, run_id: str) -> dict[str, Any]:
@@ -13087,7 +13098,7 @@ class AppSession:
                 label=label,
                 kind=type(exc).__name__,
                 cause=exc,
-                install=rag_lab.INSTALL_FR,
+                command=rag_lab.INSTALL_COMMAND,
             )
             self._rag_lab_import_errors[option] = reason
             raise rag_lab.StageFailed(reason) from exc
