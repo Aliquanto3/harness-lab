@@ -159,7 +159,13 @@ from harness_lab.models.capabilities import (
     tool_call_tags,
 )
 from harness_lab.models.cloud_api import create_cloud_engine
-from harness_lab.models.cloud_base import emit_spend, reset_conversation_spend, session_cap_error
+from harness_lab.models.cloud_base import (
+    emit_spend,
+    reset_conversation_spend,
+    restore_conversation_spend,
+    session_cap_error,
+    snapshot_conversation_spend,
+)
 from harness_lab.models.embedding import Embedder
 from harness_lab.models.engine import (
     DEFAULT_SAMPLING,
@@ -233,7 +239,7 @@ from harness_lab.rag.corpus import (
 )
 from harness_lab.rag.retriever import Excerpt, SqliteVecRetriever
 from harness_lab.scenarios import EMPTY_PROGRAM, ScenariosContent, load_scenarios
-from harness_lab.session import compaction, llm_lab
+from harness_lab.session import compaction, llm_lab, undo
 from harness_lab.session.effects import (
     AuditAppend,
     Effect,
@@ -336,6 +342,14 @@ class ValueRefused(KeyedError, ValueError):
     """Languages (5/5): a refusal raised as a `ValueError`, its text keyed."""
 
     shown_name = "ValueError"  # the name a trace gives it, as before the keys
+
+
+class UndoRefused(Exception):
+    """D2: « Annuler » has nothing to put back; `reason` is `none`, `expired` or `changed`."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 class RuntimeRefused(KeyedError, RuntimeError):
@@ -1083,6 +1097,9 @@ class AppSession:
         self._rag_lab_catalog_for: tuple[Any, ...] | None = None
         # V1.2 story 5: the questions the workshop ran, which `follow_up` reads as history.
         self._rag_lab_asked: list[str] = []
+        # D2: the one snapshot before an erasure that « Annuler » can undo (`session/undo.py`).
+        self._undo: undo.UndoSnapshot | None = None
+        self._undo_clock: Callable[[], float] = time.monotonic  # the window's clock (tests)
         # V1.2 story 10 (CAG): the workshop's one prefix state, and the one an update rebuilt,
         # which becomes the entry once the update ends `ok`; both read and written under
         # `_lock`, deleted at each change of model, window or language, « vider le cache » and
@@ -6407,15 +6424,19 @@ class AppSession:
     def save_system_prompt(self, text: str | None) -> dict[str, Any]:
         """Class (a): `None` (or a blank text) restores the default. Returns the saved state."""
         text = (text or "").strip() or None
+        snap = self._undo_capture("default_prompt") if text is None else None
         with self._lock:
             self._custom_prompt = text
         self._emit_bricks()
         self._refresh_preview()
         saved = text if text is not None else self._default_prompt
-        return {"text": saved, "is_default": saved == self._default_prompt}
+        undoable = snap is not None and self._undo_arm(snap)  # D2: « Rétablir le prompt »
+        return {"text": saved, "is_default": saved == self._default_prompt, "undo": undoable}
 
-    def clear_conversation(self) -> None:
-        """Class (b): empties the active branch; bricks and system prompt are untouched."""
+    def clear_conversation(self) -> bool:
+        """Class (b): empties the active branch; bricks and system prompt are untouched.
+        Returns whether « Annuler » can put it back (D2)."""
+        snap = self._undo_capture("clear_conversation")
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
@@ -6431,6 +6452,79 @@ class AppSession:
         self._emit_spend_reset(spend_reset)
         self._emit_architecture()
         self._refresh_preview()
+        return self._undo_arm(snap)
+
+    # ---------- D2: « Annuler » after an erasure ----------
+
+    def _undo_capture(self, kind: str) -> undo.UndoSnapshot:
+        """Before an erasure: the state the erasure may change, and the conversation's spend."""
+        with self._lock:
+            state = undo.capture(self)
+        return undo.UndoSnapshot(kind, 0.0, state, snapshot_conversation_spend())
+
+    def _undo_arm(self, snap: undo.UndoSnapshot) -> bool:
+        """After the erasure: keep `snap` (one at a time) when the erasure changed something,
+        with the state as it stands now, which an undo must still find."""
+        with self._lock:
+            snap.after = undo.capture(self)
+            if snap.after == snap.before:  # nothing was erased: no banner, the former one stays
+                return False
+            snap.taken_at = self._undo_clock()
+            self._undo = snap
+        return True
+
+    def _mcp_wanted(self) -> set[str]:
+        """Under `_lock`: the MCP servers connected while the brick is wanted (AD-15)."""
+        return set(self._mcp_enabled) if "mcp" in self._wanted else set()
+
+    def undo_erase(self) -> str:
+        """« Annuler »: puts the session back as before the last erasure, the conversation, the
+        bricks, the system prompt and the memory (the model's own cache is not touched). Raises
+        `UndoRefused` when there is nothing to undo, when the window (10 s) is over or when
+        another action changed the state since, `SendRefused` outside `idle`. Returns the kind
+        of erasure undone."""
+        self._abandon_prefill()
+        with self._memory_lock:
+            with self._lock:
+                snap = self._undo
+                if snap is None or snap.after is None:
+                    raise UndoRefused("none")
+                if self.state != "idle":
+                    raise SendRefused(self._refusal_reason())
+                if self._undo_clock() - snap.taken_at > undo.WINDOW_S + undo.GRACE_S:
+                    self._undo = None
+                    raise UndoRefused("expired")
+                if undo.capture(self) != snap.after:
+                    self._undo = None
+                    raise UndoRefused("changed")
+                self._undo = None
+                before = self._mcp_wanted()
+                memory_before = list(self._memory)
+                for name, value in undo.copy_state(snap.before).items():
+                    held = getattr(self, name)
+                    if isinstance(held, list) and isinstance(value, list):
+                        held[:] = value
+                    elif isinstance(held, (set, dict)) and isinstance(value, type(held)):
+                        held.clear()
+                        held.update(value)
+                    else:
+                        setattr(self, name, value)
+                after = self._mcp_wanted()
+                memory_back = self._memory != memory_before
+                restore_conversation_spend(snap.spend)
+            if memory_back:
+                try:
+                    memory_file.write_memory(config.memory_path(), self._memory)
+                except OSError as exc:  # the session has it, the file keeps the erased one
+                    self._error(
+                        Message("memory.error.not_written"), exc, Message("memory.error.unchanged")
+                    )
+            self._journal().emit("clear_undone", {"kind": snap.kind})
+            self._emit_spend_reset(True)
+            if memory_back:
+                self._emit_memory()
+        self._reconfigured(before, after)
+        return snap.kind
 
     def _emit_spend_reset(self, touched: bool) -> None:
         """V1.3 CAP-3: the bilan's « Cette conversation » restarts with the conversation (reset
@@ -7156,12 +7250,15 @@ class AppSession:
 
         self._reconfigure(scenario_id, apply, restore_memory=scenario.restore_memory)
 
-    def reset(self) -> None:
+    def reset(self) -> bool:
         """Class (b): back to the launch state: bare LLM, no turn, no scenario. Lot 4 of
-        2026-10-04 (AD-27): the MCP workshop's connection closed too, its series forgotten."""
+        2026-10-04 (AD-27): the MCP workshop's connection closed too, its series forgotten.
+        Returns whether « Annuler » can put it back (D2)."""
         # V1.2 story 5: the workshop's questions, read by `follow_up`, are forgotten too.
+        snap = self._undo_capture("reset")
         self._reconfigure(None, self._rag_lab_asked.clear)
         self._mcp_lab_reset()
+        return self._undo_arm(snap)
 
     def _reconfigure(
         self, scenario_id: str | None, apply: Callable[[], None], *, restore_memory: bool = False

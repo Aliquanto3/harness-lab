@@ -1952,6 +1952,9 @@ cloud:
 
 # `web/app.py`: the HTTP `detail` of a refused intention.
 web:
+  d2_undo_none: "Nothing to undo."
+  d2_undo_expired: "Too late: undo is only possible for 10 seconds."
+  d2_undo_changed: "Cannot undo: another action has changed the state since."
   body: body
   invalid_intention: "Invalid intention: check {fields}."
   busy: HarnessLab is busy.

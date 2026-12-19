@@ -1980,6 +1980,9 @@ cloud:
 
 # `web/app.py`: the HTTP `detail` of a refused intention.
 web:
+  d2_undo_none: "Rien à annuler."
+  d2_undo_expired: "Trop tard : l'annulation n'est possible que pendant 10 secondes."
+  d2_undo_changed: "Annulation impossible : une autre action a changé l'état depuis."
   body: corps
   invalid_intention: "Intention invalide : vérifiez {fields}."
   busy: HarnessLab est occupé.

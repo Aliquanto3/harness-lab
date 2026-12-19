@@ -778,6 +778,13 @@ class ConversationClearedPayload(BaseModel):
     pass
 
 
+class ClearUndonePayload(BaseModel):
+    """D2: « Annuler » put the session back as before an erasure (`kind`: `clear_conversation`,
+    `reset` or `default_prompt`)."""
+
+    kind: str
+
+
 # ---------- story 5: native tools, bounded turn loop (AD-4, AD-10, AD-14) ----------
 
 
@@ -2307,6 +2314,7 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "special_token_neutralized": SpecialTokenNeutralizedPayload,
     "bricks_changed": BricksChangedPayload,
     "conversation_cleared": ConversationClearedPayload,
+    "clear_undone": ClearUndonePayload,
     "compaction_state": CompactionStatePayload,
     "history_compacted": HistoryCompactedPayload,
     "tool_started": ToolStartedPayload,

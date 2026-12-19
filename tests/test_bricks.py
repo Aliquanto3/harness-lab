@@ -121,7 +121,7 @@ def test_saved_system_prompt_reaches_next_turn_and_preview():
     saved = session.save_system_prompt("Réponds en alexandrins.")
     session.join()
 
-    assert saved == {"text": "Réponds en alexandrins.", "is_default": False}
+    assert saved == {"text": "Réponds en alexandrins.", "is_default": False, "undo": False}
     assert _texts(_latest("context_preview", mark), "system_prompt") == ["Réponds en alexandrins."]
     ctx = _run(session, "Bonjour")["context_rendered"][0]
     assert _texts(ctx, "system_prompt") == ["Réponds en alexandrins."]
@@ -329,7 +329,7 @@ def test_http_intentions_and_state():
     session.join()
 
     assert ok.status_code == 200 and unknown.status_code == 404
-    assert saved.json() == {"text": "Sois bref.", "is_default": False}
+    assert saved.json() == {"text": "Sois bref.", "is_default": False, "undo": False}
     assert cleared.status_code == 200
     state = client.get("/api/state").json()["bricks_changed"]
     assert state["system_prompt"] == {"text": "Sois bref.", "is_default": False}

@@ -219,6 +219,13 @@ common:
       diagnostic: "Modèles de HarnessLab : modèles installés, capacités, téléchargement et diagnostic de la machine."
 
 main:
+  d2_undo:
+    clear_conversation: "Conversation vidée."
+    reset: "Harnais réinitialisé."
+    default_prompt: "Prompt système par défaut rétabli."
+    hint: "Annulation possible pendant {seconds} s."
+    done: "Annulé : l'état d'avant est rétabli."
+    button: "Annuler"
   # Lot 1 of 2026-10-04 (D2): the full title, in <title> and the visually hidden h1.
   page_title: "HarnessLab — Atelier Harnais"
   title: "Atelier Harnais"
@@ -1078,6 +1085,7 @@ main:
       special_token_neutralized: "Token spécial neutralisé"
       bricks_changed: "Briques modifiées"
       conversation_cleared: "Conversation vidée"
+      clear_undone: "Annulation de l'effacement"
       compaction_state: "Stratégies de compaction"
       history_compacted: "Historique compacté"
       scenario_changed: "Scénario"

@@ -209,6 +209,13 @@ common:
       diagnostic: "Modelle in HarnessLab: installierte Modelle, Fähigkeiten, Download und Diagnose des Rechners."
 
 main:
+  d2_undo:
+    clear_conversation: "Unterhaltung geleert."
+    reset: "Harness zurückgesetzt."
+    default_prompt: "Standard-Systemprompt wiederhergestellt."
+    hint: "Rückgängig möglich für {seconds} s."
+    done: "Rückgängig gemacht: der vorherige Zustand ist wieder da."
+    button: "Rückgängig"
   page_title: "HarnessLab — Harness-Werkstatt"
   title: "Harness-Werkstatt"
   pane_titles:
@@ -1066,6 +1073,7 @@ main:
       special_token_neutralized: "Spezial-Token neutralisiert"
       bricks_changed: "Bausteine geändert"
       conversation_cleared: "Unterhaltung geleert"
+      clear_undone: "Löschung rückgängig gemacht"
       compaction_state: "Komprimierungsstrategien"
       history_compacted: "Verlauf komprimiert"
       scenario_changed: "Szenario"

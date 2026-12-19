@@ -56,6 +56,7 @@ from harness_lab.session.app_session import (
     AppSession,
     DistributionMissing,
     SendRefused,
+    UndoRefused,
 )
 from harness_lab.session.diagnostic import DiagnosticSession, Refused, UnknownProvider
 from harness_lab.trace import otel as trace_otel
@@ -1737,18 +1738,19 @@ def create_app(
     @app.post("/api/intentions/system_prompt")
     def system_prompt(intention: SystemPromptIntention) -> dict[str, object]:
         """Class (a): the saved prompt applies from the next turn (AD-3)."""
-        return shown(app_session.save_system_prompt(intention.text))
+        return shown(app_session.save_system_prompt(intention.text))  # D2: `undo` says if undoable
 
     @app.post("/api/intentions/clear_conversation")
     def clear_conversation() -> dict[str, bool]:
-        """Class (b): refused outside `idle`, with the French reason (AD-3)."""
+        """Class (b): refused outside `idle`, with the French reason (AD-3). `undo`: the
+        page may offer « Annuler » (D2)."""
         try:
-            app_session.clear_conversation()
+            undo = app_session.clear_conversation()
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
-        return {"cleared": True}
+        return {"cleared": True, "undo": undo}
 
     @app.post("/api/intentions/compact")
     def compact(intention: CompactIntention) -> dict[str, bool]:
@@ -1868,14 +1870,32 @@ def create_app(
 
     @app.post("/api/intentions/reset")
     def reset() -> dict[str, bool]:
-        """Class (b): back to the launch state, the bare LLM (FR-39)."""
+        """Class (b): back to the launch state, the bare LLM (FR-39). `undo`: the page may
+        offer « Annuler » (D2)."""
         try:
-            app_session.reset()
+            undo = app_session.reset()
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
-        return {"reset": True}
+        return {"reset": True, "undo": undo}
+
+    @app.post("/api/intentions/undo")
+    def undo_erase() -> dict[str, str]:
+        """D2, class (b): puts back the state before the last « Vider la conversation »,
+        « Réinitialiser » or « Rétablir le prompt par défaut », within 10 s (plus 1 s of
+        margin) and while no other action changed it; 409 with the reason otherwise."""
+        try:
+            kind = app_session.undo_erase()
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        except UndoRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=msg(f"web.d2_undo_{refused.reason}", app_session.language)
+            ) from None
+        return {"undone": kind}
 
     @app.get("/api/diagnostic/stream")
     async def diagnostic_stream(request: Request) -> StreamingResponse:

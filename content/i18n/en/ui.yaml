@@ -209,6 +209,13 @@ common:
       diagnostic: "HarnessLab models: installed models, capabilities, download and the machine's diagnostic."
 
 main:
+  d2_undo:
+    clear_conversation: "Conversation cleared."
+    reset: "Harness reset."
+    default_prompt: "Default system prompt restored."
+    hint: "You can undo this for {seconds} s."
+    done: "Undone: the previous state is back."
+    button: "Undo"
   page_title: "HarnessLab — Harness workshop"
   title: "Harness workshop"
   pane_titles:
@@ -1066,6 +1073,7 @@ main:
       special_token_neutralized: "Special token neutralised"
       bricks_changed: "Bricks changed"
       conversation_cleared: "Conversation cleared"
+      clear_undone: "Erasure undone"
       compaction_state: "Compaction strategies"
       history_compacted: "History compacted"
       scenario_changed: "Scenario"

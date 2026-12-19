@@ -1,0 +1,33 @@
+# Story D2 : Effacements annulables et choix sûrs par défaut
+
+Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml` (D2), constats H-13, H-14, Mo-04. Statut : review.
+
+## Attendu
+
+- « Vider la conversation », « Réinitialiser » et « Rétablir le prompt par défaut » restent immédiats, en un clic, sans fenêtre de confirmation (FR-39). Un bandeau « Annuler » (`#d2-undo`, région `role="status"` `aria-live="polite"`, bouton focalisable) s'affiche 10 s dans la page ; il disparaît à 10 s ou à la prochaine intention envoyée au serveur (`postIntention`).
+- L'annulation rétablit l'état de la séance, pas seulement l'affichage.
+- Carte de validation humaine : « Refuser » est le bouton principal et reçoit le focus à l'apparition de la carte en attente ; « Autoriser et ne plus demander » vient en dernier (ordre de tabulation) et est écarté (pointillé, à droite).
+- Avertissement cloud (`cloud-warning-confirm` dans `app.js`) : focus initial sur « Annuler ».
+
+## Contrat d'annulation
+
+- État : `AppSession._undo` (un instantané à la fois, `session/undo.py`), jamais global. Horloge de la fenêtre : `AppSession._undo_clock` (`time.monotonic`, remplaçable en test).
+- Avant l'effacement, la séance copie les attributs listés dans `undo.ATTRS` (historique, documents et skills chargés, dernier tour, mémoire courte et son instantané, cause du cache, débordement, briques voulues, prompt perso, sous-options d'outils, MCP, RAG, skills, hooks, scénario actif, ateliers RAG et MCP, mémoire globale) et la colonne « Cette conversation » des dépenses cloud ; après l'effacement elle garde l'état obtenu (`after`).
+- Réponses des routes d'effacement : `clear_conversation` → `{cleared, undo}`, `reset` → `{reset, undo}`, `system_prompt` → champ `undo` (vrai seulement après « Rétablir le prompt par défaut » qui change quelque chose).
+- `POST /api/intentions/undo` : 200 `{undone: <kind>}` (`clear_conversation`, `reset`, `default_prompt`). 409 avec raison en français : `Rien à annuler.` (pas d'instantané ou déjà utilisé) ; `Trop tard : l'annulation n'est possible que pendant 10 secondes.` (fenêtre de 10 s + 1 s de marge serveur dépassée) ; `Annulation impossible : une autre action a changé l'état depuis.` (l'état n'est plus celui d'après l'effacement : nouveau tour, brique changée…) ; refus habituel hors `idle`. Dans les cas expiré et changé l'instantané est jeté.
+- Effets : l'événement `clear_undone {kind}` est émis ; la page rétablit alors ses compteurs d'affichage (`chatFrom`, `clearedSeq`, `resetSeq`) pris avant l'effacement ; la mémoire globale est réécrite sur disque si elle avait changé ; connexions MCP, RAG, compression, aperçu et schéma suivent par `_reconfigured`. Le cache du modèle n'est pas touché (le prochain tour le recalcule).
+- Limite connue : après « Réinitialiser » puis « Annuler », le journal d'événements affiché garde sa coupure et la carte d'accueil reste rouverte (affichage seulement).
+
+## Textes
+
+Préfixe `d2_` : `main.d2_undo.*` (`ui.yaml`), `web.d2_undo_*` (`messages.yaml`), `main.log.…clear_undone`, avec surcouches `en` et `de`. Aucune ligne existante modifiée. Le bandeau est créé par `app.js` (pas de changement d'`index.html`) ; style dans `app.css`.
+
+## Tests
+
+- `tests/test_undo.py` : deux tours rétablis après « Vider » (et contexte du tour suivant), briques et conversation après « Réinitialiser », prompt par défaut, refus expiré (borne 10 s acceptée, 11,1 s refusée), refus « changé », un seul instantané, routes (409 français, 200), état propre à chaque séance. `tests/test_bricks.py` réaligné (champ `undo` de la réponse du prompt).
+- E2E `effacement_annulable` (non lancé ici) : Vider puis Annuler au clavier ; Réinitialiser puis Annuler ; bandeau parti à 10 s et route 409 ; focus sur « Refuser » et « Autoriser et ne plus demander » en dernier ; focus sur « Annuler » de l'avertissement cloud. Les E2E existants lisent les boutons par leur nom : aucun réalignement nécessaire.
+
+## Reports
+
+- Effacer une conversation déjà vide offre quand même l'annulation (la cause de cache change).
+- Restauration de l'affichage du journal d'événements après « Réinitialiser » annulé.
