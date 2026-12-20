@@ -279,3 +279,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:43 · P6 · dev · lancé (Opus) · 5c6a7eac
 - 2026-12-21 00:44 · J2 · second-avis · 1 medium (Prompt Guard se télécharge au premier tour si le jeton est enregistré), 6 low (id dupliqué entre types, config relue du disque, constantes restantes, 127.0.0.1 accepté) · f620416c
 - 2026-12-21 00:44 · J2 · review · lancé (Opus) · f620416c
+- 2026-12-21 00:45 · J4 · dev · fiche courte écrite, arrêt avant le code · 8a1080ec
+- 2026-12-21 00:45 · J4 · second-avis · relecture de la fiche lancée (Haiku) · 8a1080ec
