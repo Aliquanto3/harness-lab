@@ -3060,8 +3060,24 @@ def s_disciplines(r: Run) -> None:
         r.check(
             not over, f"{width} × {height} : la barre de l'atelier tient dans sa largeur", str(over)
         )
+        # Story C2 (a314960b), decision of Anaël of 2026-12-20: from 1280 to 1440 px wide
+        # (1700 in projection) the legend gives way so the bar fits on one line; the meaning
+        # of each segment stays available on hover (its `title`). Whole again from 1600 px.
         cut = _fully_visible(r, "#gauge-legend")
-        r.check(not cut, f"{width} × {height} : #gauge-legend entièrement visible", cut)
+        r.check(
+            cut == "vide",
+            f"{width} × {height} : #gauge-legend cédée (C2, décision du 2026-12-20)",
+            cut or "légende encore visible",
+        )
+        untitled = page.eval_on_selector_all(
+            ".gauge-seg",
+            "ss => ss.filter(s => !(s.title || '').trim()).length",
+        )
+        r.check(
+            page.locator(".gauge-seg").count() > 0 and untitled == 0,
+            f"{width} × {height} : chaque segment de la jauge garde son sens en infobulle",
+            f"{untitled} segment(s) sans title",
+        )
         cut = _fully_visible(r, "#gauge-figures")
         if width == 1280:  # lot K (A1): with three chips the figures give way, whole in their
             # tooltip (they cede before the chips; a chip « · lié » never cedes)
