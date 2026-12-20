@@ -258,3 +258,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:30 · run · report · E2E model_catalog en échec aussi sur main 26cc6897 (« groupes par hébergement puis éditeur » : un groupe « Réseau · Qwen (Alibaba) » en trop) ; peut venir d'un serveur de modèle lancé sur ce poste par une autre session : à rejouer poste au calme avant d'ouvrir un correctif · -
 - 2026-12-21 00:31 · K1 · dev · fini : annonce de fin de tour (durée, blocages, réponse), section « Ce qui se clique » sur les six pages, Journal vide parlant ; E2E clavier_lecteur et bar_journal 85/85 · 4461a1b0
 - 2026-12-21 00:31 · K1 · second-avis · lancé (Haiku) · 4461a1b0
+- 2026-12-21 00:33 · J13 · CI · verte · cfd79aab
+- 2026-12-21 00:33 · J13 · fusion · PR #286 MERGED 12314c1b · 12314c1b
+- 2026-12-21 00:33 · J13 · attente humaine · remesurer les trois variantes sur le PC cible, sonde Ollama ou llama-server, modèle de mesure de 0,5 à 0,6 milliard ; LLMLingua-2 écarté tant qu'aucun ONNX n'a de licence déclarée compatible (commandes en tête de rapport-banc-compression-2026-12.md) · 12314c1b
