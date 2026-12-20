@@ -771,3 +771,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 14:10 · G7 · review · passe 2 lancée (Sonnet) · c5802a0a
 - 2026-12-20 14:12 · R5 · review · passe 1 : medium corrigé (cause lue aussi sur le rendu précédent : prompt système éteint sans outils → système) ; 2 tests ; E2E 123/123 ; PR #256 · fe3c09c0
 - 2026-12-20 14:12 · R5 · review · passe 2 lancée (Sonnet) · fe3c09c0
+- 2026-12-20 14:13 · R5 · review · passe 2 : aucun constat · fe3c09c0
