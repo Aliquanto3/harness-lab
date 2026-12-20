@@ -633,3 +633,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:57 · F5 · dev · fini (schéma et tableau sans coupure ni chevauchement, E2E mcp_sans_coupure 36/36, mcp_lab + mcp_lab_page + mcp_lazy 80/80) · 45dc006e
 - 2026-12-20 09:57 · F5 · second-avis · lancé (Haiku) · 45dc006e
 - 2026-12-20 09:59 · F6 · CI · rouge : ligne trop longue dans mon correctif (ruff E501, contrôle rapide non relu) ; corrigé · 3cb9bb7f
+- 2026-12-20 10:01 · F5 · second-avis · 2 medium (E2E qui peut mesurer à vide ; zone réseau non mesurée), 6 low · 45dc006e
+- 2026-12-20 10:01 · F5 · décision · orchestrateur : « Lazy loading » de la page principale aligné sur « Chargement à la demande (lazy loading) » (texte seulement) · 45dc006e
+- 2026-12-20 10:01 · F5 · review · lancé (Sonnet) · 45dc006e
