@@ -399,6 +399,7 @@ session:
   settings:
     unwritable: Cannot write the settings file settings.json.
     choice_not_saved: "{label} is active; choice not remembered for the next launches."
+    progress_not_saved: "Progress made; not remembered for the next launches."
     window_not_saved: "{window}-token window applied; choice not remembered for the next launches."
   unavailable: "Unavailable: {reason}"
   forgotten: It is forgotten.
@@ -1986,6 +1987,7 @@ web:
     hook: Unknown hook.
     memory_entry: Unknown memory entry.
     scenario: Unknown scenario.
+    journey: "Unknown journey."
     guide_step: "Unknown step: the active scenario has no tour step with this number."
     download_target: Unknown download target.
     mcp_tool_rule: "Invalid rule: allow, ask or deny."

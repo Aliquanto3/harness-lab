@@ -158,15 +158,54 @@ class Module(BaseModel):
     stage_pane: Literal["ctx", "orch", "schema"] = "ctx"
 
 
+# Lot H (H2): the id of the whole programme, the default « journey ».
+FULL_JOURNEY = "full"
+
+
+class Journey(BaseModel):
+    """Lot H (H2): a short path through existing scenarios of the programme, in order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title_text: str = Field(min_length=1)
+    duration_min: int = Field(ge=5)
+    scenarios: list[str] = Field(min_length=2)
+
+
 class ScenariosContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     program: list[Module]
+    # Lot H (H2): short journeys (« éclair », « découverte »), by id, beside the full programme.
+    journeys: dict[str, Journey] = {}
     transverse: list[str] = []
     # Lot E (E2): scenarios outside the common path, after the transverse ones; they count in
     # no module's duration.
     annex: list[str] = []
     scenarios: dict[str, Scenario]
+
+    @model_validator(mode="after")
+    def _check_journeys(self) -> ScenariosContent:
+        """H2: a journey names scenarios of the modules, once each, and its duration fits the
+        modules they come from (the only minutes the content gives): at least 2 minutes a
+        scenario, at most the sum of their modules' durations."""
+        in_module = {i: m.duration_min for m in self.program for i in m.scenarios}
+        for journey_id, journey in self.journeys.items():
+            if journey_id == FULL_JOURNEY:
+                raise ValueError(f"journeys: `{FULL_JOURNEY}` is the whole programme's id")
+            ids = journey.scenarios
+            if len(set(ids)) != len(ids):
+                raise ValueError(f"journeys.{journey_id}: a scenario is named twice")
+            unknown = [i for i in ids if i not in in_module]
+            if unknown:
+                raise ValueError(f"journeys.{journey_id}: not in a module: {unknown}")
+            total = sum(m.duration_min for m in self.program if set(m.scenarios) & set(ids))
+            if not 2 * len(ids) <= journey.duration_min <= total:
+                raise ValueError(
+                    f"journeys.{journey_id}: {journey.duration_min} min does not fit "
+                    f"{len(ids)} scenarios of modules totalling {total} min"
+                )
+        return self
 
     def payload(self, fill: Callable[[str], str] = str) -> dict[str, Any]:
         """`scenario_changed.program`: modules, transverse then annex, scenarios inlined; `fill`
@@ -203,12 +242,21 @@ class ScenariosContent(BaseModel):
                 }
                 for m in self.program
             ],
+            "journeys": [
+                {
+                    "id": i,
+                    "title_text": j.title_text,
+                    "duration_min": j.duration_min,
+                    "scenarios": list(j.scenarios),
+                }
+                for i, j in self.journeys.items()
+            ],
             "transverse": [entry(i) for i in self.transverse],
             "annex": [entry(i) for i in self.annex],
         }
 
 
-EMPTY_PROGRAM: dict[str, Any] = {"modules": [], "transverse": [], "annex": []}
+EMPTY_PROGRAM: dict[str, Any] = {"modules": [], "journeys": [], "transverse": [], "annex": []}
 
 
 def load_scenarios(

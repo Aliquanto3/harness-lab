@@ -96,6 +96,20 @@ transverse: [data_flows, soc, iam, sovereignty]
 # Annexe (E2) : hors du tronc commun et hors décompte des durées.
 annex: [rag_rerank, caveman, cache_expiry, cache_bilan]
 
+# Parcours courts (lot H, H2) : des scénarios existants du tronc commun, dans l'ordre, pour une
+# séance plus courte que le programme complet. `duration_min` est la durée annoncée ; elle doit
+# tenir dans les modules d'où viennent les scénarios (au moins 2 min par scénario). L'état
+# d'avancement n'est pas ici : il est celui de la séance.
+journeys:
+  eclair:
+    title_text: Éclair
+    duration_min: 45
+    scenarios: [bare_llm, short_memory, system_prompt, native_tools, agent_loop, rag, harness_map]
+  discovery:
+    title_text: Découverte
+    duration_min: 15
+    scenarios: [bare_llm, system_prompt, native_tools, harness_map]
+
 scenarios:
   bare_llm:
     title_text: LLM nu

@@ -6349,16 +6349,24 @@ def s_programme(r: Run) -> None:
     """The scenario picker lists FR-38's modules, then the hosting and business scenarios;
     a module launched directly has the previous modules' bricks (CAP-40)."""
     content = _scenarios_yaml()
-    expected = [
-        [f"Module {i} · {m['title_text']} · {m['duration_min']} min", m["scenarios"]]
-        for i, m in enumerate(content["program"], start=1)
-    ] + [
-        ["Transverses et métier", content["transverse"]],
-        ["Annexe", content["annex"]],  # lot E (E2): outside the common path
-    ]
+    expected = (
+        [
+            # lot H (H2): the journeys come first, the full programme among them
+            ["Parcours", ["journey:full", *(f"journey:{j}" for j in content["journeys"])]],
+        ]
+        + [
+            [f"Module {i} · {m['title_text']} · {m['duration_min']} min", m["scenarios"]]
+            for i, m in enumerate(content["program"], start=1)
+        ]
+        + [
+            ["Transverses et métier", content["transverse"]],
+            ["Annexe", content["annex"]],  # lot E (E2): outside the common path
+        ]
+    )
     read = (
         "() => [...document.querySelectorAll('#scenario-picker optgroup')].map(g =>"
-        " [g.label, [...g.querySelectorAll('option')].map(o => o.value)])"
+        " [g.label.replace(/ · (fait|prochain)$/, ''),"
+        " [...g.querySelectorAll('option')].map(o => o.value)])"
     )
     r.wait_idle()
     ok, took = r.poll(lambda: r.page.evaluate(read) == expected, 10)
@@ -22156,6 +22164,93 @@ def _guide_do(r: Run, step_text: str, turn: bool = False) -> None:
     )
 
 
+def s_parcours_eclair(r: Run) -> None:
+    """Lot H (H2): the short journeys of the picker and the progress. « Éclair » (45 min) and
+    « Découverte » (15 min) offer only their scenarios, in order, with their duration; the
+    full programme stays the default. A completed turn makes the scenario done, the next one is
+    proposed, and both survive a reload and « Réinitialiser » (the session's settings)."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _switch_language(r, "fr")
+    content = _scenarios_yaml()
+    r.api("POST", "/api/intentions/journey", {"journey_id": "full"})
+    r.wait_idle()
+    read = (
+        "() => [...document.querySelectorAll('#scenario-picker optgroup')].map(g =>"
+        " [g.label, [...g.querySelectorAll('option')].map(o => o.value)])"
+    )
+
+    def groups() -> list:
+        return page.evaluate(read)
+
+    def progress() -> dict:
+        return r.state()["scenario_changed"]["progress"]
+
+    r.check(
+        groups()[0][0] == "Parcours"
+        and groups()[0][1] == ["journey:full", "journey:eclair", "journey:discovery"]
+        and groups()[1][0].startswith("Module 1 · ")
+        and len(groups()) == len(content["program"]) + 3,
+        "programme complet par défaut : les parcours d'abord, puis tous les modules",
+        str(groups())[:300],
+    )
+    for journey, label in (("eclair", "Éclair · 45 min"), ("discovery", "Découverte · 15 min")):
+        page.select_option("#scenario-picker", f"journey:{journey}")
+        wanted = content["journeys"][journey]["scenarios"]
+        ok, _ = r.poll(lambda w=wanted: len(groups()) == 2 and groups()[1][1] == w, 10)
+        r.check(
+            ok and groups()[1][0].startswith(f"Parcours : {label}"),
+            f"parcours {journey} : seuls ses scénarios, dans l'ordre, durée affichée ({label})",
+            str(groups())[:300],
+        )
+    r.check(progress()["journey"] == "discovery", "le parcours choisi est celui de la séance")
+    page.select_option("#scenario-picker", "journey:eclair")
+    r.poll(lambda: progress()["journey"] == "eclair", 10)
+    eclair = content["journeys"]["eclair"]["scenarios"]
+
+    # A completed turn: the scenario is done, the next one proposed, after a reload too.
+    r.launch(eclair[0])
+    r.send("Quelle heure est-il ?")
+    ok, _ = r.poll(lambda: progress()["done"] == [eclair[0]], 10)
+    options = lambda: page.evaluate(  # noqa: E731
+        "() => [...document.querySelectorAll('#scenario-picker optgroup:nth-of-type(2) option')]"
+        ".map(o => o.textContent)"
+    )
+    r.poll(lambda: options()[0].endswith("· fait"), 10)
+    r.check(
+        ok and options()[0].endswith("· fait") and options()[1].endswith("· prochain"),
+        "scénario terminé : marqué fait, le suivant du parcours est proposé",
+        str(options()),
+    )
+    r.reload_app()
+    r.wait_idle()
+    r.poll(lambda: len(options()) == len(eclair), 10)
+    r.check(
+        progress()["done"] == [eclair[0]]
+        and options()[0].endswith("· fait")
+        and options()[1].endswith("· prochain"),
+        "après rechargement : la progression et le parcours sont retrouvés",
+        str(options()),
+    )
+    page.click("#reset-button")
+    r.poll(lambda: r.state()["scenario_changed"]["active"] is None, 10)
+    r.wait_idle()
+    r.check(
+        progress() == {"journey": "eclair", "done": [eclair[0]]},
+        "« Réinitialiser » garde le parcours et la progression (réglages de la séance)",
+        str(progress()),
+    )
+    page.select_option("#scenario-picker", "journey:full")
+    r.poll(lambda: progress()["journey"] == "full", 10)
+    r.poll(lambda: groups()[1][0].endswith("· fait") or "Module 1" in groups()[1][0], 10)
+    r.check(
+        groups()[1][0].startswith("Module 1 · "),
+        "retour au programme complet : les modules reviennent",
+        groups()[1][0],
+    )
+    r.shot("h2-parcours")
+
+
 def s_parcours_guide(r: Run) -> None:
     """Lot H (H1): the guided tour of module 1, without any model of its own. The steps under
     the prompts (the « À faire » line's place), checked by the session's events; the element
@@ -23861,6 +23956,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("ui_language", s_ui_language),
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
+    ("parcours_eclair", s_parcours_eclair),  # lot H (H2): parcours courts et progression
     ("parcours_guide", s_parcours_guide),  # lot H (H1): le parcours guidé du module 1
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »

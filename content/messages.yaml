@@ -406,6 +406,7 @@ session:
   settings:
     unwritable: Impossible d'écrire le fichier de réglages settings.json.
     choice_not_saved: "{label} est actif ; choix non mémorisé pour les prochains lancements."
+    progress_not_saved: "Progression faite ; non mémorisée pour les prochains lancements."
     window_not_saved: "Fenêtre de {window} tokens appliquée ; choix non mémorisé pour les prochains lancements."
   unavailable: "Indisponible : {reason}"
   forgotten: Il est oublié.
@@ -2015,6 +2016,7 @@ web:
     hook: Hook inconnu.
     memory_entry: Entrée de mémoire inconnue.
     scenario: Scénario inconnu.
+    journey: "Parcours inconnu."
     guide_step: "Étape inconnue : le scénario actif n'a pas d'étape de parcours à ce numéro."
     download_target: Cible de téléchargement inconnue.
     mcp_tool_rule: "Règle invalide : autoriser, demander ou refuser."

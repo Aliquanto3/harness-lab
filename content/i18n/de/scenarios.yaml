@@ -45,6 +45,17 @@ transverse: [data_flows, soc, iam, sovereignty]
 
 annex: [rag_rerank, caveman, cache_expiry, cache_bilan]
 
+# Short journeys (lot H, H2): same ids and scenarios as the French file.
+journeys:
+  eclair:
+    title_text: Blitz
+    duration_min: 45
+    scenarios: [bare_llm, short_memory, system_prompt, native_tools, agent_loop, rag, harness_map]
+  discovery:
+    title_text: Entdeckung
+    duration_min: 15
+    scenarios: [bare_llm, system_prompt, native_tools, harness_map]
+
 scenarios:
   bare_llm:
     title_text: Nacktes LLM

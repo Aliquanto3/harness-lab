@@ -341,6 +341,7 @@ def test_invalid_content_gives_an_error_and_an_empty_programme(tmp_path, monkeyp
     assert any("scenarios.yaml" in p["message_text"] and cause in p["cause"] for p in errors)
     assert _latest("scenario_changed", mark)["program"] == {
         "modules": [],
+        "journeys": [],
         "transverse": [],
         "annex": [],
     }

@@ -1027,8 +1027,18 @@ class ProgramModule(BaseModel):
     scenarios: list[ScenarioEntry]
 
 
+class ProgramJourney(BaseModel):
+    """Lot H (H2): a short path, by scenario ids (the entries are in the modules)."""
+
+    id: str
+    title_text: str
+    duration_min: int
+    scenarios: list[str]
+
+
 class Program(BaseModel):
     modules: list[ProgramModule]
+    journeys: list[ProgramJourney] = []
     transverse: list[ScenarioEntry]
     annex: list[ScenarioEntry] = []
 
@@ -1041,8 +1051,16 @@ class UnavailableBrick(BaseModel):
     reason_text: str
 
 
+class JourneyProgress(BaseModel):
+    """Lot H (H2): the session's chosen journey (`full` by default) and the scenarios done."""
+
+    journey: str = "full"
+    done: list[str] = []
+
+
 class ScenarioChangedPayload(BaseModel):
     program: Program
+    progress: JourneyProgress = JourneyProgress()
     active: str | None  # the scenario launched, `None` at launch and after a reset
     # Lot E (E5): the scenario's bricks the active model cannot offer, with their reasons
     # (at the launch, and again after a model change); empty without a scenario.

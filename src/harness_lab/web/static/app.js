@@ -3646,6 +3646,7 @@ function findScenario(id) {
 }
 
 let renderedProgram = null;
+let renderedProgress = null;
 let renderedGuide = null;
 
 // The scenario's instructions sit behind the « i » next to the Vue humain title, so they
@@ -4035,7 +4036,33 @@ function initGuide() {
 function scenarioOrder() {
   const program = store.scenarios?.program;
   if (!program) return [];
+  const journey = chosenJourney();
+  if (journey) return [...journey.scenarios]; // H2: a short journey keeps its own order
   return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse, ...(program.annex ?? [])].map((s) => s.id);
+}
+
+// Lot H (H2): the journey chosen in the picker (null for the full programme) and the scenarios
+// done, both the session's (`scenario_changed.progress`).
+function chosenJourney() {
+  const id = store.scenarios?.progress?.journey;
+  return store.scenarios?.program?.journeys?.find((j) => j.id === id) ?? null;
+}
+
+function scenarioGroups(program) {
+  // [{ label, scenarios: [entry] }]: the full programme's modules, or the journey's one group.
+  const journey = chosenJourney();
+  if (journey) {
+    const entries = journey.scenarios.map((id) => findScenario(id)).filter(Boolean);
+    return [{ label: t("main.scenario.h2_journey", { title: journey.title_text, minutes: journey.duration_min }), scenarios: entries }];
+  }
+  const groups = program.modules.map((m, i) => ({
+    label: t("main.scenario.module", { n: String(i + 1), title: m.title_text, minutes: m.duration_min }),
+    scenarios: m.scenarios,
+    module: true,
+  }));
+  if (program.transverse.length) groups.push({ label: t("main.scenario.transverse"), scenarios: program.transverse });
+  if (program.annex?.length) groups.push({ label: t("main.scenario.annex"), scenarios: program.annex });
+  return groups;
 }
 
 function renderScenarioNav(idle, busyReason) {
@@ -4071,29 +4098,48 @@ function renderScenarioControls(state) {
   const reason = idle ? "" : state?.reason_text || t("common.unavailable_outside_turn");
   const picker = document.getElementById("scenario-picker");
   const program = store.scenarios?.program ?? null;
-  if (renderedProgram !== program) {
+  const progress = store.scenarios?.progress ?? null;
+  if (renderedProgram !== program || renderedProgress !== progress) {
     renderedProgram = program;
+    renderedProgress = progress;
     const empty = el("option", "", t("main.scenario.choose"));
     empty.value = "";
-    const groups = [];
-    const group = (label, scenarios) => {
+    const done = new Set(progress?.done ?? []);
+    const journeys = program?.journeys ?? [];
+    const chosen = progress?.journey ?? "full";
+    const nodes = [];
+    // Lot H (H2): the journeys, the full programme first; the chosen one is marked.
+    if (journeys.length && program) {
       const node = el("optgroup");
-      node.label = label;
-      for (const s of scenarios) {
-        const option = el("option", "", s.title_text);
+      node.label = t("main.scenario.h2_journey_group");
+      const total = program.modules.reduce((sum, m) => sum + m.duration_min, 0);
+      const add = (id, text) => {
+        const option = el("option", "", `${text}${id === chosen ? ` · ${t("main.scenario.h2_chosen")}` : ""}`);
+        option.value = `journey:${id}`;
+        node.appendChild(option);
+      };
+      add("full", t("main.scenario.h2_full", { minutes: total }));
+      for (const j of journeys) add(j.id, t("main.scenario.h2_journey", { title: j.title_text, minutes: j.duration_min }));
+      nodes.push(node);
+    }
+    // The next scenario to do: the first one of the order shown that is not done yet; its
+    // module (or the journey's group) is the next one.
+    const groups = program ? scenarioGroups(program) : [];
+    const next = groups.flatMap((g) => g.scenarios).find((s) => !done.has(s.id))?.id ?? null;
+    for (const g of groups) {
+      const node = el("optgroup");
+      const finished = g.module && g.scenarios.every((s) => done.has(s.id));
+      const upNext = g.module && g.scenarios.some((s) => s.id === next);
+      node.label = `${g.label}${finished ? ` · ${t("main.scenario.h2_done")}` : upNext ? ` · ${t("main.scenario.h2_next")}` : ""}`;
+      for (const s of g.scenarios) {
+        const isNext = s.id === next;
+        const option = el("option", "", `${s.title_text}${done.has(s.id) ? ` · ${t("main.scenario.h2_done")}` : isNext ? ` · ${t("main.scenario.h2_next")}` : ""}`);
         option.value = s.id;
         node.appendChild(option);
       }
-      groups.push(node);
-    };
-    program?.modules.forEach((m, i) =>
-      group(t("main.scenario.module", { n: String(i + 1), title: m.title_text, minutes: m.duration_min }), m.scenarios)
-    );
-    // Story 21: the business scenarios (FR-40) follow the hosting one, in `transverse`.
-    if (program?.transverse.length) group(t("main.scenario.transverse"), program.transverse);
-    // Lot E (E2): the annex, outside the common path, closes the list.
-    if (program?.annex?.length) group(t("main.scenario.annex"), program.annex);
-    picker.replaceChildren(empty, ...groups);
+      nodes.push(node);
+    }
+    picker.replaceChildren(empty, ...nodes);
   }
   const active = store.scenarios?.active ?? "";
   if (picker.value !== active) picker.value = active;
@@ -4185,6 +4231,10 @@ function launchScenario(event) {
   const id = event.target.value;
   event.target.value = store.scenarios?.active ?? ""; // the option shown follows `active`
   if (!id) return;
+  if (id.startsWith("journey:")) { // Lot H (H2): a journey, not a scenario: nothing is launched
+    scenarioIntention("/api/intentions/journey", { journey_id: id.slice("journey:".length) }, t("main.scenario.no_answer"));
+    return;
+  }
   scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
 }
 

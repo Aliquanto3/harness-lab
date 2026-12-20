@@ -401,6 +401,7 @@ session:
   settings:
     unwritable: Die Einstellungsdatei settings.json kann nicht geschrieben werden.
     choice_not_saved: "{label} ist aktiv; Wahl für die nächsten Starts nicht gespeichert."
+    progress_not_saved: "Fortschritt erfolgt; für die nächsten Starts nicht gespeichert."
     window_not_saved: "Fenster von {window} Tokens angewendet; Wahl für die nächsten Starts nicht gespeichert."
   unavailable: "Nicht verfügbar: {reason}"
   forgotten: Die Instanz wird verworfen.
@@ -1989,6 +1990,7 @@ web:
     hook: Unbekannter Hook.
     memory_entry: Unbekannter Gedächtniseintrag.
     scenario: Unbekanntes Szenario.
+    journey: "Unbekannter Pfad."
     guide_step: "Unbekannter Schritt: Das aktive Szenario hat keinen Tour-Schritt mit dieser Nummer."
     download_target: Unbekanntes Download-Ziel.
     mcp_tool_rule: "Ungültige Regel: Erlauben, Fragen oder Ablehnen."

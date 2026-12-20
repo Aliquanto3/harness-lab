@@ -240,7 +240,7 @@ from harness_lab.rag.corpus import (
     load_rag_questions,
 )
 from harness_lab.rag.retriever import Excerpt, SqliteVecRetriever
-from harness_lab.scenarios import EMPTY_PROGRAM, ScenariosContent, load_scenarios
+from harness_lab.scenarios import EMPTY_PROGRAM, FULL_JOURNEY, ScenariosContent, load_scenarios
 from harness_lab.session import compaction, guide, llm_lab, llm_structured, undo
 from harness_lab.session.effects import (
     AuditAppend,
@@ -1285,6 +1285,10 @@ class AppSession:
         self._guide_facts: list[guide.Fact] = []
         self._guide_emitted: dict[str, Any] | None = None
         self._guide_lock = threading.Lock()
+        # Lot H (H2): the chosen journey and the scenarios done, the session's own (never a
+        # process state: lot I). A setting like the guide's: a reset keeps it. Read from
+        # `settings.json` at the launch, written back at each change (never in server mode).
+        self._journey, self._done = self._read_progress()
         self._load_scenarios()
         self._emit_memory()
         # V1.5 story 4 (CAP-4): the agent cases' executor, and its run under way (read under
@@ -7430,6 +7434,65 @@ class AppSession:
             for block in content.explanation_text
         ]
 
+    @staticmethod
+    def _read_progress() -> tuple[str, list[str]]:
+        """H2: `settings.json`'s `progress` (`{journey, done}`), or the defaults when absent
+        or malformed; the ids are checked against the programme when they are used."""
+        saved = config.read_settings().get("progress")
+        if not isinstance(saved, dict):
+            return FULL_JOURNEY, []
+        journey, done = saved.get("journey"), saved.get("done")
+        ids = [i for i in done if isinstance(i, str)] if isinstance(done, list) else []
+        return (journey if isinstance(journey, str) else FULL_JOURNEY), list(dict.fromkeys(ids))
+
+    def _progress(self) -> dict[str, Any]:
+        """H2: the chosen journey (`full` when unknown, e.g. after a change of content) and the
+        scenarios done that the programme still knows, in the programme's own order."""
+        with self._lock:
+            journey, done = self._journey, set(self._done)
+        scenarios = self._scenarios
+        if scenarios is None:
+            return {"journey": FULL_JOURNEY, "done": []}
+        if journey != FULL_JOURNEY and journey not in scenarios.journeys:
+            journey = FULL_JOURNEY
+        return {"journey": journey, "done": [i for i in scenarios.scenarios if i in done]}
+
+    def _save_progress(self) -> None:
+        """H2: the progress in `settings.json`, by the single applier (AD-23); the session's
+        copy stays when it cannot be written, and says so."""
+        with self._lock:
+            value = {"journey": self._journey, "done": list(self._done)}
+        try:
+            apply_setting(SettingWrite(key="progress", value=value))
+        except Exception as exc:  # noqa: BLE001 - AD-16: the progress made stays made
+            notice = Message("session.settings.progress_not_saved")
+            self._error(Message("session.settings.unwritable"), exc, notice)
+
+    def set_journey(self, journey_id: str) -> None:
+        """Class (a), H2: the journey the picker offers; `KeyError` if unknown. A reset keeps
+        it, and the scenarios done."""
+        scenarios = self._scenarios
+        if journey_id != FULL_JOURNEY and (
+            scenarios is None or journey_id not in scenarios.journeys
+        ):
+            raise KeyError(journey_id)
+        with self._lock:
+            if journey_id == self._journey:
+                return
+            self._journey = journey_id
+        self._save_progress()
+        self._emit_scenario(refresh=True)
+
+    def _progress_turn(self) -> None:
+        """H2: a turn completed in the active scenario makes it done (once)."""
+        with self._lock:
+            active = self._active_scenario
+            if active is None or active in self._done:
+                return
+            self._done.append(active)
+        self._save_progress()
+        self._emit_scenario(refresh=True)
+
     def _emit_scenario(self, *, refresh: bool = False) -> None:
         """`refresh` (lot E, E5): the same scenario, its unavailable bricks read again after a
         model load; not a launch."""
@@ -7440,6 +7503,7 @@ class AppSession:
             "scenario_changed",
             {
                 "program": program,
+                "progress": self._progress(),
                 "active": active,
                 "unavailable": self._scenario_unavailable(),
                 "refresh": refresh,
@@ -8328,6 +8392,7 @@ class AppSession:
                 )
                 if status == "completed" and self._eval_run is None:
                     self._guide_observe(("turn",))  # H1: `turn_completed`
+                    self._progress_turn()  # H2: the scenario is done
                 with self._lock:
                     self._cancel = None
                     if self._turn_called:  # lot A: `abandoned` only for a turn that
