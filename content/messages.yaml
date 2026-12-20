@@ -14,6 +14,26 @@ common:
     gb: Go
 
 session:
+  # Lot H (H5): the session memo, a Markdown file with no conversation and no secret.
+  memo:
+    filename: "memo-seance-{date}.md"
+    title: "Mémo de séance HarnessLab"
+    date: "Date : {date}"
+    journey: "Parcours : {title} ({done} sur {total} scénarios faits)"
+    journey_full: "Programme complet"
+    done_title: "Scénarios faits"
+    done_none: "Aucun scénario terminé pour l'instant."
+    bricks_title: "Briques vues"
+    bricks_none: "Aucune brique vue pour l'instant."
+    terms_title: "Termes rencontrés"
+    terms_none: "Aucun terme du glossaire rencontré pour l'instant."
+    cost_title: "Coût de la séance"
+    cost_none: "Aucun appel compté pour l'instant."
+    cost_paid: "Appels payants : {count}, pour {total} $ (entrée {input} $, sortie {output} $)."
+    cost_free: "Appels sans coût (modèle local ou offre gratuite) : {count}."
+    cost_unknown: "Appels sans prix connu, non comptés : {count}."
+    cost_footprint: "Empreinte estimée : {energy} Wh et {grams} g de CO₂e, sur {count} appels."
+    footer: "Ce mémo ne contient ni vos questions, ni les réponses du modèle, ni clé, ni chemin de fichier."
   translation_invalid:
     message: "Un fichier traduit ({lang}) sous content/i18n/{lang}/ est invalide."
     effect: "Le texte français de ce fichier le remplace ; le reste de HarnessLab fonctionne."

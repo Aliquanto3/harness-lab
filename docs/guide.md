@@ -240,6 +240,18 @@ mode formateur est un réglage de la séance (gardé par « Réinitialiser », j
 réglages de l'installation) ; la fenêtre ne change rien à la séance et ne montre ni conversation,
 ni clés, ni coût.
 
+### Mémo de séance (à emporter)
+
+**« ⋯ › Télécharger le mémo de séance »** (et le lien du même nom dans la fenêtre `/formateur`)
+télécharge un fichier Markdown daté (`memo-seance-AAAA-MM-JJ.md`, `memo-session-…` en anglais,
+`memo-sitzung-…` en allemand), dans la langue de la séance : les scénarios faits (la progression
+du parcours), les briques qu'ils ont montrées, les termes du glossaire que leurs consignes citent
+et le bilan de dépense de la séance (appels payants, appels sans coût, empreinte estimée). Il ne
+contient **ni vos questions, ni les réponses du modèle, ni clé, ni chemin, ni nom de fichier** :
+ce n'est pas une relecture de la séance. Il est construit à la demande à partir de l'état de la
+séance et n'est écrit nulle part sur le disque du serveur. Markdown plutôt que HTML : il s'ouvre
+dans tout éditeur et se colle dans un mail ou un wiki ; on l'imprime depuis l'éditeur.
+
 ## Brique RAG, corpus et index
 
 La brique RAG cherche dans 27 textes fictifs (`content/corpus/`, l'organisation imaginaire

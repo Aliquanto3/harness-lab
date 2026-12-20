@@ -13,6 +13,26 @@ common:
     gb: GB
 
 session:
+  # Lot H (H5): the session memo, a Markdown file with no conversation and no secret.
+  memo:
+    filename: "memo-sitzung-{date}.md"
+    title: "HarnessLab-Sitzungsmemo"
+    date: "Datum: {date}"
+    journey: "Pfad: {title} ({done} von {total} Szenarien erledigt)"
+    journey_full: "Gesamtprogramm"
+    done_title: "Erledigte Szenarien"
+    done_none: "Noch kein Szenario abgeschlossen."
+    bricks_title: "Gesehene Bausteine"
+    bricks_none: "Noch kein Baustein gesehen."
+    terms_title: "Begegnete Begriffe"
+    terms_none: "Noch kein Begriff aus dem Glossar begegnet."
+    cost_title: "Kosten der Sitzung"
+    cost_none: "Noch kein Aufruf gezählt."
+    cost_paid: "Kostenpflichtige Aufrufe: {count}, für {total} $ (Eingabe {input} $, Ausgabe {output} $)."
+    cost_free: "Aufrufe ohne Kosten (lokales Modell oder Gratisangebot): {count}."
+    cost_unknown: "Aufrufe ohne bekannten Preis, nicht gezählt: {count}."
+    cost_footprint: "Geschätzter Fußabdruck: {energy} Wh und {grams} g CO₂e, bei {count} Aufrufen."
+    footer: "Dieses Memo enthält weder Ihre Fragen noch die Antworten des Modells, keinen Schlüssel und keinen Dateipfad."
   translation_invalid:
     message: "Eine übersetzte Datei ({lang}) unter content/i18n/{lang}/ ist ungültig."
     effect: "Der französische Text dieser Datei ersetzt sie; der Rest von HarnessLab funktioniert."

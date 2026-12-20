@@ -3289,7 +3289,7 @@ function initMoreMenu() {
     if (!event.target.closest("#more-menu-panel, #more-actions")) setMoreMenu(false);
   });
   window.addEventListener("resize", () => setMoreMenu(false));
-  for (const id of ["replay-last", "clear-cache"]) {
+  for (const id of ["replay-last", "clear-cache", "memo-download"]) {
     document.getElementById(id).addEventListener("click", () => {
       setMoreMenu(false);
       toggle.focus();
