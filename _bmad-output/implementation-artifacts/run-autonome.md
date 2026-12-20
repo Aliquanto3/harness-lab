@@ -1,0 +1,121 @@
+# Run autonome des lots J à Q (nuit du 2026-12-20)
+
+Specs (fusionnées par la PR #275) : `spec-harness-lab-autres-modeles` (J, 16 stories), `spec-harness-lab-idees-reserve-2026-12`
+(K, 14), `spec-harness-lab-v2-agents` (L, M, P, 25), `spec-harness-lab-v2-modeles-donnees` (N, Q, 27). Décisions 1 à 39
+retenues : `_bmad-output/planning-artifacts/decisions-specs-2026-12-20.md`. Enchaînement par story : dev-story →
+second-avis → reviewer → PR → CI verte → fusion (`MERGED` vérifié avant de journaliser), modèle conseillé dans
+`stories.yaml`. Fichier d'état et `sprint-status.yaml` sur la branche `chore/etat-run-2026-12-20` (worktree `../hl3-etat`),
+jamais dans les PR de story. Run précédent sur `main` archivé dans `run-autonome-budget-cloud-2026-12-18.md` ; le journal du
+run A à H sera versé par son orchestrateur sous `run-autonome-audit-externe-2026-12-19.md` (correctif R9 encore en cours
+au départ de ce run). Base : `main` 28c4313e.
+
+## Périmètre
+
+| Périmètre | Epics | Note |
+|-----------|-------|------|
+| Dans le run | Lots J à Q (J1 à J16, K1 à K14, L0 à L10, M0 à M4, P0 à P9 sauf P8, N0 à N8, Q0 à Q17) | 82 stories ; la nuit ne fait que celles qui ne demandent rien à Anaël |
+| Hors run | Lot I (serveur partagé), P8 (retirée, décision 23) | Plan du lot I : `run-autonome-lot-i.md` ; ses vagues V1 à V4 attendent la fin de J à Q |
+
+Au plus 5 stories en développement à la fois (3 tant que la RAM libre est sous 6 Go : d'autres sessions tournent sur ce PC ; un seul E2E à la fois)
+
+## Ordre de la nuit
+
+Deux familles passent la nuit, dans cet ordre de priorité :
+
+1. **Les essais et bancs qui ouvrent la suite** (N0, Q0, J8, P0, L0, J13, M0, L8). Les produire ne demande rien à Anaël : ce
+   qui exige un vrai serveur (Ollama, llama-server), le PC cible ou une clé est marqué « à rejouer par Anaël » avec la commande
+   exacte, sans appel réseau payant. Leur point de contrôle (lecture du verdict par Anaël) est la première chose à faire le
+   matin : il débloque les lots N, Q, L, M et P.
+2. **Les stories sans aucune attente** : J1 à J7, J12, J14, J16 ; K1, K3, K4, K5, K7, K11, K12 ; L1, P5, P6, P7 ;
+   Q7, Q13, Q14, Q10 (script du banc seulement) ; N6, N7.
+
+Les autres stories sont en attente humaine (section suivante) et ne partent pas cette nuit.
+
+## Sprint 1 — Essais qui ouvrent la suite, socles et onglet « Autres modèles »
+
+| Vague | Stories en parallèle | Après |
+|-------|----------------------|-------|
+| V0 | N0 ★ (mixte) · Q0 ★ (mixte) · J1 | — |
+| V1 | J8 ★ (mixte) · L1 ★ · J3 | — |
+| V2 | P0 ★ (mixte) · L0 ★ (mixte) · J2 | J2 ← J1 |
+| V3 | J4 · J13 ★ (mixte) · P5 | J4 ← J1, J3 ; P5 ← L1 |
+| V4 | J5 · P6 · M0 ★ (mixte) | J5 ← J4, J2 ; P6 ← L1 |
+| V5 | J7 · J6 ★ · L8 ★ (mixte) | J7 ← J4, J2 ; J6 ← J5 |
+
+## Sprint 2 — Idées en réserve, RAG et modèles servis sans attente
+
+| Vague | Stories en parallèle | Après |
+|-------|----------------------|-------|
+| V6 | K1 · Q7 · N6 | K1 ← J7 (app.js) |
+| V7 | K3 · K5 · Q13 | K3 ← J4 (diagnostic.html) |
+| V8 | J14 · K4 · Q14 | J14 ← J6, J13 |
+| V9 | J12 · K11 · N7 | J12 ← J7 ; K11 ← Q7 (rag.js) |
+| V10 | J16 · K12 | J16 ← J14, J7, K1 (app.js) ; K12 ← K11 |
+| V11 | K7 | K7 ← K1, J16 (app.js) |
+| V12 | P7 · Q10 (mixte) | P7 ← P6, K7 (app.js) |
+
+## Sprint 3 — Après les points de contrôle d'Anaël
+
+| Vague | Stories en parallèle | Après |
+|-------|----------------------|-------|
+| V13 | N1 ★ · Q1 ★ · J9 ★ · P1 | N1 ← N0 lu ; Q1 ← Q0 lu, dépendance d'Anaël ; J9 ← J6, J8 validé ; P1 ← L1, P0 lu |
+| V14 | N2 · Q2 · J10 · P2 · N5 (mixte) | N2 ← N1 ; Q2 ← Q1 ; J10 ← J9, J14 ; P2 ← P1 ; N5 ← N0, accord sur llama-cpp-python |
+| V15 | L2 ★ · Q3 ★ · J15 · N3 | L2 ← N2 (décision 27), L1 ; Q3 ← Q2 ; J15 ← J13 lu, J14, J9 ; N3 ← N2 |
+| V16 | L3 · Q4 · Q5 · N4 · J11 | L3 ← L2 ; Q4 ← Q3, J6, J9 ; Q5 ← Q2 ; N4 ← N3 ; J11 ← J10, J15 |
+| V17 | L4 · L5 · P3 · Q8 · Q6 | L4 ← L3 ; L5 ← L2, L0 lu ; P3 ← L3, P0 lu ; Q8 ← Q3, J9 ; Q6 ← Q4 |
+| V18 | M1 ★ · L9 · Q9 ★ · Q15 · N8 | M1 ← M0 lu, L3, P3 ; L9 ← L8 lu, L5 ; Q9 ← Q3, Q10 mesuré ; Q15 ← Q4, Q14 ; N8 ← N0, N5 |
+| V19 | L6 · P4 · Q11 · Q16 | L6 ← L5, L4 ; P4 ← P3, L4 ; Q11 ← Q9 ; Q16 ← Q2, L8 |
+| V20 | M2 · L7 · Q12 · M4 (sous condition) | M2 ← M1, L4 ; L7 ← L4, L6 ; Q12 ← Q9 ; M4 ← M1, décision 24 après M0 |
+| V21 | M3 · L10 · Q17 | M3 ← M2 ; L10 ← L9, L6 ; Q17 ← Q16, Q3, L9 |
+| V22 | P9 (mixte) · K2 · K6 · K10 | P9 ← P2, P4, P7, recette de l'incrément 1 ; K2, K6, K10 ← relecture d'Anaël |
+| V23 | K9 ★ · K8 (mixte) | K9 ← K1, K6, relecture ; K8 ← K7, K9, relecture |
+| V24 | K13 (mixte) | K13 ← K8 |
+| V25 | K14 | K14 ← K13 |
+
+Les vagues du sprint 3 sont indicatives : elles reprennent les tables des quatre SPEC, entrelacées par fichiers touchés. Une
+place libre prend la première story prête dont aucun fichier partagé n'est en cours ailleurs.
+
+## Attentes humaines (ce qui revient à Anaël)
+
+- **Lire les verdicts des essais** : N0 (format chat des serveurs, LFM3 en direct) avant N1, N5, N8 ; Q0 (docling-rs,
+  repli pypdf et pypdfium2, OCRia-nano en comparaison) avant Q1, avec l'accord sur la dépendance ; J8 (amendement
+  d'architecture) avant J9 ; P0 (planification) avant P1, P3 ; L0 (routage, étiquettes des 20 prompts) avant L5 ; J13
+  (compression) avant J15 ; M0 (A2A, décision 24) avant M1 et M4 ; L8 (images cloud) avant L9 et Q16.
+- **Mesures sur le PC cible** des bancs marqués « poste de dev, à remesurer » (N0, Q0, L0, P0, J13, Q10).
+- **Recette de l'incrément 1 d'« Évaluer l'agent »** (décision 15) : non faite au départ du run (cases du
+  `cahier-recette-v1-5.md` non cochées) ; seule P9 l'attend.
+- **Relectures avant le code** : K2 (liste des libellés), K6, K9, K10 (consignes, missions), K8 (volets par module).
+- **Clés réelles** : recette de J9 après fusion ; bancs cloud (plafond 2 $, décision 20).
+- **Ordre N2 avant L2** (décision 27) : tout le lot L après L1, et donc M et P3, P4, attend la chaîne N0 → N1 → N2.
+
+## Règles et décisions
+
+- Fichiers partagés, une story à la fois : `web/static/app.js` (J7, K1, J16, K7, P7, puis L4, L6, L10, M2, P2, P4, N3, Q4,
+  Q6, Q14), `web/static/diagnostic.html` (J3, J4, K3, N2), `content/scenarios.yaml` et `scenarios.py` (K5, puis K6, K8, K9,
+  L7, M3, P9, N4, Q14), `rag.js` et `rag.html` (J7, Q7, K11, K12, puis Q2, Q3, Q5, Q9, Q16, Q17), `config.py` et
+  `harness-lab.toml` (J2, J5, P6, puis J9, J15, L3, L5, L9, M1, N1, N8, Q1), `trace/catalog.py` (L1 seulement).
+- `session/app_session.py` : régions distinctes en parallèle permises (J2, J5, J6, J14, K4, K5, K7, P5, P6, N7, Q14), avec
+  rebase avant la revue.
+- Textes `content/*.yaml` et surcouches en, de : clés neuves sous un préfixe propre à la story ; `tools/e2e/run_e2e.py` :
+  scénarios ajoutés en fin de liste.
+- CI de branche (Windows et Ubuntu) = suite complète et porte de fusion ; pas de suite complète en local. Local : contrôle
+  rapide, tests ciblés, E2E nommés par tranches de 4 à 6.
+- **Un seul E2E à la fois sur le PC, par un vrai verrou** partagé avec le run A à H :
+  `uv run python C:/Users/Utilisateur/Documents/GitHub/hl3-tools/e2e_lock.py <story> -- <commande E2E>`.
+- `gh run watch <id> --interval 60` ; RAM libre vérifiée avant chaque lancement (sous 6 Go : 3 places).
+- Chaque prompt de dev et de revue nomme les tests garde-fous et fait chercher (grep) dans `tests/` et `tools/` les textes
+  et fichiers modifiés ; le relecteur rejoue sur `main` seul tout E2E en échec avant de l'attribuer à la story.
+- CHANGELOG : chaque story écrit son entrée dans un fragment `changes/<id>.md` (titre de section `
+- PRD § 7.2 : la correction (HyDE et CRAG déjà livrés en V1.2) est déjà dans la copie de travail d'Anaël, non commitée ; le run
+  n'y touche pas, pour ne pas créer de conflit avec elle.
+- Versions : une mineure par lot livré (tag annoté et release), proposée à Anaël au matin.
+
+## Journal
+
+- 2026-12-20 23:16 · run · décision · specs J à Q fusionnées (PR #275) ; run lancé sur main 28c4313e ; RAM libre 5,8 à 6,4 Go, 3 places ; verrou E2E partagé avec le run A à H (R9 en cours) · 28c4313e
+- 2026-12-20 23:16 · P9 · attente humaine · recette de l'incrément 1 d'« Évaluer l'agent » non faite (décision 15) · -
+- 2026-12-20 23:16 · K2 · attente humaine · liste des libellés à relire avant le code · -
+- 2026-12-20 23:16 · K6 · attente humaine · consigne à relire avant le code · -
+- 2026-12-20 23:16 · K9 · attente humaine · candidates et consigne à relire avant le code · -
+- 2026-12-20 23:16 · K10 · attente humaine · missions et indices à relire avant le code · -
+- 2026-12-20 23:16 · K8 · attente humaine · volets par module à valider avant le code · -
