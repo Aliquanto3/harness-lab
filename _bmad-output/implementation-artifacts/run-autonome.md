@@ -670,3 +670,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 11:43 · F4 · dev · lancé (Sonnet) · d196d3ea
 - 2026-12-20 11:56 · F4 · dev · fini (20 réponses courtes repliées, titres Entrée/Transformation/Sortie, mode essentiel mémorisé, accord des candidats ; llm_screen 76/76) · e2dc9daa
 - 2026-12-20 11:56 · F4 · second-avis · lancé (Haiku) · e2dc9daa
+- 2026-12-20 11:59 · F4 · second-avis · 1 high (onglets Essentiel/Complet sans clavier), 2 medium (réglages masqués toujours appliqués ; tablist sans panneau), 4 low · e2dc9daa
+- 2026-12-20 11:59 · F4 · décision · orchestrateur : boutons-bascule aria-pressed ; en Essentiel, réglages masqués à leur valeur par défaut, valeurs de Complet réappliquées au retour, dit à l'écran · e2dc9daa
+- 2026-12-20 11:59 · F4 · review · lancé (Opus) · e2dc9daa
