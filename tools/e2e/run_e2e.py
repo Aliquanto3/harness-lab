@@ -827,6 +827,17 @@ def s_bare_llm(r: Run) -> None:
         "en-tête de Contexte LLM : « Tour N », comme Orchestration (A3)",
         total,
     )
+    # E6: module 1 opens on « Lecture simple » by itself (fake cloud: structured messages).
+    _simple_view_checks(r, [e["payload"] for e in r.ev.since(seq, "context_rendered")])
+    _ctx_mode(r, "Lecture simple")
+    r.check(
+        "Quelle heure est-il ?"
+        in r.page.locator("#ctx .ctx-call")
+        .first.locator(".ctx-simple-block[data-simple=user_message] .ctx-simple-text")
+        .first.inner_text(),
+        "Lecture simple (cloud) : « Vos messages » montre le message, décodé",
+    )
+    _ctx_mode(r, "Lecture groupée")
     r.shot("02-llm-nu")
     r.send("Bonjour [sans-usage]")
     total = r.page.locator("#ctx .ctx-total").inner_text()
@@ -1345,6 +1356,77 @@ def _cache_not_reused(r: Run) -> None:
             follow.click()  # the frozen view back to live, for what follows
     finally:
         r.set_brick("Prompt système", was)
+
+
+def _decoded(text: str, chat: bool) -> str:
+    """A segment's text as the page shows it: chat mode's JSON fragments decoded (app.js
+    `decodeFragment`)."""
+    if not chat:
+        return text
+    try:
+        value = json.loads(f'"{text}"')
+    except ValueError:
+        return text
+    return value if isinstance(value, str) else text
+
+
+def _simple_view_checks(r: Run, rendered: list[dict[str, Any]]) -> None:
+    """E6 (H-17): « Lecture simple », the system prompt, the history and the messages as the
+    text itself, what it leaves out named (from the first call's segments), the exact text one
+    click away (button of the note or of the switch, focus on « Texte exact »), « Hors brique »
+    explained by a written line."""
+    page = r.page
+    group = page.get_by_role("group", name="Affichage du contexte")
+    expect(group.get_by_role("button", name="Lecture simple", exact=True)).to_have_attribute(
+        "aria-pressed", "true", timeout=5000
+    )
+    chat = rendered[0].get("body") is not None
+    first = rendered[0]["segments"]
+    wanted = [_decoded(s["text"], chat) for s in first if s["kind"] == "system_prompt"]
+    shown = {"system_prompt", "history", "user_message", "template"}
+    left_out = list(dict.fromkeys(s["label_text"] for s in first if s["kind"] not in shown))
+    if any(s["kind"] == "template" for s in first):
+        left_out.append("gabarit")
+    blocks = page.locator("#ctx .ctx-call").first.locator(".ctx-simple-block")
+    kinds = blocks.evaluate_all("bs => bs.map(b => b.dataset.simple)")
+    texts = (
+        page.locator("#ctx .ctx-call")
+        .first.locator(".ctx-simple-block[data-simple=system_prompt] .ctx-simple-text")
+        .all_inner_texts()
+    )
+    r.check(
+        kinds[-1:] == ["user_message"] and (texts == wanted),
+        "Lecture simple : blocs « Prompt système » (texte exact) puis « Vos messages »",
+        f"{kinds} {texts!r:.120}",
+    )
+    r.check(
+        page.locator("#ctx .ctx-call").first.locator(".ctx-produced").count() >= 1,
+        "Lecture simple : ce que le modèle produit suit, sur son fond",
+    )
+    note = page.locator("#ctx .ctx-simple-note").first.inner_text()
+    r.check(
+        "Cette lecture" in note and all(w in note for w in left_out),
+        "Lecture simple : la ligne dit ce qu'elle ne montre pas",
+        note,
+    )
+    brick = page.locator("#ctx .ctx-brick-note")
+    r.check(
+        brick.count() == 1
+        and brick.is_visible()
+        and "Hors brique" in brick.inner_text()
+        and "votre message" in brick.inner_text(),
+        "« Hors brique » : une ligne écrite et visible dans Contexte LLM",
+        brick.inner_text() if brick.count() else "absente",
+    )
+    page.locator("#ctx .ctx-simple-exact").first.focus()
+    page.keyboard.press("Enter")
+    exact_button = group.get_by_role("button", name="Texte exact", exact=True)
+    expect(exact_button).to_have_attribute("aria-pressed", "true", timeout=5000)
+    expect(exact_button).to_be_focused(timeout=5000)
+    r.check(
+        page.locator("#ctx pre.ctx-exact").count() >= 1,
+        "un clic sur « Voir le texte exact » : le texte exact est là",
+    )
 
 
 def _read_and_produced(r: Run, seq: int) -> None:
@@ -10583,6 +10665,8 @@ def s_local_server(r: Run) -> None:
         exact == prompts,
         "« Texte exact » : chaque texte est la jointure des segments de son appel (le prompt)",
     )
+    _ctx_mode(r, "Lecture simple")
+    _simple_view_checks(r, rendered)
     _ctx_mode(r, "Lecture groupée")
     # Story 34: nothing left the workstation during that turn.
     summary = page.inner_text("#schema-outbound")

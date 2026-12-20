@@ -508,10 +508,20 @@ main:
     claude_cache_refused: "Cache-Einstellung abgelehnt."
   ctx:
     modes:
+      simple: "Einfache Ansicht"
       grouped: "Gruppiert"
       exact: "Exakter Text"
       body: "JSON-Body"
     mode_label: "Kontextanzeige"
+    brick_note: "„{name}“: was aus keinem Baustein der Bausteinleiste stammt, etwa Ihre Nachricht, die Formatierung der Vorlage und die Antwort des Modells."
+    simple:
+      system: "Systemprompt"
+      history: "Verlauf"
+      messages: "Ihre Nachrichten"
+      template: "die Formatierung der Vorlage"
+      left_out: "Diese Ansicht zeigt nicht: {what}."
+      nothing_else: "Diese Ansicht zeigt alles, was gesendet wird."
+      see_exact: "Exakten Text ansehen"
     cloud_banner: "Cloud-Modell: Dieser Kontext ist der an den Anbieter gesendete JSON-Body."
     source_api: "vom Anbieter gemeldete Summe"
     source_sum: "Summe der Segmente"
