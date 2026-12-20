@@ -846,3 +846,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:40 · H4 · attente humaine · étape 1 faite (spec-h4-mode-formateur.md) ; 3 questions de produit posées à Anaël · 9cc53de2
 - 2026-12-20 19:42 · H4 · décision · Anaël valide toutes les recommandations (1 A avec B ; 2 oui ; 3 chronomètre simple) · -
 - 2026-12-20 19:42 · H4 · dev · étape 2 lancée (Sonnet) · 349044b6
+- 2026-12-20 19:42 · E5 · second-avis · 1 medium (test faux-vert : « recette » trouvé dans un nom de fichier existant), 2 low · fd047cd8
+- 2026-12-20 19:42 · E5 · review · lancé (Sonnet) · fd047cd8
