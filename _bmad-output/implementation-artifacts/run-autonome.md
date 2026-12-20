@@ -504,3 +504,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 01:08 · B6 · décision · orchestrateur : captures de tools/e2e/screenshots (144) régénérées après les lots C et D, qui changent encore l'apparence (suite E2E complète, plusieurs heures) ; noté dans les limites de la 2.5.0 · f8715ad1
 - 2026-12-20 01:08 · version · 2.5.0 · PR #227 ouverte (lot B, C4, D1, D1b, D2, D4) · f8715ad1
 - 2026-12-20 01:08 · D3 · dev · lancé · f8715ad1
+- 2026-12-20 01:18 · version · 2.5.0 · PR #227 MERGED, tag v2.5.0, release publiée · b11af3a4
