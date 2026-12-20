@@ -665,7 +665,7 @@ g4_state_of_art:
   - id: a2a_mcp
     title_text: 'A2A et MCP : agent vers agent, agent vers outil'
     body_text: 'MCP relie un agent à ses outils et à ses données. A2A (Agent2Agent) relie un agent à d''autres agents, qui restent des boîtes noires les uns pour les autres. Les deux protocoles sont ouverts et se complètent, ils ne se remplacent pas. Dans sa version de juillet 2026, MCP n''a plus de phase d''initialisation en deux messages ni de session côté serveur.'
-    shows_text: 'L''atelier montre MCP, c''est-à-dire l''accès d''un agent à des outils ; il ne montre pas A2A.'
+    shows_text: 'L''atelier montre MCP, c''est-à-dire l''accès d''un agent à des outils ; il ne montre pas A2A. L''atelier MCP nomme la version du protocole qu''il utilise, et son encadré daté sépare ce qui a changé en juillet 2026 (dont le retrait de la poignée de main initialize et notifications/initialized) : voir cet encadré.'
     facts:
     - text: 'A2A est un protocole ouvert d''échange entre agents : ils collaborent sans partager leur mémoire, leurs outils ni leur logique interne.'
       url: https://a2a-protocol.org/latest/
@@ -726,7 +726,7 @@ g4_state_of_art:
       published: false
   - id: identity_trust
     title_text: 'Identité de l''agent et confiance dans un serveur MCP tiers'
-    body_text: 'Deux questions se posent. Le serveur sait-il qui lui parle, et pour qui l''agent agit-il ? Et l''agent peut-il faire confiance à un serveur qu''il n''a pas écrit ? MCP prévoit une autorisation facultative fondée sur OAuth 2.1, et déconseille fermement de faire suivre un jeton à un autre service. Côté confiance, la description d''un outil est lue par le modèle sans que l''utilisateur la voie : une consigne cachée peut y être glissée.'
+    body_text: 'Deux questions se posent. Le serveur sait-il qui lui parle, et pour qui l''agent agit-il ? Et l''agent peut-il faire confiance à un serveur qu''il n''a pas écrit ? MCP prévoit une autorisation facultative fondée sur OAuth 2.1, et interdit explicitement de faire suivre un jeton à un autre service. Côté confiance, la description d''un outil est lue par le modèle sans que l''utilisateur la voie : une consigne cachée peut y être glissée.'
     facts:
     - text: 'Révision 2025-11-25 de MCP : l''autorisation est facultative ; pour les transports HTTP elle repose sur OAuth 2.1, et le serveur publie ses métadonnées de ressource protégée.'
       url: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization

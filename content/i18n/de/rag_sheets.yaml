@@ -657,7 +657,7 @@ g4_state_of_art:
   - id: a2a_mcp
     title_text: 'A2A und MCP: Agent zu Agent, Agent zu Werkzeug'
     body_text: 'MCP verbindet einen Agenten mit seinen Werkzeugen und Daten. A2A (Agent2Agent) verbindet einen Agenten mit anderen Agenten, die füreinander Black Boxes bleiben. Beide Protokolle sind offen und ergänzen sich; keines ersetzt das andere. In seiner Version vom Juli 2026 hat MCP weder eine Initialisierungsphase mit zwei Nachrichten noch eine serverseitige Sitzung.'
-    shows_text: 'Der Workshop zeigt MCP, also den Zugriff eines Agenten auf Werkzeuge; A2A zeigt er nicht.'
+    shows_text: 'Der Workshop zeigt MCP, also den Zugriff eines Agenten auf Werkzeuge; A2A zeigt er nicht. Der MCP-Workshop nennt die verwendete Protokollversion, und sein datierter Kasten trennt, was sich im Juli 2026 geändert hat (darunter der Wegfall des Handshakes initialize und notifications/initialized): siehe diesen Kasten.'
     facts:
     - text: 'A2A ist ein offenes Protokoll für den Austausch zwischen Agenten: Sie arbeiten zusammen, ohne ihr Gedächtnis, ihre Werkzeuge oder ihre interne Logik zu teilen.'
       url: https://a2a-protocol.org/latest/

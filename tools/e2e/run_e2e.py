@@ -16382,7 +16382,7 @@ def s_rag_lab_sheets(r: Run) -> None:
         art_links = page.locator('#rag-sh-sheet [data-block="art-facts"] a[href^="https://"]')
         r.check(
             art_links.count() >= 1
-            and "2026-12-20" in page.inner_text("#rag-sh-sheet")
+            and "juillet 2026" in page.inner_text("#rag-sh-sheet")
             and "(source du 2026-" in page.inner_text('#rag-sh-sheet [data-block="art-facts"]'),
             "fiche d'état de l'art A2A et MCP : faits datés, lien https, date de consultation",
         )

@@ -74,17 +74,20 @@ def test_nothing_is_left_to_confirm_and_the_handshake_is_never_mandatory(lang):
         assert not MANDATORY.search(text), text
 
 
-def test_the_unconfirmed_facts_are_left_out():
-    blob = " ".join(_all_text(sheets.load_sheets("fr").g4_state_of_art))
-    for banned in (
-        "Operator",
-        "Agentic AI Foundation",
-        "AAIF",
-        "WorkBench",
-        "LangGraph",
-        "12 mars",
-    ):
-        assert banned not in blob
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_unconfirmed_facts_are_left_out(lang):
+    blob = " ".join(_all_text(sheets.load_sheets(lang).g4_state_of_art))
+    banned = ("Operator", "Agentic AI Foundation", "AAIF", "WorkBench", "LangGraph")
+    banned += {"fr": ("12 mars",), "en": ("March 12",), "de": ("12. März",)}[lang]
+    for word in banned:
+        assert word not in blob
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_mcp_sheet_points_to_the_dated_box_of_the_workshop(lang):
+    a2a = next(s for s in sheets.load_sheets(lang).g4_state_of_art.sheets if s.id == "a2a_mcp")
+    assert "2026" in a2a.shows_text and "notifications/initialized" in a2a.shows_text
+    assert "2025-11-25" not in a2a.shows_text  # the workshop's version is not frozen here
 
 
 def test_the_mcp_facts_follow_the_verified_table_of_the_spec():
@@ -106,3 +109,5 @@ def test_the_listing_and_the_page_serve_the_sheets(lang):
     assert [s["id"] for s in body["state_of_art"]["sheets"]] == IDS
     js = (config.repo_root() / "src/harness_lab/web/static/rag-sheets.js").read_text("utf-8")
     assert "state_of_art" in js and 'entry("art"' in js
+    for field in ("body_text", "shows_text", "facts", "published_text", "undated_text"):
+        assert field in js, field
