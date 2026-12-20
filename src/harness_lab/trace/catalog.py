@@ -2047,6 +2047,8 @@ class McpLabExchangeStartedPayload(BaseModel):
     question: str | None = None
     of: str | None = None
     doc_mode_requested: Literal["full", "lazy"] | None = None
+    # G8, a `connect` only: the protocol revision asked for (a public server: `handshake`).
+    revision: Literal["stateless", "handshake"] | None = None
 
 
 class _McpLabEnded(BaseModel):
@@ -2120,6 +2122,10 @@ class McpLabConnectEndedPayload(_McpLabEnded):
     capabilities: dict = {}
     server_info: dict | None = None
     protocol_version: str | None = None
+    # G8: the revision asked for, and, when the stateless one fell back on the handshake,
+    # why, written in the session's language.
+    revision: Literal["stateless", "handshake"] | None = None
+    revision_fallback_text: str | None = None
     tools: list[McpLabTool] | None = None
     resources: list[McpLabResource] | None = None
     prompts: list[McpLabPrompt] | None = None

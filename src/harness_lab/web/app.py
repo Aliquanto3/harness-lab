@@ -388,9 +388,11 @@ class RagLabValidateRequest(BaseModel):
 
 
 class McpLabConnectIntention(BaseModel):
-    """Story 6 (2026-09-30): the server the MCP workshop connects to, with its own connection."""
+    """Story 6 (2026-09-30): the server the MCP workshop connects to, with its own connection.
+    G8: the protocol revision, `stateless` (2026-07-28, the default) or `handshake`."""
 
     server: str
+    revision: Literal["stateless", "handshake"] = "stateless"
 
 
 class McpLabCallIntention(BaseModel):
@@ -1090,7 +1092,7 @@ def create_app(
         handshake ends; « Arrêter » (`stop`) closes the connection. Busy: 409 with the
         reason."""
         try:
-            return {"step_id": app_session.mcp_lab_connect(intention.server)}
+            return {"step_id": app_session.mcp_lab_connect(intention.server, intention.revision)}
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.mcp_server")) from None
         except SendRefused as refused:

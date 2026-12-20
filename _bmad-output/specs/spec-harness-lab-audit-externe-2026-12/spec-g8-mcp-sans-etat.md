@@ -1,0 +1,35 @@
+---
+title: G8 - MCP sans état sur le serveur local du glossaire
+status: review
+lot: G
+story: G8
+date: 2026-12-20
+---
+
+# G8 - MCP sans état sur le serveur local du glossaire (décision 7 b)
+
+## Décision d'Anaël (2026-12-19, option A)
+Un choix de révision dans l'Atelier MCP : « Sans état (2026-07-28) », par défaut, ou « Avec poignée de main (ancienne) ». La bibliothèque `mcp` reste en 2.2.0 ; `mcp/connection.py` (la brique) n'est pas touché. Essai préalable : `essai-g8-2026-12-19.md`.
+
+## Comment
+- `mcp.Client(mode="auto")` pour « sans état » (`server/discover`, puis `_meta` dans chaque requête), `mode="legacy"` pour la poignée de main (`LabConnection(revision=…)`, `mcp/lab.py`).
+- Repli : en `auto`, la bibliothèque passe d'elle-même à `initialize` quand `server/discover` échoue (vérifié : erreur -32601 et -32603). L'atelier le détecte par la version négociée (hors `MODERN_PROTOCOL_VERSIONS`) et écrit la raison (réponse du serveur à `server/discover`) dans `mcp_lab_connect_ended.revision_fallback_text` : note dans la Séquence et ligne sous `#mcp-version`.
+- La version affichée reste celle de la connexion (chemin G1 : `Handshake.protocol_version`).
+- Serveurs publics : poignée de main gardée (choix grisé, raison écrite sous le choix).
+- Choix mémorisé dans le navigateur (`harness_lab.mcp.revision`), comme la vue de l'architecture ; « Réinitialiser » ne le touche pas.
+- Événements : `revision` dans `mcp_lab_exchange_started` (connexion) et `mcp_lab_connect_ended`, plus `revision_fallback_text`. Intention `mcp_lab_connect` : champ `revision` (`stateless` par défaut, autre valeur : 422).
+- Textes : `methods."server/discover"` et bloc `g8_revision` de `content/mcp_lab.yaml`, fr/en/de. Phase de connexion sans état : « Pourquoi pas de poignée de main ? ».
+
+## Critères
+- Sans changer le choix : `server/discover`, ni `initialize` ni `notifications/initialized` ; `#mcp-version` = 2026-07-28.
+- « Avec poignée de main » : `initialize` puis `notifications/initialized`, version ancienne.
+- Serveur sans la révision 2026-07-28 : repli, connexion `ok`, raison écrite.
+
+## Fichiers
+`mcp/lab.py`, `session/app_session.py`, `trace/catalog.py`, `web/app.py`, `static/mcp.js`, `static/mcp.css`, `content/mcp_lab.yaml` et surcouches, `tests/test_mcp_lab.py`, E2E `mcp_lab` et `mcp_lab_page`.
+
+## Reports
+- Extension A+ : montrer l'absence de `Mcp-Session-Id` et l'en-tête `MCP-Protocol-Version` sur un serveur HTTP (serveur d'architecture local).
+- Brique MCP (`connection.py`) et serveurs publics en `auto` : à décider après observation du repli en HTTP.
+- Un serveur qui ne répondrait jamais à `server/discover` attendrait le délai de connexion (non testé).
+- Champs `resultType`, `cacheScope`, `ttlMs` de la réponse à `server/discover` non expliqués.

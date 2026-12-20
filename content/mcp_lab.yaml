@@ -77,6 +77,7 @@ transports:
 methods:
   initialize: "Le client se présente : version du protocole, capacités du client, nom et version. Le serveur répond par la version retenue, son nom et ses capacités : les primitives qu'il propose (ses types de services : outils, ressources, prompts)."
   "notifications/initialized": "Une notification, sans réponse ni identifiant : le client confirme que la session est ouverte."
+  "server/discover": "Révision 2026-07-28, sans état : le client demande au serveur ce qu'il propose (versions prises en charge, capacités, nom), sans ouvrir de session. Chaque requête qui suit porte elle-même sa version et les capacités du client, dans _meta."
   "tools/list": "Le client demande la liste des outils. Chaque outil vient avec son nom, sa description et le schéma de ses arguments : c'est ce que l'hôte met dans le contexte du modèle."
   "resources/list": "Le serveur a annoncé des ressources : le client en demande la liste. Chaque ressource a une adresse (URI), un nom et un type ; rien n'entre dans le contexte."
   "prompts/list": "Le serveur a annoncé des prompts : le client en demande la liste. Chaque prompt a un nom, une description et ses arguments ; l'hôte les propose à l'utilisateur, comme des commandes."
@@ -218,6 +219,39 @@ revisions:
     - "La demande d'information à l'utilisateur (elicitation), depuis 2025-06-18."
     - "La sortie structurée des outils, depuis 2025-06-18."
     - "Les tâches longues, apparues en 2025-11-25 à titre expérimental."
+
+# G8 : le choix de révision de l'atelier (serveur local du glossaire). Faits : tableau « Faits MCP
+# vérifiés pour G1 » du SPEC de l'audit externe ; échange réel capté (bibliothèque mcp 2.2).
+g8_revision:
+  legend_text: "Révision du protocole"
+  stateless_label_text: "Sans état (2026-07-28)"
+  handshake_label_text: "Avec poignée de main (ancienne)"
+  stateless_help_text: >-
+    Révision 2026-07-28 : ni poignée de main ni session. Le client appelle server/discover, puis
+    chaque requête porte sa version et les capacités du client dans _meta. Si le serveur ne
+    connaît pas cette révision, l'atelier se replie sur la poignée de main et le dit. Le choix
+    vaut pour la prochaine connexion.
+  handshake_help_text: >-
+    Révision précédente (jusqu'à 2025-11-25) : initialize puis notifications/initialized ouvrent
+    une session avant toute demande. Le choix vaut pour la prochaine connexion.
+  network_text: >-
+    Les serveurs publics gardent ici la poignée de main : le choix de révision s'applique au
+    glossaire local, lancé par HarnessLab.
+  why_label_text: "Pourquoi pas de poignée de main ?"
+  why_text: >-
+    En révision 2026-07-28, le protocole est sans état : plus d'initialize ni de
+    notifications/initialized, plus de session. Le client demande au serveur ce qu'il propose
+    (server/discover), puis chaque requête se présente seule, avec sa version et les capacités du
+    client dans _meta. Comme au restaurant : on demande la carte sans se présenter, et chaque
+    commande dit elle-même qui la passe. Ensuite, la carte : tools/list, resources/list,
+    prompts/list. Les capacités annoncées peuvent différer d'une révision à l'autre pour le même
+    serveur (par exemple listChanged) : c'est la bibliothèque du serveur qui les remplit.
+  fallback_text: >-
+    Ce serveur ne parle pas la révision 2026-07-28 (sa réponse à server/discover : « {cause} ») :
+    l'atelier s'est replié sur la poignée de main, en version {version}.
+  fallback_no_cause_text: >-
+    Ce serveur ne parle pas la révision 2026-07-28 : l'atelier s'est replié sur la poignée de
+    main, en version {version}.
 
 before:
   banner_text: "Schéma de principe : rien n'est capturé"

@@ -71,6 +71,7 @@ transports:
 methods:
   initialize: "The client introduces itself: protocol version, client capabilities, name and version. The server answers with the version kept, its name and its capabilities: the primitives it offers (its kinds of services: tools, resources, prompts)."
   "notifications/initialized": "A notification, with neither answer nor id: the client confirms the session is open."
+  "server/discover": "Revision 2026-07-28, stateless: the client asks the server what it offers (supported versions, capabilities, name), without opening a session. Every request that follows carries its own version and the client's capabilities, in _meta."
   "tools/list": "The client asks for the list of tools. Each tool comes with its name, its description and the schema of its arguments: this is what the host puts in the model's context."
   "resources/list": "The server announced resources: the client asks for their list. Each resource has an address (URI), a name and a type; nothing enters the context."
   "prompts/list": "The server announced prompts: the client asks for their list. Each prompt has a name, a description and its arguments; the host offers them to the user, as commands."
@@ -210,6 +211,38 @@ revisions:
     - "Asking the user for information (elicitation), since 2025-06-18."
     - "Structured tool output, since 2025-06-18."
     - "Long-running tasks, which appeared in 2025-11-25 as experimental."
+
+# G8: the workshop's choice of revision (local glossary server).
+g8_revision:
+  legend_text: "Protocol revision"
+  stateless_label_text: "Stateless (2026-07-28)"
+  handshake_label_text: "With a handshake (older)"
+  stateless_help_text: >-
+    Revision 2026-07-28: no handshake, no session. The client calls server/discover, then every
+    request carries its version and the client's capabilities in _meta. If the server does not
+    know this revision, the workshop falls back on the handshake and says so. The choice applies
+    to the next connection.
+  handshake_help_text: >-
+    Previous revision (up to 2025-11-25): initialize then notifications/initialized open a
+    session before any request. The choice applies to the next connection.
+  network_text: >-
+    Public servers keep the handshake here: the choice of revision applies to the local
+    glossary, launched by HarnessLab.
+  why_label_text: "Why no handshake?"
+  why_text: >-
+    In revision 2026-07-28, the protocol is stateless: no more initialize or
+    notifications/initialized, no more session. The client asks the server what it offers
+    (server/discover), then every request introduces itself, with its version and the client's
+    capabilities in _meta. As in a restaurant: you ask for the menu without introducing
+    yourself, and every order says who places it. Then the menu: tools/list, resources/list,
+    prompts/list. The capabilities announced may differ from one revision to the other for the
+    same server (listChanged, for instance): the server's library fills them in.
+  fallback_text: >-
+    This server does not speak revision 2026-07-28 (its answer to server/discover: “{cause}”):
+    the workshop fell back on the handshake, in version {version}.
+  fallback_no_cause_text: >-
+    This server does not speak revision 2026-07-28: the workshop fell back on the handshake, in
+    version {version}.
 
 before:
   banner_text: "Schema of principle: nothing is captured"

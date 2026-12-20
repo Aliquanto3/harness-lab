@@ -3,7 +3,8 @@
 The workshop opens connections of its own, never the brick's (a sandbox): a
 `LabConnection` is an `McpConnection` whose transport is tapped and whose `_serve` runs
 the extended handshake (`initialize`, `notifications/initialized`, then `tools/list`,
-`resources/list` and `prompts/list`, each only when the server announces it), then a queue
+`resources/list` and `prompts/list`, each only when the server announces it), or, in the
+stateless revision 2026-07-28 (G8), `server/discover` instead of the first two, then a queue
 of operations (`call_tool`, `read_resource`, `get_prompt`). Every JSON-RPC message the
 SDK's session writes to the transport, or reads from it, is captured as it passes,
 serialized as the transport serializes it (`model_dump_json(by_alias=True,
@@ -46,6 +47,7 @@ from mcp_types import (
     ReadResourceResult,
 )
 from mcp_types.jsonrpc import CONNECTION_CLOSED
+from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from harness_lab import config
@@ -56,10 +58,12 @@ from harness_lab.messages import msg, number
 from harness_lab.net.guard import find_blocked
 from harness_lab.trace.scope import TraceScope
 
-# The methods the workshop explains, in the order of a real exchange (AD-27: eight).
+# The methods the workshop explains, in the order of a real exchange (AD-27: eight, plus
+# G8's `server/discover`, the stateless revision's opening).
 METHODS = (
     "initialize",
     "notifications/initialized",
+    "server/discover",
     "tools/list",
     "resources/list",
     "prompts/list",
@@ -84,6 +88,13 @@ PIECES = (
 # CAP-8: every server of `servers.ALL_IDS`, so a server added there only needs its
 # `before.integrations` and `servers` lines to appear in full, no further Python change.
 BEFORE = ALL_IDS
+# G8: the protocol revisions the workshop offers for its local server. `stateless` is the
+# revision 2026-07-28 (`mcp.Client(mode="auto")`: `server/discover`, the SDK falling back on
+# the handshake when the server does not answer it), `handshake` the older one (`legacy`).
+REVISIONS = ("stateless", "handshake")
+DEFAULT_REVISION = "stateless"
+STATELESS_VERSIONS = MODERN_PROTOCOL_VERSIONS  # ("2026-07-28",) in mcp 2.2
+_CLIENT_MODES = {"stateless": "auto", "handshake": "legacy"}
 
 
 # ---------- the page's texts (content/mcp_lab.yaml, AD-19) ----------
@@ -161,6 +172,35 @@ class RevisionsText(_Strict):
         return self
 
 
+class RevisionChoiceText(_Strict):
+    """G8: the choice of revision (stateless 2026-07-28 or the older handshake), its help,
+    why a public server keeps the handshake, the stateless opening's « Pourquoi », and the
+    fallback said on screen (`{version}`, and `{cause}`: the server's answer to
+    `server/discover`)."""
+
+    legend_text: str = Field(min_length=1)
+    stateless_label_text: str = Field(min_length=1)
+    handshake_label_text: str = Field(min_length=1)
+    stateless_help_text: str = Field(min_length=1)
+    handshake_help_text: str = Field(min_length=1)
+    network_text: str = Field(min_length=1)
+    why_label_text: str = Field(min_length=1)
+    why_text: str = Field(min_length=1)
+    fallback_text: str = Field(min_length=1)
+    fallback_no_cause_text: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _placeholders(self) -> RevisionChoiceText:
+        for name, variables in (
+            ("fallback_text", ("{cause}", "{version}")),
+            ("fallback_no_cause_text", ("{version}",)),
+        ):
+            for variable in variables:
+                if variable not in getattr(self, name):
+                    raise ValueError(f"g8_revision.{name} : il manque {variable}")
+        return self
+
+
 class BeforeText(_Strict):
     """« Avant MCP »: a schema of principle, nothing captured."""
 
@@ -207,6 +247,7 @@ class McpLabContent(_Strict):
     servers: dict[str, ServerSourceText]
     restaurant: dict[str, PieceText]
     revisions: RevisionsText
+    g8_revision: RevisionChoiceText
     before: BeforeText
 
     @model_validator(mode="after")
@@ -321,7 +362,7 @@ def summary(method: str, message_type: str, data: Any, lang: str) -> str | None:
     result = data.get("result")
     if not isinstance(result, dict):
         return None
-    if method == "initialize":
+    if method in ("initialize", "server/discover"):
         caps = result.get("capabilities") or {}
         named = [c for c in _CAPABILITIES if c in caps]  # `experimental` is not a primitive
         if not named:
@@ -605,6 +646,9 @@ class Handshake:
     )
     server_info: dict[str, Any] | None = None
     protocol_version: str | None = None
+    revision: str = "handshake"  # G8: the revision asked for (`REVISIONS`)
+    fell_back: bool = False  # G8: stateless asked, the server answered the handshake only
+    fallback_cause: str | None = None  # the server's answer to `server/discover`, if any
     tools: list[Any] | None = None
     resources: list[Any] | None = None
     prompts: list[Any] | None = None
@@ -638,7 +682,10 @@ class LabConnection(McpConnection):
         call_timeout: float,
         language: str = "fr",
         on_lost: Callable[[LabConnection], None] | None = None,
+        revision: str = DEFAULT_REVISION,
     ) -> None:
+        if revision not in REVISIONS:
+            raise ValueError(revision)
         super().__init__(
             server,
             loop,
@@ -650,6 +697,7 @@ class LabConnection(McpConnection):
         self.idle_scope = self.scope = scope
         self.handshake: Handshake | None = None  # filled once `initialize` answered
         self.on_lost = on_lost
+        self.revision = revision
         self._closing = False
 
     def begin(self, step_id: str) -> None:
@@ -690,9 +738,15 @@ class LabConnection(McpConnection):
     async def _serve(self, ready: asyncio.Future[Any]) -> None:
         async with AsyncExitStack() as stack:
             transport = self._transport(stack)
-            client = await stack.enter_async_context(Client(transport, mode="legacy", cache=None))
+            mode = _CLIENT_MODES[self.revision]
+            client = await stack.enter_async_context(Client(transport, mode=mode, cache=None))
             caps = client.server_capabilities
             info = client.server_info
+            # G8: `auto` falls back on the handshake when `server/discover` fails; the version
+            # the connection negotiated says which revision was spoken.
+            fell_back = (
+                self.revision == "stateless" and client.protocol_version not in STATELESS_VERSIONS
+            )
             handshake = self.handshake = Handshake(
                 capabilities=caps.model_dump(mode="json", by_alias=True, exclude_none=True),
                 primitives={
@@ -704,6 +758,9 @@ class LabConnection(McpConnection):
                 if info is not None
                 else None,
                 protocol_version=client.protocol_version,
+                revision=self.revision,
+                fell_back=fell_back,
+                fallback_cause=self._discover_cause() if fell_back else None,
             )
             for method, attribute, fetch in _LISTS:
                 if not handshake.primitives[attribute]:
@@ -748,6 +805,24 @@ class LabConnection(McpConnection):
                 finally:
                     self.scope = self.idle_scope
                     self._calling = False
+
+    def _discover_cause(self) -> str | None:
+        """G8: why the server did not speak the stateless revision, as it answered
+        `server/discover` (its error's message, else the versions it supports)."""
+        text = self.capture.received("server/discover")
+        if text is None:
+            return None
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return None
+        error = data.get("error")
+        if isinstance(error, dict):
+            return str(error.get("message") or error.get("code") or "") or None
+        versions = (data.get("result") or {}).get("supportedVersions")
+        if isinstance(versions, list) and versions:
+            return ", ".join(str(v) for v in versions)
+        return None
 
     async def _run(self, ready: asyncio.Future[Any]) -> None:
         try:
