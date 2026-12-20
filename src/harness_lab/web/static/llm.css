@@ -968,9 +968,29 @@ body.llm-page {
   flex: none;
 }
 
+/* F4: the Draw's title and the « Essentiel / Complet » toggle on one line (the stage stays
+   within 1366 x 768); the toggle goes under the title when the line is too short. */
+.llm-output-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-1) var(--spacing-3);
+  margin: 0;
+}
+
+.llm-output-head .llm-output-title {
+  margin: 0;
+}
+
 .llm-view-toggle {
   display: flex;
   gap: var(--spacing-2);
+}
+
+/* The hit target's height exactly, no taller than it. */
+.llm-view-toggle .llm-button-secondary {
+  line-height: 1;
 }
 
 .llm-output-knobs .llm-actions .llm-note {

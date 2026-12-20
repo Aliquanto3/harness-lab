@@ -212,14 +212,16 @@
         </section>
         <p class="llm-output-arrow" data-text="stages.output.arrow_logits_text"></p>
         <section class="llm-output-part" id="part-draw" aria-labelledby="part-draw-title">
-          <h3 class="llm-output-title" id="part-draw-title"><span data-text="stages.output.draw_title_text">Tirage</span> <span class="llm-output-sub" data-text="stages.output.draw_text"></span></h3>
+          <div class="llm-output-head">
+            <h3 class="llm-output-title" id="part-draw-title"><span data-text="stages.output.draw_title_text">Tirage</span> <span class="llm-output-sub" data-text="stages.output.draw_text"></span></h3>
+            <div class="llm-view-toggle" id="sampling-view" role="group">
+              <button type="button" class="llm-button-secondary" id="sampling-view-essential" aria-pressed="true" data-text="sampling.view_essential_text">Essentiel</button>
+              <button type="button" class="llm-button-secondary" id="sampling-view-full" aria-pressed="false" data-text="sampling.view_full_text">Complet</button>
+            </div>
+          </div>
           <div class="llm-output-draw">
             <div class="llm-output-knobs">
-              <div class="llm-view-toggle" id="sampling-view" role="group">
-                <button type="button" class="llm-button-secondary" id="sampling-view-essential" aria-pressed="true" data-text="sampling.view_essential_text">Essentiel</button>
-                <button type="button" class="llm-button-secondary" id="sampling-view-full" aria-pressed="false" data-text="sampling.view_full_text">Complet</button>
-              </div>
-              <p class="llm-note" id="sampling-view-note"></p>
+              <p class="llm-note" id="sampling-view-note" hidden></p>
               <div class="sampling-controls is-compact" id="sampling-controls"></div>
               <div class="llm-actions">
                 <button type="button" id="sampling-reset" class="llm-button-secondary" data-text="sampling.reset_text">Revenir aux valeurs du harnais</button>

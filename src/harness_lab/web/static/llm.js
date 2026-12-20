@@ -1067,7 +1067,9 @@ function renderView() {
     $(`sampling-view-${id}`).setAttribute("aria-pressed", String(id === view));
   }
   $("sampling-view").setAttribute("aria-label", text("sampling.view_label_text"));
-  $("sampling-view-note").textContent = view === "essential" ? text("sampling.view_essential_note_text") : "";
+  const note = $("sampling-view-note");
+  note.textContent = view === "essential" ? text("sampling.view_essential_note_text") : "";
+  note.hidden = view !== "essential"; // an empty note would still take its margin
   for (const row of $("sampling-controls").querySelectorAll(".sampling-row")) {
     row.hidden = view === "essential" && row.dataset.setting !== "temperature";
   }

@@ -15159,7 +15159,7 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
     expect(page.locator("#token-chips .token-chip.is-produced")).to_have_count(1, timeout=5000)
     counts = _plain(page.inner_text("#token-counts"))
     r.check(
-        counts.startswith("5 tokens") and "dont 1 ajouté par l'OUTPUT" in counts,
+        counts.startswith("5 tokens") and "dont 1 ajouté par la Sortie" in counts,
         "compteurs de l'INPUT : ceux de la session, plus le token ajouté par l'OUTPUT",
         counts,
     )
