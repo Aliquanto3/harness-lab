@@ -139,8 +139,8 @@ development_status:
   epic-h: in-progress  # guide et outils du formateur
   h1-parcours-guide-scripte: done
   h2-parcours-eclair-et-progression-sauvegardee: done
-  h3-quiz-de-fin-de-module-et-predire-avant-de-voir: review
+  h3-quiz-de-fin-de-module-et-predire-avant-de-voir: done
   h4-mode-formateur: done
-  h5-memo-de-seance-exporte: review
+  h5-memo-de-seance-exporte: done
   # H6 (dictée vocale) non ouverte : décision 5, en réserve
   h7-reponses-tirees-des-contenus-du-depot: done
