@@ -873,3 +873,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 20:58 · H4 · review · passe 1 (Opus) : 2 medium de tests corrigés (E2E du menu, page outil exemptée du sélecteur de thème), 3 low corrigés ; CI verte ; PR #265 · df48c03e
 - 2026-12-20 20:58 · H4 · décision · orchestrateur : pas de passe 2 (correctifs de tests, CI verte) ; fuite restante dans le Journal (JSON brut de scenario_changed déplié en projection) et 2 échecs préexistants de projection_pages reportés à un correctif R7 · -
 - 2026-12-20 20:58 · H4 · fusion · PR #265 MERGED 814994b5
+- 2026-12-20 20:59 · H3 · dev · lancé (Sonnet), contenu dans content/quiz.yaml pour ne pas toucher scenarios.yaml (E4 en revue) · 814994b5
+- 2026-12-20 20:59 · R7 · dev · lancé (Sonnet) : notes masquées dans le Journal en projection, 2 échecs préexistants de projection_pages · 814994b5
