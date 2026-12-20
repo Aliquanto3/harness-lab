@@ -656,3 +656,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 10:48 · C5 · review · lancé (Opus) · 8dac9dbb
 - 2026-12-20 10:57 · F5 · CI · verte 8/8 · 5bb3fb51
 - 2026-12-20 10:57 · F5 · fusion · PR #241 MERGED · 0498d748
+- 2026-12-20 11:26 · C5 · review · passe 1 : 2 medium corrigés (CA9 à 16 cartes, 53 à 55 px, aucun nom coupé ; survol exclu des boutons inertes), 3 nits corrigés, 3 rejetés ; CA1 de cloud_catalog rouge sur main depuis Scaleway (I15, autre session) ; PR #244, CI verte · 420a1c86
+- 2026-12-20 11:26 · C5 · review · passe 2 lancée (Sonnet, + correctif CA1 cloud_catalog) · 420a1c86
