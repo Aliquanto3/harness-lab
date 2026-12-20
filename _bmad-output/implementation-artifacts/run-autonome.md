@@ -210,3 +210,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:05 · M0 · attente humaine · lire rapport-essai-m0, trancher la décision 24 (transport A2A de M4) et valider le gabarit, avant M4 · 1ed00756
 - 2026-12-21 00:07 · N6 · second-avis · 2 medium (tests de bascule contournés, fixture Qwen3 réduite), 4 low · 9dc97a4a
 - 2026-12-21 00:07 · N6 · review · lancé (Opus) · 9dc97a4a
+- 2026-12-21 00:10 · P0 · CI · rouge : test_bench_server::test_sse_load_client_against_a_local_stub (6 battements au lieu de 9 en 1,5 s, Windows, sans lien avec P0) ; job relancé · faa1d50f
