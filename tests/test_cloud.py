@@ -501,7 +501,6 @@ def test_scaleway_models_are_valid_allowed_and_greyed_without_key(monkeypatch):
     without `SCW_SECRET_KEY` the four models are unavailable with a reason naming Scaleway."""
     from harness_lab.net.guard import is_host_allowed
 
-    monkeypatch.delenv("SCW_SECRET_KEY", raising=False)  # conftest clears model-level keys only
     cfg = config.load_config()
     entries = [cfg.cloud_model(i) for i in SCALEWAY_IDS]
 

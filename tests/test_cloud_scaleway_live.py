@@ -75,10 +75,12 @@ def test_scaleway_model_streams_with_usage_and_calls_a_tool(model_id: str, key: 
         ]
     usage = next((c["usage"] for c in reversed(chunks) if c.get("usage")), None)
     deltas = [d for c in chunks for ch in c.get("choices", []) for d in [ch.get("delta", {})]]
+    text = "".join(d.get("content") or "" for d in deltas)
     report["stream"] = {
         "chunks": len(chunks),
         "usage": usage,
-        "text": "".join(d.get("content") or "" for d in deltas)[:80],
+        "text": text[:80],
+        "think_in_text": "<think>" in text,  # Qwen3: reasoning in content, not in a field
         "reasoning_fields": sorted({k for d in deltas for k in d if "reason" in k}),
     }
 

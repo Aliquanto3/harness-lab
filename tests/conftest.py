@@ -131,22 +131,27 @@ def _joined_header_warm_up(monkeypatch):
     monkeypatch.setattr(catalog, "warm_headers", joined)
 
 
-# Every `key_env` the presets of harness-lab.toml declare: a new preset's variable is removed
+# Every `key_env` the presets of harness-lab.toml declare, on a model or on its provider (I15:
+# SCW_SECRET_KEY, MISTRAL_API_KEY live on the provider): a new preset's variable is removed
 # without anyone having to think of it.
+_CLOUD = tomllib.loads(
+    (Path(__file__).resolve().parents[1] / "harness-lab.toml").read_text("utf-8")
+)["cloud"]
 _KEY_ENVS = sorted(
     {
-        model["key_env"]
-        for model in tomllib.loads(
-            (Path(__file__).resolve().parents[1] / "harness-lab.toml").read_text("utf-8")
-        )["cloud"]["models"]
-        if model.get("key_env")
+        entry["key_env"]
+        for entry in [*_CLOUD.get("models", []), *_CLOUD.get("providers", [])]
+        if entry.get("key_env")
     }
 )
 
 
 @pytest.fixture(autouse=True)
-def _no_cloud_key_variables(monkeypatch):
-    """Story 11b: a key the machine's environment provides never reaches a test."""
+def _no_cloud_key_variables(request, monkeypatch):  # noqa: ANN001
+    """Story 11b: a key the machine's environment provides never reaches a test. I15: except
+    the trials marked `cloud` (excluded by default), which read the operator's real key."""
+    if request.node.get_closest_marker("cloud") is not None:
+        return
     for name in _KEY_ENVS:
         monkeypatch.delenv(name, raising=False)
 

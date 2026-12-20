@@ -890,9 +890,9 @@ resend = true
 # stream_usage et sampling. AUCUN n'est « recommended » : rien n'a été essayé faute de clé.
 # Non vérifié, essai I15 à faire avec SCW_SECRET_KEY (voir essai-i15-scaleway.md) : appel
 # d'outils, raisonnement, usage en flux, fenêtre de contexte réelle de chaque modèle. Choix
-# prudents : `tools` vrai seulement pour les deux modèles dont Scaleway documente l'appel de
-# fonctions (Mistral Small 3.2, gpt-oss) ; contexte de 131 072 tokens partout (le plus bas
-# annoncé, à relever à l'essai). Un modèle qui échoue à l'appel d'outils sort du préréglage.
+# prudents : `tools` vrai seulement pour Mistral Small 3.2 et gpt-oss (appel d'outils documenté
+# par Scaleway, non vérifié par essai (I15, à lancer avec SCW_SECRET_KEY)), faux pour Gemma et
+# Qwen ; contexte de 131 072 tokens partout (valeur prudente, à relever à l'essai). Un modèle qui échoue à l'appel d'outils sort du préréglage.
 # FinOps : les prix de Scaleway sont en euros par million de tokens (scaleway.com/en/pricing/
 # model-as-a-service, relevés le 2026-12-20) ; convertis en dollars au taux [finops]
 # eur_per_usd = 0,86 (dollars = euros / 0,86), arrondis au centime. Prix d'origine en euros
@@ -942,6 +942,8 @@ provider_id = "scaleway"
 model = "qwen3.6-35b-a3b"
 # Appel d'outils et raisonnement non déclarés (prudence, non vérifiés) : la famille Qwen3
 # peut réfléchir avant de répondre, le format de ce raisonnement chez Scaleway est à relever.
+# Un champ `reasoning`/`reasoning_content` est lu sans déclaration ; si l'essai montre des
+# balises <think> dans content (`think_in_text` du rapport), déclarer format = "think_tags".
 tools = false
 context = 131072
 # 0,25 € / 1,50 € (0,29 $ / 1,74 $).
