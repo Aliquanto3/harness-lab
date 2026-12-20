@@ -193,3 +193,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:59 · J3 · second-avis · 2 medium (seuil CA9 abaissé à 15 cartes, commentaire contradictoire), 6 low · 89408e85
 - 2026-12-20 23:59 · J3 · review · lancé (Opus) : tenir CA9 à 16 si possible, sinon point à trancher par Anaël · 89408e85
 - 2026-12-20 23:59 · P0 · review · passe 2 (Sonnet) : aucun Important, 3 nits ; PR #282, CI en cours · faa1d50f
+- 2026-12-21 00:00 · L0 · review · passe 1 (Opus) : 1 high et 4 medium corrigés, dont l'environnement de l'enfant de mesure sans clé ni proxy ; règle 17/20 après réécriture de p11 et p12 ; PR ouverte, non fusionnée (incident et étiquettes à valider par Anaël) · 99928055
+- 2026-12-21 00:00 · L0 · review · passe 2 lancée (Sonnet, ciblée) · 99928055
