@@ -270,6 +270,20 @@ def test_a_system_prompt_changed_between_turns_is_named():
     session.close()
 
 
+def test_a_system_prompt_switched_off_after_the_tools_header_is_still_system():
+    # Qwen3.5 puts the tools header before the system text: the first byte that differs is
+    # template text left after the tools, not the prompt's own bytes (E2E local_server).
+    _, session = qwen_session(["Bonjour.", "Oui."], "short_memory", "tools", "system_prompt")
+    run(session, "Bonjour")
+    session.set_brick("system_prompt", False)
+    session.join()
+
+    (reread,) = of(run(session, "Ça va ?"), "prefix_not_reused")
+
+    assert reread["cause"] == "system"
+    session.close()
+
+
 def test_short_memory_off_resends_no_exchange_it_is_the_history():
     _, session = qwen_session(["Bonjour.", "Oui."])  # the bare LLM, the launch state
     run(session, "Bonjour")

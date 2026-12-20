@@ -9133,12 +9133,17 @@ class AppSession:
         # The system message: the leading run of its texts and of the template around them
         # (a skill or a documentation loaded in the turn comes later, after the history).
         system_end = None
+        run_end = 0
         for i, segment in enumerate(segments):
             if segment.kind in _SYSTEM_KINDS:
                 system_end = ends[i]
             elif segment.kind != SegmentKind.TEMPLATE:
                 break
-        if system_end is not None and offset <= system_end:
+            run_end = ends[i]
+        # Past the last system text, still inside the message's template (a template that puts
+        # the tools before the system prompt: the prompt removed, the first byte that differs
+        # is the template text that now follows the tools): the system message changed too.
+        if system_end is not None and (offset <= system_end or offset < run_end):
             return "system"
         return "history" if segments[index].kind in _CONVERSATION_KINDS else "template"
 
