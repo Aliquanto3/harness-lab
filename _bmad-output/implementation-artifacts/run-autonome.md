@@ -577,3 +577,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:42 · G1 · fusion · PR #232 MERGED · 94b9ad54
 - 2026-12-20 08:42 · F6 · second-avis · 4 medium (chemins dans les messages d'indisponibilité, route mémoire et erreur de chargement ; aria-busy qui empêche l'annonce), 2 low · 4a985216
 - 2026-12-20 08:42 · F6 · review · lancé · 4a985216
+- 2026-12-20 08:42 · G4 · dev · lancé (place libérée par G1 ; faits sourcés seulement, pas de « à confirmer ») · 94b9ad54
