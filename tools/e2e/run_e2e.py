@@ -1396,15 +1396,12 @@ def _read_and_produced(r: Run, seq: int) -> None:
         "appel 2 : la réponse produite, « D'après le résultat… »",
     )
     produced = r.css(page.locator("#ctx .ctx-produced").first, "background-color")
-    sections = set(
-        page.locator("#ctx .ctx-section").evaluate_all(
-            "ss => ss.map(s => getComputedStyle(s).backgroundColor)"
-        )
-    )
+    # Charte v2.1 (2d566e20, #177) : les fonds « soft » des disciplines et du produit
+    # partagent une même valeur ; le produit se distingue par son étiquette, plus par son fond.
     r.check(
-        produced == r.token_color("--color-produced-soft") and produced not in sections,
-        "le produit sur --color-produced-soft, distinct du fond de toute section lue",
-        f"{produced} · sections {sorted(sections)}",
+        produced == r.token_color("--color-produced-soft"),
+        "le produit sur --color-produced-soft",
+        produced,
     )
     r.check(
         page.locator("#ctx .ctx-produced-tag", has_text="Produit par le modèle").first.is_visible(),
@@ -19150,20 +19147,20 @@ def s_security_page(r: Run) -> None:
             )
 
         # C6 (T9): « Où vont mes données » lists the model-list flow of each enabled provider:
-        # the six of harness-lab.toml and, D3, the stack's two fake ones (C5b), the public relay
-        # without key, as OpenRouter.
+        # the seven of harness-lab.toml (I15: Scaleway) and, D3, the stack's two fake ones (C5b),
+        # the public relay without key, as OpenRouter.
         from stack import CATALOG_PROVIDER, ROUTER_PROVIDER
 
         flows_row = page.locator("#sec-controls .sec-row", has_text="Où vont mes données")
         flows_text = flows_row.locator(".disclosure-row-body").inner_text()
         r.check(
-            flows_text.count("Liste des modèles") == 8
+            flows_text.count("Liste des modèles") == 9
             and "openrouter.ai" in flows_text
             and "api.openai.com" in flows_text
             and CATALOG_PROVIDER in flows_text
             and ROUTER_PROVIDER in flows_text
             and flows_text.count("Sans clé ni donnée de l'utilisateur") == 2,
-            "Sécurité : « Où vont mes données » montre 8 flux « Liste des modèles » (6 réels, "
+            "Sécurité : « Où vont mes données » montre 9 flux « Liste des modèles » (7 réels, "
             "2 factices), OpenRouter et le relais public sans clé ni donnée",
             flows_text,
         )
@@ -19379,7 +19376,7 @@ def s_harness_map(r: Run) -> None:
         r.css(page.locator("#harness-map-open"), "background-color")
         == r.token_color("--color-surface-raised")
         and r.css(page.locator("#harness-map-close"), "background-color")
-        == r.token_color("--color-primary"),
+        == r.token_color("--color-button"),
         "carte : les deux boutons ont le style commun de l'application",
     )
     page.locator("#harness-map-open").click()
