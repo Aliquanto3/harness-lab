@@ -565,3 +565,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:36 · F1 · dev · lancé en avance (place libérée par G5 ; textes de rag_lab.yaml, h1 et title de rag.html seulement) · 44cdd86a
 - 2026-12-20 08:36 · C2 · dev · fini : flèches ‹ › recréées près du sélecteur (grisées avec raison D1), libellé de zone de entier à 1440 ; E2E barre_du_bas 44/44 ; échecs linked_view en projection étroite laissés à C3 · 84e31f25
 - 2026-12-20 08:36 · C2 · second-avis · lancé · 84e31f25
+- 2026-12-20 08:38 · G4 · décision · faits sourcés relevés d'avance (g4-faits-sources-2026-12-20.md : ~34 sourcés, 9 à confirmer, non écrits tels quels) ; G4 attend une place libre · 44cdd86a
