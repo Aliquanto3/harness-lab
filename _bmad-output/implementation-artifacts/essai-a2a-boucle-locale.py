@@ -2,15 +2,18 @@
 
 Not part of the product. Run from the repository root, in a throwaway overlay:
 
-    uv run --no-build --with "a2a-sdk[http-server]==1.4.1" python _bmad-output/implementation-artifacts/essai-a2a-boucle-locale.py
+    uv run --frozen --no-sync --no-build --with "a2a-sdk[http-server]==1.4.1" python _bmad-output/implementation-artifacts/essai-a2a-boucle-locale.py
 
+`--frozen --no-sync` leave the project's .venv and uv.lock untouched; the SDK lands in uv's cache only.
 What it does, without any model, key or remote call:
 1. starts a "reviewer" A2A agent (Starlette + uvicorn) on 127.0.0.1, free port;
 2. fetches its agent card at /.well-known/agent-card.json;
 3. sends the M0 relay template (hand-written JSON-RPC, no SDK on the client side);
-4. sends the same relay through the SDK client, on an httpx client we own
-   (the way M4 would pass net/factory.create_client);
-5. prints every exchange as it went on the wire, plus import time and memory.
+4. sends a message through the SDK client, on an httpx.AsyncClient we own
+   (trust_env=False: an office HTTP_PROXY must never receive 127.0.0.1);
+5. sends one more through the SDK client on the project's own client,
+   net/factory.create_async_client (an httpx2.AsyncClient, accepted by a2a-sdk 1.4.1);
+6. prints every exchange as it went on the wire, plus import time and memory.
 """
 
 from __future__ import annotations
@@ -158,7 +161,7 @@ async def main() -> int:
     base = f"http://127.0.0.1:{port}"
     ok = True
     async with httpx.AsyncClient(event_hooks={"request": [on_request], "response": [on_response]},
-                                 headers={"A2A-Version": "1.0"}) as client:
+                                 headers={"A2A-Version": "1.0"}, trust_env=False) as client:
         card = (await client.get(f"{base}/.well-known/agent-card.json")).json()
         ok &= card.get("supportedInterfaces", [{}])[0].get("protocolVersion") == "1.0"
 
@@ -178,6 +181,19 @@ async def main() -> int:
         async for chunk in sdk.send_message(SendMessageRequest(message=msg)):
             sdk_result = MessageToDict(chunk)
         ok &= "task" in sdk_result
+
+    # The project's async client (AD-15 factory): httpx2, no trust_env, loopback reached
+    # directly and never traced. Not loopback-only: M4 would add that hook.
+    from harness_lab.net.factory import create_async_client
+    from harness_lab.trace.scope import TraceScope
+
+    async with create_async_client(lambda: TraceScope(), timeout=5.0) as factory_client:
+        sdk = await create_client(agent=f"{base}", client_config=ClientConfig(streaming=False, httpx_client=factory_client))
+        msg = Message(message_id=str(uuid.uuid4()), role=Role.ROLE_USER, parts=[Part(text="Par la fabrique.")])
+        factory_result: dict = {}
+        async for chunk in sdk.send_message(SendMessageRequest(message=msg)):
+            factory_result = MessageToDict(chunk)
+        ok &= factory_result.get("task", {}).get("status", {}).get("state") == "TASK_STATE_COMPLETED"
     server.should_exit = True
     thread.join(timeout=5)
 
@@ -189,7 +205,7 @@ async def main() -> int:
     except ImportError:
         pass
     sys.stdout.reconfigure(encoding="utf-8")  # the Windows console would mangle accents
-    print(json.dumps({"ok": bool(ok), "import_s": round(IMPORT_S, 2), "rss_mib": rss,
+    print(json.dumps({"ok": bool(ok), "factory_client": type(factory_client).__module__ + "." + type(factory_client).__name__, "import_s": round(IMPORT_S, 2), "rss_mib": rss,
                       "python": sys.version.split()[0], "wire": WIRE}, ensure_ascii=False, indent=1))
     return 0 if ok else 1
 
