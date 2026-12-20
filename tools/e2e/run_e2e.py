@@ -6010,7 +6010,10 @@ def s_programme(r: Run) -> None:
     expected = [
         [f"Module {i} · {m['title_text']} · {m['duration_min']} min", m["scenarios"]]
         for i, m in enumerate(content["program"], start=1)
-    ] + [["Transverses et métier", content["transverse"]]]
+    ] + [
+        ["Transverses et métier", content["transverse"]],
+        ["Annexe", content["annex"]],  # lot E (E2): outside the common path
+    ]
     read = (
         "() => [...document.querySelectorAll('#scenario-picker optgroup')].map(g =>"
         " [g.label, [...g.querySelectorAll('option')].map(o => o.value)])"
@@ -6019,7 +6022,7 @@ def s_programme(r: Run) -> None:
     ok, took = r.poll(lambda: r.page.evaluate(read) == expected, 10)
     r.check(
         ok,
-        "sélecteur : modules dans l'ordre de FR-38, puis « Transverses et métier »",
+        "sélecteur : modules dans l'ordre de FR-38, puis « Transverses et métier » et « Annexe »",
         str(r.page.evaluate(read))[:400],
     )
     first = content["program"][4]["scenarios"][0]
@@ -20064,7 +20067,8 @@ def _compaction_cache(r: Run) -> None:
 
 
 def s_cache_module(r: Run) -> None:
-    """V1.3 story 6 (CAP-6): the « Cache » module, 45 minutes, five scenarios; the gestures are
+    """V1.3 story 6 (CAP-6): the « Cache » module, 45 minutes, four scenarios
+    (the bilan is in the annex); the gestures are
     in the instructions, nothing is scripted. On the fake local engine: two prompts of
     « Lire le cache » give a read part; « Casser le préfixe » (the system prompt switched off)
     gives the cause « message système modifié »; « Vider le cache » gives « cache vidé »."""
@@ -20075,9 +20079,9 @@ def s_cache_module(r: Run) -> None:
     r.check(
         module["title_text"] == "Cache"
         and module["duration_min"] == 45
-        and module["scenarios"]
-        == ["cache_read", "cache_prefix", "cache_expiry", "cache_claude", "cache_bilan"],
-        "module « Cache » : 45 min, cinq scénarios",
+        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_expiry", "cache_claude"]
+        and content["annex"] == ["cache_bilan"],
+        "module « Cache » : 45 min, quatre scénarios ; « Lire un bilan » en annexe",
         str(module),
     )
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake

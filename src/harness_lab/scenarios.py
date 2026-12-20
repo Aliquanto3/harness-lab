@@ -100,10 +100,13 @@ class ScenariosContent(BaseModel):
 
     program: list[Module]
     transverse: list[str] = []
+    # Lot E (E2): scenarios outside the common path, after the transverse ones; they count in
+    # no module's duration.
+    annex: list[str] = []
     scenarios: dict[str, Scenario]
 
     def payload(self, fill: Callable[[str], str] = str) -> dict[str, Any]:
-        """`scenario_changed.program`: modules then transverse, scenarios inlined; `fill`
+        """`scenario_changed.program`: modules, transverse then annex, scenarios inlined; `fill`
         completes the instructions with the configuration's values (story 16: `{candidates}`,
         `{keep}`)."""
 
@@ -135,10 +138,11 @@ class ScenariosContent(BaseModel):
                 for m in self.program
             ],
             "transverse": [entry(i) for i in self.transverse],
+            "annex": [entry(i) for i in self.annex],
         }
 
 
-EMPTY_PROGRAM: dict[str, Any] = {"modules": [], "transverse": []}
+EMPTY_PROGRAM: dict[str, Any] = {"modules": [], "transverse": [], "annex": []}
 
 
 def load_scenarios(
@@ -155,6 +159,7 @@ def load_scenarios(
             wanted = getattr(scenario, field) or []
             unknown += [f"{scenario_id}.{field}: {i}" for i in wanted if i not in ids]
     referenced = [i for m in content.program for i in m.scenarios] + content.transverse
+    referenced += content.annex
     unknown += [f"programme : {i}" for i in referenced if i not in content.scenarios]
     if unknown:
         raise ValueError(f"{path}: unknown ids {unknown}")

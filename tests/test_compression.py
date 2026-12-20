@@ -794,11 +794,11 @@ def test_cli_sets_the_offline_variables_before_third_party_imports():
 def test_scenario_compression_opens_the_long_context_module():
     scenarios = (config.content_dir() / "scenarios.yaml").read_text(encoding="utf-8")
     # Story 21: FR-38's last brick, after the sub-agent; V1.4-2: it opens the module « Contexte
-    # long et carte », before the harness map; V1.3-6: the « Cache » module comes after it.
+    # long » (the harness map moved to the conclusion, lot E E2); V1.3-6: « Cache » comes after.
     assert (
         scenarios.index("scenarios: [rag, rag_rerank, rag_agentic]")
         < scenarios.index("scenarios: [subagent]\n")
-        < scenarios.index("scenarios: [compression, compaction, harness_map]\n")
+        < scenarios.index("scenarios: [compression, compaction]\n")
         < scenarios.index("scenarios: [cache_read,")
         < scenarios.index("\ntransverse:")
     )

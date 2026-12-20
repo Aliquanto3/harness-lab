@@ -39,13 +39,16 @@ def test_real_content_loads_and_every_scenario_launches():
     # Story 21: FR-38's order, then the hosting and business scenarios (test_program.py).
     assert len(ids) == 32 and ids[0] == "bare_llm"
     assert ids[-4:] == ["data_flows", "soc", "iam", "sovereignty"]
-    assert len(program["modules"]) == 9
+    assert len(program["modules"]) == 10
+    # Lot E (E2): the annex, outside the modules and their durations, is launched like the rest.
+    assert [s["id"] for s in program["annex"]] == ["cache_bilan"]
+    ids += [s["id"] for s in program["annex"]]
     assert all(30 <= m["duration_min"] <= 60 for m in program["modules"])
     # Lot C (C3, decision 13 b): the pane on stage beside the Vue humain in projection mode,
     # Orchestration for « Skills et hooks » (H1's block reads step by step), else Contexte LLM.
     stages = {m["title_text"]: m["stage_pane"] for m in program["modules"]}
     assert stages.pop("Skills et hooks") == "orch"
-    assert set(stages.values()) == {"ctx"} and len(stages) == 8
+    assert set(stages.values()) == {"ctx"} and len(stages) == 9
 
     for scenario_id in ids:
         session.launch_scenario(scenario_id)
@@ -116,6 +119,45 @@ def test_first_scenario_of_module_3_has_the_previous_modules_bricks():
     # Story 21: module 3 is the RAG; the reasoning is not carried (content/scenarios.yaml).
     assert first == "rag"
     assert session._wanted == {"short_memory", "system_prompt", "global_memory", "tools", "rag"}
+    session.close()
+
+
+def test_resuming_a_reordered_module_has_the_right_bricks():
+    """Lot E (E2): the global memory now follows the native tools. A module 2 started directly
+    has no global memory yet (nor the reasoning); its next scenario brings it, with the demo
+    memory restored; the conclusion starts with every brick but the three never carried."""
+    session = booted_session(FakeEngine())
+    program = _latest("scenario_changed")["program"]
+    module_2 = program["modules"][1]["scenarios"]
+    assert [s["id"] for s in module_2] == [
+        "native_tools",
+        "global_memory",
+        "agent_loop",
+        "network_tools",
+    ]
+
+    session.launch_scenario("native_tools")
+    session.join()
+    assert session._wanted == {"short_memory", "system_prompt", "tools"}
+    session.launch_scenario("global_memory")
+    session.join()
+    assert session._wanted == {"short_memory", "system_prompt", "tools", "global_memory"}
+    session.launch_scenario("agent_loop")
+    session.join()
+    assert session._wanted == {"short_memory", "system_prompt", "tools", "global_memory"}
+    assert session._tools_enabled == {"get_datetime", "calculator"}
+    session.launch_scenario(program["modules"][-1]["scenarios"][0]["id"])
+    session.join()
+    assert session._wanted == {
+        "short_memory",
+        "system_prompt",
+        "global_memory",
+        "tools",
+        "mcp",
+        "skills",
+        "hooks",
+        "compression",
+    }
     session.close()
 
 
@@ -290,7 +332,11 @@ def test_invalid_content_gives_an_error_and_an_empty_programme(tmp_path, monkeyp
 
     errors = [p for p in (e.payload for e in _since(mark) if e.kind == "harness_error")]
     assert any("scenarios.yaml" in p["message_text"] and cause in p["cause"] for p in errors)
-    assert _latest("scenario_changed", mark)["program"] == {"modules": [], "transverse": []}
+    assert _latest("scenario_changed", mark)["program"] == {
+        "modules": [],
+        "transverse": [],
+        "annex": [],
+    }
     assert session.model_loaded and session.state == "idle"
     with pytest.raises(KeyError):
         session.launch_scenario("rag")
@@ -380,7 +426,7 @@ def test_a_failing_scenario_refresh_never_blocks_the_load_end(tmp_path, monkeypa
 def test_every_scenario_has_a_short_todo_text_in_each_language(lang):
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
-    assert len(scenarios) == 32
+    assert len(scenarios) == 33
     for scenario_id, scenario in scenarios.items():
         todo = scenario.get("todo_text")
         assert isinstance(todo, str) and todo.strip(), (lang, scenario_id)
@@ -421,7 +467,7 @@ def test_every_scenario_has_three_blocks_of_the_right_length_and_no_description(
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
     low, high = BRIEF_WORDS[lang]
-    assert len(scenarios) == 32
+    assert len(scenarios) == 33
     for scenario_id, scenario in scenarios.items():
         assert "description_text" not in scenario, (lang, scenario_id)
         brief = scenario["brief"]
