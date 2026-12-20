@@ -552,3 +552,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:23 · G3 · second-avis · lancé · e6be9057
 - 2026-12-20 08:23 · G1 · dev · fini : version lue dans la connexion (2025-11-25 sur le glossaire), encadré daté 6 + 3 lignes fr/en/de ; E2E mcp_lab 54/54 · f4f2031d
 - 2026-12-20 08:23 · G1 · second-avis · lancé · f4f2031d
+- 2026-12-20 08:24 · G5 · review · passe 1 : 1 medium corrigé (grammaire), 3 low corrigés, 2 rejetés ; PR #231 ouverte ; passe 2 lancée (Sonnet) · ec6a08f7
