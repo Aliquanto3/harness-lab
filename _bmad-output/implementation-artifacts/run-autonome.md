@@ -261,3 +261,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:33 · J13 · CI · verte · cfd79aab
 - 2026-12-21 00:33 · J13 · fusion · PR #286 MERGED 12314c1b · 12314c1b
 - 2026-12-21 00:33 · J13 · attente humaine · remesurer les trois variantes sur le PC cible, sonde Ollama ou llama-server, modèle de mesure de 0,5 à 0,6 milliard ; LLMLingua-2 écarté tant qu'aucun ONNX n'a de licence déclarée compatible (commandes en tête de rapport-banc-compression-2026-12.md) · 12314c1b
+- 2026-12-21 00:34 · K1 · second-avis · 3 medium (description fausse des cartes-questions, blocages des sous-agents non comptés, cas du blocage jamais exécuté), 5 low · 4461a1b0
+- 2026-12-21 00:34 · K1 · review · lancé (Opus) · 4461a1b0
