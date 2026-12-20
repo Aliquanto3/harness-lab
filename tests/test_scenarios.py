@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from fake_engine import FakeEngine, booted_session
+from fake_engine import QWEN3_TEMPLATE, FakeEngine, booted_session
 from test_bricks import HEADERS, _client
 from test_turn import _run
 
@@ -380,7 +380,10 @@ def test_scenario_with_a_capable_model_warns_nothing_and_a_switch_says_it_again(
     says it again (`scenario_changed` before `model_load_ended`)."""
     from harness_lab.models.load_registry import ModelChoice
 
-    engines = {"qwen": FakeEngine(architecture="qwen3"), "llama": FakeEngine(architecture="llama")}
+    engines = {
+        "qwen": FakeEngine(template=QWEN3_TEMPLATE, architecture="qwen3"),
+        "llama": FakeEngine(architecture="llama"),
+    }
     session = booted_session(engines["qwen"])
     session._engine_factory = lambda path, n_ctx: engines[Path(path).stem]
     session.launch_scenario("native_tools")

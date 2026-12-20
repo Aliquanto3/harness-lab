@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Iterator, Sequence
+from pathlib import Path
 
 from harness_lab import config
 from harness_lab.models.candidates import piece_text, read_logits, top_from_logits
@@ -24,6 +25,10 @@ CHATML = (
     r"{{ '<|im_start|>' + message.role + '\n' + message.content + '<|im_end|>\n' }}"
     r"{% endfor %}"
     r"{% if add_generation_prompt %}{{ '<|im_start|>assistant\n' }}{% endif %}"
+)
+# N6: Qwen3's official template (JSON `<tool_call>`, past calls written back): `hermes`.
+QWEN3_TEMPLATE = (Path(__file__).parent / "fixtures" / "qwen3_chat_template.jinja").read_text(
+    encoding="utf-8"
 )
 
 
