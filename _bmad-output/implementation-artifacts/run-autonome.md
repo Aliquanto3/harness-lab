@@ -501,3 +501,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 01:07 · B5b · E2E · compression security_page reasoning_dropped hooks rag_alt : 74/74 ; rag rag_rerank rag_lab_decision rag_lab_mcp rag_lab : 183/183 · 6406c066
 - 2026-12-20 01:07 · B5b · CI · verte (8/8) · 6406c066
 - 2026-12-20 01:07 · B5b · fusion · PR #226 MERGED (« formateur » / « trainer » : sans réponse d'Anaël, réversible dans les textes) · f8715ad1
+- 2026-12-20 01:08 · B6 · décision · orchestrateur : captures de tools/e2e/screenshots (144) régénérées après les lots C et D, qui changent encore l'apparence (suite E2E complète, plusieurs heures) ; noté dans les limites de la 2.5.0 · f8715ad1
+- 2026-12-20 01:08 · version · 2.5.0 · PR #227 ouverte (lot B, C4, D1, D1b, D2, D4) · f8715ad1
+- 2026-12-20 01:08 · D3 · dev · lancé · f8715ad1
