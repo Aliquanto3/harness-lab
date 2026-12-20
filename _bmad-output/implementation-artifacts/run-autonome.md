@@ -760,3 +760,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:54 · R4 · fusion · PR #254 MERGED b1d1d1c7
 - 2026-12-20 13:54 · E6 · review · passe 1 : 1 medium corrigé (sortie du modèle dans le tour → vue groupée par défaut), 5 low corrigés ; CI verte ; E2E 282/282 ; PR #253 · 47f803c9
 - 2026-12-20 13:54 · E6 · review · passe 2 lancée (Sonnet), avec rebase sur E2 et R4 · 47f803c9
+- 2026-12-20 13:59 · E6 · review · passe 2 : aucun constat ; rebasée sur b1d1d1c7 · d9a4bc47
+- 2026-12-20 13:59 · R5 · dev · lancé (Sonnet) : local_server échoue sur main (cause du cache « gabarit » au lieu de « message système modifié ») · b1d1d1c7
