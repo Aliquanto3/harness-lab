@@ -19,6 +19,7 @@ program:
   - title_text: Skills and hooks
     duration_min: 60
     scenarios: [skills, caveman, hooks]
+    stage_pane: orch
   - title_text: Sub-agent
     duration_min: 45
     scenarios: [subagent]

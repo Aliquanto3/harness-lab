@@ -237,6 +237,16 @@
   }
 }
 
+/* Lot C (C3): in projection mode under 1200 px (a 1280 or 1366 px window zoomed to 150 %, 840 to
+   911 px; 1152 px in German), the bar's texts × 9/7 pushed the page sideways by 34 to 105 px:
+   the bar keeps the normal ramp there (tokens.css), the page's own texts keep the projection's. */
+@media (width < 1200px) {
+  :root.projection .site-nav {
+    --typography-label-font-size: 12px;
+    --typography-heading-font-size: 18px;
+  }
+}
+
 /* Under 1100 px (a 1280 px window zoomed to 125 % and narrower), the bar tightens and the
    menu's face keeps the theme's symbol and the language's code (its accessible name and its
    panel unchanged): the five links stay whole. */
@@ -2199,6 +2209,13 @@ body.focus-mode .pane.is-focused .pane-body {
    Lot 4 of 2026-10-04 (AD-28): every rule on a `pane-*` class lives here, scoped to the
    atelier as it was in app.css (its text actions, the chips of its ink bar, its
    Orchestration header, its bricks pane), in app.css's order. */
+
+/* Lot C (C3): on the projection's stage (stage.js, app.css), no gutter handle between the panes
+   on stage nor « — » there: the strip under them says what is off. */
+body.stage-mode .right .pane-resize-handle,
+body.stage-mode .right .pane-hide {
+  display: none;
+}
 
 /* Destructive: neutral and flat, not to draw the click by mistake (DESIGN.md > reset-button). */
 .pane-actions .pane-text-action {

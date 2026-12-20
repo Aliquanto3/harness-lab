@@ -40,6 +40,11 @@ def test_real_content_loads_and_every_scenario_launches():
     assert ids[-4:] == ["data_flows", "soc", "iam", "sovereignty"]
     assert len(program["modules"]) == 9
     assert all(30 <= m["duration_min"] <= 60 for m in program["modules"])
+    # Lot C (C3, decision 13 b): the pane on stage beside the Vue humain in projection mode,
+    # Orchestration for « Skills et hooks » (H1's block reads step by step), else Contexte LLM.
+    stages = {m["title_text"]: m["stage_pane"] for m in program["modules"]}
+    assert stages.pop("Skills et hooks") == "orch"
+    assert set(stages.values()) == {"ctx"} and len(stages) == 8
 
     for scenario_id in ids:
         session.launch_scenario(scenario_id)
@@ -263,8 +268,15 @@ _MISSING_ENTRY = (
 )
 
 
+# Lot C (C3): the pane on stage is one of the three beside the Vue humain, never the bricks.
+_BAD_STAGE = _MISSING_ENTRY.replace(
+    "    scenarios: [rag, missing]\n", "    scenarios: [rag]\n    stage_pane: bricks\n"
+)
+
+
 @pytest.mark.parametrize(
-    ("text", "cause"), [(_UNKNOWN_BRICK, "reranking"), (_MISSING_ENTRY, "missing")]
+    ("text", "cause"),
+    [(_UNKNOWN_BRICK, "reranking"), (_MISSING_ENTRY, "missing"), (_BAD_STAGE, "stage_pane")],
 )
 def test_invalid_content_gives_an_error_and_an_empty_programme(tmp_path, monkeypatch, text, cause):
     (tmp_path / "scenarios.yaml").write_text(text, encoding="utf-8")

@@ -1,7 +1,7 @@
 // Corrections of 2026-09-30, story 2: the navigation bar shared by the five pages
 // (`nav.site-nav`, the same static HTML in each), and its « Affichage ▾ » menu: the theme
-// (theme.js), the language and, on the main screen only, the projection mode (app.js's).
-// One implementation for the five pages, loaded after i18n.js; app.js imports it.
+// (theme.js), the language and the projection mode. One implementation for the six pages,
+// loaded after i18n.js; app.js and mcp.js import it.
 //
 // - The menu: opened and closed by its face, closed by a click outside it and by Escape (the
 //   focus back on its face); `setDisplayMenu(open, returnFocus)` for the page's own chain.
@@ -9,6 +9,11 @@
 //   outside `idle`, with the reason in its tooltip; a choice is an intention
 //   (`POST /api/intentions/language`), the page reloads in the new language on success, and a
 //   refusal is said under the picker.
+// - The projection mode (story 34, lot C C3): every text a notch larger (the ramp × 9/7, in
+//   pages.css), on the six pages, remembered by the browser under `harness_lab.projection`
+//   (theme.js applies it before the first render): switched once, every page follows. The reset
+//   leaves it, like the panes' layout. A page that lays itself out again on a change
+//   (the schemas' wires, the Harnais's stage) listens with `onProjectionChange`.
 // - Its state: from `/api/state` (read at load and at each opening of the menu), unless the
 //   page gives it itself (`useSessionState()` then `renderLanguagePicker(info)`, app.js: the
 //   main screen follows the session's events).
@@ -26,6 +31,46 @@ let offered = false; // unlocked and idle at the last render: a refusal said is 
 const $ = (id) => document.getElementById(id);
 
 export const languageChanging = () => changing;
+
+// ---------- the projection mode ----------
+
+const PROJECTION_STORAGE_KEY = "harness_lab.projection";
+const projectionListeners = new Set();
+
+export const projectionOn = () => document.documentElement.classList.contains("projection");
+
+function setProjection(on) {
+  document.documentElement.classList.toggle("projection", on);
+  $("projection-toggle")?.setAttribute("aria-pressed", String(on));
+  for (const listener of projectionListeners) listener(on);
+}
+
+// `listener(on)` at each change of the mode; called once at once with the current one.
+export function onProjectionChange(listener) {
+  projectionListeners.add(listener);
+  listener(projectionOn());
+}
+
+export function toggleProjection() {
+  const next = !projectionOn();
+  setProjection(next);
+  try {
+    localStorage.setItem(PROJECTION_STORAGE_KEY, next ? "1" : "0");
+  } catch {
+    // No storage: the mode lasts until the page is reloaded.
+  }
+}
+
+function bindProjection() {
+  let on = false;
+  try {
+    on = localStorage.getItem(PROJECTION_STORAGE_KEY) === "1";
+  } catch {
+    // No storage: the default size.
+  }
+  setProjection(on);
+  $("projection-toggle")?.addEventListener("click", toggleProjection);
+}
 
 // The page gives the state (`renderLanguagePicker`); `opened` runs at each opening of the menu
 // (the main screen closes its « Volets ▾ » list).
@@ -215,6 +260,7 @@ async function changeLanguage(event) {
 // Bound at once (a module runs once the page is parsed), before the page's own listeners:
 // Escape closes the menu first, and says so (`defaultPrevented`) to the page's chain.
 function bind() {
+  bindProjection();
   const toggle = $("display-menu-toggle");
   if (!toggle) return;
   toggle.addEventListener("click", () => setDisplayMenu($("display-menu-panel").hidden));

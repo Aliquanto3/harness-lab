@@ -349,8 +349,8 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
     elif rel == "scenarios.yaml":
         fr = load_scenarios(_known_ids(), "fr")
         tr = load_scenarios(_known_ids(), lang)
-        assert [(m.duration_min, m.scenarios) for m in tr.program] == [
-            (m.duration_min, m.scenarios) for m in fr.program
+        assert [(m.duration_min, m.scenarios, m.stage_pane) for m in tr.program] == [
+            (m.duration_min, m.scenarios, m.stage_pane) for m in fr.program
         ]
         assert tr.transverse == fr.transverse and tr.scenarios.keys() == fr.scenarios.keys()
         texts = {"title_text", "description_text", "todo_text", "prompts", "further_links"}

@@ -77,18 +77,11 @@ def _site_nav(page: str) -> str:
     return page[start : page.index("</nav>", start) + len("</nav>")]
 
 
-def _projection_row(nav: str) -> str:
-    """The lines of « Mode projection », the main screen's only (app.js applies it)."""
-    start = nav.rfind('<div class="display-menu-row">', 0, nav.index('id="projection-toggle"'))
-    start = nav.rfind("\n", 0, start) + 1
-    return nav[start : nav.index("\n", nav.index("</div>", start)) + 1]
-
-
 def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
-    """Story 2 (2026-09-30): the same `nav.site-nav` at the head of the five pages, but for
-    `aria-current` (one, on the page's own link) and the projection mode (the main screen's):
-    the brand, then the five pages in a fixed order, then « Affichage ▾ » with the theme and
-    the language. No `.page-tabs`, « ← Atelier » nor « Ouvrir HarnessLab » left."""
+    """Story 2 (2026-09-30): the same `nav.site-nav` at the head of the six pages, but for
+    `aria-current` (one, on the page's own link): the brand, then the pages in a fixed order,
+    then « Affichage ▾ » with the theme, the language and (lot C, C3) the projection mode. No
+    `.page-tabs`, « ← Atelier » nor « Ouvrir HarnessLab » left."""
     client = _client(_build(monkeypatch, tmp_path))
     navs = {}
     for path in SITE_PAGES:
@@ -120,10 +113,11 @@ def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
         for control in ('id="display-menu"', 'id="theme-picker"', 'id="language-picker"'):
             assert control in nav, (path, control)
         assert nav.index("/diagnostic") < nav.index('id="display-menu"'), path
-        # Lot 4 of 2026-10-04 (AD-28): the projection mode on the atelier and on /mcp.
-        assert ('id="projection-toggle"' in page) == (path in ("/", "/mcp")), path
-        if path in ("/", "/mcp"):
-            nav = nav.replace(_projection_row(nav), "")
+        # Lot C (C3, K-03): the projection mode on the six pages, in « Affichage ▾ », after the
+        # language (site-nav.js applies it); one copy of the bar, so no page lacks it.
+        assert nav.count('id="projection-toggle"') == 1, path
+        assert nav.index('id="language-picker"') < nav.index('id="projection-toggle"'), path
+        assert 'data-i18n="main.projection.name"' in nav, path
         navs[path] = nav.replace(' aria-current="page"', "")
     assert len(set(navs.values())) == 1, "the five copies of the bar differ"
 
@@ -680,3 +674,29 @@ def test_an_unknown_models_view_in_settings_falls_back_to_compact(monkeypatch, t
     assert client.get("/api/diagnostic").json()["models_view"] == "compact"
     config.save_setting("models_view", 3)
     assert config.current_models_view() == "compact"
+
+
+def test_the_main_screen_holds_the_projection_stage(monkeypatch, tmp_path):
+    """Lot C (C3): the projection banner at the head of the Harnais holds the « À faire » line
+    and « 4 volets » (a toggle, its texts from ui.yaml); the strip of the panes off stage closes
+    the right column, after the schema; stage.js is served and drives both."""
+    client = _client(_build(monkeypatch, tmp_path))
+    index = client.get("/").text
+    banner = index[
+        index.index('<div class="projection-banner"') : index.index(
+            "</div>", index.index('<div class="projection-banner"')
+        )
+    ]
+    assert 'id="scenario-todo-banner"' in banner
+    four = re.search(r'<button type="button" id="four-panes"[^>]*>', banner)
+    assert four and 'aria-pressed="false"' in four.group(0)
+    assert 'data-i18n-title="main.c3_ui.four_panes_title"' in four.group(0)
+    assert 'data-i18n="main.c3_ui.four_panes"' in banner
+    assert index.index('id="projection-banner"') < index.index('<main class="layout"')
+    right = index[index.index('<div class="right">') : index.index("</main>")]
+    strip = re.search(r'<div class="stage-strip" id="stage-strip"[^>]*>', right)
+    assert strip and " hidden" in strip.group(0) and 'role="group"' in strip.group(0)
+    assert right.index('data-pane="schema"') < right.index('id="stage-strip"')
+    stage = client.get("/static/stage.js")
+    assert stage.status_code == 200 and "export function createStage" in stage.text
+    assert '"harness_lab.stage"' in stage.text

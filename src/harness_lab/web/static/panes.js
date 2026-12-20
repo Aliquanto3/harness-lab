@@ -1,8 +1,8 @@
 // Lot 4 of the 2026-10-04 corrections plan (AD-28): the panes' mechanics, out of the Atelier
 // Harnais so the workshops (the MCP one first) lay out their panes the same way: hide (« — »),
 // focus (⛶), gutter handles (mouse, arrow keys, double click back to the defaults), the chips
-// « + Nom du volet » of the hidden panes, the layout remembered by the browser, and the
-// projection mode. Rules in pages.css (`pane-*`, `:root.projection`), texts in ui.yaml
+// « + Nom du volet » of the hidden panes and the layout remembered by the browser (the
+// projection mode is site-nav.js's since lot C, C3: the six pages offer it). Rules in pages.css (`pane-*`, `:root.projection`), texts in ui.yaml
 // (`common.panes`). Call after i18n.js's `ready`.
 //
 // The layout this module drives (classes and attributes the page writes):
@@ -37,9 +37,6 @@
 //   inserts the handles, applies the sizes and binds the buttons; `render()` lays out what is
 //   hidden and focused and redraws the chips. `hide`, `show`, `toggle` and `toggleFocus` save
 //   and call `onChange`, which re-renders the page (and so `render()`).
-// export initProjection({ toggle?: Element, onChange?(on) }) → { on, set(on), toggle() }
-//   The projection mode (`:root.projection`), remembered under `harness_lab.projection`, shared by
-//   every page that offers it.
 
 import { t } from "./i18n.js";
 
@@ -440,42 +437,4 @@ export function createPanes({
     renderChips,
     scheduleHandleValues,
   };
-}
-
-// ---------- the projection mode (story 34, NFR-9) ----------
-// Every text a notch larger (the ramp × 9/7, in pages.css), remembered by the browser; the
-// reset leaves it, like the panes' layout. Without storage, it works until the next reload.
-
-const PROJECTION_STORAGE_KEY = "harness_lab.projection";
-
-export function initProjection({ toggle = null, onChange = () => {} } = {}) {
-  const set = (on) => {
-    document.documentElement.classList.toggle("projection", on);
-    toggle?.setAttribute("aria-pressed", String(on));
-    onChange(on);
-  };
-  let on = false;
-  try {
-    on = localStorage.getItem(PROJECTION_STORAGE_KEY) === "1";
-  } catch {
-    // No storage: the default size.
-  }
-  set(on);
-  const projection = {
-    get on() {
-      return document.documentElement.classList.contains("projection");
-    },
-    set,
-    toggle() {
-      const next = !projection.on;
-      set(next);
-      try {
-        localStorage.setItem(PROJECTION_STORAGE_KEY, next ? "1" : "0");
-      } catch {
-        // No storage: the mode lasts until the page is reloaded.
-      }
-    },
-  };
-  toggle?.addEventListener("click", () => projection.toggle());
-  return projection;
 }
