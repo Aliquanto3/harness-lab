@@ -779,3 +779,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 14:21 · R5 · fusion · PR #256 MERGED 32b8a2a6
 - 2026-12-20 14:24 · G7 · CI · verte sur 870a7423 ; rebasée sur R5 (32b8a2a6, même fichier app_session.py), 94 tests cache/skills/compaction OK, CI relancée · 7b141bc3
 - 2026-12-20 14:37 · G7 · fusion · PR #255 MERGED 54b6d681
+- 2026-12-20 16:28 · E1 · décision · Anaël valide 1 A ; 2 B ; 3 A ; 4 A et A · -
+- 2026-12-20 16:28 · H1 · décision · Anaël valide toutes les recommandations (5 a à 9 a) · -
+- 2026-12-20 16:28 · E1 · dev · étape 2 lancée (Opus) · 14e464b2
+- 2026-12-20 16:28 · H1 · dev · étape 2 lancée (Opus), en parallèle d'E1 · 9e06a630
