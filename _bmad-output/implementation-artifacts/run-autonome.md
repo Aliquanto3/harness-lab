@@ -248,3 +248,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:27 · L8 · review · passe 2 lancée (Sonnet, ciblée) · bd602c54
 - 2026-12-21 00:27 · K5 · second-avis · 1 medium (changement de modèle simulé à la main, pas par le chargement réel), 6 low · d815503e
 - 2026-12-21 00:27 · K5 · review · lancé (Opus) · d815503e
+- 2026-12-21 00:27 · L8 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #288) · bd602c54
