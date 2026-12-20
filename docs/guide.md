@@ -86,7 +86,7 @@ Le sélecteur de scénario de la barre du bas liste onze modules, dans l'ordre d
 | 2. Outils | 60 min | outils natifs, mémoire globale, la boucle de l'agent, outils réseau |
 | 3. RAG | 45 min | RAG, RAG injecté ou recherche agentique |
 | 4. MCP | 45 min | documentation complète, lazy loading |
-| 5. Skills et hooks | 45 min | skills, hooks |
+| 5. Skills et hooks | 45 min | skills, expliquer simplement, hooks |
 | 6. Sécurité | 45 min | le document piégé, garde-fous (masquer, puis bloquer), le trio létal |
 | 7. Sous-agent | 45 min | sous-agent |
 | 8. Contexte long | 45 min | compression du contexte, compaction et fenêtre glissante |

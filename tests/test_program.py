@@ -910,3 +910,21 @@ def test_module_10_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h
     assert "11 modules de formation · 8 h" in (
         (root / "tools" / "demo" / "compose.py").read_text("utf-8")
     )
+
+
+def test_explain_simply_sits_in_the_skills_module_and_familiar_examples_open_the_program():
+    """E5 (H-11, I-09): the scenario loads explain_like_ten in module 5 without moving the
+    480 minutes, and three prompts of modules 1 to 3 take an everyday example."""
+    content = _content()
+    module = content.program[4]
+    assert module.scenarios == ["skills", "explain_simply", "hooks"]
+    assert sum(m.duration_min for m in content.program) == 480 and len(content.program) == 11
+    scenario = content.scenarios["explain_simply"]
+    assert "explain_like_ten" in scenario.prompts[0] and "load_skill" in scenario.prompts[0]
+    assert "skills" in scenario.bricks and not scenario.restore_memory
+    assert "« ⋯ › Rejouer le dernier prompt »" in scenario.brief.do_text
+    familiar = ("recette", "club", "bibliothécaire")
+    early = [
+        p for m in content.program[:3] for i in m.scenarios for p in content.scenarios[i].prompts
+    ]
+    assert sum(any(word in p for word in familiar) for p in early) >= 3

@@ -19,7 +19,7 @@ program:
     scenarios: [mcp_full, mcp_lazy]
   - title_text: Skills und Hooks
     duration_min: 45
-    scenarios: [skills, hooks]
+    scenarios: [skills, explain_simply, hooks]
     stage_pane: orch
   - title_text: Sicherheit
     duration_min: 45
@@ -170,7 +170,7 @@ scenarios:
       mehr.
     bricks: [short_memory]
     prompts:
-      - Ich heiße Pascal und bin Berater für Cybersicherheit.
+      - Ich heiße Pascal und bin Bibliothekar.
       - Wie heiße ich, und was ist mein Beruf?
 
   system_prompt:
@@ -230,7 +230,7 @@ scenarios:
     restore_memory: true
     prompts:
       - Merk dir, dass ich Antworten mit höchstens drei Punkten bevorzuge.
-      - Erinnere mich an meinen Vornamen und gib mir dann Tipps, wie ich eine Schulung vorbereite.
+      - Erinnere mich an meinen Vornamen und gib mir dann Tipps, wie ich das nächste Treffen meines Lesekreises leite.
 
   native_tools:
     title_text: Native Tools
@@ -498,6 +498,36 @@ scenarios:
         Protokoll dieser Besprechung aus den folgenden Angaben, ohne eine Datei zu lesen:
         Paul stellt das Budget vor, Julie bestätigt den Zeitplan, nächste Besprechung am
         Montag um 10 Uhr.
+
+  # E5 (H-11, I-09): „Einfach erklären“, im Skills-Modul; gleiche Bausteine wie `skills`.
+  explain_simply:
+    title_text: Einfach erklären
+    todo_text: "Senden Sie den Prompt und suchen Sie den Skill im LLM-Kontext, unter den Skills."
+    brief:
+      see_text: >-
+        Der Skill „Erklärung für ein 10-jähriges Kind“ bittet das Modell, es einfach zu machen,
+        mit einem Vergleich aus dem Alltag. Vor dem Durchgang stehen nur sein Name und seine
+        Beschreibung im Kontext.
+      do_text: >-
+        Senden Sie den Prompt: Das Modell lädt den Skill. Öffnen Sie „LLM-Kontext“: Der Text des
+        Skills erscheint unter dem Baustein Skills, und die Anzeige hat ihn mitgezählt. Lädt das
+        Modell den Skill nicht, klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+      remember_text: >-
+        Ein Skill ist ein Text mit Anweisungen, der bei Bedarf geladen wird. Er belegt Platz im
+        Kontext, ändert aber die Art des Erklärens, ohne das Modell zu ändern.
+    trainer_notes_text: >-
+      Aufbau: wie das Szenario Skills (Bausteine der vorigen Module, MCP mit Lazy Loading, ohne
+      Denkprozess und RAG). Der Prompt nennt den Skill und das Tool load_skill, als Gerüst für das
+      kleine Modell. Zum Vergleichen dieselbe Frage ohne Nennung des Skills stellen oder mit
+      abgewähltem Skill auf seiner Karte. Gedanke zum Vermitteln: Ein Vergleich aus dem Alltag
+      (Rezept, Verein, Bibliothek) macht einen technischen Begriff zugänglich.
+    bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills]
+    mcp_lazy: true
+    restore_memory: true
+    prompts:
+      - >-
+        Lade zuerst den Skill explain_like_ten mit dem Tool load_skill und erkläre mir dann
+        einfach, was das Kurzzeitgedächtnis eines Agenten ist, mit einem Vergleich aus dem Alltag.
 
   caveman:
     title_text: Caveman

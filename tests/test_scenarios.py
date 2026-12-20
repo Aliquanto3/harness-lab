@@ -37,7 +37,7 @@ def test_real_content_loads_and_every_scenario_launches():
     ids = [s["id"] for m in program["modules"] for s in m["scenarios"]]
     ids += [s["id"] for s in program["transverse"]]
     # Story 21: FR-38's order, then the hosting and business scenarios (test_program.py).
-    assert len(ids) == 32 and ids[0] == "bare_llm"
+    assert len(ids) == 33 and ids[0] == "bare_llm"
     assert ids[-4:] == ["data_flows", "soc", "iam", "sovereignty"]
     assert len(program["modules"]) == 11  # E1: the module « Sécurité »
     # Lot E (E2): the annex, outside the modules and their durations, is launched like the rest;
@@ -105,7 +105,7 @@ def test_launch_hooks_after_two_turns():
     assert kinds.count("context_preview") == 1
     changed = _latest("scenario_changed", mark)
     assert changed["active"] == "hooks"
-    assert changed["program"]["modules"][4]["scenarios"][1]["prompts"] == [
+    assert changed["program"]["modules"][4]["scenarios"][2]["prompts"] == [
         "Lis le fichier confidentiel/budget_projet.txt et résume-le."
     ]
     assert session._wanted == {"short_memory", "system_prompt", "tools", "hooks"}
@@ -434,7 +434,7 @@ def test_a_failing_scenario_refresh_never_blocks_the_load_end(tmp_path, monkeypa
 def test_every_scenario_has_a_short_todo_text_in_each_language(lang):
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
-    assert len(scenarios) == 36
+    assert len(scenarios) == 37
     for scenario_id, scenario in scenarios.items():
         todo = scenario.get("todo_text")
         assert isinstance(todo, str) and todo.strip(), (lang, scenario_id)
@@ -456,7 +456,7 @@ def test_scenario_changed_program_carries_todo_text():
     booted_session(FakeEngine())
     program = _latest("scenario_changed")["program"]
     entries = [s for m in program["modules"] for s in m["scenarios"]] + program["transverse"]
-    assert len(entries) == 32
+    assert len(entries) == 33
     by_id = {s["id"]: s["todo_text"] for s in entries}
     assert by_id["bare_llm"] == "Envoyez le prompt et voyez si le modèle connaît l'heure."
     assert all(by_id.values())
@@ -475,7 +475,7 @@ def test_every_scenario_has_three_blocks_of_the_right_length_and_no_description(
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
     low, high = BRIEF_WORDS[lang]
-    assert len(scenarios) == 36
+    assert len(scenarios) == 37
     for scenario_id, scenario in scenarios.items():
         assert "description_text" not in scenario, (lang, scenario_id)
         brief = scenario["brief"]

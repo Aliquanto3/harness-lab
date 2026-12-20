@@ -18,7 +18,7 @@ program:
     scenarios: [mcp_full, mcp_lazy]
   - title_text: Skills and hooks
     duration_min: 45
-    scenarios: [skills, hooks]
+    scenarios: [skills, explain_simply, hooks]
     stage_pane: orch
   - title_text: Security
     duration_min: 45
@@ -158,7 +158,7 @@ scenarios:
       the brick off: the answer contains neither the first name nor the job any more.
     bricks: [short_memory]
     prompts:
-      - My name is Pascal and I am a cybersecurity consultant.
+      - My name is Pascal and I am a librarian.
       - What is my name, and what do I do for a living?
 
   system_prompt:
@@ -217,7 +217,7 @@ scenarios:
     restore_memory: true
     prompts:
       - Remember that I prefer answers in three points at most.
-      - Remind me of my first name, then give me some tips for preparing a training course.
+      - Remind me of my first name, then give me some tips for running my book club's next meeting.
 
   native_tools:
     title_text: Native tools
@@ -471,6 +471,34 @@ scenarios:
         First load the meeting_minutes skill with the load_skill tool, then write the
         minutes of this meeting from the points below, without reading any file: Paul
         presents the budget, Julie approves the schedule, next meeting on Monday at 10 am.
+
+  # E5 (H-11, I-09): "Explain simply", in the skills module; same bricks as `skills`.
+  explain_simply:
+    title_text: Explain simply
+    todo_text: "Send the prompt and spot the skill in LLM context, under the skills."
+    brief:
+      see_text: >-
+        The skill “Explanation for a 10-year-old” asks the model to keep it simple, with an
+        everyday comparison. Before the turn, only its name and description are in the context.
+      do_text: >-
+        Send the prompt: the model loads the skill. Open “LLM context”: the skill's text appears
+        under the skills brick, and the gauge has counted it. If the model does not load the
+        skill, click “⋯ › Replay the last prompt”.
+      remember_text: >-
+        A skill is a text of instructions loaded on demand. It takes room in the context, but it
+        changes how things are explained without changing the model.
+    trainer_notes_text: >-
+      Setup: same as the Skills scenario (bricks of the previous modules, MCP with lazy loading,
+      without reasoning or RAG). The prompt names the skill and the load_skill tool, as
+      scaffolding for the small model. To compare, ask the same question without naming the skill,
+      or with the skill unticked on its card. Idea to get across: an everyday comparison (recipe,
+      club, library) makes a technical notion accessible.
+    bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills]
+    mcp_lazy: true
+    prompts:
+      - >-
+        First load the explain_like_ten skill with the load_skill tool, then explain to me
+        simply what an agent's short-term memory is, with an everyday comparison.
 
   caveman:
     title_text: Caveman
