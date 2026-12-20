@@ -14,13 +14,23 @@
   color: var(--color-ink-soft);
 }
 
-/* The tabs sit between the controls and the cards: kept low so the compact view still shows
-   its sixteen cards at 1600 x 900 (F12, CA9). */
-#models-tabs {
-  margin: 0 0 var(--spacing-1);
+/* The checks and the tabs on one row: the tabs at its right end, level with the bottom of the
+   checks, so the tab bar costs no line and the compact view still shows its sixteen cards at
+   1600 x 900 (F12, CA9). On a narrow screen, or with large text, the tabs wrap under the
+   checks. */
+.models-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: var(--spacing-4);
 }
 
-#models-tabs [role="tab"] {
-  padding: 2px var(--spacing-3);
-  line-height: 1.2;
+.models-head-row > .checks-panel {
+  flex: 1 1 28rem;
+  min-width: 0;
+}
+
+#models-tabs {
+  flex: none;
+  margin: var(--spacing-2) 0 0;
 }

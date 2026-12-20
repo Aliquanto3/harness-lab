@@ -586,9 +586,8 @@ def _key_applied_at_once(r: Run) -> None:
 
 
 def _density_shown(r: Run) -> None:
-    """F12 (CA9): at 1600 x 900, the compact view shows at least 15 cards without scrolling
-    (J3: 16 before the tab bar took its line; all of them when the stack lists fewer than 15:
-    then the first row on one line, 4 columns
+    """F12 (CA9): at 1600 x 900, the compact view shows at least 16 cards without scrolling
+    (all of them when the stack lists fewer than 16: then the first row on one line, 4 columns
     at least); « Vue détaillée » gives back the current cards and the choice holds after a
     reload; the screenshots of both views."""
     page = r.page
@@ -619,7 +618,7 @@ def _density_shown(r: Run) -> None:
       };
     }"""
     m = page.evaluate(measure)
-    ok = m["visible"] >= min(15, m["total"]) and m["columns"] >= 4  # columns of cards
+    ok = m["visible"] >= min(16, m["total"]) and m["columns"] >= 4  # columns of cards
     r.check(
         ok
         and m["compact"] == 2
@@ -632,7 +631,7 @@ def _density_shown(r: Run) -> None:
         "CA9 : vue compacte par défaut à 1600 x 900, cartes basses sur deux lignes, sans "
         "ligne des sources, contrôles repliés, filtres sur une ligne : "
         f"{m['visible']} cartes visibles sans défilement sur {m['total']} "
-        f"(au moins {min(15, m['total'])})",
+        f"(au moins {min(16, m['total'])})",
         str(m),
     )
     r.shot("01c-diagnostic-vue-compacte")
@@ -11426,7 +11425,7 @@ def _diagnostic_card_states(r: Run) -> None:
                 "reason": "Architecture trop récente (simulée).",
             }
         )
-    # E1: an embedding model, in « Modèles spécialisés », never among the unusable ones.
+    # E1: an embedding model, specialised (J3: out of the LLM tab), never among the unusable ones.
     embed = {
         **base,
         "kind": "file",
@@ -24944,7 +24943,7 @@ def s_other_models(r: Run) -> None:
         and page.locator("#models-tabs").bounding_box()["x"]
         + page.locator("#models-tabs").bounding_box()["width"]
         <= 1280,
-        "les onglets sont sous les contrôles et tiennent dans 1280 px",
+        "les onglets viennent après les contrôles (sur leur ligne) et tiennent dans 1280 px",
     )
     # Back: LLM tab (no hash), then the other one again.
     page.locator("#models-tab-llm").click()
@@ -24989,6 +24988,16 @@ def s_other_models(r: Run) -> None:
         and page.locator("#models-panel-other").is_visible(),
         "mode projection : onglets visibles, onglet « Autres modèles » gardé",
     )
+    # The skip link writes `#main-content`: another anchor, the open tab stays.
+    page.evaluate("() => { location.hash = 'main-content'; }")
+    page.wait_for_timeout(200)
+    r.check(
+        page.locator("#models-tab-other").get_attribute("aria-selected") == "true"
+        and page.locator("#models-panel-other").is_visible(),
+        "lien d'évitement (#main-content) : l'onglet « Autres modèles » reste ouvert",
+        page.url,
+    )
+    page.go_back()
     page.reload()
     expect(page.locator("#models-tab-other")).to_have_attribute(
         "aria-selected", "true", timeout=20_000

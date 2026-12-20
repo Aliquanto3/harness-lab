@@ -200,3 +200,29 @@ Versions : lot J-local livré → version mineure suivante ; puis une mineure pa
 - Offres d'embedding des fournisseurs (cadrage § 4, tableau « connaissances au 2026-12 ») : à relire sur la documentation de chacun au début de J9, OpenRouter compris ; un fournisseur non confirmé n'est pas déclaré.
 - Licence et format des modèles LLMLingua-2 (poids PyTorch, conversion ONNX existante ou non) : à établir par J13 ; sans ONNX sous licence compatible, J15 ne garde que le modèle de mesure (Décision 3) ou sort du run.
 - Index par langue (`rag_index.{lang}.sqlite`, `app_session.py:3322` `_rag_index_path`) : avec un embedding cloud, chaque langue indexée est un envoi de corpus ; J10 chiffre la langue en cours seulement et redemande pour une autre langue.
+
+## Revue
+
+### J3 · Passe 1 (2026-12-21, SHA revu e8653890, CI absente)
+Branche rebasée sur `origin/main` 447fdf19 (N0) ; non poussée (consigne de l'orchestrateur) : tests ciblés et E2E en local.
+`origin/main` a avancé depuis (J1 #281, P0, L1) : écart à reprendre à la fusion.
+- Important · medium · second avis 1 · corrigé : seuil CA9 abaissé de 16 à 15 cartes. Les onglets passent sur la ligne
+  des contrôles (`.models-head-row`, à droite, alignés sur le bas du panneau, repli sous les contrôles en écran étroit) :
+  plus de ligne perdue, seuil remis à 16 ; E2E `diagnostic` : 17 cartes visibles sur 17 à 1600 × 900.
+- Important · medium · revue · corrigé : le lien d'évitement (`#main-content`) déclenchait `hashchange` et refermait
+  l'onglet « Autres modèles » ; une ancre qui n'est pas un onglet est ignorée. Vérifié dans l'E2E `other_models`.
+- Nit · low · second avis 2 · corrigé : commentaire « seize cartes » de `other-models.css` (de nouveau exact).
+- Nit · low · second avis 3 · corrigé : sélecteurs `.specialized-*` morts retirés de `pages.css`.
+- Nit · low · second avis 4 · corrigé : commentaires et docstrings qui citaient « Modèles spécialisés ».
+- Nit · low · second avis 5 · rejeté : `test_web_app` ne vérifie que la structure servie ; le comportement est couvert
+  par l'E2E `other_models`, rejoué (8 vérifications) avec `model_catalog` (ligne de renvoi, clic).
+- Nit · low · second avis 6 · rejeté : la ligne de renvoi compte ce que montrera l'autre onglet, où les filtres des LLM
+  ne s'appliquent pas.
+- Nit · low · second avis 7 · rejeté : « embedding » et « reranking » sont les noms des catégories du lot (SPEC
+  contrat 1) et deux entrées du glossaire.
+- Nit · low · second avis 8 · corrigé : fragment `changes/J3.md` sans « (à remplir) ».
+- Pre-existing · low · revue · noté : même défaut d'ancre étrangère dans `rag.js` (`tabFromHash` renvoie « build » sur
+  `#main-content`) ; hors story.
+- Pre-existing · low · revue · noté : E2E `model_catalog`, « sélecteur : groupes par hébergement puis éditeur » échoue
+  (groupe « Réseau · Qwen (Alibaba) » en plus, sélecteur de l'atelier, non touché par J3).
+- Complexité : 0 constat.

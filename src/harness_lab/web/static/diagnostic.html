@@ -119,6 +119,9 @@
     </section>
     <p id="publishers-error" class="models-error" role="alert" hidden></p>
 
+    <!-- J3: the checks and the tabs share one row (the tabs at its right end, after the checks in
+         reading order): the tab bar costs no line, the compact view keeps its 16 cards (CA9). -->
+    <div class="models-head-row">
     <details id="checks-panel" class="checks-panel" open>
       <summary><span class="checks-panel-title" data-i18n="diagnostic.checks_title">Contrôles</span> <span id="checks-summary" class="checks-panel-summary">· Diagnostic en cours…</span></summary>
       <!-- Recette du 02/10 (R1): until the first line from the stream, what the page waits for. -->
@@ -129,6 +132,7 @@
     <div class="tabs" id="models-tabs" role="tablist" aria-label="Types de modèles" data-i18n-aria-label="diagnostic.other_models.tabs.label">
       <button type="button" role="tab" id="models-tab-llm" data-tab="llm" aria-selected="true" aria-controls="models-panel-llm" data-i18n="diagnostic.other_models.tabs.llm">LLM</button>
       <button type="button" role="tab" id="models-tab-other" data-tab="other" aria-selected="false" aria-controls="models-panel-other" tabindex="-1" data-i18n="diagnostic.other_models.tabs.others">Autres modèles</button>
+    </div>
     </div>
 
     <div class="models-panel" id="models-panel-llm" role="tabpanel" aria-labelledby="models-tab-llm">

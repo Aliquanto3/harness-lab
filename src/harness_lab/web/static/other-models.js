@@ -50,6 +50,9 @@ export function initOtherModels() {
     });
   }
   window.addEventListener("hashchange", () => {
+    // Another anchor (the skip link's `#main-content`) leaves the open tab as it is.
+    const id = location.hash.replace(/^#/, "");
+    if (id && !(id in TABS)) return;
     show(tabFromHash(), { focus: pendingFocus });
     pendingFocus = false;
   });
