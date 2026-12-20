@@ -901,3 +901,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 22:01 · H5 · second-avis · 2 medium (compte d'appels sans coût faux ; coût global du processus intitulé « séance »), 4 low (tests faibles, Cache-Control) ; aucune fuite de conversation trouvée · 9a06b372
 - 2026-12-20 22:01 · H5 · décision · orchestrateur : registre de dépense inchangé, section du mémo libellée comme la barre du bas, registre par séance reporté au lot serveur · -
 - 2026-12-20 22:01 · H5 · review · lancé (Opus) · 9a06b372
+- 2026-12-20 22:08 · R8 · fusion · PR #270 MERGED 00c2bcd7
