@@ -83,6 +83,28 @@ common:
     search: "Begriff suchen"
     empty: "Kein Begriff passt."
     failed: "Das Glossar konnte nicht geladen werden."
+  # H7: a question answered from the guide, the glossary and the bricks' sheets, without any model.
+  ask:
+    button: "Eine Frage?"
+    button_title: "Die Antwort im Leitfaden, im Glossar und in den Steckbriefen der Bausteine suchen, ohne Modell"
+    heading: "Eine Frage?"
+    label: "Ihre Frage"
+    placeholder: "Z. B.: Wie schalte ich das Kurzzeitgedächtnis aus?"
+    submit: "Suchen"
+    method: "Gefunden per Wortsuche (BM25), ohne Modell."
+    found:
+      one: "{count} Auszug gefunden."
+      other: "{count} Auszüge gefunden."
+    empty: "Nichts im Leitfaden zu diesen Wörtern gefunden. Versuchen Sie ein anderes Wort oder blättern Sie im Glossar."
+    browse: "Glossar durchblättern"
+    too_long: "Frage zu lang: höchstens 200 Zeichen."
+    failed: "Die Suche ist fehlgeschlagen. Versuchen Sie es erneut."
+    source_guide: "Benutzerleitfaden"
+    source_glossary: "Glossar: {term}"
+    source_brick: "Steckbrief des Bausteins {label}"
+    in_french: "(auf Französisch)"
+    read_all: "Ganzen Abschnitt lesen"
+    read_less: "Zurück zum Auszug"
   display:
     menu: "Anzeige"
     theme: "Farbschema"

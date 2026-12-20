@@ -5,9 +5,13 @@
 // cites a term with `[[g:key]]` (shown as the term's name) or `[[g:key|displayed text]]`. Wherever
 // such a text lands in the page, it becomes a button (`.glossary-cite`) that opens the glossary
 // on that term; a key the glossary does not know stays as its displayed text.
+//
+// H7: the panel also answers a question (« Une question ? »), from `GET /api/guide/search`: at
+// most three passages of the guide, the glossary and the bricks' sheets, copied word for word,
+// found by BM25 without any model; nothing is sent to the model nor written to the Journal.
 
 import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js";
-import { ready, t } from "./i18n.js";
+import { language, ready, t } from "./i18n.js";
 
 const CITATION = /\[\[g:([a-z][a-z0-9_]*)(?:\|([^\]]*))?\]\]/g;
 // No citation inside these (code, form fields, an existing button or link, the panel itself).
@@ -72,7 +76,7 @@ function build() {
   list.id = "glossary-list";
   list.className = "glossary-list";
 
-  root.append(head, search, list);
+  root.append(head, buildAsk(), search, list);
   root.tabIndex = -1;
   root.addEventListener("keydown", (event) => {
     trapTab(event, root); // D3: the focus stays in the panel while it is open
@@ -123,6 +127,192 @@ function renderList(focusKey = null) {
     target?.classList.add("glossary-current");
     target?.scrollIntoView({ block: "start" });
   }
+}
+
+// ---------- H7: a question answered from the repo's contents ----------
+
+let askSeq = 0; // the last question asked: an older answer arriving late is dropped
+
+function buildAsk() {
+  const box = document.createElement("section");
+  box.className = "ask";
+  box.setAttribute("aria-labelledby", "ask-heading");
+  const heading = document.createElement("h3");
+  heading.id = "ask-heading";
+  heading.className = "ask-heading";
+  heading.textContent = t("common.ask.heading");
+  const form = document.createElement("form");
+  form.id = "ask-form";
+  form.className = "ask-form";
+  form.setAttribute("role", "search");
+  const input = document.createElement("input");
+  input.type = "search";
+  input.id = "ask-input";
+  input.className = "glossary-search ask-input";
+  input.maxLength = 200;
+  input.autocomplete = "off";
+  input.setAttribute("aria-label", t("common.ask.label"));
+  input.placeholder = t("common.ask.placeholder");
+  const submit = document.createElement("button");
+  submit.type = "submit";
+  submit.id = "ask-submit";
+  submit.className = "bar-button";
+  submit.textContent = t("common.ask.submit");
+  form.append(input, submit);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    ask(input.value);
+  });
+  const results = document.createElement("div");
+  results.id = "ask-results";
+  results.className = "ask-results";
+  results.hidden = true;
+  const live = document.createElement("div");
+  live.id = "ask-live";
+  live.className = "ask-live";
+  live.setAttribute("aria-live", "polite");
+  box.append(heading, form, results, live);
+  return box;
+}
+
+function sourceText(result) {
+  const s = result.source;
+  if (s.kind === "guide") return [t("common.ask.source_guide"), ...s.headings].join(" › ");
+  if (s.kind === "glossary") return t("common.ask.source_glossary", { term: s.term });
+  return t("common.ask.source_brick", { label: s.label });
+}
+
+// `{text, hit}` runs as text, each word found in a `<mark>`; never HTML from the server.
+function fillRuns(node, runs, cutBefore = false, cutAfter = false) {
+  node.replaceChildren();
+  if (cutBefore) node.append("… ");
+  for (const run of runs) {
+    if (!run.hit) {
+      node.append(run.text);
+      continue;
+    }
+    const mark = document.createElement("mark");
+    mark.textContent = run.text;
+    node.appendChild(mark);
+  }
+  if (cutAfter) node.append(" …");
+}
+
+function renderResult(result, n) {
+  const item = document.createElement("li");
+  item.className = "ask-result";
+  const source = document.createElement("p");
+  source.className = "ask-source";
+  if (result.source.kind === "glossary") {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "ask-source-link";
+    link.textContent = sourceText(result);
+    link.addEventListener("click", () => showTerm(result.source.key));
+    source.appendChild(link);
+  } else {
+    source.textContent = sourceText(result);
+  }
+  if (result.language !== language()) {
+    const marker = document.createElement("span");
+    marker.className = "ask-in-french";
+    marker.textContent = ` ${t("common.ask.in_french")}`;
+    source.appendChild(marker);
+  }
+  const quote = document.createElement("blockquote");
+  quote.className = "ask-excerpt";
+  quote.id = `ask-excerpt-${n}`;
+  quote.lang = result.language;
+  fillRuns(quote, result.excerpt, result.cut_before, result.cut_after);
+  item.append(source, quote);
+  if (result.cut_before || result.cut_after) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "ask-more";
+    more.setAttribute("aria-expanded", "false");
+    more.setAttribute("aria-controls", quote.id);
+    more.textContent = t("common.ask.read_all");
+    more.addEventListener("click", () => {
+      const whole = more.getAttribute("aria-expanded") !== "true";
+      if (whole) fillRuns(quote, result.passage);
+      else fillRuns(quote, result.excerpt, result.cut_before, result.cut_after);
+      more.setAttribute("aria-expanded", String(whole));
+      more.textContent = t(whole ? "common.ask.read_less" : "common.ask.read_all");
+    });
+    item.appendChild(more);
+  }
+  return item;
+}
+
+function showAsk(nodes, announce) {
+  const results = $("ask-results");
+  results.replaceChildren(...nodes);
+  results.hidden = !nodes.length;
+  $("ask-live").textContent = announce;
+}
+
+async function ask(raw) {
+  const question = raw.trim();
+  if (!question) return;
+  const seq = ++askSeq;
+  let body = null;
+  let status = 0;
+  try {
+    const response = await fetch(`/api/guide/search?q=${encodeURIComponent(question)}`);
+    status = response.status;
+    if (response.ok) body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (seq !== askSeq || !panel) return;
+  if (!body) {
+    const failed = document.createElement("p");
+    failed.className = "glossary-empty ask-empty";
+    failed.textContent = t(status === 422 ? "common.ask.too_long" : "common.ask.failed");
+    showAsk([failed], failed.textContent);
+    return;
+  }
+  if (!body.results.length) {
+    const none = document.createElement("p");
+    none.className = "glossary-empty ask-empty";
+    none.append(`${t("common.ask.empty")} `);
+    const browse = document.createElement("button");
+    browse.type = "button";
+    browse.className = "ask-source-link ask-browse";
+    browse.textContent = t("common.ask.browse");
+    browse.addEventListener("click", () => {
+      $("glossary-search").value = "";
+      renderList();
+      $("glossary-search").focus();
+    });
+    none.appendChild(browse);
+    showAsk([none], t("common.ask.empty"));
+    return;
+  }
+  const method = document.createElement("p");
+  method.className = "ask-method";
+  method.textContent = t("common.ask.method");
+  const list = document.createElement("ol");
+  list.className = "ask-list";
+  list.append(...body.results.map(renderResult));
+  const found = t("common.ask.found", { count: body.results.length });
+  showAsk([method, list], `${found} ${t("common.ask.method")}`);
+}
+
+// A glossary source: the term shown and focused in the list below.
+function showTerm(key) {
+  $("glossary-search").value = "";
+  renderList(key);
+  const term = $(`glossary-term-${key}`);
+  if (!term) return;
+  term.tabIndex = -1;
+  term.focus();
+}
+
+/** H7: opens the panel on its question box (the learner asked for it: the focus goes there). */
+export async function openQuestion() {
+  await openGlossary();
+  $("ask-input").focus();
 }
 
 /** Opens the glossary, on the term `key` when given. */
@@ -196,6 +386,8 @@ function citeAll(root) {
 }
 
 function bind() {
+  // H7: « Une question ? » on the guided tour's line (module 1), where it exists.
+  $("guide-ask")?.addEventListener("click", openQuestion);
   const toggle = $("glossary-toggle");
   if (!toggle) return;
   toggle.addEventListener("click", () => (panel && !panel.hidden ? closeGlossary(true) : openGlossary()));
