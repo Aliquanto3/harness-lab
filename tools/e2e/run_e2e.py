@@ -24264,7 +24264,6 @@ def s_quiz_prediction(r: Run) -> None:
     r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
 
 
-
 def s_trainer_mode(r: Run) -> None:
     """Lot H (H4): the trainer mode. Outside the mode and the projection, the notes stay folded
     in the « i » bubble (E3); ticking « Mode formateur » in « ⋯ » sends them to `/formateur`,
@@ -25003,7 +25002,6 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("trainer_mode", s_trainer_mode),  # lot H (H4): mode formateur, fenêtre des notes
     ("memo", s_memo),  # lot H (H5): mémo de séance téléchargé, sans conversation
     ("quiz_prediction", s_quiz_prediction),  # lot H (H3): quiz de fin de module, prédiction
-
     ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène
     ("finitions_communes", s_finitions_communes),  # lot C (C5): boutons, cartes, briques, numéros
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
