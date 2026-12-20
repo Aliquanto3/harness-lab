@@ -594,3 +594,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:55 · G4 · review · passe 1 : 2 medium corrigés (interdit explicitement ; renvoi à l'encadré MCP sans figer la révision), 2 low corrigés, 1 rejeté ; PR ouverte ; passe 2 lancée (Sonnet) · d2355d7b
 - 2026-12-20 08:56 · F1 · CI · rouge : test_ui_texts (title de repli du lien RAG dans les six pages) ; aligné par l'orchestrateur, une ligne par page · 86da1161
 - 2026-12-20 08:57 · G4 · review · passe 2 : 0 constat · d2355d7b
+- 2026-12-20 09:03 · C2 · review · passe 2 : 0 Important, 2 low (décalage de 22 px aux bouts du programme ; marge de la raison en de) · a0627a7c
+- 2026-12-20 09:03 · C2 · CI · verte 8/8 · a0627a7c
+- 2026-12-20 09:03 · C2 · fusion · PR #235 MERGED · a314960b
+- 2026-12-20 09:03 · C3 · dev · lancé (Opus, effort L ; décisions d'Anaël du 2026-12-20 : clic remplace le second volet, hooks = Vue humain + Orchestration, briques 260 px gardées) · a314960b
