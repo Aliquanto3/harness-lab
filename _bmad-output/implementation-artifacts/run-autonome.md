@@ -758,3 +758,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:46 · R4 · second-avis · lancé (Haiku) · b0b71795
 - 2026-12-20 13:47 · R4 · second-avis · 4 low (projection non testée, bornes 1440/1441 non testées, formulation d'EXPERIENCE:141, ligne périmée du CHANGELOG 2.6.0) ; pas de revue supplémentaire (test et doc seulement) · b0b71795
 - 2026-12-20 13:54 · R4 · fusion · PR #254 MERGED b1d1d1c7
+- 2026-12-20 13:54 · E6 · review · passe 1 : 1 medium corrigé (sortie du modèle dans le tour → vue groupée par défaut), 5 low corrigés ; CI verte ; E2E 282/282 ; PR #253 · 47f803c9
+- 2026-12-20 13:54 · E6 · review · passe 2 lancée (Sonnet), avec rebase sur E2 et R4 · 47f803c9
