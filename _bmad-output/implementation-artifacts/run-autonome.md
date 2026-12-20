@@ -915,3 +915,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 22:53 · H3 · fusion · PR #273 MERGED d030032b
 - 2026-12-20 22:54 · R9 · dev · lancé (Sonnet) : conversation ≥ 138 px sur tous les scénarios à 1280×720 · d030032b
 - 2026-12-20 23:15 · run · décision · coordination avec le run J à Q : E2E passés par le verrou partagé hl3-tools/e2e_lock.py ; ce journal versé sur main sous run-autonome-audit-externe-2026-12-19.md à la clôture · -
+- 2026-12-20 23:37 · run · décision · Anaël : « OK pour publier la v2.7.0 après R9 » · -
