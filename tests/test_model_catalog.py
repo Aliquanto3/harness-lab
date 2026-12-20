@@ -849,3 +849,18 @@ def test_served_qwen3_family_keeps_its_reader():
     assert capabilities_for(_no_arch(_served("lfm3"))).tool_call_parser == "qwen3_coder"
     # Qwen3's JSON-call template reads its past call back: hermes, served or from a file.
     assert capabilities_for(_no_arch(HERMES_THINKING)).tool_call_parser == "hermes"
+
+
+@pytest.mark.parametrize("name", ["smollm3", "chatml"])
+def test_qwen3_architecture_without_round_trip_gets_no_reader(name):
+    # N6: the architecture alone no longer grants the hermes reader: a template that does not
+    # write its past call back (SmolLM3, bare ChatML) loses it, family kept.
+    template = CHATML if name == "chatml" else _served(name)
+    caps = capabilities_for(EngineMetadata("qwen3", template, None, "", "", ()))
+    assert (caps.family, caps.tool_call_parser) == ("qwen3", None)
+    assert (
+        capabilities_for(
+            EngineMetadata("qwen3", HERMES_THINKING, None, "", "", ())
+        ).tool_call_parser
+        == "hermes"
+    )

@@ -7,6 +7,7 @@ unknown family falls back to what the GGUF says. A GGUF without
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from functools import cache, partial
 from typing import TYPE_CHECKING, Literal
@@ -23,6 +24,7 @@ from harness_lab.models.engine import (
 if TYPE_CHECKING:
     from harness_lab.config import CloudModel
 
+_logger = logging.getLogger(__name__)
 _THINK_TAGS = ("<think>", "</think>")
 # End-of-turn markers a template writes (Granite, ChatML, EXAONE 4.0): the one written first
 # in the template is the model's stop sequence.
@@ -96,6 +98,8 @@ def hermes_round_trip(template: str) -> bool:
             return False
         calls, bad = parse_tool_calls(text[at + len(_PROBE_QUESTION) :], "hermes", {})
     except Exception:  # noqa: BLE001 - a template the probe does not suit: no reader
+        # N6: a render that fails costs the model its reader; say why for whoever debugs it.
+        _logger.debug("round-trip probe failed to render the template", exc_info=True)
         return False
     expected = (_PROBE_CALL["name"], _PROBE_CALL["arguments"])
     return bad is None and [(c.name, c.arguments) for c in calls] == [expected]

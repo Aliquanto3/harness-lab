@@ -10,7 +10,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from fake_engine import CHATML, FakeEngine
+from fake_engine import CHATML, QWEN3_TEMPLATE, FakeEngine
 from pydantic import SecretStr
 from starlette.testclient import TestClient
 from test_cloud_providers import seed_catalog
@@ -334,10 +334,7 @@ def test_same_model_is_not_reloaded(tmp_path):
 
 
 def test_lost_capability_leaves_wanted_and_comes_back(tmp_path):
-    engines = {
-        "A": FakeEngine(template=QWEN.decode("utf-8"), architecture="qwen3"),
-        "B": FakeEngine(),
-    }
+    engines = {"A": FakeEngine(template=QWEN3_TEMPLATE, architecture="qwen3"), "B": FakeEngine()}
     session, _, paths = _booted(tmp_path, engines)
     session.set_brick("tools", True)
     assert session._availability("tools") == (True, None)

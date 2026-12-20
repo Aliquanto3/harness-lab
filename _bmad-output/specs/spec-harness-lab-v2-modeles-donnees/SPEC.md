@@ -408,3 +408,14 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
 - Important, high, revue : la commande `registry --starter-gguf` annoncée par le rapport était absente du parseur (« invalid choice ») ; ajoutée, avec test. Corrigé.
 - Reste du commit de correctifs relu : rapport tolérant aux lignes d'erreur, fastembed par `--with`, dossier de relevé stable, `licences`, `DOCLING_RS_CACHE_DIR`, `mirror`, OCRia jetable, cas hostiles, `registre_ocr`, fusion des relevés : sans défaut. Les 8 étapes du rapport sont des lignes `uv run python ...` exécutables sous PowerShell.
 - Reporté (poste réel) : `child_mirror` lit `docling_rs.models._RECORDS/_REQUIRED/_OPTIONAL` (privés) et suppose que `download_models` rend un dossier dont les chemins relatifs égalent ceux de `--models-dir` ; à vérifier au premier `mirror`.
+
+### N6, passe 1 (2026-12-21, SHA revu 61da4bc8, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, medium, second avis : les tests de bascule (`test_model_switch.py`, E5 de `test_scenarios.py`) étaient passés au gabarit Qwen3.5 (`<function=`) et ne couvraient plus Qwen3 hermes ; aucun test pour arch `qwen3` + gabarit sans aller-retour. Corrigé : `QWEN3_TEMPLATE` (fake_engine) dans les deux tests, test paramétré arch `qwen3` + SmolLM3 ou ChatML nu, famille `qwen3` et aucun lecteur.
+- Important, medium, second avis : fixture Qwen3 réduite, sans provenance. Corrigé : gabarit officiel de Qwen3 (révision `reasoning_content`, `last_query_index`), réécrit de mémoire faute de copie dans le dépôt, provenance en commentaire ; passe la sonde avec arch absente, `qwen3` et `qwen3moe`.
+- Nit, low, second avis : échec de rendu de la sonde sans trace. Corrigé : `logger.debug` avec la pile.
+- Nit, low, second avis : test SmolLM3 sur le seul parseur. Corrigé avec le test arch `qwen3` (famille et parseur).
+- Nit, low, revue : le critère 2 attend « hermes et qwen3_coder » pour Qwen3.5 et LFM3 ; les deux ont `<function=` et restaient déjà `qwen3_coder`. Le code garde le comportement d'avant (intention de la story) ; formulation du critère à corriger, sans effet.
+- Pre-existing, low, second avis : `app_session.py:9971`, `assert self._caps.tool_call_parser is not None` hors verrou. Noté, non corrigé.
+- Reporté (poste réel) : charger un vrai GGUF Qwen3 (fichier et servi) et vérifier `tool_call_parser == "hermes"` ; la fixture est réécrite de mémoire, pas copiée du GGUF.
+- Complexité : 0 constat (sonde en cache par gabarit).
