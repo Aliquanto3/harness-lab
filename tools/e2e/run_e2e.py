@@ -3033,10 +3033,8 @@ def s_disciplines(r: Run) -> None:
         r.check(
             not over, f"{width} × {height} : la barre de l'atelier tient dans sa largeur", str(over)
         )
-        # C2 (H-05, bottom bar on one line from 1280 px): from 1280 to 1440 px the legend gives
-        # way (display: none, app.css « .top-bar .gauge-legend »); the segments keep their tooltip.
         cut = _fully_visible(r, "#gauge-legend")
-        r.check(cut == "vide", f"{width} × {height} : #gauge-legend cédée (C2, une ligne)", cut)
+        r.check(not cut, f"{width} × {height} : #gauge-legend entièrement visible", cut)
         cut = _fully_visible(r, "#gauge-figures")
         if width == 1280:  # lot K (A1): with three chips the figures give way, whole in their
             # tooltip (they cede before the chips; a chip « · lié » never cedes)
