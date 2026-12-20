@@ -522,3 +522,105 @@ def test_the_gestures_a_learner_needs_are_in_the_visible_blocks():
         "Rejouer le dernier prompt" in do["soc"]
         and "Rejouer le dernier prompt" in do["sovereignty"]
     )
+
+
+# ---------- K5: a scenario that asks for a cloud model ----------
+
+
+def _needing(session, need):
+    """The `native_tools` scenario, declared as needing `need` (a copy: the content is real)."""
+    program = session._scenarios
+    program.scenarios["native_tools"] = program.scenarios["native_tools"].model_copy(
+        update={"model_need": need}
+    )
+
+
+def _cloud_entry(*, priced: bool):
+    entry = config.load_config().cloud_model("openai_luna")
+    assert entry is not None and entry.pricing is not None
+    return entry if priced else entry.model_copy(update={"pricing": None})
+
+
+def _model_entries(session) -> list[dict]:
+    session.launch_scenario("native_tools")
+    session.join()
+    return [u for u in _latest("scenario_changed")["unavailable"] if u["brick"] == "_model"]
+
+
+def _model_in_latest() -> list[dict]:
+    return [u for u in _latest("scenario_changed")["unavailable"] if u["brick"] == "_model"]
+
+
+def test_model_need_is_validated_and_absent_by_default():
+    from harness_lab.scenarios import Scenario
+
+    assert Scenario.model_fields["model_need"].default is None
+    session = booted_session(FakeEngine())
+    assert all(s.model_need is None for s in session._scenarios.scenarios.values())
+    with pytest.raises(ValueError):
+        session._scenarios.scenarios["native_tools"].model_validate(
+            {
+                **session._scenarios.scenarios["native_tools"].model_dump(),
+                "model_need": "gpu",
+            }
+        )
+    session.close()
+
+
+def test_a_local_model_gets_the_reason_for_a_priced_cloud_scenario():
+    session = booted_session(FakeEngine())
+    _needing(session, "cloud_priced")
+
+    [entry] = _model_entries(session)
+
+    assert entry["reason_text"].startswith(
+        "Ce scénario demande un modèle cloud qui déclare ses prix ; "
+        "le modèle actif tourne sur ce poste."
+    )
+    assert entry["label_text"] == "Un modèle cloud avec prix"
+    session.close()
+
+
+def test_a_plain_cloud_need_says_cloud_without_the_prices():
+    session = booted_session(FakeEngine())
+    _needing(session, "cloud")
+
+    [entry] = _model_entries(session)
+
+    assert entry["label_text"] == "Un modèle cloud"
+    assert entry["reason_text"].startswith("Ce scénario demande un modèle cloud ; ")
+    assert "prix" not in entry["reason_text"].split(";")[0]
+    session.close()
+
+
+def test_a_cloud_model_clears_the_entry_and_an_unpriced_one_says_so():
+    session = booted_session(FakeEngine())
+    _needing(session, "cloud_priced")
+    assert len(_model_entries(session)) == 1
+
+    session._cloud = _cloud_entry(priced=True)
+    session._emit_scenario(refresh=True)
+    assert _model_in_latest() == []  # K5: priced cloud model
+
+    session._cloud = _cloud_entry(priced=False)
+    session._emit_scenario(refresh=True)
+    [entry] = _model_in_latest()
+    assert "ne déclare pas de prix" in entry["reason_text"]
+
+    _needing(session, "cloud")  # an unpriced cloud model satisfies a plain cloud need
+    session._emit_scenario(refresh=True)
+    assert _model_in_latest() == []
+    session.close()
+
+
+def test_a_scenario_without_a_need_is_unchanged_and_the_entry_is_translated():
+    session = booted_session(FakeEngine())
+    assert _model_entries(session) == []
+    _needing(session, "cloud_priced")
+    session._language = "de"
+    [de] = _model_entries(session)
+    session._language = "en"
+    [en] = _model_entries(session)
+    assert de["reason_text"].startswith("Dieses Szenario braucht ein Cloud-Modell")
+    assert en["reason_text"].startswith("This scenario needs a cloud model that declares")
+    session.close()

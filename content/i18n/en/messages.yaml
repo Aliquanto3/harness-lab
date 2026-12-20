@@ -11,6 +11,13 @@ common:
     gb: GB
 
 session:
+  # K5: a scenario that needs a cloud model, said when the active model is not one.
+  scenario:
+    k5_label_cloud: "A cloud model"
+    k5_label_cloud_priced: "A cloud model with prices"
+    k5_reason_local: "This scenario needs a cloud model; the active model runs on this computer. You can read the instructions, then move on to the next scenario or load a cloud model."
+    k5_reason_local_priced: "This scenario needs a cloud model that declares its prices; the active model runs on this computer. You can read the instructions, then move on to the next scenario or load a cloud model."
+    k5_reason_unpriced: "This scenario needs a cloud model that declares its prices; the active model is a cloud model that does not declare any price (free tier). Load a cloud model with prices, or move on to the next scenario."
   # Lot H (H5): the session memo, a Markdown file with no conversation and no secret.
   memo:
     filename: "memo-session-{date}.md"

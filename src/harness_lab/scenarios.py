@@ -96,6 +96,10 @@ class Scenario(BaseModel):
     # for now); `guide_system_prompt_text`, the system prompt « Faire cette étape » saves.
     guide_steps: list[GuideStep] | None = None
     guide_system_prompt_text: str | None = None
+    # K5: the scenario only makes sense with a cloud model (`cloud`), one that also declares its
+    # prices (`cloud_priced`); absent, any model does. The scenario stays launchable: with
+    # another model it says why, and its instructions can still be read.
+    model_need: Literal["cloud", "cloud_priced"] | None = None
 
     @property
     def visible_text(self) -> str:
