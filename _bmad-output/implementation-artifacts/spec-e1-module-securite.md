@@ -216,12 +216,12 @@ tourne sur `pull_request`) : jugé sur les tests ciblés et les E2E locaux, CI a
   contenu) ; pas de structure qui grossit (Complexité : 0 constat). `guardrails_on` non joué
   (extra `guardrails` absent).
 
-### Passe 2 (2026-12-20, SHA revu 3334bf83, CI absente)
+### Passe 2 (2026-12-20, SHA revu 3334bf83, CI verte)
 
 Base : rebasée sur `origin/main` 28a392f6 (H1 #257 fusionnée pendant la passe) ; deux conflits
 simples résolus en gardant les deux côtés (`scenarios.py` : `guide_steps` de H1 et `show_trifecta` ;
 `CHANGELOG.md` : les deux entrées). 12 commits avant et après le rebase. La CI de la PR #258
-tourne sur `pull_request` : jugé sur le contrôle rapide, les tests ciblés et les E2E locaux.
+tourne sur `pull_request` : rouge sur 3334bf83 (constat ci-dessous), verte sur b93289cd après les correctifs (run 50658359374, trois OS).
 
 - **Important**, medium, revue passe 1 (arbitrage de l'orchestrateur, consigné ici) : à
   1280 × 720 la conversation gardait 107 px avec la bande repliée sur son propre rang (règle C1 :
