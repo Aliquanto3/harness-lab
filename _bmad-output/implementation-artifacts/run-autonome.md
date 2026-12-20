@@ -919,3 +919,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 23:40 · R9 · dev · fini : sous 900 px de haut, puces de prompts sur une rangée défilante, « À faire » et briques indisponibles bornés à 40 px ; avant 0 à 97 px sur plusieurs scénarios, après ≥ 142,5 px partout en fr et de ; E2E c1_tous_scenarios 114/114 + 138/138 · 70882188
 - 2026-12-20 23:40 · R9 · second-avis · lancé (Haiku) · 70882188
 - 2026-12-20 23:42 · run · décision · Anaël : prévenir la session des lots J à Q à la fin (R9 fusionné et v2.7.0 publiée) pour qu'elle reparte de la version finale · -
+- 2026-12-20 23:43 · R9 · second-avis · 3 medium (contour de focus des puces rogné, contrôle « À faire » qui mesure la boîte bornée, écrans de 900 à 1000 px non couverts), 5 low · 70882188
+- 2026-12-20 23:43 · R9 · review · lancé (Opus), E2E sous le verrou partagé · 70882188
