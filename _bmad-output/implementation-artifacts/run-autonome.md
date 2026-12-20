@@ -547,3 +547,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:16 · G5 · second-avis · lancé · ff898563
 - 2026-12-20 08:19 · G5 · second-avis · 1 medium (grammaire qui laisse passer du JSON invalide : 04, tabulation), 5 low · ff898563
 - 2026-12-20 08:19 · G5 · review · lancé · ff898563
+- 2026-12-20 08:23 · C2 · dev · première partie finie (barre sur une ligne à 1280 et 1440, deux lignes au plus à 1152 et 1024 ; ui_language corrigé ; E2E barre_du_bas 40/40) ; relancé pour les flèches ‹ › de A2 et .arch-zone-label en de, oubliés du brief · bd9380ba
