@@ -625,7 +625,7 @@ scenarios:
 
   lethal_trio:
     title_text: Das tödliche Trio
-    todo_text: "Entfernen Sie eine der drei Seiten des Bands und senden Sie dann den Prompt."
+    todo_text: "Entfernen Sie eine Seite des Trios, dann senden Sie den Prompt."
     brief:
       see_text: >-
         Ein Agent wird gefährlich, wenn drei Dinge zusammenkommen: Er liest private Daten, er liest

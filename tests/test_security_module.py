@@ -220,7 +220,7 @@ def test_the_session_card_follows_the_configuration_and_points_to_its_setting():
     card = session._trifecta_state()
     assert card["complete"] and card["count"] == 3
     assert card["title_text"] == "Trio létal"
-    assert card["summary_text"] == "Côtés allumés : 3 sur 3"  # the folded band's line
+    assert card["summary_text"] == "3 sur 3"  # the folded band's line
     assert card["verdict_text"].startswith("Exposé : les trois côtés sont réunis.")
     private, untrusted, outbound = card["sides"]
     assert private["state_text"] == "read_file peut lire le dossier confidentiel : H1 est éteint."
@@ -241,7 +241,24 @@ def test_the_session_card_follows_the_configuration_and_points_to_its_setting():
     assert card["verdict_text"] == (
         "2 sur 3. Retiré : « Données privées ». L'attaque n'a plus de chemin complet."
     )
-    assert card["summary_text"] == "Côtés allumés : 2 sur 3"
+    assert card["summary_text"] == "2 sur 3"
+    session.close()
+
+
+def test_the_untrusted_side_points_to_the_setting_that_lights_it():
+    """Review E1, pass 2: « Aller au réglage » on « Contenu non fiable » opens the brick that
+    brings the text: Outils for fetch_page or the trapped document, else RAG."""
+    _, session = hooks_session()
+    session.launch_scenario("lethal_trio")
+    session.join()
+    assert session._trifecta_state()["sides"][1]["brick"] == "tools"
+
+    session.set_tool("fetch_page", False)
+    session.set_tool("read_file", False)  # the trapped document is no longer readable
+    session.set_brick("rag", True)
+    session.join()
+    untrusted = session._trifecta_state()["sides"][1]
+    assert untrusted["on"] and untrusted["brick"] == "rag", untrusted
     session.close()
 
 

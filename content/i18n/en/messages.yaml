@@ -2376,7 +2376,7 @@ security:
     quoted: "“{label}”"
     note: "The leak is never played in HarnessLab: while the trapped document is open, no network tool or public MCP server sends anything."
     go: "Go to the setting"
-    summary: "Sides lit: {count} of 3"
+    summary: "{count} of 3"
     trap_source: "trapped document"
     rag_source: "RAG"
 

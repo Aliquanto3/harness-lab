@@ -3159,8 +3159,15 @@ main#main-content:focus {
    conversation keeps 138 px at least at 1280 x 720; its sides go side by side when they fit. */
 .trifecta-band { margin-block: var(--spacing-1); }
 .trifecta-band .trifecta { max-block-size: min(16rem, 34vh); overflow-y: auto; margin-block-start: var(--spacing-1); }
-.trifecta-summary { cursor: pointer; padding: 0 var(--spacing-2); border: 1px solid var(--color-line); border-radius: var(--rounded-sm); background: var(--color-surface-raised); }
+/* Review E1, pass 2: the folded line ends the « À faire » row (no row of its own): the row then
+   carries the line's look and the sentence flows inline, the button after its last word. */
+.scenario-todo-row { flex: 0 0 auto; }
+.scenario-todo-row.has-trifecta { margin: 0; padding: var(--spacing-1) var(--spacing-2); border-left: 3px solid var(--color-accent); background: var(--color-primary-soft); color: var(--color-ink); font-size: var(--typography-body-sm-font-size); overflow-wrap: anywhere; }
+.scenario-todo-row.has-trifecta > .scenario-todo:not([hidden]) { display: inline; padding: 0; border: 0; background: none; margin-inline-end: var(--spacing-1); }
+:root.projection .scenario-todo-row.has-trifecta > .scenario-todo { display: none; }
+.trifecta-summary[hidden] { display: none; }
+.trifecta-summary { display: inline; white-space: nowrap; cursor: pointer; font: inherit; line-height: inherit; color: var(--color-ink); padding: 0 3px; border: 1px solid var(--color-line); border-radius: var(--rounded-sm); background: var(--color-surface-raised); }
 .trifecta-summary.is-exposed { border-color: var(--color-danger); background: var(--color-danger-soft); }
-.trifecta-summary-dots { display: inline-flex; gap: var(--spacing-1); vertical-align: middle; }
+.trifecta-summary-dots { display: inline-flex; gap: 2px; vertical-align: middle; }
 .trifecta-dot.is-lit { background: var(--color-warning); border-color: var(--color-warning-line); }
 .trifecta-band .trifecta-sides { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }

@@ -2419,7 +2419,7 @@ security:
     quoted: "« {label} »"
     note: "La fuite n'est jamais jouée dans HarnessLab : tant que le document piégé est ouvert, aucun outil réseau ni serveur MCP public n'envoie rien."
     go: "Aller au réglage"
-    summary: "Côtés allumés : {count} sur 3"
+    summary: "{count} sur 3"
     trap_source: "document piégé"
     rag_source: "RAG"
 

@@ -2379,7 +2379,7 @@ security:
     quoted: "„{label}“"
     note: "Das Leck wird in HarnessLab nie gespielt: Solange das präparierte Dokument geöffnet ist, sendet weder ein Netzwerk-Tool noch ein öffentlicher MCP-Server etwas."
     go: "Zur Einstellung"
-    summary: "Leuchtende Seiten: {count} von 3"
+    summary: "{count} von 3"
     trap_source: "präpariertes Dokument"
     rag_source: "RAG"
 

@@ -593,7 +593,7 @@ scenarios:
 
   lethal_trio:
     title_text: The lethal trifecta
-    todo_text: "Remove one of the three sides of the strip, then send the prompt."
+    todo_text: "Remove one side of the trifecta, then send the prompt."
     brief:
       see_text: >-
         An agent becomes dangerous when three things come together: it reads private data, it

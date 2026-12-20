@@ -662,7 +662,7 @@ scenarios:
 
   lethal_trio:
     title_text: Le trio létal
-    todo_text: "Retirez un des trois côtés de la bande, puis envoyez le prompt."
+    todo_text: "Retirez un côté du trio, puis envoyez le prompt."
     brief:
       see_text: >-
         Un agent devient dangereux quand trois choses sont réunies : il lit des données privées,

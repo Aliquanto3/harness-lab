@@ -284,7 +284,13 @@ from harness_lab.trace.catalog import (
 from harness_lab.trace.envelope import now_iso
 from harness_lab.trace.journal import get_journal
 from harness_lab.trace.scope import TraceScope, current, scoped
-from harness_lab.trifecta import RAG_SOURCE, TRAP_SOURCE, TrifectaConfig, trifecta
+from harness_lab.trifecta import (
+    RAG_SOURCE,
+    TRAP_SOURCE,
+    UNTRUSTED_TOOLS,
+    TrifectaConfig,
+    trifecta,
+)
 from harness_lab.ui_texts import UiTexts, load_ui_texts
 
 DELTA_INTERVAL_S = 0.05  # AD-2: model_delta grouped every 50 ms at most
@@ -1886,6 +1892,17 @@ class AppSession:
         bricks = {"private": "hooks", "untrusted": "tools", "outbound": "hooks"}
         sides = []
         for side in result.sides:
+            if side.id == "untrusted":
+                # Review E1, pass 2: the setting that removes it is that of what lights it: a
+                # tool (or the trapped document, through read_file), else the RAG, else MCP.
+                tool = any(s in UNTRUSTED_TOOLS or s == TRAP_SOURCE for s in side.sources)
+                bricks["untrusted"] = (
+                    "tools"
+                    if tool or not side.sources
+                    else "rag"
+                    if RAG_SOURCE in side.sources
+                    else "mcp"
+                )
             state = "lit" if side.on else side.removed_by
             named = join([sources.get(n, n) for n in side.sources], self._language)
             sides.append(

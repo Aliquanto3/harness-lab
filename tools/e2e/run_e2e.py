@@ -5848,44 +5848,53 @@ def s_security_module(r: Run) -> None:
         "chaque côté allumé propose « Aller au réglage »",
     )
     r.shot("e1-trio-complet")
-    # Review E1 (rule C1): the band, folded, costs the conversation one line at most; at
-    # 1440 x 900 the conversation keeps 138 px with it (at 1280 x 720 the scenario's « À faire »
-    # and its suggested prompt already leave it less, with or without the band).
+    # Review E1 (rule C1): folded, the band is one line at the end of the « À faire » row, no
+    # row of its own: the conversation keeps 138 px at 1280 x 720 and 1440 x 900, and the line
+    # costs the row one more line at most (its last words and the button may wrap).
     size = page.viewport_size
     measure_js = """() => {
-        const band = document.querySelector('#trifecta-band');
+        const toggle = document.querySelector('#trifecta-toggle');
+        const row = toggle.parentElement;
         const chat = () => document.querySelector('#chat').getBoundingClientRect().height;
-        const withBand = chat();
-        band.hidden = true;
+        const withLine = chat();
+        const rowWith = row.getBoundingClientRect().height;
+        const sameRow = row.id === 'scenario-todo-row' && !toggle.hidden;
+        const bandShown = !document.querySelector('#trifecta-band').hidden;
+        toggle.hidden = true;
+        row.classList.remove('has-trifecta');
         const without = chat();
-        band.hidden = false;
-        return {chat: withBand, without, band: band.getBoundingClientRect().height};
+        toggle.hidden = false;
+        row.classList.add('has-trifecta');
+        return {chat: withLine, without, row: rowWith, sameRow, bandShown};
     }"""
-    for width, height in ((1280, 720), (1440, 900)):
+    for width, height in ((1440, 900), (1280, 720)):
         page.set_viewport_size({"width": width, "height": height})
         time.sleep(0.4)
         m = page.evaluate(measure_js)
         r.check(
-            m["band"] <= 40 and m["without"] - m["chat"] <= 44,
-            f"trio létal, {width} x {height} : la bande repliée tient sur une ligne",
+            m["sameRow"] and not m["bandShown"] and m["without"] - m["chat"] <= 22,
+            f"trio létal, {width} x {height} : la bande repliée tient dans la ligne « À faire »",
             str(m),
         )
-        if height >= 900:
-            r.check(
-                m["chat"] >= 138,
-                f"trio létal, {width} x {height} : la conversation garde au moins 138 px",
-                str(m),
-            )
+        r.check(
+            m["chat"] >= 138,
+            f"trio létal, {width} x {height} : la conversation garde au moins 138 px",
+            str(m),
+        )
     r.shot("e1-trio-1280")
     if size:
         page.set_viewport_size(size)
-    summary = page.locator("#trifecta-band summary")
+    summary = page.locator("#trifecta-toggle")
     r.check(
         "3 sur 3" in summary.inner_text(),
-        "trio létal : la bande repliée dit « Côtés allumés : 3 sur 3 »",
+        "trio létal : la bande repliée dit « Trio létal 3 sur 3 »",
         summary.inner_text(),
     )
-    summary.click()  # the card opens below its line
+    summary.click()  # the card opens above the « À faire » row, bounded and scrolled
+    r.check(
+        band.is_visible() and summary.get_attribute("aria-expanded") == "true",
+        "trio létal : la ligne ouvre la carte",
+    )
     band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
     focused = page.evaluate(
         "() => document.activeElement?.closest('article.brick-card')?.dataset.brick ?? ''"
@@ -5904,11 +5913,14 @@ def s_security_module(r: Run) -> None:
     page.goto(f"{r.stack.app_url}/security")
     card = page.locator("#sec-trifecta .trifecta")
     expect(card).to_be_visible(timeout=10_000)
+    go = card.locator(".trifecta-go")
     r.check(
         card.get_attribute("data-count") == "2"
-        and card.locator(".trifecta-go").first.get_attribute("href") == "/",
+        and go.count() > 0
+        and go.first.get_attribute("href") == "/",
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
-        card.inner_text()[:200],
+        f"{card.get_attribute('data-count')} {go.count()} "
+        f"{go.first.get_attribute('href') if go.count() else None} {card.inner_text()[:600]}",
     )
     r.goto_app()
 

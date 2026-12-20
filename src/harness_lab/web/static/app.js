@@ -1260,24 +1260,32 @@ let trifectaShown = null;
 let trifectaOpen = false; // Review E1 (rule C1): folded at launch, the learner's choice kept
 function renderTrifectaBand() {
   const band = document.getElementById("trifecta-band");
-  if (!band) return;
+  const summary = document.getElementById("trifecta-toggle");
+  if (!band || !summary) return;
+  if (!summary.dataset.wired) {
+    summary.dataset.wired = "1";
+    summary.addEventListener("click", () => {
+      trifectaOpen = !trifectaOpen;
+      renderTrifectaBand();
+    });
+  }
   const scenario = findScenario(store.scenarios?.active);
   const state = scenario?.show_trifecta ? store.bricks?.trifecta ?? null : null;
-  band.hidden = !state;
+  // Review E1, pass 2 (rule C1): even folded on its own row, the band left the conversation
+  // 107 px at 1280 x 720. Its one line (how many sides are lit, each side's dot beside it) now
+  // ends the « À faire » row, which then carries the row's look; it opens the card above it,
+  // bounded in height and scrolled (focusable, for the keyboard).
+  summary.hidden = !state;
+  summary.parentElement?.classList.toggle("has-trifecta", Boolean(state));
+  summary.setAttribute("aria-expanded", String(Boolean(state) && trifectaOpen));
+  band.hidden = !state || !trifectaOpen;
   if (state === trifectaShown) return;
   trifectaShown = state;
   if (!state) {
     band.replaceChildren();
+    summary.replaceChildren();
     return;
   }
-  // Review E1 (rule C1): at 1280 x 720 the full card left the conversation no room. The band is
-  // a fold: its one line says how many sides are lit (each side's dot beside it), the card opens
-  // below it, bounded in height and scrolled (focusable, for the keyboard).
-  const fold = document.createElement("details");
-  fold.className = "trifecta-fold";
-  fold.open = trifectaOpen;
-  fold.addEventListener("toggle", () => (trifectaOpen = fold.open));
-  const summary = document.createElement("summary");
   summary.className = `trifecta-summary ${state.complete ? "is-exposed" : "is-cut"}`;
   const title = document.createElement("strong");
   title.textContent = state.title_text;
@@ -1289,11 +1297,10 @@ function renderTrifectaBand() {
     dot.className = `trifecta-dot ${side.on ? "is-lit" : "is-removed"}`;
     dots.append(dot);
   }
-  summary.append(title, " · ", state.summary_text, " ", dots);
+  summary.replaceChildren(title, " ", state.summary_text, " ", dots);
   const view = trifectaView(state, { onGo: goToBrick, id: "trifecta-card" });
   view.tabIndex = 0;
-  fold.append(summary, view);
-  band.replaceChildren(fold);
+  band.replaceChildren(view);
 }
 
 // The page Sécurité's « Lancer ce scénario »: `/?scenario=<id>` launches it once, then the
