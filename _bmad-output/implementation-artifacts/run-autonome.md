@@ -895,3 +895,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 21:45 · R8 · review · orchestrateur (changement d'une ligne d'outillage E2E) ; PR ouverte · 9aeac9eb
 - 2026-12-20 21:47 · H3 · second-avis · 1 medium (puce « Quiz du module » qui ajoute une rangée : conversation sous 138 px à 1280×720 ?), 4 low (prédictions sans garde d'état, explication m8 contradictoire, redimensionnement, attente E2E qui masque) · 9a881d8c
 - 2026-12-20 21:47 · H3 · review · lancé (Opus) · 9a881d8c
+- 2026-12-20 21:57 · H5 · dev · fini : mémo Markdown (parcours, scénarios faits, briques, termes, coût), entrée dans « ⋯ » et /formateur ; E2E memo 8/8, entete_vue_humain 59/59 · 9a06b372
+- 2026-12-20 21:57 · H5 · décision · orchestrateur : pas de total de tokens dans le mémo (la story demande le coût ; le bilan existant n'a pas les tokens) · -
+- 2026-12-20 21:57 · H5 · second-avis · lancé (Haiku) · 9a06b372
