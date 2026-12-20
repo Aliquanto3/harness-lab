@@ -709,3 +709,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:43 · E3 · fusion · PR #249 MERGED · 1f5a8533
 - 2026-12-20 12:43 · E2 · dev · lancé (Sonnet) · 1f5a8533
 - 2026-12-20 12:43 · F7 · dev · lancé (Sonnet) · 1f5a8533
+- 2026-12-20 12:45 · C6 · review · passe 2 : aucun constat · d58ffb43
+- 2026-12-20 12:45 · C6 · décision · rebase sur F4 et E3 fusionnées, émojis de F4 remplacés avant fusion (dev Sonnet) · d58ffb43
