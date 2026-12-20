@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import bisect
+import datetime
 import hashlib
 import importlib.util
 import inspect
@@ -41,7 +42,8 @@ import yaml
 from mcp.shared.exceptions import MCPError
 from pydantic import SecretStr
 
-from harness_lab import __version__, config, extras, greenops
+from harness_lab import __version__, config, extras, glossary, greenops
+from harness_lab import memo as memo_md
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import AgentCase
 from harness_lab.agent_eval.runs import Run
@@ -7400,9 +7402,9 @@ class AppSession:
 
     # ---------- scenarios and reset (story 10, AD-19, FR-38, FR-39) ----------
 
-    def _load_scenarios(self) -> None:
-        """AD-19: an invalid file gives `harness_error` and an empty programme, never a crash."""
-        known = {
+    def _scenario_known(self) -> dict[str, set[str]]:
+        """The ids the scenarios file may name (checked by `load_scenarios`)."""
+        return {
             "bricks": set(self._bricks),
             "tools": {
                 n
@@ -7413,6 +7415,10 @@ class AppSession:
             "skills": set(self._skill_ids()),
             "hooks": set(self._hook_ids()),
         }
+
+    def _load_scenarios(self) -> None:
+        """AD-19: an invalid file gives `harness_error` and an empty programme, never a crash."""
+        known = self._scenario_known()
         try:
             self._scenarios = self._localized(load_scenarios, known)
         except Exception as exc:  # noqa: BLE001
@@ -7449,6 +7455,58 @@ class AppSession:
         if journey != FULL_JOURNEY and journey not in scenarios.journeys:
             journey = FULL_JOURNEY
         return {"journey": journey, "done": [i for i in scenarios.scenarios if i in done]}
+
+    def session_memo(self, lang: str | None = None) -> tuple[str, str]:
+        """Lot H (H5): `(file name, Markdown)` of the session memo, in `lang` (the session's
+        when absent or unknown). Built from the session's progress, the programme's own texts
+        and the spend; it reads no conversation, setting nor key, and writes nothing."""
+        lang = lang if lang in config.LANGUAGES else self._language
+        scenarios = self._scenarios
+        if lang != self._language:  # the programme in the asked language, else the session's
+            try:
+                scenarios = load_scenarios(self._scenario_known(), lang=lang)
+            except Exception:  # noqa: BLE001 - the memo is never refused for a translation
+                scenarios = self._scenarios
+        progress = self._progress()
+        done_ids = progress["done"]
+        done = [scenarios.scenarios[i] for i in done_ids if scenarios and i in scenarios.scenarios]
+        journey = progress["journey"]
+        in_journey: list[str] = []
+        if scenarios is not None:
+            if journey in scenarios.journeys:
+                in_journey = list(scenarios.journeys[journey].scenarios)
+            else:
+                in_journey = [i for m in scenarios.program for i in m.scenarios]
+        brick_ids = list(dict.fromkeys(b for s in done for b in s.bricks))
+
+        def label(brick_id: str) -> str:
+            if lang == self._language:
+                return self._label(brick_id)
+            try:
+                return load_brick_content(brick_id, lang).label_text
+            except Exception:  # noqa: BLE001
+                return self._label(brick_id)
+
+        try:
+            terms = glossary.load_terms(lang)
+        except (glossary.GlossaryError, OSError, ValueError):
+            terms = glossary.load_terms(config.DEFAULT_LANGUAGE)
+        today = datetime.date.today()
+        data = memo_md.MemoData(
+            day=today,
+            journey_title=(
+                scenarios.journeys[journey].title_text
+                if scenarios is not None and journey in scenarios.journeys
+                else msg("session.memo.journey_full", lang)
+            ),
+            journey_done=len([i for i in in_journey if i in done_ids]),
+            journey_total=len(in_journey),
+            done_titles=[s.title_text for s in done],
+            brick_labels=[label(b) for b in brick_ids],
+            instruction_texts=[s.visible_text for s in done],
+            consumption=self.consumption(),
+        )
+        return memo_md.filename(today, lang), memo_md.build_memo(data, terms, lang)
 
     def restore_progress(self, journey_id: str, done: list[str]) -> None:
         """Class (a), H2: the progress the learner's browser kept, given back at the page load.

@@ -1707,6 +1707,21 @@ def create_app(
         app_session.github_disconnect()
         return {"accepted": True}
 
+    @app.get("/api/memo")
+    def api_memo(lang: str | None = None) -> Response:
+        """Lot H (H5): the session memo, a Markdown download (scenarios done, bricks seen,
+        glossary terms met, cost). No conversation, key nor path; built from the session's
+        state at the call, written nowhere. `lang` defaults to the session's."""
+        name, text = app_session.session_memo(lang)
+        return Response(
+            text,
+            media_type="text/markdown; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
     @app.get("/api/security_journal")
     def security_journal() -> dict[str, object]:
         """CAP-3: the whole security journal, read only (story 9's « Journal » and story

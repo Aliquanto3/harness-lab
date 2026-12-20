@@ -476,6 +476,10 @@ main:
     in_window: "Moderationsnotizen: im Fenster der Leitung (Menü „⋯“ > „Notizen öffnen“)."
     log_on: "Leitungsmodus an"
     log_off: "Leitungsmodus aus"
+  # Lot H (H5) : le mémo de séance, dans « ⋯ ».
+  h5_memo:
+    menu: "Sitzungsmemo herunterladen"
+    title: "Erledigte Szenarien, gesehene Bausteine, begegnete Begriffe und Kosten: ohne Unterhaltung, ohne Schlüssel"
   h1_guide:
     toggle: "Geführte Tour"
     toggle_title: "Zeigt die Schritte des Szenarios unter den vorgeschlagenen Prompts und markiert das zu nutzende Element"
@@ -2393,6 +2397,7 @@ security:
     static: "Was nicht klickbar ist: Status-Pastillen, Zahlen, die Schritte „Ihre Nachricht“ und „Das Modell“."
 
 trainer:
+  memo: "Sitzungsmemo herunterladen"
   page_title: "HarnessLab — Notizen für die Leitung"
   title: "Notizen für die Leitung"
   help: "Auf dem Laptop-Bildschirm ablegen, während der Hauptbildschirm projiziert wird. Bei gespiegeltem Bildschirm sieht der Raum dieses Fenster, sobald man darauf wechselt."

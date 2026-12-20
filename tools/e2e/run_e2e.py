@@ -22144,19 +22144,24 @@ def s_entete_vue_humain(r: Run) -> None:
     )
     page.keyboard.press("ArrowDown")  # H1: « Parcours guidé » closes the menu
     r.check(page.evaluate(focus_id) == "guide-enabled", "flèche bas : « Parcours guidé »")
-    # H4: « Mode formateur » comes last; « Ouvrir les notes », hidden outside the mode, is skipped.
+    # H4: « Ouvrir les notes », hidden outside the mode, is skipped; H5: « Télécharger le mémo de
+    # séance » comes last.
     page.keyboard.press("ArrowDown")
     r.check(page.evaluate(focus_id) == "trainer-mode", "flèche bas : « Mode formateur »")
+    page.keyboard.press("ArrowDown")
+    r.check(
+        page.evaluate(focus_id) == "memo-download", "flèche bas : « Télécharger le mémo de séance »"
+    )
     page.keyboard.press("ArrowDown")
     r.check(
         page.evaluate(focus_id) == "show-reasoning", "flèche bas sur le dernier : retour au premier"
     )
     page.keyboard.press("End")
-    r.check(page.evaluate(focus_id) == "trainer-mode", "Fin : dernier élément")
+    r.check(page.evaluate(focus_id) == "memo-download", "Fin : dernier élément")
     page.keyboard.press("Home")
     r.check(page.evaluate(focus_id) == "show-reasoning", "Début : premier élément")
     page.keyboard.press("ArrowUp")
-    r.check(page.evaluate(focus_id) == "trainer-mode", "flèche haut sur le premier : le dernier")
+    r.check(page.evaluate(focus_id) == "memo-download", "flèche haut sur le premier : le dernier")
     page.keyboard.press("Escape")
     expect(page.locator("#more-menu-panel")).to_be_hidden(timeout=5000)
     r.check(
@@ -23802,6 +23807,78 @@ def _tab_to(page: Page, selector: str, limit: int = 80) -> bool:
     return False
 
 
+def s_memo(r: Run) -> None:
+    """Lot H (H5): « ⋯ » > « Télécharger le mémo de séance » downloads a dated Markdown file
+    with the scenarios done, the bricks seen, the terms met and the cost, and nothing of the
+    conversation: neither the prompt typed nor the answer. The trainer's window offers the same
+    link; the route follows `?lang=`."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _switch_language(r, "fr")
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+    scenario = _content("fr", "scenarios.yaml")["scenarios"]["bare_llm"]
+    marker = "ZQXMEMOPROMPT42"
+    r.launch("bare_llm")
+    turn = r.send(f"{marker} Quelle heure est-il ?")
+    answer = _flat(str(turn.get("payload", {}).get("text", "")))[:40]
+
+    _open_more(page)
+    entry = page.locator("#memo-download")
+    r.check(
+        entry.is_visible()
+        and _flat(entry.inner_text()) == "Télécharger le mémo de séance"
+        and entry.get_attribute("href") == "/api/memo"
+        and entry.locator(".ico").count() == 1,
+        "« ⋯ » : l'entrée « Télécharger le mémo de séance », avec son pictogramme",
+    )
+    with page.expect_download() as download_info:
+        entry.click()
+    download = download_info.value
+    text = Path(download.path()).read_text(encoding="utf-8")
+    r.check(
+        re.fullmatch(r"memo-seance-\d{4}-\d{2}-\d{2}\.md", download.suggested_filename) is not None,
+        "mémo : un fichier Markdown daté",
+        download.suggested_filename,
+    )
+    r.check(
+        text.startswith("# Mémo de séance HarnessLab")
+        and f"- {scenario['title_text']}" in text
+        and "## Briques vues" in text
+        and "## Termes rencontrés" in text
+        and "- **" in text
+        and "## Dépense depuis le lancement de HarnessLab" in text,
+        "mémo : scénario fait, briques, termes et coût",
+        text[:300],
+    )
+    r.check(
+        marker not in text
+        and "Quelle heure est-il" not in text
+        and (not answer or answer not in text),
+        "mémo : ni le prompt tapé ni la réponse du modèle",
+    )
+    r.check(not _more_is_open(page), "le menu « ⋯ » se ferme après le téléchargement")
+
+    english = page.request.get(f"{r.stack.app_url}/api/memo?lang=en")
+    r.check(
+        english.ok
+        and english.text().startswith("# HarnessLab session memo")
+        and "memo-session-" in english.headers["content-disposition"],
+        "mémo : ?lang=en donne le mémo en anglais",
+    )
+    window = page.context.browser.new_page(viewport={"width": 1280, "height": 800})
+    try:
+        window.goto(f"{r.stack.app_url}/formateur")
+        link = window.locator("#memo-download")
+        expect(link).to_be_visible(timeout=15_000)
+        r.check(
+            _flat(link.inner_text()) == "Télécharger le mémo de séance"
+            and link.get_attribute("href") == "/api/memo",
+            "fenêtre /formateur : le même lien",
+        )
+    finally:
+        window.close()
+
+
 def s_trainer_mode(r: Run) -> None:
     """Lot H (H4): the trainer mode. Outside the mode and the projection, the notes stay folded
     in the « i » bubble (E3); ticking « Mode formateur » in « ⋯ » sends them to `/formateur`,
@@ -24537,6 +24614,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("trainer_mode", s_trainer_mode),  # lot H (H4): mode formateur, fenêtre des notes
+    ("memo", s_memo),  # lot H (H5): mémo de séance téléchargé, sans conversation
     ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène
     ("finitions_communes", s_finitions_communes),  # lot C (C5): boutons, cartes, briques, numéros
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »

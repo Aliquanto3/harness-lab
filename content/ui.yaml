@@ -490,6 +490,10 @@ main:
     in_window: "Notes d'animation : dans la fenêtre du formateur (menu « ⋯ » > « Ouvrir les notes »)."
     log_on: "mode formateur activé"
     log_off: "mode formateur désactivé"
+  # Lot H (H5) : le mémo de séance, dans « ⋯ ».
+  h5_memo:
+    menu: "Télécharger le mémo de séance"
+    title: "Scénarios faits, briques vues, termes rencontrés et coût : sans conversation ni clé"
   h1_guide:
     toggle: "Parcours guidé"
     toggle_title: "Montre les étapes du scénario sous les prompts suggérés et désigne l'élément à utiliser"
@@ -2420,6 +2424,7 @@ security:
     static: "Ce qui ne se clique pas : pastilles d'état, chiffres, étapes « Votre message » et « Le modèle »."
 
 trainer:
+  memo: "Télécharger le mémo de séance"
   page_title: "HarnessLab — Notes du formateur"
   title: "Notes du formateur"
   help: "À poser sur l'écran du portable pendant que l'écran principal est projeté. En écran dupliqué, la salle voit cette fenêtre dès qu'on bascule dessus."

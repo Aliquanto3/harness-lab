@@ -11,6 +11,27 @@ common:
     gb: GB
 
 session:
+  # Lot H (H5): the session memo, a Markdown file with no conversation and no secret.
+  memo:
+    filename: "memo-session-{date}.md"
+    title: "HarnessLab session memo"
+    date: "Date: {date}"
+    journey: "Journey: {title} ({done} of {total} scenarios done)"
+    journey_full: "Full programme"
+    done_title: "Scenarios done"
+    done_none: "No scenario finished yet."
+    bricks_title: "Bricks seen"
+    bricks_none: "No brick seen yet."
+    terms_title: "Terms met"
+    terms_none: "No glossary term met yet."
+    cost_title: "Spend since HarnessLab was launched"
+    cost_scope: "Only restarting HarnessLab resets this summary to zero; “Reset” does not touch it."
+    cost_none: "No call counted yet."
+    cost_paid: "Paid calls: {count}, for ${total} (input ${input}, output ${output})."
+    cost_free: "Calls at $0, free tier (no declared price): {count}."
+    cost_unknown: "Calls with no known price, not counted: {count}."
+    cost_footprint: "Estimated footprint: {energy} Wh and {grams} g of CO₂e, over {count} calls."
+    footer: "This memo holds none of your questions, none of the model's answers, no key and no file path."
   translation_invalid:
     message: "A translated file ({lang}) under content/i18n/{lang}/ is invalid."
     effect: "The French text of this file replaces it; the rest of HarnessLab works."
