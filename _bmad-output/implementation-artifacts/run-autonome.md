@@ -254,3 +254,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:30 · N6 · CI · verte après relance du job Ubuntu (test_engine_candidates, tirage aléatoire, sans lien) · 4033b4cb
 - 2026-12-21 00:30 · N6 · fusion · PR #285 MERGED ca764203 ; entrée SmolLM3 de deferred-work fermée · ca764203
 - 2026-12-21 00:30 · N6 · attente humaine · charger un vrai GGUF Qwen3 et vérifier qu'il obtient le lecteur hermes (fixture écrite d'après le gabarit officiel) · ca764203
+- 2026-12-21 00:30 · J3 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #289) · d68a6150
+- 2026-12-21 00:30 · run · report · E2E model_catalog en échec aussi sur main 26cc6897 (« groupes par hébergement puis éditeur » : un groupe « Réseau · Qwen (Alibaba) » en trop) ; peut venir d'un serveur de modèle lancé sur ce poste par une autre session : à rejouer poste au calme avant d'ouvrir un correctif · -
