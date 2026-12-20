@@ -918,3 +918,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 23:37 · run · décision · Anaël : « OK pour publier la v2.7.0 après R9 » · -
 - 2026-12-20 23:40 · R9 · dev · fini : sous 900 px de haut, puces de prompts sur une rangée défilante, « À faire » et briques indisponibles bornés à 40 px ; avant 0 à 97 px sur plusieurs scénarios, après ≥ 142,5 px partout en fr et de ; E2E c1_tous_scenarios 114/114 + 138/138 · 70882188
 - 2026-12-20 23:40 · R9 · second-avis · lancé (Haiku) · 70882188
+- 2026-12-20 23:42 · run · décision · Anaël : prévenir la session des lots J à Q à la fin (R9 fusionné et v2.7.0 publiée) pour qu'elle reparte de la version finale · -
