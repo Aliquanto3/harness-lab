@@ -32,7 +32,7 @@ def _write_keys(keys: dict) -> None:
 # ---------- the shipped configuration ----------
 
 
-def test_shipped_config_declares_seven_providers_and_seven_recommended_models():
+def test_shipped_config_declares_seven_providers_and_recommended_models():
     cfg = _load()
     models, errors = cfg.cloud_models
 
@@ -46,8 +46,8 @@ def test_shipped_config_declares_seven_providers_and_seven_recommended_models():
         ("claude_haiku", "anthropic", True),
         ("claude_sonnet", "anthropic", True),
         ("openai_luna", "openai", True),
-        # I15: no Scaleway model is recommended before the trial with a real key.
-        ("scaleway_mistral_small", "scaleway", False),
+        # I15 trial (2026-12-20): only Mistral Small 3.2 is recommended.
+        ("scaleway_mistral_small", "scaleway", True),
         ("scaleway_gpt_oss", "scaleway", False),
         ("scaleway_gemma", "scaleway", False),
         ("scaleway_qwen", "scaleway", False),

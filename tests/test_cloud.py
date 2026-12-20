@@ -518,7 +518,16 @@ def test_scaleway_models_are_valid_allowed_and_greyed_without_key(monkeypatch):
             "SCW_SECRET_KEY",
             "api.scaleway.ai",
         )
-        assert entry.training == "no" and entry.recommended is False
+        assert entry.training == "no"
+        assert entry.recommended is (entry.id == "scaleway_mistral_small")
+        assert entry.tools is True
+        assert (entry.reasoning is not None) is (entry.id != "scaleway_mistral_small")
+        if entry.reasoning is not None:
+            assert (entry.reasoning.format, entry.reasoning.always, entry.reasoning.resend) == (
+                "field",
+                True,
+                False,
+            )
         assert "Paris (OPCORE)" in entry.hosting_text
         assert "deux semaines" in entry.retention_text
         assert "plafond" in entry.notes_text

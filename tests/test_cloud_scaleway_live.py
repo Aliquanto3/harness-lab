@@ -92,17 +92,32 @@ def test_scaleway_model_streams_with_usage_and_calls_a_tool(model_id: str, key: 
             "tools": [TOOL],
         },
     )
-    calls = (
-        answer.json()["choices"][0]["message"].get("tool_calls")
-        if answer.status_code == 200
-        else None
-    )
+    first = answer.json()["choices"][0]["message"] if answer.status_code == 200 else {}
+    calls = first.get("tool_calls")
     report["tool_call"] = {
         "status": answer.status_code,
         "called": [c["function"]["name"] for c in calls or []],
     }
+    # Round trip: give the tool result back (no reasoning resent, like resend = false).
+    if calls:
+        question = {"role": "user", "content": "Quelle heure est-il ? Utilise l'outil."}
+        assistant = {
+            "role": "assistant",
+            "content": first.get("content") or "",
+            "tool_calls": calls,
+        }
+        result = {"role": "tool", "tool_call_id": calls[0]["id"], "content": "2026-12-20 10:00"}
+        final = _post(entry, key, {"messages": [question, assistant, result], "tools": [TOOL]})
+        final_text = (
+            (final.json()["choices"][0]["message"].get("content") or "")
+            if final.status_code == 200
+            else final.text[:300]
+        )
+        report["tool_round_trip"] = {"status": final.status_code, "text": final_text[:80]}
     print("\nSCALEWAY I15 " + json.dumps(report, ensure_ascii=False))
 
     assert usage and usage.get("prompt_tokens") and usage.get("completion_tokens"), report
     if entry.tools:
         assert report["tool_call"]["called"] == ["get_datetime"], report
+        round_trip = report["tool_round_trip"]
+        assert round_trip["status"] == 200 and round_trip["text"].strip(), report
