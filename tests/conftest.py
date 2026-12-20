@@ -23,9 +23,12 @@ for _lookup in ("getproxies_registry", "getproxies_macosx_sysconf"):  # the syst
 
 
 @pytest.fixture(autouse=True, scope="session")
-def _network_guard() -> None:
-    """AD-15: pytest installs the same guard, restricted to loopback only."""
-    install(allowed_hosts=[])
+def _network_guard(request) -> None:  # noqa: ANN001
+    """AD-15: pytest installs the same guard, restricted to loopback only. I15: the guard
+    cannot be removed, so a run that asks for the `cloud` trials (`-m cloud`, never the
+    default) lets Scaleway's host through, and only it."""
+    asked = request.config.getoption("markexpr") == "cloud"
+    install(allowed_hosts=["api.scaleway.ai"] if asked else [])
 
 
 @pytest.fixture(autouse=True)

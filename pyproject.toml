@@ -104,6 +104,7 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 markers = [
     "model: requires a real GGUF file on disk (skipped by default)",
+    "cloud: calls a real cloud provider with the operator's key (skipped by default)",
 ]
-addopts = "-m 'not model'"
+addopts = "-m 'not model and not cloud'"
 testpaths = ["tests"]

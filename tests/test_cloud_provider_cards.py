@@ -22,7 +22,7 @@ from harness_lab.web.app import create_app
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cloud_catalog"
 KEY = "sk-test-PROVIDERKEY-0123456789"
-PROVIDERS = ["groq", "mistral", "google", "anthropic", "openai", "openrouter"]
+PROVIDERS = ["groq", "mistral", "google", "anthropic", "openai", "openrouter", "scaleway"]
 MISTRAL_HOST = "api.mistral.ai"
 MISTRAL_TEXT = ["codestral-mamba", "mistral-small-2506", "mistral-small-latest"]
 

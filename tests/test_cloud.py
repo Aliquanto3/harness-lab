@@ -29,6 +29,12 @@ from harness_lab.web.app import create_app
 
 SENTINEL = "gsk_SENTINEL_0123456789_abcdefWXYZ"
 ORIGIN = {"Origin": "http://127.0.0.1:8420"}
+SCALEWAY_IDS = (
+    "scaleway_mistral_small",
+    "scaleway_gpt_oss",
+    "scaleway_gemma",
+    "scaleway_qwen",
+)
 
 
 def sse(*chunks: dict) -> bytes:
@@ -386,6 +392,10 @@ def test_cloud_models_merge_by_id_and_invalid_entries_are_left_out():
         "claude_haiku",
         "claude_sonnet",
         "openai_luna",
+        "scaleway_mistral_small",
+        "scaleway_gpt_oss",
+        "scaleway_gemma",
+        "scaleway_qwen",
     ]
     assert valid[0].tpm == 6000 and valid[0].model == "openai/gpt-oss-120b"
     assert len(errors) == 1 and "Bad-Id" in errors[0]
@@ -475,6 +485,7 @@ def test_without_key_test_and_choose_are_disabled_with_the_reason(monkeypatch):
         "claude_haiku",
         "claude_sonnet",
         "openai_luna",
+        *SCALEWAY_IDS,
     }
     # The first preset on a free tier only: the diagnostic says « offre d'essai ».
     assert rows["gemma"]["disclosure"]["trial"] is True
@@ -483,6 +494,64 @@ def test_without_key_test_and_choose_are_disabled_with_the_reason(monkeypatch):
         assert rows[model_id]["key_set"] is False and "clé API" in rows[model_id]["disabled_text"]
     response = client.post("/api/intentions/test_cloud_model", json={"id": "groq"}, headers=ORIGIN)
     assert response.status_code == 409
+
+
+def test_scaleway_models_are_valid_allowed_and_greyed_without_key(monkeypatch):
+    """I15: the Scaleway preset loads as `CloudModel`s, its host passes the network guard, and
+    without `SCW_SECRET_KEY` the four models are unavailable with a reason naming Scaleway."""
+    from harness_lab.net.guard import is_host_allowed
+
+    monkeypatch.delenv("SCW_SECRET_KEY", raising=False)  # conftest clears model-level keys only
+    cfg = config.load_config()
+    entries = [cfg.cloud_model(i) for i in SCALEWAY_IDS]
+
+    assert [e.model for e in entries] == [
+        "mistral-small-3.2-24b-instruct-2506",
+        "gpt-oss-120b",
+        "gemma-4-26b-a4b-it",
+        "qwen3.6-35b-a3b",
+    ]
+    for entry in entries:
+        assert isinstance(entry, config.CloudModel)
+        assert (entry.base_url, entry.api, entry.key_env, entry.host) == (
+            "https://api.scaleway.ai/v1",
+            "openai_chat",
+            "SCW_SECRET_KEY",
+            "api.scaleway.ai",
+        )
+        assert entry.training == "no" and entry.recommended is False
+        assert "Paris (OPCORE)" in entry.hosting_text
+        assert "deux semaines" in entry.retention_text
+        assert "plafond" in entry.notes_text
+        assert config.cloud_key(entry) is None
+    assert is_host_allowed("api.scaleway.ai", cfg.allowed_hosts)
+    assert "api.scaleway.ai" in cfg.get("net", "allowed_hosts")
+    assert not is_host_allowed("api.scaleway.ai.evil.example", cfg.allowed_hosts)
+
+    _, _, _, client = _app(monkeypatch)
+    rows = {r["id"]: r for r in client.get("/api/diagnostic").json()["cloud"]["models"]}
+    for model_id in SCALEWAY_IDS:
+        assert rows[model_id]["key_set"] is False
+        assert rows[model_id]["disabled_text"] == (
+            "Désactivé : saisissez d'abord la clé API de Scaleway."
+        )
+
+
+def test_scaleway_prices_are_the_euro_prices_converted_at_the_finops_rate():
+    """I15: declared in dollars at `[finops] eur_per_usd` (0,86), rounded to the cent."""
+    cfg = config.load_config()
+    euros = {  # scaleway.com/en/pricing/model-as-a-service, 2026-12-20: (input, output) per Mtok
+        "scaleway_mistral_small": (0.15, 0.35),
+        "scaleway_gpt_oss": (0.15, 0.60),
+        "scaleway_gemma": (0.25, 0.50),
+        "scaleway_qwen": (0.25, 1.50),
+    }
+    for model_id, (eur_in, eur_out) in euros.items():
+        pricing = cfg.cloud_model(model_id).pricing
+        assert pricing.checked.isoformat() == "2026-12-20"
+        assert pricing.input_usd_per_mtok == pytest.approx(eur_in / 0.86, abs=0.005)
+        assert pricing.output_usd_per_mtok == pytest.approx(eur_out / 0.86, abs=0.005)
+    assert cfg.get("finops", "eur_per_usd") == 0.86
 
 
 def test_key_saved_for_another_host_must_be_typed_again(monkeypatch):

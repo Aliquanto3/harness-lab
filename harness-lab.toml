@@ -21,6 +21,9 @@ allowed_hosts = [
     # API de décision, option cloud de System One dans l'atelier (V1.2 story 8, CAP-6) :
     # appelée seulement avec une clé OPENROUTER_API_KEY et une option cloud choisie.
     "openrouter.ai",
+    # Scaleway Generative APIs (lot I, I15) : modèles hébergés à Paris, appelés seulement avec
+    # une clé SCW_SECRET_KEY (l'hôte du fournisseur s'ajoute aussi de lui-même).
+    "api.scaleway.ai",
 ]
 # Contact envoyé dans l'User-Agent à chaque service sortant : la politique robots de Wikimedia
 # l'exige (403 sans lui). Une URL ou une adresse électronique, en ASCII ; valeur par défaut si
@@ -549,6 +552,28 @@ training = "unknown"
 retention_text = "OpenRouter transmet chaque requête à l'hébergeur du modèle choisi : la conservation des données et leur usage pour l'entraînement dépendent de cet hébergeur."
 notes_text = "Les réglages de confidentialité du compte OpenRouter permettent d'écarter les hébergeurs qui entraînent sur les prompts et de choisir si OpenRouter lui-même journalise les entrées et sorties : vérifiez-les avant la séance, ainsi que les conditions publiées sur openrouter.ai."
 
+# Scaleway Generative APIs (lot I, I15, CAP-9) : API compatible OpenAI, modèles ouverts
+# hébergés à Paris. Conditions lues sur scaleway.com/en/docs/generative-apis/faq et /security/
+# data-privacy le 2026-12-20 (research.md § 7). Pas de plafond de dépense chez Scaleway : le
+# registre de dépense de HarnessLab est le seul garde-fou. Non vérifié, essai I15 à faire avec
+# SCW_SECRET_KEY : le flux avec `usage` (stream_usage = true est le choix de l'API OpenAI,
+# pas une mesure) ; la liste des modèles (`catalog = "openai"` sur /models, non essayé).
+[[cloud.providers]]
+id = "scaleway"
+provider = "Scaleway"
+base_url = "https://api.scaleway.ai/v1"
+api = "openai_chat"
+catalog = "openai"
+catalog_path = "/models"
+key_env = "SCW_SECRET_KEY"
+hosting_text = "Scaleway, Paris (OPCORE)"
+training = "no"
+retention_text = "Sans conservation des prompts par défaut ; conservation possible jusqu'à deux semaines en cas d'erreur ou d'abus."
+offer_text = "Un palier gratuit couvre 1 million de tokens ; au-delà, facturation au token (prix catalogue affiché)."
+notes_text = "Scaleway n'a pas de plafond de dépense dur, seulement une alerte de facturation : surveillez le registre de dépense de HarnessLab."
+terms_checked = "2026-12-20"
+defaults = { stream_usage = true, sampling = ["temperature", "top_p"] }
+
 # Préréglage Groq : le plus rapide ; tous ses modèles gèrent l'appel d'outils.
 # gpt-oss raisonne toujours : réserve de 1 536 tokens. Quota de 8 000 tokens par minute :
 # fenêtre de 4 000 (tpm // 2), donc 2 464 tokens utilisables. Les 8 000 tokens par minute
@@ -859,6 +884,69 @@ on = { reasoning = { effort = "low", summary = "auto" } }
 off = { reasoning = { effort = "none" } }
 always = false
 resend = true
+
+# Préréglages Scaleway (lot I, I15) : quatre modèles ouverts, API serverless à Paris. Hérite du
+# fournisseur scaleway : nom, adresse, clé (SCW_SECRET_KEY), hébergement, conditions,
+# stream_usage et sampling. AUCUN n'est « recommended » : rien n'a été essayé faute de clé.
+# Non vérifié, essai I15 à faire avec SCW_SECRET_KEY (voir essai-i15-scaleway.md) : appel
+# d'outils, raisonnement, usage en flux, fenêtre de contexte réelle de chaque modèle. Choix
+# prudents : `tools` vrai seulement pour les deux modèles dont Scaleway documente l'appel de
+# fonctions (Mistral Small 3.2, gpt-oss) ; contexte de 131 072 tokens partout (le plus bas
+# annoncé, à relever à l'essai). Un modèle qui échoue à l'appel d'outils sort du préréglage.
+# FinOps : les prix de Scaleway sont en euros par million de tokens (scaleway.com/en/pricing/
+# model-as-a-service, relevés le 2026-12-20) ; convertis en dollars au taux [finops]
+# eur_per_usd = 0,86 (dollars = euros / 0,86), arrondis au centime. Prix d'origine en euros
+# (entrée / sortie) dans le commentaire de chaque modèle.
+[[cloud.models]]
+id = "scaleway_mistral_small"
+provider_id = "scaleway"
+model = "mistral-small-3.2-24b-instruct-2506"
+tools = true
+context = 131072
+# Pas de raisonnement : modèle d'instruction classique. 0,15 € / 0,35 € (0,17 $ / 0,41 $).
+pricing = { input_usd_per_mtok = 0.17, output_usd_per_mtok = 0.41, checked = "2026-12-20" }
+# GreenOps : pas d'impacts. EcoLogits ne connaît ni Scaleway ni Mistral Small 3.2 (seulement
+# mistral-small-latest, un autre modèle) : mieux vaut « empreinte non estimée » qu'un faux chiffre.
+
+[[cloud.models]]
+id = "scaleway_gpt_oss"
+provider_id = "scaleway"
+model = "gpt-oss-120b"
+tools = true
+context = 131072
+# gpt-oss raisonne toujours : réserve de 1 536 tokens (always). Non vérifié, essai I15 : le champ
+# où Scaleway place le raisonnement (lu ici comme `field`, comme chez Groq) et l'acceptation de
+# `reasoning_effort` ; rien n'est donc envoyé en plus (on = {}), le niveau par défaut s'applique.
+reasoning = { format = "field", always = true, resend = false }
+# 0,15 € / 0,60 € (0,17 $ / 0,70 $).
+pricing = { input_usd_per_mtok = 0.17, output_usd_per_mtok = 0.70, checked = "2026-12-20" }
+# GreenOps : EcoLogits ne connaît pas Scaleway ; gpt-oss-120b y figure chez Hugging Face, le
+# plus proche (même modèle, autre hébergeur).
+impacts = { provider = "huggingface_hub", model = "openai/gpt-oss-120b", note_text = "EcoLogits ne connaît pas Scaleway : estimation par gpt-oss-120b sur GPU chez Hugging Face" }
+
+[[cloud.models]]
+id = "scaleway_gemma"
+provider_id = "scaleway"
+model = "gemma-4-26b-a4b-it"
+# Appel d'outils non déclaré (prudence, non vérifié) : à passer à true si l'essai I15 réussit.
+tools = false
+context = 131072
+# 0,25 € / 0,50 € (0,29 $ / 0,58 $).
+pricing = { input_usd_per_mtok = 0.29, output_usd_per_mtok = 0.58, checked = "2026-12-20" }
+# GreenOps : EcoLogits connaît ce modèle chez Google (google_genai), le plus proche.
+impacts = { provider = "google_genai", model = "gemma-4-26b-a4b-it", note_text = "EcoLogits ne connaît pas Scaleway : estimation par le même modèle chez Google" }
+
+[[cloud.models]]
+id = "scaleway_qwen"
+provider_id = "scaleway"
+model = "qwen3.6-35b-a3b"
+# Appel d'outils et raisonnement non déclarés (prudence, non vérifiés) : la famille Qwen3
+# peut réfléchir avant de répondre, le format de ce raisonnement chez Scaleway est à relever.
+tools = false
+context = 131072
+# 0,25 € / 1,50 € (0,29 $ / 1,74 $).
+pricing = { input_usd_per_mtok = 0.29, output_usd_per_mtok = 1.74, checked = "2026-12-20" }
+# GreenOps : pas d'impacts, EcoLogits ne connaît ni ce modèle ni Scaleway.
 
 # GPT-6.1 Sol (non activé : à recopier dans settings.json, enabled = true) : 2 $ / 10 $ par
 # million de tokens, cache lu 0,10 $ ; 1 050 000 tokens. Il raisonne toujours (always = true) :

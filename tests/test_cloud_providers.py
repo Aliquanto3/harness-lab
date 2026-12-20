@@ -14,7 +14,7 @@ from harness_lab import config
 from harness_lab.messages import render
 
 SHIPPED = Path(__file__).parent / "fixtures" / "cloud_models_effective_v2_2_0.json"
-PROVIDERS = ["groq", "mistral", "google", "anthropic", "openai", "openrouter"]
+PROVIDERS = ["groq", "mistral", "google", "anthropic", "openai", "openrouter", "scaleway"]
 
 
 def _load(settings: dict | None = None) -> config.Config:
@@ -32,7 +32,7 @@ def _write_keys(keys: dict) -> None:
 # ---------- the shipped configuration ----------
 
 
-def test_shipped_config_declares_six_providers_and_seven_recommended_models():
+def test_shipped_config_declares_seven_providers_and_seven_recommended_models():
     cfg = _load()
     models, errors = cfg.cloud_models
 
@@ -46,6 +46,11 @@ def test_shipped_config_declares_six_providers_and_seven_recommended_models():
         ("claude_haiku", "anthropic", True),
         ("claude_sonnet", "anthropic", True),
         ("openai_luna", "openai", True),
+        # I15: no Scaleway model is recommended before the trial with a real key.
+        ("scaleway_mistral_small", "scaleway", False),
+        ("scaleway_gpt_oss", "scaleway", False),
+        ("scaleway_gemma", "scaleway", False),
+        ("scaleway_qwen", "scaleway", False),
     ]
 
 
@@ -56,7 +61,8 @@ def test_shipped_models_keep_their_effective_fields_after_inheritance():
 
     # E3: the notes now spread over the data policy's fields, checked below.
     moved = {"provider_id", "recommended", "from_catalog", "notes_text", *config.POLICY_FIELDS}
-    got = [m.model_dump(mode="json", exclude=moved) for m in models]
+    # I15: the Scaleway presets came after v2.2.0 (they are not in the fixture).
+    got = [m.model_dump(mode="json", exclude=moved) for m in models if m.provider_id != "scaleway"]
 
     assert got == [{k: v for k, v in m.items() if k != "notes_text"} for m in expected]
 
@@ -115,6 +121,7 @@ def test_shipped_catalog_formats_and_keys():
         "anthropic": ("anthropic", True),
         "openai": ("openai", True),
         "openrouter": ("openrouter", False),
+        "scaleway": ("openai", True),
     }
     google = cfg.cloud_provider("google")
     assert google.base_url + google.catalog_path == (
@@ -144,7 +151,7 @@ def test_an_unknown_provider_id_is_a_listed_error_never_ignored():
     assert "mistral" not in [m.id for m in models]
     assert len(errors) == 1
     assert "« mistral »" in errors[0] and "« nowhere »" in errors[0]
-    assert "groq, mistral, google, anthropic, openai, openrouter" in errors[0]
+    assert "groq, mistral, google, anthropic, openai, openrouter, scaleway" in errors[0]
 
 
 def test_an_invalid_provider_is_left_out_with_its_models():
@@ -317,6 +324,10 @@ def test_a_disabled_provider_leaves_its_models_out_silently():
         "claude_haiku",
         "claude_sonnet",
         "openai_luna",
+        "scaleway_mistral_small",
+        "scaleway_gpt_oss",
+        "scaleway_gemma",
+        "scaleway_qwen",
     ]
     assert cfg.cloud_provider("google") is None
 
@@ -474,6 +485,7 @@ def test_allowed_hosts_follow_the_enabled_providers():
         "api.groq.com",
         "api.mistral.ai",
         "api.openai.com",
+        "api.scaleway.ai",
         "generativelanguage.googleapis.com",
         "openrouter.ai",
     ]
