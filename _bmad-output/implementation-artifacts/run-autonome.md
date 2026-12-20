@@ -570,3 +570,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:38 · C2 · review · lancé (Opus) · 84e31f25
 - 2026-12-20 08:40 · F6 · dev · fini : 3 fuites de chemins masquées côté serveur, « Chargement… » sur 9 vues, intro GraphRAG ; E2E 163 + 141 sans échec · 4a985216
 - 2026-12-20 08:40 · F6 · second-avis · lancé · 4a985216
+- 2026-12-20 08:40 · F1 · dev · fini : titre « Atelier RAG : chercher puis répondre », intro de 7 à 3 phrases fr/en/de ; E2E 163/163 · 3753adbb
+- 2026-12-20 08:40 · F1 · second-avis · lancé · 3753adbb
