@@ -227,3 +227,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:15 · J13 · review · lancé (Opus) · fce2287d
 - 2026-12-21 00:18 · J13 · review · passe 1 (Opus) : 3 medium corrigés (LLMLingua-2 écarté pour l'instant, faits du Hub à vérifier, décodage UTF-8 et relevés réparés), 6 low · cfd79aab
 - 2026-12-21 00:18 · J13 · review · passe 2 lancée (Sonnet, ciblée) · cfd79aab
+- 2026-12-21 00:18 · L8 · dev · fini : 11 modèles cloud classés (8 avec vision, 2 sans, 1 inconnu), sources du 2026-12-21, coût d'une image < 0,001 $ ; reco garder L9 et L10 (décision 19) ; 5 appels de vérification à rejouer par Anaël (< 0,01 $) · 2d219e4b
+- 2026-12-21 00:18 · L8 · second-avis · lancé (Haiku) · 2d219e4b
