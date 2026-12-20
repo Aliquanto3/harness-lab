@@ -171,3 +171,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:46 · J1 · second-avis · 1 medium (cible de téléchargement jamais remise à zéro), 7 low · 6aebb6da
 - 2026-12-20 23:46 · J1 · review · lancé (Opus) · 6aebb6da
 - 2026-12-20 23:46 · Q7 · décision · lancement différé : RAM libre 3 Go, 4 stories en développement · -
+- 2026-12-20 23:47 · Q0 · review · passe 1 (Opus) : 2 high et 8 medium corrigés (rapport robuste, licences, miroir, dossier des modèles, OCRia jetable, LoadRegistry) ; PR #279 · 77eb19cb
+- 2026-12-20 23:47 · Q0 · review · passe 2 lancée (Sonnet, ciblée) · 77eb19cb
