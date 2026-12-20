@@ -767,3 +767,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 14:05 · E6 · fusion · PR #253 MERGED 4589a8bb
 - 2026-12-20 14:08 · R5 · second-avis · 3 low ; le cas « prompt système éteint sans outils » donne encore « gabarit » (pré-existant, geste du module 1) · 258b57ce
 - 2026-12-20 14:08 · R5 · review · lancé (Sonnet) · 258b57ce
+- 2026-12-20 14:10 · G7 · review · passe 1 : high et 2 medium corrigés (skill revenu au système quand son corps quitte l'historique ; décochage effectif ; phrase reformulée), 4 low corrigés ; CI verte ; E2E 63/63 ; PR #255 · c5802a0a
+- 2026-12-20 14:10 · G7 · review · passe 2 lancée (Sonnet) · c5802a0a
