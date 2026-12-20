@@ -121,3 +121,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:16 · K9 · attente humaine · candidates et consigne à relire avant le code · -
 - 2026-12-20 23:16 · K10 · attente humaine · missions et indices à relire avant le code · -
 - 2026-12-20 23:16 · K8 · attente humaine · volets par module à valider avant le code · -
+- 2026-12-20 23:18 · N0 · dev · lancé (Sonnet) · 28c4313e
+- 2026-12-20 23:18 · Q0 · dev · lancé (Sonnet) · 28c4313e
+- 2026-12-20 23:18 · J1 · dev · lancé (Sonnet) · 28c4313e

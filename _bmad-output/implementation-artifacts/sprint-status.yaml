@@ -77,7 +77,7 @@ development_status:
   c6-page-securite-flux-catalogue: done
   # Run J à Q du 2026-12-20 (run-autonome.md) : story N = id de son stories.yaml
   # Lot J (spec-harness-lab-autres-modeles)
-  j1-registre-autres-modeles-route-lecture: backlog
+  j1-registre-autres-modeles-route-lecture: in-progress
   j2-garde-fous-declares-telecharges-comme: backlog
   j3-onglets-llm-autres-modeles-page: backlog
   j4-contenu-onglet-autres-modeles-telechargement: backlog
@@ -135,7 +135,7 @@ development_status:
   p7-compaction-paliers-jauge-deux-paliers: backlog
   p9-module-planifier-deleguer-scenarios-cas: backlog
   # Lots N, Q (spec-harness-lab-v2-modeles-donnees)
-  n0-essai-mixte-format-chat-serveurs: backlog
+  n0-essai-mixte-format-chat-serveurs: in-progress
   n1-moteur-serveur-local-format-chat: backlog
   n2-choisir-voie-modele-servi-page: backlog
   n3-serveur-fait-prompt-forme-serveur: backlog
@@ -144,7 +144,7 @@ development_status:
   n6-smollm3-servi-regle-aller-retour: backlog
   n7-atelier-llm-dimensions-modele-servi: backlog
   n8-compresser-memoire-conversation-modele-local: backlog
-  q0-banc-mixte-lire-importer-indexer: backlog
+  q0-banc-mixte-lire-importer-indexer: in-progress
   q1-mes-documents-import-lecture-bornee: backlog
   q2-mes-documents-atelier-rag: backlog
   q3-autoriser-envoi-mes-documents-fournisseur: backlog
