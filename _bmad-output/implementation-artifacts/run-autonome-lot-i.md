@@ -8,8 +8,8 @@ le modèle conseillé dans `stories.yaml` (Opus pour I1, I2, I3, I5, I6, I7, I11
 
 **Nom du fichier.** Le run des lots A à H tient encore `run-autonome.md` (branche `chore/etat-run-2026-12-19`). Ce
 fichier-ci prendra ce nom quand le run A à H sera archivé (`run-autonome-audit-externe-2026-12-19.md`), pour que
-`/agent-cost-kit:avancement-run` le lise. D'ici là, la V0 se suit ici, et ses lignes `sprint-status.yaml` (I0, I15)
-s'ajoutent sur la branche d'état du run A à H.
+`/agent-cost-kit:avancement-run` le lise. D'ici là, la V0 se suit ici seulement : la branche d'état du run A à H appartient à son orchestrateur, et les lignes `sprint-status.yaml` du lot I (I0 à I16)
+s'ajoutent au renommage.
 
 **État : préparé le 2026-12-20, V0 pas encore lancée.** Base : `main` 6b9aa9b8 (G8 fusionnée ; C3, F5, F6 et
 les lots E, H encore en cours).
