@@ -105,7 +105,9 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - `gh run watch <id> --interval 60` ; RAM libre vérifiée avant chaque lancement (sous 6 Go : 3 places).
 - Chaque prompt de dev et de revue nomme les tests garde-fous et fait chercher (grep) dans `tests/` et `tools/` les textes
   et fichiers modifiés ; le relecteur rejoue sur `main` seul tout E2E en échec avant de l'attribuer à la story.
-- CHANGELOG : chaque story écrit son entrée dans un fragment `changes/<id>.md` (titre de section `
+- CHANGELOG : chaque story écrit son entrée dans un fragment `changes/<id>.md` (titre de section `### Contenu`,
+  `### Technique`… puis la puce), jamais dans `CHANGELOG.md` ; l'orchestrateur assemble les fragments à la release (sinon
+  conflit à chaque rebase).
 - PRD § 7.2 : la correction (HyDE et CRAG déjà livrés en V1.2) est déjà dans la copie de travail d'Anaël, non commitée ; le run
   n'y touche pas, pour ne pas créer de conflit avec elle.
 - Versions : une mineure par lot livré (tag annoté et release), proposée à Anaël au matin.
