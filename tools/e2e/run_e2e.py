@@ -233,6 +233,7 @@ class Run:
     def replay(self) -> dict[str, Any]:
         self.wait_idle()
         seq = self.ev.mark()
+        _open_more(self.page)
         self.page.click("#replay-last")
         self.wait_turn_started(seq, "« Rejouer »")
         return self.ev.wait("turn_ended", seq)
@@ -864,6 +865,25 @@ def s_bare_llm(r: Run) -> None:
     _braces_stay_text(r, "mode chat")
 
 
+def _more_is_open(page: Page) -> bool:
+    return bool(page.locator("#more-menu-panel").evaluate("e => e.matches(':popover-open')"))
+
+
+def _open_more(page: Page) -> None:
+    """Lot C (C1): the Vue humain's secondary actions (« Afficher le raisonnement », « Rejouer
+    le dernier prompt », « Compacter », « Vider le cache ») sit in the « ⋯ » menu: opens it
+    when it is closed."""
+    if not _more_is_open(page):
+        page.click("#more-actions")
+        expect(page.locator("#more-menu-panel")).to_be_visible(timeout=5000)
+
+
+def _close_more(page: Page) -> None:
+    if _more_is_open(page):
+        page.click("#more-actions")
+        expect(page.locator("#more-menu-panel")).to_be_hidden(timeout=5000)
+
+
 def _show_reasoning_option(r: Run) -> None:
     """E053 (story 5 of the deferred leftovers): « Afficher le raisonnement » unticked hides
     the reasoning block of the Vue humain, never Contexte LLM's; the choice survives a reload;
@@ -871,7 +891,9 @@ def _show_reasoning_option(r: Run) -> None:
     toggle = r.page.locator("#show-reasoning")
     chat_blocks = r.page.locator("#chat .bubble-model").last.locator("details.reasoning-block")
     ctx_reasoning = r.page.locator("#ctx .ctx-call").last.locator(".ctx-produced.is-reasoning")
+    _open_more(r.page)
     toggle.uncheck()
+    _close_more(r.page)
     try:
         hidden, _ = r.poll(lambda: chat_blocks.count() == 0, 5)
         r.check(
@@ -893,7 +915,9 @@ def _show_reasoning_option(r: Run) -> None:
             f"localStorage {stored!r}, case {'cochée' if toggle.is_checked() else 'décochée'}",
         )
     finally:
+        _open_more(r.page)
         toggle.check()  # the next scenarios show the reasoning, as by default
+        _close_more(r.page)
     shown, _ = r.poll(lambda: chat_blocks.count() == 1, 5)
     r.check(shown, "E053 : recoché, le bloc de raisonnement revient dans la Vue humain")
 
@@ -1231,6 +1255,7 @@ def _cache_clear(r: Run) -> None:
     before = r.ev.since(seq, "model_call_ended")[0]["payload"]
     expect(button).to_be_enabled(timeout=5000)
     seq = r.ev.mark()
+    _open_more(page)
     button.click()
     r.wait_idle()
     ended = r.send("Après le vidage")
@@ -5431,7 +5456,7 @@ def s_skills(r: Run) -> None:
     r.launch("skills")
     guide = r.page.locator("#scenario-info-popover").text_content()
     r.check(
-        "« Rejouer le dernier prompt »" in guide and not r.bricks()["rag"]["wanted"],
+        "« ⋯ › Rejouer le dernier prompt »" in guide and not r.bricks()["rag"]["wanted"],
         "consigne des skills : le rejeu en secours ; RAG non voulu",
         guide[:200],
     )
@@ -8207,7 +8232,7 @@ def s_compression(r: Run) -> None:
     r.launch("compression")
     r.check(
         not r.bricks()["rag"]["wanted"]
-        and "« Rejouer le dernier prompt »"
+        and "« ⋯ › Rejouer le dernier prompt »"
         in r.page.locator("#scenario-info-popover").text_content(),
         "compression : RAG non voulu, la consigne donne le rejeu en secours (CAP-5)",
     )
@@ -19216,6 +19241,7 @@ def s_compact_button(r: Run) -> None:
     page = r.page
     toggle = page.locator("#compact-conversation")
     r.launch("compaction")
+    _open_more(page)  # lot C (C1): « Compacter ▾ » sits in the « ⋯ » menu
     expect(toggle).to_be_disabled(timeout=5000)
     r.check(
         "vide" in page.locator("#compact-conversation-d1-why").inner_text()
@@ -19223,6 +19249,7 @@ def s_compact_button(r: Run) -> None:
         "« Compacter ▾ » désactivé sans conversation, raison écrite à côté (D1)",
         page.locator("#compact-conversation-d1-why").inner_text(),
     )
+    _close_more(page)
     ended = r.send("Résume : " + "mot " * 5000)  # alone too long: no exchange to compact
     card = page.locator("#orch-scroll .overflow-card").last
     r.check(
@@ -19232,6 +19259,7 @@ def s_compact_button(r: Run) -> None:
         "premier message trop long, sans historique : la carte d'aujourd'hui, sans bouton",
     )
     r.send("Bonjour")
+    _open_more(page)
     expect(toggle).to_be_enabled(timeout=5000)
     toggle.click()
     panel = page.locator("#compact-menu-panel")
@@ -19245,13 +19273,15 @@ def s_compact_button(r: Run) -> None:
     )
     page.keyboard.press("Escape")
     expect(panel).to_be_hidden(timeout=5000)
+    expect(page.locator("#more-menu-panel")).to_be_hidden(timeout=5000)
     r.check(
-        page.evaluate("() => document.activeElement.id") == "compact-conversation",
-        "Échap ferme le menu et rend le focus au bouton",
+        page.evaluate("() => document.activeElement.id") == "more-actions",
+        "Échap ferme le menu « ⋯ » et rend le focus au bouton « ⋯ »",
     )
     for message in ("Et ensuite ?", "Encore une question"):
         r.send(message)
     seq = r.ev.mark()
+    _open_more(page)
     toggle.click()
     expect(panel).to_be_visible(timeout=5000)
     r.check(
@@ -19273,14 +19303,40 @@ def s_compact_button(r: Run) -> None:
     page.fill("#composer-input", "Explique le harnais [lent] [long]")
     page.press("#composer-input", "Enter")
     r.ev.wait("model_first_token", seq, timeout=20)
+    _open_more(page)
     r.check(
         toggle.is_disabled() and bool(page.locator("#compact-conversation-d1-why").inner_text()),
         "« Compacter ▾ » désactivé pendant un tour, raison écrite à côté (D1)",
         page.locator("#compact-conversation-d1-why").inner_text(),
     )
+    _close_more(page)
     page.click("#composer-stop")
     r.ev.wait("turn_ended", seq)
     r.wait_idle()
+    # Lot C (C1): a refused compaction reopens « ⋯ › Compacter ▾ » with its reason written.
+    refusal = "Refus simulé pour le test."
+    page.route(
+        "**/api/intentions/compact",
+        lambda route: route.fulfill(
+            status=409, content_type="application/json", json={"detail": refusal}
+        ),
+    )
+    try:
+        _open_more(page)
+        toggle.click()
+        expect(panel).to_be_visible(timeout=5000)
+        panel.locator(".compact-menu-item[data-strategy='compaction']").click()
+        error = page.locator("#compact-menu-error")
+        expect(error).to_have_text(refusal, timeout=5000)
+        r.check(
+            _more_is_open(page)
+            and panel.is_visible()
+            and page.evaluate("() => document.activeElement.id") == "compact-conversation",
+            "compaction refusée : « ⋯ › Compacter » rouvert, raison écrite, focus sur Compacter",
+        )
+        _close_more(page)
+    finally:
+        page.unroute("**/api/intentions/compact")
 
 
 def _case_button(r: Run):
@@ -19497,6 +19553,7 @@ def _compaction_cache(r: Run) -> None:
         if strategy == "compaction":
             r.send("Question Quatre")
         seq = r.ev.mark()
+        _open_more(page)
         page.click("#compact-conversation")
         page.click(f"#compact-menu-panel .compact-menu-item[data-strategy='{strategy}']")
         r.ev.wait("history_compacted", seq, timeout=30)
@@ -19607,6 +19664,7 @@ def _cache_module_steps(r: Run) -> None:
     r.send(q1)
     r.send(q2)
     seq = r.ev.mark()
+    _open_more(page)
     page.locator("#clear-cache").click()
     r.wait_idle()
     r.send(q3)
@@ -21024,6 +21082,124 @@ def s_agent_eval(r: Run) -> None:
 _NOT_CLIPPED_JS = "e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1"
 
 
+def s_entete_vue_humain(r: Run) -> None:
+    """Lot C (C1): the Vue humain's header is compact. At 1280 x 720 and 1440 x 900, in fr and
+    de: the header is no taller than the tallest other pane's header (and equals the bricks
+    pane's in fr), the conversation area keeps 138 px at least. The secondary actions sit in the
+    « ⋯ » menu: by keyboard (Enter, arrows, Home, End), « Rejouer le dernier prompt » replays,
+    Escape closes the menu and gives the focus back to « ⋯ »."""
+    page = r.page
+    measure_js = """() => {
+        const h = (pane) => document.querySelector(`section[data-pane=${pane}] .pane-header`)
+            .getBoundingClientRect().height;
+        return {
+            human: h("human"), bricks: h("bricks"), ctx: h("ctx"), orch: h("orch"),
+            chat: document.querySelector("#chat").getBoundingClientRect().height,
+        };
+    }"""
+    for lang in ("fr", "de"):
+        _switch_language(r, lang)
+        r.launch("bare_llm")
+        r.send("Quelle heure est-il ?")
+        for width, height in ((1280, 720), (1440, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.4)
+            m = page.evaluate(measure_js)
+            others = max(m["bricks"], m["ctx"], m["orch"])
+            r.check(
+                m["human"] <= others + 2
+                and m["human"] <= 90  # two rows of buttons at most, never a third (de)
+                and (lang != "fr" or abs(m["human"] - m["bricks"]) <= 2),
+                f"{lang}, {width} x {height} : l'en-tête de la Vue humain n'est pas plus haut "
+                "que celui des autres volets",
+                str(m),
+            )
+            r.check(
+                m["chat"] >= 138,
+                f"{lang}, {width} x {height} : la conversation garde au moins 138 px",
+                str(m),
+            )
+            r.shot_element(f"c1-entete-{lang}-{width}", "section[data-pane='human']")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _switch_language(r, "fr")
+    r.launch("bare_llm")
+    r.send("Quelle heure est-il ?")
+    more = page.locator("#more-actions")
+    r.check(
+        more.get_attribute("aria-label") == "Autres actions"
+        and more.get_attribute("aria-expanded") == "false",
+        "« ⋯ » : nom accessible « Autres actions », menu fermé",
+    )
+    r.check(
+        all(
+            page.locator(f"#{i}").is_hidden()
+            for i in ("replay-last", "show-reasoning", "clear-cache")
+        ),
+        "menu fermé : « Rejouer », « Afficher le raisonnement » et « Vider le cache » cachés",
+    )
+    more.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#more-menu-panel")).to_be_visible(timeout=5000)
+    focus_id = "() => document.activeElement.id"
+    r.check(
+        more.get_attribute("aria-expanded") == "true"
+        and page.evaluate(focus_id) == "show-reasoning",
+        "Entrée sur « ⋯ » : menu ouvert, focus sur « Afficher le raisonnement »",
+        page.evaluate(focus_id),
+    )
+    page.keyboard.press("ArrowDown")
+    r.check(page.evaluate(focus_id) == "replay-last", "flèche bas : « Rejouer le dernier prompt »")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")
+    r.check(
+        page.evaluate(focus_id) == "clear-cache", "deux flèches bas de plus : « Vider le cache »"
+    )
+    page.keyboard.press("ArrowDown")
+    r.check(
+        page.evaluate(focus_id) == "show-reasoning", "flèche bas sur le dernier : retour au premier"
+    )
+    page.keyboard.press("End")
+    r.check(page.evaluate(focus_id) == "clear-cache", "Fin : dernier élément")
+    page.keyboard.press("Home")
+    r.check(page.evaluate(focus_id) == "show-reasoning", "Début : premier élément")
+    page.keyboard.press("ArrowUp")
+    r.check(page.evaluate(focus_id) == "clear-cache", "flèche haut sur le premier : le dernier")
+    page.keyboard.press("Escape")
+    expect(page.locator("#more-menu-panel")).to_be_hidden(timeout=5000)
+    r.check(
+        page.evaluate(focus_id) == "more-actions"
+        and more.get_attribute("aria-expanded") == "false",
+        "Échap : le menu se ferme, le focus revient sur « ⋯ »",
+    )
+    r.wait_idle()
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")  # « Rejouer le dernier prompt »
+    r.wait_turn_started(seq, "« ⋯ › Rejouer le dernier prompt »")
+    r.ev.wait("turn_ended", seq)
+    r.check(
+        not _more_is_open(page),
+        "« Rejouer le dernier prompt » au clavier : le dernier prompt est rejoué, le menu se ferme",
+    )
+    # « Afficher le raisonnement » keeps its storage (the same key as before the menu).
+    _open_more(page)
+    page.locator("#show-reasoning").uncheck()
+    stored = page.evaluate("() => localStorage.getItem('harness_lab.showReasoning')")
+    _close_more(page)
+    r.reload_app()
+    r.wait_idle()
+    _open_more(page)
+    r.check(
+        stored == "0" and not page.locator("#show-reasoning").is_checked(),
+        "« Afficher le raisonnement » décoché dans le menu : même stockage, gardé au rechargement",
+        str(stored),
+    )
+    page.locator("#show-reasoning").check()
+    _close_more(page)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def s_scenario_todo(r: Run) -> None:
     """Lot A (A1): with a scenario, the « À faire : … » line sits above the suggested prompts
     without opening the « i »; in projection it is a banner at the head of the page; without
@@ -21201,7 +21377,8 @@ def s_raisons_grisees(r: Run) -> None:
         page.locator(f"#{control_id}").focus()
         return bool(page.evaluate("id => document.activeElement?.id === id", control_id))
 
-    # 1. « Rejouer » with no turn yet.
+    # 1. « Rejouer » with no turn yet (in the « ⋯ » menu, lot C (C1)).
+    _open_more(page)
     replay = page.locator("#replay-last")
     r.check(replay.get_attribute("aria-disabled") == "true", "« Rejouer » : inerte (aria-disabled)")
     r.check(
@@ -21221,6 +21398,8 @@ def s_raisons_grisees(r: Run) -> None:
         not r.ev.since(seq, "turn_started") and replay.get_attribute("aria-disabled") == "true",
         "« Rejouer » : clic, Entrée et Espace ne déclenchent rien",
     )
+    r.check(_more_is_open(page), "« Rejouer » inerte : le menu « ⋯ » reste ouvert")
+    _close_more(page)
 
     # 2. « Comparer » needs two turns.
     compare = page.locator("#compare-turns")
@@ -21242,6 +21421,7 @@ def s_raisons_grisees(r: Run) -> None:
     page.fill("#composer-input", "Explique le harnais [lent] [long]")
     page.press("#composer-input", "Enter")
     r.ev.wait("model_first_token", seq, timeout=20)
+    _open_more(page)
     for control_id in ("model-picker", "scenario-picker", "clear-cache", "reset-button"):
         r.check(
             page.locator(f"#{control_id}").get_attribute("aria-disabled") == "true"
@@ -21257,6 +21437,7 @@ def s_raisons_grisees(r: Run) -> None:
         page.locator("#model-picker").input_value() == before,
         "sélecteur de modèle inerte : une flèche ne change pas le choix",
     )
+    _close_more(page)
     page.click("#composer-stop")
     r.ev.wait("turn_ended", seq)
     r.wait_idle()
@@ -21744,6 +21925,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("ui_language", s_ui_language),
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
+    ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées
     ("effacement_annulable", s_effacement_annulable),  # lot D (D2): « Annuler » après un effacement

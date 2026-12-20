@@ -129,7 +129,7 @@ def test_every_floating_panel_announces_itself_and_closes_for_the_others():
         ("site-nav.js", 'closeWhenOtherOpens("display-menu"'),
         ("glossary.js", 'closeWhenOtherOpens("glossary"'),
         ("window-picker.js", 'closeWhenOtherOpens("window"'),
-        ("app.js", 'closeWhenOtherOpens("compact-menu"'),
+        ("app.js", 'closeWhenOtherOpens("more-menu"'),
         ("app.js", 'closeWhenOtherOpens("pane-menu"'),
     ):
         assert ident in _js(name), (name, ident)
@@ -138,7 +138,7 @@ def test_every_floating_panel_announces_itself_and_closes_for_the_others():
         ("site-nav.js", 'announceFloating("display-menu")'),
         ("glossary.js", 'announceFloating("glossary")'),
         ("window-picker.js", 'announceFloating("window")'),
-        ("app.js", 'announceFloating("compact-menu")'),
+        ("app.js", 'announceFloating("more-menu")'),
         ("app.js", 'announceFloating("pane-menu")'),
     ):
         assert ident in _js(name), (name, ident)

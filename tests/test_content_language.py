@@ -541,7 +541,7 @@ def test_the_fallbacks_cite_the_labels_of_their_language(lang):
     from harness_lab.ui_texts import load_ui_texts
 
     ui = load_ui_texts(lang)["main"]
-    replay, clear = ui["chat"]["replay_last"], ui["chat"]["clear"]
+    replay, clear = f"⋯ › {ui['chat']['replay_last']}", ui["chat"]["clear"]
     assert "force" not in ui
     scenario = load_scenarios(_known(), lang).scenarios
     for scenario_id in FALLBACK_SCENARIOS:

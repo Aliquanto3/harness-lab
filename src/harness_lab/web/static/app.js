@@ -8,7 +8,7 @@ import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready 
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
 import { languageChanging, renderLanguagePicker as drawLanguagePicker, setDisplayMenu, useSessionState } from "./site-nav.js";
 import { feedBar } from "./bar.js";
-import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js"; // D3 (K-08, K-09)
+import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installDetails } from "./install-hint.js"; // B5b
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
@@ -3067,17 +3067,39 @@ function setCompactMenu(open) {
   const toggle = document.getElementById("compact-conversation");
   document.getElementById("compact-menu-panel").hidden = !open;
   toggle.setAttribute("aria-expanded", String(open));
+  if (open) store.compactMenuError = null;
+}
+
+// Lot C (C1): the secondary actions of the Vue humain sit in a « ⋯ » menu, over the page (a
+// popover in the top layer: the pane clips what leaves it, and the menu may cover the schema).
+// « Compacter ▾ » opens its two strategies inside the menu, not as a panel of its own.
+function setMoreMenu(open) {
+  const toggle = document.getElementById("more-actions");
+  const panel = document.getElementById("more-menu-panel");
+  if (open === panel.matches(":popover-open")) return;
   if (open) {
-    store.compactMenuError = null;
-    announceFloating("compact-menu"); // D3: one floating panel at a time
+    const box = toggle.getBoundingClientRect();
+    panel.style.top = `${Math.round(box.bottom + 4)}px`;
+    panel.style.right = `${Math.max(8, Math.round(window.innerWidth - box.right))}px`;
+    panel.showPopover();
+    announceFloating("more-menu"); // D3: one floating panel at a time
+  } else {
+    panel.hidePopover();
+    setCompactMenu(false);
   }
+  toggle.setAttribute("aria-expanded", String(open));
 }
 
 async function compactFromMenu(strategy) {
-  setCompactMenu(false);
-  document.getElementById("compact-conversation").focus();
-  store.compactMenuError = await postCompact({ strategy });
-  if (store.compactMenuError) setCompactMenu(true);
+  setMoreMenu(false);
+  document.getElementById("more-actions").focus();
+  const error = await postCompact({ strategy });
+  if (error) {
+    setMoreMenu(true);
+    setCompactMenu(true); // clears the previous error: the new one is set after it
+    document.getElementById("compact-conversation").focus();
+  }
+  store.compactMenuError = error;
   render();
 }
 
@@ -3091,18 +3113,55 @@ function initCompactMenu() {
   for (const item of panel.querySelectorAll(".compact-menu-item")) {
     item.addEventListener("click", () => compactFromMenu(item.dataset.strategy));
   }
-  closeWhenOtherOpens("compact-menu", () => {
-    if (!panel.hidden) setCompactMenu(false);
+}
+
+// Lot C (C1): the « ⋯ » menu. Arrows up and down, Home and End walk its controls (the ones
+// that are only « unavailable » stay reachable, D1); Escape closes it and gives the focus back
+// to « ⋯ »; Tab leaves it; a click elsewhere closes it; a command closes it once triggered.
+function initMoreMenu() {
+  const toggle = document.getElementById("more-actions");
+  const panel = document.getElementById("more-menu-panel");
+  toggle.addEventListener("click", () => {
+    const open = !panel.matches(":popover-open");
+    setMoreMenu(open);
+    if (open) focusablesIn(panel)[0]?.focus();
   });
+  closeWhenOtherOpens("more-menu", () => setMoreMenu(false));
   document.addEventListener("click", (event) => {
-    if (!panel.hidden && !event.target.closest("#compact-menu")) setCompactMenu(false);
+    if (!event.target.closest("#more-menu-panel, #more-actions")) setMoreMenu(false);
   });
-  document.getElementById("compact-menu").addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || panel.hidden) return;
-    event.stopPropagation();
-    setCompactMenu(false);
-    toggle.focus();
-  });
+  window.addEventListener("resize", () => setMoreMenu(false));
+  for (const id of ["replay-last", "clear-cache"]) {
+    document.getElementById(id).addEventListener("click", () => {
+      setMoreMenu(false);
+      toggle.focus();
+    });
+  }
+  const onKey = (event) => {
+    if (!panel.matches(":popover-open")) return;
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      event.preventDefault();
+      setMoreMenu(false);
+      toggle.focus();
+    } else if (event.key === "Tab") {
+      setMoreMenu(false);
+      toggle.focus(); // the default move then goes on from the button
+    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && event.target !== toggle) {
+      const nodes = focusablesIn(panel);
+      if (!nodes.length) return;
+      const at = nodes.indexOf(document.activeElement);
+      let next;
+      if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = nodes.length - 1;
+      else if (event.key === "ArrowDown") next = at < 0 ? 0 : (at + 1) % nodes.length;
+      else next = at <= 0 ? nodes.length - 1 : at - 1;
+      event.preventDefault();
+      nodes[next].focus();
+    }
+  };
+  panel.addEventListener("keydown", onKey);
+  toggle.addEventListener("keydown", onKey);
 }
 
 // Lot A (A2): before the first turn and without a scenario, the Vue humain opens on a card
@@ -7622,6 +7681,7 @@ async function boot() {
   document.getElementById("composer-stop").addEventListener("click", stopTurn);
   document.getElementById("clear-conversation").addEventListener("click", clearConversation);
   initCompactMenu(); // V1.4 story 4
+  initMoreMenu(); // lot C (C1)
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("replay-last").addEventListener("click", replayLast);
   document.getElementById("scenario-picker").addEventListener("change", launchScenario);

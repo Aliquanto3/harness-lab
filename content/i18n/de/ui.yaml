@@ -239,6 +239,9 @@ common:
       r8_what: "In den Tabs der MCP-Werkstatt wechselt es von einem Tab zum nächsten."
 
 main:
+  # Lot C (C1, 2026-12-20): Name der Schaltfläche „⋯“ der Vue humain.
+  c1_ui:
+    more_actions: "Weitere Aktionen"
   d2_undo:
     clear_conversation: "Unterhaltung geleert."
     reset: "Harness zurückgesetzt."

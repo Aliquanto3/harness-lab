@@ -55,7 +55,8 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
   qui en sort et où le lire. Le document `guide_harnais.md` (section 10)
   explique l'emboîtement prompt ⊂ contexte ⊂ harnais, les guides et les capteurs.
 - **① Vue humain** : la conversation, telle que la voit l'utilisateur, avec les prompts
-  suggérés du scénario et « Rejouer le dernier prompt ».
+  suggérés du scénario ; le menu « ⋯ » (Autres actions) donne « Rejouer le dernier prompt »,
+  « Compacter », « Vider le cache » et « Afficher le raisonnement ».
 - **② Contexte LLM** : ce que le modèle lit vraiment, dans l'ordre, segment par segment
   (gabarit, prompt système, descriptions d'outils, historique…), en « Lecture groupée » ou en
   « Texte exact » ; « Comparer deux tours » met deux tours côte à côte. Le JSON du contexte (définitions
@@ -102,8 +103,8 @@ pour les montrer.
 Pour un petit modèle local, les prompts suggérés nomment l'outil ou le skill attendu (par
 exemple `load_skill` et `meeting_minutes`, ou `mslearn__microsoft_docs_search`) : un modèle
 plus gros fait seul le lien entre la demande et l'outil, ce qui se montre avec un modèle cloud.
-Si le modèle ne fait pas l'appel attendu, la consigne donne en secours « Rejouer le dernier
-prompt », et dit quoi montrer s'il ne vient toujours pas : l'appel reste toujours au modèle.
+Si le modèle ne fait pas l'appel attendu, la consigne donne en secours « ⋯ › Rejouer le
+dernier prompt », et dit quoi montrer s'il ne vient toujours pas : l'appel reste toujours au modèle.
 
 Le groupe « Transverses et métier » suit les modules : « Où vont mes données ? » (outils locaux,
 serveur MCP local et data.gouv.fr actifs dès le lancement, en lazy loading ; décochez puis
@@ -238,7 +239,7 @@ d'agent-cost-kit, en cinq scénarios de 45 minutes en tout :
 |---|---|---|
 | Lire le cache | Envoyer deux ou trois prompts de suite | La jauge « Cache du dernier appel », à côté de celle du contexte, passe de « écrit » à « lu » |
 | Casser le préfixe | Éteindre la brique Prompt système entre deux prompts | Tout est réécrit ; la cause « message système modifié » et l'étape « Cache non réutilisé » dans Orchestration |
-| Faire expirer le cache | Cliquer « Vider le cache » en haut du volet « Vue humain » | L'appel suivant réécrit tout, cause « cache vidé » ; la conversation reste intacte |
+| Faire expirer le cache | Cliquer « ⋯ › Vider le cache » en haut du volet « Vue humain » | L'appel suivant réécrit tout, cause « cache vidé » ; la conversation reste intacte |
 | Le cache de Claude (facultatif) | Avec une clé : « Fenêtre de contexte », « Cache de prompt de Claude », 5 minutes puis 1 heure, avec un texte long collé | Écriture au premier appel, lecture ensuite ; ×1,25 ou ×2 sur l'écriture. Sans clé, le formateur décrit le geste ; aucun appel payant n'est lancé par le scénario |
 | Lire un bilan d'agent-cost-kit | Ouvrir « Dépense » | Les colonnes « Cette conversation » et « Depuis le lancement » : lecture, écriture, non caché, mêmes mots que le bilan d'agent-cost-kit |
 

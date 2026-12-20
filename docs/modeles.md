@@ -79,7 +79,7 @@ ni l'allumer ni l'éteindre).
 
 Pendant le chargement, la barre du bas et la Vue humain affichent « Chargement du modèle… » avec
 un chronomètre ; l'envoi est désactivé. La conversation est conservée : l'historique est
-reconstruit à chaque tour avec le gabarit du nouveau modèle, et « Rejouer le dernier prompt »
+reconstruit à chaque tour avec le gabarit du nouveau modèle, et « ⋯ › Rejouer le dernier prompt »
 le fait jouer par le nouveau modèle. Une ligne « Modèle : … » marque dans la Vue humain le
 premier tour d'un autre modèle, et « Comparer deux tours » affiche le modèle de chaque tour. Les briques
 qui exigent une capacité absente (appel d'outils, raisonnement) passent indisponibles avec leur

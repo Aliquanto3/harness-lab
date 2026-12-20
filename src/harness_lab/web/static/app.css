@@ -247,6 +247,12 @@ body {
   --pane-orch-grow: 1;
 }
 
+/* Lot C (C1): outside projection, the schema band follows the screen's height (160 to 250 px)
+   instead of taking 250 px of a 720 px screen; projection keeps its token (C3's). */
+:root:not(.projection) .layout {
+  --pane-schema-height: clamp(160px, 24vh, 250px);
+}
+
 .layout > .pane[data-pane="bricks"] {
   /* 100% = the layout: a shrunk window still leaves the rest its minimum width. */
   flex: 0 0
@@ -443,6 +449,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-3);
+}
+
+/* Lot C (C1): outside projection, 8 px, not 12, to leave the conversation its room (C3 rules
+   the projection). */
+:root:not(.projection) .pane-body-human {
+  gap: var(--spacing-2);
 }
 
 .chat {
@@ -4618,33 +4630,111 @@ body > .site-nav {
   }
 }
 
-/* V1.4 story 4 (CAP-5): « Compacter ▾ » and its menu, on the display menu's pattern. */
-/* The panel hangs from the pane's header (positioned), across its width: the pane clips what
-   leaves it, and the button sits too far right for a panel of its own width. */
+/* V1.4 story 4 (CAP-5): « Compacter ▾ » and its two strategies; lot C (C1): they open inside
+   the « ⋯ » menu of the Vue humain, indented under « Compacter ». */
 .compact-menu {
-  position: static;
-  display: inline-flex;
+  display: block;
 }
 
 .compact-menu-panel {
-  position: absolute;
-  left: var(--spacing-2);
-  right: var(--spacing-2);
-  top: calc(100% - var(--spacing-1));
-  z-index: 10;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-1);
+  margin: 0 0 var(--spacing-1) var(--spacing-5);
+  padding-left: var(--spacing-2);
+  border-left: var(--spacing-stroke-min) solid var(--color-line);
+}
+
+.compact-menu-panel[hidden] {
+  display: none;
+}
+
+/* Lot C (C1): « ⋯ », the Vue humain's menu of secondary actions: a popover (top layer, placed
+   by app.js under its button, right-aligned), so it may cover the schema and is not clipped by
+   the pane. */
+/* The three icon buttons wrap as one group, under « Vider la conversation » when the pane is
+   narrow (never a third row), and the Vue humain's header spaces its parts by 4 px. */
+.pane-actions .pane-icons {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--spacing-1);
+}
+
+.pane .human-header {
+  gap: var(--spacing-1);
+}
+
+.pane-actions .more-actions {
+  border-radius: var(--rounded-md);
+  padding: 0;
+  color: var(--color-ink);
+  font: var(--typography-label-font-weight) var(--typography-heading-font-size) / 1
+    var(--typography-label-font-family);
+  cursor: pointer;
+}
+
+.more-menu-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(300px, calc(100vw - 2 * var(--spacing-2)));
   padding: var(--spacing-2);
   background: var(--color-surface-raised);
   color: var(--color-ink);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  overflow: auto;
+  max-height: calc(100vh - 2 * var(--spacing-5));
 }
 
-.compact-menu-panel[hidden] {
-  display: none;
+.more-menu-panel:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.more-menu-panel .more-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  width: 100%;
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-1) var(--spacing-2);
+  background: none;
+  color: var(--color-ink);
+  border: 1px solid transparent;
+  border-radius: var(--rounded-sm);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1.25
+    var(--typography-label-font-family);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.more-menu-panel .more-menu-item:hover:not([aria-disabled="true"]),
+.more-menu-panel .more-menu-item:focus-visible,
+.more-menu-panel .more-menu-item:has(input:focus-visible) {
+  border-color: var(--color-focus);
+  outline: none;
+}
+
+.more-menu-panel .compact-menu-item {
+  width: 100%;
+  background: none;
+  color: var(--color-ink);
+  border: 1px solid transparent;
+}
+
+.more-menu-panel .compact-menu-item:hover:not([aria-disabled="true"]),
+.more-menu-panel .compact-menu-item:focus-visible {
+  border-color: var(--color-focus);
+  outline: none;
+}
+
+.more-menu-panel .d1-reason {
+  display: block;
+  padding: 0 var(--spacing-2) var(--spacing-1);
 }
 
 .compact-menu-item {
