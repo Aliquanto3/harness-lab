@@ -598,3 +598,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:03 · C2 · CI · verte 8/8 · a0627a7c
 - 2026-12-20 09:03 · C2 · fusion · PR #235 MERGED · a314960b
 - 2026-12-20 09:03 · C3 · dev · lancé (Opus, effort L ; décisions d'Anaël du 2026-12-20 : clic remplace le second volet, hooks = Vue humain + Orchestration, briques 260 px gardées) · a314960b
+- 2026-12-20 09:04 · G4 · CI · rouge : test_content_no_dev_notes prenait « tools/ » des URL sources pour une note ; garde-fou ajusté par l'orchestrateur · b2ce63b8
