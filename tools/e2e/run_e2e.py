@@ -23911,6 +23911,19 @@ def s_trainer_mode(r: Run) -> None:
             "la zone aria-live annonce le scénario lancé",
             _flat(window.locator("#trainer-live").inner_text()),
         )
+        # E4: notes citing the glossary (`[[g:…]]`), shown as their text in this window.
+        cited = _content("fr", "scenarios.yaml")["scenarios"]["eval_case"]["trainer_notes_text"]
+        r.launch("eval_case")
+        ok, _ = r.poll(
+            lambda: _flat(window.locator("#trainer-notes").inner_text()) == _shown(cited, "fr"),
+            15,
+        )
+        r.check(
+            ok and "[[" not in window.locator("#trainer-content").inner_text(),
+            "/formateur : les notes qui citent le glossaire s'affichent sans crochets",
+            _flat(window.locator("#trainer-notes").inner_text())[:80],
+        )
+        r.launch("native_tools")  # back to the scenario the steps below expect
 
         # 4. The link opens the named window (a pop-up), the mode stays.
         _open_more(page)
