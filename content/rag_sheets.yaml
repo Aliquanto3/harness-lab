@@ -28,6 +28,12 @@ texts:
   update_unmeasured_text: Durée et coût pas encore mesurés.
   components_located_text: Composants et lieu des données
   no_level_text: pas de niveau (questions à poser)
+  # G2 : l'axe réglementaire relié aux textes officiels (EUR-Lex, ELI) ; les URL sont dans rag-sheets.js.
+  legal_texts_text: 'Textes officiels (EUR-Lex) :'
+  legal_gdpr_text: RGPD, règlement (UE) 2016/679
+  legal_ai_act_text: AI Act, règlement (UE) 2024/1689
+  legal_omnibus_text: Omnibus numérique sur l'IA, règlement (UE) 2026/1744
+  new_tab_text: s'ouvre dans un nouvel onglet
   before_yes_text: Un contrôle avant la recherche est possible pour cette architecture.
   before_no_text: Un contrôle avant la recherche est difficile pour cette architecture.
   blocks:

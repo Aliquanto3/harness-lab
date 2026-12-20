@@ -2345,16 +2345,18 @@ security:
     subtitle: "What applies, and where the risks cited below come from. A landmark, not legal advice."
     ai_act:
       title: "AI Act timeline"
-      checked: "Dates checked on 19 December 2026 on secondary sites (artificialintelligenceact.eu, regulation-ai.eu); to be cross-checked with the Official Journal."
+      source_label: "Source:"
+      source: "Regulation (EU) 2026/1744 on EUR-Lex"
+      consulted: "accessed on 20 December 2026"
       in_force:
         date: "27 July 2026"
-        text: "Regulation (EU) 2026/1744 of 8 July 2026, published in the Official Journal on 24 July, enters into force. It rewrites Article 4: providers and deployers take measures for the AI literacy of their staff, with no guaranteed level; the Commission and the Member States support them."
+        text: "Regulation (EU) 2026/1744 of 8 July 2026, published in the Official Journal on 24 July, enters into force. It rewrites Article 4: providers and deployers take measures to support the AI literacy of their staff, without having to ensure a sufficient level any more."
       art50:
         date: "2 August 2026"
         text: "Article 50 (transparency) applies."
       art50_delay:
         date: "2 December 2026"
-        text: "Deadline for marking content (Article 50, paragraph 2) for systems placed on the market before 2 August 2026."
+        text: "Systems generating synthetic content, placed on the market before 2 August 2026, must have content marking in place (Article 50, paragraph 2)."
       high_iii:
         date: "2 December 2027"
         text: "High-risk systems of Annex III, postponed to this date."
@@ -2368,6 +2370,7 @@ security:
       agentic: "OWASP Top 10 for Agentic Applications 2026"
       consulted: "accessed on 20 December 2026"
       label: "OWASP reference"
+    new_tab: "opens in a new tab"
   legend:
     label: "What is clickable on this page"
     sub: "Cues for the facilitator and the learner."

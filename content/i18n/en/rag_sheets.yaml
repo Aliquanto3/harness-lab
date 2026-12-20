@@ -22,6 +22,11 @@ texts:
   update_unmeasured_text: Duration and cost not measured yet.
   components_located_text: Components and where the data goes
   no_level_text: no level (questions to ask)
+  legal_texts_text: 'Official texts (EUR-Lex):'
+  legal_gdpr_text: GDPR, Regulation (EU) 2016/679
+  legal_ai_act_text: AI Act, Regulation (EU) 2024/1689
+  legal_omnibus_text: Digital Omnibus on AI, Regulation (EU) 2026/1744
+  new_tab_text: opens in a new tab
   before_yes_text: A check before the search is possible for this architecture.
   before_no_text: A check before the search is hard for this architecture.
   blocks:

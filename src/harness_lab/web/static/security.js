@@ -595,6 +595,8 @@ const AI_ACT_TIMELINE = [
   ["high_iii", "2027-12-02"],
   ["high_i", "2028-08-02"],
 ];
+// Regulation (EU) 2026/1744 (« Digital Omnibus on AI »), read on EUR-Lex on 2026-12-20.
+const AI_ACT_SOURCE_URL = "https://eur-lex.europa.eu/eli/reg/2026/1744/oj";
 const OWASP_URL = {
   llm: "https://genai.owasp.org/top-10-for-llm-applications-2026/",
   agentic: "https://genai.owasp.org/top-10-for-agentic-applications-2026/",
@@ -605,26 +607,33 @@ const OWASP_ENTRIES = {
   LLM01: ["LLM01:2026 Prompt Injection", "llm"],
   LLM02: ["LLM02:2026 Sensitive Information Disclosure", "llm"],
   LLM03: ["LLM03:2026 Excessive Agency", "llm"],
-  LLM04: ["LLM04:2026 Supply Chain", "llm"],
   ASI01: ["ASI01 Agent Goal Hijack", "agentic"],
+  ASI02: ["ASI02 Tool Misuse and Exploitation", "agentic"],
   ASI03: ["ASI03 Identity and Privilege Abuse", "agentic"],
   ASI04: ["ASI04 Agentic Supply Chain Vulnerabilities", "agentic"],
 };
 const LIMIT_OWASP = {
+  guardrails_scope: ["LLM01"],
   injection_indirect: ["LLM01", "ASI01"],
-  tool_name_only: ["LLM04", "ASI04"],
+  tool_name_only: ["ASI02", "ASI04"],
   github_token_scope: ["LLM03", "ASI03"],
+  github_token_storage: ["LLM02"],
   screenshot_whole_screen: ["LLM02"],
   cloud_provider: ["LLM02"],
 };
 
-function owaspLink(text, kind) {
+// A link to an outside source, opened in a new tab, which a screen reader announces.
+function sourceLink(text, href) {
   const a = document.createElement("a");
-  a.href = OWASP_URL[kind];
+  a.href = href;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
-  a.textContent = text;
+  a.append(text, el("span", "sec-sr-only", ` (${t("security.landmarks.new_tab")})`));
   return a;
+}
+
+function owaspLink(text, kind) {
+  return sourceLink(text, OWASP_URL[kind]);
 }
 
 function renderLandmarks() {
@@ -633,6 +642,7 @@ function renderLandmarks() {
   const title = el("h2", "", t("security.landmarks.title"));
   title.id = "sec-landmarks-title";
   const timeline = el("ol", "sec-timeline");
+  timeline.setAttribute("role", "list"); // list-style: none drops the list role in Safari
   for (const [key, iso] of AI_ACT_TIMELINE) {
     const li = el("li");
     const time = el("time", "sec-timeline-date", t(`security.landmarks.ai_act.${key}.date`));
@@ -646,12 +656,18 @@ function renderLandmarks() {
     li.append(owaspLink(t(`security.landmarks.owasp.${kind}`), kind), ` (${t("security.landmarks.owasp.consulted")})`);
     lists.append(li);
   }
+  const source = el("p", "sec-sub");
+  source.append(
+    `${t("security.landmarks.ai_act.source_label")} `,
+    sourceLink(t("security.landmarks.ai_act.source"), AI_ACT_SOURCE_URL),
+    ` (${t("security.landmarks.ai_act.consulted")})`,
+  );
   section.replaceChildren(
     title,
     el("p", "sec-sub", t("security.landmarks.subtitle")),
     el("h3", "", t("security.landmarks.ai_act.title")),
     timeline,
-    el("p", "sec-sub", t("security.landmarks.ai_act.checked")),
+    source,
     el("h3", "", t("security.landmarks.owasp.title")),
     el("p", "sec-sub", t("security.landmarks.owasp.text")),
     lists,

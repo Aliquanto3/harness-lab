@@ -17124,6 +17124,20 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "architecture à venir" not in sheet,
             "hybrid : sept axes, six niveaux en mot, réglementaire sans niveau, endroits",
         )
+        # G2: the regulatory axis links to the official texts on EUR-Lex (ELI), new tab said.
+        legal = page.locator('#rag-sh-sheet tr[data-axis="regulatory"] .rag-sh-legal-texts a')
+        hrefs = legal.evaluate_all("els => els.map(e => e.href)")
+        r.check(
+            hrefs
+            == [
+                "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+                "https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+                "https://eur-lex.europa.eu/eli/reg/2026/1744/oj",
+            ]
+            and "nouvel onglet" in legal.first.inner_text(),
+            "hybrid : l'axe réglementaire renvoie au RGPD, à l'AI Act et à l'omnibus sur EUR-Lex",
+            str(hrefs),
+        )
         page.locator('#rag-sh-sheet tr[data-axis="rights"] a.rag-sh-demo').click()
         expect(page.locator("#rag-panel-attack")).to_be_visible(timeout=10_000)
         expect(page.locator("#rag-access-card")).to_be_in_viewport(timeout=10_000)
@@ -19518,6 +19532,38 @@ def s_security_page(r: Run) -> None:
             "Sécurité : « Où vont mes données » montre 9 flux « Liste des modèles » (7 réels, "
             "2 factices), OpenRouter et le relais public sans clé ni donnée",
             flows_text,
+        )
+
+        # G2: the « Repères » box, the AI Act timeline as an ordered list of <time>, in order.
+        stamps = page.locator("#sec-landmarks ol.sec-timeline[role='list'] > li > time")
+        iso = stamps.evaluate_all("els => els.map(e => e.dateTime)")
+        r.check(
+            len(iso) == 5 and iso == sorted(iso) and iso[0] == "2026-07-27",
+            "Sécurité : la frise de l'AI Act, liste ordonnée de 5 dates <time> dans l'ordre",
+            str(iso),
+        )
+        source = page.locator(
+            "#sec-landmarks a[href='https://eur-lex.europa.eu/eli/reg/2026/1744/oj']"
+        )
+        r.check(
+            source.count() == 1
+            and source.get_attribute("target") == "_blank"
+            and "nouvel onglet" in source.inner_text(),
+            "Sécurité : la frise cite EUR-Lex, lien annoncé « nouvel onglet »",
+        )
+        # The limits that match an OWASP entry cite it on a line of their own; the others do not.
+        tool_limit = page.locator("#sec-limits .sec-row", has_text="nom de l'outil")
+        tool_limit.get_by_role("button").click()
+        tool_text = tool_limit.locator(".disclosure-row-body").inner_text()
+        audit_limit = page.locator("#sec-limits .sec-row", has_text="valeur d'audit")
+        audit_limit.get_by_role("button").click()
+        audit_text = audit_limit.locator(".disclosure-row-body").inner_text()
+        r.check(
+            "Repère OWASP" in tool_text
+            and "ASI02 Tool Misuse and Exploitation" in tool_text
+            and "Repère OWASP" not in audit_text,
+            "Sécurité : une limite concernée a sa ligne « Repère OWASP », une autre non",
+            f"{tool_text} / {audit_text}",
         )
 
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")

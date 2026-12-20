@@ -220,9 +220,32 @@ function listOf(items) {
   return list;
 }
 
+// G2: the official texts the regulatory axis asks about, by their ELI on EUR-Lex (common to the
+// three languages; the labels are content).
+const LEGAL_TEXTS = [
+  ["legal_gdpr_text", "https://eur-lex.europa.eu/eli/reg/2016/679/oj"],
+  ["legal_ai_act_text", "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"],
+  ["legal_omnibus_text", "https://eur-lex.europa.eu/eli/reg/2026/1744/oj"],
+];
+
+function legalTexts() {
+  const note = el("p", "rag-note rag-sh-legal-texts", `${tx("legal_texts_text")} `);
+  LEGAL_TEXTS.forEach(([key, url], i) => {
+    const link = el("a", "", tx(key));
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.append(el("span", "rag-visually-hidden", ` (${tx("new_tab_text")})`));
+    if (i) note.append(" · ");
+    note.append(link);
+  });
+  return note;
+}
+
 function axisCell(axis) {
   const cell = el("td");
   cell.append(el("p", "rag-sh-axis-text", axis.text));
+  if (axis.id === "regulatory") cell.append(legalTexts());
   if (axis.components) {
     cell.append(el("h5", "rag-sh-sub", tx("components_located_text")), listOf(axis.components.map((c) => `${tx(`components.${c.id}`)} : ${tx(`classes.${c.class}`)}`)));
   }
