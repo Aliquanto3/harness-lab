@@ -2550,7 +2550,7 @@ other_models:
     guardrail_injection: "Repère les tentatives d'injection de prompt dans un message avant qu'il atteigne le modèle."
     guardrail_toxicity: "Repère les propos toxiques dans un message ou dans une réponse."
     guardrail_pii: "Repère les noms et les données personnelles dans un texte, pour les signaler ou les masquer."
-    compression_rules: "Raccourcit un résultat d'outil ou un extrait par des règles, sans charger de modèle ni de torch."
+    compression_rules: "Raccourcit un résultat d'outil ou un extrait par des règles, sans charger de modèle."
   used_by:
     rag_search: Brique RAG (recherche)
     rag_lab_brick_embedding: "Atelier RAG (option « Modèle de la brique »)"
@@ -2570,7 +2570,7 @@ other_models:
     first_use: Se télécharge au premier usage du garde-fou.
     first_use_token: "Se télécharge au premier usage du garde-fou, avec un jeton Hugging Face et la licence de Meta acceptée."
     extra_missing: "Non installé sur ce poste : demandez à votre formateur, ou lancez {command}."
-    key_missing: "Demande une clé OpenRouter : la variable d'environnement {env}."
+    key_missing: "Demande une clé OpenRouter, à placer dans la variable d'environnement {env} de ce poste."
     fastembed_missing: "Le paquet fastembed n'est pas installé sur ce poste : demandez à votre formateur."
     fastembed_folder: "Copiez le modèle à la main dans {folder} : HarnessLab ne le télécharge jamais."
   undeclared_roles:

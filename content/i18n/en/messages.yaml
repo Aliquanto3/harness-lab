@@ -2507,7 +2507,7 @@ other_models:
     guardrail_injection: "Spots prompt injection attempts in a message before it reaches the model."
     guardrail_toxicity: "Spots toxic wording in a message or in an answer."
     guardrail_pii: "Spots names and personal data in a text, to flag or mask them."
-    compression_rules: "Shortens a tool result or an excerpt with rules, without loading a model or torch."
+    compression_rules: "Shortens a tool result or an excerpt with rules, without loading any model."
   used_by:
     rag_search: RAG brick (search)
     rag_lab_brick_embedding: "RAG workshop (option “Brick model”)"
@@ -2527,7 +2527,7 @@ other_models:
     first_use: Downloaded the first time the guardrail is used.
     first_use_token: "Downloaded the first time the guardrail is used, with a Hugging Face token and Meta's licence accepted."
     extra_missing: "Not installed on this workstation: ask your trainer, or run {command}."
-    key_missing: "Needs an OpenRouter key: the environment variable {env}."
+    key_missing: "Needs an OpenRouter key, to be set in the {env} environment variable of this computer."
     fastembed_missing: "The fastembed package is not installed on this workstation: ask your trainer."
     fastembed_folder: "Copy the model by hand into {folder}: HarnessLab never downloads it."
   undeclared_roles:

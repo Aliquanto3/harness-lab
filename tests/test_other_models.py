@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 
 import pytest
@@ -138,12 +139,12 @@ def test_the_openrouter_decision_api_is_a_cloud_card_greyed_without_a_key(cfg, p
     assert card["hosting"] == "cloud" and card["provider_text"] == "OpenRouter"
     assert card["state"] == "unavailable"
     assert card["reason_text"] == (
-        "Demande une clé OpenRouter : la variable d'environnement OPENROUTER_API_KEY."
+        "Demande une clé OpenRouter, à placer dans la variable d'environnement"
+        " OPENROUTER_API_KEY de ce poste."
     )
     assert card["download_target"] is None and card["files_mb"] is None
     with_key = _by_key(_read(cfg, openrouter_key=True))["decision:openrouter"]
     assert with_key["state"] == "available" and with_key["reason_text"] is None
-    assert "OPENROUTER_API_KEY" not in str(with_key["role_text"])  # the key itself never appears
 
 
 def test_a_missing_extra_makes_its_models_unavailable_with_the_command(cfg, monkeypatch):
@@ -316,3 +317,49 @@ def test_reading_the_registry_goes_nowhere_on_the_network(cfg, packages, monkeyp
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
     assert len(_read(cfg)["models"]) == 11
+
+
+# ---------- through the session: `AppSession.other_models_view` ----------
+
+
+def _card_of(view, target):
+    return next(m for m in view["models"] if m["download_target"] == target)
+
+
+def test_the_session_view_follows_a_download_to_its_end_and_never_shows_the_key(tmp_path):
+    """The card of the target in flight says `downloading`, then no longer once it ends; a
+    later `download` job of another kind (the guardrails' install) names no target; the
+    OpenRouter key's value never appears in the answer."""
+    import threading
+
+    from test_rag import build, rag_config
+    from test_rag_download import Server, download_session, wait_download
+
+    index = tmp_path / "rag_index.sqlite"
+    build(index)
+    gate = threading.Event()
+    session, _ = download_session(rag_config(index), Server(gate=gate))
+    secret = "sk-or-v1-never-shown-0123456789"
+    session._decision_key = lambda: secret
+    try:
+        session.download_model("rag_embedding")
+        view = session.other_models_view()
+        assert _card_of(view, "rag_embedding")["state"] == "downloading"
+        assert secret not in json.dumps(view)
+        assert _by_key(view)["decision:openrouter"]["state"] == "available"
+        gate.set()
+        wait_download(session)
+        view = session.other_models_view()
+        assert _card_of(view, "rag_embedding")["state"] == "available"
+        assert session._downloading_target is None
+        # Another `download` job (install_guardrails_extra, install_prompt_guard): no card
+        # takes it for the last `download_model` target.
+        previous = session._enter_rag_job("download", "Installation…", None)
+        try:
+            states = [m["state"] for m in session.other_models_view()["models"]]
+            assert "downloading" not in states
+        finally:
+            session._set_state("idle", previous)
+    finally:
+        gate.set()
+        session.close()

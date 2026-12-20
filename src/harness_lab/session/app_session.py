@@ -8035,8 +8035,9 @@ class AppSession:
                 )
             )
         cancel = download_module.StopToken()
-        previous = self._enter_rag_job("download", self._download_fr(0, total, noun), cancel)
-        self._downloading_target = target
+        previous = self._enter_rag_job(
+            "download", self._download_fr(0, total, noun), cancel, target=target
+        )
         threading.Thread(
             target=self._run_download,
             args=(missing, dest, cancel, previous),
@@ -8112,16 +8113,24 @@ class AppSession:
         )
 
     def _enter_rag_job(
-        self, state: str, reason_text: str, cancel: CancelToken | None
+        self,
+        state: str,
+        reason_text: str,
+        cancel: CancelToken | None,
+        *,
+        target: str | None = None,
     ) -> str | None:
         """`download` or `index_build`, switched under the lock from `idle` (class b). Returns
-        the reason `idle` had (e.g. no model loaded), given back afterwards."""
+        the reason `idle` had (e.g. no model loaded), given back afterwards. `target`: the
+        `download_model` target in flight (J1), `None` for any other job, so a card never
+        says `downloading` for an older download."""
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             previous = self.reason_text
             self.state, self.reason_text = state, reason_text
             self._download_cancel = cancel
+            self._downloading_target = target
         self._emit_state()
         return previous
 
@@ -8195,6 +8204,7 @@ class AppSession:
         noun = noun or Message("session.rag.model_noun.embedding")
         with self._lock:
             self._download_cancel = None
+            self._downloading_target = None
         with scoped(**scope):  # the card shows the brick's (AD-1), the workshop its own
             if stopped:
                 # Finition V1 (#20): « Arrêter » is no failure; the `.part` is gone, said in a

@@ -2510,7 +2510,7 @@ other_models:
     guardrail_injection: "Erkennt Prompt-Injection-Versuche in einer Nachricht, bevor sie das Modell erreicht."
     guardrail_toxicity: "Erkennt toxische Äußerungen in einer Nachricht oder einer Antwort."
     guardrail_pii: "Erkennt Namen und personenbezogene Daten in einem Text, um sie zu melden oder zu maskieren."
-    compression_rules: "Kürzt ein Werkzeugergebnis oder einen Auszug mit Regeln, ohne ein Modell oder torch zu laden."
+    compression_rules: "Kürzt ein Werkzeugergebnis oder einen Auszug mit Regeln, ohne ein Modell zu laden."
   used_by:
     rag_search: RAG-Baustein (Suche)
     rag_lab_brick_embedding: "RAG-Werkstatt (Option „Modell des Bausteins“)"
@@ -2530,7 +2530,7 @@ other_models:
     first_use: Wird bei der ersten Nutzung der Leitplanke heruntergeladen.
     first_use_token: "Wird bei der ersten Nutzung der Leitplanke heruntergeladen, mit einem Hugging-Face-Token und akzeptierter Lizenz von Meta."
     extra_missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer oder führen Sie {command} aus."
-    key_missing: "Braucht einen OpenRouter-Schlüssel: die Umgebungsvariable {env}."
+    key_missing: "Braucht einen OpenRouter-Schlüssel, der in der Umgebungsvariable {env} dieses Rechners hinterlegt wird."
     fastembed_missing: "Das Paket fastembed ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
     fastembed_folder: "Kopieren Sie das Modell von Hand nach {folder}: HarnessLab lädt es nie herunter."
   undeclared_roles:
