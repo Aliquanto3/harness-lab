@@ -925,3 +925,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-21 00:40 · R9 · review · passe 2 lancée (Sonnet, ciblée) · fb511ad9
 - 2026-12-21 00:41 · R9 · review · passe 2 (Sonnet) : aucun Important, 1 nit ; rebasée · 92f00725
 - 2026-12-21 00:56 · R9 · fusion · PR #287 MERGED b048c82c
+- 2026-12-21 00:57 · run · PR · #293 ouverte (version 2.7.0) · 0d4bff08
