@@ -19,6 +19,9 @@
 - Tests réalignés : liste des modèles recommandés (`test_cloud_providers.py`) et contrôle du préréglage (`test_cloud.py`).
 
 ### Reste non vérifié
+- Raisonnement de Gemma et Qwen : ils raisonnent toujours ; aucun interrupteur essayé (par ex. `chat_template_kwargs.enable_thinking` pour Qwen). `always` décrit ce qui est observé, pas une impossibilité.
+- Tour 2 d'un appel d'outil (message assistant avec `tool_calls`, puis message `tool`, sans raisonnement renvoyé) : ajouté à l'essai (`tool_round_trip`), à relancer.
+- À surveiller : la réserve de sortie est partagée avec le raisonnement (Qwen : 190 tokens pour « bonjour ») ; une coupe est visible (`output_truncated`).
 - Fenêtre de contexte réelle : 131 072 tokens laissé par prudence.
 - Comportement en 429 (limite de débit), non provoqué.
 - Qwen : le texte commence par deux sauts de ligne ; le rendu du contexte (`_neutralize`) élague les blancs des messages renvoyés, l'affichage de la réponse n'a pas été vérifié ; aucun code changé.

@@ -927,8 +927,8 @@ impacts = { provider = "huggingface_hub", model = "openai/gpt-oss-120b", note_te
 id = "scaleway_gemma"
 provider_id = "scaleway"
 model = "gemma-4-26b-a4b-it"
-# Essai I15 : appel d'outils OK ; raisonne toujours, dans `reasoning_content`, sans rien demander
-# (pas de on/off) : même déclaration que gpt-oss.
+# Essai I15 : appel d'outils OK ; raisonne toujours, dans `reasoning_content`, sans rien demander ;
+# aucun interrupteur essayé : même déclaration que gpt-oss.
 tools = true
 context = 131072
 reasoning = { format = "field", always = true, resend = false }
@@ -942,7 +942,8 @@ id = "scaleway_qwen"
 provider_id = "scaleway"
 model = "qwen3.6-35b-a3b"
 # Essai I15 : appel d'outils OK ; raisonne toujours, dans `reasoning_content`, sans rien demander
-# (pas de balises <think> dans content) : même déclaration que gpt-oss. Le texte commence par
+# (pas de balises <think> dans content) ; aucun interrupteur essayé (par ex.
+# chat_template_kwargs.enable_thinking) : même déclaration que gpt-oss. Le texte commence par
 # deux sauts de ligne (« \n\n »).
 tools = true
 context = 131072
