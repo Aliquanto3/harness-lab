@@ -172,9 +172,9 @@ Tests ciblés `tests/test_bench_server.py` (8 tests) et contrôle rapide verts.
 - Report : mesures réelles (banc à 10-150 séances sur PC calme, essai Scaleway, sonde PostgreSQL) à faire par Anaël, commandes ci-dessus.
 - Complexité : 0 constat (listes de mesures bornées à l'essai, aucun parcours par événement).
 
-### Passe 2 (2026-12-20, SHA revu 22d5b759, CI à confirmer sur la PR #243)
+### Passe 2 (2026-12-20, SHA revu 22d5b759, CI verte)
 
-Base origin/main d97d6341 à jour. Relu : `git diff 08513cd2..22d5b759`. Tests ciblés
+CI verte sur bab2faf5 (22d5b759 + correctif ci-dessous, run 50606868645, Ubuntu et Windows). Base origin/main d97d6341 à jour. Relu : `git diff 08513cd2..22d5b759`. Tests ciblés
 `tests/test_bench_server.py` lancés trois fois (8 passés, 11,6 à 15,9 s, sans réseau), ruff vert,
 `bench_sessions.py` en deux niveaux isolés (N = 1 puis 2, 2 s) : deux sous-processus, JSON relu.
 
