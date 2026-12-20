@@ -754,3 +754,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:43 · R4 · dev · lancé (Sonnet) · -
 - 2026-12-20 13:43 · G7 · second-avis · 1 high (skill perdu après compaction en mode historique), 2 medium (décochage sans effet ; causalité non sourcée), 4 low · da22c95b
 - 2026-12-20 13:43 · G7 · review · lancé (Opus) · da22c95b
+- 2026-12-20 13:46 · R4 · dev · fini : légende cédée attendue à 1366 et 1280, title des segments contrôlé, EXPERIENCE et DESIGN alignés ; E2E 135/135 ; PR #254 · b0b71795
+- 2026-12-20 13:46 · R4 · second-avis · lancé (Haiku) · b0b71795
