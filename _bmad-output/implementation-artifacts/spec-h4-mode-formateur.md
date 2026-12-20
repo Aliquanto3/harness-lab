@@ -83,6 +83,7 @@ Toutes les recommandations validées : 1 A avec B (fenêtre /formateur qui suit 
 ### Passe 1 (2026-12-20, SHA revu 074991d8, CI verte)
 Rebasée sur origin/main 8f1a0af2 (H7, R6, E5), 5 commits gardés. CI de branche jouée sur le SHA final (pas de run avant la première poussée).
 - Important · medium · reviewer · corrigé : l'E2E `entete_vue_humain` (navigation clavier du menu « ⋯ ») attendait « Parcours guidé » en dernier ; « Mode formateur » l'est désormais (3 échecs). Attentes réalignées, « Ouvrir les notes » caché sauté.
+- Important · medium · CI · corrigé : `test_web_tokens::test_every_page_loads_the_tokens_and_the_theme_script_first` exigeait un sélecteur de thème sur chaque page, `trainer.html` compris ; la fenêtre est un outil sans barre commune (spec), elle prend le thème gardé : exemptée dans le test.
 - Nit · low · second avis 1 · corrigé : « Ouvrir les notes » restait visible hors mode (`.more-menu-panel .more-menu-item { display:flex }` l'emportait sur `hidden`). Règle `[hidden]` ciblée ; l'E2E `trainer_mode` le contrôle désormais menu ouvert (avant, le menu fermé masquait le défaut).
 - Nit · low · second avis 2 · corrigé : `initTrainerMode()` appelé deux fois (double POST, double `window.open`) ; commentaire « lot H (H1) » remis.
 - Nit · low · second avis 3 · corrigé : test `test_the_notes_travel_in_the_launch_payload_only` (seul `scenario_changed` porte les notes, ni les autres événements d'un lancement ni les autres champs de `/api/state`).
