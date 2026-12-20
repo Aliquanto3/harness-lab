@@ -549,9 +549,9 @@ scenarios:
         une comparaison de la vie courante. Avant le tour, seules sa description et son nom sont
         dans le contexte.
       do_text: >-
-        Envoyez le prompt : le modèle charge le skill. Ouvrez « Contexte LLM » : le texte du skill
-        apparaît sous la brique skills, et la jauge l'a comptabilisé. Si le modèle ne charge pas
-        le skill, cliquez « ⋯ › Rejouer le dernier prompt ».
+        Envoyez le prompt, puis ouvrez « Contexte LLM » : vérifiez que le texte du skill apparaît
+        sous la brique skills et que la jauge l'a comptabilisé. Sinon, le modèle n'a pas chargé
+        le skill : cliquez « ⋯ › Rejouer le dernier prompt ».
       remember_text: >-
         Un skill est un texte de consignes chargé à la demande. Il prend de la place dans le
         contexte, mais change la façon d'expliquer sans changer le modèle.

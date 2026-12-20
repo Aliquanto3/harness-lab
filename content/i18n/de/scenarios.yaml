@@ -509,9 +509,9 @@ scenarios:
         mit einem Vergleich aus dem Alltag. Vor dem Durchgang stehen nur sein Name und seine
         Beschreibung im Kontext.
       do_text: >-
-        Senden Sie den Prompt: Das Modell lädt den Skill. Öffnen Sie „LLM-Kontext“: Der Text des
-        Skills erscheint unter dem Baustein Skills, und die Anzeige hat ihn mitgezählt. Lädt das
-        Modell den Skill nicht, klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+        Senden Sie den Prompt und öffnen Sie „LLM-Kontext“: Prüfen Sie, ob der Text des Skills
+        unter dem Baustein Skills erscheint und die Anzeige ihn mitgezählt hat. Falls nicht, hat
+        das Modell den Skill nicht geladen: Klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
       remember_text: >-
         Ein Skill ist ein Text mit Anweisungen, der bei Bedarf geladen wird. Er belegt Platz im
         Kontext, ändert aber die Art des Erklärens, ohne das Modell zu ändern.
@@ -523,7 +523,6 @@ scenarios:
       (Rezept, Verein, Bibliothek) macht einen technischen Begriff zugänglich.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills]
     mcp_lazy: true
-    restore_memory: true
     prompts:
       - >-
         Lade zuerst den Skill explain_like_ten mit dem Tool load_skill und erkläre mir dann

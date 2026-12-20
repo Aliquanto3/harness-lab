@@ -375,7 +375,7 @@ def _plan(
             ("load_tool_doc", {"tool": "local__define_term"}),
             ("local__define_term", {"term": "MCP"}),
         ]
-    if "skill explain_like_ten" in low:  # E5: the « Expliquer simplement » scenario
+    if "explain_like_ten" in low:  # E5: the « Expliquer simplement » scenario
         return [("load_skill", {"skill": "explain_like_ten"})]
     if "skill caveman" in low:  # CAP-5 (16.8): the caveman scenario's second prompt
         return [("load_skill", {"skill": "caveman"})]

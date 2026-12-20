@@ -481,9 +481,9 @@ scenarios:
         The skill “Explanation for a 10-year-old” asks the model to keep it simple, with an
         everyday comparison. Before the turn, only its name and description are in the context.
       do_text: >-
-        Send the prompt: the model loads the skill. Open “LLM context”: the skill's text appears
-        under the skills brick, and the gauge has counted it. If the model does not load the
-        skill, click “⋯ › Replay the last prompt”.
+        Send the prompt, then open “LLM context”: check that the skill's text appears under the
+        skills brick and that the gauge has counted it. If not, the model did not load the
+        skill: click “⋯ › Replay the last prompt”.
       remember_text: >-
         A skill is a text of instructions loaded on demand. It takes room in the context, but it
         changes how things are explained without changing the model.
