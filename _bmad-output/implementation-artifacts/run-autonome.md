@@ -293,3 +293,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:54 · Q7 · review · lancé (Opus) · 8ef8c243
 - 2026-12-21 00:54 · N7 · dev · fini : dimensions d'un modèle servi lues dans l'en-tête GGUF, raison écrite si illisible, sonde traduite ; E2E llm_screen 76/76 · bd8e37af
 - 2026-12-21 00:54 · N7 · second-avis · lancé (Haiku) · bd8e37af
+- 2026-12-21 00:57 · J2 · review · passe 1 (Opus) : 1 medium corrigé (Prompt Guard ne se télécharge plus pendant un tour), 6 low corrigés (id unique, https hors boucle locale, constantes retirées), 1 reporté (config relue du disque, ~11 ms) ; captures sans lien retirées ; PR #292 · f88fe520
+- 2026-12-21 00:57 · J2 · review · passe 2 lancée (Sonnet, ciblée) · f88fe520
