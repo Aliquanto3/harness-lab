@@ -100,6 +100,7 @@ export function setDisplayMenu(open, returnFocus = false) {
 // reachable by keyboard like the menu) opens a modal dialog listing the shortcuts the pages
 // really have; closed, the focus goes back to the menu's face. Texts: `common.d3_ui.shortcuts`.
 const SHORTCUT_ROWS = 8;
+const CLICKABLE_ROWS = 6; // K1: « Ce qui se clique »
 
 function buildShortcuts() {
   const dialog = document.createElement("dialog");
@@ -123,6 +124,19 @@ function buildShortcuts() {
     what.textContent = t(`common.d3_ui.shortcuts.r${row}_what`);
     list.append(keys, what);
   }
+  // K1: what can be clicked, the same on the six pages. Texts: `common.k1_ui.clickable`.
+  const clickableTitle = document.createElement("h3");
+  clickableTitle.className = "clickable-title";
+  clickableTitle.textContent = t("common.k1_ui.clickable.title");
+  const clickable = document.createElement("dl");
+  clickable.className = "shortcuts-list clickable-list";
+  for (let row = 1; row <= CLICKABLE_ROWS; row += 1) {
+    const name = document.createElement("dt");
+    name.textContent = t(`common.k1_ui.clickable.r${row}_name`);
+    const what = document.createElement("dd");
+    what.textContent = t(`common.k1_ui.clickable.r${row}_what`);
+    clickable.append(name, what);
+  }
   const close = document.createElement("button");
   close.type = "button";
   close.id = "shortcuts-close";
@@ -130,7 +144,7 @@ function buildShortcuts() {
   close.autofocus = true;
   close.textContent = t("common.d3_ui.shortcuts.close");
   close.addEventListener("click", () => dialog.close());
-  dialog.append(title, intro, list, close);
+  dialog.append(title, intro, list, clickableTitle, clickable, close);
   dialog.addEventListener("keydown", (event) => trapTab(event, dialog)); // one control: Tab stays
   dialog.addEventListener("close", () => $("display-menu-toggle")?.focus());
   document.body.append(dialog);

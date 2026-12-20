@@ -766,7 +766,7 @@ function applyEnvelope(envelope) {
         turn.cost = p.cost_in_usd != null ? p : null;
         // GreenOps: its footprint likewise, when one of its calls had one.
         turn.footprint = p.energy_wh_min != null ? p : null;
-        announce(turn);
+        announce(turn, p.duration_ms);
         // V1.4 story 4: a compaction cancelled or failed leaves its card valid: buttons back.
         if (turn.kind === "compaction" && store.compactPending) {
           if (p.status !== "completed") store.compactUsed.delete(store.compactPending);
@@ -979,9 +979,23 @@ function activeTurn() {
   return last && last.status === null ? last : null;
 }
 
-function announce(turn) {
+function announce(turn, durationMs) {
   // Screen readers get the answer once, at the end of the turn, not token by token.
-  document.getElementById("chat-live").textContent = turnNote(turn) || turn.text;
+  document.getElementById("chat-live").textContent = turnNote(turn) || [turnSummary(turn, durationMs), turn.text].filter(Boolean).join(" ");
+}
+
+// K1: « Answer received in 0.8 s · 1 block (H1) », read before the answer of a completed turn.
+// Only what the session measured (the duration) and the hooks that blocked a tool; none when
+// the duration is unknown.
+function turnSummary(turn, durationMs) {
+  if (turn.status !== "completed" || durationMs == null) return null;
+  const blocked = turn.steps.filter((s) => s.type === "hook" && s.payload.decision === "block");
+  const parts = [t("common.k1_ui.turn_done", { time: seconds(durationMs) })];
+  if (blocked.length) {
+    const hooks = [...new Set(blocked.map((s) => String(s.payload.hook).toUpperCase()))];
+    parts.push(t("common.k1_ui.blocks", { count: blocked.length, hooks: joinList(hooks) }));
+  }
+  return `${parts.join(" · ")}.`;
 }
 
 // ---------- pane visibility, focus, selection ----------

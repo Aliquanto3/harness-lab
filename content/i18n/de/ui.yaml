@@ -169,7 +169,7 @@ common:
       label: "Aktivität"
       panel_title: "Letzte Ereignisse"
       all_link: "Sicherheitsprotokoll (Seite Sicherheit)"
-      empty: "Noch kein Ereignis."
+      empty: "Die Ablehnungen, Sperren und Aufrufe der Sitzung erscheinen hier."
       filter_security: "Nur Sicherheit"
       more: "Mehr anzeigen"
       less: "Weniger anzeigen"
@@ -259,6 +259,26 @@ common:
       r7_what: "In der MCP-Werkstatt wechselt es von einem Pfeil der Sequenz zum nächsten."
       r8_keys: "← → · Pos1 · Ende"
       r8_what: "In den Tabs der MCP-Werkstatt wechselt es von einem Tab zum nächsten."
+  # K1 (2026-12-21): Ende des Turns angesagt, „Was sich anklicken lässt“ im Tastenkürzel-Überblick.
+  k1_ui:
+    turn_done: "Antwort erhalten nach {time}"
+    blocks:
+      one: "{count} Sperre ({hooks})"
+      other: "{count} Sperren ({hooks})"
+    clickable:
+      title: "Was sich anklicken lässt"
+      r1_name: "Zeile mit ▸"
+      r1_what: "Eine eingeklappte Zeile: Klicken Sie, um sie aufzuklappen, und noch einmal, um sie einzuklappen."
+      r2_name: "Fragekarte"
+      r2_what: "Eine fertige Frage: Klicken Sie auf die Karte, um sie zu stellen."
+      r3_name: "Filter-Chip"
+      r3_what: "Eine kleine, runde Schaltfläche, die nur einen Teil der Liste zeigt; noch einmal klicken zeigt wieder alles."
+      r4_name: "Begriff des Glossars"
+      r4_what: "Ein unterstrichenes Wort: Klicken Sie, um seine Definition im Glossar zu lesen."
+      r5_name: "Ausgegraute Schaltfläche"
+      r5_what: "Sie ist im Moment nicht aktiv; der Grund steht daneben oder in ihrem Tooltip."
+      r6_name: "Chip eines ausgeblendeten Bereichs"
+      r6_what: "Klicken Sie in der unteren Leiste auf den Chip eines ausgeblendeten Bereichs, um ihn wieder einzublenden."
 
 main:
   # Lot C (C1, 2026-12-20): Name der Schaltfläche „⋯“ der Vue humain.

@@ -19333,6 +19333,24 @@ def s_bar_journal(r: Run) -> None:
         )
         page.locator("#bar-log-filter-security").uncheck()
         page.keyboard.press("Escape")
+        # K1: an empty Journal says what it will watch (a reload of the app with the list
+        # filtered to the security decisions and none injected; the model calls are filtered out).
+        page.unroute("**/api/state", fake_state)
+        r.goto_app()
+        page.locator("#bar-log-toggle").click()
+        expect(page.locator("#bar-log-panel")).to_be_visible(timeout=3000)
+        page.locator("#bar-log-filter-security").check()
+        empty = page.locator("#bar-log-list .bar-flyout-empty")
+        expect(empty).to_have_count(1, timeout=3000)
+        r.check(
+            _flat(empty.inner_text())
+            == "Les refus, blocages et appels de la séance apparaîtront ici.",
+            "Journal vide : le texte nomme les refus, blocages et appels",
+            _flat(empty.inner_text()),
+        )
+        page.locator("#bar-log-filter-security").uncheck()
+        page.keyboard.press("Escape")
+        page.route("**/api/state", fake_state)
         # bar_spend_popup_no_overflow_360px
         page.set_viewport_size({"width": 360, "height": 800})
         r.goto_app()
@@ -23343,6 +23361,13 @@ def s_clavier_lecteur(r: Run) -> None:
     r.goto_app()
     r.launch("system_prompt")
     r.send("Présente-toi en quelques phrases.")
+    # K1: the end of the turn is announced (duration first, then the answer), once.
+    live = page.locator("#chat-live").text_content() or ""
+    r.check(
+        re.match(r"Réponse reçue en [\d,.]+ s\.", live) is not None and len(live) > 30,
+        "fin de tour : #chat-live commence par la durée du tour, puis la réponse",
+        live[:80],
+    )
     page.locator("#glossary-toggle").click()
     r.check(_open_floating(page) == ["#glossary-toggle"], "glossaire ouvert : seul panneau ouvert")
     for toggle in (
@@ -23467,12 +23492,25 @@ def s_clavier_lecteur(r: Run) -> None:
     dialog = page.locator("#shortcuts-dialog")
     expect(dialog).to_be_visible(timeout=5000)
     rows = [
-        _flat(t) for t in page.locator("#shortcuts-dialog .shortcuts-list dt").all_inner_texts()
+        _flat(t)
+        for t in page.locator(
+            "#shortcuts-dialog .shortcuts-list:not(.clickable-list) dt"
+        ).all_inner_texts()
     ]
     r.check(
         len(rows) == 8 and rows[0] == "Tab · Maj+Tab" and "Échap" in rows,
         "aide-mémoire : 8 raccourcis, dont Tab et Échap",
         str(rows),
+    )
+    clickable = [
+        _flat(t) for t in page.locator("#shortcuts-dialog .clickable-list dt").all_inner_texts()
+    ]
+    r.check(
+        _flat(page.locator("#shortcuts-dialog .clickable-title").inner_text()) == "Ce qui se clique"
+        and len(clickable) == 6
+        and clickable[0] == "Ligne avec ▸",
+        "aide-mémoire : la section « Ce qui se clique » compte 6 lignes",
+        str(clickable),
     )
     r.check(_active_id(page) == "shortcuts-close", "aide-mémoire : le focus est sur « Fermer »")
     page.keyboard.press("Tab")
