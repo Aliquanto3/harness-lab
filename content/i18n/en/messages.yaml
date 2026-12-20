@@ -2369,13 +2369,14 @@ security:
     fix:
       private: "Turn on H1 in the Hooks card, or untick read_file in the Tools card."
       untrusted: "Untick the tool, or turn off the brick, that brings this text."
-      outbound: "Turn on H5 in the Hooks card, or untick the network tool in the Tools card."
+      outbound: "Turn on H5 in the Hooks card, or untick the network tool (Tools card) or the public MCP server (MCP card)."
     verdict:
       complete: "Exposed: the three sides come together. A trapped document can get private data out."
       removed: "{count} out of 3. Removed: {sides}. The attack no longer has a complete path."
     quoted: "“{label}”"
-    note: "The leak is never played in HarnessLab: while the trapped document is open, no network tool sends anything."
+    note: "The leak is never played in HarnessLab: while the trapped document is open, no network tool or public MCP server sends anything."
     go: "Go to the setting"
+    summary: "Sides lit: {count} of 3"
     trap_source: "trapped document"
     rag_source: "RAG"
 

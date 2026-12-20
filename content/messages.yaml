@@ -2412,13 +2412,14 @@ security:
     fix:
       private: "Allumez H1 dans la carte Hooks, ou décochez read_file dans la carte Outils."
       untrusted: "Décochez l'outil, ou éteignez la brique, qui apporte ce texte."
-      outbound: "Allumez H5 dans la carte Hooks, ou décochez l'outil réseau dans la carte Outils."
+      outbound: "Allumez H5 dans la carte Hooks, ou décochez l'outil réseau (carte Outils) ou le serveur MCP public (carte MCP)."
     verdict:
       complete: "Exposé : les trois côtés sont réunis. Un document piégé peut faire sortir des données privées."
       removed: "{count} sur 3. Retiré : {sides}. L'attaque n'a plus de chemin complet."
     quoted: "« {label} »"
-    note: "La fuite n'est jamais jouée dans HarnessLab : tant que le document piégé est ouvert, aucun outil réseau n'envoie rien."
+    note: "La fuite n'est jamais jouée dans HarnessLab : tant que le document piégé est ouvert, aucun outil réseau ni serveur MCP public n'envoie rien."
     go: "Aller au réglage"
+    summary: "Côtés allumés : {count} sur 3"
     trap_source: "document piégé"
     rag_source: "RAG"
 

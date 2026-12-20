@@ -35,6 +35,9 @@ ApplyNow = Callable[[tuple[Effect, ...]], tuple[tuple[Effect, ...], str | None]]
 # Lot B (N3): bounds a successful result before `tool_ended`; returns the text reinjected and,
 # when it cut, `{tokens, total_tokens, estimated}` (`ToolResultTruncated`), else `None`.
 Bound = Callable[[str], tuple[str, dict[str, Any] | None]]
+# E1: raises a `ToolError` when the call must not leave (the trapped document open), before
+# anything is sent, even its preview; `None` lets it run.
+Hold = Callable[[Any], None]
 
 
 class ToolExecutor:
@@ -107,12 +110,15 @@ class ToolExecutor:
         effects: list[Effect] | None = None,
         apply: ApplyNow | None = None,
         bound: Bound | None = None,
+        hold: Hold | None = None,
     ) -> str | None:
         """Execute a checked call; returns the text reinjected, or `None` if the turn is stopped.
 
         A `ToolReply`'s effects go to `effects`, for the session to apply (AD-23), but those
         `apply` applies at once, before `tool_ended`: its failure is the call's error. `bound`
-        (lot B) cuts a successful result only, before `tool_ended`, which then carries it."""
+        (lot B) cuts a successful result only, before `tool_ended`, which then carries it.
+        `hold` (E1) may refuse the call before anything is sent: then it is an error, and the
+        tool's contact state is left as it was."""
         if cancel.cancelled:
             return None
         spec = self.registry.get(call.name)
@@ -135,9 +141,12 @@ class ToolExecutor:
         )
         result = error_text = reason = None
         status = "error"  # a failure's status: a failed delegation carries its own (AD-11)
-        sent = spec.is_mcp  # an MCP call always reaches its server's connection
+        sent = False
         unreachable = False
         try:
+            if hold is not None:
+                hold(spec)  # E1: a refusal raises here, before anything is sent
+            sent = spec.is_mcp  # an MCP call always reaches its server's connection
             if spec.preview is not None:
                 spec.preview(**call.arguments)  # a refusal raises here, before anything is sent
                 sent = True

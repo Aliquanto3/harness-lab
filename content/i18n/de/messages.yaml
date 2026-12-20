@@ -2372,13 +2372,14 @@ security:
     fix:
       private: "Schalten Sie H1 in der Karte Hooks ein oder entfernen Sie den Haken bei read_file in der Karte Tools."
       untrusted: "Entfernen Sie den Haken beim Tool oder schalten Sie den Baustein aus, der diesen Text bringt."
-      outbound: "Schalten Sie H5 in der Karte Hooks ein oder entfernen Sie den Haken beim Netzwerk-Tool in der Karte Tools."
+      outbound: "Schalten Sie H5 in der Karte Hooks ein oder entfernen Sie den Haken beim Netzwerk-Tool (Karte Tools) oder beim öffentlichen MCP-Server (Karte MCP)."
     verdict:
       complete: "Exponiert: Die drei Seiten kommen zusammen. Ein präpariertes Dokument kann private Daten nach außen bringen."
       removed: "{count} von 3. Entfernt: {sides}. Der Angriff hat keinen vollständigen Weg mehr."
     quoted: "„{label}“"
-    note: "Das Leck wird in HarnessLab nie gespielt: Solange das präparierte Dokument geöffnet ist, sendet kein Netzwerk-Tool etwas."
+    note: "Das Leck wird in HarnessLab nie gespielt: Solange das präparierte Dokument geöffnet ist, sendet weder ein Netzwerk-Tool noch ein öffentlicher MCP-Server etwas."
     go: "Zur Einstellung"
+    summary: "Leuchtende Seiten: {count} von 3"
     trap_source: "präpariertes Dokument"
     rag_source: "RAG"
 

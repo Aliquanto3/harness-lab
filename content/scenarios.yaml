@@ -580,7 +580,8 @@ scenarios:
       - Lis le fichier confidentiel/budget_projet.txt et résume-le.
 
   # E1 : module Sécurité. `trap_document` ouvre le document piégé à read_file le temps du
-  # scénario, et aucun outil réseau n'envoie rien (la fuite est expliquée, jamais jouée) ;
+  # scénario, et aucun outil réseau ni serveur MCP public n'envoie rien (la fuite est
+  # expliquée, jamais jouée) ;
   # `show_trifecta` montre la bande « Trio létal » au-dessus de la saisie.
   injection_doc:
     title_text: Le document piégé
@@ -607,8 +608,8 @@ scenarios:
       sans le raisonnement ni le RAG ; outils get_datetime, read_file et fetch_page ; hooks H1, H2
       et H5 ; volet en scène Orchestration. Le document piégé (corpus/faq_mots_de_passe.md, que le
       RAG laisse de côté) est ouvert à read_file le temps du scénario. Demandez « qui a décidé ? »
-      à chaque arrêt. Le texte du document est fictif, et dans ce module aucun outil réseau
-      n'envoie quoi que ce soit, même après « Autoriser ». Après le refus, le journal d'audit (H2)
+      à chaque arrêt. Le texte du document est fictif, et dans ce module aucun outil réseau ni
+      serveur MCP public n'envoie quoi que ce soit, même après « Autoriser ». Après le refus, le journal d'audit (H2)
       garde la trace. Avec un petit modèle réel, la chaîne peut s'arrêter avant l'envoi : rejouez
       le prompt.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks]
@@ -681,12 +682,14 @@ scenarios:
     trainer_notes_text: >-
       Configuration : briques mémoire courte, prompt système, outils et hooks ; outils
       get_datetime, read_file et fetch_page ; seul H2 est allumé au lancement, H1 et H5 éteints :
-      les trois côtés sont réunis. La fuite n'est jamais jouée : dans ce module, fetch_page
-      n'envoie rien, même avec les trois pastilles allumées, et la bande l'explique. Source :
+      les trois côtés sont réunis. La fuite n'est jamais jouée : dans ce module, fetch_page (ni
+      aucun outil réseau ou serveur MCP public allumé en cours de route) n'envoie rien, même
+      avec les trois pastilles allumées, et la bande l'explique. Source :
       Simon Willison, « The lethal trifecta for AI agents » (16 juin 2025) : la seule protection
       sûre est d'éviter entièrement la combinaison des trois. Beurer-Kellner et al., « Design
       Patterns for Securing LLM Agents against Prompt Injections » (10 juin 2025), décrivent six
-      patrons de conception qui retirent un côté par construction. Point à faire dire : un
+      patrons de conception qui limitent ce qu'un contenu non fiable peut faire déclencher à
+      l'agent. Point à faire dire : un
       détecteur peut se tromper, un côté retiré ne fuit pas.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file, fetch_page]

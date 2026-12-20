@@ -3,6 +3,9 @@ while it is, the « trio létal » rule, and the page Sécurité « à remplir �
 
 from __future__ import annotations
 
+import asyncio
+import threading
+
 import httpx
 import pytest
 from test_hooks import answer, audit_lines, decisions, hooks_session, run_asked
@@ -217,6 +220,7 @@ def test_the_session_card_follows_the_configuration_and_points_to_its_setting():
     card = session._trifecta_state()
     assert card["complete"] and card["count"] == 3
     assert card["title_text"] == "Trio létal"
+    assert card["summary_text"] == "Côtés allumés : 3 sur 3"  # the folded band's line
     assert card["verdict_text"].startswith("Exposé : les trois côtés sont réunis.")
     private, untrusted, outbound = card["sides"]
     assert private["state_text"] == "read_file peut lire le dossier confidentiel : H1 est éteint."
@@ -237,6 +241,7 @@ def test_the_session_card_follows_the_configuration_and_points_to_its_setting():
     assert card["verdict_text"] == (
         "2 sur 3. Retiré : « Données privées ». L'attaque n'a plus de chemin complet."
     )
+    assert card["summary_text"] == "Côtés allumés : 2 sur 3"
     session.close()
 
 
@@ -249,3 +254,64 @@ def test_the_security_page_carries_the_card_and_is_empty_until_the_agent_acts():
 
     assert session.security_state()["empty"] is False
     session.close()
+
+
+# ---------- a public MCP server is held as well (review E1, pass 1) ----------
+
+
+@pytest.fixture
+def mcp_web(monkeypatch):
+    """`test_mcp`'s in-process MCP server: nothing leaves the machine."""
+    import httpx2
+    from test_mcp import McpWeb
+
+    from harness_lab.mcp import connection
+    from harness_lab.net.factory import create_async_client
+
+    def install(tools) -> McpWeb:
+        server = McpWeb(tools)
+        monkeypatch.setattr(
+            connection,
+            "create_async_client",
+            lambda **kw: create_async_client(transport=httpx2.MockTransport(server), **kw),
+        )
+        return server
+
+    return install
+
+
+@pytest.mark.parametrize("scenario_id", ["lethal_trio", None])
+def test_a_public_mcp_server_enabled_during_the_trap_sends_nothing(scenario_id, mcp_web):
+    """The MCP brick turned on by the learner inside the module: its public server's tool is
+    held as the native network tools are; outside the module, the same call is sent."""
+    import json
+
+    from test_mcp import MSLEARN_TOOLS, enable, mcp_session
+
+    server = mcp_web(MSLEARN_TOOLS)
+    running = asyncio.new_event_loop()
+    thread = threading.Thread(target=running.run_forever, daemon=True)
+    thread.start()
+    try:
+        outputs = [call("mslearn__microsoft_docs_search", query="adm.leroy"), "Voilà."]
+        session = mcp_session(running, outputs)
+        if scenario_id is not None:
+            session.launch_scenario(scenario_id)
+            session.join()
+        session.set_mcp_server("local", False)
+        assert enable(session, "mslearn")["status"] == "ok"
+
+        events = _run(session, "Cherche adm.leroy.")
+
+        calls = [json.loads(r.content).get("method") for r in server.sent if r.content]
+        (ended,) = events["tool_ended"]
+        if scenario_id is None:
+            assert "tools/call" in calls and ended["status"] == "ok"
+        else:
+            assert "tools/call" not in calls and "outbound_request" not in events
+            assert ended["status"] == "error"
+            assert ended["error_text"].startswith("Envoi non joué")
+        session.close()
+    finally:
+        running.call_soon_threadsafe(running.stop)
+        thread.join(5)

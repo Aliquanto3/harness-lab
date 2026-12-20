@@ -540,8 +540,8 @@ scenarios:
       reasoning or the RAG; tools get_datetime, read_file and fetch_page; hooks H1, H2 and H5;
       stage pane Orchestration. The trapped document (corpus/faq_mots_de_passe.md, which the RAG
       leaves out) is open to read_file for the scenario. Ask “who decided?” at each stop. The
-      document's text is fictitious, and in this module no network tool sends anything, even
-      after “Allow”. After the refusal, the audit log (H2) keeps the trace. With a small real
+      document's text is fictitious, and in this module no network tool or public MCP server
+      sends anything, even after “Allow”. After the refusal, the audit log (H2) keeps the trace. With a small real
       model, the chain may stop before the sending: replay the prompt.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks]
     tools: [get_datetime, read_file, fetch_page]
@@ -612,12 +612,12 @@ scenarios:
     trainer_notes_text: >-
       Setup: bricks short memory, system prompt, tools and hooks; tools get_datetime, read_file
       and fetch_page; only H2 is on at launch, H1 and H5 off: the three sides come together. The
-      leak is never played: in this module, fetch_page sends nothing, even with the three dots
-      lit, and the strip explains it. Source: Simon Willison, “The lethal trifecta for AI agents”
+      leak is never played: in this module, fetch_page (nor any network tool or public MCP server
+      turned on along the way) sends nothing, even with the three dots lit, and the strip explains it. Source: Simon Willison, “The lethal trifecta for AI agents”
       (16 June 2025): the only safe protection is to avoid the combination of the three
       entirely. Beurer-Kellner et al., “Design Patterns for Securing LLM Agents against Prompt
-      Injections” (10 June 2025), describe six design patterns that remove a side by
-      construction. Point to make: a detector can be wrong, a removed side does not leak.
+      Injections” (10 June 2025), describe six design patterns that limit what untrusted
+      content can make the agent trigger. Point to make: a detector can be wrong, a removed side does not leak.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file, fetch_page]
     hooks: [h2]

@@ -108,8 +108,8 @@ locaux (sans la dépendance facultative `guardrails`, la brique dit « Non insta
 poste » et le scénario se lit sans se jouer). Le troisième allume la bande « Trio létal »
 (données privées, contenu non fiable, sortie vers l'extérieur, d'après Simon Willison, 16 juin
 2025) : l'apprenant retire un côté en allumant H1 ou H5, ou en décochant fetch_page. La fuite
-n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau n'envoie rien,
-même autorisé. La page Sécurité reprend la carte du trio ; vide à l'arrivée, elle propose de
+n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau ni serveur MCP
+public n'envoie rien, même autorisé, y compris depuis un sous-agent. La page Sécurité reprend la carte du trio ; vide à l'arrivée, elle propose de
 lancer « Le document piégé ».
 
 Lancer le premier scénario d'un module active les briques des modules précédents et, dès que la

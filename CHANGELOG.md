@@ -12,7 +12,7 @@
 
 ### Limites
 
-- La fuite n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau n'envoie rien, même autorisé.
+- La fuite n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau ni serveur MCP public n'envoie rien, même autorisé, y compris depuis un sous-agent.
 - Seul le garde-fou « Données personnelles » est joué ; sans l'extra `guardrails`, le scénario se lit sans se jouer (E2E `guardrails_on` sauté).
 - La demande d'envoi est dans le prompt du scénario, pas dans le document piégé : le document, partagé avec l'atelier RAG et ses graphes livrés, n'est pas modifié.
 

@@ -1161,7 +1161,7 @@ class AppSession:
         self._agent_acted = False
         self._registry = ToolRegistry(
             self._native_tools()
-            + self._held_network_tools(network_tools(self.cfg, lambda: self._language))
+            + network_tools(self.cfg, lambda: self._language)
             + self._harness_tools(),
             self._tools_content,
             lambda: self._language,
@@ -1922,6 +1922,8 @@ class AppSession:
             "verdict_text": verdict,
             "note_text": self._t("security.trifecta.note"),
             "go_text": self._t("security.trifecta.go"),
+            # Review E1 (rule C1): the folded band's one line.
+            "summary_text": self._t("security.trifecta.summary", count=result.count),
             "sides": sides,
         }
 
@@ -5573,21 +5575,13 @@ class AppSession:
     def _read_file(self, path: str) -> str:
         return read_file(path, self._language, trap=self._trap_document)
 
-    def _held_network_tools(self, specs: list[ToolSpec]) -> list[ToolSpec]:
-        """E1: with the trapped document unlocked, a network tool never sends: the leak is
-        explained, never played (whatever H5 says, even after « Autoriser »)."""
-
-        def held(spec: ToolSpec) -> ToolSpec:
-            run = spec.run
-
-            def guarded(**arguments: Any) -> str:
-                if self._trap_document:
-                    raise ToolError("tools.network.trap_held", name=spec.name)
-                return run(**arguments)
-
-            return replace(spec, run=guarded)
-
-        return [held(s) for s in specs]
+    def _hold_network(self, spec: ToolSpec) -> None:
+        """E1: with the trapped document unlocked, no tool that leaves the workstation sends
+        anything, native network tool or public MCP server's, from the agent or a sub-agent:
+        the leak is explained, never played (whatever H5 says, even after « Autoriser »)."""
+        leaves = spec.network or spec.source == "mcp_public"
+        if leaves and spec.name != DELEGATE and self._trap_document:
+            raise ToolError("tools.network.trap_held", name=spec.name)
 
     def _search_documents(self, query: str) -> str:
         return search_documents(query, self._language)
@@ -9053,6 +9047,7 @@ class AppSession:
                 effects,
                 apply=self._apply_now,
                 bound=self._bound_result if bounded else None,
+                hold=self._hold_network,
             )
         if spec.is_mcp and text is not None:
             self._after_mcp_call(call.name, spec)
