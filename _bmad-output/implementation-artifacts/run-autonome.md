@@ -682,3 +682,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:12 · E3 · second-avis · lancé (Haiku) · 56813980
 - 2026-12-20 12:15 · C6 · dev · fini (sprite de 47 pictogrammes au trait, aria-hidden, libellés écrits ; test_pictograms 199 ; E2E en échec disciplines, harness_map, security_page, attribution à vérifier sur main) · 51f2c03d
 - 2026-12-20 12:15 · C6 · second-avis · lancé (Haiku) · 51f2c03d
+- 2026-12-20 12:16 · E3 · second-avis · 3 medium (gestes utiles à l'apprenant passés aux notes : compression, eval_case, rag_rerank), 4 low · 56813980
+- 2026-12-20 12:16 · E3 · décision · orchestrateur : tout geste nécessaire à l'apprenant dans do_text (ou do_steps_text) ; notes du formateur gardées dans la bulle, fermées, en attendant H4 · 56813980
+- 2026-12-20 12:16 · E3 · review · lancé (Sonnet) · 56813980
