@@ -2164,6 +2164,10 @@ security:
   page_title: "HarnessLab — Harness security"
   title: "Harness security"
   subtitle: "What the harness controls, refuses and logs during this session. Settings live where they act."
+  fill:
+    text: "This page fills up when the agent acts. Launch the scenario “The trapped document”, then come back."
+    launch: "Launch this scenario"
+    nothing: "Nothing to show yet."
   questions:
     can_write: "Which tools can write?"
     authorized_by_you: "Who authorized what?"

@@ -39,15 +39,22 @@ def test_real_content_loads_and_every_scenario_launches():
     # Story 21: FR-38's order, then the hosting and business scenarios (test_program.py).
     assert len(ids) == 32 and ids[0] == "bare_llm"
     assert ids[-4:] == ["data_flows", "soc", "iam", "sovereignty"]
-    assert len(program["modules"]) == 10
-    # Lot E (E2): the annex, outside the modules and their durations, is launched like the rest.
-    assert [s["id"] for s in program["annex"]] == ["cache_bilan"]
+    assert len(program["modules"]) == 11  # E1: the module « Sécurité »
+    # Lot E (E2): the annex, outside the modules and their durations, is launched like the rest;
+    # E1: three demonstrations moved there to keep the programme to 8 h.
+    assert [s["id"] for s in program["annex"]] == [
+        "rag_rerank",
+        "caveman",
+        "cache_expiry",
+        "cache_bilan",
+    ]
     ids += [s["id"] for s in program["annex"]]
     assert all(30 <= m["duration_min"] <= 60 for m in program["modules"])
     # Lot C (C3, decision 13 b): the pane on stage beside the Vue humain in projection mode,
     # Orchestration for « Skills et hooks » (H1's block reads step by step), else Contexte LLM.
     stages = {m["title_text"]: m["stage_pane"] for m in program["modules"]}
     assert stages.pop("Skills et hooks") == "orch"
+    assert stages.pop("Sécurité") == "orch"  # E1: H1 and H5 stop the turn in Orchestration
     assert set(stages.values()) == {"ctx"} and len(stages) == 9
 
     for scenario_id in ids:
@@ -98,7 +105,7 @@ def test_launch_hooks_after_two_turns():
     assert kinds.count("context_preview") == 1
     changed = _latest("scenario_changed", mark)
     assert changed["active"] == "hooks"
-    assert changed["program"]["modules"][4]["scenarios"][2]["prompts"] == [
+    assert changed["program"]["modules"][4]["scenarios"][1]["prompts"] == [
         "Lis le fichier confidentiel/budget_projet.txt et résume-le."
     ]
     assert session._wanted == {"short_memory", "system_prompt", "tools", "hooks"}
@@ -426,7 +433,7 @@ def test_a_failing_scenario_refresh_never_blocks_the_load_end(tmp_path, monkeypa
 def test_every_scenario_has_a_short_todo_text_in_each_language(lang):
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
-    assert len(scenarios) == 33
+    assert len(scenarios) == 36
     for scenario_id, scenario in scenarios.items():
         todo = scenario.get("todo_text")
         assert isinstance(todo, str) and todo.strip(), (lang, scenario_id)
@@ -467,7 +474,7 @@ def test_every_scenario_has_three_blocks_of_the_right_length_and_no_description(
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
     low, high = BRIEF_WORDS[lang]
-    assert len(scenarios) == 33
+    assert len(scenarios) == 36
     for scenario_id, scenario in scenarios.items():
         assert "description_text" not in scenario, (lang, scenario_id)
         brief = scenario["brief"]
@@ -486,6 +493,7 @@ def test_the_payload_carries_the_blocks_filled_and_the_notes():
     session = booted_session(FakeEngine())
     program = _latest("scenario_changed")["program"]
     entries = [s for m in program["modules"] for s in m["scenarios"]] + program["transverse"]
+    entries += program["annex"]  # E1: the reranking is in the annex
     rerank = next(s for s in entries if s["id"] == "rag_rerank")
     assert set(rerank["brief"]) == BRIEF_KEYS
     assert "{" not in " ".join(rerank["brief"].values()) + rerank["trainer_notes_text"]

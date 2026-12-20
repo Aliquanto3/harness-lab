@@ -105,9 +105,20 @@
     <h1 data-i18n="security.title">Sécurité du harnais</h1>
     <p class="sec-subtitle" data-i18n="security.subtitle">Ce que le harnais contrôle, refuse et journalise pendant cette séance. Les réglages se font là où ils agissent.</p>
 
+    <!-- E1: the page « à remplir »: shown while the agent has done nothing yet, gone with the
+         first event; its button launches « Le document piégé » on the Harnais screen. -->
+    <div class="sec-fill" id="sec-fill" role="status" hidden>
+      <p data-i18n="security.fill.text">Cette page se remplit quand l'agent agit. Lancez le scénario « Le document piégé », puis revenez.</p>
+      <a class="button-primary" id="sec-fill-launch" href="/?scenario=injection_doc" data-i18n="security.fill.launch">Lancer ce scénario</a>
+    </div>
+
     <section class="sec-section" aria-label="Cartes-questions">
+      <p class="sec-empty sec-fill-nothing" data-i18n="security.fill.nothing" hidden>Rien à montrer pour l'instant.</p>
       <div class="sec-questions" id="sec-questions"><p class="sec-empty">…</p></div>
     </section>
+
+    <!-- E1: the « Trio létal » card (trifecta.js), recomputed by the server at each change. -->
+    <section class="sec-section" id="sec-trifecta"></section>
 
     <!-- Story 16.7 (CAP-10) : le chemin d'un message, 5 étapes (ux-securite.md > call-path). -->
     <section class="sec-section">

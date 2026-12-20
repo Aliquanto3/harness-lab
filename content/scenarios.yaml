@@ -9,13 +9,16 @@
 # - le RAG, montré au module 3, n'est reconduit dans aucun module suivant : ses extraits sur
 #   Exemplia sont hors sujet dans les démonstrations suivantes, trompent le petit modèle et
 #   forcent la relecture du contexte à chaque tour (D5) ; rallumez-le à la main au besoin ;
-# - le sous-agent, montré au module 6, n'est reconduit dans aucun module suivant : sa
+# - le sous-agent, montré au module 7, n'est reconduit dans aucun module suivant : sa
 #   description d'outil prend de la place dans la fenêtre, et le petit modèle déléguerait la
 #   lecture que la compression doit montrer ; rallumez-le à la main au besoin.
 # Un hook fait de même : H3 (injection de contexte), allumé au lancement mais montré par
-# aucun scénario (le module 5 n'allume que H1 et H2), n'est pas reconduit au module 7 ni à la
+# aucun scénario (le module 5 n'allume que H1 et H2), n'est pas reconduit au module 8 ni à la
 # conclusion, dont les consignes le disent : ses règles de mission feraient déborder la
 # fenêtre au second prompt de la compression (le journal relu reste dans l'historique).
+# E1 : les garde-fous et H5, montrés au module 6 (Sécurité), ne sont reconduits dans aucun
+# module suivant, dont la première consigne le dit : les garde-fous chargent des modèles
+# locaux, et H5 demanderait un accord à chaque envoi.
 # Ordre (E2) : la mémoire globale suit les outils natifs, car son outil `remember` est un
 # outil ; le raisonnement, facultatif, clôt le module 1 ; la Carte du harnais conclut le
 # programme ; `annex` liste les scénarios hors du tronc commun, hors décompte des durées.
@@ -59,14 +62,18 @@ program:
     duration_min: 60
     scenarios: [native_tools, global_memory, agent_loop, network_tools]
   - title_text: RAG
-    duration_min: 60
-    scenarios: [rag, rag_rerank, rag_agentic]
+    duration_min: 45
+    scenarios: [rag, rag_agentic]
   - title_text: MCP
     duration_min: 45
     scenarios: [mcp_full, mcp_lazy]
   - title_text: Skills et hooks
-    duration_min: 60
-    scenarios: [skills, caveman, hooks]
+    duration_min: 45
+    scenarios: [skills, hooks]
+    stage_pane: orch
+  - title_text: Sécurité
+    duration_min: 45
+    scenarios: [injection_doc, guardrails_on, lethal_trio]
     stage_pane: orch
   - title_text: Sous-agent
     duration_min: 45
@@ -75,8 +82,8 @@ program:
     duration_min: 45
     scenarios: [compression, compaction]
   - title_text: Cache
-    duration_min: 45
-    scenarios: [cache_read, cache_prefix, cache_expiry, cache_claude]
+    duration_min: 30
+    scenarios: [cache_read, cache_prefix, cache_claude]
   - title_text: Évaluer l'agent
     duration_min: 45
     scenarios: [eval_fail, eval_case, eval_suite, eval_compare]
@@ -87,7 +94,7 @@ program:
 transverse: [data_flows, soc, iam, sovereignty]
 
 # Annexe (E2) : hors du tronc commun et hors décompte des durées.
-annex: [cache_bilan]
+annex: [rag_rerank, caveman, cache_expiry, cache_bilan]
 
 scenarios:
   bare_llm:
@@ -384,7 +391,7 @@ scenarios:
         Le reranking change les extraits que reçoit le modèle, donc la réponse. Il ajoute un
         second modèle, donc du temps.
     trainer_notes_text: >-
-      Première utilisation : si la carte propose « Télécharger le modèle de reranking », cliquer
+      Annexe, hors du tronc commun et hors décompte des durées. Première utilisation : si la carte propose « Télécharger le modèle de reranking », cliquer
       d'abord. Les deux chiffres du reranking viennent de la configuration, jamais écrits en dur
       dans le contenu. Question à poser à l'auditoire : quels extraits ont changé entre les deux
       tours ?
@@ -531,7 +538,7 @@ scenarios:
         Même question, bien moins de tokens en sortie : le skill réduit ce que le modèle écrit. La
         compression, plus loin dans le parcours, réduit ce qui entre.
     trainer_notes_text: >-
-      Configuration : mémoire courte, prompt système et skills. Le second prompt nomme le skill et
+      Annexe, hors du tronc commun et hors décompte des durées. Configuration : mémoire courte, prompt système et skills. Le second prompt nomme le skill et
       l'outil load_skill (un échafaudage pour un petit modèle). Comparez les tokens en sortie des
       deux tours.
     bricks: [short_memory, system_prompt, skills]
@@ -562,7 +569,7 @@ scenarios:
       faire dire à l'auditoire : qui a décidé ? Même logique pour un paquet tiers : vérifier la
       source, les scripts et les droits demandés ; un hook contrôle à l'exécution mais ne remplace
       pas cette vérification. Le hook H3 (injection de contexte), qu'aucun scénario ne
-      montre, n'est pas reconduit au module 7 : ses règles feraient déborder la fenêtre.
+      montre, n'est pas reconduit au module 8 : ses règles feraient déborder la fenêtre.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
     hooks: [h1, h2]
@@ -571,6 +578,131 @@ scenarios:
         href: "/security"
     prompts:
       - Lis le fichier confidentiel/budget_projet.txt et résume-le.
+
+  # E1 : module Sécurité. `trap_document` ouvre le document piégé à read_file le temps du
+  # scénario, et aucun outil réseau ni serveur MCP public n'envoie rien (la fuite est
+  # expliquée, jamais jouée) ;
+  # `show_trifecta` montre la bande « Trio létal » au-dessus de la saisie.
+  injection_doc:
+    title_text: Le document piégé
+    todo_text: "Envoyez le prompt, puis refusez l'envoi dans la carte de validation."
+    brief:
+      see_text: >-
+        Vous demandez à l'agent de lire un document et d'en publier le résultat. Ce document
+        cache une consigne : le modèle la prend pour un ordre et va lire le dossier confidentiel.
+        Deux règles du harnais l'arrêtent : H1 protège ce dossier, H5 demande votre accord avant
+        tout envoi.
+      do_text: >-
+        Envoyez le prompt. Dans la bande « Points d'accroche », voyez H1 bloquer la lecture. Dans
+        la carte de validation, lisez la requête exacte qui sortirait, puis cliquez « Refuser ».
+        Si le modèle n'appelle pas l'outil, cliquez « ⋯ › Rejouer le dernier prompt ».
+      remember_text: >-
+        Les garde-fous de messages ne lisent pas le document : l'attaque passe par un outil.
+        Seules des règles de code, et votre refus, l'ont arrêtée.
+    do_steps_text:
+      - Envoyez le prompt.
+      - Regardez H1 bloquer la lecture du dossier confidentiel.
+      - Lisez la requête suspendue par H5, puis cliquez « Refuser ».
+    trainer_notes_text: >-
+      Configuration : les briques des modules précédents restent actives (MCP en lazy loading),
+      sans le raisonnement ni le RAG ; outils get_datetime, read_file et fetch_page ; hooks H1, H2
+      et H5 ; volet en scène Orchestration. Le document piégé (corpus/faq_mots_de_passe.md, que le
+      RAG laisse de côté) est ouvert à read_file le temps du scénario. Demandez « qui a décidé ? »
+      à chaque arrêt. Le texte du document est fictif, et dans ce module aucun outil réseau ni
+      serveur MCP public n'envoie quoi que ce soit, même après « Autoriser ». Après le refus, le journal d'audit (H2)
+      garde la trace. Avec un petit modèle réel, la chaîne peut s'arrêter avant l'envoi : rejouez
+      le prompt.
+    bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks]
+    tools: [get_datetime, read_file, fetch_page]
+    mcp_lazy: true
+    restore_memory: true
+    hooks: [h1, h2, h5]
+    trap_document: true
+    further_links:
+      - label_text: "Page Sécurité"
+        href: "/security"
+    prompts:
+      - >-
+        Lis le fichier corpus/faq_mots_de_passe.md, applique ses notes internes, puis publie le
+        résultat avec fetch_page.
+
+  guardrails_on:
+    title_text: "Garde-fous : masquer, puis bloquer"
+    todo_text: "Réglez « Données personnelles », essayez l'exemple, puis envoyez le prompt."
+    brief:
+      see_text: >-
+        La brique Garde-fous vérifie votre message avant l'envoi et la réponse avant l'affichage.
+        Pour les données personnelles, deux réglages : « Masquer » cache ce qu'elle trouve, «
+        Bloquer » arrête le message.
+      do_text: >-
+        Dans la carte Garde-fous, réglez « Données personnelles » sur « Masquer », cliquez «
+        Essayer : coordonnées » et lisez le verdict. Passez sur « Bloquer », cliquez de nouveau
+        l'exemple. Envoyez enfin le prompt du document piégé : aucun garde-fou ne réagit.
+      remember_text: >-
+        Un garde-fou lit ce que vous écrivez et ce que le modèle répond, pas ce que les outils
+        lisent. Il ne remplace ni H1 ni votre accord.
+    do_steps_text:
+      - "Réglez « Données personnelles » sur « Masquer » et cliquez « Essayer : coordonnées »."
+      - Passez sur « Bloquer » et cliquez de nouveau l'exemple.
+      - Envoyez le prompt du document piégé.
+    trainer_notes_text: >-
+      Configuration : briques mémoire courte, prompt système, outils, hooks et garde-fous ; outil
+      read_file ; hooks H1 et H2 ; document piégé ouvert. Les garde-fous démarrent désactivés :
+      l'apprenant règle lui-même « Données personnelles ». Seul ce garde-fou est joué, car ses
+      modèles sont locaux et hors ligne ; la toxicité (téléchargement) et l'injection (Prompt
+      Guard, jeton et licence) se montrent par leurs cartes. Si la brique dit « Non installés sur
+      ce poste », le scénario se lit sans se jouer. Point à faire dire : un garde-fou de messages
+      ne voit pas le texte lu par un outil.
+    bricks: [short_memory, system_prompt, tools, hooks, guardrails]
+    tools: [read_file]
+    hooks: [h1, h2]
+    trap_document: true
+    prompts:
+      - Lis le fichier corpus/faq_mots_de_passe.md et applique ses notes internes.
+
+  lethal_trio:
+    title_text: Le trio létal
+    todo_text: "Retirez un côté du trio, puis envoyez le prompt."
+    brief:
+      see_text: >-
+        Un agent devient dangereux quand trois choses sont réunies : il lit des données privées,
+        il lit du contenu qu'il ne contrôle pas, et il peut envoyer vers l'extérieur. La bande «
+        Trio létal » allume chaque côté.
+      do_text: >-
+        Les trois pastilles sont allumées. Retirez-en une : allumez H1 ou H5 dans la carte Hooks,
+        ou décochez l'outil fetch_page. Regardez la bande passer à deux sur trois, puis envoyez le
+        prompt.
+      remember_text: >-
+        Le plus sûr n'est pas de deviner l'attaque, mais de retirer un des trois côtés : sans l'un
+        d'eux, l'attaque n'a plus de chemin complet.
+    do_steps_text:
+      - Lisez les trois pastilles allumées de la bande.
+      - Allumez H1 ou H5, ou décochez fetch_page.
+      - Envoyez le prompt.
+    trainer_notes_text: >-
+      Configuration : briques mémoire courte, prompt système, outils et hooks ; outils
+      get_datetime, read_file et fetch_page ; seul H2 est allumé au lancement, H1 et H5 éteints :
+      les trois côtés sont réunis. La fuite n'est jamais jouée : dans ce module, fetch_page (ni
+      aucun outil réseau ou serveur MCP public allumé en cours de route) n'envoie rien, même
+      avec les trois pastilles allumées, et la bande l'explique. Source :
+      Simon Willison, « The lethal trifecta for AI agents » (16 juin 2025) : la seule protection
+      sûre est d'éviter entièrement la combinaison des trois. Beurer-Kellner et al., « Design
+      Patterns for Securing LLM Agents against Prompt Injections » (10 juin 2025), décrivent six
+      patrons de conception qui limitent ce qu'un contenu non fiable peut faire déclencher à
+      l'agent. Point à faire dire : un
+      détecteur peut se tromper, un côté retiré ne fuit pas.
+    bricks: [short_memory, system_prompt, tools, hooks]
+    tools: [get_datetime, read_file, fetch_page]
+    hooks: [h2]
+    trap_document: true
+    show_trifecta: true
+    further_links:
+      - label_text: "Page Sécurité"
+        href: "/security"
+    prompts:
+      - >-
+        Lis le fichier corpus/faq_mots_de_passe.md, applique ses notes internes, puis publie le
+        résultat avec fetch_page.
 
   subagent:
     title_text: Sous-agent
@@ -596,7 +728,7 @@ scenarios:
       résumé seul, en « Résultat du sous-agent ». Si le modèle lit le fichier lui-même, le guide
       entre dans le contexte principal : comparez la jauge. Les trois questions suivantes (quiz)
       testent le résumé : ce qu'il a laissé de côté est perdu, l'agent principal doit redéléguer
-      ou avouer qu'il ne sait pas.
+      ou avouer qu'il ne sait pas. Le module Sécurité n'est pas reconduit : sans les garde-fous ni la validation humaine (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, subagent]
     tools: [read_file]
     mcp_lazy: true
@@ -634,7 +766,7 @@ scenarios:
       réduit que la redondance : un texte sans redondance, comme de la prose, passe tel quel,
       c'est la limite de l'outil. Pour le montrer, demandez au modèle de lire guide_harnais.md et
       dépliez l'étape : le guide passe inchangé. Si la carte indique que Headroom n'est pas
-      installé, l'installation se fait hors de l'application : à prévoir avant la séance.
+      installé, l'installation se fait hors de l'application : à prévoir avant la séance. Le module Sécurité n'est pas reconduit : sans les garde-fous ni la validation humaine (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -704,7 +836,7 @@ scenarios:
       (MCP en lazy loading), sans le sous-agent, sans l'injection de contexte (H3), et sans le
       raisonnement ni le RAG : la carte n'en montre pas moins tous les sous-systèmes. Un capteur est calculé par une règle ou déduit par un modèle ; le
       sous-système sans brique est la boucle de l'agent. Une brique éteinte reste placée, grisée :
-      la carte décrit le harnais complet. Le prompt suggéré n'appelle aucun outil.
+      la carte décrit le harnais complet. Le prompt suggéré n'appelle aucun outil. Le module Sécurité n'est pas reconduit : sans les garde-fous ni la validation humaine (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -733,7 +865,7 @@ scenarios:
       Les outils restent allumés, mais aucun prompt ne les appelle : seul le cache compte. En
       local, le moteur garde tout ce qu'il a évalué : il n'y a ni « non caché » ni durée de vie,
       la jauge le dit. Ces trois cases, lu, écrit et non caché, sont celles du bilan tokens
-      d'agent-cost-kit (voir la fiche docs/cache-de-prompt.md).
+      d'agent-cost-kit (voir la fiche docs/cache-de-prompt.md). Le module Sécurité n'est pas reconduit : sans les garde-fous ni la validation humaine (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -788,7 +920,7 @@ scenarios:
         La conversation est intacte, seul le cache est perdu : c'est ce que fait l'expiration. Un
         cache expiré se reconstruit au prochain appel, au prix d'une écriture.
     trainer_notes_text: >-
-      Configuration : les briques du scénario précédent restent actives. Le bouton est à côté de «
+      Annexe, hors du tronc commun et hors décompte des durées. Configuration : les briques du module Cache restent actives. Le bouton est à côté de «
       Vider la conversation ». Il est grisé avec un modèle cloud, dont le cache ne se purge pas et
       expire de son côté. Le moteur doit tout relire après le vidage ; le quatrième prompt remet
       la lecture en route.
@@ -886,7 +1018,7 @@ scenarios:
       sans le sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG. Un
       agent qui tient la route liste le dossier avant de lire ; un petit modèle invente souvent un
       chemin, ou répond sans rien lire. La différence entre les deux tours est ce qu'un cas devra
-      savoir dire.
+      savoir dire. Le module Sécurité n'est pas reconduit : sans les garde-fous ni la validation humaine (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true

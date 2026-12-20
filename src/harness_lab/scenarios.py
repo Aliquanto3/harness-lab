@@ -78,6 +78,11 @@ class Scenario(BaseModel):
     # Story 21: launching the scenario restores the demonstration global memory, as the
     # reset does (a module started directly always starts from the same memory).
     restore_memory: bool = False
+    # E1: `read_file` opens the trapped corpus document (`faq_mots_de_passe`, inactive) for the
+    # scenario's duration, and no network tool sends anything (the leak is never played).
+    trap_document: bool = False
+    # E1: the « trio létal » band above the composer, recomputed at each configuration change.
+    show_trifecta: bool = False
     # AD-9: the first call of the scenario overflows the window on purpose.
     expects_overflow: bool = False
     # V1.4 story 4 (CAP-5): the prompt (from 1) whose turn overflows because of the history,
@@ -185,6 +190,7 @@ class ScenariosContent(BaseModel):
                 "further_links": [link.model_dump() for link in s.further_links],
                 "guide_steps": [g.model_dump() for g in s.guide_steps] if s.guide_steps else None,
                 "guide_system_prompt_text": s.guide_system_prompt_text,
+                "show_trifecta": s.show_trifecta,  # E1
             }
 
         return {

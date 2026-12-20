@@ -15,6 +15,7 @@ import {
 } from "./site-nav.js";
 import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 import { createStage } from "./stage.js";
+import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
@@ -1227,6 +1228,7 @@ function render() {
   renderJournal();
   renderSchema();
   renderOutboundSummary();
+  renderTrifectaBand(); // E1
   updateBrickLinks();
   applyLinks();
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
@@ -1249,6 +1251,78 @@ const clearedText = () => t("main.chat.cleared");
 // The turns still shown after the last `conversation_cleared`, and whether one happened.
 const shownTurns = () => store.turns.slice(store.chatFrom);
 const cleared = () => store.clearedSeq !== null && store.clearedSeq > (store.resetSeq ?? -1);
+
+// ---------- E1: the « Trio létal » band, and a scenario launched from another page ----------
+
+// The band of a scenario with `show_trifecta`, above the composer: the card of trifecta.js, on
+// the state `bricks_changed` carries (recomputed by the server at each change, never here).
+let trifectaShown = null;
+let trifectaOpen = false; // Review E1 (rule C1): folded at launch, the learner's choice kept
+function renderTrifectaBand() {
+  const band = document.getElementById("trifecta-band");
+  const summary = document.getElementById("trifecta-toggle");
+  if (!band || !summary) return;
+  if (!summary.dataset.wired) {
+    summary.dataset.wired = "1";
+    summary.addEventListener("click", () => {
+      trifectaOpen = !trifectaOpen;
+      renderTrifectaBand();
+    });
+  }
+  const scenario = findScenario(store.scenarios?.active);
+  const state = scenario?.show_trifecta ? store.bricks?.trifecta ?? null : null;
+  // Review E1, pass 2 (rule C1): even folded on its own row, the band left the conversation
+  // 107 px at 1280 x 720. Its one line (how many sides are lit, each side's dot beside it) now
+  // ends the « À faire » row, which then carries the row's look; it opens the card above it,
+  // bounded in height and scrolled (focusable, for the keyboard).
+  summary.hidden = !state;
+  summary.parentElement?.classList.toggle("has-trifecta", Boolean(state));
+  summary.setAttribute("aria-expanded", String(Boolean(state) && trifectaOpen));
+  band.hidden = !state || !trifectaOpen;
+  if (state === trifectaShown) return;
+  trifectaShown = state;
+  if (!state) {
+    band.replaceChildren();
+    summary.replaceChildren();
+    return;
+  }
+  summary.className = `trifecta-summary ${state.complete ? "is-exposed" : "is-cut"}`;
+  const title = document.createElement("strong");
+  title.textContent = state.title_text;
+  const dots = document.createElement("span");
+  dots.className = "trifecta-summary-dots";
+  dots.setAttribute("aria-hidden", "true");
+  for (const side of state.sides) {
+    const dot = document.createElement("span");
+    dot.className = `trifecta-dot ${side.on ? "is-lit" : "is-removed"}`;
+    dots.append(dot);
+  }
+  summary.replaceChildren(title, " ", state.summary_text, " ", dots);
+  const view = trifectaView(state, { onGo: goToBrick, id: "trifecta-card" });
+  view.tabIndex = 0;
+  band.replaceChildren(view);
+}
+
+// The page Sécurité's « Lancer ce scénario »: `/?scenario=<id>` launches it once, then the
+// address drops the parameter (a reload does not launch it again). An unknown id does nothing.
+function launchFromQuery() {
+  const params = new URLSearchParams(location.search);
+  const id = params.get("scenario");
+  if (!id) return;
+  params.delete("scenario");
+  const rest = params.toString();
+  history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
+  if (!findScenario(id)) return;
+  scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
+}
+
+// « Aller au réglage »: the brick card that removes the side, scrolled to, its switch focused.
+function goToBrick(brickId) {
+  const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
+  if (!card) return;
+  card.scrollIntoView({ block: "nearest" });
+  card.querySelector("input, button")?.focus();
+}
 
 // ---------- bricks panel: cards, toggles, system prompt drawer ----------
 
@@ -8318,6 +8392,7 @@ async function boot() {
   }
   render();
   loadModelList();
+  launchFromQuery(); // E1
 
   // Replay the whole journal: a reload rebuilds past and in-progress turns (AD-1). Once it
   // reaches the snapshot's tip, the page says so (`data-journal-replayed`, read by the E2E run).

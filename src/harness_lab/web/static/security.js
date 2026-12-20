@@ -11,6 +11,7 @@ import { dateTimeFormat, has, ready, t } from "./i18n.js";
 import { BAR_MODEL_KINDS, feedBar } from "./bar.js";
 import { installDetails } from "./install-hint.js"; // B5b
 import { icon } from "./icons.js"; // C6 (K-06, I-17)
+import { trifectaView } from "./trifecta.js"; // E1
 
 const $ = (id) => document.getElementById(id);
 
@@ -673,6 +674,25 @@ function setupFilters() {
     .forEach((b) => b.addEventListener("click", () => setJournalFilter(b.dataset.f)));
 }
 
+// ---------- E1: the « Trio létal » card ----------
+
+// The server's state (`/api/security` at load, then each `bricks_changed`); « Aller au réglage »
+// opens the Harnais screen, where the bricks are set.
+function renderTrifecta(state) {
+  const section = $("sec-trifecta");
+  if (!section || !state) return;
+  section.replaceChildren(trifectaView(state, { goHref: "/" }));
+}
+
+// E1: the page « à remplir » while the agent has done nothing (`/api/security`'s `empty`): the
+// block at the head, the cards greyed below it with « Rien à montrer pour l'instant ». The first
+// event of the agent (a tool, a hook, a validation, a journal entry) removes it for good.
+function setFilling(empty) {
+  document.body.classList.toggle("sec-filling", empty);
+  $("sec-fill").hidden = !empty;
+  document.querySelectorAll(".sec-fill-nothing").forEach((node) => (node.hidden = !empty));
+}
+
 // ---------- load, then live ----------
 
 async function load() {
@@ -681,6 +701,8 @@ async function load() {
     fetch("/api/security_journal").then((r) => r.json()),
   ]);
   renderQuestions(security.questions);
+  renderTrifecta(security.trifecta);
+  setFilling(Boolean(security.empty));
   renderPath(security.controls, security.counts);
   renderMatrix(security.risk_matrix);
   renderControls(security.controls);
@@ -697,7 +719,12 @@ function openStream() {
   source.addEventListener("consumption_updated", (event) => feedBar(JSON.parse(event.data)));
   // Story 1 (CAP-2): the Journal's model calls, and the model each one ran on.
   for (const kind of BAR_MODEL_KINDS) source.addEventListener(kind, (event) => feedBar(JSON.parse(event.data)));
+  source.addEventListener("bricks_changed", (event) => renderTrifecta(JSON.parse(event.data).payload.trifecta));
+  for (const kind of ["tool_started", "hook_decided", "approval_requested"]) {
+    source.addEventListener(kind, () => setFilling(false));
+  }
   source.addEventListener("security_event", (event) => {
+    setFilling(false);
     const envelope = JSON.parse(event.data);
     feedBar(envelope);
     const entry = envelope.payload;

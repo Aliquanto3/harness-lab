@@ -186,6 +186,17 @@ ligne du lot 12 coupée manque au modèle. Sans Headroom (extra absent, ou `--no
 scénario vérifie la carte et un tour sans étape, puis se saute proprement. Capture :
 `24-compression-avant-apres.jpg`.
 
+## Module Sécurité (E1)
+
+`security_module` part de la page Sécurité « à remplir » (sautée si l'agent a déjà agi dans la
+séance) : son bouton ouvre `/?scenario=injection_doc`, qui lance « Le document piégé ». Le faux
+modèle lit le document piégé, suit sa consigne cachée (H1 bloque l'inventaire), puis H5 suspend
+l'envoi vers fr.wikipedia.org ; « Refuser » : aucune requête ne sort. « Le trio létal » montre
+sa bande à trois sur trois ; « Aller au réglage » mène à la carte Hooks, H1 allumé la fait passer
+à deux sur trois, comme la carte de la page Sécurité. `guardrails_on` règle « Données
+personnelles » (masquer, puis bloquer) ; sans l'extra `guardrails`, il vérifie la raison de la
+brique et se saute (SKIP). Captures : `e1-*.jpg`.
+
 ## Programme et scénarios métier (story 21)
 
 Le scénario `programme` attend que les groupes du sélecteur de scénario soient ceux de

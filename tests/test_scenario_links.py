@@ -17,6 +17,8 @@ EXPECTED = {
     "rag": "/rag",
     "mcp_full": "/mcp",
     "hooks": "/security",
+    "injection_doc": "/security",  # E1
+    "lethal_trio": "/security",
 }
 
 

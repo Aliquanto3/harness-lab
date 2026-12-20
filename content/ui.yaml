@@ -2188,6 +2188,11 @@ security:
   page_title: "HarnessLab — Sécurité du harnais"
   title: "Sécurité du harnais"
   subtitle: "Ce que le harnais contrôle, refuse et journalise pendant cette séance. Les réglages se font là où ils agissent."
+  # E1 : la page « à remplir », tant que l'agent n'a encore rien fait.
+  fill:
+    text: "Cette page se remplit quand l'agent agit. Lancez le scénario « Le document piégé », puis revenez."
+    launch: "Lancer ce scénario"
+    nothing: "Rien à montrer pour l'instant."
   questions:
     can_write: "Quels outils peuvent écrire ?"
     authorized_by_you: "Qui a autorisé quoi ?"

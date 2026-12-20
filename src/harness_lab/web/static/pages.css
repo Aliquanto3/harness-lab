@@ -675,7 +675,8 @@ body.annex-page {
 .llm-button-primary,
 .llm-button-secondary,
 .rag-button-primary,
-.rag-button-secondary {
+.rag-button-secondary,
+.trifecta-go {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -705,7 +706,8 @@ body.annex-page {
 
 .annex-page .button-secondary,
 .llm-button-secondary,
-.rag-button-secondary {
+.rag-button-secondary,
+.trifecta-go {
   background: var(--color-surface-raised);
   color: var(--color-ink);
   border: 1px solid var(--color-line-strong);
@@ -713,7 +715,8 @@ body.annex-page {
 
 .annex-page .button-secondary:hover:not(:disabled, [aria-disabled="true"]),
 .llm-button-secondary:hover:not(:disabled, [aria-disabled="true"]),
-.rag-button-secondary:hover:not(:disabled, [aria-disabled="true"]) {
+.rag-button-secondary:hover:not(:disabled, [aria-disabled="true"]),
+.trifecta-go:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-primary-soft);
 }
 
@@ -3107,3 +3110,64 @@ main#main-content:focus {
   font: inherit;
   white-space: nowrap;
 }
+
+/* E1: the « Trio létal » card (trifecta.js), on the page Sécurité and as the band of the
+   scenario `lethal_trio`. A lit side is warm, a removed one calm; the dot is decoration (the
+   status is written beside it). Its button follows the common template (`.trifecta-go`). */
+.trifecta {
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-md);
+  padding: var(--spacing-3);
+  background: var(--color-surface-raised);
+}
+.trifecta.is-exposed { border-color: var(--color-danger); background: var(--color-danger-soft); }
+.trifecta-title { display: flex; align-items: center; gap: var(--spacing-2); margin: 0; font-size: 1.05em; }
+.trifecta-verdict { margin: var(--spacing-2) 0; font-weight: 600; }
+.trifecta-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trifecta-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-sm);
+  background: var(--color-surface);
+}
+.trifecta-side.is-lit { border-color: var(--color-warning-line); background: var(--color-warning-soft); }
+.trifecta-side.is-removed { background: var(--color-ok-soft); }
+.trifecta-side p { margin: 0; }
+.trifecta-side-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-1); }
+.trifecta-dot {
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  border-radius: 50%;
+  border: 2px solid var(--color-ink-soft);
+}
+.trifecta-side.is-lit .trifecta-dot { background: var(--color-warning); border-color: var(--color-warning-line); }
+.trifecta-side-status { color: var(--color-ink-soft); }
+.trifecta-side-fix { color: var(--color-ink-soft); }
+.trifecta-go { align-self: flex-start; white-space: normal; }
+.trifecta-note { margin: var(--spacing-2) 0 0; color: var(--color-ink-soft); font-size: 0.92em; }
+/* Review E1 (rule C1): in the band, the card scrolls within a bounded height, so that the
+   conversation keeps 138 px at least at 1280 x 720; its sides go side by side when they fit. */
+.trifecta-band { margin-block: var(--spacing-1); }
+.trifecta-band .trifecta { max-block-size: min(16rem, 34vh); overflow-y: auto; margin-block-start: var(--spacing-1); }
+/* Review E1, pass 2: the folded line ends the « À faire » row (no row of its own): the row then
+   carries the line's look and the sentence flows inline, the button after its last word. */
+.scenario-todo-row { flex: 0 0 auto; }
+.scenario-todo-row.has-trifecta { margin: 0; padding: var(--spacing-1) var(--spacing-2); border-left: 3px solid var(--color-accent); background: var(--color-primary-soft); color: var(--color-ink); font-size: var(--typography-body-sm-font-size); overflow-wrap: anywhere; }
+.scenario-todo-row.has-trifecta > .scenario-todo:not([hidden]) { display: inline; padding: 0; border: 0; background: none; margin-inline-end: var(--spacing-1); }
+:root.projection .scenario-todo-row.has-trifecta > .scenario-todo { display: none; }
+.trifecta-summary[hidden] { display: none; }
+.trifecta-summary { display: inline; white-space: nowrap; cursor: pointer; font: inherit; line-height: inherit; color: var(--color-ink); padding: 0 3px; border: 1px solid var(--color-line); border-radius: var(--rounded-sm); background: var(--color-surface-raised); }
+.trifecta-summary.is-exposed { border-color: var(--color-danger); background: var(--color-danger-soft); }
+.trifecta-summary-dots { display: inline-flex; gap: 2px; vertical-align: middle; }
+.trifecta-dot.is-lit { background: var(--color-warning); border-color: var(--color-warning-line); }
+.trifecta-band .trifecta-sides { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }

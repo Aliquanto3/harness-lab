@@ -2164,6 +2164,10 @@ security:
   page_title: "HarnessLab — Sicherheit des Harness"
   title: "Sicherheit des Harness"
   subtitle: "Was der Harness während dieser Sitzung kontrolliert, ablehnt und protokolliert. Die Einstellungen liegen dort, wo sie wirken."
+  fill:
+    text: "Diese Seite füllt sich, wenn der Agent handelt. Starten Sie das Szenario „Das präparierte Dokument“ und kommen Sie dann zurück."
+    launch: "Dieses Szenario starten"
+    nothing: "Noch nichts zu zeigen."
   questions:
     can_write: "Welche Werkzeuge können schreiben?"
     authorized_by_you: "Wer hat was autorisiert?"

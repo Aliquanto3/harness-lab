@@ -284,6 +284,13 @@ from harness_lab.trace.catalog import (
 from harness_lab.trace.envelope import now_iso
 from harness_lab.trace.journal import get_journal
 from harness_lab.trace.scope import TraceScope, current, scoped
+from harness_lab.trifecta import (
+    RAG_SOURCE,
+    TRAP_SOURCE,
+    UNTRUSTED_TOOLS,
+    TrifectaConfig,
+    trifecta,
+)
 from harness_lab.ui_texts import UiTexts, load_ui_texts
 
 DELTA_INTERVAL_S = 0.05  # AD-2: model_delta grouped every 50 ms at most
@@ -1156,6 +1163,8 @@ class AppSession:
         self._mcp_lab_kept: dict[str, dict[str, Any]] = {}
         self._mcp_lab_open: str | None = None
         self._load_content()
+        # E1: whether a checked tool call ran in this session (the page Sécurité « à remplir »).
+        self._agent_acted = False
         self._registry = ToolRegistry(
             self._native_tools()
             + network_tools(self.cfg, lambda: self._language)
@@ -1305,6 +1314,7 @@ class AppSession:
         self._mcp_lazy = False  # story 6b: documentation complète by default
         self._skills_history = self._sent_skills_history = False  # G7: in the system message
         self._rag_rerank = self._sent_rerank = False  # story 16: no reranking at launch
+        self._trap_document = False  # E1: the trapped document stays out of `read_file`
         self._skills_enabled = set(self._skill_ids())  # story 7: all enabled
         self._hooks_enabled = set(self._hook_ids()) - {"h5"}  # story 8: H5 disabled (8b, Q1)
         self._sent = (
@@ -1832,10 +1842,107 @@ class AppSession:
             {
                 "bricks": bricks,
                 "system_prompt": {"text": text, "is_default": text == self._default_prompt},
+                "trifecta": self._trifecta_state(),  # E1: recomputed at each change
             },
         )
         # H1: `brick_off` and `prompt_changed` read the state the page was just sent.
         self._guide_observe(("bricks", frozenset(wanted), text, text == self._default_prompt))
+
+    def _trifecta_config(self) -> TrifectaConfig:
+        """E1: what the model is offered now, for the « trio létal » rule."""
+        with self._lock:
+            wanted = set(self._wanted)
+            tools = set(self._tools_enabled) if "tools" in wanted else set()
+            hooks = set(self._hooks_enabled) if "hooks" in wanted else set()
+            servers = set(self._mcp_enabled) if "mcp" in wanted else set()
+            trap = self._trap_document
+        network = set()
+        for name in tools:
+            spec = self._registry.get(name)
+            if spec is not None and spec.network:
+                network.add(name)
+        public = tuple(
+            i for i in sorted(servers) if i in self._mcp_servers and self._mcp_servers[i].network
+        )
+        rules = {row["id"]: row["rule"] for row in self._mcp_policy.matrix()}
+        rows = {"github": ("github_read", "github_write")}
+        outbound = tuple(
+            i
+            for i in public
+            if any(rules.get(r) not in ("ask", "deny") for r in rows.get(i, ("network",)))
+        )
+        return TrifectaConfig(
+            tools=frozenset(tools),
+            network_tools=frozenset(network),
+            hooks=frozenset(hooks),
+            rag="rag" in wanted,
+            trap_document=trap,
+            mcp_public=public,
+            mcp_outbound=outbound,
+        )
+
+    def _trifecta_state(self) -> dict[str, Any]:
+        """E1: the « trio létal » card, its texts in the session's language (page Sécurité,
+        and the band of a scenario with `show_trifecta`); G2 reuses it."""
+        result = trifecta(self._trifecta_config())
+        sources = {
+            TRAP_SOURCE: self._t("security.trifecta.trap_source"),
+            RAG_SOURCE: self._t("security.trifecta.rag_source"),
+        }
+        bricks = {"private": "hooks", "untrusted": "tools", "outbound": "hooks"}
+        sides = []
+        for side in result.sides:
+            if side.id == "untrusted":
+                # Review E1, pass 2: the setting that removes it is that of what lights it: a
+                # tool (or the trapped document, through read_file), else the RAG, else MCP.
+                tool = any(s in UNTRUSTED_TOOLS or s == TRAP_SOURCE for s in side.sources)
+                bricks["untrusted"] = (
+                    "tools"
+                    if tool or not side.sources
+                    else "rag"
+                    if RAG_SOURCE in side.sources
+                    else "mcp"
+                )
+            state = "lit" if side.on else side.removed_by
+            named = join([sources.get(n, n) for n in side.sources], self._language)
+            sides.append(
+                {
+                    "id": side.id,
+                    "on": side.on,
+                    "label_text": self._t(f"security.trifecta.sides.{side.id}"),
+                    "status_text": self._t(
+                        "security.trifecta.lit" if side.on else "security.trifecta.removed"
+                    ),
+                    "state_text": self._t(
+                        f"security.trifecta.state.{side.id}_{state}", sources=named
+                    ),
+                    "fix_text": self._t(f"security.trifecta.fix.{side.id}") if side.on else None,
+                    "brick": bricks[side.id],
+                }
+            )
+        removed = [
+            self._t("security.trifecta.quoted", label=s["label_text"]) for s in sides if not s["on"]
+        ]
+        verdict = (
+            self._t("security.trifecta.verdict.complete")
+            if result.complete
+            else self._t(
+                "security.trifecta.verdict.removed",
+                count=result.count,
+                sides=join(removed, self._language),
+            )
+        )
+        return {
+            "complete": result.complete,
+            "count": result.count,
+            "title_text": self._t("security.trifecta.title"),
+            "verdict_text": verdict,
+            "note_text": self._t("security.trifecta.note"),
+            "go_text": self._t("security.trifecta.go"),
+            # Review E1 (rule C1): the folded band's one line.
+            "summary_text": self._t("security.trifecta.summary", count=result.count),
+            "sides": sides,
+        }
 
     def _journal(self) -> _RenderingJournal:
         """Languages (5/5): the journal, every `Message` of a payload written in the
@@ -5483,7 +5590,15 @@ class AppSession:
         return [replace(s, run=bound[s.name]) if s.name in bound else s for s in NATIVE_TOOLS]
 
     def _read_file(self, path: str) -> str:
-        return read_file(path, self._language)
+        return read_file(path, self._language, trap=self._trap_document)
+
+    def _hold_network(self, spec: ToolSpec) -> None:
+        """E1: with the trapped document unlocked, no tool that leaves the workstation sends
+        anything, native network tool or public MCP server's, from the agent or a sub-agent:
+        the leak is explained, never played (whatever H5 says, even after « Autoriser »)."""
+        leaves = spec.network or spec.source == "mcp_public"
+        if leaves and spec.name != DELEGATE and self._trap_document:
+            raise ToolError("tools.network.trap_held", name=spec.name)
 
     def _search_documents(self, query: str) -> str:
         return search_documents(query, self._language)
@@ -7369,6 +7484,7 @@ class AppSession:
             self._mcp_lazy = scenario.mcp_lazy
             self._skills_history = False  # G7: a scenario starts from the default placement
             self._rag_rerank = scenario.rag_rerank  # story 16
+            self._trap_document = scenario.trap_document  # E1
 
         self._reconfigure(scenario_id, apply, restore_memory=scenario.restore_memory)
 
@@ -8921,6 +9037,7 @@ class AppSession:
         Returns the text reinjected and the id of the hook that blocked the call (then the tool
         never runs, and has no step), or `None` when the turn is stopped. H5's `ask_human`
         (story 8b) waits here; the sub-agent (story 9) goes through here."""
+        self._agent_acted = True  # E1: the page Sécurité has something to show
         decided = self._hook("before_tool", state, call=call, spec=spec)
         if decided is not None:
             hook_id, result = decided
@@ -8947,6 +9064,7 @@ class AppSession:
                 effects,
                 apply=self._apply_now,
                 bound=self._bound_result if bounded else None,
+                hold=self._hold_network,
             )
         if spec.is_mcp and text is not None:
             self._after_mcp_call(call.name, spec)
@@ -14157,6 +14275,9 @@ class AppSession:
         )
         limits = [self._limit_dict(limit_id) for limit_id in _LIMIT_IDS]
         return {
+            # E1: nothing to show yet: no journal entry, no tool call checked by the harness.
+            "empty": counts["total"] == 0 and not self._agent_acted,
+            "trifecta": self._trifecta_state(),
             "counts": counts,
             "questions": {
                 "can_write": {

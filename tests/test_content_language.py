@@ -445,6 +445,7 @@ CATALOGUES = (
     "rag.yaml",
     "compression.yaml",
     "labels/segment_kinds.yaml",
+    "messages.yaml",  # E1: the guardrails' modes and examples (`guardrails.*`)
 )
 SKILL_IDS = sorted(p.name for p in (CONTENT / "skills").iterdir() if (p / "SKILL.md").is_file())
 _HEAD = re.compile(r"\s*\(?≈?\s*\{")

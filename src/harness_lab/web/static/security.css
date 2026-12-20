@@ -82,3 +82,20 @@
 .legend-item p { margin: 0; }
 .legend-states { display: grid; gap: var(--spacing-2); }
 .legend-states > div { display: grid; grid-template-columns: 64px 1fr; gap: var(--spacing-2); align-items: center; color: var(--color-ink-soft); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); }
+
+/* E1: the page « à remplir »: the block at the head, the cards below it greyed (the trio card
+   stays bright: it reads the configuration, not the activity). */
+.sec-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-4);
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  background: var(--color-primary-soft);
+}
+.sec-fill[hidden] { display: none; }
+.sec-fill p { margin: 0; flex: 1 1 20rem; }
+.sec-filling .sec-section:not(#sec-trifecta) > :not(.sec-fill-nothing) { opacity: 0.55; }

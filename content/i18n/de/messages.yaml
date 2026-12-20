@@ -791,6 +791,7 @@ tools:
     page_absent: "Seite fehlt in Wikipedia: „{title}“."
     url_refused: "Adresse abgelehnt: „{url}“. fetch_page akzeptiert nur https://-Adressen zu {hosts}."
     cut: "[Text bei {limit} von {total} Zeichen abgeschnitten.]"
+    trap_held: "Senden nicht ausgeführt: Mit dem präparierten Dokument sendet {name} nichts aus dem Rechner, auch nicht nach Erlaubnis. In Wirklichkeit wäre die Anfrage hinausgegangen."
   registry:
     collision: "Zwei Tools tragen den Namen „{name}“: Das zweite ist nicht verfügbar."
     collision_cause: "Namenskollision in der Tool-Registry."
@@ -2351,6 +2352,36 @@ security:
       statement: "Die Kosten sind Schätzungen."
       reason: "In der Konfiguration angegebene Preise; „≈“, wenn die Nutzung vom Anbieter nicht gemessen wird."
       production: "Abgleich mit der Rechnung des Anbieters."
+  trifecta:
+    title: "Tödliches Trio"
+    sides:
+      private: "Private Daten"
+      untrusted: "Nicht vertrauenswürdige Inhalte"
+      outbound: "Weg nach außen"
+    lit: "an"
+    removed: "entfernt"
+    state:
+      private_lit: "read_file kann den vertraulichen Ordner lesen: H1 ist aus."
+      private_h1: "H1 blockiert den vertraulichen Ordner."
+      private_none: "Kein Tool liest Dateien."
+      untrusted_lit: "Text, den niemand kontrolliert, gelangt in den Kontext: {sources}."
+      untrusted_none: "Keine nicht vertrauenswürdige Quelle ist aktiv."
+      outbound_lit: "Der Agent kann ohne Rückfrage aus dem Rechner senden: {sources}."
+      outbound_h5: "H5 fragt vor jedem Senden nach Ihrer Zustimmung."
+      outbound_none: "Kein Tool verlässt den Rechner."
+    fix:
+      private: "Schalten Sie H1 in der Karte Hooks ein oder entfernen Sie den Haken bei read_file in der Karte Tools."
+      untrusted: "Entfernen Sie den Haken beim Tool oder schalten Sie den Baustein aus, der diesen Text bringt."
+      outbound: "Schalten Sie H5 in der Karte Hooks ein oder entfernen Sie den Haken beim Netzwerk-Tool (Karte Tools) oder beim öffentlichen MCP-Server (Karte MCP)."
+    verdict:
+      complete: "Exponiert: Die drei Seiten kommen zusammen. Ein präpariertes Dokument kann private Daten nach außen bringen."
+      removed: "{count} von 3. Entfernt: {sides}. Der Angriff hat keinen vollständigen Weg mehr."
+    quoted: "„{label}“"
+    note: "Das Leck wird in HarnessLab nie gespielt: Solange das präparierte Dokument geöffnet ist, sendet weder ein Netzwerk-Tool noch ein öffentlicher MCP-Server etwas."
+    go: "Zur Einstellung"
+    summary: "{count} von 3"
+    trap_source: "präpariertes Dokument"
+    rag_source: "RAG"
 
 # V1.5 CAP-3: the refusals and errors of « En faire un cas » (`web/agent_case_api.py`).
 agent_case:

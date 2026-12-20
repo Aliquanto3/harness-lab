@@ -219,9 +219,14 @@
           <div class="pane-body pane-body-human">
             <div class="chat" id="chat"></div>
             <div class="sr-only" id="chat-live" aria-live="polite"></div>
+            <!-- E1: the « Trio létal » card of a scenario with `show_trifecta` (trifecta.js), shown
+                 when its line in the « À faire » row is opened. -->
+            <div class="trifecta-band" id="trifecta-band" hidden></div>
             <p class="composer-reason" id="composer-reason" role="status" hidden></p>
             <div class="scenario-unavailable" id="scenario-unavailable" role="status" hidden></div>
-            <p class="scenario-todo" id="scenario-todo" hidden></p>
+            <!-- E1 (review, rule C1): the band's folded line sits at the end of the « À faire » line,
+                 so it adds no row; it opens the card above, in #trifecta-band. -->
+            <div class="scenario-todo-row" id="scenario-todo-row"><p class="scenario-todo" id="scenario-todo" hidden></p><button type="button" class="trifecta-summary" id="trifecta-toggle" aria-expanded="false" aria-controls="trifecta-band" hidden></button></div>
             <div class="suggested-prompts" id="suggested-prompts" role="group" aria-label="Prompts suggérés" data-i18n-aria-label="main.scenario.prompts_label" hidden></div>
             <!-- Lot H (H1): the guided tour, under the suggested prompts, in place of the « À faire »
                  line while it is shown; app.js fills it from the last `guide_changed`. One line
