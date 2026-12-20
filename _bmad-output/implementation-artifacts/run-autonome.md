@@ -572,3 +572,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:40 · F6 · second-avis · lancé · 4a985216
 - 2026-12-20 08:40 · F1 · dev · fini : titre « Atelier RAG : chercher puis répondre », intro de 7 à 3 phrases fr/en/de ; E2E 163/163 · 3753adbb
 - 2026-12-20 08:40 · F1 · second-avis · lancé · 3753adbb
+- 2026-12-20 08:41 · G3 · review · passe 1 : 1 high corrigé (préréglage Haiku 5.5 aligné sur la doc), 1 medium corrigé (économie de compression), migration text_impacts d'EcoLogits reportée ; rebasé sur 44cdd86a, PR ouverte ; passe 2 lancée · bed0e759
