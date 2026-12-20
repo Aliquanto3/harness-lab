@@ -16,7 +16,7 @@ story : dev-story → second-avis → reviewer → PR → CI verte → fusion, a
 | Dans le run | Stories A1 à A5, B1 à B6, C1 à C6, D1 à D4, E1 à E6, F1 à F7, G1 à G8, H1 à H7 (sauf H6) | Lots A à H, 48 stories ; base `main` 7d9ed253 (v2.3.1) |
 | Hors run | H6 | Dictée vocale non ouverte (décision 5). Lot I (serveur partagé) reporté après A à H (`deferred-work.md`, PRD § 7.2). |
 
-Au plus 3 stories en développement à la fois
+Au plus 5 stories en développement à la fois (3 jusqu’au 2026-12-20 ; un seul E2E à la fois)
 
 Les sous-vagues découpent les vagues V1 à V4 du SPEC par fichiers touchés : deux stories d'une même sous-vague ne
 modifient aucun fichier partagé en commun (règles plus bas). La colonne « Après » donne les dépendances directes,
@@ -538,3 +538,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:05 · G1 · dev · lancé en avance (aucun fichier commun avec C2 ; seul mcp.js recoupe C3, zones disjointes) · 59a35c9b
 - 2026-12-20 08:05 · F6 · dev · lancé en avance (rag.js et RAG Python, hors fichiers du lot C) · 59a35c9b
 - 2026-12-20 08:06 · G3 · décision · relevé des prix fait d'avance (releve-prix-g3-2026-12-20.md) ; G3 attend une place libre et l'accord d'Anaël sur EcoLogits 0.12 · 59a35c9b
+- 2026-12-20 08:08 · run · décision · Anaël : « tant que tu peux paralléliser à faible risque, fais le » ; plafond porté à 5 stories en développement, E2E toujours un à la fois · 59a35c9b
+- 2026-12-20 08:08 · G3 · décision · Anaël : « OK pour faire une montée de version d'Ecologits » (0.12) · 59a35c9b
+- 2026-12-20 08:08 · G3 · dev · lancé (harness-lab.toml, EcoLogits, alerte d'ancienneté) · 59a35c9b
+- 2026-12-20 08:08 · G5 · dev · lancé en avance (engine.py et atelier LLM, hors llm.html) · 59a35c9b
