@@ -265,3 +265,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:34 · K1 · review · lancé (Opus) · 4461a1b0
 - 2026-12-21 00:36 · K5 · review · passe 1 (Opus) : 1 medium corrigé (test par le vrai chargement), 1 low important (titre de l'encadré), 4 low ; PR ouverte · 048b51bd
 - 2026-12-21 00:36 · K5 · review · passe 2 lancée (Sonnet, ciblée) · 048b51bd
+- 2026-12-21 00:39 · K5 · review · passe 2 (Sonnet) : conflit avec N6 dans test_scenarios résolu (marqueurs d'abord commités puis retirés), correctifs tenus ; PR #290 · 12b93076
