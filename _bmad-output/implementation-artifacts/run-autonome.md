@@ -269,3 +269,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:39 · L8 · CI · verte · bd602c54
 - 2026-12-21 00:39 · L8 · fusion · PR #288 MERGED 40bd3ba7 · 40bd3ba7
 - 2026-12-21 00:39 · L8 · attente humaine · jouer les 6 vérifications avec --spend (< 0,01 $, commande dans essai-images-cloud.md), puis trancher la décision 19 (garder L9 et L10 : 25 stories ; les retirer : 23) · 40bd3ba7
+- 2026-12-21 00:40 · J2 · dev · fini : [[guardrails.models]] dans harness-lab.toml, config.guardrail_models (une seule liste d'hôtes, chemins vérifiés, jamais d'exception au démarrage), sonde de licence du toml ; E2E security_page, hooks, guardrails_on, security_module 85/85 · f620416c
+- 2026-12-21 00:40 · J2 · second-avis · lancé (Haiku) · f620416c
