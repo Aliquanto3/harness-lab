@@ -722,3 +722,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:04 · C6 · dev · rebase sur 07cd4f67 sans conflit ; émojis de F3 et F4 remplacés, listes d'attente vides ; icônes de tuiles de rag/lab.py gardées (décoratives) ; E2E verts hors échecs connus · f6b901ff
 - 2026-12-20 13:05 · E2 · second-avis · 4 low (annexe hors contrôle de fenêtre, en-tête périmé, vue projection de l'annexe, mémoire à la reprise d'agent_loop) ; faisabilité d'agent_loop non vérifiée · 33b3aa32
 - 2026-12-20 13:05 · E2 · review · lancé (Opus) · 33b3aa32
+- 2026-12-20 13:07 · F7 · review · passe 1 : 1 medium (vue forcée non persistée) + 3 low corrigés ; E2E verts hors échec connu ; PR #250 · d2c32f8c
+- 2026-12-20 13:07 · F7 · review · passe 2 lancée (Sonnet) · d2c32f8c
+- 2026-12-20 13:07 · R3 · dev · relancé (Sonnet) : échec E2E native_tools (--color-produced-soft) présent sur main · -
