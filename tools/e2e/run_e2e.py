@@ -16487,6 +16487,7 @@ def _rag_lab_tabs(r: Run) -> None:
     page = r.page
     page.evaluate("localStorage.removeItem('harness_lab.ragLab.pin')")
     _goto_rag_lab(r)
+    _rag_mode(r, "compose")  # « Revenir à la chaîne livrée » only shows in Composer
     page.locator("#rag-reset-chain").click()
     tabs = page.locator('#rag-tabs [role="tab"]')
     r.check(
