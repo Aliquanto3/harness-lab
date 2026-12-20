@@ -158,3 +158,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:41 · L0 · dev · lancé (Sonnet) · 447fdf19
 - 2026-12-20 23:41 · J13 · dev · lancé (Sonnet) · 447fdf19
 - 2026-12-20 23:41 · M0 · dev · lancé (Opus) · 447fdf19
+- 2026-12-20 23:41 · L1 · dev · fini : 8 payloads et champs facultatifs dans catalog.py, AD-2 à jour, 23 tests ; libellés du Journal (ui.yaml) et résumés (app.js) ajoutés pour l'E2E E031 ; native_tools 87/87 · a020f387
+- 2026-12-20 23:41 · L1 · second-avis · lancé (Haiku) · a020f387
