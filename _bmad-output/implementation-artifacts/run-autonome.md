@@ -703,3 +703,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:38 · F3 · CI · rouge (groupe 4 : 2 tests attendaient encore les codes H6/H7 et refusaient tout « # » dans rag.css) ; gardes réalignées par l'orchestrateur · 7762400c
 - 2026-12-20 12:41 · C6 · review · passe 1 : 2 medium corrigés (symbole i-return ; attributs de tracé sur chaque symbole), garde-fou de test rendu mordant + contrôle E2E des <use>, 2 nits corrigés, 2 low rejetés ; CI verte ; E2E 298/298 ; PR #247 · f68daf92
 - 2026-12-20 12:41 · C6 · review · passe 2 lancée (Sonnet) · f68daf92
+- 2026-12-20 12:42 · F4 · review · passe 2 : aucun constat · aaedf57e
+- 2026-12-20 12:42 · F4 · fusion · PR #245 MERGED · 4736aaf9
+- 2026-12-20 12:42 · F4 · report · E2E llm_loop « cloud A, exemple » à 1366 × 768 : 791 px (783 sur main avant F4) ; note Essentiel en de non mesurée à 768 px · 4736aaf9
