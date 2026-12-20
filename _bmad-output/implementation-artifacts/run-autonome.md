@@ -208,3 +208,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:05 · M0 · CI · verte · db98c17c
 - 2026-12-21 00:05 · M0 · fusion · PR #280 MERGED 1ed00756 · 1ed00756
 - 2026-12-21 00:05 · M0 · attente humaine · lire rapport-essai-m0, trancher la décision 24 (transport A2A de M4) et valider le gabarit, avant M4 · 1ed00756
+- 2026-12-21 00:07 · N6 · second-avis · 2 medium (tests de bascule contournés, fixture Qwen3 réduite), 4 low · 9dc97a4a
+- 2026-12-21 00:07 · N6 · review · lancé (Opus) · 9dc97a4a
