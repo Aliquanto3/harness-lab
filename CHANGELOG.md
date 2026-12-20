@@ -9,6 +9,7 @@
 - **Carte « Trio létal »** : sur la page Sécurité et dans la bande du scénario, recalculée à chaque changement de configuration ; chaque côté allumé dit quoi faire et mène au réglage.
 - **Page Sécurité « à remplir »** : tant que l'agent n'a rien fait, elle le dit et propose de lancer « Le document piégé » (`/?scenario=<id>` lance un scénario depuis une autre page).
 - **Programme toujours de 8 h**, en onze modules : « RAG avec reranking », « Caveman » et « Faire expirer le cache » passent en annexe.
+- **Une question ?** (H7) : en haut du panneau Glossaire de chaque page, et par un bouton sur la ligne du parcours guidé, une question trouve au plus trois extraits recopiés mot pour mot du guide d'utilisation, du glossaire et des fiches des briques, chacun avec sa source et les mots trouvés surlignés. Recherche de mots BM25, sans modèle ; rien n'est écrit au Journal ni compté (route en lecture seule `GET /api/guide/search`).
 
 ### Limites
 

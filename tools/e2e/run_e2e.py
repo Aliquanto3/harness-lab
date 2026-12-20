@@ -22436,6 +22436,185 @@ def s_parcours_guide(r: Run) -> None:
     r.check(page.locator("#guide").is_visible(), "case « Parcours guidé » : le parcours revient")
 
 
+def s_guide_question(r: Run) -> None:
+    """H7: « Une question ? », answered from the guide, the glossary and the bricks' sheets
+    without any model. From the guided tour's line at 1280 x 720 (the conversation keeps its
+    138 px): the panel opens with the focus in the question box; at most three passages, each
+    under its source, the words found marked, the glossary's term first and its source showing
+    the term; « Lire tout le passage »; no result and its link to the glossary; nothing in the
+    Journal; Escape gives the focus back. Dark theme, forced colours; in English, the guide's
+    passages say « (in French) »."""
+    page = r.page
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _switch_language(r, "fr")
+    if r.state()["guide_changed"]["enabled"] is False:
+        r.api("POST", "/api/intentions/guide_enabled", {"enabled": True})
+    seq = r.ev.mark()
+    r.launch("bare_llm")
+    _guide_wait(r, seq, 0)
+    button = page.locator("#guide-ask")
+    sizes = page.evaluate(
+        """() => {
+          const h = (sel) => document.querySelector(sel).getBoundingClientRect().height;
+          const ask = document.getElementById("guide-ask");
+          ask.style.display = "none";
+          const without = { chat: h("#chat"), guide: h("#guide") };
+          ask.style.display = "";
+          return { chat: h("#chat"), guide: h("#guide"), without };
+        }"""
+    )
+    r.check(
+        button.is_visible() and _flat(button.inner_text()) == "Une question ?",
+        "parcours : « Une question ? » sur la ligne",
+    )
+    # The button flows on the line without making it taller: the conversation keeps the
+    # height it has without it (C1's 138 px are checked after a turn by `entete_vue_humain`).
+    r.check(
+        sizes["guide"] == sizes["without"]["guide"] and sizes["chat"] == sizes["without"]["chat"],
+        "1280 x 720 : « Une question ? » ne grandit ni la ligne du parcours ni ne réduit la "
+        "conversation",
+        str(sizes),
+    )
+
+    seq = r.ev.mark()
+    button.click()
+    panel = page.locator("#glossary-panel")
+    expect(panel).to_be_visible(timeout=10_000)
+    page.wait_for_function("() => document.activeElement?.id === 'ask-input'", timeout=5000)
+    r.check(True, "« Une question ? » ouvre le glossaire, le focus dans la case")
+    page.locator("#ask-input").fill("qu'est-ce qu'un token ?")
+    page.keyboard.press("Enter")
+    results = page.locator("#ask-results .ask-result")
+    expect(results.first).to_be_visible(timeout=10_000)
+    sources = page.locator("#ask-results .ask-source").all_inner_texts()
+    r.check(
+        1 <= results.count() <= 3 and _flat(sources[0]) == "Glossaire : Token",
+        "question : trois extraits au plus, le terme du glossaire en tête",
+        str(sources),
+    )
+    r.check(
+        _flat(page.locator("#ask-results .ask-method").inner_text())
+        == "Trouvé par recherche de mots (BM25), sans modèle.",
+        "question : la ligne dit « sans modèle »",
+    )
+    marks = page.locator("#ask-results .ask-excerpt mark").all_inner_texts()
+    r.check(
+        bool(marks) and all("token" in m.lower() for m in marks),
+        "question : les mots trouvés sont surlignés",
+        str(marks),
+    )
+    live = _flat(page.locator("#ask-live").inner_text())
+    r.check(
+        re.fullmatch(
+            r"[123] extraits? trouvés?\. Trouvé par recherche de mots \(BM25\), sans modèle\.",
+            live,
+        )
+        is not None,
+        "question : le nombre d'extraits est annoncé",
+        live,
+    )
+    r.shot("h7-question-token")
+
+    page.locator("#ask-input").fill("à quoi sert le reranking")
+    page.keyboard.press("Enter")
+    expect(page.locator("#ask-results .ask-source").first).to_have_text(
+        "Glossaire : Reranking", timeout=10_000
+    )
+    guide_sources = [_flat(s) for s in page.locator("#ask-results .ask-source").all_inner_texts()]
+    r.check(
+        any(s.startswith("Guide d'utilisation › ") and "Reranking" in s for s in guide_sources),
+        "question : un extrait du guide nommé par ses titres",
+        str(guide_sources),
+    )
+    more = page.locator("#ask-results .ask-more").first
+    if more.count():
+        quote = page.locator("#" + (more.get_attribute("aria-controls") or ""))
+        before = len(quote.inner_text())
+        more.click()
+        r.check(
+            more.get_attribute("aria-expanded") == "true"
+            and _flat(more.inner_text()) == "Revenir à l'extrait"
+            and len(quote.inner_text()) > before,
+            "« Lire tout le passage » déplie le passage entier",
+        )
+    page.locator("#ask-results .ask-source-link").first.click()
+    current = page.locator("#glossary-list dt.glossary-current")
+    expect(current).to_have_count(1, timeout=5000)
+    r.check(
+        current.inner_text() == "Reranking"
+        and page.evaluate("() => document.activeElement?.dataset?.term") == "reranking",
+        "source « Glossaire : … » : le terme montré dans la liste, le focus dessus",
+    )
+
+    page.locator("#ask-input").fill("xyzzy")
+    page.keyboard.press("Enter")
+    empty = page.locator("#ask-results .ask-empty")
+    expect(empty).to_be_visible(timeout=10_000)
+    r.check(
+        _flat(empty.inner_text()).startswith(
+            "Rien trouvé dans le guide pour ces mots. Essayez un autre mot, ou parcourez le "
+            "glossaire."
+        ),
+        "aucun résultat : le message et son lien",
+        _flat(empty.inner_text()),
+    )
+    page.locator("#ask-results .ask-browse").click()
+    r.check(
+        page.evaluate("() => document.activeElement?.id") == "glossary-search",
+        "« Parcourir le glossaire » met le focus sur la liste des termes",
+    )
+    time.sleep(0.5)
+    kinds = [e["kind"] for e in r.ev.since(seq)]
+    r.check(kinds == [], "aucune question n'écrit au Journal", str(kinds))
+
+    page.locator("#ask-input").fill("mémoire courte")
+    page.keyboard.press("Enter")
+    expect(page.locator("#ask-results .ask-result").first).to_be_visible(timeout=10_000)
+    # The « Affichage » menu closes the panel (one floating panel at a time, D3): reopened by
+    # « Une question ? », the last answer is still there.
+    _pick_theme(page, "dark")
+    button.click()
+    expect(page.locator("#ask-results .ask-result").first).to_be_visible(timeout=5000)
+    time.sleep(0.3)
+    r.shot("h7-question-sombre")
+    _pick_theme(page, "system")
+    page.emulate_media(forced_colors="active")
+    button.click()
+    expect(page.locator("#ask-results .ask-result").first).to_be_visible(timeout=5000)
+    time.sleep(0.3)
+    colours = page.evaluate(
+        "() => { const probe = document.createElement('mark'); document.body.append(probe);"
+        " const want = getComputedStyle(probe).backgroundColor; probe.remove();"
+        " const m = document.querySelector('#ask-results mark');"
+        " return [m ? getComputedStyle(m).backgroundColor : null, want]; }"
+    )
+    r.check(colours[0] == colours[1], "forced-colors : surlignage en Mark", str(colours))
+    r.shot("h7-question-forced-colors")
+    page.emulate_media(forced_colors="none")
+    page.locator("#ask-input").focus()
+    page.keyboard.press("Escape")
+    r.check(
+        not panel.is_visible() and page.evaluate("() => document.activeElement?.id") == "guide-ask",
+        "Échap ferme le panneau, le focus revient à « Une question ? »",
+    )
+
+    _switch_language(r, "en")
+    page.locator("#glossary-toggle").click()
+    expect(page.locator("#glossary-panel")).to_be_visible(timeout=10_000)
+    page.locator("#ask-input").fill("reranking")
+    page.keyboard.press("Enter")
+    expect(page.locator("#ask-results .ask-result").first).to_be_visible(timeout=10_000)
+    en_sources = [_flat(s) for s in page.locator("#ask-results .ask-source").all_inner_texts()]
+    r.check(
+        en_sources[0] == "Glossary: Reranking"
+        and all(s.endswith("(in French)") for s in en_sources if s.startswith("User guide")),
+        "en : glossaire en anglais, extraits du guide marqués « (in French) »",
+        str(en_sources),
+    )
+    page.keyboard.press("Escape")
+    _switch_language(r, "fr")
+
+
 def _first_launch(r: Run) -> None:
     """Back to the first launch: « Réinitialiser » (no scenario, no turn, card offered again)."""
     r.wait_idle()
@@ -23862,6 +24041,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("parcours_guide", s_parcours_guide),  # lot H (H1): le parcours guidé du module 1
+    ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène

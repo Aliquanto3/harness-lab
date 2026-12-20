@@ -1,6 +1,6 @@
 # Story H7 : Réponses tirées des contenus du dépôt (étape 1 : périmètre et déroulé)
 
-Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml` (H7), décision 4 b, règle commune H1/H7 de `SPEC.md` (aucun modèle, ni cache, ni journal du tour, ni compteurs). Après H1 (fusionné, #257). Statut : review (étape 1, sans code ; périmètre à valider par Anaël, point de contrôle).
+Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml` (H7), décision 4 b, règle commune H1/H7 de `SPEC.md` (aucun modèle, ni cache, ni journal du tour, ni compteurs). Après H1 (fusionné, #257). Statut : review (étape 2, code écrit le 2026-12-20 ; périmètre validé par Anaël, voir la fin).
 
 ## Principe
 
@@ -67,3 +67,18 @@ Recherche par mots : « éteindre » ne trouve pas « éteignez » (pas de racin
 
 ## Décisions d'Anaël (2026-12-20)
 Toutes les recommandations validées : 1 a (guide, glossaire, fiches de brique) ; 2 a (extraits du guide marqués « (en français) » en en/de) ; 3 a (bouton « Une question ? » sur la ligne du parcours, qui ouvre le panneau du glossaire sur une case de recherche) ; 4 a (partout, depuis le panneau du glossaire) ; 5 a (message « Rien trouvé… » avec lien vers le glossaire).
+
+## Étape 2 : réalisé (2026-12-20)
+
+Quatre commits : `guide_search.py` et ses tests ; route `GET /api/guide/search` et tests de canal (`tests/test_guide_search_api.py`) ; front (`glossary.js` : bloc « Une question ? » en tête du panneau ; bouton `#guide-ask` sur la ligne du parcours, `index.html` ; styles dans `pages.css`) et textes `common.ask.*` fr/en/de ; E2E `guide_question`, `docs/guide.md` (« Poser une question », sous « L'interface »), CHANGELOG.
+
+Choix techniques ajoutés pendant le code :
+- **Mots de question** (`QUESTION_WORDS` : comment, quoi, sert, pourquoi, how, why, warum…) retirés de la requête seulement, en plus des mots vides de l'atelier : sans eux, « à quoi sert le reranking » classait d'abord un passage qui dit deux fois « quoi ».
+- **Texte indexé** : BM25 lit les titres du passage du guide et le nom de la brique avant le texte (« mémoire courte » trouve la fiche de la brique) ; seul le texte est montré.
+- **Fenêtre d'extrait** : celle de 60 mots qui contient le plus de mots trouvés, puis recentrée sur eux.
+- **Langue** : chaque extrait porte la langue de son texte ; la page écrit « (en français) » quand elle diffère de la sienne (guide en en/de, ou traduction absente) et pose `lang` sur la citation.
+- **Terme exact** : nom entier ou l'une de ses deux parties (« LLM (grand modèle de langage) »), mots entiers, accents et casse repliés, le plus long d'abord.
+- Le découpage donne 191 passages en français (264 dans la mesure de l'étape 1, script jetable au découpage plus fin) ; index construit en 0,3 s à la première question.
+
+Constat hors périmètre (report) : à 1280 × 720, avant le premier tour, la ligne du parcours fait déjà 56 px sur deux lignes et la conversation 131 px, avec ou sans « Une question ? » (mesuré par l'E2E, le bouton n'ajoute aucune hauteur). Le seuil C1 de 138 px est vérifié après un tour par `entete_vue_humain`.
+

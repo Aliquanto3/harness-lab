@@ -75,6 +75,25 @@ volet, le modèle actif avec « Changer de modèle… », et « Réinitialiser �
 l'empreinte estimées sont dans le bouton **Dépense** de la barre de navigation (voir
 [FinOps visible](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale)).
 
+### Poser une question
+
+En haut du panneau **Glossaire** (barre de navigation, sur chaque page), la case « Une
+question ? » cherche la réponse dans ce guide, dans le glossaire et dans les fiches des
+briques. Sur la ligne du parcours guidé (module 1), le bouton **Une question ?** ouvre le
+même panneau, le curseur dans la case. HarnessLab rend au plus trois extraits recopiés mot pour
+mot, chacun sous sa source (« Guide d'utilisation › Atelier RAG › Reranking », « Glossaire :
+Token », lien qui montre le terme, ou « Fiche de la brique Mémoire courte »), les mots trouvés
+surlignés ; « Lire tout le passage » déplie le passage entier. Si la question nomme un terme du
+glossaire, sa définition vient en tête.
+
+Aucun modèle ne répond : c'est une recherche de mots (BM25, celle de l'atelier RAG), sans
+racinisation, si bien qu'« éteindre » ne trouve pas « éteignez ». Sans résultat, essayez un
+autre mot ou parcourez le glossaire. La question n'est envoyée à aucun modèle, n'est pas écrite
+au Journal et ne touche ni au cache, ni à la dépense, ni aux compteurs. Le corpus de
+l'entreprise fictive, les fichiers de démonstration et les données des ateliers ne sont jamais
+fouillés. En anglais et en allemand, le glossaire et les fiches sont dans la langue ; ce guide,
+écrit en français, garde ses extraits en français, marqués « (en français) ».
+
 ## Programme de formation
 
 Le sélecteur de scénario de la barre du bas liste onze modules, dans l'ordre des briques, soit
