@@ -151,7 +151,7 @@ development_status:
   q4-mes-documents-brique-rag-harnais: backlog
   q5-passages-suspects-signales-import: backlog
   q6-hyde-brique-rag-harnais: backlog
-  q7-self-rag-atelier-rag: backlog
+  q7-self-rag-atelier-rag: in-progress
   q8-embedding-reranking-cloud-atelier-rag: backlog
   q9-construire-wiki-arbre-graphe-raptor: backlog
   q10-banc-construire-structure-avec-modele: backlog
