@@ -823,3 +823,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:18 · E5 · dev · lancé (Sonnet) · bb8e60fc
 - 2026-12-20 19:18 · G2 · dev · lancé (Sonnet) · bb8e60fc
 - 2026-12-20 19:18 · R6 · dev · lancé (Sonnet) · bb8e60fc
+- 2026-12-20 19:20 · H2 · review · passe 1 : 2 high et 1 medium corrigés (progression gardée par le navigateur, route progress, doc juste, test qui mord) ; CI verte ; E2E 77/77 ; PR #259 · ce15d517
+- 2026-12-20 19:20 · H2 · review · passe 2 lancée (Sonnet), avec rebase sur E1 · ce15d517
+- 2026-12-20 19:20 · G2 · décision · orchestrateur : OWASP relu à la source (genai.owasp.org, éditions 2026 LLM et Agentic, consulté le 2026-12-20) ; codes 2025 du dépôt à aligner sur 2026 · -
