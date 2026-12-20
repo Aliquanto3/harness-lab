@@ -866,3 +866,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 20:20 · E4 · dev · lancé (Sonnet) · 8f1a0af2
 - 2026-12-20 20:21 · G2 · review · passe 2 (Sonnet) : aucun Important, 1 nit ; E2E 72/72 ; rag_lab en échec aussi sur main (embed_passages, modèle local incompatible probable) · 05413f3b
 - 2026-12-20 20:36 · G2 · fusion · PR #261 MERGED a99b2755
+- 2026-12-20 20:45 · E4 · dev · fini : 8 termes (70 au total), 42 liens dans les consignes des modules 1 à 8, 12 cartes de briques reliées ; E2E glossary et guide_question verts ; 2 échecs sur la page Sécurité dans finitions_communes, à vérifier après rebase sur G2 · ef4addf6
+- 2026-12-20 20:45 · E4 · second-avis · lancé (Haiku) · ef4addf6
