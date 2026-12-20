@@ -132,3 +132,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:24 · J8 · dev · fini : ARCHITECTURE-AMENDMENT-embedding-cloud.md (AD-40, proposé) et trois paragraphes « proposé » dans la spine ; 4 points à valider par Anaël en tête · 54656614
 - 2026-12-20 23:24 · J8 · second-avis · lancé (Haiku) · 54656614
 - 2026-12-20 23:24 · L1 · décision · lancement différé : RAM libre 2,9 Go, 2 stories en développement (Q0, J1) · -
+- 2026-12-20 23:25 · Q0 · dev · fini : banc tools/bench/v2q0_user_docs_bench.py, 21 tests, dry-run ; pypdf et pypdfium2 passés ici, docling-rs non passé (RAM libre 3 Go) : à rejouer par Anaël · d1e6717f
+- 2026-12-20 23:25 · Q0 · second-avis · lancé (Haiku) · d1e6717f
