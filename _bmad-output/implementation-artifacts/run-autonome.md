@@ -550,3 +550,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:23 · C2 · dev · première partie finie (barre sur une ligne à 1280 et 1440, deux lignes au plus à 1152 et 1024 ; ui_language corrigé ; E2E barre_du_bas 40/40) ; relancé pour les flèches ‹ › de A2 et .arch-zone-label en de, oubliés du brief · bd9380ba
 - 2026-12-20 08:23 · G3 · dev · fini : Haiku 5.5 et palier > 100 000 tokens, Mistral sans promesse UE, EcoLogits 0.12 (llm_impacts déprécié, non migré), alerte d'ancienneté (4 prix de plus de 60 jours aujourd'hui) · e6be9057
 - 2026-12-20 08:23 · G3 · second-avis · lancé · e6be9057
+- 2026-12-20 08:23 · G1 · dev · fini : version lue dans la connexion (2025-11-25 sur le glossaire), encadré daté 6 + 3 lignes fr/en/de ; E2E mcp_lab 54/54 · f4f2031d
+- 2026-12-20 08:23 · G1 · second-avis · lancé · f4f2031d
