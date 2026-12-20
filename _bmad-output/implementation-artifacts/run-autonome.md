@@ -217,3 +217,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:13 · N6 · review · passe 2 lancée (Sonnet, ciblée) · 4033b4cb
 - 2026-12-21 00:13 · L8 · dev · lancé (Opus, documentaire, sans appel cloud), RAM libre 5,4 Go · 1ed00756
 - 2026-12-21 00:13 · K5 · dev · lancé (Sonnet) · 1ed00756
+- 2026-12-21 00:14 · J1 · CI · verte · ef53aa8c
+- 2026-12-21 00:14 · J1 · fusion · PR #281 MERGED b787acbe · b787acbe
