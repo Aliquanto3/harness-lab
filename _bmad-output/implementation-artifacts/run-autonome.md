@@ -525,3 +525,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 06:50 · C1 · décision · Anaël : « Rejouer le dernier prompt » dans le menu « ⋯ » (variante A, consignes des 3 scénarios réécrites « ⋯ › Rejouer ») ; bande du schéma `clamp(160px, 24vh, 250px)` hors projection et espacement 8 px dans C1 ; menu « ⋯ » par-dessus la page, nom « Autres actions » (fr, en, de) · b716c6a0
 - 2026-12-20 06:50 · C3 · décision · Anaël : un clic sur un volet du bandeau remplace le second volet en scène ; module hooks = Vue humain + Orchestration ; colonne des briques (260 px) gardée en projection · b716c6a0
 - 2026-12-20 06:50 · B5b · décision · Anaël valide « Activité », « formateur » et les noms en/de du lexique ; DESIGN.md (bouton désactivé en `ink-soft`) corrigé dans la copie de travail d'Anaël · b716c6a0
+- 2026-12-20 06:51 · C1 · dev · lancé (Sonnet, worktree hl2-c1, branche feat/c1-entete-vue-humain) · b716c6a0
