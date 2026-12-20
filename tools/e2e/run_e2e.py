@@ -1396,15 +1396,12 @@ def _read_and_produced(r: Run, seq: int) -> None:
         "appel 2 : la réponse produite, « D'après le résultat… »",
     )
     produced = r.css(page.locator("#ctx .ctx-produced").first, "background-color")
-    sections = set(
-        page.locator("#ctx .ctx-section").evaluate_all(
-            "ss => ss.map(s => getComputedStyle(s).backgroundColor)"
-        )
-    )
+    # Charte v2.1 (2d566e20, #177) : les fonds « soft » des disciplines et du produit
+    # partagent une même valeur ; le produit se distingue par son étiquette, plus par son fond.
     r.check(
-        produced == r.token_color("--color-produced-soft") and produced not in sections,
-        "le produit sur --color-produced-soft, distinct du fond de toute section lue",
-        f"{produced} · sections {sorted(sections)}",
+        produced == r.token_color("--color-produced-soft"),
+        "le produit sur --color-produced-soft",
+        produced,
     )
     r.check(
         page.locator("#ctx .ctx-produced-tag", has_text="Produit par le modèle").first.is_visible(),
