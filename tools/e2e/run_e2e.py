@@ -5848,6 +5848,44 @@ def s_security_module(r: Run) -> None:
         "chaque côté allumé propose « Aller au réglage »",
     )
     r.shot("e1-trio-complet")
+    # Review E1 (rule C1): the band, folded, costs the conversation one line at most; at
+    # 1440 x 900 the conversation keeps 138 px with it (at 1280 x 720 the scenario's « À faire »
+    # and its suggested prompt already leave it less, with or without the band).
+    size = page.viewport_size
+    measure_js = """() => {
+        const band = document.querySelector('#trifecta-band');
+        const chat = () => document.querySelector('#chat').getBoundingClientRect().height;
+        const withBand = chat();
+        band.hidden = true;
+        const without = chat();
+        band.hidden = false;
+        return {chat: withBand, without, band: band.getBoundingClientRect().height};
+    }"""
+    for width, height in ((1280, 720), (1440, 900)):
+        page.set_viewport_size({"width": width, "height": height})
+        time.sleep(0.4)
+        m = page.evaluate(measure_js)
+        r.check(
+            m["band"] <= 40 and m["without"] - m["chat"] <= 44,
+            f"trio létal, {width} x {height} : la bande repliée tient sur une ligne",
+            str(m),
+        )
+        if height >= 900:
+            r.check(
+                m["chat"] >= 138,
+                f"trio létal, {width} x {height} : la conversation garde au moins 138 px",
+                str(m),
+            )
+    r.shot("e1-trio-1280")
+    if size:
+        page.set_viewport_size(size)
+    summary = page.locator("#trifecta-band summary")
+    r.check(
+        "3 sur 3" in summary.inner_text(),
+        "trio létal : la bande repliée dit « Côtés allumés : 3 sur 3 »",
+        summary.inner_text(),
+    )
+    summary.click()  # the card opens below its line
     band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
     focused = page.evaluate(
         "() => document.activeElement?.closest('article.brick-card')?.dataset.brick ?? ''"

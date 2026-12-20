@@ -1257,6 +1257,7 @@ const cleared = () => store.clearedSeq !== null && store.clearedSeq > (store.res
 // The band of a scenario with `show_trifecta`, above the composer: the card of trifecta.js, on
 // the state `bricks_changed` carries (recomputed by the server at each change, never here).
 let trifectaShown = null;
+let trifectaOpen = false; // Review E1 (rule C1): folded at launch, the learner's choice kept
 function renderTrifectaBand() {
   const band = document.getElementById("trifecta-band");
   if (!band) return;
@@ -1265,7 +1266,34 @@ function renderTrifectaBand() {
   band.hidden = !state;
   if (state === trifectaShown) return;
   trifectaShown = state;
-  band.replaceChildren(...(state ? [trifectaView(state, { onGo: goToBrick, id: "trifecta-card" })] : []));
+  if (!state) {
+    band.replaceChildren();
+    return;
+  }
+  // Review E1 (rule C1): at 1280 x 720 the full card left the conversation no room. The band is
+  // a fold: its one line says how many sides are lit (each side's dot beside it), the card opens
+  // below it, bounded in height and scrolled (focusable, for the keyboard).
+  const fold = document.createElement("details");
+  fold.className = "trifecta-fold";
+  fold.open = trifectaOpen;
+  fold.addEventListener("toggle", () => (trifectaOpen = fold.open));
+  const summary = document.createElement("summary");
+  summary.className = `trifecta-summary ${state.complete ? "is-exposed" : "is-cut"}`;
+  const title = document.createElement("strong");
+  title.textContent = state.title_text;
+  const dots = document.createElement("span");
+  dots.className = "trifecta-summary-dots";
+  dots.setAttribute("aria-hidden", "true");
+  for (const side of state.sides) {
+    const dot = document.createElement("span");
+    dot.className = `trifecta-dot ${side.on ? "is-lit" : "is-removed"}`;
+    dots.append(dot);
+  }
+  summary.append(title, " · ", state.summary_text, " ", dots);
+  const view = trifectaView(state, { onGo: goToBrick, id: "trifecta-card" });
+  view.tabIndex = 0;
+  fold.append(summary, view);
+  band.replaceChildren(fold);
 }
 
 // The page Sécurité's « Lancer ce scénario »: `/?scenario=<id>` launches it once, then the

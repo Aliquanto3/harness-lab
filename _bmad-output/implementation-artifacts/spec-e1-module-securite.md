@@ -175,3 +175,43 @@ vient de `bricks_changed.trifecta` ou de `GET /api/security` (`trifecta`), calcu
 Reports : garde-fou « Données personnelles » joué seulement avec l'extra `guardrails` (E2E sauté
 ici, extra absent) ; ancre directe vers une carte de brique depuis la page Sécurité.
 
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu bc0e33ae, CI absente)
+
+Base : `origin/main` 54b6d681, à jour (pas de rebase). Pas de CI de branche avant la PR (la CI
+tourne sur `pull_request`) : jugé sur les tests ciblés et les E2E locaux, CI attendue sur la PR.
+
+- **Important**, high, second avis (1) : la retenue « document piégé ouvert » n'enveloppait que les
+  outils réseau natifs ; un serveur MCP public (mslearn, datagouv, GitHub) allumé pendant
+  `injection_doc` ou `lethal_trio` envoyait vraiment sa requête, H5 éteint ou après « Autoriser ».
+  **Corrigé** à la source : `ToolExecutor.run(hold=…)`, appelé avant l'aperçu et l'envoi, et
+  `AppSession._hold_network` refuse tout outil `network` ou `mcp_public` (agent et sous-agent, seul
+  chemin `_run_tool`) ; l'état de contact n'est plus marqué « joint » pour un envoi retenu. Test
+  `test_a_public_mcp_server_enabled_during_the_trap_sends_nothing` (faux serveur MCP en mémoire) :
+  sans le correctif, `tools/call` part ; hors du module, il part bien.
+- **Important**, medium, second avis (2) : textes « aucun outil réseau n'envoie rien ».
+  **Corrigé** : guide, CHANGELOG, notes formateur fr/en/de et note de la carte disent « aucun outil
+  réseau ni serveur MCP public » ; le correctif « sortie » de la carte cite aussi le serveur MCP
+  public (carte MCP).
+- **Important**, medium, second avis (3) : Beurer-Kellner et al. « retirent un côté par
+  construction » était une interprétation. **Corrigé** (fr/en/de) : « six patrons de conception qui
+  limitent ce qu'un contenu non fiable peut faire déclencher à l'agent ». Relecture des sources
+  faite par l'orchestrateur : Willison (2025-06-16) et « six patrons » (v1 2025-06-10) exacts.
+- second avis (4), low : couvert par (1).
+- **Important**, high, revue : à 1280 × 720, la bande du trio dépliée faisait 674 px et la
+  conversation 0 px (règle C1). **Corrigé** : la bande est repliée au lancement, une ligne
+  « Trio létal · Côtés allumés : 3 sur 3 » et trois pastilles (19 px) ; la carte s'ouvre dessous,
+  bornée en hauteur et défilante (focusable). E2E : 1440 × 900, conversation 258 px. **Reste** :
+  à 1280 × 720, la conversation passe de 141 px (sans bande) à 107 px (bande repliée) : le
+  « À faire » et le prompt proposé du scénario prennent déjà presque toute la marge ; tenir 138 px
+  demanderait de loger la ligne du trio dans le « À faire » (décision de mise en page, remontée).
+- **Nit**, low, revue : « Aller au réglage » du côté « contenu non fiable » mène toujours à la carte
+  Outils, même quand la source est le RAG ou un serveur MCP public. Non corrigé (le texte dit
+  « l'outil, ou la brique, qui apporte ce texte »).
+- Vérifié sans constat : Réinitialiser, Annuler et un autre scénario referment le document piégé et
+  libèrent le réseau (exécuté) ; `/?scenario=` inconnu ne fait rien et l'adresse perd son
+  paramètre (E2E) ; `/api/security` `empty` et `trifecta` ; textes sans dev-notes (tests de
+  contenu) ; pas de structure qui grossit (Complexité : 0 constat). `guardrails_on` non joué
+  (extra `guardrails` absent).
