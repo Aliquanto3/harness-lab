@@ -916,3 +916,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 22:54 · R9 · dev · lancé (Sonnet) : conversation ≥ 138 px sur tous les scénarios à 1280×720 · d030032b
 - 2026-12-20 23:15 · run · décision · coordination avec le run J à Q : E2E passés par le verrou partagé hl3-tools/e2e_lock.py ; ce journal versé sur main sous run-autonome-audit-externe-2026-12-19.md à la clôture · -
 - 2026-12-20 23:37 · run · décision · Anaël : « OK pour publier la v2.7.0 après R9 » · -
+- 2026-12-20 23:40 · R9 · dev · fini : sous 900 px de haut, puces de prompts sur une rangée défilante, « À faire » et briques indisponibles bornés à 40 px ; avant 0 à 97 px sur plusieurs scénarios, après ≥ 142,5 px partout en fr et de ; E2E c1_tous_scenarios 114/114 + 138/138 · 70882188
+- 2026-12-20 23:40 · R9 · second-avis · lancé (Haiku) · 70882188
