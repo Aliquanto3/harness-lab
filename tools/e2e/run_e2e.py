@@ -23927,7 +23927,9 @@ def s_trainer_mode(r: Run) -> None:
         )
         # R7: the Journal's raw JSON never shows the notes of the program in projection, a row
         # unfolded before the projection included (every row follows the mode).
-        page.click("#event-log-head")
+        journal_was_open = page.get_attribute("#event-log-head", "aria-expanded") == "true"
+        if not journal_was_open:
+            page.click("#event-log-head")
         try:
             line = page.locator(
                 "#event-log-list .event-log-line:has(.event-log-kind:text-is('scenario_changed'))"
@@ -23961,7 +23963,8 @@ def s_trainer_mode(r: Run) -> None:
             )
             r.check(ok, "projection reprise : la ligne déjà dépliée masque de nouveau les notes")
         finally:
-            page.click("#event-log-head")
+            if not journal_was_open:
+                page.click("#event-log-head")
         r.api("POST", "/api/intentions/trainer_mode", {"enabled": False})
         _toggle_projection(page)
         ok, _ = r.poll(lambda: page.locator(".scenario-info-trainer").count() == 1, 10)
@@ -24166,7 +24169,8 @@ def _projection_stage(r: Run) -> None:
     # Keyboard: « 4 volets » and the strip reached by Tab, their focus visible.
     reached = {}
     for selector in ("#four-panes", "#stage-strip .stage-strip-item"):
-        ok = _tab_to(page, selector, limit=140)
+        # The strip comes after 83 Tab stops at 1280x720 (deferred-work, R7): its own limit.
+        ok = _tab_to(page, selector, limit=140 if "stage-strip" in selector else 80)
         ring = page.evaluate(
             "() => { const s = getComputedStyle(document.activeElement);"
             " return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; }"

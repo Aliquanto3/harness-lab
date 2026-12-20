@@ -8393,8 +8393,11 @@ async function boot() {
     stage.render();
     schemaWires.schedule();
     syncTrainerNotes(); // H4: the notes leave the bubble with the projection
-    renderJournal(); // R7: nor do they stay in an unfolded Journal row (every row, not only the last)
-    eventLog.rows.forEach((_, i) => logRow(i));
+    // R7: nor do they stay in an unfolded Journal row (every unfolded row, not only the last,
+    // even while the Journal is closed: its rows live on, detached, and reopen up to date).
+    eventLog.rows.forEach((row, i) => {
+      if (row.json) logRow(i);
+    });
   });
   bindLinkedView();
   loadShowReasoning();

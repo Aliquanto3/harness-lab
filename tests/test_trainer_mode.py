@@ -140,7 +140,7 @@ def test_the_notes_travel_in_the_launch_payload_only():
     session.close()
 
 
-def test_the_journal_masks_the_notes_in_projection_and_its_text_exists_in_every_language():
+def test_the_journal_mask_text_exists_in_every_language_and_app_js_uses_it():
     """R7: the Journal's raw JSON swaps `trainer_notes_text` for a short translated text while
     the projection is on (the function lives in app.js, the E2E `trainer_mode` plays it)."""
     session = booted_session(FakeEngine())
@@ -155,5 +155,5 @@ def test_the_journal_masks_the_notes_in_projection_and_its_text_exists_in_every_
     app_js = (Path(config.__file__).parent / "web" / "static" / "app.js").read_text(
         encoding="utf-8"
     )
+    # Presence guard only: the behaviour itself is proved by the E2E `trainer_mode`.
     assert 't("trainer.notes_masked")' in app_js
-    assert "masked ? maskTrainerNotes(e) : e" in app_js
