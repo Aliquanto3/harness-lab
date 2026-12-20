@@ -1098,3 +1098,7 @@
 - source_spec: run du 2026-12-18
   summary: Captures E2E 01/01b/01c/01d/22/43/44/44b et celles des thèmes et langues montrent l'ancienne zone cloud : à régénérer à la prochaine recette.
   evidence: Reports B4 et C5b.
+
+- source_spec: R7 (2026-12-20)
+  summary: Raccourci clavier ou lien d'évitement vers le bandeau de scène : 83 tabulations à 1280×720 avant d'y arriver.
+  evidence: E2E projection_pages (_projection_stage), limite de tabulation portée à 140 pour ce seul contrôle.

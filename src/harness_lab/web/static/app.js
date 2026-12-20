@@ -7540,12 +7540,12 @@ function logRow(i) {
   }
   setText(row.chevron, open ? "▾" : "▸");
   row.line.setAttribute("aria-expanded", String(open));
-  if (open && (!row.json || row.count !== count)) {
+  const masked = projectionOn();
+  if (open && (!row.json || row.count !== count || row.masked !== masked)) {
     // The raw JSON, on demand: the whole envelope, or one line per chunk of a merged row.
-    const text =
-      count > 1
-        ? group.events.map((e) => JSON.stringify(e)).join("\n")
-        : JSON.stringify(group.events[0], null, 2);
+    // In projection the trainer's notes never reach the room (H4, R7): masked wherever they sit.
+    const show = (e, indent) => JSON.stringify(masked ? maskTrainerNotes(e) : e, null, indent);
+    const text = count > 1 ? group.events.map((e) => show(e)).join("\n") : show(group.events[0], 2);
     const json = el("pre", "event-log-json", text);
     if (row.json) row.json.replaceWith(json);
     else row.li.appendChild(json);
@@ -7555,7 +7555,20 @@ function logRow(i) {
     row.json = null;
   }
   row.count = count;
+  row.masked = masked;
   return row.li;
+}
+
+// A copy of `value` whose `trainer_notes_text` fields, at any depth, carry a short translated
+// text instead of the notes (the Journal's raw JSON, in projection).
+function maskTrainerNotes(value) {
+  if (Array.isArray(value)) return value.map(maskTrainerNotes);
+  if (value === null || typeof value !== "object") return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    out[k] = k === "trainer_notes_text" && v ? t("trainer.notes_masked") : maskTrainerNotes(v);
+  }
+  return out;
 }
 
 function renderJournal() {
@@ -8380,6 +8393,11 @@ async function boot() {
     stage.render();
     schemaWires.schedule();
     syncTrainerNotes(); // H4: the notes leave the bubble with the projection
+    // R7: nor do they stay in an unfolded Journal row (every unfolded row, not only the last,
+    // even while the Journal is closed: its rows live on, detached, and reopen up to date).
+    eventLog.rows.forEach((row, i) => {
+      if (row.json) logRow(i);
+    });
   });
   bindLinkedView();
   loadShowReasoning();

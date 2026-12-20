@@ -2406,5 +2406,6 @@ trainer:
   step: "Step {n} of {total}: {text}"
   notes_title: "Facilitation notes"
   no_notes: "This scenario has no facilitation notes."
+  notes_masked: "(trainer notes hidden in projection)"
   next_title: "Next scenario"
   live: "Scenario launched: {title}"
