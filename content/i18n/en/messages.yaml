@@ -1986,6 +1986,7 @@ web:
     hook: Unknown hook.
     memory_entry: Unknown memory entry.
     scenario: Unknown scenario.
+    journey: "Unknown journey."
     guide_step: "Unknown step: the active scenario has no tour step with this number."
     download_target: Unknown download target.
     mcp_tool_rule: "Invalid rule: allow, ask or deny."

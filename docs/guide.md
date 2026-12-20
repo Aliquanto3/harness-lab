@@ -112,6 +112,19 @@ n'est jamais jouée : tant que le document piégé est ouvert, aucun outil rése
 public n'envoie rien, même autorisé, y compris depuis un sous-agent. La page Sécurité reprend la carte du trio ; vide à l'arrivée, elle propose de
 lancer « Le document piégé ».
 
+**Parcours courts.** Le groupe « Parcours » du sélecteur offre, en plus du programme complet (par
+défaut), deux parcours de scénarios existants : « Éclair » (45 min : LLM nu, mémoire courte, prompt
+système, outils natifs, boucle de l'agent, RAG, carte du harnais) et « Découverte » (15 min : LLM
+nu, prompt système, outils natifs, carte du harnais). Le parcours choisi n'affiche que ses
+scénarios, dans l'ordre, et les flèches précédent et suivant le suivent. Un scénario où un tour
+s'est terminé est marqué « fait » ; le suivant à faire est marqué « prochain » (pour le programme
+complet, le module entier l'est quand tous ses scénarios le sont). Cette progression appartient
+à l'apprenant : le navigateur la garde (stockage local du navigateur) et la rend à HarnessLab au
+chargement de la page, si bien qu'on la retrouve au rechargement comme au prochain lancement ;
+« Réinitialiser » la conserve. Elle n'est jamais écrite dans `settings.json`, commun au dossier de
+données. Un autre navigateur a la sienne ; sur un même poste, deux onglets ouverts en même temps
+partagent celle de la séance en cours.
+
 Lancer le premier scénario d'un module active les briques des modules précédents et, dès que la
 mémoire globale est active (à partir du module 3), la restaure à sa démonstration : on peut reprendre la formation à n'importe quel module, dans
 un état reproductible. Quatre exceptions, que la consigne rappelle : le raisonnement reste éteint
