@@ -177,3 +177,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:49 · L0 · dev · fini : banc tools/bench/v2l0_routing_bench.py, 20 prompts étiquetés, 21 tests ; échelon règle mesuré ici 18/20 (poste de dev) ; défaut proposé tier=rule, cascade=false · 9bc407fd
 - 2026-12-20 23:49 · L0 · décision · INCIDENT : la première version du banc a utilisé OPENROUTER_API_KEY présente dans l'environnement du poste, 40 appels réels à openai/gpt-5-nano (≈ 0,0002 $, journalisés dans v2l0-depenses.jsonl) ; porte --spend ajoutée ; consigne « aucune clé de l'environnement » envoyée aux agents en cours et ajoutée aux règles ; fichier de résultat api-20261220T224652480250.json laissé à Anaël (suppression refusée par l'auto-mode) · 9bc407fd
 - 2026-12-20 23:49 · L0 · second-avis · lancé (Haiku) · 9bc407fd
+- 2026-12-20 23:50 · M0 · second-avis · 4 medium (garde AD-15 annoncée à tort, trust_env, uv run sans --no-sync, options de la décision réétiquetées), 3 low · 5607e086
+- 2026-12-20 23:50 · M0 · review · lancé (Opus) · 5607e086
