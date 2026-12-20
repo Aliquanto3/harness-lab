@@ -289,3 +289,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:48 · J4 · dev · reprise : fiche corrigée puis code · 8a1080ec
 - 2026-12-21 00:51 · K5 · CI · verte · 12b93076
 - 2026-12-21 00:51 · K5 · fusion · PR #290 MERGED 77db09f5 · 77db09f5
+- 2026-12-21 00:54 · Q7 · second-avis · 4 medium (Comparer montre la réponse rejetée, assertions de disponibilité tautologiques, grammaire du juge G5 non réutilisée, libellés anglais en fr et de), 5 low · 8ef8c243
+- 2026-12-21 00:54 · Q7 · review · lancé (Opus) · 8ef8c243
