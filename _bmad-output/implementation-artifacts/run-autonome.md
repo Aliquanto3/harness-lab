@@ -783,3 +783,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 16:28 · H1 · décision · Anaël valide toutes les recommandations (5 a à 9 a) · -
 - 2026-12-20 16:28 · E1 · dev · étape 2 lancée (Opus) · 14e464b2
 - 2026-12-20 16:28 · H1 · dev · étape 2 lancée (Opus), en parallèle d'E1 · 9e06a630
+- 2026-12-20 17:07 · H1 · dev · fini : 5 commits, 61 tests, E2E parcours_guide 63/63 + module 1 126/126 ; ligne compacte au lieu d'une liste dépliée (place de la conversation à 1280×720) · a7b58542
+- 2026-12-20 17:07 · H1 · second-avis · lancé (Haiku) · a7b58542
