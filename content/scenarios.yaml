@@ -32,6 +32,8 @@
 # mémoire globale de démonstration au lancement ; `expects_overflow` : le premier appel
 # déborde volontairement la fenêtre (AD-9, aucun scénario fourni aujourd'hui) ;
 # `prompts` : prompts suggérés au-dessus du champ de saisie.
+# `stage_pane` (module) : le second volet en scène en mode projection (C3), à côté de la Vue
+# humain : `ctx` (défaut), `orch` ou `schema`.
 # `transverse` : scénarios hors modules, listés après eux : l'hébergement (FR-38), puis les
 # scénarios métier (FR-40). Un nouveau métier s'ajoute ici, sans modifier le code.
 
@@ -51,6 +53,7 @@ program:
   - title_text: Skills et hooks
     duration_min: 60
     scenarios: [skills, caveman, hooks]
+    stage_pane: orch
   - title_text: Sous-agent
     duration_min: 45
     scenarios: [subagent]

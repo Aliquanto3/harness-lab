@@ -242,6 +242,11 @@ main:
   # Lot C (C1, 2026-12-20): name of the Vue humain « ⋯ » button.
   c1_ui:
     more_actions: "More actions"
+  c3_ui:
+    four_panes: "4 panes"
+    four_panes_title: "Pressed: the four panes side by side; released: two panes on stage, the others in the strip"
+    strip_label: "Panes off stage"
+    bring: "Put the {pane} pane on stage"
   d2_undo:
     clear_conversation: "Conversation cleared."
     reset: "Harness reset."

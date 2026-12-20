@@ -253,6 +253,12 @@ main:
   # Lot C (C1, 2026-12-20) : nom du bouton « ⋯ » de la Vue humain.
   c1_ui:
     more_actions: "Autres actions"
+  # Lot C (C3) : le mode projection du Harnais, deux volets en scène, les autres en bandeau.
+  c3_ui:
+    four_panes: "4 volets"
+    four_panes_title: "Enfoncé : les quatre volets côte à côte ; relâché : deux volets en scène, les autres dans le bandeau"
+    strip_label: "Volets hors scène"
+    bring: "Mettre le volet {pane} en scène"
   d2_undo:
     clear_conversation: "Conversation vidée."
     reset: "Harnais réinitialisé."

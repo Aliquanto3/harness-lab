@@ -3648,10 +3648,23 @@ def _pick_theme(page: Page, theme: str) -> None:
     _close_display(page)
 
 
-def _toggle_projection(page: Page) -> None:
+def _toggle_projection(page: Page, stage: bool = False) -> None:
     _open_display(page)
     page.locator("#projection-toggle").click()
     _close_display(page)
+    _set_projection_stage(page, stage)
+
+
+def _set_projection_stage(page: Page, stage: bool) -> None:
+    """Lot C (C3): on the Harnais in projection, two panes on stage (`stage`) or « 4 volets »,
+    the four panes side by side the older checks of the projection were written for. Nothing
+    on another page, nor outside projection (the button is then hidden)."""
+    four = page.locator("#four-panes")
+    if not four.count() or not four.is_visible():
+        return
+    if (four.get_attribute("aria-pressed") == "true") == stage:
+        four.click()
+        time.sleep(0.2)
 
 
 def _theme_attr(r: Run) -> str | None:
@@ -4631,7 +4644,9 @@ def s_linked_view(r: Run) -> None:
                 " return s.scrollWidth - s.clientWidth; }"
             )
             if scroll > 1:
-                problems.append(f"la page défile de {scroll} px en largeur")
+                problems.append(
+                    f"la page défile de {scroll} px en largeur ({page.evaluate(_WIDEST_JS)})"
+                )
             if outside := _window_panel_outside(page):
                 problems.append(outside)
             chip_cut, figures = page.evaluate(
@@ -22232,7 +22247,7 @@ def s_barre_du_bas(r: Run) -> None:
         r.launch(longest[0])
         for projection in (False, True):
             if projection:
-                _toggle_projection(page)
+                _toggle_projection(page, stage=True)  # C3: the stage, the projection's default
             mode = "projection" if projection else "normal"
             for width, height, lines in (
                 (1440, 900, 1),
@@ -22267,6 +22282,334 @@ def s_barre_du_bas(r: Run) -> None:
     _arch_zone_labels(r)
     page.set_viewport_size({"width": 1280, "height": 720})
     _switch_language(r, "fr")
+
+
+# ---------- lot C (C3): projection mode on the six pages, two panes on stage ----------
+
+# Lot C (C3): what pushes the page wider than the window, the deepest elements first.
+_WIDEST_JS = """() => { const w = document.documentElement.clientWidth;
+    return [...document.querySelectorAll("body *")].filter((n) => n.getClientRects().length
+        && n.getBoundingClientRect().right > w + 1 && !n.querySelector("*:not(svg *)"))
+        .slice(0, 6).map((n) => `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}`
+            + `.${[...n.classList].join(".")} → ${Math.round(n.getBoundingClientRect().right)}`)
+        .join(" ; "); }"""
+_PROJECTION_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic")
+_H_SCROLL_JS = (
+    "() => { const s = document.scrollingElement; return s.scrollWidth - s.clientWidth; }"
+)
+_STAGE_JS = """() => {
+    const box = (q) => { const n = document.querySelector(q);
+        if (!n || !n.getClientRects().length) return null;
+        const b = n.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top),
+            Math.round(b.width), Math.round(b.height)]; };
+    const panes = {};
+    for (const id of ["bricks", "human", "ctx", "orch", "schema"]) {
+        panes[id] = box(`.pane[data-pane="${id}"]`);
+    }
+    return {
+        stage: document.body.classList.contains("stage-mode"),
+        panes,
+        strip: [...document.querySelectorAll("#stage-strip .stage-strip-item")]
+            .filter((b) => b.getClientRects().length).map((b) => b.dataset.pane),
+        stripTitles: [...document.querySelectorAll("#stage-strip .stage-strip-item")]
+            .map((b) => b.title),
+        four: document.getElementById("four-panes").getAttribute("aria-pressed"),
+        fourText: document.getElementById("four-panes").textContent.trim(),
+        chat: box("#chat"),
+    };
+}"""
+# The last prompt and its answer inside the conversation's visible box, whole.
+_CHAT_SHOWS_JS = """() => {
+    const chat = document.getElementById("chat").getBoundingClientRect();
+    const last = (q) => [...document.querySelectorAll(`#chat ${q}`)].at(-1);
+    const inside = (n) => { if (!n) return false; const b = n.getBoundingClientRect();
+        return b.height > 0 && b.top >= chat.top - 1 && b.bottom <= chat.bottom + 1; };
+    const user = last(".bubble-user"), answer = last(".bubble-model");
+    return { user: inside(user), answer: inside(answer), chat: Math.round(chat.height),
+        need: Math.round((user?.getBoundingClientRect().height ?? 0)
+            + (answer?.getBoundingClientRect().height ?? 0)) };
+}"""
+
+
+def _projection_on(page: Page) -> bool:
+    return page.evaluate("() => document.documentElement.classList.contains('projection')")
+
+
+def _tab_to(page: Page, selector: str, limit: int = 80) -> bool:
+    """Tab from the top of the page until `selector` holds the focus (keyboard reachability)."""
+    # From the skip link, the page's first control: a blur leaves the sequential focus
+    # navigation's starting point on the last element clicked.
+    page.evaluate("() => document.querySelector('.skip-link')?.focus()")
+    for _ in range(limit):
+        page.keyboard.press("Tab")
+        if page.evaluate("(q) => document.activeElement?.matches(q) ?? false", selector):
+            return True
+    return False
+
+
+def s_projection_pages(r: Run) -> None:
+    """Lot C (C3, K-03, H-06, I-18, decision 13 b). At 1280 x 720, in fr and de: « Mode
+    projection » in « Affichage ▾ » on the six pages, the same toggle, remembered from one page
+    to the next, the page in projection (texts at 18 px) without horizontal scroll. On the
+    Harnais in projection: the Vue humain and Contexte LLM on stage, Orchestration and the
+    schema in the strip, the bricks column shown; a click in the strip replaces the second pane;
+    the choice survives a reload and « Réinitialiser »; « Skills et hooks » puts Orchestration
+    on stage, another module goes back to its default; « 4 volets » goes back to the four panes
+    and is remembered; the conversation shows the prompt and a short answer whole; the strip and
+    « 4 volets » reached by Tab, their focus visible. Always ends in French, out of projection."""
+    page = r.page
+    try:
+        for lang in ("fr", "de"):
+            _projection_pages(r, lang)
+        _projection_stage(r)
+    finally:
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _switch_language(r, "fr")
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _projection_pages(r: Run, lang: str) -> None:
+    page = r.page
+    _switch_language(r, lang)
+    page.set_viewport_size({"width": 1280, "height": 720})
+    name = {"fr": "Mode projection", "de": "Projektionsmodus"}[lang]
+    if _projection_on(page):
+        _toggle_projection(page)
+    for index, path in enumerate(_PROJECTION_PAGES):
+        page.goto(f"{r.stack.app_url}{path}")
+        toggle = page.locator("#projection-toggle")
+        expect(toggle).to_have_text(name, timeout=15000)
+        time.sleep(0.5)
+        # Switched once on the first page, every next page opens in projection.
+        r.check(
+            _projection_on(page) == (index > 0),
+            f"{lang}, {path} : mode projection "
+            + ("repris de la page précédente" if index else "éteint au départ"),
+        )
+        if not _projection_on(page):
+            _toggle_projection(page, stage=True)
+            time.sleep(0.4)
+        size = r.css(page.locator("body"), "font-size")
+        scroll = page.evaluate(_H_SCROLL_JS)
+        r.check(
+            _projection_on(page)
+            and toggle.get_attribute("aria-pressed") == "true"
+            and size == "18px"
+            and scroll <= 1,
+            f"{lang}, {path} à 1280 x 720 : « {name} » pressé, textes à 18 px, aucun défilement "
+            "horizontal",
+            f"pressé {toggle.get_attribute('aria-pressed')} ; texte {size} ; défile de {scroll} px"
+            + (f" ({page.evaluate(_WIDEST_JS)})" if scroll > 1 else ""),
+        )
+        r.shot(f"c3-projection-{lang}{path.replace('/', '-') if path != '/' else '-harnais'}")
+    # Off from another page: the Harnais follows.
+    _toggle_projection(page)
+    page.goto(f"{r.stack.app_url}/")
+    r.wait_idle()
+    r.check(
+        not _projection_on(page), f"{lang} : projection éteinte sur Modèles, éteinte au Harnais"
+    )
+
+
+def _projection_stage(r: Run) -> None:
+    page = r.page
+    _switch_language(r, "fr")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _toggle_projection(page, stage=True)
+    r.launch("bare_llm")
+    r.send("Quelle heure est-il ?")
+    time.sleep(0.5)
+    s = page.evaluate(_STAGE_JS)
+    p = s["panes"]
+    r.check(
+        s["stage"]
+        and p["human"]
+        and p["ctx"]
+        and not p["orch"]
+        and not p["schema"]
+        and p["human"][0] < p["ctx"][0]
+        and abs(p["human"][1] - p["ctx"][1]) <= 1
+        and s["strip"] == ["orch", "schema"]
+        and s["stripTitles"]
+        == [
+            "Mettre le volet Orchestration en scène",
+            "Mettre le volet Schéma d'architecture en scène",
+        ]
+        and p["bricks"]
+        and p["bricks"][2] >= 240
+        and s["four"] == "false"
+        and s["fourText"] == "▦ 4 volets",
+        "projection, 1280 x 720 : Vue humain et Contexte LLM en scène côte à côte, Orchestration "
+        "et Schéma dans le bandeau, colonne des briques affichée, « 4 volets » relâché",
+        str(s),
+    )
+    shows = page.evaluate(_CHAT_SHOWS_JS)
+    r.check(
+        shows["user"] and shows["answer"],
+        "projection, 1280 x 720 : la conversation montre le prompt et la réponse entiers",
+        str(shows),
+    )
+    scroll = page.evaluate(_H_SCROLL_JS)
+    r.check(scroll <= 1, "projection en scène : aucun défilement horizontal", f"{scroll} px")
+    r.shot("c3-scene-defaut")
+    # A click in the strip replaces the second pane.
+    page.locator('#stage-strip .stage-strip-item[data-pane="orch"]').click()
+    time.sleep(0.4)
+    s = page.evaluate(_STAGE_JS)
+    r.check(
+        s["panes"]["orch"]
+        and not s["panes"]["ctx"]
+        and s["panes"]["human"]
+        and s["strip"] == ["ctx", "schema"],
+        "clic sur Orchestration dans le bandeau : il remplace Contexte LLM en scène, Contexte LLM "
+        "rejoint le bandeau",
+        str(s),
+    )
+    # Remembered: a reload, then « Réinitialiser ».
+    r.reload_app()
+    r.wait_idle()
+    time.sleep(0.4)
+    after_reload = page.evaluate(_STAGE_JS)
+    page.click("#reset-button")
+    time.sleep(0.8)
+    after_reset = page.evaluate(_STAGE_JS)
+    r.check(
+        after_reload["strip"] == ["ctx", "schema"]
+        and after_reset["strip"] == ["ctx", "schema"]
+        and after_reset["stage"]
+        and _projection_on(page),
+        "volets en scène gardés après rechargement puis après « Réinitialiser »",
+        f"{after_reload['strip']} puis {after_reset['strip']}",
+    )
+    # The module's own default: « Skills et hooks » puts Orchestration on stage; back to the
+    # first module, its default (Contexte LLM): the choice made there was dropped. (A choice
+    # made with no scenario, after « Réinitialiser », would belong to the next module.)
+    r.launch("bare_llm")
+    time.sleep(0.3)
+    page.locator('#stage-strip .stage-strip-item[data-pane="schema"]').click()
+    time.sleep(0.3)
+    r.launch("hooks")
+    time.sleep(0.4)
+    hooks = page.evaluate(_STAGE_JS)
+    r.launch("bare_llm")
+    time.sleep(0.4)
+    bare = page.evaluate(_STAGE_JS)
+    r.check(
+        hooks["strip"] == ["ctx", "schema"] and bare["strip"] == ["orch", "schema"],
+        "module « Skills et hooks » : Vue humain et Orchestration en scène ; retour au module 1 : "
+        "Vue humain et Contexte LLM",
+        f"hooks : bandeau {hooks['strip']} ; bare_llm : bandeau {bare['strip']}",
+    )
+    # A transverse scenario (no module) keeps the choice; only another module drops it.
+    page.locator('#stage-strip .stage-strip-item[data-pane="schema"]').click()
+    time.sleep(0.3)
+    r.launch("data_flows")
+    time.sleep(0.4)
+    transverse = page.evaluate(_STAGE_JS)["strip"]
+    r.launch("bare_llm")
+    time.sleep(0.4)
+    back = page.evaluate(_STAGE_JS)["strip"]
+    r.launch("hooks")
+    time.sleep(0.3)
+    r.launch("bare_llm")
+    time.sleep(0.4)
+    reset = page.evaluate(_STAGE_JS)["strip"]
+    r.check(
+        transverse == ["ctx", "orch"] and back == ["ctx", "orch"] and reset == ["orch", "schema"],
+        "choix « Schéma » gardé par un scénario transverse puis au retour au module 1, remis au "
+        "défaut après un autre module",
+        f"transverse {transverse} ; module 1 {back} ; après hooks {reset}",
+    )
+    # A pane hidden by « — » in « 4 volets », put on stage: shown, without its chip « + Nom ».
+    page.locator("#four-panes").click()
+    time.sleep(0.3)
+    page.locator('.pane[data-pane="ctx"] .pane-hide').click()
+    time.sleep(0.3)
+    hidden_four = page.evaluate(_STAGE_JS)["panes"]["ctx"]
+    page.locator("#four-panes").click()
+    time.sleep(0.4)
+    staged = page.evaluate(_STAGE_JS)["panes"]["ctx"]
+    chips = page.locator("#pane-chips .pane-chip").all_inner_texts()
+    r.check(
+        hidden_four is None and staged is not None and not any("Contexte LLM" in c for c in chips),
+        "volet Contexte LLM masqué par « — » puis mis en scène : affiché, sans puce « + »",
+        f"masqué {hidden_four} ; en scène {staged} ; puces {chips}",
+    )
+    # Keyboard: « 4 volets » and the strip reached by Tab, their focus visible.
+    reached = {}
+    for selector in ("#four-panes", "#stage-strip .stage-strip-item"):
+        ok = _tab_to(page, selector)
+        ring = page.evaluate(
+            "() => { const s = getComputedStyle(document.activeElement);"
+            " return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; }"
+        )
+        reached[selector] = (ok, ring)
+    r.check(
+        all(ok and ring for ok, ring in reached.values()),
+        "clavier : « 4 volets » et le bandeau atteints par Tab, focus visible",
+        str(reached),
+    )
+    page.keyboard.press("Enter")  # the strip's first button, by keyboard
+    time.sleep(0.3)
+    keyed = page.evaluate(_STAGE_JS)
+    r.check(
+        keyed["strip"] == ["ctx", "schema"],
+        "Entrée sur Orchestration dans le bandeau : mis en scène",
+        str(keyed["strip"]),
+    )
+    # « 4 volets »: the four panes, remembered; pressed again, the stage.
+    page.locator("#four-panes").click()
+    time.sleep(0.4)
+    r.reload_app()
+    r.wait_idle()
+    time.sleep(0.4)
+    four = page.evaluate(_STAGE_JS)
+    r.check(
+        not four["stage"]
+        and four["four"] == "true"
+        and not four["strip"]
+        and all(four["panes"][i] for i in ("human", "ctx", "orch", "schema", "bricks")),
+        "« 4 volets » : les quatre volets et les briques affichés, bandeau vide, gardé au "
+        "rechargement",
+        str(four),
+    )
+    r.shot("c3-quatre-volets")
+    page.locator("#four-panes").click()
+    time.sleep(0.4)
+    r.check(page.evaluate(_STAGE_JS)["stage"], "« 4 volets » relâché : retour à la scène")
+    # German: the stage's texts and no horizontal scroll.
+    _switch_language(r, "de")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    time.sleep(0.5)
+    de = page.evaluate(_STAGE_JS)
+    scroll = page.evaluate(_H_SCROLL_JS)
+    r.check(
+        de["stage"]
+        and de["fourText"] == "▦ 4 Bereiche"
+        and de["stripTitles"][0].startswith("Bereich ")
+        and scroll <= 1,
+        "de, 1280 x 720 en scène : « 4 Bereiche », bandeau en allemand, aucun défilement "
+        "horizontal",
+        f"{de['fourText']} ; {de['stripTitles']} ; défile de {scroll} px",
+    )
+    r.shot("c3-scene-de")
+    # The German bar at 1152 px (it pushed the page 78 px sideways): no horizontal scroll, on
+    # stage as with « 4 volets ». The zoomed windows (840 to 911 px) are linked_view's, in fr.
+    for stage in (True, False):
+        _set_projection_stage(page, stage)
+        for width, height in ((1152, 648), (1280, 720)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.4)
+            scroll = page.evaluate(_H_SCROLL_JS)
+            r.check(
+                scroll <= 1,
+                f"de, {width} x {height} en projection "
+                f"{'en scène' if stage else '« 4 volets »'} : aucun défilement horizontal",
+                f"{scroll} px" + (f" ({page.evaluate(_WIDEST_JS)})" if scroll > 1 else ""),
+            )
+    _set_projection_stage(page, True)
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
@@ -22336,6 +22679,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
+    ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées
     ("effacement_annulable", s_effacement_annulable),  # lot D (D2): « Annuler » après un effacement

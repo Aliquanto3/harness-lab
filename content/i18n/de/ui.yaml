@@ -242,6 +242,11 @@ main:
   # Lot C (C1, 2026-12-20): Name der Schaltfläche „⋯“ der Vue humain.
   c1_ui:
     more_actions: "Weitere Aktionen"
+  c3_ui:
+    four_panes: "4 Bereiche"
+    four_panes_title: "Gedrückt: die vier Bereiche nebeneinander; gelöst: zwei Bereiche auf der Bühne, die anderen in der Leiste"
+    strip_label: "Bereiche außerhalb der Bühne"
+    bring: "Bereich {pane} auf die Bühne holen"
   d2_undo:
     clear_conversation: "Unterhaltung geleert."
     reset: "Harness zurückgesetzt."

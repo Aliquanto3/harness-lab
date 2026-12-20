@@ -7,7 +7,7 @@ launching it applies the launch configuration, then its own.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -63,6 +63,8 @@ class Module(BaseModel):
     title_text: str = Field(min_length=1)
     duration_min: int = Field(ge=30, le=60)
     scenarios: list[str] = Field(min_length=1)
+    # Lot C (C3): the pane beside the Vue humain on the projection's stage (`ctx` by default).
+    stage_pane: Literal["ctx", "orch", "schema"] = "ctx"
 
 
 class ScenariosContent(BaseModel):
@@ -93,6 +95,7 @@ class ScenariosContent(BaseModel):
                 {
                     "title_text": m.title_text,
                     "duration_min": m.duration_min,
+                    "stage_pane": m.stage_pane,
                     "scenarios": [entry(i) for i in m.scenarios],
                 }
                 for m in self.program

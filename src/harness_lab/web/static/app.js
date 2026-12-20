@@ -6,7 +6,14 @@
 // session's language; the formats of numbers, amounts and dates follow it.
 import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready as textsReady, section, t } from "./i18n.js";
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
-import { languageChanging, renderLanguagePicker as drawLanguagePicker, setDisplayMenu, useSessionState } from "./site-nav.js";
+import {
+  languageChanging,
+  onProjectionChange,
+  renderLanguagePicker as drawLanguagePicker,
+  setDisplayMenu,
+  useSessionState,
+} from "./site-nav.js";
+import { createStage } from "./stage.js";
 import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
@@ -16,8 +23,9 @@ import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reaso
 import { renderMarkdown } from "./markdown.js";
 // Lot 2 (2026-10-04): the shared diagram's primitives (blocks, halo, wires, layer).
 import { block as diagramBlock, light, marker, svgEl, wire, wireLayer } from "./diagram.js";
-// Lot 4 (2026-10-04, AD-28): the panes' mechanics and the projection mode, shared with /mcp.
-import { createPanes, initProjection } from "./panes.js";
+// Lot 4 (2026-10-04, AD-28): the panes' mechanics, shared with /mcp (the projection mode is
+// site-nav.js's since lot C, C3).
+import { createPanes } from "./panes.js";
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 // V1.5 story 3: « En faire un cas » on a finished turn.
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
@@ -970,7 +978,7 @@ const panes = createPanes({
     const awaiting = paneId === "human" && store.sessionState?.state === "awaiting_human";
     return {
       awaiting,
-      linked: Boolean(document.querySelector(`.pane[data-pane="${paneId}"] .is-selection-linked`)),
+      linked: paneLinked(paneId),
       ...(awaiting ? { title: t("main.panes.awaiting") } : {}),
     };
   },
@@ -979,6 +987,47 @@ const panes = createPanes({
 
 function showPane(paneId) {
   panes.show(paneId);
+}
+
+// Lot C (C3): the stage of the projection mode (stage.js), two panes side by side, the others
+// in a strip. A pane holding an element linked to the selection says so there, as on its chip.
+const paneLinked = (paneId) => Boolean(document.querySelector(`.pane[data-pane="${paneId}"] .is-selection-linked`));
+
+// The active scenario's module: its key (its place in the program, the same in every language)
+// and its pane on stage; null with no scenario, or a transverse one.
+function activeModule() {
+  const active = store.scenarios?.active;
+  const modules = store.scenarios?.program?.modules ?? [];
+  const index = active ? modules.findIndex((m) => m.scenarios.some((s) => s.id === active)) : -1;
+  return index < 0 ? null : { key: `m${index + 1}`, stage_pane: modules[index].stage_pane };
+}
+
+const stage = createStage({
+  layout: document.getElementById("layout"),
+  strip: document.getElementById("stage-strip"),
+  fourButton: document.getElementById("four-panes"),
+  labels: PANE_LABELS,
+  subtitles: section("main.pane_subtitles"),
+  module: activeModule,
+  linked: paneLinked,
+  onChange: () => render(),
+  // A pane on stage is shown: its « — » state cleared and saved, its chip and its box in
+  // « Volets ▾ » redrawn (C3).
+  unhide: (ids) => {
+    let changed = false;
+    for (const id of ids) changed = store.hiddenPanes.delete(id) || changed;
+    if (!changed) return;
+    savePaneLayout();
+    panes.render();
+    renderMenu();
+  },
+});
+
+// A pane the page shows by itself (a step opened, the comparison): shown if hidden and, in
+// projection, put on stage.
+function revealPane(paneId) {
+  if (store.hiddenPanes.has(paneId)) showPane(paneId);
+  stage.bring(paneId, { quiet: true });
 }
 
 function togglePane(paneId) {
@@ -1089,6 +1138,7 @@ function applyLinks() {
     node.setAttribute("aria-pressed", String(store.selection === node.dataset.selectId));
   }
   renderChips(); // a hidden pane holding a linked element says so on its chip
+  stage.renderStrip(); // and a pane off stage, on its button (C3)
 }
 
 function bindLinkedView() {
@@ -3418,7 +3468,7 @@ function consultedLine(turn, consulted) {
 // freezes the live view) and as `revealOutbound` brings it into view, then selected.
 function revealStep(turn, key, links) {
   const o = store.orch;
-  if (store.hiddenPanes.has("orch")) showPane("orch");
+  revealPane("orch");
   if (store.focusedPane !== null && store.focusedPane !== "orch") store.focusedPane = null;
   o.turnOpen.set(turn.id, true);
   if (o.live) {
@@ -4791,6 +4841,7 @@ function openCompare(left, right) {
   }
   store.compare = { left, right };
   if (store.hiddenPanes.delete("ctx")) savePaneLayout(); // the badge shows it in Contexte LLM
+  stage.bring("ctx", { quiet: true });
   if (store.focusedPane !== null && store.focusedPane !== "ctx") store.focusedPane = null;
   render();
   document.querySelector("#ctx .turn-compare-head select")?.focus();
@@ -6018,6 +6069,7 @@ function showSubContext(turnId, contextId) {
   store.ctxView = { turn: turnId, sub: contextId };
   store.compare = null;
   if (store.hiddenPanes.delete("ctx")) savePaneLayout();
+  stage.bring("ctx", { quiet: true });
   if (store.focusedPane !== null && store.focusedPane !== "ctx") store.focusedPane = null;
   render();
   document.querySelector("#ctx .ctx-view-switch [aria-selected='true']")?.focus();
@@ -6303,7 +6355,7 @@ function revealOutbound(componentId) {
   }
   if (!target) return;
   const { row, turn } = target;
-  if (store.hiddenPanes.has("orch")) showPane("orch");
+  revealPane("orch");
   if (store.focusedPane !== null && store.focusedPane !== "orch") {
     store.focusedPane = null;
     render();
@@ -6521,6 +6573,7 @@ function renderMenu() {
 
 function renderPaneVisibility() {
   panes.render();
+  stage.render(); // C3: after the panes' classes, the stage's own
 }
 
 // ---------- event log: every event the harness emits, folded at the bottom of Orchestration ----------
@@ -7677,10 +7730,11 @@ async function boot() {
   await textsReady;
   // Remembered pane layout first, so the page does not open on the defaults then jump.
   panes.load();
-  // Story 34: the projection mode (NFR-9), panes.js's; the schema's pieces move with it.
-  initProjection({
-    toggle: document.getElementById("projection-toggle"),
-    onChange: () => schemaWires.schedule(),
+  // Story 34: the projection mode (NFR-9), site-nav.js's since C3; the schema's pieces move
+  // with it, and the stage (C3) shows or leaves with it.
+  onProjectionChange(() => {
+    stage.render();
+    schemaWires.schedule();
   });
   bindLinkedView();
   loadShowReasoning();

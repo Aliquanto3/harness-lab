@@ -56,6 +56,15 @@
   };
 
   apply(read());
+  // Lot C (C3): the projection mode (site-nav.js's) set before the first render too, so a page
+  // opened in projection does not show its normal sizes first.
+  try {
+    if (localStorage.getItem("harness_lab.projection") === "1") {
+      document.documentElement.classList.add("projection");
+    }
+  } catch {
+    // No storage: site-nav.js leaves the default size.
+  }
 
   document.addEventListener("DOMContentLoaded", () => {
     show(read());

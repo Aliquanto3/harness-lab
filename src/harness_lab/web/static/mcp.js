@@ -15,7 +15,8 @@
 import { has, numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
 import { createStepper, explain, light, marker, reveal, svgEl, wire, wireLayer } from "./diagram.js";
-import { createPanes, initProjection } from "./panes.js";
+import { createPanes } from "./panes.js";
+import { onProjectionChange } from "./site-nav.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -2702,7 +2703,8 @@ function startSequence() {
 
 async function main() {
   await textsReady; // the page's texts and formats in the session's language
-  initProjection({ toggle: $("projection-toggle"), onChange: () => layer?.schedule() });
+  // Lot C (C3): the projection mode is site-nav.js's (the six pages); the wires follow it.
+  onProjectionChange(() => layer?.schedule());
   startPanes();
   startSequence();
   let view = "after";

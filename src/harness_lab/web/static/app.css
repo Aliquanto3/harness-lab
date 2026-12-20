@@ -248,9 +248,155 @@ body {
 }
 
 /* Lot C (C1): outside projection, the schema band follows the screen's height (160 to 250 px)
-   instead of taking 250 px of a 720 px screen; projection keeps its token (C3's). */
+   instead of taking 250 px of a 720 px screen. C3: in projection (« 4 volets »), the same from
+   its token: 160 to 320 px, 36 % of the height (259 px at 720 px, 320 px from 889 px). */
 :root:not(.projection) .layout {
   --pane-schema-height: clamp(160px, 24vh, 250px);
+}
+
+:root.projection .layout {
+  --pane-schema-height: clamp(160px, 36vh, var(--spacing-architecture-band-height));
+}
+
+/* ---------- Lot C (C3, H-06, I-18): the projection's banner and its stage ----------
+   The banner at the head of the page: the scenario's « À faire » line (A1) and « 4 volets ».
+   The stage (stage.js, `body.stage-mode`): two panes side by side in the right column, the
+   others in a strip of buttons under them; the bricks column stays. */
+
+.projection-banner {
+  display: none;
+}
+
+:root.projection .projection-banner {
+  display: flex;
+  align-items: stretch;
+  gap: var(--spacing-2);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+:root.projection .projection-banner > .scenario-todo-banner:not([hidden]) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.four-panes {
+  margin-left: auto;
+  flex: 0 0 auto;
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.four-panes[aria-pressed="true"] {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
+}
+
+.four-panes:focus-visible,
+.stage-strip-item:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+body.stage-mode .right {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+body.stage-mode .top-row {
+  display: contents;
+}
+
+body.stage-mode .right .pane.is-offstage {
+  display: none;
+}
+
+body.stage-mode .right .pane[data-stage-slot] {
+  display: flex;
+  grid-row: 1;
+  min-height: 0;
+}
+
+body.stage-mode .right .pane[data-stage-slot="1"] {
+  grid-column: 1;
+}
+
+body.stage-mode .right .pane[data-stage-slot="2"] {
+  grid-column: 2;
+}
+
+/* The focus mode (⛶) on stage: the panes in a column, as outside it. */
+body.stage-mode.focus-mode .right {
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-strip[hidden] {
+  display: none;
+}
+
+.stage-strip {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  gap: var(--spacing-gutter);
+  min-width: 0;
+}
+
+.stage-strip-item {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--spacing-hit-target-min);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  text-align: left;
+  cursor: pointer;
+}
+
+.stage-strip-item:hover {
+  background: var(--color-primary-soft);
+}
+
+.stage-strip-item.is-linked {
+  border-color: var(--color-primary);
+}
+
+.stage-strip-title,
+.stage-strip-linked {
+  flex: 0 0 auto;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stage-strip-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink-soft);
+}
+
+.stage-strip-arrow {
+  flex: 0 0 auto;
 }
 
 .layout > .pane[data-pane="bricks"] {
@@ -451,9 +597,8 @@ body {
   gap: var(--spacing-3);
 }
 
-/* Lot C (C1): outside projection, 8 px, not 12, to leave the conversation its room (C3 rules
-   the projection). */
-:root:not(.projection) .pane-body-human {
+/* Lot C (C1): 8 px, not 12, to leave the conversation its room; C3: in projection too. */
+:is(:root, :root.projection) .pane-body-human {
   gap: var(--spacing-2);
 }
 

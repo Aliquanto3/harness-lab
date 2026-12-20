@@ -20,7 +20,7 @@
   <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the page's title. -->
   <a class="skip-link" href="#main-content" data-i18n="common.d3_ui.skip_link">Aller au contenu</a>
   <!-- Story 2 (2026-09-30): the bar shared by the five pages, the same HTML in each but for
-       `aria-current` and, on the main screen only, the projection mode (site-nav.js). -->
+       `aria-current`; lot C (C3): the projection mode in each too (site-nav.js). -->
   <nav class="site-nav" aria-label="Pages de HarnessLab" data-i18n-aria-label="common.links.pages" data-i18n-links>
     <svg class="site-nav-logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false"><rect class="site-nav-logo-tile" width="32" height="32" rx="8"/><path class="site-nav-logo-bars" d="M9 10h14M9 16h9M9 22h14"/><circle class="site-nav-logo-dot" cx="23" cy="16" r="2.5"/></svg>
     <a href="/" class="site-nav-brand">HarnessLab</a>
@@ -100,8 +100,12 @@
   </nav>
 
   <!-- Lot A (A1): in projection mode the scenario's « À faire » line is a banner at the head of
-       the page (the one of the Vue humain is then hidden); both are filled by app.js. -->
-  <p class="scenario-todo-banner" id="scenario-todo-banner" hidden></p>
+       the page (the one of the Vue humain is then hidden); both are filled by app.js. Lot C
+       (C3): the banner holds « 4 volets » too, back to the four panes from the stage (stage.js). -->
+  <div class="projection-banner" id="projection-banner">
+    <p class="scenario-todo-banner" id="scenario-todo-banner" hidden></p>
+    <button type="button" id="four-panes" class="four-panes" aria-pressed="false" title="Enfoncé : les quatre volets côte à côte ; relâché : deux volets en scène, les autres dans le bandeau" data-i18n-title="main.c3_ui.four_panes_title"><span class="four-panes-icon" aria-hidden="true">▦</span> <span data-i18n="main.c3_ui.four_panes">4 volets</span></button>
+  </div>
 
   <main class="layout" id="layout">
     <!-- Lot 1 of 2026-10-04 (D2): the page's full title, visually hidden (absolute: no height
@@ -286,6 +290,8 @@
           <p class="schema-outbound" id="schema-outbound"></p>
         </div>
       </section>
+      <!-- Lot C (C3): in projection, the panes off stage, one button each (stage.js). -->
+      <div class="stage-strip" id="stage-strip" role="group" aria-label="Volets hors scène" data-i18n-aria-label="main.c3_ui.strip_label" hidden></div>
     </div>
   </main>
 
