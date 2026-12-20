@@ -57,3 +57,19 @@ Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml
 
 - Cibles de 24 px des interrupteurs (57), raison des modèles grisés dans le menu (59), atténuation du survol (67), 511 px (45), `alertdialog` et `:focus-visible` d'agent-eval (49), `aria-label`/`scope` des pages RAG, Sécurité, MCP (50).
 - E2E en échec avant et après D3 (même résultat sur `origin/main`) : `linked_view` (barre en projection à 840-911 px), `harness_map` (style commun des deux boutons), `llm_screen` (légende « Les couleurs (bleu, orange) »).
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 0cbf2210, CI verte)
+
+Rebasée sur `origin/main` b11af3a4 (2.5.0), sans conflit.
+
+- Nit, medium (second avis 1) : rejeté. Un tiroir ouvert ne se ferme pas à l'ouverture d'un menu. Le contrat ne demande que l'inverse. Le tiroir est une surface d'édition : le fermer perdrait le texte ou afficherait l'alerte « non enregistré ». Le clavier reste piégé dedans (`trapTab`), et consulter le glossaire pendant une édition reste utile.
+- Nit, low (second avis 2) : corrigé pour le popover « candidats » de /llm. Une fois épinglé par un clic, il s'annonce (`announceFloating("candidates")`) et se désépingle quand un autre panneau s'ouvre. Au survol, il reste une infobulle. « Évaluer l'agent » : rejeté, c'est un volet inséré dans la rangée et non un panneau flottant.
+- Important, medium (second avis 3) : corrigé. Dans `rag.js`, Échap sur la séquence dépliée respecte maintenant un `dialog[open]`. Avant, l'aide-mémoire ouvert sur /rag ne se fermait plus à Échap.
+- Pre-existing, low (second avis 4) : pas corrigé dans la story. La pastille « + Volet » est détruite par `renderChips` quand on l'active, et le focus tombe sur `body`. Ce comportement existait avant D3. Après coup, la barre d'outils se resynchronise sur le premier bouton.
+- Nit, low (second avis 5) : corrigé. Dans `trapTab`, le conteneur lui-même (`tabindex="-1"`) compte comme le début : Maj+Tab depuis le glossaire ne sort plus.
+- Nit, low (second avis 6) : rejeté. L'E2E `clavier_lecteur` (réel, au clavier) couvre les comportements. Le test statique ne fait que garder le contrat.
+- Nit, low (relecture) : `displayMenuOpen =()` reformaté.
+- Pre-existing : l'E2E `rag_lab_views` échoue à l'identique sur `origin/main` b11af3a4 (TimeoutError `Locator.click`, après `rag rag_rerank`). `llm_screen` échoue sur la légende des couleurs, comme avant D3. Rien ne vient de D3.
+- Complexité : 0 constat. `toolbar.js` relit ses boutons à chaque touche et à chaque mutation de la barre, regroupées par micro-tâche. La barre compte une dizaine de nœuds, et aucune structure ne grossit.

@@ -2472,6 +2472,7 @@ async function main() {
       return;
     }
     if (!$("rag-seq").classList.contains("is-expanded")) return;
+    if (document.querySelector("dialog[open]")) return; // D3: an open dialog (the shortcuts' memo) closes first
     event.preventDefault();
     setSeqExpanded(false);
   });

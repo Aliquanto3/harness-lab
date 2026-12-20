@@ -43,7 +43,9 @@ export function trapTab(event, container) {
   const last = nodes[nodes.length - 1];
   const active = document.activeElement;
   const inside = container.contains(active);
-  if (event.shiftKey && (!inside || active === first)) {
+  // The container itself (`tabindex="-1"`, focused on opening) counts as the start: Maj+Tab from it
+  // would otherwise leave for the page behind.
+  if (event.shiftKey && (!inside || active === first || active === container)) {
     event.preventDefault();
     last.focus();
     return true;

@@ -117,7 +117,7 @@ function addShortcutsCommand() {
   if (!$("display-menu-alert")) panel.append(row);
 }
 
-export const displayMenuOpen =() => $("display-menu-panel")?.hidden === false;
+export const displayMenuOpen = () => $("display-menu-panel")?.hidden === false;
 
 function sayRefusal(text) {
   const alert = $("display-menu-alert");

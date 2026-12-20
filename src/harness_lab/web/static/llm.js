@@ -10,6 +10,7 @@
 import { createStepper, explain, light, svgEl } from "./diagram.js";
 import { locale, numberFormat, rangeText, ready as textsReady, section, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
+import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 
 const $ = (id) => document.getElementById(id);
@@ -2228,8 +2229,10 @@ function bindCandidates(chip, p) {
   chip.addEventListener("blur", () => store.pinned !== chip && hideCandidates());
   const toggle = () => {
     store.pinned = store.pinned === chip ? null : chip;
-    if (store.pinned) show();
-    else hideCandidates();
+    if (store.pinned) {
+      show();
+      announceFloating("candidates"); // D3: a pinned popover is one floating panel among the others
+    } else hideCandidates();
     // Story 5 (2026-09-30): the token clicked is the one the OUTPUT redraws.
     chooseDistributionToken(p.index);
   };
@@ -2278,6 +2281,13 @@ function showCandidates(chip, p) {
   box.style.left = `${Math.max(left, 16)}px`;
   box.style.top = `${rect.bottom + window.scrollY + 6}px`;
 }
+
+// D3 (K-08): a pinned popover lets go when another floating panel opens (« Affichage ▾ », glossary…).
+closeWhenOtherOpens("candidates", () => {
+  if (!store.pinned) return;
+  store.pinned = null;
+  hideCandidates();
+});
 
 function hideCandidates() {
   $("candidates-popover").hidden = true;
