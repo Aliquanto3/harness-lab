@@ -181,3 +181,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:50 · M0 · review · lancé (Opus) · 5607e086
 - 2026-12-20 23:52 · L0 · second-avis · garde-fous de dépense confirmés (aucun appel sans --spend, clé jamais écrite) ; 1 high (commandes locales impossibles à rejouer), 4 medium, 6 low · 9bc407fd
 - 2026-12-20 23:52 · L0 · review · lancé (Opus) · 9bc407fd
+- 2026-12-20 23:54 · M0 · review · passe 1 (Opus) : 4 medium corrigés (client gardé de la fabrique, trust_env, --no-sync, options du SPEC) ; pas de passe 2 (texte validé par Anaël) ; PR #280 · db98c17c
