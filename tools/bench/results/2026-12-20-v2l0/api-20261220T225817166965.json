@@ -1,0 +1,19 @@
+{
+ "tier": "api",
+ "status": "non mesuré",
+ "reason": "non mesuré : pas de clé",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "python": "3.13.15",
+ "target_pc": false,
+ "note": "poste de dev, à remesurer sur le PC cible",
+ "at": "2026-12-20T22:58:17+00:00",
+ "repo_commit": "9bc407fd71560feb8c60f5f999b7a073d4c8708e",
+ "bench_sha256": "418aef1d02f21571b258137764c7c3cc129792c69f6775ad30a1e32bd57df5b2",
+ "prompts_sha256": "762afb3715e6a916aa40d29d9928f12f0a5e458d8b0378d04cddf1022309dcf5",
+ "package_versions": {
+  "httpx": "0.28.1",
+  "pyyaml": "6.0.3",
+  "psutil": "7.2.2",
+  "llama-cpp-python": "0.3.35"
+ }
+}

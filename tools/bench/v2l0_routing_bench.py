@@ -6,11 +6,18 @@ Measures each decision tier on twenty labelled French prompts
 judge. Commands (PowerShell, from the repository root, one line each):
 
     uv run python tools/bench/v2l0_routing_bench.py rule
-    uv run python tools/bench/v2l0_routing_bench.py local deberta_xsmall --download
+    uv run <W> python tools/bench/v2l0_routing_bench.py local deberta_xsmall --download
     uv run python tools/bench/v2l0_routing_bench.py local slm_judge
+
+The local tiers measure next to the default SLM (RAM criterion): its GGUF is `--slm`, or the
+only generative GGUF of HarnessLab's models folder. `--download` fetches the classifier once
+(Hugging Face hosts only, under the guard); the measuring child runs offline, without proxy
+and without any `*_API_KEY` variable.
     uv run python tools/bench/v2l0_routing_bench.py cloud api --spend
     uv run python tools/bench/v2l0_routing_bench.py cloud judge_cloud --spend
     uv run python tools/bench/v2l0_routing_bench.py report
+
+where <W> is `--with onnxruntime --with tokenizers --with huggingface-hub` (`replay_command`).
 
 Rules of the bench: every command writes its own timestamped file in the result folder (a
 previous survey is never overwritten); an erroring decision leaves the agreement denominator
@@ -23,6 +30,7 @@ spending ceiling is cumulative across invocations (JSONL ledger, read at each st
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -43,17 +51,53 @@ DEFAULT_RESULT_DIR = RESULTS_DIR / "2026-12-20-v2l0"
 LABELS = ("leger", "fort")
 CEILING_USD = 2.0  # decision 20 of 2026-12-20, cumulative
 LATENCY_MEDIAN_MAX_MS = 1000  # decision-model-candidates.md: routing inside the turn
+LATENCY_MAX_MS = 3000  # same document, criterion 3: maximum of one decision
+RAM_BUDGET_MB = 4096  # same document, criterion 2 (NFR-2): peak RSS, default SLM loaded
+DEFAULT_THRESHOLD = 0.5  # proposed [routing] threshold, not calibrated by this bench
 AGREEMENT_RETAINED = 0.8
 FREE_RAM_MIN_MB = 4096
 KEY_ENV = "OPENROUTER_API_KEY"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
+# `license`: True when compatible with a hand-over to clients (criterion 6), None while it is
+# still to be read (caps the verdict at "à surveiller"). `pinned`: the measure must record the
+# model commit (criterion 5).
 TIERS = {
-    "rule": {"label": "règle écrite (sans modèle)", "judge": False, "cloud": False},
-    "deberta_xsmall": {"label": "classifieur local deberta_xsmall", "judge": False, "cloud": False},
-    "api": {"label": "API de décision cloud (OpenRouter)", "judge": False, "cloud": True},
-    "slm_judge": {"label": "juge local (SLM actif)", "judge": True, "cloud": False},
-    "judge_cloud": {"label": "juge cloud (Claude Haiku 5.5)", "judge": True, "cloud": True},
+    "rule": {
+        "label": "règle écrite (sans modèle)",
+        "judge": False,
+        "cloud": False,
+        "license": True,
+        "pinned": False,
+    },
+    "deberta_xsmall": {
+        "label": "classifieur local deberta_xsmall",
+        "judge": False,
+        "cloud": False,
+        "license": True,  # MIT (decision-model-candidates.md)
+        "pinned": True,
+    },
+    "api": {
+        "label": "API de décision cloud (OpenRouter)",
+        "judge": False,
+        "cloud": True,
+        "license": None,  # provider terms, to read
+        "pinned": False,
+    },
+    "slm_judge": {
+        "label": "juge local (SLM actif)",
+        "judge": True,
+        "cloud": False,
+        "license": True,  # the V1 default SLM's, already retained
+        "pinned": False,
+    },
+    "judge_cloud": {
+        "label": "juge cloud (Claude Haiku 5.5)",
+        "judge": True,
+        "cloud": True,
+        "license": None,
+        "pinned": False,
+    },
 }
 # Model ids and prices are NOT verified (no network tonight): "à vérifier" in the report.
 CLOUD_DEFAULTS = {
@@ -73,6 +117,9 @@ CRITERIA = {
 }
 
 # -- written rule ----------------------------------------------------------------------------
+# Written by the agent while reading these very 20 prompts: its agreement on them is optimistic
+# (no held-out set), to confirm on new prompts before trusting it as a default.
+RULE_TUNED_ON_SET = True
 RULE_LENGTH_CHARS = 170
 RULE_KEYWORDS = (
     "compare", "analyse", "audit", "plan ", "étapes", "stratégie", "synthèse", "rédige",
@@ -160,35 +207,39 @@ def verdict(tier: str, result: dict, base: float = 0.5) -> dict:
     s = summarize(result.get("rows") or [])
     if s["scored"] == 0:
         return {"verdict": "non mesuré", "reason": "aucune décision sans erreur", "summary": s}
-    agreement, median = s["agreement"], s["latency_median_ms"]
+    agreement, median, top = s["agreement"], s["latency_median_ms"], s["latency_max_ms"]
     suffix = "" if result.get("target_pc") else " (poste de dev, à remesurer)"
+    caveat = ""
+    if tier == "rule" and RULE_TUNED_ON_SET:
+        caveat = " ; règle écrite sur ces mêmes 20 prompts : accord optimiste, à confirmer"
+
+    def out(label: str, reason: str) -> dict:
+        return {"verdict": label + suffix, "reason": reason + caveat, "summary": s}
+
+    # Blocking criteria of decision-model-candidates.md for the local tiers: RAM, offline.
+    peak = result.get("rss_peak_mb")
+    if not info["cloud"] and isinstance(peak, int | float) and peak > RAM_BUDGET_MB:
+        return out("écarté", f"RAM : pic {peak} Mo > {RAM_BUDGET_MB} Mo (SLM chargé)")
+    if not info["cloud"] and result.get("network_hosts"):
+        return out("écarté", f"hors ligne : tentative réseau vers {result['network_hosts'][:3]}")
+    if info["license"] is False:
+        return out("écarté", "licence incompatible avec une remise à des clients")
     if agreement <= base:
-        return {
-            "verdict": "écarté" + suffix,
-            "reason": f"accord {agreement:.0%} au plus égal au taux de base {base:.0%}",
-            "summary": s,
-        }
-    slow = median is not None and median > LATENCY_MEDIAN_MAX_MS
-    if info["judge"]:  # no threshold: a reference, judged on agreement only
+        return out("écarté", f"accord {agreement:.0%} au plus égal au taux de base {base:.0%}")
+    if info["judge"]:  # no latency threshold: a reference, judged on agreement only
         label = "référence" if agreement >= AGREEMENT_RETAINED else "à surveiller"
-        return {"verdict": label + suffix, "reason": "juge sans seuil", "summary": s}
-    if slow:
-        return {
-            "verdict": "écarté" + suffix,
-            "reason": f"latence médiane {median} ms > {LATENCY_MEDIAN_MAX_MS} ms",
-            "summary": s,
-        }
-    if agreement >= AGREEMENT_RETAINED:
-        return {
-            "verdict": "retenu" + suffix,
-            "reason": "accord et latence suffisants",
-            "summary": s,
-        }
-    return {
-        "verdict": "à surveiller" + suffix,
-        "reason": f"accord {agreement:.0%} sous {AGREEMENT_RETAINED:.0%}",
-        "summary": s,
-    }
+        return out(label, "juge sans seuil de latence")
+    if median is not None and median > LATENCY_MEDIAN_MAX_MS:
+        return out("écarté", f"latence médiane {median} ms > {LATENCY_MEDIAN_MAX_MS} ms")
+    if top is not None and top > LATENCY_MAX_MS:
+        return out("écarté", f"latence maximale {top} ms > {LATENCY_MAX_MS} ms")
+    if agreement < AGREEMENT_RETAINED:
+        return out("à surveiller", f"accord {agreement:.0%} sous {AGREEMENT_RETAINED:.0%}")
+    if info["license"] is None:
+        return out("à surveiller", "conditions du fournisseur à relire (licence, données)")
+    if info["pinned"] and not result.get("revisions"):
+        return out("à surveiller", "commit du modèle non consigné par la mesure")
+    return out("retenu", "accord et latence suffisants")
 
 
 def recommend(verdicts: dict[str, dict]) -> dict:
@@ -202,7 +253,7 @@ def recommend(verdicts: dict[str, dict]) -> dict:
     if not retained:
         return {
             "tier": "rule",
-            "threshold": 0.5,
+            "threshold": DEFAULT_THRESHOLD,
             "cascade": False,
             "basis": "aucun échelon retenu sur des mesures : défaut provisoire (règle écrite)",
         }
@@ -219,26 +270,42 @@ def recommend(verdicts: dict[str, dict]) -> dict:
     ]
     return {
         "tier": best[0],
-        "threshold": 0.5,
+        "threshold": DEFAULT_THRESHOLD,
         "cascade": bool(stronger),
-        "basis": f"accord {best[1]:.0%} ; seuil 0,5 non calibré (à ajuster sur le PC cible)"
-        + (f" ; escalade possible vers {', '.join(stronger)}" if stronger else ""),
+        "basis": f"accord {best[1]:.0%} ; seuil {DEFAULT_THRESHOLD} non calibré "
+        "(à ajuster sur le PC cible)"
+        + (f" ; escalade possible vers {', '.join(stronger)}" if stronger else "")
+        + (
+            " ; règle écrite sur ces mêmes prompts : accord optimiste, à confirmer sur des "
+            "prompts neufs"
+            if best[0] == "rule" and RULE_TUNED_ON_SET
+            else ""
+        ),
     }
 
 
 # -- spending ledger (cumulative across invocations) -----------------------------------------
 
 
-def ledger_total(path: Path = LEDGER) -> float:
+def ledger_read(path: Path = LEDGER) -> tuple[float, int, int]:
+    """(total spent, calls journalled, unreadable lines). An unreadable line is an unknown
+    spend: the cloud run refuses to go on while there is one."""
     if not path.is_file():
-        return 0.0
-    total = 0.0
+        return 0.0, 0, 0
+    total, calls, bad = 0.0, 0, 0
     for line in path.read_text("utf-8").splitlines():
+        if not line.strip():
+            continue
         try:
             total += float(json.loads(line).get("cost_usd") or 0)
-        except (ValueError, AttributeError):
-            continue
-    return round(total, 8)
+            calls += 1
+        except (ValueError, TypeError, AttributeError):
+            bad += 1
+    return round(total, 8), calls, bad
+
+
+def ledger_total(path: Path = LEDGER) -> float:
+    return ledger_read(path)[0]
 
 
 def ledger_append(entry: dict, path: Path = LEDGER) -> None:
@@ -248,6 +315,10 @@ def ledger_append(entry: dict, path: Path = LEDGER) -> None:
 
 
 def call_cost(usage: dict, price: dict) -> float:
+    """The cost the provider reports (`usage.cost`, OpenRouter), else the configured prices."""
+    reported = usage.get("cost")
+    if isinstance(reported, int | float) and not isinstance(reported, bool):
+        return round(float(reported), 8)
     return round(
         (usage.get("prompt_tokens") or 0) * price["usd_per_mtok_in"] / 1e6
         + (usage.get("completion_tokens") or 0) * price["usd_per_mtok_out"] / 1e6,
@@ -292,7 +363,10 @@ def run_cloud(
         price["model"] = model
     rows, stopped = [], None
     for p in prompts:
-        spent = ledger_total(ledger)
+        spent, _, bad = ledger_read(ledger)
+        if bad:
+            stopped = f"journal des dépenses illisible ({bad} ligne(s)) : dépense inconnue, arrêt"
+            break
         if spent >= ceiling:
             stopped = f"plafond de {ceiling} $ atteint ({spent} $ déjà dépensés, journal cumulé)"
             break
@@ -360,13 +434,46 @@ def openrouter_post(key: str):
 # -- measuring -------------------------------------------------------------------------------
 
 
+def _repo_commit() -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (proc.stdout.strip() or None) if proc.returncode == 0 else None
+
+
+def _package_versions() -> dict:
+    from importlib.metadata import PackageNotFoundError, version
+
+    out = {}
+    for name in ("httpx", "pyyaml", "psutil", "llama-cpp-python"):
+        try:
+            out[name] = version(name)
+        except PackageNotFoundError:
+            out[name] = None
+    return out
+
+
 def machine_info() -> dict:
+    """Where and with what the survey ran: machine, repository commit, bench and prompts
+    fingerprints, package versions (criterion 5 of decision-model-candidates.md)."""
     return {
         "platform": platform.platform(),
         "python": platform.python_version(),
         "target_pc": False,
         "note": "poste de dev, à remesurer sur le PC cible",
         "at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "repo_commit": _repo_commit(),
+        "bench_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "prompts_sha256": hashlib.sha256(PROMPTS_FILE.read_bytes()).hexdigest(),
+        "package_versions": _package_versions(),
     }
 
 
@@ -406,16 +513,62 @@ def local_preconditions(tier: str, models_dir: Path, free_mb: int | None) -> str
     """Why a local tier is not run here (None: it can be), without loading anything."""
     if free_mb is None or free_mb < FREE_RAM_MIN_MB:
         return f"RAM libre {free_mb} Mo sous {FREE_RAM_MIN_MB} Mo"
-    if tier == "deberta_xsmall":
-        snap = (
-            models_dir
-            / "hf"
-            / "models--MoritzLaurer--deberta-v3-xsmall-zeroshot-v1.1-all-33"
-            / "snapshots"
-        )
-        if not (snap.is_dir() and any(snap.iterdir())):
-            return "modèle absent du disque"
+    if tier == "deberta_xsmall" and not deberta_present(models_dir):
+        return MODEL_ABSENT
     return None
+
+
+MODEL_ABSENT = "modèle absent du disque"
+DEBERTA_REPO = "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33"
+DEBERTA_FILES = ("config.json", "tokenizer.json", "onnx/model_quantized.onnx")
+
+
+def deberta_present(models_dir: Path) -> bool:
+    """A snapshot holds every file the measure needs (a partial download is absent)."""
+    snaps = models_dir / "hf" / f"models--{DEBERTA_REPO.replace('/', '--')}" / "snapshots"
+    return snaps.is_dir() and any(
+        s.is_dir() and all((s / f).is_file() for f in DEBERTA_FILES) for s in snaps.iterdir()
+    )
+
+
+def child_env(base: dict[str, str], models_dir: Path) -> dict[str, str]:
+    """The measuring child's environment: no proxy, Hugging Face offline, and no API key at
+    all (the child never needs one; a key left in the session must not reach it)."""
+    env = {k: v for k, v in base.items() if k != KEY_ENV and not k.upper().endswith("_API_KEY")}
+    for name in [n for n in env if n.lower() in ("http_proxy", "https_proxy", "all_proxy")]:
+        del env[name]
+    env["HF_HUB_OFFLINE"] = "1"
+    env["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    env["HF_MODULES_CACHE"] = str(models_dir / "hf_modules")
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def _run_child(argv: list[str], env: dict[str, str]) -> tuple[int, str, str]:
+    proc = subprocess.run(
+        argv,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=1800,
+        check=False,
+    )
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def _download(tier: str, models_dir: Path) -> dict:
+    """The v2s6 download (Hugging Face hosts only, under the guard), in this process."""
+    b = _load_v2s6()
+    models_dir.mkdir(parents=True, exist_ok=True)
+    return b.download_candidate(b.candidate(tier), models_dir)
+
+
+def _resolve_slm(arg: str | None) -> tuple[Path | None, str | None]:
+    """`--slm`, or the only generative GGUF of HarnessLab's models folder (as v2s6)."""
+    b = _load_v2s6()
+    return b.resolve_slm(arg, b._slm_search_dir())
 
 
 def replay_command(tier: str) -> str:
@@ -460,41 +613,76 @@ def child_measure(tier: str, models_dir: Path, slm: Path) -> dict:
     return b._measure_child(tier, models_dir, slm)
 
 
-def measure_local(tier: str, models_dir: Path, slm: Path | None, download: bool) -> dict:
+def measure_local(
+    tier: str,
+    models_dir: Path,
+    slm_arg: str | None,
+    download: bool,
+    *,
+    resolver=None,
+    downloader=None,
+    runner=None,
+) -> dict:
+    """A local tier in a measuring child (v2s6: network guard, RAM watchdog, SLM loaded).
+    `resolver`, `downloader` and `runner` are injected by the tests (no model, no network)."""
+    resolver = resolver or _resolve_slm
+    downloader = downloader or _download
+    runner = runner or _run_child
     prompts = load_prompts()
-    why = local_preconditions(tier, models_dir, free_ram_mb())
-    if why and not (download and why == "modèle absent du disque"):
+
+    def replay(why: str, **extra) -> dict:
         return {
             "tier": tier,
             "status": "à rejouer",
             "reason": f"à rejouer par Anaël sur le PC cible ({why}) : {replay_command(tier)}",
+            **extra,
             **machine_info(),
         }
+
+    why = local_preconditions(tier, models_dir, free_ram_mb())
+    fetched = None
+    if why == MODEL_ABSENT and download:
+        try:
+            fetched = downloader(tier, models_dir)
+        except Exception as exc:  # noqa: BLE001 - reported, the model stays absent
+            fetched = {"errors": {"*": repr(exc)[:300]}}
+        why = None if deberta_present(models_dir) else f"{MODEL_ABSENT} après --download"
+    if why:
+        return replay(why, download=fetched)
+    slm, slm_problem = resolver(slm_arg)
     if slm is None:
-        return {
-            "tier": tier,
-            "status": "à rejouer",
-            "reason": "GGUF du SLM par défaut introuvable (--slm) : " + replay_command(tier),
-            **machine_info(),
-        }
+        return replay(f"{slm_problem} ; ajouter --slm <chemin du GGUF du SLM par défaut>")
     argv = [sys.executable, str(Path(__file__).resolve()), "_child", tier, str(models_dir)]
     argv += [str(slm)]
-    proc = subprocess.run(argv, capture_output=True, text=True, timeout=1800, check=False)
-    line = next((s for s in reversed(proc.stdout.splitlines()) if s.startswith("{")), "")
+    try:
+        code, stdout, stderr = runner(argv, child_env(dict(os.environ), models_dir))
+    except subprocess.TimeoutExpired:
+        code, stdout, stderr = None, "", "délai de 1 800 s dépassé"
+    line = next((s for s in reversed(stdout.splitlines()) if s.startswith("{")), "")
     try:
         raw = json.loads(line)
     except ValueError:
         return {
             "tier": tier,
             "status": "erreur",
-            "reason": f"enfant de mesure sans JSON (code {proc.returncode}) : {proc.stderr[-300:]}",
+            "reason": f"enfant de mesure sans JSON (code {code}) : {stderr[-300:]}",
+            "download": fetched,
             **machine_info(),
         }
+    hosts = sorted(
+        {
+            h
+            for _e, h in raw.get("attempts") or []
+            if h and not h.startswith(("127.", "localhost", "::1"))
+        }
+    )
     if raw.get("error") or not raw.get("rows"):
         return {
             "tier": tier,
             "status": "erreur",
             "reason": str(raw.get("error") or "aucune ligne"),
+            "network_hosts": hosts,
+            "download": fetched,
             **machine_info(),
         }
     expected = {f"{i}": p["label"] for i, p in enumerate(prompts)}
@@ -508,7 +696,11 @@ def measure_local(tier: str, models_dir: Path, slm: Path | None, download: bool)
         "rss_peak_mb": raw.get("rss_peak_mb"),
         "versions": raw.get("versions"),
         "revisions": raw.get("revisions"),
+        "llama_cpp_version": raw.get("llama_cpp_version"),
+        "slm_file": Path(raw["slm"]).name if raw.get("slm") else None,  # no local path
         "attempts": raw.get("attempts"),
+        "network_hosts": hosts,
+        "download": fetched,
         **machine_info(),
     }
 
@@ -526,16 +718,36 @@ def write_result(result: dict, out_dir: Path) -> Path:
 
 
 def latest_results(out_dir: Path) -> dict[str, dict]:
-    """The newest file of each tier; a tier with only failed runs keeps its newest failure."""
-    found: dict[str, dict] = {}
+    """The newest measured file of each tier (a later failed or skipped run does not hide a
+    measure: it is named in `_newer_unmeasured`); a tier never measured keeps its newest
+    failure. Unreadable files are listed apart, never silently dropped."""
+    measured: dict[str, dict] = {}
+    other: dict[str, dict] = {}
     for path in sorted(out_dir.glob("*.json")):
         try:
             data = json.loads(path.read_text("utf-8"))
-        except ValueError:
+        except (ValueError, UnicodeDecodeError):
+            other.setdefault("_unreadable", []).append(path.name)
             continue
-        tier = data.get("tier")
-        if tier in TIERS:
-            found[tier] = {**data, "_file": path.name}
+        tier = data.get("tier") if isinstance(data, dict) else None
+        if tier not in TIERS:
+            continue
+        entry = {**data, "_file": path.name}
+        if data.get("status") == "measured":
+            measured[tier] = entry
+            other.pop(tier, None)
+        else:
+            other[tier] = entry
+    found: dict = {}
+    for tier in TIERS:
+        if tier in measured:
+            found[tier] = measured[tier]
+            if tier in other:
+                found[tier]["_newer_unmeasured"] = other[tier]["_file"]
+        elif tier in other:
+            found[tier] = other[tier]
+    if other.get("_unreadable"):
+        found["_unreadable"] = other["_unreadable"]
     return found
 
 
@@ -543,7 +755,9 @@ def _pct(x) -> str:
     return "—" if x is None else f"{x:.0%}"
 
 
-def build_report(prompts: list[dict], results: dict[str, dict], day: str) -> str:
+def build_report(
+    prompts: list[dict], results: dict[str, dict], day: str, ledger: Path = LEDGER
+) -> str:
     base = base_rate(prompts)
     verdicts = {}
     for tier in TIERS:
@@ -570,9 +784,9 @@ def build_report(prompts: list[dict], results: dict[str, dict], day: str) -> str
         "",
     ]
     lines += [
-        "- `uv run --with onnxruntime --with tokenizers --with huggingface-hub python "
-        "tools/bench/v2l0_routing_bench.py local deberta_xsmall --download`",
-        "- `uv run python tools/bench/v2l0_routing_bench.py local slm_judge`",
+        f"- `{replay_command('deberta_xsmall')}`",
+        f"- `{replay_command('slm_judge')}` (SLM trouvé dans le dossier des modèles de "
+        "HarnessLab, sinon ajouter `--slm <chemin du GGUF>`)",
         '- `$env:OPENROUTER_API_KEY = "<clé>"; uv run python '
         "tools/bench/v2l0_routing_bench.py cloud api --spend`",
         "- `uv run python tools/bench/v2l0_routing_bench.py cloud judge_cloud --spend`",
@@ -607,11 +821,35 @@ def build_report(prompts: list[dict], results: dict[str, dict], day: str) -> str
                 f" ; {len(paid)} appel(s) payant(s) réellement faits, {bad} sans étiquette "
                 f"exploitable (modèle {results[t].get('model')}, identifiant et prix à vérifier)"
             )
+        newer = (results.get(t) or {}).get("_newer_unmeasured")
+        if newer:
+            extra += f" ; relevé plus récent non mesuré, écarté du tableau : {newer}"
         lines.append(f"- {TIERS[t]['label']} : {v['reason']}{extra}")
-    cloud_spent = ledger_total()
+    if results.get("_unreadable"):
+        lines.append(
+            f"- Fichiers de relevé illisibles, ignorés : {', '.join(results['_unreadable'])}"
+        )
+    cloud_spent, ledger_calls, ledger_bad = ledger_read(ledger)
+    paid_rows = sum(
+        1 for t in TIERS for r in (results.get(t) or {}).get("rows") or [] if "cost_usd" in r
+    )
+    ledger_note = (
+        f"Journal : {ledger_calls} appel(s) payant(s), {paid_rows} dans les relevés ci-dessus"
+    )
+    if ledger_calls > paid_rows:
+        ledger_note += (
+            f" ; {ledger_calls - paid_rows} appel(s) sans relevé retenu (passage sans fichier "
+            "de résultat, ou relevé plus ancien), comptés dans la dépense"
+        )
+    if ledger_bad:
+        ledger_note += f" ; {ledger_bad} ligne(s) illisible(s) : les appels cloud sont bloqués"
     lines += [
         "",
         f"Dépense cloud cumulée (journal) : {cloud_spent} $ sur un plafond de {CEILING_USD} $.",
+        ledger_note + ".",
+        "Règle écrite : ses mots-clés et sa longueur ont été choisis en lisant ces mêmes 20 "
+        "prompts (aucun jeu tenu à l'écart) ; son accord est donc optimiste, à confirmer sur "
+        "des prompts neufs avant d'en faire le défaut.",
         "Accords sur 20 prompts : indicatifs (un prompt = 5 points). Chiffres du poste de dev, "
         "à remesurer sur le PC cible. Kev-0.8B : carte non relue ici (pas de réseau), "
         "à vérifier par Anaël avant ajout.",
@@ -665,8 +903,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "rule":
         result = measure_rule(prompts)
     elif args.command == "local":
-        slm = Path(args.slm) if args.slm else None
-        result = measure_local(args.tier, Path(args.models_dir), slm, args.download)
+        result = measure_local(args.tier, Path(args.models_dir), args.slm, args.download)
     elif args.command == "cloud":
         key = os.environ.get(KEY_ENV)
         if not key:
@@ -674,12 +911,14 @@ def main(argv: list[str] | None = None) -> int:
                 "tier": args.tier,
                 "status": "non mesuré",
                 "reason": "non mesuré : pas de clé",
+                **machine_info(),
             }
         elif not args.spend:
             result = {
                 "tier": args.tier,
                 "status": "non mesuré",
                 "reason": "non mesuré : appels payants non autorisés (ajouter --spend)",
+                **machine_info(),
             }
         else:
             result = run_cloud(args.tier, prompts, openrouter_post(key), model=args.model)

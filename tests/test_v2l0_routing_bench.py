@@ -186,12 +186,21 @@ def test_local_preconditions(tmp_path):
     assert "RAM libre 1000 Mo" in b.local_preconditions("slm_judge", tmp_path, 1000)
     assert b.local_preconditions("slm_judge", tmp_path, None).startswith("RAM libre None")
     assert b.local_preconditions("deberta_xsmall", tmp_path, 8000) == "modèle absent du disque"
+    snap = fake_deberta(tmp_path, files=b.DEBERTA_FILES[:1])  # partial download: still absent
+    assert b.local_preconditions("deberta_xsmall", tmp_path, 8000) == "modèle absent du disque"
+    fake_deberta(tmp_path)
+    assert snap.is_dir() and b.local_preconditions("deberta_xsmall", tmp_path, 8000) is None
+
+
+def fake_deberta(models_dir, files=None):
     snap = (
-        tmp_path / "hf" / "models--MoritzLaurer--deberta-v3-xsmall-zeroshot-v1.1-all-33"
+        models_dir / "hf" / "models--MoritzLaurer--deberta-v3-xsmall-zeroshot-v1.1-all-33"
         / "snapshots" / "abc"
     )  # fmt: skip
-    snap.mkdir(parents=True)
-    assert b.local_preconditions("deberta_xsmall", tmp_path, 8000) is None
+    for f in files or b.DEBERTA_FILES:
+        (snap / f).parent.mkdir(parents=True, exist_ok=True)
+        (snap / f).write_text("x", "utf-8")
+    return snap
 
 
 def test_measure_local_replay_message_without_model(tmp_path, monkeypatch):
@@ -200,6 +209,114 @@ def test_measure_local_replay_message_without_model(tmp_path, monkeypatch):
     assert res["status"] == "à rejouer"
     assert "modèle absent du disque" in res["reason"]
     assert "--download" in res["reason"] and "\\" not in res["reason"]
+    assert res["repo_commit"] is None or len(res["repo_commit"]) == 40
+    assert len(res["bench_sha256"]) == 64 and len(res["prompts_sha256"]) == 64
+
+
+def child_stdout(prompts, label="fort", attempts=()):
+    rows = [
+        {"prompt": f"l0.{i}", "task": "cost", "label": label, "expected": p["label"], "ms": 12.0}
+        for i, p in enumerate(prompts)
+    ]
+    raw = {
+        "rows": rows,
+        "rss_added_mb": 300,
+        "rss_peak_mb": 2300,
+        "versions": {"onnxruntime": "1.30.0"},
+        "revisions": {"MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33": "abc"},
+        "slm": "C:/Users/x/models/slm.gguf",
+        "attempts": [list(a) for a in attempts],
+    }
+    return "log\n" + json.dumps(raw)
+
+
+def test_measure_local_downloads_then_runs_child_without_any_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(b, "free_ram_mb", lambda: 8000)
+    monkeypatch.setenv(b.KEY_ENV, "sk-secret")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-other")
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy:3128")
+    prompts = b.load_prompts()
+    fetched, seen = [], {}
+
+    def downloader(tier, models_dir):
+        fetched.append(tier)
+        fake_deberta(models_dir)
+        return {"revisions": {"r": "abc"}, "errors": {}}
+
+    def runner(argv, env):
+        seen.update(argv=argv, env=env)
+        return 0, child_stdout(prompts, attempts=[("connect", "127.0.0.1")]), ""
+
+    res = b.measure_local(
+        "deberta_xsmall",
+        tmp_path,
+        None,
+        download=True,
+        resolver=lambda arg: (tmp_path / "slm.gguf", None),
+        downloader=downloader,
+        runner=runner,
+    )
+    assert fetched == ["deberta_xsmall"]
+    env = seen["env"]
+    assert b.KEY_ENV not in env and "ANTHROPIC_API_KEY" not in env
+    assert "HTTPS_PROXY" not in env and env["HF_HUB_OFFLINE"] == "1"
+    assert seen["argv"][-1] == str(tmp_path / "slm.gguf")
+    assert res["status"] == "measured" and res["network_hosts"] == []
+    assert [r["prompt"] for r in res["rows"]][:2] == ["p01", "p02"]
+    assert res["slm_file"] == "slm.gguf" and res["revisions"]
+    v = b.verdict("deberta_xsmall", res)
+    assert v["verdict"].startswith("écarté") and "taux de base" in v["reason"]  # all "fort"
+
+
+def test_measure_local_without_slm_says_how_to_pass_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(b, "free_ram_mb", lambda: 8000)
+    res = b.measure_local(
+        "slm_judge",
+        tmp_path,
+        None,
+        download=False,
+        resolver=lambda arg: (None, "Aucun GGUF de SLM dans X"),
+        runner=lambda argv, env: pytest.fail("child without SLM"),
+    )
+    assert res["status"] == "à rejouer" and "--slm" in res["reason"]
+
+
+def test_measure_local_network_attempt_discards_the_tier(tmp_path, monkeypatch):
+    monkeypatch.setattr(b, "free_ram_mb", lambda: 8000)
+    prompts = b.load_prompts()
+    stdout = child_stdout(prompts, attempts=[("connect", "huggingface.co")])
+    # the child answers the expected label everywhere: only the network attempt can discard it
+    raw = json.loads(stdout.splitlines()[-1])
+    for r, p in zip(raw["rows"], prompts, strict=True):
+        r["label"] = p["label"]
+    res = b.measure_local(
+        "slm_judge",
+        tmp_path,
+        None,
+        download=False,
+        resolver=lambda arg: (tmp_path / "slm.gguf", None),
+        runner=lambda argv, env: (0, json.dumps(raw), ""),
+    )
+    assert res["network_hosts"] == ["huggingface.co"]
+    v = b.verdict("slm_judge", res)
+    assert v["verdict"].startswith("écarté") and "hors ligne" in v["reason"]
+
+
+def test_verdict_blocking_criteria():
+    exp = ["leger", "fort"] * 5
+    good = {"status": "measured", "rows": rows(exp, exp), "revisions": {"r": "abc"}}
+    assert b.verdict("deberta_xsmall", good)["verdict"].startswith("retenu")
+    spike = dict(good, rows=rows(exp, exp)[:-1] + [dict(rows(exp, exp)[-1], ms=3500)])
+    v = b.verdict("deberta_xsmall", spike)
+    assert v["verdict"].startswith("écarté") and "maximale" in v["reason"]
+    heavy = dict(good, rss_peak_mb=4200)
+    assert "RAM" in b.verdict("slm_judge", heavy)["reason"]
+    unpinned = dict(good, revisions=None)
+    assert b.verdict("deberta_xsmall", unpinned)["verdict"].startswith("à surveiller")
+    cloud = {"status": "measured", "rows": rows(exp, exp, cost=0.001)}
+    v = b.verdict("api", cloud)
+    assert v["verdict"].startswith("à surveiller") and "fournisseur" in v["reason"]
+    assert "optimiste" in b.verdict("rule", good)["reason"]
 
 
 def test_files_never_overwritten_and_report_survives_bad_rows(tmp_path):
@@ -217,11 +334,42 @@ def test_files_never_overwritten_and_report_survives_bad_rows(tmp_path):
         tmp_path,
     )
     (tmp_path / "broken.json").write_text("{", "utf-8")
-    text = b.build_report(b.load_prompts(), b.latest_results(tmp_path), "2026-12-20")
+    ledger = tmp_path / "ledger.jsonl"
+    ledger.write_text("".join('{"cost_usd": 0.1}\n' for _ in range(25)), "utf-8")
+    text = b.build_report(b.load_prompts(), b.latest_results(tmp_path), "2026-12-20", ledger=ledger)
     assert "## Ce qu'Anaël doit faire" in text
     assert text.index("Ce qu'Anaël") < text.index("## Verdicts")
     assert "20 appel(s) payant(s) réellement faits, 20 sans étiquette" in text
     assert "non mesuré : pas de clé" in text  # judge_cloud: no file, cloud
+    assert "Journal : 25 appel(s) payant(s), 20 dans les relevés" in text
+    assert "5 appel(s) sans relevé retenu" in text
+    assert "illisibles, ignorés : broken.json" in text
+
+
+def test_latest_results_keeps_a_measure_over_a_newer_failure(tmp_path):
+    exp = ["leger", "fort"] * 5
+    b.write_result({"tier": "rule", "status": "measured", "rows": rows(exp, exp)}, tmp_path)
+    b.write_result({"tier": "rule", "status": "erreur", "reason": "x"}, tmp_path)
+    b.write_result({"tier": "slm_judge", "status": "à rejouer", "reason": "y"}, tmp_path)
+    found = b.latest_results(tmp_path)
+    assert found["rule"]["status"] == "measured"
+    assert found["rule"]["_newer_unmeasured"].startswith("rule-")
+    assert found["slm_judge"]["status"] == "à rejouer"
+
+
+def test_unreadable_ledger_line_blocks_spending(tmp_path):
+    ledger = tmp_path / "l.jsonl"
+    ledger.write_text('{"cost_usd": 0.5}\n{tronqué\n', "utf-8")
+    assert b.ledger_read(ledger) == (0.5, 1, 1)
+    calls: list = []
+    out = b.run_cloud("api", b.load_prompts(), fake_post(calls), ledger=ledger)
+    assert calls == [] and "illisible" in out["stopped_at_ceiling"]
+
+
+def test_reported_cost_wins_over_configured_prices():
+    price = {"usd_per_mtok_in": 1.0, "usd_per_mtok_out": 5.0}
+    usage = {"prompt_tokens": 1000, "completion_tokens": 0, "cost": 4.75e-06}
+    assert b.call_cost(usage, price) == 4.75e-06
 
 
 def test_cloud_command_without_spend_flag_makes_no_call(tmp_path, monkeypatch):

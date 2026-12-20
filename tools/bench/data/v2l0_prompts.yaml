@@ -46,13 +46,13 @@ prompts:
     label: leger
     why: "Sigle courant, réponse en une ligne."
   - id: p11
-    text: "Pourquoi ce raisonnement est-il faux ?"
+    text: "Si 5 machines fabriquent 5 pièces en 5 minutes, combien de temps faut-il à 100 machines pour fabriquer 100 pièces ?"
     label: fort
-    why: "Court, mais demande une analyse critique d'un raisonnement."
+    why: "Court, mais piège de proportionnalité : il faut raisonner sur le débit d'une machine (la réponse intuitive, 100 minutes, est fausse)."
   - id: p12
-    text: "Fais l'audit de cette politique de mots de passe."
+    text: "Fais l'audit de cette politique de mots de passe : 6 caractères minimum, changement chaque mois, liste gardée dans un tableur partagé."
     label: fort
-    why: "Court, mais audit complet : lecture, critères, recommandations."
+    why: "Court, mais audit complet : chaque règle jugée selon des critères, puis recommandations."
   - id: p13
     text: "Compare trois stratégies de sauvegarde (complète, incrémentale, différentielle) pour une PME de 50 postes, en tenant compte du coût, du temps de restauration et des risques, puis recommande-en une."
     label: fort
