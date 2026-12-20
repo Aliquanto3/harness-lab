@@ -680,3 +680,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:08 · F3 · review · lancé (Opus) · 0369b335
 - 2026-12-20 12:12 · E3 · dev · fini (32 scénarios migrés fr/en/de, 69 à 120 mots en fr, description_text supprimé, bulle en trois blocs + Pour le formateur ; rag_rerank lancé seul, hors règle) · 56813980
 - 2026-12-20 12:12 · E3 · second-avis · lancé (Haiku) · 56813980
+- 2026-12-20 12:15 · C6 · dev · fini (sprite de 47 pictogrammes au trait, aria-hidden, libellés écrits ; test_pictograms 199 ; E2E en échec disciplines, harness_map, security_page, attribution à vérifier sur main) · 51f2c03d
+- 2026-12-20 12:15 · C6 · second-avis · lancé (Haiku) · 51f2c03d
