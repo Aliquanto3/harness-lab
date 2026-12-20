@@ -88,7 +88,7 @@ et « Utiliser ce modèle ». La clé reste sur ce poste, n'est jamais affichée
 | Document | Contenu |
 |---|---|
 | [Installation détaillée](docs/installation.md) | Installeur, pas à pas manuel Windows/macOS/Linux, premier lancement, proxy, mise à jour, extras |
-| [Guide d'utilisation](docs/guide.md) | L'interface, le programme de formation, les ateliers, le RAG, la compression, le cache, FinOps et GreenOps |
+| [Guide d'utilisation](docs/guide.md) | L'interface, le programme de formation (et son préliminaire facultatif « Qu'est-ce qu'un LLM ? »), les ateliers, le RAG, la compression, le cache, FinOps et GreenOps |
 | [Modèles](docs/modeles.md) | Changer de modèle, fenêtre de contexte, Ollama et llama-server, modèles cloud |
 | [Sécurité](docs/securite.md) | Page Sécurité, autorisations MCP, connexion GitHub, garde-fous, FinOps visible |
 | [Contribuer](CONTRIBUTING.md) | Environnement de développement, conventions, tests, ajout de scénarios |

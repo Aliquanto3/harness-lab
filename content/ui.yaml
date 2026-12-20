@@ -457,6 +457,7 @@ main:
   welcome_text: "Le premier scénario montre le modèle seul, sans aucune brique : c'est le point de départ de tout le parcours."
   welcome_start: "Lancer ce scénario"
   welcome_explore: "Explorer librement"
+  welcome_primer: "Jamais utilisé de LLM ? Commencez par le préliminaire (30 min, facultatif)"
   c2_scenario_nav_prev: "Scénario précédent"
   c2_scenario_nav_next: "Scénario suivant"
   c2_scenario_nav_first: "Premier scénario du programme : il n'y a pas de scénario précédent."

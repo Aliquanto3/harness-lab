@@ -612,3 +612,57 @@ structured:
   g5_empty_text: "Aucune réponse."
   g5_error_text: "La démonstration n'a pas pu aller au bout : {reason}"
   g5_stopped_text: "Arrêtée."
+
+# F7 (décision 6 c) : le préliminaire facultatif « Qu'est-ce qu'un LLM ? », un parcours de
+# 30 minutes dans cet atelier, hors du décompte du programme. Aucune mécanique propre : il
+# ordonne les étapes de l'atelier, ouvert en mode « Essentiel ». Chaque étape suit le format
+# des consignes (E3) : `see_text` « Ce que vous allez voir », `do_text` « À faire »,
+# `remember_text` « À retenir ».
+primer:
+  summary_text: "Préliminaire : qu'est-ce qu'un LLM ? (30 minutes, facultatif)"
+  intro_text: >-
+    Jamais utilisé de LLM ? Ce parcours de 30 minutes suit l'atelier de haut en bas, avec le
+    mode « Essentiel ». Il est facultatif et ne compte pas dans la durée du programme :
+    vous pouvez passer directement au module 1.
+  essential_text: >-
+    Avant de commencer, vérifiez que le bouton « Essentiel » est enfoncé (à côté du bouton
+    « Complet », dans la partie « Tirage »). Seule la température reste alors réglable.
+  see_label_text: "Ce que vous allez voir"
+  do_label_text: "À faire"
+  remember_label_text: "À retenir"
+  duration_text: "{minutes} min"
+  steps:
+    - title_text: "Un LLM lit des morceaux de mots"
+      minutes: 5
+      see_text: "Votre texte découpé en tokens, des morceaux de mots, puis en numéros."
+      do_text: >-
+        Dans « Entrée », écrivez une phrase dans « Texte à découper », puis cliquez sur
+        « Découper en tokens ». Essayez un mot rare.
+      remember_text: "Le modèle ne lit pas des lettres : il lit des numéros de tokens."
+    - title_text: "Des nombres traversent le modèle"
+      minutes: 5
+      see_text: "Le trajet simplifié des numéros dans les couches du modèle."
+      do_text: >-
+        Dans « Transformation », cliquez sur « Étape suivante » jusqu'à la fin, ou sur
+        « Tout montrer ».
+      remember_text: "Chaque couche transforme les nombres. Ce schéma est une illustration."
+    - title_text: "Le mot suivant est tiré au sort"
+      minutes: 8
+      see_text: "Les mots les plus probables après votre texte, avec leur chance d'être tirés."
+      do_text: >-
+        Dans « Sortie », cliquez sur « Tirer le token suivant », puis sur « Ajouter à la
+        suite ». Recommencez trois fois.
+      remember_text: "Le modèle ne choisit pas un seul mot : il tire au sort parmi les probables."
+    - title_text: "La température change les chances"
+      minutes: 7
+      see_text: "Les chances de chaque mot qui se resserrent ou s'étalent."
+      do_text: >-
+        Dans « Tirage », déplacez le curseur « Température » vers 0, puis vers le haut. Tirez
+        un token à chaque fois.
+      remember_text: "À 0, le modèle prend presque toujours le même mot. Plus haut, il varie."
+    - title_text: "Le modèle écrit mot après mot"
+      minutes: 5
+      see_text: "Une réponse qui se construit token par token."
+      do_text: >-
+        Dans « Génération », cliquez sur « Générer ». Relancez : la réponse peut changer.
+      remember_text: "Une réponse est une suite de tirages. Les modules suivants ajoutent des briques autour."

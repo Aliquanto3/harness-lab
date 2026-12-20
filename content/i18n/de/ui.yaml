@@ -443,6 +443,7 @@ main:
   welcome_text: "Das erste Szenario zeigt das Modell allein, ganz ohne Baustein: Es ist der Ausgangspunkt des ganzen Weges."
   welcome_start: "Dieses Szenario starten"
   welcome_explore: "Frei erkunden"
+  welcome_primer: "Noch nie ein LLM benutzt? Beginnen Sie mit dem Vorspiel (30 Min., freiwillig)"
   c2_scenario_nav_prev: "Vorheriges Szenario"
   c2_scenario_nav_next: "Nächstes Szenario"
   c2_scenario_nav_first: "Erstes Szenario des Programms: Es gibt kein vorheriges Szenario."

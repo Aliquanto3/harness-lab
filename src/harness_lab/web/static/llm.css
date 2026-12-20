@@ -2003,3 +2003,40 @@ body.llm-page {
 .structured-lane.is-invalid .structured-verdict::before {
   content: "✖ ";
 }
+
+/* F7: the optional primer « Qu'est-ce qu'un LLM ? », a folded block under the intro. */
+.llm-primer {
+  margin: var(--spacing-2) 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  max-width: 70rem;
+  border: 1px solid var(--color-line-strong);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--rounded-md);
+}
+
+.llm-primer > summary {
+  min-height: var(--spacing-hit-target-min);
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.llm-primer > summary:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.llm-primer-steps {
+  margin: 0;
+  padding-left: var(--spacing-4);
+}
+
+.llm-primer-step-title {
+  margin: var(--spacing-2) 0 var(--spacing-1);
+  font-size: var(--typography-body-font-size);
+}
+
+.llm-primer-block {
+  margin: 0 0 var(--spacing-1);
+}

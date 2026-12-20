@@ -2118,3 +2118,32 @@ def test_the_example_draw_route_says_why_when_the_texts_cannot_be_read(monkeypat
         "/api/llm_lab/example_draw", json={"sampling": OPEN}, headers=ORIGIN
     )
     assert answer.status_code == 404 and answer.json()["detail"] == "Contenu illisible (test)."
+
+
+# ---------- F7: the optional primer « Qu'est-ce qu'un LLM ? » ----------
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_primer_is_five_steps_of_thirty_minutes_in_three_blocks(lang):
+    primer = llm_lab.load_lab_content(lang).primer
+    assert len(primer.steps) == 5
+    assert sum(step.minutes for step in primer.steps) == 30
+    for step in primer.steps:
+        assert step.title_text and step.see_text and step.do_text and step.remember_text
+
+
+def test_primer_names_the_interface_labels_exactly():
+    content = llm_lab.load_lab_content("fr")
+    do = " ".join(step.do_text for step in content.primer.steps)
+    # Each quoted gesture is a label the screen really shows.
+    assert f"« {content.tokenization.button_text} »" in do
+    assert f"« {content.tokenization.prompt_label_text} »" in do
+    assert f"« {content.generation.button_text} »" in do
+    assert f"« {content.stages.show_all_text} »" in do
+    assert "« Étape suivante »" in do
+    assert f"« {content.sampling.settings.temperature.label_text} »" in do
+    assert f"« {content.sampling.view_essential_text} »" in content.primer.essential_text
+    assert f"« {content.sampling.view_full_text} »" in content.primer.essential_text
+    assert content.primer.see_label_text == "Ce que vous allez voir"
+    assert content.primer.do_label_text == "À faire"
+    assert content.primer.remember_label_text == "À retenir"
