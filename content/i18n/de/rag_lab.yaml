@@ -30,7 +30,7 @@ running_text: "Ausführung läuft…"
 
 # Lot 5a: the three views (sequence, architecture, focus) and the two modes.
 modes_label_text: "Modus"
-compose_text: "✎ Zusammenstellen"
+compose_text: "Zusammenstellen"
 play_text: "▶ Abspielen"
 sequence_title_text: "Sequenz"
 architecture_title_text: "Architektur"

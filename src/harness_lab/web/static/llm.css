@@ -186,7 +186,15 @@ body.llm-page {
 }
 
 .llm-status.is-error::before {
-  content: "✖ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/cross.svg) center / contain no-repeat;
+  mask: url(/static/icons/cross.svg) center / contain no-repeat;
   color: var(--color-danger);
 }
 
@@ -1378,7 +1386,15 @@ body.llm-page {
 }
 
 .reasoning-cut::before {
-  content: "✂ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/scissors.svg) center / contain no-repeat;
+  mask: url(/static/icons/scissors.svg) center / contain no-repeat;
 }
 
 .reasoning-cut[hidden] {
@@ -1997,9 +2013,25 @@ body.llm-page {
 }
 
 .structured-lane.is-valid .structured-verdict::before {
-  content: "✔ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/check.svg) center / contain no-repeat;
+  mask: url(/static/icons/check.svg) center / contain no-repeat;
 }
 
 .structured-lane.is-invalid .structured-verdict::before {
-  content: "✖ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/cross.svg) center / contain no-repeat;
+  mask: url(/static/icons/cross.svg) center / contain no-repeat;
 }

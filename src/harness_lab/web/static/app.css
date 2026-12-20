@@ -1780,7 +1780,15 @@ body.stage-mode.focus-mode .right {
 }
 
 .turn-group-status.is-failed::before {
-  content: "✖ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/cross.svg) center / contain no-repeat;
+  mask: url(/static/icons/cross.svg) center / contain no-repeat;
 }
 
 .turn-group-figures {
@@ -2472,7 +2480,15 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .hosting-tag-network::before {
-  content: "🌐 ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/globe.svg) center / contain no-repeat;
+  mask: url(/static/icons/globe.svg) center / contain no-repeat;
 }
 
 .brick-reason,
@@ -2498,7 +2514,15 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .brick-drift::before {
-  content: "⚠ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/warn.svg) center / contain no-repeat;
+  mask: url(/static/icons/warn.svg) center / contain no-repeat;
 }
 
 .brick-limits {
@@ -2679,7 +2703,15 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .drawer-status:not(:empty)::before {
-  content: "✓ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/check.svg) center / contain no-repeat;
+  mask: url(/static/icons/check.svg) center / contain no-repeat;
 }
 
 /* Silent: an empty live region, kept in the accessibility tree; its flex gap cancelled. */
@@ -3203,7 +3235,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .robot-badge-icon {
-  font-size: 0.7em;
+  color: var(--color-on-status);
 }
 
 @keyframes antenna-blink {

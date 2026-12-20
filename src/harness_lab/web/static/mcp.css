@@ -1775,8 +1775,7 @@ button.mcp-arrow:hover {
 }
 
 .mcp-plug {
-  fill: var(--color-ink);
-  font-size: var(--typography-label-font-size);
+  color: var(--color-ink);
 }
 
 .mcp-before-banner {

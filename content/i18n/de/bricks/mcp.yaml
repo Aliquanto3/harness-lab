@@ -28,5 +28,5 @@ explanation_text:
     Aufrufs: Sie erscheinen im Bereich Orchestrierung vor dem Ergebnis.
 outbound_text: >-
   Können den Arbeitsplatz verlassen: {servers}. Was sie erhalten (Adresse, Header, Body):
-  Bereich Orchestrierung, Block „🌐 Ausgehende Daten“ der Verbindung und jedes Aufrufs; ein
-  Klick auf ihren 🌐-Knoten im Schema führt dorthin.
+  Bereich Orchestrierung, Block „Ausgehende Daten“ der Verbindung und jedes Aufrufs; ein
+  Klick auf ihren Netzwerk-Knoten im Schema führt dorthin.

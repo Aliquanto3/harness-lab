@@ -13,6 +13,7 @@ import {
   setDisplayMenu,
   useSessionState,
 } from "./site-nav.js";
+import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 import { createStage } from "./stage.js";
 import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
@@ -191,7 +192,8 @@ function disciplineLegend(className, items) {
   for (const [discipline, label] of items) {
     const item = el("li", "discipline-legend-item");
     item.dataset.discipline = discipline;
-    const swatch = el("span", "discipline-swatch", discipline === "network" ? "🌐" : "");
+    const swatch = el("span", "discipline-swatch");
+    if (discipline === "network") swatch.appendChild(picto("globe"));
     swatch.setAttribute("aria-hidden", "true");
     item.append(swatch, el("span", "", label));
     list.appendChild(item);
@@ -1320,7 +1322,8 @@ function renderBricks() {
     head.append(toggle);
     if (always) {
       // Story 33: the switch the model locks, said by the padlock beside it.
-      const lock = el("span", "brick-lock", "🔒");
+      const lock = el("span", "brick-lock");
+      lock.appendChild(picto("lock"));
       lock.title = t("main.bricks.locked_by_model");
       lock.setAttribute("aria-hidden", "true");
       head.appendChild(lock);
@@ -1376,7 +1379,7 @@ function renderBricks() {
     // actually leave the workstation.
     if (!parentOff && networkOptions.length) {
       const names = networkOptions.map((o) => o.label_text).join(", ");
-      card.appendChild(el("p", "brick-outbound", t("main.bricks.outbound_summary", { names })));
+      card.appendChild(pictoEl("p", "brick-outbound", "globe", t("main.bricks.outbound_summary", { names })));
     }
     if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
 
@@ -1812,9 +1815,7 @@ function triggerBadge(trigger) {
   // DESIGN.md trigger-badge-model: the model caused the action, told by the icon and the label.
   if (trigger !== "model") return null;
   const badge = el("span", "trigger-badge-model");
-  const icon = el("span", "", "🤖 ");
-  icon.setAttribute("aria-hidden", "true");
-  badge.append(icon, t("main.trigger.model"));
+  badge.append(picto("robot"), t("main.trigger.model"));
   return badge;
 }
 
@@ -2319,11 +2320,12 @@ function renderGauge() {
   threshold.title = t("main.gauge.threshold", { percent: p.near_limit_ratio * 100 });
 
   let text = t("main.gauge.figures", { approx: approxTotal(p), used: p.used, usable: p.usable, percent: p.percent });
-  if (p.overflow) text = `⚠ ${text} · ${t("main.gauge.overflow")}`;
-  else if (p.near_limit) text = `⚠ ${text} · ${t("main.gauge.near_limit", { percent: p.percent })}`;
+  if (p.overflow) text = `${text} · ${t("main.gauge.overflow")}`;
+  else if (p.near_limit) text = `${text} · ${t("main.gauge.near_limit", { percent: p.percent })}`;
   if (p.uncertain_text) text += ` · ${p.uncertain_text}`;
   if (gauge.preview) text += ` · ${t("main.gauge.next_turn")}`;
   figures.textContent = text;
+  if (p.overflow || p.near_limit) prependPicto(figures, "warn"); // C6: the sign, the words stay
   figures.title = text; // story 33: cut on a narrow window, whole in the tooltip
   root.title = t("main.gauge.title", { window: p.window, reserve: p.reserve, usable: p.usable });
 }
@@ -2617,9 +2619,9 @@ async function loadModelList() {
   renderModelPicker();
 }
 
-// CAP-5: the hosting emoji on each model option, and the optgroup's class for its background
-// (app.css), never on « Ajouter d'autres modèles… » or « Autre fichier… », which are neither.
-const hostingEmoji = (hosting) => (hosting === "network" ? "☁️ " : "🏠 ");
+// CAP-5: the optgroup's class for its background (app.css), never on « Ajouter d'autres
+// modèles… » or « Autre fichier… », which are neither. C6: an <option> holds no drawing, so the
+// hosting is said by its optgroup and, for the cloud, by « RÉSEAU » in the label.
 const hostingGroupClass = (hosting) =>
   hosting === "network" ? "model-optgroup-network" : "model-optgroup-local";
 
@@ -2696,7 +2698,7 @@ function rebuildModelPicker(picker, active) {
             : ` ${t("main.model.suffix_incompatible")}`
           : "";
       optgroup.append(
-        pickerOption(m.value, `${hostingEmoji(m.hosting)}${m.label_text}${suffix}`, {
+        pickerOption(m.value, `${m.label_text}${suffix}`, {
           disabled: isActive || unusable,
           title: unusable ? m.disabled_text ?? "" : m.title_text,
         })
@@ -2728,7 +2730,7 @@ function rebuildModelPickerByKind(picker, active) {
       const unusable = c.status !== "server";
       const suffix = isActive ? ` ${t("main.model.suffix_active")}` : unusable ? ` ${t("main.model.suffix_incompatible")}` : "";
       local.append(
-        pickerOption(`server:${c.ref}`, `${hostingEmoji("local")}${t("main.hosting.local")} · ${c.provider} · ${c.name}${suffix}`, {
+        pickerOption(`server:${c.ref}`, `${t("main.hosting.local")} · ${c.provider} · ${c.name}${suffix}`, {
           disabled: isActive || unusable,
           title: unusable ? c.reason ?? "" : t("main.model.served_at", { provider: c.provider, url: c.server_url }),
         })
@@ -2740,7 +2742,7 @@ function rebuildModelPickerByKind(picker, active) {
     const isActive = active?.kind === "file" && active.ref === c.path;
     const size = c.size_label ? ` · ${c.size_label}` : "";
     local.append(
-      pickerOption(`file:${c.path}`, `${hostingEmoji("local")}${c.name}${size}${isActive ? ` ${t("main.model.suffix_active")}` : ""}`, {
+      pickerOption(`file:${c.path}`, `${c.name}${size}${isActive ? ` ${t("main.model.suffix_active")}` : ""}`, {
         disabled: isActive,
         title: c.path,
       })
@@ -2752,7 +2754,7 @@ function rebuildModelPickerByKind(picker, active) {
     const isActive = active?.kind === "cloud" && active.ref === m.id;
     const suffix = isActive ? ` ${t("main.model.suffix_active")}` : m.disabled_text ? ` ${t("main.model.suffix_unavailable")}` : "";
     network.append(
-      pickerOption(`cloud:${m.id}`, `${hostingEmoji("network")}${t("main.hosting.network")} · ${m.provider} · ${m.model}${suffix}`, {
+      pickerOption(`cloud:${m.id}`, `${t("main.hosting.network")} · ${m.provider} · ${m.model}${suffix}`, {
         disabled: isActive || Boolean(m.disabled_text),
         title: m.disabled_text ?? "",
       })
@@ -2840,7 +2842,8 @@ let warningModel = null;
 
 // E3: a pictogram, decorative: hidden from screen readers, which read the text beside it.
 function cloudWarningIcon(icon) {
-  const mark = el("span", "cloud-warning-icon", icon ?? "");
+  const mark = el("span", "cloud-warning-icon");
+  if (icon) mark.appendChild(picto(icon));
   mark.setAttribute("aria-hidden", "true");
   return mark;
 }
@@ -3010,11 +3013,11 @@ function answerText(turn, kept) {
   return div;
 }
 
-// V1.4 story 4 (CAP-5): a compaction turn's bubble, « 📝 Résumé (compaction) » and the
+// V1.4 story 4 (CAP-5): a compaction turn's bubble, « Résumé (compaction) » and the
 // summary (streamed, then applied); while it runs, its working indicator; failed, its note.
 function compactionBubble(turn, answers) {
   const bubble = el("div", "bubble bubble-model is-compaction");
-  bubble.appendChild(el("div", "compaction-title", `📝 ${t("main.chat.compaction_title")}`));
+  bubble.appendChild(pictoEl("div", "compaction-title", "note", t("main.chat.compaction_title")));
   const text = turn.summaryText ?? turn.text;
   if (text) bubble.appendChild(answerText({ ...turn, text }, answers));
   if (turn.status === null) {
@@ -4092,10 +4095,11 @@ function renderContextBody(pane, shown) {
     if (p.uncompressed_used != null) {
       // Story 20: the session's total without compression, next to the one sent (FR-31).
       pane.appendChild(
-        el(
+        pictoEl(
           "p",
           "ctx-compressed-total",
-          `🗜️ ${t("main.ctx.without_compression", { uncompressed: p.uncompressed_used, sent: `${approxTotal(p)}${fmt(p.used)}` })}`
+          "compress",
+          t("main.ctx.without_compression", { uncompressed: p.uncompressed_used, sent: `${approxTotal(p)}${fmt(p.used)}` })
         )
       );
     }
@@ -4474,7 +4478,7 @@ function sectionRow(p, reading, row, call, turn, chat, marked) {
     const was = segment.compressed_from;
     const tokens = `${approx(was.estimated)}${t("main.ctx.tokens", { tokens: was.tokens_before })}`;
     node.classList.add("ctx-compressed");
-    margin.appendChild(el("span", "ctx-compressed-badge", `🗜️ ${t("main.ctx.compressed_badge", { tokens })}`));
+    margin.appendChild(pictoEl("span", "ctx-compressed-badge", "compress", t("main.ctx.compressed_badge", { tokens })));
     const text = textBefore(turn, was);
     if (text !== null) {
       const key = `before:${call.id}:${segment.id}`; // its unfolding kept like the other folds
@@ -4747,7 +4751,7 @@ function producedPart(call, owner, turn, last) {
     if (live) ctxLive.reasoning = details.querySelector(".reasoning-text");
   }
   // Lot C: the harness closed the reasoning at its budget and relaunched the same call.
-  if (call.cut) part.appendChild(el("p", "ctx-harness-note", `⚙ ${t("main.ctx.produced.harness_note", { message: call.cut.message_text })}`));
+  if (call.cut) part.appendChild(pictoEl("p", "ctx-harness-note", "gear", t("main.ctx.produced.harness_note", { message: call.cut.message_text })));
   if (text) {
     const block = producedBlock("is-answer", t("main.ctx.produced.answer"), links);
     const pre = el("pre", "ctx-produced-text", text);
@@ -4797,7 +4801,7 @@ function betweenLine(owner, turn, call, next, nextNumber) {
   else if (names.length) text = t("main.ctx.between.results_read", { actions: joinList(parts), call: nextCall });
   else text = t("main.ctx.between.refusal_read", { actions: joinList(parts), call: nextCall });
   const line = el("div", "ctx-between");
-  line.appendChild(el("p", "", `⚙ ${text}`));
+  line.appendChild(pictoEl("p", "", "gear", text));
   if (owner === turn) {
     for (const step of tools.filter((s) => s.sub?.context)) {
       const show = el("button", "subagent-show", t("main.ctx.between.show_subagent", { id: step.sub.contextId }));
@@ -5012,7 +5016,7 @@ function formatCall(call) {
 function harnessEvent(title, tone, lines) {
   // DESIGN.md harness-event: red for a failure, primary for information.
   const card = el("div", `harness-event is-${tone}`);
-  card.appendChild(el("div", "step-title", `${tone === "error" ? "✖" : "ℹ"} ${title}`));
+  card.appendChild(pictoEl("div", "step-title", tone === "error" ? "cross" : "info", title));
   card.append(...lines);
   return card;
 }
@@ -5033,6 +5037,13 @@ function refreshTicks(root) {
 
 function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
+}
+
+// C6: a node holding a pictogram, rebuilt only when its name changes ("" empties it).
+function setPicto(node, name) {
+  if ((node.dataset.icon ?? "") === name) return;
+  node.dataset.icon = name;
+  node.replaceChildren(...(name ? [picto(name)] : []));
 }
 
 function hostOf(url) {
@@ -5152,7 +5163,7 @@ function connectBody(step) {
 function overflowCard(overflow, turn = null) {
   const card = el("div", "overflow-card");
   card.append(
-    el("h3", "", `⚠ ${t("main.orch.overflow.title")}`),
+    pictoEl("h3", "", "warn", t("main.orch.overflow.title")),
     el("p", "number", t("main.orch.overflow.figures", { used: overflow.used, usable: overflow.usable })),
     el("p", "", overflow.message_text)
   );
@@ -5184,7 +5195,7 @@ function outboundPayload(request, openSet = null) {
   // Story 23: « Données sortantes », the name the user looks for and the event log's.
   const head = el("summary", "outbound-head");
   head.append(
-    el("span", "outbound-tag", `🌐 ${t("main.hosting.network")}`),
+    pictoEl("span", "outbound-tag", "globe", t("main.hosting.network")),
     " · ",
     el("span", "outbound-label", t("main.outbound.label")),
     " ",
@@ -5603,14 +5614,14 @@ function malformedCard(p) {
 // ---------- orchestration rail (EXPERIENCE: turn-rail, turn-group, turn-step, harness-prep) ----------
 
 // Each actor's class and icon; its name in `main.orch.actors`.
-const ACTOR_STYLES = { model: ["is-model", "🤖"], harness: ["is-harness", "⚙"], user: ["is-user", "👤"] };
+const ACTOR_STYLES = { model: ["is-model", "robot"], harness: ["is-harness", "gear"], user: ["is-user", "person"] };
 const ACTOR_NAMES = section("main.orch.actors");
-const actorOf = (id) => [ACTOR_STYLES[id][0], `${ACTOR_STYLES[id][1]} ${ACTOR_NAMES[id]}`];
+const actorOf = (id) => [ACTOR_STYLES[id][0], ACTOR_NAMES[id], ACTOR_STYLES[id][1]];
 // The trigger badge of a line (story 9): class, icon, label (`main.trigger`).
-const TRIGGER_STYLES = { model: ["trigger-badge-model", "🤖 "] };
+const TRIGGER_STYLES = { model: ["trigger-badge-model", "robot"] };
 const TRIGGER_NAMES = section("main.trigger");
 const triggerOf = (id) => (TRIGGER_STYLES[id] ? [...TRIGGER_STYLES[id], TRIGGER_NAMES[id]] : null);
-const HOOK_ICONS = { h1: "🛡", h2: "📝", h3: "💉", h5: "✋" };
+const HOOK_ICONS = { h1: "shield", h2: "note", h3: "syringe", h5: "hand" };
 // A turn's status: its class, and its name in `main.orch.turn_status`.
 const TURN_STATUS_CLASSES = {
   completed: "is-done",
@@ -5655,7 +5666,7 @@ function turnRows(turn) {
   if (turn.overflow) {
     rows.push({
       key: `${turn.id}:overflow`,
-      icon: "✖",
+      icon: "cross",
       title: turn.contextId ? t("main.orch.rows.sub_overflow") : t("main.orch.rows.overflow"),
       actor: "harness",
       discipline: "harness",
@@ -5704,7 +5715,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (index === 0 && catalog) {
         rows.push({
           key: `${key}:catalog`,
-          icon: "🧰",
+          icon: "wrench",
           title: t("main.orch.rows.catalog"),
           actor: "harness",
           links: segmentLinks(context, "tool_catalog"),
@@ -5716,7 +5727,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (index > 0 && results) {
         rows.push({
           key: `${key}:reinject`,
-          icon: "↩",
+          icon: "return",
           title: t("main.orch.rows.reinject"),
           actor: "harness",
           links: segmentLinks(context, "tool_result"),
@@ -5747,7 +5758,7 @@ function stepRows(turn, step, i, calls, rows) {
       }
       rows.push({
         key: `${key}:call`,
-        icon: turn.kind === "compaction" ? "📝" : isFinal ? "💬" : "🤖",
+        icon: turn.kind === "compaction" ? "note" : isFinal ? "chat" : "robot",
         // V1.4 story 4: the compaction turn's only call is the summary.
         title:
           turn.kind === "compaction"
@@ -5770,7 +5781,7 @@ function stepRows(turn, step, i, calls, rows) {
         const asked = ended.tool_calls;
         rows.push({
           key: `${key}:ask`,
-          icon: "🗨",
+          icon: "chat",
           title: t("main.orch.rows.asks_tool"),
           actor: "model",
           discipline: "model",
@@ -5795,7 +5806,7 @@ function stepRows(turn, step, i, calls, rows) {
       const net = step.outbound?.length ? hostOf(step.outbound[0].url) : null;
       rows.push({
         key,
-        icon: harness ? { skills: "📘", global_memory: "💾" }[step.brick] || "📖" : "🔧",
+        icon: harness ? { skills: "book", global_memory: "disk" }[step.brick] || "book" : "wrench",
         // Story 34: a verb; the tool's label follows, as a note.
         title: harness ? step.started.phase_label : net ? t("main.orch.rows.runs_tool_out") : t("main.orch.rows.runs_tool"),
         note: harness ? "" : toolLabel(step.started.tool),
@@ -5817,7 +5828,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (step.approval) figure = step.resolved ? APPROVAL_FIGURES[step.resolved.decision] : t("main.orch.rows.pending");
       rows.push({
         key,
-        icon: HOOK_ICONS[p.hook] || "🪝",
+        icon: HOOK_ICONS[p.hook] || "hook",
         title: step.approval ? t("main.orch.approval.title") : `Hook ${p.hook.toUpperCase()} · ${p.hook_text}`,
         actor: step.approval ? "user" : "harness",
         trigger: hookTrigger(step),
@@ -5836,7 +5847,7 @@ function stepRows(turn, step, i, calls, rows) {
       const masked = p.mode === "flag" && p.detected && p.masked_text != null;
       rows.push({
         key,
-        icon: "🛡",
+        icon: "shield",
         title: `${p.guardrail_text} · ${p.direction_text}`,
         actor: "harness",
         figure: p.verdict_text,
@@ -5852,7 +5863,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (ended) figure = failed ? t("main.orch.error") : `${plural(ended.excerpts.length, "excerpt")} · ${seconds(ended.duration_ms)}`;
       rows.push({
         key,
-        icon: "📚",
+        icon: "layers",
         title: t("main.orch.rows.rag_search"),
         actor: "harness",
         figure,
@@ -5877,7 +5888,7 @@ function stepRows(turn, step, i, calls, rows) {
       }
       rows.push({
         key,
-        icon: "↕️",
+        icon: "updown",
         title: t("main.orch.rows.rerank"),
         actor: "harness",
         figure,
@@ -5893,7 +5904,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (ended) figure = compressionFigure(ended);
       rows.push({
         key,
-        icon: "🗜️",
+        icon: "compress",
         title: step.started.title_text,
         actor: "harness",
         figure,
@@ -5905,7 +5916,7 @@ function stepRows(turn, step, i, calls, rows) {
     } else if (step.type === "tool_call_malformed") {
       rows.push({
         key,
-        icon: "✖",
+        icon: "cross",
         title: t("main.orch.malformed.title"),
         actor: "harness",
         figure:
@@ -5924,7 +5935,7 @@ function stepRows(turn, step, i, calls, rows) {
       const title = turn.contextId ? t("main.orch.rows.sub_limit") : t("main.orch.rows.turn_limit");
       rows.push({
         key,
-        icon: retries ? "✖" : "⏹",
+        icon: retries ? "cross" : "stop",
         title,
         actor: "harness",
         figure: LIMITS[step.payload.limit] || step.payload.limit,
@@ -5941,7 +5952,7 @@ function stepRows(turn, step, i, calls, rows) {
       const reread = again > 0 ? t("main.orch.rows.again_tokens", { count: again }) : null;
       rows.push({
         key,
-        icon: "ℹ",
+        icon: "info",
         title: t("main.orch.rows.prefix"),
         actor: "harness",
         figure: [cause, reread].filter(Boolean).join(" · "),
@@ -5954,7 +5965,7 @@ function stepRows(turn, step, i, calls, rows) {
       // Lot C (N4): the reasoning reached its budget; the harness closed it and relaunched.
       rows.push({
         key,
-        icon: "✂",
+        icon: "scissors",
         title: t("main.orch.rows.reasoning_cut"),
         actor: "harness",
         figure: t("main.orch.rows.reasoning_cut_figure", { tokens: step.payload.reasoning_tokens, reserve: step.payload.answer_reserve }),
@@ -5966,7 +5977,7 @@ function stepRows(turn, step, i, calls, rows) {
       // Native providers 3/5 (CAP-5): a reasoning of an earlier turn thrown away by the provider.
       rows.push({
         key,
-        icon: "ℹ",
+        icon: "info",
         title: t("main.orch.rows.reasoning_dropped"),
         actor: "harness",
         figure: DROP_REASONS[step.payload.reason] || step.payload.reason,
@@ -5997,7 +6008,7 @@ function delegateRow(turn, step, key) {
   const failed = Boolean(ended && !["ok", "cancelled"].includes(ended.status));
   return {
     key,
-    icon: "👥",
+    icon: "users",
     title: t("main.orch.sub.title"),
     actor: "model",
     trigger: step.trigger,
@@ -6120,7 +6131,7 @@ function connectRow(step) {
   if (ended) figure = failed ? t("main.orch.connect.down") : `${t("main.orch.connect.connected")} · ${plural(ended.tools.length, "tool")}`;
   return {
     key: `mcp:${step.seq}`,
-    icon: failed ? "⊘" : "🔌",
+    icon: failed ? "cross" : "plug",
     title: mcpServerLabel(step.started.server),
     note: failed ? ended.error_text : "",
     actor: "harness",
@@ -6173,10 +6184,10 @@ function stepNode(row, open, flags) {
       trigger: el("span", "turn-step-trigger"),
       actor: el("span", "turn-step-actor"),
       via: el("span", "turn-step-via", ` · ${t("main.orch.via_network")}`),
-      netMark: el("span", "net-mark", `🌐 ${t("main.hosting.network")} →`),
+      netMark: pictoEl("span", "net-mark", "globe", `${t("main.hosting.network")} →`),
       netHost: el("span", "net-host"),
     });
-    // « 🌐 RÉSEAU → host » wraps as one piece; only its host shrinks (story 8d).
+    // « (globe) RÉSEAU → host » wraps as one piece; only its host shrinks (story 8d).
     const net = el("span", "turn-step-net");
     net.append(parts.netMark, parts.netHost);
     parts.meta.append(parts.trigger, parts.actor, parts.via, net);
@@ -6203,7 +6214,7 @@ function stepNode(row, open, flags) {
   node.seen = true;
   node.sticky = Boolean(row.sticky);
   setText(node.tile, rowLetter(row));
-  setText(node.icon, row.icon);
+  setPicto(node.icon, row.icon);
   if (node.tile.dataset.discipline !== row.discipline) node.tile.dataset.discipline = row.discipline;
   if (node.root.dataset.discipline !== row.discipline) node.root.dataset.discipline = row.discipline;
   setLinks(node.root, row.links);
@@ -6214,11 +6225,15 @@ function stepNode(row, open, flags) {
   node.trigger.hidden = !trigger;
   const triggerClass = `turn-step-trigger ${trigger ? trigger[0] : ""}`;
   if (node.trigger.className !== triggerClass) node.trigger.className = triggerClass;
-  setText(node.triggerIcon, trigger ? trigger[1] : "");
+  setPicto(node.triggerIcon, trigger ? trigger[1] : "");
   setText(node.triggerLabel, trigger ? trigger[2] : "");
-  const [actorClass, actorLabel] = actorOf(row.actor);
+  const [actorClass, actorLabel, actorIcon] = actorOf(row.actor);
   node.actor.className = `turn-step-actor ${actorClass}`;
-  setText(node.actor, actorLabel);
+  if (node.actor.dataset.label !== actorLabel || node.actor.dataset.icon !== actorIcon) {
+    node.actor.dataset.label = actorLabel;
+    node.actor.dataset.icon = actorIcon;
+    node.actor.replaceChildren(picto(actorIcon), actorLabel);
+  }
   node.via.hidden = !row.via;
   node.netMark.hidden = !row.net;
   node.netHost.hidden = !row.net;
@@ -6990,20 +7005,20 @@ function toggleJournal() {
 
 // Brick id -> chip icon in the harness frame (formatting only).
 const BRICK_ICONS = {
-  short_memory: "🧠",
-  system_prompt: "📜",
-  global_memory: "💾",
-  reasoning: "💭",
-  tools: "🔧",
-  mcp: "🔌",
-  skills: "📘",
-  hooks: "🪝",
-  subagent: "👥",
-  rag: "📚",
-  compression: "🗜️",
+  short_memory: "brain",
+  system_prompt: "scroll",
+  global_memory: "disk",
+  reasoning: "bulb",
+  tools: "wrench",
+  mcp: "plug",
+  skills: "book",
+  hooks: "hook",
+  subagent: "users",
+  rag: "layers",
+  compression: "compress",
 };
 // A component with its own icon in the harness frame (story 16: the reranker).
-const COMPONENT_ICONS = { "rag.reranker": "↕️" };
+const COMPONENT_ICONS = { "rag.reranker": "updown" };
 const POSE_LABELS = section("main.schema.poses");
 // Hook id -> its point of attachment, in the order the strip lists them (formatting only, like
 // HOOK_ICONS): the order of a turn, from the user's message to its end.
@@ -7011,24 +7026,24 @@ const HOOK_POINT_ORDER = ["h3", "h1", "h5", "h2"];
 const HOOK_POINTS = section("main.schema.hook_points");
 // Tool name -> icon of its round tile (formatting only); any other tool gets the wrench.
 const TOOL_ICONS = {
-  get_datetime: "🕐",
-  calculator: "🧮",
-  read_file: "📂",
-  search_documents: "🔍",
-  public_holidays: "📅",
-  wikipedia_summary: "🔎",
-  fetch_page: "🔗",
+  get_datetime: "clock",
+  calculator: "calculator",
+  read_file: "folder",
+  search_documents: "search",
+  public_holidays: "calendar",
+  wikipedia_summary: "search",
+  fetch_page: "link",
 };
 // The bins (EXPERIENCE: arch-group), by `node.kind` and `node.hosting` of `architecture_changed`
 // (AD-12), each in a column of its zone: [Outils], [Serveurs MCP, Fichiers], [Skills] on the
 // workstation, [Outils réseau, Serveurs MCP publics] on the network side.
 const ARCH_GROUPS = [
-  { zone: "local", col: 0, kind: "tool", hosting: "local", shape: "tool", icon: "🔧", title: "tools" },
-  { zone: "local", col: 1, kind: "mcp_server", hosting: "local", shape: "mcp", icon: "🔌", title: "mcp_servers" },
-  { zone: "local", col: 1, kind: "file", shape: "file", icon: "📄", title: "files" },
-  { zone: "local", col: 2, kind: "skill", shape: "skill", icon: "📘", title: "skills" },
-  { zone: "network", col: 0, kind: "tool", hosting: "network", shape: "tool", icon: "🔧", title: "network_tools" },
-  { zone: "network", col: 0, kind: "mcp_server", hosting: "network", shape: "mcp", icon: "🔌", title: "public_mcp_servers" },
+  { zone: "local", col: 0, kind: "tool", hosting: "local", shape: "tool", icon: "wrench", title: "tools" },
+  { zone: "local", col: 1, kind: "mcp_server", hosting: "local", shape: "mcp", icon: "plug", title: "mcp_servers" },
+  { zone: "local", col: 1, kind: "file", shape: "file", icon: "doc", title: "files" },
+  { zone: "local", col: 2, kind: "skill", shape: "skill", icon: "book", title: "skills" },
+  { zone: "network", col: 0, kind: "tool", hosting: "network", shape: "tool", icon: "wrench", title: "network_tools" },
+  { zone: "network", col: 0, kind: "mcp_server", hosting: "network", shape: "mcp", icon: "plug", title: "public_mcp_servers" },
 ];
 const GROUP_TITLES = section("main.schema.groups");
 const SHAPE_LABELS = section("main.schema.shapes");
@@ -7086,8 +7101,8 @@ function robot(pose, modelNode, sub = false) {
     ...face
   );
   if (pose === "tool") {
-    const icon = svgEl("text", { x: cx + 26, y: 76, "text-anchor": "middle", class: "robot-badge-icon" });
-    icon.textContent = "🔧";
+    const icon = svgEl("g", { class: "robot-badge-icon" });
+    icon.append(svgEl("use", { href: "/static/icons.svg#i-wrench", x: cx + 20, y: 66, width: 12, height: 12 }));
     svg.append(svgEl("circle", { class: "robot-badge", cx: cx + 26, cy: 72, r: 9 }), icon);
   }
   button.append(svg, el("span", "robot-label", sub ? t("main.schema.subagent") : t("main.schema.model")));
@@ -7338,8 +7353,9 @@ function buildSchema(root, nodes, anyBrick, hooks, blocked, robotNodes) {
   const core = el("div", "arch-core");
   const chips = el("div", "arch-chips");
   for (const node of nodes.filter((n) => n.kind === "brick")) {
-    const icon = COMPONENT_ICONS[node.id] || BRICK_ICONS[node.id.split(".")[0]] || "🧩";
-    const chip = schemaButton("arch-chip", node.id, `${icon} ${node.label_text}`);
+    const icon = COMPONENT_ICONS[node.id] || BRICK_ICONS[node.id.split(".")[0]] || "puzzle";
+    const chip = schemaButton("arch-chip", node.id);
+    chip.append(picto(icon), node.label_text);
     chip.dataset.discipline = nodeDiscipline(node); // story 33
     chip.classList.toggle("is-unavailable", !node.available);
     chip.title = [node.available ? node.label_text : labelValue(node.label_text, node.reason_text), node.detail_text]
@@ -7367,11 +7383,11 @@ function buildSchema(root, nodes, anyBrick, hooks, blocked, robotNodes) {
     const address = (model.server_url || "").replace(/^https?:\/\//, "");
     const box = el("div", "arch-server-model");
     box.title = t("main.schema.served_title", { provider: model.provider, address });
-    box.append(robotRow, el("span", "arch-node-name", `🖥 ${model.provider} · ${address}`));
+    box.append(robotRow, pictoEl("span", "arch-node-name", "monitor", `${model.provider} · ${address}`));
     localRow.appendChild(box);
   }
   localRow.append(...schemaColumns("local", nodes));
-  local.append(el("span", "arch-zone-label", `🖥 ${t("main.schema.workstation")}`), localRow);
+  local.append(pictoEl("span", "arch-zone-label", "monitor", t("main.schema.workstation")), localRow);
 
   const boundary = el("div", "arch-boundary");
   boundary.appendChild(el("span", "arch-boundary-label", t("main.schema.boundary")));
@@ -7382,12 +7398,12 @@ function buildSchema(root, nodes, anyBrick, hooks, blocked, robotNodes) {
   if (cloud) {
     const box = el("div", "arch-cloud-model");
     box.title = t("main.schema.cloud_title", { provider: model.provider });
-    box.append(robotRow, el("span", "arch-node-name", `🌐 ${model.provider}`));
+    box.append(robotRow, pictoEl("span", "arch-node-name", "globe", model.provider));
     networkCols.unshift(box);
   }
   if (networkCols.length) networkRow.append(...networkCols);
   else networkRow.appendChild(el("p", "arch-zone-empty", t("main.schema.no_network")));
-  network.append(el("span", "arch-zone-label", `🌐 ${t("main.hosting.network")} · ${t("main.schema.off_workstation")}`), networkRow);
+  network.append(pictoEl("span", "arch-zone-label", "globe", `${t("main.hosting.network")} · ${t("main.schema.off_workstation")}`), networkRow);
 
   // The trunk, the rails and the path, drawn over the pieces once they are laid out.
   schemaWires.clear();
@@ -7399,7 +7415,7 @@ function buildSchema(root, nodes, anyBrick, hooks, blocked, robotNodes) {
 // switched off (unchecked, or H5 after « Autoriser et ne plus demander ») stays, dashed grey.
 function hookStrip(options, byId, blocked) {
   const strip = el("div", "arch-hook-strip");
-  strip.appendChild(el("span", "arch-hook-strip-tag", `🪝 ${t("main.schema.hook_strip")}`));
+  strip.appendChild(pictoEl("span", "arch-hook-strip-tag", "hook", t("main.schema.hook_strip")));
   const order = HOOK_POINT_ORDER;
   const rank = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
   for (const option of [...options].sort((a, b) => rank(a.id) - rank(b.id))) {
@@ -7407,13 +7423,18 @@ function hookStrip(options, byId, blocked) {
     const off = !byId[id]; // enabled hooks only are in `architecture_changed`
     const isBlocked = !off && blocked.includes(id);
     const point = HOOK_POINTS[option.id] || "";
-    const state = isBlocked ? ` · ✖ ${t("main.schema.hook_blocked")}` : off ? ` · ${t("main.schema.hook_off")}` : "";
     const hook = schemaButton("arch-hook", id);
     hook.dataset.discipline = brickCategory("hooks") ?? "harness"; // story 33
     hook.classList.toggle("is-off", off);
     hook.classList.toggle("is-blocked", isBlocked);
     hook.append(
-      el("span", "arch-hook-name", `${HOOK_ICONS[option.id] || "🪝"} ${option.label_text}${state}`),
+      (() => {
+        const name = el("span", "arch-hook-name");
+        name.append(picto(HOOK_ICONS[option.id] || "hook"), option.label_text);
+        if (isBlocked) name.append(" · ", picto("cross"), t("main.schema.hook_blocked"));
+        else if (off) name.append(` · ${t("main.schema.hook_off")}`);
+        return name;
+      })(),
       el("span", "arch-hook-point", point)
     );
     hook.title = [
@@ -7449,7 +7470,7 @@ function schemaGroup(group, members) {
   bin.setAttribute("aria-label", labelValue(title, String(members.length)));
   const list = el("div", "arch-group-nodes");
   for (const node of members) list.append(...schemaNode(node, group.shape));
-  bin.append(el("span", "arch-group-title", `${group.icon} ${title} · ${members.length}`), list);
+  bin.append(pictoEl("span", "arch-group-title", group.icon, `${title} · ${members.length}`), list);
   return bin;
 }
 
@@ -7474,8 +7495,8 @@ function schemaNode(node, shape) {
   button.dataset.discipline = nodeDiscipline(node); // story 33
   button.classList.toggle("is-unavailable", unavailable);
   button.classList.toggle("is-loaded", loaded);
-  let icon = { tool: TOOL_ICONS[node.id.slice(6)] || "🔧", mcp: "🔌", file: "📄" }[shape] || null;
-  if (unavailable) icon = "⊘"; // the crossed-out icon of DESIGN.md > arch-node-unavailable
+  let icon = { tool: TOOL_ICONS[node.id.slice(6)] || "wrench", mcp: "plug", file: "doc" }[shape] || null;
+  if (unavailable) icon = "cross"; // the crossed-out icon of DESIGN.md > arch-node-unavailable
   // Story 34: a network tool or server says whether the last turn shown reached it, as the
   // outbound summary under the schema does; without a turn shown, the session's state.
   const perTurn = network && (shape === "tool" || shape === "mcp") && schemaTurn !== null;
@@ -7487,11 +7508,19 @@ function schemaNode(node, shape) {
   else if (perTurn) pill = turnState;
   else if (shape === "mcp") pill = notContacted ? t("main.schema.not_contacted") : plural(tools.length, "tool");
   else if (notContacted) pill = t("main.schema.not_contacted");
-  else if (loaded) pill = "✓"; // a skill's bin is narrow: « Chargé » is in its accessible name and tooltip
-  if (icon) button.appendChild(el("span", "arch-node-icon", icon));
+  else if (loaded) pill = true; // a skill's bin is narrow: « Chargé » is in its accessible name and tooltip
+  if (icon) {
+    const mark = el("span", "arch-node-icon");
+    mark.appendChild(picto(icon));
+    button.appendChild(mark);
+  }
   // A network node carries its globe on the node itself, not only on its zone (FR-13).
-  button.appendChild(el("span", "arch-node-name", network ? `🌐 ${node.label_text}` : node.label_text));
-  if (pill) button.appendChild(el("span", "arch-node-pill", pill));
+  button.appendChild(network ? pictoEl("span", "arch-node-name", "globe", node.label_text) : el("span", "arch-node-name", node.label_text));
+  if (pill === true) {
+    const done = el("span", "arch-node-pill");
+    done.appendChild(picto("check"));
+    button.appendChild(done);
+  } else if (pill) button.appendChild(el("span", "arch-node-pill", pill));
 
   const tooltip = [`${node.label_text} · ${SHAPE_LABELS[shape]} · ${network ? t("main.hosting.network") : t("main.schema.on_workstation")}`];
   if (unavailable) tooltip.push(t("main.schema.unavailable_reason", { reason: node.reason_text }));
@@ -7573,12 +7602,12 @@ function drawSchemaWires({ height, box }) {
   if (a?.mode === "blocked") {
     // Stopped at the strip: the tool is never reached.
     const y = F.b + 14;
-    parts.push(wire(`M${sx},${sy} V${y - 12}`, "diagram-path-block"), marker(sx, y, "✖", "is-block"));
+    parts.push(wire(`M${sx},${sy} V${y - 12}`, "diagram-path-block"), marker(sx, y, "cross", "is-block"));
   } else if (a?.mode === "pending") {
     // H5 waits for the user: stopped before the boundary, nothing has left the workstation.
     const stopX = fx - 18;
     const d = `M${sx},${sy} V${by} H${stopX}`;
-    parts.push(wire(d, "diagram-path"), wire(d, "diagram-path-core"), marker(stopX, by, "✋", "is-stop"));
+    parts.push(wire(d, "diagram-path"), wire(d, "diagram-path-core"), marker(stopX, by, "hand", "is-stop"));
   } else if (a?.target) {
     const node = arch.querySelector(`.arch-node[data-component="${cssEscape(a.target)}"]`);
     const col = node?.closest(".arch-col");

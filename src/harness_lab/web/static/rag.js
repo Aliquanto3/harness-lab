@@ -20,6 +20,7 @@
 // `t()`, its formats from the language (`i18n.js`); the workshop's texts stay those of
 // `content/rag_lab.yaml`, read in the session's language by `GET /api/rag_lab`.
 
+import { prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
@@ -2231,6 +2232,8 @@ function renderContent() {
     const value = text(node.dataset.text);
     if (value) node.textContent = value;
   }
+  const compose = document.querySelector("#rag-modes [data-mode=compose]"); // C6: the label stays written
+  if (compose && !compose.querySelector(".ico")) prependPicto(compose, "pencil");
   if (store.content) {
     $("rag-title").textContent = store.content.title_text;
     $("rag-intro").textContent = store.content.intro_text;

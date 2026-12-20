@@ -79,11 +79,11 @@ export function wire(d, className) {
   return svgEl("path", { d, class: className });
 }
 
-// A round marker on a wire (`is-stop` ✋, `is-block` ✖).
-export function marker(x, y, text, className = "") {
+// A round marker on a wire (`is-stop` hand, `is-block` cross).
+export function marker(x, y, name, className = "") {
   const g = svgEl("g", { class: `diagram-marker ${className}`.trim() });
-  const label = svgEl("text", { x, y: y + 4, "text-anchor": "middle" });
-  label.textContent = text;
+  // C6: `name` is a pictogram of icons.svg (`hand`, `cross`), drawn in the disc.
+  const label = svgEl("use", { href: `/static/icons.svg#i-${name}`, x: x - 8, y: y - 8, width: 16, height: 16 });
   g.append(svgEl("circle", { cx: x, cy: y, r: 12 }), label);
   return g;
 }

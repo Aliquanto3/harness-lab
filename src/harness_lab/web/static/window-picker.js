@@ -4,6 +4,7 @@
 // only lays them out, marks the choice noted and says why « Appliquer » is disabled.
 import { announceFloating, closeWhenOtherOpens } from "./floating.js";
 import { numberFormat, t } from "./i18n.js";
+import { iconEl } from "./icons.js"; // C6
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 
 let page = null; // { getSessionState, onStatus }, once mounted
@@ -261,8 +262,8 @@ function windowChoiceNode(choice) {
   figures.append(el("span", "window-choice-line", choice.kv_text), el("span", "window-choice-line", choice.read_text));
   if (choice.bound_text) figures.append(el("span", "window-choice-line window-choice-bound", choice.bound_text));
   const verdict = choice.fits
-    ? el("span", "window-choice-verdict is-fits", `✓ ${t("main.window.fits")}`)
-    : el("span", "window-choice-verdict is-refused", `⚠ ${choice.refusal_text}`);
+    ? iconEl("span", "window-choice-verdict is-fits", "check", t("main.window.fits"))
+    : iconEl("span", "window-choice-verdict is-refused", "warn", choice.refusal_text);
   verdict.id = `window-choice-${choice.window}-verdict`;
   details.append(figures, verdict);
   // The figures and the verdict (a refused choice's reason) describe the radio.

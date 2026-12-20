@@ -265,7 +265,7 @@ stages:
         Die Engine legt weder die Attention-Gewichte noch die verborgenen Zustände offen:
         {n} Tokens, 8 Zahlen pro Vektor und eine Handvoll Neuronen zeigen die Form der
         Rechnung; die Farben sind erfunden, die Zahlen im Feld sind die des Modells.
-    banner_title_text: "⚠ Vereinfachtes Schema, ungenau für diese Architektur."
+    banner_title_text: "Vereinfachtes Schema, ungenau für diese Architektur."
     banner_hybrid_text: >-
       {modele} ist hybrid: nur eine von {intervalle} Schichten macht volle Attention; die
       anderen sind rekurrente Schichten (ein Zustand fester Größe), hier als Attention-Schichten
@@ -318,7 +318,7 @@ stages:
         Vokabulars, {reste}, wird hier nicht gezogen).
     arrow_draw_text: "ein Token wird nach diesen Chancen ausgelost"
     token_title_text: "Gezogenes Token"
-    draw_button_text: "🎲 Nächstes Token ziehen"
+    draw_button_text: "Nächstes Token ziehen"
     append_text: "↺ Anhängen"
     undo_text: "Letztes entfernen"
     none_text: "noch kein Token gezogen"

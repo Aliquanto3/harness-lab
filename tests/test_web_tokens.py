@@ -271,7 +271,7 @@ _THEME_PAIRS = [
     ("warning-line", "warning-soft", 4.5),
     ("state-ok", "surface-raised", 4.5),
     # Non-text, 3:1: control borders, the focus ring, the marks of a state, a discipline's
-    # fill (the yellow network one is never alone: a label or a 🌐 sits beside it).
+    # fill (the yellow network one is never alone: a label or a globe sits beside it).
     ("line-strong", "surface-raised", 3.0),
     ("line-strong", "surface", 3.0),
     # The track of a brick switch, off (`ink-soft`), on its card: raised, or the soft fill of an

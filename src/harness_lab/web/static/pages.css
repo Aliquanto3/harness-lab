@@ -652,7 +652,15 @@ body.annex-page {
 }
 
 .annex-page .hosting-tag-network::before {
-  content: "🌐 ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/globe.svg) center / contain no-repeat;
+  mask: url(/static/icons/globe.svg) center / contain no-repeat;
 }
 
 /* COMMON BUTTON TEMPLATE (K-13). One template for every page: `.button-primary` (neutral, filled),
@@ -1466,6 +1474,29 @@ body.annex-page {
   background: var(--color-surface-raised);
 }
 
+/* C6: the pictograms (icons.js, icons.svg): the size of the line, the colour of the text
+   (`currentColor`), so a line keeps its height and the contrast follows the theme. */
+.ico {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  vertical-align: -0.18em;
+  margin-inline-end: 0.3em;
+  fill: none;
+  stroke: currentColor;
+  overflow: visible;
+}
+
+.ico:only-child {
+  margin-inline-end: 0; /* a pictogram alone (a tile, a marker) is centred by its box */
+}
+
+/* « Demander » (a person): the orange of « à confirmer » (`.status-chip-mid`), by token. */
+.ico-ask {
+  color: var(--color-warning-line);
+}
+
 /* state-pill: a dot and a word; the colour never carries the state alone, never yellow. */
 .annex-page .state-pill {
   display: inline-flex;
@@ -1524,11 +1555,18 @@ body.annex-page {
 }
 
 .annex-page .state-pill.is-warning::before {
-  content: "⚠";
-  width: auto;
-  height: auto;
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/warn.svg) center / contain no-repeat;
+  mask: url(/static/icons/warn.svg) center / contain no-repeat;
   border: 0;
   border-radius: 0;
+  margin-right: 0;
 }
 
 @media (width < 640px) {
@@ -1626,15 +1664,12 @@ body.annex-page {
   stroke: var(--color-state-blocked);
 }
 
-.diagram-marker text {
-  fill: var(--color-ink); /* story 31: SVG text is black by default, lost on a dark disc */
-  font-family: var(--typography-label-font-family);
-  font-size: var(--typography-label-font-size);
-  font-weight: 600;
+.diagram-marker use {
+  color: var(--color-ink); /* C6: the pictogram follows the theme, on the disc */
 }
 
-.diagram-marker.is-block text {
-  fill: var(--color-on-status);
+.diagram-marker.is-block use {
+  color: var(--color-on-status);
 }
 
 @keyframes diagram-flow {
@@ -2719,10 +2754,34 @@ body.stage-mode .right .pane-hide {
 }
 
 /* F12: the checks panel's summary carries a sign of the worst state (never colour alone). */
-.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="warn"]::before { content: "⚠ "; }
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="warn"]::before { content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/warn.svg) center / contain no-repeat;
+  mask: url(/static/icons/warn.svg) center / contain no-repeat; }
 .annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="fail"]::before,
-.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="blocking"]::before { content: "✕ "; }
-.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="ok"]::before { content: "✓ "; }
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="blocking"]::before { content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/cross.svg) center / contain no-repeat;
+  mask: url(/static/icons/cross.svg) center / contain no-repeat; }
+.annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="ok"]::before { content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/check.svg) center / contain no-repeat;
+  mask: url(/static/icons/check.svg) center / contain no-repeat; }
 .annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="warn"],
 .annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="fail"],
 .annex-page .diagnostic-models.is-compact-view .checks-panel-summary[data-state="blocking"] {

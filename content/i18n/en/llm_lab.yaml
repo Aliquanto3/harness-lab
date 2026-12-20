@@ -264,7 +264,7 @@ stages:
         The engine exposes neither the attention weights nor the hidden states: {n} tokens, 8
         numbers per vector and a handful of neurons show the shape of the computation; the
         colours are made up, the panel's figures are the model's.
-    banner_title_text: "⚠ Simplified diagram, inaccurate for this architecture."
+    banner_title_text: "Simplified diagram, inaccurate for this architecture."
     banner_hybrid_text: >-
       {modele} is hybrid: only one layer in {intervalle} does full attention; the others are
       recurrent layers (a state of fixed size), drawn here as attention layers.
@@ -316,7 +316,7 @@ stages:
         vocabulary, {reste}, is not drawn here).
     arrow_draw_text: "a token is drawn at random by these chances"
     token_title_text: "Token drawn"
-    draw_button_text: "🎲 Draw the next token"
+    draw_button_text: "Draw the next token"
     append_text: "↺ Add at the end"
     undo_text: "Remove the last one"
     none_text: "no token drawn yet"

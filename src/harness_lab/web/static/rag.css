@@ -297,13 +297,29 @@ body.rag-page {
 }
 
 [data-run="ok"] .rag-seq-status::before {
-  content: "✓ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/check.svg) center / contain no-repeat;
+  mask: url(/static/icons/check.svg) center / contain no-repeat;
   color: var(--color-discipline-context);
   font-weight: 700;
 }
 
 [data-run="error"] .rag-seq-status::before {
-  content: "✖ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/cross.svg) center / contain no-repeat;
+  mask: url(/static/icons/cross.svg) center / contain no-repeat;
   color: var(--color-danger);
 }
 
@@ -428,7 +444,15 @@ body.rag-page {
 }
 
 .rag-chain-note::before {
-  content: "⚠ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/warn.svg) center / contain no-repeat;
+  mask: url(/static/icons/warn.svg) center / contain no-repeat;
 }
 
 /* The architecture: the components, by group (the training slides RAG_0 to RAG_6). */
@@ -510,7 +534,15 @@ body.rag-page {
 }
 
 .rag-arch-download::before {
-  content: "⬇ " / "";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/arrow-down.svg) center / contain no-repeat;
+  mask: url(/static/icons/arrow-down.svg) center / contain no-repeat;
 }
 
 .rag-arch-download-hint {
@@ -918,7 +950,15 @@ body.rag-page {
 }
 
 .rag-status.is-error::before {
-  content: "✖ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/cross.svg) center / contain no-repeat;
+  mask: url(/static/icons/cross.svg) center / contain no-repeat;
   color: var(--color-danger);
 }
 
@@ -1269,7 +1309,15 @@ body.rag-page {
 
 .rag-chain-refusal::before,
 .rag-chain-refusal-general::before {
-  content: "✖ ";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/cross.svg) center / contain no-repeat;
+  mask: url(/static/icons/cross.svg) center / contain no-repeat;
 }
 
 .rag-chain-refusal-general[hidden] {
@@ -2445,7 +2493,15 @@ body.rag-page {
 
 .rag-button-secondary[role="switch"][aria-checked="true"]::before,
 .rag-atk-modes > .rag-button-secondary[aria-pressed="true"]::before {
-  content: "✓\00a0" / "";
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: url(/static/icons/check.svg) center / contain no-repeat;
+  mask: url(/static/icons/check.svg) center / contain no-repeat;
 }
 
 .rag-button-secondary[role="switch"]:focus-visible,

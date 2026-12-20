@@ -10,6 +10,8 @@
 //   `data-i18n-aria-label` and `data-i18n-placeholder` name the key replacing it, so the page
 //   stays readable when the route fails.
 
+import { prependIcon } from "./icons.js";
+
 const LOCALES = { fr: "fr-FR", en: "en-GB", de: "de-DE" };
 const ATTRIBUTES = [
   ["i18nTitle", "title"],
@@ -131,11 +133,17 @@ const LINK_NAMES = { "/": "home", "/llm": "llm", "/rag": "rag", "/mcp": "mcp", "
 // A key the catalogue lacks leaves the French of the HTML.
 export function applyTexts(root = document) {
   for (const node of root.querySelectorAll("[data-i18n]")) {
-    if (has(node.dataset.i18n)) node.textContent = t(node.dataset.i18n);
+    if (!has(node.dataset.i18n)) continue;
+    node.textContent = t(node.dataset.i18n);
   }
   for (const link of root.querySelectorAll("[data-i18n-links] a:not([data-i18n]):not(.site-nav-brand)")) {
     const name = LINK_NAMES[link.getAttribute("href")];
-    if (name && has(`common.links.${name}`)) link.textContent = t(`common.links.${name}`);
+    if (!name || !has(`common.links.${name}`)) continue;
+    link.textContent = t(`common.links.${name}`);
+  }
+  // C6: `data-icon="wrench"`: the pictogram before the label (aria-hidden, the label is written).
+  for (const node of root.querySelectorAll("[data-icon]")) {
+    if (!node.querySelector(":scope > .ico")) prependIcon(node, node.dataset.icon);
   }
   for (const [data, attribute] of ATTRIBUTES) {
     const selector = `[data-${data.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`;
