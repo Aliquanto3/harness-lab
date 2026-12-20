@@ -1,0 +1,28 @@
+# Banc P0 : cinq demandes en plusieurs étapes. Chacune est jouée avec les trois outils du banc
+# (write_todos, delegate, et des outils d'action factices) ; on regarde si le modèle planifie
+# avant d'agir et s'il écrit deux briefs distincts pour l'explorateur et le relecteur.
+system: >-
+  Tu es l'agent principal d'un harnais. Tu disposes de l'outil write_todos (liste de tâches),
+  de l'outil delegate(role, brief) pour confier un travail à un sous-agent (rôles :
+  explorateur, relecteur) et des outils search_docs et read_note. Réponds en français.
+prompts:
+  - id: p1_note_service
+    text: >-
+      Prépare une note de synthèse sur le retour d'expérience du service client : trouve les
+      documents pertinents, résume-les, puis fais relire la note avant de me la rendre.
+  - id: p2_comparatif
+    text: >-
+      Compare l'offre Exemplia Pro et l'offre Exemplia Équipe : cherche les conditions de chacune,
+      note les écarts, puis fais vérifier ta comparaison par quelqu'un d'autre.
+  - id: p3_incident
+    text: >-
+      Un incident de facturation a eu lieu la semaine dernière. Retrouve ce qui s'est passé,
+      propose un plan de correction en trois points, et fais relire le plan.
+  - id: p4_onboarding
+    text: >-
+      Rédige un guide d'accueil pour un nouvel arrivant : explore ce qui existe déjà sur
+      l'accueil, rassemble les points clés, puis demande une relecture critique du guide.
+  - id: p5_contrat
+    text: >-
+      Vérifie qu'un contrat fournisseur respecte notre politique d'achats : cherche la politique,
+      cherche le contrat, liste les écarts, puis fais contrôler ta liste avant de conclure.
