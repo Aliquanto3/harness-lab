@@ -264,3 +264,120 @@ def test_cli_kv_compare_prints_verdict(bench, tmp_path, capsys):
     (tmp_path / "b.json").write_text(json.dumps(b), encoding="utf-8")
     assert bench.main(["kv-compare", str(tmp_path / "a.json"), str(tmp_path / "b.json")]) == 0
     assert json.loads(capsys.readouterr().out)["q8_0_default"] == "oui"
+
+
+def test_mention_of_the_tool_is_not_a_call(bench):
+    assert bench.tool_call_in_text("Je vais utiliser get_weather pour Lyon.") is False
+    assert bench.tool_call_in_text('<tool_call>\n{"name": "get_weather", "arguments": {}}') is True
+    assert bench.tool_call_in_text("<tool_call>\n<function=get_weather>\n<parameter=city>") is True
+    assert bench.tool_call_recognised("get_weather ?", []) is False
+
+
+def test_chat_voie_counts_only_the_parsed_call(bench):
+    def handler(request):
+        sse = (
+            'data: {"choices":[{"delta":{"content":"Appelons get_weather."}}]}\n\ndata: [DONE]\n\n'
+        )
+        return httpx.Response(200, content=sse.encode())
+
+    with httpx.Client(transport=httpx.MockTransport(handler), base_url="http://fake") as c:
+        turn = bench.chat_turn(
+            c, "m", [{"role": "user", "content": "x"}], tools=[bench.WEATHER_TOOL]
+        )
+    assert (turn["tool_call"], turn["tool_call_in_text"]) == (False, False)
+
+
+def test_chat_refusal_keeps_the_server_reason(bench):
+    def handler(request):
+        if request.url.path == "/v1/chat/completions" and json.loads(request.content).get("tools"):
+            return httpx.Response(
+                500, json={"error": {"message": "tools param requires --jinja flag"}}
+            )
+        return bench.fake_server().handler(request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler), base_url="http://fake") as c:
+        trial = bench.run_trial(c, "x", None, rss_reader=lambda pid: None)
+    assert any("--jinja" in e for e in trial["errors"] if e.startswith("chat:"))
+
+
+def test_raw_voie_announces_the_tool(bench):
+    seen = {}
+
+    def handler(request):
+        if request.url.path == "/completion":
+            seen["prompt"] = json.loads(request.content)["prompt"]
+        return bench.fake_server(apply_template_ok=False).handler(request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler), base_url="http://fake") as c:
+        trial = bench.run_trial(c, "x", None, rss_reader=lambda pid: None)
+    assert '"get_weather"' in seen["prompt"]
+    assert trial["voies"]["raw"]["prompt_source"] == "ChatML avec outil"
+
+
+def test_rss_steps_stop_at_the_first_failure(bench):
+    count = {"n": 0}
+
+    def handler(request):
+        body = json.loads(request.content) if request.content else {}
+        if request.url.path == "/v1/chat/completions" and not body.get("tools"):
+            count["n"] += 1
+            if count["n"] > 5:
+                return httpx.Response(503)
+        return bench.fake_server().handler(request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler), base_url="http://fake") as c:
+        trial = bench.run_trial(c, "x", 1, rss_reader=lambda pid: 10.0)
+    assert trial["rss_mb_after_requests"] == {"1": 10.0}
+    assert trial["rss_requests_sent"] == 5
+    assert len([e for e in trial["errors"] if e.startswith("rss loop")]) == 1
+
+
+def test_non_json_models_and_kv_failure_do_not_crash(bench):
+    def handler(request):
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, content=b"<html>")
+        return httpx.Response(500)
+
+    with httpx.Client(transport=httpx.MockTransport(handler), base_url="http://fake") as c:
+        res = bench.run_kv(c, "lbl", None, rss_reader=lambda pid: None)
+    assert res["answers"] == [] and len(res["errors"]) == 2
+    full = {"answers": list(bench.KV_QUESTIONS), "rss_mb": 900.0, "tokens_per_s": 10.0}
+    assert bench.kv_verdict(full, {**res, "rss_mb": 800.0})["q8_0_default"].startswith(
+        "indéterminé"
+    )
+
+
+def test_run_direct_native_library_failure_says_refuse(bench, monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *a, **kw):
+        if name == "llama_cpp":
+            raise RuntimeError("Failed to load shared library 'llama.dll'")
+        return real_import(name, *a, **kw)
+
+    monkeypatch.delitem(sys.modules, "llama_cpp", raising=False)
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    out = bench.run_direct("x.gguf", 4096, "f16", "f16", False)
+    assert out["status"] == "refuse"
+    assert "RuntimeError: Failed to load shared library" in out["message"]
+
+
+def test_direct_files_do_not_overwrite_each_other(bench, tmp_path, monkeypatch, capsys):
+    class Llama:
+        def __init__(self, **kw):
+            pass
+
+        def create_chat_completion(self, **kw):
+            return {"choices": [{"message": {"content": "ok"}}], "usage": {"completion_tokens": 3}}
+
+    monkeypatch.setitem(
+        sys.modules, "llama_cpp", types.SimpleNamespace(Llama=Llama, __version__="0.3.38")
+    )
+    for model in ("lfm3.gguf", "qwen.gguf"):
+        assert bench.main(["direct", "--model", model, "--out", str(tmp_path)]) == 0
+    names = sorted(p.name for p in tmp_path.glob("direct-*.json"))
+    assert names == ["direct-lfm3-0.3.38-f16-f16-4096.json", "direct-qwen-0.3.38-f16-f16-4096.json"]
+    data = json.loads((tmp_path / names[0]).read_text(encoding="utf-8"))
+    assert len(data["answers"]) == 5 and data["tokens_per_s"] > 0
