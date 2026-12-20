@@ -21834,13 +21834,15 @@ def s_clavier_lecteur(r: Run) -> None:
     )
     stops = page.evaluate(
         "() => [...document.querySelectorAll("
-        "'.top-bar #cache-gauge, .top-bar #window-toggle, .top-bar #agent-eval-toggle, "
+        "'.top-bar #scenario-prev, .top-bar #scenario-next, .top-bar #cache-gauge, "
+        ".top-bar #window-toggle, .top-bar #agent-eval-toggle, "
         ".top-bar .pane-chip, .top-bar #pane-menu-toggle, .top-bar #model-indicator, "
         ".top-bar #model-picker-apply, .top-bar #reset-button')]"
         ".filter(e => !e.hidden && !e.closest('[hidden]')).map(e => e.id || e.className)"
     )
     tabbable = page.evaluate(
-        "[...document.querySelectorAll('.top-bar #cache-gauge, .top-bar #window-toggle, "
+        "[...document.querySelectorAll('.top-bar #scenario-prev, .top-bar #scenario-next, "
+        ".top-bar #cache-gauge, .top-bar #window-toggle, "
         ".top-bar #agent-eval-toggle, .top-bar .pane-chip, .top-bar #pane-menu-toggle, "
         ".top-bar #model-indicator, .top-bar #model-picker-apply, .top-bar #reset-button')]"
         ".filter(e => e.getAttribute('tabindex') === '0').length"
@@ -22079,7 +22081,8 @@ def _bottom_bar_arrows(r: Run) -> None:
     prev = page.evaluate(
         "() => { const b = document.getElementById('scenario-prev');"
         " const why = document.getElementById(b.getAttribute('aria-describedby'));"
-        " return [b.getAttribute('aria-disabled'), why?.textContent ?? '', why?.checkVisibility() ?? false]; }"
+        " return [b.getAttribute('aria-disabled'), why?.textContent ?? '',"
+        " why?.checkVisibility() ?? false]; }"
     )
     r.check(
         prev[0] == "true" and prev[1].startswith("Premier scénario du programme") and prev[2],

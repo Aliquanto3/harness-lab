@@ -4998,12 +4998,14 @@ body > .site-nav {
   }
 }
 
-@media (min-width: 1280px) and (max-width: 1440px) {
-  /* « Réinitialiser » says its symbol (its accessible name and tooltip unchanged). */
+/* « Réinitialiser » says its symbol up to 1600 px (its accessible name and tooltip unchanged). */
+@media (min-width: 1280px) and (max-width: 1600px) {
   :root:not(.projection) .top-bar .reset-word {
     display: none;
   }
+}
 
+@media (min-width: 1280px) and (max-width: 1440px) {
   :root:not(.projection) .top-bar > .gauge {
     display: grid;
     grid-template-columns: max-content;
