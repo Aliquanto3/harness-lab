@@ -448,7 +448,13 @@ body {
 .pane-body-human {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2); /* lot C (C1): 8 px, not 12, to leave the conversation its room */
+  gap: var(--spacing-3);
+}
+
+/* Lot C (C1): outside projection, 8 px, not 12, to leave the conversation its room (C3 rules
+   the projection). */
+:root:not(.projection) .pane-body-human {
+  gap: var(--spacing-2);
 }
 
 .chat {

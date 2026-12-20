@@ -19313,6 +19313,30 @@ def s_compact_button(r: Run) -> None:
     page.click("#composer-stop")
     r.ev.wait("turn_ended", seq)
     r.wait_idle()
+    # Lot C (C1): a refused compaction reopens « ⋯ › Compacter ▾ » with its reason written.
+    refusal = "Refus simulé pour le test."
+    page.route(
+        "**/api/intentions/compact",
+        lambda route: route.fulfill(
+            status=409, content_type="application/json", json={"detail": refusal}
+        ),
+    )
+    try:
+        _open_more(page)
+        toggle.click()
+        expect(panel).to_be_visible(timeout=5000)
+        panel.locator(".compact-menu-item[data-strategy='compaction']").click()
+        error = page.locator("#compact-menu-error")
+        expect(error).to_have_text(refusal, timeout=5000)
+        r.check(
+            _more_is_open(page)
+            and panel.is_visible()
+            and page.evaluate("() => document.activeElement.id") == "compact-conversation",
+            "compaction refusée : « ⋯ › Compacter » rouvert, raison écrite, focus sur Compacter",
+        )
+        _close_more(page)
+    finally:
+        page.unroute("**/api/intentions/compact")
 
 
 def _case_button(r: Run):
@@ -21083,7 +21107,9 @@ def s_entete_vue_humain(r: Run) -> None:
             m = page.evaluate(measure_js)
             others = max(m["bricks"], m["ctx"], m["orch"])
             r.check(
-                m["human"] <= others + 2 and (lang != "fr" or abs(m["human"] - m["bricks"]) <= 2),
+                m["human"] <= others + 2
+                and m["human"] <= 90  # two rows of buttons at most, never a third (de)
+                and (lang != "fr" or abs(m["human"] - m["bricks"]) <= 2),
                 f"{lang}, {width} x {height} : l'en-tête de la Vue humain n'est pas plus haut "
                 "que celui des autres volets",
                 str(m),

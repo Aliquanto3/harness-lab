@@ -3093,12 +3093,13 @@ function setMoreMenu(open) {
 async function compactFromMenu(strategy) {
   setMoreMenu(false);
   document.getElementById("more-actions").focus();
-  store.compactMenuError = await postCompact({ strategy });
-  if (store.compactMenuError) {
+  const error = await postCompact({ strategy });
+  if (error) {
     setMoreMenu(true);
-    setCompactMenu(true);
+    setCompactMenu(true); // clears the previous error: the new one is set after it
     document.getElementById("compact-conversation").focus();
   }
+  store.compactMenuError = error;
   render();
 }
 
