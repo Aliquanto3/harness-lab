@@ -5132,6 +5132,11 @@ body > .site-nav {
   cursor: pointer;
 }
 
+/* Lot H (H4): « Ouvrir les notes » stays out of the menu outside the trainer mode. */
+.more-menu-panel .more-menu-item[hidden] {
+  display: none;
+}
+
 .more-menu-panel .more-menu-item:hover:not([aria-disabled="true"]),
 .more-menu-panel .more-menu-item:focus-visible,
 .more-menu-panel .more-menu-item:has(input:focus-visible) {

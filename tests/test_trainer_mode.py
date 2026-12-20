@@ -109,3 +109,28 @@ def test_every_text_of_the_window_is_in_the_catalogue_and_the_html_keeps_its_fre
         assert html.unescape(text.strip()) == french[key], key
     # The window writes no intention.
     assert "/api/intentions" not in script and '"POST"' not in script
+
+
+def test_the_notes_travel_in_the_launch_payload_only():
+    """H4: the notes reach the pages through `scenario_changed` only (the bubble and the window
+    read them there); no other event of a launch and a turn, nor another field of `/api/state`,
+    carries them, so hiding them from the bubble keeps them off the projected screen."""
+    session = booted_session(FakeEngine(output="Bonjour."))
+    client = _client(session)
+    mark = get_journal().last_seq()
+    session.set_trainer_mode(True)
+    session.launch_scenario("bare_llm")
+    session.join()
+    events = get_journal().events_since(mark)
+    launch = [e.payload for e in events if e.kind == "scenario_changed"][-1]
+    program = launch["program"]
+    entries = [s for m in program["modules"] for s in m["scenarios"]] + program["transverse"]
+    notes = next(s["trainer_notes_text"] for s in entries if s["id"] == "bare_llm")
+    assert launch["active"] == "bare_llm" and len(notes) > 20
+    carriers = {e.kind for e in events if notes in str(e.payload)}
+    assert carriers == {"scenario_changed"}, carriers
+    state = client.get("/api/state").json()
+    assert notes in str(state["scenario_changed"])
+    others = {k for k, v in state.items() if k != "scenario_changed" and notes in str(v)}
+    assert others == set(), others
+    session.close()

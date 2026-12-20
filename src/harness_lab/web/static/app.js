@@ -8418,9 +8418,8 @@ async function boot() {
   document.getElementById("clear-conversation").addEventListener("click", clearConversation);
   initCompactMenu(); // V1.4 story 4
   initMoreMenu(); // lot C (C1)
-  initGuide();
-  initTrainerMode(); // H4
-  initTrainerMode(); // H4 // lot H (H1)
+  initGuide(); // lot H (H1)
+  initTrainerMode(); // lot H (H4)
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("replay-last").addEventListener("click", replayLast);
   document.getElementById("scenario-picker").addEventListener("change", launchScenario);

@@ -23747,9 +23747,13 @@ def s_trainer_mode(r: Run) -> None:
         and page.locator(".scenario-info-trainer-note").count() == 0,
         "hors mode formateur : les notes restent repliées dans la bulle",
     )
+    # The menu open (the link would be hidden by the closed popover anyway).
+    _open_more(page)
     r.check(
-        page.locator("#trainer-open").is_hidden(), "hors mode : pas de lien « Ouvrir les notes »"
+        page.locator("#trainer-mode").is_visible() and page.locator("#trainer-open").is_hidden(),
+        "hors mode, menu « ⋯ » ouvert : pas de lien « Ouvrir les notes »",
     )
+    _close_more(page)
 
     # 2. The mode ticked in « ⋯ »: the session's event, the link, a pointer in place of the notes.
     seq = r.ev.mark()
