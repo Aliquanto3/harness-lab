@@ -1,0 +1,377 @@
+# Stories du lot K : idées de l'audit externe gardées en réserve (consolidation du 2026-12-19, § 5),
+# cadrées le 2026-12-20 pour un run autonome qui part après les lots A à H. Effort : S ou M.
+# Points de départ relus sur origin/main b716c6a0 (v2.5.0 + D3) : le run A à H les déplace,
+# chaque story les relit avant de coder. Modèles : « local », « cloud seulement » ou « les
+# deux » (décision d'Anaël du 2026-12-20, SPEC). Décisions à trancher : SPEC, section du même nom ;
+# les stories suivent la recommandation.
+
+# ---------- Lisible pour tous ----------
+- id: "K1"
+  title: Fin de tour annoncée, « Ce qui se clique » et Journal vide parlant
+  description: >-
+    I-29 (claude-code-104, claude-code-102, MN-09), décision 7 a. Effort S. Modèles : les deux.
+    Prolonge D3 (aide-mémoire des raccourcis) et D4 (noms du journal), sans les refaire.
+    (1) À la fin d'un tour, le lecteur d'écran entend une phrase de bilan avant la réponse :
+    « Réponse reçue en 0,8 s · 1 blocage (H1) », d'après la durée et les étapes du tour.
+    (2) L'aide-mémoire de D3 gagne une section « Ce qui se clique », commune aux six pages :
+    ligne repliable ▸, carte-question, puce de filtre, terme du glossaire, bouton grisé et sa
+    raison, puce d'un volet masqué. (3) Le Journal vide dit ce qu'il surveillera : « Les refus,
+    blocages et appels de la séance apparaîtront ici. »
+    Critères :
+    Given un tour terminé dont un hook H1 a bloqué un outil, When le tour finit, Then la région
+    `#chat-live` commence par la durée du tour et « 1 blocage », puis donne la réponse, en une
+    seule annonce.
+    Given un tour annulé ou en erreur, When il finit, Then l'annonce reste la note actuelle
+    (`turnNote`), sans durée inventée.
+    Given l'aide-mémoire ouvert depuis « Affichage ▾ » sur n'importe laquelle des six pages, When
+    on le lit, Then la section « Ce qui se clique » y figure, identique partout, en fr, en et de.
+    Given une séance sans événement, When on ouvre « Activité », Then le texte vide nomme les
+    refus, blocages et appels.
+  invoke_dev_with: >-
+    Sonnet. Points de départ : app.js:949-952 (`announce`), appelé à app.js:736 ; durée dans
+    `turn_ended.payload.duration_ms` (app.js:6143-6147) ; site-nav.js:54-95 (`buildShortcuts`,
+    `openShortcuts`) ; ui.yaml:161 (`common.bar.log.empty`) et ui.yaml:230 (`common.d3_ui.
+    shortcuts`), surcouches en, de. Noms à créer : clés `common.k1_ui.turn_done`,
+    `common.k1_ui.blocks` (pluriel), `common.k1_ui.clickable.*`. La légende de la page Sécurité
+    (security.js:597-656) reste, inchangée. Tests : tests/test_ui_texts.py (clés dans les trois
+    langues). E2E à réaligner : `clavier_lecteur`, `bar_journal`.
+
+- id: "K2"
+  title: « Qu'est-ce que c'est ? » sur les libellés techniques
+  description: >-
+    I-23 (MN-07). Effort M. Modèles : les deux. Prolonge E4 (glossaire relié aux modules et aux
+    cartes de briques) : E4 relie les textes, K2 relie les libellés fixes de l'interface (titres
+    de volets, jauge, colonnes du bilan « Dépense », onglets RAG et MCP), qui sont dans des
+    boutons ou des titres où la syntaxe `[[g:…]]` ne passe pas (glossary.js:13, `SKIP`).
+    Après chaque libellé listé, un petit bouton « ? » écrit (nom accessible « Qu'est-ce que c'est
+    ? Contexte LLM ») ouvre le glossaire sur le terme. Pas au survol, pas dans un bouton.
+    Critères :
+    Given le Harnais chargé, When on clique le « ? » après « Contexte LLM », Then le panneau du
+    glossaire s'ouvre sur ce terme et le focus y entre ; Échap le rend au « ? ».
+    Given un libellé listé dont l'élément est absent de la page, When la page se charge, Then
+    aucun « ? » n'est ajouté et aucune erreur n'apparaît dans la console.
+    Given la liste des libellés, When les tests tournent, Then chaque clé d'interface listée
+    existe dans ui.yaml et chaque terme existe dans le glossaire des trois langues.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Points de départ : glossary.js:11-14 (`CITATION`, `SKIP`), 129 (`openGlossary`),
+    153-196 (`citeNode`, `citeAll`) ; glossary.py:28-48 (`load_terms`, lecture par langue).
+    Nom à créer : content/glossary_labels.yaml, liste sans texte (clé d'interface `data-i18n` →
+    clé du glossaire), hors des surcouches ; le payload de `/api/glossary` la transmet. Au plus
+    15 libellés au départ. Fichiers : glossary.js, glossary.py, glossary_labels.yaml. Après E4
+    (ses termes ajoutés). Point de contrôle : la liste des libellés, montrée à Anaël avant le
+    code. Tests : tests/test_glossary.py. E2E à réaligner : `glossary`.
+
+- id: "K3"
+  title: Repère léger, moyen ou lourd sur les cartes de modèles locaux
+  description: >-
+    I-22 (antigravity-idea-13). Effort S. Modèles : local seulement ; une carte cloud n'a pas de
+    repère (rien n'est chargé sur le poste) et n'en affiche pas de faux. Sous la taille de
+    chaque carte locale, un repère écrit « Léger », « Moyen » ou « Lourd », avec une barre
+    relative à la mémoire réservée à HarnessLab ; au-delà, la carte dit déjà qu'il ne se charge
+    pas. Le libellé dit « la mémoire réservée à HarnessLab », juste sur un poste comme sur le
+    serveur partagé du lot I.
+    Critères :
+    Given un budget de 8 Go et un modèle local dont l'estimation de chargement vaut 2 Go, When
+    la page Modèles s'affiche, Then sa carte porte « Léger » et une barre au quart.
+    Given une carte de modèle cloud, When la page s'affiche, Then elle ne porte aucun repère.
+    Given un modèle dont l'estimation dépasse le budget, When la page s'affiche, Then le repère
+    dit « Trop lourd pour la mémoire réservée », cohérent avec le refus de chargement.
+  invoke_dev_with: >-
+    Sonnet. Calcul côté Python (AD-1), avec la même estimation que le refus de chargement :
+    `LoadRegistry.file_cost` (load_registry.py:183-195) contre `budget_bytes` ; seuils au tiers
+    et aux deux tiers, en constantes commentées. Carte : catalog.py:964-1023 (`ModelCard`,
+    `_card`), appelée à catalog.py:1118 ; nouveaux champs `weight` et `weight_text`. Front :
+    diagnostic.html:826-832 (taille de la carte). Textes : messages.yaml `models.catalog` et
+    surcouches. Fichiers : catalog.py, diagnostic.html, messages.yaml. Pas dans la même vague que
+    la spec « Autres modèles » (même page). Tests : tests/test_model_catalog.py. E2E à réaligner :
+    `model_catalog`, `diagnostic_accueil`.
+
+# ---------- Atelier LLM ----------
+- id: "K4"
+  title: « Deux fois à température 0 » dans l'atelier LLM
+  description: >-
+    I-28 (claude-code-107), décision 6 a. Effort S. Modèles : les deux ; en cloud, deux appels
+    payants annoncés avant le clic. Un bouton près de « Comparer les réglages » lance la
+    comparaison existante avec A et B à température 0, mêmes réglages, puis écrit un verdict
+    observé : « Identiques » ou « Différentes à partir du mot n ». En local, une phrase dit que
+    c'est attendu ; en cloud, le verdict est donné sans en affirmer la cause (règle de B4 :
+    HarnessLab ne vérifie pas le fournisseur).
+    Critères :
+    Given un modèle local chargé, When on clique « Deux fois à température 0 », Then A et B
+    tournent à température 0 l'un après l'autre et le verdict « Identiques » s'affiche sous les
+    deux voies.
+    Given un modèle cloud avec prix, When la page s'affiche, Then le bouton est précédé de « Deux
+    appels payants, coût affiché après chaque appel » et du plafond de la séance.
+    Given un modèle qui ne laisse pas régler la température (« Non réglable »), When la page
+    s'affiche, Then le bouton est grisé et sa raison est écrite à côté (`setUnavailable`).
+  invoke_dev_with: >-
+    Sonnet. Points de départ : app_session.py:10145-10171 (`llm_compare`) et 10173
+    (`_run_compare`) : le verdict (identique, premier mot différent) est calculé par la séance à
+    la fin de B et transmis dans l'événement de fin de B (AD-1) ; llm.js:1737 (réglages B), 1785
+    (`compareEvent`), 1802 (`compareRun`), 2030-2053 (coût d'un appel) ; llm.html:331-338 ;
+    llm_lab.yaml:388-392 (texte de la température, B4) et 523-535 (`compare`), surcouches en,
+    de. Noms à créer : `compare.twice_zero_*` dans llm_lab.yaml. Fichiers : app_session.py,
+    llm.js, llm_lab.yaml. Après F4, F7, G5 (llm.js). Tests : tests/test_llm_lab.py. E2E à
+    réaligner : `llm_screen`, `llm_live`.
+
+# ---------- La facture ----------
+- id: "K5"
+  title: Scénario qui demande un modèle cloud
+  description: >-
+    I-26, décision 4 a. Effort S. Modèles : contrat. Contrat « scénario qui demande un modèle
+    cloud » (SPEC) : champ facultatif `model_need` (`cloud` ou `cloud_priced`). Quand le modèle
+    actif ne le satisfait pas, l'encadré des indisponibilités du scénario, sous la consigne, dit
+    pourquoi : « Ce scénario demande un modèle cloud qui déclare ses prix ; le modèle actif tourne
+    sur ce poste. » Le scénario reste lançable, sa consigne se lit.
+    Critères :
+    Given un scénario `model_need: cloud_priced` et un modèle local actif, When on le lance, Then
+    l'encadré d'indisponibilité affiche la raison, et il disparaît après le chargement d'un modèle
+    cloud avec prix.
+    Given un modèle cloud sans prix déclaré (offre gratuite), When le même scénario est actif,
+    Then la raison dit que le modèle ne déclare pas de prix.
+    Given un scénario sans `model_need`, When on le lance, Then rien ne change.
+  invoke_dev_with: >-
+    Sonnet. Points de départ : scenarios.py:20-47 (`Scenario`) ; app_session.py:7210-7242
+    (`_emit_scenario`, `_scenario_unavailable`) ; prix du modèle actif : `self._cloud.pricing`
+    (app_session.py:8297-8298). Front inchangé : app.js:3616-3634 (`renderScenarioUnavailable`)
+    lit déjà `label_text` et `reason_text`. Textes : messages.yaml, section des scénarios, clés
+    neuves `scenario.k5_*`, surcouches en, de. Fichiers : scenarios.py, app_session.py,
+    messages.yaml. Ne pas toucher « Le cache de Claude » (Open Questions). Tests :
+    tests/test_scenarios.py.
+
+- id: "K6"
+  title: Scénario « La facture »
+  description: >-
+    I-26 (claude-code-91), décision 4 a. Effort S. Modèles : cloud seulement (`model_need:
+    cloud_priced`, K5). Un scénario du module « Cache », avant « Le cache de Claude » : mémoire
+    courte et prompt système allumés, quatre prompts qui allongent la conversation. La consigne
+    (format de E3 : voir, faire, retenir) fait ouvrir « Dépense » puis « Détail par appel » :
+    l'entrée de chaque appel grandit, car le modèle relit tout ; « Vider la conversation » la
+    fait retomber. Le plafond de séance est expliqué, pas atteint. Coût cité tel que HarnessLab
+    l'affiche, aucun prix écrit en dur.
+    Critères :
+    Given un modèle cloud avec prix, When on envoie les quatre prompts, Then « Détail par appel »
+    montre une entrée en tokens croissante d'un appel à l'autre.
+    Given un modèle local, When on lance « La facture », Then l'encadré de K5 dit pourquoi le
+    scénario demande un modèle cloud, et la consigne propose de la lire puis de passer au suivant.
+    Given le programme, When on compte ses scénarios, Then « La facture » est dans le module
+    « Cache » et la durée du module dans docs/guide.md en tient compte.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet, contenu. content/scenarios.yaml (programme 38-66 ; « Le cache de Claude » 524-547
+    comme modèle de scénario facultatif) et surcouches ; ordre du module relu après E2 ;
+    docs/guide.md (durées). Nom à créer : scénario `invoice`. Seuil et plafond lus dans
+    harness-lab.toml:356-362 (`max_session_usd`), pas recopiés en chiffres. Point de contrôle :
+    consigne relue par Anaël. Après K5. Tests : tests/test_program.py, tests/test_scenarios.py,
+    tests/test_scenario_links.py. E2E à réaligner : `programme`, `cache_module`.
+
+# ---------- Défis ----------
+- id: "K9"
+  title: Défi « Brique mystère »
+  description: >-
+    I-15 (claude-code-90), décision 9 a. Effort M. Modèles : les deux. Un scénario « Défi :
+    brique mystère », hors modules : au lancement, la séance tire au hasard une brique parmi
+    quelques candidates (mémoire courte, prompt système, mémoire globale, outils, skills) et
+    allume les autres ; le panneau des briques est masqué, sa puce dit « Masqué pour le défi :
+    rouvrez-le pour vérifier ». L'apprenant envoie les prompts, lit Contexte LLM et
+    Orchestration, note sa réponse, puis rouvre le panneau. Rien n'est verrouillé. Pose le
+    contrat « masquer un volet sans le mémoriser » (SPEC), repris par K8.
+    Critères :
+    Given le défi lancé, When la page s'affiche, Then le panneau des briques est masqué, sa puce
+    porte la note écrite, et la disposition enregistrée (`harness_lab.panes`) n'a pas changé.
+    Given deux séances distinctes, When chacune lance le défi, Then chacune a son propre tirage,
+    gardé dans sa séance (`AppSession`), jamais dans une variable de module.
+    Given le défi en cours, When on rouvre le panneau, Then la brique tirée y est éteinte et les
+    autres candidates allumées.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Points de départ : scenarios.py:20-47 (champ `mystery_bricks`) ;
+    app_session.py:7244 (`launch_scenario`, `apply`) : tirage par `random.SystemRandom`, rangé
+    dans la séance ; panes.js:53-130 et 150-170 (option `remember: false`, note de puce) ;
+    app.js:958-978 (`createPanes`, `chipState`) et 3652 (`launchScenario`) ; scenarios.yaml:67
+    (`transverse`) et surcouches. Nom à créer : scénario `mystery_brick`. Candidates : seulement
+    des briques visibles dans Contexte LLM. Fichiers : scenarios.py, app_session.py, panes.js,
+    app.js, scenarios.yaml (5 : la story pose un contrat partagé). Point de contrôle : liste des
+    candidates et consigne relues par Anaël. Tests : tests/test_scenarios.py,
+    tests/test_program.py. E2E à réaligner : `programme`, `panes`.
+
+- id: "K10"
+  title: Défi « Trouve la faille » sur la page Sécurité
+  description: >-
+    I-15 (antigravity-idea-11), décision 5 a. Effort M. Modèles : les deux. Prolonge E1 (module
+    Sécurité guidé) et G2 : après le module, la page Sécurité propose trois missions sans
+    consigne pas à pas, cochées par la séance quand elles réussissent : (1) une lecture de
+    fichier confidentiel bloquée ; (2) une adresse e-mail masquée par les garde-fous ; (3) un
+    envoi refusé par l'apprenant (H5). Une quatrième, facultative, « avec un jeton GitHub » :
+    une écriture GitHub refusée. Chaque mission a un indice replié, jamais la solution d'office.
+    Critères :
+    Given une séance neuve, When on ouvre la page Sécurité, Then les trois missions sont « à
+    faire », chacune avec son indice replié.
+    Given un tour où les garde-fous ont masqué une adresse e-mail, When on revient sur la page,
+    Then la mission (2) est cochée ✓ avec l'heure, sans relire tout le journal (compteur O(1)).
+    Given « Réinitialiser » dans le Harnais, When on revient sur la page, Then les missions
+    restent cochées : elles décrivent la séance, comme le journal de sécurité.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Points de départ : mcp/security_log.py:23-60 (entrées, compteurs O(1)) : les hooks
+    n'y sont pas écrits (choix de D4), la séance garde donc ses propres drapeaux de mission
+    (`AppSession`), mis à jour là où hooks, garde-fous et validations rendent leur verdict ;
+    security.js (rendu de la page, après G2) ; définition des missions dans un nouveau
+    content/security_missions.yaml et surcouches. Noms à créer : `security_missions()` dans la
+    séance, section `#sec-missions`. Fichiers : app_session.py, security.js,
+    security_missions.yaml. Après E1, G2, D4. Point de contrôle : missions et indices relus par
+    Anaël. Tests : tests/test_security_page.py. E2E à réaligner : `security_page`.
+
+# ---------- Carte et découverte ----------
+- id: "K7"
+  title: Carte du harnais qui se remplit
+  description: >-
+    I-21 (claude-code-92), décision 8 a. Effort S. Modèles : les deux. Prolonge E2 (carte en
+    conclusion) et H2 (progression dans la séance). Dans la carte, une brique apparaît quand le
+    premier module qui l'allume est fait, ou quand elle est allumée ; avant, sa place est vide
+    et porte « À découvrir · module n ». Les sous-systèmes du cœur (boucle, LLM, orchestration)
+    restent toujours écrits. Un bouton « Tout afficher » rend la carte complète d'aujourd'hui.
+    Critères :
+    Given une séance sans module fait et aucune brique allumée, When on ouvre la carte, Then
+    chaque brique est une place vide « À découvrir · module n », le cœur reste écrit.
+    Given le module 2 fait, When on ouvre la carte, Then les briques des modules 1 et 2 sont
+    nommées, les autres vides.
+    Given « Tout afficher », When on le clique, Then la carte montre toutes les briques, comme
+    avant K7 ; le choix vaut pour la page (navigateur), pas pour la séance.
+  invoke_dev_with: >-
+    Sonnet. Points de départ : app_session.py:1715-1750 (payload des briques : ajouter
+    `first_module`, calculé depuis le programme) ; progression de H2 (lue dans la séance) ;
+    app.js:7452-7499 (`drawHarnessMap`), 7516 (`openHarnessMap`) ; ui.yaml:1272
+    (`main.harness_map`) et surcouches, clés neuves `main.harness_map.k7_*`. Fichiers :
+    app_session.py, app.js, ui.yaml. Après H2, E2. Tests : tests/test_harness_map.py. E2E à
+    réaligner : `harness_map`.
+
+- id: "K8"
+  title: Mode découverte avec le parcours guidé
+  description: >-
+    I-10 (MN-10, antigravity-idea-20), décision 1 a. Effort M. Modèles : les deux. Prolonge H1 :
+    quand le parcours guidé est actif, chaque module déclare les volets qu'il montre (`panes`) ;
+    au lancement d'un scénario du module, les autres volets passent en puce « s'ouvre au module
+    n », rouvrables d'un clic, sans rien verrouiller ni mémoriser (contrat de K9). Parcours guidé
+    éteint ou mode projection (C3) : les volets restent comme l'utilisateur les a laissés.
+    Critères :
+    Given le parcours guidé actif et le module 1 lancé, When la page s'affiche, Then seuls le
+    panneau des briques, la Vue humain et Contexte LLM sont ouverts, et la puce d'Orchestration
+    dit « s'ouvre au module 2 ».
+    Given cette puce, When on la clique, Then Orchestration s'ouvre, et la disposition
+    enregistrée n'a pas changé.
+    Given le parcours guidé éteint, When on lance le module 1, Then aucun volet n'est masqué.
+    Given le mode projection actif, When on lance un module, Then les volets en scène de C3
+    s'appliquent, pas le mode découverte.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Points de départ : scenarios.py:60-65 (`Module` : champ `panes`) ;
+    scenarios.yaml:38-66 (programme) et surcouches (le programme y est recopié) ;
+    panes.js (contrat `remember: false` et note de puce posés par K9) ; app.js:958-978
+    (`createPanes`, `chipState`) et le module du parcours guidé de H1 (état d'activation) ;
+    ui.yaml `common.panes`, clés neuves `common.panes.k8_*`. Fichiers : scenarios.py, app.js,
+    scenarios.yaml (panes.js seulement si K9 n'a pas tout posé). Après H1, C3, K9. Point de
+    contrôle : volets par module validés par Anaël. Tests : tests/test_program.py. E2E à
+    réaligner : `panes`, `programme`, et l'E2E du parcours guidé de H1.
+
+# ---------- Atelier RAG ----------
+- id: "K11"
+  title: Ancres dans « Construire » et « Attaquer »
+  description: >-
+    I-24 (antigravity-idea-19). Effort S. Modèles : les deux. Une rangée de liens internes sous la
+    barre d'onglets de l'atelier RAG, propre à l'onglet ouvert : dans « Construire », la chaîne,
+    les coûts, le diagnostic par rang, « Exposer en MCP » ; dans « Attaquer », chaque partie
+    (après F3). Un lien fait défiler jusqu'à la section et y met le focus (sous mouvement réduit,
+    sans animation).
+    Critères :
+    Given l'onglet « Construire » ouvert, When on clique « Diagnostic par rang », Then la page
+    défile jusqu'à cette section et son titre reçoit le focus.
+    Given l'onglet « Comparer », « Évaluer » ou « Référence », When il est ouvert, Then aucune
+    rangée d'ancres ne s'affiche.
+    Given « Attaquer » déjà ouvert sur des cartes-questions qui mènent à chaque partie (F3),
+    When la story commence, Then elle le constate et ne fait les ancres que dans « Construire ».
+  invoke_dev_with: >-
+    Sonnet. Points de départ : rag.html:113-117 (onglets), 120-289 (Construire : `sec-chain`
+    122, `rag-costs` 187, `rag-diag` 241, `rag-mcp-card` 251), 342-440 (Attaquer : 348, 394,
+    425) ; rag.js (changement d'onglet, `scrollIntoView` déjà employé à rag.js:947 et 963) ;
+    content/rag_lab.yaml et surcouches, clés neuves `anchors.*`. Fichiers : rag.html, rag.js,
+    rag_lab.yaml. Après A5, F1, F3. E2E à réaligner : `rag_lab`, `rag_lab_views`,
+    `rag_lab_attack`.
+
+- id: "K12"
+  title: « Comparer » étape par étape
+  description: >-
+    I-25 (MN-22), décision 10 a. Effort M. Modèles : les deux. Dans « Comparer », sous les quatre
+    lignes actuelles, une vue « Étape par étape » : chaque étape de la chaîne (recherche
+    vectorielle, lexicale, fusion, reranking, contexte, génération) côte à côte, épinglée et
+    courante, avec ◀ ▶ et « Étape n sur m : nom » ; l'étape où les passages divergent pour la
+    première fois est signalée. Rien n'est relancé : l'épingle garde déjà les étapes.
+    Critères :
+    Given une exécution épinglée sans reranking et une courante avec, When on ouvre « Étape par
+    étape », Then l'étape « Reranking » apparaît du côté courant et est marquée absente du côté
+    épinglé.
+    Given deux exécutions qui divergent à la fusion, When la vue s'ouvre, Then elle se place sur
+    la fusion et l'écrit (« Premier écart : fusion »).
+    Given une épingle d'une version antérieure, illisible pour cette vue, When on ouvre
+    « Comparer », Then les quatre lignes actuelles s'affichent et la vue dit pourquoi elle manque.
+  invoke_dev_with: >-
+    Sonnet. Points de départ : rag-compare.js:27-47 (`snapshotOf` : `stages` avec `kind`,
+    `items`), 197-219 (`renderCompare`) ; diagram.js (`createStepper`, déjà employé par
+    l'atelier) ; rag_lab.yaml:668-694 (`compare`) et surcouches, clés neuves `compare.steps_*` ;
+    styles dans rag.css. Le premier écart se lit dans les étapes de l'épingle et de la course
+    (chaînes de la séance, AD-1) ; pas de moyenne. Fichiers : rag-compare.js, rag_lab.yaml,
+    rag.css. Après K11 (même page) et F2. E2E à réaligner : `rag_lab_views`.
+
+# ---------- Exemple enregistré ----------
+- id: "K13"
+  title: Enregistrer un tour comme exemple
+  description: >-
+    I-19 (antigravity-idea-06), décision 2 a. Effort S. Modèles : les deux ; l'enregistrement
+    des exemples livrés se fait de préférence avec un modèle cloud. En mode formateur (H4), un
+    tour terminé d'un scénario porte « Enregistrer comme exemple » : la séance écrit
+    `examples/<scenario>.<lang>.json` sous `data_dir()` au format du contrat (SPEC). Le
+    formateur peut ensuite copier le fichier sous `content/examples/` pour le livrer.
+    Critères :
+    Given le mode formateur actif et un tour terminé du scénario « Outils natifs », When on
+    clique « Enregistrer comme exemple », Then le fichier existe, contient le prompt, les étapes
+    résumées (≤ 300 caractères chacune), la réponse, le modèle et la date, et le Journal le dit.
+    Given une clé API saisie dans la séance, When un exemple est enregistré, Then le fichier ne
+    contient ni la clé, ni un jeton, ni un en-tête.
+    Given le mode formateur éteint, When un tour finit, Then le bouton n'existe pas.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Méthode de séance `save_example(turn_id)` (app_session.py, à côté de
+    `export_turn_otel`) ; route `POST /api/intentions/save_example` (web/app.py, sur le modèle de
+    `/api/otel/turn/export`, web/app.py:884-897) ; bouton dans app.js, visible en mode formateur
+    seulement (état de H4). Écriture dans `data_dir()` : partagée par toutes les séances, à
+    réserver au rôle formateur au lot I (le dire dans le rapport). Fichiers : app_session.py,
+    web/app.py, app.js. Point de contrôle (mixte) : Anaël enregistre ensuite les exemples
+    livrés (liste des scénarios à couvrir : les douze dont la consigne propose « Rejouer »).
+    Après H4, K8. Tests : nouveau tests/test_examples.py (format, absence de secret).
+
+- id: "K14"
+  title: Voir un exemple enregistré
+  description: >-
+    I-19 (antigravity-idea-06), décision 2 a. Effort M. Modèles : les deux ; sert surtout en
+    local. Quand un exemple existe pour le scénario actif et la langue, et après le premier
+    tour terminé de ce scénario, un repli « Voir un exemple enregistré » s'affiche sous la ligne
+    « À faire ». Il montre le prompt, les étapes et la réponse, sous un bandeau « Exemple
+    enregistré le … avec … : il n'a pas été produit à l'instant ». Il n'entre ni dans la
+    conversation, ni dans Contexte LLM, ni dans le cache, ni dans les compteurs.
+    Critères :
+    Given un exemple livré pour « Outils natifs » et aucun tour, When on lance le scénario,
+    Then le repli n'apparaît pas.
+    Given le premier tour terminé, When la page se rafraîchit, Then le repli apparaît, fermé,
+    et une fois ouvert montre le bandeau, le modèle et la date.
+    Given un exemple sous `data_dir()` et un autre sous `content/` pour le même scénario, When le
+    scénario est actif, Then celui de `data_dir()` est montré.
+    Given l'exemple ouvert, When on envoie un prompt, Then Contexte LLM et la jauge ne
+    contiennent aucun texte de l'exemple.
+  invoke_dev_with: >-
+    Sonnet. Lecture des exemples : nouveau module src/harness_lab/examples.py (chemins
+    `config.content_file`, `data_dir()`, validation du contrat) ; la séance l'ajoute au payload
+    de `scenario_changed` (app_session.py:7210-7224) ; rendu dans app.js près de
+    `renderScenarioTodo` (app.js:3530) ; aucun texte d'exemple dans le store de la conversation.
+    Fichiers : examples.py, app_session.py, app.js. Après K13. Tests : tests/test_examples.py.
+    E2E à réaligner : `scenario_todo`, `native_tools`.

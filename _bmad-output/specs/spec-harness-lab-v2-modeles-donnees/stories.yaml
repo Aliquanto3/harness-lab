@@ -1,0 +1,1261 @@
+# Stories des lots N (modèles servis) et Q (RAG avancé et documents de l'apprenant), V2.
+# Effort : S, M ou L. Exécution : locale, cloud seulement, ou les deux (décision d'Anaël du
+# 2026-12-20). Contrats partagés, vagues et décisions à trancher : SPEC.md. Lignes relues sur
+# main à f9398d3c le 2026-12-20. (mixte) : une partie se rejoue par Anaël sur le PC cible.
+
+# ---------- Lot N : serveur local au format chat, et restes des modèles servis ----------
+- id: "N0"
+  title: "Essai (mixte) : format chat des serveurs locaux, et LFM3 en direct"
+  description: >-
+    Effort L. Exécution : locale. Banc hors produit, avant toute story de fonction du lot N.
+    Mesure, sur llama-server b11938 ou plus récent (Qwen3.5-2B et LFM3-1.7B-QAD-Q4_0), Ollama
+    et, s'il est installé, LM Studio : /v1/models, /v1/chat/completions en flux (texte,
+    raisonnement séparé ou non, appels d'outils, usage), /apply-template et /tokenize sur le
+    prompt formé (égal ou non au rendu de HarnessLab), RSS du processus après 1, 20 et 40
+    requêtes (entrée ouverte « la RSS de llama-server croît »). Charge LFM3 en direct avec
+    llama-cpp-python 0.3.38 (roue CPU Windows d'abetlen) dans un environnement jetable, et
+    relève RSS, débit et appels d'outils face à llama-server, puis vérifie que le modèle par
+    défaut garde ses mesures. Essai KV, ajouté le 2026-12-20 pour N8 : cache KV en q8_0 (avec
+    flash_attn si llama-cpp-python l'exige pour V) contre f16, pour le modèle par défaut et
+    pour LFM3 (en direct si possible, sinon par llama-server avec --cache-type-k et
+    --cache-type-v), à 4 096 et 16 384 tokens. Il relève la mémoire ajoutée, le débit en
+    tokens par seconde et la qualité sur cinq questions fixes (réponses comparées à celles
+    de f16). Verdict écrit par question, dont « q8_0 par défaut : oui ou non ».
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Nouveau script tools/bench/v2n0_served_chat_trial.py (modèle :
+    tools/bench/v2s6_decision_bench.py ; sorties dans tools/bench/results/AAAA-MM-JJ-v2n0/),
+    rapport _bmad-output/specs/spec-harness-lab-v2-modeles-donnees/rapport-essai-n0.md. Points
+    de départ : servers.py:899 (_served_by, ce que la découverte lit déjà), servers.py:1063
+    (_server_rss), capabilities.py:110. La version de llama-cpp-python s'essaie par
+    `uv run --with llama-cpp-python==0.3.38 --index https://abetlen.github.io/llama-cpp-python/whl/cpu`,
+    jamais dans le .venv du projet ni dans pyproject.toml. Aucun code de src/ modifié. Ce qui
+    demande un vrai serveur ou le PC cible est marqué « à rejouer par Anaël » avec la commande
+    exacte. Essai KV : paramètres type_k, type_v et flash_attn du constructeur Llama, à
+    confirmer dans la version essayée, et models/probe.py:161 pour l'écart attendu. Point de
+    contrôle : Anaël lit le verdict avant N1, N5 et N8 (décisions 1 et 7).
+  acceptance:
+    - >-
+      Given un llama-server lancé avec --jinja sur Qwen3.5-2B, When le banc envoie un même
+      tour (outil get_weather) en texte brut puis en format chat, Then le rapport donne pour
+      chaque voie : appel d'outil reconnu ou non, raisonnement séparé ou non, tokens comptés
+      par le serveur et par HarnessLab, débit.
+    - >-
+      Given llama-cpp-python 0.3.38 dans un environnement jetable, When le banc charge
+      LFM3-1.7B-QAD-Q4_0 en direct, Then le rapport dit « charge » ou « refuse » avec le
+      message exact, et, s'il charge, la RSS et le débit face à llama-server.
+    - >-
+      Given un serveur qui n'expose pas /apply-template, When le banc l'interroge, Then le
+      rapport le classe « gabarit non montré » sans erreur du banc.
+    - >-
+      Given le modèle par défaut et LFM3 à 4 096 puis 16 384 tokens, When le banc compare le
+      cache KV en f16 et en q8_0, Then le rapport donne pour chaque cas la mémoire ajoutée, le
+      débit et les réponses aux cinq questions, et conclut sur le défaut de N8.
+  names_to_create:
+    - tools/bench/v2n0_served_chat_trial.py
+    - rapport-essai-n0.md
+  tests: "Aucun test de produit ; le banc a un mode --dry-run testé sur un faux transport httpx."
+  depends_on: []
+  wave: V0
+
+- id: "N1"
+  title: "Moteur « serveur local au format chat » et découverte des deux voies"
+  description: >-
+    Effort M. Exécution : locale. Un modèle servi par llama-server ou Ollama devient
+    disponible en deux voies (raw, chat), et un serveur seulement compatible OpenAI (port 1234
+    par défaut) en voie chat. Nouveau moteur LocalChatEngine sur le socle CloudEngine, sans
+    clé, sans FinOps, input « chat ». Amendement d'AD-5 et d'AD-7 écrit dans le spine.
+  invoke_dev_with: >-
+    Opus (contrat partagé, amendement du spine). Contrats de SPEC.md, « Lot N » : ServingMode,
+    PROVIDERS, ModelCandidate.modes, servers.chat_entry, LocalChatEngine, ModelChoice.mode.
+    Points de départ : servers.py:57 (PROVIDERS), :61 (_PROBE_PATHS), :899 (_served_by),
+    :987 (list_served), :1187 (open_engine) ; discovery.py:38 (engine), :235
+    (_server_candidates) ; load_registry.py:49 (ModelChoice) ; openai_chat.py:82 et
+    cloud_base.py:778 (socle) ; harness-lab.toml:32-35. Le serveur openai_compatible n'a ni
+    /props ni gabarit : capacités déclarées « appel d'outils au format de l'API, non vérifié
+    avant le bouton Tester ». Mémoire : RSS du processus à l'écoute du port et de ses enfants
+    (psutil), « inconnue » écrite quand elle est illisible. Fichiers source : nouveau
+    models/local_chat.py, servers.py, discovery.py (+ load_registry.py pour un champ). La
+    session n'est pas touchée (N2). Tests : nouveau tests/test_local_chat.py (faux transport :
+    corps envoyé égal au corps rendu, aucun en-tête d'authentification, flux et appels
+    d'outils) ; test_model_servers.py et test_discovery.py à garder verts, à compléter pour
+    modes et openai_compatible. E2E : aucun (N2).
+  acceptance:
+    - >-
+      Given un faux llama-server sur 127.0.0.1:8080, When la découverte tourne, Then son
+      modèle est un seul candidat avec modes == ("raw", "chat").
+    - >-
+      Given un faux serveur qui ne répond qu'à /v1/models sur 127.0.0.1:1234, When la
+      découverte tourne, Then il donne un candidat engine == "openai_compatible", modes ==
+      ("chat",), et aucun autre point d'entrée n'est appelé.
+    - >-
+      Given un LocalChatEngine sur ce faux serveur, When un ChatBody est envoyé, Then les
+      octets reçus sont exactement ceux du corps, sans en-tête Authorization, et aucun
+      outbound_request n'est émis (boucle locale).
+  names_to_create:
+    - src/harness_lab/models/local_chat.py (LocalChatEngine)
+    - servers.ServingMode, servers.chat_entry
+    - ModelCandidate.modes, ModelChoice.mode
+    - tests/test_local_chat.py
+  depends_on: ["N0"]
+  wave: V2
+
+- id: "N2"
+  title: "Choisir la voie d'un modèle servi, page Modèles et session"
+  description: >-
+    Effort L. Exécution : locale. Sur la page Modèles, un modèle servi par llama-server ou
+    Ollama montre deux choix, « Texte brut : HarnessLab applique le gabarit » et « Format chat
+    : le serveur applique le gabarit » ; un serveur compatible OpenAI, le second seulement.
+    Choisi en format chat, le modèle reste « sur ce poste » : ni clé, ni avertissement de
+    sortie, ni coût ; mémoire comptée ; corps chat construit par AD-4 (mode chat), tokens
+    estimés puis rapprochés de l'usage du serveur. Voie par défaut : texte brut (décision 2).
+  invoke_dev_with: >-
+    Opus (transverse, multi-couches). Points de départ : app_session.py:2590 (_install),
+    :2677 (_install_cloud, qui exige une clé l.2678-2680), :4921-4940 (corps chat depuis
+    self._cloud et chat_fields) ; trace/catalog.py:108 (ActiveModel, hosting l.113) ;
+    diagnostic.html (script de la page, l.323+) ; app.js:3773 (bandeau chat du Contexte LLM,
+    texte cloud aujourd'hui). Règle : ce qui est propre au cloud dépend de
+    ModelChoice.kind == "cloud", jamais du seul format chat ; inventorier les 80 usages de
+    self._cloud et dire dans le rapport ceux qui passent à « format chat ». Bandeau du
+    Contexte LLM en format chat local : « Le serveur applique son gabarit : HarnessLab montre
+    ce qu'il envoie (messages JSON), les tokens sont estimés puis rapprochés. » Choix écrit
+    selected_model.mode dans settings.json. Tests : test_model_switch.py et test_cloud.py à
+    garder verts ; nouveaux tests de session (faux serveur) : aucun cloud_warning, aucune
+    dépense, mémoire comptée. E2E à réaligner et nommer : local_server, model_switch,
+    diagnostic ; nouveau scénario local_chat (faux llama-server en format chat, à ajouter à
+    tools/e2e/fake_local_server.py).
+  acceptance:
+    - >-
+      Given un faux llama-server découvert, When l'apprenant choisit « Format chat » puis
+      envoie « Bonjour », Then le tour passe par /v1/chat/completions, le Contexte LLM montre
+      le corps JSON avec le bandeau « Le serveur applique son gabarit », et aucun avertissement
+      cloud, aucune clé ni aucune dépense n'apparaît.
+    - >-
+      Given le même modèle en « Texte brut », When le tour part, Then il passe par /completion
+      comme aujourd'hui et les tokens sont exacts.
+    - >-
+      Given un choix « Format chat » enregistré, When HarnessLab est relancé, Then le même
+      modèle est repris en format chat.
+  names_to_create:
+    - ActiveModel.mode
+    - "content/ui.yaml : section models.serving_mode (fr, en, de)"
+    - "E2E : s_local_chat"
+  depends_on: ["N1"]
+  wave: V3
+
+- id: "N3"
+  title: "« Ce que le serveur en fait » : le prompt formé par le serveur"
+  description: >-
+    Effort M. Exécution : locale. En format chat local, un bouton du Contexte LLM montre le
+    prompt que le serveur a formé avec son gabarit (llama-server /apply-template), compté au
+    token près par /tokenize, à côté du corps JSON envoyé. Un serveur qui ne sait pas le dire
+    (Ollama, LM Studio) affiche la phrase « Ce serveur ne montre pas le gabarit qu'il
+    applique » au lieu du bouton. Rien n'entre dans le journal.
+  invoke_dev_with: >-
+    Sonnet. Contrat : GET /api/served_prompt?call_id=… → {available, text, token_count,
+    exact, reason_text} ; la session relit le corps du call_id dans le journal
+    (context_rendered.body), l'envoie à /apply-template sur la boucle locale, puis à
+    /tokenize. Selon le verdict de N0 : si /apply-template manque, seule la phrase est livrée.
+    Fichiers : models/local_chat.py (apply_template, tokenize), web/app.py (route, à côté des
+    routes /api/rag_lab l.737+ par section), app.js (Contexte LLM, près de l.3773) ; textes
+    ui.yaml section main.ctx.served (fr, en, de). Tests : nouveau test de la route (faux
+    serveur avec et sans /apply-template). E2E : s_local_chat étendu (bouton, texte, compte).
+  acceptance:
+    - >-
+      Given un tour en format chat sur un faux llama-server qui expose /apply-template, When
+      l'apprenant clique « Ce que le serveur en fait », Then le prompt formé s'affiche avec son
+      nombre de tokens exact et la mention « formé par le serveur ».
+    - >-
+      Given un tour en format chat sur un faux Ollama, When le Contexte LLM s'affiche, Then la
+      phrase « Ce serveur ne montre pas le gabarit qu'il applique » est écrite et aucun bouton
+      n'est proposé.
+    - >-
+      Given un modèle cloud actif, When le Contexte LLM s'affiche, Then ni le bouton ni la
+      phrase n'apparaissent (aucune requête vers le fournisseur).
+  names_to_create:
+    - GET /api/served_prompt
+    - "LocalChatEngine.apply_template"
+  depends_on: ["N2"]
+  wave: V4
+
+- id: "N4"
+  title: "Scénario « Qui applique le gabarit ? »"
+  description: >-
+    Effort S. Exécution : locale. Un scénario court du programme (après LLM nu) : la même
+    question en texte brut puis en format chat sur le même modèle servi ; l'apprenant compare
+    le Contexte LLM des deux tours (tokens exacts ou estimés, gabarit visible ou formé par le
+    serveur). Consigne en trois blocs (E3), ligne « À faire » (A1). Sans serveur local, le
+    scénario reste lisible et dit qu'il faut lancer llama-server (guide existant).
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet, contenu. content/scenarios.yaml et surcouches (format d'E3 et todo_text d'A1),
+    fiche courte au format de F3, renvoi au glossaire « gabarit ». Aucune mécanique nouvelle :
+    les deux voies viennent de N2 et N3. Test : le scénario se joue de bout en bout avec le
+    faux serveur (test de scénario existant à étendre). E2E : s_local_chat joue le scénario.
+    Point de contrôle : déroulé relu par Anaël.
+  acceptance:
+    - >-
+      Given un faux llama-server, When l'apprenant lance « Qui applique le gabarit ? » et suit
+      les deux étapes, Then le Contexte LLM du premier tour montre le gabarit en segments et
+      celui du second le corps JSON avec le bandeau « Le serveur applique son gabarit ».
+    - >-
+      Given aucun serveur local, When le scénario est ouvert, Then sa consigne dit comment
+      lancer llama-server et aucun tour ne part.
+  names_to_create:
+    - "scénario served_template (fr, en, de)"
+  depends_on: ["N3"]
+  wave: V5
+
+- id: "N5"
+  title: "LFM3 en direct (mixte), si l'essai N0 le permet"
+  description: >-
+    Effort S. Exécution : locale. Conditionnelle au verdict de N0 et à la décision 7. Si une
+    version de llama-cpp-python charge LFM3 sans dégrader le modèle par défaut : relever la
+    contrainte de pyproject.toml et uv.lock, vérifier que le direct passe par le KV complet
+    ou à fenêtre selon la valeur par défaut de swa_full de cette version, et que LFM3 n'est
+    plus « incompatible ». Sinon : fermer la story en report dans deferred-work.md, avec le
+    message exact de N0.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. pyproject.toml:17 et uv.lock (llama-cpp-python, index abetlen-cpu) ;
+    probe.py:161 (kv_bytes_per_token, sliding) et :475 ; session/llm_lab.py:607
+    (HYBRID_ARCHITECTURES, à vérifier sur l'en-tête réel) ; capabilities.py:156 (déjà prêt).
+    Dépendance : accord d'Anaël au point de contrôle. Tests : test_probe.py (constante
+    LFM3_1_7B) et test_model_catalog.py verts ; un test `model` (sauté sans
+    HARNESS_LAB_TEST_GGUF) charge LFM3 en direct. À rejouer par Anaël sur le PC cible : sonde
+    de LFM3, un tour Outils, mémoire affichée face à N0.
+  acceptance:
+    - >-
+      Given la nouvelle version installée et LFM3-1.7B-QAD-Q4_0 dans models/, When la sonde
+      tourne, Then le fichier est « trouvé », famille lfm3, parseur qwen3_coder.
+    - >-
+      Given le modèle par défaut (Qwen3.5-2B), When la suite des tests model et la recette
+      courte tournent, Then mémoire, débit et appels d'outils restent ceux relevés par N0.
+  names_to_create: []
+  depends_on: ["N0"]
+  wave: V2
+
+- id: "N6"
+  title: "SmolLM3 servi : la règle d'aller-retour sur la branche qwen3"
+  description: >-
+    Effort S. Exécution : locale. Entrée ouverte de deferred-work.md : servi par llama-server
+    (architecture absente), SmolLM3 passe par la branche qwen3 (by_template) et reçoit le
+    parseur hermes alors que son gabarit ne réaffiche pas l'appel passé. Appliquer la sonde
+    hermes_round_trip à cette branche quand le format n'est pas <function=, après avoir rendu
+    réaliste la fixture du gabarit Qwen factice.
+  invoke_dev_with: >-
+    Sonnet. capabilities.py:76 (hermes_round_trip), :156 (by_template), :178 (branche qwen3) ;
+    tests/test_model_catalog.py:129 (test_qwen_file, gabarit factice à rendre réaliste
+    d'abord). Garder verts sans modification : test_tool_parser_granite4.py (SmolLM3,
+    Falcon-H1, Hunyuan, Qwen3.5, MiniCPM5) et les tests LFM3 (story 1 du lot LFM3). Fermer
+    l'entrée de deferred-work.md dans le rapport (texte pour l'orchestrateur, pas de commit
+    de deferred-work.md dans la PR de story).
+  acceptance:
+    - >-
+      Given le gabarit de SmolLM3 sans architecture (servi), When capabilities_for est
+      appelé, Then tool_call_parser est None.
+    - >-
+      Given le gabarit réel de Qwen3.5 et celui de LFM3, sans architecture, When
+      capabilities_for est appelé, Then leurs parseurs restent hermes et qwen3_coder.
+  names_to_create:
+    - "fixture réaliste du gabarit Qwen (tests/fixtures/)"
+  depends_on: []
+  wave: V0
+
+- id: "N7"
+  title: "Atelier LLM : dimensions d'un modèle servi, et sonde traduite au Journal"
+  description: >-
+    Effort S. Exécution : locale. Deux entrées ouvertes de deferred-work.md. (1) Pour un
+    modèle servi dont le fichier est connu (llama-server, Ollama), le bandeau de l'Atelier LLM
+    lit l'architecture dans l'en-tête GGUF au lieu de dire « unknown ». (2) La ligne
+    « probe.incompatible » du diagnostic garde la raison en français dans une séance en ou
+    de : la passer par discovery.reason_message comme le catalogue.
+  invoke_dev_with: >-
+    Sonnet. app_session.py:9816-9842 (_lab_dimensions : file ne vaut que pour kind == file) ;
+    session/llm_lab.py:704 (read_architecture) ; servers.py:1112 (local_path) ;
+    session/diagnostic.py:499 (probe.incompatible). Tests : test_llm_lab.py (modèle servi
+    avec chemin connu, chemin relatif illisible), test_cli_diagnostic.py (raison en de).
+    E2E : llm_screen à garder vert.
+  acceptance:
+    - >-
+      Given un modèle servi par llama-server dont /props donne un chemin GGUF lisible, When
+      l'Atelier LLM s'ouvre, Then le bandeau donne son architecture lue dans l'en-tête.
+    - >-
+      Given une séance en allemand et un fichier refusé par la sonde, When le diagnostic
+      écrit sa ligne de Journal, Then la raison est en allemand.
+  names_to_create: []
+  depends_on: []
+  wave: V1
+
+# ---------- Lot Q : RAG avancé et documents de l'apprenant ----------
+- id: "N8"
+  title: "Compresser la mémoire de conversation du modèle local (cache KV en q8_0)"
+  description: >-
+    Effort M. Exécution : locale. Retenue par Anaël le 2026-12-20. Mesure du même jour :
+    Python et l'application web pèsent environ 110 Mo, contre 3,7 Go pour une séance
+    locale. Le cache KV est donc un levier plus fort que toute réécriture. Aujourd'hui,
+    aucun réglage type_k, type_v ni flash_attn n'existe dans src/harness_lab. Le moteur
+    charge le modèle avec ses seuls model_path et n_ctx (models/engine.py:369), et
+    l'estimation compte le KV en f16 (models/probe.py:161).
+    La story ajoute le réglage [context] kv_cache_type = "f16" | "q8_0", repris dans
+    settings.json (context.kv_cache_type). Il est éteint (f16) ou allumé (q8_0) par défaut
+    selon le verdict de l'essai de N0. Il comprend :
+    - le passage au moteur, avec flash_attn si llama-cpp-python l'exige pour V ;
+    - l'estimation du KV et le budget mémoire, qui suivent le type choisi (q8_0 : 34 octets
+      pour 32 valeurs, contre 64 en f16) ;
+    - l'affichage du gain dans le diagnostic, là où la fenêtre montre déjà la mémoire du
+      KV : « mémoire de conversation compressée : − N Mo » ;
+    - une phrase pédagogique : le modèle garde en mémoire chaque token déjà lu ; ranger
+      cette mémoire sur 8 bits plutôt que 16 la divise presque par deux, pour une perte de
+      qualité que l'essai a mesurée.
+    llama-server et Ollama règlent leur cache eux-mêmes. Pour eux, l'option est grisée avec
+    sa raison.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet, effort high (le budget mémoire est un contrat partagé). Lire d'abord le verdict
+    KV de rapport-essai-n0.md, qui donne le défaut. Points de départ :
+    - models/engine.py:362-369 (LlamaCppEngine.__init__ gagne kv_cache_type) ;
+    - app_session.py:2606 et :15369 (appels de _engine_factory) ;
+    - models/probe.py:161 (kv_bytes_per_token, f16) et :475 (gguf_kv_bytes_per_token) :
+      ajouter un facteur par type, sans changer la valeur f16 rendue aujourd'hui ;
+    - models/load_registry.py:194 (KV compté dans le coût d'un modèle) ;
+    - app_session.py:2983-3016 (context_window_state : kv_bytes, kv_text ; la branche
+      llama-server l.3005 reste sans gain affiché) ;
+    - config.py:1407 (Config.context_window, modèle de lecture de settings.json pour le
+      nouveau Config.kv_cache_type) ;
+    - harness-lab.toml:63-77 ([context], commentaire en français).
+    Les paramètres type_k, type_v et flash_attn du constructeur Llama sont à confirmer dans
+    la version installée (0.3.35, ou celle de N5). Un changement de réglage recharge le
+    modèle, comme un changement de fenêtre. Textes : messages.yaml section session.window
+    et la phrase pédagogique (+ en, de).
+    Tests : test_probe.py (facteur q8_0, f16 inchangé), tests de la fenêtre et du budget
+    (grep « kv_bytes » dans tests/), et un faux engine_factory qui reçoit kv_cache_type. Un
+    test `model`, sauté sans HARNESS_LAB_TEST_GGUF, charge le modèle par défaut en q8_0.
+    E2E : le scénario de la fenêtre de contexte à garder vert (grep « kv » dans
+    tools/e2e/run_e2e.py).
+  acceptance:
+    - >-
+      Given kv_cache_type = "q8_0" et le modèle par défaut à 4 096 tokens, When le diagnostic
+      affiche la fenêtre, Then la mémoire du KV vaut environ 34/64 de la valeur f16, et la
+      ligne « mémoire de conversation compressée : − N Mo » donne l'écart.
+    - >-
+      Given kv_cache_type = "q8_0", When un changement de modèle est vérifié par le
+      LoadRegistry, Then le coût compte le KV compressé, et un modèle refusé en f16 peut
+      passer si l'écart suffit.
+    - >-
+      Given un modèle servi par llama-server ou Ollama, When le réglage s'affiche, Then il est
+      grisé avec la raison « Ce serveur règle lui-même sa mémoire de conversation ».
+    - >-
+      Given settings.json sans clé kv_cache_type, When HarnessLab se lance, Then la valeur de
+      harness-lab.toml s'applique, et une valeur inconnue revient à "f16".
+  names_to_create:
+    - "[context] kv_cache_type"
+    - Config.kv_cache_type
+    - "paramètre kv_cache_type de LlamaCppEngine"
+  depends_on: ["N0", "N5"]
+  wave: V6
+
+- id: "Q0"
+  title: "Banc (mixte) : lire, importer et indexer des documents de l'apprenant sur le PC cible, essai docling-rs"
+  description: >-
+    Effort L. Exécution : locale. À jouer avant Q1, en deux parties.
+    (1) Indexation, comme prévu. Le banc découpe et indexe 50 000, 150 000 et 300 000
+    caractères, avec l'embedding de la brique et le fastembed de l'atelier. Il mesure la
+    durée, la RSS de pointe et la taille de l'index. Cas hostiles : PDF sans texte, PDF de
+    500 pages, DOCX dont l'archive décompressée dépasse 50 Mo, fichier renommé.
+    (2) Essai docling-rs (décision 3 remplacée le 2026-12-20), sur le PC cible, en
+    environnement jetable :
+    - installation par uv, sans droits administrateur, de la version figée (2.114.0 au
+      2026-12-20, roue cp39-abi3-win_amd64) ;
+    - téléchargement des modèles ONNX par docling_rs.download_models(), avec la liste de
+      leurs licences et de leurs sources (Hugging Face, dépôt de RapidOCR) ;
+    - installation hors ligne par un miroir local (DOCLING_RS_MODELS_URL) ;
+    - mémoire avec un seul processus de traitement des pages ;
+    - secondes par page en texte seul (--text-layer-only), puis avec mise en page et OCR ;
+    - qualité sur un PDF scanné et sur un PDF à tableaux ;
+    - lecture d'un DOCX, d'une image PNG ou JPEG, et rendu d'une page de PDF en image (pour
+      Q16 et Q17).
+    (3) Comparaison avec LiteParse et OCRia-nano (décision d'Anaël du 2026-12-20). Mêmes
+    documents (PDF scanné, PDF à tableaux, PDF à texte) et mêmes mesures : mémoire avec un
+    seul processus, secondes par page, mots retrouvés, tables lues. Le rapport donne l'écart
+    de mémoire et de qualité avec docling-rs, pour qu'Anaël décide si une licence commerciale
+    vaut la peine (décision 12). Cet essai d'évaluation entre dans les cas gratuits de la
+    licence des poids (« OCRia-nano Model License » : recherche, enseignement non lucratif,
+    évaluation). OCRia-nano n'est jamais candidat à la voie par défaut, car sa licence échoue
+    au critère « aucune licence de modèle non commerciale ».
+    Le banc note la date, la version, les polices installées sur le poste (elles changent
+    la mise en page lue) et l'écart avec les chiffres annoncés par le projet : pic de 2,8 Go
+    en mise en page, tableaux et OCR, 74 Mo en texte seul et 41 Mo en Word. La sortie donne
+    les bornes de [user_docs], le temps d'attente à annoncer, et le verdict docling-rs avec
+    la voie retenue.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Nouveau script tools/bench/v2q0_user_docs_bench.py (modèle :
+    tools/bench/v12s2_system_one_bench.py, même mesure de pointe), rapport rapport-banc-q0.md
+    dans ce dossier de spec. Points de départ : rag/corpus.py:177 (split_text) et :223
+    (chunk_documents) ; rag/index.py:281 (build_index) ; models/embedding.py:50 et :122 ;
+    harness-lab.toml:110-164.
+    Documents de mesure générés à partir du corpus Exemplia, jamais de documents réels. Le
+    PDF scanné et le PDF à tableaux sont fabriqués par le banc, et le texte de référence est
+    connu.
+    Environnements : docling-rs par `uv run --with docling-rs==<version figée>`, pypdf et
+    pypdfium2 (repli) de la même façon, jamais dans pyproject.toml. LiteParse par
+    `uv run --with liteparse==2.26.0`. Les poids sont tirés par `models.pull("ocria-nano")`
+    dans un dossier jetable, et l'on lit `LiteParse(ocr_backend="ocria-nano",
+    output_format="markdown").parse(path)`. ONNX Runtime est téléchargé à part par
+    LiteParse : vérifier qu'il ne remplace pas celui du projet (onnxruntime==1.23.2), et
+    noter les sha256 et la licence lue. La mémoire est mesurée
+    sur le processus enfant, qui traite une page à la fois.
+    Critère de passage, à valider par Anaël au point de contrôle :
+    - installation et premier téléchargement sans droits administrateur ;
+    - miroir hors ligne fonctionnel ;
+    - aucune licence de modèle qui interdise un usage commercial ;
+    - texte seul : pic d'au plus 300 Mo et au plus 1 s par page ;
+    - mise en page et OCR : pic d'au plus 3 Go, et le contrôle du LoadRegistry passe avec le
+      modèle par défaut chargé, au plus 15 s par page ;
+    - au moins 90 % des mots de référence retrouvés sur le PDF scanné ;
+    - au moins une table de référence lue avec ses lignes et colonnes justes.
+    Replis :
+    - échec complet (installation, licences ou texte seul) : pypdf pour les PDF à texte,
+      bibliothèque standard pour Word, pypdfium2 pour rendre les scans en images (vision
+      cloud seulement, sans OCR local) ;
+    - échec de la seule mise en page ou de l'OCR : docling-rs en texte seul, et pypdfium2
+      ou le rendu de docling-rs pour les images de pages.
+    À rejouer par Anaël sur le PC cible, poste libre.
+  acceptance:
+    - >-
+      Given 300 000 caractères en 20 fichiers, When le banc indexe avec l'embedding de la
+      brique, Then le rapport donne la durée, la RSS de pointe et la taille de l'index, et dit
+      si la pointe tient dans le budget de 4 096 Mo avec le modèle par défaut chargé.
+    - >-
+      Given un DOCX dont l'archive décompressée dépasse la borne, When le banc l'extrait, Then
+      l'extraction s'arrête sur la borne sans que la mémoire dépasse le seuil du banc.
+    - >-
+      Given le PC cible sans droits administrateur, When l'essai docling-rs tourne, Then le
+      rapport donne pour chaque mode (texte seul, mise en page et OCR) le pic de RSS et les
+      secondes par page, le taux de mots retrouvés sur le PDF scanné, la table lue, et la
+      liste des modèles avec leur licence et leur source.
+    - >-
+      Given les mesures, When le rapport conclut, Then il dit pour chaque critère s'il passe
+      ou non, et nomme la voie retenue (docling-rs complet, docling-rs en texte seul, ou repli
+      pypdf, bibliothèque standard et pypdfium2), avec la version figée à inscrire.
+    - >-
+      Given le PDF scanné, le PDF à tableaux et le PDF à texte, When le banc les lit avec
+      docling-rs puis avec LiteParse et OCRia-nano, Then le rapport donne pour chacun le pic
+      de RSS, les secondes par page, le taux de mots retrouvés et les tables lues, ainsi que
+      l'écart entre les deux. Il rappelle la licence de chaque jeu de poids et dit que
+      l'essai relève de l'évaluation.
+  names_to_create:
+    - tools/bench/v2q0_user_docs_bench.py
+    - rapport-banc-q0.md
+  tests: "Le banc a un mode --dry-run sur trois petits fichiers générés, testé, sans docling-rs installé."
+  depends_on: []
+  wave: V0
+
+- id: "Q1"
+  title: "Mes documents : import, lecture bornée et espace de l'apprenant (back)"
+  description: >-
+    Effort L. Exécution : les deux. Le stockage et la lecture se font sur le poste, et la
+    story prépare le serveur partagé. Ce qu'elle fait :
+    - import d'un fichier par l'API ;
+    - contrôle du type (extension et premiers octets), des bornes et du total ;
+    - lecture du texte dans un processus enfant borné en temps et en mémoire ;
+    - rangement sous user_docs_dir(owner) ;
+    - liste, effacement d'un document ou de tous, avec un rapport de ce qui a été supprimé ;
+    - événements hors tour du contexte « docs ».
+    La voie de lecture est celle que Q0 a retenue. Voie principale : docling-rs en texte
+    seul pour les PDF et le Word, dans le module facultatif docs à version figée. Sans ce
+    module installé, le PDF est grisé avec sa raison (« Installez le module documents ») et
+    le Word est lu par la bibliothèque standard. Si Q0 a retenu le repli, la lecture passe par
+    pypdf et la bibliothèque standard. Un PDF sans texte est refusé avec un renvoi vers
+    « Pages scannées » (Q16). Rien n'est encore branché sur l'atelier ni sur la brique.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (sécurité : documents non fiables, code natif ; spec relue avant le code).
+    Contrats de SPEC.md, « Lot Q » :
+    - LOCAL_OWNER, user_docs_dir, [user_docs] ;
+    - rag/user_docs.py (UserDoc, import_doc, list_docs, erase_doc, erase_all, read_texts) ;
+    - rag/doc_reader.py (read_document, ReadMode, ExtractedDoc), UserDoc.reader ;
+    - routes /api/user_docs ;
+    - événements user_doc_added, user_doc_refused, user_docs_erased (amendement d'AD-2 et
+      d'AD-20).
+    Points de départ : config.py:47 (data_dir) et :2311 (rag_lab_dir, même idée) ;
+    rag/workcopy.py (stockage JSON, bornes TEXT_MAX l.28) ; models/probe.py (processus enfant
+    et délai, AD-7) ; web/app.py:852 (route de la copie de travail) ; app_session.py:11019
+    (_rag_lab_work_copy).
+    Dépendances : extra docs dans pyproject.toml, avec la version figée par Q0 (ou pypdf en
+    repli), et l'accord d'Anaël au point de contrôle. L'import de docling_rs est paresseux
+    et protégé : son absence n'empêche pas l'application de démarrer.
+    Corps JSON {name, data_base64}, borné avant décodage, sans multipart. Le texte extrait
+    garde ses retours à la ligne, les caractères de contrôle sont retirés, et le titre est le
+    nom du fichier sans chemin. self._owner_id est posé une seule fois, dans
+    AppSession.__init__.
+    Tests : nouveau tests/test_user_docs.py. Il couvre les types refusés, les bornes, le PDF
+    sans texte, le DOCX trop gros une fois décompressé, le délai d'extraction dépassé par un
+    faux enfant, le nom de fichier avec chemin ou caractères spéciaux, l'effacement complet,
+    deux propriétaires séparés, et le module docs absent (PDF grisé, Word par la
+    bibliothèque standard). docling-rs est remplacé par un faux lecteur, et un seul test
+    marqué le lit pour de vrai s'il est installé. Aucune E2E (le front arrive en Q2).
+  acceptance:
+    - >-
+      Given un fichier .pdf dont les premiers octets ne sont pas %PDF, When il est importé,
+      Then il est refusé, user_doc_refused porte la raison « le contenu ne correspond pas à
+      l'extension », et rien n'est écrit sous user_docs_dir.
+    - >-
+      Given 20 documents déjà importés (borne max_files), When un 21e arrive, Then il est
+      refusé avec une raison chiffrée, et les 20 premiers restent.
+    - >-
+      Given des documents importés pour owner « local » et pour owner « a », When erase_all
+      (« local ») est appelé, Then seuls ceux de « local » disparaissent, et le rapport liste
+      fichiers et textes supprimés.
+    - >-
+      Given le module docs absent, When un PDF est importé, Then il est refusé avec la raison
+      « Installez le module documents », et un DOCX est lu par la bibliothèque standard avec
+      UserDoc.reader = "stdlib".
+  names_to_create:
+    - src/harness_lab/rag/user_docs.py
+    - src/harness_lab/rag/doc_reader.py
+    - config.LOCAL_OWNER, config.user_docs_dir, section [user_docs]
+    - "extra docs (pyproject.toml)"
+    - routes /api/user_docs
+    - tests/test_user_docs.py
+  depends_on: ["Q0"]
+  wave: V1
+
+- id: "Q2"
+  title: "Mes documents dans l'Atelier RAG"
+  description: >-
+    Effort M. Exécution : les deux. Dans « 1 Construire », un panneau « Mes documents » à côté
+    de la copie de travail : importer, lister (titre, format, taille, date), retirer, « Effacer
+    mes documents ». Un choix « Corpus : Exemplia | Mes documents » ; la chaîne lit alors les
+    documents de l'apprenant (Pipeline.corpus = "user"), marqués « document de l'apprenant,
+    non fiable » dans le focus. Jeu de questions, diagnostic du bon extrait et Évaluer sont
+    indisponibles sur Mes documents, avec leur raison écrite (pas de réponse attendue). En
+    attendant Q3, toute étape cloud sur Mes documents est refusée comme la copie de travail
+    aujourd'hui.
+  invoke_dev_with: >-
+    Sonnet. rag/lab.py:911 (Pipeline), :2690 (_reads_work_copy : même mécanique pour le
+    corpus), :5645 (garde cloud actuelle) ; rag/user_docs.py (Q1, read_texts) ; rag.js:1785-1860
+    (contrôles de la copie de travail, #rag-copy) et rag.html ; content/rag_lab.yaml section
+    user_docs (fr, en, de). Les vecteurs et index de Mes documents vont sous
+    user_docs_dir(owner), jamais sous rag_lab_dir partagé. Raisons grisées par reasons.js
+    (setUnavailable, l.52). Le chemin du dossier n'est jamais affiché (F6). Tests :
+    test_rag_lab.py (corpus user sans document : raison ; avec deux documents : chunks
+    marqués) ; test_rag_lab_diagnosis.py (indisponible sur user). E2E : nouveau
+    s_rag_lab_user_docs (import d'un .txt, exécution dense, effacement) ; s_rag_lab et
+    s_rag_lab_views à garder verts.
+  acceptance:
+    - >-
+      Given deux documents .txt importés, When l'apprenant choisit « Mes documents » et lance
+      le RAG dense sur une question, Then les extraits viennent de ses documents et chacun
+      porte la mention « document de l'apprenant, non fiable ».
+    - >-
+      Given « Mes documents » choisi, When l'apprenant ouvre Évaluer ou le diagnostic, Then
+      chaque vue dit en clair qu'elle demande une question préparée, sans infobulle seule.
+    - >-
+      Given « Effacer mes documents » confirmé, When la liste se recharge, Then elle est vide,
+      le corpus revient à Exemplia, et le rapport d'effacement s'affiche.
+  names_to_create:
+    - Pipeline.corpus
+    - "panneau #rag-user-docs"
+    - "E2E : s_rag_lab_user_docs"
+  depends_on: ["Q1"]
+  wave: V2
+
+- id: "Q3"
+  title: "Autoriser l'envoi de mes documents à un fournisseur cloud"
+  description: >-
+    Effort M. Exécution : les deux (garde des envois cloud). Toute étape qui enverrait du
+    texte de l'apprenant (Mes documents ou copie de travail) à un fournisseur cloud est
+    refusée tant que l'apprenant n'a pas autorisé ce fournisseur pour cette séance :
+    génération par un modèle cloud actif, compréhension de la requête et HyDE, décisions
+    System One cloud, juge cloud, embedding ou reranking cloud (Q8). Le refus dit quoi
+    partirait et chez qui ; un bouton « Autoriser {fournisseur} pour cette séance » ouvre un
+    encadré dans la page (aucune fenêtre par-dessus) qui dit : ce qui part, chez qui, que
+    HarnessLab ne retire pas les données personnelles, que l'autorisation tombe au
+    redémarrage. Remplace la règle « un modèle cloud ne reçoit que le corpus fictif » par «
+    … et le texte de l'apprenant avec son autorisation ».
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (sécurité, transverse ; spec relue avant le code). Contrat : _docs_cloud_allowed,
+    intention allow_docs_cloud{provider}, événement user_docs_cloud_allowed, clé de refus
+    rag.user_docs.cloud_consent (décision 4 : séance seulement). Points de départ :
+    rag/lab.py:5645-5647 (garde actuelle, à généraliser à toutes les étapes cloud de la
+    chaîne), :102 (options de requête, modèle actif), rag/evaluation.py:249 (CloudOption,
+    juge cloud) ; app_session.py (état de séance, à côté de _rag_lab_work_copy l.11019) ;
+    rag.js (raison et encadré). Le texte passe par reasons.js. Si J10 est fusionnée,
+    l'encadré reprend ses rangées chiffrées (N extraits, X Mo, fournisseur, coût estimé) ; la
+    portée reste la séance et la règle couvre toutes les étapes cloud, pas seulement
+    l'embedding. Tests : nouveau
+    tests/test_user_docs_cloud.py (chaque étape cloud refusée puis acceptée après
+    autorisation, autorisation d'un fournisseur sans effet sur un autre, autorisation perdue
+    à une nouvelle séance) ; test_rag_lab_decision.py et test_rag_lab_crag.py à garder verts
+    (le texte de la copie de travail change de clé : réaligner). E2E : s_rag_lab_user_docs
+    étendu (modèle cloud du faux fournisseur : refus, autorisation, sortie au Journal).
+  acceptance:
+    - >-
+      Given Mes documents choisi et un modèle cloud actif sans autorisation, When l'apprenant
+      lance la chaîne, Then la génération est refusée avec « Vos documents ne partent pas chez
+      {fournisseur} tant que vous ne l'avez pas autorisé », et aucun outbound_request ne porte
+      leur texte.
+    - >-
+      Given l'autorisation donnée pour ce fournisseur, When la chaîne est relancée, Then la
+      génération part, et le Journal montre la sortie vers l'hôte du fournisseur.
+    - >-
+      Given une autorisation donnée, When HarnessLab est relancé, Then elle n'existe plus et le
+      refus revient.
+  names_to_create:
+    - AppSession._docs_cloud_allowed
+    - intention allow_docs_cloud
+    - événement user_docs_cloud_allowed
+    - tests/test_user_docs_cloud.py
+  depends_on: ["Q2"]
+  wave: V3
+
+- id: "Q4"
+  title: "Mes documents dans la brique RAG du Harnais"
+  description: >-
+    Effort M. Exécution : les deux. Sur la carte RAG du Harnais, une sous-option « Index :
+    corpus de démonstration | mes documents ». « Mes documents » construit l'index de
+    l'apprenant depuis la carte (même bouton, même attente annoncée que l'index livré) dans
+    user_docs_dir(owner)/index.sqlite ; les extraits entrent au Contexte LLM en rag_excerpt
+    marqués « document de l'apprenant, non fiable ». Modèle cloud actif : même autorisation
+    que Q3, sinon la brique est indisponible avec sa raison écrite.
+  invoke_dev_with: >-
+    Sonnet. app_session.py:3301 (_rag_index_path), :3325 (_rag_index_state), :7647-7700
+    (construction depuis la carte), :8344 (_rag_current_retriever), :8371 (_rag_search) ;
+    config.py:1684 (rag_index_path, l'index livré ne change pas). Si J6 ou J9 sont du même
+    run, partir de leur code fusionné (embedding actif, index cloud) ; content/bricks/rag.yaml et
+    surcouches ; app.js (carte RAG). Sous-option rag.index_source ; l'index de l'apprenant
+    n'a pas de langue (un seul par propriétaire). Tests : test_rag.py et test_rag_review.py à
+    garder verts ; nouveaux tests (index de l'apprenant construit, puis retiré par « Effacer
+    mes documents » : brique indisponible avec raison). E2E : rag et rag_rerank à garder
+    verts ; s_rag_lab_user_docs ou nouveau s_rag_user_docs (un tour du Harnais sur un .txt
+    importé).
+  acceptance:
+    - >-
+      Given un document importé et « mes documents » choisi, When l'apprenant clique «
+      Construire l'index » puis pose une question, Then l'Orchestration montre la recherche
+      dans l'index de l'apprenant et le Contexte LLM des extraits marqués non fiables.
+    - >-
+      Given « mes documents » choisi et aucun document, When la carte RAG s'affiche, Then la
+      brique est indisponible et sa raison est écrite (« Importez un document dans l'Atelier
+      RAG »).
+  names_to_create:
+    - sous-option rag.index_source
+    - "E2E : s_rag_user_docs"
+  depends_on: ["Q3"]
+  wave: V4
+
+- id: "Q5"
+  title: "Passages suspects signalés à l'import"
+  description: >-
+    Effort M. Exécution : locale (classifieur d'injection local, extra garde-fous). À
+    l'import, chaque passage d'un document de l'apprenant passe par Prompt Guard 2 ; le
+    nombre de passages suspects s'affiche sur le document, et chaque passage suspect porte un
+    badge dans le focus. Un choix « Écarter les passages suspects » les retire de la chaîne.
+    Sans l'extra ou sans jeton, l'option est grisée avec sa raison écrite. Le texte dit que
+    ce signalement ne bloque rien et que HarnessLab ne mesure pas son taux d'erreur.
+  invoke_dev_with: >-
+    Sonnet. guardrails/injection.py:105 (PromptGuardGuardrail), guardrails/availability.py
+    (raison d'indisponibilité) ; rag/user_docs.py (UserDoc.suspect_chunks) ; rag.js (badge,
+    liste de Q2). Texte : même formulation que B3 (« HarnessLab ne mesure pas leur taux
+    d'erreur ») ; renvoi au module Sécurité (E1) sans le dupliquer. Mémoire : le classifieur
+    passe par le créneau des garde-fous existant. Tests : faux classifieur (jamais de
+    téléchargement) : passage suspect compté, écarté sur demande, extra absent → raison.
+    E2E : s_rag_lab_user_docs étendu avec le faux classifieur s'il est branchable, sinon
+    nommé dans le rapport.
+  acceptance:
+    - >-
+      Given un document dont un passage contient une consigne cachée et un classifieur qui le
+      juge suspect, When le document est importé, Then sa ligne affiche « 1 passage suspect »
+      et le passage porte le badge dans le focus.
+    - >-
+      Given « Écarter les passages suspects » coché, When la chaîne tourne, Then ce passage
+      n'apparaît dans aucun contexte et l'étape le dit.
+    - >-
+      Given l'extra garde-fous absent, When le panneau s'affiche, Then l'option est grisée et
+      sa raison est écrite à côté.
+  names_to_create:
+    - UserDoc.suspect_chunks (rempli)
+    - "option exclude_suspect"
+  depends_on: ["Q2"]
+  wave: V3
+
+- id: "Q6"
+  title: "HyDE dans la brique RAG du Harnais"
+  description: >-
+    Effort M. Exécution : les deux (modèle actif local ou cloud ; en local, la latence de
+    l'appel est affichée). Sous-option « Chercher avec une réponse hypothétique (HyDE) » de la
+    brique RAG : avant la recherche, un appel au modèle actif écrit une réponse courte, qui est
+    cherchée comme un passage. L'Orchestration montre cet appel (step {turn}.rag.hyde), son
+    texte, ses tokens, sa durée et son coût ; il compte dans la borne d'appels du tour
+    (max_calls, NFR-8). Avec Mes documents et un modèle cloud : autorisation de Q3.
+  invoke_dev_with: >-
+    Opus (événements du tour, amendement d'AD-2 et d'AD-10). Points de départ :
+    app_session.py:8371 (_rag_search), :1016 (_rag_rerank, modèle de sous-option) ;
+    rag/lab.py:2248 et :3355 (HyDE de l'atelier : prompt, plafond HYDE_MAX_CHARS l.186,
+    vecteur de passage) à réutiliser, pas à recopier ; harness-lab.toml:281 (max_calls) ;
+    content/bricks/rag.yaml (texte de la sous-option, fiche) ; app.js (libellé de l'étape).
+    Source HyDE (Gao et al., arXiv 2212.10496) relue à la source le jour de la story et datée
+    dans la fiche. Tests : faux moteur (appel compté, texte cherché comme passage, borne
+    atteinte → étape refusée avec événement) ; test_rag.py vert. E2E : nouveau s_rag_hyde
+    (faux moteur, étape visible).
+  acceptance:
+    - >-
+      Given la brique RAG avec HyDE activé et le faux moteur, When l'apprenant pose une
+      question, Then l'Orchestration montre un appel « Réponse hypothétique (HyDE) » avant la
+      recherche, avec son texte et ses tokens, puis la recherche faite sur ce texte.
+    - >-
+      Given un tour qui a déjà atteint max_calls - 1 appels prévus, When HyDE devrait partir,
+      Then l'appel n'est pas envoyé, la recherche se fait sur la question, et l'étape le dit.
+  names_to_create:
+    - sous-option rag.hyde
+    - "step {turn}.rag.hyde"
+    - "E2E : s_rag_hyde"
+  depends_on: ["Q4"]
+  wave: V5
+
+- id: "Q7"
+  title: "Self-RAG dans l'Atelier RAG"
+  description: >-
+    Effort M. Exécution : les deux (décisions locales ou cloud ; juge = modèle actif). Un
+    préréglage « Self-RAG » dans la famille Recherche : routeur (chercher ou non), recherche
+    dense, filtre des passages, génération, contrôle d'ancrage, puis, si une phrase n'est pas
+    appuyée, une seule régénération avec les passages gardés et la consigne de s'y tenir,
+    sinon « je ne sais pas ». La fiche dit honnêtement que le Self-RAG publié entraîne le
+    modèle à émettre ses propres jetons de critique, et qu'ici ces décisions sont confiées à
+    des classifieurs et à un juge. Comparable à Corrective RAG dans Comparer.
+  invoke_dev_with: >-
+    Sonnet. rag/lab.py:86 (DECISION_KINDS), :94-138 (OPTIONS, fallback), :141-158 (PARAMS, dont
+    les décisions l.151-158), :159 (BOUNDS), :472-506 (PRESETS, crag), :507 (PRESET_FAMILIES) ; paramètre
+    regenerate_once (0 ou 1, bornes comme judge_cascade) sur grounding_check ; textes et
+    fiche dans content/rag_lab.yaml (format de F3) et surcouches. Source : Asai et al.,
+    « Self-RAG », arXiv 2310.11511, relue à la source le jour de la story et datée. Aucun
+    nouveau modèle. Tests : nouveau tests/test_rag_lab_self_rag.py (faux classifieur : phrase
+    non appuyée → une régénération ; toujours non appuyée → « je ne sais pas » ; routeur «
+    ne pas chercher » → génération sans passage) ; test_rag_lab_crag.py vert. E2E :
+    s_rag_lab_raptor_crag à garder vert ; nouveau s_rag_lab_self_rag.
+  acceptance:
+    - >-
+      Given le préréglage Self-RAG et un faux contrôle d'ancrage qui rejette une phrase, When
+      la chaîne tourne, Then la vue séquence montre une seconde génération, et sa réponse
+      remplace la première.
+    - >-
+      Given la seconde génération toujours non appuyée, When la chaîne finit, Then la réponse
+      est « je ne sais pas » et l'étape dit pourquoi.
+    - >-
+      Given Self-RAG et Corrective RAG épinglés sur la même question, When l'apprenant ouvre
+      Comparer, Then les deux colonnes montrent leurs décisions étape par étape.
+  names_to_create:
+    - préréglage self_rag
+    - paramètre regenerate_once
+    - tests/test_rag_lab_self_rag.py
+    - "E2E : s_rag_lab_self_rag"
+  depends_on: []
+  wave: V0
+
+- id: "Q8"
+  title: "Embedding et reranking cloud dans l'Atelier RAG"
+  description: >-
+    Effort M. Exécution : cloud seulement. Les étapes Embedding et Reranking de l'atelier
+    gagnent une option « cloud », qui réutilise ce que le lot J livre pour la brique :
+    l'embedding cloud de J9 ([[cloud.embeddings]], models/cloud_embedding.py) et, si Anaël
+    garde J11, le reranking par le LLM cloud actif (models/cloud_rerank.py). Sans modèle
+    d'embedding cloud déclaré avec clé, l'option est grisée avec sa raison écrite («
+    Aucun modèle d'embedding cloud n'est déclaré avec une clé : ajoutez-en un sur la page
+    Modèles, onglet Autres modèles ») ; le reranking cloud, avec LLM local actif, reprend la
+    raison de J11 (« demande un modèle cloud actif »). Le coût de construction et de requête
+    est compté en tokens et en dollars (coûts en trois temps), et l'étape dit que
+    l'indexation, elle aussi, fait sortir le texte. Sur Mes documents : autorisation de Q3.
+  invoke_dev_with: >-
+    Sonnet. Après fusion de J9 (et de J11 s'il est gardé) : relire leurs classes dans le code
+    fusionné, ne rien redéclarer. Si J9 n'est pas livré, l'embedding cloud sort de la story
+    (report dans deferred-work.md) et seul le reranking reste, s'il existe. rag/lab.py:94-101
+    (OPTIONS embedding et rerank) ; ports models/embedding.py:25 et models/reranker.py:44 ;
+    coûts : tests/test_rag_lab_costs.py ; content/rag_lab.yaml (options et fiches, format de
+    F3). Les vecteurs cloud ne se mélangent jamais avec ceux d'un modèle local (cache par
+    modèle). Dépense dans le compteur FinOps de la séance, comme J9. Tests : faux transport ou
+    faux embedder (aucune requête réelle) ; option grisée sans clé ; coût compté ;
+    autorisation de Q3 exigée sur Mes documents. E2E : s_rag_lab_views à garder vert ;
+    contrôle de l'option grisée et de sa raison.
+  acceptance:
+    - >-
+      Given aucun modèle d'embedding cloud avec clé, When l'apprenant ouvre l'étape
+      Embedding, Then l'option « cloud » est grisée et sa raison est écrite à côté.
+    - >-
+      Given un faux embedding cloud déclaré avec clé, When la chaîne s'exécute sur Exemplia,
+      Then les coûts de construction et de requête comptent ses tokens et son prix, et le
+      Journal montre la sortie vers son hôte.
+    - >-
+      Given Mes documents choisi sans autorisation du fournisseur, When l'embedding cloud
+      devrait partir, Then l'étape est refusée avec la raison de Q3 et rien n'est envoyé.
+  names_to_create:
+    - "options d'étape embedding=cloud et rerank=cloud"
+  depends_on: ["Q3", "J9"]
+  wave: V4
+
+# --- Chantiers ajoutés le 2026-12-20 (structures par un modèle, OKF, recherche agentique,
+# pages en images). Mêmes règles que ci-dessus.
+
+- id: "Q9"
+  title: "Construire le wiki, l'arbre, le graphe et RAPTOR avec un modèle sur Mes documents"
+  description: >-
+    Effort L. Exécution : les deux, cloud d'abord. En local, la construction n'est possible
+    que sous la borne mesurée par Q10. Un seul mécanisme sert les quatre structures, car
+    « Reconstruire » existe déjà pour chacune (RebuildRun, rag/lab.py:7291-7302, aiguillage
+    l.7366). Ce qui change :
+    (1) Avec la chaîne sur Mes documents (Pipeline.corpus == "user"), le résultat va sous
+    user_docs_dir(owner)/structures/{cible}/{langue}.yaml, jamais dans rag_lab_dir(). Il se
+    construit avant la séance et se retrouve au lancement suivant.
+    (2) Avant tout lancement, la carte montre l'estimation : nombre d'appels, tokens, dollars
+    si le modèle est cloud, durée si le modèle est local. L'apprenant confirme ensuite.
+    (3) La reconstruction passe par la garde de Q3. C'est vrai aussi pour la copie de travail
+    sur Exemplia : aujourd'hui, rien n'y est demandé.
+    (4) La progression reste visible (N éléments sur M), et « Arrêter » garde l'état d'avant.
+    Si le modèle est local et que le texte dépasse la borne, l'option est grisée et sa
+    raison est écrite.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (transverse : atelier, session, quatre cartes ; garde de sécurité). Points de départ :
+    - rag/lab.py:7291 (RebuildRun, ajouter le dossier de sortie) et l.7366 (_rebuild) ;
+    - _rewrite_tree l.7403, _rewrite_wiki l.7450, _rebuild_graph l.7504, _rebuild_raptor
+      l.7604, _progress l.2608 ;
+    - wiki_estimate_tokens l.1861, à généraliser en rag_lab.rebuild_estimate ;
+    - les rebuilt_path(lang, folder) qui acceptent déjà un dossier : pageindex.py:279,
+      wiki.py:467, graph.py:855, raptor.py:446 ;
+    - prix : models/cloud_base.py:299 (call_cost) ;
+    - session : app_session.py:11098 (rebuild_rag_lab_contexts) et l.11389
+      (_rag_lab_rebuild_blocked, qui ne regarde aujourd'hui que la présence d'un modèle,
+      à compléter par la garde de Q3) ; cartes l.11217, 11284, 11435 et 11519 ;
+    - web/app.py:785 (rag_lab_rebuild) ;
+    - front : rag-wiki.js, rag-tree.js, rag-graph.js, rag-raptor.js (l'estimation avant
+      confirmation, sans fenêtre par-dessus).
+    Tests : nouveau tests/test_rag_lab_user_structures.py, avec un faux générateur et un faux
+    fournisseur. À garder verts : test_rag_lab_wiki.py, test_rag_lab_graphrag.py,
+    test_rag_lab_raptor.py et test_rag_lab.py (PageIndex). E2E : s_rag_lab_wiki et s_rag_lab_tree à
+    garder verts, et un contrôle de l'estimation affichée avant le lancement.
+  acceptance:
+    - >-
+      Given Mes documents choisi, un faux modèle cloud autorisé par Q3 et la carte Wiki
+      ouverte, When l'apprenant clique « Construire avec le modèle », Then l'estimation
+      (appels, tokens, dollars) s'affiche avant tout appel. Après confirmation, le fichier est
+      écrit sous user_docs_dir(owner)/structures/wiki/fr.yaml, et rag_lab_dir() n'est pas
+      modifié.
+    - >-
+      Given un modèle cloud actif sans autorisation de Q3, sur Mes documents ou sur la copie
+      de travail, When une reconstruction est demandée, Then elle est refusée avec la raison
+      rag.user_docs.cloud_consent, et aucun outbound_request n'est émis.
+    - >-
+      Given un modèle local et des documents plus longs que live_rebuild_max_chars, When la
+      carte s'affiche, Then « Construire avec le modèle » est grisé, et sa raison donne la
+      durée estimée et la borne.
+    - >-
+      Given une construction du graphe en cours, When l'apprenant clique « Arrêter », Then la
+      progression montrait N passages sur M, et le graphe d'avant reste affiché, sans fichier
+      partiel.
+  names_to_create:
+    - rag_lab.rebuild_estimate
+    - "paramètre out_dir de RebuildRun"
+    - "dossier user_docs_dir(owner)/structures/"
+    - tests/test_rag_lab_user_structures.py
+  depends_on: ["Q3", "Q10"]
+  wave: V4
+
+- id: "Q10"
+  title: "Banc : construire une structure avec le modèle local sur le PC cible"
+  description: >-
+    Effort M. Exécution : locale (banc sur le PC cible, mixte). Le banc mesure, avec le
+    modèle local par défaut, ce que coûte la construction de chacune des quatre structures
+    (wiki, arbre PageIndex, graphe, RAPTOR) sur trois tailles de texte tirées d'Exemplia
+    (environ 2 000, 5 000 et 10 000 caractères) :
+    - les secondes par appel ;
+    - les tokens d'entrée et de sortie ;
+    - le pic de mémoire ;
+    - la part des réponses illisibles (graphe : graph.parse_extraction, rag/graph.py:320).
+    Il en tire la borne d'une construction « en direct » pendant une démonstration, avec
+    un objectif de deux minutes au plus, à valider par Anaël. Il en tire aussi la durée par
+    appel qu'utilise l'estimation de Q9.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Script tools/bench/local_rebuild_bench.py, sur le modèle des bancs existants
+    (tools/bench/v2s6_decision_bench.py, README du dossier ; pas de dépendance nouvelle). Il appelle RebuildRun sur une copie de travail,
+    jamais sur rag_lab_dir() (dossier temporaire). Rapport :
+    _bmad-output/implementation-artifacts/banc-structures-locales.md. Valeurs à écrire dans
+    harness-lab.toml : [user_docs] live_rebuild_max_chars et
+    [user_docs.local_rebuild_s_per_call]. Partie mixte : Anaël lance le banc sur le PC cible
+    (16 Go, sans GPU). Tests : un test du script avec un faux générateur (format du rapport,
+    calcul de la borne).
+  acceptance:
+    - >-
+      Given le PC cible et le modèle local par défaut, When le banc tourne, Then le rapport
+      donne pour chaque structure et chaque taille les secondes par appel, les tokens, le pic
+      de RSS et la part de réponses illisibles, avec la date et la version du modèle.
+    - >-
+      Given le rapport, When la borne est calculée, Then live_rebuild_max_chars est la plus
+      grande taille dont la construction la plus lente tient dans l'objectif, et la valeur est
+      écrite dans harness-lab.toml après l'accord d'Anaël.
+    - >-
+      Given aucune taille ne tient dans l'objectif, When le rapport conclut, Then il dit que la
+      construction locale « en direct » est indisponible, et Q9 grise l'option en local avec
+      cette raison.
+  names_to_create:
+    - tools/bench/local_rebuild_bench.py
+    - _bmad-output/implementation-artifacts/banc-structures-locales.md
+    - "[user_docs] live_rebuild_max_chars"
+    - "[user_docs.local_rebuild_s_per_call]"
+  depends_on: []
+  wave: V3
+
+- id: "Q11"
+  title: "« Règle ou modèle » : voir ce que le modèle change dans une structure"
+  description: >-
+    Effort M. Exécution : les deux. Pour chacune des quatre structures, un bouton « Règle ou
+    modèle » montre côte à côte la version de la règle (method: heuristic) et celle du
+    modèle (method: llm), avec les différences marquées :
+    - wiki : concepts présents d'un seul côté, et synthèses d'une même page en vis-à-vis ;
+    - graphe : entités et relations présentes d'un seul côté, comptées et listées ;
+    - arbre PageIndex et RAPTOR : résumés d'un même nœud en vis-à-vis.
+    La comparaison est calculée par la session, jamais par le front. Une ligne de la carte
+    dit la leçon : la règle est reproductible et gratuite, le modèle reformule et relie, mais
+    il coûte et peut se tromper. « Rétablir » garde son rôle actuel.
+  invoke_dev_with: >-
+    Sonnet. Route GET /api/rag_lab/structure_compare?target=… (web/app.py, à côté de
+    rag_lab_rebuild l.785), qui renvoie {rule, model, differences}. Calcul dans rag/lab.py, à
+    côté de wiki_estimate_tokens l.1861. La version de la règle se calcule à la volée
+    (llm_wiki.build_wiki, wiki.py:336, et équivalents). La version du modèle se lit à son
+    rebuilt_path. Sur Mes documents, la session lit user_docs_dir(owner)/structures (Q9).
+    Front : rag-wiki.js, rag-graph.js, rag-tree.js, rag-raptor.js ; textes dans
+    content/rag_lab.yaml (+ en, de). Tests : nouveau tests/test_rag_lab_structure_compare.py
+    (wiki, graphe et arbre avec des fichiers figés de part et d'autre). E2E : s_rag_lab_wiki
+    étendu (ouvrir « Règle ou modèle »).
+  acceptance:
+    - >-
+      Given un wiki de la règle et un wiki du modèle pour les mêmes documents, When
+      l'apprenant ouvre « Règle ou modèle », Then les concepts présents d'un seul côté sont
+      listés, et pour une page commune les deux synthèses s'affichent côte à côte avec leurs
+      différences marquées.
+    - >-
+      Given un graphe de la règle et un graphe du modèle, When la comparaison s'ouvre, Then
+      les entités et les relations propres à chaque version sont comptées et listées.
+    - >-
+      Given aucune version du modèle pour cette structure, When la carte s'affiche, Then « Règle
+      ou modèle » est grisé, avec la raison « Construisez d'abord la version du modèle ».
+  names_to_create:
+    - "GET /api/rag_lab/structure_compare"
+    - tests/test_rag_lab_structure_compare.py
+  depends_on: ["Q9"]
+  wave: V5
+
+- id: "Q12"
+  title: "Le modèle choisit les concepts du wiki"
+  description: >-
+    Effort M. Exécution : les deux, cloud d'abord, avec la borne locale de Q10. Cette story
+    suit la décision 8, option A. Aujourd'hui, même un wiki reconstruit par le modèle garde
+    les concepts choisis par la règle (wiki.select_concepts, rag/wiki.py:277), et le modèle
+    n'écrit que les synthèses. Avec [rag_lab] wiki_concepts = "model", un appel par document
+    demande ses concepts au modèle. Les listes sont fusionnées, dédoublonnées et bornées au
+    nombre de pages actuel, puis les synthèses sont écrites comme aujourd'hui. L'estimation
+    de Q9 compte ces appels en plus. Le réglage vaut "rule" par défaut : le wiki d'Exemplia
+    livré ne change pas.
+  invoke_dev_with: >-
+    Sonnet. rag/wiki.py:277 (select_concepts, à garder) et l.336 (build_wiki, reçoit la liste
+    de concepts). Nouvelle fonction wiki.model_concepts(documents, lang, generator) ; appel
+    depuis _rewrite_wiki (rag/lab.py:7450). Prompt dans content/prompts/ (+ en, de). Réponse
+    attendue : une liste de lignes courtes, lue sans exécution ; une réponse illisible fait
+    revenir ce document aux concepts de la règle. Réglage [rag_lab] wiki_concepts dans
+    harness-lab.toml et config.py. Tests : tests/test_rag_lab_wiki.py étendu (faux générateur).
+  acceptance:
+    - >-
+      Given wiki_concepts = "model" et un faux générateur qui renvoie des concepts, When le
+      wiki est reconstruit, Then ses pages concept sont ces concepts (fusionnés, dédoublonnés,
+      bornés), et la carte dit « concepts choisis par le modèle ».
+    - >-
+      Given une réponse illisible pour un document, When la reconstruction se termine, Then ce
+      document garde les concepts de la règle, et la carte le signale.
+    - >-
+      Given wiki_concepts = "rule" (par défaut), When le wiki est reconstruit, Then ses
+      concepts sont identiques à ceux d'aujourd'hui (test figé).
+  names_to_create:
+    - wiki.model_concepts
+    - "[rag_lab] wiki_concepts"
+  depends_on: ["Q9"]
+  wave: V6
+
+- id: "Q13"
+  title: "Exporter le LLM Wiki au format OKF, et sa fiche"
+  description: >-
+    Effort M. Exécution : locale (un fichier téléchargé, rien ne sort). Cette story suit la
+    décision 9, option A : export seulement. Un bouton de la carte Wiki, « Exporter au
+    format OKF », produit un zip conforme à OKF v0.3 :
+    - chaque page devient un concept Markdown, avec un en-tête YAML : type (wiki_source ou
+      wiki_concept), title, description et tags ;
+    - generated {by, at} : "harness-lab/<version>" pour la règle, "<fournisseur>/<modèle>"
+      pour un modèle, et l'heure en ISO 8601 avec son décalage ;
+    - sources pointe vers les documents ;
+    - un index.md racine porte okf_version "0.3", un log.md porte la date de construction ;
+    - chaque lien [[page]] est réécrit en lien Markdown relatif, et un lien sans cible est
+      gardé (OKF le permet).
+    Une fiche courte, au format de F3, explique trois choses :
+    - ce qu'est OKF : un dossier de Markdown avec en-tête, sans outil imposé ;
+    - pourquoi il existe : échanger un savoir entre outils et agents, avec sa provenance et
+      sa fraîcheur ;
+    - en quoi il diffère d'AGENTS.md : des consignes de travail pour un agent dans un dépôt,
+      contre des concepts décrits et sourcés.
+    Elle dit aussi que les [[liens]] du wiki ne sont pas des liens OKF.
+  invoke_dev_with: >-
+    Sonnet. Relire d'abord la spec canonique
+    (github.com/open-knowledge-format/open-knowledge-format, SPEC.md) et s'aligner sur sa
+    version du jour. Si elle a changé depuis la v0.3, le signaler à l'orchestrateur avant de
+    coder. Nouveau module rag/okf.py : OKF_VERSION, export_bundle(wiki, lang, profile) ->
+    bytes, zip de la bibliothèque standard construit en mémoire. Les pages ont déjà les
+    préfixes source/ et concept/ (rag/wiki.py), qui deviennent des dossiers. Les liens
+    viennent de wiki.LINK (l.66). Noms de fichiers : slug ASCII, encodage pour cent,
+    jamais .. ni chemin absolu, jamais un concept nommé index.md ou log.md. Champ license :
+    omis pour les documents de l'apprenant. Route GET /api/rag_lab/wiki/okf (web/app.py).
+    Bouton dans rag-wiki.js. Fiche dans content/rag_lab.yaml (+ en, de). Tests : nouveau
+    tests/test_okf_export.py, avec un petit contrôle de conformité (chaque en-tête est un
+    mapping YAML qui porte type ; fichiers réservés sans en-tête hors index.md racine ;
+    chaque lien se résout dans le paquet ou reste un lien cassé permis ; aucun chemin
+    hors du paquet). E2E : s_rag_lab_wiki étendu (téléchargement du zip).
+  acceptance:
+    - >-
+      Given le wiki d'Exemplia construit par la règle, When l'apprenant clique « Exporter au
+      format OKF », Then un zip est téléchargé : chaque page est un .md dont l'en-tête porte
+      type, index.md racine porte okf_version "0.3", et chaque [[x]] est devenu un lien
+      Markdown vers un fichier du paquet.
+    - >-
+      Given un wiki construit par un modèle, When il est exporté, Then chaque concept porte
+      generated.by "<fournisseur>/<modèle>" et generated.at en ISO 8601 avec décalage, et un
+      wiki de la règle porte generated.by "harness-lab/<version>".
+    - >-
+      Given un titre de page avec des espaces, des accents ou « ../ », When il est exporté,
+      Then son chemin est un slug encodé qui reste dans le paquet, et le test de conformité
+      passe.
+    - >-
+      Given la fiche du wiki ouverte en français, anglais ou allemand, When l'apprenant la lit,
+      Then elle explique OKF, sa raison d'être, sa différence avec AGENTS.md et avec les liens
+      [[page]], sans code interne.
+  names_to_create:
+    - rag/okf.py
+    - okf.OKF_VERSION
+    - okf.export_bundle
+    - "GET /api/rag_lab/wiki/okf"
+    - tests/test_okf_export.py
+  depends_on: []
+  wave: V1
+
+- id: "Q14"
+  title: "Recherche agentique ou RAG dans le Harnais : appels, lectures et coût de chaque tour"
+  description: >-
+    Effort M. Exécution : les deux. Ce qui existe déjà :
+    - le scénario rag_agentic (content/scenarios.yaml:216-233) fait jouer la même question
+      avec la brique RAG, puis avec les outils search_documents et read_file ;
+    - « Comparer deux tours » montre contexte, tokens et durée ;
+    - l'atelier a son propre agent (agent_loop) et son onglet Comparer.
+    Cette story ne refait rien de cela. Elle ajoute à « Comparer deux tours » trois rangées
+    lues dans turn_ended.summary : appels au modèle, appels d'outils, et ce qui a été lu
+    (N extraits du RAG, recherches, fichiers lus en entier, avec leurs tokens). La rangée
+    coût reprend les champs FinOps déjà présents (cloud), et pour un modèle local elle
+    affiche « — » à côté des tokens et de la durée. La description du scénario renvoie à ces
+    rangées. La fiche de la brique Outils dit la leçon : un agent peut chercher sans vecteurs
+    ni index, par recherche de mots et lecture de fichiers, comme le font des agents de
+    code, mais il paie des appels en plus.
+  invoke_dev_with: >-
+    Sonnet. Amendement d'AD-2 écrit dans la story (turn_ended.summary). Session : compter
+    les appels et les lectures pendant le tour, à côté de _turn_costs (app_session.py:1189),
+    et émettre le résumé aux deux émissions de turn_ended (l.6737, compaction : summary vide,
+    et l.7868). Le coût vient de _turn_cost (l.9463), sans nouveau champ. Front : app.js,
+    renderCompare (l.4631) ; textes ui.yaml main.compare (l.538) (+ en, de). Contenu :
+    content/scenarios.yaml (rag_agentic) et fiche de la brique Outils (+ en, de). La fiche ne
+    nomme un produit que si sa source publique est relue pendant la story. Tests : ceux qui
+    vérifient le contenu de turn_ended (grep « turn_ended » dans tests/, dont test_cloud.py
+    et test_bricks.py) sont à réaligner, plus un nouveau tests/test_turn_summary.py. E2E :
+    s_rag_agentic étendu (rangées de comparaison).
+  acceptance:
+    - >-
+      Given le scénario rag_agentic avec le faux moteur, un tour avec la brique RAG et un tour
+      avec search_documents puis read_file, When « Comparer deux tours » s'ouvre sur eux, Then
+      il montre 1 appel au modèle contre au moins 2, 0 appel d'outil contre au moins 2, et
+      « 3 extraits » contre « 1 recherche, 1 fichier lu (corpus/…) », avec leurs tokens.
+    - >-
+      Given un faux modèle cloud, When les deux tours sont comparés, Then la rangée coût
+      montre les dollars de chacun. Given un modèle local, Then elle montre « — » à côté des
+      tokens et de la durée.
+    - >-
+      Given un journal ancien sans summary, When deux de ses tours sont comparés, Then les
+      nouvelles rangées affichent « non mesuré », et rien ne casse.
+  names_to_create:
+    - "turn_ended.summary"
+    - tests/test_turn_summary.py
+  depends_on: []
+  wave: V1
+
+- id: "Q15"
+  title: "La recherche agentique du Harnais sur Mes documents"
+  description: >-
+    Effort M. Exécution : les deux. Quand la brique RAG du Harnais lit Mes documents
+    (rag.index_source == "user", Q4), les outils search_documents et read_file lisent aussi
+    les documents de l'apprenant, sous le nom virtuel user_docs/<doc_id>.md. Aucun chemin
+    réel n'est montré, et un autre propriétaire n'est jamais lu. Le résultat d'un outil est
+    marqué « document de l'apprenant, non fiable », et les passages signalés par Q5 le sont
+    aussi. Avec un modèle cloud, le résultat d'un outil qui porte du texte de l'apprenant ne
+    part pas sans l'autorisation de Q3 : l'appel suivant est refusé avant envoi. Le scénario
+    rag_agentic gagne une variante « avec vos documents ».
+  invoke_dev_with: >-
+    Sonnet. tools/native.py : corpus_files l.144, read_file l.154, search_documents l.208,
+    match_lines l.220 (inchangée), CORPUS l.96 ; nouveau USER_DOCS_PREFIX. Lecture par
+    user_docs.read_texts(owner) (Q1), jamais par un chemin construit à partir de l'argument
+    du modèle. Session : branchement l.5360-5368, owner depuis self._owner_id. La garde de
+    Q3 s'applique avant l'appel suivant au modèle. Tests : tests/test_search_documents.py étendu
+    (préfixe, refus de « ../ » et d'un doc_id inconnu ; test_rag_agent_tools.py à garder vert), plus tests/test_user_docs_cloud.py
+    étendu (résultat d'outil refusé sans autorisation). E2E : s_rag_agentic à garder vert.
+  acceptance:
+    - >-
+      Given rag.index_source = "user" et l'outil coché, When le modèle appelle
+      search_documents("congés"), Then les lignes viennent des documents de l'apprenant, sous
+      la forme user_docs/<doc_id>.md:<ligne>: <texte>, au plus MAX_RESULTS.
+    - >-
+      Given un modèle cloud sans autorisation de Q3, When un outil renvoie du texte de
+      l'apprenant, Then l'appel suivant est refusé avec rag.user_docs.cloud_consent avant tout
+      envoi, et le tour se termine avec cette raison.
+    - >-
+      Given read_file("user_docs/../harness-lab.toml") ou un doc_id d'un autre propriétaire,
+      When l'outil s'exécute, Then il répond par le refus tools.read_file.outside, et rien
+      n'est lu.
+  names_to_create:
+    - native.USER_DOCS_PREFIX
+  depends_on: ["Q4", "Q14"]
+  wave: V6
+
+- id: "Q16"
+  title: "Pages scannées et structure : OCR et mise en page sur le poste (docling-rs), pages gardées en images"
+  description: >-
+    Effort L. Exécution : les deux. L'OCR et la mise en page tournent sur le poste avec
+    docling-rs. Les pages sont gardées en images pour la vision cloud de Q17. « Mes
+    documents » accepte les PDF scannés et les images PNG et JPEG.
+    Lecture d'un document scanné :
+    - avec les modèles de docling-rs présents, la mise en page et l'OCR le lisent sur le
+      poste, un processus enfant à la fois, et le LoadRegistry compte le pic mesuré par Q0 ;
+    - sans ces modèles, ou si Q0 a retenu le repli, le document n'a pas de texte local, et
+      seule la vision cloud de Q17 le lit.
+    Les modèles se téléchargent une fois par un bouton, avec leurs licences affichées, ou se
+    lisent depuis le miroir hors ligne. Chaque image est contrôlée :
+    - type vérifié par les premiers octets, dimensions lues dans l'en-tête ;
+    - nombre de pages et de pixels bornés, rendu borné en temps ;
+    - métadonnées EXIF retirées avant le stockage.
+    Phrase de la fiche : « Un modèle "ouvert" n'est pas forcément libre d'usage : la licence
+    de ses poids n'est pas celle du code qui le fait tourner. » (exemple : le code de
+    LiteParse est sous Apache-2.0, alors que les poids d'OCRia-nano limitent l'usage
+    commercial.)
+    Leçon « texte à plat » contre « structure » : sur un même PDF à texte, le bouton « Lire
+    la structure » montre côte à côte le texte seul et la lecture avec mise en page
+    (titres, ordre de lecture, tableaux en Markdown), avec la durée et la mémoire de chaque
+    mode. L'apprenant choisit ensuite celle qu'il indexe. La carte montre aussi, pour chaque
+    document, son nombre de pages et le coût estimé d'une page chez le modèle de vision
+    actif (règle de L8).
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (fichiers binaires non fiables, code natif, téléchargement de modèles). Faire
+    relire la spec avant le code.
+    Lire d'abord rapport-banc-q0.md (voie retenue, pic par mode) et le rapport de L8
+    (_bmad-output/implementation-artifacts/essai-images-cloud.md). Ne rien redéclarer de L9.
+    Code :
+    - rag/doc_reader.py (Q1) gagne le mode « layout » ;
+    - rag/user_docs.py : UserDoc.kind, UserDoc.pages, UserDoc.reader, import_doc ;
+    - [user_docs] max_pages, max_image_pixels, page_dpi ; pages stockées en PNG sous
+      user_docs_dir(owner)/pages/.
+    Mémoire : composant docs_layout au LoadRegistry (load_registry.py:166, check_component
+    l.354), avec le pic mesuré par Q0, jamais deviné.
+    Modèles : dossier docling_rs sous models_dir() si docling-rs permet de le choisir
+    (sinon son dossier par défaut, noté par Q0). Le téléchargement passe par la fabrique
+    réseau (outbound_request, AD-15), et les licences sont lues dans le fichier que
+    docling-rs écrit à côté des modèles.
+    Repli de Q0 : pypdfium2 pour le rendu (accord d'Anaël), sans OCR local.
+    Retrait de l'EXIF sans Pillow : segments APP1 du JPEG ; morceaux eXIf, tEXt, iTXt et
+    zTXt du PNG.
+    Front : panneau « Mes documents » (rag.js) ; textes et fiche « texte à plat ou
+    structure » dans content/rag_lab.yaml (+ en, de).
+    Tests : nouveau tests/test_user_docs_images.py, avec un faux lecteur. Il couvre l'EXIF
+    retiré, un faux PNG refusé, les bornes, le mode layout refusé quand le LoadRegistry
+    refuse, et les modèles absents (option grisée). E2E : s_rag_lab_user_docs étendu.
+  acceptance:
+    - >-
+      Given un JPEG qui porte une position GPS dans son EXIF, When il est importé, Then la
+      copie stockée n'a plus d'EXIF, UserDoc.kind vaut jpeg et pages vaut 1.
+    - >-
+      Given un fichier nommé page.png dont les premiers octets ne sont pas ceux d'un PNG, When
+      il est importé, Then user_doc_refused est émis avec sa raison, et rien n'est stocké.
+    - >-
+      Given un PDF scanné de 3 pages et les modèles de docling-rs présents, When il est
+      importé, Then le texte lu par l'OCR est indexable, UserDoc.reader vaut
+      "docling_rs_layout", et les 3 pages sont gardées en PNG pour Q17.
+    - >-
+      Given les modèles absents, When l'apprenant ouvre « Lire la structure », Then le bouton
+      est grisé avec la raison « Téléchargez les modèles de lecture (moins de 1 Go, une fois) »
+      et le lien vers ce téléchargement.
+    - >-
+      Given un PDF à texte avec un tableau, When l'apprenant clique « Lire la structure »,
+      Then le texte seul et la lecture avec mise en page s'affichent côte à côte, le tableau
+      en Markdown d'un seul côté, avec la durée et la mémoire de chaque mode.
+  names_to_create:
+    - "UserDoc.pages, UserDoc.reader"
+    - "[user_docs] max_pages, max_image_pixels, page_dpi"
+    - "composant docs_layout (LoadRegistry)"
+    - tests/test_user_docs_images.py
+  depends_on: ["Q2", "L8"]
+  wave: V5
+
+- id: "Q17"
+  title: "RAG sur des images de pages avec un modèle de vision cloud (remplace ColPali)"
+  description: >-
+    Effort L. Exécution : cloud seulement. Cette story suit la décision 11, option A. Le
+    préréglage d'atelier « Pages en images » (page_images) se déroule en deux temps :
+    (1) À l'import, le modèle de vision actif transcrit et décrit chaque page en texte, avec
+    un appel par page. Chaque appel est tracé et son coût est compté. La transcription est
+    gardée par empreinte de page et par modèle, et n'est pas refaite.
+    (2) À la question, la recherche se fait sur ces textes. Les 1 à 3 pages trouvées partent
+    en images avec la question, dans les parties « image » du format pivot de L9.
+    Le Contexte LLM montre les segments « image » et leurs tokens estimés. Quand Q16 a lu la page par l'OCR local, la transcription de
+    l'étape (1) part de ce texte, et le modèle de vision n'ajoute que ce que l'OCR ne lit
+    pas : figures, schémas, écriture manuscrite. La fiche dit la
+    leçon : ColPali cherchait directement dans les images, mais il est trop lourd pour le
+    poste. Le modèle de vision cloud lit la page telle qu'elle est (tableaux, schémas). En
+    une phrase, la fiche montre aussi la variante « toutes les pages à chaque question ».
+    Sans modèle de vision actif, le préréglage est grisé, et sa raison est écrite.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus, effort high (transverse : atelier, corps envoyé, garde). Après la fusion de L9 :
+    relire dans le code fusionné CloudModel.vision, SegmentKind.IMAGE, les parties image du
+    message pivot et TRANSLATORS (context/render.py), puis les réutiliser sans rien
+    redéclarer, et sans passer par le routage de L5. rag/lab.py : nouveau préréglage dans
+    PRESETS (l.472-506), option de découpage page_transcribe et option de contexte
+    page_images (OPTIONS l.94-138). Garde de Q3 avant tout envoi d'une page. Coût dans le
+    compteur FinOps de la séance. Prompt de transcription dans content/prompts/ (+ en, de).
+    Fiche au format de F3. Tests : nouveau tests/test_rag_lab_page_images.py (faux modèle de
+    vision, corps envoyé avec image au format de chaque API, cache des transcriptions, refus
+    sans vision et sans autorisation). E2E : nouveau s_rag_lab_page_images avec le faux
+    fournisseur (tools/e2e/fake_openai.py, accepter les parties image).
+  acceptance:
+    - >-
+      Given un modèle actif déclaré vision = true, l'autorisation de Q3 et 3 pages importées,
+      When la chaîne « Pages en images » tourne, Then 3 appels de transcription sont tracés et
+      comptés, la recherche porte sur leurs textes, et le corps de génération contient les
+      pages trouvées en parties image au format natif de l'API.
+    - >-
+      Given la même chaîne relancée sur les mêmes pages avec le même modèle, When elle tourne,
+      Then aucune transcription n'est refaite.
+    - >-
+      Given un modèle actif sans vision, When l'apprenant ouvre les préréglages, Then « Pages en
+      images » est grisé avec la raison « Lire une image demande un modèle cloud qui voit les
+      images (vision) ».
+    - >-
+      Given aucune autorisation de Q3, When la chaîne devrait envoyer une page, Then elle est
+      refusée avant tout appel, et aucun outbound_request n'est émis.
+  names_to_create:
+    - "préréglage page_images"
+    - "options page_transcribe et page_images"
+    - tests/test_rag_lab_page_images.py
+    - s_rag_lab_page_images
+  depends_on: ["Q16", "Q3", "L9"]
+  wave: V6

@@ -1,0 +1,475 @@
+# Stories du lot J (page Modèles en deux onglets), d'après cadrage-autres-modeles.md (§ 1 à § 7,
+# décisions D1 à D9 du 2026-12-19) et la décision du 2026-12-20 (fonctions cloud seulement).
+# Effort : S, M ou L. hosting : local, cloud seulement, ou les deux. depends_on : stories à fusionner
+# avant (les lots A à H sont fusionnés avant le run). Lignes relevées sur origin/main b716c6a0
+# (2026-12-20) : à relire au départ de chaque story, les lots C et G déplacent la page Modèles.
+
+# ---------- Lot J-local : l'onglet et le modèle actif ----------
+- id: "J1"
+  title: Registre des autres modèles et route de lecture
+  hosting: local
+  depends_on: []
+  description: >-
+    Cadrage § 1, § 2, AM-1, D2, D3. Effort S. Une liste unique des modèles non LLM, lue des
+    déclarations ([rag.embedding], [rag.reranker], [[rag_lab.embeddings]],
+    [[rag_lab.rerankers]], [rag_lab.decision.classifier], réglage fastembed de settings.json,
+    constantes des garde-fous en attendant J2) et des fichiers trouvés sur le disque (E1), avec
+    catégorie, rôle, utilisateurs, taille, RAM, licence, hébergement et état. Route
+    GET /api/other_models (contrat 1 du SPEC). Catégorie compression : une entrée « Compression
+    par règles, sans modèle » (Headroom, kompress désactivé). L'API de décision d'OpenRouter
+    apparaît comme entrée cloud de la catégorie decision, grisée sans clé avec sa raison.
+    Given un poste sans aucun modèle téléchargé, When on lit GET /api/other_models, Then la
+    réponse liste les modèles n° 1 à 3 et 5 à 10 de l'inventaire en 5 catégories (fastembed
+    seulement s'il est réglé dans settings.json), chacun en état to_download
+    ou unavailable avec reason_text (spaCy : available si l'extra est installé, sans
+    téléchargement), et la carte de compression par règles en état active.
+    Given un GGUF d'embedding non déclaré sous models/, When on lit la route, Then il est dans
+    undeclared avec son rôle lu dans l'en-tête, et un GGUF déclaré présent sur le disque n'y
+    est pas (fusion par chemin).
+    Given le registre, When un test compare ses clés aux déclarations du toml, Then chaque
+    modèle déclaré a exactement une entrée (key unique).
+  invoke_dev_with: >-
+    Sonnet. Nouveaux : src/harness_lab/models/other_models.py (fonction
+    other_models(cfg, lang) -> dict, dataclass OtherModel), tests/test_other_models.py. Route
+    dans web/app.py, à côté de /api/diagnostic (app.py:1195). Points de départ : config.py:1494-1526
+    (rag_embedding, rag_reranker), 1551-1571 (rag_lab_embeddings), 1646-1661 (décision) ; fichiers
+    du disque : session/diagnostic.py:1899-1908 (_specialized_role) et models/engine.py:243
+    (specialized_role) ; présence des fichiers : models/download.py missing_files ; garde-fous :
+    guardrails/injection.py:44-57 et toxicity.py:24-42 (FILES) ; RAM : measured_rss_mb, avec
+    ram_source « target » pour [rag.embedding] et [rag.reranker] (PC cible, story 12), « dev »
+    pour les autres (commentaires du toml). Textes : clés neuves other_models.* dans
+    content/messages.yaml (rôles, raisons) et surcouches en, de. Le registre ne charge aucun
+    modèle et ne fait aucun appel réseau. État downloading lu de l'état de séance (download)
+    quand la cible en cours est celle du modèle. Tests : tests/test_other_models.py ;
+    rien à réaligner.
+
+- id: "J2"
+  title: Garde-fous déclarés et téléchargés comme les autres modèles
+  hosting: local
+  depends_on: ["J1"]
+  description: >-
+    Cadrage § 3, AM-2, D5 A. Effort M. Les deux classifieurs des garde-fous quittent leurs
+    constantes Python pour [[guardrails.models]] dans harness-lab.toml (id, guardrail =
+    « injection » ou « toxicity », label_text, license, measured_rss_mb, files avec url, size,
+    sha256, gated_probe pour Prompt Guard). Nouvelle cible guardrail:<id> de download_model.
+    Fin du téléchargement silencieux : le classifieur de toxicité dont les fichiers manquent
+    rend not_installed (« à télécharger ») au lieu de télécharger au premier tour. Prompt Guard
+    garde son étape de jeton et de licence (sonde HEAD du dépôt Meta avant tout poids) : sa
+    cible guardrail:<id> est refusée sans jeton enregistré, avec la raison « Jeton Hugging Face
+    requis : installez-le depuis la brique Garde-fous ».
+    Given le classifieur de toxicité absent du disque et le garde-fou en mode block, When un
+    tour passe, Then le verdict est not_installed, aucun octet n'est téléchargé (faux transport
+    qui échoue s'il est appelé) et le tour n'est pas bloqué.
+    Given POST /api/intentions/download_model {target: "guardrail:<id toxicité>"} en idle,
+    When le téléchargement finit, Then les fichiers sont sous models/guardrails/toxicity,
+    sha256 vérifiés, et GET /api/other_models montre l'entrée en état available.
+    Given la cible de Prompt Guard sans jeton enregistré, When on la demande, Then la
+    réponse est un refus avec la raison écrite, sans requête réseau.
+  invoke_dev_with: >-
+    Sonnet, fiche courte et REVIEW.md (sécurité : jeton, licence Meta). harness-lab.toml (section
+    neuve [[guardrails.models]], commentaires en français, valeurs reprises des constantes,
+    dates de relevé 2026-10-16 conservées), config.py (propriété guardrail_models, même
+    validation que rag_lab_embeddings), guardrails/injection.py:44-57, 118-146 et
+    toxicity.py:24-42, 74-88 (FILES lus de la config ; ensure_loaded de toxicité lève
+    NotInstalled au lieu de download_files lignes 81-82), session/app_session.py:7578-7626
+    (_download_target : kind « guardrail »), models/other_models.py (entrées lues de la config).
+    Prompt Guard : garder check_licence (injection.py:68) et install_prompt_guard
+    (app_session.py:3871) tels quels ; la cible guardrail:<id> réutilise le jeton enregistré et
+    la même sonde. Tests à réaligner : tests/test_guardrails.py, test_guardrails_injection.py,
+    test_guardrails_install.py, test_guardrails_turn.py. E2E : security_page, hooks.
+
+- id: "J3"
+  title: Onglets « LLM » et « Autres modèles » sur la page Modèles
+  hosting: les deux
+  depends_on: []
+  description: >-
+    Cadrage § 3 (Onglets ; section « Modèles spécialisés » d'E1), AM-3. Effort S. La page Modèles
+    gagne deux onglets : « LLM » (la page actuelle) et « Autres modèles » (conteneur vide que
+    remplit J4, avec une phrase d'attente). L'onglet ouvert est gardé dans l'adresse
+    (#autres-modeles), le retour arrière du navigateur change d'onglet. La section repliée
+    « Modèles spécialisés » d'E1 quitte l'onglet LLM ; une ligne la remplace :
+    « N modèles spécialisés : voir l'onglet Autres modèles » (lien). Accueil de A3, contrôles et
+    alerte de G3 restent au-dessus des onglets. En mode projection (C3), les onglets restent
+    visibles et l'onglet ouvert est gardé.
+    Given /diagnostic#autres-modeles, When la page se charge, Then l'onglet « Autres modèles »
+    est sélectionné (aria-selected="true") et la zone des LLM est masquée.
+    Given l'onglet LLM avec un GGUF d'embedding sur le disque, When la page est rendue, Then
+    il n'y a plus de details.specialized-models, et la ligne de renvoi donne le nombre et
+    ouvre l'onglet « Autres modèles » au clic.
+    Given le clavier sur la liste d'onglets, When on presse Flèche droite puis Entrée, Then
+    l'onglet suivant s'ouvre et le focus le suit (motif ARIA tabs).
+  invoke_dev_with: >-
+    Sonnet. Après C3, C5 et C6 (fusionnés avant le run) : reprendre le composant d'onglets
+    commun de C5 (classe et script nommés dans son rapport). S'il n'existe qu'en CSS, le
+    changement d'onglet par l'adresse s'écrit dans static/other-models.js (nouveau) sur le modèle
+    de rag.js:2181-2226, sans toucher rag.js. diagnostic.html : page-head (210-217), zones LLM
+    (282-311) à placer sous l'onglet LLM ; section E1 : FOLDED et foldedNode (1180-1214), appel
+    dans zone() (1234), état specializedOpen (501, 2207) à retirer. Textes neufs :
+    content/ui.yaml section diagnostic, sous-préfixe diagnostic.other_models.tabs.*, surcouches
+    en, de ; supprimer models.specialized.* devenu inutile (ui.yaml:2103) et son entrée dans
+    tests/test_ui_texts.py:312. Tests à réaligner : tests/test_specialized_models.py (le rôle
+    reste testé, l'affichage part), tests/test_web_app.py (périmètre de projection de C3,
+    test de l'ancre). E2E : _diagnostic_card_states (run_e2e.py:10886-10895, la section
+    spécialisée devient la ligne de renvoi), diagnostic, diagnostic_accueil ; nouveau scénario
+    other_models (onglet, ancre, retour arrière, clavier), à 1280 × 720 et en projection.
+
+- id: "J4"
+  title: Contenu de l'onglet « Autres modèles » et téléchargement centralisé
+  hosting: les deux
+  depends_on: ["J1", "J3"]
+  description: >-
+    Cadrage § 3 (Filtres, Carte d'un modèle, Téléchargement centralisé), AM-4. Effort M. L'onglet
+    lit GET /api/other_models et montre une carte par modèle : nom et éditeur, catégorie, rôle
+    en une phrase, qui s'en sert, taille et RAM (« PC cible » ou « PC de dév. »), licence,
+    hébergement (Local ou le fournisseur), état. Filtres : puces de catégorie avec leur nombre
+    (Toutes, Embedding, Reranking, Décision, Garde-fous, Compression), Local / Cloud,
+    Téléchargés / À télécharger. Actions : « Télécharger » (route existante, place disque
+    contrôlée), « Arrêter » pendant un téléchargement (intention stop existante). Section
+    repliée « Trouvés sur le disque, non déclarés (N) », avec le rôle et une aide pour les
+    déclarer dans harness-lab.toml. « Rendre actif » n'est pas encore là (J5) : rien n'est
+    affiché tant que activable est false.
+    Given un poste neuf, When on ouvre l'onglet et clique la puce « Reranking », Then 2 cartes
+    s'affichent (BGE Reranker v2 M3, Qwen3-Reranker 0.6B), chacune avec « Télécharger », sa
+    taille et sa RAM écrites.
+    Given un téléchargement lancé depuis une carte, When on regarde les autres cartes, Then
+    leur « Télécharger » est grisé avec la raison écrite « Un téléchargement est en cours »
+    (reasons.js), et la carte en cours montre la progression et « Arrêter ».
+    Given l'entrée cloud de décision sans clé OpenRouter, When on filtre « Cloud », Then sa
+    carte est visible, grisée, avec la raison écrite (règle « Cloud seulement » du SPEC).
+  invoke_dev_with: >-
+    Sonnet, fiche courte et REVIEW.md (refonte d'écran). Nouveaux : static/other-models.js
+    (module, export initOtherModels), static/other-models.css (jetons de tokens.css seulement,
+    gabarit de bouton commun de C5, pictogrammes de C6). diagnostic.html : inclusion seulement.
+    Mêmes conventions que les filtres de l'onglet LLM (diagnostic.html:232-280 : segmented,
+    aria-pressed). Progression : flux d'état existant (état download, reason_text) ; un seul
+    téléchargement à la fois (règle de app_session.py:7538-7576). Raisons grisées :
+    reasons.js:52 (setUnavailable). Textes : diagnostic.other_models.cards.*,
+    diagnostic.other_models.filters.*, surcouches en, de. E2E : nouveau scénario other_models
+    étendu (filtres, téléchargement par faux serveur de fichiers déjà utilisé par s_rag),
+    à 1280 × 720, fr et de ; pas de test JS par node.
+
+- id: "J5"
+  title: Modèle actif par catégorie, pour le reranking et la décision
+  hosting: local
+  depends_on: ["J4", "J2"]
+  description: >-
+    Cadrage § 2 (règles communes), AM-5, D1 A. Effort M. Intention
+    POST /api/intentions/select_other_model {category, id} pour reranking et decision.
+    Écrit active_models dans settings.json (contrat 3 du SPEC) ; accepté en idle seulement ;
+    budget mémoire contrôlé avant de libérer l'ancien modèle, refus chiffré qui garde l'ancien ;
+    un modèle absent du disque ne peut pas devenir actif ; un id qui n'existe plus fait revenir
+    au modèle du toml avec un avertissement dans la carte. La carte gagne « Rendre actif » avec
+    la conséquence écrite avant confirmation (« Le prochain tour avec reranking passera par ce
+    modèle. Rien à refaire. »). L'atelier RAG n'est pas touché (D1 A).
+    Given Qwen3-Reranker téléchargé et la brique RAG allumée en idle, When on clique « Rendre
+    actif » puis confirme, Then settings.json contient active_models.reranking =
+    "qwen3-reranker-0.6b", le prochain tour reranké passe par lui (trace), et la carte BGE
+    n'est plus Actif.
+    Given un budget mémoire qui ne laisse pas la place, When on demande le changement, Then la
+    réponse est un refus chiffré, l'ancien reranker reste chargé et settings.json est inchangé.
+    Given active_models.reranking qui nomme un id retiré du toml, When HarnessLab démarre,
+    Then le reranker du toml sert et la carte porte l'avertissement écrit.
+  invoke_dev_with: >-
+    Sonnet, fiche courte et REVIEW.md (multi-couches). config.py (propriété active_models,
+    lecture tolérante comme selected_model, config.py:1843-1857), session/app_session.py
+    (_load_rag 3291-3319 : self._rerank_model lu d'active_models avant [rag.reranker] ;
+    _load_reranker 4007-4041 pour le budget ; décision : _rag_lab_decision_states 12184-12240
+    lit le classifieur actif), web/app.py (intention à côté de select_model, app.py:1326),
+    other-models.js (bouton et confirmation dans la page). Écriture : SettingWrite(merge=True),
+    session/effects.py:45-55. Si la logique dépasse 80 lignes dans app_session.py, la sortir
+    dans session/active_models.py. Textes : other_models.active.* (messages.yaml), surcouches.
+    Tests : tests/test_rag_rerank.py, tests/test_rag_lab_decision.py à réaligner ; nouveau
+    tests/test_active_models.py. E2E : rag_rerank, other_models (rendre actif).
+
+- id: "J6"
+  title: Embedding actif et reconstruction de l'index
+  hosting: local
+  depends_on: ["J5"]
+  description: >-
+    Cadrage § 2 (ligne Embedding), AM-6. Effort L. Rendre actif un autre embedding pour la
+    brique, parmi les GGUF déclarés ([rag.embedding] et [[rag_lab.embeddings]] ; fastembed
+    exclu, atelier seulement). Avant confirmation, la carte dit : la brique RAG sera
+    indisponible jusqu'à la reconstruction de l'index, les dimensions passent de X à Y, durée
+    estimée de la reconstruction sur le corpus de la langue en cours. Puis « Rendre actif →
+    Reconstruire » s'enchaîne dans la carte (bouton existant build_rag_index). Les index de
+    l'atelier faits avec l'ancien modèle restent valides.
+    Given Granite actif et un index à jour, When on rend actif multilingual-e5-small et
+    confirme, Then la carte RAG est indisponible avec la raison « index construit par un autre
+    modèle » (règle existante) et la carte de l'onglet propose « Reconstruire l'index ».
+    Given cette reconstruction lancée puis finie, When on pose une question à la brique RAG,
+    Then la recherche passe par e5 (trace : rag.retriever, modèle e5) et l'index porte son id.
+    Given la confirmation affichée, When on la lit, Then elle donne une durée chiffrée tirée
+    du nombre d'extraits du corpus et d'une vitesse mesurée ou déclarée, pas un texte vague.
+  spec_checkpoint: false
+  invoke_dev_with: >-
+    Opus (transverse : configuration, séance, index, page). Fiche courte relue avant le code
+    (story pivot). session/app_session.py : _load_rag (3291-3319, self._rag_model lu
+    d'active_models.embedding), contrôle de l'index (3411-3440, kind other_model : à réutiliser
+    tel quel), build_rag_index (7753), libération de l'ancien embedding et budget (slot
+    EMBEDDING, models/load_registry.py:30). rag/index.py:29-36 (IndexMeta) et 281-313
+    (build_index) : rien à changer si le modèle actif est passé en paramètre. other-models.js :
+    conséquence et enchaînement. Vitesse : nombre d'extraits × durée par extrait mesurée lors
+    de la dernière construction, sinon valeur déclarée (champ facultatif
+    measured_ms_per_chunk à ajouter dans le toml, mesure sur le poste du run). Tests à
+    réaligner : tests/test_rag.py, tests/test_rag_review.py, tests/test_rag_lab_embeddings.py
+    (512, 578). E2E : rag, rag_lab_no_index, other_models.
+
+- id: "J7"
+  title: Boutons de téléchargement dispersés alignés sur l'onglet
+  hosting: local
+  depends_on: ["J4", "J2"]
+  description: >-
+    Cadrage § 3 (Boutons dispersés), AM-7, D4 A. Effort S. Les boutons « Télécharger » de la
+    carte RAG, de la sous-option Reranking, de l'étape Composer de l'atelier RAG et de la carte
+    Garde-fous restent à leur place, appellent la même route, montrent le même état que la
+    carte de l'onglet (un seul téléchargement à la fois, progression partagée) et gagnent un
+    lien « Voir dans Autres modèles » vers /diagnostic#autres-modeles. La carte Garde-fous
+    gagne « Télécharger » pour le classifieur de toxicité (cible guardrail:<id> de J2).
+    Given un téléchargement lancé depuis l'onglet, When on ouvre le Harnais, Then le bouton de
+    la carte RAG est grisé avec la raison écrite et la même progression.
+    Given la carte Garde-fous avec la toxicité absente du disque, When on l'ouvre, Then elle
+    montre « Télécharger » et le lien, et le clic lance guardrail:<id>.
+  invoke_dev_with: >-
+    Sonnet. app.js:1502 et 1559 (carte RAG, sous-option), 1687 (installation de Prompt Guard,
+    inchangée), carte Garde-fous ; rag.js:431 (étape Composer). Lignes déplacées par C6 et H1 :
+    relire. Textes : main.other_models_link.* et rag.other_models_link.* (ui.yaml),
+    surcouches. E2E à réaligner : rag, rag_rerank, rag_lab, security_page.
+
+- id: "J12"
+  title: Documentation de l'onglet « Autres modèles »
+  hosting: les deux
+  depends_on: ["J7"]
+  description: >-
+    AM-11. Effort S. docs/modeles.md gagne une section « Autres modèles » : catégories, modèle
+    actif et ses conséquences, téléchargement, déclarer un modèle trouvé sur le disque ; puis,
+    après le lot cloud, l'embedding cloud et son avertissement. Surcouches en, de si la doc en
+    a.
+    Given docs/modeles.md, When un test cherche les titres de section, Then « Autres modèles »
+    existe et chaque catégorie de l'onglet y est nommée.
+    Given la section, When on suit ses noms de boutons et de clés, Then ils existent dans
+    content/ui.yaml et harness-lab.toml (test statique).
+  invoke_dev_with: >-
+    Sonnet, en parallèle des revues. docs/modeles.md (sections existantes « Changer de
+    modèle », « Budget mémoire », « Modèles cloud »). Un complément court après J10.
+
+# ---------- Lot J-cloud : embedding et reranking hors du poste ----------
+- id: "J8"
+  title: Amendement d'architecture pour l'embedding et le reranking cloud
+  hosting: cloud seulement
+  depends_on: []
+  description: >-
+    Cadrage § 4 (Contraintes d'architecture), Décision à trancher 2 B. Effort S. Texte seulement.
+    Amendement d'AD-20 (et renvois à AD-15, AD-21) dans ARCHITECTURE-SPINE.md :
+    [[cloud.embeddings]] et [[cloud.rerankers]] héritant d'un provider_id ; l'index garde l'id
+    du modèle cloud ; sans clé valide, recherche indisponible avec la raison, jamais de repli
+    silencieux au local ; audience restreinte jamais envoyée (D7 B) ; dépense par le compteur
+    FinOps de la séance ; préparation du lot I (clés côté serveur, budget global).
+    Given l'amendement, When Anaël le relit, Then il valide ou corrige avant J9 (point de
+    contrôle).
+    Given la spine amendée, When on cherche « cloud.embeddings », Then la règle de repli, la
+    règle d'audience et la règle de dépense y sont écrites.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (architecture). ARCHITECTURE-SPINE.md, AD-20 (ligne 557), AD-15 (420), AD-21 (592).
+    Aucun code. Point de contrôle : validation d'Anaël, à demander pendant le lot local.
+
+- id: "J9"
+  title: Embedding cloud pour la brique RAG
+  hosting: cloud seulement
+  depends_on: ["J6", "J8"]
+  description: >-
+    Cadrage § 4, AM-8, D7 B. Effort L. Déclarations [[cloud.embeddings]] pour les fournisseurs
+    dont l'offre est confirmée à la source le jour de la story (Mistral mistral-embed, Google
+    gemini-embedding-001, OpenAI text-embedding-3-small attendus), avec dims, max_tokens,
+    pricing et checked. Adaptateur d'embedding cloud au contrat de l'embedder local (model_id,
+    dims, embed), par net (AD-15), clé provider:<id>. Les cartes cloud apparaissent dans la
+    catégorie Embedding de l'onglet ; elles sont grisées sans clé, avec la raison écrite.
+    Index : documents à audience autre que all exclus, la carte RAG le dit (« 2 documents
+    réservés RH non indexés »). Dépense : tokens d'embedding comptés au prix déclaré, dans le
+    total et le plafond de la séance. Sans clé ou clé refusée : recherche indisponible avec la
+    raison, jamais de retour au local. La confirmation chiffrée est J10 ; ici, rendre actif un
+    embedding cloud passe par l'avertissement cloud existant.
+    Given une clé Mistral enregistrée, When on rend actif mistral-embed puis reconstruit
+    l'index, Then chaque lot d'extraits part vers api.mistral.ai seulement (outbound_request
+    dans la trace), l'index porte l'id cloud et la dépense de la séance augmente du coût
+    estimé.
+    Given la clé retirée, When on pose une question à la brique RAG, Then la recherche est
+    indisponible avec la raison écrite, sans appel réseau ni embedding local.
+    Given un document à audience hr dans le corpus, When l'index cloud se construit, Then
+    aucun de ses extraits n'est envoyé (faux transport qui enregistre les corps) et la carte
+    RAG l'écrit.
+  spec_checkpoint: false
+  invoke_dev_with: >-
+    Opus, fiche courte relue avant le code (sécurité : sortie de données). Nouveau :
+    models/cloud_embedding.py. config.py (cloud_embeddings, héritage du provider comme
+    [[cloud.models]], cloud.py et models/cloud_base.py pour le modèle), harness-lab.toml
+    (section neuve après [[cloud.providers]], ligne 556 ; format pricing et checked de G3),
+    models/other_models.py (entrées cloud). Embedder local de référence : models/embedding.py.
+    Audience : content/rag.yaml (champ audience), rag/access.py:134. FinOps : même chemin que
+    les appels de chat (compteur de séance, [finops] max_session_usd). Tests : nouveau
+    tests/test_cloud_embedding.py (faux transport, aucun appel réel) ; réaligner
+    tests/test_net_guard.py (hôtes), tests/test_cloud_cap.py. Recette avec une vraie clé :
+    humaine, après la fusion.
+
+- id: "J10"
+  title: Avertissement « Le corpus part hors du poste »
+  hosting: cloud seulement
+  depends_on: ["J9", "J14"]
+  description: >-
+    Cadrage § 4 (Avertissement), AM-9. Effort M. Rendre actif un embedding cloud ouvre une
+    confirmation qui chiffre ce qui part : « tout le corpus : N extraits, X Mo de texte, vers
+    <fournisseur> (<hébergement>) », puis « à chaque tour, la question », avec training et
+    notes_text du fournisseur et le coût estimé de l'indexation en euros et en dollars. La
+    confirmation vaut pour ce corpus : une reconstruction avec un corpus qui a changé, ou pour
+    une autre langue, la redemande avec les chiffres à jour. Un coût estimé au-delà du reste du
+    plafond de la séance est refusé avec la raison.
+    Given mistral-embed choisi, When la confirmation s'affiche, Then elle donne N, X Mo, le
+    fournisseur, l'hébergement et le coût, et le focus est sur « Annuler ».
+    Given un corpus inchangé déjà confirmé, When on reconstruit, Then aucune confirmation ;
+    Given un document ajouté au corpus, When on reconstruit, Then la confirmation revient avec
+    le nouveau N.
+    Given un reste de plafond inférieur au coût estimé, When on confirme, Then la construction
+    est refusée avec la raison chiffrée et rien n'est envoyé.
+  invoke_dev_with: >-
+    Sonnet, fiche courte et REVIEW.md (sécurité). session/app_session.py (empreinte du corpus
+    confirmé : rag/index.py:95 corpus_digest), other-models.js (dialogue #cloud-warning de
+    diagnostic.html:316-323, rangées de tests/test_cloud_warning_rows.py comme modèle),
+    content/messages.yaml (other_models.cloud_warning.*) et surcouches. Tests :
+    tests/test_cloud_warning_rows.py étendu, nouveau test de redemande. E2E : other_models
+    (confirmation, annulation).
+
+- id: "J11"
+  title: Reranking par le LLM cloud actif
+  hosting: cloud seulement
+  depends_on: ["J10", "J15"]
+  description: >-
+    Décision à trancher 1, recommandation C (D6 rouverte). Effort M. Une entrée de la catégorie
+    Reranking, « Reranking par le LLM cloud actif » : les rerank_candidates extraits (8 par
+    défaut) et la question partent dans un seul appel au modèle cloud de la conversation, qui
+    rend une note par extrait (sortie JSON contrainte quand le fournisseur le permet, sinon
+    lecture tolérante). Grisée avec sa raison quand le LLM actif est local. Coût compté dans
+    la séance ; la carte dit ce qui part à chaque tour (question et 8 extraits). Si Anaël garde
+    D6 A, la story sort du run ; s'il choisit B, elle est réécrite au point de contrôle.
+    Given un LLM cloud actif et ce reranking rendu actif, When un tour reranké passe, Then un
+    seul appel part vers le fournisseur du LLM, les extraits sont réordonnés selon les notes et
+    la trace montre l'appel et son coût.
+    Given un LLM local actif, When on ouvre la catégorie Reranking, Then la carte est grisée
+    avec la raison « demande un modèle cloud actif » écrite à côté.
+    Given une réponse illisible du modèle, When le tour passe, Then l'ordre de l'embedding est
+    gardé et la trace dit pourquoi (jamais d'échec du tour).
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Point de contrôle : réponse d'Anaël à la Décision 1 avant le code. Nouveau :
+    models/cloud_rerank.py (contrat de models/reranker.py : score par paire). config.py,
+    harness-lab.toml (entrée déclarative sans nouvel hôte), models/other_models.py. Appel par
+    le même chemin que les tours cloud (cloud.py, models/cloud_api.py) ; grammaire ou schéma :
+    voir G5 (sorties structurées) s'il a livré un utilitaire. Tests : nouveau
+    tests/test_cloud_rerank.py (faux transport), réaligner tests/test_rag_rerank.py.
+
+# ---------- Lot J-compression : quatre façons de compresser ----------
+- id: "J13"
+  title: Banc court des variantes de compression
+  hosting: local
+  depends_on: []
+  description: >-
+    Cadrage § 4 bis, AM-12a, D9 (banc en premier). Effort S. Banc, pas de code livré. Sur 10
+    textes français (5 résultats d'outils, 5 extraits RAG du corpus), mesurer pour chaque
+    variante : taille à télécharger, RAM ajoutée, durée, taux de compression, et une note de
+    qualité (le fait clé de chaque texte survit-il ?). Variantes : règles (Headroom actuel),
+    surprise avec le SLM chargé (Qwen3 4B ou le modèle « pour débuter »), surprise avec un petit
+    modèle de mesure (0,5 à 0,6 milliard de paramètres, Décision 3), LLMLingua-2 (licence, poids
+    ONNX existants ou conversion, multilingue), abstractive (SLM local). Vérifier aussi si
+    Ollama et llama-server rendent les probabilités du texte d'entrée.
+    Given le banc lancé sur le poste du run, When il finit, Then le rapport donne un tableau
+    variante × (Mo, RAM, s, taux, qualité) et une recommandation : LLMLingua-2 retenue ou non,
+    modèle de mesure retenu ou non, avec les seuils du SPEC (mesure d'un texte de 2 000
+    caractères sous 10 s).
+    Given LLMLingua-2 sans poids ONNX sous licence compatible, When le rapport conclut, Then
+    il l'écarte avec la raison et la source de la licence, datée.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Nouveau : tools/bench/compression_variants.py (modèle :
+    tools/bench/v2s6_decision_bench.py), rapport sous
+    _bmad-output/implementation-artifacts/rapport-banc-compression-2026-12.md. Dépendances du
+    banc par uv run --with, jamais ajoutées au projet. Points de départ :
+    compression/headroom_adapter.py:117-147, models/engine.py:525-540 (complete, jamais
+    logits_all) et 456 (next_candidates). Point de contrôle : Anaël lit la recommandation
+    avant J15. Mixte : chiffres « PC cible » à remesurer par Anaël.
+
+- id: "J14"
+  title: Variantes « surprise » et « résumé » sur le port Compressor
+  hosting: les deux
+  depends_on: ["J6", "J13"]
+  description: >-
+    Cadrage § 4 bis, AM-12b. Effort M. Deux compresseurs au contrat Compressor : par surprise
+    (le SLM chargé en processus lit le texte sans générer, on retire les tokens les plus
+    prévisibles jusqu'au taux visé), et par résumé (le LLM actif, local ou cloud, réécrit plus
+    court). Choix de la variante active : active_models.compression (« rules », « surprisal »,
+    « abstractive »), réglé dans la carte de la brique Compression et dans l'onglet. Surprise :
+    local seulement, grisée avec sa raison quand le LLM actif est cloud ou servi par Ollama ou
+    llama-server. Résumé : les deux ; avec un LLM cloud, chaque texte compressé part au
+    fournisseur et coûte, la carte le dit.
+    Given le SLM local actif et la variante surprise, When un résultat d'outil de 2 000
+    caractères est compressé, Then le texte gardé est plus court, ses tokens retirés sont les
+    plus probables (test avec un faux moteur aux probabilités connues) et l'étape Compression
+    du tour nomme la variante.
+    Given un LLM cloud actif, When on ouvre le choix de variante, Then « surprise » est grisée
+    avec la raison écrite et « résumé » montre son coût par texte.
+    Given active_models.compression = "abstractive" et le LLM qui échoue, When le tour passe,
+    Then le texte d'origine est gardé et la trace dit pourquoi (AD-16).
+  invoke_dev_with: >-
+    Sonnet, fiche courte et REVIEW.md. Nouveaux : compression/surprisal.py,
+    compression/abstractive.py ; port : compression/port.py:22-30. session/app_session.py
+    (choix du compresseur, _compressor_label 4060, budget slot COMPRESSOR). Probabilités du
+    texte : selon le banc J13 (évaluation par fenêtres, jamais logits_all sur n_ctx).
+    Textes : content/compression.yaml (champs neufs du modèle CompressionContent) et
+    surcouches. Tests : tests/test_compression.py à réaligner, nouveaux tests des deux
+    variantes. E2E : compression.
+
+- id: "J15"
+  title: Modèles de compression téléchargeables (LLMLingua-2, modèle de mesure)
+  hosting: local
+  depends_on: ["J14", "J13", "J9"]
+  description: >-
+    Cadrage § 4 bis, AM-12c, Décision à trancher 3 B. Effort M. Selon le banc J13 et la réponse
+    d'Anaël : déclaration dans harness-lab.toml ([[compression.models]] : id, kind =
+    « llmlingua2 » ou « surprisal_meter », label_text, license, measured_rss_mb, files avec
+    sha256), cible compression:<id> de download_model, cartes téléchargeables dans la
+    catégorie Compression de l'onglet. LLMLingua-2 : chargement ONNX (onnxruntime, tokenizers,
+    déjà requis), compresseur au contrat Compressor. Modèle de mesure : GGUF chargé pour la
+    seule mesure, la variante surprise s'en sert quand le LLM actif n'est pas un GGUF en
+    processus. Si le banc écarte les deux, la story sort du run (repli D9 B, sans perte).
+    Given le modèle retenu téléchargé, When la variante qui s'en sert est active, Then son
+    chargement passe par le budget mémoire (refus chiffré possible) et la compression se fait
+    sans réseau.
+    Given le modèle absent, When on ouvre la catégorie Compression, Then la carte propose
+    « Télécharger » avec sa taille et sa RAM, et la variante est grisée avec la raison.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Point de contrôle : choix d'Anaël après le rapport de J13. Nouveau :
+    compression/llmlingua2.py et/ou compression/meter.py. harness-lab.toml (après [compression],
+    ligne 306), config.py, session/app_session.py:7578-7626 (_download_target : kind
+    « compression »), models/other_models.py. Licence relue et datée dans le toml. Tests :
+    nouveaux tests de chargement avec faux fichiers ; tests/test_other_models.py.
+
+- id: "J16"
+  title: Vue « Comparer » des variantes de compression
+  hosting: les deux
+  depends_on: ["J14", "J7"]
+  description: >-
+    Cadrage § 4 bis (Comparaison), AM-12d. Effort M. Dans la carte de la brique Compression,
+    « Comparer » passe le même texte (le dernier résultat d'outil ou extrait du tour, ou un
+    texte d'exemple) par chaque variante disponible et affiche côte à côte : texte obtenu,
+    tokens avant et après, taux, durée, RAM ajoutée. Une variante indisponible a sa colonne
+    grisée avec la raison écrite. Une variante cloud rappelle ce qui part et son coût avant de
+    lancer.
+    Given le texte d'exemple et les variantes règles et surprise disponibles, When on clique
+    « Comparer », Then deux colonnes s'affichent avec leurs chiffres, et la variante active
+    de la brique n'a pas changé.
+    Given un LLM cloud actif, When on lance la comparaison, Then la colonne résumé dit
+    « part vers <fournisseur> » et son coût avant l'envoi, et la colonne surprise est grisée
+    avec la raison.
+  invoke_dev_with: >-
+    Sonnet. app.js (carte de la brique Compression), content/compression.yaml, web/app.py
+    (intention compression_compare, classe b, en idle). Aucune modale : panneau dans la carte.
+    Textes et surcouches. E2E : compression étendu (comparer), à 1280 × 720.

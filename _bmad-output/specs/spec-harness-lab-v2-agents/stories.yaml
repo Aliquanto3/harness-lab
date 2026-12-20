@@ -1,0 +1,758 @@
+# Stories des lots L, M et P (SPEC.md du même dossier). Effort : S, M ou L.
+# `where` : local, cloud seulement, les deux (décision d'Anaël du 2026-12-20, SPEC.md).
+# `touches` : fichiers source touchés, pour les vagues (SPEC.md, « Fichiers partagés et vagues »).
+# Lignes relevées sur main f9398d3c (2026-12-20) : les lots A à H les décalent, chercher le
+# symbole nommé. Contrats (noms d'événements, de champs, d'intentions) : SPEC.md, « Contrats
+# partagés » ; ne pas les renommer dans une story.
+
+# ---------- Lot L : routage et choix du modèle selon la tâche ----------
+- id: "L0"
+  title: Banc du routage par tâche (modèle léger ou fort)
+  description: >-
+    Effort M. Les deux (banc hors produit, mixte). Mesurer, sur 20 prompts français
+    étiquetés « léger » ou « fort », chaque échelon de décision : règle écrite (mots-clés et
+    longueur, sans modèle), classifieur local deberta_xsmall (déjà intégré à l'atelier RAG),
+    API de décision cloud (OpenRouter), juge local (SLM actif, sortie contrainte) et juge
+    cloud (Claude Haiku 5.5, préréglage de G3). Verdict par échelon (retenu, écarté, à
+    surveiller) avec accord indicatif, latence médiane et maximale, RAM ajoutée en local, coût
+    par décision en cloud. Le verdict fixe les valeurs par défaut de [routing] (L5).
+  acceptance:
+    - >-
+      Given le banc lancé sans clé ni réseau, When il tourne, Then les échelons règle,
+      classifieur et juge local sont mesurés, les échelons cloud sont « non mesurés : pas de
+      clé » sans aucune tentative réseau (garde d'AD-15), et le JSON garde les versions et
+      commits.
+    - >-
+      Given une clé et le plafond de la décision 6, When le banc mesure les échelons cloud,
+      Then chaque appel est journalisé avec son coût, le banc s'arrête au plafond, et le
+      rapport donne le coût par décision.
+    - >-
+      Given le relevé fini, When le rapport est écrit, Then chaque échelon a un verdict selon
+      les critères de decision-model-candidates.md (latence ≤ 1 000 ms de médiane pour un
+      routage dans le tour ; un juge sans seuil sert de référence), et une recommandation de
+      [routing] tier, threshold et cascade.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Partir de tools/bench/v2s6_decision_bench.py (tâches coût et spécialité, garde
+    réseau, processus enfant, garde-fou mémoire) et de rag/decision.py (NliClassifier :275,
+    DecisionApi :422, decide_choice :202). À créer : tools/bench/v2l0_routing_bench.py,
+    tools/bench/data/v2l0_prompts.yaml (20 prompts fr, étiquette, justification),
+    tools/bench/results/AAAA-MM-JJ-v2l0/, rapport
+    _bmad-output/implementation-artifacts/rapport-banc-routage-v2.md. Critères réécrits en
+    options courtes et distinctes (entrée Julia-1 de deferred-work.md) ; Kev-0.8B ajouté si
+    sa carte le permet. Test : tests/test_v2l0_routing_bench.py (verdicts calculés sur des
+    JSON construits, aucun appel réseau). Relevé sur le PC cible par Anaël, ou noté « poste
+    de dev, à remesurer ». Point de contrôle : étiquettes des 20 prompts et choix du défaut
+    validés par Anaël.
+  touches: [tools/bench/v2l0_routing_bench.py, tools/bench/data/v2l0_prompts.yaml]
+  depends_on: []
+
+- id: "L1"
+  title: Contrats partagés des lots L, M et P dans le catalogue d'événements
+  description: >-
+    Effort S. Sans objet (contrat). Pose d'un coup, dans trace/catalog.py, tous les
+    payloads et champs du tableau « Événements » de SPEC.md, sans aucun émetteur, pour que
+    les stories parallèles ne divergent pas. Met AD-2 de la spine à jour (liste des kinds).
+  acceptance:
+    - >-
+      Given un journal enregistré avant ces lots, When ses enveloppes sont validées par
+      PAYLOAD_MODELS, Then toutes passent (champs nouveaux facultatifs, valeurs par défaut).
+    - >-
+      Given les nouveaux kinds route_decided, team_started, team_message, team_ended et
+      todo_updated, When un payload complet de chacun est validé, Then il passe, et un
+      payload qui contient un champ inconnu ou une valeur hors Literal est refusé.
+    - >-
+      Given le front actuel, When il reçoit un kind nouveau, Then il l'ignore sans erreur de
+      console (E2E existant inchangé).
+  invoke_dev_with: >-
+    Opus. catalog.py : ActiveModel :108, TurnStartedPayload :199, ContextWindowPayload :294,
+    CompactionChoice :379, HistoryCompactedPayload :397, HookDecidedPayload :904,
+    SubagentStartedPayload :1136, BrickState :720, PAYLOAD_MODELS :2282. Ne pas toucher
+    ActiveModel.mode (posé par N2 de la spec modèles-données).
+    À créer : RouteDecidedPayload, TeamStartedPayload, TeamAgent, TeamMessagePayload,
+    TeamEndedPayload, TeamAgentTotals, TodoUpdatedPayload, TodoItem, TargetChoice. Noms et
+    champs exactement ceux de SPEC.md. Test à créer : tests/test_catalog_v2_agents.py.
+    Envoyer la liste finale à l'orchestrateur, qui la transmet aux stories en cours.
+  touches: [src/harness_lab/trace/catalog.py]
+  depends_on: []
+
+- id: "L2"
+  title: Cible de modèle par appel (socle, sans interface)
+  description: >-
+    Effort L. Sans objet (socle des « les deux » et « cloud seulement »). Le rendu et l'appel
+    au modèle prennent une cible (ModelTarget) au lieu de lire seulement self._cloud : le
+    modèle actif par défaut, ou un modèle cloud déclaré, ouvert par la fabrique de la séance.
+    Le sous-agent porte sa cible (_SubContext.target). Aucun changement visible tant
+    qu'aucune cible n'est choisie (L3, L5).
+  acceptance:
+    - >-
+      Given la suite existante et les corps figés de tests/fixtures/openai_chat_bodies.json,
+      When L2 est fusionnée, Then tous les tests passent et chaque corps reste identique à
+      l'octet.
+    - >-
+      Given un modèle local actif (faux moteur) et un sous-contexte dont la cible est un
+      modèle cloud (faux moteur cloud), When le sous-agent tourne, Then ses appels partent
+      vers le moteur cloud au format chat, avec outbound_request (origin model, clé masquée)
+      et son coût dans les coûts du tour, et le contexte principal reste rendu en local.
+    - >-
+      Given une cible cloud sans clé, ou un modèle cloud désactivé, When _target_available
+      est appelée, Then elle rend faux et la raison no_key ou disabled, sans rien envoyer.
+    - >-
+      Given des moteurs auxiliaires ouverts, When la séance est réinitialisée, change de
+      langue, change de modèle ou se ferme, Then ils sont fermés (_close_aux_engines).
+  invoke_dev_with: >-
+    Opus, effort high. app_session.py : _render :4859, _render_chat :4909, _call_model
+    :9059, _call_model_chat :9521, _SubContext :610, TurnState :567, _cloud_factory :876,
+    self._cloud :884, _run_subagent :5615, _save_main_state et _restore_main_state (pas de
+    copie d'état quand le sous-agent est sur une autre cible). À créer :
+    src/harness_lab/session/targets.py (ModelTarget, TargetKind, ACTIVE, parse_target),
+    méthodes _target_engine, _target_model, _target_available, _close_aux_engines, champ
+    _aux_engines ; clés session.targets.unavailable.* dans content/messages.yaml et
+    surcouches. Fenêtre et réserve de la jauge d'un sous-contexte : celles de sa cible
+    (entry.window, sinon entry.context). Clés par config.cloud_key seulement ; dépense par
+    run_call (aucun second compteur). Cible local : interface posée, refusée (two_local)
+    tant que L3 ne la charge pas. Mettre AD-11 à jour (« même modèle par défaut »). Tests à
+    créer : tests/test_model_targets.py ; à relancer : test_subagent.py, test_cloud.py,
+    test_cloud_api.py, test_cloud_cap.py, test_trace_architecture.py, test_turn_otel.py.
+  touches: [src/harness_lab/session/targets.py, src/harness_lab/session/app_session.py, content/messages.yaml]
+  depends_on: ["L1", "N2 (spec modèles-données, si même run : décision 13)"]
+
+- id: "L3"
+  title: Sous-agent sur un autre modèle — séance, intention et schéma (I-31)
+  description: >-
+    Effort M. Les deux. Le sous-agent tourne sur le même modèle (défaut), sur un modèle
+    cloud déclaré avec clé, ou sur un modèle local quand l'agent principal est cloud (chargé
+    dans le créneau génératif, budget contrôlé). Local + autre local : refusé avec sa raison.
+    subagent_started porte le modèle ; le nœud core.model_sub du schéma prend l'hébergement
+    et le nom de sa cible.
+  acceptance:
+    - >-
+      Given un modèle local actif et une clé pour claude_haiku, When l'intention
+      subagent_model {target_id: "cloud:claude_haiku", confirmed: true} est acceptée et que
+      le modèle délègue, Then subagent_started.model est claude_haiku (hosting network), le
+      nœud core.model_sub est dans la zone réseau avec une arête qui franchit la frontière, et
+      subagent_ended porte le coût de la délégation.
+    - >-
+      Given la même intention avec confirmed faux et aucune confirmation antérieure dans la
+      séance, When elle arrive, Then elle est refusée (409, raison unconfirmed) et rien ne
+      change.
+    - >-
+      Given un modèle cloud actif, When on choisit le modèle local « pour débuter » comme
+      cible du sous-agent, Then il se charge (model_load_*), ou le refus du budget est chiffré
+      ; si l'agent principal repasse ensuite sur un modèle local, la cible revient à « même
+      modèle » avec sa raison écrite (bricks_changed).
+    - >-
+      Given la carte du sous-agent, When /api/state est lu, Then BrickState.target_choices
+      liste chaque cible avec available et reason_text (two_local, no_key…) calculés par le
+      serveur.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. app_session.py : _delegate :5445, _subagent_card :1646, nœud core.model_sub
+    :1410-1423, _availability :4186 ; web/app.py, route brick :1556 comme modèle ;
+    harness-lab.toml [subagent] :316. À créer : intention POST
+    /api/intentions/subagent_model, réglage [subagent] model = "same" et clé settings.json
+    subagent.model (config.save_setting), méthode _subagent_targets. Confirmations cloud
+    gardées dans la séance (état par apprenant). Point de contrôle : textes des raisons
+    relus. Tests à créer : tests/test_subagent_target.py ; à réaligner :
+    tests/test_subagent.py, tests/test_trace_architecture.py, tests/test_turn_otel.py
+    (gen_ai.request.model du span du sous-agent).
+  touches: [src/harness_lab/session/app_session.py, src/harness_lab/web/app.py, harness-lab.toml]
+  depends_on: ["L2"]
+
+- id: "L4"
+  title: Sous-agent sur un autre modèle — carte, avertissement et Orchestration
+  description: >-
+    Effort M. Les deux. Sur la carte du sous-agent, un choix « Modèle du sous-agent » dont
+    les options indisponibles sont grisées avec leur raison écrite. Choisir un modèle cloud
+    affiche l'avertissement cloud, à confirmer. Orchestration et Contexte LLM nomment le
+    modèle du sous-agent ; Orchestration dit ce qui est resté sur le poste et ce qui est
+    parti.
+  acceptance:
+    - >-
+      Given un modèle local actif sans aucune clé, When la carte du sous-agent s'affiche,
+      Then les modèles cloud sont grisés avec « clé manquante » écrit à côté, atteignables au
+      clavier (setUnavailable de reasons.js).
+    - >-
+      Given l'agent principal cloud et le sous-agent local, When une délégation lit le guide,
+      Then l'étape du sous-agent dit « N tokens lus sur ce poste ; M tokens envoyés à
+      {fournisseur} » (N = kept_tokens, M = result_tokens), et le robot du sous-agent
+      affiche le nom de son modèle.
+    - >-
+      Given un modèle cloud choisi pour la première fois dans la séance, When l'apprenant le
+      sélectionne, Then l'avertissement cloud s'affiche dans la page, et rien ne change avant
+      « Utiliser ce modèle ».
+  invoke_dev_with: >-
+    Sonnet. app.js : carte de brique :1338 (limits_text), étape du sous-agent :5757-5780,
+    robot du schéma :6782 (le nom n'est affiché que hors sous-agent aujourd'hui),
+    avertissement cloud :2670-2720 ; reasons.js. À créer : static/targets.js (sélecteur de
+    cible réutilisé par L6 et M2 : renderTargetPicker, confirmCloudTarget), clés
+    main.subagent.model.* dans content/ui.yaml et surcouches en, de. E2E à créer :
+    s_subagent_model (faux modèle cloud de fake_openai.py) ; à réaligner : s_subagent,
+    s_model_switch. Une seule story d'écran Harnais dans sa vague.
+  touches: [src/harness_lab/web/static/targets.js, src/harness_lab/web/static/app.js, content/ui.yaml]
+  depends_on: ["L3"]
+
+- id: "L5"
+  title: Routeur de modèles — décision au début du tour
+  description: >-
+    Effort M. Les deux, avec au moins une cible cloud. Brique « Routage » (éteinte par
+    défaut) : après on_user_message et avant le premier appel, le harnais classe le message
+    (léger ou fort) avec l'échelon choisi, émet route_decided et joue le tour sur la cible
+    retenue (TurnState.target). Réutilise la règle de cascade de rag/decision.py. Le tour de
+    compaction et les exécutions de cas d'agent ne sont jamais routés.
+  acceptance:
+    - >-
+      Given la brique Routage, l'échelon règle et une table léger = modèle actif local, fort
+      = claude_haiku, When on envoie « Quelle heure est-il ? », Then route_decided a verdict
+      light, author rule, rule_text « dans le texte des critères », chosen = le modèle local
+      et alternative_cost_usd estimé, et aucun appel ne part vers le cloud.
+    - >-
+      Given l'échelon classifieur sans l'extra decision installé, When on ouvre la carte,
+      Then l'échelon est grisé avec sa raison, et la brique reste utilisable avec l'échelon
+      règle.
+    - >-
+      Given deux cibles locales (aucune clé), When on active la brique, Then elle est
+      indisponible avec la raison de SPEC.md, et le tour part sur le modèle actif sans
+      route_decided.
+    - >-
+      Given le plafond de séance atteint, When le routage choisirait l'API de décision ou un
+      juge cloud, Then la décision est refusée avant l'envoi, le tour retombe sur la cible
+      légère et route_decided.note dit pourquoi.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. app_session.py : on_user_message :7826, turn_started :7817, _turn :7888,
+    _availability :4186, _rag_lab_decision_api :12166 et _decision_spent (API de décision
+    plafonnée) ; rag/decision.py : Decision :149, decide_choice :202, NliClassifier :275,
+    CappedApi :542 (lecture seule : fichier partagé avec le lot Q) ; juge local avec
+    grammaire (models/engine.py:534, comme le juge RAG). À créer :
+    src/harness_lab/routing.py (RouteTable, classify, RULE_TIERS), content/routing.yaml et
+    surcouches, brique routing déclarée dans bricks/registry.py (:241 pour le modèle du
+    sous-agent) avec content/bricks/routing.yaml minimal (textes pédagogiques en L7), section [routing] de harness-lab.toml avec les défauts du verdict de L0, intention
+    POST /api/intentions/routing, créneau routing.classifier du LoadRegistry. Point de
+    contrôle : table par défaut et texte « où vit la règle » de chaque échelon. Tests à
+    créer : tests/test_routing.py (chaque échelon avec faux moteurs, plafond, compaction non
+    routée) ; à relancer : tests/test_agent_eval_runner.py, tests/test_rag_lab_decision.py.
+  touches: [src/harness_lab/routing.py, src/harness_lab/session/app_session.py, src/harness_lab/web/app.py, src/harness_lab/bricks/registry.py]
+  depends_on: ["L2", "L0"]
+
+- id: "L6"
+  title: Brique Routage — carte, étape d'Orchestration et schéma
+  description: >-
+    Effort M. Les deux, avec au moins une cible cloud. Carte : modèle léger et modèle fort
+    (sélecteur de L4), échelon avec sa phrase « où vit la règle ». Orchestration : étape
+    « Routage » (décision, auteur, probabilité et seuil, modèle retenu, coût estimé de
+    l'autre, marqué « ≈ »). Schéma : un nœud routeur entre le harnais et les modèles. Vue
+    humain : « Modèle : X (routé) » sous la réponse.
+  acceptance:
+    - >-
+      Given un tour routé vers le modèle fort, When Orchestration s'affiche, Then l'étape
+      Routage précède le premier appel au modèle, nomme l'auteur et l'endroit où vit la
+      règle, et donne le coût estimé de l'option écartée avec « ≈ ».
+    - >-
+      Given la brique éteinte, When un tour se joue, Then aucune étape Routage et aucun nœud
+      routeur n'apparaissent (E2E existants inchangés).
+    - >-
+      Given un échelon indisponible, When la carte s'affiche, Then sa raison est écrite à
+      côté, sans survol.
+  invoke_dev_with: >-
+    Sonnet. Données : route_decided (L1, L5), BrickState.target_choices. À créer :
+    static/routing.js, clés main.routing.* dans content/ui.yaml et surcouches, composant de
+    schéma routing.router (bricks/registry.py, sous-système orchestration). E2E à créer :
+    s_routing (deux prompts, faux modèle cloud) ; à réaligner : s_programme si la liste des
+    briques change, captures de la barre des briques. Une seule story d'écran Harnais dans
+    sa vague.
+  touches: [src/harness_lab/web/static/routing.js, src/harness_lab/web/static/app.js, src/harness_lab/bricks/registry.py]
+  depends_on: ["L5", "L4"]
+
+- id: "L7"
+  title: Scénarios et textes — choisir le modèle selon la tâche
+  description: >-
+    Effort S. Les deux. Textes de la brique Routage et du choix de modèle du sous-agent ;
+    deux scénarios transverses : « Sous-agent sur un autre modèle » (petit modèle local qui
+    lit, modèle cloud qui conclut) et « Routage par tâche » (deux prompts, deux modèles). Ils
+    renvoient aux fiches de G4 (choix du modèle et effort, coût par tâche réussie), sans les
+    réécrire.
+  acceptance:
+    - >-
+      Given le scénario « Sous-agent sur un autre modèle » lancé sans clé cloud, When sa
+      consigne s'affiche, Then elle dit quoi faire pour le jouer (ajouter une clé) et le
+      scénario reste lançable avec le même modèle.
+    - >-
+      Given les surcouches en et de, When test_i18n et test_content_no_dev_notes tournent,
+      Then mêmes clés et aucun jargon interne (story, AD-n, CAP-n).
+  invoke_dev_with: >-
+    Sonnet, contenu. content/bricks/routing.yaml, content/bricks/subagent.yaml, scénarios
+    subagent_model et routing dans la liste transverse de content/scenarios.yaml (décision
+    12), format A1 (todo_text), E3 (trois blocs) et H1 (étapes), surcouches en, de ; termes
+    du glossaire (routage, modèle de décision) dans content/glossary.yaml. Relire les fiches
+    de G4 livrées. Tests à relancer : test_scenarios.py, test_program.py, test_i18n.py,
+    test_scenario_links.py ; E2E : s_programme.
+  touches: [content/scenarios.yaml, content/bricks/routing.yaml, content/glossary.yaml]
+  depends_on: ["L4", "L6"]
+
+- id: "L8"
+  title: Essai — images chez les modèles cloud déclarés
+  description: >-
+    Effort S. Cloud seulement (essai). Relire à la source, pour chaque modèle cloud déclaré
+    (harness-lab.toml : Groq, Mistral, Gemini, Gemma, Claude, OpenAI) : accepte-t-il une
+    image en entrée, sous quelle forme dans chaque API (openai_chat, anthropic_messages,
+    openai_responses), combien de tokens coûte une image, et à quel prix. Choisir deux
+    images de démonstration non confidentielles et leur licence.
+  acceptance:
+    - >-
+      Given l'essai fini, When le rapport est lu, Then chaque modèle déclaré a « vision : oui,
+      non ou inconnu » avec la source et sa date de consultation, et la règle de calcul des
+      tokens d'une image par fournisseur.
+    - >-
+      Given le plafond de la décision 6, When un appel de vérification est fait, Then il
+      porte une image de démonstration seulement, et son coût est journalisé.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (recherche qui fonde une décision). Pas de code produit. À créer :
+    _bmad-output/implementation-artifacts/essai-images-cloud.md. Point de contrôle : Anaël
+    confirme la décision 5 (garder ou retirer L9 et L10) au vu du rapport.
+  touches: []
+  depends_on: []
+
+- id: "L9"
+  title: Image vers un modèle de vision — format pivot, traducteurs et règle de routage
+  description: >-
+    Effort L. Cloud seulement. Un message peut porter une image de démonstration. Le format
+    pivot (Chat Completions) accepte des parties « image » ; chaque traducteur d'API les
+    écrit dans sa forme native ; un segment « image » compte ses tokens estimés (règle de
+    L8). Avec la brique Routage, un message avec image part vers la cible de vision déclarée
+    (échelon règle, « une image est jointe ») ; sans cible de vision, l'envoi est refusé
+    avec sa raison.
+  acceptance:
+    - >-
+      Given un message avec une image de démonstration et claude_haiku déclaré vision = true,
+      When le tour se joue, Then le corps envoyé contient la partie image au format natif de
+      l'API, la jauge montre un segment « image » estimé, et outbound_request le trace.
+    - >-
+      Given le même message et aucune cible de vision, When il est envoyé, Then il est refusé
+      avant tout appel avec la raison no_vision, et rien ne sort du poste.
+    - >-
+      Given un message sans image, When le corps est rendu, Then il reste identique à
+      l'octet aux corps figés.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus, effort high. context/render.py (render_chat_body, TRANSLATORS, AD-26),
+    context/segments.py (nouveau SegmentKind IMAGE), config.py CloudModel :276 (champ vision),
+    routing.py (règle « image jointe »). À créer : SegmentKind.IMAGE, champ
+    CloudModel.vision, attachments dans le message pivot. Pas d'import de fichier de
+    l'apprenant : images de content/demo_files/images/ seulement. Tests à créer :
+    tests/test_image_parts.py (trois traducteurs) ; à relancer : test_cloud_api.py,
+    test_anthropic_messages.py, corps figés.
+  touches: [src/harness_lab/context/render.py, src/harness_lab/context/segments.py, src/harness_lab/config.py]
+  depends_on: ["L8", "L5"]
+
+- id: "L10"
+  title: Image vers un modèle de vision — joindre une image et la voir dans le contexte
+  description: >-
+    Effort M. Cloud seulement. Dans la Vue humain, « Joindre une image de démonstration »
+    (liste fermée, avec aperçu et texte de remplacement) ; grisé avec sa raison quand aucune
+    cible de vision n'est utilisable. Contexte LLM montre le segment image et ses tokens ;
+    Orchestration dit vers quel modèle l'image est partie et pourquoi.
+  acceptance:
+    - >-
+      Given aucune clé pour un modèle de vision, When la Vue humain s'affiche, Then « Joindre
+      une image » est grisé avec la raison de SPEC.md écrite à côté.
+    - >-
+      Given une image jointe et la brique Routage, When le tour se joue, Then l'étape Routage
+      dit « une image est jointe → {modèle de vision} », et Contexte LLM montre le segment
+      image avec ses tokens estimés.
+  invoke_dev_with: >-
+    Sonnet. Vue humain (zone de saisie d'app.js), static/routing.js (L6). À créer : images
+    content/demo_files/images/*.png (licence notée), textes de remplacement dans
+    content/ui.yaml et surcouches, scénario transverse image_routing (format A1, E3, H1).
+    E2E à créer : s_image_routing (faux modèle cloud qui accepte l'image). Une seule story
+    d'écran Harnais dans sa vague.
+  touches: [src/harness_lab/web/static/app.js, src/harness_lab/web/static/routing.js, content/ui.yaml]
+  depends_on: ["L9", "L6"]
+
+# ---------- Lot M : agents qui collaborent ----------
+- id: "M0"
+  title: Essai — A2A 1.0, forme d'un message et transport
+  description: >-
+    Effort S. Sans objet (essai). Relire à la source la version courante d'A2A (1.0 selon
+    l'audit E-01, à confirmer) et la fiche de G4 : forme d'une carte d'agent, d'une tâche,
+    d'un message et d'un artefact ; différence avec MCP. Dire si le SDK Python officiel
+    s'installe sans compilation sous Windows, sa licence et sa version, et ce qu'un serveur
+    A2A local sur la boucle locale demanderait (M4).
+  acceptance:
+    - >-
+      Given l'essai fini, When le rapport est lu, Then il donne le gabarit JSON d'un relais
+      au format A2A que M1 remplira (champ team_message.a2a), chaque fait avec sa source et
+      sa date.
+    - >-
+      Given le SDK officiel, When l'essai l'installe dans un environnement jetable (uv run
+      --with), Then le rapport dit : roue précompilée ou non, licence, version, et la
+      recommandation pour la décision 10.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (recherche qui fonde une décision). Aucune dépendance ajoutée au projet. À créer :
+    _bmad-output/implementation-artifacts/essai-a2a.md. Point de contrôle : Anaël tranche
+    la décision 10 (M4) et valide le gabarit.
+  touches: []
+  depends_on: []
+
+- id: "M1"
+  title: Équipe d'agents — moteur, bornes et événements
+  description: >-
+    Effort L. Les deux, local réduit (décision 4). Brique « Équipe d'agents » : le modèle
+    (ou une action forcée) confie une tâche à l'équipe par le méta-outil ask_team. Le
+    harnais fait dialoguer les rôles du catalogue (rédacteur puis relecteur, tour après
+    tour), chacun dans son contexte sub{n} et sur sa cible ; il passe à chacun le message du
+    précédent, coupé à handoff_max_tokens. Seul le texte final revient au contexte
+    principal.
+  acceptance:
+    - >-
+      Given la brique Équipe, deux rôles en cloud (faux moteurs) et max_rounds = 2, When le
+      modèle appelle ask_team, Then team_started, quatre paires subagent_started/ended
+      (team_id, role_id, model), trois team_message et team_ended (per_agent avec tokens et
+      coût) sont émis dans cet ordre, et le contexte principal ne reçoit que le résultat.
+    - >-
+      Given un modèle local actif sans clé, When on demande trois agents ou trois tours,
+      Then l'intention team est refusée avec la raison écrite de SPEC.md, et deux agents sur
+      deux tours restent acceptés.
+    - >-
+      Given un relais plus long que handoff_max_tokens, When il passe, Then team_message.cut
+      est vrai et le texte reçu est celui qui est coupé.
+    - >-
+      Given « Arrêter » pendant l'équipe, ou le plafond de séance atteint, When la boucle le
+      voit, Then team_ended.status vaut cancelled ou error avec sa raison, et le tour
+      principal continue (AD-11).
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus, effort high. Modèle : _delegate :5445 et _run_subagent :5615 (même boucle bornée,
+    mêmes hooks), _harness_tools :5373 (méta-outils), cibles de L2/L3, catalogue
+    d'agents de P3 (src/harness_lab/agents.py). À créer : src/harness_lab/team.py (TeamPlan,
+    handoff, a2a_message d'après le gabarit de M0, ou None), méta-outil ask_team, section
+    [team] de harness-lab.toml, déclaration de la brique team (bricks/registry.py,
+    content/bricks/team.yaml minimal), intention POST /api/intentions/team. État de l'équipe
+    dans la séance. Point de contrôle : déroulé et bornes validés avant le code. Tests à
+    créer : tests/test_team.py ; à relancer : test_subagent.py, test_hooks.py,
+    test_turn_otel.py.
+  touches: [src/harness_lab/team.py, src/harness_lab/session/app_session.py, src/harness_lab/bricks/registry.py]
+  depends_on: ["M0", "L3", "P3"]
+
+- id: "M2"
+  title: Équipe d'agents — étape Équipe, contextes et schéma
+  description: >-
+    Effort M. Les deux. Orchestration : étape « Équipe » avec la suite des relais (qui parle
+    à qui, tour, tokens, mention « coupé »), un tableau par agent (appels, tokens, coût) et
+    le total, comparé au coût de l'appel principal. Le relais se lit aussi au format A2A
+    (repli « Voir au format A2A »). Contexte LLM : un bouton par agent ; schéma : un robot
+    par agent, dans la zone réseau si sa cible est cloud. Carte : rôle et modèle de chaque
+    agent (sélecteur de L4).
+  acceptance:
+    - >-
+      Given un tour d'équipe fini, When Orchestration s'affiche, Then chaque relais montre
+      émetteur, destinataire, tour et tokens, et un relais coupé porte « coupé à N tokens ».
+    - >-
+      Given le même tour, When on ouvre le contexte du relecteur, Then Contexte LLM montre
+      exactement le texte reçu, pas celui que le rédacteur avait écrit.
+    - >-
+      Given team_message.a2a nul (décision de M0), When l'étape s'affiche, Then le repli A2A
+      n'apparaît pas.
+  invoke_dev_with: >-
+    Sonnet. app.js : contextes de sous-agent :314, :4541, étape du sous-agent :5757,
+    schéma :6782 et :6905 ; static/targets.js (L4). À créer : static/team.js, clés
+    main.team.* dans content/ui.yaml et surcouches. E2E à créer : s_team (faux modèle
+    cloud) ; à réaligner : s_subagent. Une seule story d'écran Harnais dans sa vague.
+  touches: [src/harness_lab/web/static/team.js, src/harness_lab/web/static/app.js, content/ui.yaml]
+  depends_on: ["M1", "L4"]
+
+- id: "M3"
+  title: Scénario et textes — ce que coûte la collaboration, A2A et MCP
+  description: >-
+    Effort S. Les deux. Textes de la brique Équipe (multiplication des tokens, information
+    perdue d'un agent à l'autre, qui décide de l'enchaînement : le harnais ici, le modèle
+    pour le sous-agent) ; scénario transverse « Rédacteur et relecteur » ; renvoi à la fiche
+    A2A et MCP de G4 ; termes du glossaire (multi-agent, relais, A2A).
+  acceptance:
+    - >-
+      Given le scénario lancé en local sans clé, When sa consigne s'affiche, Then elle
+      annonce la version réduite (deux agents, deux tours) et la durée attendue.
+    - >-
+      Given les surcouches en et de, When test_i18n tourne, Then mêmes clés, et le
+      glossaire cite les termes nouveaux dans les trois langues.
+  invoke_dev_with: >-
+    Sonnet, contenu. content/bricks/team.yaml, content/scenarios.yaml (transverse, format A1,
+    E3, H1), content/glossary.yaml, surcouches. Relire la fiche A2A de G4 et le rapport de
+    M0. Tests à relancer : test_scenarios.py, test_i18n.py, test_content_no_dev_notes.py ;
+    E2E : s_programme.
+  touches: [content/bricks/team.yaml, content/scenarios.yaml, content/glossary.yaml]
+  depends_on: ["M2"]
+
+- id: "M4"
+  title: Agent distant par A2A sur la boucle locale (sous condition)
+  description: >-
+    Effort M. Les deux. Seulement si la décision 10 la retient après M0. Un rôle de l'équipe
+    peut être « distant » : HarnessLab lance un serveur A2A local (127.0.0.1, port libre),
+    comme le serveur MCP du glossaire, et le relais passe par le protocole. Les échanges sur
+    le fil sont montrés en JSON dans l'étape Équipe.
+  acceptance:
+    - >-
+      Given le relecteur distant, When l'équipe tourne, Then les requêtes A2A ne quittent pas
+      la boucle locale (garde d'AD-15), et chaque échange apparaît en JSON dans l'étape.
+    - >-
+      Given la séance fermée, réinitialisée ou la langue changée, When le serveur A2A
+      tournait, Then il est arrêté et aucun processus enfant ne survit (AD-21).
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Modèle : mcp/local_server.py et le cycle de vie des processus enfants (AD-21),
+    net/factory.create_client (AD-15). À créer : src/harness_lab/a2a/ (serveur et client
+    locaux) selon le rapport de M0. Dépendance ajoutée seulement avec l'accord d'Anaël
+    (décision 10). Tests à créer : tests/test_a2a_local.py.
+  touches: [src/harness_lab/a2a/server.py, src/harness_lab/a2a/client.py, src/harness_lab/team.py]
+  depends_on: ["M0", "M1"]
+
+# ---------- Lot P : Évaluer l'agent, incrément 2 ----------
+- id: "P0"
+  title: Banc — le modèle planifie-t-il et écrit-il des briefs distincts ?
+  description: >-
+    Effort M. Les deux (banc hors produit, mixte). Sur 5 prompts en plusieurs étapes, 3
+    exécutions chacun, mesurer pour Qwen3.5-2B en local (et LFM3 si la spec modèles-données
+    le rend utilisable) et pour un modèle cloud (Claude Haiku 5.5) : l'outil write_todos
+    est-il appelé avant la première action ? Avec deux rôles (explorateur, relecteur), le
+    parent écrit-il deux briefs distincts ? Verdict « utilisable en local » ou « cloud
+    d'abord, local avec avertissement ».
+  acceptance:
+    - >-
+      Given le banc lancé avec le faux moteur scripté, When il tourne, Then il compte
+      correctement « planifié avant d'agir » et « briefs distincts » (test sans modèle).
+    - >-
+      Given les modèles réels et le plafond de la décision 6, When le relevé est fait, Then
+      le rapport donne, par modèle, les taux sur 15 exécutions, la latence et le coût, et le
+      verdict de chaque piste.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Partir de tools/eval/measure_cases.py (séance pilotée, modèle réel) ; outils
+    write_todos et delegate(role) prototypes enregistrés par le banc seul, aucun changement
+    du produit. À créer : tools/bench/v2p0_planning_bench.py, tools/bench/data/v2p0_prompts.yaml,
+    rapport _bmad-output/implementation-artifacts/rapport-banc-planification-v2.md. Test :
+    tests/test_v2p0_planning_bench.py. Point de contrôle : verdicts lus par Anaël (ils
+    fixent le texte d'avertissement local de P1 et P3).
+  touches: [tools/bench/v2p0_planning_bench.py, tools/bench/data/v2p0_prompts.yaml]
+  depends_on: []
+
+- id: "P1"
+  title: Planification — méta-outil write_todos et événement todo_updated
+  description: >-
+    Effort M. Les deux. Sous-option « Liste de tâches » de la brique Outils (éteinte par
+    défaut) : le méta-outil write_todos(items) remplace la liste du tour ; le harnais émet
+    todo_updated et renvoie au modèle une ligne de confirmation (« 3 tâches, 1 en cours »).
+    La liste vit dans la séance, vidée avec la conversation et à la réinitialisation.
+  acceptance:
+    - >-
+      Given la sous-option active, When le modèle appelle write_todos avec trois tâches puis
+      en coche une, Then deux todo_updated portent les listes successives, et l'outil
+      apparaît dans le cycle d'appel comme tout outil (hooks compris).
+    - >-
+      Given des items mal formés (texte vide, statut inconnu, plus de 12 tâches), When l'appel
+      arrive, Then c'est un appel mal formé (nouvel essai, AD-10), jamais une fin de tour.
+    - >-
+      Given un modèle local que P0 a jugé peu fiable, When la sous-option s'active, Then la
+      carte écrit l'avertissement du rapport de P0, sans griser l'option.
+  invoke_dev_with: >-
+    Sonnet. app_session.py : _harness_tools :5373 (modèle : remember et delegate),
+    REMEMBER :286 ; content/tools.yaml pour la description lue par le modèle. À créer :
+    constante WRITE_TODOS, méthode _write_todos, état _todos de la séance, sous-option
+    tools.todos, textes fr, en, de. Tests à créer : tests/test_todos.py ; à relancer :
+    test_hooks.py, test_agent_eval_checks.py.
+  touches: [src/harness_lab/session/app_session.py, content/tools.yaml, content/messages.yaml]
+  depends_on: ["L1", "P0"]
+
+- id: "P2"
+  title: Planification — liste à cocher dans la Vue humain
+  description: >-
+    Effort S. Les deux. La liste du tour s'affiche au-dessus de la réponse en cours et se
+    coche en direct à chaque todo_updated (à faire, en cours, fait, avec pictogrammes, pas
+    la couleur seule). Orchestration garde chaque version de la liste à son étape.
+  acceptance:
+    - >-
+      Given un tour qui appelle write_todos deux fois, When la Vue humain s'affiche, Then la
+      liste montre l'état final, et chaque étape d'Orchestration montre la liste de son
+      appel.
+    - >-
+      Given la conversation vidée, When la Vue humain se redessine, Then la liste disparaît.
+  invoke_dev_with: >-
+    Sonnet. Vue humain et étapes d'outil d'app.js. À créer : static/todos.js, clés
+    main.todos.* dans content/ui.yaml et surcouches. E2E à créer : s_todos (faux moteur
+    scripté). Une seule story d'écran Harnais dans sa vague.
+  touches: [src/harness_lab/web/static/todos.js, src/harness_lab/web/static/app.js, content/ui.yaml]
+  depends_on: ["P1"]
+
+- id: "P3"
+  title: Sous-agents à rôles — catalogue d'agents et délégation par rôle
+  description: >-
+    Effort M. Les deux. Catalogue unique content/agents/{role}.md (explorateur, relecteur,
+    rédacteur), lu par src/harness_lab/agents.py. delegate gagne un paramètre role
+    facultatif. Le sous-agent reçoit le prompt du rôle et les outils du rôle (parmi ceux de
+    la brique Outils). Un rapport vide, ou sans appel d'outil quand le rôle l'exige, est
+    refusé et relancé une fois, puis compté en échec. subagent_called gagne role.
+  acceptance:
+    - >-
+      Given deux délégations dans un tour, explorer puis reviewer, When elles se jouent,
+      Then subagent_started porte role_id et role_text, chacune a son contexte sub{n}, et
+      chacune compte 1 appel dans le tour principal.
+    - >-
+      Given un rapport vide du rôle explorer (report_requires_tool vrai, aucun outil
+      appelé), When il revient, Then le harnais relance une fois avec un message écrit dans
+      le journal, puis subagent_ended.status vaut error si le second rapport est encore vide.
+    - >-
+      Given un cas d'agent avec subagent_called role = reviewer, When le journal n'a qu'une
+      délégation explorer, Then la vérification échoue ; avec reviewer, elle réussit.
+  invoke_dev_with: >-
+    Opus. subagent.py (SubagentContent), app_session.py _delegate :5445, _run_subagent
+    :5615, _check_subagent_tools :5582 ; agent_eval/cases.py SubagentCalledCheck :76,
+    checks.py ; entrée ouverte de deferred-work.md (story 19, contributes_to à généraliser).
+    À créer : src/harness_lab/agents.py (AgentRole, load_agent_roles), content/agents/*.md
+    et surcouches en, de, champ role de SubagentCalledCheck, mise à jour de
+    contrat-des-cas.md. Tests à créer : tests/test_agent_roles.py ; à réaligner :
+    test_subagent.py, test_agent_eval_checks.py, test_agent_cases_provided.py.
+  touches: [src/harness_lab/agents.py, src/harness_lab/session/app_session.py, src/harness_lab/agent_eval/cases.py]
+  depends_on: ["L3", "P0"]
+
+- id: "P4"
+  title: Sous-agents à rôles — rôles sur la carte et brief dans Orchestration
+  description: >-
+    Effort S. Les deux. La carte du sous-agent liste les rôles avec leur description et leurs
+    outils. L'étape d'un sous-agent montre son rôle, son brief et, s'il y a lieu, « Rapport
+    refusé : vide — relance 1 sur 1 ».
+  acceptance:
+    - >-
+      Given une délégation au relecteur, When Orchestration s'affiche, Then l'étape porte le
+      badge du rôle et le brief en entier.
+    - >-
+      Given une relance, When l'étape s'affiche, Then la relance et sa raison sont écrites,
+      sans survol.
+  invoke_dev_with: >-
+    Sonnet. app.js : étape du sous-agent :5757-5780, carte :1338 ; static/targets.js (L4)
+    pour le modèle. Clés main.subagent.role.* dans content/ui.yaml et surcouches. E2E à
+    réaligner : s_subagent ; à créer : s_subagent_roles. Une seule story d'écran Harnais
+    dans sa vague.
+  touches: [src/harness_lab/web/static/app.js, content/ui.yaml, content/bricks/subagent.yaml]
+  depends_on: ["P3", "L4"]
+
+- id: "P5"
+  title: Règles de permission — H1 et H5 en table refuser, autoriser, demander
+  description: >-
+    Effort M. Local. Les décisions de H1 et H5 viennent d'une table de règles Outil(motif),
+    évaluée dans l'ordre refuser, autoriser, demander (première règle qui s'applique dans
+    chaque groupe). La brique Hooks affiche la table ; l'apprenant ajoute ou retire une
+    règle pour la séance (décision 7). hook_decided nomme la règle.
+  acceptance:
+    - >-
+      Given les règles fournies, When read_file vise confidentiel/plan.md, Then hook_decided
+      vaut block avec rule_text « Refuser read_file(confidentiel/**) », comme H1 aujourd'hui.
+    - >-
+      Given une règle « Autoriser fetch_page(fr.wikipedia.org/*) » ajoutée dans la séance,
+      When le modèle lit une page de Wikipédia, Then aucune validation n'est demandée, et un
+      autre hôte la demande toujours (H5).
+    - >-
+      Given la séance réinitialisée, When la table s'affiche, Then elle revient aux règles
+      fournies.
+    - >-
+      Given les cas d'agent fournis qui portent sur H1 et H5, When ils sont joués au faux
+      moteur, Then ils réussissent toujours.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (sécurité : spec relue avant le code). hooks.py : guard :167, ask :291, DEMO_HOOKS
+    :313, HookContext :130 ; table affichée dans la carte de la brique Hooks. À créer :
+    src/harness_lab/permissions.py (Rule, evaluate, fonction pure, sans I/O),
+    content/permissions.yaml et surcouches, intention POST /api/intentions/permission_rule,
+    static/permissions.js. Motifs : glob sur le chemin relatif au dossier de démonstration,
+    hôte pour un outil réseau ; une règle mal formée est refusée avec sa raison. Point de
+    contrôle : règles fournies et syntaxe des motifs validées. Tests à créer :
+    tests/test_permissions.py ; à réaligner : test_hooks.py, test_agent_cases_provided.py ;
+    E2E : s_hooks, s_h5. Seule story d'écran Harnais de sa vague.
+  touches: [src/harness_lab/permissions.py, src/harness_lab/hooks.py, src/harness_lab/web/static/permissions.js]
+  depends_on: ["L1"]
+
+- id: "P6"
+  title: Compaction par paliers — retirer les anciens résultats d'outils et résumé en sections
+  description: >-
+    Effort M. Les deux (palier 1 sans modèle). Nouvelle stratégie clear_tool_results :
+    remplace les résultats d'outils des anciens échanges par « [résultat retiré : N
+    tokens] », sans appel au modèle, et garde les derniers échanges. Option de la mémoire
+    courte « Retirer automatiquement à 60 % », décochée par défaut (décision 8). Le résumé de
+    compaction s'écrit en sections (objectif, décisions, faits établis, à faire).
+  acceptance:
+    - >-
+      Given un historique avec trois anciens résultats d'outils, When clear_tool_results est
+      demandée par /api/intentions/compact, Then history_compacted porte la stratégie, les
+      tokens avant et après, aucun model_call n'est émis, et le prochain appel trace
+      prefix_not_reused (cause compaction).
+    - >-
+      Given l'option automatique cochée et la jauge à 62 % au début d'un tour, When le tour
+      part, Then le retrait est fait avant le premier appel et journalisé ; option décochée,
+      rien ne se passe.
+    - >-
+      Given une compaction par résumé, When le résumé revient, Then il contient les quatre
+      titres de section dans la langue de la séance.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. session/compaction.py (STRATEGIES :14, Plan, compaction_plan) ; app_session.py
+    compact :6541 et le débordement ; config near_limit_ratio :1696 ; prompts de résumé dans
+    content/prompts/ ; route /api/intentions/compact (web/app.py:1753). À créer :
+    clear_tool_results (fonction pure), [context] clear_ratio = 0.6, sous-option
+    short_memory.auto_clear, champ ContextWindowPayload.clear_ratio émis. Point de
+    contrôle : non-objectif V1.4 levé (décision 8). Tests à réaligner : test_compaction.py,
+    test_agent_eval_runner.py (on_overflow) ; à créer : tests/test_clear_tool_results.py.
+  touches: [src/harness_lab/session/compaction.py, src/harness_lab/session/app_session.py, harness-lab.toml]
+  depends_on: ["L1"]
+
+- id: "P7"
+  title: Compaction par paliers — jauge à deux paliers et choix dans « Compacter ▾ »
+  description: >-
+    Effort S. Les deux. La jauge porte deux repères, à 60 % et à 80 %, avec un état (texte
+    et pictogramme, pas la couleur seule). « Compacter ▾ » propose « Retirer les anciens
+    résultats d'outils (sans appel au modèle) » avec le gain estimé, et l'option automatique.
+    L'historique montre les résultats retirés.
+  acceptance:
+    - >-
+      Given la jauge à 65 %, When elle s'affiche, Then le premier palier est signalé par un
+      texte et un pictogramme, et « Compacter ▾ » met en tête le retrait avec son gain.
+    - >-
+      Given un retrait fait, When Contexte LLM s'affiche, Then chaque résultat retiré
+      apparaît comme « [résultat retiré : N tokens] », et la jauge du cache montre la
+      relecture du préfixe.
+  invoke_dev_with: >-
+    Sonnet. app.js : jauge :2117-2156 (near_limit, seuil) et menu Compacter ; jetons de
+    tokens.css existants (lot C4). Clés main.gauge.* et main.compact.* dans content/ui.yaml
+    et surcouches. E2E à réaligner : s_compaction ; à créer : s_clear_tool_results. Une
+    seule story d'écran Harnais dans sa vague.
+  touches: [src/harness_lab/web/static/app.js, src/harness_lab/web/static/app.css, content/ui.yaml]
+  depends_on: ["P6"]
+
+- id: "P9"
+  title: Module « Planifier et déléguer » — scénarios, cas d'agent et durée
+  description: >-
+    Effort M. Les deux (mixte : plafonds mesurés sur le PC cible). Le module « Sous-agent »
+    devient « Planifier et déléguer » (60 min, décision 12) : scénarios planification, rôles
+    et sous-agent. Deux cas fournis : plan_first (tool_called write_todos before read_file)
+    et role_reviewer (subagent_called role reviewer). Durée du programme mise à jour partout
+    où elle est écrite.
+  acceptance:
+    - >-
+      Given les deux nouveaux cas, When ils sont joués avec le faux moteur scripté, Then ils
+      réussissent, et avec le faux moteur inactif, ils échouent (règle des cas fournis).
+    - >-
+      Given le programme livré par les lots A à H, When test_program tourne, Then le module
+      dure 60 min, et la durée totale est la même dans docs/guide.md, README.md,
+      tools/demo/compose.py et le programme.
+    - >-
+      Given les plafonds des cas, When ils sont recopiés, Then ce sont ceux de
+      measure_cases.py --runs 3 sur le PC cible, jamais devinés.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet, contenu. content/scenarios.yaml (programme et module), content/agent_cases.yaml
+    et surcouches ; brownfield de la V1.5 (spec-harness-lab-evaluer-l-agent/brownfield.md,
+    « Programme ») pour les fichiers qui citent la durée. Format A1, E3, H1. Tests à
+    réaligner : test_program.py, test_agent_cases_provided.py, test_scenarios.py ; E2E :
+    s_programme, s_agent_eval. Point de contrôle : plafonds mesurés par Anaël, après la
+    recette de l'incrément 1 (décision 1).
+  touches: [content/scenarios.yaml, content/agent_cases.yaml, tools/demo/compose.py]
+  depends_on: ["P2", "P4", "P7"]
