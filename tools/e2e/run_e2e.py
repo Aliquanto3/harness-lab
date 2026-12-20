@@ -24291,7 +24291,7 @@ def _projection_stage(r: Run) -> None:
 _SEC_BUTTONS_JS = """() => {
   const out = [];
   const cardOf = (b) => b.closest(
-    '.sec-section, .sec-question-card, .call-step, .legend-item, .sec-row');
+    '.sec-section, .sec-fill, .sec-question-card, .call-step, .legend-item, .sec-row');
   for (const b of document.querySelectorAll('main .button-primary, main .button-secondary')) {
     if (!b.getClientRects().length) continue;
     const card = cardOf(b);
