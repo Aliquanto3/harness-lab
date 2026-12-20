@@ -742,3 +742,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:30 · F7 · fusion · PR #250 MERGED · acfaf450
 - 2026-12-20 13:30 · E2 · CI · rouge (test_global_memory attendait la mémoire globale en fin de module 1) ; test réaligné par l'orchestrateur, rebase sur acfaf450 · 93916f93
 - 2026-12-20 13:31 · G7 · dev · lancé (Sonnet), avant E4 (dépendance de texte seulement) · acfaf450
+- 2026-12-20 13:39 · E2 · fusion · PR #251 MERGED · f55b5195
+- 2026-12-20 13:39 · E1 · dev · lancé (Opus), étape 1 seulement : déroulé du module à valider par Anaël (point de contrôle), sans code · f55b5195
