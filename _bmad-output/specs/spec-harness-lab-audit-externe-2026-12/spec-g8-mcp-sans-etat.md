@@ -33,3 +33,15 @@ Un choix de révision dans l'Atelier MCP : « Sans état (2026-07-28) », par d�
 - Brique MCP (`connection.py`) et serveurs publics en `auto` : à décider après observation du repli en HTTP.
 - Un serveur qui ne répondrait jamais à `server/discover` attendrait le délai de connexion (non testé).
 - Champs `resultType`, `cacheScope`, `ttlMs` de la réponse à `server/discover` non expliqués.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu ec8ae212, CI verte)
+Rebasée sur origin/main 0036eda1 (F1). Séquence sans état conforme aux faits MCP du SPEC (`server/discover`, `_meta` version et capacités, ni `initialize` ni `notifications/initialized`) ; textes fr/en/de justes ; repli testé sur un vrai serveur stdio ancien (même transport, pas de second serveur).
+- Important · low · reviewer · corrigé : après un repli, la phase de connexion gardait « Pourquoi pas de poignée de main ? » au-dessus d'un `initialize` réel (texte figé à la création du nœud, avant la fin). Clé du « Pourquoi » recalculée à chaque rendu (`phaseWhyKey`, `mcp.js`).
+- Nit · low · second avis 2 · corrigé : `_discover_cause` tolère un JSON non objet ou un `result` non objet.
+- Nit · low · second avis 3 · corrigé : emplacement de l'essai précisé (branche d'état).
+- Nit · low · second avis 1 · reporté : serveur muet à `server/discover` (déjà dans les Reports).
+- Nit · low · second avis 4 · rejeté : E2E `mcp_lab mcp_lab_page` rejoués par le reviewer.
+- Nit · low · reviewer · rejeté : le grisé de « Sans état » passe par `segmented` (`aria-disabled` + `title`) et non `reasons.js` ; la raison est déjà écrite en clair sous le choix (`#mcp-revision-help`, lié par `aria-describedby`).
+- Complexité : 0 constat.
