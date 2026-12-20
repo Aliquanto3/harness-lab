@@ -630,3 +630,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:39 · F6 · review · passe 2 : 0 constat Important, 2 low ; PR #238 ouverte · d85eea89
 - 2026-12-20 09:39 · F6 · E2E · rag rag_rerank rag_lab 162/163 : échec « barres entières à 1600×1000 » (#model-picker-d1-why coupé, #reset-button hors barre), barre non touchée par F6 ; à rejouer sur main après C3 · d85eea89
 - 2026-12-20 09:51 · F6 · CI · rouge (Ubuntu) : error_text gardait les dossiers d'un chemin Windows ; PureWindowsPath, corrigé par l'orchestrateur · 922a05b3
+- 2026-12-20 09:57 · F5 · dev · fini (schéma et tableau sans coupure ni chevauchement, E2E mcp_sans_coupure 36/36, mcp_lab + mcp_lab_page + mcp_lazy 80/80) · 45dc006e
+- 2026-12-20 09:57 · F5 · second-avis · lancé (Haiku) · 45dc006e
