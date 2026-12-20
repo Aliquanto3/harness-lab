@@ -819,3 +819,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:04 · R6 · report · H1 : avant le premier tour, à 1280×720, la ligne du parcours (56 px) laisse 131 px de conversation (< 138, règle C1) ; correctif à lancer après E1 · 28a392f6
 - 2026-12-20 19:08 · H7 · second-avis · 1 medium rejeté (marqueur « en français » traduit en en/de, voulu), 3 low (extrait non mot pour mot après un bloc de code ; double construction de l'index ; question dans l'URL) · 689ba0b9
 - 2026-12-20 19:08 · H7 · review · lancé (Opus) · 689ba0b9
+- 2026-12-20 19:18 · E1 · fusion · PR #258 MERGED bb8e60fc
