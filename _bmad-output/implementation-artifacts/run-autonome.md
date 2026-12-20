@@ -725,3 +725,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:07 · F7 · review · passe 1 : 1 medium (vue forcée non persistée) + 3 low corrigés ; E2E verts hors échec connu ; PR #250 · d2c32f8c
 - 2026-12-20 13:07 · F7 · review · passe 2 lancée (Sonnet) · d2c32f8c
 - 2026-12-20 13:07 · R3 · dev · relancé (Sonnet) : échec E2E native_tools (--color-produced-soft) présent sur main · -
+- 2026-12-20 13:09 · F7 · review · passe 2 : aucun constat · d2c32f8c
