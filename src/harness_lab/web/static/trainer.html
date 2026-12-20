@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <script src="/static/theme.js"></script>
+  <script type="module" src="/static/i18n.js"></script>
+  <title data-i18n="trainer.page_title">HarnessLab — Notes du formateur</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/static/fonts.css" />
+  <link rel="stylesheet" href="/static/tokens.css" />
+  <link rel="stylesheet" href="/static/pages.css" />
+  <link rel="stylesheet" href="/static/trainer.css" />
+</head>
+<body class="annex-page trainer-page">
+  <!-- Lot H (H4): the trainer's notes window, opened from « ⋯ » > « Ouvrir les notes ». A tool, not
+       a seventh page: no common bar. It follows the scenario launched in the main window through
+       `/api/stream` (trainer.js) and writes no intention. -->
+  <a class="skip-link" href="#main-content" data-i18n="common.d3_ui.skip_link">Aller au contenu</a>
+  <main id="main-content" tabindex="-1">
+    <h1 data-i18n="trainer.title">Notes du formateur</h1>
+    <p class="trainer-help" data-i18n="trainer.help">À poser sur l'écran du portable pendant que l'écran principal est projeté. En écran dupliqué, la salle voit cette fenêtre dès qu'on bascule dessus.</p>
+    <p class="trainer-mode-off" id="trainer-mode-off" role="status" hidden data-i18n="trainer.mode_off">Le mode formateur est désactivé : les notes restent repliées dans la bulle « i » de l'écran principal. Cochez « Mode formateur » dans son menu « ⋯ ».</p>
+    <p class="trainer-empty" id="trainer-empty" data-i18n="trainer.none">Aucun scénario lancé. Lancez-en un dans l'écran principal : ses notes s'afficheront ici.</p>
+    <div id="trainer-content" hidden>
+      <h2 class="trainer-scenario" id="trainer-scenario"></h2>
+      <p class="trainer-meta" id="trainer-position"></p>
+      <p class="trainer-meta" id="trainer-module"></p>
+      <p class="trainer-meta trainer-timer" id="trainer-timer-row"><span data-i18n="trainer.elapsed">Temps écoulé depuis le lancement du scénario</span> : <span id="trainer-timer" role="timer">0:00</span></p>
+      <section aria-labelledby="trainer-todo-title">
+        <h3 id="trainer-todo-title" data-i18n="trainer.todo_title">À faire (ce que voit la salle)</h3>
+        <p id="trainer-todo"></p>
+      </section>
+      <section id="trainer-step-section" aria-labelledby="trainer-step-title" hidden>
+        <h3 id="trainer-step-title" data-i18n="trainer.step_title">Étape du parcours guidé en cours</h3>
+        <p id="trainer-step"></p>
+      </section>
+      <section class="trainer-notes" aria-labelledby="trainer-notes-title">
+        <h3 id="trainer-notes-title" data-i18n="trainer.notes_title">Notes d'animation</h3>
+        <p class="trainer-notes-text" id="trainer-notes"></p>
+      </section>
+      <section id="trainer-next-section" aria-labelledby="trainer-next-title" hidden>
+        <h3 id="trainer-next-title" data-i18n="trainer.next_title">Scénario suivant</h3>
+        <p id="trainer-next"></p>
+      </section>
+    </div>
+    <div class="trainer-sr" id="trainer-live" aria-live="polite"></div>
+  </main>
+  <script type="module" src="/static/trainer.js"></script>
+</body>
+</html>

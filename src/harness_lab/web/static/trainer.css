@@ -1,0 +1,49 @@
+/* Lot H (H4): the trainer's notes window. Normal text size (the projection class does not apply
+   here); the notes are the largest text. Tokens only, nothing shown on hover alone. */
+.trainer-page main {
+  max-width: 60rem;
+  margin: 0 auto;
+}
+
+.trainer-help,
+.trainer-meta {
+  margin: var(--spacing-1) 0;
+  color: var(--color-ink-soft);
+}
+
+.trainer-mode-off {
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-warning-line);
+  border-radius: var(--rounded-md);
+}
+
+.trainer-page h3 {
+  margin: var(--spacing-4) 0 var(--spacing-1);
+}
+
+.trainer-timer {
+  font-variant-numeric: tabular-nums;
+}
+
+.trainer-notes {
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  background: var(--color-surface-raised);
+}
+
+.trainer-notes-text {
+  margin: 0;
+  font-size: 1.25em;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.trainer-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

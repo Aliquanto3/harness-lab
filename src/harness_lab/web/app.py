@@ -1945,6 +1945,11 @@ def create_app(
         app_session.set_trainer_mode(intention.enabled)
         return {"accepted": True}
 
+    @app.get("/formateur")
+    def trainer_page() -> FileResponse:
+        """Lot H (H4): the trainer's notes window, which follows the scenario through the stream."""
+        return FileResponse(STATIC_DIR / "trainer.html")
+
     @app.post("/api/intentions/guide_mark")
     def guide_mark(intention: GuideMarkIntention) -> dict[str, bool]:
         """Class (a), H1: unknown step: 404; a signal that is not the page's: 422."""

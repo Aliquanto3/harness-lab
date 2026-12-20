@@ -3,9 +3,15 @@ the window of notes that follows the scenario."""
 
 from __future__ import annotations
 
+import html
+import re
+from pathlib import Path
+
+import yaml
 from fake_engine import FakeEngine, booted_session
 from test_bricks import HEADERS, _client
 
+from harness_lab import config
 from harness_lab.trace.catalog import PAYLOAD_MODELS
 from harness_lab.trace.journal import get_journal
 
@@ -65,3 +71,41 @@ def test_the_intention_sets_the_mode_and_the_state_carries_it():
     assert client.post("/api/intentions/trainer_mode", json={}, headers=HEADERS).status_code == 422
     assert session.trainer_mode() is False
     session.close()
+
+
+def test_the_notes_window_is_served_and_its_texts_exist_in_every_language():
+    session = booted_session(FakeEngine())
+    client = _client(session)
+    page = client.get("/formateur")
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert "<h1" in page.text and 'href="#main-content"' in page.text
+    assert 'aria-live="polite"' in page.text
+    assert "/static/site-nav.js" not in page.text  # a tool, not a page of the bar
+    for name in ("trainer.js", "trainer.css"):
+        assert client.get(f"/static/{name}").status_code == 200
+    for language in ("fr", "en", "de"):
+        session.set_language(language)
+        texts = client.get("/api/ui_texts").json()["texts"]["trainer"]
+        for key in ("title", "none", "notes_title", "position", "module", "step", "live"):
+            assert texts[key], (language, key)
+    assert client.get("/api/ui_texts").json()["texts"]["trainer"]["position"] == (
+        "Szenario {n} von {total} im Pfad"
+    )
+    session.close()
+
+
+def test_every_text_of_the_window_is_in_the_catalogue_and_the_html_keeps_its_french():
+    static = Path(__file__).parent.parent / "src" / "harness_lab" / "web" / "static"
+    ui = (config.content_dir() / "ui.yaml").read_text(encoding="utf-8")
+    french = yaml.safe_load(ui)["trainer"]
+    page = (static / "trainer.html").read_text(encoding="utf-8")
+    script = (static / "trainer.js").read_text(encoding="utf-8")
+    keys = set(re.findall(r'\bt\("trainer\.([a-z_]+)"', script))
+    keys |= set(re.findall(r'data-i18n="trainer\.([a-z_]+)"', page))
+    assert keys and keys <= set(french), sorted(keys - set(french))
+    assert set(french) <= keys, sorted(set(french) - keys)  # no orphan text
+    for key, text in re.findall(r'data-i18n="trainer\.([a-z_]+)"[^>]*>([^<]+)<', page):
+        assert html.unescape(text.strip()) == french[key], key
+    # The window writes no intention.
+    assert "/api/intentions" not in script and '"POST"' not in script

@@ -23,7 +23,17 @@ TRANSLATED = ("en", "de")
 _VARIABLE = re.compile(r"\{(\w+)\}")
 _KEY = r"[a-z0-9_.]+"
 # Languages (4/5): a section per page, and `common` for the shared texts.
-SECTIONS = {"common", "main", "llm", "rag", "mcp", "diagnostic", "models", "security"}  # story 10
+SECTIONS = {
+    "common",
+    "main",
+    "llm",
+    "rag",
+    "mcp",
+    "diagnostic",
+    "models",
+    "security",
+    "trainer",
+}  # story 10; H4: « trainer », the notes window
 # Each page and its scripts (its inline `<script type="module">` included).
 # Story 2 (2026-09-30): each loads site-nav.js, the shared bar's menu.
 PAGES = {
