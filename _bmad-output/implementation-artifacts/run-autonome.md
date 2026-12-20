@@ -908,3 +908,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 22:18 · R9 · décision · orchestrateur : défaut préexistant sur main, native_tools sous la règle C1 à 1280×720 (97 px fr, 81 px de : trois rangées de prompts suggérés et « À faire » sur 2-3 rangées) ; correctif R9 après la fusion de H3 · -
 - 2026-12-20 22:19 · H5 · review · passe 1 (Opus) : 2 medium corrigés (libellés du bilan repris de la barre du bas, section « depuis le lancement »), 5 low corrigés, aucune fuite ; PR #272 · 97529ddc
 - 2026-12-20 22:19 · H5 · décision · orchestrateur : pas de passe 2 (libellés et tests) · -
+- 2026-12-20 22:22 · H3 · review · passe 2 (Sonnet) : aucun Important, 1 nit ; E2E 70/70 · a4b68dde
