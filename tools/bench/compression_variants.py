@@ -46,6 +46,7 @@ WINDOW = 192  # tokens read at once by the surprisal variants
 TARGET_RATIO = 0.5  # share of tokens kept by the surprisal variants
 SPEC_MAX_SECONDS = 10.0  # SPEC: a 2,000-character text measured in under 10 s
 SPEC_CHARS = 2000
+DEGENERATE_RATIO = 0.1  # an output keeping under 10 % of the text is flagged, not trusted
 VARIANTS = ("rules", "surprisal", "abstractive")
 
 # --------------------------------------------------------------------------
@@ -229,6 +230,7 @@ def summarize(rows: list[dict]) -> dict:
     ok = [r for r in rows if not r.get("error")]
     errors = [r for r in rows if r.get("error")]
     found = sum(r["facts_found"] for r in ok)
+    degenerate = [r["id"] for r in ok if r.get("ratio", 1.0) < DEGENERATE_RATIO]
     expected = sum(r["facts_expected"] for r in ok)
     return {
         "n_ok": len(ok),
@@ -237,6 +239,8 @@ def summarize(rows: list[dict]) -> dict:
         "max_s": round(max(r["seconds"] for r in ok), 2) if ok else None,
         "mean_ratio": round(statistics.fmean(r["ratio"] for r in ok), 2) if ok else None,
         "facts": f"{found}/{expected}" if ok else None,
+        # Counted in `mean_ratio` (they are real outputs) but named, so the mean is read with them.
+        "degenerate": degenerate,
     }
 
 
@@ -272,8 +276,9 @@ def _cell(value, unit: str = "") -> str:
 def render_table(results: list[dict]) -> str:
     head = (
         "| Variante | Modèle | Mo (fichier) | RAM ajoutée (Mo) | durée médiane (s) | durée max (s) "
-        "| taux (part gardée) | faits clés gardés | textes en erreur | poste |\n"
-        "|---|---|---|---|---|---|---|---|---|---|\n"
+        "| taux (part gardée) | sorties dégénérées (< 10 %, comptées dans le taux) "
+        "| faits clés gardés | textes en erreur | poste |\n"
+        "|---|---|---|---|---|---|---|---|---|---|---|\n"
     )
     lines = []
     for r in results:
@@ -281,7 +286,7 @@ def render_table(results: list[dict]) -> str:
         lines.append(
             f"| {r['variant']} | {r.get('label', '')} | {_cell(r.get('file_mb'))} "
             f"| {_cell(r.get('ram_added_mb'))} | {_cell(s['median_s'])} | {_cell(s['max_s'])} "
-            f"| {_cell(s['mean_ratio'])} | {_cell(s['facts'])} | {s['n_error']} sur "
+            f"| {_cell(s['mean_ratio'])} | {', '.join(s['degenerate']) or 'aucune'} | {_cell(s['facts'])} | {s['n_error']} sur "
             f"{s['n_ok'] + s['n_error']} | {r.get('host', 'poste de dev, à remesurer')} |"
         )
     return head + "\n".join(lines)
@@ -352,8 +357,10 @@ def probe_server(url: str, model: str, kind: str) -> dict:
         "endpoint": endpoint,
         "prompt_words": len(prompt.split()),
     }
+    # No proxy: a loopback call must never leave through HTTP(S)_PROXY.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 (loopback checked)
+        with opener.open(req, timeout=120) as resp:  # noqa: S310 (loopback checked)
             data = json.loads(resp.read().decode("utf-8"))
         out["prompt_probabilities"] = has_prompt_probabilities(data, len(prompt.split()) + 2)
         out["response_keys"] = sorted(data)
@@ -453,6 +460,19 @@ def _child(args: argparse.Namespace) -> dict:
     return {"rows": rows, "file_mb": file_mb, "load_s": load_s, "ram_added_mb": peak - rss0}
 
 
+def run_child(cmd: list[str], timeout: float = 3600) -> subprocess.CompletedProcess:
+    """The child writes UTF-8 (stdout reconfigured in `main`); decode it as such, never with
+    the locale code page (cp1252 on Windows turned "é" into "Ã©" in the first results)."""
+    return subprocess.run(
+        cmd,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        check=False,
+    )
+
+
 def run_measure(args: argparse.Namespace) -> int:
     import platform
 
@@ -468,7 +488,7 @@ def run_measure(args: argparse.Namespace) -> int:
         "--ratio",
         str(args.ratio),
     ] + (["--gguf", args.gguf] if args.gguf else [])
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, check=False)
+    proc = run_child(cmd)
     try:
         child = json.loads(proc.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -490,14 +510,24 @@ def run_measure(args: argparse.Namespace) -> int:
 
 
 LLMLINGUA_FACTS = """\
-## LLMLingua-2 : licence et formats (relevé à la source le 2026-12-20, API publique du Hub)
+## LLMLingua-2 : licence et formats (lu sur l'API publique du Hub le 2026-12-20, à vérifier)
+
+Licences, tailles et commits recopiés à la main d'une lecture de l'API du Hub
+(`https://huggingface.co/api/models/<dépôt>`, 2026-12-20) : **à vérifier** à la source avant
+J15, aucun poids n'ayant été téléchargé.
 
 | Dépôt | Licence | Poids | Réserve |
 |---|---|---|---|
 | microsoft/llmlingua-2-xlm-roberta-large-meetingbank | MIT | model.safetensors, 2 235 829 648 octets (2,1 Go) | Pas d'ONNX ; trop gros pour un « quelques centaines de Mo » |
 | microsoft/llmlingua-2-bert-base-multilingual-cased-meetingbank | Apache-2.0 | model.safetensors, 709 388 104 octets (677 Mo) | Pas d'ONNX officiel ; commit 5f0c8279 |
-| ldenoue/llmlingua-2-bert-base-multilingual-cased-meetingbank | non déclarée dans la fiche | onnx/model.onnx 709 630 959 o ; onnx/model_quantized.onnx 178 566 832 o (170 Mo) | Conversion communautaire du modèle Apache-2.0 ; licence du dérivé à confirmer ; commit d7070a9b |
+| ldenoue/llmlingua-2-bert-base-multilingual-cased-meetingbank | non déclarée dans la fiche | onnx/model.onnx 709 630 959 o ; onnx/model_quantized.onnx 178 566 832 o (170 Mo) | Conversion communautaire ; licence non déclarée, donc inutilisable en l'état ; commit d7070a9b |
 | aablsk-chaptr/llmlingua-2-xlm-roberta-large-meetingbank-onnx | non déclarée | aucun fichier .onnx listé | inutilisable en l'état |
+
+Verdict (critère de la story J13) : **LLMLingua-2 écarté pour l'instant**, faute de poids ONNX
+sous licence compatible déclarée (les modèles officiels n'ont pas d'ONNX ; la seule conversion
+trouvée n'a pas de licence déclarée). Réouverture : une conversion ONNX dont la licence est
+déclarée et compatible (ou une conversion faite par le projet à partir du modèle officiel,
+licence à vérifier), puis une mesure sur ces dix textes.
 
 Aucun de ces modèles n'a été téléchargé ni exécuté : la qualité sur du français et la durée
 sont **non mesurées**. Les poids ont été entraînés sur MeetingBank (réunions, anglais) : leur
@@ -510,7 +540,8 @@ def commands_text() -> str:
     slm = r"$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
     return "\n".join(
         [
-            "# Ligne par ligne, PowerShell, depuis la racine du dépôt. Chaque ligne écrit son propre fichier.",
+            "# À rejouer par Anaël : ligne par ligne, PowerShell, depuis la racine du dépôt. Chaque ligne écrit son propre fichier.",
+            "# Le banc ne lit aucune clé et n'appelle aucun service cloud (seule la sonde appelle un serveur, en boucle locale).",
             "uv run --extra compression python tools/bench/compression_variants.py measure rules --label headroom-0.38.0",
             f'{py} measure surprisal --label "Qwen3.5-2B-Q4_K_M" --gguf "{slm}"',
             f'{py} measure abstractive --label "Qwen3.5-2B-Q4_K_M" --gguf "{slm}"',
@@ -593,7 +624,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{t['id']}\t{t['kind']}\t{len(t['text'])} car.\t{t['key_facts']}")
         return 0
     if args.cmd == "_child":
-        print(json.dumps(_child(args), ensure_ascii=False))
+        # ASCII on the pipe: no code page can garble it, and no U+2028 splits the line.
+        print(json.dumps(_child(args), ensure_ascii=True))
         return 0
     if args.cmd == "measure":
         return run_measure(args)

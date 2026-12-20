@@ -2,24 +2,26 @@
 
 Statut : provisoire. Banc court, mesuré sur le poste de dev (Windows 11, CPU, autres sessions en cours : durées gonflées), à remesurer sur le PC cible de 16 Go.
 
+SLM mesuré : `Qwen3.5-2B-Q4_K_M.gguf` (identifiant et quantification à vérifier), le seul GGUF présent sur le poste ce soir. Le choix du SPEC (Qwen3 4B, ou le modèle « pour débuter », `starter = "qwen3-4b"` dans `harness-lab.toml`) n'a pas été mesuré : aucun nouveau modèle ne pouvait être téléchargé ni chargé avec la RAM libre du poste. Le 2B est le modèle mesuré sur le PC cible dans `harness-lab.toml` (2026-09-27) ; un 4B sera plus lent, ce qui ne change pas le sens du verdict « non tenu » sur la surprise.
+
 ## Ce qu'Anaël doit lancer et décider
 
-À lancer (PowerShell, depuis la racine du dépôt, une ligne chacune, un fichier de résultats par ligne, rien n'est écrasé ; `uv run python tools/bench/compression_variants.py commands` les réaffiche) :
+À rejouer par Anaël (PowerShell, depuis la racine du dépôt, une ligne chacune, un fichier de résultats par ligne, rien n'est écrasé ; `uv run python tools/bench/compression_variants.py commands` les réaffiche) :
 
-1. Les serveurs rendent-ils les probabilités du texte d'entrée ? Lancer d'abord le serveur vous-même, puis :
+1. Les serveurs rendent-ils les probabilités du texte d'entrée ? **Non vérifié, à rejouer par Anaël** : lancer d'abord le serveur vous-même, puis :
    `uv run python tools/bench/compression_variants.py probe-server --kind ollama --url http://127.0.0.1:11434 --model <nom-du-modele>`
    `uv run python tools/bench/compression_variants.py probe-server --kind llama-server --url http://127.0.0.1:8080 --model <alias>`
 2. Les trois mesures du banc sur le PC cible (le chemin du SLM est celui du poste de dev, à adapter) :
    `uv run --extra compression python tools/bench/compression_variants.py measure rules --label headroom-0.38.0`
    `uv run python tools/bench/compression_variants.py measure surprisal --label "Qwen3.5-2B-Q4_K_M" --gguf "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"`
    `uv run python tools/bench/compression_variants.py measure abstractive --label "Qwen3.5-2B-Q4_K_M" --gguf "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"`
-3. Le modèle de mesure de 0,5 à 0,6 milliard, une fois téléchargé par vos soins (non téléchargé ce soir) :
+3. Le modèle de mesure de 0,5 à 0,6 milliard, **non mesuré, à rejouer par Anaël** une fois téléchargé par vos soins (aucun téléchargement ni chargement ce soir) :
    `uv run python tools/bench/compression_variants.py measure surprisal --label "mesure-0.6B" --gguf "C:\chemin\modele-0.6b-Q8_0.gguf"`
 4. `uv run python tools/bench/compression_variants.py report` régénère le tableau à partir de tous les fichiers.
 
 À décider avant J15 :
 
-- **LLMLingua-2** : faut-il le garder ? Voir plus bas : licence compatible, mais pas de poids ONNX officiels, et rien n'est mesuré sur du français. Reco : ne le retenir que si une conversion ONNX sous licence claire est établie (voir « Recommandation »).
+- **LLMLingua-2** : écarté pour l'instant (critère de la story : pas de poids ONNX sous licence compatible déclarée). À rouvrir seulement si une conversion ONNX à licence déclarée et compatible existe, ou si le projet décide de convertir lui-même le modèle officiel (voir « Recommandation »).
 - **Modèle de mesure** (Décision 3) : le banc ne peut pas encore le juger (aucun modèle de 0,5 à 0,6 milliard sur le disque). Reco : ne pas décider avant la mesure 3 ci-dessus.
 
 ## Tableau (mesuré, poste de dev, à remesurer)
@@ -31,8 +33,10 @@ Dix textes français (5 résultats d'outils, 5 extraits RAG du corpus, de 506 à
 | Règles (Headroom 0.38.0) | aucun | 0 | 98 Mo | 0,0 s / 3,2 s (le 1er appel) | 0,98 | 20/20 |
 | Surprise, SLM chargé | Qwen3.5-2B Q4_K_M | 0 (déjà chargé ; fichier de 1 222 Mo) | 2 387 Mo (fichier projeté inclus, voir limites) | 10,5 s / 36,6 s | 0,57 | 5/20 |
 | Surprise, modèle de mesure 0,5 à 0,6 Md | non mesuré | non mesuré | non mesuré | non mesuré | non mesuré | non mesuré |
-| Résumé (SLM local) | Qwen3.5-2B Q4_K_M | 0 (déjà chargé) | 1 959 Mo | 31,6 s / 48,7 s | 0,46 | 12/20 (sous-estimé, voir limites) |
-| LLMLingua-2 | non téléchargé | 170 Mo à 2,1 Go selon le dépôt | non mesuré | non mesuré | non mesuré | non mesuré |
+| Résumé (SLM local) | Qwen3.5-2B Q4_K_M | 0 (déjà chargé) | 1 959 Mo | 31,6 s / 48,7 s | 0,46, dont une sortie dégénérée à 0,03 (`outil-liste-resultats`) ; 0,50 sans elle | 12/20 (sous-estimé, voir limites) |
+| LLMLingua-2 | écarté, non téléchargé | 170 Mo à 2,1 Go selon le dépôt (à vérifier) | non mesuré | non mesuré | non mesuré | non mesuré |
+
+Le tableau régénéré par `report` nomme désormais les sorties dégénérées (moins de 10 % du texte gardé) dans une colonne à part : elles restent comptées dans le taux moyen.
 
 Seuil du SPEC (texte de 2 000 caractères mesuré sous 10 s) :
 
@@ -47,7 +51,9 @@ Seuil du SPEC (texte de 2 000 caractères mesuré sous 10 s) :
 - **Résumé : lisible, mais il perd des faits** (12 faits sur 20 retrouvés par chaîne). La comparaison par chaînes sous-estime : « 4h30 » n'est pas reconnu pour « 4 heures et demie », « 130 € » pour « 130 euros ». Une relecture manuelle des sorties (dans les fichiers de résultats) est nécessaire pour la note de qualité réelle. Il est aussi le plus lent (génération).
 - **Règles : sûres et gratuites, mais elles ne touchent que le texte structuré** (confirmé par la docstring de l'adaptateur).
 
-## LLMLingua-2 : licence et formats (relevé à la source le 2026-12-20, API publique du Hub, aucun poids téléchargé)
+## LLMLingua-2 : licence et formats (lu sur l'API publique du Hub le 2026-12-20, aucun poids téléchargé ; à vérifier)
+
+Licences, tailles et commits sont recopiés à la main de cette lecture : **à vérifier** à la source avant J15.
 
 | Dépôt | Licence | Poids |
 |---|---|---|
@@ -58,19 +64,36 @@ Seuil du SPEC (texte de 2 000 caractères mesuré sous 10 s) :
 
 Source : `https://huggingface.co/api/models/<dépôt>`, lu le 2026-12-20.
 
-Lecture : les modèles officiels sont sous licence compatible (MIT, Apache-2.0) mais **sans ONNX officiel**. Une conversion communautaire existe pour le modèle BERT multilingue (170 Mo en quantifié, dans l'ordre de grandeur « quelques centaines de Mo »), mais sans licence déclarée sur sa fiche : le dérivé d'un modèle Apache-2.0 reste sous Apache-2.0, à faire confirmer et à épingler. Alternative : convertir soi-même le modèle officiel (hors dépendance du projet). Les poids ont été entraînés sur des transcriptions de réunions en anglais (MeetingBank) : leur tenue sur du français n'est **pas mesurée**, ni la durée, ni la RAM. Ce critère du SPEC (« sans poids ONNX sous licence compatible, J15 ne garde que le modèle de mesure ») ne joue donc pas encore : la licence est bonne, le format est à établir.
+Lecture : les modèles officiels sont déclarés sous licence compatible (MIT, Apache-2.0, à vérifier) mais **sans ONNX officiel**. Une conversion communautaire existe pour le modèle BERT multilingue (170 Mo en quantifié), mais **sans licence déclarée** sur sa fiche : elle ne peut pas être retenue en l'état (que le dérivé reste sous Apache-2.0 est une hypothèse juridique à vérifier, pas un fait relevé). Les poids ont été entraînés sur des transcriptions de réunions en anglais (MeetingBank) : leur tenue sur du français n'est **pas mesurée**, ni la durée, ni la RAM. Critère de la story (« sans poids ONNX sous licence compatible, le rapport l'écarte, avec la raison et la source de la licence, datée ») : il joue, **LLMLingua-2 est écarté**. Raison : aucun poids ONNX sous licence compatible déclarée. Source : fiches du Hub lues via `https://huggingface.co/api/models/<dépôt>` le 2026-12-20.
 
 ## Recommandation (provisoire)
 
-1. **LLMLingua-2 : à retenir sous condition**, version BERT multilingue quantifiée (170 Mo) : si Anaël confirme la licence de la conversion ou la refait, J15 la télécharge. À mesurer d'abord : qualité sur ces dix textes (le banc est prêt à accueillir une variante de plus) et durée sur le PC cible. Pas écartée, pas validée.
+1. **LLMLingua-2 : écarté pour l'instant** (raison et source ci-dessus). Condition de réouverture : une conversion ONNX à licence déclarée et compatible (par exemple si l'auteur de la conversion BERT multilingue en déclare une, ou si le projet convertit lui-même le modèle officiel, licence à vérifier), puis une mesure de qualité sur ces dix textes et de durée sur le PC cible. D'ici là, J15 ne prévoit pas de carte LLMLingua-2.
 2. **Modèle de mesure : décision différée.** Le SLM de 2 milliards ne tient pas les 10 s sur ce poste. Il faut mesurer un modèle de 0,5 à 0,6 milliard (commande 3) avant d'en faire une option téléchargeable.
 3. **Surprise : ne pas la proposer à 50 % telle quelle** ; J14 doit protéger les chiffres et les identifiants, ou viser un taux plus doux, et la mesurer à nouveau.
-4. **Probabilités du texte d'entrée par serveur (Ollama, llama-server) : non vérifié.** Le banc ne lance pas de serveur. La sonde est prête (commande 1) ; en attendant, la variante surprise reste « GGUF en processus seulement », comme le prévoit le SPEC.
+4. **Probabilités du texte d'entrée par serveur (Ollama, llama-server) : non vérifié, à rejouer par Anaël.** Le banc ne lance pas de serveur. La sonde est prête (commande 1) ; en attendant, la variante surprise reste « GGUF en processus seulement », comme le prévoit le SPEC.
 
 ## Limites et à vérifier
 
 - Poste de dev, autres sessions actives : durées gonflées, RAM libre autour de 5 Go, à remesurer sur le PC cible. La mesure de RAM est la différence du RSS (fichier du modèle projeté en mémoire inclus) entre avant et après, relevée à la fin de chaque texte : elle peut sous-estimer un pic intermédiaire.
 - Les ordres de grandeur du temps varient beaucoup d'un texte à l'autre (2,7 s à 36,6 s pour la surprise) : un seul passage par texte, pas de répétition.
-- La sonde des serveurs (`probe-server`) est écrite et testée sur ses fonctions pures seulement ; elle n'a jamais interrogé de vrai serveur. Les noms de champs recherchés (`logprobs.token_logprobs`, `prompt_logprobs`) sont une hypothèse à confirmer au premier essai.
+- La sonde des serveurs (`probe-server`) n'a jamais interrogé de vrai serveur Ollama ou llama-server ; elle est testée contre un faux serveur HTTP en boucle locale (proxys ignorés). Les noms de champs recherchés (`logprobs.token_logprobs`, `prompt_logprobs`) sont une hypothèse à confirmer au premier essai.
 - La note de qualité automatique ne remplace pas la lecture ; les sorties complètes sont dans `tools/bench/results/2026-12-j13-compression/`.
-- Aucune clé, aucun appel cloud, aucun téléchargement de modèle : seules les lectures publiques de l'API du Hub (licences, tailles) sont sorties du poste.
+- Le code du banc ne lit aucune clé ni variable d'environnement de fournisseur et n'appelle aucun service cloud ; la sonde n'appelle qu'une adresse de boucle locale, sans proxy. Aucun téléchargement de modèle : seules les lectures publiques de l'API du Hub (licences, tailles) sont sorties du poste, à la main.
+- Les sorties enregistrées dans les trois fichiers de résultats du 2026-12-20 étaient abîmées (« Ã© » pour « é ») : le parent décodait la sortie UTF-8 de l'enfant avec la page de code du poste (cp1252). Réparées sans nouvelle mesure, par recodage cp1252 puis UTF-8 des seuls champs `output` des lignes ; contrôle : pour chaque ligne, la longueur réparée égale `chars_after` et le recomptage des faits égale `facts_found`, relevés par l'enfant sur le texte intact. Les chiffres du tableau n'en dépendaient pas.
+
+## Revue
+
+### Passe 1 (2026-12-21, SHA revu df04d0b7, CI absente)
+
+Branche rebasée sur origin/main fb2a0b93 (1 commit, aucun perdu), non poussée : pas de CI de branche sur ce SHA. Aucun modèle chargé ni mesure relancée (RAM du poste basse).
+
+- Important · medium · second avis 1 · corrigé : LLMLingua-2 « retenu sous condition » contredisait le critère de la story (sans ONNX sous licence compatible, l'écarter). Rapport et script : écarté pour l'instant, raison, source datée, condition de réouverture.
+- Important · medium · second avis 2 · corrigé : licences, tailles et commits de LLMLingua-2 donnés comme relevés ; marqués « à vérifier » (script et rapport), et « le dérivé d'un Apache-2.0 reste Apache-2.0 » requalifié en hypothèse.
+- Important · medium · second avis 3 · corrigé : `run_measure` décodait la sortie de l'enfant en cp1252 (reproduit : `text=True` rend « Ã »). `run_child` décode en UTF-8, l'enfant écrit du JSON ASCII ; test avec le vrai processus enfant. Trois JSON réparés par recodage contrôlé (voir limites).
+- Nit · low · second avis 4 · corrigé : « aucune clé » reformulé (le code ne lit aucune clé) ; `commands` le dit en tête.
+- Nit · low · second avis 5 · corrigé : la sonde passe par un opener sans proxy ; test contre un faux serveur local avec `HTTP_PROXY` pointé sur un port mort (échoue sans le correctif).
+- Nit · low · second avis 6 · corrigé en partie : tests ajoutés hors fonctions pures (processus enfant réel, sonde HTTP réelle en boucle locale) ; les mesures avec modèle restent hors tests (aucun modèle en CI).
+- Nit · low · second avis 7 · corrigé : la sortie dégénérée du résumé (0,03) est nommée dans le tableau du rapport et dans une colonne de `report`.
+- Nit · low · second avis 8 · corrigé : identifiant du SLM marqué « à vérifier », et le rapport dit pourquoi ce fichier plutôt que Qwen3 4B.
+- Nit · low · second avis 9 · corrigé : modèle de mesure et sonde des serveurs écrits « à rejouer par Anaël », commandes en place.

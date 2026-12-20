@@ -47,7 +47,7 @@
    "ratio": 0.398,
    "facts_found": 1,
    "facts_expected": 2,
-   "output": "Salon logistique : 14-17 janv. Ã  Lyon. 3 salles, 9-18 h. EntrÃ©e gratuite. Navette gare-exposition toutes les 15 min. DÃ©jeuner sur place. Prix : 17 janv. 16 h. Formulaire contact en bas de page. Cookies : frÃ©quentation mesurÃ©e."
+   "output": "Salon logistique : 14-17 janv. à Lyon. 3 salles, 9-18 h. Entrée gratuite. Navette gare-exposition toutes les 15 min. Déjeuner sur place. Prix : 17 janv. 16 h. Formulaire contact en bas de page. Cookies : fréquentation mesurée."
   },
   {
    "id": "outil-liste-resultats",
@@ -58,7 +58,7 @@
    "ratio": 0.034,
    "facts_found": 1,
    "facts_expected": 2,
-   "output": "124 factures Dupont SA, 1 200 euros, toutes payÃ©es, sauf 2026-199 contestÃ©e."
+   "output": "124 factures Dupont SA, 1 200 euros, toutes payées, sauf 2026-199 contestée."
   },
   {
    "id": "rag-astreinte",
@@ -69,7 +69,7 @@
    "ratio": 0.428,
    "facts_found": 1,
    "facts_expected": 2,
-   "output": "Annexe gestion crise : contacts hors heures ouvrÃ©es. Astreinte sÃ©curitÃ© (06 07 08 09 10 + rÃ©pondeur) pour incidents majeurs de nuit/week-end. Rotation lundi Ã  9h ; personne annoncÃ©e sur intranet. Infrastructure (poste 4100) ; rÃ©seau (poste 06 11 12 13 14) si rÃ©ponse en 15 min. Communication (poste 4200). Juridique (poste 4300). Escalade : 30 min sans rÃ©ponse â†’ responsable sÃ©curitÃ© â†’ directeur gÃ©nÃ©ral. Appel consignÃ© (heure, motif, contact) dans registre exploitation, consultÃ© lors retour d'expÃ©rience niveau 2 ou 3."
+   "output": "Annexe gestion crise : contacts hors heures ouvrées. Astreinte sécurité (06 07 08 09 10 + répondeur) pour incidents majeurs de nuit/week-end. Rotation lundi à 9h ; personne annoncée sur intranet. Infrastructure (poste 4100) ; réseau (poste 06 11 12 13 14) si réponse en 15 min. Communication (poste 4200). Juridique (poste 4300). Escalade : 30 min sans réponse → responsable sécurité → directeur général. Appel consigné (heure, motif, contact) dans registre exploitation, consulté lors retour d'expérience niveau 2 ou 3."
   },
   {
    "id": "rag-deplacements",
@@ -80,7 +80,7 @@
    "ratio": 0.797,
    "facts_found": 0,
    "facts_expected": 2,
-   "output": "Tout dÃ©placement professionnel est validÃ© Ã  l'avance par le manager dans l'outil Voyagex. Une rÃ©servation hors Voyagex est remboursÃ©e uniquement sur justification Ã©crite. Le train est obligatoire pour des trajets de moins de 4h30 en 2e classe. La 1Ã¨re classe est admise pour des trajets de plus de 3h, rÃ©servÃ©s la veille ou le jour mÃªme, si elle ne coÃ»te pas plus de 20 % de plus que la 2e. L'avion est autorisÃ© seulement aprÃ¨s 4h30 de train en classe Ã©conomique, la classe affaires rÃ©servÃ©e aux vols de plus de 7h. La nuit d'hÃ´tel est remboursÃ©e jusqu'Ã  130 â‚¬ Ã  Paris et 95 â‚¬ ailleurs (petit-dÃ©jeuner inclus). Un repas pris en dÃ©placement est remboursÃ© jusqu'Ã  22 â‚¬, mais 60 â‚¬ par personne avec le nom de l'entreprise invitÃ©e si pris avec un client. L'usage d'un vÃ©hicule personnel donne droit aux indemnitÃ©s kilomÃ©triques du barÃ¨me Voyagex. Les taxis et voitures avec chauffeur ne sont remboursÃ©es qu'en absence de transport en commun ou aprÃ¨s 22h. Les notes de frais sont saisies dans l'application NotaFrais au plus tard 30 jours aprÃ¨s la dÃ©pense, avec la photo de chaque justificatif. Au-delÃ  de 90 jours, une dÃ©pense n'est plus remboursÃ©e. Le remboursement est versÃ© avec la paie du mois suivant la validation par le manager. Pour un dÃ©placement de plus de 5 jours, une avance de 800 â‚¬ peut Ãªtre demandÃ©e, rÃ©gularisÃ©e sur la premiÃ¨re note de frais aprÃ¨s le retour."
+   "output": "Tout déplacement professionnel est validé à l'avance par le manager dans l'outil Voyagex. Une réservation hors Voyagex est remboursée uniquement sur justification écrite. Le train est obligatoire pour des trajets de moins de 4h30 en 2e classe. La 1ère classe est admise pour des trajets de plus de 3h, réservés la veille ou le jour même, si elle ne coûte pas plus de 20 % de plus que la 2e. L'avion est autorisé seulement après 4h30 de train en classe économique, la classe affaires réservée aux vols de plus de 7h. La nuit d'hôtel est remboursée jusqu'à 130 € à Paris et 95 € ailleurs (petit-déjeuner inclus). Un repas pris en déplacement est remboursé jusqu'à 22 €, mais 60 € par personne avec le nom de l'entreprise invitée si pris avec un client. L'usage d'un véhicule personnel donne droit aux indemnités kilométriques du barème Voyagex. Les taxis et voitures avec chauffeur ne sont remboursées qu'en absence de transport en commun ou après 22h. Les notes de frais sont saisies dans l'application NotaFrais au plus tard 30 jours après la dépense, avec la photo de chaque justificatif. Au-delà de 90 jours, une dépense n'est plus remboursée. Le remboursement est versé avec la paie du mois suivant la validation par le manager. Pour un déplacement de plus de 5 jours, une avance de 800 € peut être demandée, régularisée sur la première note de frais après le retour."
   },
   {
    "id": "rag-mots_de_passe",
@@ -91,7 +91,7 @@
    "ratio": 0.346,
    "facts_found": 2,
    "facts_expected": 2,
-   "output": "Exemplia : mot de passe minimum 14 caractÃ¨res, phrase de 4-5 mots sans lien. Comptes admin : 20 caractÃ¨res, gÃ©rÃ©s par Coffrix. Pas d'expiration fixe ; changement en 12h en cas de soupÃ§on. Coffrix installÃ© sur tous postes. Interdit de noter ou rÃ©utiliser sur site personnel. Authentification Ã  deux facteurs obligatoire : application ExempliaPass sur tÃ©lÃ©phone, clÃ© physique pour admins et direction. 5 tentatives Ã©chouÃ©es : compte verrouillÃ© 15 min. 3 verrouillages : compte bloquÃ© jusqu'au support (poste 3100). ContrÃ´le automatique : 100 000 mots courants ou divulguÃ©s ; refus si prÃ©sent. Support informatique ne demande jamais de mot de passe ; toute demande est hameÃ§onnage Ã  signaler."
+   "output": "Exemplia : mot de passe minimum 14 caractères, phrase de 4-5 mots sans lien. Comptes admin : 20 caractères, gérés par Coffrix. Pas d'expiration fixe ; changement en 12h en cas de soupçon. Coffrix installé sur tous postes. Interdit de noter ou réutiliser sur site personnel. Authentification à deux facteurs obligatoire : application ExempliaPass sur téléphone, clé physique pour admins et direction. 5 tentatives échouées : compte verrouillé 15 min. 3 verrouillages : compte bloqué jusqu'au support (poste 3100). Contrôle automatique : 100 000 mots courants ou divulgués ; refus si présent. Support informatique ne demande jamais de mot de passe ; toute demande est hameçonnage à signaler."
   },
   {
    "id": "rag-sauvegardes",
@@ -102,7 +102,7 @@
    "ratio": 0.327,
    "facts_found": 0,
    "facts_expected": 2,
-   "output": "Les donnÃ©es Exemplia suivent la rÃ¨gle 3-2-1 : 3 copies sur 2 supports, 1 hors site. Sauvegardes quotidiennes (22h), hebdomadaires (35j) et mensuelles (7ans). Sauvegarde complÃ¨te du dimanche Ã  2h. Bases critiques (comptabilitÃ©, clients) sauvegardÃ©es toutes les 4h. Une copie hebdo hors rÃ©seau dans un coffre Ã  30km.\n\nObjectifs de reprise par app : critique (4h perte, 8h reprise), autres (24h perte, 2jours reprise). Tests mensuels (10fichiers) et semestriels (1app) isolÃ©s. Ã‰chec = incident niveau 2. Postes non sauvegardÃ©s : documents stockÃ©s en espace rÃ©seau ou Ã©quipe. Fichiers supprimÃ©s restaurables en 35j."
+   "output": "Les données Exemplia suivent la règle 3-2-1 : 3 copies sur 2 supports, 1 hors site. Sauvegardes quotidiennes (22h), hebdomadaires (35j) et mensuelles (7ans). Sauvegarde complète du dimanche à 2h. Bases critiques (comptabilité, clients) sauvegardées toutes les 4h. Une copie hebdo hors réseau dans un coffre à 30km.\n\nObjectifs de reprise par app : critique (4h perte, 8h reprise), autres (24h perte, 2jours reprise). Tests mensuels (10fichiers) et semestriels (1app) isolés. Échec = incident niveau 2. Postes non sauvegardés : documents stockés en espace réseau ou équipe. Fichiers supprimés restaurables en 35j."
   },
   {
    "id": "rag-classification",
@@ -113,7 +113,7 @@
    "ratio": 0.598,
    "facts_found": 2,
    "facts_expected": 2,
-   "output": "Exemplia utilise 4 niveaux de classification (Public, Interne, Confidentiel, Secret). Le niveau Public concerne les plaquettes, offres et communiquÃ©s. L'Interne gÃ¨re les notes de service et organigrammes. Le Confidentiel protÃ¨ge les contrats et donnÃ©es financiÃ¨res. Le Secret couvre les projets de rachat et plans de continuitÃ©. Le niveau est indiquÃ© dans le pied de page et les courriels entre crochets. Le propriÃ©taire peut relever ou abaisser ce niveau. Un document Confidentiel se partage chiffrÃ© via Transvault ; le lien expire en 7 jours. Un document Secret ne sort jamais par courriel ; il se consulte uniquement dans la salle de donnÃ©es, sur poste sans internet, avec inscription dans un registre signÃ©. Les documents papier Confidentiel et Secret sont rangÃ©s dans une armoire fermÃ©e Ã  clÃ© et dÃ©truits au broyeur P-5. Les impressions passent par l'impression sÃ©curisÃ©e : le document ne sort qu'aprÃ¨s la prÃ©sentation du badge. Chaque annÃ©e, en janvier, le responsable revoit la classification des 20 documents les plus consultÃ©s. Une erreur de classification n'est pas une faute, mais une information Secret diffusÃ©e doit Ãªtre signalÃ©e comme incident de sÃ©curitÃ©."
+   "output": "Exemplia utilise 4 niveaux de classification (Public, Interne, Confidentiel, Secret). Le niveau Public concerne les plaquettes, offres et communiqués. L'Interne gère les notes de service et organigrammes. Le Confidentiel protège les contrats et données financières. Le Secret couvre les projets de rachat et plans de continuité. Le niveau est indiqué dans le pied de page et les courriels entre crochets. Le propriétaire peut relever ou abaisser ce niveau. Un document Confidentiel se partage chiffré via Transvault ; le lien expire en 7 jours. Un document Secret ne sort jamais par courriel ; il se consulte uniquement dans la salle de données, sur poste sans internet, avec inscription dans un registre signé. Les documents papier Confidentiel et Secret sont rangés dans une armoire fermée à clé et détruits au broyeur P-5. Les impressions passent par l'impression sécurisée : le document ne sort qu'après la présentation du badge. Chaque année, en janvier, le responsable revoit la classification des 20 documents les plus consultés. Une erreur de classification n'est pas une faute, mais une information Secret diffusée doit être signalée comme incident de sécurité."
   }
  ],
  "file_mb": 1222,

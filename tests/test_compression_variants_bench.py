@@ -73,8 +73,19 @@ def test_summarize_counts_errors_apart(bench):
         "max_s": 4.0,
         "mean_ratio": 0.4,
         "facts": "3/4",
+        "degenerate": [],
     }
     assert bench.summarize([{"error": "x"}])["facts"] is None
+
+
+def test_a_degenerate_output_is_named_in_the_table(bench):
+    rows = [
+        {"id": "court", "seconds": 1.0, "ratio": 0.03, "facts_found": 1, "facts_expected": 2},
+        {"id": "normal", "seconds": 1.0, "ratio": 0.5, "facts_found": 2, "facts_expected": 2},
+    ]
+    assert bench.summarize(rows)["degenerate"] == ["court"]
+    table = bench.render_table([{"variant": "abstractive", "label": "q", "rows": rows}])
+    assert "| court |" in table
 
 
 def test_result_path_never_overwrites(bench, tmp_path):
@@ -142,3 +153,45 @@ def test_probe_is_loopback_only_and_reads_prompt_logprobs(bench):
 def test_commands_are_single_line_powershell(bench):
     lines = [x for x in bench.commands_text().splitlines() if not x.startswith("#")]
     assert lines and all("\\\n" not in x and not x.endswith("\\") for x in lines)
+
+
+def test_child_output_is_decoded_as_utf8_whatever_the_code_page(bench):
+    # The real child process (`texts` needs no model): "caractères" must not come back as
+    # "caractÃ¨res", which the locale code page (cp1252) produced in the first results.
+    proc = bench.run_child([sys.executable, "-I", str(_PATH), "texts"], timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    assert "14 caractères" in proc.stdout and "Ã" not in proc.stdout
+
+
+def test_probe_reaches_a_loopback_server_and_ignores_proxies(bench, monkeypatch, tmp_path):
+    import http.server
+    import threading
+
+    class Echo(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            self.rfile.read(int(self.headers["Content-Length"]))
+            body = json.dumps(
+                {"choices": [{"logprobs": {"token_logprobs": [None] + [-1.0] * 30}}]}
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Echo)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # A proxy that does not exist: honoured, it would make the call fail.
+    for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    try:
+        res = bench.probe_server(f"http://127.0.0.1:{server.server_port}", "m", "llama-server")
+    finally:
+        server.shutdown()
+    assert "error" not in res, res
+    assert res["prompt_probabilities"] is True
