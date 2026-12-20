@@ -31,10 +31,6 @@ TOLERATED = {
 # F3 (RAG) runs in parallel with C6: its files are listed as an open point of the
 # story, not replaced here. Remove an entry when its story has dropped its emojis.
 PENDING_FILES = {
-    "rag.css",
-    "rag.html",
-    "rag.js",
-    "rag_lab.yaml",
 }
 # Keys of the catalogues read by those pages (path in the YAML tree).
 PENDING_KEYS: set[str] = set()

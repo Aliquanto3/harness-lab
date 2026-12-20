@@ -29,7 +29,7 @@ running_text: "Running…"
 
 # Lot 5a: the three views (sequence, architecture, focus) and the two modes.
 modes_label_text: "Mode"
-compose_text: "✎ Compose"
+compose_text: "Compose"
 play_text: "▶ Play"
 sequence_title_text: "Sequence"
 architecture_title_text: "Architecture"

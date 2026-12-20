@@ -14964,7 +14964,7 @@ def _llm_loop_transfo(r: Run) -> None:
     banner = _plain(page.inner_text("#transfo-banner"))
     r.check(
         page.locator("#transfo-banner").is_visible()
-        and banner.startswith("⚠ Schéma simplifié, inexact pour cette architecture.")
+        and banner.startswith("Schéma simplifié, inexact pour cette architecture.")
         and "est hybride : seule une couche sur 4 fait de l'attention complète" in banner,
         "TRANSFORMATION : bandeau D4 d'un modèle hybride, l'intervalle lu dans l'en-tête",
         banner[:200],
