@@ -30,13 +30,15 @@ from harness_lab.session.app_session import AppSession
 from harness_lab.tools.native import read_file
 from harness_lab.trace.journal import get_journal
 
-# FR-38: the order in which the bricks come into the programme.
+# FR-38, reordered by lot E (E2): the order in which the bricks come into the programme. The
+# optional reasoning closes module 1; the global memory, whose `remember` is a tool, follows
+# the native tools.
 FR38 = [
-    "reasoning",
     "short_memory",
     "system_prompt",
-    "global_memory",
+    "reasoning",
     "tools",
+    "global_memory",
     "rag",
     "mcp",
     "skills",
@@ -53,8 +55,9 @@ NEVER_CARRIED_FR = {
     "rag": ("sauf le raisonnement et le RAG", "sans le raisonnement ni le RAG"),
     "subagent": ("sans le sous-agent",),
 }
-# Variants of a module's first scenario (a sub-option): the same bricks.
-VARIANTS = {"network_tools": "native_tools", "rag_rerank": "rag", "mcp_lazy": "mcp_full"}
+# Variants of a scenario (a sub-option): the same bricks. E2: the network tools follow the
+# agent loop, themselves after the global memory, so they share its bricks.
+VARIANTS = {"network_tools": "agent_loop", "rag_rerank": "rag", "mcp_lazy": "mcp_full"}
 # A hook a later module's first scenario leaves off, and the phrase that says so (V1.4-2: H3's
 # mission rules would overflow the window at compression's second prompt).
 HOOKS_NOT_CARRIED_FR = {"h3": "sans l'injection de contexte (H3)"}
@@ -242,9 +245,50 @@ def test_data_flows_is_active_at_launch():
     assert "Décochez puis" in data_flows.full_text and "indisponible" in data_flows.full_text
 
 
+def test_e2_order_the_agent_loop_the_annex_and_the_conclusion():
+    """Lot E (E2): the global memory follows the native tools; « La boucle de l'agent » sits in
+    module 2, where the agent first appears, between the memory and the network tools; the
+    reasoning is optional and last in module 1; « agent » and « harnais » are defined in the
+    first scenario's own blocks; the harness map concludes; the agent-cost-kit summary is in
+    the annex, outside the durations."""
+    content = _content()
+    modules = {m.title_text: m for m in content.program}
+
+    assert modules["Du LLM nu au harnais"].scenarios == [
+        "bare_llm",
+        "short_memory",
+        "system_prompt",
+        "reasoning",
+    ]
+    assert content.scenarios["reasoning"].title_text == "Raisonnement (facultatif)"
+    assert modules["Outils"].scenarios == [
+        "native_tools",
+        "global_memory",
+        "agent_loop",
+        "network_tools",
+    ]
+    assert content.program[-1].title_text == "Conclusion"
+    assert content.program[-1].scenarios == ["harness_map"]
+    assert content.annex == ["cache_bilan"]
+    assert not set(content.annex) & {i for m in content.program for i in m.scenarios}
+    assert "cache_bilan" not in modules["Cache"].scenarios
+    first = content.scenarios["bare_llm"].brief
+    assert "Un agent est un modèle" in first.see_text and "Le harnais est tout" in first.see_text
+    agent = content.scenarios["agent_loop"]
+    assert agent.title_text == "La boucle de l'agent" and agent.tools == [
+        "get_datetime",
+        "calculator",
+    ]
+    assert "get_datetime" in agent.prompts[0] and "calculator" in agent.prompts[0]
+    assert "« ⋯ › Rejouer le dernier prompt »" in agent.brief.do_text
+    assert "plafond" in agent.brief.remember_text and "Borne atteinte" in agent.trainer_notes_text
+    assert content.payload()["annex"][0]["id"] == "cache_bilan"
+
+
 # CAP-5: the scenarios whose instructions give the replay to a small model that misses its call.
 FALLBACK_SCENARIOS = (
     "global_memory",
+    "agent_loop",
     "mcp_full",
     "mcp_lazy",
     "skills",
@@ -459,9 +503,15 @@ def test_a_module_start_restores_the_demonstration_memory():
     session.launch_scenario("network_tools")  # a module's second scenario: untouched
     session.join()
     assert len(session._memory) == len(demo) - 1
-    session.launch_scenario("native_tools")  # a module's first: restored
+    session.launch_scenario("rag")  # a module's first, with the memory brick: restored
     session.join()
     assert [e.text for e in session._memory] == demo
+    # E2: the first scenario of module 2 has no global memory yet, so it restores nothing.
+    session.edit_memory("delete", session._memory[0].id)
+    session.join()
+    session.launch_scenario("native_tools")
+    session.join()
+    assert len(session._memory) == len(demo) - 1
     session.close()
 
 
@@ -668,7 +718,8 @@ def test_every_scenario_fits_the_default_window_with_every_prompt(index, loop, w
     measured = {}
     local_answer = ""
     try:
-        for scenario_id in [i for m in content.program for i in m.scenarios] + content.transverse:
+        ids = [i for m in content.program for i in m.scenarios] + content.transverse
+        for scenario_id in ids + content.annex:  # E2: the annex too
             scenario = content.scenarios[scenario_id]
             mark = get_journal().last_seq()
             session.launch_scenario(scenario_id)  # nothing turned on by hand (story 27)
@@ -818,15 +869,16 @@ def test_snapshot_script_reports_an_unreachable_server(snapshot_script, web, tmp
     assert "injoignable" in capsys.readouterr().err and not list(tmp_path.iterdir())
 
 
-def test_module_9_evaluates_the_agent_in_45_minutes_and_the_programme_totals_7h45():
-    """V1.5 story 5 (CAP-5): a ninth module of four scenarios, 465 minutes in all (7 h 45),
-    each scenario's gestures written in its text; the programme is described the same way in
-    the guide and the README."""
+def test_module_9_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h():
+    """V1.5 story 5 (CAP-5), reordered by lot E (E2): the module of four scenarios that
+    evaluates the agent, before the conclusion; ten modules, 480 minutes in all (8 h), the
+    annex outside the count; each scenario's gestures written in its text; the programme is
+    described the same way in the guide and the README."""
     content = _content()
-    module = content.program[-1]
+    module = content.program[8]
 
-    assert len(content.program) == 9
-    assert sum(m.duration_min for m in content.program) == 465
+    assert len(content.program) == 10
+    assert sum(m.duration_min for m in content.program) == 480
     assert module.title_text == "Évaluer l'agent" and module.duration_min == 45
     assert module.scenarios == ["eval_fail", "eval_case", "eval_suite", "eval_compare"]
     texts = {i: content.scenarios[i].full_text for i in module.scenarios}
@@ -843,9 +895,9 @@ def test_module_9_evaluates_the_agent_in_45_minutes_and_the_programme_totals_7h4
     assert "L'agent tient en quelques lignes" in content.scenarios["eval_fail"].full_text
     root = Path(__file__).parent.parent
     guide = (root / "docs" / "guide.md").read_text("utf-8")
-    assert "liste neuf modules" in guide and "7 h 45 au total" in guide
-    assert "9. Évaluer l'agent | 45 min" in guide
-    assert "neuf modules (7 h 45)" in (root / "README.md").read_text("utf-8")
-    assert "9 modules de formation · 7 h 45" in (
+    assert "liste dix modules" in guide and "8 h au total" in guide
+    assert "9. Évaluer l'agent | 45 min" in guide and "10. Conclusion | 30 min" in guide
+    assert "dix modules (8 h)" in (root / "README.md").read_text("utf-8")
+    assert "10 modules de formation · 8 h" in (
         (root / "tools" / "demo" / "compose.py").read_text("utf-8")
     )

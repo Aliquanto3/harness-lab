@@ -77,27 +77,31 @@ l'empreinte estimées sont dans le bouton **Dépense** de la barre de navigation
 
 ## Programme de formation
 
-Le sélecteur de scénario de la barre du bas liste neuf modules, dans l'ordre des briques, soit
-7 h 45 au total, à répartir sur plusieurs séances :
+Le sélecteur de scénario de la barre du bas liste dix modules, dans l'ordre des briques, soit
+8 h au total, à répartir sur plusieurs séances :
 
 | Module | Durée | Scénarios |
 |---|---|---|
-| 1. Du LLM nu au harnais | 60 min | LLM nu, raisonnement, mémoire courte, prompt système, mémoire globale |
-| 2. Outils | 45 min | outils natifs, outils réseau |
+| 1. Du LLM nu au harnais | 45 min | LLM nu (où « agent » et « harnais » sont définis), mémoire courte, prompt système, raisonnement (facultatif) |
+| 2. Outils | 60 min | outils natifs, mémoire globale, la boucle de l'agent, outils réseau |
 | 3. RAG | 60 min | RAG, RAG avec reranking, RAG injecté ou recherche agentique |
 | 4. MCP | 45 min | documentation complète, lazy loading |
 | 5. Skills et hooks | 60 min | skills, Caveman, hooks |
 | 6. Sous-agent | 45 min | sous-agent |
-| 7. Contexte long et carte | 60 min | compression du contexte, compaction et fenêtre glissante, carte du harnais |
-| 8. Cache | 45 min | lire le cache, casser le préfixe, faire expirer le cache, cache de Claude (facultatif), lire un bilan d'agent-cost-kit |
+| 7. Contexte long | 45 min | compression du contexte, compaction et fenêtre glissante |
+| 8. Cache | 45 min | lire le cache, casser le préfixe, faire expirer le cache, cache de Claude (facultatif) |
 | 9. Évaluer l'agent | 45 min | faire échouer l'agent, transformer l'échec en cas, lancer la suite et rejouer sans rien changer, changer, relancer, comparer |
+| 10. Conclusion | 30 min | carte du harnais |
 
-Lancer le premier scénario d'un module active les briques des modules précédents et restaure la
-mémoire globale de démonstration : on peut reprendre la formation à n'importe quel module, dans
-un état reproductible. Deux exceptions, que la consigne rappelle : le raisonnement reste éteint
-après le module 1 (sa réserve de sortie prend de la place et allonge chaque tour), et le RAG
-après le module 3 (ses extraits sur Exemplia sont hors sujet dans les démonstrations suivantes,
-trompent un petit modèle et font relire tout le contexte à chaque tour). Rallumez-les à la main
+Le groupe « Annexe » du sélecteur, hors du tronc commun et hors de ces 8 h, propose « Lire un
+bilan d'agent-cost-kit » : il s'adresse à un auditoire qui utilise un agent de code.
+
+Lancer le premier scénario d'un module active les briques des modules précédents et, dès que la
+mémoire globale est active (à partir du module 3), la restaure à sa démonstration : on peut reprendre la formation à n'importe quel module, dans
+un état reproductible. Trois exceptions, que la consigne rappelle : le raisonnement reste éteint
+après le module 1 (sa réserve de sortie prend de la place et allonge chaque tour), le sous-agent
+après le module 6, et le RAG après le module 3 (ses extraits sur Exemplia sont hors sujet dans les démonstrations
+suivantes, trompent un petit modèle et font relire tout le contexte à chaque tour). Rallumez-les à la main
 pour les montrer.
 
 Pour un petit modèle local, les prompts suggérés nomment l'outil ou le skill attendu (par
@@ -232,8 +236,9 @@ uv run harness-lab
 
 ## Cache de prompt
 
-Le module 8 du programme (« Cache ») fait vivre le cache, du modèle local au bilan
-d'agent-cost-kit, en cinq scénarios de 45 minutes en tout :
+Le module 8 du programme (« Cache ») fait vivre le cache, du modèle local au cache de
+Claude, en quatre scénarios de 45 minutes en tout ; « Lire un bilan d'agent-cost-kit » est en
+annexe (hors du tronc commun) :
 
 | Scénario | Geste | Ce qu'on voit |
 |---|---|---|
@@ -241,7 +246,10 @@ d'agent-cost-kit, en cinq scénarios de 45 minutes en tout :
 | Casser le préfixe | Éteindre la brique Prompt système entre deux prompts | Tout est réécrit ; la cause « message système modifié » et l'étape « Cache non réutilisé » dans Orchestration |
 | Faire expirer le cache | Cliquer « ⋯ › Vider le cache » en haut du volet « Vue humain » | L'appel suivant réécrit tout, cause « cache vidé » ; la conversation reste intacte |
 | Le cache de Claude (facultatif) | Avec une clé : « Fenêtre de contexte », « Cache de prompt de Claude », 5 minutes puis 1 heure, avec un texte long collé | Écriture au premier appel, lecture ensuite ; ×1,25 ou ×2 sur l'écriture. Sans clé, le formateur décrit le geste ; aucun appel payant n'est lancé par le scénario |
-| Lire un bilan d'agent-cost-kit | Ouvrir « Dépense » | Les colonnes « Cette conversation » et « Depuis le lancement » : lecture, écriture, non caché, mêmes mots que le bilan d'agent-cost-kit |
+
+En annexe, « Lire un bilan d'agent-cost-kit » : ouvrir « Dépense », lire les colonnes « Cette
+conversation » et « Depuis le lancement » (lecture, écriture, non caché), qui portent les mêmes
+mots que le bilan d'agent-cost-kit.
 
 Aucun geste n'est scripté : la consigne de chaque scénario le décrit. La fiche
 [Le cache de prompt](cache-de-prompt.md) explique les trois cases (lecture, écriture, non

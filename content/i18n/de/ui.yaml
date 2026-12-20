@@ -426,6 +426,7 @@ main:
     choose: "Szenario wählen"
     module: "Modul {n} · {title} · {minutes} Min."
     transverse: "Übergreifend und fachlich"
+    annex: "Anhang"
     info_label: "Anleitung zum Szenario „{scenario}“"
     fill: "Feld ausfüllen: {prompt}"
     unavailable:

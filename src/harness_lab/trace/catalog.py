@@ -1021,6 +1021,7 @@ class ProgramModule(BaseModel):
 class Program(BaseModel):
     modules: list[ProgramModule]
     transverse: list[ScenarioEntry]
+    annex: list[ScenarioEntry] = []
 
 
 class UnavailableBrick(BaseModel):

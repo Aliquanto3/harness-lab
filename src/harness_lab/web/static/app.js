@@ -3544,7 +3544,7 @@ function renderComposer() {
 function findScenario(id) {
   const program = store.scenarios?.program;
   if (!program || !id) return null;
-  return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse].find((s) => s.id === id) ?? null;
+  return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse, ...(program.annex ?? [])].find((s) => s.id === id) ?? null;
 }
 
 let renderedProgram = null;
@@ -3682,7 +3682,7 @@ function renderScenarioTodo(scenario) {
 function scenarioOrder() {
   const program = store.scenarios?.program;
   if (!program) return [];
-  return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse].map((s) => s.id);
+  return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse, ...(program.annex ?? [])].map((s) => s.id);
 }
 
 function renderScenarioNav(idle, busyReason) {
@@ -3738,6 +3738,8 @@ function renderScenarioControls(state) {
     );
     // Story 21: the business scenarios (FR-40) follow the hosting one, in `transverse`.
     if (program?.transverse.length) group(t("main.scenario.transverse"), program.transverse);
+    // Lot E (E2): the annex, outside the common path, closes the list.
+    if (program?.annex?.length) group(t("main.scenario.annex"), program.annex);
     picker.replaceChildren(empty, ...groups);
   }
   const active = store.scenarios?.active ?? "";

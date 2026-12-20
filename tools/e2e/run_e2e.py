@@ -1506,6 +1506,35 @@ def s_native_tools(r: Run) -> None:
     _diagram_module(r)
 
 
+def s_agent_loop(r: Run) -> None:
+    """Lot E (E2): « La boucle de l'agent », its suggested prompt played as written. The fake
+    model chains get_datetime then calculator, one model call per pass of the loop, and the
+    turn ends on an answer without a tool; Orchestration shows both tool steps."""
+    r.launch("agent_loop")
+    scenario = _scenarios_yaml()["scenarios"]["agent_loop"]
+    seq = r.ev.mark()
+    ended = r.send(" ".join(scenario["prompts"][0].split()))
+    tools = [e["payload"]["tool"] for e in r.ev.since(seq, "tool_started")]
+    results = [e["payload"]["status"] for e in r.ev.since(seq, "tool_ended")]
+    calls = r.ev.since(seq, "model_call_ended")
+    r.check(
+        tools == ["get_datetime", "calculator"] and results == ["ok", "ok"],
+        "deux outils enchaînés : get_datetime puis calculator",
+        f"{tools} {results}",
+    )
+    r.check(
+        len(calls) == 3 and ended["payload"]["status"] == "completed",
+        "trois appels au modèle, un par passage dans la boucle",
+        str(len(calls)),
+    )
+    r.check("7006652" in r.last_answer().replace(" ", "").replace(" ", ""), "réponse finale")
+    orch = r.page.locator("#orch-scroll").inner_text()
+    r.check(
+        orch.count("Demande un outil") >= 2, "Orchestration : deux demandes d'outil", orch[:300]
+    )
+    r.shot("05b-boucle-agent")
+
+
 # ---------- lot 2 (2026-10-04): the shared diagram's module, on a test host ----------
 
 # A host fixed over the page: two blocks (one explained, one not), a wire layer, a stepper; a
@@ -6010,7 +6039,10 @@ def s_programme(r: Run) -> None:
     expected = [
         [f"Module {i} · {m['title_text']} · {m['duration_min']} min", m["scenarios"]]
         for i, m in enumerate(content["program"], start=1)
-    ] + [["Transverses et métier", content["transverse"]]]
+    ] + [
+        ["Transverses et métier", content["transverse"]],
+        ["Annexe", content["annex"]],  # lot E (E2): outside the common path
+    ]
     read = (
         "() => [...document.querySelectorAll('#scenario-picker optgroup')].map(g =>"
         " [g.label, [...g.querySelectorAll('option')].map(o => o.value)])"
@@ -6019,7 +6051,7 @@ def s_programme(r: Run) -> None:
     ok, took = r.poll(lambda: r.page.evaluate(read) == expected, 10)
     r.check(
         ok,
-        "sélecteur : modules dans l'ordre de FR-38, puis « Transverses et métier »",
+        "sélecteur : modules dans l'ordre de FR-38, puis « Transverses et métier » et « Annexe »",
         str(r.page.evaluate(read))[:400],
     )
     first = content["program"][4]["scenarios"][0]
@@ -20064,7 +20096,8 @@ def _compaction_cache(r: Run) -> None:
 
 
 def s_cache_module(r: Run) -> None:
-    """V1.3 story 6 (CAP-6): the « Cache » module, 45 minutes, five scenarios; the gestures are
+    """V1.3 story 6 (CAP-6): the « Cache » module, 45 minutes, four scenarios
+    (the bilan is in the annex); the gestures are
     in the instructions, nothing is scripted. On the fake local engine: two prompts of
     « Lire le cache » give a read part; « Casser le préfixe » (the system prompt switched off)
     gives the cause « message système modifié »; « Vider le cache » gives « cache vidé »."""
@@ -20075,9 +20108,9 @@ def s_cache_module(r: Run) -> None:
     r.check(
         module["title_text"] == "Cache"
         and module["duration_min"] == 45
-        and module["scenarios"]
-        == ["cache_read", "cache_prefix", "cache_expiry", "cache_claude", "cache_bilan"],
-        "module « Cache » : 45 min, cinq scénarios",
+        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_expiry", "cache_claude"]
+        and content["annex"] == ["cache_bilan"],
+        "module « Cache » : 45 min, quatre scénarios ; « Lire un bilan » en annexe",
         str(module),
     )
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake
@@ -23130,6 +23163,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("short_memory", s_short_memory),
     ("system_prompt", s_system_prompt),
     ("native_tools", s_native_tools),
+    ("agent_loop", s_agent_loop),  # E2: two tools chained by the loop
     ("malformed", s_malformed),
     ("provider_errors", s_provider_errors),
     ("markdown", s_markdown),  # recette du 02/10

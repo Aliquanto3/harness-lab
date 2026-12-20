@@ -440,6 +440,7 @@ main:
     choose: "Choisir un scénario"
     module: "Module {n} · {title} · {minutes} min"
     transverse: "Transverses et métier"
+    annex: "Annexe"
     info_label: "Consignes du scénario « {scenario} »"
     fill: "Remplir le champ : {prompt}"
     unavailable:

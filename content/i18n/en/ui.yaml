@@ -426,6 +426,7 @@ main:
     choose: "Choose a scenario"
     module: "Module {n} · {title} · {minutes} min"
     transverse: "Cross-cutting and business"
+    annex: "Annex"
     info_label: "Instructions for the scenario “{scenario}”"
     fill: "Fill in the field: {prompt}"
     unavailable:

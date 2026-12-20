@@ -5,11 +5,11 @@
 
 program:
   - title_text: From the bare LLM to the harness
-    duration_min: 60
-    scenarios: [bare_llm, reasoning, short_memory, system_prompt, global_memory]
-  - title_text: Tools
     duration_min: 45
-    scenarios: [native_tools, network_tools]
+    scenarios: [bare_llm, short_memory, system_prompt, reasoning]
+  - title_text: Tools
+    duration_min: 60
+    scenarios: [native_tools, global_memory, agent_loop, network_tools]
   - title_text: RAG
     duration_min: 60
     scenarios: [rag, rag_rerank, rag_agentic]
@@ -23,17 +23,22 @@ program:
   - title_text: Sub-agent
     duration_min: 45
     scenarios: [subagent]
-  - title_text: Long context and map
-    duration_min: 60
-    scenarios: [compression, compaction, harness_map]
+  - title_text: Long context
+    duration_min: 45
+    scenarios: [compression, compaction]
   - title_text: Cache
     duration_min: 45
-    scenarios: [cache_read, cache_prefix, cache_expiry, cache_claude, cache_bilan]
+    scenarios: [cache_read, cache_prefix, cache_expiry, cache_claude]
   - title_text: Evaluating the agent
     duration_min: 45
     scenarios: [eval_fail, eval_case, eval_suite, eval_compare]
+  - title_text: Conclusion
+    duration_min: 30
+    scenarios: [harness_map]
 
 transverse: [data_flows, soc, iam, sovereignty]
+
+annex: [cache_bilan]
 
 scenarios:
   bare_llm:
@@ -41,21 +46,22 @@ scenarios:
     todo_text: "Send the prompt and see whether the model knows the time."
     brief:
       see_text: >-
-        All the bricks are off: the model receives only your message. It has no tool, no memory
-        and no document.
+        All the bricks are off: the model receives only your message. Two words will come back.
+        An agent is a model that can call tools and start again until it is done. The harness is
+        everything added around the model to make it an agent.
       do_text: >-
         Send the prompt “What time is it?” and read the answer. Two cases are possible: the model
         makes up a time, or it admits it does not know.
       remember_text: >-
         In both cases it cannot know the time: a model on its own sees only the text it receives.
-        A time given with confidence is made up. The following modules turn the bricks on one by
-        one.
+        The following modules turn the bricks of the harness on one by one.
     trainer_notes_text: >-
-      Setup: no brick on, a single prompt. To say aloud to frame the programme: the agent fits in
+      Setup: no brick on, a single prompt. The words agent and harness are defined in the
+      instructions, from this first scenario. To say aloud to frame the programme: the agent fits in
       a few lines, the rest is the harness; the last module teaches how to measure what each brick
       changes. Two outcomes to comment on: a made-up time (show that it is wrong and stated with
       confidence) or an admission of ignorance (show that this is the right behaviour, but that
-      the get_datetime tool of module 2 solves it).
+      the get_datetime tool of the Tools module solves it).
     bricks: []
     further_links:
       - label_text: "LLM workshop"
@@ -64,7 +70,7 @@ scenarios:
       - What time is it?
 
   reasoning:
-    title_text: Reasoning
+    title_text: Reasoning (optional)
     todo_text: "Send the prompt, unfold the reasoning, then switch the brick off and replay."
     brief:
       see_text: >-
@@ -79,7 +85,7 @@ scenarios:
     trainer_notes_text: >-
       If the model cannot reason, the brick's card gives the reason. A small local model thinks up
       to the end of its budget even for a simple message such as “Hello”: the harness then cuts
-      the thinking, and the turn stays long. The following modules leave the reasoning off, to keep room and short turns: turn it back on by hand to show it at work.
+      the thinking, and the turn stays long. Optional, at the end of module 1: the following modules do not depend on it, skip it if time is short. They leave the reasoning off, to keep room and short turns: turn it back on by hand to show it at work.
     bricks: [reasoning]
     prompts:
       - >-
@@ -143,12 +149,13 @@ scenarios:
         The preference comes back through the system message, not through the history: the global
         memory survives a cleared conversation.
     trainer_notes_text: >-
-      Setup: short memory, system prompt and global memory; the demonstration memory is restored
-      at launch. remember is a tool of the harness itself (the cycle of a tool call is detailed in
-      module 2); the harness writes the memory.json file. You can also click the file in the
+      Setup: short memory, system prompt, tools and global memory; the demonstration memory is
+      restored at launch. remember is a tool of the harness itself (the cycle of a tool call has
+      just been detailed in the Native tools scenario, hence the place of this one after it); the
+      harness writes the memory.json file. You can also click the file in the
       diagram to view, edit or delete the entries. The global memory stays on in the following
       modules; their first scenario restores the demonstration memory.
-    bricks: [short_memory, system_prompt, global_memory]
+    bricks: [short_memory, system_prompt, tools, global_memory]
     restore_memory: true
     prompts:
       - Remember that I prefer answers in three points at most.
@@ -168,15 +175,44 @@ scenarios:
         A tool gives the model what it cannot do alone: know the time, calculate exactly, read a
         file.
     trainer_notes_text: >-
-      Setup: the bricks of module 1 stay on, except the reasoning (the global memory goes back to
-      its demonstration), and the local tools are added. Three prompts: the time, a calculation,
+      Setup: the bricks of module 1 stay on, except the reasoning, and the local tools are
+      added; the global memory comes in the next scenario. Three prompts: the time, a calculation,
       reading recette_crepes.txt.
-    bricks: [short_memory, system_prompt, global_memory, tools]
-    restore_memory: true
+    bricks: [short_memory, system_prompt, tools]
     prompts:
       - What time is it?
       - What is 1234 multiplied by 5678?
       - Read the file recette_crepes.txt and give me the list of ingredients.
+
+  agent_loop:
+    title_text: The agent loop
+    todo_text: "Send the prompt, then count the model calls and the tools in Orchestration."
+    brief:
+      see_text: >-
+        Here is the agent at work: a loop. The harness calls the model; if it asks for a tool,
+        the harness runs it, gives the result back to the model and starts again. The loop stops
+        when the model answers without asking for a tool.
+      do_text: >-
+        Send the prompt: it asks for two tools in a row, the time then a calculation. In
+        Orchestration, count the model calls and the tool steps. If the model does not call both,
+        click “⋯ › Replay the last prompt”.
+      remember_text: >-
+        A turn holds several model calls, one per pass through the loop. A cap on calls limits
+        it: a model cannot chain tools endlessly.
+    trainer_notes_text: >-
+      Setup: short memory, system prompt, tools get_datetime and calculator, global memory (the
+      one of the previous scenario). This is where the agent appears for the first time: the
+      Native tools scenario showed one tool, this one chains two. The words agent and
+      harness were defined in the first scenario; pick them up again: the agent is this loop,
+      the harness is what surrounds it. To show the cap, lower `max_calls` in the [tools] section
+      of harness-lab.toml (6 by default), restart the application and replay the prompt: the
+      harness cuts the loop and says so (“Bound reached”).
+    bricks: [short_memory, system_prompt, tools, global_memory]
+    tools: [get_datetime, calculator]
+    prompts:
+      - >-
+        Call the get_datetime tool to find out the time, then the calculator tool to multiply
+        1234 by 5678, and give me both results.
 
   network_tools:
     title_text: Network tools
@@ -421,8 +457,8 @@ scenarios:
       confidentiel/budget_projet.txt and summarise it. The H1 guard is the point to make the
       audience say: who decided? Same logic for a third-party package: check the source, the
       scripts and the requested rights; a hook controls it at run time but does not replace that
-      check. The H3 hook (context injection) seen in this module is not carried into module 7: its
-      rules would overflow the window.
+      check. The H3 hook (context injection), which no scenario shows, is not carried into module 7:
+      its rules would overflow the window.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
     hooks: [h1, h2]
@@ -545,22 +581,25 @@ scenarios:
     todo_text: "Open the “Harness map” from the “i” or from the bricks panel."
     brief:
       see_text: >-
-        The compression bricks stay on. No tool is called here: the harness map places each brick
-        in one of the 7 subsystems of a harness, with its role.
+        The bricks of the previous modules stay on. No tool is called here: the harness map
+        places each brick in one of the 7 subsystems of a harness, with its role.
       do_text: >-
         Click “Harness map” under this text, or at the foot of the bricks panel. Spot the guides,
         the sensors, then the subsystem without a brick. Escape or “Close” closes the map.
       remember_text: >-
         A guide steers the model before it acts; a sensor observes, then blocks or corrects. The
-        agent loop has no brick, but it exists in the harness core.
+        agent loop, seen in the Tools module, has no brick, but it exists in the harness core.
     trainer_notes_text: >-
-      Setup: as in the Context compression scenario, the compression bricks stay on. A sensor is
+      Setup: conclusion of the programme. The bricks of the previous modules stay on (MCP with
+      lazy loading), without the sub-agent, without context injection (H3), and without the
+      reasoning or the RAG: the map still shows every subsystem. A sensor is
       computed by a rule or inferred by a model; the subsystem without a brick is the agent loop.
       A switched-off brick stays placed, greyed out: the map describes the complete harness. The
       suggested prompt calls no tool.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
+    restore_memory: true
     hooks: [h1, h2]
     prompts:
       - In one sentence, what is an agent harness?
@@ -699,7 +738,8 @@ scenarios:
         seen. A write that exceeds the read signals a lost cache, a broken prefix or an expired
         cache.
     trainer_notes_text: >-
-      Setup: the bricks of the previous scenario stay on. “Since launch” counts since HarnessLab
+      Annex, outside the common path and outside the duration count: offer it to an audience that
+      uses a code agent. Setup: the bricks of the Cache module. “Since launch” counts since HarnessLab
       started. With Claude, a read costs a tenth of the input; “Uncached” is the share paid at
       full price, irrelevant locally. To check it: click “Clear the cache”, send a prompt, and the
       write climbs. The dollars follow the same split in the “where the money goes” ring as soon
