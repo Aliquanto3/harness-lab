@@ -772,3 +772,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 14:12 · R5 · review · passe 1 : medium corrigé (cause lue aussi sur le rendu précédent : prompt système éteint sans outils → système) ; 2 tests ; E2E 123/123 ; PR #256 · fe3c09c0
 - 2026-12-20 14:12 · R5 · review · passe 2 lancée (Sonnet) · fe3c09c0
 - 2026-12-20 14:13 · R5 · review · passe 2 : aucun constat · fe3c09c0
+- 2026-12-20 14:13 · run · mesure · charge du poste 08:09-14:11 (180 relevés) : RAM libre médiane 7,0 Go, min 3,3 ; CPU médian 36 %, p90 93 %, max 100 % ; jusqu'à 4 E2E simultanés malgré la consigne « un seul » (attente des agents insuffisante), E2E actifs 43 % du temps · -
