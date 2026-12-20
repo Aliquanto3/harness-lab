@@ -16,6 +16,7 @@ import json
 import math
 import os
 import statistics
+import subprocess
 import sys
 import tempfile
 import threading
@@ -83,6 +84,7 @@ def _rss_mb() -> float:
 
 def run_level(n: int, duration_s: float, interval_s: float, latency_s: float) -> dict[str, Any]:
     """One level: N sessions, turns every `interval_s` for `duration_s`."""
+    import harness_lab.web.app  # noqa: F401 - the server's imports count in the base RSS
     from harness_lab import config
     from harness_lab.session.app_session import AppSession
 
@@ -129,9 +131,10 @@ def run_level(n: int, duration_s: float, interval_s: float, latency_s: float) ->
                 peak_rss = max(peak_rss, _rss_mb())
                 peak_threads = max(peak_threads, threading.active_count())
             pending.append(pool.submit(turn, session, k))
-        remaining = t0 + duration_s - time.monotonic()
-        if remaining > 0:
-            time.sleep(remaining)
+        while (remaining := t0 + duration_s - time.monotonic()) > 0:  # last turns: sampled
+            time.sleep(min(remaining, 1.0))
+            peak_rss = max(peak_rss, _rss_mb())
+            peak_threads = max(peak_threads, threading.active_count())
         for fut in pending:
             try:
                 fut.result()
@@ -159,7 +162,8 @@ def run_level(n: int, duration_s: float, interval_s: float, latency_s: float) ->
         "threads_base": base_threads,
         "threads_loaded": loaded_threads,
         "threads_peak": peak_threads,
-        "threads_per_session": round((peak_threads - base_threads) / n, 2),
+        # The sessions' own threads, before the bench's pool (up to 64 workers) starts.
+        "threads_per_session": round((loaded_threads - base_threads) / n, 2),
         "turn_latency_s": {
             "mean": round(statistics.fmean(latencies), 3) if latencies else None,
             "p50": _r(percentile(latencies, 50)),
@@ -188,10 +192,22 @@ def summary(report: dict[str, Any]) -> str:
 
 def run(sizes: list[int], duration_s: float, interval_s: float, latency_s: float) -> dict[str, Any]:
     # A throwaway data dir and a dummy key for the fake provider: no real file, no real key.
-    with tempfile.TemporaryDirectory(prefix="hl-bench-") as data:
-        os.environ["HARNESS_LAB_DATA_DIR"] = data
-        os.environ[KEY_VARIABLE] = "bench-fake-key"
-        levels = [run_level(n, duration_s, interval_s, latency_s) for n in sizes]
+    saved = {name: os.environ.get(name) for name in ("HARNESS_LAB_DATA_DIR", KEY_VARIABLE)}
+    try:
+        with tempfile.TemporaryDirectory(prefix="hl-bench-") as data:
+            os.environ["HARNESS_LAB_DATA_DIR"] = data
+            os.environ[KEY_VARIABLE] = "bench-fake-key"
+            levels = [run_level(n, duration_s, interval_s, latency_s) for n in sizes]
+    finally:  # the caller's environment comes back as it was (tests share one process)
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+    return _report(levels)
+
+
+def _report(levels: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "python": sys.version.split()[0],
         "platform": sys.platform,
@@ -199,6 +215,24 @@ def run(sizes: list[int], duration_s: float, interval_s: float, latency_s: float
         "ram_total_gb": round(psutil.virtual_memory().total / 2**30, 1),
         "levels": levels,
     }
+
+
+def run_isolated(
+    sizes: list[int], duration_s: float, interval_s: float, latency_s: float
+) -> dict[str, Any]:
+    """One fresh process per level: no memory left over by the previous level."""
+    levels = []
+    for n in sizes:
+        command = [
+            sys.executable, str(Path(__file__).resolve()), "--in-process", "--json-only",
+            "--sessions", str(n), "--duration-min", str(duration_s / 60),
+            "--interval-s", str(interval_s), "--fake-latency-s", str(latency_s),
+        ]  # fmt: skip
+        done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+        if done.returncode != 0:
+            raise RuntimeError(f"level {n} failed: {done.stderr.strip()[-500:]}")
+        levels.extend(json.loads(done.stdout.strip().splitlines()[-1])["levels"])
+    return _report(levels)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -209,13 +243,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fake-latency-s", type=float, default=2.0)
     parser.add_argument("--quick", action="store_true", help="N=2, 20 s, a turn every 8 s")
     parser.add_argument("--out", type=Path, help="JSON file (default: stdout summary only)")
+    parser.add_argument(
+        "--in-process", action="store_true", help="all levels in this process (no subprocess)"
+    )
+    parser.add_argument("--json-only", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.quick:
         sizes, duration_s, interval_s = [2], 20.0, 8.0
     else:
         sizes, duration_s, interval_s = args.sessions, args.duration_min * 60, args.interval_s
-    report = run(sizes, duration_s, interval_s, args.fake_latency_s)
-    print(summary(report))
+    runner = run if args.in_process or len(sizes) == 1 else run_isolated
+    report = runner(sizes, duration_s, interval_s, args.fake_latency_s)
+    if not args.json_only:
+        print(summary(report))
     if args.out:
         args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))

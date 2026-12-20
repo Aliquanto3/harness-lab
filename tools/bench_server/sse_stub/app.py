@@ -3,7 +3,11 @@
 `GET /events` is an SSE stream with a numbered event every `BEAT_S` seconds (15 by default).
 The number is a function of the time since the process started, so a client that comes back
 with `Last-Event-ID: k` receives the events k+1..now at once, then goes on. `GET /healthz`
-answers 200. Starlette only: no state, no file, no other dependency than uvicorn.
+answers 200. Each process draws an instance id at start (header `X-Instance`, field
+`instance`): a client that sees it change knows the numbers restarted (new or restarted
+instance), not lost. `GET /events?silent=1` sends the `: connected` comment then nothing: it
+measures the cut of an idle connection, which the beats would hide. Starlette only: no state,
+no file, no other dependency than uvicorn.
 """
 
 from __future__ import annotations
@@ -11,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import secrets
 import time
 from collections.abc import AsyncIterator
 
@@ -21,7 +26,8 @@ from starlette.routing import Route
 
 BEAT_S = float(os.environ.get("BEAT_S", "15"))
 STARTED = time.monotonic()
-HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}
+INSTANCE = secrets.token_hex(4)
+HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 
 
 def current_event() -> int:
@@ -41,7 +47,8 @@ def parse_last_event_id(value: str | None) -> int:
 
 
 def frame(number: int) -> str:
-    data = json.dumps({"n": number, "uptime_s": round(time.monotonic() - STARTED, 1)})
+    uptime = round(time.monotonic() - STARTED, 1)
+    data = json.dumps({"n": number, "instance": INSTANCE, "uptime_s": uptime})
     return f"id: {number}\nevent: beat\ndata: {data}\n\n"
 
 
@@ -57,13 +64,23 @@ async def stream(last: int) -> AsyncIterator[str]:
         await asyncio.sleep(max(0.05, wake))
 
 
+async def silent() -> AsyncIterator[str]:
+    yield ": connected\n\n"
+    while True:  # no byte until the platform or the client cuts the connection
+        await asyncio.sleep(3600)
+
+
 async def events(request: Request) -> Response:
-    last = parse_last_event_id(request.headers.get("last-event-id"))
-    return StreamingResponse(stream(last), media_type="text/event-stream", headers=HEADERS)
+    if request.query_params.get("silent") == "1":
+        body = silent()
+    else:
+        body = stream(parse_last_event_id(request.headers.get("last-event-id")))
+    headers = {**HEADERS, "X-Instance": INSTANCE}  # INSTANCE read here: tests may patch it
+    return StreamingResponse(body, media_type="text/event-stream", headers=headers)
 
 
 async def healthz(request: Request) -> Response:
-    return JSONResponse({"status": "ok", "event": current_event()})
+    return JSONResponse({"status": "ok", "event": current_event(), "instance": INSTANCE})
 
 
 app = Starlette(routes=[Route("/events", events), Route("/healthz", healthz)])
