@@ -863,3 +863,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 20:18 · H4 · second-avis · 4 low (lien « Ouvrir les notes » visible hors mode, init appelée deux fois, test de non-fuite côté serveur, test i18n sous charge) ; aucune fuite des notes trouvée · 980add36
 - 2026-12-20 20:18 · H4 · review · lancé (Opus) · 980add36
 - 2026-12-20 20:20 · E5 · fusion · PR #262 MERGED 8f1a0af2
+- 2026-12-20 20:20 · E4 · dev · lancé (Sonnet) · 8f1a0af2
