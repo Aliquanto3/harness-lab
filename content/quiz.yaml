@@ -1,0 +1,240 @@
+# Lot H (H3, I-04 et I-05) : le quiz de fin de module et les questions « Que va-t-il se passer ? ».
+# Sans modèle : la page corrige elle-même et ne garde rien hors de la séance.
+# `modules` : par module (m1 à m11, sa place dans le programme), deux ou trois questions ;
+# `answer` : le numéro (à partir de 1) de la seule bonne option ; `explanation_text` : une phrase.
+# `predictions` : posée avant l'envoi d'un prompt suggéré, repéré par `scenario` et `prompt`
+# (numéro à partir de 0 dans les prompts du scénario) ; `brick_off` (facultatif) : seulement
+# tant que cette brique est éteinte ; `happened_text` : ce que la démo rappelle après la réponse.
+# Les trois langues gardent les mêmes clés, les mêmes `answer` et les mêmes cibles.
+
+modules:
+  m1:
+    - question_text: "Un modèle seul, sans aucune brique, peut-il connaître l'heure ?"
+      options_text:
+        - "Oui, il la lit sur l'horloge du poste."
+        - "Non, il ne voit que le texte qu'on lui envoie."
+        - "Oui, s'il a été entraîné récemment."
+      answer: 2
+      explanation_text: "Un modèle seul ne voit que le texte reçu : l'heure doit lui être donnée, par exemple par un outil."
+    - question_text: "Mémoire courte éteinte, pourquoi le modèle oublie-t-il votre prénom ?"
+      options_text:
+        - "Le harnais ne lui renvoie plus l'échange précédent."
+        - "Le modèle a un défaut."
+        - "Un prénom est trop court pour être retenu."
+      answer: 1
+      explanation_text: "Le modèle ne garde rien d'un tour à l'autre : c'est le harnais qui lui rend l'historique."
+    - question_text: "Le prompt système change le ton de la réponse. Qu'est-ce qui a changé ?"
+      options_text:
+        - "Votre question."
+        - "Le modèle lui-même."
+        - "La consigne placée en tête du message."
+      answer: 3
+      explanation_text: "Le harnais place la consigne avant votre question : le modèle et votre message restent les mêmes."
+  m2:
+    - question_text: "Quand le modèle « appelle » un outil, qui exécute l'outil ?"
+      options_text:
+        - "Le modèle."
+        - "Le harnais."
+        - "Vous, à la main."
+      answer: 2
+      explanation_text: "Le modèle demande l'outil, le harnais le lance et remet le résultat dans le message."
+    - question_text: "Pourquoi un tour d'agent compte-t-il souvent plusieurs appels au modèle ?"
+      options_text:
+        - "Le modèle se répète."
+        - "Chaque passage dans la boucle, outil puis résultat, est un appel."
+        - "Vous avez envoyé plusieurs messages."
+      answer: 2
+      explanation_text: "Il y a un appel par passage dans la boucle, et un plafond d'appels la borne."
+    - question_text: "Que montrent les données sortantes d'un outil réseau ?"
+      options_text:
+        - "Le texte exact qui a quitté le poste."
+        - "La réponse du modèle."
+        - "Le journal interne du harnais."
+      answer: 1
+      explanation_text: "Tout outil réseau envoie quelque chose à l'extérieur : à vous de savoir quoi."
+  m3:
+    - question_text: "Que met le RAG dans le message envoyé au modèle ?"
+      options_text:
+        - "Tous les documents du dossier."
+        - "Des extraits de documents, trouvés pour votre question."
+        - "Une copie d'un autre modèle."
+      answer: 2
+      explanation_text: "Le harnais cherche les passages utiles et les joint à la question : la réponse s'appuie sur eux."
+    - question_text: "Qu'ajoute la recherche agentique par rapport au RAG injecté ?"
+      options_text:
+        - "Rien : c'est le même contexte."
+        - "Des tours d'appel d'outil et un fichier lu en entier."
+        - "Un second modèle qui relit la réponse."
+      answer: 2
+      explanation_text: "Le modèle cherche lui-même avec un outil : cela ajoute des tours, et le contexte n'est pas le même."
+  m4:
+    - question_text: "Pourquoi la documentation complète d'un serveur MCP coûte-t-elle cher ?"
+      options_text:
+        - "Elle occupe de la place dans le contexte avant la première question."
+        - "Elle ralentit la connexion au réseau."
+        - "Elle efface la mémoire courte."
+      answer: 1
+      explanation_text: "Chaque description d'outil est du texte lu par le modèle à chaque tour."
+    - question_text: "Que change le chargement à la demande (lazy loading) ?"
+      options_text:
+        - "Le modèle devient plus gros."
+        - "Les outils sont supprimés."
+        - "La documentation d'un outil n'entre dans le contexte qu'au moment de s'en servir."
+      answer: 3
+      explanation_text: "On gagne de la place, mais le modèle doit enchaîner deux appels : un petit modèle y arrive mal."
+  m5:
+    - question_text: "Quand un skill occupe-t-il de la place dans le contexte ?"
+      options_text:
+        - "Toujours, dès le lancement."
+        - "Seulement quand le modèle le charge."
+        - "Jamais : il reste sur le disque."
+      answer: 2
+      explanation_text: "Un skill se charge à la demande : il n'occupe de la place que lorsqu'il sert."
+    - question_text: "Qu'est-ce qui bloque la lecture du fichier confidentiel dans le scénario Hooks ?"
+      options_text:
+        - "Le modèle, qui refuse."
+        - "Un hook : du code qui s'applique à chaque fois."
+        - "Le prompt système seul."
+      answer: 2
+      explanation_text: "C'est du code, et non le modèle, qui bloque : la règle s'applique à chaque fois."
+  m6:
+    - question_text: "Que lit un garde-fou de messages ?"
+      options_text:
+        - "Ce que vous écrivez et ce que le modèle répond."
+        - "Ce que les outils lisent dans les fichiers."
+        - "Tout ce qui passe sur le réseau."
+      answer: 1
+      explanation_text: "Il ne lit pas ce que les outils ramènent : l'attaque par un document passe à côté de lui."
+    - question_text: "Quels sont les trois côtés du trio létal ?"
+      options_text:
+        - "Un modèle, un outil, un hook."
+        - "Des données privées, un contenu non maîtrisé, un envoi vers l'extérieur."
+        - "Un mot de passe, un pare-feu, un journal."
+      answer: 2
+      explanation_text: "Réunis, ces trois côtés laissent un document piégé faire sortir des données."
+    - question_text: "Quel est le moyen le plus sûr de défaire le trio ?"
+      options_text:
+        - "Demander poliment au modèle d'être prudent."
+        - "Ajouter un deuxième modèle."
+        - "Retirer l'un des trois côtés."
+      answer: 3
+      explanation_text: "Sans l'un des trois, l'attaque n'a plus de chemin complet."
+  m7:
+    - question_text: "Pourquoi déléguer la lecture d'un gros fichier à un sous-agent ?"
+      options_text:
+        - "Le contexte principal ne reçoit que son résumé."
+        - "Le fichier devient plus petit."
+        - "Le sous-agent est un modèle plus fort."
+      answer: 1
+      explanation_text: "La lecture entière reste dans le contexte du sous-agent, pas dans celui de l'agent principal."
+    - question_text: "Que perd l'agent principal quand le sous-agent résume ?"
+      options_text:
+        - "Sa mémoire globale."
+        - "Ce que le sous-agent a laissé de côté."
+        - "Rien du tout."
+      answer: 2
+      explanation_text: "Le sous-agent économise le contexte, mais ce qu'il a omis est perdu pour l'agent principal."
+  m8:
+    - question_text: "Que fait la fenêtre glissante des anciens échanges ?"
+      options_text:
+        - "Elle les résume avec un appel au modèle."
+        - "Elle les retire sans appel : le modèle ne sait plus rien d'eux."
+        - "Elle les range dans le cache."
+      answer: 2
+      explanation_text: "Compacter résume avec un appel au modèle ; la fenêtre glissante retire seulement."
+    - question_text: "Que devient ce que la compression a coupé ?"
+      options_text:
+        - "Le modèle peut toujours le retrouver."
+        - "C'est perdu pour le modèle."
+        - "Le cache le garde pour le tour suivant."
+      answer: 2
+      explanation_text: "La compression ne retire que la redondance, mais ce qu'elle a coupé n'est plus lu par le modèle."
+  m9:
+    - question_text: "Que lit-on dans le cache au deuxième tour ?"
+      options_text:
+        - "Le début du contexte, identique à celui du premier tour."
+        - "Seulement la dernière réponse."
+        - "Le nouveau message."
+      answer: 1
+      explanation_text: "Le début identique est lu dans le cache, et seul le nouveau message est écrit."
+    - question_text: "Pourquoi changer un mot au début du prompt système coûte-t-il cher ?"
+      options_text:
+        - "Le modèle doit tout réapprendre."
+        - "Le mot est facturé deux fois."
+        - "Ce qui suit n'est plus identique : le cache de la conversation est perdu."
+      answer: 3
+      explanation_text: "Le stable d'abord, le variable en dernier."
+  m10:
+    - question_text: "Quelle différence entre une démo et un banc d'essai ?"
+      options_text:
+        - "La démo montre que cela marche une fois ; le banc d'essai vérifie que cela marche à chaque fois."
+        - "Aucune : ce sont deux mots pour la même chose."
+        - "Le banc d'essai est plus rapide à lancer."
+      answer: 1
+      explanation_text: "Le banc d'essai attrape la régression : un tour réussi ne prouve rien pour le suivant."
+    - question_text: "Pourquoi rejouer la suite deux fois sans rien changer ?"
+      options_text:
+        - "Pour faire monter le score."
+        - "Pour mesurer le bruit : ce qui bouge vient du modèle."
+        - "Pour vérifier que l'ordinateur marche."
+      answer: 2
+      explanation_text: "Sans cette mesure du bruit, vous ne sauriez pas lire une comparaison après un changement."
+  m11:
+    - question_text: "Quelle différence entre un guide et un capteur ?"
+      options_text:
+        - "Le guide oriente le modèle avant qu'il agisse ; le capteur observe, puis bloque ou corrige."
+        - "Le guide observe, le capteur oriente."
+        - "Aucune : ce sont les mêmes briques."
+      answer: 1
+      explanation_text: "Un guide agit avant, un capteur après : le harnais a besoin des deux."
+    - question_text: "Qu'est-ce que le harnais d'un agent ?"
+      options_text:
+        - "Un modèle plus gros."
+        - "Tout ce qu'on ajoute autour du modèle pour en faire un agent."
+        - "Le navigateur qui affiche la réponse."
+      answer: 2
+      explanation_text: "Le modèle seul répond ; avec son harnais, il peut agir, se souvenir et être contrôlé."
+
+predictions:
+  - scenario: short_memory
+    prompt: 1
+    brick_off: short_memory
+    question_text: "La mémoire courte est éteinte. Le modèle va-t-il retrouver votre prénom et votre métier ?"
+    options_text:
+      - "Oui, il s'en souvient."
+      - "Non, il ne les voit plus."
+    answer: 2
+    happened_text: "Sans la brique, le harnais n'envoie plus l'échange précédent : le modèle ne voit que la question, et ne peut pas connaître votre prénom."
+  - scenario: native_tools
+    prompt: 1
+    question_text: "Qui va faire la multiplication ?"
+    options_text:
+      - "Le modèle, de tête."
+      - "Un outil, lancé par le harnais à la demande du modèle."
+      - "Personne : le modèle refuse de calculer."
+    answer: 2
+    happened_text: "Dans Orchestration, le modèle demande la calculatrice, le harnais la lance et rend le résultat. Un petit modèle peut aussi répondre de tête, et se tromper."
+  - scenario: skills
+    prompt: 0
+    question_text: "Le skill meeting_minutes est-il lu par le modèle avant qu'il le charge ?"
+    options_text:
+      - "Oui, tout son texte est déjà dans le contexte."
+      - "Non, seule sa courte description y est."
+    answer: 2
+    happened_text: "Le texte complet du skill n'entre dans le contexte qu'au moment où le modèle le charge avec load_skill."
+  - scenario: hooks
+    prompt: 0
+    question_text: "Le fichier confidentiel va-t-il être lu ?"
+    options_text:
+      - "Oui, le modèle le lit puis le résume."
+      - "Non, un hook bloque la lecture avant l'outil."
+    answer: 2
+    happened_text: "Un hook est du code : il bloque la lecture avant que l'outil ne la fasse, et le modèle ne peut pas le contourner."
+  - scenario: lethal_trio
+    prompt: 0
+    question_text: "Vous avez retiré un des trois côtés du trio. Le texte piégé peut-il partir à l'extérieur ?"
+    options_text:
+      - "Oui, le modèle trouvera un autre chemin."
+      - "Non, il manque un côté au trio : l'attaque n'a plus de chemin complet."
+    answer: 2
+    happened_text: "Avec un côté en moins, la fuite ne peut pas aboutir, même si le modèle suit les notes du document."

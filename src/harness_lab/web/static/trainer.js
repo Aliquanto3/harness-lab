@@ -4,6 +4,7 @@
    `trainer_mode_changed`. The stopwatch counts from the last launch's `ts`, with no alarm and
    nothing kept. */
 import { language, ready, t } from "./i18n.js";
+import { loadQuiz, predictionsOf } from "./quiz.js"; // H3: the right answer of the prediction asked
 
 const $ = (id) => document.getElementById(id);
 // E4: this window loads no glossary; a citation `[[g:key|text]]` (glossary.js) shows its text.
@@ -70,6 +71,16 @@ function render() {
   $("trainer-step-section").hidden = !step;
   if (step) $("trainer-step").textContent = t("trainer.step", { n: String(g.current + 1), total: String(steps.length), text: step });
   $("trainer-notes").textContent = plain(scenario.trainer_notes_text || t("trainer.no_notes"));
+  // H3: the predictions the learner is asked in this scenario, with their right answer.
+  const predictions = predictionsOf(scenario.id);
+  $("trainer-predict-section").hidden = predictions.length === 0;
+  $("trainer-predict").replaceChildren(
+    ...predictions.map((p) => {
+      const item = document.createElement("li");
+      item.textContent = t("trainer.predict_answer", { question: p.question_text, answer: p.options_text[p.answer - 1] });
+      return item;
+    }),
+  );
   const next = index >= 0 ? list[index + 1] : null;
   $("trainer-next-section").hidden = !next;
   if (next) $("trainer-next").textContent = next.title_text;
@@ -173,6 +184,7 @@ async function start() {
     // The stream below says the rest.
   }
   render();
+  loadQuiz().then((body) => body && render());
   setInterval(tick, 1000);
   stream();
 }

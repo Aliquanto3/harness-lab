@@ -461,6 +461,7 @@ main:
   scenario:
     choose: "Choisir un scénario"
     module: "Module {n} · {title} · {minutes} min"
+    module_short: "Module {n} · {title}"
     transverse: "Transverses et métier"
     h2_journey_group: "Parcours"
     h2_full: "Programme complet · {minutes} min"
@@ -482,6 +483,27 @@ main:
     e3_do_title: "À faire"
     e3_remember_title: "À retenir"
     e3_trainer_title: "Pour le formateur"
+  # Lot H (H3) : le quiz de fin de module et « Que va-t-il se passer ? » (sans modèle, rien n'est gardé).
+  h3_quiz:
+    option: "Quiz du module {n}"
+    chip: "Quiz du module"
+    title: "Quiz · {title}"
+    intro: "Facultatif, sans modèle. Corrigé tout de suite ; vos réponses ne sont pas gardées après la séance."
+    close: "Fermer le quiz"
+    right: "Juste."
+    wrong: "Pas tout à fait : la bonne réponse est « {answer} »."
+    score: "Quiz terminé : {right} sur {total}."
+    again: "Recommencer"
+  h3_prediction:
+    title: "Que va-t-il se passer ?"
+    send: "Envoyer avec ma réponse"
+    skip: "Passer"
+    choose: "Choisissez une réponse, ou passez."
+    hint: "Facultatif : votre réponse n'est ni notée ni envoyée au modèle. Échap annule l'envoi."
+    recap_yours: "Votre prédiction : « {choice} »."
+    recap_right: "C'était juste."
+    recap_wrong: "Ce n'était pas cela."
+    recap_happened: "Ce qui s'est passé : {text}"
   # Lot H (H1) : le parcours guidé, sous les prompts suggérés, et sa case dans « ⋯ ».
   h4_trainer:
     toggle: "Mode formateur"
@@ -2435,6 +2457,8 @@ trainer:
   elapsed: "Temps écoulé depuis le lancement du scénario"
   todo_title: "À faire (ce que voit la salle)"
   step_title: "Étape du parcours guidé en cours"
+  predict_title: "Question « Que va-t-il se passer ? » (avant l'envoi du prompt)"
+  predict_answer: "{question} Bonne réponse : {answer}"
   step: "Étape {n} sur {total} : {text}"
   notes_title: "Notes d'animation"
   no_notes: "Ce scénario n'a pas de notes d'animation."

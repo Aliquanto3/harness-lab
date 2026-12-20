@@ -5560,3 +5560,204 @@ body > .site-nav {
     left: var(--spacing-2);
   }
 }
+
+/* ---------- Lot H (H3): the end-of-module quiz and « Que va-t-il se passer ? » ----------
+   Two floating panels (D3, top layer): they cover the page and take no room from the
+   conversation (rule C1). The prediction sits over the composer; the quiz, in the middle. A right
+   answer is said by its pictogram and its word, never by the colour alone. */
+.h3-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  overflow: auto;
+}
+
+.h3-panel:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.h3-quiz {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(40rem, calc(100vw - 2 * var(--spacing-3)));
+  max-height: calc(100vh - 2 * var(--spacing-5));
+}
+
+.h3-prediction {
+  max-height: 60vh;
+}
+
+.h3-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.h3-title {
+  margin: 0;
+}
+
+.h3-close {
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  background: none;
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-full);
+  cursor: pointer;
+}
+
+.h3-intro,
+.h3-hint {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.h3-questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: 0;
+  padding-left: var(--spacing-4);
+}
+
+.h3-question-text {
+  margin: 0 0 var(--spacing-1);
+  font-weight: 600;
+}
+
+.h3-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.h3-option,
+.h3-radio {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.h3-option[aria-disabled="true"] {
+  cursor: default;
+}
+
+.h3-option.is-right {
+  background: var(--color-ok-soft);
+  border-color: var(--color-state-ok);
+}
+
+.h3-option.is-wrong {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+}
+
+.h3-radio input {
+  flex: 0 0 auto;
+}
+
+.h3-feedback,
+.h3-score {
+  margin: var(--spacing-1) 0 0;
+}
+
+.h3-feedback:empty,
+.h3-score[hidden] {
+  display: none;
+}
+
+.h3-score {
+  font-weight: 700;
+}
+
+.h3-warning {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.h3-warning[hidden] {
+  display: none;
+}
+
+.h3-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.h3-send,
+.h3-skip,
+.h3-again {
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-4);
+  border-radius: var(--rounded-full);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  cursor: pointer;
+}
+
+.h3-send {
+  background: var(--color-button);
+  color: var(--color-on-button);
+  border: 1px solid var(--color-button);
+}
+
+.h3-send:hover {
+  background: var(--color-button-hover);
+}
+
+.h3-skip,
+.h3-again {
+  align-self: flex-start;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+}
+
+.h3-again[hidden] {
+  display: none;
+}
+
+/* Under the answer of a turn: the person's prediction and what happened. */
+.h3-recap {
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-primary-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.h3-recap-line {
+  margin: 0;
+}
+
+.h3-recap-line + .h3-recap-line {
+  margin-top: var(--spacing-1);
+}
+
+.quiz-chip {
+  cursor: pointer;
+}

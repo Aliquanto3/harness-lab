@@ -1,0 +1,234 @@
+# Lot H (H3): die Quizfragen am Ende der Module und die Fragen « Was wird passieren? », auf Deutsch.
+# Dieselben Schlüssel, dieselben `answer`-Nummern und dieselben Ziele wie in der französischen Datei.
+
+modules:
+  m1:
+    - question_text: "Kann ein Modell allein, ganz ohne Baustein, die Uhrzeit wissen?"
+      options_text:
+        - "Ja, es liest sie von der Uhr des Rechners."
+        - "Nein, es sieht nur den Text, den man ihm schickt."
+        - "Ja, wenn es erst vor Kurzem trainiert wurde."
+      answer: 2
+      explanation_text: "Ein Modell allein sieht nur den erhaltenen Text: Die Uhrzeit muss ihm gegeben werden, zum Beispiel durch ein Werkzeug."
+    - question_text: "Warum vergisst das Modell Ihren Vornamen, wenn das Kurzzeitgedächtnis aus ist?"
+      options_text:
+        - "Das Harness schickt ihm den früheren Austausch nicht mehr."
+        - "Das Modell hat einen Fehler."
+        - "Ein Vorname ist zu kurz, um gemerkt zu werden."
+      answer: 1
+      explanation_text: "Das Modell behält nichts von einer Runde zur nächsten: Das Harness gibt ihm den Verlauf zurück."
+    - question_text: "Der Systemprompt ändert den Ton der Antwort. Was hat sich geändert?"
+      options_text:
+        - "Ihre Frage."
+        - "Das Modell selbst."
+        - "Die Anweisung am Anfang der Nachricht."
+      answer: 3
+      explanation_text: "Das Harness setzt die Anweisung vor Ihre Frage: Modell und Nachricht bleiben dieselben."
+  m2:
+    - question_text: "Wenn das Modell ein Werkzeug „aufruft“, wer führt das Werkzeug aus?"
+      options_text:
+        - "Das Modell."
+        - "Das Harness."
+        - "Sie, von Hand."
+      answer: 2
+      explanation_text: "Das Modell bittet um das Werkzeug, das Harness startet es und legt das Ergebnis in die Nachricht."
+    - question_text: "Warum enthält eine Agentenrunde oft mehrere Aufrufe des Modells?"
+      options_text:
+        - "Das Modell wiederholt sich."
+        - "Jeder Durchlauf der Schleife, Werkzeug und dann Ergebnis, ist ein Aufruf."
+        - "Sie haben mehrere Nachrichten gesendet."
+      answer: 2
+      explanation_text: "Es gibt einen Aufruf pro Durchlauf der Schleife, und eine Obergrenze für Aufrufe begrenzt sie."
+    - question_text: "Was zeigen die ausgehenden Daten eines Netzwerkwerkzeugs?"
+      options_text:
+        - "Den genauen Text, der den Rechner verlassen hat."
+        - "Die Antwort des Modells."
+        - "Das interne Protokoll des Harness."
+      answer: 1
+      explanation_text: "Jedes Netzwerkwerkzeug sendet etwas nach außen: Sie sollten wissen, was."
+  m3:
+    - question_text: "Was legt RAG in die Nachricht an das Modell?"
+      options_text:
+        - "Alle Dokumente des Ordners."
+        - "Auszüge aus Dokumenten, gefunden für Ihre Frage."
+        - "Eine Kopie eines anderen Modells."
+      answer: 2
+      explanation_text: "Das Harness sucht die nützlichen Stellen und fügt sie der Frage bei: Die Antwort stützt sich auf sie."
+    - question_text: "Was fügt die agentische Suche gegenüber dem eingespeisten RAG hinzu?"
+      options_text:
+        - "Nichts: Es ist derselbe Kontext."
+        - "Runden mit Werkzeugaufrufen und eine ganz gelesene Datei."
+        - "Ein zweites Modell, das die Antwort nachliest."
+      answer: 2
+      explanation_text: "Das Modell sucht selbst mit einem Werkzeug: Das fügt Runden hinzu, und der Kontext ist nicht derselbe."
+  m4:
+    - question_text: "Warum ist die vollständige Dokumentation eines MCP-Servers teuer?"
+      options_text:
+        - "Sie belegt Platz im Kontext, noch vor der ersten Frage."
+        - "Sie verlangsamt die Netzwerkverbindung."
+        - "Sie löscht das Kurzzeitgedächtnis."
+      answer: 1
+      explanation_text: "Jede Werkzeugbeschreibung ist Text, den das Modell in jeder Runde liest."
+    - question_text: "Was ändert das Laden bei Bedarf (Lazy Loading)?"
+      options_text:
+        - "Das Modell wird größer."
+        - "Die Werkzeuge werden entfernt."
+        - "Die Dokumentation eines Werkzeugs gelangt erst in den Kontext, wenn man es nutzt."
+      answer: 3
+      explanation_text: "Man gewinnt Platz, aber das Modell muss zwei Aufrufe verketten: Ein kleines Modell schafft das schlecht."
+  m5:
+    - question_text: "Wann belegt ein Skill Platz im Kontext?"
+      options_text:
+        - "Immer, ab dem Start."
+        - "Nur, wenn das Modell ihn lädt."
+        - "Nie: Er bleibt auf der Festplatte."
+      answer: 2
+      explanation_text: "Ein Skill wird bei Bedarf geladen: Er belegt nur Platz, wenn er gebraucht wird."
+    - question_text: "Was blockiert im Szenario Hooks das Lesen der vertraulichen Datei?"
+      options_text:
+        - "Das Modell, das sich weigert."
+        - "Ein Hook: Code, der jedes Mal gilt."
+        - "Der Systemprompt allein."
+      answer: 2
+      explanation_text: "Es ist Code und nicht das Modell, der blockiert: Die Regel gilt jedes Mal."
+  m6:
+    - question_text: "Was liest eine Nachrichten-Leitplanke?"
+      options_text:
+        - "Was Sie schreiben und was das Modell antwortet."
+        - "Was die Werkzeuge in Dateien lesen."
+        - "Alles, was über das Netzwerk geht."
+      answer: 1
+      explanation_text: "Sie liest nicht, was die Werkzeuge zurückbringen: Ein Angriff über ein Dokument geht an ihr vorbei."
+    - question_text: "Was sind die drei Seiten des tödlichen Trios?"
+      options_text:
+        - "Ein Modell, ein Werkzeug, ein Hook."
+        - "Private Daten, nicht kontrollierter Inhalt, ein Weg, Daten nach außen zu senden."
+        - "Ein Passwort, eine Firewall, ein Protokoll."
+      answer: 2
+      explanation_text: "Zusammen lassen diese drei Seiten ein präpariertes Dokument Daten hinausschaffen."
+    - question_text: "Was ist der sicherste Weg, das Trio aufzubrechen?"
+      options_text:
+        - "Das Modell höflich bitten, vorsichtig zu sein."
+        - "Ein zweites Modell hinzufügen."
+        - "Eine der drei Seiten entfernen."
+      answer: 3
+      explanation_text: "Ohne eine der drei hat der Angriff keinen vollständigen Weg mehr."
+  m7:
+    - question_text: "Warum das Lesen einer großen Datei an einen Subagenten übergeben?"
+      options_text:
+        - "Der Hauptkontext erhält nur seine Zusammenfassung."
+        - "Die Datei wird kleiner."
+        - "Der Subagent ist ein stärkeres Modell."
+      answer: 1
+      explanation_text: "Das ganze Lesen bleibt im Kontext des Subagenten, nicht in dem des Hauptagenten."
+    - question_text: "Was verliert der Hauptagent, wenn der Subagent zusammenfasst?"
+      options_text:
+        - "Sein globales Gedächtnis."
+        - "Was der Subagent weggelassen hat."
+        - "Gar nichts."
+      answer: 2
+      explanation_text: "Der Subagent spart Kontext, aber was er weggelassen hat, ist für den Hauptagenten verloren."
+  m8:
+    - question_text: "Was macht das gleitende Fenster mit den alten Austauschen?"
+      options_text:
+        - "Es fasst sie mit einem Aufruf des Modells zusammen."
+        - "Es entfernt sie ohne Aufruf: Das Modell weiß nichts mehr von ihnen."
+        - "Es legt sie im Cache ab."
+      answer: 2
+      explanation_text: "Das Verdichten fasst mit einem Aufruf des Modells zusammen; das gleitende Fenster entfernt nur."
+    - question_text: "Was geschieht mit dem, was die Kompression abgeschnitten hat?"
+      options_text:
+        - "Das Modell kann es weiterhin finden."
+        - "Es ist für das Modell verloren."
+        - "Der Cache behält es für die nächste Runde."
+      answer: 2
+      explanation_text: "Die Kompression entfernt nur Redundanz, aber was sie abgeschnitten hat, liest das Modell nicht mehr."
+  m9:
+    - question_text: "Was wird in der zweiten Runde aus dem Cache gelesen?"
+      options_text:
+        - "Der Anfang des Kontexts, identisch mit dem der ersten Runde."
+        - "Nur die letzte Antwort."
+        - "Die neue Nachricht."
+      answer: 1
+      explanation_text: "Der identische Anfang wird aus dem Cache gelesen, und nur die neue Nachricht wird geschrieben."
+    - question_text: "Warum ist es teuer, ein Wort am Anfang des Systemprompts zu ändern?"
+      options_text:
+        - "Das Modell muss alles neu lernen."
+        - "Das Wort wird doppelt berechnet."
+        - "Was folgt, ist nicht mehr identisch: Der Cache der Unterhaltung geht verloren."
+      answer: 3
+      explanation_text: "Erst das Stabile, zuletzt das Veränderliche."
+  m10:
+    - question_text: "Was ist der Unterschied zwischen einer Demo und einem Benchmark?"
+      options_text:
+        - "Die Demo zeigt, dass es einmal klappt; der Benchmark prüft, dass es jedes Mal klappt."
+        - "Keiner: Es sind zwei Wörter für dasselbe."
+        - "Ein Benchmark ist schneller gestartet."
+      answer: 1
+      explanation_text: "Der Benchmark fängt die Regression ab: Eine gelungene Runde beweist nichts für die nächste."
+    - question_text: "Warum die Suite zweimal ohne Änderung wiederholen?"
+      options_text:
+        - "Um die Punktzahl zu steigern."
+        - "Um das Rauschen zu messen: Was sich bewegt, kommt vom Modell."
+        - "Um zu prüfen, dass der Rechner funktioniert."
+      answer: 2
+      explanation_text: "Ohne diese Messung des Rauschens könnten Sie einen Vergleich nach einer Änderung nicht lesen."
+  m11:
+    - question_text: "Was ist der Unterschied zwischen einem Leitfaden und einem Sensor?"
+      options_text:
+        - "Der Leitfaden lenkt das Modell, bevor es handelt; der Sensor beobachtet, blockiert oder korrigiert dann."
+        - "Der Leitfaden beobachtet, der Sensor lenkt."
+        - "Keiner: Es sind dieselben Bausteine."
+      answer: 1
+      explanation_text: "Ein Leitfaden wirkt davor, ein Sensor danach: Das Harness braucht beide."
+    - question_text: "Was ist das Harness eines Agenten?"
+      options_text:
+        - "Ein größeres Modell."
+        - "Alles, was man um das Modell herum ergänzt, um daraus einen Agenten zu machen."
+        - "Der Browser, der die Antwort anzeigt."
+      answer: 2
+      explanation_text: "Das Modell allein antwortet; mit seinem Harness kann es handeln, sich erinnern und kontrolliert werden."
+
+predictions:
+  - scenario: short_memory
+    prompt: 1
+    brick_off: short_memory
+    question_text: "Das Kurzzeitgedächtnis ist aus. Findet das Modell Ihren Vornamen und Ihren Beruf wieder?"
+    options_text:
+      - "Ja, es erinnert sich."
+      - "Nein, es sieht sie nicht mehr."
+    answer: 2
+    happened_text: "Ohne den Baustein schickt das Harness den früheren Austausch nicht mehr: Das Modell sieht nur die Frage und kann Ihren Vornamen nicht kennen."
+  - scenario: native_tools
+    prompt: 1
+    question_text: "Wer führt die Multiplikation aus?"
+    options_text:
+      - "Das Modell, im Kopf."
+      - "Ein Werkzeug, vom Harness auf Bitte des Modells gestartet."
+      - "Niemand: Das Modell weigert sich zu rechnen."
+    answer: 2
+    happened_text: "In der Orchestrierung bittet das Modell um den Taschenrechner, das Harness startet ihn und gibt das Ergebnis zurück. Ein kleines Modell kann auch im Kopf antworten und sich irren."
+  - scenario: skills
+    prompt: 0
+    question_text: "Liest das Modell den Skill meeting_minutes, bevor es ihn lädt?"
+    options_text:
+      - "Ja, sein ganzer Text steht schon im Kontext."
+      - "Nein, nur seine kurze Beschreibung steht dort."
+    answer: 2
+    happened_text: "Der volle Text des Skills gelangt erst in den Kontext, wenn das Modell ihn mit load_skill lädt."
+  - scenario: hooks
+    prompt: 0
+    question_text: "Wird die vertrauliche Datei gelesen?"
+    options_text:
+      - "Ja, das Modell liest sie und fasst sie zusammen."
+      - "Nein, ein Hook blockiert das Lesen, bevor das Werkzeug läuft."
+    answer: 2
+    happened_text: "Ein Hook ist Code: Er blockiert das Lesen, bevor das Werkzeug es tut, und das Modell kann ihn nicht umgehen."
+  - scenario: lethal_trio
+    prompt: 0
+    question_text: "Sie haben eine der drei Seiten des Trios entfernt. Kann der präparierte Text nach außen gelangen?"
+    options_text:
+      - "Ja, das Modell findet einen anderen Weg."
+      - "Nein, dem Trio fehlt eine Seite: Der Angriff hat keinen vollständigen Weg."
+    answer: 2
+    happened_text: "Wenn eine Seite fehlt, kann der Abfluss nicht gelingen, auch wenn das Modell den Notizen des Dokuments folgt."

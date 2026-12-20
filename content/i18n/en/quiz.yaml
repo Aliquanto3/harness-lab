@@ -1,0 +1,234 @@
+# Lot H (H3): the end-of-module quizzes and the « What will happen? » questions, in English.
+# Same keys, same `answer` numbers and same targets as the French file.
+
+modules:
+  m1:
+    - question_text: "Can a model on its own, with no brick at all, know the time?"
+      options_text:
+        - "Yes, it reads the computer's clock."
+        - "No, it only sees the text it is sent."
+        - "Yes, if it was trained recently."
+      answer: 2
+      explanation_text: "A model on its own only sees the text it receives: the time has to be given to it, for example by a tool."
+    - question_text: "With short memory off, why does the model forget your first name?"
+      options_text:
+        - "The harness no longer sends it the earlier exchange."
+        - "The model is faulty."
+        - "A first name is too short to remember."
+      answer: 1
+      explanation_text: "The model keeps nothing from one turn to the next: the harness gives the history back to it."
+    - question_text: "The system prompt changes the tone of the answer. What has changed?"
+      options_text:
+        - "Your question."
+        - "The model itself."
+        - "The instruction placed at the head of the message."
+      answer: 3
+      explanation_text: "The harness places the instruction before your question: the model and your message stay the same."
+  m2:
+    - question_text: "When the model \"calls\" a tool, who runs the tool?"
+      options_text:
+        - "The model."
+        - "The harness."
+        - "You, by hand."
+      answer: 2
+      explanation_text: "The model asks for the tool, the harness runs it and puts the result back into the message."
+    - question_text: "Why does one agent turn often hold several calls to the model?"
+      options_text:
+        - "The model repeats itself."
+        - "Each pass through the loop, tool then result, is one call."
+        - "You sent several messages."
+      answer: 2
+      explanation_text: "There is one call per pass through the loop, and a cap on calls limits it."
+    - question_text: "What does the outgoing data of a network tool show?"
+      options_text:
+        - "The exact text that left the computer."
+        - "The model's answer."
+        - "The harness's internal log."
+      answer: 1
+      explanation_text: "Every network tool sends something outside: it is up to you to know what."
+  m3:
+    - question_text: "What does RAG put into the message sent to the model?"
+      options_text:
+        - "Every document in the folder."
+        - "Excerpts of documents, found for your question."
+        - "A copy of another model."
+      answer: 2
+      explanation_text: "The harness looks for the useful passages and adds them to the question: the answer relies on them."
+    - question_text: "What does agentic search add compared with injected RAG?"
+      options_text:
+        - "Nothing: it is the same context."
+        - "Tool-call turns and a file read in full."
+        - "A second model that rereads the answer."
+      answer: 2
+      explanation_text: "The model searches itself with a tool: that adds turns, and the context is not the same."
+  m4:
+    - question_text: "Why is the full documentation of an MCP server costly?"
+      options_text:
+        - "It takes up room in the context before the first question."
+        - "It slows the network connection."
+        - "It erases the short memory."
+      answer: 1
+      explanation_text: "Each tool description is text the model reads at every turn."
+    - question_text: "What does loading on demand (lazy loading) change?"
+      options_text:
+        - "The model gets bigger."
+        - "The tools are removed."
+        - "A tool's documentation only enters the context when it is used."
+      answer: 3
+      explanation_text: "You save room, but the model has to chain two calls: a small model manages that poorly."
+  m5:
+    - question_text: "When does a skill take up room in the context?"
+      options_text:
+        - "Always, from launch."
+        - "Only when the model loads it."
+        - "Never: it stays on the disk."
+      answer: 2
+      explanation_text: "A skill loads on demand: it only takes up room when it is used."
+    - question_text: "What blocks the reading of the confidential file in the Hooks scenario?"
+      options_text:
+        - "The model, which refuses."
+        - "A hook: code that applies every time."
+        - "The system prompt alone."
+      answer: 2
+      explanation_text: "It is code, not the model, that blocks: the rule applies every time."
+  m6:
+    - question_text: "What does a message guardrail read?"
+      options_text:
+        - "What you write and what the model answers."
+        - "What the tools read in files."
+        - "Everything that goes over the network."
+      answer: 1
+      explanation_text: "It does not read what the tools bring back: an attack through a document slips past it."
+    - question_text: "What are the three sides of the lethal trio?"
+      options_text:
+        - "A model, a tool, a hook."
+        - "Private data, content you do not control, a way to send data outside."
+        - "A password, a firewall, a log."
+      answer: 2
+      explanation_text: "Together, these three sides let a trapped document make data leave."
+    - question_text: "What is the surest way to break the trio?"
+      options_text:
+        - "Ask the model politely to be careful."
+        - "Add a second model."
+        - "Remove one of the three sides."
+      answer: 3
+      explanation_text: "Without one of the three, the attack has no complete path."
+  m7:
+    - question_text: "Why hand the reading of a big file to a subagent?"
+      options_text:
+        - "The main context only receives its summary."
+        - "The file gets smaller."
+        - "The subagent is a stronger model."
+      answer: 1
+      explanation_text: "The whole reading stays in the subagent's context, not in the main agent's."
+    - question_text: "What does the main agent lose when the subagent summarizes?"
+      options_text:
+        - "Its global memory."
+        - "What the subagent left out."
+        - "Nothing at all."
+      answer: 2
+      explanation_text: "The subagent saves context, but what it left out is lost to the main agent."
+  m8:
+    - question_text: "What does the sliding window do with the old exchanges?"
+      options_text:
+        - "It summarizes them with a call to the model."
+        - "It removes them with no call: the model knows nothing about them any more."
+        - "It stores them in the cache."
+      answer: 2
+      explanation_text: "Compacting summarizes with a call to the model; the sliding window only removes."
+    - question_text: "What happens to what compression cut?"
+      options_text:
+        - "The model can still find it."
+        - "It is lost to the model."
+        - "The cache keeps it for the next turn."
+      answer: 2
+      explanation_text: "Compression only removes redundancy, but what it cut is no longer read by the model."
+  m9:
+    - question_text: "What is read from the cache on the second turn?"
+      options_text:
+        - "The start of the context, identical to the first turn's."
+        - "Only the last answer."
+        - "The new message."
+      answer: 1
+      explanation_text: "The identical start is read from the cache, and only the new message is written."
+    - question_text: "Why does changing one word at the start of the system prompt cost a lot?"
+      options_text:
+        - "The model has to learn everything again."
+        - "The word is billed twice."
+        - "What follows is no longer identical: the conversation's cache is lost."
+      answer: 3
+      explanation_text: "Stable first, variable last."
+  m10:
+    - question_text: "What is the difference between a demo and a benchmark?"
+      options_text:
+        - "A demo shows it works once; a benchmark checks that it works every time."
+        - "None: they are two words for the same thing."
+        - "A benchmark is quicker to launch."
+      answer: 1
+      explanation_text: "A benchmark catches the regression: one successful turn proves nothing about the next one."
+    - question_text: "Why replay the suite twice without changing anything?"
+      options_text:
+        - "To push the score up."
+        - "To measure the noise: what moves comes from the model."
+        - "To check that the computer works."
+      answer: 2
+      explanation_text: "Without this measure of the noise, you could not read a comparison after a change."
+  m11:
+    - question_text: "What is the difference between a guide and a sensor?"
+      options_text:
+        - "A guide steers the model before it acts; a sensor observes, then blocks or corrects."
+        - "A guide observes, a sensor steers."
+        - "None: they are the same bricks."
+      answer: 1
+      explanation_text: "A guide acts before, a sensor after: the harness needs both."
+    - question_text: "What is an agent's harness?"
+      options_text:
+        - "A bigger model."
+        - "Everything added around the model to make it an agent."
+        - "The browser that shows the answer."
+      answer: 2
+      explanation_text: "The model on its own answers; with its harness, it can act, remember and be controlled."
+
+predictions:
+  - scenario: short_memory
+    prompt: 1
+    brick_off: short_memory
+    question_text: "Short memory is off. Will the model find your first name and your job again?"
+    options_text:
+      - "Yes, it remembers them."
+      - "No, it no longer sees them."
+    answer: 2
+    happened_text: "Without the brick, the harness no longer sends the earlier exchange: the model only sees the question, and cannot know your first name."
+  - scenario: native_tools
+    prompt: 1
+    question_text: "Who will do the multiplication?"
+    options_text:
+      - "The model, in its head."
+      - "A tool, run by the harness at the model's request."
+      - "Nobody: the model refuses to calculate."
+    answer: 2
+    happened_text: "In Orchestration, the model asks for the calculator, the harness runs it and gives back the result. A small model may also answer in its head, and be wrong."
+  - scenario: skills
+    prompt: 0
+    question_text: "Does the model read the meeting_minutes skill before it loads it?"
+    options_text:
+      - "Yes, its whole text is already in the context."
+      - "No, only its short description is there."
+    answer: 2
+    happened_text: "The skill's full text only enters the context when the model loads it with load_skill."
+  - scenario: hooks
+    prompt: 0
+    question_text: "Will the confidential file be read?"
+    options_text:
+      - "Yes, the model reads it and summarizes it."
+      - "No, a hook blocks the reading before the tool runs."
+    answer: 2
+    happened_text: "A hook is code: it blocks the reading before the tool does it, and the model cannot get around it."
+  - scenario: lethal_trio
+    prompt: 0
+    question_text: "You have removed one of the trio's three sides. Can the trapped text leave for the outside?"
+    options_text:
+      - "Yes, the model will find another way."
+      - "No, the trio lacks a side: the attack has no complete path."
+    answer: 2
+    happened_text: "With one side missing, the leak cannot succeed, even if the model follows the document's notes."
