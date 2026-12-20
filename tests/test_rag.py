@@ -290,7 +290,9 @@ def test_model_absent_offers_the_download(index):
 
     rag = card(session)
     assert rag["available"] is False and "modèle absent" in rag["reason_text"]
-    assert str(config.models_dir() / "embedding") in rag["reason_text"]
+    # F6 (R-07): the folder as the installation guide names it, not its absolute path.
+    assert "models/embedding" in rag["reason_text"]
+    assert str(config.models_dir()) not in rag["reason_text"]
     assert rag["download"] == {
         "target": "rag_embedding",
         "label_text": "Télécharger le modèle d'embedding (≈ 1 Mo)",
@@ -468,7 +470,8 @@ def test_schema_draws_the_index_file_and_the_retriever(index):
     assert nodes["file.rag_index"]["kind"] == "file"
     assert nodes["file.rag_index"]["label_text"] == "Index RAG (rag_index.sqlite)"
     detail = nodes["file.rag_index"]["detail_text"]
-    assert str(index) in detail and f"{meta.chunks} extraits" in detail and MODEL_ID in detail
+    assert index.name in detail and str(index) not in detail  # F6 (R-07): no absolute path
+    assert f"{meta.chunks} extraits" in detail and MODEL_ID in detail
     assert nodes["rag.retriever"]["kind"] == "brick"
     assert nodes["rag.retriever"]["detail_text"] == (
         f"Modèle d'embedding {MODEL_ID}, processus local"

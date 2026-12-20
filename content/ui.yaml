@@ -1527,6 +1527,8 @@ rag:
   graph_backs: "Preuve de : {relations}"
   graph_evidence: "Passages-preuves (le contexte)"
   graph_card_title: "Graphe de GraphRAG"
+  f6_loading: "Chargement…"
+  f6_graph_intro: "GraphRAG range les documents dans un graphe : des entités (services, rôles, procédures) reliées entre elles, regroupées en communautés. Les deux tableaux ci-dessous détaillent d'abord les entités les plus liées, puis les communautés."
   graph_estimate_badge: "estimation"
   graph_stale: "{count} preuve(s) périmée(s) : passage extrait de nouveau par la règle"
   graph_rebuild: "Reconstruire le graphe"

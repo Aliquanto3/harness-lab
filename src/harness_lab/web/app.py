@@ -1831,8 +1831,8 @@ def create_app(
             raise HTTPException(status_code=404, detail=t("web.unknown.memory_entry")) from None
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=render(exc, app_session.language)) from None
-        except OSError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from None
+        except OSError as exc:  # F6 (R-07): the reason and the name, no path
+            raise HTTPException(status_code=500, detail=config.error_text(exc)) from None
         return {"accepted": True}
 
     @app.post("/api/intentions/scenario")

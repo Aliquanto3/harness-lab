@@ -286,6 +286,8 @@ def test_write_failure_is_an_error_and_the_memory_is_unchanged(tmp_path, monkeyp
         "/api/intentions/memory", json={"op": "delete", "entry_id": "demo1"}, headers=HEADERS
     )
     assert response.status_code == 500 and [e.text for e in session._memory] == DEMO
+    # F6 (R-07): the system's reason and the file's name, never the absolute path.
+    assert str(blocker) not in response.json()["detail"], response.json()
     assert len(since(mark, "harness_error")) == 2
     session.close()
 

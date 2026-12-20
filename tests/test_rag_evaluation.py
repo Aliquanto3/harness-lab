@@ -819,7 +819,7 @@ def test_a_local_judge_loads_for_the_call_under_a_grammar_and_leaves(index):
     # prudence. The judgment below is for the run's own generator, a Qwen.
     assert "inconnue" in panel["local"][0]["reason"]
     session.judge_rag_lab_run(
-        live_run(), role="local", judge_id="fake.gguf", criterion="faithfulness"
+        live_run(), role="local", judge_id=ev.judge_key("fake.gguf"), criterion="faithfulness"
     )
     wait_idle(session)
     kept = session._rag_verdicts["lab1"]["faithfulness"]["local"]
@@ -845,7 +845,7 @@ def test_a_local_judge_whose_grant_fails_still_closes_its_engine(index, monkeypa
 
     monkeypatch.setattr(session._load_registry, "grant", refuse)
     session.judge_rag_lab_run(
-        live_run(), role="local", judge_id="fake.gguf", criterion="faithfulness"
+        live_run(), role="local", judge_id=ev.judge_key("fake.gguf"), criterion="faithfulness"
     )
     wait_idle(session)
     assert closed == [True] and judge_engine.grammars == []
@@ -860,7 +860,7 @@ def test_a_local_judge_of_the_generators_family_is_refused(index):
     session._rag_judge_discover = lambda: [found]
     with pytest.raises(SendRefused) as refused:
         session.judge_rag_lab_run(
-            live_run(), role="local", judge_id="q.gguf", criterion="faithfulness"
+            live_run(), role="local", judge_id=ev.judge_key("q.gguf"), criterion="faithfulness"
         )
     assert "famille" in refused.value.reason_text
 

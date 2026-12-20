@@ -1510,6 +1510,8 @@ rag:
   graph_backs: "Evidence of: {relations}"
   graph_evidence: "Evidence passages (the context)"
   graph_card_title: "GraphRAG's graph"
+  f6_loading: "Loading…"
+  f6_graph_intro: "GraphRAG files the documents in a graph: entities (services, roles, procedures) linked to each other and grouped into communities. The two tables below detail the most connected entities first, then the communities."
   graph_estimate_badge: "estimate"
   graph_stale: "{count} stale evidence: passage extracted again by the rule"
   graph_rebuild: "Rebuild the graph"

@@ -22,6 +22,7 @@ aggregate, never retried. Below `MIN_SAMPLE` questions an aggregate says it is t
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -238,7 +239,7 @@ def refusal_reason(
 
 @dataclass(frozen=True)
 class LocalOption:
-    id: str  # `ref` of the candidate
+    id: str  # `judge_key` of the candidate's `ref` (F6: never a path)
     label: str
     family: str
     size_bytes: int | None
@@ -252,6 +253,12 @@ class CloudOption:
     family: str
     has_key: bool
     reason: str | None
+
+
+def judge_key(ref: str) -> str:
+    """F6 (R-07): the id a local judge goes by in the page and back. The candidate's `ref` can
+    be a file path; the page gets this opaque key and the session finds the candidate by it."""
+    return "local-" + hashlib.sha256(ref.encode("utf-8")).hexdigest()[:12]
 
 
 def local_options(
@@ -279,7 +286,7 @@ def local_options(
             reason = str(texts["panel"]["no_grammar_text"])
         else:
             reason = refusal_reason(family, generator_family, texts)
-        options.append(LocalOption(ref, name, family, c.size_bytes, reason))
+        options.append(LocalOption(judge_key(ref), name, family, c.size_bytes, reason))
     options.sort(key=lambda o: (o.reason is not None, o.size_bytes or 0, o.label))
     return options
 

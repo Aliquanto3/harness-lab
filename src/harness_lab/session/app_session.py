@@ -812,7 +812,8 @@ def _missing_model_fr(noun: str, label_text: str, missing: list[ModelFile], tail
     hand, and where: a `Message`, rendered where it is shown. Reads the disk: called when
     the files are read again, never at each emission."""
     names = ", ".join(PurePosixPath(f.path).name for f in missing)
-    folder = config.models_dir() / PurePosixPath(missing[0].path).parent
+    # F6 (R-07): the folder as docs/installation.md names it (`models/embedding`).
+    folder = config.shown_path(config.models_dir() / PurePosixPath(missing[0].path).parent)
     total = sum(f.size for f in missing)
     size = Lazy(lambda lang: number(round(total / 1_000_000), lang))
     kind = Message(f"session.rag.model_noun.{noun}")
@@ -823,6 +824,12 @@ def _missing_model_fr(noun: str, label_text: str, missing: list[ModelFile], tail
     return Message(
         key, names=names, folder=folder, noun=kind, label=label_text, size=size, tail=tail
     )
+
+
+def _shown_cause(exc: Exception) -> Any:
+    """F6 (R-07): the cause of a failed load as shown: a keyed error as it is (translated,
+    its paths already shown), anything else without its paths (`config.error_text`)."""
+    return exc if isinstance(exc, KeyedError) else config.error_text(exc)
 
 
 _log = logging.getLogger(__name__)
@@ -3278,7 +3285,9 @@ class AppSession:
         try:
             entries = memory_file.read_memory(path)
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
-            self._memory_error = Message("session.memory.file_unreadable", path=path)
+            self._memory_error = Message(
+                "session.memory.file_unreadable", path=config.shown_path(path)
+            )
             self._error(
                 Message("session.memory.unreadable"),
                 exc,
@@ -3367,7 +3376,12 @@ class AppSession:
                 script += f" --lang {lang}"
             kind, reason = (
                 "absent",
-                Message("session.rag.index_absent", path=path, build=build, script=script),
+                Message(
+                    "session.rag.index_absent",
+                    path=config.shown_path(path),
+                    build=build,
+                    script=script,
+                ),
             )
         else:
             try:
@@ -3378,7 +3392,7 @@ class AppSession:
                     "unreadable",
                     Message(
                         "session.rag.index_unreadable",
-                        path=path,
+                        path=config.shown_path(path),
                         kind=type(exc).__name__,
                         build=build,
                     ),
@@ -3497,9 +3511,11 @@ class AppSession:
         with self._lock:
             chunks, error = self._rag_chunks, self._rag_index_error
         if not chunks:
-            return self._t("session.rag.detail_absent", path=path)
+            return self._t("session.rag.detail_absent", path=config.shown_path(path))
         model = self._rag_model.id if self._rag_model else "?"
-        detail = self._t("session.rag.detail", path=path, chunks=chunks, model=model)
+        detail = self._t(
+            "session.rag.detail", path=config.shown_path(path), chunks=chunks, model=model
+        )
         return f"{detail} · {self._text(error)}" if error else detail
 
     def _request_rag_sync(self) -> None:
@@ -3595,7 +3611,9 @@ class AppSession:
         try:
             declared = model.load_file.sha256
             if declared and rag_index.file_sha256(path) != declared.lower():
-                raise ValueRefused("session.rag.sha256", path=path, section="rag.embedding")
+                raise ValueRefused(
+                    "session.rag.sha256", path=config.shown_path(path), section="rag.embedding"
+                )
             embedder = self._embedder_factory(model)
             retriever = SqliteVecRetriever(self._rag_index_path(), embedder, self.cfg.rag_top_k)
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
@@ -3612,8 +3630,8 @@ class AppSession:
                 Message(
                     "session.rag.load_failed_reason",
                     kind=type(exc).__name__,
-                    cause=exc,
-                    path=path,
+                    cause=_shown_cause(exc),
+                    path=config.shown_path(path),
                 ),
             )
         self._load_registry.grant(model.label_text, cost, EMBEDDING)
@@ -4026,7 +4044,9 @@ class AppSession:
         try:
             declared = model.load_file.sha256
             if declared and rag_index.file_sha256(path) != declared.lower():
-                raise ValueRefused("session.rag.sha256", path=path, section="rag.reranker")
+                raise ValueRefused(
+                    "session.rag.sha256", path=config.shown_path(path), section="rag.reranker"
+                )
             reranker = self._reranker_factory(model)
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
             self._close_reranker(reranker)
@@ -4037,7 +4057,10 @@ class AppSession:
                     Message("session.rerank.unavailable_effect"),
                 )
             return None, Message(
-                "session.rerank.load_failed_reason", kind=type(exc).__name__, cause=exc, path=path
+                "session.rerank.load_failed_reason",
+                kind=type(exc).__name__,
+                cause=_shown_cause(exc),
+                path=config.shown_path(path),
             )
         self._load_registry.grant(model.label_text, cost, RERANKER)
         return reranker, None
@@ -7848,7 +7871,7 @@ class AppSession:
                 self._error(
                     Message("session.build.stopped" if stopped else "session.build.failed"),
                     failed,
-                    Message("session.build.unchanged", path=path),
+                    Message("session.build.unchanged", path=config.shown_path(path)),
                 )
             elif meta is not None:
                 self._journal().emit(
@@ -7858,7 +7881,7 @@ class AppSession:
                         "lines": [
                             Message(
                                 "session.build.written",
-                                path=path,
+                                path=config.shown_path(path),
                                 chunks=meta.chunks,
                                 model=meta.embedding_model_id,
                                 dims=meta.dims,
@@ -11131,7 +11154,9 @@ class AppSession:
         files = ", ".join(PurePosixPath(f.path).as_posix() for f in missing)
         kind = "reranker" if isinstance(model, RerankerModel) else "embedding"
         return Message(
-            f"session.rag_lab.lab_{kind}_absent", files=files, folder=config.models_dir()
+            f"session.rag_lab.lab_{kind}_absent",
+            files=files,
+            folder=config.shown_path(config.models_dir()),
         )
 
     @staticmethod
@@ -11244,7 +11269,8 @@ class AppSession:
             return None
         copy = workcopy.load(self._language)
         return workcopy.summary(content, copy) | {
-            "path": str(workcopy.path(self._language)),
+            # F6 (R-07): where the copy lives inside the data folder, never the absolute path.
+            "path": config.shown_path(workcopy.path(self._language)),
             "operations": list(workcopy.OPERATIONS),
         }
 
@@ -12081,7 +12107,10 @@ class AppSession:
                 raise SendRefused(str(panel_texts["unknown_judge_id_text"]))
             if found.reason:
                 raise SendRefused(str(panel_texts["rejected_text"]).format(reason=found.reason))
-            candidate = next((c for c in discovered if (c.ref or c.path) == judge_id), None)
+            candidate = next(
+                (c for c in discovered if rag_evaluation.judge_key(c.ref or c.path) == judge_id),
+                None,
+            )
             if candidate is None:  # an option is built from a discovered model: defensive only
                 raise SendRefused(str(panel_texts["unknown_judge_id_text"]))
         else:
@@ -12334,7 +12363,9 @@ class AppSession:
             return None
         files = ", ".join(PurePosixPath(f.path).as_posix() for f in missing)
         return Message(
-            "session.rag_lab.lab_decision_absent", files=files, folder=config.models_dir()
+            "session.rag_lab.lab_decision_absent",
+            files=files,
+            folder=config.shown_path(config.models_dir()),
         )
 
     @staticmethod
@@ -13077,14 +13108,18 @@ class AppSession:
         if missing:
             names = ", ".join(PurePosixPath(f.path).name for f in missing)
             unavailable = Message(
-                "session.rag_lab.embedding_absent", names=names, folder=config.models_dir()
+                "session.rag_lab.embedding_absent",
+                names=names,
+                folder=config.shown_path(config.models_dir()),
             )
 
         def open_model() -> Embedder:
             path = embedding_module.model_path(model)
             declared = model.load_file.sha256
             if declared and rag_index.file_sha256(path) != declared.lower():
-                raise ValueRefused("session.rag.sha256", path=path, section="rag.embedding")
+                raise ValueRefused(
+                    "session.rag.sha256", path=config.shown_path(path), section="rag.embedding"
+                )
             return self._embedder_factory(model)
 
         return loans.lend(
@@ -13112,7 +13147,11 @@ class AppSession:
             # Kept per size and modification time: the file is not hashed again at each run.
             if declared and rag_lab.file_digest(path) != declared.lower():
                 # Bracketed by the message: « [[rag_lab.embeddings]] », as in harness-lab.toml.
-                raise ValueRefused("session.rag.sha256", path=path, section="[rag_lab.embeddings]")
+                raise ValueRefused(
+                    "session.rag.sha256",
+                    path=config.shown_path(path),
+                    section="[rag_lab.embeddings]",
+                )
             return self._embedder_factory(model)
 
         return loans.lend(
@@ -13269,14 +13308,18 @@ class AppSession:
         if missing:
             names = ", ".join(PurePosixPath(f.path).name for f in missing)
             unavailable = Message(
-                "session.rag_lab.reranker_absent", names=names, folder=config.models_dir()
+                "session.rag_lab.reranker_absent",
+                names=names,
+                folder=config.shown_path(config.models_dir()),
             )
 
         def open_model() -> Reranker:
             path = reranker_module.model_path(model)
             declared = model.load_file.sha256
             if declared and rag_index.file_sha256(path) != declared.lower():
-                raise ValueRefused("session.rag.sha256", path=path, section="rag.reranker")
+                raise ValueRefused(
+                    "session.rag.sha256", path=config.shown_path(path), section="rag.reranker"
+                )
             return self._reranker_factory(model)
 
         return loans.lend(
@@ -13306,7 +13349,11 @@ class AppSession:
             declared = model.load_file.sha256
             if declared and rag_lab.file_digest(path) != declared.lower():
                 # The message wraps it in brackets: « [[rag_lab.rerankers]] », as in the toml.
-                raise ValueRefused("session.rag.sha256", path=path, section="[rag_lab.rerankers]")
+                raise ValueRefused(
+                    "session.rag.sha256",
+                    path=config.shown_path(path),
+                    section="[rag_lab.rerankers]",
+                )
             return self._reranker_factory(model)
 
         return loans.lend(

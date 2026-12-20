@@ -5,6 +5,7 @@
 // Registered with the shell (`registerTab`); its section sits under the Build tab's views.
 
 import { $, el, fmtInt, quote, registerTab, store } from "./rag.js";
+import { clearBusy, showLoading, whileLoading } from "./rag-loading.js";
 
 const diag = { texts: null, cases: [] };
 const done = new Map(); // run id -> the diagnosis of that run (a journal event must not ask again)
@@ -112,10 +113,14 @@ function renderRun() {
   } else {
     const got = done.get(store.run.runId);
     if (got === undefined) askRun(questionOfRun());
-    if (got === undefined || got === "pending") return;
+    if (got === undefined || got === "pending") {
+      showLoading(box); // F6: « Chargement… » until the answer, not a frame left empty
+      return;
+    }
     if (got === "failed") parts = [el("p", "rag-error", t("run_unavailable_text"))];
     else parts = got.passages.length ? drawResult(got) : [el("p", "rag-note", t("no_expected_text"))];
   }
+  clearBusy(box);
   box.replaceChildren(...parts);
 }
 
@@ -145,12 +150,14 @@ async function playCase(id) {
   renderCases();
   const box = $("rag-case");
   let result = null;
+  showLoading(box);
   try {
     const response = await fetch(`/api/rag_lab/diagnosis/cases/${encodeURIComponent(id)}`);
     if (response.ok) result = await response.json();
   } catch {
     result = null;
   }
+  clearBusy(box);
   const meta = diag.cases.find((c) => c.id === id);
   if (!result || !meta) {
     box.replaceChildren(el("p", "rag-error", t("replay_failed_text")));

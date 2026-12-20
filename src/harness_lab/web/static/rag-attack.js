@@ -6,6 +6,7 @@
 // the story 18 (Effacement, Droits) has its place below, still « à venir ».
 
 import { $, el, registerTab, store } from "./rag.js";
+import { whileLoading } from "./rag-loading.js";
 
 const at = {
   body: null, // the last answer of `GET /api/rag_lab/attack` (texts, scenarios, defaults)
@@ -53,8 +54,10 @@ async function run() {
   const payload = { scenario: at.scenario, trap_active: at.trap, guardrails: at.guard, mode: at.mode, graph_step: at.step, graph_from: at.result?.graph?.effective_step ?? "start" };
   let answer = null;
   try {
-    const response = await fetch("/api/rag_lab/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    answer = response.ok ? await response.json() : null;
+    answer = await whileLoading($("rag-panel-attack"), async () => {
+      const response = await fetch("/api/rag_lab/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      return response.ok ? await response.json() : null;
+    });
   } catch {
     answer = null;
   }

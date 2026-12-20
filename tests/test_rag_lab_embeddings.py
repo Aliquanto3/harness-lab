@@ -205,7 +205,8 @@ def test_each_declared_model_is_an_option_available_only_with_its_file(index):
     for model_id in (E5, QWEN):
         assert not found[model_id]["available"]
         reason = found[model_id]["reason_text"]
-        assert f"embedding/{model_id}.gguf" in reason and str(config.models_dir()) in reason
+        assert f"embedding/{model_id}.gguf" in reason and str(config.models_dir()) not in reason
+        assert "sous models" in reason  # F6 (R-07): the folder the installation guide names
     place_lab(E5)
     found = options(session)
     assert found[E5]["available"] and found[E5]["reason_text"] is None

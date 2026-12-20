@@ -5,6 +5,7 @@
 // pas un banc » is outside every folding section. Registered with the shell (`registerTab`).
 
 import { $, el, quote, registerTab, store } from "./rag.js";
+import { whileLoading } from "./rag-loading.js";
 
 const ev = {
   body: null, // the last answer of `/api/rag_lab/evaluation`
@@ -94,7 +95,7 @@ async function refresh(force = false) {
   ev.sent = key;
   ev.asked = (ev.asked ?? 0) + 1;
   const asked = ev.asked;
-  const answer = await send("/api/rag_lab/evaluation", { runs });
+  const answer = await whileLoading($("rag-panel-evaluate"), () => send("/api/rag_lab/evaluation", { runs }));
   // A late answer (an older request) does not overwrite a newer one: it could say `judging` again.
   if (asked !== ev.asked) return answer.ok;
   if (answer.ok) {
@@ -338,6 +339,7 @@ async function judge(run, choice, criterion) {
 
 function drawLive() {
   const box = el("div", "rag-eval-live");
+  if (ev.busy) box.setAttribute("aria-busy", "true"); // F6: a judge at work, announced
   box.append(el("h4", "rag-cost-title", t("live.title_text")));
   const runs = [...ev.runs.values()];
   if (!runs.length) {
@@ -423,13 +425,15 @@ async function playTrap(id) {
   ev.trap = id;
   drawTrapButtons();
   let trap = null;
+  const box = $("rag-eval-trap");
   try {
-    const response = await fetch(`/api/rag_lab/evaluation/traps/${encodeURIComponent(id)}`);
-    if (response.ok) trap = await response.json();
+    trap = await whileLoading(box, async () => {
+      const response = await fetch(`/api/rag_lab/evaluation/traps/${encodeURIComponent(id)}`);
+      return response.ok ? await response.json() : null;
+    });
   } catch {
     trap = null;
   }
-  const box = $("rag-eval-trap");
   box.dataset.trap = id;
   box.replaceChildren(...(trap ? drawTrap(trap) : [el("p", "rag-error", t("traps.failed_text"))]));
 }

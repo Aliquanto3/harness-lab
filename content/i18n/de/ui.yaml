@@ -1510,6 +1510,8 @@ rag:
   graph_backs: "Beleg für: {relations}"
   graph_evidence: "Belegpassagen (der Kontext)"
   graph_card_title: "Graph von GraphRAG"
+  f6_loading: "Wird geladen…"
+  f6_graph_intro: "GraphRAG legt die Dokumente in einem Graphen ab: Entitäten (Dienste, Rollen, Verfahren), die miteinander verbunden und zu Communities gruppiert sind. Die beiden Tabellen unten zeigen zuerst die am stärksten verbundenen Entitäten, dann die Communities."
   graph_estimate_badge: "Schätzung"
   graph_stale: "{count} veraltete Beleg(e): Passage erneut per Regel extrahiert"
   graph_rebuild: "Graph neu aufbauen"

@@ -237,7 +237,8 @@ def test_each_declared_reranker_is_an_option_available_only_with_its_file(index)
     assert found[QWEN]["label_text"] == f"Faux {QWEN}" and found[QWEN]["params"] == []
     reason = found[QWEN]["reason_text"]
     assert not found[QWEN]["available"]
-    assert f"reranker/{QWEN}.gguf" in reason and str(config.models_dir()) in reason
+    assert f"reranker/{QWEN}.gguf" in reason and str(config.models_dir()) not in reason
+    assert "sous models" in reason  # F6 (R-07): the folder the installation guide names
     assert "[[rag_lab.rerankers]]" in reason
     place_lab()
     found = options(session)

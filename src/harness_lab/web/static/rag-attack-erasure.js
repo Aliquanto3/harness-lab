@@ -6,6 +6,7 @@
 // would replace the hooks of the story 17. Every text is drawn as text (`textContent`).
 
 import { $, el, registerTab } from "./rag.js";
+import { whileLoading } from "./rag-loading.js";
 
 const er = {
   body: null, // the last answer of `GET /api/rag_lab/erasure`
@@ -42,8 +43,10 @@ async function run() {
   const payload = { sentinel_active: er.sentinel, step: er.step, rebuilt: er.step === "rebuild" ? er.rebuilt : [] };
   let answer = null;
   try {
-    const response = await fetch("/api/rag_lab/erasure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    answer = response.ok ? await response.json() : null;
+    answer = await whileLoading($("rag-panel-attack"), async () => {
+      const response = await fetch("/api/rag_lab/erasure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      return response.ok ? await response.json() : null;
+    });
   } catch {
     answer = null;
   }

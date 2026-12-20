@@ -322,7 +322,7 @@ def test_modifying_a_document_embeds_only_its_changed_passages(index, codecarbon
     assert state["last_run"][0]["payload"]["run_id"].startswith("lab")
     assert state["last_update"][0]["payload"]["run_id"] == run_id
     assert state["work_copy"]["appended"] == ["teletravail"]
-    assert state["work_copy"]["path"].startswith(str(config.rag_lab_dir()))
+    assert state["work_copy"]["path"] == "rag_lab/work_corpus/fr.json"  # F6: no absolute path
 
 
 def test_deleting_a_document_embeds_nothing_and_rebuilds_the_indexes(index):

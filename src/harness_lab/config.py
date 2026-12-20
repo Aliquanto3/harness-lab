@@ -2074,6 +2074,72 @@ def models_dir() -> Path:
     return data_dir() / "models"
 
 
+def shown_path(path: Path | str) -> str:
+    """F6 (R-07): a file or a folder as the learner reads it: from the data folder
+    (`models/embedding`, as docs/installation.md names it), else from the repository
+    (`data/rag_index.sqlite`), else its name alone; never an absolute or temporary path."""
+    p = Path(path)
+    for base in (data_dir(), repo_root()):
+        try:
+            relative = p.relative_to(base)
+        except ValueError:
+            continue
+        if relative.parts:
+            return relative.as_posix()
+    return p.name
+
+
+# An absolute path left in a library's message: `C:\…`, `C:/…`, `\\server\…`, `~/…`, `/a/b`.
+_ABSOLUTE_PATH = re.compile(
+    r"(?:(?<![A-Za-z])[A-Za-z]:(?:\\\\|\\|/)|(?<![\w\\])\\\\|~[\\/]|(?<![\w.~:/])/(?=[^\s/'\"]+/))"
+    r"[^\s'\"<>|*?]*"
+)
+_REST = r"((?:\\\\|[\\/])[^\s'\"<>|*?]*)"
+
+
+def _reduced(rest: str, keep: bool) -> str:
+    """The rest of a path after a known folder: all of it (`a/b.gguf`) or its name alone."""
+    parts = [p for p in re.split(r"[\\/]+", rest) if p]
+    if keep:
+        return "/".join(parts)
+    return parts[-1] if parts else ""
+
+
+def without_paths(text: str) -> str:
+    """F6 (R-07): a library's message (`str(exc)`) with each path it names reduced: from the
+    data folder or the repository as `shown_path` says, any other absolute path to its name."""
+    import tempfile  # noqa: PLC0415 - only for this rare path
+
+    # The data folder and the repository keep the rest (`models/x.gguf`); the temporary
+    # folder and the home folder (a space in a user's name) keep the name alone.
+    roots = {str(data_dir()): True, str(repo_root()): True}
+    roots |= {tempfile.gettempdir(): False, str(Path.home()): False}
+    for root in sorted(roots, key=len, reverse=True):
+        for form in (root, root.replace("\\", "\\\\")):  # `repr` doubles the backslashes
+            text = re.sub(
+                re.escape(form) + _REST,
+                lambda m, keep=roots[root]: _reduced(m.group(1), keep),
+                text,
+                flags=re.IGNORECASE,
+            )
+
+    def name(found: re.Match[str]) -> str:
+        parts = [p for p in re.split(r"[\\/]+", found.group(0)) if p]
+        return parts[-1] if parts else ""
+
+    return _ABSOLUTE_PATH.sub(name, text)
+
+
+def error_text(exc: BaseException) -> str:
+    """F6 (R-07): the reason of an error as the learner may read it: for a file error, the
+    system's reason and the file's name; else its message without paths (`without_paths`).
+    PureWindowsPath splits on both separators: a Windows path loses its folders on Linux too."""
+    if isinstance(exc, OSError) and exc.strerror:
+        named = PureWindowsPath(str(exc.filename)).name if exc.filename else ""
+        return f"{exc.strerror} ({named})" if named else exc.strerror
+    return without_paths(str(exc))
+
+
 def settings_path() -> Path:
     return data_dir() / "settings.json"
 
