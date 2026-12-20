@@ -1835,6 +1835,15 @@ class LanceStore:
         self._table = None
 
 
+def shown_path(path: Path, base: Path) -> str:
+    """F6 (R-07): a file or folder as the learner reads it, relative to the workshop's folder
+    (`key/index.sqlite`), else its name: an absolute or temporary path is never shown."""
+    try:
+        return path.relative_to(base).as_posix()
+    except ValueError:
+        return path.name
+
+
 def _delete(folder: Path) -> None:
     """A folder of the workshop removed, or a `StageFailed` saying why it cannot be."""
     if not folder.exists():
@@ -1843,7 +1852,13 @@ def _delete(folder: Path) -> None:
         shutil.rmtree(folder)
     except OSError as exc:
         raise StageFailed(
-            Message("rag_lab.folder_held", folder=folder, error=type(exc).__name__, cause=str(exc))
+            # F6: the name of the folder, and the system's reason: never the path.
+            Message(
+                "rag_lab.folder_held",
+                folder=folder.name,
+                error=type(exc).__name__,
+                cause=exc.strerror or type(exc).__name__,
+            )
         ) from exc
 
 
@@ -3111,7 +3126,7 @@ class LabRun:
                 ),
                 output_text=text("vector_store.brick_output", file=path.name),
                 facts=[
-                    (text("fact.file"), str(path)),
+                    (text("fact.file"), shown_path(path, self.deps.lab_dir)),
                     (vectors_fact, count(meta.chunks)),
                     (metric_fact, text("vector_store.cosine")),
                 ],
@@ -3173,7 +3188,7 @@ class LabRun:
                 input_text=input_text,
                 output_text=text("vector_store.sqlite_output", state=built, key=chain.key),
                 facts=[
-                    (text("fact.file"), str(path)),
+                    (text("fact.file"), shown_path(path, self.deps.lab_dir)),
                     (vectors_fact, count(n)),
                     (metric_fact, text("vector_store.cosine")),
                 ],
@@ -3216,7 +3231,7 @@ class LabRun:
                     key=chain.key,
                 ),
                 facts=[
-                    (text("fact.folder"), str(store.path)),
+                    (text("fact.folder"), shown_path(store.path, self.deps.lab_dir)),
                     (vectors_fact, count(n)),
                     *imported.facts,
                 ],

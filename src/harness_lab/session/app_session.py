@@ -11244,7 +11244,8 @@ class AppSession:
             return None
         copy = workcopy.load(self._language)
         return workcopy.summary(content, copy) | {
-            "path": str(workcopy.path(self._language)),
+            # F6 (R-07): where the copy lives inside the data folder, never the absolute path.
+            "path": workcopy.path(self._language).relative_to(config.data_dir()).as_posix(),
             "operations": list(workcopy.OPERATIONS),
         }
 
@@ -12081,7 +12082,10 @@ class AppSession:
                 raise SendRefused(str(panel_texts["unknown_judge_id_text"]))
             if found.reason:
                 raise SendRefused(str(panel_texts["rejected_text"]).format(reason=found.reason))
-            candidate = next((c for c in discovered if (c.ref or c.path) == judge_id), None)
+            candidate = next(
+                (c for c in discovered if rag_evaluation.judge_key(c.ref or c.path) == judge_id),
+                None,
+            )
             if candidate is None:  # an option is built from a discovered model: defensive only
                 raise SendRefused(str(panel_texts["unknown_judge_id_text"]))
         else:

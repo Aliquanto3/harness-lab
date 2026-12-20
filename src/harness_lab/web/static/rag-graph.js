@@ -144,6 +144,7 @@ function graphCard() {
   const box = el("div", "rag-graph-card");
   box.id = "rag-graph-card";
   box.append(el("p", "rag-graph-card-title", t("rag.graph_card_title")));
+  box.append(el("p", "rag-note rag-graph-intro", t("rag.f6_graph_intro"))); // F6: the gist before the tables
   if (!info) return box;
   box.append(el("p", "rag-graph-card-summary", info.summary_text));
   if (info.rule_note_text) box.append(el("p", "rag-note rag-graph-rule", info.rule_note_text));

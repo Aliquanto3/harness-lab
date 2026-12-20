@@ -4,6 +4,7 @@
 // the texts and the default state, no computation). Every text is drawn as text (`textContent`).
 
 import { $, el, registerTab } from "./rag.js";
+import { whileLoading } from "./rag-loading.js";
 
 const ac = { body: null, profile: "all", mode: "after", asked: 0 };
 
@@ -35,8 +36,10 @@ async function run() {
   const asked = ac.asked;
   let answer = null;
   try {
-    const response = await fetch("/api/rag_lab/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: ac.profile, mode: ac.mode }) });
-    answer = response.ok ? await response.json() : null;
+    answer = await whileLoading($("rag-panel-attack"), async () => {
+      const response = await fetch("/api/rag_lab/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: ac.profile, mode: ac.mode }) });
+      return response.ok ? await response.json() : null;
+    });
   } catch {
     answer = null;
   }

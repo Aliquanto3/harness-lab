@@ -5,6 +5,7 @@
 
 import { t } from "./i18n.js";
 import { $, el, registerTab } from "./rag.js";
+import { whileLoading } from "./rag-loading.js";
 
 const sh = { body: null, current: null, asked: 0 };
 
@@ -108,7 +109,7 @@ async function open(type, id) {
   if (type === "art") return openArt(id);
   sh.asked += 1;
   const asked = sh.asked;
-  const sheet = await getJson(`/api/rag_lab/sheets/${type}/${encodeURIComponent(id)}`);
+  const sheet = await whileLoading($("rag-sh-sheet"), () => getJson(`/api/rag_lab/sheets/${type}/${encodeURIComponent(id)}`));
   if (asked !== sh.asked) return;
   sh.current = { type, id };
   for (const button of $("rag-sh-list").querySelectorAll(".rag-sh-entry")) {
