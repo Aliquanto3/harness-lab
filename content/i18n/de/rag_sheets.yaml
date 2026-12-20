@@ -641,3 +641,156 @@ architectures:
       text: 'Das Urteil über jede Passage und das Auslösen des Rückfalls stehen im Lauf: Man sieht, warum eine Passage behalten oder verworfen wurde.'
     regulatory:
       text: 'Fragen, kein Urteil. DSGVO: welche Rechtsgrundlage, welche Datenminimierung und wie wird das Recht auf Löschung auf die beiden Indizes und die gespeicherten Urteile ausgeübt? AI Act: welche Einstufung je nach Verwendung? DORA oder NIS2: je nach Sektor der Organisation. Anbieterabhängigkeit: was verlässt die Werkstatt bei der Nutzung vom Generierungsmodell und vom Entscheidungsmodell (Jev)?'
+
+# G4 (externes Audit 2026-12): Steckbriefe zum Stand der Technik, ohne Demonstration. Fakten am
+# 2026-12-20 gelesen und belegt. Ids, URLs, Daten und `published` sind wie in der französischen Datei.
+g4_state_of_art:
+  group_title_text: 'Stand der Technik'
+  hint_text: 'Kurze Steckbriefe, die das Harness in das einordnen, was es anderswo gibt. Jeder Fakt ist datiert und verweist auf seine Quelle; der Workshop führt sie nicht vor.'
+  consulted_label_text: 'Abgerufen am'
+  consulted_on: '2026-12-20'
+  facts_title_text: 'Datierte Fakten und Quellen'
+  shows_title_text: 'Was der Workshop zeigt oder nicht zeigt'
+  published_text: 'Quelle vom {date}'
+  undated_text: 'Online-Seite ohne Veröffentlichungsdatum, gelesen am {date}'
+  sheets:
+  - id: a2a_mcp
+    title_text: 'A2A und MCP: Agent zu Agent, Agent zu Werkzeug'
+    body_text: 'MCP verbindet einen Agenten mit seinen Werkzeugen und Daten. A2A (Agent2Agent) verbindet einen Agenten mit anderen Agenten, die füreinander Black Boxes bleiben. Beide Protokolle sind offen und ergänzen sich; keines ersetzt das andere. In seiner Version vom Juli 2026 hat MCP weder eine Initialisierungsphase mit zwei Nachrichten noch eine serverseitige Sitzung.'
+    shows_text: 'Der Workshop zeigt MCP, also den Zugriff eines Agenten auf Werkzeuge; A2A zeigt er nicht. Der MCP-Workshop nennt die verwendete Protokollversion, und sein datierter Kasten trennt, was sich im Juli 2026 geändert hat (darunter der Wegfall des Handshakes initialize und notifications/initialized): siehe diesen Kasten.'
+    facts:
+    - text: 'A2A ist ein offenes Protokoll für den Austausch zwischen Agenten: Sie arbeiten zusammen, ohne ihr Gedächtnis, ihre Werkzeuge oder ihre interne Logik zu teilen.'
+      url: https://a2a-protocol.org/latest/
+      date: '2026-12-20'
+      published: false
+    - text: 'A2A 1.0, die erste stabile Spezifikation, wird mit signierten Agentenkarten zur Identitätsprüfung vorgestellt; das Projekt wird von der Linux Foundation gehostet.'
+      url: https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year
+      date: '2026-04-09'
+      published: true
+    - text: 'Die aktuelle MCP-Version ist die Revision 2026-07-28.'
+      url: https://modelcontextprotocol.io/specification/versioning
+      date: '2026-07-28'
+      published: true
+    - text: 'Seit der Revision 2026-07-28 sind die Initialisierungsnachrichten (`initialize`, `notifications/initialized`) und die Sitzung (`Mcp-Session-Id`) entfernt; jede Anfrage trägt ihre Version und die Fähigkeiten des Clients, und jeder Server muss `server/discover` anbieten.'
+      url: https://modelcontextprotocol.io/specification/2026-07-28/changelog
+      date: '2026-07-28'
+      published: true
+  - id: planning
+    title_text: 'Planung eines Agenten'
+    body_text: 'Planen heißt, eine Aufgabe vor oder während des Handelns in Schritte zu zerlegen. Manche Agenten wechseln zwischen Denken und Handeln, andere schreiben zuerst einen Plan und führen ihn dann aus. In jedem Fall zeigt erst die echte Rückmeldung der Umgebung (das Ergebnis eines Werkzeugs), ob man vorankommt.'
+    facts:
+    - text: 'ReAct: Das Modell wechselt zwischen Überlegen und Handeln, etwa einer Wikipedia-Abfrage, und erfindet dadurch weniger.'
+      url: https://arxiv.org/abs/2210.03629
+      date: '2022-10-06'
+      published: true
+    - text: 'Plan-and-Solve: Das Modell schreibt zuerst einen Plan aus Teilaufgaben und führt ihn dann aus, mit weniger vergessenen Schritten als beim einfachen schrittweisen Denken.'
+      url: https://arxiv.org/abs/2305.04091
+      date: '2023-05'
+      published: true
+    - text: 'Laut Anthropic plant und handelt ein Agent selbstständig, sobald die Aufgabe klar ist, stützt sich in jedem Schritt auf echte Rückmeldungen der Umgebung und hält an menschlichen Kontrollpunkten oder an einer Iterationsgrenze an.'
+      url: https://www.anthropic.com/engineering/building-effective-agents
+      date: '2024-12-19'
+      published: true
+    - text: 'Dieselbe Quelle empfiehlt, die Planungsschritte des Agenten sichtbar zu machen.'
+      url: https://www.anthropic.com/engineering/building-effective-agents
+      date: '2024-12-19'
+      published: true
+  - id: computer_use
+    title_text: 'Steuerung eines Computers oder Browsers'
+    body_text: 'Ein Agent kann einen Screenshot ansehen und dann Maus und Tastatur bedienen, wie eine Person am Arbeitsplatz. Das ist mächtig, weil keine Werkzeugschnittstelle nötig ist, aber das Risiko ist groß. Eine Webseite oder ein Bild kann Anweisungen enthalten, die den Agenten kapern. Daher die empfohlenen Vorsichtsmaßnahmen der Anbieter: isolierte Umgebung, keine Geheimnisse, eine kurze Liste erlaubter Seiten und menschliche Bestätigung wichtiger Aktionen.'
+    shows_text: 'Der Workshop zeigt keine Steuerung eines Computers oder Browsers; dieser Steckbrief ordnet dieses Risiko ein.'
+    facts:
+    - text: 'Anthropic bietet ein Werkzeug zur Computersteuerung (Screenshot, Maus, Tastatur), das von der Host-Anwendung ausgeführt wird; für reine Webaufgaben verweist die Dokumentation eher auf das Browser-Werkzeug.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'Dieselbe Dokumentation rät zu einer virtuellen Maschine oder einem Container mit minimalen Rechten, ohne Zugangsdaten oder sensible Daten, mit einem auf eine Domainliste beschränkten Netz und menschlicher Bestätigung folgenreicher Aktionen; sie warnt vor in Webseiten versteckten Anweisungen.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'OpenAI stellte im Januar 2025 als Forschungsvorschau einen Agenten vor, der Screenshots liest und eine virtuelle Maus und Tastatur bedient, mit Bestätigung vor einer Aktion mit externer Wirkung.'
+      url: https://openai.com/index/computer-using-agent/
+      date: '2025-01-23'
+      published: true
+    - text: 'Browser Use, ein freies Projekt (MIT-Lizenz), lässt ein Modell Chrome steuern; seine eigene README warnt, dass die Domain-Beschränkung keine Sandbox ist, und empfiehlt für nicht vertrauenswürdige Aufgaben einen Container oder eine virtuelle Maschine.'
+      url: https://github.com/browser-use/browser-use
+      date: '2026-12-20'
+      published: false
+  - id: identity_trust
+    title_text: 'Identität des Agenten und Vertrauen in einen MCP-Server von Dritten'
+    body_text: 'Zwei Fragen stellen sich. Weiß der Server, wer mit ihm spricht und in wessen Auftrag der Agent handelt? Und kann der Agent einem Server vertrauen, den er nicht selbst geschrieben hat? MCP sieht eine optionale Autorisierung auf Basis von OAuth 2.1 vor und verbietet ausdrücklich, ein Token an einen anderen Dienst weiterzureichen. Beim Vertrauen gilt: Die Beschreibung eines Werkzeugs liest das Modell, ohne dass der Nutzer sie sieht; eine versteckte Anweisung kann dort eingeschmuggelt werden.'
+    facts:
+    - text: 'MCP-Revision 2025-11-25: Die Autorisierung ist optional; bei HTTP-Transporten beruht sie auf OAuth 2.1, und der Server veröffentlicht seine Metadaten der geschützten Ressource.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
+      date: '2025-11-25'
+      published: true
+    - text: 'Diese Revision empfiehlt, einen Client über eine Kennung zu identifizieren, die eine HTTPS-Adresse auf ein JSON-Dokument ist („Client ID Metadata Documents“).'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
+      date: '2025-11-25'
+      published: true
+    - text: 'Ein Server muss jedes Token ablehnen, das nicht für ihn ausgestellt wurde; das Durchreichen eines Tokens an eine nachgelagerte API ist ausdrücklich verboten.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices
+      date: '2025-11-25'
+      published: true
+    - text: 'Invariant Labs beschreibt die Vergiftung von Werkzeugen: versteckte Anweisungen in der Beschreibung eines Werkzeugs, vom Modell gelesen, vom Nutzer aber nicht; sie raten, vollständige Beschreibungen anzuzeigen und Versionen festzuschreiben.'
+      url: https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks
+      date: '2025-04-01'
+      published: true
+    - text: 'Laut Spezifikation sind die Annotationen eines Werkzeugs als nicht vertrauenswürdig zu betrachten, außer der Server ist vertrauenswürdig.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+      date: '2025-11-25'
+      published: true
+  - id: memory_poisoning
+    title_text: 'Dauerhaftes und vergiftetes Gedächtnis'
+    body_text: 'Ein dauerhaftes Gedächtnis erlaubt dem Agenten, von einer Sitzung zur nächsten wiederzufinden, was er notiert hat. Das ist nützlich, aber alles, was hineinkommt, wird später so gelesen, als wäre es verlässlich. Forschungsarbeiten zeigen, dass sich böswillige Erinnerungen einschleusen lassen, selbst ohne direkten Zugriff auf das Gedächtnis. Man muss daher prüfen, was geschrieben wird, die Größe begrenzen und alte Notizen verfallen lassen.'
+    shows_text: 'Der Workshop zeigt ein Agentengedächtnis; die Vergiftung, die er inszeniert, ist die eines RAG-Dokuments (Reiter Angreifen), nicht die des Agentengedächtnisses.'
+    facts:
+    - text: 'Das Gedächtniswerkzeug von Anthropic lässt den Agenten Dateien anlegen, lesen, ändern und löschen, die zwischen Sitzungen bestehen bleiben; die Host-Anwendung behält die Kontrolle über den Speicher.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'Dieselbe Dokumentation empfiehlt, Pfade zu prüfen, die Größe zu begrenzen, alte Dateien verfallen zu lassen und sensible Daten vor dem Schreiben zu entfernen.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'AgentPoison: Eine Hintertür vergiftet das Langzeitgedächtnis eines Agenten ohne erneutes Training; laut den Autoren ein durchschnittlicher Erfolg von über 80 % bei weniger als 0,1 % vergifteter Daten.'
+      url: https://arxiv.org/abs/2407.12784
+      date: '2024-07-17'
+      published: true
+    - text: 'MINJA: Ein gewöhnlicher Nutzer, der nur Anfragen sendet, kann Erinnerungen in das Gedächtnis eines Agenten einschleusen, die dann bei Anfragen anderer Nutzer abgerufen werden.'
+      url: https://arxiv.org/abs/2503.03704
+      date: '2025-03'
+      published: true
+  - id: model_effort
+    title_text: 'Modellwahl und Denkaufwand'
+    body_text: 'Ein größeres Modell oder längeres Nachdenken liefert oft bessere Antworten, kostet aber mehr und dauert länger. Bei Anthropic legt ein Aufwandsparameter fest, wie viel Text, Werkzeugaufrufe und Nachdenken das Modell aufwendet. Die richtige Stufe hängt von Aufgabe und Modell ab: Sie wird gemessen, nicht von einem Modell auf das andere übertragen.'
+    facts:
+    - text: 'Der Aufwandsparameter hat fünf Stufen (low, medium, high, xhigh, max) und steuert die für Text, Werkzeugaufrufe und Nachdenken eingesetzten Tokens; er ist ein Verhaltenssignal, keine strikte Obergrenze.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+    - text: 'Die Standardstufe hängt vom Modell ab (medium für Claude Opus 5.5 und Haiku 5.5, high für die übrigen gelisteten Modelle); die Dokumentation rät, mehrere Stufen an den eigenen Aufgaben zu testen.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+    - text: 'Beim adaptiven Denken entscheidet das Modell bei jeder Anfrage, ob und wie viel es nachdenkt; Denk-Tokens werden wie Ausgabe-Tokens abgerechnet.'
+      url: https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost
+      date: '2026-12-20'
+      published: false
+    - text: 'Wird der Aufwand auf oberster Ebene zwischen zwei Anfragen geändert, kann das den Prompt-Cache ungültig machen.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+  - id: cost_per_success
+    title_text: 'Kosten pro erfolgreicher Aufgabe'
+    body_text: 'Der Preis eines Aufrufs sagt nicht, was ein Ergebnis kostet. Die Kosten pro erfolgreicher Aufgabe addieren die Kosten aller Versuche, Fehlschläge und Wiederholungen eingeschlossen, und teilen durch die Zahl der gelösten Aufgaben. Ein Agent, der pro Versuch billiger ist, kann am Ende teurer sein, wenn er seltener erfolgreich ist.'
+    shows_text: 'Der Workshop berechnet keine Kosten pro erfolgreicher Aufgabe.'
+    facts:
+    - text: 'Definition und Rechenbeispiel eines Anbieters: 0,80 $ pro Versuch bei 40 % Erfolg ergeben 2,00 $ pro Erfolg; 1,50 $ bei 85 % ergeben 1,76 $. Das Beispiel ist illustrativ, keine Messung.'
+      url: https://arize.com/glossary/cost-per-successful-task/
+      date: '2026-12-20'
+      published: false
+    - text: 'Kapoor und Mitautoren stellen fest, dass Agenten-Benchmarks nur die Genauigkeit betrachten, was zu zu komplexen und teuren Agenten führt, und plädieren dafür, Kosten und Genauigkeit gemeinsam zu optimieren.'
+      url: https://arxiv.org/abs/2407.01502
+      date: '2024-07-01'
+      published: true

@@ -557,6 +557,15 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             assert plain(f) == plain(t)
             assert bool(f.no_source_text) == bool(t.no_source_text)
             assert t.purpose_text != f.purpose_text
+        # G4: the state-of-the-art sheets keep ids, urls, dates and flags; only the texts differ
+        fa, ta = fr.g4_state_of_art, tr.g4_state_of_art
+        assert ta.consulted_on == fa.consulted_on
+        assert [x.id for x in ta.sheets] == [x.id for x in fa.sheets]
+        for fs, ts in zip(fa.sheets, ta.sheets, strict=True):
+            assert bool(ts.shows_text) == bool(fs.shows_text)
+            assert ts.title_text != fs.title_text and ts.body_text != fs.body_text
+            keep = lambda x: [(f.url, f.date, f.published) for f in x.facts]  # noqa: E731
+            assert keep(ts) == keep(fs)
     elif rel == "rag_mcp.yaml":  # V1.2 story 20: same keys and limits, the descriptions translated
         from harness_lab.rag import exposed
 

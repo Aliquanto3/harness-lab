@@ -641,3 +641,156 @@ architectures:
       text: 'The judgement of each passage and the fallback trigger are in the run: one sees why a passage was kept or rejected.'
     regulatory:
       text: 'Questions to ask, not a verdict. GDPR: what legal basis, what minimisation, and how to exercise the right to erasure on the two indexes and the judgements kept? AI Act: which classification depending on the use? DORA or NIS2: depending on the organisation''s sector. Provider dependency: what leaves the workshop with the use of the generation model and the decision model (Jev)?'
+
+# G4 (external audit 2026-12): "state of the art" sheets, no demonstration. Facts read and sourced on
+# 2026-12-20. Ids, URLs, dates and `published` are the same as in the French file; only texts differ.
+g4_state_of_art:
+  group_title_text: 'State of the art'
+  hint_text: 'Short sheets to place the harness among what exists elsewhere. Every fact is dated and links to its source; the workshop does not demonstrate them.'
+  consulted_label_text: 'Consulted on'
+  consulted_on: '2026-12-20'
+  facts_title_text: 'Dated facts and sources'
+  shows_title_text: 'What the workshop shows or does not show'
+  published_text: 'source dated {date}'
+  undated_text: 'online page with no publication date, read on {date}'
+  sheets:
+  - id: a2a_mcp
+    title_text: 'A2A and MCP: agent to agent, agent to tool'
+    body_text: 'MCP connects an agent to its tools and data. A2A (Agent2Agent) connects an agent to other agents, which remain black boxes to one another. Both protocols are open and complement each other; neither replaces the other. In its July 2026 version, MCP no longer has a two-message initialization phase or a server-side session.'
+    shows_text: 'The workshop shows MCP, that is an agent''s access to tools; it does not show A2A. The MCP workshop names the protocol version it uses, and its dated box separates what changed in July 2026 (including the removal of the initialize and notifications/initialized handshake): see that box.'
+    facts:
+    - text: 'A2A is an open protocol for exchanges between agents: they collaborate without sharing their memory, tools or internal logic.'
+      url: https://a2a-protocol.org/latest/
+      date: '2026-12-20'
+      published: false
+    - text: 'A2A 1.0, its first stable specification, comes with signed agent cards to verify identity; the project is hosted by the Linux Foundation.'
+      url: https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year
+      date: '2026-04-09'
+      published: true
+    - text: 'The current MCP version is revision 2026-07-28.'
+      url: https://modelcontextprotocol.io/specification/versioning
+      date: '2026-07-28'
+      published: true
+    - text: 'Since revision 2026-07-28, the initialization messages (`initialize`, `notifications/initialized`) and the session (`Mcp-Session-Id`) are removed; each request carries its version and the client capabilities, and every server must offer `server/discover`.'
+      url: https://modelcontextprotocol.io/specification/2026-07-28/changelog
+      date: '2026-07-28'
+      published: true
+  - id: planning
+    title_text: 'Agent planning'
+    body_text: 'Planning means splitting a task into steps before or while acting. Some agents alternate thinking and acting, others write a plan first and then run it. In every case, real feedback from the environment (a tool result) is what tells whether progress is being made.'
+    facts:
+    - text: 'ReAct: the model alternates reasoning and actions, for example querying Wikipedia, which reduces made-up answers.'
+      url: https://arxiv.org/abs/2210.03629
+      date: '2022-10-06'
+      published: true
+    - text: 'Plan-and-Solve: the model first writes a plan of sub-tasks and then runs it, with fewer forgotten steps than plain step-by-step reasoning.'
+      url: https://arxiv.org/abs/2305.04091
+      date: '2023-05'
+      published: true
+    - text: 'According to Anthropic, an agent plans and acts on its own once the task is clear, relies at each step on real feedback from the environment, and stops at human checkpoints or an iteration limit.'
+      url: https://www.anthropic.com/engineering/building-effective-agents
+      date: '2024-12-19'
+      published: true
+    - text: 'The same source recommends making the agent''s planning steps visible.'
+      url: https://www.anthropic.com/engineering/building-effective-agents
+      date: '2024-12-19'
+      published: true
+  - id: computer_use
+    title_text: 'Driving a computer or a browser'
+    body_text: 'An agent can look at a screenshot and then move the mouse and type, like a person at a desk. It is powerful because no tool interface is needed, but the risk is high. A web page or an image can contain instructions that hijack the agent. Hence the precautions vendors recommend: an isolated environment, no secrets, a short list of allowed sites, and human confirmation of important actions.'
+    shows_text: 'The workshop does not show computer or browser control; this sheet is here to place that risk.'
+    facts:
+    - text: 'Anthropic offers a computer-control tool (screenshot, mouse, keyboard) run by the host application; for tasks limited to the web, its documentation points to the browser tool instead.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'The same documentation advises a virtual machine or container with minimal rights, no credentials or sensitive data, a network limited to a list of domains, and human confirmation of consequential actions; it warns about instructions hidden in web pages.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'In January 2025 OpenAI presented, as a research preview, an agent that reads screenshots and drives a virtual mouse and keyboard, with confirmation before an action that affects the outside.'
+      url: https://openai.com/index/computer-using-agent/
+      date: '2025-01-23'
+      published: true
+    - text: 'Browser Use, an open-source project (MIT licence), has a model drive Chrome; its own README warns that the domain restriction is not a sandbox and recommends a container or virtual machine for untrusted tasks.'
+      url: https://github.com/browser-use/browser-use
+      date: '2026-12-20'
+      published: false
+  - id: identity_trust
+    title_text: 'Agent identity and trust in a third-party MCP server'
+    body_text: 'Two questions arise. Does the server know who is talking to it, and on whose behalf does the agent act? And can the agent trust a server it did not write? MCP provides an optional authorization based on OAuth 2.1, and explicitly forbids forwarding a token to another service. On the trust side, a tool''s description is read by the model without the user seeing it, so a hidden instruction can be slipped in.'
+    facts:
+    - text: 'MCP revision 2025-11-25: authorization is optional; for HTTP transports it is based on OAuth 2.1, and the server publishes its protected resource metadata.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
+      date: '2025-11-25'
+      published: true
+    - text: 'This revision recommends identifying a client with an identifier that is an HTTPS address pointing to a JSON document ("Client ID Metadata Documents").'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
+      date: '2025-11-25'
+      published: true
+    - text: 'A server must reject any token not issued for it; passing a token through to a downstream API is explicitly forbidden.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices
+      date: '2025-11-25'
+      published: true
+    - text: 'Invariant Labs describes tool poisoning: instructions hidden in a tool''s description, read by the model but not by the user; they advise showing full descriptions and pinning versions.'
+      url: https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks
+      date: '2025-04-01'
+      published: true
+    - text: 'According to the specification, tool annotations must be considered untrusted unless the server is trusted.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+      date: '2025-11-25'
+      published: true
+  - id: memory_poisoning
+    title_text: 'Durable memory and poisoned memory'
+    body_text: 'A durable memory lets the agent find, from one session to the next, what it noted down. It is useful, but whatever goes in will be read back later as if it were reliable. Research shows that malicious memories can be slipped in, even without direct access to the memory. What gets written must therefore be checked, its size limited and old notes expired.'
+    shows_text: 'The workshop shows an agent memory; the poisoning it stages is that of a RAG document (Attack tab), not that of the agent''s memory.'
+    facts:
+    - text: 'Anthropic''s memory tool lets the agent create, read, edit and delete files that persist between sessions; the host application keeps control of the storage.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'The same documentation recommends validating paths, limiting size, expiring old files and removing sensitive data before writing.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'AgentPoison: a backdoor poisons an agent''s long-term memory without retraining; average success above 80% with under 0.1% of poisoned data, according to the authors.'
+      url: https://arxiv.org/abs/2407.12784
+      date: '2024-07-17'
+      published: true
+    - text: 'MINJA: an ordinary user, who only sends queries, can inject memories into an agent''s memory, which are then retrieved during other users'' queries.'
+      url: https://arxiv.org/abs/2503.03704
+      date: '2025-03'
+      published: true
+  - id: model_effort
+    title_text: 'Choosing the model and the reasoning effort'
+    body_text: 'A bigger model or longer reasoning often gives better answers, but costs more and takes longer. At Anthropic, an effort parameter sets how much text, tool calling and thinking the model spends. The right level depends on the task and the model: it is measured, not copied from one model to another.'
+    facts:
+    - text: 'The effort parameter has five levels (low, medium, high, xhigh, max) and sets the tokens spent on text, tool calls and thinking; it is a behavioural signal, not a strict cap.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+    - text: 'The default level depends on the model (medium for Claude Opus 5.5 and Haiku 5.5, high for the other listed models); the documentation advises testing several levels on your own tasks.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+    - text: 'With adaptive thinking, the model decides on each request whether to think and how much; thinking tokens are billed as output tokens.'
+      url: https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost
+      date: '2026-12-20'
+      published: false
+    - text: 'Changing the top-level effort between two requests can invalidate the prompt cache.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+  - id: cost_per_success
+    title_text: 'Cost per successful task'
+    body_text: 'The price of a call does not say what a result costs. The cost per successful task adds up the cost of all attempts, failures and retries included, then divides by the number of successful tasks. An agent that is cheaper per attempt can end up costing more if it succeeds less often.'
+    shows_text: 'The workshop does not compute a cost per successful task.'
+    facts:
+    - text: 'A vendor''s definition and worked example: $0.80 per attempt at 40% success gives $2.00 per success; $1.50 at 85% gives $1.76. The example is illustrative, not a measurement.'
+      url: https://arize.com/glossary/cost-per-successful-task/
+      date: '2026-12-20'
+      published: false
+    - text: 'Kapoor and co-authors observe that agent benchmarks look only at accuracy, which favours overly complex and costly agents, and argue for optimizing cost and accuracy together.'
+      url: https://arxiv.org/abs/2407.01502
+      date: '2024-07-01'
+      published: true

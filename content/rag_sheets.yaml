@@ -647,3 +647,158 @@ architectures:
       text: 'Le jugement de chaque passage et le déclenchement du repli sont dans l''exécution : on voit pourquoi un passage a été gardé ou rejeté.'
     regulatory:
       text: 'Questions à poser, pas un verdict. RGPD : quelle base légale, quelle minimisation, et comment exercer le droit à l''effacement sur les deux index et les jugements gardés ? AI Act : quelle classification selon l''usage ? DORA ou NIS2 : selon le secteur de l''organisation. Dépendance fournisseur : que quitte l''atelier avec l''utilisation du modèle de génération et du modèle de décision (Jev) ?'
+
+# G4 (audit externe 2026-12) : fiches « état de l'art », sans démonstration. Faits relevés et sourcés
+# le 2026-12-20 ; chaque fait a une URL https et une date. `published: true` = date de la source ;
+# `published: false` = page en ligne sans date de publication, `date` est alors la date de lecture.
+# Identifiants, URL, dates et `published` sont communs aux trois langues ; seuls les textes diffèrent.
+g4_state_of_art:
+  group_title_text: 'État de l''art'
+  hint_text: 'Fiches courtes pour situer le harnais dans ce qui existe ailleurs. Chaque fait est daté et renvoie à sa source ; l''atelier n''en fait pas la démonstration.'
+  consulted_label_text: 'Consulté le'
+  consulted_on: '2026-12-20'
+  facts_title_text: 'Faits datés et sources'
+  shows_title_text: 'Ce que l''atelier montre ou ne montre pas'
+  published_text: 'source du {date}'
+  undated_text: 'page en ligne sans date de publication, lue le {date}'
+  sheets:
+  - id: a2a_mcp
+    title_text: 'A2A et MCP : agent vers agent, agent vers outil'
+    body_text: 'MCP relie un agent à ses outils et à ses données. A2A (Agent2Agent) relie un agent à d''autres agents, qui restent des boîtes noires les uns pour les autres. Les deux protocoles sont ouverts et se complètent, ils ne se remplacent pas. Dans sa version de juillet 2026, MCP n''a plus de phase d''initialisation en deux messages ni de session côté serveur.'
+    shows_text: 'L''atelier montre MCP, c''est-à-dire l''accès d''un agent à des outils ; il ne montre pas A2A. L''atelier MCP nomme la version du protocole qu''il utilise, et son encadré daté sépare ce qui a changé en juillet 2026 (dont le retrait de la poignée de main initialize et notifications/initialized) : voir cet encadré.'
+    facts:
+    - text: 'A2A est un protocole ouvert d''échange entre agents : ils collaborent sans partager leur mémoire, leurs outils ni leur logique interne.'
+      url: https://a2a-protocol.org/latest/
+      date: '2026-12-20'
+      published: false
+    - text: 'A2A 1.0, première spécification stable, est présentée avec des cartes d''agent signées pour vérifier l''identité ; le projet est hébergé par la Linux Foundation.'
+      url: https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year
+      date: '2026-04-09'
+      published: true
+    - text: 'La version courante de MCP est la révision 2026-07-28.'
+      url: https://modelcontextprotocol.io/specification/versioning
+      date: '2026-07-28'
+      published: true
+    - text: 'Depuis la révision 2026-07-28, les messages d''initialisation (`initialize`, `notifications/initialized`) et la session (`Mcp-Session-Id`) sont retirés ; chaque requête porte sa version et les capacités du client, et tout serveur doit proposer `server/discover`.'
+      url: https://modelcontextprotocol.io/specification/2026-07-28/changelog
+      date: '2026-07-28'
+      published: true
+  - id: planning
+    title_text: 'Planification d''un agent'
+    body_text: 'Planifier, c''est découper une tâche en étapes avant ou pendant qu''on agit. Certains agents alternent réflexion et action, d''autres écrivent d''abord un plan puis l''exécutent. Dans tous les cas, c''est le retour réel de l''environnement (le résultat d''un outil) qui permet de juger si l''on avance.'
+    facts:
+    - text: 'ReAct : le modèle alterne raisonnement et actions, par exemple interroger Wikipédia, ce qui réduit les inventions.'
+      url: https://arxiv.org/abs/2210.03629
+      date: '2022-10-06'
+      published: true
+    - text: 'Plan-and-Solve : le modèle rédige d''abord un plan en sous-tâches puis les exécute, avec moins d''étapes oubliées qu''en raisonnement pas à pas simple.'
+      url: https://arxiv.org/abs/2305.04091
+      date: '2023-05'
+      published: true
+    - text: 'Selon Anthropic, un agent planifie et agit seul une fois la tâche claire, s''appuie à chaque étape sur un retour réel de l''environnement, et s''arrête sur des points de contrôle humains ou une limite d''itérations.'
+      url: https://www.anthropic.com/engineering/building-effective-agents
+      date: '2024-12-19'
+      published: true
+    - text: 'La même source recommande de rendre visibles les étapes de planification de l''agent.'
+      url: https://www.anthropic.com/engineering/building-effective-agents
+      date: '2024-12-19'
+      published: true
+  - id: computer_use
+    title_text: 'Pilotage d''un ordinateur ou d''un navigateur'
+    body_text: 'Un agent peut regarder une capture d''écran puis manipuler la souris et le clavier, comme une personne devant un poste. C''est puissant, car aucune interface d''outil n''est nécessaire, mais le risque est grand. Une page web ou une image peut contenir des consignes qui détournent l''agent. D''où les précautions recommandées par les éditeurs : environnement isolé, pas de secrets, sites autorisés limités, confirmation humaine des actions importantes.'
+    shows_text: 'L''atelier ne montre pas le pilotage d''un ordinateur ni d''un navigateur ; cette fiche sert à situer ce risque.'
+    facts:
+    - text: 'Anthropic propose un outil de pilotage d''ordinateur (capture d''écran, souris, clavier) exécuté par l''application hôte ; pour les tâches limitées au web, la documentation oriente plutôt vers l''outil de navigateur.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'La même documentation conseille une machine virtuelle ou un conteneur à droits minimaux, aucun identifiant ni donnée sensible, un réseau limité à une liste de domaines et la confirmation humaine des actions à conséquence ; elle met en garde contre les consignes cachées dans les pages web.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'OpenAI a présenté en janvier 2025, en aperçu de recherche, un agent qui lit des captures d''écran et pilote une souris et un clavier virtuels, avec confirmation avant une action à effet externe.'
+      url: https://openai.com/index/computer-using-agent/
+      date: '2025-01-23'
+      published: true
+    - text: 'Browser Use, projet libre (licence MIT), fait piloter Chrome par un modèle ; son propre README prévient que la restriction de domaines n''est pas un bac à sable et recommande un conteneur ou une machine virtuelle pour les tâches non fiables.'
+      url: https://github.com/browser-use/browser-use
+      date: '2026-12-20'
+      published: false
+  - id: identity_trust
+    title_text: 'Identité de l''agent et confiance dans un serveur MCP tiers'
+    body_text: 'Deux questions se posent. Le serveur sait-il qui lui parle, et pour qui l''agent agit-il ? Et l''agent peut-il faire confiance à un serveur qu''il n''a pas écrit ? MCP prévoit une autorisation facultative fondée sur OAuth 2.1, et interdit explicitement de faire suivre un jeton à un autre service. Côté confiance, la description d''un outil est lue par le modèle sans que l''utilisateur la voie : une consigne cachée peut y être glissée.'
+    facts:
+    - text: 'Révision 2025-11-25 de MCP : l''autorisation est facultative ; pour les transports HTTP elle repose sur OAuth 2.1, et le serveur publie ses métadonnées de ressource protégée.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
+      date: '2025-11-25'
+      published: true
+    - text: 'Cette révision recommande, pour identifier un client, un identifiant qui est une adresse HTTPS pointant vers un document JSON (« Client ID Metadata Documents »).'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
+      date: '2025-11-25'
+      published: true
+    - text: 'Un serveur doit refuser tout jeton qui ne lui était pas destiné ; le passage de jeton à une API en aval est explicitement interdit.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices
+      date: '2025-11-25'
+      published: true
+    - text: 'Invariant Labs décrit l''empoisonnement d''outils : des consignes cachées dans la description d''un outil, lues par le modèle mais pas par l''utilisateur ; ils conseillent d''afficher les descriptions complètes et d''épingler les versions.'
+      url: https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks
+      date: '2025-04-01'
+      published: true
+    - text: 'Selon la spécification, les annotations d''un outil doivent être tenues pour non fiables sauf si le serveur est de confiance.'
+      url: https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+      date: '2025-11-25'
+      published: true
+  - id: memory_poisoning
+    title_text: 'Mémoire durable et mémoire empoisonnée'
+    body_text: 'Une mémoire durable permet à l''agent de retrouver d''une session à l''autre ce qu''il a noté. C''est utile, mais tout ce qui y entre sera relu plus tard comme s''il était fiable. Des travaux de recherche montrent qu''on peut y glisser des souvenirs malveillants, même sans accès direct à la mémoire. Il faut donc contrôler ce qui s''écrit, limiter la taille et faire expirer les vieilles notes.'
+    shows_text: 'L''atelier montre une mémoire d''agent ; l''empoisonnement qu''il met en scène est celui d''un document du RAG (onglet Attaquer), pas celui de la mémoire de l''agent.'
+    facts:
+    - text: 'L''outil mémoire d''Anthropic laisse l''agent créer, lire, modifier et supprimer des fichiers qui persistent entre sessions ; l''application hôte garde la maîtrise du stockage.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'La même documentation recommande de valider les chemins, de limiter la taille, de faire expirer les vieux fichiers et de retirer les données sensibles avant écriture.'
+      url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+      date: '2026-12-20'
+      published: false
+    - text: 'AgentPoison : une porte dérobée empoisonne la mémoire longue d''un agent sans réentraînement ; succès moyen supérieur à 80 % avec moins de 0,1 % de données empoisonnées, selon les auteurs.'
+      url: https://arxiv.org/abs/2407.12784
+      date: '2024-07-17'
+      published: true
+    - text: 'MINJA : un simple utilisateur, qui n''envoie que des requêtes, peut injecter des souvenirs dans la mémoire d''un agent, retrouvés ensuite lors des requêtes d''autres utilisateurs.'
+      url: https://arxiv.org/abs/2503.03704
+      date: '2025-03'
+      published: true
+  - id: model_effort
+    title_text: 'Choix du modèle et effort de réflexion'
+    body_text: 'Un modèle plus gros ou une réflexion plus longue donnent souvent de meilleures réponses, mais coûtent plus cher et prennent plus de temps. Chez Anthropic, un paramètre d''effort règle la quantité de texte, d''appels d''outils et de réflexion que le modèle dépense. Le bon niveau dépend de la tâche et du modèle : il se mesure, il ne se copie pas d''un modèle à l''autre.'
+    facts:
+    - text: 'Le paramètre d''effort a cinq niveaux (low, medium, high, xhigh, max) et règle les tokens dépensés en texte, appels d''outils et réflexion ; c''est un signal de comportement, pas un plafond strict.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+    - text: 'Le niveau par défaut dépend du modèle (medium pour Claude Opus 5.5 et Haiku 5.5, high pour les autres modèles listés) ; la documentation conseille de tester plusieurs niveaux sur ses propres tâches.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+    - text: 'Avec la réflexion adaptative, le modèle décide à chaque requête s''il réfléchit et combien ; les tokens de réflexion sont facturés comme des tokens de sortie.'
+      url: https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost
+      date: '2026-12-20'
+      published: false
+    - text: 'Changer l''effort de niveau supérieur entre deux requêtes peut invalider le cache de prompt.'
+      url: https://platform.claude.com/docs/en/build-with-claude/effort
+      date: '2026-12-20'
+      published: false
+  - id: cost_per_success
+    title_text: 'Coût par tâche réussie'
+    body_text: 'Le prix d''un appel ne dit pas ce que coûte un résultat. Le coût par tâche réussie additionne le coût de toutes les tentatives, échecs et reprises compris, puis divise par le nombre de tâches réussies. Un agent moins cher par tentative peut finalement coûter plus cher s''il réussit moins souvent.'
+    shows_text: 'L''atelier ne calcule pas de coût par tâche réussie.'
+    facts:
+    - text: 'Définition et exemple chiffré d''un éditeur : 0,80 $ par tentative avec 40 % de réussite donnent 2,00 $ par réussite ; 1,50 $ avec 85 % donnent 1,76 $. L''exemple est illustratif, pas une mesure.'
+      url: https://arize.com/glossary/cost-per-successful-task/
+      date: '2026-12-20'
+      published: false
+    - text: 'Kapoor et ses coauteurs observent que les bancs d''agents ne regardent que la précision, ce qui favorise des agents trop complexes et coûteux, et plaident pour optimiser ensemble coût et précision.'
+      url: https://arxiv.org/abs/2407.01502
+      date: '2024-07-01'
+      published: true

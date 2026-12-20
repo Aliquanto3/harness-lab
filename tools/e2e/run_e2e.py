@@ -16302,7 +16302,9 @@ def _sheet_entries(page) -> int:
     listing (a story that adds options or presets changes the count, not this scenario)."""
     body = page.evaluate("() => fetch('/api/rag_lab/sheets').then((response) => response.json())")
     assert len(body["components"]) >= 26 and len(body["architectures"]) >= 11, body
-    return len(body["components"]) + len(body["architectures"])
+    return (
+        len(body["components"]) + len(body["architectures"]) + len(body["state_of_art"]["sheets"])
+    )
 
 
 def s_rag_lab_sheets(r: Run) -> None:
@@ -16369,6 +16371,20 @@ def s_rag_lab_sheets(r: Run) -> None:
             "Pas encore mesuré" in page.inner_text('#rag-sh-sheet [data-block="bench"]')
             and page.locator("#rag-sh-sheet .rag-sh-source-list a").count() >= 1,
             "composant chunking.semantic : cinq blocs, « Pas encore mesuré », une source",
+        )
+        # G4: seven state-of-the-art sheets, each with a dated fact, its https source and the date.
+        art_entries = page.locator('#rag-sh-list [data-sheet-type="art"]')
+        expect(art_entries).to_have_count(7, timeout=10_000)
+        page.locator('#rag-sh-list [data-sheet-id="a2a_mcp"]').click()
+        expect(page.locator("#rag-sh-sheet")).to_have_attribute(
+            "data-sheet", "art.a2a_mcp", timeout=10_000
+        )
+        art_links = page.locator('#rag-sh-sheet [data-block="art-facts"] a[href^="https://"]')
+        r.check(
+            art_links.count() >= 1
+            and "juillet 2026" in page.inner_text("#rag-sh-sheet")
+            and "(source du 2026-" in page.inner_text('#rag-sh-sheet [data-block="art-facts"]'),
+            "fiche d'état de l'art A2A et MCP : faits datés, lien https, date de consultation",
         )
         page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
         expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
