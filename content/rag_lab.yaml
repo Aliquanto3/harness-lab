@@ -2,17 +2,14 @@
 # (harness_lab.rag.lab.RagLabContent). Un fichier invalide : la page reste servie et dit
 # pourquoi. `{…}` : une valeur que la session ou la page place.
 
-title_text: "Atelier RAG : l'architecture de recherche à manipuler"
+title_text: "Atelier RAG : chercher puis répondre"
 intro_text: >-
-  Un RAG (Retrieval-Augmented Generation : le modèle répond à partir de passages retrouvés
-  dans des documents) fonctionne en deux temps. L'indexation (build) découpe une fois pour
-  toutes le corpus, l'ensemble des documents à interroger, en chunks (des morceaux de
-  quelques paragraphes), et range leurs vecteurs (des listes de nombres qui résument le
-  sens d'un texte) dans un vector store (une base qui retrouve vite les vecteurs les plus
-  proches). La requête (run), à chaque question, y cherche les chunks utiles et les place
-  dans le prompt du modèle. Lancez la chaîne sur une question pour voir ce que chaque
-  étape reçoit, produit, et ce qu'elle coûte. C'est un bac à sable : la brique RAG de l'atelier
-  ne change pas.
+  La recherche augmentée (RAG) fait répondre le modèle à partir de passages retrouvés dans
+  vos documents. L'indexation découpe d'abord les documents en morceaux (chunks) et range
+  leur empreinte numérique (vecteurs) dans une base de recherche ; à chaque question, la
+  requête y retrouve les morceaux utiles et les place dans la consigne du modèle (prompt).
+  Lancez la chaîne sur une question pour voir ce que chaque étape reçoit, produit et coûte,
+  dans un bac à sable qui ne change pas la brique de recherche de l'atelier.
 busy_text: "Indisponible pour l'instant : {raison}"
 
 chain_title_text: "La chaîne RAG, étape par étape"

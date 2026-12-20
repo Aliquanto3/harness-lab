@@ -1,15 +1,14 @@
 # English translation of content/rag_lab.yaml (languages 4/5, AD-19): same keys, same
 # stage, option and param ids, same placeholders. Validated by harness_lab.rag.lab.RagLabContent.
 
-title_text: "RAG workshop: the search architecture to handle"
+title_text: "RAG workshop: search, then answer"
 intro_text: >-
-  A RAG (Retrieval-Augmented Generation: the model answers from passages found in
-  documents) works in two phases. Indexing (build) splits the corpus, the set of documents to
-  search, into chunks (pieces of a few paragraphs) once and for all, and stores their vectors
-  (lists of numbers that sum up the meaning of a text) in a vector store (a database that
-  quickly finds the closest vectors). The query (run), for each question, searches it for
-  the useful chunks and places them in the model's prompt. Run the pipeline on a question to see what each step receives,
-  produces and costs. This is a sandbox: the workshop's RAG brick does not change.
+  Retrieval-augmented generation (RAG) makes the model answer from passages found in your
+  documents. Indexing first splits the documents into pieces (chunks) and stores their numeric
+  fingerprints (vectors) in a search database; for each question, the query finds the useful
+  pieces there and places them in the model's instructions (prompt). Run the pipeline on a
+  question to see what each step receives, produces and costs, in a sandbox that does not
+  change the workshop's search brick.
 busy_text: "Unavailable for now: {raison}"
 
 chain_title_text: "The RAG pipeline, step by step"
