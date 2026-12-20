@@ -23,6 +23,7 @@
 // - It replaces the main screen's former « Dépense estimée » gauge (ux/EXPERIENCE.md): the
 //   panel carries what the gauge said (the euros, the cap, the footprint, the reset).
 
+import { announceFloating, closeWhenOtherOpens } from "./floating.js";
 import { dateTimeFormat, has, numberFormat, rangeText, ready, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -778,6 +779,7 @@ function openPanel(toggleId, panelId) {
   if (!opening) return; // it was the open one: the toggle above just closed it
   panel.hidden = false;
   toggle.setAttribute("aria-expanded", "true");
+  announceFloating(toggleId); // D3: one floating panel at a time, the others close
   refresh(); // fresh figures each time a panel opens (the four pages with no live feed)
 }
 
@@ -785,6 +787,13 @@ function bind() {
   const spendToggle = $("bar-spend-toggle");
   const logToggle = $("bar-log-toggle");
   if (!spendToggle || !logToggle) return;
+  for (const { toggle, panel } of PANELS) {
+    closeWhenOtherOpens(toggle, () => {
+      if ($(panel).hidden) return;
+      $(panel).hidden = true;
+      $(toggle).setAttribute("aria-expanded", "false");
+    });
+  }
   spendToggle.addEventListener("click", (event) => {
     event.stopPropagation();
     openPanel("bar-spend-toggle", "bar-spend-panel");

@@ -21414,6 +21414,270 @@ def s_ponts_ateliers(r: Run) -> None:
         )
 
 
+_FLOATING_PANELS = {
+    "#glossary-toggle": "#glossary-panel",
+    "#display-menu-toggle": "#display-menu-panel",
+    "#bar-log-toggle": "#bar-log-panel",
+    "#pane-menu-toggle": "#pane-menu-list",
+    "#window-toggle": "#window-panel",
+}
+
+
+def _open_floating(page: Page) -> list[str]:
+    """The floating panels shown now (their toggles)."""
+    return [
+        toggle for toggle, panel in _FLOATING_PANELS.items() if page.locator(panel).is_visible()
+    ]
+
+
+def _active_id(page: Page) -> str:
+    return page.evaluate("document.activeElement?.id ?? ''")
+
+
+def _drawer_cycle(r: Run, opener: str, drawer: str, name: str) -> None:
+    """D3 (K-09): the drawer takes the focus, Tab and Maj+Tab turn round inside it, Echap
+    closes it and gives the focus back to the button that opened it."""
+    page = r.page
+    page.locator(opener).focus()
+    page.keyboard.press("Enter")
+    expect(page.locator(drawer)).to_be_visible(timeout=5000)
+    inside = f"document.querySelector('{drawer}').contains(document.activeElement)"
+    r.check(bool(page.evaluate(inside)), f"{name} : le focus entre dans le tiroir")
+    lost = []
+    for key in ["Tab"] * 14 + ["Shift+Tab"] * 14:
+        page.keyboard.press(key)
+        if not page.evaluate(inside):
+            lost.append(key)
+    r.check(not lost, f"{name} : 14 Tab puis 14 Maj+Tab, le focus reste dans le tiroir", str(lost))
+    page.keyboard.press("Escape")
+    expect(page.locator(drawer)).to_be_hidden(timeout=5000)
+    r.check(
+        _active_id(page) == opener.lstrip("#"),
+        f"{name} : Échap ferme le tiroir et rend le focus à son bouton",
+        _active_id(page),
+    )
+
+
+def s_clavier_lecteur(r: Run) -> None:
+    """Lot D (D3: K-08, K-09, H-16, K-14, I-16): the pages by keyboard and screen reader. The
+    « Aller au contenu » link on the six pages, one floating panel at a time, the two drawers
+    keeping the focus, the « Mode focus » buttons named after their pane, the bottom bar as a
+    toolbar with its arrow keys, the shortcuts' memo, the Sécurité scroll under « réduire les
+    animations »."""
+    page = r.page
+    base = r.stack.app_url
+
+    # 1. « Aller au contenu » is the first Tab stop of each page, shown at the focus.
+    for path in ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic"):
+        page.goto(f"{base}{path}")
+        page.wait_for_load_state("load")
+        expect(page.locator("nav.site-nav")).to_be_visible(timeout=10_000)
+        page.keyboard.press("Tab")
+        link = page.locator("a.skip-link")
+        top = link.evaluate("e => e.getBoundingClientRect().top")
+        r.check(
+            page.evaluate("document.activeElement?.className") == "skip-link"
+            and top >= 0
+            and _flat(link.inner_text()) == "Aller au contenu",
+            f"{path} : « Aller au contenu » est le premier arrêt de Tab et se voit au focus",
+            f"top={top}",
+        )
+        page.keyboard.press("Enter")
+        r.check(
+            _active_id(page) == "main-content" and page.url.endswith("#main-content"),
+            f"{path} : Entrée met le focus sur la cible #main-content",
+            _active_id(page),
+        )
+
+    # 2. One floating panel at a time; Echap gives the focus back to its button.
+    r.goto_app()
+    r.launch("system_prompt")
+    r.send("Présente-toi en quelques phrases.")
+    page.locator("#glossary-toggle").click()
+    r.check(_open_floating(page) == ["#glossary-toggle"], "glossaire ouvert : seul panneau ouvert")
+    for toggle in (
+        "#display-menu-toggle",
+        "#bar-log-toggle",
+        "#pane-menu-toggle",
+        "#window-toggle",
+    ):
+        page.locator(toggle).click()
+        r.check(
+            _open_floating(page) == [toggle],
+            f"{toggle} ouvert : les autres panneaux flottants se ferment",
+            str(_open_floating(page)),
+        )
+        page.keyboard.press("Escape")
+        r.check(
+            _open_floating(page) == [] and _active_id(page) == toggle.lstrip("#"),
+            f"{toggle} : Échap le ferme et rend le focus à son bouton",
+            f"{_open_floating(page)} {_active_id(page)}",
+        )
+    # Glossary: the focus cannot leave it (Maj+Tab), Echap closes it wherever the focus is.
+    page.locator("#glossary-toggle").click()
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Shift+Tab")
+    r.check(
+        bool(
+            page.evaluate(
+                "document.querySelector('#glossary-panel').contains(document.activeElement)"
+            )
+        ),
+        "glossaire : Maj+Tab ne fait pas sortir le focus derrière le panneau (claude-code-52)",
+    )
+    page.locator("#composer-input").focus()
+    page.keyboard.press("Escape")
+    r.check(
+        _open_floating(page) == [],
+        "glossaire : Échap le ferme même quand le focus est ailleurs (claude-code-52)",
+    )
+
+    # 3. The two drawers (system prompt, then global memory).
+    _drawer_cycle(r, "#edit-system-prompt", "#edit-drawer", "« Modifier le prompt »")
+    r.launch("global_memory")
+    _drawer_cycle(r, "#edit-memory", "#memory-drawer", "« Mémoire »")
+
+    # 4. « Mode focus » names its pane, on the three pages that lay panes out.
+    for pane in ("bricks", "human", "ctx", "orch", "schema"):
+        title = _flat(page.locator(f'.pane[data-pane="{pane}"] .pane-title').first.inner_text())
+        label = page.locator(f'.pane[data-pane="{pane}"] .pane-focus').get_attribute("aria-label")
+        r.check(label == f"Mode focus : {title}", f"Harnais, volet {pane} : « {label} »")
+
+    # 5. The bottom bar: a toolbar, one Tab stop, arrows, Début, Fin; the selects stay apart.
+    bar = page.locator(".top-bar")
+    r.check(
+        bar.get_attribute("role") == "toolbar"
+        and (bar.get_attribute("aria-label") or "").startswith("Barre du bas : "),
+        "la barre du bas est une barre d'outils nommée « Barre du bas : … »",
+    )
+    stops = page.evaluate(
+        "() => [...document.querySelectorAll("
+        "'.top-bar #cache-gauge, .top-bar #window-toggle, .top-bar #agent-eval-toggle, "
+        ".top-bar .pane-chip, .top-bar #pane-menu-toggle, .top-bar #model-indicator, "
+        ".top-bar #model-picker-apply, .top-bar #reset-button')]"
+        ".filter(e => !e.hidden && !e.closest('[hidden]')).map(e => e.id || e.className)"
+    )
+    tabbable = page.evaluate(
+        "[...document.querySelectorAll('.top-bar #cache-gauge, .top-bar #window-toggle, "
+        ".top-bar #agent-eval-toggle, .top-bar .pane-chip, .top-bar #pane-menu-toggle, "
+        ".top-bar #model-indicator, .top-bar #model-picker-apply, .top-bar #reset-button')]"
+        ".filter(e => e.getAttribute('tabindex') === '0').length"
+    )
+    r.check(
+        tabbable == 1,
+        "barre du bas : un seul bouton a tabindex=0 (arrêt de Tab mobile)",
+        str(tabbable),
+    )
+    first = stops[0]
+    page.locator(f"#{first}").focus()
+    seen = [_active_id(page)]
+    for _ in stops:
+        page.keyboard.press("ArrowRight")
+        seen.append(
+            page.evaluate("document.activeElement?.id || document.activeElement?.className")
+        )
+    r.check(
+        seen == [*stops, first],
+        "barre du bas : → parcourt les boutons dans l'ordre puis revient au premier",
+        f"{seen} / {stops}",
+    )
+    page.keyboard.press("ArrowLeft")
+    r.check(
+        page.evaluate("document.activeElement?.id || document.activeElement?.className")
+        == stops[-1],
+        "barre du bas : ← depuis le premier va au dernier",
+    )
+    page.keyboard.press("Home")
+    at_home = _active_id(page)
+    page.keyboard.press("End")
+    r.check(
+        at_home == first and _active_id(page) == stops[-1] == "reset-button",
+        "barre du bas : Début et Fin vont au premier et au dernier bouton",
+        f"{at_home} {_active_id(page)}",
+    )
+    page.keyboard.press("Tab")
+    r.check(
+        _active_id(page) != "reset-button"
+        and bar.evaluate("e => !e.contains(document.activeElement)"),
+        "barre du bas : Tab sort de la barre (un seul arrêt pour ses boutons)",
+        _active_id(page),
+    )
+    before = page.locator("#scenario-picker").input_value()
+    page.locator("#scenario-picker").focus()
+    r.check(
+        page.locator("#scenario-picker").get_attribute("tabindex") is None and before != "",
+        "barre du bas : la liste des scénarios garde son propre arrêt de Tab",
+    )
+
+    # 6. The shortcuts' memo.
+    page.locator("#display-menu-toggle").click()
+    page.locator("#shortcuts-open").click()
+    dialog = page.locator("#shortcuts-dialog")
+    expect(dialog).to_be_visible(timeout=5000)
+    rows = [
+        _flat(t) for t in page.locator("#shortcuts-dialog .shortcuts-list dt").all_inner_texts()
+    ]
+    r.check(
+        len(rows) == 8 and rows[0] == "Tab · Maj+Tab" and "Échap" in rows,
+        "aide-mémoire : 8 raccourcis, dont Tab et Échap",
+        str(rows),
+    )
+    r.check(_active_id(page) == "shortcuts-close", "aide-mémoire : le focus est sur « Fermer »")
+    page.keyboard.press("Tab")
+    r.check(_active_id(page) == "shortcuts-close", "aide-mémoire : le focus reste dans la boîte")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden(timeout=5000)
+    focused, _ = r.poll(lambda: _active_id(page) == "display-menu-toggle", 3)
+    r.check(
+        focused,
+        "aide-mémoire : Échap la ferme et rend le focus à « Affichage »",
+        _active_id(page),
+    )
+
+    # 6b. The same names on the MCP workshop's panes and the RAG workshop's Séquence.
+    page.goto(f"{base}/mcp")
+    expect(page.locator("nav.site-nav")).to_be_visible(timeout=10_000)
+    names = [
+        (
+            _flat(pane.locator(".pane-title").first.inner_text()),
+            pane.locator("[data-action=focus]").get_attribute("aria-label"),
+        )
+        for pane in page.locator(".pane").all()
+    ]
+    r.check(
+        len(names) == 4 and all(label == f"Mode focus : {title}" for title, label in names),
+        "/mcp : chaque « Mode focus » porte le nom de son volet",
+        str(names),
+    )
+    page.goto(f"{base}/rag")
+    expect(page.locator("#rag-seq-expand")).to_be_attached(timeout=10_000)
+    r.check(
+        page.locator("#rag-seq-expand").get_attribute("aria-label") == "Mode focus : Séquence",
+        "/rag : « Mode focus : Séquence »",
+        str(page.locator("#rag-seq-expand").get_attribute("aria-label")),
+    )
+
+    # 7. K-14: the Sécurité scroll follows « réduire les animations ».
+    page.add_init_script(
+        "window.__scrolls = []; const o = Element.prototype.scrollIntoView;"
+        "Element.prototype.scrollIntoView = function (a) {"
+        " window.__scrolls.push(a && a.behavior); return o.apply(this, arguments); };"
+    )
+    for motion, expected in (("reduce", "auto"), ("no-preference", "smooth")):
+        page.emulate_media(reduced_motion=motion)
+        page.goto(f"{base}/security")
+        card = page.locator(".sec-question-card").first
+        expect(card).to_be_visible(timeout=10_000)
+        card.click()
+        scrolls = page.evaluate("window.__scrolls")
+        r.check(
+            scrolls[-1:] == [expected],
+            f"page Sécurité, mouvement « {motion} » : défilement « {expected} »",
+            str(scrolls),
+        )
+    page.emulate_media(reduced_motion="no-preference")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
@@ -21483,6 +21747,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées
     ("effacement_annulable", s_effacement_annulable),  # lot D (D2): « Annuler » après un effacement
     ("ponts_ateliers", s_ponts_ateliers),  # lot A (A4): « Pour aller plus loin », retour au Harnais
+    ("clavier_lecteur", s_clavier_lecteur),  # lot D (D3): clavier, focus, lecteur d'écran
     ("annex_language", s_annex_language),
     ("backend_language", s_backend_language),  # story 7 of 2026-09-30 (languages 5/5)
     ("stream_resync", s_stream_resync),

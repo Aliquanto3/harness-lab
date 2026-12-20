@@ -184,7 +184,13 @@ export function createPanes({
       if (!pane) continue;
       pane.classList.toggle("is-hidden", hidden.has(id));
       pane.classList.toggle("is-focused", focused === id);
-      pane.querySelector('[data-action="focus"]')?.setAttribute("aria-pressed", String(focused === id));
+      const focusButton = pane.querySelector('[data-action="focus"]');
+      focusButton?.setAttribute("aria-pressed", String(focused === id));
+      if (focusButton) {
+        // D3 (K-08): « Mode focus : <volet> », one name per pane, never five identical buttons.
+        focusButton.title = t("common.d3_ui.focus_named", { pane: labels[id] });
+        focusButton.setAttribute("aria-label", focusButton.title);
+      }
       const button = pane.querySelector('[data-action="hide"]');
       if (!button) continue;
       // aria-disabled, never `disabled`: the button keeps the focus (AD-28).

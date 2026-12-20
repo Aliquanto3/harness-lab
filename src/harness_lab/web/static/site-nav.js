@@ -13,6 +13,7 @@
 //   page gives it itself (`useSessionState()` then `renderLanguagePicker(info)`, app.js: the
 //   main screen follows the session's events).
 
+import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js";
 import { language, ready, t } from "./i18n.js";
 import { isUnavailable, setUnavailable } from "./reasons.js";
 
@@ -40,6 +41,7 @@ export function setDisplayMenu(open, returnFocus = false) {
   panel.hidden = !open;
   toggle.setAttribute("aria-expanded", String(open));
   if (open) {
+    announceFloating("display-menu"); // D3: one floating panel at a time
     onOpen?.();
     if (!external) refreshState();
     (panel.querySelector("select:not(:disabled), button") ?? toggle).focus();
@@ -47,6 +49,72 @@ export function setDisplayMenu(open, returnFocus = false) {
     sayRefusal(null); // said once, in the open menu
     if (returnFocus) toggle.focus();
   }
+}
+
+// Lot D (D3, I-16): the keyboard shortcuts' memo. A command in « Affichage ▾ » (on every page,
+// reachable by keyboard like the menu) opens a modal dialog listing the shortcuts the pages
+// really have; closed, the focus goes back to the menu's face. Texts: `common.d3_ui.shortcuts`.
+const SHORTCUT_ROWS = 8;
+
+function buildShortcuts() {
+  const dialog = document.createElement("dialog");
+  dialog.id = "shortcuts-dialog";
+  dialog.className = "shortcuts-dialog";
+  dialog.setAttribute("aria-labelledby", "shortcuts-title");
+  const title = document.createElement("h2");
+  title.id = "shortcuts-title";
+  title.textContent = t("common.d3_ui.shortcuts.title");
+  const intro = document.createElement("p");
+  intro.className = "shortcuts-intro";
+  intro.textContent = t("common.d3_ui.shortcuts.intro");
+  const list = document.createElement("dl");
+  list.className = "shortcuts-list";
+  for (let row = 1; row <= SHORTCUT_ROWS; row += 1) {
+    const keys = document.createElement("dt");
+    const kbd = document.createElement("kbd");
+    kbd.textContent = t(`common.d3_ui.shortcuts.r${row}_keys`);
+    keys.append(kbd);
+    const what = document.createElement("dd");
+    what.textContent = t(`common.d3_ui.shortcuts.r${row}_what`);
+    list.append(keys, what);
+  }
+  const close = document.createElement("button");
+  close.type = "button";
+  close.id = "shortcuts-close";
+  close.className = "bar-button";
+  close.autofocus = true;
+  close.textContent = t("common.d3_ui.shortcuts.close");
+  close.addEventListener("click", () => dialog.close());
+  dialog.append(title, intro, list, close);
+  dialog.addEventListener("keydown", (event) => trapTab(event, dialog)); // one control: Tab stays
+  dialog.addEventListener("close", () => $("display-menu-toggle")?.focus());
+  document.body.append(dialog);
+  return dialog;
+}
+
+function openShortcuts() {
+  setDisplayMenu(false);
+  announceFloating("shortcuts");
+  const dialog = $("shortcuts-dialog") ?? buildShortcuts();
+  if (!dialog.open) dialog.showModal();
+  $("shortcuts-close").focus();
+}
+
+function addShortcutsCommand() {
+  const panel = $("display-menu-panel");
+  if (!panel || $("shortcuts-open")) return;
+  const row = document.createElement("div");
+  row.className = "display-menu-row";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "shortcuts-open";
+  button.className = "projection-toggle shortcuts-open";
+  button.setAttribute("aria-haspopup", "dialog");
+  button.textContent = t("common.d3_ui.shortcuts.open");
+  button.addEventListener("click", openShortcuts);
+  row.append(button);
+  $("display-menu-alert")?.before(row);
+  if (!$("display-menu-alert")) panel.append(row);
 }
 
 export const displayMenuOpen = () => $("display-menu-panel")?.hidden === false;
@@ -150,6 +218,8 @@ function bind() {
   const toggle = $("display-menu-toggle");
   if (!toggle) return;
   toggle.addEventListener("click", () => setDisplayMenu($("display-menu-panel").hidden));
+  closeWhenOtherOpens("display-menu", () => setDisplayMenu(false));
+  ready.then(addShortcutsCommand);
   document.addEventListener("click", (event) => {
     if (!event.target.closest(".display-menu")) setDisplayMenu(false);
   });

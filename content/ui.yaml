@@ -220,6 +220,34 @@ common:
       mcp: "Atelier MCP de HarnessLab : le protocole MCP pas à pas, de la poignée de main JSON-RPC à l'appel d'un outil."
       security: "Sécurité de HarnessLab : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais."
       diagnostic: "Modèles de HarnessLab : modèles installés, capacités, téléchargement et diagnostic de la machine."
+  # Lot D (D3, 2026-12-20) : accessibilité au clavier et au lecteur d'écran.
+  d3_ui:
+    skip_link: "Aller au contenu"
+    focus_named: "Mode focus : {pane}"
+    focus_sequence: "Mode focus : Séquence"
+    step_first: "Première étape : il n'y a rien avant"
+    step_last: "Dernière étape : il n'y a rien après"
+    shortcuts:
+      open: "Raccourcis clavier"
+      title: "Raccourcis clavier"
+      close: "Fermer"
+      intro: "Les raccourcis que les pages offrent déjà. Tout le reste se fait avec Tab et Entrée."
+      r1_keys: "Tab · Maj+Tab"
+      r1_what: "Passe au contrôle suivant ou précédent. Le premier est « Aller au contenu », qui saute la barre de navigation."
+      r2_keys: "Échap"
+      r2_what: "Ferme le menu, le panneau ou le tiroir ouvert et rend le focus à son bouton ; sans panneau ouvert, quitte le mode focus d'un volet."
+      r3_keys: "Entrée"
+      r3_what: "Dans le champ de message de l'Atelier Harnais, envoie le message ; dans la question de l'Atelier RAG, lance la chaîne."
+      r4_keys: "← → · Début · Fin"
+      r4_what: "Dans la barre du bas de l'Atelier Harnais, passe d'un bouton à l'autre ; les deux listes déroulantes restent des arrêts de Tab."
+      r5_keys: "← → ou ↑ ↓"
+      r5_what: "Sur une poignée entre deux volets, déplace la frontière."
+      r6_keys: "Entrée · Espace"
+      r6_what: "Sur une carte de brique de l'Atelier Harnais, sélectionne la carte et les éléments qui lui sont liés."
+      r7_keys: "↑ ↓ · Début · Fin"
+      r7_what: "Dans l'Atelier MCP, passe d'une flèche de la séquence à l'autre."
+      r8_keys: "← → · Début · Fin"
+      r8_what: "Dans les onglets de l'Atelier MCP, passe d'un onglet à l'autre."
 
 main:
   d2_undo:

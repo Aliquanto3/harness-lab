@@ -2,6 +2,7 @@
 // module for the main screen and the RAG workshop, its panel built here (one source).
 // Every figure and text of the panel comes from `context_window_state` (AD-1): the browser
 // only lays them out, marks the choice noted and says why « Appliquer » is disabled.
+import { announceFloating, closeWhenOtherOpens } from "./floating.js";
 import { numberFormat, t } from "./i18n.js";
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 
@@ -113,6 +114,7 @@ export function createWindowPicker({ mount, getSessionState, onStatus = () => {}
     else closeWindowPanel(true);
   });
   $("window-close").addEventListener("click", () => closeWindowPanel(true));
+  closeWhenOtherOpens("window", () => closeWindowPanel());
   $("window-apply").addEventListener("click", applyWindow);
   $("claude-cache").addEventListener("change", (event) => {
     if (event.target.name === "claude-cache") applyClaudeCache(event.target.value);
@@ -156,6 +158,7 @@ function openWindowPanel() {
   windowPick = windowState?.configured ?? null;
   windowError = null;
   windowPanel().hidden = false;
+  announceFloating("window"); // D3: one floating panel at a time
   $("window-toggle").setAttribute("aria-expanded", "true");
   placeWindowPanel();
   renderWindowPicker();

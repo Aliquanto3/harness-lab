@@ -58,7 +58,9 @@ function setFilterEmpty(id, key, show) {
 function goTo(sectionId) {
   const target = $(sectionId);
   if (!target) return;
-  target.scrollIntoView({ behavior: "smooth", block: "start" });
+  // D3 (K-14): the smooth scroll only for a user who did not ask to reduce the animations.
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   target.focus({ preventScroll: true });
 }
 

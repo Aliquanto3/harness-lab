@@ -2868,3 +2868,81 @@ dialog#cloud-warning {
   color: var(--color-ink-soft);
   vertical-align: middle;
 }
+
+/* Lot D (D3, K-08): « Aller au contenu », the first control of the six pages, out of the window
+   until it takes the focus; its target (`#main-content`) shows no ring when it gets it. */
+.skip-link {
+  position: fixed;
+  top: var(--spacing-2);
+  left: var(--spacing-2);
+  z-index: 100;
+  padding: var(--spacing-2) var(--spacing-4);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 2px solid var(--color-focus);
+  border-radius: var(--rounded-md);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  text-decoration: underline;
+  transform: translateY(-300%);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+main#main-content:focus {
+  outline: none;
+}
+
+/* D3 (I-16): the memo of the keyboard shortcuts, a modal dialog opened from « Affichage ▾ ». */
+.shortcuts-dialog {
+  box-sizing: border-box;
+  width: min(640px, 92vw);
+  max-height: 80vh;
+  overflow: auto;
+  padding: var(--spacing-4);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-lg);
+}
+
+.shortcuts-dialog::backdrop {
+  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+}
+
+.shortcuts-dialog h2 {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--typography-body-font-size);
+}
+
+.shortcuts-intro {
+  margin: 0 0 var(--spacing-3);
+  color: var(--color-ink-soft);
+}
+
+.shortcuts-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--spacing-2) var(--spacing-4);
+  margin: 0 0 var(--spacing-4);
+}
+
+.shortcuts-list dt,
+.shortcuts-list dd {
+  margin: 0;
+}
+
+.shortcuts-list kbd {
+  display: inline-block;
+  padding: 0 var(--spacing-2);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  background: var(--color-surface);
+  font: inherit;
+  white-space: nowrap;
+}

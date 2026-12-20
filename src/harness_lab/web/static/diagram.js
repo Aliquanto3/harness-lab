@@ -255,8 +255,13 @@ export function createStepper(host, { onShow, describe, onLive, liveText } = {})
   };
   const update = () => {
     const total = frames.length;
-    prev.setAttribute("aria-disabled", String(index <= 0));
-    next.setAttribute("aria-disabled", String(index < 0 || index >= total - 1));
+    const atFirst = index <= 0;
+    const atLast = index < 0 || index >= total - 1;
+    prev.setAttribute("aria-disabled", String(atFirst));
+    next.setAttribute("aria-disabled", String(atLast));
+    // D3 (MV-45): a greyed arrow says why, like the other greyed controls (D1).
+    prev.title = t(atFirst ? "common.d3_ui.step_first" : "common.diagram.prev");
+    next.title = t(atLast ? "common.d3_ui.step_last" : "common.diagram.next");
     position.hidden = total === 0;
     position.textContent = total ? t("common.diagram.position", { n: index + 1, total }) : "";
     follow.setAttribute("aria-pressed", String(live));
