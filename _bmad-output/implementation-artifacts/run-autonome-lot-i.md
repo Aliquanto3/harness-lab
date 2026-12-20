@@ -148,3 +148,7 @@ Au plus 5 stories en développement à la fois sur le PC, en comptant celles du 
 - 2026-12-20 10:17 · I0 · review · passe 2 lancée (Opus) · 22d5b759
 - 2026-12-20 10:17 · I15 · review · passe 2 lancée (Opus) · 1e4eb07d
 - 2026-12-20 10:37 · I0 · review · passe 2 : 1 medium corrigé (décodage UTF-8 de la sortie des sous-processus sous Windows), 1 low écarté ; correctif de 2 lignes relu par l'orchestrateur, pas de passe 3 · 387f76c4
+- 2026-12-20 10:55 · I15 · review · passe 2 : 1 medium corrigé (test_security_page comptait 6 fournisseurs), mécanique, pas de passe 3 · 2f58944e
+- 2026-12-20 10:55 · I15 · CI · verte 8/8 · 2f58944e
+- 2026-12-20 10:55 · I15 · fusion · PR #242 MERGED · 9cf6c30a
+- 2026-12-20 10:55 · I15 · attente humaine · essai -m cloud avec SCW_SECRET_KEY (essai-i15-scaleway.md) · 9cf6c30a
