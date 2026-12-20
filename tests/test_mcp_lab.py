@@ -1757,3 +1757,19 @@ def test_the_fallback_without_a_cause_and_the_choice_texts():
         mcp_lab.McpLabContent.model_validate(data)
     handshake = mcp_lab.Handshake(protocol_version="2025-11-25", revision="stateless")
     assert handshake.fell_back is False and handshake.fallback_cause is None
+
+
+@pytest.mark.parametrize(
+    ("lang", "local", "network"),
+    [
+        ("fr", "sur ce poste (stdio)", "par Internet (HTTP)"),
+        ("en", "on this computer (stdio)", "over the Internet (HTTP)"),
+        ("de", "auf diesem Rechner (stdio)", "über das Internet (HTTP)"),
+    ],
+)
+def test_transports_in_plain_words_technical_name_second(lang, local, network):
+    """F5 (P-03): the transports read in plain words, the technical name in brackets after
+    them (the schema's wire shows that name alone, taken from the brackets)."""
+    transports = mcp_lab.load_lab_content(lang).transports
+    assert transports["stdio"].label_text == local
+    assert transports["streamable_http"].label_text == network

@@ -59,14 +59,14 @@ ask_resource_text: |-
 
 transports:
   stdio:
-    label_text: "stdio (Kindprozess)"
+    label_text: "auf diesem Rechner (stdio)"
     explain_text: >-
       Der Host startet den Server auf diesem Arbeitsplatz, als Programm, das er steuert (ein
       Kindprozess), und der Client tauscht sich über Standardein- und -ausgabe (die Textkanäle,
       über die ein Programm liest und schreibt) mit ihm aus: eine JSON-Zeile pro Nachricht.
       Nichts verlässt den Arbeitsplatz.
   streamable_http:
-    label_text: "Streamable HTTP"
+    label_text: "über das Internet (HTTP)"
     explain_text: >-
       Der Client sendet jede Nachricht per POST (einer Webanfrage, die Daten überträgt) an die
       Adresse des Servers, der in JSON oder als Ereignisstrom (laufend gesendete Nachrichten)

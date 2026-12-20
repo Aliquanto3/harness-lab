@@ -61,14 +61,14 @@ ask_resource_text: |-
 
 transports:
   stdio:
-    label_text: "stdio (processus enfant)"
+    label_text: "sur ce poste (stdio)"
     explain_text: >-
       L'hôte lance le serveur sur ce poste, comme un programme qu'il pilote (un processus
       enfant), et le client échange avec lui par l'entrée et la sortie standard (les canaux
       texte par lesquels un programme lit et écrit) : une ligne JSON par message. Rien ne sort
       du poste.
   streamable_http:
-    label_text: "Streamable HTTP"
+    label_text: "par Internet (HTTP)"
     explain_text: >-
       Le client envoie chaque message en POST (une requête web qui transmet des données) à
       l'adresse du serveur, qui répond en JSON ou en flux d'événements (des messages envoyés au

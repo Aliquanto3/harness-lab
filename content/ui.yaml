@@ -1842,7 +1842,7 @@ mcp:
     failed: "La connexion à {server} a échoué : aucun outil listé."
     doc_mode: "Documentation des outils envoyée"
     full: "Documentation complète"
-    lazy: "Lazy loading"
+    lazy: "Chargement à la demande (lazy loading)"
     tools_block: "Bloc « outils »"
     tools_help: "Ce que pèse la documentation des outils"
     counted: "compté par le modèle chargé"

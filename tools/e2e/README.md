@@ -599,6 +599,7 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Atelier RAG (story 30)
 
+- `mcp_sans_coupure` (F5, P-03) : `/mcp` avec le glossaire connecté, en fr puis de, à 1280 × 720 et 1440 × 900, mode normal et projection : volets serveurs, tableau et schéma sans texte qui déborde, sans mot coupé en son milieu (un retour après un tiret ou un souligné n'en est pas un) et sans boîtes de texte qui se chevauchent ; transports « sur ce poste (stdio) » / « par Internet (HTTP) » et « chargement à la demande » en libellé principal. Finit en français, mode normal.
 - `rag_lab`, joué juste après `rag_rerank` (index construit, faux modèles d'embedding et de
   reranking présents), à 1600 × 1000 : (1) le lien « RAG » de la barre haute est entier
   (`_fully_visible`), vers `/rag`, et toute la barre tient sur une ligne (`_bar_fits`) ; (2) sur

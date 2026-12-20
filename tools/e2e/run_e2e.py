@@ -7686,6 +7686,133 @@ def s_mcp_lab_page(r: Run) -> None:
         r.goto_app()
 
 
+# P-03 (F5): in the MCP workshop's servers, model (table) and schema panes, no text overflows
+# its box, no word is cut in the middle, and no two text boxes overlap. A word cut by the
+# wrapping shows as several line boxes for one word; a text wider than its box as a scroll
+# width above the client width. Leaves the blocks that scroll on purpose (`pre`).
+_MCP_NO_CUT_JS = """() => {
+  const problems = [];
+  const roots = ['servers', 'model', 'arch']
+    .map(p => document.querySelector(`.pane[data-pane="${p}"]`)).filter(Boolean);
+  const boxes = [];
+  // The box as seen: cut to the scrolling ancestors; null when scrolled out of sight.
+  const clipped = e => {
+    let r = e.getBoundingClientRect();
+    let left = r.left, top = r.top, right = r.right, bottom = r.bottom;
+    for (let a = e.parentElement; a; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = a.getBoundingClientRect();
+      left = Math.max(left, c.left); top = Math.max(top, c.top);
+      right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
+    }
+    return right > left && bottom > top ? {left, top, right, bottom} : null;
+  };
+  const visible = e => e.checkVisibility() && e.getBoundingClientRect().width > 0;
+  const name = e => (e.id ? '#' + e.id
+    : e.tagName.toLowerCase() + '.' + [...e.classList].join('.'));
+  const label = e => name(e)
+    + ' « ' + (e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40) + ' »';
+  for (const root of roots) {
+    for (const e of root.querySelectorAll('*')) {
+      if (!visible(e) || e.closest('pre, [hidden], .diagram-unrevealed, .mcp-sr-only')) continue;
+      const own = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
+      if (!own.length) continue;
+      const isSvg = e.namespaceURI === 'http://www.w3.org/2000/svg';
+      if (!isSvg && e.scrollWidth > e.clientWidth + 1) {
+        problems.push('déborde : ' + label(e) + ` (${e.scrollWidth} > ${e.clientWidth})`);
+      }
+      const rect = clipped(e);
+      if (rect) boxes.push([e, rect]);
+      for (const node of own) {
+        // A break after a hyphen is a wrap between words, not a cut: the parts are checked.
+        const re = /[^\\s_-]+/g;
+        let m;
+        while ((m = re.exec(node.textContent))) {
+          const range = document.createRange();
+          range.setStart(node, m.index);
+          range.setEnd(node, m.index + m[0].length);
+          const rects = [...range.getClientRects()].filter(q => q.width > 0);
+          const lines = new Set(rects.map(q => Math.round(q.top)));
+          if (lines.size > 1) problems.push(`mot coupé « ${m[0]} » dans ` + label(e));
+        }
+      }
+    }
+  }
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, ra] = boxes[i], [b, rb] = boxes[j];
+      if (a.contains(b) || b.contains(a)) continue;
+      const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+      const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+      if (w > 1 && h > 1) problems.push('chevauchement : ' + label(a) + ' / ' + label(b));
+    }
+  }
+  return problems;
+}"""
+
+
+def s_mcp_sans_coupure(r: Run) -> None:
+    """F5 (P-03): `/mcp` with the glossary connected, in `fr` then `de`, at 1280 × 720 and
+    1440 × 900, normal and projection mode: no overflow, no word cut, no overlap in the
+    servers, table and schema panes; « chargement à la demande » and the transports in plain
+    words. Always ends in French, at rest, in normal mode."""
+    page = r.page
+    try:
+        for lang in ("fr", "de"):
+            if r.state().get("language") != lang:
+                r.goto_app()
+                _switch_language(r, lang)
+            page.set_viewport_size({"width": 1440, "height": 900})
+            _goto_mcp(r)
+            ended = _mcp_connect(r, "local")
+            r.check(ended["status"] == "ok", f"{lang} : glossaire connecté", str(ended["status"]))
+            expect(page.locator("#mcp-doc-mode")).to_be_visible(timeout=15_000)
+            servers = page.locator("#mcp-servers").inner_text()
+            lazy = page.locator("#mcp-doc-mode").inner_text()
+            wanted = {
+                "fr": ("sur ce poste (stdio)", "par Internet (HTTP)", "chargement à la demande"),
+                "de": (
+                    "auf diesem Rechner (stdio)",
+                    "über das Internet (HTTP)",
+                    "Laden bei Bedarf",
+                ),
+            }[lang]
+            r.check(
+                wanted[0] in servers
+                and wanted[1] in servers
+                and wanted[2].lower() in lazy.lower()
+                and "Streamable" not in servers,
+                f"{lang} : transports en mots simples, nom technique en second ; "
+                "« chargement à la demande » en libellé principal",
+                f"{servers[:200]} ¦ {lazy}",
+            )
+            for width, height in ((1280, 720), (1440, 900)):
+                page.set_viewport_size({"width": width, "height": height})
+                for projection in (False, True):
+                    mode = "mode projection" if projection else "mode normal"
+                    if projection:
+                        _toggle_projection(page)
+                    time.sleep(0.4)
+                    problems = page.evaluate(_MCP_NO_CUT_JS)
+                    r.check(
+                        not problems,
+                        f"{lang}, {width} × {height}, {mode} : serveurs, tableau et schéma sans "
+                        "débordement, mot coupé ni chevauchement",
+                        " ; ".join(problems[:6]),
+                    )
+                    if projection:
+                        _toggle_projection(page)
+                        time.sleep(0.3)
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if page.evaluate("() => document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        r.goto_app()
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+
+
 def _mcp_busy_checks(r: Run) -> None:
     """A turn of the workshop running: « Occupé », « Se connecter » unavailable (focus kept),
     a direct connection refused, « Arrêter » of the MCP workshop unavailable."""
@@ -22665,6 +22792,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("rag_lab_wiki", s_rag_lab_wiki),  # V1.2 story 14
     ("mcp_lab", s_mcp_lab),  # story 6 (2026-09-30): captures 61 and 62
     ("mcp_lab_page", s_mcp_lab_page),  # restes du 2026-10-01: /mcp on its own side
+    ("mcp_sans_coupure", s_mcp_sans_coupure),  # F5 (P-03): /mcp without cut words
     ("compression", s_compression),
     ("harness_map", s_harness_map),
     ("compaction", s_compaction),  # V1.4 story 4 (CAP-5)
