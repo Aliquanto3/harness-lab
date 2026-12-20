@@ -5913,14 +5913,14 @@ def s_security_module(r: Run) -> None:
     page.goto(f"{r.stack.app_url}/security")
     card = page.locator("#sec-trifecta .trifecta")
     expect(card).to_be_visible(timeout=10_000)
+    # The page's event stream replays the session's past `bricks_changed` (the injection_doc's
+    # card, then the trio's launch) before the last one: wait for it to settle (review E1, pass 2).
+    ok, _ = r.poll(lambda: card.get_attribute("data-count") == "2", 10)
     go = card.locator(".trifecta-go")
     r.check(
-        card.get_attribute("data-count") == "2"
-        and go.count() > 0
-        and go.first.get_attribute("href") == "/",
+        ok and go.count() > 0 and go.first.get_attribute("href") == "/",
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
-        f"{card.get_attribute('data-count')} {go.count()} "
-        f"{go.first.get_attribute('href') if go.count() else None} {card.inner_text()[:600]}",
+        f"{card.get_attribute('data-count')} {go.count()}",
     )
     r.goto_app()
 

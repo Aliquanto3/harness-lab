@@ -215,3 +215,41 @@ tourne sur `pull_request`) : jugé sur les tests ciblés et les E2E locaux, CI a
   paramètre (E2E) ; `/api/security` `empty` et `trifecta` ; textes sans dev-notes (tests de
   contenu) ; pas de structure qui grossit (Complexité : 0 constat). `guardrails_on` non joué
   (extra `guardrails` absent).
+
+### Passe 2 (2026-12-20, SHA revu 3334bf83, CI absente)
+
+Base : rebasée sur `origin/main` 28a392f6 (H1 #257 fusionnée pendant la passe) ; deux conflits
+simples résolus en gardant les deux côtés (`scenarios.py` : `guide_steps` de H1 et `show_trifecta` ;
+`CHANGELOG.md` : les deux entrées). 12 commits avant et après le rebase. La CI de la PR #258
+tourne sur `pull_request` : jugé sur le contrôle rapide, les tests ciblés et les E2E locaux.
+
+- **Important**, medium, revue passe 1 (arbitrage de l'orchestrateur, consigné ici) : à
+  1280 × 720 la conversation gardait 107 px avec la bande repliée sur son propre rang (règle C1 :
+  138 px). **Corrigé** : la ligne repliée (« Trio létal 3 sur 3 » et ses trois pastilles) est un
+  bouton logé en fin de la ligne « À faire » (`#scenario-todo-row`, qui prend alors l'aspect de la
+  ligne) ; elle ouvre la carte au-dessus, bornée et défilante. `todo_text` du scénario raccourci
+  (fr/en/de : « Retirez un côté du trio, puis envoyez le prompt. ») et `summary_text` réduit à
+  « {count} sur 3 » pour que le bouton tienne sur la dernière ligne. E2E : 1280 × 720,
+  conversation 139,6 px (141,6 sans la ligne, marge faible) ; 1440 × 900, 290,8 px (292,8 sans).
+  Les autres scénarios gardent leur ligne « À faire » (E2E `scenario_todo` vert) ; le parcours
+  guidé de H1 ne concerne que le module 1 (aucun scénario `show_trifecta` n'a d'étapes).
+- **Nit**, low, revue passe 1 : « Aller au réglage » du côté « Contenu non fiable » menait toujours
+  à la carte Outils. **Corrigé** : Outils si un outil ou le document piégé l'allume, sinon RAG,
+  sinon MCP. Test `test_the_untrusted_side_points_to_the_setting_that_lights_it`.
+- **Nit**, low, revue : le contrôle E2E « page Sécurité : la même carte, à deux sur trois » lisait
+  la carte pendant que le flux d'événements rejouait les `bricks_changed` passés (comptes 1 puis 3
+  vus en échec intermittent). **Corrigé** dans l'E2E (attente du dernier état). Côté produit, la
+  carte de la page Sécurité peut passer un instant par d'anciens états au chargement ; non corrigé
+  (l'état final est juste).
+- **Nit**, low, revue : E2E `security_module` intermittent sur « l'envoi n'a lancé aucun tour en
+  5 s » (prompt du document piégé), de plus en plus fréquent pendant la passe, poste à 100 % de CPU
+  (une quinzaine de suites d'autres agents). Diagnostic : le serveur accepte l'envoi (`turn_id`),
+  le composeur affiche « Un tour est en cours » ; seul `turn_started` arrive après les 5 s du
+  collecteur. Charge du poste, pas un défaut de la story ; à confirmer sur la CI de la PR.
+- Vérifié sans constat (passe 1) : `ToolExecutor.run(hold=…)` est appelé avant l'aperçu H5 et
+  avant l'envoi, sur le seul chemin `_run_tool` (agent et sous-agent) ; `_hold_network` retient
+  `network` et `mcp_public` sauf la délégation, seulement tant que `_trap_document` est vrai (remis
+  à faux au lancement d'un autre scénario, à Réinitialiser, à Annuler) ; un envoi retenu laisse
+  `sent` à faux (serveur non marqué joint) ; le test MCP mord (hors module, `tools/call` part) ;
+  textes fr/en/de « aucun outil réseau ni serveur MCP public », phrase Beurer-Kellner reformulée,
+  `summary_text` traduit. Complexité : 0 constat.
