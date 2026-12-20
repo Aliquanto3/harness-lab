@@ -80,7 +80,7 @@ common:
     llm: "LLM"
     llm_title: "Atelier LLM : l'intérieur du modèle actif (tokens, vecteurs, génération token par token)"
     rag: "RAG"
-    rag_title: "Atelier RAG : l'architecture RAG à manipuler (découpage, embedding, base vectorielle, recherche, reranking)"
+    rag_title: "Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)"
     mcp: "MCP"
     mcp_title: "Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)"
     security: "Sécurité"

@@ -71,7 +71,7 @@ common:
     llm: "LLM"
     llm_title: "LLM workshop: inside the active model (tokens, vectors, token-by-token generation)"
     rag: "RAG"
-    rag_title: "RAG workshop: the RAG architecture to handle (chunking, embedding, vector database, search, reranking)"
+    rag_title: "RAG workshop: search, then answer (chunking, embedding, vector database, search, reranking)"
     mcp: "MCP"
     mcp_title: "MCP workshop: the MCP protocol to handle (JSON-RPC handshake, tool documentation, call)"
     security: "Security"
