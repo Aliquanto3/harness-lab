@@ -9,10 +9,11 @@ from pathlib import Path
 import pytest
 from test_bricks import HEADERS  # noqa: F401  (the fixtures of the RAG tests)
 from test_rag import build
-from test_rag_lab import _client, ready, run
+from test_rag_lab import _client, ended, ready, run
 
 PATH = re.compile(
-    r"(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|/tmp/|/var/|/home/|/Users/|/private/|AppData|pytest-of-",
+    r"(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|~[\\/]|/tmp/|/var/|/home/|/root/|/Users/|/private/"
+    r"|AppData|pytest-of-",
     re.IGNORECASE,
 )
 
@@ -131,4 +132,73 @@ def test_each_slow_view_says_loading_while_it_waits(name):
     js = (STATIC / name).read_text(encoding="utf-8")
     assert 'from "./rag-loading.js"' in js and ("whileLoading(" in js or "showLoading(" in js)
     helper = (STATIC / "rag-loading.js").read_text(encoding="utf-8")
-    assert 'aria-busy", "true"' in helper and 'role", "status"' in helper
+    # Review F6: no `aria-busy` on the box that holds the line (it would silence it).
+    assert 'aria-busy", "true"' not in helper and 'role", "status"' in helper
+
+
+# ---------- review F6: the unavailability messages and the load failures ----------
+
+
+def test_the_absent_index_names_its_place_in_the_repository_not_its_absolute_path(index):
+    from harness_lab import config
+
+    session, _ = ready(index)
+    index.unlink()
+    store = ended(run(session), "vector_store")
+    assert "index absent" in store["error_text"] and leaks(store) == []
+    # In the repository (the default `data/rag_index.sqlite`), the path the guide names.
+    assert config.shown_path(config.repo_root() / "data" / "rag_index.sqlite") == (
+        "data/rag_index.sqlite"
+    )
+
+
+def test_a_model_folder_is_named_as_the_installation_guide_names_it():
+    from harness_lab import config
+
+    assert config.shown_path(config.models_dir() / "embedding") == "models/embedding"
+    guide = (Path(__file__).resolve().parent.parent / "docs" / "installation.md").read_text(
+        encoding="utf-8"
+    )
+    assert "`models/embedding/`" in guide
+
+
+def test_a_model_that_fails_to_load_says_why_without_its_path(index, tmp_path):
+    from harness_lab import config
+
+    session, _ = ready(index)
+    where = config.models_dir() / "embedding" / "granite.gguf"
+    elsewhere = tmp_path / "pytest-of-x" / "other.gguf"
+
+    def broken(model):  # noqa: ANN001, ANN202 - the llama.cpp message names the files
+        raise RuntimeError(f"failed to load model from file: {where} (also {elsewhere!r})")
+
+    session._embedder_factory = broken
+    embedding = ended(run(session), "embedding")
+    assert embedding["status"] == "error", embedding
+    assert "RuntimeError" in embedding["error_text"] and leaks(embedding) == []
+    assert "models/embedding/granite.gguf" in embedding["error_text"]
+    assert "other.gguf" in embedding["error_text"]
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("open C:\\Users\\x\\AppData\\m.gguf failed", "open m.gguf failed"),
+        ("open C:/Users/x/m.gguf failed", "open m.gguf failed"),
+        ("open /home/x/.cache/m.gguf: denied", "open m.gguf: denied"),
+        ("see ~/models/m.gguf", "see m.gguf"),
+        ("4 km/h, Q4/s and 1/2", "4 km/h, Q4/s and 1/2"),
+        ("https://example.org/a/b", "https://example.org/a/b"),
+    ],
+)
+def test_a_librarys_message_keeps_its_words_and_loses_its_paths(text, shown):
+    from harness_lab import config
+
+    assert config.without_paths(text) == shown
+
+
+def test_a_file_error_gives_the_systems_reason_and_the_files_name():
+    from harness_lab import config
+
+    error = PermissionError(13, "Permission denied", "C:\\Users\\x\\AppData\\global.json")
+    assert config.error_text(error) == "Permission denied (global.json)"

@@ -1987,7 +1987,7 @@ class Loans:
                     noun=noun_text,
                     model=label_text,
                     error=type(exc).__name__,
-                    cause=str(exc),
+                    cause=config.error_text(exc),  # F6 (R-07): no path of the GGUF
                 ),
                 soft=soft,
             ) from exc

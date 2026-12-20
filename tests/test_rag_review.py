@@ -101,7 +101,7 @@ def test_fresh_install_offers_download_then_build_then_searches(tmp_path):
     wait_idle(session)
 
     written = [e for e in since(mark, "effect_applied") if e.payload["effect"] == "rag_index_write"]
-    assert len(written) == 1 and str(index) in written[0].payload["lines"][0]
+    assert len(written) == 1 and index.name in written[0].payload["lines"][0]  # F6: no abs. path
     assert (written[0].brick, written[0].component) == ("rag", "file.rag_index")
     states = [e.payload["state"] for e in since(mark, "session_state")]
     assert states[0] == "index_build" and states[-1] == "idle"
