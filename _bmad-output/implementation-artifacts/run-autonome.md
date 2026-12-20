@@ -251,3 +251,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:27 · L8 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #288) · bd602c54
 - 2026-12-21 00:28 · J3 · review · passe 1 (Opus) : 2 medium corrigés (CA9 tenu à 16 cartes par la barre d'onglets dans la ligne des contrôles, ancre du lien d'évitement) ; E2E model_catalog en échec, antériorité à prouver ; PR #289 · 5d46a46f
 - 2026-12-21 00:28 · J3 · review · passe 2 lancée (Sonnet, ciblée, model_catalog rejoué sur main) · 5d46a46f
+- 2026-12-21 00:30 · N6 · CI · verte après relance du job Ubuntu (test_engine_candidates, tirage aléatoire, sans lien) · 4033b4cb
+- 2026-12-21 00:30 · N6 · fusion · PR #285 MERGED ca764203 ; entrée SmolLM3 de deferred-work fermée · ca764203
+- 2026-12-21 00:30 · N6 · attente humaine · charger un vrai GGUF Qwen3 et vérifier qu'il obtient le lecteur hermes (fixture écrite d'après le gabarit officiel) · ca764203
