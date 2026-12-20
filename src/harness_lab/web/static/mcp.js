@@ -885,6 +885,24 @@ function renderSequence(model, { restoring = false } = {}) {
     }
   }
   $("mcp-seq-empty").hidden = model.phases.length > 0;
+  renderVersion(model.connect);
+}
+
+// G1: the protocol version of the last connection, as the connection negotiated it (the
+// `protocol_version` of `mcp_lab_connect_ended`), never a constant of the page.
+function renderVersion(connect) {
+  const version = connect?.status === "ok" ? connect.protocol_version : null;
+  $("mcp-version").textContent = version
+    ? text("revisions.version_text", { version })
+    : text("revisions.version_waiting_text");
+  $("mcp-version").dataset.version = version || "";
+}
+
+function renderRevisions() {
+  for (const [id, key] of [["mcp-revisions-new", "new_items"], ["mcp-revisions-existing", "existing_items"]]) {
+    const list = $(id);
+    list.replaceChildren(...(store.content?.revisions?.[key] ?? []).map((item) => el("li", null, item)));
+  }
 }
 
 // ---------- what a step shows (progressive discovery, AD-28) ----------
@@ -2440,6 +2458,8 @@ async function refresh() {
   alert.hidden = !body.content_error_text;
   alert.textContent = body.content_error_text || "";
   renderContent();
+  renderRevisions();
+  renderVersion(store.model?.connect);
   buildArch();
   buildBefore();
   // The last connection, rebuilt from its envelopes (AD-27): the same code as the stream's.

@@ -424,6 +424,44 @@ def test_before_integrations_missing_a_server_fails_validation():
 # ---------- the local server: a real child process ----------
 
 
+def test_protocol_version_shown_is_the_one_the_connection_negotiated(loop):
+    """G1: the version comes from the connection (the `initialize` answer the server sent),
+    not from a constant: it equals the answer's `protocolVersion`, and the content never
+    writes a revision of its own in `version_text`."""
+    session = mcp_session(loop)
+    _step_id, messages, ended = connect(session)
+    (answer,) = [
+        m.payload
+        for m in messages
+        if m.payload["direction"] == "from_server" and m.payload["method"] == "initialize"
+    ]
+    negotiated = json.loads(answer["jsonrpc"])["result"]["protocolVersion"]
+    assert ended["protocol_version"] == negotiated
+    assert negotiated and negotiated != "2026-07-28"  # legacy mode: not the current revision
+    session.close()
+    assert mcp_lab.Handshake().protocol_version is None  # no connection, nothing shown
+    content = mcp_lab.load_lab_content("fr")
+    assert "{version}" in content.revisions.version_text
+    assert not any(c.isdigit() for c in content.revisions.version_text)
+
+
+def test_revisions_box_follows_the_spec_table_without_a_mandatory_handshake():
+    """G1: « nouveau en juillet 2026 » vs « existait déjà, absent de l'atelier », dated, in
+    the three languages, and nothing says the handshake is mandatory."""
+    for language in ("fr", "en", "de"):
+        revisions = mcp_lab.load_lab_content(language).revisions
+        assert "2026-12-19" in revisions.consulted_text
+        assert "2026-07-28" in revisions.consulted_text and "2026-07-28" in revisions.new_title_text
+        assert len(revisions.new_items) == 6 and len(revisions.existing_items) == 3
+        assert "server/discover" in revisions.new_items[1]
+        assert "io.modelcontextprotocol/tasks" in revisions.new_items[4]
+        assert all("2025-06-18" in i for i in revisions.existing_items[:2])
+        assert "2025-11-25" in revisions.existing_items[2]
+        everything = " ".join([*revisions.new_items, *revisions.existing_items]).lower()
+        for forbidden in ("obligatoire", "mandatory", "required", "verpflichtend", "pflicht"):
+            assert forbidden not in everything
+
+
 def test_local_handshake_lists_the_three_primitives_and_leaves_the_brick(loop):
     session = mcp_session(loop)
     before = brick_state(session)

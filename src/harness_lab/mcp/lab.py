@@ -140,6 +140,27 @@ class PieceText(_Strict):
     meaning_text: str = Field(min_length=1)
 
 
+class RevisionsText(_Strict):
+    """G1: the protocol version the workshop shows (`{version}`, read from the connection) and
+    the dated box: what is new in July 2026, what already existed and the workshop does not
+    show. Facts from the audit SPEC's table (« Faits MCP vérifiés pour G1 »)."""
+
+    version_text: str = Field(min_length=1)
+    version_waiting_text: str = Field(min_length=1)
+    title_text: str = Field(min_length=1)
+    consulted_text: str = Field(min_length=1)
+    new_title_text: str = Field(min_length=1)
+    new_items: list[str] = Field(min_length=1)
+    existing_title_text: str = Field(min_length=1)
+    existing_items: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _version_placeholder(self) -> RevisionsText:
+        if "{version}" not in self.version_text:
+            raise ValueError("revisions.version_text : il manque {version}")
+        return self
+
+
 class BeforeText(_Strict):
     """« Avant MCP »: a schema of principle, nothing captured."""
 
@@ -185,6 +206,7 @@ class McpLabContent(_Strict):
     primitives: dict[str, PrimitiveText]
     servers: dict[str, ServerSourceText]
     restaurant: dict[str, PieceText]
+    revisions: RevisionsText
     before: BeforeText
 
     @model_validator(mode="after")

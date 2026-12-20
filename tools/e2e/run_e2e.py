@@ -7289,9 +7289,33 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "avant connexion : la Séquence invite à se connecter, aucune colonne, Architecture vide",
     )
 
+    # G1: the dated box (new in July 2026 / already existed), then the version read from the
+    # connection once connected.
+    box = page.locator("#mcp-revisions")
+    box_text = box.inner_text()
+    r.check(
+        box.is_visible()
+        and box.locator("h4").count() == 2
+        and box.locator("li").count() == 9
+        and "2026-12-19" in box_text
+        and "Nouveau en juillet 2026" in box_text
+        and "Existait déjà, absent de l'atelier" in box_text
+        and "obligatoire" not in box_text
+        and page.locator("#mcp-version").get_attribute("data-version") == "",
+        "/mcp : encadré daté (nouveau en juillet 2026 / existait déjà), sans « obligatoire »",
+        box_text[:200],
+    )
     # (2) The glossary's handshake: five methods captured, the lists, the tabs.
     ended = _mcp_connect(r, "local")
     r.check(ended["status"] == "ok", "poignée de main avec le glossaire local", str(ended)[:200])
+    shown_version = page.locator("#mcp-version").get_attribute("data-version")
+    r.check(
+        bool(ended["protocol_version"])
+        and shown_version == ended["protocol_version"]
+        and shown_version in page.locator("#mcp-version").inner_text(),
+        "/mcp : la version du protocole affichée est celle de la connexion",
+        f"{shown_version!r} / {ended['protocol_version']!r}",
+    )
     expect(page.locator('#mcp-seq li.mcp-row[data-key$=":lists"]')).to_be_attached(timeout=10_000)
     rpc = _mcp_rows(r, "rpc")
     methods = [row["method"] for row in rpc]
