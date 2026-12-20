@@ -22039,6 +22039,55 @@ _BOTTOM_BAR_JS = """() => {
 }"""
 
 
+def _bottom_bar_arrows(r: Run) -> None:
+    """Lot C (C2): the « previous / next scenario » arrows sit in the bar beside the picker, are the
+    first stops of the toolbar, and a greyed one writes its reason."""
+    page = r.page
+    _switch_language(r, "fr")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    time.sleep(0.3)
+    order = page.evaluate(
+        "() => ['scenario-picker','scenario-prev','scenario-next','gauge'].map("
+        "(id) => Math.round(document.getElementById(id).getBoundingClientRect().left))"
+    )
+    r.check(
+        order == sorted(order), "flèches ‹ › entre le sélecteur de scénario et la jauge", str(order)
+    )
+    page.locator("#scenario-prev").focus()
+    page.keyboard.press("ArrowRight")
+    on_next = page.evaluate("() => document.activeElement.id")
+    page.keyboard.press("ArrowRight")
+    after = page.evaluate("() => document.activeElement.id")
+    page.keyboard.press("Home")
+    home = page.evaluate("() => document.activeElement.id")
+    page.keyboard.press("End")
+    end = page.evaluate("() => document.activeElement.id")
+    r.check(
+        on_next == "scenario-next"
+        and after not in ("scenario-prev", "scenario-next", "")
+        and home == "scenario-prev"
+        and end == "reset-button",
+        "← → Début Fin : ‹ puis › puis la suite de la barre ; Début revient sur ‹",
+        f"{on_next} {after} {home} {end}",
+    )
+    # On the program's first scenario the first arrow is greyed and says why.
+    first = page.eval_on_selector_all(
+        "#scenario-picker option", "os => os.filter(o => o.value)[0].value"
+    )
+    r.launch(first)
+    time.sleep(0.5)
+    prev = page.evaluate(
+        "() => { const b = document.getElementById('scenario-prev');"
+        " const why = document.getElementById(b.getAttribute('aria-describedby'));"
+        " return [b.getAttribute('aria-disabled'), why?.textContent ?? '', why?.checkVisibility() ?? false]; }"
+    )
+    r.check(
+        prev[0] == "true" and prev[1].startswith("Premier scénario du programme") and prev[2],
+        "‹ grisé sur le premier scénario : sa raison est écrite et visible",
+        str(prev),
+    )
+
+
 def s_barre_du_bas(r: Run) -> None:
     """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
     bottom bar holds on one line, with the scenario's and the model's names readable,
@@ -22085,6 +22134,7 @@ def s_barre_du_bas(r: Run) -> None:
                 )
             if projection:
                 _toggle_projection(page)
+    _bottom_bar_arrows(r)
     page.set_viewport_size({"width": 1280, "height": 720})
     _switch_language(r, "fr")
 

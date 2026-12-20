@@ -293,6 +293,10 @@
        name kept); its lists and panels open upwards. -->
   <header class="top-bar" role="toolbar" aria-label="Barre du bas : scénario, jauge, fenêtre, évaluation de l'agent, volets, modèle, réinitialisation" data-i18n-aria-label="common.b2_ui.toolbar_label">
     <select id="scenario-picker" class="scenario-picker" aria-label="Scénario" data-i18n-aria-label="main.top_bar.scenario"></select>
+    <!-- Lot C (C2): « previous / next scenario » in the program's order, beside the picker; a
+         greyed arrow's reason is written by reasons.js (setUnavailable). -->
+    <button type="button" id="scenario-prev" class="scenario-nav" aria-label="Scénario précédent" data-i18n-aria-label="main.c2_scenario_nav_prev">‹</button>
+    <button type="button" id="scenario-next" class="scenario-nav" aria-label="Scénario suivant" data-i18n-aria-label="main.c2_scenario_nav_next">›</button>
     <div class="gauge" id="gauge">
       <div class="gauge-stack">
         <div class="gauge-bar" id="gauge-bar" role="group" aria-label="Jauge de contexte" data-i18n-aria-label="main.gauge.label">

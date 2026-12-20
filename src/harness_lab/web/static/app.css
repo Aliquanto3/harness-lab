@@ -4898,6 +4898,46 @@ body > .site-nav {
   user-select: all;
 }
 
+/* Lot C (C2): « previous / next scenario » arrows, compact icons (their name in aria-label); a
+   greyed arrow's reason is written over the bar's top edge (as .top-status), the first only. */
+.top-bar > .scenario-nav {
+  min-width: 28px;
+  min-height: var(--spacing-hit-target-min);
+  padding: 0;
+  margin-inline: -2px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+  border: 1px solid var(--color-on-ink-soft);
+  border-radius: var(--rounded-full);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  cursor: pointer;
+}
+
+.top-bar > .scenario-nav[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.top-bar > .c2-nav-reason {
+  position: absolute;
+  bottom: calc(100% + var(--spacing-1));
+  left: var(--spacing-4);
+  z-index: 20;
+  max-width: min(36rem, calc(100% - 2 * var(--spacing-4)));
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-full);
+  white-space: normal;
+  pointer-events: none;
+}
+
+.top-bar > .c2-nav-reason ~ .c2-nav-reason {
+  display: none;
+}
+
 /* ---------- lot C (C2, H-05): the bottom bar never cuts what names things ----------
    Last in the file: wins over the older minimums above. From 1280 px the bar holds on one
    line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
@@ -4954,6 +4994,11 @@ body > .site-nav {
 }
 
 @media (min-width: 1280px) and (max-width: 1440px) {
+  /* « Réinitialiser » says its symbol (its accessible name and tooltip unchanged). */
+  :root:not(.projection) .top-bar .reset-word {
+    display: none;
+  }
+
   :root:not(.projection) .top-bar > .gauge {
     display: grid;
     grid-template-columns: max-content;
@@ -4992,15 +5037,15 @@ body > .site-nav {
     min-width: max-content;
   }
 
-  /* Its texts stay larger than outside projection mode (14 px against 12), but not 15 and 18: at 1280
+  /* Its texts stay larger than outside projection mode (13 px against 12), but not 15 and 18: at 1280
      px the names, « Changer de modèle… » and « Évaluer l'agent » only then fit on one line. */
   :root.projection .top-bar {
-    --typography-label-font-size: 14px;
-    --typography-number-font-size: 14px;
+    --typography-label-font-size: 13px;
+    --typography-number-font-size: 13px;
   }
 
   .top-bar .cache-gauge-bar {
-    width: 40px;
+    width: 28px;
   }
 
   /* Projection mode: « Volets ▾ » and « Réinitialiser » say their symbols (accessible names and
