@@ -9,7 +9,7 @@ date: 2026-12-20
 # G8 - MCP sans état sur le serveur local du glossaire (décision 7 b)
 
 ## Décision d'Anaël (2026-12-19, option A)
-Un choix de révision dans l'Atelier MCP : « Sans état (2026-07-28) », par défaut, ou « Avec poignée de main (ancienne) ». La bibliothèque `mcp` reste en 2.2.0 ; `mcp/connection.py` (la brique) n'est pas touché. Essai préalable : `essai-g8-2026-12-19.md`.
+Un choix de révision dans l'Atelier MCP : « Sans état (2026-07-28) », par défaut, ou « Avec poignée de main (ancienne) ». La bibliothèque `mcp` reste en 2.2.0 ; `mcp/connection.py` (la brique) n'est pas touché. Essai préalable : `_bmad-output/implementation-artifacts/essai-g8-2026-12-19.md` de la branche d'état `chore/etat-run-2026-12-19` (le même serveur du glossaire parle les deux révisions ; repli de `auto` non vérifié à l'essai, vérifié ici par test).
 
 ## Comment
 - `mcp.Client(mode="auto")` pour « sans état » (`server/discover`, puis `_meta` dans chaque requête), `mode="legacy"` pour la poignée de main (`LabConnection(revision=…)`, `mcp/lab.py`).

@@ -785,6 +785,15 @@ function phaseSummary(phase) {
   return time;
 }
 
+// The texts of a phase's « Pourquoi ». « Par le modèle » is an `ask` without `of`: the phase
+// of a tool call. G8: a stateless opening has no handshake, its own « Pourquoi », except after
+// a fallback, where the handshake did take place (known at the phase's end).
+function phaseWhyKey(phase) {
+  const kind = phase.exchange === "ask" && phase.by === "model" ? "call" : phase.exchange;
+  const stateless = phase.start?.revision === "stateless" && !phase.end?.revision_fallback_text;
+  return kind === "connect" && stateless ? "g8_revision" : `phases.${kind}`;
+}
+
 function phaseNode(phase) {
   let node = phaseNodes.get(phase.key);
   if (node) return node;
@@ -803,10 +812,7 @@ function phaseNode(phase) {
   const meta = el("span", "mcp-phase-meta");
   toggle.append(chevron, title, meta);
   heading.append(toggle);
-  // « Par le modèle » is an `ask` without `of`: the phase of a tool call, its « Pourquoi ».
-  const kind = phase.exchange === "ask" && phase.by === "model" ? "call" : phase.exchange;
-  // G8: a stateless opening has no handshake: its own « Pourquoi ».
-  const whyKey = kind === "connect" && phase.start?.revision === "stateless" ? "g8_revision" : `phases.${kind}`;
+  const whyKey = phaseWhyKey(phase);
   const why = el("button", "mcp-phase-why", text(`${whyKey}.why_label_text`));
   why.type = "button";
   const whyBox = el("p", "mcp-phase-explain", text(`${whyKey}.why_text`));
@@ -857,6 +863,9 @@ function renderSequence(model, { restoring = false } = {}) {
     const node = phaseNode(phase);
     node.title.textContent = phaseTitle(phase);
     node.meta.textContent = ` · ${phaseSummary(phase)}`;
+    const whyKey = phaseWhyKey(phase); // G8: the fallback is only known at the end
+    node.why.textContent = text(`${whyKey}.why_label_text`);
+    node.whyBox.textContent = text(`${whyKey}.why_text`);
     if (fresh) startedPhases.push(phase.key);
   }
   for (const arrow of model.arrows) {

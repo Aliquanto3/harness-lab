@@ -816,10 +816,13 @@ class LabConnection(McpConnection):
             data = json.loads(text)
         except ValueError:
             return None
+        if not isinstance(data, dict):
+            return None
         error = data.get("error")
         if isinstance(error, dict):
             return str(error.get("message") or error.get("code") or "") or None
-        versions = (data.get("result") or {}).get("supportedVersions")
+        result = data.get("result")
+        versions = result.get("supportedVersions") if isinstance(result, dict) else None
         if isinstance(versions, list) and versions:
             return ", ".join(str(v) for v in versions)
         return None
