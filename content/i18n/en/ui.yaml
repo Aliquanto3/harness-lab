@@ -469,6 +469,13 @@ main:
     e3_remember_title: "To remember"
     e3_trainer_title: "For the trainer"
   # Lot H (H1): the guided tour, under the suggested prompts, and its box in "⋯".
+  h4_trainer:
+    toggle: "Trainer mode"
+    toggle_title: "Sends the facilitation notes to a separate window that the room does not see"
+    open: "Open the notes"
+    in_window: "Facilitation notes: in the trainer's window (“⋯” menu > “Open the notes”)."
+    log_on: "trainer mode on"
+    log_off: "trainer mode off"
   h1_guide:
     toggle: "Guided tour"
     toggle_title: "Shows the scenario's steps under the suggested prompts and points at the element to use"
@@ -1185,6 +1192,7 @@ main:
       harness_reset: "Reset"
       guide_changed: "Guided tour"
       guide_action: "Step done for you"
+      trainer_mode_changed: "Trainer mode"
       language_changed: "Language changed"
       tool_started: "Tool started"
       tool_ended: "Tool ended"

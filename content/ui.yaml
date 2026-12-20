@@ -483,6 +483,13 @@ main:
     e3_remember_title: "À retenir"
     e3_trainer_title: "Pour le formateur"
   # Lot H (H1) : le parcours guidé, sous les prompts suggérés, et sa case dans « ⋯ ».
+  h4_trainer:
+    toggle: "Mode formateur"
+    toggle_title: "Envoie les notes d'animation dans une fenêtre à part, que la salle ne voit pas"
+    open: "Ouvrir les notes"
+    in_window: "Notes d'animation : dans la fenêtre du formateur (menu « ⋯ » > « Ouvrir les notes »)."
+    log_on: "mode formateur activé"
+    log_off: "mode formateur désactivé"
   h1_guide:
     toggle: "Parcours guidé"
     toggle_title: "Montre les étapes du scénario sous les prompts suggérés et désigne l'élément à utiliser"
@@ -1199,6 +1206,7 @@ main:
       harness_reset: "Réinitialisation"
       guide_changed: "Parcours guidé"
       guide_action: "Étape faite à votre place"
+      trainer_mode_changed: "Mode formateur"
       language_changed: "Langue changée"
       tool_started: "Outil lancé"
       tool_ended: "Outil terminé"

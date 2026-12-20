@@ -469,6 +469,13 @@ main:
     e3_remember_title: "Zum Merken"
     e3_trainer_title: "Für den Trainer"
   # Lot H (H1): die geführte Tour unter den vorgeschlagenen Prompts und ihr Kästchen in „⋯“.
+  h4_trainer:
+    toggle: "Leitungsmodus"
+    toggle_title: "Schickt die Moderationsnotizen in ein eigenes Fenster, das der Raum nicht sieht"
+    open: "Notizen öffnen"
+    in_window: "Moderationsnotizen: im Fenster der Leitung (Menü „⋯“ > „Notizen öffnen“)."
+    log_on: "Leitungsmodus an"
+    log_off: "Leitungsmodus aus"
   h1_guide:
     toggle: "Geführte Tour"
     toggle_title: "Zeigt die Schritte des Szenarios unter den vorgeschlagenen Prompts und markiert das zu nutzende Element"
@@ -1185,6 +1192,7 @@ main:
       harness_reset: "Zurücksetzen"
       guide_changed: "Geführte Tour"
       guide_action: "Schritt für Sie ausgeführt"
+      trainer_mode_changed: "Leitungsmodus"
       language_changed: "Sprache geändert"
       tool_started: "Tool gestartet"
       tool_ended: "Tool beendet"

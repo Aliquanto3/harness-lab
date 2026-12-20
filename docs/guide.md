@@ -208,6 +208,30 @@ passez en lazy loading ou agrandissez la fenêtre, puis faites mettre l'instanta
 ajouter un scénario ou mettre à jour les instantanés, voir
 [Contribuer](../CONTRIBUTING.md#ajouter-un-scénario).
 
+### Mode formateur (notes d'animation hors de l'écran projeté)
+
+Chaque scénario a des notes d'animation (réglages, quoi dire, secours de rejeu, limites du petit
+modèle). Hors mode formateur, elles restent **repliées** dans la bulle « i » de la Vue humain : un
+apprenant seul y trouve de l'aide. Quand l'écran est projeté, ouvrir la bulle les montrerait à la
+salle ; le mode formateur les en sépare :
+
+1. Cochez **« ⋯ › Mode formateur »**, puis **« ⋯ › Ouvrir les notes »** : la fenêtre `/formateur`
+   s'ouvre (si le navigateur bloque les fenêtres surgissantes, le lien s'ouvre dans un onglet
+   de même nom). Posez-la sur l'écran du portable et projetez l'écran principal (écran étendu).
+2. La fenêtre suit le scénario lancé dans l'écran principal : son titre, sa place dans le parcours
+   (« Scénario 3 sur 12 »), la durée prévue du module, la ligne « À faire » que voit la salle,
+   l'étape du parcours guidé en cours, les **notes d'animation** en grand et le scénario suivant.
+   Un chronomètre compte le temps depuis le lancement du scénario ; sans alarme, il repart à zéro
+   au prochain lancement et n'est pas gardé.
+3. Dans l'écran principal, la bulle ne contient plus les notes : elle renvoie à la fenêtre.
+
+Garde-fous : **en mode projection, la bulle ne contient jamais les notes**, que le mode formateur
+soit coché ou non. En **écran dupliqué** (un seul écran projeté), la fenêtre n'aide pas : la salle
+la voit dès qu'on bascule dessus ; gardez alors les notes imprimées ou sur un autre appareil. Le
+mode formateur est un réglage de la séance (gardé par « Réinitialiser », jamais écrit dans les
+réglages de l'installation) ; la fenêtre ne change rien à la séance et ne montre ni conversation,
+ni clés, ni coût.
+
 ## Brique RAG, corpus et index
 
 La brique RAG cherche dans 27 textes fictifs (`content/corpus/`, l'organisation imaginaire

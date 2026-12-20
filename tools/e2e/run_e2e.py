@@ -23720,6 +23720,169 @@ def _tab_to(page: Page, selector: str, limit: int = 80) -> bool:
     return False
 
 
+def s_trainer_mode(r: Run) -> None:
+    """Lot H (H4): the trainer mode. Outside the mode and the projection, the notes stay folded
+    in the « i » bubble (E3); ticking « Mode formateur » in « ⋯ » sends them to `/formateur`,
+    opened in a second tab, which follows the scenario launched in the first (title, position,
+    notes, next, stopwatch) and says when the mode is off; the bubble then holds a pointer, never
+    the notes; in projection the bubble never holds them, in the mode or not. Ends with the mode
+    and the projection off."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _switch_language(r, "fr")
+    if _projection_on(page):
+        _toggle_projection(page)
+    if r.state().get("trainer_mode"):
+        r.api("POST", "/api/intentions/trainer_mode", {"enabled": False})
+    scenarios = _content("fr", "scenarios.yaml")["scenarios"]
+    first, second_id = scenarios["bare_llm"], scenarios["native_tools"]
+    notes = _flat(first["trainer_notes_text"])
+    popover = page.locator("#scenario-info-popover")
+    r.launch("bare_llm")
+
+    # 1. Outside the mode: the folded notes of E3, in the bubble.
+    r.check(
+        page.locator(".scenario-info-trainer").count() == 1
+        and notes in _flat(popover.text_content() or "")
+        and page.locator(".scenario-info-trainer-note").count() == 0,
+        "hors mode formateur : les notes restent repliées dans la bulle",
+    )
+    r.check(
+        page.locator("#trainer-open").is_hidden(), "hors mode : pas de lien « Ouvrir les notes »"
+    )
+
+    # 2. The mode ticked in « ⋯ »: the session's event, the link, a pointer in place of the notes.
+    seq = r.ev.mark()
+    _open_more(page)
+    page.locator("#trainer-mode").check()
+    r.ev.wait("trainer_mode_changed", seq, lambda p: p["enabled"] is True, 15)
+    link = page.locator("#trainer-open")
+    r.check(
+        r.state()["trainer_mode"] is True
+        and link.is_visible()
+        and _flat(link.inner_text()) == "Ouvrir les notes"
+        and link.get_attribute("href") == "/formateur"
+        and link.get_attribute("target") == "harness_lab_trainer",
+        "mode formateur coché : l'état de séance, le lien « Ouvrir les notes »",
+    )
+    r.check(
+        page.locator(".scenario-info-trainer").count() == 0
+        and notes not in _flat(popover.text_content() or "")
+        and "fenêtre du formateur" in _flat(popover.text_content() or ""),
+        "mode formateur : la bulle ne contient plus les notes, elle renvoie à la fenêtre",
+        _flat(popover.text_content() or "")[-160:],
+    )
+    _close_more(page)
+
+    # 3. The window, in a second tab: it follows the launched scenario.
+    window = page.context.browser.new_page(viewport={"width": 1280, "height": 800})
+    try:
+        window.goto(f"{r.stack.app_url}/formateur")
+        content = window.locator("#trainer-content")
+        expect(content).to_be_visible(timeout=15_000)
+        r.check(
+            window.locator("h1").inner_text() == "Notes du formateur"
+            and _flat(window.locator("#trainer-scenario").inner_text()) == first["title_text"]
+            and _flat(window.locator("#trainer-notes").inner_text()) == notes
+            and _flat(window.locator("#trainer-todo").inner_text()) == _flat(first["todo_text"])
+            and "sur" in window.locator("#trainer-position").inner_text()
+            and window.locator("#trainer-mode-off").is_hidden(),
+            "/formateur : titre, « À faire », notes exactes du scénario lancé, sa place",
+            _flat(window.locator("#trainer-notes").inner_text())[:80],
+        )
+        timer = window.locator("#trainer-timer")
+        ok, took = r.poll(lambda: timer.inner_text() not in ("", "0:00"), 5)
+        r.check(
+            ok and timer.get_attribute("role") == "timer",
+            "chronomètre : il avance depuis le lancement du scénario",
+            f"{timer.inner_text()} au bout de {took:.1f} s",
+        )
+        r.check(
+            window.locator("#trainer-next").inner_text() != ""
+            and window.locator("html").get_attribute("lang") == "fr"
+            and window.locator("a.skip-link").count() == 1,
+            "/formateur : scénario suivant, langue de la séance, lien d'évitement",
+        )
+        r.shot("h4-fenetre-formateur")
+
+        seq = r.ev.mark()
+        r.launch("native_tools")
+        ok, _ = r.poll(
+            lambda: (
+                _flat(window.locator("#trainer-notes").inner_text())
+                == _flat(second_id["trainer_notes_text"])
+            ),
+            15,
+        )
+        r.check(
+            ok
+            and _flat(window.locator("#trainer-scenario").inner_text()) == second_id["title_text"],
+            "un autre scénario lancé dans le principal : la fenêtre suit, notes exactes",
+        )
+        r.check(
+            _flat(window.locator("#trainer-live").inner_text())
+            == f"Scénario lancé : {second_id['title_text']}",
+            "la zone aria-live annonce le scénario lancé",
+            _flat(window.locator("#trainer-live").inner_text()),
+        )
+
+        # 4. The link opens the named window (a pop-up), the mode stays.
+        _open_more(page)
+        with page.expect_popup() as opened:
+            link.click()
+        popup = opened.value
+        popup.wait_for_load_state()
+        r.check(
+            popup.url.endswith("/formateur"),
+            "« Ouvrir les notes » ouvre la fenêtre du formateur",
+            popup.url,
+        )
+        popup.close()
+
+        # 5. The mode unticked: the bubble gets its folded notes back, the window says it is off.
+        seq = r.ev.mark()
+        _open_more(page)
+        page.locator("#trainer-mode").uncheck()
+        r.ev.wait("trainer_mode_changed", seq, lambda p: p["enabled"] is False, 15)
+        _close_more(page)
+        r.check(
+            page.locator(".scenario-info-trainer").count() == 1
+            and _flat(second_id["trainer_notes_text"]) in _flat(popover.text_content() or "")
+            and r.state()["trainer_mode"] is False,
+            "mode formateur décoché : les notes repliées reviennent dans la bulle",
+        )
+        ok, _ = r.poll(lambda: window.locator("#trainer-mode-off").is_visible(), 10)
+        r.check(ok, "la fenêtre dit que le mode formateur est désactivé")
+    finally:
+        window.close()
+
+    # 6. The projection: the bubble never holds the notes, in the mode or not.
+    try:
+        _toggle_projection(page)
+        r.check(
+            page.locator(".scenario-info-trainer").count() == 0
+            and _flat(second_id["trainer_notes_text"]) not in _flat(popover.text_content() or ""),
+            "projection, mode inactif : la bulle ne contient pas les notes",
+        )
+        r.api("POST", "/api/intentions/trainer_mode", {"enabled": True})
+        ok, _ = r.poll(lambda: page.locator(".scenario-info-trainer-note").count() == 1, 10)
+        r.check(
+            ok
+            and page.locator(".scenario-info-trainer").count() == 0
+            and _flat(second_id["trainer_notes_text"]) not in _flat(popover.text_content() or ""),
+            "projection, mode actif : un renvoi à la fenêtre, jamais les notes",
+        )
+        r.api("POST", "/api/intentions/trainer_mode", {"enabled": False})
+        _toggle_projection(page)
+        ok, _ = r.poll(lambda: page.locator(".scenario-info-trainer").count() == 1, 10)
+        r.check(ok, "fin de projection, mode inactif : les notes repliées reviennent")
+    finally:
+        if r.state().get("trainer_mode"):
+            r.api("POST", "/api/intentions/trainer_mode", {"enabled": False})
+        if _projection_on(page):
+            _toggle_projection(page)
+
+
 def s_projection_pages(r: Run) -> None:
     """Lot C (C3, K-03, H-06, I-18, decision 13 b). At 1280 x 720, in fr and de: « Mode
     projection » in « Affichage ▾ » on the six pages, the same toggle, remembered from one page
@@ -24233,6 +24396,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
+    ("trainer_mode", s_trainer_mode),  # lot H (H4): mode formateur, fenêtre des notes
     ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène
     ("finitions_communes", s_finitions_communes),  # lot C (C5): boutons, cartes, briques, numéros
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
