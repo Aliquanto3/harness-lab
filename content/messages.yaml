@@ -1981,6 +1981,7 @@ cloud:
   price:
     reason: "par million de tokens (entrée / sortie), relevé le {checked} ; le coût de chaque appel en est une estimation"
     line: "Prix : {price} {reason}"
+    long_tier: " ; au-delà de {tokens} tokens de prompt (cache compris), {price}"
     g3_stale: "Prix à revérifier : {provider}, {model}, relevé le {checked} (il y a {days} jours, plus de 60 jours). Les coûts affichés pour ce modèle peuvent être périmés."
 
 # `web/app.py`: the HTTP `detail` of a refused intention.

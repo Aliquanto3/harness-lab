@@ -257,11 +257,14 @@
    "format": "thinking_blocks",
    "on": {
     "thinking": {
-     "type": "enabled",
-     "budget_tokens": 1024,
+     "type": "adaptive",
+     "display": "summarized",
      "block_binding": {
       "prefix_mismatch_behavior": "drop_block"
      }
+    },
+    "output_config": {
+     "effort": "low"
     }
    },
    "off": {
@@ -276,7 +279,7 @@
     "</think>"
    ]
   },
-  "context": 200000,
+  "context": 1000000,
   "tpm": null,
   "window": null,
   "hosting_text": "Anthropic, États-Unis (inférence « global » par défaut ; pas de résidence dans l'UE)",
@@ -286,9 +289,7 @@
   "enabled": true,
   "key_env": "ANTHROPIC_API_KEY",
   "min_interval_s": null,
-  "sampling": [
-   "temperature"
-  ],
+  "sampling": [],
   "tool_call_extra": {},
   "pricing": {
    "input_usd_per_mtok": 0.1,

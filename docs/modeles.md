@@ -447,15 +447,15 @@ sur la ligne Gemma, ou posez `GEMINI_API_KEY`, qui sert aux deux préréglages. 
 `{"id": "gemma", "model": "gemma-4-31b-it", "impacts": {"provider": "google_genai", "model":
 "gemma-4-31b-it"}}`.
 
-**Claude (Anthropic, API Messages).** `claude_haiku` (`claude-haiku-4-5`, 200 000 tokens,
-1 $ / 5 $ par million de tokens) et `claude_sonnet` (`claude-sonnet-5`, 1 000 000 tokens,
+**Claude (Anthropic, API Messages).** `claude_haiku` (`claude-haiku-5-5`, 1 000 000 tokens,
+0,10 $ / 0,50 $ par million de tokens, 0,50 $ / 2,50 $ au-delà de 100 000 tokens de prompt) et `claude_sonnet` (`claude-sonnet-5`, 1 000 000 tokens,
 2 $ / 10 $) passent par l'API native d'Anthropic (`api = "anthropic_messages"`), pas par une
 couche compatible OpenAI : elle seule renvoie le raisonnement et accepte les outils avec lui.
 Clé : `ANTHROPIC_API_KEY` ou saisie sur la page Modèles (envoyée dans l'en-tête `x-api-key`).
 Conditions relevées le 2026-10-03 : les données de l'API ne servent pas à l'entraînement sans
 permission expresse et sont supprimées sous 30 jours ; inférence « global » par défaut (ou
 « us »), stockage aux États-Unis, pas de résidence dans l'UE. Brique Raisonnement allumée :
-Haiku raisonne avec un budget de 1 024 tokens, Sonnet en mode adaptatif (il décide s'il
+Haiku 5.5 (effort « low ») et Sonnet raisonnent en mode adaptatif (le modèle décide s'il
 raisonne), raisonnement résumé ; le résumé s'affiche au canal Raisonnement. Les blocs de
 raisonnement reçus repartent tels quels, signature comprise, au seul modèle qui les a produits.
 HarnessLab réécrivant l'historique par conception (fenêtre, troncature, compression, mémoire,
@@ -463,10 +463,9 @@ briques changées), chaque requête demande à Anthropic de jeter un raisonnemen
 plutôt que de refuser l'appel ; quand il le fait, le journal le dit (« Raisonnement jeté », avec
 la cause). Seuls les modèles qui font ce contrôle d'historique (Opus 5.5, Fable 5.1) peuvent
 produire cette ligne : avec les préréglages actifs, Haiku 5.5 et Sonnet 5, elle n'apparaît pas.
-La température (Atelier LLM, Haiku seulement) ne part que raisonnement éteint : Anthropic la
-refuse avec le raisonnement. Pas de top-p : Haiku 4.5 refusait la température et le top-p (gardé par prudence pour Haiku 5.5)
-ensemble. Le cache de prompt d'Anthropic
-est réglable (désactivé par défaut, 5 minutes ou 1 heure : `claude_cache` de `[cloud]` dans
+Aucun réglage d'échantillonnage n'est envoyé à Claude : Haiku 5.5 et Sonnet 5 demandent
+d'omettre température, top-p et top-k (l'Atelier LLM les grise avec la raison). Le cache de
+prompt d'Anthropic est réglable (désactivé par défaut, 5 minutes ou 1 heure : `claude_cache` de `[cloud]` dans
 `harness-lab.toml`, ou, dans le panneau « Fenêtre de contexte », le groupe de trois boutons
 « Cache de prompt de Claude »). Opus 5.5 figure en commentaire dans `harness-lab.toml` (son
 raisonnement ne s'éteint pas). Un compte sans crédit est refusé avec « le crédit du compte est épuisé » :

@@ -225,11 +225,22 @@ def price_reason_fr(entry: CloudModel, lang: str = "fr") -> str | None:
 
 
 def price_line_fr(entry: CloudModel, lang: str = "fr") -> str | None:
-    """FinOps, the diagnostic's « Prix » line; `None` without declared prices."""
+    """FinOps, the diagnostic's « Prix » line; `None` without declared prices. G3: with a
+    `long_prompt` tier, its threshold and its input / output prices at the end."""
     price = price_fr(entry, lang)
     if not price:
         return None
-    return msg("cloud.price.line", lang, price=price, reason=price_reason_fr(entry, lang))
+    line = msg("cloud.price.line", lang, price=price, reason=price_reason_fr(entry, lang))
+    tier = entry.pricing.long_prompt if entry.pricing is not None else None
+    if tier is None:
+        return line
+    sep = {"en": ",", "de": "."}.get(lang, " ")
+    tokens = f"{tier.above_tokens:,}".replace(",", sep)
+    long_price = (
+        f"{usd_price_fr(tier.input_usd_per_mtok, lang)} / "
+        f"{usd_price_fr(tier.output_usd_per_mtok, lang)}"
+    )
+    return line + msg("cloud.price.long_tier", lang, tokens=tokens, price=long_price)
 
 
 # G3: a price read more than this many days ago is flagged in the diagnostic.

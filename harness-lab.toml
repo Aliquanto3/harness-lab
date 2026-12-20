@@ -733,16 +733,17 @@ resend = false
 # Réflexion : renvoyée telle quelle, signature comprise (resend, format thinking_blocks), au
 # seul modèle qui l'a produite ; sans elle, une boucle d'outils avec réflexion est refusée.
 # La clé vient de ANTHROPIC_API_KEY ou se saisit sur la carte Anthropic (en-tête x-api-key).
-# Haiku 5.5 (G3, 2026-12-20 ; Haiku 4.5 avant) : réflexion manuelle, budget de 1 024 tokens,
-# sous la réserve de 1 536 (512 restent à la réponse) ; température réglable au « LLM nu »,
-# réflexion éteinte seulement (Anthropic la refuse avec la réflexion). Pas de top-p :
-# Haiku 4.5 refusait temperature et top_p ensemble (400, guide de migration relu le
-# 2026-10-03), gardé par prudence pour Haiku 5.5. NON VÉRIFIÉ SANS CLÉ RÉELLE : l'identifiant
-# claude-haiku-5-5 (connu d'EcoLogits 0.12, pas confirmé par /v1/models), la réflexion
-# manuelle avec budget_tokens (Sonnet 5 la refuse : si Haiku 5.5 aussi, passer à
-# type = "adaptive"), le refus de temperature + top_p, la fenêtre de 200 000 tokens (le palier
-# de prix commence à 100 000) et l'utilité de l'en-tête bêta.
-# Prix du 2026-12-20 : 0,10 $ / 0,50 $ par million de tokens, cache lu 0,01 $, écrit 0,125 $
+# Haiku 5.5 (G3, 2026-12-20 ; Haiku 4.5 avant), réglages relus dans la documentation
+# (platform.claude.com/docs/en/models/haiku-5-5/overview et migration-guide, 2026-12-20) :
+# identifiant claude-haiku-5-5, fenêtre de 1 000 000 tokens. Réflexion adaptative (le modèle
+# décide s'il réfléchit), résumée (display "summarized" : sans elle, le texte arrive vide),
+# effort « low » (output_config.effort ; medium par défaut) pour tenir dans la réserve de
+# 1 536 tokens ; budget_tokens est refusé (400). temperature, top_p et top_k sont à omettre :
+# aucun sampling déclaré, le « LLM nu » les grise avec sa raison. Un dernier tour assistant
+# (préremplissage) est refusé (400) : HarnessLab n'en envoie jamais. L'en-tête bêta sert
+# block_binding, comme pour Sonnet 5.
+# Prix du 2026-12-20 (platform.claude.com/docs/en/about-claude/pricing et la page du modèle
+# platform.claude.com/docs/en/models/haiku-5-5/overview) : 0,10 $ / 0,50 $ par million de tokens, cache lu 0,01 $, écrit 0,125 $
 # (5 min) ou 0,20 $ (1 h) ; au-delà de 100 000 tokens de prompt (cache compris, par requête),
 # tout est au palier haut (`long_prompt`, 0,50 $ / 2,50 $, cache 0,05 $ / 0,625 $ / 1 $).
 # Hérite du fournisseur anthropic : nom, adresse, API, en-tête de clé, anthropic-version,
@@ -754,15 +755,14 @@ recommended = true
 model = "claude-haiku-5-5"
 extra_headers = { "anthropic-beta" = "thinking-binding-controls-2026-08-01" }
 tools = true
-context = 200000
-sampling = ["temperature"]
+context = 1000000
 pricing = { input_usd_per_mtok = 0.10, output_usd_per_mtok = 0.50, cache_read_usd_per_mtok = 0.01, cache_write_usd_per_mtok = 0.125, cache_write_1h_usd_per_mtok = 0.20, long_prompt = { above_tokens = 100000, input_usd_per_mtok = 0.50, output_usd_per_mtok = 2.50, cache_read_usd_per_mtok = 0.05, cache_write_usd_per_mtok = 0.625, cache_write_1h_usd_per_mtok = 1.0 }, checked = "2026-12-20" }
 # GreenOps : EcoLogits 0.12.0 connaît claude-haiku-5-5 chez anthropic.
 impacts = { provider = "anthropic", model = "claude-haiku-5-5" }
 
 [cloud.models.reasoning]
 format = "thinking_blocks"
-on = { thinking = { type = "enabled", budget_tokens = 1024, block_binding = { prefix_mismatch_behavior = "drop_block" } } }
+on = { thinking = { type = "adaptive", display = "summarized", block_binding = { prefix_mismatch_behavior = "drop_block" } }, output_config = { effort = "low" } }
 off = { thinking = { type = "disabled" } }
 always = false
 resend = true

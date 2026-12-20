@@ -1956,6 +1956,7 @@ cloud:
   price:
     reason: "pro Million Tokens (Eingabe / Ausgabe), erhoben am {checked}; die Kosten jedes Aufrufs sind daraus geschätzt"
     line: "Preis: {price} {reason}"
+    long_tier: "; über {tokens} Prompt-Tokens (Cache inbegriffen): {price}"
     g3_stale: "Preis prüfen: {provider}, {model}, erhoben am {checked} (vor {days} Tagen, mehr als 60 Tage). Die angezeigten Kosten dieses Modells können veraltet sein."
 
 # `web/app.py`: the HTTP `detail` of a refused intention.

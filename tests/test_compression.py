@@ -644,7 +644,12 @@ def test_schema_draws_the_compressor_in_the_harness_process():
 # ---------- chat mode ----------
 
 
-def test_chat_mode_sends_the_compressed_reply_with_estimated_tokens():
+@pytest.mark.parametrize(
+    ("above_tokens", "price_in"),
+    [(None, 0.15), (100, 0.60), (10_000_000, 0.15)],
+    ids=["no_tier", "long_tier", "under_the_tier"],
+)
+def test_chat_mode_sends_the_compressed_reply_with_estimated_tokens(above_tokens, price_in):
     read = sse(
         delta(
             tool_calls=[
@@ -671,6 +676,13 @@ def test_chat_mode_sends_the_compressed_reply_with_estimated_tokens():
     provider = Provider(read, text)
     cfg = config.load_config()
     entry = cfg.cloud_model("groq")
+    if above_tokens is not None:
+        # G3: a long-prompt tier at 0,60 $ in; the first call's prompt (900) is above 100.
+        tier = config.CloudLongPromptPricing(
+            above_tokens=above_tokens, input_usd_per_mtok=0.60, output_usd_per_mtok=2.0
+        )
+        pricing = entry.pricing.model_copy(update={"long_prompt": tier})
+        entry = entry.model_copy(update={"pricing": pricing})
     config.write_api_key(entry.id, entry.host, SecretStr(SENTINEL))
     session = AppSession(cfg, cloud_factory=provider.factory, compressor_factory=Compressors())
     session.boot_cloud(entry).result()
@@ -682,8 +694,10 @@ def test_chat_mode_sends_the_compressed_reply_with_estimated_tokens():
 
     ended = events["compression_ended"][0]
     assert ended["estimated"] and ended["items"][0]["changed"]
-    # CAP-7, finops.md: on a cloud model, the saved tokens × its input price.
-    assert ended["saved_usd"] == pytest.approx(ended["saved_tokens"] * 0.15 / 1_000_000)
+    # CAP-7, finops.md: on a cloud model, the saved tokens × its input price; G3: the price
+    # of the tier of the prompt avoided.
+    assert ended["saved_tokens"] > 0
+    assert ended["saved_usd"] == pytest.approx(ended["saved_tokens"] * price_in / 1_000_000)
     # Story 9 (bilan de séance): joins the session's running total too.
     spends = [e for e in events["consumption_updated"] if e.get("compression_saved_usd")]
     assert spends[-1]["compression_saved_usd"] == pytest.approx(ended["saved_usd"])

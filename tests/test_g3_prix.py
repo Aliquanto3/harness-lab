@@ -8,7 +8,7 @@ from datetime import date, timedelta
 import pytest
 
 from harness_lab import config, greenops
-from harness_lab.cloud import PRICE_MAX_AGE_DAYS, stale_price_alerts
+from harness_lab.cloud import PRICE_MAX_AGE_DAYS, price_line_fr, stale_price_alerts
 from harness_lab.models.cloud_base import call_cost, cost_ring
 from harness_lab.session.diagnostic import DiagnosticSession
 
@@ -70,6 +70,20 @@ def test_a_price_without_tier_is_unchanged_whatever_the_prompt_size():
     pricing = config.load_config().cloud_model("claude_sonnet").pricing
     assert pricing.long_prompt is None
     assert call_cost(pricing, 500_000, 0, "api").input_usd == pytest.approx(500_000 * 2.0 / 1e6)
+
+
+@pytest.mark.parametrize(
+    ("lang", "said"),
+    [
+        ("fr", "au-delà de 100 000 tokens de prompt (cache compris), 0,50 $ / 2,50 $"),
+        ("en", "above 100,000 prompt tokens (cache included), $0.50 / $2.50"),
+        ("de", "über 100.000 Prompt-Tokens (Cache inbegriffen): 0,50 $ / 2,50 $"),
+    ],
+)
+def test_the_price_line_names_the_long_tier(lang, said):
+    assert price_line_fr(_haiku(), lang).endswith(said)
+    sonnet = config.load_config().cloud_model("claude_sonnet")
+    assert said.split(" ")[0] not in price_line_fr(sonnet, lang)  # no tier, no mention
 
 
 # ---------- the age alert ----------
