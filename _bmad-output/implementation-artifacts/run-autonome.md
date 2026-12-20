@@ -557,3 +557,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:24 · G1 · review · lancé · f4f2031d
 - 2026-12-20 08:25 · G3 · second-avis · 2 medium (économie de compression sans palier ; préréglage Haiku 5.5 aux réglages de 4.5) et 3 low ; l'orchestrateur confirme dans la doc officielle que budget_tokens et temperature cassent un appel réel sur Haiku 5.5 (high) · e6be9057
 - 2026-12-20 08:25 · G3 · review · lancé (Opus) · e6be9057
+- 2026-12-20 08:29 · G1 · review · passe 1 : 1 medium corrigé (version affichée après fermeture), 2 low corrigés ; PR ouverte ; passe 2 lancée (Sonnet) · d1b45832
