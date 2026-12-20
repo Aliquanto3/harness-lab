@@ -135,7 +135,7 @@ development_status:
   p7-compaction-paliers-jauge-deux-paliers: backlog
   p9-module-planifier-deleguer-scenarios-cas: backlog
   # Lots N, Q (spec-harness-lab-v2-modeles-donnees)
-  n0-essai-mixte-format-chat-serveurs: review
+  n0-essai-mixte-format-chat-serveurs: done
   n1-moteur-serveur-local-format-chat: backlog
   n2-choisir-voie-modele-servi-page: backlog
   n3-serveur-fait-prompt-forme-serveur: backlog

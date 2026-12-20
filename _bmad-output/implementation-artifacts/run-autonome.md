@@ -149,3 +149,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:38 · J1 · dev · fini : models/other_models.py, route GET /api/other_models, 17 tests ; role_text ajouté à undeclared, ids des garde-fous provisoires · 6aebb6da
 - 2026-12-20 23:38 · J1 · second-avis · lancé (Haiku) · 6aebb6da
 - 2026-12-20 23:38 · P0 · dev · lancé (Sonnet), RAM libre 5,3 Go, 3 stories en développement (L1, J3, P0) · 28c4313e
+- 2026-12-20 23:38 · N0 · CI · verte · e6374db7
+- 2026-12-20 23:38 · N0 · fusion · PR #277 MERGED 447fdf19 · 447fdf19
+- 2026-12-20 23:38 · N0 · attente humaine · jouer le relevé (commandes en tête de rapport-essai-n0.md), puis lire le verdict avant N1, N5, N8 · 447fdf19
