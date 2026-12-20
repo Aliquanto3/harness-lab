@@ -715,9 +715,16 @@ def _stays_under(folder: Path, relative: str) -> bool:
 
 
 def _host_ok(url: str, hosts: list[str], is_host_allowed: Callable[[str, list[str]], bool]) -> bool:
-    """J2: the host of `url` is one of `[net].allowed_hosts` (the one list, AD-15)."""
-    host = urlsplit(url).hostname
-    return bool(host) and is_host_allowed(host, hosts)
+    """J2: `url` is https on a host of `[net].allowed_hosts` (the one list, AD-15). The
+    loopback, that `net` always lets through, is no Hugging Face host: refused here."""
+    parts = urlsplit(url)
+    host = parts.hostname
+    return (
+        parts.scheme == "https"
+        and bool(host)
+        and not is_loopback(host)
+        and is_host_allowed(host, hosts)
+    )
 
 
 def _under(path: str, folder: str) -> bool:
@@ -1700,6 +1707,8 @@ class Config:
                 urls.append(model.gated_probe or "")
             if len(model.id) > GUARDRAIL_ID_MAX:
                 why = "too_long"
+            elif any(m.id == model.id for m in valid):
+                why = "duplicate_id"
             elif any(m.guardrail == model.guardrail for m in valid):
                 why = "duplicate_type"
             elif model.guardrail == "injection" and not model.gated_probe:

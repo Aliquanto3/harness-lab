@@ -205,6 +205,41 @@ def test_settings_json_cannot_replace_the_section(tmp_path, monkeypatch):
     assert cfg.get("guardrails", "other") == 1  # the rest of the section still merges
 
 
+def test_an_id_already_taken_is_left_out_whatever_its_guardrail():
+    cfg = config.Config(
+        values=_values(_entry("injection", "same", INJ_BODY), _entry("toxicity", "same", TOX_BODY))
+    )
+    models, errors = cfg.guardrail_models
+    assert [(m.id, m.guardrail) for m in models] == [("same", "injection")]
+    assert [str(e) for e in errors] == [
+        "Classifieur de garde-fou « same » écarté : un autre classifieur de "
+        "[[guardrails.models]] porte déjà cet id (le premier valide est gardé). "
+        "Renommez-le dans harness-lab.toml, puis relancez HarnessLab."
+    ]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1:8000/model.onnx",
+        "https://127.0.0.1/model.onnx",
+        "https://localhost/model.onnx",
+        "http://huggingface.co/x/model.onnx",
+    ],
+)
+def test_the_loopback_and_plain_http_are_no_hugging_face_host(url):
+    bad = _entry("toxicity", "tox", TOX_BODY)
+    bad["files"][0]["url"] = url
+    models, errors = config.Config(values=_values(bad)).guardrail_models
+    assert models == [] and len(errors) == 1
+
+
+def test_a_plain_http_probe_is_left_out():
+    bad = _entry("injection", "inj", INJ_BODY, gated_probe="http://huggingface.co/x/config.json")
+    models, errors = config.Config(values=_values(bad)).guardrail_models
+    assert models == [] and "hôte autorisé" in str(errors[0])
+
+
 # ---------- the session: target, token, licence ----------
 
 
@@ -345,6 +380,21 @@ def test_a_card_with_files_but_no_token_says_the_token_is_required():
     session.close()
 
 
+def test_the_injection_target_without_a_token_is_refused_even_with_its_files_present():
+    hub = Hub()
+    session = _session(hub)
+    dest = config.models_dir() / "guardrails/injection"
+    dest.mkdir(parents=True)
+    (dest / "model.onnx").write_bytes(INJ_BODY)
+    with pytest.raises(SendRefused) as refused:
+        session.download_model(f"guardrail:{INJ_ID}")
+    assert str(refused.value.reason_text) == (
+        "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
+    )
+    assert hub.events == []
+    session.close()
+
+
 def test_an_unknown_target_is_a_key_error():
     session = _session(Hub())
     with pytest.raises(KeyError):
@@ -352,18 +402,19 @@ def test_an_unknown_target_is_a_key_error():
     session.close()
 
 
-def test_a_target_outside_idle_is_refused_before_the_token_is_read(monkeypatch):
+def test_a_target_outside_idle_is_refused_before_the_token_is_read():
+    """No token saved: had the token been read first, the refusal would ask for it. The
+    refusal says the session is busy, and nothing more reached the Hub."""
     gate = threading.Event()
     hub = Hub(gate=gate)
     session = _session(hub)
     session.download_model(f"guardrail:{TOX_ID}")  # the state is now `download`
-    reads: list[int] = []
-    monkeypatch.setattr(config, "hf_token", lambda: reads.append(1))
-    with pytest.raises(SendRefused):
+    with pytest.raises(SendRefused) as refused:
         session.download_model(f"guardrail:{INJ_ID}")
-    assert reads == []
+    assert "Jeton Hugging Face" not in str(refused.value.reason_text)
     gate.set()
     _wait_idle(session)
+    assert [e[0] for e in hub.events] == ["GET"]  # the toxicity file only, no probe
     session.close()
 
 

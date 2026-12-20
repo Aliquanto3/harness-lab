@@ -4,9 +4,11 @@ output. Fake classifiers only (as `test_guardrails.py`): no test loads a real mo
 from __future__ import annotations
 
 import json
+import socket
 
 from fake_engine import FakeEngine, booted_session
 
+from harness_lab import config
 from harness_lab.guardrails.contract import Classification, Entity
 from harness_lab.guardrails.manager import GuardrailsManager
 from harness_lab.trace.journal import get_journal
@@ -199,13 +201,8 @@ def test_toxicity_missing_from_the_disk_is_not_installed_and_nothing_is_download
     """J2: no silent download at the first turn. The real classifier, its files absent: the
     verdict is `not_installed`, the turn goes through, and any download would fail the test."""
     from harness_lab.guardrails.toxicity import ToxicityGuardrail
-    from harness_lab.models import download
 
-    def forbidden(*args, **kwargs):
-        raise AssertionError("a download was started")
-
-    monkeypatch.setattr(download, "download_files", forbidden)
-    monkeypatch.setattr(download, "create_client", forbidden)
+    _refuse_the_network(monkeypatch)
     engine = FakeEngine(output="bonjour")
     session = booted_session(engine)
     session._guardrails_missing = None
@@ -222,3 +219,48 @@ def test_toxicity_missing_from_the_disk_is_not_installed_and_nothing_is_download
         assert "onglet Autres modèles" in verdict["detail_text"]
     assert events["turn_ended"][0]["status"] != "blocked"
     assert len(engine.calls) == 1  # the model answered
+    assert not (config.models_dir() / "guardrails").exists()
+
+
+def _refuse_the_network(monkeypatch) -> None:
+    """Only the network is refused (REVIEW.md): any connection or name lookup fails the test."""
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("the turn touched the network")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
+
+
+def test_prompt_guard_with_a_token_but_no_file_is_not_installed_and_downloads_nothing(
+    monkeypatch,
+):
+    """J2 review: a saved token does not turn a turn into a silent 81 MB download
+    (licence probe included): `not_installed`, the turn goes through, nothing on disk."""
+    from pydantic import SecretStr
+
+    from harness_lab.guardrails.injection import PromptGuardGuardrail
+
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    config.write_hf_token(SecretStr("hf_turn_token"))
+    _refuse_the_network(monkeypatch)
+    engine = FakeEngine(output="bonjour")
+    session = booted_session(engine)
+    session._guardrails_missing = None
+    session._guardrails = GuardrailsManager({"injection": PromptGuardGuardrail})
+    session.set_brick("guardrails", True)
+    # The switch only acts once Prompt Guard is ready (`set_guardrail_mode`); here its files
+    # went away after the mode was set (deleted by hand, another copy of the models folder).
+    session._guardrails.set_mode("injection", "block")
+
+    events = _run(session, "bonjour tout le monde")
+
+    verdicts = events["guardrail_verdict"]
+    assert verdicts and all(v["status"] == "not_installed" for v in verdicts)
+    assert verdicts[0]["detail_text"] == (
+        "Non installé : Prompt Guard 2 est à télécharger (« Installer » de la brique "
+        "Garde-fous, ou page Modèles, onglet Autres modèles)."
+    )
+    assert events["turn_ended"][0]["status"] != "blocked"
+    assert len(engine.calls) == 1
+    assert not (config.models_dir() / "guardrails").exists()

@@ -133,17 +133,33 @@ class PromptGuardGuardrail:
         on_progress: Callable[[int, int], None] | None = None,
         cancel: CancelToken | None = None,
     ) -> None:
+        """The explicit load (the brick's « Installer »): downloads the missing files,
+        Meta's licence checked first."""
+        self._load(on_progress, cancel, download=True)
+
+    def _load(
+        self,
+        on_progress: Callable[[int, int], None] | None = None,
+        cancel: CancelToken | None = None,
+        *,
+        download: bool,
+    ) -> None:
         if self.loaded:
             return
         token = config.hf_token()
         if token is None:
             raise NotInstalled(str(Message("guardrails.injection.no_token")))
+        model = declared()
+        dest = _dest()
+        missing = missing_files(model.files, dest)
+        if missing and not download:
+            # J2 review: no silent download at a turn, token saved or not (like toxicity):
+            # « Installer » or the `guardrail:<id>` target is the learner's choice.
+            raise NotInstalled(str(Message("guardrails.injection.not_installed")))
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
-        model = declared()
-        dest = _dest()
-        if missing_files(model.files, dest):
+        if missing:
             check_licence(token.get_secret_value(), probe=model.gated_probe)
             headers = {"Authorization": f"Bearer {token.get_secret_value()}"}
             download_files(
@@ -162,7 +178,7 @@ class PromptGuardGuardrail:
         )
 
     def classify(self, text: str) -> Classification:
-        self.ensure_loaded()
+        self._load(download=False)
         names = [i.name for i in self._session.get_inputs()]
         enc = self._tokenizer.encode(text)
         ids = np.array([enc.ids], dtype=np.int64)

@@ -116,3 +116,46 @@ Choix d'un autre classifieur par l'apprenant (D5 : non, réservé).
 9. **Tests ajoutés** : pas d'`Authorization` pour la toxicité ; sonde comptée avant le premier GET ; second
    modèle du même type ; `..` ; `HF_TOKEN` ; cible hors `idle` sans lecture du jeton ; non-fuite du jeton
    balayant réponses, trace, `settings.json` et le message d'échec d'`install_prompt_guard`.
+
+## Revue
+
+### Passe 1 (2026-12-21, SHA revu 48d97a28, CI absente)
+
+Branche rebasée sur `origin/main` (26cc6897 : J3, N6, J13, L8, L1) ; seul conflit, quatre captures E2E
+binaires `01*-diagnostic-*.jpg`, résolues du côté de `main`. CI de branche non lancée : consigne de
+l'orchestrateur, pas de push.
+
+- **Important** · medium · second avis (1) · corrigé : jeton enregistré et fichiers de Prompt Guard absents, le
+  `classify` d'un tour lançait `check_licence` puis ~81 Mo en silence (atteignable si les fichiers disparaissent
+  après la pose du mode). `classify` charge sans télécharger (`_load(download=False)`) : verdict `not_installed`
+  avec `guardrails.injection.not_installed` (fr, en, de) ; seuls « Installer » (`ensure_loaded`) et la cible
+  `guardrail:<id>` téléchargent. Test `test_prompt_guard_with_a_token_but_no_file_is_not_installed_and_downloads_nothing`.
+- **Nit** · low · second avis (2) · corrigé : un id déjà pris par un autre type (`same` en injection et
+  toxicity) passait ; rejeté avec `config.guardrail_models.duplicate_id`, test.
+- **Nit** · low · second avis (3) · reporté : `declared()` et `is_installed()` relisent `load_config()` (~11 ms)
+  au lieu de `self.cfg`. Le manager construit ses classifieurs sans argument et lit `is_installed` sur la
+  fabrique : passer la cfg demande de refondre les fabriques. Section lue du toml seul (décision 6), donc
+  pas d'écart de valeur avec `self.cfg` ; coût seulement sur la carte injection non chargée.
+- **Nit** · low · second avis (4) · corrigé : `INJECTION_ID`, `TOXICITY_ID`, `INJECTION_LICENSE` retirés ;
+  sans déclaration valide, la carte grisée a pour clé `guardrail:injection` / `guardrail:toxicity` et pas de
+  licence.
+- **Nit** · low · second avis (5) · corrigé en partie : le test du tour sur la toxicité ne remplace plus
+  `download.download_files` / `create_client` mais refuse le réseau (`socket`) ; le test hors `idle` ne remplace
+  plus `config.hf_token` (prouvé par la raison du refus, sans jeton enregistré). Restent, justifiés :
+  `om._find_spec` (présence des extras du poste, comme les tests de J1), `config.repo_root` (dossier du toml
+  dans `tmp_path`), `injection.create_client` (seul point d'injection du `MockTransport` sur le chemin
+  `install_prompt_guard`), modules `onnxruntime`/`tokenizers` factices (paquets tiers).
+- **Nit** · low · second avis (6) · corrigé : `_host_ok` exige https et refuse la boucle locale (que
+  `is_host_allowed` laisse passer) pour les fichiers et `gated_probe` ; tests `127.0.0.1`, `localhost`, http.
+- **Nit** · low · second avis (7) · corrigé : tests d'unicité, de premier tour avec jeton, de cible injection
+  sans jeton avec fichiers présents.
+- **Nit** · low · revue · noté : sans déclaration valide d'un type, la raison affichée est la première erreur
+  de la section, qui peut concerner l'autre type (les messages ne portent pas le type).
+- **Nit** · low · revue · noté : le commit de code embarque des captures E2E régénérées (`14-hooks-h1-bloque.jpg`,
+  `e1-*.jpg` neuves), sans lien avec J2 ; laissées.
+
+Tests : `test_guardrail_models`, `test_guardrails_turn`, `test_other_models`, `test_guardrails*`,
+`test_net_guard`, `test_bricks`, `test_security_page`, `test_hooks`, `test_security_landmarks`,
+`test_rag_attack*`, garde-fous de textes : verts. E2E security_page, hooks, security_module : 85 PASS, 0 échec ;
+guardrails_on SKIP (extra `guardrails` absent du poste) : à rejouer par Anaël avec l'extra
+(`uv sync --extra guardrails`, puis la commande E2E `--only guardrails_on`).

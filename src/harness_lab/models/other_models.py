@@ -39,15 +39,11 @@ _PUBLISHERS = {
     "deberta-v3-xsmall-zeroshot": "MoritzLaurer",
 }
 
-# Until J2 declares them in the toml: the guardrails' classifiers and spaCy's model.
-INJECTION_ID = "llama-prompt-guard-2-22m"
-TOXICITY_ID = "distilbert-multilingual-toxicity"
+# spaCy's model (a wheel, not a download; J2: the classifiers are `[[guardrails.models]]`'s).
 PII_ID = "spacy-fr-core-news-sm"
 OPENROUTER_ID = "openrouter"
 RULES_ID = "rules"
 SPACY_FILES_MB = 15  # `fr_core_news_sm`'s wheel, about 15 MB (cadrage § 1)
-# Licence of the weights Prompt Guard 2 derives from (guardrails/injection.py, docstring).
-INJECTION_LICENSE = "Llama 4 Community"
 
 _ONNX_PACKAGES = ("onnxruntime", "tokenizers")
 _SPACY_PACKAGES = ("spacy", "fr_core_news_sm")
@@ -369,17 +365,15 @@ class _Builder:
     def _guardrails(self) -> list[OtherModel]:
         return [
             self._guardrail_classifier(
-                "injection", INJECTION_ID, publisher="Meta", first_use="reasons.to_download_token"
+                "injection", publisher="Meta", first_use="reasons.to_download_token"
             ),
             self._guardrail_classifier(
-                "toxicity", TOXICITY_ID, publisher="gravitee-io", first_use="reasons.to_download"
+                "toxicity", publisher="gravitee-io", first_use="reasons.to_download"
             ),
             self._spacy(),
         ]
 
-    def _guardrail_classifier(
-        self, kind: str, fallback_id: str, *, publisher: str, first_use: str
-    ) -> OtherModel:
+    def _guardrail_classifier(self, kind: str, *, publisher: str, first_use: str) -> OtherModel:
         """J2: a classifier declared in `[[guardrails.models]]`, its files under
         `models/guardrails/<kind>`, downloaded by the target `guardrail:<id>`. Without a valid
         declaration the card stays, greyed, with the section's own reason. Prompt Guard also
@@ -401,10 +395,10 @@ class _Builder:
             errors = self.cfg.guardrail_models[1]
             reason = errors[0].render(self.lang) if errors else ""
             return OtherModel(
-                key=f"guardrail:{fallback_id}",
+                key=f"guardrail:{kind}",  # no declared id: the guardrail's own name
                 files_mb=None,
                 ram_mb=None,
-                license=INJECTION_LICENSE if kind == "injection" else None,
+                license=None,
                 state="unavailable",
                 reason_text=reason,
                 download_target=None,

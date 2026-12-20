@@ -992,6 +992,7 @@ config:
     invalid: "Klassifikator der Leitplanke \"{name}\" ausgelassen: ungültige Deklaration ({fields}). Korrigieren Sie [[guardrails.models]] in harness-lab.toml und starten Sie HarnessLab neu."
     too_long: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Seine ID ist länger als {max} Zeichen. Kürzen Sie sie in harness-lab.toml und starten Sie HarnessLab neu."
     duplicate_type: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Ein anderer Klassifikator aus [[guardrails.models]] bedient diese Leitplanke bereits (der erste gültige bleibt)."
+    duplicate_id: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Ein anderer Klassifikator aus [[guardrails.models]] trägt bereits diese ID (der erste gültige bleibt). Benennen Sie ihn in harness-lab.toml um und starten Sie HarnessLab neu."
     no_probe: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Die Injektions-Leitplanke braucht gated_probe, die Seite des offiziellen Repositorys, die vor allen Gewichten mit dem Token abgefragt wird."
     outside: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Seine Dateien müssen je nach Leitplanke unter guardrails/injection/ oder guardrails/toxicity/ im Modellordner liegen. Korrigieren Sie files in harness-lab.toml und starten Sie HarnessLab neu."
     host: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Eine seiner Adressen liegt nicht auf einem in [net].allowed_hosts erlaubten Host. Korrigieren Sie sie in harness-lab.toml und starten Sie HarnessLab neu."
@@ -1975,6 +1976,7 @@ guardrails:
     install_failed: "Der Download von Prompt Guard 2 ist fehlgeschlagen: {cause}. Prüfen Sie das Token (Llama-4-Community-Lizenz akzeptiert?) und das Netzwerk, und klicken Sie dann erneut auf « Installieren »."
     licence_refused: "Zugriff auf das offizielle Modell von Meta verweigert: Akzeptieren Sie zuerst die Llama-4-Community-Lizenz auf der Meta-Seite des Modells ({url}), angemeldet mit dem Konto dieses Tokens, und klicken Sie dann erneut auf « Installieren »."
     target_needs_token: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
+    not_installed: "Nicht installiert: Prompt Guard 2 muss heruntergeladen werden (« Installieren » im Baustein Leitplanken oder Seite Modelle, Reiter Weitere Modelle)."
     licence_unchecked: "Kreuzen Sie « Ich habe die Llama-4-Community-Lizenz auf Hugging Face akzeptiert » an, bevor Sie Prompt Guard 2 installieren."
     built_with: "Built with Llama"
   toxicity:

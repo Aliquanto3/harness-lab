@@ -989,6 +989,7 @@ config:
     invalid: "Guardrail classifier \"{name}\" left out: invalid declaration ({fields}). Fix [[guardrails.models]] in harness-lab.toml, then restart HarnessLab."
     too_long: "Guardrail classifier \"{name}\" left out: its id is longer than {max} characters. Shorten it in harness-lab.toml, then restart HarnessLab."
     duplicate_type: "Guardrail classifier \"{name}\" left out: another classifier of [[guardrails.models]] already serves this guardrail (the first valid one is kept)."
+    duplicate_id: "Guardrail classifier \"{name}\" left out: another classifier of [[guardrails.models]] already has this id (the first valid one is kept). Rename it in harness-lab.toml, then restart HarnessLab."
     no_probe: "Guardrail classifier \"{name}\" left out: the injection guardrail needs gated_probe, the official repository's page asked with the token before any weights."
     outside: "Guardrail classifier \"{name}\" left out: its files must be under guardrails/injection/ or guardrails/toxicity/ in the models folder, depending on its guardrail. Fix files in harness-lab.toml, then restart HarnessLab."
     host: "Guardrail classifier \"{name}\" left out: one of its addresses is not on a host allowed by [net].allowed_hosts. Fix it in harness-lab.toml, then restart HarnessLab."
@@ -1972,6 +1973,7 @@ guardrails:
     install_failed: "Prompt Guard 2's download failed: {cause}. Check the token (Llama 4 Community licence accepted?) and the network, then click « Install » again."
     licence_refused: "Access to Meta's official model refused: first accept the Llama 4 Community licence on the model's Meta page ({url}), signed in with this token's account, then click « Install » again."
     target_needs_token: "Hugging Face token required: install it from the Guardrails brick."
+    not_installed: "Not installed: Prompt Guard 2 has to be downloaded (« Install » in the Guardrails brick, or Models page, Other models tab)."
     licence_unchecked: "Tick « I have accepted the Llama 4 Community licence on Hugging Face » before installing Prompt Guard 2."
     built_with: "Built with Llama"
   toxicity:

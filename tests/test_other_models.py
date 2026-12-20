@@ -129,9 +129,10 @@ def test_the_guardrail_classifiers_are_to_download_with_their_target(cfg, packag
 def test_a_guardrail_without_its_declaration_is_greyed_with_the_reason(packages):
     cfg = config.Config(values={})
     models = _by_key(_read(cfg))
-    for key in ("guardrail:llama-prompt-guard-2-22m", "guardrail:distilbert-multilingual-toxicity"):
+    for key in ("guardrail:injection", "guardrail:toxicity"):  # no declared id: the kind
         card = models[key]
         assert card["state"] == "unavailable" and card["download_target"] is None
+        assert card["license"] is None
         assert "la section [[guardrails.models]] manque" in card["reason_text"]
 
 

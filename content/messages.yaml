@@ -1008,6 +1008,7 @@ config:
     invalid: "Classifieur de garde-fou « {name} » écarté : déclaration invalide ({fields}). Corrigez [[guardrails.models]] dans harness-lab.toml, puis relancez HarnessLab."
     too_long: "Classifieur de garde-fou « {name} » écarté : son id dépasse {max} caractères. Raccourcissez-le dans harness-lab.toml, puis relancez HarnessLab."
     duplicate_type: "Classifieur de garde-fou « {name} » écarté : un autre classifieur de [[guardrails.models]] sert déjà ce garde-fou (le premier valide est gardé)."
+    duplicate_id: "Classifieur de garde-fou « {name} » écarté : un autre classifieur de [[guardrails.models]] porte déjà cet id (le premier valide est gardé). Renommez-le dans harness-lab.toml, puis relancez HarnessLab."
     no_probe: "Classifieur de garde-fou « {name} » écarté : le garde-fou injection demande gated_probe, la page du dépôt officiel interrogée avec le jeton avant tout poids."
     outside: "Classifieur de garde-fou « {name} » écarté : ses fichiers doivent être sous guardrails/injection/ ou guardrails/toxicity/ dans le dossier des modèles, selon son garde-fou. Corrigez files dans harness-lab.toml, puis relancez HarnessLab."
     host: "Classifieur de garde-fou « {name} » écarté : une de ses adresses n'est pas sur un hôte autorisé de [net].allowed_hosts. Corrigez-la dans harness-lab.toml, puis relancez HarnessLab."
@@ -1998,6 +1999,7 @@ guardrails:
     install_failed: "Échec du téléchargement de Prompt Guard 2 : {cause}. Vérifiez le jeton (licence Llama 4 Community acceptée ?) et le réseau, puis cliquez de nouveau sur « Installer »."
     licence_refused: "Accès refusé au modèle officiel de Meta : acceptez d'abord la licence Llama 4 Community sur la page Meta du modèle ({url}), connecté avec le compte de ce jeton, puis cliquez de nouveau sur « Installer »."
     target_needs_token: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
+    not_installed: "Non installé : Prompt Guard 2 est à télécharger (« Installer » de la brique Garde-fous, ou page Modèles, onglet Autres modèles)."
     licence_unchecked: "Cochez « J'ai accepté la licence Llama 4 Community sur Hugging Face » avant d'installer Prompt Guard 2."
     built_with: "Built with Llama"
   toxicity:
