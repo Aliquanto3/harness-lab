@@ -38,3 +38,7 @@ Un modèle qui échoue à l'appel d'outils sort du préréglage (ou garde `tools
 - Nit · low · second avis · reporté (documenté ci-dessus, § Commande) · garde non désinstallable : un second `install([])` dans le processus refermerait `api.scaleway.ai`.
 - Nit · low · revue · reporté · critère « 429 » de l'essai non couvert par le test live (non provoquable sans coût) ; à relever pendant l'essai.
 - Nit · low · revue · rejeté · les critères 1 et 3 (tour réel, échec d'outil) exigent la clé : report à l'essai d'Anaël, déjà prévu ici.
+
+### Passe 2 (2026-12-20, SHA revu 1e4eb07d, CI verte après correctif)
+- Important · medium · CI (run 50606545328, quart 4, Ubuntu et Windows) · corrigé · `tests/test_security_page.py` fixait encore 6 fournisseurs (5 sans OpenRouter) ; Scaleway en fait 7 : comptes passés à 7 et 6, la boucle par fournisseur vérifie déjà l'hôte et `key_sent` de Scaleway.
+- Vérifié sans constat · fixture `_no_cloud_key_variables` : `_KEY_ENVS` couvre les 7 variables (modèles et fournisseurs) ; `monkeypatch` est rendu à chaque test, donc un test `cloud` du même processus ne laisse rien à un test ordinaire ; les clés sont lues à l'appel (`os.environ.get`, sans cache ni chargement de `.env`) ; les tests qui font `setenv` d'une clé passent (fixture autouse exécutée avant). Tests ciblés identiques avec et sans fausses clés dans l'environnement (327 réussis, 5 ignorés).

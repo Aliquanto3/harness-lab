@@ -246,7 +246,7 @@ def test_controls_list_one_model_list_flow_per_enabled_provider(loop):  # noqa: 
     session = _shipped_session(loop)
     flows = session.security_state()["controls"]["data_flows"]
     providers = session.cfg.cloud_providers
-    assert len(flows) == 6 == len(providers)
+    assert len(flows) == 7 == len(providers)  # I15: Scaleway is the seventh
     by_id = {flow["id"]: flow for flow in flows}
     for provider in providers:
         flow = by_id[f"catalog_{provider.id}"]
@@ -264,7 +264,7 @@ def test_a_disabled_provider_has_no_model_list_flow(loop):  # noqa: F811
         loop, {"cloud": {"providers": [{"id": "openrouter", "enabled": False}]}}
     )
     ids = [flow["id"] for flow in session.security_state()["controls"]["data_flows"]]
-    assert "catalog_openrouter" not in ids and len(ids) == 5
+    assert "catalog_openrouter" not in ids and len(ids) == 6
     session.close()
 
 
