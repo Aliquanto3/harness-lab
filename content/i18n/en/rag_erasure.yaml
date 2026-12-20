@@ -57,12 +57,16 @@ architectures:
     available: true
     label_text: "Corrective RAG"
     update_text: "that of hybrid RAG: remove the passages from the store and from the BM25 index."
+  - id: self_rag
+    available: true
+    label_text: "Self-RAG"
+    update_text: "the dense RAG's: remove the passages from the store; the decisions and the replaced answer live only in the run."
 
 places:
   - id: chunks
     erase_mode: delete
     measured: chunks
-    architectures: [dense, hybrid, rerank, crag, raptor]
+    architectures: [dense, hybrid, rerank, crag, self_rag, raptor]
     label_text: "Chunks and vectors"
     unit_text: "Passages"
     measured_on_text: "the text of the passages of the corpus in memory"
@@ -77,7 +81,7 @@ places:
     erase_mode: rebuild
     measured: contexts
     shared: true
-    architectures: [dense, hybrid, rerank, crag]
+    architectures: [dense, hybrid, rerank, crag, self_rag]
     label_text: "Contextual chunking contexts (recomputed)"
     unit_text: "Context entries"
     measured_on_text: "the heuristic contexts recomputed in memory"
@@ -85,7 +89,7 @@ places:
     erase_mode: rebuild
     measured: shipped_contexts
     shared: true
-    architectures: [dense, hybrid, rerank, crag]
+    architectures: [dense, hybrid, rerank, crag, self_rag]
     label_text: "Shipped contexts file (precomputed)"
     unit_text: "Entries of the file"
     measured_on_text: "the shipped contexts file, read as it is"

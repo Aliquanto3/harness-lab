@@ -1674,6 +1674,13 @@ rag:
   fallback_corrected: "The filter kept nothing; second attempt: {after} passage(s) kept"
   fallback_rewritten: "Question rewritten by the model: {query}"
   fallback_abstained: "The workshop's answer: “I don't know”, no generation."
+  self_rag_title: "Second generation (Self-RAG)"
+  self_rag_first: "First answer: {text}"
+  self_rag_second: "Second answer: {text}"
+  self_rag_replaced: "The second answer replaces the first: {text}"
+  self_rag_abstained: "Final answer, “I don't know”: {text}"
+  self_rag_unchecked: "Second answer kept, unchecked: {text}"
+  self_rag_unavailable: "Second generation impossible: the first answer is kept: {text}"
   fallback_no_web: "No web search: the workshop is offline, the fallback searches the same corpus."
   # V1.2 story 14: the LLM Wiki's index read by the model, its lint, its card.
   wiki_title: "Wiki index shown to the model: {pages} page(s)"

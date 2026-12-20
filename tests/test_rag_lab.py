@@ -1047,6 +1047,8 @@ def test_the_catalog_renders_the_sequence_its_components_groups_and_phases(index
         "part": None,
         "options": [],
         "hidden_with": [],
+        "follows": False,
+        "param_on": None,
         "uses": [{"component": "documents", "how": "reads"}],
         "label_text": "Documents",
         "action_text": "Charger le corpus",
@@ -1190,7 +1192,7 @@ def test_the_catalog_renders_the_presets_their_segment_and_availability(index):
         "llm_wiki",  # V1.2 story 14
     ]
     assert list(presets) == list(rag_lab.PRESETS)
-    search = ("dense", "hybrid", "rerank", "crag")  # V1.2 story 10, CRAG (story 12) last
+    search = ("dense", "hybrid", "rerank", "self_rag", "crag")  # Q7: Self-RAG before CRAG
     assert [k for k, p in presets.items() if p["family"] == "search"] == list(search)
     content = rag_lab.load_lab_content()
     candidates = rag_lab.param(catalog.default.stages[3], "candidates", catalog)
@@ -1209,22 +1211,29 @@ def test_the_catalog_renders_the_presets_their_segment_and_availability(index):
         "family": "search",
         "context": {"option": "excerpts", "params": dict(catalog.default.stages[5].params)},
         "replaces_context": False,
+        "checks": [],  # Q7: the checks a preset adds after the generation (Self-RAG)
     }
     assert all(p["note_text"] is None for p in presets.values())  # every model on the PC
     assert [s["kind"] for s in presets["dense"]["segment"]] == ["vector_search"]
     assert [s["kind"] for s in presets["rerank"]["segment"]] == ["vector_search", "rerank"]
-    assert all(presets[k]["available"] and presets[k]["label_text"] for k in search)
+    # Q7: Self-RAG and Corrective RAG need System One's models: greyed with their reason here
+    # (no classifier, no reranker file), the others run.
+    assert all(presets[k]["available"] and presets[k]["label_text"] for k in search[:3])
+    assert presets["self_rag"]["label_text"] == "Self-RAG"
+    assert not presets["self_rag"]["available"] and presets["self_rag"]["reason_text"]
     # « RAG + reranking » is the shipped chain; each preset only replaces its segment.
     shipped = catalog.preset_pipeline("rerank")
     assert shipped.model_dump() == catalog.default.model_dump()
     for key in search:
         segment = rag_lab.PRESETS[key]
         chain = catalog.preset_pipeline(key)
-        assert [(s.kind, s.option) for s in chain.stages[3:-2]] == list(segment)
-        fixed = [s.model_dump(exclude={"id"}) for s in (*chain.stages[:3], *chain.stages[-2:])]
+        # Q7: Self-RAG's grounding check closes its chain, after the generation.
+        body = [s for s in chain.stages if s.kind not in rag_lab.CHECKS]
+        assert [(s.kind, s.option) for s in body[3:-2]] == list(segment)
+        fixed = [s.model_dump(exclude={"id"}) for s in (*body[:3], *body[-2:])]
         default = catalog.default.stages
         assert fixed == [s.model_dump(exclude={"id"}) for s in (*default[:3], *default[-2:])]
-        assert rag_lab.check_pipeline(chain, catalog) is None, key
+        assert (rag_lab.check_pipeline(chain, catalog) is None) == presets[key]["available"], key
     # No « hybride + reranking »: it is composed by hand.
     assert not any(
         {k for k, _ in s} >= {"lexical_search", "rerank"} for s in rag_lab.PRESETS.values()

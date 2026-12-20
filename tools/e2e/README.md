@@ -952,6 +952,12 @@ d'autres (story 21) :
   l'arbre » ; « Corrective RAG » en dernier de la famille Recherche, le repli après le filtre, son
   focus (jugement, aucune recherche web, « je ne sais pas » de l'atelier si rien n'est gardé) ;
   captures `93-atelier-rag-raptor.jpg`, `94-atelier-rag-crag.jpg`.
+- `rag_lab_self_rag`, Q7, après `rag` et `rag_rerank`, sans vrai modèle : « Self-RAG » dans la famille
+  Recherche, avant Corrective RAG ; routeur, recherche dense, filtre, contrôle d'ancrage réglé à une
+  régénération, lignes « Second generation » et « Second grounding check » ; sans classifieur
+  local le bouton dit pourquoi et la chaîne n'est pas jouée, avec lui : la chaîne tourne et Comparer
+  met Self-RAG à côté de Corrective RAG, décisions étape par étape ; un autre préréglage ne laisse
+  aucune ligne de seconde génération ; capture `95-atelier-rag-self-rag.jpg`.
 - `rag_lab_wiki`, V1.2 story 14 (CAP-7), après `rag` et `rag_rerank`, sans vrai modèle : le faux
   llama-server répond `PAGES:` de la page du télétravail et une synthèse fixe (`workshop_plan`).
   « LLM Wiki » dans la famille Structure, après PageIndex ; lignes « Wiki compilation », « Wiki

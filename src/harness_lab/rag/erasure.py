@@ -54,6 +54,7 @@ ARCHITECTURES = (
     "graphrag",
     "llm_wiki",
     "crag",
+    "self_rag",
 )
 Architecture = Literal[
     "dense",
@@ -67,6 +68,7 @@ Architecture = Literal[
     "graphrag",
     "llm_wiki",
     "crag",
+    "self_rag",
 ]
 STEPS = ("idle", "start", "erase", "rebuild")
 MEASURED = (

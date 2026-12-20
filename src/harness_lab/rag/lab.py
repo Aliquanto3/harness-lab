@@ -164,6 +164,16 @@ PARAMS: dict[tuple[str, str], tuple[str, ...]] = {
         for kind in DECISION_KINDS
         for option in ("local", "cloud")
     },
+    # Q7 (Self-RAG): the router may decide « search or not » (`search_gate`), the grounding
+    # check may regenerate the answer once (`regenerate_once`).
+    **{
+        ("router", option): ("decision_threshold", "judge_cascade", "search_gate")
+        for option in ("local", "cloud")
+    },
+    **{
+        ("grounding_check", option): ("decision_threshold", "judge_cascade", "regenerate_once")
+        for option in ("local", "cloud")
+    },
 }
 BOUNDS: dict[str, tuple[int, int]] = {
     "chunk_max_chars": (200, 1500),
@@ -172,6 +182,8 @@ BOUNDS: dict[str, tuple[int, int]] = {
     "budget_tokens": (100, 4000),
     "decision_threshold": (1, 99),  # V1.2 story 8, in %
     "judge_cascade": (0, 1),  # V1.2 story 8: 0 off (the default), 1 on
+    "search_gate": (0, 1),  # Q7: 0 the router picks a strategy (the default), 1 search or not
+    "regenerate_once": (0, 1),  # Q7: 0 off (the default), 1 one regeneration (as judge_cascade)
 }
 # V1.2 story 7: the value of a setting the shipped chain does not carry (`param()` reads it
 # before falling back on the lower bound); three excerpts of the shipped corpus take about 505
@@ -188,6 +200,9 @@ OPTION_PARAM_DEFAULTS: dict[tuple[str, str, str], int] = {
     ("grounding_check", "local", "decision_threshold"): 20,
     ("grounding_check", "cloud", "decision_threshold"): 59,
 }
+# Q7 (Self-RAG): the router's « search or not » decision, as the router's strategies are
+# (zero-shot, one hypothesis per answer, in `messages.yaml`; proposals, not measured).
+GATE_LABELS = ("search", "no_search")
 GROUNDING_MAX_SENTENCES = 8  # the answer's sentences the grounding check reads, at most
 # V1.2 story 5: the query understanding's bounds (characters of a query, queries of a
 # decomposition, previous questions read by `follow_up`, tokens the model may write).
@@ -320,6 +335,10 @@ class SequenceStep:
     # (empty: any), and never when the chain's Context is one of `hidden_with`.
     options: tuple[str, ...] = ()
     hidden_with: tuple[str, ...] = ()
+    # Q7: the line follows its stage's own line (`follows`), drawn only when the stage's
+    # setting `param_on` is 1 (Self-RAG's regeneration and second check).
+    follows: bool = False
+    param_on: str | None = None
 
 
 # In the order drawn: BUILD, then RUN (whose retrieval segment follows the chain's order).
@@ -471,6 +490,29 @@ STEPS: dict[str, SequenceStep] = {
         options=("raptor_search",),
     ),
     "fallback": SequenceStep("run", "fallback", reads=("question",), calls=("llm",)),
+    # Q7 (Self-RAG): a sentence not grounded, the answer written once more with the kept
+    # passages, then checked again; each a part of the grounding check, after its own line.
+    "regenerate": SequenceStep(
+        "run",
+        "grounding_check",
+        own=False,
+        reads=("augmented_prompt",),
+        writes=("answer",),
+        calls=("llm",),
+        part="regenerate",
+        follows=True,
+        param_on="regenerate_once",
+    ),
+    "recheck": SequenceStep(
+        "run",
+        "grounding_check",
+        own=False,
+        reads=("answer", "augmented_prompt"),
+        calls=("decision_model",),
+        part="recheck",
+        follows=True,
+        param_on="regenerate_once",
+    ),
 }
 
 # ---------- lot 5b: the ready-made architectures (vues-atelier-rag.md §8) ----------
@@ -493,6 +535,14 @@ PRESETS: dict[str, tuple[tuple[str, str], ...]] = {
     # V1.2 story 12: RAPTOR searches its tree by itself; Corrective RAG is the hybrid chain,
     # System One's passage filter, then the fallback.
     "raptor": (),
+    # Q7: Self-RAG, its decisions given to classifiers and a judge: the router (search or
+    # not), dense search, the passage filter, then (`PRESET_CHECKS`) the grounding check that
+    # regenerates once.
+    "self_rag": (
+        ("router", "local"),
+        ("vector_search", "cosine"),
+        ("passage_filter", "local"),
+    ),
     "crag": (
         ("vector_search", "cosine"),
         ("lexical_search", "bm25"),
@@ -500,6 +550,15 @@ PRESETS: dict[str, tuple[tuple[str, str], ...]] = {
         ("passage_filter", "local"),
         ("fallback", "retry"),
     ),
+}
+# Q7: the settings a preset gives its stages (over the shipped ones), and the checks it adds
+# after the generation (kind, option); the other presets leave the chain's checks as they are.
+PRESET_PARAMS: dict[tuple[str, str], dict[str, int]] = {
+    ("self_rag", "router"): {"search_gate": 1},
+    ("self_rag", "grounding_check"): {"regenerate_once": 1},
+}
+PRESET_CHECKS: dict[str, tuple[tuple[str, str], ...]] = {
+    "self_rag": (("grounding_check", "local"),)
 }
 # V1.2 story 10: the Context option a preset sets (the others keep the chain's Context).
 PRESET_CONTEXT: dict[str, str] = {
@@ -514,7 +573,8 @@ PRESET_CONTEXT: dict[str, str] = {
 # V1.2 story 10 (vues.md): the presets' families, drawn in this order; each preset is in one.
 # V1.2 story 11: « Structure » between « Recherche » and « Sans index » (the mock-up's order).
 PRESET_FAMILIES: dict[str, tuple[str, ...]] = {
-    "search": ("dense", "hybrid", "rerank", "crag"),  # V1.2 story 12: CRAG last (vues.md)
+    # V1.2 story 12: CRAG last (vues.md); Q7: Self-RAG before it, to be compared with it.
+    "search": ("dense", "hybrid", "rerank", "self_rag", "crag"),
     # V1.2 stories 13 and 14 after PageIndex; V1.2 story 12: RAPTOR between it and GraphRAG.
     "structure": ("pageindex", "raptor", "graphrag", "llm_wiki"),
     "no_index": ("long_context", "cag", "agentic"),
@@ -723,6 +783,9 @@ class CompareTexts(_Strict):
     search_text: str = Field(min_length=1)
     context_text: str = Field(min_length=1)
     answer_text: str = Field(min_length=1)
+    decisions_text: str = Field(min_length=1)  # Q7: « Décisions, étape par étape »
+    no_decision_text: str = Field(min_length=1)
+    final_text: str = Field(min_length=1)  # `{answer}`
     costs_text: str = Field(min_length=1)
     prompt_text: str = Field(min_length=1)
     no_answer_text: str = Field(min_length=1)
@@ -1065,7 +1128,12 @@ class Catalog:
         it at its shipped settings. V1.2 story 10: a preset of `PRESET_CONTEXT` also sets the
         Context's option (without settings); the others keep the shipped Context."""
         segment = [
-            (kind, option, self._shipped_params(kind, option)) for kind, option in PRESETS[preset]
+            (
+                kind,
+                option,
+                self._shipped_params(kind, option) | PRESET_PARAMS.get((preset, kind), {}),
+            )
+            for kind, option in PRESETS[preset]
         ]
         head = [s for s in self.default.stages if s.kind in FIXED_HEAD]
         tail = [s for s in self.default.stages if s.kind in FIXED_TAIL]
@@ -1080,6 +1148,15 @@ class Catalog:
             ]
         stages = [(s.kind, s.option, dict(s.params)) for s in head]
         stages += segment + ends
+        # Q7: the checks a preset adds close the chain, after the generation.
+        stages += [
+            (
+                kind,
+                option,
+                self._shipped_params(kind, option) | PRESET_PARAMS.get((preset, kind), {}),
+            )
+            for kind, option in PRESET_CHECKS.get(preset, ())
+        ]
         return Pipeline(
             label_text=self.default.label_text,
             stages=[
@@ -1101,12 +1178,14 @@ class Catalog:
         family_of = {p: f for f, members in PRESET_FAMILIES.items() for p in members}
         for key in PRESETS:
             chain = self.preset_pipeline(key)
-            segment = chain.stages[len(FIXED_HEAD) : -len(FIXED_TAIL)]
+            body = [s for s in chain.stages if s.kind not in CHECKS]
+            segment = body[len(FIXED_HEAD) : -len(FIXED_TAIL)]
+            checks = [s for s in chain.stages if s.kind in CHECKS] if key in PRESET_CHECKS else []
             context = chain.find("context")
             assert context is not None  # the shipped chain has its Context
             refusal = check_pipeline(chain, self)
             notes = []
-            for stage in segment:
+            for stage in (*segment, *checks):
                 state = self.options.get((stage.kind, stage.option))
                 note = _rendered(state.note_text, self.lang) if state else None
                 if note and note not in notes:
@@ -1119,6 +1198,11 @@ class Catalog:
                     "segment": [
                         {"kind": s.kind, "option": s.option, "params": dict(s.params)}
                         for s in segment
+                    ],
+                    # Q7: the checks it adds after the generation (applied with its segment).
+                    "checks": [
+                        {"kind": s.kind, "option": s.option, "params": dict(s.params)}
+                        for s in checks
                     ],
                     "available": refusal is None,
                     "reason_text": refusal[0] if refusal else None,
@@ -1156,6 +1240,8 @@ class Catalog:
                     "part": step.part,
                     "options": list(step.options),
                     "hidden_with": list(step.hidden_with),
+                    "follows": step.follows,
+                    "param_on": step.param_on,
                     "uses": uses,
                     "label_text": text.label_text,
                     "action_text": text.action_text,
@@ -2238,6 +2324,8 @@ class _Result:
     # V1.2 story 12: RAPTOR's search on every level, Corrective RAG's fallback.
     raptor: dict[str, Any] | None = None
     fallback: dict[str, Any] | None = None
+    # Q7 (Self-RAG): the first answer, the regeneration, what the second check decided.
+    self_rag: dict[str, Any] | None = None
     # V1.2 story 14: the LLM Wiki (its pages, its lint, the pages the model picked).
     wiki: dict[str, Any] | None = None
 
@@ -2626,6 +2714,7 @@ class LabRun:
                 "graph": result.graph,
                 "raptor": result.raptor,  # V1.2 story 12
                 "fallback": result.fallback,
+                "self_rag": result.self_rag,
                 "wiki": result.wiki,
             },
             step_id,
@@ -5727,7 +5816,10 @@ class LabRun:
     def _decision_payload(self, decision: rag_decision.Decision, model_label: str) -> dict:
         lang = self._lang
         notes = "note"
-        if decision.verdict in rag_decision.STRATEGIES:
+        if decision.verdict in GATE_LABELS:
+            verdict_text = self._text(f"decision.verdict.{decision.verdict}")
+            notes = "note_choice"  # the gate keeps its choice under the threshold
+        elif decision.verdict in rag_decision.STRATEGIES:
             verdict_text = self.deps.texts.presets[decision.verdict].label_text
             notes = "note_choice"  # the router keeps its choice under the threshold
         else:
@@ -5798,9 +5890,95 @@ class LabRun:
         note = None if usd is not None else Message("rag_lab.costs.decision_unpriced")
         return StageCost("query", kind, tokens, duration_ms, usd, None, note_text=note)
 
+    def _router_gate(self, chain: _Chain, stage: Stage, step_id: str) -> _Result:
+        """Q7 (Self-RAG): the router decides whether the question needs a search at all. The
+        classifier compares the question to one hypothesis per answer (`GATE_HYPOTHESES`);
+        « no search »: the searches and the filter are left out, the context stays empty and
+        the model answers from the question alone. The other decisions keep the router's way
+        (threshold, cascade to the judge, cost)."""
+        lang = config.as_language(self._lang)
+        threshold, cascade = self._decision_settings(stage)
+        hypotheses = {k: self._text(f"router.gate_hypothesis.{k}") for k in GATE_LABELS}
+        instruction = self._text("router.gate_instruction")
+        started = time.monotonic()
+        tokens = sum(
+            self.deps.estimate_tokens(f"{self.question}\n{h}") for h in hypotheses.values()
+        )
+        costs: list[StageCost] = []
+        truncated, borrowed = False, False
+        try:
+            if stage.option == "local":
+                lent = self._classifier(chain)
+                model_label, borrowed = lent.label_text, lent.borrowed
+                probe = Probe(self.deps.meter)
+                try:
+                    probabilities, truncated = lent.model.choice(self.question, hypotheses)
+                finally:
+                    costs.append(self._cost("query", "router", probe, tokens))
+            else:
+                api = self._decision_api()
+                model_label = self.deps.decision_models["router"]
+                answer = api.choice(
+                    model_label,
+                    {"question": self.question},
+                    instruction,
+                    hypotheses,
+                )
+                probabilities = rag_decision.choice_probability(answer)
+                duration = _ms(time.monotonic() - started)
+                used = answer.input_tokens or tokens
+                costs.append(self._api_cost("router", used, duration, answer.cost_usd))
+        except (StageSkipped, StageFailed, LabCancelled):
+            raise
+        except Exception as exc:  # noqa: BLE001 - the chain goes on, every search kept
+            raise self._decision_failed(exc) from exc
+
+        def judge() -> tuple[str | None, str | None]:
+            described = " ; ".join(f"{s} : {h}" for s, h in hypotheses.items())
+            suffix = rag_decision.ROUTER_JUDGE_SUFFIX[lang].format(options=", ".join(hypotheses))
+            raw = self._judge(
+                step_id, f"{instruction} {described} {suffix}", "", self.question, costs
+            )
+            return (
+                (None, None)
+                if raw is None
+                else (rag_decision.judge_label(raw, list(hypotheses)), raw)
+            )
+
+        decision = rag_decision.decide_choice(
+            self.question, probabilities, threshold, cascade, judge
+        )
+        decision.truncated = truncated
+        left_out: list[str] = []
+        if decision.verdict == "no_search":
+            for kind in (*SEARCHES, "fusion", "rerank", "passage_filter", "fallback"):
+                if any(s.kind == kind for s in chain.pipeline.stages):
+                    chain.routed_out[kind] = self._text("router.gate_routed_out")
+                    left_out.append(self.deps.texts.stages[kind].label_text)
+            chain.lists = [[]]  # nothing searched: the context is empty, the answer needs none
+        payload = self._decision_payload(decision, model_label)
+        return _Result(
+            input_text=self._text("router.gate_input", question=self._quoted(self.question[:80])),
+            output_text=self._text(
+                f"router.gate_{decision.verdict}",
+                probability=payload["probability_text"],
+                threshold=payload["threshold_text"],
+                author=payload["author_text"],
+                left_out=", ".join(left_out),
+            ),
+            facts=self._decision_facts(stage, model_label, [decision]),
+            borrowed=borrowed,
+            warning_text=self._decision_warning(stage, [decision]),
+            costs=costs,
+            decisions=[payload],
+        )
+
     def _router(self, chain: _Chain, stage: Stage, step_id: str) -> _Result:
         """The strategy for this question among those the chain can run (a strategy is
-        runnable when the chain has all its stages); the stages it does not use are skipped."""
+        runnable when the chain has all its stages); the stages it does not use are skipped.
+        Q7 (Self-RAG), `search_gate` on: the decision is « search or not » instead."""
+        if param(stage, "search_gate", self.deps.catalog) == 1:
+            return self._router_gate(chain, stage, step_id)
         kinds = {s.kind for s in chain.pipeline.stages}
         candidates = [
             s for s in rag_decision.STRATEGIES if set(rag_decision.STRATEGY_KINDS[s]) <= kinds
@@ -5991,9 +6169,160 @@ class LabRun:
     def _grounding(
         self, chain: _Chain, stage: Stage, step_id: str, progress: Callable[[int, int], None]
     ) -> _Result:
+        """The grounding check of the answer. Q7 (Self-RAG), `regenerate_once` on: a sentence
+        not grounded gives one more generation with the passages kept and the instruction to
+        stay within them, then a second check; still not grounded: « je ne sais pas »."""
+        result = self._ground(chain, stage, step_id, progress, chain.answer)
+        if param(stage, "regenerate_once", self.deps.catalog) != 1:
+            return result
+        if all(d["verdict"] == "grounded" for d in result.decisions):
+            return result
+        return self._regenerate(chain, stage, step_id, result)
+
+    def _regenerate(self, chain: _Chain, stage: Stage, step_id: str, first: _Result) -> _Result:
+        """Q7 (Self-RAG): the one regeneration and the second check, each a part of the
+        grounding check (`{step_id}.regenerate`, `{step_id}.recheck`). The second answer
+        replaces the first when every sentence is grounded; else the workshop answers « je ne
+        sais pas » itself. A regeneration that cannot run keeps the first answer, said."""
+        say = self._text
+        before = chain.answer or ""
+        payload: dict[str, Any] = {
+            "first_answer": before,
+            "second_answer": None,
+            "outcome": "unavailable",
+            "final_answer": before,
+        }
+        first.self_rag = payload
+        try:
+            second = self._fallback_part(
+                stage,
+                step_id,
+                "regenerate",
+                "generation",
+                "active",
+                lambda part_id, progress: self._regenerate_run(chain, part_id, progress),
+            )
+        except (StageSkipped, StageFailed) as why:
+            first.warning_text = " ".join(
+                filter(
+                    None,
+                    [
+                        first.warning_text,
+                        say("self_rag.no_regeneration", why=why.render(self._lang)),
+                    ],
+                )
+            )
+            return first
+        text = chain.answer = (second.output_text or "").strip()
+        payload["second_answer"] = text
+        if not text:
+            first.warning_text = " ".join(
+                filter(None, [first.warning_text, say("self_rag.empty_regeneration")])
+            )
+            chain.answer = before
+            return first
+        try:
+            again = self._fallback_part(
+                stage,
+                step_id,
+                "recheck",
+                "grounding_check",
+                stage.option,
+                lambda part_id, progress: self._ground(chain, stage, part_id, progress, text),
+            )
+        except (StageSkipped, StageFailed) as why:
+            first.warning_text = " ".join(
+                filter(
+                    None,
+                    [first.warning_text, say("self_rag.no_recheck", why=why.render(self._lang))],
+                )
+            )
+            payload["outcome"] = "unchecked"
+            payload["final_answer"] = text
+            return first
+        if again.decisions and all(d["verdict"] == "grounded" for d in again.decisions):
+            payload["outcome"] = "replaced"
+            payload["final_answer"] = text
+            first.output_text = f"{first.output_text} {say('self_rag.replaced')}"
+        else:
+            payload["outcome"] = "abstained"
+            payload["final_answer"] = answer = say("self_rag.abstained_answer")
+            chain.answer = answer
+            chain.abstained = True
+            first.output_text = f"{first.output_text} {say('self_rag.abstained')}"
+        first.facts = [
+            *first.facts,
+            (say("fact.self_rag_outcome"), say(f"self_rag.outcome.{payload['outcome']}")),
+        ]
+        return first
+
+    def _regenerate_run(
+        self, chain: _Chain, step_id: str, progress: Callable[[int, int], None]
+    ) -> _Result:
+        """The second generation: the same context (the passages kept) and the question,
+        with the instruction to stay within the passages; the workshop's active model."""
+        if self.deps.generator is None:
+            raise StageSkipped(Message("rag_lab.generation.no_model"))
+        self._check()
+        question = f"{self.question}\n\n{self._text('self_rag.stick_instruction')}"
+        context = self._generation_context(chain)
+        generation = chain.pipeline.find("generation")
+        result = _Result(
+            input_text=self._text("generation.input", context=context, question=question)
+        )
+        ask = GenerationAsk(
+            context_text=chain.context_text if chain.status == "ok" else "",
+            question=question,
+            step_id=step_id,
+            progress=progress,
+            cancelled=self.deps.cancelled,
+            model=generation.option if generation and generation.option != "active" else None,
+        )
+        got = self.deps.generator(ask)
+        result.prompt_text = got.prompt_text
+        result.facts = [(self._text("fact.model"), got.model_label)]
+        if got.status == "too_long":
+            raise StageFailed(
+                Message(
+                    "rag_lab.generation.too_long",
+                    tokens=self._int(got.prompt_tokens),
+                    usable=self._int(got.window - got.reserve),
+                    window=self._int(got.window),
+                    reserve=self._int(got.reserve),
+                ),
+                result=result,
+            )
+        evaluated = got.evaluated_tokens if got.evaluated_tokens is not None else got.prompt_tokens
+        result.costs = [
+            StageCost(
+                "query",
+                "generation",
+                evaluated + got.output_tokens,
+                got.duration_ms,
+                got.cost_usd,
+                got.impact,
+            )
+        ]
+        if got.status == "cancelled":
+            raise LabCancelled(result)
+        if got.status not in ("completed", "limit"):
+            raise StageFailed(
+                got.error_text or Message("rag_lab.generation.model_error"), result=result
+            )
+        result.output_text = got.answer_text
+        return result
+
+    def _ground(
+        self,
+        chain: _Chain,
+        stage: Stage,
+        step_id: str,
+        progress: Callable[[int, int], None],
+        answer: str | None,
+    ) -> _Result:
         """Each sentence of the answer (at most `GROUNDING_MAX_SENTENCES`) grounded or not in
         the passages the context gave (the premise), by NLI or the decision API's « noul »."""
-        answer = (chain.answer or "").strip()
+        answer = (answer or "").strip()
         if not answer:
             raise StageSkipped(Message("rag_lab.grounding.no_answer"))
         passages = [f"{i.title_text}\n{i.text}" for i in chain.context]

@@ -634,6 +634,22 @@ const corpusOption = (option) =>
   (store.catalog?.searchless_options ?? store.catalog?.corpus_options ?? []).includes(option);
 const contextOf = (pipeline) => (pipeline?.stages ?? []).find((s) => s.kind === "context") ?? null;
 
+// Q7: a preset that adds checks after the generation (Self-RAG) is the chain's only when it
+// has these checks at these options and settings; the others need none to be told apart.
+function sameChecks(preset) {
+  const checks = (chain()?.stages ?? []).filter((s) => !isMovable(s) && s.kind === "grounding_check");
+  const wanted = preset.checks ?? [];
+  if (!wanted.length) return !checks.some((s) => s.params?.regenerate_once === 1);
+  return wanted.every((w) =>
+    checks.some(
+      (s) =>
+        s.kind === w.kind &&
+        s.option === w.option &&
+        Object.entries(w.params ?? {}).every(([name, value]) => s.params?.[name] === value),
+    ),
+  );
+}
+
 // The preset whose segment (kind, option, in order) is the chain's retrieval segment, if any;
 // V1.2 story 10: a preset that sets the Context also matches on its option.
 function currentPreset() {
@@ -644,6 +660,7 @@ function currentPreset() {
       (preset) =>
         preset.segment.length === segment.length &&
         preset.segment.every((s, i) => s.kind === segment[i].kind && s.option === segment[i].option) &&
+        sameChecks(preset) &&
         (preset.replaces_context ? context?.option === preset.context?.option : !corpusOption(context?.option)),
     ) ?? null
   );
@@ -678,6 +695,19 @@ function applyPreset(preset) {
   if (context && preset.context && (preset.replaces_context || corpusOption(context.option))) {
     context.option = preset.context.option;
     context.params = clone(preset.context.params ?? {});
+  }
+  // Q7: another preset leaves no regeneration behind on the chain's grounding check.
+  if (!(preset.checks ?? []).length) {
+    for (const s of kept) if (s.kind === "grounding_check" && s.params?.regenerate_once === 1) delete s.params.regenerate_once;
+  }
+  // Q7: the checks a preset adds close the chain, a check of the same kind replaced.
+  for (const check of preset.checks ?? []) {
+    const at = kept.findIndex((s) => s.kind === check.kind);
+    const stage = { id: at < 0 ? idOf(check.kind) : kept[at].id, kind: check.kind, option: check.option, params: clone(check.params ?? {}) };
+    if (at < 0) {
+      used.add(stage.id);
+      kept.push(stage);
+    } else kept[at] = stage;
   }
   pipeline.stages = kept;
   changed();
@@ -761,18 +791,21 @@ function sequence() {
   const drawn = (step) =>
     (!step.stage || of(step.stage)) &&
     (!step.options?.length || step.options.includes(of(step.stage)?.option)) &&
-    !(step.hidden_with ?? []).includes(context?.option);
+    !(step.hidden_with ?? []).includes(context?.option) &&
+    // Q7: a line that follows its stage (Self-RAG's second generation) when a setting is on.
+    (!step.param_on || of(step.stage)?.params?.[step.param_on] === 1);
   for (const step of catalog.steps) {
     if (step.phase !== "build" || !drawn(step)) continue;
     push(step, step.stage ? of(step.stage) : null);
   }
   for (const step of catalog.steps) {
-    if (step.phase !== "run" || step.own || !drawn(step)) continue;
+    if (step.phase !== "run" || step.own || step.follows || !drawn(step)) continue;
     push(step, step.stage ? of(step.stage) : null);
   }
   for (const stage of stages) {
     const step = catalog.steps.find((s) => s.own && s.stage === stage.kind);
     if (step && step.phase === "run") push(step, stage);
+    for (const next of catalog.steps) if (next.follows && next.stage === stage.kind && drawn(next)) push(next, stage);
   }
   return entries;
 }

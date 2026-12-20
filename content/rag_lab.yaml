@@ -301,6 +301,12 @@ params:
   judge_cascade:
     label_text: "Cascade vers le SLM juge (non validée par le banc)"
     unit_text: "0 = non, 1 = oui"
+  search_gate:  # Q7
+    label_text: "Le routeur décide de chercher ou non"
+    unit_text: "0 = choisit une stratégie, 1 = chercher ou non"
+  regenerate_once:  # Q7
+    label_text: "Une régénération si une phrase n'est pas ancrée"
+    unit_text: "0 = non, 1 = oui"
 
 # Lot 5a : les lignes de la séquence (vues-atelier-rag.md §2). Le nom technique est le même
 # dans les trois langues ; l'action et l'explication sont dans la langue de la page. Sans
@@ -409,6 +415,14 @@ steps:
   grounding_check:
     label_text: "Grounding check"
     action_text: "Contrôler l'ancrage de chaque phrase de la réponse"
+  regenerate:  # Q7
+    label_text: "Second generation"
+    action_text: "Réécrire la réponse avec les passages gardés, en s'y tenant"
+    explain_text: "Quand une phrase de la réponse n'est pas appuyée par les passages, le modèle actif écrit la réponse une seconde fois, une seule, avec les passages gardés et la consigne de s'y tenir. Cette réponse remplace la première si le second contrôle la trouve ancrée. Le coût d'une seconde génération s'ajoute à la requête."
+  recheck:  # Q7
+    label_text: "Second grounding check"
+    action_text: "Contrôler de nouveau l'ancrage de la seconde réponse"
+    explain_text: "Le même contrôle que le premier, sur la seconde réponse. Si une phrase n'est toujours pas appuyée, l'atelier répond « je ne sais pas » plutôt que de régénérer encore : il n'y a qu'une seule régénération."
   # V1.2 story 13: GraphRAG's graph built once, then queried at each question.
   graph_build:
     label_text: "Graph building"
@@ -582,6 +596,10 @@ presets:
     # Consulté le 2026-12-19 (https://arxiv.org/abs/2401.18059) : l'article RAPTOR calcule les embeddings des passages (« recursively embedding, clustering, and summarizing ») ; ici, les mots seuls.
     label_text: "RAPTOR"
     explain_text: "Aucun vecteur d'embedding dans la version simplifiée de l'atelier (l'article en calcule) : un arbre de résumés construit une fois, les passages regroupés par leurs mots et résumés, puis les résumés regroupés et résumés. La requête cherche sur tous les niveaux à la fois, sans appel au modèle. Coûteux à construire avec un modèle, des résumés à refaire à chaque mise à jour."
+  self_rag:  # Q7
+    # Consulté le 2026-12-21 (https://arxiv.org/abs/2310.11511) : le papier Self-RAG entraîne un seul modèle à émettre des jetons de réflexion (« reflection tokens ») pour chercher à la demande, juger passages et génération.
+    label_text: "Self-RAG"
+    explain_text: "Un routeur décide s'il faut chercher ; si oui, recherche dense, filtre des passages, génération, puis contrôle de chaque phrase de la réponse. Si une phrase n'est pas appuyée par les passages, une seule régénération a lieu avec les passages gardés et la consigne de s'y tenir ; si elle n'est toujours pas appuyée, l'atelier répond « je ne sais pas ». Attention : le Self-RAG publié entraîne le modèle lui-même à émettre ses jetons de critique ; ici ces décisions sont confiées à des classifieurs et à un juge, ce n'est donc pas le Self-RAG de l'article."
   crag:  # V1.2 story 12
     # Consulté le 2026-12-19 (https://arxiv.org/abs/2401.15884) : le papier CRAG étend la recherche au web (« large-scale web searches are utilized as an extension »).
     label_text: "Corrective RAG"
@@ -680,6 +698,9 @@ compare:
   at_text: "à {time}"
   search_text: "Recherche"
   context_text: "Contexte"
+  decisions_text: "Décisions, étape par étape"
+  no_decision_text: "Aucune étape de décision dans cette chaîne."
+  final_text: "Réponse finale : {answer}"
   answer_text: "Réponse"
   costs_text: "Coûts (construction, mise à jour, requête)"
   prompt_text: "Prompt final"

@@ -54,6 +54,7 @@ NAME_TO_ID = {
     "PageIndex": "pageindex",
     "recherche agentique": "agentic",
     "Corrective RAG": "crag",
+    "Self-RAG": "self_rag",
     "contexte long": "long_context",
     "CAG": "cag",
 }
@@ -128,7 +129,7 @@ def test_one_sheet_per_architecture_of_the_erasure_card(lang):
     ids = [a["id"] for a in raw(lang)["architectures"]]
     assert ids == [a.id for a in erasure.load_erasure(lang).architectures]
     assert set(lab.PRESETS) <= set(ids)
-    assert len(ids) == 11
+    assert len(ids) == 12
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -215,6 +216,7 @@ def test_the_levels_proposed_by_the_spec():
         "hybrid": mid5,
         "rerank": mid5,
         "crag": mid5,
+        "self_rag": mid5,
         "pageindex": mid5,
         "long_context": "low low high high mid",
         "cag": "mid high high high mid",
@@ -440,7 +442,7 @@ def test_endpoints_and_404():
     listing = client.get("/api/rag_lab/sheets")
     assert listing.status_code == 200
     assert len(listing.json()["components"]) == len(lab_components())
-    assert len(listing.json()["architectures"]) == 11
+    assert len(listing.json()["architectures"]) == 12
     comp = client.get("/api/rag_lab/sheets/component/chunking.semantic")
     assert comp.status_code == 200 and comp.json()["bench_text"] == ""
     arch = client.get("/api/rag_lab/sheets/architecture/graphrag")
