@@ -618,8 +618,7 @@ def _density_shown(r: Run) -> None:
       };
     }"""
     m = page.evaluate(measure)
-    # C5 (Mo-03): a name on its own line, a card with two stacked pills is 72 px tall: 14
-    ok = m["visible"] >= min(14, m["total"]) and m["columns"] >= 4  # columns of cards
+    ok = m["visible"] >= min(16, m["total"]) and m["columns"] >= 4  # columns of cards
     r.check(
         ok
         and m["compact"] == 2
@@ -632,7 +631,7 @@ def _density_shown(r: Run) -> None:
         "CA9 : vue compacte par défaut à 1600 x 900, cartes basses sur deux lignes, sans "
         "ligne des sources, contrôles repliés, filtres sur une ligne : "
         f"{m['visible']} cartes visibles sans défilement sur {m['total']} "
-        f"(au moins {min(14, m['total'])})",
+        f"(au moins {min(16, m['total'])})",
         str(m),
     )
     r.shot("01c-diagnostic-vue-compacte")
@@ -13509,7 +13508,7 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
     r.check(
         page.locator("#generation-sent").is_visible()
         and sent in rendered
-        and "violet" in legend
+        and "bleu, orange" in legend
         and page.locator("#generation-legend .legend-swatch").count() == 2,
         f"{label} : prompt envoyé repliable et légende des couleurs à l'étape 6",
         f"{rendered[:80]!r} · {legend[:80]!r}",

@@ -786,21 +786,60 @@ def test_the_guard_on_button_fills_sees_a_primary_fill():
     assert not _PRIMARY_FILL.search("background: var(--color-surface); color: var(--color-primary)")
 
 
+def _split_selectors(selector: str) -> list[str]:
+    """The selectors of a list, split at the top-level commas only (not inside `:not(a, b)`)."""
+    parts, depth, current = [], 0, ""
+    for char in selector:
+        depth += (char == "(") - (char == ")")
+        if char == "," and depth == 0:
+            parts.append(current.strip())
+            current = ""
+        else:
+            current += char
+    return parts + [current.strip()]
+
+
 def test_primary_buttons_are_neutral_and_secondary_ones_outlined():
-    # C5: the template of pages.css lists the workshops' names in one selector list.
-    rules = {}
-    for _, sel, body in _style_rules():
-        for one in sel.split(","):
-            rules.setdefault(one.strip(), "")
-            rules[one.strip()] += body
-    primary = rules[".llm-button-primary"]
+    # C5: the template of pages.css lists the workshops' names in one selector list; no other
+    # sheet redraws their fill, colour or border (a later override would win over the template).
+    rules: dict[str, list[tuple[str, str]]] = {}
+    for name, sel, body in _style_rules():
+        for one in _split_selectors(sel):
+            rules.setdefault(one, []).append((name, body))
+    primary = "".join(body for _, body in rules[".llm-button-primary"])
     assert "background: var(--color-button)" in primary
     assert "color: var(--color-on-button)" in primary
-    secondary = rules[".llm-button-secondary"]
+    secondary = "".join(body for _, body in rules[".llm-button-secondary"])
     assert "var(--color-line-strong)" in secondary
     assert "background: var(--color-primary)" not in secondary
-    assert ".llm-button-primary:hover:not(:disabled)" in rules
-    assert "var(--color-button-hover)" in rules[".llm-button-primary:hover:not(:disabled)"]
+    for sel in (
+        ".llm-button-primary",
+        ".llm-button-secondary",
+        ".rag-button-primary",
+        ".rag-button-secondary",
+    ):
+        redrawn = [
+            f"{name}: {sel}"
+            for name, body in rules[sel]
+            if name != "pages.css" and re.search(r"(?<![\w-])(background|color|border)\s*:", body)
+        ]
+        assert not redrawn, redrawn
+    hover = '.llm-button-primary:hover:not(:disabled, [aria-disabled="true"])'
+    assert "var(--color-button-hover)" in "".join(body for _, body in rules[hover])
+
+
+def test_no_hover_on_an_inert_button_or_tab():
+    """C5 (K-13): the common hovers skip a disabled or inert (`aria-disabled`, D1) control."""
+    css = _COMMENTS[".css"].sub("", (STATIC_DIR / "pages.css").read_text(encoding="utf-8"))
+    hovers = [
+        one
+        for sel, _ in _RULE.findall(css)
+        for one in _split_selectors(" ".join(sel.split()))
+        if ":hover" in one and re.search(r"button-(primary|secondary)|\[role=\"tab\"\]", one)
+    ]
+    assert len(hovers) >= 7, hovers
+    bare = [one for one in hovers if '[aria-disabled="true"]' not in one]
+    assert not bare, bare
 
 
 def test_no_relief_shadow_nor_dotted_page_is_left():

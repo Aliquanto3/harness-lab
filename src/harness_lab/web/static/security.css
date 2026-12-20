@@ -64,9 +64,9 @@
 .sec-row-head { display: flex; align-items: center; gap: var(--spacing-2); width: 100%; padding: var(--spacing-2); background: transparent; color: var(--color-ink); border: 0; text-align: left; cursor: pointer; }
 .sec-row-sub { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
 .sec-empty { margin: 0; color: var(--color-ink-soft); }
-/* Boutons d'action : un état au survol (CAP-10), comme dans la maquette. */
-.sec-main .button-primary:hover, .sec-main .button-secondary:hover, .sec-main .button-secondary.is-hover { transform: translateY(-1px); }
-.sec-main .button-secondary:hover, .sec-main .button-secondary.is-hover { background: var(--color-primary-soft); }
+/* Boutons d'action : un état au survol (CAP-10), sans relief (MV-32) ; jamais sur un bouton inerte. Le
+   bouton primaire prend celui du gabarit commun (pages.css). */
+.sec-main .button-secondary:hover:not(:disabled, [aria-disabled="true"]), .sec-main .button-secondary.is-hover { background: var(--color-primary-soft); }
 .sec-main .button-secondary.is-focus { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 2px; }
 /* Légende « Ce qui se clique » : chaque affordance au repos, au survol et au focus. */
 .legend { display: grid; gap: var(--spacing-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }

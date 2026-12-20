@@ -656,7 +656,8 @@ body.annex-page {
 }
 
 /* COMMON BUTTON TEMPLATE (K-13). One template for every page: `.button-primary` (neutral, filled),
-   `.button-secondary` (outlined, soft ground on hover), flat and `not-allowed` when disabled.
+   `.button-secondary` (outlined, soft ground on hover), flat and `not-allowed` when disabled;
+   no hover on a disabled or inert (`aria-disabled`, D1) button.
    `<a>` and `<button>` render the same (inline-flex, label centred, never underlined).
    The workshop sheets' own names (`.llm-button-*`, `.rag-button-*`) are listed here and carry no
    rule of their own, except `white-space: normal` where their labels may wrap. The MCP sheet's
@@ -688,9 +689,9 @@ body.annex-page {
   border: 1px solid var(--color-button);
 }
 
-.annex-page .button-primary:hover:not(:disabled),
-.llm-button-primary:hover:not(:disabled),
-.rag-button-primary:hover:not(:disabled) {
+.annex-page .button-primary:hover:not(:disabled, [aria-disabled="true"]),
+.llm-button-primary:hover:not(:disabled, [aria-disabled="true"]),
+.rag-button-primary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-button-hover);
 }
 
@@ -702,9 +703,9 @@ body.annex-page {
   border: 1px solid var(--color-line-strong);
 }
 
-.annex-page .button-secondary:hover:not(:disabled),
-.llm-button-secondary:hover:not(:disabled),
-.rag-button-secondary:hover:not(:disabled) {
+.annex-page .button-secondary:hover:not(:disabled, [aria-disabled="true"]),
+.llm-button-secondary:hover:not(:disabled, [aria-disabled="true"]),
+.rag-button-secondary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-primary-soft);
 }
 
@@ -743,7 +744,8 @@ body.annex-page {
   cursor: pointer;
 }
 
-.tabs [role="tab"]:hover {
+/* No hover on an inert tab (aria-disabled, D1). */
+.tabs [role="tab"]:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-primary-soft);
 }
 
@@ -2632,7 +2634,9 @@ body.stage-mode .right .pane-hide {
   align-items: center;
   gap: 0 var(--spacing-2);
   min-height: 0;
-  padding: var(--spacing-2) var(--spacing-3);
+  /* C5 (Mo-03, CA9): the name has the whole first line, so the pills sit under it; a lower card
+     (6 px above and below) and a tighter pair of pills keep 16 cards in 1600 x 900. */
+  padding: calc(var(--spacing-1) * 1.5) var(--spacing-3);
 }
 
 .annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-head > .model-logo {
@@ -2777,7 +2781,11 @@ body.stage-mode .right .pane-hide {
 .annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot {
   flex-wrap: wrap;
   max-width: 132px;
-  gap: 2px var(--spacing-1);
+  gap: 1px var(--spacing-1);
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot > * {
+  line-height: 1.15;
 }
 
 .annex-page .model-groups.is-compact .model-card:not(.is-expanded) .hosting-tag-network {
