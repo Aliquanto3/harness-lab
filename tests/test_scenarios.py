@@ -9,12 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-<<<<<<< HEAD
 from fake_engine import QWEN3_TEMPLATE, FakeEngine, booted_session
-=======
-from fake_engine import FakeEngine, booted_session
 from pydantic import SecretStr
->>>>>>> 048b51bd (fix(scenarios): test par le vrai chargement cloud et raisons plus justes (revue K5))
 from test_bricks import HEADERS, _client
 from test_turn import _run
 
