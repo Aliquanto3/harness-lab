@@ -11,7 +11,7 @@ fichier-ci prendra ce nom quand le run A à H sera archivé (`run-autonome-audit
 `/agent-cost-kit:avancement-run` le lise. D'ici là, la V0 se suit ici seulement : la branche d'état du run A à H appartient à son orchestrateur, et les lignes `sprint-status.yaml` du lot I (I0 à I16)
 s'ajoutent au renommage.
 
-**État : préparé le 2026-12-20, V0 pas encore lancée.** Base : `main` 6b9aa9b8 (G8 fusionnée ; C3, F5, F6 et
+**État : V0 lancée le 2026-12-20 (I0, I15 en développement).** Base : `main` 6b9aa9b8 (G8 fusionnée ; C3, F5, F6 et
 les lots E, H encore en cours).
 
 ## Périmètre
@@ -131,3 +131,6 @@ Au plus 5 stories en développement à la fois sur le PC, en comptant celles du 
 ## Journal
 
 - 2026-12-20 09:54 · run · décision · plan préparé : 17 stories, V0 (I0 · I15) lançable pendant le run A à H, V1 à V4 après les lots A à H et J à Q ; spine fusionnée (AD-29 à AD-39) ; points de départ revérifiés sur main 6b9aa9b8 · 6b9aa9b8
+- 2026-12-20 10:01 · run · décision · Anaël : PR #240 et lancement de la V0 ; SCW_SECRET_KEY absente du poste, essai I15 sauté sans clé · 6b9aa9b8
+- 2026-12-20 10:01 · I15 · dev · lancé (Sonnet ; run A à H : C3, F5, F6 en cours ; 7,7 Go libres) · 6b9aa9b8
+- 2026-12-20 10:01 · I0 · dev · lancé (Sonnet ; banc --quick seulement, PC partagé) · 6b9aa9b8
