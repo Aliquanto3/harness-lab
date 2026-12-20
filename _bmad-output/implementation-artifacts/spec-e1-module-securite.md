@@ -233,6 +233,10 @@ tourne sur `pull_request` : jugé sur le contrôle rapide, les tests ciblés et 
   conversation 139,6 px (141,6 sans la ligne, marge faible) ; 1440 × 900, 290,8 px (292,8 sans).
   Les autres scénarios gardent leur ligne « À faire » (E2E `scenario_todo` vert) ; le parcours
   guidé de H1 ne concerne que le module 1 (aucun scénario `show_trifecta` n'a d'étapes).
+- **Important**, medium, revue (CI de la PR, run 50651228744 rouge sur 3334bf83) :
+  `test_scenario_compression_opens_the_long_context_module` cherchait encore
+  `[rag, rag_rerank, rag_agentic]` alors que E1 passe `rag_rerank` en annexe. **Corrigé** (le
+  test suit le nouveau module RAG, l'ordre des modules reste vérifié).
 - **Nit**, low, revue passe 1 : « Aller au réglage » du côté « Contenu non fiable » menait toujours
   à la carte Outils. **Corrigé** : Outils si un outil ou le document piégé l'allume, sinon RAG,
   sinon MCP. Test `test_the_untrusted_side_points_to_the_setting_that_lights_it`.
