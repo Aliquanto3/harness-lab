@@ -157,6 +157,18 @@ def test_report_lists_skipped_tiers_without_measure():
 
 def test_cloud_tier_without_flag_makes_no_call_and_no_key_read(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-must-not-be-used")
+    read: list[str] = []
+
+    class Watched(dict):
+        def get(self, k, default=None):
+            read.append(k)
+            return super().get(k, default)
+
+        def __getitem__(self, k):
+            read.append(k)
+            return super().__getitem__(k)
+
+    monkeypatch.setattr(bench.os, "environ", Watched(bench.os.environ))
 
     def boom(*a, **k):
         raise AssertionError("network attempted")
@@ -164,6 +176,7 @@ def test_cloud_tier_without_flag_makes_no_call_and_no_key_read(tmp_path, monkeyp
     monkeypatch.setattr(httpx.Client, "send", boom)
     out = tmp_path / "runs.json"
     assert bench.main(["run", "--out", str(out)]) == 0
+    assert "ANTHROPIC_API_KEY" not in read
     tiers = json.loads(out.read_text(encoding="utf-8"))["tiers"]
     assert [t["skipped"] for t in tiers] == ["à rejouer par Anaël sur le PC cible", bench.NO_KEY]
 
@@ -233,3 +246,83 @@ def test_prompts_file_has_five_prompts_with_unique_ids():
     assert len(ids) == 5 and len(set(ids)) == 5
     assert all(p["text"].strip() for p in data["prompts"])
     assert bench.RUNS_PER_PROMPT * len(ids) == 15
+
+
+def test_briefs_overlap_threshold_is_exclusive():
+    # 7 shared words out of 10 distinct: Jaccard exactly 0.7, so a near copy
+    a = "alpha bravo charlie delta echo foxtrot golf hotel"
+    b = "alpha bravo charlie delta echo foxtrot golf india juliet"
+    calls = [
+        call("delegate", role="explorateur", brief=a),
+        call("delegate", role="relecteur", brief=b),
+    ]
+    assert not bench.briefs_distinct(calls)
+    calls[1]["arguments"]["brief"] = b + " kilo"  # 7/11 < 0.7
+    assert bench.briefs_distinct(calls)
+
+
+def test_errored_runs_are_counted_apart_not_in_the_rates():
+    runs = _runs([True] * 12, [True] * 12)
+    runs += [{"planned": False, "distinct": False, "seconds": 0.1, "error": "HTTPError"}] * 3
+    s = bench.summarize({"model": "m", "runs": runs})
+    assert (s["runs"], s["errors"]) == (12, 3)
+    assert s["planned_rate"] == 1.0 and s["verdict"] == bench.VERDICT_USABLE
+    all_errors = bench.summarize({"model": "m", "runs": runs[12:]})
+    assert all_errors["verdict"] == bench.VERDICT_NOT_MEASURED
+    text = bench.render_report({"tiers": [{"model": "m", "runs": runs[12:]}]})
+    assert "| m | 0 (+3 en erreur) | — |" in text
+
+
+def _cloud_reply(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "content": [{"type": "text", "text": "fini"}],
+            "usage": {"input_tokens": 100_000, "output_tokens": 0},  # 0.10 USD a call
+        },
+    )
+
+
+def test_cloud_cap_is_cumulative_and_keeps_paid_runs(tmp_path):
+    journal = tmp_path / "j.jsonl"
+    journal.write_text(json.dumps({"cost_usd": 0.25}) + "\nnot json\n", encoding="utf-8")
+    client = httpx.Client(transport=httpx.MockTransport(_cloud_reply))
+    backend = bench.AnthropicBackend("k", "m", journal, cap_usd=0.5, client=client)
+    assert backend.spent == pytest.approx(0.25)  # read back from an earlier invocation
+    prompts = {"system": "s", "prompts": [{"id": "a", "text": "t"}, {"id": "b", "text": "t"}]}
+    entry = bench.measure_model(backend, "m", prompts, runs=3)
+    # 0.25 + 3 x 0.10 = 0.55 >= 0.5: the fourth run is refused, the three paid runs stay
+    assert len(entry["runs"]) == 3
+    assert entry["stopped"].startswith("arrêté : plafond")
+    again = bench.AnthropicBackend("k", "m", journal, cap_usd=0.5, client=client)
+    assert again.spent == pytest.approx(0.55)
+
+
+def test_run_merges_runs_file_and_cap_at_start_keeps_earlier_cloud_tier(tmp_path, monkeypatch):
+    def local(self, request):
+        assert "11434" in str(request.url), "only the local server may be called"
+        body = {"choices": [{"message": {"content": "fini"}}], "usage": {}}
+        return httpx.Response(200, json=body, request=request)
+
+    monkeypatch.setattr(httpx.Client, "send", local)
+    out = tmp_path / "runs.json"
+    earlier_cloud = {"model": "claude-haiku-5-5", "runs": _runs([True], [True]), "cost_usd": 1.9}
+    out.write_text(json.dumps({"date": "2026-12-19", "tiers": [earlier_cloud]}), encoding="utf-8")
+    args = ["run", "--out", str(out), "--runs", "1"]
+    local_args = ["--local-url", "http://127.0.0.1:11434/v1", "--local-model", "qwen3.5:2b"]
+    assert bench.main(args + local_args) == 0
+    tiers = {t["model"]: t for t in json.loads(out.read_text(encoding="utf-8"))["tiers"]}
+    assert set(tiers) == {"claude-haiku-5-5", "qwen3.5:2b"}  # no key: the cloud tier stays
+    assert len(tiers["qwen3.5:2b"]["runs"]) == 5
+    assert tiers["claude-haiku-5-5"]["cost_usd"] == 1.9
+
+    # cloud call with the cap already spent: no request, the earlier cloud tier is kept,
+    # the measured local tier is not replaced by the placeholder
+    journal = tmp_path / "j.jsonl"
+    journal.write_text(json.dumps({"cost_usd": 2.0}) + "\n", encoding="utf-8")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    assert bench.main(args + ["--cloud", "--journal", str(journal)]) == 0
+    tiers = {t["model"]: t for t in json.loads(out.read_text(encoding="utf-8"))["tiers"]}
+    assert set(tiers) == {"claude-haiku-5-5", "qwen3.5:2b"}
+    assert tiers["claude-haiku-5-5"]["cost_usd"] == 1.9
+    assert len(tiers["qwen3.5:2b"]["runs"]) == 5

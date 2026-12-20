@@ -8,17 +8,18 @@ and two fake action tools; nothing of `src/harness_lab` changes. Five multi-step
 - distinct briefs: `delegate` was called for both roles (explorateur, relecteur) with two
   briefs that are not near copies of each other.
 
-Commands (from the repository root; exact lines in
-`_bmad-output/implementation-artifacts/rapport-banc-planification-v2.md`):
+Commands: from the repository root, one line each (PowerShell-safe); exact lines in
+`_bmad-output/implementation-artifacts/rapport-banc-planification-v2.md`. `run` measures
+(`--local-url`, `--local-model`, `--cloud`), `report` prints the table of a runs file.
 
-    uv run python tools/bench/v2p0_planning_bench.py run --out runs.json \\
-        --local-url http://127.0.0.1:11434/v1 --local-model qwen3.5:2b
-    uv run python tools/bench/v2p0_planning_bench.py report runs.json
+`run` merges into an existing runs file: a tier measured by this call replaces the tier of the
+same model, a tier only skipped never replaces a measured one.
 
 A local tier needs an OpenAI-compatible server (Ollama, llama-server) started by the trainer.
 The cloud tier runs only with `--cloud` and a key in `ANTHROPIC_API_KEY`; without them it is
 reported "non mesure : pas de cle" and no network call is tried. Cloud spending is capped
-(decision 20: 2 USD) and every call is appended to the journal file.
+(decision 20: 2 USD) across invocations: the journal file is read back at start, every call is
+appended to it, and a stop at the cap keeps the runs already paid for.
 """
 
 from __future__ import annotations
@@ -50,6 +51,7 @@ NO_KEY = "non mesuré : pas de clé"
 VERDICT_USABLE = "utilisable en local"
 VERDICT_CLOUD_FIRST = "cloud d'abord, local avec avertissement"
 VERDICT_NOT_MEASURED = "non mesuré"
+LOCAL_PLACEHOLDER = "Qwen3.5-2B (local)"
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -198,12 +200,18 @@ def play_run(backend: Backend, system: str, prompt: str) -> dict[str, Any]:
 def measure_model(
     backend: Backend, name: str, prompts: dict[str, Any], runs: int = RUNS_PER_PROMPT
 ) -> dict:
+    """Plays every prompt `runs` times. A stop at the cloud cap keeps the finished runs (the run
+    cut short is dropped) and records the reason in `stopped`."""
     results = []
-    for item in prompts["prompts"]:
-        for k in range(runs):
-            run = play_run(backend, prompts["system"].strip(), item["text"].strip())
-            results.append({"prompt": item["id"], "run": k + 1, **run})
-    return {"model": name, "runs": results}
+    entry: dict[str, Any] = {"model": name, "runs": results}
+    try:
+        for item in prompts["prompts"]:
+            for k in range(runs):
+                run = play_run(backend, prompts["system"].strip(), item["text"].strip())
+                results.append({"prompt": item["id"], "run": k + 1, **run})
+    except CapReached as exc:
+        entry["stopped"] = f"arrêté : {exc}"
+    return entry
 
 
 # ---------------------------------------------------------------- verdicts (pure)
@@ -211,17 +219,24 @@ def measure_model(
 
 def summarize(entry: dict[str, Any]) -> dict[str, Any]:
     """Rates, latency and cost of one measured model; verdict per track and overall."""
-    runs = entry["runs"]
+    errors = sum(1 for r in entry["runs"] if r.get("error"))
+    runs = [r for r in entry["runs"] if not r.get("error")]  # an error is counted apart
     n = len(runs)
     if n == 0:
-        return {"model": entry["model"], "runs": 0, "verdict": VERDICT_NOT_MEASURED}
+        return {
+            "model": entry["model"],
+            "runs": 0,
+            "errors": errors,
+            "cost_usd": round(entry.get("cost_usd", 0.0), 4),
+            "verdict": VERDICT_NOT_MEASURED,
+        }
     plan = sum(r["planned"] for r in runs) / n
     brief = sum(r["distinct"] for r in runs) / n
     plan_ok, brief_ok = plan >= PLAN_RATE_MIN, brief >= BRIEF_RATE_MIN
     return {
         "model": entry["model"],
         "runs": n,
-        "errors": sum(1 for r in runs if r.get("error")),
+        "errors": errors,
         "planned_rate": round(plan, 3),
         "distinct_rate": round(brief, 3),
         "median_seconds": round(statistics.median(r["seconds"] for r in runs), 2),
@@ -235,7 +250,8 @@ def summarize(entry: dict[str, Any]) -> dict[str, Any]:
 def render_report(data: dict[str, Any]) -> str:
     lines = [
         f"Relevé du {data.get('date', '?')} : {RUNS_PER_PROMPT} exécutions par demande, "
-        f"seuils : planifié ≥ {PLAN_RATE_MIN:.0%}, briefs distincts ≥ {BRIEF_RATE_MIN:.0%}.",
+        f"seuils : planifié ≥ {PLAN_RATE_MIN:.0%}, briefs distincts ≥ {BRIEF_RATE_MIN:.0%} ; "
+        "les exécutions en erreur sont comptées à part, hors des taux.",
         "",
         "| Modèle | Exécutions | Planifié avant d'agir | Briefs distincts "
         "| Latence médiane | Coût | Verdict |",
@@ -246,9 +262,14 @@ def render_report(data: dict[str, Any]) -> str:
             lines.append(f"| {tier['model']} | 0 | — | — | — | — | {tier['skipped']} |")
             continue
         s = summarize(tier)
+        count = f"{s['runs']}" + (f" (+{s['errors']} en erreur)" if s["errors"] else "")
+        verdict = s["verdict"] + (f" ({tier['stopped']})" if tier.get("stopped") else "")
+        if not s["runs"]:
+            lines.append(f"| {s['model']} | {count} | — | — | — | {s['cost_usd']} $ | {verdict} |")
+            continue
         lines.append(
-            f"| {s['model']} | {s['runs']} | {s['planned_rate']:.0%} | {s['distinct_rate']:.0%} "
-            f"| {s['median_seconds']} s | {s['cost_usd']} $ | {s['verdict']} |"
+            f"| {s['model']} | {count} | {s['planned_rate']:.0%} | {s['distinct_rate']:.0%} "
+            f"| {s['median_seconds']} s | {s['cost_usd']} $ | {verdict} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -346,8 +367,21 @@ class AnthropicBackend:
         import httpx
 
         self.key, self.model, self.journal, self.cap = api_key, model, journal, cap_usd
-        self.spent = 0.0
+        self.spent = self.journal_spent(journal)  # the cap is cumulative across invocations
         self.client = client or httpx.Client(timeout=120.0)
+
+    @staticmethod
+    def journal_spent(journal: Path) -> float:
+        """Sum of the costs already written to the journal (0 when it does not exist yet)."""
+        if not journal.exists():
+            return 0.0
+        total = 0.0
+        for line in journal.read_text(encoding="utf-8").splitlines():
+            try:
+                total += float(json.loads(line).get("cost_usd", 0.0))
+            except (ValueError, AttributeError):
+                continue
+        return total
 
     def step(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
         if self.spent >= self.cap:
@@ -440,6 +474,21 @@ class ScriptedBackend:
 # ---------------------------------------------------------------- command line
 
 
+def merge_runs(previous: dict[str, Any], tiers: list[dict[str, Any]], today: str) -> dict:
+    """Merges this call's tiers into an earlier runs file, by model name. A measured tier
+    replaces the earlier one; a tier skipped or without any run never replaces one with runs.
+    The local placeholder goes once a local model has been measured."""
+    merged: dict[str, dict[str, Any]] = {t["model"]: t for t in previous.get("tiers", [])}
+    for tier in tiers:
+        old = merged.get(tier["model"])
+        if old is not None and old.get("runs") and not tier.get("runs"):
+            continue
+        merged[tier["model"]] = tier
+    if any(t.get("local") and t.get("runs") for t in merged.values()):
+        merged.pop(LOCAL_PLACEHOLDER, None)
+    return {"date": today, "tiers": list(merged.values())}
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     prompts = _load_prompts()
     tiers: list[dict[str, Any]] = []
@@ -447,27 +496,23 @@ def cmd_run(args: argparse.Namespace) -> int:
         if not args.local_url:
             tiers.append({"model": model, "skipped": "non mesuré : serveur local non indiqué"})
             continue
-        tiers.append(
-            measure_model(OpenAICompatBackend(args.local_url, model), model, prompts, args.runs)
-        )
+        entry = measure_model(OpenAICompatBackend(args.local_url, model), model, prompts, args.runs)
+        tiers.append({**entry, "local": True})
     if not args.local_model:
-        tiers.append(
-            {"model": "Qwen3.5-2B (local)", "skipped": "à rejouer par Anaël sur le PC cible"}
-        )
+        tiers.append({"model": LOCAL_PLACEHOLDER, "skipped": "à rejouer par Anaël sur le PC cible"})
     key = os.environ.get("ANTHROPIC_API_KEY") if args.cloud else None
     if not key:
         tiers.append({"model": args.cloud_model, "skipped": NO_KEY})
     else:
         backend = AnthropicBackend(key, args.cloud_model, Path(args.journal))
-        try:
-            entry = measure_model(backend, args.cloud_model, prompts, args.runs)
-        except CapReached as exc:
-            entry = {"model": args.cloud_model, "skipped": f"arrêté : {exc}"}
-        else:
-            entry["cost_usd"] = backend.spent
+        before = backend.spent
+        entry = measure_model(backend, args.cloud_model, prompts, args.runs)
+        entry["cost_usd"] = backend.spent - before
         tiers.append(entry)
-    data = {"date": date.today().isoformat(), "tiers": tiers}
-    Path(args.out).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    out = Path(args.out)
+    previous = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+    data = merge_runs(previous, tiers, date.today().isoformat())
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     sys.stdout.write(render_report(data))
     return 0
 
@@ -479,6 +524,8 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):  # cp1252 Windows console or pipe: keep "≥" and "—"
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="measure the tiers and write the runs file")
