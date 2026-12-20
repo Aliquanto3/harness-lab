@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.5.0 — 2026-12-20
+
+Lot B de l'audit externe (textes justes) terminé, avec les premières stories des lots C (lisible à l'écran) et D (sûr et accessible) : un seul nom par objet, des effacements qu'on peut annuler, des options grisées qui disent pourquoi.
+
+### Contenu
+
+- **Un seul nom par objet** (B2) : lexique commun (`_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/lexique.md`), emplacements justes (« barre du bas »), descriptions des six pages.
+- **Un nom par journal** (D4) : bouton « Activité » dans la barre du haut, « Journal des événements », « Journal de sécurité », « Journal d'audit » ; le compteur ne compte plus les blocages de hooks.
+- **Composant absent** (B5b) : phrase simple (« Non installé sur ce poste : demandez à votre formateur ») et commande dans un détail « Pour l'installateur », identique à celle que lance le bouton « Installer » (`uv sync --extra … --inexact`, qui garde les autres extras).
+- **Effacements annulables** (D2) : « Vider la conversation » et « Réinitialiser » proposent « Annuler » pendant 10 secondes (route `POST /api/intentions/undo`).
+- **Raison des options grisées** (D1, D1b) : chaque commande indisponible reste focalisable et sa raison est écrite à côté, sélecteur de langue compris.
+- **Couleurs d'état et contrastes** (C4) : vert doux pour « OK », texte secondaire plus lisible, bordures marquées, boutons désactivés lisibles.
+- **Documentation** (B6) : guide, modèles, guide du testeur, installation et README alignés sur le lexique ; cache d'Anthropic réglable décrit ; `--inexact` dans toutes les commandes d'extras.
+
+### Limites
+
+- Captures de `tools/e2e/screenshots/` non régénérées : elles le seront après les lots C et D, qui changent encore l'apparence.
+- Échecs E2E antérieurs, confiés à des stories à venir : `ui_language` (allemand, 1600 × 1000, projection) et `linked_view` (projection à 150 %) à C2, `llm_screen` (légende des couleurs) à F4.
+- Scénarios `rag_lab*` : à lancer après `rag rag_rerank` dans la même séance (faux modèle d'embedding).
+
+
 ## 2.4.0 — 2026-12-19
 
 Lot A de l'audit externe (savoir quoi faire), avec les premières stories du lot B (textes justes), F2 et G6 : le Harnais dit quoi faire à chaque scénario et renvoie vers les ateliers.
