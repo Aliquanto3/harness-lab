@@ -607,3 +607,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:13 · G8 · review · lancé (Opus) · 95e69394
 - 2026-12-20 09:15 · G4 · CI · verte 8/8 · b2ce63b8
 - 2026-12-20 09:15 · G4 · fusion · PR #236 MERGED · a6a5853e
+- 2026-12-20 09:26 · F6 · review · passe 1 : 4 medium corrigés (chemins relatifs au dossier de données partout, erreur 500 sans chemin, causes de chargement nettoyées, aria-busy retiré), 2 low corrigés ; E2E 188/188 · 3d95e308
+- 2026-12-20 09:26 · F6 · review · passe 2 lancée (Sonnet, rebase sur a6a5853e, garde-fous de CI ajoutés aux tests) · 3d95e308
