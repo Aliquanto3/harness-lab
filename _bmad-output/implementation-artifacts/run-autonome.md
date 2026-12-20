@@ -848,3 +848,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:42 · H4 · dev · étape 2 lancée (Sonnet) · 349044b6
 - 2026-12-20 19:42 · E5 · second-avis · 1 medium (test faux-vert : « recette » trouvé dans un nom de fichier existant), 2 low · fd047cd8
 - 2026-12-20 19:42 · E5 · review · lancé (Sonnet) · fd047cd8
+- 2026-12-20 19:50 · H7 · fusion · PR #260 MERGED d3c5b260
