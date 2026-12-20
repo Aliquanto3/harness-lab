@@ -701,3 +701,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:36 · F4 · décision · orchestrateur : valeurs neutres plutôt que valeurs par défaut en Essentiel · aaedf57e
 - 2026-12-20 12:36 · F4 · review · passe 2 lancée (Sonnet) · aaedf57e
 - 2026-12-20 12:38 · F3 · CI · rouge (groupe 4 : 2 tests attendaient encore les codes H6/H7 et refusaient tout « # » dans rag.css) ; gardes réalignées par l'orchestrateur · 7762400c
+- 2026-12-20 12:41 · C6 · review · passe 1 : 2 medium corrigés (symbole i-return ; attributs de tracé sur chaque symbole), garde-fou de test rendu mordant + contrôle E2E des <use>, 2 nits corrigés, 2 low rejetés ; CI verte ; E2E 298/298 ; PR #247 · f68daf92
+- 2026-12-20 12:41 · C6 · review · passe 2 lancée (Sonnet) · f68daf92
