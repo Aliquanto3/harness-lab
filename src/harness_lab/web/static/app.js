@@ -4014,6 +4014,7 @@ function renderGuide() {
   const line = shown ? guideLine(state) : "";
   const todo = document.getElementById("scenario-todo");
   todo.hidden = shown || !todoText;
+  scheduleCappedStrips(); // R9: the capped row's content changed
   const banner = document.getElementById("scenario-todo-banner");
   const bannerText = shown ? line : todoText;
   if (banner.textContent !== bannerText) banner.textContent = bannerText;
@@ -4291,6 +4292,8 @@ function renderScenarioControls(state) {
     ...scenario.prompts.map((prompt, i) => {
       const chip = el("button", "suggested-prompt", prompt);
       chip.type = "button";
+      // R9 (D3): on a short screen the chips sit on one scrolling row; a focused chip is shown whole.
+      chip.addEventListener("focus", () => chip.scrollIntoView({ inline: "nearest", block: "nearest" }));
       chip.setAttribute("aria-label", t("main.scenario.fill", { prompt }));
       chip.addEventListener("click", () => {
         // Fills the field without sending: the trainer can comment or edit first (UJ-2).
@@ -4302,7 +4305,73 @@ function renderScenarioControls(state) {
       return chip;
     })
   );
+  scheduleCappedStrips();
 }
+
+// R9 (rule C1): under 1000 px of height the strips above the conversation are capped (app.css).
+// A chip cut by its ellipsis gets its whole prompt as `title`, only then (its accessible name
+// already holds it, a `title` on every chip would read it twice); a capped box whose text
+// overflows becomes a named tab stop (a region; the unavailable bricks keep their `status`), so
+// the keyboard scrolls it, and loses it when all its text shows.
+function syncCappedStrips() {
+  for (const chip of document.querySelectorAll("#suggested-prompts .suggested-prompt")) {
+    if (chip.scrollWidth > chip.clientWidth + 1) chip.title = chip.textContent;
+    else chip.removeAttribute("title");
+  }
+  markScrollBox(document.getElementById("scenario-todo-row"), () => t("main.scenario.e3_do_title"), "region");
+  const unavailable = document.getElementById("scenario-unavailable");
+  markScrollBox(unavailable, () => unavailable.querySelector("strong")?.textContent ?? "", null);
+}
+
+// After the render's task (the tour's line may still hide « À faire »), once per frame.
+let cappedStripsPending = false;
+function scheduleCappedStrips() {
+  if (cappedStripsPending) return;
+  cappedStripsPending = true;
+  requestAnimationFrame(() => {
+    cappedStripsPending = false;
+    syncCappedStrips();
+  });
+}
+
+// `name` is read only when the box overflows (at the observer's first call, before the texts'
+// catalogue, nothing does).
+function markScrollBox(box, name, role) {
+  const over = box.offsetParent !== null && box.scrollHeight > box.clientHeight + 1;
+  if (over) {
+    box.tabIndex = 0;
+    box.setAttribute("aria-label", name());
+    if (role) box.setAttribute("role", role);
+  } else {
+    box.removeAttribute("tabindex");
+    box.removeAttribute("aria-label");
+    if (role) box.removeAttribute("role");
+  }
+}
+
+// The strips' sizes follow the window (the 999 px threshold, its width, the zoom) and their texts.
+const cappedStrips = new ResizeObserver(() => syncCappedStrips());
+for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable"]) {
+  const node = document.getElementById(id);
+  if (node) cappedStrips.observe(node);
+}
+
+// R9: the vertical wheel over the one-row strip scrolls it sideways (Maj+wheel, a touchpad's
+// sideways swipe and Tab already do); at either end the page gets the wheel back.
+document.getElementById("suggested-prompts")?.addEventListener(
+  "wheel",
+  (event) => {
+    const strip = event.currentTarget;
+    const max = strip.scrollWidth - strip.clientWidth;
+    if (max <= 0 || event.shiftKey || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    const step = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1);
+    const next = Math.min(max, Math.max(0, strip.scrollLeft + step));
+    if (Math.abs(next - strip.scrollLeft) < 1) return;
+    event.preventDefault();
+    strip.scrollLeft = next;
+  },
+  { passive: false }
+);
 
 // Lot E (E5): the bricks the scenario wants and the active model cannot offer, each with its
 // reason, under the scenario's instructions (the session computed them, AD-1).
@@ -4326,6 +4395,7 @@ function renderScenarioUnavailable(unavailable) {
     list.appendChild(item);
   }
   box.replaceChildren(el("strong", "", title), list);
+  scheduleCappedStrips(); // R9: a new list in a capped box of the same size
 }
 
 async function scenarioIntention(path, body, failure, undoKind = null) {
