@@ -439,6 +439,9 @@ session:
     failed:
       message: Die Komprimierung eines Textes ist fehlgeschlagen.
       effect: "Der Originaltext geht unverändert hinaus; die Runde geht weiter."
+  # Lot H (H1): „Schritt ausführen“, im Journal vermerkt.
+  guide:
+    done_for_you: "Schritt für Sie ausgeführt: {n} von {total}, {step}"
   turn:
     over: "Die Runde ist beendet; HarnessLab bleibt nutzbar."
     interrupted: Die Runde wurde durch einen Fehler unterbrochen.
@@ -1985,6 +1988,7 @@ web:
     hook: Unbekannter Hook.
     memory_entry: Unbekannter Gedächtniseintrag.
     scenario: Unbekanntes Szenario.
+    guide_step: "Unbekannter Schritt: Das aktive Szenario hat keinen Tour-Schritt mit dieser Nummer."
     download_target: Unbekanntes Download-Ziel.
     mcp_tool_rule: "Ungültige Regel: Erlauben, Fragen oder Ablehnen."
     mcp_authorization: Keine ausstehende Autorisierungsanfrage mit dieser ID.

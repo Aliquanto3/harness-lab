@@ -437,6 +437,9 @@ session:
     failed:
       message: Compressing a text failed.
       effect: "The original text goes out as it is; the turn goes on."
+  # Lot H (H1): « Faire cette étape », written to the Journal.
+  guide:
+    done_for_you: "Step done for you: {n} of {total}, {step}"
   turn:
     over: "The turn is over; HarnessLab stays usable."
     interrupted: The turn stopped on an error.
@@ -1982,6 +1985,7 @@ web:
     hook: Unknown hook.
     memory_entry: Unknown memory entry.
     scenario: Unknown scenario.
+    guide_step: "Unknown step: the active scenario has no tour step with this number."
     download_target: Unknown download target.
     mcp_tool_rule: "Invalid rule: allow, ask or deny."
     mcp_authorization: No pending authorization request with this id.

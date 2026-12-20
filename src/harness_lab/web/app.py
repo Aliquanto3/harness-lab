@@ -213,6 +213,27 @@ class ScenarioIntention(BaseModel):
     scenario_id: str
 
 
+class GuideEnabledIntention(BaseModel):
+    """Lot H (H1): « Parcours guidé » in « ⋯ », « Masquer le parcours »."""
+
+    enabled: bool
+
+
+class GuideMarkIntention(BaseModel):
+    """Lot H (H1): a step ticked by hand (`step`, `done`), or a condition only the page sees
+    (`signal`: `prompt_filled:i`, `compare_opened`); one of the two."""
+
+    step: int | None = None
+    done: bool = True
+    signal: str | None = None
+
+
+class GuideDoIntention(BaseModel):
+    """Lot H (H1): « Faire cette étape », after the page's own intention was accepted."""
+
+    step: int
+
+
 class ApprovalIntention(BaseModel):
     approval_id: str
     approved: bool
@@ -1196,6 +1217,7 @@ def create_app(
                 "bricks_changed": bricks.payload if bricks else None,
                 "pending_approval": pending,
                 "scenario_changed": scenario.payload if scenario else None,
+                "guide_changed": app_session.guide_payload(),  # H1: the guided tour
                 "memory_changed": memory.payload if memory else None,
                 "context_window_state": window.payload if window else None,
                 # FinOps: the session's API spend, from the session (never reset by a reset).
@@ -1858,6 +1880,37 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
         return {"launched": True}
+
+    @app.post("/api/intentions/guide_enabled")
+    def guide_enabled(intention: GuideEnabledIntention) -> dict[str, bool]:
+        """Class (a), H1: shows or hides the guided tour; a reset keeps the setting."""
+        app_session.set_guide_enabled(intention.enabled)
+        return {"accepted": True}
+
+    @app.post("/api/intentions/guide_mark")
+    def guide_mark(intention: GuideMarkIntention) -> dict[str, bool]:
+        """Class (a), H1: unknown step: 404; a signal that is not the page's: 422."""
+        if (intention.step is None) == (intention.signal is None):
+            raise HTTPException(status_code=422, detail=t("web.unknown.guide_step"))
+        try:
+            if intention.signal is not None:
+                app_session.guide_signal(intention.signal)
+            else:
+                app_session.guide_mark(intention.step or 0, intention.done)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.guide_step")) from None
+        except ValueError:
+            raise HTTPException(status_code=422, detail=t("web.unknown.guide_step")) from None
+        return {"accepted": True}
+
+    @app.post("/api/intentions/guide_do")
+    def guide_do(intention: GuideDoIntention) -> dict[str, bool]:
+        """Class (a), H1: writes « Étape faite à votre place » to the Journal; unknown: 404."""
+        try:
+            app_session.guide_do(intention.step)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.guide_step")) from None
+        return {"accepted": True}
 
     @app.post("/api/intentions/download_model")
     def download_model(intention: DownloadModelIntention) -> dict[str, object]:

@@ -444,6 +444,9 @@ session:
     failed:
       message: La compression d'un texte a échoué.
       effect: "Le texte d'origine part tel quel ; le tour continue."
+  # Lot H (H1) : « Faire cette étape », écrit au Journal.
+  guide:
+    done_for_you: "Étape faite à votre place : {n} sur {total}, {step}"
   turn:
     over: "Le tour est terminé ; HarnessLab reste utilisable."
     interrupted: Le tour s'est interrompu sur une erreur.
@@ -2010,6 +2013,7 @@ web:
     hook: Hook inconnu.
     memory_entry: Entrée de mémoire inconnue.
     scenario: Scénario inconnu.
+    guide_step: "Étape inconnue : le scénario actif n'a pas d'étape de parcours à ce numéro."
     download_target: Cible de téléchargement inconnue.
     mcp_tool_rule: "Règle invalide : autoriser, demander ou refuser."
     mcp_authorization: Aucune demande d'autorisation en attente avec cet identifiant.
