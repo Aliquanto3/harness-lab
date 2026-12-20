@@ -143,3 +143,7 @@ Au plus 5 stories en développement à la fois sur le PC, en comptant celles du 
 - 2026-12-20 10:12 · I15 · second-avis · 2 medium (fixture sans les key_env des fournisseurs ; commentaire tools trop affirmatif), 4 low · a07c0823
 - 2026-12-20 10:12 · I15 · décision · orchestrateur : tools=true gardé pour mistral-small-3.2 et gpt-oss en attendant l'essai ; raison sans clé = gabarit commun (D1) ; fixture v2.2.0 sans Scaleway acceptée · a07c0823
 - 2026-12-20 10:12 · I15 · review · lancé (Opus) · a07c0823
+- 2026-12-20 10:17 · I0 · review · passe 1 : 6 medium corrigés (mode silencieux, lecture muette, identifiant d'instance, taille cible 4 Go / 2,24 vCPU, un processus par niveau, environnement rendu), nits corrigés ; rebasée sur d97d6341 ; PR #243 ouverte · 22d5b759
+- 2026-12-20 10:17 · I15 · review · passe 1 : 2 medium corrigés (fixture des clés de fournisseur, commentaire tools) ; commentaire réécrit par l'orchestrateur sans source supposée ; rebasée sur d97d6341 ; PR #242 ouverte · 1e4eb07d
+- 2026-12-20 10:17 · I0 · review · passe 2 lancée (Opus) · 22d5b759
+- 2026-12-20 10:17 · I15 · review · passe 2 lancée (Opus) · 1e4eb07d
