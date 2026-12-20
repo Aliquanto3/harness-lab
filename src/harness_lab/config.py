@@ -2132,9 +2132,10 @@ def without_paths(text: str) -> str:
 
 def error_text(exc: BaseException) -> str:
     """F6 (R-07): the reason of an error as the learner may read it: for a file error, the
-    system's reason and the file's name; else its message without paths (`without_paths`)."""
+    system's reason and the file's name; else its message without paths (`without_paths`). PureWindowsPath splits on both separators, so a Windows path
+    loses its folders on Linux too."""
     if isinstance(exc, OSError) and exc.strerror:
-        named = Path(str(exc.filename)).name if exc.filename else ""
+        named = PureWindowsPath(str(exc.filename)).name if exc.filename else ""
         return f"{exc.strerror} ({named})" if named else exc.strerror
     return without_paths(str(exc))
 
