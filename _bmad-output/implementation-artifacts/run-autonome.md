@@ -140,3 +140,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:29 · N0 · review · passe 2 lancée (Sonnet, ciblée) · e6374db7
 - 2026-12-20 23:29 · J3 · dev · lancé (Sonnet), RAM libre 4,3 Go, 3 stories en développement (J1, L1, J3) · 28c4313e
 - 2026-12-20 23:30 · N0 · review · passe 2 (Sonnet) : aucun Important, 2 nits ; CI en cours · e6374db7
+- 2026-12-20 23:30 · J8 · second-avis · 6 medium (contradiction avec Q8, documents de l'apprenant, plafonds, règles nouvelles non signalées, AD-20 et AD-15 non amendés), 7 low · 54656614
+- 2026-12-20 23:30 · J8 · review · lancé (Opus) · 54656614
