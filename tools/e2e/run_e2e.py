@@ -11261,17 +11261,25 @@ def s_cloud_catalog(r: Run) -> None:
     page.set_viewport_size({"width": 1600, "height": 900})
     _goto_diagnostic(r)
 
-    # CA1: one card per provider of the configuration, the six real ones and the two fake ones.
+    # CA1: one card per provider of the configuration, the seven real ones and two fake ones.
     providers = r.api("GET", "/api/diagnostic").json()["cloud"]["providers"]
     names = [p["name"] for p in providers]
     cards = page.locator("#cloud-models .model-card.is-provider")
     expect(cards).to_have_count(len(providers), timeout=20_000)
-    six = ["Groq", "Mistral AI", "Google AI Studio", "Anthropic", "OpenAI", "OpenRouter"]
+    real = [
+        "Groq",
+        "Mistral AI",
+        "Google AI Studio",
+        "Anthropic",
+        "OpenAI",
+        "OpenRouter",
+        "Scaleway",
+    ]
     r.check(
-        len(providers) == 8
-        and all(n in names for n in [*six, CATALOG_PROVIDER, ROUTER_PROVIDER])
+        len(providers) == 9
+        and all(n in names for n in [*real, CATALOG_PROVIDER, ROUTER_PROVIDER])
         and [c.strip() for c in cards.locator(".model-card-name").all_inner_texts()] == names,
-        "CA1 : une carte par fournisseur (les six vrais et deux faux), dans l'ordre déclaré",
+        "CA1 : une carte par fournisseur (les sept vrais et deux faux), dans l'ordre déclaré",
         ", ".join(names),
     )
     # E1: Groq and OpenRouter show their logo; the fake providers their initials, inside
@@ -13508,7 +13516,7 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
     r.check(
         page.locator("#generation-sent").is_visible()
         and sent in rendered
-        and "violet" in legend
+        and "bleu, orange" in legend
         and page.locator("#generation-legend .legend-swatch").count() == 2,
         f"{label} : prompt envoyé repliable et légende des couleurs à l'étape 6",
         f"{rendered[:80]!r} · {legend[:80]!r}",
@@ -22755,6 +22763,179 @@ def _projection_stage(r: Run) -> None:
     _set_projection_stage(page, True)
 
 
+_SEC_BUTTONS_JS = """() => {
+  const out = [];
+  const cardOf = (b) => b.closest(
+    '.sec-section, .sec-question-card, .call-step, .legend-item, .sec-row');
+  for (const b of document.querySelectorAll('main .button-primary, main .button-secondary')) {
+    if (!b.getClientRects().length) continue;
+    const card = cardOf(b);
+    const bb = b.getBoundingClientRect(), cb = card ? card.getBoundingClientRect() : null;
+    const cs = getComputedStyle(b);
+    const range = document.createRange(); range.selectNodeContents(b);
+    const tb = range.getBoundingClientRect();
+    out.push({
+      text: b.textContent.trim().slice(0, 30),
+      inside: Boolean(cb) && bb.left >= cb.left - 1 && bb.right <= cb.right + 1
+        && bb.top >= cb.top - 1 && bb.bottom <= cb.bottom + 1,
+      centred: Math.abs((tb.top + tb.bottom) / 2 - (bb.top + bb.bottom) / 2) <= 2,
+      underlined: cs.textDecorationLine !== 'none',
+      display: cs.display,
+    });
+  }
+  return out;
+}"""
+_SEC_STEPS_JS = """() => [...document.querySelectorAll('#sec-path > li')]
+  .filter((e) => e.getClientRects().length)
+  .map((e) => [Math.round(e.getBoundingClientRect().top),
+               Math.round(e.getBoundingClientRect().height),
+               Math.round((e.firstElementChild || e).getBoundingClientRect().height)])"""
+_CARD_NAMES_JS = """() => [...document.querySelectorAll('.model-card-name')]
+  .filter((e) => e.getClientRects().length)
+  .map((e) => [e.textContent.trim(), e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight,
+               getComputedStyle(e).textOverflow])
+  .filter(([, w, h]) => w > 1 || h > 1)"""
+_CARD_BOXES_JS = """() => [...document.querySelectorAll('#cloud-models .model-card')]
+  .map((e) => { const b = e.getBoundingClientRect();
+    return [Math.round(b.left), Math.round(b.top + scrollY), Math.round(b.width)]; })"""
+_BRICKS_JS = """() => {
+  const body = document.getElementById('bricks');
+  const clipped = [...body.querySelectorAll('*')].filter((e) => e.getClientRects().length
+    && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible')
+    .map((e) => `${e.className || e.tagName} ${e.scrollWidth}>${e.clientWidth}`);
+  const edge = body.getBoundingClientRect().left + body.clientWidth;
+  const wide = [...body.querySelectorAll('*')].filter((e) => e.getClientRects().length
+    && e.getBoundingClientRect().right > edge + 1)
+    .map((e) => `${e.className || e.tagName} `
+      + Math.round(e.getBoundingClientRect().right - edge));
+  return { over: body.scrollWidth - body.clientWidth, clipped: clipped.slice(0, 5),
+    wide: wide.slice(0, 6) };
+}"""
+_PANE_NUMBERS_JS = """() => Object.fromEntries([...document.querySelectorAll('.pane[data-pane]')]
+  .filter((p) => p.getClientRects().length)
+  .map((p) => [p.dataset.pane, p.querySelector('.pane-step')?.textContent.trim() ?? null]))"""
+_PANE_NUMBERS = {"human": "1", "ctx": "2", "orch": "3", "schema": "4"}
+
+
+def s_finitions_communes(r: Run) -> None:
+    """Lot C (C5, S-07, Mo-03, H-18, K-13). Sécurité at 1280 x 720 and 1440 x 900: each button
+    inside its card, its label centred and not underlined, the five step cards of one height.
+    Modèles (compact view): no card name cut, the grid unmoved after its first rendering and
+    above a card that opens. Harnais, normal and projection: the bricks panel without horizontal
+    scroll; the pane numbers 1 to 4 whatever is hidden or on stage. No inline style left in the
+    Sécurité and Diagnostic pages."""
+    page = r.page
+    page.route(
+        "**/api/security_journal",
+        lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(SECURITY_FAKE_JOURNAL)
+        ),
+    )
+    try:
+        for width, height in ((1280, 720), (1440, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.goto(f"{r.stack.app_url}/security")
+            expect(page.locator("#sec-path > li").first).to_be_visible(timeout=10_000)
+            expect(page.locator("#sec-controls .sec-row").first).to_be_visible(timeout=10_000)
+            time.sleep(0.5)
+            buttons = page.evaluate(_SEC_BUTTONS_JS)
+            bad = [b for b in buttons if not (b["inside"] and b["centred"]) or b["underlined"]]
+            r.check(
+                len(buttons) >= 2 and not bad,
+                f"Sécurité {width} x {height} : chaque bouton dans sa carte, libellé centré, "
+                "sans soulignement",
+                str(bad or buttons),
+            )
+            steps = page.evaluate(_SEC_STEPS_JS)
+            rows = {s[0] for s in steps}
+            r.check(
+                len(steps) == 5
+                and len({s[1] for s in steps}) == 1
+                and len({s[2] for s in steps}) == 1,
+                f"Sécurité {width} x {height} : les cinq cartes d'étapes ont la même hauteur",
+                f"{steps} rangées {sorted(rows)}",
+            )
+        r.shot("c5-securite")
+        for name in ("security", "diagnostic"):
+            html = (REPO / "src/harness_lab/web/static" / f"{name}.html").read_text("utf-8")
+            r.check(
+                "<style" not in html and " style=" not in html,
+                f"{name}.html : ni bloc ni attribut style en ligne",
+            )
+
+        # Modèles: the compact view's names, then the grid at rest and under an opened card.
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.goto(f"{r.stack.app_url}/diagnostic")
+        expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+        r.poll(lambda: "en cours" not in page.inner_text("#checks-summary"), 15)
+        time.sleep(0.5)
+        first = page.evaluate(_CARD_BOXES_JS)
+        cut = page.evaluate(_CARD_NAMES_JS)
+        r.check(
+            not cut, "Modèles, vue compacte à 1280 x 720 : aucun nom de carte tronqué", str(cut)
+        )
+        time.sleep(1.5)
+        r.check(
+            page.evaluate(_CARD_BOXES_JS) == first,
+            "Modèles : la grille ne bouge plus après le premier rendu",
+        )
+        r.shot("c5-modeles")
+        heads = page.locator("#cloud-models .model-card-head")
+        if heads.count() > 5:
+            heads.nth(5).click()
+            time.sleep(0.4)
+            after = page.evaluate(_CARD_BOXES_JS)
+            r.check(
+                after[:5] == first[:5],
+                "Modèles : ouvrir une carte ne déplace pas les cartes qui la précèdent",
+                f"{first[:5]} -> {after[:5]}",
+            )
+            page.keyboard.press("Escape")
+
+        # Harnais: the bricks panel, then the pane numbers.
+        page.set_viewport_size({"width": 1280, "height": 720})
+        r.goto_app()
+        for label, projection in (("normal", False), ("projection", True)):
+            if projection:
+                _toggle_projection(page, stage=False)
+                time.sleep(0.4)
+            bricks = page.evaluate(_BRICKS_JS)
+            r.check(
+                bricks["over"] <= 1 and not bricks["clipped"],
+                f"Harnais, {label} : le panneau des briques sans défilement horizontal",
+                str(bricks),
+            )
+            r.check(
+                page.evaluate(_PANE_NUMBERS_JS) == _PANE_NUMBERS
+                or all(
+                    v == _PANE_NUMBERS[k]
+                    for k, v in page.evaluate(_PANE_NUMBERS_JS).items()
+                    if k in _PANE_NUMBERS
+                ),
+                f"Harnais, {label}, quatre volets : numéros 1 à 4 à leur place",
+                str(page.evaluate(_PANE_NUMBERS_JS)),
+            )
+        _set_projection_stage(page, True)
+        time.sleep(0.4)
+        shown = page.evaluate(_PANE_NUMBERS_JS)
+        strip = page.evaluate(
+            "() => [...document.querySelectorAll('#stage-strip .stage-strip-item')]"
+            ".filter((b) => b.getClientRects().length)"
+            ".map((b) => [b.dataset.pane, b.querySelector('.pane-step')?.textContent.trim()])"
+        )
+        r.check(
+            all(_PANE_NUMBERS[k] == v for k, v in shown.items() if k in _PANE_NUMBERS)
+            and all(_PANE_NUMBERS[k] == v for k, v in strip),
+            "Harnais, en scène : les volets et le bandeau gardent leur numéro",
+            f"{shown} {strip}",
+        )
+    finally:
+        page.unroute("**/api/security_journal")
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
@@ -22824,6 +23005,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène
+    ("finitions_communes", s_finitions_communes),  # lot C (C5): boutons, cartes, briques, numéros
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées
     ("effacement_annulable", s_effacement_annulable),  # lot D (D2): « Annuler » après un effacement

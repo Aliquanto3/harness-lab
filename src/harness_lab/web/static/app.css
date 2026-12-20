@@ -4996,6 +4996,15 @@ body > .site-nav {
   vertical-align: middle;
 }
 
+/* H-18: in the bricks panel the reason takes the column's width and wraps (no sideways scroll,
+   in projection either). */
+#bricks .d1-reason {
+  display: block;
+  max-width: 100%;
+  margin-inline: 0;
+  overflow-wrap: anywhere;
+}
+
 /* D2: « Annuler » after an erasure: a banner in the page (no dialog), over the bottom edge. */
 .d2-undo {
   position: fixed;

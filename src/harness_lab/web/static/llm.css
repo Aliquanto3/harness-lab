@@ -190,40 +190,10 @@ body.llm-page {
   color: var(--color-danger);
 }
 
-/* DESIGN.md > button-primary, button-secondary: neutral primary, outlined secondary, flat when unavailable. */
+/* Buttons: the common template of pages.css (`.llm-button-primary`, `.llm-button-secondary`); here only what this page changes. */
 .llm-button-primary,
 .llm-button-secondary {
-  min-height: var(--spacing-hit-target-min);
-  padding: 0 var(--spacing-4);
-  border-radius: var(--rounded-md);
-  font: var(--typography-label-font-weight) calc(var(--typography-label-font-size) * 1.15) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  cursor: pointer;
-}
-
-.llm-button-primary {
-  background: var(--color-button);
-  color: var(--color-on-button);
-  border: 1px solid var(--color-button);
-}
-
-.llm-button-primary:hover:not(:disabled) {
-  background: var(--color-button-hover);
-}
-
-.llm-button-secondary {
-  background: var(--color-surface-raised);
-  color: var(--color-ink);
-  border: 1px solid var(--color-line-strong);
-}
-
-.llm-button-primary:disabled,
-.llm-button-secondary:disabled {
-  cursor: not-allowed;
-  box-shadow: none;
-  background: var(--color-surface);
-  color: var(--color-ink-soft);
-  border-color: var(--color-line-strong);
+  white-space: normal;
 }
 
 .llm-counts {
@@ -341,7 +311,7 @@ body.llm-page {
 
 .llm-stage-title {
   margin: 0;
-  font: var(--typography-pane-title-font-weight) 20px / var(--typography-pane-title-line-height)
+  font: var(--typography-pane-title-font-weight) var(--typography-number-lg-font-size) / var(--typography-pane-title-line-height)
     var(--typography-pane-title-font-family);
 }
 
@@ -421,7 +391,7 @@ body.llm-page {
 
 .llm-stage-link::after {
   content: "▼";
-  font-size: 11px;
+  font-size: calc(var(--typography-label-font-size) * 0.92);
   line-height: 1;
 }
 
@@ -528,7 +498,7 @@ body.llm-page {
   align-self: center;
   padding: 0 1px;
   border-bottom: 3px solid transparent;
-  font: var(--typography-chat-font-weight) 22px / 1.3 var(--typography-chat-font-family);
+  font: var(--typography-chat-font-weight) calc(var(--typography-heading-font-size) * 1.22) / 1.3 var(--typography-chat-font-family);
   white-space: pre;
   transition: border-color 0.3s;
 }
@@ -562,7 +532,7 @@ body.llm-page {
   color: var(--color-ink);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-sm);
-  font: var(--typography-code-font-weight) 15px / 1.3 var(--typography-code-font-family);
+  font: var(--typography-code-font-weight) calc(var(--typography-body-font-size) * 1.07) / 1.3 var(--typography-code-font-family);
 }
 
 .llm-input-cols .token-chip[data-parity="odd"] .token-chip-text {
@@ -599,7 +569,7 @@ body.llm-page {
 
 .llm-input-cols .token-chip-id {
   color: var(--color-ink);
-  font: var(--typography-number-font-weight) 16px / 1.2 var(--typography-number-font-family);
+  font: var(--typography-number-font-weight) var(--typography-chat-font-size) / 1.2 var(--typography-number-font-family);
   font-variant-numeric: tabular-nums;
 }
 
@@ -706,7 +676,7 @@ body.llm-page {
 
 .llm-transfo-step-title {
   margin: 0 0 6px;
-  font: var(--typography-heading-font-weight) 17px / var(--typography-heading-line-height)
+  font: var(--typography-heading-font-weight) calc(var(--typography-heading-font-size) * 0.94) / var(--typography-heading-line-height)
     var(--typography-heading-font-family);
 }
 
@@ -780,7 +750,7 @@ body.llm-page {
 
 #transfo-svg text {
   fill: var(--color-ink);
-  font: 12px var(--typography-body-font-family);
+  font: var(--typography-label-font-size) var(--typography-body-font-family);
 }
 
 #transfo-svg .t-soft {
@@ -789,17 +759,17 @@ body.llm-page {
 
 #transfo-svg .t-label {
   fill: var(--color-ink-soft);
-  font: var(--typography-label-font-weight) 11px var(--typography-label-font-family);
+  font: var(--typography-label-font-weight) calc(var(--typography-label-font-size) * 0.92) var(--typography-label-font-family);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 #transfo-svg .t-code {
-  font: 13px var(--typography-code-font-family);
+  font: var(--typography-code-font-size) var(--typography-code-font-family);
 }
 
 #transfo-svg .t-num {
-  font: var(--typography-number-font-weight) 12px var(--typography-number-font-family);
+  font: var(--typography-number-font-weight) var(--typography-label-font-size) var(--typography-number-font-family);
 }
 
 .llm-transfo-chip {
@@ -924,7 +894,7 @@ body.llm-page {
   align-items: baseline;
   gap: var(--spacing-1) var(--spacing-3);
   margin: 0 0 var(--spacing-1);
-  font: var(--typography-heading-font-weight) 15px / var(--typography-heading-line-height)
+  font: var(--typography-heading-font-weight) calc(var(--typography-body-font-size) * 1.07) / var(--typography-heading-line-height)
     var(--typography-heading-font-family);
 }
 
@@ -948,7 +918,7 @@ body.llm-page {
 
 .llm-output-arrow::before {
   content: "▼";
-  font-size: 12px;
+  font-size: var(--typography-label-font-size);
 }
 
 .llm-output-logits {
@@ -1022,7 +992,7 @@ body.llm-page {
   color: var(--color-ink);
   border: var(--spacing-stroke-min) solid var(--color-ink);
   border-radius: var(--rounded-sm);
-  font: var(--typography-code-font-weight) 20px / 1.2 var(--typography-code-font-family);
+  font: var(--typography-code-font-weight) var(--typography-number-lg-font-size) / 1.2 var(--typography-code-font-family);
   white-space: pre;
 }
 
@@ -1203,7 +1173,7 @@ body.llm-page {
   border: 1px solid var(--color-primary);
   border-radius: var(--rounded-full);
   color: var(--color-primary);
-  font: var(--typography-number-font-weight) 11px / 1 var(--typography-number-font-family);
+  font: var(--typography-number-font-weight) calc(var(--typography-label-font-size) * 0.92) / 1 var(--typography-number-font-family);
 }
 
 .sampling-row-reason {

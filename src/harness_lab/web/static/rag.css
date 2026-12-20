@@ -922,40 +922,10 @@ body.rag-page {
   color: var(--color-danger);
 }
 
-/* DESIGN.md > button-primary, button-secondary: neutral primary, outlined secondary, flat when unavailable. */
+/* Buttons: the common template of pages.css (`.rag-button-primary`, `.rag-button-secondary`); here only what this page changes. */
 .rag-button-primary,
 .rag-button-secondary {
-  min-height: var(--spacing-hit-target-min);
-  padding: 0 var(--spacing-4);
-  border-radius: var(--rounded-md);
-  font: var(--typography-label-font-weight) calc(var(--typography-label-font-size) * 1.15) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  cursor: pointer;
-}
-
-.rag-button-primary {
-  background: var(--color-button);
-  color: var(--color-on-button);
-  border: 1px solid var(--color-button);
-}
-
-.rag-button-primary:hover:not(:disabled) {
-  background: var(--color-button-hover);
-}
-
-.rag-button-secondary {
-  background: var(--color-surface-raised);
-  color: var(--color-ink);
-  border: 1px solid var(--color-line-strong);
-}
-
-.rag-button-primary:disabled,
-.rag-button-secondary:disabled {
-  cursor: not-allowed;
-  box-shadow: none;
-  background: var(--color-surface);
-  color: var(--color-ink-soft);
-  border-color: var(--color-line-strong);
+  white-space: normal;
 }
 
 /* ---------- every step in detail (folded under the views), one rag-stage-card each ---------- */
@@ -1441,35 +1411,7 @@ body.rag-page {
 
 /* V1.2 story 4: the view tabs, the prepared-question selector and the comparison (CAP-9).
    Contrast AA by the tokens; a difference is marked by a border and a word, never by opacity. */
-.rag-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-1);
-  margin: var(--spacing-3) 0;
-  border-bottom: 1px solid var(--color-line);
-}
-
-.rag-tabs [role="tab"] {
-  padding: var(--spacing-2) var(--spacing-3);
-  background: transparent;
-  color: var(--color-ink);
-  border: 1px solid transparent;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--rounded-sm) var(--rounded-sm) 0 0;
-  font: inherit;
-  cursor: pointer;
-}
-
-.rag-tabs [role="tab"][aria-selected="true"] {
-  border-color: var(--color-line-strong);
-  border-bottom-color: var(--color-primary);
-  font-weight: 600;
-}
-
-.rag-page .rag-tabs [role="tab"]:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
+/* The tabs: the common `.tabs` of pages.css (rag.html puts both classes). */
 
 .rag-panel[hidden] {
   display: none;
