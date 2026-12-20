@@ -2,12 +2,33 @@
 
 Écrit le 2026-12-20, sans clé : rien n'a été appelé chez Scaleway.
 
+## Résultat de l'essai (2026-12-20)
+`uv run pytest -m cloud -s -q tests/test_cloud_scaleway_live.py` : 4 réussis, par Anaël, avec une vraie clé.
+
+| Modèle | Flux et usage | Raisonnement | Texte | Outil `get_datetime` |
+|---|---|---|---|---|
+| mistral-small-3.2-24b-instruct-2506 | OK | aucun champ | « Bonjour. » | OK |
+| gpt-oss-120b | OK (reasoning_tokens 55) | `reasoning_content`, `think_in_text` faux | « bonjour » | OK |
+| gemma-4-26b-a4b-it | OK (reasoning_tokens 84) | `reasoning_content` sans rien demander, `think_in_text` faux | « bonjour. » | OK |
+| qwen3.6-35b-a3b | OK (reasoning_tokens 190, `prompt_tokens_details.cached_tokens`) | `reasoning_content` sans rien demander, `think_in_text` faux | commence par « \n\n » | OK |
+
+### Changements faits dans `harness-lab.toml`
+- `tools = true` pour Gemma et Qwen (les quatre modèles ont donc `tools = true`).
+- Gemma et Qwen : `reasoning = { format = "field", always = true, resend = false }`, comme gpt-oss. `field` lit `reasoning`/`reasoning_content` ; `always` (raisonne sans on/off, réserve de sortie plus large, rien d'envoyé) correspond à des modèles qui raisonnent sans rien demander ; `resend = false` : aucun renvoi du raisonnement n'est exigé.
+- `recommended = true` pour Mistral Small 3.2 seulement (tour rapide, outils, pas de raisonnement).
+- Tests réalignés : liste des modèles recommandés (`test_cloud_providers.py`) et contrôle du préréglage (`test_cloud.py`).
+
+### Reste non vérifié
+- Fenêtre de contexte réelle : 131 072 tokens laissé par prudence.
+- Comportement en 429 (limite de débit), non provoqué.
+- Qwen : le texte commence par deux sauts de ligne ; le rendu du contexte (`_neutralize`) élague les blancs des messages renvoyés, l'affichage de la réponse n'a pas été vérifié ; aucun code changé.
+
 ## Vérifié (sans clé)
 - Les quatre entrées chargent (`CloudModel`), l'hôte `api.scaleway.ai` passe la garde réseau.
 - Sans `SCW_SECRET_KEY`, les modèles sont grisés : « Désactivé : saisissez d'abord la clé API de Scaleway. »
 - Prix : euros du 2026-12-20 convertis à 0,86 (voir commentaires de `harness-lab.toml`).
 
-## Non vérifié, à essayer avec la clé
+## Non vérifié avant l'essai (historique ; voir le résultat ci-dessus)
 - Flux avec `usage` (`stream_usage = true` posé d'après l'API OpenAI, pas mesuré).
 - Appel d'outils : déclaré `tools = true` pour Mistral Small 3.2 et gpt-oss-120b seulement ; `false` pour Gemma 4 et Qwen 3.6 par prudence.
 - Raisonnement : gpt-oss en `always` (format `field`, rien d'envoyé en plus) ; Qwen sans déclaration. Champ réel du raisonnement à relever (le test l'affiche) ; si `think_in_text` vaut `true` pour Qwen, déclarer `format = "think_tags"`.

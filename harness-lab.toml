@@ -887,13 +887,10 @@ resend = true
 
 # Préréglages Scaleway (lot I, I15) : quatre modèles ouverts, API serverless à Paris. Hérite du
 # fournisseur scaleway : nom, adresse, clé (SCW_SECRET_KEY), hébergement, conditions,
-# stream_usage et sampling. AUCUN n'est « recommended » : rien n'a été essayé faute de clé.
-# Non vérifié, essai I15 à faire avec SCW_SECRET_KEY (voir essai-i15-scaleway.md) : appel
-# d'outils, raisonnement, usage en flux, fenêtre de contexte réelle de chaque modèle. Choix
-# prudents : `tools` vrai seulement pour Mistral Small 3.2 et gpt-oss (choix provisoire de
-# l'orchestrateur, aucune source vérifiée), faux pour Gemma et Qwen ; contexte de 131 072
-# tokens partout (valeur prudente, à relever à l'essai). Un modèle qui échoue à l'appel
-# d'outils sort du préréglage.
+# stream_usage et sampling. Seul Mistral Small 3.2 est « recommended » (tour rapide, outils,
+# pas de raisonnement). Vérifié par l'essai I15 du 2026-12-20 (essai-i15-scaleway.md) : flux avec
+# usage, appel d'outils et champ du raisonnement, pour les quatre modèles. Reste non vérifié : la
+# fenêtre de contexte réelle (131 072 tokens laissé par prudence) et le comportement en 429.
 # FinOps : les prix de Scaleway sont en euros par million de tokens (scaleway.com/en/pricing/
 # model-as-a-service, relevés le 2026-12-20) ; convertis en dollars au taux [finops]
 # eur_per_usd = 0,86 (dollars = euros / 0,86), arrondis au centime. Prix d'origine en euros
@@ -902,6 +899,7 @@ resend = true
 id = "scaleway_mistral_small"
 provider_id = "scaleway"
 model = "mistral-small-3.2-24b-instruct-2506"
+recommended = true
 tools = true
 context = 131072
 # Pas de raisonnement : modèle d'instruction classique. 0,15 € / 0,35 € (0,17 $ / 0,41 $).
@@ -915,9 +913,9 @@ provider_id = "scaleway"
 model = "gpt-oss-120b"
 tools = true
 context = 131072
-# gpt-oss raisonne toujours : réserve de 1 536 tokens (always). Non vérifié, essai I15 : le champ
-# où Scaleway place le raisonnement (lu ici comme `field`, comme chez Groq) et l'acceptation de
-# `reasoning_effort` ; rien n'est donc envoyé en plus (on = {}), le niveau par défaut s'applique.
+# gpt-oss raisonne toujours : réserve de 1 536 tokens (always). Vérifié par l'essai I15 : le
+# raisonnement arrive dans `reasoning_content` (lu comme `field`, comme chez Groq), usage et outil
+# OK ; rien n'est envoyé en plus (on = {}), le niveau par défaut s'applique.
 reasoning = { format = "field", always = true, resend = false }
 # 0,15 € / 0,60 € (0,17 $ / 0,70 $).
 pricing = { input_usd_per_mtok = 0.17, output_usd_per_mtok = 0.70, checked = "2026-12-20" }
@@ -929,9 +927,11 @@ impacts = { provider = "huggingface_hub", model = "openai/gpt-oss-120b", note_te
 id = "scaleway_gemma"
 provider_id = "scaleway"
 model = "gemma-4-26b-a4b-it"
-# Appel d'outils non déclaré (prudence, non vérifié) : à passer à true si l'essai I15 réussit.
-tools = false
+# Essai I15 : appel d'outils OK ; raisonne toujours, dans `reasoning_content`, sans rien demander
+# (pas de on/off) : même déclaration que gpt-oss.
+tools = true
 context = 131072
+reasoning = { format = "field", always = true, resend = false }
 # 0,25 € / 0,50 € (0,29 $ / 0,58 $).
 pricing = { input_usd_per_mtok = 0.29, output_usd_per_mtok = 0.58, checked = "2026-12-20" }
 # GreenOps : EcoLogits connaît ce modèle chez Google (google_genai), le plus proche.
@@ -941,12 +941,12 @@ impacts = { provider = "google_genai", model = "gemma-4-26b-a4b-it", note_text =
 id = "scaleway_qwen"
 provider_id = "scaleway"
 model = "qwen3.6-35b-a3b"
-# Appel d'outils et raisonnement non déclarés (prudence, non vérifiés) : la famille Qwen3
-# peut réfléchir avant de répondre, le format de ce raisonnement chez Scaleway est à relever.
-# Un champ `reasoning`/`reasoning_content` est lu sans déclaration ; si l'essai montre des
-# balises <think> dans content (`think_in_text` du rapport), déclarer format = "think_tags".
-tools = false
+# Essai I15 : appel d'outils OK ; raisonne toujours, dans `reasoning_content`, sans rien demander
+# (pas de balises <think> dans content) : même déclaration que gpt-oss. Le texte commence par
+# deux sauts de ligne (« \n\n »).
+tools = true
 context = 131072
+reasoning = { format = "field", always = true, resend = false }
 # 0,25 € / 1,50 € (0,29 $ / 1,74 $).
 pricing = { input_usd_per_mtok = 0.29, output_usd_per_mtok = 1.74, checked = "2026-12-20" }
 # GreenOps : pas d'impacts, EcoLogits ne connaît ni ce modèle ni Scaleway.
