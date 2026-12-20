@@ -827,3 +827,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:20 · H2 · review · passe 2 lancée (Sonnet), avec rebase sur E1 · ce15d517
 - 2026-12-20 19:20 · G2 · décision · orchestrateur : OWASP relu à la source (genai.owasp.org, éditions 2026 LLM et Agentic, consulté le 2026-12-20) ; codes 2025 du dépôt à aligner sur 2026 · -
 - 2026-12-20 19:29 · H2 · review · passe 2 : aucun constat ; rebasée sur E1 ; E2E 77/77 · 4a651bf5
+- 2026-12-20 19:29 · R6 · dev · fini : « Masquer le parcours » déplacé dans la liste dépliée, conversation 138,95 px à 1280×720 · 1d1bb469
+- 2026-12-20 19:29 · R6 · décision · orchestrateur : refusé (contredit la décision H1 5 a « Masquer visible ») ; reprise en boutons compacts à icône sur la ligne · -
