@@ -256,3 +256,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:30 · N6 · attente humaine · charger un vrai GGUF Qwen3 et vérifier qu'il obtient le lecteur hermes (fixture écrite d'après le gabarit officiel) · ca764203
 - 2026-12-21 00:30 · J3 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #289) · d68a6150
 - 2026-12-21 00:30 · run · report · E2E model_catalog en échec aussi sur main 26cc6897 (« groupes par hébergement puis éditeur » : un groupe « Réseau · Qwen (Alibaba) » en trop) ; peut venir d'un serveur de modèle lancé sur ce poste par une autre session : à rejouer poste au calme avant d'ouvrir un correctif · -
+- 2026-12-21 00:31 · K1 · dev · fini : annonce de fin de tour (durée, blocages, réponse), section « Ce qui se clique » sur les six pages, Journal vide parlant ; E2E clavier_lecteur et bar_journal 85/85 · 4461a1b0
+- 2026-12-21 00:31 · K1 · second-avis · lancé (Haiku) · 4461a1b0
