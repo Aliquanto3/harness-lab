@@ -236,3 +236,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:19 · J2 · dev · lancé (Sonnet), fiche courte d'abord (story à risque : jeton, licence Meta), RAM libre 5,0 Go · 26cc6897
 - 2026-12-21 00:20 · J2 · dev · fiche courte et REVIEW.md écrites, arrêt avant le code · b8a7bb82
 - 2026-12-21 00:20 · J2 · second-avis · relecture de la fiche lancée (Haiku) · b8a7bb82
+- 2026-12-21 00:21 · L8 · second-avis · 4 medium (commandes à rejouer sans plafond cumulatif, coût non journalisé, erreurs comptées, clé tapée en clair), 6 low · 2d219e4b
+- 2026-12-21 00:21 · L8 · review · lancé (Opus) · 2d219e4b
