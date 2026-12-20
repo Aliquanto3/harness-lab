@@ -1,7 +1,7 @@
 # Statuts des runs autonomes, dérivés du journal de run-autonome.md (lu par avancement-run).
 # Correspondance : epic 16 = retours du 27/10 (spec-harness-lab-retours-2026-10-27), 15 = V1.5 (spec-harness-lab-evaluer-l-agent), 13 = V1.3, 14 = V1.4,
 # 12 = V1.2 ; story N = id de son stories.yaml.
-last_updated: 2026-12-21 00:12
+last_updated: 2026-12-21 00:13
 development_status:
   epic-12: done
   12-1-corpus-exemplia-enrichi: done
@@ -98,7 +98,7 @@ development_status:
   k2-libelles-techniques: backlog
   k3-repere-leger-moyen-ou-lourd: backlog
   k4-deux-fois-temperature-0-atelier: backlog
-  k5-scenario-qui-demande-modele-cloud: backlog
+  k5-scenario-qui-demande-modele-cloud: in-progress
   k6-scenario-facture: backlog
   k9-defi-brique-mystere: backlog
   k10-defi-trouve-faille-page-securite: backlog
@@ -117,7 +117,7 @@ development_status:
   l5-routeur-modeles-decision-debut-tour: backlog
   l6-brique-routage-carte-etape-orchestration: backlog
   l7-scenarios-textes-choisir-modele-selon: backlog
-  l8-essai-images-chez-modeles-cloud: backlog
+  l8-essai-images-chez-modeles-cloud: in-progress
   l9-image-vers-modele-vision-format: backlog
   l10-image-vers-modele-vision-joindre: backlog
   m0-essai-a2a-1-0-forme: done

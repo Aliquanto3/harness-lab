@@ -213,3 +213,7 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:10 · P0 · CI · rouge : test_bench_server::test_sse_load_client_against_a_local_stub (6 battements au lieu de 9 en 1,5 s, Windows, sans lien avec P0) ; job relancé · faa1d50f
 - 2026-12-21 00:12 · J13 · dev · fini : banc des variantes de compression ; poste de dev, Qwen3.5-2B local, sans clé : règles 20/20 faits gardés, surprise 5/20 et 10,5 s médiane, résumé 12/20 ; LLMLingua-2 retenu sous condition (licence de la conversion ONNX à confirmer) · fce2287d
 - 2026-12-21 00:12 · J13 · second-avis · lancé (Haiku) · fce2287d
+- 2026-12-21 00:13 · N6 · review · passe 1 (Opus) : 2 medium corrigés (tests Qwen3 hermes rétablis, fixture Qwen3 complète), PR #285 · 4033b4cb
+- 2026-12-21 00:13 · N6 · review · passe 2 lancée (Sonnet, ciblée) · 4033b4cb
+- 2026-12-21 00:13 · L8 · dev · lancé (Opus, documentaire, sans appel cloud), RAM libre 5,4 Go · 1ed00756
+- 2026-12-21 00:13 · K5 · dev · lancé (Sonnet) · 1ed00756
