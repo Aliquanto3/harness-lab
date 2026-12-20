@@ -244,3 +244,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:23 · J2 · second-avis · fiche : 6 medium (deux listes d'hôtes divergentes, exception au démarrage si section absente, gated_probe ignoré par check_licence, chemins « .. » mal filtrés, jeton aussi lu de HF_TOKEN, settings.json peut remplacer la section), 4 low ; décisions reportées dans la fiche · b8a7bb82
 - 2026-12-21 00:23 · J2 · dev · reprise : fiche corrigée puis code · b8a7bb82
 - 2026-12-21 00:25 · N6 · CI · rouge : test_engine_candidates::test_next_candidates_reads_the_next_token_without_drawing_one (StopIteration, Ubuntu ; tirage à température 1 sans jeton, sans lien avec N6, 3/3 verts en local) ; job relancé · 4033b4cb
+- 2026-12-21 00:27 · L8 · review · passe 1 (Opus) : 4 medium corrigés (script v2l8_image_trial.py gardé par --spend, plafond cumulé, coût et erreurs journalisés, clé sans historique), 7 low · bd602c54
+- 2026-12-21 00:27 · L8 · review · passe 2 lancée (Sonnet, ciblée) · bd602c54
