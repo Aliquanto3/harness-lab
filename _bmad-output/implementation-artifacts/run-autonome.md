@@ -663,3 +663,8 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 11:34 · E3 · attente humaine · trois consignes témoins (bare_llm 87 mots, rag 77, hooks 98) et structure brief/trainer_notes à relire par Anaël · -
 - 2026-12-20 11:39 · E3 · décision · Anaël « OK pour les recommandations » : ton et longueur des témoins validés ; phrase « L'agent tient en quelques lignes » au formateur ; « À retenir » visible tout de suite ; structure brief {see_text, do_text, remember_text} + trainer_notes_text + do_steps_text facultatif · -
 - 2026-12-20 11:39 · E3 · dev · lancé (Sonnet ; avant C6 : app.js limité à la bulle scenario-info, styles dans app.css) · 2894b9c7
+- 2026-12-20 11:43 · C5 · CI · verte 8/8 · 48947dc1
+- 2026-12-20 11:43 · C5 · fusion · PR #244 MERGED · d196d3ea
+- 2026-12-20 11:43 · C6 · dev · lancé (Sonnet) · d196d3ea
+- 2026-12-20 11:43 · F3 · dev · lancé (Sonnet) · d196d3ea
+- 2026-12-20 11:43 · F4 · dev · lancé (Sonnet) · d196d3ea
