@@ -142,3 +142,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:30 · N0 · review · passe 2 (Sonnet) : aucun Important, 2 nits ; CI en cours · e6374db7
 - 2026-12-20 23:30 · J8 · second-avis · 6 medium (contradiction avec Q8, documents de l'apprenant, plafonds, règles nouvelles non signalées, AD-20 et AD-15 non amendés), 7 low · 54656614
 - 2026-12-20 23:30 · J8 · review · lancé (Opus) · 54656614
+- 2026-12-20 23:36 · Q0 · second-avis · 2 high (rapport qui plante sur une erreur, verdict bloqué sur « à mesurer »), 7 medium, 4 low · d1e6717f
+- 2026-12-20 23:36 · Q0 · review · lancé (Opus) · d1e6717f
