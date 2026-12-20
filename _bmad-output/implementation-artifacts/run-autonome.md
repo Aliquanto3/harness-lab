@@ -839,3 +839,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:35 · G2 · review · lancé (Opus) · 858ec225
 - 2026-12-20 19:38 · R6 · dev · fini (reprise) : « Masquer » et « Faire cette étape » en boutons à icône sur la ligne ; 138,6 px à 1280×720 avant le premier tour en fr et de ; largeur libre en de 66 px · 2f297c91
 - 2026-12-20 19:38 · R6 · second-avis · lancé (Haiku) ; la revue rebasera sur H7 et compactera « Une question ? » · 2f297c91
+- 2026-12-20 19:38 · E5 · dev · fini : scénario explain_simply au module 5, exemples familiers (bibliothécaire, club de lecture, crêpes) ; E2E 73/73 · fd047cd8
+- 2026-12-20 19:38 · E5 · second-avis · lancé (Haiku) · fd047cd8
