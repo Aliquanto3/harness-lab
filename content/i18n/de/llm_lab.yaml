@@ -537,3 +537,29 @@ window:
     erneut (der Cache erspart ihm, alles neu zu berechnen), und das gezogene Token kommt ans
     Ende: Der Lesekopf gleitet um ein Token weiter. Ein Prompt, der länger als sein Anteil
     ist, wird nicht gesendet.
+
+structured:
+  g5_title_text: "Das Format der Antwort vorgeben"
+  g5_intro_text: >-
+    Ein freies Modell antwortet, wie es will: Ein Programm, das seine Antwort liest, kann sich
+    auf kein Format verlassen. Hier wird dem lokalen Modell dieselbe Anfrage zweimal gestellt.
+    Zuerst ohne Einschränkung. Dann mit einer Grammatik (GBNF): Bei jedem Token schließt die
+    Engine alles aus, was das Format verlassen würde, die Antwort ist also JSON mit den Feldern
+    des Schemas. HarnessLab liest sie anschließend und prüft die Felder.
+  g5_prompt_label_text: "Die Anfrage, für beide Antworten identisch"
+  g5_prompt_text: "Erfinde die Karteikarte einer Katze: ihr Name, ihr Alter in Jahren und ihre Farbe."
+  g5_button_text: "Frei und eingeschränkt vergleichen"
+  g5_running_text: "Zwei Antworten entstehen, nacheinander…"
+  g5_free_title_text: "Freie Antwort"
+  g5_constrained_title_text: "Durch die Grammatik eingeschränkte Antwort"
+  g5_schema_title_text: "Das erwartete Schema"
+  g5_grammar_title_text: "Die GBNF-Grammatik, die der Engine übergeben wird"
+  g5_valid_text: "Gültiges JSON: Alle Felder des Schemas sind vorhanden."
+  g5_not_json_text: "Das ist kein JSON: Ein Programm könnte es nicht lesen."
+  g5_invalid_text: "JSON gelesen, aber {details}."
+  g5_missing_text: "fehlende Felder: {fields}"
+  g5_wrong_type_text: "Felder eines anderen Typs: {fields}"
+  g5_extra_text: "Felder außerhalb des Schemas: {fields}"
+  g5_empty_text: "Keine Antwort."
+  g5_error_text: "Die Demonstration konnte nicht abgeschlossen werden: {reason}"
+  g5_stopped_text: "Angehalten."

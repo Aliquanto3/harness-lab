@@ -12,12 +12,16 @@ import { locale, numberFormat, rangeText, ready as textsReady, section, t } from
 import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
+import { createStructured } from "./llm-structured.js"; // G5
 
 const $ = (id) => document.getElementById(id);
 const quote = (value) => t("common.format.quote", { text: value });
 // FinOps (CAP-6): same formatting as `app.js` and `bar.js`'s own `usd` (not shared: each
 // page's script stays standalone); the figures themselves come from the session.
 const usd = (n) => t("common.format.usd", { amount: numberFormat({ maximumSignificantDigits: 4 }).format(n) });
+
+// G5: the structured-output demonstration (`llm-structured.js`), built in `main`.
+let structured = { render() {} };
 
 const store = {
   content: null,
@@ -198,6 +202,7 @@ function renderBusy() {
   // « Arrêter »: while the screen generates (class c, `/api/intentions/stop`).
   $("stop-button").disabled = store.session.state !== "llm_lab";
   renderStep(); // lot 6: « Tirer le token suivant » and its reason
+  structured.render(); // G5
 }
 
 // A request of the screen not answered yet (lot 6: the OUTPUT's step included).
@@ -2489,6 +2494,7 @@ async function refresh() {
   // mix: a model that starts (or stops) drawing for real clears the other mode's draws.
   const wasExample = store.candidates ? exampleMode() : null;
   store.candidates = body.candidates;
+  store.structured = body.structured; // G5
   if (wasExample !== null && wasExample !== exampleMode()) {
     store.step.ticket += 1;
     store.step.drawn = null;
@@ -2550,6 +2556,8 @@ async function main() {
     renderStep(); // « Tirer » waits for this text's tokens
   });
   buildSteppers();
+  structured = createStructured({ store, text, post, busyReason, anyPending, renderBusy }); // G5
+  structured.render();
   $("tokenize-button").addEventListener("click", tokenize);
   $("llm-step-button").addEventListener("click", drawStep);
   $("llm-step-append").addEventListener("click", appendStep);

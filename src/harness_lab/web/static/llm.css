@@ -1940,3 +1940,57 @@ body.llm-page {
   color: var(--color-ink-soft);
   vertical-align: middle;
 }
+
+/* ---------- G5: structured-output demonstration (section 5), tokens only ---------- */
+
+.structured {
+  margin: var(--spacing-4) 0 0;
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.structured-prompt {
+  margin: 0 0 var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface-raised);
+  border-left: 4px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+}
+
+.structured-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin: var(--spacing-2) 0;
+}
+
+.structured-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 14rem;
+  overflow: auto;
+  font: var(--typography-number-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-number-line-height) var(--typography-number-font-family);
+}
+
+.structured-lane.is-valid {
+  background: var(--color-ok-soft);
+}
+
+.structured-lane.is-invalid {
+  background: var(--color-danger-soft);
+}
+
+.structured-verdict {
+  color: var(--color-ink);
+}
+
+.structured-lane.is-valid .structured-verdict::before {
+  content: "✔ ";
+}
+
+.structured-lane.is-invalid .structured-verdict::before {
+  content: "✖ ";
+}

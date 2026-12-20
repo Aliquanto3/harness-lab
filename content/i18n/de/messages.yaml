@@ -505,6 +505,12 @@ session:
       no_model: Kein aktives Modell.
       cloud: "Wahrscheinlichkeiten nicht verfügbar: Das Modell läuft bei {provider}, der sie HarnessLab nicht in einer Form sendet, die es prüfen kann."
       server: "Wahrscheinlichkeiten mit {provider} nicht verfügbar: HarnessLab liest sie nur in der Engine, die in seinem eigenen Prozess läuft (eine von HarnessLab geladene GGUF-Datei)."
+    # G5: the structured-output demonstration, `POST /api/llm_lab/structured`.
+    structured:
+      no_model: "Kein aktives Modell: Wählen Sie eines in der Werkstatt."
+      cloud: "Eingeschränkte Ausgabe nicht verfügbar: Das Modell läuft bei {provider}, und HarnessLab sendet keine vorgegebene Form an Cloud-Modelle (nur die lokale Engine erhält eine Grammatik)."
+      no_grammar: "Eingeschränkte Ausgabe nicht verfügbar: Diese Engine kann ihrer Antwort keine Grammatik auferlegen."
+      failed: "Die Demonstration der eingeschränkten Ausgabe wurde durch einen Fehler unterbrochen."
     # Story 5 of 2026-09-30: `POST /api/llm_lab/distribution` (404).
     distribution:
       none: "Erzeugen Sie zuerst einen Text mit einem lokalen Modell."

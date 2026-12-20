@@ -240,7 +240,7 @@ from harness_lab.rag.corpus import (
 )
 from harness_lab.rag.retriever import Excerpt, SqliteVecRetriever
 from harness_lab.scenarios import EMPTY_PROGRAM, ScenariosContent, load_scenarios
-from harness_lab.session import compaction, llm_lab, undo
+from harness_lab.session import compaction, llm_lab, llm_structured, undo
 from harness_lab.session.effects import (
     AuditAppend,
     Effect,
@@ -9811,6 +9811,7 @@ class AppSession:
             "sampling": self._lab_sampling(),
             "last_load": self._last_load(tip),
             "reasoning": self._lab_reasoning(),
+            "structured": self._structured_info(),  # G5
             "candidates": self._lab_candidates(),
             "distribution": {"tokens": self._lab_top_tokens()},
             "seq": tip,
@@ -10497,6 +10498,104 @@ class AppSession:
         with self._lock:
             index = draw_index(rows, self._example_rng)
         return {"index": index, "token_text": example.candidates[index].text, "example": True}
+
+    def _structured_info(self) -> dict[str, Any]:
+        """`lab_state().structured` (G5): the demonstration's schema and grammar, and whether
+        the active engine can bind its answer to the grammar, with why not (a cloud model
+        receives no imposed format from HarnessLab; an engine without `grammar` cannot)."""
+        with self._lock:
+            reason = self._structured_reason()
+        return {
+            "available": reason is None,
+            "reason_text": reason,
+            "schema": llm_structured.SCHEMA,
+            "grammar": llm_structured.GRAMMAR,
+        }
+
+    def _structured_reason(self) -> Message | None:
+        """Under `_lock`: why the active engine cannot bind its answer to the grammar, or
+        `None` when it can (G5)."""
+        engine = self._engine
+        if engine is None or self._active is None:
+            return Message("session.llm_lab.structured.no_model")
+        if self._cloud is not None:
+            return Message("session.llm_lab.structured.cloud", provider=self._cloud.provider)
+        if "grammar" not in inspect.signature(engine.complete).parameters:
+            return Message("session.llm_lab.structured.no_grammar")
+        return None
+
+    def llm_structured(self) -> dict[str, Any]:
+        """`POST /api/llm_lab/structured` (G5): the demonstration's request answered by the
+        active local engine twice, free then bound to `llm_structured.GRAMMAR` (the grammar
+        reaches `engine.complete`, as the RAG judge's), the constrained answer read against
+        the schema here (AD-1). Accepted in `idle` only (`SendRefused`), the session in
+        `llm_lab` while it runs, « Arrêter » stops it; the main context's engine state is put
+        back as after any workshop call. Neither event nor turn: the answers are returned."""
+        content, error_text = self._lab_content()
+        if content is None:
+            raise SendRefused(error_text or Message("session.llm_lab.content_invalid"))
+        prompt = content.structured.g5_prompt_text
+        with self._memory_lock, self._lock:
+            # Checked under the lock, as `_lab_begin`'s: no switch to a cloud model in between.
+            reason = self._structured_reason()
+            if reason is not None:
+                raise SendRefused(reason)
+            request_id, cancel, _ = self._lab_begin(False, False)
+        self._emit_state()
+        saved, touched = None, False
+        try:
+            with self._lock:
+                engine, caps = self._engine, self._caps
+            assert engine is not None and caps is not None
+            meta = engine.metadata()
+            template_vars: dict[str, Any] = {}
+            if caps.reasoning_variable:
+                template_vars[caps.reasoning_variable] = False
+            rendered = render_context(
+                engine,
+                caps.chat_template or "",
+                [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}],
+                call_id=request_id,
+                special_tokens=meta.special_tokens,
+                bos_token=meta.bos_token,
+                eos_token=meta.eos_token,
+                add_generation_prompt=True,
+                **template_vars,
+                lang=self._language,
+            )
+            saved, touched = self._save_main_state(), True
+            answers: list[str] = []
+            for grammar in (None, llm_structured.GRAMMAR):
+                if cancel.cancelled:
+                    break
+                kwargs = {} if grammar is None else {"grammar": grammar}
+                pieces = engine.complete(
+                    rendered.ids, (), llm_structured.MAX_TOKENS, cancel, **kwargs
+                )
+                answers.append("".join(fragment.text for fragment in pieces).strip())
+            if cancel.cancelled:
+                return {"cancelled": True, "prompt": prompt}
+            return {
+                "cancelled": False,
+                "prompt": prompt,
+                "free": answers[0],
+                "constrained": answers[1],
+                "free_check": llm_structured.validate(answers[0]),
+                "check": llm_structured.validate(answers[1]),
+                "grammar": llm_structured.GRAMMAR,
+            }
+        except SendRefused:
+            raise
+        except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
+            failed = Message("session.llm_lab.structured.failed")
+            self._error(failed, exc, Message("session.llm_lab.still_usable"))
+            raise SendRefused(failed) from exc
+        finally:
+            try:
+                if touched:
+                    self._lab_restore(saved, "llm")
+            finally:
+                self._lab_release(request_id)
 
     def _lab_candidates(self) -> dict[str, Any]:
         """`lab_state().candidates` (story 29, increment 4): the candidates' probabilities are

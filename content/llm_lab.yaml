@@ -551,3 +551,29 @@ window:
     la réponse. À chaque pas, le modèle relit toute la fenêtre remplie jusque-là (le cache lui
     évite de tout recalculer) et le token tiré s'ajoute au bout : la tête de lecture glisse
     d'un token. Un prompt plus long que sa part n'est pas envoyé.
+
+structured:
+  g5_title_text: "Imposer le format de la réponse"
+  g5_intro_text: >-
+    Un modèle libre répond comme il veut : un programme qui lit sa réponse ne peut pas compter
+    sur un format. Ici, la même demande est posée deux fois au modèle local. D'abord sans
+    contrainte. Ensuite avec une grammaire (GBNF) : à chaque token, le moteur écarte tout ce
+    qui sortirait du format, la réponse est donc du JSON avec les champs du schéma. HarnessLab
+    la lit ensuite et vérifie les champs.
+  g5_prompt_label_text: "La demande, identique pour les deux réponses"
+  g5_prompt_text: "Invente la fiche d'un chat : son nom, son âge en années et sa couleur."
+  g5_button_text: "Comparer libre et contraint"
+  g5_running_text: "Deux réponses à produire, l'une après l'autre…"
+  g5_free_title_text: "Réponse libre"
+  g5_constrained_title_text: "Réponse contrainte par la grammaire"
+  g5_schema_title_text: "Le schéma attendu"
+  g5_grammar_title_text: "La grammaire GBNF transmise au moteur"
+  g5_valid_text: "JSON valide : tous les champs du schéma sont présents."
+  g5_not_json_text: "Ce n'est pas du JSON : un programme ne pourrait pas la lire."
+  g5_invalid_text: "JSON lu, mais {details}."
+  g5_missing_text: "champs absents : {fields}"
+  g5_wrong_type_text: "champs d'un autre type : {fields}"
+  g5_extra_text: "champs hors schéma : {fields}"
+  g5_empty_text: "Aucune réponse."
+  g5_error_text: "La démonstration n'a pas pu aller au bout : {reason}"
+  g5_stopped_text: "Arrêtée."

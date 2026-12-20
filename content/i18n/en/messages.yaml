@@ -503,6 +503,12 @@ session:
       no_model: No active model.
       cloud: "Probabilities unavailable: the model runs at {provider}, which does not send them to HarnessLab in a form it can check."
       server: "Probabilities unavailable with {provider}: HarnessLab only reads them in the engine that runs in its own process (a GGUF file loaded by HarnessLab)."
+    # G5: the structured-output demonstration, `POST /api/llm_lab/structured`.
+    structured:
+      no_model: "No active model: choose one in the workshop."
+      cloud: "Constrained output unavailable: the model runs at {provider}, and HarnessLab sends no imposed format to cloud models (only the local engine receives a grammar)."
+      no_grammar: "Constrained output unavailable: this engine cannot impose a grammar on its answer."
+      failed: "The constrained-output demonstration stopped on an error."
     # Story 5 of 2026-09-30: `POST /api/llm_lab/distribution` (404).
     distribution:
       none: "First generate a text with a local model."
