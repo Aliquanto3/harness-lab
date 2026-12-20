@@ -41,39 +41,41 @@ from harness_lab.models.engine import CancelToken
 from harness_lab.net.factory import create_client
 from harness_lab.trace.scope import scoped
 
-# Pinned revision, sizes and sha256 checked on 2026-10-16 (gravitee-io's conversion repo has
-# no pinned revision tag: `main`, like its README documents). `tokenizer.json` is a plain git
-# file (no LFS, no declared sha256 on the Hub): size-checked only, like a declared-empty
-# `sha256` anywhere else in this codebase.
-_REPO = "https://huggingface.co/gravitee-io/Llama-Prompt-Guard-2-22M-onnx/resolve/main/"
-FILES = (
-    ModelFile(url=_REPO + "tokenizer.json", path="tokenizer.json", size=8649291),
-    ModelFile(
-        url=_REPO + "model.quant.onnx",
-        path="model.quant.onnx",
-        size=72542430,
-        sha256="38c3f03e30a4d5d229aeb7bf638e778322f8179d0ed0d4953eb22f88d8e0cf6b",
-    ),
-)
+# J2: the files, their sizes, sha256 and the licence probe are declared in harness-lab.toml
+# (`[[guardrails.models]]`, checked 2026-10-16), read through `config.guardrail_model`.
 THRESHOLD = 0.5
 MALICIOUS_LABEL = 1  # config.json: id2label.1 == "MALICIOUS"
 _WINDOW = 512  # config.json: max_position_embeddings
 # Story 13 review (licence): the gated official repo, asked once before any download with the
 # user's own token. `gravitee-io`'s mirror is not gated, so the token alone proves nothing;
 # only Meta's repo answers 401/403 to a token whose owner has not accepted the licence.
+# The probe's url is the toml's `gated_probe` (one source); this page is only what the
+# refusal message points to.
 LICENCE_PAGE = "https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-22M"
-_GATED_PROBE = LICENCE_PAGE + "/resolve/main/config.json"
 
 
-def check_licence(token: str, *, transport=None) -> None:
+def declared() -> config.GuardrailModel:
+    """The injection classifier of `[[guardrails.models]]`; `NotInstalled` (with the reason
+    the section gave) when there is none, so a turn reports `not_installed`, never crashes."""
+    cfg = config.load_config()
+    model = cfg.guardrail_model("injection")
+    if model is None:
+        errors = cfg.guardrail_models[1]
+        raise NotInstalled(str(errors[0] if errors else Message("config.guardrail_models.absent")))
+    return model
+
+
+def check_licence(token: str, *, transport=None, probe: str | None = None) -> None:
     """A HEAD on a small file of Meta's gated repo (no weights fetched): 401/403 means the
-    licence is not accepted (or the token is wrong). Raises `DownloadError`."""
-    probe = ModelFile(url=_GATED_PROBE, path="config.json", size=1)  # only its host is read
+    licence is not accepted (or the token is wrong). `probe`: its url, the toml's
+    `gated_probe` by default. Raises `DownloadError`."""
+    url = probe or declared().gated_probe or ""
+    probe_file = ModelFile(url=url, path="config.json", size=1)  # only its host is read
     try:
         with scoped(origin="download"), create_client(timeout=TIMEOUT, transport=transport) as c:
-            response = c.head(_GATED_PROBE, headers={"Authorization": f"Bearer {token}"})
+            response = c.head(url, headers={"Authorization": f"Bearer {token}"})
     except Exception as exc:  # noqa: BLE001 - a network failure, said like a download's
-        raise _network_error(exc, probe) from None
+        raise _network_error(exc, probe_file) from None
     if response.status_code in (401, 403):
         raise DownloadError(Message("guardrails.injection.licence_refused", url=LICENCE_PAGE))
     if response.status_code >= 400:
@@ -82,13 +84,14 @@ def check_licence(token: str, *, transport=None) -> None:
                 "models.download.http_error",
                 status=response.status_code,
                 reason=response.reason_phrase,
-                url=_GATED_PROBE,
+                url=url,
             )
         )
 
 
 def _dest() -> Path:
-    return config.models_dir() / "guardrails" / "injection"
+    """The folder the files' paths (`guardrails/injection/…`) are relative to."""
+    return config.models_dir()
 
 
 def malicious_score(logits) -> float:
@@ -118,7 +121,12 @@ class PromptGuardGuardrail:
     def is_installed() -> bool:
         """Its files on disk and a token saved: ready to load, without loading (the card
         after a restart or after the brick freed its RAM)."""
-        return config.hf_token() is not None and not missing_files(FILES, _dest())
+        model = config.load_config().guardrail_model("injection")
+        return (
+            model is not None
+            and config.hf_token() is not None
+            and not missing_files(model.files, _dest())
+        )
 
     def ensure_loaded(
         self,
@@ -133,22 +141,24 @@ class PromptGuardGuardrail:
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
+        model = declared()
         dest = _dest()
-        if missing_files(FILES, dest):
-            check_licence(token.get_secret_value())
+        if missing_files(model.files, dest):
+            check_licence(token.get_secret_value(), probe=model.gated_probe)
             headers = {"Authorization": f"Bearer {token.get_secret_value()}"}
             download_files(
-                FILES,
+                model.files,
                 dest,
                 cancel or CancelToken(),
                 on_progress or (lambda done, total: None),
                 headers=headers,
             )
-        self._tokenizer = Tokenizer.from_file(str(dest / "tokenizer.json"))
+        folder = dest / "guardrails" / "injection"
+        self._tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
         self._tokenizer.enable_truncation(max_length=_WINDOW)
         self._tokenizer.no_padding()
         self._session = ort.InferenceSession(
-            str(dest / "model.quant.onnx"), providers=["CPUExecutionProvider"]
+            str(folder / "model.quant.onnx"), providers=["CPUExecutionProvider"]
         )
 
     def classify(self, text: str) -> Classification:

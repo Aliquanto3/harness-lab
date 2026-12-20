@@ -1001,6 +1001,16 @@ config:
     reserved: "Modèle d'embedding de l'atelier « {name} » écarté : son id est déjà celui d'une option de l'étape Embedding (declared, fastembed ou le modèle de la brique RAG). Renommez-le dans harness-lab.toml, puis relancez HarnessLab."
     duplicate: "Modèle d'embedding de l'atelier « {name} » écarté : un autre modèle de [[rag_lab.embeddings]] porte déjà cet id. Renommez-le dans harness-lab.toml, puis relancez HarnessLab."
     outside: "Modèle d'embedding de l'atelier « {name} » écarté : ses fichiers doivent être sous embedding/ dans le dossier des modèles (jamais proposés comme modèles de conversation). Corrigez load_path et files dans harness-lab.toml, puis relancez HarnessLab."
+  # J2: an entry of [[guardrails.models]] left out, or the whole section missing.
+  guardrail_models:
+    absent: "Garde-fous indisponibles : la section [[guardrails.models]] manque dans harness-lab.toml. Restaurez-la depuis le dépôt, puis relancez HarnessLab."
+    unreadable: "Garde-fous indisponibles : harness-lab.toml est illisible, donc la section [[guardrails.models]] aussi. Corrigez le fichier, puis relancez HarnessLab."
+    invalid: "Classifieur de garde-fou « {name} » écarté : déclaration invalide ({fields}). Corrigez [[guardrails.models]] dans harness-lab.toml, puis relancez HarnessLab."
+    too_long: "Classifieur de garde-fou « {name} » écarté : son id dépasse {max} caractères. Raccourcissez-le dans harness-lab.toml, puis relancez HarnessLab."
+    duplicate_type: "Classifieur de garde-fou « {name} » écarté : un autre classifieur de [[guardrails.models]] sert déjà ce garde-fou (le premier valide est gardé)."
+    no_probe: "Classifieur de garde-fou « {name} » écarté : le garde-fou injection demande gated_probe, la page du dépôt officiel interrogée avec le jeton avant tout poids."
+    outside: "Classifieur de garde-fou « {name} » écarté : ses fichiers doivent être sous guardrails/injection/ ou guardrails/toxicity/ dans le dossier des modèles, selon son garde-fou. Corrigez files dans harness-lab.toml, puis relancez HarnessLab."
+    host: "Classifieur de garde-fou « {name} » écarté : une de ses adresses n'est pas sur un hôte autorisé de [net].allowed_hosts. Corrigez-la dans harness-lab.toml, puis relancez HarnessLab."
   # Lot 5c-2: an entry of [[rag_lab.rerankers]] left out (the others are kept).
   rag_lab_rerankers:
     invalid: "Modèle de reranking de l'atelier « {name} » écarté : déclaration invalide ({fields}). Corrigez [[rag_lab.rerankers]] dans harness-lab.toml, puis relancez HarnessLab."
@@ -1987,8 +1997,12 @@ guardrails:
     install_done: "Garde-fou injection installé (Prompt Guard 2, 22M, quantifié ONNX)."
     install_failed: "Échec du téléchargement de Prompt Guard 2 : {cause}. Vérifiez le jeton (licence Llama 4 Community acceptée ?) et le réseau, puis cliquez de nouveau sur « Installer »."
     licence_refused: "Accès refusé au modèle officiel de Meta : acceptez d'abord la licence Llama 4 Community sur la page Meta du modèle ({url}), connecté avec le compte de ce jeton, puis cliquez de nouveau sur « Installer »."
+    target_needs_token: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
     licence_unchecked: "Cochez « J'ai accepté la licence Llama 4 Community sur Hugging Face » avant d'installer Prompt Guard 2."
     built_with: "Built with Llama"
+  toxicity:
+    model_noun: "du classifieur de toxicité"
+    not_installed: "Non installé : le classifieur de toxicité est à télécharger (page Modèles, onglet Autres modèles)."
   # CAP-6: neutral, fabricated examples (brouillon validé de guardrails.md), never real
   # dangerous content; the button never shows the example's text, only its label.
   examples:
@@ -2574,8 +2588,8 @@ other_models:
   reasons:
     to_download: "À télécharger : {size} Mo."
     downloading: Téléchargement en cours.
-    first_use: Se télécharge au premier usage du garde-fou.
-    first_use_token: "Se télécharge au premier usage du garde-fou, avec un jeton Hugging Face et la licence de Meta acceptée."
+    to_download_token: "À télécharger : {size} Mo. Demande un jeton Hugging Face (brique Garde-fous) et la licence de Meta acceptée."
+    token_required: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
     extra_missing: "Non installé sur ce poste : demandez à votre formateur, ou lancez {command}."
     key_missing: "Demande une clé OpenRouter, à placer dans la variable d'environnement {env} de ce poste."
     fastembed_missing: "Le paquet fastembed n'est pas installé sur ce poste : demandez à votre formateur."

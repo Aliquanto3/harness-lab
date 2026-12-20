@@ -108,17 +108,31 @@ def test_each_model_to_download_says_its_size_and_its_target(cfg, packages):
     assert granite["used_by"][0]["label_text"] == "Brique RAG (recherche)"
 
 
-def test_the_guardrail_classifiers_are_to_download_without_a_target_yet(cfg, packages):
+def test_the_guardrail_classifiers_are_to_download_with_their_target(cfg, packages, monkeypatch):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
     models = _by_key(_read(cfg))
     injection = models["guardrail:llama-prompt-guard-2-22m"]
     toxicity = models["guardrail:distilbert-multilingual-toxicity"]
     assert injection["state"] == toxicity["state"] == "to_download"
-    assert injection["download_target"] is toxicity["download_target"] is None
+    assert injection["download_target"] == "guardrail:llama-prompt-guard-2-22m"
+    assert toxicity["download_target"] == "guardrail:distilbert-multilingual-toxicity"
     assert injection["files_mb"] == 81 and toxicity["files_mb"] == 139
     assert injection["license"] == "Llama 4 Community" and toxicity["license"] is None
-    assert "jeton Hugging Face" in injection["reason_text"]
-    assert toxicity["reason_text"] == "Se télécharge au premier usage du garde-fou."
+    assert injection["reason_text"] == (
+        "À télécharger : 81 Mo. Demande un jeton Hugging Face (brique Garde-fous) "
+        "et la licence de Meta acceptée."
+    )
+    assert toxicity["reason_text"] == "À télécharger : 139 Mo."
     assert injection["ram_mb"] is injection["ram_source"] is None
+
+
+def test_a_guardrail_without_its_declaration_is_greyed_with_the_reason(packages):
+    cfg = config.Config(values={})
+    models = _by_key(_read(cfg))
+    for key in ("guardrail:llama-prompt-guard-2-22m", "guardrail:distilbert-multilingual-toxicity"):
+        card = models[key]
+        assert card["state"] == "unavailable" and card["download_target"] is None
+        assert "la section [[guardrails.models]] manque" in card["reason_text"]
 
 
 def test_spacy_is_available_without_any_download_when_the_extra_is_installed(cfg, packages):

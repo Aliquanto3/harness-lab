@@ -37,8 +37,7 @@ silencieux de la toxicité : fichiers absents = verdict `not_installed`, jamais 
    [Message d'erreur par entrée invalide])`. Validation : id unique et <= 32 caractères, `guardrail` dans les
    deux valeurs, au plus un modèle par type de garde-fou (le premier valide gagne, les autres rejetés avec
    message), `files` non vide, chemins relatifs sans `..`, `url` https **sur un hôte Hugging Face**
-   (`huggingface.co`, sous-domaines `*.huggingface.co`, `*.hf.co`), `gated_probe` exigé pour injection et
-   interdit pour toxicity, même hôte.
+   (voir décision 1), `gated_probe` exigé pour injection, ignoré pour toxicity.
 3. `download_model {target: "guardrail:<id>"}` : cible inconnue = `KeyError` (404 comme les autres) ; fichiers sous
    `models/guardrails/<type>`, sha256 vérifiés ; trace sous la brique `guardrails`.
 4. Contrat 1 de J1 : les entrées `guardrail:<id>` lisent la config (`label_text`, `license`, `measured_rss_mb`,
@@ -95,3 +94,25 @@ réel, tests sous `env -u OPENROUTER_API_KEY`. Textes neufs sous `guardrails.mod
 ## Report possible
 
 Choix d'un autre classifieur par l'apprenant (D5 : non, réservé).
+
+## Décisions de relecture (2026-12-21)
+
+1. **Une seule liste d'hôtes** : les URL de `[[guardrails.models]]` (fichiers et `gated_probe`) sont validées par
+   `is_host_allowed` de `net/guard.py` sur `[net].allowed_hosts` (`harness-lab.toml:10-11`). Pas de seconde
+   liste ; `*.huggingface.co` est retiré de la fiche. Les redirections restent contrôlées par `net`
+   (`follow_redirects`, hook `_check_hop`/`_check_and_trace`, `Authorization` retiré hors de l'origine).
+2. **Jamais d'exception au démarrage** : section absente = `([], [config.guardrail_models.absent])`, toml
+   illisible = message distinct (`unreadable`) ; les deux cartes sont grisées avec la raison écrite.
+3. **Une seule source de la sonde** : `check_licence(token, probe=...)` reçoit le `gated_probe` du toml ;
+   la constante `_GATED_PROBE` disparaît. `FILES` disparaît de `injection.py` et de `toxicity.py`.
+4. **Chemins** : chaque partie de `PureWindowsPath(path).parts` est contrôlée (ni `..`, ni absolu, ni
+   lecteur, par `ModelFile`), les fichiers sont sous `guardrails/<type>/` de leur garde-fou, et le chemin
+   résolu reste sous cette destination. Test avec `guardrails/../../x`.
+5. **Jeton** : « jeton enregistré » = `config.hf_token()` (fichier ou variable `HF_TOKEN`).
+6. **Section lue dans le toml seul** (comme `rag_lab`) : `settings.json` ne peut pas la remplacer.
+7. **Ordre conservé** : le jeton est enregistré avant la vérification de licence (`install_prompt_guard`) ; un
+   refus de licence ne le supprime pas (il est à l'utilisateur, jamais affiché).
+8. **Au plus un modèle par type** : le premier valide gagne, le second est écarté avec message (test).
+9. **Tests ajoutés** : pas d'`Authorization` pour la toxicité ; sonde comptée avant le premier GET ; second
+   modèle du même type ; `..` ; `HF_TOKEN` ; cible hors `idle` sans lecture du jeton ; non-fuite du jeton
+   balayant réponses, trace, `settings.json` et le message d'échec d'`install_prompt_guard`.

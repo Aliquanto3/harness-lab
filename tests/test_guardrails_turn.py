@@ -193,3 +193,32 @@ def test_cloud_call_withholds_the_answer_too() -> None:
     assert call.text == "contact PII ici"
     assert [e.payload.get("withheld") for e in events if e.kind == "model_call_started"] == [True]
     assert "PII" not in json.dumps([e.payload for e in events], ensure_ascii=False)
+
+
+def test_toxicity_missing_from_the_disk_is_not_installed_and_nothing_is_downloaded(monkeypatch):
+    """J2: no silent download at the first turn. The real classifier, its files absent: the
+    verdict is `not_installed`, the turn goes through, and any download would fail the test."""
+    from harness_lab.guardrails.toxicity import ToxicityGuardrail
+    from harness_lab.models import download
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("a download was started")
+
+    monkeypatch.setattr(download, "download_files", forbidden)
+    monkeypatch.setattr(download, "create_client", forbidden)
+    engine = FakeEngine(output="bonjour")
+    session = booted_session(engine)
+    session._guardrails_missing = None
+    session._guardrails = GuardrailsManager({"toxicity": ToxicityGuardrail})
+    session.set_brick("guardrails", True)
+    session.set_guardrail_mode("toxicity", "block")
+
+    events = _run(session, "bonjour tout le monde")
+
+    verdicts = events["guardrail_verdict"]
+    assert [v["direction"] for v in verdicts] == ["input", "output"]
+    for verdict in verdicts:
+        assert verdict["status"] == "not_installed"
+        assert "onglet Autres modèles" in verdict["detail_text"]
+    assert events["turn_ended"][0]["status"] != "blocked"
+    assert len(engine.calls) == 1  # the model answered
