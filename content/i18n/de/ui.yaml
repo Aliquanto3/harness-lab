@@ -434,6 +434,11 @@ main:
   welcome_text: "Das erste Szenario zeigt das Modell allein, ganz ohne Baustein: Es ist der Ausgangspunkt des ganzen Weges."
   welcome_start: "Dieses Szenario starten"
   welcome_explore: "Frei erkunden"
+  c2_scenario_nav_prev: "Vorheriges Szenario"
+  c2_scenario_nav_next: "Nächstes Szenario"
+  c2_scenario_nav_first: "Erstes Szenario des Programms: Es gibt kein vorheriges Szenario."
+  c2_scenario_nav_last: "Letztes Szenario des Programms: Es gibt kein nächstes Szenario."
+  c2_scenario_nav_none: "Kein Szenario gewählt: Es gibt kein vorheriges Szenario."
   welcome_human_empty: "Noch keine Runde. Schreiben Sie unten eine Nachricht: Der Austausch, wie ihn der Benutzer sieht, erscheint hier."
   model:
     served_title: "Modell, bereitgestellt von {provider} auf diesem Arbeitsplatz ({url}): ein von HarnessLab getrennter Prozess; der gesendete Text wird vom Harness erstellt."

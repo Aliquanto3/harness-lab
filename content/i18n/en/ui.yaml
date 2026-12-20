@@ -434,6 +434,11 @@ main:
   welcome_text: "The first scenario shows the model alone, with no brick at all: it is the starting point of the whole path."
   welcome_start: "Start this scenario"
   welcome_explore: "Explore freely"
+  c2_scenario_nav_prev: "Previous scenario"
+  c2_scenario_nav_next: "Next scenario"
+  c2_scenario_nav_first: "First scenario of the program: there is no previous scenario."
+  c2_scenario_nav_last: "Last scenario of the program: there is no next scenario."
+  c2_scenario_nav_none: "No scenario chosen: there is no previous scenario."
   welcome_human_empty: "No turn yet. Write a message in the field below: the exchange as the user sees it will appear here."
   model:
     served_title: "Model served by {provider} on this workstation ({url}): a process separate from HarnessLab; the text sent is built by the harness."

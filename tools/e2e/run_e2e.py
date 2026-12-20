@@ -21834,13 +21834,15 @@ def s_clavier_lecteur(r: Run) -> None:
     )
     stops = page.evaluate(
         "() => [...document.querySelectorAll("
-        "'.top-bar #cache-gauge, .top-bar #window-toggle, .top-bar #agent-eval-toggle, "
+        "'.top-bar #scenario-prev, .top-bar #scenario-next, .top-bar #cache-gauge, "
+        ".top-bar #window-toggle, .top-bar #agent-eval-toggle, "
         ".top-bar .pane-chip, .top-bar #pane-menu-toggle, .top-bar #model-indicator, "
         ".top-bar #model-picker-apply, .top-bar #reset-button')]"
         ".filter(e => !e.hidden && !e.closest('[hidden]')).map(e => e.id || e.className)"
     )
     tabbable = page.evaluate(
-        "[...document.querySelectorAll('.top-bar #cache-gauge, .top-bar #window-toggle, "
+        "[...document.querySelectorAll('.top-bar #scenario-prev, .top-bar #scenario-next, "
+        ".top-bar #cache-gauge, .top-bar #window-toggle, "
         ".top-bar #agent-eval-toggle, .top-bar .pane-chip, .top-bar #pane-menu-toggle, "
         ".top-bar #model-indicator, .top-bar #model-picker-apply, .top-bar #reset-button')]"
         ".filter(e => e.getAttribute('tabindex') === '0').length"
@@ -21960,6 +21962,230 @@ def s_clavier_lecteur(r: Run) -> None:
     page.emulate_media(reduced_motion="no-preference")
 
 
+# Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
+# « Changer de modèle… » and « Évaluer l'agent »; one line from 1280 px, two at most under.
+_BOTTOM_BAR_JS = """() => {
+  const bar = document.querySelector('.top-bar');
+  const ctx = document.createElement('canvas').getContext('2d');
+  const out = {problems: []};
+  const kids = [...bar.children].filter(
+    (e) => e.checkVisibility() && getComputedStyle(e).position !== 'absolute'
+  );
+  const tops = new Set(kids.map((e) => {
+    const r = e.getBoundingClientRect();
+    return Math.round((r.top + r.bottom) / 2 / 12);  // the row of each: its middle, in 12 px bands
+  }));
+  out.lines = tops.size;
+  out.height = Math.round(bar.getBoundingClientRect().height);
+  const b = bar.getBoundingClientRect();
+  for (const e of kids) {
+    const r = e.getBoundingClientRect();
+    if (r.left < b.left - 1 || r.right > b.right + 1) {
+      out.problems.push(`${e.id || e.className} hors de la barre`);
+    }
+  }
+  for (let i = 0; i < kids.length; i++) {
+    for (let j = i + 1; j < kids.length; j++) {
+      const x = kids[i].getBoundingClientRect(), y = kids[j].getBoundingClientRect();
+      if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1
+          && y.top < x.bottom - 1) {
+        const name = (k) => k.id || k.className;
+        out.problems.push(`${name(kids[i])} chevauche ${name(kids[j])}`);
+      }
+    }
+  }
+  // A native list shows its selected text whole when the room, less its padding and its arrow,
+  // holds the text.
+  out.widths = kids.map((e) => {
+    const b = e.getBoundingClientRect();
+    return `${e.id || e.className.split(' ')[0]} ${Math.round(b.width)}@${Math.round(b.left)}`;
+  }).join(', ');
+  const select = (id, label, partial) => {
+    const e = document.getElementById(id);
+    if (!e || !e.checkVisibility()) { out.problems.push(`${label} absent`); return; }
+    const cs = getComputedStyle(e);
+    ctx.font = cs.font;
+    const text = e.options[e.selectedIndex]?.text ?? '';
+    const need = ctx.measureText(text).width;
+    const room = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      - 1.25 * parseFloat(cs.fontSize);
+    out[id] = `${text} ${Math.round(room)}/${Math.round(need)}`;
+    // The scenario's name may end in « … » if its first 14 characters show.
+    const enough = partial
+      ? Math.min(need, ctx.measureText(text.slice(0, partial)).width) : need;
+    out[id + '_ok'] = room + 1 >= enough;
+  };
+  select('scenario-picker', 'scénario', 14);
+  select('model-picker', 'sélecteur de modèle', 0);
+  const eval_ = document.getElementById('agent-eval-toggle');
+  out.eval_ok = eval_.scrollWidth <= eval_.clientWidth + 1
+    && getComputedStyle(eval_.querySelector('.agent-eval-word')).display !== 'none';
+  out.eval = `${eval_.scrollWidth}/${eval_.clientWidth}`;
+  const ind = document.getElementById('model-indicator');
+  const name = ind.querySelector('.model-indicator-name');
+  out.indicator = ind.checkVisibility() && name
+    ? `${name.textContent.trim()} ${name.scrollWidth}/${name.clientWidth}` : 'absent';
+  ctx.font = name ? getComputedStyle(name).font : ctx.font;
+  out.indicator_ok = !ind.checkVisibility() || !name
+    || name.clientWidth + 1 >= Math.min(
+      name.scrollWidth, ctx.measureText(name.textContent.trim().slice(0, 10)).width
+    );
+  const figures = document.getElementById('gauge-figures');
+  const gauge = document.getElementById('gauge');
+  out.figures_ok = figures.scrollWidth <= figures.clientWidth + 1
+    && gauge.scrollWidth <= gauge.clientWidth + 1
+    && figures.getBoundingClientRect().right <= gauge.getBoundingClientRect().right + 1;
+  const sp = document.scrollingElement;
+  out.scroll = sp.scrollWidth - sp.clientWidth;
+  return out;
+}"""
+
+
+def _bottom_bar_arrows(r: Run) -> None:
+    """Lot C (C2): the « previous / next scenario » arrows sit in the bar beside the picker, are the
+    first stops of the toolbar, and a greyed one writes its reason."""
+    page = r.page
+    _switch_language(r, "fr")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    time.sleep(0.3)
+    order = page.evaluate(
+        "() => ['scenario-picker','scenario-prev','scenario-next','gauge'].map("
+        "(id) => Math.round(document.getElementById(id).getBoundingClientRect().left))"
+    )
+    r.check(
+        order == sorted(order), "flèches ‹ › entre le sélecteur de scénario et la jauge", str(order)
+    )
+    page.locator("#scenario-prev").focus()
+    page.keyboard.press("ArrowRight")
+    on_next = page.evaluate("() => document.activeElement.id")
+    page.keyboard.press("ArrowRight")
+    after = page.evaluate("() => document.activeElement.id")
+    page.keyboard.press("Home")
+    home = page.evaluate("() => document.activeElement.id")
+    page.keyboard.press("End")
+    end = page.evaluate("() => document.activeElement.id")
+    r.check(
+        on_next == "scenario-next"
+        and after == "cache-gauge"
+        and home == "scenario-prev"
+        and end == "reset-button",
+        "← → Début Fin : ‹ puis › puis la suite de la barre ; Début revient sur ‹",
+        f"{on_next} {after} {home} {end}",
+    )
+    # On the program's first scenario the first arrow is greyed and says why.
+    first = page.eval_on_selector_all(
+        "#scenario-picker option", "os => os.filter(o => o.value)[0].value"
+    )
+    r.launch(first)
+    time.sleep(0.5)
+    prev = page.evaluate(
+        "() => { const b = document.getElementById('scenario-prev');"
+        " const why = document.getElementById(b.getAttribute('aria-describedby'));"
+        " return [b.getAttribute('aria-disabled'), why?.textContent ?? '',"
+        " why?.checkVisibility() ?? false]; }"
+    )
+    r.check(
+        prev[0] == "true" and prev[1].startswith("Premier scénario du programme") and prev[2],
+        "‹ grisé sur le premier scénario : sa raison est écrite et visible",
+        str(prev),
+    )
+    # Its reason sits over the bar's top edge: it must hide no control of the panes above.
+    hidden = page.evaluate(
+        """() => {
+          const why = document.querySelector('.top-bar > .c2-nav-reason');
+          if (!why) return ['raison absente'];
+          const w = why.getBoundingClientRect();
+          return [...document.querySelectorAll(
+            'main button, main input, main select, main textarea, main a, main summary')]
+            .filter((e) => e.checkVisibility() && !e.closest('.top-bar'))
+            .filter((e) => { const r = e.getBoundingClientRect();
+              return r.width && r.left < w.right && w.left < r.right
+                && r.top < w.bottom && w.top < r.bottom; })
+            .map((e) => e.id || e.textContent.trim().slice(0, 30));
+        }"""
+    )
+    r.check(not hidden, "la raison de ‹ ne recouvre aucune commande des volets", str(hidden))
+
+
+def _arch_zone_labels(r: Run) -> None:
+    """Lot C (C2): in German at 1440 x 900 the schema's zone labels are whole."""
+    page = r.page
+    _switch_language(r, "de")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    time.sleep(0.4)
+    cut = page.evaluate(
+        """() => [...document.querySelectorAll('.arch-zone-label')]
+        .filter((e) => e.checkVisibility()).flatMap((e) => {
+          const zone = e.closest('.arch-zone').getBoundingClientRect();
+          const b = e.getBoundingClientRect();
+          const problems = [];
+          if (e.scrollWidth > e.clientWidth + 1) problems.push('scrollWidth');
+          if (b.left < zone.left - 1 || b.right > zone.right + 1) problems.push('hors de sa zone');
+          return problems.length ? [[e.textContent, problems.join(', '),
+            Math.round(b.width), Math.round(zone.width)]] : [];
+        })"""
+    )
+    count = page.locator(".arch-zone-label").count()
+    r.check(
+        count > 0 and not cut,
+        "de, 1440 × 900 : libellés de zone du schéma entiers (scrollWidth ≤ clientWidth)",
+        f"{count} libellé(s) ; coupés : {cut}",
+    )
+    _switch_language(r, "fr")
+
+
+def s_barre_du_bas(r: Run) -> None:
+    """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
+    bottom bar holds on one line, with the scenario's and the model's names readable,
+    « Changer de modèle… » and « Évaluer l'agent » whole. At 1152 and 1024 px it takes two lines
+    at most, nothing cut or overlapping. The keyboard contract (arrows, Home, End) holds."""
+    page = r.page
+    options = page.eval_on_selector_all(
+        "#scenario-picker option", "os => os.map(o => [o.value, o.textContent.trim()])"
+    )
+    longest = max((o for o in options if o[0]), key=lambda o: len(o[1]))
+    for lang in ("fr", "de"):
+        _switch_language(r, lang)
+        r.launch(longest[0])
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            mode = "projection" if projection else "normal"
+            for width, height, lines in (
+                (1440, 900, 1),
+                (1280, 720, 1),
+                (1152, 700, 2),
+                (1024, 700, 2),
+            ):
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.4)
+                m = page.evaluate(_BOTTOM_BAR_JS)
+                problems = list(m["problems"])
+                for key, label in (
+                    ("scenario-picker_ok", "scénario"),
+                    ("model-picker_ok", "« Changer de modèle… »"),
+                    ("eval_ok", "« Évaluer l'agent »"),
+                    ("indicator_ok", "nom du modèle"),
+                    ("figures_ok", "chiffres de la jauge"),
+                ):
+                    if not m.get(key):
+                        problems.append(f"{label} coupé")
+                if m["lines"] > lines:
+                    problems.append(f"{m['lines']} lignes")
+                r.check(
+                    not problems,
+                    f"{lang}, {width} × {height}, mode {mode} : barre du bas sur {lines} ligne(s) "
+                    "au plus, noms lisibles, boutons entiers, rien ne se chevauche",
+                    f"{problems} {m}",
+                )
+            if projection:
+                _toggle_projection(page)
+    _bottom_bar_arrows(r)
+    _arch_zone_labels(r)
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _switch_language(r, "fr")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
@@ -22025,6 +22251,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("ui_language", s_ui_language),
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
+    ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées

@@ -3597,6 +3597,42 @@ function renderScenarioTodo(scenario) {
   }
 }
 
+// Lot C (C2): « previous / next scenario » arrows beside the picker, in the program's order
+// (modules, then the cross-cutting ones). A greyed arrow says why beside it (reasons.js).
+function scenarioOrder() {
+  const program = store.scenarios?.program;
+  if (!program) return [];
+  return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse].map((s) => s.id);
+}
+
+function renderScenarioNav(idle, busyReason) {
+  const order = scenarioOrder();
+  const active = store.scenarios?.active ?? "";
+  const index = active ? order.indexOf(active) : -1;
+  const prevBound = index < 0 ? t("main.c2_scenario_nav_none") : index === 0 ? t("main.c2_scenario_nav_first") : "";
+  const nextBound = order.length && index === order.length - 1 ? t("main.c2_scenario_nav_last") : "";
+  const reasons = {
+    "scenario-prev": !order.length ? "" : !idle ? busyReason : prevBound,
+    "scenario-next": !order.length ? "" : !idle ? busyReason : nextBound,
+  };
+  for (const [id, why] of Object.entries(reasons)) {
+    const button = document.getElementById(id);
+    setUnavailable(button, why || null);
+    button.d1Why?.classList.add("c2-nav-reason");
+    // A bound (first, last, none chosen) lasts: the bar makes room for its reason (app.css).
+    button.d1Why?.classList.toggle("c2-nav-bound", idle);
+  }
+}
+
+function stepScenario(delta) {
+  const order = scenarioOrder();
+  const active = store.scenarios?.active ?? "";
+  const index = active ? order.indexOf(active) : -1;
+  const target = order[index < 0 ? 0 : index + delta];
+  if (!target) return;
+  scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
+}
+
 function renderScenarioControls(state) {
   const idle = state?.state === "idle"; // class (b)
   const reason = idle ? "" : state?.reason_text || t("common.unavailable_outside_turn");
@@ -3627,6 +3663,7 @@ function renderScenarioControls(state) {
   const active = store.scenarios?.active ?? "";
   if (picker.value !== active) picker.value = active;
   setUnavailable(picker, idle ? null : t("common.unavailable_outside_turn")); // D1 (K-02)
+  renderScenarioNav(idle, reason);
   const reset = document.getElementById("reset-button");
   setUnavailable(reset, idle ? null : t("common.unavailable_outside_turn"));
   if (idle) reset.title = t("main.top_bar.reset_title");
@@ -7685,6 +7722,8 @@ async function boot() {
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("replay-last").addEventListener("click", replayLast);
   document.getElementById("scenario-picker").addEventListener("change", launchScenario);
+  document.getElementById("scenario-prev").addEventListener("click", () => stepScenario(-1));
+  document.getElementById("scenario-next").addEventListener("click", () => stepScenario(1));
   setupScenarioInfo();
   const modelPicker = document.getElementById("model-picker");
   modelPicker.addEventListener("change", notePick);
