@@ -507,3 +507,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 01:18 · version · 2.5.0 · PR #227 MERGED, tag v2.5.0, release publiée · b11af3a4
 - 2026-12-20 01:30 · D3 · dev · fini (floating.js, toolbar.js, pièges de focus, lien d'évitement ×6, Mode focus nommé, aide-mémoire, § 4 : 5 corrigés, 4 reportés, 2 non reproduits) ; E2E clavier_lecteur 73/73 + 132 ; harness_map (style commun des deux boutons) en échec AUSSI avant D3 : à attribuer · 55ab440b
 - 2026-12-20 01:30 · D3 · second-avis · lancé ; E2E en file (3 tranches) · 55ab440b
+- 2026-12-20 01:34 · D3 · E2E · 341 réussies ; rag_lab_views en échec (clic 30 s, après rag rag_rerank) à comparer avec main ; ui_language de antérieur (C2) · 55ab440b
+- 2026-12-20 01:34 · D3 · second-avis · 0 high, 3 medium (tiroir non fermé par un autre panneau ; candidats et Évaluer l'agent hors panneau unique ; Échap de la séquence RAG sans garde dialog), 3 low · 55ab440b
+- 2026-12-20 01:34 · D3 · review · lancé (Opus) · 55ab440b
