@@ -605,3 +605,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:10 · G8 · second-avis · lancé (Haiku) · 95e69394
 - 2026-12-20 09:13 · G8 · second-avis · 0 medium/high, 4 low · 95e69394
 - 2026-12-20 09:13 · G8 · review · lancé (Opus) · 95e69394
+- 2026-12-20 09:15 · G4 · CI · verte 8/8 · b2ce63b8
+- 2026-12-20 09:15 · G4 · fusion · PR #236 MERGED · a6a5853e
