@@ -875,3 +875,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 20:58 · H4 · fusion · PR #265 MERGED 814994b5
 - 2026-12-20 20:59 · H3 · dev · lancé (Sonnet), contenu dans content/quiz.yaml pour ne pas toucher scenarios.yaml (E4 en revue) · 814994b5
 - 2026-12-20 20:59 · R7 · dev · lancé (Sonnet) : notes masquées dans le Journal en projection, 2 échecs préexistants de projection_pages · 814994b5
+- 2026-12-20 21:19 · R7 · dev · fini : notes masquées dans le Journal en projection (lignes déjà dépliées comprises) ; projection_pages : bandeau atteint en 83 tabulations, limite du test passée à 140 ; E2E 167/167 · 35caf6cb
+- 2026-12-20 21:19 · R7 · second-avis · lancé (Haiku) · 35caf6cb
