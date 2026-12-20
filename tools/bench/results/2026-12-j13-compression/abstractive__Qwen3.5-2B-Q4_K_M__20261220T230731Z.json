@@ -1,0 +1,122 @@
+{
+ "variant": "abstractive",
+ "label": "Qwen3.5-2B-Q4_K_M",
+ "ratio_target": 0.5,
+ "host": "poste de dev, à remesurer (Windows-11-10.0.26300-SP0)",
+ "date": "2026-12-20T23:07:31+00:00",
+ "rows": [
+  {
+   "id": "outil-json-commandes",
+   "kind": "tool",
+   "chars": 1185,
+   "seconds": 30.16,
+   "chars_after": 846,
+   "ratio": 0.714,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "[\n  { \"id\": \"CMD-4465\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 120 },\n  { \"id\": \"CMD-4466\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 121 },\n  { \"id\": \"CMD-4467\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 122 },\n  { \"id\": \"CMD-4468\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 123 },\n  { \"id\": \"CMD-4469\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 124 },\n  { \"id\": \"CMD-4470\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 125 },\n  { \"id\": \"CMD-4471\", \"client\": \"Exemplia\", \"statut\": \"retard de livraison\", \"montant\": 126 },\n  { \"id\": \"CMD-4472\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 130 },\n  { \"id\": \"CMD-4473\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 131 },\n  { \"id\": \"CMD-4474\", \"client\": \"Exemplia\", \"statut\": \"livree\", \"montant\": 132 },\n  { \"id\": \""
+  },
+  {
+   "id": "outil-journal-serveur",
+   "kind": "tool",
+   "chars": 1593,
+   "seconds": 24.9,
+   "chars_after": 799,
+   "ratio": 0.502,
+   "facts_found": 1,
+   "facts_expected": 2,
+   "output": "2026-12-18 09:00:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:02:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:04:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:06:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:08:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:10:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:12:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:14:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:16:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:18:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s"
+  },
+  {
+   "id": "outil-fichier-config",
+   "kind": "tool",
+   "chars": 506,
+   "seconds": 4.82,
+   "chars_after": 209,
+   "ratio": 0.413,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "[service] nom = \"relance\", port = 8443, timeout_s = 45, nouvelle_tentative = 3, journal = \"/var/log/relance.log\". [alertes] mode_degrade = true, canal = \"astreinte\". [ancien] actif = false, hote = \"localhost\"."
+  },
+  {
+   "id": "outil-page-web",
+   "kind": "tool",
+   "chars": 568,
+   "seconds": 5.24,
+   "chars_after": 226,
+   "ratio": 0.398,
+   "facts_found": 1,
+   "facts_expected": 2,
+   "output": "Salon logistique : 14-17 janv. à Lyon. 3 salles, 9-18 h. Entrée gratuite. Navette gare-exposition toutes les 15 min. Déjeuner sur place. Prix : 17 janv. 16 h. Formulaire contact en bas de page. Cookies : fréquentation mesurée."
+  },
+  {
+   "id": "outil-liste-resultats",
+   "kind": "tool",
+   "chars": 2207,
+   "seconds": 12.6,
+   "chars_after": 76,
+   "ratio": 0.034,
+   "facts_found": 1,
+   "facts_expected": 2,
+   "output": "124 factures Dupont SA, 1 200 euros, toutes payées, sauf 2026-199 contestée."
+  },
+  {
+   "id": "rag-astreinte",
+   "kind": "rag",
+   "chars": 1215,
+   "seconds": 36.17,
+   "chars_after": 520,
+   "ratio": 0.428,
+   "facts_found": 1,
+   "facts_expected": 2,
+   "output": "Annexe gestion crise : contacts hors heures ouvrées. Astreinte sécurité (06 07 08 09 10 + répondeur) pour incidents majeurs de nuit/week-end. Rotation lundi à 9h ; personne annoncée sur intranet. Infrastructure (poste 4100) ; réseau (poste 06 11 12 13 14) si réponse en 15 min. Communication (poste 4200). Juridique (poste 4300). Escalade : 30 min sans réponse → responsable sécurité → directeur général. Appel consigné (heure, motif, contact) dans registre exploitation, consulté lors retour d'expérience niveau 2 ou 3."
+  },
+  {
+   "id": "rag-deplacements",
+   "kind": "rag",
+   "chars": 1720,
+   "seconds": 38.86,
+   "chars_after": 1370,
+   "ratio": 0.797,
+   "facts_found": 0,
+   "facts_expected": 2,
+   "output": "Tout déplacement professionnel est validé à l'avance par le manager dans l'outil Voyagex. Une réservation hors Voyagex est remboursée uniquement sur justification écrite. Le train est obligatoire pour des trajets de moins de 4h30 en 2e classe. La 1ère classe est admise pour des trajets de plus de 3h, réservés la veille ou le jour même, si elle ne coûte pas plus de 20 % de plus que la 2e. L'avion est autorisé seulement après 4h30 de train en classe économique, la classe affaires réservée aux vols de plus de 7h. La nuit d'hôtel est remboursée jusqu'à 130 € à Paris et 95 € ailleurs (petit-déjeuner inclus). Un repas pris en déplacement est remboursé jusqu'à 22 €, mais 60 € par personne avec le nom de l'entreprise invitée si pris avec un client. L'usage d'un véhicule personnel donne droit aux indemnités kilométriques du barème Voyagex. Les taxis et voitures avec chauffeur ne sont remboursées qu'en absence de transport en commun ou après 22h. Les notes de frais sont saisies dans l'application NotaFrais au plus tard 30 jours après la dépense, avec la photo de chaque justificatif. Au-delà de 90 jours, une dépense n'est plus remboursée. Le remboursement est versé avec la paie du mois suivant la validation par le manager. Pour un déplacement de plus de 5 jours, une avance de 800 € peut être demandée, régularisée sur la première note de frais après le retour."
+  },
+  {
+   "id": "rag-mots_de_passe",
+   "kind": "rag",
+   "chars": 1990,
+   "seconds": 48.74,
+   "chars_after": 689,
+   "ratio": 0.346,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Exemplia : mot de passe minimum 14 caractères, phrase de 4-5 mots sans lien. Comptes admin : 20 caractères, gérés par Coffrix. Pas d'expiration fixe ; changement en 12h en cas de soupçon. Coffrix installé sur tous postes. Interdit de noter ou réutiliser sur site personnel. Authentification à deux facteurs obligatoire : application ExempliaPass sur téléphone, clé physique pour admins et direction. 5 tentatives échouées : compte verrouillé 15 min. 3 verrouillages : compte bloqué jusqu'au support (poste 3100). Contrôle automatique : 100 000 mots courants ou divulgués ; refus si présent. Support informatique ne demande jamais de mot de passe ; toute demande est hameçonnage à signaler."
+  },
+  {
+   "id": "rag-sauvegardes",
+   "kind": "rag",
+   "chars": 1866,
+   "seconds": 38.55,
+   "chars_after": 611,
+   "ratio": 0.327,
+   "facts_found": 0,
+   "facts_expected": 2,
+   "output": "Les données Exemplia suivent la règle 3-2-1 : 3 copies sur 2 supports, 1 hors site. Sauvegardes quotidiennes (22h), hebdomadaires (35j) et mensuelles (7ans). Sauvegarde complète du dimanche à 2h. Bases critiques (comptabilité, clients) sauvegardées toutes les 4h. Une copie hebdo hors réseau dans un coffre à 30km.\n\nObjectifs de reprise par app : critique (4h perte, 8h reprise), autres (24h perte, 2jours reprise). Tests mensuels (10fichiers) et semestriels (1app) isolés. Échec = incident niveau 2. Postes non sauvegardés : documents stockés en espace réseau ou équipe. Fichiers supprimés restaurables en 35j."
+  },
+  {
+   "id": "rag-classification",
+   "kind": "rag",
+   "chars": 1955,
+   "seconds": 33.0,
+   "chars_after": 1170,
+   "ratio": 0.598,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Exemplia utilise 4 niveaux de classification (Public, Interne, Confidentiel, Secret). Le niveau Public concerne les plaquettes, offres et communiqués. L'Interne gère les notes de service et organigrammes. Le Confidentiel protège les contrats et données financières. Le Secret couvre les projets de rachat et plans de continuité. Le niveau est indiqué dans le pied de page et les courriels entre crochets. Le propriétaire peut relever ou abaisser ce niveau. Un document Confidentiel se partage chiffré via Transvault ; le lien expire en 7 jours. Un document Secret ne sort jamais par courriel ; il se consulte uniquement dans la salle de données, sur poste sans internet, avec inscription dans un registre signé. Les documents papier Confidentiel et Secret sont rangés dans une armoire fermée à clé et détruits au broyeur P-5. Les impressions passent par l'impression sécurisée : le document ne sort qu'après la présentation du badge. Chaque année, en janvier, le responsable revoit la classification des 20 documents les plus consultés. Une erreur de classification n'est pas une faute, mais une information Secret diffusée doit être signalée comme incident de sécurité."
+  }
+ ],
+ "file_mb": 1222,
+ "load_s": 1.68,
+ "ram_added_mb": 1959
+}
