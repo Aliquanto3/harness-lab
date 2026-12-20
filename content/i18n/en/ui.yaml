@@ -459,8 +459,8 @@ main:
     info_label: "Instructions for the scenario “{scenario}”"
     fill: "Fill in the field: {prompt}"
     unavailable:
-      one: "Scenario brick unavailable with this model:"
-      other: "Scenario bricks unavailable with this model:"
+      one: "Unavailable in this scenario with this model:"
+      other: "Unavailable in this scenario with this model:"
     no_answer: "HarnessLab does not answer: the scenario was not started."
     prompts_label: "Suggested prompts"
     scenario_todo_label: "To do:"

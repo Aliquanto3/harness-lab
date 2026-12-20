@@ -7592,9 +7592,11 @@ class AppSession:
         need = scenario.model_need
         if need is None:
             return None
-        if self._cloud is None:
+        with self._lock:  # set together with `_engine` and `_caps` by a load
+            cloud = self._cloud
+        if cloud is None:
             key = "local_priced" if need == "cloud_priced" else "local"
-        elif need == "cloud_priced" and self._cloud.pricing is None:
+        elif need == "cloud_priced" and cloud.pricing is None:
             key = "unpriced"
         else:
             return None

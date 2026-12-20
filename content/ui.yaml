@@ -473,8 +473,8 @@ main:
     info_label: "Consignes du scénario « {scenario} »"
     fill: "Remplir le champ : {prompt}"
     unavailable:
-      one: "Brique du scénario indisponible avec ce modèle :"
-      other: "Briques du scénario indisponibles avec ce modèle :"
+      one: "Indisponible dans ce scénario avec ce modèle :"
+      other: "Indisponibles dans ce scénario avec ce modèle :"
     no_answer: "HarnessLab ne répond pas : le scénario n'a pas été lancé."
     prompts_label: "Prompts suggérés"
     scenario_todo_label: "À faire :"
