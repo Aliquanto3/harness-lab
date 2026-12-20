@@ -23,8 +23,9 @@ explanation_text:
     Diese Platzierung ist eine Entscheidung von HarnessLab, keine Regel. Bei Claude folgt der
     Cache der Reihenfolge Tools, Systemnachricht, dann Nachrichten: Eine Änderung der
     Systemnachricht schreibt ihren Cache und den der folgenden Nachrichten neu, während ein
-    Anhängen ans Ende des Verlaufs alles davor unberührt lässt. Andere Harnesses lassen den
-    geladenen Skill deshalb im Verlauf (Nutzernachricht oder Tool-Ergebnis). Die Option unter
+    Anhängen ans Ende des Verlaufs alles davor unberührt lässt. Den geladenen Skill in den
+    Verlauf zu legen (Nutzernachricht oder Tool-Ergebnis), wie es andere Harnesses tun, hält
+    diesen Anfang deshalb stabil. Die Option unter
     der Liste der Skills zeigt diese andere Platzierung: Vergleichen Sie die Anzeige „Cache
     des letzten Aufrufs“ nach dem Laden eines Skills, mit und ohne die Option. Quelle:
     Dokumentation „Prompt caching“ von Anthropic (abgerufen am 20. Dezember 2026).

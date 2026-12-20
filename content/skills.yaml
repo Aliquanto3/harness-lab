@@ -19,7 +19,7 @@ placement_note_text: >-
   Par défaut, HarnessLab recopie le skill chargé dans le message système : tout ce qui
   suit change à chaque chargement, donc le cache du début de contexte est réécrit. Avec
   cette option, le skill reste dans l'historique, à la suite des échanges : le début du
-  contexte ne bouge pas, et la jauge « Cache du dernier appel » montre une lecture plus
-  grande et une écriture plus petite au tour suivant le chargement. Demande la brique Mémoire
+  contexte ne bouge pas, et la jauge « Cache du dernier appel » devrait montrer plus de
+  lecture et moins d'écriture au tour suivant le chargement. Demande la brique Mémoire
   courte : sans elle, l'historique n'est pas renvoyé et le skill resterait en place dans le
   message système.

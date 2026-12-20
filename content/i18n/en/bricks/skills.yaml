@@ -23,8 +23,8 @@ explanation_text:
     This placement is a HarnessLab choice, not a rule. With Claude, the cache follows the
     order tools, system message, then messages: changing the system message rewrites its
     cache and that of the messages after it, whereas adding to the end of the history leaves
-    everything before it intact. Other harnesses therefore leave the loaded skill in the
-    history (user message or tool result). The option under the list of skills shows that
+    everything before it intact. Placing the loaded skill in the history (user message or
+    tool result), as other harnesses do, therefore keeps that start stable. The option under the list of skills shows that
     other placement: compare the "Cache of the last call" gauge after a skill is loaded,
     with and without the option. Source: Anthropic's "Prompt caching" documentation
     (consulted on 20 December 2026).

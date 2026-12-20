@@ -20,7 +20,7 @@ from harness_lab.trace.catalog import ActiveModel, TurnStatus
 from harness_lab.trace.envelope import Envelope
 
 RefusalReason = Literal["unknown_turn", "not_a_message", "case_turn", "unfinished"]
-NotKept = Literal["mcp_lazy", "rag_rerank"]
+NotKept = Literal["mcp_lazy", "rag_rerank", "skills_history"]
 HistoryNote = Literal["compacted", "unavailable"]
 Approval = Literal["refuse", "approve"]
 OnOverflow = Literal["none", "compaction", "sliding_window"]
@@ -290,6 +290,9 @@ def reconstitute_draft(envelopes: Sequence[Envelope], turn_id: str) -> CaseDraft
     rerank = _dict(by_id.get("rag", {}).get("rerank"))
     if by_id.get("rag", {}).get("wanted") and rerank.get("enabled"):
         not_kept.append("rag_rerank")
+    skills = by_id.get("skills", {})
+    if skills.get("wanted") and skills.get("placement") == "history":  # G7
+        not_kept.append("skills_history")
     system = _dict(bricks_payload.get("system_prompt"))
     window_payload = last_window.payload if last_window is not None else {}
     window = (

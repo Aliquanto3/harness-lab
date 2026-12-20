@@ -625,6 +625,7 @@ main:
         option:
           mcp_lazy: "MCP lazy loading"
           rag_rerank: "RAG reranking"
+          skills_history: "loaded skill read in the history"
       tools:
         legend: "Tools called by the turn"
         none: "No tool called."

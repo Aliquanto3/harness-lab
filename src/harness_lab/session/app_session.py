@@ -599,8 +599,11 @@ class TurnState:
     skills: tuple[str, ...] = ()
     skill_catalog: tuple[str, ...] = ()
     # G7: the loaded skills stay whole in the history (their catalog line too), the system
-    # message holds no body: the prefix does not change when a skill loads.
+    # message holds no body: the prefix does not change when a skill loads. `skills_whole`:
+    # those whose body is read in the history; a loaded one whose loading left the history
+    # (sliding window, compaction, loaded before the option) stays in `skills`, the system.
     skills_in_history: bool = False
+    skills_whole: tuple[str, ...] = ()
     # Hooks (AD-13): the active ones, in call order; H3's text, set by `on_user_message`.
     hooks: tuple[str, ...] = ()
     injection: str = ""
@@ -660,6 +663,16 @@ def _with_loaded(state: TurnState, loaded_in_turn: list[str]) -> TurnState:
     if not loadable and LOAD_TOOL_DOC in tools:
         tools.remove(LOAD_TOOL_DOC)
     return replace(state, tools=tuple(tools), loadable=loadable)
+
+
+def _skills_read(history: list[Exchange]) -> set[str]:
+    """G7: the skills whose body (`load_skill`'s reply) is in an exchange of the history."""
+    return {
+        str(step.get("component", "")).removeprefix("skills.")
+        for ex in history
+        for step in ex.steps
+        if step.get("role") == "tool" and step.get("kind") == SegmentKind.SKILL_BODY
+    }
 
 
 def _callable(state: TurnState, loaded_in_turn: list[str]) -> tuple[str, ...]:
@@ -865,6 +878,7 @@ class CaseConfigSnapshot:
     memory: tuple[tuple[str, str], ...]  # the global memory's `(id, text)`
     sent: tuple[Any, ...]  # what the last turn froze: « Prend effet au prochain tour »
     sent_rerank: bool
+    sent_skills_history: bool
 
 
 class AppSession:
@@ -1043,6 +1057,7 @@ class AppSession:
         self._rerank_load_error: str | None = None
         self._rag_rerank = False  # launch value: `_apply_launch_config`
         self._sent_rerank = False  # what the last `send` froze, for `pending`
+        self._sent_skills_history = False  # G7: likewise, the skills' placement
         # Story 20 (AD-8, AD-22): Headroom, an optional dependency, loaded while the brick is
         # wanted; why it cannot be (not installed) is read once, for the default adapter only.
         self._compressor_factory: Callable[[], Compressor] = (
@@ -1281,7 +1296,7 @@ class AppSession:
         # MCP servers (story 6): the local one starts enabled, the public ones disabled.
         self._mcp_enabled = {"local"} & set(self._mcp_servers)
         self._mcp_lazy = False  # story 6b: documentation complète by default
-        self._skills_history = False  # G7: a loaded skill goes in the system message
+        self._skills_history = self._sent_skills_history = False  # G7: in the system message
         self._rag_rerank = self._sent_rerank = False  # story 16: no reranking at launch
         self._skills_enabled = set(self._skill_ids())  # story 7: all enabled
         self._hooks_enabled = set(self._hook_ids()) - {"h5"}  # story 8: H5 disabled (8b, Q1)
@@ -1594,6 +1609,8 @@ class AppSession:
                 pending.add("hooks")
             if "rag" in self._wanted and self._rag_rerank != self._sent_rerank:  # story 16
                 pending.add("rag")
+            if "skills" in self._wanted and self._skills_history != self._sent_skills_history:
+                pending.add("skills")  # G7
         return pending
 
     def _mcp_options(self) -> list[dict[str, Any]]:
@@ -4433,17 +4450,18 @@ class AppSession:
                 tools += mcp
         skills: list[str] = []
         catalog: list[str] = []
+        whole: list[str] = []
         # G7: only with the short memory, which carries the loaded body in the history.
         in_history = skills_history and "short_memory" in effective
         if "skills" in effective:  # AD-25: bodies loaded, the others in the catalog
             enabled_skills = [s for s in self._skill_ids() if s in skills_enabled]
             skills = [s for s in enabled_skills if s in skills_loaded]
+            if in_history:  # G7: a body still in the history is read there, never twice
+                read = _skills_read(history)
+                whole = [s for s in skills if s in read]
+                skills = [s for s in skills if s not in read]
             # G7: in the history, the catalog and `tools` stay as they were before the loading.
-            catalog = (
-                enabled_skills
-                if in_history
-                else [s for s in enabled_skills if s not in skills_loaded]
-            )
+            catalog = [s for s in enabled_skills if s not in skills]
             tools += [LOAD_SKILL] if catalog else []
         memory: tuple[str, ...] = ()
         if "global_memory" in effective:  # AD-4: frozen for the turn's calls
@@ -4483,6 +4501,7 @@ class AppSession:
             skills=tuple(skills),
             skill_catalog=tuple(catalog),
             skills_in_history=in_history and "skills" in effective,
+            skills_whole=tuple(whole),
             hooks=tuple(hooks),
             memory=memory,
             subagent_tools=tuple(sub_tools),
@@ -4510,7 +4529,7 @@ class AppSession:
         cloud_id: str | None = None,
         tags: tuple[str, str] = THINK_TAGS,
         markers: list[str] | tuple[str, ...] = (),
-        skills_whole: bool = False,
+        skills_whole: frozenset[str] = frozenset(),
     ) -> list[dict[str, Any]]:
         """Intermediate messages of a turn: `assistant_turn`/`tool_result` in the turn itself
         (or the step's own `kind`), `history` afterwards, where a step's `stub` replaces its
@@ -4528,8 +4547,13 @@ class AppSession:
         messages: list[dict[str, Any]] = []
         for i, step in enumerate(steps):
             if step["role"] == "tool":
-                # G7: a skill loaded stays whole in the history, under its own brick.
-                whole = history and skills_whole and step.get("kind") == SegmentKind.SKILL_BODY
+                # G7: a skill loaded stays whole in the history, under its own brick, while
+                # it is loaded and enabled (`skills_whole`); unticked, its stub stays.
+                whole = (
+                    history
+                    and step.get("kind") == SegmentKind.SKILL_BODY
+                    and str(step.get("component", "")).removeprefix("skills.") in skills_whole
+                )
                 kind, brick, component = (
                     memory
                     if history and not whole
@@ -4737,8 +4761,8 @@ class AppSession:
                 for s in state.skill_catalog
             ]
             parts.append(Joined((intro, *lines), sep="\n"))
-        for s in () if state.skills_in_history else state.skills:  # G7: else in the history
-            # each body named by a header line, so they stay apart
+        for s in state.skills:  # each body named by a header line, so they stay apart
+            # (G7: those read in the history are not in `skills`)
             text = content.skills[s]
             header = self._t("session.skills.body_header", label=text.label_text, skill=s)
             body = f"{header}\n{text.body}"
@@ -4781,7 +4805,7 @@ class AppSession:
                 messages += self._step_messages(
                     ex.steps,
                     history=True,
-                    skills_whole=state.skills_in_history,
+                    skills_whole=frozenset(state.skills_whole),
                     group=ex.turn_id,
                     chat=chat,
                     resend=resend,
@@ -5333,6 +5357,7 @@ class AppSession:
             # Story 16, apart from `_sent`: what this turn really runs; enabled while its
             # model still loads, it stays « Prend effet au prochain tour ».
             self._sent_rerank = state.rag_rerank or (self._rag_rerank and not self._rerank_loading)
+            self._sent_skills_history = self._skills_history  # G7
         if had_pending:  # « Prend effet au prochain tour » is over for what this turn reads
             self._emit_bricks()
         if replay_of is not None:  # the schema shows the skills loaded in the replayed branch
@@ -7460,6 +7485,7 @@ class AppSession:
                 memory=tuple((e.id, e.text) for e in self._memory),
                 sent=self._sent,
                 sent_rerank=self._sent_rerank,
+                sent_skills_history=self._sent_skills_history,
             )
 
     def apply_case(
@@ -7515,6 +7541,7 @@ class AppSession:
             self._rag_rerank = snapshot.rag_rerank
             self._custom_prompt = snapshot.custom_prompt
             self._sent, self._sent_rerank = snapshot.sent, snapshot.sent_rerank
+            self._sent_skills_history = snapshot.sent_skills_history
 
         self._case_reconfigure(apply, [], snapshot.active_scenario, snapshot.memory)
 

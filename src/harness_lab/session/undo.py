@@ -36,6 +36,7 @@ ATTRS = (
     "_skills_history",
     "_rag_rerank",
     "_sent_rerank",
+    "_sent_skills_history",
     "_skills_enabled",
     "_hooks_enabled",
     "_sent",

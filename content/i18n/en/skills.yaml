@@ -16,6 +16,6 @@ placement_note_text: >-
   By default, HarnessLab copies the loaded skill into the system message: everything after
   it changes at each loading, so the cache of the start of the context is rewritten. With
   this option, the skill stays in the history, after the exchanges: the start of the
-  context does not move, and the "Cache of the last call" gauge shows a larger read and a
-  smaller write on the turn after the loading. It needs the Short-term memory brick: without it, the
+  context does not move, and the "Cache of the last call" gauge should show more reading and
+  less writing on the turn after the loading. It needs the Short-term memory brick: without it, the
   history is not sent back and the skill would stay in the system message.

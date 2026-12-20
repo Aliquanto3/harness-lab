@@ -23,8 +23,9 @@ explanation_text:
     Ce placement est un choix de HarnessLab, pas une règle. Chez Claude, le cache suit
     l'ordre outils, message système, puis messages : modifier le message système
     réécrit son cache et celui des messages qui suivent, alors qu'ajouter à la fin de
-    l'historique laisse intact tout ce qui précède. D'autres harnais laissent donc le
-    skill chargé dans l'historique (message de l'utilisateur ou résultat d'outil). L'option
+    l'historique laisse intact tout ce qui précède. Placer le skill chargé dans
+    l'historique (message de l'utilisateur ou résultat d'outil), comme le font d'autres
+    harnais, garde donc ce début stable. L'option
     sous la liste des skills montre cet autre placement : comparez la jauge « Cache du
     dernier appel » après le chargement d'un skill, avec et sans l'option. Source :
     documentation d'Anthropic « Prompt caching » (consultée le 20 décembre 2026).

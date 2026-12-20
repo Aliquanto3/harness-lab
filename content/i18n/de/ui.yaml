@@ -625,6 +625,7 @@ main:
         option:
           mcp_lazy: "verzögertes Laden (MCP)"
           rag_rerank: "RAG-Reranking"
+          skills_history: "geladener Skill im Verlauf gelesen"
       tools:
         legend: "Vom Turn aufgerufene Werkzeuge"
         none: "Kein Werkzeug aufgerufen."

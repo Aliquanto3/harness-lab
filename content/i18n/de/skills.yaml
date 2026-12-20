@@ -16,6 +16,6 @@ placement_note_text: >-
   Standardmäßig kopiert HarnessLab den geladenen Skill in die Systemnachricht: Alles danach
   ändert sich bei jedem Laden, also wird der Cache des Kontextanfangs neu geschrieben. Mit
   dieser Option bleibt der Skill im Verlauf, hinter den Austauschen: Der Kontextanfang
-  bewegt sich nicht, und die Anzeige „Cache des letzten Aufrufs“ zeigt in der Runde nach dem
-  Laden mehr Lesen und weniger Schreiben. Sie braucht den Baustein Kurzzeitgedächtnis: Ohne es wird
+  bewegt sich nicht, und die Anzeige „Cache des letzten Aufrufs“ sollte in der Runde nach
+  dem Laden mehr Lesen und weniger Schreiben zeigen. Sie braucht den Baustein Kurzzeitgedächtnis: Ohne es wird
   der Verlauf nicht zurückgeschickt, und der Skill bliebe in der Systemnachricht.

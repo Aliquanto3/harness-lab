@@ -395,3 +395,49 @@ def test_placement_option_is_visible_reversible_and_needs_short_memory():
     assert card()["placement"] == "system"
     assert session.build_turn_state().skills_in_history is False
     session.close()
+
+
+def test_skill_in_history_unticked_leaves_the_context():
+    outputs = [load("caveman"), "Paris. Capitale.", "Lyon.", "Marseille."]
+    _, session = skills_session(outputs)
+    session.set_skills_placement(True)
+    _run(session, "Réponds en mode caveman : capitale de la France ?")
+    second = _run(session, "Et la deuxième ville ?")["context_rendered"][0]
+    assert len(_segments(second, "skill_body")) == 1
+
+    session.set_skill("caveman", False)
+    ctx = _run(session, "Et la troisième ?")["context_rendered"][0]
+
+    assert _segments(ctx, "skill_body") == []  # neither in the history nor in the system
+    assert not any(s["text"].startswith(CAVEMAN) for s in ctx["segments"])
+    session.close()
+
+
+def test_skill_in_history_survives_the_sliding_window():
+    outputs = [load("caveman"), "Paris. Capitale.", "Lyon.", "Marseille.", "Nice."]
+    _, session = skills_session(outputs)
+    session.set_skills_placement(True)
+    _run(session, "Réponds en mode caveman : capitale de la France ?")
+    _run(session, "Et la deuxième ville ?")
+    _run(session, "Et la troisième ?")
+    session.compact("sliding_window")  # keeps the 2 last exchanges: the loading goes
+    session.join()
+
+    ctx = _run(session, "Et la quatrième ?")["context_rendered"][0]
+
+    (body,) = _segments(ctx, "skill_body")  # back in the system message, never lost
+    assert CAVEMAN in body["text"] and body["component"] == "skills.caveman"
+    assert "caveman" not in [s["component"].removeprefix("skills.") for s in catalog_lines(ctx)]
+    session.close()
+
+
+def test_placement_change_is_pending_until_the_next_turn():
+    _, session = skills_session(["Voilà.", "Voilà."])
+    _run(session, "Bonjour")
+    assert card()["pending"] is False
+
+    session.set_skills_placement(True)
+    assert card()["pending"] is True  # « Prend effet au prochain tour »
+    _run(session, "Encore")
+    assert card()["pending"] is False
+    session.close()
