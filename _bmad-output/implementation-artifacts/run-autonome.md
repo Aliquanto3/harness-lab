@@ -787,3 +787,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 17:07 · H1 · second-avis · lancé (Haiku) · a7b58542
 - 2026-12-20 17:09 · E1 · dev · fini : 7 commits, 23 tests ; E2E programme+security_page 72/72, security_module 38/38 (guardrails_on sauté, extra absent), rag+rag_lab_attack 71/71 ; programme 11 modules, 480 min · bc0e33ae
 - 2026-12-20 17:09 · E1 · second-avis · lancé (Haiku) · bc0e33ae
+- 2026-12-20 17:11 · H1 · second-avis · 2 medium (case décochée non resynchronisée ; « Effacer la conversation » ne remet pas le parcours au début), 3 low · a7b58542
+- 2026-12-20 17:11 · H1 · décision · orchestrateur : effacer la conversation remet le parcours du scénario au début ; cocher une étape coche les précédentes (gardé) · -
+- 2026-12-20 17:11 · H1 · review · lancé (Opus) · a7b58542
