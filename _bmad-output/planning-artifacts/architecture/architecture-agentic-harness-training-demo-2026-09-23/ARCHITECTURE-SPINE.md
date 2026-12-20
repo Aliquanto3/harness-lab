@@ -4,10 +4,10 @@ type: architecture-spine
 purpose: build-substrate
 altitude: feature
 paradigm: 'Moteur de tour à journal d’événements (event-sourced) ; interface = projection en lecture seule ; ports et adaptateurs pour le modèle, les outils, le MCP et le réseau'
-scope: 'HarnessLab V1 complet (paliers 1 et 2) : harnais, moteur d’inférence, interface à 5 volets, briques, installation et lancement'
+scope: 'HarnessLab V1 complet (paliers 1 et 2) : harnais, moteur d’inférence, interface à 5 volets, briques, installation et lancement ; mode serveur multi-apprenants (lot I, AD-29 à AD-39, fusionnés le 2026-12-20)'
 status: final
 created: '2026-09-23'
-updated: '2026-10-05'
+updated: '2026-12-20'
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-24, FR-25, FR-26, FR-27, FR-28, FR-29, FR-30, FR-31, FR-32, FR-33, FR-34, FR-35, FR-36, FR-37, FR-38, FR-39, FR-40, FR-41, FR-42, FR-43, NFR-1, NFR-2, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7, NFR-8, NFR-9, NFR-10, NFR-11]
 sources:
   - ../../prds/prd-agentic-harness-training-demo-2026-09-22/prd.md
@@ -16,6 +16,10 @@ sources:
   - ../../ux-designs/ux-agentic-harness-training-demo-2026-09-22/DESIGN.md
   - ../../../specs/spec-agentic-harness-training-demo/SPEC.md
   - ../../sprint-change-proposal-2026-09-24.md
+  - ../../research/deploiement-cloud-2026-12/research.md
+  - ../../research/deploiement-cloud-2026-12/code-inventaire.md
+  - ../../research/deploiement-cloud-2026-12/decisions-a-trancher.md
+  - ../../../specs/spec-harness-lab-deploiement-cloud/SPEC.md
 companions: [architecture-view.html]
 ---
 
@@ -69,6 +73,42 @@ Règles de dépendance :
 - Seul `models` importe les bibliothèques d’inférence, et seul `net` crée des clients HTTP.
 - `trace` et `config` n’importent rien du projet ; tout module peut les importer.
 - Un module émet dans le journal sans recevoir d’émetteur en paramètre, par la `TraceScope` (AD-2).
+
+### Mode serveur (lot I, fusionné le 2026-12-20)
+
+Le moteur de tour à journal d’événements et ses ports restent tels quels. Le mode serveur ajoute **une frontière d’identité** devant l’API. Il range **une séance par apprenant** dans le même processus, et met derrière des ports ce qui doit survivre à un redémarrage (dépense, jetons, mémoire, documents). Le mode local est le cas particulier « un seul apprenant, `owner_id = "local"`, aucune authentification, stockage en fichiers ». Il garde exactement le comportement d’aujourd’hui. Règles : AD-29 à AD-39 ; ADs amendées : AD-3, AD-8, AD-15, AD-18, AD-20 (paragraphes « Mode serveur (lot I) »). Décisions d’Anaël du 2026-12-20 : `research/deploiement-cloud-2026-12/decisions-a-trancher.md` (1 à 13).
+
+**Vocabulaire.** « Mode serveur » sans autre précision désigne désormais `HARNESS_LAB_MODE=server` (AD-29). Le modèle génératif servi par Ollama ou llama-server s’appelle « modèle servi » (AD-8).
+
+```mermaid
+flowchart LR
+  subgraph Navigateur
+    UI[Pages statiques\nprojection du journal]
+  end
+  subgraph Instance["Conteneur unique (Scaleway, max_scale = 1)"]
+    MW[Garde : hôte, origine,\nidentité, débit]
+    REG[SessionRegistry\nowner_id → AppSession]
+    S1[AppSession apprenant A\njournal A · worker A]
+    S2[AppSession apprenant B\njournal B · worker B]
+    POL[ServerPolicy\ncapacités fermées]
+  end
+  subgraph Données
+    PG[(PostgreSQL serverless\njetons · dépense · mémoire)]
+    BLOB[(Table de documents\nPostgreSQL par défaut)]
+  end
+  subgraph Fournisseurs
+    LLM[API de modèles\nclés de l'opérateur]
+  end
+  UI -- cookie de séance --> MW --> REG --> S1 & S2
+  S1 & S2 --> POL
+  S1 & S2 -- run_call + SpendLedger --> LLM
+  S1 & S2 --> PG
+  S1 & S2 --> BLOB
+```
+
+Règles de dépendance ajoutées :
+- Seule `ServerPolicy` connaît le mode ; `config.run_mode()` le lit une fois (AD-29).
+- `auth` et `store` sont de nouveaux modules sous `session` et `web` ; `trace` ne les importe pas. Le périmètre courant (`trace/scope.py`) reste dans `trace`, qui n’importe toujours rien du projet (AD-31).
 
 ## Invariants & Rules
 
@@ -154,6 +194,7 @@ Règles de dépendance :
     - Une action n’est abandonnée, avec un événement, que si son mode `forced` est indisponible (AD-6). Rendue en injection, elle reste disponible.
     - La liste est vidée en fin de tour, quel que soit le statut.
   - **Réglages.** Un réglage modifié prend effet au tour suivant. Un rechargement refusé (budget, erreur) laisse actifs le modèle et la fenêtre précédents.
+  - **Mode serveur (lot I).** La règle « un seul écrivain » vaut **par séance**. Le `SessionRegistry` est le seul créateur de séances, et une séance ne touche jamais l’état d’une autre (AD-31).
 
 ### AD-4 — Le contexte : segments typés, rendu par le harnais, tokens attribués exactement en local, estimés puis réconciliés en mode chat
 
@@ -287,12 +328,13 @@ Règles de dépendance :
   - **Mémoire sans le modèle actif (story 24).** La session mesure la RSS juste avant de créer le moteur d'un fichier (après la libération du précédent) et la garde dans la réservation (`base`). Le refus retranche la part du modèle en processus (mesure de la sonde, sinon taille du fichier) sans descendre sous cette base, ni monter au-dessus de la RSS courante : `min(RSS, max(base, RSS − part))`. Les poids en mmap peuvent être bien moins résidents que ce que la sonde a mesuré : sans la base, le reste tombait à 0.
   - **Estimation du coût.** Elle vaut la mesure de la sonde (AD-7, `rss_bytes`) quand elle existe, sinon la taille du fichier ; plus le cache KV à la fenêtre (`kv_bytes_per_token` lu par la sonde dans les métadonnées GGUF, 0 si inconnu) ; plus une marge (`load_margin_mb = 256`). Au changement de modèle, le contrôle vaut `min(RSS, max(base, RSS − part du modèle actif)) + coût du nouveau > budget` (la part n'est retranchée que pour un modèle en processus), avant toute libération (AD-3).
   - **Cycle de vie.** Un composant se charge à l’activation de sa brique et se libère (`close()`) à sa désactivation. Story 30 : l'Atelier RAG emprunte l'embedder et le reranker que la brique tient (ni contrôle, ni `grant`, ni `close`), sinon les charge dans les créneaux `embedding` et `reranker`, par le même contrôle (`check_component`) et la même réservation, et les ferme à la fin du run ; un modèle fastembed a son créneau `rag_lab.embedding`. FAISS et LanceDB (extra `rag-alt`) sont comptés à leur premier import, dans les créneaux `rag_lab.faiss` et `rag_lab.lancedb`, au coût déclaré (`[rag_lab] faiss_cost_mb = 60`, `lancedb_cost_mb = 180`) : contrôle puis `grant`, jamais libérés (un module Python ne se décharge pas) ; un import refusé (DLL bloquée) rend l'option indisponible, avec la raison.
-  - **Mode serveur.** Le modèle en processus est libéré, et la mémoire du modèle servi est comptée : `/api/ps` pour Ollama, taille du fichier plus KV de tout son `n_ctx` pour llama-server. Un modèle qu'Ollama n'a pas encore chargé coûte la taille de son blob plus son KV (f16) à la fenêtre configurée, lu dans l'en-tête GGUF en Python pur, plus la marge au contrôle ; le fichier et la marge si le KV est illisible ; jamais la RSS de la sonde du blob, qui mesure llama-cpp-python dans un enfant de HarnessLab, pas le moteur d'Ollama (story 24). En quittant Ollama, l’adaptateur envoie `keep_alive: 0`.
+  - **Modèle servi (Ollama, llama-server ; sans rapport avec le mode serveur d’AD-29).** Le modèle en processus est libéré, et la mémoire du modèle servi est comptée : `/api/ps` pour Ollama, taille du fichier plus KV de tout son `n_ctx` pour llama-server. Un modèle qu'Ollama n'a pas encore chargé coûte la taille de son blob plus son KV (f16) à la fenêtre configurée, lu dans l'en-tête GGUF en Python pur, plus la marge au contrôle ; le fichier et la marge si le KV est illisible ; jamais la RSS de la sonde du blob, qui mesure llama-cpp-python dans un enfant de HarnessLab, pas le moteur d'Ollama (story 24). En quittant Ollama, l’adaptateur envoie `keep_alive: 0`.
   - Le diagnostic affiche la même mesure (sans la marge).
   - **Mémoire affichée (story 29).** Chaque chargement émet ses étapes (`model_load_step`, avec la RSS de HarnessLab) et, réussi, `model_load_ended.memory` : RSS avant et après, coût compté par le budget, et où vit le modèle, mis en forme par la session (RAM du processeur pour un fichier ; processus du serveur pour un modèle servi ; aucune mémoire sur le poste pour un modèle cloud). L'écran « LLM nu » les montre ; les poids en mmap peuvent monter en RAM au premier appel seulement, et le texte le dit.
   - *Décision provisoire, à valider (story 24) : budget dynamique plafonné (60 % de la RAM disponible au lancement, plafond 4 096 Mo) au lieu d'un budget fixe de 4 096 Mo ; base mesurée avant le moteur ; coût d'un modèle Ollama non résident au KV f16 de la fenêtre (un KV quantifié ou `OLLAMA_NUM_PARALLEL` > 1 restent à vérifier sur PC).*
   - **Modèle cloud.** Son coût mémoire est nul. Quand il devient le modèle actif (AD-3), le modèle local n’est pas chargé, ou il est libéré ; les composants locaux (embedding, reranker) restent comptés.
   - **Changement de fenêtre (story 26).** Recharger le modèle actif avec une autre fenêtre passe par le même contrôle avant toute libération : `LoadRegistry.check_window(label, fenêtre, actuelle, coût)`, soit `min(RSS, max(base, RSS − part du modèle actif)) + coût total à la nouvelle fenêtre (poids compris) > budget` ; le refus, chiffré (« Fenêtre de N tokens refusée : … »), donne le budget et son calcul en bref et laisse le modèle chargé à l'ancienne fenêtre (effective), sans écriture ; une fenêtre plus petite que l'effective n'est jamais refusée. Le coût d'un fichier est `file_cost` à la nouvelle fenêtre, plus, si sa sonde ne l'a pas lu, le KV de son en-tête pour les tokens au-delà de la fenêtre de sonde : la même règle pour le contrôle et la réservation (`grant`). Un modèle Ollama est recompté comme non résident à la nouvelle fenêtre (fichier + KV f16 + marge), même quand Ollama le tient déjà : il le recharge à son nouveau `num_ctx` ; un coût illisible (blob hors d'atteinte) refuse le changement, « coût inconnu ». llama-server n'est pas contrôlé : sa mémoire est fixée par son `-c`.
+  - **Mode serveur (lot I).** Aucun modèle génératif local ne se charge (AD-35), et le budget mémoire ne s’applique qu’aux composants non génératifs communs : embedding et reranker du corpus de démonstration, s’ils restent ouverts.
 
 ### AD-9 — Fenêtre de contexte, réserve de sortie, jauge et aperçu
 
@@ -469,6 +511,7 @@ Règles de dépendance :
     - Elle n’apparaît dans aucun événement, message d’erreur, ligne de `logging`, réponse de l’API locale ni dans `settings.json`. Les loggers `httpx` et `httpcore` restent au niveau `WARNING`, et une réponse d’intention ne renvoie jamais ce qu’elle a reçu.
     - Toute chaîne venue du fournisseur (erreur, raison du test) passe par un filtre qui masque la clé, ainsi que ses 4 premiers et ses 4 derniers caractères, avant d’entrer dans un événement.
     - Un test avec une clé sentinelle la cherche dans le journal, les logs capturés, `settings.json`, les réponses `/api/*` et les réponses d’intention.
+  - **Mode serveur (lot I).** La liste d’hôtes est un réglage de l’opérateur, commun à toutes les séances. Un fournisseur ajouté ajoute son hôte (par exemple `api.scaleway.ai`).
 
 ### AD-16 — Défaillances contenues
 
@@ -521,6 +564,11 @@ Règles de dépendance :
     - **Atelier MCP (story 6 du 2026-09-30).** `GET /mcp` sert `static/mcp.html` (avec `mcp.css` et `mcp.js`, même tête que les autres pages). `GET /api/mcp_lab` donne `{servers, content, content_error_text, call_presets, open_server, last_session, session_state, seq}` (`servers` : les trois de `mcp_servers(cfg)`, avec transport, adresse ou commande de lancement, `sends_text`) ; la page lit ensuite `/api/stream` à partir de `seq` et ne garde que le contexte `mcp_lab` et `session_state` ; l'atelier principal range ces événements au journal seulement. **JSON-RPC brut : capture réelle.** `mcp.Client` (SDK 2.2) accepte tout `Transport` (un gestionnaire de contexte asynchrone qui rend les flux lus et écrits) : `LabConnection` enveloppe ceux du transport stdio ou Streamable HTTP, et chaque `SessionMessage` qui y passe est sérialisé comme le transport le sérialise (`model_dump_json(by_alias=True, exclude_unset=True)`) ; `reconstructed` reste donc faux, la reconstruction depuis `mcp_types` n'est pas utilisée. **Poids** : chaque outil passe par le `_mcp_spec` de la brique et un `ToolRegistry` propre à l'atelier (`definition`), donc la définition que rend `_tool_definitions` ; le lazy loading compte `load_tool_doc` avec une ligne par outil (`mcp/lab.catalog_line`, partagé avec `_doc_catalog`) ; compte par le moteur chargé, sinon estimation (`_count_tokens`, `estimated`). Le texte réinjecté d'un appel : `result_text` puis `_bound_result`. **Lot 4 du 2026-10-04** : routes `POST /api/intentions/mcp_lab_read`, `mcp_lab_prompt` et `mcp_lab_ask`, qui rendent `{step_id}` comme les deux premières ; `GET /api/mcp_lab` gagne `ask{model_ready, model_reason_text, tools, tools_reason_text, model: ActiveModel | null}` et, par serveur, `source_label_text` et `source_action_text` (AD-27) ; la page relit cette route après chaque `model_load_ended`. Hors du contexte `mcp_lab`, elle ne garde que `session_state`, `model_load_ended` et `session_reset`. Le filtre de la jauge de `/api/state` écarte `mcp_lab`. La page `/mcp` consomme `static/diagram.js` et `static/panes.js` ; ses clés de navigateur sont dans AD-28.
     - La taille de texte (story 34, NFR-9) : le mode projection redéfinit la rampe `--typography-*-font-size` (× 9/7) sous `:root.projection`, dans `app.css`, `tokens.css` restant le miroir de DESIGN.md ; les petites tailles sont en `em`.
   - **État du navigateur.** Il se limite à l’interface : sélection (et ses clés de liaison, story 34), survol lié, volets masqués, mode focus, mode projection (mémorisé), thème (story 31, `harness_lab.theme` : `system`, `light` ou `dark`, mémorisé ; ni événement ni requête), direct ou figé ; sur l'écran « LLM nu », le brouillon du prompt et les réglages A et B (`harness_lab.llm.prompt`, `harness_lab.llm.sampling`, `harness_lab.llm.sampling_b`).
+  - **Mode serveur (lot I).**
+    - `TrustedHostMiddleware` et la garde d’origine lisent `HARNESS_LAB_PUBLIC_ORIGIN` ; le serveur écoute sur `0.0.0.0:$PORT`, derrière le TLS de la plateforme (AD-36) ;
+    - la garde d’identité (AD-30) précède toute route ;
+    - le cookie de séance est `SameSite=Lax`, et la garde d’origine des `POST` suffit contre les requêtes intersites ;
+    - le mode local ne change pas.
 
 ### AD-19 — Contenus en données, en français par défaut
 
@@ -588,6 +636,7 @@ Règles de dépendance :
     - `on` et `off` sont les champs que la brique raisonnement ajoute au corps (AD-6) ; `training` vaut `yes`, `no` ou `opt_out`.
     - **Fusion.** Les entrées de `harness-lab.toml` et de `settings.json` fusionnent par `id`, champ par champ, sur les dictionnaires bruts ; `CloudModel` valide le résultat. Une entrée de `settings.json` sans équivalent doit être complète, et `enabled = false` masque un préréglage. Une entrée fusionnée invalide est écartée avec un `diagnostic_check` d’avertissement, sans bloquer le lancement.
     - `active_model.disclosure` (AD-12) vaut `{hosting_text, training, trial, notes_text}` pour un modèle cloud, `null` sinon.
+  - **Mode serveur (lot I).** `data_dir()` reste la racine du mode local. En mode serveur, les écritures passent par `Store` et `BlobStore` (AD-34), seul `config` résout l’un ou l’autre, et les clés ne viennent que de l’environnement (AD-33) : `api_keys.json`, `hf_token.json` et `github_token.json` ne sont ni lus ni écrits.
 
 ### AD-21 — Installation, mise à jour, lancement et diagnostic
 
@@ -897,6 +946,169 @@ Règles de dépendance :
     - `refresh()` : redessine la trame courante sans toucher au mode direct.
   - **Consommateurs.** L’Atelier Harnais n’importe aujourd’hui ni `createStepper` ni `explain`. Seuls l’anneau et l’épaisseur du fil changent visiblement pour lui. L’Atelier MCP est le premier consommateur du stepper, et `test_ui_texts.py` liste `diagram.js` et `panes.js` pour `mcp.html`.
 
+### AD-29 — Deux modes, un seul code
+
+- **Binds:** `config`, `cli`, `web`, `session`, toute fonction qui diffère selon le mode.
+- **Prevents:** des tests `if server` dispersés ; une fonction ouverte sur le serveur par oubli ; deux versions du code.
+- **Rule:**
+  - **Le mode se lit une fois.** `HARNESS_LAB_MODE` vaut `local` (défaut) ou `server`, lu une seule fois par `config.run_mode()`.
+  - **Une table pour les écarts.** En mode serveur, toute différence de comportement passe par **un seul objet `ServerPolicy`**, construit au lancement. C'est une table `capacité → ouverte | fermée(raison) | rôle minimal`. Aucun autre module ne teste le mode.
+  - **Configuration du serveur.** Elle se fait **par variables d'environnement seulement** : `HARNESS_LAB_PUBLIC_ORIGIN`, `HARNESS_LAB_DATABASE_URL`, `HARNESS_LAB_S3_*` (seulement si l'adaptateur S3 sert), `HARNESS_LAB_SECRET`, `HARNESS_LAB_AUDIENCE = public | internal`, les clés `key_env` et les plafonds. `harness-lab.toml` garde les valeurs par défaut. `settings.json` n'est pas écrit en mode serveur.
+  - **Le mode local reste intact.** Mêmes routes, même boucle locale `127.0.0.1`, pas de connexion. Les tests existants passent sans changement.
+
+### AD-30 — Identité : un `Principal` opaque, jamais de mot de passe
+
+- **Binds:** `web` (garde et connexion), `session`, `store`, journaux.
+- **Prevents:** une donnée nominative stockée ; deux schémas d'identité ; un mot de passe géré par HarnessLab ; un apprenant qui atteint la séance d'un autre.
+- **Rule:**
+  - **Le `Principal`.** `Principal{owner_id, role, auth_kind, expires_at}`.
+    - `role` vaut `learner`, `trainer` ou `operator`.
+    - `auth_kind` vaut `local`, `token` ou `oidc`.
+    - `owner_id` est opaque : `"local"` en local ; `"t_<id du jeton>"` pour un jeton ; `"o_" + HMAC-SHA256(HARNESS_LAB_SECRET, iss|tid|sub)` tronqué pour OIDC.
+    - On ne garde ni e-mail, ni nom, ni `preferred_username`.
+  - **Jetons.**
+    - Forme : `hl_<id>_<secret>`. On ne stocke que `sha256(secret)`, avec l'`id`, le rôle, une étiquette libre de l'opérateur, `expires_at`, `revoked_at` et un plafond propre facultatif.
+    - Le jeton n'est montré qu'une fois, à sa création par l'opérateur.
+    - Il est saisi une fois sur `/login`, qui pose un **cookie de séance** `HttpOnly; Secure; SameSite=Lax` signé et opaque, puis l'oublie.
+  - **OIDC.**
+    - Code d'autorisation avec PKCE, portée `openid` seule, par une bibliothèque maintenue (Authlib, version épinglée à la story).
+    - L'émetteur et le client sont configurés par l'environnement. Les locataires (`tid`) et domaines (`hd`) admis sont listés, et la validation de `iss` est obligatoire.
+    - Aucune authentification de plateforme (Easy Auth, IAP) n'est requise.
+  - **Rôles.**
+    - Le rôle vient du jeton. En OIDC, il vient de `HARNESS_LAB_OPERATORS` et de `HARNESS_LAB_TRAINERS`, des listes d'`owner_id` ; sans rien : `learner`.
+    - Chaque intention et chaque route déclare son **rôle minimal** dans la `ServerPolicy`. Un refus renvoie 403 avec une raison écrite.
+  - **La garde.** C'est la seule porte d'entrée, un middleware qui résout le `Principal` avant toute route. En mode serveur, toute route sans `Principal` valide renvoie 401, sauf `/login`, les routes OIDC, `/healthz` et les fichiers statiques de connexion.
+
+### AD-31 — Une séance par apprenant, et un « périmètre » courant pour tout ce qui émet ou dépense
+
+- **Binds:** `web/app.py`, `session/app_session.py`, `trace/journal.py`, `models/cloud_base.py`, `net/factory.py`, et tout module qui appelle `get_journal()` (15 fichiers au 2026-12-20).
+- **Prevents:** un événement ou une dépense d'un apprenant chez un autre ; un flux SSE qui diffuse tout à tous ; un nouvel état global.
+- **Rule:**
+  - **Le registre.** Un `SessionRegistry` est le seul créateur d'`AppSession` : `get_or_create(principal) → AppSession`.
+    - Création paresseuse ; éviction après `session_idle_min` d'inactivité (120 par défaut).
+    - Au-delà de `max_sessions`, une nouvelle séance est refusée avec sa raison. La valeur est fixée d'après l'essai I0.
+    - En local : une seule entrée `"local"`.
+  - **Les routes.** Chaque route obtient sa séance par une dépendance FastAPI `current_session(request)`. La fermeture de `create_app` sur une séance unique disparaît (`web/app.py:479`, `:487` sur `main` 6b9aa9b8).
+  - **Le périmètre courant.** Un `ContextVar` `current_scope = Scope{owner_id, journal, ledger, language}` est posé par la séance :
+    - à l'entrée de chaque intention ;
+    - autour de chaque travail de son thread, soumis avec `contextvars.copy_context().run`.
+
+    `get_journal()` (`trace/journal.py:100`) et l'enregistrement de la dépense lisent ce périmètre. Hors de tout périmètre, ils retombent sur le périmètre du processus, et cela n'arrive qu'en mode local. Ainsi `net/factory.py`, `tools/executor.py` et les autres émetteurs gardent leur appel sans connaître l'apprenant.
+  - **Le journal.** Il appartient à la séance. `/api/stream` sert le journal de la séance de l'appelant seulement, avec la même reprise par `Last-Event-ID`.
+  - **Pas d'autre état global.** Un état de processus n'est admis que s'il est en lecture seule après le lancement, ou indexé par `owner_id` ou par langue. Les caches de contenu `@cache` deviennent indexés par langue, et la langue devient propre à la séance (`Scope.language`). Leur vidage global au changement de langue (`config.py:2063`) disparaît.
+  - **La règle de séance tient toujours.** La règle des lots A à H (« tout nouvel état d'apprenant vit dans `AppSession` ») devient un invariant vérifié : un test parcourt les variables de module mutables connues.
+
+### AD-32 — Dépense : un registre par apprenant, contrôlé avant l'envoi
+
+- **Binds:** `models/cloud_base.py` (`record_spend` :682, `session_spend` :726, `session_cap_error` :776, `run_call` :1222, relevés sur `main` 6b9aa9b8), `rag/decision.py` (`CappedApi`), `session` (FinOps), `store`.
+- **Prevents:** un compteur remis à zéro par un redémarrage ; un apprenant qui épuise le budget des autres ; une bascule de modèle silencieuse.
+- **Rule:**
+  - **Le port.** `SpendLedger` a deux adaptateurs :
+    - `MemoryLedger` en local, mêmes chiffres et mêmes libellés qu'aujourd'hui (« cette conversation », « depuis le lancement ») ;
+    - `PostgresLedger` en serveur.
+
+    Les variables de module `_spend` et `_spend_conv` (`cloud_base.py:555`, `:558`) deviennent l'état du `MemoryLedger` du périmètre.
+  - **Une ligne par appel tarifé.** `{owner_id, call_id, at, provider, model, tokens_in, tokens_out, usd, eur, source}`, où `source` vaut `turn`, `subagent`, `test`, `llm_lab`, `rag_lab` ou `decision`.
+  - **Quatre plafonds.** `run_call` contrôle avant l'envoi : apprenant par jour, apprenant par séance, application par jour, application par mois. Défauts en serveur : 1 €, 1 €, 30 € et 150 €. Jour et mois en heure de Paris. En local, seul `max_session_usd` s'applique, comme aujourd'hui.
+  - **Au plafond.** Refus avec une raison qui nomme le plafond atteint, plus la proposition d'un modèle moins cher du catalogue s'il en existe un sous le plafond restant. **Jamais** de bascule automatique.
+  - **Appels en cours.** Ils ne sont pas interrompus, comme aujourd'hui. Le dépassement possible est borné par le coût d'un appel.
+  - **Coût réel.** Le coût du catalogue reste la base. Un coût renvoyé par le fournisseur (`usage.cost` d'OpenRouter) est enregistré à côté, sans remplacer l'estimation affichée.
+  - **Filet du fournisseur.** Les plafonds se règlent aussi chez le fournisseur : espace de travail Anthropic, projet OpenAI, clé Mistral, organisation Groq, clé OpenRouter. C'est une procédure d'exploitation documentée, pas du code. Scaleway Generative APIs n'a pas de plafond dur : alerte de facturation seulement.
+
+### AD-33 — Clés : de l'opérateur, par l'environnement ; jamais dans le navigateur
+
+- **Binds:** `config.cloud_key` (:2179), `rag/decision.read_key` (:360), `session` (intentions de clés), catalogue cloud.
+- **Prevents:** une clé écrite sur un disque partagé ; une clé lue par un chemin de côté ; un fournisseur ouvert au public sans plafond.
+- **Rule:**
+  - **Une seule source en serveur.** Les clés ne viennent que de la variable nommée par `key_env`, via `config.cloud_key`. `api_keys.json`, `hf_token.json` et `github_token.json` ne sont ni lus ni écrits.
+  - **Les intentions fermées.** `set_api_key`, la saisie du jeton Hugging Face et la connexion GitHub sont fermées, avec leur raison.
+  - **Pas de chemin de côté.** `rag/decision.read_key` passe par `config.cloud_key`. La lecture du registre Windows (`HKCU\Environment`) reste un repli du mode local seulement.
+  - **Fournisseurs selon l'audience.** `HARNESS_LAB_AUDIENCE = public` n'ouvre que les fournisseurs de `[server] public_providers`, par défaut `openrouter`, `mistral` et `scaleway`. `internal` ouvre tout fournisseur dont la clé est présente. Les autres sont grisés avec leur raison.
+  - **BYOK (vague ultérieure, public).**
+    - La clé obtenue par le flux OAuth PKCE d'OpenRouter vit **dans l'`AppSession` seulement**, avec `KeySource.user_session` et sa limite propre.
+    - Elle n'est jamais persistée, jamais journalisée, et elle est oubliée à l'éviction.
+    - Sa dépense est comptée au registre (affichage), mais elle échappe aux plafonds de l'application : l'apprenant paie.
+  - **Ce que voit le front.** Il ne reçoit jamais qu'un `key_set: bool` et une source, comme aujourd'hui (AD-20).
+
+### AD-34 — Persistance : derrière des ports, le minimum, avec une durée
+
+- **Binds:** `config` (chemins), `memory`, `rag/user_docs` (contrat `owner` du lot Q), `agent_eval/store`, `hooks` (`audit.log`), `store` (nouveau).
+- **Prevents:** une donnée d'apprenant sur le disque éphémère d'un conteneur ; une donnée gardée sans durée ; deux formats d'un même objet.
+- **Rule:**
+  - **Deux ports.** `Store` (enregistrements) et `BlobStore` (fichiers).
+    - En local, ce sont les fichiers de `data_dir()`, avec un sous-dossier par `owner` là où le lot Q l'a posé.
+    - En serveur, `Store` est PostgreSQL : jetons, registre de dépense, mémoire de l'apprenant, cas d'évaluation, horodatage de dernière visite. `BlobStore` garde les documents de l'apprenant **dans une table PostgreSQL par défaut** : les bornes `[user_docs]` du lot Q gardent le volume faible, et une seule dépendance suit d'un hébergeur à l'autre. Un adaptateur S3, limité à `PutObject`, `GetObject`, `DeleteObject` et `ListObjectsV2`, ne s'ajoute que si le volume l'exige.
+  - **Ce qui ne persiste pas.** Conversation, journal et état des ateliers restent en mémoire de la séance. Ils sont perdus à l'éviction ou au redémarrage, et la page le dit.
+  - **Durées.**
+    - Purge des `owner_id` sans visite depuis `retention_days` (30), au lancement puis chaque jour, par une tâche du processus.
+    - L'intention `erase_me` efface tout ce qui appartient à l'appelant et rend un rapport.
+    - Un jeton révoqué ou expiré est effacé après la même durée.
+  - **Données communes.** Le corpus de démonstration, ses index et les vecteurs de `rag_lab/` restent des données communes en lecture seule, construites dans l'image ou au premier lancement par l'opérateur.
+
+### AD-35 — Capacités fermées par défaut en mode serveur
+
+- **Binds:** `ServerPolicy`, `session` (classes d'intentions, AD-3), `web/static/reasons.js` (D1).
+- **Prevents:** un processus fils lancé par un apprenant ; un fichier écrit hors de son espace ; une raison de grisé calculée par le front.
+- **Rule:**
+  - **Le tableau de la politique, en mode serveur :**
+
+| Capacité | Mode serveur |
+|---|---|
+| Modèles locaux (chargement, téléchargement, sonde, budget AD-8) | fermés : cloud seulement |
+| Atelier MCP et brique MCP en stdio (serveur local, `mcp/local_server.py`) | fermés ; serveurs MCP publics en lecture seule ouverts |
+| GitHub OAuth, bac à sable `mcp_sandbox/` | fermés |
+| Outils réseau | ouverts, sous la liste d'hôtes AD-15 de l'opérateur |
+| Diagnostic, changement de réglages globaux | `operator` |
+| K13 « Enregistrer comme exemple », mode formateur, vue de la salle | `trainer` |
+| Export OTLP | `operator`, sans contenu (`capture_content` forcé à faux) |
+
+  - **Raisons.** Une capacité fermée reste visible et grisée. Sa raison est écrite par le serveur, par la règle D1 existante.
+  - **Rouvrir une capacité.** Une story qui rouvre une capacité (par exemple le serveur MCP du glossaire avec un processus par apprenant) amende ce tableau et apporte son isolement.
+
+### AD-36 — Exécution : un processus, une instance, des séances bornées
+
+- **Binds:** `cli` (`uvicorn.run`, `cli.py:304`), déploiement, `SessionRegistry`, `web` (limitation de débit).
+- **Prevents:** deux répliques qui se partagent des apprenants en mémoire ; une saturation sans message ; une plateforme qui coupe un flux sans reprise.
+- **Rule:**
+  - **Un seul processus.** Un worker uvicorn ; une instance déployée (`max_scale = 1`), mise à zéro permise. Le mode serveur écoute sur `0.0.0.0:$PORT`, derrière le TLS de la plateforme.
+  - **Chaque séance garde son thread de travail unique** (AD-24, `app_session.py:919`). Les séances s'exécutent en parallèle entre elles, et en série en leur sein.
+  - **Limitation de débit.** Elle est faite par `owner_id`, en mémoire, avec une bibliothèque maintenue (`limits`, version épinglée) : intentions par minute, tours par minute. Le dépassement renvoie 429 avec une raison.
+  - **Reprise des flux.** `/api/stream` envoie un battement toutes les 15 s, comme aujourd'hui, et le client reprend par `Last-Event-ID`. Une coupure de la plateforme (240 s chez Azure) n'est donc pas une panne.
+  - **Santé.** `GET /healthz` est sans authentification et sans donnée.
+  - **Repli.** La même image tourne sur une VM, derrière un proxy TLS. Aucun code ne dépend de la plateforme.
+
+### AD-37 — Navigateur et serveur : ce qui tourne où
+
+- **Binds:** `web/static`, schéma d'architecture pédagogique, toute story de calcul côté navigateur.
+- **Prevents:** une clé ou un prompt système secret dans le navigateur ; un appel de modèle qui contourne le harnais ; un composant téléchargé d'un tiers sans contrôle.
+- **Rule:**
+  - **Le navigateur ne fait pas de requête de modèle.** Il ne construit aucune requête au modèle (AD-5) et n'appelle aucun fournisseur directement. Il ne garde aucune clé, aucun jeton d'accès (le cookie est `HttpOnly`) ni aucun secret.
+  - **Le calcul côté navigateur est facultatif.** Tokenizer, BM25, embeddings, lecture de documents ou petit LLM : le serveur reste l'autorité. Leur résultat est une donnée d'entrée validée par le serveur.
+    - Les fichiers sont servis depuis l'origine de HarnessLab et épinglés par empreinte (SHA-256 dans le manifeste).
+    - Les en-têtes COOP et COEP ne sont posés que si un composant en a besoin.
+  - **Le schéma d'architecture le montre.** Il étiquette chaque composant : *navigateur*, *serveur HarnessLab*, *fournisseur*.
+
+### AD-38 — Journaux et données personnelles
+
+- **Binds:** journalisation de `web` et de `session`, `hooks` (`audit.log`), `trace/otel.py`.
+- **Prevents:** un prompt ou une clé dans un journal d'exploitation ; un journal gardé sans durée ; un apprenant identifiable par ses journaux.
+- **Rule:**
+  - **Format.** En mode serveur, les journaux d'exploitation sont des lignes JSON sur la sortie standard, collectées par la plateforme et gardées **6 mois**. Ils ne contiennent que l'`owner_id`, la route, le statut, la durée et des codes d'événement : jamais de texte de prompt, de réponse, de document ni de clé.
+  - **Événements d'audit.** Connexion, échec de connexion, création et révocation de jeton, plafond atteint, effacement, capacité refusée.
+  - **`audit.log` (hook H2).** Il devient un journal par séance, en mémoire, exportable par l'apprenant. Aucun fichier commun.
+  - **Masquage.** Celui de `net/factory.py` reste la seule voie des traces sortantes.
+  - **Pièces livrées avec le lot.** Une fiche de registre des traitements et une mention d'information (journalisation, durées, effacement), en français, en anglais et en allemand.
+
+### AD-39 — Déploiement portable
+
+- **Binds:** `Dockerfile`, `deploy/`, documentation d'exploitation.
+- **Prevents:** un verrouillage chez un hébergeur ; une procédure de réplication non reproductible.
+- **Rule:**
+  - **L'image.** Une image OCI `linux/amd64` (inférieure à 1 Go conseillée), avec l'extra `server` (pilote PostgreSQL, Authlib, limits) et sans les extras des modèles locaux.
+  - **Les modules OpenTofu.** `deploy/scaleway/` est la cible principale : Serverless Containers, Serverless SQL Database, Secret Manager ou variables secrètes. `deploy/azure/` est la cible client : Container Apps et PostgreSQL Flexible. Aucun stockage objet n'est requis tant que `BlobStore` reste en PostgreSQL.
+  - **Les mêmes variables d'environnement partout.**
+  - **Le runbook.** Il dit comment déployer chez un client en moins d'une heure, comment créer et révoquer les jetons, régler les plafonds chez les fournisseurs, sauvegarder et restaurer.
+
 ## Consistency Conventions
 
 | Sujet | Convention |
@@ -910,6 +1122,8 @@ Règles de dépendance :
 | Messages | Un message français contient ce qui se passe, pourquoi et l’action possible (EXPERIENCE.md, Voice and Tone). Il est construit côté Python et porté par l’événement. |
 | Journalisation | `logging` standard vers la console pour le technique. Le journal d’audit H2 est une donnée de démonstration (AD-23). |
 | Qualité | `ruff` (lint et formatage), `pytest`. Les tests du harnais utilisent un moteur factice qui rejoue des sorties écrites à l’avance. Aucun test ne dépend du réseau : la garde d’AD-15 le garantit. Seuls les tests marqués `model` ont besoin d’un vrai GGUF ; ils sont exclus par défaut et sautés si le fichier manque. `openai_chat` se teste avec un `httpx.MockTransport` injecté par la fabrique `net` : flux SSE, `usage`, 429, 413, `tool_use_failed`, 302, arguments invalides. |
+| Mode d’exécution | `HARNESS_LAB_MODE` lu une fois par `config.run_mode()` ; toute différence de comportement passe par `ServerPolicy` (AD-29), jamais par un test du mode ailleurs. Configuration du serveur par variables d’environnement `HARNESS_LAB_*` seulement. |
+| Identité et journaux du serveur | L’apprenant n’est connu que par un `owner_id` opaque (AD-30). Journaux d’exploitation en JSON sur la sortie standard, sans prompt, réponse, document ni clé (AD-38). |
 | Dépendances | Licence compatible avec une redistribution à des clients (NFR-10), vérifiée avant ajout, et règle d’adoption réseau d’AD-15. |
 
 ## Stack
@@ -937,6 +1151,10 @@ Règles de dépendance :
 | Modèle d'embedding (provisoire, story 12 : mesure sur PC cible à faire) | granite-embedding-107m-multilingual, GGUF Q8_0, 121 Mo, 384 dim. (Apache-2.0) |
 | Modèle de reranking (provisoire, story 12 : mesure sur PC cible à faire) | bge-reranker-v2-m3, GGUF Q4_K_M, 438 Mo, pooling `RANK` (Apache-2.0) |
 | Repli embedding et reranking (non adopté tant que les GGUF passent le banc) ; story 30 : option d'embedding de l'Atelier RAG, jamais livrée (ni dépendance ni extra : onnxruntime et son client de téléchargement non vérifiés hors ligne ni sous Windows), ajoutée à la main par `uv add --optional fastembed`, proposée seulement installée, déclarée (`[rag_lab.fastembed]`) et présente dans son dossier, import compté à vie (`[rag_lab] fastembed_cost_mb`) | fastembed 0.8.1 (Apache-2.0, onnxruntime, sans torch) |
+| psycopg 3 (extra `server`, lot I : stockage AD-34) | épinglé par I0, puis I6 |
+| limits (extra `server`, lot I : débit AD-36) | épinglé à la story I5 |
+| Authlib (extra `server`, lot I : OIDC AD-30) | épinglé à la story I11 |
+| OpenTofu, fournisseurs `scaleway` et `azurerm` (`deploy/`, AD-39) | épinglés aux stories I9 et I12 |
 | ruff | 0.16.8 |
 | pytest | 9.1.1 |
 | Modèle candidat par défaut | Qwen3.5-2B ou 0.8B, GGUF Q4_K_M (Apache-2.0) |
@@ -1022,6 +1240,8 @@ harness-lab/                      # racine du dépôt
   scripts/build_rag_index.py
   src/harness_lab/
     cli.py  config.py
+    server_policy.py            # lot I : ServerPolicy, seule à connaître le mode (AD-29)
+    auth/  store/               # lot I : Principal, jetons, OIDC (AD-30) ; ports Store et BlobStore (AD-34)
     trace/                      # enveloppe, catalogue, journal, TraceScope
     session/                    # moteur, verrou, intentions, effets, instantanés
     context/                    # SegmentKind, emplacements, render.py, fenêtre
@@ -1029,6 +1249,8 @@ harness-lab/                      # racine du dépôt
     bricks/  tools/  hooks/  mcp/  rag/  compression/  net/  content_loader/
     web/                        # app FastAPI ; static/ (html, tokens.css, js, vendor/, vendor/fonts/)
   tests/
+  Dockerfile  deploy/{scaleway,azure}/  docs/serveur/   # lot I : image, modules OpenTofu, runbook (AD-39)
+  tools/bench_server/           # lot I : essai de charge I0
 ```
 
 ## Capability → Architecture Map
@@ -1060,6 +1282,14 @@ harness-lab/                      # racine du dépôt
 | NFR-8 | `session` | AD-10, AD-16, AD-24 |
 | NFR-9 | `web/static` | AD-18 |
 | NFR-10 | dépôt | AD-18, conventions |
+| Lot I CAP-1, CAP-7 : URL, image, déploiement Scaleway et Azure | `cli`, `Dockerfile`, `deploy/` | AD-36, AD-39 |
+| Lot I CAP-2 : accès sans mot de passe, jetons puis OIDC | `auth`, `web`, `store` | AD-18, AD-30 |
+| Lot I CAP-3 : une séance par apprenant | `session/registry.py`, `trace/scope.py`, `web/deps.py` | AD-3, AD-31, AD-36 |
+| Lot I CAP-4 : plafonds de dépense | `models/spend.py`, `models/cloud_base.py`, `rag/decision.py`, `store` | AD-32 |
+| Lot I CAP-5, CAP-8 : capacités fermées, rôles, un seul code | `server_policy.py`, `session`, `web/static/reasons.js` | AD-29, AD-35 |
+| Lot I CAP-6 : données minimales, effacement, journaux | `store`, `hooks`, `trace/otel.py`, `docs/serveur/` | AD-34, AD-38 |
+| Lot I CAP-9 : Scaleway Generative APIs au catalogue | `harness-lab.toml`, `config`, `models` | AD-15, AD-20, AD-26, AD-33 |
+| Lot I CAP-10, CAP-11 : BYOK OpenRouter, vue de la salle | `auth`, `session`, `web` | AD-30, AD-32, AD-33 |
 
 ## Deferred
 
@@ -1113,3 +1343,13 @@ harness-lab/                      # racine du dépôt
 - **`openai_chat` vers la boucle locale** (possible, non visé) : l’entrée est traitée en cloud (zone Réseau, mémoire nulle). À revoir si un formateur l’utilise.
 - **Atelier MCP, au-delà du lot 4** (AD-27) : curseurs de pagination des listes, notifications `list_changed` et abonnements aux ressources, modèles de ressources (`resources/templates/list`), requêtes du serveur vers le client (échantillonnage, élicitation), boucle de plusieurs outils MCP (elle reste dans l’Atelier Harnais), affichage du prompt rendu en local. À revoir si un serveur de la brique en dépend ou si la formation le demande.
 - **Espacement des appels d’après `x-ratelimit-*`** : écarté en V1 (AD-9). À revoir si le 429 en plein tour gêne les séances plus qu’il n’enseigne.
+- **Mode serveur, hors du lot I** (AD-29 à AD-39) :
+  - Plusieurs instances (état sorti en Redis ou Postgres) : si I0 montre qu'une instance ne tient pas la charge visée, ou au-delà de quelques centaines d'apprenants simultanés.
+  - Modèle local partagé sur le serveur (llama-server, file d'attente) : si une formation l'exige ; voie chat N1 à N4.
+  - Petit LLM et embeddings dans le navigateur : essais après le premier déploiement (décision 11).
+  - Salle partagée (I-32), un formateur voit les séances de sa salle : story I13 du lot I (seconde vague), après les jetons et les rôles ; le schéma de données prévoit un `room_id` facultatif sur le jeton.
+  - SAML : seulement si un client l'exige.
+- **Questions ouvertes du mode serveur** :
+  - Combien de séances et de flux SSE une instance de 2 vCPU et 4 Go tient-elle ? Comment se comporte Scaleway au-delà de la cible de 80 requêtes simultanées ? → essai I0, avant le registre de séances.
+  - La base Serverless SQL Database accepte-t-elle le pilote et les types utilisés ? Combien dure son réveil ? → essai I0.
+  - Quelle durée de conservation des journaux offre Scaleway Cockpit ? → à lire à la story de déploiement.
