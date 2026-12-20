@@ -384,7 +384,7 @@ scenarios:
     todo_text: "Look at the gauge, then send the prompt."
     brief:
       see_text: >-
-        The local [[g:mcp|MCP server]] and data.gouv.fr are connected, and the full documentation of each
+        The local [[g:mcp_server|MCP server]] and data.gouv.fr are connected, and the full documentation of each
         tool enters the [[g:context_window|context]]. Look at the gauge before sending the prompt: it is already almost
         full.
       do_text: >-

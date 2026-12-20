@@ -404,7 +404,7 @@ scenarios:
     todo_text: "Sehen Sie sich die Anzeige an und senden Sie dann den Prompt."
     brief:
       see_text: >-
-        Der lokale [[g:mcp|MCP-Server]] und data.gouv.fr sind verbunden, und die vollständige Dokumentation
+        Der lokale [[g:mcp_server|MCP-Server]] und data.gouv.fr sind verbunden, und die vollständige Dokumentation
         jedes Tools kommt in den [[g:context_window|Kontext]]. Sehen Sie sich vor dem Senden die Anzeige an: Sie ist
         schon fast voll.
       do_text: >-

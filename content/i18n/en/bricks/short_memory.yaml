@@ -5,9 +5,9 @@ category_text: context engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Without [[g:memory|memory]], the model only sees your last message: it has forgotten everything
+    Without memory, the model only sees your last message: it has forgotten everything
     about the previous turn.
   - >-
     The harness keeps the finished exchanges and sends them back to the model at every
-    call, in the “History” segment. The context therefore grows at every turn: that is
+    call, in the “[[g:history|History]]” segment. The context therefore grows at every turn: that is
     the price of memory.

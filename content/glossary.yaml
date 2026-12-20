@@ -204,13 +204,13 @@ terms:
     definition: "Le nombre de résultats que l'on garde : on prend les k meilleurs et on écarte le reste. C'est comme ne lire que les trois premières pages d'une recherche sur Internet. (Dans le réglage du tirage du modèle, top-k garde les k mots suivants les plus probables.)"
   bm25:
     term: "BM25"
-    definition: "Une recherche par mots : elle classe les textes selon les mots qu'ils partagent avec la question, en donnant plus de poids aux mots rares. C'est l'index d'un livre : vous cherchez un mot, il vous renvoie aux pages qui le contiennent."
+    definition: "Une recherche par mots : elle donne une note à chaque texte selon les mots qu'il partage avec la question, les mots rares comptant plus, puis classe les textes de la meilleure note à la moins bonne. C'est l'index d'un livre qui, en plus, mettrait en tête la page où le mot compte le plus."
   recall_at_k:
     term: "Rappel@k"
     definition: "La part des bons passages retrouvés parmi les k premiers résultats. Si 2 bons passages sur 3 sont dans les 5 premiers résultats, le rappel@5 vaut 0,67. C'est compter combien de clés perdues vous retrouvez en fouillant cinq tiroirs."
   mrr:
     term: "MRR"
-    definition: "Une note qui dit à quelle place arrive le premier bon résultat : 1 s'il est en tête, 0,5 en deuxième, 0,33 en troisième. C'est une course : plus le bon coureur arrive tôt, meilleure est la note."
+    definition: "Une note sur la place du premier bon résultat, moyennée sur toutes les questions : pour chaque question, 1 s'il est en tête, 0,5 en deuxième, 0,33 en troisième, puis la moyenne. C'est le classement moyen d'un coureur sur une saison : plus il arrive tôt à chaque course, meilleure est la note."
   json_rpc:
     term: "JSON-RPC"
     definition: "Le format des messages que s'échangent un client et un serveur MCP : une demande (« appelle cet outil, avec ces arguments ») et sa réponse. C'est le formulaire que le client remplit, et que le serveur renvoie rempli."

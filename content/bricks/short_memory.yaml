@@ -4,9 +4,9 @@ category_text: context engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Sans [[g:memory|mémoire]], le modèle ne voit que votre dernier message : il a tout oublié du
+    Sans mémoire, le modèle ne voit que votre dernier message : il a tout oublié du
     tour précédent.
   - >-
     Le harnais garde les échanges terminés et les renvoie au modèle à chaque appel,
-    dans le segment « Historique ». Le contexte grossit donc à chaque tour : c'est
+    dans le segment « [[g:history|Historique]] ». Le contexte grossit donc à chaque tour : c'est
     le prix de la mémoire.

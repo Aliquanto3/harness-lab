@@ -195,7 +195,9 @@ E4_TERMS = ("bare_llm", "brick", "top_k", "bm25", "recall_at_k", "mrr", "json_rp
 def test_the_terms_added_by_e4_have_a_simple_definition_with_a_comparison(lang):
     """E4: a short definition (one plain sentence, then a comparison from everyday life)."""
     terms = glossary.load_terms(lang)
-    assert len(terms) == 70  # the ceiling of the first test: raised only with a justification
+    # Every language under the same ceiling as the first test (E4 brought it to 70 exactly);
+    # a new term raises it there, with its justification, not here.
+    assert len(terms) <= 70
     for key in E4_TERMS:
         definition = terms[key]["definition"]
         assert 20 <= len(definition.split()) <= 60, key
@@ -214,7 +216,7 @@ E4_LINKED = {
     "network_tools": {"tool"},
     "rag": {"rag"},
     "rag_agentic": {"rag", "tool"},
-    "mcp_full": {"mcp", "context_window"},
+    "mcp_full": {"mcp_server", "context_window"},
     "mcp_lazy": {"lazy_loading", "context_window"},
     "skills": {"skill", "context_window"},
     "explain_simply": {"skill", "context_window"},

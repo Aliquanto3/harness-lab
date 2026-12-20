@@ -445,7 +445,7 @@ scenarios:
     todo_text: "Regardez la jauge, puis envoyez le prompt."
     brief:
       see_text: >-
-        Le [[g:mcp|serveur MCP]] local et data.gouv.fr sont connectés, et la documentation complète de
+        Le [[g:mcp_server|serveur MCP]] local et data.gouv.fr sont connectés, et la documentation complète de
         chaque outil entre dans le [[g:context_window|contexte]]. Regardez la jauge avant d'envoyer le prompt : elle
         est déjà presque pleine.
       do_text: >-

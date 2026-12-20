@@ -198,13 +198,13 @@ terms:
     definition: "Die Zahl der Ergebnisse, die man behält: Man nimmt die k besten und lässt den Rest weg. Das ist, als läse man bei einer Internetsuche nur die ersten drei Seiten. (In den Sampling-Einstellungen des Modells behält Top-k die k wahrscheinlichsten nächsten Wörter.)"
   bm25:
     term: "BM25"
-    definition: "Eine Suche nach Wörtern: Sie reiht Texte nach den Wörtern, die sie mit der Frage teilen, und gewichtet seltene Wörter stärker. Es ist das Stichwortverzeichnis eines Buchs: Sie schlagen ein Wort nach und es verweist auf die Seiten, die es enthalten."
+    definition: "Eine Suche nach Wörtern: Sie gibt jedem Text eine Punktzahl nach den Wörtern, die er mit der Frage teilt, wobei seltene Wörter mehr zählen, und reiht die Texte dann von der besten zur schlechtesten Punktzahl. Es ist das Stichwortverzeichnis eines Buchs, das zudem die Seite zuerst nennt, auf der das Wort am meisten zählt."
   recall_at_k:
     term: "Recall@k"
     definition: "Der Anteil der richtigen Passagen, die unter den ersten k Ergebnissen gefunden werden. Liegen 2 von 3 richtigen Passagen unter den ersten 5 Ergebnissen, beträgt Recall@5 0,67. Das ist, als zählten Sie, wie viele verlorene Schlüssel Sie in fünf Schubladen wiederfinden."
   mrr:
     term: "MRR"
-    definition: "Eine Note dafür, an welcher Stelle das erste richtige Ergebnis kommt: 1 an erster, 0,5 an zweiter, 0,33 an dritter Stelle. Es ist ein Rennen: Je früher der richtige Läufer ankommt, desto besser die Note."
+    definition: "Eine Note für die Stelle des ersten richtigen Ergebnisses, gemittelt über alle Fragen: für jede Frage 1 an erster, 0,5 an zweiter, 0,33 an dritter Stelle, dann der Durchschnitt. Es ist die durchschnittliche Platzierung eines Läufers über eine Saison: Je früher er in jedem Rennen ankommt, desto besser die Note."
   json_rpc:
     term: "JSON-RPC"
     definition: "Das Format der Nachrichten, die ein MCP-Client und ein MCP-Server austauschen: eine Anfrage („Rufe dieses Werkzeug mit diesen Argumenten auf“) und ihre Antwort. Es ist das Formular, das der Client ausfüllt und der Server ausgefüllt zurückschickt."

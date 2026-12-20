@@ -9860,10 +9860,18 @@ def _flat(text: str) -> str:
     return " ".join(text.split())
 
 
-def _paragraphs(brick: dict[str, Any]) -> list[str]:
+def _shown(text: str, lang: str) -> str:
+    """`text` as the page shows it: its glossary citations (`[[g:key|text]]`, E4) as their text,
+    by the same rendering as the question box (`guide_search.render_citations`)."""
+    from harness_lab import glossary, guide_search
+
+    return _flat(guide_search.render_citations(text, glossary.load_terms(lang)))
+
+
+def _paragraphs(brick: dict[str, Any], lang: str) -> list[str]:
     """A brick's explanation, each paragraph and each bullet, as the page shows them."""
     return [
-        _flat(item)
+        _shown(item, lang)
         for block in brick["explanation_text"]
         for item in (block if isinstance(block, list) else [block])
     ]
@@ -9912,9 +9920,10 @@ def _content_language(r: Run, lang: str) -> None:
     r.check(
         scenario["title_text"] in title
         and all(
-            _flat(scenario["brief"][k]) in guide for k in ("see_text", "do_text", "remember_text")
+            _shown(scenario["brief"][k], lang) in guide
+            for k in ("see_text", "do_text", "remember_text")
         )
-        and _flat(scenario["trainer_notes_text"]) in guide
+        and _shown(scenario["trainer_notes_text"], lang) in guide
         and [_flat(p) for p in prompts] == [_flat(p) for p in scenario["prompts"]],
         f"{lang} : titre, consigne et prompts suggérés de native_tools dans la langue",
         f"« {title} » · « {guide[:80]} » · {prompts}",
@@ -9924,7 +9933,7 @@ def _content_language(r: Run, lang: str) -> None:
     explain = page.locator("#explain-tools")
     explain.locator("summary").click()
     shown = _flat(explain.inner_text())
-    missing = [p[:60] for p in _paragraphs(brick) if p not in shown]
+    missing = [p[:60] for p in _paragraphs(brick, lang) if p not in shown]
     r.check(
         not missing,
         f"{lang} : l'aide de la brique {brick['label_text']} est celle de la langue",
@@ -9955,9 +9964,10 @@ def _content_language(r: Run, lang: str) -> None:
         french["trainer_notes_text"],
         *french["prompts"],
     ]
-    french_values += _paragraphs(french_brick) + [french_brick["label_text"]]
+    french_values = [_shown(v, "fr") for v in french_values]
+    french_values += _paragraphs(french_brick, "fr") + [french_brick["label_text"]]
     translated = {
-        _flat(v)
+        _shown(v, lang)
         for v in [
             *scenario.values(),
             *scenario["brief"].values(),
@@ -9965,7 +9975,7 @@ def _content_language(r: Run, lang: str) -> None:
         ]
         if isinstance(v, str)
     }
-    translated |= set(_paragraphs(brick)) | {brick["label_text"]}
+    translated |= set(_paragraphs(brick, lang)) | {brick["label_text"]}
     left = [
         _flat(v)[:60]
         for v in french_values
@@ -19510,6 +19520,29 @@ def s_glossary(r: Run) -> None:
         current.inner_text(),
     )
     page.keyboard.press("Escape")
+
+    # E4: the glossary unreadable, a citation still shows its text, never `[[g:…]]`.
+    page.route("**/api/glossary", lambda route: route.abort())
+    try:
+        page.goto(f"{r.stack.app_url}/security")
+        page.wait_for_function("() => !!document.querySelector('#glossary-toggle')")
+        page.evaluate(
+            """() => {
+              const p = document.createElement("p");
+              p.id = "e2e-cite-down";
+              p.textContent = "Voir le [[g:call_ceiling|plafond]] et [[g:nope|rien]].";
+              document.body.appendChild(p);
+            }"""
+        )
+        down = page.locator("#e2e-cite-down")
+        expect(down).to_have_text("Voir le plafond et rien.", timeout=10_000)
+        r.check(
+            down.locator(".glossary-cite").count() == 0 and "[[" not in page.inner_text("body"),
+            "Glossaire illisible : les citations restent du texte, sans crochets",
+            down.inner_text(),
+        )
+    finally:
+        page.unroute("**/api/glossary")
 
 
 def s_security_page(r: Run) -> None:
