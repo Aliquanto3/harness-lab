@@ -995,7 +995,7 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
 def s_short_memory(r: Run) -> None:
     r.launch("short_memory")
     prompts = [
-        "Je m'appelle Pascal et je suis consultant en cybersécurité.",
+        "Je m'appelle Pascal et je suis bibliothécaire.",
         "Comment je m'appelle, et quel est mon métier ?",
     ]
     r.send(prompts[0])
@@ -5685,6 +5685,34 @@ def s_skills(r: Run) -> None:
     )
 
 
+def s_explain_simply(r: Run) -> None:
+    """E5 (H-11, I-09): the skill explain_like_ten is loaded, shown in LLM context and counted."""
+    r.launch("explain_simply")
+    seq = r.ev.mark()
+    ended = r.send(_prompts("explain_simply")[0])
+    loaded = [e["payload"].get("arguments") for e in r.ev.since(seq, "tool_started")]
+    r.check(
+        {"skill": "explain_like_ten"} in loaded and ended["payload"]["status"] == "completed",
+        "le prompt fait charger le skill explain_like_ten",
+        str(loaded)[:200],
+    )
+    sent = json.dumps(r.fake_calls()[-1]["messages"], ensure_ascii=False)
+    r.check("comme à un enfant de 10 ans" in sent, "le corps du skill rejoint le contexte")
+    time.sleep(0.5)
+    ctx = r.page.locator("#ctx").text_content() or ""
+    r.check(
+        "comme à un enfant de 10 ans" in ctx,
+        "Contexte LLM : le corps du skill apparaît dans le contexte lu par le modèle",
+        ctx[:200],
+    )
+    rows = {b["brick"]: b for b in _last_gauge(r).get("by_brick", [])}
+    r.check(
+        rows.get("skills", {}).get("tokens", 0) > 0,
+        "la jauge compte les tokens de la brique skills",
+        str(rows.get("skills")),
+    )
+
+
 def s_caveman(r: Run) -> None:
     r.launch("caveman")
     first, second = _prompts("caveman")
@@ -6784,7 +6812,10 @@ def s_global_memory(r: Run) -> None:
     seq = r.ev.mark()
     r.page.click("#clear-conversation")
     r.ev.wait("conversation_cleared", seq, timeout=10)
-    r.send("Rappelle-moi mon prénom, puis donne-moi des conseils pour préparer une formation.")
+    r.send(
+        "Rappelle-moi mon prénom, puis donne-moi des conseils pour animer la prochaine "
+        "réunion de mon club de lecture."
+    )
     r.check(
         "Pascal" in r.last_answer(),
         "après « Vider la conversation », le prénom revient de la mémoire globale",
@@ -24150,6 +24181,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("mcp_full", s_mcp_full),
     ("mcp_lazy", s_mcp_lazy),
     ("skills", s_skills),
+    ("explain_simply", s_explain_simply),  # E5
     ("caveman", s_caveman),
     ("hooks", s_hooks),
     ("security_module", s_security_module),  # E1

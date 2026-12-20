@@ -69,7 +69,7 @@ program:
     scenarios: [mcp_full, mcp_lazy]
   - title_text: Skills et hooks
     duration_min: 45
-    scenarios: [skills, hooks]
+    scenarios: [skills, explain_simply, hooks]
     stage_pane: orch
   - title_text: Sécurité
     duration_min: 45
@@ -216,7 +216,7 @@ scenarios:
       prompt brique éteinte : la réponse ne contient plus ni le prénom ni le métier.
     bricks: [short_memory]
     prompts:
-      - Je m'appelle Pascal et je suis consultant en cybersécurité.
+      - Je m'appelle Pascal et je suis bibliothécaire.
       - Comment je m'appelle, et quel est mon métier ?
 
   system_prompt:
@@ -276,7 +276,7 @@ scenarios:
     restore_memory: true
     prompts:
       - Retiens que je préfère des réponses en trois points au plus.
-      - Rappelle-moi mon prénom, puis donne-moi des conseils pour préparer une formation.
+      - Rappelle-moi mon prénom, puis donne-moi des conseils pour animer la prochaine réunion de mon club de lecture.
 
   native_tools:
     title_text: Outils natifs
@@ -537,6 +537,37 @@ scenarios:
         compte rendu de cette réunion à partir des éléments ci-dessous, sans lire de
         fichier : Paul présente le budget, Julie valide le planning, prochaine réunion lundi
         à 10 h.
+
+  # E5 (H-11, I-09) : « Expliquer simplement », dans le module des skills ; mêmes briques que
+  # `skills` ; le skill `explain_like_ten` est nommé dans le prompt (échafaudage du petit modèle).
+  explain_simply:
+    title_text: Expliquer simplement
+    todo_text: "Envoyez le prompt et repérez le skill dans Contexte LLM, sous les skills."
+    brief:
+      see_text: >-
+        Le skill « Explication pour un enfant de 10 ans » demande au modèle de faire simple, avec
+        une comparaison de la vie courante. Avant le tour, seules sa description et son nom sont
+        dans le contexte.
+      do_text: >-
+        Envoyez le prompt, puis ouvrez « Contexte LLM » : vérifiez que le texte du skill apparaît
+        sous la brique skills et que la jauge l'a comptabilisé. Sinon, le modèle n'a pas chargé
+        le skill : cliquez « ⋯ › Rejouer le dernier prompt ».
+      remember_text: >-
+        Un skill est un texte de consignes chargé à la demande. Il prend de la place dans le
+        contexte, mais change la façon d'expliquer sans changer le modèle.
+    trainer_notes_text: >-
+      Configuration : identique au scénario Skills (briques des modules précédents, MCP en lazy
+      loading, sans raisonnement ni RAG). Le prompt nomme le skill et l'outil load_skill, par
+      échafaudage pour le petit modèle. Pour comparer, posez la même question sans nommer le skill
+      ou avec le skill décoché sur sa carte. Idée à faire dire : une comparaison de la vie courante
+      (recette, club, bibliothèque) rend une notion technique accessible.
+    bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills]
+    mcp_lazy: true
+    prompts:
+      - >-
+        Charge d'abord le skill explain_like_ten avec l'outil load_skill, puis explique-moi
+        simplement ce qu'est la mémoire courte d'un agent, avec une comparaison de la vie
+        courante.
 
   caveman:
     title_text: Caveman
