@@ -79,7 +79,7 @@ development_status:
   # Lot J (spec-harness-lab-autres-modeles)
   j1-registre-autres-modeles-route-lecture: in-progress
   j2-garde-fous-declares-telecharges-comme: backlog
-  j3-onglets-llm-autres-modeles-page: backlog
+  j3-onglets-llm-autres-modeles-page: in-progress
   j4-contenu-onglet-autres-modeles-telechargement: backlog
   j5-modele-actif-categorie-reranking-decision: backlog
   j6-embedding-actif-reconstruction-index: backlog
