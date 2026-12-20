@@ -147,3 +147,4 @@ Au plus 5 stories en développement à la fois sur le PC, en comptant celles du 
 - 2026-12-20 10:17 · I15 · review · passe 1 : 2 medium corrigés (fixture des clés de fournisseur, commentaire tools) ; commentaire réécrit par l'orchestrateur sans source supposée ; rebasée sur d97d6341 ; PR #242 ouverte · 1e4eb07d
 - 2026-12-20 10:17 · I0 · review · passe 2 lancée (Opus) · 22d5b759
 - 2026-12-20 10:17 · I15 · review · passe 2 lancée (Opus) · 1e4eb07d
+- 2026-12-20 10:37 · I0 · review · passe 2 : 1 medium corrigé (décodage UTF-8 de la sortie des sous-processus sous Windows), 1 low écarté ; correctif de 2 lignes relu par l'orchestrateur, pas de passe 3 · 387f76c4
