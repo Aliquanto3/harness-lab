@@ -73,3 +73,13 @@ Rebasée sur `origin/main` b11af3a4 (2.5.0), sans conflit.
 - Nit, low (relecture) : `displayMenuOpen =()` reformaté.
 - Pre-existing : l'E2E `rag_lab_views` échoue à l'identique sur `origin/main` b11af3a4 (TimeoutError `Locator.click`, après `rag rag_rerank`). `llm_screen` échoue sur la légende des couleurs, comme avant D3. Rien ne vient de D3.
 - Complexité : 0 constat. `toolbar.js` relit ses boutons à chaque touche et à chaque mutation de la barre, regroupées par micro-tâche. La barre compte une dizaine de nœuds, et aucune structure ne grossit.
+
+### Passe 2 (2026-12-20, SHA revu 675ba8d9, CI non relue : aucun code modifié)
+
+Relecture du seul diff de la passe 1. Aucun constat Important.
+
+- Échap de la séquence RAG : la garde `dialog[open]` ne vise que les `<dialog>` modaux (aide-mémoire, avertissement cloud, audit) ; hors dialogue, le chemin est inchangé. Pas de régression.
+- Popover des candidats : `announceFloating("candidates")` n'est émis qu'au clic ou à Entrée qui épingle ; le survol et les redessins de jetons ne l'émettent pas. Le désépinglage ne se déclenche que si `store.pinned` est non nul. Rien ne ferme le popover au survol ni à chaque token.
+- `trapTab` : le cas `active === container` renvoie vers le dernier élément ; Tab avant reste inchangé. Pas de boucle ni de blocage.
+- Nit, low, Pre-existing : survoler puis quitter une autre pastille ferme le popover d'une pastille épinglée (`mouseleave` ne teste que la pastille survolée). Antérieur à D3, non corrigé.
+- Tests : contrôle rapide, `ruff format --check`, `node --check` (floating, llm, rag, site-nav), `tests/test_d3_keyboard.py` + `tests/test_web_app.py` (50 passés). Pas d'E2E.
