@@ -227,3 +227,8 @@ au même endroit de `tests/test_web_app.py` (les deux gardés) ; tests ciblés e
 - Pre-existing · low · revue · noté : E2E `model_catalog`, « sélecteur : groupes par hébergement puis éditeur » échoue
   (groupe « Réseau · Qwen (Alibaba) » en plus, sélecteur de l'atelier, non touché par J3).
 - Complexité : 0 constat.
+
+### Passe 2 (2026-12-21, SHA revu 5d46a46f, CI absente)
+
+- Correctifs de la passe 1 : tenus (onglets dans `.models-head-row`, seuil CA9 à 16, ancres hors onglets ignorées, `.specialized-pointer` encore utilisé et conservé, aucun autre `.specialized-*` en usage).
+- Pre-existing, medium, E2E `model_catalog` : « sélecteur : groupes par hébergement puis éditeur » (groupe « Réseau · Qwen (Alibaba) » en trop) échoue à l'identique sur origin/main 26cc6897 (82 réussies, 1 en échec) : non corrigé dans J3.
