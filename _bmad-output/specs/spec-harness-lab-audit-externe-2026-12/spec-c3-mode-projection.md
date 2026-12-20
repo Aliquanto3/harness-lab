@@ -58,3 +58,10 @@ Rebasée sur origin/main (F1, G4), sans conflit.
 - Nit · low · revue · corrigé : `_tab_to` partait du dernier élément cliqué (point de départ de la navigation séquentielle), « 4 volets » manqué après un clic dessus ; il part du lien d'évitement.
 - Pre-existing · low · revue · reporté (C2) : en allemand à 1280 × 720 en projection, après « Unterhaltung leeren », la jauge (« … · nächste Runde ») tronque la pastille « NETZWE… » et le nom du modèle « harness-la… » ; `barre_du_bas` ne contrôle pas cet état.
 - Rendu vérifié (captures E2E, 1280 × 720, fr et de) : scène lisible, conversation entière, aucun défilement horizontal ; clavier (Tab, Entrée) et focus visible sur le bandeau et « 4 volets ».
+
+### Passe 2 (2026-12-20, SHA revu 51bb3280, CI verte)
+Base origin/main inchangée (6b9aa9b8), pas de rebase. Relu : `stage.js`, `app.js`, `run_e2e.py` (projection_pages, barre_du_bas, `_tab_to`).
+- Volet masqué puis mis en scène : `unhide` retire le masquage, l'enregistre, redessine puces et menu ; `panes.render()` n'appelle pas `stage.render()`, donc pas de boucle ; le retour à « 4 volets » laisse le volet visible. Aucun constat.
+- Choix des volets : rattachement au module suivant, remise à zéro entre deux modules non nuls différents, survie au rechargement et à « Réinitialiser » (aucune réinitialisation de `harness_lab.stage`). Aucun constat.
+- E2E : les contrôles (volet masqué : `hidden_four is None` puis `staged` non nul sans puce ; transverse ; `_tab_to` depuis le lien d'évitement) mordent, rien d'affaibli. Aucun constat.
+- Tests : controle_rapide, 557 tests ciblés verts. E2E non relancé (aucun code modifié).
