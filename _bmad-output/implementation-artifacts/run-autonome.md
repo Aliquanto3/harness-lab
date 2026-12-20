@@ -517,3 +517,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 01:51 · D3 · review · passe 2 : 0 constat · 93457737
 - 2026-12-20 01:53 · R2 · dev · fini : test dépendant de l'ordre (« Revenir à la chaîne livrée » caché hors Composer), une ligne ; aucun commit fautif ; 92/92 ; PR #229 · eae8ef67
 - 2026-12-20 01:53 · R2 · décision · orchestrateur : correctif d'une ligne de test, relu par l'orchestrateur (diff vérifié), sans second avis ni revue · eae8ef67
+- 2026-12-20 01:59 · D3 · CI · verte (8/8) · 93457737
+- 2026-12-20 01:59 · D3 · fusion · PR #228 MERGED · 6b0e790f
