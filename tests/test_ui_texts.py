@@ -433,3 +433,19 @@ def test_a_broken_french_catalogue_leaves_the_html(tmp_path, monkeypatch):
         "Le fichier content/ui.yaml est absent ou invalide."
     ]
     session.close()
+
+
+@pytest.mark.parametrize("lang", ["fr", *TRANSLATED])
+def test_tour_line_buttons_are_named_pictograms_in_each_language(lang):
+    """R6: « Faire », « Masquer » and « Une question ? » are icon-only (no text, so the line
+    keeps one row); each is named by a translated `aria-label` and `title`."""
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    catalogue = FRENCH if lang == "fr" else _read(CONTENT / "i18n" / lang / "ui.yaml")
+    for button in ("guide-do", "guide-hide", "guide-ask"):
+        match = re.search(rf'<button[^>]*id="{button}"[^>]*>([^<]*)</button>', page)
+        assert match and not match.group(1).strip(), button  # icon only, appended by app.js
+        attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', match.group(0)))
+        for data in ("data-i18n-aria-label", "data-i18n-title"):
+            assert isinstance(_node(catalogue, attrs[data]), str), (button, data)
+            assert _node(catalogue, attrs[data]).strip(), (button, data)
+        assert "data-i18n" not in attrs, button  # text would wipe the pictogram

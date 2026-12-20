@@ -3864,7 +3864,8 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 .guide {
   flex: 0 0 auto;
   margin: 0;
-  padding: var(--spacing-1) var(--spacing-2);
+  /* R6: 3 px above and below (not 4), the 2 px the conversation keeps over C1's 138 px. */
+  padding: calc(var(--spacing-1) * 0.75) var(--spacing-2);
   border-left: 3px solid var(--color-accent);
   background: var(--color-primary-soft);
   color: var(--color-ink);
@@ -3939,6 +3940,24 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-primary);
 }
 
+/* R6: the three buttons of the line are pictograms (name: aria-label and title), 24 px wide, so the line
+   keeps one row; its `::before` gives the 24 px high hit area. */
+.guide-hide,
+.guide-ask,
+.guide-do {
+  display: inline-block;
+  width: 24px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.guide-hide .ico,
+.guide-ask .ico,
+.guide-do .ico {
+  margin: 0;
+  vertical-align: -0.15em;
+}
+
 .guide-count:focus-visible,
 .guide-action:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
@@ -3990,6 +4009,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 @media (forced-colors: active) {
+
   .guide-target {
     outline-color: Highlight;
   }

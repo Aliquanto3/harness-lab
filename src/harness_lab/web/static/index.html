@@ -235,11 +235,12 @@
             <div class="guide" id="guide" role="group" aria-label="Parcours guidé" data-i18n-aria-label="main.h1_guide.toggle" hidden>
               <p class="guide-line"><button type="button" id="guide-count" class="guide-count" aria-expanded="false" aria-controls="guide-steps"></button>
                 <span class="guide-step" id="guide-step"></span>
-                <button type="button" id="guide-do" class="guide-action guide-do" data-i18n="main.h1_guide.do">Faire cette étape</button>
-                <button type="button" id="guide-hide" class="guide-action guide-hide" data-i18n="main.h1_guide.hide">Masquer le parcours</button>
+                <button type="button" id="guide-do" class="guide-action guide-do" aria-label="Faire cette étape" title="Faire cette étape" data-i18n-aria-label="main.h1_guide.do" data-i18n-title="main.h1_guide.do"></button>
+                <!-- R6: icon only (C6 « fermer »), so the line stays one row; the name is the aria-label and the title. -->
+                <button type="button" id="guide-hide" class="guide-action guide-hide" aria-label="Masquer le parcours" title="Masquer le parcours" data-i18n-aria-label="main.h1_guide.hide" data-i18n-title="main.h1_guide.hide"></button>
                 <!-- H7: a question answered from the guide, the glossary and the bricks' sheets
                      (glossary.js opens the glossary panel on its question box); no model. -->
-                <button type="button" id="guide-ask" class="guide-action guide-ask" aria-haspopup="dialog" title="Chercher la réponse dans le guide, le glossaire et les fiches des briques, sans modèle" data-i18n-title="common.ask.button_title" data-i18n="common.ask.button">Une question ?</button>
+                <button type="button" id="guide-ask" class="guide-action guide-ask" aria-haspopup="dialog" aria-label="Une question ?" title="Chercher la réponse dans le guide, le glossaire et les fiches des briques, sans modèle" data-i18n-aria-label="common.ask.button" data-i18n-title="common.ask.button_title"></button>
               </p>
               <ol class="guide-steps" id="guide-steps" hidden></ol>
             </div>

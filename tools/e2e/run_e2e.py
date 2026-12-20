@@ -21937,11 +21937,41 @@ def s_entete_vue_humain(r: Run) -> None:
             human: h("human"), bricks: h("bricks"), ctx: h("ctx"), orch: h("orch"),
             chat: document.querySelector("#chat").getBoundingClientRect().height,
             guide: document.querySelector("#guide").getBoundingClientRect().height,  // H1
+            // R6: the pictogram buttons of the tour's line (visible ones): width and the 24 px
+            // high hit area (a transparent `::before`, tested by the element under the pointer).
+            buttons: ["guide-do", "guide-hide", "guide-ask"].map((id) => {
+                const b = document.getElementById(id).getBoundingClientRect();
+                const x = b.left + b.width / 2, y = b.top + b.height / 2;
+                const at = (yy) => document.elementFromPoint(x, yy)?.closest("button")?.id;
+                return { id, w: b.width, hit: [y - 11, y + 11].every((yy) => at(yy) === id) };
+            }).filter((b) => b.w > 0),
         };
     }"""
     for lang in ("fr", "de"):
         _switch_language(r, lang)
         r.launch("bare_llm")
+        # R6: before the first turn the guided tour's line is there, and the conversation
+        # already keeps 138 px (the tour's line is one row, not two).
+        for width, height in ((1280, 720), (1440, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.4)
+            m0 = page.evaluate(measure_js)
+            r.check(
+                m0["chat"] >= 138,
+                f"{lang}, {width} x {height}, avant le premier tour : la conversation garde "
+                "au moins 138 px",
+                str(m0),
+            )
+            # R6 (H1, 5 a): the three buttons on the line, 24 px wide and high at least.
+            r.check(
+                m0["guide"] <= 41
+                and m0["chat"] >= 140  # 2 px over C1 and two text rows at most
+                and {b["id"] for b in m0["buttons"]} >= {"guide-hide", "guide-ask"}
+                and all(b["w"] >= 24 and b["hit"] for b in m0["buttons"]),
+                f"{lang}, {width} x {height}, avant le premier tour : la ligne du parcours tient "
+                "sur deux rangées de texte au plus, ses boutons à pictogramme font 24 x 24 px",
+                str(m0),
+            )
         r.send("Quelle heure est-il ?")
         for width, height in ((1280, 720), (1440, 900)):
             page.set_viewport_size({"width": width, "height": height})
@@ -21959,6 +21989,12 @@ def s_entete_vue_humain(r: Run) -> None:
             r.check(
                 m["chat"] >= 138,
                 f"{lang}, {width} x {height} : la conversation garde au moins 138 px",
+                str(m),
+            )
+            r.check(
+                m["guide"] <= 41 and m["chat"] >= 140,  # 2 px of margin on C1's 138 px
+                f"{lang}, {width} x {height}, après le premier tour : la ligne du parcours "
+                "reste sur deux rangées au plus, la conversation garde une marge de 2 px",
                 str(m),
             )
             r.shot_element(f"c1-entete-{lang}-{width}", "section[data-pane='human']")
@@ -22347,7 +22383,8 @@ def s_parcours_guide(r: Run) -> None:
         """() => ['guide-hide', 'guide-count'].map((id) => {
           const b = document.getElementById(id).getBoundingClientRect();
           const x = b.left + b.width / 2, y = b.top + b.height / 2;
-          return [y - 11, y + 11].every((yy) => document.elementFromPoint(x, yy)?.id === id);
+          const at = (yy) => document.elementFromPoint(x, yy)?.closest("button")?.id;
+          return [y - 11, y + 11].every((yy) => at(yy) === id);
         })"""
     )
     r.check(
@@ -22581,8 +22618,10 @@ def s_guide_question(r: Run) -> None:
         }"""
     )
     r.check(
-        button.is_visible() and _flat(button.inner_text()) == "Une question ?",
-        "parcours : « Une question ? » sur la ligne",
+        button.is_visible()
+        and button.get_attribute("aria-label") == "Une question ?"
+        and button.evaluate("e => e.getBoundingClientRect().width >= 24"),
+        "parcours : « Une question ? » sur la ligne, en pictogramme nommé",
     )
     # The button flows on the line without making it taller: the conversation keeps the
     # height it has without it (C1's 138 px are checked after a turn by `entete_vue_humain`).

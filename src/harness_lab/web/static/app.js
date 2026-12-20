@@ -4066,6 +4066,9 @@ async function guideDoStep(state) {
 }
 
 function initGuide() {
+  document.getElementById("guide-hide").append(picto("eye-off"));
+  document.getElementById("guide-do").append(picto("send"));
+  document.getElementById("guide-ask").append(picto("search"));
   const count = document.getElementById("guide-count");
   count.addEventListener("click", () => {
     const open = count.getAttribute("aria-expanded") !== "true";
