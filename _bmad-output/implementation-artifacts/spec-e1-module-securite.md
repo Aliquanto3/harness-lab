@@ -257,3 +257,16 @@ tourne sur `pull_request` : rouge sur 3334bf83 (constat ci-dessous), verte sur b
   `sent` à faux (serveur non marqué joint) ; le test MCP mord (hors module, `tools/call` part) ;
   textes fr/en/de « aucun outil réseau ni serveur MCP public », phrase Beurer-Kellner reformulée,
   `summary_text` traduit. Complexité : 0 constat.
+### Passe 3 (2026-12-20, SHA revu 0c9f9cae, CI verte)
+
+- **Nit**, low, revue : la ligne repliée du trio est un `<button>` natif en ligne (nom accessible
+  « Trio létal 3 sur 3 », `aria-expanded`, `aria-controls`, Entrée/Espace, anneau de focus du
+  navigateur, points `aria-hidden`) ; sa hauteur (~20 px) est sous 24 px mais le critère 2.5.8
+  tolère une cible dans une ligne de texte. **Rejeté**, aucune régression des autres scénarios ni
+  du parcours H1 (E2E `scenario_todo` vert).
+- Vérifié sans constat : « Aller au réglage » selon la source (Outils, RAG, MCP) et son test ; test
+  de compression réaligné, intention gardée (ordre des modules vérifié) ; textes « {count} sur 3 »
+  fr/en/de.
+- **Nit**, low, E2E `security_module` « aucun tour en 5 s » : reproduit deux fois, poste chargé
+  (une trentaine de suites d'autres agents, jamais calme). Avec un délai de 40 s (non commité) :
+  43 vérifications, 0 échec. Charge, pas un défaut de la story. **Rejeté**.
