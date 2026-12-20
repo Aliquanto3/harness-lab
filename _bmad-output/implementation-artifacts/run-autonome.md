@@ -139,3 +139,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:29 · N0 · review · passe 1 (Opus) : 5 medium corrigés (appel d'outil compté sur le texte, import natif, commandes N5, version et --jinja, commandes PowerShell), 5 low corrigés, 2 écartés ; PR #277 · e6374db7
 - 2026-12-20 23:29 · N0 · review · passe 2 lancée (Sonnet, ciblée) · e6374db7
 - 2026-12-20 23:29 · J3 · dev · lancé (Sonnet), RAM libre 4,3 Go, 3 stories en développement (J1, L1, J3) · 28c4313e
+- 2026-12-20 23:30 · N0 · review · passe 2 (Sonnet) : aucun Important, 2 nits ; CI en cours · e6374db7
