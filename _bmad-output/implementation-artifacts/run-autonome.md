@@ -717,3 +717,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:54 · F7 · second-avis · 1 medium (le lien #parcours écrase durablement le choix Complet enregistré), 3 low · f2287614
 - 2026-12-20 12:54 · F7 · décision · orchestrateur : étapes du préliminaire assumées plus courtes que les consignes E3 (30 à 80 mots), borne testée · f2287614
 - 2026-12-20 12:54 · F7 · review · lancé (Sonnet) · f2287614
+- 2026-12-20 13:02 · E2 · dev · fini (10 modules, 480 min contre 465 ; « La boucle de l'agent » en M2 ; raisonnement facultatif ; Conclusion = carte du harnais ; annexe cache_bilan hors durées ; E2E : échecs harness_map et native_tools déjà sur main) · 33b3aa32
+- 2026-12-20 13:02 · E2 · second-avis · lancé (Haiku) · 33b3aa32
