@@ -210,6 +210,12 @@
                     <input type="checkbox" id="guide-enabled" checked />
                     <span data-i18n="main.h1_guide.toggle">Parcours guidé</span>
                   </label>
+                  <!-- Lot H (H4): the trainer mode (the session's own) and the link to its notes window. -->
+                  <label class="trainer-toggle more-menu-item" title="Envoie les notes d'animation dans une fenêtre à part, que la salle ne voit pas" data-i18n-title="main.h4_trainer.toggle_title">
+                    <input type="checkbox" id="trainer-mode" />
+                    <span data-i18n="main.h4_trainer.toggle">Mode formateur</span>
+                  </label>
+                  <a id="trainer-open" class="more-menu-item" href="/formateur" target="harness_lab_trainer" hidden data-i18n="main.h4_trainer.open">Ouvrir les notes</a>
                 </div>
                 <button type="button" class="pane-focus" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
                 <button type="button" class="pane-hide" data-action="hide" title="Masquer le volet" data-i18n-title="common.panes.hide_short" aria-label="Masquer le volet" data-i18n-aria-label="common.panes.hide_short">—</button>

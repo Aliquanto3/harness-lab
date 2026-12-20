@@ -1090,6 +1090,12 @@ class GuideChangedPayload(BaseModel):
     current: int | None
 
 
+class TrainerModeChangedPayload(BaseModel):
+    """Lot H (H4): the trainer mode, the session's own; the notes window and the bubble follow."""
+
+    enabled: bool
+
+
 class GuideActionPayload(BaseModel):
     """« Faire cette étape »: the step the page did for the learner, for the Journal."""
 
@@ -2404,6 +2410,7 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "harness_reset": HarnessResetPayload,
     "guide_changed": GuideChangedPayload,
     "guide_action": GuideActionPayload,
+    "trainer_mode_changed": TrainerModeChangedPayload,
     "language_changed": LanguageChangedPayload,
     "memory_changed": MemoryChangedPayload,
     "model_load_started": ModelLoadStartedPayload,

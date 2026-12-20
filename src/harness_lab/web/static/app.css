@@ -3811,6 +3811,14 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   margin-top: var(--spacing-1);
 }
 
+/* Lot H (H4): the pointer left in the bubble when the notes are in the trainer's window. */
+.scenario-info-trainer-note {
+  margin-top: var(--spacing-2);
+  padding-top: var(--spacing-1);
+  border-top: 1px solid var(--color-line);
+  color: var(--color-ink-soft);
+}
+
 /* Lot A (A1): the scenario's « À faire » line above the suggested prompts; it wraps (never an
    ellipsis: the « i » holds the description, not this sentence, and nothing is read on hover
    only) and the chat above, `min-height: 0`, gives up the room. In projection mode, a banner at
@@ -5122,6 +5130,11 @@ body > .site-nav {
   text-align: left;
   white-space: normal;
   cursor: pointer;
+}
+
+/* Lot H (H4): « Ouvrir les notes » stays out of the menu outside the trainer mode. */
+.more-menu-panel .more-menu-item[hidden] {
+  display: none;
 }
 
 .more-menu-panel .more-menu-item:hover:not([aria-disabled="true"]),

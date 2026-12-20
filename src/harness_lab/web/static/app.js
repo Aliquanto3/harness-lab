@@ -9,6 +9,7 @@ import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready 
 import {
   languageChanging,
   onProjectionChange,
+  projectionOn,
   renderLanguagePicker as drawLanguagePicker,
   setDisplayMenu,
   useSessionState,
@@ -112,6 +113,7 @@ const store = {
   // Story 9b: the turn comparison open in Contexte LLM, UI state only: { left, right } turn ids.
   compare: null,
   guide: null, // H1: the last `guide_changed` (the guided tour, as the session computed it)
+  trainerMode: false, // H4: the last `trainer_mode_changed` (the session's own, `/api/state`'s at the load)
   bricks: null, // last `bricks_changed` payload: cards and system prompt, as the session computed them
   // Story 14: the last `memory_changed` ({ entries, path, error_text }), as the session wrote it
   // (AD-1); the drawer's unsaved texts, by entry id (UI state only).
@@ -417,6 +419,9 @@ function applyEnvelope(envelope) {
       break;
     case "guide_changed":
       if (isLive(envelope)) store.guide = p; // H1
+      break;
+    case "trainer_mode_changed":
+      if (isLive(envelope)) store.trainerMode = p.enabled; // H4
       break;
     case "scenario_changed":
       if (!isLive(envelope)) break;
@@ -1233,6 +1238,7 @@ function render() {
   updateBrickLinks();
   applyLinks();
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
+  renderTrainerMode(); // H4
 }
 
 function el(tag, className, text) {
@@ -3745,6 +3751,48 @@ function setupScenarioInfo() {
   });
 }
 
+// Lot H (H4): the notes of the scenario shown in the bubble, and what the bubble holds of them:
+// the folded notes (E3) outside the trainer mode and the projection, a pointer to the trainer's
+// window in the mode, nothing in the projection. Rebuilt only when that changes (an unfolded
+// <details> stays unfolded across the page's renders).
+let trainerNotes = "";
+function syncTrainerNotes() {
+  const slot = document.getElementById("scenario-info-trainer-slot");
+  if (!slot) return;
+  const kind = !trainerNotes ? "none" : store.trainerMode ? "window" : projectionOn() ? "none" : "details";
+  if (slot.dataset.kind === kind) return;
+  slot.dataset.kind = kind;
+  slot.replaceChildren();
+  if (kind === "window") {
+    slot.append(el("p", "scenario-info-text scenario-info-trainer-note", t("main.h4_trainer.in_window")));
+  } else if (kind === "details") {
+    const notes = el("details", "scenario-info-trainer");
+    notes.append(
+      el("summary", "scenario-info-trainer-summary", t("main.scenario.e3_trainer_title")),
+      el("p", "scenario-info-trainer-text", trainerNotes)
+    );
+    slot.append(notes);
+  }
+}
+
+// Lot H (H4): « Mode formateur » in « ⋯ » and its « Ouvrir les notes » link, from the session's state.
+function renderTrainerMode() {
+  document.getElementById("trainer-mode").checked = store.trainerMode;
+  document.getElementById("trainer-open").hidden = !store.trainerMode;
+  syncTrainerNotes();
+}
+
+function initTrainerMode() {
+  const toggle = document.getElementById("trainer-mode");
+  toggle.addEventListener("change", () => guidePost("/api/intentions/trainer_mode", { enabled: toggle.checked }));
+  // The notes window is named: opened again, it is the same one. A refused pop-up leaves the
+  // link its ordinary behaviour (the page opens in a tab of the same name).
+  const link = document.getElementById("trainer-open");
+  link.addEventListener("click", (event) => {
+    if (window.open(link.href, "harness_lab_trainer", "popup")) event.preventDefault();
+  });
+}
+
 function renderScenarioInfo(scenario) {
   const button = document.getElementById("scenario-info");
   const popover = document.getElementById("scenario-info-popover");
@@ -3783,14 +3831,13 @@ function renderScenarioInfo(scenario) {
     blocks.append(section);
   });
   popover.append(blocks);
-  if (scenario.trainer_notes_text) {
-    const notes = el("details", "scenario-info-trainer");
-    notes.append(
-      el("summary", "scenario-info-trainer-summary", t("main.scenario.e3_trainer_title")),
-      el("p", "scenario-info-trainer-text", scenario.trainer_notes_text)
-    );
-    popover.append(notes);
-  }
+  // Lot H (H4): the trainer's notes are not written in the bubble while the screen is projected,
+  // nor while the trainer mode sends them to its window (`syncTrainerNotes`).
+  trainerNotes = scenario.trainer_notes_text || "";
+  const slot = el("div", "scenario-info-trainer-slot");
+  slot.id = "scenario-info-trainer-slot";
+  popover.append(slot);
+  syncTrainerNotes();
   // Lot A (A4): « Pour aller plus loin », the workshop pages linked by `further_links`.
   if (scenario.further_links?.length) {
     const more = el("p", "scenario-further");
@@ -7410,6 +7457,8 @@ function eventSummary(group) {
       const done = p.steps.filter((s) => s.done).length;
       return `${t("main.h1_guide.log_progress", { done: String(done), total: String(p.steps.length) })} · ${shown}`;
     }
+    case "trainer_mode_changed":
+      return t(p.enabled ? "main.h4_trainer.log_on" : "main.h4_trainer.log_off");
     default:
       return p.message_text ?? "";
   }
@@ -8330,6 +8379,7 @@ async function boot() {
   onProjectionChange(() => {
     stage.render();
     schemaWires.schedule();
+    syncTrainerNotes(); // H4: the notes leave the bubble with the projection
   });
   bindLinkedView();
   loadShowReasoning();
@@ -8369,6 +8419,7 @@ async function boot() {
   initCompactMenu(); // V1.4 story 4
   initMoreMenu(); // lot C (C1)
   initGuide(); // lot H (H1)
+  initTrainerMode(); // lot H (H4)
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("replay-last").addEventListener("click", replayLast);
   document.getElementById("scenario-picker").addEventListener("change", launchScenario);
@@ -8474,6 +8525,7 @@ async function boot() {
     store.bricks = body.bricks_changed;
     store.scenarios = body.scenario_changed;
     store.guide = body.guide_changed ?? null; // H1
+    store.trainerMode = Boolean(body.trainer_mode); // H4
     store.memory = body.memory_changed ?? null;
     handleWindowState(body.context_window_state);
     if (body.language) {

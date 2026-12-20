@@ -1285,6 +1285,9 @@ class AppSession:
         self._guide_facts: list[guide.Fact] = []
         self._guide_emitted: dict[str, Any] | None = None
         self._guide_lock = threading.Lock()
+        # Lot H (H4): the trainer mode, the session's own (never global: server mode, lot I,
+        # keeps one per person) and in memory only; a reset keeps it, as the tour's setting.
+        self._trainer_mode = False
         # Lot H (H2): the chosen journey and the scenarios done, the session's own and in memory
         # only (never `settings.json`, shared by every session of the data folder: lot I). The
         # learner's browser keeps them and gives them back (`restore_progress`); a reset keeps them.
@@ -7706,6 +7709,20 @@ class AppSession:
         with self._lock:
             self._guide_enabled = enabled
         self._emit_guide()
+
+    def trainer_mode(self) -> bool:
+        """Lot H (H4): whether the trainer mode is on (`/api/state`, the « ⋯ » checkbox)."""
+        with self._lock:
+            return self._trainer_mode
+
+    def set_trainer_mode(self, enabled: bool) -> None:
+        """Class (a), H4: « Mode formateur » in « ⋯ »; `trainer_mode_changed` once per change,
+        none for the value already held; kept by a reset."""
+        with self._lock:
+            if enabled == self._trainer_mode:
+                return
+            self._trainer_mode = enabled
+        self._journal().emit("trainer_mode_changed", {"enabled": enabled}, scope=TraceScope())
 
     def _guide_step(self, step: int) -> tuple[str, Any, int]:
         """The active scenario's id, its step `step` and the number of steps; `KeyError`

@@ -593,6 +593,8 @@ def test_every_page_loads_the_tokens_and_the_theme_script_first():
         assert scripts == ['<script src="/static/theme.js">'], (page.name, scripts)
         first_sheet = head.index('<link rel="stylesheet"')
         assert head.index(_THEME_SCRIPT) < first_sheet, page.name
+        if page.name == "trainer.html":
+            continue  # H4: a tool window without the common bar, on the session's stored theme
         assert re.search(r"<select\b[^>]*\bdata-theme-picker\b", text), page.name
 
 
