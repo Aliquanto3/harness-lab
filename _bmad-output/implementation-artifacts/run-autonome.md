@@ -601,3 +601,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:04 · G4 · CI · rouge : test_content_no_dev_notes prenait « tools/ » des URL sources pour une note ; garde-fou ajusté par l'orchestrateur · b2ce63b8
 - 2026-12-20 09:09 · F1 · CI · verte 8/8 · 86da1161
 - 2026-12-20 09:09 · F1 · fusion · PR #234 MERGED · 0036eda1
+- 2026-12-20 09:10 · G8 · dev · fini (Client mode auto/legacy de mcp 2.2.0, repli détecté par la version négociée ; 388 tests, E2E mcp_lab + mcp_lab_page 72/72) · 95e69394
+- 2026-12-20 09:10 · G8 · second-avis · lancé (Haiku) · 95e69394
