@@ -654,3 +654,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 10:48 · C5 · second-avis · 2 medium (survol ajouté qui touche aussi les boutons inertes ; CA9 relâché à 14 sans mesure), 5 low · 8dac9dbb
 - 2026-12-20 10:48 · C5 · décision · orchestrateur : CA9 reste à 16 cartes (à soumettre à Anaël seulement si impossible) ; bouton inerte sans survol ; attente « violet » de llm_screen alignée sur la charte 2.0.0 · 8dac9dbb
 - 2026-12-20 10:48 · C5 · review · lancé (Opus) · 8dac9dbb
+- 2026-12-20 10:57 · F5 · CI · verte 8/8 · 5bb3fb51
+- 2026-12-20 10:57 · F5 · fusion · PR #241 MERGED · 0498d748
