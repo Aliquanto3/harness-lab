@@ -837,3 +837,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:35 · H7 · décision · orchestrateur : pas de passe 2 (le constat Important corrigé ne touchait qu'un E2E) ; rebasée sur E1 (conflit CHANGELOG résolu), 309 tests OK · b8f8c774
 - 2026-12-20 19:35 · G2 · second-avis · 4 medium (aucun test ; correspondances OWASP oubliées ; tool_name_only ; colonne matrice rejetée), 4 low · 858ec225
 - 2026-12-20 19:35 · G2 · review · lancé (Opus) · 858ec225
+- 2026-12-20 19:38 · R6 · dev · fini (reprise) : « Masquer » et « Faire cette étape » en boutons à icône sur la ligne ; 138,6 px à 1280×720 avant le premier tour en fr et de ; largeur libre en de 66 px · 2f297c91
+- 2026-12-20 19:38 · R6 · second-avis · lancé (Haiku) ; la revue rebasera sur H7 et compactera « Une question ? » · 2f297c91
