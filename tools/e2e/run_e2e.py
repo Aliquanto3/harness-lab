@@ -11261,17 +11261,25 @@ def s_cloud_catalog(r: Run) -> None:
     page.set_viewport_size({"width": 1600, "height": 900})
     _goto_diagnostic(r)
 
-    # CA1: one card per provider of the configuration, the six real ones and the two fake ones.
+    # CA1: one card per provider of the configuration, the seven real ones and two fake ones.
     providers = r.api("GET", "/api/diagnostic").json()["cloud"]["providers"]
     names = [p["name"] for p in providers]
     cards = page.locator("#cloud-models .model-card.is-provider")
     expect(cards).to_have_count(len(providers), timeout=20_000)
-    six = ["Groq", "Mistral AI", "Google AI Studio", "Anthropic", "OpenAI", "OpenRouter"]
+    real = [
+        "Groq",
+        "Mistral AI",
+        "Google AI Studio",
+        "Anthropic",
+        "OpenAI",
+        "OpenRouter",
+        "Scaleway",
+    ]
     r.check(
-        len(providers) == 8
-        and all(n in names for n in [*six, CATALOG_PROVIDER, ROUTER_PROVIDER])
+        len(providers) == 9
+        and all(n in names for n in [*real, CATALOG_PROVIDER, ROUTER_PROVIDER])
         and [c.strip() for c in cards.locator(".model-card-name").all_inner_texts()] == names,
-        "CA1 : une carte par fournisseur (les six vrais et deux faux), dans l'ordre déclaré",
+        "CA1 : une carte par fournisseur (les sept vrais et deux faux), dans l'ordre déclaré",
         ", ".join(names),
     )
     # E1: Groq and OpenRouter show their logo; the fake providers their initials, inside
