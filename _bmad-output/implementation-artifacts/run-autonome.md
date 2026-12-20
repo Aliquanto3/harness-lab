@@ -673,3 +673,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 11:59 · F4 · second-avis · 1 high (onglets Essentiel/Complet sans clavier), 2 medium (réglages masqués toujours appliqués ; tablist sans panneau), 4 low · e2dc9daa
 - 2026-12-20 11:59 · F4 · décision · orchestrateur : boutons-bascule aria-pressed ; en Essentiel, réglages masqués à leur valeur par défaut, valeurs de Complet réappliquées au retour, dit à l'écran · e2dc9daa
 - 2026-12-20 11:59 · F4 · review · lancé (Opus) · e2dc9daa
+- 2026-12-20 12:04 · F3 · dev · fini (trois cartes-questions avec badge d'origine, contrôles au gabarit commun, 61 codes H retirés, fiches dense/hybrid/long_context en tête ; E2E 250/250) · 0369b335
+- 2026-12-20 12:04 · F3 · second-avis · lancé (Haiku) · 0369b335
