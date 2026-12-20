@@ -884,3 +884,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 21:38 · E4 · review · passe 1 (Opus) : 2 medium corrigés (lien serveur MCP, E2E comparés au texte rendu), 5 low corrigés, 1 rejeté avec preuve ; crochets bruts dans la fenêtre formateur corrigés ; CI verte ; PR #268 · 6d3de626
 - 2026-12-20 21:38 · E4 · décision · orchestrateur : pas de passe 2 (contenu et tests, prouvés en E2E) ; finitions_communes : bouton « Lancer ce scénario » du trio létal hors de sa carte à 1280 et 1440 px, préexistant, correctif R8 · -
 - 2026-12-20 21:38 · E4 · fusion · PR #268 MERGED b44173ab
+- 2026-12-20 21:39 · R8 · dev · lancé (Sonnet) : bouton du trio létal hors de sa carte (page Sécurité) · b44173ab
