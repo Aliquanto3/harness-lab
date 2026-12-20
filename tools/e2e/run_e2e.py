@@ -7875,6 +7875,14 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         "réinitialisation : la série affichée en direct disparaît (harness_reset)",
         f"{had} flèche(s) avant · {reset.status_code}",
     )
+    # G1: no connection any more, no version « lue dans la connexion ».
+    version = page.locator("#mcp-version")
+    expect(version).to_have_attribute("data-version", "", timeout=10_000)
+    r.check(
+        version.get_attribute("data-version") == "" and "s'affichera" in version.inner_text(),
+        "/mcp : après la réinitialisation, plus de version affichée (texte d'attente)",
+        version.inner_text()[:120],
+    )
     r.check(not errors, "/mcp : aucune erreur JavaScript", str(errors)[:300])
 
 

@@ -429,16 +429,18 @@ def test_protocol_version_shown_is_the_one_the_connection_negotiated(loop):
     not from a constant: it equals the answer's `protocolVersion`, and the content never
     writes a revision of its own in `version_text`."""
     session = mcp_session(loop)
-    _step_id, messages, ended = connect(session)
-    (answer,) = [
-        m.payload
-        for m in messages
-        if m.payload["direction"] == "from_server" and m.payload["method"] == "initialize"
-    ]
-    negotiated = json.loads(answer["jsonrpc"])["result"]["protocolVersion"]
-    assert ended["protocol_version"] == negotiated
-    assert negotiated and negotiated != "2026-07-28"  # legacy mode: not the current revision
-    session.close()
+    try:
+        _step_id, messages, ended = connect(session)
+        (answer,) = [
+            m.payload
+            for m in messages
+            if m.payload["direction"] == "from_server" and m.payload["method"] == "initialize"
+        ]
+        negotiated = json.loads(answer["jsonrpc"])["result"]["protocolVersion"]
+        assert ended["protocol_version"] == negotiated
+        assert negotiated and negotiated != "2026-07-28"  # legacy mode: not the current revision
+    finally:
+        session.close()
     assert mcp_lab.Handshake().protocol_version is None  # no connection, nothing shown
     content = mcp_lab.load_lab_content("fr")
     assert "{version}" in content.revisions.version_text

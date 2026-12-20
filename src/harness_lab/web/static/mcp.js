@@ -885,12 +885,14 @@ function renderSequence(model, { restoring = false } = {}) {
     }
   }
   $("mcp-seq-empty").hidden = model.phases.length > 0;
-  renderVersion(model.connect);
+  renderVersion(model);
 }
 
 // G1: the protocol version of the last connection, as the connection negotiated it (the
-// `protocol_version` of `mcp_lab_connect_ended`), never a constant of the page.
-function renderVersion(connect) {
+// `protocol_version` of `mcp_lab_connect_ended`), never a constant of the page. Once the
+// connection is closed (`mcp_lab_closed`: stop, lost, reset), no version is shown any more.
+function renderVersion(model) {
+  const connect = model?.closed ? null : model?.connect;
   const version = connect?.status === "ok" ? connect.protocol_version : null;
   $("mcp-version").textContent = version
     ? text("revisions.version_text", { version })
@@ -2459,7 +2461,6 @@ async function refresh() {
   alert.textContent = body.content_error_text || "";
   renderContent();
   renderRevisions();
-  renderVersion(store.model?.connect);
   buildArch();
   buildBefore();
   // The last connection, rebuilt from its envelopes (AD-27): the same code as the stream's.
