@@ -803,3 +803,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 18:17 · H2 · dev · lancé (Sonnet), créneau libre signalé par le suivi · 28a392f6
 - 2026-12-20 18:17 · H7 · dev · lancé (Opus), étape 1 seulement : périmètre indexé à valider par Anaël · 28a392f6
 - 2026-12-20 18:23 · H7 · attente humaine · étape 1 faite (spec-h7-reponses-contenus.md) ; 5 questions de produit posées à Anaël · 71fb8ab5
+- 2026-12-20 18:29 · H7 · décision · Anaël valide toutes les recommandations (1 a à 5 a) · -
+- 2026-12-20 18:29 · H7 · dev · étape 2 lancée (Opus) · 0ae92dd4
