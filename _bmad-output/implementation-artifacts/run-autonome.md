@@ -700,3 +700,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:36 · F4 · review · passe 1 : high + 2 medium corrigés (boutons-bascule aria-pressed sur le gabarit C5 ; Essentiel met top-k/top-p/min-p à leur valeur neutre, les valeurs par défaut écartant des candidats ; débordement de la Sortie à 1366 × 768 ramené à 768 px) ; CI verte ; E2E cloud A à 791 px, déjà en échec sur main (783) ; PR #245 · aaedf57e
 - 2026-12-20 12:36 · F4 · décision · orchestrateur : valeurs neutres plutôt que valeurs par défaut en Essentiel · aaedf57e
 - 2026-12-20 12:36 · F4 · review · passe 2 lancée (Sonnet) · aaedf57e
+- 2026-12-20 12:38 · F3 · CI · rouge (groupe 4 : 2 tests attendaient encore les codes H6/H7 et refusaient tout « # » dans rag.css) ; gardes réalignées par l'orchestrateur · 7762400c
