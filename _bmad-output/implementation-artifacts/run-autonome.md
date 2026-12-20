@@ -514,3 +514,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 01:50 · D3 · review · passe 2 lancée (Sonnet) · 675ba8d9
 - 2026-12-20 01:50 · R2 · dev · lancé : rag_lab_views en échec sur main b11af3a4 (clic 30 s, après rag rag_rerank) · b11af3a4
 - 2026-12-20 01:50 · C1 · attente humaine · répartition des commandes de l'en-tête de la Vue humain (menu « ⋯ ») proposée à Anaël · b11af3a4
+- 2026-12-20 01:51 · D3 · review · passe 2 : 0 constat · 93457737
