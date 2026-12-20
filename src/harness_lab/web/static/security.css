@@ -1,0 +1,76 @@
+/* Story 10 (CAP-3, CAP-8, CAP-9), story 16.7 (CAP-10): the page Sécurité, by the tokens of
+   tokens.css and the DESIGN.md components already in pages.css (disclosure-row,
+   status-chip, button-primary/secondary) only; the hover/focus states of disclosure-row
+   live in pages.css (shared with the barre's own Journal), those of this page's own
+   classes (cards, call-path, filter-chip, mx-row) here. `.is-hover` / `.is-focus` force
+   a state for the legend « Ce qui se clique ». */
+.sec-subtitle { margin: 0 0 var(--spacing-4); color: var(--color-ink-soft); }
+.sec-sub { margin: 0 0 var(--spacing-2); color: var(--color-ink-soft); }
+.sec-section { margin-top: var(--spacing-5); }
+.sec-section-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--spacing-3); }
+.sec-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--spacing-5); align-items: start; }
+/* « Pourquoi c'est là » (ux-securite.md : sec-why), un filet gauche primary. */
+.sec-why { margin: var(--spacing-2) 0 var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border-left: var(--spacing-stroke-min) solid var(--color-primary); background: var(--color-surface); border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0; font-size: var(--typography-body-sm-font-size); }
+/* security-question-card, devenue un bouton cliquable (question-card-button). */
+.sec-questions { display: grid; gap: var(--spacing-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.sec-question-card { cursor: pointer; width: 100%; text-align: left; font: inherit; padding: var(--spacing-3); background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-line); border-radius: var(--rounded-md); display: grid; gap: var(--spacing-1); }
+.sec-question-card:hover, .sec-question-card.is-hover { border-color: var(--color-primary); background: var(--color-surface-raised); }
+.sec-question-card:focus-visible, .sec-question-card.is-focus { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 2px; }
+.sec-question-ask { color: var(--color-ink-soft); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); }
+.sec-question-figure { font: var(--typography-number-font-weight) var(--typography-number-font-size) / var(--typography-number-line-height) var(--typography-number-font-family); }
+.sec-question-figure.alert { color: var(--color-danger); }
+.sec-question-detail { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
+.sec-question-go { justify-self: end; color: var(--color-primary); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); }
+.sec-question-go::after { content: " →"; }
+/* Le chemin d'un message (call-path, call-step) : 5 étapes, 2 statiques, 3 cliquables. */
+.call-path { display: grid; gap: var(--spacing-2); grid-template-columns: 1fr; counter-reset: step; list-style: none; margin: 0; padding: 0; }
+@media (width >= 900px) { .call-path { grid-template-columns: repeat(5, 1fr); } }
+.call-step { display: grid; gap: var(--spacing-1); box-sizing: border-box; width: 100%; height: 100%; text-align: left; font: inherit; color: var(--color-ink); padding: var(--spacing-2) var(--spacing-3); background: var(--color-surface-raised); border: 1px solid var(--color-line); border-radius: var(--rounded-sm); }
+.call-step.is-static { cursor: default; }
+.call-step:not(.is-static) { cursor: pointer; }
+.call-step:not(.is-static):hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.call-step:not(.is-static):focus-visible { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 2px; }
+.call-step-title { font: var(--typography-label-font-weight) var(--typography-body-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); display: flex; gap: var(--spacing-2); align-items: baseline; }
+.call-step-title::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: var(--rounded-full); background: var(--color-primary); color: var(--color-on-primary); font-size: var(--typography-body-sm-font-size); }
+.call-step-text { font-size: var(--typography-body-sm-font-size); color: var(--color-ink-soft); }
+.call-step-state { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
+.call-step-go { color: var(--color-primary); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); }
+.call-step-go::after { content: " →"; }
+/* Filtres en pastille (filter-chip), matrice et journal. */
+.sec-filters { display: flex; flex-wrap: wrap; gap: var(--spacing-2); margin-bottom: var(--spacing-3); }
+.filter-chip { min-height: var(--spacing-hit-target-min); padding: 0 var(--spacing-3); border-radius: var(--rounded-full); border: 1px solid var(--color-line); background: var(--color-surface-raised); color: var(--color-ink); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); cursor: pointer; }
+.filter-chip:hover, .filter-chip.is-hover { border-color: var(--color-primary); color: var(--color-primary); }
+.filter-chip:focus-visible, .filter-chip.is-focus { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 2px; }
+.filter-chip[aria-pressed="true"] { background: var(--color-primary-soft); border-color: var(--color-primary); color: var(--color-ink); box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary); }
+.filter-chip[aria-pressed="true"]::before { content: "✓ "; }
+.sec-table-wrap { overflow-x: auto; }
+.sec-matrix { width: 100%; border-collapse: collapse; font-size: var(--typography-body-sm-font-size); }
+.sec-matrix th { text-align: left; padding: var(--spacing-1) var(--spacing-2); color: var(--color-ink-soft); border-bottom: 1px solid var(--color-line); }
+.sec-matrix td { padding: var(--spacing-2); border-bottom: 1px solid var(--color-line); vertical-align: middle; }
+.sec-matrix tr:last-child td { border-bottom: 0; }
+.sec-matrix tr[hidden] { display: none; }
+.mx-toggle { display: flex; align-items: center; gap: var(--spacing-1); padding: 0; background: none; border: 0; color: var(--color-ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.sec-matrix tr.mx-row:hover td { background: var(--color-primary-soft); }
+.mx-toggle:hover .disclosure-row-chevron { color: var(--color-primary); }
+.mx-toggle:focus-visible { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+.mx-write { font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); color: var(--color-ink-soft); }
+.mx-detail td { background: var(--color-surface); padding: 0; }
+.mx-detail-body { margin: 0 var(--spacing-2) var(--spacing-2) calc(26px + var(--spacing-2)); padding: var(--spacing-2) var(--spacing-3); background: var(--color-surface-raised); border-left: var(--spacing-stroke-min) solid var(--color-primary); font-size: var(--typography-body-sm-font-size); }
+.rules-legend { display: flex; flex-wrap: wrap; gap: var(--spacing-2) var(--spacing-4); margin-top: var(--spacing-3); font-size: var(--typography-body-sm-font-size); color: var(--color-ink-soft); }
+.rules-legend .status-chip { margin-right: var(--spacing-1); }
+.sec-rows { display: grid; gap: var(--spacing-2); margin: 0; padding: 0; list-style: none; }
+/* disclosure-row (DESIGN.md), the same pattern and classes as bar.js's journal preview. */
+.sec-row { background: var(--color-surface); border-radius: var(--rounded-sm); }
+.sec-row-head { display: flex; align-items: center; gap: var(--spacing-2); width: 100%; padding: var(--spacing-2); background: transparent; color: var(--color-ink); border: 0; text-align: left; cursor: pointer; }
+.sec-row-sub { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
+.sec-empty { margin: 0; color: var(--color-ink-soft); }
+/* Boutons d'action : un état au survol (CAP-10), comme dans la maquette. */
+.sec-main .button-primary:hover, .sec-main .button-secondary:hover, .sec-main .button-secondary.is-hover { transform: translateY(-1px); }
+.sec-main .button-secondary:hover, .sec-main .button-secondary.is-hover { background: var(--color-primary-soft); }
+.sec-main .button-secondary.is-focus { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 2px; }
+/* Légende « Ce qui se clique » : chaque affordance au repos, au survol et au focus. */
+.legend { display: grid; gap: var(--spacing-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.legend-item { display: grid; gap: var(--spacing-2); align-content: start; padding: var(--spacing-3); border: 1px solid var(--color-line); border-radius: var(--rounded-sm); }
+.legend-item p { margin: 0; }
+.legend-states { display: grid; gap: var(--spacing-2); }
+.legend-states > div { display: grid; grid-template-columns: 64px 1fr; gap: var(--spacing-2); align-items: center; color: var(--color-ink-soft); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); }

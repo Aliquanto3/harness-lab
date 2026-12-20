@@ -655,41 +655,107 @@ body.annex-page {
   content: "🌐 ";
 }
 
-/* DESIGN.md > button-primary, button-secondary: neutral primary, outlined secondary, flat when unavailable. */
+/* COMMON BUTTON TEMPLATE (K-13). One template for every page: `.button-primary` (neutral, filled),
+   `.button-secondary` (outlined, soft ground on hover), flat and `not-allowed` when disabled.
+   `<a>` and `<button>` render the same (inline-flex, label centred, never underlined).
+   The workshop sheets' own names (`.llm-button-*`, `.rag-button-*`) are listed here and carry no
+   rule of their own, except `white-space: normal` where their labels may wrap. The MCP sheet's
+   `.mcp-button-*` (smaller, compact) stays in mcp.css until F3 adopts this template. */
 .annex-page .button-primary,
-.annex-page .button-secondary {
+.annex-page .button-secondary,
+.llm-button-primary,
+.llm-button-secondary,
+.rag-button-primary,
+.rag-button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: var(--spacing-hit-target-min);
   padding: 0 var(--spacing-4);
   border-radius: var(--rounded-md);
   font: var(--typography-label-font-weight) calc(var(--typography-label-font-size) * 1.15) /
     var(--typography-label-line-height) var(--typography-label-font-family);
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.annex-page .button-primary {
+.annex-page .button-primary,
+.llm-button-primary,
+.rag-button-primary {
   background: var(--color-button);
   color: var(--color-on-button);
   border: 1px solid var(--color-button);
 }
 
-.annex-page .button-primary:hover:not(:disabled) {
+.annex-page .button-primary:hover:not(:disabled),
+.llm-button-primary:hover:not(:disabled),
+.rag-button-primary:hover:not(:disabled) {
   background: var(--color-button-hover);
 }
 
-.annex-page .button-secondary {
+.annex-page .button-secondary,
+.llm-button-secondary,
+.rag-button-secondary {
   background: var(--color-surface-raised);
   color: var(--color-ink);
   border: 1px solid var(--color-line-strong);
 }
 
+.annex-page .button-secondary:hover:not(:disabled),
+.llm-button-secondary:hover:not(:disabled),
+.rag-button-secondary:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+
 .annex-page .button-primary:disabled,
-.annex-page .button-secondary:disabled {
+.annex-page .button-secondary:disabled,
+.llm-button-primary:disabled,
+.llm-button-secondary:disabled,
+.rag-button-primary:disabled,
+.rag-button-secondary:disabled {
   cursor: not-allowed;
   box-shadow: none;
   background: var(--color-surface);
   color: var(--color-ink-soft);
   border-color: var(--color-line-strong);
+}
+
+/* COMMON TABS (K-13): `<div class="tabs" role="tablist">` with `<button role="tab">` children,
+   the selected one marked by `aria-selected="true"`: outlined with a primary underline. RAG uses
+   it; the MCP primitives' tabs (`.mcp-tab`, mcp.css) move to it with F3. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: var(--spacing-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.tabs [role="tab"] {
+  padding: var(--spacing-2) var(--spacing-3);
+  background: transparent;
+  color: var(--color-ink);
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--rounded-sm) var(--rounded-sm) 0 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs [role="tab"]:hover {
+  background: var(--color-primary-soft);
+}
+
+.tabs [role="tab"][aria-selected="true"] {
+  border-color: var(--color-line-strong);
+  border-bottom-color: var(--color-primary);
+  font-weight: 600;
+}
+
+.tabs [role="tab"]:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .annex-page .button-primary:focus-visible,
@@ -2561,7 +2627,7 @@ body.stage-mode .right .pane-hide {
 .annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-head {
   grid-template-columns: 32px minmax(0, 1fr) auto;
   grid-template-areas:
-    "logo title foot"
+    "logo title title"
     "logo size foot";
   align-items: center;
   gap: 0 var(--spacing-2);
@@ -2599,12 +2665,13 @@ body.stage-mode .right .pane-hide {
   grid-area: foot;
   flex-wrap: nowrap;
   justify-content: flex-end;
+  white-space: nowrap;
 }
 
+/* Mo-03: the name is never cut by « … »; a long one goes to a second line. */
 .annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-origin,

@@ -710,7 +710,8 @@ def test_diagnostic_and_models_pages_size_their_text_by_the_tokens():
     for name in ("diagnostic.html",):
         page = (STATIC_DIR / name).read_text(encoding="utf-8")
         assert '<body class="annex-page">' in page, name
-        css = _COMMENTS[".css"].sub("", "\n".join(re.findall(r"<style>(.*?)</style>", page, re.S)))
+        # C5: the page's styles moved to diagnostic.css.
+        css = _COMMENTS[".css"].sub("", (STATIC_DIR / "diagnostic.css").read_text(encoding="utf-8"))
         offenders += [f"{name}: {m.group(0)}" for m in re.finditer(r"\d(?:\.\d+)?r?em\b", css)]
         for prop, value in _FONT_DECLARATION.findall(css):
             if "var(--typography-" not in value and value.strip() not in {"inherit"}:
@@ -719,8 +720,8 @@ def test_diagnostic_and_models_pages_size_their_text_by_the_tokens():
     shared = (STATIC_DIR / "pages.css").read_text(encoding="utf-8")
     for rule in (
         ".annex-page .hosting-tag-network {",
-        ".annex-page .button-primary {",
-        ".annex-page .button-secondary {",
+        ".annex-page .button-primary,",
+        ".annex-page .button-secondary,",
         ".annex-page .field-input {",
         # Lot 3 of 2026-10-04: the cards of « Diagnostic et modèles ».
         ".annex-page .model-grid {",
@@ -786,7 +787,12 @@ def test_the_guard_on_button_fills_sees_a_primary_fill():
 
 
 def test_primary_buttons_are_neutral_and_secondary_ones_outlined():
-    rules = {sel: body for _, sel, body in _style_rules()}
+    # C5: the template of pages.css lists the workshops' names in one selector list.
+    rules = {}
+    for _, sel, body in _style_rules():
+        for one in sel.split(","):
+            rules.setdefault(one.strip(), "")
+            rules[one.strip()] += body
     primary = rules[".llm-button-primary"]
     assert "background: var(--color-button)" in primary
     assert "color: var(--color-on-button)" in primary
@@ -914,7 +920,7 @@ def test_a_disabled_button_keeps_its_text_readable():
 
 
 def test_the_d1_inert_button_is_opaque_and_drawn_with_a_dashed_strong_border():
-    for name in ("app.css", "diagnostic.html", "rag.css", "llm.css"):
+    for name in ("app.css", "diagnostic.css", "rag.css", "llm.css"):
         text = (STATIC_DIR / name).read_text(encoding="utf-8")
         rules = [b for sel, b in _disabled_rules(text) if "data-d1" in sel]
         assert len(rules) == 1, name
@@ -926,7 +932,7 @@ def test_the_d1_inert_button_is_opaque_and_drawn_with_a_dashed_strong_border():
 
 def test_ok_states_use_the_soft_green_not_the_gold():
     expectations = {
-        "diagnostic.html": ".diagnostic-list > li.ok {",
+        "diagnostic.css": ".diagnostic-list > li.ok {",
         "agent-eval.css": ".ae-status.passed {",
         "agent-case-form.css": ".ae-verdict.fails {",
         "mcp.css": ".mcp-risk-chip {",
@@ -957,3 +963,52 @@ def test_no_text_is_written_in_the_muted_or_line_grey():
             if re.search(r"(?<![\w-])color:\s*var\(--color-(muted|line|line-strong)\)", line):
                 offenders.append(f"{path.name}:{number}: {line.strip()}")
     assert not offenders, offenders
+
+
+# ---------- lot C (C5): common components, styles out of the pages, sizes by tokens ----------
+
+
+def test_security_and_diagnostic_pages_have_no_inline_style():
+    """K-13: their styles live in security.css and diagnostic.css, linked after pages.css."""
+    for name in ("security", "diagnostic"):
+        html = (STATIC_DIR / f"{name}.html").read_text(encoding="utf-8")
+        assert "<style" not in html and " style=" not in html, name
+        pages = html.index('href="/static/pages.css"')
+        assert html.index(f'href="/static/{name}.css"') > pages, name
+        assert (STATIC_DIR / f"{name}.css").read_text(encoding="utf-8").strip(), name
+
+
+def test_llm_css_writes_no_font_size_in_pixels():
+    """K-13: every size of llm.css reads the type ramp (so the projection scales it too)."""
+    css = _COMMENTS[".css"].sub("", (STATIC_DIR / "llm.css").read_text(encoding="utf-8"))
+    offenders = [
+        line.strip()
+        for line in css.splitlines()
+        if re.search(r"\bfont(-size)?:[^;]*\b\d+(\.\d+)?px\b", line)
+    ]
+    assert not offenders, offenders
+
+
+def test_one_button_template_and_one_tab_style_in_pages_css():
+    """K-13: the workshop sheets no longer redraw the buttons or the tabs; pages.css documents
+    the template and the tabs, and the label of an `<a>` button is centred and not underlined."""
+    pages = (STATIC_DIR / "pages.css").read_text(encoding="utf-8")
+    assert "COMMON BUTTON TEMPLATE" in pages and "COMMON TABS" in pages
+    template = pages[pages.index("COMMON BUTTON TEMPLATE") :]
+    body = template[template.index("{") : template.index("}")]
+    assert "display: inline-flex;" in body and "text-decoration: none;" in body
+    for name in ("llm.css", "rag.css"):
+        css = (STATIC_DIR / name).read_text(encoding="utf-8")
+        assert "border: 1px solid var(--color-button)" not in css, name
+    assert 'class="tabs rag-tabs"' in (STATIC_DIR / "rag.html").read_text(encoding="utf-8")
+    assert '[role="tab"]' not in (STATIC_DIR / "rag.css").read_text(encoding="utf-8")
+
+
+def test_pane_numbers_are_written_once_in_reading_order():
+    """H-18: the number of a pane is its place in the reading order, written in the page and
+    never recomputed from the panes shown (hidden or on stage keep theirs)."""
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    numbers = re.findall(r'class="pane-step"[^>]*>(\d)<', html)
+    assert numbers == ["1", "2", "3", "4"]
+    stage = (STATIC_DIR / "stage.js").read_text(encoding="utf-8")
+    assert '["human", "ctx", "orch", "schema"].indexOf(id) + 1' in stage
