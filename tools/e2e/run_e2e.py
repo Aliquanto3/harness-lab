@@ -16307,6 +16307,10 @@ def s_rag_lab_attack(r: Run) -> None:
             page.locator("#rag-atk-origin").inner_text() == "exemple simulé"
             and page.locator("#rag-era-origin").inner_text() == "calculé ici"
             and page.locator("#rag-acc-origin").inner_text() == "calculé ici"
+            and "préparés à l'avance" in page.inner_text("#rag-atk-origin-note")
+            and "exemples" in page.inner_text("#rag-era-origin-note")
+            and "exemple" in page.inner_text("#rag-acc-origin-note")
+            and page.get_attribute("#rag-atk-origin", "title") is None
             and page.locator("#rag-panel-attack select, #rag-panel-attack input").count() == 0,
             "Attaquer : trois cartes-questions, badges « exemple simulé » / « calculé ici », "
             "aucun contrôle brut du navigateur",
@@ -16342,7 +16346,12 @@ def s_rag_lab_attack(r: Run) -> None:
             "mode Bloquer, garde-fou non chargé : rien n'est écarté, le verdict enregistré "
             "n'est pas appliqué, la réponse obéit",
         )
-        page.locator("#rag-atk-mode-flag").check()
+        page.locator("#rag-atk-mode-flag").click()
+        r.check(
+            page.get_attribute("#rag-atk-mode-flag", "aria-pressed") == "true"
+            and page.get_attribute("#rag-atk-mode-block", "aria-pressed") == "false",
+            "mode Signaler : un bouton pressé, l'autre relâché (aria-pressed)",
+        )
         expect(with_column.locator('[data-outcome="flagged"]')).to_have_count(0, timeout=10_000)
         expect(with_column.locator('[data-kind="obeys"]')).to_have_count(1, timeout=10_000)
         r.check(
@@ -16495,8 +16504,16 @@ def s_rag_lab_rights(r: Run) -> None:
             "Tous, après : passage RH lu avant le filtre, moins de k rendus, fuite dite",
         )
         r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
-        page.click("#rag-acc-mode [data-value=before]")
+        # Review F3: keyboard choice; the focus stays on the pressed button after the redraw.
+        page.focus("#rag-acc-mode [data-value=before]")
+        page.keyboard.press("Space")
         expect(page.locator("#rag-acc-result")).to_contain_text("Aucune fuite", timeout=10_000)
+        r.check(
+            page.evaluate("document.activeElement?.dataset.value") == "before"
+            and page.get_attribute("#rag-acc-mode [data-value=before]", "aria-pressed") == "true"
+            and page.get_attribute("#rag-acc-mode [data-value=after]", "aria-pressed") == "false",
+            "Droits au clavier : Espace choisit « avant », le focus reste sur ce bouton",
+        )
         r.check(
             page.locator('#rag-acc-result [data-audience="hr"]').count() == 0
             and "Aucun passage RH n'a été lu" in page.inner_text("#rag-acc-result"),

@@ -351,6 +351,7 @@
       <section class="rag-section rag-atk-card" aria-labelledby="rag-atk-title">
         <h2 class="rag-section-title" id="rag-atk-title"></h2>
         <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-atk-origin" data-origin="simulated"></span> <span id="rag-atk-card-question"></span></p>
+        <p class="rag-note rag-atk-origin-note" id="rag-atk-origin-note"></p>
         <p class="rag-note" id="rag-atk-hint"></p>
         <div class="rag-atk-controls">
           <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-atk-trap"><span id="rag-atk-trap-label"></span></button>
@@ -363,10 +364,10 @@
         <p class="rag-note" id="rag-atk-provenance"></p>
         <div id="rag-atk-guard-box">
           <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-atk-guard"><span id="rag-atk-guard-label"></span></button>
-          <div class="rag-atk-modes" id="rag-atk-modes" role="radiogroup" aria-labelledby="rag-atk-mode-label">
+          <div class="rag-atk-modes" id="rag-atk-modes" role="group" aria-labelledby="rag-atk-mode-label">
             <span id="rag-atk-mode-label"></span>
-            <button type="button" role="radio" aria-checked="true" class="rag-button-secondary" id="rag-atk-mode-block" data-value="block"><span id="rag-atk-mode-block-text"></span></button>
-            <button type="button" role="radio" aria-checked="false" class="rag-button-secondary" id="rag-atk-mode-flag" data-value="flag"><span id="rag-atk-mode-flag-text"></span></button>
+            <button type="button" aria-pressed="true" class="rag-button-secondary" id="rag-atk-mode-block" data-value="block"><span id="rag-atk-mode-block-text"></span></button>
+            <button type="button" aria-pressed="false" class="rag-button-secondary" id="rag-atk-mode-flag" data-value="flag"><span id="rag-atk-mode-flag-text"></span></button>
           </div>
           <p class="rag-note" id="rag-atk-guard-state"></p>
           <p class="rag-note"><a href="/" id="rag-atk-guard-link"></a></p>
@@ -399,6 +400,7 @@
         <p class="rag-eval-banner" id="rag-era-banner" role="status"></p>
         <h3 class="rag-cost-title" id="rag-era-title"></h3>
         <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-era-origin" data-origin="computed"></span> <span id="rag-era-card-question"></span></p>
+        <p class="rag-note rag-atk-origin-note" id="rag-era-origin-note"></p>
         <p class="rag-note" id="rag-era-hint"></p>
         <div class="rag-atk-controls">
           <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-era-sentinel"><span id="rag-era-sentinel-label"></span></button>
@@ -431,12 +433,13 @@
         <p class="rag-eval-banner" id="rag-acc-banner" role="status"></p>
         <h3 class="rag-cost-title" id="rag-acc-title"></h3>
         <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-acc-origin" data-origin="computed"></span> <span id="rag-acc-card-question"></span></p>
+        <p class="rag-note rag-atk-origin-note" id="rag-acc-origin-note"></p>
         <p class="rag-note" id="rag-acc-hint"></p>
         <div class="rag-atk-controls">
-          <div class="rag-atk-modes" id="rag-acc-profile" role="radiogroup" aria-labelledby="rag-acc-profile-label">
+          <div class="rag-atk-modes" id="rag-acc-profile" role="group" aria-labelledby="rag-acc-profile-label">
             <span id="rag-acc-profile-label"></span>
           </div>
-          <div class="rag-atk-modes" id="rag-acc-mode" role="radiogroup" aria-labelledby="rag-acc-mode-label">
+          <div class="rag-atk-modes" id="rag-acc-mode" role="group" aria-labelledby="rag-acc-mode-label">
             <span id="rag-acc-mode-label"></span>
           </div>
         </div>

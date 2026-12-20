@@ -6,7 +6,7 @@
 // would replace the hooks of the story 17. Every text is drawn as text (`textContent`).
 
 import { $, el, registerTab } from "./rag.js";
-import { drawOrigin, isChecked, setChecked } from "./rag-attack.js";
+import { drawOrigin, isChecked, setChecked } from "./rag-attack-common.js";
 import { whileLoading } from "./rag-loading.js";
 
 const er = {
@@ -60,7 +60,7 @@ function drawControls() {
   if (!er.body) return;
   $("rag-era-banner").textContent = t("banner_text");
   $("rag-era-title").textContent = t("title_text");
-  drawOrigin("rag-era-origin", "rag-era-card-question", er.body.texts);
+  drawOrigin("rag-era", er.body.texts);
   $("rag-era-hint").textContent = t("hint_text");
   $("rag-era-sentinel-label").textContent = t("sentinel_label_text", { title: er.body.doc.title_text });
   setChecked($("rag-era-sentinel"), er.sentinel);

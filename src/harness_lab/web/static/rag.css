@@ -2410,11 +2410,11 @@ body.rag-page {
   align-items: center;
   gap: var(--spacing-2);
   margin: var(--spacing-2) 0;
-  font-weight: 600;
+  font-weight: var(--typography-label-font-weight);
 }
 
 .rag-atk-origin[data-origin="computed"] {
-  border-color: var(--color-success-line, var(--color-primary));
+  border-color: var(--color-state-ok);
   color: var(--color-ink);
   background: var(--color-primary-soft);
 }
@@ -2433,22 +2433,23 @@ body.rag-page {
   gap: var(--spacing-2);
 }
 
-/* A switch or a radio button that is on: primary outline and a tick, so the state is not colour alone. */
+/* A switch that is on or a pressed choice: primary outline and a tick, so the state is not colour
+   alone; the tick stays out of the accessible name (the state is read from aria-checked / aria-pressed). */
 .rag-button-secondary[role="switch"][aria-checked="true"],
-.rag-button-secondary[role="radio"][aria-checked="true"] {
+.rag-atk-modes > .rag-button-secondary[aria-pressed="true"] {
   border-color: var(--color-primary);
   box-shadow: inset 0 0 0 1px var(--color-primary);
   background: var(--color-primary-soft);
-  font-weight: 600;
+  font-weight: var(--typography-label-font-weight);
 }
 
 .rag-button-secondary[role="switch"][aria-checked="true"]::before,
-.rag-button-secondary[role="radio"][aria-checked="true"]::before {
-  content: "✓\00a0";
+.rag-atk-modes > .rag-button-secondary[aria-pressed="true"]::before {
+  content: "✓\00a0" / "";
 }
 
 .rag-button-secondary[role="switch"]:focus-visible,
-.rag-button-secondary[role="radio"]:focus-visible {
+.rag-atk-modes > .rag-button-secondary:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }

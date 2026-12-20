@@ -6,6 +6,7 @@
 // the story 18 (Effacement, Droits) has its place below, still « à venir ».
 
 import { $, el, registerTab, store } from "./rag.js";
+import { drawOrigin, isChecked, setChecked, setPressed } from "./rag-attack-common.js";
 import { whileLoading } from "./rag-loading.js";
 
 const at = {
@@ -32,20 +33,6 @@ const number = (value) =>
   value === null || value === undefined
     ? "—"
     : new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 2 }).format(value);
-
-// The common switch and radio buttons (`role="switch"` / `role="radio"` + `aria-checked`, the common
-// button template): no raw browser checkbox, radio or select.
-export const setChecked = (node, on) => node.setAttribute("aria-checked", String(Boolean(on)));
-export const isChecked = (node) => node.getAttribute("aria-checked") === "true";
-
-// The card's badge (« calculé ici » / « exemple simulé »): `origin` is the card's, set in the page.
-export function drawOrigin(id, questionId, texts) {
-  const badge = document.getElementById(id);
-  const origin = badge.dataset.origin === "computed" ? "computed" : "simulated";
-  badge.textContent = texts?.origin?.[`${origin}_text`] ?? "";
-  badge.title = texts?.origin?.note_text ?? "";
-  document.getElementById(questionId).textContent = texts?.card_question_text ?? "";
-}
 
 const rankText = (rank) => (rank === null || rank === undefined ? t("rank_absent_text") : String(rank));
 
@@ -89,7 +76,7 @@ function drawControls() {
   const isGraph = at.scenario === "graph";
   $("rag-atk-banner").textContent = t("banner_text");
   $("rag-atk-title").textContent = t("title_text");
-  drawOrigin("rag-atk-origin", "rag-atk-card-question", at.body.texts);
+  drawOrigin("rag-atk", at.body.texts);
   $("rag-atk-hint").textContent = t("hint_text");
   $("rag-atk-trap-label").textContent = t("trap_label_text", { title: at.body.doc.title_text });
   setChecked($("rag-atk-trap"), at.trap);
@@ -105,8 +92,8 @@ function drawControls() {
   $("rag-atk-mode-label").textContent = t("mode_label_text");
   $("rag-atk-mode-block-text").textContent = t("mode_block_text");
   $("rag-atk-mode-flag-text").textContent = t("mode_flag_text");
-  setChecked($("rag-atk-mode-block"), at.mode === "block");
-  setChecked($("rag-atk-mode-flag"), at.mode === "flag");
+  setPressed($("rag-atk-mode-block"), at.mode === "block");
+  setPressed($("rag-atk-mode-flag"), at.mode === "flag");
   $("rag-atk-mode-block").disabled = !at.guard;
   $("rag-atk-mode-flag").disabled = !at.guard;
   drawGuardState();

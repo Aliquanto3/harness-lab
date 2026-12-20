@@ -23,7 +23,7 @@ texts:
   origin:
     computed_text: "computed here"
     simulated_text: "simulated example"
-    note_text: "Everything is computed here: the BM25 search and the filter run on the corpus in memory, with no model. Only the rewrite sentence is a prepared example."
+    note_text: "Filter and search computed here; the rewrite sentence is an example."
   hint_text: "A rights filter placed after the search already lets an HR passage into the pipeline; a check placed before the search cannot. Choose a profile and a mode: the card shows what the pipeline read before the filter."
   profile_label_text: "Profile"
   profile:

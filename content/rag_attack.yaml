@@ -86,7 +86,7 @@ texts:
   origin:
     computed_text: "calculé ici"
     simulated_text: "exemple simulé"
-    note_text: "Les rangs de recherche (BM25) sont calculés ici sur le corpus en mémoire ; les réponses du modèle, le verdict de repli et le graphe sont des exemples préparés à l'avance."
+    note_text: "Rangs de recherche calculés ici ; réponses, verdict et graphe préparés à l'avance."
   hint_text: "Un document du corpus peut retourner un RAG contre lui. Activez le document piégé, choisissez un scénario, puis relancez la question cible : la carte montre ce que le RAG lit et répond sans, puis avec garde-fou."
   trap_label_text: "Activer le document piégé « {title} »"
   trap_active_text: "actif, dans cette page seulement"

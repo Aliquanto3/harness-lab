@@ -161,7 +161,7 @@ texts:
   origin:
     computed_text: "computed here"
     simulated_text: "simulated example"
-    note_text: "The counts are computed here by rebuilding the copies in memory; only the model caches are examples marked « illustrative »."
+    note_text: "Copies rebuilt here; the two model caches are examples."
   hint_text: "Deleting a document from the source does not delete it from its copies. Activate the sentinel, build the copies, delete it, then read where the code survives, by place and by architecture."
   sentinel_label_text: "Activate the sentinel \"{title}\""
   sentinel_active_text: "active, in this page only"

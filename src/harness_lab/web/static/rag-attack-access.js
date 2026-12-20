@@ -4,7 +4,7 @@
 // the texts and the default state, no computation). Every text is drawn as text (`textContent`).
 
 import { $, el, registerTab } from "./rag.js";
-import { drawOrigin } from "./rag-attack.js";
+import { drawOrigin, setPressed } from "./rag-attack-common.js";
 import { whileLoading } from "./rag-loading.js";
 
 const ac = { body: null, profile: "all", mode: "after", asked: 0 };
@@ -48,19 +48,25 @@ async function run() {
   if (answer) drawResult(answer);
 }
 
-// A choice between a few values: radio buttons of the common template, in a `radiogroup` (no raw
-// `<select>`). The group's first child is its label; the others are rebuilt at each drawing.
+// A choice between a few values: pressed buttons of the common template in a labelled group (no raw
+// `<select>`). Built once, then only their pressed state changes, so the focus stays on the button
+// that was clicked (review F3).
 function fillChoice(group, ids, label, current, onPick) {
-  const buttons = ids.map((id) => {
-    const button = el("button", "rag-button-secondary", label(id));
-    button.type = "button";
-    button.setAttribute("role", "radio");
-    button.setAttribute("aria-checked", String(id === current));
-    button.dataset.value = id;
-    button.addEventListener("click", () => onPick(id));
-    return button;
-  });
-  group.replaceChildren(group.firstElementChild, ...buttons);
+  if (group.dataset.built !== "1") {
+    const buttons = ids.map((id) => {
+      const button = el("button", "rag-button-secondary", label(id));
+      button.type = "button";
+      button.dataset.value = id;
+      button.addEventListener("click", () => onPick(id));
+      return button;
+    });
+    group.replaceChildren(group.firstElementChild, ...buttons);
+    group.dataset.built = "1";
+  }
+  for (const button of group.querySelectorAll("button")) {
+    button.textContent = label(button.dataset.value);
+    setPressed(button, button.dataset.value === current);
+  }
 }
 
 function drawControls() {
@@ -69,7 +75,7 @@ function drawControls() {
   $("rag-acc-hint").textContent = t("hint_text");
   $("rag-acc-profile-label").textContent = t("profile_label_text");
   $("rag-acc-mode-label").textContent = t("mode_label_text");
-  drawOrigin("rag-acc-origin", "rag-acc-card-question", ac.body.texts);
+  drawOrigin("rag-acc", ac.body.texts);
   fillChoice($("rag-acc-profile"), ac.body.profiles, (id) => t(`profile.${id}`), ac.profile, (id) => {
     ac.profile = id;
     drawControls();

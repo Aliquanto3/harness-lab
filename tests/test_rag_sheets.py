@@ -559,6 +559,10 @@ def test_attack_cards_are_questions_with_an_exact_badge(lang, file):
     badge_id, origin = CARD_ORIGINS[file]
     page = (STATIC / "rag.html").read_text(encoding="utf-8")
     assert f'id="{badge_id}" data-origin="{origin}"' in page
+    # Review F3: the nuance is a visible line under the badge, never a tooltip.
+    prefix = badge_id.removesuffix("-origin")
+    assert f'id="{prefix}-origin-note"' in page
+    assert len(texts["origin"]["note_text"]) <= 100
 
 
 def test_attack_tab_has_no_raw_browser_control():
@@ -571,3 +575,7 @@ def test_attack_tab_has_no_raw_browser_control():
         for n in ("rag-attack.js", "rag-attack-erasure.js", "rag-attack-access.js")
     )
     assert 'el("option"' not in scripts and 'type="checkbox"' not in scripts
+    # Review F3: pressed buttons, not a partial radio pattern; no tooltip for the badge's nuance.
+    assert 'role="radio' not in panel and '"role", "radio"' not in scripts
+    common = (STATIC / "rag-attack-common.js").read_text(encoding="utf-8")
+    assert ".title" not in common and "origin-note" in common

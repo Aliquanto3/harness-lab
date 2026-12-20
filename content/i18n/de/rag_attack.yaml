@@ -82,7 +82,7 @@ texts:
   origin:
     computed_text: "hier berechnet"
     simulated_text: "simuliertes Beispiel"
-    note_text: "Die Suchränge (BM25) werden hier auf dem Korpus im Speicher berechnet; die Antworten des Modells, das Ersatzurteil und der Graph sind vorbereitete Beispiele."
+    note_text: "Suchränge hier berechnet; Antworten, Urteil und Graph im Voraus vorbereitet."
   hint_text: "Ein Dokument des Korpus kann ein RAG gegen sich selbst wenden. Aktivieren Sie das präparierte Dokument, wählen Sie ein Szenario und stellen Sie die Zielfrage erneut: Die Karte zeigt, was das RAG liest und antwortet, erst ohne, dann mit Leitplanke."
   trap_label_text: "Präpariertes Dokument „{title}“ aktivieren"
   trap_active_text: "aktiv, nur in dieser Seite"

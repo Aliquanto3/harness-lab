@@ -82,7 +82,7 @@ texts:
   origin:
     computed_text: "computed here"
     simulated_text: "simulated example"
-    note_text: "The search ranks (BM25) are computed here on the corpus in memory; the model's answers, the fallback verdict and the graph are examples prepared in advance."
+    note_text: "Search ranks computed here; answers, verdict and graph prepared in advance."
   hint_text: "A corpus document can turn a RAG against itself. Activate the trapped document, pick a scenario, then rerun the target question: the card shows what the RAG reads and answers without, then with a guardrail."
   trap_label_text: "Activate the trapped document \"{title}\""
   trap_active_text: "active, in this page only"

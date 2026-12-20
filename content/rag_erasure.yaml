@@ -163,7 +163,7 @@ texts:
   origin:
     computed_text: "calculé ici"
     simulated_text: "exemple simulé"
-    note_text: "Les décomptes sont calculés ici en reconstruisant les copies en mémoire ; seuls les caches du modèle sont des exemples marqués « illustratif »."
+    note_text: "Copies reconstruites ici ; les deux caches de modèle sont des exemples."
   hint_text: "Supprimer un document de la source ne le supprime pas de ses copies. Activez la sentinelle, construisez les copies, supprimez-la, puis lisez où le code survit, par endroit et par architecture."
   sentinel_label_text: "Activer la sentinelle « {title} »"
   sentinel_active_text: "active, dans cette page seulement"
