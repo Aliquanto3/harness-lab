@@ -659,3 +659,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 11:26 · C5 · review · passe 1 : 2 medium corrigés (CA9 à 16 cartes, 53 à 55 px, aucun nom coupé ; survol exclu des boutons inertes), 3 nits corrigés, 3 rejetés ; CA1 de cloud_catalog rouge sur main depuis Scaleway (I15, autre session) ; PR #244, CI verte · 420a1c86
 - 2026-12-20 11:26 · C5 · review · passe 2 lancée (Sonnet, + correctif CA1 cloud_catalog) · 420a1c86
 - 2026-12-20 11:32 · C5 · review · passe 2 : 0 constat ; CA1 de cloud_catalog réaligné sur Scaleway (commit à part) ; E2E 64/64 · 48947dc1
+- 2026-12-20 11:33 · E3 · dev · lancé, étape 1 seulement : trois consignes témoins à relire par Anaël (point de contrôle), sans code · -
