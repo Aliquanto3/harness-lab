@@ -2622,6 +2622,113 @@ body.stage-mode .right .pane-hide {
   outline-offset: 2px;
 }
 
+/* H7: « Une question ? », at the top of the glossary panel: the question, then at most three
+   passages copied word for word, each under its source, the words found marked. */
+.ask {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-height: 0;
+  padding-bottom: var(--spacing-2);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ask-heading {
+  margin: 0;
+  font-size: var(--typography-body-font-size);
+}
+
+.ask-form {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.ask-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ask-results {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.ask-results[hidden] {
+  display: none;
+}
+
+.ask-method,
+.ask-source {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.ask-list {
+  margin: var(--spacing-2) 0 0;
+  padding-left: var(--spacing-4);
+}
+
+.ask-result + .ask-result {
+  margin-top: var(--spacing-3);
+}
+
+.ask-excerpt {
+  margin: var(--spacing-1) 0 0;
+  padding-left: var(--spacing-2);
+  border-left: 3px solid var(--color-line-strong);
+}
+
+.ask-excerpt mark {
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.ask-source-link,
+.ask-more {
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+  border: 0;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ask-source-link:focus-visible,
+.ask-more:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ask-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .ask-excerpt mark {
+    background: Mark;
+    color: MarkText;
+  }
+
+  .ask-source-link,
+  .ask-more {
+    color: LinkText;
+  }
+}
+
 /* Charte v2.1: the gold rule under a page's title (each page but the Atelier Harnais, whose
    title is read by screen readers only). */
 .annex-page h1::after,

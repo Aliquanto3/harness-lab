@@ -92,6 +92,28 @@ common:
     search: "Chercher un terme"
     empty: "Aucun terme ne correspond."
     failed: "Le glossaire n'a pas pu être chargé."
+  # H7: a question answered from the guide, the glossary and the bricks' sheets, without any model.
+  ask:
+    button: "Une question ?"
+    button_title: "Chercher la réponse dans le guide, le glossaire et les fiches des briques, sans modèle"
+    heading: "Une question ?"
+    label: "Votre question"
+    placeholder: "Ex. : comment éteindre la mémoire courte ?"
+    submit: "Chercher"
+    method: "Trouvé par recherche de mots (BM25), sans modèle."
+    found:
+      one: "{count} extrait trouvé."
+      other: "{count} extraits trouvés."
+    empty: "Rien trouvé dans le guide pour ces mots. Essayez un autre mot, ou parcourez le glossaire."
+    browse: "Parcourir le glossaire"
+    too_long: "Question trop longue : 200 caractères au plus."
+    failed: "La recherche n'a pas abouti. Réessayez."
+    source_guide: "Guide d'utilisation"
+    source_glossary: "Glossaire : {term}"
+    source_brick: "Fiche de la brique {label}"
+    in_french: "(en français)"
+    read_all: "Lire tout le passage"
+    read_less: "Revenir à l'extrait"
   display:
     menu: "Affichage"
     theme: "Thème"

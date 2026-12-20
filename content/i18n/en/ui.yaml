@@ -83,6 +83,28 @@ common:
     search: "Search a term"
     empty: "No term matches."
     failed: "The glossary could not be loaded."
+  # H7: a question answered from the guide, the glossary and the bricks' sheets, without any model.
+  ask:
+    button: "A question?"
+    button_title: "Look for the answer in the guide, the glossary and the bricks' sheets, without any model"
+    heading: "A question?"
+    label: "Your question"
+    placeholder: "E.g. how do I turn off short-term memory?"
+    submit: "Search"
+    method: "Found by word search (BM25), without any model."
+    found:
+      one: "{count} excerpt found."
+      other: "{count} excerpts found."
+    empty: "Nothing found in the guide for these words. Try another word, or browse the glossary."
+    browse: "Browse the glossary"
+    too_long: "Question too long: 200 characters at most."
+    failed: "The search did not succeed. Try again."
+    source_guide: "User guide"
+    source_glossary: "Glossary: {term}"
+    source_brick: "Sheet of the {label} brick"
+    in_french: "(in French)"
+    read_all: "Read the whole passage"
+    read_less: "Back to the excerpt"
   display:
     menu: "Display"
     theme: "Theme"
