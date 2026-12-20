@@ -37,3 +37,11 @@ Rebase sur origin/main (E4 #268, R7 #269) : conflit simple dans `trainer.js` (ci
 - Important · low · second avis 4 · corrigé : un redimensionnement fermait la prédiction et annulait l'envoi sans un mot ; la boîte reste ouverte, replacée au-dessus du champ (E2E).
 - Important · low · second avis 5 · corrigé : `/formateur` dessinait chaque scénario rejoué (notes et bonnes réponses d'anciens scénarios en passant) ; `trainer.js` ne dessine qu'une fois le journal rejoué jusqu'au `seq` de `/api/state` (repli à 8 s). `_trainer_settled` n'attend plus 1,5 s : il vérifie qu'aucun scénario antérieur ne s'affiche. `SKIP_PREDICTION_JS` gardé : `quiz_prediction` couvre envoi, « Passer », Échap, Entrée, redimensionnement et parcours guidé.
 - Vérifié sans constat : 25 questions et 5 prédictions relues contre le contenu des scénarios ; un seul panneau flottant (D3) ; rien en stockage ni dans le contexte ; projection ; textes fr/en/de ; `GET /api/quiz` sans état de séance (mode serveur : contenu statique par langue de séance).
+
+### Passe 2 (2026-12-20, SHA revu cc7f673a, CI absente)
+
+Rebase sur origin/main (00c2bcd7, R8 #270). Revue ciblée sur les correctifs de la passe 1 ; aucun constat Important.
+
+- Nit, low, reviewer, reporté : `trainer.js` attend 8 s (repli) seulement si `/api/state` annonce un `seq` jamais atteint par le flux (journal tronqué) ; une séance sans journal (`seq` 0) ou vide n'attend pas, et un événement arrivé pendant le rejeu n'est pas perdu (il est appliqué, le dessin a lieu au `seq` de tête).
+- Vérifié sans défaut : `requires` validé par motif, aligné fr/en/de (test de structure), état lu à l'envoi (`predictionStep`) ; bouton pictogramme nommé (aria-label et title traduits), cible 32 px, focus visible, conversation inchangée (contrôle E2E) ; explications m8 Q2 et m9 Q1 exactes ; redimensionnement : le panneau est replacé, plus fermé.
+- Vérifications : controle_rapide, 509 tests ciblés verts, E2E `quiz_prediction` et `trainer_mode` : 70 réussis, 0 échec.
