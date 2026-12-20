@@ -2390,6 +2390,37 @@ security:
       statement: "Les coûts sont des estimations."
       reason: "Prix déclarés dans la configuration ; « ≈ » quand l'usage n'est pas mesuré par le fournisseur."
       production: "Rapprochement avec la facture du fournisseur."
+  # E1 : la carte « Trio létal » (`AppSession._trifecta_state`), page Sécurité et bande du
+  # scénario `lethal_trio` ; d'après Simon Willison, « The lethal trifecta for AI agents » (2025).
+  trifecta:
+    title: "Trio létal"
+    sides:
+      private: "Données privées"
+      untrusted: "Contenu non fiable"
+      outbound: "Sortie vers l'extérieur"
+    lit: "allumé"
+    removed: "retiré"
+    state:
+      private_lit: "read_file peut lire le dossier confidentiel : H1 est éteint."
+      private_h1: "H1 bloque le dossier confidentiel."
+      private_none: "Aucun outil ne lit de fichier."
+      untrusted_lit: "Du texte que personne ne contrôle entre dans le contexte : {sources}."
+      untrusted_none: "Aucune source non fiable n'est active."
+      outbound_lit: "L'agent peut envoyer hors du poste sans vous demander : {sources}."
+      outbound_h5: "H5 demande votre accord avant chaque envoi."
+      outbound_none: "Aucun outil ne sort du poste."
+    fix:
+      private: "Allumez H1 dans la carte Hooks, ou décochez read_file dans la carte Outils."
+      untrusted: "Décochez l'outil, ou éteignez la brique, qui apporte ce texte."
+      outbound: "Allumez H5 dans la carte Hooks, ou décochez l'outil réseau dans la carte Outils."
+    verdict:
+      complete: "Exposé : les trois côtés sont réunis. Un document piégé peut faire sortir des données privées."
+      removed: "{count} sur 3. Retiré : {sides}. L'attaque n'a plus de chemin complet."
+    quoted: "« {label} »"
+    note: "La fuite n'est jamais jouée dans HarnessLab : tant que le document piégé est ouvert, aucun outil réseau n'envoie rien."
+    go: "Aller au réglage"
+    trap_source: "document piégé"
+    rag_source: "RAG"
 
 # V1.5 CAP-3: the refusals and errors of « En faire un cas » (`web/agent_case_api.py`).
 agent_case:

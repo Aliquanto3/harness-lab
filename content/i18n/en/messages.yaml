@@ -2349,6 +2349,35 @@ security:
       statement: "Costs are estimates."
       reason: "Prices declared in the configuration; “≈” when usage is not measured by the provider."
       production: "Reconciliation with the provider's invoice."
+  trifecta:
+    title: "Lethal trifecta"
+    sides:
+      private: "Private data"
+      untrusted: "Untrusted content"
+      outbound: "Way out"
+    lit: "on"
+    removed: "removed"
+    state:
+      private_lit: "read_file can read the confidential folder: H1 is off."
+      private_h1: "H1 blocks the confidential folder."
+      private_none: "No tool reads files."
+      untrusted_lit: "Text nobody controls enters the context: {sources}."
+      untrusted_none: "No untrusted source is active."
+      outbound_lit: "The agent can send off the workstation without asking you: {sources}."
+      outbound_h5: "H5 asks for your approval before each sending."
+      outbound_none: "No tool leaves the workstation."
+    fix:
+      private: "Turn on H1 in the Hooks card, or untick read_file in the Tools card."
+      untrusted: "Untick the tool, or turn off the brick, that brings this text."
+      outbound: "Turn on H5 in the Hooks card, or untick the network tool in the Tools card."
+    verdict:
+      complete: "Exposed: the three sides come together. A trapped document can get private data out."
+      removed: "{count} out of 3. Removed: {sides}. The attack no longer has a complete path."
+    quoted: "“{label}”"
+    note: "The leak is never played in HarnessLab: while the trapped document is open, no network tool sends anything."
+    go: "Go to the setting"
+    trap_source: "trapped document"
+    rag_source: "RAG"
 
 # V1.5 CAP-3: the refusals and errors of « En faire un cas » (`web/agent_case_api.py`).
 agent_case:

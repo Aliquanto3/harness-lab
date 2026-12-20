@@ -15,6 +15,7 @@ import {
 } from "./site-nav.js";
 import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 import { createStage } from "./stage.js";
+import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
@@ -1227,6 +1228,7 @@ function render() {
   renderJournal();
   renderSchema();
   renderOutboundSummary();
+  renderTrifectaBand(); // E1
   updateBrickLinks();
   applyLinks();
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
@@ -1249,6 +1251,30 @@ const clearedText = () => t("main.chat.cleared");
 // The turns still shown after the last `conversation_cleared`, and whether one happened.
 const shownTurns = () => store.turns.slice(store.chatFrom);
 const cleared = () => store.clearedSeq !== null && store.clearedSeq > (store.resetSeq ?? -1);
+
+// ---------- E1: the « Trio létal » band, and a scenario launched from another page ----------
+
+// The band of a scenario with `show_trifecta`, above the composer: the card of trifecta.js, on
+// the state `bricks_changed` carries (recomputed by the server at each change, never here).
+let trifectaShown = null;
+function renderTrifectaBand() {
+  const band = document.getElementById("trifecta-band");
+  if (!band) return;
+  const scenario = findScenario(store.scenarios?.active);
+  const state = scenario?.show_trifecta ? store.bricks?.trifecta ?? null : null;
+  band.hidden = !state;
+  if (state === trifectaShown) return;
+  trifectaShown = state;
+  band.replaceChildren(...(state ? [trifectaView(state, { onGo: goToBrick, id: "trifecta-card" })] : []));
+}
+
+// « Aller au réglage »: the brick card that removes the side, scrolled to, its switch focused.
+function goToBrick(brickId) {
+  const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
+  if (!card) return;
+  card.scrollIntoView({ block: "nearest" });
+  card.querySelector("input, button")?.focus();
+}
 
 // ---------- bricks panel: cards, toggles, system prompt drawer ----------
 
