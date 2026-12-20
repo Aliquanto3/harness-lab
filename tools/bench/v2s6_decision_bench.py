@@ -148,7 +148,9 @@ PROMPTS: list[Prompt] = [
     Prompt(
         "global_memory",
         1,
-        "Rappelle-moi mon prénom, puis donne-moi des conseils pour préparer une formation.",
+        # Texte réaligné sur E5 (2026-12-20) ; les résultats d'octobre 2026 ont été mesurés
+        # avec l'ancien texte (« … pour préparer une formation. »).
+        "Rappelle-moi mon prénom, puis donne-moi des conseils pour animer la prochaine réunion de mon club de lecture.",
         "complexe",
         "general",
     ),
