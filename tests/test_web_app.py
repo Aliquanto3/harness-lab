@@ -700,3 +700,33 @@ def test_the_main_screen_holds_the_projection_stage(monkeypatch, tmp_path):
     stage = client.get("/static/stage.js")
     assert stage.status_code == 200 and "export function createStage" in stage.text
     assert '"harness_lab.stage"' in stage.text
+
+
+def test_other_models_route_lists_the_registry_without_loading_anything(monkeypatch, tmp_path):
+    """J1: `GET /api/other_models` (SPEC contract 1): five categories, one card per model with
+    the contract's fields, nothing found on the disk of a new poste."""
+    client = _client(_build(monkeypatch, tmp_path))
+    answer = client.get("/api/other_models")
+    assert answer.status_code == 200
+    body = answer.json()
+    assert set(body) == {"categories", "models", "undeclared"}
+    assert [c["id"] for c in body["categories"]] == [
+        "embedding",
+        "reranking",
+        "decision",
+        "guardrail",
+        "compression",
+    ]
+    assert sum(c["count"] for c in body["categories"]) == len(body["models"])
+    fields = {
+        "key", "category", "name_text", "publisher_text", "role_text", "used_by", "files_mb",
+        "ram_mb", "ram_source", "license", "hosting", "provider_text", "state", "reason_text",
+        "download_target", "activable", "declared",
+    }  # fmt: skip
+    for card in body["models"]:
+        assert set(card) == fields
+        assert card["state"] in {"active", "available", "to_download", "downloading", "unavailable"}
+    keys = [card["key"] for card in body["models"]]
+    assert len(keys) == len(set(keys))
+    assert "decision:openrouter" in keys and "compression:rules" in keys
+    assert body["undeclared"] == []

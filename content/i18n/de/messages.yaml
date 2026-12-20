@@ -2486,3 +2486,54 @@ agent_eval:
     ended: "Ende des Turns: {status}"
     answer: "Antwort: „{text}“"
     sub: "Subagent · {text}"
+
+# J1 (lot J) `models/other_models.py`: the registry of the models that are no chat model
+# (`GET /api/other_models`): categories, roles, who uses each, why one is unavailable.
+other_models:
+  categories:
+    embedding: Embedding
+    reranking: Reranking
+    decision: Entscheidung
+    guardrail: Leitplanken
+    compression: Komprimierung
+  names:
+    openrouter: Entscheidungs-API von OpenRouter
+    injection: Llama Prompt Guard 2 22M (ONNX, Konvertierung von gravitee-io)
+    toxicity: Mehrsprachiges DistilBERT für Toxizität (ONNX, gravitee-io)
+    pii: spaCy fr_core_news_sm
+    compression: Komprimierung per Regeln, ohne Modell
+  roles:
+    embedding: "Wandelt einen Text in einen Vektor um, um die nächstliegenden Auszüge zu finden: dient der Suche (Retrieval)."
+    reranking: "Liest jeden gefundenen Auszug mit der Frage erneut und ordnet die Auszüge nach ihrem Nutzen."
+    decision_classifier: "Ein kleiner lokaler Klassifikator, der beurteilt, ob ein Auszug die Frage beantwortet, für den Router und die Belegprüfung."
+    decision_cloud: "Dieselbe Entscheidung, an die Entscheidungs-API von OpenRouter übergeben: Die Frage und die Auszüge verlassen den Rechner."
+    guardrail_injection: "Erkennt Prompt-Injection-Versuche in einer Nachricht, bevor sie das Modell erreicht."
+    guardrail_toxicity: "Erkennt toxische Äußerungen in einer Nachricht oder einer Antwort."
+    guardrail_pii: "Erkennt Namen und personenbezogene Daten in einem Text, um sie zu melden oder zu maskieren."
+    compression_rules: "Kürzt ein Werkzeugergebnis oder einen Auszug mit Regeln, ohne ein Modell zu laden."
+  used_by:
+    rag_search: RAG-Baustein (Suche)
+    rag_lab_brick_embedding: "RAG-Werkstatt (Option „Modell des Bausteins“)"
+    rag_lab_embedding_stage: RAG-Werkstatt (Stufe Embedding)
+    rag_lab_fastembed: RAG-Werkstatt (Stufe Embedding, fastembed-Modell)
+    rag_rerank: RAG-Baustein (Unteroption Reranking)
+    system_one_filter: "Lokaler Filter von System One (liest dessen Score erneut)"
+    rag_lab_rerank_stage: RAG-Werkstatt (Stufe Reranking)
+    rag_lab_system_one: "RAG-Werkstatt (Ebene System One: Router und Belegprüfung)"
+    guardrails_injection: Sicherheits-Baustein (Schutz vor Injection)
+    guardrails_toxicity: Sicherheits-Baustein (Schutz vor Toxizität)
+    guardrails_pii: Sicherheits-Baustein (Schutz personenbezogener Daten)
+    compression: Komprimierungs-Baustein
+  reasons:
+    to_download: "Herunterzuladen: {size} MB."
+    downloading: Download läuft.
+    first_use: Wird bei der ersten Nutzung der Leitplanke heruntergeladen.
+    first_use_token: "Wird bei der ersten Nutzung der Leitplanke heruntergeladen, mit einem Hugging-Face-Token und akzeptierter Lizenz von Meta."
+    extra_missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer oder führen Sie {command} aus."
+    key_missing: "Braucht einen OpenRouter-Schlüssel, der in der Umgebungsvariable {env} dieses Rechners hinterlegt wird."
+    fastembed_missing: "Das Paket fastembed ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
+    fastembed_folder: "Kopieren Sie das Modell von Hand nach {folder}: HarnessLab lädt es nie herunter."
+  undeclared_roles:
+    embedding: Embedding (aus dem Dateikopf gelesen)
+    reranking: Reranking (aus dem Dateikopf gelesen)
+    encoder: Encoder (aus dem Dateikopf gelesen)
