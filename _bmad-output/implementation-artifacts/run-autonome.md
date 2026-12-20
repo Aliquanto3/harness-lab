@@ -173,3 +173,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:46 · Q7 · décision · lancement différé : RAM libre 3 Go, 4 stories en développement · -
 - 2026-12-20 23:47 · Q0 · review · passe 1 (Opus) : 2 high et 8 medium corrigés (rapport robuste, licences, miroir, dossier des modèles, OCRia jetable, LoadRegistry) ; PR #279 · 77eb19cb
 - 2026-12-20 23:47 · Q0 · review · passe 2 lancée (Sonnet, ciblée) · 77eb19cb
+- 2026-12-20 23:48 · Q0 · review · passe 2 (Sonnet) : 1 high corrigé (sous-commande registry absente du parseur) ; pas de passe 3 (une déclaration et son test) ; CI en cours · dd4c4072
