@@ -205,7 +205,8 @@ Versions : lot J-local livré → version mineure suivante ; puis une mineure pa
 
 ### J3 · Passe 1 (2026-12-21, SHA revu e8653890, CI absente)
 Branche rebasée sur `origin/main` 447fdf19 (N0) ; non poussée (consigne de l'orchestrateur) : tests ciblés et E2E en local.
-`origin/main` a avancé depuis (J1 #281, P0, L1) : écart à reprendre à la fusion.
+Après les correctifs, rebasée de nouveau sur `origin/main` 26cc6897 (J1 #281, P0, L1) : seul conflit, deux tests ajoutés
+au même endroit de `tests/test_web_app.py` (les deux gardés) ; tests ciblés et textes rejoués après ce rebase.
 - Important · medium · second avis 1 · corrigé : seuil CA9 abaissé de 16 à 15 cartes. Les onglets passent sur la ligne
   des contrôles (`.models-head-row`, à droite, alignés sur le bas du panneau, repli sous les contrôles en écran étroit) :
   plus de ligne perdue, seuil remis à 16 ; E2E `diagnostic` : 17 cartes visibles sur 17 à 1600 × 900.
