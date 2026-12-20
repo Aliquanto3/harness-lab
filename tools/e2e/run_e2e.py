@@ -3033,8 +3033,10 @@ def s_disciplines(r: Run) -> None:
         r.check(
             not over, f"{width} × {height} : la barre de l'atelier tient dans sa largeur", str(over)
         )
+        # C2 (H-05, bottom bar on one line from 1280 px): from 1280 to 1440 px the legend gives
+        # way (display: none, app.css « .top-bar .gauge-legend »); the segments keep their tooltip.
         cut = _fully_visible(r, "#gauge-legend")
-        r.check(not cut, f"{width} × {height} : #gauge-legend entièrement visible", cut)
+        r.check(cut == "vide", f"{width} × {height} : #gauge-legend cédée (C2, une ligne)", cut)
         cut = _fully_visible(r, "#gauge-figures")
         if width == 1280:  # lot K (A1): with three chips the figures give way, whole in their
             # tooltip (they cede before the chips; a chip « · lié » never cedes)
@@ -19115,20 +19117,20 @@ def s_security_page(r: Run) -> None:
             )
 
         # C6 (T9): « Où vont mes données » lists the model-list flow of each enabled provider:
-        # the six of harness-lab.toml and, D3, the stack's two fake ones (C5b), the public relay
-        # without key, as OpenRouter.
+        # the seven of harness-lab.toml (I15: Scaleway) and, D3, the stack's two fake ones (C5b),
+        # the public relay without key, as OpenRouter.
         from stack import CATALOG_PROVIDER, ROUTER_PROVIDER
 
         flows_row = page.locator("#sec-controls .sec-row", has_text="Où vont mes données")
         flows_text = flows_row.locator(".disclosure-row-body").inner_text()
         r.check(
-            flows_text.count("Liste des modèles") == 8
+            flows_text.count("Liste des modèles") == 9
             and "openrouter.ai" in flows_text
             and "api.openai.com" in flows_text
             and CATALOG_PROVIDER in flows_text
             and ROUTER_PROVIDER in flows_text
             and flows_text.count("Sans clé ni donnée de l'utilisateur") == 2,
-            "Sécurité : « Où vont mes données » montre 8 flux « Liste des modèles » (6 réels, "
+            "Sécurité : « Où vont mes données » montre 9 flux « Liste des modèles » (7 réels, "
             "2 factices), OpenRouter et le relais public sans clé ni donnée",
             flows_text,
         )
@@ -19344,7 +19346,7 @@ def s_harness_map(r: Run) -> None:
         r.css(page.locator("#harness-map-open"), "background-color")
         == r.token_color("--color-surface-raised")
         and r.css(page.locator("#harness-map-close"), "background-color")
-        == r.token_color("--color-primary"),
+        == r.token_color("--color-button"),
         "carte : les deux boutons ont le style commun de l'application",
     )
     page.locator("#harness-map-open").click()
