@@ -124,3 +124,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:18 · N0 · dev · lancé (Sonnet) · 28c4313e
 - 2026-12-20 23:18 · Q0 · dev · lancé (Sonnet) · 28c4313e
 - 2026-12-20 23:18 · J1 · dev · lancé (Sonnet) · 28c4313e
+- 2026-12-20 23:21 · N0 · dev · fini : banc tools/bench/v2n0_served_chat_trial.py, 21 tests sur faux transport, rapport-essai-n0.md ; aucune mesure réelle, tout le relevé à rejouer par Anaël · 19fa65c9
+- 2026-12-20 23:21 · N0 · second-avis · lancé (Haiku) · 19fa65c9
+- 2026-12-20 23:21 · J8 · dev · lancé (Sonnet), RAM libre 4,3 Go : 3 places · 28c4313e
