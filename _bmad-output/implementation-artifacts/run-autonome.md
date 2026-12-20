@@ -764,3 +764,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:59 · R5 · dev · lancé (Sonnet) : local_server échoue sur main (cause du cache « gabarit » au lieu de « message système modifié ») · b1d1d1c7
 - 2026-12-20 14:04 · R5 · dev · fini : défaut réel (_diverging_cause ignorait le texte système placé après l'en-tête des outils dans le gabarit local) ; test unitaire ; E2E 86/86 · 258b57ce
 - 2026-12-20 14:04 · R5 · second-avis · lancé (Haiku) · 258b57ce
+- 2026-12-20 14:05 · E6 · fusion · PR #253 MERGED 4589a8bb
