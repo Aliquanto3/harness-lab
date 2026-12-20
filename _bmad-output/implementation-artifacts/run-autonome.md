@@ -870,3 +870,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 20:45 · E4 · second-avis · lancé (Haiku) · ef4addf6
 - 2026-12-20 20:52 · E4 · second-avis · 2 medium (« serveur MCP » lié au protocole ; E2E qui comparent le texte brut avec les crochets), 7 low (définition MRR, analogie BM25, repli si le glossaire ne charge pas…) · ef4addf6
 - 2026-12-20 20:52 · E4 · review · lancé (Opus), rebase sur G2 ; crochets bruts possibles dans la fenêtre formateur de H4 à vérifier · ef4addf6
+- 2026-12-20 20:58 · H4 · review · passe 1 (Opus) : 2 medium de tests corrigés (E2E du menu, page outil exemptée du sélecteur de thème), 3 low corrigés ; CI verte ; PR #265 · df48c03e
+- 2026-12-20 20:58 · H4 · décision · orchestrateur : pas de passe 2 (correctifs de tests, CI verte) ; fuite restante dans le Journal (JSON brut de scenario_changed déplié en projection) et 2 échecs préexistants de projection_pages reportés à un correctif R7 · -
+- 2026-12-20 20:58 · H4 · fusion · PR #265 MERGED 814994b5

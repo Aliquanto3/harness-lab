@@ -74,3 +74,21 @@ Page `/formateur` : `h1`, lien d'évitement, thème et langue de la séance, tex
 1. **Où voir les notes quand l'écran est projeté ?** A : une fenêtre à part qui suit le scénario, posée sur l'écran du portable (il faut un écran étendu ; en écran dupliqué la salle la voit si on bascule dessus). B : un seul écran, notes simplement cachées pendant la projection (aucun risque, mais plus de notes sous les yeux). C : panneau qu'on ouvre par raccourci sur le même écran (pratique, mais projeté dès qu'il est ouvert). **Recommandation : A, avec B en filet de sécurité.**
 2. **Hors mode formateur, l'apprenant seul garde-t-il les notes dans la bulle ?** Oui (comme aujourd'hui, repliées : il y trouve les secours de rejeu et les limites du petit modèle) ou non (les notes deviennent réservées au mode formateur, la bulle s'allège). **Recommandation : oui**, elles l'aident quand il est seul.
 3. **Un minuteur dans la fenêtre du formateur ?** Aucun ; ou un chronomètre simple depuis le lancement du scénario, à côté de la durée prévue du module (sans alarme, sans état gardé) ; ou un compte à rebours par module avec alerte (il faut alors une durée par scénario, à écrire dans le contenu). **Recommandation : le chronomètre simple**, utile sans contenu nouveau.
+
+## Décisions d'Anaël (2026-12-20)
+Toutes les recommandations validées : 1 A avec B (fenêtre /formateur qui suit le scénario ; notes jamais dans la bulle en projection) ; 2 oui (hors mode formateur, les notes restent repliées dans la bulle) ; 3 chronomètre simple depuis le lancement du scénario, à côté de la durée prévue du module, sans alarme ni état gardé.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 074991d8, CI verte)
+Rebasée sur origin/main 8f1a0af2 (H7, R6, E5), 5 commits gardés. CI de branche jouée sur le SHA final (pas de run avant la première poussée).
+- Important · medium · reviewer · corrigé : l'E2E `entete_vue_humain` (navigation clavier du menu « ⋯ ») attendait « Parcours guidé » en dernier ; « Mode formateur » l'est désormais (3 échecs). Attentes réalignées, « Ouvrir les notes » caché sauté.
+- Important · medium · CI · corrigé : `test_web_tokens::test_every_page_loads_the_tokens_and_the_theme_script_first` exigeait un sélecteur de thème sur chaque page, `trainer.html` compris ; la fenêtre est un outil sans barre commune (spec), elle prend le thème gardé : exemptée dans le test.
+- Nit · low · second avis 1 · corrigé : « Ouvrir les notes » restait visible hors mode (`.more-menu-panel .more-menu-item { display:flex }` l'emportait sur `hidden`). Règle `[hidden]` ciblée ; l'E2E `trainer_mode` le contrôle désormais menu ouvert (avant, le menu fermé masquait le défaut).
+- Nit · low · second avis 2 · corrigé : `initTrainerMode()` appelé deux fois (double POST, double `window.open`) ; commentaire « lot H (H1) » remis.
+- Nit · low · second avis 3 · corrigé : test `test_the_notes_travel_in_the_launch_payload_only` (seul `scenario_changed` porte les notes, ni les autres événements d'un lancement ni les autres champs de `/api/state`).
+- Rejeté · second avis 4 : `test_i18n` rejoué, vert ; non touché.
+- Pre-existing · low · reviewer · noté : la ligne `scenario_changed` du Journal, dépliée, montre le JSON brut avec les notes de tout le programme ; en projection, un clic du formateur les affiche. Hors de la bulle visée par la décision 1 ; à trancher plus tard (masquer `trainer_notes_text` du JSON brut en projection).
+- Nit · low · reviewer · noté : chronomètre calculé sur l'heure du navigateur contre le `ts` du serveur ; en mode serveur (lot I), un décalage d'horloge le fausse (borné à 0 si négatif).
+- Pre-existing · reviewer · noté : `projection_pages` échoue aussi sur origin/main 8f1a0af2 (Tab vers le bandeau de scène, puis « Entrée sur Orchestration » qui en découle) : pas de cette story.
+- Vérifié : règle C1 (`parcours_guide`) à 1280×720, conversation 140,6 px, menu « ⋯ » fermé. Complexité : 0 constat.
