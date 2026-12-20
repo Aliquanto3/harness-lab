@@ -11,7 +11,7 @@ fichier-ci prendra ce nom quand le run A à H sera archivé (`run-autonome-audit
 `/agent-cost-kit:avancement-run` le lise. D'ici là, la V0 se suit ici seulement : la branche d'état du run A à H appartient à son orchestrateur, et les lignes `sprint-status.yaml` du lot I (I0 à I16)
 s'ajoutent au renommage.
 
-**État : V0 lancée le 2026-12-20 (I0, I15 en développement).** Base : `main` 6b9aa9b8 (G8 fusionnée ; C3, F5, F6 et
+**État : V0 fusionnée le 2026-12-20 (I0, I15) ; attend les mesures et l’essai d’Anaël, puis la fin des lots A à H et J à Q pour V1.** Base : `main` 6b9aa9b8 (G8 fusionnée ; C3, F5, F6 et
 les lots E, H encore en cours).
 
 ## Périmètre
@@ -152,3 +152,6 @@ Au plus 5 stories en développement à la fois sur le PC, en comptant celles du 
 - 2026-12-20 10:55 · I15 · CI · verte 8/8 · 2f58944e
 - 2026-12-20 10:55 · I15 · fusion · PR #242 MERGED · 9cf6c30a
 - 2026-12-20 10:55 · I15 · attente humaine · essai -m cloud avec SCW_SECRET_KEY (essai-i15-scaleway.md) · 9cf6c30a
+- 2026-12-20 11:00 · I0 · CI · verte 8/8 · 387f76c4
+- 2026-12-20 11:00 · I0 · fusion · PR #243 MERGED · e74951d5
+- 2026-12-20 11:00 · I0 · attente humaine · banc 10 à 150 séances PC calme, essai Scaleway (b), sonde PostgreSQL (c) : rapport-essai-i0.md « Pour Anaël » · e74951d5
