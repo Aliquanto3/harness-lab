@@ -562,3 +562,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:35 · G5 · review · passe 2 : 0 constat · ec6a08f7
 - 2026-12-20 08:35 · G5 · CI · verte 8/8 · ec6a08f7
 - 2026-12-20 08:35 · G5 · fusion · PR #231 MERGED · 44cdd86a
+- 2026-12-20 08:36 · F1 · dev · lancé en avance (place libérée par G5 ; textes de rag_lab.yaml, h1 et title de rag.html seulement) · 44cdd86a
