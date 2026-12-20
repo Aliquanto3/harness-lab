@@ -686,3 +686,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:16 · E3 · décision · orchestrateur : tout geste nécessaire à l'apprenant dans do_text (ou do_steps_text) ; notes du formateur gardées dans la bulle, fermées, en attendant H4 · 56813980
 - 2026-12-20 12:16 · E3 · review · lancé (Sonnet) · 56813980
 - 2026-12-20 12:17 · R3 · dev · lancé (Sonnet) : 3 échecs E2E présents sur main d196d3ea (disciplines légende de jauge vide à 1366/1280 ; harness_map style des boutons ; security_page 8 flux au lieu de 9 depuis Scaleway) · d196d3ea
+- 2026-12-20 12:18 · C6 · second-avis · 2 medium (pictogramme ↩ absent du sprite ; style du sprite par classe, risque au rendu via use externe), 4 low ; les 3 échecs E2E viennent de main (R3) · 51f2c03d
+- 2026-12-20 12:18 · C6 · review · lancé (Opus) · 51f2c03d
