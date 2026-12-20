@@ -39,3 +39,10 @@ Base origin/main b716c6a0 à jour, pas de rebase ; CI de branche non jouée (bra
 - Nit · low · second avis 5 · corrigé : `entete_vue_humain` borne aussi l'en-tête à 90 px (deux lignes de boutons au plus).
 - Écarts déclarés par le dev, acceptés : en-tête de 85 px en allemand (deux lignes, décision 1), gap de 4 px de l'en-tête, « Compacter » déplié dans le menu, id flottant `more-menu`.
 - Complexité : 0 constat (aucune structure qui grossit touchée).
+
+### Passe 2 (2026-12-20, SHA revu 8017cf09, CI absente)
+origin/main toujours b716c6a0, pas de rebase ; relu `a57391c9..8017cf09` et ses effets sur la story. Contrôle rapide, pytest ciblés (`test_docs_links`, `test_d3_keyboard`, `test_i18n` : 233 passés), E2E `compact_button` (32/32) et `entete_vue_humain` (44/44).
+- Correctif 1 tient : `:root:not(.projection) .pane-body-human` (8 px) l'emporte sur la règle de base (12 px), seule règle de gap du volet ; la classe `projection` est bien posée sur `documentElement` (panes.js).
+- Correctif 2 tient : l'erreur est posée après `setCompactMenu(true)`, remise à null sur succès ; refus simulé affiché, focus sur « Compacter ».
+- Correctifs 3 à 5 tiennent : plus de mention sans « ⋯ › » dans docs/ et content/ (fr, en, de) ; aucun test ne supposait `aria-haspopup` sur ces boutons ; borne de 90 px utile en plus de « ≤ autres volets + 2 ».
+- Aucun constat nouveau. Complexité : 0 constat.
