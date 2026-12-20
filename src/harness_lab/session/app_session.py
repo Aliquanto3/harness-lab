@@ -148,6 +148,7 @@ from harness_lab.models import discovery as discovery_module
 from harness_lab.models import download as download_module
 from harness_lab.models import embedding as embedding_module
 from harness_lab.models import gguf_meta
+from harness_lab.models import other_models as other_models_module
 from harness_lab.models import probe as probe_module
 from harness_lab.models import reranker as reranker_module
 from harness_lab.models.candidates import distribution, draw_index, dropped_by
@@ -1057,6 +1058,7 @@ class AppSession:
         self._decision_installed: Callable[[], bool] = rag_decision.installed
         self._decision_transport: Any = None
         self._decision_key: Callable[[], str | None] = rag_decision.read_key
+        self._downloading_target: str | None = None  # J1: the `download_model` target in flight
         self._rerank_model: RerankerModel | None = None
         self._rerank_config_error: str | None = None
         self._rerank_missing: list[ModelFile] = []
@@ -8034,6 +8036,7 @@ class AppSession:
             )
         cancel = download_module.StopToken()
         previous = self._enter_rag_job("download", self._download_fr(0, total, noun), cancel)
+        self._downloading_target = target
         threading.Thread(
             target=self._run_download,
             args=(missing, dest, cancel, previous),
@@ -8042,6 +8045,19 @@ class AppSession:
             daemon=True,
         ).start()
         return self._download_fr(0, total, noun)
+
+    def other_models_view(self) -> dict[str, Any]:
+        """J1: the registry of the models that are no chat model (`GET /api/other_models`),
+        in the session's language. Nothing is loaded, nothing goes out on the network."""
+        with self._lock:
+            downloading = self._downloading_target if self.state == "download" else None
+        return other_models_module.other_models(
+            self.cfg,
+            self._language,
+            download_target=downloading,
+            decision_installed=self._decision_installed(),
+            openrouter_key=self._decision_key() is not None,
+        )
 
     def _download_target(
         self, target: str

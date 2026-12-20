@@ -1276,6 +1276,13 @@ def create_app(
             }
         )
 
+    @app.get("/api/other_models")
+    def other_models_state() -> dict[str, Any]:
+        """J1: the models that are no chat model (embedding, reranking, decision, guardrails,
+        compression) and the GGUF files found under `models/` that nothing declares. Read only:
+        no model loaded, no network."""
+        return app_session.other_models_view()
+
     @app.get("/api/diagnostic")
     def diagnostic_state(request: Request) -> dict[str, object]:
         # R1 (recette du 02/10): each step timed, then one log line (never a journal event).

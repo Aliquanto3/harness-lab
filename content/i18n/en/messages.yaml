@@ -2483,3 +2483,54 @@ agent_eval:
     ended: "End of turn: {status}"
     answer: "Answer: “{text}”"
     sub: "Sub-agent · {text}"
+
+# J1 (lot J) `models/other_models.py`: the registry of the models that are no chat model
+# (`GET /api/other_models`): categories, roles, who uses each, why one is unavailable.
+other_models:
+  categories:
+    embedding: Embedding
+    reranking: Reranking
+    decision: Decision
+    guardrail: Guardrails
+    compression: Compression
+  names:
+    openrouter: OpenRouter decision API
+    injection: Llama Prompt Guard 2 22M (ONNX, gravitee-io conversion)
+    toxicity: Multilingual DistilBERT toxicity (ONNX, gravitee-io)
+    pii: spaCy fr_core_news_sm
+    compression: Rule-based compression, no model
+  roles:
+    embedding: "Turns a text into a vector to find the closest excerpts: used for search (retrieval)."
+    reranking: "Rereads each excerpt found together with the question and puts them back in order of usefulness."
+    decision_classifier: "A small local classifier that judges whether an excerpt answers the question, for the router and the grounding check."
+    decision_cloud: "The same decision, handed to OpenRouter's decision API: the question and the excerpts leave the workstation."
+    guardrail_injection: "Spots prompt injection attempts in a message before it reaches the model."
+    guardrail_toxicity: "Spots toxic wording in a message or in an answer."
+    guardrail_pii: "Spots names and personal data in a text, to flag or mask them."
+    compression_rules: "Shortens a tool result or an excerpt with rules, without loading a model or torch."
+  used_by:
+    rag_search: RAG brick (search)
+    rag_lab_brick_embedding: "RAG workshop (option “Brick model”)"
+    rag_lab_embedding_stage: RAG workshop (Embedding stage)
+    rag_lab_fastembed: RAG workshop (Embedding stage, fastembed model)
+    rag_rerank: RAG brick (Reranking sub-option)
+    system_one_filter: "System One's local filter (rereads its score)"
+    rag_lab_rerank_stage: RAG workshop (Reranking stage)
+    rag_lab_system_one: "RAG workshop (System One layer: router and grounding check)"
+    guardrails_injection: Security brick (injection guardrail)
+    guardrails_toxicity: Security brick (toxicity guardrail)
+    guardrails_pii: Security brick (personal data guardrail)
+    compression: Compression brick
+  reasons:
+    to_download: "To download: {size} MB."
+    downloading: Download in progress.
+    first_use: Downloaded the first time the guardrail is used.
+    first_use_token: "Downloaded the first time the guardrail is used, with a Hugging Face token and Meta's licence accepted."
+    extra_missing: "Not installed on this workstation: ask your trainer, or run {command}."
+    key_missing: "Needs an OpenRouter key: the environment variable {env}."
+    fastembed_missing: "The fastembed package is not installed on this workstation: ask your trainer."
+    fastembed_folder: "Copy the model by hand into {folder}: HarnessLab never downloads it."
+  undeclared_roles:
+    embedding: Embedding (read from the file's header)
+    reranking: Reranking (read from the file's header)
+    encoder: Encoder (read from the file's header)
