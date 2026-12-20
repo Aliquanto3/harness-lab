@@ -528,3 +528,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 06:51 · C1 · dev · lancé (Sonnet, worktree hl2-c1, branche feat/c1-entete-vue-humain) · b716c6a0
 - 2026-12-20 07:11 · A1 · décision · Anaël valide les 32 lignes « À faire » (todo_text) · b716c6a0
 - 2026-12-20 07:20 · C1 · dev · fini : en-tête 334 → 85 px, conversation 0 → 169 px à 1280 × 720 (fr et de) ; E2E 423/424 (échec ui_language préexistant, C2) · a57391c9
+- 2026-12-20 07:23 · C1 · second-avis · 2 medium (espacement aussi en projection ; refus de compaction jamais affiché, préexistant) et 3 low (docs sans « ⋯ », rôle ARIA du menu, E2E de hauteur trop large) · a57391c9
