@@ -186,7 +186,9 @@ def _result(
 
     return {
         "install_ok": True,
-        "models": {"licences_commerciales_ok": lic},
+        "install_as_admin": False,
+        "licences_commerciales_ok": lic,
+        "registry": {"passes": True},
         "readers": {
             "docling_text": {"text.pdf": row(text_peak, text_spp, 1.0, False)},
             "docling_layout": {"tables.pdf": row(2000, 5, 1.0, table)},
@@ -267,3 +269,93 @@ def test_report_command_writes_the_spec_file(tmp_path, monkeypatch):
         .read_text(encoding="utf-8")
         .startswith("# Rapport du banc Q0")
     )
+
+
+def test_install_as_admin_proves_nothing_and_registry_refusal_blocks_full_route():
+    res = _result()
+    res["install_as_admin"] = True
+    assert b.verdict(res)["criteria"]["install_sans_admin"] is None
+    assert b.verdict(res)["route"] == "a_mesurer"
+    res = _result()
+    res["registry"] = {"passes": False}
+    assert b.verdict(res)["route"] == "docling_rs_texte_seul"
+    res = _result()
+    del res["registry"]
+    assert b.verdict(res)["route"] == "a_mesurer"
+
+
+def test_report_survives_error_rows():
+    """A child that failed (fastembed absent, timeout) leaves a row with only `error`."""
+    res = _result()
+    res["index"] = [{"error": "aucune sortie JSON", "embedder": "atelier", "chars": 50000}]
+    res["readers"]["pypdf"] = {"text.pdf": {"error": "délai de 7200 s dépassé"}}
+    res["hostile"] = None
+    text = b.render_report(res)
+    assert "| atelier | 50000 | — |" in text
+    assert "délai de 7200 s dépassé" in text
+
+
+def test_registry_check_uses_the_real_load_registry():
+    mib = 1 << 20
+    ok = b.registry_check(
+        2800,
+        budget=4096 * mib,
+        margin_bytes=256 * mib,
+        harness_base_mb=300,
+        model_cost_bytes=2900 * mib,
+        model_share_bytes=2600 * mib,
+        model_label="qwen3-4b.gguf",
+    )
+    # 300 + 2600 held, + 2800 for the reader: over 4 096 Mo
+    assert ok["passes"] is False and ok["refusal"]
+    small = b.registry_check(
+        700,
+        budget=4096 * mib,
+        margin_bytes=256 * mib,
+        harness_base_mb=300,
+        model_cost_bytes=2900 * mib,
+        model_share_bytes=2600 * mib,
+        model_label="qwen3-4b.gguf",
+    )
+    assert small["passes"] is True and small["refusal"] is None
+
+
+def test_find_starter_gguf(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "mmproj-Qwen3-4B.gguf").write_bytes(b"x")
+    (tmp_path / "sub" / "Qwen3-4B-Instruct-Q4_K_M.gguf").write_bytes(b"x")
+    (tmp_path / "other.gguf").write_bytes(b"x")
+    assert b.find_starter_gguf(tmp_path, "qwen3-4b").name == "Qwen3-4B-Instruct-Q4_K_M.gguf"
+    assert b.find_starter_gguf(tmp_path, "") is None
+
+
+def test_licence_ids_and_mirror_layout():
+    manifest = {
+        "artifacts": [
+            {"name": "layout", "license": "Apache-2.0"},
+            {"name": "table", "upstream": {"spdx": "CDLA-Permissive-2.0"}},
+            {"name": "ocr", "licence": "Apache-2.0"},
+        ]
+    }
+    assert b.licence_ids(manifest) == ["Apache-2.0", "CDLA-Permissive-2.0"]
+    mapping = {"encoder.onnx": "models/tableformer/encoder.onnx", "x.onnx": "models/x.onnx"}
+    assert b.mirror_layout(["models/tableformer/encoder.onnx", "models/other.bin"], mapping) == [
+        ("encoder.onnx", "models/tableformer/encoder.onnx")
+    ]
+
+
+def test_licences_decision_and_reader_rows_merge(tmp_path):
+    ns = argparse.Namespace(results_dir=str(tmp_path), decision="ok")
+    assert b.cmd_licences(ns) == 0
+    assert b._load_results(tmp_path)["licences_commerciales_ok"] is True
+    b._save_reader_row(tmp_path, "readers", "pypdf", "text.pdf", {"error": None})
+    b._save_reader_row(tmp_path, "readers", "docling_text", "text.pdf", {"error": None})
+    b._save_reader_row(tmp_path, "readers", "pypdf", "tables.pdf", {"error": None})
+    rd = b._load_results(tmp_path)["readers"]
+    assert set(rd) == {"pypdf", "docling_text"} and set(rd["pypdf"]) == {"text.pdf", "tables.pdf"}
+    with pytest.raises(SystemExit):
+        b.cmd_licences(argparse.Namespace(results_dir=str(tmp_path), decision=None))
+
+
+def test_default_results_dir_is_stable():
+    assert b._out_dir(argparse.Namespace(results_dir=None)) == b.RESULTS_DIR / "v2q0"

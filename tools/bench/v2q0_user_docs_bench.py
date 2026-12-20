@@ -12,12 +12,17 @@ Commands (from the repository root; real runs need `--confirm-idle`, never run i
 
     uv run python tools/bench/v2q0_user_docs_bench.py dry-run
     uv run python tools/bench/v2q0_user_docs_bench.py index --confirm-idle
+    uv run python tools/bench/v2q0_user_docs_bench.py models --confirm-idle
+    uv run python tools/bench/v2q0_user_docs_bench.py licences --decision ok   # or ko, by Anael
+    uv run python tools/bench/v2q0_user_docs_bench.py mirror --confirm-idle
     uv run python tools/bench/v2q0_user_docs_bench.py hostile --confirm-idle
     uv run python tools/bench/v2q0_user_docs_bench.py readers --confirm-idle
-    uv run python tools/bench/v2q0_user_docs_bench.py models --confirm-idle
-    uv run python tools/bench/v2q0_user_docs_bench.py readers --confirm-idle \\
+    uv run python tools/bench/v2q0_user_docs_bench.py readers --confirm-idle --only liteparse_ocria \\
         --ocria-nano --accept-ocria-license          # only Anael, after reading the licence
     uv run python tools/bench/v2q0_user_docs_bench.py report
+
+Every step adds its measures to `tools/bench/results/v2q0/results.json` (or `--results-dir`);
+docling-rs reads its models from `--models-dir`, the folder `models` filled.
 
 OCRia-nano is never downloaded unless both `--ocria-nano` and `--accept-ocria-license` are given.
 """
@@ -53,12 +58,14 @@ DOCLING_VERSION = "2.114.0"
 PYPDF_VERSION = "7.4.2"
 PYPDFIUM2_VERSION = "5.15.2"
 LITEPARSE_VERSION = "2.26.0"
+FASTEMBED_VERSION = "0.9.1"  # the RAG workshop's embedding, absent from pyproject.toml
 ONNXRUNTIME_PROJECT_VERSION = "1.23.2"
 PINS = {
     "docling": f"docling-rs=={DOCLING_VERSION}",
     "pypdf": f"pypdf=={PYPDF_VERSION}",
     "pypdfium2": f"pypdfium2=={PYPDFIUM2_VERSION}",
     "liteparse": f"liteparse=={LITEPARSE_VERSION}",
+    "fastembed": f"fastembed=={FASTEMBED_VERSION}",
 }
 
 # Sizes, bounds and thresholds of the story.
@@ -138,6 +145,18 @@ def free_ram_mb() -> int | None:
 
         return psutil.virtual_memory().available >> 20
     except ImportError:
+        return None
+
+
+def is_admin() -> bool | None:
+    """Whether this process runs with administrator rights (None when unreadable)."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        return os.geteuid() == 0
+    except (AttributeError, OSError):
         return None
 
 
@@ -644,6 +663,7 @@ def run_hostile(
     never an exception; the DOCX case also gives the RSS growth during the extraction."""
     out: dict = {}
     blank = make_blank_pdf()
+    (work / "blank.pdf").write_bytes(blank)  # also read by the real readers (`cmd_hostile`)
     out["pdf_sans_texte"] = {
         "pages": pdf_page_count(blank),
         "text_chars": len(naive_pdf_text(blank).strip()),
@@ -651,6 +671,7 @@ def run_hostile(
     }
     t0 = time.perf_counter()
     many = make_many_pages_pdf(pages)
+    (work / "many_pages.pdf").write_bytes(many)
     text = naive_pdf_text(many)
     out["pdf_500_pages"] = {
         "pages": pdf_page_count(many),
@@ -659,6 +680,7 @@ def run_hostile(
         "seconds_naive_read": round(time.perf_counter() - t0, 2),
     }
     big = docx_bomb_bytes(bomb if bomb is not None else bound * 2)
+    (work / "docx_trop_gros.docx").write_bytes(big)
     before = rss_mb()
     try:
         read_docx_bounded(big, bound)
@@ -750,7 +772,10 @@ def read_with(reader: str, path: Path) -> str:  # pragma: no cover - needs the p
     if reader == "liteparse_ocria":
         from liteparse import LiteParse
 
-        res = LiteParse(ocr_backend="ocria-nano", output_format="markdown").parse(str(path))
+        # LITEPARSE_MODEL_DIR (the disposable folder of `child-ocria-pull`) is set by the parent.
+        res = LiteParse(ocr_backend="ocria-nano", output_format="markdown", num_workers=1).parse(
+            str(path)
+        )
         return getattr(res, "text", None) or str(res)
     raise ValueError(reader)
 
@@ -827,27 +852,63 @@ def child_extras() -> dict:  # pragma: no cover - needs docling-rs (+ PIL from d
     return out
 
 
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for blk in iter(lambda: f.read(1 << 20), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def list_files(root: Path) -> list[dict]:
+    """Every file under `root`: relative path, size and sha256."""
+    return [
+        {
+            "path": p.relative_to(root).as_posix(),
+            "bytes": p.stat().st_size,
+            "sha256": sha256_file(p),
+        }
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    ]
+
+
+def licence_ids(manifest: object) -> list[str]:
+    """The licence identifiers a JSON manifest names (any key with « licen » or « spdx »),
+    sorted and without duplicates: what Anael reads before `licences --decision`."""
+    found: set[str] = set()
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if re.search(r"licen[cs]e|spdx", str(k), re.I) and isinstance(v, str):
+                    found.add(v.strip())
+                else:
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(manifest)
+    return sorted(x for x in found if x)
+
+
 def child_models(dest: Path) -> dict:  # pragma: no cover - network, docling-rs
-    """Download the PDF/image models into `dest` and list them with size, sha256 and the
-    licence files written beside them."""
+    """Download the PDF/image models into `dest` (without the CodeFormula enrichment, ~740 MB,
+    which the learner's documents never use) and list them with size, sha256, the licence
+    files written beside them and the licence identifiers of `models.json`."""
     import docling_rs as d
 
     t0 = time.perf_counter()
-    root = Path(d.download_models(dest=dest, progress=False))
-    files = []
-    for p in sorted(root.rglob("*")):
-        if p.is_file():
-            h = hashlib.sha256()
-            with p.open("rb") as f:
-                for blk in iter(lambda: f.read(1 << 20), b""):
-                    h.update(blk)
-            files.append(
-                {
-                    "path": p.relative_to(root).as_posix(),
-                    "bytes": p.stat().st_size,
-                    "sha256": h.hexdigest(),
-                }
-            )
+    root = Path(d.download_models(dest=dest, progress=False, enrichment=False))
+    files = list_files(root)
+    manifest = root / "models" / "models.json"
+    ids: list[str] = []
+    if manifest.is_file():
+        try:
+            ids = licence_ids(json.loads(manifest.read_text(encoding="utf-8")))
+        except ValueError:
+            ids = []
     licences = {}
     for p in root.rglob("*"):
         if (
@@ -863,8 +924,110 @@ def child_models(dest: Path) -> dict:  # pragma: no cover - network, docling-rs
         "seconds": round(time.perf_counter() - t0, 1),
         "files": files,
         "licences": licences,
+        "licence_ids": ids,
         "total_bytes": sum(f["bytes"] for f in files),
     }
+
+
+def mirror_layout(files: Sequence[str], asset_to_rel: dict[str, str]) -> list[tuple[str, str]]:
+    """(release asset name, cached relative path) of the cached files a mirror serves: the
+    release names its assets flat (`encoder.onnx`), the cache files them under `models/...`."""
+    rel_to_asset = {rel: name for name, rel in asset_to_rel.items()}
+    return sorted((rel_to_asset[f], f) for f in files if f in rel_to_asset)
+
+
+def child_mirror(source: Path, dest: Path) -> dict:  # pragma: no cover - docling-rs
+    """The offline install: the models already in `source` are served on 127.0.0.1 under their
+    release names (with a SHA256SUMS of their verified bytes), and `download_models` fills
+    `dest` from that mirror through DOCLING_RS_MODELS_URL; the sha256 are then compared."""
+    import importlib
+    import shutil
+    import threading
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    import docling_rs.models as m
+
+    mapping = {**m._RECORDS, **m._REQUIRED, **m._OPTIONAL}
+    src_files = {f["path"]: f["sha256"] for f in list_files(source)}
+    layout = mirror_layout(list(src_files), mapping)
+    if not layout:
+        return {"ok": False, "error": f"aucun modèle dans {source} : lancer d'abord `models`"}
+    served = Path(tempfile.mkdtemp(prefix="q0mirror-"))
+    try:
+        for name, rel in layout:
+            shutil.copyfile(source / rel, served / name)
+        (served / "SHA256SUMS").write_text(
+            "".join(f"{src_files[rel]}  {name}\n" for name, rel in layout), encoding="utf-8"
+        )
+
+        class Quiet(SimpleHTTPRequestHandler):
+            def log_message(self, *args: object) -> None:
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(served)))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        os.environ["DOCLING_RS_MODELS_URL"] = url
+        m = importlib.reload(m)  # BASE_URL is read when the module is imported
+        t0 = time.perf_counter()
+        try:
+            m.download_models(dest=dest, progress=False, enrichment=False)
+            error = None
+        except Exception as exc:  # noqa: BLE001 - a failure is a finding
+            error = f"{type(exc).__name__}: {exc}"[:300]
+        finally:
+            server.shutdown()
+        got = {f["path"]: f["sha256"] for f in list_files(dest)} if dest.exists() else {}
+        mismatched = [rel for _, rel in layout if got.get(rel) != src_files[rel]]
+        return {
+            "ok": error is None and not mismatched,
+            "url": url,
+            "served_files": len(layout),
+            "mismatched": mismatched,
+            "seconds": round(time.perf_counter() - t0, 1),
+            "error": error,
+            "note": "les fichiers que la release n'héberge pas (hôtes de repli Hugging Face, RapidOCR) restent hors du miroir",
+        }
+    finally:
+        shutil.rmtree(served, ignore_errors=True)
+
+
+def child_ocria_pull() -> dict:  # pragma: no cover - network, liteparse
+    """`models.pull("ocria-nano")` into LITEPARSE_MODEL_DIR (a disposable folder set by the
+    parent), then the files LiteParse wrote there (weights, its own ONNX Runtime) with their
+    sha256, the licence and manifest files read, and where its ONNX Runtime library lies."""
+    from liteparse import models
+
+    base = Path(os.environ["LITEPARSE_MODEL_DIR"])
+    t0 = time.perf_counter()
+    installed = models.pull("ocria-nano", quiet=True)
+    out: dict = {"installed": str(installed), "seconds": round(time.perf_counter() - t0, 1)}
+    roots = [base]
+    default = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "liteparse"
+    if default.is_dir() and default.resolve() != base.resolve():
+        roots.append(default)  # written outside the disposable folder: noted, never removed
+    out["files"] = {str(r): list_files(r) for r in roots}
+    texts = {}
+    for r in roots:
+        for p in r.rglob("*"):
+            if (
+                p.is_file()
+                and re.search(r"licen[cs]e|notice|manifest|readme", p.name, re.I)
+                and p.stat().st_size < 65536
+            ):
+                texts[p.relative_to(r).as_posix()] = p.read_text(
+                    encoding="utf-8", errors="replace"
+                )[:4000]
+    out["licence_texts"] = texts
+    out["onnxruntime_libs"] = [
+        f["path"]
+        for files in out["files"].values()
+        for f in files
+        if "onnxruntime" in f["path"].lower()
+    ]
+    out["ort_dylib_path"] = os.environ.get("ORT_DYLIB_PATH")
+    return out
 
 
 def child_scan(out_dir: Path, text: str) -> dict:  # pragma: no cover - needs pypdfium2
@@ -883,6 +1046,81 @@ def child_scan(out_dir: Path, text: str) -> dict:  # pragma: no cover - needs py
     return {"width": w, "height": h}
 
 
+def find_starter_gguf(models_root: Path, starter: str) -> Path | None:
+    """The first GGUF under `models_root` whose name contains `[models] starter` (compared as
+    `config.starter_key` does), projector files apart."""
+    from harness_lab.config import starter_key
+
+    wanted = starter_key(starter)
+    if not wanted or not models_root.is_dir():
+        return None
+    for p in sorted(models_root.rglob("*.gguf")):
+        key = starter_key(p.stem)
+        if wanted in key and "mmproj" not in key:
+            return p
+    return None
+
+
+def registry_check(
+    reader_peak_mb: int,
+    *,
+    budget,
+    margin_bytes: int,
+    harness_base_mb: int,
+    model_cost_bytes: int,
+    model_share_bytes: int,
+    model_label: str,
+) -> dict:
+    """AD-8 with the default model loaded: HarnessLab's own `LoadRegistry`, the model granted
+    in the generative slot, and the reader's child (its measured peak; a child process counts
+    in HarnessLab's RSS) checked as a component. `passes` is True when the registry accepts."""
+    from harness_lab.models.load_registry import LoadRegistry
+
+    rss = (harness_base_mb << 20) + model_share_bytes
+    reg = LoadRegistry(budget, margin_bytes, rss_fn=lambda: rss)
+    reg.grant(model_label, model_cost_bytes, share=model_share_bytes, base=harness_base_mb << 20)
+    refusal = reg.check_component("docling-rs", reader_peak_mb << 20, "user_docs")
+    return {
+        "passes": refusal is None,
+        "budget_mb": reg.budget_bytes >> 20,
+        "harness_base_mb": harness_base_mb,
+        "model": model_label,
+        "model_cost_mb": model_cost_bytes >> 20,
+        "reader_peak_mb": reader_peak_mb,
+        "refusal": None if refusal is None else str(refusal)[:400],
+    }
+
+
+def measure_registry(
+    reader_peak_mb: int, gguf: Path | None = None
+) -> dict:  # pragma: no cover - reads the models folder
+    """`registry_check` on this PC: the budget `config.memory_budget` computes now, the model
+    `[models] starter` names, found under `models_dir()`, and HarnessLab's base taken as the RSS
+    of this process once the harness is imported (a lower bound: the server is not running)."""
+    from harness_lab import config
+    from harness_lab.models.load_registry import LoadRegistry, process_rss
+
+    cfg = config.load_config()
+    gguf = gguf or find_starter_gguf(config.models_dir(), cfg.starter_model)
+    if gguf is None:
+        return {
+            "passes": None,
+            "note": f"modèle « {cfg.starter_model} » introuvable sous {config.shown_path(config.models_dir())}",
+        }
+    probe_reg = LoadRegistry(cfg.memory_budget, cfg.load_margin_bytes)
+    out = registry_check(
+        reader_peak_mb,
+        budget=cfg.memory_budget,
+        margin_bytes=cfg.load_margin_bytes,
+        harness_base_mb=process_rss() >> 20,
+        model_cost_bytes=probe_reg.file_cost(str(gguf), cfg.context_window),
+        model_share_bytes=LoadRegistry.file_share(str(gguf)),
+        model_label=gguf.name,
+    )
+    out["note"] = "base de HarnessLab = RSS du banc, harnais importé (minorant : serveur non lancé)"
+    return out
+
+
 # --------------------------------------------------------------------------------------
 # Verdict (pure): each criterion of the story passes or not, and the route retained.
 # --------------------------------------------------------------------------------------
@@ -895,11 +1133,16 @@ def _get(results: dict, reader: str, doc: str) -> dict | None:
 def verdict(results: dict) -> dict:
     """Criteria of the story. Each is True, False or None (not measured yet)."""
     c: dict[str, bool | None] = {}
-    models = results.get("models") or {}
-    c["install_sans_admin"] = results.get("install_ok")
+    install = results.get("install_ok")
+    # installed as an administrator, the run proves nothing about « sans droits administrateur »
+    c["install_sans_admin"] = (
+        False
+        if install is False
+        else (None if results.get("install_as_admin") is not False else install)
+    )
     c["miroir_hors_ligne"] = (results.get("mirror") or {}).get("ok")
-    lic = models.get("licences_commerciales_ok")
-    c["licences_modeles"] = lic
+    # Anael's reading of the listed licences (`licences --decision`), never guessed
+    c["licences_modeles"] = results.get("licences_commerciales_ok")
     text = _get(results, "docling_text", "text.pdf")
     if text and not text.get("error"):
         c["texte_seul"] = (text["peak_rss_mb"] or 0) <= TEXT_MAX_MB and text[
@@ -917,6 +1160,7 @@ def verdict(results: dict) -> dict:
     else:
         c["mise_en_page_ocr"] = None if ocr is None else False
         c["scan_90_pct"] = None if ocr is None else False
+    c["registre_ocr"] = (results.get("registry") or {}).get("passes")
     layout_tab = _get(results, "docling_layout", "tables.pdf") or tab
     c["table_lue"] = None if layout_tab is None else bool(layout_tab.get("table_read"))
     route = choose_route(c)
@@ -930,7 +1174,7 @@ def choose_route(c: dict) -> str:
         return "a_mesurer"
     if not all(c[k] for k in core):
         return "repli_pypdf_stdlib_pypdfium2"
-    full = ("mise_en_page_ocr", "scan_90_pct", "table_lue")
+    full = ("mise_en_page_ocr", "registre_ocr", "scan_90_pct", "table_lue")
     if any(c.get(k) is None for k in full):
         return "a_mesurer"
     if all(c[k] for k in full):
@@ -950,6 +1194,7 @@ CRITERIA_TEXT = {
     "licences_modeles": "aucune licence de modèle qui interdise un usage commercial",
     "texte_seul": f"texte seul : pic <= {TEXT_MAX_MB} Mo et <= {TEXT_MAX_S_PER_PAGE:g} s par page",
     "mise_en_page_ocr": f"mise en page et OCR : pic <= {LAYOUT_MAX_MB} Mo et <= {LAYOUT_MAX_S_PER_PAGE:g} s par page",
+    "registre_ocr": "mise en page et OCR : le contrôle du LoadRegistry passe avec le modèle par défaut chargé",
     "scan_90_pct": "au moins 90 % des mots de référence retrouvés sur le PDF scanné",
     "table_lue": "au moins une table de référence lue avec ses lignes et colonnes justes",
 }
@@ -963,34 +1208,43 @@ def _n(x: object) -> str:
     return "—" if x is None else str(x)
 
 
-def render_report(results: dict) -> str:
+def _cell(r: dict, key: str, fmt: str = "{}") -> str:
+    v = r.get(key)
+    return "—" if v is None else fmt.format(v)
+
+
+def render_report(results: dict, source: str = "tools/bench/results/v2q0") -> str:
     v = verdict(results)
     m = results.get("machine", {})
+    cmd = f"uv run python {SCRIPT}"
     L = [
         "# Rapport du banc Q0 : lire, importer et indexer les documents de l'apprenant",
         "",
-        "Généré par `tools/bench/v2q0_user_docs_bench.py report` à partir des relevés. "
-        "Chiffres du poste de développement partagé : « poste de dev, à remesurer » sur le PC cible.",
+        f"Généré par `{SCRIPT} report` à partir de `{source}/results.json`.",
         "",
         "## À lancer et à décider (Anaël)",
         "",
-        "À lancer, poste libre, dans l'ordre (chaque commande écrit son relevé sous `tools/bench/results/`) :",
+        "À lancer, poste libre, dans l'ordre, depuis la racine du dépôt (chaque commande ajoute son relevé "
+        "à `tools/bench/results/v2q0/results.json`) :",
         "",
-        "1. `uv run python tools/bench/v2q0_user_docs_bench.py index --confirm-idle` "
-        "(indexation de 50 000, 150 000 et 300 000 caractères, embedding de la brique puis fastembed).",
-        "2. `uv run python tools/bench/v2q0_user_docs_bench.py hostile --confirm-idle` (cas hostiles).",
-        "3. `uv run python tools/bench/v2q0_user_docs_bench.py models --confirm-idle` "
-        "(modèles de docling-rs, sources et licences).",
-        "4. `uv run python tools/bench/v2q0_user_docs_bench.py readers --confirm-idle` "
-        "(docling-rs en trois modes, pypdf, pypdfium2).",
-        "5. Facultatif, après avoir lu la licence d'OCRia-nano : "
-        "`uv run python tools/bench/v2q0_user_docs_bench.py readers --confirm-idle --ocria-nano "
-        "--accept-ocria-license`.",
-        "6. `uv run python tools/bench/v2q0_user_docs_bench.py report` : réécrit ce rapport.",
+        f"1. `{cmd} index --confirm-idle` (indexation de 50 000, 150 000 et 300 000 caractères en 20 fichiers, "
+        f"embedding de la brique puis fastembed {FASTEMBED_VERSION} de l'atelier).",
+        f"2. `{cmd} models --confirm-idle` (installation de docling-rs {DOCLING_VERSION} par uv, compte courant, "
+        "et téléchargement de ses modèles, environ 700 Mo, dans `--models-dir`).",
+        f"3. Lire la liste des licences de la section 3, puis `{cmd} licences --decision ok` "
+        "(aucune n'interdit l'usage commercial) ou `--decision ko`.",
+        f"4. `{cmd} mirror --confirm-idle` (installation hors ligne : les modèles de l'étape 2 servis sur "
+        "127.0.0.1 par DOCLING_RS_MODELS_URL, puis comparés par sha256).",
+        f"5. `{cmd} hostile --confirm-idle` (cas hostiles, lus aussi par pypdf, pypdfium2 et docling-rs en texte seul).",
+        f"6. `{cmd} readers --confirm-idle` (docling-rs en trois modes, pypdf, pypdfium2 ; "
+        "puis contrôle du LoadRegistry avec le modèle par défaut). Relancer un seul lecteur : `--only docling_text`.",
+        "7. Facultatif, après avoir lu la licence d'OCRia-nano : "
+        f"`{cmd} readers --confirm-idle --only liteparse_ocria --ocria-nano --accept-ocria-license`.",
+        f"8. `{cmd} report` : réécrit ce rapport.",
         "",
         "À décider : (a) la voie de lecture parmi les trois du verdict ci-dessous, et la version figée à inscrire "
-        f"dans l'extra `docs` de Q1 (essayée ici : docling-rs {DOCLING_VERSION}) ; (b) si l'écart de mémoire et de "
-        "qualité de LiteParse avec OCRia-nano vaut une licence commerciale (décision 12).",
+        f"dans l'extra `docs` de Q1 (version essayée par le banc : docling-rs {DOCLING_VERSION}) ; (b) si l'écart de "
+        "mémoire et de qualité de LiteParse avec OCRia-nano vaut une licence commerciale (décision 12).",
         "",
         "## Verdict",
         "",
@@ -1007,44 +1261,91 @@ def render_report(results: dict) -> str:
         f"{m.get('cpu_count', '—')} coeurs, RAM {_n(m.get('ram_total_mb'))} Mo dont {_n(m.get('ram_free_mb'))} Mo "
         f"libres au lancement. Polices : {m.get('fonts') or '—'} (elles changent la mise en page lue). "
         f"Versions : docling-rs {DOCLING_VERSION}, pypdf {PYPDF_VERSION}, pypdfium2 {PYPDFIUM2_VERSION}, "
-        f"LiteParse {LITEPARSE_VERSION} (code Apache-2.0)."
+        f"LiteParse {LITEPARSE_VERSION}."
     )
     L += ["", "## 1. Indexation", ""]
     idx = results.get("index") or []
     if idx:
         L += [
-            "| Embedding | Caractères | Fichiers | Extraits | Durée (s) | Pic RSS (Mo) | Index (octets) | Tient dans 4 096 Mo |",
-            "|---|---|---|---|---|---|---|---|",
+            "| Embedding | Caractères | Fichiers | Extraits | Durée (s) | Pic RSS (Mo) | Index (octets) | Tient dans 4 096 Mo | Erreur |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for r in idx:
+            name = r.get("embedder", "—")
+            if r.get("model_id"):
+                name += f" ({r['model_id']})"
             L.append(
-                f"| {r['embedder']} ({r['model_id']}) | {r['chars']} | {r['files']} | {r['chunks']} | "
-                f"{r['duration_s']} | {_n(r['peak_rss_mb'])} | {_n(r.get('index_bytes'))} | {_n(r['fits_budget'])} |"
+                f"| {name} | {_cell(r, 'chars')} | {_cell(r, 'files')} | {_cell(r, 'chunks')} | "
+                f"{_cell(r, 'duration_s')} | {_cell(r, 'peak_rss_mb')} | {_cell(r, 'index_bytes')} | "
+                f"{_cell(r, 'fits_budget')} | {r.get('error') or r.get('index_note') or ''} |"
             )
+        L += [
+            "",
+            "Le pic est celui du processus d'indexation seul ; le budget de 4 096 Mo avec le modèle par défaut "
+            "chargé se lit avec le contrôle du LoadRegistry de la section 4.",
+        ]
     else:
         L.append("À rejouer par Anaël sur le PC cible : commande 1 ci-dessus.")
     L += ["", "## 2. Cas hostiles", ""]
     h = results.get("hostile")
     if h:
+        bl, many, dx, rn = (
+            h["pdf_sans_texte"],
+            h["pdf_500_pages"],
+            h["docx_trop_gros"],
+            h["fichier_renomme"],
+        )
         L += [
-            f"- PDF sans texte : {h['pdf_sans_texte']['pages']} page, {h['pdf_sans_texte']['text_chars']} caractère lu, refus "
-            f"comme vide : {h['pdf_sans_texte']['refused_as_empty']}.",
-            f"- PDF de {h['pdf_500_pages']['pages']} pages : {h['pdf_500_pages']['bytes']} octets, {h['pdf_500_pages']['text_chars']} "
-            "caractères lus par le lecteur naïf du banc.",
-            f"- DOCX de {h['docx_trop_gros']['bound']} octets de borne : arrêt sur la borne {h['docx_trop_gros']['stopped_on_bound']}, "
-            f"arrêt aussi sur le flux compté sans se fier à la taille déclarée : {h['docx_trop_gros']['stream_stopped_on_bound']}, "
-            f"archive de {h['docx_trop_gros']['archive_bytes']} octets, croissance de RSS {_n(h['docx_trop_gros']['rss_growth_mb'])} Mo "
-            f"(seuil du banc {DOCX_BENCH_RSS_LIMIT_MB} Mo), sous le seuil : {h['docx_trop_gros']['within_limit']}.",
-            f"- Fichier renommé : {h['fichier_renomme']['name']} contient en réalité du {h['fichier_renomme']['sniffed']}, "
-            f"refusé : {h['fichier_renomme']['refused']}.",
+            f"- PDF sans texte ({bl['pages']} page) et PDF de {many['pages']} pages ({many['bytes']} octets) : fabriqués "
+            "par le banc ; leur lecture par les vrais lecteurs est dans le tableau ci-dessous.",
+            f"- DOCX à {dx['archive_bytes']} octets d'archive, au-delà de la borne de {dx['bound']} octets une fois "
+            f"décompressé (lecture bornée du banc, bibliothèque standard, celle du repli Word) : arrêt sur la borne "
+            f"{dx['stopped_on_bound']}, arrêt aussi sur le flux compté sans se fier à la taille déclarée "
+            f"{dx['stream_stopped_on_bound']}, croissance de RSS {_n(dx['rss_growth_mb'])} Mo (seuil du banc "
+            f"{DOCX_BENCH_RSS_LIMIT_MB} Mo), sous le seuil : {dx['within_limit']}.",
+            f"- Fichier renommé : {rn['name']} contient en réalité du {rn['sniffed']} ; reconnu par la signature "
+            f"des premiers octets (contrôle du banc) : refusé {rn['refused']}.",
         ]
+        hr = h.get("readers") or {}
+        if hr:
+            L += [
+                "",
+                "| Lecteur | Document | Pages | Caractères lus | s/page | Pic RSS (Mo) | Erreur |",
+                "|---|---|---|---|---|---|---|",
+            ]
+            for reader, docs in hr.items():
+                for doc, r in docs.items():
+                    L.append(
+                        f"| {READERS.get(reader, {}).get('label', reader)} | {doc} | {_cell(r, 'pages')} | "
+                        f"{_cell(r, 'chars')} | {_cell(r, 'seconds_per_page')} | {_cell(r, 'peak_rss_mb')} | "
+                        f"{r.get('error') or ''} |"
+                    )
+            L += [
+                "",
+                "Un PDF sans texte est vide (0 caractère) pour un lecteur sans OCR : Q1 le signale comme tel.",
+            ]
+        else:
+            L.append("- Lecture par pypdf, pypdfium2 et docling-rs : à rejouer, commande 5.")
     else:
-        L.append("À rejouer par Anaël : commande 2 ci-dessus.")
+        L.append("À rejouer par Anaël : commande 5 ci-dessus.")
     L += ["", "## 3. Modèles de docling-rs (sources et licences)", ""]
     mod = results.get("models")
     if mod and mod.get("files"):
         L.append(
-            f"{len(mod['files'])} fichiers, {mod['total_bytes'] >> 20} Mo, téléchargés en {mod['seconds']} s."
+            f"{len(mod['files'])} fichiers, {mod['total_bytes'] >> 20} Mo, téléchargés en {mod['seconds']} s "
+            f"dans `{mod.get('root', '—')}`. Installé avec les droits administrateur : "
+            f"{_n(results.get('install_as_admin'))}."
+        )
+        L.append("")
+        L.append(
+            "Licences nommées par `models.json` : "
+            + (
+                ", ".join(mod.get("licence_ids") or [])
+                or "aucune lue (fichier absent ou sans licence)"
+            )
+            + ". Décision d'Anaël : "
+            + _flag(results.get("licences_commerciales_ok"))
+            + "."
         )
         L.append("")
         L += [
@@ -1053,10 +1354,15 @@ def render_report(results: dict) -> str:
         ]
         for name, body in mod.get("licences", {}).items():
             L += ["", f"Fichier `{name}` (extrait) :", "", "```", body[:1200], "```"]
-        L.append("")
-        L.append(f"Licences à confirmer par Anaël : {mod.get('licence_note', 'lecture à faire')}.")
+    elif mod:
+        L.append(f"Échec : {mod.get('error', '—')}")
     else:
-        L.append("À rejouer par Anaël : commande 3 ci-dessus.")
+        L.append("À rejouer par Anaël : commande 2 ci-dessus.")
+    L += ["", "### Installation hors ligne (DOCLING_RS_MODELS_URL)", ""]
+    mi = results.get("mirror")
+    L.append(
+        json.dumps(mi, ensure_ascii=False) if mi else "À rejouer par Anaël : commande 4 ci-dessus."
+    )
     L += ["", "## 4. Lecture : mémoire, secondes par page, qualité", ""]
     rd = results.get("readers") or {}
     if rd:
@@ -1067,30 +1373,36 @@ def render_report(results: dict) -> str:
         for reader, docs in rd.items():
             for doc, r in docs.items():
                 L.append(
-                    f"| {READERS[reader]['label']} | {doc} | {r['pages']} | {_n(r['peak_rss_mb'])} | {r['seconds_per_page']} | "
-                    f"{r['words_found']:.0%} | {r['table_read']} | {r['error'] or ''} |"
+                    f"| {READERS.get(reader, {}).get('label', reader)} | {doc} | {_cell(r, 'pages')} | "
+                    f"{_cell(r, 'peak_rss_mb')} | {_cell(r, 'seconds_per_page')} | "
+                    f"{_cell(r, 'words_found', '{:.0%}')} | {_cell(r, 'table_read')} | {r.get('error') or ''} |"
                 )
         a = ANNOUNCED
         L += [
+            "",
+            "Le pic est celui du processus enfant (un fil de traitement des pages) ; les secondes par page comptent "
+            "le démarrage de l'interpréteur et l'import (majorant).",
             "",
             f"Chiffres annoncés par le projet : pic de {a['layout_ocr_peak_mb']} Mo en mise en page, tableaux et OCR, "
             f"{a['text_peak_mb']} Mo en texte seul, {a['docx_peak_mb']} Mo en Word.",
         ]
     else:
-        L.append("À rejouer par Anaël : commande 4 ci-dessus.")
+        L.append("À rejouer par Anaël : commande 6 ci-dessus.")
+    L += ["", "### Contrôle du LoadRegistry avec le modèle par défaut chargé", ""]
+    reg = results.get("registry")
+    L.append(
+        json.dumps(reg, ensure_ascii=False)
+        if reg
+        else "À rejouer : commande 6 (après une lecture de docling-rs en mise en page et OCR). "
+        f"Si le modèle par défaut n'est pas trouvé sous le dossier des modèles : `uv run python {SCRIPT} registry "
+        "--starter-gguf <chemin du GGUF>`."
+    )
     L += ["", "### Word, images et rendu de page (docling-rs)", ""]
     ex = results.get("extras")
     L += (
         [f"- {k} : {json.dumps(val, ensure_ascii=False)}" for k, val in ex.items()]
         if ex
-        else ["À rejouer : commande 4."]
-    )
-    L += ["", "### Installation hors ligne (DOCLING_RS_MODELS_URL)", ""]
-    mi = results.get("mirror")
-    L.append(
-        json.dumps(mi, ensure_ascii=False)
-        if mi
-        else "Non essayé ici : à rejouer par Anaël en servant le dossier de modèles téléchargé par la commande 3 sur un miroir local, puis `DOCLING_RS_MODELS_URL=<miroir> uv run python tools/bench/v2q0_user_docs_bench.py models --confirm-idle --models-dir <autre dossier>` ; comparer les sha256."
+        else ["À rejouer : commande 6."]
     )
     L += [
         "",
@@ -1103,12 +1415,29 @@ def render_report(results: dict) -> str:
         "",
     ]
     lp = rd.get("liteparse_ocria")
-    L.append(
-        "Relevé ci-dessus (lecteur LiteParse)."
-        if lp
-        else "Non lancé (licence non acceptée par Anaël) : commande 5 ci-dessus. Le banc note aussi la version d'ONNX Runtime que "
-        f"LiteParse installe, à comparer à celle du projet ({ONNXRUNTIME_PROJECT_VERSION})."
-    )
+    pull = results.get("ocria_pull")
+    if lp or pull:
+        L.append("Lecture : lignes LiteParse du tableau de la section 4.")
+        if pull:
+            L += [
+                "",
+                f'Poids tirés par `models.pull("ocria-nano")` dans un dossier jetable : {json.dumps({k: pull.get(k) for k in ("installed", "seconds", "error")}, ensure_ascii=False)}.',
+                f"Bibliothèques ONNX Runtime de LiteParse : {pull.get('onnxruntime_libs') or '—'} ; "
+                f"onnxruntime du projet avant et après : {results.get('project_onnxruntime') or '—'} "
+                f"(attendu {ONNXRUNTIME_PROJECT_VERSION} ou absent, inchangé).",
+            ]
+            for root, files in (pull.get("files") or {}).items():
+                L += ["", f"Fichiers sous `{root}` :", ""]
+                L += [
+                    f"- `{f['path']}` : {f['bytes']} octets, sha256 `{f['sha256']}`" for f in files
+                ]
+            for name, body in (pull.get("licence_texts") or {}).items():
+                L += ["", f"Fichier `{name}` (extrait) :", "", "```", body[:1200], "```"]
+    else:
+        L.append(
+            "Non lancé (licence non acceptée par Anaël) : commande 7 ci-dessus. Elle note aussi la version, les sha256 "
+            f"et la licence de l'ONNX Runtime que LiteParse télécharge, à comparer à celui du projet ({ONNXRUNTIME_PROJECT_VERSION})."
+        )
     if results.get("notes"):
         L += ["", "## Notes du relevé", "", *[f"- {n}" for n in results["notes"]]]
     L += ["", "## 6. Bornes pour [user_docs] et temps d'attente à annoncer", ""]
@@ -1183,11 +1512,8 @@ def _need_idle(args: argparse.Namespace) -> None:
 
 
 def _out_dir(args: argparse.Namespace) -> Path:
-    return (
-        Path(args.results_dir)
-        if args.results_dir
-        else RESULTS_DIR / f"{date.today().isoformat()}-v2q0"
-    )
+    """One stable folder for every step, whatever the day each one runs on."""
+    return Path(args.results_dir) if args.results_dir else RESULTS_DIR / "v2q0"
 
 
 def _load_results(out: Path) -> dict:
@@ -1202,6 +1528,15 @@ def _save(out: Path, key: str, value: object) -> None:
     write_json(out / "results.json", results)
 
 
+def _save_reader_row(out: Path, key: str, reader: str, doc: str, row: dict) -> None:
+    """Adds one reader's row under `key` and saves at once: a partial run (`--only`, a crash,
+    a timeout) keeps the rows measured before it."""
+    results = _load_results(out)
+    results.setdefault(key, {}).setdefault(reader, {})[doc] = row
+    results["machine"] = results.get("machine") or machine_info()
+    write_json(out / "results.json", results)
+
+
 def _last_json(stdout: str) -> dict:
     line = next((ln for ln in reversed(stdout.splitlines()) if ln.startswith("{")), None)
     if line is None:
@@ -1209,16 +1544,45 @@ def _last_json(stdout: str) -> dict:
     return json.loads(line)
 
 
-def uv_child(packages: Sequence[str], *args: str, timeout: int = 7200) -> dict:  # pragma: no cover
+def uv_child(
+    packages: Sequence[str], *args: str, timeout: int = 7200, env: dict[str, str] | None = None
+) -> dict:  # pragma: no cover
     cmd = ["uv", "run"]
     for p in packages:
         cmd += ["--with", p]
     cmd += ["python", "-u", str(HERE / Path(SCRIPT).name), *args]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=ROOT)
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            cwd=ROOT,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8", **(env or {})},
+        )
+    except subprocess.TimeoutExpired:
+        return {"error": f"délai de {timeout} s dépassé"}
     try:
         return _last_json(proc.stdout)
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         return {"error": f"{exc} | {proc.stderr[-300:]}"}
+
+
+def docling_env(args: argparse.Namespace) -> dict[str, str]:
+    """docling-rs reads its models from `--models-dir` (the folder `models` filled), never
+    from its default cache, and treats the pages with one thread."""
+    return {"DOCLING_RS_CACHE_DIR": str(Path(args.models_dir)), "DOCLING_RS_PDF_THREADS": "1"}
+
+
+def project_onnxruntime() -> str:
+    from importlib import metadata
+
+    try:
+        return metadata.version("onnxruntime")
+    except metadata.PackageNotFoundError:
+        return "absent"
 
 
 def cmd_dry_run(args: argparse.Namespace) -> int:
@@ -1233,29 +1597,82 @@ def cmd_index(args: argparse.Namespace) -> int:  # pragma: no cover - real run
     _need_idle(args)
     out = _out_dir(args)
     rows = []
-    for kind in ("brique", "atelier"):
+    for kind, pkgs in (("brique", []), ("atelier", [PINS["fastembed"]])):
         for n in INDEX_SIZES:
-            r = uv_child([], "child-index", kind, str(n))
+            r = uv_child(pkgs, "child-index", kind, str(n))
+            r.setdefault("embedder", kind)
+            r.setdefault("chars", n)
             rows.append(r)
+            _save(out, "index", rows)
             print(json.dumps(r, ensure_ascii=False))
-    _save(out, "index", rows)
     return 0
+
+
+HOSTILE_READS = {
+    "pypdf": ("blank.pdf", "many_pages.pdf"),
+    "pypdfium2": ("blank.pdf", "many_pages.pdf"),
+    "docling_text": ("blank.pdf", "many_pages.pdf", "docx_trop_gros.docx"),
+}
 
 
 def cmd_hostile(args: argparse.Namespace) -> int:  # pragma: no cover - real run
     _need_idle(args)
+    out = _out_dir(args)
     with tempfile.TemporaryDirectory(prefix="q0host-") as tmp:
-        _save(_out_dir(args), "hostile", run_hostile(Path(tmp)))
+        work = Path(tmp)
+        _save(out, "hostile", run_hostile(work))
+        empty = work / "empty.ref.txt"
+        empty.write_text("", encoding="utf-8")
+        pages = {"blank.pdf": 1, "many_pages.pdf": HOSTILE_PAGES, "docx_trop_gros.docx": 1}
+        for reader, docs in HOSTILE_READS.items():
+            env = docling_env(args) if reader.startswith("docling") else None
+            for doc in docs:
+                r = uv_child(
+                    [PINS[READERS[reader]["pkg"]]],
+                    "child-read",
+                    reader,
+                    str(work / doc),
+                    str(pages[doc]),
+                    str(empty),
+                    timeout=1800,
+                    env=env,
+                )
+                results = _load_results(out)
+                results["hostile"].setdefault("readers", {}).setdefault(reader, {})[doc] = r
+                write_json(out / "results.json", results)
+                print(reader, doc, json.dumps(r, ensure_ascii=False)[:300])
     return 0
 
 
 def cmd_models(args: argparse.Namespace) -> int:  # pragma: no cover - real run
     _need_idle(args)
+    out = _out_dir(args)
     dest = Path(args.models_dir)
     res = uv_child([PINS["docling"]], "child-models", str(dest))
-    _save(_out_dir(args), "models", res)
-    _save(_out_dir(args), "install_ok", "error" not in res)
+    _save(out, "models", res)
+    _save(out, "install_ok", "error" not in res)
+    _save(out, "install_as_admin", is_admin())
     print(json.dumps({k: v for k, v in res.items() if k != "files"}, ensure_ascii=False)[:2000])
+    return 0
+
+
+def cmd_licences(args: argparse.Namespace) -> int:
+    """Anael's reading of the licences listed by `models`: `ok` when none forbids a commercial use."""
+    if args.decision not in ("ok", "ko"):
+        sys.exit(
+            "Passez --decision ok (aucune licence n'interdit l'usage commercial) ou --decision ko."
+        )
+    _save(_out_dir(args), "licences_commerciales_ok", args.decision == "ok")
+    print(f"licences : {args.decision}")
+    return 0
+
+
+def cmd_mirror(args: argparse.Namespace) -> int:  # pragma: no cover - real run
+    _need_idle(args)
+    with tempfile.TemporaryDirectory(prefix="q0mirror-dest-") as tmp:
+        res = uv_child([PINS["docling"]], "child-mirror", str(Path(args.models_dir)), tmp)
+    _save(_out_dir(args), "mirror", res)
+    print(json.dumps(res, ensure_ascii=False)[:2000])
     return 0
 
 
@@ -1266,6 +1683,8 @@ def selected_readers(only: Sequence[str] | None, ocria: bool, accepted: bool) ->
 
 
 def cmd_readers(args: argparse.Namespace) -> int:  # pragma: no cover - real run
+    import shutil
+
     _need_idle(args)
     out = _out_dir(args)
     docs = out / "docs"
@@ -1275,32 +1694,81 @@ def cmd_readers(args: argparse.Namespace) -> int:  # pragma: no cover - real run
     (docs / "text.pdf").write_bytes(make_text_pdf(text, 3))
     (docs / "tables.pdf").write_bytes(make_table_pdf(text[:600]))
     scan = uv_child([PINS["pypdfium2"]], "child-scan", str(docs), text[:1800])
+    if "error" in scan:
+        _save(out, "scan_error", scan["error"])
     refs = {
         "text.pdf": (text, 3),
         "tables.pdf": (text[:600] + " " + " ".join(c for r in REF_TABLE for c in r), 1),
         "scanned.pdf": (text[:1800], 1),
     }
     wanted = selected_readers(args.only, args.ocria_nano, args.accept_ocria_license)
-    results: dict = {}
-    for reader in wanted:
-        for doc, (ref, pages) in refs.items():
-            if doc == "scanned.pdf" and "error" in scan:
-                continue
-            pkgs = [PINS[READERS[reader]["pkg"]]]
-            ref_file = docs / (doc + ".ref.txt")
-            ref_file.write_text(ref, encoding="utf-8")
-            r = uv_child(pkgs, "child-read", reader, str(docs / doc), str(pages), str(ref_file))
-            results.setdefault(reader, {})[doc] = r
-            print(reader, doc, json.dumps(r, ensure_ascii=False)[:300])
-    _save(out, "readers", results)
+    ocria_dir = None
+    try:
+        for reader in wanted:
+            env = docling_env(args) if reader.startswith("docling") else {}
+            if READERS[reader].get("ocria"):
+                ocria_dir = Path(tempfile.mkdtemp(prefix="q0ocria-"))  # disposable, removed below
+                env = {"LITEPARSE_MODEL_DIR": str(ocria_dir), "ORT_INTRA_OP_NUM_THREADS": "1"}
+                before = project_onnxruntime()
+                pull = uv_child([PINS["liteparse"]], "child-ocria-pull", env=env)
+                _save(out, "ocria_pull", pull)
+                _save(out, "project_onnxruntime", f"{before} puis {project_onnxruntime()}")
+                if "error" in pull:
+                    print(reader, "pull", pull["error"][:300])
+                    continue
+            for doc, (ref, pages) in refs.items():
+                if doc == "scanned.pdf" and "error" in scan:
+                    continue
+                ref_file = docs / (doc + ".ref.txt")
+                ref_file.write_text(ref, encoding="utf-8")
+                r = uv_child(
+                    [PINS[READERS[reader]["pkg"]]],
+                    "child-read",
+                    reader,
+                    str(docs / doc),
+                    str(pages),
+                    str(ref_file),
+                    env=env,
+                )
+                _save_reader_row(out, "readers", reader, doc, r)
+                print(reader, doc, json.dumps(r, ensure_ascii=False)[:300])
+    finally:
+        if ocria_dir is not None:
+            shutil.rmtree(ocria_dir, ignore_errors=True)
     if any(r.startswith("docling") for r in wanted):
-        _save(out, "extras", uv_child([PINS["docling"]], "child-extras"))
+        _save(out, "extras", uv_child([PINS["docling"]], "child-extras", env=docling_env(args)))
+    _registry(args, out)
+    return 0
+
+
+def _registry(args: argparse.Namespace, out: Path) -> None:  # pragma: no cover - real run
+    ocr = [
+        r
+        for r in (_load_results(out).get("readers", {}).get("docling_layout_ocr") or {}).values()
+        if not r.get("error") and r.get("peak_rss_mb")
+    ]
+    if ocr:
+        gguf = Path(args.starter_gguf) if args.starter_gguf else None
+        res = measure_registry(max(r["peak_rss_mb"] for r in ocr), gguf)
+        _save(out, "registry", res)
+        print("registry", json.dumps(res, ensure_ascii=False))
+    else:
+        print("registry : aucune lecture de docling-rs en mise en page et OCR sans erreur")
+
+
+def cmd_registry(args: argparse.Namespace) -> int:  # pragma: no cover - reads the models folder
+    _registry(args, _out_dir(args))
     return 0
 
 
 def cmd_report(args: argparse.Namespace) -> int:
+    out = _out_dir(args)
+    try:
+        source = out.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        source = out.name
     REPORT_PATH.write_text(
-        render_report(_load_results(_out_dir(args))), encoding="utf-8", newline="\n"
+        render_report(_load_results(out), source), encoding="utf-8", newline="\n"
     )
     print(f"rapport écrit : {REPORT_PATH.relative_to(ROOT)}")
     return 0
@@ -1309,7 +1777,16 @@ def cmd_report(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("dry-run", "index", "hostile", "models", "readers", "report"):
+    for name in (
+        "dry-run",
+        "index",
+        "hostile",
+        "models",
+        "licences",
+        "mirror",
+        "readers",
+        "report",
+    ):
         s = sub.add_parser(name)
         s.add_argument("--confirm-idle", action="store_true")
         s.add_argument("--results-dir")
@@ -1323,6 +1800,8 @@ def main(argv: list[str] | None = None) -> int:
             action="store_true",
             help="the OCRia-nano licence was read and accepted",
         )
+        s.add_argument("--decision", choices=("ok", "ko"), help="licences: Anael's reading")
+        s.add_argument("--starter-gguf", help="registry: the default model's GGUF, if not found")
     c = sub.add_parser("child-index")
     c.add_argument("kind")
     c.add_argument("chars", type=int)
@@ -1334,6 +1813,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("child-extras")
     c = sub.add_parser("child-models")
     c.add_argument("dest")
+    c = sub.add_parser("child-mirror")
+    c.add_argument("source")
+    c.add_argument("dest")
+    sub.add_parser("child-ocria-pull")
     c = sub.add_parser("child-scan")
     c.add_argument("out_dir")
     c.add_argument("text")
@@ -1361,6 +1844,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "child-models":  # pragma: no cover
         print(json.dumps(child_models(Path(args.dest)), ensure_ascii=False))
         return 0
+    if args.cmd == "child-mirror":  # pragma: no cover
+        print(json.dumps(child_mirror(Path(args.source), Path(args.dest)), ensure_ascii=False))
+        return 0
+    if args.cmd == "child-ocria-pull":  # pragma: no cover
+        print(json.dumps(child_ocria_pull(), ensure_ascii=False))
+        return 0
     if args.cmd == "child-scan":  # pragma: no cover
         print(json.dumps(child_scan(Path(args.out_dir), args.text), ensure_ascii=False))
         return 0
@@ -1369,6 +1858,9 @@ def main(argv: list[str] | None = None) -> int:
         "index": cmd_index,
         "hostile": cmd_hostile,
         "models": cmd_models,
+        "licences": cmd_licences,
+        "mirror": cmd_mirror,
+        "registry": cmd_registry,
         "readers": cmd_readers,
         "report": cmd_report,
     }

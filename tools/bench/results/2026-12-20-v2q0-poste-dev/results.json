@@ -1,0 +1,194 @@
+{
+  "hostile": {
+    "docx_trop_gros": {
+      "archive_bytes": 356223,
+      "bound": 52428800,
+      "reason": "déclaré 104857600 octets > 52428800",
+      "rss_before_mb": 24,
+      "rss_growth_mb": 103,
+      "rss_peak_mb": 127,
+      "stopped_on_bound": true,
+      "stream_stopped_on_bound": true,
+      "within_limit": true
+    },
+    "fichier_renomme": {
+      "name": "page.pdf",
+      "refused": true,
+      "sniffed": "png"
+    },
+    "pdf_500_pages": {
+      "bytes": 155056,
+      "pages": 500,
+      "seconds_naive_read": 0.0,
+      "text_chars": 20391
+    },
+    "pdf_sans_texte": {
+      "pages": 1,
+      "refused_as_empty": true,
+      "text_chars": 0
+    },
+    "readers": {
+      "pypdf": {
+        "blank.pdf": {
+          "chars": 0,
+          "error": null,
+          "file": "blank.pdf",
+          "pages": 1,
+          "peak_rss_mb": 82,
+          "reader": "pypdf",
+          "rss_before_mb": 28,
+          "seconds": 0.63,
+          "seconds_per_page": 0.632,
+          "table_read": false,
+          "words_found": 1.0
+        },
+        "many_pages.pdf": {
+          "chars": 20890,
+          "error": null,
+          "file": "many_pages.pdf",
+          "pages": 500,
+          "peak_rss_mb": 82,
+          "reader": "pypdf",
+          "rss_before_mb": 27,
+          "seconds": 0.89,
+          "seconds_per_page": 0.002,
+          "table_read": false,
+          "words_found": 1.0
+        }
+      },
+      "pypdfium2": {
+        "blank.pdf": {
+          "chars": 0,
+          "error": null,
+          "file": "blank.pdf",
+          "pages": 1,
+          "peak_rss_mb": 43,
+          "reader": "pypdfium2",
+          "rss_before_mb": 27,
+          "seconds": 0.27,
+          "seconds_per_page": 0.272,
+          "table_read": false,
+          "words_found": 1.0
+        },
+        "many_pages.pdf": {
+          "chars": 20890,
+          "error": null,
+          "file": "many_pages.pdf",
+          "pages": 500,
+          "peak_rss_mb": 44,
+          "reader": "pypdfium2",
+          "rss_before_mb": 27,
+          "seconds": 0.28,
+          "seconds_per_page": 0.001,
+          "table_read": false,
+          "words_found": 1.0
+        }
+      }
+    }
+  },
+  "machine": {
+    "cpu_count": 12,
+    "date": "2026-12-20",
+    "fonts": [
+      {
+        "count": 666,
+        "dir": "Fonts"
+      }
+    ],
+    "platform": "win32",
+    "python": "3.13.15",
+    "ram_free_mb": 6103,
+    "ram_total_mb": 31861
+  },
+  "notes": [
+    "Relevé du poste de développement partagé (RAM libre de 3 à 6 Go, d'autres sessions en cours), à remesurer sur le PC cible : cas hostiles et lecteurs de repli pypdf et pypdfium2 seulement. Les secondes par page comptent le démarrage de l'interpréteur et l'import : à lire comme un majorant.",
+    "docling-rs n'a lu aucun document ici et ses modèles n'ont pas été téléchargés (RAM libre trop faible sur ce poste partagé) : aucun critère de docling-rs n'est jugé. Le miroir hors ligne a seulement été vérifié avec de petits fichiers factices (31 fichiers servis, sha256 identiques), pas avec les vrais modèles.",
+    "OCRia-nano n'a pas été téléchargé (licence à accepter par Anaël) ; LiteParse n'a lu aucun document ici.",
+    "Indexation avec l'embedding de la brique et fastembed : non lancée ici (modèles absents de ce poste) ; la chaîne est vérifiée par le mode --dry-run avec un faux embedding de 8 dimensions.",
+    "Le PDF scanné est fabriqué par pypdfium2 (rendu 200 ppp de la page de texte, image seule, sans couche de texte) : lu à vide par pypdf et pypdfium2 (0 % de mots), comme attendu sans OCR."
+  ],
+  "readers": {
+    "pypdf": {
+      "scanned.pdf": {
+        "chars": 0,
+        "error": null,
+        "file": "scanned.pdf",
+        "pages": 1,
+        "peak_rss_mb": 81,
+        "reader": "pypdf",
+        "rss_before_mb": 27,
+        "seconds": 0.54,
+        "seconds_per_page": 0.544,
+        "table_read": false,
+        "words_found": 0.0
+      },
+      "tables.pdf": {
+        "chars": 661,
+        "error": null,
+        "file": "tables.pdf",
+        "pages": 1,
+        "peak_rss_mb": 81,
+        "reader": "pypdf",
+        "rss_before_mb": 27,
+        "seconds": 0.45,
+        "seconds_per_page": 0.449,
+        "table_read": false,
+        "words_found": 1.0
+      },
+      "text.pdf": {
+        "chars": 2994,
+        "error": null,
+        "file": "text.pdf",
+        "pages": 3,
+        "peak_rss_mb": 82,
+        "reader": "pypdf",
+        "rss_before_mb": 27,
+        "seconds": 0.58,
+        "seconds_per_page": 0.194,
+        "table_read": false,
+        "words_found": 1.0
+      }
+    },
+    "pypdfium2": {
+      "scanned.pdf": {
+        "chars": 0,
+        "error": null,
+        "file": "scanned.pdf",
+        "pages": 1,
+        "peak_rss_mb": 43,
+        "reader": "pypdfium2",
+        "rss_before_mb": 27,
+        "seconds": 0.22,
+        "seconds_per_page": 0.221,
+        "table_read": false,
+        "words_found": 0.0
+      },
+      "tables.pdf": {
+        "chars": 672,
+        "error": null,
+        "file": "tables.pdf",
+        "pages": 1,
+        "peak_rss_mb": 43,
+        "reader": "pypdfium2",
+        "rss_before_mb": 27,
+        "seconds": 0.22,
+        "seconds_per_page": 0.22,
+        "table_read": false,
+        "words_found": 1.0
+      },
+      "text.pdf": {
+        "chars": 3031,
+        "error": null,
+        "file": "text.pdf",
+        "pages": 3,
+        "peak_rss_mb": 43,
+        "reader": "pypdfium2",
+        "rss_before_mb": 27,
+        "seconds": 0.24,
+        "seconds_per_page": 0.079,
+        "table_read": false,
+        "words_found": 1.0
+      }
+    }
+  }
+}
