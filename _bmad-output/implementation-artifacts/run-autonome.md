@@ -910,3 +910,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 22:19 · H5 · décision · orchestrateur : pas de passe 2 (libellés et tests) · -
 - 2026-12-20 22:22 · H3 · review · passe 2 (Sonnet) : aucun Important, 1 nit ; E2E 70/70 · a4b68dde
 - 2026-12-20 22:32 · H5 · fusion · PR #272 MERGED 43eaa56e
+- 2026-12-20 22:32 · H3 · dev · rebase sur H5 lancé (Sonnet) : conflits CHANGELOG, guide, E2E · a4b68dde
