@@ -1,9 +1,9 @@
 """Event catalog (AD-2).
 
-Only the ``kind`` values actually emitted so far are listed here. The
-envelope itself (envelope.py) is already the full AD-2 shape; later stories
-add their own ``kind``/payload pairs to this catalog without ever changing
-the envelope.
+Every ``kind`` the application emits is listed here, plus the contracts laid
+ahead of their emitters (spec v2-agents, L1). The envelope itself
+(envelope.py) is already the full AD-2 shape; later stories add their own
+``kind``/payload pairs to this catalog without ever changing the envelope.
 """
 
 from __future__ import annotations
@@ -390,6 +390,8 @@ class CompactionChoice(BaseModel):
     kept: int = 0  # the recent exchanges it keeps (« les 2 derniers échanges »)
     detail_text: str
     reason_text: str | None = None
+    # Spec v2-agents (L1, P6 computes, P7 shows): the estimated tokens it would free.
+    saved_tokens: int | None = None
 
 
 class CompactionStatePayload(BaseModel):
@@ -661,6 +663,9 @@ class BrickOption(BaseModel):
     # AD-9 (E089), public MCP servers: the live tools drift from the versioned snapshot
     # beyond `[mcp] snapshot_drift_threshold` (None: no snapshot, or within it).
     drift_text: str | None = None
+    # Spec v2-agents (L1, P1): a warning written next to the option, which stays usable
+    # (e.g. a local model that plans unreliably).
+    note_text: str | None = None
 
 
 class DownloadOffer(BaseModel):
@@ -736,6 +741,47 @@ class TargetChoice(BaseModel):
     price_text: str | None = None
 
 
+# Spec v2-agents (L1): the rungs of the routing decision ladder (L5).
+RouteTier = Literal["rule", "classifier", "decision_api", "judge"]
+
+
+class RouteTierChoice(BaseModel):
+    """Spec v2-agents (L1; L5 computes, L6 shows): one rung offered on the routing card, with
+    « où vit la règle » (`where_text`) and, unavailable, why (e.g. the extra not installed)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tier: RouteTier
+    label_text: str
+    where_text: str
+    available: bool
+    reason_text: str | None = None
+
+
+class AgentRoleCard(BaseModel):
+    """Spec v2-agents (L1; P3 reads the agents catalog, P4 and M2 show it): one role of
+    `content/agents/{role}.md` on a card, its description and its tools."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role_id: str
+    label_text: str
+    description_text: str
+    tools: list[str]
+
+
+class PermissionRuleRow(BaseModel):
+    """Spec v2-agents (L1, P5): one row of the permission table on the Hooks card, in its
+    evaluation group (deny, then allow, then ask); `added`: added in the session, removable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str
+    rule_text: str  # « Refuser read_file(confidentiel/**) »
+    effect: Literal["deny", "allow", "ask"]
+    added: bool = False
+
+
 class BrickState(BaseModel):
     """One brick card: its content, and `available`/`pending` as computed by the session."""
 
@@ -789,6 +835,16 @@ class BrickState(BaseModel):
     # roles) and the chosen one (`ModelTarget.target_id`); `None` on the other cards.
     target_choices: list[TargetChoice] | None = None
     target_id: str | None = None
+    # The chosen target of each named slot when a card has several: routing `light` and
+    # `strong` (L5), each team role by `role_id` (M1); `target_id` stays the single one.
+    target_ids: dict[str, str] | None = None
+    # Routing card (L5, L6): its rungs and the configured one.
+    route_tiers: list[RouteTierChoice] | None = None
+    route_tier: RouteTier | None = None
+    # Sub-agent and team cards (P3, P4, M2): the roles of the agents catalog.
+    agent_roles: list[AgentRoleCard] | None = None
+    # Hooks card (P5): the permission table.
+    permission_rules: list[PermissionRuleRow] | None = None
 
 
 class SystemPromptState(BaseModel):
@@ -1285,6 +1341,10 @@ class SubagentEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    # Spec v2-agents (L1, emitted by P3, shown by P4): the role's reports refused and asked
+    # again (empty, or no tool called when the role requires one), and why.
+    report_retries: int = 0
+    report_refused_text: str | None = None
 
 
 # ---------- story 15: simple RAG (AD-2, AD-22) ----------
@@ -2392,12 +2452,9 @@ class SecurityEventPayload(BaseModel):
     questions: dict[str, dict[str, Any]]
 
 
-# Maps each kind to its payload model, so `Envelope` can validate it.
 # ---------- spec v2-agents, lots L, M and P (L1): routing, team, to-do list ----------
 # Contracts only, laid by L1 before any emitter (L5, M1, P1). Strict (`extra="forbid"`): a
 # story that needs a field adds it here, it does not slip it into a payload.
-
-RouteTier = Literal["rule", "classifier", "decision_api", "judge"]
 
 
 class RouteDecidedPayload(BaseModel):
@@ -2431,6 +2488,7 @@ class TeamAgent(BaseModel):
     agent_id: str
     role_text: str
     model: ActiveModel | None = None
+    role_id: str | None = None  # its role in the agents catalog (P3), as `subagent_started`
 
 
 class TeamStartedPayload(BaseModel):
@@ -2475,7 +2533,8 @@ class TeamAgentTotals(BaseModel):
 
 
 class TeamEndedPayload(BaseModel):
-    """M1: the team's outcome, its result and each agent's totals."""
+    """M1: the team's outcome, its result and each agent's totals; `reason_text` says why it
+    stopped early (« Arrêter », the session's spending cap, an error), `None` when completed."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -2485,6 +2544,7 @@ class TeamEndedPayload(BaseModel):
     result: str
     per_agent: list[TeamAgentTotals]
     duration_ms: int
+    reason_text: str | None = None
 
 
 class TodoItem(BaseModel):
@@ -2505,6 +2565,7 @@ class TodoUpdatedPayload(BaseModel):
     items: list[TodoItem]
 
 
+# Maps each kind to its payload model, so `Envelope` can validate it.
 PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "diagnostic_check": DiagnosticCheckPayload,
     "diagnostic_progress": DiagnosticProgressPayload,

@@ -1266,7 +1266,7 @@ main:
       mcp_lab_ask_ended: "MCP-Werkstatt: Senden an das Modell beendet"
       mcp_lab_closed: "MCP-Werkstatt: Verbindung geschlossen"
       security_event: "Sicherheitsprotokoll: Entscheidung"
-      route_decided: "Modell für den Durchgang gewählt"
+      route_decided: "Modell für die Runde gewählt"
       team_started: "Agententeam gestartet"
       team_message: "Nachricht zwischen Agenten"
       team_ended: "Agententeam beendet"

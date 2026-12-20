@@ -17,12 +17,14 @@ from test_turn import _run
 
 from harness_lab.trace.catalog import (
     PAYLOAD_MODELS,
+    BrickOption,
     BrickState,
     CompactionChoice,
     ContextWindowPayload,
     HistoryCompactedPayload,
     HookDecidedPayload,
     RouteDecidedPayload,
+    SubagentEndedPayload,
     SubagentStartedPayload,
     TargetChoice,
     TeamEndedPayload,
@@ -297,9 +299,37 @@ def test_the_widened_kinds_take_their_new_values():
         CompactionChoice.model_validate({**choice.model_dump(), "strategy": "forget_all"})
 
 
-def test_a_journal_of_a_real_turn_validates_and_carries_no_new_field():
-    """A turn with a tool call, played by the fake engine: what a journal held before these
-    lots. Every envelope validates, and no event carries a field L1 added (no emitter yet)."""
+# The fields L1 adds whose names no older payload uses: stripping them anywhere in a payload
+# gives back what a journal held before these lots, even once their emitters exist.
+L1_ONLY_FIELDS = {
+    "clear_ratio",
+    "target_choices",
+    "target_id",
+    "target_ids",
+    "route_tiers",
+    "route_tier",
+    "agent_roles",
+    "permission_rules",
+    "rule_id",
+    "rule_text",
+    "role_id",
+    "team_id",
+    "report_retries",
+    "report_refused_text",
+}
+
+
+def _strip_l1(value):
+    if isinstance(value, dict):
+        return {k: _strip_l1(v) for k, v in value.items() if k not in L1_ONLY_FIELDS}
+    if isinstance(value, list):
+        return [_strip_l1(v) for v in value]
+    return value
+
+
+def test_a_journal_of_a_real_turn_validates_with_and_without_the_new_fields():
+    """A turn with a tool call, played by the fake engine. Every envelope validates as
+    emitted, and as an older journal held it (without the fields L1 added)."""
     engine = FakeEngine(
         outputs=[call("calculator", expression="12*37"), "Cela fait 444."],
         template=QWEN.decode("utf-8"),
@@ -312,7 +342,121 @@ def test_a_journal_of_a_real_turn_validates_and_carries_no_new_field():
     events = list(get_journal().events_since(mark))
     kinds = {e.kind for e in events}
     assert {"turn_started", "context_rendered", "tool_ended", "turn_ended"} <= kinds
-    assert not kinds & set(MODELS)
     for e in events:
         PAYLOAD_MODELS[e.kind].model_validate(e.payload)
-        assert "clear_ratio" not in e.payload and "target_choices" not in e.payload
+        PAYLOAD_MODELS[e.kind].model_validate(_strip_l1(e.payload))
+
+
+def test_the_fields_added_after_review_are_optional_and_strict_where_new():
+    """Fields the emitting stories need on L1's contracts (M1 reason, P3 retries, cards of
+    L5, P1, P3/P4, P5, gain of P6), all optional."""
+    ended = TeamEndedPayload.model_validate(
+        {**FULL["team_ended"], "status": "cancelled", "reason_text": "Arrêt demandé."}
+    )
+    assert ended.reason_text == "Arrêt demandé."
+    assert TeamEndedPayload.model_validate(FULL["team_ended"]).reason_text is None
+    agent = TeamStartedPayload.model_validate(FULL["team_started"]).agents[0]
+    assert agent.role_id is None
+    sub = SubagentEndedPayload.model_validate(
+        {
+            "status": "error",
+            "result": "",
+            "context_tokens": 0,
+            "result_tokens": 0,
+            "saved_tokens": 0,
+            "calls": 2,
+        }
+    )
+    assert (sub.report_retries, sub.report_refused_text) == (0, None)
+    assert (
+        BrickOption.model_validate(
+            {
+                "id": "todos",
+                "label_text": "Liste",
+                "enabled": False,
+                "hosting_text": "Local",
+                "network": False,
+            }
+        ).note_text
+        is None
+    )
+    choice = CompactionChoice.model_validate(
+        {
+            "strategy": "clear_tool_results",
+            "available": True,
+            "count": 3,
+            "detail_text": "x",
+            "saved_tokens": 500,
+        }
+    )
+    assert choice.saved_tokens == 500
+    brick = BrickState.model_validate(
+        {
+            **OLD_BRICK,
+            "target_ids": {"light": "active", "strong": "cloud:claude_haiku"},
+            "route_tier": "classifier",
+            "route_tiers": [
+                {
+                    "tier": "rule",
+                    "label_text": "Règle",
+                    "where_text": "Dans le texte",
+                    "available": True,
+                },
+                {
+                    "tier": "classifier",
+                    "label_text": "Classifieur",
+                    "where_text": "Un modèle",
+                    "available": False,
+                    "reason_text": "Extra absent",
+                },
+            ],
+            "agent_roles": [
+                {
+                    "role_id": "reviewer",
+                    "label_text": "Relecteur",
+                    "description_text": "Relit.",
+                    "tools": ["read_file"],
+                }
+            ],
+            "permission_rules": [
+                {
+                    "rule_id": "r1",
+                    "rule_text": "Refuser read_file(confidentiel/**)",
+                    "effect": "deny",
+                }
+            ],
+        }
+    )
+    assert brick.route_tiers[1].reason_text == "Extra absent"
+    assert brick.permission_rules[0].added is False
+    old = BrickState.model_validate(OLD_BRICK)
+    assert (old.target_ids, old.route_tiers, old.agent_roles, old.permission_rules) == (
+        None,
+        None,
+        None,
+        None,
+    )
+    with pytest.raises(ValidationError, match="literal_error"):
+        BrickState.model_validate({**OLD_BRICK, "route_tier": "oracle"})
+    with pytest.raises(ValidationError, match="literal_error"):
+        BrickState.model_validate(
+            {
+                **OLD_BRICK,
+                "permission_rules": [{"rule_id": "r", "rule_text": "x", "effect": "maybe"}],
+            }
+        )
+    with pytest.raises(ValidationError, match="extra_forbidden"):
+        BrickState.model_validate(
+            {
+                **OLD_BRICK,
+                "agent_roles": [
+                    {
+                        "role_id": "r",
+                        "label_text": "R",
+                        "description_text": "d",
+                        "tools": [],
+                        "x": 1,
+                    }
+                ],
+            }
+        )

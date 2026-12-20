@@ -7560,13 +7560,13 @@ function eventSummary(group) {
       return t(p.enabled ? "main.h4_trainer.log_on" : "main.h4_trainer.log_off");
     // Spec v2-agents (L1): the kinds of lots L, M and P, before their own stories format them.
     case "route_decided":
-      return [p.chosen?.label, p.verdict].filter(Boolean).join(" · ");
+      return [p.chosen?.label, p.rule_text].filter(Boolean).join(" · ");
     case "team_started":
       return p.task;
     case "team_message":
       return `${p.from_agent} → ${p.to_agent}`;
     case "team_ended":
-      return SUB_STATUS[p.status] ?? p.status;
+      return [SUB_STATUS[p.status] ?? p.status, p.reason_text].filter(Boolean).join(" · ");
     case "todo_updated":
       return `${p.items.filter((i) => i.status === "done").length}/${p.items.length}`;
     default:

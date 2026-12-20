@@ -21,3 +21,14 @@ date: 2026-12-20
 
 ## Reports
 - Le contexte et l'étape de `team_*` (contexte `team{n}` ou `main`) sont laissés à M1 ; le catalogue ne les contraint pas.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 4ffa0227, CI absente)
+- Important · medium · second avis · corrigé : `team_ended` n'avait pas de raison (M1 : « cancelled ou error avec sa raison ») ; ajout de `TeamEndedPayload.reason_text`, repris dans le résumé du journal.
+- Important · medium · revue · corrigé : champs exigés par les stories émettrices et absents du contrat (relecture de L3 à P9) ; ajoutés facultatifs : `TeamAgent.role_id` (M1, M2), `SubagentEndedPayload.report_retries`/`report_refused_text` (P3, P4), `CompactionChoice.saved_tokens` (gain du retrait, P6, P7), `BrickOption.note_text` (avertissement de P1), `BrickState.target_ids` (cibles léger/fort, cible par rôle : L5, L6, M1, M2), `route_tiers`/`route_tier` + `RouteTierChoice` (échelons grisés avec raison et « où vit la règle », L5, L6), `agent_roles` + `AgentRoleCard` (P3, P4, M2), `permission_rules` + `PermissionRuleRow` (P5 ; forme à confirmer au point de contrôle de P5). SPEC.md et AD-2 à jour.
+- Nit · low · second avis · corrigé : le test du vrai tour figeait l'absence d'émetteurs (`not kinds & MODELS`, absence de `clear_ratio`) ; il valide désormais chaque enveloppe telle qu'émise et sans les champs de L1.
+- Nit · low · second avis · corrigé : docstring du module (« actually emitted so far ») et commentaire de `PAYLOAD_MODELS` déplacé.
+- Nit · low · second avis · corrigé en partie : `route_decided` résume par le modèle choisi et `rule_text` (plus le verdict brut) ; `team_message` garde les `agent_id` bruts, à formater par M2 (les libellés de rôle sont dans `team_started`).
+- Nit · low · second avis · corrigé : allemand « Durchgang » remplacé par « Runde » (glossaire).
+- Nit · low · second avis · reporté : libellés du journal à relire au premier émetteur (L5, M1, P1) ; E031 n'est joué que par l'E2E, pas par la CI de branche.
