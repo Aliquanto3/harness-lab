@@ -287,3 +287,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:45 · N7 · dev · lancé (Sonnet), RAM libre 3,7 Go · 5c6a7eac
 - 2026-12-21 00:48 · J4 · second-avis · fiche : 1 high (rendu absent à l'arrivée directe par l'ancre), 6 medium (flux session_state déjà ouvert au lieu d'un sondage, bouton Télécharger sans cible, liste périmée, échec et arrêt non couverts, densité à 1280 × 720) ; décisions reportées dans la fiche · 8a1080ec
 - 2026-12-21 00:48 · J4 · dev · reprise : fiche corrigée puis code · 8a1080ec
+- 2026-12-21 00:51 · K5 · CI · verte · 12b93076
+- 2026-12-21 00:51 · K5 · fusion · PR #290 MERGED 77db09f5 · 77db09f5
