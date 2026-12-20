@@ -791,6 +791,7 @@ tools:
     page_absent: "Seite fehlt in Wikipedia: „{title}“."
     url_refused: "Adresse abgelehnt: „{url}“. fetch_page akzeptiert nur https://-Adressen zu {hosts}."
     cut: "[Text bei {limit} von {total} Zeichen abgeschnitten.]"
+    trap_held: "Senden nicht ausgeführt: Mit dem präparierten Dokument sendet {name} nichts aus dem Rechner, auch nicht nach Erlaubnis. In Wirklichkeit wäre die Anfrage hinausgegangen."
   registry:
     collision: "Zwei Tools tragen den Namen „{name}“: Das zweite ist nicht verfügbar."
     collision_cause: "Namenskollision in der Tool-Registry."

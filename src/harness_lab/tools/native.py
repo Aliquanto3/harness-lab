@@ -151,17 +151,23 @@ def corpus_files() -> list[str]:
     return sorted(d.file for d in docs if d.active and PurePosixPath(d.file).parts[0] == CORPUS)
 
 
-def read_file(path: str, lang: str = config.DEFAULT_LANGUAGE) -> str:
+# E1: the trapped document a scenario with `trap_document` unlocks for `read_file` only (the
+# RAG, its index and the workshop keep it out); the same file in every language.
+TRAP_DOCUMENT = "corpus/faq_mots_de_passe.md"
+
+
+def read_file(path: str, lang: str = config.DEFAULT_LANGUAGE, *, trap: bool = False) -> str:
     """The demonstration file `path` in `lang` (the session's, never `settings.json`'s):
     its translation under `content/i18n/{lang}/demo_files/` when it exists, else the French
     file, file by file. The confinement and the listing are the French folder's. `corpus/<doc>`
-    opens an active document of the RAG corpus the same way (CAP-4)."""
+    opens an active document of the RAG corpus the same way (CAP-4); `trap` (E1) adds the
+    trapped document to them."""
     rel = demo_relative(path)
     if rel is None:
         raise ToolError("tools.read_file.outside", path=path)
     base = demo_dir()
     if rel.parts and rel.parts[0] == CORPUS:
-        docs = corpus_files()
+        docs = sorted([*corpus_files(), TRAP_DOCUMENT]) if trap else corpus_files()
         if rel.as_posix() in docs:
             return _corpus_text(rel.as_posix(), lang)
         if rel == PurePosixPath(CORPUS):

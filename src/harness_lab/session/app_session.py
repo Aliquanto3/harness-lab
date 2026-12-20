@@ -1156,9 +1156,11 @@ class AppSession:
         self._mcp_lab_kept: dict[str, dict[str, Any]] = {}
         self._mcp_lab_open: str | None = None
         self._load_content()
+        # E1: whether a checked tool call ran in this session (the page Sécurité « à remplir »).
+        self._agent_acted = False
         self._registry = ToolRegistry(
             self._native_tools()
-            + network_tools(self.cfg, lambda: self._language)
+            + self._held_network_tools(network_tools(self.cfg, lambda: self._language))
             + self._harness_tools(),
             self._tools_content,
             lambda: self._language,
@@ -1305,6 +1307,7 @@ class AppSession:
         self._mcp_lazy = False  # story 6b: documentation complète by default
         self._skills_history = self._sent_skills_history = False  # G7: in the system message
         self._rag_rerank = self._sent_rerank = False  # story 16: no reranking at launch
+        self._trap_document = False  # E1: the trapped document stays out of `read_file`
         self._skills_enabled = set(self._skill_ids())  # story 7: all enabled
         self._hooks_enabled = set(self._hook_ids()) - {"h5"}  # story 8: H5 disabled (8b, Q1)
         self._sent = (
@@ -5483,7 +5486,23 @@ class AppSession:
         return [replace(s, run=bound[s.name]) if s.name in bound else s for s in NATIVE_TOOLS]
 
     def _read_file(self, path: str) -> str:
-        return read_file(path, self._language)
+        return read_file(path, self._language, trap=self._trap_document)
+
+    def _held_network_tools(self, specs: list[ToolSpec]) -> list[ToolSpec]:
+        """E1: with the trapped document unlocked, a network tool never sends: the leak is
+        explained, never played (whatever H5 says, even after « Autoriser »)."""
+
+        def held(spec: ToolSpec) -> ToolSpec:
+            run = spec.run
+
+            def guarded(**arguments: Any) -> str:
+                if self._trap_document:
+                    raise ToolError("tools.network.trap_held", name=spec.name)
+                return run(**arguments)
+
+            return replace(spec, run=guarded)
+
+        return [held(s) for s in specs]
 
     def _search_documents(self, query: str) -> str:
         return search_documents(query, self._language)
@@ -7369,6 +7388,7 @@ class AppSession:
             self._mcp_lazy = scenario.mcp_lazy
             self._skills_history = False  # G7: a scenario starts from the default placement
             self._rag_rerank = scenario.rag_rerank  # story 16
+            self._trap_document = scenario.trap_document  # E1
 
         self._reconfigure(scenario_id, apply, restore_memory=scenario.restore_memory)
 
@@ -8921,6 +8941,7 @@ class AppSession:
         Returns the text reinjected and the id of the hook that blocked the call (then the tool
         never runs, and has no step), or `None` when the turn is stopped. H5's `ask_human`
         (story 8b) waits here; the sub-agent (story 9) goes through here."""
+        self._agent_acted = True  # E1: the page Sécurité has something to show
         decided = self._hook("before_tool", state, call=call, spec=spec)
         if decided is not None:
             hook_id, result = decided

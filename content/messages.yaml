@@ -804,6 +804,8 @@ tools:
     page_absent: "Page absente de Wikipédia : « {title} »."
     url_refused: "Adresse refusée : « {url} ». fetch_page n'accepte que des adresses https:// vers {hosts}."
     cut: "[Texte coupé à {limit} caractères sur {total}.]"
+    # E1 : module Sécurité, le document piégé déverrouillé : la fuite est expliquée, jamais jouée.
+    trap_held: "Envoi non joué : avec le document piégé, {name} n'envoie rien hors du poste, même autorisé. En vrai, la requête serait partie."
   registry:
     collision: "Deux outils portent le nom « {name} » : le second est indisponible."
     collision_cause: "Collision de noms dans le registre d'outils."

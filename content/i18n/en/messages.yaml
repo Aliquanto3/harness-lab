@@ -788,6 +788,7 @@ tools:
     page_absent: "Page not on Wikipedia: “{title}”."
     url_refused: "Address refused: “{url}”. fetch_page only accepts https:// addresses to {hosts}."
     cut: "[Text cut at {limit} characters of {total}.]"
+    trap_held: "Send not played: with the trapped document, {name} sends nothing off the workstation, even when allowed. For real, the request would have left."
   registry:
     collision: "Two tools have the name “{name}”: the second is unavailable."
     collision_cause: "Name collision in the tool registry."
