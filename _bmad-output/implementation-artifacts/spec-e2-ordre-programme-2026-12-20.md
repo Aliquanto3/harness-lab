@@ -27,3 +27,9 @@ CI de branche : aucune sur ce SHA (branche non poussée) ; elle tourne sur la PR
 Ordre vérifié : ponts A4 (`further_links` de bare_llm, rag, mcp_full) et carte « À faire » A1 inchangés et cohérents ; reprise par module testée (`test_resuming_a_reordered_module_has_the_right_bricks`, `test_a_module_start_restores_the_demonstration_memory`).
 
 Tests : `controle_rapide` propre ; `test_scenarios`, `test_program`, `test_web_app`, `test_lexique`, `test_ui_texts`, `test_content_no_dev_notes`, `test_content_language`, `test_i18n`, `test_text_accuracy`, `test_compression` : 656 réussis, 5 sautés ; `test_e2e_fake_openai`, `test_compaction` : 61 réussis. E2E `programme scenario_todo global_memory native_tools agent_loop cache_bilan` : 140 réussies, 1 échec connu de main (native_tools, `--color-produced-soft`) ; `projection_pages harness_map` : 78 réussies, 1 échec connu de main (harness_map, style des boutons) ; `cache_module` : 31 réussies.
+
+### Passe 2 (2026-12-20, SHA revu 785cb22e, CI absente de ce relevé)
+- Aucun constat Important. Branche du faux moteur (get_datetime + calculator) : exige les deux noms dans le prompt ; aucun autre prompt du dépôt ne les cite ensemble, « heure » seul et « calcule » inchangés (plans vérifiés, tests du faux moteur verts).
+- Nit · low · reviewer · reporté : pas de test unitaire de la nouvelle branche dans `tests/test_e2e_fake_openai.py` (couverte par l'E2E `s_agent_loop`, qui contrôle ordre, 3 appels, réponse 7006652 et 2 « Demande un outil »).
+- Contrôle de fenêtre étendu à `annex` : juste. Note du formateur : honnête, la faisabilité qwen3-4b reste signalée non vérifiée (report passe 1).
+- Tests : controle_rapide OK, 535 passés. E2E non relancé (aucun code modifié, main inchangée).
