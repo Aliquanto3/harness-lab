@@ -44,7 +44,7 @@ def start(input_tokens: int = 100, **usage: int) -> dict[str, Any]:
         "id": "msg_1",
         "type": "message",
         "role": "assistant",
-        "model": "claude-haiku-4-5",
+        "model": "claude-haiku-5-5",
         "content": [],
         "usage": {"input_tokens": input_tokens, "output_tokens": 1, **usage},
     }
@@ -239,14 +239,17 @@ def test_a_tools_turn_then_a_reasoning_turn_send_the_signed_thinking_back(caplog
         "stream",
         "max_tokens",
         "thinking",
+        "output_config",
     ]
-    assert body["model"] == "claude-haiku-4-5" and body["stream"] is True
+    assert body["model"] == "claude-haiku-5-5" and body["stream"] is True
     assert body["max_tokens"] == 1536 and body["system"]
+    # G3: Haiku 5.5 refuses budget_tokens (400): adaptive thinking, summarized, low effort.
     assert body["thinking"] == {
-        "type": "enabled",
-        "budget_tokens": 1024,
+        "type": "adaptive",
+        "display": "summarized",
         "block_binding": {"prefix_mismatch_behavior": "drop_block"},
     }
+    assert body["output_config"] == {"effort": "low"}
     assert "temperature" not in body and "stream_options" not in body
     calculator = next(t for t in body["tools"] if t["name"] == "calculator")
     assert set(calculator) == {"name", "input_schema", "description"}
@@ -404,9 +407,9 @@ def test_a_cached_usage_counts_every_input_token_and_costs_its_prices():
         session.close()
     ended = _of(events, "model_call_ended")[0].payload
     assert ended["prompt_tokens"] == 1000
-    # Story 2: 100 × 1 $ + 800 × 0,10 $ + 100 × 1,25 $ per million, then 10 × 5 $.
-    assert ended["cost_in_usd"] == pytest.approx(305 / 1_000_000)
-    assert ended["cost_out_usd"] == pytest.approx(50 / 1_000_000)
+    # Story 2: 100 × 0,10 $ + 800 × 0,01 $ + 100 × 0,125 $ per million, then 10 × 0,50 $.
+    assert ended["cost_in_usd"] == pytest.approx(30.5 / 1_000_000)
+    assert ended["cost_out_usd"] == pytest.approx(5 / 1_000_000)
 
 
 def test_a_refusal_is_explained_with_its_category():
@@ -432,7 +435,7 @@ def test_a_refusal_is_explained_with_its_category():
     # The input read before the refusal is billed: FinOps and the session's cap count it.
     ended = _of(events, "model_call_ended")[0].payload
     assert ended["stop_reason"] == "error" and ended["usage_source"] == "api"
-    assert ended["prompt_tokens"] == 100 and ended["cost_in_usd"] == pytest.approx(100 / 1e6)
+    assert ended["prompt_tokens"] == 100 and ended["cost_in_usd"] == pytest.approx(10 / 1e6)
     assert _of(events, "consumption_updated")
     assert _of(after, "turn_ended")[0].payload["status"] == "completed"
 
@@ -521,7 +524,7 @@ def test_an_error_event_after_the_200_is_explained(kind, said):
     # The input read before the error (`message_start`) is billed.
     ended = _of(events, "model_call_ended")[0].payload
     assert ended["stop_reason"] == "error" and ended["usage_source"] == "api"
-    assert ended["prompt_tokens"] == 100 and ended["cost_in_usd"] == pytest.approx(100 / 1e6)
+    assert ended["prompt_tokens"] == 100 and ended["cost_in_usd"] == pytest.approx(10 / 1e6)
     assert len(provider.requests) == 1
 
 
@@ -949,8 +952,11 @@ def test_a_thinking_text_with_outer_blanks_keeps_its_bytes():
 
 
 def test_the_llm_lab_sends_sampling_only_with_the_reasoning_off():
+    """The rule of `sampling_sent` on an Anthropic entry that declares `temperature` (the
+    shipped Haiku 5.5 declares none, see the next test)."""
     provider = Provider(PLAIN_TEXT)
-    session = _session(provider)
+    entry = _entry().model_copy(update={"sampling": ["temperature"]})
+    session = _session(provider, entry=entry)
     try:
         mark = get_journal().last_seq()
         session.llm_generate("Bonjour", DEFAULT_SAMPLING)
@@ -962,13 +968,38 @@ def test_the_llm_lab_sends_sampling_only_with_the_reasoning_off():
         session.close()
     off, on = provider.body(0), provider.body(1)
     assert list(off) == ["model", "messages", "stream", "max_tokens", "temperature", "thinking"]
-    assert list(on) == ["model", "messages", "stream", "max_tokens", "thinking"]
-    # Haiku 4.5 refuses `temperature` and `top_p` together (400): it declares the first only.
+    assert list(on) == ["model", "messages", "stream", "max_tokens", "thinking", "output_config"]
+    # Only what the entry declares: `temperature`, never `top_p`.
     assert off["temperature"] == DEFAULT_SAMPLING.temperature and "top_p" not in off
-    assert "temperature" not in on and "top_p" not in on and on["thinking"]["type"] == "enabled"
+    assert "temperature" not in on and "top_p" not in on and on["thinking"]["type"] == "adaptive"
     traces = [e.payload["sampling"] for e in events if e.kind == "llm_generation_started"]
     assert traces[0]["source"] == "screen" and traces[1]["source"] == "provider"
     assert "raisonne" in traces[1]["note_text"]
+
+
+def test_the_shipped_haiku_5_5_never_sends_sampling_nor_budget_tokens():
+    """G3: Haiku 5.5 answers 400 to `thinking.budget_tokens`, and `temperature`, `top_p`,
+    `top_k` are to be left out (migration guide, 2026-12-20): none is sent, brick off or on."""
+    assert _entry().sampling == []
+    provider = Provider(PLAIN_TEXT)
+    session = _session(provider)
+    try:
+        mark = get_journal().last_seq()
+        session.llm_generate("Bonjour", DEFAULT_SAMPLING)
+        session.join()
+        session.llm_generate("Bonjour", DEFAULT_SAMPLING, reasoning=True)
+        session.join()
+        events = get_journal().events_since(mark)
+    finally:
+        session.close()
+    for n in (0, 1):
+        body = provider.body(n)
+        assert not {"temperature", "top_p", "top_k"} & set(body)
+        assert "budget_tokens" not in json.dumps(body)
+    assert provider.body(0)["thinking"] == {"type": "disabled"}
+    assert provider.body(1)["thinking"]["type"] == "adaptive"
+    traces = [e.payload["sampling"] for e in events if e.kind == "llm_generation_started"]
+    assert [t["source"] for t in traces] == ["provider", "provider"]
 
 
 def test_a_provider_error_is_a_provider_error():
@@ -1139,7 +1170,7 @@ def test_an_entry_that_always_reasons_sends_its_thinking_back_with_the_brick_off
     finally:
         session.close()
     assert _of(events, "turn_ended")[0].payload["status"] == "completed"
-    assert provider.body(0)["thinking"]["type"] == "enabled"  # `on`, the brick off
+    assert provider.body(0)["thinking"]["type"] == "adaptive"  # `on`, the brick off
     blocks = provider.body(1)["messages"][1]["content"]
     assert blocks[0] == {
         "type": "thinking",
@@ -1175,7 +1206,7 @@ def test_the_diagnostic_test_sends_the_thinking_back_for_an_entry_that_always_re
     result = diagnostic.test_cloud_model(entry.id)
     assert result["ok"] is True and len(provider.requests) == 2
     second = provider.body(1)
-    assert second["thinking"]["type"] == "enabled"
+    assert second["thinking"]["type"] == "adaptive"
     blocks = second["messages"][1]["content"]
     assert blocks[0] == {
         "type": "thinking",

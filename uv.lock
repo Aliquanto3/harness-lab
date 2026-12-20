@@ -453,16 +453,16 @@ wheels = [
 
 [[package]]
 name = "ecologits"
-version = "0.11.2"
+version = "0.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
     { name = "pydantic" },
     { name = "wrapt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/45/c7cd0930cc93dbf3a9f2f76fe8dd4c8b7e7662c6b76d6d25f4d7c4a37e9d/ecologits-0.11.2.tar.gz", hash = "sha256:518969a1ec84d4336168645416033617bc515f061d7c13b9b9c53add9f4f0a5c", size = 1083066, upload-time = "2026-09-29T19:36:49.661Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/db/29/146ca6a454dcdeb4e3e4eb757f7546d88ef83686e279c3b0f37e70e756ed/ecologits-0.12.0.tar.gz", hash = "sha256:3b3babb4650b19d93413628b29ccc5cae6d8f9b7a0bf5ea0097e93954c058999", size = 1135971, upload-time = "2026-11-26T19:15:07.979Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d9/6a/47f53b723a9eaddb8d416cdd614f61fbe65d800b5c9e7c9c6c84e9d84463/ecologits-0.11.2-py3-none-any.whl", hash = "sha256:cb495ab27f57419e9271133f3414c10468a23b741bf22040a6923bf64aac6b92", size = 57562, upload-time = "2026-09-29T19:36:48.369Z" },
+    { url = "https://files.pythonhosted.org/packages/e3/1f/6e6497a4a71a415349403143883b12651886964f119255cc5c6121ff30e2/ecologits-0.12.0-py3-none-any.whl", hash = "sha256:b6304830de76ed2e4f09f7949b9cdeebd4eaf64def467fa6a3c9c6a9d27444b7", size = 66663, upload-time = "2026-11-26T19:15:06.725Z" },
 ]
 
 [[package]]
@@ -601,6 +601,108 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/01/ee/02a2c011bdab74c6fb3c75474d40b3052059d95df7e73351460c8588d963/h11-0.16.0.tar.gz", hash = "sha256:4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1", size = 101250, upload-time = "2025-04-24T03:35:25.427Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl", hash = "sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86", size = 37515, upload-time = "2025-04-24T03:35:24.344Z" },
+]
+
+[[package]]
+name = "harness-lab"
+version = "2.5.0"
+source = { editable = "." }
+dependencies = [
+    { name = "anyio" },
+    { name = "ecologits" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "httpx2" },
+    { name = "jinja2" },
+    { name = "llama-cpp-python" },
+    { name = "mcp" },
+    { name = "mcp-types" },
+    { name = "mss" },
+    { name = "psutil" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "sqlite-vec" },
+    { name = "truststore" },
+    { name = "uvicorn" },
+]
+
+[package.optional-dependencies]
+compression = [
+    { name = "headroom-ai" },
+]
+decision = [
+    { name = "onnxruntime" },
+    { name = "tokenizers" },
+]
+greenops = [
+    { name = "codecarbon" },
+]
+guardrails = [
+    { name = "fr-core-news-sm" },
+    { name = "onnxruntime" },
+    { name = "presidio-analyzer" },
+    { name = "presidio-anonymizer" },
+    { name = "spacy" },
+    { name = "tokenizers" },
+]
+otel = [
+    { name = "opentelemetry-exporter-otlp-proto-common" },
+    { name = "opentelemetry-sdk" },
+]
+rag-alt = [
+    { name = "faiss-cpu" },
+    { name = "lancedb" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "pytest-split" },
+    { name = "ruff" },
+    { name = "starlette" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4.15,<5" },
+    { name = "codecarbon", marker = "extra == 'greenops'", specifier = "==3.3.1" },
+    { name = "ecologits", specifier = ">=0.12.0,<0.13" },
+    { name = "faiss-cpu", marker = "extra == 'rag-alt'", specifier = "==1.15.1" },
+    { name = "fastapi", specifier = ">=0.141,<0.142" },
+    { name = "fr-core-news-sm", marker = "extra == 'guardrails'", url = "https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl" },
+    { name = "headroom-ai", marker = "extra == 'compression'", specifier = "==0.38.0" },
+    { name = "httpx", specifier = ">=0.28,<0.29" },
+    { name = "httpx2", specifier = ">=2.13,<3" },
+    { name = "jinja2", specifier = ">=3.1.6,<4" },
+    { name = "lancedb", marker = "extra == 'rag-alt'", specifier = "==0.39.0" },
+    { name = "llama-cpp-python", specifier = ">=0.3.35,<0.4", index = "https://abetlen.github.io/llama-cpp-python/whl/cpu" },
+    { name = "mcp", specifier = ">=2.2,<2.3" },
+    { name = "mcp-types", specifier = ">=2.2,<2.3" },
+    { name = "mss", specifier = ">=9.0.2,<10" },
+    { name = "onnxruntime", marker = "extra == 'decision'", specifier = "==1.23.2" },
+    { name = "onnxruntime", marker = "extra == 'guardrails'", specifier = "==1.23.2" },
+    { name = "opentelemetry-exporter-otlp-proto-common", marker = "extra == 'otel'", specifier = "==1.44.0" },
+    { name = "opentelemetry-sdk", marker = "extra == 'otel'", specifier = "==1.44.0" },
+    { name = "presidio-analyzer", marker = "extra == 'guardrails'", specifier = "==2.2.360" },
+    { name = "presidio-anonymizer", marker = "extra == 'guardrails'", specifier = "==2.2.360" },
+    { name = "psutil", specifier = ">=7.2,<8" },
+    { name = "pydantic", specifier = ">=2.13,<3" },
+    { name = "pyyaml", specifier = ">=6.0.3,<7" },
+    { name = "spacy", marker = "extra == 'guardrails'", specifier = "==3.8.7" },
+    { name = "sqlite-vec", specifier = "==0.1.9" },
+    { name = "tokenizers", marker = "extra == 'decision'", specifier = "==0.22.1" },
+    { name = "tokenizers", marker = "extra == 'guardrails'", specifier = "==0.22.1" },
+    { name = "truststore", specifier = ">=0.10,<0.11" },
+    { name = "uvicorn", specifier = ">=0.53,<0.54" },
+]
+provides-extras = ["compression", "guardrails", "rag-alt", "greenops", "decision", "otel"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.1,<10" },
+    { name = "pytest-split", specifier = "==0.11.0" },
+    { name = "ruff", specifier = ">=0.16,<0.17" },
+    { name = "starlette", specifier = ">=1.7,<2" },
 ]
 
 [[package]]
@@ -951,14 +1053,14 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-linux_riscv64.whl" },
-    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-macosx_11_0_arm64.whl" },
-    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl" },
-    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" },
-    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-musllinux_1_2_aarch64.whl" },
-    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-musllinux_1_2_x86_64.whl" },
-    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-pyemscripten_2026_0_wasm32.whl" },
-    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-win_amd64.whl" },
+    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-linux_riscv64.whl", hash = "sha256:9bbbffd9638b62e53af0a211209c0c97ebbf868f15661368fae4c34b84ac5f24" },
+    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-macosx_11_0_arm64.whl", hash = "sha256:f16df6e77c2b9ced0ebe7b50de33a125b4d0463f758edf7b516e2b1296fbbcf5" },
+    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:b5a4abd4d1d506d6f06b997c21d0532670a3f5350c9e6cfb3e54c33bf1322584" },
+    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:d172f3d3c8cdd194c3c47c71cb077ed6e61354a2d0f939ceeac0c8fd29999596" },
+    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:a024ca666cbc9137387edf6630e6939bc6d380758082db58f62f530cef78a781" },
+    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:fb99983674286e418696ff18edddc790332c2e0745eab4b793510d07b3b5dc51" },
+    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-pyemscripten_2026_0_wasm32.whl", hash = "sha256:d1b9d58bde200c9d821b9a03cc2ae42801be9f5b4013e08c309185eb7832ba2d" },
+    { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35/llama_cpp_python-0.3.35-py3-none-win_amd64.whl", hash = "sha256:31590ea000d5aff6f05f1e428048e72318a83709288159a5bd4dabec530080bb" },
 ]
 
 [[package]]
@@ -2199,108 +2301,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ac/f9/054e6e2f1071e963b5e746b48d1e3727470b2a490834d18ad92364929db3/wasabi-1.1.3.tar.gz", hash = "sha256:4bb3008f003809db0c3e28b4daf20906ea871a2bb43f9914197d540f4f2e0878", size = 30391, upload-time = "2024-05-31T16:56:18.99Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/06/7c/34330a89da55610daa5f245ddce5aab81244321101614751e7537f125133/wasabi-1.1.3-py3-none-any.whl", hash = "sha256:f76e16e8f7e79f8c4c8be49b4024ac725713ab10cd7f19350ad18a8e3f71728c", size = 27880, upload-time = "2024-05-31T16:56:16.699Z" },
-]
-
-[[package]]
-name = "harness-lab"
-version = "2.5.0"
-source = { editable = "." }
-dependencies = [
-    { name = "anyio" },
-    { name = "ecologits" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "httpx2" },
-    { name = "jinja2" },
-    { name = "llama-cpp-python" },
-    { name = "mcp" },
-    { name = "mcp-types" },
-    { name = "mss" },
-    { name = "psutil" },
-    { name = "pydantic" },
-    { name = "pyyaml" },
-    { name = "sqlite-vec" },
-    { name = "truststore" },
-    { name = "uvicorn" },
-]
-
-[package.optional-dependencies]
-compression = [
-    { name = "headroom-ai" },
-]
-decision = [
-    { name = "onnxruntime" },
-    { name = "tokenizers" },
-]
-greenops = [
-    { name = "codecarbon" },
-]
-guardrails = [
-    { name = "fr-core-news-sm" },
-    { name = "onnxruntime" },
-    { name = "presidio-analyzer" },
-    { name = "presidio-anonymizer" },
-    { name = "spacy" },
-    { name = "tokenizers" },
-]
-otel = [
-    { name = "opentelemetry-exporter-otlp-proto-common" },
-    { name = "opentelemetry-sdk" },
-]
-rag-alt = [
-    { name = "faiss-cpu" },
-    { name = "lancedb" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pytest" },
-    { name = "pytest-split" },
-    { name = "ruff" },
-    { name = "starlette" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anyio", specifier = ">=4.15,<5" },
-    { name = "codecarbon", marker = "extra == 'greenops'", specifier = "==3.3.1" },
-    { name = "ecologits", specifier = ">=0.11.2,<0.12" },
-    { name = "faiss-cpu", marker = "extra == 'rag-alt'", specifier = "==1.15.1" },
-    { name = "fastapi", specifier = ">=0.141,<0.142" },
-    { name = "fr-core-news-sm", marker = "extra == 'guardrails'", url = "https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl" },
-    { name = "headroom-ai", marker = "extra == 'compression'", specifier = "==0.38.0" },
-    { name = "httpx", specifier = ">=0.28,<0.29" },
-    { name = "httpx2", specifier = ">=2.13,<3" },
-    { name = "jinja2", specifier = ">=3.1.6,<4" },
-    { name = "lancedb", marker = "extra == 'rag-alt'", specifier = "==0.39.0" },
-    { name = "llama-cpp-python", specifier = ">=0.3.35,<0.4", index = "https://abetlen.github.io/llama-cpp-python/whl/cpu" },
-    { name = "mcp", specifier = ">=2.2,<2.3" },
-    { name = "mcp-types", specifier = ">=2.2,<2.3" },
-    { name = "mss", specifier = ">=9.0.2,<10" },
-    { name = "onnxruntime", marker = "extra == 'decision'", specifier = "==1.23.2" },
-    { name = "onnxruntime", marker = "extra == 'guardrails'", specifier = "==1.23.2" },
-    { name = "opentelemetry-exporter-otlp-proto-common", marker = "extra == 'otel'", specifier = "==1.44.0" },
-    { name = "opentelemetry-sdk", marker = "extra == 'otel'", specifier = "==1.44.0" },
-    { name = "presidio-analyzer", marker = "extra == 'guardrails'", specifier = "==2.2.360" },
-    { name = "presidio-anonymizer", marker = "extra == 'guardrails'", specifier = "==2.2.360" },
-    { name = "psutil", specifier = ">=7.2,<8" },
-    { name = "pydantic", specifier = ">=2.13,<3" },
-    { name = "pyyaml", specifier = ">=6.0.3,<7" },
-    { name = "spacy", marker = "extra == 'guardrails'", specifier = "==3.8.7" },
-    { name = "sqlite-vec", specifier = "==0.1.9" },
-    { name = "tokenizers", marker = "extra == 'decision'", specifier = "==0.22.1" },
-    { name = "tokenizers", marker = "extra == 'guardrails'", specifier = "==0.22.1" },
-    { name = "truststore", specifier = ">=0.10,<0.11" },
-    { name = "uvicorn", specifier = ">=0.53,<0.54" },
-]
-provides-extras = ["compression", "guardrails", "rag-alt", "greenops", "decision", "otel"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=9.1,<10" },
-    { name = "pytest-split", specifier = "==0.11.0" },
-    { name = "ruff", specifier = ">=0.16,<0.17" },
-    { name = "starlette", specifier = ">=1.7,<2" },
 ]
 
 [[package]]

@@ -3,6 +3,7 @@ builds from a declaration: the warning, the disclosure, `active_model` (AD-12, A
 
 from __future__ import annotations
 
+from datetime import date
 from functools import cache
 from typing import Any
 
@@ -224,11 +225,61 @@ def price_reason_fr(entry: CloudModel, lang: str = "fr") -> str | None:
 
 
 def price_line_fr(entry: CloudModel, lang: str = "fr") -> str | None:
-    """FinOps, the diagnostic's « Prix » line; `None` without declared prices."""
+    """FinOps, the diagnostic's « Prix » line; `None` without declared prices. G3: with a
+    `long_prompt` tier, its threshold and its input / output prices at the end."""
     price = price_fr(entry, lang)
     if not price:
         return None
-    return msg("cloud.price.line", lang, price=price, reason=price_reason_fr(entry, lang))
+    line = msg("cloud.price.line", lang, price=price, reason=price_reason_fr(entry, lang))
+    tier = entry.pricing.long_prompt if entry.pricing is not None else None
+    if tier is None:
+        return line
+    sep = {"en": ",", "de": "."}.get(lang, " ")
+    tokens = f"{tier.above_tokens:,}".replace(",", sep)
+    long_price = (
+        f"{usd_price_fr(tier.input_usd_per_mtok, lang)} / "
+        f"{usd_price_fr(tier.output_usd_per_mtok, lang)}"
+    )
+    return line + msg("cloud.price.long_tier", lang, tokens=tokens, price=long_price)
+
+
+# G3: a price read more than this many days ago is flagged in the diagnostic.
+PRICE_MAX_AGE_DAYS = 60
+
+
+def stale_price_alerts(
+    models: list[CloudModel], today: date, lang: str = "fr"
+) -> list[dict[str, str | int]]:
+    """G3: one alert per priced model whose `checked` is more than `PRICE_MAX_AGE_DAYS` days
+    before `today` (exactly 60 days: not stale yet), the oldest first. Each names the provider,
+    the model and the date of the reading, in `lang`; `today` is injected (tests)."""
+    alerts: list[dict[str, str | int]] = []
+    for entry in models:
+        pricing = entry.pricing
+        if pricing is None:
+            continue
+        age = (today - pricing.checked).days
+        if age <= PRICE_MAX_AGE_DAYS:
+            continue
+        shown = f"{pricing.checked:%d.%m.%Y}" if lang == "de" else f"{pricing.checked:%d/%m/%Y}"
+        alerts.append(
+            {
+                "id": entry.id,
+                "provider": entry.provider,
+                "model": entry.model,
+                "checked": pricing.checked.isoformat(),
+                "age_days": age,
+                "text": msg(
+                    "cloud.price.g3_stale",
+                    lang,
+                    provider=entry.provider,
+                    model=entry.model,
+                    checked=shown,
+                    days=age,
+                ),
+            }
+        )
+    return sorted(alerts, key=lambda a: (str(a["checked"]), str(a["id"])))
 
 
 def disclosure(entry: CloudModel, content: CloudContent | None) -> dict[str, Any]:

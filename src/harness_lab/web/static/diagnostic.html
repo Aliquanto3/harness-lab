@@ -52,6 +52,29 @@
     .diagnostic-list > li.ok { background: var(--color-ok-soft); }
     .diagnostic-list > li.warn { background: var(--color-warning-soft); }
     .diagnostic-list > li.fail { background: var(--color-danger-soft); }
+    /* G3: the prices read more than 60 days ago (one line each, texts from /api/diagnostic). */
+    .g3-price-alerts {
+      position: relative;
+      padding: var(--spacing-1) var(--spacing-3);
+      background: var(--color-warning-soft);
+      border: var(--spacing-stroke-min) solid var(--color-warning-line);
+      border-radius: var(--rounded-sm);
+      color: var(--color-ink);
+    }
+    .g3-price-alerts[hidden] { display: none; }
+    .g3-price-alerts summary { cursor: pointer; }
+    .g3-price-alerts ul {
+      position: absolute;
+      z-index: 5;
+      left: 0;
+      margin: var(--spacing-1) 0 0;
+      padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) var(--spacing-5);
+      width: max-content;
+      max-width: min(60ch, 90vw);
+      background: var(--color-surface-raised);
+      border: var(--spacing-stroke-min) solid var(--color-warning-line);
+      border-radius: var(--rounded-sm);
+    }
     /* R1 (recette du 02/10): the wait for /api/diagnostic, until each list's first rendering. */
     .diagnostic-list > li.loading-note, .loading-note {
       color: var(--color-ink-soft);
@@ -212,6 +235,7 @@
       <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
       <span id="go-harness-reason" class="welcome-reason" role="status"></span>
     </div>
+    <details id="g3-price-alerts" class="g3-price-alerts" hidden><summary id="g3-price-alerts-title"></summary><ul></ul></details>
     </div>
     <!-- A3 (Mo-01): the welcome of a workstation with no saved choice, and the way on to the
          Harness, greyed with its reason written beside it until a model is active. -->
@@ -1279,6 +1303,16 @@
       const errorText = body.models?.publishers_error_text ?? "";
       error.hidden = !errorText;
       error.textContent = errorText;
+      // G3: one line per price read more than 60 days ago (provider, model, date).
+      const priceAlerts = body.cloud?.price_alerts ?? [];
+      const priceBox = $("g3-price-alerts");
+      priceBox.hidden = priceAlerts.length === 0;
+      $("g3-price-alerts-title").textContent = t("diagnostic.g3_price_alerts_title", { count: String(priceAlerts.length) });
+      priceBox.querySelector("ul").replaceChildren(...priceAlerts.map((a) => {
+        const li = document.createElement("li");
+        li.textContent = a.text;
+        return li;
+      }));
       const all = views();
       fillPublishers(all);
       const wanted = wantedFilters();

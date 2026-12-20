@@ -1872,6 +1872,7 @@ mcp:
 diagnostic:
   page_title: "HarnessLab — Models"
   title: "Models"
+  g3_price_alerts_title: "Prices to recheck ({count})"
   welcome_line1: "Welcome: HarnessLab runs a small language model on your computer, with no account and no key."
   welcome_line2: "To start, pick the model marked \"to start with\", then open the Harness."
   welcome_line2_none: "To start, pick a model below, then open the Harness."

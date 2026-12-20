@@ -466,7 +466,7 @@ base_url = "https://api.mistral.ai/v1"
 catalog = "openai"
 catalog_path = "/models"
 key_env = "MISTRAL_API_KEY"
-hosting_text = "Mistral AI, France (hébergement dans l'UE plausible, non confirmé)"
+hosting_text = "Mistral AI, France ; point d'accès mondial api.mistral.ai : aucun hébergement dans l'UE garanti (des points d'accès régionaux UE existent, api.eu.mistral.ai, avec 10 % de plus)"
 training = "opt_out"
 training_note_text = "sur le plan gratuit, les prompts servent à l'entraînement par défaut : décochez l'option dans Admin Console > Privacy"
 offer_text = "Quotas à lire dans la console Mistral. Coût réel nul sur le plan gratuit seulement : le prix affiché est le prix catalogue, facturé sur un plan payant."
@@ -551,7 +551,10 @@ notes_text = "Les réglages de confidentialité du compte OpenRouter permettent 
 
 # Préréglage Groq : le plus rapide ; tous ses modèles gèrent l'appel d'outils.
 # gpt-oss raisonne toujours : réserve de 1 536 tokens. Quota de 8 000 tokens par minute :
-# fenêtre de 4 000 (tpm // 2), donc 2 464 tokens utilisables.
+# fenêtre de 4 000 (tpm // 2), donc 2 464 tokens utilisables. Les 8 000 tokens par minute
+# (avec 10 requêtes par minute, 100 par jour, 200 000 tokens par jour) sont les limites de
+# base du plan Developer d'après console.groq.com/docs/rate-limits (relevé du 2026-12-20) ;
+# celles du plan gratuit ne sont pas confirmées.
 # Hérite du fournisseur groq : nom, adresse, clé, hébergement, conditions, stream_usage et
 # sampling (écran « LLM nu », story 29 : température et top-p ; top-k et min-p ne sont jamais
 # envoyés à un fournisseur ; les tours de l'atelier n'en envoient aucun).
@@ -564,13 +567,16 @@ tools = true
 context = 131072
 tpm = 8000
 reasoning = { format = "field", always = true, on = { reasoning_effort = "low" }, resend = false }
-# FinOps : prix catalogue en dollars par million de tokens, relevés sur groq.com/pricing.
+# FinOps : prix catalogue en dollars par million de tokens, relevés sur groq.com/pricing le
+# 2026-09-29. Non relu le 2026-12-20 (aucun prix par modèle lisible) : `checked` reste ancien,
+# l'alerte d'ancienneté du diagnostic le signale, c'est voulu.
 pricing = { input_usd_per_mtok = 0.15, output_usd_per_mtok = 0.60, checked = "2026-09-29" }
 # GreenOps : EcoLogits ne connaît pas Groq ; gpt-oss-120b y figure chez Hugging Face, le plus
 # proche (centres de données aux États-Unis). note_text est ajoutée à l'infobulle de chaque appel.
 impacts = { provider = "huggingface_hub", model = "openai/gpt-oss-120b", note_text = "EcoLogits ne connaît pas Groq (puces LPU) : estimation par gpt-oss-120b sur GPU chez Hugging Face" }
 
-# Préréglage Mistral : fournisseur français, plan gratuit « Experiment » (décision du
+# Préréglage Mistral : fournisseur français (api.mistral.ai est un point d'accès mondial :
+# aucune promesse d'hébergement dans l'UE), plan gratuit « Experiment » (décision du
 # 2026-09-25 : mistral-small-latest). Un plan, gratuit ou payant, s'active dans la console
 # avant le premier appel : sans lui, chaque appel répond 429 (quota nul, recette du 02/10).
 # Hérite du fournisseur mistral : nom, adresse, clé, hébergement, conditions, stream_usage,
@@ -589,9 +595,10 @@ reasoning = { format = "content_blocks", on = { reasoning_effort = "high" }, off
 # min_interval_s hérité (1) : le plan gratuit refuse (429) deux requêtes à moins d'une seconde,
 # au moins 1 s entre deux envois à ce modèle (tour ou « Tester »). Augmentez la valeur (ici ou
 # sur le fournisseur) si des 429 persistent.
-# FinOps : prix catalogue de Mistral Small 4, relevés sur mistral.ai/pricing (nuls en réalité
-# sur le plan gratuit, facturés sur un plan payant, voir offer_text).
-pricing = { input_usd_per_mtok = 0.15, output_usd_per_mtok = 0.60, checked = "2026-09-29" }
+# FinOps : prix catalogue de Mistral Small 4, relevés sur docs.mistral.ai/inference/pricing le
+# 2026-12-20 (nuls en réalité sur le plan gratuit, facturés sur un plan payant, voir
+# offer_text). Prix du point d'accès mondial, sans la majoration de 10 % des points régionaux.
+pricing = { input_usd_per_mtok = 0.15, output_usd_per_mtok = 0.60, checked = "2026-12-20" }
 # GreenOps : le modèle tel qu'EcoLogits le connaît chez Mistral AI (zone du fournisseur).
 impacts = { provider = "mistralai", model = "mistral-small-latest" }
 
@@ -717,7 +724,7 @@ resend = false
 # permet block_binding. HarnessLab réécrit l'historique par conception (fenêtre, troncature,
 # compression, mémoire, briques changées) : avec prefix_mismatch_behavior = "drop_block",
 # Anthropic jette la réflexion devenue invalide au lieu de refuser l'appel (400), et le journal
-# le dit (événement reasoning_dropped). Haiku 4.5 et Sonnet 5 ne font pas ce contrôle
+# le dit (événement reasoning_dropped). Haiku 5.5 et Sonnet 5 ne font pas ce contrôle
 # d'historique (propre à Opus 5.5 et Fable 5.1, seuls à pouvoir produire cet
 # événement) : l'en-tête leur est envoyé quand même.
 # block_binding n'est déclaré que dans reasoning.on : avec { type = "disabled" }, Anthropic le
@@ -726,28 +733,36 @@ resend = false
 # Réflexion : renvoyée telle quelle, signature comprise (resend, format thinking_blocks), au
 # seul modèle qui l'a produite ; sans elle, une boucle d'outils avec réflexion est refusée.
 # La clé vient de ANTHROPIC_API_KEY ou se saisit sur la carte Anthropic (en-tête x-api-key).
-# Haiku 4.5 : réflexion manuelle, budget de 1 024 tokens, sous la réserve de 1 536 (512 restent
-# à la réponse) ; température réglable au « LLM nu », réflexion éteinte seulement (Anthropic
-# la refuse avec la réflexion). Pas de top-p : Haiku 4.5 refuse temperature et top_p ensemble
-# (400, guide de migration d'Anthropic relu le 2026-10-03).
+# Haiku 5.5 (G3, 2026-12-20 ; Haiku 4.5 avant), réglages relus dans la documentation
+# (platform.claude.com/docs/en/models/haiku-5-5/overview et migration-guide, 2026-12-20) :
+# identifiant claude-haiku-5-5, fenêtre de 1 000 000 tokens. Réflexion adaptative (le modèle
+# décide s'il réfléchit), résumée (display "summarized" : sans elle, le texte arrive vide),
+# effort « low » (output_config.effort ; medium par défaut) pour tenir dans la réserve de
+# 1 536 tokens ; budget_tokens est refusé (400). temperature, top_p et top_k sont à omettre :
+# aucun sampling déclaré, le « LLM nu » les grise avec sa raison. Un dernier tour assistant
+# (préremplissage) est refusé (400) : HarnessLab n'en envoie jamais. L'en-tête bêta sert
+# block_binding, comme pour Sonnet 5.
+# Prix du 2026-12-20 (platform.claude.com/docs/en/about-claude/pricing et la page du modèle
+# platform.claude.com/docs/en/models/haiku-5-5/overview) : 0,10 $ / 0,50 $ par million de tokens, cache lu 0,01 $, écrit 0,125 $
+# (5 min) ou 0,20 $ (1 h) ; au-delà de 100 000 tokens de prompt (cache compris, par requête),
+# tout est au palier haut (`long_prompt`, 0,50 $ / 2,50 $, cache 0,05 $ / 0,625 $ / 1 $).
 # Hérite du fournisseur anthropic : nom, adresse, API, en-tête de clé, anthropic-version,
 # hébergement, conditions et clé ; l'en-tête bêta s'ajoute à anthropic-version.
 [[cloud.models]]
 id = "claude_haiku"
 provider_id = "anthropic"
 recommended = true
-model = "claude-haiku-4-5"
+model = "claude-haiku-5-5"
 extra_headers = { "anthropic-beta" = "thinking-binding-controls-2026-08-01" }
 tools = true
-context = 200000
-sampling = ["temperature"]
-pricing = { input_usd_per_mtok = 1.0, output_usd_per_mtok = 5.0, cache_read_usd_per_mtok = 0.10, cache_write_usd_per_mtok = 1.25, cache_write_1h_usd_per_mtok = 2.0, checked = "2026-10-03" }
-# GreenOps : EcoLogits 0.11.2 connaît claude-haiku-4-5 chez anthropic.
-impacts = { provider = "anthropic", model = "claude-haiku-4-5" }
+context = 1000000
+pricing = { input_usd_per_mtok = 0.10, output_usd_per_mtok = 0.50, cache_read_usd_per_mtok = 0.01, cache_write_usd_per_mtok = 0.125, cache_write_1h_usd_per_mtok = 0.20, long_prompt = { above_tokens = 100000, input_usd_per_mtok = 0.50, output_usd_per_mtok = 2.50, cache_read_usd_per_mtok = 0.05, cache_write_usd_per_mtok = 0.625, cache_write_1h_usd_per_mtok = 1.0 }, checked = "2026-12-20" }
+# GreenOps : EcoLogits 0.12.0 connaît claude-haiku-5-5 chez anthropic.
+impacts = { provider = "anthropic", model = "claude-haiku-5-5" }
 
 [cloud.models.reasoning]
 format = "thinking_blocks"
-on = { thinking = { type = "enabled", budget_tokens = 1024, block_binding = { prefix_mismatch_behavior = "drop_block" } } }
+on = { thinking = { type = "adaptive", display = "summarized", block_binding = { prefix_mismatch_behavior = "drop_block" } }, output_config = { effort = "low" } }
 off = { thinking = { type = "disabled" } }
 always = false
 resend = true

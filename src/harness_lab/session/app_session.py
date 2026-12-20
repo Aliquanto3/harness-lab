@@ -161,6 +161,7 @@ from harness_lab.models.capabilities import (
 )
 from harness_lab.models.cloud_api import create_cloud_engine
 from harness_lab.models.cloud_base import (
+    effective_pricing,
     emit_spend,
     reset_conversation_spend,
     restore_conversation_spend,
@@ -8293,11 +8294,14 @@ class AppSession:
                 saved_tokens = max(0, total_before - total_after)
                 # CAP-7: the saved tokens × the active entry's input price; `None` on a local
                 # model or one without a declared price (zero dollar, tokens shown all the same).
-                price_in = (
-                    self._cloud.pricing.input_usd_per_mtok
-                    if self._cloud is not None and self._cloud.pricing is not None
-                    else None
-                )
+                # G3: at the tier of the prompt avoided (`effective_pricing`), estimated as the
+                # turn's last call's prompt plus the texts before compression.
+                pricing = self._cloud.pricing if self._cloud is not None else None
+                price_in = None
+                if pricing is not None:
+                    last = self._turn_call_tokens[-1][0] if self._turn_call_tokens else 0
+                    tier = effective_pricing(pricing, last + total_before)
+                    price_in = tier.input_usd_per_mtok
                 saved_usd = None if price_in is None else saved_tokens * price_in / 1_000_000
                 journal.emit(
                     "compression_ended",

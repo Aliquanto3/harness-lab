@@ -172,6 +172,19 @@ class CloudReasoning(_Strict):
     )
 
 
+class CloudLongPromptPricing(_Strict):
+    """G3: the prices (dollars per million tokens) a request pays when its whole prompt, cached
+    tokens included, is above `above_tokens`; each absent cache price stays the long input
+    price (CAP-4), never the base tier's."""
+
+    above_tokens: int = Field(ge=1)
+    input_usd_per_mtok: float = Field(ge=0, allow_inf_nan=False)
+    output_usd_per_mtok: float = Field(ge=0, allow_inf_nan=False)
+    cache_read_usd_per_mtok: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    cache_write_usd_per_mtok: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    cache_write_1h_usd_per_mtok: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+
+
 class CloudPricing(_Strict):
     """FinOps: a cloud model's list prices, in US dollars per million tokens, and the day they
     were read on the provider's page (`checked`, ISO). The cost of a call is an estimate.
@@ -186,6 +199,9 @@ class CloudPricing(_Strict):
     # V1.3 story 5: the price of a write kept for 1 h; absent, 2 × the input price (Anthropic's
     # rule, `CACHE_WRITE_1H_FACTOR` in `cloud_base`).
     cache_write_1h_usd_per_mtok: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    # G3: a higher tier for a long prompt (Claude Haiku 5.5: above 100 000 tokens, cache
+    # included, per request); absent, one price for every prompt size.
+    long_prompt: CloudLongPromptPricing | None = None
     checked: date
 
 

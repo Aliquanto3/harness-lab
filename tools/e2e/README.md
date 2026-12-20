@@ -98,7 +98,7 @@ vrais services.
   le corps est un tableau JSON
   (`[{"error": …}]`, « missing a thought_signature … `default_api:nom` , position n »).
 - `stack.py` : réseau sortant de HarnessLab coupé (proxy fermé, voir plus haut), dossier de
-  données temporaire, `settings.json` qui déclare six modèles sur le faux serveur (avec `sampling = ["temperature", "top_p"]` depuis la story 29, sauf `fake_a` : `["temperature"]`, comme Haiku), `fake`
+  données temporaire, `settings.json` qui déclare six modèles sur le faux serveur (avec `sampling = ["temperature", "top_p"]` depuis la story 29, sauf `fake_a` : `["temperature"]`), `fake`
   (`harness-lab-fake`), `fake_b` (`faux-modele-b`, pour le changement de modèle de la
   story 17), `fake_r` (`faux-modele-raisonne`, `reasoning: {format: "field", always: true}`,
   pour la carte Raisonnement verrouillée de la story 33) et `fake_g` (`gemini-e2e-flash-lite`,

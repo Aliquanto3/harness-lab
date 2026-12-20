@@ -296,6 +296,22 @@ def write_1h_price(pricing: CloudPricing) -> float:
     return CACHE_WRITE_1H_FACTOR * pricing.input_usd_per_mtok if declared is None else declared
 
 
+def effective_pricing(pricing: CloudPricing, prompt_tokens: int) -> CloudPricing:
+    """G3: the prices one request pays: the declared `long_prompt` tier when its whole prompt
+    (cached tokens included) is above `above_tokens`, else the base prices."""
+    tier = pricing.long_prompt
+    if tier is None or prompt_tokens <= tier.above_tokens:
+        return pricing
+    return CloudPricing(
+        input_usd_per_mtok=tier.input_usd_per_mtok,
+        output_usd_per_mtok=tier.output_usd_per_mtok,
+        cache_read_usd_per_mtok=tier.cache_read_usd_per_mtok,
+        cache_write_usd_per_mtok=tier.cache_write_usd_per_mtok,
+        cache_write_1h_usd_per_mtok=tier.cache_write_1h_usd_per_mtok,
+        checked=pricing.checked,
+    )
+
+
 def call_cost(
     pricing: CloudPricing,
     prompt_tokens: int,
@@ -311,7 +327,9 @@ def call_cost(
     `cached_write` ones written to it, at their own prices when the entry declares them (the
     input price otherwise, CAP-4), of which `cached_write_1h` (V1.3 story 5, a part of
     `cached_write`) at the 1 h write price; output: `output_tokens` (the reasoning tokens included,
-    even those Gemini leaves out of `completion_tokens`) × the output price / 10⁶."""
+    even those Gemini leaves out of `completion_tokens`) × the output price / 10⁶. G3: the prices
+    are those of the request's tier (`effective_pricing`)."""
+    pricing = effective_pricing(pricing, prompt_tokens)
     price_in = pricing.input_usd_per_mtok
     read_price = pricing.cache_read_usd_per_mtok
     write_price = pricing.cache_write_usd_per_mtok
@@ -349,6 +367,7 @@ def cost_ring(
     input (the uncached part at the input price, and the rounding), so that the posts sum to
     `cost.input_usd + cost.output_usd`. `cached_write_1h` is the same 1 h part `call_cost` was
     given, at `write_1h_price`; absent, the whole write is the 5 min post."""
+    pricing = effective_pricing(pricing, prompt_tokens)
     price_in = pricing.input_usd_per_mtok
     read_price = pricing.cache_read_usd_per_mtok
     write_price = pricing.cache_write_usd_per_mtok
@@ -396,6 +415,7 @@ def cache_savings(
     cached_write = max(0, min(cached_write, prompt_tokens - cached_read))
     if not cached_read and not cached_write:
         return None
+    pricing = effective_pricing(pricing, prompt_tokens)
     price_in = pricing.input_usd_per_mtok
     write_price = pricing.cache_write_usd_per_mtok
     full_usd = prompt_tokens * price_in / 1_000_000
