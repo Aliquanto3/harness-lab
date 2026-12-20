@@ -35,6 +35,7 @@ Garde-fous. La page montre, de haut en bas :
   - « Qui a autorisé quoi ? » : les autorisations que vous avez données une fois ;
   - « Qu'est-ce qui a été bloqué ? » : les appels d'outil refusés et les messages bloqués ;
   - « Qu'est-ce qui n'est pas couvert ? » : le nombre de limites connues.
+- **L'encadré « Repères »** : la frise de l'AI Act (règlement (UE) 2026/1744, lu sur EUR-Lex le 20 décembre 2026) et les deux listes OWASP (LLM et applications agentiques, éditions 2026, consultées le 20 décembre 2026). Les limites en bas de page citent l'entrée OWASP dont le titre correspond clairement, sans colonne OWASP dans la matrice. Un repère, pas un avis juridique.
 - **La carte « Trio létal »** (module 6 du programme) : les trois côtés qui rendent un agent
   dangereux quand ils sont réunis (données privées, contenu non fiable, sortie vers
   l'extérieur, d'après Simon Willison, 16 juin 2025), chacun allumé ou retiré selon la

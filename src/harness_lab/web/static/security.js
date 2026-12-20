@@ -585,17 +585,132 @@ function prependJournalRow(entry) {
   showJournalEmpty();
 }
 
+// ---------- G2: the « Repères » box (AI Act timeline, OWASP) ----------
+
+// The AI Act dates checked on 2026-12-19 (consolidation S-08), in order; `time` is the ISO date.
+const AI_ACT_TIMELINE = [
+  ["in_force", "2026-07-27"],
+  ["art50", "2026-08-02"],
+  ["art50_delay", "2026-12-02"],
+  ["high_iii", "2027-12-02"],
+  ["high_i", "2028-08-02"],
+];
+// Regulation (EU) 2026/1744 (« Digital Omnibus on AI »), read on EUR-Lex on 2026-12-20.
+const AI_ACT_SOURCE_URL = "https://eur-lex.europa.eu/eli/reg/2026/1744/oj";
+const OWASP_URL = {
+  llm: "https://genai.owasp.org/top-10-for-llm-applications-2026/",
+  agentic: "https://genai.owasp.org/top-10-for-agentic-applications-2026/",
+};
+// Code and title are the source's, read on 2026-12-20; only the entries whose title clearly
+// matches a limit are cited, never a column of the matrix.
+const OWASP_ENTRIES = {
+  LLM01: ["LLM01:2026 Prompt Injection", "llm"],
+  LLM02: ["LLM02:2026 Sensitive Information Disclosure", "llm"],
+  LLM03: ["LLM03:2026 Excessive Agency", "llm"],
+  ASI01: ["ASI01 Agent Goal Hijack", "agentic"],
+  ASI02: ["ASI02 Tool Misuse and Exploitation", "agentic"],
+  ASI03: ["ASI03 Identity and Privilege Abuse", "agentic"],
+  ASI04: ["ASI04 Agentic Supply Chain Vulnerabilities", "agentic"],
+};
+const LIMIT_OWASP = {
+  guardrails_scope: ["LLM01"],
+  injection_indirect: ["LLM01", "ASI01"],
+  tool_name_only: ["ASI02", "ASI04"],
+  github_token_scope: ["LLM03", "ASI03"],
+  github_token_storage: ["LLM02"],
+  screenshot_whole_screen: ["LLM02"],
+  cloud_provider: ["LLM02"],
+};
+
+// A link to an outside source, opened in a new tab, which a screen reader announces.
+function sourceLink(text, href) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.append(text, el("span", "sec-sr-only", ` (${t("security.landmarks.new_tab")})`));
+  return a;
+}
+
+function owaspLink(text, kind) {
+  return sourceLink(text, OWASP_URL[kind]);
+}
+
+function renderLandmarks() {
+  const section = $("sec-landmarks");
+  if (!section) return;
+  const title = el("h2", "", t("security.landmarks.title"));
+  title.id = "sec-landmarks-title";
+  const timeline = el("ol", "sec-timeline");
+  timeline.setAttribute("role", "list"); // list-style: none drops the list role in Safari
+  for (const [key, iso] of AI_ACT_TIMELINE) {
+    const li = el("li");
+    const time = el("time", "sec-timeline-date", t(`security.landmarks.ai_act.${key}.date`));
+    time.dateTime = iso;
+    li.append(time, el("span", "sec-timeline-text", t(`security.landmarks.ai_act.${key}.text`)));
+    timeline.append(li);
+  }
+  const lists = el("ul", "sec-owasp-lists");
+  for (const kind of ["llm", "agentic"]) {
+    const li = el("li");
+    li.append(owaspLink(t(`security.landmarks.owasp.${kind}`), kind), ` (${t("security.landmarks.owasp.consulted")})`);
+    lists.append(li);
+  }
+  const source = el("p", "sec-sub");
+  source.append(
+    `${t("security.landmarks.ai_act.source_label")} `,
+    sourceLink(t("security.landmarks.ai_act.source"), AI_ACT_SOURCE_URL),
+    ` (${t("security.landmarks.ai_act.consulted")})`,
+  );
+  section.replaceChildren(
+    title,
+    el("p", "sec-sub", t("security.landmarks.subtitle")),
+    el("h3", "", t("security.landmarks.ai_act.title")),
+    timeline,
+    source,
+    el("h3", "", t("security.landmarks.owasp.title")),
+    el("p", "sec-sub", t("security.landmarks.owasp.text")),
+    lists,
+  );
+}
+
+// The OWASP entries a limit cites, as the limit's own « Repère OWASP » line (none: no line).
+function owaspNode(limitId) {
+  const codes = LIMIT_OWASP[limitId];
+  if (!codes) return null;
+  const span = el("span");
+  codes.forEach((code, i) => {
+    const [text, kind] = OWASP_ENTRIES[code];
+    if (i) span.append(" · ");
+    span.append(owaspLink(text, kind));
+  });
+  return span;
+}
+
 // ---------- the limits ----------
+
+// The limit's body: why, what production needs, and the OWASP entries it matches, if any.
+function limitBody(limit) {
+  const [dl] = kv([
+    [t("security.limits.reason_label"), limit.reason_text],
+    [t("security.limits.production_label"), limit.production_text],
+  ]);
+  const owasp = owaspNode(limit.id);
+  if (owasp) {
+    const dt = el("dt", "", t("security.landmarks.owasp.label"));
+    const dd = el("dd");
+    dd.append(owasp);
+    dl.append(dt, dd);
+  }
+  return [dl];
+}
 
 function renderLimits(limits) {
   const list = $("sec-limits");
   if (!list) return;
   list.replaceChildren(
     ...limits.map((limit) =>
-      discRow(limit.statement_text, null, kv([
-        [t("security.limits.reason_label"), limit.reason_text],
-        [t("security.limits.production_label"), limit.production_text],
-      ])),
+      discRow(limit.statement_text, null, limitBody(limit)),
     ),
   );
 }
@@ -702,6 +817,7 @@ async function load() {
   ]);
   renderQuestions(security.questions);
   renderTrifecta(security.trifecta);
+  renderLandmarks();
   setFilling(Boolean(security.empty));
   renderPath(security.controls, security.counts);
   renderMatrix(security.risk_matrix);

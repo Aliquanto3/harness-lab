@@ -2339,6 +2339,38 @@ security:
     subtitle: "To keep in mind before using an agent for real. Unfold for the reason and what production would need."
     reason_label: "Why"
     production_label: "In production"
+  # G2: the « Landmarks » box (AI Act, OWASP).
+  landmarks:
+    title: "Landmarks: AI Act and OWASP"
+    subtitle: "What applies, and where the risks cited below come from. A landmark, not legal advice."
+    ai_act:
+      title: "AI Act timeline"
+      source_label: "Source:"
+      source: "Regulation (EU) 2026/1744 on EUR-Lex"
+      consulted: "accessed on 20 December 2026"
+      in_force:
+        date: "27 July 2026"
+        text: "Regulation (EU) 2026/1744 of 8 July 2026, published in the Official Journal on 24 July, enters into force. It rewrites Article 4: providers and deployers take measures to support the AI literacy of their staff, without having to ensure a sufficient level any more."
+      art50:
+        date: "2 August 2026"
+        text: "Article 50 (transparency) applies."
+      art50_delay:
+        date: "2 December 2026"
+        text: "Systems generating synthetic content, placed on the market before 2 August 2026, must have content marking in place (Article 50, paragraph 2)."
+      high_iii:
+        date: "2 December 2027"
+        text: "High-risk systems of Annex III, postponed to this date."
+      high_i:
+        date: "2 August 2028"
+        text: "High-risk systems of Annex I, postponed to this date."
+    owasp:
+      title: "OWASP"
+      text: "Where a title clearly matches, the limits below cite the entry of the two OWASP lists. Codes and titles are the source's, in English."
+      llm: "OWASP Top 10 for LLM Applications 2026"
+      agentic: "OWASP Top 10 for Agentic Applications 2026"
+      consulted: "accessed on 20 December 2026"
+      label: "OWASP reference"
+    new_tab: "opens in a new tab"
   legend:
     label: "What is clickable on this page"
     sub: "Cues for the facilitator and the learner."

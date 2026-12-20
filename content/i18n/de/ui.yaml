@@ -2339,6 +2339,38 @@ security:
     subtitle: "Zum Merken, bevor man einen Agenten wirklich einsetzt. Zum Entfalten für den Grund und was in der Produktion nötig wäre."
     reason_label: "Warum"
     production_label: "In der Produktion"
+  # G2: der Kasten « Orientierung » (AI Act, OWASP).
+  landmarks:
+    title: "Orientierung: AI Act und OWASP"
+    subtitle: "Was gilt und woher die unten genannten Risiken stammen. Eine Orientierung, keine Rechtsberatung."
+    ai_act:
+      title: "Zeitplan des AI Act"
+      source_label: "Quelle:"
+      source: "Verordnung (EU) 2026/1744 auf EUR-Lex"
+      consulted: "abgerufen am 20. Dezember 2026"
+      in_force:
+        date: "27. Juli 2026"
+        text: "Die Verordnung (EU) 2026/1744 vom 8. Juli 2026, am 24. Juli im Amtsblatt veröffentlicht, tritt in Kraft. Sie schreibt Artikel 4 um: Anbieter und Betreiber ergreifen Maßnahmen, um die KI-Kompetenz ihres Personals zu fördern, ohne noch ein ausreichendes Niveau sicherstellen zu müssen."
+      art50:
+        date: "2. August 2026"
+        text: "Artikel 50 (Transparenz) gilt."
+      art50_delay:
+        date: "2. Dezember 2026"
+        text: "Systeme, die synthetische Inhalte erzeugen und vor dem 2. August 2026 in Verkehr gebracht wurden, müssen die Kennzeichnung ihrer Inhalte umgesetzt haben (Artikel 50 Absatz 2)."
+      high_iii:
+        date: "2. Dezember 2027"
+        text: "Hochrisiko-Systeme nach Anhang III, auf dieses Datum verschoben."
+      high_i:
+        date: "2. August 2028"
+        text: "Hochrisiko-Systeme nach Anhang I, auf dieses Datum verschoben."
+    owasp:
+      title: "OWASP"
+      text: "Wo ein Titel eindeutig passt, nennen die Grenzen unten den Eintrag der beiden OWASP-Listen. Codes und Titel sind die der Quelle, auf Englisch."
+      llm: "OWASP Top 10 for LLM Applications 2026"
+      agentic: "OWASP Top 10 for Agentic Applications 2026"
+      consulted: "abgerufen am 20. Dezember 2026"
+      label: "OWASP-Verweis"
+    new_tab: "öffnet in einem neuen Tab"
   legend:
     label: "Was auf dieser Seite klickbar ist"
     sub: "Anhaltspunkte für die Moderation und die Lernenden."

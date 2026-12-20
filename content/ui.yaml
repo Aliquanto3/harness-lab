@@ -2365,6 +2365,38 @@ security:
     subtitle: "À garder en tête avant d'utiliser un agent pour de vrai. Dépliez pour la raison et ce qu'il faudrait en production."
     reason_label: "Pourquoi"
     production_label: "En production"
+  # G2 : l'encadré « Repères » (AI Act, OWASP) ; AI Act relu sur EUR-Lex (règlement (UE) 2026/1744) et listes OWASP consultées le 20 décembre 2026.
+  landmarks:
+    title: "Repères : AI Act et OWASP"
+    subtitle: "Ce qui s'applique, et d'où viennent les risques cités plus bas. Un repère, pas un avis juridique."
+    ai_act:
+      title: "Calendrier de l'AI Act"
+      source_label: "Source :"
+      source: "règlement (UE) 2026/1744 sur EUR-Lex"
+      consulted: "consulté le 20 décembre 2026"
+      in_force:
+        date: "27 juillet 2026"
+        text: "Le règlement (UE) 2026/1744 du 8 juillet 2026, publié au Journal officiel le 24 juillet, entre en vigueur. Il réécrit l'article 4 : fournisseurs et déployeurs prennent des mesures pour soutenir la maîtrise de l'IA de leur personnel, sans plus devoir en garantir un niveau suffisant."
+      art50:
+        date: "2 août 2026"
+        text: "L'article 50 (transparence) s'applique."
+      art50_delay:
+        date: "2 décembre 2026"
+        text: "Les systèmes qui génèrent du contenu synthétique, mis sur le marché avant le 2 août 2026, doivent avoir mis en place le marquage de leurs contenus (article 50, paragraphe 2)."
+      high_iii:
+        date: "2 décembre 2027"
+        text: "Systèmes à haut risque de l'annexe III, reportés à cette date."
+      high_i:
+        date: "2 août 2028"
+        text: "Systèmes à haut risque de l'annexe I, reportés à cette date."
+    owasp:
+      title: "OWASP"
+      text: "Les limites ci-dessous citent, quand le titre correspond clairement, l'entrée des deux listes de l'OWASP. Codes et titres sont ceux de la source, en anglais."
+      llm: "OWASP Top 10 for LLM Applications 2026"
+      agentic: "OWASP Top 10 for Agentic Applications 2026"
+      consulted: "consulté le 20 décembre 2026"
+      label: "Repère OWASP"
+    new_tab: "s'ouvre dans un nouvel onglet"
   # Story 16.7 (CAP-10) : la légende « Ce qui se clique », repliée par défaut.
   legend:
     label: "Ce qui se clique sur cette page"

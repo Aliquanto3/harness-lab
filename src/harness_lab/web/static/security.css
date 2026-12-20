@@ -99,3 +99,12 @@
 .sec-fill[hidden] { display: none; }
 .sec-fill p { margin: 0; flex: 1 1 20rem; }
 .sec-filling .sec-section:not(#sec-trifecta) > :not(.sec-fill-nothing) { opacity: 0.55; }
+
+/* G2: the « Repères » box: the AI Act timeline as an ordered list, the date before its text. */
+.sec-landmarks h3 { margin: var(--spacing-3) 0 var(--spacing-2); font-size: var(--typography-body-font-size); }
+.sec-timeline { list-style: none; margin: 0 0 var(--spacing-2); padding: 0 0 0 var(--spacing-3); border-left: var(--spacing-stroke-min) solid var(--color-primary); }
+.sec-timeline li { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); padding: var(--spacing-1) 0; }
+.sec-timeline-date { flex: 0 0 11rem; font-weight: 600; }
+.sec-timeline-text { flex: 1 1 20rem; }
+.sec-owasp-lists { margin: 0; padding-left: var(--spacing-4); }
+.sec-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
