@@ -72,6 +72,8 @@ def _hits(file: Path) -> list[str]:
     return [
         f"{file.relative_to(CONTENT).as_posix()}{where}: {m.group(0)!r}"
         for where, text in _texts(file)
+        # A source link (G4 fiches) is an address, not a note: its path may hold "tools/".
+        if not re.fullmatch(r"https://\S+", text.strip())
         for m in FORBIDDEN.finditer(text)
     ]
 
