@@ -752,3 +752,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:43 · R3 · décision · Anaël : garder le choix de C2 (légende de la jauge masquée de 1280 à 1440 px) ; test et UX alignés par R4 · -
 - 2026-12-20 13:43 · E1 · sources · Willison 2025-06-16 et Beurer-Kellner et al. 2025-06-10 relus : l'auteur recommande d'éviter la combinaison des trois ; six patrons de conception nommés · -
 - 2026-12-20 13:43 · R4 · dev · lancé (Sonnet) · -
+- 2026-12-20 13:43 · G7 · second-avis · 1 high (skill perdu après compaction en mode historique), 2 medium (décochage sans effet ; causalité non sourcée), 4 low · da22c95b
+- 2026-12-20 13:43 · G7 · review · lancé (Opus) · da22c95b
