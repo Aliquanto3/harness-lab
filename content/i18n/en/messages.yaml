@@ -431,7 +431,7 @@ session:
     refused_effect: "The “Compression” brick is unavailable; nothing is loaded. It loads by itself after a model change, or when re-enabled."
     load_failed: Headroom could not be loaded.
     unavailable_effect: "The “Compression” brick is unavailable; the rest of HarnessLab works."
-    load_failed_reason: "Unavailable: Headroom could not be loaded ({kind}: {cause}). Reinstall it with `uv sync --extra compression`, then restart HarnessLab."
+    load_failed_reason: "Unavailable: Headroom could not be loaded ({kind}: {cause}). Ask your trainer to reinstall it, then restart HarnessLab."
     close_failed: The compressor could not be closed.
     text_failed: "{source}: compression failed ({kind}: {cause})."
     failed:
@@ -574,7 +574,7 @@ session:
       first: "first import: {said} in HarnessLab"
       budget: "{size} MB reserved for good (a module does not unload)"
       refused: "Import refused: {label} could not be loaded ({kind}: {cause}). A security policy (AppLocker, WDAC) may be blocking its unsigned libraries; the other vector databases stay usable."
-      failed: "Import failed: {label} could not be loaded ({kind}: {cause}). Its installation may be damaged: run `{install}` again from the HarnessLab folder; the other options stay usable."
+      failed: "Import failed: {label} could not be loaded ({kind}: {cause}). Its installation may be damaged: ask your trainer; the other options stay usable."
     interrupted: The RAG workshop stopped on an error.
     compress_not_wanted: "The Compression card is not active: activate it for the option to compress the excerpts."
     # V1.2 story 10: the architectures without an index (long context, CAG).
@@ -591,7 +591,7 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Without a loaded model, the Context step is skipped: the option stays applicable, load a model for the model to search by itself."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Unavailable: the local classifier needs the “decision” extra (onnxruntime, tokenizers). From the HarnessLab folder: `uv sync --extra decision` (keep your other extras, for instance `--extra compression`), then restart HarnessLab."
+    decision_extra: "Unavailable: the local classifier is not installed on this workstation: ask your trainer, then restart HarnessLab."
     lab_decision_absent: "Unavailable: the classifier's files are missing ({files} under {folder}). Click “Download” in this stage in “Compose” mode, or get them from the addresses declared in harness-lab.toml ([rag_lab.decision.classifier])."
     filter_label: "Threshold on the reranker's score ({model})"
     decision_cloud_label: "Decision API (OpenRouter, {model})"
@@ -974,9 +974,9 @@ greenops:
     electricity_mix_pe_world: primary energy factor of the world mix by default
     electricity_mix_wue_world: water factor of the world mix by default
   local:
-    missing: "Local footprint unavailable: CodeCarbon is not installed. Install the GreenOps extra from the HarnessLab folder (`{install}`, add your other extras), then restart HarnessLab."
+    missing: "Local footprint unavailable: CodeCarbon is not installed on this workstation: ask your trainer, then restart HarnessLab."
     refused: "Local footprint unavailable: {refusal}"
-    not_loaded: "Local footprint unavailable: CodeCarbon could not be loaded ({kind}: {cause}). Run `{install}` again from the HarnessLab folder."
+    not_loaded: "Local footprint unavailable: CodeCarbon could not be loaded ({kind}: {cause}). Ask your trainer to reinstall it."
     not_started: "Footprint not estimated: CodeCarbon did not start ({kind})."
     no_measure: "Footprint not estimated: CodeCarbon returned no measurement ({kind})."
     invalid_energy: "Footprint not estimated: CodeCarbon returned an invalid energy ({kwh})."
@@ -992,7 +992,7 @@ rag_lab:
   list_separator: "; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "OTLP export unavailable: the otel extra is not installed (uv sync --extra otel)."
+    missing: "OTLP export unavailable: the otel extra is not installed on this workstation: ask your trainer."
     unset: "OTLP export not set: fill in [otel] endpoint in harness-lab.toml or settings.json, then restart. Nothing leaves the workstation."
     no_run: "No finished run to export."
     no_turn: "No finished turn to export."
@@ -1093,7 +1093,7 @@ rag_lab:
     router_before: "Step “{stage}”: it chooses the searches to run, so it must come before them. Move it before the searches."
     filter_after: "Step “{stage}”: it sorts a list of passages, so a search must come before it. Move it after the searches."
     fallback_after_filter: "Step “{stage}”: it reads the passages kept by the step “{filter}”, which must come before it. Add a passage filter, or move the fallback after it."
-  not_installed: "Unavailable: {library} is not installed. From the HarnessLab folder: `{command}`, then restart HarnessLab. Without `--extra compression`, Headroom would be removed."
+  not_installed: "Unavailable: {library} is not installed on this workstation: ask your trainer, then restart HarnessLab."
   folder_held: "The folder {folder} cannot be deleted ({error}: {cause}): another program may be holding it open. Close it, or delete the rag_lab folder with HarnessLab stopped."
   load_failed: "The {noun} {model} could not be loaded ({error}: {cause})."
   run:
@@ -1854,17 +1854,15 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  install: "Install it from the HarnessLab folder with `{command}`"
-  missing: "Unavailable: the Headroom library (headroom-ai {version}), an optional dependency, is not installed. {install}, then restart HarnessLab. The other bricks work without it."
+  missing: "Not installed on this workstation: ask your trainer. The Headroom library (headroom-ai {version}) is an optional dependency; the other bricks work without it."
   unknown_version: unknown
-  wrong_version: "Unavailable: headroom-ai {version} is installed, whereas HarnessLab was checked offline with version {pinned} only. {install}, then restart HarnessLab."
+  wrong_version: "Unavailable: headroom-ai {version} is installed on this workstation, whereas HarnessLab was checked offline with version {pinned} only: ask your trainer."
   tiktoken_missing: "Unavailable: Headroom's counting table (tiktoken cl100k_base), shipped with HarnessLab, is missing ({path}). HarnessLab does not download it: restore this file from HarnessLab's repository (git checkout -- src/harness_lab/compression/tiktoken) or archive, then restart HarnessLab. The other bricks work without it."
   tiktoken_altered: "Unavailable: Headroom's counting table (tiktoken cl100k_base), shipped with HarnessLab, is altered (different sha256 fingerprint, often converted line endings): {path}. HarnessLab does not download it: restore this file from HarnessLab's repository (git checkout -- src/harness_lab/compression/tiktoken) or archive, then restart HarnessLab. The other bricks work without it."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  install: "Install them from the HarnessLab folder with `{command}`"
-  missing: "Not installed: the guardrails' libraries (onnxruntime, Presidio, spaCy), an optional dependency, are not installed. {install}, then restart HarnessLab. The other bricks work without them."
+  missing: "Not installed on this workstation: ask your trainer. The guardrails' libraries (onnxruntime, Presidio, spaCy) are an optional dependency; the other bricks work without them."
   labels:
     toxicity: Toxicity
     pii: Personal data

@@ -381,8 +381,8 @@ scenarios:
       Pour le montrer, demandez au modèle de lire guide_harnais.md et dépliez l'étape : le guide passe inchangé.
       Posez enfin le second prompt : ce que Headroom a coupé est perdu pour le modèle. La
       compression réduit ce qui entre, Caveman ce qui sort. Si la carte indique que
-      Headroom n'est pas installé, lancez `uv sync --extra compression` puis relancez
-      HarnessLab.
+      Headroom n'est pas installé, demandez
+      à votre formateur : l'installation se fait hors de l'application.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true

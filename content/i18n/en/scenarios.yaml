@@ -339,8 +339,8 @@ scenarios:
       gives the total without compression. Headroom only reduces redundancy: a text without
       redundancy, such as prose, goes through as it is; that is the tool's limit. To show it, ask the model to read guide_harnais.md and unfold the step: the guide goes through unchanged. Finally, ask the second
       prompt: what Headroom cut is lost to the model. Compression reduces what goes in,
-      Caveman what comes out. If the card says Headroom is not installed, run
-      `uv sync --extra compression` then restart HarnessLab.
+      Caveman what comes out. If the card says Headroom is not installed, ask
+      your trainer: it is installed outside the application.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true

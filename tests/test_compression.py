@@ -31,6 +31,7 @@ from harness_lab import config
 from harness_lab.compression import env as compression_env
 from harness_lab.compression import headroom_adapter
 from harness_lab.compression.port import Compressed, CompressionContent
+from harness_lab.messages import install_command
 from harness_lab.models.load_registry import COMPRESSOR, ModelChoice
 from harness_lab.session import app_session as app_session_module
 from harness_lab.session.app_session import AppSession
@@ -346,7 +347,9 @@ def test_hook_refusal_is_not_compressed():
 def test_headroom_missing_or_another_version_makes_the_brick_unavailable(monkeypatch):
     monkeypatch.setattr(headroom_adapter, "_find_spec", lambda name: None)
     reason = headroom_adapter.missing_fr()
-    assert "uv sync --extra compression" in reason and "0.38.0" in reason
+    # B5b: a plain sentence for the learner, the command apart (`install_command`)
+    assert "uv sync" not in reason and "formateur" in reason and "0.38.0" in reason
+    assert install_command(reason) == "uv sync --extra compression --inexact"
 
     engine = FakeEngine(output="Bonjour")
     session = AppSession(
@@ -357,12 +360,14 @@ def test_headroom_missing_or_another_version_makes_the_brick_unavailable(monkeyp
     compression = card(session)
     assert compression["wanted"] and not compression["available"]
     assert compression["reason_text"] == reason
+    assert compression["install_command"] == "uv sync --extra compression --inexact"
     assert _run(session, "Bonjour")["turn_ended"][0]["status"] == "completed"
 
     monkeypatch.setattr(headroom_adapter, "_find_spec", lambda name: object())
     monkeypatch.setattr(headroom_adapter, "_version", lambda name: "0.39.0")
     other = headroom_adapter.missing_fr()
-    assert "0.39.0" in other and "0.38.0" in other and "uv sync --extra compression" in other
+    assert "0.39.0" in other and "0.38.0" in other and "uv sync" not in other
+    assert install_command(other) == "uv sync --extra compression --inexact"
 
 
 def test_budget_refusal_loads_nothing():

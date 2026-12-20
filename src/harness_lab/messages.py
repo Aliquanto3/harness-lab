@@ -155,6 +155,27 @@ def _all(kw: dict[str, Any], lang: str) -> dict[str, Any]:
     return {k: _rendered(v, lang) for k, v in kw.items()}
 
 
+def install_command(value: Any) -> str | None:
+    """B5b: the `uv sync …` command a message about a missing component carries as its
+    `command` variable (data, not text: the learner's sentence does not contain it), or
+    `None`. Looks through a `Said`, a `KeyedError` and a nested `Message`; the web shows it
+    in a « Pour l'installateur » detail beside the sentence."""
+    if isinstance(value, Said):
+        value = value.message
+    elif isinstance(value, KeyedError):
+        value = value.message
+    if not isinstance(value, Message):
+        return None
+    command = value.kw.get("command")
+    if isinstance(command, str) and command.startswith("uv sync"):
+        return command
+    for item in value.kw.values():
+        found = install_command(item) if isinstance(item, Message | KeyedError) else None
+        if found is not None:
+            return found
+    return None
+
+
 class KeyedError(Exception):
     """An exception raised far from the session, carrying its text as a key and its
     variables: `str()` gives the French (logs, existing tests), `render(lang)` the text in

@@ -8,6 +8,7 @@ import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready 
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
 import { languageChanging, renderLanguagePicker as drawLanguagePicker, setDisplayMenu, useSessionState } from "./site-nav.js";
 import { feedBar } from "./bar.js";
+import { installDetails } from "./install-hint.js"; // B5b
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
 import { renderMarkdown } from "./markdown.js";
@@ -1297,6 +1298,8 @@ function renderBricks() {
       why.id = `brick-why-${brick.id}`;
       describedBy(toggle, why.id, isUnavailable(toggle)); // D1: the blocked switch points to its reason
       card.appendChild(why);
+      const install = installDetails(brick.install_command); // B5b: the command, folded
+      if (install) card.appendChild(install);
     }
     if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
     if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
@@ -1574,6 +1577,8 @@ function guardrailsParts(brick) {
       const chip = { not_installed: "is-off", loading: "is-off", error: "is-flagged" }[guardrail.status] || "is-off";
       row.appendChild(el("span", `status-chip ${chip}`, t(`main.bricks.status.${guardrail.status}`)));
       if (guardrail.install_text) row.appendChild(el("p", "brick-reason", guardrail.install_text));
+      const install = installDetails(guardrail.install_command); // B5b
+      if (install) row.appendChild(install);
       if (guardrail.status === "loading" && store.sessionState?.state === "download") row.append(...jobProgressParts("install-stop:injection"));
       else if (guardrail.needs_token) row.appendChild(tokenForm(idle));
       list.appendChild(row);

@@ -131,7 +131,7 @@ chacun avec son propre réglage :
   fabriqués et neutres.
 
 **Installation.** Toxicité et Données personnelles s'installent ensemble, par le bouton
-« Installer » de la brique (ou `uv sync --extra guardrails`, voir
+« Installer » de la brique (ou `uv sync --extra guardrails --inexact`, voir
 [Extras optionnels](installation.md#extras-optionnels)). Le garde-fou **Injection** (Prompt
 Guard 2, de Meta) demande en plus un jeton Hugging Face. Il demande aussi que vous acceptiez
 la licence Llama 4 Community. La marche à suivre est dans

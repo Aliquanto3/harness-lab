@@ -31,10 +31,19 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from harness_lab import config, greenops
+from harness_lab import config, extras, greenops
 from harness_lab.compression.port import Compressor
 from harness_lab.greenops import Measure, Probe, StageCost
-from harness_lab.messages import KeyedError, Lazy, Message, join, msg, number, render
+from harness_lab.messages import (
+    KeyedError,
+    Lazy,
+    Message,
+    install_command,
+    join,
+    msg,
+    number,
+    render,
+)
 from harness_lab.models.embedding import Embedder
 from harness_lab.models.load_registry import LoadRegistry
 from harness_lab.models.reranker import RerankCancelled, Reranker
@@ -1000,6 +1009,7 @@ class Catalog:
                         "label_text": state.label_text,
                         "available": state.available,
                         "reason_text": _rendered(state.reason_text, self.lang),
+                        "install_command": install_command(state.reason_text),  # B5b
                         "note_text": _rendered(state.note_text, self.lang),
                         "params": params,
                         "download": state.download,
@@ -1694,7 +1704,9 @@ class MemoryStore:
 
 # Increment 3: the vector stores of the `rag-alt` extra, their module and French name.
 LIBRARIES = {"faiss": ("faiss", "FAISS"), "lancedb": ("lancedb", "LanceDB")}
-INSTALL_FR = "uv sync --extra compression --extra rag-alt"
+# B5b review: `--inexact` keeps the other extras (Headroom…), no need to list them.
+INSTALL_COMMAND = extras.install_command("rag-alt")
+DECISION_INSTALL_COMMAND = extras.install_command("decision")
 
 
 def _find_spec(name: str) -> Any:
@@ -1714,7 +1726,7 @@ def installed(name: str) -> bool:
 def not_installed_fr(option: str) -> str:
     """Why FAISS or LanceDB cannot be chosen: the extra, and the command that installs it.
     A `Message` (French as a `str`), rendered in the catalog's language by `payload`."""
-    return Message("rag_lab.not_installed", library=LIBRARIES[option][1], command=INSTALL_FR)
+    return Message("rag_lab.not_installed", library=LIBRARIES[option][1], command=INSTALL_COMMAND)
 
 
 @dataclass

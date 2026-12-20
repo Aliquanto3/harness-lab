@@ -309,7 +309,7 @@ uv run python scripts/build_rag_index.py --lang de
 
 **Pour l'Atelier RAG seulement :**
 
-- FAISS et LanceDB, deux bases vectorielles de plus : `uv sync --extra rag-alt` (≈ 390 Mo,
+- FAISS et LanceDB, deux bases vectorielles de plus : `uv sync --extra rag-alt --inexact` (≈ 390 Mo,
   voir [Extras optionnels](#extras-optionnels)) ;
 - fastembed, un second modèle d'embedding, est **facultatif** et n'est pas livré : voir
   [FAISS et LanceDB](guide.md#faiss-et-lancedb-extra-rag-alt) pour l'ajouter sur un poste.
@@ -361,11 +361,13 @@ vous utilisez un extra (ci-dessous), relancez aussi `uv sync` avec tous vos extr
 ## Extras optionnels
 
 Quatre briques ou ateliers demandent des dépendances supplémentaires, que `uv run harness-lab`
-seul n'installe pas. Ajoutez-les depuis le dossier de HarnessLab, puis après chaque mise à jour,
-en gardant tous les extras voulus dans la même commande :
+seul n'installe pas. Ajoutez-les depuis le dossier de HarnessLab, HarnessLab arrêté, puis
+relancez-le. `--inexact` garde les extras déjà installés : sans lui, la commande désinstallerait
+ceux qu'elle ne nomme pas. C'est la commande qu'affiche le détail « Pour l'installateur » d'une
+brique ou d'une option non installée :
 
 ```bash
-uv sync --extra compression --extra rag-alt --extra greenops
+uv sync --extra compression --extra rag-alt --extra greenops --inexact
 ```
 
 | Extra | Ce qu'il active | Taille | Détails |

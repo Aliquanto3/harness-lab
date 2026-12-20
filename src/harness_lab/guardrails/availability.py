@@ -5,9 +5,10 @@ from __future__ import annotations
 
 from importlib.util import find_spec
 
+from harness_lab import extras
 from harness_lab.messages import Message
 
-_INSTALL = "uv sync --extra guardrails"
+INSTALL_COMMAND = extras.install_command("guardrails")  # B5b: the « Installer » runs it too
 
 
 def missing_fr() -> str | Message | None:
@@ -29,4 +30,4 @@ def missing_fr() -> str | Message | None:
     ]
     if not missing:
         return None
-    return Message("guardrails.missing", install=Message("guardrails.install", command=_INSTALL))
+    return Message("guardrails.missing", command=INSTALL_COMMAND)
