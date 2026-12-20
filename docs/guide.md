@@ -79,8 +79,8 @@ l'empreinte estimées sont dans le bouton **Dépense** de la barre de navigation
 
 En haut du panneau **Glossaire** (barre de navigation, sur chaque page), la case « Une
 question ? » cherche la réponse dans ce guide, dans le glossaire et dans les fiches des
-briques. Sur la ligne du parcours guidé (module 1), le bouton **Une question ?** ouvre le
-même panneau, le curseur dans la case. HarnessLab rend au plus trois extraits recopiés mot pour
+briques. Sur la ligne du parcours guidé (module 1), le bouton à loupe, nommé **Une question ?**
+au survol et pour le lecteur d'écran, ouvre le même panneau, le curseur dans la case. HarnessLab rend au plus trois extraits recopiés mot pour
 mot, chacun sous sa source (« Guide d'utilisation › Atelier RAG › Reranking », « Glossaire :
 Token », lien qui montre le terme, ou « Fiche de la brique Mémoire courte »), les mots trouvés
 surlignés ; « Lire tout le passage » déplie le passage entier. Si la question nomme un terme du
@@ -162,7 +162,9 @@ dernier prompt », et dit quoi montrer s'il ne vient toujours pas : l'appel rest
 
 Les quatre scénarios du module 1 ont un parcours guidé, affiché par défaut sous les prompts
 suggérés, à la place de la ligne « À faire » : « Étape 2 sur 4 · Envoyez le second prompt. »,
-suivi de « Faire cette étape » et « Masquer le parcours ». L'élément à utiliser est entouré
+suivi de trois boutons à pictogramme (« Faire cette étape », « Masquer le parcours » et
+« Une question ? »), dont le nom s'affiche au survol et se lit au lecteur d'écran, pour que la
+ligne tienne sur une rangée. L'élément à utiliser est entouré
 (contour plein et pointillé) ; quand il est caché, c'est le bouton qui l'ouvre qui l'est (« ⋯ »
 pour « Rejouer le dernier prompt »). Chaque étape se coche seule quand l'action est faite (tour
 terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se coche à la main
@@ -172,10 +174,10 @@ scénario tout seul.
 
 Pour le formateur :
 
-- **Masquer le parcours** pour une démonstration commentée : la ligne « À faire » revient.
+- **Masquer le parcours** (l'œil barré sur la ligne) pour une démonstration commentée : la ligne « À faire » revient.
   Réafficher par « ⋯ › Parcours guidé ». Le choix tient après « Réinitialiser » ; l'avancement,
   lui, repart de zéro à chaque lancement de scénario.
-- **« Faire cette étape »** fait l'action à la place de l'apprenant bloqué (remplir et envoyer
+- **« Faire cette étape »** (la flèche d'envoi) fait l'action à la place de l'apprenant bloqué (remplir et envoyer
   le prompt, éteindre la brique, enregistrer l'exemple de prompt système « Réponds toujours en
   une phrase, comme un pirate. », rejouer, déplier le raisonnement, ouvrir « Comparer deux
   tours ») et l'écrit au Journal : « Étape faite à votre place : 3 sur 4, … ». Un envoi passe
