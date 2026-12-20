@@ -161,3 +161,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:41 · L1 · dev · fini : 8 payloads et champs facultatifs dans catalog.py, AD-2 à jour, 23 tests ; libellés du Journal (ui.yaml) et résumés (app.js) ajoutés pour l'E2E E031 ; native_tools 87/87 · a020f387
 - 2026-12-20 23:41 · L1 · second-avis · lancé (Haiku) · a020f387
 - 2026-12-20 23:41 · N6 · dev · lancé (Sonnet), RAM libre 6,5 Go, 5 stories en développement (J3, L0, J13, M0, N6) · 447fdf19
+- 2026-12-20 23:43 · P0 · second-avis · 2 high (relevé écrasé par la commande cloud, plafond non cumulatif), 4 medium, 3 low · f04d262c
+- 2026-12-20 23:43 · P0 · review · lancé (Opus) · f04d262c
+- 2026-12-20 23:43 · run · décision · leçons des revues de bancs (PowerShell, plafond cumulatif, pas d'écrasement, erreurs hors dénominateur) ajoutées aux règles et envoyées à L0 et J13 en cours · -
