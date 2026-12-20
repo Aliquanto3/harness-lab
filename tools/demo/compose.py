@@ -358,7 +358,7 @@ def build(frames: Path) -> Film:
 
     end = [
         ("uv run harness-lab", "consolab.ttf", 64, ACCENT),
-        ("10 modules de formation · 8 h · 3 ateliers", "seguisb.ttf", 36, "white"),
+        ("11 modules de formation · 8 h · 3 ateliers", "seguisb.ttf", 36, "white"),
         (
             "Raisonnement · mémoire · outils · RAG · MCP · skills · hooks · sous-agent",
             "segoeui.ttf",

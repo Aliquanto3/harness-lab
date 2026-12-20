@@ -77,30 +77,46 @@ l'empreinte estimées sont dans le bouton **Dépense** de la barre de navigation
 
 ## Programme de formation
 
-Le sélecteur de scénario de la barre du bas liste dix modules, dans l'ordre des briques, soit
+Le sélecteur de scénario de la barre du bas liste onze modules, dans l'ordre des briques, soit
 8 h au total, à répartir sur plusieurs séances :
 
 | Module | Durée | Scénarios |
 |---|---|---|
 | 1. Du LLM nu au harnais | 45 min | LLM nu (où « agent » et « harnais » sont définis), mémoire courte, prompt système, raisonnement (facultatif) |
 | 2. Outils | 60 min | outils natifs, mémoire globale, la boucle de l'agent, outils réseau |
-| 3. RAG | 60 min | RAG, RAG avec reranking, RAG injecté ou recherche agentique |
+| 3. RAG | 45 min | RAG, RAG injecté ou recherche agentique |
 | 4. MCP | 45 min | documentation complète, lazy loading |
-| 5. Skills et hooks | 60 min | skills, Caveman, hooks |
-| 6. Sous-agent | 45 min | sous-agent |
-| 7. Contexte long | 45 min | compression du contexte, compaction et fenêtre glissante |
-| 8. Cache | 45 min | lire le cache, casser le préfixe, faire expirer le cache, cache de Claude (facultatif) |
-| 9. Évaluer l'agent | 45 min | faire échouer l'agent, transformer l'échec en cas, lancer la suite et rejouer sans rien changer, changer, relancer, comparer |
-| 10. Conclusion | 30 min | carte du harnais |
+| 5. Skills et hooks | 45 min | skills, hooks |
+| 6. Sécurité | 45 min | le document piégé, garde-fous (masquer, puis bloquer), le trio létal |
+| 7. Sous-agent | 45 min | sous-agent |
+| 8. Contexte long | 45 min | compression du contexte, compaction et fenêtre glissante |
+| 9. Cache | 30 min | lire le cache, casser le préfixe, cache de Claude (facultatif) |
+| 10. Évaluer l'agent | 45 min | faire échouer l'agent, transformer l'échec en cas, lancer la suite et rejouer sans rien changer, changer, relancer, comparer |
+| 11. Conclusion | 30 min | carte du harnais |
 
-Le groupe « Annexe » du sélecteur, hors du tronc commun et hors de ces 8 h, propose « Lire un
-bilan d'agent-cost-kit » : il s'adresse à un auditoire qui utilise un agent de code.
+Le groupe « Annexe » du sélecteur, hors du tronc commun et hors de ces 8 h, propose « RAG avec
+reranking », « Caveman », « Faire expirer le cache » (sortis du tronc commun pour faire place au
+module Sécurité) et « Lire un bilan d'agent-cost-kit », qui s'adresse à un auditoire qui utilise
+un agent de code.
+
+Le module 6 (« Sécurité ») montre une injection indirecte : un document du corpus, fictif, porte
+une consigne cachée que le modèle suit dès qu'un outil le lit. H1 bloque la lecture du dossier
+confidentiel, H5 suspend l'envoi et montre la requête exacte, que l'apprenant refuse. Le
+deuxième scénario règle le garde-fou « Données personnelles » (masquer, puis bloquer) et montre
+qu'il ne lit pas ce que lisent les outils ; seul ce garde-fou est joué, car ses modèles sont
+locaux (sans la dépendance facultative `guardrails`, la brique dit « Non installés sur ce
+poste » et le scénario se lit sans se jouer). Le troisième allume la bande « Trio létal »
+(données privées, contenu non fiable, sortie vers l'extérieur, d'après Simon Willison, 16 juin
+2025) : l'apprenant retire un côté en allumant H1 ou H5, ou en décochant fetch_page. La fuite
+n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau n'envoie rien,
+même autorisé. La page Sécurité reprend la carte du trio ; vide à l'arrivée, elle propose de
+lancer « Le document piégé ».
 
 Lancer le premier scénario d'un module active les briques des modules précédents et, dès que la
 mémoire globale est active (à partir du module 3), la restaure à sa démonstration : on peut reprendre la formation à n'importe quel module, dans
-un état reproductible. Trois exceptions, que la consigne rappelle : le raisonnement reste éteint
-après le module 1 (sa réserve de sortie prend de la place et allonge chaque tour), le sous-agent
-après le module 6, et le RAG après le module 3 (ses extraits sur Exemplia sont hors sujet dans les démonstrations
+un état reproductible. Quatre exceptions, que la consigne rappelle : le raisonnement reste éteint
+après le module 1 (sa réserve de sortie prend de la place et allonge chaque tour), les garde-fous
+et H5 après le module 6, le sous-agent après le module 7, et le RAG après le module 3 (ses extraits sur Exemplia sont hors sujet dans les démonstrations
 suivantes, trompent un petit modèle et font relire tout le contexte à chaque tour). Rallumez-les à la main
 pour les montrer.
 
@@ -262,15 +278,15 @@ uv run harness-lab
 
 ## Cache de prompt
 
-Le module 8 du programme (« Cache ») fait vivre le cache, du modèle local au cache de
-Claude, en quatre scénarios de 45 minutes en tout ; « Lire un bilan d'agent-cost-kit » est en
-annexe (hors du tronc commun) :
+Le module 9 du programme (« Cache ») fait vivre le cache, du modèle local au cache de
+Claude, en trois scénarios de 30 minutes en tout ; « Faire expirer le cache » et « Lire un bilan
+d'agent-cost-kit » sont en annexe (hors du tronc commun) :
 
 | Scénario | Geste | Ce qu'on voit |
 |---|---|---|
 | Lire le cache | Envoyer deux ou trois prompts de suite | La jauge « Cache du dernier appel », à côté de celle du contexte, passe de « écrit » à « lu » |
 | Casser le préfixe | Éteindre la brique Prompt système entre deux prompts | Tout est réécrit ; la cause « message système modifié » et l'étape « Cache non réutilisé » dans Orchestration |
-| Faire expirer le cache | Cliquer « ⋯ › Vider le cache » en haut du volet « Vue humain » | L'appel suivant réécrit tout, cause « cache vidé » ; la conversation reste intacte |
+| Faire expirer le cache (annexe) | Cliquer « ⋯ › Vider le cache » en haut du volet « Vue humain » | L'appel suivant réécrit tout, cause « cache vidé » ; la conversation reste intacte |
 | Le cache de Claude (facultatif) | Avec une clé : « Fenêtre de contexte », « Cache de prompt de Claude », 5 minutes puis 1 heure, avec un texte long collé | Écriture au premier appel, lecture ensuite ; ×1,25 ou ×2 sur l'écriture. Sans clé, le formateur décrit le geste ; aucun appel payant n'est lancé par le scénario |
 
 En annexe, « Lire un bilan d'agent-cost-kit » : ouvrir « Dépense », lire les colonnes « Cette

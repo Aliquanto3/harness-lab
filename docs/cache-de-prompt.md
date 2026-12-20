@@ -1,6 +1,6 @@
 # Fiche : le cache de prompt, du bilan d'agent-cost-kit à HarnessLab
 
-[← Retour au guide](guide.md#cache-de-prompt) · module 8 « Cache » du programme de formation.
+[← Retour au guide](guide.md#cache-de-prompt) · module 9 « Cache » du programme de formation.
 
 À chaque appel, un agent renvoie au modèle tout son contexte : prompt système, outils,
 historique. Le fournisseur (ou le moteur local) garde en cache le début de ce contexte déjà lu,

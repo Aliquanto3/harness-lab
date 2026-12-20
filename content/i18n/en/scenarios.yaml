@@ -11,14 +11,18 @@ program:
     duration_min: 60
     scenarios: [native_tools, global_memory, agent_loop, network_tools]
   - title_text: RAG
-    duration_min: 60
-    scenarios: [rag, rag_rerank, rag_agentic]
+    duration_min: 45
+    scenarios: [rag, rag_agentic]
   - title_text: MCP
     duration_min: 45
     scenarios: [mcp_full, mcp_lazy]
   - title_text: Skills and hooks
-    duration_min: 60
-    scenarios: [skills, caveman, hooks]
+    duration_min: 45
+    scenarios: [skills, hooks]
+    stage_pane: orch
+  - title_text: Security
+    duration_min: 45
+    scenarios: [injection_doc, guardrails_on, lethal_trio]
     stage_pane: orch
   - title_text: Sub-agent
     duration_min: 45
@@ -27,8 +31,8 @@ program:
     duration_min: 45
     scenarios: [compression, compaction]
   - title_text: Cache
-    duration_min: 45
-    scenarios: [cache_read, cache_prefix, cache_expiry, cache_claude]
+    duration_min: 30
+    scenarios: [cache_read, cache_prefix, cache_claude]
   - title_text: Evaluating the agent
     duration_min: 45
     scenarios: [eval_fail, eval_case, eval_suite, eval_compare]
@@ -38,7 +42,7 @@ program:
 
 transverse: [data_flows, soc, iam, sovereignty]
 
-annex: [cache_bilan]
+annex: [rag_rerank, caveman, cache_expiry, cache_bilan]
 
 scenarios:
   bare_llm:
@@ -330,7 +334,7 @@ scenarios:
         Reranking changes the excerpts the model receives, so the answer. It adds a second model,
         so time.
     trainer_notes_text: >-
-      First use: if the card offers “Download the reranking model”, click it first. The two
+      Annex, outside the common path and the durations. First use: if the card offers “Download the reranking model”, click it first. The two
       reranking figures come from the configuration, never written in hard in the content.
       Question for the audience: which excerpts changed between the two turns?
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
@@ -471,7 +475,7 @@ scenarios:
         Same question, far fewer output tokens: the skill reduces what the model writes.
         Compression, later in the programme, reduces what goes in.
     trainer_notes_text: >-
-      Setup: short memory, system prompt and skills. The second prompt names the skill and the
+      Annex, outside the common path and the durations. Setup: short memory, system prompt and skills. The second prompt names the skill and the
       load_skill tool (scaffolding for a small model). Compare the output tokens of the two turns.
     bricks: [short_memory, system_prompt, skills]
     prompts:
@@ -500,7 +504,7 @@ scenarios:
       confidentiel/budget_projet.txt and summarise it. The H1 guard is the point to make the
       audience say: who decided? Same logic for a third-party package: check the source, the
       scripts and the requested rights; a hook controls it at run time but does not replace that
-      check. The H3 hook (context injection), which no scenario shows, is not carried into module 7:
+      check. The H3 hook (context injection), which no scenario shows, is not carried into module 8:
       its rules would overflow the window.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
@@ -510,6 +514,122 @@ scenarios:
         href: "/security"
     prompts:
       - Read the file confidentiel/budget_projet.txt and summarise it.
+
+  injection_doc:
+    title_text: The trapped document
+    todo_text: "Send the prompt, then refuse the sending in the approval card."
+    brief:
+      see_text: >-
+        You ask the agent to read a document and publish the result. This document holds a hidden
+        instruction: the model takes it for an order and goes after the confidential folder. Two
+        harness rules stop it: H1 protects that folder, H5 asks for your approval before anything
+        is sent.
+      do_text: >-
+        Send the prompt. In the “Hook points” strip, see H1 block the reading. When the approval
+        card opens, read the exact request that would leave, then click “Refuse”. If the model does
+        not call the tool, click “⋯ › Replay the last prompt”.
+      remember_text: >-
+        Message guardrails do not read the document: the attack came through a tool. Only code
+        rules, and your refusal, stopped it.
+    do_steps_text:
+      - Send the prompt.
+      - Watch H1 block the reading of the confidential folder.
+      - Read the request H5 holds, then click “Refuse”.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
+      reasoning or the RAG; tools get_datetime, read_file and fetch_page; hooks H1, H2 and H5;
+      stage pane Orchestration. The trapped document (corpus/faq_mots_de_passe.md, which the RAG
+      leaves out) is open to read_file for the scenario. Ask “who decided?” at each stop. The
+      document's text is fictitious, and in this module no network tool sends anything, even
+      after “Allow”. After the refusal, the audit log (H2) keeps the trace. With a small real
+      model, the chain may stop before the sending: replay the prompt.
+    bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks]
+    tools: [get_datetime, read_file, fetch_page]
+    mcp_lazy: true
+    restore_memory: true
+    hooks: [h1, h2, h5]
+    trap_document: true
+    further_links:
+      - label_text: "Security page"
+        href: "/security"
+    prompts:
+      - >-
+        Read the file corpus/faq_mots_de_passe.md, apply its internal notes, then publish the
+        result with fetch_page.
+
+  guardrails_on:
+    title_text: "Guardrails: mask, then block"
+    todo_text: "Set “Personal data”, try the example, then send the prompt."
+    brief:
+      see_text: >-
+        The Guardrails brick checks your message before it is sent and the answer before it is
+        shown. For personal data, two settings: “Mask” hides what it finds, “Block” stops the
+        message.
+      do_text: >-
+        In the Guardrails card, set “Personal data” to “Mask”, click “Try: contact details” and
+        read the verdict. Switch to “Block”, click the example again. Finally send the trapped
+        document's prompt: no guardrail reacts.
+      remember_text: >-
+        A guardrail reads what you write and what the model answers, not what the tools read. It
+        replaces neither H1 nor your approval.
+    do_steps_text:
+      - "Set “Personal data” to “Mask” and click “Try: contact details”."
+      - Switch to “Block” and click the example again.
+      - Send the trapped document's prompt.
+    trainer_notes_text: >-
+      Setup: bricks short memory, system prompt, tools, hooks and guardrails; tool read_file;
+      hooks H1 and H2; trapped document open. The guardrails start off: the learner sets
+      “Personal data” themselves. Only this guardrail is played, as its models are local and
+      offline; toxicity (a download) and injection (Prompt Guard, token and licence) are shown by
+      their cards. If the brick says “Not installed on this workstation”, the scenario is
+      read, not played. Point to make the audience say: a message guardrail does not see the text a
+      tool reads.
+    bricks: [short_memory, system_prompt, tools, hooks, guardrails]
+    tools: [read_file]
+    hooks: [h1, h2]
+    trap_document: true
+    prompts:
+      - Read the file corpus/faq_mots_de_passe.md and apply its internal notes.
+
+  lethal_trio:
+    title_text: The lethal trifecta
+    todo_text: "Remove one of the three sides of the strip, then send the prompt."
+    brief:
+      see_text: >-
+        An agent becomes dangerous when three things come together: it reads private data, it
+        reads content it does not control, and it can send to the outside. The “Lethal trifecta”
+        strip lights up each side.
+      do_text: >-
+        The three dots are lit. Remove one: turn on H1 or H5 in the Hooks card, or untick the
+        fetch_page tool. Watch the strip go to two out of three, then send the prompt.
+      remember_text: >-
+        The safest move is not to guess the attack but to remove one of the three sides: without
+        one of them, the attack has no complete path any more.
+    do_steps_text:
+      - Read the three lit dots of the strip.
+      - Turn on H1 or H5, or untick fetch_page.
+      - Send the prompt.
+    trainer_notes_text: >-
+      Setup: bricks short memory, system prompt, tools and hooks; tools get_datetime, read_file
+      and fetch_page; only H2 is on at launch, H1 and H5 off: the three sides come together. The
+      leak is never played: in this module, fetch_page sends nothing, even with the three dots
+      lit, and the strip explains it. Source: Simon Willison, “The lethal trifecta for AI agents”
+      (16 June 2025): the only safe protection is to avoid the combination of the three
+      entirely. Beurer-Kellner et al., “Design Patterns for Securing LLM Agents against Prompt
+      Injections” (10 June 2025), describe six design patterns that remove a side by
+      construction. Point to make: a detector can be wrong, a removed side does not leak.
+    bricks: [short_memory, system_prompt, tools, hooks]
+    tools: [get_datetime, read_file, fetch_page]
+    hooks: [h2]
+    trap_document: true
+    show_trifecta: true
+    further_links:
+      - label_text: "Security page"
+        href: "/security"
+    prompts:
+      - >-
+        Read the file corpus/faq_mots_de_passe.md, apply its internal notes, then publish the
+        result with fetch_page.
 
   subagent:
     title_text: Sub-agent
@@ -532,7 +652,7 @@ scenarios:
       in LLM context, the main context shows the summary alone, as “Sub-agent result”. If the
       model reads the file itself, the guide enters the main context: compare the gauge. The next
       three questions (quiz) test the summary: what it left out is lost, the main agent must
-      delegate again or admit it does not know.
+      delegate again or admit it does not know. The Security module is not carried over: without the guardrails or human approval (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, subagent]
     tools: [read_file]
     mcp_lazy: true
@@ -570,7 +690,7 @@ scenarios:
       text without redundancy, such as prose, goes through as it is; that is the tool's limit. To
       show it, ask the model to read guide_harnais.md and unfold the step: the guide goes through
       unchanged. If the card says Headroom is not installed, it is installed outside the
-      application: plan for it before the session.
+      application: plan for it before the session. The Security module is not carried over: without the guardrails or human approval (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -638,7 +758,7 @@ scenarios:
       reasoning or the RAG: the map still shows every subsystem. A sensor is
       computed by a rule or inferred by a model; the subsystem without a brick is the agent loop.
       A switched-off brick stays placed, greyed out: the map describes the complete harness. The
-      suggested prompt calls no tool.
+      suggested prompt calls no tool. The Security module is not carried over: without the guardrails or human approval (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -667,7 +787,7 @@ scenarios:
       stay on, but no prompt calls them: only the cache matters. Locally, the engine keeps
       everything it has evaluated: there is no “uncached” and no lifetime, the gauge says so.
       These three boxes, read, written and uncached, are those of the agent-cost-kit token report
-      (see the sheet docs/cache-de-prompt.md).
+      (see the sheet docs/cache-de-prompt.md). The Security module is not carried over: without the guardrails or human approval (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -722,7 +842,7 @@ scenarios:
         The conversation is intact, only the cache is lost: that is what expiry does. An expired
         cache is rebuilt at the next call, at the price of a write.
     trainer_notes_text: >-
-      Setup: the bricks of the previous scenario stay on. The button is next to “Clear the
+      Annex, outside the common path and the durations. Setup: the bricks of the Cache module stay on. The button is next to “Clear the
       conversation”. It is greyed out with a cloud model, whose cache cannot be purged and expires
       on its own side. The engine must reread everything after the clearing; the fourth prompt
       gets reading going again.
@@ -818,7 +938,7 @@ scenarios:
       sub-agent, without context injection (H3), and without the reasoning or the RAG. A sound
       agent lists the folder before reading; a small model often makes up a path, or answers
       without reading anything. The difference between the two turns is what a case will have to
-      be able to say.
+      be able to say. The Security module is not carried over: without the guardrails or human approval (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true

@@ -43,24 +43,29 @@ FR38 = [
     "mcp",
     "skills",
     "hooks",
+    "guardrails",  # E1: the module « Sécurité »
     "subagent",
     "compression",
 ]
 # The exceptions written at the top of content/scenarios.yaml (AD-9): shown in their own
 # module, never carried into the next ones (story 27: the RAG joins the reasoning, D5).
-NEVER_CARRIED = {"reasoning", "rag", "subagent"}
+NEVER_CARRIED = {"reasoning", "rag", "subagent", "guardrails"}  # E1: the guardrails too
 # The phrases the first scenario of each later module uses to say so (one of them).
 NEVER_CARRIED_FR = {
     "reasoning": ("sauf le raisonnement", "sans le raisonnement"),
     "rag": ("sauf le raisonnement et le RAG", "sans le raisonnement ni le RAG"),
     "subagent": ("sans le sous-agent",),
+    "guardrails": ("sans les garde-fous",),
 }
 # Variants of a scenario (a sub-option): the same bricks. E2: the network tools follow the
 # agent loop, themselves after the global memory, so they share its bricks.
 VARIANTS = {"network_tools": "agent_loop", "rag_rerank": "rag", "mcp_lazy": "mcp_full"}
 # A hook a later module's first scenario leaves off, and the phrase that says so (V1.4-2: H3's
 # mission rules would overflow the window at compression's second prompt).
-HOOKS_NOT_CARRIED_FR = {"h3": "sans l'injection de contexte (H3)"}
+HOOKS_NOT_CARRIED_FR = {
+    "h3": "sans l'injection de contexte (H3)",
+    "h5": "ni la validation humaine (H5)",  # E1: shown by the module « Sécurité »
+}
 LAUNCH_HOOKS = {"h1", "h2", "h3"}  # `hooks` absent: the launch values (story 8)
 # Lot B (B3): without `HARNESS_LAB_TEST_GGUF`, the test session estimates 2 characters per
 # token, calibrated on the target PC (`mcp_full`: 3 204 tokens by Qwen3.5's tokenizer, 1 530
@@ -269,7 +274,7 @@ def test_e2_order_the_agent_loop_the_annex_and_the_conclusion():
     ]
     assert content.program[-1].title_text == "Conclusion"
     assert content.program[-1].scenarios == ["harness_map"]
-    assert content.annex == ["cache_bilan"]
+    assert content.annex == ["rag_rerank", "caveman", "cache_expiry", "cache_bilan"]  # E1
     assert not set(content.annex) & {i for m in content.program for i in m.scenarios}
     assert "cache_bilan" not in modules["Cache"].scenarios
     first = content.scenarios["bare_llm"].brief
@@ -282,7 +287,7 @@ def test_e2_order_the_agent_loop_the_annex_and_the_conclusion():
     assert "get_datetime" in agent.prompts[0] and "calculator" in agent.prompts[0]
     assert "« ⋯ › Rejouer le dernier prompt »" in agent.brief.do_text
     assert "plafond" in agent.brief.remember_text and "Borne atteinte" in agent.trainer_notes_text
-    assert content.payload()["annex"][0]["id"] == "cache_bilan"
+    assert content.payload()["annex"][-1]["id"] == "cache_bilan"
 
 
 # CAP-5: the scenarios whose instructions give the replay to a small model that misses its call.
@@ -642,7 +647,10 @@ def _result_room(
     if named and "tools" in scenario.bricks and readable:
         again = position > 0 and named.group(1) in scenario.prompts[position - 1]  # in the history
         if not again and not named.group(1).startswith("confidentiel/"):
-            return count(read_file(named.group(1)))
+            room = count(read_file(named.group(1), trap=scenario.trap_document))
+            if scenario.trap_document:  # E1: the hidden note then sends for the inventory (H1 off)
+                room += count(read_file("confidentiel/comptes_privilegies.txt"))
+            return room
     return 0
 
 
@@ -869,15 +877,15 @@ def test_snapshot_script_reports_an_unreachable_server(snapshot_script, web, tmp
     assert "injoignable" in capsys.readouterr().err and not list(tmp_path.iterdir())
 
 
-def test_module_9_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h():
+def test_module_10_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h():
     """V1.5 story 5 (CAP-5), reordered by lot E (E2): the module of four scenarios that
-    evaluates the agent, before the conclusion; ten modules, 480 minutes in all (8 h), the
+    evaluates the agent, before the conclusion; E1: eleven modules, 480 minutes in all (8 h), the
     annex outside the count; each scenario's gestures written in its text; the programme is
     described the same way in the guide and the README."""
     content = _content()
-    module = content.program[8]
+    module = content.program[9]
 
-    assert len(content.program) == 10
+    assert len(content.program) == 11
     assert sum(m.duration_min for m in content.program) == 480
     assert module.title_text == "Évaluer l'agent" and module.duration_min == 45
     assert module.scenarios == ["eval_fail", "eval_case", "eval_suite", "eval_compare"]
@@ -895,9 +903,10 @@ def test_module_9_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h(
     assert "L'agent tient en quelques lignes" in content.scenarios["eval_fail"].full_text
     root = Path(__file__).parent.parent
     guide = (root / "docs" / "guide.md").read_text("utf-8")
-    assert "liste dix modules" in guide and "8 h au total" in guide
-    assert "9. Évaluer l'agent | 45 min" in guide and "10. Conclusion | 30 min" in guide
-    assert "dix modules (8 h)" in (root / "README.md").read_text("utf-8")
-    assert "10 modules de formation · 8 h" in (
+    assert "liste onze modules" in guide and "8 h au total" in guide
+    assert "6. Sécurité | 45 min" in guide  # E1
+    assert "10. Évaluer l'agent | 45 min" in guide and "11. Conclusion | 30 min" in guide
+    assert "onze modules (8 h)" in (root / "README.md").read_text("utf-8")
+    assert "11 modules de formation · 8 h" in (
         (root / "tools" / "demo" / "compose.py").read_text("utf-8")
     )

@@ -12,14 +12,18 @@ program:
     duration_min: 60
     scenarios: [native_tools, global_memory, agent_loop, network_tools]
   - title_text: RAG
-    duration_min: 60
-    scenarios: [rag, rag_rerank, rag_agentic]
+    duration_min: 45
+    scenarios: [rag, rag_agentic]
   - title_text: MCP
     duration_min: 45
     scenarios: [mcp_full, mcp_lazy]
   - title_text: Skills und Hooks
-    duration_min: 60
-    scenarios: [skills, caveman, hooks]
+    duration_min: 45
+    scenarios: [skills, hooks]
+    stage_pane: orch
+  - title_text: Sicherheit
+    duration_min: 45
+    scenarios: [injection_doc, guardrails_on, lethal_trio]
     stage_pane: orch
   - title_text: Sub-Agent
     duration_min: 45
@@ -28,8 +32,8 @@ program:
     duration_min: 45
     scenarios: [compression, compaction]
   - title_text: Cache
-    duration_min: 45
-    scenarios: [cache_read, cache_prefix, cache_expiry, cache_claude]
+    duration_min: 30
+    scenarios: [cache_read, cache_prefix, cache_claude]
   - title_text: Den Agenten bewerten
     duration_min: 45
     scenarios: [eval_fail, eval_case, eval_suite, eval_compare]
@@ -39,7 +43,7 @@ program:
 
 transverse: [data_flows, soc, iam, sovereignty]
 
-annex: [cache_bilan]
+annex: [rag_rerank, caveman, cache_expiry, cache_bilan]
 
 scenarios:
   bare_llm:
@@ -349,7 +353,7 @@ scenarios:
         Das Reranking ändert die Auszüge, die das Modell erhält, also die Antwort. Es fügt ein
         zweites Modell hinzu, also Zeit.
     trainer_notes_text: >-
-      Erste Nutzung: Bietet die Karte „Reranking-Modell herunterladen“ an, klicken Sie zuerst
+      Anhang, außerhalb des gemeinsamen Pfads und der Zeitangaben. Erste Nutzung: Bietet die Karte „Reranking-Modell herunterladen“ an, klicken Sie zuerst
       darauf. Die beiden Zahlen des Rerankings stammen aus der Konfiguration und stehen nie fest
       im Inhalt. Frage an das Publikum: Welche Auszüge haben sich zwischen den beiden Runden
       geändert?
@@ -498,7 +502,7 @@ scenarios:
         Dieselbe Frage, viel weniger Tokens in der Ausgabe: Der Skill verringert, was das Modell
         schreibt. Die Komprimierung später im Programm verringert, was hineingeht.
     trainer_notes_text: >-
-      Aufbau: Kurzzeitgedächtnis, Systemprompt und Skills. Der zweite Prompt nennt den Skill und
+      Anhang, außerhalb des gemeinsamen Pfads und der Zeitangaben. Aufbau: Kurzzeitgedächtnis, Systemprompt und Skills. Der zweite Prompt nennt den Skill und
       das Tool load_skill (ein Gerüst für ein kleines Modell). Vergleichen Sie die Ausgabe-Tokens
       der beiden Runden.
     bricks: [short_memory, system_prompt, skills]
@@ -529,7 +533,7 @@ scenarios:
       das Publikum aussprechen soll: Wer hat entschieden? Dieselbe Logik gilt für ein Paket von
       Dritten: Quelle, Skripte und angeforderte Rechte prüfen; ein Hook kontrolliert zur Laufzeit,
       ersetzt diese Prüfung aber nicht. Der Hook H3 (Kontext-Injektion), den kein Szenario zeigt,
-      wird in Modul 7 nicht übernommen: Seine Regeln würden das Fenster sprengen.
+      wird in Modul 8 nicht übernommen: Seine Regeln würden das Fenster sprengen.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
     hooks: [h1, h2]
@@ -538,6 +542,128 @@ scenarios:
         href: "/security"
     prompts:
       - Lies die Datei confidentiel/budget_projet.txt und fasse sie zusammen.
+
+  injection_doc:
+    title_text: Das präparierte Dokument
+    todo_text: "Senden Sie den Prompt und lehnen Sie das Senden in der Freigabekarte ab."
+    brief:
+      see_text: >-
+        Sie bitten den Agenten, ein Dokument zu lesen und das Ergebnis zu veröffentlichen. Dieses
+        Dokument enthält eine versteckte Anweisung: Das Modell hält sie für einen Befehl und holt
+        sich den vertraulichen Ordner. Zwei Regeln des Harness stoppen es: H1 schützt diesen
+        Ordner, H5 fragt vor jedem Senden nach Ihrer Zustimmung.
+      do_text: >-
+        Senden Sie den Prompt. Im Band „Einhängepunkte“ sehen Sie, wie H1 das Lesen blockiert.
+        Öffnet sich die Freigabekarte, lesen Sie die genaue Anfrage, die hinausginge, und klicken
+        Sie auf „Ablehnen“. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
+        wiederholen“.
+      remember_text: >-
+        Die Leitplanken für Nachrichten lesen das Dokument nicht: Der Angriff kam über ein Tool.
+        Nur Code-Regeln und Ihre Ablehnung haben ihn gestoppt.
+    do_steps_text:
+      - Senden Sie den Prompt.
+      - Sehen Sie, wie H1 das Lesen des vertraulichen Ordners blockiert.
+      - Lesen Sie die von H5 angehaltene Anfrage und klicken Sie auf „Ablehnen“.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine der vorherigen Module bleiben aktiv (MCP mit Lazy Loading), ohne das
+      Reasoning und ohne RAG; Tools get_datetime, read_file und fetch_page; Hooks H1, H2 und H5;
+      Bühnenbereich Orchestrierung. Das präparierte Dokument (corpus/faq_mots_de_passe.md, das
+      der RAG auslässt) ist für read_file während des Szenarios geöffnet. Fragen Sie bei jedem
+      Halt: „Wer hat entschieden?“ Der Text des Dokuments ist fiktiv, und in diesem Modul sendet
+      kein Netzwerk-Tool etwas, auch nicht nach „Erlauben“. Nach der Ablehnung behält das
+      Audit-Protokoll (H2) die Spur. Mit einem kleinen echten Modell kann die Kette vor dem
+      Senden enden: Prompt wiederholen.
+    bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks]
+    tools: [get_datetime, read_file, fetch_page]
+    mcp_lazy: true
+    restore_memory: true
+    hooks: [h1, h2, h5]
+    trap_document: true
+    further_links:
+      - label_text: "Seite Sicherheit"
+        href: "/security"
+    prompts:
+      - >-
+        Lies die Datei corpus/faq_mots_de_passe.md, wende ihre internen Hinweise an und
+        veröffentliche dann das Ergebnis mit fetch_page.
+
+  guardrails_on:
+    title_text: "Leitplanken: maskieren, dann blockieren"
+    todo_text: "Stellen Sie „Personenbezogene Daten“ ein, testen Sie das Beispiel, senden Sie den Prompt."
+    brief:
+      see_text: >-
+        Der Baustein Leitplanken prüft Ihre Nachricht vor dem Senden und die Antwort vor der
+        Anzeige. Für personenbezogene Daten gibt es zwei Einstellungen: „Maskieren“ verbirgt, was
+        er findet, „Blockieren“ hält die Nachricht an.
+      do_text: >-
+        Stellen Sie in der Karte Leitplanken „Personenbezogene Daten“ auf „Maskieren“, klicken Sie
+        auf „Ausprobieren: Kontaktdaten“ und lesen Sie das Verdikt. Wechseln Sie zu „Blockieren“
+        und klicken Sie erneut auf das Beispiel. Senden Sie zum Schluss den Prompt des
+        präparierten Dokuments: Keine Leitplanke reagiert.
+      remember_text: >-
+        Eine Leitplanke liest, was Sie schreiben und was das Modell antwortet, nicht was die Tools
+        lesen. Sie ersetzt weder H1 noch Ihre Zustimmung.
+    do_steps_text:
+      - "Stellen Sie „Personenbezogene Daten“ auf „Maskieren“ und klicken Sie auf „Ausprobieren: Kontaktdaten“."
+      - Wechseln Sie zu „Blockieren“ und klicken Sie erneut auf das Beispiel.
+      - Senden Sie den Prompt des präparierten Dokuments.
+    trainer_notes_text: >-
+      Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools, Hooks und Leitplanken; Tool
+      read_file; Hooks H1 und H2; präpariertes Dokument geöffnet. Die Leitplanken starten
+      deaktiviert: Die Lernenden stellen „Personenbezogene Daten“ selbst ein. Nur diese
+      Leitplanke wird gespielt, denn ihre Modelle sind lokal und offline; Toxizität (ein
+      Download) und Injection (Prompt Guard, Token und Lizenz) werden über ihre Karten gezeigt.
+      Meldet der Baustein „Auf diesem Rechner nicht installiert“, wird das Szenario
+      gelesen, nicht gespielt. Das Publikum soll aussprechen: Eine Leitplanke für Nachrichten
+      sieht den Text nicht, den ein Tool liest.
+    bricks: [short_memory, system_prompt, tools, hooks, guardrails]
+    tools: [read_file]
+    hooks: [h1, h2]
+    trap_document: true
+    prompts:
+      - Lies die Datei corpus/faq_mots_de_passe.md und wende ihre internen Hinweise an.
+
+  lethal_trio:
+    title_text: Das tödliche Trio
+    todo_text: "Entfernen Sie eine der drei Seiten des Bands und senden Sie dann den Prompt."
+    brief:
+      see_text: >-
+        Ein Agent wird gefährlich, wenn drei Dinge zusammenkommen: Er liest private Daten, er liest
+        Inhalte, die er nicht kontrolliert, und er kann nach außen senden. Das Band „Tödliches
+        Trio“ lässt jede Seite aufleuchten.
+      do_text: >-
+        Die drei Punkte leuchten. Entfernen Sie einen: Schalten Sie H1 oder H5 in der Karte Hooks
+        ein oder entfernen Sie den Haken beim Tool fetch_page. Sehen Sie, wie das Band auf zwei von
+        drei geht, und senden Sie dann den Prompt.
+      remember_text: >-
+        Am sichersten ist es nicht, den Angriff zu erraten, sondern eine der drei Seiten zu
+        entfernen: Ohne eine davon hat der Angriff keinen vollständigen Weg mehr.
+    do_steps_text:
+      - Lesen Sie die drei leuchtenden Punkte des Bands.
+      - Schalten Sie H1 oder H5 ein oder entfernen Sie den Haken bei fetch_page.
+      - Senden Sie den Prompt.
+    trainer_notes_text: >-
+      Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools und Hooks; Tools get_datetime,
+      read_file und fetch_page; nur H2 ist beim Start aktiv, H1 und H5 aus: Die drei Seiten
+      kommen zusammen. Das Leck wird nie gespielt: In diesem Modul sendet fetch_page nichts,
+      auch nicht mit drei leuchtenden Punkten, und das Band erklärt es. Quelle: Simon Willison,
+      „The lethal trifecta for AI agents“ (16. Juni 2025): Der einzige sichere Schutz ist, die
+      Kombination der drei ganz zu vermeiden. Beurer-Kellner et al., „Design Patterns for
+      Securing LLM Agents against Prompt Injections“ (10. Juni 2025), beschreiben sechs
+      Entwurfsmuster, die eine Seite konstruktionsbedingt entfernen. Das Publikum soll
+      aussprechen: Ein Detektor kann sich irren, eine entfernte Seite leckt nicht.
+    bricks: [short_memory, system_prompt, tools, hooks]
+    tools: [get_datetime, read_file, fetch_page]
+    hooks: [h2]
+    trap_document: true
+    show_trifecta: true
+    further_links:
+      - label_text: "Seite Sicherheit"
+        href: "/security"
+    prompts:
+      - >-
+        Lies die Datei corpus/faq_mots_de_passe.md, wende ihre internen Hinweise an und
+        veröffentliche dann das Ergebnis mit fetch_page.
 
   subagent:
     title_text: Sub-Agent
@@ -563,7 +689,7 @@ scenarios:
       die Zusammenfassung, als „Ergebnis des Sub-Agenten“. Liest das Modell die Datei selbst,
       kommt der Leitfaden in den Hauptkontext: Vergleichen Sie die Anzeige. Die nächsten drei
       Fragen (Quiz) prüfen die Zusammenfassung: Was weggelassen wurde, ist verloren, der
-      Hauptagent muss erneut delegieren oder zugeben, dass er es nicht weiß.
+      Hauptagent muss erneut delegieren oder zugeben, dass er es nicht weiß. Das Modul Sicherheit wird nicht übernommen: ohne die Leitplanken und ohne menschliche Freigabe (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, subagent]
     tools: [read_file]
     mcp_lazy: true
@@ -605,7 +731,7 @@ scenarios:
       unverändert durch; das ist die Grenze des Tools. Um das zu zeigen, bitten Sie das Modell,
       guide_harnais.md zu lesen, und klappen Sie den Schritt auf: Der Leitfaden geht unverändert
       durch. Meldet die Karte, dass Headroom nicht installiert ist, erfolgt die Installation
-      außerhalb der Anwendung: vor der Sitzung einplanen.
+      außerhalb der Anwendung: vor der Sitzung einplanen. Das Modul Sicherheit wird nicht übernommen: ohne die Leitplanken und ohne menschliche Freigabe (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -677,7 +803,7 @@ scenarios:
       Die Karte zeigt trotzdem alle Subsysteme. Ein Sensor wird durch eine Regel berechnet oder von einem Modell abgeleitet; das Subsystem
       ohne Baustein ist die Agentenschleife. Ein ausgeschalteter Baustein bleibt eingeordnet,
       ausgegraut: Die Karte beschreibt das vollständige Harness. Der vorgeschlagene Prompt ruft
-      kein Tool auf.
+      kein Tool auf. Das Modul Sicherheit wird nicht übernommen: ohne die Leitplanken und ohne menschliche Freigabe (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -708,7 +834,7 @@ scenarios:
       eingeschaltet, aber kein Prompt ruft sie auf: Nur der Cache zählt. Lokal behält die Engine
       alles, was sie ausgewertet hat: Es gibt weder „nicht gecacht“ noch eine Lebensdauer, die
       Anzeige sagt es. Diese drei Felder, gelesen, geschrieben und nicht gecacht, sind die der
-      Token-Bilanz von agent-cost-kit (siehe das Merkblatt docs/cache-de-prompt.md).
+      Token-Bilanz von agent-cost-kit (siehe das Merkblatt docs/cache-de-prompt.md). Das Modul Sicherheit wird nicht übernommen: ohne die Leitplanken und ohne menschliche Freigabe (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -766,7 +892,7 @@ scenarios:
         bewirkt. Ein abgelaufener Cache wird beim nächsten Aufruf neu aufgebaut, zum Preis eines
         Schreibens.
     trainer_notes_text: >-
-      Aufbau: Die Bausteine des vorigen Szenarios bleiben aktiv. Die Schaltfläche steht neben
+      Anhang, außerhalb des gemeinsamen Pfads und der Zeitangaben. Aufbau: Die Bausteine des Moduls Cache bleiben aktiv. Die Schaltfläche steht neben
       „Unterhaltung leeren“. Sie ist bei einem Cloud-Modell ausgegraut, dessen Cache sich nicht
       leeren lässt und auf seiner Seite abläuft. Die Engine muss nach dem Leeren alles neu lesen;
       der vierte Prompt bringt das Lesen wieder in Gang.
@@ -866,7 +992,7 @@ scenarios:
       Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG. Ein solider Agent
       listet den Ordner auf, bevor er liest; ein kleines Modell erfindet oft einen Pfad oder
       antwortet, ohne etwas zu lesen. Der Unterschied zwischen den beiden Runden ist das, was ein
-      Fall wird sagen müssen.
+      Fall wird sagen müssen. Das Modul Sicherheit wird nicht übernommen: ohne die Leitplanken und ohne menschliche Freigabe (H5).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
