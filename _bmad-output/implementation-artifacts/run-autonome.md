@@ -283,3 +283,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:45 · J4 · second-avis · relecture de la fiche lancée (Haiku) · 8a1080ec
 - 2026-12-21 00:45 · Q7 · dev · fini : préréglage Self-RAG (routeur chercher ou non, contrôle d'ancrage, une régénération puis « je ne sais pas »), ligne Comparer ; 11 tests ; E2E partiel (classifieur local absent : chaîne grisée avec raison) ; rag_rerank et raptor_crag en échec aussi sur main · 4b56f0f4
 - 2026-12-21 00:45 · Q7 · second-avis · lancé (Haiku) · 4b56f0f4
+- 2026-12-21 00:45 · K1 · review · passe 2 (Sonnet) : aucun constat ; E2E hooks, clavier_lecteur, bar_journal 96/96 ; CI en cours (PR #291) · 881640ee
+- 2026-12-21 00:45 · N7 · dev · lancé (Sonnet), RAM libre 3,7 Go · 5c6a7eac
