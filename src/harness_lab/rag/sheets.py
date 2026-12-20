@@ -91,9 +91,39 @@ class ArchitectureSheet(_Strict):
         return self
 
 
+class ArtFact(_Strict):
+    """One dated, sourced fact of a state-of-the-art sheet (G4)."""
+
+    text: str = Field(min_length=1)
+    url: str = Field(pattern=r"^https://\S+$")
+    date: str = Field(pattern=r"^\d{4}-\d{2}(-\d{2})?$")
+    published: bool  # False: an online page with no publication date, `date` is the reading date
+
+
+class ArtSheet(_Strict):
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    title_text: str = Field(min_length=1)
+    body_text: str = Field(min_length=1)
+    shows_text: str = ""
+    facts: list[ArtFact] = Field(min_length=1)
+
+
+class StateOfArt(_Strict):
+    group_title_text: str
+    hint_text: str
+    consulted_label_text: str
+    consulted_on: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    facts_title_text: str
+    shows_title_text: str
+    published_text: str
+    undated_text: str
+    sheets: list[ArtSheet] = Field(min_length=1)
+
+
 class SheetsContent(_Strict):
     texts: dict[str, Any]
     architectures: list[ArchitectureSheet]
+    g4_state_of_art: StateOfArt
 
     @model_validator(mode="after")
     def _shape(self) -> SheetsContent:
@@ -164,6 +194,7 @@ def listing(lang: str) -> dict[str, Any]:
             }
             for a in content.architectures
         ],
+        "state_of_art": content.g4_state_of_art.model_dump(),
         "pending": pending,
         "pending_text": (
             texts["pending_text"].format(kinds=", ".join(p["label_text"] for p in pending))

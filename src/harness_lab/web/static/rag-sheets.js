@@ -69,9 +69,43 @@ function drawList() {
     archs.append(entry("architecture", a.id, a.label_text, a.available ? null : tx("upcoming_text", { story: a.story })));
   }
   list.append(archs);
+  const art = sh.body.state_of_art; // G4: short state-of-the-art sheets, drawn from the listing itself
+  if (art) {
+    list.append(el("h3", "rag-sh-group", art.group_title_text));
+    const arts = el("div", "rag-sh-entries");
+    for (const a of art.sheets) arts.append(entry("art", a.id, a.title_text));
+    list.append(arts);
+  }
+}
+
+function artNodes(art, sheet) {
+  const nodes = [el("h3", "rag-sh-name", sheet.title_text), el("p", "", sheet.body_text)];
+  const facts = el("section", "rag-sh-block");
+  facts.dataset.block = "art-facts";
+  const list = el("ul", "rag-sh-source-list");
+  for (const fact of sheet.facts) {
+    const item = el("li", "", `${fact.text} `);
+    const link = el("a", "", fact.url);
+    link.href = fact.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    item.append(link, ` (${fill(fact.published ? art.published_text : art.undated_text, { date: fact.date })})`);
+    list.append(item);
+  }
+  facts.append(el("h4", "rag-sh-block-title", art.facts_title_text), list);
+  nodes.push(facts);
+  if (sheet.shows_text) {
+    const shows = el("section", "rag-sh-block");
+    shows.dataset.block = "art-shows";
+    shows.append(el("h4", "rag-sh-block-title", art.shows_title_text), el("p", "", sheet.shows_text));
+    nodes.push(shows);
+  }
+  nodes.push(el("p", "rag-note", `${art.consulted_label_text} ${art.consulted_on}`));
+  return nodes;
 }
 
 async function open(type, id) {
+  if (type === "art") return openArt(id);
   sh.asked += 1;
   const asked = sh.asked;
   const sheet = await getJson(`/api/rag_lab/sheets/${type}/${encodeURIComponent(id)}`);
@@ -87,6 +121,19 @@ async function open(type, id) {
     return;
   }
   box.replaceChildren(...(type === "component" ? componentNodes(sheet) : architectureNodes(sheet)));
+}
+
+function openArt(id) {
+  sh.asked += 1; // cancels an architecture or component answer still on its way
+  sh.current = { type: "art", id };
+  for (const button of $("rag-sh-list").querySelectorAll(".rag-sh-entry")) {
+    button.setAttribute("aria-pressed", String(button.dataset.sheetType === "art" && button.dataset.sheetId === id));
+  }
+  const art = sh.body.state_of_art;
+  const sheet = art?.sheets.find((s) => s.id === id);
+  const box = $("rag-sh-sheet");
+  box.dataset.sheet = `art.${id}`;
+  box.replaceChildren(...(sheet ? artNodes(art, sheet) : [el("p", "rag-note", tx("error_text"))]));
 }
 
 function block(key, ...children) {
