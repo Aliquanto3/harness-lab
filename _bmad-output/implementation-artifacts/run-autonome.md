@@ -626,3 +626,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:38 · G8 · review · passe 1 : 1 Important low corrigé (texte « Pourquoi pas de poignée de main ? » après repli), 2 low du second avis corrigés, 1 reporté ; pas de passe 2 (aucun medium/high) ; E2E 72/72 · f1df98ff
 - 2026-12-20 09:38 · G8 · CI · verte 8/8 · f1df98ff
 - 2026-12-20 09:38 · G8 · fusion · PR #237 MERGED · 6b9aa9b8
+- 2026-12-20 09:39 · F5 · dev · lancé (Sonnet ; G8 fusionnée ; hors zone initProjection de mcp.js, C3 en revue) · 6b9aa9b8
