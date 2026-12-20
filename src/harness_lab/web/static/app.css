@@ -3859,6 +3859,88 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   display: none;
 }
 
+/* Lot H (H1): the guided tour, under the suggested prompts, in the « À faire » line's place;
+   one line (step, « Faire cette étape », « Masquer le parcours ») and the folded list. */
+.guide {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.guide[hidden],
+.guide-do[hidden] {
+  display: none;
+}
+
+.guide-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--spacing-2);
+  margin: 0;
+}
+
+.guide-step {
+  flex: 1 1 14em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.guide-list > summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.guide-steps {
+  margin: var(--spacing-1) 0 0;
+  padding-left: var(--spacing-4);
+}
+
+.guide-item[aria-current="step"] {
+  font-weight: 600;
+}
+
+/* The element the current step names: a solid ring at its edge and a dashed outline set
+   apart, so the mark does not rest on the colour alone; one glow when the step changes. */
+.guide-target {
+  outline: 3px dashed var(--color-accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+:root.projection .guide-target {
+  outline-width: 4px;
+}
+
+.guide-target.guide-glow {
+  animation: guide-glow 1.2s ease-out 1;
+}
+
+@keyframes guide-glow {
+  from {
+    box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 2px var(--color-accent);
+  }
+  to {
+    box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 12px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-target.guide-glow {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .guide-target {
+    outline-color: Highlight;
+  }
+}
+
 /* Lot E (E5): the scenario's bricks the active model cannot offer. */
 .scenario-unavailable {
   margin: 0;

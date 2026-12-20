@@ -205,6 +205,11 @@
                     </div>
                   </div>
                   <button type="button" id="clear-cache" class="more-menu-item" data-i18n="main.chat.clear_cache">Vider le cache</button>
+                  <!-- Lot H (H1): the guided tour shown or hidden (the session keeps the setting). -->
+                  <label class="guide-toggle more-menu-item" title="Montre les étapes du scénario sous les prompts suggérés et désigne l'élément à utiliser" data-i18n-title="main.h1_guide.toggle_title">
+                    <input type="checkbox" id="guide-enabled" checked />
+                    <span data-i18n="main.h1_guide.toggle">Parcours guidé</span>
+                  </label>
                 </div>
                 <button type="button" class="pane-focus" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
                 <button type="button" class="pane-hide" data-action="hide" title="Masquer le volet" data-i18n-title="common.panes.hide_short" aria-label="Masquer le volet" data-i18n-aria-label="common.panes.hide_short">—</button>
@@ -218,6 +223,19 @@
             <div class="scenario-unavailable" id="scenario-unavailable" role="status" hidden></div>
             <p class="scenario-todo" id="scenario-todo" hidden></p>
             <div class="suggested-prompts" id="suggested-prompts" role="group" aria-label="Prompts suggérés" data-i18n-aria-label="main.scenario.prompts_label" hidden></div>
+            <!-- Lot H (H1): the guided tour, under the suggested prompts, in place of the « À faire »
+                 line while it is shown; app.js fills it from the last `guide_changed`. -->
+            <div class="guide" id="guide" role="group" aria-label="Parcours guidé" data-i18n-aria-label="main.h1_guide.toggle" hidden>
+              <p class="guide-line"><span class="guide-step" id="guide-step"></span>
+                <button type="button" id="guide-do" class="pane-text-action guide-do" data-i18n="main.h1_guide.do">Faire cette étape</button>
+                <button type="button" id="guide-hide" class="pane-text-action guide-hide" data-i18n="main.h1_guide.hide">Masquer le parcours</button>
+              </p>
+              <details class="guide-list" id="guide-list">
+                <summary id="guide-summary"></summary>
+                <ol class="guide-steps" id="guide-steps"></ol>
+              </details>
+            </div>
+            <div class="sr-only" id="guide-live" aria-live="polite"></div>
             <form class="composer" id="composer">
               <input id="composer-input" type="text" autocomplete="off"
                      aria-label="Message" data-i18n-aria-label="main.composer.label" placeholder="Écrivez un message, puis Entrée" data-i18n-placeholder="main.composer.placeholder" />

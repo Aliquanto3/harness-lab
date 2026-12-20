@@ -4,6 +4,7 @@ programme's payload."""
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +12,7 @@ from pydantic import ValidationError
 
 from harness_lab import scenarios as scenarios_module
 from harness_lab.scenarios import ScenariosContent, load_scenarios
+from harness_lab.session import guide
 
 MODULE_1 = ["bare_llm", "short_memory", "system_prompt", "reasoning"]
 KNOWN = {"bricks": {"short_memory", "system_prompt", "reasoning", "tools"}}
@@ -182,3 +184,18 @@ def test_the_payload_carries_the_steps_and_the_example_prompt():
     assert entries["system_prompt"]["guide_system_prompt_text"].startswith("Réponds toujours")
     assert entries["native_tools"]["guide_steps"] is None
     assert entries["native_tools"]["guide_system_prompt_text"] is None
+
+
+def test_the_vocabulary_is_the_one_app_js_reads():
+    """The targets and actions are copied in `app.js`: the two lists must stay equal."""
+    import re
+
+    js = (Path(__file__).parents[1] / "src/harness_lab/web/static/app.js").read_text(
+        encoding="utf-8"
+    )
+    for name, vocabulary in (("GUIDE_TARGETS", guide.TARGETS), ("GUIDE_ACTIONS", guide.ACTIONS)):
+        found = re.search(rf"const {name} = \[([^\]]*)\]", js)
+        assert found, name
+        assert re.findall(r'"(\w+)"', found.group(1)) == list(vocabulary), name
+    found = re.search(r"const GUIDE_FRONT_CONDITIONS = \[([^\]]*)\]", js)
+    assert found and set(re.findall(r'"(\w+)"', found.group(1))) == guide.FRONT_CONDITIONS
