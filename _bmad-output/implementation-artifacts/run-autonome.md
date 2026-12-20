@@ -636,3 +636,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 10:01 · F5 · second-avis · 2 medium (E2E qui peut mesurer à vide ; zone réseau non mesurée), 6 low · 45dc006e
 - 2026-12-20 10:01 · F5 · décision · orchestrateur : « Lazy loading » de la page principale aligné sur « Chargement à la demande (lazy loading) » (texte seulement) · 45dc006e
 - 2026-12-20 10:01 · F5 · review · lancé (Sonnet) · 45dc006e
+- 2026-12-20 10:08 · C3 · review · passe 1 : 1 medium corrigé (volet masqué mis en scène = démasqué et enregistré), 1 low corrigé (choix rattaché au module suivant), 2 nits corrigés, 1 rejeté ; défaut antérieur laissé (jauge tronquée en de après « Unterhaltung leeren ») ; PR #239, CI verte · 51bb3280
+- 2026-12-20 10:08 · C3 · review · passe 2 lancée (Sonnet) · 51bb3280
