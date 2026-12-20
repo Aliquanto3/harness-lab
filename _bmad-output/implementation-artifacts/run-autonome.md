@@ -238,3 +238,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:20 · J2 · second-avis · relecture de la fiche lancée (Haiku) · b8a7bb82
 - 2026-12-21 00:21 · L8 · second-avis · 4 medium (commandes à rejouer sans plafond cumulatif, coût non journalisé, erreurs comptées, clé tapée en clair), 6 low · 2d219e4b
 - 2026-12-21 00:21 · L8 · review · lancé (Opus) · 2d219e4b
+- 2026-12-21 00:21 · K5 · dev · fini : champ model_need des scénarios, raison écrite quand le modèle actif ne convient pas (local, cloud sans prix) ; front inchangé · d815503e
+- 2026-12-21 00:21 · K5 · second-avis · lancé (Haiku) · d815503e
