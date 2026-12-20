@@ -1069,6 +1069,11 @@ body.llm-page {
   margin: var(--spacing-3) 0;
 }
 
+.sampling-row[hidden],
+.sampling-row.is-compact[hidden] {
+  display: none;
+}
+
 .sampling-row {
   display: flex;
   flex-direction: column;
@@ -1499,6 +1504,15 @@ body.llm-page {
 .llm-questions-list {
   margin: 0;
   padding-left: var(--spacing-4);
+}
+
+.llm-question summary {
+  cursor: pointer;
+}
+
+.llm-answer {
+  margin: var(--spacing-1) 0 var(--spacing-1) var(--spacing-3);
+  color: var(--color-ink-soft);
 }
 
 .llm-questions-list li + li {

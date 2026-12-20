@@ -27,6 +27,11 @@ sections:
       - "Combien de tokens pour une phrase en français, et pour un emoji ?"
       - "Qu'est-ce qu'un token spécial, et pourquoi le gabarit (la mise en forme des messages propre au modèle) en ajoute-t-il ?"
       - "Que devient l'identifiant d'un token dans le modèle ?"
+    answers_text:
+      - "Parce qu'un modèle ne manipule que des nombres. Le tokenizer découpe le texte en morceaux d'un vocabulaire fixe (mots, bouts de mots, signes) et remplace chacun par son numéro."
+      - "Cela dépend du tokenizer du modèle : un mot courant tient souvent en un seul token, un mot rare ou accentué en demande plusieurs, et un emoji peut en coûter plusieurs. Tapez-les dans le champ de texte : le compte s'affiche."
+      - "Ce n'est pas du texte mais un marqueur (début de texte, fin de message, changement de rôle). Le gabarit en ajoute pour que le modèle sache qui parle, comme à son entraînement."
+      - "Il sert d'adresse : il désigne une ligne de la table d'embedding, un vecteur de nombres que les couches transforment ensuite. Le numéro n'est utilisé qu'à l'entrée."
   sampling:
     title_text: "Réglages d'échantillonnage"
     intro_text: >-
@@ -43,6 +48,11 @@ sections:
       - "La température change-t-elle les probabilités du modèle, ou seulement le tirage ?"
       - "Quelle différence entre top-k, top-p et min-p ?"
       - "Comment obtenir toujours la même réponse ?"
+    answers_text:
+      - "Parce que le token suivant est tiré au sort parmi les candidats, selon leur probabilité. Un autre tirage peut donner un autre token, puis une autre suite."
+      - "Seulement le tirage. La probabilité du modèle reste la même ; la température resserre ou étale la chance d'être tiré."
+      - "Top-k garde un nombre fixe de candidats, top-p un groupe qui totalise une probabilité donnée, min-p écarte ceux qui sont trop loin du plus probable."
+      - "Mettez la température à 0 : un modèle local prend alors toujours le token le plus probable. Chez un fournisseur cloud, rien ne le garantit."
   loading:
     title_text: "Chargement du modèle"
     intro_text: >-
@@ -52,6 +62,10 @@ sections:
       - "Pourquoi le premier appel est-il plus lent ?"
       - "Combien de mémoire le modèle occupe-t-il, et où ?"
       - "Qu'est-ce qui change entre un fichier chargé, un serveur local et un modèle cloud ?"
+    answers_text:
+      - "Le modèle doit d'abord être lu depuis le disque et placé en mémoire. Les appels suivants le trouvent déjà prêt."
+      - "À peu près la taille de son fichier, en mémoire vive ou sur la carte graphique, plus la place du contexte. Le détail du dernier chargement est affiché ci-dessus."
+      - "Un fichier est chargé par HarnessLab lui-même, un serveur local le charge de son côté, et un modèle cloud ne se charge pas ici : il tourne chez son fournisseur."
   reading:
     title_text: "Lecture du prompt"
     intro_text: >-
@@ -62,6 +76,10 @@ sections:
       - "Qu'envoie-t-on vraiment au modèle ?"
       - "Pourquoi attendre avant le premier token ?"
       - "Pourquoi le prompt et la réponse doivent-ils tenir ensemble dans la fenêtre ?"
+    answers_text:
+      - "Votre prompt rendu avec le gabarit du modèle : vos messages entourés des marqueurs que ce modèle attend."
+      - "Le modèle lit d'abord tout le prompt d'un bloc. Plus il est long, plus cette lecture dure : c'est le temps d'attente avant le premier token."
+      - "La fenêtre est la mémoire de travail du modèle : ce qu'il lit et ce qu'il écrit y occupent la même place. Si le prompt la remplit, il ne reste rien pour répondre."
   generation:
     title_text: "Génération"
     intro_text: >-
@@ -71,6 +89,10 @@ sections:
       - "Pourquoi la réponse arrive-t-elle token par token ?"
       - "Le modèle aurait-il pu choisir un autre token à cet endroit ?"
       - "Deux réglages différents donnent-ils deux réponses différentes ?"
+    answers_text:
+      - "Parce que chaque token dépend de ceux qui précèdent : le modèle ne peut calculer le suivant qu'une fois le précédent tiré."
+      - "Oui, le tirage est au hasard parmi les candidats. Cliquez sur une puce pour voir les autres candidats et leur probabilité."
+      - "Souvent oui : les réglages changent les candidats gardés et leur chance d'être tirés. À température 0, la réponse ne change pas."
   reasoning:
     title_text: "Raisonnement"
     intro_text: >-
@@ -80,6 +102,10 @@ sections:
       - "Où le modèle « réfléchit »-il ?"
       - "La réflexion coûte-t-elle des tokens, comme la réponse ?"
       - "Pourquoi le harnais peut-il couper la réflexion ?"
+    answers_text:
+      - "Dans ses propres tokens : il écrit d'abord une réflexion, puis la réponse. La réflexion est du texte produit comme le reste."
+      - "Oui : un token de réflexion est produit comme un token de réponse, avec le même temps de calcul, et il occupe la fenêtre."
+      - "Pour limiter le temps et les tokens : une réflexion très longue retarde la réponse et peut remplir la fenêtre."
 
 # Lot 6 du 2026-10-04 : la boucle du modèle en trois étapes empilées, à la place des sections
 # 1 et 2 (EXPERIENCE.md du lot 6, tableau Voice and Tone). INPUT et OUTPUT sont réels (lus
@@ -87,7 +113,7 @@ sections:
 stages:
   show_all_text: "Tout montrer"
   input:
-    title_text: "INPUT"
+    title_text: "Entrée"
     subtitle_text: "le texte devient des nombres"
     tag_text: "Réel · tokenizer du modèle"
     link_text: "les identifiants entrent dans le modèle"
@@ -116,8 +142,8 @@ stages:
       one: "{n} nombre : son numéro dans le vocabulaire"
       other: "{n} nombres : leurs numéros dans le vocabulaire"
     added_text:
-      one: "dont {n} ajouté par l'OUTPUT"
-      other: "dont {n} ajoutés par l'OUTPUT"
+      one: "dont {n} ajouté par la Sortie"
+      other: "dont {n} ajoutés par la Sortie"
     column_label_text: "{texte} → token {token} → identifiant {id}"
     produced_label_text: "{texte} → token {token} → identifiant {id}, tiré par le moteur et ajouté à la suite"
     bos_text: "Avant ces tokens, le moteur lit aussi {bos} : le token de début de texte que ce modèle demande."
@@ -131,7 +157,7 @@ stages:
       Exemple de découpage, pas celui de ce modèle : son tokenizer est chez son fournisseur.
       Pour votre texte, HarnessLab donne seulement l'estimation ci-contre.
   transfo:
-    title_text: "TRANSFORMATION"
+    title_text: "Transformation"
     subtitle_text: "les nombres traversent les couches (les étages de calcul) du modèle"
     tag_text: "Illustratif · vraies dimensions"
     link_text: "le vecteur du dernier token est comparé à tout le vocabulaire"
@@ -171,7 +197,7 @@ stages:
           Les vecteurs traversent les {couches} couches du modèle, chacune faisant attention
           puis MLP. Chaque couche ajoute un peu au vecteur sans effacer ce qu'il portait.
       final:
-        title_text: "Le vecteur du dernier token part vers l'OUTPUT"
+        title_text: "Le vecteur du dernier token part vers la Sortie"
         text_text: >-
           Seul le vecteur du dernier token sert à prédire la suite : il résume tout ce qui
           précède. Il est comparé à chaque token du vocabulaire (étape 3).
@@ -215,7 +241,7 @@ stages:
         experts.
       layers_text: "couche 3 … couche {couches} : attention puis MLP, chaque fois"
       layers_unknown_text: "couche 3 … dernière couche : attention puis MLP, chaque fois"
-      final_text: "vers l'OUTPUT : comparé aux {vocabulaire} tokens du vocabulaire"
+      final_text: "vers la Sortie : comparé aux {vocabulaire} tokens du vocabulaire"
     panel:
       facts_title_text: "En vrai, pour {modele}"
       width_text: "vecteurs de {dimension} nombres"
@@ -262,7 +288,7 @@ stages:
       Architecture non lue pour ce modèle : schéma par défaut du transformeur décodeur dense
       (l'architecture la plus courante des LLM).
   output:
-    title_text: "OUTPUT"
+    title_text: "Sortie"
     subtitle_text: "du vecteur au token suivant"
     tag_text: "Réel · probabilités et tirage"
     steps:
@@ -382,6 +408,12 @@ vectorization:
 
 sampling:
   reset_text: "Revenir aux valeurs du harnais"
+  view_label_text: "Affichage des réglages"
+  view_essential_text: "Essentiel"
+  view_full_text: "Complet"
+  view_essential_note_text: >-
+    Mode essentiel : seule la température est montrée. Les autres réglages gardent leur
+    valeur ; « Complet » les affiche.
   unsupported_text: "Non réglable"
   settings:
     temperature:
@@ -513,7 +545,9 @@ distribution:
   chance_text: "Chance d'être tiré"
   dropped_text: "écarté"
   kept_text: "{gardes} candidats gardés parmi les {lus} plus probables lus."
-  more_text: "… et {reste} autres candidats lus, plus bas, non affichés."
+  more_text:
+    one: "… et {reste} autre candidat lu, plus bas, non affiché."
+    other: "… et {reste} autres candidats lus, plus bas, non affichés."
   tail_text: "Reste du vocabulaire"
   tail_help_text: >-
     HarnessLab garde les {lus} candidats les plus probables de chaque token ; le reste du

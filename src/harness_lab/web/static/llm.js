@@ -237,8 +237,18 @@ function renderContent() {
 // (`sections.{id}.questions_text`); a section without any hides its box.
 function renderQuestions() {
   for (const list of document.querySelectorAll("[data-questions]")) {
-    const items = store.content?.sections?.[list.dataset.questions]?.questions_text || [];
-    list.replaceChildren(...items.map((question) => el("li", "", question)));
+    const section = store.content?.sections?.[list.dataset.questions];
+    const items = section?.questions_text || [];
+    // F4 (L-01): each question opens on its short answer (`answers_text`, same order).
+    list.replaceChildren(
+      ...items.map((question, index) => {
+        const item = el("li");
+        const details = el("details", "llm-question");
+        details.append(el("summary", "", question), el("p", "llm-answer", section.answers_text?.[index] || ""));
+        item.append(details);
+        return item;
+      })
+    );
     const box = list.closest(".llm-questions");
     if (box) box.hidden = !items.length;
   }
@@ -1008,6 +1018,43 @@ const SAMPLING_STEP = { temperature: 0.05, top_k: 1, top_p: 0.05, min_p: 0.01 };
 // Read at each use: the language is known once `textsReady` resolved.
 const decimals = () => numberFormat({ maximumFractionDigits: 2 });
 
+// The settings' display, remembered like the other choices of the screen: « essential » (the
+// temperature alone, default) or « full » (the four settings).
+const VIEW_KEY = "harness_lab.llm.view";
+
+function loadView() {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "full" ? "full" : "essential";
+  } catch {
+    return "essential";
+  }
+}
+
+function setView(view) {
+  store.view = view;
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // no storage: the choice lives with the page
+  }
+  renderView();
+}
+
+// The tabs and the rows they show: in essential mode the other settings are hidden, not reset.
+function renderView() {
+  const view = store.view || loadView();
+  for (const id of ["essential", "full"]) {
+    const tab = $(`sampling-view-${id}`);
+    tab.setAttribute("aria-selected", String(id === view));
+    tab.tabIndex = id === view ? 0 : -1;
+  }
+  $("sampling-view").setAttribute("aria-label", text("sampling.view_label_text"));
+  $("sampling-view-note").textContent = view === "essential" ? text("sampling.view_essential_note_text") : "";
+  for (const row of $("sampling-controls").querySelectorAll(".sampling-row")) {
+    row.hidden = view === "essential" && row.dataset.setting !== "temperature";
+  }
+}
+
 function loadSampling() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAMPLING_KEY) || "null");
@@ -1135,6 +1182,7 @@ function renderSampling() {
     };
     box.append(samplingRow(name, store.values, "sampling", changed, true));
   }
+  renderView();
   $("sampling-source").textContent = sampling.source_text || "";
   $("sampling-defaults").textContent = sampling.defaults_text || "";
   renderCompareSettings();
@@ -1399,7 +1447,7 @@ function renderDistribution(body) {
   tail.append(distributionBar("is-model", body.tail, percent().format(body.tail), probability));
   tail.append(el("span", "dist-cell is-chance"));
   list.append(tail);
-  const more = rows.length > DIST_ROWS ? text("distribution.more_text", { reste: decimals().format(rows.length - DIST_ROWS) }) : "";
+  const more = rows.length > DIST_ROWS ? text("distribution.more_text", { reste: decimals().format(rows.length - DIST_ROWS), count: rows.length - DIST_ROWS }) : "";
   $("distribution-kept").textContent = [
     text("stages.output.kept_text", {
       gardes: decimals().format(body.kept_count),
@@ -2565,6 +2613,7 @@ async function main() {
   $("generate-button").addEventListener("click", generate);
   $("stop-button").addEventListener("click", stopGeneration);
   $("sampling-reset").addEventListener("click", resetSampling);
+  for (const id of ["essential", "full"]) $(`sampling-view-${id}`).addEventListener("click", () => setView(id));
   $("compare-button").addEventListener("click", compareRun);
   document.addEventListener("keydown", (event) => {
     // Story 2 (2026-09-30): an Escape that closed « Affichage ▾ » (site-nav.js) stops there.
