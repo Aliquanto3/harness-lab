@@ -14,6 +14,7 @@ from dataclasses import replace
 
 import httpx
 import pytest
+import yaml
 from fake_engine import FakeEngine, booted_session
 from gguf_writer import write_gguf
 from starlette.testclient import TestClient
@@ -2132,18 +2133,44 @@ def test_primer_is_five_steps_of_thirty_minutes_in_three_blocks(lang):
         assert step.title_text and step.see_text and step.do_text and step.remember_text
 
 
-def test_primer_names_the_interface_labels_exactly():
-    content = llm_lab.load_lab_content("fr")
-    do = " ".join(step.do_text for step in content.primer.steps)
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_primer_steps_are_short_in_every_language(lang):
+    # Decision of the F7 review: the primer is assumed shorter than the E3 briefs (60-120 words):
+    # 30 to 80 words per step, its three blocks together.
+    for step in llm_lab.load_lab_content(lang).primer.steps:
+        words = len(f"{step.see_text} {step.do_text} {step.remember_text}".split())
+        assert 30 <= words <= 80, (lang, step.title_text, words)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_primer_names_the_interface_labels_exactly(lang):
+    content = llm_lab.load_lab_content(lang)
+    ui = yaml.safe_load(config.content_file("ui.yaml", lang).read_text(encoding="utf-8"))
+    do = " ".join(" ".join(step.do_text.split()) for step in content.primer.steps)
+    essential = " ".join(content.primer.essential_text.split())
     # Each quoted gesture is a label the screen really shows.
-    assert f"« {content.tokenization.button_text} »" in do
-    assert f"« {content.tokenization.prompt_label_text} »" in do
-    assert f"« {content.generation.button_text} »" in do
-    assert f"« {content.stages.show_all_text} »" in do
-    assert "« Étape suivante »" in do
-    assert f"« {content.sampling.settings.temperature.label_text} »" in do
-    assert f"« {content.sampling.view_essential_text} »" in content.primer.essential_text
-    assert f"« {content.sampling.view_full_text} »" in content.primer.essential_text
-    assert content.primer.see_label_text == "Ce que vous allez voir"
-    assert content.primer.do_label_text == "À faire"
-    assert content.primer.remember_label_text == "À retenir"
+    for label in (
+        content.tokenization.button_text,
+        content.tokenization.prompt_label_text,
+        content.generation.button_text,
+        content.stages.show_all_text,
+        ui["common"]["diagram"]["next"],
+        content.sampling.settings.temperature.label_text,
+        content.stages.input.title_text,
+        content.stages.transfo.title_text,
+        content.stages.output.title_text,
+        content.stages.output.draw_title_text,
+    ):
+        assert f"« {label} »" in do, (lang, label)
+    assert f"« {content.sampling.view_essential_text} »" in essential
+    assert f"« {content.sampling.view_full_text} »" in essential
+    assert f"« {content.stages.output.draw_title_text} »" in essential
+    assert content.primer.see_label_text and content.primer.do_label_text
+    assert content.primer.remember_label_text
+
+
+def test_primer_block_labels_in_french():
+    primer = llm_lab.load_lab_content("fr").primer
+    assert primer.see_label_text == "Ce que vous allez voir"
+    assert primer.do_label_text == "À faire"
+    assert primer.remember_label_text == "À retenir"

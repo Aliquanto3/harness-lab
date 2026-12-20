@@ -641,7 +641,7 @@ primer:
       do_text: >-
         Schieben Sie unter « Ziehung » den Regler « Temperatur » auf 0 und dann nach oben.
         Ziehen Sie jedes Mal ein Token.
-      remember_text: "Bei 0 nimmt das Modell fast immer dasselbe Wort. Höher variiert es."
+      remember_text: "Bei 0 nimmt ein lokales Modell immer das wahrscheinlichste Wort (ein Cloud-Anbieter garantiert das nicht). Höher variiert es."
     - title_text: "Das Modell schreibt Wort für Wort"
       minutes: 5
       see_text: "Eine Antwort, die Token für Token entsteht."

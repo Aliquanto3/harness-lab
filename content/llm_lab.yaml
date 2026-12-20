@@ -659,7 +659,7 @@ primer:
       do_text: >-
         Dans « Tirage », déplacez le curseur « Température » vers 0, puis vers le haut. Tirez
         un token à chaque fois.
-      remember_text: "À 0, le modèle prend presque toujours le même mot. Plus haut, il varie."
+      remember_text: "À 0, un modèle local prend toujours le mot le plus probable (rien ne le garantit chez un fournisseur cloud). Plus haut, il varie."
     - title_text: "Le modèle écrit mot après mot"
       minutes: 5
       see_text: "Une réponse qui se construit token par token."

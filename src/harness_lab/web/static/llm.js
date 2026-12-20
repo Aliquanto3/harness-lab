@@ -238,7 +238,7 @@ function renderPrimer() {
 function openPrimerFromHash() {
   if (location.hash !== "#parcours") return;
   $("parcours").open = true;
-  setView("essential");
+  setView("essential", { persist: false });
   $("parcours").scrollIntoView();
 }
 
@@ -1063,14 +1063,19 @@ function loadView() {
   }
 }
 
-function setView(view) {
-  if ((store.view || loadView()) === view) return;
-  store.view = view;
-  try {
-    localStorage.setItem(VIEW_KEY, view);
-  } catch {
-    // no storage: the choice lives with the page
+// `persist: false` (the primer's forced « Essentiel ») keeps the view in memory only: the
+// stored choice of the user is not overwritten. A click on the buttons always persists.
+function setView(view, { persist = true } = {}) {
+  const same = (store.view || loadView()) === view;
+  if (persist) {
+    try {
+      if (localStorage.getItem(VIEW_KEY) !== view) localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // no storage: the choice lives with the page
+    }
   }
+  if (same) return;
+  store.view = view;
   renderView();
   // The settings in effect change (the hidden ones fall back to their default, or come back):
   // the token drawn goes and the bars are asked again, as after a slider's move.

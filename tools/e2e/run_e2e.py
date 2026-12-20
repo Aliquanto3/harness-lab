@@ -21838,6 +21838,17 @@ def s_accueil_harnais(r: Run) -> None:
         "titre du préliminaire, facultatif",
         page.locator("#llm-primer-summary").inner_text(),
     )
+    # The forced « Essentiel » is not persisted: the stored « Complet » is still there afterwards.
+    r.check(
+        page.evaluate("localStorage.getItem('harness_lab.llm.view')") == "full",
+        "le passage forcé en « Essentiel » n'écrase pas le « Complet » enregistré",
+    )
+    page.goto(f"{r.stack.app_url}/llm")
+    page.wait_for_selector("body[data-lab-ready='true']", timeout=20_000)
+    r.check(
+        page.locator("#sampling-view-full").get_attribute("aria-pressed") == "true",
+        "sans ancre, l'atelier revient en « Complet »",
+    )
     page.evaluate("localStorage.removeItem('harness_lab.llm.view')")
     r.goto_app()
     r.wait_idle()

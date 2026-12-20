@@ -630,7 +630,7 @@ primer:
       do_text: >-
         In « Draw », move the « Temperature » slider to 0, then upwards. Draw a token each
         time.
-      remember_text: "At 0, the model almost always takes the same word. Higher, it varies."
+      remember_text: "At 0, a local model always takes the most likely word (a cloud provider does not guarantee it). Higher, it varies."
     - title_text: "The model writes word after word"
       minutes: 5
       see_text: "An answer being built token by token."
