@@ -232,6 +232,12 @@ class GuideEnabledIntention(BaseModel):
     enabled: bool
 
 
+class TrainerModeIntention(BaseModel):
+    """Lot H (H4): « Mode formateur » in « ⋯ »."""
+
+    enabled: bool
+
+
 class GuideMarkIntention(BaseModel):
     """Lot H (H1): a step ticked by hand (`step`, `done`), or a condition only the page sees
     (`signal`: `prompt_filled:i`, `compare_opened`); one of the two."""
@@ -1248,6 +1254,7 @@ def create_app(
                 "pending_approval": pending,
                 "scenario_changed": scenario.payload if scenario else None,
                 "guide_changed": app_session.guide_payload(),  # H1: the guided tour
+                "trainer_mode": app_session.trainer_mode(),  # H4: the trainer mode
                 "memory_changed": memory.payload if memory else None,
                 "context_window_state": window.payload if window else None,
                 # FinOps: the session's API spend, from the session (never reset by a reset).
@@ -1930,6 +1937,12 @@ def create_app(
     def guide_enabled(intention: GuideEnabledIntention) -> dict[str, bool]:
         """Class (a), H1: shows or hides the guided tour; a reset keeps the setting."""
         app_session.set_guide_enabled(intention.enabled)
+        return {"accepted": True}
+
+    @app.post("/api/intentions/trainer_mode")
+    def trainer_mode(intention: TrainerModeIntention) -> dict[str, bool]:
+        """Class (a), H4: the trainer mode, the session's own; a reset keeps it."""
+        app_session.set_trainer_mode(intention.enabled)
         return {"accepted": True}
 
     @app.post("/api/intentions/guide_mark")
