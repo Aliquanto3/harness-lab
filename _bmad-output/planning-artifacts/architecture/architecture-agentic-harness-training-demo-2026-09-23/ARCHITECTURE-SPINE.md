@@ -494,6 +494,7 @@ Règles de dépendance ajoutées :
   - **Hugging Face.** `huggingface_hub` n’est importé que dans `models/download.py`, qui télécharge dans le dossier `models/` d’AD-20 (`local_dir`). Les modèles se chargent toujours par leur chemin, jamais par `from_pretrained`.
   - **Boucle locale.** Elle est réservée aux adaptateurs de modèle et à la découverte ; un outil ne vise jamais la boucle locale.
   - **Liste d’adresses autorisées.** Elle vient de `harness-lab.toml` ou de `settings.json` édité à la main, jamais d’une intention. La garde et `net` lisent la même liste. Par défaut, elle contient : l’adresse de la sonde, `huggingface.co` et `*.hf.co` (les téléchargements y sont redirigés), les serveurs MCP publics et les API des outils natifs. S’y ajoute l’hôte de chaque entrée `[[cloud.models]]` à `enabled = true`, lu dans la même configuration (jamais d’une intention).
+  - **Embedding et reranking cloud (lot J, proposé : `ARCHITECTURE-AMENDMENT-embedding-cloud.md`).** Une entrée `[[cloud.embeddings]]` ou `[[cloud.rerankers]]` n'a pas d'hôte propre : elle hérite de celui de son `[[cloud.providers]]`, déjà autorisé. Aucun hôte nouveau n'entre dans la liste pour elle. Ses lots passent par la fabrique, `origin = model`, avec `outbound_request` (corps exact) avant l'envoi.
   - **Sorties hors brique.** Elles forment une liste fermée :
     - la sonde de connectivité du diagnostic, vers une adresse fixe, avec `origin = diagnostic` ;
     - le téléchargement d’un modèle (LLM, embedding ou reranker), seulement sur l’intention explicite `download_model`, avec `origin = download` ;
@@ -637,6 +638,10 @@ Règles de dépendance ajoutées :
     - **Fusion.** Les entrées de `harness-lab.toml` et de `settings.json` fusionnent par `id`, champ par champ, sur les dictionnaires bruts ; `CloudModel` valide le résultat. Une entrée de `settings.json` sans équivalent doit être complète, et `enabled = false` masque un préréglage. Une entrée fusionnée invalide est écartée avec un `diagnostic_check` d’avertissement, sans bloquer le lancement.
     - `active_model.disclosure` (AD-12) vaut `{hosting_text, training, trial, notes_text}` pour un modèle cloud, `null` sinon.
   - **Mode serveur (lot I).** `data_dir()` reste la racine du mode local. En mode serveur, les écritures passent par `Store` et `BlobStore` (AD-34), seul `config` résout l’un ou l’autre, et les clés ne viennent que de l’environnement (AD-33) : `api_keys.json`, `hf_token.json` et `github_token.json` ne sont ni lus ni écrits.
+  - **Embedding et reranking cloud (lot J, proposé : `ARCHITECTURE-AMENDMENT-embedding-cloud.md`, AD-40).** Trois règles, valables pour `[[cloud.embeddings]]` et `[[cloud.rerankers]]`, qui héritent d'un `provider_id` comme `[[cloud.models]]` et déclarent `model`, `dims`, `max_tokens`, `pricing` (obligatoire, avec `checked`) :
+    - **Repli.** L'index garde l'`id` du modèle cloud. Sans clé valide (absente, refusée, fournisseur fermé, réseau refusé, plafond atteint), la recherche de la brique est indisponible, avec la raison ; elle ne repasse **jamais** en silence à un embedding local, et aucun chemin de code ne le fait.
+    - **Audience.** Seul un document d'audience exactement `all` part vers un embedding ou un reranking cloud ; toute autre valeur est restreinte et ne part pas (liste blanche). La question part toujours, et l'avertissement le dit.
+    - **Dépense.** Le coût (tokens × `pricing`) passe par le compteur FinOps unique de la séance (`record_spend`, `session_cap_error` avant chaque envoi, `SpendLedger` en serveur), jamais par un compteur propre.
 
 ### AD-21 — Installation, mise à jour, lancement et diagnostic
 
@@ -1008,7 +1013,7 @@ Règles de dépendance ajoutées :
     - `PostgresLedger` en serveur.
 
     Les variables de module `_spend` et `_spend_conv` (`cloud_base.py:555`, `:558`) deviennent l'état du `MemoryLedger` du périmètre.
-  - **Une ligne par appel tarifé.** `{owner_id, call_id, at, provider, model, tokens_in, tokens_out, usd, eur, source}`, où `source` vaut `turn`, `subagent`, `test`, `llm_lab`, `rag_lab` ou `decision`.
+  - **Une ligne par appel tarifé.** `{owner_id, call_id, at, provider, model, tokens_in, tokens_out, usd, eur, source}`, où `source` vaut `turn`, `subagent`, `test`, `llm_lab`, `rag_lab` ou `decision` ; le lot J (proposé, AD-40) y ajoute `embedding` (indexation et question) et `rerank`.
   - **Quatre plafonds.** `run_call` contrôle avant l'envoi : apprenant par jour, apprenant par séance, application par jour, application par mois. Défauts en serveur : 1 €, 1 €, 30 € et 150 €. Jour et mois en heure de Paris. En local, seul `max_session_usd` s'applique, comme aujourd'hui.
   - **Au plafond.** Refus avec une raison qui nomme le plafond atteint, plus la proposition d'un modèle moins cher du catalogue s'il en existe un sous le plafond restant. **Jamais** de bascule automatique.
   - **Appels en cours.** Ils ne sont pas interrompus, comme aujourd'hui. Le dépassement possible est borné par le coût d'un appel.
