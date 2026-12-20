@@ -691,3 +691,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:25 · F3 · review · passe 1 : 3 medium corrigés (focus conservé, boutons-bascule aria-pressed, ligne d'origine visible sous chaque badge), 4 low corrigés, 1 reporté ; E2E 228/228 ; PR #246 · 3eaa7dd7
 - 2026-12-20 12:25 · F3 · review · passe 2 lancée (Sonnet) · 3eaa7dd7
 - 2026-12-20 12:26 · R3 · dev · fini : trois attentes E2E périmées réalignées (légende cédée par C2 de 1280 à 1440 px ; bouton Fermer en --color-button depuis la charte 2.1 ; 9 flux avec Scaleway) ; E2E 213/213 ; second avis lancé (Haiku) · 6f77bbb7
+- 2026-12-20 12:29 · R3 · second-avis · 1 medium : légende de jauge masquée par C2 de 1280 à 1440 px contre EXPERIENCE.md:129 (entière de 1280 à 1600 px) ; disciplines remis à l'attente d'origine, décision demandée à Anaël · d30813ab
+- 2026-12-20 12:29 · R3 · attente humaine · légende de la jauge : garder C2 et amender l'UX, ou rétablir la légende ; PR #248 sans ce point · -
