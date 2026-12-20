@@ -735,3 +735,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:18 · E2 · review · passe 2 : aucun constat Important (1 nit reporté) · 04231421
 - 2026-12-20 13:22 · E6 · dev · fini (vue « Lecture simple » par défaut au module 1 sans élément ajouté, texte exact à un clic, « Hors brique » écrit sous le total ; projection non vérifiée) · b871297c
 - 2026-12-20 13:22 · E6 · second-avis · lancé (Haiku) · b871297c
+- 2026-12-20 13:26 · E6 · second-avis · 1 medium (sortie du modèle dans le tour gardée en vue simple, raisonnement masqué), 5 low · b871297c
+- 2026-12-20 13:26 · E6 · review · lancé (Opus) · b871297c
