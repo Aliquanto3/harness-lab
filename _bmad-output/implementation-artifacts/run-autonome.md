@@ -584,3 +584,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:48 · C2 · review · passe 1 : 2 Important corrigés (captures retirées ; raison de ‹ qui masquait « Carte du harnais »), texte 13 px en projection reporté à C3 ; PR ouverte ; passe 2 lancée · 076e7cb0
 - 2026-12-20 08:49 · G4 · dev · fini : 7 fiches (27 faits sourcés), groupe « État de l'art » de l'onglet Fiches, faits à confirmer écartés ; E2E 97/97 · 9dd91f25
 - 2026-12-20 08:49 · G4 · second-avis · lancé · 9dd91f25
+- 2026-12-20 08:50 · F1 · review · passe 2 : 0 constat · 644f9f3e
