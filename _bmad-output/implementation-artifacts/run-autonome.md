@@ -855,3 +855,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 20:02 · R6 · review · passe 1 : medium marge corrigé (140,59 px en fr et de à 1280×720), 5 low corrigés, « Une question ? » en loupe ; rebasée sur H7 ; E2E 168/168 ; PR #263 · ef7ef16a
 - 2026-12-20 20:02 · R6 · décision · orchestrateur : pas de passe 2 (correctifs mesurés en E2E) · -
 - 2026-12-20 20:05 · E5 · CI · rouge : le banc v2s6 reprenait l'ancien prompt de global_memory ; réaligné par l'orchestrateur · 8069bb71
+- 2026-12-20 20:08 · G2 · review · passe 1 (Opus) : 3 medium corrigés (tests de garde, correspondances OWASP, frise sourcée EUR-Lex), liens ELI dans les fiches RAG, 3 nits ; CI verte ; PR #261 · 3857e71c
+- 2026-12-20 20:08 · G2 · review · passe 2 lancée (Sonnet, ciblée), rebase sur H7 et diagnostic de l'E2E rag_lab (embed_passages en erreur) · 3857e71c
