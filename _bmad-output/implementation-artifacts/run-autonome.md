@@ -234,3 +234,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:18 · L1 · fusion · PR #284 MERGED 26cc6897 · 26cc6897
 - 2026-12-21 00:18 · J13 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #286) · cfd79aab
 - 2026-12-21 00:19 · J2 · dev · lancé (Sonnet), fiche courte d'abord (story à risque : jeton, licence Meta), RAM libre 5,0 Go · 26cc6897
+- 2026-12-21 00:20 · J2 · dev · fiche courte et REVIEW.md écrites, arrêt avant le code · b8a7bb82
+- 2026-12-21 00:20 · J2 · second-avis · relecture de la fiche lancée (Haiku) · b8a7bb82
