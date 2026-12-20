@@ -850,3 +850,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:42 · E5 · review · lancé (Sonnet) · fd047cd8
 - 2026-12-20 19:50 · H7 · fusion · PR #260 MERGED d3c5b260
 - 2026-12-20 19:51 · R6 · review · lancé (Sonnet), rebase sur H7 et bouton « Une question ? » compacté · 2f297c91
+- 2026-12-20 19:54 · E5 · review · passe 1 : medium (test et annonce) et un Important propre (restore_memory en trop dans la version allemande) corrigés, 2 low corrigés ; E2E 113/113 ; PR #262 · 0a16da11
+- 2026-12-20 19:54 · E5 · décision · orchestrateur : pas de passe 2 (correctifs de contenu et de test, couverts par la CI) · -
