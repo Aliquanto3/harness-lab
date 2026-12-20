@@ -245,6 +245,7 @@ class StructuredText(_Strict):
     g5_invalid_text: str  # JSON, but fields absent or of another type: {details}
     g5_missing_text: str  # {fields}
     g5_wrong_type_text: str  # {fields}
+    g5_extra_text: str  # {fields}, the fields the schema does not list
     g5_empty_text: str
     g5_error_text: str
     g5_stopped_text: str

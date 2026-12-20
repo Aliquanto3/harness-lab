@@ -10504,20 +10504,25 @@ class AppSession:
         the active engine can bind its answer to the grammar, with why not (a cloud model
         receives no imposed format from HarnessLab; an engine without `grammar` cannot)."""
         with self._lock:
-            active, cloud, engine = self._active, self._cloud, self._engine
-        reason: str | None = None
-        if engine is None or active is None:
-            reason = Message("session.llm_lab.structured.no_model")
-        elif cloud is not None:
-            reason = Message("session.llm_lab.structured.cloud", provider=cloud.provider)
-        elif "grammar" not in inspect.signature(engine.complete).parameters:
-            reason = Message("session.llm_lab.structured.no_grammar")
+            reason = self._structured_reason()
         return {
             "available": reason is None,
             "reason_text": reason,
             "schema": llm_structured.SCHEMA,
             "grammar": llm_structured.GRAMMAR,
         }
+
+    def _structured_reason(self) -> Message | None:
+        """Under `_lock`: why the active engine cannot bind its answer to the grammar, or
+        `None` when it can (G5)."""
+        engine = self._engine
+        if engine is None or self._active is None:
+            return Message("session.llm_lab.structured.no_model")
+        if self._cloud is not None:
+            return Message("session.llm_lab.structured.cloud", provider=self._cloud.provider)
+        if "grammar" not in inspect.signature(engine.complete).parameters:
+            return Message("session.llm_lab.structured.no_grammar")
+        return None
 
     def llm_structured(self) -> dict[str, Any]:
         """`POST /api/llm_lab/structured` (G5): the demonstration's request answered by the
@@ -10529,11 +10534,12 @@ class AppSession:
         content, error_text = self._lab_content()
         if content is None:
             raise SendRefused(error_text or Message("session.llm_lab.content_invalid"))
-        info = self._structured_info()
-        if not info["available"]:
-            raise SendRefused(info["reason_text"])
         prompt = content.structured.g5_prompt_text
         with self._memory_lock, self._lock:
+            # Checked under the lock, as `_lab_begin`'s: no switch to a cloud model in between.
+            reason = self._structured_reason()
+            if reason is not None:
+                raise SendRefused(reason)
             request_id, cancel, _ = self._lab_begin(False, False)
         self._emit_state()
         saved, touched = None, False

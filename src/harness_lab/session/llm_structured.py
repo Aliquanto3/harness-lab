@@ -23,9 +23,11 @@ SCHEMA: dict[str, Any] = {
 # Output tokens asked of each of the two calls.
 MAX_TOKENS = 160
 
+# Only JSON comes out of the grammar: no control character inside a string (`json.loads`
+# refuses a raw tab or newline there), no leading zero in an integer (`04` is not JSON).
 _RULES = {
-    "string": '"\\"" [^"\\\\\\n]{1,30} "\\""',
-    "integer": "[0-9]{1,3}",
+    "string": '"\\"" [^"\\\\\\x00-\\x1f]{1,30} "\\""',
+    "integer": '"0" | [1-9] [0-9]{0,2}',
 }
 
 
@@ -55,14 +57,15 @@ GRAMMAR = grammar_for()
 
 def validate(answer: str, schema: dict[str, Any] = SCHEMA) -> dict[str, Any]:
     """Reads `answer` against the schema: `parsed` (the text is one JSON object), `missing`
-    (required fields absent), `wrong_type` (fields of another type), `valid` (all of it)."""
+    (required fields absent), `wrong_type` (fields of another type), `extra` (fields the
+    schema does not list, which the grammar forbids), `valid` (all of it)."""
     python_types = {"string": str, "integer": int}
     try:
         value = json.loads(answer)
     except ValueError:
-        return {"parsed": False, "missing": [], "wrong_type": [], "valid": False}
+        return {"parsed": False, "missing": [], "wrong_type": [], "extra": [], "valid": False}
     if not isinstance(value, dict):
-        return {"parsed": False, "missing": [], "wrong_type": [], "valid": False}
+        return {"parsed": False, "missing": [], "wrong_type": [], "extra": [], "valid": False}
     missing = [name for name in schema["required"] if name not in value]
     wrong = [
         name
@@ -72,9 +75,11 @@ def validate(answer: str, schema: dict[str, Any] = SCHEMA) -> dict[str, Any]:
             not isinstance(value[name], python_types[spec["type"]]) or isinstance(value[name], bool)
         )
     ]
+    extra = [name for name in value if name not in schema["properties"]]
     return {
         "parsed": True,
         "missing": missing,
         "wrong_type": wrong,
-        "valid": not (missing or wrong),
+        "extra": extra,
+        "valid": not (missing or wrong or extra),
     }

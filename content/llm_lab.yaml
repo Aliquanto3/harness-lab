@@ -573,6 +573,7 @@ structured:
   g5_invalid_text: "JSON lu, mais {details}."
   g5_missing_text: "champs absents : {fields}"
   g5_wrong_type_text: "champs d'un autre type : {fields}"
+  g5_extra_text: "champs hors schéma : {fields}"
   g5_empty_text: "Aucune réponse."
   g5_error_text: "La démonstration n'a pas pu aller au bout : {reason}"
   g5_stopped_text: "Arrêtée."

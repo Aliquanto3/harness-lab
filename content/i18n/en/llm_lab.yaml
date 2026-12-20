@@ -549,6 +549,7 @@ structured:
   g5_invalid_text: "JSON read, but {details}."
   g5_missing_text: "missing fields: {fields}"
   g5_wrong_type_text: "fields of another type: {fields}"
+  g5_extra_text: "fields outside the schema: {fields}"
   g5_empty_text: "No answer."
   g5_error_text: "The demonstration could not finish: {reason}"
   g5_stopped_text: "Stopped."

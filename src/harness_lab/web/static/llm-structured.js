@@ -59,6 +59,7 @@ export function createStructured(ctx) {
     const details = [];
     if (check.missing.length) details.push(tx("g5_missing_text", { fields: check.missing.join(", ") }));
     if (check.wrong_type.length) details.push(tx("g5_wrong_type_text", { fields: check.wrong_type.join(", ") }));
+    if (check.extra.length) details.push(tx("g5_extra_text", { fields: check.extra.join(", ") }));
     return tx("g5_invalid_text", { details: details.join("; ") });
   };
 
