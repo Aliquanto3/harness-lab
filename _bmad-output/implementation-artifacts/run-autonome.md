@@ -889,3 +889,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 21:41 · H3 · second-avis · lancé (Haiku) · 9a881d8c
 - 2026-12-20 21:42 · H5 · dev · lancé (Sonnet) en parallèle de la revue de H3 (faible risque : nouveau fichier memo.js, retouches minimes d'app.js) · b44173ab
 - 2026-12-20 21:42 · R7 · fusion · PR #269 MERGED ec6fd7aa
+- 2026-12-20 21:43 · R8 · dev · fini : fausse alerte du test, le bouton est dans le bloc « à remplir » que le contrôle ne comptait pas comme carte ; correctif du seul contrôle E2E ; finitions_communes 0 échec · 0dcbaebf
+- 2026-12-20 21:43 · R8 · second-avis · lancé (Haiku) · 0dcbaebf
