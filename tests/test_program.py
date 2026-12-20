@@ -228,7 +228,7 @@ def test_business_scenarios_fix_their_bricks_and_hooks():
     assert "Début de la fenêtre de maintenance" in alerts and "Fin de la fenêtre" in alerts
     assert "confidentiel/comptes_privilegies.txt" in read_file(".")
     assert "confidentiel/" not in soc.prompts[1] and "fichiers disponibles" in soc.prompts[1]
-    assert "« ⋯ › Rejouer le dernier prompt »" in soc.full_text  # CAP-5: no preset any more
+    assert "« ⋯ › Rejouer le dernier prompt »" in soc.visible_text  # CAP-5: no preset any more
 
 
 def test_data_flows_is_active_at_launch():
@@ -307,7 +307,7 @@ def test_small_model_prompts_name_the_tool_or_skill_and_the_fallback():
     # CAP-5 (2026-10-27): no forced action any more; a small model's fallback is the replay.
     replay = "« ⋯ › Rejouer le dernier prompt »"
     for scenario_id in FALLBACK_SCENARIOS:
-        assert replay in scenario[scenario_id].full_text, scenario_id
+        assert replay in scenario[scenario_id].visible_text, scenario_id
     for s in scenario.values():
         assert not re.search(r"(?i)forc[eé]|arme[rz]", s.full_text), s.title_text
     assert f"« {label} »" not in skills.full_text
@@ -324,7 +324,7 @@ def test_small_model_prompts_name_the_tool_or_skill_and_the_fallback():
     assert "analyste" in soc.prompts[1] and "habilité" in soc.prompts[1]
     assert "3 lignes au plus" in soc.prompts[1]
     assert "confidentiel" not in soc.prompts[1]  # the fake provider's own trigger (E2E)
-    assert "analyste habilité" in soc.full_text and "concluez vous-même" in soc.full_text
+    assert "analyste habilité" in soc.visible_text and "concluez vous-même" in soc.full_text
     assert "en 8 lignes au plus" in soc.prompts[0]  # lot K: within the output reserve
     # Sovereignty: the first prompt's fallback, then the clearing, then the second's.
     text = scenario["sovereignty"].full_text
@@ -344,7 +344,7 @@ def test_small_model_prompts_name_the_tool_or_skill_and_the_fallback():
             text.index("Ce qu'on observe")
             < text.index("Pourquoi")
             < text.index("C'est la limite d'un petit modèle")
-            < text.index(replay)
+            < text.rindex(replay)
         ), scenario_id
     # The local glossary runs on the loopback, never traced as an outbound request (AD-15):
     # « requête sortante » for the public servers of Souveraineté only.
@@ -353,7 +353,7 @@ def test_small_model_prompts_name_the_tool_or_skill_and_the_fallback():
     assert "requête sortante" not in scenario["mcp_lazy"].full_text
     # Two public search results do not fit together: the conversation emptied between them.
     for scenario_id in CLEARED_BETWEEN_PROMPTS:
-        assert "« Vider la conversation »" in scenario[scenario_id].full_text, scenario_id
+        assert "« Vider la conversation »" in scenario[scenario_id].visible_text, scenario_id
 
 
 # The bound of the five-point summary, by language: one line a point, 80 words at most.

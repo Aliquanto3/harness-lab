@@ -25,3 +25,19 @@ Témoins validés par Anaël le 2026-12-20 (`docs/audit-externe/e3-consignes-tem
 ## Reports
 - `do_steps_text` n'est renseigné pour aucun scénario (H1 l'ajoutera) ; le mode formateur (H4) affichera `trainer_notes_text` hors de la bulle.
 - L'E2E `rag_rerank` échoue dans un worktree sans modèle d'embedding ni index (environnement, sans lien avec E3) : ses vérifications de consigne passent.
+
+## Points ouverts
+- Les notes du formateur sont rendues dans la bulle de l'apprenant, dans un détail fermé par défaut, en attendant le mode formateur (H4) : décision d'Anaël, encadré fermé par défaut.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 12268370, CI absente)
+- Important · medium · second avis · corrigé : `compression` demande désormais d'envoyer le second prompt dans `do_text`.
+- Important · medium · second avis · corrigé : `eval_case` porte le mode opératoire dans `do_text` (Symptôme, Assertion, les deux vérifications, retrait de la première pour voir « Ce cas ne peut pas échouer sur ce tour. ») ; 120 mots.
+- Important · medium · second avis · corrigé : `rag_rerank` et `rag` : « Télécharger » dans `do_text` (demi-phrase).
+- Important · medium · relecture des autres scénarios · corrigé : le secours « ⋯ › Rejouer le dernier prompt » n'était que dans les notes de `soc` et `sovereignty`, et `mcp_lazy` disait « rejouez le dernier prompt » sans le chemin ; « Vider la conversation » de `sovereignty` n'était pas nommé comme bouton. Tout est dans `do_text`, en fr, en, de.
+- Nit · low · second avis · corrigé : nouveau `Scenario.visible_text` ; les gardes de secours, de vidage et de `soc` portent dessus (`test_program`, `test_content_language`) ; nouveau test des gestes de l'apprenant. `test_scenarios.py:76-77` reste sur `full_text` : l'avertissement « environ deux minutes » est une note d'animation par conception.
+- Nit · low · second avis · corrigé : en-têtes périmés (`AD-9`, `description_text` de la surcouche de) mis à jour.
+- Nit · low · second avis · reporté : notes du formateur dans la bulle (voir Points ouverts).
+- Nit · low · second avis · conforme : « AD-9 » retiré des consignes.
+- Traductions en/de des scénarios corrigés relues : mêmes libellés d'interface, mêmes gestes, longueur 96 à 120 mots.

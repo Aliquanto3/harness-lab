@@ -545,7 +545,7 @@ def test_the_fallbacks_cite_the_labels_of_their_language(lang):
     assert "force" not in ui
     scenario = load_scenarios(_known(), lang).scenarios
     for scenario_id in FALLBACK_SCENARIOS:
-        assert _q(replay, lang) in scenario[scenario_id].full_text, scenario_id
+        assert _q(replay, lang) in scenario[scenario_id].visible_text, scenario_id
     forced = {"en": r"(?i)\bforc|\barm\b|“Arm”", "de": r"(?i)erzwing|scharf"}[lang]
     for scenario_id, s in scenario.items():
         assert not re.search(forced, s.full_text), scenario_id

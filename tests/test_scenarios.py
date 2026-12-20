@@ -446,3 +446,21 @@ def test_the_payload_carries_the_blocks_filled_and_the_notes():
     assert rerank["do_steps_text"] is None
     assert all(e["trainer_notes_text"] and "description_text" not in e for e in entries)
     session.close()
+
+
+def test_the_gestures_a_learner_needs_are_in_the_visible_blocks():
+    """E3 review: what the learner must do to succeed is in `brief.do_text`, not only in the
+    trainer's notes (the second prompt, the download click, the steps of a case)."""
+    path = config.content_file("scenarios.yaml", "fr")
+    scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
+    do = {k: " ".join(s["brief"]["do_text"].split()) for k, s in scenarios.items()}
+    assert "« Télécharger »" in do["rag"]
+    assert "« Télécharger le modèle de reranking »" in do["rag_rerank"]
+    assert "second prompt" in do["compression"]
+    for words in ("« Symptôme »", "« Assertion »", "« Argument jamais passé »", "« Outil appelé »"):
+        assert words in do["eval_case"], words
+    assert "« Ce cas ne peut pas échouer sur ce tour. »" in do["eval_case"]
+    assert (
+        "Rejouer le dernier prompt" in do["soc"]
+        and "Rejouer le dernier prompt" in do["sovereignty"]
+    )

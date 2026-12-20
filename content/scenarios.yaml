@@ -1,7 +1,7 @@
 # Programme de formation et scénarios par brique (stories 10 et 21, AD-19, FR-38, FR-40).
 # Chaque scénario déclare sa configuration complète, pas un écart au précédent :
 # lancer le premier scénario d'un module active déjà les briques des modules précédents
-# (CAP-40), avec trois exceptions (AD-9), que la consigne du premier scénario de chaque
+# (CAP-40), avec trois exceptions, que la consigne du premier scénario de chaque
 # module suivant rappelle :
 # - le raisonnement, montré au module 1, n'est reconduit dans aucun module suivant : sa
 #   réserve de sortie de 1 536 tokens ôte 1 024 tokens utiles à chaque appel et allonge
@@ -253,9 +253,9 @@ scenarios:
         brique RAG cherche des extraits de documents et les ajoute à votre message avant qu'il
         réponde.
       do_text: >-
-        Éteignez la brique RAG, envoyez le premier prompt : le modèle invente ou avoue ne pas
-        savoir. Rallumez la brique, rejouez le prompt, puis ouvrez « Comparer deux tours » pour
-        voir la différence.
+        Si la carte propose « Télécharger », cliquez d'abord. Éteignez la brique RAG, envoyez le premier
+        prompt : le modèle invente ou avoue ne pas savoir. Rallumez la brique, rejouez le prompt, puis
+        ouvrez « Comparer deux tours » pour voir la différence.
       remember_text: >-
         Avec les extraits dans le message, la réponse s'appuie sur le bon document.
     trainer_notes_text: >-
@@ -287,9 +287,9 @@ scenarios:
         RAG. Le harnais retient {candidates} candidats par embedding, un second modèle local les
         note avec la question, puis seuls les {keep} premiers entrent dans votre message.
       do_text: >-
-        Envoyez le premier prompt et dépliez l'étape « Reranking » dans Orchestration : ordre
-        avant et après, extraits gardés et écartés, deux scores. Décochez « Reranking », rejouez
-        et ouvrez « Comparer deux tours ».
+        Si la carte propose « Télécharger le modèle de reranking », cliquez d'abord. Envoyez le premier
+        prompt et dépliez l'étape « Reranking » dans Orchestration : ordre avant et après, extraits gardés
+        et écartés, deux scores. Décochez « Reranking », rejouez et ouvrez « Comparer deux tours ».
       remember_text: >-
         Le reranking change les extraits que reçoit le modèle, donc la réponse. Il ajoute un
         second modèle, donc du temps.
@@ -372,9 +372,9 @@ scenarios:
         Comparez la jauge au scénario précédent : la place gagnée pourrait accueillir le RAG,
         laissé éteint parce que ses extraits sur Exemplia n'aident pas ici.
       do_text: >-
-        Envoyez le premier prompt et suivez dans Orchestration le chargement de la documentation,
-        puis l'appel de local__define_term. Si le modèle répond de tête sans appeler l'outil,
-        rejouez le dernier prompt. Le second prompt interroge data.gouv.fr.
+        Envoyez le premier prompt et suivez dans Orchestration le chargement de la documentation, puis
+        l'appel de local__define_term. Si le modèle répond de tête sans appeler l'outil, cliquez « ⋯ ›
+        Rejouer le dernier prompt ». Le second prompt interroge data.gouv.fr.
       remember_text: >-
         Charger la documentation à la demande libère de la place, mais le modèle doit enchaîner
         deux appels. Un petit modèle y arrive mal ; un modèle plus gros (cloud), mieux.
@@ -528,9 +528,9 @@ scenarios:
         La brique Compression s'ajoute : Headroom raccourcit les gros résultats d'outils avant
         l'appel au modèle. Le journal de sauvegarde lu ici est long et plein de lignes répétées.
       do_text: >-
-        Éteignez la compression, envoyez le premier prompt, puis rallumez-la et rejouez. Ouvrez «
-        Comparer deux tours » et dépliez « Compression (Headroom) » dans Orchestration. Si le
-        modèle ne lit pas le journal, cliquez « ⋯ › Rejouer le dernier prompt ».
+        Éteignez la compression, envoyez le premier prompt, puis rallumez-la et rejouez. Ouvrez « Comparer
+        deux tours » et dépliez « Compression (Headroom) » dans Orchestration. Si le modèle ne lit pas le
+        journal, cliquez « ⋯ › Rejouer le dernier prompt ». Envoyez ensuite le second prompt.
       remember_text: >-
         La compression réduit ce qui entre, Caveman ce qui sort. Elle ne retire que la redondance,
         et ce qu'elle a coupé est perdu pour le modèle : le second prompt le montre.
@@ -807,15 +807,16 @@ scenarios:
     brief:
       see_text: >-
         Un [[g:agent_case|cas d'agent]] est une demande, une configuration et des
-        [[g:check|vérifications]] qui disent ce qu'un tour réussi doit avoir fait. Elles lisent le
-        journal d'événements, jamais la qualité de la réponse.
+        [[g:check|vérifications]] de ce qu'un tour réussi doit avoir fait, lues dans le journal, jamais
+        dans la qualité de la réponse.
       do_text: >-
-        Envoyez le prompt, ou gardez le tour raté du scénario précédent. Sous le tour fini,
-        cliquez « En faire un cas » : le tiroir est pré-rempli. Ajoutez deux vérifications, puis
-        cliquez « Enregistrer ».
+        Envoyez le prompt (ou gardez le tour raté précédent), puis cliquez « En faire un cas ». Remplissez
+        « Symptôme » et « Assertion », ajoutez deux vérifications (« Argument jamais passé » : read_file,
+        path contient « rapport_annuel » ; « Outil appelé » : read_file), puis « Enregistrer ». Retirez la
+        première : « Ce cas ne peut pas échouer sur ce tour. »
       remember_text: >-
-        Une vérification utile attrape la défaillance : le [[g:verdict|verdict]] doit dire que le
-        tour d'origine échoue bien à ce cas. Un cas qui ne peut jamais échouer est inutile.
+        Une vérification utile attrape la défaillance : le [[g:verdict|verdict]] dit que le tour d'origine
+        échoue bien. Un cas qui ne peut échouer est inutile.
     trainer_notes_text: >-
       Configuration : même configuration que le scénario précédent. Le tiroir est pré-rempli
       depuis le [[g:journal|journal]] : le prompt, la configuration, les outils appelés.
@@ -946,8 +947,9 @@ scenarios:
         alertes du compte adm.leroy.
       do_text: >-
         Envoyez le premier prompt, puis le second : le modèle cherche l'inventaire des comptes à
-        privilèges et le garde-fou bloque sa lecture. L'agent doit escalader vers un analyste
-        habilité. Cliquez enfin « Journal d'audit » dans le schéma.
+        privilèges et le garde-fou bloque sa lecture. L'agent doit escalader vers un analyste habilité. Si
+        le modèle n'appelle pas l'outil, cliquez « ⋯ › Rejouer le dernier prompt ». Cliquez enfin «
+        Journal d'audit » dans le schéma.
       remember_text: >-
         Le journal du harnais trace chaque action de l'agent, comme l'attendent NIS2 et DORA. Le
         garde-fou applique le moindre privilège, et la décision sensible reste à un humain.
@@ -1025,9 +1027,10 @@ scenarios:
         Deux serveurs MCP publics sont connectés, en lazy loading : data.gouv.fr, opéré par
         l'administration française, et Microsoft Learn, opéré par un éditeur américain.
       do_text: >-
-        Envoyez le premier prompt et ouvrez dans Orchestration les données sortantes de l'appel.
-        Videz la conversation, envoyez le second prompt et ouvrez ses données sortantes. Comparez
-        les deux opérateurs.
+        Envoyez le premier prompt et ouvrez dans Orchestration les données sortantes de l'appel. Si le
+        modèle répond de tête sans appeler l'outil, cliquez « ⋯ › Rejouer le dernier prompt ». Cliquez «
+        Vider la conversation », envoyez le second prompt et ouvrez ses données sortantes. Comparez les
+        deux opérateurs.
       remember_text: >-
         La requête révèle à elle seule le sujet de la mission, et elle part chez deux opérateurs
         soumis à deux droits différents. La souveraineté se vérifie flux par flux.

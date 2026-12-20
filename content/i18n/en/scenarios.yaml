@@ -211,9 +211,9 @@ scenarios:
         RAG brick looks for excerpts of documents and adds them to your message before the model
         answers.
       do_text: >-
-        Turn the RAG brick off and send the first prompt: the model makes things up or admits it
-        does not know. Turn the brick back on, replay the prompt, then open “Compare two turns” to
-        see the difference.
+        If the card offers “Download”, click it first. Turn the RAG brick off and send the first prompt:
+        the model makes things up or admits it does not know. Turn the brick back on, replay the prompt,
+        then open “Compare two turns” to see the difference.
       remember_text: >-
         With the excerpts in the message, the answer relies on the right document.
     trainer_notes_text: >-
@@ -244,9 +244,9 @@ scenarios:
         The harness keeps {candidates} candidates by embedding, a second local model scores them
         against the question, then only the first {keep} enter your message.
       do_text: >-
-        Send the first prompt and unfold the “Reranking” step in Orchestration: order before and
-        after, excerpts kept and dropped, two scores. Untick “Reranking”, replay and open “Compare
-        two turns”.
+        If the card offers “Download the reranking model”, click it first. Send the first prompt and
+        unfold the “Reranking” step in Orchestration: order before and after, excerpts kept and dropped,
+        two scores. Untick “Reranking”, replay and open “Compare two turns”.
       remember_text: >-
         Reranking changes the excerpts the model receives, so the answer. It adds a second model,
         so time.
@@ -328,9 +328,9 @@ scenarios:
         gauge with the previous scenario: the room saved could take the RAG, left off because its
         excerpts on Exemplia do not help here.
       do_text: >-
-        Send the first prompt and follow in Orchestration the loading of the documentation, then
-        the call of local__define_term. If the model answers from memory without calling the tool,
-        replay the last prompt. The second prompt queries data.gouv.fr.
+        Send the first prompt and follow in Orchestration the loading of the documentation, then the call
+        of local__define_term. If the model answers from memory without calling the tool, click “⋯ ›
+        Replay the last prompt”. The second prompt queries data.gouv.fr.
       remember_text: >-
         Loading the documentation on demand frees room, but the model must chain two calls. A
         small model is poor at it; a bigger (cloud) model does better.
@@ -475,9 +475,9 @@ scenarios:
         The Compression brick is added: Headroom shortens large tool results before the model
         call. The backup log read here is long and full of repeated lines.
       do_text: >-
-        Turn compression off, send the first prompt, then turn it back on and replay. Open
-        “Compare two turns” and unfold “Compression (Headroom)” in Orchestration. If the model
-        does not read the log, click “⋯ › Replay the last prompt”.
+        Turn compression off, send the first prompt, then turn it back on and replay. Open “Compare two
+        turns” and unfold “Compression (Headroom)” in Orchestration. If the model does not read the log,
+        click “⋯ › Replay the last prompt”. Then send the second prompt.
       remember_text: >-
         Compression reduces what goes in, Caveman what comes out. It removes only redundancy, and
         what it cut is lost to the model: the second prompt shows it.
@@ -754,8 +754,10 @@ scenarios:
         say what a successful turn must have done. They read the event log, never the quality of
         the answer.
       do_text: >-
-        Send the prompt, or keep the failed turn from the previous scenario. Under the finished
-        turn, click “Make it a case”: the drawer is pre-filled. Add two checks, then click “Save”.
+        Send the prompt (or keep the previous failed turn), then click “Make it a case” under the finished
+        turn. Fill in “Symptom” and “Assertion”, add two checks (“Argument never passed”: read_file, path
+        contains “rapport_annuel”; “Tool called”: read_file), then “Save”. Remove the first one: “This
+        case cannot fail on this turn.”
       remember_text: >-
         A useful check catches the failure: the [[g:verdict|verdict]] must say that the original
         turn does fail this case. A case that can never fail is useless.
@@ -885,9 +887,10 @@ scenarios:
         alerts of a fictitious SIEM and must link into a single incident the four alerts of the
         adm.leroy account.
       do_text: >-
-        Send the first prompt, then the second: the model looks for the inventory of privileged
-        accounts and the guard blocks its reading. The agent must escalate to an authorised
-        analyst. Finally click “Audit log” in the diagram.
+        Send the first prompt, then the second: the model looks for the inventory of privileged accounts
+        and the guard blocks its reading. The agent must escalate to an authorised analyst. If the model
+        does not call the tool, click “⋯ › Replay the last prompt”. Finally click “Audit log” in the
+        diagram.
       remember_text: >-
         The harness log traces every action of the agent, as NIS2 and DORA expect. The guard
         applies least privilege, and the sensitive decision stays with a human.
@@ -963,9 +966,9 @@ scenarios:
         Two public MCP servers are connected, with lazy loading: data.gouv.fr, run by the French
         administration, and Microsoft Learn, run by an American publisher.
       do_text: >-
-        Send the first prompt and open in Orchestration the outbound data of the call. Clear the
-        conversation, send the second prompt and open its outbound data. Compare the two
-        operators.
+        Send the first prompt and open in Orchestration the outbound data of the call. If the model
+        answers from memory without calling the tool, click “⋯ › Replay the last prompt”. Click “Clear the
+        conversation”, send the second prompt and open its outbound data. Compare the two operators.
       remember_text: >-
         The request alone reveals the subject of the mission, and it goes to two operators subject
         to two different laws. Sovereignty is checked flow by flow.

@@ -61,6 +61,12 @@ class Scenario(BaseModel):
     further_links: list[WorkshopLink] = []
 
     @property
+    def visible_text(self) -> str:
+        """The three blocks the learner reads (tests: what must be seen, not only said)."""
+        brief = self.brief
+        return " ".join([brief.see_text, brief.do_text, brief.remember_text])
+
+    @property
     def full_text(self) -> str:
         """The three blocks then the trainer's notes, as one text (tests, search)."""
         brief = self.brief

@@ -1,8 +1,8 @@
 # German translation of content/scenarios.yaml (languages 3/5, AD-19): same programme, same
 # scenario ids, same configuration fields and values, same number of prompts in the same
-# order; only `title_text`, `description_text` and `prompts` are translated. Quoted labels
-# are those of the German interface (content/i18n/de/); the demo files, tools and skills keep
-# their names.
+# order; only `title_text`, `brief`, `trainer_notes_text`, `do_steps_text` and `prompts` are
+# translated. Quoted labels are those of the German interface (content/i18n/de/); the demo
+# files, tools and skills keep their names.
 
 program:
   - title_text: Vom nackten LLM zum Harness
@@ -223,9 +223,10 @@ scenarios:
         Der Baustein RAG sucht Dokumentauszüge und fügt sie Ihrer Nachricht hinzu, bevor das
         Modell antwortet.
       do_text: >-
-        Schalten Sie den Baustein RAG aus und senden Sie den ersten Prompt: Das Modell erfindet
-        etwas oder gibt zu, es nicht zu wissen. Schalten Sie den Baustein wieder ein, wiederholen
-        Sie den Prompt und öffnen Sie „Zwei Runden vergleichen“, um den Unterschied zu sehen.
+        Bietet die Karte „Embedding-Modell herunterladen“ an, klicken Sie zuerst darauf. Schalten Sie den
+        Baustein RAG aus und senden Sie den ersten Prompt: Das Modell erfindet etwas oder gibt zu, es
+        nicht zu wissen. Schalten Sie den Baustein wieder ein, wiederholen Sie den Prompt und öffnen Sie
+        „Zwei Runden vergleichen“, um den Unterschied zu sehen.
       remember_text: >-
         Mit den Auszügen in der Nachricht stützt sich die Antwort auf das richtige Dokument.
     trainer_notes_text: >-
@@ -257,10 +258,10 @@ scenarios:
         angehakt. Der Harness behält {candidates} Kandidaten per Embedding, ein zweites lokales
         Modell bewertet sie mit der Frage, dann kommen nur die ersten {keep} in Ihre Nachricht.
       do_text: >-
-        Senden Sie den ersten Prompt und klappen Sie den Schritt „Reranking“ im Bereich
-        Orchestrierung auf: Reihenfolge vorher und nachher, behaltene und verworfene Auszüge, zwei
-        Scores. Entfernen Sie den Haken bei „Reranking“, wiederholen Sie den Prompt und öffnen Sie
-        „Zwei Runden vergleichen“.
+        Bietet die Karte „Reranking-Modell herunterladen“ an, klicken Sie zuerst darauf. Senden Sie den
+        ersten Prompt und klappen Sie den Schritt „Reranking“ im Bereich Orchestrierung auf: Reihenfolge
+        vorher und nachher, behaltene und verworfene Auszüge, zwei Scores. Entfernen Sie den Haken bei
+        „Reranking“, wiederholen Sie den Prompt und öffnen Sie „Zwei Runden vergleichen“.
       remember_text: >-
         Das Reranking ändert die Auszüge, die das Modell erhält, also die Antwort. Es fügt ein
         zweites Modell hinzu, also Zeit.
@@ -344,8 +345,8 @@ scenarios:
         aufnehmen, das ausgeschaltet bleibt, weil seine Auszüge über Exemplia hier nicht helfen.
       do_text: >-
         Senden Sie den ersten Prompt und verfolgen Sie im Bereich Orchestrierung das Laden der
-        Dokumentation, dann den Aufruf von local__define_term. Antwortet das Modell aus dem Kopf,
-        ohne das Tool aufzurufen, wiederholen Sie den letzten Prompt. Der zweite Prompt fragt
+        Dokumentation, dann den Aufruf von local__define_term. Antwortet das Modell aus dem Kopf, ohne das
+        Tool aufzurufen, klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Der zweite Prompt fragt
         data.gouv.fr ab.
       remember_text: >-
         Die Dokumentation bei Bedarf zu laden schafft Platz, aber das Modell muss zwei Aufrufe
@@ -502,10 +503,10 @@ scenarios:
         Modellaufruf. Das hier gelesene Sicherungsprotokoll ist lang und voller wiederholter
         Zeilen.
       do_text: >-
-        Schalten Sie die Kompression aus, senden Sie den ersten Prompt, schalten Sie sie dann
-        wieder ein und wiederholen Sie. Öffnen Sie „Zwei Runden vergleichen“ und klappen Sie
-        „Komprimierung des Kontexts“ im Bereich Orchestrierung auf. Liest das Modell das Protokoll
-        nicht, klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+        Schalten Sie die Kompression aus, senden Sie den ersten Prompt, schalten Sie sie dann wieder ein
+        und wiederholen Sie. Öffnen Sie „Zwei Runden vergleichen“ und klappen Sie „Komprimierung des
+        Kontexts“ im Bereich Orchestrierung auf. Liest das Modell das Protokoll nicht, klicken Sie auf „⋯
+        › Letzten Prompt wiederholen“. Senden Sie dann den zweiten Prompt.
       remember_text: >-
         Die Kompression verkleinert, was hineingeht, Caveman, was herauskommt. Sie entfernt nur
         Redundanz, und was sie abgeschnitten hat, ist für das Modell verloren: Der zweite Prompt
@@ -798,9 +799,11 @@ scenarios:
         [[g:check|Prüfungen]], die sagen, was eine erfolgreiche Runde getan haben muss. Sie lesen
         das Ereignisprotokoll, nie die Qualität der Antwort.
       do_text: >-
-        Senden Sie den Prompt oder behalten Sie die gescheiterte Runde des vorigen Szenarios.
-        Klicken Sie unter der beendeten Runde auf „Als Fall speichern“: Die Schublade ist
-        vorausgefüllt. Fügen Sie zwei Prüfungen hinzu und klicken Sie dann auf „Speichern“.
+        Senden Sie den Prompt (oder behalten Sie die vorige gescheiterte Runde) und klicken Sie unter der
+        beendeten Runde auf „Als Fall speichern“. Füllen Sie „Symptom“ und „Behauptung“ aus, fügen Sie
+        zwei Prüfungen hinzu („Argument nie übergeben“: read_file, path enthält „rapport_annuel“;
+        „Werkzeug aufgerufen“: read_file) und klicken Sie auf „Speichern“. Entfernen Sie die erste:
+        „Dieser Fall kann bei diesem Turn nicht fehlschlagen.“
       remember_text: >-
         Eine nützliche Prüfung fängt den Fehler ab: Das [[g:verdict|Urteil]] muss sagen, dass die
         ursprüngliche Runde diesen Fall tatsächlich nicht besteht. Ein Fall, der nie scheitern
@@ -943,9 +946,9 @@ scenarios:
         zu einem einzigen Vorfall verbinden.
       do_text: >-
         Senden Sie den ersten Prompt, dann den zweiten: Das Modell sucht das Verzeichnis der
-        privilegierten Konten, und der Schutz blockiert das Lesen. Der Agent muss an einen
-        berechtigten Analysten eskalieren. Klicken Sie zum Schluss im Schema auf
-        „Audit-Protokoll“.
+        privilegierten Konten, und der Schutz blockiert das Lesen. Der Agent muss an einen berechtigten
+        Analysten eskalieren. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
+        wiederholen“. Klicken Sie zum Schluss im Schema auf „Audit-Protokoll“.
       remember_text: >-
         Das Protokoll des Harness verfolgt jede Handlung des Agenten, wie NIS2 und DORA es
         erwarten. Der Schutz wendet das Prinzip der minimalen Rechte an, und die sensible
@@ -1028,9 +1031,10 @@ scenarios:
         der französischen Verwaltung, und Microsoft Learn, betrieben von einem amerikanischen
         Hersteller.
       do_text: >-
-        Senden Sie den ersten Prompt und öffnen Sie im Bereich Orchestrierung die ausgehenden
-        Daten des Aufrufs. Leeren Sie die Unterhaltung, senden Sie den zweiten Prompt und öffnen
-        Sie dessen ausgehende Daten. Vergleichen Sie die beiden Betreiber.
+        Senden Sie den ersten Prompt und öffnen Sie im Bereich Orchestrierung die ausgehenden Daten des
+        Aufrufs. Antwortet das Modell aus dem Kopf, ohne das Tool aufzurufen, klicken Sie auf „⋯ › Letzten
+        Prompt wiederholen“. Klicken Sie auf „Unterhaltung leeren“, senden Sie den zweiten Prompt und
+        öffnen Sie dessen ausgehende Daten. Vergleichen Sie die beiden Betreiber.
       remember_text: >-
         Die Suchanfrage allein verrät das Thema der Mission, und sie geht an zwei Betreiber, die
         zwei verschiedenen Rechtsordnungen unterliegen. Souveränität prüft man Fluss für Fluss.
