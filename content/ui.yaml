@@ -2433,5 +2433,6 @@ trainer:
   step: "Étape {n} sur {total} : {text}"
   notes_title: "Notes d'animation"
   no_notes: "Ce scénario n'a pas de notes d'animation."
+  notes_masked: "(notes du formateur masquées en projection)"
   next_title: "Scénario suivant"
   live: "Scénario lancé : {title}"

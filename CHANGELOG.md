@@ -15,6 +15,7 @@
 - **Programme toujours de 8 h**, en onze modules : « RAG avec reranking », « Caveman » et « Faire expirer le cache » passent en annexe.
 - **Ligne du parcours guidé sur une rangée** (R6) : « Faire cette étape », « Masquer le parcours » et « Une question ? » sont des boutons à pictogramme de 24 px au moins (nom au survol et pour le lecteur d'écran, en français, anglais et allemand) : la ligne ne passe plus sur deux rangées à 1280 x 720 et la conversation garde 138 px au moins, avant et après le premier tour.
 - **Une question ?** (H7) : en haut du panneau Glossaire de chaque page, et par un bouton sur la ligne du parcours guidé, une question trouve au plus trois extraits recopiés mot pour mot du guide d'utilisation, du glossaire et des fiches des briques, chacun avec sa source et les mots trouvés surlignés. Recherche de mots BM25, sans modèle ; rien n'est écrit au Journal ni compté (route en lecture seule `GET /api/guide/search`).
+- **Notes du formateur masquées dans le Journal en projection** (R7) : le JSON déplié d'une ligne `scenario_changed` remplace les champs `trainer_notes_text` par « (notes du formateur masquées en projection) » tant que la projection est active, y compris pour une ligne déjà dépliée ; hors projection, rien ne change.
 
 ### Limites
 

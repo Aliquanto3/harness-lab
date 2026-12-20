@@ -2406,5 +2406,6 @@ trainer:
   step: "Schritt {n} von {total}: {text}"
   notes_title: "Moderationsnotizen"
   no_notes: "Dieses Szenario hat keine Moderationsnotizen."
+  notes_masked: "(Moderationsnotizen in der Projektion ausgeblendet)"
   next_title: "Nächstes Szenario"
   live: "Szenario gestartet: {title}"

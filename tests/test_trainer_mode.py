@@ -103,6 +103,10 @@ def test_every_text_of_the_window_is_in_the_catalogue_and_the_html_keeps_its_fre
     script = (static / "trainer.js").read_text(encoding="utf-8")
     keys = set(re.findall(r'\bt\("trainer\.([a-z_]+)"', script))
     keys |= set(re.findall(r'data-i18n="trainer\.([a-z_]+)"', page))
+    # R7: the Journal (app.js) masks the notes in projection with a text of this section.
+    keys |= set(
+        re.findall(r'\bt\("trainer\.([a-z_]+)"', (static / "app.js").read_text(encoding="utf-8"))
+    )
     assert keys and keys <= set(french), sorted(keys - set(french))
     assert set(french) <= keys, sorted(set(french) - keys)  # no orphan text
     for key, text in re.findall(r'data-i18n="trainer\.([a-z_]+)"[^>]*>([^<]+)<', page):
@@ -134,3 +138,22 @@ def test_the_notes_travel_in_the_launch_payload_only():
     others = {k for k, v in state.items() if k != "scenario_changed" and notes in str(v)}
     assert others == set(), others
     session.close()
+
+
+def test_the_journal_masks_the_notes_in_projection_and_its_text_exists_in_every_language():
+    """R7: the Journal's raw JSON swaps `trainer_notes_text` for a short translated text while
+    the projection is on (the function lives in app.js, the E2E `trainer_mode` plays it)."""
+    session = booted_session(FakeEngine())
+    client = _client(session)
+    for language in ("fr", "en", "de"):
+        session.set_language(language)
+        texts = client.get("/api/ui_texts").json()["texts"]["trainer"]
+        assert texts["notes_masked"].startswith("(") and texts["notes_masked"].endswith(")"), (
+            language
+        )
+    session.close()
+    app_js = (Path(config.__file__).parent / "web" / "static" / "app.js").read_text(
+        encoding="utf-8"
+    )
+    assert 't("trainer.notes_masked")' in app_js
+    assert "masked ? maskTrainerNotes(e) : e" in app_js

@@ -23925,6 +23925,43 @@ def s_trainer_mode(r: Run) -> None:
             and _flat(second_id["trainer_notes_text"]) not in _flat(popover.text_content() or ""),
             "projection, mode actif : un renvoi à la fenêtre, jamais les notes",
         )
+        # R7: the Journal's raw JSON never shows the notes of the program in projection, a row
+        # unfolded before the projection included (every row follows the mode).
+        page.click("#event-log-head")
+        try:
+            line = page.locator(
+                "#event-log-list .event-log-line:has(.event-log-kind:text-is('scenario_changed'))"
+            ).last
+            line.click()
+            raw = page.locator("#event-log-list .event-log-json").last
+            ok, _ = r.poll(
+                lambda: raw.count() == 1 and "trainer_notes_text" in (raw.text_content() or ""), 10
+            )
+            text = _flat(raw.text_content() or "")
+            r.check(
+                ok
+                and "notes du formateur masquées en projection" in text
+                and _flat(second_id["trainer_notes_text"]) not in text
+                and _flat(first["trainer_notes_text"]) not in text,
+                "projection, Journal déplié : le JSON de scenario_changed masque les notes",
+                text[:200],
+            )
+            _toggle_projection(page)  # out of projection the same row shows them again
+            ok, _ = r.poll(
+                lambda: _flat(second_id["trainer_notes_text"]) in _flat(raw.text_content() or ""),
+                10,
+            )
+            r.check(ok, "hors projection, le Journal déplié montre de nouveau le JSON complet")
+            _toggle_projection(page)  # back in projection: the unfolded row masks them again
+            ok, _ = r.poll(
+                lambda: (
+                    _flat(second_id["trainer_notes_text"]) not in _flat(raw.text_content() or "")
+                ),
+                10,
+            )
+            r.check(ok, "projection reprise : la ligne déjà dépliée masque de nouveau les notes")
+        finally:
+            page.click("#event-log-head")
         r.api("POST", "/api/intentions/trainer_mode", {"enabled": False})
         _toggle_projection(page)
         ok, _ = r.poll(lambda: page.locator(".scenario-info-trainer").count() == 1, 10)
@@ -24129,7 +24166,7 @@ def _projection_stage(r: Run) -> None:
     # Keyboard: « 4 volets » and the strip reached by Tab, their focus visible.
     reached = {}
     for selector in ("#four-panes", "#stage-strip .stage-strip-item"):
-        ok = _tab_to(page, selector)
+        ok = _tab_to(page, selector, limit=140)
         ring = page.evaluate(
             "() => { const s = getComputedStyle(document.activeElement);"
             " return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; }"
