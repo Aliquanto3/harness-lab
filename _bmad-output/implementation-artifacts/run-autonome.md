@@ -812,3 +812,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 18:52 · H2 · review · lancé (Opus) · 3de3b687
 - 2026-12-20 18:53 · E1 · review · passe 2 : 2 medium corrigés (ligne du trio dans « À faire », conversation 139,6 px à 1280×720 ; test réaligné sur l'annexe) ; rebasée sur H1 ; CI verte sur b93289cd · 0c9f9cae
 - 2026-12-20 18:53 · E1 · review · passe 3 lancée (Sonnet), dernière ; E2E security_module à rejouer au calme (« aucun tour en 5 s » sous charge) · 0c9f9cae
+- 2026-12-20 19:04 · E1 · review · passe 3 : aucun constat Important ; security_module passe avec 40 s d'attente, échoue à 5 s sous charge (charge, pas défaut) · 9288c6db
+- 2026-12-20 19:04 · run · mesure · charge du poste : 55 processus python, dont des suites d'autres projets (banc-t23, slm-quality-bench, agent-cost-kit) hors de ce run · -
