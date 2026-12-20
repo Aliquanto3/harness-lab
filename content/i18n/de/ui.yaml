@@ -459,8 +459,8 @@ main:
     info_label: "Anleitung zum Szenario „{scenario}“"
     fill: "Feld ausfüllen: {prompt}"
     unavailable:
-      one: "Baustein des Szenarios mit diesem Modell nicht verfügbar:"
-      other: "Bausteine des Szenarios mit diesem Modell nicht verfügbar:"
+      one: "In diesem Szenario mit diesem Modell nicht verfügbar:"
+      other: "In diesem Szenario mit diesem Modell nicht verfügbar:"
     no_answer: "HarnessLab antwortet nicht: Das Szenario wurde nicht gestartet."
     prompts_label: "Vorgeschlagene Prompts"
     scenario_todo_label: "Zu tun:"

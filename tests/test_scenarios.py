@@ -10,12 +10,14 @@ from types import SimpleNamespace
 import pytest
 import yaml
 from fake_engine import QWEN3_TEMPLATE, FakeEngine, booted_session
+from pydantic import SecretStr
 from test_bricks import HEADERS, _client
 from test_turn import _run
 
 from harness_lab import config
 from harness_lab import scenarios as scenarios_module
-from harness_lab.session.app_session import SendRefused
+from harness_lab.models.load_registry import ModelChoice
+from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.trace.journal import get_journal
 
 
@@ -522,3 +524,153 @@ def test_the_gestures_a_learner_needs_are_in_the_visible_blocks():
         "Rejouer le dernier prompt" in do["soc"]
         and "Rejouer le dernier prompt" in do["sovereignty"]
     )
+
+
+# ---------- K5: a scenario that asks for a cloud model ----------
+
+_K5_LOCAL_PRICED = (
+    "Ce scénario demande un modèle cloud qui déclare ses prix ; le modèle actif tourne sur ce "
+    "poste. Pour le suivre, chargez un modèle cloud avec prix."
+)
+
+
+class _FakeCloud:
+    """The cloud adapter: a switch never asks it anything (AD-21), so no request is sent."""
+
+    def close(self) -> None:
+        pass
+
+
+def _k5_session() -> AppSession:
+    """A session booted on a local fake engine, able to load a declared cloud model through
+    the real switch path (`switch_model`, `_install_cloud`) with a fake adapter."""
+    cfg = config.Config(values={"context": {"window": 4096, "near_limit_ratio": 0.8}})
+    session = AppSession(
+        cfg,
+        engine_factory=lambda path, n_ctx: FakeEngine(),
+        cloud_factory=lambda entry, key: _FakeCloud(),
+    )
+    session.boot("fake.gguf").result()
+    return session
+
+
+def _switch_to_cloud(session, model_id: str):
+    entry = config.load_config().cloud_model(model_id)
+    config.write_api_key(entry.id, entry.host, SecretStr("k-test"))  # isolated data dir
+    _, future = session.switch_model(ModelChoice("cloud", entry.id, entry))
+    assert future is not None and future.result() == "ok"
+    assert session._cloud is not None and session._cloud.id == model_id
+    return entry
+
+
+def _needing(session, need):
+    """The `native_tools` scenario, declared as needing `need` (a copy: the content is real)."""
+    program = session._scenarios
+    program.scenarios["native_tools"] = program.scenarios["native_tools"].model_copy(
+        update={"model_need": need}
+    )
+
+
+def _model_in_latest() -> list[dict]:
+    return [u for u in _latest("scenario_changed")["unavailable"] if u["brick"] == "_model"]
+
+
+def _model_entries(session) -> list[dict]:
+    session.launch_scenario("native_tools")
+    session.join()
+    return _model_in_latest()
+
+
+def test_model_need_is_validated_and_absent_by_default():
+    from harness_lab.scenarios import Scenario
+
+    session = booted_session(FakeEngine())
+    assert all(s.model_need is None for s in session._scenarios.scenarios.values())
+    data = session._scenarios.scenarios["native_tools"].model_dump()
+    assert Scenario.model_validate({**data, "model_need": "cloud"}).model_need == "cloud"
+    with pytest.raises(ValueError):
+        Scenario.model_validate({**data, "model_need": "gpu"})
+    session.close()
+
+
+def test_a_local_model_gets_the_reason_for_a_priced_cloud_scenario():
+    session = booted_session(FakeEngine())
+    _needing(session, "cloud_priced")
+
+    assert _model_entries(session) == [
+        {
+            "brick": "_model",
+            "label_text": "Un modèle cloud avec prix",
+            "reason_text": _K5_LOCAL_PRICED,
+        }
+    ]
+    session.close()
+
+
+def test_a_plain_cloud_need_says_cloud_without_the_prices():
+    session = booted_session(FakeEngine())
+    _needing(session, "cloud")
+
+    assert _model_entries(session) == [
+        {
+            "brick": "_model",
+            "label_text": "Un modèle cloud",
+            "reason_text": "Ce scénario demande un modèle cloud ; le modèle actif tourne sur ce "
+            "poste. Pour le suivre, chargez un modèle cloud.",
+        }
+    ]
+    session.close()
+
+
+def test_loading_a_priced_cloud_model_clears_the_entry_and_an_unpriced_one_says_so():
+    session = _k5_session()
+    _needing(session, "cloud_priced")
+    assert [e["reason_text"] for e in _model_entries(session)] == [_K5_LOCAL_PRICED]
+
+    mark = get_journal().last_seq()
+    priced = _switch_to_cloud(session, "groq")  # the real load path (engine, caps, cloud)
+    assert priced.pricing is not None
+    assert _latest("scenario_changed", mark)["refresh"] is True  # said again by the load
+    assert _model_in_latest() == []
+
+    mark = get_journal().last_seq()
+    unpriced = _switch_to_cloud(session, "gemma")
+    assert unpriced.pricing is None
+    assert _latest("scenario_changed", mark)["refresh"] is True
+    assert _model_in_latest() == [
+        {
+            "brick": "_model",
+            "label_text": "Un modèle cloud avec prix",
+            "reason_text": "Ce scénario demande un modèle cloud qui déclare ses prix ; le modèle "
+            "actif est un modèle cloud qui ne déclare pas de prix. Pour le suivre, chargez un "
+            "modèle cloud avec prix.",
+        }
+    ]
+
+    _needing(session, "cloud")  # an unpriced cloud model satisfies a plain cloud need
+    assert _model_entries(session) == []
+    session.close()
+
+
+def test_a_scenario_without_a_need_is_unchanged_and_the_entry_is_translated():
+    session = booted_session(FakeEngine())
+    assert _model_entries(session) == []
+    _needing(session, "cloud_priced")
+    session._language = "de"
+    [de] = _model_entries(session)
+    session._language = "en"
+    [en] = _model_entries(session)
+    assert de == {
+        "brick": "_model",
+        "label_text": "Ein Cloud-Modell mit Preisen",
+        "reason_text": "Dieses Szenario braucht ein Cloud-Modell, das seine Preise angibt; das "
+        "aktive Modell läuft auf diesem Rechner. Um es durchzuführen, laden Sie ein "
+        "Cloud-Modell mit Preisen.",
+    }
+    assert en == {
+        "brick": "_model",
+        "label_text": "A cloud model with prices",
+        "reason_text": "This scenario needs a cloud model that declares its prices; the active "
+        "model runs on this computer. To follow it, load a cloud model with prices.",
+    }
+    session.close()

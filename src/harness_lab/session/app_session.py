@@ -7581,7 +7581,30 @@ class AppSession:
                 unavailable.append(
                     {"brick": brick_id, "label_text": self._label(brick_id), "reason_text": reason}
                 )
+        if (need := self._model_need_unavailable(scenario)) is not None:
+            unavailable.append(need)
         return unavailable
+
+    def _model_need_unavailable(self, scenario: Any) -> dict[str, str] | None:
+        """K5: the entry for a scenario that needs a cloud model (`model_need`) the active
+        model is not (local, or a cloud model without declared prices), else `None`. It
+        sits beside the bricks' entries, under the pseudo brick `_model`."""
+        need = scenario.model_need
+        if need is None:
+            return None
+        with self._lock:  # set together with `_engine` and `_caps` by a load
+            cloud = self._cloud
+        if cloud is None:
+            key = "local_priced" if need == "cloud_priced" else "local"
+        elif need == "cloud_priced" and cloud.pricing is None:
+            key = "unpriced"
+        else:
+            return None
+        return {
+            "brick": "_model",
+            "label_text": self._t(f"session.scenario.k5_label_{need}"),
+            "reason_text": self._t(f"session.scenario.k5_reason_{key}"),
+        }
 
     def launch_scenario(self, scenario_id: str) -> None:
         """Class (b): empties the conversation, applies the launch configuration, then the

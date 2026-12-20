@@ -14,6 +14,13 @@ common:
     gb: Go
 
 session:
+  # K5: a scenario that needs a cloud model, said when the active model is not one.
+  scenario:
+    k5_label_cloud: "Un modèle cloud"
+    k5_label_cloud_priced: "Un modèle cloud avec prix"
+    k5_reason_local: "Ce scénario demande un modèle cloud ; le modèle actif tourne sur ce poste. Pour le suivre, chargez un modèle cloud."
+    k5_reason_local_priced: "Ce scénario demande un modèle cloud qui déclare ses prix ; le modèle actif tourne sur ce poste. Pour le suivre, chargez un modèle cloud avec prix."
+    k5_reason_unpriced: "Ce scénario demande un modèle cloud qui déclare ses prix ; le modèle actif est un modèle cloud qui ne déclare pas de prix. Pour le suivre, chargez un modèle cloud avec prix."
   # Lot H (H5): the session memo, a Markdown file with no conversation and no secret.
   memo:
     filename: "memo-seance-{date}.md"
