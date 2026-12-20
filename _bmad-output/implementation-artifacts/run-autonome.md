@@ -620,3 +620,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:31 · run · décision · Anaël : mesure de vélocité (velocite_run.py) et garde-fous de CI lancés avant chaque PR ; bonnes pratiques mesurées en mémoire globale en fin de run · -
 - 2026-12-20 09:32 · C3 · dev · fini (initProjection commun dans site-nav.js, stage.js, stage_pane par module ; conversation 259 px à 1280 × 720 en scène ; 328 tests, 13 E2E verts) · fc522ec0
 - 2026-12-20 09:32 · C3 · second-avis · lancé (Haiku) · fc522ec0
+- 2026-12-20 09:36 · C3 · second-avis · 1 medium (volet masqué mis en scène quand même), 3 low · fc522ec0
+- 2026-12-20 09:36 · C3 · décision · orchestrateur : choix des volets remis à zéro seulement entre deux modules non nuls ; « 4 volets » non remis (état d'affichage) · fc522ec0
+- 2026-12-20 09:36 · C3 · review · lancé (Opus) · fc522ec0
