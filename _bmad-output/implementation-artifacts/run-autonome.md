@@ -807,3 +807,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 18:29 · H7 · dev · étape 2 lancée (Opus) · 0ae92dd4
 - 2026-12-20 18:49 · H2 · dev · fini : parcours éclair (7 scénarios) et découverte (4), progression dans settings.json de la séance ; 15 tests ; E2E 76/76 · 3de3b687
 - 2026-12-20 18:49 · H2 · second-avis · lancé (Haiku) · 3de3b687
+- 2026-12-20 18:52 · H2 · second-avis · 2 high (progression écrite dans settings.json, partagé par toutes les séances ; doc qui dit le contraire), 2 medium, 2 low · 3de3b687
+- 2026-12-20 18:52 · H2 · décision · orchestrateur : progression et parcours choisis gardés par le navigateur (localStorage) et en mémoire de séance, plus rien dans settings.json · -
+- 2026-12-20 18:52 · H2 · review · lancé (Opus) · 3de3b687
