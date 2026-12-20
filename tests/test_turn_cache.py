@@ -284,6 +284,33 @@ def test_a_system_prompt_switched_off_after_the_tools_header_is_still_system():
     session.close()
 
 
+def test_a_system_prompt_switched_off_without_tools_is_system():
+    # Module 1's gesture: no segment of the system message is left in the new render, the
+    # cause is read on the previous one.
+    _, session = qwen_session(["Bonjour.", "Oui."], "short_memory", "system_prompt")
+    run(session, "Bonjour")
+    session.set_brick("system_prompt", False)
+    session.join()
+
+    (reread,) = of(run(session, "Ça va ?"), "prefix_not_reused")
+
+    assert reread["cause"] == "system"
+    session.close()
+
+
+def test_the_tools_switched_off_with_the_system_prompt_on_is_system():
+    # The tools header is part of the system message (docs/cache-de-prompt.md).
+    _, session = qwen_session(["Bonjour.", "Oui."], "short_memory", "tools", "system_prompt")
+    run(session, "Bonjour")
+    session.set_brick("tools", False)
+    session.join()
+
+    (reread,) = of(run(session, "Ça va ?"), "prefix_not_reused")
+
+    assert reread["cause"] == "system"
+    session.close()
+
+
 def test_short_memory_off_resends_no_exchange_it_is_the_history():
     _, session = qwen_session(["Bonjour.", "Oui."])  # the bare LLM, the launch state
     run(session, "Bonjour")
