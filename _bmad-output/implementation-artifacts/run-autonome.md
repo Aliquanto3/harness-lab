@@ -844,3 +844,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:39 · H4 · dev · lancé (Opus), étape 1 seulement : affichage des notes en projection, à valider par Anaël · e6e480a8
 - 2026-12-20 19:40 · R6 · second-avis · 1 medium (marge de 138 px non mesurée sur l'état final), 4 low (pictogramme croix ambigu, mesures non vérifiées, doc à jour, aria-label de non testé) · 2f297c91
 - 2026-12-20 19:40 · H4 · attente humaine · étape 1 faite (spec-h4-mode-formateur.md) ; 3 questions de produit posées à Anaël · 9cc53de2
+- 2026-12-20 19:42 · H4 · décision · Anaël valide toutes les recommandations (1 A avec B ; 2 oui ; 3 chronomètre simple) · -
+- 2026-12-20 19:42 · H4 · dev · étape 2 lancée (Sonnet) · 349044b6
