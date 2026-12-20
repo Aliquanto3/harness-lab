@@ -765,3 +765,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 14:04 · R5 · dev · fini : défaut réel (_diverging_cause ignorait le texte système placé après l'en-tête des outils dans le gabarit local) ; test unitaire ; E2E 86/86 · 258b57ce
 - 2026-12-20 14:04 · R5 · second-avis · lancé (Haiku) · 258b57ce
 - 2026-12-20 14:05 · E6 · fusion · PR #253 MERGED 4589a8bb
+- 2026-12-20 14:08 · R5 · second-avis · 3 low ; le cas « prompt système éteint sans outils » donne encore « gabarit » (pré-existant, geste du module 1) · 258b57ce
+- 2026-12-20 14:08 · R5 · review · lancé (Sonnet) · 258b57ce
