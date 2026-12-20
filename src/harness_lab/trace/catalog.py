@@ -1,9 +1,9 @@
 """Event catalog (AD-2).
 
-Only the ``kind`` values actually emitted so far are listed here. The
-envelope itself (envelope.py) is already the full AD-2 shape; later stories
-add their own ``kind``/payload pairs to this catalog without ever changing
-the envelope.
+Every ``kind`` the application emits is listed here, plus the contracts laid
+ahead of their emitters (spec v2-agents, L1). The envelope itself
+(envelope.py) is already the full AD-2 shape; later stories add their own
+``kind``/payload pairs to this catalog without ever changing the envelope.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Actor = Literal["model", "harness", "user"]
 # Story 33: a context segment's discipline, its brick's category (AD-9).
@@ -321,6 +321,9 @@ class ContextWindowPayload(BaseModel):
     sections: list[ContextSection] = []
     seen_segments: int = 0
     seen_tokens: int = 0
+    # Spec v2-agents (L1, emitted by P6): the gauge's first tier, where the old tool results
+    # are cleared; `near_limit_ratio` stays the second. `None`: no such tier.
+    clear_ratio: float | None = None
 
 
 class ContextReconciledPayload(ContextWindowPayload):
@@ -380,12 +383,15 @@ class CompactionChoice(BaseModel):
     """V1.4 story 4 (CAP-5): one strategy offered on the main chat's short memory, with the
     exchanges it summarizes or removes (`count`) and, unavailable, why."""
 
-    strategy: Literal["compaction", "sliding_window"]
+    # Spec v2-agents (L1, P6): `clear_tool_results` removes the old tool results, no model call.
+    strategy: Literal["compaction", "sliding_window", "clear_tool_results"]
     available: bool
     count: int
     kept: int = 0  # the recent exchanges it keeps (« les 2 derniers échanges »)
     detail_text: str
     reason_text: str | None = None
+    # Spec v2-agents (L1, P6 computes, P7 shows): the estimated tokens it would free.
+    saved_tokens: int | None = None
 
 
 class CompactionStatePayload(BaseModel):
@@ -398,7 +404,7 @@ class HistoryCompactedPayload(BaseModel):
     """V1.4 story 4: a strategy applied to the main chat's history; `removed_turn_ids` left it
     (summarized or removed); `before_tokens` and `after_tokens`, the context's preview."""
 
-    strategy: Literal["compaction", "sliding_window"]
+    strategy: Literal["compaction", "sliding_window", "clear_tool_results"]  # L1 (P6)
     removed_turn_ids: list[str]
     summary_text: str | None = None
     before_tokens: int
@@ -657,6 +663,9 @@ class BrickOption(BaseModel):
     # AD-9 (E089), public MCP servers: the live tools drift from the versioned snapshot
     # beyond `[mcp] snapshot_drift_threshold` (None: no snapshot, or within it).
     drift_text: str | None = None
+    # Spec v2-agents (L1, P1): a warning written next to the option, which stays usable
+    # (e.g. a local model that plans unreliably).
+    note_text: str | None = None
 
 
 class DownloadOffer(BaseModel):
@@ -717,6 +726,62 @@ class GuardrailCard(BaseModel):
     note_text: str | None = None
 
 
+class TargetChoice(BaseModel):
+    """Spec v2-agents (L1): one model a brick card offers as a target (`ModelTarget`),
+    computed by the session; unavailable, `reason_text` says why
+    (`session.targets.unavailable.*`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_id: str  # "active" | "cloud:{id}" | "local:{ref}"
+    label_text: str
+    hosting: Literal["local", "network"]
+    available: bool
+    reason_text: str | None = None
+    price_text: str | None = None
+
+
+# Spec v2-agents (L1): the rungs of the routing decision ladder (L5).
+RouteTier = Literal["rule", "classifier", "decision_api", "judge"]
+
+
+class RouteTierChoice(BaseModel):
+    """Spec v2-agents (L1; L5 computes, L6 shows): one rung offered on the routing card, with
+    « où vit la règle » (`where_text`) and, unavailable, why (e.g. the extra not installed)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tier: RouteTier
+    label_text: str
+    where_text: str
+    available: bool
+    reason_text: str | None = None
+
+
+class AgentRoleCard(BaseModel):
+    """Spec v2-agents (L1; P3 reads the agents catalog, P4 and M2 show it): one role of
+    `content/agents/{role}.md` on a card, its description and its tools."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role_id: str
+    label_text: str
+    description_text: str
+    tools: list[str]
+
+
+class PermissionRuleRow(BaseModel):
+    """Spec v2-agents (L1, P5): one row of the permission table on the Hooks card, in its
+    evaluation group (deny, then allow, then ask); `added`: added in the session, removable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str
+    rule_text: str  # « Refuser read_file(confidentiel/**) »
+    effect: Literal["deny", "allow", "ask"]
+    added: bool = False
+
+
 class BrickState(BaseModel):
     """One brick card: its content, and `available`/`pending` as computed by the session."""
 
@@ -766,6 +831,20 @@ class BrickState(BaseModel):
     # Story 13, `guardrails` brick only: a real « Installer » for its extra (pip packages),
     # shown instead of the plain `reason_text` command while it is missing.
     installable: bool = False
+    # Spec v2-agents (L1; L3, L5, M1): the model choices of a card (sub-agent, routing, team
+    # roles) and the chosen one (`ModelTarget.target_id`); `None` on the other cards.
+    target_choices: list[TargetChoice] | None = None
+    target_id: str | None = None
+    # The chosen target of each named slot when a card has several: routing `light` and
+    # `strong` (L5), each team role by `role_id` (M1); `target_id` stays the single one.
+    target_ids: dict[str, str] | None = None
+    # Routing card (L5, L6): its rungs and the configured one.
+    route_tiers: list[RouteTierChoice] | None = None
+    route_tier: RouteTier | None = None
+    # Sub-agent and team cards (P3, P4, M2): the roles of the agents catalog.
+    agent_roles: list[AgentRoleCard] | None = None
+    # Hooks card (P5): the permission table.
+    permission_rules: list[PermissionRuleRow] | None = None
 
 
 class SystemPromptState(BaseModel):
@@ -922,6 +1001,9 @@ class HookDecidedPayload(BaseModel):
     # French labels from content/hooks.yaml, so the front formats without a table (AD-1).
     hook_text: str
     point_text: str
+    # Spec v2-agents (L1, emitted by P5): the permission rule that decided, when one did.
+    rule_id: str | None = None
+    rule_text: str | None = None
 
 
 class GuardrailVerdictPayload(BaseModel):
@@ -1215,6 +1297,12 @@ class SubagentStartedPayload(BaseModel):
     task: str
     tools: list[str]  # the tools the sub-agent is offered
     phase_label: str
+    # Spec v2-agents (L1): the sub-agent's model, `None` the main agent's (L3); its role from
+    # the agents catalog (P3) and the team that started it (M1), `None` outside one.
+    model: ActiveModel | None = None
+    role_id: str | None = None
+    role_text: str | None = None
+    team_id: str | None = None
 
 
 class SubagentEndedPayload(BaseModel):
@@ -1253,6 +1341,10 @@ class SubagentEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    # Spec v2-agents (L1, emitted by P3, shown by P4): the role's reports refused and asked
+    # again (empty, or no tool called when the role requires one), and why.
+    report_retries: int = 0
+    report_refused_text: str | None = None
 
 
 # ---------- story 15: simple RAG (AD-2, AD-22) ----------
@@ -2360,6 +2452,119 @@ class SecurityEventPayload(BaseModel):
     questions: dict[str, dict[str, Any]]
 
 
+# ---------- spec v2-agents, lots L, M and P (L1): routing, team, to-do list ----------
+# Contracts only, laid by L1 before any emitter (L5, M1, P1). Strict (`extra="forbid"`): a
+# story that needs a field adds it here, it does not slip it into a payload.
+
+
+class RouteDecidedPayload(BaseModel):
+    """L5: which model plays the turn and why. Context `main`, step `{turn}.route`, before the
+    turn's first `model_call_started`; every figure is the session's (AD-1)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tier: RouteTier  # the decision ladder's configured rung
+    author: RouteTier  # the rung that decided (a cascade may hand over)
+    labels: list[str]
+    verdict: str
+    probability: float | None = None
+    threshold: float | None = None
+    below: bool  # the probability under the threshold
+    note: str | None = None
+    rule_text: str
+    chosen: ActiveModel
+    alternative: ActiveModel | None = None
+    alternative_cost_usd: float | None = None
+    decision_ms: int
+    decision_cost_usd: float | None = None
+    phase_label: str
+
+
+class TeamAgent(BaseModel):
+    """M1: one agent of a team, its role and its model (`None`: the active model)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str
+    role_text: str
+    model: ActiveModel | None = None
+    role_id: str | None = None  # its role in the agents catalog (P3), as `subagent_started`
+
+
+class TeamStartedPayload(BaseModel):
+    """M1: a team of agents starts on a task."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    team_id: str
+    task: str
+    agents: list[TeamAgent]
+    max_rounds: int
+    phase_label: str
+
+
+class TeamMessagePayload(BaseModel):
+    """M1: one message from an agent to another; `cut` when the hand-off was shortened to its
+    token bound, `a2a` the same message in the A2A format when it is shown."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    team_id: str
+    round: int
+    from_agent: str
+    to_agent: str
+    text: str
+    tokens: int
+    cut: bool
+    a2a: dict[str, Any] | None = None
+
+
+class TeamAgentTotals(BaseModel):
+    """M1: one agent's calls, tokens and cost over the team's run (no cost: a local model)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cost_in_usd: float | None = None
+    cost_out_usd: float | None = None
+
+
+class TeamEndedPayload(BaseModel):
+    """M1: the team's outcome, its result and each agent's totals; `reason_text` says why it
+    stopped early (« Arrêter », the session's spending cap, an error), `None` when completed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    team_id: str
+    status: Literal["completed", "limit", "error", "cancelled"]
+    rounds: int
+    result: str
+    per_agent: list[TeamAgentTotals]
+    duration_ms: int
+    reason_text: str | None = None
+
+
+class TodoItem(BaseModel):
+    """P1: one line of the agent's to-do list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    text: str
+    status: Literal["pending", "in_progress", "done"]
+
+
+class TodoUpdatedPayload(BaseModel):
+    """P1: the whole to-do list after the agent changed it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[TodoItem]
+
+
 # Maps each kind to its payload model, so `Envelope` can validate it.
 PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "diagnostic_check": DiagnosticCheckPayload,
@@ -2447,4 +2652,10 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "mcp_lab_authorization_requested": McpLabAuthorizationRequestedPayload,
     "mcp_lab_authorization_resolved": McpLabAuthorizationResolvedPayload,
     "security_event": SecurityEventPayload,
+    # Spec v2-agents (L1): contracts of lots L, M and P, emitted by L5, M1 and P1.
+    "route_decided": RouteDecidedPayload,
+    "team_started": TeamStartedPayload,
+    "team_message": TeamMessagePayload,
+    "team_ended": TeamEndedPayload,
+    "todo_updated": TodoUpdatedPayload,
 }
