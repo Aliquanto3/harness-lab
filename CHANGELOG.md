@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.6.0 — 2026-12-20
+
+Lot C de l'audit externe (lisible à l'écran) terminé, avec la suite des lots D (sûr et accessible), E, F et G et les débuts du lot I (déploiement cloud) : écrans plus lisibles, consignes plus courtes, ateliers LLM, RAG et MCP simplifiés.
+
+### Contenu
+
+- **Écrans lisibles** (C1, C2, C5) : en-tête compact de la Vue humain avec menu « ⋯ », barre du bas sans troncature et flèches « scénario précédent / suivant », boutons et onglets communs, cartes de Sécurité, Modèles et Harnais sans texte coupé.
+- **Mode projection sur les six pages** (C3) : bouton dans « Affichage ▾ », mémorisé d'une page à l'autre ; au Harnais, deux volets en scène.
+- **Pictogrammes au trait** (C6) : plus d'émoji porteur de sens dans la barre, les cartes et les schémas ; le libellé reste toujours écrit.
+- **Clavier et lecteur d'écran** (D3) : un seul panneau flottant ouvert à la fois, Échap et retour du focus, lien « Aller au contenu », barre du bas parcourue aux flèches, aide-mémoire des raccourcis.
+- **Consignes en trois blocs** (E3) : chacun des 32 scénarios affiche « Ce que vous allez voir », « À faire » et « À retenir » ; les notes du formateur sont à part.
+- **Atelier LLM plus simple** (F4) : mode « Essentiel » par défaut (température seule) et « Complet », réponses courtes sous chaque question, titres d'étapes en français.
+- **Atelier RAG** (F1, F3, F6) : introduction en trois phrases, onglet Attaquer en cartes-questions avec ce qui est calculé ou simulé, fiches sans codes internes, plus aucun chemin de fichier à l'écran, chargement annoncé une seule fois.
+- **Atelier MCP** (F5, G1, G8) : transports en mots simples, version du protocole lue dans la connexion, révision du protocole au choix (sans état par défaut, ou avec poignée de main) avec repli expliqué.
+- **Fiches et données à jour** (G3, G4) : prix et préréglages de modèles à jour avec alerte d'ancienneté ; fiches d'état de l'art datées et sourcées.
+- **Sorties structurées** (G5) : dans « Comparer les réglages », la même demande en réponse libre puis contrainte par une grammaire, côte à côte (route `POST /api/llm_lab/structured`).
+- **Scaleway** (I15) : nouveau fournisseur cloud au catalogue (clé `SCW_SECRET_KEY`), quatre modèles, aucun recommandé faute d'essai.
+- **Déploiement cloud, préparatifs** (I0 et spécification du mode serveur) : outils pour mesurer la charge sur Scaleway (`tools/bench_server/`) et décisions d'architecture du mode serveur ; rien n'est encore actif dans l'application.
+
+### Limites
+
+- Captures de `tools/e2e/screenshots/` non régénérées : elles le seront à la recette.
+- Échecs E2E connus sur cette version, traités par le correctif R3 (PR #248) : `disciplines` (légende de la jauge masquée de 1280 à 1440 px, arbitrage en cours), `harness_map` et `native_tools` (attentes antérieures à la charte 2.1), `security_page` (9 flux avec Scaleway).
+- `llm_loop`, cas « cloud A, exemple » : dépasse l'écran à 1366 × 768 (791 px).
+- Scénarios `rag_rerank` et `rag_lab*` : à lancer après `rag` dans la même séance.
+- Le préliminaire F7 et l'ordre du programme E2 ne sont pas dans cette version.
+- Essais Scaleway (clé réelle, mesures de charge) à faire par l'utilisateur.
+
 ## 2.5.0 — 2026-12-20
 
 Lot B de l'audit externe (textes justes) terminé, avec les premières stories des lots C (lisible à l'écran) et D (sûr et accessible) : un seul nom par objet, des effacements qu'on peut annuler, des options grisées qui disent pourquoi.
