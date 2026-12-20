@@ -1,7 +1,7 @@
 # Statuts des runs autonomes, dérivés du journal de run-autonome.md (lu par avancement-run).
 # Correspondance : epic 16 = retours du 27/10 (spec-harness-lab-retours-2026-10-27), 15 = V1.5 (spec-harness-lab-evaluer-l-agent), 13 = V1.3, 14 = V1.4,
 # 12 = V1.2 ; story N = id de son stories.yaml.
-last_updated: 2026-12-20 23:48
+last_updated: 2026-12-20 23:49
 development_status:
   epic-12: done
   12-1-corpus-exemplia-enrichi: done
@@ -109,7 +109,7 @@ development_status:
   k13-enregistrer-tour-comme-exemple: backlog
   k14-voir-exemple-enregistre: backlog
   # Lots L, M, P (spec-harness-lab-v2-agents)
-  l0-banc-routage-tache-modele-leger: in-progress
+  l0-banc-routage-tache-modele-leger: review
   l1-contrats-partages-lots-m-p: review
   l2-cible-modele-appel-socle-sans: backlog
   l3-sous-agent-autre-modele-seance: backlog
