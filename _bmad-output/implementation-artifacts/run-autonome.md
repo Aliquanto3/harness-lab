@@ -144,3 +144,7 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:30 · J8 · review · lancé (Opus) · 54656614
 - 2026-12-20 23:36 · Q0 · second-avis · 2 high (rapport qui plante sur une erreur, verdict bloqué sur « à mesurer »), 7 medium, 4 low · d1e6717f
 - 2026-12-20 23:36 · Q0 · review · lancé (Opus) · d1e6717f
+- 2026-12-20 23:38 · J8 · review · passe 1 (Opus) : 6 medium corrigés, 8 points à valider par Anaël en tête du fichier ; PR #278 ouverte, non fusionnée (validation d'Anaël avant J9) · c75dd978
+- 2026-12-20 23:38 · J8 · attente humaine · valider les 8 points de l'amendement (PR #278), dont la contradiction décision 4 / Q8 · c75dd978
+- 2026-12-20 23:38 · J1 · dev · fini : models/other_models.py, route GET /api/other_models, 17 tests ; role_text ajouté à undeclared, ids des garde-fous provisoires · 6aebb6da
+- 2026-12-20 23:38 · J1 · second-avis · lancé (Haiku) · 6aebb6da
