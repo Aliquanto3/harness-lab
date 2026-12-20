@@ -1,5 +1,11 @@
 # Changelog
 
+## Non publié
+
+### Contenu
+
+- **Parcours guidé du module 1** (H1) : sous les prompts suggérés, les étapes du scénario à cocher (« Étape 2 sur 4 »), l'élément à utiliser entouré, « Faire cette étape » (écrit au Journal) et « Masquer le parcours » ; affiché par défaut, réglable dans « ⋯ › Parcours guidé ». Aucun appel au modèle de sa part ; routes `POST /api/intentions/guide_enabled`, `guide_mark`, `guide_do`, événements `guide_changed` et `guide_action`.
+
 ## 2.6.0 — 2026-12-20
 
 Lot C de l'audit externe (lisible à l'écran) terminé, avec la suite des lots D (sûr et accessible), E, F et G et les débuts du lot I (déploiement cloud) : écrans plus lisibles, consignes plus courtes, ateliers LLM, RAG et MCP simplifiés.

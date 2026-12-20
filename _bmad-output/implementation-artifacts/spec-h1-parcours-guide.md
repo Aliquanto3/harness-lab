@@ -1,6 +1,6 @@
 # Story H1 : Parcours guidé scripté (étape 1 : déroulé et conception)
 
-Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml` (H1), rapport I-01, décisions 2 c et 4 a. Statut : draft, **en attente du point de contrôle « déroulé du module 1 validé par Anaël »**. Aucun code de production n'est écrit à cette étape.
+Source : `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/stories.yaml` (H1), rapport I-01, décisions 2 c et 4 a. Statut : review (étape 2, code écrit le 2026-12-20 ; déroulé validé par Anaël, voir la fin).
 
 ## Principe
 
@@ -74,3 +74,18 @@ Unitaires : chaque condition de `evaluate` (valeurs exactes, bornes `n`, ordre �
 
 ## Décisions d'Anaël (2026-12-20)
 Toutes les recommandations validées : 1 a (activé par défaut dès qu'un scénario déclare des étapes, « Masquer le parcours » visible) ; 2 a (étapes dans la ligne « À faire », liste dépliable) ; 3 a (« Faire cette étape » remplit et envoie, journalisé ; pour le prompt système, enregistre l'exemple du scénario) ; 4 a (impératif court, fin neutre) ; 5 a (module 1 seulement).
+
+## Réalisation (étape 2, 2026-12-20) et écarts
+
+Cinq commits : données et contenu du module 1 ; séance (`session/guide.py`, état, événements, routes) ; front et textes fr, en, de ; E2E `parcours_guide` et ligne compacte ; documentation.
+
+Écarts à la conception ci-dessus, et pourquoi :
+
+- **Liste des étapes** : un bouton de dépliage (le compteur « Étape 2 sur 3 », `aria-expanded`, `aria-controls`) au lieu d'un `<details>`, et une ligne qui coule (compteur · étape, puis « Faire cette étape » et « Masquer le parcours » en boutons dans la phrase). La première forme (ligne, boutons et résumé sur trois rangs) prenait 77 px à 1280 × 720 et ramenait la conversation à 110 px, sous les 138 px de C1 (`entete_vue_humain`). La ligne compacte prend 40 px, comme la ligne « À faire ».
+- **Texte allemand** de l'étape 3 de « LLM nu » raccourci (« Lesen Sie: Hat das Modell die Uhrzeit erfunden? ») pour tenir sur deux rangs à 1280 px.
+- **Ordre d'évaluation** (précisé, pas changé) : une étape qui attend la séance (`turn_completed`, `brick_off`, `prompt_changed`) arrête l'évaluation des suivantes ; `manual`, `prompt_filled` et `compare_opened` ne bloquent pas ; une étape faite coche les précédentes. `turn_completed:n` compte depuis le lancement, le dernier tour après l'étape précédente.
+- **Erreur de chargement** : `ValueError` (dont `ValidationError`) comme le reste du chargeur, pas de `ScenarioError` dédiée.
+- **Contenu** des étapes (fr, en, de) livré au commit 1 avec les données (les tests de chargement le lisent) ; le commit 4 porte l'E2E.
+- `EXPERIENCE.md` non modifié : la spec ne le prévoit pas.
+
+Reports : étapes des autres modules (H2) ; décocher une étape que la séance voit faite (tour, brique) la recoche aussitôt, la condition tenant toujours ; « Annuler » après « Réinitialiser » rend le scénario mais pas l'avancement du parcours.

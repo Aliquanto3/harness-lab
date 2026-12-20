@@ -110,6 +110,32 @@ plus gros fait seul le lien entre la demande et l'outil, ce qui se montre avec u
 Si le modèle ne fait pas l'appel attendu, la consigne donne en secours « ⋯ › Rejouer le
 dernier prompt », et dit quoi montrer s'il ne vient toujours pas : l'appel reste toujours au modèle.
 
+### Parcours guidé (module 1)
+
+Les quatre scénarios du module 1 ont un parcours guidé, affiché par défaut sous les prompts
+suggérés, à la place de la ligne « À faire » : « Étape 2 sur 4 · Envoyez le second prompt. »,
+suivi de « Faire cette étape » et « Masquer le parcours ». L'élément à utiliser est entouré
+(contour plein et pointillé) ; quand il est caché, c'est le bouton qui l'ouvre qui l'est (« ⋯ »
+pour « Rejouer le dernier prompt »). Chaque étape se coche seule quand l'action est faite (tour
+terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se coche à la main
+dans la liste qu'ouvre le compteur. En fin de parcours, la ligne dit « Parcours terminé. Passez
+au scénario suivant. » et la flèche « Scénario suivant » est entourée : rien ne change de
+scénario tout seul.
+
+Pour le formateur :
+
+- **Masquer le parcours** pour une démonstration commentée : la ligne « À faire » revient.
+  Réafficher par « ⋯ › Parcours guidé ». Le choix tient après « Réinitialiser » ; l'avancement,
+  lui, repart de zéro à chaque lancement de scénario.
+- **« Faire cette étape »** fait l'action à la place de l'apprenant bloqué (remplir et envoyer
+  le prompt, éteindre la brique, enregistrer l'exemple de prompt système « Réponds toujours en
+  une phrase, comme un pirate. », rejouer, déplier le raisonnement, ouvrir « Comparer deux
+  tours ») et l'écrit au Journal : « Étape faite à votre place : 3 sur 4, … ». Un envoi passe
+  par le modèle comme un envoi à la main ; refusé pendant un tour, l'étape reste ouverte avec
+  la raison sous le champ.
+- Le parcours n'appelle aucun modèle de lui-même et ne touche ni au cache, ni à la dépense, ni
+  aux compteurs. En projection, le bandeau en tête de page reprend l'étape en cours.
+
 Le groupe « Transverses et métier » suit les modules : « Où vont mes données ? » (outils locaux,
 serveur MCP local et data.gouv.fr actifs dès le lancement, en lazy loading ; décochez puis
 recochez data.gouv.fr pour voir le flux sortant disparaître puis revenir), puis trois
