@@ -380,3 +380,31 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
   - Non vérifié : la date de publication de la v0.3, l'existence d'un validateur officiel utilisable en test, et la stabilité de la spec (des changements incompatibles restent permis avant la 1.0). Q13 relit le dépôt canonique au début de la story et s'aligne sur sa version du jour.
 - Prompt Guard 2 (Q5) n'est pas mesuré en français. Le texte le dit (même formulation que B3) et n'en promet rien.
 - `deferred-work.md` : N6 et N7 ferment trois entrées ouvertes (SmolLM3 servi, dimensions d'un modèle servi dans l'Atelier LLM, ligne `probe.incompatible` en français). L'entrée « la RSS de llama-server croît avec les requêtes » est remesurée dans N0.
+
+## Revue
+
+### Q0, passe 1 (2026-12-20, SHA revu d1e6717f, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, high, second avis : `report` plantait sur toute ligne d'erreur (index, lecteurs) ; l'index de l'atelier importait fastembed absent du projet. Corrigé : rendu tolérant (`_cell`), `--with fastembed==0.9.1`, test des lignes d'erreur.
+- Important, high, second avis : `licences_commerciales_ok` jamais écrit, voie toujours « à mesurer ». Corrigé : identifiants de licence lus dans `models.json`, décision d'Anaël par `licences --decision ok|ko`.
+- Important, medium, second avis : aucune commande pour le miroir hors ligne. Corrigé : `mirror` (modèles servis sur 127.0.0.1 sous leurs noms de release, DOCLING_RS_MODELS_URL, sha256 comparés), vérifié ici de bout en bout avec 31 petits fichiers factices. Reste hors de la voie (les replis de la story ne le citent pas), comme avant.
+- Important, medium, second avis : `readers` ne lisait pas les modèles de `--models-dir`. Corrigé : DOCLING_RS_CACHE_DIR et DOCLING_RS_PDF_THREADS=1 passés aux enfants docling-rs ; `models` sans les modèles CodeFormula (~740 Mo inutiles).
+- Important, medium, second avis : OCRia sans `models.pull` dans un dossier jetable. Corrigé : `child-ocria-pull` sous LITEPARSE_MODEL_DIR temporaire, supprimé en fin de passe.
+- Important, medium, second avis : un `--only` partiel écrasait les lignes précédentes ; sauvegarde en fin de boucle seulement. Corrigé : lignes fusionnées et écrites une à une.
+- Important, medium, second avis : version, sha256 et licence de l'ONNX Runtime de LiteParse annoncées sans être lues. Corrigé : fichiers et sha256 du dossier de LiteParse, textes de licence, onnxruntime du projet avant et après.
+- Important, medium, second avis : cas hostiles lus par le seul lecteur naïf du banc. Corrigé : PDF vide, PDF de 500 pages lus par pypdf, pypdfium2 et docling-rs (texte seul), DOCX trop gros aussi par docling-rs ; texte du rapport reformulé.
+- Important, medium, second avis : contrôle du LoadRegistry absent. Corrigé : `registry_check` avec le vrai `LoadRegistry` (modèle `[models] starter` accordé, enfant de lecture contrôlé comme composant), critère `registre_ocr` dans la voie complète, commande `registry --starter-gguf` si le GGUF n'est pas trouvé.
+- Important, medium, revue : dossier de relevé daté du jour, les étapes jouées sur deux jours se seraient séparées. Corrigé : `tools/bench/results/v2q0/`.
+- Nit, low, second avis : « essayée ici : docling-rs » (seule la roue était installée). Corrigé.
+- Nit, low, second avis : chiffres pypdf et pypdfium2 sans relevé enregistré. Corrigé : relevé rejoué et gardé sous `tools/bench/results/2026-12-20-v2q0-poste-dev/`.
+- Nit, low, second avis : délai de 7200 s non rattrapé. Corrigé (`TimeoutExpired` devient une ligne d'erreur).
+- Nit, low, second avis : `install_sans_admin` sans vérification du compte. Corrigé : `install_as_admin` relevé, un passage en administrateur ne prouve rien (critère « à mesurer »).
+- Rejeté, second avis : le fragment `changes/Q0.md` (banc, sans changement visible).
+- Reporté (Anaël, PC cible) : tous les passages docling-rs, LiteParse et OCRia-nano, l'indexation réelle, le miroir avec les vrais modèles ; non vérifiés ici : `text_layer_only` sans modèles et le rendu de page `doc.pages[1].image`, dont un échec devient une ligne d'erreur du rapport.
+- Complexité : 0 constat.
+
+### Passe 2 (2026-12-20, SHA revu 77eb19cb, CI non relue : passe ciblée)
+
+- Important, high, revue : la commande `registry --starter-gguf` annoncée par le rapport était absente du parseur (« invalid choice ») ; ajoutée, avec test. Corrigé.
+- Reste du commit de correctifs relu : rapport tolérant aux lignes d'erreur, fastembed par `--with`, dossier de relevé stable, `licences`, `DOCLING_RS_CACHE_DIR`, `mirror`, OCRia jetable, cas hostiles, `registre_ocr`, fusion des relevés : sans défaut. Les 8 étapes du rapport sont des lignes `uv run python ...` exécutables sous PowerShell.
+- Reporté (poste réel) : `child_mirror` lit `docling_rs.models._RECORDS/_REQUIRED/_OPTIONAL` (privés) et suppose que `download_models` rend un dossier dont les chemins relatifs égalent ceux de `--models-dir` ; à vérifier au premier `mirror`.
