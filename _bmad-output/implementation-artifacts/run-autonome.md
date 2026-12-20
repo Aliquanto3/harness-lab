@@ -585,3 +585,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:49 · G4 · dev · fini : 7 fiches (27 faits sourcés), groupe « État de l'art » de l'onglet Fiches, faits à confirmer écartés ; E2E 97/97 · 9dd91f25
 - 2026-12-20 08:49 · G4 · second-avis · lancé · 9dd91f25
 - 2026-12-20 08:50 · F1 · review · passe 2 : 0 constat · 644f9f3e
+- 2026-12-20 08:52 · G4 · second-avis · 2 medium (« déconseille » au lieu de « interdit » en fr ; fiche A2A/MCP muette sur la poignée rejouée par l'atelier), 3 low · 9dd91f25
+- 2026-12-20 08:52 · G4 · review · lancé (Sonnet) · 9dd91f25
