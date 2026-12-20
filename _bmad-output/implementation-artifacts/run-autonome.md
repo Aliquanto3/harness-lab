@@ -535,3 +535,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 07:59 · C1 · CI · verte 8/8 · be74e07d
 - 2026-12-20 07:59 · C1 · fusion · PR #230 MERGED · 59a35c9b
 - 2026-12-20 07:59 · C2 · dev · lancé (Sonnet, worktree hl2-c2) · 59a35c9b
+- 2026-12-20 08:05 · G1 · dev · lancé en avance (aucun fichier commun avec C2 ; seul mcp.js recoupe C3, zones disjointes) · 59a35c9b
+- 2026-12-20 08:05 · F6 · dev · lancé en avance (rag.js et RAG Python, hors fichiers du lot C) · 59a35c9b
