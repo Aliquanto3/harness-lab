@@ -127,3 +127,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:21 · N0 · dev · fini : banc tools/bench/v2n0_served_chat_trial.py, 21 tests sur faux transport, rapport-essai-n0.md ; aucune mesure réelle, tout le relevé à rejouer par Anaël · 19fa65c9
 - 2026-12-20 23:21 · N0 · second-avis · lancé (Haiku) · 19fa65c9
 - 2026-12-20 23:21 · J8 · dev · lancé (Sonnet), RAM libre 4,3 Go : 3 places · 28c4313e
+- 2026-12-20 23:23 · N0 · second-avis · 5 medium (appel d'outil reconnu au texte, RuntimeError non capturée, condition N5 sans commande, index llama-cpp-python, version et --jinja non relevés), 6 low · 19fa65c9
+- 2026-12-20 23:23 · N0 · review · lancé (Opus) · 19fa65c9
