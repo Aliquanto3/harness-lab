@@ -10,7 +10,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # CI allégée (2026-12-20) : une PR ou un push dont tous les fichiers sont « sans code » (SANS_CODE,
+  # hors EXCEPTIONS) saute la suite complète et ne joue que le job `sans-code`. Au moindre doute (lancement manuel,
+  # nouvelle branche, historique introuvable, liste vide), tout tourne. Un fichier de code, de
+  # configuration ou de workflow touché : tout tourne, comme avant.
+  changements:
+    name: Fichiers touchés
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.tri.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Trier les fichiers modifiés
+        id: tri
+        shell: bash
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          AVANT: ${{ github.event.before }}
+          # Expressions régulières étendues, appliquées au chemin de chaque fichier modifié.
+          SANS_CODE: '^(_bmad-output/|docs/|(README|CHANGELOG|CONTRIBUTING)\.md$)'
+          EXCEPTIONS: '^docs/guide\.md$|\.(py|pyi|ts|tsx|js|mjs|cjs|ps1|psm1|sh|bat|cmd)$'
+        run: |
+          fichiers=""
+          if [ "$EVENEMENT" = pull_request ]; then
+            fichiers=$(git diff --no-renames --name-only "origin/$BASE...HEAD") || fichiers=""
+          elif [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
+            fichiers=$(git diff --no-renames --name-only "$AVANT" "$GITHUB_SHA") || fichiers=""
+          fi
+          code=true
+          if [ -n "$fichiers" ]; then
+            printf '%s\n' "$fichiers"
+            code=$(printf '%s\n' "$fichiers" | awk '$0 !~ ENVIRON["SANS_CODE"] || (ENVIRON["EXCEPTIONS"] != "" && $0 ~ ENVIRON["EXCEPTIONS"]) { c = 1 } END { print (c ? "true" : "false") }')
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   test:
+    needs: changements
+    if: ${{ !cancelled() && (needs.changements.result != 'success' || needs.changements.outputs.code != 'false') }}
     strategy:
       fail-fast: false
       matrix:
@@ -41,3 +83,28 @@ jobs:
           name: test-durations-${{ matrix.os }}-${{ matrix.group }}
           path: test-durations-${{ matrix.os }}.json
           if-no-files-found: ignore
+
+  # PR sans code : les tests qui lisent le README, docs/ ou `_bmad-output/` (liens entre docs,
+  # cahiers de recette, lexique, programme, URL de l'installeur, fiches citées), sous Linux seulement.
+  # docs/guide.md reste du code : l'application y cherche (guide_search).
+  sans-code:
+    name: Contrôles des fichiers sans code
+    needs: changements
+    if: needs.changements.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra otel
+      - name: Tests qui lisent la documentation
+        run: >
+          uv run pytest -q --tb=short
+          tests/test_agent_cases_provided.py tests/test_docs_links.py tests/test_guide_search.py tests/test_installers.py
+          tests/test_lexique.py tests/test_program.py tests/test_rag_lab_chunking.py
+          tests/test_rag_sheets.py tests/test_recette_docs.py tests/test_security_page.py
+          tests/test_specialized_models.py tests/test_v2s6_decision_bench.py tests/test_web_tokens.py
