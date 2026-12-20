@@ -359,6 +359,7 @@ def test_groups_local_first_publishers_in_order_others_last(tmp_path):
         "Sur ce poste · Qwen (Alibaba)",
         "Sur ce poste · Gemma (Google)",
         "Sur ce poste · Autres éditeurs",
+        "Réseau · Qwen (Alibaba)",
         "Réseau · Gemma (Google)",
         "Réseau · Gemini (Google)",
         "Réseau · Mistral (Mistral AI)",
@@ -792,6 +793,7 @@ def test_api_diagnostic_carries_the_models(monkeypatch, tmp_path):
     assert "où tourne le modèle" in models["legend_text"]
     assert models["publishers_error_text"] is None
     assert [g["label_text"] for g in models["groups"]] == [
+        "Réseau · Qwen (Alibaba)",
         "Réseau · Gemma (Google)",
         "Réseau · Gemini (Google)",
         "Réseau · Mistral (Mistral AI)",
@@ -799,7 +801,8 @@ def test_api_diagnostic_carries_the_models(monkeypatch, tmp_path):
         "Réseau · Claude (Anthropic)",
         "Réseau · GPT (OpenAI)",
     ]
-    groq = models["groups"][3]["models"][0]
+    # I15: the Scaleway gpt-oss joins this group, Groq's stays one of its models.
+    groq = next(m for m in models["groups"][4]["models"] if m["value"] == "cloud:groq")
     assert (groq["value"], groq["reasoning"], groq["params_label"]) == (
         "cloud:groq",
         "always",
