@@ -15,8 +15,8 @@ cache, spend or counter."""
 
 from __future__ import annotations
 
-import functools
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -102,8 +102,9 @@ def _words(text: str) -> int:
 def markdown_passages(text: str) -> list[tuple[tuple[str, ...], str]]:
     """`(headings, text)` of a Markdown page: cut at each `##` and `###`, paragraphs grouped
     up to `PASSAGE_MAX_WORDS` words without crossing a heading (a longer paragraph stays
-    whole); code blocks, images and HTML tags left out, links kept as their text, table rows
-    kept (their rule lines dropped). The page's `#` title names no section."""
+    whole); code blocks left out (each one ends the passage), images and HTML tags left out,
+    links kept as their text, table rows kept (their rule lines dropped). The page's `#`
+    title names no section."""
     out: list[tuple[tuple[str, ...], str]] = []
     path: tuple[str, ...] = ()
     group: list[str] = []
@@ -128,8 +129,11 @@ def markdown_passages(text: str) -> list[tuple[tuple[str, ...], str]]:
 
     for raw in text.splitlines():
         if _FENCE.match(raw):
+            # A code block left out ends the passage: the text before it (« comme suit : »)
+            # and the text after it are never shown as one sentence.
             in_code = not in_code
             end_paragraph()
+            end_group()
             continue
         if in_code:
             continue
@@ -292,12 +296,24 @@ def build_index(passages: list[Passage], lang: str) -> GuideIndex:
 def index_for(lang: str) -> GuideIndex:
     """The index of `lang` (French for an unknown one), built at its first question, then
     kept by the process."""
-    return _index_for(config.as_language(lang))
+    lang = config.as_language(lang)
+    index = _INDEXES.get(lang)
+    if index is None:
+        with _INDEXES_LOCK:  # two first questions at once build the index once
+            index = _INDEXES.get(lang)
+            if index is None:
+                index = _INDEXES[lang] = build_index(collect_passages(lang), lang)
+    return index
 
 
-@functools.cache
-def _index_for(lang: str) -> GuideIndex:
-    return build_index(collect_passages(lang), lang)
+_INDEXES: dict[str, GuideIndex] = {}
+_INDEXES_LOCK = threading.Lock()
+
+
+def clear_indexes() -> None:
+    """Forget the indexes built (tests: the next question reads the files again)."""
+    with _INDEXES_LOCK:
+        _INDEXES.clear()
 
 
 def exact_terms(index: GuideIndex, query: str) -> list[int]:

@@ -14,10 +14,10 @@ from harness_lab.trace.journal import get_journal
 @pytest.fixture(autouse=True)
 def _fresh_caches():
     config.clear_content_caches()
-    guide_search._index_for.cache_clear()
+    guide_search.clear_indexes()
     yield
     config.clear_content_caches()
-    guide_search._index_for.cache_clear()
+    guide_search.clear_indexes()
 
 
 def _session(language: str = "fr"):

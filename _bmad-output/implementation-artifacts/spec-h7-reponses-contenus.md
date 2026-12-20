@@ -82,3 +82,17 @@ Choix techniques ajoutés pendant le code :
 
 Constat hors périmètre (report) : à 1280 × 720, avant le premier tour, la ligne du parcours fait déjà 56 px sur deux lignes et la conversation 131 px, avec ou sans « Une question ? » (mesuré par l'E2E, le bouton n'ajoute aucune hauteur). Le seuil C1 de 138 px est vérifié après un tour par `entete_vue_humain`.
 
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 689ba0b9, CI absente sur ce SHA : branche non poussée, CI de la PR à suivre)
+
+Base à jour (origin/main 28a392f6), pas de rebase.
+
+- Rejeté · medium · second avis 1 · « (in French) » / « (auf Französisch) » au lieu de « (en français) » : décision de l'orchestrateur, le marqueur est écrit dans la langue de l'interface ; test ajouté (`test_the_other_language_marker_exists_and_is_written_in_each_language` : présent et différent par langue, « (en français) » en fr).
+- Nit · low · second avis 2 · un bloc de code retiré collait le texte d'avant (« … avec le dépôt : ») à celui d'après en une phrase : corrigé, un bloc de code termine le passage ; test sur un petit texte et sur le guide réel.
+- Nit · low · second avis 3 · `functools.cache` sans verrou, double construction possible au premier appel concurrent (route synchrone, pool de threads) : corrigé, dictionnaire sous verrou avec double contrôle (`clear_indexes()` pour les tests) ; test à 4 threads, une seule construction.
+- Rejeté · low · second avis 4 · question dans l'URL (`GET ?q=`) : le serveur de l'application tourne avec `log_level="warning"` (`cli.py`), le journal d'accès d'uvicorn (niveau INFO) n'écrit rien ; `fetch` n'entre pas dans l'historique du navigateur. À revoir si le mode serveur (lot I) place un proxy qui journalise les URL.
+- Important · medium · reviewer · E2E `guide_question` dépendant de l'ordre : après `parcours_guide` (son prédécesseur dans la liste), LLM nu est déjà actif et sa relance n'annonce aucun tour (« aucun guide_changed en 15 s ») ; corrigé, le scénario lance d'abord un autre module.
+- Nit · low · reviewer · « comment éteindre la mémoire courte ? » met en tête le terme « Mémoire » (mémoire longue) parce que la question nomme ce terme, avant la fiche Mémoire courte mieux classée : conforme à la règle « terme exact en tête » de la spec ; reporté (piste : ne pas promouvoir un terme dont le nom est suivi d'un mot qui forme un nom plus long connu).
+- Vérifié sans constat : liste d'autorisation (test et lecture du code), aucun HTML du serveur rendu (`textContent`, `<mark>` créé côté page), textes `common.ask.*` fr/en/de, 1280 × 720 (l'E2E mesure la ligne du parcours et la conversation avec et sans le bouton : 56 px et 131 px identiques, H7 n'ajoute aucun pixel ; les 131 px avant le premier tour relèvent de H1, suivi sous R6), complexité (fenêtre d'extrait O(n·60) par passage borné, index par langue construit une fois).

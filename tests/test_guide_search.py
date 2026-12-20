@@ -3,12 +3,21 @@
 from __future__ import annotations
 
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from harness_lab import config, guide_search
-from harness_lab.guide_search import Passage, build_index, excerpt, markdown_passages, search
+from harness_lab import config, guide_search, ui_texts
+from harness_lab.guide_search import (
+    Passage,
+    build_index,
+    excerpt,
+    guide_passages,
+    markdown_passages,
+    search,
+)
 from harness_lab.rag.lab import bm25
 
 ROOT = config.repo_root()
@@ -18,10 +27,10 @@ TRANSLATED = ("en", "de")
 @pytest.fixture(autouse=True)
 def _fresh_caches():
     config.clear_content_caches()
-    guide_search._index_for.cache_clear()
+    guide_search.clear_indexes()
     yield
     config.clear_content_caches()
-    guide_search._index_for.cache_clear()
+    guide_search.clear_indexes()
 
 
 # ---------- cutting the guide ----------
@@ -57,13 +66,36 @@ def test_markdown_is_cut_at_each_heading_without_code_images_html_or_link_target
     )
     assert markdown_passages(text) == [
         ((), "Intro du guide."),
-        (
-            ("L'interface",),
-            "Voir la page RAG et la barre Envoyer. | Colonne | Valeur | | Mémoire | 3 tours |",
-        ),
+        (("L'interface",), "Voir la page RAG et la barre Envoyer."),
+        (("L'interface",), "| Colonne | Valeur | | Mémoire | 3 tours |"),
         (("L'interface", "Reranking"), "Copié sous models/<son dossier> du dossier."),
         (("Langue",), "Texte en français."),
     ]
+
+
+def test_a_code_block_ends_the_passage_so_the_text_around_it_never_reads_as_one_sentence():
+    text = "\n".join(
+        [
+            "## Index",
+            "",
+            "Le script fait ceci :",
+            "",
+            "```bash",
+            "uv run x",
+            "```",
+            "",
+            "`--model` n'accepte que lui.",
+        ]
+    )
+    assert markdown_passages(text) == [
+        (("Index",), "Le script fait ceci :"),
+        (("Index",), "--model n'accepte que lui."),
+    ]
+    # In the real guide too: the text before a code block ends its passage.
+    guide = [p.text for p in guide_passages()]
+    before = "et peut committer l'index avec le dépôt :"
+    assert any(t.endswith(before) for t in guide)
+    assert not any(before in t and not t.endswith(before) for t in guide)
 
 
 def test_paragraphs_are_grouped_up_to_120_words_and_a_longer_one_stays_whole():
@@ -307,6 +339,32 @@ def test_the_index_is_built_once_per_language_and_shared():
     assert guide_search.index_for("fr") is guide_search.index_for("fr")
     assert guide_search.index_for("en") is not guide_search.index_for("fr")
     assert guide_search.index_for("xx") is guide_search.index_for("fr")
+
+
+def test_two_first_questions_at_once_build_the_index_once(monkeypatch):
+    built = []
+    real = guide_search.build_index
+
+    def slow(passages, lang):
+        built.append(lang)
+        time.sleep(0.2)
+        return real(passages, lang)
+
+    monkeypatch.setattr(guide_search, "build_index", slow)
+    with ThreadPoolExecutor(4) as pool:
+        indexes = list(pool.map(guide_search.index_for, ["fr"] * 4))
+    assert built == ["fr"]
+    assert all(i is indexes[0] for i in indexes)
+
+
+def test_the_other_language_marker_exists_and_is_written_in_each_language():
+    markers = {
+        lang: ui_texts.load_ui_texts(lang)["common"]["ask"]["in_french"]
+        for lang in config.LANGUAGES
+    }
+    assert markers["fr"] == "(en français)"
+    assert all(markers.values())
+    assert len(set(markers.values())) == len(markers)
 
 
 def test_real_questions_find_the_glossary_the_guide_and_the_bricks():

@@ -22449,6 +22449,9 @@ def s_guide_question(r: Run) -> None:
     _switch_language(r, "fr")
     if r.state()["guide_changed"]["enabled"] is False:
         r.api("POST", "/api/intentions/guide_enabled", {"enabled": True})
+    # Another module first: after `parcours_guide`, LLM nu is already active and launching it
+    # again would announce no tour.
+    r.launch("short_memory")
     seq = r.ev.mark()
     r.launch("bare_llm")
     _guide_wait(r, seq, 0)
