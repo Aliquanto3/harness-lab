@@ -5783,3 +5783,52 @@ body > .site-nav {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* R9 (rule C1, every scenario): under 900 px of height (1280 x 720), the strips above the field
+   have a bounded height, so the conversation keeps its 138 px whatever the scenario and the
+   language. Nothing is dropped: the suggested prompts sit on one row that scrolls sideways (each
+   chip is cut with an ellipsis, its whole text is in its `title` and its accessible name; a
+   focused chip scrolls into view, so all stay reachable and usable by keyboard), the « À faire »
+   line and the unavailable bricks' list keep their text in a box that scrolls (a scroll box
+   with no focusable content is itself a tab stop in current browsers). */
+@media (max-height: 899px) {
+  .suggested-prompts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    flex: 0 0 auto;
+  }
+
+  .suggested-prompt {
+    flex: 0 0 auto;
+    max-width: min(20rem, 85%);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .scenario-todo-row {
+    max-height: 40px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* The strips are closer (4 px, not 8) and the chips 24 px high (WCAG 2.5.8): the room the
+     conversation needs when the tour's line and the unavailable bricks show together. */
+  :is(:root, :root.projection) .pane-body-human {
+    gap: var(--spacing-1);
+  }
+
+  .suggested-prompt {
+    min-height: 24px;
+  }
+
+  .scenario-unavailable {
+    padding-block: 2px;
+    max-height: 40px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    flex: 0 0 auto;
+  }
+}

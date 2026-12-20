@@ -20,6 +20,10 @@
 - **Une question ?** (H7) : en haut du panneau Glossaire de chaque page, et par un bouton sur la ligne du parcours guidé, une question trouve au plus trois extraits recopiés mot pour mot du guide d'utilisation, du glossaire et des fiches des briques, chacun avec sa source et les mots trouvés surlignés. Recherche de mots BM25, sans modèle ; rien n'est écrit au Journal ni compté (route en lecture seule `GET /api/guide/search`).
 - **Notes du formateur masquées dans le Journal en projection** (R7) : le JSON déplié d'une ligne `scenario_changed` remplace les champs `trainer_notes_text` par « (notes du formateur masquées en projection) » tant que la projection est active, y compris pour une ligne déjà dépliée ; hors projection, rien ne change.
 
+### Corrections
+
+- **La conversation garde sa place sur tous les scénarios** (R9) : à 1280 x 720 (moins de 900 px de haut), les prompts suggérés tiennent sur une seule rangée qui défile de côté (texte complet au survol et au focus, nom accessible inchangé), la ligne « À faire » et la liste des briques indisponibles sont bornées à deux rangées et défilent ; la conversation fait au moins 138 px dans tous les scénarios du programme, en français et en allemand (97 px et 81 px auparavant sur « Outils natifs »).
+
 ### Limites
 
 - La fuite n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau ni serveur MCP public n'envoie rien, même autorisé, y compris depuis un sous-agent.

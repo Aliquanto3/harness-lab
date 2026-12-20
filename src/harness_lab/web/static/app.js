@@ -4291,6 +4291,9 @@ function renderScenarioControls(state) {
     ...scenario.prompts.map((prompt, i) => {
       const chip = el("button", "suggested-prompt", prompt);
       chip.type = "button";
+      chip.title = prompt; // R9: the chip may be cut with an ellipsis on a short screen
+      // R9 (D3): on a short screen the chips sit on one scrolling row; a focused chip is shown whole.
+      chip.addEventListener("focus", () => chip.scrollIntoView({ inline: "nearest", block: "nearest" }));
       chip.setAttribute("aria-label", t("main.scenario.fill", { prompt }));
       chip.addEventListener("click", () => {
         // Fills the field without sending: the trainer can comment or edit first (UJ-2).

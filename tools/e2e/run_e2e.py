@@ -22212,6 +22212,88 @@ def s_entete_vue_humain(r: Run) -> None:
     page.set_viewport_size({"width": 1600, "height": 1000})
 
 
+def s_c1_tous_scenarios(r: Run) -> None:
+    """R9 (rule C1, every scenario): at 1280 x 720, in fr and de, whatever scenario is launched,
+    the conversation area keeps 138 px at least (before the first turn: the area does not depend
+    on the messages). The suggested prompts stay on one row under 900 px of height and each chip
+    keeps its whole text in its `title`."""
+    page = r.page
+    measure_js = """() => {
+        const box = (s) => document.querySelector(s)?.getBoundingClientRect();
+        const chips = [...document.querySelectorAll('#suggested-prompts .suggested-prompt')];
+        const tops = new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top)));
+        return {
+            chat: box('#chat').height,
+            chips: chips.length, rows: tops.size,
+            noTitle: chips.filter((c) => c.title !== c.textContent).length,
+            todo: box('#scenario-todo-row')?.height ?? 0,
+            parts: Object.fromEntries([...document.querySelector('.pane-body-human').children]
+                .filter((e) => e.getBoundingClientRect().height > 0 && e.id !== 'chat')
+                .map((e) => [e.id || e.className, Math.round(e.getBoundingClientRect().height)])),
+            body: box('.pane-body-human').height,
+        };
+    }"""
+    worst: dict[str, tuple[float, str]] = {}
+    page.set_viewport_size({"width": 1280, "height": 720})
+    for lang in ("fr", "de"):
+        _switch_language(r, lang)
+        ids = page.evaluate(
+            "() => [...document.querySelectorAll('#scenario-picker option')]"
+            ".filter(o => o.value && !o.disabled && !o.value.includes(':')).map(o => o.value)"
+        )
+        r.check(
+            len(ids) >= 10, f"{lang} : le sélecteur propose les scénarios du programme", str(ids)
+        )
+        for sid in ids:
+            if page.input_value("#scenario-picker") == sid:  # already active: no event
+                r.launch("bare_llm" if sid != "bare_llm" else "reasoning")
+            r.launch(sid)
+            time.sleep(0.3)
+            m = page.evaluate(measure_js)
+            if lang not in worst or m["chat"] < worst[lang][0]:
+                worst[lang] = (m["chat"], sid)
+            if m["chips"] >= 3:
+                # D3: the last chip, focused (Tab reaches it), scrolls into the strip's view.
+                seen = page.evaluate(
+                    """() => {
+                    const chips = document.querySelectorAll('#suggested-prompts .suggested-prompt');
+                    const last = chips[chips.length - 1];
+                    last.focus();
+                    return document.activeElement === last;
+                }"""
+                )
+                time.sleep(1.5)  # the strip scrolls the focused chip into view
+                geo = page.evaluate(
+                    """() => {
+                    const last = document.activeElement;
+                    const a = last.getBoundingClientRect();
+                    const g = document.querySelector('#suggested-prompts');
+                    const b = g.getBoundingClientRect();
+                    return {chip: last.className, left: a.left, right: a.right, gl: b.left,
+                        gr: b.right, scroll: g.scrollLeft, max: g.scrollWidth - g.clientWidth};
+                }"""
+                )
+                seen = (
+                    seen
+                    and "suggested-prompt" in geo["chip"]
+                    and geo["left"] >= geo["gl"] - 1
+                    and geo["right"] <= geo["gr"] + 1
+                )
+                r.check(
+                    seen,
+                    f"{lang}, {sid} : la dernière puce, au focus, est visible dans la rangée",
+                    str(geo),
+                )
+            r.check(
+                m["chat"] >= 138 and m["rows"] <= 1 and m["noTitle"] == 0,
+                f"{lang}, 1280 x 720, {sid} : la conversation garde 138 px, une rangée de prompts",
+                str(m),
+            )
+    print(f"  C1 le plus serré : {worst}")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _switch_language(r, "fr")
+
+
 def s_scenario_todo(r: Run) -> None:
     """Lot A (A1): with a scenario, the « À faire : … » line sits above the suggested prompts
     without opening the « i »; in projection it is a banner at the head of the page; without
@@ -22250,7 +22332,8 @@ def s_scenario_todo(r: Run) -> None:
             popover_open = page.locator("#scenario-info-popover").evaluate(
                 "e => e.matches(':popover-open')"
             )
-            box = line.bounding_box()
+            # R9: under 900 px of height the row is capped (it scrolls): its box, not the text's.
+            box = page.locator("#scenario-todo-row").bounding_box()
             chips = page.locator("#suggested-prompts").bounding_box()
             body = page.locator("section[data-pane='human'] .pane-body-human").bounding_box()
             chat = page.locator("#chat").bounding_box()
@@ -24993,6 +25076,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("language", s_language),
     ("ui_language", s_ui_language),
     ("content_language", s_content_language),
+    ("c1_tous_scenarios", s_c1_tous_scenarios),  # R9: C1 sur tous les scénarios
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("parcours_eclair", s_parcours_eclair),  # lot H (H2): parcours courts et progression
     ("parcours_guide", s_parcours_guide),  # lot H (H1): le parcours guidé du module 1
