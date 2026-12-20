@@ -522,10 +522,20 @@ main:
     claude_cache_refused: "Réglage du cache refusé."
   ctx:
     modes:
+      simple: "Lecture simple"
       grouped: "Lecture groupée"
       exact: "Texte exact"
       body: "Corps JSON"
     mode_label: "Affichage du contexte"
+    brick_note: "« {name} » : ce qui ne vient d'aucune brique du panneau des briques, comme votre message, la mise en forme du gabarit et la réponse du modèle."
+    simple:
+      system: "Prompt système"
+      history: "Historique"
+      messages: "Vos messages"
+      template: "la mise en forme du gabarit"
+      left_out: "Cette lecture ne montre pas : {what}."
+      nothing_else: "Cette lecture montre tout ce qui est envoyé."
+      see_exact: "Voir le texte exact"
     cloud_banner: "Modèle cloud : ce contexte est le corps JSON envoyé au fournisseur."
     source_api: "total renvoyé par le fournisseur"
     source_sum: "somme des segments"

@@ -508,10 +508,20 @@ main:
     claude_cache_refused: "Cache setting refused."
   ctx:
     modes:
+      simple: "Simple reading"
       grouped: "Grouped reading"
       exact: "Exact text"
       body: "JSON body"
     mode_label: "Context display"
+    brick_note: "“{name}”: what comes from no brick of the bricks panel, such as your message, the template's formatting and the model's answer."
+    simple:
+      system: "System prompt"
+      history: "History"
+      messages: "Your messages"
+      template: "the template's formatting"
+      left_out: "This reading does not show: {what}."
+      nothing_else: "This reading shows everything that is sent."
+      see_exact: "See the exact text"
     cloud_banner: "Cloud model: this context is the JSON body sent to the provider."
     source_api: "total returned by the provider"
     source_sum: "sum of the segments"

@@ -135,7 +135,8 @@ const store = {
   // « Corps JSON »; remembered by the browser), the « déjà lu » blocks unfolded (by call), the
   // JSON nodes the user toggled (lot 1 of 2026-10-04: a tree opens on its root's keys, every
   // node under it folded) and the exact texts shown, by key.
-  ctxMode: "grouped",
+  // `null`: no choice made yet, the pane picks (« Lecture simple » at module 1, else grouped).
+  ctxMode: null,
   openSeen: new Set(),
   jsonToggled: new Set(),
   openExact: new Set(),
@@ -192,6 +193,8 @@ function disciplineLegend(className, items) {
   for (const [discipline, label] of items) {
     const item = el("li", "discipline-legend-item");
     item.dataset.discipline = discipline;
+    // E6: « Hors brique » explained where the legend shows it (the written line is in Contexte LLM).
+    if (discipline === "neutral") item.title = t("main.ctx.brick_note", { name: label });
     const swatch = el("span", "discipline-swatch");
     if (discipline === "network") swatch.appendChild(picto("globe"));
     swatch.setAttribute("aria-hidden", "true");
@@ -3922,6 +3925,7 @@ async function stopTurn() {
 
 const CTX_MODE_STORAGE_KEY = "harness_lab.ctxMode";
 const CTX_MODES = [
+  ["simple", () => t("main.ctx.modes.simple")],
   ["grouped", () => t("main.ctx.modes.grouped")],
   ["exact", () => t("main.ctx.modes.exact")],
   ["body", () => t("main.ctx.modes.body")], // chat mode only
@@ -3948,7 +3952,19 @@ function setCtxMode(mode) {
 
 const isChat = (p) => p?.body !== undefined && p?.body !== null;
 // « Corps JSON » falls back on the grouped reading outside chat mode.
-const ctxMode = (chat) => (store.ctxMode === "body" && !chat ? "grouped" : store.ctxMode);
+// E6 (H-17): until the user picks a view, module 1 opens on « Lecture simple » (when what the
+// context holds is only the system prompt, the exchanges and the template: with a memory, a
+// tool or an excerpt in it, the grouped reading stays the default); the choice, once made, is
+// remembered and holds in every module.
+const SIMPLE_KINDS = new Set(["system_prompt", "history", "user_message", "assistant_turn", "template"]);
+function autoSimple(owner) {
+  if (activeModule()?.key !== "m1" || !owner) return false;
+  return ctxCalls(owner).every((c) => (c.context?.segments ?? []).every((s) => SIMPLE_KINDS.has(s.kind)));
+}
+function ctxMode(chat, owner) {
+  const mode = store.ctxMode ?? (autoSimple(owner) ? "simple" : "grouped");
+  return mode === "body" && !chat ? "grouped" : mode;
+}
 
 // A stable number per object, for the pane's rebuild key (a reconciled context, a call ended).
 const objectIds = new WeakMap();
@@ -4001,7 +4017,7 @@ function ctxKey(shown) {
   const calls = ctxCalls(owner);
   const last = calls.at(-1);
   return JSON.stringify([
-    ctxMode(chat),
+    ctxMode(chat, owner),
     turn.id,
     turnNumber(turn),
     owner === turn ? "main" : owner.contextId,
@@ -4073,7 +4089,7 @@ function renderContextBody(pane, shown) {
     pane.append(tabs, panel);
     pane = panel;
   }
-  pane.appendChild(ctxModeSwitch(chat));
+  pane.appendChild(ctxModeSwitch(chat, owner));
   const p = owner.context;
   if (owner === turn) {
     if (chat) {
@@ -4097,6 +4113,7 @@ function renderContextBody(pane, shown) {
         })
       )
     );
+    appendBrickNote(pane, p);
     if (p.uncertain_text) pane.appendChild(el("p", "bubble-note", p.uncertain_text));
     if (p.uncompressed_used != null) {
       // Story 20: the session's total without compression, next to the one sent (FR-31).
@@ -4124,6 +4141,7 @@ function renderContextBody(pane, shown) {
         })
       )
     );
+    appendBrickNote(pane, p);
     if (owner.ended) {
       pane.appendChild(el("p", "subagent-saving", `${t("main.ctx.stays_in_subagent")} ${subSaving(owner.ended)}`));
     }
@@ -4135,11 +4153,11 @@ function renderContextBody(pane, shown) {
 
 // « Lecture groupée », « Texte exact », and « Corps JSON » in chat mode: remembered by the
 // browser, a reading comfort, not a state of the harness.
-function ctxModeSwitch(chat) {
+function ctxModeSwitch(chat, owner) {
   const group = el("div", "ctx-view-mode");
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", t("main.ctx.mode_label"));
-  const current = ctxMode(chat);
+  const current = ctxMode(chat, owner);
   for (const [id, label] of CTX_MODES) {
     if (id === "body" && !chat) continue;
     const button = el("button", "ctx-mode-button", label());
@@ -4157,7 +4175,7 @@ function ctxModeSwitch(chat) {
 function renderCalls(owner, turn, chat) {
   const list = el("div", "ctx-calls");
   const calls = ctxCalls(owner);
-  const mode = ctxMode(chat);
+  const mode = ctxMode(chat, owner);
   calls.forEach((call, i) => {
     const last = i === calls.length - 1;
     const section = el("section", "ctx-call");
@@ -4167,7 +4185,9 @@ function renderCalls(owner, turn, chat) {
     if (mode === "exact") {
       section.append(...exactParts(call, owner, last, turn));
     } else {
-      section.appendChild(mode === "body" ? bodyPart(call) : readPart(call, turn, chat));
+      section.appendChild(
+        mode === "body" ? bodyPart(call) : mode === "simple" ? simplePart(call, chat) : readPart(call, turn, chat)
+      );
       section.appendChild(producedPart(call, owner, turn, last));
     }
     list.appendChild(section);
@@ -4204,6 +4224,53 @@ function callHead(call, i, n, owner, turn, last) {
   }
   head.appendChild(el("p", "ctx-call-figures", figures));
   return head;
+}
+
+// E6 (H-17): « Hors brique » said where it shows, in one written line (the gauge's legend,
+// the sections' margins and the comparison use the same words); only when the context holds
+// something no brick provides.
+function appendBrickNote(pane, p) {
+  if (!(p.segments ?? []).some((s) => !s.brick)) return;
+  pane.appendChild(el("p", "ctx-brick-note", t("main.ctx.brick_note", { name: DISCIPLINE_NAMES.neutral })));
+}
+
+// ---- « Lecture simple » (E6): the system prompt, the exchanges, the messages ----
+
+// What a segment says, as the model reads it: the chat body's fragments are decoded.
+const segmentText = (s, chat) => (chat ? decodeFragment(s.text) : s.text);
+
+// The three things a first turn is made of, each as the text itself (never summarised); what
+// this reading leaves out is named, with a click to the exact text: nothing is hidden.
+function simplePart(call, chat) {
+  const p = call.context;
+  const part = el("div", "ctx-read ctx-simple");
+  part.appendChild(el("h4", "ctx-part-title", t("main.ctx.read_title")));
+  const groups = [
+    ["system_prompt", "main.ctx.simple.system"],
+    ["history", "main.ctx.simple.history"],
+    ["user_message", "main.ctx.simple.messages"],
+  ];
+  for (const [kind, title] of groups) {
+    const segments = p.segments.filter((s) => s.kind === kind);
+    if (!segments.length) continue;
+    const block = el("div", "ctx-simple-block");
+    block.dataset.simple = kind;
+    setLinks(block, [...segments.flatMap((s) => [s.brick, s.component]), `call:${call.id}`]);
+    block.appendChild(el("h5", "ctx-simple-title", t(title)));
+    for (const s of segments) block.appendChild(el("pre", "ctx-simple-text", segmentText(s, chat)));
+    part.appendChild(block);
+  }
+  const left = [...new Set(p.segments.filter((s) => !["system_prompt", "history", "user_message", "template"].includes(s.kind)).map((s) => s.label_text))];
+  if (p.segments.some((s) => s.kind === "template")) left.push(t("main.ctx.simple.template"));
+  const note = el("p", "ctx-simple-note");
+  note.append(left.length ? t("main.ctx.simple.left_out", { what: left.join(", ") }) : t("main.ctx.simple.nothing_else"));
+  const exact = el("button", "ctx-mode-button ctx-simple-exact", t("main.ctx.simple.see_exact"));
+  exact.type = "button";
+  exact.dataset.focusKey = `simple-exact:${call.id}`;
+  exact.addEventListener("click", () => setCtxMode("exact"));
+  note.append(" ", exact);
+  part.appendChild(note);
+  return part;
 }
 
 // ---- « Lu » : the grouped reading ----
