@@ -152,3 +152,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:38 · N0 · CI · verte · e6374db7
 - 2026-12-20 23:38 · N0 · fusion · PR #277 MERGED 447fdf19 · 447fdf19
 - 2026-12-20 23:38 · N0 · attente humaine · jouer le relevé (commandes en tête de rapport-essai-n0.md), puis lire le verdict avant N1, N5, N8 · 447fdf19
+- 2026-12-20 23:40 · P0 · dev · fini : banc tools/bench/v2p0_planning_bench.py, 11 tests sans réseau, rapport-banc-planification-v2.md ; aucune mesure, relevé à rejouer par Anaël · f04d262c
+- 2026-12-20 23:40 · P0 · second-avis · lancé (Haiku) · f04d262c
