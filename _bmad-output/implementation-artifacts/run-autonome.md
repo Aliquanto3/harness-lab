@@ -756,3 +756,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:43 · G7 · review · lancé (Opus) · da22c95b
 - 2026-12-20 13:46 · R4 · dev · fini : légende cédée attendue à 1366 et 1280, title des segments contrôlé, EXPERIENCE et DESIGN alignés ; E2E 135/135 ; PR #254 · b0b71795
 - 2026-12-20 13:46 · R4 · second-avis · lancé (Haiku) · b0b71795
+- 2026-12-20 13:47 · R4 · second-avis · 4 low (projection non testée, bornes 1440/1441 non testées, formulation d'EXPERIENCE:141, ligne périmée du CHANGELOG 2.6.0) ; pas de revue supplémentaire (test et doc seulement) · b0b71795
