@@ -726,3 +726,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:07 · F7 · review · passe 2 lancée (Sonnet) · d2c32f8c
 - 2026-12-20 13:07 · R3 · dev · relancé (Sonnet) : échec E2E native_tools (--color-produced-soft) présent sur main · -
 - 2026-12-20 13:09 · F7 · review · passe 2 : aucun constat · d2c32f8c
+- 2026-12-20 13:09 · R3 · dev · native_tools : attente périmée depuis la charte 2.1 (2d566e20, fond du produit égal à celui des sections) ; clause retirée, jeton gardé ; E2E 129/129 · 85ef9490
+- 2026-12-20 13:09 · E6 · dev · lancé (Sonnet), avant la fusion de F7 (fichiers distincts sauf ui.yaml main) · 07cd4f67
