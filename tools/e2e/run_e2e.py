@@ -22337,8 +22337,9 @@ def _projection_on(page: Page) -> bool:
 
 def _tab_to(page: Page, selector: str, limit: int = 80) -> bool:
     """Tab from the top of the page until `selector` holds the focus (keyboard reachability)."""
-    page.evaluate("() => document.activeElement?.blur()")
-    page.locator("body").focus()
+    # From the skip link, the page's first control: a blur leaves the sequential focus
+    # navigation's starting point on the last element clicked.
+    page.evaluate("() => document.querySelector('.skip-link')?.focus()")
     for _ in range(limit):
         page.keyboard.press("Tab")
         if page.evaluate("(q) => document.activeElement?.matches(q) ?? false", selector):
@@ -22483,7 +22484,10 @@ def _projection_stage(r: Run) -> None:
         f"{after_reload['strip']} puis {after_reset['strip']}",
     )
     # The module's own default: « Skills et hooks » puts Orchestration on stage; back to the
-    # first module, its default (Contexte LLM): the choice made there was dropped.
+    # first module, its default (Contexte LLM): the choice made there was dropped. (A choice
+    # made with no scenario, after « Réinitialiser », would belong to the next module.)
+    r.launch("bare_llm")
+    time.sleep(0.3)
     page.locator('#stage-strip .stage-strip-item[data-pane="schema"]').click()
     time.sleep(0.3)
     r.launch("hooks")

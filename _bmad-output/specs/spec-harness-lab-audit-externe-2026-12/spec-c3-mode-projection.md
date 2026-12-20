@@ -44,5 +44,17 @@ Maquette validée : `docs/audit-externe/maquettes/c3-projection-2026-12-20.html`
 ## Reports
 - En allemand, projection à 840 px (1280 px zoomé à 150 %) : la page défile encore de 25 px (non mesuré avant C3 ; `linked_view` ne contrôle ces largeurs qu'en français).
 - En projection, le titre du Panneau des briques (23 px) pousse ses boutons ⛶ et « — » hors du volet de 280 px (déjà avant C3).
-- En scène, le menu « Volets ▾ » garde ses cases : elles valent pour la vue « 4 volets ».
+- En scène, le menu « Volets ▾ » garde ses cases : elles valent pour la vue « 4 volets », sauf pour les deux volets en scène, toujours affichés (revue, passe 1).
 - Documentation (`docs/guide.md`) : le mode projection est maintenant sur les six pages, avec la scène du Harnais.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 7c50431c, CI absente : branche non poussée avant la revue, CI sur PR)
+Rebasée sur origin/main (F1, G4), sans conflit.
+- Important · medium · second avis 1 · corrigé : un volet masqué par « — » en « 4 volets » s'affichait en scène (règle `[data-stage-slot]` plus forte que `.is-hidden`) avec sa puce « + Nom » et sa case décochée. Un volet mis en scène est désormais démasqué (`unhide` de `createStage`, enregistré, puce et menu redessinés) ; `revealPane` démasquait déjà. E2E `projection_pages`.
+- Important · low · second avis 2 · corrigé : un choix fait sans module (transverse, après « Réinitialiser ») était effacé au premier module ; il est maintenant rattaché au module suivant, et seul un passage entre deux modules non nuls différents le remet à zéro. E2E réaligné (choix fait dans le module 1 avant « Skills et hooks ») et cas transverse ajouté.
+- Nit · low · second avis 3 · corrigé : `barre_du_bas` contrôle la barre du bas en scène (défaut de la projection) ; le défilement horizontal en scène était déjà couvert.
+- Nit · low · second avis 4 · rejeté : « 4 volets » gardé au changement de module, voulu (état d'affichage).
+- Nit · low · revue · corrigé : `_tab_to` partait du dernier élément cliqué (point de départ de la navigation séquentielle), « 4 volets » manqué après un clic dessus ; il part du lien d'évitement.
+- Pre-existing · low · revue · reporté (C2) : en allemand à 1280 × 720 en projection, après « Unterhaltung leeren », la jauge (« … · nächste Runde ») tronque la pastille « NETZWE… » et le nom du modèle « harness-la… » ; `barre_du_bas` ne contrôle pas cet état.
+- Rendu vérifié (captures E2E, 1280 × 720, fr et de) : scène lisible, conversation entière, aucun défilement horizontal ; clavier (Tab, Entrée) et focus visible sur le bandeau et « 4 volets ».
