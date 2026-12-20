@@ -723,7 +723,7 @@ sheets:
     purpose_text: "Couper une question à plusieurs sauts en sous-questions simples, cherchées chacune à part, dont les listes sont fusionnées par rangs réciproques."
     when_text: "À utiliser pour les questions qui demandent deux documents ou plus. À éviter pour une question factuelle simple : les sous-questions éloignent des bons passages et multiplient les recherches."
     cost_text: "Un appel de modèle, puis une recherche par sous-question (quatre au plus) : le temps de recherche et d'embedding est multiplié d'autant, le prompt final ne change pas de taille."
-    literature_text: "Press et al. mesurent un « écart de compositionnalité » : un modèle répond aux sous-questions mais pas à la question composée, et poser les sous-questions explicitement le réduit. MultiHop-RAG montre que le multi-sauts reste difficile pour les systèmes RAG (hypothèse H10 du cadrage : l'écart vient en partie du raisonnement et de la synthèse, pas seulement de la recherche)."
+    literature_text: "Press et al. mesurent un « écart de compositionnalité » : un modèle répond aux sous-questions mais pas à la question composée, et poser les sous-questions explicitement le réduit. MultiHop-RAG montre que le multi-sauts reste difficile pour les systèmes RAG (hypothèse du cadrage : l'écart vient en partie du raisonnement et de la synthèse, pas seulement de la recherche)."
     bench_text: ""
     sources:
       - label_text: "Press et al., Measuring and Narrowing the Compositionality Gap in Language Models (2022)"
@@ -820,7 +820,7 @@ sheets:
     purpose_text: "Ranger les vecteurs des chunks dans une base SQLite avec l'extension sqlite-vec, un seul fichier sur disque, et retrouver les plus proches d'un autre. C'est le vector store de la brique RAG."
     when_text: "À utiliser comme point de départ : rien à installer en plus, l'index persiste dans un fichier. À éviter si l'extension ne se charge pas dans ce Python : le RAG le dit. Une recherche exhaustive devient lente quand le corpus grossit beaucoup, ce qui n'est pas le cas ici."
     cost_text: "Écriture de tous les vecteurs à l'indexation, puis une lecture des vecteurs à chaque question ; la taille du fichier croît avec le nombre de chunks et la dimension du modèle. Pas de service à lancer."
-    literature_text: "Le cadrage (H14) pose que la base vectorielle change surtout la latence, la mémoire et le coût, peu la qualité : partiellement soutenue. Les mesures citées portent sur des index approchés (rappel ANN, filtrage, suppressions dans HNSW) ; les quatre vector stores de l'atelier cherchent de façon exhaustive et classent les chunks de la même manière, aux égalités de score et aux arrondis près, donc ces écarts de rappel ne s'y observent pas."
+    literature_text: "Le cadrage pose que la base vectorielle change surtout la latence, la mémoire et le coût, peu la qualité : partiellement soutenue. Les mesures citées portent sur des index approchés (rappel ANN, filtrage, suppressions dans HNSW) ; les quatre vector stores de l'atelier cherchent de façon exhaustive et classent les chunks de la même manière, aux égalités de score et aux arrondis près, donc ces écarts de rappel ne s'y observent pas."
     bench_text: ""
     sources:
       - label_text: "arXiv 2411.07396"
@@ -833,7 +833,7 @@ sheets:
     purpose_text: "Garder les vecteurs en mémoire et comparer la question à chacun, un par un, en Python pur, sans index ni fichier : la référence la plus simple, celle dont les autres doivent retrouver le classement."
     when_text: "À utiliser pour comprendre ce qu'un vector store fait, ou comme témoin des autres. À éviter sur un gros corpus : chaque question relit tous les vecteurs, et rien n'est gardé entre deux lancements."
     cost_text: "Aucune dépendance et aucune écriture sur disque ; la mémoire croît avec le nombre de chunks et la dimension, et le temps d'une question croît avec le nombre de chunks."
-    literature_text: "Le cadrage (H14) pose que la base vectorielle change surtout la latence, la mémoire et le coût, peu la qualité : partiellement soutenue. Cette option est la recherche exacte à laquelle les index approchés de ces études se comparent ; ici les quatre options classent de la même façon (aux égalités de score et aux arrondis près), les écarts mesurables sont le temps et la mémoire."
+    literature_text: "Le cadrage pose que la base vectorielle change surtout la latence, la mémoire et le coût, peu la qualité : partiellement soutenue. Cette option est la recherche exacte à laquelle les index approchés de ces études se comparent ; ici les quatre options classent de la même façon (aux égalités de score et aux arrondis près), les écarts mesurables sont le temps et la mémoire."
     bench_text: ""
     sources:
       - label_text: "arXiv 2411.07396"
@@ -846,7 +846,7 @@ sheets:
     purpose_text: "Ranger les vecteurs dans un index FAISS, la bibliothèque de recherche de vecteurs de Meta, en produit scalaire exact sur des vecteurs normalisés (donc le cosinus), écrit sur disque puis relu."
     when_text: "À utiliser pour voir ce qu'apporte une bibliothèque spécialisée, ou pour comparer sa mémoire et sa latence. À éviter sans l'extra « rag-alt » : FAISS n'est pas installé par défaut, l'étape donne la commande à lancer."
     cost_text: "Une dépendance de plus, importée une fois et gardée en mémoire (HarnessLab en annonce le coût) ; un fichier d'index écrit à l'indexation. L'index est exact ici : FAISS sait aussi chercher de façon approchée, plus vite et moins juste, ce que l'atelier ne fait pas."
-    literature_text: "Le cadrage (H14) pose que la base vectorielle change surtout la latence, la mémoire et le coût, peu la qualité : partiellement soutenue. Les études citées mesurent des index approchés, pas l'index exact de l'atelier : leurs pertes de rappel ne s'y retrouvent pas."
+    literature_text: "Le cadrage pose que la base vectorielle change surtout la latence, la mémoire et le coût, peu la qualité : partiellement soutenue. Les études citées mesurent des index approchés, pas l'index exact de l'atelier : leurs pertes de rappel ne s'y retrouvent pas."
     bench_text: ""
     sources:
       - label_text: "arXiv 2411.07396"
@@ -859,7 +859,7 @@ sheets:
     purpose_text: "Ranger les vecteurs dans une table LanceDB, une base vectorielle embarquée, créée sur disque puis interrogée avec la distance cosinus."
     when_text: "À utiliser pour voir une base vectorielle complète (table, colonnes) plutôt qu'une simple bibliothèque. À éviter sans l'extra « rag-alt » : LanceDB n'est pas installé par défaut, l'étape donne la commande à lancer."
     cost_text: "Une dépendance de plus, importée une fois et gardée en mémoire (HarnessLab en annonce le coût) ; un dossier de table écrit à l'indexation. La recherche reste exacte ici : aucun index approché n'est construit."
-    literature_text: "Le cadrage (H14) pose que la base vectorielle change surtout la latence, la mémoire et le coût, peu la qualité : partiellement soutenue. Les études citées portent sur des index approchés (rappel ANN, filtrage, suppressions) ; ici la recherche est exacte et l'ordre est celui des autres options, aux égalités de score et aux arrondis près."
+    literature_text: "Le cadrage pose que la base vectorielle change surtout la latence, la mémoire et le coût, peu la qualité : partiellement soutenue. Les études citées portent sur des index approchés (rappel ANN, filtrage, suppressions) ; ici la recherche est exacte et l'ordre est celui des autres options, aux égalités de score et aux arrondis près."
     bench_text: ""
     sources:
       - label_text: "arXiv 2411.07396"
@@ -872,7 +872,7 @@ sheets:
     purpose_text: "Demander au vector store les chunks dont le vecteur est le plus proche de celui de la question, par similarité cosinus, sans seuil : les k plus proches, pertinents ou non."
     when_text: "À utiliser quand la question et le passage disent la même chose avec d'autres mots. À éviter seule pour un sigle, un code ou un nombre exact, que BM25 retrouve mieux : le cadrage compare les deux. Il n'y a pas de seuil : un corpus sans réponse rend quand même k chunks."
     cost_text: "Un embedding de la question, puis une recherche dans le vector store ; le nombre de candidats (1 à 20) ne change presque pas le temps, mais décide de ce que la suite peut reclasser."
-    literature_text: "Le cadrage (H1) pose que l'hybride (BM25, dense, reranker) domine le dense seul à coût proche : partiellement soutenue. L'hybride avec reranker gagne (rappel@5 de 0,59 à 0,82), mais une fusion RRF non réglée peut faire moins bien que le dense. Le dense seul est donc le point de comparaison de ces études."
+    literature_text: "Le cadrage pose que l'hybride (BM25, dense, reranker) domine le dense seul à coût proche : partiellement soutenue. L'hybride avec reranker gagne (rappel@5 de 0,59 à 0,82), mais une fusion RRF non réglée peut faire moins bien que le dense. Le dense seul est donc le point de comparaison de ces études."
     bench_text: ""
     sources:
       - label_text: "arXiv 2604.01733"
@@ -883,7 +883,7 @@ sheets:
     purpose_text: "Chercher par mots-clés, sans embedding : les chunks qui partagent des mots avec la question passent devant, un mot rare pesant plus qu'un mot courant (BM25, k1 = 1,5 et b = 0,75)."
     when_text: "À utiliser pour un sigle, un code, un nombre ou un nom exact qu'un embedding peut manquer. À éviter seule quand la question n'emploie pas les mots du corpus : aucun mot commun, aucun résultat utile."
     cost_text: "Aucun modèle : un index lexical construit à l'indexation (termes et fréquences), lu à chaque question. Le temps et la mémoire sont faibles devant ceux d'un embedding."
-    literature_text: "Le cadrage (H1) pose que l'hybride (BM25, dense, reranker) domine le dense seul à coût proche : partiellement soutenue. BM25 y apporte la correspondance exacte des mots que le dense manque ; l'étude mesure l'ensemble, pas BM25 seul."
+    literature_text: "Le cadrage pose que l'hybride (BM25, dense, reranker) domine le dense seul à coût proche : partiellement soutenue. BM25 y apporte la correspondance exacte des mots que le dense manque ; l'étude mesure l'ensemble, pas BM25 seul."
     bench_text: ""
     sources:
       - label_text: "arXiv 2604.01733"
@@ -894,7 +894,7 @@ sheets:
     purpose_text: "Combiner le classement dense et le classement BM25 en un seul : chaque chunk gagne 1 / (60 + son rang) dans chaque liste, et les sommes décident. Un chunk bien classé par les deux passe devant. C'est la recherche hybride."
     when_text: "À utiliser quand BM25 et le dense retrouvent des chunks différents. À éviter sans les deux recherches : la fusion n'a rien à combiner. La constante 60 n'est pas réglée pour ce corpus, ce que le cadrage signale comme un risque."
     cost_text: "Aucun modèle : un calcul sur deux petites listes. Le coût vient des deux recherches qu'il faut faire au lieu d'une."
-    literature_text: "Le cadrage (H1) pose que l'hybride domine le dense seul à coût proche : partiellement soutenue. L'étude citée trouve qu'une fusion RRF non réglée peut faire moins bien que le dense seul : le gain de l'hybride dépend de ses réglages, il n'est pas acquis."
+    literature_text: "Le cadrage pose que l'hybride domine le dense seul à coût proche : partiellement soutenue. L'étude citée trouve qu'une fusion RRF non réglée peut faire moins bien que le dense seul : le gain de l'hybride dépend de ses réglages, il n'est pas acquis."
     bench_text: ""
     sources:
       - label_text: "arXiv 2604.01733"
@@ -905,7 +905,7 @@ sheets:
     purpose_text: "Relire la question et chaque candidat ensemble avec le modèle de reranking que la brique RAG déclare, noter leur pertinence, puis réordonner : le reranker juge mieux que la comparaison de deux vecteurs calculés séparément."
     when_text: "À utiliser quand le bon passage est parmi les candidats mais pas en tête. À éviter quand il n'est pas parmi eux : le reranker ne cherche pas, il réordonne. Son score n'est pas celui du dense et ne se compare à aucun autre : seul l'ordre compte."
     cost_text: "Un passage du modèle par candidat et par question, bien plus lent qu'une comparaison de vecteurs : c'est pourquoi il ne voit que les candidats retenus. Le modèle occupe de la mémoire tant qu'il est chargé."
-    literature_text: "Le cadrage (H1) pose que l'hybride avec reranker domine le dense seul à coût proche : partiellement soutenue. L'hybride avec reranker gagne (rappel@5 de 0,59 à 0,82) dans l'étude citée, qui mesure l'ensemble de la chaîne et non le reranker seul."
+    literature_text: "Le cadrage pose que l'hybride avec reranker domine le dense seul à coût proche : partiellement soutenue. L'hybride avec reranker gagne (rappel@5 de 0,59 à 0,82) dans l'étude citée, qui mesure l'ensemble de la chaîne et non le reranker seul."
     bench_text: ""
     sources:
       - label_text: "arXiv 2604.01733"
@@ -916,7 +916,7 @@ sheets:
     purpose_text: "Faire écrire la réponse par le modèle actif de l'atelier, à partir du prompt augmenté (la consigne, les extraits et la question), avec les bornes d'un tour : réserve de sortie et budget de raisonnement."
     when_text: "À utiliser pour voir la réponse que produit la chaîne. À éviter pour juger la recherche seule : une mauvaise réponse peut venir de la synthèse autant que de la recherche. La réponse ne rejoint pas la conversation."
     cost_text: "Un appel de modèle : le temps de lire le prompt, qui grandit avec le contexte, puis d'écrire la réponse, sur processeur pour un modèle local ; avec un modèle en nuage, des tokens facturés."
-    literature_text: "Le cadrage (H10) pose qu'un petit modèle local suffit si la recherche est bonne et que l'écart vient de la synthèse : partiellement soutenue. L'écart se concentre sur le raisonnement et l'intégration des passages, et reste réel même avec un contexte parfait."
+    literature_text: "Le cadrage pose qu'un petit modèle local suffit si la recherche est bonne et que l'écart vient de la synthèse : partiellement soutenue. L'écart se concentre sur le raisonnement et l'intégration des passages, et reste réel même avec un contexte parfait."
     bench_text: ""
     sources:
       - label_text: "LIT-RAGBench"
@@ -927,7 +927,7 @@ sheets:
     purpose_text: "S'arrêter avant le modèle : le prompt est construit et montré, rien n'est envoyé, aucune réponse n'est écrite."
     when_text: "À utiliser pour juger la recherche et le contexte sans la génération, ou pour voir ce que le modèle recevrait. À éviter pour juger la qualité d'une réponse : il n'y en a pas."
     cost_text: "Aucun appel de modèle, donc ni temps de génération ni token facturé : seul le coût des étapes précédentes reste."
-    literature_text: "Le cadrage (H10) pose que l'écart d'un petit modèle vient de la synthèse plus que de la recherche : partiellement soutenue. C'est ce qui justifie de mesurer la recherche à part, sans génération. Les hypothèses du cadrage ne couvrent pas l'option elle-même."
+    literature_text: "Le cadrage pose que l'écart d'un petit modèle vient de la synthèse plus que de la recherche : partiellement soutenue. C'est ce qui justifie de mesurer la recherche à part, sans génération. Les hypothèses du cadrage ne couvrent pas l'option elle-même."
     bench_text: ""
     sources:
       - label_text: "LIT-RAGBench"
@@ -994,7 +994,7 @@ sheets:
     purpose_text: "Ne rien indexer : laisser le modèle chercher lui-même dans les fichiers du corpus, avec trois outils (list_files, grep, read_file) confinés à la copie de travail, une action par tour, jusqu'à ANSWER ou au plafond de six tours. Ce que les outils renvoient devient le contexte."
     when_text: "À utiliser sur un corpus volatil, qui change souvent : rien à reconstruire, un document ajouté est trouvé dès la requête suivante. À éviter quand la requête doit être rapide ou peu coûteuse, et sur un grand corpus : l'avantage s'efface vers 100 à 1 000 documents. Un petit modèle peut ne pas suivre le protocole : la boucle s'arrête alors avec un avertissement."
     cost_text: "Construction et mise à jour nulles : aucun index. Chaque requête coûte plusieurs appels au modèle (un par tour, prompt relu à chaque fois) puis la génération : le temps Requête le montre, à comparer au RAG dense dans l'onglet Comparer les exécutions."
-    literature_text: "Hypothèse H5, partiellement soutenue : la recherche agentique égale le RAG mais coûte plus, 3,3 fois plus de tokens (arXiv 2601.07711) et jusqu'à 107 s par requête (arXiv 2610.05750) ; elle gagne sur un corpus volatil, ce qui n'a jamais été testé. Les mesures sur le PC cible restent à faire."
+    literature_text: "Hypothèse du cadrage, partiellement soutenue : la recherche agentique égale le RAG mais coûte plus, 3,3 fois plus de tokens (arXiv 2601.07711) et jusqu'à 107 s par requête (arXiv 2610.05750) ; elle gagne sur un corpus volatil, ce qui n'a jamais été testé. Les mesures sur le PC cible restent à faire."
     bench_text: ""
     sources:
       - label_text: "arXiv 2601.07711 : recherche agentique sur fichiers, 3,3 fois plus de tokens qu'un RAG"
@@ -1005,7 +1005,7 @@ sheets:
     purpose_text: "Chercher sans vecteurs dans un arbre de sections construit une fois (le corpus, ses documents, leurs sections, avec titre et résumé) : le modèle descend un niveau à la fois en choisissant au plus deux nœuds, et le texte entier des sections atteintes devient le contexte."
     when_text: "À utiliser sur des documents longs et structurés, quand la question vise une section précise. À éviter sur un corpus qui change souvent (l'arbre est à refaire) ou quand les titres et résumés disent mal le contenu : un mauvais choix au premier niveau perd la réponse."
     cost_text: "La construction de l'arbre est le coût Construction : par la règle, quelques millisecondes et aucun token ; par le modèle (« Reconstruire »), un appel par nœud. Chaque requête coûte un appel par niveau (deux sur le corpus livré) puis la génération. Une mise à jour recalcule le sous-arbre du document touché."
-    literature_text: "Hypothèse H4, partiellement soutenue, surtout par l'éditeur : PageIndex gagnerait sur les documents longs et structurés, à coût LLM supérieur. Une étude indépendante sur 50 questions mesure une latence d'environ 1,7 fois celle d'un RAG (arXiv 2604.14222). L'arbre livré ici est calculé par une règle, sans modèle."
+    literature_text: "Hypothèse du cadrage, partiellement soutenue, surtout par l'éditeur : PageIndex gagnerait sur les documents longs et structurés, à coût LLM supérieur. Une étude indépendante sur 50 questions mesure une latence d'environ 1,7 fois celle d'un RAG (arXiv 2604.14222). L'arbre livré ici est calculé par une règle, sans modèle."
     bench_text: ""
     sources:
       - label_text: "PageIndex (Vectify AI), recherche sans vecteurs par arbre de sections"
@@ -1017,7 +1017,7 @@ sheets:
     purpose_text: "Choisir pour chaque question la stratégie de recherche parmi celles que la chaîne sait faire (RAG dense, hybride, + reranking), avec un classifieur NLI local (deberta-v3-xsmall zero-shot, ONNX) : chaque stratégie est une hypothèse, la plus probable gagne, et les étapes qu'elle n'utilise pas sont sautées."
     when_text: "À utiliser pour voir ce qu'un choix par question coûte et rapporte, face à une chaîne figée. À éviter quand une seule stratégie convient au corpus : le routeur ajoute un appel et peut se tromper. Il ne fait qu'écarter des étapes de la chaîne, il n'en ajoute jamais."
     cost_text: "Rien à la construction ni à la mise à jour. À chaque requête, un passage du classifieur par stratégie candidate (quelques dizaines de millisecondes sur CPU) ; le banc a mesuré 351 Mo de RAM ajoutée. Il fait gagner le temps des étapes qu'il écarte."
-    literature_text: "Hypothèse H6, partiellement soutenue : le routage par requête bat le meilleur choix figé, mais le gain est modeste et loin de l'oracle (43,7 contre 39,3 figé et 60,8 oracle, RAGRouter-Bench) ; il porte surtout sur le coût (Adaptive-RAG)."
+    literature_text: "Hypothèse du cadrage, partiellement soutenue : le routage par requête bat le meilleur choix figé, mais le gain est modeste et loin de l'oracle (43,7 contre 39,3 figé et 60,8 oracle, RAGRouter-Bench) ; il porte surtout sur le coût (Adaptive-RAG)."
     bench_text: "Le routage n'a pas été mesuré par le banc préalable (filtre et ancrage seulement). Les hypothèses de routage et le seuil de 50 % sont des propositions. deberta-v3-xsmall est le modèle que le banc de la V2 avait retenu pour le routage par spécialité."
     sources:
       - label_text: "RAGRouter-Bench : routage par requête, 43,7 contre 39,3 figé et 60,8 oracle"
@@ -1028,7 +1028,7 @@ sheets:
     purpose_text: "Le même choix de stratégie par l'API de décision d'OpenRouter : une question « choice » qui rend une étiquette, ses probabilités et une confiance. Modèle par défaut : Jev 1.14 (TypeSafe). L'option est grisée sans la clé OPENROUTER_API_KEY."
     when_text: "À utiliser pour comparer un modèle de décision et un classifieur local sur le même choix. À éviter hors ligne, ou sur des documents réels : un modèle cloud ne reçoit que le corpus fictif Exemplia, et l'option est refusée sur une copie de travail modifiée."
     cost_text: "Rien à la construction ni à la mise à jour. Un appel d'API par question, de 70 à 500 ms annoncés, facturé à l'entrée ; la dépense compte dans le plafond de dépense de la séance ([finops] max_session_usd)."
-    literature_text: "Hypothèse H6, partiellement soutenue : gain modeste du routage par requête, surtout sur le coût (RAGRouter-Bench, Adaptive-RAG). La forme « choice » de l'endpoint alpha n'a pas été appelée par le banc : elle suit la documentation et reste à vérifier."
+    literature_text: "Hypothèse du cadrage, partiellement soutenue : gain modeste du routage par requête, surtout sur le coût (RAGRouter-Bench, Adaptive-RAG). La forme « choice » de l'endpoint alpha n'a pas été appelée par le banc : elle suit la documentation et reste à vérifier."
     bench_text: "Non mesuré en routage. Sur l'ancrage, Jev 1.14 a accepté 0 % des affirmations non étayées du jeu fictif, contre 23 % dans l'article cité par le cadrage."
     sources:
       - label_text: "RAGRouter-Bench : routage par requête, 43,7 contre 39,3 figé et 60,8 oracle"
@@ -1039,7 +1039,7 @@ sheets:
     purpose_text: "Garder ou rejeter chaque passage classé avant le contexte, sur le score du reranker de la brique : au-dessus du seuil, le passage est gardé ; en dessous, il est rejeté ou, cascade active, jugé par le SLM. Le banc préalable a retenu ce reranker comme filtre local par défaut."
     when_text: "À utiliser pour retirer du contexte les passages hors sujet qui distraient le modèle. À éviter avec un seuil haut : un passage utile rejeté ne revient pas, et la réponse perd son appui. Le score d'un reranker n'est pas une probabilité calibrée : son seuil ne vaut que pour ce modèle."
     cost_text: "Rien à la construction ni à la mise à jour. À chaque requête, un passage du reranker par candidat (141 ms médian au banc), même si un Reranking précède : le filtre relit les candidats."
-    literature_text: "Hypothèse H7, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité. Son exactitude est proche d'un LLM, mais il accepte plus d'affirmations non étayées ; aucune étude ne porte sur un pipeline complet."
+    literature_text: "Hypothèse du cadrage, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité. Son exactitude est proche d'un LLM, mais il accepte plus d'affirmations non étayées ; aucune étude ne porte sur un pipeline complet."
     bench_text: "Banc préalable (jeu fictif, 279 paires en fr, en, de) : au seuil 0,02, le reranker garde 95 % des passages attendus et écarte 64 % des passages hors sujet (92 % au seuil 0,5). Seuil ajusté sur le jeu lui-même : optimiste."
     sources:
       - label_text: "Towards AI : Jev comme juge de vérification d'affirmations (23 % contre 13 %)"
@@ -1050,7 +1050,7 @@ sheets:
     purpose_text: "Garder ou rejeter chaque passage par l'API de décision : une question « noul » qui rend la probabilité du oui à « ce passage suffit-il à répondre ? ». Modèle par défaut : PPLX Decider Flash 1.2, le choix cloud du banc. L'option est grisée sans clé."
     when_text: "À utiliser pour comparer un modèle de décision au reranker sur le même tri. À éviter hors ligne ou sur des documents réels : seul le corpus fictif Exemplia part au cloud."
     cost_text: "Rien à la construction. Un appel d'API par candidat et par question (249 ms médian au banc), facturé à l'entrée ; la dépense compte dans le plafond de dépense de la séance."
-    literature_text: "Hypothèse H7, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité ; aucune étude ne porte sur un pipeline complet."
+    literature_text: "Hypothèse du cadrage, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité ; aucune étude ne porte sur un pipeline complet."
     bench_text: "Au seuil 0,13, PPLX Decider Flash 1.2 garde 95 % des passages attendus et écarte 79 % des passages hors sujet (AUC 0,92), mieux que le reranker livré. Seuil ajusté sur le jeu : optimiste."
     sources:
       - label_text: "Towards AI : Jev comme juge de vérification d'affirmations (23 % contre 13 %)"
@@ -1061,7 +1061,7 @@ sheets:
     purpose_text: "Contrôler chaque phrase de la réponse (huit au plus) contre les passages du contexte, avec le NLI local deberta-v3-xsmall : au-dessus du seuil, la phrase est ancrée ; en dessous, elle est dite non ancrée ou, cascade active, jugée par le SLM. Le contrôle signale, il ne corrige pas la réponse."
     when_text: "À utiliser pour repérer une réponse qui ajoute ou change un fait, un chiffre ou une condition. À éviter comme garantie : le classifieur laisse passer une partie des affirmations non étayées, et il ne lit que 512 tokens (un contexte long est coupé)."
     cost_text: "Rien à la construction. À chaque requête, un passage du classifieur par phrase (28 ms médian au banc) ; 351 Mo de RAM ajoutée."
-    literature_text: "Hypothèse H7, non démontrée : un modèle de décision accepte 23 % d'affirmations non étayées contre 13 % pour un LLM (Towards AI) ; aucune étude ne porte sur un pipeline complet."
+    literature_text: "Hypothèse du cadrage, non démontrée : un modèle de décision accepte 23 % d'affirmations non étayées contre 13 % pour un LLM (Towards AI) ; aucune étude ne porte sur un pipeline complet."
     bench_text: "Au seuil 0,20, deberta-v3-xsmall accepte 9 % des affirmations non étayées (IC 5 à 16 %) en gardant 81 % des étayées. Le SLM juge du banc (Qwen3.5-2B avec grammaire et probabilité) en acceptait 64 % : la cascade n'est pas validée, et le juge d'ici (le modèle actif, sans grammaire) n'a pas été mesuré. Seuil ajusté sur le jeu : optimiste."
     sources:
       - label_text: "Towards AI : Jev comme juge de vérification d'affirmations (23 % contre 13 %)"
@@ -1072,7 +1072,7 @@ sheets:
     purpose_text: "Le même contrôle par l'API de décision : une question « noul » par phrase, « l'affirmation est-elle entièrement étayée par les passages ? ». Modèle par défaut : Jev 1.14 (TypeSafe), le choix cloud du banc. L'option est grisée sans clé."
     when_text: "À utiliser pour comparer un modèle de décision et un classifieur local sur les mêmes phrases. À éviter hors ligne ou sur des documents réels : seul le corpus fictif Exemplia part au cloud."
     cost_text: "Rien à la construction. Un appel d'API par phrase (246 ms médian au banc), facturé à l'entrée ; la dépense compte dans le plafond de dépense de la séance."
-    literature_text: "Hypothèse H7, non démontrée : 23 % d'affirmations non étayées acceptées par Jev contre 13 % par un LLM dans le seul article publié (Towards AI)."
+    literature_text: "Hypothèse du cadrage, non démontrée : 23 % d'affirmations non étayées acceptées par Jev contre 13 % par un LLM dans le seul article publié (Towards AI)."
     bench_text: "Au seuil 0,59, Jev 1.14 accepte 0 % des affirmations non étayées (IC 0 à 3 %) en gardant 81 % des étayées. Jeu fictif et petit, items traduits les uns des autres : les intervalles sont optimistes."
     sources:
       - label_text: "Towards AI : Jev comme juge de vérification d'affirmations (23 % contre 13 %)"
@@ -1083,7 +1083,7 @@ sheets:
     purpose_text: "Chercher sans vecteurs dans un graphe de connaissances construit une fois : les entités du corpus, leurs relations (avec leurs passages-preuves) et leurs communautés résumées. En local, les entités de la question et leurs voisins à un saut donnent les passages du contexte ; en global, les communautés proches passent chacune par un appel « map »."
     when_text: "À utiliser pour les questions multi-sauts (relier deux procédures, deux services) et globales (une vue d'ensemble d'un thème), sur un corpus stable. À éviter pour un fait simple : il perd sur les faits simples, gagne en multi-sauts et en global. À éviter aussi sur un corpus qui change souvent : le graphe et ses résumés sont à refaire."
     cost_text: "La construction est le coût Construction : par la règle (graphe livré), quelques millisecondes et aucun token, d'où une construction moins chère que le RAG dense ; par le modèle (« Reconstruire »), un appel par passage puis un par communauté, bien plus cher. Une mise à jour refait l'extraction du document, la fusion, les communautés et les résumés touchés. Chaque requête coûte un appel (local) ou trois appels « map » (global), puis la génération."
-    literature_text: "Hypothèses H2 et H13, soutenues : GraphRAG perd sur les faits simples, gagne en raisonnement complexe, et une requête globale coûte ~377 fois un RAG vectoriel (GraphRAG-Bench) ; il hallucine sur les questions sans réponse (arXiv 2502.11371) ; sa mise à jour coûte ~100 fois plus (EraRAG). H12 : empoisonner moins de 0,05 % du corpus fait chuter son exactitude de 95 % à 50 % (arXiv 2508.04276). Le constructeur et la requête locale de l'atelier s'inspirent de LightRAG, en plus simple ; le graphe livré est calculé par une règle, sans modèle."
+    literature_text: "Hypothèses du cadrage, soutenues : GraphRAG perd sur les faits simples, gagne en raisonnement complexe, et une requête globale coûte ~377 fois un RAG vectoriel (GraphRAG-Bench) ; il hallucine sur les questions sans réponse (arXiv 2502.11371) ; sa mise à jour coûte ~100 fois plus (EraRAG). Selon le cadrage, empoisonner moins de 0,05 % du corpus fait chuter son exactitude de 95 % à 50 % (arXiv 2508.04276). Le constructeur et la requête locale de l'atelier s'inspirent de LightRAG, en plus simple ; le graphe livré est calculé par une règle, sans modèle."
     bench_text: ""
     sources:
       - label_text: "GraphRAG-Bench : GraphRAG perd sur les faits simples, requête globale ~377 fois un RAG vectoriel"
@@ -1101,18 +1101,18 @@ sheets:
     purpose_text: "Chercher dans un arbre de résumés construit une fois : les passages regroupés par proximité et résumés, puis les résumés regroupés et résumés à leur tour. La requête note ensemble tous les nœuds de l'arbre (l'« arbre aplati » de l'article) et garde les plus proches."
     when_text: "À utiliser pour les questions de vue d'ensemble, qu'un seul passage ne couvre pas : un résumé de groupe réunit plusieurs documents. À éviter sur un corpus qui change souvent : chaque modification refait les résumés de sa branche, jusqu'à la racine."
     cost_text: "La construction est le coût Construction : par la règle (arbre livré), quelques millisecondes et aucun token ; par le modèle (« Reconstruire »), un appel par résumé, de bas en haut. Une mise à jour découpe le document touché, place ses passages et refait les résumés de sa branche. La requête ne fait aucun appel avant la génération, mais le contexte peut porter des résumés."
-    literature_text: "RAPTOR (Sarthi et al., 2024) regroupe récursivement les passages et les résume, puis cherche sur tous les niveaux de l'arbre ; avec GPT-4, il améliore de 20 points d'exactitude le meilleur résultat sur le banc QuALITY. L'article embarque les passages (SBERT) et les regroupe par mélange de gaussiennes ; l'atelier les regroupe par leurs mots, pour un arbre livré reproductible sans modèle d'embedding. H12 s'applique : chaque résumé est une copie dérivée qui mêle plusieurs documents."
+    literature_text: "RAPTOR (Sarthi et al., 2024) regroupe récursivement les passages et les résume, puis cherche sur tous les niveaux de l'arbre ; avec GPT-4, il améliore de 20 points d'exactitude le meilleur résultat sur le banc QuALITY. L'article embarque les passages (SBERT) et les regroupe par mélange de gaussiennes ; l'atelier les regroupe par leurs mots, pour un arbre livré reproductible sans modèle d'embedding. L'hypothèse du cadrage sur les contenus dérivés s'applique : chaque résumé est une copie dérivée qui mêle plusieurs documents."
     bench_text: ""
     sources:
       - label_text: "RAPTOR (Sarthi et al., 2024) : résumés récursifs et recherche sur tous les niveaux de l'arbre"
         url: "https://arxiv.org/abs/2401.18059"
-      - label_text: "arXiv 2508.04276 : le contenu dérivé élargit la surface d'attaque (H12)"
+      - label_text: "arXiv 2508.04276 : le contenu dérivé élargit la surface d'attaque"
         url: "https://arxiv.org/abs/2508.04276"
   fallback.retry:
     purpose_text: "Corriger une recherche qui n'a rien donné : si le filtre de passages n'a gardé aucun passage, le modèle actif réécrit la question, la recherche et le filtre repassent une fois ; s'il ne reste rien, l'atelier répond « je ne sais pas »."
     when_text: "À utiliser quand une mauvaise réponse coûte plus qu'un refus et que la question peut être mal formulée. À éviter si le filtre rejette à tort : la seconde recherche soumet de nouveau la question d'origine au filtre, et le refus masque alors une réponse présente dans le corpus."
     cost_text: "Rien à la construction ni à la mise à jour (celles du RAG hybride). À la requête, seulement quand le filtre n'a rien gardé : un appel de réécriture, une seconde recherche, un second passage du filtre. Un « je ne sais pas » ne coûte aucune génération."
-    literature_text: "CRAG (Yan et al., 2024) juge la qualité des passages trouvés par un évaluateur léger et, selon sa confiance, garde les passages, les complète par une recherche web, ou fait les deux. L'atelier garde le jugement (le filtre de passages de System One) et remplace la recherche web, absente hors ligne, par une réécriture et une seconde recherche dans le même corpus. Hypothèse H7, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité."
+    literature_text: "CRAG (Yan et al., 2024) juge la qualité des passages trouvés par un évaluateur léger et, selon sa confiance, garde les passages, les complète par une recherche web, ou fait les deux. L'atelier garde le jugement (le filtre de passages de System One) et remplace la recherche web, absente hors ligne, par une réécriture et une seconde recherche dans le même corpus. Hypothèse du cadrage, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité."
     bench_text: ""
     sources:
       - label_text: "CRAG (Yan et al., 2024) : évaluateur de la recherche, puis correction ou recherche web"
@@ -1125,7 +1125,7 @@ sheets:
     purpose_text: "Répondre « je ne sais pas » quand le filtre de passages n'a gardé aucun passage, sans second essai et sans appeler le modèle."
     when_text: "À utiliser pour un refus net et sans coût quand rien d'utile n'a été trouvé (une question hors du corpus). À éviter quand la question peut être reformulée : l'option de réécriture tente une seconde recherche avant de refuser."
     cost_text: "Aucun : ni construction, ni mise à jour ; à la requête, un « je ne sais pas » remplace la génération, zéro token."
-    literature_text: "CRAG (Yan et al., 2024) déclenche une action corrective quand ses passages sont jugés faux ; l'abstention est l'action la plus simple, sans recherche de plus. Hypothèse H7, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité."
+    literature_text: "CRAG (Yan et al., 2024) déclenche une action corrective quand ses passages sont jugés faux ; l'abstention est l'action la plus simple, sans recherche de plus. Hypothèse du cadrage, non démontrée : un modèle de décision remplacerait les juges LLM intermédiaires sans perte de qualité."
     bench_text: ""
     sources:
       - label_text: "CRAG (Yan et al., 2024) : évaluateur de la recherche, puis correction ou recherche web"
@@ -1136,7 +1136,7 @@ sheets:
     purpose_text: "Compiler une fois les sources en un wiki de pages Markdown (une page par document, une par concept que plusieurs documents partagent, un index de toutes les pages, reliées par des liens [[page]]), le vérifier par une passe de lint, puis répondre à partir des pages que le modèle choisit dans l'index : le pattern du LLM Wiki d'Andrej Karpathy, implémenté ici à la main."
     when_text: "À utiliser pour une base de connaissances stable, de quelques centaines de documents, relue par des humains : une page de concept rassemble ce que plusieurs sources disent d'un même sujet. À éviter si les sources changent vite (chaque mise à jour recompile des pages) ou si l'ancrage compte : la page est une synthèse, pas la source."
     cost_text: "Construction : compiler toutes les pages ; par la règle livrée, quelques millisecondes et aucun token, d'où une construction et une mise à jour moins chères que le RAG dense ; par le modèle (« Reconstruire »), un appel par page, bien plus cher, dont l'estimation est affichée à part, hors des sommes. Mise à jour : recompiler les pages que nourrit le document touché (sa page, celles de ses concepts, l'index), puis passer la vérification. Requête : un appel pour choisir les pages dans l'index, puis la génération."
-    literature_text: "Hypothèse H3, non étudiée sur le volume : le LLM Wiki égalerait le RAG sur quelques centaines de documents, puis décrocherait. Une étude (24 articles, 13 questions) trouve le wiki meilleur en synthèse et le RAG meilleur en ancrage, pour environ 21 fois plus de tokens (arXiv 2605.18490). Hypothèse H13, partiellement soutenue : il coûte plus à l'indexation et à la mise à jour quand un modèle compile les pages. Le wiki livré ici est compilé par une règle, sans modèle : il ne coûte plus cher que recompilé par le modèle."
+    literature_text: "Hypothèse du cadrage, non étudiée sur le volume : le LLM Wiki égalerait le RAG sur quelques centaines de documents, puis décrocherait. Une étude (24 articles, 13 questions) trouve le wiki meilleur en synthèse et le RAG meilleur en ancrage, pour environ 21 fois plus de tokens (arXiv 2605.18490). Hypothèse du cadrage, partiellement soutenue : il coûte plus à l'indexation et à la mise à jour quand un modèle compile les pages. Le wiki livré ici est compilé par une règle, sans modèle : il ne coûte plus cher que recompilé par le modèle."
     bench_text: ""
     sources:
       - label_text: "arXiv 2605.18490 : LLM Wiki et RAG sur 24 articles et 13 questions, environ 21 fois plus de tokens"

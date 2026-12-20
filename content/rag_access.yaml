@@ -20,6 +20,11 @@ rewrite:
 texts:
   banner_text: "Démonstration : corpus fictif, aucune donnée réelle"
   title_text: "Droits d'accès"
+  card_question_text: "Un filtre de droits laisse-t-il passer ce qu'il devrait cacher ?"
+  origin:
+    computed_text: "calculé ici"
+    simulated_text: "exemple simulé"
+    note_text: "Tout est calculé ici : la recherche BM25 et le filtre tournent sur le corpus en mémoire, sans modèle. Seule la phrase de réécriture est un exemple préparé."
   hint_text: "Un filtre de droits placé après la recherche laisse déjà passer un passage RH dans le pipeline ; un contrôle placé avant la recherche ne le peut pas. Choisissez un profil et un mode : la carte montre ce que le pipeline a lu avant le filtre."
   profile_label_text: "Profil"
   profile:

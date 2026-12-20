@@ -18,6 +18,8 @@ texts:
   components_title_text: Composants
   architectures_title_text: Architectures
   list_label_text: Fiches disponibles
+  first_reads_title_text: "À lire en premier"
+  first_reads_hint_text: "Trois fiches pour comprendre la suite : le point de départ, le choix courant, et l'alternative sans recherche."
   error_text: Fiche indisponible.
   sources_title_text: Sources
   compliance_title_text: Fiche conformité
@@ -71,9 +73,10 @@ architectures:
   - H1
   - H12
   purpose_text: Chercher les passages dont le vecteur est le plus proche de celui de la question, puis les donner au modèle.
+  first_read_text: "Le point de départ de tout RAG : à lire avant les autres."
   when_text: 'À utiliser comme point de départ : simple, bon marché, un seul index. À éviter quand les questions portent sur des termes exacts (codes, noms) que le sens ne retrouve pas.'
   cost_text: 'Construction : découper et vectoriser le corpus. Mise à jour : retirer et ajouter les passages du document. Requête : une vectorisation de la question et une recherche.'
-  literature_text: 'H1 (l''hybride avec reranker domine le dense seul) : partiellement soutenue. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'L''hybride avec reranker domine le dense seul : partiellement soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -123,9 +126,10 @@ architectures:
   - H1
   - H12
   purpose_text: Combiner la recherche par le sens et la recherche par mots exacts (BM25), puis fusionner les deux classements par rangs réciproques.
+  first_read_text: "Le choix courant en pratique : il montre ce que la recherche par le sens seule manque."
   when_text: 'À utiliser quand le corpus mêle prose et termes exacts (codes, sigles). À éviter si un seul index suffit : la fusion non réglée peut faire moins bien que le dense.'
   cost_text: 'Construction : l''index des vecteurs et l''index BM25. Mise à jour : retirer les passages des deux. Requête : deux recherches et une fusion, sans appel de modèle de plus.'
-  literature_text: 'H1 (l''hybride avec reranker domine le dense seul) : partiellement soutenue. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'L''hybride avec reranker domine le dense seul : partiellement soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -177,7 +181,7 @@ architectures:
   purpose_text: Chercher largement par le sens, puis réordonner les candidats avec un modèle qui lit la question et chaque passage ensemble.
   when_text: À utiliser quand les bons passages sont dans les premiers candidats mais mal classés. À éviter quand le temps de requête compte plus que la précision.
   cost_text: 'Construction : celle du dense. Mise à jour : retirer les passages, le reranking ne garde rien. Requête : une recherche plus un passage du reranker sur chaque candidat.'
-  literature_text: 'H1 (l''hybride avec reranker domine le dense seul) : partiellement soutenue. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'L''hybride avec reranker domine le dense seul : partiellement soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -227,9 +231,10 @@ architectures:
   - H11
   - H12
   purpose_text: 'Ne pas chercher : mettre tout le corpus dans le prompt et laisser le modèle y retrouver la réponse.'
+  first_read_text: "L'alternative sans recherche : elle montre quand un RAG n'est même pas nécessaire."
   when_text: 'À utiliser sur un petit corpus qui tient dans la fenêtre : rien à construire. À éviter dès que le corpus grossit ou que le modèle est petit : tout est relu à chaque requête.'
   cost_text: 'Construction : aucune. Mise à jour : aucune. Requête : tout le corpus dans le prompt, soit environ 12 000 tokens à chaque question.'
-  literature_text: 'H11 (le contexte long est une baseline difficile à battre sur petit corpus) : soutenue avec un modèle fort. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'Le contexte long est une baseline difficile à battre sur petit corpus : soutenue avec un modèle fort. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: arXiv 2407.16833
@@ -281,7 +286,7 @@ architectures:
   purpose_text: Précharger le corpus dans le cache du modèle une fois, puis ne poser que la question après ce préfixe.
   when_text: 'À utiliser sur un corpus stable et petit, interrogé souvent : la requête ne coûte presque rien. À éviter quand les documents changent : tout le cache se recharge.'
   cost_text: 'Construction : corpus préchargé dans le cache (préfixe). Mise à jour : recharger tout le cache. Requête : la question seule après le préfixe en cache.'
-  literature_text: 'H11 (le contexte long est une baseline difficile à battre sur petit corpus) : soutenue avec un modèle fort. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'Le contexte long est une baseline difficile à battre sur petit corpus : soutenue avec un modèle fort. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: arXiv 2407.16833
@@ -333,7 +338,7 @@ architectures:
   purpose_text: Laisser le modèle chercher lui-même dans les fichiers du corpus avec des outils (lister, chercher un motif, lire), en boucle, jusqu'à répondre.
   when_text: 'À utiliser quand les documents changent souvent : la source est relue à chaque requête. À éviter quand la latence et les tokens comptent : la boucle coûte plus que le RAG.'
   cost_text: 'Construction : aucune. Mise à jour : aucune. Requête : une boucle d''appels d''outils et de modèle, de plusieurs tours, bien plus de tokens qu''une recherche simple.'
-  literature_text: 'H5 (la recherche agentique égale le RAG mais coûte plus) : partiellement soutenue. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'La recherche agentique égale le RAG mais coûte plus : partiellement soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: arXiv 2601.07711
@@ -385,7 +390,7 @@ architectures:
   purpose_text: Construire un arbre des sections du document (titres, résumés courts) et laisser le modèle y descendre jusqu'à la section utile, sans vecteurs.
   when_text: 'À utiliser sur des documents longs et structurés (rapports, contrats). À éviter sur des textes courts ou sans titres : l''arbre n''apporte rien et coûte des appels de modèle.'
   cost_text: 'Construction : l''arbre des sections, avec des résumés écrits par le modèle. Mise à jour : recalculer l''arbre du document modifié. Requête : une descente dans l''arbre, par le modèle.'
-  literature_text: 'H4 (PageIndex gagne sur les documents longs et structurés) : partiellement soutenue, surtout par l''éditeur. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'PageIndex gagne sur les documents longs et structurés : partiellement soutenue, surtout par l''éditeur. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: PageIndex
@@ -436,7 +441,7 @@ architectures:
   purpose_text: Regrouper les passages, résumer chaque groupe, puis résumer les résumés, et chercher sur tous les niveaux de cet arbre.
   when_text: 'À utiliser pour des questions qui demandent une vue d''ensemble du corpus. À éviter quand les documents changent souvent : chaque modification refait des résumés en cascade.'
   cost_text: 'Construction : regroupement des passages et résumés récursifs, beaucoup d''appels de modèle. Mise à jour : refaire les résumés des branches touchées. Requête : une recherche sur tous les niveaux.'
-  literature_text: 'RAPTOR n''a pas d''hypothèse propre dans le cadrage ; seule H12 s''applique à la fiche conformité. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'RAPTOR n''a pas d''hypothèse propre dans le cadrage ; seule l''hypothèse sur les contenus dérivés s''applique à la fiche conformité. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: RAPTOR (Sarthi et al., 2024)
@@ -489,7 +494,7 @@ architectures:
   purpose_text: Extraire les entités et leurs relations, en faire un graphe, former des communautés résumées, et répondre depuis les voisins d'une entité ou depuis les résumés.
   when_text: 'À utiliser pour des questions globales ou à plusieurs sauts sur un corpus stable. À éviter pour des faits simples ou un corpus qui change : il perd sur les faits simples et sa mise à jour coûte cher.'
   cost_text: 'Construction : extraction des entités et relations, communautés et résumés, le plus lourd. Mise à jour : ré-extraire, fusionner, recalculer les communautés. Requête : locale ou globale, la globale lit beaucoup de résumés.'
-  literature_text: 'H2 (GraphRAG ne gagne qu''en global et en multi-sauts) : soutenue. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue. H13 (GraphRAG et le LLM Wiki coûtent plus à l''indexation et à la mise à jour) : partiellement soutenue.'
+  literature_text: 'GraphRAG ne gagne qu''en global et en multi-sauts : soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue. GraphRAG et le LLM Wiki coûtent plus à l''indexation et à la mise à jour : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: GraphRAG-Bench
@@ -546,7 +551,7 @@ architectures:
   purpose_text: Faire compiler par le modèle un wiki de pages Markdown à partir des sources, puis chercher dans les pages du wiki.
   when_text: 'À utiliser pour une base de connaissances relue par des humains, de quelques centaines de documents. À éviter si les sources changent vite ou si l''ancrage compte : le wiki réécrit les faits.'
   cost_text: 'Construction : compilation des pages par le modèle, beaucoup de tokens. Mise à jour : recompiler les pages touchées, puis passer la vérification du wiki. Requête : recherche sur les pages.'
-  literature_text: 'H3 (le LLM Wiki égale le RAG sur quelques centaines de documents, puis décroche) : non étudiée sur le volume. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue. H13 (GraphRAG et le LLM Wiki coûtent plus à l''indexation et à la mise à jour) : partiellement soutenue.'
+  literature_text: 'Le LLM Wiki égale le RAG sur quelques centaines de documents, puis décroche : non étudiée sur le volume. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue. GraphRAG et le LLM Wiki coûtent plus à l''indexation et à la mise à jour : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: arXiv 2605.18490
@@ -600,7 +605,7 @@ architectures:
   purpose_text: Après une recherche hybride, juger chaque passage ; si les passages ne suffisent pas, réécrire la question et chercher de nouveau dans le même corpus (sans la recherche web du papier), ou répondre « je ne sais pas ».
   when_text: 'À utiliser quand une mauvaise réponse coûte cher et qu''on préfère un refus. À éviter si le modèle de décision laisse passer des affirmations non étayées : le filtre rassure à tort.'
   cost_text: 'Construction : celle du RAG hybride. Mise à jour : celle du RAG hybride. Requête : la recherche hybride, un jugement par passage, puis au besoin une réécriture et une seconde recherche.'
-  literature_text: 'H7 (un modèle de décision remplace les juges LLM sans perte) : non démontrée. H12 (les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque) : partiellement soutenue.'
+  literature_text: 'Un modèle de décision remplace les juges LLM sans perte : non démontrée. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
   - label_text: CRAG (Yan et al., 2024)

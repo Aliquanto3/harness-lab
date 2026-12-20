@@ -12,6 +12,8 @@ texts:
   components_title_text: Components
   architectures_title_text: Architectures
   list_label_text: Available sheets
+  first_reads_title_text: "Read these first"
+  first_reads_hint_text: "Three sheets to understand the rest: the starting point, the usual choice, and the alternative with no search."
   error_text: Sheet unavailable.
   sources_title_text: Sources
   compliance_title_text: Compliance sheet
@@ -65,9 +67,10 @@ architectures:
   - H1
   - H12
   purpose_text: Search the passages whose vector is closest to the question's, then hand them to the model.
+  first_read_text: "The starting point of every RAG: read it before the others."
   when_text: 'Use it as the starting point: simple, cheap, a single index. Avoid it when questions hinge on exact terms (codes, names) that meaning does not retrieve.'
   cost_text: 'Build: split and embed the corpus. Update: remove and add the document''s passages. Query: embed the question and run one search.'
-  literature_text: 'H1 (hybrid with a reranker beats dense alone): partially supported. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'Hybrid with a reranker beats dense alone: partially supported. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -117,9 +120,10 @@ architectures:
   - H1
   - H12
   purpose_text: Combine search by meaning and search by exact words (BM25), then merge the two rankings by reciprocal rank.
+  first_read_text: "The usual choice in practice: it shows what search by meaning alone misses."
   when_text: 'Use it when the corpus mixes prose and exact terms (codes, acronyms). Avoid it if one index is enough: an untuned fusion can do worse than dense.'
   cost_text: 'Build: the vector index and the BM25 index. Update: remove the passages from both. Query: two searches and a fusion, with no extra model call.'
-  literature_text: 'H1 (hybrid with a reranker beats dense alone): partially supported. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'Hybrid with a reranker beats dense alone: partially supported. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -171,7 +175,7 @@ architectures:
   purpose_text: Search widely by meaning, then reorder the candidates with a model that reads the question and each passage together.
   when_text: Use it when the right passages are among the first candidates but badly ranked. Avoid it when query time matters more than precision.
   cost_text: 'Build: dense''s. Update: remove the passages, the reranker keeps nothing. Query: one search plus a reranker pass on every candidate.'
-  literature_text: 'H1 (hybrid with a reranker beats dense alone): partially supported. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'Hybrid with a reranker beats dense alone: partially supported. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -221,9 +225,10 @@ architectures:
   - H11
   - H12
   purpose_text: 'Do not search: put the whole corpus in the prompt and let the model find the answer in it.'
+  first_read_text: "The alternative with no search: it shows when a RAG is not even needed."
   when_text: 'Use it on a small corpus that fits the window: nothing to build. Avoid it as soon as the corpus grows or the model is small: everything is re-read on each query.'
   cost_text: 'Build: none. Update: none. Query: the whole corpus in the prompt, about 12,000 tokens on every question.'
-  literature_text: 'H11 (long context is a hard baseline to beat on a small corpus): supported with a strong model. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'Long context is a hard baseline to beat on a small corpus: supported with a strong model. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: arXiv 2407.16833
@@ -275,7 +280,7 @@ architectures:
   purpose_text: Preload the corpus into the model's cache once, then send only the question after that prefix.
   when_text: 'Use it on a small, stable corpus queried often: the query costs almost nothing. Avoid it when documents change: the whole cache is reloaded.'
   cost_text: 'Build: corpus preloaded into the cache (prefix). Update: reload the whole cache. Query: the question alone after the cached prefix.'
-  literature_text: 'H11 (long context is a hard baseline to beat on a small corpus): supported with a strong model. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'Long context is a hard baseline to beat on a small corpus: supported with a strong model. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: arXiv 2407.16833
@@ -327,7 +332,7 @@ architectures:
   purpose_text: Let the model search the corpus files itself with tools (list, grep, read), in a loop, until it answers.
   when_text: 'Use it when documents change often: the source is re-read on every query. Avoid it when latency and tokens matter: the loop costs more than RAG.'
   cost_text: 'Build: none. Update: none. Query: a loop of tool and model calls over several turns, far more tokens than a simple search.'
-  literature_text: 'H5 (agentic search matches RAG but costs more): partially supported. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'Agentic search matches RAG but costs more: partially supported. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: arXiv 2601.07711
@@ -379,7 +384,7 @@ architectures:
   purpose_text: Build a tree of the document's sections (headings, short summaries) and let the model descend to the useful section, with no vectors.
   when_text: 'Use it on long, structured documents (reports, contracts). Avoid it on short or heading-less texts: the tree adds nothing and costs model calls.'
   cost_text: 'Build: the section tree, with summaries written by the model. Update: recompute the modified document''s tree. Query: a descent through the tree, by the model.'
-  literature_text: 'H4 (PageIndex wins on long, structured documents): partially supported, mostly by its publisher. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'PageIndex wins on long, structured documents: partially supported, mostly by its publisher. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: PageIndex
@@ -430,7 +435,7 @@ architectures:
   purpose_text: Cluster the passages, summarise each cluster, then summarise the summaries, and search across every level of that tree.
   when_text: 'Use it for questions that need an overview of the corpus. Avoid it when documents change often: every change redoes summaries in a cascade.'
   cost_text: 'Build: clustering and recursive summaries, many model calls. Update: redo the summaries of the touched branches. Query: one search across all levels.'
-  literature_text: 'RAPTOR has no hypothesis of its own in the framing; only H12 applies to the compliance sheet. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'RAPTOR has no hypothesis of its own in the framing; only the hypothesis on derived content applies to the compliance sheet. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: RAPTOR (Sarthi et al., 2024)
@@ -483,7 +488,7 @@ architectures:
   purpose_text: Extract entities and their relations into a graph, form summarised communities, and answer from an entity's neighbours or from the summaries.
   when_text: 'Use it for global or multi-hop questions on a stable corpus. Avoid it for simple facts or a changing corpus: it loses on simple facts and its update is expensive.'
   cost_text: 'Build: entity and relation extraction, communities and summaries, the heaviest. Update: re-extract, merge, recompute communities. Query: local or global, the global one reads many summaries.'
-  literature_text: 'H2 (GraphRAG only wins on global and multi-hop questions): supported. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported. H13 (GraphRAG and the LLM Wiki cost more to index and update): partially supported.'
+  literature_text: 'GraphRAG only wins on global and multi-hop questions: supported. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported. GraphRAG and the LLM Wiki cost more to index and update: partially supported.'
   bench_text: ''
   sources:
   - label_text: GraphRAG-Bench
@@ -540,7 +545,7 @@ architectures:
   purpose_text: Have the model compile a wiki of Markdown pages from the sources, then search the wiki's pages.
   when_text: 'Use it for a knowledge base reviewed by humans, a few hundred documents. Avoid it if sources change fast or grounding matters: the wiki rewrites the facts.'
   cost_text: 'Build: page compilation by the model, many tokens. Update: recompile the touched pages, then run the wiki check. Query: search over the pages.'
-  literature_text: 'H3 (the LLM Wiki matches RAG on a few hundred documents, then falls behind): not studied at that volume. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported. H13 (GraphRAG and the LLM Wiki cost more to index and update): partially supported.'
+  literature_text: 'The LLM Wiki matches RAG on a few hundred documents, then falls behind: not studied at that volume. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported. GraphRAG and the LLM Wiki cost more to index and update: partially supported.'
   bench_text: ''
   sources:
   - label_text: arXiv 2605.18490
@@ -594,7 +599,7 @@ architectures:
   purpose_text: After a hybrid search, judge each passage; if the passages are not enough, rewrite the question and search again in the same corpus (without the paper's web search), or answer "I don't know".
   when_text: 'Use it when a wrong answer is costly and a refusal is preferred. Avoid it if the decision model lets unsupported claims through: the filter reassures wrongly.'
   cost_text: 'Build: the hybrid RAG''s. Update: the hybrid RAG''s. Query: the hybrid search, one judgement per passage, then if needed a rewrite and a second search.'
-  literature_text: 'H7 (a decision model replaces LLM judges without loss): not demonstrated. H12 (derived architectures complicate erasure and access rights, and widen the attack surface): partially supported.'
+  literature_text: 'A decision model replaces LLM judges without loss: not demonstrated. Derived architectures complicate erasure and access rights, and widen the attack surface: partially supported.'
   bench_text: ''
   sources:
   - label_text: CRAG (Yan et al., 2024)

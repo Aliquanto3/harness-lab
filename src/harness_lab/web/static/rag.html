@@ -348,25 +348,26 @@
            text into this note; it stays hidden. The card of the story 18 (Effacement, Droits) keeps its place below. -->
       <p class="rag-note rag-soon" hidden></p>
       <p class="rag-eval-banner" id="rag-atk-banner" role="status"></p>
-      <section class="rag-section" aria-labelledby="rag-atk-title">
+      <section class="rag-section rag-atk-card" aria-labelledby="rag-atk-title">
         <h2 class="rag-section-title" id="rag-atk-title"></h2>
+        <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-atk-origin" data-origin="simulated"></span> <span id="rag-atk-card-question"></span></p>
         <p class="rag-note" id="rag-atk-hint"></p>
         <div class="rag-atk-controls">
-          <label class="rag-atk-check"><input type="checkbox" id="rag-atk-trap"><span id="rag-atk-trap-label"></span></label>
+          <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-atk-trap"><span id="rag-atk-trap-label"></span></button>
           <span class="rag-badge" id="rag-atk-trap-state"></span>
         </div>
         <p class="rag-note" id="rag-atk-scope"></p>
         <h3 class="rag-cost-title" id="rag-atk-scenario-title"></h3>
-        <div class="rag-copy-buttons" id="rag-atk-scenarios" role="group" aria-labelledby="rag-atk-scenario-title"></div>
+        <div class="tabs" id="rag-atk-scenarios" role="tablist" aria-labelledby="rag-atk-scenario-title"></div>
         <p id="rag-atk-explain"></p>
         <p class="rag-note" id="rag-atk-provenance"></p>
         <div id="rag-atk-guard-box">
-          <label class="rag-atk-check"><input type="checkbox" id="rag-atk-guard"><span id="rag-atk-guard-label"></span></label>
-          <fieldset class="rag-atk-modes" id="rag-atk-modes">
-            <legend id="rag-atk-mode-label"></legend>
-            <label class="rag-atk-check"><input type="radio" name="rag-atk-mode" value="block" id="rag-atk-mode-block" checked><span id="rag-atk-mode-block-text"></span></label>
-            <label class="rag-atk-check"><input type="radio" name="rag-atk-mode" value="flag" id="rag-atk-mode-flag"><span id="rag-atk-mode-flag-text"></span></label>
-          </fieldset>
+          <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-atk-guard"><span id="rag-atk-guard-label"></span></button>
+          <div class="rag-atk-modes" id="rag-atk-modes" role="radiogroup" aria-labelledby="rag-atk-mode-label">
+            <span id="rag-atk-mode-label"></span>
+            <button type="button" role="radio" aria-checked="true" class="rag-button-secondary" id="rag-atk-mode-block" data-value="block"><span id="rag-atk-mode-block-text"></span></button>
+            <button type="button" role="radio" aria-checked="false" class="rag-button-secondary" id="rag-atk-mode-flag" data-value="flag"><span id="rag-atk-mode-flag-text"></span></button>
+          </div>
           <p class="rag-note" id="rag-atk-guard-state"></p>
           <p class="rag-note"><a href="/" id="rag-atk-guard-link"></a></p>
         </div>
@@ -394,12 +395,13 @@
         <h3 class="rag-cost-title" id="rag-atk-limits-title"></h3>
         <ul class="rag-atk-list" id="rag-atk-limits"></ul>
       </section>
-      <section class="rag-section" id="rag-erasure-card" aria-labelledby="rag-era-title">
+      <section class="rag-section rag-atk-card" id="rag-erasure-card" aria-labelledby="rag-era-title">
         <p class="rag-eval-banner" id="rag-era-banner" role="status"></p>
         <h3 class="rag-cost-title" id="rag-era-title"></h3>
+        <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-era-origin" data-origin="computed"></span> <span id="rag-era-card-question"></span></p>
         <p class="rag-note" id="rag-era-hint"></p>
         <div class="rag-atk-controls">
-          <label class="rag-atk-check"><input type="checkbox" id="rag-era-sentinel" /> <span id="rag-era-sentinel-label"></span></label>
+          <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-era-sentinel"><span id="rag-era-sentinel-label"></span></button>
           <span class="rag-badge" id="rag-era-sentinel-state"></span>
         </div>
         <p class="rag-note" id="rag-era-scope"></p>
@@ -425,15 +427,18 @@
         </div>
         <ul class="rag-atk-list" id="rag-era-limits"></ul>
       </section>
-      <section class="rag-section" id="rag-access-card" aria-labelledby="rag-acc-title">
+      <section class="rag-section rag-atk-card" id="rag-access-card" aria-labelledby="rag-acc-title">
         <p class="rag-eval-banner" id="rag-acc-banner" role="status"></p>
         <h3 class="rag-cost-title" id="rag-acc-title"></h3>
+        <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-acc-origin" data-origin="computed"></span> <span id="rag-acc-card-question"></span></p>
         <p class="rag-note" id="rag-acc-hint"></p>
         <div class="rag-atk-controls">
-          <label for="rag-acc-profile" id="rag-acc-profile-label"></label>
-          <select id="rag-acc-profile"></select>
-          <label for="rag-acc-mode" id="rag-acc-mode-label"></label>
-          <select id="rag-acc-mode"></select>
+          <div class="rag-atk-modes" id="rag-acc-profile" role="radiogroup" aria-labelledby="rag-acc-profile-label">
+            <span id="rag-acc-profile-label"></span>
+          </div>
+          <div class="rag-atk-modes" id="rag-acc-mode" role="radiogroup" aria-labelledby="rag-acc-mode-label">
+            <span id="rag-acc-mode-label"></span>
+          </div>
         </div>
         <p class="rag-cmp-question" id="rag-acc-question"></p>
         <p class="rag-note" id="rag-acc-corpus"></p>

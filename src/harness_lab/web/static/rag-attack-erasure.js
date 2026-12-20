@@ -6,6 +6,7 @@
 // would replace the hooks of the story 17. Every text is drawn as text (`textContent`).
 
 import { $, el, registerTab } from "./rag.js";
+import { drawOrigin, isChecked, setChecked } from "./rag-attack.js";
 import { whileLoading } from "./rag-loading.js";
 
 const er = {
@@ -59,9 +60,10 @@ function drawControls() {
   if (!er.body) return;
   $("rag-era-banner").textContent = t("banner_text");
   $("rag-era-title").textContent = t("title_text");
+  drawOrigin("rag-era-origin", "rag-era-card-question", er.body.texts);
   $("rag-era-hint").textContent = t("hint_text");
   $("rag-era-sentinel-label").textContent = t("sentinel_label_text", { title: er.body.doc.title_text });
-  $("rag-era-sentinel").checked = er.sentinel;
+  setChecked($("rag-era-sentinel"), er.sentinel);
   $("rag-era-sentinel-state").textContent = er.sentinel ? t("sentinel_active_text") : t("sentinel_inactive_text");
   $("rag-era-scope").textContent = `${t("scope_text")} ${t("code_text", { code: er.body.code })}`;
   $("rag-era-build").textContent = t("build_text");
@@ -200,8 +202,8 @@ function setStep(step) {
 }
 
 function wire() {
-  $("rag-era-sentinel").addEventListener("change", (event) => {
-    er.sentinel = event.target.checked;
+  $("rag-era-sentinel").addEventListener("click", () => {
+    er.sentinel = !isChecked($("rag-era-sentinel"));
     er.step = "idle";
     er.rebuilt = [];
     drawControls();

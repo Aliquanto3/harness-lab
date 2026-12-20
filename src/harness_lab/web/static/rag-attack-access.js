@@ -4,6 +4,7 @@
 // the texts and the default state, no computation). Every text is drawn as text (`textContent`).
 
 import { $, el, registerTab } from "./rag.js";
+import { drawOrigin } from "./rag-attack.js";
 import { whileLoading } from "./rag-loading.js";
 
 const ac = { body: null, profile: "all", mode: "after", asked: 0 };
@@ -47,15 +48,19 @@ async function run() {
   if (answer) drawResult(answer);
 }
 
-function fillSelect(select, ids, label, current) {
-  select.replaceChildren(
-    ...ids.map((id) => {
-      const option = el("option", "", label(id));
-      option.value = id;
-      return option;
-    }),
-  );
-  select.value = current;
+// A choice between a few values: radio buttons of the common template, in a `radiogroup` (no raw
+// `<select>`). The group's first child is its label; the others are rebuilt at each drawing.
+function fillChoice(group, ids, label, current, onPick) {
+  const buttons = ids.map((id) => {
+    const button = el("button", "rag-button-secondary", label(id));
+    button.type = "button";
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-checked", String(id === current));
+    button.dataset.value = id;
+    button.addEventListener("click", () => onPick(id));
+    return button;
+  });
+  group.replaceChildren(group.firstElementChild, ...buttons);
 }
 
 function drawControls() {
@@ -64,8 +69,17 @@ function drawControls() {
   $("rag-acc-hint").textContent = t("hint_text");
   $("rag-acc-profile-label").textContent = t("profile_label_text");
   $("rag-acc-mode-label").textContent = t("mode_label_text");
-  fillSelect($("rag-acc-profile"), ac.body.profiles, (id) => t(`profile.${id}`), ac.profile);
-  fillSelect($("rag-acc-mode"), ac.body.modes, (id) => t(`mode.${id}`), ac.mode);
+  drawOrigin("rag-acc-origin", "rag-acc-card-question", ac.body.texts);
+  fillChoice($("rag-acc-profile"), ac.body.profiles, (id) => t(`profile.${id}`), ac.profile, (id) => {
+    ac.profile = id;
+    drawControls();
+    run();
+  });
+  fillChoice($("rag-acc-mode"), ac.body.modes, (id) => t(`mode.${id}`), ac.mode, (id) => {
+    ac.mode = id;
+    drawControls();
+    run();
+  });
   $("rag-acc-question").textContent = `${t("question_label_text")} : ${ac.body.question.text}`;
   $("rag-acc-limits").replaceChildren(...(ac.body.texts.limits ?? []).map((line) => el("li", "", line)));
 }
@@ -122,20 +136,8 @@ function drawResult(r) {
   $("rag-acc-result").replaceChildren(...parts);
 }
 
-function wire() {
-  $("rag-acc-profile").addEventListener("change", (event) => {
-    ac.profile = event.target.value;
-    run();
-  });
-  $("rag-acc-mode").addEventListener("change", (event) => {
-    ac.mode = event.target.value;
-    run();
-  });
-}
-
 registerTab("attack_access", {
   mount() {
-    wire();
     load();
   },
 });

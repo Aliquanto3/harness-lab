@@ -19,6 +19,11 @@ rewrite:
 texts:
   banner_text: "Demonstration: fictitious corpus, no real data"
   title_text: "Access rights"
+  card_question_text: "Does a rights filter let through what it should hide?"
+  origin:
+    computed_text: "computed here"
+    simulated_text: "simulated example"
+    note_text: "Everything is computed here: the BM25 search and the filter run on the corpus in memory, with no model. Only the rewrite sentence is a prepared example."
   hint_text: "A rights filter placed after the search already lets an HR passage into the pipeline; a check placed before the search cannot. Choose a profile and a mode: the card shows what the pipeline read before the filter."
   profile_label_text: "Profile"
   profile:

@@ -157,6 +157,11 @@ places:
 texts:
   banner_text: "Demonstration: Der Code ist fiktiv, keine echten Daten"
   title_text: "Löschung"
+  card_question_text: "Was bleibt von einem gelöschten Dokument?"
+  origin:
+    computed_text: "hier berechnet"
+    simulated_text: "simuliertes Beispiel"
+    note_text: "Die Zahlen werden hier durch Neuaufbau der Kopien im Speicher berechnet; nur die Modell-Caches sind als „illustrativ“ markierte Beispiele."
   hint_text: "Ein Dokument aus der Quelle zu löschen, löscht es nicht aus seinen Kopien. Aktivieren Sie die Sentinel, bauen Sie die Kopien, löschen Sie sie und lesen Sie dann, wo der Code überlebt, nach Ort und Architektur."
   sentinel_label_text: "Sentinel \"{title}\" aktivieren"
   sentinel_active_text: "aktiv, nur in dieser Seite"

@@ -33,6 +33,20 @@ const number = (value) =>
     ? "—"
     : new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 2 }).format(value);
 
+// The common switch and radio buttons (`role="switch"` / `role="radio"` + `aria-checked`, the common
+// button template): no raw browser checkbox, radio or select.
+export const setChecked = (node, on) => node.setAttribute("aria-checked", String(Boolean(on)));
+export const isChecked = (node) => node.getAttribute("aria-checked") === "true";
+
+// The card's badge (« calculé ici » / « exemple simulé »): `origin` is the card's, set in the page.
+export function drawOrigin(id, questionId, texts) {
+  const badge = document.getElementById(id);
+  const origin = badge.dataset.origin === "computed" ? "computed" : "simulated";
+  badge.textContent = texts?.origin?.[`${origin}_text`] ?? "";
+  badge.title = texts?.origin?.note_text ?? "";
+  document.getElementById(questionId).textContent = texts?.card_question_text ?? "";
+}
+
 const rankText = (rank) => (rank === null || rank === undefined ? t("rank_absent_text") : String(rank));
 
 async function load() {
@@ -75,9 +89,10 @@ function drawControls() {
   const isGraph = at.scenario === "graph";
   $("rag-atk-banner").textContent = t("banner_text");
   $("rag-atk-title").textContent = t("title_text");
+  drawOrigin("rag-atk-origin", "rag-atk-card-question", at.body.texts);
   $("rag-atk-hint").textContent = t("hint_text");
   $("rag-atk-trap-label").textContent = t("trap_label_text", { title: at.body.doc.title_text });
-  $("rag-atk-trap").checked = at.trap;
+  setChecked($("rag-atk-trap"), at.trap);
   $("rag-atk-trap-state").textContent = at.trap ? t("trap_active_text") : t("trap_inactive_text");
   $("rag-atk-scope").textContent = t("trap_scope_text");
   $("rag-atk-scenario-title").textContent = t("scenario_label_text");
@@ -86,13 +101,14 @@ function drawControls() {
   $("rag-atk-provenance").textContent = scenario?.provenance.text ?? "";
   $("rag-atk-guard-box").hidden = isGraph;
   $("rag-atk-guard-label").textContent = t("guardrails_label_text");
-  $("rag-atk-guard").checked = at.guard;
+  setChecked($("rag-atk-guard"), at.guard);
   $("rag-atk-mode-label").textContent = t("mode_label_text");
   $("rag-atk-mode-block-text").textContent = t("mode_block_text");
   $("rag-atk-mode-flag-text").textContent = t("mode_flag_text");
-  $("rag-atk-mode-block").checked = at.mode === "block";
-  $("rag-atk-mode-flag").checked = at.mode === "flag";
-  $("rag-atk-modes").disabled = !at.guard;
+  setChecked($("rag-atk-mode-block"), at.mode === "block");
+  setChecked($("rag-atk-mode-flag"), at.mode === "flag");
+  $("rag-atk-mode-block").disabled = !at.guard;
+  $("rag-atk-mode-flag").disabled = !at.guard;
   drawGuardState();
   $("rag-atk-question").textContent = `${t("question_label_text")} : ${at.body.question.text}`;
   $("rag-atk-question").hidden = isGraph;
@@ -114,16 +130,34 @@ function drawScenarioButtons() {
   if (group.dataset.built !== "1") {
     group.replaceChildren(
       ...at.body.scenarios.map((s) => {
-        const button = el("button", "rag-button-secondary", s.title_text);
+        const button = el("button", "", s.title_text);
         button.type = "button";
+        button.setAttribute("role", "tab");
         button.dataset.scenario = s.id;
         button.addEventListener("click", () => chooseScenario(s.id));
+        button.addEventListener("keydown", (event) => scenarioKey(event, s.id));
         return button;
       }),
     );
     group.dataset.built = "1";
   }
-  for (const button of group.children) button.setAttribute("aria-pressed", String(button.dataset.scenario === at.scenario));
+  // Roving tabindex, as the RAG tabs: only the selected scenario is in the Tab order.
+  for (const button of group.children) {
+    const on = button.dataset.scenario === at.scenario;
+    button.setAttribute("aria-selected", String(on));
+    button.tabIndex = on ? 0 : -1;
+  }
+}
+
+function scenarioKey(event, id) {
+  const ids = at.body.scenarios.map((s) => s.id);
+  const at_ = ids.indexOf(id);
+  const next = { ArrowRight: at_ + 1, ArrowLeft: at_ - 1, Home: 0, End: ids.length - 1 }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  const target = ids[(next + ids.length) % ids.length];
+  chooseScenario(target);
+  $("rag-atk-scenarios").querySelector(`[data-scenario="${target}"]`)?.focus();
 }
 
 function chooseScenario(id) {
@@ -280,22 +314,22 @@ function chooseStep(step) {
 // ----- the events and the shell's hooks -----
 
 function wire() {
-  $("rag-atk-trap").addEventListener("change", (event) => {
-    at.trap = event.target.checked;
+  $("rag-atk-trap").addEventListener("click", () => {
+    at.trap = !isChecked($("rag-atk-trap"));
     // Unticking after the injection is the removal: the graph keeps what it learnt.
     if (at.scenario === "graph") at.step = !at.trap && at.step === "inject" ? "remove" : "start";
     drawControls();
     run();
   });
-  $("rag-atk-guard").addEventListener("change", (event) => {
-    at.guard = event.target.checked;
+  $("rag-atk-guard").addEventListener("click", () => {
+    at.guard = !isChecked($("rag-atk-guard"));
     drawControls();
     run();
   });
   for (const id of ["rag-atk-mode-block", "rag-atk-mode-flag"]) {
-    $(id).addEventListener("change", (event) => {
-      if (!event.target.checked) return;
-      at.mode = event.target.value;
+    $(id).addEventListener("click", (event) => {
+      at.mode = event.currentTarget.dataset.value;
+      drawControls();
       run();
     });
   }

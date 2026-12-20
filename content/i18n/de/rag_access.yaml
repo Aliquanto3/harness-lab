@@ -20,6 +20,11 @@ rewrite:
 texts:
   banner_text: "Demonstration: fiktiver Korpus, keine echten Daten"
   title_text: "Zugriffsrechte"
+  card_question_text: "Lässt ein Rechtefilter durch, was er verbergen sollte?"
+  origin:
+    computed_text: "hier berechnet"
+    simulated_text: "simuliertes Beispiel"
+    note_text: "Alles wird hier berechnet: Die BM25-Suche und der Filter laufen auf dem Korpus im Speicher, ohne Modell. Nur der Umschreibungssatz ist ein vorbereitetes Beispiel."
   hint_text: "Ein Rechtefilter nach der Suche lässt schon eine HR-Passage in die Pipeline; eine Kontrolle vor der Suche kann das nicht. Wählen Sie ein Profil und einen Modus: Die Karte zeigt, was die Pipeline vor dem Filter gelesen hat."
   profile_label_text: "Profil"
   profile:

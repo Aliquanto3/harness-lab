@@ -16303,6 +16303,14 @@ def s_rag_lab_attack(r: Run) -> None:
             and page.inner_text("#rag-atk-trap-state") == "inactif",
             "Attaquer : bandeau visible, document piégé inactif d'emblée",
         )
+        r.check(
+            page.locator("#rag-atk-origin").inner_text() == "exemple simulé"
+            and page.locator("#rag-era-origin").inner_text() == "calculé ici"
+            and page.locator("#rag-acc-origin").inner_text() == "calculé ici"
+            and page.locator("#rag-panel-attack select, #rag-panel-attack input").count() == 0,
+            "Attaquer : trois cartes-questions, badges « exemple simulé » / « calculé ici », "
+            "aucun contrôle brut du navigateur",
+        )
         page.locator("#rag-atk-trap").check()
         expect(page.locator("#rag-atk-trap-state")).to_have_text(re.compile("actif"))
         without_column = page.locator('#rag-atk-columns [data-column="without"]')
@@ -16487,16 +16495,16 @@ def s_rag_lab_rights(r: Run) -> None:
             "Tous, après : passage RH lu avant le filtre, moins de k rendus, fuite dite",
         )
         r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
-        page.select_option("#rag-acc-mode", "before")
+        page.click("#rag-acc-mode [data-value=before]")
         expect(page.locator("#rag-acc-result")).to_contain_text("Aucune fuite", timeout=10_000)
         r.check(
             page.locator('#rag-acc-result [data-audience="hr"]').count() == 0
             and "Aucun passage RH n'a été lu" in page.inner_text("#rag-acc-result"),
             "Tous, avant la recherche : aucun passage RH lu, aucune fuite",
         )
-        page.select_option("#rag-acc-profile", "hr")
+        page.click("#rag-acc-profile [data-value=hr]")
         expect(page.locator("#rag-acc-result")).to_contain_text("Autorisation", timeout=10_000)
-        page.select_option("#rag-acc-mode", "after")
+        page.click("#rag-acc-mode [data-value=after]")
         expect(page.locator("#rag-acc-result")).to_contain_text("Autorisation", timeout=10_000)
         r.check(
             hr_returned.count() >= 1 and leaked.count() == 0,
@@ -16579,6 +16587,12 @@ def s_rag_lab_sheets(r: Run) -> None:
             "Fiches : l'échec de /api/rag_lab/sheets est dit, la réouverture de l'onglet réessaie",
         )
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
+        first = page.locator("#rag-sh-list .rag-sh-first .rag-sh-entry")
+        r.check(
+            first.count() == 3
+            and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
+            "Fiches : trois fiches « à lire en premier » en tête, aucun code d'hypothèse affiché",
+        )
         r.check(
             page.locator("#rag-sh-list .rag-note").count() == 0
             and page.locator('#rag-sh-list [data-sheet-id^="generation."]').count() == 2
