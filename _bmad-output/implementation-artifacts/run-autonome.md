@@ -730,3 +730,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:09 · E6 · dev · lancé (Sonnet), avant la fusion de F7 (fichiers distincts sauf ui.yaml main) · 07cd4f67
 - 2026-12-20 13:14 · C6 · fusion · PR #247 MERGED · 1bfb5cde
 - 2026-12-20 13:14 · lot C · fini (C1 à C6) ; version 2.6.0 préparée · 1bfb5cde
+- 2026-12-20 13:14 · E2 · review · passe 1 : 1 medium corrigé (faux moteur et E2E agent_loop pour deux outils enchaînés), 2 low corrigés, 2 rejetés ; faisabilité sur qwen3-4b non vérifiée (recette) ; PR #251 · 0f4eea4b
+- 2026-12-20 13:14 · version · 2.6.0 lancée (Sonnet) · 1bfb5cde
