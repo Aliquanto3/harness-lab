@@ -3939,6 +3939,22 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-primary);
 }
 
+/* R6: « Masquer le parcours » is a pictogram (name: aria-label and title), 24 px wide, so the line
+   keeps one row; its `::before` gives the 24 px high hit area. */
+.guide-hide,
+.guide-do {
+  display: inline-block;
+  width: 24px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.guide-hide .ico,
+.guide-do .ico {
+  margin: 0;
+  vertical-align: -0.15em;
+}
+
 .guide-count:focus-visible,
 .guide-action:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
@@ -3950,12 +3966,8 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   padding-left: var(--spacing-4);
 }
 
-.guide-more[hidden] {
+.guide-steps[hidden] {
   display: none;
-}
-
-.guide-more .guide-hide {
-  margin: var(--spacing-1) 0 0;
 }
 
 .guide-item[aria-current="step"] {
@@ -3994,6 +4006,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 @media (forced-colors: active) {
+
   .guide-target {
     outline-color: Highlight;
   }

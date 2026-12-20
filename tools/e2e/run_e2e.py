@@ -21937,6 +21937,9 @@ def s_entete_vue_humain(r: Run) -> None:
             human: h("human"), bricks: h("bricks"), ctx: h("ctx"), orch: h("orch"),
             chat: document.querySelector("#chat").getBoundingClientRect().height,
             guide: document.querySelector("#guide").getBoundingClientRect().height,  // H1
+            // R6: room left on the tour's line, for a button to come (H7 « Une question ? »).
+            free: Math.round(document.querySelector("#guide").getBoundingClientRect().right
+                - document.querySelector("#guide-hide").getBoundingClientRect().right),
         };
     }"""
     for lang in ("fr", "de"):
@@ -22535,8 +22538,6 @@ def s_parcours_guide(r: Run) -> None:
 
     # 8. Hidden, kept by « Réinitialiser », shown again from « ⋯ ».
     seq = r.ev.mark()
-    if page.get_attribute("#guide-count", "aria-expanded") != "true":
-        page.click("#guide-count")  # R6: the button sits in the unfolded list
     page.click("#guide-hide")
     r.ev.wait("guide_changed", seq, lambda p: p["enabled"] is False, 10)
     time.sleep(0.3)

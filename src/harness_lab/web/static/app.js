@@ -4066,11 +4066,13 @@ async function guideDoStep(state) {
 }
 
 function initGuide() {
+  document.getElementById("guide-hide").append(picto("cross"));
+  document.getElementById("guide-do").append(picto("send"));
   const count = document.getElementById("guide-count");
   count.addEventListener("click", () => {
     const open = count.getAttribute("aria-expanded") !== "true";
     count.setAttribute("aria-expanded", String(open));
-    document.getElementById("guide-steps-box").hidden = !open;
+    document.getElementById("guide-steps").hidden = !open;
   });
   document.getElementById("guide-do").addEventListener("click", guideDo);
   document.getElementById("guide-hide").addEventListener("click", () => guidePost("/api/intentions/guide_enabled", { enabled: false }));
