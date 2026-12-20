@@ -777,3 +777,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 14:16 · H1 · dev · lancé (Opus), étape 1 seulement : déroulé du parcours guidé au module 1, à valider par Anaël (point de contrôle) · 4589a8bb
 - 2026-12-20 14:19 · H1 · attente humaine · étape 1 faite (spec-h1-parcours-guide.md) ; 5 questions de produit posées à Anaël · 2a63d06f
 - 2026-12-20 14:21 · R5 · fusion · PR #256 MERGED 32b8a2a6
+- 2026-12-20 14:24 · G7 · CI · verte sur 870a7423 ; rebasée sur R5 (32b8a2a6, même fichier app_session.py), 94 tests cache/skills/compaction OK, CI relancée · 7b141bc3
