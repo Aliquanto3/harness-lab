@@ -879,3 +879,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 21:19 · R7 · second-avis · lancé (Haiku) · 35caf6cb
 - 2026-12-20 21:23 · R7 · second-avis · 2 medium (test qui ne vérifie que des sous-chaînes ; limite de tabulations trop large), 3 low · 35caf6cb
 - 2026-12-20 21:23 · R7 · review · lancé (Sonnet) · 35caf6cb
+- 2026-12-20 21:30 · R7 · review · passe 1 (Sonnet) : 2 medium et 2 low corrigés ; E2E 109/109 ; PR #269 · 772a6ed2
+- 2026-12-20 21:30 · R7 · décision · orchestrateur : pas de passe 2 (correctifs de test et de re-rendu, prouvés en E2E) · -
