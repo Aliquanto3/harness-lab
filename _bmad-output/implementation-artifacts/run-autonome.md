@@ -192,3 +192,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:58 · run · décision · à corriger hors story : stories.yaml (P0, l. 526) et SPEC.md (l. 191) de spec-harness-lab-v2-agents citent « décision 6 » pour le plafond de 2 $, c'est la décision 20 ; idem M0/M4 « décision 10 » = décision 24 · -
 - 2026-12-20 23:59 · J3 · second-avis · 2 medium (seuil CA9 abaissé à 15 cartes, commentaire contradictoire), 6 low · 89408e85
 - 2026-12-20 23:59 · J3 · review · lancé (Opus) : tenir CA9 à 16 si possible, sinon point à trancher par Anaël · 89408e85
+- 2026-12-20 23:59 · P0 · review · passe 2 (Sonnet) : aucun Important, 3 nits ; PR #282, CI en cours · faa1d50f
