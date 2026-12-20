@@ -22065,16 +22065,19 @@ def s_entete_vue_humain(r: Run) -> None:
     )
     page.keyboard.press("ArrowDown")  # H1: « Parcours guidé » closes the menu
     r.check(page.evaluate(focus_id) == "guide-enabled", "flèche bas : « Parcours guidé »")
+    # H4: « Mode formateur » comes last; « Ouvrir les notes », hidden outside the mode, is skipped.
+    page.keyboard.press("ArrowDown")
+    r.check(page.evaluate(focus_id) == "trainer-mode", "flèche bas : « Mode formateur »")
     page.keyboard.press("ArrowDown")
     r.check(
         page.evaluate(focus_id) == "show-reasoning", "flèche bas sur le dernier : retour au premier"
     )
     page.keyboard.press("End")
-    r.check(page.evaluate(focus_id) == "guide-enabled", "Fin : dernier élément")
+    r.check(page.evaluate(focus_id) == "trainer-mode", "Fin : dernier élément")
     page.keyboard.press("Home")
     r.check(page.evaluate(focus_id) == "show-reasoning", "Début : premier élément")
     page.keyboard.press("ArrowUp")
-    r.check(page.evaluate(focus_id) == "guide-enabled", "flèche haut sur le premier : le dernier")
+    r.check(page.evaluate(focus_id) == "trainer-mode", "flèche haut sur le premier : le dernier")
     page.keyboard.press("Escape")
     expect(page.locator("#more-menu-panel")).to_be_hidden(timeout=5000)
     r.check(

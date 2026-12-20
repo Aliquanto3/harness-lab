@@ -77,3 +77,17 @@ Page `/formateur` : `h1`, lien d'évitement, thème et langue de la séance, tex
 
 ## Décisions d'Anaël (2026-12-20)
 Toutes les recommandations validées : 1 A avec B (fenêtre /formateur qui suit le scénario ; notes jamais dans la bulle en projection) ; 2 oui (hors mode formateur, les notes restent repliées dans la bulle) ; 3 chronomètre simple depuis le lancement du scénario, à côté de la durée prévue du module, sans alarme ni état gardé.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 074991d8, CI verte)
+Rebasée sur origin/main 8f1a0af2 (H7, R6, E5), 5 commits gardés. CI de branche jouée sur le SHA final (pas de run avant la première poussée).
+- Important · medium · reviewer · corrigé : l'E2E `entete_vue_humain` (navigation clavier du menu « ⋯ ») attendait « Parcours guidé » en dernier ; « Mode formateur » l'est désormais (3 échecs). Attentes réalignées, « Ouvrir les notes » caché sauté.
+- Nit · low · second avis 1 · corrigé : « Ouvrir les notes » restait visible hors mode (`.more-menu-panel .more-menu-item { display:flex }` l'emportait sur `hidden`). Règle `[hidden]` ciblée ; l'E2E `trainer_mode` le contrôle désormais menu ouvert (avant, le menu fermé masquait le défaut).
+- Nit · low · second avis 2 · corrigé : `initTrainerMode()` appelé deux fois (double POST, double `window.open`) ; commentaire « lot H (H1) » remis.
+- Nit · low · second avis 3 · corrigé : test `test_the_notes_travel_in_the_launch_payload_only` (seul `scenario_changed` porte les notes, ni les autres événements d'un lancement ni les autres champs de `/api/state`).
+- Rejeté · second avis 4 : `test_i18n` rejoué, vert ; non touché.
+- Pre-existing · low · reviewer · noté : la ligne `scenario_changed` du Journal, dépliée, montre le JSON brut avec les notes de tout le programme ; en projection, un clic du formateur les affiche. Hors de la bulle visée par la décision 1 ; à trancher plus tard (masquer `trainer_notes_text` du JSON brut en projection).
+- Nit · low · reviewer · noté : chronomètre calculé sur l'heure du navigateur contre le `ts` du serveur ; en mode serveur (lot I), un décalage d'horloge le fausse (borné à 0 si négatif).
+- Pre-existing · reviewer · noté : `projection_pages` échoue aussi sur origin/main 8f1a0af2 (Tab vers le bandeau de scène, puis « Entrée sur Orchestration » qui en découle) : pas de cette story.
+- Vérifié : règle C1 (`parcours_guide`) à 1280×720, conversation 140,6 px, menu « ⋯ » fermé. Complexité : 0 constat.
