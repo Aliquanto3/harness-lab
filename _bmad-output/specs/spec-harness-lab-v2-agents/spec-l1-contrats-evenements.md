@@ -32,3 +32,4 @@ date: 2026-12-20
 - Nit · low · second avis · corrigé en partie : `route_decided` résume par le modèle choisi et `rule_text` (plus le verdict brut) ; `team_message` garde les `agent_id` bruts, à formater par M2 (les libellés de rôle sont dans `team_started`).
 - Nit · low · second avis · corrigé : allemand « Durchgang » remplacé par « Runde » (glossaire).
 - Nit · low · second avis · reporté : libellés du journal à relire au premier émetteur (L5, M1, P1) ; E031 n'est joué que par l'E2E, pas par la CI de branche.
+- Vérification reportée : E2E `native_tools` (E031, libellés et résumés du journal) non joué en revue, verrou E2E occupé par une autre story ; à jouer avant la fusion : `uv run python C:/Users/Utilisateur/Documents/GitHub/hl3-tools/e2e_lock.py L1 -- uv run --with playwright==1.56.0 python tools/e2e/run_e2e.py --channel msedge --only native_tools`.
