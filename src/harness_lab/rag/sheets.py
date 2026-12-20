@@ -30,6 +30,7 @@ DEMO_OF_AXIS = {
     "rights": "rag-access-card",
     "injection": "rag-atk-title",
 }
+FIRST_READS = 3  # F3: the sheets put first in the list
 LocationClass = Literal["local", "cloud_eu", "secnumcloud", "outside_eu", "depends_on_provider"]
 
 
@@ -59,6 +60,9 @@ class ArchitectureSheet(_Strict):
     story: int | None = None
     hypotheses: list[str] = Field(min_length=1)
     purpose_text: str = Field(min_length=1)
+    first_read_text: str = (
+        ""  # non-empty: one of the sheets « to read first » (F3), with its reason
+    )
     when_text: str = Field(min_length=1)
     cost_text: str = Field(min_length=1)
     literature_text: str = Field(min_length=1)
@@ -129,6 +133,11 @@ class SheetsContent(_Strict):
     def _shape(self) -> SheetsContent:
         if [a.id for a in self.architectures] != list(erasure.ARCHITECTURES):
             raise ValueError("one sheet per architecture of the erasure card, in order")
+        first = [a.id for a in self.architectures if a.first_read_text]
+        if len(first) != FIRST_READS:
+            raise ValueError(f"exactly {FIRST_READS} sheets to read first, found {first}")
+        if any(a.id not in lab.PRESETS for a in self.architectures if a.first_read_text):
+            raise ValueError("a sheet to read first is an architecture the workshop runs")
         return self
 
 
@@ -191,6 +200,7 @@ def listing(lang: str) -> dict[str, Any]:
                 "label_text": info.architecture(a.id).label_text,
                 "available": a.id in lab.PRESETS,
                 "story": a.story,
+                "first_read_text": a.first_read_text,
             }
             for a in content.architectures
         ],

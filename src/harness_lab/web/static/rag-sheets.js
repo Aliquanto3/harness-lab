@@ -59,14 +59,23 @@ function entry(type, id, label, extra) {
 
 function drawList() {
   const list = $("rag-sh-list");
-  list.replaceChildren(el("h3", "rag-sh-group", tx("components_title_text")));
+  // F3: three sheets « to read first », each with its reason; they leave the architectures group below.
+  const first = sh.body.architectures.filter((a) => a.first_read_text);
+  list.replaceChildren(el("h3", "rag-sh-group", tx("first_reads_title_text")), el("p", "rag-sh-why", tx("first_reads_hint_text")));
+  const firstBox = el("div", "rag-sh-entries rag-sh-first");
+  for (const a of first) {
+    const item = el("div", "rag-sh-first-item");
+    item.append(entry("architecture", a.id, a.label_text), el("p", "rag-sh-why", a.first_read_text));
+    firstBox.append(item);
+  }
+  list.append(firstBox, el("h3", "rag-sh-group", tx("components_title_text")));
   const components = el("div", "rag-sh-entries");
   for (const c of sh.body.components) components.append(entry("component", c.key, `${c.kind_label_text} : ${c.label_text}`));
   list.append(components);
   if (sh.body.pending_text) list.append(el("p", "rag-note", sh.body.pending_text)); // empty since story 19b
   list.append(el("h3", "rag-sh-group", tx("architectures_title_text")));
   const archs = el("div", "rag-sh-entries");
-  for (const a of sh.body.architectures) {
+  for (const a of sh.body.architectures.filter((x) => !x.first_read_text)) {
     archs.append(entry("architecture", a.id, a.label_text, a.available ? null : tx("upcoming_text", { story: a.story })));
   }
   list.append(archs);

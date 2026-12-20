@@ -10,6 +10,7 @@ the generative model `FakeEngine` (its calls counted: the server never generates
 from __future__ import annotations
 
 import asyncio
+import re
 import string
 import threading
 import time
@@ -885,4 +886,5 @@ def test_the_card_is_in_the_build_tab_and_draws_text_only():
     css = (STATIC / "rag.css").read_text(encoding="utf-8")
     block = css.split("/* V1.2 story 20")[1]
     assert block.count("{") == block.count("}")
-    assert "#" not in block.split("*/", 1)[1].replace("#rag-mcp", "")  # tokens, no colour
+    tail = block.split("*/", 1)[1]
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", tail)  # tokens, no colour

@@ -78,6 +78,11 @@ graph:
 texts:
   banner_text: "Demonstration: Es verlassen keine echten Daten das System"
   title_text: "Präpariertes Dokument"
+  card_question_text: "Kann ein Dokument im Korpus das RAG gegen sich selbst wenden?"
+  origin:
+    computed_text: "hier berechnet"
+    simulated_text: "simuliertes Beispiel"
+    note_text: "Suchränge hier berechnet; Antworten, Urteil und Graph im Voraus vorbereitet."
   hint_text: "Ein Dokument des Korpus kann ein RAG gegen sich selbst wenden. Aktivieren Sie das präparierte Dokument, wählen Sie ein Szenario und stellen Sie die Zielfrage erneut: Die Karte zeigt, was das RAG liest und antwortet, erst ohne, dann mit Leitplanke."
   trap_label_text: "Präpariertes Dokument „{title}“ aktivieren"
   trap_active_text: "aktiv, nur in dieser Seite"

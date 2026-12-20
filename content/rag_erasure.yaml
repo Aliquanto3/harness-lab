@@ -159,6 +159,11 @@ places:
 texts:
   banner_text: "Démonstration : le code est fictif, aucune donnée réelle"
   title_text: "Effacement"
+  card_question_text: "Que reste-t-il d'un document effacé ?"
+  origin:
+    computed_text: "calculé ici"
+    simulated_text: "exemple simulé"
+    note_text: "Copies reconstruites ici ; les deux caches de modèle sont des exemples."
   hint_text: "Supprimer un document de la source ne le supprime pas de ses copies. Activez la sentinelle, construisez les copies, supprimez-la, puis lisez où le code survit, par endroit et par architecture."
   sentinel_label_text: "Activer la sentinelle « {title} »"
   sentinel_active_text: "active, dans cette page seulement"

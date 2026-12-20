@@ -716,7 +716,7 @@ sheets:
     purpose_text: "Split a multi-hop question into simple sub-questions, each searched on its own, their lists fused by reciprocal rank."
     when_text: "Use it for questions that need two documents or more. Avoid it for a simple factual question: the sub-questions drift away from the right passages and multiply the searches."
     cost_text: "One model call, then one search per sub-question (four at most): search and embedding time is multiplied accordingly, the final prompt keeps its size."
-    literature_text: "Press et al. measure a “compositionality gap”: a model answers the sub-questions but not the composed question, and asking the sub-questions explicitly narrows it. MultiHop-RAG shows that multi-hop remains hard for RAG systems (the framing's hypothesis H10: the gap comes partly from reasoning and synthesis, not only from retrieval)."
+    literature_text: "Press et al. measure a “compositionality gap”: a model answers the sub-questions but not the composed question, and asking the sub-questions explicitly narrows it. MultiHop-RAG shows that multi-hop remains hard for RAG systems (the framing's hypothesis: the gap comes partly from reasoning and synthesis, not only from retrieval)."
     bench_text: ""
     sources:
       - label_text: "Press et al., Measuring and Narrowing the Compositionality Gap in Language Models (2022)"
@@ -812,7 +812,7 @@ sheets:
     purpose_text: "Store the chunk vectors in a SQLite database with the sqlite-vec extension, one file on disk, and find the nearest to another. This is the RAG brick's vector store."
     when_text: "Use as a starting point: nothing more to install, the index persists in a file. Avoid if the extension does not load in this Python: the RAG says so. An exhaustive search gets slow when the corpus grows a lot, which is not the case here."
     cost_text: "All vectors are written at indexing, then the vectors are read at each question; the file grows with the number of chunks and the model's dimension. No service to start."
-    literature_text: "The framing (H14) holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The measures cited are about approximate indexes (ANN recall, filtering, deletions in HNSW); the workshop's four vector stores search exhaustively and rank the chunks the same way, up to score ties and rounding, so these recall gaps are not seen here."
+    literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The measures cited are about approximate indexes (ANN recall, filtering, deletions in HNSW); the workshop's four vector stores search exhaustively and rank the chunks the same way, up to score ties and rounding, so these recall gaps are not seen here."
     bench_text: ""
     sources:
       - label_text: "arXiv 2411.07396"
@@ -825,7 +825,7 @@ sheets:
     purpose_text: "Keep the vectors in memory and compare the question with each one, one by one, in plain Python, with no index or file: the simplest reference, the one whose ranking the others must reproduce."
     when_text: "Use to understand what a vector store does, or as a control for the others. Avoid on a large corpus: each question reads all the vectors, and nothing is kept between two launches."
     cost_text: "No dependency and no write to disk; memory grows with the number of chunks and the dimension, and the time of a question grows with the number of chunks."
-    literature_text: "The framing (H14) holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. This option is the exact search that the approximate indexes of these studies are compared with; here the four options rank alike (up to score ties and rounding), the measurable gaps are time and memory."
+    literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. This option is the exact search that the approximate indexes of these studies are compared with; here the four options rank alike (up to score ties and rounding), the measurable gaps are time and memory."
     bench_text: ""
     sources:
       - label_text: "arXiv 2411.07396"
@@ -838,7 +838,7 @@ sheets:
     purpose_text: "Store the vectors in a FAISS index, Meta's vector search library, in exact inner product on normalized vectors (so the cosine), written to disk then read back."
     when_text: "Use to see what a specialised library brings, or to compare its memory and latency. Avoid without the « rag-alt » extra: FAISS is not installed by default, the step gives the command to run."
     cost_text: "One more dependency, imported once and kept in memory (HarnessLab announces its cost); an index file written at indexing. The index is exact here: FAISS can also search approximately, faster and less accurately, which the workshop does not do."
-    literature_text: "The framing (H14) holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The studies cited measure approximate indexes, not the workshop's exact index: their recall losses are not found here."
+    literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The studies cited measure approximate indexes, not the workshop's exact index: their recall losses are not found here."
     bench_text: ""
     sources:
       - label_text: "arXiv 2411.07396"
@@ -851,7 +851,7 @@ sheets:
     purpose_text: "Store the vectors in a LanceDB table, an embedded vector database, created on disk then queried with the cosine distance."
     when_text: "Use to see a full vector database (table, columns) rather than a bare library. Avoid without the « rag-alt » extra: LanceDB is not installed by default, the step gives the command to run."
     cost_text: "One more dependency, imported once and kept in memory (HarnessLab announces its cost); a table folder written at indexing. The search stays exact here: no approximate index is built."
-    literature_text: "The framing (H14) holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The studies cited are about approximate indexes (ANN recall, filtering, deletions); here the search is exact and the order is the one of the other options, up to score ties and rounding."
+    literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The studies cited are about approximate indexes (ANN recall, filtering, deletions); here the search is exact and the order is the one of the other options, up to score ties and rounding."
     bench_text: ""
     sources:
       - label_text: "arXiv 2411.07396"
@@ -864,7 +864,7 @@ sheets:
     purpose_text: "Ask the vector store for the chunks whose vector is nearest to the question's, by cosine similarity, with no threshold: the k nearest, relevant or not."
     when_text: "Use when the question and the passage say the same thing in other words. Avoid alone for an acronym, a code or an exact number, which BM25 finds better: the framing compares the two. There is no threshold: a corpus with no answer still returns k chunks."
     cost_text: "One embedding of the question, then a search in the vector store; the number of candidates (1 to 20) hardly changes the time, but decides what the next steps can re-rank."
-    literature_text: "The framing (H1) holds that the hybrid (BM25, dense, reranker) beats dense alone at a similar cost: partially supported. The hybrid with a reranker wins (recall@5 from 0.59 to 0.82), but an untuned RRF fusion can do worse than dense. Dense alone is therefore the point of comparison of these studies."
+    literature_text: "The framing holds that the hybrid (BM25, dense, reranker) beats dense alone at a similar cost: partially supported. The hybrid with a reranker wins (recall@5 from 0.59 to 0.82), but an untuned RRF fusion can do worse than dense. Dense alone is therefore the point of comparison of these studies."
     bench_text: ""
     sources:
       - label_text: "arXiv 2604.01733"
@@ -875,7 +875,7 @@ sheets:
     purpose_text: "Search by keywords, with no embedding: the chunks that share words with the question come first, a rare word weighing more than a common one (BM25, k1 = 1.5 and b = 0.75)."
     when_text: "Use for an acronym, a code, a number or an exact name that an embedding may miss. Avoid alone when the question does not use the corpus's words: no common word, no useful result."
     cost_text: "No model: a lexical index built at indexing (terms and frequencies), read at each question. Time and memory are low next to those of an embedding."
-    literature_text: "The framing (H1) holds that the hybrid (BM25, dense, reranker) beats dense alone at a similar cost: partially supported. BM25 brings the exact matching of words that dense misses; the study measures the whole, not BM25 alone."
+    literature_text: "The framing holds that the hybrid (BM25, dense, reranker) beats dense alone at a similar cost: partially supported. BM25 brings the exact matching of words that dense misses; the study measures the whole, not BM25 alone."
     bench_text: ""
     sources:
       - label_text: "arXiv 2604.01733"
@@ -886,7 +886,7 @@ sheets:
     purpose_text: "Combine the dense ranking and the BM25 ranking into one: each chunk earns 1 / (60 + its rank) in each list, and the sums decide. A chunk well ranked by both comes first. This is the hybrid search."
     when_text: "Use when BM25 and dense find different chunks. Avoid without both searches: the fusion has nothing to combine. The constant 60 is not tuned for this corpus, which the framing flags as a risk."
     cost_text: "No model: a computation on two small lists. The cost comes from the two searches to run instead of one."
-    literature_text: "The framing (H1) holds that the hybrid beats dense alone at a similar cost: partially supported. The study cited finds that an untuned RRF fusion can do worse than dense alone: the hybrid's gain depends on its settings, it is not a given."
+    literature_text: "The framing holds that the hybrid beats dense alone at a similar cost: partially supported. The study cited finds that an untuned RRF fusion can do worse than dense alone: the hybrid's gain depends on its settings, it is not a given."
     bench_text: ""
     sources:
       - label_text: "arXiv 2604.01733"
@@ -897,7 +897,7 @@ sheets:
     purpose_text: "Read the question and each candidate together with the reranking model the RAG brick declares, score their relevance, then reorder: the reranker judges better than comparing two vectors computed separately."
     when_text: "Use when the right passage is among the candidates but not first. Avoid when it is not among them: the reranker does not search, it reorders. Its score is not the dense one and compares with no other: only the order counts."
     cost_text: "One pass of the model per candidate and per question, much slower than comparing vectors: this is why it only sees the retained candidates. The model takes memory while it is loaded."
-    literature_text: "The framing (H1) holds that the hybrid with a reranker beats dense alone at a similar cost: partially supported. The hybrid with a reranker wins (recall@5 from 0.59 to 0.82) in the study cited, which measures the whole chain and not the reranker alone."
+    literature_text: "The framing holds that the hybrid with a reranker beats dense alone at a similar cost: partially supported. The hybrid with a reranker wins (recall@5 from 0.59 to 0.82) in the study cited, which measures the whole chain and not the reranker alone."
     bench_text: ""
     sources:
       - label_text: "arXiv 2604.01733"
@@ -908,7 +908,7 @@ sheets:
     purpose_text: "Have the workshop's active model write the answer from the augmented prompt (the instruction, the excerpts and the question), within a turn's bounds: output reserve and reasoning budget."
     when_text: "Use to see the answer the chain produces. Avoid to judge the search alone: a poor answer can come from the synthesis as much as from the search. The answer does not join the conversation."
     cost_text: "One model call: the time to read the prompt, which grows with the context, then to write the answer, on a processor for a local model; with a cloud model, billed tokens."
-    literature_text: "The framing (H10) holds that a small local model is enough if the search is good and that the gap comes from the synthesis: partially supported. The gap is concentrated in reasoning and in integrating the passages, and stays real even with a perfect context."
+    literature_text: "The framing holds that a small local model is enough if the search is good and that the gap comes from the synthesis: partially supported. The gap is concentrated in reasoning and in integrating the passages, and stays real even with a perfect context."
     bench_text: ""
     sources:
       - label_text: "LIT-RAGBench"
@@ -919,7 +919,7 @@ sheets:
     purpose_text: "Stop before the model: the prompt is built and shown, nothing is sent, no answer is written."
     when_text: "Use to judge the search and the context without the generation, or to see what the model would receive. Avoid to judge the quality of an answer: there is none."
     cost_text: "No model call, so no generation time and no billed token: only the cost of the earlier steps remains."
-    literature_text: "The framing (H10) holds that a small model's gap comes from the synthesis more than from the search: partially supported. This is what justifies measuring the search apart, without generation. The framing's hypotheses do not cover the option itself."
+    literature_text: "The framing holds that a small model's gap comes from the synthesis more than from the search: partially supported. This is what justifies measuring the search apart, without generation. The framing's hypotheses do not cover the option itself."
     bench_text: ""
     sources:
       - label_text: "LIT-RAGBench"
@@ -986,7 +986,7 @@ sheets:
     purpose_text: "Index nothing: let the model search the corpus files by itself, with three tools (list_files, grep, read_file) confined to the work copy, one action per round, until ANSWER or the limit of six rounds. What the tools return becomes the context."
     when_text: "To use on a volatile corpus that changes often: nothing to rebuild, an added document is found from the next query. To avoid when the query must be fast or cheap, and on a large corpus: the advantage fades towards 100 to 1,000 documents. A small model may not follow the protocol: the loop then stops with a warning."
     cost_text: "No build and no update: no index. Each query costs several model calls (one per round, the prompt read again each time) then the generation: the Query time shows it, to compare with dense RAG in the Compare runs tab."
-    literature_text: "Hypothesis H5, partly supported: agentic search matches RAG but costs more, 3.3 times more tokens (arXiv 2601.07711) and up to 107 s per query (arXiv 2610.05750); it wins on a volatile corpus, which was never tested. The measures on the target PC remain to be made."
+    literature_text: "Framing hypothesis, partly supported: agentic search matches RAG but costs more, 3.3 times more tokens (arXiv 2601.07711) and up to 107 s per query (arXiv 2610.05750); it wins on a volatile corpus, which was never tested. The measures on the target PC remain to be made."
     bench_text: ""
     sources:
       - label_text: "arXiv 2601.07711: agentic search on files, 3.3 times more tokens than a RAG"
@@ -997,7 +997,7 @@ sheets:
     purpose_text: "Search without vectors in a tree of sections built once (the corpus, its documents, their sections, with title and summary): the model goes down one level at a time choosing at most two nodes, and the whole text of the sections reached becomes the context."
     when_text: "To use on long, structured documents, when the question aims at a precise section. To avoid on a corpus that changes often (the tree must be redone) or when titles and summaries say the content badly: a wrong choice at the first level loses the answer."
     cost_text: "Building the tree is the Build cost: by the rule, a few milliseconds and no token; by the model (“Rebuild”), one call per node. Each query costs one call per level (two on the shipped corpus) then the generation. An update recomputes the subtree of the touched document."
-    literature_text: "Hypothesis H4, partly supported, mostly by the publisher: PageIndex would win on long, structured documents, at a higher LLM cost. An independent study on 50 questions measures a latency of about 1.7 times a RAG's (arXiv 2604.14222). The tree shipped here is computed by a rule, without a model."
+    literature_text: "Framing hypothesis, partly supported, mostly by the publisher: PageIndex would win on long, structured documents, at a higher LLM cost. An independent study on 50 questions measures a latency of about 1.7 times a RAG's (arXiv 2604.14222). The tree shipped here is computed by a rule, without a model."
     bench_text: ""
     sources:
       - label_text: "PageIndex (Vectify AI), vectorless search by a tree of sections"
@@ -1009,7 +1009,7 @@ sheets:
     purpose_text: "Choose, for each question, the search strategy among those the chain can run (dense RAG, hybrid, + reranking), with a local NLI classifier (deberta-v3-xsmall zero-shot, ONNX): each strategy is a hypothesis, the most probable wins, and the steps it does not use are skipped."
     when_text: "Use it to see what a per-question choice costs and brings, against a fixed chain. Avoid it when one strategy suits the corpus: the router adds a call and can be wrong. It only leaves steps of the chain out, it never adds one."
     cost_text: "Nothing at build or update time. At each query, one pass of the classifier per candidate strategy (a few tens of milliseconds on CPU); the bench measured 351 MB of added RAM. It saves the time of the steps it leaves out."
-    literature_text: "Hypothesis H6, partly supported: per-query routing beats the best fixed choice, but the gain is modest and far from the oracle (43.7 against 39.3 fixed and 60.8 oracle, RAGRouter-Bench); it is mostly about cost (Adaptive-RAG)."
+    literature_text: "Framing hypothesis, partly supported: per-query routing beats the best fixed choice, but the gain is modest and far from the oracle (43.7 against 39.3 fixed and 60.8 oracle, RAGRouter-Bench); it is mostly about cost (Adaptive-RAG)."
     bench_text: "Routing was not measured by the preliminary bench (filter and grounding only). The routing hypotheses and the 50 % threshold are proposals. deberta-v3-xsmall is the model the V2 bench chose for routing by specialty."
     sources:
       - label_text: "RAGRouter-Bench: per-query routing, 43.7 against 39.3 fixed and 60.8 oracle"
@@ -1020,7 +1020,7 @@ sheets:
     purpose_text: "The same choice of strategy by OpenRouter's decision API: a “choice” question that returns a label, its probabilities and a confidence. Default model: Jev 1.14 (TypeSafe). The option is greyed out without the OPENROUTER_API_KEY key."
     when_text: "Use it to compare a decision model and a local classifier on the same choice. Avoid it offline, or on real documents: a cloud model only receives the fictitious Exemplia corpus, and the option is refused on a modified work copy."
     cost_text: "Nothing at build or update time. One API call per question, 70 to 500 ms announced, billed on input; the spend counts within the session's spending cap ([finops] max_session_usd)."
-    literature_text: "Hypothesis H6, partly supported: a modest gain from per-query routing, mostly on cost (RAGRouter-Bench, Adaptive-RAG). The “choice” shape of the alpha endpoint was not called by the bench: it follows the documentation and remains to be checked."
+    literature_text: "Framing hypothesis, partly supported: a modest gain from per-query routing, mostly on cost (RAGRouter-Bench, Adaptive-RAG). The “choice” shape of the alpha endpoint was not called by the bench: it follows the documentation and remains to be checked."
     bench_text: "Not measured for routing. On grounding, Jev 1.14 accepted 0 % of the unsupported claims of the fictitious set, against 23 % in the article the framing cites."
     sources:
       - label_text: "RAGRouter-Bench: per-query routing, 43.7 against 39.3 fixed and 60.8 oracle"
@@ -1031,7 +1031,7 @@ sheets:
     purpose_text: "Keep or reject each ranked passage before the context, on the score of the brick's reranker: above the threshold the passage is kept; under it, it is rejected or, cascade on, judged by the SLM. The preliminary bench chose this reranker as the default local filter."
     when_text: "Use it to remove from the context the off-topic passages that distract the model. Avoid a high threshold: a useful passage rejected does not come back, and the answer loses its support. A reranker's score is not a calibrated probability: its threshold holds for that model only."
     cost_text: "Nothing at build or update time. At each query, one pass of the reranker per candidate (141 ms median at the bench), even after a Reranking: the filter reads the candidates again."
-    literature_text: "Hypothesis H7, not shown: a decision model would replace the intermediate LLM judges without loss of quality. Its accuracy is close to an LLM's, but it accepts more unsupported claims; no study covers a whole pipeline."
+    literature_text: "Framing hypothesis, not shown: a decision model would replace the intermediate LLM judges without loss of quality. Its accuracy is close to an LLM's, but it accepts more unsupported claims; no study covers a whole pipeline."
     bench_text: "Preliminary bench (fictitious set, 279 pairs in fr, en, de): at the 0.02 threshold, the reranker keeps 95 % of the expected passages and drops 64 % of the off-topic ones (92 % at 0.5). Threshold fitted on the set itself: optimistic."
     sources:
       - label_text: "Towards AI: Jev as a judge of claim verification (23 % against 13 %)"
@@ -1042,7 +1042,7 @@ sheets:
     purpose_text: "Keep or reject each passage by the decision API: a “noul” question that returns the probability of yes to “is this passage enough to answer?”. Default model: PPLX Decider Flash 1.2, the bench's cloud choice. The option is greyed out without a key."
     when_text: "Use it to compare a decision model with the reranker on the same sorting. Avoid it offline or on real documents: only the fictitious Exemplia corpus goes to the cloud."
     cost_text: "Nothing at build time. One API call per candidate and per question (249 ms median at the bench), billed on input; the spend counts within the session's spending cap."
-    literature_text: "Hypothesis H7, not shown: a decision model would replace the intermediate LLM judges without loss of quality; no study covers a whole pipeline."
+    literature_text: "Framing hypothesis, not shown: a decision model would replace the intermediate LLM judges without loss of quality; no study covers a whole pipeline."
     bench_text: "At the 0.13 threshold, PPLX Decider Flash 1.2 keeps 95 % of the expected passages and drops 79 % of the off-topic ones (AUC 0.92), better than the shipped reranker. Threshold fitted on the set: optimistic."
     sources:
       - label_text: "Towards AI: Jev as a judge of claim verification (23 % against 13 %)"
@@ -1053,7 +1053,7 @@ sheets:
     purpose_text: "Check each sentence of the answer (eight at most) against the context's passages, with the local NLI deberta-v3-xsmall: above the threshold the sentence is grounded; under it, it is said not grounded or, cascade on, judged by the SLM. The check flags, it does not correct the answer."
     when_text: "Use it to spot an answer that adds or changes a fact, a number or a condition. Avoid it as a guarantee: the classifier lets part of the unsupported claims through, and it reads only 512 tokens (a long context is cut)."
     cost_text: "Nothing at build time. At each query, one pass of the classifier per sentence (28 ms median at the bench); 351 MB of added RAM."
-    literature_text: "Hypothesis H7, not shown: a decision model accepts 23 % of unsupported claims against 13 % for an LLM (Towards AI); no study covers a whole pipeline."
+    literature_text: "Framing hypothesis, not shown: a decision model accepts 23 % of unsupported claims against 13 % for an LLM (Towards AI); no study covers a whole pipeline."
     bench_text: "At the 0.20 threshold, deberta-v3-xsmall accepts 9 % of the unsupported claims (CI 5 to 16 %) while keeping 81 % of the supported ones. The bench's SLM judge (Qwen3.5-2B with a grammar and its probability) accepted 64 %: the cascade is not validated, and the judge here (the active model, without grammar) was not measured. Threshold fitted on the set: optimistic."
     sources:
       - label_text: "Towards AI: Jev as a judge of claim verification (23 % against 13 %)"
@@ -1064,7 +1064,7 @@ sheets:
     purpose_text: "The same check by the decision API: one “noul” question per sentence, “is the claim fully supported by the passages?”. Default model: Jev 1.14 (TypeSafe), the bench's cloud choice. The option is greyed out without a key."
     when_text: "Use it to compare a decision model and a local classifier on the same sentences. Avoid it offline or on real documents: only the fictitious Exemplia corpus goes to the cloud."
     cost_text: "Nothing at build time. One API call per sentence (246 ms median at the bench), billed on input; the spend counts within the session's spending cap."
-    literature_text: "Hypothesis H7, not shown: 23 % of unsupported claims accepted by Jev against 13 % by an LLM in the only published article (Towards AI)."
+    literature_text: "Framing hypothesis, not shown: 23 % of unsupported claims accepted by Jev against 13 % by an LLM in the only published article (Towards AI)."
     bench_text: "At the 0.59 threshold, Jev 1.14 accepts 0 % of the unsupported claims (CI 0 to 3 %) while keeping 81 % of the supported ones. A small fictitious set, items translated from one another: the intervals are optimistic."
     sources:
       - label_text: "Towards AI: Jev as a judge of claim verification (23 % against 13 %)"
@@ -1075,7 +1075,7 @@ sheets:
     purpose_text: "Search without vectors in a knowledge graph built once: the corpus's entities, their relations (with their evidence passages) and their summarized communities. Locally, the question's entities and their neighbours one hop away give the context's passages; globally, the closest communities each go through a « map » call."
     when_text: "Use it for multi-hop questions (linking two procedures, two departments) and global ones (an overview of a theme), on a stable corpus. Avoid it for a simple fact: it loses on simple facts, wins on multi-hop and global questions. Avoid it too on a corpus that changes often: the graph and its summaries must be redone."
     cost_text: "Building is the Build cost: by the rule (shipped graph), a few milliseconds and no token, hence a cheaper build than dense RAG; by the model (« Rebuild »), one call per passage then one per community, far dearer. An update redoes the document's extraction, the merge, the communities and the summaries touched. Each query costs one call (local) or three « map » calls (global), then the generation."
-    literature_text: "Hypotheses H2 and H13, supported: GraphRAG loses on simple facts, wins on complex reasoning, and a global query costs ~377 times a vector RAG (GraphRAG-Bench); it hallucinates on unanswerable questions (arXiv 2502.11371); its update costs ~100 times more (EraRAG). H12: poisoning less than 0.05% of the corpus drops its accuracy from 95% to 50% (arXiv 2508.04276). The workshop's builder and local query draw on LightRAG, simplified; the shipped graph is computed by a rule, without a model."
+    literature_text: "Framing hypothesis, supported: GraphRAG loses on simple facts, wins on complex reasoning, and a global query costs ~377 times a vector RAG (GraphRAG-Bench); it hallucinates on unanswerable questions (arXiv 2502.11371); its update costs ~100 times more (EraRAG). According to the framing, poisoning less than 0.05% of the corpus drops its accuracy from 95% to 50% (arXiv 2508.04276). The workshop's builder and local query draw on LightRAG, simplified; the shipped graph is computed by a rule, without a model."
     bench_text: ""
     sources:
       - label_text: "GraphRAG-Bench: GraphRAG loses on simple facts, a global query ~377 times a vector RAG"
@@ -1093,18 +1093,18 @@ sheets:
     purpose_text: "Search a tree of summaries built once: the passages clustered by closeness and summarized, then the summaries clustered and summarized in turn. The query scores every node of the tree together (the article's “collapsed tree”) and keeps the closest."
     when_text: "Use it for overview questions that no single passage covers: a cluster's summary brings several documents together. Avoid it on a corpus that changes often: each change redoes the summaries of its branch, up to the root."
     cost_text: "Building is the Build cost: by the rule (shipped tree), a few milliseconds and no token; by the model (“Rebuild”), one call per summary, bottom-up. An update chunks the touched document, places its passages and redoes the summaries of its branch. The query makes no call before the generation, but the context may carry summaries."
-    literature_text: "RAPTOR (Sarthi et al., 2024) recursively clusters and summarizes the passages, then searches every level of the tree; with GPT-4, it improves the best result on the QuALITY benchmark by 20 points of accuracy. The article embeds the passages (SBERT) and clusters them with Gaussian mixtures; the workshop clusters them by their words, for a shipped tree that is reproducible without an embedding model. H12 applies: each summary is a derived copy mixing several documents."
+    literature_text: "RAPTOR (Sarthi et al., 2024) recursively clusters and summarizes the passages, then searches every level of the tree; with GPT-4, it improves the best result on the QuALITY benchmark by 20 points of accuracy. The article embeds the passages (SBERT) and clusters them with Gaussian mixtures; the workshop clusters them by their words, for a shipped tree that is reproducible without an embedding model. The framing's hypothesis on derived content applies: each summary is a derived copy mixing several documents."
     bench_text: ""
     sources:
       - label_text: "RAPTOR (Sarthi et al., 2024): recursive summaries and a search on every level of the tree"
         url: "https://arxiv.org/abs/2401.18059"
-      - label_text: "arXiv 2508.04276: derived content widens the attack surface (H12)"
+      - label_text: "arXiv 2508.04276: derived content widens the attack surface"
         url: "https://arxiv.org/abs/2508.04276"
   fallback.retry:
     purpose_text: "Correct a search that found nothing: when the passage filter kept no passage, the active model rewrites the question, the search and the filter run once more; when nothing is left, the workshop answers “I don't know”."
     when_text: "Use it when a wrong answer costs more than a refusal and the question may be badly worded. Avoid it when the filter rejects wrongly: the second search submits the original question to the filter again, and the refusal then hides an answer that is in the corpus."
     cost_text: "Nothing at the build or the update (those of hybrid RAG). At the query, only when the filter kept nothing: one rewriting call, a second search, a second pass of the filter. An “I don't know” costs no generation."
-    literature_text: "CRAG (Yan et al., 2024) judges the quality of the passages found with a light evaluator and, depending on its confidence, keeps them, completes them with a web search, or both. The workshop keeps the judgement (System One's passage filter) and replaces the web search, missing offline, with a rewrite and a second search in the same corpus. Hypothesis H7, not demonstrated: a decision model would replace the intermediate LLM judges without any loss of quality."
+    literature_text: "CRAG (Yan et al., 2024) judges the quality of the passages found with a light evaluator and, depending on its confidence, keeps them, completes them with a web search, or both. The workshop keeps the judgement (System One's passage filter) and replaces the web search, missing offline, with a rewrite and a second search in the same corpus. Framing hypothesis, not demonstrated: a decision model would replace the intermediate LLM judges without any loss of quality."
     bench_text: ""
     sources:
       - label_text: "CRAG (Yan et al., 2024): an evaluator of the retrieval, then a correction or a web search"
@@ -1117,7 +1117,7 @@ sheets:
     purpose_text: "Answer “I don't know” when the passage filter kept no passage, without a second attempt and without calling the model."
     when_text: "Use it for a clear refusal at no cost when nothing useful was found (a question outside the corpus). Avoid it when the question can be reworded: the rewriting option tries a second search before refusing."
     cost_text: "None: no build, no update; at the query, an “I don't know” replaces the generation, zero token."
-    literature_text: "CRAG (Yan et al., 2024) triggers a corrective action when its passages are judged wrong; abstaining is the simplest action, with no further search. Hypothesis H7, not demonstrated: a decision model would replace the intermediate LLM judges without any loss of quality."
+    literature_text: "CRAG (Yan et al., 2024) triggers a corrective action when its passages are judged wrong; abstaining is the simplest action, with no further search. Framing hypothesis, not demonstrated: a decision model would replace the intermediate LLM judges without any loss of quality."
     bench_text: ""
     sources:
       - label_text: "CRAG (Yan et al., 2024): an evaluator of the retrieval, then a correction or a web search"
@@ -1128,7 +1128,7 @@ sheets:
     purpose_text: "Compile the sources once into a wiki of Markdown pages (a page per document, one per concept several documents share, an index of every page, linked by [[page]] links), check it with a lint pass, then answer from the pages the model picks in the index: Andrej Karpathy's LLM Wiki pattern, implemented here by hand."
     when_text: "To use for a stable knowledge base of a few hundred documents, read by humans: a concept page gathers what several sources say about one subject. To avoid if the sources change fast (each update recompiles pages) or if grounding matters: the page is a synthesis, not the source."
     cost_text: "Build: compile every page; by the shipped rule, a few milliseconds and no token, hence a build and an update cheaper than dense RAG; by the model (“Rebuild”), one call per page, far more expensive, whose estimate is shown apart, out of the sums. Update: recompile the pages the touched document feeds (its page, those of its concepts, the index), then run the lint. Query: one call to pick the pages in the index, then the generation."
-    literature_text: "Hypothesis H3, not studied on volume: the LLM Wiki would match RAG on a few hundred documents, then fall behind. A study (24 papers, 13 questions) finds the wiki better at synthesis and RAG better at grounding, for about 21 times more tokens (arXiv 2605.18490). Hypothesis H13, partly supported: it costs more at indexing and at update when a model compiles the pages. The wiki shipped here is compiled by a rule, without a model: it only costs more once rebuilt by the model."
+    literature_text: "Framing hypothesis, not studied on volume: the LLM Wiki would match RAG on a few hundred documents, then fall behind. A study (24 papers, 13 questions) finds the wiki better at synthesis and RAG better at grounding, for about 21 times more tokens (arXiv 2605.18490). Framing hypothesis, partly supported: it costs more at indexing and at update when a model compiles the pages. The wiki shipped here is compiled by a rule, without a model: it only costs more once rebuilt by the model."
     bench_text: ""
     sources:
       - label_text: "arXiv 2605.18490: LLM Wiki and RAG on 24 papers and 13 questions, about 21 times more tokens"

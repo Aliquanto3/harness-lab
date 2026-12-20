@@ -12,6 +12,8 @@ texts:
   components_title_text: Komponenten
   architectures_title_text: Architekturen
   list_label_text: Verfügbare Blätter
+  first_reads_title_text: "Zuerst lesen"
+  first_reads_hint_text: "Drei Blätter, um den Rest zu verstehen: der Ausgangspunkt, die übliche Wahl und die Alternative ohne Suche."
   error_text: Blatt nicht verfügbar.
   sources_title_text: Quellen
   compliance_title_text: Konformitätsblatt
@@ -65,9 +67,10 @@ architectures:
   - H1
   - H12
   purpose_text: Die Passagen suchen, deren Vektor dem der Frage am nächsten liegt, und sie dem Modell geben.
+  first_read_text: "Der Ausgangspunkt jedes RAG: vor den anderen lesen."
   when_text: 'Als Ausgangspunkt geeignet: einfach, günstig, ein einziger Index. Zu vermeiden, wenn Fragen auf exakte Begriffe (Codes, Namen) zielen, die der Sinn nicht findet.'
   cost_text: 'Aufbau: Korpus zerlegen und vektorisieren. Aktualisierung: Passagen des Dokuments entfernen und hinzufügen. Anfrage: Frage vektorisieren und einmal suchen.'
-  literature_text: 'H1 (Hybrid mit Reranker schlägt Dense allein): teilweise gestützt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'Hybrid mit Reranker schlägt Dense allein: teilweise gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -117,9 +120,10 @@ architectures:
   - H1
   - H12
   purpose_text: Suche nach Sinn und Suche nach exakten Wörtern (BM25) kombinieren und beide Rankings per Reciprocal Rank zusammenführen.
+  first_read_text: "Die übliche Wahl in der Praxis: sie zeigt, was die Suche nach Bedeutung allein verfehlt."
   when_text: 'Geeignet, wenn der Korpus Fließtext und exakte Begriffe (Codes, Kürzel) mischt. Zu vermeiden, wenn ein Index genügt: Eine ungetunte Fusion kann schlechter sein als Dense.'
   cost_text: 'Aufbau: Vektorindex und BM25-Index. Aktualisierung: Passagen aus beiden entfernen. Anfrage: zwei Suchen und eine Fusion, ohne zusätzlichen Modellaufruf.'
-  literature_text: 'H1 (Hybrid mit Reranker schlägt Dense allein): teilweise gestützt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'Hybrid mit Reranker schlägt Dense allein: teilweise gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -171,7 +175,7 @@ architectures:
   purpose_text: Breit nach Sinn suchen, dann die Kandidaten mit einem Modell neu ordnen, das Frage und Passage gemeinsam liest.
   when_text: Geeignet, wenn die richtigen Passagen unter den ersten Kandidaten, aber schlecht sortiert sind. Zu vermeiden, wenn die Antwortzeit wichtiger ist als die Präzision.
   cost_text: 'Aufbau: wie Dense. Aktualisierung: Passagen entfernen, der Reranker behält nichts. Anfrage: eine Suche plus ein Reranker-Durchlauf je Kandidat.'
-  literature_text: 'H1 (Hybrid mit Reranker schlägt Dense allein): teilweise gestützt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'Hybrid mit Reranker schlägt Dense allein: teilweise gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: arXiv 2604.01733
@@ -221,9 +225,10 @@ architectures:
   - H11
   - H12
   purpose_text: 'Nicht suchen: den ganzen Korpus in den Prompt legen und das Modell die Antwort darin finden lassen.'
+  first_read_text: "Die Alternative ohne Suche: sie zeigt, wann ein RAG gar nicht nötig ist."
   when_text: 'Geeignet für einen kleinen Korpus, der ins Fenster passt: nichts aufzubauen. Zu vermeiden, sobald der Korpus wächst oder das Modell klein ist: Alles wird bei jeder Anfrage neu gelesen.'
   cost_text: 'Aufbau: keiner. Aktualisierung: keine. Anfrage: der ganze Korpus im Prompt, etwa 12 000 Tokens bei jeder Frage.'
-  literature_text: 'H11 (langer Kontext ist bei kleinem Korpus eine schwer zu schlagende Baseline): mit starkem Modell gestützt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'Langer Kontext ist bei kleinem Korpus eine schwer zu schlagende Baseline: mit starkem Modell gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: arXiv 2407.16833
@@ -275,7 +280,7 @@ architectures:
   purpose_text: Den Korpus einmal in den Cache des Modells vorladen und danach nur noch die Frage hinter diesem Präfix stellen.
   when_text: 'Geeignet für einen kleinen, stabilen Korpus, der oft abgefragt wird: Die Anfrage kostet fast nichts. Zu vermeiden, wenn sich Dokumente ändern: Der ganze Cache wird neu geladen.'
   cost_text: 'Aufbau: Korpus in den Cache vorgeladen (Präfix). Aktualisierung: den ganzen Cache neu laden. Anfrage: nur die Frage hinter dem zwischengespeicherten Präfix.'
-  literature_text: 'H11 (langer Kontext ist bei kleinem Korpus eine schwer zu schlagende Baseline): mit starkem Modell gestützt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'Langer Kontext ist bei kleinem Korpus eine schwer zu schlagende Baseline: mit starkem Modell gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: arXiv 2407.16833
@@ -327,7 +332,7 @@ architectures:
   purpose_text: Das Modell selbst in den Korpusdateien mit Werkzeugen suchen lassen (auflisten, Muster suchen, lesen), in einer Schleife, bis es antwortet.
   when_text: 'Geeignet, wenn sich Dokumente oft ändern: Die Quelle wird bei jeder Anfrage neu gelesen. Zu vermeiden, wenn Latenz und Tokens zählen: Die Schleife kostet mehr als RAG.'
   cost_text: 'Aufbau: keiner. Aktualisierung: keine. Anfrage: eine Schleife aus Werkzeug- und Modellaufrufen über mehrere Runden, weit mehr Tokens als eine einfache Suche.'
-  literature_text: 'H5 (agentische Suche hält mit RAG mit, kostet aber mehr): teilweise gestützt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'Agentische Suche hält mit RAG mit, kostet aber mehr: teilweise gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: arXiv 2601.07711
@@ -379,7 +384,7 @@ architectures:
   purpose_text: Einen Baum der Abschnitte des Dokuments (Überschriften, Kurzzusammenfassungen) aufbauen und das Modell bis zum passenden Abschnitt absteigen lassen, ohne Vektoren.
   when_text: 'Geeignet für lange, strukturierte Dokumente (Berichte, Verträge). Zu vermeiden bei kurzen oder überschriftenlosen Texten: Der Baum bringt nichts und kostet Modellaufrufe.'
   cost_text: 'Aufbau: der Abschnittsbaum mit vom Modell geschriebenen Zusammenfassungen. Aktualisierung: den Baum des geänderten Dokuments neu berechnen. Anfrage: ein Abstieg durch den Baum, durch das Modell.'
-  literature_text: 'H4 (PageIndex gewinnt bei langen, strukturierten Dokumenten): teilweise gestützt, vor allem vom Anbieter. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'PageIndex gewinnt bei langen, strukturierten Dokumenten: teilweise gestützt, vor allem vom Anbieter. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: PageIndex
@@ -430,7 +435,7 @@ architectures:
   purpose_text: Die Passagen gruppieren, jede Gruppe zusammenfassen, dann die Zusammenfassungen zusammenfassen und über alle Ebenen dieses Baums suchen.
   when_text: 'Geeignet für Fragen, die einen Überblick über den Korpus brauchen. Zu vermeiden, wenn sich Dokumente oft ändern: Jede Änderung erzwingt Zusammenfassungen in Kaskade.'
   cost_text: 'Aufbau: Gruppierung und rekursive Zusammenfassungen, viele Modellaufrufe. Aktualisierung: die Zusammenfassungen der betroffenen Zweige neu erstellen. Anfrage: eine Suche über alle Ebenen.'
-  literature_text: 'RAPTOR hat im Rahmenpapier keine eigene Hypothese; nur H12 gilt für das Konformitätsblatt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'RAPTOR hat im Rahmenpapier keine eigene Hypothese; nur die Hypothese zu abgeleiteten Inhalten gilt für das Konformitätsblatt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: RAPTOR (Sarthi et al., 2024)
@@ -483,7 +488,7 @@ architectures:
   purpose_text: Entitäten und ihre Beziehungen in einen Graphen extrahieren, zusammengefasste Gemeinschaften bilden und aus den Nachbarn einer Entität oder aus den Zusammenfassungen antworten.
   when_text: 'Geeignet für globale oder Multi-Hop-Fragen auf einem stabilen Korpus. Zu vermeiden bei einfachen Fakten oder einem sich ändernden Korpus: Es verliert bei einfachen Fakten, und seine Aktualisierung ist teuer.'
   cost_text: 'Aufbau: Extraktion von Entitäten und Beziehungen, Gemeinschaften und Zusammenfassungen, am aufwendigsten. Aktualisierung: neu extrahieren, zusammenführen, Gemeinschaften neu berechnen. Anfrage: lokal oder global, die globale liest viele Zusammenfassungen.'
-  literature_text: 'H2 (GraphRAG gewinnt nur bei globalen und Multi-Hop-Fragen): gestützt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt. H13 (GraphRAG und das LLM Wiki kosten mehr bei Indexierung und Aktualisierung): teilweise gestützt.'
+  literature_text: 'GraphRAG gewinnt nur bei globalen und Multi-Hop-Fragen: gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt. GraphRAG und das LLM Wiki kosten mehr bei Indexierung und Aktualisierung: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: GraphRAG-Bench
@@ -540,7 +545,7 @@ architectures:
   purpose_text: Das Modell aus den Quellen ein Wiki aus Markdown-Seiten kompilieren lassen und dann in den Seiten des Wikis suchen.
   when_text: 'Geeignet für eine von Menschen durchgesehene Wissensbasis mit einigen hundert Dokumenten. Zu vermeiden, wenn sich Quellen schnell ändern oder die Verankerung zählt: Das Wiki schreibt die Fakten um.'
   cost_text: 'Aufbau: Seitenkompilierung durch das Modell, viele Tokens. Aktualisierung: die betroffenen Seiten neu kompilieren und die Wiki-Prüfung durchlaufen. Anfrage: Suche über die Seiten.'
-  literature_text: 'H3 (das LLM Wiki hält bei einigen hundert Dokumenten mit RAG mit, fällt dann zurück): in dieser Größe nicht untersucht. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt. H13 (GraphRAG und das LLM Wiki kosten mehr bei Indexierung und Aktualisierung): teilweise gestützt.'
+  literature_text: 'Das LLM Wiki hält bei einigen hundert Dokumenten mit RAG mit, fällt dann zurück: in dieser Größe nicht untersucht. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt. GraphRAG und das LLM Wiki kosten mehr bei Indexierung und Aktualisierung: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: arXiv 2605.18490
@@ -594,7 +599,7 @@ architectures:
   purpose_text: Nach einer hybriden Suche jede Passage beurteilen; reichen sie nicht, die Frage umschreiben und im selben Korpus erneut suchen (ohne die Websuche des Artikels) oder „Ich weiß es nicht“ antworten.
   when_text: 'Geeignet, wenn eine falsche Antwort teuer ist und eine Ablehnung vorgezogen wird. Zu vermeiden, wenn das Entscheidungsmodell unbelegte Aussagen durchlässt: Der Filter wiegt zu Unrecht in Sicherheit.'
   cost_text: 'Aufbau: wie beim hybriden RAG. Aktualisierung: wie beim hybriden RAG. Anfrage: die hybride Suche, ein Urteil je Passage, bei Bedarf Umschreiben und zweite Suche.'
-  literature_text: 'H7 (ein Entscheidungsmodell ersetzt LLM-Richter ohne Verlust): nicht belegt. H12 (abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche): teilweise gestützt.'
+  literature_text: 'Ein Entscheidungsmodell ersetzt LLM-Richter ohne Verlust: nicht belegt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
   - label_text: CRAG (Yan et al., 2024)

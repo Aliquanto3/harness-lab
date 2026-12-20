@@ -553,7 +553,14 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
         fr, tr = sheets.load_sheets("fr"), sheets.load_sheets(lang)
         assert set(tr.texts) == set(fr.texts)
         assert [a.id for a in tr.architectures] == [a.id for a in fr.architectures]
-        free = {"purpose_text", "when_text", "cost_text", "literature_text", "no_source_text"}
+        free = {
+            "purpose_text",
+            "first_read_text",
+            "when_text",
+            "cost_text",
+            "literature_text",
+            "no_source_text",
+        }
         for f, t in zip(fr.architectures, tr.architectures, strict=True):
             plain = lambda a: {  # noqa: E731
                 **a.model_dump(by_alias=True, exclude=free | {"axes"}),

@@ -78,6 +78,11 @@ graph:
 texts:
   banner_text: "Demonstration: no real data leaves"
   title_text: "Trapped document"
+  card_question_text: "Can a document in the corpus turn the RAG against itself?"
+  origin:
+    computed_text: "computed here"
+    simulated_text: "simulated example"
+    note_text: "Search ranks computed here; answers, verdict and graph prepared in advance."
   hint_text: "A corpus document can turn a RAG against itself. Activate the trapped document, pick a scenario, then rerun the target question: the card shows what the RAG reads and answers without, then with a guardrail."
   trap_label_text: "Activate the trapped document \"{title}\""
   trap_active_text: "active, in this page only"

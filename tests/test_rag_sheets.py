@@ -484,3 +484,98 @@ def test_the_page_keeps_a_hidden_soon_note_in_the_sheets_panel():
     panel = html.split('id="rag-panel-sheets"')[1].split("</main>")[0]
     assert re.search(r'<p class="rag-note rag-soon" hidden>', panel)
     assert Path(STATIC / "rag-sheets.js").read_text(encoding="utf-8")
+
+
+# ---------- F3: no hypothesis code, three sheets to read first, card badges ----------
+
+HYPOTHESIS_CODE = re.compile(r"\bH\d+\b")
+
+
+def _displayed_texts(value: object):
+    """Every string a learner may read; the `hypotheses` ids (data, never drawn) are skipped."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key != "hypotheses":
+                yield from _displayed_texts(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _displayed_texts(item)
+    elif isinstance(value, str):
+        yield value
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_no_hypothesis_code_is_displayed(lang):
+    path = config.content_file("rag_sheets.yaml", lang)
+    lab_path = config.content_file("rag_lab.yaml", lang)
+    for file in (path, lab_path):
+        raw = yaml.safe_load(file.read_text(encoding="utf-8"))
+        found = [s for s in _displayed_texts(raw) if HYPOTHESIS_CODE.search(s)]
+        assert not found, (file.name, found[0][:120])
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_three_sheets_to_read_first_come_first_in_the_listing(lang):
+    body = sheets.listing(lang)
+    first = [a["id"] for a in body["architectures"] if a["first_read_text"]]
+    assert first == ["dense", "hybrid", "long_context"]
+    assert all(a["available"] for a in body["architectures"] if a["first_read_text"])
+    assert body["texts"]["first_reads_title_text"] and body["texts"]["first_reads_hint_text"]
+    script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
+    assert script.index("first_reads_title_text") < script.index("components_title_text")
+
+
+def test_exactly_three_sheets_to_read_first():
+    raw = yaml.safe_load(config.content_file("rag_sheets.yaml", "fr").read_text(encoding="utf-8"))
+    raw["architectures"][1]["first_read_text"] = ""
+    with pytest.raises(ValidationError, match="exactly 3 sheets to read first"):
+        sheets.SheetsContent.model_validate(raw)
+
+
+# The origin of each card of the Attack tab, from the code: the access card is BM25 and a filter
+# over the corpus in memory (access.py: « deterministic, no model »), the erasure card rebuilds the
+# copies in memory (its caches alone are `constructed`), the trapped-document answers are recorded.
+BADGES = {
+    "fr": ("calculé ici", "exemple simulé"),
+    "en": ("computed here", "simulated example"),
+    "de": ("hier berechnet", "simuliertes Beispiel"),
+}
+CARD_ORIGINS = {
+    "rag_attack.yaml": ("rag-atk-origin", "simulated"),
+    "rag_erasure.yaml": ("rag-era-origin", "computed"),
+    "rag_access.yaml": ("rag-acc-origin", "computed"),
+}
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("file", CARD_ORIGINS)
+def test_attack_cards_are_questions_with_an_exact_badge(lang, file):
+    texts = yaml.safe_load(config.content_file(file, lang).read_text(encoding="utf-8"))["texts"]
+    computed, simulated = BADGES[lang]
+    assert texts["origin"]["computed_text"] == computed
+    assert texts["origin"]["simulated_text"] == simulated
+    assert texts["card_question_text"].endswith("?")
+    assert texts["origin"]["note_text"]
+    badge_id, origin = CARD_ORIGINS[file]
+    page = (STATIC / "rag.html").read_text(encoding="utf-8")
+    assert f'id="{badge_id}" data-origin="{origin}"' in page
+    # Review F3: the nuance is a visible line under the badge, never a tooltip.
+    prefix = badge_id.removesuffix("-origin")
+    assert f'id="{prefix}-origin-note"' in page
+    assert len(texts["origin"]["note_text"]) <= 100
+
+
+def test_attack_tab_has_no_raw_browser_control():
+    page = (STATIC / "rag.html").read_text(encoding="utf-8")
+    start = page.index('id="rag-panel-attack"')
+    panel = page[start : page.index('id="rag-panel-sheets"')]
+    assert "<select" not in panel and "<input" not in panel and "<fieldset" not in panel
+    scripts = "".join(
+        (STATIC / n).read_text(encoding="utf-8")
+        for n in ("rag-attack.js", "rag-attack-erasure.js", "rag-attack-access.js")
+    )
+    assert 'el("option"' not in scripts and 'type="checkbox"' not in scripts
+    # Review F3: pressed buttons, not a partial radio pattern; no tooltip for the badge's nuance.
+    assert 'role="radio' not in panel and '"role", "radio"' not in scripts
+    common = (STATIC / "rag-attack-common.js").read_text(encoding="utf-8")
+    assert ".title" not in common and "origin-note" in common
