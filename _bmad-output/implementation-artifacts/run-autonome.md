@@ -868,3 +868,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 20:36 · G2 · fusion · PR #261 MERGED a99b2755
 - 2026-12-20 20:45 · E4 · dev · fini : 8 termes (70 au total), 42 liens dans les consignes des modules 1 à 8, 12 cartes de briques reliées ; E2E glossary et guide_question verts ; 2 échecs sur la page Sécurité dans finitions_communes, à vérifier après rebase sur G2 · ef4addf6
 - 2026-12-20 20:45 · E4 · second-avis · lancé (Haiku) · ef4addf6
+- 2026-12-20 20:52 · E4 · second-avis · 2 medium (« serveur MCP » lié au protocole ; E2E qui comparent le texte brut avec les crochets), 7 low (définition MRR, analogie BM25, repli si le glossaire ne charge pas…) · ef4addf6
+- 2026-12-20 20:52 · E4 · review · lancé (Opus), rebase sur G2 ; crochets bruts possibles dans la fenêtre formateur de H4 à vérifier · ef4addf6
