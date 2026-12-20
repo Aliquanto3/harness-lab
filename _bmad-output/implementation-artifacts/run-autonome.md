@@ -568,3 +568,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:38 · G4 · décision · faits sourcés relevés d'avance (g4-faits-sources-2026-12-20.md : ~34 sourcés, 9 à confirmer, non écrits tels quels) ; G4 attend une place libre · 44cdd86a
 - 2026-12-20 08:38 · C2 · second-avis · 0 medium ; 6 low dont 12 captures E2E commitées (relevé Important par l'orchestrateur) · 84e31f25
 - 2026-12-20 08:38 · C2 · review · lancé (Opus) · 84e31f25
+- 2026-12-20 08:40 · F6 · dev · fini : 3 fuites de chemins masquées côté serveur, « Chargement… » sur 9 vues, intro GraphRAG ; E2E 163 + 141 sans échec · 4a985216
+- 2026-12-20 08:40 · F6 · second-avis · lancé · 4a985216
