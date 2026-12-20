@@ -1,0 +1,10 @@
+{
+ "tier": "deberta_xsmall",
+ "status": "à rejouer",
+ "reason": "à rejouer par Anaël sur le PC cible (modèle absent du disque) : uv run --with onnxruntime --with tokenizers --with huggingface-hub python tools/bench/v2l0_routing_bench.py local deberta_xsmall --download",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "python": "3.13.15",
+ "target_pc": false,
+ "note": "poste de dev, à remesurer sur le PC cible",
+ "at": "2026-12-20T22:45:30+00:00"
+}
