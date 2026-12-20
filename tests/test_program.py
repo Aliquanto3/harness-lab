@@ -228,7 +228,7 @@ def test_business_scenarios_fix_their_bricks_and_hooks():
     assert "Début de la fenêtre de maintenance" in alerts and "Fin de la fenêtre" in alerts
     assert "confidentiel/comptes_privilegies.txt" in read_file(".")
     assert "confidentiel/" not in soc.prompts[1] and "fichiers disponibles" in soc.prompts[1]
-    assert "« Rejouer le dernier prompt »" in soc.description_text  # CAP-5: no preset any more
+    assert "« ⋯ › Rejouer le dernier prompt »" in soc.description_text  # CAP-5: no preset any more
 
 
 def test_data_flows_is_active_at_launch():
@@ -308,7 +308,7 @@ def test_small_model_prompts_name_the_tool_or_skill_and_the_fallback():
     assert "Seulement si le message ne donne aucune note" in skill.body
     assert "sans lire de fichier" in skill.body
     # CAP-5 (2026-10-27): no forced action any more; a small model's fallback is the replay.
-    replay = "« Rejouer le dernier prompt »"
+    replay = "« ⋯ › Rejouer le dernier prompt »"
     for scenario_id in FALLBACK_SCENARIOS:
         assert replay in scenario[scenario_id].description_text, scenario_id
     for s in scenario.values():

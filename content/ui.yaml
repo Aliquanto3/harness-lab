@@ -250,6 +250,9 @@ common:
       r8_what: "Dans les onglets de l'Atelier MCP, passe d'un onglet à l'autre."
 
 main:
+  # Lot C (C1, 2026-12-20) : nom du bouton « ⋯ » de la Vue humain.
+  c1_ui:
+    more_actions: "Autres actions"
   d2_undo:
     clear_conversation: "Conversation vidée."
     reset: "Harnais réinitialisé."

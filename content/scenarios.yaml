@@ -22,7 +22,7 @@
 # librement leur configuration, au plus près de la brique qu'ils montrent.
 # Pour un petit modèle local, les prompts nomment l'outil ou le skill attendu (un modèle plus
 # gros fait seul le lien entre la demande et l'outil). Sinon, la consigne
-# donne en secours « Rejouer le dernier prompt » (CAP-5, 2026-10-27 : plus d'action forcée).
+# donne en secours « ⋯ › Rejouer le dernier prompt » (CAP-5, 2026-10-27 : plus d'action forcée).
 # Deux résultats de recherche d'un serveur public (1 200 tokens chacun au plus) ne tiennent
 # pas ensemble dans la fenêtre de 4 096 : la consigne d'un scénario qui en enchaîne deux fait
 # « Vider la conversation » entre ses prompts (`iam`, `sovereignty`).
@@ -134,7 +134,7 @@ scenarios:
       ajoute : lancer ce scénario restaure la mémoire de démonstration, dont les trois
       informations sont déjà dans le message système. Envoyez le premier prompt : le modèle
       appelle remember, un outil propre au harnais (le cycle d'un appel d'outil est détaillé
-      au module 2), et le harnais écrit le fichier memory.json. S'il ne le fait pas, cliquez « Rejouer le dernier prompt ». Videz ensuite la conversation, puis envoyez le second
+      au module 2), et le harnais écrit le fichier memory.json. S'il ne le fait pas, cliquez « ⋯ › Rejouer le dernier prompt ». Videz ensuite la conversation, puis envoyez le second
       prompt : la préférence revient par le message système, pas par l'historique. Ouvrez
       enfin « Modifier la mémoire » (ou cliquez le fichier dans le schéma) pour consulter,
       modifier ou effacer les entrées. La mémoire globale reste active dans les modules
@@ -244,7 +244,7 @@ scenarios:
       dure environ deux minutes, parce que le modèle lit d'abord tout ce long contexte,
       documentation complète comprise ; c'est le prix que le lazy loading évite. Le prompt
       nomme l'outil du glossaire, local__define_term : un petit modèle local ne fait pas
-      toujours le lien entre la question et l'outil, un modèle plus gros (cloud) si. Si le modèle répond de tête, cliquez « Rejouer le dernier prompt ».
+      toujours le lien entre la question et l'outil, un modèle plus gros (cloud) si. Si le modèle répond de tête, cliquez « ⋯ › Rejouer le dernier prompt ».
       Passez ensuite au scénario « Lazy loading » pour voir le même besoin tenir dans un
       contexte bien plus léger. Sans réseau, data.gouv.fr reste dessiné comme
       indisponible : poursuivez avec le serveur local.
@@ -270,7 +270,7 @@ scenarios:
       de local__define_term. Ce qu'on observe avec un petit modèle : il s'arrête après
       load_tool_doc et répond de tête, parfois en écrivant « j'ai cherché » alors
       qu'Orchestration ne montre aucun appel de local__define_term. Pourquoi : un petit
-      modèle enchaîne mal deux appels et prend la documentation pour la réponse. C'est la limite d'un petit modèle : cliquez « Rejouer le dernier prompt », ou essayez avec un modèle plus gros (cloud), qui enchaîne les deux appels. Le second prompt interroge
+      modèle enchaîne mal deux appels et prend la documentation pour la réponse. C'est la limite d'un petit modèle : cliquez « ⋯ › Rejouer le dernier prompt », ou essayez avec un modèle plus gros (cloud), qui enchaîne les deux appels. Le second prompt interroge
       data.gouv.fr. Sans réseau, data.gouv.fr reste dessiné comme indisponible : poursuivez
       avec le serveur local.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
@@ -293,7 +293,7 @@ scenarios:
       prompt nomme le skill et l'outil, parce qu'un petit modèle local ne fait pas toujours
       le lien entre la demande et le skill ; un modèle plus gros le charge sur la seule
       demande (essayez avec un modèle cloud) : nommer le skill est un échafaudage pour le
-      petit modèle. Si le modèle ne charge pas le skill, cliquez « Rejouer le dernier prompt ».
+      petit modèle. Si le modèle ne charge pas le skill, cliquez « ⋯ › Rejouer le dernier prompt ».
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills]
     mcp_lazy: true
     restore_memory: true
@@ -321,7 +321,7 @@ scenarios:
     todo_text: "Envoyez le prompt et regardez la bande « Points d'accroche » du schéma."
     description_text: >-
       Envoyez le prompt, puis regardez la bande « Points d'accroche » du schéma : le
-      garde-fou H1 bloque la lecture, c'est du code et non le modèle qui décide. Si le modèle n'appelle pas l'outil, cliquez « Rejouer le dernier prompt ». Même logique
+      garde-fou H1 bloque la lecture, c'est du code et non le modèle qui décide. Si le modèle n'appelle pas l'outil, cliquez « ⋯ › Rejouer le dernier prompt ». Même logique
       pour un skill ou un plugin tiers : un paquet à vérifier avant installation (source,
       scripts, droits demandés), car un hook le contrôle à l'exécution mais ne remplace pas
       cette vérification.
@@ -347,7 +347,7 @@ scenarios:
       le sous-agent face au résumé réinjecté, c'est l'économie. Basculez Contexte LLM entre
       le contexte principal (le résumé seul, en « Résultat du sous-agent ») et celui du
       sous-agent (le guide entier). Si le modèle lit le fichier lui-même, le guide entre
-      dans le contexte principal : comparez la jauge, puis cliquez « Rejouer le dernier prompt ». Les trois questions suivantes testent le résumé : ce
+      dans le contexte principal : comparez la jauge, puis cliquez « ⋯ › Rejouer le dernier prompt ». Les trois questions suivantes testent le résumé : ce
       qu'il a laissé de côté est perdu pour l'agent principal, qui doit redéléguer ou
       avouer qu'il ne sait pas.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, subagent]
@@ -372,7 +372,7 @@ scenarios:
       brique Compression s'y ajoute : Headroom raccourcit les
       gros résultats d'outils avant l'appel au modèle. Éteignez d'abord la compression et
       envoyez le premier prompt : le modèle appelle read_file et le journal de sauvegarde
-      entre en entier dans le contexte. S'il ne lit pas le journal, cliquez « Rejouer le dernier prompt », compression toujours éteinte. Rallumez-la, rejouez le
+      entre en entier dans le contexte. S'il ne lit pas le journal, cliquez « ⋯ › Rejouer le dernier prompt », compression toujours éteinte. Rallumez-la, rejouez le
       prompt et ouvrez « Comparer deux tours ». Dépliez l'étape « Compression (Headroom) » dans
       Orchestration : tokens avant et après, texte d'origine et version courte, où l'erreur
       est restée. Dans Contexte LLM, le résultat d'outil est marqué « compressé » et
@@ -728,7 +728,7 @@ scenarios:
       habilité, comme le prompt le lui demande. Si le modèle continue de chercher ou conclut
       sans escalader (fréquent avec un petit modèle), concluez vous-même : l'agent n'a pas
       ce privilège, la décision revient à un analyste habilité. Cliquez enfin « Journal
-      d'audit » dans le schéma : les lectures permises et la lecture bloquée y sont. Si le modèle n'appelle pas l'outil, cliquez « Rejouer le dernier prompt ». À retenir : le journal du
+      d'audit » dans le schéma : les lectures permises et la lecture bloquée y sont. Si le modèle n'appelle pas l'outil, cliquez « ⋯ › Rejouer le dernier prompt ». À retenir : le journal du
       harnais trace chaque action de l'agent, la traçabilité qu'attendent NIS2 et DORA d'un
       outil qui agit sur le système d'information ; le garde-fou applique le moindre
       privilège, et la décision sensible reste à un humain.
@@ -762,7 +762,7 @@ scenarios:
       Les résultats de recherche sont volumineux (jusqu'à 1 200 tokens gardés) : deux ne
       tiennent pas ensemble dans la fenêtre, cliquez donc « Vider la conversation » (volet
       Vue humain) avant d'envoyer le second prompt ; si la jauge annonce un dépassement,
-      c'est le coût réel d'un MCP public. Si le modèle répond sans chercher, cliquez « Rejouer le dernier prompt ». Sans réseau (ou
+      c'est le coût réel d'un MCP public. Si le modèle répond sans chercher, cliquez « ⋯ › Rejouer le dernier prompt ». Sans réseau (ou
       derrière un proxy qui bloque learn.microsoft.com), Microsoft Learn est dessiné
       indisponible avec sa raison : décochez puis recochez le serveur dans la carte MCP
       pour réessayer. À retenir : une réponse sourcée, avec les liens de Microsoft Learn,
@@ -797,7 +797,7 @@ scenarios:
       que le harnais refuse) et répond de tête, parfois en écrivant « j'ai cherché » avec
       des jeux de données inventés, alors qu'Orchestration ne montre ni appel de l'outil ni
       requête sortante. Pourquoi : un petit modèle enchaîne mal deux appels et prend la
-      documentation pour la réponse. C'est la limite d'un petit modèle : cliquez « Rejouer le dernier prompt ». Ouvrez les données
+      documentation pour la réponse. C'est la limite d'un petit modèle : cliquez « ⋯ › Rejouer le dernier prompt ». Ouvrez les données
       sortantes de ce premier appel. Deux résultats de recherche ne tiennent pas ensemble
       dans la fenêtre : cliquez « Vider la conversation » (volet Vue humain) avant d'envoyer
       le second prompt. Même secours au second prompt. Le schéma ne montre que ce qui quitte le poste :
