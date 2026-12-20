@@ -1,7 +1,7 @@
 # Statuts des runs autonomes, dérivés du journal de run-autonome.md (lu par avancement-run).
 # Correspondance : epic 16 = retours du 27/10 (spec-harness-lab-retours-2026-10-27), 15 = V1.5 (spec-harness-lab-evaluer-l-agent), 13 = V1.3, 14 = V1.4,
 # 12 = V1.2 ; story N = id de son stories.yaml.
-last_updated: 2026-12-20 23:40
+last_updated: 2026-12-20 23:41
 development_status:
   epic-12: done
   12-1-corpus-exemplia-enrichi: done
@@ -89,7 +89,7 @@ development_status:
   j9-embedding-cloud-brique-rag: backlog
   j10-avertissement-corpus-part-hors-poste: backlog
   j11-reranking-llm-cloud-actif: backlog
-  j13-banc-court-variantes-compression: backlog
+  j13-banc-court-variantes-compression: in-progress
   j14-variantes-surprise-resume-port-compressor: backlog
   j15-modeles-compression-telechargeables-llmlingua-2: backlog
   j16-vue-comparer-variantes-compression: backlog
@@ -109,7 +109,7 @@ development_status:
   k13-enregistrer-tour-comme-exemple: backlog
   k14-voir-exemple-enregistre: backlog
   # Lots L, M, P (spec-harness-lab-v2-agents)
-  l0-banc-routage-tache-modele-leger: backlog
+  l0-banc-routage-tache-modele-leger: in-progress
   l1-contrats-partages-lots-m-p: in-progress
   l2-cible-modele-appel-socle-sans: backlog
   l3-sous-agent-autre-modele-seance: backlog
@@ -120,7 +120,7 @@ development_status:
   l8-essai-images-chez-modeles-cloud: backlog
   l9-image-vers-modele-vision-format: backlog
   l10-image-vers-modele-vision-joindre: backlog
-  m0-essai-a2a-1-0-forme: backlog
+  m0-essai-a2a-1-0-forme: in-progress
   m1-equipe-agents-moteur-bornes-evenements: backlog
   m2-equipe-agents-etape-equipe-contextes: backlog
   m3-scenario-textes-coute-collaboration-a2a: backlog
