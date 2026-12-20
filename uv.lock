@@ -2203,7 +2203,7 @@ wheels = [
 
 [[package]]
 name = "harness-lab"
-version = "2.4.0"
+version = "2.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },
