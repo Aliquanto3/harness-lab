@@ -22088,6 +22088,33 @@ def _bottom_bar_arrows(r: Run) -> None:
     )
 
 
+def _arch_zone_labels(r: Run) -> None:
+    """Lot C (C2): in German at 1440 x 900 the schema's zone labels are whole."""
+    page = r.page
+    _switch_language(r, "de")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    time.sleep(0.4)
+    cut = page.evaluate(
+        """() => [...document.querySelectorAll('.arch-zone-label')]
+        .filter((e) => e.checkVisibility()).flatMap((e) => {
+          const zone = e.closest('.arch-zone').getBoundingClientRect();
+          const b = e.getBoundingClientRect();
+          const problems = [];
+          if (e.scrollWidth > e.clientWidth + 1) problems.push('scrollWidth');
+          if (b.left < zone.left - 1 || b.right > zone.right + 1) problems.push('hors de sa zone');
+          return problems.length ? [[e.textContent, problems.join(', '),
+            Math.round(b.width), Math.round(zone.width)]] : [];
+        })"""
+    )
+    count = page.locator(".arch-zone-label").count()
+    r.check(
+        count > 0 and not cut,
+        "de, 1440 × 900 : libellés de zone du schéma entiers (scrollWidth ≤ clientWidth)",
+        f"{count} libellé(s) ; coupés : {cut}",
+    )
+    _switch_language(r, "fr")
+
+
 def s_barre_du_bas(r: Run) -> None:
     """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
     bottom bar holds on one line, with the scenario's and the model's names readable,
@@ -22135,6 +22162,7 @@ def s_barre_du_bas(r: Run) -> None:
             if projection:
                 _toggle_projection(page)
     _bottom_bar_arrows(r)
+    _arch_zone_labels(r)
     page.set_viewport_size({"width": 1280, "height": 720})
     _switch_language(r, "fr")
 
