@@ -164,3 +164,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:43 · P0 · second-avis · 2 high (relevé écrasé par la commande cloud, plafond non cumulatif), 4 medium, 3 low · f04d262c
 - 2026-12-20 23:43 · P0 · review · lancé (Opus) · f04d262c
 - 2026-12-20 23:43 · run · décision · leçons des revues de bancs (PowerShell, plafond cumulatif, pas d'écrasement, erreurs hors dénominateur) ajoutées aux règles et envoyées à L0 et J13 en cours · -
+- 2026-12-20 23:44 · L1 · second-avis · 1 medium (raison absente de team_ended, exigée par M1), 6 low · a020f387
+- 2026-12-20 23:44 · L1 · review · lancé (Opus) · a020f387
