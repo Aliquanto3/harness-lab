@@ -5727,7 +5727,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (index > 0 && results) {
         rows.push({
           key: `${key}:reinject`,
-          icon: "↩",
+          icon: "return",
           title: t("main.orch.rows.reinject"),
           actor: "harness",
           links: segmentLinks(context, "tool_result"),

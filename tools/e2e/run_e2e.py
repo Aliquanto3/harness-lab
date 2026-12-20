@@ -4278,6 +4278,32 @@ def _focus_mode_keeps_the_page_still(r: Run) -> None:
     )
 
 
+def _pictograms_resolve(r: Run, where: str) -> None:
+    """C6: every `<use>` of the page points at a symbol of icons.svg, and every visible
+    pictogram is drawn (a name missing from the sprite gives an empty box, no error)."""
+    found = r.page.evaluate(
+        """async () => {
+          const sprite = await (await fetch('/static/icons.svg')).text();
+          const ids = new Set([...sprite.matchAll(/<symbol id="([^"]+)"/g)].map((m) => m[1]));
+          const uses = [...document.querySelectorAll('use')]
+            .map((u) => u.getAttribute('href') || '')
+            .filter((h) => h.includes('icons.svg#'));
+          const names = new Set(uses.map((h) => h.split('#')[1]));
+          const missing = [...names].filter((id) => !ids.has(id));
+          const empty = [...document.querySelectorAll('svg.ico')].filter((s) => {
+            const b = s.getBoundingClientRect();
+            return s.checkVisibility() && (b.width < 4 || b.height < 4);
+          }).length;
+          return { uses: uses.length, missing, empty };
+        }"""
+    )
+    r.check(
+        found["uses"] > 0 and not found["missing"] and found["empty"] == 0,
+        f"{where} : chaque pictogramme pointe un symbole d'icons.svg et a sa taille",
+        str(found),
+    )
+
+
 def s_linked_view(r: Run) -> None:
     """Story 34: hover, focus and click light what is linked in every pane, Escape clears;
     the numbered panes, the frieze of the rail, the outbound summary, the projection mode."""
@@ -4289,6 +4315,7 @@ def s_linked_view(r: Run) -> None:
     turn_id = ended["turn_id"]
     time.sleep(0.5)
     r.rest_pointer()
+    _pictograms_resolve(r, "atelier après un tour d'outil réseau")
 
     # Hover: the Outils card lights its nodes, segments and steps; the rest is dimmed.
     r.card("Outils").locator("p.brick-status").hover()

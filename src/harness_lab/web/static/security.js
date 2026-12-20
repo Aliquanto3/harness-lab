@@ -28,7 +28,7 @@ function chip(text, level, pictogram) {
   const el = document.createElement("span");
   el.className = `status-chip${chipClass(level)}`;
   el.textContent = text;
-  if (pictogram) el.prepend(icon(pictogram, pictogram === "person" ? "ico-ask" : ""), " ");
+  if (pictogram) el.prepend(icon(pictogram, pictogram === "person" ? "ico-ask" : "")); // the gap is `.ico`'s margin
   return el;
 }
 
@@ -232,7 +232,7 @@ function matrixRow(row) {
     write.className = "mx-write";
     write.setAttribute("aria-hidden", "true"); // decorative: `nature_text` already says « écriture »
     write.appendChild(icon("pencil"));
-    tool.append(write);
+    toggle.append(write); // in the flex row of the name, not on a line of its own
   }
   const nature = document.createElement("td");
   nature.textContent = row.nature_text;

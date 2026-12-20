@@ -144,7 +144,7 @@ def test_every_name_used_by_the_code_is_in_the_sprite() -> None:
         if path.suffix not in {".js", ".html"}:
             continue
         text = path.read_text(encoding="utf-8")
-        used |= set(re.findall(r"#i-([a-z-]+)", text))
+        used |= set(re.findall(r"#i-([^\"'`$\s)]+)", text))
         used |= set(re.findall(r"data-icon=\"([a-z-]+)\"", text))
         used |= set(
             re.findall(r"\b(?:pictoEl|iconEl)\(\s*\"[a-z0-9]+\",\s*[^,]+,\s*\"([a-z-]+)\"", text)
@@ -172,7 +172,15 @@ def test_every_name_used_by_the_code_is_in_the_sprite() -> None:
             "is-user",
             "trigger-badge-model",
         }
-    used |= set(re.findall(r"icon: \"([a-z-]+)\"", app))
+    # every literal of an `icon:` value, ternaries and fallbacks included (`a ? "x" : "y"`), and
+    # any character: a name that is not a word (an emoji, an arrow) must fail here, not render empty
+    for value in re.findall(r"\bicon: ((?:[^,{\"\n]|\{[^}]*\}|\"[^\"]*\")+)", app):
+        # not the operand of a comparison or the argument of a call (`kind === "compaction"`)
+        for literal in re.finditer(r"\"([^\"]*)\"", value):
+            if not re.search(r"(?:===?|\()\s*$", value[: literal.start()]):
+                used.add(literal.group(1))
+    # the markers of the wires (diagram.js `marker(x, y, name, class)`)
+    used |= set(re.findall(r"\bmarker\([^\"()]*\"([^\"]*)\"", app))
     for lang in ("", "i18n/en/", "i18n/de/"):
         cloud = yaml.safe_load((CONTENT / f"{lang}cloud.yaml").read_text(encoding="utf-8"))
         warning = cloud["warning"]
