@@ -12627,6 +12627,74 @@ def s_llm_screen(r: Run) -> None:
             _pick_model(r, A_LABEL)
 
 
+def s_llm_structured(r: Run) -> None:
+    """G5: the « LLM nu » screen's structured-output demonstration. On the fake cloud A the
+    button is greyed with its reason written beside it (no imposed format reaches a cloud
+    model); on the fake llama-server the same request is answered free, then bound to the
+    GBNF grammar the page shows: both side by side, the constrained one validated."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+    r.wait_idle()
+    if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
+        _pick_model(r, A_LABEL)
+    try:
+        _goto_lab(r)
+        button = page.locator("#structured-button")
+        expect(button).to_have_attribute("aria-disabled", "true", timeout=10_000)
+        reason = page.inner_text("#structured-button-d1-why")
+        r.check(
+            "Sortie contrainte indisponible" in reason and "Faux fournisseur (e2e)" in reason,
+            "cloud A : bouton grisé, sa raison écrite à côté",
+            reason,
+        )
+        r.goto_app()
+        _pick_served(r, LLAMA_OPTION)
+        _goto_lab(r)
+        expect(page.locator("#llm-model")).to_contain_text("Local · llama-server", timeout=5000)
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        schema = page.inner_text("#structured-schema pre")
+        grammar = page.inner_text("#structured-grammar pre")
+        r.check(
+            '"required"' in schema and grammar.startswith("root ::=") and "integer" in grammar,
+            "llama-server : le schéma et la grammaire GBNF sont visibles",
+            f"{schema[:60]!r} · {grammar[:60]!r}",
+        )
+        button.click()
+        expect(page.locator("#structured-lanes")).to_be_visible(timeout=20_000)
+        sent = [
+            c["body"]
+            for c in r.stack.local_requests(r.stack.llama_url)
+            if c["path"] == "/completion"
+        ]
+        free = page.inner_text("#structured-free pre")
+        bound = page.inner_text("#structured-bound pre")
+        verdict = page.inner_text("#structured-bound .structured-verdict")
+        r.check(
+            len(sent) >= 2
+            and "grammar" not in sent[-2]
+            and sent[-1].get("grammar", "").startswith("root ::=")
+            and sent[-2]["prompt"] == sent[-1]["prompt"],
+            "la même demande part deux fois, la grammaire seulement la seconde fois",
+            str([k for k in sent[-1] if k != "prompt"]),
+        )
+        r.check(
+            free
+            and '"name"' in bound
+            and "JSON valide" in verdict
+            and "Ce n'est pas du JSON" in page.inner_text("#structured-free .structured-verdict")
+            and r.state()["session_state"]["state"] == "idle",
+            "libre et contraint côte à côte, la contrainte validée, session revenue en idle",
+            f"{free[:50]!r} · {bound} · {verdict}",
+        )
+        r.shot("llm-structured")
+    finally:
+        if page.url.rstrip("/").endswith("/llm") or not page.url.startswith(r.stack.app_url):
+            r.goto_app()
+        if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
+            _pick_model(r, A_LABEL)
+
+
 def _llm_screen(r: Run) -> None:
     page = r.page
     # (1) The link, whole in the shared bar (story 2 of 2026-09-30), which stays on one line.
@@ -21945,6 +22013,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("model_catalog", s_model_catalog),
     ("context_window", s_context_window),
     ("llm_screen", s_llm_screen),
+    ("llm_structured", s_llm_structured),  # G5: free then constrained answer, side by side
     ("llm_live", s_llm_live),  # restes du 2026-10-01: distribution and window, page side
     ("llm_loop", s_llm_loop),  # lot 6 of 2026-10-04: the model's loop in three stages
     ("relaunch", s_relaunch),

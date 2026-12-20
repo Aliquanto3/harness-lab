@@ -527,3 +527,28 @@ window:
     answer. At each step, the model reads the whole window filled so far again (the cache
     spares it from computing everything again) and the token drawn is added at the end: the
     reading head slides by one token. A prompt longer than its share is not sent.
+
+structured:
+  g5_title_text: "Imposing the answer's format"
+  g5_intro_text: >-
+    A free model answers as it likes: a program reading its answer cannot count on a format.
+    Here, the same request is put twice to the local model. First without any constraint.
+    Then with a grammar (GBNF): at each token, the engine rules out whatever would leave the
+    format, so the answer is JSON with the schema's fields. HarnessLab then reads it and
+    checks the fields.
+  g5_prompt_label_text: "The request, identical for both answers"
+  g5_prompt_text: "Invent a cat's record: its name, its age in years and its color."
+  g5_button_text: "Compare free and constrained"
+  g5_running_text: "Two answers to produce, one after the other…"
+  g5_free_title_text: "Free answer"
+  g5_constrained_title_text: "Answer constrained by the grammar"
+  g5_schema_title_text: "The expected schema"
+  g5_grammar_title_text: "The GBNF grammar handed to the engine"
+  g5_valid_text: "Valid JSON: every field of the schema is present."
+  g5_not_json_text: "This is not JSON: a program could not read it."
+  g5_invalid_text: "JSON read, but {details}."
+  g5_missing_text: "missing fields: {fields}"
+  g5_wrong_type_text: "fields of another type: {fields}"
+  g5_empty_text: "No answer."
+  g5_error_text: "The demonstration could not finish: {reason}"
+  g5_stopped_text: "Stopped."

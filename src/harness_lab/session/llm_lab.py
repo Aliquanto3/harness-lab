@@ -227,6 +227,29 @@ class CompareText(_Strict):
     empty_text: str
 
 
+class StructuredText(_Strict):
+    """G5 (E-02, I-13): the structured-output demonstration."""
+
+    g5_title_text: str
+    g5_intro_text: str
+    g5_prompt_label_text: str
+    g5_prompt_text: str  # the request, the same twice
+    g5_button_text: str
+    g5_running_text: str
+    g5_free_title_text: str
+    g5_constrained_title_text: str
+    g5_schema_title_text: str
+    g5_grammar_title_text: str
+    g5_valid_text: str
+    g5_not_json_text: str
+    g5_invalid_text: str  # JSON, but fields absent or of another type: {details}
+    g5_missing_text: str  # {fields}
+    g5_wrong_type_text: str  # {fields}
+    g5_empty_text: str
+    g5_error_text: str
+    g5_stopped_text: str
+
+
 class WindowText(_Strict):
     """Story 5 of 2026-09-30: section 4's diagram of the context window."""
 
@@ -482,6 +505,7 @@ class LabContent(_Strict):
     distribution: DistributionText  # story 5 of 2026-09-30
     compare: CompareText
     window: WindowText
+    structured: StructuredText  # G5
 
 
 @cache

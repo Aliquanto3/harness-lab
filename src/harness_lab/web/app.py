@@ -688,6 +688,18 @@ def create_app(
             ) from None
         return {"request_id": request_id}
 
+    @app.post("/api/llm_lab/structured")
+    def llm_lab_structured() -> dict[str, object]:
+        """G5 (E-02, I-13), in `idle` only: the demonstration's request answered free, then
+        bound to a GBNF grammar by the local engine, the constrained answer checked against
+        the schema by the session; 409 when refused or failed, with why."""
+        try:
+            return shown(app_session.llm_structured())
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=t("web.refused_now", reason=refused.reason_text)
+            ) from None
+
     @app.post("/api/llm_lab/distribution")
     def llm_lab_distribution(request: LlmDistributionRequest) -> dict[str, object]:
         """Story 5 of 2026-09-30, read only, in any state (AD-1: computed by the session):

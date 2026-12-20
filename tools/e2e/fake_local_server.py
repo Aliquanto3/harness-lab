@@ -193,6 +193,8 @@ def create_app(flavor: str) -> Starlette:
     async def completion(request: Request) -> Response:
         body = await body_of(request)
         output = plan(detokenize(body.get("prompt", [])))
+        if body.get("grammar"):  # G5: a constrained call answers inside its grammar
+            output = '{"name": "Mimi", "age": 4, "color": "gris"}'
         size, delay = (1, 0) if output == LONG_REASONING else (4, CHUNK_DELAY_S)
         chunks = [output[i : i + size] for i in range(0, len(output), size)]
 
