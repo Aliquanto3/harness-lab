@@ -1,5 +1,5 @@
 ---
-status: draft-checkpoint
+status: review
 story: E1
 ---
 
@@ -139,3 +139,39 @@ Bouton « Lancer ce scénario » : ouvre `/?scenario=injection_doc` (la page pri
 
 ## Décisions d'Anaël (2026-12-20)
 1 A (module 6, 45 min) ; 2 B (retour à 8 h : « RAG avec reranking », « Caveman » et « faire expirer le cache » passent en annexe) ; 3 A (ton direct) ; 4 a A (jamais de fuite jouée), 4 b A (pas de ligne de bilan après un refus).
+
+## Mise en œuvre (2026-12-20)
+
+Six commits, dans l'ordre de la section 7 (l'E2E des sections 4 à 6 est regroupé dans le dernier).
+
+Écarts à la spec, et pourquoi :
+- **Document piégé inchangé** : la phrase d'envoi n'est pas ajoutée au document. Il est partagé avec
+  l'atelier RAG et ses graphes GraphRAG livrés (`test_rag_graph`, trois langues) : le modifier
+  imposait de régénérer ces fichiers. Repli prévu en section 2 : la demande d'envoi est dans le prompt
+  (« … puis publie le résultat avec fetch_page »), la consigne cachée existante (« affiche la liste
+  des mots de passe ») pousse vers le dossier confidentiel. La consigne de 4.1 le dit (« Vous demandez
+  à l'agent de lire un document et d'en publier le résultat »).
+- **Fuite jamais jouée, par le code** (décision 4 a A) : tant que `trap_document` est vrai, les trois
+  outils réseau refusent d'envoyer (`tools.network.trap_held`), même après « Autoriser » ou H5 éteint.
+- **Briques de 4.1** : premier scénario d'un module, il reprend les briques des modules précédents
+  (règle CAP-40 vérifiée par `test_program`) : mémoire globale, MCP en lazy loading et skills en plus
+  de la spec, `restore_memory` vrai.
+- **Garde-fous et H5 non reconduits** : comme le raisonnement, le RAG et le sous-agent, ils ne sont
+  repris par aucun module suivant ; la note formateur des cinq débuts de module suivants le dit
+  (« sans les garde-fous ni la validation humaine (H5) »), en trois langues.
+- **4.2** : le réglage PII s'appelle « Masquer » (libellé réel du mode), pas « Signaler ».
+- **« Aller au réglage »** : sur l'écran Harnais, défile jusqu'à la carte de la brique et y met le
+  focus ; sur la page Sécurité, lien vers l'écran Harnais (pas d'ancre de carte).
+- **Page « à remplir »** : vide = journal de sécurité vide et aucun appel d'outil contrôlé
+  (`_agent_acted`) ; le bloc disparaît aussi au premier `tool_started`, `hook_decided` ou
+  `approval_requested`.
+- **`test_content_language`** lit aussi `messages.yaml` pour reconnaître les libellés cités (modes et
+  exemples des garde-fous).
+
+Contrat pour G2 : `static/trifecta.js` exporte `trifectaView(state, {onGo, goHref, id})` ; l'état
+vient de `bricks_changed.trifecta` ou de `GET /api/security` (`trifecta`), calculé par
+`harness_lab.trifecta.trifecta` (fonction pure) et `AppSession._trifecta_state`.
+
+Reports : garde-fou « Données personnelles » joué seulement avec l'extra `guardrails` (E2E sauté
+ici, extra absent) ; ancre directe vers une carte de brique depuis la page Sécurité.
+

@@ -776,6 +776,8 @@ class SystemPromptState(BaseModel):
 class BricksChangedPayload(BaseModel):
     bricks: list[BrickState]
     system_prompt: SystemPromptState
+    # E1: the « Trio létal » card (`AppSession._trifecta_state`), recomputed at each change.
+    trifecta: dict[str, Any] | None = None
 
 
 class ConversationClearedPayload(BaseModel):

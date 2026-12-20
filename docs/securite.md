@@ -35,6 +35,11 @@ Garde-fous. La page montre, de haut en bas :
   - « Qui a autorisé quoi ? » : les autorisations que vous avez données une fois ;
   - « Qu'est-ce qui a été bloqué ? » : les appels d'outil refusés et les messages bloqués ;
   - « Qu'est-ce qui n'est pas couvert ? » : le nombre de limites connues.
+- **La carte « Trio létal »** (module 6 du programme) : les trois côtés qui rendent un agent
+  dangereux quand ils sont réunis (données privées, contenu non fiable, sortie vers
+  l'extérieur, d'après Simon Willison, 16 juin 2025), chacun allumé ou retiré selon la
+  configuration du moment (`read_file` sans H1, une source non fiable, un outil réseau sans
+  H5). Un côté allumé dit quoi faire ; « Aller au réglage » mène à l'écran Harnais.
 - **La matrice des risques** : sept lignes (outil, nature, risque, règle). La règle est lue en
   direct. Elle affiche « Mixte (selon l'outil) » quand les outils d'une même ligne n'ont pas
   la même règle. Un lien « Régler dans MCP » mène à l'Atelier MCP.
@@ -47,7 +52,10 @@ Garde-fous. La page montre, de haut en bas :
 - **Les 12 limites** de ce que le harnais ne protège pas (voir
   [plus bas](#ce-que-le-harnais-ne-protège-pas)).
 
-La page se met à jour en direct pendant la séance.
+La page se met à jour en direct pendant la séance. Tant que l'agent n'a encore rien fait (aucun
+outil appelé, rien au journal), un bloc en tête le dit et propose « Lancer ce scénario » : il
+ouvre l'écran Harnais sur « Le document piégé » (`/?scenario=injection_doc`) ; les cartes
+restent dessous, grisées. Le bloc disparaît au premier événement.
 
 Le bouton **Activité** est dans la barre de navigation des six pages. Son compteur rouge
 compte les refus et les blocages de la séance. Il ne revient à zéro qu'au redémarrage de

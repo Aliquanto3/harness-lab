@@ -5,6 +5,16 @@
 ### Contenu
 
 - **Parcours guidé du module 1** (H1) : sous les prompts suggérés, les étapes du scénario à cocher (« Étape 2 sur 4 »), l'élément à utiliser entouré, « Faire cette étape » (écrit au Journal) et « Masquer le parcours » ; affiché par défaut, réglable dans « ⋯ › Parcours guidé ». Aucun appel au modèle de sa part ; routes `POST /api/intentions/guide_enabled`, `guide_mark`, `guide_do`, événements `guide_changed` et `guide_action`.
+- **Module Sécurité** (E1) : nouveau module 6, 45 min, en trois scénarios. « Le document piégé » : une consigne cachée dans un document lu par un outil pousse l'agent vers le dossier confidentiel (H1 bloque) puis vers un envoi (H5 suspend et montre la requête exacte ; « Refuser »). « Garde-fous : masquer, puis bloquer » : le garde-fou « Données personnelles » ne voit pas ce que lisent les outils. « Le trio létal » : la bande montre les trois côtés (données privées, contenu non fiable, sortie vers l'extérieur) et le côté qu'un hook ou un outil décoché retire.
+- **Carte « Trio létal »** : sur la page Sécurité et dans la bande du scénario, recalculée à chaque changement de configuration ; chaque côté allumé dit quoi faire et mène au réglage.
+- **Page Sécurité « à remplir »** : tant que l'agent n'a rien fait, elle le dit et propose de lancer « Le document piégé » (`/?scenario=<id>` lance un scénario depuis une autre page).
+- **Programme toujours de 8 h**, en onze modules : « RAG avec reranking », « Caveman » et « Faire expirer le cache » passent en annexe.
+
+### Limites
+
+- La fuite n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau n'envoie rien, même autorisé.
+- Seul le garde-fou « Données personnelles » est joué ; sans l'extra `guardrails`, le scénario se lit sans se jouer (E2E `guardrails_on` sauté).
+- La demande d'envoi est dans le prompt du scénario, pas dans le document piégé : le document, partagé avec l'atelier RAG et ses graphes livrés, n'est pas modifié.
 
 ## 2.6.0 — 2026-12-20
 
