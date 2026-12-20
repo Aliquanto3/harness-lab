@@ -3720,6 +3720,7 @@ const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened"];
 let guideDrawn = null; // the key of the line last drawn
 let guideItemsFor = null; // the scenario and language whose step list is built
 let guideTargetNode = null;
+let guideBusy = false; // « Faire cette étape » under way: a second click sends nothing
 
 // The active scenario's tour, when the session's last state is about it; `null` otherwise.
 function guideState() {
@@ -3774,7 +3775,11 @@ function guideTargetElement(state) {
   if (name === "chip") node = document.querySelectorAll("#suggested-prompts .suggested-prompt")[Number(arg)];
   else if (name === "send") node = byId("composer-send");
   else if (name === "brick") node = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(arg)}"] .brick-toggle`);
-  else if (name === "system_prompt_edit") node = byId("edit-system-prompt");
+  else if (name === "system_prompt_edit") {
+    // A greyed « Modifier » (the brick unavailable) is not pointed at: its card is, which says why.
+    node = byId("edit-system-prompt");
+    if (node?.disabled) node = node.closest("article.brick-card");
+  }
   else if (name === "replay") node = byId("more-menu-panel").matches(":popover-open") ? byId("replay-last") : byId("more-actions");
   else if (name === "answer") node = [...document.querySelectorAll("#chat .bubble-model")].at(-1);
   else if (name === "reasoning") node = document.querySelector("#chat details.reasoning-block");
@@ -3862,6 +3867,14 @@ function renderGuide() {
       document.getElementById("guide-live").textContent = "";
     }
   }
+  if (shown) {
+    // Every render, not only a fresh one: a box unticked by hand that the session ticks again
+    // (its condition still holds) comes back with the same state.
+    document.querySelectorAll("#guide-steps .guide-check").forEach((box, i) => {
+      box.checked = Boolean(state.g.steps[i]?.done);
+    });
+  }
+  document.getElementById("guide-do").disabled = guideBusy;
   applyGuideTarget(shown ? state : null, fresh);
 }
 
@@ -3869,7 +3882,18 @@ function renderGuide() {
 // refusal shown as it is (the step stays open); then the Journal's line (`guide_do`).
 async function guideDo() {
   const state = guideState();
-  if (!state || state.g.current === null) return;
+  if (guideBusy || !state || state.g.current === null) return;
+  guideBusy = true;
+  document.getElementById("guide-do").disabled = true;
+  try {
+    await guideDoStep(state);
+  } finally {
+    guideBusy = false;
+    render();
+  }
+}
+
+async function guideDoStep(state) {
   const index = state.g.current;
   const { scenario } = state;
   const [name, arg] = (scenario.guide_steps[index].action || "").split(":");
@@ -3878,13 +3902,13 @@ async function guideDo() {
   try {
     let response = null;
     const input = document.getElementById("composer-input");
-    if (name === "fill" || name === "send") {
+    if (name === "fill") {
+      input.value = scenario.prompts[Number(arg)]; // the gesture asked: the field filled
+    } else if (name === "send") {
+      // Sent as it is: a different text the learner was writing stays in the field.
       const prompt = scenario.prompts[Number(arg)];
-      input.value = prompt;
-      if (name === "send") {
-        response = await postIntention("/api/intentions/send", { message: prompt });
-        if (response.ok) input.value = "";
-      }
+      response = await postIntention("/api/intentions/send", { message: prompt });
+      if (response.ok && input.value === prompt) input.value = "";
     } else if (name === "brick_off") {
       response = await postIntention("/api/intentions/brick", { brick: arg, wanted: false });
     } else if (name === "set_system_prompt") {

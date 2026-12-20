@@ -241,6 +241,68 @@ def test_an_unchanged_state_emits_nothing():
     session.close()
 
 
+def test_an_untick_the_session_overrides_is_emitted_again():
+    """Review H1: the page unticked the box locally; the session ticks it again (the turn
+    still counts) and says so, even though its state did not change."""
+    session = booted_session(FakeEngine(output="Bonjour."))
+    session.launch_scenario("short_memory")
+    session.join()
+    session.send("Je m'appelle Pascal.")
+    session.join()
+    mark = get_journal().last_seq()
+    session.guide_mark(0, False)
+    states = _guides(mark)
+    assert len(states) == 1
+    assert states[0]["steps"][0] == {"done": True} and states[0]["current"] == 1
+    session.close()
+
+
+def test_clearing_the_conversation_restarts_the_tour_and_undo_puts_it_back():
+    """Review H1: « Effacer la conversation » restarts the tour as a launch does; the bricks
+    keep their state (a brick already off still checks its step); « Annuler » puts the
+    progress back with the conversation."""
+    session = booted_session(FakeEngine(output="Bonjour."))
+    session.launch_scenario("short_memory")
+    session.join()
+    session.send("Je m'appelle Pascal.")
+    session.join()
+    session.send("Comment je m'appelle ?")
+    session.join()
+    session.set_brick("short_memory", False)
+    assert session.guide_payload()["current"] == 3
+    mark = get_journal().last_seq()
+    assert session.clear_conversation() is True
+    assert _guides(mark)[-1]["current"] == 0
+    session.guide_signal("prompt_filled:0")  # a chip after the erasure keeps « Annuler »
+    assert session.undo_erase() == "clear_conversation"
+    assert session.guide_payload()["current"] == 3
+    session.clear_conversation()
+    session.send("Je m'appelle Pascal.")
+    session.join()
+    session.send("Comment je m'appelle ?")
+    session.join()
+    # the memory is still off since before the clear: step 3 is checked at once
+    assert session.guide_payload()["current"] == 3
+    session.close()
+
+
+def test_undo_of_a_reset_puts_the_tour_back():
+    session = booted_session(FakeEngine(output="Bonjour."))
+    session.launch_scenario("bare_llm")
+    session.join()
+    session.send("Quelle heure est-il ?")
+    session.join()
+    assert session.guide_payload()["current"] == 2
+    assert session.reset() is True
+    session.join()
+    assert session.guide_payload()["scenario"] is None
+    assert session.undo_erase() == "reset"
+    session.join()
+    assert session.guide_payload()["scenario"] == "bare_llm"
+    assert session.guide_payload()["current"] == 2
+    session.close()
+
+
 def test_the_prompt_step_follows_the_saved_prompt():
     session = booted_session(FakeEngine(output="Arr."))
     session.launch_scenario("system_prompt")

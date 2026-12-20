@@ -6553,8 +6553,10 @@ class AppSession:
             self._memory_snapshot = None  # N1: the next conversation reads the memory again
             self._cache_cause = "reset"
             self._overflowed, self._overflow_plans = None, {}  # V1.4 story 4: card stale
+            self._guide_restart()  # H1: the tour starts again, as at a launch
             spend_reset = reset_conversation_spend(self.cfg.eur_per_usd)
         self._journal().emit("conversation_cleared", {})
+        self._emit_guide()
         self._emit_spend_reset(spend_reset)
         self._emit_architecture()
         self._refresh_preview()
@@ -6569,7 +6571,11 @@ class AppSession:
         state = undo.capture(self)
         if self._memory_error is not None:
             del state["_memory"]
-        return undo.UndoSnapshot(kind, 0.0, state, snapshot_conversation_spend())
+        snap = undo.UndoSnapshot(kind, 0.0, state, snapshot_conversation_spend())
+        # H1: the tour's progress, put back by « Annuler » but never compared (a tick or a
+        # chip after the erasure does not end the offer).
+        snap.guide_facts = list(self._guide_facts)
+        return snap
 
     def _undo_arm(self, snap: undo.UndoSnapshot) -> bool:
         """After the erasure: keep `snap` (one at a time) when the erasure changed something,
@@ -6620,6 +6626,8 @@ class AppSession:
                         held.update(value)
                     else:
                         setattr(self, name, value)
+                if snap.guide_facts is not None:
+                    self._guide_facts = list(snap.guide_facts)
                 after = self._mcp_wanted()
                 memory_back = self._memory != memory_before
                 restore_conversation_spend(snap.spend)
@@ -6635,6 +6643,7 @@ class AppSession:
             if memory_back:
                 self._emit_memory()
         self._reconfigured(before, after)
+        self._emit_guide()  # H1: the tour as it stood before the erasure
         return snap.kind
 
     def _emit_spend_reset(self, touched: bool) -> None:
@@ -7476,10 +7485,18 @@ class AppSession:
         scenario = self._scenarios.scenarios.get(active) if self._scenarios and active else None
         return active, list(scenario.guide_steps or []) if scenario else []
 
-    def _guide_observe(self, fact: guide.Fact) -> None:
+    def _guide_restart(self) -> None:
+        """Under `_lock`: the tour from its first step, the bricks as they stand (the last
+        `bricks` fact kept, so `brick_off` still sees them and `prompt_changed` counts from
+        here, as after a launch)."""
+        last = next((f for f in reversed(self._guide_facts) if f[0] == "bricks"), None)
+        self._guide_facts = [last] if last is not None else []
+
+    def _guide_observe(self, fact: guide.Fact, *, force: bool = False) -> None:
         """A fact for `guide.evaluate`, then the state again. An agent cases' run changes the
         configuration on its own: nothing it does checks a step. A `bricks` fact equal to the
-        last one recorded adds nothing (the cards are emitted often)."""
+        last one recorded adds nothing (the cards are emitted often). `force`: emitted even
+        when unchanged (a box the learner unticked, that the session ticks again)."""
         with self._lock:
             if self._eval_run is not None:
                 return
@@ -7488,7 +7505,7 @@ class AppSession:
                 if last == fact:
                     return
             self._guide_facts.append(fact)
-        self._emit_guide()
+        self._emit_guide(force=force)
 
     def guide_payload(self) -> dict[str, Any]:
         """`guide_changed`: the setting, the scenario, each step done or not, the current one."""
@@ -7503,11 +7520,11 @@ class AppSession:
             "current": guide.current(done),
         }
 
-    def _emit_guide(self) -> None:
-        """`guide_changed` when the state changed; never tied to a turn (no `turn_id`)."""
+    def _emit_guide(self, *, force: bool = False) -> None:
+        """`guide_changed` when the state changed (or `force`); never tied to a turn."""
         with self._guide_lock:
             payload = self.guide_payload()
-            if payload == self._guide_emitted:
+            if payload == self._guide_emitted and not force:
                 return
             self._guide_emitted = payload
             self._journal().emit("guide_changed", payload, scope=TraceScope())
@@ -7529,7 +7546,9 @@ class AppSession:
     def guide_mark(self, step: int, done: bool) -> None:
         """Class (a): a step ticked or unticked by hand. `KeyError` on an unknown step."""
         self._guide_step(step)
-        self._guide_observe(("mark", step, done))
+        # Always emitted: an untick the session overrides (a turn, a brick still off) must
+        # reach the page, whose box was unticked locally.
+        self._guide_observe(("mark", step, done), force=True)
 
     def guide_signal(self, condition: str) -> None:
         """Class (a): a condition only the page sees (`prompt_filled:i`, `compare_opened`).

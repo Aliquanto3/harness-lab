@@ -88,4 +88,22 @@ Cinq commits : données et contenu du module 1 ; séance (`session/guide.py`, é
 - **Contenu** des étapes (fr, en, de) livré au commit 1 avec les données (les tests de chargement le lisent) ; le commit 4 porte l'E2E.
 - `EXPERIENCE.md` non modifié : la spec ne le prévoit pas.
 
-Reports : étapes des autres modules (H2) ; décocher une étape que la séance voit faite (tour, brique) la recoche aussitôt, la condition tenant toujours ; « Annuler » après « Réinitialiser » rend le scénario mais pas l'avancement du parcours.
+Reports : étapes des autres modules (H2). Décocher une étape que la séance voit faite (tour, brique) la recoche aussitôt, la condition tenant toujours (la case revient cochée à l'écran depuis la revue).
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu a7b58542, CI absente)
+
+Base à jour (origin/main = 54b6d681, aucun rebase) ; branche non poussée au moment de la revue, CI de branche jouée après le push.
+
+- Important · medium · second avis 1 · corrigé : case décochée d'une étape que la séance voit faite, recochée par la séance sans `guide_changed` (état identique), restait décochée à l'écran. `guide_mark` émet toujours ; le front resynchronise les cases à chaque rendu. Test `test_an_untick_the_session_overrides_is_emitted_again`, E2E `parcours_guide`.
+- Important · medium · second avis 2 · corrigé : « Effacer la conversation » ne remettait pas le parcours au début. Il repart de l'étape 1 (dernier état des briques gardé : `brick_off` les voit, `prompt_changed` compte depuis l'effacement). Test `test_clearing_the_conversation_restarts_the_tour_and_undo_puts_it_back`.
+- Important · medium · revue · corrigé : suite du point 2, « Annuler » (D2) après un effacement ou « Réinitialiser » rendait la conversation mais pas l'avancement (déjà en report). L'instantané D2 garde les faits du parcours à part (`UndoSnapshot.guide_facts`), restaurés sans être comparés : une coche ou une puce après l'effacement ne retire pas l'offre « Annuler ». Tests `…undo_puts_it_back`, `test_undo_of_a_reset_puts_the_tour_back`.
+- Important · low · second avis 3 · corrigé : « Faire cette étape » sans garde en vol. Le bouton est désactivé pendant l'envoi, un second clic n'envoie rien. Écrasement : `fill` remplace le champ (le geste demandé) ; `send` envoie le prompt sans toucher au champ, qui n'est vidé que s'il contenait ce prompt (un brouillon différent reste).
+- Rejeté · low · second avis 4 : cocher l'étape 3 coche 1 et 2, conforme à la règle de la section Réalisation.
+- Nit · low · second avis 5 · corrigé : « Modifier le prompt système » grisé (brique indisponible) n'est plus désigné, sa carte l'est.
+- Important · low · revue · corrigé : cibles 24 px. L'exception « dans une phrase » (WCAG 2.5.8) vise les liens d'un texte, pas des commandes accolées à une phrase. Une zone de clic transparente de 24 px de haut (`::before`) sans changer la hauteur de ligne (place C1 inchangée) ; E2E `parcours_guide` vérifie la zone.
+- Nit · low · revue · noté : « Masquer le parcours » cliqué au clavier, le bouton disparaît et le focus retombe sur la page (pas de déplacement voulu par le guide). À revoir avec D3 si besoin.
+- Complexité : 0 constat. `evaluate` rejoue les faits depuis le lancement à chaque événement (O(faits × étapes²), étapes ≤ 5) ; les faits `bricks` identiques sont dédoublonnés, `guideSignal` n'envoie que pour une étape en attente.
+
+Vérifications : contrôle rapide (code 0) ; 15 fichiers de tests ciblés (guide, contenu, scénarios, textes, i18n, undo, bricks, replay, mémoire, cache) : 996 passés ; E2E `parcours_guide bare_llm short_memory system_prompt scenario_todo` verts (place à 1280 × 720 comprise).

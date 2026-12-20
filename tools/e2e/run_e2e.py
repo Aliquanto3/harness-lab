@@ -22026,6 +22026,26 @@ def s_parcours_guide(r: Run) -> None:
         "compteur cliqué : liste dépliée, trois cases natives, les deux premières cochées, "
         "la 3e courante",
     )
+    # Review H1: « Masquer le parcours » and the counter keep a 24 px high hit area (2.5.8).
+    hits = page.evaluate(
+        """() => ['guide-hide', 'guide-count'].map((id) => {
+          const b = document.getElementById(id).getBoundingClientRect();
+          const x = b.left + b.width / 2, y = b.top + b.height / 2;
+          return [y - 11, y + 11].every((yy) => document.elementFromPoint(x, yy)?.id === id);
+        })"""
+    )
+    r.check(
+        hits == [True, True], "boutons du parcours : zone cliquable de 24 px de haut", str(hits)
+    )
+    # Review H1: a box unticked by hand that the session sees done comes back ticked.
+    seq = r.ev.mark()
+    page.locator("#guide-check-1").click()  # not `uncheck`: the session ticks it again
+    r.ev.wait("guide_changed", seq, timeout=10)
+    page.wait_for_function("() => document.getElementById('guide-check-1').checked", timeout=5000)
+    r.check(
+        page.locator("#guide-check-1").is_checked(),
+        "case décochée d'une étape que la séance voit faite (tour terminé) : recochée",
+    )
     seq = r.ev.mark()
     page.locator("#guide-check-2").check()
     _guide_wait(r, seq, None)
