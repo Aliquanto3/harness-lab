@@ -23846,7 +23846,7 @@ def s_memo(r: Run) -> None:
         and "## Briques vues" in text
         and "## Termes rencontrés" in text
         and "- **" in text
-        and "## Coût de la séance" in text,
+        and "## Dépense depuis le lancement de HarnessLab" in text,
         "mémo : scénario fait, briques, termes et coût",
         text[:300],
     )

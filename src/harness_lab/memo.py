@@ -64,6 +64,9 @@ def _cost_lines(consumption: dict[str, Any] | None, lang: str) -> list[str]:
                 output=guess + _usd(c["total_out_usd"], lang),
             )
         )
+    # The bar's own counts (`bar.js`, `freeCalls`): a call of a catalog model whose price is
+    # unknown is a produced cloud answer, so its cells count it in `unpriced_calls` too; the
+    # free tier is the rest. A local call is free but never « sans prix déclaré »: not here.
     unknown = c.get("unknown_price_calls", 0)
     free = max(0, c.get("unpriced_calls", 0) - unknown)
     if free > 0:
@@ -134,5 +137,7 @@ def build_memo(data: MemoData, terms: dict[str, dict[str, str]], lang: str) -> s
     )
     cost = [f"- {line}" for line in _cost_lines(data.consumption, lang)]
     section("session.memo.cost_title", "session.memo.cost_none", cost)
+    # The spend is the process's (« Depuis le lancement » of the bar), not the session's.
+    out.extend(["", msg("session.memo.cost_scope", lang)])
     out += ["", "---", "", f"*{msg('session.memo.footer', lang)}*", ""]
     return "\n".join(out)

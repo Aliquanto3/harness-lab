@@ -1102,3 +1102,7 @@
 - source_spec: R7 (2026-12-20)
   summary: Raccourci clavier ou lien d'évitement vers le bandeau de scène : 83 tabulations à 1280×720 avant d'y arriver.
   evidence: E2E projection_pages (_projection_stage), limite de tabulation portée à 140 pour ce seul contrôle.
+
+- source_spec: H5 (2026-12-20)
+  summary: Registre de dépense par séance pour le mode serveur : le bilan (barre du bas et mémo de séance) est celui du processus depuis son lancement (`_spend` de cloud_base), partagé entre séances et non remis à zéro par « Réinitialiser ». Le mémo le dit ; un registre par séance est à reprendre avec le lot serveur.
+  evidence: Revue H5, constat 2 du second avis ; memo.py lit `session_spend` via `AppSession.consumption`.

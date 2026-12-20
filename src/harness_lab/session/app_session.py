@@ -7460,7 +7460,7 @@ class AppSession:
         """Lot H (H5): `(file name, Markdown)` of the session memo, in `lang` (the session's
         when absent or unknown). Built from the session's progress, the programme's own texts
         and the spend; it reads no conversation, setting nor key, and writes nothing."""
-        lang = config.as_language(lang) if lang else self._language
+        lang = lang if lang in config.LANGUAGES else self._language
         scenarios = self._scenarios
         if lang != self._language:  # the programme in the asked language, else the session's
             try:

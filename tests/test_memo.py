@@ -52,12 +52,15 @@ def test_an_empty_session_says_so_in_every_section(session):
         "Scénarios faits",
         "Briques vues",
         "Termes rencontrés",
-        "Coût de la séance",
+        "Dépense depuis le lancement de HarnessLab",
     ]
     assert "Aucun scénario terminé pour l'instant." in sections["Scénarios faits"]
     assert "Aucune brique vue pour l'instant." in sections["Briques vues"]
     assert "Aucun terme du glossaire rencontré pour l'instant." in sections["Termes rencontrés"]
-    assert "Aucun appel compté pour l'instant." in sections["Coût de la séance"]
+    assert (
+        "Aucun appel compté pour l'instant."
+        in sections["Dépense depuis le lancement de HarnessLab"]
+    )
     assert text.startswith("# Mémo de séance HarnessLab\n")
     assert "Programme complet (0 sur " in text
 
@@ -112,7 +115,7 @@ def test_the_cost_is_the_spend_bilan(session):
     record_spend(CallCost(input_usd=0.0123, output_usd=0.0045, source="api"), 1.0)
     record_spend(CallCost(input_usd=0.0, output_usd=0.0, source="api"), 1.0)
     _, text = session.session_memo("fr")
-    cost = [x for x in _sections(text)["Coût de la séance"] if x]
+    cost = [x for x in _sections(text)["Dépense depuis le lancement de HarnessLab"] if x]
     assert "- Appels payants : 2, pour 0,0168 $ (entrée 0,0123 $, sortie 0,0045 $)." in cost
     assert not any("Aucun appel" in x for x in cost)
 
@@ -150,6 +153,44 @@ def test_an_empty_session_in_english_and_german(session):
     assert "none of your questions" in en and "keinen Dateipfad" in de
 
 
+def _cells() -> dict:
+    # A produced cloud answer's cells (`cache_tokens`): `cache_origin` is always "provider".
+    return {
+        "cache_origin": "provider",
+        "cache_read_tokens": None,
+        "cache_write_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_uncached_tokens": None,
+    }
+
+
+def test_free_and_unknown_price_calls_are_counted_as_the_bar_counts_them(session):
+    # two calls of a recommended model with no price (free tier), one of a catalog model whose
+    # price is unknown, recorded as `_record_call` records them (cells of a produced answer)
+    record_spend(None, 1.0, cache=_cells())
+    record_spend(None, 1.0, cache=_cells())
+    record_spend(None, 1.0, cache=_cells(), price_unknown=True)
+    _, text = session.session_memo("fr")
+    cost = [x for x in _sections(text)["Dépense depuis le lancement de HarnessLab"] if x]
+    assert cost[:3] == [
+        "- Appels à 0 $, offre gratuite (aucun prix déclaré) : 2.",
+        "- Appels sans prix connu, non comptés : 1.",
+        "Seul un relancement de HarnessLab remet ce bilan à zéro ; « Réinitialiser » ne le "
+        "touche pas.",
+    ]
+
+
+def test_the_spend_survives_a_reset_and_the_memo_says_so(session):
+    record_spend(CallCost(input_usd=0.01, output_usd=0.02, source="api"), 1.0)
+    session.reset()
+    session.join()
+    _, text = session.session_memo("fr")
+    assert "- Appels payants : 1, pour 0,0300 $ (entrée 0,0100 $, sortie 0,0200 $)." in text
+    assert "« Réinitialiser » ne le touche pas" in text
+    assert "Spend since HarnessLab was launched" in session.session_memo("en")[1]
+    assert "Ausgaben seit dem Start von HarnessLab" in session.session_memo("de")[1]
+
+
 def test_an_unknown_language_gives_the_sessions_own(session):
     assert session.session_memo("xx") == session.session_memo(None)
 
@@ -162,16 +203,34 @@ def test_the_route_downloads_the_memo_as_a_markdown_attachment(session):
     assert response.headers["content-type"] == "text/markdown; charset=utf-8"
     disposition = response.headers["content-disposition"]
     assert re.fullmatch(r'attachment; filename="memo-seance-\d{4}-\d{2}-\d{2}\.md"', disposition)
+    assert response.headers["cache-control"] == "no-store"
     assert PROMPT not in response.text and ANSWER not in response.text
-    assert "## Scénarios faits" in response.text
+    title = session._scenarios.scenarios["bare_llm"].title_text
+    assert f"- {title}" in _sections(response.text)["Scénarios faits"]
+    record_spend(CallCost(input_usd=0.002, output_usd=0.001, source="api"), 1.0)
+    paid = client.get("/api/memo").text
+    assert "- Appels payants : 1, pour 0,0030 $ (entrée 0,0020 $, sortie 0,0010 $)." in paid
     english = client.get("/api/memo", params={"lang": "en"})
     assert "## Scenarios done" in english.text
     assert 'filename="memo-session-' in english.headers["content-disposition"]
     assert client.get("/api/memo", params={"lang": "xx"}).text.startswith("# Mémo")
 
 
-def test_the_memo_is_built_from_the_state_and_writes_nothing(session, tmp_path):
+def _tree() -> dict[str, tuple[int, int]]:
+    root = config.data_dir()
+    return {
+        str(p.relative_to(root)): (p.stat().st_size, p.stat().st_mtime_ns)
+        for p in root.rglob("*")
+        if p.is_file()
+    } | {str(p.relative_to(root)) + "/": (0, 0) for p in root.rglob("*") if p.is_dir()}
+
+
+def test_the_memo_is_built_from_the_state_and_writes_nothing(session):
+    config.save_setting("note", "x")  # the files a session holds (settings, keys…)
+    config.api_keys_path().write_text("{}", encoding="utf-8")
     _done(session, "bare_llm")
-    before = sorted(p.name for p in config.data_dir().rglob("*"))
+    before = _tree()
+    assert before  # the session wrote its files: the comparison is not of two empty trees
     session.session_memo("fr")
-    assert sorted(p.name for p in config.data_dir().rglob("*")) == before
+    _client(session).get("/api/memo")
+    assert _tree() == before
