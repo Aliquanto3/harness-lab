@@ -590,3 +590,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:53 · G3 · review · passe 2 : 0 Important, 2 low laissés (approximation du palier pour l'économie de compression) · bed0e759
 - 2026-12-20 08:53 · G3 · CI · verte 8/8 · bed0e759
 - 2026-12-20 08:53 · G3 · fusion · PR #233 MERGED · b0950e78
+- 2026-12-20 08:53 · G8 · dev · lancé (Opus ; option A d'Anaël, place libérée par G3) · b0950e78
