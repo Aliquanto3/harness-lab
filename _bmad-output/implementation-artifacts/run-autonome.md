@@ -168,3 +168,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:44 · L1 · review · lancé (Opus) · a020f387
 - 2026-12-20 23:46 · M0 · dev · fini : rapport essai-a2a.md (A2A 1.0.1 vérifié, a2a-sdk 1.4.1), script sur la boucle locale passé 3 fois sans dépendance ajoutée ; recommandation : pas de transport dans ce run (décision 24) · 5607e086
 - 2026-12-20 23:46 · M0 · second-avis · lancé (Haiku) · 5607e086
+- 2026-12-20 23:46 · J1 · second-avis · 1 medium (cible de téléchargement jamais remise à zéro), 7 low · 6aebb6da
+- 2026-12-20 23:46 · J1 · review · lancé (Opus) · 6aebb6da
+- 2026-12-20 23:46 · Q7 · décision · lancement différé : RAM libre 3 Go, 4 stories en développement · -
