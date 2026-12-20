@@ -66,3 +66,16 @@ Un modèle qui échoue à l'appel d'outils sort du préréglage (ou garde `tools
 ### Passe 2 (2026-12-20, SHA revu 1e4eb07d, CI verte après correctif)
 - Important · medium · CI (run 50606545328, quart 4, Ubuntu et Windows) · corrigé · `tests/test_security_page.py` fixait encore 6 fournisseurs (5 sans OpenRouter) ; Scaleway en fait 7 : comptes passés à 7 et 6, la boucle par fournisseur vérifie déjà l'hôte et `key_sent` de Scaleway.
 - Vérifié sans constat · fixture `_no_cloud_key_variables` : `_KEY_ENVS` couvre les 7 variables (modèles et fournisseurs) ; `monkeypatch` est rendu à chaque test, donc un test `cloud` du même processus ne laisse rien à un test ordinaire ; les clés sont lues à l'appel (`os.environ.get`, sans cache ni chargement de `.env`) ; les tests qui font `setenv` d'une clé passent (fixture autouse exécutée avant). Tests ciblés identiques avec et sans fausses clés dans l'environnement (327 réussis, 5 ignorés).
+
+## Second essai (2026-12-20) : tour 2 d'un appel d'outil
+
+Lancé par Anaël depuis la branche du correctif, les quatre modèles déclarés `tools = true` : 4 réussis.
+
+| Modèle | Premier appel | Tour 2 (résultat renvoyé) | Raisonnement |
+|---|---|---|---|
+| mistral-small-3.2-24b-instruct-2506 | 200, `get_datetime` | 200, « Il est actuellement 10:00. » | aucun |
+| gpt-oss-120b | 200, `get_datetime` | 200, réponse avec l'heure | 25 tokens, `reasoning_content` |
+| gemma-4-26b-a4b-it | 200, `get_datetime` | 200, « Il est 10:00. » | 97 tokens, `reasoning_content` |
+| qwen3.6-35b-a3b | 200, `get_datetime` | 200, « Il est 10h00. » (précédé de deux sauts de ligne) | 441 tokens, `reasoning_content` |
+
+À surveiller : Qwen a raisonné 441 tokens sur un simple « bonjour » (190 au premier essai). Sur une question difficile, il peut atteindre la réserve de sortie et la réponse sera coupée, ce qui est signalé à l'apprenant (`output_truncated`).
