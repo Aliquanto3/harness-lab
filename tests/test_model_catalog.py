@@ -33,10 +33,9 @@ from harness_lab.models.discovery import ModelCandidate
 from harness_lab.models.engine import EngineMetadata
 
 QWEN_TEMPLATE = QWEN.decode("utf-8")
-# ChatML with `<tool_call>` and `enable_thinking`, without `<function=`: the hermes parser.
-HERMES_THINKING = (
-    "{% if enable_thinking %}<think>{% endif %}<|im_start|>{{ m }}<|im_end|><tool_call>"
-)
+# Qwen3's real template (JSON `<tool_call>`, `enable_thinking`, past calls written back): hermes.
+FIXTURES = Path(__file__).parent / "fixtures"
+HERMES_THINKING = (FIXTURES / "qwen3_chat_template.jinja").read_text(encoding="utf-8")
 THINK_ONLY = CHATML + "<think>"  # `<think>` without a reasoning variable
 INTROUVABLE = (
     "Fichier GGUF du modèle introuvable dans le dossier d'Ollama (/x) : HarnessLab ne peut pas "
@@ -829,3 +828,24 @@ def test_local_entries_read_the_window_configured_now(tmp_path):
     [launch] = catalog.local_entries([candidate], cfg)
     [chosen] = catalog.local_entries([candidate], cfg, window=8192)
     assert (launch.window, chosen.window) == (4096, 8192)
+
+
+def _served(name: str) -> str:
+    return (FIXTURES / f"{name}_chat_template.jinja").read_text(encoding="utf-8")
+
+
+def _no_arch(template: str) -> EngineMetadata:
+    return EngineMetadata(None, template, None, "", "", ())
+
+
+def test_served_smollm3_gets_no_reader():
+    # N6: served without architecture, SmolLM3 enters the Qwen3 branch by its template
+    # (`<tool_call>`, thinking, ChatML) but never writes its past call back: no hermes reader.
+    assert capabilities_for(_no_arch(_served("smollm3"))).tool_call_parser is None
+
+
+def test_served_qwen3_family_keeps_its_reader():
+    assert capabilities_for(_no_arch(QWEN_TEMPLATE)).tool_call_parser == "qwen3_coder"
+    assert capabilities_for(_no_arch(_served("lfm3"))).tool_call_parser == "qwen3_coder"
+    # Qwen3's JSON-call template reads its past call back: hermes, served or from a file.
+    assert capabilities_for(_no_arch(HERMES_THINKING)).tool_call_parser == "hermes"

@@ -177,10 +177,17 @@ def capabilities_for(meta: EngineMetadata) -> Capabilities:
         )
     if (arch.startswith("qwen3") or by_template) and "<|im_start|>" in template:
         family = "qwen3" if not arch or arch.startswith("qwen3") else arch
+        # N6: `<function=` is unambiguous; otherwise the hermes reader needs the same
+        # round-trip as any other family (SmolLM3, served without architecture, announces
+        # `<tool_call>` and thinking like Qwen3 but never writes its past calls back).
+        if "<function=" in template:
+            parser: str | None = "qwen3_coder"
+        else:
+            parser = "hermes" if hermes_round_trip(template) else None
         return Capabilities(
             family=family,
             chat_template=template,
-            tool_call_parser="qwen3_coder" if "<function=" in template else "hermes",
+            tool_call_parser=parser,
             stop_sequences=("<|im_end|>",),
             reasoning_variable=reasoning_variable,
             native_context=meta.native_context,

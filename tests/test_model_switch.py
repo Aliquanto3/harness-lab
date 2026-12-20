@@ -334,7 +334,10 @@ def test_same_model_is_not_reloaded(tmp_path):
 
 
 def test_lost_capability_leaves_wanted_and_comes_back(tmp_path):
-    engines = {"A": FakeEngine(architecture="qwen3"), "B": FakeEngine()}
+    engines = {
+        "A": FakeEngine(template=QWEN.decode("utf-8"), architecture="qwen3"),
+        "B": FakeEngine(),
+    }
     session, _, paths = _booted(tmp_path, engines)
     session.set_brick("tools", True)
     assert session._availability("tools") == (True, None)
