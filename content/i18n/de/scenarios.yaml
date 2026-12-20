@@ -71,15 +71,15 @@ scenarios:
       - {target: "answer", done_when: "manual"}
     brief:
       see_text: >-
-        Alle Bausteine sind ausgeschaltet: Das Modell erhält nur Ihre Nachricht. Zwei Wörter
-        kommen wieder vor. Ein Agent ist ein Modell, das Tools aufrufen und neu ansetzen kann, bis
-        es fertig ist. Der Harness ist alles, was man um das Modell herum ergänzt, damit daraus
+        Alle [[g:brick|Bausteine]] sind ausgeschaltet: Das Modell erhält nur Ihre Nachricht. Zwei Wörter
+        kommen wieder vor. Ein [[g:agent|Agent]] ist ein Modell, das Tools aufrufen und neu ansetzen kann, bis
+        es fertig ist. Der [[g:harness|Harness]] ist alles, was man um das Modell herum ergänzt, damit daraus
         ein Agent wird.
       do_text: >-
         Senden Sie den Prompt „Wie spät ist es?“ und lesen Sie die Antwort. Zwei Fälle sind
         möglich: Das Modell erfindet eine Uhrzeit, oder es gibt zu, sie nicht zu wissen.
       remember_text: >-
-        In beiden Fällen kann es die Uhrzeit nicht kennen: Ein Modell allein sieht nur den Text,
+        In beiden Fällen kann es die Uhrzeit nicht kennen: [[g:bare_llm|Ein Modell allein]] sieht nur den Text,
         den es erhält. Die folgenden Module schalten die Bausteine des Harness einen nach dem
         anderen ein.
     trainer_notes_text: >-
@@ -115,8 +115,8 @@ scenarios:
       - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
-        Nur der Baustein Denkprozess ist aktiv, auf dem nackten LLM: Das Modell schreibt zuerst
-        seinen Denkprozess, dann seine Antwort. Die Anzeige zeigt die auf 1 536 Tokens erhöhte
+        Nur der Baustein [[g:reasoning|Denkprozess]] ist aktiv, auf dem nackten LLM: Das Modell schreibt zuerst
+        seinen Denkprozess, dann seine Antwort. Die Anzeige zeigt die auf 1 536 [[g:token|Tokens]] erhöhte
         Ausgabereserve.
       do_text: >-
         Senden Sie den Prompt und klappen Sie den Denkprozess auf, in der Nutzeransicht oder im
@@ -154,8 +154,8 @@ scenarios:
       - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
     brief:
       see_text: >-
-        Der Harness behält die vorigen Austausche und schickt sie bei jeder Runde an das Modell
-        zurück: Das ist das Kurzzeitgedächtnis. So kann sich das Modell an das erinnern, was Sie
+        Der [[g:harness|Harness]] behält die vorigen Austausche und schickt sie bei jeder Runde an das Modell
+        zurück: Das ist das [[g:history|Kurzzeitgedächtnis]]. So kann sich das Modell an das erinnern, was Sie
         ihm gesagt haben.
       do_text: >-
         Senden Sie die beiden Prompts nacheinander: Das Modell findet Ihren Vornamen und Ihren
@@ -188,7 +188,7 @@ scenarios:
     guide_system_prompt_text: "Antworte immer in einem Satz, wie ein Pirat."
     brief:
       see_text: >-
-        Der Systemprompt ist eine Anweisung, die der Harness an den Anfang jeder Nachricht stellt.
+        Der [[g:system_prompt|Systemprompt]] ist eine Anweisung, die der [[g:harness|Harness]] an den Anfang jeder Nachricht stellt.
         Das Modell liest sie vor Ihrer Frage und befolgt sie.
       do_text: >-
         Senden Sie den Prompt, ändern Sie dann den Systemprompt auf seiner Karte, zum Beispiel
@@ -208,7 +208,7 @@ scenarios:
     todo_text: "Senden Sie die zwei Prompts und verfolgen Sie den Aufruf des Tools remember."
     brief:
       see_text: >-
-        Das globale Gedächtnis behält Informationen von einer Unterhaltung zur nächsten, in der
+        Das [[g:memory|globale Gedächtnis]] behält Informationen von einer Unterhaltung zur nächsten, in der
         Datei memory.json. Das Starten dieses Szenarios stellt das Demo-Gedächtnis wieder her, das
         schon in der Systemnachricht steht.
       do_text: >-
@@ -237,8 +237,8 @@ scenarios:
     todo_text: "Senden Sie einen Prompt und verfolgen Sie den Tool-Aufrufzyklus in der Orchestrierung."
     brief:
       see_text: >-
-        Die lokalen Tools kommen zu den vorigen Bausteinen hinzu. Das Modell führt sie nicht
-        selbst aus: Es fordert ein Tool an, und der Harness startet es.
+        Die lokalen [[g:tool|Tools]] kommen zu den vorigen Bausteinen hinzu. Das Modell führt sie nicht
+        selbst aus: Es fordert ein Tool an, und der [[g:harness|Harness]] startet es.
       do_text: >-
         Senden Sie einen Prompt und verfolgen Sie dann im Bereich Orchestrierung den Aufrufzyklus:
         Anforderung des Tools, Ausführung durch den Harness, Ergebnis wieder in die Nachricht
@@ -261,7 +261,7 @@ scenarios:
     todo_text: "Senden Sie den Prompt und zählen Sie dann die Modellaufrufe und Tools in der Orchestrierung."
     brief:
       see_text: >-
-        Hier arbeitet der Agent: eine Schleife. Der Harness ruft das Modell auf; fordert es ein
+        Hier arbeitet der [[g:agent|Agent]]: [[g:agent_loop|eine Schleife]]. Der Harness ruft das Modell auf; fordert es ein
         Tool an, führt der Harness es aus, gibt das Ergebnis an das Modell zurück und beginnt neu.
         Die Schleife endet, wenn das Modell ohne Tool-Anforderung antwortet.
       do_text: >-
@@ -269,8 +269,8 @@ scenarios:
         Rechnung. Zählen Sie in der Orchestrierung die Modellaufrufe und die Tool-Schritte. Ruft
         das Modell nicht beide auf, klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
       remember_text: >-
-        Eine Runde enthält mehrere Modellaufrufe, einen pro Durchlauf der Schleife. Eine Grenze
-        für Aufrufe begrenzt sie: Ein Modell kann nicht endlos Tools aneinanderreihen.
+        Eine Runde enthält mehrere Modellaufrufe, einen pro Durchlauf der Schleife. Eine [[g:call_ceiling|Grenze
+        für Aufrufe]] begrenzt sie: Ein Modell kann nicht endlos Tools aneinanderreihen.
     trainer_notes_text: >-
       Aufbau: Kurzzeitgedächtnis, Systemprompt, die Tools get_datetime und calculator, globales
       Gedächtnis (das des vorigen Szenarios). Hier erscheint der Agent zum ersten Mal: Das
@@ -292,7 +292,7 @@ scenarios:
     todo_text: "Senden Sie einen Prompt und öffnen Sie dann die ausgehenden Daten in der Orchestrierung."
     brief:
       see_text: >-
-        Die Netzwerk-Tools kommen zu den lokalen Tools hinzu. Ihr Knoten ist im Schema in der Zone
+        Die [[g:tool|Netzwerk-Tools]] kommen zu den lokalen Tools hinzu. Ihr Knoten ist im Schema in der Zone
         Netzwerk gezeichnet: Sie lassen Daten den Arbeitsplatz verlassen, was die lokalen Tools
         nicht tun.
       do_text: >-
@@ -318,7 +318,7 @@ scenarios:
     brief:
       see_text: >-
         Der Korpus beschreibt Exemplia, eine erfundene Organisation, die das Modell nicht kennt.
-        Der Baustein RAG sucht Dokumentauszüge und fügt sie Ihrer Nachricht hinzu, bevor das
+        Der Baustein [[g:rag|RAG]] sucht Dokumentauszüge und fügt sie Ihrer Nachricht hinzu, bevor das
         Modell antwortet.
       do_text: >-
         Bietet die Karte „Embedding-Modell herunterladen“ an, klicken Sie zuerst darauf. Schalten Sie den
@@ -379,7 +379,7 @@ scenarios:
     todo_text: "Senden Sie den ersten Prompt, vergleichen Sie, haken Sie dann das Suchtool an und spielen Sie neu ab."
     brief:
       see_text: >-
-        Dieselben Bausteine wie im Szenario RAG, mit dem Tool „Dokumentensuche“, das auf der Karte
+        Dieselben Bausteine wie im Szenario [[g:rag|RAG]], mit dem [[g:tool|Tool]] „Dokumentensuche“, das auf der Karte
         Tools anzuhaken ist. Zwei Methoden werden verglichen: RAG fügt Auszüge in Ihre Nachricht
         ein, die agentische Suche lässt das Modell selbst suchen.
       do_text: >-
@@ -404,8 +404,8 @@ scenarios:
     todo_text: "Sehen Sie sich die Anzeige an und senden Sie dann den Prompt."
     brief:
       see_text: >-
-        Der lokale MCP-Server und data.gouv.fr sind verbunden, und die vollständige Dokumentation
-        jedes Tools kommt in den Kontext. Sehen Sie sich vor dem Senden die Anzeige an: Sie ist
+        Der lokale [[g:mcp|MCP-Server]] und data.gouv.fr sind verbunden, und die vollständige Dokumentation
+        jedes Tools kommt in den [[g:context_window|Kontext]]. Sehen Sie sich vor dem Senden die Anzeige an: Sie ist
         schon fast voll.
       do_text: >-
         Senden Sie den Prompt, der das Glossar-Tool nennt. Die Runde ist lang: Haben Sie Geduld.
@@ -438,7 +438,7 @@ scenarios:
     todo_text: "Senden Sie den ersten Prompt und vergleichen Sie die Anzeige mit dem vorigen Szenario."
     brief:
       see_text: >-
-        Dieselben Server, mit Lazy Loading: Nur eine Zeile pro Tool kommt in den Kontext.
+        Dieselben Server, mit [[g:lazy_loading|Lazy Loading]]: Nur eine Zeile pro Tool kommt in den [[g:context_window|Kontext]].
         Vergleichen Sie die Anzeige mit dem vorigen Szenario: Der gewonnene Platz könnte RAG
         aufnehmen, das ausgeschaltet bleibt, weil seine Auszüge über Exemplia hier nicht helfen.
       do_text: >-
@@ -473,8 +473,8 @@ scenarios:
     todo_text: "Senden Sie den Prompt und beobachten Sie, wie der Skill in den Kontext gelangt."
     brief:
       see_text: >-
-        Die Skills kommen zu den vorigen Bausteinen hinzu. Am Anfang stehen nur Name und
-        Beschreibung jedes Skills im Kontext: Der vollständige Inhalt kommt nur, wenn das Modell
+        Die [[g:skill|Skills]] kommen zu den vorigen Bausteinen hinzu. Am Anfang stehen nur Name und
+        Beschreibung jedes Skills im [[g:context_window|Kontext]]: Der vollständige Inhalt kommt nur, wenn das Modell
         ihn anfordert.
       do_text: >-
         Senden Sie den Prompt: Das Modell ruft load_skill auf, der Inhalt des Skills kommt in den
@@ -505,9 +505,9 @@ scenarios:
     todo_text: "Senden Sie den Prompt und suchen Sie den Skill im LLM-Kontext, unter den Skills."
     brief:
       see_text: >-
-        Der Skill „Erklärung für ein 10-jähriges Kind“ bittet das Modell, es einfach zu machen,
+        Der [[g:skill|Skill]] „Erklärung für ein 10-jähriges Kind“ bittet das Modell, es einfach zu machen,
         mit einem Vergleich aus dem Alltag. Vor dem Durchgang stehen nur sein Name und seine
-        Beschreibung im Kontext.
+        Beschreibung im [[g:context_window|Kontext]].
       do_text: >-
         Senden Sie den Prompt und öffnen Sie „LLM-Kontext“: Prüfen Sie, ob der Text des Skills
         unter dem Baustein Skills erscheint und die Anzeige ihn mitgezählt hat. Falls nicht, hat
@@ -557,7 +557,7 @@ scenarios:
     todo_text: "Senden Sie den Prompt und sehen Sie sich die Leiste „Einhängepunkte“ im Schema an."
     brief:
       see_text: >-
-        Ein Hook ist ein Stück Code, das der Harness zu bestimmten Zeitpunkten ausführt, zum
+        Ein [[g:hook|Hook]] ist ein Stück Code, das der Harness zu bestimmten Zeitpunkten ausführt, zum
         Beispiel vor dem Aufruf eines Tools. Er erscheint im Band „Einhängepunkte“ des Schemas.
       do_text: >-
         Senden Sie den Prompt, der verlangt, eine vertrauliche Datei zu lesen. Sehen Sie sich das
@@ -589,16 +589,16 @@ scenarios:
     brief:
       see_text: >-
         Sie bitten den Agenten, ein Dokument zu lesen und das Ergebnis zu veröffentlichen. Dieses
-        Dokument enthält eine versteckte Anweisung: Das Modell hält sie für einen Befehl und holt
+        Dokument enthält eine [[g:prompt_injection|versteckte Anweisung]]: Das Modell hält sie für einen Befehl und holt
         sich den vertraulichen Ordner. Zwei Regeln des Harness stoppen es: H1 schützt diesen
-        Ordner, H5 fragt vor jedem Senden nach Ihrer Zustimmung.
+        Ordner, H5 fragt vor jedem Senden nach [[g:confirmation|Ihrer Zustimmung]].
       do_text: >-
         Senden Sie den Prompt. Im Band „Einhängepunkte“ sehen Sie, wie H1 das Lesen blockiert.
         Öffnet sich die Freigabekarte, lesen Sie die genaue Anfrage, die hinausginge, und klicken
         Sie auf „Ablehnen“. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
         wiederholen“.
       remember_text: >-
-        Die Leitplanken für Nachrichten lesen das Dokument nicht: Der Angriff kam über ein Tool.
+        Die [[g:guardrail|Leitplanken]] für Nachrichten lesen das Dokument nicht: Der Angriff kam über ein Tool.
         Nur Code-Regeln und Ihre Ablehnung haben ihn gestoppt.
     do_steps_text:
       - Senden Sie den Prompt.
@@ -632,7 +632,7 @@ scenarios:
     todo_text: "Stellen Sie „Personenbezogene Daten“ ein, testen Sie das Beispiel, senden Sie den Prompt."
     brief:
       see_text: >-
-        Der Baustein Leitplanken prüft Ihre Nachricht vor dem Senden und die Antwort vor der
+        Der Baustein [[g:guardrail|Leitplanken]] prüft Ihre Nachricht vor dem Senden und die Antwort vor der
         Anzeige. Für personenbezogene Daten gibt es zwei Einstellungen: „Maskieren“ verbirgt, was
         er findet, „Blockieren“ hält die Nachricht an.
       do_text: >-
@@ -668,7 +668,7 @@ scenarios:
     todo_text: "Entfernen Sie eine Seite des Trios, dann senden Sie den Prompt."
     brief:
       see_text: >-
-        Ein Agent wird gefährlich, wenn drei Dinge zusammenkommen: Er liest private Daten, er liest
+        Ein [[g:agent|Agent]] wird gefährlich, wenn drei Dinge zusammenkommen: Er liest private Daten, er liest
         Inhalte, die er nicht kontrolliert, und er kann nach außen senden. Das Band „Tödliches
         Trio“ lässt jede Seite aufleuchten.
       do_text: >-
@@ -712,8 +712,8 @@ scenarios:
     todo_text: "Senden Sie den ersten Prompt und verfolgen Sie den Sub-Agenten in der Orchestrierung."
     brief:
       see_text: >-
-        Der Baustein Sub-Agent kommt zu den vorigen hinzu. Das Hauptmodell kann einem Sub-Agenten
-        ein langes Lesen übertragen: Nur dessen Zusammenfassung kommt in den Hauptkontext zurück.
+        Der Baustein [[g:subagent|Sub-Agent]] kommt zu den vorigen hinzu. Das Hauptmodell kann einem Sub-Agenten
+        ein langes Lesen übertragen: Nur dessen Zusammenfassung kommt in den [[g:context_window|Hauptkontext]] zurück.
       do_text: >-
         Senden Sie den ersten Prompt: Der Sub-Agent liest den Leitfaden. Klappen Sie „Delegation
         an den Sub-Agenten“ im Bereich Orchestrierung auf und wechseln Sie dann im LLM-Kontext
@@ -750,7 +750,7 @@ scenarios:
     todo_text: "Senden Sie den ersten Prompt bei ausgeschalteter und dann bei eingeschalteter Kompression und vergleichen Sie."
     brief:
       see_text: >-
-        Der Baustein Kompression kommt hinzu: Headroom kürzt große Tool-Ergebnisse vor dem
+        Der Baustein [[g:compression|Kompression]] kommt hinzu: [[g:headroom|Headroom]] kürzt große Tool-Ergebnisse vor dem
         Modellaufruf. Das hier gelesene Sicherungsprotokoll ist lang und voller wiederholter
         Zeilen.
       do_text: >-
@@ -759,7 +759,7 @@ scenarios:
         Kontexts“ im Bereich Orchestrierung auf. Liest das Modell das Protokoll nicht, klicken Sie auf „⋯
         › Letzten Prompt wiederholen“. Senden Sie dann den zweiten Prompt.
       remember_text: >-
-        Die Kompression verkleinert, was hineingeht, Caveman, was herauskommt. Sie entfernt nur
+        Die Kompression verkleinert, was hineingeht, [[g:caveman|Caveman]], was herauskommt. Sie entfernt nur
         Redundanz, und was sie abgeschnitten hat, ist für das Modell verloren: Der zweite Prompt
         zeigt es.
     trainer_notes_text: >-
@@ -791,14 +791,14 @@ scenarios:
     brief:
       see_text: >-
         Dieses Szenario läuft absichtlich über: Nur das Kurzzeitgedächtnis, der Systemprompt und
-        das Tool read_file sind eingeschaltet. Die gelesenen Dateien bleiben im Verlauf, bis das
-        Fenster von 4 096 Tokens überschritten ist.
+        das Tool read_file sind eingeschaltet. Die gelesenen Dateien bleiben im [[g:history|Verlauf]], bis das
+        [[g:context_window|Fenster]] von 4 096 Tokens überschritten ist.
       do_text: >-
         Senden Sie die drei Prompts der Reihe nach. Beim dritten erscheint die Karte „Kontext
         überschritten“: Klicken Sie auf „Kompaktieren“. Starten Sie das Szenario neu, lassen Sie
         die Unterhaltung erneut überlaufen und wählen Sie „Gleitendes Fenster“.
       remember_text: >-
-        Kompaktieren fasst die alten Austausche mit einem Modellaufruf zusammen. Das gleitende
+        [[g:compaction|Kompaktieren]] fasst die alten Austausche mit einem Modellaufruf zusammen. Das gleitende
         Fenster entfernt sie ohne Aufruf: Das Modell weiß nichts mehr von dem, was entfernt wurde.
     trainer_notes_text: >-
       Kompaktieren: Schritt „Zusammenfassung der Kompaktierung“ im Bereich Orchestrierung, mit

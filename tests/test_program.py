@@ -278,7 +278,9 @@ def test_e2_order_the_agent_loop_the_annex_and_the_conclusion():
     assert not set(content.annex) & {i for m in content.program for i in m.scenarios}
     assert "cache_bilan" not in modules["Cache"].scenarios
     first = content.scenarios["bare_llm"].brief
-    assert "Un agent est un modèle" in first.see_text and "Le harnais est tout" in first.see_text
+    # E4: the terms are glossary links in the text (`[[g:agent|agent]]`).
+    see = re.sub(r"\[\[g:[a-z_]+\|([^\]]*)\]\]", r"\1", first.see_text)
+    assert "Un agent est un modèle" in see and "Le harnais est tout" in see
     agent = content.scenarios["agent_loop"]
     assert agent.title_text == "La boucle de l'agent" and agent.tools == [
         "get_datetime",

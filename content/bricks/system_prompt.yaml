@@ -4,7 +4,7 @@ category_text: prompt engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Le prompt système est une consigne placée par le harnais avant la conversation :
+    Le [[g:system_prompt|prompt système]] est une consigne placée par le [[g:harness|harnais]] avant la conversation :
     rôle, ton, langue, règles à suivre. L'utilisateur ne la voit pas dans le fil,
     mais le modèle la relit à chaque appel.
   - "Modifiez-la pour voir la réponse changer à message égal."

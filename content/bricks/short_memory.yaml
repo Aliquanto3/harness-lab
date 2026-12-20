@@ -4,7 +4,7 @@ category_text: context engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Sans mémoire, le modèle ne voit que votre dernier message : il a tout oublié du
+    Sans [[g:memory|mémoire]], le modèle ne voit que votre dernier message : il a tout oublié du
     tour précédent.
   - >-
     Le harnais garde les échanges terminés et les renvoie au modèle à chaque appel,

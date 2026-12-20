@@ -75,6 +75,14 @@ volet, le modèle actif avec « Changer de modèle… », et « Réinitialiser �
 l'empreinte estimées sont dans le bouton **Dépense** de la barre de navigation (voir
 [FinOps visible](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale)).
 
+### Les mots soulignés
+
+Dans les consignes des modules 1 à 8, sur les fiches des briques et dans quelques textes des
+ateliers, un mot souligné renvoie au **Glossaire** : un clic ouvre le panneau sur ce terme. Seule
+la première occurrence d'un mot est un lien dans un texte. Chaque terme clé (LLM nu, brique,
+top-k, BM25, rappel@k, MRR, JSON-RPC, OAuth…) a une définition courte, suivie d'une comparaison
+de la vie courante.
+
 ### Poser une question
 
 En haut du panneau **Glossaire** (barre de navigation, sur chaque page), la case « Une

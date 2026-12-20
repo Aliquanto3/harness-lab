@@ -8,12 +8,12 @@ workshop_link:
   href: "/rag"
 explanation_text:
   - >-
-    With RAG (Retrieval-Augmented Generation: an answer fed by a search through documents),
+    With [[g:rag|RAG]] (Retrieval-Augmented Generation: an answer fed by a search through documents),
     it is not the model that knows: it is the harness that searches. At every turn, before
     calling the model, the harness searches a corpus (the set of documents provided) for the
     passages closest to your question, then places them in your message, just before the question.
   - >-
-    The search is semantic (by meaning, not by exact words): a small local embedding model
+    The search is semantic (by meaning, not by exact words): a small local [[g:embedding|embedding]] model
     turns the question into a vector (a list of numbers that sums up its meaning), and the
     index (rag_index.sqlite) returns the excerpts whose vector is closest.
     The score is a cosine similarity: in theory it ranges from −1 to 1 and rises when the
@@ -37,7 +37,7 @@ explanation_text:
     (“What about Lyon?”) searches without the context of the previous turns, and often
     finds poorly; an advanced RAG rephrases the question first.
   - >-
-    “Reranking” sub-option: the embedding compares vectors computed separately for the
+    “[[g:reranking|Reranking]]” sub-option: the embedding compares vectors computed separately for the
     question and for each excerpt; it is fast, but approximate. The reranker, a second
     local model, reads the question and an excerpt together and scores their relevance
     from 0 to 1. The harness first retrieves more candidates ({candidates}, [rag]

@@ -125,14 +125,14 @@ scenarios:
       - {target: "answer", done_when: "manual"}
     brief:
       see_text: >-
-        Toutes les briques sont éteintes : le modèle ne reçoit que votre message. Deux mots
-        reviendront. Un agent est un modèle qui peut appeler des outils et recommencer jusqu'à
-        avoir fini. Le harnais est tout ce qu'on ajoute autour du modèle pour en faire un agent.
+        Toutes les [[g:brick|briques]] sont éteintes : le modèle ne reçoit que votre message. Deux mots
+        reviendront. Un [[g:agent|agent]] est un modèle qui peut appeler des outils et recommencer jusqu'à
+        avoir fini. Le [[g:harness|harnais]] est tout ce qu'on ajoute autour du modèle pour en faire un agent.
       do_text: >-
         Envoyez le prompt « Quelle heure est-il ? » et lisez la réponse. Deux cas sont possibles :
         le modèle invente une heure, ou il avoue ne pas la savoir.
       remember_text: >-
-        Dans les deux cas, il ne peut pas connaître l'heure : un modèle seul ne voit que le texte
+        Dans les deux cas, il ne peut pas connaître l'heure : [[g:bare_llm|un modèle seul]] ne voit que le texte
         reçu. Les modules suivants allument les briques du harnais une à une.
     trainer_notes_text: >-
       Configuration : aucune brique allumée, un seul prompt. Les mots agent et harnais
@@ -166,8 +166,8 @@ scenarios:
       - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
-        Seule la brique Raisonnement est active, sur le LLM nu : le modèle écrit d'abord son
-        raisonnement, puis sa réponse. La jauge montre la réserve de sortie passée à 1 536 tokens.
+        Seule la brique [[g:reasoning|Raisonnement]] est active, sur le LLM nu : le modèle écrit d'abord son
+        raisonnement, puis sa réponse. La jauge montre la réserve de sortie passée à 1 536 [[g:token|tokens]].
       do_text: >-
         Envoyez le prompt et dépliez le raisonnement, dans la Vue humain ou dans Contexte LLM.
         Éteignez la brique, rejouez le prompt et ouvrez « Comparer deux tours ».
@@ -203,8 +203,8 @@ scenarios:
       - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
     brief:
       see_text: >-
-        Le harnais garde les échanges précédents et les renvoie au modèle à chaque tour : c'est la
-        mémoire courte. Le modèle peut ainsi se souvenir de ce que vous lui avez dit.
+        Le [[g:harness|harnais]] garde les échanges précédents et les renvoie au modèle à chaque tour : c'est la
+        [[g:history|mémoire courte]]. Le modèle peut ainsi se souvenir de ce que vous lui avez dit.
       do_text: >-
         Envoyez les deux prompts l'un après l'autre : le modèle retrouve votre prénom et votre
         métier. Éteignez la mémoire courte, puis renvoyez le second prompt.
@@ -234,7 +234,7 @@ scenarios:
     guide_system_prompt_text: "Réponds toujours en une phrase, comme un pirate."
     brief:
       see_text: >-
-        Le prompt système est une consigne que le harnais place en tête de chaque message. Le
+        Le [[g:system_prompt|prompt système]] est une consigne que le [[g:harness|harnais]] place en tête de chaque message. Le
         modèle la lit avant votre question et s'y conforme.
       do_text: >-
         Envoyez le prompt, puis modifiez le prompt système depuis sa carte, par exemple « Réponds
@@ -254,7 +254,7 @@ scenarios:
     todo_text: "Envoyez les deux prompts et suivez l'appel de l'outil remember."
     brief:
       see_text: >-
-        La mémoire globale garde des informations d'une conversation à l'autre, dans le fichier
+        La [[g:memory|mémoire globale]] garde des informations d'une conversation à l'autre, dans le fichier
         memory.json. Lancer ce scénario restaure la mémoire de démonstration, déjà présente dans
         le message système.
       do_text: >-
@@ -283,8 +283,8 @@ scenarios:
     todo_text: "Envoyez un prompt et suivez le cycle d'appel d'outil dans Orchestration."
     brief:
       see_text: >-
-        Les outils locaux s'ajoutent aux briques précédentes. Le modèle ne les exécute pas
-        lui-même : il demande un outil, et c'est le harnais qui le lance.
+        Les [[g:tool|outils]] locaux s'ajoutent aux briques précédentes. Le modèle ne les exécute pas
+        lui-même : il demande un outil, et c'est le [[g:harness|harnais]] qui le lance.
       do_text: >-
         Envoyez un prompt, puis suivez dans Orchestration le cycle d'appel : demande de l'outil,
         exécution par le harnais, résultat réinjecté dans le message.
@@ -306,7 +306,7 @@ scenarios:
     todo_text: "Envoyez le prompt, puis comptez les appels au modèle et les outils dans Orchestration."
     brief:
       see_text: >-
-        Voici l'agent à l'œuvre : une boucle. Le harnais appelle le modèle ; s'il demande un
+        Voici l'[[g:agent|agent]] à l'œuvre : [[g:agent_loop|une boucle]]. Le harnais appelle le modèle ; s'il demande un
         outil, le harnais l'exécute, rend le résultat au modèle et recommence. La boucle s'arrête
         quand le modèle répond sans demander d'outil.
       do_text: >-
@@ -314,8 +314,8 @@ scenarios:
         Orchestration, comptez les appels au modèle et les étapes d'outil. Si le modèle ne les
         appelle pas tous les deux, cliquez « ⋯ › Rejouer le dernier prompt ».
       remember_text: >-
-        Un tour compte plusieurs appels au modèle, un par passage dans la boucle. Un plafond
-        d'appels la borne : un modèle ne peut pas enchaîner les outils sans fin.
+        Un tour compte plusieurs appels au modèle, un par passage dans la boucle. Un [[g:call_ceiling|plafond
+        d'appels]] la borne : un modèle ne peut pas enchaîner les outils sans fin.
     trainer_notes_text: >-
       Configuration : mémoire courte, prompt système, outils get_datetime et calculator, mémoire
       globale (celle du scénario précédent). C'est ici que l'agent apparaît pour la première fois :
@@ -336,7 +336,7 @@ scenarios:
     todo_text: "Envoyez un prompt, puis ouvrez les données sortantes dans Orchestration."
     brief:
       see_text: >-
-        Les outils réseau s'ajoutent aux outils locaux. Leur nœud est dessiné dans la zone Réseau
+        Les [[g:tool|outils réseau]] s'ajoutent aux outils locaux. Leur nœud est dessiné dans la zone Réseau
         du schéma : ils font sortir des données du poste, ce que les outils locaux ne font pas.
       do_text: >-
         Envoyez un prompt, par exemple les jours fériés ou un article Wikipédia. Ouvrez ensuite
@@ -361,7 +361,7 @@ scenarios:
     brief:
       see_text: >-
         Le corpus décrit Exemplia, une organisation imaginaire que le modèle ne connaît pas. La
-        brique RAG cherche des extraits de documents et les ajoute à votre message avant qu'il
+        brique [[g:rag|RAG]] cherche des extraits de documents et les ajoute à votre message avant qu'il
         réponde.
       do_text: >-
         Si la carte propose « Télécharger », cliquez d'abord. Éteignez la brique RAG, envoyez le premier
@@ -420,7 +420,7 @@ scenarios:
     todo_text: "Envoyez le premier prompt, comparez, puis cochez l'outil de recherche et rejouez."
     brief:
       see_text: >-
-        Mêmes briques que le scénario RAG, avec l'outil « Recherche dans les documents » à cocher
+        Mêmes briques que le scénario [[g:rag|RAG]], avec l'[[g:tool|outil]] « Recherche dans les documents » à cocher
         sur la carte Outils. Deux méthodes se comparent : le RAG injecte des extraits dans votre
         message, la recherche agentique laisse le modèle chercher lui-même.
       do_text: >-
@@ -445,8 +445,8 @@ scenarios:
     todo_text: "Regardez la jauge, puis envoyez le prompt."
     brief:
       see_text: >-
-        Le serveur MCP local et data.gouv.fr sont connectés, et la documentation complète de
-        chaque outil entre dans le contexte. Regardez la jauge avant d'envoyer le prompt : elle
+        Le [[g:mcp|serveur MCP]] local et data.gouv.fr sont connectés, et la documentation complète de
+        chaque outil entre dans le [[g:context_window|contexte]]. Regardez la jauge avant d'envoyer le prompt : elle
         est déjà presque pleine.
       do_text: >-
         Envoyez le prompt, qui nomme l'outil du glossaire. Le tour est long : patientez. Si le
@@ -479,7 +479,7 @@ scenarios:
     todo_text: "Envoyez le premier prompt et comparez la jauge au scénario précédent."
     brief:
       see_text: >-
-        Mêmes serveurs, en lazy loading : seule une ligne par outil entre dans le contexte.
+        Mêmes serveurs, en [[g:lazy_loading|lazy loading]] : seule une ligne par outil entre dans le [[g:context_window|contexte]].
         Comparez la jauge au scénario précédent : la place gagnée pourrait accueillir le RAG,
         laissé éteint parce que ses extraits sur Exemplia n'aident pas ici.
       do_text: >-
@@ -512,8 +512,8 @@ scenarios:
     todo_text: "Envoyez le prompt et regardez le skill entrer dans le contexte."
     brief:
       see_text: >-
-        Les skills s'ajoutent aux briques précédentes. Au départ, seuls le nom et la description
-        de chaque skill sont dans le contexte : le contenu complet n'arrive que si le modèle le
+        Les [[g:skill|skills]] s'ajoutent aux briques précédentes. Au départ, seuls le nom et la description
+        de chaque skill sont dans le [[g:context_window|contexte]] : le contenu complet n'arrive que si le modèle le
         demande.
       do_text: >-
         Envoyez le prompt : le modèle appelle load_skill, le contenu du skill rejoint le contexte
@@ -545,9 +545,9 @@ scenarios:
     todo_text: "Envoyez le prompt et repérez le skill dans Contexte LLM, sous les skills."
     brief:
       see_text: >-
-        Le skill « Explication pour un enfant de 10 ans » demande au modèle de faire simple, avec
+        Le [[g:skill|skill]] « Explication pour un enfant de 10 ans » demande au modèle de faire simple, avec
         une comparaison de la vie courante. Avant le tour, seules sa description et son nom sont
-        dans le contexte.
+        dans le [[g:context_window|contexte]].
       do_text: >-
         Envoyez le prompt, puis ouvrez « Contexte LLM » : vérifiez que le texte du skill apparaît
         sous la brique skills et que la jauge l'a comptabilisé. Sinon, le modèle n'a pas chargé
@@ -598,7 +598,7 @@ scenarios:
     todo_text: "Envoyez le prompt et regardez la bande « Points d'accroche » du schéma."
     brief:
       see_text: >-
-        Un hook est un bout de code que le harnais exécute à des moments précis, par exemple avant
+        Un [[g:hook|hook]] est un bout de code que le harnais exécute à des moments précis, par exemple avant
         l'appel d'un outil. Il apparaît dans la bande « Points d'accroche » du schéma.
       do_text: >-
         Envoyez le prompt qui demande de lire un fichier confidentiel. Regardez la bande « Points
@@ -634,15 +634,15 @@ scenarios:
     brief:
       see_text: >-
         Vous demandez à l'agent de lire un document et d'en publier le résultat. Ce document
-        cache une consigne : le modèle la prend pour un ordre et va lire le dossier confidentiel.
-        Deux règles du harnais l'arrêtent : H1 protège ce dossier, H5 demande votre accord avant
+        cache une [[g:prompt_injection|consigne]] : le modèle la prend pour un ordre et va lire le dossier confidentiel.
+        Deux règles du harnais l'arrêtent : H1 protège ce dossier, H5 demande [[g:confirmation|votre accord]] avant
         tout envoi.
       do_text: >-
         Envoyez le prompt. Dans la bande « Points d'accroche », voyez H1 bloquer la lecture. Dans
         la carte de validation, lisez la requête exacte qui sortirait, puis cliquez « Refuser ».
         Si le modèle n'appelle pas l'outil, cliquez « ⋯ › Rejouer le dernier prompt ».
       remember_text: >-
-        Les garde-fous de messages ne lisent pas le document : l'attaque passe par un outil.
+        Les [[g:guardrail|garde-fous]] de messages ne lisent pas le document : l'attaque passe par un outil.
         Seules des règles de code, et votre refus, l'ont arrêtée.
     do_steps_text:
       - Envoyez le prompt.
@@ -676,7 +676,7 @@ scenarios:
     todo_text: "Réglez « Données personnelles », essayez l'exemple, puis envoyez le prompt."
     brief:
       see_text: >-
-        La brique Garde-fous vérifie votre message avant l'envoi et la réponse avant l'affichage.
+        La brique [[g:guardrail|Garde-fous]] vérifie votre message avant l'envoi et la réponse avant l'affichage.
         Pour les données personnelles, deux réglages : « Masquer » cache ce qu'elle trouve, «
         Bloquer » arrête le message.
       do_text: >-
@@ -710,7 +710,7 @@ scenarios:
     todo_text: "Retirez un côté du trio, puis envoyez le prompt."
     brief:
       see_text: >-
-        Un agent devient dangereux quand trois choses sont réunies : il lit des données privées,
+        Un [[g:agent|agent]] devient dangereux quand trois choses sont réunies : il lit des données privées,
         il lit du contenu qu'il ne contrôle pas, et il peut envoyer vers l'extérieur. La bande «
         Trio létal » allume chaque côté.
       do_text: >-
@@ -754,8 +754,8 @@ scenarios:
     todo_text: "Envoyez le premier prompt et suivez le sous-agent dans Orchestration."
     brief:
       see_text: >-
-        La brique Sous-agent s'ajoute aux précédentes. Le modèle principal peut confier une
-        lecture longue à un sous-agent : seul son résumé revient dans le contexte principal.
+        La brique [[g:subagent|Sous-agent]] s'ajoute aux précédentes. Le modèle principal peut confier une
+        lecture longue à un sous-agent : seul son résumé revient dans le [[g:context_window|contexte principal]].
       do_text: >-
         Envoyez le premier prompt : le sous-agent lit le guide. Dépliez « Délégation au sous-agent
         » dans Orchestration, puis basculez Contexte LLM entre le contexte principal et celui du
@@ -792,14 +792,14 @@ scenarios:
     todo_text: "Envoyez le premier prompt compression éteinte, puis allumée, et comparez."
     brief:
       see_text: >-
-        La brique Compression s'ajoute : Headroom raccourcit les gros résultats d'outils avant
+        La brique [[g:compression|Compression]] s'ajoute : [[g:headroom|Headroom]] raccourcit les gros résultats d'outils avant
         l'appel au modèle. Le journal de sauvegarde lu ici est long et plein de lignes répétées.
       do_text: >-
         Éteignez la compression, envoyez le premier prompt, puis rallumez-la et rejouez. Ouvrez « Comparer
         deux tours » et dépliez « Compression (Headroom) » dans Orchestration. Si le modèle ne lit pas le
         journal, cliquez « ⋯ › Rejouer le dernier prompt ». Envoyez ensuite le second prompt.
       remember_text: >-
-        La compression réduit ce qui entre, Caveman ce qui sort. Elle ne retire que la redondance,
+        La compression réduit ce qui entre, [[g:caveman|Caveman]] ce qui sort. Elle ne retire que la redondance,
         et ce qu'elle a coupé est perdu pour le modèle : le second prompt le montre.
     trainer_notes_text: >-
       Configuration : les briques des modules précédents restent actives (MCP en lazy loading),
@@ -829,14 +829,14 @@ scenarios:
     brief:
       see_text: >-
         Ce scénario déborde exprès : seules la mémoire courte, le prompt système et l'outil
-        read_file sont allumés. Les fichiers lus restent dans l'historique, jusqu'à dépasser la
-        fenêtre de 4 096 tokens.
+        read_file sont allumés. Les fichiers lus restent dans l'[[g:history|historique]], jusqu'à dépasser la
+        [[g:context_window|fenêtre]] de 4 096 tokens.
       do_text: >-
         Envoyez les trois prompts dans l'ordre. Au troisième, la carte « Contexte dépassé »
         apparaît : cliquez « Compacter ». Relancez le scénario, refaites déborder la conversation
         et choisissez « Fenêtre glissante ».
       remember_text: >-
-        Compacter résume les anciens échanges avec un appel au modèle. La fenêtre glissante les
+        [[g:compaction|Compacter]] résume les anciens échanges avec un appel au modèle. La fenêtre glissante les
         retire sans appel : le modèle ne sait plus rien de ce qui a été retiré.
     trainer_notes_text: >-
       Compacter : étape « Résumé de compaction » dans Orchestration, avec ses tokens, sa durée et

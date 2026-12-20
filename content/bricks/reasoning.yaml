@@ -5,7 +5,7 @@ hosting_text: Local
 explanation_text:
   - >-
     Certains modèles savent « réfléchir à voix haute » avant de répondre : ils écrivent
-    d'abord un raisonnement, puis la réponse. Le harnais (tout le code autour du modèle)
+    d'abord un [[g:reasoning|raisonnement]], puis la réponse. Le [[g:harness|harnais]] (tout le code autour du modèle)
     allume ce mode en local par une variable du gabarit de conversation (la mise en forme
     des messages propre au modèle), en cloud par un paramètre de la requête.
   - >-

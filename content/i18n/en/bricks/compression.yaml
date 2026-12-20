@@ -5,9 +5,9 @@ category_text: context engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Compression reduces what goes into the context: before calling the model, the harness
-    hands large tool results and RAG excerpts to Headroom, a library that shortens them,
-    then sends the short version. Caveman, for its part, reduces what comes out.
+    [[g:compression|Compression]] reduces what goes into the context: before calling the model, the harness
+    hands large tool results and RAG excerpts to [[g:headroom|Headroom]], a library that shortens them,
+    then sends the short version. [[g:caveman|Caveman]], for its part, reduces what comes out.
   - >-
     Headroom runs here without any machine learning model: it can reduce structured text
     (JSON, logs) while keeping the lines that matter, such as an error. Prose goes through

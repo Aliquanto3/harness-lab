@@ -5,7 +5,7 @@ category_text: context engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Without memory, the model only sees your last message: it has forgotten everything
+    Without [[g:memory|memory]], the model only sees your last message: it has forgotten everything
     about the previous turn.
   - >-
     The harness keeps the finished exchanges and sends them back to the model at every

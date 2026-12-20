@@ -5,9 +5,9 @@ category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:
   - >-
-    Die Kompression verkleinert, was in den Kontext gelangt: Vor dem Modellaufruf übergibt
-    der Harness große Tool-Ergebnisse und RAG-Auszüge an Headroom, eine Bibliothek, die sie
-    kürzt, und sendet dann die kurze Fassung. Caveman dagegen verkleinert, was herauskommt.
+    Die [[g:compression|Kompression]] verkleinert, was in den Kontext gelangt: Vor dem Modellaufruf übergibt
+    der Harness große Tool-Ergebnisse und RAG-Auszüge an [[g:headroom|Headroom]], eine Bibliothek, die sie
+    kürzt, und sendet dann die kurze Fassung. [[g:caveman|Caveman]] dagegen verkleinert, was herauskommt.
   - >-
     Headroom läuft hier ohne Machine-Learning-Modell: Es kann strukturierten Text (JSON,
     Protokolle) verkleinern und behält dabei die wichtigen Zeilen, etwa einen Fehler.

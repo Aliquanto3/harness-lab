@@ -386,3 +386,21 @@ def test_the_module_reads_nothing_outside_its_allow_list():
     source = Path(guide_search.__file__).read_text(encoding="utf-8")
     for banned in ("corpus", "demo_files", "rag_", "skills", "prompts", "audit-externe"):
         assert banned not in source.split('"""', 2)[2], banned
+
+
+@pytest.mark.parametrize(
+    ("lang", "question", "key"),
+    [
+        ("fr", "c'est quoi le BM25 ?", "bm25"),
+        ("fr", "que veut dire MRR ?", "mrr"),
+        ("fr", "à quoi sert OAuth", "oauth"),
+        ("fr", "qu'est-ce qu'un LLM nu ?", "bare_llm"),
+        ("en", "what is BM25?", "bm25"),
+        ("de", "was ist ein Baustein?", "brick"),
+    ],
+)
+def test_the_new_glossary_terms_of_e4_are_found_by_the_question_box(lang, question, key):
+    """E4: the index is built from glossary.yaml, so the terms it gained are searchable."""
+    results = search(guide_search.index_for(lang), question)
+    keys = [r["source"].get("key") for r in results if r["source"]["kind"] == "glossary"]
+    assert key in keys, (question, keys)

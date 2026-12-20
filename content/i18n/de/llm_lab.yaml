@@ -37,7 +37,7 @@ sections:
       Sampling ist die Zufallsziehung des nächsten Tokens unter ihnen; diese Einstellungen
       entscheiden, wie sie abläuft. Die
       hier beschriebene Reihenfolge ist die von llama.cpp (Engine von HarnessLab,
-      llama-server, Ollama): Top-k (nur die wahrscheinlichsten Tokens behalten), dann Top-p
+      llama-server, Ollama): [[g:top_k|Top-k]] (nur die wahrscheinlichsten Tokens behalten), dann Top-p
       (eine Gruppe von Tokens behalten, deren Wahrscheinlichkeit zusammen einen Wert
       erreicht), dann Min-p (zu unwahrscheinliche Tokens verwerfen), dann die Temperatur
       (staucht oder streckt die Wahrscheinlichkeiten); ein Cloud-Anbieter kann seine eigenen

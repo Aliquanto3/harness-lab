@@ -5,9 +5,9 @@ hosting_text: Local
 explanation_text:
   - >-
     Un modèle ne fait qu'écrire du texte : il ne connaît pas l'heure, calcule
-    approximativement et ne lit aucun fichier. Le harnais lui décrit des outils ; le
+    approximativement et ne lit aucun fichier. Le [[g:harness|harnais]] lui décrit des [[g:tool|outils]] ; le
     modèle répond par une demande d'appel, que le harnais vérifie, exécute, puis
-    réinjecte dans le contexte avant de rappeler le modèle.
+    réinjecte dans le [[g:context_window|contexte]] avant de rappeler le modèle.
   - >-
     Les cinq étapes (description, demande, exécution, réinjection, réponse) et
     chaque échec s'affichent dans le volet Orchestration.

@@ -34,7 +34,7 @@ tools_empty_text: "Verbinden Sie sich mit einem Server: Seine Tool-Dokumentation
 call_help_text: >-
   Ein Feld pro Parameter des Tool-Schemas (der Liste seiner Parameter und ihrer Typen); ein
   komplexer Wert wird in JSON eingegeben (einem Datenformat in Textform, zum Beispiel [1, 2]). Der
-  Host sendet tools/call über den Client; der Server antwortet mit einem JSON-RPC-Ergebnis (dem
+  Host sendet tools/call über den Client; der Server antwortet mit einem [[g:json_rpc|JSON-RPC]]-Ergebnis (dem
   Nachrichtenformat des MCP-Protokolls), aus dem der Host den Text zieht, den er an das Modell
   zurückgibt.
 by_hand_text: "Sie spielen das Modell: Sie wählen das Tool und seine Argumente."

@@ -32,7 +32,7 @@ tools_empty_text: "Connect to a server: its tool documentation and its weight wi
 call_help_text: >-
   One field per parameter of the tool's schema (the list of its parameters and their types); a
   complex value is typed in JSON (a text data format, for example [1, 2]). The host sends
-  tools/call through the client; the server answers with a JSON-RPC result (the MCP protocol's
+  tools/call through the client; the server answers with a [[g:json_rpc|JSON-RPC]] result (the MCP protocol's
   message format), from which the host takes the text it reinjects to the model.
 by_hand_text: "You play the model: you choose the tool and its arguments."
 by_model_text: >-

@@ -4,16 +4,16 @@ category_text: harness engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Un serveur MCP (Model Context Protocol, un protocole standard d'échange d'outils)
+    Un [[g:mcp_server|serveur MCP]] (Model Context Protocol, un protocole standard d'échange d'outils)
     est un programme séparé du harnais, sur le poste ou sur Internet, qui expose ses
     propres outils. À l'activation d'un serveur, le harnais s'y connecte, lui demande
     la liste de ses outils, puis la décrit au modèle comme ses outils natifs, sous le
     nom « serveur__outil ».
   - - >-
       En documentation complète : la documentation de chaque outil entre dans le
-      contexte, et la jauge montre ce qu'elle pèse, serveur par serveur.
+      [[g:context_window|contexte]], et la jauge montre ce qu'elle pèse, serveur par serveur.
     - >-
-      En lazy loading : le modèle ne voit qu'une ligne par outil dans le
+      En [[g:lazy_loading|lazy loading]] : le modèle ne voit qu'une ligne par outil dans le
       méta-outil load_tool_doc (un outil qui charge la documentation des autres), et
       le harnais ne charge une documentation que lorsque le modèle la demande. Une documentation chargée répond à l'appel
       pendant le tour. Avec un modèle local, elle reste ensuite dans

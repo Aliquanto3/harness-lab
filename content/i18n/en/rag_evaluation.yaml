@@ -90,8 +90,8 @@ texts:
     no_value_text: not applicable
   terms:
     title_text: Three words to know
-    recall_text: 'recall@k: the share of the right passages found among the first k results of the search (1 = all found).'
-    mrr_text: 'MRR: measures the rank of the first right passage; 1 = first place, 0.5 = second place, and so on.'
+    recall_text: '[[g:recall_at_k|recall@k]]: the share of the right passages found among the first k results of the search (1 = all found).'
+    mrr_text: '[[g:mrr|MRR]]: measures the rank of the first right passage; 1 = first place, 0.5 = second place, and so on.'
     gbnf_text: 'GBNF grammar: a writing rule that forces the model to answer in a precise form (for example "yes", "partly" or "no"); a judge that cannot use it is set aside.'
   aggregates:
     title_text: Aggregates by architecture

@@ -5,7 +5,7 @@ category_text: context engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Short-term memory is wiped with the conversation. Global memory survives it: the
+    [[g:history|Short-term memory]] is wiped with the conversation. [[g:memory|Global memory]] survives it: the
     harness keeps a few pieces of information in a local file, memory.json, and puts them
     back into the system message (the instructions the model receives before your
     messages) at the start of each conversation.

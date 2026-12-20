@@ -5,7 +5,7 @@ category_text: Prompt Engineering
 hosting_text: Lokal
 explanation_text:
   - >-
-    Der System-Prompt ist eine Anweisung, die der Harness vor die Unterhaltung setzt: Rolle,
+    Der [[g:system_prompt|System-Prompt]] ist eine Anweisung, die der [[g:harness|Harness]] vor die Unterhaltung setzt: Rolle,
     Ton, Sprache, einzuhaltende Regeln. Der Benutzer sieht sie nicht in der Unterhaltung,
     aber das Modell liest sie bei jedem Aufruf erneut.
   - "Ändern Sie sie, um die Antwort bei gleicher Nachricht wechseln zu sehen."

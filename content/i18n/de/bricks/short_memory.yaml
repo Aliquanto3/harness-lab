@@ -5,7 +5,7 @@ category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:
   - >-
-    Ohne Gedächtnis sieht das Modell nur Ihre letzte Nachricht: Es hat alles aus der
+    Ohne [[g:memory|Gedächtnis]] sieht das Modell nur Ihre letzte Nachricht: Es hat alles aus der
     vorigen Runde vergessen.
   - >-
     Der Harness behält die abgeschlossenen Wechsel und sendet sie bei jedem Aufruf erneut an
