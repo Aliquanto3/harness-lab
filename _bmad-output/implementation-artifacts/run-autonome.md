@@ -531,3 +531,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 07:23 · C1 · second-avis · 2 medium (espacement aussi en projection ; refus de compaction jamais affiché, préexistant) et 3 low (docs sans « ⋯ », rôle ARIA du menu, E2E de hauteur trop large) · a57391c9
 - 2026-12-20 07:32 · C1 · review · passe 1 : 5 constats réels corrigés (2 medium, 3 low), PR #230 ouverte ; passe 2 lancée · 8017cf09
 - 2026-12-20 07:36 · C1 · review · passe 2 : 0 constat · f5888c4e
+- 2026-12-20 07:50 · C1 · CI · rouge : test_content_language attendait le rejeu sans « ⋯ › » en en/de ; test réaligné par l'orchestrateur · be74e07d
