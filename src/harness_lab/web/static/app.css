@@ -4919,11 +4919,6 @@ body > .site-nav {
   cursor: pointer;
 }
 
-.top-bar > .scenario-nav[aria-disabled="true"] {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
 .top-bar > .c2-nav-reason {
   position: absolute;
   bottom: calc(100% + var(--spacing-1));
