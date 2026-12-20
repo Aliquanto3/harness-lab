@@ -107,3 +107,7 @@ Base à jour (origin/main = 54b6d681, aucun rebase) ; branche non poussée au mo
 - Complexité : 0 constat. `evaluate` rejoue les faits depuis le lancement à chaque événement (O(faits × étapes²), étapes ≤ 5) ; les faits `bricks` identiques sont dédoublonnés, `guideSignal` n'envoie que pour une étape en attente.
 
 Vérifications : contrôle rapide (code 0) ; 15 fichiers de tests ciblés (guide, contenu, scénarios, textes, i18n, undo, bricks, replay, mémoire, cache) : 996 passés ; E2E `parcours_guide bare_llm short_memory system_prompt scenario_todo` verts (place à 1280 × 720 comprise).
+
+### Passe 2 (2026-12-20, SHA revu e99d2359, CI absente)
+- Aucun constat Important. Points 1 à 5 relus et conformes : `guide_mark` forcé sans boucle (le rendu ne poste rien, la région live n'est écrite que sur un rendu « frais »), `guide_facts` capturé hors de `before`/`after` (seule construction de `UndoSnapshot` : `_undo_capture`, couvre effacement et réinitialisation), `guideBusy` réarmé en `finally`, `send` sans écraser un brouillon différent, carte du prompt système désignée si « Modifier » est grisé.
+- Nit (low, non corrigé) : le `::before` de 24 px déborde d'environ 2 px au-dessus et au-dessous de la ligne ; sans conséquence tant que les boutons restent sur des lignes distinctes de tout autre contrôle. Aucun effet en forced-colors (pseudo-élément transparent).
