@@ -138,3 +138,5 @@ Au plus 5 stories en développement à la fois sur le PC, en comptant celles du 
 - 2026-12-20 10:07 · I0 · second-avis · lancé (Haiku) · 48ee8a9a
 - 2026-12-20 10:10 · I15 · dev · fini (préréglage scaleway, 4 modèles, outils seulement mistral-small et gpt-oss ; essai -m cloud sauté sans clé ; 444 tests ciblés verts) · a07c0823
 - 2026-12-20 10:10 · I15 · second-avis · lancé (Haiku) · a07c0823
+- 2026-12-20 10:10 · I0 · second-avis · 1 high (battement SSE masque la coupure d'inactivité), 4 medium (timeout de lecture, redémarrage, taille d'instance de l'essai, niveaux dans un seul processus), 6 low · 48ee8a9a
+- 2026-12-20 10:10 · I0 · review · lancé (Opus) · 48ee8a9a
