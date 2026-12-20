@@ -4897,3 +4897,172 @@ body > .site-nav {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* ---------- lot C (C2, H-05): the bottom bar never cuts what names things ----------
+   Last in the file: wins over the older minimums above. From 1280 px the bar holds on one
+   line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
+   l'agent » stay whole, the model's name keeps 11 characters (the whole names stay in the lists
+   and the tooltips). To make the room, from 1280 to 1440 px (to 1700 px in projection mode,
+   its texts being larger) the gauge puts its figures under its bar and its legend goes (each
+   segment's tooltip names its discipline). Under 1280 px (and from 1000 px) the bar takes a
+   second line rather than cut anything. */
+@media (min-width: 1000px) {
+  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.scenario-picker {
+    min-width: calc(8em + 1.25em + 2 * var(--spacing-3) + 2px);
+  }
+
+  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker {
+    /* The label of its first option, « Changer de modèle… » (« Modell wechseln… » in German). */
+    min-width: calc(11.2em + 1.25em + 2 * var(--spacing-2) + 2px);
+    max-width: 16em;
+  }
+
+  /* « Modell wechseln… » and « Change model… » are shorter than the French label. */
+  :root:lang(de) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker,
+  :root:lang(en) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker {
+    min-width: calc(9.8em + 1.25em + 2 * var(--spacing-2) + 2px);
+  }
+
+  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator {
+    min-width: calc(
+      7 * var(--typography-label-font-size) + 2 * var(--spacing-2) + 2px + 6em +
+        var(--spacing-xs, 4px) + 1px
+    );
+  }
+
+  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .model-indicator-name {
+    min-width: 6em;
+  }
+
+  /* A shorter cache bar from 1000 to 1700 px: the room for the figures of the gauge. */
+  @media (max-width: 1700px) {
+    .top-bar .cache-gauge-bar {
+      width: 40px;
+    }
+  }
+}
+
+@media (min-width: 1000px) {
+  /* « Évaluer l'agent » says its words from 1000 px (the ✓ alone told nothing). */
+  .top-bar .agent-eval-icon {
+    display: none;
+  }
+
+  .top-bar .agent-eval-word {
+    display: inline;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1440px) {
+  :root:not(.projection) .top-bar > .gauge {
+    display: grid;
+    grid-template-columns: max-content;
+    row-gap: 3px;
+    align-content: center;
+    min-width: max-content;
+  }
+
+  .top-bar .gauge-figures {
+    font-size: var(--typography-label-font-size);
+  }
+
+  .top-bar .cache-gauge-bar {
+    width: 40px;
+  }
+
+  :root:not(.projection) .top-bar .gauge-stack {
+    display: contents;
+  }
+
+  :root:not(.projection) .top-bar .gauge-legend {
+    display: none;
+  }
+
+  :root:not(.projection) .top-bar .gauge-bar {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1700px) {
+  :root.projection .top-bar > .gauge {
+    display: grid;
+    grid-template-columns: max-content;
+    row-gap: 3px;
+    align-content: center;
+    min-width: max-content;
+  }
+
+  /* Its texts stay larger than outside projection mode (14 px against 12), but not 15 and 18: at 1280
+     px the names, « Changer de modèle… » and « Évaluer l'agent » only then fit on one line. */
+  :root.projection .top-bar {
+    --typography-label-font-size: 14px;
+    --typography-number-font-size: 14px;
+  }
+
+  .top-bar .cache-gauge-bar {
+    width: 40px;
+  }
+
+  /* Projection mode: « Volets ▾ » and « Réinitialiser » say their symbols (accessible names and
+     tooltips unchanged) up to 1700 px, as they do from 1400 px down. */
+  :root.projection .top-bar .pane-menu-icon {
+    display: inline;
+  }
+
+  :root.projection .top-bar .pane-menu-word,
+  :root.projection .top-bar .reset-word {
+    display: none;
+  }
+
+  :root.projection .top-bar .gauge-stack {
+    display: contents;
+  }
+
+  :root.projection .top-bar .gauge-legend {
+    display: none;
+  }
+
+  :root.projection .top-bar .gauge-bar {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1000px) and (max-width: 1279.98px) {
+  .top-bar,
+  :root.projection .top-bar {
+    flex-wrap: wrap;
+    height: auto;
+    flex-basis: auto;
+    min-height: var(--spacing-top-bar-height);
+    padding-block: var(--spacing-1);
+    row-gap: var(--spacing-1);
+  }
+
+  .top-bar > .scenario-picker,
+  .top-bar > .model-picker,
+  .top-bar > .model-indicator {
+    flex: 0 0 auto;
+    max-width: 16rem;
+  }
+
+  .top-bar > .model-picker {
+    max-width: 14em;
+  }
+
+  /* Its list and its panel open upwards from the bar's top edge, whatever the line of their
+     button (the bar is taller than its 56 px on two lines). */
+  .top-bar .pane-menu,
+  .top-bar .window-picker {
+    position: static;
+  }
+
+  .top-bar .pane-menu-list {
+    bottom: calc(100% + var(--spacing-1));
+    right: var(--spacing-2);
+  }
+
+  .top-bar .window-panel {
+    bottom: calc(100% + var(--spacing-2));
+    left: var(--spacing-2);
+  }
+}

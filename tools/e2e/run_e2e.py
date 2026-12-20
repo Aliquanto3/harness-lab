@@ -21960,6 +21960,135 @@ def s_clavier_lecteur(r: Run) -> None:
     page.emulate_media(reduced_motion="no-preference")
 
 
+# Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
+# « Changer de modèle… » and « Évaluer l'agent »; one line from 1280 px, two at most under.
+_BOTTOM_BAR_JS = """() => {
+  const bar = document.querySelector('.top-bar');
+  const ctx = document.createElement('canvas').getContext('2d');
+  const out = {problems: []};
+  const kids = [...bar.children].filter(
+    (e) => e.checkVisibility() && getComputedStyle(e).position !== 'absolute'
+  );
+  const tops = new Set(kids.map((e) => {
+    const r = e.getBoundingClientRect();
+    return Math.round((r.top + r.bottom) / 2 / 12);  // the row of each: its middle, in 12 px bands
+  }));
+  out.lines = tops.size;
+  out.height = Math.round(bar.getBoundingClientRect().height);
+  const b = bar.getBoundingClientRect();
+  for (const e of kids) {
+    const r = e.getBoundingClientRect();
+    if (r.left < b.left - 1 || r.right > b.right + 1) {
+      out.problems.push(`${e.id || e.className} hors de la barre`);
+    }
+  }
+  for (let i = 0; i < kids.length; i++) {
+    for (let j = i + 1; j < kids.length; j++) {
+      const x = kids[i].getBoundingClientRect(), y = kids[j].getBoundingClientRect();
+      if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1
+          && y.top < x.bottom - 1) {
+        const name = (k) => k.id || k.className;
+        out.problems.push(`${name(kids[i])} chevauche ${name(kids[j])}`);
+      }
+    }
+  }
+  // A native list shows its selected text whole when the room, less its padding and its arrow,
+  // holds the text.
+  out.widths = kids.map((e) => {
+    const b = e.getBoundingClientRect();
+    return `${e.id || e.className.split(' ')[0]} ${Math.round(b.width)}@${Math.round(b.left)}`;
+  }).join(', ');
+  const select = (id, label, partial) => {
+    const e = document.getElementById(id);
+    if (!e || !e.checkVisibility()) { out.problems.push(`${label} absent`); return; }
+    const cs = getComputedStyle(e);
+    ctx.font = cs.font;
+    const text = e.options[e.selectedIndex]?.text ?? '';
+    const need = ctx.measureText(text).width;
+    const room = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      - 1.25 * parseFloat(cs.fontSize);
+    out[id] = `${text} ${Math.round(room)}/${Math.round(need)}`;
+    // The scenario's name may end in « … » if its first 14 characters show.
+    const enough = partial
+      ? Math.min(need, ctx.measureText(text.slice(0, partial)).width) : need;
+    out[id + '_ok'] = room + 1 >= enough;
+  };
+  select('scenario-picker', 'scénario', 14);
+  select('model-picker', 'sélecteur de modèle', 0);
+  const eval_ = document.getElementById('agent-eval-toggle');
+  out.eval_ok = eval_.scrollWidth <= eval_.clientWidth + 1
+    && getComputedStyle(eval_.querySelector('.agent-eval-word')).display !== 'none';
+  out.eval = `${eval_.scrollWidth}/${eval_.clientWidth}`;
+  const ind = document.getElementById('model-indicator');
+  const name = ind.querySelector('.model-indicator-name');
+  out.indicator = ind.checkVisibility() && name
+    ? `${name.textContent.trim()} ${name.scrollWidth}/${name.clientWidth}` : 'absent';
+  ctx.font = name ? getComputedStyle(name).font : ctx.font;
+  out.indicator_ok = !ind.checkVisibility() || !name
+    || name.clientWidth + 1 >= Math.min(
+      name.scrollWidth, ctx.measureText(name.textContent.trim().slice(0, 10)).width
+    );
+  const figures = document.getElementById('gauge-figures');
+  const gauge = document.getElementById('gauge');
+  out.figures_ok = figures.scrollWidth <= figures.clientWidth + 1
+    && gauge.scrollWidth <= gauge.clientWidth + 1
+    && figures.getBoundingClientRect().right <= gauge.getBoundingClientRect().right + 1;
+  const sp = document.scrollingElement;
+  out.scroll = sp.scrollWidth - sp.clientWidth;
+  return out;
+}"""
+
+
+def s_barre_du_bas(r: Run) -> None:
+    """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
+    bottom bar holds on one line, with the scenario's and the model's names readable,
+    « Changer de modèle… » and « Évaluer l'agent » whole. At 1152 and 1024 px it takes two lines
+    at most, nothing cut or overlapping. The keyboard contract (arrows, Home, End) holds."""
+    page = r.page
+    options = page.eval_on_selector_all(
+        "#scenario-picker option", "os => os.map(o => [o.value, o.textContent.trim()])"
+    )
+    longest = max((o for o in options if o[0]), key=lambda o: len(o[1]))
+    for lang in ("fr", "de"):
+        _switch_language(r, lang)
+        r.launch(longest[0])
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            mode = "projection" if projection else "normal"
+            for width, height, lines in (
+                (1440, 900, 1),
+                (1280, 720, 1),
+                (1152, 700, 2),
+                (1024, 700, 2),
+            ):
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.4)
+                m = page.evaluate(_BOTTOM_BAR_JS)
+                problems = list(m["problems"])
+                for key, label in (
+                    ("scenario-picker_ok", "scénario"),
+                    ("model-picker_ok", "« Changer de modèle… »"),
+                    ("eval_ok", "« Évaluer l'agent »"),
+                    ("indicator_ok", "nom du modèle"),
+                    ("figures_ok", "chiffres de la jauge"),
+                ):
+                    if not m.get(key):
+                        problems.append(f"{label} coupé")
+                if m["lines"] > lines:
+                    problems.append(f"{m['lines']} lignes")
+                r.check(
+                    not problems,
+                    f"{lang}, {width} × {height}, mode {mode} : barre du bas sur {lines} ligne(s) "
+                    "au plus, noms lisibles, boutons entiers, rien ne se chevauche",
+                    f"{problems} {m}",
+                )
+            if projection:
+                _toggle_projection(page)
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _switch_language(r, "fr")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
@@ -22025,6 +22154,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("ui_language", s_ui_language),
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
+    ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées

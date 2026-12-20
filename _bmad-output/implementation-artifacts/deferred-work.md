@@ -968,6 +968,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-lot-1-quick-wins-2026-10-04.md`
   summary: Vérifier que la barre du bas tient sous 1280 px de large depuis que la dépense tient sur trois lignes et que l'empreinte n'est plus masquée faute de place (`fitFootprint` retiré au lot 1).
   evidence: medium non vérifié. L'E2E `_session_footprint` mesure 1600, 1440 et 1280 px en normal et en projection, et tout passe. Sous 1280 px, aucune mesure. Pour trancher : `_bar_fits` à 1152 et 1024 px, en normal et en projection.
+  progress: 2026-12-20 (lot C, C2) — mesuré par l'E2E `barre_du_bas` : à 1152 et 1024 px, en normal et en projection, fr et de, la barre passe sur deux lignes au plus, sans bouton coupé ni chevauchement ; à 1280 et 1440 px, une ligne.
 - source_spec: `_bmad-output/implementation-artifacts/spec-lot-1-quick-wins-2026-10-04.md`
   summary: Raccourcir le README sous 100 lignes : `tests/test_docs_links.py::test_readme_is_a_short_onboarding_page` est rouge.
   evidence: Le README faisait déjà 120 lignes au commit de base 64c660d. Le lien vers « Modèles du RAG » ajouté au lot 1 le porte à 121 lignes.

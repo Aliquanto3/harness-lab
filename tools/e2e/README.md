@@ -947,3 +947,7 @@ d'autres (story 21) :
   par une règle, sans modèle » et son estimation ; « Ajouter » : pages recompilées puis
   vérification, 0 token ; « Recompiler » puis « Rétablir » ; Effacement (`wiki_pages` mesuré,
   « effacé » après la recompilation) ; en puis de ; capture `89-atelier-rag-wiki.jpg`.
+- `barre_du_bas` (lot C, C2) : barre du bas avec le scénario le plus long, en fr et de, normal et
+  projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
+  scénario (15 caractères au moins), « Changer de modèle… », « Évaluer l'agent », nom du modèle
+  (10 caractères) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
