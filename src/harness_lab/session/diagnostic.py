@@ -24,7 +24,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +40,7 @@ from harness_lab.cloud import (
     load_cloud_content,
     policy_rows,
     price_line_fr,
+    stale_price_alerts,
     warning_fr,
 )
 from harness_lab.config import CloudModel
@@ -233,9 +234,14 @@ class DiagnosticSession:
     """The only session that exists while HarnessLab has no confirmed model."""
 
     def __init__(
-        self, cfg: config.Config, port: int, cloud_factory: CloudFactory | None = None
+        self,
+        cfg: config.Config,
+        port: int,
+        cloud_factory: CloudFactory | None = None,
+        today: Callable[[], date] = date.today,
     ) -> None:
         self.cfg = cfg
+        self._today = today  # G3: the day the prices' age is counted at (injected by tests)
         self.port = port
         selected = cfg.selected_model or {}
         self.selected_model_path: str | None = (
@@ -1221,6 +1227,10 @@ class DiagnosticSession:
         return {
             "models": rows,
             "key_hint_text": content.key_hint_text if content else "",
+            # G3: the prices read more than 60 days ago, named (provider, model, date).
+            "price_alerts": stale_price_alerts(
+                self.cfg.cloud_models[0], self._today(), self.language()
+            ),
             # C5a: one card per enabled provider, without any network call nor list.
             "providers": [
                 self._provider_card(provider, content, last_models)

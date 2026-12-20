@@ -3,6 +3,7 @@ builds from a declaration: the warning, the disclosure, `active_model` (AD-12, A
 
 from __future__ import annotations
 
+from datetime import date
 from functools import cache
 from typing import Any
 
@@ -229,6 +230,45 @@ def price_line_fr(entry: CloudModel, lang: str = "fr") -> str | None:
     if not price:
         return None
     return msg("cloud.price.line", lang, price=price, reason=price_reason_fr(entry, lang))
+
+
+# G3: a price read more than this many days ago is flagged in the diagnostic.
+PRICE_MAX_AGE_DAYS = 60
+
+
+def stale_price_alerts(
+    models: list[CloudModel], today: date, lang: str = "fr"
+) -> list[dict[str, str | int]]:
+    """G3: one alert per priced model whose `checked` is more than `PRICE_MAX_AGE_DAYS` days
+    before `today` (exactly 60 days: not stale yet), the oldest first. Each names the provider,
+    the model and the date of the reading, in `lang`; `today` is injected (tests)."""
+    alerts: list[dict[str, str | int]] = []
+    for entry in models:
+        pricing = entry.pricing
+        if pricing is None:
+            continue
+        age = (today - pricing.checked).days
+        if age <= PRICE_MAX_AGE_DAYS:
+            continue
+        shown = f"{pricing.checked:%d.%m.%Y}" if lang == "de" else f"{pricing.checked:%d/%m/%Y}"
+        alerts.append(
+            {
+                "id": entry.id,
+                "provider": entry.provider,
+                "model": entry.model,
+                "checked": pricing.checked.isoformat(),
+                "age_days": age,
+                "text": msg(
+                    "cloud.price.g3_stale",
+                    lang,
+                    provider=entry.provider,
+                    model=entry.model,
+                    checked=shown,
+                    days=age,
+                ),
+            }
+        )
+    return sorted(alerts, key=lambda a: (str(a["checked"]), str(a["id"])))
 
 
 def disclosure(entry: CloudModel, content: CloudContent | None) -> dict[str, Any]:

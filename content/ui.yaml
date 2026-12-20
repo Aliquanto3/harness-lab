@@ -1893,6 +1893,7 @@ mcp:
 diagnostic:
   page_title: "HarnessLab — Modèles"
   title: "Modèles"
+  g3_price_alerts_title: "Prix à revérifier ({count})"
   welcome_line1: "Bienvenue : HarnessLab fait tourner un petit modèle de langage sur votre poste, sans compte ni clé."
   welcome_line2: "Pour commencer, choisissez le modèle marqué « pour débuter », puis ouvrez le Harnais."
   welcome_line2_none: "Pour commencer, choisissez un modèle ci-dessous, puis ouvrez le Harnais."

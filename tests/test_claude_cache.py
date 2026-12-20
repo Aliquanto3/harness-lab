@@ -265,11 +265,11 @@ def test_a_one_hour_write_is_paid_twice_the_input_price_then_a_read_costs_its_pr
     first, second = _run(provider, "Un", "Deux", setting="1h")
     a, b = _ended(first), _ended(second)
     assert a["cache_write_tokens"] == a["cache_write_1h_tokens"] == 800
-    # claude_haiku: input 1 $, read 0,10 $, 1 h write 2 $ per million.
-    assert a["cost_in_usd"] == pytest.approx((200 * 1.0 + 800 * 2.0) / 1e6)
-    assert a["cache_write_usd"] == pytest.approx(800 * 2.0 / 1e6)
+    # claude_haiku (5.5): input 0,10 $, read 0,01 $, 5 min write 0,125 $, 1 h write 0,20 $.
+    assert a["cost_in_usd"] == pytest.approx((200 * 0.10 + 800 * 0.20) / 1e6)
+    assert a["cache_write_usd"] == pytest.approx(800 * 0.20 / 1e6)
     assert b["cache_read_tokens"] == 800
-    assert b["cost_in_usd"] == pytest.approx((200 * 1.0 + 800 * 0.10) / 1e6)
+    assert b["cost_in_usd"] == pytest.approx((200 * 0.10 + 800 * 0.01) / 1e6)
 
 
 def test_a_five_minutes_write_is_paid_one_quarter_more():
@@ -277,18 +277,18 @@ def test_a_five_minutes_write_is_paid_one_quarter_more():
     (first,) = _run(provider, "Un", setting="5m")
     ended = _ended(first)
     assert ended["cache_write_1h_tokens"] == 0
-    assert ended["cost_in_usd"] == pytest.approx((200 * 1.0 + 800 * 1.25) / 1e6)
+    assert ended["cost_in_usd"] == pytest.approx((200 * 0.10 + 800 * 0.125) / 1e6)
 
 
 def test_a_mixed_write_is_paid_by_part_and_without_detail_all_at_five_minutes():
     mixed = Provider(_cached(write=150, one_hour=50, inp=50))
     (first,) = _run(mixed, "Un", setting="1h")
-    assert _ended(first)["cache_write_usd"] == pytest.approx((100 * 1.25 + 50 * 2.0) / 1e6)
+    assert _ended(first)["cache_write_usd"] == pytest.approx((100 * 0.125 + 50 * 0.20) / 1e6)
     bare = Provider(_cached(write=150, inp=50))
     (first,) = _run(bare, "Un", setting="1h")
     ended = _ended(first)
     assert ended["cache_write_1h_tokens"] is None  # never deduced from the setting
-    assert ended["cache_write_usd"] == pytest.approx(150 * 1.25 / 1e6)
+    assert ended["cache_write_usd"] == pytest.approx(150 * 0.125 / 1e6)
 
 
 def test_under_the_threshold_nothing_is_written_and_it_is_no_error():
@@ -323,19 +323,19 @@ def test_the_one_hour_price_is_declared_or_twice_the_input_price():
 
 
 def test_call_cost_and_savings_split_the_write_by_duration():
-    pricing = _entry().pricing  # 1 / 0,10 / 1,25 / 2
+    pricing = _entry().pricing  # 0,10 / 0,01 / 0,125 / 0,20
     assert pricing is not None
     cost = call_cost(
         pricing, 1000, 0, "api", cached_read=100, cached_write=300, cached_write_1h=100
     )
-    assert cost.input_usd == pytest.approx((600 + 10 + 200 * 1.25 + 100 * 2.0) / 1e6)
+    assert cost.input_usd == pytest.approx((60 + 1 + 200 * 0.125 + 100 * 0.20) / 1e6)
     saved = cache_savings(pricing, 1000, 100, 300, cost.input_usd, "anthropic_messages", 100)
     assert saved is not None and saved["cache_priced"] is True
-    assert saved["cache_write_usd"] == pytest.approx((200 * 1.25 + 100 * 2.0) / 1e6)
+    assert saved["cache_write_usd"] == pytest.approx((200 * 0.125 + 100 * 0.20) / 1e6)
     # An absent 5 min price stays the input price (CAP-4), never derived at 1,25.
     bare = pricing.model_copy(update={"cache_write_usd_per_mtok": None})
     cost = call_cost(bare, 1000, 0, "api", cached_write=200, cached_write_1h=0)
-    assert cost.input_usd == pytest.approx(1000 * 1.0 / 1e6)
+    assert cost.input_usd == pytest.approx(1000 * 0.10 / 1e6)
     unpriced = cache_savings(bare, 1000, 0, 200, cost.input_usd, "anthropic_messages", 0)
     assert unpriced is not None and unpriced["cache_priced"] is False
     only_hour = cache_savings(bare, 1000, 0, 200, cost.input_usd, "anthropic_messages", 200)

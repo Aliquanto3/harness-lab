@@ -44,7 +44,7 @@ def start(input_tokens: int = 100, **usage: int) -> dict[str, Any]:
         "id": "msg_1",
         "type": "message",
         "role": "assistant",
-        "model": "claude-haiku-4-5",
+        "model": "claude-haiku-5-5",
         "content": [],
         "usage": {"input_tokens": input_tokens, "output_tokens": 1, **usage},
     }
@@ -240,7 +240,7 @@ def test_a_tools_turn_then_a_reasoning_turn_send_the_signed_thinking_back(caplog
         "max_tokens",
         "thinking",
     ]
-    assert body["model"] == "claude-haiku-4-5" and body["stream"] is True
+    assert body["model"] == "claude-haiku-5-5" and body["stream"] is True
     assert body["max_tokens"] == 1536 and body["system"]
     assert body["thinking"] == {
         "type": "enabled",
@@ -404,9 +404,9 @@ def test_a_cached_usage_counts_every_input_token_and_costs_its_prices():
         session.close()
     ended = _of(events, "model_call_ended")[0].payload
     assert ended["prompt_tokens"] == 1000
-    # Story 2: 100 × 1 $ + 800 × 0,10 $ + 100 × 1,25 $ per million, then 10 × 5 $.
-    assert ended["cost_in_usd"] == pytest.approx(305 / 1_000_000)
-    assert ended["cost_out_usd"] == pytest.approx(50 / 1_000_000)
+    # Story 2: 100 × 0,10 $ + 800 × 0,01 $ + 100 × 0,125 $ per million, then 10 × 0,50 $.
+    assert ended["cost_in_usd"] == pytest.approx(30.5 / 1_000_000)
+    assert ended["cost_out_usd"] == pytest.approx(5 / 1_000_000)
 
 
 def test_a_refusal_is_explained_with_its_category():
@@ -432,7 +432,7 @@ def test_a_refusal_is_explained_with_its_category():
     # The input read before the refusal is billed: FinOps and the session's cap count it.
     ended = _of(events, "model_call_ended")[0].payload
     assert ended["stop_reason"] == "error" and ended["usage_source"] == "api"
-    assert ended["prompt_tokens"] == 100 and ended["cost_in_usd"] == pytest.approx(100 / 1e6)
+    assert ended["prompt_tokens"] == 100 and ended["cost_in_usd"] == pytest.approx(10 / 1e6)
     assert _of(events, "consumption_updated")
     assert _of(after, "turn_ended")[0].payload["status"] == "completed"
 
@@ -521,7 +521,7 @@ def test_an_error_event_after_the_200_is_explained(kind, said):
     # The input read before the error (`message_start`) is billed.
     ended = _of(events, "model_call_ended")[0].payload
     assert ended["stop_reason"] == "error" and ended["usage_source"] == "api"
-    assert ended["prompt_tokens"] == 100 and ended["cost_in_usd"] == pytest.approx(100 / 1e6)
+    assert ended["prompt_tokens"] == 100 and ended["cost_in_usd"] == pytest.approx(10 / 1e6)
     assert len(provider.requests) == 1
 
 

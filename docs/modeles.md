@@ -404,7 +404,7 @@ NVIDIA et OpenRouter y figurent en exemples commentés, avec leur avertissement.
 
 ### Particularités des fournisseurs
 
-**Fenêtre de Groq.** Son quota gratuit (8 000 tokens par minute) limite la fenêtre à 4 000 tokens,
+**Fenêtre de Groq.** Son quota (8 000 tokens par minute, limites de base du plan Developer ; celles du plan gratuit ne sont pas confirmées) limite la fenêtre à 4 000 tokens,
 dont 1 536 réservés à la réponse : il reste **2 464 tokens utilisables**. Les scénarios lourds
 (MCP en documentation complète, longue conversation) dépassent : passez en lazy loading, videz la
 conversation, ou préférez Mistral.
@@ -462,9 +462,9 @@ HarnessLab réécrivant l'historique par conception (fenêtre, troncature, compr
 briques changées), chaque requête demande à Anthropic de jeter un raisonnement devenu invalide
 plutôt que de refuser l'appel ; quand il le fait, le journal le dit (« Raisonnement jeté », avec
 la cause). Seuls les modèles qui font ce contrôle d'historique (Opus 5.5, Fable 5.1) peuvent
-produire cette ligne : avec les préréglages actifs, Haiku 4.5 et Sonnet 5, elle n'apparaît pas.
+produire cette ligne : avec les préréglages actifs, Haiku 5.5 et Sonnet 5, elle n'apparaît pas.
 La température (Atelier LLM, Haiku seulement) ne part que raisonnement éteint : Anthropic la
-refuse avec le raisonnement. Pas de top-p : Haiku 4.5 refuse la température et le top-p
+refuse avec le raisonnement. Pas de top-p : Haiku 4.5 refusait la température et le top-p (gardé par prudence pour Haiku 5.5)
 ensemble. Le cache de prompt d'Anthropic
 est réglable (désactivé par défaut, 5 minutes ou 1 heure : `claude_cache` de `[cloud]` dans
 `harness-lab.toml`, ou, dans le panneau « Fenêtre de contexte », le groupe de trois boutons
