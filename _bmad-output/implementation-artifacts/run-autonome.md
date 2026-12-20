@@ -148,3 +148,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:38 · J8 · attente humaine · valider les 8 points de l'amendement (PR #278), dont la contradiction décision 4 / Q8 · c75dd978
 - 2026-12-20 23:38 · J1 · dev · fini : models/other_models.py, route GET /api/other_models, 17 tests ; role_text ajouté à undeclared, ids des garde-fous provisoires · 6aebb6da
 - 2026-12-20 23:38 · J1 · second-avis · lancé (Haiku) · 6aebb6da
+- 2026-12-20 23:38 · P0 · dev · lancé (Sonnet), RAM libre 5,3 Go, 3 stories en développement (L1, J3, P0) · 28c4313e

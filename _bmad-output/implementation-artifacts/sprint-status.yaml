@@ -125,7 +125,7 @@ development_status:
   m2-equipe-agents-etape-equipe-contextes: backlog
   m3-scenario-textes-coute-collaboration-a2a: backlog
   m4-agent-distant-a2a-boucle-locale: backlog
-  p0-banc-modele-planifie-t-il: backlog
+  p0-banc-modele-planifie-t-il: in-progress
   p1-planification-meta-outil-write-todos: backlog
   p2-planification-liste-cocher-vue-humain: backlog
   p3-sous-agents-roles-catalogue-agents: backlog
