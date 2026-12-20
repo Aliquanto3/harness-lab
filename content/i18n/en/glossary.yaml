@@ -187,3 +187,27 @@ terms:
   sensor_inferred:
     term: "inferred sensor"
     definition: "A harness element that checks what the agent did afterwards by having a model judge it rather than a fixed computation. Less predictable than a computed sensor, but able to catch what a fixed rule misses."
+  bare_llm:
+    term: "Bare LLM"
+    definition: "The model alone, with none of the harness bricks: it only receives your message. Think of an actor improvising with no script, no set and no prompter: it knows only what it learned, and nothing else."
+  brick:
+    term: "Brick"
+    definition: "A part of the harness you can switch on or off: memory, tools, RAG, guardrails... Like the bricks of a construction set, you add them one by one and see what each adds."
+  top_k:
+    term: "Top-k"
+    definition: "The number of results you keep: you take the k best and drop the rest. It is like reading only the first three pages of an online search. (In the model's sampling settings, top-k keeps the k most likely next words.)"
+  bm25:
+    term: "BM25"
+    definition: "A search by words: it gives each text a score from the words it shares with the question, rare words counting more, then ranks the texts from the best score to the worst. It is the index of a book that would also put first the page where the word matters most."
+  recall_at_k:
+    term: "Recall@k"
+    definition: "The share of the right passages found among the first k results. If 2 of 3 right passages are in the first 5 results, recall@5 is 0.67. It is counting how many lost keys you find by searching five drawers."
+  mrr:
+    term: "MRR"
+    definition: "A score for the place of the first right result, averaged over all the questions: for each question, 1 if it is first, 0.5 if second, 0.33 if third, then the average. It is a runner's average place over a season: the earlier they finish each race, the better the score."
+  json_rpc:
+    term: "JSON-RPC"
+    definition: "The format of the messages an MCP client and server exchange: a request (\"call this tool with these arguments\") and its reply. It is the form the client fills in, and the server sends back filled in."
+  oauth:
+    term: "OAuth"
+    definition: "A way to let an application act on your behalf without giving it your password. It is a temporary access badge, limited to some doors, that you can take back at any time."

@@ -4,7 +4,7 @@ category_text: context engineering
 hosting_text: Local
 explanation_text:
   - >-
-    La mémoire courte s'efface avec la conversation. La mémoire globale, elle, survit :
+    La [[g:history|mémoire courte]] s'efface avec la conversation. La [[g:memory|mémoire globale]], elle, survit :
     le harnais garde quelques informations dans un fichier local, memory.json, et les
     replace dans le message système (le texte de consignes que le modèle reçoit avant vos
     messages) au début de chaque conversation.

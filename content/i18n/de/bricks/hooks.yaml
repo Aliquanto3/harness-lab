@@ -5,7 +5,7 @@ category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
   - >-
-    Ein Hook ist deterministischer Code, den der Harness an einem festen Punkt der Runde
+    Ein [[g:hook|Hook]] ist deterministischer Code, den der Harness an einem festen Punkt der Runde
     ausführt: Eingang der Nachricht, vor dem Modellaufruf, vor und nach einem Tool, Ende der
     Runde. Nicht das Modell entscheidet: Der Hook lässt durch, ändert, blockiert oder holt
     die Meinung eines Menschen ein, und jede Entscheidung erscheint im Bereich Orchestrierung.
@@ -18,7 +18,7 @@ explanation_text:
       Die Kontextinjektion (eine automatische Ergänzung durch den Harness, kein Angriff)
       fügt vor jeder Nachricht das Datum und die Regeln der Mission hinzu.
     - >-
-      Die menschliche Freigabe, auf der Karte anzukreuzen, hält die Runde vor dem Aufruf
+      Die [[g:confirmation|menschliche Freigabe]], auf der Karte anzukreuzen, hält die Runde vor dem Aufruf
       eines Netzwerk-Tools an und zeigt Ihnen die genaue Anfrage, die nur gesendet wird,
       wenn Sie sie erlauben (Human in the Loop: ein Mensch entscheidet, bevor das Tool handelt).
   - >-

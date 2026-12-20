@@ -4,7 +4,8 @@
 // Citation syntax, shared with `harness_lab.glossary.CITATION`: a text of a brick or of a scenario
 // cites a term with `[[g:key]]` (shown as the term's name) or `[[g:key|displayed text]]`. Wherever
 // such a text lands in the page, it becomes a button (`.glossary-cite`) that opens the glossary
-// on that term; a key the glossary does not know stays as its displayed text.
+// on that term; a key the glossary does not know stays as its displayed text. E4: if the
+// glossary cannot be read, every citation still shows its displayed text, never `[[g:…]]`.
 //
 // H7: the panel also answers a question (« Une question ? »), from `GET /api/guide/search`: at
 // most three passages of the guide, the glossary and the bricks' sheets, copied word for word,
@@ -19,6 +20,7 @@ const SKIP = "script, style, textarea, input, select, option, code, pre, button,
 const skipped = (node) => Boolean(node.parentElement?.closest(SKIP));
 
 let terms = null; // [{key, term, definition}] once read, null while unknown
+let unreadable = false; // E4: the last reading failed; citations then show their text only
 let loading = null;
 let panel = null;
 let opener = null;
@@ -31,11 +33,14 @@ function load() {
     .then((response) => (response.ok ? response.json() : Promise.reject(new Error(response.status))))
     .then((body) => {
       terms = body.terms;
+      unreadable = false;
       citeAll(document.body);
       return terms;
     })
     .catch(() => {
       loading = null; // read again at the next opening
+      unreadable = true;
+      citeAll(document.body); // E4: the displayed texts, without the brackets
       return null;
     });
   return loading;
@@ -370,7 +375,7 @@ function citeNode(node) {
 }
 
 function citeAll(root) {
-  if (!terms || !root) return;
+  if ((!terms && !unreadable) || !root) return;
   if (root.nodeType === Node.TEXT_NODE) {
     if (!skipped(root)) citeNode(root);
     return;
@@ -405,7 +410,7 @@ function bind() {
   });
   // Texts arrive after load (bricks, scenarios, turns): cite what is added or rewritten.
   new MutationObserver((records) => {
-    if (!terms) return;
+    if (!terms && !unreadable) return;
     for (const record of records) {
       if (record.type === "characterData") citeAll(record.target);
       else for (const added of record.addedNodes) citeAll(added);

@@ -38,7 +38,7 @@ sections:
       À chaque pas, le modèle donne une probabilité à chaque token du vocabulaire.
       L'échantillonnage est le tirage au sort du token suivant parmi eux ; ces réglages
       décident comment il se fait. L'ordre décrit ici est
-      celui de llama.cpp (moteur de HarnessLab, llama-server, Ollama) : top-k (ne garder que
+      celui de llama.cpp (moteur de HarnessLab, llama-server, Ollama) : [[g:top_k|top-k]] (ne garder que
       les tokens les plus probables), puis top-p (ne garder qu'un groupe de tokens qui totalise
       une probabilité donnée), puis min-p (écarter les tokens trop improbables), puis la
       température (resserre ou étale les probabilités) ; un fournisseur cloud peut appliquer

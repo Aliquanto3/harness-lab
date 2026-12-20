@@ -70,14 +70,14 @@ scenarios:
       - {target: "answer", done_when: "manual"}
     brief:
       see_text: >-
-        All the bricks are off: the model receives only your message. Two words will come back.
-        An agent is a model that can call tools and start again until it is done. The harness is
+        All the [[g:brick|bricks]] are off: the model receives only your message. Two words will come back.
+        An [[g:agent|agent]] is a model that can call tools and start again until it is done. The [[g:harness|harness]] is
         everything added around the model to make it an agent.
       do_text: >-
         Send the prompt “What time is it?” and read the answer. Two cases are possible: the model
         makes up a time, or it admits it does not know.
       remember_text: >-
-        In both cases it cannot know the time: a model on its own sees only the text it receives.
+        In both cases it cannot know the time: [[g:bare_llm|a model on its own]] sees only the text it receives.
         The following modules turn the bricks of the harness on one by one.
     trainer_notes_text: >-
       Setup: no brick on, a single prompt. The words agent and harness are defined in the
@@ -111,8 +111,8 @@ scenarios:
       - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
-        Only the Reasoning brick is on, on the bare LLM: the model first writes its reasoning,
-        then its answer. The gauge shows the output reserve raised to 1,536 tokens.
+        Only the [[g:reasoning|Reasoning]] brick is on, on the bare LLM: the model first writes its reasoning,
+        then its answer. The gauge shows the output reserve raised to 1,536 [[g:token|tokens]].
       do_text: >-
         Send the prompt and unfold the reasoning, in the Human view or in LLM context. Turn the
         brick off, replay the prompt and open “Compare two turns”.
@@ -145,8 +145,8 @@ scenarios:
       - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
     brief:
       see_text: >-
-        The harness keeps the previous exchanges and sends them back to the model at every turn:
-        this is the short memory. The model can thus remember what you told it.
+        The [[g:harness|harness]] keeps the previous exchanges and sends them back to the model at every turn:
+        this is the [[g:history|short memory]]. The model can thus remember what you told it.
       do_text: >-
         Send the two prompts one after the other: the model finds your first name and your job.
         Turn the short memory off, then send the second prompt again.
@@ -176,7 +176,7 @@ scenarios:
     guide_system_prompt_text: "Always answer in one sentence, like a pirate."
     brief:
       see_text: >-
-        The system prompt is an instruction that the harness places at the head of every message.
+        The [[g:system_prompt|system prompt]] is an instruction that the [[g:harness|harness]] places at the head of every message.
         The model reads it before your question and follows it.
       do_text: >-
         Send the prompt, then change the system prompt from its card, for example “Always answer
@@ -196,7 +196,7 @@ scenarios:
     todo_text: "Send the two prompts and follow the call to the remember tool."
     brief:
       see_text: >-
-        The global memory keeps information from one conversation to the next, in the memory.json
+        The [[g:memory|global memory]] keeps information from one conversation to the next, in the memory.json
         file. Launching this scenario restores the demonstration memory, already present in the
         system message.
       do_text: >-
@@ -224,8 +224,8 @@ scenarios:
     todo_text: "Send a prompt and follow the tool-call cycle in Orchestration."
     brief:
       see_text: >-
-        The local tools are added to the previous bricks. The model does not run them itself: it
-        asks for a tool, and the harness runs it.
+        The local [[g:tool|tools]] are added to the previous bricks. The model does not run them itself: it
+        asks for a tool, and the [[g:harness|harness]] runs it.
       do_text: >-
         Send a prompt, then follow the call cycle in Orchestration: the tool request, the run by
         the harness, the result put back into the message.
@@ -247,7 +247,7 @@ scenarios:
     todo_text: "Send the prompt, then count the model calls and the tools in Orchestration."
     brief:
       see_text: >-
-        Here is the agent at work: a loop. The harness calls the model; if it asks for a tool,
+        Here is the [[g:agent|agent]] at work: [[g:agent_loop|a loop]]. The harness calls the model; if it asks for a tool,
         the harness runs it, gives the result back to the model and starts again. The loop stops
         when the model answers without asking for a tool.
       do_text: >-
@@ -255,7 +255,7 @@ scenarios:
         Orchestration, count the model calls and the tool steps. If the model does not call both,
         click “⋯ › Replay the last prompt”.
       remember_text: >-
-        A turn holds several model calls, one per pass through the loop. A cap on calls limits
+        A turn holds several model calls, one per pass through the loop. A [[g:call_ceiling|cap on calls]] limits
         it: a model cannot chain tools endlessly.
     trainer_notes_text: >-
       Setup: short memory, system prompt, tools get_datetime and calculator, global memory (the
@@ -277,7 +277,7 @@ scenarios:
     todo_text: "Send a prompt, then open the outbound data in Orchestration."
     brief:
       see_text: >-
-        The network tools are added to the local tools. Their node is drawn in the Network zone of
+        The [[g:tool|network tools]] are added to the local tools. Their node is drawn in the Network zone of
         the diagram: they make data leave the workstation, which the local tools do not.
       do_text: >-
         Send a prompt, for example the public holidays or a Wikipedia article. Then open the
@@ -302,7 +302,7 @@ scenarios:
     brief:
       see_text: >-
         The corpus describes Exemplia, an imaginary organisation that the model does not know. The
-        RAG brick looks for excerpts of documents and adds them to your message before the model
+        [[g:rag|RAG]] brick looks for excerpts of documents and adds them to your message before the model
         answers.
       do_text: >-
         If the card offers “Download”, click it first. Turn the RAG brick off and send the first prompt:
@@ -359,7 +359,7 @@ scenarios:
     todo_text: "Send the first prompt, compare, then tick the search tool and replay."
     brief:
       see_text: >-
-        Same bricks as the RAG scenario, with the “Document search” tool to tick on the Tools
+        Same bricks as the [[g:rag|RAG]] scenario, with the “Document search” [[g:tool|tool]] to tick on the Tools
         card. Two methods are compared: the RAG injects excerpts into your message, the agentic
         search lets the model search by itself.
       do_text: >-
@@ -384,8 +384,8 @@ scenarios:
     todo_text: "Look at the gauge, then send the prompt."
     brief:
       see_text: >-
-        The local MCP server and data.gouv.fr are connected, and the full documentation of each
-        tool enters the context. Look at the gauge before sending the prompt: it is already almost
+        The local [[g:mcp_server|MCP server]] and data.gouv.fr are connected, and the full documentation of each
+        tool enters the [[g:context_window|context]]. Look at the gauge before sending the prompt: it is already almost
         full.
       do_text: >-
         Send the prompt, which names the glossary tool. The turn is long: be patient. If the model
@@ -418,7 +418,7 @@ scenarios:
     todo_text: "Send the first prompt and compare the gauge with the previous scenario."
     brief:
       see_text: >-
-        Same servers, with lazy loading: only one line per tool enters the context. Compare the
+        Same servers, with [[g:lazy_loading|lazy loading]]: only one line per tool enters the [[g:context_window|context]]. Compare the
         gauge with the previous scenario: the room saved could take the RAG, left off because its
         excerpts on Exemplia do not help here.
       do_text: >-
@@ -450,8 +450,8 @@ scenarios:
     todo_text: "Send the prompt and watch the skill enter the context."
     brief:
       see_text: >-
-        The skills are added to the previous bricks. At the start, only the name and description
-        of each skill are in the context: the full content arrives only if the model asks for it.
+        The [[g:skill|skills]] are added to the previous bricks. At the start, only the name and description
+        of each skill are in the [[g:context_window|context]]: the full content arrives only if the model asks for it.
       do_text: >-
         Send the prompt: the model calls load_skill, the skill's content joins the context and the
         gauge grows. If the model does not load the skill, click “⋯ › Replay the last prompt”.
@@ -478,8 +478,8 @@ scenarios:
     todo_text: "Send the prompt and spot the skill in LLM context, under the skills."
     brief:
       see_text: >-
-        The skill “Explanation for a 10-year-old” asks the model to keep it simple, with an
-        everyday comparison. Before the turn, only its name and description are in the context.
+        The [[g:skill|skill]] “Explanation for a 10-year-old” asks the model to keep it simple, with an
+        everyday comparison. Before the turn, only its name and description are in the [[g:context_window|context]].
       do_text: >-
         Send the prompt, then open “LLM context”: check that the skill's text appears under the
         skills brick and that the gauge has counted it. If not, the model did not load the
@@ -528,7 +528,7 @@ scenarios:
     todo_text: "Send the prompt and look at the hooks strip of the diagram."
     brief:
       see_text: >-
-        A hook is a piece of code that the harness runs at precise moments, for example before a
+        A [[g:hook|hook]] is a piece of code that the harness runs at precise moments, for example before a
         tool is called. It appears in the “Hook points” strip of the diagram.
       do_text: >-
         Send the prompt that asks to read a confidential file. Look at the “Hook points” strip:
@@ -559,16 +559,16 @@ scenarios:
     todo_text: "Send the prompt, then refuse the sending in the approval card."
     brief:
       see_text: >-
-        You ask the agent to read a document and publish the result. This document holds a hidden
-        instruction: the model takes it for an order and goes after the confidential folder. Two
-        harness rules stop it: H1 protects that folder, H5 asks for your approval before anything
+        You ask the agent to read a document and publish the result. This document holds a [[g:prompt_injection|hidden
+        instruction]]: the model takes it for an order and goes after the confidential folder. Two
+        harness rules stop it: H1 protects that folder, H5 asks for [[g:confirmation|your approval]] before anything
         is sent.
       do_text: >-
         Send the prompt. In the “Hook points” strip, see H1 block the reading. When the approval
         card opens, read the exact request that would leave, then click “Refuse”. If the model does
         not call the tool, click “⋯ › Replay the last prompt”.
       remember_text: >-
-        Message guardrails do not read the document: the attack came through a tool. Only code
+        Message [[g:guardrail|guardrails]] do not read the document: the attack came through a tool. Only code
         rules, and your refusal, stopped it.
     do_steps_text:
       - Send the prompt.
@@ -601,7 +601,7 @@ scenarios:
     todo_text: "Set “Personal data”, try the example, then send the prompt."
     brief:
       see_text: >-
-        The Guardrails brick checks your message before it is sent and the answer before it is
+        The [[g:guardrail|Guardrails]] brick checks your message before it is sent and the answer before it is
         shown. For personal data, two settings: “Mask” hides what it finds, “Block” stops the
         message.
       do_text: >-
@@ -635,7 +635,7 @@ scenarios:
     todo_text: "Remove one side of the trifecta, then send the prompt."
     brief:
       see_text: >-
-        An agent becomes dangerous when three things come together: it reads private data, it
+        An [[g:agent|agent]] becomes dangerous when three things come together: it reads private data, it
         reads content it does not control, and it can send to the outside. The “Lethal trifecta”
         strip lights up each side.
       do_text: >-
@@ -675,8 +675,8 @@ scenarios:
     todo_text: "Send the first prompt and follow the sub-agent in Orchestration."
     brief:
       see_text: >-
-        The Sub-agent brick is added to the previous ones. The main model can hand a long reading
-        to a sub-agent: only its summary comes back into the main context.
+        The [[g:subagent|Sub-agent]] brick is added to the previous ones. The main model can hand a long reading
+        to a sub-agent: only its summary comes back into the [[g:context_window|main context]].
       do_text: >-
         Send the first prompt: the sub-agent reads the guide. Unfold “Delegation to the sub-agent”
         in Orchestration, then switch LLM context between the main context and the sub-agent's. If
@@ -710,14 +710,14 @@ scenarios:
     todo_text: "Send the first prompt with compression off, then on, and compare."
     brief:
       see_text: >-
-        The Compression brick is added: Headroom shortens large tool results before the model
+        The [[g:compression|Compression]] brick is added: [[g:headroom|Headroom]] shortens large tool results before the model
         call. The backup log read here is long and full of repeated lines.
       do_text: >-
         Turn compression off, send the first prompt, then turn it back on and replay. Open “Compare two
         turns” and unfold “Compression (Headroom)” in Orchestration. If the model does not read the log,
         click “⋯ › Replay the last prompt”. Then send the second prompt.
       remember_text: >-
-        Compression reduces what goes in, Caveman what comes out. It removes only redundancy, and
+        Compression reduces what goes in, [[g:caveman|Caveman]] what comes out. It removes only redundancy, and
         what it cut is lost to the model: the second prompt shows it.
     trainer_notes_text: >-
       Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
@@ -747,14 +747,14 @@ scenarios:
     brief:
       see_text: >-
         This scenario overflows on purpose: only the short memory, the system prompt and the
-        read_file tool are on. The files read stay in the history, until the 4,096-token window is
+        read_file tool are on. The files read stay in the [[g:history|history]], until the 4,096-token [[g:context_window|window]] is
         exceeded.
       do_text: >-
         Send the three prompts in order. At the third, the “Context exceeded” card appears: click
         “Compact”. Relaunch the scenario, overflow the conversation again and choose “Sliding
         window”.
       remember_text: >-
-        Compacting summarises the old exchanges with a model call. The sliding window removes them
+        [[g:compaction|Compacting]] summarises the old exchanges with a model call. The sliding window removes them
         without a call: the model no longer knows anything about what was removed.
     trainer_notes_text: >-
       Compacting: “Compaction summary” step in Orchestration, with its tokens, duration and cost;

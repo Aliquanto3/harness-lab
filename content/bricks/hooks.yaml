@@ -4,20 +4,20 @@ category_text: harness engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Un hook est du code déterministe que le harnais exécute à un point fixe du tour :
+    Un [[g:hook|hook]] est du code déterministe que le harnais exécute à un point fixe du tour :
     réception du message, avant l'appel au modèle, avant et après un outil, fin du
     tour. Ce n'est pas le modèle qui décide : le hook laisse passer, modifie,
     bloque ou demande l'avis d'un humain, et chaque décision s'affiche dans
     Orchestration.
   - - >-
-      Le garde-fou empêche la lecture du dossier confidentiel même quand le
+      Le [[g:guardrail|garde-fou]] empêche la lecture du dossier confidentiel même quand le
       modèle la demande (sécurité, DLP : la prévention de fuite de données).
     - "La journalisation écrit un journal d'audit que le modèle ne voit pas."
     - >-
       L'injection de contexte (un ajout automatique voulu par le harnais, pas une attaque)
       ajoute la date et les règles de la mission avant chaque message.
     - >-
-      La validation humaine, à cocher dans la carte, suspend le tour avant
+      La [[g:confirmation|validation humaine]], à cocher dans la carte, suspend le tour avant
       l'appel d'un outil réseau et vous montre la requête exacte, qui ne part
       que si vous l'autorisez (human in the loop : un humain décide avant que l'outil agisse).
   - >-

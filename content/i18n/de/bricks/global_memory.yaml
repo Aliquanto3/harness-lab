@@ -5,7 +5,7 @@ category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:
   - >-
-    Das Kurzzeitgedächtnis verschwindet mit der Unterhaltung. Das globale Gedächtnis dagegen
+    Das [[g:history|Kurzzeitgedächtnis]] verschwindet mit der Unterhaltung. Das [[g:memory|globale Gedächtnis]] dagegen
     bleibt: Der Harness speichert einige Informationen in einer lokalen Datei, memory.json,
     und setzt sie zu Beginn jeder Unterhaltung in die Systemnachricht (die Anweisungen, die
     das Modell vor Ihren Nachrichten erhält).

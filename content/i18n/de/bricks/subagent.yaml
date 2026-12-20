@@ -5,11 +5,11 @@ category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
   - >-
-    Der Harness kann eine umfangreiche Teilaufgabe, zum Beispiel das Lesen eines langen
+    Der [[g:harness|Harness]] kann eine umfangreiche Teilaufgabe, zum Beispiel das Lesen eines langen
     Dokuments, einem zweiten Agenten übertragen: dem Sub-Agenten. Es ist dasselbe Modell,
-    danach aufgerufen, aber in einem eigenen Kontext, der nur seinen System-Prompt, die
+    danach aufgerufen, aber in einem eigenen [[g:context_window|Kontext]], der nur seinen System-Prompt, die
     Aufgabe und seine Tools enthält.
-  - - "Der Sub-Agent sieht weder den Verlauf noch den Haupt-System-Prompt noch die Skills."
+  - - "Der [[g:subagent|Sub-Agent]] sieht weder den Verlauf noch den Haupt-System-Prompt noch die Skills."
     - >-
       Nur sein Ergebnis kommt in den Hauptkontext zurück, als „Ergebnis des Sub-Agenten“:
       Die Tokens des Dokuments bleiben im Kontext des Sub-Agenten.

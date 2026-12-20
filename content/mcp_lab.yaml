@@ -36,7 +36,7 @@ tools_empty_text: "Connectez-vous à un serveur : sa documentation d'outils et s
 call_help_text: >-
   Un champ par paramètre du schéma de l'outil (la liste de ses paramètres et de leur type) ; une
   valeur complexe se saisit en JSON (un format de données en texte, par exemple [1, 2]). L'hôte
-  envoie tools/call par le client ; le serveur répond par un résultat JSON-RPC (le format des
+  envoie tools/call par le client ; le serveur répond par un résultat [[g:json_rpc|JSON-RPC]] (le format des
   messages du protocole MCP), dont l'hôte tire le texte qu'il réinjecte au modèle.
 by_hand_text: "Vous jouez le modèle : vous choisissez l'outil et ses arguments."
 by_model_text: >-

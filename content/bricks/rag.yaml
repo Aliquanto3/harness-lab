@@ -7,14 +7,14 @@ workshop_link:
   href: "/rag"
 explanation_text:
   - >-
-    Le RAG (Retrieval-Augmented Generation : une réponse nourrie par une recherche dans des
+    Le [[g:rag|RAG]] (Retrieval-Augmented Generation : une réponse nourrie par une recherche dans des
     documents), ce n'est pas le modèle qui sait : c'est le harnais qui cherche. À chaque tour,
     avant d'appeler le modèle, le harnais cherche dans un corpus (l'ensemble des documents
     fournis) les passages les plus proches de votre question, puis les place dans votre
     message, juste avant la question.
   - >-
     La recherche est sémantique (par le sens, pas par les mots exacts) : un petit modèle
-    d'embedding, local, transforme la question en vecteur (une liste de nombres qui résume
+    d'[[g:embedding|embedding]], local, transforme la question en vecteur (une liste de nombres qui résume
     son sens), et l'index (rag_index.sqlite) renvoie les extraits dont le vecteur est le plus
     proche. Le score est une similarité cosinus : elle va de −1 à 1 en théorie et monte
     quand les deux vecteurs pointent dans la même direction (0 : sans rapport, −1 : sens
@@ -37,7 +37,7 @@ explanation_text:
     (« Et à Lyon ? ») cherche sans le contexte des tours précédents, et trouve souvent mal ;
     un RAG avancé reformule d'abord la question.
   - >-
-    Sous-option « Reranking » : l'embedding compare des vecteurs calculés séparément pour la
+    Sous-option « [[g:reranking|Reranking]] » : l'embedding compare des vecteurs calculés séparément pour la
     question et pour chaque extrait ; il est rapide, mais approximatif. Le reranker, un
     second modèle local, lit la question et un extrait ensemble et note leur pertinence de 0
     à 1. Le harnais retient d'abord plus de candidats ({candidates}, [rag]

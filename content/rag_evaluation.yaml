@@ -90,8 +90,8 @@ texts:
     no_value_text: sans objet
   terms:
     title_text: Trois mots à connaître
-    recall_text: 'rappel@k : la part des bons passages retrouvés parmi les k premiers résultats de la recherche (1 = tous retrouvés).'
-    mrr_text: 'MRR : mesure à quelle place arrive le premier bon passage ; 1 = en tête, 0,5 = en deuxième position, et ainsi de suite.'
+    recall_text: '[[g:recall_at_k|rappel@k]] : la part des bons passages retrouvés parmi les k premiers résultats de la recherche (1 = tous retrouvés).'
+    mrr_text: '[[g:mrr|MRR]] : mesure à quelle place arrive le premier bon passage ; 1 = en tête, 0,5 = en deuxième position, et ainsi de suite.'
     gbnf_text: 'Grammaire GBNF : une règle d''écriture qui force le modèle à répondre dans une forme précise (par exemple « oui », « en partie » ou « non ») ; un juge qui ne sait pas l''utiliser est écarté.'
   aggregates:
     title_text: Agrégats par architecture

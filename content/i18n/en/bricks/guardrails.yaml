@@ -5,10 +5,10 @@ category_text: harness engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Before and after the model call, the harness passes the message (input) then the
+    Before and after the model call, the [[g:harness|harness]] passes the message (input) then the
     answer (output) to specialized, offline models: one for toxicity, one for personal
     data in French. Each has three settings: block (the message is not sent, or the
-    answer is not shown), flag (the verdict is shown, nothing changes) or off.
+    answer is not shown), flag (the [[g:verdict|verdict]] is shown, nothing changes) or off.
   - >-
     For personal data, "flag" becomes "mask": the text is replaced before it is read,
     for example "[TÉLÉPHONE]" or "[E-MAIL]" (French labels), and the verdict says what was masked.

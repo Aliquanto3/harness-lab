@@ -186,3 +186,75 @@ def test_every_page_has_the_glossary_button_in_its_navigation_and_loads_the_scri
         nav,
     )
     assert html.count('src="/static/glossary.js"') == 1
+
+
+E4_TERMS = ("bare_llm", "brick", "top_k", "bm25", "recall_at_k", "mrr", "json_rpc", "oauth")
+
+
+@pytest.mark.parametrize("lang", ["fr", *TRANSLATED])
+def test_the_terms_added_by_e4_have_a_simple_definition_with_a_comparison(lang):
+    """E4: a short definition (one plain sentence, then a comparison from everyday life)."""
+    terms = glossary.load_terms(lang)
+    # Every language under the same ceiling as the first test (E4 brought it to 70 exactly);
+    # a new term raises it there, with its justification, not here.
+    assert len(terms) <= 70
+    for key in E4_TERMS:
+        definition = terms[key]["definition"]
+        assert 20 <= len(definition.split()) <= 60, key
+        assert "[[" not in definition, key
+
+
+# Texts E4 links to the glossary: one link per term and per text, on its first occurrence.
+E4_LINKED = {
+    "bare_llm": {"agent", "harness", "brick", "bare_llm"},
+    "short_memory": {"harness", "history"},
+    "system_prompt": {"system_prompt", "harness"},
+    "reasoning": {"reasoning", "token"},
+    "native_tools": {"tool", "harness"},
+    "global_memory": {"memory"},
+    "agent_loop": {"agent", "agent_loop", "call_ceiling"},
+    "network_tools": {"tool"},
+    "rag": {"rag"},
+    "rag_agentic": {"rag", "tool"},
+    "mcp_full": {"mcp_server", "context_window"},
+    "mcp_lazy": {"lazy_loading", "context_window"},
+    "skills": {"skill", "context_window"},
+    "explain_simply": {"skill", "context_window"},
+    "hooks": {"hook"},
+    "injection_doc": {"prompt_injection", "confirmation", "guardrail"},
+    "guardrails_on": {"guardrail"},
+    "lethal_trio": {"agent"},
+    "subagent": {"subagent", "context_window"},
+    "compression": {"compression", "headroom", "caveman"},
+    "compaction": {"context_window", "history", "compaction"},
+}
+
+
+@pytest.mark.parametrize("lang", ["fr", *TRANSLATED])
+def test_the_scenarios_of_modules_1_to_8_link_the_same_terms_in_every_language(lang):
+    scenarios = yaml.safe_load(
+        config.content_file("scenarios.yaml", lang).read_text(encoding="utf-8")
+    )["scenarios"]
+    for scenario_id, expected in E4_LINKED.items():
+        brief = scenarios[scenario_id]["brief"]
+        text = " ".join(brief[k] for k in ("see_text", "do_text", "remember_text"))
+        cited = [m.group(1) for m in glossary.CITATION.finditer(text)]
+        assert set(cited) == expected, (scenario_id, cited)
+        assert len(cited) == len(set(cited)), f"{scenario_id}: a term is linked twice"
+
+
+@pytest.mark.parametrize("lang", ["fr", *TRANSLATED])
+def test_every_brick_card_cites_the_glossary_and_the_other_texts_of_e4_too(lang):
+    for brick in sorted((CONTENT / "bricks").glob("*.yaml")):
+        text = config.content_file(f"bricks/{brick.name}", lang).read_text(encoding="utf-8")
+        cited = [m.group(1) for m in glossary.CITATION.finditer(text)]
+        assert cited, (lang, brick.name)
+        assert len(cited) == len(set(cited)), f"{brick.name}: a term is linked twice"
+    rel = {
+        "rag_evaluation.yaml": {"recall_at_k", "mrr"},
+        "mcp_lab.yaml": {"json_rpc"},
+        "llm_lab.yaml": {"top_k", "fragment"},
+    }
+    for name, keys in rel.items():
+        text = config.content_file(name, lang).read_text(encoding="utf-8")
+        assert keys <= glossary.cited_keys(text), (lang, name)

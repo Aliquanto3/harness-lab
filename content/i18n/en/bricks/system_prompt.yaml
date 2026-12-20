@@ -5,7 +5,7 @@ category_text: prompt engineering
 hosting_text: Local
 explanation_text:
   - >-
-    The system prompt is an instruction the harness places before the conversation: role,
+    The [[g:system_prompt|system prompt]] is an instruction the [[g:harness|harness]] places before the conversation: role,
     tone, language, rules to follow. The user does not see it in the thread, but the model
     rereads it at every call.
   - "Edit it to see the answer change for the same message."

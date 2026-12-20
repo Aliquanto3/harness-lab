@@ -6,6 +6,9 @@
 import { language, ready, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
+// E4: this window loads no glossary; a citation `[[g:key|text]]` (glossary.js) shows its text.
+const CITATION = /\[\[g:([a-z][a-z0-9_]*)(?:\|([^\]]*))?\]\]/g;
+const plain = (text) => text.replace(CITATION, (_, key, shown) => shown?.trim() || key);
 const WATCHED = new Set(["scenario_changed", "guide_changed", "trainer_mode_changed", "language_changed"]);
 
 const store = {
@@ -59,14 +62,14 @@ function render() {
     ? t("trainer.module", { title: scenario.module.title_text, minutes: String(scenario.module.duration_min) })
     : "";
   module.hidden = !scenario.module;
-  $("trainer-todo").textContent = scenario.todo_text ?? scenario.brief?.do_text ?? "";
+  $("trainer-todo").textContent = plain(scenario.todo_text ?? scenario.brief?.do_text ?? "");
   // H1: the step the learner is on, while the tour is shown and is this scenario's.
   const g = store.guide;
   const steps = scenario.do_steps_text ?? [];
   const step = g?.enabled && g.scenario === scenario.id && g.current !== null ? steps[g.current] : null;
   $("trainer-step-section").hidden = !step;
   if (step) $("trainer-step").textContent = t("trainer.step", { n: String(g.current + 1), total: String(steps.length), text: step });
-  $("trainer-notes").textContent = scenario.trainer_notes_text || t("trainer.no_notes");
+  $("trainer-notes").textContent = plain(scenario.trainer_notes_text || t("trainer.no_notes"));
   const next = index >= 0 ? list[index + 1] : null;
   $("trainer-next-section").hidden = !next;
   if (next) $("trainer-next").textContent = next.title_text;

@@ -5,11 +5,11 @@ category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
   - >-
-    Vor und nach dem Modellaufruf übergibt der Harness die Nachricht (Eingabe) und dann
+    Vor und nach dem Modellaufruf übergibt der [[g:harness|Harness]] die Nachricht (Eingabe) und dann
     die Antwort (Ausgabe) an spezialisierte, offline laufende Modelle: eines für
     Toxizität, eines für personenbezogene Daten auf Französisch. Jedes hat drei
     Einstellungen: blockieren (die Nachricht wird nicht gesendet oder die Antwort nicht
-    angezeigt), melden (das Urteil wird angezeigt, nichts ändert sich) oder aus.
+    angezeigt), melden (das [[g:verdict|Urteil]] wird angezeigt, nichts ändert sich) oder aus.
   - >-
     Bei personenbezogenen Daten wird „melden“ zu „maskieren“: Der Text wird vor dem Lesen
     ersetzt, zum Beispiel durch „[TÉLÉPHONE]“ oder „[E-MAIL]“, und das Urteil nennt, was

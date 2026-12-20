@@ -7,8 +7,8 @@ hosting_text: Lokal
 explanation_text:
   - >-
     Ein Modell schreibt nur Text: Es kennt die Uhrzeit nicht, rechnet ungefähr und liest
-    keine Datei. Der Harness beschreibt ihm Tools; das Modell antwortet mit einer
-    Aufrufanforderung, die der Harness prüft, ausführt und in den Kontext einspeist, bevor
+    keine Datei. Der [[g:harness|Harness]] beschreibt ihm [[g:tool|Tools]]; das Modell antwortet mit einer
+    Aufrufanforderung, die der Harness prüft, ausführt und in den [[g:context_window|Kontext]] einspeist, bevor
     er das Modell erneut aufruft.
   - >-
     Die fünf Schritte (Beschreibung, Anforderung, Ausführung, Einspeisung, Antwort) und

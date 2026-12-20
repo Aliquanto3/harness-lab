@@ -8,5 +8,5 @@ explanation_text:
     tour précédent.
   - >-
     Le harnais garde les échanges terminés et les renvoie au modèle à chaque appel,
-    dans le segment « Historique ». Le contexte grossit donc à chaque tour : c'est
+    dans le segment « [[g:history|Historique]] ». Le contexte grossit donc à chaque tour : c'est
     le prix de la mémoire.

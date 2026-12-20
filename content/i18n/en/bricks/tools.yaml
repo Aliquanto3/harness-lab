@@ -6,8 +6,8 @@ hosting_text: Local
 explanation_text:
   - >-
     A model only writes text: it does not know the time, calculates approximately and
-    reads no file. The harness describes tools to it; the model answers with a call
-    request, which the harness checks, runs, then reinjects into the context before
+    reads no file. The [[g:harness|harness]] describes [[g:tool|tools]] to it; the model answers with a call
+    request, which the harness checks, runs, then reinjects into the [[g:context_window|context]] before
     calling the model again.
   - >-
     The five steps (description, request, execution, reinjection, answer) and every

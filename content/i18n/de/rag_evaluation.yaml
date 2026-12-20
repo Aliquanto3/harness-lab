@@ -90,8 +90,8 @@ texts:
     no_value_text: nicht zutreffend
   terms:
     title_text: Drei Begriffe
-    recall_text: 'Recall@k: der Anteil der richtigen Textstellen, der unter den ersten k Suchergebnissen gefunden wird (1 = alle gefunden).'
-    mrr_text: 'MRR: misst den Rang der ersten richtigen Textstelle; 1 = an erster Stelle, 0,5 = an zweiter Stelle usw.'
+    recall_text: '[[g:recall_at_k|Recall@k]]: der Anteil der richtigen Textstellen, der unter den ersten k Suchergebnissen gefunden wird (1 = alle gefunden).'
+    mrr_text: '[[g:mrr|MRR]]: misst den Rang der ersten richtigen Textstelle; 1 = an erster Stelle, 0,5 = an zweiter Stelle usw.'
     gbnf_text: 'GBNF-Grammatik: eine Schreibregel, die das Modell zwingt, in einer genauen Form zu antworten (zum Beispiel „ja“, „teilweise“ oder „nein“); ein Richter, der sie nicht nutzen kann, wird ausgeschlossen.'
   aggregates:
     title_text: Aggregate je Architektur

@@ -4,19 +4,19 @@ category_text: context engineering
 hosting_text: Local
 explanation_text:
   - - >-
-      Ce n'est pas un outil : il n'exécute rien, il dit au modèle comment s'y
+      Ce n'est pas un [[g:tool|outil]] : il n'exécute rien, il dit au modèle comment s'y
       prendre, et peut lui conseiller des outils.
-    - "Ce n'est pas un serveur MCP : aucun programme ne tourne à côté du harnais."
+    - "Ce n'est pas un [[g:mcp_server|serveur MCP]] : aucun programme ne tourne à côté du harnais."
     - >-
-      Ce n'est pas non plus le prompt système : tant que le modèle ne le
-      déclenche pas, seuls son nom et sa description occupent le contexte, sur
+      Ce n'est pas non plus le [[g:system_prompt|prompt système]] : tant que le modèle ne le
+      déclenche pas, seuls son nom et sa description occupent le [[g:context_window|contexte]], sur
       une ligne du message système.
   - >-
     Quand une demande s'y prête, le modèle appelle load_skill, un méta-outil (un outil
     qui sert à charger d'autres instructions, pas à agir) : le
     harnais lui répond avec les instructions complètes, qui s'appliquent aussitôt,
     puis les place dans le message système aux tours suivants (l'historique n'en
-    garde qu'un court talon). C'est le chargement progressif : on paie les tokens
+    garde qu'un court talon). C'est le chargement progressif : on paie les [[g:token|tokens]]
     d'un skill seulement quand il sert. Une fois chargé, il se paie à chaque tour
     suivant, jusqu'à ce qu'on le décoche ou qu'on clique sur « Vider la conversation ».
   - >-

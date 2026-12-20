@@ -4,9 +4,9 @@ category_text: harness engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Le harnais peut confier une sous-tâche volumineuse, par exemple lire un long document,
-    à un second agent : le sous-agent. C'est le même modèle, appelé à la suite, mais dans
-    un contexte propre qui ne contient que son prompt système, la tâche et ses outils.
+    Le [[g:harness|harnais]] peut confier une sous-tâche volumineuse, par exemple lire un long document,
+    à un second agent : le [[g:subagent|sous-agent]]. C'est le même modèle, appelé à la suite, mais dans
+    un [[g:context_window|contexte]] propre qui ne contient que son prompt système, la tâche et ses outils.
   - - "Le sous-agent ne voit ni l'historique, ni le prompt système principal, ni les skills."
     - >-
       Seul son résultat revient dans le contexte principal, en « Résultat du sous-agent » :

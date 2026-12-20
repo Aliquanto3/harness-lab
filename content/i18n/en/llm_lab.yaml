@@ -36,7 +36,7 @@ sections:
       At each step, the model gives a probability to every token in the vocabulary.
       Sampling is the random draw of the next token from them; these settings decide how it
       is done. The order described here is
-      llama.cpp's (the engine of HarnessLab, llama-server and Ollama): top-k (keep only the
+      llama.cpp's (the engine of HarnessLab, llama-server and Ollama): [[g:top_k|top-k]] (keep only the
       most probable tokens), then top-p (keep a group of tokens that adds up to a given
       probability), then min-p (drop tokens that are too unlikely), then temperature
       (flattens or sharpens the probabilities); a cloud provider may apply its own

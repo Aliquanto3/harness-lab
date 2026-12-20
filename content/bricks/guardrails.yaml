@@ -4,10 +4,10 @@ category_text: harness engineering
 hosting_text: Local
 explanation_text:
   - >-
-    Avant et après l'appel au modèle, le harnais passe le message (en entrée) puis la
+    Avant et après l'appel au modèle, le [[g:harness|harnais]] passe le message (en entrée) puis la
     réponse (en sortie) à des modèles spécialisés, hors ligne : un pour la toxicité, un
     pour les données personnelles en français. Chacun a trois réglages : bloquer (le
-    message n'est pas envoyé, ou la réponse n'est pas montrée), signaler (le verdict
+    message n'est pas envoyé, ou la réponse n'est pas montrée), signaler (le [[g:verdict|verdict]]
     s'affiche, rien n'est changé) ou désactivé.
   - >-
     Pour les données personnelles, « signaler » devient « masquer » : le texte est

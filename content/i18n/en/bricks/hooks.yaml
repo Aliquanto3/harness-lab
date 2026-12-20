@@ -5,7 +5,7 @@ category_text: harness engineering
 hosting_text: Local
 explanation_text:
   - >-
-    A hook is deterministic code that the harness runs at a fixed point of the turn:
+    A [[g:hook|hook]] is deterministic code that the harness runs at a fixed point of the turn:
     message received, before the model call, before and after a tool, end of the turn.
     The model does not decide: the hook lets through, modifies, blocks or asks a human,
     and each decision is shown in Orchestration.
@@ -17,7 +17,7 @@ explanation_text:
       Context injection (an automatic addition made by the harness, not an attack) adds
       the date and the mission's rules before each message.
     - >-
-      Human approval, to tick in the card, suspends the turn before a network tool is
+      [[g:confirmation|Human approval]], to tick in the card, suspends the turn before a network tool is
       called and shows you the exact request, which is only sent if you allow it (human
       in the loop: a human decides before the tool acts).
   - >-
