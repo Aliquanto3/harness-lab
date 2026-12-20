@@ -1287,6 +1287,12 @@ button.mcp-arrow:hover {
 .mcp-weights td:last-child,
 .mcp-weights th:last-child {
   text-align: right;
+  white-space: nowrap;
+}
+
+/* A tool's name wraps between its parts (after an underscore, see `nameCell`), never inside one. */
+.mcp-weights td.mcp-code {
+  overflow-wrap: normal;
 }
 
 .mcp-sends {
@@ -1385,7 +1391,7 @@ button.mcp-arrow:hover {
    the start (progressive discovery only shows them). */
 .mcp-lanes-local {
   display: grid;
-  grid-template-columns: 5.5em minmax(0, 1.6fr) minmax(0, 1.6fr) minmax(0, 0.9fr);
+  grid-template-columns: 5.5em minmax(0, 1.5fr) minmax(0, 1.9fr) minmax(0, 0.9fr);
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 3px var(--spacing-3);
   height: 100%;
@@ -1425,10 +1431,11 @@ button.mcp-arrow:hover {
   background: var(--color-surface-raised);
 }
 
-/* Room for the transport's wire and its plug between a client and its server. */
+/* Room for the transport's wire, its name above it and its plug at its end between a client and
+   its server: in em, so the room follows the text's size (projection mode included). */
 .mcp-lanes-local .mcp-node.is-server {
   grid-column: 3;
-  margin-left: var(--spacing-4);
+  margin-left: 4.5em;
 }
 
 .mcp-lanes-local .mcp-node.is-source {
@@ -1490,7 +1497,7 @@ button.mcp-arrow:hover {
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 2px;
   margin: -8px 0 -2px;
-  padding: var(--spacing-4) var(--spacing-1) 2px;
+  padding: calc(var(--spacing-hit-target-min) / 2 + var(--spacing-1)) var(--spacing-1) 2px;
   border: var(--spacing-stroke-min) solid var(--color-primary);
   border-radius: var(--rounded-md);
   background: var(--color-surface-raised);

@@ -1136,6 +1136,17 @@ function toolsBlock(connect) {
 
 const totalOf = (connect) => (store.docMode === "lazy" ? connect.lazy_tokens : connect.full_tokens);
 
+// A tool's name in the table: the line may wrap after an underscore (a place between its parts).
+function nameCell(value) {
+  const cell = el("td", "mcp-code");
+  cell.lang = "en";
+  String(value ?? "").split(/(?<=_)/).forEach((part, i) => {
+    if (i) cell.append(document.createElement("wbr"));
+    cell.append(part);
+  });
+  return cell;
+}
+
 function fillTools(block, connect) {
   block.replaceChildren();
   const head = el("h3", "mcp-block-title", t("mcp.model.tools_block"));
@@ -1157,8 +1168,7 @@ function fillTools(block, connect) {
   const tbody = el("tbody");
   for (const tool of connect.tools) {
     const row = el("tr");
-    const name = el("td", "mcp-code", store.docMode === "lazy" ? tool.line_text : tool.name);
-    name.lang = "en";
+    const name = nameCell(store.docMode === "lazy" ? tool.line_text : tool.name);
     row.append(name, el("td", "mcp-number", fmt(store.docMode === "lazy" ? tool.line_tokens : tool.doc_tokens)));
     tbody.append(row);
   }
@@ -1352,6 +1362,10 @@ function buildArch() {
 let shownWires = new Set();
 let litWire = null;
 
+// The technical name, second in the full label (« sur ce poste (stdio) » → « stdio »); the whole
+// label when it has no brackets.
+const transportName = (label) => label.match(/\(([^)]+)\)\s*$/)?.[1] ?? label;
+
 function drawWires({ box }) {
   const arch = $("mcp-arch");
   const q = (id) => arch.querySelector(`[data-node="${id}"]`);
@@ -1380,7 +1394,8 @@ function drawWires({ box }) {
     }
     if (label) {
       const textNode = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      textNode.setAttribute("x", String((x1 + x2) / 2));
+      // The plug fills the wire's end: the name is centred on the rest of the wire.
+      textNode.setAttribute("x", String((x1 + x2) / 2 - (id.startsWith("t-") ? 11 : 0)));
       textNode.setAttribute("y", String(Math.min(y, b.cy) - 6));
       textNode.setAttribute("text-anchor", "middle");
       textNode.setAttribute("class", "mcp-wire-label");
@@ -1392,7 +1407,7 @@ function drawWires({ box }) {
   add("model", q("model"), q("host"), modelInfo()?.hosting === "network" ? "is-dashed" : "", null);
   for (const server of store.servers) {
     add(`t-${server.id}`, q(`client-${server.id}`), q(`server-${server.id}`), server.network ? "is-dashed" : "",
-      text(`transports.${server.network ? "streamable_http" : "stdio"}.label_text`).split(" ")[0]);
+      transportName(text(`transports.${server.network ? "streamable_http" : "stdio"}.label_text`)));
     add(`s-${server.id}`, q(`server-${server.id}`), q(`source-${server.id}`), "mcp-wire-source", null);
   }
   return parts;

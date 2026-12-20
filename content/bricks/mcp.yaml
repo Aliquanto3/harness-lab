@@ -22,7 +22,7 @@ explanation_text:
       suivant (l'historique n'en garde qu'un court talon). Elle reste chargée
       jusqu'à « Vider la conversation ».
   - >-
-    Cocher « Lazy loading » montre aussitôt dans la jauge l'écart de tokens entre
+    Cocher « Chargement à la demande » montre aussitôt dans la jauge l'écart de tokens entre
     les deux modes. Un serveur public reçoit les données de chaque appel : elles
     s'affichent dans le volet Orchestration avant le résultat.
 # Story 23 : ce qui sort du poste et où le lire. La session remplit {servers}

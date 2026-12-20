@@ -80,7 +80,11 @@ def test_toggle_swaps_the_documentation_for_one_line_per_tool(loop):  # noqa: F8
     assert since(mark, "harness_error") == []
     assert since(mark, "mcp_connect_started") == []  # the switch contacts no server
     mcp = card("mcp")
-    assert mcp["mode"] == "lazy" and mcp["pending"] and mcp["lazy_label_text"] == "Lazy loading"
+    assert (
+        mcp["mode"] == "lazy"
+        and mcp["pending"]
+        and mcp["lazy_label_text"] == "Chargement à la demande (lazy loading)"
+    )
     session.close()
 
 

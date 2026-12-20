@@ -55,14 +55,14 @@ ask_resource_text: |-
 
 transports:
   stdio:
-    label_text: "stdio (child process)"
+    label_text: "on this computer (stdio)"
     explain_text: >-
       The host launches the server on this workstation, as a program it drives (a child
       process), and the client exchanges with it through standard input and output (the text
       channels a program reads and writes through): one JSON line per message. Nothing leaves
       the workstation.
   streamable_http:
-    label_text: "Streamable HTTP"
+    label_text: "over the Internet (HTTP)"
     explain_text: >-
       The client sends each message as a POST (a web request that carries data) to the
       server's address, which answers in JSON or as an event stream (messages sent as they
@@ -101,7 +101,7 @@ columns:
   server:
     name_text: "MCP server"
     sub_text: ""
-    explain_text: "A separate program exposing tools, resources and prompts: on the workstation (stdio) or outside it (Streamable HTTP)."
+    explain_text: "A separate program exposing tools, resources and prompts: on the workstation (stdio) or over the Internet (HTTP)."
   source:
     name_text: "Data source"
     sub_text: ""

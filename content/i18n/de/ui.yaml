@@ -1820,7 +1820,7 @@ mcp:
     failed: "Die Verbindung zu {server} ist fehlgeschlagen: kein Tool aufgelistet."
     doc_mode: "Gesendete Tool-Dokumentation"
     full: "Vollständige Dokumentation"
-    lazy: "Lazy Loading"
+    lazy: "Laden bei Bedarf (Lazy Loading)"
     tools_block: "Block „Tools“"
     tools_help: "Was die Tool-Dokumentation wiegt"
     counted: "vom geladenen Modell gezählt"

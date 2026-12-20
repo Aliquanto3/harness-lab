@@ -22,7 +22,7 @@ explanation_text:
       cache; with a cloud model, it joins the list of tools from the next call (the history
       keeps only a short stub of it). It stays loaded until “Clear the conversation”.
   - >-
-    Ticking “Lazy loading” shows at once in the gauge the difference in tokens between
+    Ticking “Loading on demand” shows at once in the gauge the difference in tokens between
     the two modes. A public server receives the data of each call: it is shown in the
     Orchestration pane before the result.
 # Story 23: what leaves the workstation and where to read it. The session fills {servers}

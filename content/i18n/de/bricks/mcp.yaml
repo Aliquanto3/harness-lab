@@ -23,7 +23,7 @@ explanation_text:
       Aufruf in die Liste der Tools (der Verlauf behält davon nur einen kurzen Platzhalter).
       Sie bleibt bis „Unterhaltung leeren“ geladen.
   - >-
-    Das Ankreuzen von „Lazy Loading“ zeigt sofort in der Füllstandsanzeige den
+    Das Ankreuzen von „Laden bei Bedarf“ zeigt sofort in der Füllstandsanzeige den
     Token-Unterschied zwischen beiden Modi. Ein öffentlicher Server erhält die Daten jedes
     Aufrufs: Sie erscheinen im Bereich Orchestrierung vor dem Ergebnis.
 outbound_text: >-
