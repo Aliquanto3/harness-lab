@@ -1,0 +1,48 @@
+---
+title: C3 - Mode projection sur les six pages et volets en scène
+status: review
+lot: C
+story: C3
+date: 2026-12-20
+---
+
+# C3 - Mode projection sur les six pages et volets en scène (K-03, H-06, I-18, décision 13 b)
+
+Maquette validée : `docs/audit-externe/maquettes/c3-projection-2026-12-20.html` (1280 × 720).
+
+## Décisions d'Anaël (2026-12-20)
+1. Harnais en projection : deux volets en scène, Vue humain et Contexte LLM par défaut ; les autres dans un bandeau ; un clic sur un volet du bandeau remplace le second volet en scène (rien ne s'ouvre par-dessus).
+2. Défaut par module : `stage_pane` dans `scenarios.yaml` (niveau module, `ctx` par défaut, `orch` ou `schema`) ; « Skills et hooks » : `orch`.
+3. La colonne des briques reste affichée en projection.
+4. « 4 volets » dans le bandeau de projection (bascule `aria-pressed`, retour aux quatre volets).
+5. Volets en scène : état d'affichage mémorisé (`harness_lab.stage`), non touché par « Réinitialiser » ni par un rechargement.
+
+## Architecture
+- `site-nav.js` porte le mode projection (avant : `initProjection` de `panes.js`, appelé par `app.js` et `mcp.js`) : bouton « Mode projection » dans « Affichage ▾ » des six pages (même HTML de barre), clé `harness_lab.projection`, `onProjectionChange(listener)` pour les pages qui se remettent en page (fils du schéma, scène). `theme.js` pose la classe avant le premier rendu.
+- `stage.js` (nouveau) : `createStage` pose `body.stage-mode`, `data-stage-slot` 1 et 2 sur les volets en scène, `.is-offstage` sur les autres, et remplit `#stage-strip` (numéro, titre, « · lié », sous-titre, ▴ ; infobulle « Mettre le volet {pane} en scène »). Un choix du formateur vaut jusqu'au prochain module ; sans scénario actif (après « Réinitialiser »), il reste.
+- `app.js` : `revealPane` met en scène le volet qu'un geste révèle (étape ouverte, comparaison, contexte d'un sous-agent).
+- Les autres pages n'ont pas de scène : la rampe × 9/7 suffit (colonnes de sections).
+
+## Réglages
+- Bande du schéma en projection (« 4 volets ») : `clamp(160px, 36vh, 320px)` (259 px à 720 px de haut).
+- Espacement de la Vue humain : 8 px en projection aussi (C1 l'avait laissé à 12 px en attendant C3).
+- Barre commune en projection sous 1200 px : rampe normale (12 et 18 px) ; elle faisait défiler la page de 34 à 105 px (840 à 911 px, `linked_view`) et de 78 px en allemand à 1152 px.
+- Barre du bas en projection de 1280 à 1700 px : gardée sur une ligne à 13 px. Deux lignes à 15 px prendraient environ 40 px de haut à 720 px, soit la place gagnée par la scène pour la conversation ; les 13 px restent au-dessus des 12 px hors projection.
+
+## Mesures (E2E, 1280 × 720, projection, fr)
+- Scène : Vue humain et Contexte LLM de 484 × 458 px chacun ; conversation de 460 × 259 px, prompt et réponse entiers (129 px utiles). En « 4 volets » : 320 × 240 px par volet, conversation de 37 px.
+- Aucun défilement horizontal sur les six pages en fr et en de, ni en allemand à 1152 px.
+
+## Critères
+- Six pages à 1280 × 720, fr et de : même bouton, mémorisé d'une page à l'autre, textes à 18 px, aucun défilement horizontal.
+- Harnais : scène par défaut, bandeau, clic qui remplace le second volet, « Skills et hooks » → Orchestration, retour au module 1 → Contexte LLM, gardé au rechargement et après « Réinitialiser », « 4 volets » mémorisé ; « 4 volets » et bandeau atteints par Tab, focus visible ; textes fr/en/de (`main.c3_ui`).
+- `linked_view` passe en projection étroite.
+
+## Fichiers
+`site-nav.js`, `panes.js`, `stage.js` (nouveau), `theme.js`, `app.js`, `mcp.js` (import et zone `initProjection` seulement), `index.html` et les cinq autres pages (rangée du bouton), `app.css`, `pages.css`, `scenarios.py`, `content/scenarios.yaml` et `content/ui.yaml` + surcouches ; tests `test_web_app.py` (périmètre réaligné), `test_scenarios.py`, `test_i18n.py` ; E2E `projection_pages` (nouveau), `_toggle_projection(page, stage=False)` garde « 4 volets » pour les contrôles écrits pour les quatre volets.
+
+## Reports
+- En allemand, projection à 840 px (1280 px zoomé à 150 %) : la page défile encore de 25 px (non mesuré avant C3 ; `linked_view` ne contrôle ces largeurs qu'en français).
+- En projection, le titre du Panneau des briques (23 px) pousse ses boutons ⛶ et « — » hors du volet de 280 px (déjà avant C3).
+- En scène, le menu « Volets ▾ » garde ses cases : elles valent pour la vue « 4 volets ».
+- Documentation (`docs/guide.md`) : le mode projection est maintenant sur les six pages, avec la scène du Harnais.
