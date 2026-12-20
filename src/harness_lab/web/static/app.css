@@ -1063,7 +1063,8 @@ body.stage-mode.focus-mode .right {
   margin-bottom: var(--spacing-2);
 }
 
-.ctx-simple-title {
+.ctx-simple-title,
+.ctx-simple-label {
   margin: 0 0 var(--spacing-1);
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);

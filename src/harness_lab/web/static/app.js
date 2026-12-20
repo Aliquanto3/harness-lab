@@ -3954,9 +3954,10 @@ const isChat = (p) => p?.body !== undefined && p?.body !== null;
 // « Corps JSON » falls back on the grouped reading outside chat mode.
 // E6 (H-17): until the user picks a view, module 1 opens on « Lecture simple » (when what the
 // context holds is only the system prompt, the exchanges and the template: with a memory, a
-// tool or an excerpt in it, the grouped reading stays the default); the choice, once made, is
-// remembered and holds in every module.
-const SIMPLE_KINDS = new Set(["system_prompt", "history", "user_message", "assistant_turn", "template"]);
+// tool, an excerpt or an output of the model within the turn in it, the grouped reading stays
+// the default: the simple reading would only name them); the choice, once made, is remembered
+// and holds in every module.
+const SIMPLE_KINDS = new Set(["system_prompt", "history", "user_message", "template"]);
 function autoSimple(owner) {
   if (activeModule()?.key !== "m1" || !owner) return false;
   return ctxCalls(owner).every((c) => (c.context?.segments ?? []).every((s) => SIMPLE_KINDS.has(s.kind)));
@@ -4230,7 +4231,8 @@ function callHead(call, i, n, owner, turn, last) {
 // the sections' margins and the comparison use the same words); only when the context holds
 // something no brick provides.
 function appendBrickNote(pane, p) {
-  if (!(p.segments ?? []).some((s) => !s.brick)) return;
+  // The gauge's rule (`discipline_of`): no brick, or a brick missing from the table.
+  if (!(p.segments ?? []).some((s) => (s.discipline ?? (s.brick ? "" : "neutral")) === "neutral")) return;
   pane.appendChild(el("p", "ctx-brick-note", t("main.ctx.brick_note", { name: DISCIPLINE_NAMES.neutral })));
 }
 
@@ -4257,7 +4259,13 @@ function simplePart(call, chat) {
     block.dataset.simple = kind;
     setLinks(block, [...segments.flatMap((s) => [s.brick, s.component]), `call:${call.id}`]);
     block.appendChild(el("h5", "ctx-simple-title", t(title)));
-    for (const s of segments) block.appendChild(el("pre", "ctx-simple-text", segmentText(s, chat)));
+    for (const s of segments) {
+      // A label of its own (the compaction's summary, in the history) stays said.
+      if (kind === "history" && s.label_text && s.label_text !== t(title)) {
+        block.appendChild(el("p", "ctx-simple-label", s.label_text));
+      }
+      block.appendChild(el("pre", "ctx-simple-text", segmentText(s, chat)));
+    }
     part.appendChild(block);
   }
   const left = [...new Set(p.segments.filter((s) => !["system_prompt", "history", "user_message", "template"].includes(s.kind)).map((s) => s.label_text))];
@@ -4266,7 +4274,8 @@ function simplePart(call, chat) {
   note.append(left.length ? t("main.ctx.simple.left_out", { what: left.join(", ") }) : t("main.ctx.simple.nothing_else"));
   const exact = el("button", "ctx-mode-button ctx-simple-exact", t("main.ctx.simple.see_exact"));
   exact.type = "button";
-  exact.dataset.focusKey = `simple-exact:${call.id}`;
+  // The rebuild puts the focus back on « Texte exact », the view this button opens.
+  exact.dataset.focusKey = "ctxmode:exact";
   exact.addEventListener("click", () => setCtxMode("exact"));
   note.append(" ", exact);
   part.appendChild(note);

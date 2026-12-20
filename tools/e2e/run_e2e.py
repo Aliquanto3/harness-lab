@@ -828,7 +828,7 @@ def s_bare_llm(r: Run) -> None:
         total,
     )
     # E6: module 1 opens on « Lecture simple » by itself (fake cloud: structured messages).
-    _simple_view_checks(r, [e["payload"] for e in r.ev.since(seq, "context_rendered")], [])
+    _simple_view_checks(r, [e["payload"] for e in r.ev.since(seq, "context_rendered")])
     _ctx_mode(r, "Lecture simple")
     r.check(
         "Quelle heure est-il ?"
@@ -1358,17 +1358,35 @@ def _cache_not_reused(r: Run) -> None:
         r.set_brick("Prompt système", was)
 
 
-def _simple_view_checks(r: Run, rendered: list[dict[str, Any]], left_out: list[str]) -> None:
+def _decoded(text: str, chat: bool) -> str:
+    """A segment's text as the page shows it: chat mode's JSON fragments decoded (app.js
+    `decodeFragment`)."""
+    if not chat:
+        return text
+    try:
+        value = json.loads(f'"{text}"')
+    except ValueError:
+        return text
+    return value if isinstance(value, str) else text
+
+
+def _simple_view_checks(r: Run, rendered: list[dict[str, Any]]) -> None:
     """E6 (H-17): « Lecture simple », the system prompt, the history and the messages as the
-    text itself, what it leaves out named, the exact text one click away (button of the note
-    or of the switch), « Hors brique » explained by a written line."""
+    text itself, what it leaves out named (from the first call's segments), the exact text one
+    click away (button of the note or of the switch, focus on « Texte exact »), « Hors brique »
+    explained by a written line."""
     page = r.page
     group = page.get_by_role("group", name="Affichage du contexte")
     expect(group.get_by_role("button", name="Lecture simple", exact=True)).to_have_attribute(
         "aria-pressed", "true", timeout=5000
     )
+    chat = rendered[0].get("body") is not None
     first = rendered[0]["segments"]
-    wanted = [s["text"] for s in first if s["kind"] == "system_prompt"]
+    wanted = [_decoded(s["text"], chat) for s in first if s["kind"] == "system_prompt"]
+    shown = {"system_prompt", "history", "user_message", "template"}
+    left_out = list(dict.fromkeys(s["label_text"] for s in first if s["kind"] not in shown))
+    if any(s["kind"] == "template" for s in first):
+        left_out.append("gabarit")
     blocks = page.locator("#ctx .ctx-call").first.locator(".ctx-simple-block")
     kinds = blocks.evaluate_all("bs => bs.map(b => b.dataset.simple)")
     texts = (
@@ -1400,10 +1418,11 @@ def _simple_view_checks(r: Run, rendered: list[dict[str, Any]], left_out: list[s
         "« Hors brique » : une ligne écrite et visible dans Contexte LLM",
         brick.inner_text() if brick.count() else "absente",
     )
-    page.locator("#ctx .ctx-simple-exact").first.click()
-    expect(group.get_by_role("button", name="Texte exact", exact=True)).to_have_attribute(
-        "aria-pressed", "true", timeout=5000
-    )
+    page.locator("#ctx .ctx-simple-exact").first.focus()
+    page.keyboard.press("Enter")
+    exact_button = group.get_by_role("button", name="Texte exact", exact=True)
+    expect(exact_button).to_have_attribute("aria-pressed", "true", timeout=5000)
+    expect(exact_button).to_be_focused(timeout=5000)
     r.check(
         page.locator("#ctx pre.ctx-exact").count() >= 1,
         "un clic sur « Voir le texte exact » : le texte exact est là",
@@ -10647,7 +10666,7 @@ def s_local_server(r: Run) -> None:
         "« Texte exact » : chaque texte est la jointure des segments de son appel (le prompt)",
     )
     _ctx_mode(r, "Lecture simple")
-    _simple_view_checks(r, rendered, ["Descriptions d'outils", "gabarit"])
+    _simple_view_checks(r, rendered)
     _ctx_mode(r, "Lecture groupée")
     # Story 34: nothing left the workstation during that turn.
     summary = page.inner_text("#schema-outbound")
