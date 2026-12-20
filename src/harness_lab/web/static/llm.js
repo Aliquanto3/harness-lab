@@ -13,6 +13,7 @@ import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
+import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // C6 (K-06, I-17)
 
 const $ = (id) => document.getElementById(id);
 const quote = (value) => t("common.format.quote", { text: value });
@@ -185,7 +186,9 @@ function renderModel() {
     : model.kind === "server"
       ? t("llm.hosting.server", { provider: model.provider || t("llm.hosting.server_default") })
       : t("llm.hosting.file");
-  tag.append(el("span", network ? "hosting-tag-network" : "hosting-tag-local", label));
+  const badge = el("span", network ? "hosting-tag-network" : "hosting-tag-local", label);
+  if (network) prependPicto(badge, "globe");
+  tag.append(badge);
   name.textContent = model.label;
 }
 
@@ -215,6 +218,7 @@ function renderContent() {
     const value = text(node.dataset.text);
     if (value) node.textContent = value;
   }
+  if (!$("llm-step-button").querySelector(".ico")) prependPicto($("llm-step-button"), "dice"); // C6: the label stays written
   // Lot 1 of 2026-10-04 (D2): the h1 only; <title> keeps the full title (`llm.page_title`).
   const title = text("title_text");
   if (title) $("llm-title").textContent = title;
@@ -979,7 +983,7 @@ function renderTransfoPanel(step, model) {
   }
   banner.hidden = !reasons.length;
   banner.replaceChildren();
-  if (reasons.length) banner.append(el("strong", "", b("banner_title_text")), ` ${reasons.join(" ")}`);
+  if (reasons.length) banner.append(pictoEl("strong", "", "warn", b("banner_title_text")), ` ${reasons.join(" ")}`);
   const p = store.tokenized;
   const unread = Boolean(p) && (!arch || arch.family === "unknown");
   $("transfo-unknown").hidden = !unread;

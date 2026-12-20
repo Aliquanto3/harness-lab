@@ -270,7 +270,7 @@ stages:
         Le moteur n'expose ni les poids d'attention ni les états cachés : {n} tokens, 8 nombres
         par vecteur et une poignée de neurones montrent la forme du calcul ; les couleurs sont
         inventées, les chiffres du panneau sont ceux du modèle.
-    banner_title_text: "⚠ Schéma simplifié, inexact pour cette architecture."
+    banner_title_text: "Schéma simplifié, inexact pour cette architecture."
     banner_hybrid_text: >-
       {modele} est hybride : seule une couche sur {intervalle} fait de l'attention complète ;
       les autres sont des couches récurrentes (un état de taille fixe), dessinées ici comme des
@@ -323,7 +323,7 @@ stages:
         vocabulaire, {reste}, n'est pas tiré ici).
     arrow_draw_text: "un token est tiré au sort selon ces chances"
     token_title_text: "Token tiré"
-    draw_button_text: "🎲 Tirer le token suivant"
+    draw_button_text: "Tirer le token suivant"
     append_text: "↺ Ajouter à la suite"
     undo_text: "Retirer le dernier"
     none_text: "aucun token tiré pour l'instant"

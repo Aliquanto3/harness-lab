@@ -1383,7 +1383,7 @@ llm:
   empty_prompt: "Schreiben Sie zuerst einen Text (höchstens 2.000 Zeichen)."
   no_model: "Kein aktives Modell."
   hosting:
-    network: "🌐 NETZWERK · {provider}"
+    network: "NETZWERK · {provider}"
     server: "Lokal · {provider}"
     server_default: "Server"
     file: "Lokal · Datei"

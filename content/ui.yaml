@@ -1397,7 +1397,7 @@ llm:
   empty_prompt: "Écrivez d'abord un texte (2 000 caractères au plus)."
   no_model: "Aucun modèle actif."
   hosting:
-    network: "🌐 RÉSEAU · {provider}"
+    network: "RÉSEAU · {provider}"
     server: "Local · {provider}"
     server_default: "serveur"
     file: "Local · fichier"
