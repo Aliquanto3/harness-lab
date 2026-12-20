@@ -171,3 +171,14 @@ Tests ciblés `tests/test_bench_server.py` (8 tests) et contrôle rapide verts.
 - Nit, low (relecture) : hypothèses (marge 25 %, barre de 1 s, `session_idle_min` à 15 min) non marquées. Corrigé : marquées « hypothèse, à valider par Anaël ».
 - Report : mesures réelles (banc à 10-150 séances sur PC calme, essai Scaleway, sonde PostgreSQL) à faire par Anaël, commandes ci-dessus.
 - Complexité : 0 constat (listes de mesures bornées à l'essai, aucun parcours par événement).
+
+### Passe 2 (2026-12-20, SHA revu 22d5b759, CI à confirmer sur la PR #243)
+
+Base origin/main d97d6341 à jour. Relu : `git diff 08513cd2..22d5b759`. Tests ciblés
+`tests/test_bench_server.py` lancés trois fois (8 passés, 11,6 à 15,9 s, sans réseau), ruff vert,
+`bench_sessions.py` en deux niveaux isolés (N = 1 puis 2, 2 s) : deux sous-processus, JSON relu.
+
+- Important, medium (relecture) : `run_isolated` lit la sortie du sous-processus en UTF-8, mais sous Windows un tube est en cp1252 ; un message d'erreur accentué dans `errors` faisait échouer le décodage (prouvé : `UnicodeDecodeError`, `stdout` à `None`) et perdait le niveau. Corrigé : `PYTHONIOENCODING=utf-8` pour l'enfant, `errors="replace"`.
+- Vérifié sans constat : `asyncio.timeout` (Python 3.13, `requires-python ==3.13.*`) annule la lecture en cours et ferme le flux, l'annulation n'est pas prise par `except (HTTPError, OSError)` ; fin de run non comptée comme coupure ; redémarrage : `last_id` remis à zéro au changement d'instance, donc ni faux trou ni faux redémarrage sur une même instance (le compte est par connexion) ; rien dans `src/`, `pyproject.toml`, `uv.lock`.
+- Nit, low (relecture) : `run_isolated` n'a pas de test automatique (un sous-processus par niveau coûterait environ 10 s à la suite). Rejeté : vérifié à la main ci-dessus, outil d'essai hors produit.
+- Complexité : 0 constat.

@@ -228,7 +228,11 @@ def run_isolated(
             "--sessions", str(n), "--duration-min", str(duration_s / 60),
             "--interval-s", str(interval_s), "--fake-latency-s", str(latency_s),
         ]  # fmt: skip
-        done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+        # The child writes UTF-8 whatever the console code page (Windows pipes default to cp1252).
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+        done = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env
+        )
         if done.returncode != 0:
             raise RuntimeError(f"level {n} failed: {done.stderr.strip()[-500:]}")
         levels.extend(json.loads(done.stdout.strip().splitlines()[-1])["levels"])
