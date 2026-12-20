@@ -581,3 +581,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:43 · F1 · second-avis · 1 medium (vocabulaire contraire au glossaire : base de recherche, morceaux, empreinte numérique ; de non standard), 5 low · 3753adbb
 - 2026-12-20 08:43 · F1 · review · lancé (Sonnet) · 3753adbb
 - 2026-12-20 08:47 · F1 · review · passe 1 : 1 medium corrigé (vocabulaire du glossaire), 3 low corrigés, 1 rejeté ; PR ouverte ; passe 2 lancée (Sonnet) · 644f9f3e
+- 2026-12-20 08:48 · C2 · review · passe 1 : 2 Important corrigés (captures retirées ; raison de ‹ qui masquait « Carte du harnais »), texte 13 px en projection reporté à C3 ; PR ouverte ; passe 2 lancée · 076e7cb0
