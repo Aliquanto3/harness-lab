@@ -20,3 +20,8 @@ Story : entrée `K5` de `stories.yaml` ; contrat « scénario qui demande un mod
 - Nit · low · second avis · corrigé : assertions par préfixe remplacées par l'entrée complète attendue (fr, en, de) ; l'assertion triviale sur le défaut du champ remplacée par une validation `cloud` acceptée, `gpu` refusée.
 - Nit · low · second avis · corrigé : `self._cloud` lu deux fois hors verrou (même schéma que `_caps`, sans défaut observé) ; lu une fois, sous `_lock`.
 - Écarté · info · second avis : aucun scénario ne déclare encore `model_need` (c'est K6) ; référence `app.js` décalée (`renderScenarioUnavailable` est vers la ligne 4311), sans effet.
+
+### Passe 2 (2026-12-21, SHA revu 76b9f53a, CI absente)
+
+- Important, high, coordinateur : le rebase sur 12314c1b a été commité avec des marqueurs de conflit dans `tests/test_scenarios.py` ; corrigé (QWEN3_TEMPLATE de N6 et tests K5 gardés), 526fb99d.
+- Correctifs de la passe 1 vérifiés : test par `switch_model` et `_install_cloud` réels (adaptateur factice, sans réseau) ; `_cloud` lu sous `_lock` sans interblocage (`_emit_scenario` n'est jamais appelé verrou tenu) ; textes fr, en, de complets sans « offre gratuite » ; ancien titre de l'encadré cité nulle part dans tests, tools, docs, front (seuls des guides historiques de `_bmad-output`) : rien à corriger.
