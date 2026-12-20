@@ -903,3 +903,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 22:01 · H5 · review · lancé (Opus) · 9a06b372
 - 2026-12-20 22:08 · R8 · fusion · PR #270 MERGED 00c2bcd7
 - 2026-12-20 22:08 · run · ménage · sprint-status aligné sur le journal (lots A à G terminés, H3 et H5 en revue) · -
+- 2026-12-20 22:18 · H3 · review · passe 1 (Opus) : medium C1 corrigé (puce du quiz en bouton pictogramme dans la ligne du champ, aucune rangée ajoutée), 4 low et 1 nit corrigés ; E2E 196/196 ; PR #273 · 9112c0e0
+- 2026-12-20 22:18 · H3 · review · passe 2 lancée (Sonnet, ciblée) · 9112c0e0
+- 2026-12-20 22:18 · R9 · décision · orchestrateur : défaut préexistant sur main, native_tools sous la règle C1 à 1280×720 (97 px fr, 81 px de : trois rangées de prompts suggérés et « À faire » sur 2-3 rangées) ; correctif R9 après la fusion de H3 · -
