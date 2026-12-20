@@ -792,3 +792,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 17:11 · H1 · review · lancé (Opus) · a7b58542
 - 2026-12-20 17:12 · E1 · second-avis · 1 high (serveurs MCP réseau non retenus quand le document piégé est ouvert : requête réelle possible après « Autoriser »), 2 medium (textes « aucun envoi » ; formulation d'une source), 1 low · bc0e33ae
 - 2026-12-20 17:12 · E1 · review · lancé (Opus) · bc0e33ae
+- 2026-12-20 17:35 · H1 · review · passe 1 : 3 medium corrigés (cases resynchronisées ; effacer remet le parcours au début ; Annuler rend l'avancement), 2 low corrigés (garde en vol ; zones de clic 24 px) ; CI verte ; E2E parcours_guide 64/64 ; PR #257 · e99d2359
+- 2026-12-20 17:35 · H1 · review · passe 2 lancée (Sonnet) · e99d2359
