@@ -25,3 +25,8 @@ Base à jour (origin/main = 96f2b31b) au moment de juger ; rebasée ensuite sur 
 - Pre-existing · low · revue · reporté (I15) : l'E2E `cloud_catalog` CA1 attend six vrais fournisseurs, Scaleway (I15, #242) en fait sept ; échoue aussi sur main, hors de C5. Ajouter « Scaleway » à la liste `six` de `run_e2e.py`.
 - Complexité : 0 constat (feuilles de style et tests, aucune structure qui grossit).
 - Vérifié : contrôle rapide ; 932 tests ciblés (web, jetons, clavier, textes, langue, i18n, LLM, cartes de modèles, RAG) ; E2E `finitions_communes cloud_catalog llm_screen security_page diagnostic` (145/145) et `projection_pages linked_view` (114/114).
+
+### Passe 2 (2026-12-20, SHA revu 3f5f0ae4, CI verte sur 420a1c86 avant rebase sur main)
+- Aucun constat Important. CA9 (carte compacte 6 px, pastilles serrées, seuil 16), survol `:not(:disabled, [aria-disabled="true"])` sur boutons et onglets, test de gabarit (découpage des sélecteurs hors parenthèses, surcharge hors pages.css détectée) et E2E llm_screen « bleu, orange » : conformes, `finitions_communes` passe.
+- Pre-existing, corrigé : E2E `cloud_catalog` CA1 attendait 6 vrais fournisseurs et 8 cartes ; Scaleway (I15) en fait 7 et 9. Liste et compte alignés (commit à part).
+- Note : un `harness_error` « Modèle incompatible » (llama-cpp-python) est émis par la séance E2E ; sans lien avec C5.
