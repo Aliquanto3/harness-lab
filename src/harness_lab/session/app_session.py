@@ -241,7 +241,7 @@ from harness_lab.rag.corpus import (
 )
 from harness_lab.rag.retriever import Excerpt, SqliteVecRetriever
 from harness_lab.scenarios import EMPTY_PROGRAM, ScenariosContent, load_scenarios
-from harness_lab.session import compaction, llm_lab, llm_structured, undo
+from harness_lab.session import compaction, guide, llm_lab, llm_structured, undo
 from harness_lab.session.effects import (
     AuditAppend,
     Effect,
@@ -1269,6 +1269,13 @@ class AppSession:
         # and after a reset).
         self._scenarios: ScenariosContent | None = None
         self._active_scenario: str | None = None
+        # Lot H (H1): the guided tour. Shown by default; the setting survives a reset, the
+        # facts (`guide.evaluate`'s) restart at each launch. Under `_lock`; `_guide_lock`
+        # orders the `guide_changed` (the last one emitted is the last state computed).
+        self._guide_enabled = True
+        self._guide_facts: list[guide.Fact] = []
+        self._guide_emitted: dict[str, Any] | None = None
+        self._guide_lock = threading.Lock()
         self._load_scenarios()
         self._emit_memory()
         # V1.5 story 4 (CAP-4): the agent cases' executor, and its run under way (read under
@@ -1360,6 +1367,7 @@ class AppSession:
         self._emit_architecture()
         self._emit_bricks()
         self._emit_window_state()  # story 26: the window panel, before any model
+        self._emit_guide()  # H1
 
     def _drawn_components(self, brick: BrickDeclaration) -> list[Component]:
         """A tool or an MCP server is drawn only while its sub-option is enabled."""
@@ -1826,6 +1834,8 @@ class AppSession:
                 "system_prompt": {"text": text, "is_default": text == self._default_prompt},
             },
         )
+        # H1: `brick_off` and `prompt_changed` read the state the page was just sent.
+        self._guide_observe(("bricks", frozenset(wanted), text, text == self._default_prompt))
 
     def _journal(self) -> _RenderingJournal:
         """Languages (5/5): the journal, every `Message` of a payload written in the
@@ -6543,8 +6553,10 @@ class AppSession:
             self._memory_snapshot = None  # N1: the next conversation reads the memory again
             self._cache_cause = "reset"
             self._overflowed, self._overflow_plans = None, {}  # V1.4 story 4: card stale
+            self._guide_restart()  # H1: the tour starts again, as at a launch
             spend_reset = reset_conversation_spend(self.cfg.eur_per_usd)
         self._journal().emit("conversation_cleared", {})
+        self._emit_guide()
         self._emit_spend_reset(spend_reset)
         self._emit_architecture()
         self._refresh_preview()
@@ -6559,7 +6571,11 @@ class AppSession:
         state = undo.capture(self)
         if self._memory_error is not None:
             del state["_memory"]
-        return undo.UndoSnapshot(kind, 0.0, state, snapshot_conversation_spend())
+        snap = undo.UndoSnapshot(kind, 0.0, state, snapshot_conversation_spend())
+        # H1: the tour's progress, put back by « Annuler » but never compared (a tick or a
+        # chip after the erasure does not end the offer).
+        snap.guide_facts = list(self._guide_facts)
+        return snap
 
     def _undo_arm(self, snap: undo.UndoSnapshot) -> bool:
         """After the erasure: keep `snap` (one at a time) when the erasure changed something,
@@ -6610,6 +6626,8 @@ class AppSession:
                         held.update(value)
                     else:
                         setattr(self, name, value)
+                if snap.guide_facts is not None:
+                    self._guide_facts = list(snap.guide_facts)
                 after = self._mcp_wanted()
                 memory_back = self._memory != memory_before
                 restore_conversation_spend(snap.spend)
@@ -6625,6 +6643,7 @@ class AppSession:
             if memory_back:
                 self._emit_memory()
         self._reconfigured(before, after)
+        self._emit_guide()  # H1: the tour as it stood before the erasure
         return snap.kind
 
     def _emit_spend_reset(self, touched: bool) -> None:
@@ -7388,6 +7407,7 @@ class AppSession:
                 apply()
                 after = set(self._mcp_enabled) if "mcp" in self._wanted else set()
                 self._active_scenario = scenario_id
+                self._guide_facts = []  # H1: each launch, and the reset, restart the tour
                 spend_reset = reset_conversation_spend(self.cfg.eur_per_usd)
             journal = self._journal()
             journal.emit("conversation_cleared" if scenario_id else "harness_reset", {})
@@ -7455,6 +7475,113 @@ class AppSession:
             self._eval_run = None
             self.state, self.reason_text = "idle", None
         self._emit_state()
+
+    # ---------- lot H (H1): the guided tour, without any model ----------
+
+    def _guide_steps(self) -> tuple[str | None, list[Any]]:
+        """The active scenario and its steps (empty without any)."""
+        with self._lock:
+            active = self._active_scenario
+        scenario = self._scenarios.scenarios.get(active) if self._scenarios and active else None
+        return active, list(scenario.guide_steps or []) if scenario else []
+
+    def _guide_restart(self) -> None:
+        """Under `_lock`: the tour from its first step, the bricks as they stand (the last
+        `bricks` fact kept, so `brick_off` still sees them and `prompt_changed` counts from
+        here, as after a launch)."""
+        last = next((f for f in reversed(self._guide_facts) if f[0] == "bricks"), None)
+        self._guide_facts = [last] if last is not None else []
+
+    def _guide_observe(self, fact: guide.Fact, *, force: bool = False) -> None:
+        """A fact for `guide.evaluate`, then the state again. An agent cases' run changes the
+        configuration on its own: nothing it does checks a step. A `bricks` fact equal to the
+        last one recorded adds nothing (the cards are emitted often). `force`: emitted even
+        when unchanged (a box the learner unticked, that the session ticks again)."""
+        with self._lock:
+            if self._eval_run is not None:
+                return
+            if fact[0] == "bricks":
+                last = next((f for f in reversed(self._guide_facts) if f[0] == "bricks"), None)
+                if last == fact:
+                    return
+            self._guide_facts.append(fact)
+        self._emit_guide(force=force)
+
+    def guide_payload(self) -> dict[str, Any]:
+        """`guide_changed`: the setting, the scenario, each step done or not, the current one."""
+        active, steps = self._guide_steps()
+        with self._lock:
+            enabled, facts = self._guide_enabled, list(self._guide_facts)
+        done = guide.evaluate([s.done_when for s in steps], facts)
+        return {
+            "enabled": enabled,
+            "scenario": active,
+            "steps": [{"done": d} for d in done],
+            "current": guide.current(done),
+        }
+
+    def _emit_guide(self, *, force: bool = False) -> None:
+        """`guide_changed` when the state changed (or `force`); never tied to a turn."""
+        with self._guide_lock:
+            payload = self.guide_payload()
+            if payload == self._guide_emitted and not force:
+                return
+            self._guide_emitted = payload
+            self._journal().emit("guide_changed", payload, scope=TraceScope())
+
+    def set_guide_enabled(self, enabled: bool) -> None:
+        """Class (a): « Parcours guidé » in « ⋯ », or « Masquer le parcours »; kept by a reset."""
+        with self._lock:
+            self._guide_enabled = enabled
+        self._emit_guide()
+
+    def _guide_step(self, step: int) -> tuple[str, Any, int]:
+        """The active scenario's id, its step `step` and the number of steps; `KeyError`
+        without a scenario or such a step."""
+        active, steps = self._guide_steps()
+        if active is None or not 0 <= step < len(steps):
+            raise KeyError(step)
+        return active, steps[step], len(steps)
+
+    def guide_mark(self, step: int, done: bool) -> None:
+        """Class (a): a step ticked or unticked by hand. `KeyError` on an unknown step."""
+        self._guide_step(step)
+        # Always emitted: an untick the session overrides (a turn, a brick still off) must
+        # reach the page, whose box was unticked locally.
+        self._guide_observe(("mark", step, done), force=True)
+
+    def guide_signal(self, condition: str) -> None:
+        """Class (a): a condition only the page sees (`prompt_filled:i`, `compare_opened`).
+        `ValueError` on any other condition."""
+        name, _ = guide.parse(condition, guide.CONDITIONS)
+        if name not in guide.FRONT_CONDITIONS:
+            raise ValueError(condition)
+        self._guide_observe(("signal", condition))
+
+    def guide_do(self, step: int) -> None:
+        """Class (a): « Faire cette étape », once the page ran the existing intention (send,
+        brick, prompt, replay) and it was accepted: the Journal says the step was done for the
+        learner. A step the session cannot see done (reading, unfolding, filling the field,
+        opening the comparison) is checked here. No model call, nor cache, spend or counter.
+        `KeyError` on an unknown step."""
+        active, target, total = self._guide_step(step)
+        scenario = self._scenarios.scenarios[active] if self._scenarios else None
+        texts = (scenario.do_steps_text if scenario else None) or []
+        text = texts[step] if step < len(texts) else ""
+        self._journal().emit(
+            "guide_action",
+            {
+                "scenario": active,
+                "step": step,
+                "message_text": Message(
+                    "session.guide.done_for_you", n=step + 1, total=total, step=text
+                ),
+            },
+            scope=TraceScope(actor="user", trigger="user"),
+        )
+        name, _ = guide.parse(target.done_when, guide.CONDITIONS)
+        if name in guide.NON_BLOCKING:
+            self._guide_observe(("mark", step, True))
 
     def system_prompt_state(self) -> tuple[str, bool]:
         """The system prompt of the next turn, and whether it is the default one."""
@@ -8083,6 +8210,8 @@ class AppSession:
                     | self._turn_cost()
                     | self._turn_impact(),
                 )
+                if status == "completed" and self._eval_run is None:
+                    self._guide_observe(("turn",))  # H1: `turn_completed`
                 with self._lock:
                     self._cancel = None
                     if self._turn_called:  # lot A: `abandoned` only for a turn that

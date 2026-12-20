@@ -110,6 +110,7 @@ const store = {
   composerError: null,
   // Story 9b: the turn comparison open in Contexte LLM, UI state only: { left, right } turn ids.
   compare: null,
+  guide: null, // H1: the last `guide_changed` (the guided tour, as the session computed it)
   bricks: null, // last `bricks_changed` payload: cards and system prompt, as the session computed them
   // Story 14: the last `memory_changed` ({ entries, path, error_text }), as the session wrote it
   // (AD-1); the drawer's unsaved texts, by entry id (UI state only).
@@ -412,6 +413,9 @@ function applyEnvelope(envelope) {
       break;
     case "compaction_state":
       store.compactionState = p;
+      break;
+    case "guide_changed":
+      if (isLive(envelope)) store.guide = p; // H1
       break;
     case "scenario_changed":
       if (!isLive(envelope)) break;
@@ -1225,6 +1229,7 @@ function render() {
   renderOutboundSummary();
   updateBrickLinks();
   applyLinks();
+  renderGuide(); // H1: after the chat and the cards, whose nodes it points at
 }
 
 function el(tag, className, text) {
@@ -3644,6 +3649,13 @@ function renderScenarioInfo(scenario) {
       el("h3", "scenario-info-block-title", t(`main.scenario.${titleKey}`)),
       el("p", "scenario-info-text", text)
     );
+    if (kind === "do" && scenario.guide_steps?.length) {
+      // H1: the « À faire » text kept whole; the tour's steps are under the prompts.
+      const note = el("p", "scenario-info-text guide-info-note", t("main.h1_guide.info_note"));
+      note.id = "guide-info-note";
+      note.hidden = !store.guide?.enabled;
+      section.append(note);
+    }
     blocks.append(section);
   });
   popover.append(blocks);
@@ -3694,6 +3706,254 @@ function renderScenarioTodo(scenario) {
     node.hidden = !text;
     node.textContent = text;
   }
+}
+
+// ---------- lot H (H1): the guided tour, without any model ----------
+// The session evaluates the steps (`guide_changed`, AD-1); the page shows the last state,
+// points at the element to use (`guide-target`, `aria-current="step"`) and never moves the
+// focus, opens a menu or a pane by itself. The vocabulary is `session/guide.py`'s (a test
+// reads both lists).
+const GUIDE_TARGETS = ["chip", "send", "brick", "system_prompt_edit", "replay", "answer", "reasoning", "compare"];
+const GUIDE_ACTIONS = ["fill", "send", "brick_off", "set_system_prompt", "replay", "open_reasoning", "open_compare"];
+const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened"];
+
+let guideDrawn = null; // the key of the line last drawn
+let guideItemsFor = null; // the scenario and language whose step list is built
+let guideTargetNode = null;
+let guideBusy = false; // « Faire cette étape » under way: a second click sends nothing
+
+// The active scenario's tour, when the session's last state is about it; `null` otherwise.
+function guideState() {
+  const g = store.guide;
+  const scenario = findScenario(store.scenarios?.active);
+  const steps = scenario?.guide_steps;
+  if (!g || !scenario || g.scenario !== scenario.id || !steps?.length || g.steps.length !== steps.length) return null;
+  return { g, scenario };
+}
+
+function guideLine({ g, scenario }) {
+  if (g.current === null) return t("main.h1_guide.finished");
+  return t("main.h1_guide.step", {
+    n: String(g.current + 1),
+    total: String(g.steps.length),
+    text: scenario.do_steps_text?.[g.current] ?? "",
+  });
+}
+
+// The counter of the visible line, « Étape 2 sur 3 » (« 3 étapes faites » once finished).
+function guideCount({ g }) {
+  const total = String(g.steps.length);
+  return g.current === null ? t("main.h1_guide.count_done", { total }) : t("main.h1_guide.count", { n: String(g.current + 1), total });
+}
+
+// Calls the page makes for the tour only: never `postIntention`, which ends the « Annuler »
+// offer (D2) as a change of state does.
+function guidePost(path, body) {
+  return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+}
+
+// A condition only the page sees (`prompt_filled:i`, `compare_opened`), sent when a step of
+// the tour still waits for it.
+function guideSignal(condition) {
+  const state = guideState();
+  if (!state) return;
+  const waiting = state.scenario.guide_steps.some((s, i) => s.done_when === condition && !state.g.steps[i].done);
+  if (waiting) guidePost("/api/intentions/guide_mark", { signal: condition });
+}
+
+const guideVisible = (node) => Boolean(node?.isConnected && node.getClientRects().length);
+
+// The element the current step names, else its opener when it is hidden (« ⋯ » closed, a pane
+// out of view: the « Volets » menu), else nothing; the step's text names the place anyway.
+function guideTargetElement(state) {
+  if (!state) return null;
+  const { g, scenario } = state;
+  if (g.current === null) return document.getElementById("scenario-next");
+  const [name, arg] = scenario.guide_steps[g.current].target.split(":");
+  const byId = (id) => document.getElementById(id);
+  let node = null;
+  if (name === "chip") node = document.querySelectorAll("#suggested-prompts .suggested-prompt")[Number(arg)];
+  else if (name === "send") node = byId("composer-send");
+  else if (name === "brick") node = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(arg)}"] .brick-toggle`);
+  else if (name === "system_prompt_edit") {
+    // A greyed « Modifier » (the brick unavailable) is not pointed at: its card is, which says why.
+    node = byId("edit-system-prompt");
+    if (node?.disabled) node = node.closest("article.brick-card");
+  }
+  else if (name === "replay") node = byId("more-menu-panel").matches(":popover-open") ? byId("replay-last") : byId("more-actions");
+  else if (name === "answer") node = [...document.querySelectorAll("#chat .bubble-model")].at(-1);
+  else if (name === "reasoning") node = document.querySelector("#chat details.reasoning-block");
+  else if (name === "compare") node = byId("compare-turns");
+  if (!node || guideVisible(node)) return node ?? null;
+  const panes = byId("pane-menu-toggle");
+  return node.closest("[data-pane]") && guideVisible(panes) ? panes : null;
+}
+
+function applyGuideTarget(state, fresh) {
+  const node = guideTargetElement(state);
+  for (const other of document.querySelectorAll(".guide-target")) {
+    if (other === node) continue;
+    other.classList.remove("guide-target", "guide-glow");
+    if (other.getAttribute("aria-current") === "step") other.removeAttribute("aria-current");
+  }
+  if (node) {
+    node.classList.add("guide-target");
+    node.setAttribute("aria-current", "step");
+    // One glow when the step changes, never on a rebuilt node (no blinking).
+    if (fresh) node.classList.add("guide-glow");
+  }
+  guideTargetNode = node;
+}
+
+function buildGuideItems(state) {
+  const list = document.getElementById("guide-steps");
+  list.replaceChildren(
+    ...state.scenario.guide_steps.map((_, i) => {
+      const item = el("li", "guide-item");
+      const label = el("label", "guide-item-label");
+      const box = el("input", "guide-check");
+      box.type = "checkbox";
+      box.id = `guide-check-${i}`;
+      box.addEventListener("change", () => guidePost("/api/intentions/guide_mark", { step: i, done: box.checked }));
+      label.append(box, " ", el("span", "guide-item-text", state.scenario.do_steps_text?.[i] ?? ""));
+      item.append(label);
+      return item;
+    })
+  );
+}
+
+// Both « À faire » lines (the pane's, the projection banner) and the tour: the tour takes the
+// pane line's place while it is shown, and the banner (C3) says its current step.
+function renderGuide() {
+  const state = guideState();
+  const shown = Boolean(state?.g.enabled);
+  const scenario = findScenario(store.scenarios?.active);
+  const todoText = scenario?.todo_text ? `${t("main.scenario.scenario_todo_label")} ${scenario.todo_text}` : "";
+  const line = shown ? guideLine(state) : "";
+  const todo = document.getElementById("scenario-todo");
+  todo.hidden = shown || !todoText;
+  const banner = document.getElementById("scenario-todo-banner");
+  const bannerText = shown ? line : todoText;
+  if (banner.textContent !== bannerText) banner.textContent = bannerText;
+  banner.hidden = !bannerText;
+  document.getElementById("guide").hidden = !shown;
+  const note = document.getElementById("guide-info-note");
+  if (note) note.hidden = !shown;
+  const toggle = document.getElementById("guide-enabled");
+  toggle.checked = store.guide ? store.guide.enabled : true;
+  const key = shown ? JSON.stringify([scenario.id, state.g.steps, state.g.current, store.language?.language]) : null;
+  const fresh = key !== guideDrawn;
+  if (fresh) {
+    guideDrawn = key;
+    if (shown) {
+      const itemsKey = `${scenario.id}|${store.language?.language}`;
+      if (guideItemsFor !== itemsKey) {
+        guideItemsFor = itemsKey;
+        buildGuideItems(state);
+      }
+      const step = state.g.current === null ? null : scenario.guide_steps[state.g.current];
+      document.getElementById("guide-step").textContent = step ? scenario.do_steps_text?.[state.g.current] ?? "" : t("main.h1_guide.finished");
+      document.getElementById("guide-do").hidden = !step?.action;
+      const count = document.getElementById("guide-count");
+      count.textContent = guideCount(state);
+      count.title = t("main.h1_guide.see_all", { total: String(state.g.steps.length) });
+      document.querySelectorAll("#guide-steps .guide-item").forEach((item, i) => {
+        item.querySelector("input").checked = state.g.steps[i].done;
+        if (i === state.g.current) item.setAttribute("aria-current", "step");
+        else item.removeAttribute("aria-current");
+      });
+      document.getElementById("guide-live").textContent = line;
+    } else {
+      document.getElementById("guide-live").textContent = "";
+    }
+  }
+  if (shown) {
+    // Every render, not only a fresh one: a box unticked by hand that the session ticks again
+    // (its condition still holds) comes back with the same state.
+    document.querySelectorAll("#guide-steps .guide-check").forEach((box, i) => {
+      box.checked = Boolean(state.g.steps[i]?.done);
+    });
+  }
+  document.getElementById("guide-do").disabled = guideBusy;
+  applyGuideTarget(shown ? state : null, fresh);
+}
+
+// « Faire cette étape »: the existing intention first (send, brick, prompt, replay), its
+// refusal shown as it is (the step stays open); then the Journal's line (`guide_do`).
+async function guideDo() {
+  const state = guideState();
+  if (guideBusy || !state || state.g.current === null) return;
+  guideBusy = true;
+  document.getElementById("guide-do").disabled = true;
+  try {
+    await guideDoStep(state);
+  } finally {
+    guideBusy = false;
+    render();
+  }
+}
+
+async function guideDoStep(state) {
+  const index = state.g.current;
+  const { scenario } = state;
+  const [name, arg] = (scenario.guide_steps[index].action || "").split(":");
+  store.composerError = null;
+  let refusal = null;
+  try {
+    let response = null;
+    const input = document.getElementById("composer-input");
+    if (name === "fill") {
+      input.value = scenario.prompts[Number(arg)]; // the gesture asked: the field filled
+    } else if (name === "send") {
+      // Sent as it is: a different text the learner was writing stays in the field.
+      const prompt = scenario.prompts[Number(arg)];
+      response = await postIntention("/api/intentions/send", { message: prompt });
+      if (response.ok && input.value === prompt) input.value = "";
+    } else if (name === "brick_off") {
+      response = await postIntention("/api/intentions/brick", { brick: arg, wanted: false });
+    } else if (name === "set_system_prompt") {
+      response = await postIntention("/api/intentions/system_prompt", { text: scenario.guide_system_prompt_text });
+    } else if (name === "replay") {
+      response = await postIntention("/api/intentions/replay", {});
+    } else if (name === "open_reasoning") {
+      const block = document.querySelector("#chat details.reasoning-block");
+      if (block) block.open = true;
+      else refusal = t("main.h1_guide.no_reasoning");
+    } else if (name === "open_compare") {
+      if (shownTurns().length < 2) refusal = t("main.chat.compare_needs_two");
+      else openCompare();
+    } else {
+      return;
+    }
+    if (response && !response.ok) {
+      const body = await response.json().catch(() => ({}));
+      refusal = typeof body.detail === "string" ? body.detail : t("common.action_refused");
+    }
+  } catch {
+    refusal = t("main.h1_guide.no_answer");
+  }
+  if (refusal) {
+    store.composerError = refusal;
+    render();
+    return;
+  }
+  await guidePost("/api/intentions/guide_do", { step: index });
+  render();
+}
+
+function initGuide() {
+  const count = document.getElementById("guide-count");
+  count.addEventListener("click", () => {
+    const open = count.getAttribute("aria-expanded") !== "true";
+    count.setAttribute("aria-expanded", String(open));
+    document.getElementById("guide-steps").hidden = !open;
+  });
+  document.getElementById("guide-do").addEventListener("click", guideDo);
+  document.getElementById("guide-hide").addEventListener("click", () => guidePost("/api/intentions/guide_enabled", { enabled: false }));
+  const toggle = document.getElementById("guide-enabled");
+  toggle.addEventListener("change", () => guidePost("/api/intentions/guide_enabled", { enabled: toggle.checked }));
+  // « Rejouer » sits in « ⋯ »: the target follows the menu opened or closed.
+  document.getElementById("more-menu-panel").addEventListener("toggle", () => applyGuideTarget(store.guide?.enabled ? guideState() : null, false));
 }
 
 // Lot C (C2): « previous / next scenario » arrows beside the picker, in the program's order
@@ -3791,7 +4051,7 @@ function renderScenarioControls(state) {
     return;
   }
   chips.replaceChildren(
-    ...scenario.prompts.map((prompt) => {
+    ...scenario.prompts.map((prompt, i) => {
       const chip = el("button", "suggested-prompt", prompt);
       chip.type = "button";
       chip.setAttribute("aria-label", t("main.scenario.fill", { prompt }));
@@ -3800,6 +4060,7 @@ function renderScenarioControls(state) {
         const input = document.getElementById("composer-input");
         input.value = prompt;
         input.focus();
+        guideSignal(`prompt_filled:${i}`); // H1
       });
       return chip;
     })
@@ -4965,6 +5226,7 @@ function openCompare(left, right) {
     [left, right] = replayed ? [replayed.replayOf, replayed.id] : turns.slice(-2).map((t) => t.id);
   }
   store.compare = { left, right };
+  guideSignal("compare_opened"); // H1
   if (store.hiddenPanes.delete("ctx")) savePaneLayout(); // the badge shows it in Contexte LLM
   stage.bring("ctx", { quiet: true });
   if (store.focusedPane !== null && store.focusedPane !== "ctx") store.focusedPane = null;
@@ -6965,6 +7227,13 @@ function eventSummary(group) {
       return t("main.d2_undo.done");
     case "scenario_changed":
       return p.active ? (findScenario(p.active)?.title_text ?? p.active) : t("main.log.no_scenario");
+    case "guide_changed": {
+      // H1: « 2 étapes faites sur 4 », or whether the tour is shown.
+      const shown = t(p.enabled ? "main.h1_guide.log_shown" : "main.h1_guide.log_hidden");
+      if (!p.steps.length) return shown;
+      const done = p.steps.filter((s) => s.done).length;
+      return `${t("main.h1_guide.log_progress", { done: String(done), total: String(p.steps.length) })} · ${shown}`;
+    }
     default:
       return p.message_text ?? "";
   }
@@ -7923,6 +8192,7 @@ async function boot() {
   document.getElementById("clear-conversation").addEventListener("click", clearConversation);
   initCompactMenu(); // V1.4 story 4
   initMoreMenu(); // lot C (C1)
+  initGuide(); // lot H (H1)
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("replay-last").addEventListener("click", replayLast);
   document.getElementById("scenario-picker").addEventListener("change", launchScenario);
@@ -8027,6 +8297,7 @@ async function boot() {
     store.architecture = body.architecture_changed || { nodes: [], edges: [] };
     store.bricks = body.bricks_changed;
     store.scenarios = body.scenario_changed;
+    store.guide = body.guide_changed ?? null; // H1
     store.memory = body.memory_changed ?? null;
     handleWindowState(body.context_window_state);
     if (body.language) {

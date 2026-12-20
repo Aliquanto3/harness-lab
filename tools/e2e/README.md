@@ -952,3 +952,12 @@ d'autres (story 21) :
   projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
   scénario (15 caractères au moins), « Changer de modèle… », « Évaluer l'agent », nom du modèle
   (10 caractères) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
+- `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
+  factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;
+  « Faire cette étape » pour chaque type d'action (remplir, envoyer, éteindre, enregistrer le
+  prompt, rejouer, déplier, comparer) et sa ligne « Étape faite à votre place » au Journal ;
+  élément désigné (`aria-current="step"`), « ⋯ » désigné tant que le menu est fermé, focus jamais
+  déplacé ; fin de parcours sur « Scénario suivant » ; rechargement ; bandeau de projection
+  (contour de 4 px) ; thème sombre, `forced-colors` (contour `Highlight`), `prefers-reduced-motion`
+  (aucune lueur) ; « Masquer le parcours » gardé par « Réinitialiser », réaffiché depuis « ⋯ ».
+  Captures `h1-parcours-*.jpg`.

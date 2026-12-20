@@ -41,6 +41,10 @@
 # « À faire », `remember_text` « À retenir »), 60 à 120 mots en tout, lexique B2 ;
 # `trainer_notes_text` : réglages et notes d'animation, replié sous « Pour le formateur » ;
 # `do_steps_text` (facultatif) : une phrase par étape de `do_text`, pour la progression de H1 ;
+# `guide_steps` (H1, facultatif) : autant d'étapes que `do_steps_text`, chacune avec `target`
+# (élément désigné), `done_when` (condition de cochage) et `action` (« Faire cette étape »),
+# vocabulaire fermé de `session/guide.py`, jamais traduit ; `guide_system_prompt_text` : le
+# prompt système qu'enregistre l'action `set_system_prompt` ;
 # `todo_text` : la ligne « À faire » fixe de A1.
 # `stage_pane` (module) : le second volet en scène en mode projection (C3), à côté de la Vue
 # humain : `ctx` (défaut), `orch` ou `schema`.
@@ -89,6 +93,15 @@ scenarios:
   bare_llm:
     title_text: LLM nu
     todo_text: "Envoyez le prompt et voyez si le modèle connaît l'heure."
+    # Lot H (H1) : une phrase par étape du parcours guidé, et ses étapes techniques.
+    do_steps_text:
+      - "Choisissez le prompt suggéré."
+      - "Envoyez le message."
+      - "Lisez la réponse : le modèle a-t-il inventé l'heure ?"
+    guide_steps:
+      - {target: "chip:0", done_when: "prompt_filled:0", action: "fill:0"}
+      - {target: "send", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "answer", done_when: "manual"}
     brief:
       see_text: >-
         Toutes les briques sont éteintes : le modèle ne reçoit que votre message. Deux mots
@@ -117,6 +130,19 @@ scenarios:
   reasoning:
     title_text: Raisonnement (facultatif)
     todo_text: "Envoyez le prompt, dépliez le raisonnement, puis éteignez la brique et rejouez."
+    # Lot H (H1) : une phrase par étape du parcours guidé, et ses étapes techniques.
+    do_steps_text:
+      - "Envoyez le prompt."
+      - "Dépliez le raisonnement."
+      - "Éteignez la brique Raisonnement."
+      - "Rejouez le prompt."
+      - "Ouvrez « Comparer deux tours »."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "reasoning", done_when: "manual", action: "open_reasoning"}
+      - {target: "brick:reasoning", done_when: "brick_off:reasoning", action: "brick_off:reasoning"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Seule la brique Raisonnement est active, sur le LLM nu : le modèle écrit d'abord son
@@ -143,6 +169,17 @@ scenarios:
   short_memory:
     title_text: Mémoire courte
     todo_text: "Envoyez les deux prompts à la suite, puis éteignez la mémoire courte et renvoyez le second."
+    # Lot H (H1) : une phrase par étape du parcours guidé, et ses étapes techniques.
+    do_steps_text:
+      - "Envoyez le premier prompt (votre prénom et métier)."
+      - "Envoyez le second prompt."
+      - "Éteignez la mémoire courte sur sa carte."
+      - "Renvoyez le second prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "brick:short_memory", done_when: "brick_off:short_memory", action: "brick_off:short_memory"}
+      - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
     brief:
       see_text: >-
         Le harnais garde les échanges précédents et les renvoie au modèle à chaque tour : c'est la
@@ -164,6 +201,16 @@ scenarios:
   system_prompt:
     title_text: Prompt système
     todo_text: "Envoyez le prompt, changez le prompt système sur sa carte, puis rejouez."
+    # Lot H (H1) : une phrase par étape du parcours guidé, et ses étapes techniques.
+    do_steps_text:
+      - "Envoyez le prompt."
+      - "Modifiez le prompt système depuis sa carte."
+      - "Rejouez le prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "system_prompt_edit", done_when: "prompt_changed", action: "set_system_prompt"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+    guide_system_prompt_text: "Réponds toujours en une phrase, comme un pirate."
     brief:
       see_text: >-
         Le prompt système est une consigne que le harnais place en tête de chaque message. Le

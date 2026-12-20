@@ -1014,6 +1014,9 @@ class ScenarioEntry(BaseModel):
     trainer_notes_text: str  # E3: the folded « Pour le formateur » detail
     do_steps_text: list[str] | None = None
     prompts: list[str]
+    # Lot H (H1): the guided tour's steps (target, condition, action), technical.
+    guide_steps: list[dict[str, str | None]] | None = None
+    guide_system_prompt_text: str | None = None
 
 
 class ProgramModule(BaseModel):
@@ -1048,6 +1051,31 @@ class ScenarioChangedPayload(BaseModel):
 
 class HarnessResetPayload(BaseModel):
     pass
+
+
+# ---------- lot H (H1): the guided tour ----------
+
+
+class GuideStepState(BaseModel):
+    done: bool
+
+
+class GuideChangedPayload(BaseModel):
+    """The tour's state, as the session computed it (AD-1): the page only shows the last one.
+    `current` is the first step not done; `None` once all are, or without steps."""
+
+    enabled: bool
+    scenario: str | None
+    steps: list[GuideStepState]
+    current: int | None
+
+
+class GuideActionPayload(BaseModel):
+    """« Faire cette étape »: the step the page did for the learner, for the Journal."""
+
+    scenario: str
+    step: int = Field(ge=0)
+    message_text: str
 
 
 # ---------- languages (1/5, AD-19) ----------
@@ -2354,6 +2382,8 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "approval_resolved": ApprovalResolvedPayload,
     "scenario_changed": ScenarioChangedPayload,
     "harness_reset": HarnessResetPayload,
+    "guide_changed": GuideChangedPayload,
+    "guide_action": GuideActionPayload,
     "language_changed": LanguageChangedPayload,
     "memory_changed": MemoryChangedPayload,
     "model_load_started": ModelLoadStartedPayload,

@@ -55,6 +55,8 @@ class UndoSnapshot:
     before: dict[str, Any]
     spend: dict[str, Any]
     after: dict[str, Any] | None = None
+    # H1: the guided tour's facts, restored but kept out of `before`/`after` (never compared).
+    guide_facts: list[Any] | None = None
 
 
 def copy_state(state: dict[str, Any]) -> dict[str, Any]:

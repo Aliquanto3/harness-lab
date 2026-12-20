@@ -3859,6 +3859,142 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   display: none;
 }
 
+/* Lot H (H1): the guided tour, under the suggested prompts, in the « À faire » line's place;
+   one line (step, « Faire cette étape », « Masquer le parcours ») and the folded list. */
+.guide {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.guide[hidden],
+.guide-do[hidden] {
+  display: none;
+}
+
+/* A sentence that flows: the counter, the step, then its two commands as inline buttons. They
+   are commands, not words of the sentence: each keeps a 24 px high hit area (WCAG 2.5.8) by a
+   transparent `::before`, without making the line taller (C1: 138 px of conversation). */
+.guide-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.guide-step {
+  font-weight: 600;
+}
+
+.guide-count,
+.guide-action {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.guide-count,
+.guide-action {
+  position: relative;
+}
+
+.guide-count::before,
+.guide-action::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  min-height: 100%;
+  height: 24px;
+  transform: translateY(-50%);
+}
+
+.guide-action:disabled {
+  cursor: progress;
+}
+
+.guide-count {
+  font-weight: 700;
+  text-decoration-style: dotted;
+}
+
+.guide-count::after {
+  content: " ·";
+  display: inline-block;
+  text-decoration: none;
+}
+
+.guide-action {
+  margin-left: var(--spacing-1);
+  color: var(--color-primary);
+}
+
+.guide-count:focus-visible,
+.guide-action:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.guide-steps {
+  margin: var(--spacing-1) 0 0;
+  padding-left: var(--spacing-4);
+}
+
+.guide-steps[hidden] {
+  display: none;
+}
+
+.guide-item[aria-current="step"] {
+  font-weight: 600;
+}
+
+/* The element the current step names: a solid ring at its edge and a dashed outline set
+   apart, so the mark does not rest on the colour alone; one glow when the step changes. */
+.guide-target {
+  outline: 3px dashed var(--color-accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+:root.projection .guide-target {
+  outline-width: 4px;
+}
+
+.guide-target.guide-glow {
+  animation: guide-glow 1.2s ease-out 1;
+}
+
+@keyframes guide-glow {
+  from {
+    box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 2px var(--color-accent);
+  }
+  to {
+    box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 12px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-target.guide-glow {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .guide-target {
+    outline-color: Highlight;
+  }
+}
+
 /* Lot E (E5): the scenario's bricks the active model cannot offer. */
 .scenario-unavailable {
   margin: 0;
