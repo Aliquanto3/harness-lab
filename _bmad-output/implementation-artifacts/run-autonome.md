@@ -737,3 +737,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:22 · E6 · second-avis · lancé (Haiku) · b871297c
 - 2026-12-20 13:26 · E6 · second-avis · 1 medium (sortie du modèle dans le tour gardée en vue simple, raisonnement masqué), 5 low · b871297c
 - 2026-12-20 13:26 · E6 · review · lancé (Opus) · b871297c
+- 2026-12-20 13:30 · R3 · fusion · PR #248 MERGED (sans la légende de jauge, en attente d'Anaël) · 2a506c1a
+- 2026-12-20 13:30 · version · PR #252 MERGED, tag v2.6.0 et release publiés · 90b992b6
+- 2026-12-20 13:30 · F7 · fusion · PR #250 MERGED · acfaf450
+- 2026-12-20 13:30 · E2 · CI · rouge (test_global_memory attendait la mémoire globale en fin de module 1) ; test réaligné par l'orchestrateur, rebase sur acfaf450 · 93916f93
