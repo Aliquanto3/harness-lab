@@ -25,3 +25,6 @@ Base à jour (origin/main = d196d3ea, aucun rebase nécessaire). Rendu vérifié
 - Nit · low · relecture · corrigé : sur la page Sécurité, le crayon des outils qui écrivent tombait seul sur une ligne, sous le chevron (le bouton du nom est en `display: flex`). Il est maintenant dans le bouton, à côté du nom.
 - Pre-existing · low · relecture · reporté : `⊘` dans le nom d'un onglet MCP indisponible (mcp.js) est lu par le lecteur d'écran ; la raison est déjà liée par `aria-describedby`. À traiter avec l'E2E `mcp_lab_page`, qui l'attend.
 - Complexité : 0 constat (`setPicto` ne reconstruit un nœud qu'au changement de nom).
+
+### Passe 2 (2026-12-20, SHA revu f68daf92, CI absente : revue locale, base origin/main inchangée)
+- Aucun constat. Sprite : 52 `<symbol>`, tous avec `fill="none" stroke="currentColor"` (le 53e « match » est le commentaire d'en-tête), plus de classe `.s` ni de `<style>` ; aucun symbole plein. `i-return` présent. Garde-fou lu : il couvre ternaires, `||`, noms non alphabétiques et `marker(...)`. `_pictograms_resolve` échoue sur `missing` non vide ou `<use>` vide (46 `<use>`, 0 manquant). Page Sécurité : le crayon est `aria-hidden` dans le bouton en flex, nom accessible inchangé. E2E `security_page linked_view` : 101 réussies, seul échec connu « 8 flux Liste des modèles » (R3, main).
