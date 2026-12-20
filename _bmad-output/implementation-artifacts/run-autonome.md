@@ -744,3 +744,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:31 · G7 · dev · lancé (Sonnet), avant E4 (dépendance de texte seulement) · acfaf450
 - 2026-12-20 13:39 · E2 · fusion · PR #251 MERGED · f55b5195
 - 2026-12-20 13:39 · E1 · dev · lancé (Opus), étape 1 seulement : déroulé du module à valider par Anaël (point de contrôle), sans code · f55b5195
+- 2026-12-20 13:40 · G7 · dev · fini (commutateur de la brique Skills, skill chargé dans l'historique, préfixe système stable testé ; sources prompt caching du 2026-12-20) · da22c95b
+- 2026-12-20 13:40 · G7 · second-avis · lancé (Haiku) · da22c95b
