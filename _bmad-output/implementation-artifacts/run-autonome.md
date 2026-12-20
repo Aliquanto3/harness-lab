@@ -714,3 +714,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:51 · F7 · dev · fini (parcours de 5 étapes, 30 min, dans /llm#parcours, mode Essentiel forcé ; lien depuis la carte d'accueil ; total 465 min inchangé ; E2E accueil_harnais 43/43) · f2287614
 - 2026-12-20 12:51 · F7 · second-avis · lancé (Haiku) · f2287614
 - 2026-12-20 12:52 · F3 · fusion · PR #246 MERGED (CI verte après réalignement des gardes) · 07cd4f67
+- 2026-12-20 12:54 · F7 · second-avis · 1 medium (le lien #parcours écrase durablement le choix Complet enregistré), 3 low · f2287614
+- 2026-12-20 12:54 · F7 · décision · orchestrateur : étapes du préliminaire assumées plus courtes que les consignes E3 (30 à 80 mots), borne testée · f2287614
+- 2026-12-20 12:54 · F7 · review · lancé (Sonnet) · f2287614
