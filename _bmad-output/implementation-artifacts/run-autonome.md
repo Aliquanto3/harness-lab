@@ -219,3 +219,7 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:13 · K5 · dev · lancé (Sonnet) · 1ed00756
 - 2026-12-21 00:14 · J1 · CI · verte · ef53aa8c
 - 2026-12-21 00:14 · J1 · fusion · PR #281 MERGED b787acbe · b787acbe
+- 2026-12-21 00:14 · P0 · CI · verte après relance du job Windows (test de temps du banc serveur, sans lien) · faa1d50f
+- 2026-12-21 00:14 · P0 · fusion · PR #282 MERGED fb2a0b93 · fb2a0b93
+- 2026-12-21 00:14 · P0 · attente humaine · jouer le relevé local et cloud (commandes en tête de rapport-banc-planification-v2.md, plafond 2 $), confirmer les seuils, avant P1 et P3 · fb2a0b93
+- 2026-12-21 00:14 · N6 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #285) · 4033b4cb
