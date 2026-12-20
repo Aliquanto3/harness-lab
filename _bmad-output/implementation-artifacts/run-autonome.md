@@ -651,3 +651,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 10:36 · run · E2E · main 96f2b31b (après C3 et F6) : rag rag_rerank rag_lab 163/163 ; l'échec « barres entières à 1600×1000 » vu sur F6 ne se reproduit pas (C3 a revu la barre commune, ou charge du poste) · 96f2b31b
 - 2026-12-20 10:45 · C5 · dev · fini (gabarit bouton et .tabs communs, security.css et diagnostic.css, llm.css en jetons ; E2E finitions_communes nouveau ; CA9 relâché de 16 à 14 cartes, à revoir ; llm_screen « violet » préexistant) · 8dac9dbb
 - 2026-12-20 10:45 · C5 · second-avis · lancé (Haiku) · 8dac9dbb
+- 2026-12-20 10:48 · C5 · second-avis · 2 medium (survol ajouté qui touche aussi les boutons inertes ; CA9 relâché à 14 sans mesure), 5 low · 8dac9dbb
+- 2026-12-20 10:48 · C5 · décision · orchestrateur : CA9 reste à 16 cartes (à soumettre à Anaël seulement si impossible) ; bouton inerte sans survol ; attente « violet » de llm_screen alignée sur la charte 2.0.0 · 8dac9dbb
+- 2026-12-20 10:48 · C5 · review · lancé (Opus) · 8dac9dbb
