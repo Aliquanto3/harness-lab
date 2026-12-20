@@ -3619,6 +3619,8 @@ function renderScenarioNav(idle, busyReason) {
     const button = document.getElementById(id);
     setUnavailable(button, why || null);
     button.d1Why?.classList.add("c2-nav-reason");
+    // A bound (first, last, none chosen) lasts: the bar makes room for its reason (app.css).
+    button.d1Why?.classList.toggle("c2-nav-bound", idle);
   }
 }
 

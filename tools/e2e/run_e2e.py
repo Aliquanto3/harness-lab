@@ -22066,7 +22066,7 @@ def _bottom_bar_arrows(r: Run) -> None:
     end = page.evaluate("() => document.activeElement.id")
     r.check(
         on_next == "scenario-next"
-        and after not in ("scenario-prev", "scenario-next", "")
+        and after == "cache-gauge"
         and home == "scenario-prev"
         and end == "reset-button",
         "← → Début Fin : ‹ puis › puis la suite de la barre ; Début revient sur ‹",
@@ -22089,6 +22089,22 @@ def _bottom_bar_arrows(r: Run) -> None:
         "‹ grisé sur le premier scénario : sa raison est écrite et visible",
         str(prev),
     )
+    # Its reason sits over the bar's top edge: it must hide no control of the panes above.
+    hidden = page.evaluate(
+        """() => {
+          const why = document.querySelector('.top-bar > .c2-nav-reason');
+          if (!why) return ['raison absente'];
+          const w = why.getBoundingClientRect();
+          return [...document.querySelectorAll(
+            'main button, main input, main select, main textarea, main a, main summary')]
+            .filter((e) => e.checkVisibility() && !e.closest('.top-bar'))
+            .filter((e) => { const r = e.getBoundingClientRect();
+              return r.width && r.left < w.right && w.left < r.right
+                && r.top < w.bottom && w.top < r.bottom; })
+            .map((e) => e.id || e.textContent.trim().slice(0, 30));
+        }"""
+    )
+    r.check(not hidden, "la raison de ‹ ne recouvre aucune commande des volets", str(hidden))
 
 
 def _arch_zone_labels(r: Run) -> None:

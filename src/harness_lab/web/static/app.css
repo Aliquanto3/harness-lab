@@ -4938,6 +4938,24 @@ body > .site-nav {
   display: none;
 }
 
+/* A bound's reason (first scenario, none chosen) stays on screen: the panes give it its room
+   above the bar instead of having it hide their bottom (« Carte du harnais »). A turn's reason
+   passes, over the panes, as .top-status does. */
+.top-bar:has(> .c2-nav-reason.c2-nav-bound) {
+  margin-top: max(
+    0px,
+    calc(
+      1.25 * var(--typography-body-sm-font-size) + 3 * var(--spacing-1) + 2px -
+        var(--spacing-gutter)
+    )
+  );
+}
+
+.top-bar > .c2-nav-reason {
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
 /* ---------- lot C (C2, H-05): the bottom bar never cuts what names things ----------
    Last in the file: wins over the older minimums above. From 1280 px the bar holds on one
    line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
