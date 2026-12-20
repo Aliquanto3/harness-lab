@@ -841,3 +841,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:38 · R6 · second-avis · lancé (Haiku) ; la revue rebasera sur H7 et compactera « Une question ? » · 2f297c91
 - 2026-12-20 19:38 · E5 · dev · fini : scénario explain_simply au module 5, exemples familiers (bibliothécaire, club de lecture, crêpes) ; E2E 73/73 · fd047cd8
 - 2026-12-20 19:38 · E5 · second-avis · lancé (Haiku) · fd047cd8
+- 2026-12-20 19:39 · H4 · dev · lancé (Opus), étape 1 seulement : affichage des notes en projection, à valider par Anaël · e6e480a8
