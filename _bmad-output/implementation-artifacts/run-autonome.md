@@ -195,3 +195,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:59 · P0 · review · passe 2 (Sonnet) : aucun Important, 3 nits ; PR #282, CI en cours · faa1d50f
 - 2026-12-21 00:00 · L0 · review · passe 1 (Opus) : 1 high et 4 medium corrigés, dont l'environnement de l'enfant de mesure sans clé ni proxy ; règle 17/20 après réécriture de p11 et p12 ; PR ouverte, non fusionnée (incident et étiquettes à valider par Anaël) · 99928055
 - 2026-12-21 00:00 · L0 · review · passe 2 lancée (Sonnet, ciblée) · 99928055
+- 2026-12-21 00:01 · L0 · review · passe 2 (Sonnet) : aucun constat ; PR #283 laissée ouverte pour Anaël · 99928055
+- 2026-12-21 00:01 · L0 · attente humaine · décider du fichier api-20261220T224652480250.json (incident), valider les 20 étiquettes et le défaut [routing], mesurer deberta, juge local et cloud sur le PC cible, puis fusionner #283 · 99928055
