@@ -711,3 +711,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:43 · F7 · dev · lancé (Sonnet) · 1f5a8533
 - 2026-12-20 12:45 · C6 · review · passe 2 : aucun constat · d58ffb43
 - 2026-12-20 12:45 · C6 · décision · rebase sur F4 et E3 fusionnées, émojis de F4 remplacés avant fusion (dev Sonnet) · d58ffb43
+- 2026-12-20 12:51 · F7 · dev · fini (parcours de 5 étapes, 30 min, dans /llm#parcours, mode Essentiel forcé ; lien depuis la carte d'accueil ; total 465 min inchangé ; E2E accueil_harnais 43/43) · f2287614
+- 2026-12-20 12:51 · F7 · second-avis · lancé (Haiku) · f2287614
