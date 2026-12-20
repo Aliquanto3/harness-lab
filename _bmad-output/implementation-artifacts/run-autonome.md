@@ -559,3 +559,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:25 · G3 · review · lancé (Opus) · e6be9057
 - 2026-12-20 08:29 · G1 · review · passe 1 : 1 medium corrigé (version affichée après fermeture), 2 low corrigés ; PR ouverte ; passe 2 lancée (Sonnet) · d1b45832
 - 2026-12-20 08:32 · G1 · review · passe 2 : 0 constat · d1b45832
+- 2026-12-20 08:35 · G5 · review · passe 2 : 0 constat · ec6a08f7
+- 2026-12-20 08:35 · G5 · CI · verte 8/8 · ec6a08f7
+- 2026-12-20 08:35 · G5 · fusion · PR #231 MERGED · 44cdd86a
