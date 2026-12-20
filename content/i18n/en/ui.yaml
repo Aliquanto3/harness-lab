@@ -1993,6 +1993,15 @@ diagnostic:
   welcome_line2_none: "To start, pick a model below, then open the Harness."
   welcome_starter_mark: "To start with"
   welcome_harness_button: "Go to the Harness"
+  other_models:
+    tabs:
+      label: "Model types"
+      llm: "LLM"
+      others: "Other models"
+      pending: "The other models (embedding, reranking, decision, guardrails, compression) will appear here."
+      specialized_line:
+        one: "{count} specialised model: see the Other models tab"
+        other: "{count} specialised models: see the Other models tab"
   welcome_harness_reason_none: "Not available yet: no model is active. Pick a model below first."
   welcome_harness_reason_ready: "A model is active: the Harness uses it."
   welcome_filters_title: "Filters and sort"
@@ -2196,12 +2205,6 @@ models:
       one: "Unusable model ({count})"
       other: "Unusable models ({count})"
     hint: "These models were found but cannot be loaded here."
-  # E1: the models that are no chat model, in their own folded section.
-  specialized:
-    title:
-      one: "Specialised model (not for chat) ({count})"
-      other: "Specialised models (not for chat) ({count})"
-    hint: "These models were found, but they are not chat models (embedding, reranking, encoders): HarnessLab does not offer them as the active model."
   filters:
     name: "Filter the models"
     hosting: "Hosting"

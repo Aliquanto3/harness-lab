@@ -586,8 +586,9 @@ def _key_applied_at_once(r: Run) -> None:
 
 
 def _density_shown(r: Run) -> None:
-    """F12 (CA9): at 1600 x 900, the compact view shows at least 16 cards without scrolling
-    (all of them when the stack lists fewer than 16: then the first row on one line, 4 columns
+    """F12 (CA9): at 1600 x 900, the compact view shows at least 15 cards without scrolling
+    (J3: 16 before the tab bar took its line; all of them when the stack lists fewer than 15:
+    then the first row on one line, 4 columns
     at least); « Vue détaillée » gives back the current cards and the choice holds after a
     reload; the screenshots of both views."""
     page = r.page
@@ -618,7 +619,7 @@ def _density_shown(r: Run) -> None:
       };
     }"""
     m = page.evaluate(measure)
-    ok = m["visible"] >= min(16, m["total"]) and m["columns"] >= 4  # columns of cards
+    ok = m["visible"] >= min(15, m["total"]) and m["columns"] >= 4  # columns of cards
     r.check(
         ok
         and m["compact"] == 2
@@ -631,7 +632,7 @@ def _density_shown(r: Run) -> None:
         "CA9 : vue compacte par défaut à 1600 x 900, cartes basses sur deux lignes, sans "
         "ligne des sources, contrôles repliés, filtres sur une ligne : "
         f"{m['visible']} cartes visibles sans défilement sur {m['total']} "
-        f"(au moins {min(16, m['total'])})",
+        f"(au moins {min(15, m['total'])})",
         str(m),
     )
     r.shot("01c-diagnostic-vue-compacte")
@@ -11622,31 +11623,27 @@ def _diagnostic_card_states(r: Run) -> None:
             "section dépliée : par modèle, son nom, la raison et le message technique du chargeur",
             first_line.inner_text().replace("\n", " · "),
         )
-        # E1: the embedding model in its own folded section, out of the groups and of the
-        # unusable ones (the counter above leaves it out).
-        specialized = page.locator("details.specialized-models")
+        # E1 then J3: the embedding model has left the LLM tab; a line gives the number and opens
+        # the « Autres modèles » tab. Out of the groups and of the unusable ones, as before.
+        pointer = page.locator(".specialized-pointer a")
         r.check(
-            specialized.count() == 1
-            and specialized.get_attribute("open") is None
-            and specialized.locator("summary").inner_text()
-            == "Modèle spécialisé (hors conversation) (1)"
+            page.locator("details.specialized-models").count() == 0
+            and pointer.count() == 1
+            and pointer.inner_text() == "1 modèle spécialisé : voir l'onglet Autres modèles"
             and "e2e-embed" not in " ".join(page.locator(".publisher-group").all_inner_texts())
             and section.locator(".unusable-item", has_text="e2e-embed").count() == 0,
-            "E1 : modèle d'embedding dans « Modèle spécialisé (hors conversation) (1) », "
-            "repliée, "
-            "ni dans un groupe ni dans « non utilisables »",
-            specialized.locator("summary").inner_text() if specialized.count() else "absente",
+            "J3 : plus de section « spécialisés » ; la ligne « 1 modèle spécialisé : voir l'onglet "
+            "Autres modèles », le modèle ni dans un groupe ni dans « non utilisables »",
+            pointer.inner_text() if pointer.count() else "absente",
         )
-        specialized.locator("summary").click()
-        item = specialized.locator(".specialized-item")
+        pointer.click()
         r.check(
-            item.count() == 1
-            and "e2e-embed" in item.inner_text()
-            and "Modèle d'embedding (simulé)." in item.inner_text()
-            and item.get_by_role("button").count() == 0,
-            "E1 : dépliée, le modèle spécialisé dit son rôle, sans « Choisir »",
-            item.inner_text().replace("\n", " · ") if item.count() else "",
+            page.locator("#models-tab-other").get_attribute("aria-selected") == "true"
+            and page.locator("#models-panel-llm").is_hidden()
+            and page.url.endswith("#autres-modeles"),
+            "J3 : un clic sur la ligne ouvre l'onglet « Autres modèles »",
         )
+        page.locator("#models-tab-llm").click()
         section.scroll_into_view_if_needed()
         r.shot("44c-modeles-non-utilisables", full_page=True)
         page.reload()
@@ -24924,9 +24921,87 @@ def s_finitions_communes(r: Run) -> None:
         page.set_viewport_size({"width": 1600, "height": 1000})
 
 
+def s_other_models(r: Run) -> None:
+    """J3: the Modèles page's two tabs. The address keeps the open tab (`#autres-modeles`), the
+    Back button changes tab, the arrow keys move the focus with the tab, the welcome, the
+    checks and the other controls stay above, at 1280 x 720 and in projection."""
+    page = r.page
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+    expect(page.locator("#models-tab-other")).to_have_attribute(
+        "aria-selected", "true", timeout=20_000
+    )
+    r.check(
+        page.locator("#models-tab-llm").get_attribute("aria-selected") == "false"
+        and page.locator("#models-panel-llm").is_hidden()
+        and page.locator("#models-panel-other").is_visible()
+        and page.locator("#other-models-pending").inner_text().strip() != "",
+        "ouverte sur #autres-modeles : onglet « Autres modèles » choisi, zone des LLM masquée",
+    )
+    r.check(
+        page.locator("#models-tabs").bounding_box()["y"]
+        > page.locator("#checks-panel").bounding_box()["y"]
+        and page.locator("#models-tabs").bounding_box()["x"]
+        + page.locator("#models-tabs").bounding_box()["width"]
+        <= 1280,
+        "les onglets sont sous les contrôles et tiennent dans 1280 px",
+    )
+    # Back: LLM tab (no hash), then the other one again.
+    page.locator("#models-tab-llm").click()
+    expect(page.locator("#models-panel-llm")).to_be_visible(timeout=5_000)
+    r.check(
+        page.locator("#models-tab-llm").get_attribute("aria-selected") == "true"
+        and page.url.endswith("#llm")
+        and page.locator("#models-panel-other").is_hidden(),
+        "clic sur « LLM » : onglet LLM, adresse #llm, zone des LLM visible",
+        page.url,
+    )
+    page.go_back()
+    expect(page.locator("#models-panel-other")).to_be_visible(timeout=5_000)
+    r.check(
+        page.url.endswith("#autres-modeles")
+        and page.locator("#models-tab-other").get_attribute("aria-selected") == "true",
+        "retour arrière du navigateur : revient à l'onglet « Autres modèles »",
+        page.url,
+    )
+    # Keyboard: ArrowLeft then Enter on the tab list.
+    page.locator("#models-tab-other").focus()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("Enter")
+    expect(page.locator("#models-panel-llm")).to_be_visible(timeout=5_000)
+    r.check(
+        page.evaluate("document.activeElement.id") == "models-tab-llm"
+        and page.locator("#models-tab-llm").get_attribute("aria-selected") == "true",
+        "clavier : Flèche gauche puis Entrée ouvrent l'onglet voisin et le focus le suit",
+    )
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Enter")
+    expect(page.locator("#models-panel-other")).to_be_visible(timeout=5_000)
+    r.check(
+        page.evaluate("document.activeElement.id") == "models-tab-other",
+        "clavier : Flèche droite puis Entrée ouvrent « Autres modèles », focus sur lui",
+    )
+    # Projection: the tabs stay visible and the open tab is kept.
+    _toggle_projection(page)
+    r.check(
+        page.locator("#models-tabs").is_visible()
+        and page.locator("#models-tab-other").get_attribute("aria-selected") == "true"
+        and page.locator("#models-panel-other").is_visible(),
+        "mode projection : onglets visibles, onglet « Autres modèles » gardé",
+    )
+    page.reload()
+    expect(page.locator("#models-tab-other")).to_have_attribute(
+        "aria-selected", "true", timeout=20_000
+    )
+    r.shot("48a-modeles-onglet-autres")
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
+    ("other_models", s_other_models),  # J3: the Modèles page's tabs
     ("cloud_catalog", s_cloud_catalog),  # C5b: the providers' cards
     ("programme", s_programme),
     ("bare_llm", s_bare_llm),

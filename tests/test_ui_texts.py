@@ -460,3 +460,16 @@ def test_tour_line_buttons_are_named_pictograms_in_each_language(lang):
             assert isinstance(_node(catalogue, attrs[data]), str), (button, data)
             assert _node(catalogue, attrs[data]).strip(), (button, data)
         assert "data-i18n" not in attrs, button  # text would wipe the pictogram
+
+
+def test_the_models_tabs_texts_exist_in_every_language():
+    """J3: the two tabs, the waiting sentence and the pointer line that replaced the folded
+    « Modèles spécialisés » section (whose texts are gone)."""
+    for lang in ("fr", *TRANSLATED):
+        catalogue = FRENCH if lang == "fr" else _read(CONTENT / "i18n" / lang / "ui.yaml")
+        tabs = catalogue["diagnostic"]["other_models"]["tabs"]
+        assert set(tabs) == {"label", "llm", "others", "pending", "specialized_line"}, lang
+        assert set(tabs["specialized_line"]) == {"one", "other"}, lang
+        assert all("{count}" in tabs["specialized_line"][k] for k in ("one", "other")), lang
+        assert "specialized" not in catalogue["models"], lang
+    assert FRENCH["diagnostic"]["other_models"]["tabs"]["others"] == "Autres modèles"

@@ -730,3 +730,26 @@ def test_other_models_route_lists_the_registry_without_loading_anything(monkeypa
     assert len(keys) == len(set(keys))
     assert "decision:openrouter" in keys and "compression:rules" in keys
     assert body["undeclared"] == []
+
+
+def test_the_models_page_has_two_tabs_and_a_second_panel(monkeypatch, tmp_path):
+    """J3: « LLM » (selected, holds the existing zones) and « Autres modèles » (hidden), the
+    welcome and the checks above them; the tabs script and style are served."""
+    client = _client(_build(monkeypatch, tmp_path))
+    page = client.get("/diagnostic").text
+    assert 'id="models-tabs" role="tablist"' in page
+    assert 'id="models-tab-llm" data-tab="llm" aria-selected="true"' in page
+    assert 'id="models-tab-other" data-tab="other" aria-selected="false"' in page
+    assert (
+        'id="models-panel-other" role="tabpanel" aria-labelledby="models-tab-other" hidden' in page
+    )
+    tabs = page.index('id="models-tabs"')
+    assert page.index('id="welcome"') < page.index('id="checks-panel"') < tabs
+    assert tabs < page.index('id="filters-panel"') < page.index('id="candidates"')
+    assert page.index('id="candidates"') < page.index('id="models-panel-other"')
+    assert 'foldedNode("specialized"' not in page and "specializedOpen" not in page
+    script = client.get("/static/other-models.js")
+    assert script.status_code == 200
+    assert '"autres-modeles"' in script.text and "hashchange" in script.text
+    assert "ArrowRight" in script.text
+    assert client.get("/static/other-models.css").status_code == 200

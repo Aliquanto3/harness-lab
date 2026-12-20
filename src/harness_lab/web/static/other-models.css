@@ -1,0 +1,26 @@
+/* J3: the « Autres modèles » tab of the Modèles page (the tabs themselves use the common
+   `.tabs` of pages.css). J4 adds the cards here. */
+.models-panel[hidden] {
+  display: none;
+}
+
+.other-models-pending {
+  margin: var(--spacing-3) 0;
+  color: var(--color-ink-soft);
+}
+
+.specialized-pointer {
+  margin: var(--spacing-3) 0;
+  color: var(--color-ink-soft);
+}
+
+/* The tabs sit between the controls and the cards: kept low so the compact view still shows
+   its sixteen cards at 1600 x 900 (F12, CA9). */
+#models-tabs {
+  margin: 0 0 var(--spacing-1);
+}
+
+#models-tabs [role="tab"] {
+  padding: 2px var(--spacing-3);
+  line-height: 1.2;
+}
