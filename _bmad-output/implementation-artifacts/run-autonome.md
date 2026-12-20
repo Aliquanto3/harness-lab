@@ -134,3 +134,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:24 · L1 · décision · lancement différé : RAM libre 2,9 Go, 2 stories en développement (Q0, J1) · -
 - 2026-12-20 23:25 · Q0 · dev · fini : banc tools/bench/v2q0_user_docs_bench.py, 21 tests, dry-run ; pypdf et pypdfium2 passés ici, docling-rs non passé (RAM libre 3 Go) : à rejouer par Anaël · d1e6717f
 - 2026-12-20 23:25 · Q0 · second-avis · lancé (Haiku) · d1e6717f
+- 2026-12-20 23:26 · L1 · dev · lancé (Opus), RAM libre 3,1 Go, 2 stories en développement (J1, L1) · 28c4313e
