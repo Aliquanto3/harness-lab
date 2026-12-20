@@ -913,3 +913,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 22:32 · H3 · dev · rebase sur H5 lancé (Sonnet) : conflits CHANGELOG, guide, E2E · a4b68dde
 - 2026-12-20 22:40 · H3 · dev · rebase sur H5 fini, conflits résolus des deux côtés ; E2E 136/136 · 65d208e3
 - 2026-12-20 22:53 · H3 · fusion · PR #273 MERGED d030032b
+- 2026-12-20 22:54 · R9 · dev · lancé (Sonnet) : conversation ≥ 138 px sur tous les scénarios à 1280×720 · d030032b

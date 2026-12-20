@@ -136,7 +136,7 @@ development_status:
   g7-placement-d-un-skill-charge-presente-comme-un-choix: done
   g8-mcp-sans-etat-sur-le-serveur-local-du-glossaire: done
 
-  epic-h: in-progress  # guide et outils du formateur
+  epic-h: done  # guide et outils du formateur
   h1-parcours-guide-scripte: done
   h2-parcours-eclair-et-progression-sauvegardee: done
   h3-quiz-de-fin-de-module-et-predire-avant-de-voir: done
