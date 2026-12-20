@@ -266,3 +266,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:36 · K5 · review · passe 1 (Opus) : 1 medium corrigé (test par le vrai chargement), 1 low important (titre de l'encadré), 4 low ; PR ouverte · 048b51bd
 - 2026-12-21 00:36 · K5 · review · passe 2 lancée (Sonnet, ciblée) · 048b51bd
 - 2026-12-21 00:39 · K5 · review · passe 2 (Sonnet) : conflit avec N6 dans test_scenarios résolu (marqueurs d'abord commités puis retirés), correctifs tenus ; PR #290 · 12b93076
+- 2026-12-21 00:39 · L8 · CI · verte · bd602c54
+- 2026-12-21 00:39 · L8 · fusion · PR #288 MERGED 40bd3ba7 · 40bd3ba7
+- 2026-12-21 00:39 · L8 · attente humaine · jouer les 6 vérifications avec --spend (< 0,01 $, commande dans essai-images-cloud.md), puis trancher la décision 19 (garder L9 et L10 : 25 stories ; les retirer : 23) · 40bd3ba7

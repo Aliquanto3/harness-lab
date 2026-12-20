@@ -117,7 +117,7 @@ development_status:
   l5-routeur-modeles-decision-debut-tour: backlog
   l6-brique-routage-carte-etape-orchestration: backlog
   l7-scenarios-textes-choisir-modele-selon: backlog
-  l8-essai-images-chez-modeles-cloud: review
+  l8-essai-images-chez-modeles-cloud: done
   l9-image-vers-modele-vision-format: backlog
   l10-image-vers-modele-vision-joindre: backlog
   m0-essai-a2a-1-0-forme: done
