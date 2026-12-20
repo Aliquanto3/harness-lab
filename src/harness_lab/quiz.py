@@ -6,7 +6,9 @@ keeps them in its memory only (nothing is written to disk, nothing reaches the m
 `modules` maps a module key (`m1` to `m11`, its place in the programme) to its questions.
 `predictions` names a scenario and the number (from 0) of one of its suggested prompts: the
 question is asked when that prompt is sent. `brick_off` (optional) keeps the question for the
-moments the brick is switched off. `answer` is the number (from 1) of the one right option."""
+moments the brick is switched off; `requires` (optional) keeps it for a state its right answer
+needs: `hook_on:<id>` (the hooks brick on with that hook ticked) or `trio_broken` (a side of the
+« trio létal » removed). `answer` is the number (from 1) of the one right option."""
 
 from __future__ import annotations
 
@@ -51,6 +53,8 @@ class Prediction(Choice):
     scenario: str = Field(min_length=1)
     prompt: int = Field(ge=0)  # the number, from 0, of the scenario's suggested prompt
     brick_off: str | None = None  # asked only while this brick is switched off
+    # Review H3: asked only in the state its right answer needs (`hook_on:h1`, `trio_broken`).
+    requires: str | None = Field(default=None, pattern=r"^(hook_on:[a-z0-9_]+|trio_broken)$")
     happened_text: str = Field(min_length=1)  # what the demo recalls after the answer
 
 
@@ -67,7 +71,7 @@ class QuizContent(BaseModel):
                 raise ValueError(f"modules.{key}: a key like `m3` is expected")
             if not 2 <= len(questions) <= 3:
                 raise ValueError(f"modules.{key}: two or three questions are expected")
-        seen = [(p.scenario, p.prompt, p.brick_off) for p in self.predictions]
+        seen = [(p.scenario, p.prompt, p.brick_off, p.requires) for p in self.predictions]
         if len(set(seen)) != len(seen):
             raise ValueError("predictions: two of them ask the same moment")
         return self

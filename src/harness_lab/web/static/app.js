@@ -1247,6 +1247,7 @@ function render() {
   updateBrickLinks();
   applyLinks();
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
+  syncQuizChip(findScenario(store.scenarios?.active)); // H3: « Quiz du module », in the composer's row
   renderTrainerMode(); // H4
 }
 
@@ -4273,7 +4274,6 @@ function renderScenarioControls(state) {
   // chip per suggested prompt.
   const scenario = findScenario(store.scenarios?.active);
   renderScenarioUnavailable(scenario ? store.scenarios?.unavailable ?? [] : []);
-  syncQuizChip(scenario);
   if (renderedGuide === scenario) return;
   // A refresh of the same scenario (same id, new object) updates the text without the glow.
   const sameScenario = Boolean(scenario) && renderedGuide?.id === scenario.id;
@@ -4302,7 +4302,6 @@ function renderScenarioControls(state) {
       return chip;
     })
   );
-  syncQuizChip(scenario); // H3: after the prompts, in the same row
 }
 
 // Lot E (E5): the bricks the scenario wants and the active model cannot offer, each with its
@@ -4378,29 +4377,34 @@ function openModuleQuiz(key, from) {
   openQuiz(key, t("main.scenario.module_short", { n: key.slice(1), title: mod.title_text }), from);
 }
 
-// « Quiz du module » joins the suggested prompts once the module's last scenario is done: every
-// scenario of the module that the path shown (the whole programme or the chosen journey) holds.
+// « Quiz du module » shows once the module's last scenario is done: every scenario of the module
+// that the path shown (the whole programme or the chosen journey) holds. Review H3 (rule C1): as a
+// chip among the suggested prompts it added a row (native_tools, 1280 x 720: 97 -> 61 px of
+// conversation), and at the end of the « À faire » line it still wrapped it (97 -> 81 px). It
+// now sits in the composer's row, before « Envoyer », as a pictogram named by its aria-label and
+// title (as the tour's buttons, R6): the field gives up the width, no row is ever added.
 function syncQuizChip(scenario) {
-  const chips = document.getElementById("suggested-prompts");
   const mod = scenario ? moduleOfScenario(scenario.id) : null;
   const path = new Set(scenarioOrder());
   const wanted = mod ? mod.scenarios.filter((id) => path.has(id)) : [];
   const done = new Set(store.scenarios?.progress?.done ?? []);
   const show = Boolean(mod) && wanted.length > 0 && wanted.every((id) => done.has(id)) && questionsOf(mod.key).length > 0;
-  const kept = chips.querySelector(".quiz-chip");
+  const kept = document.querySelector("#composer .quiz-chip");
   if (!show) {
     kept?.remove();
     return;
   }
-  if (kept?.dataset.module === mod.key) return;
+  const name = t("main.h3_quiz.chip");
+  if (kept?.dataset.module === mod.key && kept.title === name) return;
   kept?.remove();
-  const button = el("button", "suggested-prompt quiz-chip");
+  const button = el("button", "quiz-chip");
   button.type = "button";
   button.dataset.module = mod.key;
+  button.setAttribute("aria-label", name);
+  button.title = name;
   prependPicto(button, "cap");
-  button.append(t("main.h3_quiz.chip"));
   button.addEventListener("click", () => openModuleQuiz(mod.key, button));
-  chips.append(button);
+  document.getElementById("composer").insertBefore(button, document.getElementById("composer-send"));
 }
 
 // The prediction to ask before this message is sent, and the person's answer: `{}` when none is
@@ -4411,8 +4415,14 @@ async function predictionStep(message) {
   const scenario = findScenario(store.scenarios?.active);
   const index = scenario ? scenario.prompts.indexOf(message) : -1;
   if (index < 0) return {};
-  const off = new Set((store.bricks?.bricks ?? []).filter((b) => b.wanted === false).map((b) => b.id));
-  const prediction = predictionFor(scenario.id, index, off);
+  const bricks = store.bricks?.bricks ?? [];
+  const facts = new Set(bricks.filter((b) => b.wanted === false).map((b) => `brick_off:${b.id}`));
+  // Review H3: the state a question's right answer needs (a hook ticked, the trio broken).
+  for (const option of bricks.find((b) => b.id === "hooks" && b.wanted !== false)?.options ?? []) {
+    if (option.enabled) facts.add(`hook_on:${option.id}`);
+  }
+  if (store.bricks?.trifecta && !store.bricks.trifecta.complete) facts.add("trio_broken");
+  const prediction = predictionFor(scenario.id, index, facts);
   if (!prediction) return {};
   const answer = await askPrediction(prediction, document.getElementById("composer"), document.getElementById("composer-send"));
   if (!answer) return null;

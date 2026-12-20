@@ -95,7 +95,22 @@ def test_every_prediction_points_at_an_existing_scenario_and_prompt():
             assert p.prompt < len(scenario["prompts"]), (lang, p.scenario, p.prompt)
             if p.brick_off:
                 assert p.brick_off in data["scenarios"][p.scenario]["bricks"], (lang, p.scenario)
+            if p.requires and p.requires.startswith("hook_on:"):
+                # Review H3: the hook the right answer needs is ticked at the launch.
+                assert p.requires.removeprefix("hook_on:") in scenario.get("hooks", []), lang
+            if p.requires == "trio_broken":
+                assert scenario.get("show_trifecta"), (lang, p.scenario)
             assert 2 <= len(p.options_text) <= 4 and 1 <= p.answer <= len(p.options_text)
+
+
+def test_a_prediction_whose_answer_needs_a_state_names_it():
+    # Review H3: the hook's and the trio's questions are true only in their state.
+    by_scenario = {p.scenario: p for p in quiz.load_quiz("fr").predictions}
+    assert by_scenario["hooks"].requires == "hook_on:h1"
+    assert by_scenario["lethal_trio"].requires == "trio_broken"
+    base = by_scenario["hooks"].model_dump()
+    with pytest.raises(ValueError):
+        quiz.Prediction.model_validate({**base, "requires": "anything"})
 
 
 def test_translations_keep_the_same_structure_answers_and_targets():
@@ -112,10 +127,10 @@ def test_translations_keep_the_same_structure_answers_and_targets():
                 assert translated.question_text != q.question_text, (lang, key)
                 assert translated.explanation_text != q.explanation_text, (lang, key)
         assert [
-            (p.scenario, p.prompt, p.brick_off, p.answer, len(p.options_text))
+            (p.scenario, p.prompt, p.brick_off, p.requires, p.answer, len(p.options_text))
             for p in other.predictions
         ] == [
-            (p.scenario, p.prompt, p.brick_off, p.answer, len(p.options_text))
+            (p.scenario, p.prompt, p.brick_off, p.requires, p.answer, len(p.options_text))
             for p in french.predictions
         ]
         for p, translated in zip(french.predictions, other.predictions, strict=True):
@@ -158,6 +173,7 @@ def test_the_endpoint_serves_the_session_language_without_touching_the_session()
         "scenario",
         "prompt",
         "brick_off",
+        "requires",
         "happened_text",
     }
     assert get_journal().events_since(mark) == []  # nothing emitted: no state, no journal

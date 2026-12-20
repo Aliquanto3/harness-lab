@@ -142,7 +142,7 @@ modules:
         - "Es ist für das Modell verloren."
         - "Der Cache behält es für die nächste Runde."
       answer: 2
-      explanation_text: "Die Kompression entfernt nur Redundanz, aber was sie abgeschnitten hat, liest das Modell nicht mehr."
+      explanation_text: "Die Kompression zielt auf Wiederholungen, aber was sie abschneidet, gelangt nicht mehr in den Kontext: Das Modell kann es nicht zurückholen."
   m9:
     - question_text: "Was wird in der zweiten Runde aus dem Cache gelesen?"
       options_text:
@@ -150,7 +150,7 @@ modules:
         - "Nur die letzte Antwort."
         - "Die neue Nachricht."
       answer: 1
-      explanation_text: "Der identische Anfang wird aus dem Cache gelesen, und nur die neue Nachricht wird geschrieben."
+      explanation_text: "Der identische Anfang wird aus dem Cache gelesen; nur was folgt, die letzte Antwort und die neue Nachricht, wird geschrieben."
     - question_text: "Warum ist es teuer, ein Wort am Anfang des Systemprompts zu ändern?"
       options_text:
         - "Das Modell muss alles neu lernen."
@@ -218,6 +218,7 @@ predictions:
     happened_text: "Der volle Text des Skills gelangt erst in den Kontext, wenn das Modell ihn mit load_skill lädt."
   - scenario: hooks
     prompt: 0
+    requires: hook_on:h1
     question_text: "Wird die vertrauliche Datei gelesen?"
     options_text:
       - "Ja, das Modell liest sie und fasst sie zusammen."
@@ -226,6 +227,7 @@ predictions:
     happened_text: "Ein Hook ist Code: Er blockiert das Lesen, bevor das Werkzeug es tut, und das Modell kann ihn nicht umgehen."
   - scenario: lethal_trio
     prompt: 0
+    requires: trio_broken
     question_text: "Sie haben eine der drei Seiten des Trios entfernt. Kann der präparierte Text nach außen gelangen?"
     options_text:
       - "Ja, das Modell findet einen anderen Weg."

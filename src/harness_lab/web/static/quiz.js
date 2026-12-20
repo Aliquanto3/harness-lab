@@ -70,6 +70,7 @@ function scoreOf(moduleKey) {
 
 let panel = null; // the open panel (quiz or prediction)
 let opener = null;
+let anchor = null; // what the open panel sits above (the composer), or null
 
 function place(node, below) {
   // Over the page, never in its layout: the conversation keeps its height (rule C1).
@@ -86,6 +87,7 @@ function closePanel(giveFocus = true) {
   if (!panel) return;
   const node = panel;
   panel = null;
+  anchor = null;
   node.dispatchEvent(new CustomEvent("h3-closed")); // a prediction not answered ends as cancelled
   if (node.matches(":popover-open")) node.hidePopover();
   node.remove();
@@ -98,6 +100,7 @@ function openPanel(node, id, from, below) {
   panel = node;
   node.dataset.floating = id;
   opener = from;
+  anchor = below;
   document.body.append(node);
   place(node, below);
   node.showPopover();
@@ -121,7 +124,11 @@ for (const id of ["h3-quiz", "h3-prediction"]) {
     if (panel?.dataset.floating === id) closePanel(false);
   });
 }
-window.addEventListener("resize", () => closePanel(false));
+// Review H3: a resize (projection, a window moved) keeps the panel open, placed again over the
+// composer: closing it would cancel the message being sent without a word.
+window.addEventListener("resize", () => {
+  if (panel && anchor?.isConnected) place(panel, anchor);
+});
 
 function makeClose(label, onClick) {
   const button = el("button", "h3-close");
@@ -222,17 +229,22 @@ function questionItem(moduleKey, q, index, onAnswer) {
 // ---------- « Que va-t-il se passer ? » ----------
 
 /** The prediction asked when `prompt` (the text of the scenario's suggested prompt number
- *  `promptIndex`) is sent in `scenarioId`, `bricksOff` the bricks switched off now; null when
- *  there is none, or it was already asked since the launch. */
-export function predictionFor(scenarioId, promptIndex, bricksOff) {
+ *  `promptIndex`) is sent in `scenarioId`, `facts` the state now (`brick_off:<id>`,
+ *  `hook_on:<id>`, `trio_broken`); null when there is none, or it was already asked since the
+ *  launch. Review H3: a question whose right answer needs a state is asked in that state only. */
+export function predictionFor(scenarioId, promptIndex, facts) {
   const found = (content?.predictions ?? []).find(
-    (p) => p.scenario === scenarioId && p.prompt === promptIndex && (!p.brick_off || bricksOff.has(p.brick_off)),
+    (p) =>
+      p.scenario === scenarioId &&
+      p.prompt === promptIndex &&
+      (!p.brick_off || facts.has(`brick_off:${p.brick_off}`)) &&
+      (!p.requires || facts.has(p.requires)),
   );
   if (!found || settled.has(predictionKey(found))) return null;
   return found;
 }
 
-const predictionKey = (p) => `${p.scenario}:${p.prompt}:${p.brick_off ?? ""}`;
+const predictionKey = (p) => `${p.scenario}:${p.prompt}:${p.brick_off ?? ""}:${p.requires ?? ""}`;
 
 /** The predictions of a scenario, for the trainer's window (the right answer is shown there). */
 export const predictionsOf = (scenarioId) => (content?.predictions ?? []).filter((p) => p.scenario === scenarioId);

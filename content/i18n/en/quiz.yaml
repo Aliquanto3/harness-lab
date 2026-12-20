@@ -142,7 +142,7 @@ modules:
         - "It is lost to the model."
         - "The cache keeps it for the next turn."
       answer: 2
-      explanation_text: "Compression only removes redundancy, but what it cut is no longer read by the model."
+      explanation_text: "Compression targets repetition, but what it cuts no longer enters the context: the model cannot get it back."
   m9:
     - question_text: "What is read from the cache on the second turn?"
       options_text:
@@ -150,7 +150,7 @@ modules:
         - "Only the last answer."
         - "The new message."
       answer: 1
-      explanation_text: "The identical start is read from the cache, and only the new message is written."
+      explanation_text: "The identical start is read from the cache; only what follows, the last answer and the new message, is written."
     - question_text: "Why does changing one word at the start of the system prompt cost a lot?"
       options_text:
         - "The model has to learn everything again."
@@ -218,6 +218,7 @@ predictions:
     happened_text: "The skill's full text only enters the context when the model loads it with load_skill."
   - scenario: hooks
     prompt: 0
+    requires: hook_on:h1
     question_text: "Will the confidential file be read?"
     options_text:
       - "Yes, the model reads it and summarizes it."
@@ -226,6 +227,7 @@ predictions:
     happened_text: "A hook is code: it blocks the reading before the tool does it, and the model cannot get around it."
   - scenario: lethal_trio
     prompt: 0
+    requires: trio_broken
     question_text: "You have removed one of the trio's three sides. Can the trapped text leave for the outside?"
     options_text:
       - "Yes, the model will find another way."

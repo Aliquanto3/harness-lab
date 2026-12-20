@@ -23894,17 +23894,22 @@ def s_memo(r: Run) -> None:
 
 
 def _trainer_settled(r: Run, window: Page, title: str) -> None:
-    """The trainer's window replays the whole journal and shows every earlier scenario on the
-    way (H3): waits until it shows `title` and keeps showing it."""
-    ok, _ = r.poll(
-        lambda: (
-            window.locator("#trainer-scenario").inner_text() == title
-            and not time.sleep(1.5)
-            and window.locator("#trainer-scenario").inner_text() == title
-        ),
-        45,
+    """The trainer's window replays the whole journal before it draws anything (review H3): the
+    first scenario it shows is the current one, never an earlier one on the way."""
+    window.evaluate(
+        """() => { window.__trainerSeen = [];
+          new MutationObserver(() => {
+            const t = document.getElementById('trainer-scenario')?.textContent;
+            if (t && window.__trainerSeen.at(-1) !== t) window.__trainerSeen.push(t);
+          }).observe(document.body, { childList: true, subtree: true, characterData: true }); }"""
     )
-    r.check(ok, f"/formateur : la fenêtre a fini de rejouer le journal et montre « {title} »")
+    ok, _ = r.poll(lambda: window.locator("#trainer-scenario").inner_text() == title, 45)
+    seen = window.evaluate("() => window.__trainerSeen")
+    r.check(
+        ok and set(seen) <= {title},
+        f"/formateur : la fenêtre montre « {title} » sans afficher les scénarios rejoués avant",
+        str(seen[:5]),
+    )
 
 
 def s_quiz_prediction(r: Run) -> None:
@@ -23968,6 +23973,19 @@ def s_quiz_prediction(r: Run) -> None:
         f"{height} -> {chat_height()}",
     )
     r.shot("h3-prediction")
+    # Review H3: a resize keeps the box open, placed again over the composer (nothing cancelled).
+    page.set_viewport_size({"width": 1440, "height": 900})
+    time.sleep(0.5)
+    box, composer = panel.bounding_box(), page.locator("#composer").bounding_box()
+    r.check(
+        panel.is_visible()
+        and box["y"] + box["height"] <= composer["y"] + 2
+        and box["y"] + box["height"] >= composer["y"] - 12,
+        "redimensionnement : la prédiction reste ouverte, au-dessus du champ",
+        str(box),
+    )
+    page.set_viewport_size({"width": 1280, "height": 720})
+    time.sleep(0.5)
     panel.locator(".h3-send").click()
     r.check(
         panel.locator(".h3-warning").is_visible() and not r.ev.since(seq, "turn_started"),
@@ -24073,18 +24091,40 @@ def s_quiz_prediction(r: Run) -> None:
     expect(panel).to_be_hidden(timeout=3000)
     page.fill("#composer-input", "")
 
+    # Review H3: the hook's and the trio's questions are asked only in the state their right
+    # answer needs (the page's own module, the content it read).
+    guarded = page.evaluate(
+        """async () => { const q = await import('/static/quiz.js');
+          const ask = (s, facts) => Boolean(q.predictionFor(s, 0, new Set(facts)));
+          return [ask('hooks', []), ask('hooks', ['hook_on:h1']),
+                  ask('lethal_trio', []), ask('lethal_trio', ['trio_broken'])]; }"""
+    )
+    r.check(
+        guarded == [False, True, False, True],
+        "prédictions des hooks et du trio : posées seulement si le hook h1 est actif, "
+        "si un côté du trio est retiré",
+        str(guarded),
+    )
+
     # 5. The quiz: the chip when the module is done, the picker's entry, the correction.
     module = content["program"][0]
     r.launch("bare_llm")
     r.check(
-        page.locator("#suggested-prompts .quiz-chip").count() == 0,
+        page.locator(".quiz-chip").count() == 0,
         "module non terminé : pas de lien « Quiz du module »",
     )
+    before = chat_height()
     r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": module["scenarios"]})
-    chip = page.locator("#suggested-prompts .quiz-chip")
+    chip = page.locator(".quiz-chip")
     expect(chip).to_be_visible(timeout=5000)
+    time.sleep(0.4)
     r.check(
-        _flat(chip.inner_text()) == "Quiz du module"
+        abs(chat_height() - before) <= 1,
+        "règle C1 : « Quiz du module » dans la ligne du champ, sans rangée de plus",
+        f"{before} -> {chat_height()}",
+    )
+    r.check(
+        chip.get_attribute("aria-label") == "Quiz du module"
         and page.locator("#scenario-picker option[value='quiz:m1']").count() == 1
         and _flat(page.locator("#scenario-picker option[value='quiz:m11']").inner_text())
         == "Quiz du module 11",
@@ -24156,7 +24196,7 @@ def s_quiz_prediction(r: Run) -> None:
 
     # 6. Projection: both are shown; the trainer's window gives the right answer; a reset forgets.
     _toggle_projection(page, stage=True)
-    chip = page.locator("#suggested-prompts .quiz-chip")
+    chip = page.locator(".quiz-chip")
     page.select_option("#scenario-picker", "quiz:m3")
     expect(quiz_panel).to_be_visible(timeout=3000)
     inside = quiz_panel.evaluate(
@@ -24186,14 +24226,14 @@ def s_quiz_prediction(r: Run) -> None:
         window.close()
     r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": module["scenarios"]})
     r.launch("bare_llm")
-    page.locator("#suggested-prompts .quiz-chip").click()
+    page.locator(".quiz-chip").click()
     expect(quiz_panel).to_be_visible(timeout=3000)
     answered = quiz_panel.locator(".h3-option.is-right").count()
     page.keyboard.press("Escape")
     r.api("POST", "/api/intentions/reset", {})
     r.wait_idle()
     r.launch("bare_llm")  # a reset leaves no scenario; the progress is kept
-    page.locator("#suggested-prompts .quiz-chip").click()
+    page.locator(".quiz-chip").click()
     expect(quiz_panel).to_be_visible(timeout=3000)
     r.check(
         answered > 0 and quiz_panel.locator(".h3-option.is-right").count() == 0,
@@ -24207,13 +24247,13 @@ def s_quiz_prediction(r: Run) -> None:
     page.evaluate("() => { window.__keepPredictions = true; }")
     r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": module["scenarios"]})
     r.launch("bare_llm")
-    chip = page.locator("#suggested-prompts .quiz-chip")
+    chip = page.locator(".quiz-chip")
     expect(chip).to_be_visible(timeout=5000)
     chip.click()
     de = _content("de", "quiz.yaml")["modules"]["m1"][0]["question_text"]
     expect(quiz_panel).to_be_visible(timeout=3000)
     r.check(
-        _flat(chip.inner_text()) == "Modulquiz"
+        chip.get_attribute("aria-label") == "Modulquiz"
         and _flat(quiz_panel.locator(".h3-question-text").nth(0).inner_text()) == de,
         "allemand : le lien et les questions sont en allemand",
         de[:60],

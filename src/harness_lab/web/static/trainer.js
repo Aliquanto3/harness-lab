@@ -15,6 +15,9 @@ const WATCHED = new Set(["scenario_changed", "guide_changed", "trainer_mode_chan
 const store = {
   instance: null, // `/api/state`'s `instance_id`: another process's journal reloads the page
   liveFrom: 0, // the events up to here were replayed: only later ones are announced
+  // Review H3: drawn once the replay reaches `liveFrom`, never on the way (an earlier scenario,
+  // its notes and its predictions' right answers would flash by).
+  replaying: true,
   lastSeq: 0,
   scenarios: null, // the last `scenario_changed` payload
   launchedAt: null, // the last launch's `ts` (a `refresh` is no launch)
@@ -116,6 +119,12 @@ function apply(kind, envelope) {
     default:
       return;
   }
+  if (!store.replaying) render();
+}
+
+function replayed() {
+  if (!store.replaying || store.lastSeq < store.liveFrom) return;
+  store.replaying = false;
   render();
 }
 
@@ -147,6 +156,7 @@ async function stream() {
             // An unwatched event still moves the resume point.
             const seq = Number((/"seq":\s*(\d+)/.exec(data ?? "") ?? [])[1]);
             if (seq > store.lastSeq) store.lastSeq = seq;
+            replayed();
             continue;
           }
           let parsed;
@@ -163,6 +173,7 @@ async function stream() {
           } else if (parsed.seq > store.lastSeq) {
             store.lastSeq = parsed.seq;
             apply(event, parsed);
+            replayed();
           }
         }
       }
@@ -183,8 +194,15 @@ async function start() {
   } catch {
     // The stream below says the rest.
   }
+  store.replaying = store.liveFrom > 0;
+  // A journal cut short (or a lost `/api/state`) never reaches `liveFrom`: drawn anyway.
+  setTimeout(() => {
+    if (!store.replaying) return;
+    store.replaying = false;
+    render();
+  }, 8000);
   render();
-  loadQuiz().then((body) => body && render());
+  loadQuiz().then((body) => body && !store.replaying && render());
   setInterval(tick, 1000);
   stream();
 }

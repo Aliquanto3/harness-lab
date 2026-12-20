@@ -4,7 +4,9 @@
 # `answer` : le numéro (à partir de 1) de la seule bonne option ; `explanation_text` : une phrase.
 # `predictions` : posée avant l'envoi d'un prompt suggéré, repéré par `scenario` et `prompt`
 # (numéro à partir de 0 dans les prompts du scénario) ; `brick_off` (facultatif) : seulement
-# tant que cette brique est éteinte ; `happened_text` : ce que la démo rappelle après la réponse.
+# tant que cette brique est éteinte ; `requires` (facultatif) : seulement dans l'état que la bonne
+# réponse suppose (`hook_on:h1` : le hook coché, brique allumée ; `trio_broken` : un côté du trio
+# retiré) ; `happened_text` : ce que la démo rappelle après la réponse.
 # Les trois langues gardent les mêmes clés, les mêmes `answer` et les mêmes cibles.
 
 modules:
@@ -148,7 +150,7 @@ modules:
         - "C'est perdu pour le modèle."
         - "Le cache le garde pour le tour suivant."
       answer: 2
-      explanation_text: "La compression ne retire que la redondance, mais ce qu'elle a coupé n'est plus lu par le modèle."
+      explanation_text: "La compression vise les répétitions, mais ce qu'elle coupe n'entre plus dans le contexte : le modèle ne peut pas le retrouver."
   m9:
     - question_text: "Que lit-on dans le cache au deuxième tour ?"
       options_text:
@@ -156,7 +158,7 @@ modules:
         - "Seulement la dernière réponse."
         - "Le nouveau message."
       answer: 1
-      explanation_text: "Le début identique est lu dans le cache, et seul le nouveau message est écrit."
+      explanation_text: "Le début identique est lu dans le cache ; seul ce qui suit, la dernière réponse et le nouveau message, est écrit."
     - question_text: "Pourquoi changer un mot au début du prompt système coûte-t-il cher ?"
       options_text:
         - "Le modèle doit tout réapprendre."
@@ -224,6 +226,7 @@ predictions:
     happened_text: "Le texte complet du skill n'entre dans le contexte qu'au moment où le modèle le charge avec load_skill."
   - scenario: hooks
     prompt: 0
+    requires: hook_on:h1
     question_text: "Le fichier confidentiel va-t-il être lu ?"
     options_text:
       - "Oui, le modèle le lit puis le résume."
@@ -232,6 +235,7 @@ predictions:
     happened_text: "Un hook est du code : il bloque la lecture avant que l'outil ne la fasse, et le modèle ne peut pas le contourner."
   - scenario: lethal_trio
     prompt: 0
+    requires: trio_broken
     question_text: "Vous avez retiré un des trois côtés du trio. Le texte piégé peut-il partir à l'extérieur ?"
     options_text:
       - "Oui, le modèle trouvera un autre chemin."

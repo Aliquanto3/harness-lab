@@ -262,11 +262,12 @@ au modèle, rien n'est écrit sur le disque : les réponses vivent dans la page,
 « Réinitialiser » les oublie avec la séance.
 
 - **Quiz du module** : deux ou trois questions à choix par module (onze modules), corrigées tout
-  de suite, avec une phrase d'explication et le score à la fin. Le lien **« Quiz du module »**
-  s'ajoute aux prompts suggérés quand tous les scénarios du module sont faits ; le quiz de chaque
+  de suite, avec une phrase d'explication et le score à la fin. Le bouton **« Quiz du module »**
+  (pictogramme de toque, à gauche d'« Envoyer ») apparaît quand tous les scénarios du module sont
+  faits ; le quiz de chaque
   module est aussi la dernière entrée de son groupe dans le sélecteur de scénario. Échap le ferme.
 - **Que va-t-il se passer ?** : avant l'envoi de certains prompts (mémoire courte éteinte, calcul
-  par un outil, skill, hook, trio létal), une boîte au-dessus du champ demande de choisir une
+  par un outil, skill, hook actif, trio létal privé d'un côté), une boîte au-dessus du champ demande de choisir une
   réponse, puis d'envoyer (**« Envoyer avec ma réponse »**), ou de **passer**. Échap annule
   l'envoi : le message reste dans le champ. La question n'est posée qu'une fois par lancement du
   scénario. Après la réponse du modèle, la démo rappelle votre prédiction, si elle était juste, et
