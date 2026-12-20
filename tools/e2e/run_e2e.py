@@ -7305,12 +7305,66 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "/mcp : encadré daté (nouveau en juillet 2026 / existait déjà), sans « obligatoire »",
         box_text[:200],
     )
-    # (2) The glossary's handshake: five methods captured, the lists, the tabs.
+    # (2a) G8: the revision choice, stateless (2026-07-28) by default; a public server keeps
+    # the handshake, said in writing; the glossary reached without `initialize`.
+    revision = page.locator("#mcp-revision-switch")
+    page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
+    _goto_mcp(r)
+    checked = revision.locator('[aria-checked="true"]')
+    default_help = page.locator("#mcp-revision-help").inner_text()
+    r.check(
+        revision.is_visible()
+        and checked.get_attribute("data-value") == "stateless"
+        and "2026-07-28" in checked.inner_text()
+        and "server/discover" in default_help,
+        "G8 : choix de révision visible, « Sans état (2026-07-28) » par défaut, aide écrite",
+        f"{checked.get_attribute('data-value')} · {default_help[:80]}",
+    )
+    page.locator('#mcp-servers input[value="datagouv"]').check()
+    stateless = revision.locator('[data-value="stateless"]')
+    help_text = page.locator("#mcp-revision-help").inner_text()
+    r.check(
+        stateless.get_attribute("aria-disabled") == "true"
+        and checked.get_attribute("data-value") == "handshake"
+        and "serveurs publics gardent ici la poignée de main" in help_text,
+        "G8 : serveur public, la poignée de main gardée, la raison écrite (pas au seul survol)",
+        help_text[:120],
+    )
+    page.locator('#mcp-servers input[value="local"]').check()
     ended = _mcp_connect(r, "local")
-    r.check(ended["status"] == "ok", "poignée de main avec le glossaire local", str(ended)[:200])
+    expect(page.locator('#mcp-seq li.mcp-row[data-key$=":lists"]')).to_be_attached(timeout=10_000)
+    methods = [row["method"] for row in _mcp_rows(r, "rpc")]
+    why = page.locator("#mcp-seq .mcp-phase").last.locator(".mcp-phase-why").inner_text()
+    r.check(
+        ended["status"] == "ok"
+        and ended["revision"] == "stateless"
+        and ended["revision_fallback_text"] is None
+        and methods[:2] == ["server/discover", "server/discover"]
+        and "initialize" not in methods
+        and "notifications/initialized" not in methods
+        and page.locator("#mcp-version").get_attribute("data-version") == "2026-07-28"
+        and ended["protocol_version"] == "2026-07-28"
+        and why == "Pourquoi pas de poignée de main ?",
+        "G8 : glossaire en révision 2026-07-28 sans état : server/discover, ni initialize ni "
+        "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
+        f"{methods} · {ended.get('protocol_version')} · {why}",
+    )
+
+    # (2) The glossary's handshake, chosen (G8): five methods captured, the lists, the tabs.
+    revision.locator('[data-value="handshake"]').click()
+    kept = page.evaluate("localStorage.getItem('harness_lab.mcp.revision')")
+    r.check(kept == "handshake", "G8 : le choix de révision est mémorisé", str(kept))
+    page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")  # the next pages
+    ended = _mcp_connect(r, "local")
+    r.check(
+        ended["status"] == "ok" and ended["revision"] == "handshake",
+        "poignée de main avec le glossaire local",
+        str(ended)[:200],
+    )
     shown_version = page.locator("#mcp-version").get_attribute("data-version")
     r.check(
         bool(ended["protocol_version"])
+        and ended["protocol_version"] != "2026-07-28"
         and shown_version == ended["protocol_version"]
         and shown_version in page.locator("#mcp-version").inner_text(),
         "/mcp : la version du protocole affichée est celle de la connexion",
@@ -7867,6 +7921,11 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     _goto_mcp(r)
     rows = page.locator("#mcp-seq li.mcp-row")
     had = rows.count()
+    page.evaluate("localStorage.setItem('harness_lab.mcp.revision', 'handshake')")
+    _goto_mcp(r)
+    page.locator('#mcp-servers input[value="local"]').check()
+    chosen = '#mcp-revision-switch [aria-checked="true"]'
+    revision_before = page.locator(chosen).get_attribute("data-value")
     r.poll(lambda: r.api("GET", "/api/mcp_lab").json()["session_state"]["state"] == "idle", 15)
     reset = r.api("POST", "/api/intentions/reset")
     expect(rows).to_have_count(0, timeout=10_000)
@@ -7882,6 +7941,14 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         version.get_attribute("data-version") == "" and "s'affichera" in version.inner_text(),
         "/mcp : après la réinitialisation, plus de version affichée (texte d'attente)",
         version.inner_text()[:120],
+    )
+    revision_after = page.locator(chosen).get_attribute("data-value")
+    stored = page.evaluate("localStorage.getItem('harness_lab.mcp.revision')")
+    page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
+    r.check(
+        revision_before == "handshake" == revision_after == stored,
+        "G8 : la réinitialisation laisse le choix de révision (un état d'affichage de l'atelier)",
+        f"{revision_before} → {revision_after}",
     )
     r.check(not errors, "/mcp : aucune erreur JavaScript", str(errors)[:300])
 

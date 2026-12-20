@@ -47,6 +47,10 @@ const SOURCED = new Set(["tools/call", "resources/read", "prompts/get"]);
 const NO_REPLY_KINDS = new Set(["timeout", "lost", "unreachable", "guard_blocked", "policy_denied", "stopped"]);
 const PANES_KEY = "harness_lab.mcp.panes";
 const ARCH_KEY = "harness_lab.mcp.arch_view";
+// G8: the protocol revision chosen for the local server, kept like the architecture's view
+// (a display choice of the workshop: « Réinitialiser » leaves it).
+const REVISION_KEY = "harness_lab.mcp.revision";
+const REVISIONS = ["stateless", "handshake"];
 
 const store = {
   content: null,
@@ -69,6 +73,7 @@ const store = {
   mode: "hand", // « À la main » | « Par le modèle »
   docMode: "full", // « Documentation complète » | « Lazy loading »
   archView: "after",
+  revision: "stateless", // G8: « Sans état (2026-07-28) » | « Avec poignée de main »
   restoring: false,
   announced: new Set(), // the phases and failures already said (status, alert)
   github: { status: "disconnected" }, // CAP-4: `GET /api/mcp_lab`'s `github`
@@ -312,6 +317,8 @@ export function frames(envelopes) {
               request.unanswered = NO_REPLY_KINDS.has(failed.error_kind);
             }
           }
+          // G8: the stateless revision fell back on the handshake, the reason written.
+          if (p.revision_fallback_text) note(base, `${base}:fallback`, p.revision_fallback_text);
           add({ key: `${base}:lists`, phase: base, kind: "host", from: CLIENT, to: HOST, step: true, prims: true,
             text: primitivesText(p) });
         } else {
@@ -778,6 +785,15 @@ function phaseSummary(phase) {
   return time;
 }
 
+// The texts of a phase's « Pourquoi ». « Par le modèle » is an `ask` without `of`: the phase
+// of a tool call. G8: a stateless opening has no handshake, its own « Pourquoi », except after
+// a fallback, where the handshake did take place (known at the phase's end).
+function phaseWhyKey(phase) {
+  const kind = phase.exchange === "ask" && phase.by === "model" ? "call" : phase.exchange;
+  const stateless = phase.start?.revision === "stateless" && !phase.end?.revision_fallback_text;
+  return kind === "connect" && stateless ? "g8_revision" : `phases.${kind}`;
+}
+
 function phaseNode(phase) {
   let node = phaseNodes.get(phase.key);
   if (node) return node;
@@ -796,11 +812,10 @@ function phaseNode(phase) {
   const meta = el("span", "mcp-phase-meta");
   toggle.append(chevron, title, meta);
   heading.append(toggle);
-  // « Par le modèle » is an `ask` without `of`: the phase of a tool call, its « Pourquoi ».
-  const kind = phase.exchange === "ask" && phase.by === "model" ? "call" : phase.exchange;
-  const why = el("button", "mcp-phase-why", text(`phases.${kind}.why_label_text`));
+  const whyKey = phaseWhyKey(phase);
+  const why = el("button", "mcp-phase-why", text(`${whyKey}.why_label_text`));
   why.type = "button";
-  const whyBox = el("p", "mcp-phase-explain", text(`phases.${kind}.why_text`));
+  const whyBox = el("p", "mcp-phase-explain", text(`${whyKey}.why_text`));
   whyBox.id = `mcp-why-${phase.key}`;
   whyBox.hidden = true;
   why.setAttribute("aria-expanded", "false");
@@ -848,6 +863,9 @@ function renderSequence(model, { restoring = false } = {}) {
     const node = phaseNode(phase);
     node.title.textContent = phaseTitle(phase);
     node.meta.textContent = ` · ${phaseSummary(phase)}`;
+    const whyKey = phaseWhyKey(phase); // G8: the fallback is only known at the end
+    node.why.textContent = text(`${whyKey}.why_label_text`);
+    node.whyBox.textContent = text(`${whyKey}.why_text`);
     if (fresh) startedPhases.push(phase.key);
   }
   for (const arrow of model.arrows) {
@@ -898,6 +916,12 @@ function renderVersion(model) {
     ? text("revisions.version_text", { version })
     : text("revisions.version_waiting_text");
   $("mcp-version").dataset.version = version || "";
+  // G8: a fallback on the handshake is said under the version, as the session wrote it.
+  const fallback = $("mcp-revision-fallback");
+  if (fallback) {
+    fallback.textContent = (version && connect.revision_fallback_text) || "";
+    fallback.hidden = !fallback.textContent;
+  }
 }
 
 function renderRevisions() {
@@ -1591,6 +1615,63 @@ function segmented(id, label, options, get, set, disabled = () => null) {
   return group;
 }
 
+// ---------- G8: the protocol revision (local server only) ----------
+
+// The revision a connection to the selected server asks for: a public server keeps the handshake.
+const askedRevision = () => (isNetwork(store.selected) ? "handshake" : store.revision);
+
+function setRevision(value) {
+  if (!REVISIONS.includes(value) || isNetwork(store.selected)) return;
+  store.revision = value;
+  try {
+    localStorage.setItem(REVISION_KEY, value);
+  } catch {
+    // No storage: the choice lasts until the page is reloaded.
+  }
+  renderRevisionChoice();
+}
+
+function buildRevisionChoice() {
+  $("mcp-revision")?.remove();
+  $("mcp-revision-fallback")?.remove();
+  if (!store.content?.g8_revision) return;
+  const box = el("div", "mcp-revision");
+  box.id = "mcp-revision";
+  const legend = el("p", "mcp-legend", text("g8_revision.legend_text"));
+  legend.id = "mcp-revision-legend";
+  const group = segmented(
+    "mcp-revision-switch",
+    text("g8_revision.legend_text"),
+    REVISIONS.map((value) => [value, text(`g8_revision.${value}_label_text`)]),
+    askedRevision,
+    setRevision,
+    (value) => (value === "stateless" && isNetwork(store.selected) ? text("g8_revision.network_text") : null),
+  );
+  group.removeAttribute("aria-label");
+  group.setAttribute("aria-labelledby", legend.id);
+  const help = el("p", "mcp-note");
+  help.id = "mcp-revision-help";
+  group.setAttribute("aria-describedby", help.id);
+  box.append(legend, group, help);
+  $("mcp-connect").parentElement.before(box);
+  const fallback = el("p", "mcp-note");
+  fallback.id = "mcp-revision-fallback";
+  fallback.hidden = true;
+  $("mcp-version").after(fallback);
+  renderRevisionChoice();
+}
+
+function renderRevisionChoice() {
+  const group = $("mcp-revision-switch");
+  if (!group) return;
+  group.update();
+  const asked = askedRevision();
+  $("mcp-revision").dataset.revision = asked;
+  $("mcp-revision-help").textContent = isNetwork(store.selected)
+    ? text("g8_revision.network_text")
+    : text(`g8_revision.${asked}_help_text`);
+}
+
 function renderServers() {
   const list = $("mcp-servers");
   if (!list.childElementCount) {
@@ -1738,6 +1819,7 @@ function renderControls() {
   setAvailable(connect, idle() ? (githubBlocked ? t("mcp.github.intro") : null) : busy);
   setAvailable($("mcp-stop"), store.session.state === "mcp_lab" ? null : t("mcp.servers.nothing_to_stop"));
   renderServers();
+  renderRevisionChoice();
   renderCommands();
 }
 
@@ -2220,7 +2302,7 @@ function ask({ question = null, of = null }) {
 function connect() {
   if ($("mcp-connect").getAttribute("aria-disabled") === "true") return;
   store.failures.delete(store.selected);
-  exchange("/api/intentions/mcp_lab_connect", { server: store.selected });
+  exchange("/api/intentions/mcp_lab_connect", { server: store.selected, revision: askedRevision() });
 }
 
 async function stop() {
@@ -2461,6 +2543,7 @@ async function refresh() {
   alert.textContent = body.content_error_text || "";
   renderContent();
   renderRevisions();
+  buildRevisionChoice();
   buildArch();
   buildBefore();
   // The last connection, rebuilt from its envelopes (AD-27): the same code as the stream's.
@@ -2625,8 +2708,10 @@ async function main() {
   let view = "after";
   try {
     view = localStorage.getItem(ARCH_KEY) || "after";
+    const revision = localStorage.getItem(REVISION_KEY);
+    if (REVISIONS.includes(revision)) store.revision = revision;
   } catch {
-    // No storage: « Avec MCP ».
+    // No storage: « Avec MCP », and the stateless revision (G8).
   }
   let body = await refresh();
   while (!body) {

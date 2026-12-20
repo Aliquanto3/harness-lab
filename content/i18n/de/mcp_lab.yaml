@@ -76,6 +76,7 @@ transports:
 methods:
   initialize: "Der Client stellt sich vor: Protokollversion, Fähigkeiten des Clients, Name und Version. Der Server antwortet mit der gewählten Version, seinem Namen und seinen Fähigkeiten: den Primitiven, die er anbietet (seinen Arten von Diensten: Tools, Ressourcen, Prompts)."
   "notifications/initialized": "Eine Benachrichtigung, ohne Antwort und ohne ID: Der Client bestätigt, dass die Sitzung offen ist."
+  "server/discover": "Revision 2026-07-28, zustandslos: Der Client fragt den Server, was er anbietet (unterstützte Versionen, Fähigkeiten, Name), ohne eine Sitzung zu öffnen. Jede folgende Anfrage trägt selbst ihre Version und die Fähigkeiten des Clients, in _meta."
   "tools/list": "Der Client fragt nach der Liste der Tools. Jedes Tool kommt mit Name, Beschreibung und dem Schema seiner Argumente: Das legt der Host in den Kontext des Modells."
   "resources/list": "Der Server hat Ressourcen angekündigt: Der Client fragt nach ihrer Liste. Jede Ressource hat eine Adresse (URI), einen Namen und einen Typ; nichts kommt in den Kontext."
   "prompts/list": "Der Server hat Prompts angekündigt: Der Client fragt nach ihrer Liste. Jeder Prompt hat einen Namen, eine Beschreibung und seine Argumente; der Host bietet sie dem Nutzer an, wie Befehle."
@@ -216,6 +217,39 @@ revisions:
     - "Die Rückfrage an den Nutzer (Elicitation), seit 2025-06-18."
     - "Strukturierte Tool-Ausgabe, seit 2025-06-18."
     - "Lang laufende Aufgaben, 2025-11-25 als experimentell eingeführt."
+
+# G8: die Wahl der Revision in der Werkstatt (lokaler Glossar-Server).
+g8_revision:
+  legend_text: "Protokollrevision"
+  stateless_label_text: "Zustandslos (2026-07-28)"
+  handshake_label_text: "Mit Handshake (älter)"
+  stateless_help_text: >-
+    Revision 2026-07-28: kein Handshake, keine Sitzung. Der Client ruft server/discover auf,
+    danach trägt jede Anfrage ihre Version und die Fähigkeiten des Clients in _meta. Kennt der
+    Server diese Revision nicht, weicht die Werkstatt auf den Handshake aus und sagt es. Die
+    Wahl gilt für die nächste Verbindung.
+  handshake_help_text: >-
+    Vorherige Revision (bis 2025-11-25): initialize, dann notifications/initialized öffnen eine
+    Sitzung vor jeder Anfrage. Die Wahl gilt für die nächste Verbindung.
+  network_text: >-
+    Öffentliche Server behalten hier den Handshake: Die Wahl der Revision gilt für das lokale
+    Glossar, das HarnessLab startet.
+  why_label_text: "Warum kein Handshake?"
+  why_text: >-
+    In Revision 2026-07-28 ist das Protokoll zustandslos: kein initialize und kein
+    notifications/initialized mehr, keine Sitzung mehr. Der Client fragt den Server, was er
+    anbietet (server/discover), danach stellt sich jede Anfrage selbst vor, mit ihrer Version
+    und den Fähigkeiten des Clients in _meta. Wie im Restaurant: Man verlangt die Karte, ohne
+    sich vorzustellen, und jede Bestellung sagt selbst, wer sie aufgibt. Dann die Karte:
+    tools/list, resources/list, prompts/list. Die angekündigten Fähigkeiten können sich beim
+    selben Server von Revision zu Revision unterscheiden (zum Beispiel listChanged): Die
+    Bibliothek des Servers füllt sie aus.
+  fallback_text: >-
+    Dieser Server spricht die Revision 2026-07-28 nicht (seine Antwort auf server/discover:
+    „{cause}“): Die Werkstatt ist auf den Handshake ausgewichen, in Version {version}.
+  fallback_no_cause_text: >-
+    Dieser Server spricht die Revision 2026-07-28 nicht: Die Werkstatt ist auf den Handshake
+    ausgewichen, in Version {version}.
 
 before:
   banner_text: "Prinzipskizze: Nichts wird erfasst"

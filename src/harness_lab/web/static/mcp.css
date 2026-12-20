@@ -371,6 +371,19 @@ body.mcp-page {
 }
 
 /* Story 3 (vague 2): the GitHub block, its own OAuth state (reuses the risk chip's colours). */
+/* G8: the protocol revision (stateless 2026-07-28 or the handshake), above « Se connecter ». */
+.mcp-revision {
+  margin: 0 0 var(--spacing-2);
+}
+
+.mcp-revision .mcp-legend {
+  margin: 0;
+}
+
+.mcp-revision .mcp-note {
+  margin: var(--spacing-1) 0 0;
+}
+
 .mcp-github {
   margin: 0 0 var(--spacing-2);
   padding: var(--spacing-2);

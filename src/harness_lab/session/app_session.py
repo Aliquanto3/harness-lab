@@ -14191,13 +14191,19 @@ class AppSession:
 
     # ----- the connection, its extended handshake -----
 
-    def mcp_lab_connect(self, server_id: str) -> str:
+    def mcp_lab_connect(self, server_id: str, revision: str = mcp_lab.DEFAULT_REVISION) -> str:
         """Intention `mcp_lab_connect` (class b): accepted in `idle` only, the session in
         `mcp_lab` until the handshake ends; the workshop's own connection, never the brick's
         (`_mcp_conns`, `_mcp_enabled` and `_mcp_lazy` untouched). `KeyError` for an unknown
-        server. Returns the exchange's id, `mcp{n}`: a new series starts there."""
+        server, `ValueError` for an unknown revision. G8: `revision` (`stateless`, the
+        revision 2026-07-28, or `handshake`) applies to the local server; a public one keeps
+        the handshake. Returns the exchange's id, `mcp{n}`: a new series starts there."""
         if server_id not in self._mcp_servers:
             raise KeyError(server_id)
+        if revision not in mcp_lab.REVISIONS:
+            raise ValueError(revision)
+        if self._mcp_servers[server_id].network:
+            revision = "handshake"
         texts, error_text = self._mcp_lab_content()
         if texts is None:
             raise SendRefused(error_text or Message("session.mcp_lab.texts_unreadable"))
@@ -14207,11 +14213,18 @@ class AppSession:
             self._mcp_lab_first = self._mcp_labs
             self._mcp_lab_since = since
         self._emit_state()
-        self._executor.submit(self._run_mcp_lab_connect, step_id, server_id, cancel, previous)
+        self._executor.submit(
+            self._run_mcp_lab_connect, step_id, server_id, cancel, previous, revision
+        )
         return step_id
 
     def _run_mcp_lab_connect(
-        self, step_id: str, server_id: str, cancel: CancelToken, previous: str | None
+        self,
+        step_id: str,
+        server_id: str,
+        cancel: CancelToken,
+        previous: str | None,
+        revision: str = mcp_lab.DEFAULT_REVISION,
     ) -> None:
         """On the worker: the previous connection closed, the new one opened on the loop, its
         handshake captured message by message, then its lists and the tools' weight
@@ -14224,7 +14237,11 @@ class AppSession:
         try:
             self._mcp_lab_drop(wait=True)
             self._mcp_lab_started(
-                step_id, server_id, "connect", launch_text=self._mcp_lab_launch(server)
+                step_id,
+                server_id,
+                "connect",
+                launch_text=self._mcp_lab_launch(server),
+                revision=revision,
             )
             loop = self._loop
             if loop is None:
@@ -14251,6 +14268,7 @@ class AppSession:
                 call_timeout=self.cfg.mcp_call_timeout_s,
                 language=self._language,
                 on_lost=self._mcp_lab_lost,
+                revision=revision,
             )
             conn.begin(step_id)
             with self._lock:
@@ -14313,6 +14331,8 @@ class AppSession:
             "capabilities": handshake.capabilities,
             "server_info": handshake.server_info,
             "protocol_version": handshake.protocol_version,
+            "revision": handshake.revision,
+            "revision_fallback_text": self._mcp_lab_fallback_text(handshake),
             "resources": None
             if handshake.resources is None
             else [
@@ -14345,6 +14365,20 @@ class AppSession:
         if weigh and handshake.tools is not None:
             fields |= self._mcp_lab_weights(server, conn, handshake.tools)
         return fields
+
+    def _mcp_lab_fallback_text(self, handshake: mcp_lab.Handshake) -> str | None:
+        """G8: why the stateless revision fell back on the handshake, in the session's
+        language (`g8_revision` of the workshop's texts); `None` when it did not."""
+        if not handshake.fell_back:
+            return None
+        texts, _ = self._mcp_lab_content()
+        if texts is None:
+            return None
+        choice = texts.g8_revision
+        version = handshake.protocol_version or "?"
+        if handshake.fallback_cause:
+            return choice.fallback_text.format(cause=handshake.fallback_cause, version=version)
+        return choice.fallback_no_cause_text.format(version=version)
 
     def _mcp_lab_registry(
         self, server: Any, conn: mcp_lab.LabConnection, tools: list[Any]

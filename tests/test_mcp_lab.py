@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 
 import httpx2
@@ -73,10 +74,16 @@ def one(events: list, kind: str) -> dict:
     return found
 
 
-def connect(session: AppSession, server: str = "local") -> tuple[str, list, dict]:
-    """One connection of the workshop, the worker joined: its id, its messages and its end."""
+def connect(
+    session: AppSession, server: str = "local", revision: str | None = None
+) -> tuple[str, list, dict]:
+    """One connection of the workshop, the worker joined: its id, its messages and its end.
+    `revision`: G8's choice, the session's default (`stateless`) when `None`."""
     mark = get_journal().last_seq()
-    step_id = session.mcp_lab_connect(server)
+    if revision is None:
+        step_id = session.mcp_lab_connect(server)
+    else:
+        step_id = session.mcp_lab_connect(server, revision)
     wait_idle(session)
     events = lab_events(mark)
     messages = [e for e in events if e.kind == "mcp_lab_message"]
@@ -228,6 +235,7 @@ def test_summaries_say_what_a_message_carries():
 
     caps = {"capabilities": {"prompts": {}, "tools": {}, "resources": {}}}
     assert said("initialize", caps) == "capacités : tools · resources · prompts"
+    assert said("server/discover", caps) == "capacités : tools · resources · prompts"  # G8
     assert said("resources/list", {"resources": [{}]}) == "1 ressource"
     assert said("prompts/list", {"prompts": []}) == "0 prompt"
     assert said("tools/call", {"content": [{"type": "text", "text": "x"}]}) == "1 bloc texte"
@@ -343,7 +351,7 @@ def test_the_content_needs_every_method_and_the_resource_template():
     from pydantic import ValidationError
 
     data = mcp_lab.load_lab_content("fr").model_dump()
-    assert len(data["methods"]) == 8
+    assert len(data["methods"]) == 9  # AD-27's eight, plus G8's `server/discover`
     del data["methods"]["prompts/get"]
     try:
         mcp_lab.McpLabContent.model_validate(data)
@@ -430,7 +438,7 @@ def test_protocol_version_shown_is_the_one_the_connection_negotiated(loop):
     writes a revision of its own in `version_text`."""
     session = mcp_session(loop)
     try:
-        _step_id, messages, ended = connect(session)
+        _step_id, messages, ended = connect(session, revision="handshake")
         (answer,) = [
             m.payload
             for m in messages
@@ -438,7 +446,7 @@ def test_protocol_version_shown_is_the_one_the_connection_negotiated(loop):
         ]
         negotiated = json.loads(answer["jsonrpc"])["result"]["protocolVersion"]
         assert ended["protocol_version"] == negotiated
-        assert negotiated and negotiated != "2026-07-28"  # legacy mode: not the current revision
+        assert negotiated and negotiated != "2026-07-28"  # the older revision, asked for (G8)
     finally:
         session.close()
     assert mcp_lab.Handshake().protocol_version is None  # no connection, nothing shown
@@ -469,11 +477,13 @@ def test_local_handshake_lists_the_three_primitives_and_leaves_the_brick(loop):
     before = brick_state(session)
     mark = get_journal().last_seq()
 
-    step_id, messages, ended = connect(session)
+    step_id, messages, ended = connect(session, revision="handshake")
 
     events = lab_events(mark)
     started = one(events, "mcp_lab_exchange_started")
     assert (started["exchange"], started["by"], started["transport"]) == ("connect", None, "stdio")
+    assert started["revision"] == "handshake"
+    assert (ended["revision"], ended["revision_fallback_text"]) == ("handshake", None)
     assert started["launch_text"] == "lance le serveur : python -m harness_lab.mcp.local_server fr"
     assert events[0].kind == "mcp_lab_exchange_started" and events[-1].kind.endswith("_ended")
     shape = [(e.payload["direction"], e.payload["method"]) for e in messages]
@@ -1063,7 +1073,7 @@ def test_german_page_texts_and_the_local_tools_in_german(loop):
         state = session.mcp_lab_state()
         assert state["content"]["title_text"].startswith("MCP-Werkstatt")
         assert state["servers"][0]["label_text"] == "HarnessLab-Glossar"
-        _, messages, ended = connect(session)
+        _, messages, ended = connect(session, revision="handshake")
         assert ended["status"] == "ok"
         german = load_local_tools("de")
         assert [t["description"] for t in ended["tools"]] == [
@@ -1577,3 +1587,173 @@ def test_the_lab_scope_carries_the_context_to_the_http_hook():
     assert (sub["parent_step"], sub["call_id"]) == ("mcp4", "mcp4.c2")
     tool = AppSession._mcp_lab_scope("mcp4.t1", "local")
     assert (tool["parent_step"], tool["call_id"]) == ("mcp4", None)
+
+
+# ---------- G8: the stateless revision 2026-07-28, the handshake on demand, the fallback ----------
+
+_STATELESS_SHAPE = [
+    ("to_server", "server/discover"),
+    ("from_server", "server/discover"),
+    ("to_server", "tools/list"),
+    ("from_server", "tools/list"),
+    ("to_server", "resources/list"),
+    ("from_server", "resources/list"),
+    ("to_server", "prompts/list"),
+    ("from_server", "prompts/list"),
+]
+_META_VERSION = "io.modelcontextprotocol/protocolVersion"
+
+
+def test_the_glossary_speaks_the_stateless_revision_by_default(loop):
+    """G8: without a choice, the glossary is reached in revision 2026-07-28: `server/discover`,
+    no `initialize` nor `notifications/initialized`, the version in every request's `_meta`,
+    and the version shown is the connection's."""
+    session = mcp_session(loop)
+    try:
+        mark = get_journal().last_seq()
+        _step_id, messages, ended = connect(session)
+        started = one(lab_events(mark), "mcp_lab_exchange_started")
+        assert started["revision"] == "stateless"
+        shape = [(m.payload["direction"], m.payload["method"]) for m in messages]
+        assert shape == _STATELESS_SHAPE
+        assert not {"initialize", "notifications/initialized"} & {m for _, m in shape}
+        discover = json.loads(messages[1].payload["jsonrpc"])["result"]
+        assert discover["supportedVersions"] == ["2026-07-28"]
+        assert messages[1].payload["summary_text"] == "capacités : tools · resources · prompts"
+        for message in messages:
+            if message.payload["direction"] == "to_server":
+                meta = json.loads(message.payload["jsonrpc"])["params"]["_meta"]
+                assert meta[_META_VERSION] == "2026-07-28"
+        assert ended["status"] == "ok" and ended["protocol_version"] == "2026-07-28"
+        assert (ended["revision"], ended["revision_fallback_text"]) == ("stateless", None)
+        assert ended["server_info"]["name"] == "harness-lab-glossaire"
+        assert [t["name"] for t in ended["tools"]][:2] == [
+            "local__list_terms",
+            "local__define_term",
+        ]
+
+        # A call on the stateless connection carries its own version, no session needed.
+        sent, call_ended = lab_call(session, "local", "define_term", term="harnais")
+        assert call_ended["status"] == "ok"
+        (request,) = [m for m in sent if m["direction"] == "to_server"]
+        assert json.loads(request["jsonrpc"])["params"]["_meta"][_META_VERSION] == "2026-07-28"
+    finally:
+        session.close()
+    assert no_local_server_left()
+
+
+def test_the_handshake_choice_and_the_unknown_revision(loop, web):
+    """G8: « avec poignée de main » shows `initialize` then `notifications/initialized` and
+    the older version; a public server keeps the handshake whatever the choice; an unknown
+    revision is refused, by the session and by the route."""
+    web(McpWeb(MSLEARN_TOOLS))
+    session = mcp_session(loop)
+    try:
+        _, messages, ended = connect(session, revision="handshake")
+        methods = [m.payload["method"] for m in messages]
+        assert methods[:3] == ["initialize", "initialize", "notifications/initialized"]
+        assert "server/discover" not in methods
+        assert ended["protocol_version"] != "2026-07-28" and ended["revision"] == "handshake"
+
+        mark = get_journal().last_seq()
+        _, messages, ended = connect(session, "mslearn", revision="stateless")
+        assert one(lab_events(mark), "mcp_lab_exchange_started")["revision"] == "handshake"
+        assert messages[0].payload["method"] == "initialize"
+        assert (ended["revision"], ended["revision_fallback_text"]) == ("handshake", None)
+
+        with pytest.raises(ValueError):
+            session.mcp_lab_connect("local", "2026-07-28")
+        client = _client(session)
+        answer = client.post(
+            "/api/intentions/mcp_lab_connect",
+            json={"server": "local", "revision": "sans-etat"},
+            headers=HEADERS,
+        )
+        assert answer.status_code == 422
+        assert session.state == "idle"
+    finally:
+        session.close()
+    assert no_local_server_left()
+
+
+_LEGACY_SERVER = r"""
+import json, sys
+for line in sys.stdin:
+    message = json.loads(line)
+    method, rpc_id = message.get("method"), message.get("id")
+    if rpc_id is None:
+        continue
+    if method == "initialize":
+        result = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}},
+                  "serverInfo": {"name": "ancien", "version": "1"}}
+        answer = {"jsonrpc": "2.0", "id": rpc_id, "result": result}
+    elif method == "tools/list":
+        answer = {"jsonrpc": "2.0", "id": rpc_id, "result": {"tools": []}}
+    else:
+        answer = {"jsonrpc": "2.0", "id": rpc_id,
+                  "error": {"code": -32601, "message": "Method not found"}}
+    sys.stdout.write(json.dumps(answer) + "\n")
+    sys.stdout.flush()
+"""
+
+
+@pytest.mark.parametrize("language", ["fr", "en", "de"])
+def test_a_server_without_the_stateless_revision_falls_back_on_the_handshake(
+    loop, tmp_path, monkeypatch, language
+):
+    """G8: a server that only knows the handshake (a stdio server of the test's, the external
+    boundary) answers `server/discover` with an error: the workshop falls back on the
+    handshake, the connection is `ok`, and the reason is written in the session's language."""
+    script = tmp_path / "legacy_server.py"
+    script.write_text(_LEGACY_SERVER, encoding="utf-8")
+
+    class LegacyOnly(mcp_lab.LabConnection):
+        def _transport(self, stack):  # noqa: ANN001, ANN202 - the server launched, only
+            params = mcp_lab.StdioServerParameters(command=sys.executable, args=[str(script)])
+            return mcp_lab.tapped(mcp_lab.stdio_client(params), self.capture)
+
+    monkeypatch.setattr(mcp_lab, "LabConnection", LegacyOnly)
+    session = mcp_session(loop)
+    session.set_language(language)
+    try:
+        _, messages, ended = connect(session)
+        shape = [(m.payload["direction"], m.payload["method"]) for m in messages]
+        assert shape[:5] == [
+            ("to_server", "server/discover"),
+            ("from_server", "server/discover"),
+            ("to_server", "initialize"),
+            ("from_server", "initialize"),
+            ("to_server", "notifications/initialized"),
+        ]
+        assert messages[1].payload["message_type"] == "error"
+        assert ended["status"] == "ok" and ended["error_kind"] is None
+        assert (ended["protocol_version"], ended["revision"]) == ("2025-06-18", "stateless")
+        assert ended["server_info"]["name"] == "ancien"
+        written = ended["revision_fallback_text"]
+        expected = mcp_lab.load_lab_content(language).g8_revision.fallback_text.format(
+            cause="Method not found", version="2025-06-18"
+        )
+        assert written == expected
+        assert "Method not found" in written and "2025-06-18" in written
+    finally:
+        session.set_language("fr")
+        session.close()
+
+
+def test_the_fallback_without_a_cause_and_the_choice_texts():
+    """G8: a fallback with no answer to quote says the version only; the choice's texts
+    exist in the three languages, and a template without its variables is refused."""
+    from pydantic import ValidationError
+
+    for language in ("fr", "en", "de"):
+        choice = mcp_lab.load_lab_content(language).g8_revision
+        assert "2026-07-28" in choice.stateless_label_text
+        assert "server/discover" in choice.why_text and "_meta" in choice.why_text
+        said = choice.fallback_no_cause_text.format(version="2025-11-25")
+        assert "2025-11-25" in said and "2026-07-28" in said
+    data = mcp_lab.load_lab_content("fr").model_dump()
+    data["g8_revision"]["fallback_text"] = "repli en {version}"
+    with pytest.raises(ValidationError, match=r"\{cause\}"):
+        mcp_lab.McpLabContent.model_validate(data)
+    handshake = mcp_lab.Handshake(protocol_version="2025-11-25", revision="stateless")
+    assert handshake.fell_back is False and handshake.fallback_cause is None
