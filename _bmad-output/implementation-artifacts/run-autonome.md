@@ -887,3 +887,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 21:39 · R8 · dev · lancé (Sonnet) : bouton du trio létal hors de sa carte (page Sécurité) · b44173ab
 - 2026-12-20 21:41 · H3 · dev · fini : 25 questions sur 11 modules, 5 prédictions avant envoi (Passer, Échap), rien conservé hors de la page ; E2E 141/141 · 9a881d8c
 - 2026-12-20 21:41 · H3 · second-avis · lancé (Haiku) · 9a881d8c
+- 2026-12-20 21:42 · H5 · dev · lancé (Sonnet) en parallèle de la revue de H3 (faible risque : nouveau fichier memo.js, retouches minimes d'app.js) · b44173ab
