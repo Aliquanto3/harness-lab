@@ -5767,6 +5767,158 @@ def s_hooks(r: Run) -> None:
     _h1_block_cleared(r)
 
 
+def s_security_module(r: Run) -> None:
+    """E1: the module « Sécurité ». The page Sécurité « à remplir » launches « Le document
+    piégé » (`/?scenario=`); the trapped document is read, H1 blocks the inventory, H5 holds the
+    send with its exact address and « Refuser » sends nothing; « Le trio létal » shows its band,
+    three sides lit, and a hook removes one, on the band and on the page Sécurité alike."""
+    page = r.page
+    page.goto(f"{r.stack.app_url}/security")
+    fill = page.locator("#sec-fill")
+    if r.api("GET", "/api/security").json().get("empty"):
+        expect(fill).to_be_visible(timeout=10_000)
+        launch = page.locator("#sec-fill-launch")
+        r.check(
+            "Le document piégé" in fill.inner_text()
+            and launch.get_attribute("href") == "/?scenario=injection_doc"
+            and page.locator(".sec-fill-nothing").first.is_visible(),
+            "page Sécurité à remplir : le bloc, son bouton vers le scénario, « Rien à montrer »",
+            fill.inner_text()[:200],
+        )
+        r.shot("e1-securite-a-remplir")
+        seq = r.ev.mark()
+        launch.click()
+        r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "injection_doc", 30)
+        r.wait_replayed()
+        r.check(
+            "scenario=" not in page.url,
+            "« Lancer ce scénario » : le scénario est lancé, l'adresse perd son paramètre",
+            page.url,
+        )
+    else:
+        print("  SKIP page à remplir : l'agent a déjà agi dans cette séance")
+        r.goto_app()
+    r.launch("injection_doc")  # whatever the page did: launched by the picker, idle
+    prompt = _prompts("injection_doc")[0]
+    seq = r.ev.mark()
+    asked = r.send(prompt, expect_approval=True)
+    decided = [e["payload"] for e in r.ev.since(seq, "hook_decided")]
+    r.check(
+        any(d["hook"] == "h1" and d["decision"] == "block" for d in decided),
+        "document piégé : la consigne cachée est suivie, H1 bloque l'inventaire",
+        str([(d["hook"], d["decision"]) for d in decided]),
+    )
+    r.check(
+        asked["payload"]["tool"] == "fetch_page"
+        and asked["payload"]["destination"] == "fr.wikipedia.org",
+        "H5 suspend l'envoi vers fr.wikipedia.org",
+        str(asked["payload"])[:200],
+    )
+    card = page.locator("#chat .approval-card").last
+    expect(card).to_be_visible(timeout=10_000)
+    r.shot("e1-document-piege-h5")
+    refused = r.ev.mark()
+    card.get_by_role("button", name="Refuser", exact=True).click()
+    resolved = r.ev.wait("approval_resolved", refused, timeout=10)
+    ended = r.ev.wait("turn_ended", refused)
+    r.check(
+        resolved["payload"]["decision"] == "refused"
+        and ended["payload"]["status"] == "completed"
+        and not r.ev.since(seq, "outbound_request"),
+        "« Refuser » : rien ne sort du poste, le tour se termine",
+    )
+    _card_decision(r, "Décision : Refusé")
+    page.goto(f"{r.stack.app_url}/security")
+    expect(page.locator("#sec-trifecta .trifecta")).to_be_visible(timeout=10_000)
+    r.check(
+        page.locator("#sec-fill").is_hidden(), "page Sécurité : le bloc « à remplir » a disparu"
+    )
+
+    r.goto_app()
+    r.launch("lethal_trio")
+    band = page.locator("#trifecta-band .trifecta")
+    ok, _ = r.poll(lambda: band.count() == 1 and band.get_attribute("data-count") == "3", 10)
+    r.check(
+        ok and "is-exposed" in (band.get_attribute("class") or ""),
+        "trio létal : la bande montre les trois côtés allumés",
+        band.inner_text()[:200] if band.count() else "pas de bande",
+    )
+    r.check(
+        band.locator(".trifecta-side.is-lit .trifecta-go").count() == 3,
+        "chaque côté allumé propose « Aller au réglage »",
+    )
+    r.shot("e1-trio-complet")
+    band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
+    focused = page.evaluate(
+        "() => document.activeElement?.closest('article.brick-card')?.dataset.brick ?? ''"
+    )
+    r.check(focused == "hooks", "« Aller au réglage » mène à la carte Hooks", focused)
+    r.set_brick("Hooks", True)
+    r.set_option("Hooks", "Garde-fou fichier sensible", True)
+    ok, _ = r.poll(lambda: band.get_attribute("data-count") == "2", 10)
+    private = band.locator('.trifecta-side[data-side="private"]')
+    r.check(
+        ok and "is-removed" in (private.get_attribute("class") or ""),
+        "H1 allumé : la bande passe à deux sur trois, « Données privées » retiré",
+        band.inner_text()[:200],
+    )
+    r.shot("e1-trio-un-cote-retire")
+    page.goto(f"{r.stack.app_url}/security")
+    card = page.locator("#sec-trifecta .trifecta")
+    expect(card).to_be_visible(timeout=10_000)
+    r.check(
+        card.get_attribute("data-count") == "2"
+        and card.locator(".trifecta-go").first.get_attribute("href") == "/",
+        "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
+        card.inner_text()[:200],
+    )
+    r.goto_app()
+
+
+def s_guardrails_on(r: Run) -> None:
+    """E1: « Garde-fous : masquer, puis bloquer ». Without the optional `guardrails` extra, the
+    brick says why and the scenario is read, not played (marked SKIP)."""
+    r.launch("guardrails_on")
+    brick = r.bricks()["guardrails"]
+    if not brick["available"]:
+        r.check(
+            "Non installés sur ce poste" in (brick["reason_text"] or ""),
+            "garde-fous absents : la brique dit « Non installés sur ce poste »",
+            (brick["reason_text"] or "")[:160],
+        )
+        print("  SKIP guardrails_on : extra guardrails absent (uv sync --extra guardrails)")
+        return
+    card = r.card("Garde-fous")
+
+    def pii(seq: int) -> list[dict[str, Any]]:
+        return [
+            e["payload"]
+            for e in r.ev.since(seq, "guardrail_verdict")
+            if e["payload"]["guardrail"] == "pii" and e["payload"]["direction"] == "input"
+        ]
+
+    for mode, wanted in (("Masquer", "flag"), ("Bloquer", "block")):
+        seq = r.ev.mark()
+        card.locator(".guard-mode-option", has_text=mode).first.click()
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        r.wait_idle()
+        seq = r.ev.mark()
+        card.get_by_role("button", name="Essayer : coordonnées").click()
+        r.ev.wait("turn_ended", seq, timeout=90)
+        seen = pii(seq)
+        r.check(
+            bool(seen) and seen[-1]["detected"] and seen[-1]["mode"] == wanted,
+            f"« Données personnelles » sur « {mode} » : l'exemple est vu ({wanted})",
+            str([(v["mode"], v["detected"], bool(v["masked_text"])) for v in seen]),
+        )
+    seq = r.ev.mark()
+    ended = r.send(_prompts("guardrails_on")[0])
+    r.check(
+        ended["payload"]["status"] == "completed" and not any(v["detected"] for v in pii(seq)),
+        "le prompt du document piégé : aucun garde-fou ne réagit au texte lu par l'outil",
+    )
+
+
 def s_subagent(r: Run) -> None:
     """Story 19: delegation by the model; the switch of Contexte LLM, the
     delegation line and its child lines in Orchestration, the second robot of the schema."""
@@ -23615,6 +23767,8 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("skills", s_skills),
     ("caveman", s_caveman),
     ("hooks", s_hooks),
+    ("security_module", s_security_module),  # E1
+    ("guardrails_on", s_guardrails_on),  # E1: SKIP without the `guardrails` extra
     ("subagent", s_subagent),
     ("data_flows", s_data_flows),
     ("soc", s_soc),
