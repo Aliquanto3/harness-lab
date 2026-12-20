@@ -733,3 +733,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:14 · E2 · review · passe 1 : 1 medium corrigé (faux moteur et E2E agent_loop pour deux outils enchaînés), 2 low corrigés, 2 rejetés ; faisabilité sur qwen3-4b non vérifiée (recette) ; PR #251 · 0f4eea4b
 - 2026-12-20 13:14 · version · 2.6.0 lancée (Sonnet) · 1bfb5cde
 - 2026-12-20 13:18 · E2 · review · passe 2 : aucun constat Important (1 nit reporté) · 04231421
+- 2026-12-20 13:22 · E6 · dev · fini (vue « Lecture simple » par défaut au module 1 sans élément ajouté, texte exact à un clic, « Hors brique » écrit sous le total ; projection non vérifiée) · b871297c
+- 2026-12-20 13:22 · E6 · second-avis · lancé (Haiku) · b871297c
