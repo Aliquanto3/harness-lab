@@ -521,3 +521,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 01:59 · D3 · fusion · PR #228 MERGED · 6b0e790f
 - 2026-12-20 01:59 · run · décision · lot D terminé (D1 à D4) ; toute la suite dépend de C1 (attente d'Anaël) ; maquettes C1 et C3 préparées pendant l'attente (docs/audit-externe/maquettes/, copie de travail d'Anaël) · 6b0e790f
 - 2026-12-20 02:06 · R2 · fusion · PR #229 MERGED (CI verte 8/8) · b716c6a0
+- 2026-12-20 02:09 · C1 · attente humaine · maquettes prêtes (docs/audit-externe/maquettes/c1-entete-vue-humain-2026-12-20.html, c3-projection-2026-12-20.html, copie de travail d'Anaël) ; C1 seul rend 53 px de conversation à 1280 × 720 (cible 138) : 3 questions C1 et 3 questions C3 posées à Anaël · b716c6a0
