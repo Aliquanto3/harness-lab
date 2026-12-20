@@ -542,3 +542,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:08 · G3 · décision · Anaël : « OK pour faire une montée de version d'Ecologits » (0.12) · 59a35c9b
 - 2026-12-20 08:08 · G3 · dev · lancé (harness-lab.toml, EcoLogits, alerte d'ancienneté) · 59a35c9b
 - 2026-12-20 08:08 · G5 · dev · lancé en avance (engine.py et atelier LLM, hors llm.html) · 59a35c9b
+- 2026-12-20 08:09 · run · décision · Anaël : « OK pour passer à 5 stories en parallèle sur ce PC en plafond tout en mesurant et en testant des optimisations » ; mesure RAM, processeur et file E2E toutes les 2 min (scratchpad mesure-charge.csv) · 59a35c9b
