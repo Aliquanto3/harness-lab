@@ -794,3 +794,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 17:12 · E1 · review · lancé (Opus) · bc0e33ae
 - 2026-12-20 17:35 · H1 · review · passe 1 : 3 medium corrigés (cases resynchronisées ; effacer remet le parcours au début ; Annuler rend l'avancement), 2 low corrigés (garde en vol ; zones de clic 24 px) ; CI verte ; E2E parcours_guide 64/64 ; PR #257 · e99d2359
 - 2026-12-20 17:35 · H1 · review · passe 2 lancée (Sonnet) · e99d2359
+- 2026-12-20 17:37 · E1 · review · passe 1 : high MCP corrigé (retenue dans l'exécuteur d'outils, agent et sous-agent, test qui mord) ; 2 medium textes et source corrigés ; high hauteur à 1280×720 corrigé en partie (bande repliée, conversation 107 px < 138) ; PR #258 · 3334bf83
+- 2026-12-20 17:37 · E1 · décision · orchestrateur : la ligne repliée du trio va dans la ligne « À faire » du scénario lethal_trio, pour tenir 138 px · -
+- 2026-12-20 17:37 · E1 · review · passe 2 lancée (Opus) · 3334bf83
