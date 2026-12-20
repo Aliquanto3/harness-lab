@@ -197,3 +197,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:00 · L0 · review · passe 2 lancée (Sonnet, ciblée) · 99928055
 - 2026-12-21 00:01 · L0 · review · passe 2 (Sonnet) : aucun constat ; PR #283 laissée ouverte pour Anaël · 99928055
 - 2026-12-21 00:01 · L0 · attente humaine · décider du fichier api-20261220T224652480250.json (incident), valider les 20 étiquettes et le défaut [routing], mesurer deberta, juge local et cloud sur le PC cible, puis fusionner #283 · 99928055
+- 2026-12-21 00:02 · Q0 · CI · verte · dd4c4072
+- 2026-12-21 00:02 · Q0 · fusion · PR #279 MERGED d3a9fec0 · d3a9fec0
+- 2026-12-21 00:02 · Q0 · attente humaine · jouer les 8 étapes de rapport-banc-q0.md sur le PC cible (docling-rs, OCRia-nano, index, miroir), trancher les licences, choisir la voie et la dépendance de Q1 · d3a9fec0
