@@ -107,7 +107,7 @@ columns:
   server:
     name_text: "Serveur MCP"
     sub_text: ""
-    explain_text: "Un programme à part, qui expose des outils, des ressources et des prompts : sur le poste (stdio) ou hors du poste (Streamable HTTP)."
+    explain_text: "Un programme à part, qui expose des outils, des ressources et des prompts : sur le poste (stdio) ou par Internet (HTTP)."
   source:
     name_text: "Source de données"
     sub_text: ""

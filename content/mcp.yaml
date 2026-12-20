@@ -15,7 +15,7 @@ servers:
     label_text: GitHub
     sends_text: l'outil appelé et ses arguments, avec votre jeton de connexion (la preuve d'accès reçue de GitHub)
 # Interrupteur de la carte MCP (story 6b, FR-21).
-lazy_label_text: Lazy loading
+lazy_label_text: Chargement à la demande (lazy loading)
 # Méta-outil du harnais en lazy loading (AD-25). `intro` et `tool` sont lus par le modèle ;
 # la description de l'outil ajoute ensuite une ligne par outil MCP chargeable.
 load_tool_doc:

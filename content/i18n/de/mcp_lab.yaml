@@ -106,7 +106,7 @@ columns:
   server:
     name_text: "MCP-Server"
     sub_text: ""
-    explain_text: "Ein eigenes Programm, das Tools, Ressourcen und Prompts anbietet: auf dem Arbeitsplatz (stdio) oder außerhalb (Streamable HTTP)."
+    explain_text: "Ein eigenes Programm, das Tools, Ressourcen und Prompts anbietet: auf dem Arbeitsplatz (stdio) oder über das Internet (HTTP)."
   source:
     name_text: "Datenquelle"
     sub_text: ""

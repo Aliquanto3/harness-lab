@@ -7695,6 +7695,7 @@ _MCP_NO_CUT_JS = """() => {
   const roots = ['servers', 'model', 'arch']
     .map(p => document.querySelector(`.pane[data-pane="${p}"]`)).filter(Boolean);
   const boxes = [];
+  let measured = 0;
   // The box as seen: cut to the scrolling ancestors; null when scrolled out of sight.
   const clipped = e => {
     let r = e.getBoundingClientRect();
@@ -7718,6 +7719,7 @@ _MCP_NO_CUT_JS = """() => {
       if (!visible(e) || e.closest('pre, [hidden], .diagram-unrevealed, .mcp-sr-only')) continue;
       const own = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
       if (!own.length) continue;
+      measured++;
       const isSvg = e.namespaceURI === 'http://www.w3.org/2000/svg';
       if (!isSvg && e.scrollWidth > e.clientWidth + 1) {
         problems.push('déborde : ' + label(e) + ` (${e.scrollWidth} > ${e.clientWidth})`);
@@ -7748,7 +7750,13 @@ _MCP_NO_CUT_JS = """() => {
       if (w > 1 && h > 1) problems.push('chevauchement : ' + label(a) + ' / ' + label(b));
     }
   }
-  return problems;
+  const seen = sel => [...document.querySelectorAll(sel)].filter(visible).length;
+  return {
+    problems,
+    measured,
+    weights: seen('.mcp-weights td.mcp-code'),
+    nodes: seen('.mcp-node'),
+  };
 }"""
 
 
@@ -7794,7 +7802,15 @@ def s_mcp_sans_coupure(r: Run) -> None:
                     if projection:
                         _toggle_projection(page)
                     time.sleep(0.4)
-                    problems = page.evaluate(_MCP_NO_CUT_JS)
+                    found = page.evaluate(_MCP_NO_CUT_JS)
+                    problems = found["problems"]
+                    # The control must really measure: the table and the schema are shown.
+                    r.check(
+                        found["measured"] > 20 and found["weights"] > 0 and found["nodes"] > 0,
+                        f"{lang}, {width} × {height}, {mode} : le contrôle mesure bien le "
+                        "tableau des poids et le schéma (pas à vide)",
+                        str(found),
+                    )
                     r.check(
                         not problems,
                         f"{lang}, {width} × {height}, {mode} : serveurs, tableau et schéma sans "

@@ -1140,7 +1140,7 @@ const totalOf = (connect) => (store.docMode === "lazy" ? connect.lazy_tokens : c
 function nameCell(value) {
   const cell = el("td", "mcp-code");
   cell.lang = "en";
-  value.split(/(?<=_)/).forEach((part, i) => {
+  String(value ?? "").split(/(?<=_)/).forEach((part, i) => {
     if (i) cell.append(document.createElement("wbr"));
     cell.append(part);
   });
@@ -1362,6 +1362,10 @@ function buildArch() {
 let shownWires = new Set();
 let litWire = null;
 
+// The technical name, second in the full label (« sur ce poste (stdio) » → « stdio »); the whole
+// label when it has no brackets.
+const transportName = (label) => label.match(/\(([^)]+)\)\s*$/)?.[1] ?? label;
+
 function drawWires({ box }) {
   const arch = $("mcp-arch");
   const q = (id) => arch.querySelector(`[data-node="${id}"]`);
@@ -1403,8 +1407,7 @@ function drawWires({ box }) {
   add("model", q("model"), q("host"), modelInfo()?.hosting === "network" ? "is-dashed" : "", null);
   for (const server of store.servers) {
     add(`t-${server.id}`, q(`client-${server.id}`), q(`server-${server.id}`), server.network ? "is-dashed" : "",
-      // The technical name, second in the full label: « sur ce poste (stdio) » → « stdio ».
-      text(`transports.${server.network ? "streamable_http" : "stdio"}.label_text`).match(/\(([^)]+)\)\s*$/)?.[1]);
+      transportName(text(`transports.${server.network ? "streamable_http" : "stdio"}.label_text`)));
     add(`s-${server.id}`, q(`server-${server.id}`), q(`source-${server.id}`), "mcp-wire-source", null);
   }
   return parts;

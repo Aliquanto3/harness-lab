@@ -12,7 +12,7 @@ servers:
   github:
     label_text: GitHub
     sends_text: das aufgerufene Tool und seine Argumente, mit Ihrem Verbindungs-Token (dem von GitHub erhaltenen Zugangsnachweis)
-lazy_label_text: Lazy Loading
+lazy_label_text: Laden bei Bedarf (Lazy Loading)
 load_tool_doc:
   label_text: Laden der Dokumentation
   intro: >-
