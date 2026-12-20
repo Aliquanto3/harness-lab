@@ -186,6 +186,14 @@ de fichier ou de fond (`stories.yaml`) ; les dépendances vers une vague précé
 
 ## Règles et décisions
 
+- **Garde-fous avant la PR** (décision d'Anaël, 2026-12-20) : chaque dev-story et chaque revue qui pousse lance, en plus
+  de ses tests ciblés, `uv run pytest -q --tb=short tests/test_ui_texts.py tests/test_content_no_dev_notes.py
+  tests/test_content_language.py tests/test_i18n.py` (quelques secondes). Ce sont eux qui ont fait échouer la CI de C1,
+  F1 et G4 le 2026-12-20, chaque fois au prix d'un nouveau passage de CI complet.
+- **Vélocité** (décision d'Anaël, 2026-12-20) : `uv run --no-project python _bmad-output/implementation-artifacts/velocite_run.py`
+  calcule depuis le journal la durée de chaque story (du premier `dev` à la `fusion`), le temps par étape, les CI
+  rouges et le débit de fusions par heure. À relever à chaque point d'étape et à la fin du run ; en fin de run, les
+  bonnes pratiques mesurées vont dans la mémoire globale du PC.
 - **Fichiers partagés** (SPEC) : `scenarios.yaml`, `app.js`, `pages.css` et `tokens.css` ne sont modifiés que par une
   story à la fois. Pour `ui.yaml` et `messages.yaml` (surcouches en et de comprises), la règle s'applique par section
   de premier niveau (`main`, `rag`, `mcp`, `diagnostic`, `security`, `common` ; `session`, `security`…) et seulement
@@ -609,3 +617,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:15 · G4 · fusion · PR #236 MERGED · a6a5853e
 - 2026-12-20 09:26 · F6 · review · passe 1 : 4 medium corrigés (chemins relatifs au dossier de données partout, erreur 500 sans chemin, causes de chargement nettoyées, aria-busy retiré), 2 low corrigés ; E2E 188/188 · 3d95e308
 - 2026-12-20 09:26 · F6 · review · passe 2 lancée (Sonnet, rebase sur a6a5853e, garde-fous de CI ajoutés aux tests) · 3d95e308
+- 2026-12-20 09:31 · run · décision · Anaël : mesure de vélocité (velocite_run.py) et garde-fous de CI lancés avant chaque PR ; bonnes pratiques mesurées en mémoire globale en fin de run · -
