@@ -3185,6 +3185,11 @@ main#main-content:focus {
   background: color-mix(in srgb, var(--color-ink) 45%, transparent);
 }
 
+.shortcuts-dialog h3.clickable-title {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--typography-body-font-size);
+}
+
 .shortcuts-dialog h2 {
   margin: 0 0 var(--spacing-2);
   font-size: var(--typography-body-font-size);

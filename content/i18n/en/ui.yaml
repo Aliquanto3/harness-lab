@@ -169,7 +169,7 @@ common:
       label: "Activity"
       panel_title: "Latest events"
       all_link: "Security journal (Security page)"
-      empty: "No event yet."
+      empty: "The session's refusals, blocks and calls will appear here."
       filter_security: "Security only"
       more: "Show more"
       less: "Show less"
@@ -259,6 +259,26 @@ common:
       r7_what: "In the MCP workshop, moves from one arrow of the sequence to the next."
       r8_keys: "← → · Home · End"
       r8_what: "In the MCP workshop's tabs, moves from one tab to the next."
+  # K1 (2026-12-21): end of turn announced, « What can be clicked » in the shortcuts' memo.
+  k1_ui:
+    turn_done: "Answer received in {time}"
+    blocks:
+      one: "{count} block ({hooks})"
+      other: "{count} blocks ({hooks})"
+    clickable:
+      title: "What can be clicked"
+      r1_name: "Line with ▸"
+      r1_what: "A folded line: click it to unfold it, click again to fold it."
+      r2_name: "Question card"
+      r2_what: "On the Security page, a question and its figure: click the card to go to its answer."
+      r3_name: "Filter chip"
+      r3_what: "A small rounded button that keeps only part of the list; the “All” chip shows the whole list again."
+      r4_name: "Glossary term"
+      r4_what: "An underlined word: click it to read its definition in the glossary."
+      r5_name: "Greyed-out button"
+      r5_what: "It is inactive for now; when its reason is given, it is written beside it or in its tooltip."
+      r6_name: "Chip of a hidden pane"
+      r6_what: "In the bottom bar, click the chip of a hidden pane to show it again."
 
 main:
   # Lot C (C1, 2026-12-20): name of the Vue humain « ⋯ » button.

@@ -180,7 +180,7 @@ common:
       label: "Activité"
       panel_title: "Derniers événements"
       all_link: "Journal de sécurité (page Sécurité)"
-      empty: "Aucun événement pour l'instant."
+      empty: "Les refus, blocages et appels de la séance apparaîtront ici."
       filter_security: "Sécurité seulement"
       more: "Voir plus"
       less: "Voir moins"
@@ -270,6 +270,26 @@ common:
       r7_what: "Dans l'Atelier MCP, passe d'une flèche de la séquence à l'autre."
       r8_keys: "← → · Début · Fin"
       r8_what: "Dans les onglets de l'Atelier MCP, passe d'un onglet à l'autre."
+  # K1 (2026-12-21) : fin de tour annoncée, « Ce qui se clique » de l'aide-mémoire.
+  k1_ui:
+    turn_done: "Réponse reçue en {time}"
+    blocks:
+      one: "{count} blocage ({hooks})"
+      other: "{count} blocages ({hooks})"
+    clickable:
+      title: "Ce qui se clique"
+      r1_name: "Ligne avec ▸"
+      r1_what: "Une ligne repliée : cliquez pour la déplier, cliquez encore pour la replier."
+      r2_name: "Carte-question"
+      r2_what: "Sur la page Sécurité, une question et son chiffre : cliquez sur la carte pour aller à sa réponse."
+      r3_name: "Puce de filtre"
+      r3_what: "Un petit bouton arrondi qui ne garde qu'une partie de la liste ; la puce « Tout » réaffiche toute la liste."
+      r4_name: "Terme du glossaire"
+      r4_what: "Un mot souligné : cliquez pour lire sa définition dans le glossaire."
+      r5_name: "Bouton grisé"
+      r5_what: "Il est inactif pour l'instant ; quand sa raison est donnée, elle est écrite à côté ou dans son infobulle."
+      r6_name: "Puce d'un volet masqué"
+      r6_what: "Dans la barre du bas, cliquez sur la puce d'un volet masqué pour le réafficher."
 
 main:
   # Lot C (C1, 2026-12-20) : nom du bouton « ⋯ » de la Vue humain.
