@@ -629,3 +629,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:39 · F5 · dev · lancé (Sonnet ; G8 fusionnée ; hors zone initProjection de mcp.js, C3 en revue) · 6b9aa9b8
 - 2026-12-20 09:39 · F6 · review · passe 2 : 0 constat Important, 2 low ; PR #238 ouverte · d85eea89
 - 2026-12-20 09:39 · F6 · E2E · rag rag_rerank rag_lab 162/163 : échec « barres entières à 1600×1000 » (#model-picker-d1-why coupé, #reset-button hors barre), barre non touchée par F6 ; à rejouer sur main après C3 · d85eea89
+- 2026-12-20 09:51 · F6 · CI · rouge (Ubuntu) : error_text gardait les dossiers d'un chemin Windows ; PureWindowsPath, corrigé par l'orchestrateur · 922a05b3
