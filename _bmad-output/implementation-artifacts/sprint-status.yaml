@@ -141,7 +141,7 @@ development_status:
   n3-serveur-fait-prompt-forme-serveur: backlog
   n4-scenario-qui-applique-gabarit: backlog
   n5-lfm3-direct-mixte-si-essai: backlog
-  n6-smollm3-servi-regle-aller-retour: in-progress
+  n6-smollm3-servi-regle-aller-retour: review
   n7-atelier-llm-dimensions-modele-servi: backlog
   n8-compresser-memoire-conversation-modele-local: backlog
   q0-banc-mixte-lire-importer-indexer: done

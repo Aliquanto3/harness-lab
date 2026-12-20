@@ -203,3 +203,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:02 · J1 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #281) · ef53aa8c
 - 2026-12-21 00:04 · L1 · review · passe 1 (Opus) : 2 medium corrigés (raison de team_ended, champs exigés par L3 à P9 ajoutés d'avance), 5 low ; forme de permission_rules à confirmer en P5 · 98161858
 - 2026-12-21 00:04 · L1 · review · passe 2 lancée (Sonnet, ciblée, avec E2E native_tools) · 98161858
+- 2026-12-21 00:04 · N6 · dev · fini : la branche qwen3 n'attribue hermes qu'après la sonde ; SmolLM3 servi sans architecture n'a plus de lecteur ; 2 tests existants passés au gabarit Qwen3 réel · 9dc97a4a
+- 2026-12-21 00:04 · N6 · second-avis · lancé (Haiku) · 9dc97a4a
