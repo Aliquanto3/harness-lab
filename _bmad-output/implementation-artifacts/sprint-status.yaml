@@ -80,67 +80,67 @@ development_status:
   # c6-page-securite-flux-catalogue: done
 
   # Lots A à H après l'audit externe du 2026-12-19 (run-autonome.md, stories.yaml du dossier de spec)
-  epic-a: in-progress  # savoir quoi faire
+  epic-a: done  # savoir quoi faire
   a1-consigne-visible-au-changement-de-scenario: done
-  a2-accueil-du-harnais-integre-a-la-page: review
+  a2-accueil-du-harnais-integre-a-la-page: done
   a3-accueil-de-la-page-modeles: done
-  a4-ponts-entre-le-programme-et-les-ateliers: backlog
+  a4-ponts-entre-le-programme-et-les-ateliers: done
   a5-chemin-conseille-dans-l-atelier-rag: done
 
-  epic-b: in-progress  # des textes justes, sans jargon interne
-  b1-plus-de-notes-internes-dans-les-textes-visibles: review
-  b2-emplacements-justes-et-un-seul-nom-par-objet: backlog
+  epic-b: done  # des textes justes, sans jargon interne
+  b1-plus-de-notes-internes-dans-les-textes-visibles: done
+  b2-emplacements-justes-et-un-seul-nom-par-objet: done
   b3-limites-de-securite-justes: done
   b4-justesse-technique-des-textes: done
   b5-depense-et-installation-en-mots-simples: done
-  b6-documentation-et-captures-de-reference-a-jour: backlog
+  b6-documentation-et-captures-de-reference-a-jour: done
 
-  epic-c: backlog  # lisible à l'écran et en salle
-  c1-en-tete-compact-de-la-vue-humain: backlog
-  c2-barre-du-bas-sans-troncature: backlog
-  c3-mode-projection-sur-les-six-pages-et-volets-en-scene: backlog
-  c4-couleurs-d-etat-contrastes-et-boutons-desactives: backlog
-  c5-finitions-et-composants-communs: backlog
-  c6-pictogrammes-au-trait-a-la-place-des-emojis-porteurs-de-sens: backlog
+  epic-c: done  # lisible à l'écran et en salle
+  c1-en-tete-compact-de-la-vue-humain: done
+  c2-barre-du-bas-sans-troncature: done
+  c3-mode-projection-sur-les-six-pages-et-volets-en-scene: done
+  c4-couleurs-d-etat-contrastes-et-boutons-desactives: done
+  c5-finitions-et-composants-communs: done
+  c6-pictogrammes-au-trait-a-la-place-des-emojis-porteurs-de-sens: done
 
-  epic-d: backlog  # des gestes sûrs et des raisons visibles
-  d1-raison-des-options-grisees-ecrite-en-clair: backlog
-  d2-effacements-annulables-et-choix-surs-par-defaut: backlog
-  d3-accessibilite-au-clavier-et-au-lecteur-d-ecran: backlog
-  d4-un-nom-par-journal-et-un-compteur-juste: backlog
+  epic-d: done  # des gestes sûrs et des raisons visibles
+  d1-raison-des-options-grisees-ecrite-en-clair: done
+  d2-effacements-annulables-et-choix-surs-par-defaut: done
+  d3-accessibilite-au-clavier-et-au-lecteur-d-ecran: done
+  d4-un-nom-par-journal-et-un-compteur-juste: done
 
-  epic-e: backlog  # un programme complet
-  e1-module-securite: backlog
-  e2-retouches-de-l-ordre-du-programme: backlog
-  e3-consignes-en-trois-blocs: backlog
-  e4-glossaire-relie-et-simple: backlog
-  e5-scenario-expliquer-simplement-et-exemples-familiers: backlog
-  e6-premier-tour-lisible: backlog
+  epic-e: done  # un programme complet
+  e1-module-securite: done
+  e2-retouches-de-l-ordre-du-programme: done
+  e3-consignes-en-trois-blocs: done
+  e4-glossaire-relie-et-simple: done
+  e5-scenario-expliquer-simplement-et-exemples-familiers: done
+  e6-premier-tour-lisible: done
 
-  epic-f: in-progress  # des ateliers plus digestes
-  f1-introduction-de-l-atelier-rag-en-francais: backlog
+  epic-f: done  # des ateliers plus digestes
+  f1-introduction-de-l-atelier-rag-en-francais: done
   f2-rag-evaluer-ouvert-sur-la-question: done
-  f3-rag-attaquer-en-cartes-questions-fiches-sans-codes-internes: backlog
-  f4-atelier-llm-plus-simple: backlog
-  f5-atelier-mcp-sans-mots-coupes: backlog
-  f6-rag-sans-chemins-locaux-chargement-annonce: backlog
-  f7-preliminaire-facultatif-qu-est-ce-qu-un-llm: backlog
+  f3-rag-attaquer-en-cartes-questions-fiches-sans-codes-internes: done
+  f4-atelier-llm-plus-simple: done
+  f5-atelier-mcp-sans-mots-coupes: done
+  f6-rag-sans-chemins-locaux-chargement-annonce: done
+  f7-preliminaire-facultatif-qu-est-ce-qu-un-llm: done
 
-  epic-g: in-progress  # à jour fin 2026
-  g1-mcp-version-nommee-et-encadre-date: backlog
-  g2-securite-reperes-ai-act-et-owasp-trio-letal: backlog
-  g3-prereglages-et-prix-a-jour-alerte-d-anciennete: backlog
-  g4-fiches-d-etat-de-l-art: backlog
-  g5-demonstration-des-sorties-structurees: backlog
+  epic-g: done  # à jour fin 2026
+  g1-mcp-version-nommee-et-encadre-date: done
+  g2-securite-reperes-ai-act-et-owasp-trio-letal: done
+  g3-prereglages-et-prix-a-jour-alerte-d-anciennete: done
+  g4-fiches-d-etat-de-l-art: done
+  g5-demonstration-des-sorties-structurees: done
   g6-traces-opentelemetry-de-la-conversation-principale: done
-  g7-placement-d-un-skill-charge-presente-comme-un-choix: backlog
-  g8-mcp-sans-etat-sur-le-serveur-local-du-glossaire: backlog
+  g7-placement-d-un-skill-charge-presente-comme-un-choix: done
+  g8-mcp-sans-etat-sur-le-serveur-local-du-glossaire: done
 
-  epic-h: backlog  # guide et outils du formateur
-  h1-parcours-guide-scripte: backlog
-  h2-parcours-eclair-et-progression-sauvegardee: backlog
-  h3-quiz-de-fin-de-module-et-predire-avant-de-voir: backlog
-  h4-mode-formateur: backlog
-  h5-memo-de-seance-exporte: backlog
+  epic-h: in-progress  # guide et outils du formateur
+  h1-parcours-guide-scripte: done
+  h2-parcours-eclair-et-progression-sauvegardee: done
+  h3-quiz-de-fin-de-module-et-predire-avant-de-voir: review
+  h4-mode-formateur: done
+  h5-memo-de-seance-exporte: review
   # H6 (dictée vocale) non ouverte : décision 5, en réserve
-  h7-reponses-tirees-des-contenus-du-depot: backlog
+  h7-reponses-tirees-des-contenus-du-depot: done
