@@ -810,3 +810,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 18:52 · H2 · second-avis · 2 high (progression écrite dans settings.json, partagé par toutes les séances ; doc qui dit le contraire), 2 medium, 2 low · 3de3b687
 - 2026-12-20 18:52 · H2 · décision · orchestrateur : progression et parcours choisis gardés par le navigateur (localStorage) et en mémoire de séance, plus rien dans settings.json · -
 - 2026-12-20 18:52 · H2 · review · lancé (Opus) · 3de3b687
+- 2026-12-20 18:53 · E1 · review · passe 2 : 2 medium corrigés (ligne du trio dans « À faire », conversation 139,6 px à 1280×720 ; test réaligné sur l'annexe) ; rebasée sur H1 ; CI verte sur b93289cd · 0c9f9cae
+- 2026-12-20 18:53 · E1 · review · passe 3 lancée (Sonnet), dernière ; E2E security_module à rejouer au calme (« aucun tour en 5 s » sous charge) · 0c9f9cae
