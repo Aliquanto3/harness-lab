@@ -805,3 +805,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 18:23 · H7 · attente humaine · étape 1 faite (spec-h7-reponses-contenus.md) ; 5 questions de produit posées à Anaël · 71fb8ab5
 - 2026-12-20 18:29 · H7 · décision · Anaël valide toutes les recommandations (1 a à 5 a) · -
 - 2026-12-20 18:29 · H7 · dev · étape 2 lancée (Opus) · 0ae92dd4
+- 2026-12-20 18:49 · H2 · dev · fini : parcours éclair (7 scénarios) et découverte (4), progression dans settings.json de la séance ; 15 tests ; E2E 76/76 · 3de3b687
+- 2026-12-20 18:49 · H2 · second-avis · lancé (Haiku) · 3de3b687
