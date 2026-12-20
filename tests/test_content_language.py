@@ -519,7 +519,7 @@ def test_every_label_an_instruction_cites_is_one_of_its_language(lang):
     french_values, values = _catalogue_values("fr"), _catalogue_values(lang)
     french = load_scenarios(_known(), "fr").scenarios
     for scenario_id, scenario in load_scenarios(_known(), lang).scenarios.items():
-        text, french_text = scenario.description_text, french[scenario_id].description_text
+        text, french_text = scenario.full_text, french[scenario_id].full_text
         assert "«" not in text and "»" not in text, scenario_id
         quotes, french_quotes = _quoted(text, lang), _quoted(french_text, "fr")
         assert len(quotes) == len(french_quotes), (scenario_id, quotes)
@@ -545,11 +545,11 @@ def test_the_fallbacks_cite_the_labels_of_their_language(lang):
     assert "force" not in ui
     scenario = load_scenarios(_known(), lang).scenarios
     for scenario_id in FALLBACK_SCENARIOS:
-        assert _q(replay, lang) in scenario[scenario_id].description_text, scenario_id
+        assert _q(replay, lang) in scenario[scenario_id].full_text, scenario_id
     forced = {"en": r"(?i)\bforc|\barm\b|“Arm”", "de": r"(?i)erzwing|scharf"}[lang]
     for scenario_id, s in scenario.items():
-        assert not re.search(forced, s.description_text), scenario_id
-    text = scenario["sovereignty"].description_text
+        assert not re.search(forced, s.full_text), scenario_id
+    text = scenario["sovereignty"].full_text
     assert text.index(_q(replay, lang)) < text.index(_q(clear, lang))
     skills = scenario["skills"]
     assert "meeting_minutes" in skills.prompts[0] and "load_skill" in skills.prompts[0]
@@ -572,8 +572,12 @@ def test_a_scenario_is_played_in_the_sessions_language(lang):
     entry = shown["native_tools"]
     assert entry["title_text"] == expected["title_text"]
     assert entry["prompts"] == expected["prompts"]
-    assert " ".join(entry["description_text"].split()) == " ".join(
-        expected["description_text"].split()
+    brief = expected["brief"]
+    assert {k: " ".join(v.split()) for k, v in entry["brief"].items()} == {
+        k: " ".join(brief[k].split()) for k in ("see_text", "do_text", "remember_text")
+    }
+    assert " ".join(entry["trainer_notes_text"].split()) == " ".join(
+        expected["trainer_notes_text"].split()
     )
     bricks = [e.payload for e in get_journal().events_since(mark) if e.kind == "bricks_changed"]
     card = next(b for b in bricks[-1]["bricks"] if b["id"] == "tools")
@@ -603,5 +607,7 @@ def test_german_agent_eval_open_view_label_is_quoted_and_cited_by_scenario() -> 
     ui = _load(CONTENT / "i18n" / "de" / "ui.yaml")
     label = ui["main"]["agent_case"]["form"]["open_view"]
     assert label == "\u201eAgent bewerten\u201c öffnen"
-    scenarios = (CONTENT / "i18n" / "de" / "scenarios.yaml").read_text(encoding="utf-8")
-    assert "\u201e\u201aAgent bewerten\u2018 öffnen\u201c" in scenarios
+    scenarios = _load(CONTENT / "i18n" / "de" / "scenarios.yaml")["scenarios"]
+    assert "\u201e\u201aAgent bewerten\u2018 öffnen\u201c" in " ".join(
+        scenarios["eval_case"]["trainer_notes_text"].split()
+    )

@@ -3602,10 +3602,33 @@ function renderScenarioInfo(scenario) {
   // No `title`: a native tooltip would pile up on the popover the hover already shows.
   const label = t("main.scenario.info_label", { scenario: scenario.title_text });
   button.setAttribute("aria-label", label);
-  popover.replaceChildren(
-    el("p", "scenario-info-title", scenario.title_text),
-    el("p", "scenario-info-text", scenario.description_text)
-  );
+  popover.replaceChildren(el("p", "scenario-info-title", scenario.title_text));
+  // Lot E (E3): the instructions in three titled blocks, then the trainer's notes folded in a
+  // native <details> (closed by default, opened from the keyboard through its <summary>).
+  const brief = scenario.brief || {};
+  const blocks = el("div", "scenario-info-brief");
+  [
+    ["see", "e3_see_title", brief.see_text],
+    ["do", "e3_do_title", brief.do_text],
+    ["remember", "e3_remember_title", brief.remember_text],
+  ].forEach(([kind, titleKey, text]) => {
+    if (!text) return;
+    const section = el("section", `scenario-info-block scenario-info-block-${kind}`);
+    section.append(
+      el("h3", "scenario-info-block-title", t(`main.scenario.${titleKey}`)),
+      el("p", "scenario-info-text", text)
+    );
+    blocks.append(section);
+  });
+  popover.append(blocks);
+  if (scenario.trainer_notes_text) {
+    const notes = el("details", "scenario-info-trainer");
+    notes.append(
+      el("summary", "scenario-info-trainer-summary", t("main.scenario.e3_trainer_title")),
+      el("p", "scenario-info-trainer-text", scenario.trainer_notes_text)
+    );
+    popover.append(notes);
+  }
   // Lot A (A4): « Pour aller plus loin », the workshop pages linked by `further_links`.
   if (scenario.further_links?.length) {
     const more = el("p", "scenario-further");

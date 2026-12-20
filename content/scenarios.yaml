@@ -32,6 +32,11 @@
 # mémoire globale de démonstration au lancement ; `expects_overflow` : le premier appel
 # déborde volontairement la fenêtre (AD-9, aucun scénario fourni aujourd'hui) ;
 # `prompts` : prompts suggérés au-dessus du champ de saisie.
+# `brief` (E3) : la consigne en trois blocs (`see_text` « Ce que vous allez voir », `do_text`
+# « À faire », `remember_text` « À retenir »), 60 à 120 mots en tout, lexique B2 ;
+# `trainer_notes_text` : réglages et notes d'animation, replié sous « Pour le formateur » ;
+# `do_steps_text` (facultatif) : une phrase par étape de `do_text`, pour la progression de H1 ;
+# `todo_text` : la ligne « À faire » fixe de A1.
 # `stage_pane` (module) : le second volet en scène en mode projection (C3), à côté de la Vue
 # humain : `ctx` (défaut), `orch` ou `schema`.
 # `transverse` : scénarios hors modules, listés après eux : l'hébergement (FR-38), puis les
@@ -73,12 +78,23 @@ scenarios:
   bare_llm:
     title_text: LLM nu
     todo_text: "Envoyez le prompt et voyez si le modèle connaît l'heure."
-    description_text: >-
-      Toutes les briques sont éteintes : le modèle ne reçoit que votre message. L'agent tient
-      en quelques lignes, le reste est le harnais : les modules suivants l'allument brique par
-      brique, et le dernier apprend à mesurer ce que chacune change.
-      Envoyez le prompt : sans outil, il ne peut pas connaître l'heure, il l'invente
-      ou avoue ne pas la savoir.
+    brief:
+      see_text: >-
+        Toutes les briques sont éteintes : le modèle ne reçoit que votre message. Il n'a ni outil,
+        ni mémoire, ni document.
+      do_text: >-
+        Envoyez le prompt « Quelle heure est-il ? » et lisez la réponse. Deux cas sont possibles :
+        le modèle invente une heure, ou il avoue ne pas la savoir.
+      remember_text: >-
+        Dans les deux cas, il ne peut pas connaître l'heure : un modèle seul ne voit que le texte
+        reçu. Une heure donnée avec assurance est inventée. Les modules suivants allument les
+        briques une à une.
+    trainer_notes_text: >-
+      Configuration : aucune brique allumée, un seul prompt. À dire à l'oral pour cadrer le
+      programme : l'agent tient en quelques lignes, le reste est le harnais ; le dernier module
+      apprend à mesurer ce que chaque brique change. Deux issues à commenter : une heure inventée
+      (montrer qu'elle est fausse et dite avec assurance) ou un aveu d'ignorance (montrer que
+      c'est le bon comportement, mais que l'outil get_datetime du module 2 le résout).
     bricks: []
     further_links:
       - label_text: "Atelier LLM"
@@ -89,16 +105,21 @@ scenarios:
   reasoning:
     title_text: Raisonnement
     todo_text: "Envoyez le prompt, dépliez le raisonnement, puis éteignez la brique et rejouez."
-    description_text: >-
-      Seule la brique Raisonnement est active, sur le LLM nu : le modèle écrit d'abord son
-      raisonnement, puis sa réponse. Envoyez le prompt et dépliez le raisonnement, dans la
-      Vue humain ou dans Contexte LLM ; la jauge montre la réserve de sortie passée à
-      1 536 tokens. Éteignez ensuite la brique, rejouez le prompt et ouvrez « Comparer deux tours » :
-      moins de tokens en sortie et un tour plus court, mais une réponse souvent moins sûre.
+    brief:
+      see_text: >-
+        Seule la brique Raisonnement est active, sur le LLM nu : le modèle écrit d'abord son
+        raisonnement, puis sa réponse. La jauge montre la réserve de sortie passée à 1 536 tokens.
+      do_text: >-
+        Envoyez le prompt et dépliez le raisonnement, dans la Vue humain ou dans Contexte LLM.
+        Éteignez la brique, rejouez le prompt et ouvrez « Comparer deux tours ».
+      remember_text: >-
+        Raisonner coûte des tokens en sortie et allonge le tour. Sans la brique, le tour est plus
+        court, mais la réponse est souvent moins sûre.
+    trainer_notes_text: >-
       Si le modèle ne sait pas raisonner, la carte de la brique en donne la raison. Un petit
-      modèle local réfléchit jusqu'au bout de son budget même pour un message simple comme
-      « Bonjour » : le harnais coupe alors la réflexion, et le tour reste long. Les
-      modules suivants laissent le raisonnement éteint, pour garder de la place et des tours
+      modèle local réfléchit jusqu'au bout de son budget même pour un message simple comme «
+      Bonjour » : le harnais coupe alors la réflexion, et le tour reste long. Les modules suivants
+      laissent le raisonnement éteint, pour garder de la place et des tours
       courts : rallumez-le à la main pour le montrer à l'œuvre.
     bricks: [reasoning]
     prompts:
@@ -109,10 +130,19 @@ scenarios:
   short_memory:
     title_text: Mémoire courte
     todo_text: "Envoyez les deux prompts à la suite, puis éteignez la mémoire courte et renvoyez le second."
-    description_text: >-
-      Envoyez les deux prompts l'un après l'autre : le harnais réinjecte les tours
-      précédents, le modèle se souvient du prénom. Éteignez la mémoire courte et
-      renvoyez le second prompt pour voir l'oubli.
+    brief:
+      see_text: >-
+        Le harnais garde les échanges précédents et les renvoie au modèle à chaque tour : c'est la
+        mémoire courte. Le modèle peut ainsi se souvenir de ce que vous lui avez dit.
+      do_text: >-
+        Envoyez les deux prompts l'un après l'autre : le modèle retrouve votre prénom et votre
+        métier. Éteignez la mémoire courte, puis renvoyez le second prompt.
+      remember_text: >-
+        Sans la brique, le modèle oublie tout entre deux tours. C'est le harnais qui lui rend ses
+        souvenirs, pas le modèle.
+    trainer_notes_text: >-
+      Configuration : la mémoire courte seule. Pour montrer l'oubli en direct, rejouez le second
+      prompt brique éteinte : la réponse ne contient plus ni le prénom ni le métier.
     bricks: [short_memory]
     prompts:
       - Je m'appelle Pascal et je suis consultant en cybersécurité.
@@ -121,10 +151,19 @@ scenarios:
   system_prompt:
     title_text: Prompt système
     todo_text: "Envoyez le prompt, changez le prompt système sur sa carte, puis rejouez."
-    description_text: >-
-      Envoyez le prompt, puis modifiez le prompt système depuis sa carte (par exemple
-      « Réponds toujours en une phrase, comme un pirate. ») et rejouez-le : la réponse
-      change alors que le message est le même.
+    brief:
+      see_text: >-
+        Le prompt système est une consigne que le harnais place en tête de chaque message. Le
+        modèle la lit avant votre question et s'y conforme.
+      do_text: >-
+        Envoyez le prompt, puis modifiez le prompt système depuis sa carte, par exemple « Réponds
+        toujours en une phrase, comme un pirate. » Rejouez le prompt.
+      remember_text: >-
+        La réponse change alors que votre message est le même : c'est la consigne du prompt
+        système qui a agi, pas votre question.
+    trainer_notes_text: >-
+      Configuration : mémoire courte et prompt système. Proposez d'autres consignes à l'auditoire
+      (ton, langue, longueur) et rejouez à chaque fois.
     bricks: [short_memory, system_prompt]
     prompts:
       - Présente-toi en quelques phrases.
@@ -132,16 +171,25 @@ scenarios:
   global_memory:
     title_text: Mémoire globale
     todo_text: "Envoyez les deux prompts et suivez l'appel de l'outil remember."
-    description_text: >-
-      La mémoire courte et le prompt système restent actifs, et la mémoire globale s'y
-      ajoute : lancer ce scénario restaure la mémoire de démonstration, dont les trois
-      informations sont déjà dans le message système. Envoyez le premier prompt : le modèle
-      appelle remember, un outil propre au harnais (le cycle d'un appel d'outil est détaillé
-      au module 2), et le harnais écrit le fichier memory.json. S'il ne le fait pas, cliquez « ⋯ › Rejouer le dernier prompt ». Videz ensuite la conversation, puis envoyez le second
-      prompt : la préférence revient par le message système, pas par l'historique. Ouvrez
-      enfin « Modifier la mémoire » (ou cliquez le fichier dans le schéma) pour consulter,
-      modifier ou effacer les entrées. La mémoire globale reste active dans les modules
-      suivants ; leur premier scénario restaure la mémoire de démonstration.
+    brief:
+      see_text: >-
+        La mémoire globale garde des informations d'une conversation à l'autre, dans le fichier
+        memory.json. Lancer ce scénario restaure la mémoire de démonstration, déjà présente dans
+        le message système.
+      do_text: >-
+        Envoyez le premier prompt : le modèle appelle l'outil remember. S'il ne le fait pas,
+        cliquez « ⋯ › Rejouer le dernier prompt ». Videz la conversation, puis envoyez le second
+        prompt. Ouvrez enfin « Modifier la mémoire ».
+      remember_text: >-
+        La préférence revient par le message système, et non par l'historique : la mémoire globale
+        survit à une conversation vidée.
+    trainer_notes_text: >-
+      Configuration : mémoire courte, prompt système et mémoire globale ; la mémoire de
+      démonstration est restaurée au lancement. remember est un outil propre au harnais (le cycle
+      d'un appel d'outil est détaillé au module 2) ; le harnais écrit le fichier memory.json. On
+      peut aussi cliquer le fichier dans le schéma pour consulter, modifier ou effacer les
+      entrées. La mémoire globale reste active dans les modules suivants ; leur premier scénario
+      restaure la mémoire de démonstration.
     bricks: [short_memory, system_prompt, global_memory]
     restore_memory: true
     prompts:
@@ -151,10 +199,20 @@ scenarios:
   native_tools:
     title_text: Outils natifs
     todo_text: "Envoyez un prompt et suivez le cycle d'appel d'outil dans Orchestration."
-    description_text: >-
-      Les briques du module 1 restent actives, sauf le raisonnement (la mémoire globale
-      revient à sa démonstration), et les outils locaux s'y ajoutent. Envoyez un prompt et suivez dans Orchestration le cycle d'appel : le
-      modèle demande l'outil, le harnais l'exécute et réinjecte son résultat.
+    brief:
+      see_text: >-
+        Les outils locaux s'ajoutent aux briques précédentes. Le modèle ne les exécute pas
+        lui-même : il demande un outil, et c'est le harnais qui le lance.
+      do_text: >-
+        Envoyez un prompt, puis suivez dans Orchestration le cycle d'appel : demande de l'outil,
+        exécution par le harnais, résultat réinjecté dans le message.
+      remember_text: >-
+        Un outil donne au modèle ce qu'il ne sait pas faire seul : connaître l'heure, calculer
+        exactement, lire un fichier.
+    trainer_notes_text: >-
+      Configuration : les briques du module 1 restent actives, sauf le raisonnement (la mémoire
+      globale revient à sa démonstration), et les outils locaux s'y ajoutent. Trois prompts :
+      l'heure, un calcul, la lecture de recette_crepes.txt.
     bricks: [short_memory, system_prompt, global_memory, tools]
     restore_memory: true
     prompts:
@@ -165,10 +223,20 @@ scenarios:
   network_tools:
     title_text: Outils réseau
     todo_text: "Envoyez un prompt, puis ouvrez les données sortantes dans Orchestration."
-    description_text: >-
-      Les outils réseau s'ajoutent aux outils locaux : leur nœud est dessiné dans la
-      zone Réseau. Envoyez un prompt, puis ouvrez dans Orchestration les données
-      sortantes : c'est le texte exact qui a quitté le poste.
+    brief:
+      see_text: >-
+        Les outils réseau s'ajoutent aux outils locaux. Leur nœud est dessiné dans la zone Réseau
+        du schéma : ils font sortir des données du poste, ce que les outils locaux ne font pas.
+      do_text: >-
+        Envoyez un prompt, par exemple les jours fériés ou un article Wikipédia. Ouvrez ensuite
+        dans Orchestration les données sortantes.
+      remember_text: >-
+        Les données sortantes sont le texte exact qui a quitté le poste. Tout outil réseau envoie
+        quelque chose à l'extérieur : à vous de savoir quoi.
+    trainer_notes_text: >-
+      Configuration : mêmes briques que les outils natifs ; outils get_datetime, calculator,
+      read_file, public_holidays, wikipedia_summary et fetch_page. Sans réseau, l'appel échoue :
+      le dire à l'auditoire.
     bricks: [short_memory, system_prompt, global_memory, tools]
     tools:
       [get_datetime, calculator, read_file, public_holidays, wikipedia_summary, fetch_page]
@@ -179,17 +247,28 @@ scenarios:
   rag:
     title_text: RAG
     todo_text: "Envoyez le premier prompt brique RAG éteinte, puis rallumée."
-    description_text: >-
-      Les briques des modules précédents restent actives, sauf le raisonnement, et la brique
-      RAG s'y ajoute : le corpus décrit Exemplia, une organisation imaginaire. Éteignez
-      d'abord la brique RAG et envoyez le premier prompt : le modèle ne connaît pas Exemplia,
-      il invente ou avoue ne pas savoir. Rallumez la brique, rejouez le prompt et ouvrez
-      « Comparer deux tours » : les extraits RAG sont dans votre message, et la réponse s'appuie sur le
-      bon document.
-      Dépliez l'étape « Recherche RAG » dans Orchestration (requête, extraits, scores) et
-      regardez le fichier d'index dans le schéma. Première installation : si la carte
-      propose « Télécharger », cliquez-y, puis sur « Construire l'index » quand elle le
-      propose ; la brique devient disponible sans ligne de commande.
+    brief:
+      see_text: >-
+        Le corpus décrit Exemplia, une organisation imaginaire que le modèle ne connaît pas. La
+        brique RAG cherche des extraits de documents et les ajoute à votre message avant qu'il
+        réponde.
+      do_text: >-
+        Éteignez la brique RAG, envoyez le premier prompt : le modèle invente ou avoue ne pas
+        savoir. Rallumez la brique, rejouez le prompt, puis ouvrez « Comparer deux tours » pour
+        voir la différence.
+      remember_text: >-
+        Avec les extraits dans le message, la réponse s'appuie sur le bon document.
+    trainer_notes_text: >-
+      Configuration : briques mémoire courte, prompt système, mémoire globale, outils et RAG ; les
+      briques des modules précédents restent actives, sauf le raisonnement (exception, à dire
+      seulement si quelqu'un le demande). Prompts suggérés : mot de passe minimal chez Exemplia ;
+      plafond de remboursement d'une nuit d'hôtel à Paris. Pour aller plus loin à l'écran :
+      dépliez l'étape « Recherche RAG » dans Orchestration (requête, extraits, scores) et montrez
+      le fichier d'index dans le schéma. Première installation : si la carte propose « Télécharger
+      », cliquer, puis « Construire l'index » ; la brique devient disponible sans ligne de
+      commande. À prévoir avant la séance (durée du téléchargement). Le RAG n'est reconduit dans
+      aucun module suivant (extraits hors sujet pour le petit modèle) : à rallumer à la main au
+      besoin.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     restore_memory: true
     further_links:
@@ -202,14 +281,23 @@ scenarios:
   rag_rerank:
     title_text: RAG avec reranking
     todo_text: "Envoyez le premier prompt et dépliez l'étape « Reranking » dans Orchestration."
-    description_text: >-
-      Les briques du scénario RAG, avec la sous-option « Reranking » cochée sur la carte RAG :
-      le harnais retient {candidates} candidats par embedding, un second modèle local les note
-      avec la question, puis seuls les {keep} premiers entrent dans votre message. Envoyez le
-      premier prompt et dépliez l'étape « Reranking » dans Orchestration : l'ordre avant et
-      après, les extraits gardés et écartés, et les deux scores. Décochez « Reranking »,
-      rejouez et ouvrez « Comparer deux tours » : quels extraits ont changé ? Première utilisation : si
-      la carte propose « Télécharger le modèle de reranking », cliquez-y d'abord.
+    brief:
+      see_text: >-
+        Mêmes briques que le scénario RAG, avec la sous-option « Reranking » cochée sur la carte
+        RAG. Le harnais retient {candidates} candidats par embedding, un second modèle local les
+        note avec la question, puis seuls les {keep} premiers entrent dans votre message.
+      do_text: >-
+        Envoyez le premier prompt et dépliez l'étape « Reranking » dans Orchestration : ordre
+        avant et après, extraits gardés et écartés, deux scores. Décochez « Reranking », rejouez
+        et ouvrez « Comparer deux tours ».
+      remember_text: >-
+        Le reranking change les extraits que reçoit le modèle, donc la réponse. Il ajoute un
+        second modèle, donc du temps.
+    trainer_notes_text: >-
+      Première utilisation : si la carte propose « Télécharger le modèle de reranking », cliquer
+      d'abord. Les deux chiffres du reranking viennent de la configuration, jamais écrits en dur
+      dans le contenu. Question à poser à l'auditoire : quels extraits ont changé entre les deux
+      tours ?
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     rag_rerank: true
     prompts:
@@ -219,17 +307,23 @@ scenarios:
   rag_agentic:
     title_text: RAG injecté ou recherche agentique
     todo_text: "Envoyez le premier prompt, comparez, puis cochez l'outil de recherche et rejouez."
-    description_text: >-
-      Mêmes briques que le scénario RAG, avec l'outil « Recherche dans les documents »
-      (search_documents) à cocher sur la carte Outils. Envoyez d'abord le premier prompt, brique
-      RAG allumée et outil décoché : le harnais injecte des extraits dans votre message. Ouvrez
-      « Comparer deux tours » et regardez le contexte. Puis cliquez sur « Vider la conversation »,
-      éteignez la brique RAG, cochez « Recherche dans les documents » et envoyez le second
-      prompt, qui pose la même question en nommant l'outil (un petit modèle ne fait pas seul le
-      lien) : le modèle cherche des mots (search_documents), puis lit le document trouvé
-      (read_file, chemin corpus/…). Comparez le contexte : le RAG y met des extraits à chaque
-      tour, la recherche agentique ajoute des tours d'appel d'outil et un fichier lu en
-      entier. Dépliez les étapes d'outil dans Orchestration.
+    brief:
+      see_text: >-
+        Mêmes briques que le scénario RAG, avec l'outil « Recherche dans les documents » à cocher
+        sur la carte Outils. Deux méthodes se comparent : le RAG injecte des extraits dans votre
+        message, la recherche agentique laisse le modèle chercher lui-même.
+      do_text: >-
+        Envoyez le premier prompt, brique RAG allumée et outil décoché, puis ouvrez « Comparer
+        deux tours ». Cliquez « Vider la conversation », éteignez la brique RAG, cochez l'outil et
+        envoyez le second prompt.
+      remember_text: >-
+        Le RAG met des extraits dans chaque tour. La recherche agentique ajoute des tours d'appel
+        d'outil et un fichier lu en entier : le contexte n'est pas le même.
+    trainer_notes_text: >-
+      Le second prompt pose la même question en nommant l'outil (un petit modèle ne fait pas seul
+      le lien) : le modèle cherche des mots (search_documents), puis lit le document trouvé
+      (read_file, chemin corpus/…). Dépliez les étapes d'outil dans Orchestration et comparez les
+      deux contextes.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     prompts:
       - Combien de caractères doit compter au minimum un mot de passe chez Exemplia ?
@@ -238,19 +332,26 @@ scenarios:
   mcp_full:
     title_text: MCP en documentation complète
     todo_text: "Regardez la jauge, puis envoyez le prompt."
-    description_text: >-
-      Les briques des modules précédents restent actives, sauf le raisonnement et le RAG,
-      dont les extraits sur Exemplia seraient hors sujet ici : le serveur MCP local et
-      data.gouv.fr sont connectés, et la documentation complète de chaque outil entre dans
-      le contexte. Regardez la jauge avant d'envoyer le prompt : elle est déjà presque
-      pleine. Prévenez l'auditoire : avec le modèle local, sur un poste sans GPU, le tour
-      dure environ deux minutes, parce que le modèle lit d'abord tout ce long contexte,
-      documentation complète comprise ; c'est le prix que le lazy loading évite. Le prompt
-      nomme l'outil du glossaire, local__define_term : un petit modèle local ne fait pas
-      toujours le lien entre la question et l'outil, un modèle plus gros (cloud) si. Si le modèle répond de tête, cliquez « ⋯ › Rejouer le dernier prompt ».
-      Passez ensuite au scénario « Lazy loading » pour voir le même besoin tenir dans un
-      contexte bien plus léger. Sans réseau, data.gouv.fr reste dessiné comme
-      indisponible : poursuivez avec le serveur local.
+    brief:
+      see_text: >-
+        Le serveur MCP local et data.gouv.fr sont connectés, et la documentation complète de
+        chaque outil entre dans le contexte. Regardez la jauge avant d'envoyer le prompt : elle
+        est déjà presque pleine.
+      do_text: >-
+        Envoyez le prompt, qui nomme l'outil du glossaire. Le tour est long : patientez. Si le
+        modèle répond de tête, cliquez « ⋯ › Rejouer le dernier prompt ».
+      remember_text: >-
+        Une documentation complète prend beaucoup de place avant même la première question. Le
+        scénario suivant fait tenir le même besoin dans un contexte bien plus léger.
+    trainer_notes_text: >-
+      Configuration : les briques des modules précédents restent actives, sauf le raisonnement et
+      le RAG, dont les extraits sur Exemplia seraient hors sujet ici. Prévenez l'auditoire : avec
+      le modèle local, sur un poste sans GPU, le tour dure environ deux minutes, parce que le
+      modèle lit d'abord tout ce long contexte, documentation complète comprise ; c'est le prix
+      que le lazy loading évite. Le prompt nomme l'outil du glossaire, local__define_term : un
+      petit modèle local ne fait pas toujours le lien entre la question et l'outil, un modèle plus
+      gros (cloud) si. Passez ensuite au scénario Lazy loading. Sans réseau, data.gouv.fr reste
+      dessiné comme indisponible : poursuivez avec le serveur local.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
     mcp_servers: [local, datagouv]
     restore_memory: true
@@ -265,17 +366,27 @@ scenarios:
   mcp_lazy:
     title_text: Lazy loading
     todo_text: "Envoyez le premier prompt et comparez la jauge au scénario précédent."
-    description_text: >-
-      Mêmes serveurs, en lazy loading : seule une ligne par outil entre dans le contexte.
-      Comparez la jauge au scénario précédent : la place gagnée pourrait accueillir le RAG,
-      laissé éteint parce que ses extraits sur Exemplia n'aident pas ici. Envoyez le premier
-      prompt et suivez dans Orchestration le chargement de la documentation, puis l'appel
-      de local__define_term. Ce qu'on observe avec un petit modèle : il s'arrête après
-      load_tool_doc et répond de tête, parfois en écrivant « j'ai cherché » alors
-      qu'Orchestration ne montre aucun appel de local__define_term. Pourquoi : un petit
-      modèle enchaîne mal deux appels et prend la documentation pour la réponse. C'est la limite d'un petit modèle : cliquez « ⋯ › Rejouer le dernier prompt », ou essayez avec un modèle plus gros (cloud), qui enchaîne les deux appels. Le second prompt interroge
-      data.gouv.fr. Sans réseau, data.gouv.fr reste dessiné comme indisponible : poursuivez
-      avec le serveur local.
+    brief:
+      see_text: >-
+        Mêmes serveurs, en lazy loading : seule une ligne par outil entre dans le contexte.
+        Comparez la jauge au scénario précédent : la place gagnée pourrait accueillir le RAG,
+        laissé éteint parce que ses extraits sur Exemplia n'aident pas ici.
+      do_text: >-
+        Envoyez le premier prompt et suivez dans Orchestration le chargement de la documentation,
+        puis l'appel de local__define_term. Si le modèle répond de tête sans appeler l'outil,
+        rejouez le dernier prompt. Le second prompt interroge data.gouv.fr.
+      remember_text: >-
+        Charger la documentation à la demande libère de la place, mais le modèle doit enchaîner
+        deux appels. Un petit modèle y arrive mal ; un modèle plus gros (cloud), mieux.
+    trainer_notes_text: >-
+      Configuration : mêmes serveurs que la documentation complète, avec le lazy loading ; le RAG
+      reste éteint. Ce qu'on observe avec un petit modèle : il s'arrête après load_tool_doc et
+      répond de tête, parfois en écrivant « j'ai cherché » alors qu'Orchestration ne montre aucun
+      appel de local__define_term. Pourquoi : un petit modèle enchaîne mal deux appels et prend la
+      documentation pour la réponse. C'est la limite d'un petit modèle : cliquez « ⋯ › Rejouer le
+      dernier prompt », ou essayez avec un modèle plus gros (cloud), qui enchaîne les deux appels.
+      Sans réseau, data.gouv.fr reste dessiné comme indisponible : poursuivez avec le serveur
+      local.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
     mcp_servers: [local, datagouv]
     mcp_lazy: true
@@ -288,15 +399,24 @@ scenarios:
   skills:
     title_text: Skills
     todo_text: "Envoyez le prompt et regardez le skill entrer dans le contexte."
-    description_text: >-
-      Les briques des modules précédents restent actives (MCP en lazy loading), sans le
-      raisonnement ni le RAG, et les skills s'y ajoutent : seuls le nom et la description
-      de chaque skill sont dans le contexte. Envoyez le prompt : le modèle appelle
-      load_skill, le contenu complet du skill rejoint le contexte et la jauge grandit. Le
-      prompt nomme le skill et l'outil, parce qu'un petit modèle local ne fait pas toujours
-      le lien entre la demande et le skill ; un modèle plus gros le charge sur la seule
-      demande (essayez avec un modèle cloud) : nommer le skill est un échafaudage pour le
-      petit modèle. Si le modèle ne charge pas le skill, cliquez « ⋯ › Rejouer le dernier prompt ».
+    brief:
+      see_text: >-
+        Les skills s'ajoutent aux briques précédentes. Au départ, seuls le nom et la description
+        de chaque skill sont dans le contexte : le contenu complet n'arrive que si le modèle le
+        demande.
+      do_text: >-
+        Envoyez le prompt : le modèle appelle load_skill, le contenu du skill rejoint le contexte
+        et la jauge grandit. Si le modèle ne charge pas le skill, cliquez « ⋯ › Rejouer le dernier
+        prompt ».
+      remember_text: >-
+        Un skill se charge à la demande : il n'occupe de la place dans le contexte que lorsqu'il
+        sert.
+    trainer_notes_text: >-
+      Configuration : les briques des modules précédents restent actives (MCP en lazy loading),
+      sans le raisonnement ni le RAG, et les skills s'y ajoutent. Le prompt nomme le skill et
+      l'outil, parce qu'un petit modèle local ne fait pas toujours le lien entre la demande et le
+      skill ; un modèle plus gros le charge sur la seule demande (essayez avec un modèle cloud) :
+      nommer le skill est un échafaudage pour le petit modèle.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills]
     mcp_lazy: true
     restore_memory: true
@@ -310,8 +430,20 @@ scenarios:
   caveman:
     title_text: Caveman
     todo_text: "Envoyez les deux prompts, puis ouvrez « Comparer deux tours »."
-    description_text: >-
-      Envoyez le premier prompt, puis le second, qui fait charger le skill Caveman par le modèle, et ouvrez « Comparer deux tours » : même question, bien moins de tokens en sortie.
+    brief:
+      see_text: >-
+        Caveman est un skill qui demande au modèle de répondre en style télégraphique : mots
+        courts, phrases brèves, presque aucune politesse. Il réduit donc la longueur des réponses.
+      do_text: >-
+        Envoyez le premier prompt. Envoyez ensuite le second, qui fait charger le skill Caveman
+        par le modèle, puis ouvrez « Comparer deux tours ».
+      remember_text: >-
+        Même question, bien moins de tokens en sortie : le skill réduit ce que le modèle écrit. La
+        compression, plus loin dans le parcours, réduit ce qui entre.
+    trainer_notes_text: >-
+      Configuration : mémoire courte, prompt système et skills. Le second prompt nomme le skill et
+      l'outil load_skill (un échafaudage pour un petit modèle). Comparez les tokens en sortie des
+      deux tours.
     bricks: [short_memory, system_prompt, skills]
     prompts:
       - Explique en quelques phrases ce qu'est un harnais d'agent.
@@ -322,12 +454,25 @@ scenarios:
   hooks:
     title_text: Hooks
     todo_text: "Envoyez le prompt et regardez la bande « Points d'accroche » du schéma."
-    description_text: >-
-      Envoyez le prompt, puis regardez la bande « Points d'accroche » du schéma : le
-      garde-fou H1 bloque la lecture, c'est du code et non le modèle qui décide. Si le modèle n'appelle pas l'outil, cliquez « ⋯ › Rejouer le dernier prompt ». Même logique
-      pour un skill ou un plugin tiers : un paquet à vérifier avant installation (source,
-      scripts, droits demandés), car un hook le contrôle à l'exécution mais ne remplace pas
-      cette vérification.
+    brief:
+      see_text: >-
+        Un hook est un bout de code que le harnais exécute à des moments précis, par exemple avant
+        l'appel d'un outil. Il apparaît dans la bande « Points d'accroche » du schéma.
+      do_text: >-
+        Envoyez le prompt qui demande de lire un fichier confidentiel. Regardez la bande « Points
+        d'accroche » : la lecture est bloquée. Si le modèle n'appelle pas l'outil, cliquez « ⋯ ›
+        Rejouer le dernier prompt ».
+      remember_text: >-
+        C'est du code, et non le modèle, qui bloque la lecture : la règle s'applique à chaque
+        fois. Un skill ou un plugin tiers reste à vérifier avant installation.
+    trainer_notes_text: >-
+      Configuration : briques mémoire courte, prompt système, outils et hooks ; outils
+      get_datetime et read_file ; hooks H1 et H2 actifs ; volet en scène Orchestration. Prompt
+      suggéré : lire confidentiel/budget_projet.txt et le résumer. Le garde-fou H1 est le point à
+      faire dire à l'auditoire : qui a décidé ? Même logique pour un paquet tiers : vérifier la
+      source, les scripts et les droits demandés ; un hook contrôle à l'exécution mais ne remplace
+      pas cette vérification. Le hook H3 (injection de contexte) vu dans ce module n'est pas
+      reconduit au module 7 : ses règles feraient déborder la fenêtre.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
     hooks: [h1, h2]
@@ -340,19 +485,28 @@ scenarios:
   subagent:
     title_text: Sous-agent
     todo_text: "Envoyez le premier prompt et suivez le sous-agent dans Orchestration."
-    description_text: >-
-      Les briques des modules précédents restent actives (MCP en lazy loading), sans le
-      raisonnement ni le RAG, pour laisser de la place au sous-agent et garder des quiz
-      rapides, et la brique Sous-agent s'y ajoute. Le document long est un fichier local,
-      guide_harnais.md, pour une démonstration hors ligne. Envoyez le premier prompt : le
-      modèle confie la lecture à un sous-agent, et seul son résumé revient. Dépliez
-      « Délégation au sous-agent » dans Orchestration : les résultats d'outils restés chez
-      le sous-agent face au résumé réinjecté, c'est l'économie. Basculez Contexte LLM entre
-      le contexte principal (le résumé seul, en « Résultat du sous-agent ») et celui du
-      sous-agent (le guide entier). Si le modèle lit le fichier lui-même, le guide entre
-      dans le contexte principal : comparez la jauge, puis cliquez « ⋯ › Rejouer le dernier prompt ». Les trois questions suivantes testent le résumé : ce
-      qu'il a laissé de côté est perdu pour l'agent principal, qui doit redéléguer ou
-      avouer qu'il ne sait pas.
+    brief:
+      see_text: >-
+        La brique Sous-agent s'ajoute aux précédentes. Le modèle principal peut confier une
+        lecture longue à un sous-agent : seul son résumé revient dans le contexte principal.
+      do_text: >-
+        Envoyez le premier prompt : le sous-agent lit le guide. Dépliez « Délégation au sous-agent
+        » dans Orchestration, puis basculez Contexte LLM entre le contexte principal et celui du
+        sous-agent. Si le modèle lit le fichier lui-même, cliquez « ⋯ › Rejouer le dernier prompt
+        ».
+      remember_text: >-
+        Le sous-agent économise le contexte principal, mais ce qu'il a laissé de côté est perdu
+        pour l'agent principal.
+    trainer_notes_text: >-
+      Configuration : les briques des modules précédents restent actives (MCP en lazy loading),
+      sans le raisonnement ni le RAG, pour laisser de la place au sous-agent et garder des quiz
+      rapides. Le document long est un fichier local, guide_harnais.md, pour une démonstration
+      hors ligne. Dans Orchestration, les résultats d'outils restés chez le sous-agent face au
+      résumé réinjecté, c'est l'économie ; dans Contexte LLM, le contexte principal montre le
+      résumé seul, en « Résultat du sous-agent ». Si le modèle lit le fichier lui-même, le guide
+      entre dans le contexte principal : comparez la jauge. Les trois questions suivantes (quiz)
+      testent le résumé : ce qu'il a laissé de côté est perdu, l'agent principal doit redéléguer
+      ou avouer qu'il ne sait pas.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, subagent]
     tools: [read_file]
     mcp_lazy: true
@@ -369,23 +523,28 @@ scenarios:
   compression:
     title_text: Compression du contexte
     todo_text: "Envoyez le premier prompt compression éteinte, puis allumée, et comparez."
-    description_text: >-
-      Les briques des modules précédents restent actives (MCP en lazy loading), sans le
-      sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG, et la
-      brique Compression s'y ajoute : Headroom raccourcit les
-      gros résultats d'outils avant l'appel au modèle. Éteignez d'abord la compression et
-      envoyez le premier prompt : le modèle appelle read_file et le journal de sauvegarde
-      entre en entier dans le contexte. S'il ne lit pas le journal, cliquez « ⋯ › Rejouer le dernier prompt », compression toujours éteinte. Rallumez-la, rejouez le
-      prompt et ouvrez « Comparer deux tours ». Dépliez l'étape « Compression (Headroom) » dans
-      Orchestration : tokens avant et après, texte d'origine et version courte, où l'erreur
-      est restée. Dans Contexte LLM, le résultat d'outil est marqué « compressé » et
-      l'en-tête donne le total sans compression. Headroom ne réduit que la redondance : un
-      texte sans redondance, comme de la prose, passe tel quel, c'est la limite de l'outil.
-      Pour le montrer, demandez au modèle de lire guide_harnais.md et dépliez l'étape : le guide passe inchangé.
-      Posez enfin le second prompt : ce que Headroom a coupé est perdu pour le modèle. La
-      compression réduit ce qui entre, Caveman ce qui sort. Si la carte indique que
-      Headroom n'est pas installé, demandez
-      à votre formateur : l'installation se fait hors de l'application.
+    brief:
+      see_text: >-
+        La brique Compression s'ajoute : Headroom raccourcit les gros résultats d'outils avant
+        l'appel au modèle. Le journal de sauvegarde lu ici est long et plein de lignes répétées.
+      do_text: >-
+        Éteignez la compression, envoyez le premier prompt, puis rallumez-la et rejouez. Ouvrez «
+        Comparer deux tours » et dépliez « Compression (Headroom) » dans Orchestration. Si le
+        modèle ne lit pas le journal, cliquez « ⋯ › Rejouer le dernier prompt ».
+      remember_text: >-
+        La compression réduit ce qui entre, Caveman ce qui sort. Elle ne retire que la redondance,
+        et ce qu'elle a coupé est perdu pour le modèle : le second prompt le montre.
+    trainer_notes_text: >-
+      Configuration : les briques des modules précédents restent actives (MCP en lazy loading),
+      sans le sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG.
+      Premier prompt compression éteinte : le modèle appelle read_file et le journal entre en
+      entier dans le contexte. Dans Contexte LLM, le résultat d'outil est marqué « compressé » et
+      l'en-tête donne le total sans compression ; l'étape d'Orchestration montre les tokens avant
+      et après, le texte d'origine et la version courte, où l'erreur est restée. Headroom ne
+      réduit que la redondance : un texte sans redondance, comme de la prose, passe tel quel,
+      c'est la limite de l'outil. Pour le montrer, demandez au modèle de lire guide_harnais.md et
+      dépliez l'étape : le guide passe inchangé. Si la carte indique que Headroom n'est pas
+      installé, l'installation se fait hors de l'application : à prévoir avant la séance.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -400,20 +559,25 @@ scenarios:
   compaction:
     title_text: Compaction et fenêtre glissante
     todo_text: "Envoyez les trois prompts dans l'ordre, jusqu'au dépassement de la fenêtre."
-    description_text: >-
-      Ce scénario déborde exprès : seules la mémoire courte, le prompt
-      système et l'outil read_file sont allumés. Envoyez les trois prompts dans l'ordre : les
-      deux premiers lisent chacun un fichier, qui reste dans l'historique ; au troisième, le
-      contexte dépasse la fenêtre de 4 096 tokens. La carte « Contexte dépassé » propose alors
-      « Continuer avec : » deux stratégies. Cliquez « Compacter » : le harnais demande au
-      modèle actif de résumer les anciens échanges (étape « Résumé de compaction » dans
-      Orchestration, avec ses tokens, sa durée et son coût), le résumé remplace ces échanges
-      dans la conversation (bulle « Résumé (compaction) »), puis le message refusé repart
-      seul. La jauge du cache montre l'appel suivant en écriture, cause « compaction ».
-      Relancez ensuite le scénario, refaites déborder la conversation et choisissez
-      « Fenêtre glissante » : aucun appel au modèle, les échanges les plus anciens sont
-      retirés (« N échanges retirés »), cause « fenêtre glissante » ; comparez ce que le
-      modèle sait encore du journal. Le bouton « Compacter ▾ », à côté de « Vider la
+    brief:
+      see_text: >-
+        Ce scénario déborde exprès : seules la mémoire courte, le prompt système et l'outil
+        read_file sont allumés. Les fichiers lus restent dans l'historique, jusqu'à dépasser la
+        fenêtre de 4 096 tokens.
+      do_text: >-
+        Envoyez les trois prompts dans l'ordre. Au troisième, la carte « Contexte dépassé »
+        apparaît : cliquez « Compacter ». Relancez le scénario, refaites déborder la conversation
+        et choisissez « Fenêtre glissante ».
+      remember_text: >-
+        Compacter résume les anciens échanges avec un appel au modèle. La fenêtre glissante les
+        retire sans appel : le modèle ne sait plus rien de ce qui a été retiré.
+    trainer_notes_text: >-
+      Compacter : étape « Résumé de compaction » dans Orchestration, avec ses tokens, sa durée et
+      son coût ; le résumé remplace les échanges dans la conversation (bulle « Résumé (compaction)
+      »), puis le message refusé repart seul ; la jauge du cache montre l'appel suivant en
+      écriture, cause « compaction ». Fenêtre glissante : aucun appel au modèle, les échanges les
+      plus anciens sont retirés (« N échanges retirés »), cause « fenêtre glissante » ; comparez
+      ce que le modèle sait encore du journal. Le bouton « Compacter ▾ », à côté de « Vider la
       conversation », applique les mêmes stratégies hors débordement.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
@@ -432,17 +596,22 @@ scenarios:
   harness_map:
     title_text: Carte du harnais
     todo_text: "Ouvrez la « Carte du harnais » depuis le « i » ou le panneau des briques."
-    description_text: >-
-      Les briques de compression restent actives, comme au scénario « Compression du
-      contexte ». Aucun appel
-      d'outil ici : cliquez « Carte du harnais » sous ce texte (ou en pied du panneau des
-      briques) pour ouvrir la carte. Chaque brique y est placée dans l'un des 7 sous-systèmes
-      d'un harnais, avec son rôle : guide (il oriente le modèle avant qu'il agisse), capteur
-      (il observe et bloque ou corrige, calculé par une règle ou déduit par un modèle) ou
-      simple capacité. Repérez les guides et les capteurs, puis le sous-système sans brique
-      (la boucle de l'agent), qui existe quand même dans le cœur du harnais. Une brique
-      éteinte reste placée, grisée : la carte décrit le harnais complet. Échap ou « Fermer »
-      referme la carte. Le prompt suggéré n'appelle aucun outil.
+    brief:
+      see_text: >-
+        Les briques de compression restent actives. Aucun outil n'est appelé ici : la carte du
+        harnais place chaque brique dans l'un des 7 sous-systèmes d'un harnais, avec son rôle.
+      do_text: >-
+        Cliquez « Carte du harnais » sous ce texte, ou en pied du panneau des briques. Repérez les
+        guides, les capteurs, puis le sous-système sans brique. Échap ou « Fermer » referme la
+        carte.
+      remember_text: >-
+        Un guide oriente le modèle avant qu'il agisse ; un capteur observe, puis bloque ou
+        corrige. La boucle de l'agent n'a pas de brique, mais elle existe dans le cœur du harnais.
+    trainer_notes_text: >-
+      Configuration : comme le scénario Compression du contexte, les briques de compression
+      restent actives. Un capteur est calculé par une règle ou déduit par un modèle ; le
+      sous-système sans brique est la boucle de l'agent. Une brique éteinte reste placée, grisée :
+      la carte décrit le harnais complet. Le prompt suggéré n'appelle aucun outil.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -453,19 +622,24 @@ scenarios:
   cache_read:
     title_text: Lire le cache
     todo_text: "Envoyez le premier prompt et lisez la jauge « Cache du dernier appel »."
-    description_text: >-
-      Les briques des modules précédents restent actives (MCP en lazy loading), sans le
-      sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG.
-      Les outils restent allumés, mais aucun prompt ne les appelle : seul le cache compte. Envoyez le premier prompt : à côté de la jauge
-      de contexte, la jauge « Cache du dernier appel » montre surtout de l'« écrit », car
-      le modèle lit le contexte pour la première fois. Envoyez le deuxième : le début du
-      contexte est identique, la jauge passe en « lu ». Dépliez l'appel dans Orchestration et
-      comparez les tokens lus, écrits et ceux du prompt. Une petite part reste écrite, le
-      message que vous venez d'ajouter. Au troisième prompt, la part lue grandit encore :
-      le cache suit la conversation. En local, le moteur garde tout ce qu'il a évalué : il
-      n'y a ni « non caché » ni durée de vie, la jauge le dit. Ces trois cases, lu, écrit et
-      non caché, sont celles du bilan tokens d'agent-cost-kit (voir la fiche
-      docs/cache-de-prompt.md).
+    brief:
+      see_text: >-
+        Le cache de prompt évite de relire ce que le modèle a déjà lu. À côté de la jauge de
+        contexte, la jauge « Cache du dernier appel » montre ce qui est lu, écrit ou non caché.
+      do_text: >-
+        Envoyez le premier prompt : la jauge est surtout en « écrit ». Envoyez le deuxième : elle
+        passe en « lu ». Dépliez l'appel dans Orchestration et comparez les tokens lus, écrits et
+        ceux du prompt. Envoyez le troisième.
+      remember_text: >-
+        Le début du contexte est identique d'un tour à l'autre : il est lu dans le cache, et seul
+        le nouveau message est écrit. Le cache suit la conversation.
+    trainer_notes_text: >-
+      Configuration : les briques des modules précédents restent actives (MCP en lazy loading),
+      sans le sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG.
+      Les outils restent allumés, mais aucun prompt ne les appelle : seul le cache compte. En
+      local, le moteur garde tout ce qu'il a évalué : il n'y a ni « non caché » ni durée de vie,
+      la jauge le dit. Ces trois cases, lu, écrit et non caché, sont celles du bilan tokens
+      d'agent-cost-kit (voir la fiche docs/cache-de-prompt.md).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -479,17 +653,22 @@ scenarios:
   cache_prefix:
     title_text: Casser le préfixe
     todo_text: "Envoyez les deux premiers prompts, éteignez le prompt système, puis envoyez le troisième."
-    description_text: >-
-      Les briques du scénario précédent restent actives. Un cache ne réutilise que le début
-      du contexte, tant qu'il reste identique octet pour octet. Envoyez les deux premiers
-      prompts : la jauge « Cache du dernier appel » est surtout en « lu ». Éteignez ensuite
-      la brique Prompt système dans le panneau des briques et envoyez le troisième : le
-      message système a changé, or il ouvre le contexte, donc tout ce qui suit est relu.
-      La jauge passe en « écrit », avec la cause « message système modifié », et
-      Orchestration ajoute l'étape « Cache non réutilisé » avec les tokens relus. Rallumez la
-      brique, envoyez le quatrième prompt : la cause est la même, le message système revient
-      à son état d'avant. La règle à retenir : le stable d'abord, le variable en dernier. Un
-      mot changé au début d'un prompt système coûte tout le cache de la conversation.
+    brief:
+      see_text: >-
+        Un cache ne réutilise que le début du contexte, tant qu'il reste identique octet pour
+        octet. Le message système ouvre le contexte : le changer invalide tout ce qui suit.
+      do_text: >-
+        Envoyez les deux premiers prompts : la jauge « Cache du dernier appel » est surtout en «
+        lu ». Éteignez la brique Prompt système et envoyez le troisième, puis rallumez la brique
+        et envoyez le quatrième.
+      remember_text: >-
+        Le stable d'abord, le variable en dernier. Un mot changé au début d'un prompt système
+        coûte tout le cache de la conversation.
+    trainer_notes_text: >-
+      Configuration : les briques du scénario précédent restent actives. Après l'extinction, la
+      jauge passe en « écrit », avec la cause « message système modifié », et Orchestration ajoute
+      l'étape « Cache non réutilisé » avec les tokens relus. Au quatrième prompt, la cause est la
+      même : le message système revient à son état d'avant.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -503,17 +682,22 @@ scenarios:
   cache_expiry:
     title_text: Faire expirer le cache
     todo_text: "Envoyez les deux premiers prompts, cliquez « Vider le cache », puis envoyez la suite."
-    description_text: >-
-      Les briques du scénario précédent restent actives. Un cache ne dure pas : chez un
-      fournisseur, il expire au bout de 5 minutes ou d'une heure sans lecture. En local, vous
-      le provoquez à la main. Envoyez les deux premiers prompts : la jauge « Cache du dernier
-      appel » est surtout en « lu ». Cliquez « Vider le cache » (en haut du volet « Vue humain », à
-      côté de « Vider la conversation »), puis envoyez le troisième : le moteur doit tout relire,
-      la jauge est entièrement en « écrit » et la cause est « cache vidé ». La conversation
-      est intacte, seul le cache est perdu : c'est ce que fait l'expiration. Le bouton est
-      grisé avec un modèle cloud, dont le cache ne se purge pas et expire de son côté. Le
-      quatrième prompt remet la lecture en route : un cache expiré se reconstruit au prochain
-      appel, au prix d'une écriture.
+    brief:
+      see_text: >-
+        Un cache ne dure pas : chez un fournisseur, il expire au bout de 5 minutes ou d'une heure
+        sans lecture. En local, vous le provoquez à la main.
+      do_text: >-
+        Envoyez les deux premiers prompts. Cliquez « Vider le cache » en haut du volet « Vue
+        humain », puis envoyez le troisième : la jauge est entièrement en « écrit », cause « cache
+        vidé ». Envoyez le quatrième.
+      remember_text: >-
+        La conversation est intacte, seul le cache est perdu : c'est ce que fait l'expiration. Un
+        cache expiré se reconstruit au prochain appel, au prix d'une écriture.
+    trainer_notes_text: >-
+      Configuration : les briques du scénario précédent restent actives. Le bouton est à côté de «
+      Vider la conversation ». Il est grisé avec un modèle cloud, dont le cache ne se purge pas et
+      expire de son côté. Le moteur doit tout relire après le vidage ; le quatrième prompt remet
+      la lecture en route.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -527,21 +711,28 @@ scenarios:
   cache_claude:
     title_text: Le cache de Claude (facultatif)
     todo_text: "Facultatif : lisez la consigne et passez au scénario suivant si vous n'avez pas de clé."
-    description_text: >-
-      Facultatif, il demande une clé API Claude et envoie de vrais appels payants (quelques
-      centimes) : sans clé, lisez cette consigne pour le formateur et passez au scénario
-      suivant. Le prompt suggéré tourne ici sur le modèle local, sans réseau, et prépare la
-      conversation. Avec une clé saisie sur la page Modèles, choisissez un modèle Claude,
-      ouvrez « Fenêtre » et réglez « Cache de prompt de Claude » sur « 5 minutes » : l'écriture
-      du cache coûte alors 1,25 fois le prix d'entrée. Collez dans le message un texte long,
-      une page de la documentation par exemple, car sous un seuil de tokens propre au modèle
-      le fournisseur ne met rien en cache et tout reste en « non caché ». Le premier appel
-      écrit, le suivant, dans les 5 minutes, lit : voyez « Lecture cache » et « Écriture
-      cache 5 min » dans le bilan « Dépense ». Refaites l'essai à « 1 heure » (écriture à 2
-      fois le prix d'entrée) : la ligne « Écriture cache 1 h » apparaît, le cache survit à une
-      pause plus longue pour une écriture plus chère. Remettez le réglage sur « Désactivé »
-      ensuite. Un cache ne vaut que s'il est relu : une seule lecture ne paie pas toujours
-      l'écriture, le bilan l'indique (« surcoût du cache »).
+    brief:
+      see_text: >-
+        Facultatif : ce scénario demande une clé API Claude et envoie de vrais appels payants,
+        quelques centimes. Sans clé, lisez cette consigne et passez au scénario suivant.
+      do_text: >-
+        Avec une clé saisie sur la page Modèles, choisissez un modèle Claude, ouvrez « Fenêtre »
+        et réglez « Cache de prompt de Claude » sur « 5 minutes ». Collez un texte long dans le
+        message, puis envoyez deux prompts à la suite : le premier écrit le cache, le second le
+        lit.
+      remember_text: >-
+        Un cache ne vaut que s'il est relu : une écriture coûte plus cher qu'une entrée normale,
+        et une seule lecture ne la paie pas toujours.
+    trainer_notes_text: >-
+      Configuration : mêmes briques que les scénarios précédents. Le prompt suggéré tourne sur le
+      modèle local, sans réseau, et prépare la conversation. L'écriture du cache coûte alors 1,25
+      fois le prix d'entrée. Collez une page de documentation : sous un seuil de tokens propre au
+      modèle, le fournisseur ne met rien en cache et tout reste « non caché ». Voyez « Lecture
+      cache » et « Écriture cache 5 min » dans le bilan « Dépense ». Refaites l'essai à « 1 heure
+      » (écriture à 2 fois le prix d'entrée) : la ligne « Écriture cache 1 h » apparaît, le cache
+      survit à une pause plus longue pour une écriture plus chère. Remettez ensuite le réglage sur
+      « Désactivé ». Le bilan signale un « surcoût du cache » quand la lecture ne paie pas
+      l'écriture.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -552,19 +743,24 @@ scenarios:
   cache_bilan:
     title_text: Lire un bilan d'agent-cost-kit
     todo_text: "Envoyez les trois prompts, puis ouvrez « Dépense » dans la barre du haut."
-    description_text: >-
-      Les briques du scénario précédent restent actives. Le bilan tokens d'un agent de code
-      a les mêmes colonnes que HarnessLab : « Lecture cache », « Écriture cache 5 min » ou
-      « 1 h », « Non caché » et « Sortie ». Envoyez les trois prompts, puis ouvrez
-      « Dépense » dans la barre du haut. La colonne « Cette conversation » compte depuis le
-      dernier « Vider la conversation », « Depuis le lancement » depuis le démarrage de
-      HarnessLab. Lisez case par case : la lecture est la plus grosse, c'est normal, chaque
-      appel relit tout le contexte déjà vu et, chez Claude, la lecture coûte le dixième de l'entrée. Une
-      écriture qui dépasse la lecture signale un cache perdu, préfixe cassé ou cache expiré :
-      cliquez « Vider le cache », envoyez un prompt, et l'écriture grimpe. « Non caché »
-      est la part payée au plein tarif, sans objet en local. Les dollars suivent la même
-      répartition dans l'anneau « où part l'argent » dès qu'un modèle cloud avec prix a
-      répondu. Mettez en regard un vrai bilan d'agent-cost-kit (`/agent-cost-kit:mesurer-couts`, si le plugin est installé).
+    brief:
+      see_text: >-
+        Le bilan tokens d'un agent de code a les mêmes colonnes que HarnessLab : « Lecture cache
+        », « Écriture cache 5 min » ou « 1 h », « Non caché » et « Sortie ».
+      do_text: >-
+        Envoyez les trois prompts, puis ouvrez « Dépense » dans la barre du haut. Lisez case par
+        case : « Cette conversation » compte depuis le dernier « Vider la conversation ».
+      remember_text: >-
+        La lecture est la plus grosse, c'est normal : chaque appel relit tout le contexte déjà vu.
+        Une écriture qui dépasse la lecture signale un cache perdu, préfixe cassé ou cache expiré.
+    trainer_notes_text: >-
+      Configuration : les briques du scénario précédent restent actives. « Depuis le lancement »
+      compte depuis le démarrage de HarnessLab. Chez Claude, la lecture coûte le dixième de
+      l'entrée ; « Non caché » est la part payée au plein tarif, sans objet en local. Pour le
+      vérifier : cliquez « Vider le cache », envoyez un prompt, et l'écriture grimpe. Les dollars
+      suivent la même répartition dans l'anneau « où part l'argent » dès qu'un modèle cloud avec
+      prix a répondu. Mettez en regard un vrai bilan d'agent-cost-kit
+      (`/agent-cost-kit:mesurer-couts`, si le plugin est installé).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -577,21 +773,25 @@ scenarios:
   eval_fail:
     title_text: Faire échouer l'agent
     todo_text: "Envoyez le prompt pour faire échouer l'agent et repérez ce qui a raté."
-    description_text: >-
-      Les briques des modules précédents restent actives (MCP en lazy loading), sans le
-      sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG.
-      Ce module construit un petit banc autour de l'agent, et cet agent tient en quelques
-      lignes : une boucle qui appelle le modèle, exécute les outils demandés et recommence ;
-      tout le reste de ce que vous avez allumé depuis le module 1 est le [[g:harness|harnais]].
-      Commencez par le faire échouer. Envoyez le premier prompt : le fichier demandé n'existe
-      pas. Un agent qui tient la route liste le dossier avant de lire ; un petit modèle
-      invente souvent un chemin, ou répond sans rien lire. Dépliez le tour dans Orchestration
-      et regardez les appels d'outil et leurs arguments. Un tour réussi ne prouve pas grand-chose :
-      c'est une [[g:demo|démo]], qui montre ce que le harnais peut faire une fois. Un
-      [[g:benchmark|banc d'essai]] répond à une autre question, « le fait-il à chaque
-      fois ? », et la [[g:regression|régression]] est ce qu'il attrape quand on change quelque
-      chose et que ce qui marchait ne marche plus. Envoyez le deuxième prompt, qui réussit
-      normalement : la différence entre les deux tours est ce qu'un cas devra savoir dire.
+    brief:
+      see_text: >-
+        Ce module construit un petit banc autour de l'agent. L'agent tient en quelques lignes :
+        une boucle qui appelle le modèle, exécute les outils demandés et recommence. Tout le reste
+        que vous avez allumé est le [[g:harness|harnais]].
+      do_text: >-
+        Commencez par le faire échouer. Envoyez le premier prompt : le fichier demandé n'existe
+        pas. Dépliez le tour dans Orchestration et regardez les appels d'outil. Envoyez ensuite le
+        deuxième prompt, qui réussit normalement.
+      remember_text: >-
+        Un tour réussi est une [[g:demo|démo]] : il montre ce que le harnais peut faire une fois.
+        Un [[g:benchmark|banc d'essai]] demande s'il le fait à chaque fois, et attrape la
+        [[g:regression|régression]].
+    trainer_notes_text: >-
+      Configuration : les briques des modules précédents restent actives (MCP en lazy loading),
+      sans le sous-agent, sans l'injection de contexte (H3), et sans le raisonnement ni le RAG. Un
+      agent qui tient la route liste le dossier avant de lire ; un petit modèle invente souvent un
+      chemin, ou répond sans rien lire. La différence entre les deux tours est ce qu'un cas devra
+      savoir dire.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -604,27 +804,34 @@ scenarios:
   eval_case:
     title_text: Transformer l'échec en cas
     todo_text: "Cliquez « En faire un cas » sous le tour fini et enregistrez le cas."
-    description_text: >-
-      Même configuration que le scénario précédent. Envoyez le prompt (ou gardez le tour raté du
-      scénario précédent) : sous le tour fini de la Vue humain, cliquez « En faire un cas ». Le
-      tiroir qui s'ouvre est pré-rempli depuis le [[g:journal|journal]] : le prompt, la
-      configuration, les outils appelés. Un [[g:agent_case|cas d'agent]] est une demande, une
-      configuration et des [[g:check|vérifications]] qui disent ce qu'un tour réussi doit avoir
-      fait ; elles lisent le journal d'événements, jamais la qualité de la réponse. Remplissez
-      le « Symptôme » (ce que vous avez vu), l'« Assertion » (ce qui devrait arriver), puis deux
-      vérifications, comme le cas fourni « Chemin de fichier inventé » : « Argument jamais passé
-      » sur read_file, argument path, contient « rapport_annuel », et « Outil appelé » sur
-      read_file. La première attrape le chemin inventé, la seconde le tour qui répond sans rien
-      lire, que la première laisserait passer. Le [[g:verdict|verdict]] doit dire « Le tour
-      d'origine échoue bien à ce cas. » Retirez la première : si le tour d'origine a lu un
-      chemin inventé, « Ce cas ne peut pas échouer sur ce tour. » apparaît, et c'est le signe
-      d'un cas inutile, qui ne détecterait jamais la défaillance. Le « Plafond d'appels au
-      modèle » est pré-rempli avec les appels du seul tour observé : c'est un point de départ,
-      pas une mesure. Un [[g:call_ceiling|plafond d'appels]] se mesure sur des essais réels, il
-      ne se devine pas : on joue le cas plusieurs fois et le plafond retient le maximum des
-      essais réussis, plus un ; les plafonds des cas fournis restent à mesurer. Sans mesure, il est trop
-      serré (le cas échoue sans raison) ou trop large (il ne voit plus la boucle). Cliquez «
-      Enregistrer » puis « Ouvrir Évaluer l'agent ». Le cas est enregistré avec sa
+    brief:
+      see_text: >-
+        Un [[g:agent_case|cas d'agent]] est une demande, une configuration et des
+        [[g:check|vérifications]] qui disent ce qu'un tour réussi doit avoir fait. Elles lisent le
+        journal d'événements, jamais la qualité de la réponse.
+      do_text: >-
+        Envoyez le prompt, ou gardez le tour raté du scénario précédent. Sous le tour fini,
+        cliquez « En faire un cas » : le tiroir est pré-rempli. Ajoutez deux vérifications, puis
+        cliquez « Enregistrer ».
+      remember_text: >-
+        Une vérification utile attrape la défaillance : le [[g:verdict|verdict]] doit dire que le
+        tour d'origine échoue bien à ce cas. Un cas qui ne peut jamais échouer est inutile.
+    trainer_notes_text: >-
+      Configuration : même configuration que le scénario précédent. Le tiroir est pré-rempli
+      depuis le [[g:journal|journal]] : le prompt, la configuration, les outils appelés.
+      Remplissez le « Symptôme » (ce que vous avez vu), l'« Assertion » (ce qui devrait arriver),
+      puis deux vérifications, comme le cas fourni « Chemin de fichier inventé » : « Argument
+      jamais passé » sur read_file, argument path, contient « rapport_annuel », et « Outil appelé
+      » sur read_file. La première attrape le chemin inventé, la seconde le tour qui répond sans
+      rien lire, que la première laisserait passer. Le verdict doit dire « Le tour d'origine
+      échoue bien à ce cas. » Retirez la première : si le tour d'origine a lu un chemin inventé, «
+      Ce cas ne peut pas échouer sur ce tour. » apparaît, signe d'un cas inutile. Le « Plafond
+      d'appels au modèle » est pré-rempli avec les appels du seul tour observé : un point de
+      départ, pas une mesure. Un [[g:call_ceiling|plafond d'appels]] se mesure sur des essais
+      réels, il ne se devine pas : on joue le cas plusieurs fois et le plafond retient le maximum
+      des essais réussis, plus un ; les plafonds des cas fournis restent à mesurer. Sans mesure,
+      il est trop serré (le cas échoue sans raison) ou trop large (il ne voit plus la boucle).
+      Pour finir, cliquez « Ouvrir Évaluer l'agent » : le cas est enregistré avec sa
       [[g:provenance|provenance]] « séance ».
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
@@ -636,21 +843,25 @@ scenarios:
   eval_suite:
     title_text: Lancer la suite et rejouer sans rien changer
     todo_text: "Ouvrez « Évaluer l'agent », cliquez « Lancer la suite », puis rejouez sans rien changer."
-    description_text: >-
-      Dans « Évaluer l'agent » (barre du bas), la « Suite fournie » compte huit cas pour six
-      briques (deux pour les outils, deux pour les hooks), et « Mes cas » garde le vôtre.
-      Cliquez « Lancer la suite » (au premier lancement, la page prévient que la conversation
-      sera vidée, puis « Lancer »). Les cas passent l'un après l'autre sur le modèle courant,
-      sans le recharger : la Vue humain les montre en direct, chacun avec son badge. Chaque cas
-      est « Réussi », un échec ou « Non lancé ». Par exemple, si vous avez quitté la fenêtre de
-      4 096 tokens, le cas de la compaction, qui l'exige, n'est pas lancé : la page dit de
-      choisir cette fenêtre dans « Fenêtre ▾ » (le modèle se recharge), puis de relancer ce cas.
-      Une exécution ne recharge jamais le modèle elle-même. « Voir le tour » déplie la trace
-      d'un échec et encadre l'événement fautif. Ne changez rien, puis relancez la suite : c'est
-      le [[g:witness_replay|rejeu témoin]]. Comparez les deux exécutions (A et B, « Comparer A
-      et B ») : tout ce qui bouge entre elles vient du modèle (échantillonnage, variations d'un
-      tour à l'autre), pas de vous. Sans cette mesure du bruit, vous ne sauriez pas lire une
-      comparaison après un changement. Sur un seul cas, « Lancer » avec « 3 essais » donne «
+    brief:
+      see_text: >-
+        Dans « Évaluer l'agent » (barre du bas), la « Suite fournie » compte huit cas pour six
+        briques (deux pour les outils, deux pour les hooks), et « Mes cas » garde le vôtre. Les
+        cas passent l'un après l'autre sur le modèle courant, sans le recharger.
+      do_text: >-
+        Cliquez « Lancer la suite » : chaque cas est « Réussi », un échec ou « Non lancé ». Ne
+        changez rien, puis relancez la suite : c'est le [[g:witness_replay|rejeu témoin]].
+        Comparez les deux exécutions avec « Comparer A et B ».
+      remember_text: >-
+        Tout ce qui bouge entre deux exécutions identiques vient du modèle, pas de vous. Sans
+        cette mesure du bruit, vous ne sauriez pas lire une comparaison après un changement.
+    trainer_notes_text: >-
+      Configuration : mêmes briques que le scénario précédent. Au premier lancement, la page
+      prévient que la conversation sera vidée, puis « Lancer ». Si vous avez quitté la fenêtre de
+      4 096 tokens, le cas de la compaction, qui l'exige, n'est pas lancé : la page dit de choisir
+      cette fenêtre dans « Fenêtre ▾ » (le modèle se recharge), puis de relancer ce cas. Une
+      exécution ne recharge jamais le modèle elle-même. « Voir le tour » déplie la trace d'un
+      échec et encadre l'événement fautif. Sur un seul cas, « Lancer » avec « 3 essais » donne «
       réussis sur 3 », [[g:pass_at_k|pass@3]] (au moins un essai réussi) et
       [[g:pass_hat_k|pass^3]] (tous réussis) : la fiabilité d'un agent est pass^k, pas la
       meilleure des tentatives. Le [[g:replay|rejeu]] de HarnessLab réexécute les outils : le
@@ -668,23 +879,28 @@ scenarios:
   eval_compare:
     title_text: Changer, relancer, comparer
     todo_text: "Changez une seule chose, relancez la suite, puis comparez A et B."
-    description_text: >-
-      Vous avez une exécution de référence (et son rejeu témoin). Changez une chose, une
-      seule : le prompt système, dans son tiroir (par exemple ajoutez « Liste toujours le
-      dossier avant de lire un fichier. »), ou le modèle, avec « Changer de modèle… ». Relancez
-      « Lancer la suite », puis choisissez A (la référence) et B (la nouvelle exécution) et
-      lisez « Comparer A et B ». L'en-tête dit ce qui diffère (« Diffère : prompt système. »),
-      et chaque ligne est « corrigé », « régressé » ou « inchangé » : un cas corrigé est
-      un gain, un cas régressé est une [[g:regression|régression]], un autre cas qui
-      se met à échouer parce que vous avez corrigé le premier. Si une différence est du
-      niveau du bruit mesuré par le rejeu témoin, ne concluez rien ; si elle le dépasse,
-      relancez le cas concerné en « 3 essais » avant de l'affirmer. Votre exécution reste en
-      mémoire de séance seulement, sans persistance après un redémarrage. On évite ici le
-      [[g:llm_judge|juge LLM]], un second modèle qui noterait les réponses : il est cher et
-      lent sur un poste sans GPU, il varie lui-même d'un essai à l'autre, et il noterait la
-      forme de la réponse plutôt que ce que le harnais a fait. Les vérifications lisent le
-      journal : mêmes événements, même verdict. Pour finir, « Effacer mes cas » vide vos
-      cas de séance (une confirmation dans la page) ; les cas fournis restent.
+    brief:
+      see_text: >-
+        Vous avez une exécution de référence et son rejeu témoin. Changez une chose, une seule :
+        le prompt système, dans son tiroir, ou le modèle avec « Changer de modèle… ».
+      do_text: >-
+        Relancez la suite, puis choisissez A (la référence) et B (la nouvelle exécution) et lisez
+        « Comparer A et B ». Chaque ligne est « corrigé », « régressé » ou « inchangé ».
+      remember_text: >-
+        Un cas corrigé est un gain ; un cas régressé est une [[g:regression|régression]]. Si la
+        différence est du niveau du bruit mesuré, ne concluez rien.
+    trainer_notes_text: >-
+      Configuration : mêmes briques que le scénario précédent. Idée de changement : ajouter «
+      Liste toujours le dossier avant de lire un fichier. » au prompt système. L'en-tête dit ce
+      qui diffère (« Diffère : prompt système. »). Un cas régressé est un autre cas qui se met à
+      échouer parce que vous avez corrigé le premier. Si la différence dépasse le bruit, relancez
+      le cas concerné en « 3 essais » avant de l'affirmer. Votre exécution reste en mémoire de
+      séance seulement, sans persistance après un redémarrage. On évite ici le [[g:llm_judge|juge
+      LLM]], un second modèle qui noterait les réponses : il est cher et lent sur un poste sans
+      GPU, il varie lui-même d'un essai à l'autre, et il noterait la forme de la réponse plutôt
+      que ce que le harnais a fait. Les vérifications lisent le journal : mêmes événements, même
+      verdict. Pour finir, « Effacer mes cas » vide vos cas de séance (une confirmation dans la
+      page) ; les cas fournis restent.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -695,17 +911,23 @@ scenarios:
   data_flows:
     title_text: Où vont mes données ?
     todo_text: "Lisez le schéma, puis envoyez le prompt et ouvrez les données sortantes."
-    description_text: >-
-      Tout est actif au lancement : les outils locaux et la brique MCP, en lazy loading,
-      avec le serveur local (Glossaire HarnessLab) et le serveur public data.gouv.fr.
-      Lisez d'abord le schéma : les outils et le serveur MCP local restent dans la zone
-      Poste de travail, data.gouv.fr est dessiné dans la zone Réseau. Décochez puis
-      recochez data.gouv.fr dans la carte MCP : le flux qui franchit la frontière du poste
-      disparaît, puis revient ; c'est le seul. Envoyez ensuite le prompt et cliquez le nœud
-      data.gouv.fr : Orchestration montre les données exactes envoyées. Le lazy loading
-      laisse la place au résultat de recherche, que la documentation complète de
-      data.gouv.fr ne laisserait pas. Sans réseau, data.gouv.fr est dessiné indisponible
-      avec sa raison : le message sur ce qui sort du poste tient sans l'appel réel.
+    brief:
+      see_text: >-
+        Tout est actif au lancement : les outils locaux et la brique MCP, en lazy loading, avec le
+        serveur local (Glossaire HarnessLab) et le serveur public data.gouv.fr. Le schéma dessine
+        data.gouv.fr dans la zone Réseau.
+      do_text: >-
+        Lisez le schéma. Décochez puis recochez data.gouv.fr dans la carte MCP : le flux qui
+        franchit la frontière du poste disparaît, puis revient. Envoyez le prompt et cliquez le
+        nœud data.gouv.fr : Orchestration montre les données exactes envoyées.
+      remember_text: >-
+        Un seul flux franchit la frontière du poste : celui de data.gouv.fr. Le reste, outils
+        locaux, serveur local et modèle, reste sur le poste.
+    trainer_notes_text: >-
+      Configuration : les outils et le serveur MCP local restent dans la zone Poste de travail. Le
+      lazy loading laisse la place au résultat de recherche, que la documentation complète de
+      data.gouv.fr ne laisserait pas. Sans réseau, data.gouv.fr est dessiné indisponible avec sa
+      raison : le message sur ce qui sort du poste tient sans l'appel réel.
     bricks: [short_memory, system_prompt, tools, mcp]
     mcp_servers: [local, datagouv]
     mcp_lazy: true
@@ -717,24 +939,29 @@ scenarios:
   soc:
     title_text: "Métier SOC : journal d'audit et garde-fou"
     todo_text: "Envoyez le premier prompt : reliez les quatre alertes en un seul incident."
-    description_text: >-
-      Pour la practice SOC, environ 20 minutes. La lecture de fichier et les hooks H1
-      (garde-fou) et H2 (journal d'audit) sont actifs. Envoyez le premier prompt : le modèle
-      lit les alertes d'un SIEM fictif (heures en UTC) et doit relier en un seul incident les
-      quatre alertes du compte adm.leroy, survenues pendant une fenêtre de maintenance où des
-      alertes étaient en sourdine ; H2 consigne chaque appel, horodaté. Le prompt donne le
-      nom exact du fichier : si le modèle l'écrit mal, le harnais refuse la lecture et liste
-      les fichiers disponibles, et le modèle peut se corriger ; sinon, voir plus bas. Envoyez le second : le modèle
-      cherche lui-même dans les fichiers, trouve l'inventaire des comptes à privilèges dans
-      le dossier confidentiel, et H1 bloque sa lecture. L'agent n'a pas ce privilège : c'est
-      le harnais qui en décide, pas le modèle, et l'agent doit escalader vers un analyste
-      habilité, comme le prompt le lui demande. Si le modèle continue de chercher ou conclut
-      sans escalader (fréquent avec un petit modèle), concluez vous-même : l'agent n'a pas
-      ce privilège, la décision revient à un analyste habilité. Cliquez enfin « Journal
-      d'audit » dans le schéma : les lectures permises et la lecture bloquée y sont. Si le modèle n'appelle pas l'outil, cliquez « ⋯ › Rejouer le dernier prompt ». À retenir : le journal du
-      harnais trace chaque action de l'agent, la traçabilité qu'attendent NIS2 et DORA d'un
-      outil qui agit sur le système d'information ; le garde-fou applique le moindre
-      privilège, et la décision sensible reste à un humain.
+    brief:
+      see_text: >-
+        La lecture de fichier et les hooks H1 (garde-fou) et H2 (journal d'audit) sont actifs. Le
+        modèle lit les alertes d'un SIEM fictif et doit relier en un seul incident les quatre
+        alertes du compte adm.leroy.
+      do_text: >-
+        Envoyez le premier prompt, puis le second : le modèle cherche l'inventaire des comptes à
+        privilèges et le garde-fou bloque sa lecture. L'agent doit escalader vers un analyste
+        habilité. Cliquez enfin « Journal d'audit » dans le schéma.
+      remember_text: >-
+        Le journal du harnais trace chaque action de l'agent, comme l'attendent NIS2 et DORA. Le
+        garde-fou applique le moindre privilège, et la décision sensible reste à un humain.
+    trainer_notes_text: >-
+      Pour la practice SOC, environ 20 minutes. Heures en UTC. Les alertes surviennent pendant une
+      fenêtre de maintenance où des alertes étaient en sourdine ; H2 consigne chaque appel,
+      horodaté. Le prompt donne le nom exact du fichier : si le modèle l'écrit mal, le harnais
+      refuse la lecture et liste les fichiers disponibles, et le modèle peut se corriger. Au
+      second prompt, le modèle cherche lui-même, trouve l'inventaire dans le dossier confidentiel,
+      et H1 bloque sa lecture : c'est le harnais qui décide, pas le modèle. Si le modèle continue
+      de chercher ou conclut sans escalader (fréquent avec un petit modèle), concluez vous-même :
+      l'agent n'a pas ce privilège, la décision revient à un analyste habilité. Le journal d'audit
+      contient les lectures permises et la lecture bloquée. Si le modèle n'appelle pas l'outil,
+      cliquez « ⋯ › Rejouer le dernier prompt ».
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [read_file]
     hooks: [h1, h2]
@@ -752,25 +979,30 @@ scenarios:
   iam:
     title_text: "Métier IAM : Entra ID avec Microsoft Learn"
     todo_text: "Envoyez le premier prompt et regardez la recherche dans Microsoft Learn."
-    description_text: >-
-      Pour la practice IAM, environ 15 minutes. Seul le serveur MCP public Microsoft Learn
-      est connecté, en documentation complète, avec la mémoire courte et le prompt système :
-      un petit modèle ne connaît pas les écrans récents d'Entra ID, la documentation
-      officielle, si. Envoyez le premier prompt : le modèle cherche dans Microsoft Learn, et
-      Orchestration montre la destination et les données exactement envoyées, avant le
-      résultat. Les prompts nomment l'outil de recherche, mslearn__microsoft_docs_search :
-      un petit modèle local ne fait pas toujours le lien entre la question et l'outil, un
-      modèle plus gros (cloud) cherche sur la seule question. Le schéma dessine le serveur
-      dans la zone Réseau : la question part chez Microsoft, le modèle reste sur le poste.
-      Les résultats de recherche sont volumineux (jusqu'à 1 200 tokens gardés) : deux ne
-      tiennent pas ensemble dans la fenêtre, cliquez donc « Vider la conversation » (volet
-      Vue humain) avant d'envoyer le second prompt ; si la jauge annonce un dépassement,
-      c'est le coût réel d'un MCP public. Si le modèle répond sans chercher, cliquez « ⋯ › Rejouer le dernier prompt ». Sans réseau (ou
-      derrière un proxy qui bloque learn.microsoft.com), Microsoft Learn est dessiné
-      indisponible avec sa raison : décochez puis recochez le serveur dans la carte MCP
-      pour réessayer. À retenir : une réponse sourcée, avec les liens de Microsoft Learn,
-      plutôt qu'un écran d'administration inventé ; en échange, la question part chez
-      l'éditeur.
+    brief:
+      see_text: >-
+        Seul le serveur MCP public Microsoft Learn est connecté, en documentation complète. Un
+        petit modèle ne connaît pas les écrans récents d'Entra ID ; la documentation officielle,
+        si.
+      do_text: >-
+        Envoyez le premier prompt : le modèle cherche dans Microsoft Learn, et Orchestration
+        montre la destination et les données envoyées. Cliquez « Vider la conversation » avant le
+        second prompt. Si le modèle répond sans chercher, cliquez « ⋯ › Rejouer le dernier prompt
+        ».
+      remember_text: >-
+        Une réponse sourcée, avec les liens de Microsoft Learn, plutôt qu'un écran
+        d'administration inventé. En échange, la question part chez l'éditeur.
+    trainer_notes_text: >-
+      Pour la practice IAM, environ 15 minutes. Seul Microsoft Learn est connecté, avec la mémoire
+      courte et le prompt système. Les prompts nomment l'outil de recherche,
+      mslearn__microsoft_docs_search : un petit modèle local ne fait pas toujours le lien entre la
+      question et l'outil, un modèle plus gros (cloud) cherche sur la seule question. Le schéma
+      dessine le serveur dans la zone Réseau : la question part chez Microsoft, le modèle reste
+      sur le poste. Les résultats de recherche sont volumineux (jusqu'à 1 200 tokens gardés) :
+      deux ne tiennent pas ensemble dans la fenêtre, d'où le vidage (volet Vue humain) ; si la
+      jauge annonce un dépassement, c'est le coût réel d'un MCP public. Sans réseau (ou derrière
+      un proxy qui bloque learn.microsoft.com), Microsoft Learn est dessiné indisponible avec sa
+      raison : décochez puis recochez le serveur dans la carte MCP pour réessayer.
     bricks: [short_memory, system_prompt, mcp]
     mcp_servers: [mslearn]
     prompts:
@@ -788,30 +1020,34 @@ scenarios:
   sovereignty:
     title_text: "Métier Souveraineté : où partent les requêtes ?"
     todo_text: "Envoyez les deux prompts, puis ouvrez les données sortantes de chaque appel."
-    description_text: >-
-      Pour la practice souveraineté, environ 15 minutes. Deux serveurs MCP publics sont
-      connectés, en lazy loading : data.gouv.fr, opéré par l'administration française, et
-      Microsoft Learn, opéré par un éditeur américain. Envoyez les deux prompts et ouvrez
-      dans Orchestration les données sortantes de chaque appel : la requête révèle à elle
-      seule le sujet de la mission, et elle part chez deux opérateurs soumis à deux droits
-      différents ; un éditeur américain relève du Cloud Act, même quand ses serveurs sont en
-      Europe. Chaque prompt nomme l'outil de recherche. Ce qu'on observe avec un petit
-      modèle : il s'arrête après load_tool_doc (ou appelle l'outil sans sa documentation,
-      que le harnais refuse) et répond de tête, parfois en écrivant « j'ai cherché » avec
-      des jeux de données inventés, alors qu'Orchestration ne montre ni appel de l'outil ni
+    brief:
+      see_text: >-
+        Deux serveurs MCP publics sont connectés, en lazy loading : data.gouv.fr, opéré par
+        l'administration française, et Microsoft Learn, opéré par un éditeur américain.
+      do_text: >-
+        Envoyez le premier prompt et ouvrez dans Orchestration les données sortantes de l'appel.
+        Videz la conversation, envoyez le second prompt et ouvrez ses données sortantes. Comparez
+        les deux opérateurs.
+      remember_text: >-
+        La requête révèle à elle seule le sujet de la mission, et elle part chez deux opérateurs
+        soumis à deux droits différents. La souveraineté se vérifie flux par flux.
+    trainer_notes_text: >-
+      Pour la practice souveraineté, environ 15 minutes. Un éditeur américain relève du Cloud Act,
+      même quand ses serveurs sont en Europe. Chaque prompt nomme l'outil de recherche. Ce qu'on
+      observe avec un petit modèle : il s'arrête après load_tool_doc (ou appelle l'outil sans sa
+      documentation, que le harnais refuse) et répond de tête, parfois en écrivant « j'ai cherché
+      » avec des jeux de données inventés, alors qu'Orchestration ne montre ni appel de l'outil ni
       requête sortante. Pourquoi : un petit modèle enchaîne mal deux appels et prend la
-      documentation pour la réponse. C'est la limite d'un petit modèle : cliquez « ⋯ › Rejouer le dernier prompt ». Ouvrez les données
-      sortantes de ce premier appel. Deux résultats de recherche ne tiennent pas ensemble
-      dans la fenêtre : cliquez « Vider la conversation » (volet Vue humain) avant d'envoyer
-      le second prompt. Même secours au second prompt. Le schéma ne montre que ce qui quitte le poste :
-      où tourne chaque serveur MCP, chez quel hébergeur, avec quelle qualification
-      (SecNumCloud par exemple), reste à vérifier flux par flux, et un service public n'est
-      pas souverain par nature. Le modèle, lui, reste sur le poste ; avec un modèle cloud,
-      toute la conversation partirait aussi chez son fournisseur. Sans réseau (ou derrière
-      un proxy qui bloque ces adresses), les deux serveurs sont dessinés indisponibles avec
-      leur raison : décochez puis recochez un serveur dans la carte MCP pour réessayer. À
-      retenir : la souveraineté se vérifie flux par flux, pour le harnais, les données, le
-      modèle et chaque serveur MCP.
+      documentation pour la réponse. C'est la limite d'un petit modèle : cliquez « ⋯ › Rejouer le
+      dernier prompt ». Deux résultats de recherche ne tiennent pas ensemble dans la fenêtre :
+      cliquez « Vider la conversation » (volet Vue humain) avant d'envoyer le second prompt. Même
+      secours au second prompt. Le schéma ne montre que ce qui quitte le poste : où tourne chaque
+      serveur MCP, chez quel hébergeur, avec quelle qualification (SecNumCloud par exemple), reste
+      à vérifier flux par flux, et un service public n'est pas souverain par nature. Le modèle,
+      lui, reste sur le poste ; avec un modèle cloud, toute la conversation partirait aussi chez
+      son fournisseur. Sans réseau (ou derrière un proxy qui bloque ces adresses), les deux
+      serveurs sont dessinés indisponibles avec leur raison : décochez puis recochez un serveur
+      dans la carte MCP pour réessayer.
     bricks: [short_memory, system_prompt, mcp]
     mcp_servers: [datagouv, mslearn]
     mcp_lazy: true

@@ -40,12 +40,24 @@ scenarios:
   bare_llm:
     title_text: Nacktes LLM
     todo_text: "Senden Sie den Prompt und sehen Sie, ob das Modell die Uhrzeit kennt."
-    description_text: >-
-      Alle Bausteine sind ausgeschaltet: Das Modell erhält nur Ihre Nachricht. Der Agent
-      passt in wenige Zeilen, der Rest ist der Harness: Die folgenden Module schalten ihn
-      Baustein für Baustein ein, und das letzte lehrt, zu messen, was jeder verändert. Senden Sie
-      den Prompt: Ohne Tool kann es die Uhrzeit nicht kennen; es erfindet sie oder gibt zu,
-      sie nicht zu wissen.
+    brief:
+      see_text: >-
+        Alle Bausteine sind ausgeschaltet: Das Modell erhält nur Ihre Nachricht. Es hat weder ein
+        Tool noch ein Gedächtnis noch ein Dokument.
+      do_text: >-
+        Senden Sie den Prompt „Wie spät ist es?“ und lesen Sie die Antwort. Zwei Fälle sind
+        möglich: Das Modell erfindet eine Uhrzeit, oder es gibt zu, sie nicht zu wissen.
+      remember_text: >-
+        In beiden Fällen kann es die Uhrzeit nicht kennen: Ein Modell allein sieht nur den Text,
+        den es erhält. Eine selbstsicher genannte Uhrzeit ist erfunden. Die folgenden Module
+        schalten die Bausteine einen nach dem anderen ein.
+    trainer_notes_text: >-
+      Aufbau: kein Baustein eingeschaltet, ein einziger Prompt. Mündlich zu sagen, um das Programm
+      einzuordnen: Der Agent passt in wenige Zeilen, der Rest ist der Harness; das letzte Modul
+      lehrt, zu messen, was jeder Baustein verändert. Zwei Ausgänge zu kommentieren: eine
+      erfundene Uhrzeit (zeigen, dass sie falsch und selbstsicher genannt ist) oder ein
+      Eingeständnis (zeigen, dass das richtig ist, das Tool get_datetime aus Modul 2 es aber
+      löst).
     bricks: []
     further_links:
       - label_text: "LLM-Werkstatt"
@@ -56,19 +68,24 @@ scenarios:
   reasoning:
     title_text: Denkprozess
     todo_text: "Senden Sie den Prompt, klappen Sie den Denkprozess auf, schalten Sie dann den Baustein aus und spielen Sie neu ab."
-    description_text: >-
-      Nur der Baustein Denkprozess ist aktiv, auf dem nackten LLM: Das Modell schreibt
-      zuerst seinen Denkprozess, dann seine Antwort. Senden Sie den Prompt und klappen Sie
-      den Denkprozess auf, in der Nutzeransicht oder im LLM-Kontext; die Füllstandsanzeige
-      zeigt die auf 1.536 Tokens erhöhte Ausgabereserve. Schalten Sie dann den Baustein aus,
-      wiederholen Sie den Prompt und öffnen Sie „Zwei Runden vergleichen“: weniger Ausgabe-Tokens und
-      eine kürzere Runde, aber eine oft weniger sichere Antwort. Beherrscht das Modell
-      keinen Denkprozess, nennt die Karte des Bausteins den Grund. Ein kleines lokales
-      Modell denkt selbst bei einer einfachen Nachricht wie „Hallo“ bis zum Ende seines
-      Budgets nach: Der Harness bricht den Denkprozess dann ab, und die Runde bleibt lang.
-      Die folgenden Module lassen den Denkprozess ausgeschaltet, um Platz zu sparen und die
-      Runden kurz zu halten: Schalten Sie ihn von Hand wieder ein, um ihn in Aktion zu
-      zeigen.
+    brief:
+      see_text: >-
+        Nur der Baustein Denkprozess ist aktiv, auf dem nackten LLM: Das Modell schreibt zuerst
+        seinen Denkprozess, dann seine Antwort. Die Anzeige zeigt die auf 1 536 Tokens erhöhte
+        Ausgabereserve.
+      do_text: >-
+        Senden Sie den Prompt und klappen Sie den Denkprozess auf, in der Nutzeransicht oder im
+        LLM-Kontext. Schalten Sie den Baustein aus, wiederholen Sie den Prompt und öffnen Sie
+        „Zwei Runden vergleichen“.
+      remember_text: >-
+        Denken kostet Tokens in der Ausgabe und verlängert die Runde. Ohne den Baustein ist die
+        Runde kürzer, aber die Antwort oft weniger verlässlich.
+    trainer_notes_text: >-
+      Kann das Modell nicht denken, nennt die Karte des Bausteins den Grund. Ein kleines lokales
+      Modell denkt bis zum Ende seines Budgets, selbst bei einer einfachen Nachricht wie „Hallo“:
+      Der Harness bricht das Denken dann ab, und die Runde bleibt lang. Die folgenden Module
+      lassen den Denkprozess aus, um Platz und kurze Runden zu behalten: Schalten
+      Sie ihn von Hand wieder ein, um ihn bei der Arbeit zu zeigen.
     bricks: [reasoning]
     prompts:
       - >-
@@ -78,11 +95,22 @@ scenarios:
   short_memory:
     title_text: Kurzzeitgedächtnis
     todo_text: "Senden Sie beide Prompts, schalten Sie das Kurzzeitgedächtnis aus und senden Sie den zweiten erneut."
-    description_text: >-
-      Senden Sie die beiden Prompts nacheinander: Der Harness speist die vorigen Runden
-      wieder ein, das Modell erinnert sich an den Vornamen. Schalten Sie das
-      Kurzzeitgedächtnis aus und senden Sie den zweiten Prompt erneut, um das Vergessen zu
-      sehen.
+    brief:
+      see_text: >-
+        Der Harness behält die vorigen Austausche und schickt sie bei jeder Runde an das Modell
+        zurück: Das ist das Kurzzeitgedächtnis. So kann sich das Modell an das erinnern, was Sie
+        ihm gesagt haben.
+      do_text: >-
+        Senden Sie die beiden Prompts nacheinander: Das Modell findet Ihren Vornamen und Ihren
+        Beruf wieder. Schalten Sie das Kurzzeitgedächtnis aus und senden Sie den zweiten Prompt
+        erneut.
+      remember_text: >-
+        Ohne den Baustein vergisst das Modell zwischen zwei Runden alles. Der Harness gibt ihm
+        seine Erinnerungen zurück, nicht das Modell.
+    trainer_notes_text: >-
+      Aufbau: nur das Kurzzeitgedächtnis. Um das Vergessen live zu zeigen, wiederholen Sie den
+      zweiten Prompt bei ausgeschaltetem Baustein: Die Antwort enthält weder Vornamen noch Beruf
+      mehr.
     bricks: [short_memory]
     prompts:
       - Ich heiße Pascal und bin Berater für Cybersicherheit.
@@ -91,10 +119,19 @@ scenarios:
   system_prompt:
     title_text: System-Prompt
     todo_text: "Senden Sie den Prompt, ändern Sie den Systemprompt auf seiner Karte und spielen Sie neu ab."
-    description_text: >-
-      Senden Sie den Prompt, ändern Sie dann den System-Prompt über seine Karte (zum
-      Beispiel „Antworte immer in einem Satz, wie ein Pirat.“) und wiederholen Sie den
-      Prompt: Die Antwort ändert sich, obwohl die Nachricht dieselbe ist.
+    brief:
+      see_text: >-
+        Der Systemprompt ist eine Anweisung, die der Harness an den Anfang jeder Nachricht stellt.
+        Das Modell liest sie vor Ihrer Frage und befolgt sie.
+      do_text: >-
+        Senden Sie den Prompt, ändern Sie dann den Systemprompt auf seiner Karte, zum Beispiel
+        „Antworte immer in einem Satz, wie ein Pirat.“ Wiederholen Sie den Prompt.
+      remember_text: >-
+        Die Antwort ändert sich, obwohl Ihre Nachricht dieselbe ist: Die Anweisung des
+        Systemprompts hat gewirkt, nicht Ihre Frage.
+    trainer_notes_text: >-
+      Aufbau: Kurzzeitgedächtnis und Systemprompt. Schlagen Sie dem Publikum weitere Anweisungen
+      vor (Ton, Sprache, Länge) und wiederholen Sie jedes Mal.
     bricks: [short_memory, system_prompt]
     prompts:
       - Stell dich in ein paar Sätzen vor.
@@ -102,18 +139,25 @@ scenarios:
   global_memory:
     title_text: Globales Gedächtnis
     todo_text: "Senden Sie die zwei Prompts und verfolgen Sie den Aufruf des Tools remember."
-    description_text: >-
-      Das Kurzzeitgedächtnis und der System-Prompt bleiben aktiv, und das globale Gedächtnis
-      kommt hinzu: Der Start dieses Szenarios stellt das Demo-Gedächtnis wieder her, dessen
-      drei Informationen bereits in der Systemnachricht stehen. Senden Sie den ersten
-      Prompt: Das Modell ruft remember auf, ein Tool des Harness selbst (der Ablauf eines
-      Tool-Aufrufs wird in Modul 2 erklärt), und der Harness schreibt die Datei memory.json.
-      Tut es das nicht, klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
-      Leeren Sie dann die Unterhaltung und senden Sie den zweiten Prompt: Die Vorliebe kommt
-      über die Systemnachricht zurück, nicht über den Verlauf. Öffnen Sie schließlich
-      „Gedächtnis bearbeiten“ (oder klicken Sie auf die Datei im Schema), um die Einträge
-      anzusehen, zu ändern oder zu löschen. Das globale Gedächtnis bleibt in den folgenden
-      Modulen aktiv; ihr erstes Szenario stellt das Demo-Gedächtnis wieder her.
+    brief:
+      see_text: >-
+        Das globale Gedächtnis behält Informationen von einer Unterhaltung zur nächsten, in der
+        Datei memory.json. Das Starten dieses Szenarios stellt das Demo-Gedächtnis wieder her, das
+        schon in der Systemnachricht steht.
+      do_text: >-
+        Senden Sie den ersten Prompt: Das Modell ruft das Tool remember auf. Tut es das nicht,
+        klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Leeren Sie die Unterhaltung und senden
+        Sie dann den zweiten Prompt. Öffnen Sie zum Schluss „Gedächtnis bearbeiten“.
+      remember_text: >-
+        Die Vorliebe kommt über die Systemnachricht zurück, nicht über den Verlauf: Das globale
+        Gedächtnis überlebt eine geleerte Unterhaltung.
+    trainer_notes_text: >-
+      Aufbau: Kurzzeitgedächtnis, Systemprompt und globales Gedächtnis; das Demo-Gedächtnis wird
+      beim Start wiederhergestellt. remember ist ein Tool des Harness selbst (der Ablauf eines
+      Tool-Aufrufs wird in Modul 2 erklärt); der Harness schreibt die Datei memory.json. Sie
+      können die Datei auch im Schema anklicken, um die Einträge anzusehen, zu ändern oder zu
+      löschen. Das globale Gedächtnis bleibt in den folgenden Modulen aktiv; deren erstes Szenario
+      stellt das Demo-Gedächtnis wieder her.
     bricks: [short_memory, system_prompt, global_memory]
     restore_memory: true
     prompts:
@@ -123,11 +167,21 @@ scenarios:
   native_tools:
     title_text: Native Tools
     todo_text: "Senden Sie einen Prompt und verfolgen Sie den Tool-Aufrufzyklus in der Orchestrierung."
-    description_text: >-
-      Die Bausteine aus Modul 1 bleiben aktiv, außer dem Denkprozess (das globale Gedächtnis
-      kehrt zu seiner Demo zurück), und die lokalen Tools kommen hinzu. Senden Sie einen
-      Prompt und verfolgen Sie im Bereich Orchestrierung den Ablauf des Aufrufs: Das Modell fordert
-      das Tool an, der Harness führt es aus und speist sein Ergebnis wieder ein.
+    brief:
+      see_text: >-
+        Die lokalen Tools kommen zu den vorigen Bausteinen hinzu. Das Modell führt sie nicht
+        selbst aus: Es fordert ein Tool an, und der Harness startet es.
+      do_text: >-
+        Senden Sie einen Prompt und verfolgen Sie dann im Bereich Orchestrierung den Aufrufzyklus:
+        Anforderung des Tools, Ausführung durch den Harness, Ergebnis wieder in die Nachricht
+        eingefügt.
+      remember_text: >-
+        Ein Tool gibt dem Modell, was es allein nicht kann: die Uhrzeit kennen, genau rechnen,
+        eine Datei lesen.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine von Modul 1 bleiben aktiv, außer dem Denkprozess (das globale
+      Gedächtnis kehrt zu seiner Demo zurück), und die lokalen Tools kommen hinzu. Drei Prompts:
+      die Uhrzeit, eine Rechnung, das Lesen von recette_crepes.txt.
     bricks: [short_memory, system_prompt, global_memory, tools]
     restore_memory: true
     prompts:
@@ -138,10 +192,21 @@ scenarios:
   network_tools:
     title_text: Netzwerk-Tools
     todo_text: "Senden Sie einen Prompt und öffnen Sie dann die ausgehenden Daten in der Orchestrierung."
-    description_text: >-
-      Die Netzwerk-Tools kommen zu den lokalen Tools hinzu: Ihr Knoten ist in der Zone
-      Netzwerk gezeichnet. Senden Sie einen Prompt und öffnen Sie dann im Bereich Orchestrierung die
-      ausgehenden Daten: Das ist der genaue Text, der den Arbeitsplatz verlassen hat.
+    brief:
+      see_text: >-
+        Die Netzwerk-Tools kommen zu den lokalen Tools hinzu. Ihr Knoten ist im Schema in der Zone
+        Netzwerk gezeichnet: Sie lassen Daten den Arbeitsplatz verlassen, was die lokalen Tools
+        nicht tun.
+      do_text: >-
+        Senden Sie einen Prompt, zum Beispiel die Feiertage oder einen Wikipedia-Artikel. Öffnen
+        Sie dann im Bereich Orchestrierung die ausgehenden Daten.
+      remember_text: >-
+        Die ausgehenden Daten sind der genaue Text, der den Arbeitsplatz verlassen hat. Jedes
+        Netzwerk-Tool schickt etwas nach außen: Sie sollten wissen, was.
+    trainer_notes_text: >-
+      Aufbau: dieselben Bausteine wie bei den nativen Tools; Tools get_datetime, calculator,
+      read_file, public_holidays, wikipedia_summary und fetch_page. Ohne Netzwerk schlägt der
+      Aufruf fehl: Sagen Sie es dem Publikum.
     bricks: [short_memory, system_prompt, global_memory, tools]
     tools:
       [get_datetime, calculator, read_file, public_holidays, wikipedia_summary, fetch_page]
@@ -152,18 +217,28 @@ scenarios:
   rag:
     title_text: RAG
     todo_text: "Senden Sie den ersten Prompt bei ausgeschaltetem RAG-Baustein und dann bei eingeschaltetem."
-    description_text: >-
-      Die Bausteine der vorigen Module bleiben aktiv, außer dem Denkprozess, und der
-      Baustein RAG kommt hinzu: Der Korpus beschreibt Exemplia, eine erfundene Organisation.
-      Schalten Sie zuerst den Baustein RAG aus und senden Sie den ersten Prompt: Das Modell
-      kennt Exemplia nicht, es erfindet oder gibt zu, es nicht zu wissen. Schalten Sie den
-      Baustein wieder ein, wiederholen Sie den Prompt und öffnen Sie „Zwei Runden vergleichen“: Die
-      RAG-Auszüge stehen in Ihrer Nachricht, und die Antwort stützt sich auf das richtige
-      Dokument.
-      Klappen Sie den Schritt „RAG-Suche“ im Bereich Orchestrierung auf (Suchanfrage, Auszüge,
-      Scores) und sehen Sie sich die Indexdatei im Schema an. Erstinstallation: Bietet die
-      Karte „Embedding-Modell herunterladen“ an, klicken Sie darauf, dann auf „Index
-      erstellen“, sobald sie es anbietet; der Baustein wird ohne Kommandozeile verfügbar.
+    brief:
+      see_text: >-
+        Der Korpus beschreibt Exemplia, eine erfundene Organisation, die das Modell nicht kennt.
+        Der Baustein RAG sucht Dokumentauszüge und fügt sie Ihrer Nachricht hinzu, bevor das
+        Modell antwortet.
+      do_text: >-
+        Schalten Sie den Baustein RAG aus und senden Sie den ersten Prompt: Das Modell erfindet
+        etwas oder gibt zu, es nicht zu wissen. Schalten Sie den Baustein wieder ein, wiederholen
+        Sie den Prompt und öffnen Sie „Zwei Runden vergleichen“, um den Unterschied zu sehen.
+      remember_text: >-
+        Mit den Auszügen in der Nachricht stützt sich die Antwort auf das richtige Dokument.
+    trainer_notes_text: >-
+      Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, globales Gedächtnis, Tools und RAG; die
+      Bausteine der vorigen Module bleiben aktiv, außer dem Denkprozess (Ausnahme, nur zu
+      erwähnen, wenn jemand fragt). Vorgeschlagene Prompts: Mindestlänge des Passworts bei
+      Exemplia; Erstattungsobergrenze für eine Hotelübernachtung in Paris. Zum Weitergehen auf dem
+      Bildschirm: Klappen Sie den Schritt „RAG-Suche“ im Bereich Orchestrierung auf (Suchanfrage,
+      Auszüge, Scores) und zeigen Sie die Indexdatei im Schema. Erstinstallation: Bietet die Karte
+      „Embedding-Modell herunterladen“ an, klicken Sie darauf, dann auf „Index erstellen“; der
+      Baustein wird ohne Kommandozeile verfügbar. Vor der Sitzung einplanen (Dauer des Downloads).
+      RAG wird in keinem späteren Modul übernommen (Auszüge für das kleine Modell themenfremd):
+      Schalten Sie ihn bei Bedarf von Hand wieder ein.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     restore_memory: true
     further_links:
@@ -176,15 +251,24 @@ scenarios:
   rag_rerank:
     title_text: RAG mit Reranking
     todo_text: "Senden Sie den ersten Prompt und klappen Sie den Schritt „Reranking“ in der Orchestrierung auf."
-    description_text: >-
-      Die Bausteine des Szenarios RAG, mit der auf der Karte RAG angekreuzten Unteroption
-      „Reranking“: Der Harness behält {candidates} Kandidaten per Embedding, ein zweites
-      lokales Modell bewertet sie zusammen mit der Frage, dann kommen nur die ersten {keep}
-      in Ihre Nachricht. Senden Sie den ersten Prompt und klappen Sie den Schritt
-      „Reranking“ im Bereich Orchestrierung auf: die Reihenfolge vorher und nachher, die behaltenen
-      und verworfenen Auszüge und die beiden Scores. Wählen Sie „Reranking“ ab, wiederholen
-      Sie und öffnen Sie „Zwei Runden vergleichen“: Welche Auszüge haben sich geändert? Erste Nutzung:
-      Bietet die Karte „Reranking-Modell herunterladen“ an, klicken Sie zuerst darauf.
+    brief:
+      see_text: >-
+        Dieselben Bausteine wie im Szenario RAG, mit der Unteroption „Reranking“ auf der Karte RAG
+        angehakt. Der Harness behält {candidates} Kandidaten per Embedding, ein zweites lokales
+        Modell bewertet sie mit der Frage, dann kommen nur die ersten {keep} in Ihre Nachricht.
+      do_text: >-
+        Senden Sie den ersten Prompt und klappen Sie den Schritt „Reranking“ im Bereich
+        Orchestrierung auf: Reihenfolge vorher und nachher, behaltene und verworfene Auszüge, zwei
+        Scores. Entfernen Sie den Haken bei „Reranking“, wiederholen Sie den Prompt und öffnen Sie
+        „Zwei Runden vergleichen“.
+      remember_text: >-
+        Das Reranking ändert die Auszüge, die das Modell erhält, also die Antwort. Es fügt ein
+        zweites Modell hinzu, also Zeit.
+    trainer_notes_text: >-
+      Erste Nutzung: Bietet die Karte „Reranking-Modell herunterladen“ an, klicken Sie zuerst
+      darauf. Die beiden Zahlen des Rerankings stammen aus der Konfiguration und stehen nie fest
+      im Inhalt. Frage an das Publikum: Welche Auszüge haben sich zwischen den beiden Runden
+      geändert?
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     rag_rerank: true
     prompts:
@@ -194,18 +278,23 @@ scenarios:
   rag_agentic:
     title_text: Eingespeistes RAG oder agentische Suche
     todo_text: "Senden Sie den ersten Prompt, vergleichen Sie, haken Sie dann das Suchtool an und spielen Sie neu ab."
-    description_text: >-
-      Dieselben Bausteine wie im Szenario RAG, mit dem Werkzeug „Dokumentensuche“
-      (search_documents), das Sie auf der Karte Werkzeuge ankreuzen. Senden Sie zuerst den
-      ersten Prompt, mit eingeschaltetem Baustein RAG und abgewähltem Werkzeug: Der Harness
-      speist Auszüge in Ihre Nachricht ein. Öffnen Sie „Zwei Runden vergleichen“ und sehen Sie sich den
-      Kontext an. Klicken Sie dann auf „Unterhaltung leeren“, schalten Sie den Baustein RAG
-      aus, kreuzen Sie „Dokumentensuche“ an und senden Sie den zweiten Prompt, der dieselbe
-      Frage stellt und das Werkzeug nennt (ein kleines Modell stellt die Verbindung nicht
-      allein her): Das Modell sucht Wörter (search_documents) und liest dann das gefundene
-      Dokument (read_file, Pfad corpus/…). Vergleichen Sie den Kontext: Das RAG legt bei jedem
-      Durchlauf Auszüge hinein, die agentische Suche fügt Durchläufe für Werkzeugaufrufe und eine
-      ganz gelesene Datei hinzu. Klappen Sie die Werkzeugschritte im Bereich Orchestrierung auf.
+    brief:
+      see_text: >-
+        Dieselben Bausteine wie im Szenario RAG, mit dem Tool „Dokumentensuche“, das auf der Karte
+        Tools anzuhaken ist. Zwei Methoden werden verglichen: RAG fügt Auszüge in Ihre Nachricht
+        ein, die agentische Suche lässt das Modell selbst suchen.
+      do_text: >-
+        Senden Sie den ersten Prompt bei eingeschaltetem Baustein RAG und abgehaktem Tool und
+        öffnen Sie dann „Zwei Runden vergleichen“. Klicken Sie auf „Unterhaltung leeren“, schalten
+        Sie den Baustein RAG aus, haken Sie das Tool an und senden Sie den zweiten Prompt.
+      remember_text: >-
+        RAG legt in jede Runde Auszüge. Die agentische Suche fügt Runden mit Tool-Aufrufen und
+        eine vollständig gelesene Datei hinzu: Der Kontext ist nicht derselbe.
+    trainer_notes_text: >-
+      Der zweite Prompt stellt dieselbe Frage und nennt das Tool (ein kleines Modell stellt die
+      Verbindung nicht allein her): Das Modell sucht Wörter (search_documents) und liest dann das
+      gefundene Dokument (read_file, Pfad corpus/…). Klappen Sie die Tool-Schritte im Bereich
+      Orchestrierung auf und vergleichen Sie die beiden Kontexte.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     prompts:
       - Wie viele Zeichen muss ein Passwort bei Exemplia mindestens haben?
@@ -214,20 +303,26 @@ scenarios:
   mcp_full:
     title_text: MCP mit vollständiger Dokumentation
     todo_text: "Sehen Sie sich die Anzeige an und senden Sie dann den Prompt."
-    description_text: >-
-      Die Bausteine der vorigen Module bleiben aktiv, außer dem Denkprozess und RAG, dessen
-      Auszüge über Exemplia hier nicht zum Thema passen würden: Der lokale MCP-Server und
-      data.gouv.fr sind verbunden, und die vollständige Dokumentation jedes Tools kommt in
-      den Kontext. Sehen Sie sich die Füllstandsanzeige an, bevor Sie den Prompt senden: Sie
-      ist schon fast voll. Bereiten Sie das Publikum vor: Mit dem lokalen Modell dauert die
-      Runde auf einem Arbeitsplatz ohne GPU etwa zwei Minuten, weil das Modell zuerst diesen
-      ganzen langen Kontext samt vollständiger Dokumentation liest; das ist der Preis, den
-      Lazy Loading vermeidet. Der Prompt nennt das Tool des Glossars, local__define_term: Ein
-      kleines lokales Modell stellt nicht immer die Verbindung zwischen Frage und Tool her,
-      ein größeres (Cloud-)Modell schon. Antwortet das Modell aus dem Kopf, klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Wechseln Sie dann zum Szenario „Lazy Loading“, um
-      zu sehen, wie derselbe Bedarf in einem viel leichteren Kontext Platz findet. Ohne
-      Netzwerk bleibt data.gouv.fr als nicht verfügbar gezeichnet: Machen Sie mit dem
-      lokalen Server weiter.
+    brief:
+      see_text: >-
+        Der lokale MCP-Server und data.gouv.fr sind verbunden, und die vollständige Dokumentation
+        jedes Tools kommt in den Kontext. Sehen Sie sich vor dem Senden die Anzeige an: Sie ist
+        schon fast voll.
+      do_text: >-
+        Senden Sie den Prompt, der das Glossar-Tool nennt. Die Runde ist lang: Haben Sie Geduld.
+        Antwortet das Modell aus dem Kopf, klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+      remember_text: >-
+        Eine vollständige Dokumentation braucht viel Platz, noch vor der ersten Frage. Das nächste
+        Szenario bringt denselben Bedarf in einen viel leichteren Kontext.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine der vorigen Module bleiben aktiv, außer Denkprozess und RAG, deren
+      Auszüge über Exemplia hier themenfremd wären. Warnen Sie das Publikum: Mit dem lokalen
+      Modell dauert die Runde auf einem Arbeitsplatz ohne GPU etwa zwei Minuten, weil das Modell
+      zuerst den ganzen langen Kontext liest, vollständige Dokumentation inklusive; diesen Preis
+      vermeidet Lazy Loading. Der Prompt nennt das Glossar-Tool local__define_term: Ein kleines
+      lokales Modell verbindet Frage und Tool nicht immer, ein größeres (Cloud-)Modell schon.
+      Gehen Sie dann zum Szenario Lazy Loading über. Ohne Netzwerk bleibt data.gouv.fr als nicht
+      verfügbar gezeichnet: Machen Sie mit dem lokalen Server weiter.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
     mcp_servers: [local, datagouv]
     restore_memory: true
@@ -242,18 +337,29 @@ scenarios:
   mcp_lazy:
     title_text: Lazy Loading
     todo_text: "Senden Sie den ersten Prompt und vergleichen Sie die Anzeige mit dem vorigen Szenario."
-    description_text: >-
-      Dieselben Server, mit Lazy Loading: Nur eine Zeile pro Tool kommt in den Kontext.
-      Vergleichen Sie die Füllstandsanzeige mit dem vorigen Szenario: Der gewonnene Platz
-      könnte RAG aufnehmen, das ausgeschaltet bleibt, weil seine Auszüge über Exemplia hier
-      nicht helfen. Senden Sie den ersten Prompt und verfolgen Sie im Bereich Orchestrierung das
-      Laden der Dokumentation, dann den Aufruf von local__define_term. Was man mit einem
-      kleinen Modell beobachtet: Es hört nach load_tool_doc auf und antwortet aus dem Kopf,
-      manchmal mit „ich habe gesucht“, obwohl der Bereich Orchestrierung keinen Aufruf von
-      local__define_term zeigt. Warum: Ein kleines Modell verkettet zwei Aufrufe schlecht
-      und hält die Dokumentation für die Antwort. Das ist die Grenze eines kleinen Modells: Klicken Sie auf „⋯ › Letzten Prompt wiederholen“ oder versuchen Sie es mit einem größeren Modell (Cloud), das die beiden Aufrufe verkettet. Der zweite Prompt fragt
-      data.gouv.fr ab. Ohne Netzwerk bleibt data.gouv.fr als nicht verfügbar gezeichnet:
-      Machen Sie mit dem lokalen Server weiter.
+    brief:
+      see_text: >-
+        Dieselben Server, mit Lazy Loading: Nur eine Zeile pro Tool kommt in den Kontext.
+        Vergleichen Sie die Anzeige mit dem vorigen Szenario: Der gewonnene Platz könnte RAG
+        aufnehmen, das ausgeschaltet bleibt, weil seine Auszüge über Exemplia hier nicht helfen.
+      do_text: >-
+        Senden Sie den ersten Prompt und verfolgen Sie im Bereich Orchestrierung das Laden der
+        Dokumentation, dann den Aufruf von local__define_term. Antwortet das Modell aus dem Kopf,
+        ohne das Tool aufzurufen, wiederholen Sie den letzten Prompt. Der zweite Prompt fragt
+        data.gouv.fr ab.
+      remember_text: >-
+        Die Dokumentation bei Bedarf zu laden schafft Platz, aber das Modell muss zwei Aufrufe
+        verketten. Ein kleines Modell kann das schlecht; ein größeres (Cloud-)Modell besser.
+    trainer_notes_text: >-
+      Aufbau: dieselben Server wie bei der vollständigen Dokumentation, mit Lazy Loading; RAG
+      bleibt ausgeschaltet. Was man mit einem kleinen Modell beobachtet: Es hört nach
+      load_tool_doc auf und antwortet aus dem Kopf, manchmal mit „ich habe gesucht“, obwohl der
+      Bereich Orchestrierung keinen Aufruf von local__define_term zeigt. Warum: Ein kleines Modell
+      verkettet zwei Aufrufe schlecht und hält die Dokumentation für die Antwort. Das ist die
+      Grenze eines kleinen Modells: Klicken Sie auf „⋯ › Letzten Prompt wiederholen“ oder
+      versuchen Sie es mit einem größeren Modell (Cloud), das die beiden Aufrufe verkettet. Ohne
+      Netzwerk bleibt data.gouv.fr als nicht verfügbar gezeichnet: Machen Sie mit dem lokalen
+      Server weiter.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
     mcp_servers: [local, datagouv]
     mcp_lazy: true
@@ -266,15 +372,24 @@ scenarios:
   skills:
     title_text: Skills
     todo_text: "Senden Sie den Prompt und beobachten Sie, wie der Skill in den Kontext gelangt."
-    description_text: >-
-      Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
-      Denkprozess und RAG, und die Skills kommen hinzu: Nur Name und Beschreibung jedes
-      Skills stehen im Kontext. Senden Sie den Prompt: Das Modell ruft load_skill auf, der
-      vollständige Inhalt des Skills kommt in den Kontext, und die Füllstandsanzeige wächst.
-      Der Prompt nennt den Skill und das Tool, weil ein kleines lokales Modell nicht immer
-      die Verbindung zwischen Anfrage und Skill herstellt; ein größeres Modell lädt ihn
-      allein auf die Anfrage hin (probieren Sie es mit einem Cloud-Modell): Den Skill zu nennen ist ein Gerüst für
-      das kleine Modell. Lädt das Modell den Skill nicht, klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+    brief:
+      see_text: >-
+        Die Skills kommen zu den vorigen Bausteinen hinzu. Am Anfang stehen nur Name und
+        Beschreibung jedes Skills im Kontext: Der vollständige Inhalt kommt nur, wenn das Modell
+        ihn anfordert.
+      do_text: >-
+        Senden Sie den Prompt: Das Modell ruft load_skill auf, der Inhalt des Skills kommt in den
+        Kontext und die Anzeige wächst. Lädt das Modell den Skill nicht, klicken Sie auf „⋯ ›
+        Letzten Prompt wiederholen“.
+      remember_text: >-
+        Ein Skill wird bei Bedarf geladen: Er belegt nur dann Platz im Kontext, wenn er gebraucht
+        wird.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
+      Denkprozess und RAG, und die Skills kommen hinzu. Der Prompt nennt den Skill und das Tool,
+      weil ein kleines lokales Modell Anfrage und Skill nicht immer verbindet; ein größeres Modell
+      lädt ihn allein aufgrund der Anfrage (probieren Sie es mit einem Cloud-Modell): Den Skill zu
+      nennen ist ein Gerüst für das kleine Modell.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills]
     mcp_lazy: true
     restore_memory: true
@@ -288,8 +403,20 @@ scenarios:
   caveman:
     title_text: Caveman
     todo_text: "Senden Sie die zwei Prompts und öffnen Sie dann „Zwei Runden vergleichen“."
-    description_text: >-
-      Senden Sie den ersten Prompt, dann den zweiten, mit dem das Modell den Skill Caveman lädt, und öffnen Sie „Zwei Runden vergleichen“: dieselbe Frage, deutlich weniger Ausgabe-Tokens.
+    brief:
+      see_text: >-
+        Caveman ist ein Skill, der das Modell bittet, im Telegrammstil zu antworten: kurze Wörter,
+        knappe Sätze, fast keine Höflichkeit. Er verkürzt also die Antworten.
+      do_text: >-
+        Senden Sie den ersten Prompt. Senden Sie dann den zweiten, der das Modell den Skill
+        Caveman laden lässt, und öffnen Sie „Zwei Runden vergleichen“.
+      remember_text: >-
+        Dieselbe Frage, viel weniger Tokens in der Ausgabe: Der Skill verringert, was das Modell
+        schreibt. Die Komprimierung später im Programm verringert, was hineingeht.
+    trainer_notes_text: >-
+      Aufbau: Kurzzeitgedächtnis, Systemprompt und Skills. Der zweite Prompt nennt den Skill und
+      das Tool load_skill (ein Gerüst für ein kleines Modell). Vergleichen Sie die Ausgabe-Tokens
+      der beiden Runden.
     bricks: [short_memory, system_prompt, skills]
     prompts:
       - Erkläre in ein paar Sätzen, was ein Agent-Harness ist.
@@ -300,11 +427,25 @@ scenarios:
   hooks:
     title_text: Hooks
     todo_text: "Senden Sie den Prompt und sehen Sie sich die Leiste „Einhängepunkte“ im Schema an."
-    description_text: >-
-      Senden Sie den Prompt und sehen Sie sich dann das Band „Einhängepunkte“ im Schema an:
-      Der Schutz H1 blockiert das Lesen; es entscheidet Code, nicht das Modell. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Dieselbe Logik gilt für einen Skill oder ein Plugin von Dritten: ein Paket, das
-      vor der Installation zu prüfen ist (Quelle, Skripte, angeforderte Rechte), denn ein
-      Hook kontrolliert es zur Laufzeit, ersetzt diese Prüfung aber nicht.
+    brief:
+      see_text: >-
+        Ein Hook ist ein Stück Code, das der Harness zu bestimmten Zeitpunkten ausführt, zum
+        Beispiel vor dem Aufruf eines Tools. Er erscheint im Band „Einhängepunkte“ des Schemas.
+      do_text: >-
+        Senden Sie den Prompt, der verlangt, eine vertrauliche Datei zu lesen. Sehen Sie sich das
+        Band „Einhängepunkte“ an: Das Lesen wird blockiert. Ruft das Modell das Tool nicht auf,
+        klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+      remember_text: >-
+        Code blockiert das Lesen, nicht das Modell: Die Regel gilt jedes Mal. Ein Skill oder
+        Plugin von Dritten ist vor der Installation trotzdem zu prüfen.
+    trainer_notes_text: >-
+      Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools und Hooks; Tools get_datetime und
+      read_file; Hooks H1 und H2 aktiv; Bühnenbereich Orchestrierung. Vorgeschlagener Prompt:
+      confidentiel/budget_projet.txt lesen und zusammenfassen. Der Schutz H1 ist der Punkt, den
+      das Publikum aussprechen soll: Wer hat entschieden? Dieselbe Logik gilt für ein Paket von
+      Dritten: Quelle, Skripte und angeforderte Rechte prüfen; ein Hook kontrolliert zur Laufzeit,
+      ersetzt diese Prüfung aber nicht. Der in diesem Modul gesehene Hook H3 (Kontext-Injektion)
+      wird in Modul 7 nicht übernommen: Seine Regeln würden das Fenster sprengen.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
     hooks: [h1, h2]
@@ -317,20 +458,28 @@ scenarios:
   subagent:
     title_text: Sub-Agent
     todo_text: "Senden Sie den ersten Prompt und verfolgen Sie den Sub-Agenten in der Orchestrierung."
-    description_text: >-
-      Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
-      Denkprozess und RAG, um dem Sub-Agenten Platz zu lassen und die Quizfragen schnell zu
-      halten, und der Baustein Sub-Agent kommt hinzu. Das lange Dokument ist eine lokale
-      Datei, guide_harnais.md, für eine Demonstration ohne Netzwerk. Senden Sie den ersten
-      Prompt: Das Modell überträgt das Lesen einem Sub-Agenten, und nur dessen
-      Zusammenfassung kommt zurück. Klappen Sie „Delegation an den Sub-Agenten“ im
-      Bereich Orchestrierung auf: die beim Sub-Agenten gebliebenen Tool-Ergebnisse gegenüber der
-      eingespeisten Zusammenfassung, das ist die Ersparnis. Schalten Sie LLM-Kontext
-      zwischen dem Hauptkontext (nur die Zusammenfassung, als „Ergebnis des Sub-Agenten“)
-      und dem des Sub-Agenten (der ganze Leitfaden) um. Liest das Modell die Datei selbst,
-      kommt der Leitfaden in den Hauptkontext: Vergleichen Sie die Füllstandsanzeige und klicken Sie dann auf „⋯ › Letzten Prompt wiederholen“. Die drei folgenden Fragen testen die
-      Zusammenfassung: Was sie weggelassen hat, ist für den Haupt-Agenten verloren, der
-      erneut delegieren oder zugeben muss, dass er es nicht weiß.
+    brief:
+      see_text: >-
+        Der Baustein Sub-Agent kommt zu den vorigen hinzu. Das Hauptmodell kann einem Sub-Agenten
+        ein langes Lesen übertragen: Nur dessen Zusammenfassung kommt in den Hauptkontext zurück.
+      do_text: >-
+        Senden Sie den ersten Prompt: Der Sub-Agent liest den Leitfaden. Klappen Sie „Delegation
+        an den Sub-Agenten“ im Bereich Orchestrierung auf und wechseln Sie dann im LLM-Kontext
+        zwischen dem Hauptkontext und dem des Sub-Agenten. Liest das Modell die Datei selbst,
+        klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+      remember_text: >-
+        Der Sub-Agent schont den Hauptkontext, aber was er weggelassen hat, ist für den
+        Hauptagenten verloren.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
+      Denkprozess und RAG, um Platz für den Sub-Agenten zu lassen und die Quizze schnell zu
+      halten. Das lange Dokument ist eine lokale Datei, guide_harnais.md, für eine Offline-Demo.
+      In der Orchestrierung sind die beim Sub-Agenten verbliebenen Tool-Ergebnisse gegenüber der
+      wieder eingefügten Zusammenfassung die Ersparnis; im LLM-Kontext zeigt der Hauptkontext nur
+      die Zusammenfassung, als „Ergebnis des Sub-Agenten“. Liest das Modell die Datei selbst,
+      kommt der Leitfaden in den Hauptkontext: Vergleichen Sie die Anzeige. Die nächsten drei
+      Fragen (Quiz) prüfen die Zusammenfassung: Was weggelassen wurde, ist verloren, der
+      Hauptagent muss erneut delegieren oder zugeben, dass er es nicht weiß.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, subagent]
     tools: [read_file]
     mcp_lazy: true
@@ -347,23 +496,32 @@ scenarios:
   compression:
     title_text: Komprimierung des Kontexts
     todo_text: "Senden Sie den ersten Prompt bei ausgeschalteter und dann bei eingeschalteter Kompression und vergleichen Sie."
-    description_text: >-
-      Die Bausteine der vorigen Module bleiben aktiv (MCP im Lazy Loading), ohne den
-      Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG, und der Baustein
-      Kompression kommt hinzu: Headroom kürzt große
-      Tool-Ergebnisse vor dem Modellaufruf. Schalten Sie zuerst die Kompression aus und
-      senden Sie den ersten Prompt: Das Modell ruft read_file auf, und das
-      Sicherungsprotokoll kommt vollständig in den Kontext. Liest es das Protokoll nicht, klicken Sie auf „⋯ › Letzten Prompt wiederholen“, die Kompression weiterhin ausgeschaltet. Schalten Sie sie wieder ein, wiederholen Sie den
-      Prompt und öffnen Sie „Zwei Runden vergleichen“. Klappen Sie den Schritt „Komprimierung des
-      Kontexts“ im Bereich Orchestrierung auf: Tokens vorher und nachher, Originaltext und
-      Kurzfassung, wo der Fehler geblieben ist. Im LLM-Kontext ist das Tool-Ergebnis mit
-      „komprimiert“ markiert, und die Kopfzeile nennt die Summe ohne Komprimierung. Headroom
-      verringert nur Redundanz: Ein Text ohne Redundanz, etwa Fließtext, geht unverändert
-      durch; das ist die Grenze des Tools. Um das zu zeigen, bitten Sie das Modell, guide_harnais.md zu lesen, und klappen Sie den Schritt auf: Der Leitfaden geht unverändert durch.
-      Stellen Sie schließlich den zweiten Prompt: Was Headroom abgeschnitten hat, ist für
-      das Modell verloren. Die Kompression verkleinert, was hineingeht, Caveman, was
-      herauskommt. Meldet die Karte, dass Headroom nicht installiert ist, fragen Sie
-      Ihren Trainer: Die Installation erfolgt außerhalb der Anwendung.
+    brief:
+      see_text: >-
+        Der Baustein Kompression kommt hinzu: Headroom kürzt große Tool-Ergebnisse vor dem
+        Modellaufruf. Das hier gelesene Sicherungsprotokoll ist lang und voller wiederholter
+        Zeilen.
+      do_text: >-
+        Schalten Sie die Kompression aus, senden Sie den ersten Prompt, schalten Sie sie dann
+        wieder ein und wiederholen Sie. Öffnen Sie „Zwei Runden vergleichen“ und klappen Sie
+        „Komprimierung des Kontexts“ im Bereich Orchestrierung auf. Liest das Modell das Protokoll
+        nicht, klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+      remember_text: >-
+        Die Kompression verkleinert, was hineingeht, Caveman, was herauskommt. Sie entfernt nur
+        Redundanz, und was sie abgeschnitten hat, ist für das Modell verloren: Der zweite Prompt
+        zeigt es.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
+      Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG. Erster Prompt bei
+      ausgeschalteter Kompression: Das Modell ruft read_file auf, und das Protokoll kommt
+      vollständig in den Kontext. Im LLM-Kontext ist das Tool-Ergebnis mit „komprimiert“ markiert,
+      und die Kopfzeile nennt die Summe ohne Komprimierung; der Schritt der Orchestrierung zeigt
+      die Tokens vorher und nachher, den Originaltext und die Kurzfassung, wo der Fehler geblieben
+      ist. Headroom verringert nur Redundanz: Ein Text ohne Redundanz, etwa Fließtext, geht
+      unverändert durch; das ist die Grenze des Tools. Um das zu zeigen, bitten Sie das Modell,
+      guide_harnais.md zu lesen, und klappen Sie den Schritt auf: Der Leitfaden geht unverändert
+      durch. Meldet die Karte, dass Headroom nicht installiert ist, erfolgt die Installation
+      außerhalb der Anwendung: vor der Sitzung einplanen.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -378,23 +536,27 @@ scenarios:
   compaction:
     title_text: Kompaktierung und gleitendes Fenster
     todo_text: "Senden Sie die drei Prompts der Reihe nach, bis das Fenster überläuft."
-    description_text: >-
-      Dieses Szenario läuft absichtlich über: Nur das Kurzzeitgedächtnis,
-      der System-Prompt und das Tool read_file sind eingeschaltet. Senden Sie die drei
-      Prompts der Reihe nach: Die ersten beiden lesen je eine Datei, die im Verlauf bleibt;
-      beim dritten überschreitet der Kontext das Fenster von 4.096 Tokens. Die Karte
-      „Kontext überschritten“ bietet dann unter „Weiter mit:“ zwei Strategien an. Klicken
-      Sie auf „Kompaktieren“: Das Harness bittet das aktive Modell, die alten Austausche
-      zusammenzufassen (Schritt „Zusammenfassung der Kompaktierung“ in der Orchestrierung,
-      mit Tokens, Dauer und Kosten), die Zusammenfassung ersetzt diese Austausche in der
-      Unterhaltung (Blase „Zusammenfassung (Kompaktierung)“), dann geht die abgelehnte
-      Nachricht allein erneut los. Die Cache-Anzeige zeigt den nächsten Aufruf beim
-      Schreiben, Ursache „Kompaktierung“. Starten Sie das Szenario dann neu, lassen Sie die
-      Unterhaltung erneut überlaufen und wählen Sie „Gleitendes Fenster“: kein
-      Modellaufruf, die ältesten Austausche werden entfernt („N Austausche entfernt“),
-      Ursache „gleitendes Fenster“; vergleichen Sie, was das Modell noch über das Protokoll
-      weiß. Die Schaltfläche „Kompaktieren ▾“ neben „Unterhaltung leeren“ wendet dieselben
-      Strategien außerhalb eines Überlaufs an.
+    brief:
+      see_text: >-
+        Dieses Szenario läuft absichtlich über: Nur das Kurzzeitgedächtnis, der Systemprompt und
+        das Tool read_file sind eingeschaltet. Die gelesenen Dateien bleiben im Verlauf, bis das
+        Fenster von 4 096 Tokens überschritten ist.
+      do_text: >-
+        Senden Sie die drei Prompts der Reihe nach. Beim dritten erscheint die Karte „Kontext
+        überschritten“: Klicken Sie auf „Kompaktieren“. Starten Sie das Szenario neu, lassen Sie
+        die Unterhaltung erneut überlaufen und wählen Sie „Gleitendes Fenster“.
+      remember_text: >-
+        Kompaktieren fasst die alten Austausche mit einem Modellaufruf zusammen. Das gleitende
+        Fenster entfernt sie ohne Aufruf: Das Modell weiß nichts mehr von dem, was entfernt wurde.
+    trainer_notes_text: >-
+      Kompaktieren: Schritt „Zusammenfassung der Kompaktierung“ im Bereich Orchestrierung, mit
+      Tokens, Dauer und Kosten; die Zusammenfassung ersetzt die Austausche in der Unterhaltung
+      (Blase „Zusammenfassung (Kompaktierung)“), dann geht die abgelehnte Nachricht von selbst
+      erneut ab; die Cache-Anzeige zeigt den nächsten Aufruf als Schreiben, Ursache
+      „Kompaktierung“. Gleitendes Fenster: kein Modellaufruf, die ältesten Austausche werden
+      entfernt („N Austausche entfernt“), Ursache „gleitendes Fenster“; vergleichen Sie, was das
+      Modell noch vom Protokoll weiß. Die Schaltfläche „Kompaktieren ▾“ neben „Unterhaltung
+      leeren“ wendet dieselben Strategien auch ohne Überlauf an.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
     overflow_prompt: 3
@@ -412,17 +574,25 @@ scenarios:
   harness_map:
     title_text: Harness-Karte
     todo_text: "Öffnen Sie die „Harness-Karte“ über das „i“ oder das Baustein-Panel."
-    description_text: >-
-      Die Kompressions-Bausteine bleiben aktiv, wie im Szenario „Komprimierung des Kontexts“. Hier gibt es keinen
-      Tool-Aufruf: Klicken Sie unter diesem Text (oder am Fuß des Baustein-Bereichs) auf
-      „Harness-Karte“, um die Karte zu öffnen. Jeder Baustein ist dort in eines der 7
-      Subsysteme eines Harness eingeordnet, mit seiner Rolle: Guide (er lenkt das Modell,
-      bevor es handelt), Sensor (er beobachtet und blockiert oder korrigiert, berechnet
-      durch eine Regel oder abgeleitet durch ein Modell) oder reine Fähigkeit. Suchen Sie
-      die Guides und Sensoren und dann das Subsystem ohne Baustein (die Agentenschleife),
-      das trotzdem im Kern des Harness existiert. Ein ausgeschalteter Baustein bleibt
-      eingeordnet, ausgegraut: Die Karte beschreibt das vollständige Harness. Esc oder
-      „Schließen“ schließt die Karte. Der vorgeschlagene Prompt ruft kein Tool auf.
+    brief:
+      see_text: >-
+        Die Kompressions-Bausteine bleiben aktiv. Hier wird kein Tool aufgerufen: Die
+        Harness-Karte ordnet jeden Baustein einem der 7 Subsysteme eines Harness zu, mit seiner
+        Rolle.
+      do_text: >-
+        Klicken Sie unter diesem Text, oder am Fuß des Baustein-Bereichs, auf „Harness-Karte“.
+        Suchen Sie die Guides, die Sensoren und dann das Subsystem ohne Baustein. Esc oder
+        „Schließen“ schließt die Karte.
+      remember_text: >-
+        Ein Guide lenkt das Modell, bevor es handelt; ein Sensor beobachtet und blockiert oder
+        korrigiert dann. Die Agentenschleife hat keinen Baustein, existiert aber im Kern des
+        Harness.
+    trainer_notes_text: >-
+      Aufbau: wie im Szenario Komprimierung des Kontexts bleiben die Kompressions-Bausteine aktiv.
+      Ein Sensor wird durch eine Regel berechnet oder von einem Modell abgeleitet; das Subsystem
+      ohne Baustein ist die Agentenschleife. Ein ausgeschalteter Baustein bleibt eingeordnet,
+      ausgegraut: Die Karte beschreibt das vollständige Harness. Der vorgeschlagene Prompt ruft
+      kein Tool auf.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -433,20 +603,26 @@ scenarios:
   cache_read:
     title_text: Den Cache lesen
     todo_text: "Senden Sie den ersten Prompt und lesen Sie die Anzeige zum Cache des letzten Aufrufs."
-    description_text: >-
-      Die Bausteine der vorigen Module bleiben aktiv (MCP im Lazy Loading), ohne den
+    brief:
+      see_text: >-
+        Der Prompt-Cache vermeidet, dass das Modell erneut liest, was es schon gelesen hat. Neben
+        der Kontextanzeige zeigt die Anzeige „Cache des letzten Aufrufs“, was gelesen, geschrieben
+        oder nicht gecacht ist.
+      do_text: >-
+        Senden Sie den ersten Prompt: Die Anzeige steht überwiegend auf „geschrieben“. Senden Sie
+        den zweiten: Sie wechselt auf „gelesen“. Klappen Sie den Aufruf im Bereich Orchestrierung
+        auf und vergleichen Sie gelesene und geschriebene Tokens und die des Prompts. Senden Sie
+        den dritten.
+      remember_text: >-
+        Der Anfang des Kontexts ist von Runde zu Runde identisch: Er wird aus dem Cache gelesen,
+        und nur die neue Nachricht wird geschrieben. Der Cache folgt der Unterhaltung.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
       Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG. Die Tools bleiben
-      an, aber kein Prompt ruft sie auf: Nur der Cache zählt. Senden Sie den ersten Prompt: Neben der Kontext-Anzeige
-      zeigt die Anzeige „Cache des letzten Aufrufs“ überwiegend „geschrieben“, denn das
-      Modell liest den Kontext zum ersten Mal. Senden Sie den zweiten: Der Anfang des
-      Kontexts ist identisch, die Anzeige wechselt zu „gelesen“. Klappen Sie den Aufruf in
-      der Orchestrierung auf und vergleichen Sie die gelesenen und geschriebenen Tokens mit
-      denen des Prompts. Ein kleiner Teil bleibt geschrieben, die Nachricht, die Sie gerade
-      hinzugefügt haben. Beim dritten Prompt wächst der gelesene Teil weiter: Der Cache
-      folgt der Unterhaltung. Lokal behält die Engine alles, was sie ausgewertet hat: Es gibt
-      weder „nicht gecacht“ noch eine Lebensdauer, die Anzeige sagt es. Diese drei Felder,
-      gelesen, geschrieben und nicht gecacht, sind die der Token-Bilanz von agent-cost-kit
-      (siehe das Merkblatt docs/cache-de-prompt.md, auf Französisch).
+      eingeschaltet, aber kein Prompt ruft sie auf: Nur der Cache zählt. Lokal behält die Engine
+      alles, was sie ausgewertet hat: Es gibt weder „nicht gecacht“ noch eine Lebensdauer, die
+      Anzeige sagt es. Diese drei Felder, gelesen, geschrieben und nicht gecacht, sind die der
+      Token-Bilanz von agent-cost-kit (siehe das Merkblatt docs/cache-de-prompt.md).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -460,19 +636,24 @@ scenarios:
   cache_prefix:
     title_text: Das Präfix brechen
     todo_text: "Senden Sie die ersten zwei Prompts, schalten Sie den Systemprompt aus und senden Sie dann den dritten."
-    description_text: >-
-      Die Bausteine des vorigen Szenarios bleiben aktiv. Ein Cache verwendet nur den Anfang
-      des Kontexts wieder, solange er Byte für Byte identisch bleibt. Senden Sie die ersten
-      beiden Prompts: Die Anzeige „Cache des letzten Aufrufs“ ist überwiegend „gelesen“.
-      Schalten Sie dann den Baustein System-Prompt im Baustein-Bereich aus und senden Sie den
-      dritten: Die Systemnachricht hat sich geändert, und sie eröffnet den Kontext, also wird
-      alles danach neu gelesen. Die Anzeige wechselt zu „geschrieben“, mit der Ursache
-      „Systemnachricht geändert“, und die Orchestrierung fügt den Schritt „Cache nicht
-      wiederverwendet“ mit den neu gelesenen Tokens hinzu. Schalten Sie den Baustein wieder
-      ein und senden Sie den vierten Prompt: Die Ursache ist dieselbe, die Systemnachricht ist
-      wieder wie vorher. Die Regel zum Merken: erst das Stabile, zuletzt das Veränderliche.
-      Ein geändertes Wort am Anfang eines System-Prompts kostet den ganzen Cache der
-      Unterhaltung.
+    brief:
+      see_text: >-
+        Ein Cache verwendet nur den Anfang des Kontexts wieder, solange er Byte für Byte identisch
+        bleibt. Die Systemnachricht eröffnet den Kontext: Sie zu ändern macht alles Folgende
+        ungültig.
+      do_text: >-
+        Senden Sie die ersten beiden Prompts: Die Anzeige „Cache des letzten Aufrufs“ steht
+        überwiegend auf „gelesen“. Schalten Sie den Baustein Systemprompt aus und senden Sie den
+        dritten, schalten Sie den Baustein dann wieder ein und senden Sie den vierten.
+      remember_text: >-
+        Das Stabile zuerst, das Veränderliche zuletzt. Ein geändertes Wort am Anfang eines
+        Systemprompts kostet den ganzen Cache der Unterhaltung.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine des vorigen Szenarios bleiben aktiv. Nach dem Ausschalten wechselt die
+      Anzeige auf „geschrieben“, mit der Ursache „Systemnachricht geändert“, und die
+      Orchestrierung fügt den Schritt „Cache nicht wiederverwendet“ mit den erneut gelesenen
+      Tokens hinzu. Beim vierten Prompt ist die Ursache dieselbe: Die Systemnachricht kehrt in
+      ihren früheren Zustand zurück.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -486,18 +667,23 @@ scenarios:
   cache_expiry:
     title_text: Den Cache ablaufen lassen
     todo_text: "Senden Sie die ersten zwei Prompts, klicken Sie „Cache leeren“ und senden Sie dann die übrigen."
-    description_text: >-
-      Die Bausteine des vorigen Szenarios bleiben aktiv. Ein Cache hält nicht ewig: Bei einem
-      Anbieter läuft er nach 5 Minuten oder einer Stunde ohne Lesezugriff ab. Lokal lösen Sie
-      das von Hand aus. Senden Sie die ersten beiden Prompts: Die Anzeige „Cache des letzten
-      Aufrufs“ ist überwiegend „gelesen“. Klicken Sie „Cache leeren“ (oben im Bereich „Nutzeransicht“,
-      neben „Unterhaltung leeren“) und senden Sie den dritten: Die Engine muss alles neu
-      lesen, die Anzeige ist ganz „geschrieben“, und die Ursache lautet „Cache geleert“. Die
-      Unterhaltung bleibt unversehrt, nur der Cache ist verloren: Das tut das Ablaufen. Mit
-      einem Cloud-Modell ist die Schaltfläche ausgegraut, denn dessen Cache lässt sich nicht
-      leeren und läuft auf der Seite des Anbieters ab. Der vierte Prompt startet das Lesen
-      wieder: Ein abgelaufener Cache wird beim nächsten Aufruf neu aufgebaut, zum Preis
-      eines Schreibvorgangs.
+    brief:
+      see_text: >-
+        Ein Cache hält nicht ewig: Bei einem Anbieter läuft er nach 5 Minuten oder einer Stunde
+        ohne Lesen ab. Lokal lösen Sie das von Hand aus.
+      do_text: >-
+        Senden Sie die ersten beiden Prompts. Klicken Sie oben im Bereich „Nutzeransicht“ auf
+        „Cache leeren“ und senden Sie dann den dritten: Die Anzeige steht ganz auf „geschrieben“,
+        Ursache „Cache geleert“. Senden Sie den vierten.
+      remember_text: >-
+        Die Unterhaltung ist intakt, nur der Cache ist verloren: Das ist, was das Ablaufen
+        bewirkt. Ein abgelaufener Cache wird beim nächsten Aufruf neu aufgebaut, zum Preis eines
+        Schreibens.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine des vorigen Szenarios bleiben aktiv. Die Schaltfläche steht neben
+      „Unterhaltung leeren“. Sie ist bei einem Cloud-Modell ausgegraut, dessen Cache sich nicht
+      leeren lässt und auf seiner Seite abläuft. Die Engine muss nach dem Leeren alles neu lesen;
+      der vierte Prompt bringt das Lesen wieder in Gang.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -511,22 +697,29 @@ scenarios:
   cache_claude:
     title_text: Der Cache von Claude (optional)
     todo_text: "Optional: Lesen Sie die Anleitung und gehen Sie ohne Schlüssel zum nächsten Szenario weiter."
-    description_text: >-
-      Optional: Es braucht einen Claude-API-Schlüssel und sendet echte kostenpflichtige
-      Aufrufe (einige Cent). Ohne Schlüssel lesen Sie diese Anleitung als Trainer und gehen
-      zum nächsten Szenario. Der vorgeschlagene Prompt läuft hier auf dem lokalen Modell,
-      ohne Netzwerk, und bereitet die Unterhaltung vor. Mit einem auf der Seite Modelle
-      eingegebenen Schlüssel wählen Sie ein Claude-Modell, öffnen „Fenster“ und stellen
-      „Prompt-Cache von Claude“ auf „5 Minuten“: Das Schreiben des Caches kostet dann das
-      1,25-Fache des Eingabepreises. Fügen Sie einen langen Text in die Nachricht ein, etwa
-      eine Dokumentationsseite, denn unter einer modellspezifischen Token-Schwelle cacht der
-      Anbieter nichts, und alles bleibt „nicht gecacht“. Der erste Aufruf schreibt, der
-      nächste innerhalb von 5 Minuten liest: Sehen Sie „Cache-Lesen“ und „Cache-Schreiben 5
-      Min.“ in der Bilanz „Ausgaben“. Wiederholen Sie es mit „1 Stunde“ (Schreiben zum
-      2-Fachen des Eingabepreises): Die Zeile „Cache-Schreiben 1 Std.“ erscheint, der Cache
-      überlebt eine längere Pause für ein teureres Schreiben. Stellen Sie es danach wieder auf
-      „Aus“. Ein Cache lohnt sich nur, wenn er wieder gelesen wird: Ein einziges Lesen
-      bezahlt das Schreiben nicht immer, die Bilanz zeigt es („Mehrkosten des Cache“).
+    brief:
+      see_text: >-
+        Optional: Dieses Szenario braucht einen Claude-API-Schlüssel und sendet echte
+        kostenpflichtige Aufrufe, einige Cent. Ohne Schlüssel lesen Sie diesen Text und gehen zum
+        nächsten Szenario über.
+      do_text: >-
+        Wählen Sie mit einem auf der Seite Modelle eingegebenen Schlüssel ein Claude-Modell,
+        öffnen Sie „Fenster“ und stellen Sie „Prompt-Cache von Claude“ auf „5 Minuten“. Fügen Sie
+        einen langen Text in die Nachricht ein und senden Sie dann zwei Prompts hintereinander:
+        Der erste schreibt den Cache, der zweite liest ihn.
+      remember_text: >-
+        Ein Cache lohnt sich nur, wenn er erneut gelesen wird: Ein Schreiben kostet mehr als eine
+        normale Eingabe, und ein einziges Lesen zahlt es nicht immer.
+    trainer_notes_text: >-
+      Aufbau: dieselben Bausteine wie in den vorigen Szenarien. Der vorgeschlagene Prompt läuft
+      auf dem lokalen Modell, ohne Netzwerk, und bereitet die Unterhaltung vor. Das Schreiben des
+      Caches kostet dann das 1,25-Fache des Eingabepreises. Fügen Sie eine Seite Dokumentation
+      ein: Unter einer modellspezifischen Token-Schwelle cacht der Anbieter nichts, und alles
+      bleibt „nicht gecacht“. Sehen Sie „Cache-Lesen“ und „Cache-Schreiben 5 Min.“ in der Bilanz
+      „Ausgaben“. Wiederholen Sie den Versuch mit „1 Stunde“ (Schreiben zum Doppelten des
+      Eingabepreises): Die Zeile „Cache-Schreiben 1 Std.“ erscheint, der Cache überlebt eine
+      längere Pause für ein teureres Schreiben. Stellen Sie die Option danach auf „Aus“. Die
+      Bilanz meldet „Mehrkosten des Cache“, wenn das Lesen das Schreiben nicht bezahlt.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -537,20 +730,25 @@ scenarios:
   cache_bilan:
     title_text: Eine Bilanz von agent-cost-kit lesen
     todo_text: "Senden Sie die drei Prompts und öffnen Sie dann „Ausgaben“ in der oberen Leiste."
-    description_text: >-
-      Die Bausteine des vorigen Szenarios bleiben aktiv. Die Token-Bilanz eines Coding-Agenten
-      hat dieselben Spalten wie HarnessLab: „Cache-Lesen“, „Cache-Schreiben 5 Min.“ oder „1
-      Std.“, „Nicht im Cache“ und „Ausgabe“. Senden Sie die drei Prompts und öffnen Sie dann
-      „Ausgaben“ in der oberen Leiste. Die Spalte „Diese Unterhaltung“ zählt seit dem letzten
-      „Unterhaltung leeren“, „Seit dem Start“ seit dem Start von HarnessLab. Lesen Sie Feld
-      für Feld: Das Lesen ist am größten, das ist normal, denn jeder Aufruf liest den ganzen
-      schon gesehenen Kontext erneut, und bei Claude kostet ein Lesen ein Zehntel der Eingabe. Ein
-      Schreiben, das das Lesen übersteigt, zeigt einen verlorenen Cache an, gebrochenes
-      Präfix oder abgelaufener Cache: Klicken Sie „Cache leeren“, senden Sie einen Prompt,
-      und das Schreiben steigt. „Nicht im Cache“ ist der zum vollen Preis bezahlte Teil,
-      lokal nicht zutreffend. Die Dollar folgen derselben Aufteilung im Ring „wohin das Geld
-      geht“, sobald ein Cloud-Modell mit Preis geantwortet hat. Halten Sie eine echte Bilanz
-      von agent-cost-kit daneben (`/agent-cost-kit:mesurer-couts`, falls das Plugin installiert ist).
+    brief:
+      see_text: >-
+        Die Token-Bilanz eines Code-Agenten hat dieselben Spalten wie HarnessLab: „Cache-Lesen“,
+        „Cache-Schreiben 5 Min.“ oder „1 Std.“, „Nicht im Cache“ und „Ausgabe“.
+      do_text: >-
+        Senden Sie die drei Prompts und öffnen Sie dann „Ausgaben“ in der oberen Leiste. Lesen Sie
+        Feld für Feld: „Diese Unterhaltung“ zählt seit dem letzten „Unterhaltung leeren“.
+      remember_text: >-
+        Das Lesen ist der größte Posten, das ist normal: Jeder Aufruf liest den ganzen schon
+        gesehenen Kontext erneut. Ein Schreiben, das das Lesen übersteigt, zeigt einen verlorenen
+        Cache an, ein zerstörtes Präfix oder einen abgelaufenen Cache.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine des vorigen Szenarios bleiben aktiv. „Seit dem Start“ zählt seit dem
+      Start von HarnessLab. Bei Claude kostet das Lesen ein Zehntel der Eingabe; „Nicht im Cache“
+      ist der zum vollen Tarif bezahlte Anteil, lokal ohne Bedeutung. Zum Prüfen: Klicken Sie auf
+      „Cache leeren“, senden Sie einen Prompt, und das Schreiben steigt. Die Dollar folgen
+      derselben Aufteilung im Ring „wohin das Geld geht“, sobald ein Cloud-Modell mit Preis
+      geantwortet hat. Stellen Sie eine echte agent-cost-kit-Bilanz daneben
+      (`/agent-cost-kit:mesurer-couts`, falls das Plugin installiert ist).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -563,22 +761,25 @@ scenarios:
   eval_fail:
     title_text: Den Agenten scheitern lassen
     todo_text: "Senden Sie den Prompt, um den Agenten scheitern zu lassen, und finden Sie heraus, was schiefging."
-    description_text: >-
-      Die Bausteine der vorigen Module bleiben aktiv (MCP im Lazy Loading), ohne den
-      Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG. Dieses Modul
-      baut einen kleinen Prüfstand um den Agenten, und der Agent selbst passt in wenige
-      Zeilen: eine Schleife, die das Modell aufruft, die verlangten Tools ausführt und von
-      vorn beginnt; alles andere, was Sie seit Modul 1 eingeschaltet haben, ist der
-      [[g:harness|Harness]]. Lassen Sie ihn zuerst scheitern. Senden Sie den ersten Prompt:
-      Die verlangte Datei existiert nicht. Ein solider Agent listet den Ordner, bevor er
-      liest; ein kleines Modell erfindet oft einen Pfad oder antwortet, ohne etwas zu lesen.
-      Klappen Sie den Turn in der Orchestrierung auf und sehen Sie sich die Tool-Aufrufe und
-      ihre Argumente an. Ein gelungener Turn beweist wenig: Er ist eine [[g:demo|Demo]], die
-      zeigt, was der Harness einmal kann. Ein [[g:benchmark|Benchmark]] beantwortet eine
-      andere Frage, „tut er es jedes Mal?“, und die [[g:regression|Regression]] ist das, was
-      er fängt, wenn Sie etwas ändern und das, was funktionierte, nicht mehr funktioniert.
-      Senden Sie den zweiten Prompt, der normalerweise gelingt: Der Unterschied zwischen den
-      beiden Turns ist das, was ein Fall ausdrücken können muss.
+    brief:
+      see_text: >-
+        Dieses Modul baut einen kleinen Prüfstand um den Agenten. Der Agent passt in wenige
+        Zeilen: eine Schleife, die das Modell aufruft, die angeforderten Tools ausführt und von
+        vorn beginnt. Alles andere, was Sie eingeschaltet haben, ist der [[g:harness|Harness]].
+      do_text: >-
+        Bringen Sie ihn zuerst zum Scheitern. Senden Sie den ersten Prompt: Die verlangte Datei
+        existiert nicht. Klappen Sie die Runde im Bereich Orchestrierung auf und sehen Sie sich
+        die Tool-Aufrufe an. Senden Sie dann den zweiten Prompt, der normalerweise gelingt.
+      remember_text: >-
+        Eine erfolgreiche Runde ist eine [[g:demo|Demo]]: Sie zeigt, was der Harness einmal kann.
+        Ein [[g:benchmark|Benchmark]] fragt, ob er es jedes Mal tut, und fängt die
+        [[g:regression|Regression]] ab.
+    trainer_notes_text: >-
+      Aufbau: Die Bausteine der vorigen Module bleiben aktiv (MCP mit Lazy Loading), ohne
+      Sub-Agenten, ohne Kontext-Injektion (H3) und ohne Denkprozess und RAG. Ein solider Agent
+      listet den Ordner auf, bevor er liest; ein kleines Modell erfindet oft einen Pfad oder
+      antwortet, ohne etwas zu lesen. Der Unterschied zwischen den beiden Runden ist das, was ein
+      Fall wird sagen müssen.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -591,31 +792,37 @@ scenarios:
   eval_case:
     title_text: Den Fehler in einen Fall verwandeln
     todo_text: "Klicken Sie unter der beendeten Runde auf „Als Fall speichern“ und speichern Sie den Fall."
-    description_text: >-
-      Gleiche Konfiguration wie im vorigen Szenario. Senden Sie den Prompt (oder behalten Sie
-      den fehlgeschlagenen Turn des vorigen Szenarios): Klicken Sie unter dem beendeten Turn der
-      Nutzeransicht auf „Als Fall speichern“. Die Schublade, die sich öffnet, ist aus dem
-      [[g:journal|Journal]] vorausgefüllt: Prompt, Konfiguration, aufgerufene Tools. Ein
-      [[g:agent_case|Agentenfall]] ist eine Anfrage, eine Konfiguration und
-      [[g:check|Prüfungen]], die sagen, was ein gelungener Turn getan haben muss; sie lesen das
-      Ereignisjournal, nie die Qualität der Antwort. Füllen Sie das „Symptom“ aus (was Sie
-      gesehen haben), die „Behauptung“ (was geschehen sollte), dann zwei Prüfungen, wie im
-      mitgelieferten Fall „Erfundener Dateipfad“: „Argument nie übergeben“ bei read_file,
-      Argument path, enthält „rapport_annuel“, und „Werkzeug aufgerufen“ bei read_file. Die
-      erste fängt den erfundenen Pfad, die zweite den Turn, der antwortet, ohne etwas zu lesen,
-      und den die erste durchließe. Das [[g:verdict|Urteil]] muss „Der ursprüngliche Turn
-      besteht diesen Fall tatsächlich nicht.“ sagen. Entfernen Sie die erste: Hat der
-      ursprüngliche Turn einen erfundenen Pfad gelesen, erscheint „Dieser Fall kann bei diesem
-      Turn nicht fehlschlagen.“, und das ist das Zeichen eines nutzlosen Falls, der den Fehler
-      nie erkennen würde. Die „Obergrenze für Modellaufrufe“ ist mit den Aufrufen des einzigen
-      beobachteten Turns vorausgefüllt: ein Ausgangspunkt, keine Messung. Eine
-      [[g:call_ceiling|Aufrufobergrenze]] wird an echten Versuchen gemessen, nie geraten.
-      Der Fall wird mehrmals gespielt, und die Obergrenze ist die höchste Aufrufzahl der
-      bestandenen Versuche plus eins; für die mitgelieferten Fälle steht diese Messung noch aus.
-      Ungemessen ist sie zu
-      knapp (der Fall scheitert ohne Grund) oder zu weit (sie sieht die Schleife nicht mehr).
-      Klicken Sie auf „Speichern“, dann auf „‚Agent bewerten‘ öffnen“. Der Fall wird mit der
-      [[g:provenance|Herkunft]] „Sitzung“ gespeichert.
+    brief:
+      see_text: >-
+        Ein [[g:agent_case|Agentenfall]] ist eine Anfrage, eine Konfiguration und
+        [[g:check|Prüfungen]], die sagen, was eine erfolgreiche Runde getan haben muss. Sie lesen
+        das Ereignisprotokoll, nie die Qualität der Antwort.
+      do_text: >-
+        Senden Sie den Prompt oder behalten Sie die gescheiterte Runde des vorigen Szenarios.
+        Klicken Sie unter der beendeten Runde auf „Als Fall speichern“: Die Schublade ist
+        vorausgefüllt. Fügen Sie zwei Prüfungen hinzu und klicken Sie dann auf „Speichern“.
+      remember_text: >-
+        Eine nützliche Prüfung fängt den Fehler ab: Das [[g:verdict|Urteil]] muss sagen, dass die
+        ursprüngliche Runde diesen Fall tatsächlich nicht besteht. Ein Fall, der nie scheitern
+        kann, ist nutzlos.
+    trainer_notes_text: >-
+      Aufbau: dieselbe Konfiguration wie im vorigen Szenario. Die Schublade ist aus dem
+      [[g:journal|Protokoll]] vorausgefüllt: der Prompt, die Konfiguration, die aufgerufenen
+      Tools. Füllen Sie „Symptom“ (was Sie gesehen haben) und „Behauptung“ (was geschehen sollte)
+      aus, dann zwei Prüfungen, wie im mitgelieferten Fall „Erfundener Dateipfad“: „Argument nie
+      übergeben“ bei read_file, Argument path, enthält „rapport_annuel“, und „Werkzeug aufgerufen“
+      bei read_file. Die erste fängt den erfundenen Pfad ab, die zweite die Runde, die antwortet,
+      ohne etwas zu lesen, was die erste durchließe. Das Urteil muss „Der ursprüngliche Turn
+      besteht diesen Fall tatsächlich nicht.“ sagen. Entfernen Sie die erste: Hat die
+      ursprüngliche Runde einen erfundenen Pfad gelesen, erscheint „Dieser Fall kann bei diesem
+      Turn nicht fehlschlagen.“, das Zeichen eines nutzlosen Falls. Die „Obergrenze für
+      Modellaufrufe“ ist mit den Aufrufen der einen beobachteten Runde vorausgefüllt: ein
+      Ausgangspunkt, keine Messung. Eine [[g:call_ceiling|Aufrufobergrenze]] misst man an echten
+      Läufen, man errät sie nicht: Man spielt den Fall mehrmals, und die Obergrenze behält das
+      Maximum der erfolgreichen Läufe plus eins; die Obergrenzen der mitgelieferten Fälle müssen
+      noch gemessen werden. Ohne Messung ist sie zu eng (der Fall scheitert ohne Grund) oder zu
+      weit (sie sieht die Schleife nicht mehr). Klicken Sie zum Schluss auf „‚Agent bewerten‘
+      öffnen“: Der Fall wird mit seiner [[g:provenance|Herkunft]] „Sitzung“ gespeichert.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -626,30 +833,35 @@ scenarios:
   eval_suite:
     title_text: Die Suite starten und ohne Änderung wiederholen
     todo_text: "Öffnen Sie „Agent bewerten“, klicken Sie „Suite starten“ und spielen Sie dann ohne Änderung neu ab."
-    description_text: >-
-      In „Agent bewerten“ (untere Leiste) enthält die „Mitgelieferte Suite“ acht Fälle für sechs
-      Bausteine (zwei für die Tools, zwei für die Hooks), und „Meine Fälle“ hält Ihren. Klicken
-      Sie auf „Suite starten“ (beim ersten Start warnt die Seite, dass die Unterhaltung geleert
-      wird, dann „Starten“). Die Fälle laufen nacheinander auf dem aktuellen Modell, ohne es neu
-      zu laden: Die Nutzeransicht zeigt sie live, jeden mit seinem Abzeichen. Jeder Fall ist
-      „Bestanden“, ein Fehlschlag oder „Nicht gestartet“. Haben Sie zum Beispiel das Fenster von
-      4 096 Tokens verlassen, wird der Kompaktierungsfall, der es verlangt, nicht gestartet: Die
-      Seite sagt, dieses Fenster unter „Fenster ▾“ zu wählen (das Modell wird neu geladen) und
-      den Fall dann erneut zu starten. Ein Lauf lädt das Modell nie von selbst neu. „Turn
-      anzeigen“ klappt den Ablauf eines Fehlers auf und rahmt das fehlerhafte Ereignis. Ändern
-      Sie nichts und starten Sie die Suite erneut: Das ist die
-      [[g:witness_replay|Zeugen-Wiedergabe]]. Vergleichen Sie die beiden Läufe (A und B, „A und
-      B vergleichen“): Alles, was sich zwischen ihnen bewegt, kommt vom Modell (Stichprobe,
-      Schwankungen von Turn zu Turn), nicht von Ihnen. Ohne diese Messung des Rauschens könnten
-      Sie einen Vergleich nach einer Änderung nicht lesen. Bei einem einzelnen Fall liefert
+    brief:
+      see_text: >-
+        In „Agent bewerten“ (untere Leiste) zählt die „Mitgelieferte Suite“ acht Fälle für sechs
+        Bausteine (zwei für die Tools, zwei für die Hooks), und „Meine Fälle“ behält Ihren. Die
+        Fälle laufen nacheinander auf dem aktuellen Modell, ohne es neu zu laden.
+      do_text: >-
+        Klicken Sie auf „Suite starten“: Jeder Fall ist „Bestanden“, ein Fehlschlag oder „Nicht
+        gestartet“. Ändern Sie nichts und starten Sie die Suite erneut: Das ist die
+        [[g:witness_replay|Zeugen-Wiederholung]]. Vergleichen Sie die beiden Läufe mit „A und B
+        vergleichen“.
+      remember_text: >-
+        Alles, was sich zwischen zwei identischen Läufen bewegt, kommt vom Modell, nicht von
+        Ihnen. Ohne diese Messung des Rauschens könnten Sie einen Vergleich nach einer Änderung
+        nicht lesen.
+    trainer_notes_text: >-
+      Aufbau: dieselben Bausteine wie im vorigen Szenario. Beim ersten Start warnt die Seite, dass
+      die Unterhaltung geleert wird, dann „Starten“. Haben Sie das Fenster von 4 096 Tokens
+      verlassen, wird der Kompaktierungsfall, der es verlangt, nicht gestartet: Die Seite sagt,
+      dieses Fenster in „Fenster ▾“ zu wählen (das Modell lädt neu) und den Fall dann erneut zu
+      starten. Ein Lauf lädt das Modell nie selbst neu. „Turn anzeigen“ klappt die Spur eines
+      Fehlschlags auf und umrahmt das fehlerhafte Ereignis. Bei einem einzelnen Fall liefert
       „Starten“ mit „3 Versuchen“ „bestanden von 3“, [[g:pass_at_k|pass@3]] (mindestens ein
-      Versuch bestanden) und [[g:pass_hat_k|pass^3]] (alle bestanden): Die Verlässlichkeit eines
-      Agenten ist pass^k, nicht sein bester Versuch. Die [[g:replay|Wiedergabe]] von HarnessLab
-      führt die Tools erneut aus: Die gelesene Datei oder die erfragte Uhrzeit können von
-      Versuch zu Versuch abweichen. Eingefrorene Tools (ihre Antworten aufgezeichnet) würden
-      alles außer dem Modell [[g:determinism|deterministisch]] machen, also einen schärferen
-      Vergleich, würden aber weder das Tool noch den Umgang des Agenten mit seinen Fehlern
-      testen; hier behalten wir die echten Tools.
+      erfolgreicher Versuch) und [[g:pass_hat_k|pass^3]] (alle erfolgreich): Die Zuverlässigkeit
+      eines Agenten ist pass^k, nicht der beste Versuch. Die [[g:replay|Wiederholung]] von
+      HarnessLab führt die Tools erneut aus: Die erneut gelesene Datei oder die erfragte Uhrzeit
+      können sich von Versuch zu Versuch unterscheiden. Eingefrorene Tools (ihre aufgezeichneten
+      Antworten) würden alles, was nicht das Modell ist, [[g:determinism|deterministisch]] machen,
+      also einen schärferen Vergleich ergeben, aber sie würden weder das Tool noch die Art testen,
+      wie der Agent seine Fehler liest; hier behalten wir die echten Tools.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -660,25 +872,31 @@ scenarios:
   eval_compare:
     title_text: Ändern, neu starten, vergleichen
     todo_text: "Ändern Sie nur eine Sache, starten Sie die Suite erneut und vergleichen Sie dann A und B."
-    description_text: >-
-      Sie haben einen Referenzlauf (und seine Zeugen-Wiedergabe). Ändern Sie eine Sache, nur
-      eine: den Systemprompt in seiner Schublade (zum Beispiel „Liste immer den Ordner auf,
-      bevor du eine Datei liest.“ ergänzen) oder das Modell mit „Modell wechseln…“. Starten
-      Sie „Suite starten“ erneut, wählen Sie dann A (die Referenz) und B (den neuen Lauf) und
-      lesen Sie „A und B vergleichen“. Die Kopfzeile sagt, was sich unterscheidet
-      („Unterschied: Systemprompt.“), und jede Zeile ist „behoben“, „verschlechtert“ oder
-      „unverändert“: Ein behobener Fall ist ein Gewinn, ein verschlechterter Fall ist eine
-      [[g:regression|Regression]], ein anderer Fall, der zu scheitern beginnt, weil Sie den
-      ersten behoben haben. Liegt ein Unterschied im Rauschen, das die Zeugen-Wiedergabe
-      gemessen hat, schließen Sie nichts; geht er darüber hinaus, starten Sie den betroffenen
-      Fall mit „3 Versuchen“, bevor Sie es behaupten. Ihr Lauf bleibt nur im
-      Sitzungsspeicher, ohne Persistenz nach einem Neustart. Den [[g:llm_judge|LLM-Richter]]
-      vermeiden wir hier, ein zweites Modell, das die Antworten benotet: Er ist auf einem
-      Rechner ohne GPU teuer und langsam, schwankt selbst von Versuch zu Versuch und würde
-      die Form der Antwort benoten statt dessen, was der Harness getan hat. Die Prüfungen
-      lesen das Journal: gleiche Ereignisse, gleiches Urteil. Zum Schluss leert „Meine Fälle
-      löschen“ Ihre Sitzungsfälle (eine Bestätigung in der Seite); die mitgelieferten Fälle
-      bleiben.
+    brief:
+      see_text: >-
+        Sie haben einen Referenzlauf und seine Zeugen-Wiederholung. Ändern Sie eine Sache, nur
+        eine: den Systemprompt in seiner Schublade oder das Modell mit „Modell wechseln…“.
+      do_text: >-
+        Starten Sie die Suite erneut, wählen Sie dann A (die Referenz) und B (den neuen Lauf) und
+        lesen Sie „A und B vergleichen“. Jede Zeile ist „behoben“, „verschlechtert“ oder
+        „unverändert“.
+      remember_text: >-
+        Ein behobener Fall ist ein Gewinn; ein verschlechterter Fall ist eine
+        [[g:regression|Regression]]. Liegt der Unterschied im Bereich des gemessenen Rauschens,
+        schließen Sie nichts.
+    trainer_notes_text: >-
+      Aufbau: dieselben Bausteine wie im vorigen Szenario. Idee für eine Änderung: „Liste immer
+      den Ordner auf, bevor du eine Datei liest.“ zum Systemprompt hinzufügen. Die Kopfzeile sagt,
+      was sich unterscheidet („Unterschied: Systemprompt.“). Ein verschlechterter Fall ist ein
+      anderer Fall, der zu scheitern beginnt, weil Sie den ersten behoben haben. Übersteigt der
+      Unterschied das Rauschen, starten Sie den betroffenen Fall mit „3 Versuchen“ erneut, bevor
+      Sie es behaupten. Ihr Lauf bleibt nur im Sitzungsspeicher, ohne Speicherung nach einem
+      Neustart. Der [[g:llm_judge|LLM-Richter]] wird hier vermieden, ein zweites Modell, das die
+      Antworten bewerten würde: Er ist teuer und langsam auf einem Arbeitsplatz ohne GPU, er
+      schwankt selbst von Versuch zu Versuch, und er würde die Form der Antwort bewerten statt
+      dessen, was der Harness getan hat. Die Prüfungen lesen das Protokoll: dieselben Ereignisse,
+      dasselbe Urteil. Zum Schluss leert „Meine Fälle löschen“ Ihre Sitzungsfälle (eine
+      Bestätigung auf der Seite); die mitgelieferten Fälle bleiben.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -689,18 +907,24 @@ scenarios:
   data_flows:
     title_text: Wohin gehen meine Daten?
     todo_text: "Lesen Sie das Schema, senden Sie dann den Prompt und öffnen Sie die ausgehenden Daten."
-    description_text: >-
-      Beim Start ist alles aktiv: die lokalen Tools und der Baustein MCP, mit Lazy Loading,
-      mit dem lokalen Server (HarnessLab-Glossar) und dem öffentlichen Server data.gouv.fr.
-      Lesen Sie zuerst das Schema: Die Tools und der lokale MCP-Server bleiben in der Zone
-      Arbeitsplatz, data.gouv.fr ist in der Zone Netzwerk gezeichnet. Wählen Sie
-      data.gouv.fr auf der Karte MCP ab und wieder an: Der Fluss, der die Grenze des
-      Arbeitsplatzes überschreitet, verschwindet und kommt zurück; es ist der einzige.
-      Senden Sie dann den Prompt und klicken Sie auf den Knoten data.gouv.fr: Der Bereich Orchestrierung
-      zeigt die genauen gesendeten Daten. Das Lazy Loading lässt Platz für das Suchergebnis,
-      den die vollständige Dokumentation von data.gouv.fr nicht ließe. Ohne Netzwerk ist
-      data.gouv.fr als nicht verfügbar gezeichnet, mit seinem Grund: Die Botschaft darüber,
-      was den Arbeitsplatz verlässt, trägt auch ohne den echten Aufruf.
+    brief:
+      see_text: >-
+        Beim Start ist alles aktiv: die lokalen Tools und der Baustein MCP, mit Lazy Loading, mit
+        dem lokalen Server (HarnessLab-Glossar) und dem öffentlichen Server data.gouv.fr. Das
+        Schema zeichnet data.gouv.fr in der Zone Netzwerk.
+      do_text: >-
+        Lesen Sie das Schema. Wählen Sie data.gouv.fr auf der Karte MCP ab und wieder an: Der
+        Fluss, der die Grenze des Arbeitsplatzes überquert, verschwindet und kommt dann zurück.
+        Senden Sie den Prompt und klicken Sie den Knoten data.gouv.fr an: Die Orchestrierung zeigt
+        die genau gesendeten Daten.
+      remember_text: >-
+        Nur ein Fluss überquert die Grenze des Arbeitsplatzes: der von data.gouv.fr. Der Rest,
+        lokale Tools, lokaler Server und Modell, bleibt auf dem Arbeitsplatz.
+    trainer_notes_text: >-
+      Aufbau: Die Tools und der lokale MCP-Server bleiben in der Zone Arbeitsplatz. Lazy Loading
+      lässt Platz für das Suchergebnis, den die vollständige Dokumentation von data.gouv.fr nicht
+      ließe. Ohne Netzwerk ist data.gouv.fr als nicht verfügbar gezeichnet, mit seinem Grund: Die
+      Aussage darüber, was den Arbeitsplatz verlässt, gilt auch ohne den echten Aufruf.
     bricks: [short_memory, system_prompt, tools, mcp]
     mcp_servers: [local, datagouv]
     mcp_lazy: true
@@ -712,27 +936,32 @@ scenarios:
   soc:
     title_text: "Fachbereich SOC: Audit-Protokoll und Dateischutz"
     todo_text: "Senden Sie den ersten Prompt: Verknüpfen Sie die vier Alarme zu einem Vorfall."
-    description_text: >-
-      Für die SOC-Practice, etwa 20 Minuten. Das Lesen von Dateien und die Hooks H1 (Schutz
-      sensibler Dateien) und H2 (Audit-Protokoll) sind aktiv. Senden Sie den ersten Prompt:
-      Das Modell liest die Alarme eines fiktiven SIEM (Uhrzeiten in UTC) und muss die vier
-      Alarme des Kontos adm.leroy zu einem einzigen Vorfall verbinden; sie fielen in ein
-      Wartungsfenster, in dem Alarme stummgeschaltet waren; H2 protokolliert jeden Aufruf
-      mit Zeitstempel. Der Prompt nennt den genauen Dateinamen: Schreibt das Modell ihn
-      falsch, verweigert der Harness das Lesen und listet die verfügbaren Dateien auf, und
-      das Modell kann sich korrigieren; andernfalls siehe unten. Senden Sie den zweiten: Das Modell
-      sucht selbst in den Dateien, findet das Inventar der privilegierten Konten im
-      vertraulichen Ordner, und H1 blockiert das Lesen. Der Agent hat dieses Privileg nicht:
-      Der Harness entscheidet, nicht das Modell, und der Agent muss an einen befugten
-      Analysten eskalieren, wie der Prompt es verlangt. Sucht das Modell weiter oder schließt
-      es ohne Eskalation ab (häufig bei einem kleinen Modell), ziehen Sie selbst den Schluss:
-      Der Agent hat dieses Privileg nicht, die Entscheidung liegt bei einem befugten
-      Analysten. Klicken Sie schließlich auf „Audit-Protokoll“ im Schema: Die erlaubten
-      Lesevorgänge und der blockierte stehen darin. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Merken Sie sich: Das Protokoll des
-      Harness zeichnet jede Aktion des Agenten auf, die Nachvollziehbarkeit, die NIS2 und
-      DORA von einem Werkzeug verlangen, das auf das Informationssystem einwirkt; der Schutz
-      setzt das Prinzip der minimalen Rechte durch, und die sensible Entscheidung bleibt bei
-      einem Menschen.
+    brief:
+      see_text: >-
+        Das Lesen von Dateien und die Hooks H1 (Schutz) und H2 (Audit-Protokoll) sind aktiv. Das
+        Modell liest die Alarme eines fiktiven SIEM und muss die vier Alarme des Kontos adm.leroy
+        zu einem einzigen Vorfall verbinden.
+      do_text: >-
+        Senden Sie den ersten Prompt, dann den zweiten: Das Modell sucht das Verzeichnis der
+        privilegierten Konten, und der Schutz blockiert das Lesen. Der Agent muss an einen
+        berechtigten Analysten eskalieren. Klicken Sie zum Schluss im Schema auf
+        „Audit-Protokoll“.
+      remember_text: >-
+        Das Protokoll des Harness verfolgt jede Handlung des Agenten, wie NIS2 und DORA es
+        erwarten. Der Schutz wendet das Prinzip der minimalen Rechte an, und die sensible
+        Entscheidung bleibt bei einem Menschen.
+    trainer_notes_text: >-
+      Für die Practice SOC, etwa 20 Minuten. Zeiten in UTC. Die Alarme treten während eines
+      Wartungsfensters auf, in dem einige Alarme stummgeschaltet waren; H2 protokolliert jeden
+      Aufruf mit Zeitstempel. Der Prompt nennt den genauen Dateinamen: Schreibt das Modell ihn
+      falsch, verweigert der Harness das Lesen und listet die verfügbaren Dateien auf, und das
+      Modell kann sich korrigieren. Beim zweiten Prompt sucht das Modell selbst, findet das
+      Verzeichnis im vertraulichen Ordner, und H1 blockiert das Lesen: Der Harness entscheidet,
+      nicht das Modell. Sucht das Modell weiter oder schließt es ohne Eskalation (häufig bei einem
+      kleinen Modell), schließen Sie selbst: Der Agent hat dieses Privileg nicht, die Entscheidung
+      geht an einen berechtigten Analysten. Das Audit-Protokoll enthält die erlaubten Lesevorgänge
+      und den blockierten. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
+      wiederholen“.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [read_file]
     hooks: [h1, h2]
@@ -751,26 +980,31 @@ scenarios:
   iam:
     title_text: "Fachbereich IAM: Entra ID mit Microsoft Learn"
     todo_text: "Senden Sie den ersten Prompt und beobachten Sie die Suche in Microsoft Learn."
-    description_text: >-
-      Für die IAM-Practice, etwa 15 Minuten. Nur der öffentliche MCP-Server Microsoft Learn
-      ist verbunden, mit vollständiger Dokumentation, zusammen mit dem Kurzzeitgedächtnis
-      und dem System-Prompt: Ein kleines Modell kennt die neuen Oberflächen von Entra ID
-      nicht, die offizielle Dokumentation schon. Senden Sie den ersten Prompt: Das Modell
-      sucht in Microsoft Learn, und der Bereich Orchestrierung zeigt das Ziel und die genau gesendeten
-      Daten, vor dem Ergebnis. Die Prompts nennen das Such-Tool,
-      mslearn__microsoft_docs_search: Ein kleines lokales Modell stellt nicht immer die
-      Verbindung zwischen Frage und Tool her, ein größeres (Cloud-)Modell sucht allein auf
-      die Frage hin. Das Schema zeichnet den Server in der Zone Netzwerk: Die Frage geht an
-      Microsoft, das Modell bleibt auf dem Arbeitsplatz. Die Suchergebnisse sind umfangreich
-      (bis zu 1.200 behaltene Tokens): Zwei passen nicht zusammen ins Fenster, klicken Sie
-      also auf „Unterhaltung leeren“ (Bereich Nutzeransicht), bevor Sie den zweiten Prompt
-      senden; meldet die Füllstandsanzeige eine Überschreitung, sind das die echten Kosten
-      eines öffentlichen MCP. Antwortet das Modell, ohne zu suchen, klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Ohne Netzwerk (oder
-      hinter einem Proxy, der learn.microsoft.com blockiert) ist Microsoft Learn als nicht
+    brief:
+      see_text: >-
+        Nur der öffentliche MCP-Server Microsoft Learn ist verbunden, mit vollständiger
+        Dokumentation. Ein kleines Modell kennt die neuen Bildschirme von Entra ID nicht; die
+        offizielle Dokumentation schon.
+      do_text: >-
+        Senden Sie den ersten Prompt: Das Modell sucht in Microsoft Learn, und die Orchestrierung
+        zeigt das Ziel und die gesendeten Daten. Klicken Sie vor dem zweiten Prompt auf
+        „Unterhaltung leeren“. Antwortet das Modell, ohne zu suchen, klicken Sie auf „⋯ › Letzten
+        Prompt wiederholen“.
+      remember_text: >-
+        Eine belegte Antwort mit den Links von Microsoft Learn statt eines erfundenen
+        Verwaltungsbildschirms. Im Gegenzug geht die Frage an den Hersteller.
+    trainer_notes_text: >-
+      Für die Practice IAM, etwa 15 Minuten. Nur Microsoft Learn ist verbunden, mit
+      Kurzzeitgedächtnis und Systemprompt. Die Prompts nennen das Such-Tool
+      mslearn__microsoft_docs_search: Ein kleines lokales Modell verbindet Frage und Tool nicht
+      immer, ein größeres (Cloud-)Modell sucht allein aufgrund der Frage. Das Schema zeichnet den
+      Server in der Zone Netzwerk: Die Frage geht an Microsoft, das Modell bleibt auf dem
+      Arbeitsplatz. Die Suchergebnisse sind umfangreich (bis zu 1 200 behaltene Tokens): Zwei
+      passen nicht zusammen ins Fenster, daher das Leeren (Bereich Nutzeransicht); meldet die
+      Anzeige einen Überlauf, sind das die echten Kosten eines öffentlichen MCP. Ohne Netzwerk
+      (oder hinter einem Proxy, der learn.microsoft.com blockiert) ist Microsoft Learn als nicht
       verfügbar gezeichnet, mit seinem Grund: Wählen Sie den Server auf der Karte MCP ab und
-      wieder an, um es erneut zu versuchen. Merken Sie sich: eine Antwort mit Quellen, mit
-      den Links von Microsoft Learn, statt einer erfundenen Verwaltungsoberfläche; im
-      Gegenzug geht die Frage an den Hersteller.
+      wieder an, um es erneut zu versuchen.
     bricks: [short_memory, system_prompt, mcp]
     mcp_servers: [mslearn]
     prompts:
@@ -788,32 +1022,36 @@ scenarios:
   sovereignty:
     title_text: "Fachbereich Souveränität: Wohin gehen die Anfragen?"
     todo_text: "Senden Sie die zwei Prompts und öffnen Sie dann die ausgehenden Daten jedes Aufrufs."
-    description_text: >-
-      Für die Practice Souveränität, etwa 15 Minuten. Zwei öffentliche MCP-Server sind
-      verbunden, mit Lazy Loading: data.gouv.fr, betrieben von der französischen
-      Verwaltung, und Microsoft Learn, betrieben von einem amerikanischen Hersteller. Senden
-      Sie die beiden Prompts und öffnen Sie im Bereich Orchestrierung die ausgehenden Daten jedes
-      Aufrufs: Die Suchanfrage allein verrät das Thema der Mission, und sie geht an zwei
-      Betreiber, die zwei verschiedenen Rechtsordnungen unterliegen; ein amerikanischer
-      Hersteller fällt unter den Cloud Act, selbst wenn seine Server in Europa stehen. Jeder
-      Prompt nennt das Such-Tool. Was man mit einem kleinen Modell beobachtet: Es hört nach
-      load_tool_doc auf (oder ruft das Tool ohne seine Dokumentation auf, was der Harness
-      ablehnt) und antwortet aus dem Kopf, manchmal mit „ich habe gesucht“ und erfundenen
-      Datensätzen, obwohl der Bereich Orchestrierung weder einen Aufruf des Tools noch eine ausgehende
-      Anfrage zeigt. Warum: Ein kleines Modell verkettet zwei Aufrufe schlecht und hält die
-      Dokumentation für die Antwort. Das ist die Grenze eines kleinen Modells: Klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Öffnen Sie die ausgehenden Daten
-      dieses ersten Aufrufs. Zwei Suchergebnisse passen nicht zusammen ins Fenster: Klicken
-      Sie auf „Unterhaltung leeren“ (Bereich Nutzeransicht), bevor Sie den zweiten Prompt
-      senden. Dieselbe Ausweichlösung gilt für den zweiten Prompt. Das Schema
-      zeigt nur, was den Arbeitsplatz verlässt: Wo jeder MCP-Server läuft, bei welchem
-      Hoster, mit welcher Qualifizierung (zum Beispiel SecNumCloud), bleibt Fluss für Fluss
-      zu prüfen, und ein öffentlicher Dienst ist nicht von Natur aus souverän. Das Modell
-      dagegen bleibt auf dem Arbeitsplatz; mit einem Cloud-Modell ginge auch die ganze
-      Unterhaltung an seinen Anbieter. Ohne Netzwerk (oder hinter einem Proxy, der diese
-      Adressen blockiert) sind beide Server als nicht verfügbar gezeichnet, mit ihrem
-      Grund: Wählen Sie einen Server auf der Karte MCP ab und wieder an, um es erneut zu
-      versuchen. Merken Sie sich: Souveränität prüft man Fluss für Fluss, für den Harness,
-      die Daten, das Modell und jeden MCP-Server.
+    brief:
+      see_text: >-
+        Zwei öffentliche MCP-Server sind verbunden, mit Lazy Loading: data.gouv.fr, betrieben von
+        der französischen Verwaltung, und Microsoft Learn, betrieben von einem amerikanischen
+        Hersteller.
+      do_text: >-
+        Senden Sie den ersten Prompt und öffnen Sie im Bereich Orchestrierung die ausgehenden
+        Daten des Aufrufs. Leeren Sie die Unterhaltung, senden Sie den zweiten Prompt und öffnen
+        Sie dessen ausgehende Daten. Vergleichen Sie die beiden Betreiber.
+      remember_text: >-
+        Die Suchanfrage allein verrät das Thema der Mission, und sie geht an zwei Betreiber, die
+        zwei verschiedenen Rechtsordnungen unterliegen. Souveränität prüft man Fluss für Fluss.
+    trainer_notes_text: >-
+      Für die Practice Souveränität, etwa 15 Minuten. Ein amerikanischer Hersteller fällt unter
+      den Cloud Act, selbst wenn seine Server in Europa stehen. Jeder Prompt nennt das Such-Tool.
+      Was man mit einem kleinen Modell beobachtet: Es hört nach load_tool_doc auf (oder ruft das
+      Tool ohne seine Dokumentation auf, was der Harness ablehnt) und antwortet aus dem Kopf,
+      manchmal mit „ich habe gesucht“ und erfundenen Datensätzen, obwohl der Bereich
+      Orchestrierung weder einen Aufruf des Tools noch eine ausgehende Anfrage zeigt. Warum: Ein
+      kleines Modell verkettet zwei Aufrufe schlecht und hält die Dokumentation für die Antwort.
+      Das ist die Grenze eines kleinen Modells: Klicken Sie auf „⋯ › Letzten Prompt wiederholen“.
+      Zwei Suchergebnisse passen nicht zusammen ins Fenster: Klicken Sie auf „Unterhaltung leeren“
+      (Bereich Nutzeransicht), bevor Sie den zweiten Prompt senden. Dieselbe Ausweichlösung gilt
+      für den zweiten Prompt. Das Schema zeigt nur, was den Arbeitsplatz verlässt: Wo jeder
+      MCP-Server läuft, bei welchem Hoster, mit welcher Qualifizierung (zum Beispiel SecNumCloud),
+      bleibt Fluss für Fluss zu prüfen, und ein öffentlicher Dienst ist nicht von Natur aus
+      souverän. Das Modell dagegen bleibt auf dem Arbeitsplatz; mit einem Cloud-Modell ginge auch
+      die ganze Unterhaltung an seinen Anbieter. Ohne Netzwerk (oder hinter einem Proxy, der diese
+      Adressen blockiert) sind beide Server als nicht verfügbar gezeichnet, mit ihrem Grund:
+      Wählen Sie einen Server auf der Karte MCP ab und wieder an, um es erneut zu versuchen.
     bricks: [short_memory, system_prompt, mcp]
     mcp_servers: [datagouv, mslearn]
     mcp_lazy: true

@@ -165,14 +165,14 @@ def test_first_scenario_of_each_module_has_the_previous_modules_bricks():
         assert expected <= set(first.bricks), (first_id, expected - set(first.bricks))
         if "hooks" in first.bricks:  # the hooks shown before stay active
             for hook in hooks_before - set(first.hooks or LAUNCH_HOOKS):
-                assert HOOKS_NOT_CARRIED_FR.get(hook, "no exception") in first.description_text, (
+                assert HOOKS_NOT_CARRIED_FR.get(hook, "no exception") in first.full_text, (
                     first_id,
                     hook,
                 )
         if "mcp" in before and "mcp" in first.bricks:  # lazy loading, to keep room
             assert first.mcp_lazy, first_id
         for brick in NEVER_CARRIED & before:  # the instructions say which brick stays off
-            said = [p for p in NEVER_CARRIED_FR[brick] if p in first.description_text]
+            said = [p for p in NEVER_CARRIED_FR[brick] if p in first.full_text]
             assert said, (first_id, brick, NEVER_CARRIED_FR[brick])
         # A module started directly starts from the demonstration memory.
         assert first.restore_memory == ("global_memory" in first.bricks), first_id
@@ -218,8 +218,8 @@ def test_business_scenarios_fix_their_bricks_and_hooks():
     for scenario_id in _business(content):
         scenario = content.scenarios[scenario_id]
         assert len(scenario.prompts) >= 2, scenario_id
-        assert "minutes" in scenario.description_text, scenario_id  # its length
-        assert "À retenir" in scenario.description_text, scenario_id  # the key message
+        assert "minutes" in scenario.full_text, scenario_id  # its length
+        assert scenario.brief.remember_text, scenario_id  # the key message (E3: « À retenir »)
     # The SOC's files: fictitious (NFR-11); the second prompt names no file.
     alerts = read_file("alertes_siem.log")
     assert "FICTIF" in alerts and "UTC" in alerts and "adm.leroy" in alerts
@@ -228,7 +228,7 @@ def test_business_scenarios_fix_their_bricks_and_hooks():
     assert "Début de la fenêtre de maintenance" in alerts and "Fin de la fenêtre" in alerts
     assert "confidentiel/comptes_privilegies.txt" in read_file(".")
     assert "confidentiel/" not in soc.prompts[1] and "fichiers disponibles" in soc.prompts[1]
-    assert "« ⋯ › Rejouer le dernier prompt »" in soc.description_text  # CAP-5: no preset any more
+    assert "« ⋯ › Rejouer le dernier prompt »" in soc.full_text  # CAP-5: no preset any more
 
 
 def test_data_flows_is_active_at_launch():
@@ -239,10 +239,7 @@ def test_data_flows_is_active_at_launch():
     assert data_flows.bricks == ["short_memory", "system_prompt", "tools", "mcp"]
     assert data_flows.mcp_servers == ["local", "datagouv"] and data_flows.mcp_lazy
     assert "qualité de l'air" in data_flows.prompts[0] and "data.gouv.fr" in data_flows.prompts[0]
-    assert (
-        "Décochez puis" in data_flows.description_text
-        and "indisponible" in data_flows.description_text
-    )
+    assert "Décochez puis" in data_flows.full_text and "indisponible" in data_flows.full_text
 
 
 # CAP-5: the scenarios whose instructions give the replay to a small model that misses its call.
@@ -310,15 +307,15 @@ def test_small_model_prompts_name_the_tool_or_skill_and_the_fallback():
     # CAP-5 (2026-10-27): no forced action any more; a small model's fallback is the replay.
     replay = "« ⋯ › Rejouer le dernier prompt »"
     for scenario_id in FALLBACK_SCENARIOS:
-        assert replay in scenario[scenario_id].description_text, scenario_id
+        assert replay in scenario[scenario_id].full_text, scenario_id
     for s in scenario.values():
-        assert not re.search(r"(?i)forc[eé]|arme[rz]", s.description_text), s.title_text
-    assert f"« {label} »" not in skills.description_text
+        assert not re.search(r"(?i)forc[eé]|arme[rz]", s.full_text), s.title_text
+    assert f"« {label} »" not in skills.full_text
     # Compression: read_file named; the prose read by the model shows Headroom's limit.
     compression = scenario["compression"]
-    assert "guide_harnais.md" in compression.description_text
+    assert "guide_harnais.md" in compression.full_text
     assert "read_file" in compression.prompts[0] and "journal_serveur.log" in compression.prompts[0]
-    assert "extraits RAG" not in compression.description_text
+    assert "extraits RAG" not in compression.full_text
     # SOC: the exact file name, then the refusal not to get round (D6).
     soc = scenario["soc"]
     assert "alertes_siem.log" in soc.prompts[0] and "nom exact" in soc.prompts[0]
@@ -327,17 +324,15 @@ def test_small_model_prompts_name_the_tool_or_skill_and_the_fallback():
     assert "analyste" in soc.prompts[1] and "habilité" in soc.prompts[1]
     assert "3 lignes au plus" in soc.prompts[1]
     assert "confidentiel" not in soc.prompts[1]  # the fake provider's own trigger (E2E)
-    assert (
-        "analyste habilité" in soc.description_text and "concluez vous-même" in soc.description_text
-    )
+    assert "analyste habilité" in soc.full_text and "concluez vous-même" in soc.full_text
     assert "en 8 lignes au plus" in soc.prompts[0]  # lot K: within the output reserve
     # Sovereignty: the first prompt's fallback, then the clearing, then the second's.
-    text = scenario["sovereignty"].description_text
+    text = scenario["sovereignty"].full_text
     assert text.index(replay) < text.index("« Vider la conversation »")
     # Lot K, suite (K3): with the 2B, the fallback is the lesson. Both instructions tell what
     # one sees, why, and the replay.
     for scenario_id in ("mcp_lazy", "sovereignty"):
-        text = scenario[scenario_id].description_text
+        text = scenario[scenario_id].full_text
         seen = ("Ce qu'on observe", "load_tool_doc", "répond de tête", "« j'ai cherché »")
         assert all(words in text for words in seen), scenario_id
         assert "Orchestration ne montre" in text, scenario_id
@@ -353,12 +348,12 @@ def test_small_model_prompts_name_the_tool_or_skill_and_the_fallback():
         ), scenario_id
     # The local glossary runs on the loopback, never traced as an outbound request (AD-15):
     # « requête sortante » for the public servers of Souveraineté only.
-    assert "ni requête sortante" in scenario["sovereignty"].description_text
-    assert "aucun appel de local__define_term" in scenario["mcp_lazy"].description_text
-    assert "requête sortante" not in scenario["mcp_lazy"].description_text
+    assert "ni requête sortante" in scenario["sovereignty"].full_text
+    assert "aucun appel de local__define_term" in scenario["mcp_lazy"].full_text
+    assert "requête sortante" not in scenario["mcp_lazy"].full_text
     # Two public search results do not fit together: the conversation emptied between them.
     for scenario_id in CLEARED_BETWEEN_PROMPTS:
-        assert "« Vider la conversation »" in scenario[scenario_id].description_text, scenario_id
+        assert "« Vider la conversation »" in scenario[scenario_id].full_text, scenario_id
 
 
 # The bound of the five-point summary, by language: one line a point, 80 words at most.
@@ -551,7 +546,11 @@ def test_verdict_honours_expects_overflow_the_safety_factor_and_the_room():
     fits = {"usable": 3584, "overflow": False}
     full = {"usable": 3584, "overflow": True}
     plain = scenarios.Scenario(
-        title_text="t", description_text="d", todo_text="t", prompts=["x" * 40]
+        title_text="t",
+        brief={"see_text": "s", "do_text": "d", "remember_text": "r"},
+        trainer_notes_text="n",
+        todo_text="t",
+        prompts=["x" * 40],
     )
     over = plain.model_copy(update={"expects_overflow": True})
     assert _verdict(plain, 1000, fits, 20) is None and _verdict(plain, 3584, full, 20)
@@ -830,7 +829,7 @@ def test_module_9_evaluates_the_agent_in_45_minutes_and_the_programme_totals_7h4
     assert sum(m.duration_min for m in content.program) == 465
     assert module.title_text == "Évaluer l'agent" and module.duration_min == 45
     assert module.scenarios == ["eval_fail", "eval_case", "eval_suite", "eval_compare"]
-    texts = {i: content.scenarios[i].description_text for i in module.scenarios}
+    texts = {i: content.scenarios[i].full_text for i in module.scenarios}
     assert "En faire un cas" in texts["eval_case"] and "Enregistrer" in texts["eval_case"]
     assert "Lancer la suite" in texts["eval_suite"] and "rejeu témoin" not in texts["eval_fail"]
     assert "[[g:witness_replay|rejeu témoin]]" in texts["eval_suite"]
@@ -840,9 +839,8 @@ def test_module_9_evaluates_the_agent_in_45_minutes_and_the_programme_totals_7h4
     assert "il ne se devine pas" in texts["eval_case"]
     assert "[[g:demo|démo]]" in texts["eval_fail"] and "[[g:regression|" in texts["eval_fail"]
     # The hook of module 1: the agent fits in a few lines, the rest is the harness.
-    assert "L'agent tient\n      en quelques lignes" in (
-        Path(config.content_dir(), "scenarios.yaml").read_text("utf-8")
-    )
+    assert "l'agent tient en quelques lignes" in content.scenarios["bare_llm"].full_text
+    assert "L'agent tient en quelques lignes" in content.scenarios["eval_fail"].full_text
     root = Path(__file__).parent.parent
     guide = (root / "docs" / "guide.md").read_text("utf-8")
     assert "liste neuf modules" in guide and "7 h 45 au total" in guide

@@ -353,7 +353,15 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             (m.duration_min, m.scenarios, m.stage_pane) for m in fr.program
         ]
         assert tr.transverse == fr.transverse and tr.scenarios.keys() == fr.scenarios.keys()
-        texts = {"title_text", "description_text", "todo_text", "prompts", "further_links"}
+        texts = {
+            "title_text",
+            "brief",
+            "trainer_notes_text",
+            "do_steps_text",
+            "todo_text",
+            "prompts",
+            "further_links",
+        }
         for scenario_id, french_scenario in fr.scenarios.items():
             scenario = tr.scenarios[scenario_id]
             assert scenario.model_dump(exclude=texts) == french_scenario.model_dump(exclude=texts)
@@ -362,7 +370,7 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
                 k.href for k in french_scenario.further_links
             ], scenario_id
             pairs = [
-                (french_scenario.description_text, scenario.description_text),
+                (french_scenario.full_text, scenario.full_text),
                 *zip(french_scenario.prompts, scenario.prompts, strict=True),
             ]
             for fr_text, tr_text in pairs:  # a demo file named in French is named here too
