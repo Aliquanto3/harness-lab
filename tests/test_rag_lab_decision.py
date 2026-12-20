@@ -10,6 +10,7 @@ its files are on the workstation (skipped otherwise).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import httpx
@@ -162,8 +163,9 @@ def test_each_option_has_its_sheet_with_the_literature(lang):
         for option in rag_lab.OPTIONS[kind]:
             sheet = content.sheets[f"{kind}.{option}"]
             assert sheet.sources and sheet.bench_text
-            hypothesis = "H6" if kind == "router" else "H7"
-            assert hypothesis in sheet.literature_text
+            # F3: the sheets speak without internal codes (H6, H7), the literature stays.
+            assert sheet.literature_text
+            assert not re.search(r"\bH[67]\b", sheet.literature_text)
     assert "64" in content.sheets["grounding_check.local"].bench_text  # the judge's H7
 
 
