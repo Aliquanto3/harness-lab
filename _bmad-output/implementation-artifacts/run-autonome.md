@@ -179,3 +179,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:49 · L0 · second-avis · lancé (Haiku) · 9bc407fd
 - 2026-12-20 23:50 · M0 · second-avis · 4 medium (garde AD-15 annoncée à tort, trust_env, uv run sans --no-sync, options de la décision réétiquetées), 3 low · 5607e086
 - 2026-12-20 23:50 · M0 · review · lancé (Opus) · 5607e086
+- 2026-12-20 23:52 · L0 · second-avis · garde-fous de dépense confirmés (aucun appel sans --spend, clé jamais écrite) ; 1 high (commandes locales impossibles à rejouer), 4 medium, 6 low · 9bc407fd
+- 2026-12-20 23:52 · L0 · review · lancé (Opus) · 9bc407fd
