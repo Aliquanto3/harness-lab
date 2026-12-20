@@ -215,6 +215,7 @@ from harness_lab.models.servers import (
     ServerError,
     TokenizerRefused,
     UnsupportedArchitecture,
+    local_path,
     ollama_load_bytes,
     open_engine,
 )
@@ -10533,15 +10534,24 @@ class AppSession:
             active = self._active
         if dims:
             source_text = str(dims.get("source_text") or source_text)
-        elif active is not None and active.kind == "file":
-            header = gguf_meta.try_read_metadata(active.ref)
+        # N7: the file whose header gives the sizes: the loaded file, or a served model's
+        # file when this disk can read it (llama-server's `/props` path, an Ollama blob).
+        served = active is not None and active.kind == "server"
+        file: str | None = None
+        if active is not None and active.kind == "file":
+            file = active.ref
+        elif served:
+            file = local_path(getattr(active.server, "gguf_path", None))
+        if not dims and file:
+            header = gguf_meta.try_read_metadata(file)
             if header:
                 dims = gguf_meta.dimensions_from_header(header)
                 source_text = self._t("session.llm_lab.dimensions_gguf")
         # Lot 6 of 2026-10-04 (D4): the family the file's header says, `unknown` for a
-        # served model (its file is the server's) or a header unread.
-        file = active.ref if active is not None and active.kind == "file" else None
+        # header unread; N7: a served model without a readable file says why.
         architecture = llm_lab.read_architecture(file, lang=self._language)
+        if served and architecture["family"] == "unknown":
+            source_text = f"{source_text} {self._t('session.llm_lab.dimensions_served_unread')}"
         return llm_lab.dimensions_payload(
             dims, source_text, lang=self._language, architecture=architecture
         )

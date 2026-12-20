@@ -1551,6 +1551,68 @@ def test_the_tokenized_dimensions_carry_the_architecture(tmp_path):
     assert llm_lab.dimensions_payload(None, "x")["architecture"] is None  # the default
 
 
+class _BareEngine(SpecialEngine):
+    """A served model's adapter that gives no sizes (so the header is the only source)."""
+
+    def dimensions(self) -> dict:
+        return {}
+
+
+def _served_at(engine: FakeEngine, gguf_path: str | None) -> object:
+    """A booted session whose active model is one a server serves, its file at `gguf_path`."""
+    from harness_lab.models.discovery import ModelCandidate
+    from harness_lab.models.load_registry import ModelChoice
+
+    session = booted_session(engine)
+    candidate = ModelCandidate(
+        source="server",
+        path="llama_server/m.gguf",
+        status="server",
+        ref="llama_server/m.gguf",
+        provider="llama-server",
+        engine="llama_server",
+        name="m.gguf",
+        gguf_path=gguf_path,
+    )
+    session._active = ModelChoice.served(candidate)
+    return session
+
+
+def test_a_served_model_with_a_readable_file_shows_its_architecture(tmp_path):
+    llm_lab.read_architecture.cache_clear()
+    path = write_gguf(tmp_path / "served.gguf", QWEN35_HEADER)
+    session = _served_at(_BareEngine(), str(path))
+    dims = _tokenized(session, "Le chat")["dimensions"]
+    assert dims["architecture"]["family"] == "hybrid"
+    assert dims["architecture"]["name"] == "qwen35"
+    assert dims["architecture"]["attention_interval"] == 4
+    assert "unknown" not in dims["source_text"] and "inconnue" not in dims["source_text"]
+    assert dims["source_text"].startswith("Lues dans l'en-tête GGUF")
+
+
+def test_a_served_model_with_an_unreadable_relative_path_says_why(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path / "data"))
+    llm_lab.read_architecture.cache_clear()
+    # A relative path under no models directory: HarnessLab never searches for it.
+    session = _served_at(SpecialEngine(), "missing/served.gguf")
+    dims = _tokenized(session, "Le chat")["dimensions"]
+    assert dims["architecture"]["family"] == "unknown"
+    assert dims["source_text"] == (
+        "Lues dans le faux moteur. L'architecture reste inconnue : le serveur ne donne pas de "
+        "fichier que cet ordinateur peut lire."
+    )
+    assert dims["embedding_length"] == 2048  # the sizes the adapter gave stay
+    no_path = _tokenized(_served_at(SpecialEngine(), None), "Le chat")["dimensions"]
+    assert no_path["architecture"]["family"] == "unknown"
+    assert "L'architecture reste inconnue" in no_path["source_text"]
+
+
+def test_a_loaded_file_without_header_keeps_its_plain_source_text(tmp_path):
+    llm_lab.read_architecture.cache_clear()
+    dims = _tokenized(booted_session(SpecialEngine()), "Le chat")["dimensions"]
+    assert dims["source_text"] == "Lues dans le faux moteur."  # no served-model reason here
+
+
 def _step(session, prompt="Bonjour", continuation=(), sampling=SCREEN) -> tuple[str, list]:  # noqa: ANN001
     mark = get_journal().last_seq()
     request_id = session.llm_step(prompt, list(continuation), sampling)

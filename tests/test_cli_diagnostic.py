@@ -11,6 +11,7 @@ from pydantic import SecretStr, ValidationError
 from starlette.testclient import TestClient
 
 from harness_lab import config
+from harness_lab.messages import render
 from harness_lab.models import catalog, discovery, probe
 from harness_lab.session import diagnostic as diagnostic_module
 from harness_lab.session.app_session import AppSession
@@ -1046,6 +1047,42 @@ def test_incompatible_probe_keeps_the_loader_message_as_the_cause(monkeypatch, t
     assert error["cause"] == f"Failed to load model from file: {path}"
     # The page tells a file's probe failure from a workstation error by these two fields.
     assert (error["source"], error["path"]) == ("probe", path)
+
+
+@pytest.mark.parametrize(
+    ("language", "start"),
+    [
+        ("de", "Inkompatibles Modell: "),
+        ("en", "Incompatible model: "),
+        ("fr", "Modèle incompatible : "),
+    ],
+)
+def test_the_probe_reason_of_the_journal_line_is_in_the_session_language(
+    monkeypatch, tmp_path, language, start
+):
+    """N7: the journal line of a refused file keeps no French reason in a `de` or `en` session."""
+    session, _ = _build(monkeypatch, tmp_path, models=("bad.gguf",))
+    monkeypatch.setattr(
+        session, "_probe_candidate", DiagnosticSession._probe_candidate.__get__(session)
+    )
+    session.language = lambda: language
+    path = str(config.models_dir() / "bad.gguf")
+    reason = probe.incompatible_fr("lfm3")
+
+    class _Done:
+        returncode = 1
+        stdout = probe.ProbeResult(ok=False, path=path, reason=reason).model_dump_json()
+
+    monkeypatch.setattr(diagnostic_module, "_run_probe", lambda cmd, **kw: _Done())
+    before = get_journal().last_seq()
+
+    session.check_model()
+
+    errors = [e.payload for e in get_journal().events_since(before) if e.kind == "harness_error"]
+    text = next(e for e in errors if e.get("path") == path)["message_text"]
+    expected = render(probe.incompatible_fr("lfm3"), language)
+    assert text == start + expected
+    assert ("ne sait pas charger" in text) == (language == "fr")
 
 
 @pytest.mark.parametrize("outcome", ["transient", "timeout", "garbage"])

@@ -502,7 +502,9 @@ class DiagnosticSession:
             return
 
         self._error(
-            self._t("probe.incompatible", reason=result.reason),
+            # N7: the reason as a `Message` (as the catalog does), so it is rendered in the
+            # session's language and not left in the French text the probe wrote.
+            self._t("probe.incompatible", reason=discovery.reason_message(result.reason)),
             # Lot E (E6): the loader's own message, as the technical detail.
             result.detail or result.reason,
             self._t("probe.marked_incompatible"),
