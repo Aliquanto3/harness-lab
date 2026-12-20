@@ -678,3 +678,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:08 · F3 · second-avis · 4 medium (focus perdu après clic ; radiogroups sans flèches ; badges trop tranchés ; nuance d'origine seulement en infobulle), 5 low · 0369b335
 - 2026-12-20 12:08 · F3 · décision · orchestrateur : ligne visible sous chaque badge (calculé ici / exemple préparé), modèle radio standard ou boutons-bascule, focus conservé · 0369b335
 - 2026-12-20 12:08 · F3 · review · lancé (Opus) · 0369b335
+- 2026-12-20 12:12 · E3 · dev · fini (32 scénarios migrés fr/en/de, 69 à 120 mots en fr, description_text supprimé, bulle en trois blocs + Pour le formateur ; rag_rerank lancé seul, hors règle) · 56813980
+- 2026-12-20 12:12 · E3 · second-avis · lancé (Haiku) · 56813980
