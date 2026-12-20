@@ -924,3 +924,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-21 00:40 · R9 · review · passe 1 (Opus) : 3 medium corrigés (contour de focus, contrôle « À faire », seuil passé à 999 px : 126 et 129 px en allemand à 1366×900 et 1440×900 avant), 5 low corrigés ; c1_tous_scenarios 650/650 sur 7 tailles et en projection ; CI verte ; PR #287 · fb511ad9
 - 2026-12-21 00:40 · R9 · review · passe 2 lancée (Sonnet, ciblée) · fb511ad9
 - 2026-12-21 00:41 · R9 · review · passe 2 (Sonnet) : aucun Important, 1 nit ; rebasée · 92f00725
+- 2026-12-21 00:56 · R9 · fusion · PR #287 MERGED b048c82c
