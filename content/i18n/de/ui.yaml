@@ -447,6 +447,7 @@ main:
   scenario:
     choose: "Szenario wählen"
     module: "Modul {n} · {title} · {minutes} Min."
+    module_short: "Modul {n} · {title}"
     transverse: "Übergreifend und fachlich"
     h2_journey_group: "Pfad"
     h2_full: "Gesamtprogramm · {minutes} Min."
@@ -468,6 +469,27 @@ main:
     e3_do_title: "Zu tun"
     e3_remember_title: "Zum Merken"
     e3_trainer_title: "Für den Trainer"
+  # Lot H (H3): das Quiz am Ende des Moduls und „Was wird passieren?“ (ohne Modell, nichts wird behalten).
+  h3_quiz:
+    option: "Quiz zu Modul {n}"
+    chip: "Modulquiz"
+    title: "Quiz · {title}"
+    intro: "Freiwillig, ohne Modell. Sofort korrigiert; Ihre Antworten werden nach der Sitzung nicht behalten."
+    close: "Quiz schließen"
+    right: "Richtig."
+    wrong: "Nicht ganz: Die richtige Antwort ist „{answer}“."
+    score: "Quiz beendet: {right} von {total}."
+    again: "Neu beginnen"
+  h3_prediction:
+    title: "Was wird passieren?"
+    send: "Mit meiner Antwort senden"
+    skip: "Überspringen"
+    choose: "Wählen Sie eine Antwort oder überspringen Sie."
+    hint: "Freiwillig: Ihre Antwort wird weder bewertet noch an das Modell gesendet. Esc bricht das Senden ab."
+    recap_yours: "Ihre Vorhersage: „{choice}“."
+    recap_right: "Das war richtig."
+    recap_wrong: "Das war es nicht."
+    recap_happened: "Was passiert ist: {text}"
   # Lot H (H1): die geführte Tour unter den vorgeschlagenen Prompts und ihr Kästchen in „⋯“.
   h4_trainer:
     toggle: "Leitungsmodus"
@@ -2408,6 +2430,8 @@ trainer:
   elapsed: "Zeit seit dem Start des Szenarios"
   todo_title: "Zu tun (was der Raum sieht)"
   step_title: "Aktueller Schritt der geführten Tour"
+  predict_title: "Frage „Was wird passieren?“ (vor dem Senden des Prompts)"
+  predict_answer: "{question} Richtige Antwort: {answer}"
   step: "Schritt {n} von {total}: {text}"
   notes_title: "Moderationsnotizen"
   no_notes: "Dieses Szenario hat keine Moderationsnotizen."

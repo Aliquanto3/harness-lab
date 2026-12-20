@@ -255,6 +255,30 @@ ce n'est pas une relecture de la séance. Il est construit à la demande à part
 séance et n'est écrit nulle part sur le disque du serveur. Markdown plutôt que HTML : il s'ouvre
 dans tout éditeur et se colle dans un mail ou un wiki ; on l'imprime depuis l'éditeur.
 
+### Quiz de fin de module et « Que va-t-il se passer ? »
+
+Deux aides facultatives, sans modèle, pour fixer ce qu'on vient de voir. Rien n'est noté ni envoyé
+au modèle, rien n'est écrit sur le disque : les réponses vivent dans la page, et
+« Réinitialiser » les oublie avec la séance.
+
+- **Quiz du module** : deux ou trois questions à choix par module (onze modules), corrigées tout
+  de suite, avec une phrase d'explication et le score à la fin. Le bouton **« Quiz du module »**
+  (pictogramme de toque, à gauche d'« Envoyer ») apparaît quand tous les scénarios du module sont
+  faits ; le quiz de chaque
+  module est aussi la dernière entrée de son groupe dans le sélecteur de scénario. Échap le ferme.
+- **Que va-t-il se passer ?** : avant l'envoi de certains prompts (mémoire courte éteinte, calcul
+  par un outil, skill, hook actif, trio létal privé d'un côté), une boîte au-dessus du champ demande de choisir une
+  réponse, puis d'envoyer (**« Envoyer avec ma réponse »**), ou de **passer**. Échap annule
+  l'envoi : le message reste dans le champ. La question n'est posée qu'une fois par lancement du
+  scénario. Après la réponse du modèle, la démo rappelle votre prédiction, si elle était juste, et
+  ce qui s'est passé. Le **parcours guidé** ne la pose pas : « Faire cette étape » envoie sans
+  s'arrêter ; la question reste pour l'envoi à la main.
+- **Salle** : en mode projection, le quiz et la question sont visibles ; le formateur peut faire
+  voter avant de cliquer. La fenêtre `/formateur` donne la **bonne réponse** de la question du
+  scénario en cours.
+- **Contenu** : `content/quiz.yaml` et ses surcouches `content/i18n/{en,de}/quiz.yaml` (questions
+  par module `m1` à `m11`, prédictions par scénario et numéro de prompt).
+
 ## Brique RAG, corpus et index
 
 La brique RAG cherche dans 27 textes fictifs (`content/corpus/`, l'organisation imaginaire

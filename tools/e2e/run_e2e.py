@@ -6373,6 +6373,17 @@ def _prompts(scenario_id: str) -> list[str]:
     return [" ".join(p.split()) for p in _scenarios_yaml()["scenarios"][scenario_id]["prompts"]]
 
 
+SKIP_PREDICTION_JS = """
+(() => {
+  const skip = () => {
+    if (window.__keepPredictions) return;
+    document.querySelector("#prediction-panel .h3-skip")?.click();
+  };
+  new MutationObserver(skip).observe(document, { childList: true, subtree: true });
+})();
+"""
+
+
 def s_programme(r: Run) -> None:
     """The scenario picker lists FR-38's modules, then the hosting and business scenarios;
     a module launched directly has the previous modules' bricks (CAP-40)."""
@@ -6383,7 +6394,10 @@ def s_programme(r: Run) -> None:
             ["Parcours", ["journey:full", *(f"journey:{j}" for j in content["journeys"])]],
         ]
         + [
-            [f"Module {i} · {m['title_text']} · {m['duration_min']} min", m["scenarios"]]
+            [
+                f"Module {i} · {m['title_text']} · {m['duration_min']} min",
+                [*m["scenarios"], f"quiz:m{i}"],  # lot H (H3): the module's quiz
+            ]
             for i, m in enumerate(content["program"], start=1)
         ]
         + [
@@ -23879,6 +23893,377 @@ def s_memo(r: Run) -> None:
         window.close()
 
 
+def _trainer_settled(r: Run, window: Page, title: str) -> None:
+    """The trainer's window replays the whole journal before it draws anything (review H3): the
+    first scenario it shows is the current one, never an earlier one on the way."""
+    window.evaluate(
+        """() => { window.__trainerSeen = [];
+          new MutationObserver(() => {
+            const t = document.getElementById('trainer-scenario')?.textContent;
+            if (t && window.__trainerSeen.at(-1) !== t) window.__trainerSeen.push(t);
+          }).observe(document.body, { childList: true, subtree: true, characterData: true }); }"""
+    )
+    ok, _ = r.poll(lambda: window.locator("#trainer-scenario").inner_text() == title, 45)
+    seen = window.evaluate("() => window.__trainerSeen")
+    r.check(
+        ok and set(seen) <= {title},
+        f"/formateur : la fenêtre montre « {title} » sans afficher les scénarios rejoués avant",
+        str(seen[:5]),
+    )
+
+
+def s_quiz_prediction(r: Run) -> None:
+    """Lot H (H3): the end-of-module quiz and « Que va-t-il se passer ? ». The prediction opens
+    over the composer when a suggested prompt that has one is sent (nothing is sent before the
+    answer; Escape cancels and gives the focus back; « Passer » sends; asked once per launch);
+    the conversation keeps its height, the answer is recalled under the model's reply, and the
+    request carries the message only. The guided tour's « Faire cette étape » never asks. The
+    quiz: its chip once the module is done, its entry in the picker, an immediate correction, a
+    score, Tab kept inside; the answers are in no storage, and a reset forgets them. Both show in
+    projection, the trainer's window gives the right answer, and German reads in German."""
+    page = r.page
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _switch_language(r, "fr")
+    if _projection_on(page):
+        _toggle_projection(page)
+    r.goto_app()
+    page.evaluate("() => { window.__keepPredictions = true; }")
+    quiz = _content("fr", "quiz.yaml")
+    content = _scenarios_yaml()
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+    r.wait_idle()
+    prediction = next(p for p in quiz["predictions"] if p["scenario"] == "native_tools")
+    prompt = _prompts("native_tools")[prediction["prompt"]]
+    chat_height = lambda: page.evaluate(  # noqa: E731
+        "() => document.getElementById('chat').getBoundingClientRect().height"
+    )
+    sent: list[str] = []
+    page.on(
+        "request",
+        lambda req: (
+            sent.append(req.post_data or "") if req.url.endswith("/api/intentions/send") else None
+        ),
+    )
+    r.launch("native_tools")
+    height = chat_height()
+
+    # 1. The prediction: over the composer, nothing sent before the answer.
+    seq = r.ev.mark()
+    page.fill("#composer-input", prompt)
+    page.press("#composer-input", "Enter")
+    panel = page.locator("#prediction-panel")
+    expect(panel).to_be_visible(timeout=5000)
+    time.sleep(0.8)
+    box, composer = panel.bounding_box(), page.locator("#composer").bounding_box()
+    r.check(
+        panel.get_attribute("role") == "dialog"
+        and _flat(panel.locator(".h3-title").inner_text()) == "Que va-t-il se passer ?"
+        and _flat(panel.locator(".h3-question-text").inner_text()) == prediction["question_text"]
+        and panel.locator("input[type=radio]").count() == len(prediction["options_text"])
+        and box["y"] + box["height"] <= composer["y"] + 2
+        and not r.ev.since(seq, "turn_started")
+        and page.input_value("#composer-input") == prompt
+        and panel.evaluate("(n) => n.contains(document.activeElement)"),
+        "prédiction : boîte au-dessus du champ, focus dedans, rien d'envoyé avant la réponse",
+        str(box),
+    )
+    r.check(
+        abs(chat_height() - height) <= 1,
+        "prédiction ouverte : la conversation garde sa hauteur",
+        f"{height} -> {chat_height()}",
+    )
+    r.shot("h3-prediction")
+    # Review H3: a resize keeps the box open, placed again over the composer (nothing cancelled).
+    page.set_viewport_size({"width": 1440, "height": 900})
+    time.sleep(0.5)
+    box, composer = panel.bounding_box(), page.locator("#composer").bounding_box()
+    r.check(
+        panel.is_visible()
+        and box["y"] + box["height"] <= composer["y"] + 2
+        and box["y"] + box["height"] >= composer["y"] - 12,
+        "redimensionnement : la prédiction reste ouverte, au-dessus du champ",
+        str(box),
+    )
+    page.set_viewport_size({"width": 1280, "height": 720})
+    time.sleep(0.5)
+    panel.locator(".h3-send").click()
+    r.check(
+        panel.locator(".h3-warning").is_visible() and not r.ev.since(seq, "turn_started"),
+        "« Envoyer » sans réponse : la raison est écrite, rien n'est envoyé",
+    )
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden(timeout=3000)
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "composer-send"
+        and page.input_value("#composer-input") == prompt
+        and not r.ev.since(seq, "turn_started"),
+        "Échap : boîte fermée, focus sur « Envoyer », message gardé dans le champ",
+    )
+
+    # 2. Answered: the turn runs, the request holds the message only, the answer is recalled.
+    sent.clear()
+    seq = r.ev.mark()
+    page.press("#composer-input", "Enter")
+    expect(panel).to_be_visible(timeout=5000)
+    for _ in range(len(prediction["options_text"]) + 3):  # Tab turns round inside the box
+        page.keyboard.press("Tab")
+        assert panel.evaluate("(n) => n.contains(document.activeElement)")
+    panel.locator("input[type=radio]").nth(prediction["answer"] - 1).check()
+    panel.locator(".h3-send").click()
+    r.wait_turn_started(seq, "l'envoi après la prédiction")
+    r.ev.wait("turn_ended", seq)
+    recap = page.locator("#chat .h3-recap")
+    expect(recap).to_have_count(1, timeout=5000)
+    text = _flat(recap.inner_text())
+    r.shot("h3-recap")
+    chosen_text = prediction["options_text"][prediction["answer"] - 1]
+    r.check(
+        f"Votre prédiction : « {chosen_text.rstrip('.')} »." in text
+        and "C'était juste." in text
+        and f"Ce qui s'est passé : {prediction['happened_text']}" in text
+        and sent
+        and json.loads(sent[-1]) == {"message": prompt},
+        "après la réponse : la prédiction, le verdict et ce qui s'est passé sous la réponse ; "
+        "la requête ne porte que le message",
+        text[:160],
+    )
+    names = page.evaluate(
+        "() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].join(' ')"
+    )
+    ctx_text = json.dumps(r.ev.since(seq, "context_rendered"), ensure_ascii=False)
+    r.check(
+        not re.search("quiz|predict", names, re.I)
+        and prediction["happened_text"] not in ctx_text
+        and prediction["question_text"] not in ctx_text,
+        "rien n'est gardé dans le navigateur ni dans le contexte du modèle",
+        names,
+    )
+
+    # 3. Asked once per launch; « Passer » sends without answering; a launch asks again.
+    seq = r.ev.mark()
+    page.fill("#composer-input", prompt)
+    page.press("#composer-input", "Enter")
+    r.wait_turn_started(seq, "le second envoi (déjà demandé)")
+    r.ev.wait("turn_ended", seq)
+    r.check(panel.count() == 0, "déjà posée depuis le lancement : elle n'est pas redemandée")
+    r.launch("native_tools")
+    seq = r.ev.mark()
+    page.fill("#composer-input", prompt)
+    page.press("#composer-input", "Enter")
+    expect(panel).to_be_visible(timeout=5000)
+    panel.locator(".h3-skip").click()
+    r.wait_turn_started(seq, "« Passer »")
+    r.ev.wait("turn_ended", seq)
+    r.check(
+        page.locator("#chat .h3-recap").count() == 0 and panel.count() == 0,
+        "« Passer » : le message part, aucune prédiction n'est rappelée",
+    )
+
+    # 4. The guided tour never asks: the brick off, « Faire cette étape » sends as before.
+    r.launch("short_memory")
+    recaps = page.locator("#chat .h3-recap").count()
+    for step in range(4):
+        r.wait_idle()
+        seq = r.ev.mark()
+        page.locator("#guide-do").click()
+        if step == 2:  # « Éteignez la mémoire courte »: no turn
+            r.ev.wait("bricks_changed", seq, timeout=10)
+        else:
+            r.wait_turn_started(seq, "« Faire cette étape »")
+            r.ev.wait("turn_ended", seq)
+        r.wait_idle()
+    r.check(
+        page.locator("#prediction-panel").count() == 0
+        and page.locator("#chat .h3-recap").count() == recaps,
+        "parcours guidé : « Faire cette étape » envoie sans poser la prédiction",
+    )
+    # By hand, the memory off: the question about the first name is asked (the brick's condition).
+    memory = next(p for p in quiz["predictions"] if p["scenario"] == "short_memory")
+    seq = r.ev.mark()
+    page.fill("#composer-input", _prompts("short_memory")[memory["prompt"]])
+    page.press("#composer-input", "Enter")
+    expect(panel).to_be_visible(timeout=5000)
+    r.check(
+        _flat(panel.locator(".h3-question-text").inner_text()) == memory["question_text"],
+        "mémoire courte éteinte, envoi à la main : la question de la mémoire est posée",
+    )
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden(timeout=3000)
+    page.fill("#composer-input", "")
+
+    # Review H3: the hook's and the trio's questions are asked only in the state their right
+    # answer needs (the page's own module, the content it read).
+    guarded = page.evaluate(
+        """async () => { const q = await import('/static/quiz.js');
+          const ask = (s, facts) => Boolean(q.predictionFor(s, 0, new Set(facts)));
+          return [ask('hooks', []), ask('hooks', ['hook_on:h1']),
+                  ask('lethal_trio', []), ask('lethal_trio', ['trio_broken'])]; }"""
+    )
+    r.check(
+        guarded == [False, True, False, True],
+        "prédictions des hooks et du trio : posées seulement si le hook h1 est actif, "
+        "si un côté du trio est retiré",
+        str(guarded),
+    )
+
+    # 5. The quiz: the chip when the module is done, the picker's entry, the correction.
+    module = content["program"][0]
+    r.launch("bare_llm")
+    r.check(
+        page.locator(".quiz-chip").count() == 0,
+        "module non terminé : pas de lien « Quiz du module »",
+    )
+    before = chat_height()
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": module["scenarios"]})
+    chip = page.locator(".quiz-chip")
+    expect(chip).to_be_visible(timeout=5000)
+    time.sleep(0.4)
+    r.check(
+        abs(chat_height() - before) <= 1,
+        "règle C1 : « Quiz du module » dans la ligne du champ, sans rangée de plus",
+        f"{before} -> {chat_height()}",
+    )
+    r.check(
+        chip.get_attribute("aria-label") == "Quiz du module"
+        and page.locator("#scenario-picker option[value='quiz:m1']").count() == 1
+        and _flat(page.locator("#scenario-picker option[value='quiz:m11']").inner_text())
+        == "Quiz du module 11",
+        "module terminé : le lien « Quiz du module » ; le programme offre le quiz de chaque module",
+    )
+    height = chat_height()
+    chip.click()
+    quiz_panel = page.locator("#quiz-panel")
+    expect(quiz_panel).to_be_visible(timeout=3000)
+    questions = quiz["modules"]["m1"]
+    r.check(
+        quiz_panel.locator(".h3-question").count() == len(questions)
+        and "Du LLM nu au harnais" in quiz_panel.locator(".h3-title").inner_text()
+        and abs(chat_height() - height) <= 1,
+        "quiz du module 1 : ses questions, la conversation ne bouge pas",
+    )
+    first = questions[0]
+    wrong = 0 if first["answer"] != 1 else 1
+    options = quiz_panel.locator(".h3-question").nth(0).locator(".h3-option")
+    options.nth(wrong).click()
+    feedback = _flat(quiz_panel.locator(".h3-feedback").nth(0).inner_text())
+    r.check(
+        options.nth(wrong).evaluate("(n) => n.classList.contains('is-wrong')")
+        and options.nth(first["answer"] - 1).evaluate("(n) => n.classList.contains('is-right')")
+        and feedback.startswith(
+            "Pas tout à fait : la bonne réponse est « "
+            + first["options_text"][first["answer"] - 1].rstrip(".")
+            + " »."
+        )
+        and feedback.endswith(first["explanation_text"])
+        and options.nth(wrong).locator("svg").count() == 1,
+        "mauvaise réponse : corrigée tout de suite, la bonne est montrée, une phrase explique",
+        feedback[:120],
+    )
+    # A corrected question stays as answered (`aria-disabled`: a click is still sent, as a user's).
+    options.nth(first["answer"] - 1).evaluate("(n) => n.click()")
+    r.check(
+        options.nth(wrong).evaluate("(n) => n.classList.contains('is-wrong')")
+        and quiz_panel.locator(".h3-score").is_hidden(),
+        "une question corrigée ne change plus",
+    )
+    for i, q in enumerate(questions[1:], start=1):
+        quiz_panel.locator(".h3-question").nth(i).locator(".h3-option").nth(q["answer"] - 1).click()
+    r.check(
+        _flat(quiz_panel.locator(".h3-score").inner_text())
+        == f"Quiz terminé : {len(questions) - 1} sur {len(questions)}."
+        and quiz_panel.locator(".h3-again").is_visible(),
+        "toutes les questions répondues : le score et « Recommencer »",
+        _flat(quiz_panel.locator(".h3-score").inner_text()),
+    )
+    r.shot("h3-quiz")
+    for _ in range(40):  # Tab turns round inside
+        page.keyboard.press("Tab")
+    r.check(
+        quiz_panel.evaluate("(n) => n.contains(document.activeElement)"),
+        "quiz : Tab reste dans la boîte",
+    )
+    names = page.evaluate(
+        "() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].join(' ')"
+    )
+    page.keyboard.press("Escape")
+    expect(quiz_panel).to_be_hidden(timeout=3000)
+    r.check(
+        page.evaluate("() => document.activeElement.className").find("quiz-chip") >= 0
+        and not re.search("quiz|predict|answer", names, re.I),
+        "Échap : quiz fermé, focus rendu au lien ; aucune réponse dans un stockage",
+        names,
+    )
+
+    # 6. Projection: both are shown; the trainer's window gives the right answer; a reset forgets.
+    _toggle_projection(page, stage=True)
+    chip = page.locator(".quiz-chip")
+    page.select_option("#scenario-picker", "quiz:m3")
+    expect(quiz_panel).to_be_visible(timeout=3000)
+    inside = quiz_panel.evaluate(
+        "(n) => { const b = n.getBoundingClientRect();"
+        " return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; }"
+    )
+    r.check(inside, "projection : le quiz (ouvert depuis le programme) tient dans l'écran")
+    page.keyboard.press("Escape")
+    expect(quiz_panel).to_be_hidden(timeout=3000)
+    page.locator("#scenario-picker").evaluate("(n) => n.blur()")
+    _toggle_projection(page)
+    r.launch("native_tools")
+    window = page.context.browser.new_page(viewport={"width": 1280, "height": 800})
+    try:
+        window.goto(f"{r.stack.app_url}/formateur")
+        _trainer_settled(r, window, content["scenarios"]["native_tools"]["title_text"])
+        item = window.locator("#trainer-predict li")
+        expect(item).to_have_count(1, timeout=15_000)
+        r.check(
+            prediction["options_text"][prediction["answer"] - 1] in _flat(item.inner_text())
+            and prediction["question_text"] in _flat(item.inner_text())
+            and "Bonne réponse" in item.inner_text(),
+            "/formateur : la question de la prédiction et sa bonne réponse",
+            _flat(item.inner_text())[:160],
+        )
+    finally:
+        window.close()
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": module["scenarios"]})
+    r.launch("bare_llm")
+    page.locator(".quiz-chip").click()
+    expect(quiz_panel).to_be_visible(timeout=3000)
+    answered = quiz_panel.locator(".h3-option.is-right").count()
+    page.keyboard.press("Escape")
+    r.api("POST", "/api/intentions/reset", {})
+    r.wait_idle()
+    r.launch("bare_llm")  # a reset leaves no scenario; the progress is kept
+    page.locator(".quiz-chip").click()
+    expect(quiz_panel).to_be_visible(timeout=3000)
+    r.check(
+        answered > 0 and quiz_panel.locator(".h3-option.is-right").count() == 0,
+        "réinitialisation : les réponses du quiz sont oubliées",
+    )
+    page.keyboard.press("Escape")
+
+    # 7. German reads in German.
+    _switch_language(r, "de")
+    r.goto_app()
+    page.evaluate("() => { window.__keepPredictions = true; }")
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": module["scenarios"]})
+    r.launch("bare_llm")
+    chip = page.locator(".quiz-chip")
+    expect(chip).to_be_visible(timeout=5000)
+    chip.click()
+    de = _content("de", "quiz.yaml")["modules"]["m1"][0]["question_text"]
+    expect(quiz_panel).to_be_visible(timeout=3000)
+    r.check(
+        chip.get_attribute("aria-label") == "Modulquiz"
+        and _flat(quiz_panel.locator(".h3-question-text").nth(0).inner_text()) == de,
+        "allemand : le lien et les questions sont en allemand",
+        de[:60],
+    )
+    page.keyboard.press("Escape")
+    page.evaluate("() => { window.__keepPredictions = false; }")
+    _switch_language(r, "fr")
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+
+
 def s_trainer_mode(r: Run) -> None:
     """Lot H (H4): the trainer mode. Outside the mode and the projection, the notes stay folded
     in the « i » bubble (E3); ticking « Mode formateur » in « ⋯ » sends them to `/formateur`,
@@ -23943,6 +24328,7 @@ def s_trainer_mode(r: Run) -> None:
         window.goto(f"{r.stack.app_url}/formateur")
         content = window.locator("#trainer-content")
         expect(content).to_be_visible(timeout=15_000)
+        _trainer_settled(r, window, first["title_text"])  # H3: a long journal replays slowly
         r.check(
             window.locator("h1").inner_text() == "Notes du formateur"
             and _flat(window.locator("#trainer-scenario").inner_text()) == first["title_text"]
@@ -24615,6 +25001,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("trainer_mode", s_trainer_mode),  # lot H (H4): mode formateur, fenêtre des notes
     ("memo", s_memo),  # lot H (H5): mémo de séance téléchargé, sans conversation
+    ("quiz_prediction", s_quiz_prediction),  # lot H (H3): quiz de fin de module, prédiction
     ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène
     ("finitions_communes", s_finitions_communes),  # lot C (C5): boutons, cartes, briques, numéros
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
@@ -24704,6 +25091,10 @@ def main() -> int:
             except Exception:  # noqa: BLE001 - another Playwright revision: the preinstalled
                 browser = p.chromium.launch(headless=not args.headed, executable_path=CHROMIUM)
         page = browser.new_page(viewport={"width": 1600, "height": 1000}, locale="fr-FR")
+        # Lot H (H3): « Que va-t-il se passer ? » opens before some suggested prompts are sent;
+        # the other scenarios do not test it, so it is passed on its own (`quiz_prediction`
+        # sets `window.__keepPredictions` to answer it by hand).
+        page.add_init_script(SKIP_PREDICTION_JS)
         page.on(
             "console",
             lambda m: (

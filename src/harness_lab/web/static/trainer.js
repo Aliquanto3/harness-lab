@@ -4,6 +4,7 @@
    `trainer_mode_changed`. The stopwatch counts from the last launch's `ts`, with no alarm and
    nothing kept. */
 import { language, ready, t } from "./i18n.js";
+import { loadQuiz, predictionsOf } from "./quiz.js"; // H3: the right answer of the prediction asked
 
 const $ = (id) => document.getElementById(id);
 // E4: this window loads no glossary; a citation `[[g:key|text]]` (glossary.js) shows its text.
@@ -14,6 +15,9 @@ const WATCHED = new Set(["scenario_changed", "guide_changed", "trainer_mode_chan
 const store = {
   instance: null, // `/api/state`'s `instance_id`: another process's journal reloads the page
   liveFrom: 0, // the events up to here were replayed: only later ones are announced
+  // Review H3: drawn once the replay reaches `liveFrom`, never on the way (an earlier scenario,
+  // its notes and its predictions' right answers would flash by).
+  replaying: true,
   lastSeq: 0,
   scenarios: null, // the last `scenario_changed` payload
   launchedAt: null, // the last launch's `ts` (a `refresh` is no launch)
@@ -70,6 +74,16 @@ function render() {
   $("trainer-step-section").hidden = !step;
   if (step) $("trainer-step").textContent = t("trainer.step", { n: String(g.current + 1), total: String(steps.length), text: step });
   $("trainer-notes").textContent = plain(scenario.trainer_notes_text || t("trainer.no_notes"));
+  // H3: the predictions the learner is asked in this scenario, with their right answer.
+  const predictions = predictionsOf(scenario.id);
+  $("trainer-predict-section").hidden = predictions.length === 0;
+  $("trainer-predict").replaceChildren(
+    ...predictions.map((p) => {
+      const item = document.createElement("li");
+      item.textContent = t("trainer.predict_answer", { question: p.question_text, answer: p.options_text[p.answer - 1] });
+      return item;
+    }),
+  );
   const next = index >= 0 ? list[index + 1] : null;
   $("trainer-next-section").hidden = !next;
   if (next) $("trainer-next").textContent = next.title_text;
@@ -105,6 +119,12 @@ function apply(kind, envelope) {
     default:
       return;
   }
+  if (!store.replaying) render();
+}
+
+function replayed() {
+  if (!store.replaying || store.lastSeq < store.liveFrom) return;
+  store.replaying = false;
   render();
 }
 
@@ -136,6 +156,7 @@ async function stream() {
             // An unwatched event still moves the resume point.
             const seq = Number((/"seq":\s*(\d+)/.exec(data ?? "") ?? [])[1]);
             if (seq > store.lastSeq) store.lastSeq = seq;
+            replayed();
             continue;
           }
           let parsed;
@@ -152,6 +173,7 @@ async function stream() {
           } else if (parsed.seq > store.lastSeq) {
             store.lastSeq = parsed.seq;
             apply(event, parsed);
+            replayed();
           }
         }
       }
@@ -172,7 +194,15 @@ async function start() {
   } catch {
     // The stream below says the rest.
   }
+  store.replaying = store.liveFrom > 0;
+  // A journal cut short (or a lost `/api/state`) never reaches `liveFrom`: drawn anyway.
+  setTimeout(() => {
+    if (!store.replaying) return;
+    store.replaying = false;
+    render();
+  }, 8000);
   render();
+  loadQuiz().then((body) => body && !store.replaying && render());
   setInterval(tick, 1000);
   stream();
 }

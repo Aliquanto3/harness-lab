@@ -447,6 +447,7 @@ main:
   scenario:
     choose: "Choose a scenario"
     module: "Module {n} · {title} · {minutes} min"
+    module_short: "Module {n} · {title}"
     transverse: "Cross-cutting and business"
     h2_journey_group: "Journey"
     h2_full: "Full programme · {minutes} min"
@@ -468,6 +469,27 @@ main:
     e3_do_title: "To do"
     e3_remember_title: "To remember"
     e3_trainer_title: "For the trainer"
+  # Lot H (H3): the end-of-module quiz and « What will happen? » (no model, nothing is kept).
+  h3_quiz:
+    option: "Quiz of module {n}"
+    chip: "Module quiz"
+    title: "Quiz · {title}"
+    intro: "Optional, no model. Marked right away; your answers are not kept after the session."
+    close: "Close the quiz"
+    right: "Right."
+    wrong: "Not quite: the right answer is \"{answer}\"."
+    score: "Quiz finished: {right} out of {total}."
+    again: "Start again"
+  h3_prediction:
+    title: "What will happen?"
+    send: "Send with my answer"
+    skip: "Skip"
+    choose: "Choose an answer, or skip."
+    hint: "Optional: your answer is neither marked nor sent to the model. Escape cancels the send."
+    recap_yours: "Your prediction: \"{choice}\"."
+    recap_right: "You were right."
+    recap_wrong: "That was not it."
+    recap_happened: "What happened: {text}"
   # Lot H (H1): the guided tour, under the suggested prompts, and its box in "⋯".
   h4_trainer:
     toggle: "Trainer mode"
@@ -2408,6 +2430,8 @@ trainer:
   elapsed: "Time since the scenario was launched"
   todo_title: "To do (what the room sees)"
   step_title: "Current step of the guided tour"
+  predict_title: "\"What will happen?\" question (before the prompt is sent)"
+  predict_answer: "{question} Right answer: {answer}"
   step: "Step {n} of {total}: {text}"
   notes_title: "Facilitation notes"
   no_notes: "This scenario has no facilitation notes."

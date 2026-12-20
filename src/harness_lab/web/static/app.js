@@ -19,6 +19,7 @@ import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
+import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installDetails } from "./install-hint.js"; // B5b
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
@@ -113,6 +114,7 @@ const store = {
   // Story 9b: the turn comparison open in Contexte LLM, UI state only: { left, right } turn ids.
   compare: null,
   guide: null, // H1: the last `guide_changed` (the guided tour, as the session computed it)
+  pendingPrediction: null, // H3: the prediction answered, until its turn starts (then `turn.prediction`)
   trainerMode: false, // H4: the last `trainer_mode_changed` (the session's own, `/api/state`'s at the load)
   bricks: null, // last `bricks_changed` payload: cards and system prompt, as the session computed them
   // Story 14: the last `memory_changed` ({ entries, path, error_text }), as the session wrote it
@@ -426,6 +428,7 @@ function applyEnvelope(envelope) {
     case "scenario_changed":
       if (!isLive(envelope)) break;
       store.scenarios = p;
+      if (!p.refresh) forgetPredictions(); // H3: a launch asks its predictions again
       rememberProgress(p.progress); // H2: the learner's progress, kept by the browser
       // Lot E (E5): a refresh after a model load is no launch: the load's outcome stays.
       if (p.active && !p.refresh) store.topStatus = null;
@@ -444,6 +447,7 @@ function applyEnvelope(envelope) {
       eventLog.list?.remove();
       Object.assign(eventLog, { groups: [], processed: store.logFrom, rows: [], list: null });
       store.memoryDrafts.clear();
+      forgetAnswers(); // H3: the quiz answers go with the session
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
       setWelcomeClosed(false); // lot A (A2): the welcome card is offered again
       store.topStatus = resetStatusText();
@@ -504,7 +508,12 @@ function applyEnvelope(envelope) {
         // Orchestration, in the real order: model calls, tool executions, harness events.
         steps: [],
         subs: new Map(), // story 19: `context_id` -> the projection of a sub-agent
+        prediction: null, // H3: the person's prediction for this turn, recalled under its answer
       });
+      if (store.pendingPrediction && store.pendingPrediction.message === p.message && (p.kind ?? "message") === "message") {
+        store.turns.at(-1).prediction = store.pendingPrediction;
+        store.pendingPrediction = null;
+      }
       break;
     case "context_rendered":
       if (isLive(envelope)) store.gauge = { payload: p, preview: false, callId: envelope.call_id };
@@ -1238,6 +1247,7 @@ function render() {
   updateBrickLinks();
   applyLinks();
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
+  syncQuizChip(findScenario(store.scenarios?.active)); // H3: « Quiz du module », in the composer's row
   renderTrainerMode(); // H4
 }
 
@@ -3486,6 +3496,7 @@ function renderChat() {
     const consulted = consultedTools(turn);
     if (consulted.length) answer.appendChild(consultedLine(turn, consulted));
     nodes.push(answer);
+    if (turn.prediction && turn.status === "completed") nodes.push(recapNode(turn.prediction.prediction, turn.prediction.choice)); // H3
     if (canMakeCase({ kind: turn.kind, case_id: turn.caseId }, turn.status === null ? null : { status: turn.status })) {
       nodes.push(caseActions(turn)); // V1.5 story 3
     }
@@ -4158,6 +4169,7 @@ function scenarioGroups(program) {
     label: t("main.scenario.module", { n: String(i + 1), title: m.title_text, minutes: m.duration_min }),
     scenarios: m.scenarios,
     module: true,
+    key: `m${i + 1}`, // H3: the module's quiz
   }));
   if (program.transverse.length) groups.push({ label: t("main.scenario.transverse"), scenarios: program.transverse });
   if (program.annex?.length) groups.push({ label: t("main.scenario.annex"), scenarios: program.annex });
@@ -4235,6 +4247,12 @@ function renderScenarioControls(state) {
         const option = el("option", "", `${s.title_text}${done.has(s.id) ? ` · ${t("main.scenario.h2_done")}` : isNext ? ` · ${t("main.scenario.h2_next")}` : ""}`);
         option.value = s.id;
         node.appendChild(option);
+      }
+      // Lot H (H3): the module's quiz, from the programme, after its last scenario.
+      if (g.module && questionsOf(g.key).length) {
+        const quiz = el("option", "", t("main.h3_quiz.option", { n: g.key.slice(1) }));
+        quiz.value = `quiz:${g.key}`;
+        node.appendChild(quiz);
       }
       nodes.push(node);
     }
@@ -4330,6 +4348,10 @@ function launchScenario(event) {
   const id = event.target.value;
   event.target.value = store.scenarios?.active ?? ""; // the option shown follows `active`
   if (!id) return;
+  if (id.startsWith("quiz:")) { // Lot H (H3): a quiz, not a scenario: nothing is launched
+    openModuleQuiz(id.slice("quiz:".length), document.getElementById("scenario-picker"));
+    return;
+  }
   if (id.startsWith("journey:")) { // Lot H (H2): a journey, not a scenario: nothing is launched
     scenarioIntention("/api/intentions/journey", { journey_id: id.slice("journey:".length) }, t("main.scenario.no_answer"));
     return;
@@ -4337,7 +4359,79 @@ function launchScenario(event) {
   scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
 }
 
+// ---------- lot H (H3): the end-of-module quiz and « Que va-t-il se passer ? » (no model) ----------
+// Both come from `GET /api/quiz` (quiz.js); what the person answers stays in the page's memory,
+// never in a storage, and goes to no model, no journal and no gauge.
+
+// The module (`{ key, title, scenarios }`) of a scenario of the programme, or null.
+function moduleOfScenario(id) {
+  const modules = store.scenarios?.program?.modules ?? [];
+  const index = modules.findIndex((m) => m.scenarios.some((s) => s.id === id));
+  return index < 0 ? null : { key: `m${index + 1}`, n: index + 1, title: modules[index].title_text, scenarios: modules[index].scenarios.map((s) => s.id) };
+}
+
+function openModuleQuiz(key, from) {
+  const modules = store.scenarios?.program?.modules ?? [];
+  const mod = modules[Number(key.slice(1)) - 1];
+  if (!mod) return;
+  openQuiz(key, t("main.scenario.module_short", { n: key.slice(1), title: mod.title_text }), from);
+}
+
+// « Quiz du module » shows once the module's last scenario is done: every scenario of the module
+// that the path shown (the whole programme or the chosen journey) holds. Review H3 (rule C1): as a
+// chip among the suggested prompts it added a row (native_tools, 1280 x 720: 97 -> 61 px of
+// conversation), and at the end of the « À faire » line it still wrapped it (97 -> 81 px). It
+// now sits in the composer's row, before « Envoyer », as a pictogram named by its aria-label and
+// title (as the tour's buttons, R6): the field gives up the width, no row is ever added.
+function syncQuizChip(scenario) {
+  const mod = scenario ? moduleOfScenario(scenario.id) : null;
+  const path = new Set(scenarioOrder());
+  const wanted = mod ? mod.scenarios.filter((id) => path.has(id)) : [];
+  const done = new Set(store.scenarios?.progress?.done ?? []);
+  const show = Boolean(mod) && wanted.length > 0 && wanted.every((id) => done.has(id)) && questionsOf(mod.key).length > 0;
+  const kept = document.querySelector("#composer .quiz-chip");
+  if (!show) {
+    kept?.remove();
+    return;
+  }
+  const name = t("main.h3_quiz.chip");
+  if (kept?.dataset.module === mod.key && kept.title === name) return;
+  kept?.remove();
+  const button = el("button", "quiz-chip");
+  button.type = "button";
+  button.dataset.module = mod.key;
+  button.setAttribute("aria-label", name);
+  button.title = name;
+  prependPicto(button, "cap");
+  button.addEventListener("click", () => openModuleQuiz(mod.key, button));
+  document.getElementById("composer").insertBefore(button, document.getElementById("composer-send"));
+}
+
+// The prediction to ask before this message is sent, and the person's answer: `{}` when none is
+// asked (another text than a suggested prompt, no question for it, already asked), `null` when
+// the person cancels (Escape): nothing is sent. The guided tour's « Faire cette étape » never
+// asks: its step already says what happens, and one click must go through.
+async function predictionStep(message) {
+  const scenario = findScenario(store.scenarios?.active);
+  const index = scenario ? scenario.prompts.indexOf(message) : -1;
+  if (index < 0) return {};
+  const bricks = store.bricks?.bricks ?? [];
+  const facts = new Set(bricks.filter((b) => b.wanted === false).map((b) => `brick_off:${b.id}`));
+  // Review H3: the state a question's right answer needs (a hook ticked, the trio broken).
+  for (const option of bricks.find((b) => b.id === "hooks" && b.wanted !== false)?.options ?? []) {
+    if (option.enabled) facts.add(`hook_on:${option.id}`);
+  }
+  if (store.bricks?.trifecta && !store.bricks.trifecta.complete) facts.add("trio_broken");
+  const prediction = predictionFor(scenario.id, index, facts);
+  if (!prediction) return {};
+  const answer = await askPrediction(prediction, document.getElementById("composer"), document.getElementById("composer-send"));
+  if (!answer) return null;
+  return answer.choice === null ? {} : { prediction, choice: answer.choice };
+}
+
 function resetHarness() {
+  forgetAnswers(); // H3: what was answered goes with the session
+  store.pendingPrediction = null;
   setWelcomeClosed(false); // back to the first launch: the welcome card is offered again
   store.openExplanations.clear();
   store.openBrickHelp.clear();
@@ -4388,15 +4482,20 @@ async function sendMessage(event) {
     return;
   }
   store.composerError = null;
+  const predicted = await predictionStep(message); // H3: optional, never blocking
+  if (!predicted) return; // cancelled: the message stays in the field
+  store.pendingPrediction = predicted.prediction ? { ...predicted, message } : null;
   try {
     const response = await postIntention("/api/intentions/send", { message });
     if (response.ok) {
       input.value = "";
     } else {
+      store.pendingPrediction = null;
       const body = await response.json().catch(() => ({}));
       store.composerError = typeof body.detail === "string" ? body.detail : t("main.composer.refused");
     }
   } catch {
+    store.pendingPrediction = null;
     store.composerError = t("main.composer.no_answer");
   }
   render();
@@ -8437,6 +8536,12 @@ async function boot() {
   initCompactMenu(); // V1.4 story 4
   initMoreMenu(); // lot C (C1)
   initGuide(); // lot H (H1)
+  // Lot H (H3): the quizzes and predictions, read once; the picker is built again with them.
+  loadQuiz().then((body) => {
+    if (!body) return;
+    renderedProgram = null;
+    scheduleRender();
+  });
   initTrainerMode(); // lot H (H4)
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("replay-last").addEventListener("click", replayLast);

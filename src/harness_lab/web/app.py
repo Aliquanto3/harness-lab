@@ -39,7 +39,7 @@ from pydantic import (
 )
 from starlette.routing import Route
 
-from harness_lab import config, glossary, guide_search
+from harness_lab import config, glossary, guide_search, quiz
 from harness_lab.mcp import architecture_server  # V1.2 story 20
 from harness_lab.messages import in_language, msg, render
 from harness_lab.models import catalog
@@ -662,6 +662,13 @@ def create_app(
             "language": language,
             "terms": [{"key": key, **entry} for key, entry in terms.items()],
         }
+
+    @app.get("/api/quiz")
+    def api_quiz() -> dict[str, object]:
+        """Lot H (H3): the end-of-module quizzes and the predictions in the session's language
+        (`content/quiz.yaml`). Static content: no session state, journal or model is touched;
+        the answers stay in the page."""
+        return quiz.payload(app_session.language)
 
     @app.get("/api/guide/search")
     def api_guide_search(

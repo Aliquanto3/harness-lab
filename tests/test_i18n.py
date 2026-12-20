@@ -20,7 +20,7 @@ from test_mcp import enable, loop, mcp_session, wait_for  # noqa: F401 - fixture
 from test_tools import QWEN, _segments, call
 from test_turn import _run
 
-from harness_lab import config, messages
+from harness_lab import config, messages, quiz
 from harness_lab import hooks as hooks_module
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import load_provided_cases
@@ -96,6 +96,7 @@ PEDAGOGICAL = (
     "agent_cases.yaml",  # V1.5 story 2
     "cloud.yaml",
     "compression.yaml",
+    "quiz.yaml",  # lot H (H3)
     "labels/segment_kinds.yaml",
     "models/publishers.yaml",
     *(f"demo_files/{f}" for f in DEMO_FILES),
@@ -266,6 +267,15 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
         assert (
             tr["session.translation_invalid.message"] != fr["session.translation_invalid.message"]
         )
+    elif rel == "quiz.yaml":  # lot H (H3): the same modules, answers and prediction targets
+        fr, tr = quiz.load_quiz("fr"), quiz.load_quiz(lang)
+        assert list(tr.modules) == list(fr.modules)
+        assert [(q.answer, len(q.options_text)) for qs in tr.modules.values() for q in qs] == [
+            (q.answer, len(q.options_text)) for qs in fr.modules.values() for q in qs
+        ]
+        assert [(p.scenario, p.prompt, p.brick_off) for p in tr.predictions] == [
+            (p.scenario, p.prompt, p.brick_off) for p in fr.predictions
+        ]
     elif rel == "glossary.yaml":  # V1.5 story 6: the same keys in the same order
         fr, tr = _yaml(rel, "fr")["terms"], _yaml(rel, lang)["terms"]
         assert list(tr) == list(fr)
