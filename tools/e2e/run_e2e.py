@@ -22212,84 +22212,210 @@ def s_entete_vue_humain(r: Run) -> None:
     page.set_viewport_size({"width": 1600, "height": 1000})
 
 
-def s_c1_tous_scenarios(r: Run) -> None:
-    """R9 (rule C1, every scenario): at 1280 x 720, in fr and de, whatever scenario is launched,
-    the conversation area keeps 138 px at least (before the first turn: the area does not depend
-    on the messages). The suggested prompts stay on one row under 900 px of height and each chip
-    keeps its whole text in its `title`."""
+# R9: the window sizes of the check: 1280 x 720 (rule C1), the 900 to 1000 px high screens
+# under app.css' 999 px threshold, a 1920 x 1080 screen zoomed to 125 % (1536 x 864), and two
+# screens over it (1280 x 1024, 1600 x 1000).
+_C1_SIZES = (
+    (1280, 720),
+    (1536, 864),
+    (1366, 900),
+    (1440, 900),
+    (1920, 950),
+    (1280, 1024),
+    (1600, 1000),
+)
+
+_C1_MEASURE_JS = """() => {
+    const box = (s) => document.querySelector(s)?.getBoundingClientRect();
+    const chips = [...document.querySelectorAll('#suggested-prompts .suggested-prompt')];
+    const tops = new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top)));
+    const over = (e) => Boolean(e) && e.offsetParent !== null
+        && e.scrollHeight > e.clientHeight + 1;
+    // R9: a box that scrolls is a named tab stop; one that does not is neither.
+    const a11y = (e, role) => !e || over(e) === (e.tabIndex === 0
+        && Boolean(e.getAttribute('aria-label')) && (!role || e.getAttribute('role') === role));
+    return {
+        chat: box('#chat').height,
+        chips: chips.length, rows: tops.size,
+        // R9: the whole prompt in `title` only on a chip cut by its ellipsis.
+        badTitle: chips.filter((c) => (c.scrollWidth > c.clientWidth + 1)
+            !== (c.title === c.textContent)).length,
+        a11y: a11y(document.getElementById('scenario-todo-row'), 'region')
+            && a11y(document.getElementById('scenario-unavailable')),
+        banner: box('#scenario-todo-banner')?.height ?? 0,
+        parts: Object.fromEntries([...document.querySelector('.pane-body-human').children]
+            .filter((e) => e.getBoundingClientRect().height > 0 && e.id !== 'chat')
+            .map((e) => [e.id || e.className, Math.round(e.getBoundingClientRect().height)])),
+    };
+}"""
+
+# R9 (WCAG 2.4.7): the focus ring of the focused chip, inside the strip's visible box (the
+# strip scrolls sideways and clips what overflows it).
+_C1_RING_JS = """() => {
+    const c = document.activeElement;
+    const g = document.getElementById('suggested-prompts');
+    const s = getComputedStyle(c);
+    const w = parseFloat(s.outlineWidth) || 0, o = parseFloat(s.outlineOffset) || 0;
+    const a = c.getBoundingClientRect(), b = g.getBoundingClientRect();
+    const out = Math.max(0, w + o);  // how far the ring passes the chip's border box
+    const top = b.top + g.clientTop, left = b.left + g.clientLeft;
+    return {chip: c.classList.contains('suggested-prompt'), visible: c.matches(':focus-visible'),
+        style: s.outlineStyle, w, o,
+        inside: a.top - out >= top - 0.5 && a.bottom + out <= top + g.clientHeight + 0.5
+            && a.left - out >= left - 0.5 && a.right + out <= left + g.clientWidth + 0.5};
+}"""
+
+
+def _c1_programme(r: Run, lang: str) -> tuple[list[str], list[str]]:
+    """The picker's scenarios, and those it leaves out (disabled), checked against the content."""
     page = r.page
-    measure_js = """() => {
-        const box = (s) => document.querySelector(s)?.getBoundingClientRect();
-        const chips = [...document.querySelectorAll('#suggested-prompts .suggested-prompt')];
-        const tops = new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top)));
-        return {
-            chat: box('#chat').height,
-            chips: chips.length, rows: tops.size,
-            noTitle: chips.filter((c) => c.title !== c.textContent).length,
-            todo: box('#scenario-todo-row')?.height ?? 0,
-            parts: Object.fromEntries([...document.querySelector('.pane-body-human').children]
-                .filter((e) => e.getBoundingClientRect().height > 0 && e.id !== 'chat')
-                .map((e) => [e.id || e.className, Math.round(e.getBoundingClientRect().height)])),
-            body: box('.pane-body-human').height,
-        };
-    }"""
-    worst: dict[str, tuple[float, str]] = {}
-    page.set_viewport_size({"width": 1280, "height": 720})
+    options = page.evaluate(
+        "() => [...document.querySelectorAll('#scenario-picker option')]"
+        ".filter(o => o.value && !o.value.includes(':'))"
+        ".map(o => [o.value, o.disabled, o.title || ''])"
+    )
+    ids = [v for v, disabled, _ in options if not disabled]
+    excluded = [f"{v} ({title})" for v, disabled, title in options if disabled]
+    expected = set(_content("fr", "scenarios.yaml")["scenarios"])
+    r.check(
+        {v for v, _, _ in options} == expected and len(ids) + len(excluded) == len(expected),
+        f"{lang} : le sélecteur propose les {len(expected)} scénarios du programme "
+        f"({len(ids)} jouables, {len(excluded)} grisés)",
+        f"jouables {ids} ; grisés {excluded} ; manquants {sorted(expected - set(ids))}",
+    )
+    return ids, excluded
+
+
+def _c1_relaunch(r: Run, sid: str) -> None:
+    if r.page.input_value("#scenario-picker") == sid:  # already active: no event
+        r.launch("bare_llm" if sid != "bare_llm" else "reasoning")
+    r.launch(sid)
+    time.sleep(0.3)
+
+
+def s_c1_tous_scenarios(r: Run) -> None:
+    """R9 (rule C1, every scenario): in fr and de, whatever scenario is launched, the
+    conversation area keeps 138 px at least at 1280 x 720, at 1536 x 864 (1080 p zoomed to
+    125 %), on the 900 to 950 px high screens under app.css' 999 px threshold and on two over it;
+    before the first turn and, on the tightest scenario, after it; at 1280 x 720 in projection
+    (C3 stage) too. Under 1000 px the suggested prompts stay on one row; a chip cut by its
+    ellipsis has its whole text in `title` (and only then); the focused chip shows whole, its
+    focus ring not clipped; the vertical wheel scrolls the row; the capped « À faire » row and
+    unavailable bricks' list are named tab stops when they scroll."""
+    page = r.page
+    worst: dict[tuple[str, int, int], tuple[float, str]] = {}
     for lang in ("fr", "de"):
+        page.set_viewport_size({"width": 1280, "height": 720})
         _switch_language(r, lang)
-        ids = page.evaluate(
-            "() => [...document.querySelectorAll('#scenario-picker option')]"
-            ".filter(o => o.value && !o.disabled && !o.value.includes(':')).map(o => o.value)"
-        )
-        r.check(
-            len(ids) >= 10, f"{lang} : le sélecteur propose les scénarios du programme", str(ids)
-        )
+        ids, excluded = _c1_programme(r, lang)
+        print(f"  {lang} : {len(ids)} scénarios jouables, grisés : {excluded or 'aucun'}")
+        ring_checked = wheel_checked = False
         for sid in ids:
-            if page.input_value("#scenario-picker") == sid:  # already active: no event
-                r.launch("bare_llm" if sid != "bare_llm" else "reasoning")
-            r.launch(sid)
-            time.sleep(0.3)
-            m = page.evaluate(measure_js)
-            if lang not in worst or m["chat"] < worst[lang][0]:
-                worst[lang] = (m["chat"], sid)
-            if m["chips"] >= 3:
-                # D3: the last chip, focused (Tab reaches it), scrolls into the strip's view.
-                seen = page.evaluate(
-                    """() => {
-                    const chips = document.querySelectorAll('#suggested-prompts .suggested-prompt');
-                    const last = chips[chips.length - 1];
-                    last.focus();
-                    return document.activeElement === last;
-                }"""
+            _c1_relaunch(r, sid)
+            for width, height in _C1_SIZES:
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.25)
+                m = page.evaluate(_C1_MEASURE_JS)
+                key = (lang, width, height)
+                if key not in worst or m["chat"] < worst[key][0]:
+                    worst[key] = (m["chat"], sid)
+                r.check(
+                    m["chat"] >= 138
+                    and (height >= 1000 or m["rows"] <= 1)
+                    and m["badTitle"] == 0
+                    and m["a11y"],
+                    f"{lang}, {width} x {height}, {sid} : la conversation garde 138 px",
+                    str(m),
                 )
-                time.sleep(1.5)  # the strip scrolls the focused chip into view
+            page.set_viewport_size({"width": 1280, "height": 720})
+            time.sleep(0.25)
+            if page.locator("#suggested-prompts .suggested-prompt").count() >= 3:
+                # D3: the last chip, focused, scrolls into the strip's view.
+                page.evaluate(
+                    "() => [...document.querySelectorAll('#suggested-prompts .suggested-prompt')]"
+                    ".at(-1).focus()"
+                )
+                time.sleep(1.2)
                 geo = page.evaluate(
                     """() => {
                     const last = document.activeElement;
                     const a = last.getBoundingClientRect();
-                    const g = document.querySelector('#suggested-prompts');
-                    const b = g.getBoundingClientRect();
+                    const b = document.querySelector('#suggested-prompts').getBoundingClientRect();
                     return {chip: last.className, left: a.left, right: a.right, gl: b.left,
-                        gr: b.right, scroll: g.scrollLeft, max: g.scrollWidth - g.clientWidth};
+                        gr: b.right};
                 }"""
                 )
-                seen = (
-                    seen
-                    and "suggested-prompt" in geo["chip"]
-                    and geo["left"] >= geo["gl"] - 1
-                    and geo["right"] <= geo["gr"] + 1
-                )
                 r.check(
-                    seen,
+                    "suggested-prompt" in geo["chip"]
+                    and geo["left"] >= geo["gl"] - 1
+                    and geo["right"] <= geo["gr"] + 1,
                     f"{lang}, {sid} : la dernière puce, au focus, est visible dans la rangée",
                     str(geo),
                 )
+                if not ring_checked:
+                    # WCAG 2.4.7: reached by the keyboard (Maj+Tab), its ring is not clipped.
+                    ring_checked = True
+                    page.keyboard.press("Shift+Tab")
+                    time.sleep(1.2)
+                    ring = page.evaluate(_C1_RING_JS)
+                    r.check(
+                        ring["chip"]
+                        and ring["visible"]
+                        and ring["style"] != "none"
+                        and ring["w"] >= 2
+                        and ring["inside"],
+                        f"{lang}, {sid} : le contour de focus d'une puce est entier, pas rogné",
+                        str(ring),
+                    )
+                if not wheel_checked:
+                    # R9: the vertical wheel over the row scrolls it sideways.
+                    wheel_checked = True
+                    strip = page.locator("#suggested-prompts")
+                    strip.evaluate("g => { g.scrollLeft = 0; }")
+                    sb = strip.bounding_box() or {"x": 0, "y": 0, "width": 0, "height": 0}
+                    page.mouse.move(sb["x"] + sb["width"] / 2, sb["y"] + sb["height"] / 2)
+                    page.mouse.wheel(0, 120)
+                    time.sleep(0.6)
+                    left = strip.evaluate("g => [g.scrollLeft, g.scrollWidth - g.clientWidth]")
+                    r.check(
+                        left[1] <= 0 or left[0] > 0,
+                        f"{lang}, {sid} : la molette fait défiler la rangée de prompts",
+                        str(left),
+                    )
+                page.locator("#composer-input").focus()
+        # After the first turn, on the tightest scenario at 1280 x 720.
+        tight = worst[(lang, 1280, 720)][1]
+        _c1_relaunch(r, tight)
+        r.send("Bonjour" if lang == "fr" else "Hallo")
+        for width, height in _C1_SIZES:
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.25)
+            m = page.evaluate(_C1_MEASURE_JS)
             r.check(
-                m["chat"] >= 138 and m["rows"] <= 1 and m["noTitle"] == 0,
-                f"{lang}, 1280 x 720, {sid} : la conversation garde 138 px, une rangée de prompts",
+                m["chat"] >= 138,
+                f"{lang}, {width} x {height}, {tight}, après le premier tour : 138 px",
                 str(m),
             )
-    print(f"  C1 le plus serré : {worst}")
+        # C3: projection (two panes on stage) at 1280 x 720, the banner at the page's head.
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _toggle_projection(page, stage=True)
+        time.sleep(0.4)
+        try:
+            for sid in ids:
+                _c1_relaunch(r, sid)
+                m = page.evaluate(_C1_MEASURE_JS)
+                key = (f"{lang} projection", 1280, 720)
+                if key not in worst or m["chat"] < worst[key][0]:
+                    worst[key] = (m["chat"], sid)
+                r.check(
+                    m["chat"] >= 138 and m["rows"] <= 1 and m["a11y"],
+                    f"{lang}, 1280 x 720, projection, {sid} : la conversation garde 138 px",
+                    str(m),
+                )
+        finally:
+            _toggle_projection(page)
+    for (lang, width, height), (chat, sid) in sorted(worst.items()):
+        print(f"  C1 le plus serré, {lang}, {width} x {height} : {chat:.0f} px ({sid})")
     page.set_viewport_size({"width": 1600, "height": 1000})
     _switch_language(r, "fr")
 
@@ -22332,8 +22458,47 @@ def s_scenario_todo(r: Run) -> None:
             popover_open = page.locator("#scenario-info-popover").evaluate(
                 "e => e.matches(':popover-open')"
             )
-            # R9: under 900 px of height the row is capped (it scrolls): its box, not the text's.
-            box = page.locator("#scenario-todo-row").bounding_box()
+            # R9: under 900 px of height the row is capped (it scrolls): the line's first row of
+            # text shows whole without scrolling, and the rest, if any, is reached by keyboard
+            # (the row is then a named tab stop, the arrows scroll it).
+            row = page.locator("#scenario-todo-row")
+            row.evaluate("e => { e.scrollTop = 0; }")
+            first = row.evaluate(
+                """row => {
+                const range = document.createRange();
+                range.selectNodeContents(document.getElementById('scenario-todo'));
+                const line = range.getClientRects()[0];
+                const r = row.getBoundingClientRect();
+                const top = r.top + row.clientTop;
+                return {line: line && [line.top, line.bottom], box: [top, top + row.clientHeight],
+                    over: row.scrollHeight > row.clientHeight + 1, tab: row.tabIndex,
+                    role: row.getAttribute('role'), name: row.getAttribute('aria-label')};
+            }"""
+            )
+            reached = True
+            if first["over"]:
+                row.focus()
+                page.keyboard.press("End")
+                time.sleep(0.4)
+                reached = page.evaluate(
+                    "() => { const e = document.activeElement; return e.id === 'scenario-todo-row'"
+                    " && e.scrollTop + e.clientHeight >= e.scrollHeight - 1; }"
+                )
+                row.evaluate("e => { e.scrollTop = 0; e.blur(); }")
+            r.check(
+                bool(first["line"])
+                and first["line"][0] >= first["box"][0] - 0.5
+                and first["line"][1] <= first["box"][1] + 0.5
+                and (
+                    not first["over"]
+                    or (first["tab"] == 0 and first["role"] == "region" and bool(first["name"]))
+                )
+                and reached,
+                f"{lang}, {width} px : la première ligne « À faire » se lit sans défiler, "
+                "la suite s'atteint au clavier",
+                f"{first} atteinte : {reached}",
+            )
+            box = row.bounding_box()
             chips = page.locator("#suggested-prompts").bounding_box()
             body = page.locator("section[data-pane='human'] .pane-body-human").bounding_box()
             chat = page.locator("#chat").bounding_box()

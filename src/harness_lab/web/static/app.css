@@ -5784,14 +5784,16 @@ body > .site-nav {
   outline-offset: 2px;
 }
 
-/* R9 (rule C1, every scenario): under 900 px of height (1280 x 720), the strips above the field
-   have a bounded height, so the conversation keeps its 138 px whatever the scenario and the
-   language. Nothing is dropped: the suggested prompts sit on one row that scrolls sideways (each
-   chip is cut with an ellipsis, its whole text is in its `title` and its accessible name; a
-   focused chip scrolls into view, so all stay reachable and usable by keyboard), the « À faire »
-   line and the unavailable bricks' list keep their text in a box that scrolls (a scroll box
-   with no focusable content is itself a tab stop in current browsers). */
-@media (max-height: 899px) {
+/* R9 (rule C1, every scenario): under 1000 px of height (1280 x 720, the 900 to 950 px high
+   screens, a 1080 p screen zoomed to 125 %), the strips above the field have a bounded height,
+   so the conversation keeps its 138 px whatever the scenario and the language (at 900 px, without
+   it, the wrapped prompts left it 126 px in German). Nothing is dropped: the suggested prompts sit
+   on one row that scrolls sideways (each chip is cut with an ellipsis, its whole text is in its
+   accessible name and, when cut, its `title`; a focused chip scrolls into view, so all stay
+   reachable and usable by keyboard; the vertical wheel scrolls the row, app.js), the « À faire »
+   line and the unavailable bricks' list keep their text in a box that scrolls (app.js makes it a
+   named tab stop while it overflows). */
+@media (max-height: 999px) {
   .suggested-prompts {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -5822,6 +5824,12 @@ body > .site-nav {
 
   .suggested-prompt {
     min-height: 24px;
+  }
+
+  /* WCAG 2.4.7: the strip clips what passes its box (it scrolls sideways), so the focus ring is
+     drawn inside the chip, against its border, never cut. */
+  .suggested-prompt:focus-visible {
+    outline-offset: -3px;
   }
 
   .scenario-unavailable {

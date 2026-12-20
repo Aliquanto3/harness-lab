@@ -22,7 +22,7 @@
 
 ### Corrections
 
-- **La conversation garde sa place sur tous les scénarios** (R9) : à 1280 x 720 (moins de 900 px de haut), les prompts suggérés tiennent sur une seule rangée qui défile de côté (texte complet au survol et au focus, nom accessible inchangé), la ligne « À faire » et la liste des briques indisponibles sont bornées à deux rangées et défilent ; la conversation fait au moins 138 px dans tous les scénarios du programme, en français et en allemand (97 px et 81 px auparavant sur « Outils natifs »).
+- **La conversation garde sa place sur tous les scénarios** (R9) : sous 1000 px de haut (1280 x 720, écrans de 900 à 950 px, écran 1080 p zoomé à 125 %), les prompts suggérés tiennent sur une seule rangée qui défile de côté (à la molette aussi ; texte complet au focus, et au survol pour une puce coupée ; nom accessible inchangé), la ligne « À faire » et la liste des briques indisponibles sont bornées à deux rangées et défilent (zone nommée atteignable au clavier quand elle déborde) ; la conversation fait au moins 138 px dans les 37 scénarios du programme, en français et en allemand, avant et après le premier tour et en projection (97 px et 81 px auparavant sur « Outils natifs » à 1280 x 720, 126 px en allemand à 1366 x 900).
 
 ### Limites
 
