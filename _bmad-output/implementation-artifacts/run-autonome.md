@@ -545,3 +545,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 08:09 · run · décision · Anaël : « OK pour passer à 5 stories en parallèle sur ce PC en plafond tout en mesurant et en testant des optimisations » ; mesure RAM, processeur et file E2E toutes les 2 min (scratchpad mesure-charge.csv) · 59a35c9b
 - 2026-12-20 08:16 · G5 · dev · fini : atelier LLM, réponse libre puis contrainte par grammaire, cloud grisé avec raison ; E2E llm_structured 30/30 · ff898563
 - 2026-12-20 08:16 · G5 · second-avis · lancé · ff898563
+- 2026-12-20 08:19 · G5 · second-avis · 1 medium (grammaire qui laisse passer du JSON invalide : 04, tabulation), 5 low · ff898563
+- 2026-12-20 08:19 · G5 · review · lancé · ff898563
