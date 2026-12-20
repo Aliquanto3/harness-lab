@@ -16,33 +16,33 @@ warning:
   cancel_text: Abbrechen
   row_text: "{libelle}: {valeur}."
   icons:
-    sent: "📤"
-    provider: "🏢"
-    unseen: "👁️"
+    sent: "send"
+    provider: "building"
+    unseen: "eye-off"
   rows:
     training:
-      icon: "🎓"
+      icon: "cap"
       label_text: Training
     retention:
-      icon: "🗄️"
+      icon: "database"
       label_text: Aufbewahrung
     offer:
-      icon: "💳"
+      icon: "card"
       label_text: Angebot
     region:
-      icon: "🇪🇺"
+      icon: "flag-eu"
       label_text: Europa
     key:
-      icon: "🔑"
+      icon: "key"
       label_text: Schlüssel
     before:
-      icon: "⚠️"
+      icon: "warn"
       label_text: Vor dem ersten Aufruf
     notes:
-      icon: "📝"
+      icon: "note"
       label_text: Gut zu wissen
     terms_checked:
-      icon: "📅"
+      icon: "calendar"
       label_text: Bedingungen geprüft am
       row_text: "{libelle} {valeur}."
 

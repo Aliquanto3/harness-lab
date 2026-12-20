@@ -438,7 +438,7 @@ def _cloud_warning_table(r: Run, dialog) -> None:
     rows = table.locator("tr").evaluate_all(
         "(trs) => trs.map((tr) => ({key: tr.dataset.row,"
         " scope: tr.querySelector('th').getAttribute('scope'),"
-        " icon: tr.querySelector('th [aria-hidden=true]')?.textContent ?? '',"
+        " icon: tr.querySelector('th [aria-hidden=true] svg use')?.getAttribute('href') ?? '',"
         " label: [...tr.querySelector('th').childNodes]"
         ".filter((n) => n.nodeType === 3).map((n) => n.textContent).join(''),"
         " value: tr.querySelector('td').textContent}))"
@@ -1530,7 +1530,7 @@ _DIAGRAM_SETUP_JS = """async () => {
     const a = box(said), b = box(mute);
     return [
       d.wire(`M${a.r},${a.cy} H${b.l}`, 'diagram-wire'),
-      d.marker(b.cx, b.b + 14, '✋', 'is-stop'),
+      d.marker(b.cx, b.b + 14, 'hand', 'is-stop'),
     ];
   });
   const hidden = document.createElement('div');
@@ -1631,7 +1631,8 @@ def _diagram_module_checks(r: Run) -> None:
     drawn = page.evaluate(
         """() => { const { host, hidden, draws, said, mute } = window.__e2eDiagram;
         return { paths: host.querySelectorAll(':scope > .diagram-wires .diagram-wire').length,
-          stop: host.querySelector(':scope > .diagram-wires .diagram-marker.is-stop')?.textContent,
+          stop: host.querySelector(':scope > .diagram-wires .diagram-marker.is-stop use')
+            ?.getAttribute('href').split('#i-')[1],
           hidden: hidden.querySelector('.diagram-wires').childElementCount,
           hiddenDraws: draws.hidden,
           lit: said.classList.contains('is-active') && !mute.classList.contains('is-active'),
@@ -1639,7 +1640,7 @@ def _diagram_module_checks(r: Run) -> None:
     )
     r.check(
         drawn["paths"] == 1
-        and drawn["stop"] == "✋"
+        and drawn["stop"] == "hand"
         and drawn["hidden"] == 0
         and drawn["hiddenDraws"] == 0
         and drawn["lit"]
@@ -2777,7 +2778,7 @@ def _outbound_card(r: Run) -> None:
     card = r.card("Outils")
     summary = card.locator(".brick-outbound").first.inner_text()
     r.check(
-        summary.strip() == "🌐 Sort du poste : Jours fériés, Résumé Wikipédia, Lecture de page web",
+        summary.strip() == "Sort du poste : Jours fériés, Résumé Wikipédia, Lecture de page web",
         "carte Outils, repliée : une ligne, seules les options activées qui sortent du poste",
         summary,
     )
@@ -3159,7 +3160,7 @@ def s_disciplines(r: Run) -> None:
     )
     r.check(
         r.card("Outils").locator(".brick-network").inner_text().strip() == "RÉSEAU",
-        "carte Outils : puce « 🌐 RÉSEAU »",
+        "carte Outils : puce « RÉSEAU » et son globe",
     )
     bricks_pane = r.page.locator('.pane[data-pane="bricks"]')
     r.check(
@@ -3588,7 +3589,7 @@ def _top_bar_problems(r: Run, chip) -> list[str]:
     return problems
 
 
-def _display_menu_picker(r: Run, words: str = "◐ Système") -> str:
+def _display_menu_picker(r: Run, words: str = "Système") -> str:
     """Languages (2/5): '' when « Affichage ▾ » shows the theme's symbol, opens on its three
     controls, each whole in the window, the theme picker with its words, and the keyboard
     changes the theme through it (the face following); else what is wrong. Back to
@@ -3718,7 +3719,7 @@ def _themes(r: Run, errors: list[str]) -> None:
     )
     r.check(
         picker.input_value() == "system"
-        and options == [["system", "◐ Système"], ["light", "☀ Clair"], ["dark", "☾ Sombre"]],
+        and options == [["system", "Système"], ["light", "Clair"], ["dark", "Sombre"]],
         "#theme-picker : « Système », puis Clair et Sombre",
         f"{picker.input_value()} {options}",
     )
@@ -4498,8 +4499,8 @@ def s_linked_view(r: Run) -> None:
     answer = next((s for s in steps if s["name"] == "Répond"), {})
     r.check(
         "Résumé Wikipédia" in network.get("title", "")
-        and network.get("net") == "🌐 RÉSEAU → fr.wikipedia.org",
-        "la ligne réseau nomme l'outil et « 🌐 RÉSEAU → fr.wikipedia.org »",
+        and network.get("net") == "RÉSEAU → fr.wikipedia.org",
+        "la ligne réseau nomme l'outil et « RÉSEAU → fr.wikipedia.org » (globe dessiné)",
         str(network),
     )
     r.check(
@@ -4789,10 +4790,14 @@ def _schema_h5_pending(r: Run) -> None:
         lambda: stop.count() == 1 and "is-active" in (hook.get_attribute("class") or ""), 5
     )
     paths = page.locator("#schema .diagram-wires .diagram-path").count()
-    marker = stop.text_content() if stop.count() == 1 else ""
+    marker = (
+        (stop.locator("use").get_attribute("href") or "").rsplit("#i-", 1)[-1]
+        if stop.count() == 1
+        else ""
+    )
     r.check(
-        ok and marker == "✋" and paths >= 1,
-        "E032 : H5 attend : halo sur H5, chemin arrêté avant la frontière sur ✋",
+        ok and marker == "hand" and paths >= 1,
+        "E032 : H5 attend : halo sur H5, chemin arrêté avant la frontière sur la main",
         f"marqueur {marker!r} · chemins {paths} · H5 {hook.get_attribute('class')}",
     )
     # Lot 2 (2026-10-04): the shared halo and wires as the page computes them.
@@ -4815,17 +4820,21 @@ def _schema_h5_pending(r: Run) -> None:
 
 def _schema_blocked_while_running(r: Run) -> None:
     """E032: H1 blocked the tool: while the turn goes on, H1 lit and the path stopped at the
-    strip on ✖."""
+    strip on the cross."""
     page = r.page
     hook = page.locator('#schema .arch-hook[data-component="hooks.h1"]')
     block = page.locator("#schema .diagram-wires .diagram-marker.is-block")
     ok, _ = r.poll(
         lambda: block.count() == 1 and "is-active" in (hook.get_attribute("class") or ""), 20
     )
-    marker = block.text_content() if block.count() == 1 else ""
+    marker = (
+        (block.locator("use").get_attribute("href") or "").rsplit("#i-", 1)[-1]
+        if block.count() == 1
+        else ""
+    )
     r.check(
-        ok and marker == "✖",
-        "E032 : H1 a bloqué, le tour continue : halo sur H1, chemin arrêté à la bande sur ✖",
+        ok and marker == "cross",
+        "E032 : H1 a bloqué, le tour continue : halo sur H1, chemin arrêté à la bande sur la croix",
         f"marqueur {marker!r} · H1 {hook.get_attribute('class')}",
     )
 
@@ -4930,7 +4939,7 @@ def _h1_block_cleared(r: Run) -> None:
     node = r.page.locator('#schema .arch-hook[data-component="hooks.h1"]')
     r.check(
         node.count() == 1 and "is-blocked" in (node.get_attribute("class") or ""),
-        "#16 : H1 dit « ✖ a bloqué » avant « Vider la conversation »",
+        "#16 : H1 dit « a bloqué » (croix) avant « Vider la conversation »",
         (node.get_attribute("class") or "") if node.count() else "absent",
     )
     seq = r.ev.mark()
@@ -4940,8 +4949,8 @@ def _h1_block_cleared(r: Run) -> None:
         lambda: node.count() == 1 and "is-blocked" not in (node.get_attribute("class") or ""), 5
     )
     r.check(
-        gone and "✖" not in node.inner_text(),
-        "#16 : après « Vider la conversation », H1 ne dit plus « ✖ a bloqué »",
+        gone and node.locator("svg use[href$='#i-cross']").count() == 0,
+        "#16 : après « Vider la conversation », H1 ne dit plus « a bloqué »",
         f"{node.get_attribute('class')} · {node.inner_text()!r}",
     )
 
@@ -5569,7 +5578,7 @@ def s_hooks(r: Run) -> None:
     r.check(any(d["hook"] == "h2" for d in decided), "H2 journalise")
     r.check(ended["payload"]["status"] == "completed", "le tour se termine")
     _turn_rendered_ended(r, ended["turn_id"])
-    blocked = f"· ✖ {_ui_catalogue('fr')['main.schema.hook_blocked']}"
+    blocked = f"· {_ui_catalogue('fr')['main.schema.hook_blocked']}"
     _hook_strip_state(r, "h1", "is-blocked", blocked)
     row = _step(r, "Hook H1")
     links = (row.get_attribute("data-links") or "") if row.count() else ""
@@ -6679,8 +6688,9 @@ def s_rag(r: Run) -> None:
     )
     chip = r.page.locator('#schema .arch-chip[data-component="rag.retriever"]')
     r.check(
-        "📚" in chip.inner_text() and "processus local" in (chip.get_attribute("title") or ""),
-        "schéma : la puce 📚 du RAG, son infobulle nomme le modèle d'embedding",
+        chip.locator("svg use[href$='#i-layers']").count() == 1
+        and "processus local" in (chip.get_attribute("title") or ""),
+        "schéma : la puce (pile) du RAG, son infobulle nomme le modèle d'embedding",
         chip.get_attribute("title") or "",
     )
     expect(r.page.locator('#schema .arch-node[data-component="file.rag_index"]')).to_be_visible()
@@ -6732,8 +6742,8 @@ def s_rag(r: Run) -> None:
     figure = step.locator(".turn-step-figure").inner_text()
     r.check(
         re.match(r"3 extraits · ", figure) is not None
-        and "⚙ harnais" in step.locator(".turn-step-actor").inner_text(),
-        "Orchestration : « 📚 Recherche RAG », acteur harnais, « 3 extraits · durée »",
+        and "harnais" in step.locator(".turn-step-actor").inner_text(),
+        "Orchestration : « Recherche RAG », acteur harnais, « 3 extraits · durée »",
         figure,
     )
     r.check(
@@ -7071,8 +7081,8 @@ def s_rag_rerank(r: Run) -> None:
     figure = step.locator(".turn-step-figure").inner_text()
     r.check(
         re.match(r"3 gardés sur 8 · ", figure) is not None
-        and "⚙ harnais" in step.locator(".turn-step-actor").inner_text(),
-        "Orchestration : « ↕️ Reranking », acteur harnais, « 3 gardés sur 8 · durée »",
+        and "harnais" in step.locator(".turn-step-actor").inner_text(),
+        "Orchestration : « Reranking », acteur harnais, « 3 gardés sur 8 · durée »",
         figure,
     )
     search_figure = _rag_step(r).locator(".turn-step-figure").inner_text()
@@ -7412,7 +7422,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(
         kinds[0] == "host" and kinds[-1] == "host",
         "flèches déduites : Hôte → Client « lance le serveur », Client → Hôte "
-        "« 🔧 2 · 📄 1 · 💬 1 »",
+        "« Outils 2 · Ressources 1 · Prompts 1 »",
         str(kinds),
     )
     tabs = [page.locator(f"#mcp-tab-{k}").inner_text() for k in ("tools", "resources", "prompts")]
@@ -7420,7 +7430,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         tabs[0].endswith("Outils 5")
         and tabs[1].endswith("Ressources 1")
         and tabs[2].endswith("Prompts 1"),
-        "onglets des primitives : 🔧 Outils 5 · 📄 Ressources 1 · 💬 Prompts 1",
+        "onglets des primitives : Outils 5 · Ressources 1 · Prompts 1",
         str(tabs),
     )
     full = page.locator("#mcp-model-body .mcp-total-number").inner_text()
@@ -8539,8 +8549,9 @@ def s_compression(r: Run) -> None:
     )
     chip = r.page.locator('#schema .arch-chip[data-component="compression.compressor"]')
     r.check(
-        "🗜️" in chip.inner_text() and "Headroom 0.38.0" in (chip.get_attribute("title") or ""),
-        "schéma : la puce 🗜️ du compresseur, dans le processus du harnais",
+        chip.locator("svg use[href$='#i-compress']").count() == 1
+        and "Headroom 0.38.0" in (chip.get_attribute("title") or ""),
+        "schéma : la puce (compression) du compresseur, dans le processus du harnais",
         chip.get_attribute("title") or "",
     )
 
@@ -8611,8 +8622,8 @@ def s_compression(r: Run) -> None:
     figure = step.locator(".turn-step-figure").inner_text()
     r.check(
         re.search(r"→ .*tokens \(−\d+ %\)", figure) is not None
-        and "⚙ harnais" in step.locator(".turn-step-actor").inner_text(),
-        "Orchestration : « 🗜️ Compression (Headroom) », acteur harnais, avant → après",
+        and "harnais" in step.locator(".turn-step-actor").inner_text(),
+        "Orchestration : « Compression (Headroom) », acteur harnais, avant → après",
         figure,
     )
     step.locator(".turn-step-line").click()
@@ -10042,8 +10053,8 @@ def s_model_switch(r: Run) -> None:
     """Story 17: the hot switch from the top bar (warning, stopwatch, conversation kept, model
     line, replay, compare), then back from the diagnostic, with no « relancez »."""
     page = r.page
-    a_label = "☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
-    b_label = f"☁️ RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}"
+    a_label = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+    b_label = f"RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}"
     r.launch("short_memory")
     r.send("Je m'appelle Pascal.")
     options = _picker_options(r)
@@ -10321,9 +10332,9 @@ def _slow_probe_stopped(r: Run) -> None:
 
 
 LLAMA_FILE = "faux-llama-server.gguf"
-LLAMA_OPTION = f"🏠 Local · llama-server · {LLAMA_FILE}"
+LLAMA_OPTION = f"Local · llama-server · {LLAMA_FILE}"
 # Story 25: the fake Ollama's `details` give its size (and its publisher, Qwen).
-OLLAMA_OPTION = "🏠 Local · Ollama · faux-ollama:latest · 0.6B"
+OLLAMA_OPTION = "Local · Ollama · faux-ollama:latest · 0.6B"
 
 
 def s_local_server(r: Run) -> None:
@@ -10553,9 +10564,7 @@ def s_local_server(r: Run) -> None:
     # Back to the cloud fake model: `relaunch` expects it saved.
     r.wait_idle()
     seq = r.ev.mark()
-    page.select_option(
-        "#model-picker", label="☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
-    )
+    page.select_option("#model-picker", label="RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake")
     page.click("#model-picker-apply")
     page.click("#cloud-warning-confirm")
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
@@ -10582,9 +10591,7 @@ def s_local_server(r: Run) -> None:
     expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
     r.wait_idle()
     seq = r.ev.mark()
-    page.select_option(
-        "#model-picker", label="☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
-    )
+    page.select_option("#model-picker", label="RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake")
     page.click("#model-picker-apply")
     page.click("#cloud-warning-confirm")
     r.ev.wait("model_load_ended", seq, timeout=30)
@@ -11670,8 +11677,8 @@ def s_model_catalog(r: Run) -> None:
     )
     texts = [o["text"] for g in groups for o in g["options"]]
     r.check(
-        bool(texts) and all(t.startswith(("🏠 Local · ", "☁️ RÉSEAU · ")) for t in texts),
-        "sélecteur : chaque modèle commence par « 🏠 Local · » ou « ☁️ RÉSEAU · »",
+        bool(texts) and all(t.startswith(("Local · ", "RÉSEAU · ")) for t in texts),
+        "sélecteur : chaque modèle commence par « Local · » ou « RÉSEAU · »",
         str(texts),
     )
     r.check(
@@ -11713,11 +11720,11 @@ def s_model_catalog(r: Run) -> None:
     expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
     current = page.locator('.site-nav a[aria-current="page"]')
     r.check(
-        current.inner_text() == "🛠️ Modèles"
+        current.inner_text() == "Modèles"
         and page.locator('.site-nav a[href="/models"]').count() == 0
         and page.title() == "HarnessLab — Modèles"
         and page.locator("h1").inner_text() == "Modèles",
-        "« Tableau des modèles… » : la page « Modèles », « 🛠️ Modèles » courant",
+        "« Tableau des modèles… » : la page « Modèles », « Modèles » courant",
         current.inner_text(),
     )
     page.goto(f"{r.stack.app_url}/models")
@@ -11786,7 +11793,7 @@ def s_model_catalog(r: Run) -> None:
         and page.locator("#cloud-models .model-card.is-provider").count() == providers
         and tags.count() == own_models
         and all("RÉSEAU" in t for t in tags.all_inner_texts()),
-        "zone cloud : une carte par fournisseur, puis une carte « 🌐 RÉSEAU · {fournisseur} » par "
+        "zone cloud : une carte par fournisseur, puis une carte « RÉSEAU · {fournisseur} » par "
         "modèle déclaré sans fournisseur",
         f"{network.count()} cartes, {providers} fournisseurs, {own_models} modèles sans "
         "fournisseur",
@@ -11831,9 +11838,9 @@ def s_model_catalog(r: Run) -> None:
     # One truth: the reasoning card after the load and the table say the same.
     r.goto_app()
     r.launch("bare_llm")
-    a_label = "☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+    a_label = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
     try:
-        _pick_model(r, f"☁️ RÉSEAU · Faux fournisseur R (e2e) · {REASONING_MODEL}")
+        _pick_model(r, f"RÉSEAU · Faux fournisseur R (e2e) · {REASONING_MODEL}")
         card = r.card("Raisonnement")
         locked = card.locator(".brick-lock").count() == 1
         _open_models_page(r)
@@ -11942,10 +11949,10 @@ def _models_page_language(r: Run) -> None:
         r.check(
             page.url.endswith("/diagnostic")
             and _html_lang(r) == "en"
-            and (home, current) == ("Harness", "🛠️ Models")
+            and (home, current) == ("Harness", "Models")
             and page.locator("#language-picker-code").inner_text() == "EN",
             "/diagnostic : « English » choisi, la page se recharge en anglais (barre commune "
-            "« Harness », « 🛠️ Models » courant, « EN »)",
+            "« Harness », « Models » courant, « EN »)",
             f"{page.url} · lang={_html_lang(r)} · {home} · {current}",
         )
     finally:
@@ -11955,7 +11962,7 @@ def _models_page_language(r: Run) -> None:
         r.check(r.state()["language"] == "fr", "nettoyage : retour au français")
 
 
-A_LABEL = "☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+A_LABEL = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
 
 
 def _window_panel(r: Run) -> None:
@@ -12275,9 +12282,9 @@ def s_reasoning_locked(r: Run) -> None:
     """Story 33: a model that always reasons locks the Reasoning card (🔒, « Imposé par ce
     modèle »); back on entry A, the lock goes."""
     r.launch("bare_llm")
-    a_label = "☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+    a_label = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
     try:
-        _pick_model(r, f"☁️ RÉSEAU · Faux fournisseur R (e2e) · {REASONING_MODEL}")
+        _pick_model(r, f"RÉSEAU · Faux fournisseur R (e2e) · {REASONING_MODEL}")
         card = r.card("Raisonnement")
         toggle = card.locator(".brick-head input.brick-toggle")
         r.check(
@@ -12313,9 +12320,9 @@ def s_reasoning_dropped(r: Run) -> None:
     its figure « historique réécrit », at both levels; the log's summary « {reason} · {path} »."""
     page = r.page
     r.launch("subagent")
-    a_label = "☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+    a_label = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
     try:
-        _pick_model(r, f"☁️ RÉSEAU · {ANTHROPIC_PROVIDER} · {ANTHROPIC_MODEL}")
+        _pick_model(r, f"RÉSEAU · {ANTHROPIC_PROVIDER} · {ANTHROPIC_MODEL}")
         seq = r.ev.mark()
         ended = r.send(_prompts("subagent")[0] + " [jeté]")
         r.check(
@@ -12378,7 +12385,7 @@ def s_reasoning_dropped(r: Run) -> None:
 
 # ---------- Gemini (Google AI Studio): the shape of its bodies ----------
 
-GEMINI_LABEL = f"☁️ RÉSEAU · {GEMINI_PROVIDER} · {GEMINI_MODEL}"
+GEMINI_LABEL = f"RÉSEAU · {GEMINI_PROVIDER} · {GEMINI_MODEL}"
 
 
 def _gemini_turn(r: Run, prompt: str, tool: str) -> tuple[list[dict], list[dict], dict]:
@@ -12476,9 +12483,9 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         and ", soit " in title
         and "€" not in title
         and detail == title
-        and (not green or (footprint.startswith("🍃 ") and footprint.endswith(" g CO₂e"))),
+        and (not green or (footprint.strip()[:1].isdigit() and footprint.endswith(" g CO₂e"))),
         "FinOps : « Dépense … $ » dans la barre commune, la phrase entière (en dollars, sans €) en "
-        "infobulle et dans son panneau « Bilan de la séance » (« 🍃 » avec une empreinte)",
+        "infobulle et dans son panneau « Bilan de la séance » (la feuille et l'empreinte)",
         f"{text!r} · {title} · {footprint!r} · {spend}",
     )
     cap = r.state().get("max_session_usd")
@@ -12557,7 +12564,7 @@ def _footprint_line(r: Run) -> tuple[str, str]:
 
 def _session_footprint(r: Run, what: str) -> None:
     """GreenOps: the turn's footprint in its head, the session's in the top bar (lot 1 of
-    2026-10-04: its own line, « 🍃 … g CO₂e », always shown; its sentence in the tooltip), the
+    2026-10-04: its own line, « leaf … g CO₂e », always shown; its sentence in the tooltip), the
     bar whole at 1600, 1440 and 1280 px, normal and projection mode."""
     page = r.page
     head = page.locator("#orch-scroll .turn-group .turn-group-figures").last.inner_text()
@@ -12574,10 +12581,10 @@ def _session_footprint(r: Run, what: str) -> None:
         and " g CO₂e" in title
         and detail == title
         and spend.get("impact_calls", 0) >= 1
-        and grams.startswith("🍃 ")
+        and grams.strip()[:1].isdigit()
         and grams.endswith(" g CO₂e"),
         f"GreenOps ({what}) : l'empreinte de la séance dans le panneau « Bilan de la séance » du "
-        "bouton Dépense, « 🍃 » sur sa propre ligne (sa phrase en infobulle)",
+        "bouton Dépense, la feuille sur sa propre ligne (sa phrase en infobulle)",
         f"{grams!r} · {title} · {spend.get('impact_calls')}",
     )
     # The bar whole with the session's block, at every width of the themes' check, in normal
@@ -12658,7 +12665,7 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
         detail, amounts = _spend_panel(r)
         r.check(
             amount == "0 $"
-            and amounts.startswith("🍃 ")
+            and amounts.strip()[:1].isdigit()
             and amounts.endswith(" g CO₂e")
             and title.startswith("Empreinte estimée de la séance : ")
             and "$" not in title
@@ -12777,7 +12784,7 @@ def s_gemini_shape(r: Run) -> None:
     )
 
 
-PRICED_LABEL = f"☁️ RÉSEAU · {PRICED_PROVIDER} · {PRICED_MODEL}"
+PRICED_LABEL = f"RÉSEAU · {PRICED_PROVIDER} · {PRICED_MODEL}"
 
 
 def s_priced_estimate(r: Run) -> None:
@@ -17711,7 +17718,7 @@ def _rag_lab_views(r: Run) -> None:
     passes into « Dérouler », the steps arrive one by one, the step running lit with its
     components, its wires flowing; at the end, Generation « terminée » with the model's answer
     (lot 5c-3) and « rejouez avec ◀ ▶ »; ◀ ▶ replay; the same state after a reload; a step in
-    error: its ✖ and its error in the focus."""
+    error: its cross and its error in the focus."""
     page = r.page
     state = r.api("GET", "/api/rag_lab").json()
     uses = {s["key"]: [u["component"] for u in s["uses"]] for s in state["catalog"]["steps"]}
@@ -17947,7 +17954,7 @@ def _rag_lab_views(r: Run) -> None:
         and bool(failed["error"])
         and failed["rows"] == keys[:8]
         and after["focus"] == "context",
-        "étape en erreur : le run s'arrête sur Reranking, pastille ✖ et l'erreur dans le "
+        "étape en erreur : le run s'arrête sur Reranking, pastille croix et l'erreur dans le "
         "focus ; ▶ montre la suite",
         str({k: failed[k] for k in ("focus", "run", "pill", "error", "rows")})[:300],
     )
@@ -19429,9 +19436,9 @@ def s_claude_cache(r: Run) -> None:
     r.goto_app()
     r.wait_idle()
     r.launch("system_prompt")
-    a_label = "☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+    a_label = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
     try:
-        _pick_model(r, f"☁️ RÉSEAU · {ANTHROPIC_PROVIDER} · {ANTHROPIC_MODEL}")
+        _pick_model(r, f"RÉSEAU · {ANTHROPIC_PROVIDER} · {ANTHROPIC_MODEL}")
         group = page.locator("#claude-cache")
 
         def open_panel() -> None:
@@ -20050,7 +20057,7 @@ def s_cache_module(r: Run) -> None:
     )
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake
     # model at the end (`relaunch` expects it saved).
-    cloud = "☁️ RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+    cloud = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
     page.locator("#model-picker").blur()
     seq = r.ev.mark()
     page.select_option("#model-picker", label=LLAMA_OPTION)
@@ -21996,7 +22003,7 @@ def s_effacement_annulable(r: Run) -> None:
     card.get_by_role("button", name="Refuser", exact=True).click()
     r.ev.wait("approval_resolved", seq, timeout=10)
     # 5. The cloud warning: the focus is on « Annuler ».
-    b_label = f"☁️ RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}"
+    b_label = f"RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}"
     r.wait_idle()
     page.select_option("#model-picker", label=b_label)
     page.click("#model-picker-apply")

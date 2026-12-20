@@ -24,6 +24,7 @@
 //   panel carries what the gauge said (the euros, the cap, the footprint, the reset).
 
 import { announceFloating, closeWhenOtherOpens } from "./floating.js";
+import { prependIcon } from "./icons.js"; // C6
 import { dateTimeFormat, has, numberFormat, rangeText, ready, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -362,7 +363,8 @@ function renderSpendPanel() {
   const footprint = $("bar-spend-footprint");
   const green = (c.impact_calls ?? 0) > 0;
   if (footprint) {
-    footprint.textContent = green ? `🍃 ${rangeText(c.energy_wh_min, c.energy_wh_max, "Wh")} · ${rangeText(c.gco2e_min, c.gco2e_max, "g CO₂e")}` : "";
+    footprint.textContent = green ? `${rangeText(c.energy_wh_min, c.energy_wh_max, "Wh")} · ${rangeText(c.gco2e_min, c.gco2e_max, "g CO₂e")}` : "";
+    if (green) prependIcon(footprint, "leaf");
     footprint.hidden = !green;
   }
   const detail = $("bar-spend-detail");

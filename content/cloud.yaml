@@ -19,34 +19,35 @@ warning:
   cancel_text: Annuler
   # Une ligne du tableau dans le texte brut (infobulle) ; {libelle} et {valeur} sont remplacés.
   row_text: "{libelle} : {valeur}."
+  # C6 : `icon` et `icons` nomment un pictogramme de static/icons.svg (symbole `i-<nom>`), pas un émoji.
   icons:
-    sent: "📤"
-    provider: "🏢"
-    unseen: "👁️"
+    sent: "send"
+    provider: "building"
+    unseen: "eye-off"
   rows:
     training:
-      icon: "🎓"
+      icon: "cap"
       label_text: Entraînement
     retention:
-      icon: "🗄️"
+      icon: "database"
       label_text: Conservation
     offer:
-      icon: "💳"
+      icon: "card"
       label_text: Offre
     region:
-      icon: "🇪🇺"
+      icon: "flag-eu"
       label_text: Europe
     key:
-      icon: "🔑"
+      icon: "key"
       label_text: Clé
     before:
-      icon: "⚠️"
+      icon: "warn"
       label_text: Avant le premier appel
     notes:
-      icon: "📝"
+      icon: "note"
       label_text: À savoir
     terms_checked:
-      icon: "📅"
+      icon: "calendar"
       label_text: Conditions relues le
       row_text: "{libelle} {valeur}."
 

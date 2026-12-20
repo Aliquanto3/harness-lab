@@ -10,6 +10,7 @@
 import { dateTimeFormat, has, ready, t } from "./i18n.js";
 import { BAR_MODEL_KINDS, feedBar } from "./bar.js";
 import { installDetails } from "./install-hint.js"; // B5b
+import { icon } from "./icons.js"; // C6 (K-06, I-17)
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,10 +23,12 @@ function chipClass(level) {
   return level === "low" ? "" : ` status-chip-${level}`;
 }
 
-function chip(text, level) {
+// `pictogram`: a drawing before the words (C6), the words always written.
+function chip(text, level, pictogram) {
   const el = document.createElement("span");
   el.className = `status-chip${chipClass(level)}`;
   el.textContent = text;
+  if (pictogram) el.prepend(icon(pictogram, pictogram === "person" ? "ico-ask" : ""), " ");
   return el;
 }
 
@@ -36,13 +39,15 @@ function ruleText(rule) {
 // Story 17.5: the matrix's own Règle column, a status-chip (maquette-securite.html,
 // ux-securite.md) rather than plain text, with the same levels as the legend below it.
 const RULE_LEVEL = { allow: "low", ask: "mid", deny: "high" };
+// C6: « Demander » is a person (the user decides), in the orange of « à confirmer ».
+const RULE_ICON = { allow: "check", ask: "person", deny: "cross" };
 
 function ruleLevel(rule) {
   return RULE_LEVEL[rule] ?? "off"; // "mixed"
 }
 
 function ruleChip(rule) {
-  return chip(ruleText(rule), ruleLevel(rule));
+  return chip(ruleText(rule), ruleLevel(rule), RULE_ICON[rule]);
 }
 
 // Story 17.5: a filter that keeps nothing says so. The live region stays in the page and only
@@ -226,7 +231,7 @@ function matrixRow(row) {
     const write = document.createElement("span");
     write.className = "mx-write";
     write.setAttribute("aria-hidden", "true"); // decorative: `nature_text` already says « écriture »
-    write.textContent = "✎";
+    write.appendChild(icon("pencil"));
     tool.append(write);
   }
   const nature = document.createElement("td");
@@ -270,9 +275,9 @@ function renderMatrix(rows) {
   const legend = $("sec-matrix-legend");
   if (legend) {
     legend.replaceChildren(
-      legendEntry(chip(t("mcp.policy.rule.allow"), "low"), t("security.matrix.legend_allow")),
-      legendEntry(chip(t("mcp.policy.rule.ask"), "mid"), t("security.matrix.legend_ask")),
-      legendEntry(chip(t("mcp.policy.rule.deny"), "high"), t("security.matrix.legend_deny")),
+      legendEntry(chip(t("mcp.policy.rule.allow"), "low", "check"), t("security.matrix.legend_allow")),
+      legendEntry(chip(t("mcp.policy.rule.ask"), "mid", "person"), t("security.matrix.legend_ask")),
+      legendEntry(chip(t("mcp.policy.rule.deny"), "high", "cross"), t("security.matrix.legend_deny")),
     );
   }
 }
@@ -643,7 +648,7 @@ function legendItem(key) {
       demo.append(line);
     }
   } else {
-    demo.append(chip(t("mcp.policy.risk.high"), "high"), " ", chip(t("mcp.policy.rule.ask"), "mid"));
+    demo.append(chip(t("mcp.policy.risk.high"), "high"), " ", chip(t("mcp.policy.rule.ask"), "mid", "person"));
   }
   item.append(demo);
   return item;

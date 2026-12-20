@@ -17,5 +17,5 @@ outbound_text: >-
   Können den Arbeitsplatz verlassen: {tools}, sowie die öffentlichen MCP-Server
   ({servers}) des Bausteins MCP (Model Context Protocol, ein gemeinsames Format zum
   Anbinden externer Tools). Was sie senden (Adresse, Header, Body): Bereich
-  Orchestrierung, Block „🌐 Ausgehende Daten“ ihres Schritts; ein Klick auf ihren
-  🌐-Knoten im Schema führt dorthin.
+  Orchestrierung, Block „Ausgehende Daten“ ihres Schritts; ein Klick auf ihren
+  Netzwerk-Knoten im Schema führt dorthin.

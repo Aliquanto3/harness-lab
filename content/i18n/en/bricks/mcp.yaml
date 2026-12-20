@@ -29,5 +29,5 @@ explanation_text:
 # (public MCP servers).
 outbound_text: >-
   May leave the workstation: {servers}. What they receive (address, headers, body):
-  Orchestration pane, “🌐 Outbound data” block of the connection and of each call; a
-  click on their 🌐 node in the diagram leads there.
+  Orchestration pane, “Outbound data” block of the connection and of each call; a
+  click on their “network” node in the diagram leads there.

@@ -14,6 +14,7 @@
 
 import { has, numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
+import { icon as picto, prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 import { createStepper, explain, light, marker, reveal, svgEl, wire, wireLayer } from "./diagram.js";
 import { createPanes } from "./panes.js";
 import { onProjectionChange } from "./site-nav.js";
@@ -453,12 +454,14 @@ export function frames(envelopes) {
 }
 
 function primitivesText(end) {
-  const part = (kind, icon) => {
-    if (!end.primitives?.[kind]) return `${icon} ⊘`;
+  // C6: the names of the lists, not drawings (the text is read as a sentence and shown in a node).
+  const part = (kind) => {
+    const name = t(`mcp.tabs.${kind}`);
+    if (!end.primitives?.[kind]) return `${name} ⊘`;
     const list = end[kind];
-    return list ? `${icon} ${fmt(list.length)}` : `${icon} ⚠`;
+    return list ? `${name} ${fmt(list.length)}` : `${name} ?`;
   };
-  return [part("tools", "🔧"), part("resources", "📄"), part("prompts", "💬")].join(" · ");
+  return [part("tools"), part("resources"), part("prompts")].join(" · ");
 }
 
 // ---------- the Séquence ----------
@@ -520,19 +523,25 @@ function renderHeads() {
     const id = head.dataset.col;
     let name = columnName(COLS.indexOf(id));
     let sub = text(`columns.${id}.sub_text`);
+    let globeMark = false; // C6: the globe before the name of a column that leaves the workstation
     head.classList.toggle("is-net", id === "server" && Boolean(info?.network));
     head.classList.toggle("is-model", id === "model");
     head.classList.toggle("is-cloud", id === "model" && cloud);
     if (id === "server") {
       sub = info?.label_text ?? "";
-      if (info?.network) name = `🌐 ${name}`;
+      globeMark = Boolean(info?.network);
     }
     if (id === "source") sub = info?.source_label_text ?? "";
     if (id === "model") {
-      if (cloud) name = t("mcp.columns.cloud", { provider: model.provider ?? "" });
+      if (cloud) {
+        name = t("mcp.columns.cloud", { provider: model.provider ?? "" });
+        globeMark = true;
+      }
       sub = model?.label ?? sub;
     }
-    head.querySelector(".mcp-head-name").textContent = name;
+    const nameEl = head.querySelector(".mcp-head-name");
+    nameEl.textContent = name;
+    if (globeMark) prependPicto(nameEl, "globe");
     const subEl = head.querySelector(".mcp-head-sub");
     subEl.textContent = sub;
     // Story 17.3: the model's name can be long; the full text stays available on hover/a11y.
@@ -621,18 +630,20 @@ function renderArrow(arrow, li) {
   const cap = el("span", "mcp-cap");
   cap.style.gridColumn = arrow.kind === "note" ? "3 / 7" : g.span;
   if (arrow.kind === "note") {
-    cap.append(el("span", `mcp-tag ${arrow.error ? "is-error" : "is-ghost"}`, `${arrow.error ? "✖" : "ⓘ"} ${arrow.text}`));
+    cap.append(prependPicto(el("span", `mcp-tag ${arrow.error ? "is-error" : "is-ghost"}`, arrow.text), arrow.error ? "cross" : "info"));
     body.append(cap);
     li.append(body);
     return;
   }
   body.append(srOnly(t("mcp.a11y.from_to", { from: columnName(arrow.from), to: columnName(arrow.to) })));
   if (arrow.kind === "rpc") {
-    const chip = el("span", "mcp-method-chip diagram-block", `${arrow.net ? "🌐 " : ""}${arrow.method || "—"}`);
+    const chip = el("span", "mcp-method-chip diagram-block", arrow.method || "—");
+    if (arrow.net) prependPicto(chip, "globe");
     chip.lang = "en";
     cap.append(chip);
   } else if (arrow.kind === "model" || (arrow.kind === "ghost" && arrow.chip)) {
-    const chip = el("span", `mcp-model-chip diagram-block ${arrow.produced ? "is-produced" : "is-read"}`, `${arrow.cloud ? "🌐 " : ""}${arrow.chip}`);
+    const chip = el("span", `mcp-model-chip diagram-block ${arrow.produced ? "is-produced" : "is-read"}`, arrow.chip);
+    if (arrow.cloud) prependPicto(chip, "globe");
     cap.append(chip);
   }
   if (arrow.text) {
@@ -658,7 +669,8 @@ function renderArrow(arrow, li) {
   line.setAttribute("aria-hidden", "true");
   body.append(cap, line);
   if (arrow.error) {
-    const x = el("span", "mcp-x", "✖");
+    const x = el("span", "mcp-x");
+    x.appendChild(picto("cross"));
     x.setAttribute("aria-hidden", "true");
     x.style.left = `calc(${g.left} + ${g.right ? g.width : "0px"})`;
     body.append(x);
@@ -725,7 +737,7 @@ function renderDetail(arrow) {
 // The request that left the workstation (`outbound-payload`, as the atelier's Orchestration).
 function outboundPayload(request) {
   const box = el("div", "mcp-outbound");
-  box.append(el("div", "mcp-outbound-head", t("mcp.detail.outbound")));
+  box.append(prependPicto(el("div", "mcp-outbound-head", t("mcp.detail.outbound")), "globe"));
   box.append(el("p", "mcp-outbound-line", `${request.method} ${request.url}`));
   if ((request.headers || []).length) {
     const details = el("details", "mcp-outbound-headers");
@@ -1217,7 +1229,7 @@ function contextBlock(block, model) {
     node.append(parts);
     node.append(sentence("mcp-block-line", t("mcp.model.sent_total", { tokens: tokens(p.prompt_tokens, p.estimated) })));
     if (p.doc_mode === "none") node.append(sentence("mcp-block-line", t("mcp.model.no_tools_sent")));
-    if (p.model?.hosting === "network") node.append(sentence("mcp-block-line", t("mcp.model.left_for", { provider: p.model.provider ?? "" })));
+    if (p.model?.hosting === "network") node.append(prependPicto(sentence("mcp-block-line", t("mcp.model.left_for", { provider: p.model.provider ?? "" })), "globe"));
     if (block.ended) {
       node.append(sentence("mcp-block-line", t("mcp.model.generated", { time: duration(block.ended.duration_ms) })));
       if (block.ended.reasoning_cut) node.append(sentence("mcp-block-line", t("mcp.model.reasoning_cut")));
@@ -1307,8 +1319,9 @@ function buildArch() {
   local.setAttribute("role", "group");
   local.setAttribute("aria-label", t("mcp.arch.local_zone"));
   const lanes = el("div", "mcp-lanes-local");
-  lanes.append(el("span", "mcp-zone-label", t("mcp.arch.local_label")));
-  const user = archBlock("mcp-node is-user", "user", t("mcp.arch.user"));
+  lanes.append(prependPicto(el("span", "mcp-zone-label", t("mcp.arch.local_label")), "monitor"));
+  const user = archBlock("mcp-node is-user", "user");
+  user.append(picto("person"), t("mcp.arch.user"));
   explain(user, columnExplain("user"));
   lanes.append(user);
   if (!cloud) lanes.append(robot(model));
@@ -1330,7 +1343,7 @@ function buildArch() {
   const network = el("div", "mcp-zone is-network");
   network.setAttribute("role", "group");
   network.setAttribute("aria-label", t("mcp.arch.network_zone"));
-  network.append(el("span", "mcp-zone-label", t("mcp.arch.network_label")));
+  network.append(prependPicto(el("span", "mcp-zone-label", t("mcp.arch.network_label")), "globe"));
   const netLanes = el("div", "mcp-lanes-network");
   if (cloud) netLanes.append(robot(model));
   store.servers.forEach((server, i) => {
@@ -1384,12 +1397,11 @@ function drawWires({ box }) {
     const failed = id.startsWith("t-") && store.failures.has(id.slice(2));
     if (failed) {
       parts.push(wire(d, "diagram-path-block"));
-      parts.push(marker((x1 + x2) / 2, (y + b.cy) / 2, "✖", "is-block"));
+      parts.push(marker((x1 + x2) / 2, (y + b.cy) / 2, "cross", "is-block"));
     }
     if (id.startsWith("t-")) {
       // « Avec MCP »: every client→server wire ends in the same plug, one protocol for all.
-      const plug = svgEl("text", { x: x2 + (x1 < x2 ? -9 : 9), y: b.cy + 5, "text-anchor": "middle", class: "mcp-plug" });
-      plug.textContent = "🔌";
+      const plug = svgEl("use", { href: "/static/icons.svg#i-plug", x: x2 + (x1 < x2 ? -9 : 9) - 7, y: b.cy - 7, width: 14, height: 14, class: "mcp-plug" });
       parts.push(plug);
     }
     if (label) {
@@ -1478,8 +1490,8 @@ function buildBefore() {
   schema.setAttribute("aria-hidden", "true");
   const local = el("div", "mcp-zone is-local");
   const lanes = el("div", "mcp-lanes-before");
-  lanes.append(el("span", "mcp-zone-label", t("mcp.arch.local_label")));
-  lanes.append(el("div", "mcp-before-node is-user", t("mcp.arch.user")));
+  lanes.append(prependPicto(el("span", "mcp-zone-label", t("mcp.arch.local_label")), "monitor"));
+  lanes.append(prependPicto(el("div", "mcp-before-node is-user", t("mcp.arch.user")), "person"));
   const netLanes = el("div", "mcp-lanes-before-network");
   // Story 17.3: a cloud model sits beyond the boundary, as in the Architecture.
   const cloud = modelInfo()?.hosting === "network";
@@ -1487,7 +1499,7 @@ function buildBefore() {
   const host = el("div", "mcp-before-host");
   host.append(el("span", "mcp-before-host-label", t("mcp.arch.host")));
   const network = el("div", "mcp-zone is-network");
-  network.append(el("span", "mcp-zone-label", t("mcp.arch.network_label")));
+  network.append(prependPicto(el("span", "mcp-zone-label", t("mcp.arch.network_label")), "globe"));
   const sr = el("ul", "mcp-sr-only");
   // CAP-8: as many rows as servers (`servers.ALL_IDS`), never the 3 of the first 3 servers: a
   // server added later grows the schema instead of overlapping its last row.
@@ -1721,9 +1733,7 @@ function renderServers() {
       const name = el("span", "mcp-server-name", server.label_text);
       const hosting = el("span", `mcp-hosting ${server.network ? "is-network" : "is-local"}`);
       if (server.network) {
-        const globe = el("span", null, "🌐");
-        globe.setAttribute("aria-hidden", "true");
-        hosting.append(globe, srOnly(t("mcp.a11y.network")), ` ${t("mcp.servers.network")}`);
+        hosting.append(picto("globe"), srOnly(t("mcp.a11y.network")), ` ${t("mcp.servers.network")}`);
       } else {
         hosting.textContent = t("mcp.servers.local");
       }
@@ -1865,18 +1875,16 @@ function buildCommands(box, end) {
   const reasons = el("div", "mcp-tab-reasons");
   const tabs = [];
   const panels = [];
-  for (const [kind, icon] of [["tools", "🔧"], ["resources", "📄"], ["prompts", "💬"]]) {
+  for (const [kind, icon] of [["tools", "wrench"], ["resources", "doc"], ["prompts", "chat"]]) {
     const tab = el("button", "mcp-tab");
     tab.type = "button";
     tab.id = `mcp-tab-${kind}`;
     tab.setAttribute("role", "tab");
     tab.dataset.tab = kind;
     const list = end[kind];
-    const count = list ? ` ${fmt(list.length)}` : end.primitives?.[kind] ? " ⚠" : "";
+    const count = list ? ` ${fmt(list.length)}` : end.primitives?.[kind] ? " ?" : "";
     const reason = tabReason(kind, end);
-    const iconNode = el("span", null, icon);
-    iconNode.setAttribute("aria-hidden", "true");
-    tab.append(reason ? "⊘ " : "", iconNode, ` ${t(`mcp.tabs.${kind}`)}${count}`);
+    tab.append(reason ? "⊘ " : "", picto(icon), `${t(`mcp.tabs.${kind}`)}${count}`);
     if (reason) {
       tab.setAttribute("aria-disabled", "true");
       tab.classList.add("is-unavailable");

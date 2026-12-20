@@ -45,9 +45,9 @@ def test_gemma_shows_its_facts_as_rows_without_an_empty_one():
     rows = _rows(warning)
 
     assert list(rows) == ["training", "offer", "region", "key", "notes", "terms_checked"]
-    assert rows["training"] == ("🎓", "Entraînement", GEMMA_TRAINING)
+    assert rows["training"] == ("cap", "Entraînement", GEMMA_TRAINING)
     assert rows["offer"] == (
-        "💳",
+        "card",
         "Offre",
         "Modèle ouvert servi seulement sur l'offre gratuite de Google AI Studio (aucun prix,"
         " aucun quota publié). Offre d'essai : pas conçue pour un usage durable.",
@@ -58,9 +58,9 @@ def test_gemma_shows_its_facts_as_rows_without_an_empty_one():
         "Même clé que Gemini : à saisir aussi sur cette ligne, ou GEMINI_API_KEY.",
     )
     assert rows["notes"][1] == "À savoir" and rows["notes"][2].startswith("Hors EEE")
-    assert rows["terms_checked"] == ("📅", "Conditions relues le", "2026-09-30")
+    assert rows["terms_checked"] == ("calendar", "Conditions relues le", "2026-09-30")
     assert all(value for _, _, value in rows.values())
-    assert warning["icons"] == {"sent": "📤", "provider": "🏢", "unseen": "👁️"}
+    assert warning["icons"] == {"sent": "send", "provider": "building", "unseen": "eye-off"}
     assert warning["provider_heading_text"] == "Ce qu'en fait le fournisseur"
     assert (
         "{fournisseur}" not in warning["sent_text"] and "Google AI Studio" in warning["sent_text"]
@@ -101,7 +101,7 @@ def test_a_bare_entry_keeps_its_training_row_alone():
     assert rows == [
         {
             "key": "training",
-            "icon": "🎓",
+            "icon": "cap",
             "label_text": "Entraînement",
             "value_text": "Inconnu, selon l'hébergeur vers lequel la requête est relayée",
         }

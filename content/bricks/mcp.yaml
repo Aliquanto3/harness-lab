@@ -29,5 +29,5 @@ explanation_text:
 # (serveurs MCP publics).
 outbound_text: >-
   Peuvent sortir du poste : {servers}. Ce qu'ils reçoivent (adresse, en-têtes, corps) :
-  volet Orchestration, bloc « 🌐 Données sortantes » de la connexion et de chaque
-  appel ; un clic sur leur nœud 🌐 du schéma y mène.
+  volet Orchestration, bloc « Données sortantes » de la connexion et de chaque
+  appel ; un clic sur leur nœud « réseau » du schéma y mène.
