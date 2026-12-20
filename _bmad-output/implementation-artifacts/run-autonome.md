@@ -201,3 +201,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:02 · Q0 · fusion · PR #279 MERGED d3a9fec0 · d3a9fec0
 - 2026-12-21 00:02 · Q0 · attente humaine · jouer les 8 étapes de rapport-banc-q0.md sur le PC cible (docling-rs, OCRia-nano, index, miroir), trancher les licences, choisir la voie et la dépendance de Q1 · d3a9fec0
 - 2026-12-21 00:02 · J1 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #281) · ef53aa8c
+- 2026-12-21 00:04 · L1 · review · passe 1 (Opus) : 2 medium corrigés (raison de team_ended, champs exigés par L3 à P9 ajoutés d'avance), 5 low ; forme de permission_rules à confirmer en P5 · 98161858
+- 2026-12-21 00:04 · L1 · review · passe 2 lancée (Sonnet, ciblée, avec E2E native_tools) · 98161858
