@@ -359,3 +359,8 @@ def test_licences_decision_and_reader_rows_merge(tmp_path):
 
 def test_default_results_dir_is_stable():
     assert b._out_dir(argparse.Namespace(results_dir=None)) == b.RESULTS_DIR / "v2q0"
+
+
+def test_registry_command_is_known_and_waits_for_a_ocr_reading(tmp_path, capsys):
+    assert b.main(["registry", "--results-dir", str(tmp_path)]) == 0
+    assert "aucune lecture" in capsys.readouterr().out

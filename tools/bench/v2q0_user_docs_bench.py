@@ -1784,6 +1784,7 @@ def main(argv: list[str] | None = None) -> int:
         "models",
         "licences",
         "mirror",
+        "registry",
         "readers",
         "report",
     ):

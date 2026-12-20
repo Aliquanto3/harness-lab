@@ -402,3 +402,9 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
 - Rejeté, second avis : le fragment `changes/Q0.md` (banc, sans changement visible).
 - Reporté (Anaël, PC cible) : tous les passages docling-rs, LiteParse et OCRia-nano, l'indexation réelle, le miroir avec les vrais modèles ; non vérifiés ici : `text_layer_only` sans modèles et le rendu de page `doc.pages[1].image`, dont un échec devient une ligne d'erreur du rapport.
 - Complexité : 0 constat.
+
+### Passe 2 (2026-12-20, SHA revu 77eb19cb, CI non relue : passe ciblée)
+
+- Important, high, revue : la commande `registry --starter-gguf` annoncée par le rapport était absente du parseur (« invalid choice ») ; ajoutée, avec test. Corrigé.
+- Reste du commit de correctifs relu : rapport tolérant aux lignes d'erreur, fastembed par `--with`, dossier de relevé stable, `licences`, `DOCLING_RS_CACHE_DIR`, `mirror`, OCRia jetable, cas hostiles, `registre_ocr`, fusion des relevés : sans défaut. Les 8 étapes du rapport sont des lignes `uv run python ...` exécutables sous PowerShell.
+- Reporté (poste réel) : `child_mirror` lit `docling_rs.models._RECORDS/_REQUIRED/_OPTIONAL` (privés) et suppose que `download_models` rend un dossier dont les chemins relatifs égalent ceux de `--models-dir` ; à vérifier au premier `mirror`.
