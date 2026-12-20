@@ -498,3 +498,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 00:56 · B5b · review · passe 2 : 0 Important ; --inexact dans docs/installation.md · c5bb9c01
 - 2026-12-20 00:56 · B5b · décision · orchestrateur : --inexact ajouté aussi dans docs/guide.md et docs/securite.md ; E2E et CI en cours · 6406c066
 - 2026-12-20 00:59 · R1 · décision · fausse alerte : rag_lab_decision et rag_lab_mcp exigent « rag rag_rerank » avant eux dans la même séance (faux modèle d'embedding) ; « rag rag_rerank rag_lab_decision rag_lab_mcp » : 104/104 sur main. Aucun correctif ; branche supprimée. Règle du run : toujours préfixer les scénarios rag_lab* par « rag rag_rerank » · e4874b1e
+- 2026-12-20 01:07 · B5b · E2E · compression security_page reasoning_dropped hooks rag_alt : 74/74 ; rag rag_rerank rag_lab_decision rag_lab_mcp rag_lab : 183/183 · 6406c066
+- 2026-12-20 01:07 · B5b · CI · verte (8/8) · 6406c066
+- 2026-12-20 01:07 · B5b · fusion · PR #226 MERGED (« formateur » / « trainer » : sans réponse d'Anaël, réversible dans les textes) · f8715ad1
