@@ -718,7 +718,8 @@ def test_every_scenario_fits_the_default_window_with_every_prompt(index, loop, w
     measured = {}
     local_answer = ""
     try:
-        for scenario_id in [i for m in content.program for i in m.scenarios] + content.transverse:
+        ids = [i for m in content.program for i in m.scenarios] + content.transverse
+        for scenario_id in ids + content.annex:  # E2: the annex too
             scenario = content.scenarios[scenario_id]
             mark = get_journal().last_seq()
             session.launch_scenario(scenario_id)  # nothing turned on by hand (story 27)

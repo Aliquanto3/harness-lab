@@ -19,9 +19,10 @@
 # Ordre (E2) : la mémoire globale suit les outils natifs, car son outil `remember` est un
 # outil ; le raisonnement, facultatif, clôt le module 1 ; la Carte du harnais conclut le
 # programme ; `annex` liste les scénarios hors du tronc commun, hors décompte des durées.
-# Le premier scénario d'un module restaure aussi la mémoire globale de démonstration
-# (`restore_memory`) : un module démarré directement part toujours de la même mémoire, et une
-# mémoire remplie au module précédent ne déborde pas la fenêtre.
+# Le premier scénario d'un module qui a la mémoire globale la restaure aussi à sa démonstration
+# (`restore_memory`, à partir du module 3 ; au module 2, c'est le scénario Mémoire globale) :
+# un module démarré directement part toujours de la même mémoire, et une mémoire remplie au
+# module précédent ne déborde pas la fenêtre.
 # Les scénarios suivants d'un module, les transverses et les scénarios métier fixent
 # librement leur configuration, au plus près de la brique qu'ils montrent.
 # Pour un petit modèle local, les prompts nomment l'outil ou le skill attendu (un modèle plus

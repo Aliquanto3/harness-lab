@@ -328,6 +328,10 @@ def _plan(
         return [("read_file", {"path": "recette_crepes.txt"})]
     if "notes_reunion" in low:
         return [("read_file", {"path": "notes_reunion.txt"})]
+    if "get_datetime" in low and "calculator" in low:  # lot E (E2): the agent loop, two tools
+        numbers = re.findall(r"\d{3,}", user)
+        expression = "*".join(numbers[:2]) if len(numbers) >= 2 else "12*37"
+        return [("get_datetime", {}), ("calculator", {"expression": expression})]
     if "combien font" in low or "calcule" in low:
         numbers = re.findall(r"\d+", user)
         expression = "*".join(numbers[:2]) if len(numbers) >= 2 else "12*37"
