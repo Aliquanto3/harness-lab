@@ -893,3 +893,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 21:43 · R8 · second-avis · lancé (Haiku) · 0dcbaebf
 - 2026-12-20 21:45 · R8 · second-avis · diagnostic confirmé ; 2 low (entrée de CHANGELOG retirée, 390 px non couvert) · 0dcbaebf
 - 2026-12-20 21:45 · R8 · review · orchestrateur (changement d'une ligne d'outillage E2E) ; PR ouverte · 9aeac9eb
+- 2026-12-20 21:47 · H3 · second-avis · 1 medium (puce « Quiz du module » qui ajoute une rangée : conversation sous 138 px à 1280×720 ?), 4 low (prédictions sans garde d'état, explication m8 contradictoire, redimensionnement, attente E2E qui masque) · 9a881d8c
+- 2026-12-20 21:47 · H3 · review · lancé (Opus) · 9a881d8c
