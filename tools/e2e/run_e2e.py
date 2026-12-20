@@ -16589,8 +16589,7 @@ def s_rag_lab_sheets(r: Run) -> None:
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
         first = page.locator("#rag-sh-list .rag-sh-first .rag-sh-entry")
         r.check(
-            first.count() == 3
-            and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
+            first.count() == 3 and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
             "Fiches : trois fiches « à lire en premier » en tête, aucun code d'hypothèse affiché",
         )
         r.check(
