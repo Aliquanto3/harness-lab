@@ -638,3 +638,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 10:01 · F5 · review · lancé (Sonnet) · 45dc006e
 - 2026-12-20 10:08 · C3 · review · passe 1 : 1 medium corrigé (volet masqué mis en scène = démasqué et enregistré), 1 low corrigé (choix rattaché au module suivant), 2 nits corrigés, 1 rejeté ; défaut antérieur laissé (jauge tronquée en de après « Unterhaltung leeren ») ; PR #239, CI verte · 51bb3280
 - 2026-12-20 10:08 · C3 · review · passe 2 lancée (Sonnet) · 51bb3280
+- 2026-12-20 10:11 · F5 · review · passe 1 : 1 medium corrigé (E2E qui mord : 93 boîtes, 8 FAIL sur l'ancien CSS), 1 medium laissé en limite (zone réseau du schéma non mesurable sans réseau), 4 low corrigés, 2 rejetés ; PR #241 · a59d82c2
+- 2026-12-20 10:11 · F5 · review · passe 2 lancée (Sonnet) · a59d82c2
