@@ -520,3 +520,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 01:59 · D3 · CI · verte (8/8) · 93457737
 - 2026-12-20 01:59 · D3 · fusion · PR #228 MERGED · 6b0e790f
 - 2026-12-20 01:59 · run · décision · lot D terminé (D1 à D4) ; toute la suite dépend de C1 (attente d'Anaël) ; maquettes C1 et C3 préparées pendant l'attente (docs/audit-externe/maquettes/, copie de travail d'Anaël) · 6b0e790f
+- 2026-12-20 02:06 · R2 · fusion · PR #229 MERGED (CI verte 8/8) · b716c6a0
