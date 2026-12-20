@@ -2,6 +2,10 @@
 
 ## Non publié
 
+## 2.7.0 — 2026-12-21
+
+Fin des lots A à H de l'audit externe : module Sécurité, parcours guidé, parcours courts et progression, mode formateur, quiz et prédictions, mémo de séance, glossaire relié et réponses tirées des contenus du dépôt ; la conversation garde au moins 138 px sur tous les scénarios. Cette version contient aussi les premières stories des lots J à Q (bancs d'essai, registre des autres modèles, contrats d'événements), qui seront décrites avec la version qui clôt leurs lots.
+
 ### Contenu
 
 - **Mémo de séance** (H5) : « ⋯ › Télécharger le mémo de séance » (et un lien dans la fenêtre `/formateur`) donne un fichier Markdown daté, dans la langue de la séance : scénarios faits, briques vues, termes du glossaire rencontrés, bilan de dépense. Sans question, sans réponse du modèle, sans clé, sans chemin. Route `GET /api/memo?lang=`, construit à la demande, rien écrit sur le disque.
@@ -52,7 +56,7 @@ Lot C de l'audit externe (lisible à l'écran) terminé, avec la suite des lots 
 ### Limites
 
 - Captures de `tools/e2e/screenshots/` non régénérées : elles le seront à la recette.
-- Échecs E2E connus sur cette version, traités par le correctif R3 (PR #248) : `disciplines` (légende de la jauge masquée de 1280 à 1440 px, arbitrage en cours), `harness_map` et `native_tools` (attentes antérieures à la charte 2.1), `security_page` (9 flux avec Scaleway).
+- Échecs E2E connus sur cette version, traités par le correctif R3 (PR #248) : `disciplines` (légende de la jauge masquée de 1280 à 1440 px, choix confirmé par Anaël et traité par R4), `harness_map` et `native_tools` (attentes antérieures à la charte 2.1), `security_page` (9 flux avec Scaleway).
 - `llm_loop`, cas « cloud A, exemple » : dépasse l'écran à 1366 × 768 (791 px).
 - Scénarios `rag_rerank` et `rag_lab*` : à lancer après `rag` dans la même séance.
 - Le préliminaire F7 et l'ordre du programme E2 ne sont pas dans cette version.
