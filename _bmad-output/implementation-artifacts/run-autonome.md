@@ -510,3 +510,7 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 01:34 · D3 · E2E · 341 réussies ; rag_lab_views en échec (clic 30 s, après rag rag_rerank) à comparer avec main ; ui_language de antérieur (C2) · 55ab440b
 - 2026-12-20 01:34 · D3 · second-avis · 0 high, 3 medium (tiroir non fermé par un autre panneau ; candidats et Évaluer l'agent hors panneau unique ; Échap de la séquence RAG sans garde dialog), 3 low · 55ab440b
 - 2026-12-20 01:34 · D3 · review · lancé (Opus) · 55ab440b
+- 2026-12-20 01:50 · D3 · review · passe 1 : 1 Important corrigé (Échap RAG sans garde dialog), 2 low corrigés, 3 rejetés (tiroir = surface d'édition, garde son texte) ; CI verte ; E2E 172/172 ; PR #228 · 675ba8d9
+- 2026-12-20 01:50 · D3 · review · passe 2 lancée (Sonnet) · 675ba8d9
+- 2026-12-20 01:50 · R2 · dev · lancé : rag_lab_views en échec sur main b11af3a4 (clic 30 s, après rag rag_rerank) · b11af3a4
+- 2026-12-20 01:50 · C1 · attente humaine · répartition des commandes de l'en-tête de la Vue humain (menu « ⋯ ») proposée à Anaël · b11af3a4
