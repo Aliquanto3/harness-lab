@@ -28,10 +28,9 @@ TOLERATED = {
     "\u263e": "☾ : same, the dark theme",
 }
 
-# F3 (RAG) runs in parallel with C6: its files are listed as an open point of the
-# story, not replaced here. Remove an entry when its story has dropped its emojis.
-PENDING_FILES = {
-}
+# F3 and F4 have dropped their emojis: nothing is pending. A story running in parallel lists
+# its files here, as an open point, and removes them when done.
+PENDING_FILES = {}
 # Keys of the catalogues read by those pages (path in the YAML tree).
 PENDING_KEYS: set[str] = set()
 

@@ -7136,7 +7136,8 @@ def s_rag_rerank(r: Run) -> None:
     chip = r.page.locator('#schema .arch-chip[data-component="rag.reranker"]')
     expect(chip).to_have_class(re.compile("is-selected"), timeout=5000)
     r.check(
-        "↕" in chip.inner_text() and "Modèle de reranking" in (chip.get_attribute("title") or ""),
+        chip.locator('svg use[href$="#i-updown"]').count() == 1
+        and "Modèle de reranking" in (chip.get_attribute("title") or ""),
         "un clic sur un extrait sélectionne la puce du reranker, qui nomme son modèle",
         chip.get_attribute("title") or "",
     )
