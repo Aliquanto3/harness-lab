@@ -774,3 +774,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 14:13 · R5 · review · passe 2 : aucun constat · fe3c09c0
 - 2026-12-20 14:13 · run · mesure · charge du poste 08:09-14:11 (180 relevés) : RAM libre médiane 7,0 Go, min 3,3 ; CPU médian 36 %, p90 93 %, max 100 % ; jusqu'à 4 E2E simultanés malgré la consigne « un seul » (attente des agents insuffisante), E2E actifs 43 % du temps · -
 - 2026-12-20 14:16 · G7 · review · passe 2 : aucun constat Important ; rebasée · 870a7423
+- 2026-12-20 14:16 · H1 · dev · lancé (Opus), étape 1 seulement : déroulé du parcours guidé au module 1, à valider par Anaël (point de contrôle) · 4589a8bb
