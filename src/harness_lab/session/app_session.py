@@ -465,6 +465,7 @@ _SYSTEM_KINDS = {
     SegmentKind.SKILL_CATALOG,
     SegmentKind.SKILL_BODY,
 }
+_SYSTEM_KINDS_NO_TOOLS = _SYSTEM_KINDS - {SegmentKind.TOOL_CATALOG}
 _AWAITING_FR = Message("session.state.awaiting")
 _NO_MODEL_FR = Message("session.state.no_model")
 _LOAD_FAILED_FR = Message("session.state.load_failed")
@@ -1203,6 +1204,7 @@ class AppSession:
         # extend them (`reset`, `replay`); a sub-agent's context left in the engine's cache
         # (`stateless` or `failed`); and the last turn's status (`abandoned`).
         self._main_cache: list[int] | None = None
+        self._main_segments: list[Any] | None = None  # the segments of the render behind it
         self._cache_cause: str | None = None
         self._cache_cleared = False  # V1.3 story 3: « Vider le cache » since the last call
         self._cache_evicted: str | None = None
@@ -8107,6 +8109,7 @@ class AppSession:
                 finally:  # lot A: what the engine holds now, even after a failed call
                     if isinstance(rendered, RenderedContext):
                         self._keep_cache(rendered.ids, done)
+                        self._main_segments = list(rendered.segments)
             if out.status != "completed":
                 return out.status, "", ""
             if not out.calls and out.malformed is None:
@@ -9131,16 +9134,34 @@ class AppSession:
         ends = list(accumulate(len(s.text.encode("utf-8")) for s in segments))
         index = min(bisect.bisect_right(ends, offset), len(segments) - 1)
         # The system message: the leading run of its texts and of the template around them
-        # (a skill or a documentation loaded in the turn comes later, after the history).
+        # (a skill or a documentation loaded in the turn comes later, after the history). Read
+        # on the new render and on the previous one: a text removed (system prompt switched
+        # off) leaves no segment in the new render. In the previous one, a removed tools header
+        # alone is a brick switched off (`template`), not a changed text.
+        for run, kinds in (
+            (segments, _SYSTEM_KINDS),
+            (self._main_segments or [], _SYSTEM_KINDS_NO_TOOLS),
+        ):
+            if self._in_system_run(run, kinds, offset):
+                return "system"
+        return "history" if segments[index].kind in _CONVERSATION_KINDS else "template"
+
+    @staticmethod
+    def _in_system_run(segments: list[Any], kinds: set[SegmentKind], offset: int) -> bool:
+        """Whether `offset` falls in the leading run of system texts (`kinds`) and template
+        text of `segments`, up to the last system text, or inside the template left after it
+        (a template that puts the tools before the system prompt)."""
         system_end = None
-        for i, segment in enumerate(segments):
-            if segment.kind in _SYSTEM_KINDS:
-                system_end = ends[i]
+        run_end = 0
+        end = 0
+        for segment in segments:
+            end += len(segment.text.encode("utf-8"))
+            if segment.kind in kinds:
+                system_end = end
             elif segment.kind != SegmentKind.TEMPLATE:
                 break
-        if system_end is not None and offset <= system_end:
-            return "system"
-        return "history" if segments[index].kind in _CONVERSATION_KINDS else "template"
+            run_end = end
+        return system_end is not None and (offset <= system_end or offset < run_end)
 
     def _emit_overflow(
         self,
