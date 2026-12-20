@@ -33,6 +33,7 @@ ATTRS = (
     "_tools_enabled",
     "_mcp_enabled",
     "_mcp_lazy",
+    "_skills_history",
     "_rag_rerank",
     "_sent_rerank",
     "_skills_enabled",

@@ -5645,6 +5645,19 @@ def s_skills(r: Run) -> None:
         "E023 : l'interrupteur du skill poste `/api/intentions/skill` (décoché, recoché)",
         f"{off} puis {on}",
     )
+    # G7: the placement of a loaded skill is an option, off by default, and reversible.
+    place = "Lire le skill chargé dans l'historique"
+    hist = _intention_toggle(r, "/api/intentions/skills_placement", "Skills", place, True)
+    back = _intention_toggle(r, "/api/intentions/skills_placement", "Skills", place, False)
+    r.check(
+        hist == {"history": True} and back == {"history": False},
+        "G7 : l'option de placement du skill poste `/api/intentions/skills_placement`",
+        f"{hist} puis {back}",
+    )
+    r.check(
+        r.bricks()["skills"]["placement"] == "system",
+        "G7 : par défaut, le skill chargé reste dans le message système",
+    )
     node = r.page.locator(".arch-node-skill").filter(has_text=label).first
 
     def loaded() -> bool:

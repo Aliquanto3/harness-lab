@@ -598,6 +598,9 @@ class TurnState:
     # Skills (AD-25), in the registry's order: loaded and enabled, then enabled not loaded.
     skills: tuple[str, ...] = ()
     skill_catalog: tuple[str, ...] = ()
+    # G7: the loaded skills stay whole in the history (their catalog line too), the system
+    # message holds no body: the prefix does not change when a skill loads.
+    skills_in_history: bool = False
     # Hooks (AD-13): the active ones, in call order; H3's text, set by `on_user_message`.
     hooks: tuple[str, ...] = ()
     injection: str = ""
@@ -855,6 +858,7 @@ class CaseConfigSnapshot:
     skills: frozenset[str]
     hooks: frozenset[str]
     mcp_lazy: bool
+    skills_history: bool
     rag_rerank: bool
     custom_prompt: str | None
     active_scenario: str | None
@@ -1175,6 +1179,7 @@ class AppSession:
         # while their skill is disabled.
         self._skills_enabled: set[str]
         self._loaded_skills: set[str] = set()
+        self._skills_history: bool  # G7: loaded skills read in the history, not the system message
         self._hooks_enabled: set[str]
         # H5 (8b): the last validation asked, and the hooks switched off for the rest of the
         # running turn (« Autoriser et ne plus demander »), since its state is frozen.
@@ -1276,6 +1281,7 @@ class AppSession:
         # MCP servers (story 6): the local one starts enabled, the public ones disabled.
         self._mcp_enabled = {"local"} & set(self._mcp_servers)
         self._mcp_lazy = False  # story 6b: documentation complète by default
+        self._skills_history = False  # G7: a loaded skill goes in the system message
         self._rag_rerank = self._sent_rerank = False  # story 16: no reranking at launch
         self._skills_enabled = set(self._skill_ids())  # story 7: all enabled
         self._hooks_enabled = set(self._hook_ids()) - {"h5"}  # story 8: H5 disabled (8b, Q1)
@@ -1783,6 +1789,12 @@ class AppSession:
                     "lazy_label_text": (
                         self._mcp_content.lazy_label_text if self._mcp_content else "Lazy loading"
                     ),
+                }
+            if brick.id == "skills" and self._skills_content is not None:
+                bricks[-1] |= {
+                    "placement": "history" if self._skills_history else "system",
+                    "placement_label_text": self._skills_content.placement_label_text,
+                    "placement_note_text": self._skills_content.placement_note_text,
                 }
             if brick.id == "guardrails":
                 bricks[-1]["guardrails"] = self._guardrails_card()
@@ -4399,6 +4411,7 @@ class AppSession:
             enabled = set(self._tools_enabled)
             lazy, loaded = self._mcp_lazy, set(self._loaded_docs)
             skills_enabled, skills_loaded = set(self._skills_enabled), set(self._loaded_skills)
+            skills_history = self._skills_history
             hooks_enabled = set(self._hooks_enabled)
         tools = [n for n in self._registry.names if n in enabled] if "tools" in effective else []
         loadable: list[str] = []
@@ -4420,10 +4433,17 @@ class AppSession:
                 tools += mcp
         skills: list[str] = []
         catalog: list[str] = []
+        # G7: only with the short memory, which carries the loaded body in the history.
+        in_history = skills_history and "short_memory" in effective
         if "skills" in effective:  # AD-25: bodies loaded, the others in the catalog
             enabled_skills = [s for s in self._skill_ids() if s in skills_enabled]
             skills = [s for s in enabled_skills if s in skills_loaded]
-            catalog = [s for s in enabled_skills if s not in skills_loaded]
+            # G7: in the history, the catalog and `tools` stay as they were before the loading.
+            catalog = (
+                enabled_skills
+                if in_history
+                else [s for s in enabled_skills if s not in skills_loaded]
+            )
             tools += [LOAD_SKILL] if catalog else []
         memory: tuple[str, ...] = ()
         if "global_memory" in effective:  # AD-4: frozen for the turn's calls
@@ -4462,6 +4482,7 @@ class AppSession:
             documented=tuple(documented),
             skills=tuple(skills),
             skill_catalog=tuple(catalog),
+            skills_in_history=in_history and "skills" in effective,
             hooks=tuple(hooks),
             memory=memory,
             subagent_tools=tuple(sub_tools),
@@ -4489,6 +4510,7 @@ class AppSession:
         cloud_id: str | None = None,
         tags: tuple[str, str] = THINK_TAGS,
         markers: list[str] | tuple[str, ...] = (),
+        skills_whole: bool = False,
     ) -> list[dict[str, Any]]:
         """Intermediate messages of a turn: `assistant_turn`/`tool_result` in the turn itself
         (or the step's own `kind`), `history` afterwards, where a step's `stub` replaces its
@@ -4506,9 +4528,11 @@ class AppSession:
         messages: list[dict[str, Any]] = []
         for i, step in enumerate(steps):
             if step["role"] == "tool":
+                # G7: a skill loaded stays whole in the history, under its own brick.
+                whole = history and skills_whole and step.get("kind") == SegmentKind.SKILL_BODY
                 kind, brick, component = (
                     memory
-                    if history
+                    if history and not whole
                     else (
                         step.get("kind", SegmentKind.TOOL_RESULT),
                         step.get("brick", "tools"),
@@ -4518,7 +4542,9 @@ class AppSession:
                 # D16-b (local mode): a documentation loaded in an earlier turn stays whole
                 # in the history, where the model reads it (the prefix stays append only);
                 # the stub serves chat mode, where the documentation joined `tools`.
-                stub = history and (chat or step.get("kind") != SegmentKind.TOOL_CATALOG)
+                stub = (
+                    history and not whole and (chat or step.get("kind") != SegmentKind.TOOL_CATALOG)
+                )
                 text = step.get("stub", step["content"]) if stub else step["content"]
                 # Story 20: in the turn, a compressed reply carries what it was (AD-22).
                 was = None if history else step.get("compressed_from")
@@ -4711,7 +4737,8 @@ class AppSession:
                 for s in state.skill_catalog
             ]
             parts.append(Joined((intro, *lines), sep="\n"))
-        for s in state.skills:  # each body named by a header line, so they stay apart
+        for s in () if state.skills_in_history else state.skills:  # G7: else in the history
+            # each body named by a header line, so they stay apart
             text = content.skills[s]
             header = self._t("session.skills.body_header", label=text.label_text, skill=s)
             body = f"{header}\n{text.body}"
@@ -4754,6 +4781,7 @@ class AppSession:
                 messages += self._step_messages(
                     ex.steps,
                     history=True,
+                    skills_whole=state.skills_in_history,
                     group=ex.turn_id,
                     chat=chat,
                     resend=resend,
@@ -5396,6 +5424,16 @@ class AppSession:
             if self._mcp_lazy == lazy:
                 return
             self._mcp_lazy = lazy
+        self._emit_bricks()
+        self._refresh_preview()
+
+    def set_skills_placement(self, history: bool) -> None:
+        """Class (a), G7: where a loaded skill is read, the system message (default) or the
+        history. Effective from the next turn; the preview shows the difference now."""
+        with self._lock:
+            if self._skills_history == history:
+                return
+            self._skills_history = history
         self._emit_bricks()
         self._refresh_preview()
 
@@ -7285,6 +7323,7 @@ class AppSession:
             if scenario.hooks is not None:
                 self._hooks_enabled = set(scenario.hooks)
             self._mcp_lazy = scenario.mcp_lazy
+            self._skills_history = False  # G7: a scenario starts from the default placement
             self._rag_rerank = scenario.rag_rerank  # story 16
 
         self._reconfigure(scenario_id, apply, restore_memory=scenario.restore_memory)
@@ -7414,6 +7453,7 @@ class AppSession:
                 skills=frozenset(self._skills_enabled),
                 hooks=frozenset(self._hooks_enabled),
                 mcp_lazy=self._mcp_lazy,
+                skills_history=self._skills_history,
                 rag_rerank=self._rag_rerank,
                 custom_prompt=self._custom_prompt,
                 active_scenario=self._active_scenario,
@@ -7471,6 +7511,7 @@ class AppSession:
             self._skills_enabled = set(snapshot.skills)
             self._hooks_enabled = set(snapshot.hooks)
             self._mcp_lazy = snapshot.mcp_lazy
+            self._skills_history = snapshot.skills_history
             self._rag_rerank = snapshot.rag_rerank
             self._custom_prompt = snapshot.custom_prompt
             self._sent, self._sent_rerank = snapshot.sent, snapshot.sent_rerank

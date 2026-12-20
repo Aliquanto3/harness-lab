@@ -157,6 +157,10 @@ class McpModeIntention(BaseModel):
     lazy: bool
 
 
+class SkillsPlacementIntention(BaseModel):
+    history: bool
+
+
 class McpToolRuleIntention(BaseModel):
     """CAP-2: the rule of an MCP tool (exposed name `{server}__{tool}`)."""
 
@@ -1593,6 +1597,13 @@ def create_app(
             app_session.set_mcp_server(intention.server, intention.enabled)
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.mcp_server")) from None
+        return {"accepted": True}
+
+    @app.post("/api/intentions/skills_placement")
+    def skills_placement(intention: SkillsPlacementIntention) -> dict[str, bool]:
+        """Class (a), G7: a loaded skill read in the system message or in the history, from
+        the next turn."""
+        app_session.set_skills_placement(intention.history)
         return {"accepted": True}
 
     @app.post("/api/intentions/mcp_mode")

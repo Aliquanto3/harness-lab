@@ -20,6 +20,15 @@ explanation_text:
     wenn er gebraucht wird. Einmal geladen, kostet er in jeder folgenden Runde, bis man ihn
     abwählt oder auf „Unterhaltung leeren“ klickt.
   - >-
+    Diese Platzierung ist eine Entscheidung von HarnessLab, keine Regel. Bei Claude folgt der
+    Cache der Reihenfolge Tools, Systemnachricht, dann Nachrichten: Eine Änderung der
+    Systemnachricht schreibt ihren Cache und den der folgenden Nachrichten neu, während ein
+    Anhängen ans Ende des Verlaufs alles davor unberührt lässt. Andere Harnesses lassen den
+    geladenen Skill deshalb im Verlauf (Nutzernachricht oder Tool-Ergebnis). Die Option unter
+    der Liste der Skills zeigt diese andere Platzierung: Vergleichen Sie die Anzeige „Cache
+    des letzten Aufrufs“ nach dem Laden eines Skills, mit und ohne die Option. Quelle:
+    Dokumentation „Prompt caching“ von Anthropic (abgerufen am 20. Dezember 2026).
+  - >-
     Vergleichen Sie die Ausgabe-Tokens derselben Frage mit und ohne den Skill Caveman: Seine
     Antworten im Telegrammstil erzeugen weniger davon. „Unterhaltung leeren“ entlädt alle
     Skills.

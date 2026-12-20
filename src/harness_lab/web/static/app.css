@@ -2562,7 +2562,8 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   mask: url(/static/icons/warn.svg) center / contain no-repeat;
 }
 
-.brick-limits {
+.brick-limits,
+.brick-option-note {
   margin: 0;
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink-soft);
