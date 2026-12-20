@@ -190,6 +190,27 @@ restaurant:
     place_text: "the set menu of the day"
     meaning_text: "chosen by the host of the meal (the user)"
 
+# G1: the protocol version shown (read from the connection) and the dated box. Facts: the table
+# "Faits MCP vérifiés pour G1" of the external audit SPEC, read on modelcontextprotocol.io.
+revisions:
+  version_text: "Protocol version shown here: {version} (negotiated with the server, read from the connection)."
+  version_waiting_text: "Protocol version: it will show here once connected, as the connection negotiates it."
+  title_text: "What this workshop shows, and what MCP has changed since"
+  consulted_text: "Consulted on 2026-12-19 on modelcontextprotocol.io. Current protocol version: 2026-07-28."
+  new_title_text: "New in July 2026 (revision 2026-07-28)"
+  new_items:
+    - "Stateless mode: the handshake (initialize and notifications/initialized) is removed, as are the session and the Mcp-Session-Id header. It is a removal, not an option."
+    - "server/discover: every server must implement it; the client calls it if it wishes."
+    - "Each request carries its version and the client's capabilities in _meta (io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities); over HTTP, the version also goes in the MCP-Protocol-Version header."
+    - "Multi round-trip requests (MRTR) replace the requests the server launched."
+    - "Long-running tasks leave the core of the protocol for an official extension (io.modelcontextprotocol/tasks, followed with tasks/get)."
+    - "Roots, Sampling and Logging are deprecated, not removed; ping, logging/setLevel and notifications/roots/list_changed are removed."
+  existing_title_text: "Already existed, absent from the workshop"
+  existing_items:
+    - "Asking the user for information (elicitation), since 2025-06-18."
+    - "Structured tool output, since 2025-06-18."
+    - "Long-running tasks, which appeared in 2025-11-25 as experimental."
+
 before:
   banner_text: "Schema of principle: nothing is captured"
   integrations:

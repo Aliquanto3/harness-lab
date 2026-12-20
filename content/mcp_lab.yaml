@@ -198,6 +198,27 @@ restaurant:
     place_text: "la formule du jour"
     meaning_text: "choisie par celui qui invite (l'utilisateur)"
 
+# G1 : la version du protocole montrée (lue dans la connexion) et l'encadré daté. Faits : tableau
+# « Faits MCP vérifiés pour G1 » du SPEC de l'audit externe, lus sur modelcontextprotocol.io.
+revisions:
+  version_text: "Version du protocole montrée ici : {version} (négociée avec le serveur, lue dans la connexion)."
+  version_waiting_text: "Version du protocole : elle s'affichera ici une fois connecté, telle que la connexion la négocie."
+  title_text: "Ce que cet atelier montre, et ce que MCP a changé depuis"
+  consulted_text: "Consulté le 2026-12-19 sur modelcontextprotocol.io. Version courante du protocole : 2026-07-28."
+  new_title_text: "Nouveau en juillet 2026 (révision 2026-07-28)"
+  new_items:
+    - "Mode sans état : la poignée de main (initialize et notifications/initialized) est retirée, de même que la session et l'en-tête Mcp-Session-Id. C'est un retrait, pas une option."
+    - "server/discover : tout serveur doit l'implémenter ; le client l'appelle s'il le souhaite."
+    - "Chaque requête porte sa version et les capacités du client dans _meta (io.modelcontextprotocol/protocolVersion et io.modelcontextprotocol/clientCapabilities) ; en HTTP, la version va aussi dans l'en-tête MCP-Protocol-Version."
+    - "Les requêtes à plusieurs allers-retours (MRTR) remplacent les requêtes lancées par le serveur."
+    - "Les tâches longues quittent le cœur du protocole pour une extension officielle (io.modelcontextprotocol/tasks, suivi par tasks/get)."
+    - "Roots, Sampling et Logging sont dépréciés, pas retirés ; ping, logging/setLevel et notifications/roots/list_changed sont retirés."
+  existing_title_text: "Existait déjà, absent de l'atelier"
+  existing_items:
+    - "La demande d'information à l'utilisateur (elicitation), depuis 2025-06-18."
+    - "La sortie structurée des outils, depuis 2025-06-18."
+    - "Les tâches longues, apparues en 2025-11-25 à titre expérimental."
+
 before:
   banner_text: "Schéma de principe : rien n'est capturé"
   integrations:

@@ -196,6 +196,27 @@ restaurant:
     place_text: "das Tagesmenü"
     meaning_text: "gewählt von dem, der einlädt (dem Nutzer)"
 
+# G1: die gezeigte Protokollversion (aus der Verbindung gelesen) und der datierte Kasten. Fakten:
+# die Tabelle "Faits MCP vérifiés pour G1" der SPEC des externen Audits, auf modelcontextprotocol.io gelesen.
+revisions:
+  version_text: "Hier gezeigte Protokollversion: {version} (mit dem Server ausgehandelt, aus der Verbindung gelesen)."
+  version_waiting_text: "Protokollversion: Sie erscheint hier nach der Verbindung, so wie die Verbindung sie aushandelt."
+  title_text: "Was diese Werkstatt zeigt und was sich seither bei MCP geändert hat"
+  consulted_text: "Abgerufen am 2026-12-19 auf modelcontextprotocol.io. Aktuelle Protokollversion: 2026-07-28."
+  new_title_text: "Neu im Juli 2026 (Revision 2026-07-28)"
+  new_items:
+    - "Zustandsloser Modus: Der Handshake (initialize und notifications/initialized) entfällt, ebenso die Sitzung und der Header Mcp-Session-Id. Es ist eine Entfernung, keine Option."
+    - "server/discover: Jeder Server muss es umsetzen; der Client ruft es auf, wenn er möchte."
+    - "Jede Anfrage trägt ihre Version und die Fähigkeiten des Clients in _meta (io.modelcontextprotocol/protocolVersion und io.modelcontextprotocol/clientCapabilities); über HTTP steht die Version zusätzlich im Header MCP-Protocol-Version."
+    - "Anfragen mit mehreren Hin-und-Her-Schritten (MRTR) ersetzen die vom Server ausgelösten Anfragen."
+    - "Lang laufende Aufgaben verlassen den Kern des Protokolls für eine offizielle Erweiterung (io.modelcontextprotocol/tasks, verfolgt mit tasks/get)."
+    - "Roots, Sampling und Logging sind veraltet (deprecated), nicht entfernt; ping, logging/setLevel und notifications/roots/list_changed sind entfernt."
+  existing_title_text: "Gab es schon, fehlt in der Werkstatt"
+  existing_items:
+    - "Die Rückfrage an den Nutzer (Elicitation), seit 2025-06-18."
+    - "Strukturierte Tool-Ausgabe, seit 2025-06-18."
+    - "Lang laufende Aufgaben, 2025-11-25 als experimentell eingeführt."
+
 before:
   banner_text: "Prinzipskizze: Nichts wird erfasst"
   integrations:
