@@ -459,6 +459,8 @@ main:
     toggle: "Parcours guidé"
     toggle_title: "Montre les étapes du scénario sous les prompts suggérés et désigne l'élément à utiliser"
     step: "Étape {n} sur {total} : {text}"
+    count: "Étape {n} sur {total}"
+    count_done: "{total} étapes faites"
     finished: "Parcours terminé. Passez au scénario suivant."
     do: "Faire cette étape"
     hide: "Masquer le parcours"

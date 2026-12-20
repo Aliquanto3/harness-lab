@@ -3876,28 +3876,60 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   display: none;
 }
 
+/* A sentence that flows: the counter, the step, then its two commands as inline buttons (in a
+   sentence, so the 24 px target size does not apply, WCAG 2.5.8). */
 .guide-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--spacing-2);
   margin: 0;
-}
-
-.guide-step {
-  flex: 1 1 14em;
-  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.guide-list > summary {
+.guide-step {
+  font-weight: 600;
+}
+
+.guide-count,
+.guide-action {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
-  width: fit-content;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.guide-count {
+  font-weight: 700;
+  text-decoration-style: dotted;
+}
+
+.guide-count::after {
+  content: " ·";
+  display: inline-block;
+  text-decoration: none;
+}
+
+.guide-action {
+  margin-left: var(--spacing-1);
+  color: var(--color-primary);
+}
+
+.guide-count:focus-visible,
+.guide-action:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .guide-steps {
   margin: var(--spacing-1) 0 0;
   padding-left: var(--spacing-4);
+}
+
+.guide-steps[hidden] {
+  display: none;
 }
 
 .guide-item[aria-current="step"] {

@@ -21726,6 +21726,7 @@ def s_entete_vue_humain(r: Run) -> None:
         return {
             human: h("human"), bricks: h("bricks"), ctx: h("ctx"), orch: h("orch"),
             chat: document.querySelector("#chat").getBoundingClientRect().height,
+            guide: document.querySelector("#guide").getBoundingClientRect().height,  // H1
         };
     }"""
     for lang in ("fr", "de"):
@@ -21785,16 +21786,18 @@ def s_entete_vue_humain(r: Run) -> None:
     r.check(
         page.evaluate(focus_id) == "clear-cache", "deux flèches bas de plus : « Vider le cache »"
     )
+    page.keyboard.press("ArrowDown")  # H1: « Parcours guidé » closes the menu
+    r.check(page.evaluate(focus_id) == "guide-enabled", "flèche bas : « Parcours guidé »")
     page.keyboard.press("ArrowDown")
     r.check(
         page.evaluate(focus_id) == "show-reasoning", "flèche bas sur le dernier : retour au premier"
     )
     page.keyboard.press("End")
-    r.check(page.evaluate(focus_id) == "clear-cache", "Fin : dernier élément")
+    r.check(page.evaluate(focus_id) == "guide-enabled", "Fin : dernier élément")
     page.keyboard.press("Home")
     r.check(page.evaluate(focus_id) == "show-reasoning", "Début : premier élément")
     page.keyboard.press("ArrowUp")
-    r.check(page.evaluate(focus_id) == "clear-cache", "flèche haut sur le premier : le dernier")
+    r.check(page.evaluate(focus_id) == "guide-enabled", "flèche haut sur le premier : le dernier")
     page.keyboard.press("Escape")
     expect(page.locator("#more-menu-panel")).to_be_hidden(timeout=5000)
     r.check(
@@ -21838,6 +21841,8 @@ def s_scenario_todo(r: Run) -> None:
     area left in view."""
     page = r.page
     labels = {"fr": "À faire :", "de": "Zu tun:"}
+    # H1: the module 1 scenarios have a guided tour, shown in this line's place: hidden here.
+    r.api("POST", "/api/intentions/guide_enabled", {"enabled": False})
     for lang in ("fr", "de"):
         _switch_language(r, lang)
         todo = _content(lang, "scenarios.yaml")["scenarios"]["reasoning"]["todo_text"]
@@ -21913,7 +21918,300 @@ def s_scenario_todo(r: Run) -> None:
             r.shot(f"scenario-todo-{lang}-{width}-projection")
             _toggle_projection(page)
     _switch_language(r, "fr")
+    r.api("POST", "/api/intentions/guide_enabled", {"enabled": True})
     page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _guide_wait(r: Run, seq: int, current: int | None, timeout: float = 15) -> None:
+    """Lot H (H1): the session's tour reached step `current` (`None`: finished)."""
+    r.ev.wait("guide_changed", seq, lambda p: p["current"] == current and p["steps"], timeout)
+    time.sleep(0.3)  # the page's render
+
+
+def _guide_target(page: Page) -> list[str]:
+    """The ids (or tag.class) of the elements the tour points at."""
+    return page.evaluate(
+        "() => [...document.querySelectorAll('.guide-target')].map(e => e.id ||"
+        " [e.tagName.toLowerCase(), ...[...e.classList].filter(c => c !== 'guide-glow')]"
+        ".join('.'))"
+    )
+
+
+def _guide_do(r: Run, step_text: str, turn: bool = False) -> None:
+    """« Faire cette étape »: the journal says it, a turn runs when the step sends."""
+    seq = r.ev.mark()
+    r.page.click("#guide-do")
+    if turn:
+        r.wait_turn_started(seq, "« Faire cette étape »")
+        r.ev.wait("turn_ended", seq, timeout=30)
+    action = r.ev.wait("guide_action", seq, timeout=10)
+    r.check(
+        action["payload"]["message_text"].startswith("Étape faite à votre place : ")
+        and action["payload"]["message_text"].endswith(step_text)
+        and action.get("turn_id") is None,
+        f"« Faire cette étape » écrit au Journal : {step_text}",
+        action["payload"]["message_text"],
+    )
+
+
+def s_parcours_guide(r: Run) -> None:
+    """Lot H (H1): the guided tour of module 1, without any model of its own. The steps under
+    the prompts (the « À faire » line's place), checked by the session's events; the element
+    pointed at (`guide-target`, `aria-current="step"`), its opener when hidden; « Faire cette
+    étape » for each kind of action, a line in the Journal; tick by hand; hidden then shown
+    again (kept by « Réinitialiser »); reload; projection banner; dark theme, forced colours
+    and reduced motion. The focus never moves by itself."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _switch_language(r, "fr")
+    if r.state()["guide_changed"]["enabled"] is False:
+        r.api("POST", "/api/intentions/guide_enabled", {"enabled": True})
+    step = page.locator("#guide-step")
+    count = page.locator("#guide-count")
+    live = page.locator("#guide-live")
+
+    # 1. LLM nu: the chip, « Faire » that sends, the reading ticked by hand.
+    seq = r.ev.mark()
+    r.launch("bare_llm")
+    _guide_wait(r, seq, 0)
+    r.check(
+        page.locator("#guide").is_visible()
+        and page.locator("#scenario-todo").is_hidden()
+        and _flat(count.inner_text()) == "Étape 1 sur 3"
+        and _flat(step.inner_text()) == "Choisissez le prompt suggéré."
+        and _flat(live.inner_text()) == "Étape 1 sur 3 : Choisissez le prompt suggéré."
+        and count.get_attribute("title") == "Voir les 3 étapes"
+        and count.get_attribute("aria-expanded") == "false",
+        "LLM nu : le parcours remplace la ligne « À faire », étape 1 sur 3, annoncée",
+        _flat(step.inner_text()),
+    )
+    chip = page.locator("#suggested-prompts .suggested-prompt").first
+    r.check(
+        "guide-target" in (chip.get_attribute("class") or "")
+        and chip.get_attribute("aria-current") == "step"
+        and len(_guide_target(page)) == 1,
+        "étape 1 : la puce du prompt est désignée (aria-current=step), elle seule",
+        str(_guide_target(page)),
+    )
+    r.shot("h1-parcours-etape-1")
+    seq = r.ev.mark()
+    chip.click()
+    _guide_wait(r, seq, 1)
+    r.check(
+        _flat(f"{count.inner_text()} : {step.inner_text()}")
+        == "Étape 2 sur 3 : Envoyez le message."
+        and _guide_target(page) == ["composer-send"]
+        and page.evaluate("() => document.activeElement.id") == "composer-input",
+        "puce cliquée : étape 2, « Envoyer » désigné, le focus reste dans le champ",
+        f"{_flat(step.inner_text())} {_guide_target(page)}",
+    )
+    seq = r.ev.mark()
+    _guide_do(r, "2 sur 3, Envoyez le message.", turn=True)
+    _guide_wait(r, seq, 2)
+    r.check(
+        page.locator("#guide-do").is_hidden()
+        and _guide_target(page) == ["div.bubble.bubble-model.guide-target"],
+        "étape 3 (lecture) : pas de « Faire », la dernière réponse est désignée",
+        str(_guide_target(page)),
+    )
+    count.click()
+    items = page.locator("#guide-steps li")
+    r.check(
+        count.get_attribute("aria-expanded") == "true"
+        and items.count() == 3
+        and items.nth(2).get_attribute("aria-current") == "step"
+        and page.locator("#guide-check-0").is_checked()
+        and page.locator("#guide-check-1").is_checked()
+        and not page.locator("#guide-check-2").is_checked(),
+        "compteur cliqué : liste dépliée, trois cases natives, les deux premières cochées, "
+        "la 3e courante",
+    )
+    seq = r.ev.mark()
+    page.locator("#guide-check-2").check()
+    _guide_wait(r, seq, None)
+    r.check(
+        _flat(step.inner_text()) == "Parcours terminé. Passez au scénario suivant."
+        and _flat(count.inner_text()) == "3 étapes faites"
+        and _guide_target(page) == ["scenario-next"],
+        "coche à la main : parcours terminé, la flèche « Scénario suivant » est désignée",
+        _flat(step.inner_text()),
+    )
+    r.check(
+        page.input_value("#scenario-picker") == "bare_llm",
+        "rien ne change de scénario tout seul",
+    )
+    count.click()
+    r.check(page.locator("#guide-steps").is_hidden(), "compteur cliqué de nouveau : liste repliée")
+
+    # 2. Mémoire courte: two sends, the brick switched off by « Faire », the last one by hand.
+    seq = r.ev.mark()
+    r.launch("short_memory")
+    _guide_wait(r, seq, 0)
+    seq = r.ev.mark()
+    _guide_do(r, "1 sur 4, Envoyez le premier prompt (votre prénom et métier).", turn=True)
+    _guide_wait(r, seq, 1)
+    seq = r.ev.mark()
+    _guide_do(r, "2 sur 4, Envoyez le second prompt.", turn=True)
+    _guide_wait(r, seq, 2)
+    toggle = page.locator("#bricks article.brick-card[data-brick='short_memory'] .brick-toggle")
+    r.check(
+        toggle.get_attribute("aria-current") == "step",
+        "étape 3 : l'interrupteur de la mémoire courte est désigné",
+        str(_guide_target(page)),
+    )
+    seq = r.ev.mark()
+    _guide_do(r, "3 sur 4, Éteignez la mémoire courte sur sa carte.")
+    _guide_wait(r, seq, 3)
+    r.check(not r.bricks()["short_memory"]["wanted"], "« Faire » a éteint la mémoire courte")
+    seq = r.ev.mark()
+    r.send("Comment je m'appelle, et quel est mon métier ?")
+    _guide_wait(r, seq, None)
+    r.check(True, "second prompt renvoyé à la main : parcours terminé")
+
+    # 3. Prompt système: the example saved, « Rejouer » inside « ⋯ ».
+    seq = r.ev.mark()
+    r.launch("system_prompt")
+    _guide_wait(r, seq, 0)
+    seq = r.ev.mark()
+    _guide_do(r, "1 sur 3, Envoyez le prompt.", turn=True)
+    _guide_wait(r, seq, 1)
+    r.check(_guide_target(page) == ["edit-system-prompt"], "étape 2 : « Modifier » désigné")
+    seq = r.ev.mark()
+    _guide_do(r, "2 sur 3, Modifiez le prompt système depuis sa carte.")
+    _guide_wait(r, seq, 2)
+    prompt = r.bricks_state()["system_prompt"]
+    r.check(
+        prompt["text"] == "Réponds toujours en une phrase, comme un pirate."
+        and not prompt["is_default"],
+        "« Faire » enregistre l'exemple du scénario comme prompt système",
+        prompt["text"],
+    )
+    r.check(
+        _guide_target(page) == ["more-actions"],
+        "étape 3, menu fermé : le bouton « ⋯ » est désigné, le menu reste fermé",
+        str(_guide_target(page)),
+    )
+    _open_more(page)
+    time.sleep(0.2)
+    r.check(_guide_target(page) == ["replay-last"], "menu ouvert : « Rejouer » est désigné")
+    r.shot("h1-parcours-rejouer-menu")
+    _close_more(page)
+    seq = r.ev.mark()
+    _guide_do(r, "3 sur 3, Rejouez le prompt.", turn=True)
+    _guide_wait(r, seq, None)
+    r.check("Arrr" in r.last_answer(), "rejeu avec le prompt du pirate", r.last_answer())
+
+    # 4. Raisonnement: unfold, brick off, replay, compare, all by « Faire ».
+    seq = r.ev.mark()
+    r.launch("reasoning")
+    _guide_wait(r, seq, 0)
+    seq = r.ev.mark()
+    r.send("Bonjour [raisonne]")
+    _guide_wait(r, seq, 1)
+    r.check(
+        _guide_target(page) == ["details.reasoning-block.guide-target"],
+        "étape 2 : le raisonnement de la Vue humain est désigné",
+        str(_guide_target(page)),
+    )
+    seq = r.ev.mark()
+    _guide_do(r, "2 sur 5, Dépliez le raisonnement.")
+    _guide_wait(r, seq, 2)
+    r.check(
+        page.locator("#chat details.reasoning-block").first.get_attribute("open") is not None,
+        "« Faire » déplie le raisonnement",
+    )
+    seq = r.ev.mark()
+    _guide_do(r, "3 sur 5, Éteignez la brique Raisonnement.")
+    _guide_wait(r, seq, 3)
+    seq = r.ev.mark()
+    _guide_do(r, "4 sur 5, Rejouez le prompt.", turn=True)
+    _guide_wait(r, seq, 4)
+    seq = r.ev.mark()
+    _guide_do(r, "5 sur 5, Ouvrez « Comparer deux tours ».")
+    _guide_wait(r, seq, None)
+    r.check(
+        page.locator("#ctx .ctx-heading", has_text="Comparaison de tours").is_visible(),
+        "« Faire » ouvre « Comparer deux tours »",
+    )
+    page.locator("#ctx").get_by_role("button", name="Fermer").click()
+
+    # 5. Reload: the page shows the session's last state.
+    r.reload_app()
+    r.wait_idle()
+    time.sleep(0.3)
+    r.check(
+        _flat(step.inner_text()) == "Parcours terminé. Passez au scénario suivant.",
+        "rechargement : le parcours garde son état",
+        _flat(step.inner_text()),
+    )
+
+    # 6. Projection: the banner says the step, the buttons stay on the line.
+    seq = r.ev.mark()
+    r.launch("bare_llm")
+    _guide_wait(r, seq, 0)
+    _toggle_projection(page, stage=True)
+    time.sleep(0.4)
+    banner = page.locator("#scenario-todo-banner")
+    width = r.css(page.locator(".guide-target").first, "outline-width")
+    r.check(
+        banner.is_visible()
+        and _flat(banner.inner_text()) == "Étape 1 sur 3 : Choisissez le prompt suggéré."
+        and width == "4px",
+        "projection : le bandeau reprend l'étape, contour de 4 px",
+        f"{_flat(banner.inner_text())} {width}",
+    )
+    r.shot("h1-parcours-projection")
+    _toggle_projection(page)
+
+    # 7. Dark theme, forced colours, reduced motion.
+    _pick_theme(page, "dark")
+    time.sleep(0.3)
+    r.shot("h1-parcours-sombre")
+    _pick_theme(page, "system")
+    page.emulate_media(forced_colors="active")
+    time.sleep(0.3)
+    colours = page.evaluate(
+        "() => { const probe = document.createElement('span'); probe.style.color = 'Highlight';"
+        " document.body.append(probe); const h = getComputedStyle(probe).color; probe.remove();"
+        " return [getComputedStyle(document.querySelector('.guide-target')).outlineColor, h]; }"
+    )
+    r.check(colours[0] == colours[1], "forced-colors : contour en Highlight", str(colours))
+    r.shot("h1-parcours-forced-colors")
+    page.emulate_media(forced_colors="none", reduced_motion="reduce")
+    seq = r.ev.mark()
+    r.launch("short_memory")
+    _guide_wait(r, seq, 0)
+    animation = r.css(page.locator(".guide-target").first, "animation-name")
+    r.check(animation == "none", "reduced-motion : aucune lueur", animation)
+    page.emulate_media(reduced_motion="no-preference")
+
+    # 8. Hidden, kept by « Réinitialiser », shown again from « ⋯ ».
+    seq = r.ev.mark()
+    page.click("#guide-hide")
+    r.ev.wait("guide_changed", seq, lambda p: p["enabled"] is False, 10)
+    time.sleep(0.3)
+    r.check(
+        page.locator("#guide").is_hidden()
+        and page.locator("#scenario-todo").is_visible()
+        and _guide_target(page) == [],
+        "« Masquer le parcours » : la ligne « À faire » revient, rien n'est désigné",
+    )
+    _first_launch(r)
+    seq = r.ev.mark()
+    r.launch("bare_llm")
+    time.sleep(0.5)
+    r.check(
+        page.locator("#guide").is_hidden() and r.state()["guide_changed"]["enabled"] is False,
+        "« Réinitialiser » garde le parcours masqué",
+    )
+    _open_more(page)
+    r.check(not page.locator("#guide-enabled").is_checked(), "« ⋯ » : « Parcours guidé » décoché")
+    seq = r.ev.mark()
+    page.locator("#guide-enabled").check()
+    r.ev.wait("guide_changed", seq, lambda p: p["enabled"] is True, 10)
+    _close_more(page)
+    time.sleep(0.3)
+    r.check(page.locator("#guide").is_visible(), "case « Parcours guidé » : le parcours revient")
 
 
 def _first_launch(r: Run) -> None:
@@ -21959,7 +22257,12 @@ def s_accueil_harnais(r: Run) -> None:
     r.check(page.input_value("#scenario-picker") == "bare_llm", "le bouton lance LLM nu")
     r.check(card.count() == 0, "la carte disparaît une fois le scénario lancé")
     todo = page.locator("#scenario-todo")
-    r.check(todo.is_visible() and "À faire" in todo.inner_text(), "la ligne « À faire » s'affiche")
+    guide = page.locator("#guide")  # H1: LLM nu's guided tour takes the line's place
+    r.check(
+        (todo.is_visible() and "À faire" in todo.inner_text())
+        or (guide.is_visible() and "Étape 1 sur 3" in guide.inner_text()),
+        "la ligne « À faire » (ou le parcours guidé à sa place) s'affiche",
+    )
     # « Explorer librement » closes the card, no scenario launched.
     _first_launch(r)
     link = card.locator("button.welcome-explore")
@@ -23334,6 +23637,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("ui_language", s_ui_language),
     ("content_language", s_content_language),
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
+    ("parcours_guide", s_parcours_guide),  # lot H (H1): le parcours guidé du module 1
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène

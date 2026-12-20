@@ -445,6 +445,8 @@ main:
     toggle: "Guided tour"
     toggle_title: "Shows the scenario's steps under the suggested prompts and points at the element to use"
     step: "Step {n} of {total}: {text}"
+    count: "Step {n} of {total}"
+    count_done: "{total} steps done"
     finished: "Tour finished. Go on to the next scenario."
     do: "Do this step"
     hide: "Hide the tour"

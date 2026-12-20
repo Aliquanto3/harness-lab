@@ -445,6 +445,8 @@ main:
     toggle: "Geführte Tour"
     toggle_title: "Zeigt die Schritte des Szenarios unter den vorgeschlagenen Prompts und markiert das zu nutzende Element"
     step: "Schritt {n} von {total}: {text}"
+    count: "Schritt {n} von {total}"
+    count_done: "{total} Schritte erledigt"
     finished: "Tour beendet. Gehen Sie zum nächsten Szenario."
     do: "Schritt ausführen"
     hide: "Tour ausblenden"

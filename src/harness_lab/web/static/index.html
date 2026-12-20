@@ -224,16 +224,16 @@
             <p class="scenario-todo" id="scenario-todo" hidden></p>
             <div class="suggested-prompts" id="suggested-prompts" role="group" aria-label="Prompts suggérés" data-i18n-aria-label="main.scenario.prompts_label" hidden></div>
             <!-- Lot H (H1): the guided tour, under the suggested prompts, in place of the « À faire »
-                 line while it is shown; app.js fills it from the last `guide_changed`. -->
+                 line while it is shown; app.js fills it from the last `guide_changed`. One line
+                 that flows (the counter opens the list of steps, a disclosure button), so the
+                 tour takes no more room than the line it replaces (C1: 138 px of conversation). -->
             <div class="guide" id="guide" role="group" aria-label="Parcours guidé" data-i18n-aria-label="main.h1_guide.toggle" hidden>
-              <p class="guide-line"><span class="guide-step" id="guide-step"></span>
-                <button type="button" id="guide-do" class="pane-text-action guide-do" data-i18n="main.h1_guide.do">Faire cette étape</button>
-                <button type="button" id="guide-hide" class="pane-text-action guide-hide" data-i18n="main.h1_guide.hide">Masquer le parcours</button>
+              <p class="guide-line"><button type="button" id="guide-count" class="guide-count" aria-expanded="false" aria-controls="guide-steps"></button>
+                <span class="guide-step" id="guide-step"></span>
+                <button type="button" id="guide-do" class="guide-action guide-do" data-i18n="main.h1_guide.do">Faire cette étape</button>
+                <button type="button" id="guide-hide" class="guide-action guide-hide" data-i18n="main.h1_guide.hide">Masquer le parcours</button>
               </p>
-              <details class="guide-list" id="guide-list">
-                <summary id="guide-summary"></summary>
-                <ol class="guide-steps" id="guide-steps"></ol>
-              </details>
+              <ol class="guide-steps" id="guide-steps" hidden></ol>
             </div>
             <div class="sr-only" id="guide-live" aria-live="polite"></div>
             <form class="composer" id="composer">

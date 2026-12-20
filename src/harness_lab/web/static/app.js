@@ -3739,6 +3739,12 @@ function guideLine({ g, scenario }) {
   });
 }
 
+// The counter of the visible line, « Étape 2 sur 3 » (« 3 étapes faites » once finished).
+function guideCount({ g }) {
+  const total = String(g.steps.length);
+  return g.current === null ? t("main.h1_guide.count_done", { total }) : t("main.h1_guide.count", { n: String(g.current + 1), total });
+}
+
 // Calls the page makes for the tour only: never `postIntention`, which ends the « Annuler »
 // offer (D2) as a change of state does.
 function guidePost(path, body) {
@@ -3840,10 +3846,12 @@ function renderGuide() {
         guideItemsFor = itemsKey;
         buildGuideItems(state);
       }
-      document.getElementById("guide-step").textContent = line;
       const step = state.g.current === null ? null : scenario.guide_steps[state.g.current];
+      document.getElementById("guide-step").textContent = step ? scenario.do_steps_text?.[state.g.current] ?? "" : t("main.h1_guide.finished");
       document.getElementById("guide-do").hidden = !step?.action;
-      document.getElementById("guide-summary").textContent = t("main.h1_guide.see_all", { total: String(state.g.steps.length) });
+      const count = document.getElementById("guide-count");
+      count.textContent = guideCount(state);
+      count.title = t("main.h1_guide.see_all", { total: String(state.g.steps.length) });
       document.querySelectorAll("#guide-steps .guide-item").forEach((item, i) => {
         item.querySelector("input").checked = state.g.steps[i].done;
         if (i === state.g.current) item.setAttribute("aria-current", "step");
@@ -3910,6 +3918,12 @@ async function guideDo() {
 }
 
 function initGuide() {
+  const count = document.getElementById("guide-count");
+  count.addEventListener("click", () => {
+    const open = count.getAttribute("aria-expanded") !== "true";
+    count.setAttribute("aria-expanded", String(open));
+    document.getElementById("guide-steps").hidden = !open;
+  });
   document.getElementById("guide-do").addEventListener("click", guideDo);
   document.getElementById("guide-hide").addEventListener("click", () => guidePost("/api/intentions/guide_enabled", { enabled: false }));
   const toggle = document.getElementById("guide-enabled");

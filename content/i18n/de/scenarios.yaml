@@ -49,7 +49,7 @@ scenarios:
     do_steps_text:
       - "Wählen Sie den vorgeschlagenen Prompt."
       - "Senden Sie die Nachricht."
-      - "Lesen Sie die Antwort: Hat das Modell die Uhrzeit erfunden?"
+      - "Lesen Sie: Hat das Modell die Uhrzeit erfunden?"
     guide_steps:
       - {target: "chip:0", done_when: "prompt_filled:0", action: "fill:0"}
       - {target: "send", done_when: "turn_completed:1", action: "send:0"}
