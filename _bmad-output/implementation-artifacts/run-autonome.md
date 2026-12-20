@@ -832,3 +832,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 19:32 · G2 · dev · fini : encadré Repères (frise AI Act, OWASP 2026 dans 5 limites), carte trio d'E1 réutilisée ; E2E security_page 54/54 · 858ec225
 - 2026-12-20 19:32 · G2 · second-avis · lancé (Haiku) · 858ec225
 - 2026-12-20 19:32 · G2 · décision · orchestrateur : AI Act vérifié sur EUR-Lex (eli/reg/2026/1744/oj, JO du 24.7.2026, art. 111(4) : marquage 50(2) au 2 décembre 2026 ; art. 113(c) : annexe III 2.12.2027, annexe I 2.8.2028) ; la frise citera EUR-Lex au lieu des sites secondaires · -
+- 2026-12-20 19:35 · H2 · fusion · PR #259 MERGED e6e480a8
