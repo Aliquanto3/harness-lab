@@ -618,3 +618,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:26 · F6 · review · passe 1 : 4 medium corrigés (chemins relatifs au dossier de données partout, erreur 500 sans chemin, causes de chargement nettoyées, aria-busy retiré), 2 low corrigés ; E2E 188/188 · 3d95e308
 - 2026-12-20 09:26 · F6 · review · passe 2 lancée (Sonnet, rebase sur a6a5853e, garde-fous de CI ajoutés aux tests) · 3d95e308
 - 2026-12-20 09:31 · run · décision · Anaël : mesure de vélocité (velocite_run.py) et garde-fous de CI lancés avant chaque PR ; bonnes pratiques mesurées en mémoire globale en fin de run · -
+- 2026-12-20 09:32 · C3 · dev · fini (initProjection commun dans site-nav.js, stage.js, stage_pane par module ; conversation 259 px à 1280 × 720 en scène ; 328 tests, 13 E2E verts) · fc522ec0
+- 2026-12-20 09:32 · C3 · second-avis · lancé (Haiku) · fc522ec0
