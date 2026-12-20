@@ -281,3 +281,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:44 · J2 · review · lancé (Opus) · f620416c
 - 2026-12-21 00:45 · J4 · dev · fiche courte écrite, arrêt avant le code · 8a1080ec
 - 2026-12-21 00:45 · J4 · second-avis · relecture de la fiche lancée (Haiku) · 8a1080ec
+- 2026-12-21 00:45 · Q7 · dev · fini : préréglage Self-RAG (routeur chercher ou non, contrôle d'ancrage, une régénération puis « je ne sais pas »), ligne Comparer ; 11 tests ; E2E partiel (classifieur local absent : chaîne grisée avec raison) ; rag_rerank et raptor_crag en échec aussi sur main · 4b56f0f4
+- 2026-12-21 00:45 · Q7 · second-avis · lancé (Haiku) · 4b56f0f4
