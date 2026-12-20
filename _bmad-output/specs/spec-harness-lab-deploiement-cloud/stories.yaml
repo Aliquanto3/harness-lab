@@ -1,0 +1,673 @@
+# Stories du lot I (serveur partagé), d'après SPEC.md et l'amendement d'architecture
+# « mode serveur » (AD-29 à AD-39).
+#
+# Champs :
+# - Effort : S, M ou L.
+# - Exécution : local, serveur ou les deux.
+# - « À risque » : spec_checkpoint à true, la spec de la story est relue par Anaël avant
+#   le code.
+# - « (mixte) » ou « (humaine) » : une partie revient à Anaël (compte Scaleway, locataire
+#   Entra, recette).
+#
+# Points de départ relevés sur main (f9398d3c), puis revérifiés sur main (6b9aa9b8) le
+# 2026-12-20 (G8 fusionnée ; C3, F5, F6 et les lots E, H encore en cours). À REVÉRIFIER au
+# lancement de chaque story, car les lots A à H, J à Q déplacent encore des lignes. Absents de
+# main au 2026-12-20 : rag/user_docs.py (lot Q, pour I6), progression H2 et mode formateur H4
+# (pour I13).
+
+# ---------- V0 : essais avant les choix incertains ----------
+- id: "I0"
+  title: "Essai : charge d'une instance et base serverless chez Scaleway (mixte)"
+  description: >-
+    Effort M. Exécution : serveur. L'essai répond aux questions ouvertes de l'amendement avant
+    le registre de séances :
+    (a) Banc local : combien d'AppSession et de flux SSE un processus tient. Mémoire
+    résidente, threads, latence d'un tour avec un faux moteur cloud qui répond en 2 s, pour
+    10, 50, 100 et 150 séances.
+    (b) Image minimale sur Scaleway Serverless Containers, avec max_scale = 1. Le serveur
+    SSE de test garde 100, puis 150 connexions ouvertes 10 min. On regarde le comportement
+    au-delà de la cible de concurrence de 80, le démarrage à froid, la coupure à 15 min
+    d'inactivité et la reprise par Last-Event-ID.
+    (c) Serverless SQL Database : connexion par le pilote retenu (psycopg 3, version
+    épinglée), types utilisés (jsonb, bytea, timestamptz), durée du réveil.
+    Livrable : rapport-essai-i0.md, avec les valeurs de max_sessions et
+    session_idle_min et la taille d'instance retenue.
+  spec_checkpoint: false
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Rien ne change dans src/. Le banc va sous tools/bench_server/ :
+    - bench_sessions.py crée N AppSession avec un faux moteur cloud (voir la fabrique
+      self._cloud_factory, session/app_session.py:892) et mesure la RSS avec psutil ;
+    - sse_stub/ contient le petit serveur ASGI et son Dockerfile.
+    La partie Scaleway demande le compte d'Anaël : préparer les commandes, puis les lui
+    donner. Ne créer aucune ressource payante sans son accord. Budget de l'essai : moins de
+    2 € (le palier gratuit couvre presque tout, research.md [1]).
+    Lancer le banc local seul, jamais en même temps que la suite de tests (poste de 16 Go).
+  acceptance:
+    - >-
+      Given le banc local à 100 séances, When il a tourné 10 min avec un tour toutes les 30 s
+      par séance, Then le rapport donne la RSS totale, la RSS par séance et le 95e centile
+      de latence d'un tour, et en déduit max_sessions pour 2 vCPU / 4 Go.
+    - >-
+      Given le serveur de test SSE déployé avec max_scale = 1, When 150 clients restent
+      connectés 10 min, Then le rapport dit si une deuxième instance a été créée, si des
+      connexions ont été refusées ou coupées, et en combien de temps chaque coupure a
+      repris par Last-Event-ID.
+    - >-
+      Given une Serverless SQL Database au repos, When la première requête arrive, Then le
+      rapport donne le temps de réveil mesuré et la réussite d'une écriture et d'une lecture
+      jsonb et bytea par le pilote retenu.
+  names_to_create:
+    - tools/bench_server/bench_sessions.py
+    - tools/bench_server/sse_stub/
+    - _bmad-output/specs/spec-harness-lab-deploiement-cloud/rapport-essai-i0.md
+  depends_on: []
+  wave: V0
+
+- id: "I15"
+  title: "Fournisseur Scaleway Generative APIs au catalogue cloud (décision 13)"
+  description: >-
+    Effort M. Exécution : les deux. Décision 13, retenue par Anaël le 2026-12-20.
+    Préréglage de fournisseur scaleway (base_url https://api.scaleway.ai/v1, api =
+    openai_chat, key_env SCW_SECRET_KEY) et hôte api.scaleway.ai dans [net] allowed_hosts.
+    Le catalogue reçoit mistral-small-3.2-24b-instruct-2506, gpt-oss-120b,
+    gemma-4-26b-a4b-it et qwen3.6-35b-a3b, avec leurs prix lus le jour de la story (relevés
+    du 2026-12-20 dans research.md § 7). Le texte d'hébergement dit « Scaleway, Paris
+    (OPCORE), sans conservation des prompts par défaut ; conservation possible jusqu'à
+    deux semaines en cas d'erreur ».
+    L'essai porte, modèle par modèle, sur : appel d'outils, raisonnement, usage en flux,
+    429. Un modèle qui échoue reste hors du préréglage. Embeddings
+    (bge-multilingual-gemma2) : seulement si la spec « autres modèles » a déjà un port
+    d'embedding cloud ; sinon, noté pour plus tard.
+  spec_checkpoint: false
+  invoke_dev_with: >-
+    Sonnet. Points de départ :
+    - harness-lab.toml:393 ([cloud]), :449-560 ([[cloud.providers]], préréglage mistral
+      :463) et :561 ([[cloud.models]], mistral :585) ; [net] allowed_hosts :7-9 ;
+    - models/cloud_api.py:27 (create_cloud_engine) ;
+    - config.cloud_key (config.py:2179).
+    Modèle à suivre : le préréglage mistral (min_interval_s, sampling). Pas de plafond dur
+    chez Scaleway (alerte de facturation seulement, research.md [78]) : le dire dans
+    notes_text. Tests : tests/test_cloud_catalog.py (préréglage valide, hôte autorisé) ; un
+    test marqué « cloud » lit la vraie API s'il trouve SCW_SECRET_KEY, sinon il est sauté.
+  acceptance:
+    - >-
+      Given SCW_SECRET_KEY définie, When un tour du Harnais part sur
+      mistral-small-3.2-24b-instruct-2506, Then la réponse arrive en flux, outbound_request
+      vise api.scaleway.ai, et la dépense de la séance augmente du coût calculé aux prix
+      déclarés.
+    - >-
+      Given aucune clé Scaleway, When l'apprenant ouvre la carte du fournisseur, Then les
+      modèles sont grisés, avec la raison écrite « Demande une clé Scaleway : … ».
+    - >-
+      Given le rapport d'essai, When un modèle échoue à l'appel d'outils, Then il n'est pas
+      dans le préréglage, et le rapport le dit.
+  names_to_create:
+    - préréglage [[cloud.providers]] scaleway et ses [[cloud.models]]
+  depends_on: []
+  wave: V0
+
+# ---------- V1 : fondations, mode local inchangé ----------
+- id: "I1"
+  title: "Mode d'exécution et ServerPolicy (à risque)"
+  description: >-
+    Effort M. Exécution : les deux. AD-29 et AD-35. config.run_mode() lit HARNESS_LAB_MODE
+    une seule fois (local par défaut). La ServerPolicy, construite au lancement, est la table
+    capacité → ouverte | fermée(raison) | rôle minimal, la seule à tester le mode.
+    La table d'AD-35 est câblée sur les intentions et les routes existantes. Les raisons sont
+    rendues au front par le mécanisme D1. Le rôle minimal est déclaré mais pas encore
+    appliqué : pas d'identité avant I7. En local, tout est ouvert comme aujourd'hui.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (frontière de sécurité, touche toutes les intentions). Points de départ :
+    - web/app.py:527 (refus 409 avec raison, même forme pour 403) ;
+    - web/static/reasons.js (D1, setUnavailable) ;
+    - session/app_session.py, classes d'intentions d'AD-3 ;
+    - mcp/local_server.py:179 (server.run("stdio")) et mcp/sandbox.py:42-47 (sandbox_dir)
+      (capacités à fermer) ;
+    - mcp/github_auth.py:70-71 (_token_file).
+    La table est une donnée (dataclass figée dans src/harness_lab/server_policy.py), pas des
+    if dispersés. Test : tests/test_server_policy.py vérifie que chaque intention connue a
+    une entrée, et qu'en mode serveur les capacités d'AD-35 sont fermées avec une raison
+    non vide en fr, en et de.
+  acceptance:
+    - >-
+      Given HARNESS_LAB_MODE absent, When la suite de tests existante tourne, Then aucune
+      attente ne change, et toutes les capacités sont ouvertes.
+    - >-
+      Given HARNESS_LAB_MODE=server, When une intention de téléchargement de modèle, de
+      connexion GitHub ou de lancement du serveur MCP stdio arrive, Then elle est refusée,
+      avec la raison écrite par la politique, et aucun processus fils n'est lancé.
+    - >-
+      Given une nouvelle intention ajoutée sans entrée dans la ServerPolicy, When les tests
+      tournent, Then tests/test_server_policy.py échoue en la nommant.
+  names_to_create:
+    - src/harness_lab/server_policy.py (ServerPolicy, Capability, PolicyEntry)
+    - config.run_mode()
+    - tests/test_server_policy.py
+  depends_on: []
+  wave: V1
+
+- id: "I2"
+  title: "Périmètre courant et journal par séance (à risque)"
+  description: >-
+    Effort L. Exécution : les deux. AD-31, première partie. Un ContextVar current_scope
+    (owner_id, journal, ledger, language) est posé par la séance à l'entrée de chaque
+    intention et autour de chaque travail de son thread (contextvars.copy_context().run).
+    get_journal() lit le journal du périmètre et retombe sur le journal du processus hors
+    périmètre. /api/stream sert le journal de la séance de l'appelant. En local, une seule
+    séance : comportement identique.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus, effort high (transverse : 15 fichiers appellent get_journal(), liste dans
+    code-inventaire.md). Points de départ :
+    - trace/journal.py:97-101 (_journal, get_journal) ;
+    - session/app_session.py:919 (ThreadPoolExecutor : soumettre sous copy_context) ;
+    - web/app.py:1918-1926 (/api/stream, _sse_stream) ;
+    - net/factory.py:241 (create_client, émetteur d'outbound_request) ;
+    - tools/executor.py.
+    Les appels à get_journal() ne changent pas de signature. Un événement émis hors de tout
+    périmètre en mode serveur est une erreur journalisée, pas un envoi au journal commun.
+    Tests : nouveau tests/test_scope.py, deux séances dans un même processus, chacune avec
+    un faux moteur. Les E2E du flux (reprise Last-Event-ID) sont à réaligner s'ils lisent
+    _journal directement.
+  acceptance:
+    - >-
+      Given deux AppSession A et B dans un même processus, When A fait un tour avec un appel
+      d'outil réseau, Then tous les événements du tour, outbound_request compris, sont dans
+      le journal de A, et aucun dans celui de B.
+    - >-
+      Given le mode local, When la suite existante tourne, Then elle passe sans changement
+      d'attente, et /api/stream rejoue depuis Last-Event-ID comme avant.
+    - >-
+      Given un travail soumis au thread de la séance, When il émet un événement, Then le
+      périmètre de la séance est bien celui qui l'a soumis (test avec deux séances qui
+      soumettent en alternance).
+  names_to_create:
+    - trace/scope.py (Scope, current_scope, bind_scope)
+    - tests/test_scope.py
+  depends_on: []
+  wave: V1
+
+- id: "I3"
+  title: "Registre de dépense par apprenant et quatre plafonds (à risque)"
+  description: >-
+    Effort M. Exécution : les deux. AD-32. Port SpendLedger. L'adaptateur MemoryLedger
+    remplace les globales _spend et _spend_conv et garde les libellés et chiffres
+    d'aujourd'hui en local. Une ligne par appel tarifé. Avant l'envoi, run_call contrôle
+    quatre plafonds : apprenant par jour, apprenant par séance, application par jour,
+    application par mois. Défauts serveur : 1, 1, 30 et 150 € ; en local, seul
+    max_session_usd.
+    Au plafond : refus qui nomme le plafond, plus la proposition du modèle moins cher du
+    catalogue qui tient sous le reste, s'il existe. Jamais de bascule automatique.
+    rag/decision.CappedApi passe par le même registre. L'adaptateur PostgreSQL arrive en I6.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (argent, tous les appels cloud). Points de départ :
+    - models/cloud_base.py:513 (_spend_lock), :555 et :558 (_spend, _spend_conv), :682
+      (record_spend), :726 (session_spend), :776 (session_cap_error), :1222 (run_call) ;
+    - session/app_session.py:11965-11976 (_finops_spent, _finops_capped) ;
+    - rag/decision.py:542 (CappedApi) ;
+    - config.py:245 (DEFAULT_MAX_SESSION_USD).
+    Le registre est lu par current_scope (I2). Jour et mois en heure de Paris (zoneinfo).
+    Plafonds par variables d'environnement en serveur (HARNESS_LAB_CAP_LEARNER_DAY_EUR…).
+    Tests : tests/test_spend_ledger.py, plus les tests FinOps existants à réaligner sans
+    changer leurs attentes locales.
+  acceptance:
+    - >-
+      Given un apprenant à 0,98 € dépensés aujourd'hui et un plafond de 1 €, When il envoie
+      un tour dont le coût estimé dépasse le reste, Then l'appel n'est pas envoyé, la raison
+      nomme « plafond du jour (1 €) », et un modèle moins cher du catalogue est proposé
+      s'il en existe un sous 0,02 €.
+    - >-
+      Given le plafond de l'application atteint, When un autre apprenant envoie un tour,
+      Then il est refusé avec la raison « plafond de l'application », et sa propre dépense
+      n'est pas touchée.
+    - >-
+      Given le mode local, When les tests FinOps existants tournent, Then les totaux « cette
+      conversation » et « depuis le lancement » restent identiques.
+  names_to_create:
+    - models/spend.py (SpendLedger, MemoryLedger, SpendLine, CapCheck)
+    - tests/test_spend_ledger.py
+  depends_on: ["I2"]
+  wave: V1
+
+- id: "I4"
+  title: "Clés : une seule voie, fournisseurs selon l'audience (à risque)"
+  description: >-
+    Effort S. Exécution : les deux. AD-33. rag/decision.read_key passe par config.cloud_key ;
+    la lecture de HKCU\Environment reste un repli du mode local seulement. En serveur, ne
+    sont lus ni écrits : api_keys.json, hf_token.json, github_token.json. set_api_key et la
+    saisie du jeton HF sont fermés par la ServerPolicy.
+    HARNESS_LAB_AUDIENCE=public n'ouvre que [server] public_providers (openrouter, mistral,
+    scaleway) ; internal ouvre tout fournisseur dont la clé est présente.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Points de départ :
+    - rag/decision.py:39 (KEY_ENV) et :360 (read_key) ;
+    - session/app_session.py:1024 (attribut self._decision_key = rag_decision.read_key ;
+      lu en :12315 et :12391) ;
+    - config.py:2179 (cloud_key), :2090 (_API_KEYS_LOCK), :2297-2306 (hf_token_path,
+      hf_token) ;
+    - mcp/github_auth.py:70-71 (_token_file).
+    Tests : tests/test_keys_server_mode.py, avec un fichier api_keys.json présent mais
+    ignoré en serveur, et un filtre d'audience.
+  acceptance:
+    - >-
+      Given le mode serveur et un api_keys.json contenant une clé Mistral, When le catalogue
+      est lu sans MISTRAL_API_KEY dans l'environnement, Then Mistral est grisé avec la raison
+      « clé de l'opérateur absente », et le fichier n'est pas ouvert.
+    - >-
+      Given HARNESS_LAB_AUDIENCE=public et une clé Anthropic présente, When l'apprenant ouvre
+      la liste des modèles, Then les modèles Anthropic sont grisés avec la raison « non
+      proposé dans cette version publique ».
+    - >-
+      Given le mode local, When OPENROUTER_API_KEY n'est que dans HKCU\Environment, Then l'API
+      de décision la trouve comme avant.
+  names_to_create:
+    - "[server] public_providers (harness-lab.toml)"
+    - tests/test_keys_server_mode.py
+  depends_on: ["I1"]
+  wave: V1
+
+# ---------- V2 : séances, stockage, identité ----------
+- id: "I5"
+  title: "Registre de séances, langue par séance, limites et santé (à risque)"
+  description: >-
+    Effort L. Exécution : les deux. AD-31, deuxième partie, et AD-36. SessionRegistry,
+    seul créateur d'AppSession. Création paresseuse, éviction après session_idle_min, refus
+    expliqué au-delà de max_sessions (valeurs d'I0). Dépendance FastAPI current_session ;
+    la fermeture de create_app sur une séance unique disparaît.
+    La langue devient propre à la séance : les caches @cache sont indexés par langue et le
+    vidage global disparaît. Limitation de débit par owner (limits, en mémoire). GET
+    /healthz. En serveur : écoute sur 0.0.0.0:$PORT, garde d'hôte et d'origine lue dans
+    HARNESS_LAB_PUBLIC_ORIGIN. Le Principal est fourni par une garde factice, remplacée en
+    I7 ; elle n'est pas montable hors des tests.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus, effort high. Points de départ :
+    - web/app.py:479 (create_app) et :487 (séance unique), :529-545 (TrustedHostMiddleware,
+      _same_origin_post) ;
+    - cli.py:304 (uvicorn.run, host 127.0.0.1) ;
+    - config.py:2053-2071 (clear_content_caches) et les @cache listés dans
+      code-inventaire.md § 3 ;
+    - web/app.py:489 (session.language).
+    Version de limits épinglée au jour de la story (research.md [50]). Tests :
+    tests/test_session_registry.py (éviction, refus au plafond, deux langues en même
+    temps) ; E2E existants à réaligner sur la dépendance current_session.
+  acceptance:
+    - >-
+      Given max_sessions = 2 et deux séances actives, When un troisième Principal arrive,
+      Then il reçoit 503 avec la raison « salle complète (2 places) », et les deux séances
+      continuent.
+    - >-
+      Given une séance A en français et une séance B en allemand, When chacune ouvre la
+      Vue humain, Then chacune reçoit ses textes dans sa langue, sans vider le cache de
+      l'autre.
+    - >-
+      Given une séance sans requête depuis session_idle_min, When le balayage passe, Then
+      elle est fermée (moteur cloud, connexions MCP) et retirée du registre ; la reprise
+      suivante recrée une séance vide et le dit.
+  names_to_create:
+    - session/registry.py (SessionRegistry)
+    - web/deps.py (current_session, current_principal)
+    - route GET /healthz
+    - tests/test_session_registry.py
+  depends_on: ["I0", "I1", "I2"]
+  wave: V2
+
+- id: "I6"
+  title: "Stockage derrière des ports : PostgreSQL, purge et effacement (à risque)"
+  description: >-
+    Effort L. Exécution : les deux. AD-34. Ports Store et BlobStore. En local, adaptateurs
+    fichiers sur data_dir() (comportement actuel, sous-dossier par owner là où le lot Q l'a
+    posé). En serveur, adaptateurs PostgreSQL :
+    - mémoire de l'apprenant ;
+    - cas d'évaluation ;
+    - registre de dépense (PostgresLedger d'I3) ;
+    - dernière visite ;
+    - documents de l'apprenant en bytea, bornés par [user_docs].
+    Migrations SQL versionnées, sans ORM obligatoire. Purge des owners inactifs depuis
+    retention_days (30), au lancement puis chaque jour. L'intention erase_me efface tout ce
+    qui appartient à l'appelant et rend un rapport.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (données personnelles). Points de départ :
+    - config.py:47 (data_dir), :2335 (memory.json), :2340 (agent_cases.json), :2345
+      (audit.log) ;
+    - memory.py (lecture et écriture de memory.json) ;
+    - agent_eval/store.py ;
+    - rag/user_docs.py du lot Q (contrat owner, erase_all) : absent de main au 2026-12-20,
+      I6 attend la fusion du lot Q.
+    Pilote PostgreSQL épinglé d'après I0. Extra server dans pyproject.toml. Tests : les
+    adaptateurs fichiers gardent les tests existants ; l'adaptateur PostgreSQL est testé sur
+    une base jetable si HARNESS_LAB_TEST_DATABASE_URL existe, sinon sauté avec sa raison.
+  acceptance:
+    - >-
+      Given deux owners avec mémoire, documents et dépense en base, When A appelle
+      erase_me, Then le rapport compte ce qui a été supprimé, plus aucune ligne de A ne
+      reste, et les données de B sont intactes.
+    - >-
+      Given un owner dont la dernière visite date de 31 jours, When la purge passe, Then
+      toutes ses données sont supprimées et un événement d'audit « purge » est journalisé
+      sans autre donnée que l'owner_id.
+    - >-
+      Given le mode local, When la mémoire est modifiée, Then memory.json est écrit au même
+      endroit et au même format qu'avant.
+  names_to_create:
+    - src/harness_lab/store/ (ports, adaptateurs files et postgres, migrations/)
+    - intention erase_me
+    - extra server (pyproject.toml)
+  depends_on: ["I3", "I5"]
+  wave: V2
+
+- id: "I7"
+  title: "Identité par jetons, connexion et rôles (à risque)"
+  description: >-
+    Effort L. Exécution : serveur. AD-30. Principal, et jetons hl_<id>_<secret> stockés
+    hachés (sha256), avec rôle, étiquette, expiration, révocation, plafond propre
+    facultatif et room_id facultatif. Commandes d'opérateur : harness-lab token create,
+    list et revoke. Le jeton n'est affiché qu'à la création.
+    Page /login : jeton saisi une fois, puis cookie de séance HttpOnly, Secure,
+    SameSite=Lax, signé avec HARNESS_LAB_SECRET. La garde d'identité précède toute route
+    (401 sauf /login, /healthz et les fichiers de connexion). Les rôles minimaux de la
+    ServerPolicy sont appliqués (403 avec raison). Événements d'audit : connexion, échec,
+    création, révocation. Aucun mot de passe.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus, effort high (authentification). Spec relue par Anaël, puis revue Opus ;
+    /security-review conseillé avant la fusion. Points de départ :
+    - web/app.py:529-545 (ordre des middlewares : hôte, origine, puis identité) ;
+    - cli.py (sous-commandes) ;
+    - la garde factice d'I5, à retirer.
+    Comparaison des empreintes en temps constant (hmac.compare_digest). Le jeton n'est
+    jamais dans une URL ni dans un journal. Débit de /login limité par adresse et par
+    préfixe de jeton. Tests : tests/test_auth_tokens.py (expiré, révoqué, falsifié,
+    rôle) ; E2E de connexion en mode serveur avec une base jetable.
+  acceptance:
+    - >-
+      Given un jeton valide de rôle learner, When l'apprenant le saisit sur /login, Then un
+      cookie HttpOnly est posé, la Vue humain s'ouvre, et le jeton n'apparaît ni dans la
+      réponse, ni dans le journal d'exploitation.
+    - >-
+      Given un jeton révoqué par harness-lab token revoke, When son cookie fait la requête
+      suivante, Then la réponse est 401 et la séance associée est évincée.
+    - >-
+      Given un apprenant connecté, When il appelle une intention réservée au formateur (K13
+      « Enregistrer comme exemple »), Then la réponse est 403 avec la raison « réservé au
+      formateur ».
+    - >-
+      Given la base, When on la parcourt, Then aucune colonne ne contient d'e-mail, de nom ni
+      de jeton en clair.
+  names_to_create:
+    - src/harness_lab/auth/ (principal.py, tokens.py, guard.py)
+    - page /login (static/login.html, login.js) et textes fr, en, de
+    - sous-commande harness-lab token
+    - tests/test_auth_tokens.py
+  depends_on: ["I5", "I6"]
+  wave: V2
+
+# ---------- V3 : exploitation, interface, déploiement ----------
+- id: "I8"
+  title: "Journaux d'exploitation sans contenu, registre RGPD et mention d'information"
+  description: >-
+    Effort M. Exécution : serveur. AD-38. En mode serveur :
+    - journaux JSON sur la sortie standard : owner_id, route, statut, durée, code
+      d'événement ; jamais de prompt, de réponse, de document ni de clé ;
+    - audit.log (hook H2) devient un journal de séance, en mémoire, exportable par
+      l'apprenant ;
+    - OTLP : capture_content forcé à faux, export réservé à l'opérateur.
+    Documents livrés :
+    - docs/serveur/registre-traitements.md (fiche de registre) ;
+    - mention d'information affichée sur /login et dans « À propos », en fr, en et de.
+  spec_checkpoint: false
+  invoke_dev_with: >-
+    Sonnet. Points de départ :
+    - hooks.py:187-196 (audit H2) ;
+    - trace/otel.py ([otel] capture_content) ;
+    - net/factory.py (masquage existant, seule voie des traces sortantes).
+    Textes : durées de 6 mois et 30 jours, effacement, pas de cookie publicitaire (sources
+    CNIL dans research.md [33]-[36]). Test : tests/test_server_logging.py, un tour complet
+    en mode serveur dont la sortie journalisée ne contient aucun fragment du prompt ni de
+    la clé factice.
+  acceptance:
+    - >-
+      Given un tour en mode serveur avec le prompt « secret-123 » et une clé factice, When
+      la sortie standard est capturée, Then ni « secret-123 » ni la clé n'y figurent, et
+      chaque ligne est du JSON avec owner_id.
+    - >-
+      Given la page /login en allemand, When elle s'affiche, Then la mention d'information
+      (finalité, durées, effacement, contact de l'opérateur) est lisible avant la saisie du
+      jeton.
+  names_to_create:
+    - docs/serveur/registre-traitements.md
+    - content/server.yaml (mention) et surcouches en, de
+    - tests/test_server_logging.py
+  depends_on: ["I7"]
+  wave: V3
+
+- id: "I10"
+  title: "Interface du mode serveur : connexion, dépense, effacement, capacités fermées"
+  description: >-
+    Effort M. Exécution : serveur. Dans la barre :
+    - la dépense de l'apprenant contre ses plafonds (jour, séance), avec la raison écrite
+      au plafond et le bouton « Utiliser <modèle moins cher> » proposé par I3 ;
+    - l'avis « La conversation est effacée à la fin de la séance ou au redémarrage du
+      serveur » ;
+    - « Effacer mes données » (erase_me), avec une confirmation écrite ;
+    - « Se déconnecter ».
+    Les capacités fermées restent grisées avec leur raison (D1). L'interface se règle selon
+    le rôle : la Vue formateur n'apparaît qu'au formateur. Textes en fr, en et de, et mode
+    projection vérifié.
+  spec_checkpoint: false
+  invoke_dev_with: >-
+    Sonnet. Points de départ :
+    - web/static/bar.js (pastilles de dépense actuelles) ;
+    - web/static/reasons.js (D1) ;
+    - web/static/app.js (carte d'accueil, sessionStorage).
+    Aucune modale sur la zone de démo (règle du design). E2E en mode serveur avec une base
+    jetable et deux jetons : connexion, plafond atteint, effacement, déconnexion, à
+    1280 × 720 et 1600 × 1000 en projection (fr et de).
+  acceptance:
+    - >-
+      Given un apprenant à son plafond du jour, When il envoie un message, Then la barre
+      montre la raison écrite et le bouton du modèle moins cher, et aucun appel ne part.
+    - >-
+      Given un apprenant connecté, When il clique sur « Effacer mes données » puis confirme,
+      Then le rapport s'affiche, la séance est vide, et une reconnexion avec le même jeton
+      repart de zéro.
+    - >-
+      Given le rôle learner, When la page s'affiche, Then aucune commande de formateur ni
+      d'opérateur n'est visible, et chaque capacité fermée montre sa raison à côté.
+  names_to_create:
+    - textes de la barre en mode serveur (content/ui.yaml et surcouches)
+  depends_on: ["I3", "I7"]
+  wave: V3
+
+- id: "I9"
+  title: "Image, module OpenTofu Scaleway et runbook (mixte)"
+  description: >-
+    Effort M. Exécution : serveur. AD-39 :
+    - Dockerfile multi-étapes linux/amd64, extra server, sans modèle local, moins de 1 Go ;
+    - module deploy/scaleway/ : Serverless Container (max_scale = 1 ; CPU, mémoire,
+      session_idle_min et max_sessions d'après I0), Serverless SQL Database, variables
+      secrètes, domaine ;
+    - docs/serveur/runbook.md : déployer, créer et révoquer les jetons, régler les
+      plafonds chez chaque fournisseur, alerte de facturation Scaleway, sauvegarde et
+      restauration, mise à jour, rétention des journaux Cockpit (à lire et écrire).
+    Anaël applique le module avec son compte.
+  spec_checkpoint: false
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Fournisseur OpenTofu Scaleway, version épinglée au jour de la story
+    (research.md [26]). Aucun secret dans le dépôt : un fichier .tfvars.example seulement.
+    Contrôle : tofu validate et tofu plan en CI sans identifiants (plan contre des
+    identifiants factices, s'il le permet ; sinon validate seul). Image construite en CI,
+    publiée seulement sur un tag.
+  acceptance:
+    - >-
+      Given le module et un compte Scaleway, When Anaël suit le runbook, Then l'instance
+      répond sur /healthz, /login accepte un jeton créé par la commande du runbook, et un
+      tour cloud aboutit.
+    - >-
+      Given l'instance sans visite depuis 15 min, When la facturation du lendemain est lue,
+      Then le conteneur n'a rien consommé pendant l'inactivité ; le rapport de recette donne
+      le coût d'un mois sans usage.
+  names_to_create:
+    - Dockerfile, .dockerignore
+    - deploy/scaleway/ (main.tf, variables.tf, outputs.tf, .tfvars.example)
+    - docs/serveur/runbook.md
+  depends_on: ["I0", "I7", "I8"]
+  wave: V3
+
+- id: "I16"
+  title: "Recette multi-apprenants sur l'instance Scaleway (humaine)"
+  description: >-
+    Effort M. Exécution : serveur. Campagne de recette sur l'instance déployée :
+    - deux à cinq navigateurs et jetons ;
+    - isolement (CAP-3), plafonds (CAP-4), capacités fermées (CAP-5) ;
+    - effacement et purge (CAP-6) ;
+    - démarrage à froid sous la minute (CAP-1) ;
+    - reprise après coupure.
+    Cahier dans docs/recette/ au format existant. Constats consignés dans deferred-work.md.
+  spec_checkpoint: false
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet pour préparer le cahier et les jetons de test ; Anaël exécute. Réutiliser la
+    skill demo-recette-chrome si elle s'applique à une URL distante.
+  acceptance:
+    - >-
+      Given cinq apprenants connectés qui suivent le module RAG, When chacun a fait trois
+      tours, Then aucun ne voit les événements, la mémoire ou la dépense d'un autre, et
+      chaque dépense est sous 1 €.
+    - >-
+      Given l'instance éteinte, When un apprenant ouvre l'URL et envoie un message, Then la
+      réponse commence en moins d'une minute.
+  names_to_create:
+    - docs/recette/cahier-recette-serveur.md
+  depends_on: ["I9", "I10"]
+  wave: V3
+
+# ---------- V4 : seconde vague ----------
+- id: "I11"
+  title: "Connexion d'entreprise OIDC : Entra ID et Google Workspace (à risque, mixte)"
+  description: >-
+    Effort M. Exécution : serveur. AD-30. Code d'autorisation avec PKCE, portée openid seule,
+    par Authlib (version épinglée).
+    - owner_id = HMAC-SHA256(HARNESS_LAB_SECRET, iss|tid|sub), tronqué.
+    - Validation de iss ; listes des locataires (tid) et domaines (hd) admis.
+    - Rôles par HARNESS_LAB_OPERATORS et HARNESS_LAB_TRAINERS (listes d'owner_id) ; par
+      défaut learner.
+    - Aucun e-mail ni nom gardé.
+    Configurations d'exemple Entra ID (mono-locataire) et Google. Anaël fournit un locataire
+    de test (Entra gratuit ou client).
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus, effort high. Points de départ : auth/guard.py d'I7 (second mode d'authentification
+    derrière le même Principal) ; research.md [30]-[32] (revendications et Authlib).
+    Les jetons d'identité sont validés par la bibliothèque (signature, aud, exp, nonce),
+    jamais à la main. Tests avec un faux fournisseur OIDC local (clés générées au test).
+  acceptance:
+    - >-
+      Given un locataire Entra admis, When un utilisateur se connecte, Then un Principal
+      learner est créé avec un owner_id haché, et la base ne contient ni son nom, ni son
+      e-mail, ni son oid en clair.
+    - >-
+      Given un jeton d'identité d'un locataire non listé, When il revient au rappel OIDC,
+      Then la connexion est refusée avec la raison « organisation non autorisée », et aucun
+      Principal n'est créé.
+    - >-
+      Given l'owner_id d'un utilisateur dans HARNESS_LAB_TRAINERS, When il se connecte, Then
+      il a le rôle trainer.
+  names_to_create:
+    - auth/oidc.py
+    - docs/serveur/oidc-entra-google.md
+  depends_on: ["I7"]
+  wave: V4
+
+- id: "I12"
+  title: "Cible Azure Container Apps et procédure « moins d'une heure » (mixte)"
+  description: >-
+    Effort M. Exécution : serveur. AD-39, décision 2 :
+    - module deploy/azure/ : Container App avec une seule réplique, PostgreSQL Flexible
+      B1ms, secrets ;
+    - même image et mêmes variables d'environnement ;
+    - pas d'Easy Auth : l'authentification reste dans l'application, OIDC d'I11 pour Entra
+      ID ;
+    - coupure d'ingress à 240 s vérifiée sans dommage (reprise Last-Event-ID).
+    Procédure chronométrée par une personne qui ne suit que le runbook.
+  spec_checkpoint: false
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Fournisseur azurerm, version épinglée au jour de la story. Région France Central.
+    Runbook complété d'une section « Chez un client ». La mesure du chronomètre est
+    consignée dans le rapport de recette.
+  acceptance:
+    - >-
+      Given un abonnement Azure vide, When le runbook est suivi pas à pas, Then l'instance
+      répond sur /healthz et accepte une connexion Entra ID en moins de 60 minutes, temps
+      mesuré.
+    - >-
+      Given un flux SSE ouvert plus de 240 s, When l'ingress le coupe, Then le client reprend
+      sans perte d'événement, par Last-Event-ID.
+  names_to_create:
+    - deploy/azure/
+  depends_on: ["I9", "I11"]
+  wave: V4
+
+- id: "I13"
+  title: "Salle : vue formateur de la progression et de la dépense"
+  description: >-
+    Effort M. Exécution : serveur. CAP-11 et idée I-32. Les jetons d'une même formation
+    portent un room_id. Le formateur de la salle voit, pour chaque jeton de la salle :
+    - l'étiquette ;
+    - l'étape du parcours (progression du lot H2) ;
+    - la dépense du jour ;
+    - la dernière activité.
+    Il ne voit jamais le texte d'une conversation. Pour la salle, il peut révoquer un jeton
+    et relever un plafond dans la limite fixée par l'opérateur.
+  spec_checkpoint: false
+  invoke_dev_with: >-
+    Sonnet. Points de départ : progression du lot H2 (état de séance), mode formateur du lot
+    H4 ; registre de dépense (I3, I6) ; jetons (I7). Route réservée au rôle trainer et à sa
+    salle. Test : un formateur d'une autre salle reçoit 403.
+  acceptance:
+    - >-
+      Given une salle de trois apprenants, When le formateur ouvre la vue de la salle, Then
+      il voit trois lignes avec l'étape et la dépense du jour, et aucune route ne lui rend
+      le texte d'un échange.
+    - >-
+      Given un formateur de la salle B, When il demande la vue de la salle A, Then la réponse
+      est 403.
+  names_to_create:
+    - route et page de la vue de la salle
+  depends_on: ["I7", "I10"]
+  wave: V4
+
+- id: "I14"
+  title: "BYOK public : connexion OpenRouter par OAuth PKCE (à risque)"
+  description: >-
+    Effort M. Exécution : serveur. Décision 10 A, seconde vague, CAP-10. En audience
+    public, un bouton « Utiliser mon compte OpenRouter » lance le flux PKCE (S256), avec une
+    limite et une expiration demandées. La clé obtenue vit dans l'AppSession seulement
+    (KeySource.user_session) : jamais persistée, jamais journalisée, oubliée à l'éviction.
+    Sa dépense est affichée mais sort des plafonds de l'application. Les erreurs 402 et 429
+    d'OpenRouter sont traduites.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Source : research.md [54] (flux PKCE d'OpenRouter, paramètres limit et
+    expiration). Point de départ : config.cloud_key (config.py:2179), à étendre par une
+    source de séance sans changer la règle « seul lecteur ». Test : faux serveur OAuth
+    local ; vérifier l'absence de la clé dans la base, les journaux et toute réponse d'API.
+  acceptance:
+    - >-
+      Given un apprenant qui a autorisé HarnessLab sur OpenRouter, When il fait un tour sur
+      un modèle OpenRouter, Then l'appel part avec sa clé, la barre affiche « votre compte
+      OpenRouter », et le registre de l'application n'est pas débité.
+    - >-
+      Given une séance évincée, When on inspecte la base, les journaux et la mémoire du
+      registre, Then la clé de l'apprenant n'y figure nulle part.
+  names_to_create:
+    - auth/openrouter_pkce.py
+  depends_on: ["I7", "I3"]
+  wave: V4
