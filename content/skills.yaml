@@ -13,3 +13,13 @@ load_skill:
     Charge par son nom les instructions complètes d'un skill de la liste « Skills
     disponibles » (par exemple meeting_minutes). Ce n'est pas un outil MCP.
   skill: Nom exact du skill, tel qu'il figure dans la liste.
+# G7 : option de la brique, sous la liste des skills.
+placement_label_text: Lire le skill chargé dans l'historique (plutôt que dans le message système)
+placement_note_text: >-
+  Par défaut, HarnessLab recopie le skill chargé dans le message système : tout ce qui
+  suit change à chaque chargement, donc le cache du début de contexte est réécrit. Avec
+  cette option, le skill reste dans l'historique, à la suite des échanges : le début du
+  contexte ne bouge pas, et la jauge « Cache du dernier appel » devrait montrer plus de
+  lecture et moins d'écriture au tour suivant le chargement. Demande la brique Mémoire
+  courte : sans elle, l'historique n'est pas renvoyé et le skill resterait en place dans le
+  message système.

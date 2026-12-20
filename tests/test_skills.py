@@ -331,3 +331,113 @@ def test_load_skill_without_argument_stays_skills_with_the_tools_brick_on():
     (result,) = _segments(events["context_rendered"][1], "tool_result")
     assert result["brick"] == "skills"
     session.close()
+
+
+# ---------- G7: where a loaded skill is read ----------
+
+
+def system_text(ctx: dict) -> str:
+    """The texts of the system prompt and the catalog (the bodies are read apart), in order."""
+    return "\n".join(
+        s["text"] for s in ctx["segments"] if s["kind"] in ("system_prompt", "skill_catalog")
+    )
+
+
+def test_skill_in_history_keeps_the_system_prefix_stable():
+    outputs = [load("caveman"), "Paris. Capitale.", "Lyon."]
+    _, session = skills_session(outputs)
+    session.set_skills_placement(True)
+    mark = get_journal().last_seq()
+
+    first = _run(session, "Réponds en mode caveman : capitale de la France ?")
+    prefix_before = system_text(first["context_rendered"][0])
+    after = _run(session, "Et la deuxième ville ?")
+
+    ctx = after["context_rendered"][0]
+    assert system_text(ctx) == prefix_before  # the loading did not touch the system message
+    assert len(catalog_lines(ctx)) == len(SKILLS)  # the catalog still lists them all
+    kinds = [s["kind"] for s in ctx["segments"]]
+    (body,) = _segments(ctx, "skill_body")  # the body, whole, once: in the history
+    assert body["brick"] == "skills" and body["component"] == "skills.caveman"
+    assert body["text"].startswith(CAVEMAN)
+    assert kinds.index("skill_body") > kinds.index("history")  # after the first exchange
+    assert "Skill « Caveman » chargé." not in [s["text"] for s in _segments(ctx, "history")]
+    check(ctx, mark)
+    session.close()
+
+
+def test_skill_in_system_message_by_default_changes_the_prefix():
+    outputs = [load("caveman"), "Paris. Capitale.", "Lyon."]
+    _, session = skills_session(outputs)
+
+    first = _run(session, "Réponds en mode caveman : capitale de la France ?")
+    after = _run(session, "Et la deuxième ville ?")
+
+    assert system_text(after["context_rendered"][0]) != system_text(first["context_rendered"][0])
+    assert len(_segments(after["context_rendered"][0], "skill_body")) == 1
+    session.close()
+
+
+def test_placement_option_is_visible_reversible_and_needs_short_memory():
+    _, session = skills_session(memory=False)
+    client = _client(session)
+    assert card()["placement"] == "system"
+    assert card()["placement_label_text"] and card()["placement_note_text"]
+
+    ok = client.post("/api/intentions/skills_placement", json={"history": True}, headers=HEADERS)
+
+    assert ok.status_code == 200 and card()["placement"] == "history"
+    assert session.build_turn_state().skills_in_history is False  # no history without the memory
+    session.set_brick("short_memory", True)
+    session.join()
+    assert session.build_turn_state().skills_in_history is True
+    session.set_skills_placement(False)
+    assert card()["placement"] == "system"
+    assert session.build_turn_state().skills_in_history is False
+    session.close()
+
+
+def test_skill_in_history_unticked_leaves_the_context():
+    outputs = [load("caveman"), "Paris. Capitale.", "Lyon.", "Marseille."]
+    _, session = skills_session(outputs)
+    session.set_skills_placement(True)
+    _run(session, "Réponds en mode caveman : capitale de la France ?")
+    second = _run(session, "Et la deuxième ville ?")["context_rendered"][0]
+    assert len(_segments(second, "skill_body")) == 1
+
+    session.set_skill("caveman", False)
+    ctx = _run(session, "Et la troisième ?")["context_rendered"][0]
+
+    assert _segments(ctx, "skill_body") == []  # neither in the history nor in the system
+    assert not any(s["text"].startswith(CAVEMAN) for s in ctx["segments"])
+    session.close()
+
+
+def test_skill_in_history_survives_the_sliding_window():
+    outputs = [load("caveman"), "Paris. Capitale.", "Lyon.", "Marseille.", "Nice."]
+    _, session = skills_session(outputs)
+    session.set_skills_placement(True)
+    _run(session, "Réponds en mode caveman : capitale de la France ?")
+    _run(session, "Et la deuxième ville ?")
+    _run(session, "Et la troisième ?")
+    session.compact("sliding_window")  # keeps the 2 last exchanges: the loading goes
+    session.join()
+
+    ctx = _run(session, "Et la quatrième ?")["context_rendered"][0]
+
+    (body,) = _segments(ctx, "skill_body")  # back in the system message, never lost
+    assert CAVEMAN in body["text"] and body["component"] == "skills.caveman"
+    assert "caveman" not in [s["component"].removeprefix("skills.") for s in catalog_lines(ctx)]
+    session.close()
+
+
+def test_placement_change_is_pending_until_the_next_turn():
+    _, session = skills_session(["Voilà.", "Voilà."])
+    _run(session, "Bonjour")
+    assert card()["pending"] is False
+
+    session.set_skills_placement(True)
+    assert card()["pending"] is True  # « Prend effet au prochain tour »
+    _run(session, "Encore")
+    assert card()["pending"] is False
+    session.close()

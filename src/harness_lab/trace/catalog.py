@@ -741,6 +741,10 @@ class BrickState(BaseModel):
     # Story 6b, `mcp` brick only: documentation complète or lazy loading (AD-25).
     mode: Literal["full", "lazy"] | None = None
     lazy_label_text: str | None = None
+    # G7, `skills` brick only: where a loaded skill is read, and the option's texts.
+    placement: Literal["system", "history"] | None = None
+    placement_label_text: str | None = None
+    placement_note_text: str | None = None
     # Story 13, `reasoning` brick only: the model always reasons, whatever the switch says.
     always_text: str | None = None
     # Story 14, `global_memory` brick: what the card adds (e.g. no tool parser, AD-6).

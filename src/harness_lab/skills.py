@@ -33,6 +33,9 @@ class SkillsContent(BaseModel):
 
     catalog_intro: str = Field(min_length=1)
     load_skill: LoadSkillText
+    # G7: the option « the loaded skill goes in the history », its label and its note.
+    placement_label_text: str = Field(min_length=1)
+    placement_note_text: str = Field(min_length=1)
     skills: dict[str, SkillText] = {}
 
 

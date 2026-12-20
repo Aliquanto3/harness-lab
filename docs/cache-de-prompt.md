@@ -33,6 +33,16 @@ réutilisé » dans Orchestration) : message système modifié (prompt système,
 description d'outil, skill chargé), historique réécrit, brique activée ou désactivée, conversation
 vidée, atelier qui a pris le cache du moteur. Règle : le stable d'abord, le variable en dernier.
 
+Le skill chargé en est un exemple, et un choix de HarnessLab : par défaut il est recopié dans le
+message système, ce qui réécrit le cache à chaque chargement. Chez Claude, le cache suit l'ordre
+outils, message système, puis messages ; modifier le message système invalide son cache et celui des
+messages qui suivent, alors qu'ajouter à la fin de l'historique laisse intact tout ce qui précède
+(documentation d'Anthropic « Prompt caching », section « What invalidates the cache », consultée
+le 20 décembre 2026). D'autres harnais laissent le skill dans l'historique : l'option « Lire le skill
+chargé dans l'historique » de la brique Skills montre ce placement. Comparez la jauge « Cache du
+dernier appel » au tour qui suit le chargement, avec et sans l'option (elle demande la brique
+Mémoire courte).
+
 ## Durée de vie
 
 - **En local**, le moteur garde ce qu'il a évalué tant qu'il reste chargé et que personne ne

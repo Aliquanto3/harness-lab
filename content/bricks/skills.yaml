@@ -20,6 +20,16 @@ explanation_text:
     d'un skill seulement quand il sert. Une fois chargé, il se paie à chaque tour
     suivant, jusqu'à ce qu'on le décoche ou qu'on clique sur « Vider la conversation ».
   - >-
+    Ce placement est un choix de HarnessLab, pas une règle. Chez Claude, le cache suit
+    l'ordre outils, message système, puis messages : modifier le message système
+    réécrit son cache et celui des messages qui suivent, alors qu'ajouter à la fin de
+    l'historique laisse intact tout ce qui précède. Placer le skill chargé dans
+    l'historique (message de l'utilisateur ou résultat d'outil), comme le font d'autres
+    harnais, garde donc ce début stable. L'option
+    sous la liste des skills montre cet autre placement : comparez la jauge « Cache du
+    dernier appel » après le chargement d'un skill, avec et sans l'option. Source :
+    documentation d'Anthropic « Prompt caching » (consultée le 20 décembre 2026).
+  - >-
     Comparez les tokens de sortie d'une même question avec et sans le skill
     Caveman : ses réponses télégraphiques en produisent moins. « Vider la
     conversation » décharge tous les skills.

@@ -610,3 +610,16 @@ def test_a_session_case_needs_no_positive_check_and_a_bad_form_is_refused():
         to_case(d, form(max_model_calls=0), "u1")
     with pytest.raises(ValidationError):
         to_case(d, form(), "draft")  # a session case's id starts with `u`
+
+
+def test_not_kept_lists_the_skill_read_in_the_history():  # G7
+    j = J()
+    j.bricks([card("skills", placement="history")])
+    j.start("t1")
+    j.end("t1")
+    assert draft(j, "t1").not_kept == ["skills_history"]
+    k = J()
+    k.bricks([card("skills", placement="system"), card("rag", wanted=False)])
+    k.start("t1")
+    k.end("t1")
+    assert draft(k, "t1").not_kept == []

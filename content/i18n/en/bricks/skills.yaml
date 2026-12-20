@@ -20,6 +20,15 @@ explanation_text:
     loaded, it is paid for at every following turn, until it is unticked or you click
     “Clear the conversation”.
   - >-
+    This placement is a HarnessLab choice, not a rule. With Claude, the cache follows the
+    order tools, system message, then messages: changing the system message rewrites its
+    cache and that of the messages after it, whereas adding to the end of the history leaves
+    everything before it intact. Placing the loaded skill in the history (user message or
+    tool result), as other harnesses do, therefore keeps that start stable. The option under the list of skills shows that
+    other placement: compare the "Cache of the last call" gauge after a skill is loaded,
+    with and without the option. Source: Anthropic's "Prompt caching" documentation
+    (consulted on 20 December 2026).
+  - >-
     Compare the output tokens of the same question with and without the Caveman skill:
     its telegraphic answers produce fewer. “Clear the conversation” unloads all the
     skills.

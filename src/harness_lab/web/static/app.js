@@ -1811,6 +1811,20 @@ function brickOptions(brick, offReason = null) {
     markParentOff(row, toggle, offReason);
     details.appendChild(row);
   }
+  if (brick.id === "skills" && brick.placement) {
+    // G7: where a loaded skill is read, the system message (default) or the history.
+    const row = el("label", "brick-option");
+    const toggle = el("input", "brick-toggle");
+    toggle.type = "checkbox";
+    toggle.setAttribute("role", "switch");
+    toggle.checked = brick.placement === "history";
+    toggle.dataset.focusKey = "option:skills:placement";
+    toggle.addEventListener("change", () => setOption("skills_placement", null, toggle.checked));
+    row.append(toggle, el("span", "brick-option-name", brick.placement_label_text));
+    markParentOff(row, toggle, offReason);
+    details.appendChild(row);
+    details.appendChild(el("p", "brick-option-note", brick.placement_note_text));
+  }
   return details;
 }
 
@@ -1833,6 +1847,8 @@ async function setOption(brickId, id, enabled) {
   const [path, body] =
     brickId === "rag_rerank"
       ? ["/api/intentions/rag_rerank", { enabled }]
+      : brickId === "skills_placement"
+      ? ["/api/intentions/skills_placement", { history: enabled }]
       : brickId === "mcp_mode"
       ? ["/api/intentions/mcp_mode", { lazy: enabled }]
       : brickId === "mcp"

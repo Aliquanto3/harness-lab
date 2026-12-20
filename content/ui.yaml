@@ -639,6 +639,7 @@ main:
         option:
           mcp_lazy: "chargement paresseux MCP"
           rag_rerank: "reranking RAG"
+          skills_history: "skill chargé lu dans l'historique"
       tools:
         legend: "Outils appelés par le tour"
         none: "Aucun outil appelé."

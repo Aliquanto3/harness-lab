@@ -10,3 +10,12 @@ load_skill:
     Loads, by its name, the full instructions of a skill from the "Available
     skills" list (for example meeting_minutes). It is not an MCP tool.
   skill: Exact name of the skill, as it appears in the list.
+# G7: the brick's option, under the list of skills.
+placement_label_text: Read the loaded skill in the history (rather than in the system message)
+placement_note_text: >-
+  By default, HarnessLab copies the loaded skill into the system message: everything after
+  it changes at each loading, so the cache of the start of the context is rewritten. With
+  this option, the skill stays in the history, after the exchanges: the start of the
+  context does not move, and the "Cache of the last call" gauge should show more reading and
+  less writing on the turn after the loading. It needs the Short-term memory brick: without it, the
+  history is not sent back and the skill would stay in the system message.
