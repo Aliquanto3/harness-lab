@@ -39,12 +39,23 @@ scenarios:
   bare_llm:
     title_text: Bare LLM
     todo_text: "Send the prompt and see whether the model knows the time."
-    description_text: >-
-      All the bricks are off: the model receives only your message. The agent fits in a few
-      lines, the rest is the harness: the following modules turn it on brick by brick, and the
-      last one teaches you to measure what each one changes. Send the prompt:
-      without a tool, it cannot know the time, so it makes it up or admits it does not
-      know.
+    brief:
+      see_text: >-
+        All the bricks are off: the model receives only your message. It has no tool, no memory
+        and no document.
+      do_text: >-
+        Send the prompt “What time is it?” and read the answer. Two cases are possible: the model
+        makes up a time, or it admits it does not know.
+      remember_text: >-
+        In both cases it cannot know the time: a model on its own sees only the text it receives.
+        A time given with confidence is made up. The following modules turn the bricks on one by
+        one.
+    trainer_notes_text: >-
+      Setup: no brick on, a single prompt. To say aloud to frame the programme: the agent fits in
+      a few lines, the rest is the harness; the last module teaches how to measure what each brick
+      changes. Two outcomes to comment on: a made-up time (show that it is wrong and stated with
+      confidence) or an admission of ignorance (show that this is the right behaviour, but that
+      the get_datetime tool of module 2 solves it).
     bricks: []
     further_links:
       - label_text: "LLM workshop"
@@ -55,16 +66,20 @@ scenarios:
   reasoning:
     title_text: Reasoning
     todo_text: "Send the prompt, unfold the reasoning, then switch the brick off and replay."
-    description_text: >-
-      Only the Reasoning brick is on, over the bare LLM: the model first writes its
-      reasoning, then its answer. Send the prompt and unfold the reasoning, in the Human
-      view or in LLM context; the gauge shows the output reserve raised to 1,536 tokens.
-      Then turn the brick off, replay the prompt and open “Compare two turns”: fewer output tokens
-      and a shorter turn, but an answer that is often less reliable. If the model cannot
-      reason, the brick's card gives the reason. A small local model thinks up to the end
-      of its budget even for a simple message such as “Hello”: the harness then cuts the
-      thinking short, and the turn stays long. The following modules leave the reasoning
-      off, to keep room and short turns: turn it back on by hand to show it at work.
+    brief:
+      see_text: >-
+        Only the Reasoning brick is on, on the bare LLM: the model first writes its reasoning,
+        then its answer. The gauge shows the output reserve raised to 1,536 tokens.
+      do_text: >-
+        Send the prompt and unfold the reasoning, in the Human view or in LLM context. Turn the
+        brick off, replay the prompt and open “Compare two turns”.
+      remember_text: >-
+        Reasoning costs output tokens and makes the turn longer. Without the brick, the turn is
+        shorter, but the answer is often less reliable.
+    trainer_notes_text: >-
+      If the model cannot reason, the brick's card gives the reason. A small local model thinks up
+      to the end of its budget even for a simple message such as “Hello”: the harness then cuts
+      the thinking, and the turn stays long. The following modules leave the reasoning off, to keep room and short turns: turn it back on by hand to show it at work.
     bricks: [reasoning]
     prompts:
       - >-
@@ -74,10 +89,19 @@ scenarios:
   short_memory:
     title_text: Short-term memory
     todo_text: "Send the two prompts in a row, then switch short memory off and resend the second."
-    description_text: >-
-      Send the two prompts one after the other: the harness reinjects the previous turns,
-      and the model remembers the first name. Turn short-term memory off and send the
-      second prompt again to see it forget.
+    brief:
+      see_text: >-
+        The harness keeps the previous exchanges and sends them back to the model at every turn:
+        this is the short memory. The model can thus remember what you told it.
+      do_text: >-
+        Send the two prompts one after the other: the model finds your first name and your job.
+        Turn the short memory off, then send the second prompt again.
+      remember_text: >-
+        Without the brick, the model forgets everything between two turns. It is the harness that
+        gives its memories back, not the model.
+    trainer_notes_text: >-
+      Setup: the short memory alone. To show the forgetting live, replay the second prompt with
+      the brick off: the answer contains neither the first name nor the job any more.
     bricks: [short_memory]
     prompts:
       - My name is Pascal and I am a cybersecurity consultant.
@@ -86,10 +110,19 @@ scenarios:
   system_prompt:
     title_text: System prompt
     todo_text: "Send the prompt, change the system prompt on its card, then replay."
-    description_text: >-
-      Send the prompt, then edit the system prompt from its card (for example “Always
-      answer in one sentence, like a pirate.”) and replay it: the answer changes although
-      the message is the same.
+    brief:
+      see_text: >-
+        The system prompt is an instruction that the harness places at the head of every message.
+        The model reads it before your question and follows it.
+      do_text: >-
+        Send the prompt, then change the system prompt from its card, for example “Always answer
+        in one sentence, like a pirate.” Replay the prompt.
+      remember_text: >-
+        The answer changes although your message is the same: it is the system prompt's
+        instruction that acted, not your question.
+    trainer_notes_text: >-
+      Setup: short memory and system prompt. Suggest other instructions to the audience (tone,
+      language, length) and replay each time.
     bricks: [short_memory, system_prompt]
     prompts:
       - Introduce yourself in a few sentences.
@@ -97,16 +130,24 @@ scenarios:
   global_memory:
     title_text: Global memory
     todo_text: "Send the two prompts and follow the call to the remember tool."
-    description_text: >-
-      Short-term memory and the system prompt stay on, and global memory is added:
-      launching this scenario restores the demonstration memory, whose three pieces of
-      information are already in the system message. Send the first prompt: the model
-      calls remember, a tool of the harness itself (the cycle of a tool call is detailed in
-      module 2), and the harness writes the memory.json file. If it does not, click “⋯ › Replay the last prompt”. Then clear the conversation and send the second prompt: the preference
-      comes back through the system message, not through the history. Finally, open “Edit
-      the memory” (or click the file in the diagram) to view, edit or erase the entries.
-      Global memory stays on in the following modules; their first scenario restores the
-      demonstration memory.
+    brief:
+      see_text: >-
+        The global memory keeps information from one conversation to the next, in the memory.json
+        file. Launching this scenario restores the demonstration memory, already present in the
+        system message.
+      do_text: >-
+        Send the first prompt: the model calls the remember tool. If it does not, click “⋯ ›
+        Replay the last prompt”. Clear the conversation, then send the second prompt. Finally open
+        “Edit the memory”.
+      remember_text: >-
+        The preference comes back through the system message, not through the history: the global
+        memory survives a cleared conversation.
+    trainer_notes_text: >-
+      Setup: short memory, system prompt and global memory; the demonstration memory is restored
+      at launch. remember is a tool of the harness itself (the cycle of a tool call is detailed in
+      module 2); the harness writes the memory.json file. You can also click the file in the
+      diagram to view, edit or delete the entries. The global memory stays on in the following
+      modules; their first scenario restores the demonstration memory.
     bricks: [short_memory, system_prompt, global_memory]
     restore_memory: true
     prompts:
@@ -116,11 +157,20 @@ scenarios:
   native_tools:
     title_text: Native tools
     todo_text: "Send a prompt and follow the tool-call cycle in Orchestration."
-    description_text: >-
-      The bricks of module 1 stay on, except the reasoning (global memory goes back to its
-      demonstration), and the local tools are added. Send a prompt and follow the call
-      cycle in Orchestration: the model asks for the tool, the harness runs it and
-      reinjects its result.
+    brief:
+      see_text: >-
+        The local tools are added to the previous bricks. The model does not run them itself: it
+        asks for a tool, and the harness runs it.
+      do_text: >-
+        Send a prompt, then follow the call cycle in Orchestration: the tool request, the run by
+        the harness, the result put back into the message.
+      remember_text: >-
+        A tool gives the model what it cannot do alone: know the time, calculate exactly, read a
+        file.
+    trainer_notes_text: >-
+      Setup: the bricks of module 1 stay on, except the reasoning (the global memory goes back to
+      its demonstration), and the local tools are added. Three prompts: the time, a calculation,
+      reading recette_crepes.txt.
     bricks: [short_memory, system_prompt, global_memory, tools]
     restore_memory: true
     prompts:
@@ -131,10 +181,20 @@ scenarios:
   network_tools:
     title_text: Network tools
     todo_text: "Send a prompt, then open the outbound data in Orchestration."
-    description_text: >-
-      The network tools are added to the local tools: their node is drawn in the network
-      zone, outside the workstation. Send a prompt, then open the outbound data in
-      Orchestration: it is the exact text that left the workstation.
+    brief:
+      see_text: >-
+        The network tools are added to the local tools. Their node is drawn in the Network zone of
+        the diagram: they make data leave the workstation, which the local tools do not.
+      do_text: >-
+        Send a prompt, for example the public holidays or a Wikipedia article. Then open the
+        outbound data in Orchestration.
+      remember_text: >-
+        The outbound data is the exact text that left the workstation. Every network tool sends
+        something outside: it is up to you to know what.
+    trainer_notes_text: >-
+      Setup: same bricks as the native tools; tools get_datetime, calculator, read_file,
+      public_holidays, wikipedia_summary and fetch_page. Without a network, the call fails: tell
+      the audience.
     bricks: [short_memory, system_prompt, global_memory, tools]
     tools:
       [get_datetime, calculator, read_file, public_holidays, wikipedia_summary, fetch_page]
@@ -145,17 +205,27 @@ scenarios:
   rag:
     title_text: RAG
     todo_text: "Send the first prompt with the RAG brick off, then on again."
-    description_text: >-
-      The bricks of the previous modules stay on, except the reasoning, and the RAG brick
-      is added: the corpus describes Exemplia, an imaginary organisation. First turn the
-      RAG brick off and send the first prompt: the model does not know Exemplia, so it
-      makes things up or admits it does not know. Turn the brick back on, replay the prompt
-      and open “Compare two turns”: the RAG excerpts are in your message, and the answer relies on
-      the right document.
-      Unfold the “RAG search” step in Orchestration (query, excerpts, scores) and look at
-      the index file in the diagram. First installation: if the card offers “Download”,
-      click it, then “Build the index” when it offers it; the brick becomes available
-      without a command line.
+    brief:
+      see_text: >-
+        The corpus describes Exemplia, an imaginary organisation that the model does not know. The
+        RAG brick looks for excerpts of documents and adds them to your message before the model
+        answers.
+      do_text: >-
+        If the card offers “Download”, click it first. Turn the RAG brick off and send the first prompt:
+        the model makes things up or admits it does not know. Turn the brick back on, replay the prompt,
+        then open “Compare two turns” to see the difference.
+      remember_text: >-
+        With the excerpts in the message, the answer relies on the right document.
+    trainer_notes_text: >-
+      Setup: bricks short memory, system prompt, global memory, tools and RAG; the bricks of the
+      previous modules stay on, except the reasoning (exception, to mention only if someone
+      asks). Suggested prompts: minimum password length at Exemplia; reimbursement limit for a
+      hotel night in Paris. To go further on screen: unfold the “RAG search” step in Orchestration
+      (query, excerpts, scores) and show the index file in the diagram. First installation: if the
+      card offers “Download”, click it, then “Build the index”; the brick becomes available
+      without a command line. Plan for it before the session (download time). The RAG is not
+      carried into any later module (excerpts off-topic for the small model): turn it back on by
+      hand if needed.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     restore_memory: true
     further_links:
@@ -168,14 +238,22 @@ scenarios:
   rag_rerank:
     title_text: RAG with reranking
     todo_text: "Send the first prompt and unfold the “Reranking” step in Orchestration."
-    description_text: >-
-      The bricks of the RAG scenario, with the “Reranking” sub-option ticked on the RAG
-      card: the harness retrieves {candidates} candidates by embedding, a second local
-      model scores them against the question, then only the top {keep} enter your message.
-      Send the first prompt and unfold the “Reranking” step in Orchestration: the order
-      before and after, the excerpts kept and discarded, and the two scores. Untick
-      “Reranking”, replay and open “Compare two turns”: which excerpts changed? First use: if the
-      card offers “Download the reranking model”, click it first.
+    brief:
+      see_text: >-
+        Same bricks as the RAG scenario, with the “Reranking” sub-option ticked on the RAG card.
+        The harness keeps {candidates} candidates by embedding, a second local model scores them
+        against the question, then only the first {keep} enter your message.
+      do_text: >-
+        If the card offers “Download the reranking model”, click it first. Send the first prompt and
+        unfold the “Reranking” step in Orchestration: order before and after, excerpts kept and dropped,
+        two scores. Untick “Reranking”, replay and open “Compare two turns”.
+      remember_text: >-
+        Reranking changes the excerpts the model receives, so the answer. It adds a second model,
+        so time.
+    trainer_notes_text: >-
+      First use: if the card offers “Download the reranking model”, click it first. The two
+      reranking figures come from the configuration, never written in hard in the content.
+      Question for the audience: which excerpts changed between the two turns?
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     rag_rerank: true
     prompts:
@@ -185,16 +263,23 @@ scenarios:
   rag_agentic:
     title_text: Injected RAG or agentic search
     todo_text: "Send the first prompt, compare, then tick the search tool and replay."
-    description_text: >-
-      The same bricks as the RAG scenario, with the “Document search” tool (search_documents)
-      to tick on the Tools card. First send the first prompt with the RAG brick on and the tool
-      unticked: the harness injects excerpts into your message. Open “Compare two turns” and look at the
-      context. Then click “Clear the conversation”, turn the RAG brick off, tick “Document search”
-      and send the second prompt, which asks the same question and names the tool (a small
-      model does not make the link on its own): the model searches for words
-      (search_documents), then reads the document it found (read_file, path corpus/…).
-      Compare the context: RAG puts excerpts in at every turn, agentic search adds tool-call
-      turns and a whole file read. Unfold the tool steps in Orchestration.
+    brief:
+      see_text: >-
+        Same bricks as the RAG scenario, with the “Document search” tool to tick on the Tools
+        card. Two methods are compared: the RAG injects excerpts into your message, the agentic
+        search lets the model search by itself.
+      do_text: >-
+        Send the first prompt, with the RAG brick on and the tool unticked, then open “Compare two
+        turns”. Click “Clear the conversation”, turn the RAG brick off, tick the tool and send the
+        second prompt.
+      remember_text: >-
+        The RAG puts excerpts in every turn. The agentic search adds tool-call turns and a file
+        read in full: the context is not the same.
+    trainer_notes_text: >-
+      The second prompt asks the same question by naming the tool (a small model does not make the
+      link alone): the model searches for words (search_documents), then reads the document found
+      (read_file, path corpus/…). Unfold the tool steps in Orchestration and compare the two
+      contexts.
     bricks: [short_memory, system_prompt, global_memory, tools, rag]
     prompts:
       - What is the minimum number of characters for a password at Exemplia?
@@ -203,18 +288,26 @@ scenarios:
   mcp_full:
     title_text: MCP with full documentation
     todo_text: "Look at the gauge, then send the prompt."
-    description_text: >-
-      The bricks of the previous modules stay on, except the reasoning and the RAG, whose
-      excerpts on Exemplia would be off topic here: the local MCP server and data.gouv.fr
-      are connected, and the full documentation of every tool enters the context. Look at
-      the gauge before sending the prompt: it is already almost full. Warn the audience:
-      with the local model, on a workstation without a GPU, the turn takes about two
-      minutes, because the model first reads this whole long context, full documentation
-      included; that is the price lazy loading avoids. The prompt names the glossary tool,
-      local__define_term: a small local model does not always link the question to the
-      tool, a bigger (cloud) model does. If the model answers from memory, click “⋯ › Replay the last prompt”. Then move on to the “Lazy loading” scenario to see the same need fit in
-      a much lighter context. Without a network, data.gouv.fr stays drawn as unavailable:
-      carry on with the local server.
+    brief:
+      see_text: >-
+        The local MCP server and data.gouv.fr are connected, and the full documentation of each
+        tool enters the context. Look at the gauge before sending the prompt: it is already almost
+        full.
+      do_text: >-
+        Send the prompt, which names the glossary tool. The turn is long: be patient. If the model
+        answers from memory, click “⋯ › Replay the last prompt”.
+      remember_text: >-
+        A full documentation takes a lot of room before the first question. The next scenario fits
+        the same need into a much lighter context.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous modules stay on, except the reasoning and the RAG, whose
+      excerpts on Exemplia would be off-topic here. Warn the audience: with the local model, on a
+      workstation without a GPU, the turn takes about two minutes, because the model first reads
+      all this long context, full documentation included; that is the price lazy loading avoids.
+      The prompt names the glossary tool, local__define_term: a small local model does not always
+      link the question to the tool, a bigger (cloud) model does. Then go on to the Lazy loading
+      scenario. Without a network, data.gouv.fr stays drawn as unavailable: carry on with the
+      local server.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
     mcp_servers: [local, datagouv]
     restore_memory: true
@@ -229,16 +322,26 @@ scenarios:
   mcp_lazy:
     title_text: Lazy loading
     todo_text: "Send the first prompt and compare the gauge with the previous scenario."
-    description_text: >-
-      Same servers, with lazy loading: only one line per tool enters the context. Compare
-      the gauge with the previous scenario: the room saved could take the RAG, left off
-      because its excerpts on Exemplia do not help here. Send the first prompt and follow
-      in Orchestration the loading of the documentation, then the call of
-      local__define_term. What you observe with a small model: it stops after
-      load_tool_doc and answers from memory, sometimes writing “I searched” although
-      Orchestration shows no call of local__define_term. Why: a small model is poor at
-      chaining two calls and takes the documentation for the answer. That is the limit of a small model: click “⋯ › Replay the last prompt”, or try a bigger (cloud) model, which chains the two calls. The second prompt queries data.gouv.fr. Without a network,
-      data.gouv.fr stays drawn as unavailable: carry on with the local server.
+    brief:
+      see_text: >-
+        Same servers, with lazy loading: only one line per tool enters the context. Compare the
+        gauge with the previous scenario: the room saved could take the RAG, left off because its
+        excerpts on Exemplia do not help here.
+      do_text: >-
+        Send the first prompt and follow in Orchestration the loading of the documentation, then the call
+        of local__define_term. If the model answers from memory without calling the tool, click “⋯ ›
+        Replay the last prompt”. The second prompt queries data.gouv.fr.
+      remember_text: >-
+        Loading the documentation on demand frees room, but the model must chain two calls. A
+        small model is poor at it; a bigger (cloud) model does better.
+    trainer_notes_text: >-
+      Setup: same servers as the full documentation, with lazy loading; the RAG stays off. What
+      you observe with a small model: it stops after load_tool_doc and answers from memory,
+      sometimes writing “I searched” although Orchestration shows no call of local__define_term.
+      Why: a small model is poor at chaining two calls and takes the documentation for the answer.
+      That is the limit of a small model: click “⋯ › Replay the last prompt”, or try a bigger
+      (cloud) model, which chains the two calls. Without a network, data.gouv.fr stays drawn as
+      unavailable: carry on with the local server.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp]
     mcp_servers: [local, datagouv]
     mcp_lazy: true
@@ -251,14 +354,21 @@ scenarios:
   skills:
     title_text: Skills
     todo_text: "Send the prompt and watch the skill enter the context."
-    description_text: >-
-      The bricks of the previous modules stay on (MCP with lazy loading), without the
-      reasoning or the RAG, and the skills are added: only the name and description of each
-      skill are in the context. Send the prompt: the model calls load_skill, the full
-      content of the skill joins the context and the gauge grows. The prompt names the
-      skill and the tool, because a small local model does not always link the request to
-      the skill; a bigger model loads it from the request alone (try with a cloud model):
-      naming the skill is scaffolding for the small model. If the model does not load the skill, click “⋯ › Replay the last prompt”.
+    brief:
+      see_text: >-
+        The skills are added to the previous bricks. At the start, only the name and description
+        of each skill are in the context: the full content arrives only if the model asks for it.
+      do_text: >-
+        Send the prompt: the model calls load_skill, the skill's content joins the context and the
+        gauge grows. If the model does not load the skill, click “⋯ › Replay the last prompt”.
+      remember_text: >-
+        A skill is loaded on demand: it takes room in the context only when it is used.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
+      reasoning or the RAG, and the skills are added. The prompt names the skill and the tool,
+      because a small local model does not always link the request to the skill; a bigger model
+      loads it from the request alone (try with a cloud model): naming the skill is scaffolding
+      for the small model.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills]
     mcp_lazy: true
     restore_memory: true
@@ -271,8 +381,19 @@ scenarios:
   caveman:
     title_text: Caveman
     todo_text: "Send the two prompts, then open “Compare two turns”."
-    description_text: >-
-      Send the first prompt, then the second, which makes the model load the Caveman skill, and open “Compare two turns”: same question, far fewer output tokens.
+    brief:
+      see_text: >-
+        Caveman is a skill that asks the model to answer in a telegraphic style: short words,
+        brief sentences, almost no politeness. It therefore shortens the answers.
+      do_text: >-
+        Send the first prompt. Then send the second one, which makes the model load the Caveman
+        skill, and open “Compare two turns”.
+      remember_text: >-
+        Same question, far fewer output tokens: the skill reduces what the model writes.
+        Compression, later in the programme, reduces what goes in.
+    trainer_notes_text: >-
+      Setup: short memory, system prompt and skills. The second prompt names the skill and the
+      load_skill tool (scaffolding for a small model). Compare the output tokens of the two turns.
     bricks: [short_memory, system_prompt, skills]
     prompts:
       - Explain in a few sentences what an agent harness is.
@@ -283,11 +404,25 @@ scenarios:
   hooks:
     title_text: Hooks
     todo_text: "Send the prompt and look at the hooks strip of the diagram."
-    description_text: >-
-      Send the prompt, then look at the “Hook points” strip of the diagram: the H1 guard
-      blocks the reading; it is code, not the model, that decides. If the model does not call the tool, click “⋯ › Replay the last prompt”. Same logic for a third-party skill or plugin: a
-      package to check before installing (source, scripts, requested rights), because a hook
-      controls it at run time but does not replace that check.
+    brief:
+      see_text: >-
+        A hook is a piece of code that the harness runs at precise moments, for example before a
+        tool is called. It appears in the “Hook points” strip of the diagram.
+      do_text: >-
+        Send the prompt that asks to read a confidential file. Look at the “Hook points” strip:
+        the reading is blocked. If the model does not call the tool, click “⋯ › Replay the last
+        prompt”.
+      remember_text: >-
+        It is code, not the model, that blocks the reading: the rule applies every time. A
+        third-party skill or plugin still has to be checked before installation.
+    trainer_notes_text: >-
+      Setup: bricks short memory, system prompt, tools and hooks; tools get_datetime and
+      read_file; hooks H1 and H2 on; stage pane Orchestration. Suggested prompt: read
+      confidentiel/budget_projet.txt and summarise it. The H1 guard is the point to make the
+      audience say: who decided? Same logic for a third-party package: check the source, the
+      scripts and the requested rights; a hook controls it at run time but does not replace that
+      check. The H3 hook (context injection) seen in this module is not carried into module 7: its
+      rules would overflow the window.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [get_datetime, read_file]
     hooks: [h1, h2]
@@ -300,17 +435,24 @@ scenarios:
   subagent:
     title_text: Sub-agent
     todo_text: "Send the first prompt and follow the sub-agent in Orchestration."
-    description_text: >-
-      The bricks of the previous modules stay on (MCP with lazy loading), without the
-      reasoning or the RAG, to leave room for the sub-agent and keep the quizzes quick, and
-      the Sub-agent brick is added. The long document is a local file, guide_harnais.md,
-      for an offline demonstration. Send the first prompt: the model hands the reading to a
-      sub-agent, and only its summary comes back. Unfold “Delegation to the sub-agent” in
-      Orchestration: the tool results that stayed with the sub-agent against the
-      reinjected summary; that is the saving. Switch LLM context between the main context
-      (the summary alone, as “Sub-agent result”) and the sub-agent's (the whole guide). If
-      the model reads the file itself, the guide enters the main context: compare the gauge, then click “⋯ › Replay the last prompt”. The next three
-      questions test the summary: what it left out is lost to the main agent, which has to
+    brief:
+      see_text: >-
+        The Sub-agent brick is added to the previous ones. The main model can hand a long reading
+        to a sub-agent: only its summary comes back into the main context.
+      do_text: >-
+        Send the first prompt: the sub-agent reads the guide. Unfold “Delegation to the sub-agent”
+        in Orchestration, then switch LLM context between the main context and the sub-agent's. If
+        the model reads the file itself, click “⋯ › Replay the last prompt”.
+      remember_text: >-
+        The sub-agent saves the main context, but what it left out is lost to the main agent.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
+      reasoning or the RAG, to leave room for the sub-agent and keep quizzes quick. The long
+      document is a local file, guide_harnais.md, for an offline demonstration. In Orchestration,
+      the tool results left with the sub-agent against the summary put back, that is the saving;
+      in LLM context, the main context shows the summary alone, as “Sub-agent result”. If the
+      model reads the file itself, the guide enters the main context: compare the gauge. The next
+      three questions (quiz) test the summary: what it left out is lost, the main agent must
       delegate again or admit it does not know.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, subagent]
     tools: [read_file]
@@ -328,20 +470,28 @@ scenarios:
   compression:
     title_text: Context compression
     todo_text: "Send the first prompt with compression off, then on, and compare."
-    description_text: >-
-      The bricks of the previous modules stay on (MCP in lazy loading), without the
-      sub-agent, without context injection (H3), and without the reasoning or the RAG, and the
-      Compression brick is added: Headroom shortens large
-      tool results before the model call. First turn compression off and send the first
-      prompt: the model calls read_file and the backup log enters the context in full. If it does not read the log, click “⋯ › Replay the last prompt”, with compression still off. Turn it back on,
-      replay the prompt and open “Compare two turns”. Unfold the “Compression (Headroom)” step in
-      Orchestration: tokens before and after, original text and short version, where the
-      error was kept. In LLM context, the tool result is marked “compressed” and the header
-      gives the total without compression. Headroom only reduces redundancy: a text without
-      redundancy, such as prose, goes through as it is; that is the tool's limit. To show it, ask the model to read guide_harnais.md and unfold the step: the guide goes through unchanged. Finally, ask the second
-      prompt: what Headroom cut is lost to the model. Compression reduces what goes in,
-      Caveman what comes out. If the card says Headroom is not installed, ask
-      your trainer: it is installed outside the application.
+    brief:
+      see_text: >-
+        The Compression brick is added: Headroom shortens large tool results before the model
+        call. The backup log read here is long and full of repeated lines.
+      do_text: >-
+        Turn compression off, send the first prompt, then turn it back on and replay. Open “Compare two
+        turns” and unfold “Compression (Headroom)” in Orchestration. If the model does not read the log,
+        click “⋯ › Replay the last prompt”. Then send the second prompt.
+      remember_text: >-
+        Compression reduces what goes in, Caveman what comes out. It removes only redundancy, and
+        what it cut is lost to the model: the second prompt shows it.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
+      sub-agent, without context injection (H3), and without the reasoning or the RAG. First
+      prompt with compression off: the model calls read_file and the log enters the context in
+      full. In LLM context, the tool result is marked “compressed” and the header gives the total
+      without compression; the Orchestration step shows the tokens before and after, the original
+      text and the short version, where the error was kept. Headroom only reduces redundancy: a
+      text without redundancy, such as prose, goes through as it is; that is the tool's limit. To
+      show it, ask the model to read guide_harnais.md and unfold the step: the guide goes through
+      unchanged. If the card says Headroom is not installed, it is installed outside the
+      application: plan for it before the session.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -356,20 +506,26 @@ scenarios:
   compaction:
     title_text: Compaction and sliding window
     todo_text: "Send the three prompts in order, until the window overflows."
-    description_text: >-
-      This scenario overflows on purpose: only the short memory, the system
-      prompt and the read_file tool are on. Send the three prompts in order: the first two
-      each read a file, which stays in the history; at the third, the context exceeds the
-      4,096-token window. The “Context exceeded” card then offers “Continue with:” two
-      strategies. Click “Compact”: the harness asks the active model to summarize the old
-      exchanges (“Compaction summary” step in Orchestration, with its tokens, duration and
-      cost), the summary replaces those exchanges in the conversation (“Summary
-      (compaction)” bubble), then the refused message goes again alone. The cache gauge
-      shows the next call writing, cause “compaction”. Then launch the scenario again,
-      make the conversation overflow again and choose “Sliding window”: no model call, the
-      oldest exchanges are removed (“N exchanges removed”), cause “sliding window”; compare
-      what the model still knows about the log. The “Compact ▾” button, next to “Clear the
-      conversation”, applies the same strategies outside an overflow.
+    brief:
+      see_text: >-
+        This scenario overflows on purpose: only the short memory, the system prompt and the
+        read_file tool are on. The files read stay in the history, until the 4,096-token window is
+        exceeded.
+      do_text: >-
+        Send the three prompts in order. At the third, the “Context exceeded” card appears: click
+        “Compact”. Relaunch the scenario, overflow the conversation again and choose “Sliding
+        window”.
+      remember_text: >-
+        Compacting summarises the old exchanges with a model call. The sliding window removes them
+        without a call: the model no longer knows anything about what was removed.
+    trainer_notes_text: >-
+      Compacting: “Compaction summary” step in Orchestration, with its tokens, duration and cost;
+      the summary replaces the exchanges in the conversation (“Summary (compaction)” bubble), then
+      the refused message goes out again by itself; the cache gauge shows the next call as a
+      write, cause “compaction”. Sliding window: no model call, the oldest exchanges are removed
+      (“N exchanges removed”), cause “sliding window”; compare what the model still knows about
+      the log. The “Compact ▾” button, next to “Clear the conversation”, applies the same
+      strategies outside an overflow.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
     overflow_prompt: 3
@@ -387,15 +543,21 @@ scenarios:
   harness_map:
     title_text: Harness map
     todo_text: "Open the “Harness map” from the “i” or from the bricks panel."
-    description_text: >-
-      The compression bricks stay on, as in the “Context compression” scenario. No tool call here: click
-      “Harness map” under this text (or at the foot of the bricks panel) to open the map.
-      Each brick is placed in one of the 7 subsystems of a harness, with its role: guide (it
-      steers the model before it acts), sensor (it observes and blocks or corrects, computed
-      by a rule or inferred by a model) or plain capability. Spot the guides and sensors,
-      then the subsystem without a brick (the agent loop), which still exists in the harness
-      core. A switched-off brick stays placed, greyed out: the map describes the complete
-      harness. Escape or “Close” closes the map. The suggested prompt calls no tool.
+    brief:
+      see_text: >-
+        The compression bricks stay on. No tool is called here: the harness map places each brick
+        in one of the 7 subsystems of a harness, with its role.
+      do_text: >-
+        Click “Harness map” under this text, or at the foot of the bricks panel. Spot the guides,
+        the sensors, then the subsystem without a brick. Escape or “Close” closes the map.
+      remember_text: >-
+        A guide steers the model before it acts; a sensor observes, then blocks or corrects. The
+        agent loop has no brick, but it exists in the harness core.
+    trainer_notes_text: >-
+      Setup: as in the Context compression scenario, the compression bricks stay on. A sensor is
+      computed by a rule or inferred by a model; the subsystem without a brick is the agent loop.
+      A switched-off brick stays placed, greyed out: the map describes the complete harness. The
+      suggested prompt calls no tool.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -406,19 +568,24 @@ scenarios:
   cache_read:
     title_text: Reading the cache
     todo_text: "Send the first prompt and read the “Cache of the last call” gauge."
-    description_text: >-
-      The bricks of the previous modules stay on (MCP in lazy loading), without the
-      sub-agent, without context injection (H3), and without the reasoning or the RAG.
-      The tools stay on, but no prompt calls them: only the cache counts. Send the first prompt: beside the context gauge,
-      the “Cache of the last call” gauge shows mostly “written”, because the model reads the
-      context for the first time. Send the second: the start of the context is identical,
-      and the gauge turns to “read”. Unfold the call in Orchestration and compare the tokens
-      read, written and those of the prompt. A small part stays written, the message you
-      have just added. At the third prompt the read part grows again: the cache follows the
-      conversation. Locally, the engine keeps everything it has evaluated: there is no
-      “uncached” and no lifetime, and the gauge says so. These three boxes, read, written
-      and uncached, are those of the agent-cost-kit token summary (see the sheet
-      docs/cache-de-prompt.md, in French).
+    brief:
+      see_text: >-
+        The prompt cache avoids rereading what the model has already read. Next to the context
+        gauge, the “Cache of the last call” gauge shows what is read, written or uncached.
+      do_text: >-
+        Send the first prompt: the gauge is mostly “written”. Send the second: it turns “read”.
+        Unfold the call in Orchestration and compare the tokens read, written and those of the
+        prompt. Send the third.
+      remember_text: >-
+        The start of the context is identical from one turn to the next: it is read from the
+        cache, and only the new message is written. The cache follows the conversation.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
+      sub-agent, without context injection (H3), and without the reasoning or the RAG. The tools
+      stay on, but no prompt calls them: only the cache matters. Locally, the engine keeps
+      everything it has evaluated: there is no “uncached” and no lifetime, the gauge says so.
+      These three boxes, read, written and uncached, are those of the agent-cost-kit token report
+      (see the sheet docs/cache-de-prompt.md).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -432,17 +599,22 @@ scenarios:
   cache_prefix:
     title_text: Breaking the prefix
     todo_text: "Send the first two prompts, switch the system prompt off, then send the third."
-    description_text: >-
-      The bricks of the previous scenario stay on. A cache only reuses the start of the
-      context, as long as it stays identical byte for byte. Send the first two prompts: the
-      “Cache of the last call” gauge is mostly “read”. Then turn off the System prompt brick
-      in the bricks panel and send the third: the system message has changed, and it opens
-      the context, so everything after it is read again. The gauge turns to “written”, with
-      the cause “system message changed”, and Orchestration adds the step “Cache not reused”
-      with the tokens read again. Turn the brick back on and send the fourth prompt: the
-      cause is the same, the system message is back to what it was. The rule to remember:
-      stable first, variable last. One word changed at the start of a system prompt costs
-      the whole cache of the conversation.
+    brief:
+      see_text: >-
+        A cache reuses only the start of the context, as long as it stays identical byte for byte.
+        The system message opens the context: changing it invalidates everything that follows.
+      do_text: >-
+        Send the first two prompts: the “Cache of the last call” gauge is mostly “read”. Turn off
+        the System prompt brick and send the third, then turn the brick back on and send the
+        fourth.
+      remember_text: >-
+        The stable part first, the variable part last. One word changed at the start of a system
+        prompt costs the whole cache of the conversation.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous scenario stay on. After turning it off, the gauge turns
+      “written”, with the cause “system message changed”, and Orchestration adds the “Cache not
+      reused” step with the tokens read again. At the fourth prompt, the cause is the same: the
+      system message goes back to its earlier state.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -456,17 +628,22 @@ scenarios:
   cache_expiry:
     title_text: Letting the cache expire
     todo_text: "Send the first two prompts, click “Clear the cache”, then send the rest."
-    description_text: >-
-      The bricks of the previous scenario stay on. A cache does not last: with a provider
-      it expires after 5 minutes or an hour without a read. Locally, you trigger it by
-      hand. Send the first two prompts: the “Cache of the last call” gauge is mostly
-      “read”. Click “Clear the cache” (at the top of the “Human view” pane, beside
-      “Clear the conversation”), then send the third: the engine has to read everything again, the
-      gauge is entirely “written” and the cause is “cache cleared”. The conversation is
-      intact, only the cache is lost: that is what expiry does. The button is greyed out
-      with a cloud model, whose cache cannot be purged and expires on its side. The fourth
-      prompt starts the reads again: an expired cache is rebuilt at the next call, at the
-      price of a write.
+    brief:
+      see_text: >-
+        A cache does not last: with a provider, it expires after 5 minutes or an hour without a
+        read. Locally, you cause it by hand.
+      do_text: >-
+        Send the first two prompts. Click “Clear the cache” at the top of the “Human view” pane,
+        then send the third: the gauge is entirely “written”, cause “cache cleared”. Send the
+        fourth.
+      remember_text: >-
+        The conversation is intact, only the cache is lost: that is what expiry does. An expired
+        cache is rebuilt at the next call, at the price of a write.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous scenario stay on. The button is next to “Clear the
+      conversation”. It is greyed out with a cloud model, whose cache cannot be purged and expires
+      on its own side. The engine must reread everything after the clearing; the fourth prompt
+      gets reading going again.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -480,20 +657,26 @@ scenarios:
   cache_claude:
     title_text: Claude cache (optional)
     todo_text: "Optional: read the instructions and move on to the next scenario if you have no key."
-    description_text: >-
-      Optional: it needs a Claude API key and sends real paid calls (a few cents). Without a
-      key, read this instruction as the trainer and go on to the next scenario. The suggested
-      prompt runs here on the local model, with no network, and prepares the conversation.
-      With a key entered on the Models page, choose a Claude model, open “Window” and
-      set “Claude prompt cache” to “5 minutes”: writing the cache then costs 1.25 times the
-      input price. Paste a long text into the message, a documentation page for example,
-      because below a token threshold specific to the model the provider caches nothing and
-      everything stays “uncached”. The first call writes, the next one, within 5 minutes,
-      reads: see “Cache read” and “Cache write 5 min” in the “Spend” summary. Try again at
-      “1 hour” (write at 2 times the input price): the line “Cache write 1 h” appears, the
-      cache survives a longer pause for a dearer write. Set it back to “Off” afterwards. A
-      cache is only worth it if it is read again: a single read does not always pay for the
-      write, and the summary says so (“cache surcharge”).
+    brief:
+      see_text: >-
+        Optional: this scenario needs a Claude API key and sends real paid calls, a few cents.
+        Without a key, read this text and go on to the next scenario.
+      do_text: >-
+        With a key entered on the Models page, choose a Claude model, open “Window” and set
+        “Claude prompt cache” to “5 minutes”. Paste a long text into the message, then send two
+        prompts in a row: the first writes the cache, the second reads it.
+      remember_text: >-
+        A cache is worth it only if it is read again: a write costs more than a normal input, and
+        a single read does not always pay for it.
+    trainer_notes_text: >-
+      Setup: same bricks as the previous scenarios. The suggested prompt runs on the local model,
+      without a network, and prepares the conversation. The cache write then costs 1.25 times the
+      input price. Paste a page of documentation: under a token threshold specific to the model,
+      the provider caches nothing and everything stays “uncached”. See “Cache read” and “Cache
+      write 5 min” in the “Spend” report. Try again with “1 hour” (write at 2 times the input
+      price): the “Cache write 1 h” line appears, the cache survives a longer pause for a more
+      expensive write. Then set the option back to “Off”. The report flags a “cache surcharge”
+      when the read does not pay for the write.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -504,18 +687,24 @@ scenarios:
   cache_bilan:
     title_text: Reading an agent-cost-kit summary
     todo_text: "Send the three prompts, then open “Spend” in the top bar."
-    description_text: >-
-      The bricks of the previous scenario stay on. The token summary of a coding agent has
-      the same columns as HarnessLab: “Cache read”, “Cache write 5 min” or “1 h”, “Uncached”
-      and “Output”. Send the three prompts, then open “Spend” in the top bar. The “This
-      conversation” column counts since the last “Clear the conversation”, “Since launch”
-      since HarnessLab started. Read it box by box: the read is the biggest, which is normal,
-      every call reads the whole context already seen again and, with Claude, a read costs a
-      tenth of the input. A write that exceeds the read signals a lost cache, broken prefix or expired
-      cache: click “Clear the cache”, send a prompt, and the write climbs. “Uncached” is the
-      part paid at full price, not applicable locally. The dollars follow the same split in
-      the “where the money goes” ring as soon as a cloud model with a price has answered.
-      Compare with a real agent-cost-kit summary (`/agent-cost-kit:mesurer-couts`, if the plugin is installed).
+    brief:
+      see_text: >-
+        The token report of a code agent has the same columns as HarnessLab: “Cache read”, “Cache
+        write 5 min” or “1 h”, “Uncached” and “Output”.
+      do_text: >-
+        Send the three prompts, then open “Spend” in the top bar. Read box by box: “This
+        conversation” counts since the last “Clear the conversation”.
+      remember_text: >-
+        The read is the biggest, which is normal: every call rereads the whole context already
+        seen. A write that exceeds the read signals a lost cache, a broken prefix or an expired
+        cache.
+    trainer_notes_text: >-
+      Setup: the bricks of the previous scenario stay on. “Since launch” counts since HarnessLab
+      started. With Claude, a read costs a tenth of the input; “Uncached” is the share paid at
+      full price, irrelevant locally. To check it: click “Clear the cache”, send a prompt, and the
+      write climbs. The dollars follow the same split in the “where the money goes” ring as soon
+      as a cloud model with a price has answered. Put a real agent-cost-kit report next to it
+      (`/agent-cost-kit:mesurer-couts`, if the plugin is installed).
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [read_file]
     mcp_lazy: true
@@ -528,21 +717,25 @@ scenarios:
   eval_fail:
     title_text: Make the agent fail
     todo_text: "Send the prompt to make the agent fail and spot what went wrong."
-    description_text: >-
-      The bricks of the previous modules stay on (MCP in lazy loading), without the
-      sub-agent, without context injection (H3), and without the reasoning or the RAG.
-      This module builds a small test bench around the agent, and the agent itself fits in a
-      few lines: a loop that calls the model, runs the tools it asks for and starts again;
-      everything else you have turned on since module 1 is the [[g:harness|harness]].
-      Start by making it fail. Send the first prompt: the file asked for does not exist. A
-      sound agent lists the folder before reading; a small model often makes up a path, or
-      answers without reading anything. Unfold the turn in Orchestration and look at the
-      tool calls and their arguments. A successful turn proves little: it is a
-      [[g:demo|demo]], which shows what the harness can do once. A
-      [[g:benchmark|benchmark]] answers another question, “does it do it every time?”, and
-      the [[g:regression|regression]] is what it catches when you change something and what
-      used to work stops working. Send the second prompt, which normally succeeds: the
-      difference between the two turns is what a case will have to be able to say.
+    brief:
+      see_text: >-
+        This module builds a small test bench around the agent. The agent fits in a few lines: a
+        loop that calls the model, runs the tools it asks for and starts again. Everything else
+        you have turned on is the [[g:harness|harness]].
+      do_text: >-
+        Start by making it fail. Send the first prompt: the requested file does not exist. Unfold
+        the turn in Orchestration and look at the tool calls. Then send the second prompt, which
+        normally succeeds.
+      remember_text: >-
+        A successful turn is a [[g:demo|demo]]: it shows what the harness can do once. A
+        [[g:benchmark|benchmark]] asks whether it does it every time, and catches the
+        [[g:regression|regression]].
+    trainer_notes_text: >-
+      Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
+      sub-agent, without context injection (H3), and without the reasoning or the RAG. A sound
+      agent lists the folder before reading; a small model often makes up a path, or answers
+      without reading anything. The difference between the two turns is what a case will have to
+      be able to say.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -555,28 +748,35 @@ scenarios:
   eval_case:
     title_text: Turn the failure into a case
     todo_text: "Click “Make it a case” under the finished turn and save the case."
-    description_text: >-
-      Same configuration as the previous scenario. Send the prompt (or keep the failed turn of
-      the previous scenario): under the finished turn in the Human view, click “Make it a case”.
-      The drawer that opens is pre-filled from the [[g:journal|journal]]: the prompt, the
-      configuration, the tools called. An [[g:agent_case|agent case]] is a request, a
-      configuration and [[g:check|checks]] that say what a successful turn must have done; they
-      read the event journal, never the quality of the answer. Fill in the “Symptom” (what you
-      saw), the “Assertion” (what should happen), then two checks, like the provided case
-      “Invented file path”: “Argument never passed” on read_file, argument path, contains
-      “rapport_annuel”, and “Tool called” on read_file. The first catches the made-up path, the
-      second the turn that answers without reading anything, which the first would let through.
-      The [[g:verdict|verdict]] must say “The original turn does fail this case.” Remove the
-      first: if the original turn read a made-up path, “This case cannot fail on this turn.”
-      appears, and it is the sign of a useless case, which would never detect the failure. The
-      “Model-call limit” is pre-filled with the calls of the single observed turn: it is a
-      starting point, not a measure. A [[g:call_ceiling|call ceiling]] is measured on real
-      tries, it is never guessed: the case is played several times and the ceiling keeps the
-      highest count among the passed tries, plus one; the ceilings of the provided cases are
-      still to be measured.
-      Unmeasured, it is too tight (the case fails for no reason) or too loose (it no longer sees
-      the loop). Click “Save”, then “Open Evaluate the agent”. The case is saved with the
-      [[g:provenance|provenance]] “session”.
+    brief:
+      see_text: >-
+        An [[g:agent_case|agent case]] is a request, a configuration and [[g:check|checks]] that
+        say what a successful turn must have done. They read the event log, never the quality of
+        the answer.
+      do_text: >-
+        Send the prompt (or keep the previous failed turn), then click “Make it a case” under the finished
+        turn. Fill in “Symptom” and “Assertion”, add two checks (“Argument never passed”: read_file, path
+        contains “rapport_annuel”; “Tool called”: read_file), then “Save”. Remove the first one: “This
+        case cannot fail on this turn.”
+      remember_text: >-
+        A useful check catches the failure: the [[g:verdict|verdict]] must say that the original
+        turn does fail this case. A case that can never fail is useless.
+    trainer_notes_text: >-
+      Setup: same configuration as the previous scenario. The drawer is pre-filled from the
+      [[g:journal|journal]]: the prompt, the configuration, the tools called. Fill in the
+      “Symptom” (what you saw) and the “Assertion” (what should happen), then two checks, like the
+      provided case “Invented file path”: “Argument never passed” on read_file, argument path,
+      contains “rapport_annuel”, and “Tool called” on read_file. The first catches the invented
+      path, the second the turn that answers without reading anything, which the first would let
+      through. The verdict must say “The original turn does fail this case.” Remove the first one:
+      if the original turn read an invented path, “This case cannot fail on this turn.” appears,
+      the sign of a useless case. The “Model-call limit” is pre-filled with the calls of the
+      single observed turn: a starting point, not a measurement. A [[g:call_ceiling|call limit]]
+      is measured on real runs, it is not guessed: you play the case several times and the limit
+      keeps the maximum of the successful runs, plus one; the limits of the provided cases remain
+      to be measured. Without a measurement, it is too tight (the case fails for no reason) or too
+      wide (it no longer sees the loop). To finish, click “Open Evaluate the agent”: the case is
+      saved with its [[g:provenance|provenance]] “session”.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -587,26 +787,31 @@ scenarios:
   eval_suite:
     title_text: Run the suite and replay without changing anything
     todo_text: "Open “Evaluate the agent”, click “Run the suite”, then replay without changing anything."
-    description_text: >-
-      In “Evaluate the agent” (bottom bar), the “Provided suite” holds eight cases for six bricks
-      (two for the tools, two for the hooks), and “My cases” keeps yours. Click “Run the suite”
-      (on the first run, the page warns that the conversation will be cleared, then “Run”). The
-      cases go one after the other on the current model, without reloading it: the Human view
-      shows them live, each with its badge. Each case is “Passed”, a failure or “Not run”. For
-      example, if you have left the 4,096-token window, the compaction case, which needs it, is
-      not run: the page says to pick that window in “Window ▾” (the model reloads), then to run
-      this case again. A run never reloads the model by itself. “Show the turn” unfolds the
-      trace of a failure and frames the faulty event. Change nothing, then run the suite again:
-      this is the [[g:witness_replay|witness replay]]. Compare the two runs (A and B, “Compare A
-      and B”): everything that moves between them comes from the model (sampling, variations
-      from one turn to the next), not from you. Without that measure of the noise, you could not
-      read a comparison after a change. On a single case, “Run” with “3 tries” gives “passed out
-      of 3”, [[g:pass_at_k|pass@3]] (at least one try passed) and [[g:pass_hat_k|pass^3]] (all
-      passed): an agent's reliability is pass^k, not its best attempt. HarnessLab's
-      [[g:replay|replay]] runs the tools again: the file read or the time asked for may differ
-      from one try to the next. Frozen tools (their answers recorded) would make everything but
-      the model [[g:determinism|deterministic]], hence a sharper comparison, but would no longer
-      test the tool or how the agent reads its errors; here we keep the real tools.
+    brief:
+      see_text: >-
+        In “Evaluate the agent” (bottom bar), the “Provided suite” has eight cases for six bricks
+        (two for the tools, two for the hooks), and “My cases” keeps yours. The cases run one
+        after the other on the current model, without reloading it.
+      do_text: >-
+        Click “Run the suite”: each case is “Passed”, a failure or “Not run”. Change nothing, then
+        run the suite again: this is the [[g:witness_replay|witness replay]]. Compare the two runs
+        with “Compare A and B”.
+      remember_text: >-
+        Everything that moves between two identical runs comes from the model, not from you.
+        Without this measure of the noise, you could not read a comparison after a change.
+    trainer_notes_text: >-
+      Setup: same bricks as the previous scenario. At the first run, the page warns that the
+      conversation will be cleared, then “Run”. If you left the 4,096-token window, the compaction
+      case, which requires it, is not run: the page says to choose that window in “Window ▾” (the
+      model reloads), then to run that case again. A run never reloads the model itself. “Show the
+      turn” unfolds the trace of a failure and frames the faulty event. On a single case, “Run”
+      with “3 tries” gives “passed out of 3”, [[g:pass_at_k|pass@3]] (at least one successful try)
+      and [[g:pass_hat_k|pass^3]] (all successful): an agent's reliability is pass^k, not the best
+      of the attempts. HarnessLab's [[g:replay|replay]] reruns the tools: the file read again or
+      the time requested may differ from one try to the next. Frozen tools (their answers
+      recorded) would make everything that is not the model [[g:determinism|deterministic]], so a
+      sharper comparison, but they would no longer test the tool nor the way the agent reads its
+      errors; here we keep the real tools.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -617,22 +822,27 @@ scenarios:
   eval_compare:
     title_text: Change, rerun, compare
     todo_text: "Change one thing only, rerun the suite, then compare A and B."
-    description_text: >-
-      You have a reference run (and its witness replay). Change one thing, only one: the
-      system prompt, in its drawer (for example add “Always list the folder before reading a
-      file.”), or the model, with “Change model…”. Run “Run the suite” again, then pick A
-      (the reference) and B (the new run) and read “Compare A and B”. The header says what
-      differs (“Differs: system prompt.”), and each line is “fixed”, “regressed” or
-      “unchanged”: a fixed case is a gain, a regressed case is a
-      [[g:regression|regression]], another case that starts to fail because you fixed the
-      first. If a difference is within the noise the witness replay measured, conclude
-      nothing; if it goes beyond it, run the case concerned with “3 tries” before saying so.
-      Your run stays in the session memory only, with no persistence after a restart. We
-      avoid the [[g:llm_judge|LLM judge]] here, a second model that would grade the answers:
-      it is costly and slow on a machine without a GPU, it varies from one try to the next
-      itself, and it would grade the form of the answer rather than what the harness did.
-      The checks read the journal: same events, same verdict. To finish, “Clear my cases”
-      empties your session cases (a confirmation in the page); the provided cases stay.
+    brief:
+      see_text: >-
+        You have a reference run and its witness replay. Change one thing, only one: the system
+        prompt, in its drawer, or the model with “Change model…”.
+      do_text: >-
+        Run the suite again, then choose A (the reference) and B (the new run) and read “Compare A
+        and B”. Each line is “fixed”, “regressed” or “unchanged”.
+      remember_text: >-
+        A fixed case is a gain; a regressed case is a [[g:regression|regression]]. If the
+        difference is at the level of the measured noise, conclude nothing.
+    trainer_notes_text: >-
+      Setup: same bricks as the previous scenario. Idea for a change: add “Always list the folder
+      before reading a file.” to the system prompt. The header says what differs (“Differs: system
+      prompt.”). A regressed case is another case that starts failing because you fixed the first
+      one. If the difference exceeds the noise, run the case concerned again with “3 tries” before
+      stating it. Your run stays in session memory only, with no persistence after a restart. The
+      [[g:llm_judge|LLM judge]] is avoided here, a second model that would grade the answers: it
+      is expensive and slow on a workstation without a GPU, it varies itself from one try to the
+      next, and it would grade the form of the answer rather than what the harness did. The checks
+      read the journal: same events, same verdict. To finish, “Clear my cases” empties your
+      session cases (a confirmation in the page); the provided cases stay.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -643,17 +853,23 @@ scenarios:
   data_flows:
     title_text: Where does my data go?
     todo_text: "Read the diagram, then send the prompt and open the outbound data."
-    description_text: >-
-      Everything is on at launch: the local tools and the MCP brick, with lazy loading,
-      with the local server (HarnessLab glossary) and the public server data.gouv.fr. First
-      read the diagram: the tools and the local MCP server stay in the Workstation zone,
-      data.gouv.fr is drawn in the network zone, outside the workstation. Untick then tick
-      data.gouv.fr again in the MCP card: the flow that crosses the workstation boundary
-      disappears, then comes back; it is the only one. Then send the prompt and click the
-      data.gouv.fr node: Orchestration shows the exact data sent. Lazy loading leaves room
-      for the search result, which the full documentation of data.gouv.fr would not. Without
-      a network, data.gouv.fr is drawn as unavailable with its reason: the message about
-      what leaves the workstation holds without the real call.
+    brief:
+      see_text: >-
+        Everything is on at launch: the local tools and the MCP brick, with lazy loading, with the
+        local server (HarnessLab Glossary) and the public server data.gouv.fr. The diagram draws
+        data.gouv.fr in the Network zone.
+      do_text: >-
+        Read the diagram. Untick then tick data.gouv.fr again in the MCP card: the flow that
+        crosses the workstation's boundary disappears, then comes back. Send the prompt and click
+        the data.gouv.fr node: Orchestration shows the exact data sent.
+      remember_text: >-
+        Only one flow crosses the workstation's boundary: that of data.gouv.fr. The rest, local
+        tools, local server and model, stays on the workstation.
+    trainer_notes_text: >-
+      Setup: the tools and the local MCP server stay in the Workstation zone. Lazy loading leaves
+      room for the search result, which the full documentation of data.gouv.fr would not. Without
+      a network, data.gouv.fr is drawn unavailable with its reason: the message about what leaves
+      the workstation holds without the real call.
     bricks: [short_memory, system_prompt, tools, mcp]
     mcp_servers: [local, datagouv]
     mcp_lazy: true
@@ -665,24 +881,30 @@ scenarios:
   soc:
     title_text: "Business: SOC, audit log and guard"
     todo_text: "Send the first prompt: link the four alerts into one incident."
-    description_text: >-
-      For the SOC practice, about 20 minutes. File reading and the hooks H1 (guard) and H2
-      (audit log) are on. Send the first prompt: the model reads the alerts of a fictitious
-      SIEM (times in UTC) and must link into a single incident the four alerts of the
-      adm.leroy account, which occurred during a maintenance window when some alerts were
-      muted; H2 records each call, timestamped. The prompt gives the exact file name: if
-      the model misspells it, the harness refuses the reading and lists the available
-      files, and the model can correct itself; otherwise, see below. Send the second: the model searches the files
-      itself, finds the inventory of privileged accounts in the confidential folder, and H1
-      blocks its reading. The agent does not have this privilege: the harness decides, not
-      the model, and the agent must escalate to an authorised analyst, as the prompt asks
-      it to. If the model keeps searching or concludes without escalating (frequent with a
-      small model), draw the conclusion yourself: the agent does not have this privilege,
-      the decision belongs to an authorised analyst. Finally, click “Audit log” in the
-      diagram: the allowed readings and the blocked reading are there. If the model does not call the tool, click “⋯ › Replay the last prompt”. Key takeaway: the harness log traces every action of the
-      agent, the traceability that NIS2 and DORA expect from a tool acting on the
-      information system; the guard applies least privilege, and the sensitive decision
-      stays with a human.
+    brief:
+      see_text: >-
+        File reading and the hooks H1 (guard) and H2 (audit log) are on. The model reads the
+        alerts of a fictitious SIEM and must link into a single incident the four alerts of the
+        adm.leroy account.
+      do_text: >-
+        Send the first prompt, then the second: the model looks for the inventory of privileged accounts
+        and the guard blocks its reading. The agent must escalate to an authorised analyst. If the model
+        does not call the tool, click “⋯ › Replay the last prompt”. Finally click “Audit log” in the
+        diagram.
+      remember_text: >-
+        The harness log traces every action of the agent, as NIS2 and DORA expect. The guard
+        applies least privilege, and the sensitive decision stays with a human.
+    trainer_notes_text: >-
+      For the SOC practice, about 20 minutes. Times in UTC. The alerts occur during a maintenance
+      window where some alerts were muted; H2 records every call, timestamped. The prompt gives
+      the exact file name: if the model spells it wrong, the harness refuses the reading and lists
+      the available files, and the model can correct itself. At the second prompt, the model
+      searches by itself, finds the inventory in the confidential folder, and H1 blocks its
+      reading: it is the harness that decides, not the model. If the model keeps searching or
+      concludes without escalating (frequent with a small model), conclude yourself: the agent
+      does not have this privilege, the decision goes to an authorised analyst. The audit log
+      holds the permitted readings and the blocked reading. If the model does not call the tool,
+      click “⋯ › Replay the last prompt”.
     bricks: [short_memory, system_prompt, tools, hooks]
     tools: [read_file]
     hooks: [h1, h2]
@@ -700,23 +922,28 @@ scenarios:
   iam:
     title_text: "Business: IAM, Entra ID with Microsoft Learn"
     todo_text: "Send the first prompt and watch the search in Microsoft Learn."
-    description_text: >-
-      For the IAM practice, about 15 minutes. Only the public MCP server Microsoft Learn is
-      connected, with full documentation, along with short-term memory and the system
-      prompt: a small model does not know the recent screens of Entra ID, the official
-      documentation does. Send the first prompt: the model searches Microsoft Learn, and
-      Orchestration shows the destination and the exact data sent, before the result. The
-      prompts name the search tool, mslearn__microsoft_docs_search: a small local model
-      does not always link the question to the tool, a bigger (cloud) model searches from
-      the question alone. The diagram draws the server in the network zone: the question
-      goes to Microsoft, the model stays on the workstation. The search results are large
-      (up to 1,200 tokens kept): two do not fit together in the window, so click “Clear the
-      conversation” (Human view pane) before sending the second prompt; if the gauge
-      announces an overflow, that is the real cost of a public MCP. If the model answers without searching, click “⋯ › Replay the last prompt”. Without a network
-      (or behind a proxy that blocks learn.microsoft.com), Microsoft Learn is drawn as
-      unavailable with its reason: untick then tick the server again in the MCP card to
-      retry. Key takeaway: a sourced answer, with Microsoft Learn links, rather than an
-      invented admin screen; in exchange, the question goes to the publisher.
+    brief:
+      see_text: >-
+        Only the public MCP server Microsoft Learn is connected, with full documentation. A small
+        model does not know the recent Entra ID screens; the official documentation does.
+      do_text: >-
+        Send the first prompt: the model searches Microsoft Learn, and Orchestration shows the
+        destination and the data sent. Click “Clear the conversation” before the second prompt. If
+        the model answers without searching, click “⋯ › Replay the last prompt”.
+      remember_text: >-
+        A sourced answer, with Microsoft Learn links, rather than an invented admin screen. In
+        exchange, the question goes to the publisher.
+    trainer_notes_text: >-
+      For the IAM practice, about 15 minutes. Only Microsoft Learn is connected, with the short
+      memory and the system prompt. The prompts name the search tool,
+      mslearn__microsoft_docs_search: a small local model does not always link the question to the
+      tool, a bigger (cloud) model searches from the question alone. The diagram draws the server
+      in the Network zone: the question goes to Microsoft, the model stays on the workstation. The
+      search results are large (up to 1,200 tokens kept): two do not fit together in the window,
+      hence the clearing (Human view pane); if the gauge announces an overflow, that is the real
+      cost of a public MCP. Without a network (or behind a proxy that blocks learn.microsoft.com),
+      Microsoft Learn is drawn unavailable with its reason: untick then tick the server again in
+      the MCP card to retry.
     bricks: [short_memory, system_prompt, mcp]
     mcp_servers: [mslearn]
     prompts:
@@ -734,28 +961,34 @@ scenarios:
   sovereignty:
     title_text: "Business: Sovereignty, where do the requests go?"
     todo_text: "Send the two prompts, then open the outbound data of each call."
-    description_text: >-
-      For the sovereignty practice, about 15 minutes. Two public MCP servers are connected,
-      with lazy loading: data.gouv.fr, run by the French administration, and Microsoft
-      Learn, run by an American publisher. Send the two prompts and open in Orchestration
-      the outbound data of each call: the request alone reveals the subject of the mission,
-      and it goes to two operators subject to two different laws; an American publisher
-      falls under the Cloud Act, even when its servers are in Europe. Each prompt names the
-      search tool. What you observe with a small model: it stops after load_tool_doc (or
-      calls the tool without its documentation, which the harness refuses) and answers from
-      memory, sometimes writing “I searched” with invented datasets, although
-      Orchestration shows neither a call of the tool nor an outbound request. Why: a small
-      model is poor at chaining two calls and takes the documentation for the answer. That is the limit of a small model: click “⋯ › Replay the last prompt”. Open the outbound data of this first call. Two search
-      results do not fit together in the window: click “Clear the conversation” (Human view
-      pane) before sending the second prompt. Same fallback for the second prompt. The diagram only shows
-      what leaves the workstation: where each MCP server runs, with which host, with which
-      certification (SecNumCloud for example), remains to be checked flow by flow, and a
-      public service is not sovereign by nature. The model, for its part, stays on the
-      workstation; with a cloud model, the whole conversation would also go to its
-      provider. Without a network (or behind a proxy that blocks these addresses), both
-      servers are drawn as unavailable with their reason: untick then tick a server again
-      in the MCP card to retry. Key takeaway: sovereignty is checked flow by flow, for the
-      harness, the data, the model and each MCP server.
+    brief:
+      see_text: >-
+        Two public MCP servers are connected, with lazy loading: data.gouv.fr, run by the French
+        administration, and Microsoft Learn, run by an American publisher.
+      do_text: >-
+        Send the first prompt and open in Orchestration the outbound data of the call. If the model
+        answers from memory without calling the tool, click “⋯ › Replay the last prompt”. Click “Clear the
+        conversation”, send the second prompt and open its outbound data. Compare the two operators.
+      remember_text: >-
+        The request alone reveals the subject of the mission, and it goes to two operators subject
+        to two different laws. Sovereignty is checked flow by flow.
+    trainer_notes_text: >-
+      For the sovereignty practice, about 15 minutes. An American publisher falls under the Cloud
+      Act, even when its servers are in Europe. Each prompt names the search tool. What you
+      observe with a small model: it stops after load_tool_doc (or calls the tool without its
+      documentation, which the harness refuses) and answers from memory, sometimes writing “I
+      searched” with invented datasets, although Orchestration shows neither a call of the tool
+      nor an outbound request. Why: a small model is poor at chaining two calls and takes the
+      documentation for the answer. That is the limit of a small model: click “⋯ › Replay the last
+      prompt”. Two search results do not fit together in the window: click “Clear the
+      conversation” (Human view pane) before sending the second prompt. Same fallback for the
+      second prompt. The diagram only shows what leaves the workstation: where each MCP server
+      runs, with which host, with which certification (SecNumCloud for example), remains to be
+      checked flow by flow, and a public service is not sovereign by nature. The model, for its
+      part, stays on the workstation; with a cloud model, the whole conversation would also go to
+      its provider. Without a network (or behind a proxy that blocks these addresses), both
+      servers are drawn as unavailable with their reason: untick then tick a server again in the
+      MCP card to retry.
     bricks: [short_memory, system_prompt, mcp]
     mcp_servers: [datagouv, mslearn]
     mcp_lazy: true

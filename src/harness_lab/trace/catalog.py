@@ -995,10 +995,20 @@ class ApprovalResolvedPayload(BaseModel):
 # ---------- story 10: scenarios, programme, reset (AD-19, FR-38, FR-39) ----------
 
 
+class ScenarioBriefPayload(BaseModel):
+    """Lot E (E3): the instructions in three blocks."""
+
+    see_text: str
+    do_text: str
+    remember_text: str
+
+
 class ScenarioEntry(BaseModel):
     id: str
     title_text: str
-    description_text: str
+    brief: ScenarioBriefPayload
+    trainer_notes_text: str  # E3: the folded « Pour le formateur » detail
+    do_steps_text: list[str] | None = None
     prompts: list[str]
 
 

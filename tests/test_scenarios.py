@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -72,8 +73,8 @@ def test_instructions_announce_the_long_turns(lang, mcp_full_says, reasoning_say
     content = scenarios_module.ScenariosContent.model_validate(
         yaml.safe_load(path.read_text(encoding="utf-8"))
     )
-    full = " ".join(content.scenarios["mcp_full"].description_text.split())
-    reasoning = " ".join(content.scenarios["reasoning"].description_text.split())
+    full = " ".join(content.scenarios["mcp_full"].full_text.split())
+    reasoning = " ".join(content.scenarios["reasoning"].full_text.split())
     assert all(words in full for words in mcp_full_says), full
     assert all(words in reasoning for words in reasoning_says), reasoning
 
@@ -249,7 +250,8 @@ _UNKNOWN_BRICK = (
     "scenarios:\n"
     "  rag:\n"
     "    title_text: RAG\n"
-    "    description_text: Pas encore construit.\n"
+    "    brief: {see_text: a, do_text: b, remember_text: c}\n"
+    "    trainer_notes_text: Pas encore construit.\n"
     "    todo_text: Envoyez le prompt.\n"
     "    bricks: [reranking]\n"
     "    prompts: [Bonjour]\n"
@@ -262,7 +264,8 @@ _MISSING_ENTRY = (
     "scenarios:\n"
     "  rag:\n"
     "    title_text: RAG\n"
-    "    description_text: Rien.\n"
+    "    brief: {see_text: a, do_text: b, remember_text: c}\n"
+    "    trainer_notes_text: Rien.\n"
     "    todo_text: Envoyez le prompt.\n"
     "    prompts: [Bonjour]\n"
 )
@@ -383,7 +386,8 @@ def test_every_scenario_has_a_short_todo_text_in_each_language(lang):
         assert isinstance(todo, str) and todo.strip(), (lang, scenario_id)
         # An action sentence, not the instructions: one line, far shorter than the description.
         assert len(todo) <= 120 and "\n" not in todo, (lang, scenario_id, len(todo))
-        assert len(todo) < len(scenario["description_text"]) / 2, (lang, scenario_id)
+        brief = " ".join(scenario["brief"].values())
+        assert len(todo) < len(brief) / 2, (lang, scenario_id)
     # The translations are not the French sentence.
     if lang != "fr":
         fr = yaml.safe_load(
@@ -402,3 +406,61 @@ def test_scenario_changed_program_carries_todo_text():
     by_id = {s["id"]: s["todo_text"] for s in entries}
     assert by_id["bare_llm"] == "Envoyez le prompt et voyez si le modèle connaît l'heure."
     assert all(by_id.values())
+
+
+# Lot E (E3): the instructions in three blocks, 60 to 120 words in French (50 to 140 in the
+# translations), the settings and teaching notes in `trainer_notes_text`.
+BRIEF_WORDS = {"fr": (60, 120), "en": (50, 140), "de": (50, 140)}
+BRIEF_KEYS = {"see_text", "do_text", "remember_text"}
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_scenario_has_three_blocks_of_the_right_length_and_no_description(lang):
+    from test_lexique import BANNED
+
+    path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
+    scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
+    low, high = BRIEF_WORDS[lang]
+    assert len(scenarios) == 32
+    for scenario_id, scenario in scenarios.items():
+        assert "description_text" not in scenario, (lang, scenario_id)
+        brief = scenario["brief"]
+        assert set(brief) == BRIEF_KEYS, (lang, scenario_id)
+        assert all(isinstance(v, str) and v.strip() for v in brief.values()), (lang, scenario_id)
+        words = len(" ".join(brief.values()).split())
+        assert low <= words <= high, (lang, scenario_id, words)
+        assert scenario["trainer_notes_text"].strip(), (lang, scenario_id)
+        shown = [*brief.values(), scenario["trainer_notes_text"]]
+        for banned_lang, pattern, why in BANNED:
+            if banned_lang == lang:
+                assert not any(re.search(pattern, t, re.I) for t in shown), (scenario_id, why)
+
+
+def test_the_payload_carries_the_blocks_filled_and_the_notes():
+    session = booted_session(FakeEngine())
+    program = _latest("scenario_changed")["program"]
+    entries = [s for m in program["modules"] for s in m["scenarios"]] + program["transverse"]
+    rerank = next(s for s in entries if s["id"] == "rag_rerank")
+    assert set(rerank["brief"]) == BRIEF_KEYS
+    assert "{" not in " ".join(rerank["brief"].values()) + rerank["trainer_notes_text"]
+    assert rerank["do_steps_text"] is None
+    assert all(e["trainer_notes_text"] and "description_text" not in e for e in entries)
+    session.close()
+
+
+def test_the_gestures_a_learner_needs_are_in_the_visible_blocks():
+    """E3 review: what the learner must do to succeed is in `brief.do_text`, not only in the
+    trainer's notes (the second prompt, the download click, the steps of a case)."""
+    path = config.content_file("scenarios.yaml", "fr")
+    scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
+    do = {k: " ".join(s["brief"]["do_text"].split()) for k, s in scenarios.items()}
+    assert "« Télécharger »" in do["rag"]
+    assert "« Télécharger le modèle de reranking »" in do["rag_rerank"]
+    assert "second prompt" in do["compression"]
+    for words in ("« Symptôme »", "« Assertion »", "« Argument jamais passé »", "« Outil appelé »"):
+        assert words in do["eval_case"], words
+    assert "« Ce cas ne peut pas échouer sur ce tour. »" in do["eval_case"]
+    assert (
+        "Rejouer le dernier prompt" in do["soc"]
+        and "Rejouer le dernier prompt" in do["sovereignty"]
+    )

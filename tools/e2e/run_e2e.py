@@ -6961,9 +6961,10 @@ def s_rag_rerank(r: Run) -> None:
         s for m in program["modules"] for s in m["scenarios"] if s["id"] == "rag_rerank"
     )
     r.check(
-        scenario["prompts"][0] == RERANK_QUESTION and "{" not in scenario["description_text"],
+        scenario["prompts"][0] == RERANK_QUESTION
+        and "{" not in " ".join(scenario["brief"].values()) + scenario["trainer_notes_text"],
         "le premier prompt du scénario est celui que le parcours joue ; consigne chiffrée",
-        scenario["description_text"][:160],
+        scenario["brief"]["see_text"][:160],
     )
     card = r.card("RAG")
     toggle = card.locator('input[data-focus-key="option:rag:rerank"]')
@@ -9486,11 +9487,14 @@ def _content_language(r: Run, lang: str) -> None:
 
     # The scenario: its title in the picker, its instructions, its prompts.
     title = page.locator("#scenario-picker option:checked").inner_text()
-    guide = _flat(page.locator("#scenario-info-popover .scenario-info-text").text_content() or "")
+    guide = _flat(page.locator("#scenario-info-popover").text_content() or "")
     prompts = page.locator("#suggested-prompts button").all_inner_texts()
     r.check(
         scenario["title_text"] in title
-        and guide.endswith(_flat(scenario["description_text"]))
+        and all(
+            _flat(scenario["brief"][k]) in guide for k in ("see_text", "do_text", "remember_text")
+        )
+        and _flat(scenario["trainer_notes_text"]) in guide
         and [_flat(p) for p in prompts] == [_flat(p) for p in scenario["prompts"]],
         f"{lang} : titre, consigne et prompts suggérés de native_tools dans la langue",
         f"« {title} » · « {guide[:80]} » · {prompts}",
@@ -9525,10 +9529,21 @@ def _content_language(r: Run, lang: str) -> None:
 
     # No French value of the scope that differs from its translation.
     body = _flat(page.locator("body").inner_text())
-    french_values = [french["title_text"], french["description_text"], *french["prompts"]]
+    french_values = [
+        french["title_text"],
+        *french["brief"].values(),
+        french["trainer_notes_text"],
+        *french["prompts"],
+    ]
     french_values += _paragraphs(french_brick) + [french_brick["label_text"]]
     translated = {
-        _flat(v) for v in [*scenario.values(), *scenario["prompts"]] if isinstance(v, str)
+        _flat(v)
+        for v in [
+            *scenario.values(),
+            *scenario["brief"].values(),
+            *scenario["prompts"],
+        ]
+        if isinstance(v, str)
     }
     translated |= set(_paragraphs(brick)) | {brick["label_text"]}
     left = [
