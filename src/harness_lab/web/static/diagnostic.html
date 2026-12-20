@@ -15,6 +15,8 @@
   <link rel="stylesheet" href="/static/tokens.css" />
   <link rel="stylesheet" href="/static/pages.css" />
   <link rel="stylesheet" href="/static/diagnostic.css" />
+  <link rel="stylesheet" href="/static/other-models.css" />
+  <script type="module" src="/static/other-models.js"></script>
 </head>
 <body class="annex-page">
   <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
@@ -117,12 +119,23 @@
     </section>
     <p id="publishers-error" class="models-error" role="alert" hidden></p>
 
+    <!-- J3: the checks and the tabs share one row (the tabs at its right end, after the checks in
+         reading order): the tab bar costs no line, the compact view keeps its 16 cards (CA9). -->
+    <div class="models-head-row">
     <details id="checks-panel" class="checks-panel" open>
       <summary><span class="checks-panel-title" data-i18n="diagnostic.checks_title">Contrôles</span> <span id="checks-summary" class="checks-panel-summary">· Diagnostic en cours…</span></summary>
       <!-- Recette du 02/10 (R1): until the first line from the stream, what the page waits for. -->
       <ul id="checks" class="diagnostic-list"><li class="loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</li></ul>
     </details>
 
+    <!-- J3: the two tabs; the welcome, the checks and the price alert stay above them. -->
+    <div class="tabs" id="models-tabs" role="tablist" aria-label="Types de modèles" data-i18n-aria-label="diagnostic.other_models.tabs.label">
+      <button type="button" role="tab" id="models-tab-llm" data-tab="llm" aria-selected="true" aria-controls="models-panel-llm" data-i18n="diagnostic.other_models.tabs.llm">LLM</button>
+      <button type="button" role="tab" id="models-tab-other" data-tab="other" aria-selected="false" aria-controls="models-panel-other" tabindex="-1" data-i18n="diagnostic.other_models.tabs.others">Autres modèles</button>
+    </div>
+    </div>
+
+    <div class="models-panel" id="models-panel-llm" role="tabpanel" aria-labelledby="models-tab-llm">
     <!-- Story 3 of 2026-09-30, lot 3 of 2026-10-04: filters and sort on the cards already
          served, nothing reloaded, nothing asked of the server. -->
     <details id="filters-panel" class="checks-panel filters-panel" hidden>
@@ -207,6 +220,12 @@
     <p class="models-note" data-i18n="models.note">Capacités lues comme au chargement : mêmes règles que les cartes des briques.</p>
     <!-- A card's state that changes (a load ended, a test finished), said politely. -->
     <p id="cards-live" class="visually-hidden" aria-live="polite"></p>
+    </div>
+
+    <!-- J3: the other models' tab, empty until J4 fills it. -->
+    <div class="models-panel" id="models-panel-other" role="tabpanel" aria-labelledby="models-tab-other" hidden>
+      <p class="other-models-pending" id="other-models-pending" data-i18n="diagnostic.other_models.tabs.pending">Les autres modèles (embedding, reranking, décision, garde-fous, compression) arrivent ici.</p>
+    </div>
   </main>
 
   <dialog id="cloud-warning" aria-labelledby="cloud-warning-title">
@@ -395,7 +414,6 @@
     // model's card, not to the workstation checks.
     const probeErrors = new Map();
     let unusableOpen = false; // the « Modèles non utilisables » section: the user's choice holds
-    let specializedOpen = false; // E1: the « Modèles spécialisés » section, likewise
 
     function fillLine(li, label, text, detail) {
       const strong = node("strong", "", label);
@@ -1074,12 +1092,10 @@
     }
 
     // « Modèles non utilisables (N) »: one line per card whose sources are all incompatible, under
-    // the groups, folded unless the user unfolded it. E1: « Modèles spécialisés (N) », the
-    // models that are no chat model (embedding, reranking, encoders), the same way, with what
-    // each is for.
+    // the groups, folded unless the user unfolded it. J3: the specialised models (embedding,
+    // reranking, encoders) left this tab for « Autres modèles »; one line points to it.
     const FOLDED = {
       unusable: { cls: "unusable", state: "incompatible", title: "models.unusable.title", hint: "models.unusable.hint" },
-      specialized: { cls: "specialized", state: "specialized", title: "models.specialized.title", hint: "models.specialized.hint" },
     };
 
     function foldedNode(kind, cards) {
@@ -1089,7 +1105,7 @@
       // The section on screen, if any, is the truth: a repaint between a click on its summary
       // and the (asynchronous) `toggle` must not fold it back.
       const current = localEl.querySelector(`:scope > details.${cls}-models`);
-      element.open = current ? current.open : kind === "unusable" ? unusableOpen : specializedOpen;
+      element.open = current ? current.open : unusableOpen;
       const summary = node("summary", "", t(title, { count: cards.length }));
       const list = node("ul", `${cls}-list`);
       for (const v of cards) {
@@ -1117,7 +1133,6 @@
       const groups = new Map();
       // Cloud cards are never « incompatible »; a local card with one usable source stays put.
       const unusable = shown.filter((v) => v.state === "incompatible");
-      const specialized = shown.filter((v) => v.state === "specialized");
       for (const v of shown) {
         if (v.state === "incompatible" || v.state === "specialized") continue;
         const key = `${v.group.hosting}:${v.group.publisher_id}`;
@@ -1128,9 +1143,18 @@
         if (sort) cards.sort((a, b) => compareValues(sort(a), sort(b)) || a.order - b.order);
         return groupNode(group, cards);
       });
-      if (specialized.length) rows.push(foldedNode("specialized", specialized));
       if (unusable.length) rows.push(foldedNode("unusable", unusable));
       return { rows, mine, shown, unusable };
+    }
+
+    // J3: « N modèles spécialisés : voir l'onglet Autres modèles », a link that opens the tab.
+    function specializedPointer(count) {
+      const line = node("p", "models-zone-note specialized-pointer");
+      line.dataset.key = "specialized-pointer";
+      const link = node("a", "", t("diagnostic.other_models.tabs.specialized_line", { count }));
+      link.href = "#autres-modeles";
+      line.append(link);
+      return line;
     }
 
     function zoneNote(text, key) {
@@ -1208,6 +1232,9 @@
           // Not « Aucun candidat trouvé. » while the search runs.
           if (!searching) localRows.push(zoneNote(t("diagnostic.no_candidate"), "none"));
         } else if (!local.shown.length) localRows.push(zoneNote(t("diagnostic.card.no_match_local"), "no-match"));
+        // J3: the specialised models, no longer listed here: their number and the way to the tab.
+        const specializedCount = all.filter((v) => v.state === "specialized" && !v.cloud).length;
+        if (specializedCount) localRows.push(specializedPointer(specializedCount));
         patchList(localEl, localRows);
         const cloudRows = network.rows;
         // C5b: the providers' cards first, one group; only the hosting filter applies to them.
@@ -2112,7 +2139,6 @@
     // `toggle` does not bubble: caught on the way down.
     localEl.addEventListener("toggle", (event) => {
       if (event.target.classList?.contains("unusable-models")) unusableOpen = event.target.open;
-      if (event.target.classList?.contains("specialized-models")) specializedOpen = event.target.open;
     }, true);
     for (const el of [localEl, cloudEl]) {
       el.addEventListener("toggle", (event) => {

@@ -2015,6 +2015,15 @@ diagnostic:
   welcome_line2_none: "Pour commencer, choisissez un modèle ci-dessous, puis ouvrez le Harnais."
   welcome_starter_mark: "Pour débuter"
   welcome_harness_button: "Aller au Harnais"
+  other_models:
+    tabs:
+      label: "Types de modèles"
+      llm: "LLM"
+      others: "Autres modèles"
+      pending: "Les autres modèles (embedding, reranking, décision, garde-fous, compression) arrivent ici."
+      specialized_line:
+        one: "{count} modèle spécialisé : voir l'onglet Autres modèles"
+        other: "{count} modèles spécialisés : voir l'onglet Autres modèles"
   welcome_harness_reason_none: "Pas encore disponible : aucun modèle n'est actif. Choisissez d'abord un modèle ci-dessous."
   welcome_harness_reason_ready: "Un modèle est actif : le Harnais l'utilise."
   welcome_filters_title: "Filtres et tri"
@@ -2219,12 +2228,6 @@ models:
       one: "Modèle non utilisable ({count})"
       other: "Modèles non utilisables ({count})"
     hint: "Ces modèles ont été trouvés mais ne peuvent pas être chargés ici."
-  # E1: the models that are no chat model, in their own folded section.
-  specialized:
-    title:
-      one: "Modèle spécialisé (hors conversation) ({count})"
-      other: "Modèles spécialisés (hors conversation) ({count})"
-    hint: "Ces modèles ont été trouvés, mais ce ne sont pas des modèles de conversation (embedding, reranking, encodeurs) : HarnessLab ne les propose pas comme modèle actif."
   filters:
     name: "Filtrer les modèles"
     hosting: "Hébergement"

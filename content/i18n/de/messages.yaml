@@ -2180,7 +2180,7 @@ models:
     tokens: "{n} Tokens"
     unusable: Modell nicht nutzbar.
     header_unreadable: "GGUF-Header unlesbar: Fähigkeiten unbekannt."
-    # E1: a model that is no chat model, in « Modèles spécialisés ».
+    # E1: a model that is no chat model (J3: counted on the LLM tab, shown in « Autres modèles »).
     specialized:
       embedding: "Embedding-Modell: Es wandelt einen Text in einen Vektor für die Ähnlichkeitssuche um, es führt kein Gespräch. Es könnte einem RAG dienen, aber die RAG-Werkstatt von HarnessLab nutzt nur die in ihrer Konfiguration deklarierten Modelle unter models/embedding/, nicht die hier gefundenen."
       reranking: "Reranking-Modell: Es bewertet, wie relevant ein Auszug für eine Frage ist, es führt kein Gespräch. Es könnte einem RAG dienen, aber die RAG-Werkstatt von HarnessLab nutzt nur die in ihrer Konfiguration deklarierten Modelle unter models/reranker/, nicht die hier gefundenen."
