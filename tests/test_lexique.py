@@ -134,11 +134,12 @@ def test_the_models_link_has_a_tooltip_on_every_page():
         )
 
 
-def test_the_bottom_bar_is_a_named_region():
-    """A named region (a landmark), not `role="toolbar"`: arrow-key navigation is left to D3."""
+def test_the_bottom_bar_is_a_named_toolbar():
+    """B2 named it « Barre du bas : … » (a region); D3 made it a real `role="toolbar"`, with the
+    arrow keys of `toolbar.js`: the name stays."""
     html = _html("index")
     tag = re.search(r'<header class="top-bar"[^>]*>', html).group(0)
-    assert 'role="region"' in tag and 'role="toolbar"' not in tag
+    assert 'role="toolbar"' in tag and 'role="region"' not in tag
     assert re.search(r'aria-label="Barre du bas : [^"]{10,}"', tag)
     assert 'data-i18n-aria-label="common.b2_ui.toolbar_label"' in tag
 

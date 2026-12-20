@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="/static/mcp.css" />
 </head>
 <body class="mcp-page">
+  <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
+  <a class="skip-link" href="#main-content" data-i18n="common.d3_ui.skip_link">Aller au contenu</a>
   <!-- Story 2 (2026-09-30): the bar shared by every page, the same HTML in each but for
        `aria-current`; lot 4 (2026-10-04): the projection mode offered here too (panes.js). -->
   <nav class="site-nav" aria-label="Pages de HarnessLab" data-i18n-aria-label="common.links.pages" data-i18n-links>
@@ -101,7 +103,7 @@
        Atelier Harnais's (panes.js), the sequence drawn from the `mcp_lab` events (AD-1).
        Texts from content/mcp_lab.yaml (`data-text`) or ui.yaml, section `mcp` (`data-i18n`). -->
   <header class="mcp-page-head">
-    <h1 class="mcp-title" data-i18n="mcp.title">Atelier MCP</h1>
+    <h1 class="mcp-title" id="main-content" tabindex="-1" data-i18n="mcp.title">Atelier MCP</h1>
     <p class="mcp-intro" data-text="intro_text"></p>
     <div class="pane-chips" id="mcp-pane-chips"></div>
   </header>
@@ -115,7 +117,7 @@
           <p class="pane-subtitle" data-i18n="mcp.subtitles.servers">Choisissez un serveur, puis ce que vous lui demandez</p>
         </div>
         <div class="pane-actions">
-          <button type="button" data-action="focus" title="Mode focus" data-i18n-title="common.panes.focus" aria-label="Mode focus" data-i18n-aria-label="common.panes.focus">⛶</button>
+          <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
           <button type="button" data-action="hide" title="Masquer le volet" data-i18n-title="common.panes.hide_short" aria-label="Masquer le volet" data-i18n-aria-label="common.panes.hide_short">—</button>
         </div>
       </header>
@@ -169,7 +171,7 @@
             </div>
             <div class="mcp-stepper-host" id="mcp-stepper"></div>
             <div class="pane-actions">
-              <button type="button" data-action="focus" title="Mode focus" data-i18n-title="common.panes.focus" aria-label="Mode focus" data-i18n-aria-label="common.panes.focus">⛶</button>
+              <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
             </div>
           </header>
           <div class="pane-body" id="mcp-seq-body">
@@ -193,7 +195,7 @@
               <p class="pane-subtitle" data-i18n="mcp.subtitles.model">Ce qui entre dans son contexte, et son poids</p>
             </div>
             <div class="pane-actions">
-              <button type="button" data-action="focus" title="Mode focus" data-i18n-title="common.panes.focus" aria-label="Mode focus" data-i18n-aria-label="common.panes.focus">⛶</button>
+              <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
               <button type="button" data-action="hide" title="Masquer le volet" data-i18n-title="common.panes.hide_short" aria-label="Masquer le volet" data-i18n-aria-label="common.panes.hide_short">—</button>
             </div>
           </header>
@@ -213,7 +215,7 @@
             <button type="button" role="radio" aria-checked="true" data-view="after" data-i18n="mcp.arch.after">Avec MCP</button>
           </div>
           <div class="pane-actions">
-            <button type="button" data-action="focus" title="Mode focus" data-i18n-title="common.panes.focus" aria-label="Mode focus" data-i18n-aria-label="common.panes.focus">⛶</button>
+            <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
             <button type="button" data-action="hide" title="Masquer le volet" data-i18n-title="common.panes.hide_short" aria-label="Masquer le volet" data-i18n-aria-label="common.panes.hide_short">—</button>
           </div>
         </header>

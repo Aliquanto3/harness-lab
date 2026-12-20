@@ -682,10 +682,11 @@ function drawTransfo(step, model, from) {
       );
     });
     parts.push(table);
-    texts.append(
-      svgText(10, 222, label("table_text"), "t-label"),
-      svgText(10, 238, label("table_rows_text", { vocabulaire: vocab, dimension: width }), "t-soft")
-    );
+    texts.append(svgText(10, 222, label("table_text"), "t-label"));
+    // D3 (claude-code-84): never « inconnue lignes × inconnue » when the model says neither figure.
+    if (figures.vocab_size && figures.embedding_length) {
+      texts.append(svgText(10, 238, label("table_rows_text", { vocabulaire: vocab, dimension: width }), "t-soft"));
+    }
   } else if (step.key === "attention" || step.key === "attention_2") {
     const arcs = svgEl("g");
     const w = step.layer === 1 ? model.weights2 : model.weights; // layer 2: other weights

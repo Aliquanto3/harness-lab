@@ -8,6 +8,8 @@ import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready 
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
 import { languageChanging, renderLanguagePicker as drawLanguagePicker, setDisplayMenu, useSessionState } from "./site-nav.js";
 import { feedBar } from "./bar.js";
+import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js"; // D3 (K-08, K-09)
+import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installDetails } from "./install-hint.js"; // B5b
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
@@ -1844,7 +1846,18 @@ function drawerStatus(text) {
   document.getElementById("drawer-status").textContent = text || "";
 }
 
+// D3 (K-09): the control that opened a drawer, where the focus goes back when it closes (the
+// card's button as a fallback, when a redraw replaced it).
+let drawerOpener = null;
+
+function returnFocusTo(opener, fallbackId) {
+  const target = opener?.isConnected && opener !== document.body ? opener : document.getElementById(fallbackId);
+  target?.focus();
+}
+
 function openDrawer() {
+  drawerOpener = document.activeElement;
+  announceFloating("drawer"); // D3: a menu or a panel open behind closes
   drawerText().value = store.bricks?.system_prompt.text ?? "";
   drawerAlert(null);
   drawerStatus(null);
@@ -1863,7 +1876,8 @@ function closeDrawer(force = false) {
   drawerStatus(null);
   drawer().hidden = true;
   document.getElementById("bricks").inert = false;
-  document.getElementById("edit-system-prompt")?.focus();
+  returnFocusTo(drawerOpener, "edit-system-prompt");
+  drawerOpener = null;
 }
 
 async function saveSystemPrompt(text) {
@@ -1942,6 +1956,8 @@ function memoryDirty() {
   return entries.filter((e) => store.memoryDrafts.has(e.id) && store.memoryDrafts.get(e.id) !== e.text);
 }
 
+let memoryOpener = null; // D3 (K-09): like `drawerOpener`
+
 function openMemoryDrawer() {
   if (!store.memory || store.memory.error_text) return;
   if (!memoryDrawer().hidden) {
@@ -1961,6 +1977,8 @@ function openMemoryDrawer() {
   }
   store.memoryDrafts.clear();
   memoryAlert(null);
+  memoryOpener = document.activeElement;
+  announceFloating("drawer"); // D3: a menu or a panel open behind closes
   memoryDrawer().hidden = false;
   document.getElementById("bricks").inert = true; // cards under the drawer leave the Tab order
   renderMemoryDrawer();
@@ -1977,7 +1995,8 @@ function closeMemoryDrawer(force = false) {
   memoryAlert(null);
   memoryDrawer().hidden = true;
   document.getElementById("bricks").inert = false;
-  document.getElementById("edit-memory")?.focus();
+  returnFocusTo(memoryOpener, "edit-memory");
+  memoryOpener = null;
 }
 
 // D7: `created_at` (ISO 8601 with its offset, `memory.py`) as a `<time>`, its date and hour
@@ -3048,7 +3067,10 @@ function setCompactMenu(open) {
   const toggle = document.getElementById("compact-conversation");
   document.getElementById("compact-menu-panel").hidden = !open;
   toggle.setAttribute("aria-expanded", String(open));
-  if (open) store.compactMenuError = null;
+  if (open) {
+    store.compactMenuError = null;
+    announceFloating("compact-menu"); // D3: one floating panel at a time
+  }
 }
 
 async function compactFromMenu(strategy) {
@@ -3069,6 +3091,9 @@ function initCompactMenu() {
   for (const item of panel.querySelectorAll(".compact-menu-item")) {
     item.addEventListener("click", () => compactFromMenu(item.dataset.strategy));
   }
+  closeWhenOtherOpens("compact-menu", () => {
+    if (!panel.hidden) setCompactMenu(false);
+  });
   document.addEventListener("click", (event) => {
     if (!panel.hidden && !event.target.closest("#compact-menu")) setCompactMenu(false);
   });
@@ -3391,6 +3416,10 @@ function renderComposer() {
   const text = store.composerError || (ready ? null : state?.reason_text || t("main.chat.waiting_model"));
   reason.hidden = !text;
   reason.textContent = text || "";
+  // D3 (claude-code-53): the field is linked to the reason read as a status, while there is one.
+  const field = document.getElementById("composer-input");
+  if (text) field.setAttribute("aria-describedby", "composer-reason");
+  else field.removeAttribute("aria-describedby");
   renderScenarioControls(state);
 }
 
@@ -7537,11 +7566,13 @@ async function openAudit() {
 
 // ---------- boot ----------
 
-function closePaneMenu() {
+function closePaneMenu(returnFocus = false) {
   const list = document.getElementById("pane-menu-list");
   if (list.hidden) return;
   list.hidden = true;
-  document.getElementById("pane-menu-toggle").setAttribute("aria-expanded", "false");
+  const toggle = document.getElementById("pane-menu-toggle");
+  toggle.setAttribute("aria-expanded", "false");
+  if (returnFocus) toggle.focus(); // D3: Escape gives the focus back to « Volets ▾ »
 }
 
 async function boot() {
@@ -7567,8 +7598,12 @@ async function boot() {
     const expanded = !list.hidden;
     list.hidden = expanded;
     document.getElementById("pane-menu-toggle").setAttribute("aria-expanded", String(!expanded));
-    if (!expanded) setDisplayMenu(false);
+    if (!expanded) {
+      setDisplayMenu(false);
+      announceFloating("pane-menu"); // D3: one floating panel at a time
+    }
   });
+  closeWhenOtherOpens("pane-menu", () => closePaneMenu());
 
   document.addEventListener("click", (event) => {
     if (!event.target.closest(".pane-menu")) closePaneMenu();
@@ -7628,6 +7663,9 @@ async function boot() {
     if (await saveMemoryEntries(memoryDirty().map((e) => e.id))) closeMemoryDrawer(true);
   });
   document.getElementById("memory-dirty-discard").addEventListener("click", () => closeMemoryDrawer(true));
+  // D3 (K-09): the focus turns round inside an open drawer, never out to the page behind it.
+  for (const node of [drawer(), memoryDrawer()]) node.addEventListener("keydown", (event) => trapTab(event, node));
+  initToolbar(document.querySelector(".top-bar")); // D3 (I-16)
   setupHarnessMap();
   document.getElementById("audit-close").addEventListener("click", () =>
     document.getElementById("audit-dialog").close()
@@ -7652,12 +7690,13 @@ async function boot() {
     if (document.getElementById("audit-dialog").open) return; // the dialog closes itself
     if (document.getElementById("harness-map-dialog").open) return;
     if (document.getElementById("cloud-warning").open) return;
+    if (document.querySelector("dialog[open]")) return; // D3: the shortcuts' memo closes itself
     if (!drawer().hidden) {
       closeDrawer();
     } else if (!memoryDrawer().hidden) {
       closeMemoryDrawer();
     } else if (!document.getElementById("pane-menu-list").hidden) {
-      closePaneMenu();
+      closePaneMenu(true);
     } else if (windowPanelOpen()) {
       closeWindowPanel(true); // story 26: the focus back on « Fenêtre ▾ »
     } else if (store.selection !== null && selectionShown()) {

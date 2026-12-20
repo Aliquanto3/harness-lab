@@ -125,6 +125,8 @@
   </style>
 </head>
 <body class="annex-page">
+  <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
+  <a class="skip-link" href="#main-content" data-i18n="common.d3_ui.skip_link">Aller au contenu</a>
   <!-- Story 2 (2026-09-30): the bar shared by the five pages, the same HTML in each but for
        `aria-current` and, on the main screen only, the projection mode (site-nav.js). -->
   <nav class="site-nav" aria-label="Pages de HarnessLab" data-i18n-aria-label="common.links.pages" data-i18n-links>
@@ -203,7 +205,7 @@
   </nav>
   <!-- Lot 3 of 2026-10-04: « Diagnostic et modèles », the diagnostic and story 25's table
        merged (EXPERIENCE.md > diagnostic-models-page; DESIGN.md > Diagnostic et modèles). -->
-  <main class="diagnostic-models">
+  <main class="diagnostic-models" id="main-content" tabindex="-1">
     <div class="page-head">
     <h1 data-i18n="diagnostic.title">Modèles</h1>
     <div class="welcome-harness">

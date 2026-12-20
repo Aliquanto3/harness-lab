@@ -94,6 +94,8 @@
   </style>
 </head>
 <body class="annex-page">
+  <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
+  <a class="skip-link" href="#main-content" data-i18n="common.d3_ui.skip_link">Aller au contenu</a>
   <!-- Story 2 (2026-09-30): the bar shared by every page, the same HTML but for
        `aria-current`. Story 10: the Sécurité tab, between MCP and Diagnostic. -->
   <nav class="site-nav" aria-label="Pages de HarnessLab" data-i18n-aria-label="common.links.pages" data-i18n-links>
@@ -173,7 +175,7 @@
 
   <!-- Story 10 (CAP-3, CAP-8, CAP-9): a single view for every public (RSSI, apprenants) ;
        technical detail stays behind a chevron (sec-row, the disclosure-row pattern). -->
-  <main class="sec-main">
+  <main class="sec-main" id="main-content" tabindex="-1">
     <h1 data-i18n="security.title">Sécurité du harnais</h1>
     <p class="sec-subtitle" data-i18n="security.subtitle">Ce que le harnais contrôle, refuse et journalise pendant cette séance. Les réglages se font là où ils agissent.</p>
 

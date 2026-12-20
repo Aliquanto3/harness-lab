@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="/static/rag.css" />
 </head>
 <body class="rag-page">
+  <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
+  <a class="skip-link" href="#main-content" data-i18n="common.d3_ui.skip_link">Aller au contenu</a>
   <!-- Story 2 (2026-09-30): the bar shared by the five pages, the same HTML in each but for
        `aria-current` and, on the main screen only, the projection mode (site-nav.js). -->
   <nav class="site-nav" aria-label="Pages de HarnessLab" data-i18n-aria-label="common.links.pages" data-i18n-links>
@@ -94,7 +96,7 @@
     </div>
   </nav>
 
-  <main class="rag-main">
+  <main class="rag-main" id="main-content" tabindex="-1">
     <header class="rag-header">
       <h1 id="rag-title">Atelier RAG : l'architecture de recherche à manipuler</h1>
       <p class="rag-intro" id="rag-intro"></p>
@@ -160,10 +162,10 @@
                 type="button"
                 id="rag-seq-expand"
                 aria-pressed="false"
-                title="Mode focus"
-                data-i18n-title="common.panes.focus"
-                aria-label="Mode focus"
-                data-i18n-aria-label="common.panes.focus"
+                title="Mode focus : Séquence"
+                data-i18n-title="common.d3_ui.focus_sequence"
+                aria-label="Mode focus : Séquence"
+                data-i18n-aria-label="common.d3_ui.focus_sequence"
               >⛶</button>
             </div>
           </div>

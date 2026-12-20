@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="/static/llm.css" />
 </head>
 <body class="llm-page">
+  <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
+  <a class="skip-link" href="#main-content" data-i18n="common.d3_ui.skip_link">Aller au contenu</a>
   <!-- Story 2 (2026-09-30): the bar shared by the five pages, the same HTML in each but for
        `aria-current` and, on the main screen only, the projection mode (site-nav.js). -->
   <nav class="site-nav" aria-label="Pages de HarnessLab" data-i18n-aria-label="common.links.pages" data-i18n-links>
@@ -94,7 +96,7 @@
     </div>
   </nav>
 
-  <main class="llm-main">
+  <main class="llm-main" id="main-content" tabindex="-1">
     <header class="llm-header">
       <h1 id="llm-title">Atelier LLM : l'intérieur du modèle</h1>
       <p class="llm-model" id="llm-model">

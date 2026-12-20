@@ -209,6 +209,34 @@ common:
       mcp: "Die MCP-Werkstatt von HarnessLab: das MCP-Protokoll Schritt für Schritt, vom JSON-RPC-Handshake bis zum Tool-Aufruf."
       security: "Sicherheit in HarnessLab: Risikomatrix, aktive Kontrollen, vollständiges Sicherheitsprotokoll und Grenzen des Harness."
       diagnostic: "Modelle in HarnessLab: installierte Modelle, Fähigkeiten, Download und Diagnose des Rechners."
+  # Lot D (D3, 2026-12-20): Zugang per Tastatur und Screenreader.
+  d3_ui:
+    skip_link: "Zum Inhalt springen"
+    focus_named: "Fokusmodus: {pane}"
+    focus_sequence: "Fokusmodus: Sequenz"
+    step_first: "Erster Schritt: davor kommt nichts"
+    step_last: "Letzter Schritt: danach kommt nichts"
+    shortcuts:
+      open: "Tastenkürzel"
+      title: "Tastenkürzel"
+      close: "Schließen"
+      intro: "Die Tastenkürzel, die die Seiten schon bieten. Alles andere geht mit Tab und Eingabe."
+      r1_keys: "Tab · Umschalt+Tab"
+      r1_what: "Wechselt zum nächsten oder vorherigen Bedienelement. Das erste ist „Zum Inhalt springen“, das die Navigationsleiste überspringt."
+      r2_keys: "Esc"
+      r2_what: "Schließt das offene Menü, Panel oder die offene Schublade und gibt den Fokus an ihre Schaltfläche zurück; ohne offenes Panel verlässt es den Fokusmodus eines Bereichs."
+      r3_keys: "Eingabe"
+      r3_what: "Im Nachrichtenfeld der Harness-Werkstatt sendet es die Nachricht; in der Frage der RAG-Werkstatt startet es die Kette."
+      r4_keys: "← → · Pos1 · Ende"
+      r4_what: "In der unteren Leiste der Harness-Werkstatt wechselt es von einer Schaltfläche zur nächsten; die beiden Auswahllisten bleiben Tab-Stopps."
+      r5_keys: "← → oder ↑ ↓"
+      r5_what: "Auf einem Griff zwischen zwei Bereichen verschiebt es die Grenze."
+      r6_keys: "Eingabe · Leertaste"
+      r6_what: "Auf einer Bausteinkarte der Harness-Werkstatt wählt es die Karte und die mit ihr verbundenen Elemente aus."
+      r7_keys: "↑ ↓ · Pos1 · Ende"
+      r7_what: "In der MCP-Werkstatt wechselt es von einem Pfeil der Sequenz zum nächsten."
+      r8_keys: "← → · Pos1 · Ende"
+      r8_what: "In den Tabs der MCP-Werkstatt wechselt es von einem Tab zum nächsten."
 
 main:
   d2_undo:

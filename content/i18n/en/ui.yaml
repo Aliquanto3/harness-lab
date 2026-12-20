@@ -209,6 +209,34 @@ common:
       mcp: "HarnessLab's MCP workshop: the MCP protocol step by step, from the JSON-RPC handshake to a tool call."
       security: "HarnessLab security: risk matrix, active controls, full security journal and the harness's limits."
       diagnostic: "HarnessLab models: installed models, capabilities, download and the machine's diagnostic."
+  # Lot D (D3, 2026-12-20): keyboard and screen-reader access.
+  d3_ui:
+    skip_link: "Skip to content"
+    focus_named: "Focus mode: {pane}"
+    focus_sequence: "Focus mode: Sequence"
+    step_first: "First step: nothing comes before it"
+    step_last: "Last step: nothing comes after it"
+    shortcuts:
+      open: "Keyboard shortcuts"
+      title: "Keyboard shortcuts"
+      close: "Close"
+      intro: "The shortcuts the pages already offer. Everything else is done with Tab and Enter."
+      r1_keys: "Tab · Shift+Tab"
+      r1_what: "Moves to the next or previous control. The first one is \"Skip to content\", which skips the navigation bar."
+      r2_keys: "Esc"
+      r2_what: "Closes the open menu, panel or drawer and gives the focus back to its button; with nothing open, leaves a pane's focus mode."
+      r3_keys: "Enter"
+      r3_what: "In the Harness workshop's message field, sends the message; in the RAG workshop's question, runs the chain."
+      r4_keys: "← → · Home · End"
+      r4_what: "In the Harness workshop's bottom bar, moves from one button to the next; the two drop-down lists stay Tab stops."
+      r5_keys: "← → or ↑ ↓"
+      r5_what: "On a handle between two panes, moves the boundary."
+      r6_keys: "Enter · Space"
+      r6_what: "On a brick card of the Harness workshop, selects the card and the elements linked to it."
+      r7_keys: "↑ ↓ · Home · End"
+      r7_what: "In the MCP workshop, moves from one arrow of the sequence to the next."
+      r8_keys: "← → · Home · End"
+      r8_what: "In the MCP workshop's tabs, moves from one tab to the next."
 
 main:
   d2_undo:

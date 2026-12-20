@@ -6,6 +6,7 @@
 // such a text lands in the page, it becomes a button (`.glossary-cite`) that opens the glossary
 // on that term; a key the glossary does not know stays as its displayed text.
 
+import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js";
 import { ready, t } from "./i18n.js";
 
 const CITATION = /\[\[g:([a-z][a-z0-9_]*)(?:\|([^\]]*))?\]\]/g;
@@ -72,7 +73,9 @@ function build() {
   list.className = "glossary-list";
 
   root.append(head, search, list);
+  root.tabIndex = -1;
   root.addEventListener("keydown", (event) => {
+    trapTab(event, root); // D3: the focus stays in the panel while it is open
     if (event.key === "Escape") {
       event.preventDefault();
       closeGlossary(true);
@@ -126,7 +129,8 @@ function renderList(focusKey = null) {
 export async function openGlossary(key = null) {
   await ready;
   panel ??= build();
-  opener = document.activeElement;
+  if (panel.hidden) opener = document.activeElement;
+  announceFloating("glossary"); // D3: one floating panel at a time
   panel.hidden = false;
   $("glossary-toggle")?.setAttribute("aria-expanded", "true");
   $("glossary-search").value = "";
@@ -195,6 +199,14 @@ function bind() {
   const toggle = $("glossary-toggle");
   if (!toggle) return;
   toggle.addEventListener("click", () => (panel && !panel.hidden ? closeGlossary(true) : openGlossary()));
+  closeWhenOtherOpens("glossary", () => closeGlossary());
+  // D3 (claude-code-52): Escape closes the panel wherever the focus is, and returns it to the opener.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !panel || panel.hidden) return;
+    if (document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    closeGlossary(true);
+  });
   document.addEventListener("click", (event) => {
     const cite = event.target.closest?.(".glossary-cite");
     if (cite) openGlossary(cite.dataset.term);

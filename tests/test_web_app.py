@@ -99,6 +99,10 @@ def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
         body = page[page.index("<body") :]
         # At the head of the page: the first element of `<body>` (comments aside).
         first = re.sub(r"<!--.*?-->", "", body[body.index(">") + 1 :], flags=re.S).lstrip()
+        # D3: « Aller au contenu » comes first of all, the bar right after it.
+        skip = re.match(r'<a class="skip-link" href="#main-content"[^>]*>[^<]*</a>\s*', first)
+        assert skip, path
+        first = first[skip.end() :]
         assert first.startswith('<nav class="site-nav"'), path
         for gone in ('class="page-tabs"', 'id="back-link"', 'id="open-link"', 'id="llm-link"'):
             assert gone not in page, (path, gone)
