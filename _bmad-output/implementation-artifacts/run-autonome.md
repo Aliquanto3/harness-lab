@@ -799,3 +799,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 17:37 · E1 · review · passe 2 lancée (Opus) · 3334bf83
 - 2026-12-20 17:38 · H1 · review · passe 2 : aucun constat Important · e2c2bbeb
 - 2026-12-20 17:52 · H1 · fusion · PR #257 MERGED 28a392f6
+- 2026-12-20 17:52 · E1 · décision · revue passe 2 prévenue : rebaser sur H1 (28a392f6) · -
