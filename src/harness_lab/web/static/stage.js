@@ -9,7 +9,8 @@
 //
 // Display state only, like the panes' layout: remembered by the browser
 // (`harness_lab.stage`), left by « Réinitialiser » and by a reload. A choice of the formateur
-// outranks the module's default until the module changes (a scenario of another module).
+// outranks the module's default until the module changes (a scenario of another module; a
+// transverse scenario, with no module, keeps it).
 //
 // The page drives it: `render()` after each of its renders and at each change of the
 // projection mode, `renderStrip()` when the links change (a pane off stage holding an element
@@ -17,7 +18,8 @@
 // a pane (a step opened in Orchestration, the comparison in Contexte LLM).
 //
 // The layout it writes: `body.stage-mode` while the stage is shown, `data-stage-slot` 1 or 2 on
-// the two panes on stage, `.is-offstage` on the others; the rules are app.css's.
+// the two panes on stage, `.is-offstage` on the others; the rules are app.css's. A pane put on
+// stage while hidden by « — » is shown (`unhide`), the way a gesture that reveals a pane does.
 
 import { t } from "./i18n.js";
 import { projectionOn } from "./site-nav.js";
@@ -46,8 +48,9 @@ function read() {
 
 // options: { layout, strip, fourButton, labels: {id: title}, subtitles: {id: subtitle},
 //            module(): { key, stage_pane } | null (the active scenario's module, null when none
-//            or unknown), linked(id) → bool, onChange() (the page re-renders) }
-export function createStage({ layout, strip, fourButton, labels, subtitles, module, linked, onChange }) {
+//            or unknown), linked(id) → bool, onChange() (the page re-renders),
+//            unhide(ids) (shows the panes of `ids` hidden by « — »: a pane on stage is shown) }
+export function createStage({ layout, strip, fourButton, labels, subtitles, module, linked, onChange, unhide = () => {} }) {
   const state = read();
   let stripKey = null;
 
@@ -62,13 +65,18 @@ export function createStage({ layout, strip, fourButton, labels, subtitles, modu
   const active = () => projectionOn() && !state.four;
 
   // The second pane: the formateur's choice in this module, else the module's default. With no
-  // scenario (after « Réinitialiser », or the programme not read yet) the choice stays; a
-  // scenario of another module (or the first one after a choice made with none) drops it.
+  // module (no scenario, a transverse one, the programme not read yet) the choice stays; a
+  // choice made with none belongs to the first module that comes; only a move between two
+  // different modules drops it.
   function second() {
     const current = module();
     if (current && state.second && state.module !== current.key) {
-      state.second = null; // another module: its own default
-      state.module = null;
+      if (state.module === null) {
+        state.module = current.key; // made with no module: this one's now
+      } else {
+        state.second = null; // another module: its own default
+        state.module = null;
+      }
       save();
     }
     if (state.second) return state.second;
@@ -151,6 +159,9 @@ export function createStage({ layout, strip, fourButton, labels, subtitles, modu
     document.body.classList.toggle("stage-mode", on);
     fourButton.setAttribute("aria-pressed", String(state.four));
     const staged = on ? onStage() : [];
+    // A pane hidden by « — » (the « 4 volets » layout) is shown once on stage: « — » is not
+    // offered there, and its chip « + Nom » would offer a pane already shown.
+    if (staged.length) unhide(staged);
     for (const id of [FIRST, ...SECONDS]) {
       const pane = layout.querySelector(`.pane[data-pane="${id}"]`);
       if (!pane) continue;

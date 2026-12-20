@@ -1011,6 +1011,16 @@ const stage = createStage({
   module: activeModule,
   linked: paneLinked,
   onChange: () => render(),
+  // A pane on stage is shown: its « — » state cleared and saved, its chip and its box in
+  // « Volets ▾ » redrawn (C3).
+  unhide: (ids) => {
+    let changed = false;
+    for (const id of ids) changed = store.hiddenPanes.delete(id) || changed;
+    if (!changed) return;
+    savePaneLayout();
+    panes.render();
+    renderMenu();
+  },
 });
 
 // A pane the page shows by itself (a step opened, the comparison): shown if hidden and, in

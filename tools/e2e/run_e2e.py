@@ -22247,7 +22247,7 @@ def s_barre_du_bas(r: Run) -> None:
         r.launch(longest[0])
         for projection in (False, True):
             if projection:
-                _toggle_projection(page)
+                _toggle_projection(page, stage=True)  # C3: the stage, the projection's default
             mode = "projection" if projection else "normal"
             for width, height, lines in (
                 (1440, 900, 1),
@@ -22497,6 +22497,41 @@ def _projection_stage(r: Run) -> None:
         "module « Skills et hooks » : Vue humain et Orchestration en scène ; retour au module 1 : "
         "Vue humain et Contexte LLM",
         f"hooks : bandeau {hooks['strip']} ; bare_llm : bandeau {bare['strip']}",
+    )
+    # A transverse scenario (no module) keeps the choice; only another module drops it.
+    page.locator('#stage-strip .stage-strip-item[data-pane="schema"]').click()
+    time.sleep(0.3)
+    r.launch("data_flows")
+    time.sleep(0.4)
+    transverse = page.evaluate(_STAGE_JS)["strip"]
+    r.launch("bare_llm")
+    time.sleep(0.4)
+    back = page.evaluate(_STAGE_JS)["strip"]
+    r.launch("hooks")
+    time.sleep(0.3)
+    r.launch("bare_llm")
+    time.sleep(0.4)
+    reset = page.evaluate(_STAGE_JS)["strip"]
+    r.check(
+        transverse == ["ctx", "orch"] and back == ["ctx", "orch"] and reset == ["orch", "schema"],
+        "choix « Schéma » gardé par un scénario transverse puis au retour au module 1, remis au "
+        "défaut après un autre module",
+        f"transverse {transverse} ; module 1 {back} ; après hooks {reset}",
+    )
+    # A pane hidden by « — » in « 4 volets », put on stage: shown, without its chip « + Nom ».
+    page.locator("#four-panes").click()
+    time.sleep(0.3)
+    page.locator('.pane[data-pane="ctx"] .pane-hide').click()
+    time.sleep(0.3)
+    hidden_four = page.evaluate(_STAGE_JS)["panes"]["ctx"]
+    page.locator("#four-panes").click()
+    time.sleep(0.4)
+    staged = page.evaluate(_STAGE_JS)["panes"]["ctx"]
+    chips = page.locator("#pane-chips .pane-chip").all_inner_texts()
+    r.check(
+        hidden_four is None and staged is not None and not any("Contexte LLM" in c for c in chips),
+        "volet Contexte LLM masqué par « — » puis mis en scène : affiché, sans puce « + »",
+        f"masqué {hidden_four} ; en scène {staged} ; puces {chips}",
     )
     # Keyboard: « 4 volets » and the strip reached by Tab, their focus visible.
     reached = {}
