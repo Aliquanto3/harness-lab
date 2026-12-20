@@ -240,3 +240,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:21 · L8 · review · lancé (Opus) · 2d219e4b
 - 2026-12-21 00:21 · K5 · dev · fini : champ model_need des scénarios, raison écrite quand le modèle actif ne convient pas (local, cloud sans prix) ; front inchangé · d815503e
 - 2026-12-21 00:21 · K5 · second-avis · lancé (Haiku) · d815503e
+- 2026-12-21 00:21 · K1 · dev · lancé (Sonnet), RAM libre 4,5 Go, 3 en développement (Q7, J2, K1) · 26cc6897
