@@ -361,10 +361,16 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             "todo_text",
             "prompts",
             "further_links",
+            "guide_system_prompt_text",  # H1: the example prompt, translated
         }
         for scenario_id, french_scenario in fr.scenarios.items():
             scenario = tr.scenarios[scenario_id]
+            # H1: `guide_steps` is not in `texts`: the steps are the same in every language.
             assert scenario.model_dump(exclude=texts) == french_scenario.model_dump(exclude=texts)
+            assert len(scenario.do_steps_text or []) == len(french_scenario.do_steps_text or [])
+            assert (scenario.guide_system_prompt_text is None) == (
+                french_scenario.guide_system_prompt_text is None
+            ), scenario_id
             assert len(scenario.prompts) == len(french_scenario.prompts), scenario_id
             assert [k.href for k in scenario.further_links] == [
                 k.href for k in french_scenario.further_links

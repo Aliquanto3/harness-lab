@@ -44,6 +44,15 @@ scenarios:
   bare_llm:
     title_text: Bare LLM
     todo_text: "Send the prompt and see whether the model knows the time."
+    # Lot H (H1): one sentence per step of the guided tour; the steps stay technical.
+    do_steps_text:
+      - "Choose the suggested prompt."
+      - "Send the message."
+      - "Read the answer: did the model make up the time?"
+    guide_steps:
+      - {target: "chip:0", done_when: "prompt_filled:0", action: "fill:0"}
+      - {target: "send", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "answer", done_when: "manual"}
     brief:
       see_text: >-
         All the bricks are off: the model receives only your message. Two words will come back.
@@ -72,6 +81,19 @@ scenarios:
   reasoning:
     title_text: Reasoning (optional)
     todo_text: "Send the prompt, unfold the reasoning, then switch the brick off and replay."
+    # Lot H (H1): one sentence per step of the guided tour; the steps stay technical.
+    do_steps_text:
+      - "Send the prompt."
+      - "Unfold the reasoning."
+      - "Switch the Reasoning brick off."
+      - "Replay the prompt."
+      - "Open “Compare two turns”."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "reasoning", done_when: "manual", action: "open_reasoning"}
+      - {target: "brick:reasoning", done_when: "brick_off:reasoning", action: "brick_off:reasoning"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Only the Reasoning brick is on, on the bare LLM: the model first writes its reasoning,
@@ -95,6 +117,17 @@ scenarios:
   short_memory:
     title_text: Short-term memory
     todo_text: "Send the two prompts in a row, then switch short memory off and resend the second."
+    # Lot H (H1): one sentence per step of the guided tour; the steps stay technical.
+    do_steps_text:
+      - "Send the first prompt (your first name and job)."
+      - "Send the second prompt."
+      - "Switch short-term memory off on its card."
+      - "Resend the second prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "brick:short_memory", done_when: "brick_off:short_memory", action: "brick_off:short_memory"}
+      - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
     brief:
       see_text: >-
         The harness keeps the previous exchanges and sends them back to the model at every turn:
@@ -116,6 +149,16 @@ scenarios:
   system_prompt:
     title_text: System prompt
     todo_text: "Send the prompt, change the system prompt on its card, then replay."
+    # Lot H (H1): one sentence per step of the guided tour; the steps stay technical.
+    do_steps_text:
+      - "Send the prompt."
+      - "Change the system prompt from its card."
+      - "Replay the prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "system_prompt_edit", done_when: "prompt_changed", action: "set_system_prompt"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+    guide_system_prompt_text: "Always answer in one sentence, like a pirate."
     brief:
       see_text: >-
         The system prompt is an instruction that the harness places at the head of every message.

@@ -1014,6 +1014,9 @@ class ScenarioEntry(BaseModel):
     trainer_notes_text: str  # E3: the folded « Pour le formateur » detail
     do_steps_text: list[str] | None = None
     prompts: list[str]
+    # Lot H (H1): the guided tour's steps (target, condition, action), technical.
+    guide_steps: list[dict[str, str | None]] | None = None
+    guide_system_prompt_text: str | None = None
 
 
 class ProgramModule(BaseModel):

@@ -45,6 +45,15 @@ scenarios:
   bare_llm:
     title_text: Nacktes LLM
     todo_text: "Senden Sie den Prompt und sehen Sie, ob das Modell die Uhrzeit kennt."
+    # Lot H (H1): ein Satz pro Schritt der geführten Tour; die Schritte bleiben technisch.
+    do_steps_text:
+      - "Wählen Sie den vorgeschlagenen Prompt."
+      - "Senden Sie die Nachricht."
+      - "Lesen Sie die Antwort: Hat das Modell die Uhrzeit erfunden?"
+    guide_steps:
+      - {target: "chip:0", done_when: "prompt_filled:0", action: "fill:0"}
+      - {target: "send", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "answer", done_when: "manual"}
     brief:
       see_text: >-
         Alle Bausteine sind ausgeschaltet: Das Modell erhält nur Ihre Nachricht. Zwei Wörter
@@ -76,6 +85,19 @@ scenarios:
   reasoning:
     title_text: Denkprozess (optional)
     todo_text: "Senden Sie den Prompt, klappen Sie den Denkprozess auf, schalten Sie dann den Baustein aus und spielen Sie neu ab."
+    # Lot H (H1): ein Satz pro Schritt der geführten Tour; die Schritte bleiben technisch.
+    do_steps_text:
+      - "Senden Sie den Prompt."
+      - "Klappen Sie den Denkprozess auf."
+      - "Schalten Sie den Baustein Denkprozess aus."
+      - "Spielen Sie den Prompt neu ab."
+      - "Öffnen Sie „Zwei Runden vergleichen“."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "reasoning", done_when: "manual", action: "open_reasoning"}
+      - {target: "brick:reasoning", done_when: "brick_off:reasoning", action: "brick_off:reasoning"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Nur der Baustein Denkprozess ist aktiv, auf dem nackten LLM: Das Modell schreibt zuerst
@@ -104,6 +126,17 @@ scenarios:
   short_memory:
     title_text: Kurzzeitgedächtnis
     todo_text: "Senden Sie beide Prompts, schalten Sie das Kurzzeitgedächtnis aus und senden Sie den zweiten erneut."
+    # Lot H (H1): ein Satz pro Schritt der geführten Tour; die Schritte bleiben technisch.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt (Ihr Vorname und Beruf)."
+      - "Senden Sie den zweiten Prompt."
+      - "Schalten Sie das Kurzzeitgedächtnis auf seiner Karte aus."
+      - "Senden Sie den zweiten Prompt erneut."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "brick:short_memory", done_when: "brick_off:short_memory", action: "brick_off:short_memory"}
+      - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
     brief:
       see_text: >-
         Der Harness behält die vorigen Austausche und schickt sie bei jeder Runde an das Modell
@@ -128,6 +161,16 @@ scenarios:
   system_prompt:
     title_text: System-Prompt
     todo_text: "Senden Sie den Prompt, ändern Sie den Systemprompt auf seiner Karte und spielen Sie neu ab."
+    # Lot H (H1): ein Satz pro Schritt der geführten Tour; die Schritte bleiben technisch.
+    do_steps_text:
+      - "Senden Sie den Prompt."
+      - "Ändern Sie den Systemprompt auf seiner Karte."
+      - "Spielen Sie den Prompt neu ab."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "system_prompt_edit", done_when: "prompt_changed", action: "set_system_prompt"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+    guide_system_prompt_text: "Antworte immer in einem Satz, wie ein Pirat."
     brief:
       see_text: >-
         Der Systemprompt ist eine Anweisung, die der Harness an den Anfang jeder Nachricht stellt.

@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from harness_lab import config
 from harness_lab.bricks.contract import WorkshopLink
 from harness_lab.config import localized_path
+from harness_lab.session import guide
 
 
 class ScenarioBrief(BaseModel):
@@ -25,6 +26,33 @@ class ScenarioBrief(BaseModel):
     see_text: str = Field(min_length=1)  # « Ce que vous allez voir »
     do_text: str = Field(min_length=1)  # « À faire »; H1 may read steps from `do_steps_text`
     remember_text: str = Field(min_length=1)  # « À retenir »
+
+
+class GuideStep(BaseModel):
+    """Lot H (H1): one step of the guided tour, its terms from `session/guide.py`'s closed
+    vocabulary; technical, never translated (the sentence is `do_steps_text`'s)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target: str
+    done_when: str
+    action: str | None = None
+
+    @model_validator(mode="after")
+    def _known_terms(self) -> GuideStep:
+        guide.parse(self.target, guide.TARGETS)
+        guide.parse(self.done_when, guide.CONDITIONS)
+        if self.action is not None:
+            guide.parse(self.action, guide.ACTIONS)
+        return self
+
+    def terms(self) -> list[tuple[str, str | int | None]]:
+        """The parsed target, condition and action (the last one when declared)."""
+        found = [guide.parse(self.target, guide.TARGETS)]
+        found.append(guide.parse(self.done_when, guide.CONDITIONS))
+        if self.action is not None:
+            found.append(guide.parse(self.action, guide.ACTIONS))
+        return found
 
 
 class Scenario(BaseModel):
@@ -59,6 +87,10 @@ class Scenario(BaseModel):
     # Lot A (A4): « Pour aller plus loin », links at the end of the instructions (workshop
     # pages); E3 and H1 read them from here, never from the free text.
     further_links: list[WorkshopLink] = []
+    # Lot H (H1): the guided tour's steps, as many as `do_steps_text`'s sentences (module 1
+    # for now); `guide_system_prompt_text`, the system prompt « Faire cette étape » saves.
+    guide_steps: list[GuideStep] | None = None
+    guide_system_prompt_text: str | None = None
 
     @property
     def visible_text(self) -> str:
@@ -77,12 +109,38 @@ class Scenario(BaseModel):
     @model_validator(mode="after")
     def _overflow_prompt_after_an_exchange(self) -> Scenario:
         if self.overflow_prompt is None:
-            return self
+            return self._guide_fits()
         if self.expects_overflow:
             raise ValueError("`overflow_prompt` and `expects_overflow` exclude each other.")
         if not 2 <= self.overflow_prompt <= len(self.prompts):
             raise ValueError("`overflow_prompt` is a prompt number, after the first one.")
+        return self._guide_fits()
+
+    def _guide_fits(self) -> Scenario:
+        """H1: one step per sentence of `do_steps_text`, prompt indices that exist, an example
+        prompt for `set_system_prompt`."""
+        if not self.guide_steps:
+            return self
+        if len(self.do_steps_text or []) != len(self.guide_steps):
+            raise ValueError("`guide_steps` needs as many sentences in `do_steps_text`.")
+        for step in self.guide_steps:
+            for name, arg in step.terms():
+                if name in ("chip", "prompt_filled", "fill", "send") and arg is not None:
+                    if not int(arg) < len(self.prompts):
+                        raise ValueError(f"guide: no suggested prompt {arg} ({name})")
+                if name == "set_system_prompt" and not self.guide_system_prompt_text:
+                    raise ValueError("guide: `set_system_prompt` needs `guide_system_prompt_text`.")
         return self
+
+    def guide_bricks(self) -> list[str]:
+        """The brick ids the guide names (checked against the registry by the loader)."""
+        steps = self.guide_steps or []
+        return [
+            str(arg)
+            for step in steps
+            for name, arg in step.terms()
+            if name in ("brick", "brick_off") and arg is not None
+        ]
 
 
 class Module(BaseModel):
@@ -125,6 +183,8 @@ class ScenariosContent(BaseModel):
                 "todo_text": s.todo_text,
                 "prompts": s.prompts,
                 "further_links": [link.model_dump() for link in s.further_links],
+                "guide_steps": [g.model_dump() for g in s.guide_steps] if s.guide_steps else None,
+                "guide_system_prompt_text": s.guide_system_prompt_text,
             }
 
         return {
@@ -158,6 +218,13 @@ def load_scenarios(
         for field, ids in known.items():
             wanted = getattr(scenario, field) or []
             unknown += [f"{scenario_id}.{field}: {i}" for i in wanted if i not in ids]
+        if "bricks" in known:  # H1: a step names a brick of the registry
+            bricks = known["bricks"]
+            unknown += [
+                f"{scenario_id}.guide_steps: {i}"
+                for i in scenario.guide_bricks()
+                if i not in bricks
+            ]
     referenced = [i for m in content.program for i in m.scenarios] + content.transverse
     referenced += content.annex
     unknown += [f"programme : {i}" for i in referenced if i not in content.scenarios]
