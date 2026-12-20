@@ -968,6 +968,11 @@ body.llm-page {
   flex: none;
 }
 
+.llm-view-toggle {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
 .llm-output-knobs .llm-actions .llm-note {
   margin: 0;
 }

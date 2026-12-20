@@ -215,9 +215,9 @@
           <h3 class="llm-output-title" id="part-draw-title"><span data-text="stages.output.draw_title_text">Tirage</span> <span class="llm-output-sub" data-text="stages.output.draw_text"></span></h3>
           <div class="llm-output-draw">
             <div class="llm-output-knobs">
-              <div class="tabs llm-view-tabs" id="sampling-view" role="tablist">
-                <button type="button" role="tab" id="sampling-view-essential" aria-selected="true" data-text="sampling.view_essential_text">Essentiel</button>
-                <button type="button" role="tab" id="sampling-view-full" aria-selected="false" data-text="sampling.view_full_text">Complet</button>
+              <div class="llm-view-toggle" id="sampling-view" role="group">
+                <button type="button" class="llm-button-secondary" id="sampling-view-essential" aria-pressed="true" data-text="sampling.view_essential_text">Essentiel</button>
+                <button type="button" class="llm-button-secondary" id="sampling-view-full" aria-pressed="false" data-text="sampling.view_full_text">Complet</button>
               </div>
               <p class="llm-note" id="sampling-view-note"></p>
               <div class="sampling-controls is-compact" id="sampling-controls"></div>

@@ -48,7 +48,7 @@ sections:
       - "How do I always get the same answer?"
     answers_text:
       - "Because the next token is drawn at random among the candidates, according to their probability. Another draw can give another token, then another continuation."
-      - "Only the draw. The model's probability stays the same; the temperature tightens or spreads the chance of being drawn."
+      - "Only the draw. The model computes the same scores; the temperature changes how the chances are drawn from them: low, it tightens them on the best candidates, high, it spreads them."
       - "Top-k keeps a fixed number of candidates, top-p keeps a group that adds up to a given probability, min-p drops those too far below the most probable one."
       - "Set the temperature to 0: a local model then always takes the most probable token. With a cloud provider, nothing guarantees it."
   loading:
@@ -90,7 +90,7 @@ sections:
     answers_text:
       - "Because each token depends on the ones before it: the model can only compute the next one once the previous one is drawn."
       - "Yes, the draw is random among the candidates. Click a chip to see the other candidates and their probability."
-      - "Often yes: the settings change the candidates kept and their chance of being drawn. At temperature 0, the answer does not change."
+      - "Often yes: the settings change the candidates kept and their chance of being drawn. At temperature 0, a local model always gives the same answer; a cloud provider does not guarantee it."
   reasoning:
     title_text: "Reasoning"
     intro_text: >-
@@ -395,8 +395,9 @@ sampling:
   view_essential_text: "Essential"
   view_full_text: "Full"
   view_essential_note_text: >-
-    Essential mode: only the temperature is shown. The other settings keep their value;
-    "Full" shows them.
+    Essential mode: only the temperature acts. The other settings are set to their neutral
+    value, with no effect, while you are in essential mode; "Full" shows them and brings
+    back your values.
   unsupported_text: "Not adjustable"
   settings:
     temperature:

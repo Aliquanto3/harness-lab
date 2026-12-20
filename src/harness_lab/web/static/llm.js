@@ -1031,6 +1031,7 @@ function loadView() {
 }
 
 function setView(view) {
+  if ((store.view || loadView()) === view) return;
   store.view = view;
   try {
     localStorage.setItem(VIEW_KEY, view);
@@ -1038,15 +1039,32 @@ function setView(view) {
     // no storage: the choice lives with the page
   }
   renderView();
+  // The settings in effect change (the hidden ones fall back to their default, or come back):
+  // the token drawn goes and the bars are asked again, as after a slider's move.
+  if (store.values) {
+    clearDrawn();
+    scheduleDistribution();
+  }
 }
 
-// The tabs and the rows they show: in essential mode the other settings are hidden, not reset.
+// The settings in effect: in essential mode, the temperature alone; the others take their
+// neutral value (no cut: the harness's own top-k 20 and top-p 0.8 would still drop candidates),
+// so that a hidden setting never acts unseen. The values chosen in « Complet » stay in
+// `store.values` and come back with it.
+const SAMPLING_NEUTRAL = { top_k: 0, top_p: 1, min_p: 0 };
+
+function activeValues() {
+  if (!store.values) return store.values;
+  if ((store.view || loadView()) === "full") return store.values;
+  return { ...store.values, ...SAMPLING_NEUTRAL };
+}
+
+// The two toggle buttons and the rows they show: in essential mode the other settings are
+// hidden and set aside (`activeValues`), not forgotten.
 function renderView() {
   const view = store.view || loadView();
   for (const id of ["essential", "full"]) {
-    const tab = $(`sampling-view-${id}`);
-    tab.setAttribute("aria-selected", String(id === view));
-    tab.tabIndex = id === view ? 0 : -1;
+    $(`sampling-view-${id}`).setAttribute("aria-pressed", String(id === view));
   }
   $("sampling-view").setAttribute("aria-label", text("sampling.view_label_text"));
   $("sampling-view-note").textContent = view === "essential" ? text("sampling.view_essential_note_text") : "";
@@ -1197,8 +1215,9 @@ function resetSampling() {
 }
 
 // What « Générer » sends: the settings the model takes; the others keep the harness's value.
+// F4: by default the settings in effect (`activeValues`, the temperature alone in essential mode).
 // Story 5 (2026-09-30): `values` the comparison's settings B, or the OUTPUT's by default.
-function samplingToSend(values = store.values) {
+function samplingToSend(values = activeValues()) {
   const sent = {};
   for (const name of SAMPLING_ORDER) {
     sent[name] = store.sampling.supported[name]
@@ -1279,7 +1298,8 @@ function exampleNote() {
 // one the provider does not take (`samplingToSend` would put the harness's value back).
 function exampleSampling() {
   const sent = {};
-  for (const name of SAMPLING_ORDER) sent[name] = clampSetting(name, store.values?.[name] ?? store.sampling.defaults[name]);
+  const values = activeValues();
+  for (const name of SAMPLING_ORDER) sent[name] = clampSetting(name, values?.[name] ?? store.sampling.defaults[name]);
   return sent;
 }
 

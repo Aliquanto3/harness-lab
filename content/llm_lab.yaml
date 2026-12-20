@@ -50,7 +50,7 @@ sections:
       - "Comment obtenir toujours la même réponse ?"
     answers_text:
       - "Parce que le token suivant est tiré au sort parmi les candidats, selon leur probabilité. Un autre tirage peut donner un autre token, puis une autre suite."
-      - "Seulement le tirage. La probabilité du modèle reste la même ; la température resserre ou étale la chance d'être tiré."
+      - "Seulement le tirage. Le modèle calcule les mêmes scores ; la température change la façon d'en tirer les chances : basse, elle les resserre sur les meilleurs candidats, haute, elle les étale."
       - "Top-k garde un nombre fixe de candidats, top-p un groupe qui totalise une probabilité donnée, min-p écarte ceux qui sont trop loin du plus probable."
       - "Mettez la température à 0 : un modèle local prend alors toujours le token le plus probable. Chez un fournisseur cloud, rien ne le garantit."
   loading:
@@ -92,7 +92,7 @@ sections:
     answers_text:
       - "Parce que chaque token dépend de ceux qui précèdent : le modèle ne peut calculer le suivant qu'une fois le précédent tiré."
       - "Oui, le tirage est au hasard parmi les candidats. Cliquez sur une puce pour voir les autres candidats et leur probabilité."
-      - "Souvent oui : les réglages changent les candidats gardés et leur chance d'être tirés. À température 0, la réponse ne change pas."
+      - "Souvent oui : les réglages changent les candidats gardés et leur chance d'être tirés. À température 0, un modèle local donne toujours la même réponse ; un fournisseur cloud ne le garantit pas."
   reasoning:
     title_text: "Raisonnement"
     intro_text: >-
@@ -412,8 +412,9 @@ sampling:
   view_essential_text: "Essentiel"
   view_full_text: "Complet"
   view_essential_note_text: >-
-    Mode essentiel : seule la température est montrée. Les autres réglages gardent leur
-    valeur ; « Complet » les affiche.
+    Mode essentiel : seule la température agit. Les autres réglages sont mis à leur valeur
+    neutre, sans effet, tant que vous êtes en mode essentiel ; « Complet » les montre et
+    reprend vos valeurs.
   unsupported_text: "Non réglable"
   settings:
     temperature:

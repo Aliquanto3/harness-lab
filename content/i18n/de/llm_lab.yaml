@@ -49,7 +49,7 @@ sections:
       - "Wie bekomme ich immer dieselbe Antwort?"
     answers_text:
       - "Weil das nächste Token unter den Kandidaten nach ihrer Wahrscheinlichkeit ausgelost wird. Eine andere Ziehung kann ein anderes Token ergeben, dann eine andere Fortsetzung."
-      - "Nur die Ziehung. Die Wahrscheinlichkeit des Modells bleibt gleich; die Temperatur strafft oder streut die Chance, gezogen zu werden."
+      - "Nur die Ziehung. Das Modell berechnet dieselben Werte; die Temperatur ändert, wie daraus die Chancen gezogen werden: niedrig bündelt sie sie auf die besten Kandidaten, hoch streut sie sie."
       - "Top-k behält eine feste Zahl von Kandidaten, Top-p eine Gruppe, die zusammen eine gegebene Wahrscheinlichkeit erreicht, Min-p verwirft die, die zu weit unter dem wahrscheinlichsten liegen."
       - "Setzen Sie die Temperatur auf 0: Ein lokales Modell nimmt dann immer das wahrscheinlichste Token. Bei einem Cloud-Anbieter ist das nicht garantiert."
   loading:
@@ -91,7 +91,7 @@ sections:
     answers_text:
       - "Weil jedes Token von den vorherigen abhängt: Das Modell kann das nächste erst berechnen, wenn das vorige gezogen ist."
       - "Ja, die Ziehung ist zufällig unter den Kandidaten. Klicken Sie auf einen Chip, um die anderen Kandidaten und ihre Wahrscheinlichkeit zu sehen."
-      - "Oft ja: Die Einstellungen ändern die behaltenen Kandidaten und ihre Chance, gezogen zu werden. Bei Temperatur 0 ändert sich die Antwort nicht."
+      - "Oft ja: Die Einstellungen ändern die behaltenen Kandidaten und ihre Chance, gezogen zu werden. Bei Temperatur 0 gibt ein lokales Modell immer dieselbe Antwort; ein Cloud-Anbieter garantiert das nicht."
   reasoning:
     title_text: "Denkprozess"
     intro_text: >-
@@ -398,8 +398,9 @@ sampling:
   view_essential_text: "Wesentlich"
   view_full_text: "Vollständig"
   view_essential_note_text: >-
-    Modus „Wesentlich“: Nur die Temperatur wird gezeigt. Die anderen Einstellungen behalten
-    ihren Wert; „Vollständig“ zeigt sie.
+    Modus „Wesentlich“: Nur die Temperatur wirkt. Die anderen Einstellungen stehen auf ihrem
+    neutralen Wert, ohne Wirkung, solange Sie im Modus „Wesentlich“ sind; „Vollständig“ zeigt
+    sie und stellt Ihre Werte wieder her.
   unsupported_text: "Nicht einstellbar"
   settings:
     temperature:
