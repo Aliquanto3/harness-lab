@@ -21942,6 +21942,18 @@ def s_entete_vue_humain(r: Run) -> None:
     for lang in ("fr", "de"):
         _switch_language(r, lang)
         r.launch("bare_llm")
+        # R6: before the first turn the guided tour's line is there, and the conversation
+        # already keeps 138 px (the tour's line is one row, not two).
+        for width, height in ((1280, 720), (1440, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.4)
+            m0 = page.evaluate(measure_js)
+            r.check(
+                m0["chat"] >= 138,
+                f"{lang}, {width} x {height}, avant le premier tour : la conversation garde "
+                "au moins 138 px",
+                str(m0),
+            )
         r.send("Quelle heure est-il ?")
         for width, height in ((1280, 720), (1440, 900)):
             page.set_viewport_size({"width": width, "height": height})
@@ -22523,6 +22535,8 @@ def s_parcours_guide(r: Run) -> None:
 
     # 8. Hidden, kept by « Réinitialiser », shown again from « ⋯ ».
     seq = r.ev.mark()
+    if page.get_attribute("#guide-count", "aria-expanded") != "true":
+        page.click("#guide-count")  # R6: the button sits in the unfolded list
     page.click("#guide-hide")
     r.ev.wait("guide_changed", seq, lambda p: p["enabled"] is False, 10)
     time.sleep(0.3)

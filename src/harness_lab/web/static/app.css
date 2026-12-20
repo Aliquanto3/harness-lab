@@ -3950,8 +3950,12 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   padding-left: var(--spacing-4);
 }
 
-.guide-steps[hidden] {
+.guide-more[hidden] {
   display: none;
+}
+
+.guide-more .guide-hide {
+  margin: var(--spacing-1) 0 0;
 }
 
 .guide-item[aria-current="step"] {
