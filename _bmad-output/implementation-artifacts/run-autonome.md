@@ -706,3 +706,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 12:42 · F4 · review · passe 2 : aucun constat · aaedf57e
 - 2026-12-20 12:42 · F4 · fusion · PR #245 MERGED · 4736aaf9
 - 2026-12-20 12:42 · F4 · report · E2E llm_loop « cloud A, exemple » à 1366 × 768 : 791 px (783 sur main avant F4) ; note Essentiel en de non mesurée à 768 px · 4736aaf9
+- 2026-12-20 12:43 · E3 · fusion · PR #249 MERGED · 1f5a8533
+- 2026-12-20 12:43 · E2 · dev · lancé (Sonnet) · 1f5a8533
+- 2026-12-20 12:43 · F7 · dev · lancé (Sonnet) · 1f5a8533
