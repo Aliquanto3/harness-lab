@@ -71,7 +71,7 @@ common:
     llm: "LLM"
     llm_title: "LLM-Werkstatt: das Innere des aktiven Modells (Tokens, Vektoren, Generierung Token für Token)"
     rag: "RAG"
-    rag_title: "RAG-Werkstatt: die RAG-Architektur zum Ausprobieren (Chunking, Embedding, Vektordatenbank, Suche, Reranking)"
+    rag_title: "RAG-Werkstatt: suchen, dann antworten (Chunking, Embedding, Vektordatenbank, Suche, Reranking)"
     mcp: "MCP"
     mcp_title: "MCP-Werkstatt: das MCP-Protokoll zum Ausprobieren (JSON-RPC-Handshake, Dokumentation der Tools, Aufruf)"
     security: "Sicherheit"

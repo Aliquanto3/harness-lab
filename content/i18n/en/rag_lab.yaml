@@ -3,12 +3,12 @@
 
 title_text: "RAG workshop: search, then answer"
 intro_text: >-
-  Retrieval-augmented generation (RAG) makes the model answer from passages found in your
-  documents. Indexing first splits the documents into pieces (chunks) and stores their numeric
-  fingerprints (vectors) in a search database; for each question, the query finds the useful
-  pieces there and places them in the model's instructions (prompt). Run the pipeline on a
-  question to see what each step receives, produces and costs, in a sandbox that does not
-  change the workshop's search brick.
+  Retrieval-augmented generation (RAG) makes the model answer from passages found in the
+  documents of the Exemplia corpus. Indexing first splits these documents into chunks and
+  stores their embeddings in a vector store; for each question, the query finds the useful
+  chunks there and places them in the model's prompt. Run the pipeline on a question to see
+  what each step receives, produces and costs, in a sandbox that does not change the
+  workshop's search brick.
 busy_text: "Unavailable for now: {raison}"
 
 chain_title_text: "The RAG pipeline, step by step"

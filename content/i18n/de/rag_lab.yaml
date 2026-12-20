@@ -3,10 +3,10 @@
 
 title_text: "RAG-Werkstatt: suchen, dann antworten"
 intro_text: >-
-  Die erweiterte Suche (RAG) lässt das Modell anhand von Passagen antworten, die in Ihren
-  Dokumenten gefunden wurden. Die Indexierung zerlegt die Dokumente zuerst in Stücke (Chunks)
-  und legt deren Zahlenabdruck (Vektoren) in einer Suchdatenbank ab; bei jeder Frage findet
-  die Anfrage darin die nützlichen Stücke und setzt sie in die Anweisung des Modells (Prompt).
+  Die Retrieval-Augmented Generation (RAG) lässt das Modell anhand von Passagen antworten, die
+  in den Dokumenten des Exemplia-Korpus gefunden wurden. Die Indexierung zerlegt diese
+  Dokumente zuerst in Chunks und legt deren Embeddings in einer Vektordatenbank ab; bei jeder
+  Frage findet die Anfrage darin die nützlichen Chunks und setzt sie in den Prompt des Modells.
   Starten Sie die Kette mit einer Frage, um zu sehen, was jeder Schritt erhält, erzeugt und
   kostet, in einer Spielwiese, die den Suchbaustein der Werkstatt nicht ändert.
 busy_text: "Derzeit nicht verfügbar: {raison}"
