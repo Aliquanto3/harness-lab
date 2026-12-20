@@ -785,3 +785,5 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 16:28 · H1 · dev · étape 2 lancée (Opus), en parallèle d'E1 · 9e06a630
 - 2026-12-20 17:07 · H1 · dev · fini : 5 commits, 61 tests, E2E parcours_guide 63/63 + module 1 126/126 ; ligne compacte au lieu d'une liste dépliée (place de la conversation à 1280×720) · a7b58542
 - 2026-12-20 17:07 · H1 · second-avis · lancé (Haiku) · a7b58542
+- 2026-12-20 17:09 · E1 · dev · fini : 7 commits, 23 tests ; E2E programme+security_page 72/72, security_module 38/38 (guardrails_on sauté, extra absent), rag+rag_lab_attack 71/71 ; programme 11 modules, 480 min · bc0e33ae
+- 2026-12-20 17:09 · E1 · second-avis · lancé (Haiku) · bc0e33ae
