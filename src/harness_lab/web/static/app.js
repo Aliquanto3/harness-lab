@@ -989,7 +989,8 @@ function announce(turn, durationMs) {
 // the duration is unknown.
 function turnSummary(turn, durationMs) {
   if (turn.status !== "completed" || durationMs == null) return null;
-  const blocked = turn.steps.filter((s) => s.type === "hook" && s.payload.decision === "block");
+  // A sub-agent's hooks sit in its own steps (`step.sub.steps`): counted too.
+  const blocked = allSteps(turn).filter((s) => s.type === "hook" && s.payload.decision === "block");
   const parts = [t("common.k1_ui.turn_done", { time: seconds(durationMs) })];
   if (blocked.length) {
     const hooks = [...new Set(blocked.map((s) => String(s.payload.hook).toUpperCase()))];

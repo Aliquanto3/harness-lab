@@ -5770,6 +5770,17 @@ def s_hooks(r: Run) -> None:
     r.check(any(d["hook"] == "h2" for d in decided), "H2 journalise")
     r.check(ended["payload"]["status"] == "completed", "le tour se termine")
     _turn_rendered_ended(r, ended["turn_id"])
+    # K1: the end of the turn is announced once, the duration and the blocks first, then the answer.
+    live = r.page.locator("#chat-live").text_content() or ""
+    head = re.match(r"Réponse reçue en [\d,.]+ s · (\d+) blocages? \(([^)]*)\)\. ", live)
+    r.check(
+        head is not None
+        and int(head.group(1)) == len(blocks)
+        and "H1" in head.group(2)
+        and len(live) > head.end(),
+        "fin de tour : #chat-live dit la durée et le blocage par H1, puis la réponse",
+        live[:120],
+    )
     blocked = f"· {_ui_catalogue('fr')['main.schema.hook_blocked']}"
     _hook_strip_state(r, "h1", "is-blocked", blocked)
     row = _step(r, "Hook H1")
@@ -19333,9 +19344,20 @@ def s_bar_journal(r: Run) -> None:
         )
         page.locator("#bar-log-filter-security").uncheck()
         page.keyboard.press("Escape")
+
         # K1: an empty Journal says what it will watch (a reload of the app with the list
         # filtered to the security decisions and none injected; the model calls are filtered out).
+        # The security preview is emptied (earlier scenarios may have left decisions in the
+        # session): only this page's model calls remain, filtered out by « Sécurité seulement ».
+        def empty_state(route) -> None:  # noqa: ANN001
+            response = route.fetch()
+            body = response.json() | {
+                "security_journal_preview": {"denied_count": 0, "entries": []},
+            }
+            route.fulfill(response=response, json=body)
+
         page.unroute("**/api/state", fake_state)
+        page.route("**/api/state", empty_state)
         r.goto_app()
         page.locator("#bar-log-toggle").click()
         expect(page.locator("#bar-log-panel")).to_be_visible(timeout=3000)
@@ -19350,6 +19372,7 @@ def s_bar_journal(r: Run) -> None:
         )
         page.locator("#bar-log-filter-security").uncheck()
         page.keyboard.press("Escape")
+        page.unroute("**/api/state", empty_state)
         page.route("**/api/state", fake_state)
         # bar_spend_popup_no_overflow_360px
         page.set_viewport_size({"width": 360, "height": 800})
@@ -19373,7 +19396,7 @@ def s_bar_journal(r: Run) -> None:
             )
             page.keyboard.press("Escape")
     finally:
-        page.unroute("**/api/state", fake_state)
+        page.unroute("**/api/state")  # fake_state, or empty_state if the K1 check failed
         page.set_viewport_size({"width": 1600, "height": 1000})
     r.goto_app()
 

@@ -80,6 +80,7 @@ def test_the_turn_summary_is_read_before_the_answer_of_a_completed_turn_only():
     summary = summary[: summary.index("\n}\n")]
     assert 'turn.status !== "completed" || durationMs == null) return null' in summary
     assert 's.payload.decision === "block"' in summary
+    assert "allSteps(turn).filter(" in summary  # a sub-agent's block is counted too
     assert 't("common.k1_ui.turn_done"' in summary and 't("common.k1_ui.blocks"' in summary
 
 
