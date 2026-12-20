@@ -185,3 +185,8 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-20 23:57 · J3 · dev · fini : onglets LLM et Autres modèles (other-models.js, other-models.css), section Modèles spécialisés remplacée par un renvoi ; seuil de densité CA9 abaissé de 16 à 15 cartes à 1600×900 (onglets +25 px) ; E2E diagnostic, diagnostic_accueil, other_models verts · 89408e85
 - 2026-12-20 23:57 · J3 · second-avis · lancé (Haiku) · 89408e85
 - 2026-12-20 23:57 · Q7 · dev · lancé (Sonnet), RAM libre 3,9 Go, 3 stories en développement (J13, N6, Q7) · 447fdf19
+- 2026-12-20 23:58 · J1 · review · passe 1 (Opus) : 1 medium corrigé (cible de téléchargement), 3 low corrigés, 1 écarté (declared conforme au contrat) ; PR #281 · ef53aa8c
+- 2026-12-20 23:58 · J1 · review · passe 2 lancée (Sonnet, ciblée) · ef53aa8c
+- 2026-12-20 23:58 · P0 · review · passe 1 (Opus) : 2 high et 4 medium corrigés, plus la sortie UTF-8 sous Windows ; PR ouverte · faa1d50f
+- 2026-12-20 23:58 · P0 · review · passe 2 lancée (Sonnet, ciblée) · faa1d50f
+- 2026-12-20 23:58 · run · décision · à corriger hors story : stories.yaml (P0, l. 526) et SPEC.md (l. 191) de spec-harness-lab-v2-agents citent « décision 6 » pour le plafond de 2 $, c'est la décision 20 ; idem M0/M4 « décision 10 » = décision 24 · -
