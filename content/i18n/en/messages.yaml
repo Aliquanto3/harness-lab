@@ -399,7 +399,6 @@ session:
   settings:
     unwritable: Cannot write the settings file settings.json.
     choice_not_saved: "{label} is active; choice not remembered for the next launches."
-    progress_not_saved: "Progress made; not remembered for the next launches."
     window_not_saved: "{window}-token window applied; choice not remembered for the next launches."
   unavailable: "Unavailable: {reason}"
   forgotten: It is forgotten.

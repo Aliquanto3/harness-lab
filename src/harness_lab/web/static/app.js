@@ -421,6 +421,7 @@ function applyEnvelope(envelope) {
     case "scenario_changed":
       if (!isLive(envelope)) break;
       store.scenarios = p;
+      rememberProgress(p.progress); // H2: the learner's progress, kept by the browser
       // Lot E (E5): a refresh after a model load is no launch: the load's outcome stays.
       if (p.active && !p.refresh) store.topStatus = null;
       break;
@@ -3647,6 +3648,54 @@ function findScenario(id) {
 
 let renderedProgram = null;
 let renderedProgress = null;
+
+// Lot H (H2): the progress (journey chosen, scenarios done) belongs to the learner, so to the
+// browser: kept in `localStorage`, given back to the session at the page load (the session keeps
+// it in memory only). Nothing is written before that hand-back, or a fresh session's empty
+// progress would erase the kept one.
+const PROGRESS_STORAGE_KEY = "harness_lab.progress.v1";
+let progressRestored = false;
+
+function rememberProgress(progress) {
+  if (!progressRestored || !progress) return;
+  try {
+    localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({ journey: progress.journey, done: progress.done ?? [] }));
+  } catch {
+    // AD-16: a browser that cannot store keeps the session's progress for this page only.
+  }
+}
+
+async function restoreProgress() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(PROGRESS_STORAGE_KEY) || "null");
+  } catch {
+    saved = null;
+  }
+  const journey = typeof saved?.journey === "string" && saved.journey ? saved.journey : null;
+  const done = Array.isArray(saved?.done) ? saved.done.filter((i) => typeof i === "string") : [];
+  const current = store.scenarios?.progress;
+  const same = current && current.journey === (journey ?? "full") && JSON.stringify([...current.done].sort()) === JSON.stringify([...done].sort());
+  progressRestored = true;
+  if (!journey || same) {
+    rememberProgress(current);
+    return;
+  }
+  // The session drops the ids it does not know (a content changed since) and answers with a
+  // `scenario_changed`, which `rememberProgress` writes back; until then the kept one stays.
+  // A plain fetch: no undo offer to end at the page load (`postIntention` would).
+  progressRestored = false;
+  try {
+    await fetch("/api/intentions/progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ journey_id: journey.slice(0, 64), done: done.slice(0, 200) }),
+    });
+  } catch {
+    // AD-16: the kept progress stays in the browser; the session goes on with its own.
+  }
+  progressRestored = true;
+}
 let renderedGuide = null;
 
 // The scenario's instructions sit behind the « i » next to the Vue humain title, so they
@@ -8442,6 +8491,7 @@ async function boot() {
   }
   render();
   loadModelList();
+  restoreProgress(); // H2: before any write of the progress kept by the browser
   launchFromQuery(); // E1
 
   // Replay the whole journal: a reload rebuilds past and in-progress turns (AD-1). Once it

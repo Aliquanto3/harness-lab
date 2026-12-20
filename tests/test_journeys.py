@@ -1,5 +1,6 @@
 """Lot H (H2): the short journeys (« éclair », « découverte ») and the progress, the session's
-own: scenarios done, journey chosen, saved with the settings, kept by a reset, never shared."""
+own: scenarios done, journey chosen, in memory (the browser keeps them), kept by a reset,
+never shared."""
 
 from __future__ import annotations
 
@@ -141,37 +142,54 @@ def test_a_reset_keeps_the_journey_and_the_progress():
     session.close()
 
 
-def test_the_progress_is_saved_with_the_settings_and_read_again_at_the_next_launch():
+def test_the_progress_is_never_written_to_the_shared_settings():
+    """`settings.json` is the data folder's, shared by every session: the progress stays out."""
     session = booted_session(FakeEngine(output="Bonjour."))
     session.set_journey("discovery")
     _turn(session, "bare_llm")
     session.close()
-    assert config.read_settings()["progress"] == {"journey": "discovery", "done": ["bare_llm"]}
-    again = booted_session(FakeEngine(output="Bonjour."))
-    assert _progress(again) == {"journey": "discovery", "done": ["bare_llm"]}
-    again.close()
+    assert "progress" not in config.read_settings()
 
 
 def test_two_sessions_have_independent_progress():
+    # The second session boots AFTER the first made progress: it must not inherit it.
     first = booted_session(FakeEngine(output="Bonjour."))
-    second = booted_session(FakeEngine(output="Bonjour."))
     first.set_journey("eclair")
     _turn(first, "short_memory")
+    second = booted_session(FakeEngine(output="Bonjour."))
     assert _progress(first) == {"journey": "eclair", "done": ["short_memory"]}
     assert _progress(second) == {"journey": "full", "done": []}
     first.close()
     second.close()
 
 
-def test_unknown_ids_in_the_settings_are_ignored():
-    config.save_setting("progress", {"journey": "gone", "done": ["bare_llm", "gone", 3]})
+def test_an_old_progress_in_the_settings_is_ignored():
+    config.save_setting("progress", {"journey": "eclair", "done": ["bare_llm"]})
     session = booted_session(FakeEngine(output="Bonjour."))
-    assert _progress(session) == {"journey": "full", "done": ["bare_llm"]}
-    config.save_setting("progress", "broken")
-    other = booted_session(FakeEngine(output="Bonjour."))
-    assert _progress(other) == {"journey": "full", "done": []}
+    assert _progress(session) == {"journey": "full", "done": []}
     session.close()
-    other.close()
+
+
+def test_the_browser_gives_its_progress_back_unknown_ids_dropped():
+    session = booted_session(FakeEngine(output="Bonjour."))
+    client = _client(session)
+    mark = get_journal().last_seq()
+    body = {"journey_id": "eclair", "done": ["rag", "gone", "bare_llm", "rag"]}
+    response = client.post("/api/intentions/progress", json=body, headers=HEADERS)
+    assert response.status_code == 200
+    # In the programme's order, unknown and repeated ids dropped.
+    assert _progress(session) == {"journey": "eclair", "done": ["bare_llm", "rag"]}
+    emitted = [e for e in get_journal().events_since(mark) if e.kind == "scenario_changed"]
+    assert emitted[-1].payload["progress"] == {"journey": "eclair", "done": ["bare_llm", "rag"]}
+    client.post(
+        "/api/intentions/progress", json={"journey_id": "gone", "done": []}, headers=HEADERS
+    )
+    assert _progress(session) == {"journey": "full", "done": []}
+    too_many = {"journey_id": "full", "done": ["x"] * 201}
+    assert (
+        client.post("/api/intentions/progress", json=too_many, headers=HEADERS).status_code == 422
+    )
+    session.close()
 
 
 def test_an_unknown_journey_is_refused():

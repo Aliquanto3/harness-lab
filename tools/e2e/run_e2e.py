@@ -22168,12 +22168,15 @@ def s_parcours_eclair(r: Run) -> None:
     """Lot H (H2): the short journeys of the picker and the progress. « Éclair » (45 min) and
     « Découverte » (15 min) offer only their scenarios, in order, with their duration; the
     full programme stays the default. A completed turn makes the scenario done, the next one is
-    proposed, and both survive a reload and « Réinitialiser » (the session's settings)."""
+    proposed, and both survive a reload and « Réinitialiser »; the browser keeps them
+    (`localStorage`) and gives them back to a session that has none."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     _switch_language(r, "fr")
     content = _scenarios_yaml()
-    r.api("POST", "/api/intentions/journey", {"journey_id": "full"})
+    # A clean start: the turns of earlier scenarios made progress, kept by this browser too.
+    page.evaluate("() => localStorage.removeItem('harness_lab.progress.v1')")
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
     r.wait_idle()
     read = (
         "() => [...document.querySelectorAll('#scenario-picker optgroup')].map(g =>"
@@ -22232,12 +22235,28 @@ def s_parcours_eclair(r: Run) -> None:
         "après rechargement : la progression et le parcours sont retrouvés",
         str(options()),
     )
+    # A session without this progress (another launch, the server's next session): the page
+    # load gives the browser's back.
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+    r.poll(lambda: progress() == {"journey": "full", "done": []}, 10)
+    page.evaluate(
+        "() => localStorage.setItem('harness_lab.progress.v1',"
+        f" JSON.stringify({{journey: 'eclair', done: ['{eclair[0]}', 'gone']}}))"
+    )
+    r.reload_app()
+    r.wait_idle()
+    ok, _ = r.poll(lambda: progress() == {"journey": "eclair", "done": [eclair[0]]}, 10)
+    r.check(
+        ok and len(options()) == len(eclair) and options()[0].endswith("· fait"),
+        "séance sans progression : le navigateur rend la sienne au chargement (id inconnu écarté)",
+        str(progress()),
+    )
     page.click("#reset-button")
     r.poll(lambda: r.state()["scenario_changed"]["active"] is None, 10)
     r.wait_idle()
     r.check(
         progress() == {"journey": "eclair", "done": [eclair[0]]},
-        "« Réinitialiser » garde le parcours et la progression (réglages de la séance)",
+        "« Réinitialiser » garde le parcours et la progression",
         str(progress()),
     )
     page.select_option("#scenario-picker", "journey:full")

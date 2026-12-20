@@ -1285,10 +1285,11 @@ class AppSession:
         self._guide_facts: list[guide.Fact] = []
         self._guide_emitted: dict[str, Any] | None = None
         self._guide_lock = threading.Lock()
-        # Lot H (H2): the chosen journey and the scenarios done, the session's own (never a
-        # process state: lot I). A setting like the guide's: a reset keeps it. Read from
-        # `settings.json` at the launch, written back at each change (never in server mode).
-        self._journey, self._done = self._read_progress()
+        # Lot H (H2): the chosen journey and the scenarios done, the session's own and in memory
+        # only (never `settings.json`, shared by every session of the data folder: lot I). The
+        # learner's browser keeps them and gives them back (`restore_progress`); a reset keeps them.
+        self._journey: str = FULL_JOURNEY
+        self._done: list[str] = []
         self._load_scenarios()
         self._emit_memory()
         # V1.5 story 4 (CAP-4): the agent cases' executor, and its run under way (read under
@@ -7434,17 +7435,6 @@ class AppSession:
             for block in content.explanation_text
         ]
 
-    @staticmethod
-    def _read_progress() -> tuple[str, list[str]]:
-        """H2: `settings.json`'s `progress` (`{journey, done}`), or the defaults when absent
-        or malformed; the ids are checked against the programme when they are used."""
-        saved = config.read_settings().get("progress")
-        if not isinstance(saved, dict):
-            return FULL_JOURNEY, []
-        journey, done = saved.get("journey"), saved.get("done")
-        ids = [i for i in done if isinstance(i, str)] if isinstance(done, list) else []
-        return (journey if isinstance(journey, str) else FULL_JOURNEY), list(dict.fromkeys(ids))
-
     def _progress(self) -> dict[str, Any]:
         """H2: the chosen journey (`full` when unknown, e.g. after a change of content) and the
         scenarios done that the programme still knows, in the programme's own order."""
@@ -7457,16 +7447,20 @@ class AppSession:
             journey = FULL_JOURNEY
         return {"journey": journey, "done": [i for i in scenarios.scenarios if i in done]}
 
-    def _save_progress(self) -> None:
-        """H2: the progress in `settings.json`, by the single applier (AD-23); the session's
-        copy stays when it cannot be written, and says so."""
+    def restore_progress(self, journey_id: str, done: list[str]) -> None:
+        """Class (a), H2: the progress the learner's browser kept, given back at the page load.
+        Tolerant: an unknown journey becomes the full programme, unknown scenarios are dropped
+        (the content may have changed since)."""
+        scenarios = self._scenarios
+        known = scenarios.scenarios if scenarios is not None else {}
+        journeys = scenarios.journeys if scenarios is not None else {}
+        journey = journey_id if journey_id in journeys else FULL_JOURNEY
+        ids = list(dict.fromkeys(i for i in done if i in known))
         with self._lock:
-            value = {"journey": self._journey, "done": list(self._done)}
-        try:
-            apply_setting(SettingWrite(key="progress", value=value))
-        except Exception as exc:  # noqa: BLE001 - AD-16: the progress made stays made
-            notice = Message("session.settings.progress_not_saved")
-            self._error(Message("session.settings.unwritable"), exc, notice)
+            if (journey, ids) == (self._journey, self._done):
+                return
+            self._journey, self._done = journey, ids
+        self._emit_scenario(refresh=True)
 
     def set_journey(self, journey_id: str) -> None:
         """Class (a), H2: the journey the picker offers; `KeyError` if unknown. A reset keeps
@@ -7480,7 +7474,6 @@ class AppSession:
             if journey_id == self._journey:
                 return
             self._journey = journey_id
-        self._save_progress()
         self._emit_scenario(refresh=True)
 
     def _progress_turn(self) -> None:
@@ -7490,7 +7483,6 @@ class AppSession:
             if active is None or active in self._done:
                 return
             self._done.append(active)
-        self._save_progress()
         self._emit_scenario(refresh=True)
 
     def _emit_scenario(self, *, refresh: bool = False) -> None:

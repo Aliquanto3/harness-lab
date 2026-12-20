@@ -219,6 +219,13 @@ class JourneyIntention(BaseModel):
     journey_id: str = Field(min_length=1)
 
 
+class ProgressIntention(BaseModel):
+    """Lot H (H2): the progress the browser kept (`localStorage`), given back at the page load."""
+
+    journey_id: str = Field(min_length=1, max_length=64)
+    done: list[Annotated[str, Field(max_length=64)]] = Field(default=[], max_length=200)
+
+
 class GuideEnabledIntention(BaseModel):
     """Lot H (H1): « Parcours guidé » in « ⋯ », « Masquer le parcours »."""
 
@@ -1894,6 +1901,12 @@ def create_app(
             app_session.set_journey(intention.journey_id)
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.journey")) from None
+        return {"accepted": True}
+
+    @app.post("/api/intentions/progress")
+    def progress(intention: ProgressIntention) -> dict[str, bool]:
+        """Class (a), H2: the browser's kept progress; unknown ids are dropped, never refused."""
+        app_session.restore_progress(intention.journey_id, intention.done)
         return {"accepted": True}
 
     @app.post("/api/intentions/guide_enabled")

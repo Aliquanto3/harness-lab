@@ -118,10 +118,12 @@ système, outils natifs, boucle de l'agent, RAG, carte du harnais) et « Découv
 nu, prompt système, outils natifs, carte du harnais). Le parcours choisi n'affiche que ses
 scénarios, dans l'ordre, et les flèches précédent et suivant le suivent. Un scénario où un tour
 s'est terminé est marqué « fait » ; le suivant à faire est marqué « prochain » (pour le programme
-complet, le module entier l'est quand tous ses scénarios le sont). Cette progression est celle de
-la séance : elle est enregistrée avec ses réglages, retrouvée au rechargement de la page ou au
-prochain lancement, et conservée par « Réinitialiser ». Deux séances en mode serveur ont chacune la
-leur.
+complet, le module entier l'est quand tous ses scénarios le sont). Cette progression appartient
+à l'apprenant : le navigateur la garde (stockage local du navigateur) et la rend à HarnessLab au
+chargement de la page, si bien qu'on la retrouve au rechargement comme au prochain lancement ;
+« Réinitialiser » la conserve. Elle n'est jamais écrite dans `settings.json`, commun au dossier de
+données. Un autre navigateur a la sienne ; sur un même poste, deux onglets ouverts en même temps
+partagent celle de la séance en cours.
 
 Lancer le premier scénario d'un module active les briques des modules précédents et, dès que la
 mémoire globale est active (à partir du module 3), la restaure à sa démonstration : on peut reprendre la formation à n'importe quel module, dans
