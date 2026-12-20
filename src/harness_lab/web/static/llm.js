@@ -213,6 +213,38 @@ function anyPending() {
   return Object.values(store.pending).some((id) => id !== null);
 }
 
+// F7: the optional primer's steps, three blocks each (E3); a content, no mechanic of its own.
+function renderPrimer() {
+  $("llm-primer-summary").textContent = text("primer.summary_text");
+  $("llm-primer-intro").textContent = text("primer.intro_text");
+  $("llm-primer-essential").textContent = text("primer.essential_text");
+  const list = $("llm-primer-steps");
+  list.replaceChildren();
+  const steps = store.content?.primer?.steps ?? [];
+  steps.forEach((step, index) => {
+    const item = el("li", "llm-primer-step");
+    const title = el("h3", "llm-primer-step-title");
+    title.textContent = `${step.title_text} (${text("primer.duration_text", { minutes: step.minutes })})`;
+    item.append(title);
+    for (const block of ["see", "do", "remember"]) {
+      const row = el("p", "llm-primer-block");
+      const label = el("strong");
+      label.textContent = text(`primer.${block}_label_text`);
+      row.append(label, document.createTextNode(` ${step[`${block}_text`]}`));
+      item.append(row);
+    }
+    list.append(item);
+  });
+}
+
+// F7: « /llm#parcours » (the welcome card's link) opens the primer, in « Essentiel » mode.
+function openPrimerFromHash() {
+  if (location.hash !== "#parcours") return;
+  $("parcours").open = true;
+  setView("essential", { persist: false });
+  $("parcours").scrollIntoView();
+}
+
 function renderContent() {
   for (const node of document.querySelectorAll("[data-text]")) {
     const value = text(node.dataset.text);
@@ -223,6 +255,7 @@ function renderContent() {
   const title = text("title_text");
   if (title) $("llm-title").textContent = title;
   $("llm-intro").textContent = text("intro_text");
+  renderPrimer();
   const change = text("change_model_text");
   if (change) $("llm-change-model").textContent = change;
   const active = text("active_model_text");
@@ -1034,14 +1067,19 @@ function loadView() {
   }
 }
 
-function setView(view) {
-  if ((store.view || loadView()) === view) return;
-  store.view = view;
-  try {
-    localStorage.setItem(VIEW_KEY, view);
-  } catch {
-    // no storage: the choice lives with the page
+// `persist: false` (the primer's forced « Essentiel ») keeps the view in memory only: the
+// stored choice of the user is not overwritten. A click on the buttons always persists.
+function setView(view, { persist = true } = {}) {
+  const same = (store.view || loadView()) === view;
+  if (persist) {
+    try {
+      if (localStorage.getItem(VIEW_KEY) !== view) localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // no storage: the choice lives with the page
+    }
   }
+  if (same) return;
+  store.view = view;
   renderView();
   // The settings in effect change (the hidden ones fall back to their default, or come back):
   // the token drawn goes and the bars are asked again, as after a slider's move.
@@ -2650,6 +2688,7 @@ async function main() {
   });
   store.lastSeq = body.seq;
   document.body.dataset.labReady = "true";
+  openPrimerFromHash();
   streamEvents();
   autoStart(); // correction C (2026-10-05): real values at once with the engine in process
 }

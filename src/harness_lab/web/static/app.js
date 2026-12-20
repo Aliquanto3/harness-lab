@@ -3283,7 +3283,11 @@ function welcomeCard() {
     el("p", "welcome-text", t("main.welcome_text")),
     el("div", "welcome-actions")
   );
-  card.lastChild.append(start, explore);
+  // F7: the optional primer, a link to the LLM workshop (its path opens in « Essentiel » mode).
+  const primer = el("a", "welcome-explore welcome-primer", t("main.welcome_primer"));
+  primer.href = "/llm#parcours";
+  primer.dataset.focusKey = "welcome:primer";
+  card.lastChild.append(start, explore, primer);
   return card;
 }
 

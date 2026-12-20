@@ -375,6 +375,15 @@ Les textes de la page sont dans `content/llm_lab.yaml`. Les événements de l'é
 dans le contexte `llm` : le journal des événements de l'atelier les liste, aucun volet ne les
 montre.
 
+### Préliminaire facultatif « Qu'est-ce qu'un LLM ? »
+
+Pour qui n'a jamais utilisé de LLM, l'Atelier LLM propose un parcours de 30 minutes en cinq
+étapes (texte et tokens, couches, tirage du mot suivant, température, génération), chacune en
+« Ce que vous allez voir », « À faire », « À retenir ». Il s'ouvre depuis le lien « Jamais utilisé
+de LLM ? Commencez par le préliminaire » de la carte d'accueil, ou depuis le bloc replié sous
+l'introduction de la page `/llm`, avec le mode « Essentiel ». Il est facultatif et **ne compte pas**
+dans la durée du programme.
+
 ## Atelier RAG
 
 Le lien **« RAG »** de la barre de navigation ouvre l'Atelier RAG (page `/rag`) : l'architecture d'une chaîne

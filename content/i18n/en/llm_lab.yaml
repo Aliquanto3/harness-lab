@@ -588,3 +588,52 @@ structured:
   g5_empty_text: "No answer."
   g5_error_text: "The demonstration could not finish: {reason}"
   g5_stopped_text: "Stopped."
+
+# F7: the optional primer « What is an LLM? » (same keys as content/llm_lab.yaml).
+primer:
+  summary_text: "Primer: what is an LLM? (30 minutes, optional)"
+  intro_text: >-
+    Never used an LLM? This 30-minute path goes down the workshop from top to bottom, in
+    « Essential » mode. It is optional and does not count in the program's duration: you
+    can go straight to module 1.
+  essential_text: >-
+    Before you start, check that the « Essential » button is pressed (next to the « Full »
+    button, in the « Draw » part). Only the temperature can then be set.
+  see_label_text: "What you will see"
+  do_label_text: "To do"
+  remember_label_text: "To remember"
+  duration_text: "{minutes} min"
+  steps:
+    - title_text: "An LLM reads pieces of words"
+      minutes: 5
+      see_text: "Your text cut into tokens, pieces of words, then into numbers."
+      do_text: >-
+        In « Input », write a sentence in « Text to split », then click « Split into
+        tokens ». Try a rare word.
+      remember_text: "The model does not read letters: it reads token numbers."
+    - title_text: "Numbers travel through the model"
+      minutes: 5
+      see_text: "The simplified path of the numbers through the model's layers."
+      do_text: >-
+        In « Transformation », click « Next step » until the end, or « Show all ».
+      remember_text: "Each layer transforms the numbers. This diagram is an illustration."
+    - title_text: "The next word is drawn at random"
+      minutes: 8
+      see_text: "The most likely words after your text, with their chance of being drawn."
+      do_text: >-
+        In « Output », click « Draw the next token », then « Add at the end ». Do it
+        three more times.
+      remember_text: "The model does not pick one single word: it draws at random among the likely ones."
+    - title_text: "Temperature changes the chances"
+      minutes: 7
+      see_text: "The chance of each word tightening or spreading out."
+      do_text: >-
+        In « Draw », move the « Temperature » slider to 0, then upwards. Draw a token each
+        time.
+      remember_text: "At 0, a local model always takes the most likely word (a cloud provider does not guarantee it). Higher, it varies."
+    - title_text: "The model writes word after word"
+      minutes: 5
+      see_text: "An answer being built token by token."
+      do_text: >-
+        In « Generation », click « Generate ». Run it again: the answer can change.
+      remember_text: "An answer is a series of draws. The next modules add bricks around it."

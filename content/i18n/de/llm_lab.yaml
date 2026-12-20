@@ -598,3 +598,54 @@ structured:
   g5_empty_text: "Keine Antwort."
   g5_error_text: "Die Demonstration konnte nicht abgeschlossen werden: {reason}"
   g5_stopped_text: "Angehalten."
+
+# F7: das freiwillige Vorspiel « Was ist ein LLM? » (gleiche Schlüssel wie content/llm_lab.yaml).
+primer:
+  summary_text: "Vorspiel: Was ist ein LLM? (30 Minuten, freiwillig)"
+  intro_text: >-
+    Noch nie ein LLM benutzt? Dieser Weg von 30 Minuten geht die Werkstatt von oben nach
+    unten durch, im Modus « Wesentlich ». Er ist freiwillig und zählt nicht zur Dauer des
+    Programms: Sie können gleich mit Modul 1 beginnen.
+  essential_text: >-
+    Prüfen Sie vor dem Start, dass die Schaltfläche « Wesentlich » gedrückt ist (neben
+    « Vollständig », im Teil « Ziehung »). Dann ist nur die Temperatur einstellbar.
+  see_label_text: "Was Sie sehen werden"
+  do_label_text: "Zu tun"
+  remember_label_text: "Merken"
+  duration_text: "{minutes} Min."
+  steps:
+    - title_text: "Ein LLM liest Wortteile"
+      minutes: 5
+      see_text: "Ihr Text in Tokens zerlegt, Wortteile, dann in Nummern."
+      do_text: >-
+        Schreiben Sie unter « Eingabe » einen Satz in « Zu zerlegender Text » und klicken Sie auf
+        « In Tokens zerlegen ». Probieren Sie ein seltenes Wort.
+      remember_text: "Das Modell liest keine Buchstaben: es liest Token-Nummern."
+    - title_text: "Zahlen durchlaufen das Modell"
+      minutes: 5
+      see_text: "Der vereinfachte Weg der Nummern durch die Schichten des Modells."
+      do_text: >-
+        Klicken Sie unter « Transformation » auf « Nächster Schritt » bis zum Ende oder auf
+        « Alles zeigen ».
+      remember_text: "Jede Schicht verändert die Zahlen. Dieses Schema ist eine Veranschaulichung."
+    - title_text: "Das nächste Wort wird gezogen"
+      minutes: 8
+      see_text: "Die wahrscheinlichsten Wörter nach Ihrem Text, mit ihrer Chance, gezogen zu werden."
+      do_text: >-
+        Klicken Sie unter « Ausgabe » auf « Nächstes Token ziehen » und dann auf « Anhängen ».
+        Wiederholen Sie das dreimal.
+      remember_text: "Das Modell wählt nicht ein einziges Wort: es zieht per Zufall unter den wahrscheinlichen."
+    - title_text: "Die Temperatur ändert die Chancen"
+      minutes: 7
+      see_text: "Die Chancen jedes Wortes, die sich verengen oder verteilen."
+      do_text: >-
+        Schieben Sie unter « Ziehung » den Regler « Temperatur » auf 0 und dann nach oben.
+        Ziehen Sie jedes Mal ein Token.
+      remember_text: "Bei 0 nimmt ein lokales Modell immer das wahrscheinlichste Wort (ein Cloud-Anbieter garantiert das nicht). Höher variiert es."
+    - title_text: "Das Modell schreibt Wort für Wort"
+      minutes: 5
+      see_text: "Eine Antwort, die Token für Token entsteht."
+      do_text: >-
+        Klicken Sie unter « Generierung » auf « Generieren ». Starten Sie erneut: die Antwort
+        kann sich ändern.
+      remember_text: "Eine Antwort ist eine Folge von Ziehungen. Die nächsten Module fügen Bausteine hinzu."

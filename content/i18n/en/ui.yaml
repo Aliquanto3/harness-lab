@@ -443,6 +443,7 @@ main:
   welcome_text: "The first scenario shows the model alone, with no brick at all: it is the starting point of the whole path."
   welcome_start: "Start this scenario"
   welcome_explore: "Explore freely"
+  welcome_primer: "Never used an LLM? Start with the primer (30 min, optional)"
   c2_scenario_nav_prev: "Previous scenario"
   c2_scenario_nav_next: "Next scenario"
   c2_scenario_nav_first: "First scenario of the program: there is no previous scenario."

@@ -3547,7 +3547,8 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 /* Lot A (A2): focus ring of the welcome card's buttons. */
-.welcome-card button:focus-visible {
+.welcome-card button:focus-visible,
+.welcome-card a:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -3599,6 +3600,8 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .welcome-explore {
+  display: inline-flex;
+  align-items: center;
   min-height: var(--spacing-hit-target-min);
   padding: 0 var(--spacing-1);
   background: none;

@@ -21835,6 +21835,55 @@ def s_accueil_harnais(r: Run) -> None:
     r.check(card.count() == 0, "« Explorer librement » tient après un rechargement de l'onglet")
     _first_launch(r)
     r.check(card.is_visible(), "« Réinitialiser » propose à nouveau la carte d'accueil")
+    # F7: the optional primer's link, reachable by keyboard, opens the LLM workshop on its path
+    # in « Essentiel » mode (even if « Complet » had been chosen before).
+    link = card.locator("a.welcome-primer")
+    r.check(
+        link.is_visible() and "Jamais utilisé de LLM" in link.inner_text(),
+        "la carte propose le préliminaire : « Jamais utilisé de LLM ? Commencez par… »",
+        link.inner_text() if link.count() else "",
+    )
+    page.evaluate("localStorage.setItem('harness_lab.llm.view', 'full')")
+    link.focus()
+    r.check(link.evaluate("e => e === document.activeElement"), "le lien prend le focus au clavier")
+    page.keyboard.press("Enter")
+    page.wait_for_url("**/llm#parcours", timeout=10_000)
+    page.wait_for_selector("body[data-lab-ready='true']", timeout=20_000)
+    primer = page.locator("#parcours")
+    r.check(primer.evaluate("e => e.open"), "le préliminaire est ouvert sur l'atelier LLM")
+    steps = page.locator("#llm-primer-steps > li")
+    r.check(steps.count() == 5, "cinq étapes de consigne", str(steps.count()))
+    r.check(
+        all(
+            label in steps.first.inner_text()
+            for label in ("Ce que vous allez voir", "À faire", "À retenir")
+        ),
+        "chaque étape a ses trois blocs",
+    )
+    r.check(
+        page.locator("#sampling-view-essential").get_attribute("aria-pressed") == "true"
+        and page.locator("#sampling-view-full").get_attribute("aria-pressed") == "false",
+        "l'atelier s'ouvre en mode « Essentiel »",
+    )
+    r.check(
+        page.locator("#llm-primer-summary").inner_text().startswith("Préliminaire"),
+        "titre du préliminaire, facultatif",
+        page.locator("#llm-primer-summary").inner_text(),
+    )
+    # The forced « Essentiel » is not persisted: the stored « Complet » is still there afterwards.
+    r.check(
+        page.evaluate("localStorage.getItem('harness_lab.llm.view')") == "full",
+        "le passage forcé en « Essentiel » n'écrase pas le « Complet » enregistré",
+    )
+    page.goto(f"{r.stack.app_url}/llm")
+    page.wait_for_selector("body[data-lab-ready='true']", timeout=20_000)
+    r.check(
+        page.locator("#sampling-view-full").get_attribute("aria-pressed") == "true",
+        "sans ancre, l'atelier revient en « Complet »",
+    )
+    page.evaluate("localStorage.removeItem('harness_lab.llm.view')")
+    r.goto_app()
+    r.wait_idle()
 
 
 def page_text_of(element_id: str | None, r: Run) -> str:

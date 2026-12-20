@@ -498,6 +498,30 @@ class StagesText(_Strict):
     output: OutputStage
 
 
+class PrimerStep(_Strict):
+    """F7: one step of the optional primer, in the three blocks of the scenarios' briefs (E3)."""
+
+    title_text: str
+    minutes: int = Field(gt=0)
+    see_text: str
+    do_text: str
+    remember_text: str
+
+
+class PrimerText(_Strict):
+    """F7 (decision 6 c): the optional « Qu'est-ce qu'un LLM ? » path through this screen, out of
+    the programme's duration. A content only: the steps order the screen's own parts."""
+
+    summary_text: str
+    intro_text: str
+    essential_text: str
+    see_label_text: str
+    do_label_text: str
+    remember_label_text: str
+    duration_text: str
+    steps: list[PrimerStep] = Field(min_length=1)
+
+
 class LabContent(_Strict):
     title_text: str
     intro_text: str
@@ -519,6 +543,7 @@ class LabContent(_Strict):
     compare: CompareText
     window: WindowText
     structured: StructuredText  # G5
+    primer: PrimerText  # F7
 
 
 @cache
