@@ -12854,6 +12854,17 @@ def _goto_lab(r: Run) -> None:
     expect(r.page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
 
 
+def _lab_full(page: Any) -> None:
+    """F4: the settings open in « Essentiel » (temperature alone); the scenarios that move the
+    other three switch to « Complet » first (the choice is kept in the browser)."""
+    toggle = page.locator("#sampling-view-full")
+    if toggle.get_attribute("aria-pressed") != "true":
+        toggle.click()
+    expect(page.locator('#sampling-controls .sampling-row[data-setting="min_p"]')).to_be_visible(
+        timeout=5000
+    )
+
+
 def _lab_tokenize(r: Run, text: str) -> dict[str, Any]:
     page = r.page
     page.fill("#llm-prompt", text)
@@ -13038,7 +13049,38 @@ def _llm_screen(r: Run) -> None:
 
     # (3c) The fake cloud A takes temperature and top-p only; top-k says why. Correction C
     # of 2026-10-05: its slider stays active, it moves the OUTPUT's example only.
+    # F4 (L-02): « Essentiel » by default, the temperature alone; « Complet » shows the four
+    # settings and the choice survives a reload. Revue F4: two toggle buttons (`aria-pressed`),
+    # both reached by Tab, not a tablist without its arrow keys.
+    page.evaluate("localStorage.removeItem('harness_lab.llm.view')")
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    rows = page.locator("#sampling-controls .sampling-row:visible")
+    shown = [rows.nth(i).get_attribute("data-setting") for i in range(rows.count())]
+    essential = shown == ["temperature"] and (
+        page.locator("#sampling-view-essential").get_attribute("aria-pressed") == "true"
+    )
+    page.focus("#sampling-view-essential")
+    page.keyboard.press("Tab")
+    tabbed = page.evaluate("document.activeElement.id") == "sampling-view-full"
+    page.keyboard.press("Enter")
+    full = rows.count() == 4
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    kept = page.locator("#sampling-view-full").get_attribute("aria-pressed") == "true"
+    r.check(
+        essential
+        and tabbed
+        and full
+        and kept
+        and rows.count() == 4
+        and page.locator("#sampling-view [role=tab]").count() == 0,
+        "réglages : « Essentiel » (température seule) par défaut, « Complet » atteint par Tab"
+        " montre les quatre, choix gardé au rechargement",
+        f"{shown} · {tabbed} · {full} · {kept}",
+    )
     _set_lab_sampling(r)
+    _lab_full(page)
     top_k = page.locator("#sampling-top_k")
     reason = page.inner_text('.sampling-row[data-setting="top_k"] .sampling-row-reason')
     r.check(
@@ -13499,6 +13541,7 @@ def _lab_compare_stopped(r: Run) -> None:
 def _set_lab_sampling(r: Run) -> None:
     """The four settings of the screen, typed in their number fields (the disabled ones
     left as they are)."""
+    _lab_full(r.page)
     for name, value in _LAB_SAMPLING.items():
         field = r.page.locator(f"#sampling-{name}")
         if field.is_enabled():
@@ -13770,6 +13813,7 @@ def _rows_match(r: Run, index: int, sampling: dict[str, float]) -> tuple[bool, s
 def _set_live(r: Run, name: str, value: float, *, slider: bool = False) -> None:
     """A setting of section 2, by its number field or by its slider (`fill` on a range
     input sets its value and fires `input` then `change`, as a drag does)."""
+    _lab_full(r.page)
     row = r.page.locator(f'#sampling-controls .sampling-row[data-setting="{name}"]')
     if slider:
         row.locator('input[type="range"]').fill(str(value))
@@ -14548,6 +14592,7 @@ def _llm_loop_example(r: Run) -> None:
         " la raison du fournisseur",
         f"{start} · {empty[:160]}",
     )
+    _lab_full(page)
     top_k = page.locator("#sampling-top_k")
     reason = page.inner_text('.sampling-row[data-setting="top_k"] .sampling-row-reason')
     _set_live(r, "top_k", 2, slider=True)
@@ -15035,6 +15080,20 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
         "OUTPUT : la chance suit la température puis top-p, les écartés disent « écarté (top-p) »",
         f"{hot} · {cut}",
     )
+    # Revue F4 (constat 2): in « Essentiel » the hidden top-p no longer cuts (neutral value);
+    # back in « Complet », its 0,6 comes back and cuts again.
+    page.click("#sampling-view-essential")
+    expect(dropped).to_have_count(0, timeout=5000)
+    hidden_ok = "top-p" not in page.inner_text("#distribution-bars")
+    page.click("#sampling-view-full")
+    expect(dropped.first).to_be_visible(timeout=5000)
+    r.check(
+        hidden_ok
+        and page.input_value("#sampling-top_p") in ("0.6", "0,6")
+        and set(dropped.all_inner_texts()) == {"écarté (top-p)"},
+        "OUTPUT : en « Essentiel », un réglage caché n'écarte rien ; « Complet » rend top-p 0,6",
+        page.input_value("#sampling-top_p"),
+    )
     chosen = page.locator("#logits-bars .is-chosen, #distribution-bars .is-chosen")
     r.check(
         page.locator("#llm-step-drawn .llm-output-chip").count() == 0
@@ -15100,7 +15159,7 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
     expect(page.locator("#token-chips .token-chip.is-produced")).to_have_count(1, timeout=5000)
     counts = _plain(page.inner_text("#token-counts"))
     r.check(
-        counts.startswith("5 tokens") and "dont 1 ajouté par l'OUTPUT" in counts,
+        counts.startswith("5 tokens") and "dont 1 ajouté par la Sortie" in counts,
         "compteurs de l'INPUT : ceux de la session, plus le token ajouté par l'OUTPUT",
         counts,
     )

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import shutil
 import threading
 import time
@@ -41,6 +42,7 @@ from harness_lab.session.app_session import (
 )
 from harness_lab.session.diagnostic import DiagnosticSession
 from harness_lab.trace.journal import get_journal
+from harness_lab.web.app import STATIC_DIR as _STATIC_DIR
 from harness_lab.web.app import create_app
 
 ORIGIN = {"Origin": "http://127.0.0.1:8420"}
@@ -1305,6 +1307,82 @@ def test_every_section_asks_its_questions(lang):
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_question_has_a_short_answer(lang):
+    """F4 (L-01): one answer per question, two or three sentences at most."""
+    content = llm_lab.load_lab_content(lang)
+    for name, section in content.sections:
+        assert len(section.answers_text) == len(section.questions_text), name
+        for answer in section.answers_text:
+            sentences = [s for s in re.split(r"[.!?]\s+", answer.strip()) if s]
+            assert 1 <= len(sentences) <= 3, (name, answer)
+
+
+def test_answers_must_match_the_questions():
+    with pytest.raises(ValueError, match="one answer per question"):
+        llm_lab.LabSection(title_text="t", intro_text="i", questions_text=["q"], answers_text=[])
+
+
+@pytest.mark.parametrize(
+    ("lang", "one", "other"),
+    [
+        ("fr", "1 autre candidat lu", "2 autres candidats lus"),
+        ("en", "1 other candidate read", "2 other candidates read"),
+        ("de", "1 weiterer gelesener Kandidat", "2 weitere gelesene Kandidaten"),
+    ],
+)
+def test_other_candidates_agree(lang, one, other):
+    """F4 (L-02): « 1 autre candidat » in the singular, the plural from 2 on."""
+    more = llm_lab.load_lab_content(lang).distribution.more_text
+    assert one in more.one.replace("{reste}", "1")
+    assert other in more.other.replace("{reste}", "2")
+
+
+@pytest.mark.parametrize(
+    ("lang", "titles"),
+    [
+        ("fr", ("Entrée", "Transformation", "Sortie")),
+        ("en", ("Input", "Transformation", "Output")),
+        ("de", ("Eingabe", "Transformation", "Ausgabe")),
+    ],
+)
+def test_stage_titles_are_written_in_the_page_language(lang, titles):
+    """F4 (L-02): « Entrée, Transformation, Sortie », not the capitalised « INPUT »."""
+    stages = llm_lab.load_lab_content(lang).stages
+    assert (stages.input.title_text, stages.transfo.title_text, stages.output.title_text) == titles
+
+
+def _essential_neutral() -> dict[str, float]:
+    """`SAMPLING_NEUTRAL` of llm.js: what the hidden settings send in « Essentiel »."""
+    js = (_STATIC_DIR / "llm.js").read_text(encoding="utf-8")
+    body = re.search(r"const SAMPLING_NEUTRAL = \{([^}]*)\}", js).group(1)
+    return {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", body)}
+
+
+def test_essential_mode_hides_no_setting_that_acts():
+    """F4 (revue, constat 2): in « Essentiel » the three hidden settings take a neutral value,
+    inside the screen's bounds, that never leaves a candidate out: the Draw can never write
+    « écarté (top-p) » for a setting the page does not show. The harness's own values would."""
+    from harness_lab.models.engine import DEFAULT_SAMPLING, SAMPLING_BOUNDS
+
+    neutral = _essential_neutral()
+    assert set(neutral) == {"top_k", "top_p", "min_p"}
+    for name, value in neutral.items():
+        low, high = SAMPLING_BOUNDS[name]
+        assert low <= value <= high, name
+    rng = random.Random(4)
+    for temperature in (0.0, 0.7, 1.5):
+        sampling = Sampling(temperature=temperature, **neutral)
+        for _ in range(50):
+            raw = sorted((rng.random() ** 3 for _ in range(TOP)), reverse=True)
+            total = sum(raw) / rng.uniform(0.6, 1.0)
+            values = [v / total for v in raw]
+            tail = max(0.0, 1.0 - sum(values))
+            assert dropped_by(values, tail, sampling) == [None] * len(values)
+    values = [0.5, 0.2, 0.1, 0.05, 0.01, 0.001]
+    assert "top-p" in dropped_by(values, 1 - sum(values), DEFAULT_SAMPLING)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_token_counts_agree_in_singular_and_plural(lang):
     """Correctif nuit du 2026-10-01 (restes différés) : « 1 tokens produits » n'accordait pas
     le singulier (section 5), de même « Réponse : 1 tokens » (schéma de la fenêtre) et
@@ -1797,7 +1875,7 @@ def test_dropped_by_names_the_first_setting_of_the_chain():
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_the_three_stages_texts_are_valid(lang):
     stages = llm_lab.load_lab_content(lang).stages
-    assert stages.show_all_text and stages.input.title_text == "INPUT"
+    assert stages.show_all_text and stages.input.title_text not in ("", "INPUT")
     assert list(stages.transfo.steps.model_dump()) == [
         "embed",
         "attention",

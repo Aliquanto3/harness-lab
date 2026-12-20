@@ -25,6 +25,11 @@ sections:
       - "How many tokens for a sentence in English, and for an emoji?"
       - "What is a special token, and why does the template (the model's own formatting of messages) add some?"
       - "What becomes of a token's identifier inside the model?"
+    answers_text:
+      - "Because a model only handles numbers. The tokenizer cuts the text into pieces of a fixed vocabulary (words, word fragments, signs) and replaces each with its number."
+      - "It depends on the model's tokenizer: a common word often fits in one token, a rare or accented word needs several, and an emoji can cost several too. Type them in the text field: the count appears."
+      - "It is not text but a marker (start of text, end of message, change of speaker). The template adds some so the model knows who is speaking, as in its training."
+      - "It works as an address: it points to a row of the embedding table, a vector of numbers that the layers then transform. The number is only used at the input."
   sampling:
     title_text: "Sampling settings"
     intro_text: >-
@@ -41,6 +46,11 @@ sections:
       - "Does the temperature change the model's probabilities, or only the draw?"
       - "What is the difference between top-k, top-p and min-p?"
       - "How do I always get the same answer?"
+    answers_text:
+      - "Because the next token is drawn at random among the candidates, according to their probability. Another draw can give another token, then another continuation."
+      - "Only the draw. The model computes the same scores; the temperature changes how the chances are drawn from them: low, it tightens them on the best candidates, high, it spreads them."
+      - "Top-k keeps a fixed number of candidates, top-p keeps a group that adds up to a given probability, min-p drops those too far below the most probable one."
+      - "Set the temperature to 0: a local model then always takes the most probable token. With a cloud provider, nothing guarantees it."
   loading:
     title_text: "Loading the model"
     intro_text: >-
@@ -50,6 +60,10 @@ sections:
       - "Why is the first call slower?"
       - "How much memory does the model take up, and where?"
       - "What changes between a loaded file, a local server and a cloud model?"
+    answers_text:
+      - "The model must first be read from the disk and placed in memory. The next calls find it ready."
+      - "Roughly the size of its file, in memory or on the graphics card, plus room for the context. The detail of the last load is shown above."
+      - "A file is loaded by HarnessLab itself, a local server loads it on its side, and a cloud model is not loaded here: it runs at its provider."
   reading:
     title_text: "Reading the prompt"
     intro_text: >-
@@ -60,6 +74,10 @@ sections:
       - "What is really sent to the model?"
       - "Why wait before the first token?"
       - "Why must the prompt and the answer fit in the window together?"
+    answers_text:
+      - "Your prompt rendered with the model's template: your messages wrapped in the markers this model expects."
+      - "The model first reads the whole prompt in one block. The longer it is, the longer this takes: it is the wait before the first token."
+      - "The window is the model's working memory: what it reads and what it writes share the same room. If the prompt fills it, nothing is left to answer."
   generation:
     title_text: "Generation"
     intro_text: >-
@@ -69,6 +87,10 @@ sections:
       - "Why does the answer come token by token?"
       - "Could the model have chosen another token at this point?"
       - "Do two different settings give two different answers?"
+    answers_text:
+      - "Because each token depends on the ones before it: the model can only compute the next one once the previous one is drawn."
+      - "Yes, the draw is random among the candidates. Click a chip to see the other candidates and their probability."
+      - "Often yes: the settings change the candidates kept and their chance of being drawn. At temperature 0, a local model always gives the same answer; a cloud provider does not guarantee it."
   reasoning:
     title_text: "Reasoning"
     intro_text: >-
@@ -78,6 +100,10 @@ sections:
       - "Where does the model “think”?"
       - "Does the thinking cost tokens, like the answer?"
       - "Why can the harness cut the thinking short?"
+    answers_text:
+      - "In its own tokens: it first writes a thought, then the answer. The thinking is text produced like the rest."
+      - "Yes: a thinking token is produced like an answer token, with the same computing time, and it takes up room in the window."
+      - "To limit time and tokens: a very long thinking delays the answer and can fill the window."
 
 # Lot 6 of 2026-10-04: the model's loop in three stacked stages, in place of sections 1 and
 # 2. INPUT and OUTPUT are real (read in the engine), the TRANSFORMATION is illustrative: only
@@ -85,7 +111,7 @@ sections:
 stages:
   show_all_text: "Show all"
   input:
-    title_text: "INPUT"
+    title_text: "Input"
     subtitle_text: "the text becomes numbers"
     tag_text: "Real · the model's tokenizer"
     link_text: "the identifiers go into the model"
@@ -114,8 +140,8 @@ stages:
       one: "{n} number: its number in the vocabulary"
       other: "{n} numbers: their numbers in the vocabulary"
     added_text:
-      one: "including {n} added by the OUTPUT"
-      other: "including {n} added by the OUTPUT"
+      one: "including {n} added by the Output"
+      other: "including {n} added by the Output"
     column_label_text: "{texte} → token {token} → identifier {id}"
     produced_label_text: "{texte} → token {token} → identifier {id}, drawn by the engine and added at the end"
     bos_text: "Before these tokens, the engine also reads {bos}: the begin-of-text token this model asks for."
@@ -127,7 +153,7 @@ stages:
       An example of splitting, not this model's: its tokenizer is at its provider. For your
       text, HarnessLab only gives the estimate alongside.
   transfo:
-    title_text: "TRANSFORMATION"
+    title_text: "Transformation"
     subtitle_text: "the numbers go through the model's layers (its stages of computation)"
     tag_text: "Illustrative · real dimensions"
     link_text: "the last token's vector is compared with the whole vocabulary"
@@ -166,7 +192,7 @@ stages:
           The vectors go through the model's {couches} layers, each doing attention then MLP.
           Each layer adds a little to the vector without erasing what it carried.
       final:
-        title_text: "The last token's vector leaves for the OUTPUT"
+        title_text: "The last token's vector leaves for the Output"
         text_text: >-
           Only the last token's vector is used to predict what comes next: it sums up
           everything before it. It is compared with each token of the vocabulary (stage 3).
@@ -209,7 +235,7 @@ stages:
         Drawn for the last token; for every other token, the router picks other experts.
       layers_text: "layer 3 … layer {couches}: attention then MLP, every time"
       layers_unknown_text: "layer 3 … last layer: attention then MLP, every time"
-      final_text: "to the OUTPUT: compared with the vocabulary's {vocabulaire} tokens"
+      final_text: "to the Output: compared with the vocabulary's {vocabulaire} tokens"
     panel:
       facts_title_text: "In reality, for {modele}"
       width_text: "vectors of {dimension} numbers"
@@ -255,7 +281,7 @@ stages:
       Architecture not read for this model: the dense decoder transformer's diagram by
       default (the most common architecture of LLMs).
   output:
-    title_text: "OUTPUT"
+    title_text: "Output"
     subtitle_text: "from the vector to the next token"
     tag_text: "Real · probabilities and draw"
     steps:
@@ -365,6 +391,13 @@ vectorization:
 
 sampling:
   reset_text: "Back to the harness values"
+  view_label_text: "Settings display"
+  view_essential_text: "Essential"
+  view_full_text: "Full"
+  view_essential_note_text: >-
+    Essential mode: only the temperature acts. The other settings are set to their neutral
+    value, with no effect, while you are in essential mode; "Full" shows them and brings
+    back your values.
   unsupported_text: "Not adjustable"
   settings:
     temperature:
@@ -491,7 +524,9 @@ distribution:
   chance_text: "Chance of being drawn"
   dropped_text: "discarded"
   kept_text: "{gardes} candidates kept among the {lus} most probable read."
-  more_text: "… and {reste} other candidates read, further down, not shown."
+  more_text:
+    one: "… and {reste} other candidate read, further down, not shown."
+    other: "… and {reste} other candidates read, further down, not shown."
   tail_text: "Rest of the vocabulary"
   tail_help_text: >-
     HarnessLab keeps the {lus} most probable candidates of each token; the rest of the

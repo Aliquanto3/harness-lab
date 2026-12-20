@@ -51,6 +51,14 @@ class LabSection(_Strict):
     intro_text: str
     # Story 5 of 2026-09-30: « Les questions que vous vous posez », the section answering them.
     questions_text: list[str]
+    # F4 (L-01): one short answer (two or three sentences) per question, in the same order.
+    answers_text: list[str]
+
+    @model_validator(mode="after")
+    def _one_answer_per_question(self) -> LabSection:
+        if len(self.answers_text) != len(self.questions_text):
+            raise ValueError("answers_text must have one answer per question")
+        return self
 
 
 class LabSections(_Strict):
@@ -118,6 +126,10 @@ class SamplingSettings(_Strict):
 
 class SamplingText(_Strict):
     reset_text: str
+    view_label_text: str  # F4: the settings' display, « Essentiel » / « Complet »
+    view_essential_text: str
+    view_full_text: str
+    view_essential_note_text: str
     unsupported_text: str
     settings: SamplingSettings
 
@@ -208,7 +220,7 @@ class DistributionText(_Strict):
     chance_text: str
     dropped_text: str
     kept_text: str
-    more_text: str
+    more_text: PluralText  # F4: « 1 autre candidat »
     tail_text: str
     tail_help_text: str
 

@@ -120,7 +120,7 @@
     <section class="llm-stage" id="stage-input" aria-labelledby="stage-input-title">
       <header class="llm-stage-head">
         <span class="llm-stage-num" aria-hidden="true">1</span>
-        <h2 class="llm-stage-title" id="stage-input-title"><span data-text="stages.input.title_text">INPUT</span> <small data-text="stages.input.subtitle_text"></small></h2>
+        <h2 class="llm-stage-title" id="stage-input-title"><span data-text="stages.input.title_text">Entrée</span> <small data-text="stages.input.subtitle_text"></small></h2>
         <span class="llm-stage-tag" id="input-tag"></span>
         <div class="llm-stage-stepper" id="input-stepper"></div>
       </header>
@@ -160,7 +160,7 @@
     <section class="llm-stage" id="stage-transfo" aria-labelledby="stage-transfo-title">
       <header class="llm-stage-head">
         <span class="llm-stage-num" aria-hidden="true">2</span>
-        <h2 class="llm-stage-title" id="stage-transfo-title"><span data-text="stages.transfo.title_text">TRANSFORMATION</span> <small data-text="stages.transfo.subtitle_text"></small></h2>
+        <h2 class="llm-stage-title" id="stage-transfo-title"><span data-text="stages.transfo.title_text">Transformation</span> <small data-text="stages.transfo.subtitle_text"></small></h2>
         <span class="llm-stage-tag is-illustrative" data-text="stages.transfo.tag_text"></span>
         <div class="llm-stage-stepper" id="transfo-stepper"></div>
       </header>
@@ -188,7 +188,7 @@
     <section class="llm-stage" id="stage-output" aria-labelledby="stage-output-title">
       <header class="llm-stage-head">
         <span class="llm-stage-num" aria-hidden="true">3</span>
-        <h2 class="llm-stage-title" id="stage-output-title"><span data-text="stages.output.title_text">OUTPUT</span> <small data-text="stages.output.subtitle_text"></small></h2>
+        <h2 class="llm-stage-title" id="stage-output-title"><span data-text="stages.output.title_text">Sortie</span> <small data-text="stages.output.subtitle_text"></small></h2>
         <span class="llm-stage-tag" id="output-tag"></span>
         <div class="llm-stage-stepper" id="output-stepper"></div>
       </header>
@@ -212,9 +212,16 @@
         </section>
         <p class="llm-output-arrow" data-text="stages.output.arrow_logits_text"></p>
         <section class="llm-output-part" id="part-draw" aria-labelledby="part-draw-title">
-          <h3 class="llm-output-title" id="part-draw-title"><span data-text="stages.output.draw_title_text">Tirage</span> <span class="llm-output-sub" data-text="stages.output.draw_text"></span></h3>
+          <div class="llm-output-head">
+            <h3 class="llm-output-title" id="part-draw-title"><span data-text="stages.output.draw_title_text">Tirage</span> <span class="llm-output-sub" data-text="stages.output.draw_text"></span></h3>
+            <div class="llm-view-toggle" id="sampling-view" role="group">
+              <button type="button" class="llm-button-secondary" id="sampling-view-essential" aria-pressed="true" data-text="sampling.view_essential_text">Essentiel</button>
+              <button type="button" class="llm-button-secondary" id="sampling-view-full" aria-pressed="false" data-text="sampling.view_full_text">Complet</button>
+            </div>
+          </div>
           <div class="llm-output-draw">
             <div class="llm-output-knobs">
+              <p class="llm-note" id="sampling-view-note" hidden></p>
               <div class="sampling-controls is-compact" id="sampling-controls"></div>
               <div class="llm-actions">
                 <button type="button" id="sampling-reset" class="llm-button-secondary" data-text="sampling.reset_text">Revenir aux valeurs du harnais</button>

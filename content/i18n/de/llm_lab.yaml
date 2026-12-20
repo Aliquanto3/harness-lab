@@ -25,6 +25,11 @@ sections:
       - "Wie viele Tokens für einen deutschen Satz, und für ein Emoji?"
       - "Was ist ein Spezial-Token, und warum fügt die Vorlage (die modelleigene Formatierung der Nachrichten) welche hinzu?"
       - "Was wird aus der Kennung eines Tokens im Modell?"
+    answers_text:
+      - "Weil ein Modell nur Zahlen verarbeitet. Der Tokenizer zerlegt den Text in Stücke eines festen Vokabulars (Wörter, Wortteile, Zeichen) und ersetzt jedes durch seine Nummer."
+      - "Das hängt vom Tokenizer des Modells ab: Ein gängiges Wort passt oft in ein Token, ein seltenes oder mit Akzent braucht mehrere, und ein Emoji kann mehrere kosten. Tippen Sie sie ins Textfeld: Die Zahl erscheint."
+      - "Es ist kein Text, sondern eine Markierung (Textanfang, Nachrichtenende, Rollenwechsel). Die Vorlage fügt welche hinzu, damit das Modell weiß, wer spricht, wie im Training."
+      - "Sie dient als Adresse: Sie zeigt auf eine Zeile der Embedding-Tabelle, einen Zahlenvektor, den die Schichten dann umformen. Die Nummer wird nur am Eingang gebraucht."
   sampling:
     title_text: "Sampling-Einstellungen"
     intro_text: >-
@@ -42,6 +47,11 @@ sections:
       - "Ändert die Temperatur die Wahrscheinlichkeiten des Modells oder nur das Ziehen?"
       - "Was ist der Unterschied zwischen Top-k, Top-p und Min-p?"
       - "Wie bekomme ich immer dieselbe Antwort?"
+    answers_text:
+      - "Weil das nächste Token unter den Kandidaten nach ihrer Wahrscheinlichkeit ausgelost wird. Eine andere Ziehung kann ein anderes Token ergeben, dann eine andere Fortsetzung."
+      - "Nur die Ziehung. Das Modell berechnet dieselben Werte; die Temperatur ändert, wie daraus die Chancen gezogen werden: niedrig bündelt sie sie auf die besten Kandidaten, hoch streut sie sie."
+      - "Top-k behält eine feste Zahl von Kandidaten, Top-p eine Gruppe, die zusammen eine gegebene Wahrscheinlichkeit erreicht, Min-p verwirft die, die zu weit unter dem wahrscheinlichsten liegen."
+      - "Setzen Sie die Temperatur auf 0: Ein lokales Modell nimmt dann immer das wahrscheinlichste Token. Bei einem Cloud-Anbieter ist das nicht garantiert."
   loading:
     title_text: "Laden des Modells"
     intro_text: >-
@@ -51,6 +61,10 @@ sections:
       - "Warum ist der erste Aufruf langsamer?"
       - "Wie viel Speicher belegt das Modell, und wo?"
       - "Was ändert sich zwischen einer geladenen Datei, einem lokalen Server und einem Cloud-Modell?"
+    answers_text:
+      - "Das Modell muss zuerst von der Festplatte gelesen und in den Speicher gelegt werden. Die folgenden Aufrufe finden es schon bereit."
+      - "Ungefähr die Größe seiner Datei, im Arbeitsspeicher oder auf der Grafikkarte, plus Platz für den Kontext. Die Einzelheiten des letzten Ladens stehen oben."
+      - "Eine Datei lädt HarnessLab selbst, ein lokaler Server lädt sie auf seiner Seite, und ein Cloud-Modell wird hier nicht geladen: Es läuft beim Anbieter."
   reading:
     title_text: "Lesen des Prompts"
     intro_text: >-
@@ -61,6 +75,10 @@ sections:
       - "Was wird wirklich an das Modell gesendet?"
       - "Warum wartet man vor dem ersten Token?"
       - "Warum müssen Prompt und Antwort zusammen ins Fenster passen?"
+    answers_text:
+      - "Ihr Prompt, mit der Vorlage des Modells gerendert: Ihre Nachrichten, von den Markierungen umgeben, die dieses Modell erwartet."
+      - "Das Modell liest zuerst den ganzen Prompt in einem Block. Je länger er ist, desto länger dauert das: Es ist die Wartezeit vor dem ersten Token."
+      - "Das Fenster ist der Arbeitsspeicher des Modells: Was es liest und was es schreibt, teilt sich denselben Platz. Füllt der Prompt es aus, bleibt nichts zum Antworten."
   generation:
     title_text: "Generierung"
     intro_text: >-
@@ -70,6 +88,10 @@ sections:
       - "Warum kommt die Antwort Token für Token?"
       - "Hätte das Modell an dieser Stelle ein anderes Token wählen können?"
       - "Geben zwei verschiedene Einstellungen zwei verschiedene Antworten?"
+    answers_text:
+      - "Weil jedes Token von den vorherigen abhängt: Das Modell kann das nächste erst berechnen, wenn das vorige gezogen ist."
+      - "Ja, die Ziehung ist zufällig unter den Kandidaten. Klicken Sie auf einen Chip, um die anderen Kandidaten und ihre Wahrscheinlichkeit zu sehen."
+      - "Oft ja: Die Einstellungen ändern die behaltenen Kandidaten und ihre Chance, gezogen zu werden. Bei Temperatur 0 gibt ein lokales Modell immer dieselbe Antwort; ein Cloud-Anbieter garantiert das nicht."
   reasoning:
     title_text: "Denkprozess"
     intro_text: >-
@@ -79,6 +101,10 @@ sections:
       - "Wo „denkt“ das Modell?"
       - "Kostet die Überlegung Tokens, wie die Antwort?"
       - "Warum kann das Harness die Überlegung abschneiden?"
+    answers_text:
+      - "In seinen eigenen Tokens: Es schreibt zuerst einen Gedanken, dann die Antwort. Das Nachdenken ist Text, der wie der Rest erzeugt wird."
+      - "Ja: Ein Denk-Token wird wie ein Antwort-Token erzeugt, mit derselben Rechenzeit, und es belegt Platz im Fenster."
+      - "Um Zeit und Tokens zu begrenzen: Ein sehr langes Nachdenken verzögert die Antwort und kann das Fenster füllen."
 
 # Lot 6 vom 2026-10-04: die Schleife des Modells in drei gestapelten Stufen, anstelle der
 # Abschnitte 1 und 2. INPUT und OUTPUT sind echt (aus der Engine gelesen), die TRANSFORMATION
@@ -86,7 +112,7 @@ sections:
 stages:
   show_all_text: "Alles zeigen"
   input:
-    title_text: "INPUT"
+    title_text: "Eingabe"
     subtitle_text: "der Text wird zu Zahlen"
     tag_text: "Echt · Tokenizer des Modells"
     link_text: "die Kennungen gehen in das Modell"
@@ -115,8 +141,8 @@ stages:
       one: "{n} Zahl: ihre Nummer im Vokabular"
       other: "{n} Zahlen: ihre Nummern im Vokabular"
     added_text:
-      one: "davon {n} vom OUTPUT angehängt"
-      other: "davon {n} vom OUTPUT angehängt"
+      one: "davon {n} von der Ausgabe angehängt"
+      other: "davon {n} von der Ausgabe angehängt"
     column_label_text: "{texte} → Token {token} → Kennung {id}"
     produced_label_text: "{texte} → Token {token} → Kennung {id}, von der Engine gezogen und angehängt"
     bos_text: "Vor diesen Tokens liest die Engine auch {bos}: das Textanfangs-Token, das dieses Modell verlangt."
@@ -128,7 +154,7 @@ stages:
       Ein Beispiel der Zerlegung, nicht die dieses Modells: Sein Tokenizer liegt beim Anbieter.
       Für Ihren Text gibt HarnessLab nur die Schätzung daneben an.
   transfo:
-    title_text: "TRANSFORMATION"
+    title_text: "Transformation"
     subtitle_text: "die Zahlen durchlaufen die Schichten (die Rechenstufen) des Modells"
     tag_text: "Illustrativ · echte Dimensionen"
     link_text: "der Vektor des letzten Tokens wird mit dem ganzen Vokabular verglichen"
@@ -166,7 +192,7 @@ stages:
           Die Vektoren durchlaufen die {couches} Schichten des Modells, jede mit Attention und
           danach MLP. Jede Schicht fügt dem Vektor etwas hinzu, ohne zu löschen, was er trug.
       final:
-        title_text: "Der Vektor des letzten Tokens geht zum OUTPUT"
+        title_text: "Der Vektor des letzten Tokens geht zur Ausgabe"
         text_text: >-
           Nur der Vektor des letzten Tokens dient der Vorhersage: er fasst alles Vorherige
           zusammen. Er wird mit jedem Token des Vokabulars verglichen (Stufe 3).
@@ -210,7 +236,7 @@ stages:
         Experten.
       layers_text: "Schicht 3 … Schicht {couches}: Attention, dann MLP, jedes Mal"
       layers_unknown_text: "Schicht 3 … letzte Schicht: Attention, dann MLP, jedes Mal"
-      final_text: "zum OUTPUT: mit den {vocabulaire} Tokens des Vokabulars verglichen"
+      final_text: "zur Ausgabe: mit den {vocabulaire} Tokens des Vokabulars verglichen"
     panel:
       facts_title_text: "In Wirklichkeit, für {modele}"
       width_text: "Vektoren aus {dimension} Zahlen"
@@ -257,7 +283,7 @@ stages:
       Architektur für dieses Modell nicht gelesen: standardmäßig das Schema des dichten
       Decoder-Transformers (die häufigste Architektur von LLMs).
   output:
-    title_text: "OUTPUT"
+    title_text: "Ausgabe"
     subtitle_text: "vom Vektor zum nächsten Token"
     tag_text: "Echt · Wahrscheinlichkeiten und Ziehung"
     steps:
@@ -368,6 +394,13 @@ vectorization:
 
 sampling:
   reset_text: "Zurück zu den Werten des Harness"
+  view_label_text: "Anzeige der Einstellungen"
+  view_essential_text: "Wesentlich"
+  view_full_text: "Vollständig"
+  view_essential_note_text: >-
+    Modus „Wesentlich“: Nur die Temperatur wirkt. Die anderen Einstellungen stehen auf ihrem
+    neutralen Wert, ohne Wirkung, solange Sie im Modus „Wesentlich“ sind; „Vollständig“ zeigt
+    sie und stellt Ihre Werte wieder her.
   unsupported_text: "Nicht einstellbar"
   settings:
     temperature:
@@ -498,7 +531,9 @@ distribution:
   chance_text: "Chance, gezogen zu werden"
   dropped_text: "verworfen"
   kept_text: "{gardes} Kandidaten behalten unter den {lus} wahrscheinlichsten gelesenen."
-  more_text: "… und {reste} weitere gelesene Kandidaten, weiter unten, nicht angezeigt."
+  more_text:
+    one: "… und {reste} weiterer gelesener Kandidat, weiter unten, nicht angezeigt."
+    other: "… und {reste} weitere gelesene Kandidaten, weiter unten, nicht angezeigt."
   tail_text: "Rest des Vokabulars"
   tail_help_text: >-
     HarnessLab behält die {lus} wahrscheinlichsten Kandidaten jedes Tokens; der Rest des

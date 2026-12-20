@@ -968,6 +968,31 @@ body.llm-page {
   flex: none;
 }
 
+/* F4: the Draw's title and the « Essentiel / Complet » toggle on one line (the stage stays
+   within 1366 x 768); the toggle goes under the title when the line is too short. */
+.llm-output-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-1) var(--spacing-3);
+  margin: 0;
+}
+
+.llm-output-head .llm-output-title {
+  margin: 0;
+}
+
+.llm-view-toggle {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+/* The hit target's height exactly, no taller than it. */
+.llm-view-toggle .llm-button-secondary {
+  line-height: 1;
+}
+
 .llm-output-knobs .llm-actions .llm-note {
   margin: 0;
 }
@@ -1067,6 +1092,11 @@ body.llm-page {
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: var(--spacing-3) var(--spacing-5);
   margin: var(--spacing-3) 0;
+}
+
+.sampling-row[hidden],
+.sampling-row.is-compact[hidden] {
+  display: none;
 }
 
 .sampling-row {
@@ -1499,6 +1529,15 @@ body.llm-page {
 .llm-questions-list {
   margin: 0;
   padding-left: var(--spacing-4);
+}
+
+.llm-question summary {
+  cursor: pointer;
+}
+
+.llm-answer {
+  margin: var(--spacing-1) 0 var(--spacing-1) var(--spacing-3);
+  color: var(--color-ink-soft);
 }
 
 .llm-questions-list li + li {
