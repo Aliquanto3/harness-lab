@@ -1268,6 +1268,19 @@ function renderTrifectaBand() {
   band.replaceChildren(...(state ? [trifectaView(state, { onGo: goToBrick, id: "trifecta-card" })] : []));
 }
 
+// The page Sécurité's « Lancer ce scénario »: `/?scenario=<id>` launches it once, then the
+// address drops the parameter (a reload does not launch it again). An unknown id does nothing.
+function launchFromQuery() {
+  const params = new URLSearchParams(location.search);
+  const id = params.get("scenario");
+  if (!id) return;
+  params.delete("scenario");
+  const rest = params.toString();
+  history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
+  if (!findScenario(id)) return;
+  scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
+}
+
 // « Aller au réglage »: the brick card that removes the side, scrolled to, its switch focused.
 function goToBrick(brickId) {
   const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
@@ -8344,6 +8357,7 @@ async function boot() {
   }
   render();
   loadModelList();
+  launchFromQuery(); // E1
 
   // Replay the whole journal: a reload rebuilds past and in-progress turns (AD-1). Once it
   // reaches the snapshot's tip, the page says so (`data-journal-replayed`, read by the E2E run).

@@ -684,6 +684,15 @@ function renderTrifecta(state) {
   section.replaceChildren(trifectaView(state, { goHref: "/" }));
 }
 
+// E1: the page « à remplir » while the agent has done nothing (`/api/security`'s `empty`): the
+// block at the head, the cards greyed below it with « Rien à montrer pour l'instant ». The first
+// event of the agent (a tool, a hook, a validation, a journal entry) removes it for good.
+function setFilling(empty) {
+  document.body.classList.toggle("sec-filling", empty);
+  $("sec-fill").hidden = !empty;
+  document.querySelectorAll(".sec-fill-nothing").forEach((node) => (node.hidden = !empty));
+}
+
 // ---------- load, then live ----------
 
 async function load() {
@@ -693,6 +702,7 @@ async function load() {
   ]);
   renderQuestions(security.questions);
   renderTrifecta(security.trifecta);
+  setFilling(Boolean(security.empty));
   renderPath(security.controls, security.counts);
   renderMatrix(security.risk_matrix);
   renderControls(security.controls);
@@ -710,7 +720,11 @@ function openStream() {
   // Story 1 (CAP-2): the Journal's model calls, and the model each one ran on.
   for (const kind of BAR_MODEL_KINDS) source.addEventListener(kind, (event) => feedBar(JSON.parse(event.data)));
   source.addEventListener("bricks_changed", (event) => renderTrifecta(JSON.parse(event.data).payload.trifecta));
+  for (const kind of ["tool_started", "hook_decided", "approval_requested"]) {
+    source.addEventListener(kind, () => setFilling(false));
+  }
   source.addEventListener("security_event", (event) => {
+    setFilling(false);
     const envelope = JSON.parse(event.data);
     feedBar(envelope);
     const entry = envelope.payload;
