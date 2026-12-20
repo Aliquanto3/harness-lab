@@ -110,7 +110,7 @@ development_status:
   k14-voir-exemple-enregistre: backlog
   # Lots L, M, P (spec-harness-lab-v2-agents)
   l0-banc-routage-tache-modele-leger: review
-  l1-contrats-partages-lots-m-p: review
+  l1-contrats-partages-lots-m-p: done
   l2-cible-modele-appel-socle-sans: backlog
   l3-sous-agent-autre-modele-seance: backlog
   l4-sous-agent-autre-modele-carte: backlog
