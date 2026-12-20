@@ -1,0 +1,122 @@
+{
+ "variant": "rules",
+ "label": "headroom-0.38.0",
+ "ratio_target": 0.5,
+ "host": "poste de dev, à remesurer (Windows-11-10.0.26300-SP0)",
+ "date": "2026-12-20T23:02:52+00:00",
+ "rows": [
+  {
+   "id": "outil-json-commandes",
+   "kind": "tool",
+   "chars": 1185,
+   "seconds": 3.22,
+   "chars_after": 924,
+   "ratio": 0.78,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "[{\"id\":\"CMD-4465\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":120},{\"id\":\"CMD-4466\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":121},{\"id\":\"CMD-4467\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":122},{\"id\":\"CMD-4468\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":123},{\"id\":\"CMD-4469\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":124},{\"id\":\"CMD-4470\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":125},{\"id\":\"CMD-4471\",\"client\":\"Exemplia\",\"statut\":\"retard de livraison\",\"montant\":126},{\"id\":\"CMD-4472\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":130},{\"id\":\"CMD-4473\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":131},{\"id\":\"CMD-4474\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":132},{\"id\":\"CMD-4475\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":133},{\"id\":\"CMD-4476\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":134},{\"id\":\"CMD-4477\",\"client\":\"Exemplia\",\"statut\":\"livree\",\"montant\":135}]"
+  },
+  {
+   "id": "outil-journal-serveur",
+   "kind": "tool",
+   "chars": 1593,
+   "seconds": 0.02,
+   "chars_after": 1593,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "2026-12-18 09:00:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:02:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:04:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:06:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:08:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:10:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:12:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:14:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:16:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:18:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:20:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:22:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:25:40 ERREUR srv-compta-02 disque plein sur /var/lib/compta\n2026-12-18 09:26:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:28:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:30:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:32:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:34:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:36:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-12-18 09:38:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s"
+  },
+  {
+   "id": "outil-fichier-config",
+   "kind": "tool",
+   "chars": 506,
+   "seconds": 0.0,
+   "chars_after": 506,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "# Configuration du service de relance, lue par l'outil read_file.\n[service]\nnom = \"relance\"\nport = 8443\ntimeout_s = 45\nnouvelle_tentative = 3\njournal = \"/var/log/relance.log\"\n\n# Le mode degrade coupe l'envoi des courriels et garde seulement les alertes.\n[alertes]\nmode_degrade = true\ncanal = \"astreinte\"\n# Cette section est conservee pour compatibilite avec l'ancienne version du service, elle n'est plus lue depuis la version 3 et peut etre supprimee sans effet.\n[ancien]\nactif = false\nhote = \"localhost\"\n"
+  },
+  {
+   "id": "outil-page-web",
+   "kind": "tool",
+   "chars": 568,
+   "seconds": 0.0,
+   "chars_after": 568,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Salon de la logistique : programme de la semaine. Le salon se tient du 14 au 17 janvier Ã  Lyon. Les confÃ©rences ont lieu dans 3 salles, ouvertes de 9 h Ã  18 h. L'entrÃ©e est gratuite sur inscription. Un service de navette relie la gare de la Part-Dieu au parc des expositions toutes les 15 minutes. Le dÃ©jeuner est proposÃ© sur place par plusieurs traiteurs. La remise des prix a lieu le dernier jour, le 17 janvier, Ã  16 h. Pour toute question, un formulaire de contact est disponible en bas de page. Cookies : ce site utilise des cookies pour mesurer sa frÃ©quentation."
+  },
+  {
+   "id": "outil-liste-resultats",
+   "kind": "tool",
+   "chars": 2207,
+   "seconds": 0.0,
+   "chars_after": 2207,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Facture 2026-100 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-101 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-102 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-103 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-104 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-105 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-106 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-107 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-108 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-109 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-110 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-111 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-112 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-113 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-114 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-115 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-116 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-117 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-118 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-119 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-120 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-121 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-122 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-123 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-124 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-125 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-126 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-127 : fournisseur Dupont SA, montant 1 200 euros, statut payÃ©e\nFacture 2026-199 : fournisseur Dupont SA, montant 1 200 euros, statut contestÃ©e"
+  },
+  {
+   "id": "rag-astreinte",
+   "kind": "rag",
+   "chars": 1215,
+   "seconds": 0.0,
+   "chars_after": 1215,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Cette annexe de la procÃ©dure de gestion de crise liste les contacts Ã  joindre en dehors des heures ouvrÃ©es, jour et nuit, selon le domaine concernÃ©.\n\nAstreinte sÃ©curitÃ©, Ã  joindre en premier pour tout incident majeur de nuit ou le week-end : le numÃ©ro unique d'astreinte est le 06 07 08 09 10, suivi d'un rÃ©pondeur qui bascule vers la personne de la semaine. La rotation change chaque lundi Ã  9 heures ; la personne d'astreinte de la semaine est annoncÃ©e sur l'intranet.\n\nAstreinte infrastructure, pour une panne de serveur ou de rÃ©seau : poste 4100, puis 06 11 12 13 14 si aucune rÃ©ponse en 15 minutes. Astreinte communication, pour prÃ©parer un message externe en urgence : poste 4200. Astreinte juridique, pour une question de notification rÃ©glementaire : poste 4300.\n\nSi la personne d'astreinte sÃ©curitÃ© ne rÃ©pond pas dans les 30 minutes, l'appel est escaladÃ© directement au responsable de la sÃ©curitÃ© des systÃ¨mes d'information, puis au directeur gÃ©nÃ©ral si celui-ci reste injoignable Ã  son tour.\n\nChaque appel d'astreinte est consignÃ©, avec l'heure, le motif et la personne jointe, dans le registre tenu par l'Ã©quipe d'exploitation, consultÃ© lors du retour d'expÃ©rience qui suit tout incident de niveau 2 ou 3."
+  },
+  {
+   "id": "rag-deplacements",
+   "kind": "rag",
+   "chars": 1720,
+   "seconds": 0.0,
+   "chars_after": 1720,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Tout dÃ©placement professionnel est validÃ© Ã  l'avance par le manager dans l'outil de rÃ©servation Voyagex, qui applique automatiquement les rÃ¨gles ci-dessous. Une rÃ©servation faite en dehors de Voyagex n'est remboursÃ©e qu'Ã  titre exceptionnel, sur justification Ã©crite.\n\nLe train est obligatoire pour tout trajet de moins de 4 heures et demie, en seconde classe. La premiÃ¨re classe est admise pour un trajet de plus de 3 heures rÃ©servÃ© la veille du dÃ©part ou le jour mÃªme, quand elle ne coÃ»te pas plus de 20 % de plus que la seconde. L'avion n'est autorisÃ© qu'au-delÃ  de 4 heures et demie de train, en classe Ã©conomique, et la classe affaires est rÃ©servÃ©e aux vols de plus de 7 heures.\n\nLa nuit d'hÃ´tel est remboursÃ©e dans la limite de 130 euros Ã  Paris et de 95 euros dans les autres villes, petit dÃ©jeuner compris. Un repas pris en dÃ©placement est remboursÃ© jusqu'Ã  22 euros ; le repas pris avec un client est remboursÃ© sur facture, Ã  hauteur de 60 euros par personne, avec le nom de l'entreprise invitÃ©e.\n\nL'usage d'un vÃ©hicule personnel donne droit aux indemnitÃ©s kilomÃ©triques du barÃ¨me en vigueur, sur un trajet calculÃ© par Voyagex. Les taxis et les voitures avec chauffeur ne sont remboursÃ©s qu'en l'absence de transport en commun, ou aprÃ¨s 22 heures.\n\nLes notes de frais sont saisies dans l'application NotaFrais au plus tard 30 jours aprÃ¨s la dÃ©pense, avec la photo de chaque justificatif. Au-delÃ  de 90 jours, une dÃ©pense n'est plus remboursÃ©e. Le remboursement est versÃ© avec la paie du mois suivant la validation par le manager.\n\nPour un dÃ©placement de plus de 5 jours, une avance sur frais peut Ãªtre demandÃ©e, dans la limite de 800 euros. Elle est rÃ©gularisÃ©e sur la premiÃ¨re note de frais qui suit le retour."
+  },
+  {
+   "id": "rag-mots_de_passe",
+   "kind": "rag",
+   "chars": 1990,
+   "seconds": 0.0,
+   "chars_after": 1990,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Chez Exemplia, un mot de passe de compte utilisateur compte au minimum 14 caractÃ¨res. La longueur compte davantage que la complexitÃ© : une phrase de passe de quatre ou cinq mots sans lien entre eux est recommandÃ©e, par exemple une suite de mots tirÃ©s au hasard et sÃ©parÃ©s par des tirets. Les comptes d'administration, eux, exigent au moins 20 caractÃ¨res, et leur mot de passe est gÃ©nÃ©rÃ© par le coffre-fort de l'Ã©quipe d'exploitation.\n\nUn mot de passe n'expire plus Ã  date fixe. Il n'est changÃ© qu'en cas de soupÃ§on de compromission, d'apparition dans une fuite de donnÃ©es publique ou de dÃ©part d'un administrateur qui le connaissait. Dans ces cas, le changement doit intervenir dans les 12 heures qui suivent l'alerte de l'Ã©quipe sÃ©curitÃ©.\n\nLe gestionnaire de mots de passe officiel s'appelle Coffrix. Il est installÃ© sur tous les postes et chaque collaborateur y range ses mots de passe professionnels. Il est interdit de noter un mot de passe sur papier, dans un fichier texte ou dans la messagerie, et de rÃ©utiliser un mot de passe professionnel sur un site personnel.\n\nL'authentification Ã  deux facteurs est obligatoire pour la messagerie, l'accÃ¨s Ã  distance et tous les outils en ligne. Le second facteur est l'application ExempliaPass sur le tÃ©lÃ©phone professionnel ; une clÃ© physique de sÃ©curitÃ© est remise aux administrateurs et aux membres du comitÃ© de direction.\n\nAprÃ¨s 5 tentatives de connexion Ã©chouÃ©es, un compte est verrouillÃ© pendant 15 minutes. Au troisiÃ¨me verrouillage dans la mÃªme journÃ©e, le compte reste bloquÃ© jusqu'Ã  l'intervention du support, joignable au poste 3100.\n\nUn contrÃ´le automatique compare chaque nouveau mot de passe Ã  une liste de 100 000 mots de passe courants ou dÃ©jÃ  divulguÃ©s : un mot de passe prÃ©sent dans cette liste est refusÃ©, mÃªme s'il compte plus de 14 caractÃ¨res.\n\nLe support informatique ne demande jamais un mot de passe, ni par tÃ©lÃ©phone, ni par courriel. Toute demande de ce genre est une tentative d'hameÃ§onnage Ã  signaler immÃ©diatement."
+  },
+  {
+   "id": "rag-sauvegardes",
+   "kind": "rag",
+   "chars": 1866,
+   "seconds": 0.0,
+   "chars_after": 1866,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Les donnÃ©es d'Exemplia suivent la rÃ¨gle 3-2-1 : au moins 3 copies de chaque donnÃ©e, sur 2 supports diffÃ©rents, dont 1 copie conservÃ©e hors du site principal. Cette rÃ¨gle s'applique aux serveurs de fichiers, aux bases de donnÃ©es des applications et Ã  la messagerie.\n\nLa sauvegarde complÃ¨te des serveurs a lieu chaque dimanche Ã  2 h du matin. Chaque nuit de la semaine, Ã  22 h, une sauvegarde incrÃ©mentale copie uniquement ce qui a changÃ© depuis la veille. Les bases de donnÃ©es critiques, comme la comptabilitÃ© et la gestion des clients, sont en plus sauvegardÃ©es toutes les 4 heures en journÃ©e.\n\nLes sauvegardes quotidiennes sont conservÃ©es 35 jours, les sauvegardes hebdomadaires 12 semaines et une sauvegarde mensuelle est gardÃ©e 7 ans pour les obligations comptables. Une copie hebdomadaire est Ã©crite sur bande, puis dÃ©connectÃ©e du rÃ©seau et rangÃ©e dans un coffre situÃ© dans un second bÃ¢timent, Ã  30 kilomÃ¨tres du siÃ¨ge : elle reste hors d'atteinte d'un ranÃ§ongiciel.\n\nLes objectifs de reprise sont fixÃ©s par application. Pour les applications critiques, la perte de donnÃ©es maximale admise est de 4 heures et le service doit repartir en moins de 8 heures. Pour les autres applications, la perte admise est de 24 heures et le dÃ©lai de reprise de 2 jours ouvrÃ©s.\n\nUn test de restauration est menÃ© chaque mois sur un Ã©chantillon de 10 fichiers tirÃ©s au hasard, et chaque semestre sur une application complÃ¨te, dans un environnement isolÃ©. Le rÃ©sultat de chaque test est consignÃ© dans le registre de l'Ã©quipe d'exploitation ; un Ã©chec est traitÃ© comme un incident de niveau 2.\n\nLes postes de travail ne sont pas sauvegardÃ©s : chaque collaborateur enregistre ses documents dans son espace rÃ©seau ou dans l'espace de son Ã©quipe, qui eux le sont. Un fichier supprimÃ© par erreur peut Ãªtre restaurÃ© par le support pendant les 35 jours de conservation, sur simple demande."
+  },
+  {
+   "id": "rag-classification",
+   "kind": "rag",
+   "chars": 1955,
+   "seconds": 0.0,
+   "chars_after": 1955,
+   "ratio": 1.0,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "Toute information produite ou reÃ§ue par Exemplia porte l'un des 4 niveaux de classification suivants : Public, Interne, Confidentiel et Secret. Par dÃ©faut, un document sans marquage est traitÃ© comme Interne.\n\nLe niveau Public concerne ce qui peut Ãªtre publiÃ© sans dommage : plaquettes commerciales, offres d'emploi, communiquÃ©s de presse. Le niveau Interne couvre le fonctionnement courant : notes de service, organigrammes, procÃ©dures. Le niveau Confidentiel protÃ¨ge ce dont la divulgation nuirait Ã  Exemplia ou Ã  ses clients : contrats, donnÃ©es personnelles, rÃ©sultats financiers avant publication. Le niveau Secret est rÃ©servÃ© Ã  une liste courte d'informations stratÃ©giques, comme les projets de rachat ou les plans de continuitÃ© dÃ©taillÃ©s.\n\nLe niveau est choisi par l'auteur du document et indiquÃ© dans le pied de page de chaque page, ainsi que dans l'objet des courriels, entre crochets, par exemple Â« [CONFIDENTIEL] Â». Le propriÃ©taire de l'information, en gÃ©nÃ©ral le responsable du service, peut relever ou abaisser ce niveau.\n\nUn document Confidentiel ne quitte le rÃ©seau d'Exemplia que chiffrÃ©, avec l'outil de partage sÃ©curisÃ© Transvault ; le lien de partage expire au bout de 7 jours. Un document Secret n'est jamais envoyÃ© par courriel : il se consulte uniquement dans la salle de donnÃ©es, sur un poste sans connexion Ã  internet, et chaque consultation est inscrite dans un registre signÃ©.\n\nLes documents papier Confidentiel et Secret sont rangÃ©s dans une armoire fermÃ©e Ã  clÃ© et dÃ©truits au broyeur de niveau P-5. Les impressions de ces niveaux passent par l'impression sÃ©curisÃ©e : le document ne sort qu'aprÃ¨s la prÃ©sentation du badge devant l'imprimante.\n\nChaque annÃ©e, en janvier, le responsable de chaque service revoit la classification des 20 documents les plus consultÃ©s de son pÃ©rimÃ¨tre. Une erreur de classification n'est pas une faute, mais une information Secret diffusÃ©e par erreur doit Ãªtre signalÃ©e comme un incident de sÃ©curitÃ©."
+  }
+ ],
+ "file_mb": null,
+ "load_s": 2.0,
+ "ram_added_mb": 98
+}
