@@ -223,3 +223,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:14 · P0 · fusion · PR #282 MERGED fb2a0b93 · fb2a0b93
 - 2026-12-21 00:14 · P0 · attente humaine · jouer le relevé local et cloud (commandes en tête de rapport-banc-planification-v2.md, plafond 2 $), confirmer les seuils, avant P1 et P3 · fb2a0b93
 - 2026-12-21 00:14 · N6 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #285) · 4033b4cb
+- 2026-12-21 00:15 · J13 · second-avis · 3 medium (LLMLingua-2 retenu contre le critère, licences non marquées à vérifier, sorties en mojibake), 6 low · fce2287d
+- 2026-12-21 00:15 · J13 · review · lancé (Opus) · fce2287d
