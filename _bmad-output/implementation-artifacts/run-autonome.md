@@ -291,3 +291,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:51 · K5 · fusion · PR #290 MERGED 77db09f5 · 77db09f5
 - 2026-12-21 00:54 · Q7 · second-avis · 4 medium (Comparer montre la réponse rejetée, assertions de disponibilité tautologiques, grammaire du juge G5 non réutilisée, libellés anglais en fr et de), 5 low · 8ef8c243
 - 2026-12-21 00:54 · Q7 · review · lancé (Opus) · 8ef8c243
+- 2026-12-21 00:54 · N7 · dev · fini : dimensions d'un modèle servi lues dans l'en-tête GGUF, raison écrite si illisible, sonde traduite ; E2E llm_screen 76/76 · bd8e37af
+- 2026-12-21 00:54 · N7 · second-avis · lancé (Haiku) · bd8e37af
