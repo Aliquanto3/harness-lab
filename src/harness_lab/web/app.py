@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import (
@@ -39,7 +39,7 @@ from pydantic import (
 )
 from starlette.routing import Route
 
-from harness_lab import config, glossary
+from harness_lab import config, glossary, guide_search
 from harness_lab.mcp import architecture_server  # V1.2 story 20
 from harness_lab.messages import in_language, msg, render
 from harness_lab.models import catalog
@@ -643,6 +643,23 @@ def create_app(
             "language": language,
             "terms": [{"key": key, **entry} for key, entry in terms.items()],
         }
+
+    @app.get("/api/guide/search")
+    def api_guide_search(
+        q: Annotated[str, Query(max_length=guide_search.QUESTION_MAX_CHARS)],
+    ) -> dict[str, object]:
+        """H7: at most three passages of the guide, the glossary and the bricks' sheets for a
+        question, found by BM25 without any model (`guide_search`). Read only, like
+        `/api/glossary`: no session state, journal, cache, spend nor counter is touched, no
+        engine called; the index is the process's, shared by every session. A question empty
+        or of more than 200 characters: 422."""
+        query = q.strip()
+        if not query:
+            raise HTTPException(status_code=422, detail="q")
+        language = app_session.language
+        index = guide_search.index_for(language)
+        results = guide_search.search(index, query)
+        return {"language": index.lang, "query": query, "results": results}
 
     @app.get("/api/llm_lab")
     def api_llm_lab() -> dict[str, object]:
