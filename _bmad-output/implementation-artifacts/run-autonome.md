@@ -623,3 +623,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 09:36 · C3 · second-avis · 1 medium (volet masqué mis en scène quand même), 3 low · fc522ec0
 - 2026-12-20 09:36 · C3 · décision · orchestrateur : choix des volets remis à zéro seulement entre deux modules non nuls ; « 4 volets » non remis (état d'affichage) · fc522ec0
 - 2026-12-20 09:36 · C3 · review · lancé (Opus) · fc522ec0
+- 2026-12-20 09:38 · G8 · review · passe 1 : 1 Important low corrigé (texte « Pourquoi pas de poignée de main ? » après repli), 2 low du second avis corrigés, 1 reporté ; pas de passe 2 (aucun medium/high) ; E2E 72/72 · f1df98ff
+- 2026-12-20 09:38 · G8 · CI · verte 8/8 · f1df98ff
+- 2026-12-20 09:38 · G8 · fusion · PR #237 MERGED · 6b9aa9b8
