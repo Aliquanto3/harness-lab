@@ -661,3 +661,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 11:32 · C5 · review · passe 2 : 0 constat ; CA1 de cloud_catalog réaligné sur Scaleway (commit à part) ; E2E 64/64 · 48947dc1
 - 2026-12-20 11:33 · E3 · dev · lancé, étape 1 seulement : trois consignes témoins à relire par Anaël (point de contrôle), sans code · -
 - 2026-12-20 11:34 · E3 · attente humaine · trois consignes témoins (bare_llm 87 mots, rag 77, hooks 98) et structure brief/trainer_notes à relire par Anaël · -
+- 2026-12-20 11:39 · E3 · décision · Anaël « OK pour les recommandations » : ton et longueur des témoins validés ; phrase « L'agent tient en quelques lignes » au formateur ; « À retenir » visible tout de suite ; structure brief {see_text, do_text, remember_text} + trainer_notes_text + do_steps_text facultatif · -
