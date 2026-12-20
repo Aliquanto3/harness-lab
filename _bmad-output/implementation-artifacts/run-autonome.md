@@ -749,3 +749,6 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-20 13:42 · E1 · dev · étape 1 finie : déroulé (module 6 Sécurité, 45 min, 3 scénarios, règle du trio létal, page Sécurité à remplir), sources du trio non relues (pas d'accès web) · 362f69bf
 - 2026-12-20 13:42 · E1 · décision · orchestrateur : la carte « trio létal » est faite par E1, G2 la reprend · 362f69bf
 - 2026-12-20 13:42 · E1 · attente humaine · 4 questions de produit (place, raccourcis du programme, ton, refus et trio complet) · 362f69bf
+- 2026-12-20 13:43 · R3 · décision · Anaël : garder le choix de C2 (légende de la jauge masquée de 1280 à 1440 px) ; test et UX alignés par R4 · -
+- 2026-12-20 13:43 · E1 · sources · Willison 2025-06-16 et Beurer-Kellner et al. 2025-06-10 relus : l'auteur recommande d'éviter la combinaison des trois ; six patrons de conception nommés · -
+- 2026-12-20 13:43 · R4 · dev · lancé (Sonnet) · -
