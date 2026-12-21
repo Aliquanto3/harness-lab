@@ -448,3 +448,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:40 · P5 · décision · rebase sur Q14 par l'orchestrateur : 2 conflits dans app_session.py résolus des deux côtés (lecture de fichier masquée par les règles ET comptée dans le résumé ; table de règles du tour ET appel compté), refus par règle compté comme appel refusé ; 248 tests ciblés verts · 4ee03775
 - 2026-12-21 02:40 · K12 · CI · verte · bdd97841
 - 2026-12-21 02:40 · K12 · fusion · PR #305 MERGED 40a62a00 · 40a62a00
+- 2026-12-21 02:44 · P7 · review · passe 1 (Opus) : 3 Important corrigés (premier palier sans promesse quand le retrait est indisponible, « N tokens relus » au lieu d'un texte faux, critère 2 vérifié en local par local_server), 4 low ; rebasé ; PR #308 · e9f63a3f
+- 2026-12-21 02:44 · P7 · review · passe 2 lancée (Sonnet) · e9f63a3f
+- 2026-12-21 02:44 · P7 · attente humaine · rejouer la relecture du cache après un retrait avec llama-server ; décider de l'annonce du retrait dans la Vue humain (avec le report P6 de la carte de débordement) · e9f63a3f
