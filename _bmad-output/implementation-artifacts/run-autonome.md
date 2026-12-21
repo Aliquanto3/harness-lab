@@ -479,3 +479,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:35 · J12 · dev · lancé (Sonnet, documentation) · 213fdceb
 - 2026-12-21 03:38 · J12 · dev · fini (Sonnet) : section « Autres modèles » de docs/modeles.md, test des noms de boutons et des tables du toml cités ; 322 tests verts · 15329a0e
 - 2026-12-21 03:38 · J12 · second-avis · lancé (Haiku, exactitude de la doc contre le code) · 15329a0e
+- 2026-12-21 03:41 · J6 · dev · fini (Opus) : « Rendre actif » pour l'embedding, brique indisponible jusqu'à la reconstruction, index par modèle dans le dossier de données (index livré intact), durée chiffrée ou « inconnue » ; 6886 tests, E2E rag 62/62, rag_lab_no_index et other_models verts ; écarts consignés (raison other_model reformulée, --model du script) · 6b205ceb
+- 2026-12-21 03:41 · J6 · second-avis · lancé (Haiku) · 6b205ceb
