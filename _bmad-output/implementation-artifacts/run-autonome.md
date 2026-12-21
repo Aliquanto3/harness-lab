@@ -368,3 +368,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:40 · K4 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #300) · eb6353a7
 - 2026-12-21 01:41 · K11 · dev · fini : rangée d'ancres sous les onglets Construire (4) et Attaquer (3), focus sur le titre, adresse inchangée ; E2E rag, rag_lab_views, rag_lab_attack 85/85 · 8b3ea3d8
 - 2026-12-21 01:41 · K11 · second-avis · lancé (Haiku) · 8b3ea3d8
+- 2026-12-21 01:42 · K7 · second-avis · 1 medium prouvé (sur un parcours court, des briques restent « À découvrir » pour toujours), 5 low · f99299fd
+- 2026-12-21 01:42 · K7 · review · lancé (Opus) · f99299fd
