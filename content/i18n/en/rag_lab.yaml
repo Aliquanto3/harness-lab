@@ -1154,3 +1154,22 @@ sheets:
     sources:
       - label_text: "arXiv 2605.18490: LLM Wiki and RAG on 24 papers and 13 questions, about 21 times more tokens"
         url: "https://arxiv.org/html/2605.18490v1"
+
+# Q13: the LLM Wiki exported as OKF and its sheet. Sources read on 2026-12-21: the OKF v0.3
+# specification (github.com/open-knowledge-format/open-knowledge-format, SPEC.md) and the
+# AGENTS.md page (agents.md).
+wiki_okf:
+  button_text: "Export as OKF, without the HR pages"
+  hint_text: "Downloads the wiki as a zip file of Markdown pages in the OKF format, without the pages drawn from documents restricted to HR: a link to one of them becomes its plain name. Nothing leaves your computer."
+  failed_text: "The export failed: try again."
+  title_text: "OKF, a format for exchanging knowledge"
+  what_text: "OKF (Open Knowledge Format) is a folder of Markdown files, each one starting with a header that says what it is about, where it comes from and who wrote it. No tool is required: anyone who can open a text file can read it."
+  why_text: "It exists so that tools and agents can exchange knowledge together with its provenance (the documents it comes from) and its freshness (who wrote it, and when). The wiki exported here follows version 0.3: one page per document and per concept, an index and a log."
+  agents_text: "Do not mistake it for AGENTS.md: that file gives working instructions to an agent inside a repository (how to build, test, write). OKF describes concepts and cites their sources: it says what is known, not what to do."
+  links_text: "The workshop wiki's [[links]] are not OKF links. On export, each one becomes an ordinary Markdown link to the page's file; with no target page, the link is kept and stays broken, which OKF allows."
+  sources_text: "Sources, read on 21 December 2026 (OKF specification read: version 0.3)"
+  sources:
+    - label_text: "Open Knowledge Format: specification and repository"
+      url: "https://github.com/open-knowledge-format/open-knowledge-format"
+    - label_text: "AGENTS.md: a format of instructions for coding agents"
+      url: "https://agents.md/"

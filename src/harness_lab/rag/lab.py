@@ -744,6 +744,23 @@ class SheetText(_Strict):
     sources: list[SourceText] = Field(min_length=1)
 
 
+class WikiOkfTexts(_Strict):
+    """Q13: the « Exporter au format OKF » button of the Wiki card and its short sheet (what OKF
+    is, why it exists, how it differs from AGENTS.md and from the wiki's `[[links]]`), with its
+    dated sources."""
+
+    button_text: str = Field(min_length=1)
+    hint_text: str = Field(min_length=1)
+    failed_text: str = Field(min_length=1)
+    title_text: str = Field(min_length=1)
+    what_text: str = Field(min_length=1)
+    why_text: str = Field(min_length=1)
+    agents_text: str = Field(min_length=1)
+    links_text: str = Field(min_length=1)
+    sources_text: str = Field(min_length=1)  # « Sources, consultées le … »
+    sources: list[SourceText] = Field(min_length=1)
+
+
 class QuestionTypeTexts(_Strict):
     factual_text: str = Field(min_length=1)
     multi_hop_text: str = Field(min_length=1)
@@ -906,6 +923,7 @@ class RagLabContent(_Strict):
     # V1.2 story 5 (CAP-17): « kind.option » -> its sheet.
     sheets: dict[str, SheetText] = {}
     tree: TreeTexts  # V1.2 story 16 (CAP-12)
+    wiki_okf: WikiOkfTexts  # Q13
 
     @model_validator(mode="after")
     def _every_kind_option_and_setting(self) -> RagLabContent:

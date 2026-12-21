@@ -905,6 +905,25 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
 
+    @app.get("/api/rag_lab/wiki/okf")
+    def rag_lab_wiki_okf(profile: Literal["no_hr", "all"] = "no_hr") -> Response:
+        """Q13: the LLM Wiki as an OKF bundle, a zip made in memory and downloaded (nothing
+        is written, nothing leaves). `profile=no_hr` (the default, the button's) leaves out
+        the pages of `hr` audience, `profile=all` exports every page. 409 with its reason
+        when the profile leaves no page."""
+        try:
+            body = app_session.export_rag_lab_wiki_okf(profile)
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        name = f"harness-lab-wiki-okf-{app_session.language}.zip"
+        return Response(
+            body,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
     @app.post("/api/rag_lab/pageindex/reset")
     def rag_lab_pageindex_reset() -> dict[str, object]:
         """V1.2 story 11: PageIndex's rebuilt summaries deleted, the shipped tree read again;

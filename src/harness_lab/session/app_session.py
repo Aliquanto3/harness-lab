@@ -35,7 +35,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from itertools import accumulate
 from pathlib import Path, PurePosixPath
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 import httpx
 import yaml
@@ -232,6 +232,7 @@ from harness_lab.rag import (
 from harness_lab.rag import graph as rag_graph
 from harness_lab.rag import index as rag_index
 from harness_lab.rag import lab as rag_lab
+from harness_lab.rag import okf as rag_okf
 from harness_lab.rag import pageindex as rag_pageindex
 from harness_lab.rag import raptor as rag_raptor
 from harness_lab.rag import sheets as rag_sheets
@@ -871,6 +872,17 @@ def _join_fr(items: list[str]) -> str:
 
 def _ms(seconds: float) -> int:
     return round(seconds * 1000)
+
+
+def _okf_blocked(book: rag_wiki.Wiki, profile: str) -> Message | None:
+    """Q13: why the OKF export of `profile` would be empty (no page at all, or only pages of
+    `hr` audience that `no_hr` leaves out), else `None`."""
+    listed = book.listed()
+    if not listed:
+        return Message("session.rag_lab.okf_empty")
+    if profile == "no_hr" and all(p.audience == "hr" for p in listed):
+        return Message("session.rag_lab.okf_only_hr")
+    return None
 
 
 @dataclass(frozen=True)
@@ -12405,6 +12417,7 @@ class AppSession:
         audiences = {d.id: d.audience for d in content.documents}
         book = rag_wiki.load_wiki(documents, lang, config.rag_lab_dir(), audiences)
         findings = rag_wiki.lint(book, documents, lang)
+        okf_blocked = _okf_blocked(book, "no_hr")  # the button's profile
         rebuilt = book.rebuilt
         mark = (
             rag_lab._t("wiki.mark_rebuilt", lang, model=rebuilt.model)
@@ -12472,8 +12485,34 @@ class AppSession:
             "estimate_text": estimate_text,
             "rebuilt": rebuilt is not None,
             "rebuild_blocked_text": render(blocked, lang) if blocked else None,
+            "okf_blocked_text": render(okf_blocked, lang) if okf_blocked else None,
             "error_text": book.error,
         }
+
+    def export_rag_lab_wiki_okf(self, profile: Literal["no_hr", "all"] = "no_hr") -> bytes:
+        """`GET /api/rag_lab/wiki/okf` (Q13): the wiki read now, as an OKF bundle (a zip in
+        memory, nothing written). Refused (409) when the profile leaves no page. The root
+        header names the license of the shipped corpus only while the work copy adds or
+        appends nothing: the learner's own text carries none. No lock, any state: it only
+        reads, like the Wiki card, and a rebuild replaces its file whole (`_replace`)."""
+        content = self._rag_content
+        lang = self._language
+        if content is None:
+            raise SendRefused(Message("session.rag_lab.okf_empty"))
+        copy = workcopy.load(lang)
+        documents = workcopy.documents(content, lang, copy)
+        audiences = {d.id: d.audience for d in content.documents}
+        book = rag_wiki.load_wiki(documents, lang, config.rag_lab_dir(), audiences)
+        own_text = bool(copy.added or copy.appended)
+        blocked = _okf_blocked(book, profile)
+        if blocked is not None:
+            raise SendRefused(blocked)
+        try:
+            return rag_okf.export_bundle(
+                book, lang, profile, license=None if own_text else rag_okf.SHIPPED_LICENSE
+            )
+        except ValueError:
+            raise SendRefused(Message("session.rag_lab.okf_empty")) from None
 
     def _rag_lab_pageindex(self, blocked: Message | None) -> dict[str, Any] | None:
         """V1.2 story 11: what the page's « Arbre » card shows: who wrote the tree read (the

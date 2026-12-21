@@ -613,6 +613,8 @@ session:
     update_unknown_operation: "Unbekannte Operation: {op}."
     update_unknown_doc: "Das Dokument {doc} ist nicht in der Arbeitskopie des Korpus."
     update_chunking: "Die Korpusaktualisierung wird nur für die Zerlegung nach Absätzen gemessen: Wählen Sie sie, oder stellen Sie die gelieferte Kette wieder her."
+    okf_empty: "Das Wiki hat keine Seite zum Exportieren: Der aktive Korpus hat kein Dokument, oder alle sind entfernt. Fügen Sie ein Dokument hinzu oder stellen Sie es wieder her, dann exportieren Sie."
+    okf_only_hr: "Alle Seiten des Wikis stammen aus Dokumenten, die der Personalabteilung vorbehalten sind und die der Export auslässt: Er wäre leer. Fügen Sie ein für alle offenes Dokument hinzu oder stellen Sie es wieder her, dann exportieren Sie."
     rebuild_no_model: "Kein Modell in der Werkstatt geladen: Laden Sie ein Modell, um die Kontexte neu zu schreiben."
     rebuild_expected: "Ein Modellaufruf pro Ausschnitt ({chunks} bei der gelieferten Größe), je einige Sekunden auf der CPU: rechnen Sie mit mehreren Minuten. „Anhalten“ behält die bereits neu geschriebenen Kontexte."
     noun:
@@ -1619,6 +1621,10 @@ rag_lab:
       empty_concept: "{page}: kein Dokument nennt diesen Begriff mehr"
       missing_concept: "{page}: Begriff, den der Korpus verlangt, ohne Seite (Wiki neu kompilieren)"
       stale_synthesis: "{page}: Synthese für einen anderen Text geschrieben, nach der Regel neu berechnet"
+  okf:
+    description: "Das LLM Wiki von HarnessLab im OKF-Format exportiert: {pages} Markdown-Seite(n), eine pro Dokument und eine pro Konzept."
+    log_title: "Änderungsprotokoll"
+    log_entry: "Wiki von HarnessLab {version} exportiert: {pages} Seite(n)."
   query:
     input: "Frage: {question}."
     input_history: "Frühere Fragen der Werkstatt: {history}."

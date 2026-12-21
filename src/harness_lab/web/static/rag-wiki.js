@@ -16,6 +16,7 @@ import {
   renderBusy,
   renderCurrent,
   store,
+  text,
 } from "./rag.js";
 
 const state = { error: null };
@@ -83,9 +84,17 @@ function wikiCard() {
   reset.id = "rag-wiki-reset";
   reset.disabled = blocked || !info.rebuilt;
   reset.addEventListener("click", resetWiki);
-  buttons.append(rebuild, reset);
+  const okf = el("button", "rag-button-secondary", text("wiki_okf.button_text"));
+  okf.type = "button";
+  okf.id = "rag-wiki-okf";
+  okf.disabled = Boolean(info.okf_blocked_text);
+  okf.title = info.okf_blocked_text || text("wiki_okf.hint_text");
+  okf.addEventListener("click", exportOkf);
+  buttons.append(rebuild, reset, okf);
   box.append(buttons);
   if (info.rebuild_blocked_text) box.append(el("p", "rag-note", info.rebuild_blocked_text));
+  if (info.okf_blocked_text) box.append(el("p", "rag-note rag-wiki-okf-blocked", info.okf_blocked_text));
+  box.append(okfSheet());
   const job = store.rebuild;
   if (job && !job.ended && job.total) {
     box.append(el("p", "rag-contexts-progress", t("rag.wiki_progress", { done: fmtInt(job.done), total: fmtInt(job.total) })));
@@ -97,6 +106,54 @@ function wikiCard() {
   if (info.error_text) box.append(el("p", "rag-stage-error", info.error_text));
   if (state.error) box.append(el("p", "rag-stage-error", state.error));
   return box;
+}
+
+// The short sheet on OKF: what it is, why it exists, how it differs from AGENTS.md and from the
+// wiki's [[links]]; its sources are dated (`wiki_okf` of content/rag_lab.yaml).
+function okfSheet() {
+  const sheet = el("details", "rag-wiki-okf-sheet");
+  sheet.id = "rag-wiki-okf-sheet";
+  sheet.append(el("summary", "", text("wiki_okf.title_text")));
+  for (const key of ["what", "why", "agents", "links"]) {
+    sheet.append(el("p", "rag-note", text(`wiki_okf.${key}_text`)));
+  }
+  sheet.append(el("p", "rag-note", text("wiki_okf.sources_text")));
+  const sources = el("ul", "rag-wiki-okf-sources");
+  for (const source of store.content?.wiki_okf?.sources ?? []) {
+    const item = el("li", "");
+    const link = el("a", "", source.label_text);
+    link.href = source.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    item.append(link);
+    sources.append(item);
+  }
+  sheet.append(sources);
+  return sheet;
+}
+
+// « Exporter au format OKF »: the session builds the zip, the browser saves it; nothing leaves.
+async function exportOkf() {
+  state.error = null;
+  try {
+    const response = await fetch("/api/rag_lab/wiki/okf");
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      state.error = typeof body.detail === "string" ? body.detail : text("wiki_okf.failed_text");
+    } else {
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "wiki-okf.zip";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    state.error = text("wiki_okf.failed_text");
+  }
+  renderCurrent();
 }
 
 async function rebuildWiki() {
