@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -252,13 +254,19 @@ def test_the_report_has_a_row_per_structure_and_size_with_every_column(bench):
 
 
 def test_the_replay_commands_come_first_and_run_in_powershell(bench):
-    commands = bench.commands_for(120.0)
+    from harness_lab import config
+
+    commands = bench.commands_for(120.0, 8192)
     assert commands, "at least one command to replay"
     for command in commands:
         assert "\\\n" not in command and "\n" not in command  # one line, no continuation
-        assert '$env:HARNESS_LAB_DATA_DIR = "' in command
+        # a new temporary data folder per launch, never the user's
+        assert "$env:HARNESS_LAB_DATA_DIR = Join-Path $env:TEMP (" in command
         assert "Remove-Item Env:OPENROUTER_API_KEY" in command
         assert "uv run python tools/bench/local_rebuild_bench.py" in command
+    run = commands[0]
+    assert f"\\HarnessLab\\models\\{config.DEFAULT_MODEL_FILE}" in run  # the default local model
+    assert "--window 8192 --objective-s 120" in run
     text = report_for(bench, runs_with(bench, {2000: 1.0}))
     assert text.index("## À rejouer par Anaël") < text.index("## Structure × taille")
 
@@ -302,3 +310,203 @@ def test_a_measured_report_is_archived_and_never_replaced_by_a_template(bench, t
 def test_the_script_never_writes_harness_lab_toml(bench):
     source = _PATH.read_text(encoding="utf-8")
     assert 'harness-lab.toml"' not in source.replace("`harness-lab.toml`", "")
+
+
+# ---------- the command line, the data folder, one process per structure ----------
+
+
+def test_answers_cut_at_the_reserve_are_counted_apart(bench, texts, tmp_path):
+    from dataclasses import replace
+
+    clock = bench.FakeClock()
+    fake = bench.FakeGenerator(clock)
+    run, _ = bench.run_cell(
+        "pageindex",
+        bench.sample_text(texts, 2000),
+        lambda ask: replace(fake(ask), status="limit"),
+        clock=clock,
+        work_dir=tmp_path / "cut",
+    )
+    assert run.status == "ok" and run.truncated == run.calls >= 1
+    cell = bench.group([run])[("pageindex", run.size)]
+    assert cell.truncated_share == pytest.approx(1.0)
+    text = report_for(bench, [run])
+    row = next(line for line in text.splitlines() if line.startswith("| Arbre PageIndex"))
+    assert "| 100 % | 0 / 1 |" in row
+    assert "Coupées" in next(line for line in text.splitlines() if line.startswith("| Structure"))
+
+
+def test_fake_mode_creates_the_missing_data_folder_and_writes_a_template(
+    bench, tmp_path, monkeypatch
+):
+    data = tmp_path / "absent" / "data"  # nobody created it: the replayed command's case
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(data))
+    monkeypatch.setenv("OPENROUTER_API_KEY", "must-not-be-read")
+    results, report = tmp_path / "campagne", tmp_path / "banc.md"
+    code = bench.main(
+        ["fake", "--sizes", "2000", "--results-dir", str(results), "--report", str(report)]
+    )
+    assert code == 0 and data.is_dir()
+    assert "OPENROUTER_API_KEY" not in os.environ
+    [raw] = list(results.glob("banc-structures-locales-*.json"))
+    payload = json.loads(raw.read_text(encoding="utf-8"))
+    assert payload["measured"] is False
+    assert payload["live_rebuild_max_chars"] is None and payload["s_per_call"] is None
+    assert payload["window"] == 4096  # `[context] window` of harness-lab.toml
+    assert len(payload["runs"]) == 4
+    text = report.read_text(encoding="utf-8")
+    assert bench.TEMPLATE_MARK in text and "Fenêtre de contexte : 4096 tokens" in text
+
+
+def test_the_window_option_reaches_the_report(bench, tmp_path, monkeypatch):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path / "data"))
+    report = tmp_path / "banc.md"
+    args = ["fake", "--structures", "wiki", "--sizes", "2000", "--window", "8192"]
+    args += ["--results-dir", str(tmp_path / "r"), "--report", str(report)]
+    assert bench.main(args) == 0
+    text = report.read_text(encoding="utf-8")
+    assert "Fenêtre de contexte : 8192 tokens" in text and "--window 8192" in text
+    assert bench.main(["fake", "--window", "512", "--report", str(report)]) == 2
+
+
+def test_the_user_real_data_folder_is_refused(bench, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    real = bench._user_data_dirs()[0]
+    for folder in (real, real / "sous-dossier"):
+        monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(folder))
+        with pytest.raises(ValueError, match="dossier de données réel"):
+            bench._ensure_temp_data_dir()
+        assert bench.main(["fake", "--report", str(tmp_path / "r.md")]) == 2
+    assert not real.exists()
+
+
+def _fake_child(bench, *, crash_after=None):
+    """Stands in for the child process (the `subprocess` frontier): writes to `--json-out` the
+    runs a child would write, or only the first `crash_after` ones and exits with code 1."""
+    calls = []
+
+    def runner(command, check):
+        calls.append(command)
+        structure = command[command.index("--structures") + 1]
+        out = Path(command[command.index("--json-out") + 1])
+        sizes = command[command.index("--sizes") + 1 : command.index("--repeats")]
+        texts = bench.exemplia_texts()
+        runs = [
+            bench.Run(
+                structure,
+                len(bench.sample_text(texts, int(s))),
+                "ok",
+                seconds=2.0,
+                calls=2,
+                call_seconds=2.0,
+                peak_rss_mb=1500,
+            )
+            for s in sizes
+        ]
+        if crash_after is not None:
+            runs = runs[:crash_after]
+        payload = {"model": "m.gguf (1.28 Go)", "runs": [bench._record(r) for r in runs]}
+        out.write_text(json.dumps(payload), encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0 if crash_after is None else 1)
+
+    return runner, calls
+
+
+def test_each_structure_runs_in_its_own_process(bench, tmp_path):
+    runner, calls = _fake_child(bench)
+    runs, model = bench.measure_per_process(
+        Path("m.gguf"),
+        ("wiki", "graph"),
+        (2000, 5000),
+        repeats=1,
+        window=4096,
+        results_dir=tmp_path / "campagne",
+        when=WHEN,
+        runner=runner,
+    )
+    assert [c[c.index("--structures") + 1] for c in calls] == ["wiki", "graph"]
+    assert all(c[c.index("--window") + 1] == "4096" for c in calls)
+    assert model == "m.gguf (1.28 Go)"
+    assert [(r.structure, r.status) for r in runs] == [("wiki", "ok")] * 2 + [("graph", "ok")] * 2
+    names = sorted(p.name for p in (tmp_path / "campagne").iterdir())
+    assert names == [
+        "banc-structures-locales-20261221T093000-graph.json",
+        "banc-structures-locales-20261221T093000-wiki.json",
+    ]
+
+
+def test_a_crashed_structure_process_keeps_its_runs_and_errs_the_rest(bench, tmp_path):
+    runner, _ = _fake_child(bench, crash_after=1)
+    runs, _ = bench.measure_per_process(
+        Path("m.gguf"),
+        ("raptor",),
+        (2000, 10000),
+        repeats=1,
+        window=4096,
+        results_dir=tmp_path / "c",
+        when=WHEN,
+        runner=runner,
+    )
+    assert [r.status for r in runs] == ["ok", "error"]
+    assert "code 1" in runs[1].error
+    assert runs[0].size <= 2000 < runs[1].size <= 10000  # the real size, same cell as the others
+    assert bench.verdict(runs, 120.0, ("raptor",)).incomplete == {runs[1].size: ["raptor"]}
+
+
+class _FakeLlama:
+    """Stands in for `llama_cpp.Llama` (the external engine): the GGUF's metadata and the
+    completions asked, answered as a reply cut at the reserve."""
+
+    template = (Path(__file__).parent / "fixtures" / "qwen3_5_chat_template.jinja").read_text(
+        encoding="utf-8"
+    )
+
+    def __init__(self, model_path, n_ctx, verbose):
+        self.n_ctx = n_ctx
+        self.metadata = {"tokenizer.chat_template": self.template}
+        self.prompts = []
+
+    def create_completion(self, prompt, max_tokens, temperature):
+        self.prompts.append(prompt)
+        return {
+            "choices": [{"text": "Résumé.", "finish_reason": "length"}],
+            "usage": {"prompt_tokens": 120, "completion_tokens": max_tokens},
+        }
+
+
+def test_the_local_model_is_asked_without_reasoning_as_the_workshop_asks(
+    bench, tmp_path, monkeypatch
+):
+    from harness_lab.context.render import render_template
+    from harness_lab.rag.lab import GenerationAsk
+
+    fake = type(sys)("llama_cpp")
+    fake.Llama = _FakeLlama
+    monkeypatch.setitem(sys.modules, "llama_cpp", fake)
+    gguf = tmp_path / "m.gguf"
+    gguf.write_bytes(b"x")
+    generator = bench.LocalGenerator(gguf, 8192)
+    assert generator.llm.n_ctx == 8192
+    ask = GenerationAsk(
+        "Texte.", "Résume.", "s1", lambda *_: None, lambda: False, instruction="Résume le texte."
+    )
+    got = generator(ask)
+    [prompt] = generator.llm.prompts
+    messages = [
+        {"role": "system", "content": "Résume le texte."},
+        {"role": "user", "content": "Texte.\n\nRésume."},
+    ]
+    # the workshop's rendering of a short task, its reasoning block left empty
+    assert prompt.endswith("<|im_start|>assistant\n<think>\n\n</think>\n\n")
+    assert prompt == render_template(
+        _FakeLlama.template, messages, add_generation_prompt=True, enable_thinking=False
+    )
+    assert (got.status, got.answer_text, got.window, got.prompt_tokens) == (
+        "limit",
+        "Résumé.",
+        8192,
+        120,
+    )

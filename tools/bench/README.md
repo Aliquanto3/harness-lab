@@ -119,12 +119,13 @@ uv run python tools/bench/v12s21_visual_search_bench.py report --write
 
 ## Banc Q10 : construire une structure avec le modèle local
 
-`local_rebuild_bench.py` mesure, avec le modèle local par défaut, la construction du wiki, de l'arbre PageIndex, du graphe et de RAPTOR sur trois tailles de texte d'Exemplia (environ 2 000, 5 000 et 10 000 caractères) : secondes par appel, tokens, pic de RSS, part de réponses illisibles. Il pilote `RebuildRun` sur une copie de travail dans un dossier temporaire (jamais `rag_lab_dir()`), en tire `live_rebuild_max_chars` (objectif de 2 minutes, `--objective-s`) et la durée par appel et par cible pour l'estimation de Q9. Il n'écrit pas `harness-lab.toml` : le rapport `_bmad-output/implementation-artifacts/banc-structures-locales.md` donne le bloc à coller après l'accord d'Anaël. Les résultats bruts vont dans `tools/bench/results/` (horodatés, jamais écrasés).
+`local_rebuild_bench.py` mesure, avec le modèle local par défaut, la construction du wiki, de l'arbre PageIndex, du graphe et de RAPTOR sur trois tailles de texte d'Exemplia (environ 2 000, 5 000 et 10 000 caractères) : secondes par appel, tokens, pic de RSS, part de réponses illisibles et de réponses coupées à la réserve de sortie. Il pilote `RebuildRun` sur une copie de travail dans un dossier temporaire (jamais `rag_lab_dir()`), en tire `live_rebuild_max_chars` (objectif de 2 minutes, `--objective-s`) et la durée par appel et par cible pour l'estimation de Q9. Il n'écrit pas `harness-lab.toml` : le rapport `_bmad-output/implementation-artifacts/banc-structures-locales.md` donne le bloc à coller après l'accord d'Anaël.
+
+`run` mesure chaque structure dans son propre processus (le pic de RSS d'une structure n'hérite pas de la précédente) ; les résultats bruts d'une campagne vont dans leur propre dossier, `tools/bench/results/AAAA-MM-JJ-q10-structures-locales/` (`AAAA-MM-JJ-q10-gabarit/` pour `fake`), jamais écrasés. La fenêtre de contexte est `[context] window` de `harness-lab.toml` (4 096), sauf `--window 8192` ou `16384` ; le rapport l'écrit. Le banc refuse le vrai dossier de données comme `HARNESS_LAB_DATA_DIR` et crée le dossier temporaire donné s'il manque.
 
 ```powershell
-$env:HARNESS_LAB_DATA_DIR = "$env:TEMP\hl-q10-banc"
-uv run python tools/bench/local_rebuild_bench.py run --model-path ($env:LOCALAPPDATA + "\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf")
-uv run python tools/bench/local_rebuild_bench.py fake
+Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue; $env:HARNESS_LAB_DATA_DIR = Join-Path $env:TEMP ("hl-q10-" + (Get-Date -Format yyyyMMddHHmmss)); uv run python tools/bench/local_rebuild_bench.py run --model-path ($env:LOCALAPPDATA + "\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf") --window 4096 --objective-s 120
+Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue; $env:HARNESS_LAB_DATA_DIR = Join-Path $env:TEMP ("hl-q10-" + (Get-Date -Format yyyyMMddHHmmss)); uv run python tools/bench/local_rebuild_bench.py fake
 ```
 
-`fake` écrit un gabarit avec un faux générateur, marqué « non mesuré » : aucune borne, aucune valeur à coller. Une exécution en erreur sort du dénominateur des taux et est comptée à part.
+`fake` écrit un gabarit avec un faux générateur, marqué « non mesuré » : aucune borne, aucune valeur à coller (`live_rebuild_max_chars` et `s_per_call` à `null` dans le JSON). Une exécution en erreur (y compris un processus de structure arrêté en route) sort du dénominateur des taux et est comptée à part.

@@ -12,8 +12,14 @@ two minutes by default) and the seconds per call of each target
 (`[user_docs.local_rebuild_s_per_call]`), which Q9's `rebuild_estimate` reads (source `bench`).
 It proposes the toml block in the report and never writes `harness-lab.toml`: Anaël agrees first.
 
-    uv run python tools/bench/local_rebuild_bench.py run --model-path <GGUF>
+    uv run python tools/bench/local_rebuild_bench.py run --model-path <GGUF> [--window 4096]
     uv run python tools/bench/local_rebuild_bench.py fake      # template, no model: not measured
+
+`run` measures each structure in its own process (the script relaunches itself with
+`--structures <one>`), so a structure's peak RSS is not the previous one's; the raw results of a
+campaign go to their own folder under `tools/bench/results/`. The context window is the
+`[context] window` of `harness-lab.toml` unless `--window` says otherwise (the one chosen in the
+interface lives in the user's `settings.json`, which the bench never reads); the report gives it.
 
 A run in error leaves the denominators of the rates (it is counted apart). The report says
 "mesuré" only for what really ran. No network: the local engine only; no key is read. Only the
@@ -27,11 +33,12 @@ import argparse
 import json
 import os
 import statistics
+import subprocess
 import sys
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 
@@ -49,8 +56,8 @@ LABELS = {
 }
 SIZES = (2000, 5000, 10000)
 OBJECTIVE_S = 120.0  # two minutes at most, to be validated by Anaël
-DEFAULT_MODEL_FILE = "Qwen3.5-2B-Q4_K_M.gguf"
-N_CTX = 4096
+DEFAULT_MODEL_FILE = "Qwen3.5-2B-Q4_K_M.gguf"  # `config.DEFAULT_MODEL_FILE` (checked by a test)
+N_CTX = 4096  # the window when none is given (the tests); `main` reads `[context] window`
 TEMPLATE_MARK = "non mesuré, à rejouer par Anaël sur le PC cible"
 LANG = "fr"
 
@@ -74,6 +81,7 @@ class Run:
     output_tokens: int = 0
     unreadable: int = 0  # answers the structure cannot read
     readable_checked: int = 0  # answers it checked (graph: the extraction calls only)
+    truncated: int = 0  # answers cut at the output reserve (finish_reason "length")
     peak_rss_mb: int | None = None
     error: str = ""
 
@@ -132,6 +140,11 @@ class Cell:
     def unreadable_share(self) -> float | None:
         checked = sum(r.readable_checked for r in self.ok)
         return sum(r.unreadable for r in self.ok) / checked if checked else None
+
+    @property
+    def truncated_share(self) -> float | None:
+        calls = sum(r.calls for r in self.ok)
+        return sum(r.truncated for r in self.ok) / calls if calls else None
 
 
 def group(runs: list[Run]) -> dict[tuple[str, int], Cell]:
@@ -250,6 +263,7 @@ class Meter:
         self.unreadable = 0
         self.checked = 0
         self.failed = 0  # calls the engine failed (status error)
+        self.truncated = 0  # answers cut at the output reserve (status limit)
         self.model_label = ""
 
     def __call__(self, ask):  # noqa: ANN001, ANN204
@@ -263,6 +277,8 @@ class Meter:
         if got.status not in ("completed", "limit"):
             self.failed += 1
             return got
+        if got.status == "limit":
+            self.truncated += 1
         if self.structure == "graph":
             if ask.instruction == self.extraction_instruction:
                 self.checked += 1
@@ -283,6 +299,7 @@ def run_cell(
     clock: Callable[[], float] = time.monotonic,
     peak_rss: Callable[[], int | None] | None = None,
     work_dir: Path,
+    window: int = N_CTX,
 ) -> tuple[Run, str]:
     """One `RebuildRun` of `structure` on `text`, in `work_dir` (a temporary folder). Returns
     the run and the model's label. The workshop's modules are loaded here, not at import."""
@@ -327,7 +344,7 @@ def run_cell(
         lang=LANG,
         generator=meter,
         work_copy=copy,
-        window=N_CTX,
+        window=window,
         reserve=config.OUTPUT_RESERVE,
     )
     began = clock()
@@ -355,6 +372,7 @@ def run_cell(
         output_tokens=meter.output_tokens,
         unreadable=meter.unreadable,
         readable_checked=meter.checked,
+        truncated=meter.truncated,
         peak_rss_mb=peak_rss() if peak_rss else None,
         error=error,
     )
@@ -395,15 +413,30 @@ def peak_rss_mb() -> int | None:
 
 
 class LocalGenerator:
-    """The default local model, loaded once by llama-cpp-python, asked as a short task (the
-    instruction as system prompt, the context and question as the user message)."""
+    """The default local model, loaded once by llama-cpp-python, asked as the workshop asks a
+    short task (`AppSession._rag_lab_generate`): the instruction as system prompt, the context
+    and question as the user message, the model's own chat template rendered by the workshop's
+    `render_template` with no reasoning (`enable_thinking` false when the template has it).
+    Without a template in the GGUF, llama-cpp-python's chat completion."""
 
-    def __init__(self, model_path: Path) -> None:
+    def __init__(self, model_path: Path, window: int = N_CTX) -> None:
         from llama_cpp import Llama
 
         self.path = model_path
-        self.llm = Llama(model_path=str(model_path), n_ctx=N_CTX, verbose=False)
+        self.window = window
+        self.llm = Llama(model_path=str(model_path), n_ctx=window, verbose=False)
         self.label = model_path.name
+        metadata = getattr(self.llm, "metadata", None) or {}
+        self.template = str(metadata.get("tokenizer.chat_template") or "")
+
+    def prompt(self, messages: list[dict]) -> str | None:
+        """The prompt as the workshop renders it, or None without a template."""
+        if not self.template:
+            return None
+        from harness_lab.context.render import render_template
+
+        extra = {"enable_thinking": False} if "enable_thinking" in self.template else {}
+        return render_template(self.template, messages, add_generation_prompt=True, **extra)
 
     def __call__(self, ask):  # noqa: ANN001, ANN204
         from harness_lab.rag.lab import Generated
@@ -416,25 +449,30 @@ class LocalGenerator:
         reserve = ask.reserve or 512
         began = time.monotonic()
         try:
-            out = self.llm.create_chat_completion(
-                messages=messages, max_tokens=reserve, temperature=0.0
-            )
+            prompt = self.prompt(messages)
+            if prompt is None:
+                out = self.llm.create_chat_completion(
+                    messages=messages, max_tokens=reserve, temperature=0.0
+                )
+            else:
+                out = self.llm.create_completion(prompt=prompt, max_tokens=reserve, temperature=0.0)
         except Exception as exc:  # noqa: BLE001 - a failing call is a failed run, not a crash
             return Generated(
-                self.label, user, 0, True, N_CTX, reserve, True, "error", error_text=str(exc)
+                self.label, user, 0, True, self.window, reserve, True, "error", error_text=str(exc)
             )
         choice = out["choices"][0]
         usage = out.get("usage", {})
+        text = choice["text"] if prompt is not None else choice["message"].get("content")
         return Generated(
             model_label=self.label,
-            prompt_text=user,
+            prompt_text=prompt or user,
             prompt_tokens=int(usage.get("prompt_tokens", 0)),
             exact=True,
-            window=N_CTX,
+            window=self.window,
             reserve=reserve,
             system_prompt=True,
             status="limit" if choice.get("finish_reason") == "length" else "completed",
-            answer_text=choice["message"].get("content") or "",
+            answer_text=text or "",
             output_tokens=int(usage.get("completion_tokens", 0)),
             duration_ms=int((time.monotonic() - began) * 1000),
         )
@@ -524,6 +562,7 @@ def render_report(
     sizes: tuple[int, ...],
     commands: list[str],
     json_name: str,
+    window: int = N_CTX,
 ) -> str:
     cells = group(runs)
     if not measured:  # a template decides nothing: no bound, no value to paste
@@ -551,18 +590,22 @@ def render_report(
         "",
         f"- Date : {when:%Y-%m-%d %H:%M}",
         f"- Modèle : {model}",
+        f"- Fenêtre de contexte : {window} tokens",
         f"- Objectif d'une construction en direct : {v.objective_s:.0f} s au plus (à valider "
         "par Anaël)",
         f"- Tailles (caractères tirés d'Exemplia, au plus) : {', '.join(str(s) for s in sizes)}",
-        f"- Résultats bruts : `tools/bench/results/{json_name}`",
-        "- Le pic de RSS est le plus haut atteint par le processus (il ne redescend pas) : "
-        "une structure par processus (`--structures`) isole sa mesure.",
+        f"- Résultats bruts : `{json_name}`",
+        "- Pic RSS : le plus haut atteint par le processus de la structure (chaque structure "
+        "tourne dans son propre processus, qui charge le modèle puis construit les tailles dans "
+        "l'ordre croissant) ; il ne redescend pas, donc la valeur d'une taille compte aussi le "
+        "modèle et les tailles plus petites.",
         "",
         "## Structure × taille",
         "",
         "| Structure | Taille (car.) | Appels | s / appel | Construction (s) | Tokens entrée "
-        "| Tokens sortie | Pic RSS (Mo) | Illisibles | Exécutions en erreur |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Tokens sortie | Pic RSS du processus (Mo) | Illisibles | Coupées | "
+        "Exécutions en erreur |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for structure in STRUCTURES:
         for size in sorted({s for _, s in cells}):
@@ -574,14 +617,16 @@ def render_report(
                 f"| {_fmt(cell.s_per_call, 2)} | {_fmt(cell.seconds, 1)} "
                 f"| {_fmt(cell.input_tokens, 0)} | {_fmt(cell.output_tokens, 0)} "
                 f"| {cell.peak_rss_mb if cell.peak_rss_mb is not None else '—'} "
-                f"| {_pct(cell.unreadable_share)} | {cell.errors} / {len(cell.runs)} |"
+                f"| {_pct(cell.unreadable_share)} | {_pct(cell.truncated_share)} "
+                f"| {cell.errors} / {len(cell.runs)} |"
             )
     lines += [
         "",
         "Les moyennes et les parts d'illisibles ne comptent que les exécutions réussies : une "
         "exécution en erreur sort du dénominateur et figure dans la dernière colonne. Illisible "
         "= réponse que la structure ne sait pas lire (graphe : `graph.parse_extraction` renvoie "
-        "rien, sur les appels d'extraction ; autres : réponse vide).",
+        "rien, sur les appels d'extraction ; autres : réponse vide). Coupées = part des appels "
+        "dont la réponse s'arrête à la réserve de sortie (la structure la lit quand même).",
         "",
         "## Borne d'une construction en direct",
         "",
@@ -671,17 +716,20 @@ def write_report(path: Path, text: str, *, measured: bool, when: datetime) -> Pa
     return path
 
 
-def commands_for(objective_s: float) -> list[str]:
+def commands_for(objective_s: float, window: int) -> list[str]:
+    """The commands to replay, one PowerShell line each: no cloud key, a new temporary data
+    folder per launch (the bench creates it), the GGUF read from the user's models folder."""
     model = f'$env:LOCALAPPDATA + "\\HarnessLab\\models\\{DEFAULT_MODEL_FILE}"'
     prefix = (
         "Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue; "
-        '$env:HARNESS_LAB_DATA_DIR = "$env:TEMP\\hl-q10-banc"; '
+        "$env:HARNESS_LAB_DATA_DIR = Join-Path $env:TEMP "
+        '("hl-q10-" + (Get-Date -Format yyyyMMddHHmmss)); '
     )
-    out = [
-        prefix + f"uv run python {SCRIPT} run --model-path ({model}) --objective-s {objective_s:g}",
+    return [
+        prefix + f"uv run python {SCRIPT} run --model-path ({model}) --window {window} "
+        f"--objective-s {objective_s:g}",
         prefix + f"uv run python {SCRIPT} fake",
     ]
-    return out
 
 
 # --------------------------------------------------------------------------
@@ -689,15 +737,52 @@ def commands_for(objective_s: float) -> list[str]:
 # --------------------------------------------------------------------------
 
 
+def _user_data_dirs() -> list[Path]:
+    """The user's real data folders (`config.data_dir()` without the override, and the former
+    one it migrates from), computed without importing the workshop."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local"))
+        return [base / "HarnessLab", base / "WaveStack"]
+    share = Path.home() / ".local" / "share"
+    return [share / "harness-lab", share / "wavestack"]
+
+
 def _ensure_temp_data_dir() -> Path:
     """The workshop's modules read and write the data folder: without `HARNESS_LAB_DATA_DIR`
-    the bench makes its own fresh temporary one, so it never touches the user's data."""
+    the bench makes its own fresh temporary one; a given one is created if missing, and the
+    user's real data folder (or a folder inside it) is refused (`ValueError`)."""
     current = os.environ.get("HARNESS_LAB_DATA_DIR")
-    if current:
-        return Path(current)
-    folder = Path(tempfile.mkdtemp(prefix="hl-q10-"))
-    os.environ["HARNESS_LAB_DATA_DIR"] = str(folder)
+    if not current:
+        folder = Path(tempfile.mkdtemp(prefix="hl-q10-"))
+        os.environ["HARNESS_LAB_DATA_DIR"] = str(folder)
+        return folder
+    folder = Path(current).resolve()
+    for real in _user_data_dirs():
+        real = real.resolve()
+        if folder == real or real in folder.parents:
+            raise ValueError(
+                f"HARNESS_LAB_DATA_DIR désigne le dossier de données réel ({real}) : le banc "
+                "exige un dossier temporaire."
+            )
+    folder.mkdir(parents=True, exist_ok=True)
     return folder
+
+
+def _config_window() -> int:
+    """`[context] window` of `harness-lab.toml` (the data folder is a temporary one: the window
+    chosen in the interface, kept in the user's `settings.json`, is not read)."""
+    from harness_lab import config
+
+    return config.load_config().context_window
+
+
+def _record(run: Run) -> dict:
+    return run.__dict__ | {"s_per_call": run.s_per_call}
+
+
+def _run_from(record: dict) -> Run:
+    names = {f.name for f in fields(Run)}
+    return Run(**{k: v for k, v in record.items() if k in names})
 
 
 def execute(
@@ -710,6 +795,8 @@ def execute(
     work_root: Path,
     peak: Callable[[], int | None] | None,
     log: Callable[[str], None] = lambda _: None,
+    window: int = N_CTX,
+    on_run: Callable[[list[Run]], None] | None = None,
 ) -> tuple[list[Run], str]:
     texts = exemplia_texts()
     runs: list[Run] = []
@@ -720,12 +807,125 @@ def execute(
             for n in range(repeats):
                 folder = work_root / f"{structure}-{size}-{n}"
                 run, model = run_cell(
-                    structure, text, generator, clock=clock, peak_rss=peak, work_dir=folder
+                    structure,
+                    text,
+                    generator,
+                    clock=clock,
+                    peak_rss=peak,
+                    work_dir=folder,
+                    window=window,
                 )
                 label = model or label
                 runs.append(run)
+                if on_run is not None:
+                    on_run(runs)
                 log(f"{structure} {run.size} car. : {run.status} en {run.seconds:.1f} s")
     return runs, label
+
+
+def _child(
+    model_path: Path,
+    structures: tuple[str, ...],
+    sizes: tuple[int, ...],
+    repeats: int,
+    window: int,
+    work_root: Path,
+    out: Path,
+) -> int:
+    """One structure in this process: its runs go to `out`, rewritten after each run, so a
+    crash on a large size keeps the smaller ones."""
+    generator = LocalGenerator(model_path, window)
+    model = generator.version()
+
+    def save(runs: list[Run]) -> None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        part = out.with_name(out.name + ".part")
+        payload = {"model": model, "window": window, "runs": [_record(r) for r in runs]}
+        part.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(part, out)
+
+    save([])
+    execute(
+        generator,
+        time.monotonic,
+        structures=structures,
+        sizes=sizes,
+        repeats=repeats,
+        work_root=work_root,
+        peak=peak_rss_mb,
+        log=lambda m: print(m, flush=True),
+        window=window,
+        on_run=save,
+    )
+    return 0
+
+
+def measure_per_process(
+    model_path: Path,
+    structures: tuple[str, ...],
+    sizes: tuple[int, ...],
+    *,
+    repeats: int,
+    window: int,
+    results_dir: Path,
+    when: datetime,
+    runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+    log: Callable[[str], None] = lambda _: None,
+) -> tuple[list[Run], str]:
+    """Each structure in its own process (this script, `--json-out`), so its peak RSS is its
+    own. A run the process did not write (crash, out of memory) is an errored run."""
+    texts = exemplia_texts()
+    real = {size: len(sample_text(texts, size)) for size in sizes}
+    results_dir.mkdir(parents=True, exist_ok=True)
+    runs: list[Run] = []
+    model = ""
+    for structure in structures:
+        name = f"banc-structures-locales-{when:%Y%m%dT%H%M%S}-{structure}.json"
+        out = unique_path(results_dir / name)
+        command = [
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "run",
+            "--model-path",
+            str(model_path),
+            "--structures",
+            structure,
+            "--sizes",
+            *[str(s) for s in sizes],
+            "--repeats",
+            str(repeats),
+            "--window",
+            str(window),
+            "--json-out",
+            str(out),
+        ]
+        log(f"{structure} : processus à part")
+        code = runner(command, check=False).returncode
+        got: list[Run] = []
+        if out.is_file():
+            payload = json.loads(out.read_text(encoding="utf-8"))
+            got = [_run_from(r) for r in payload.get("runs", [])]
+            model = payload.get("model") or model
+        runs += got
+        for size in sizes:
+            missing = repeats - sum(1 for r in got if r.size == real[size])
+            runs += [
+                Run(
+                    structure,
+                    real[size],
+                    "error",
+                    error=f"le processus de la structure s'est arrêté (code {code})",
+                )
+                for _ in range(max(missing, 0))
+            ]
+    return runs, model
+
+
+def _shown(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -738,13 +938,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sizes", nargs="+", type=int, default=list(SIZES))
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--objective-s", type=float, default=OBJECTIVE_S)
+    parser.add_argument(
+        "--window", type=int, help="context window in tokens (default: [context] window)"
+    )
     parser.add_argument("--report", type=Path, default=REPORT)
-    parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument(
+        "--results-dir", type=Path, help="the campaign's folder (default: a new one in results/)"
+    )
+    parser.add_argument("--json-out", type=Path, help=argparse.SUPPRESS)  # one structure's process
     args = parser.parse_args(argv)
 
     os.environ.pop("OPENROUTER_API_KEY", None)  # never used: no cloud call
-    data = _ensure_temp_data_dir()
-    structures, sizes = tuple(args.structures), tuple(args.sizes)
+    try:
+        data = _ensure_temp_data_dir()
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    structures, sizes = tuple(args.structures), tuple(sorted(set(args.sizes)))
+    window = args.window or _config_window()
+    if window <= 512:  # `config.OUTPUT_RESERVE`: no room left for the context
+        print("--window doit dépasser la réserve de sortie (512 tokens).", file=sys.stderr)
+        return 2
     when = datetime.now()
     work_root = Path(tempfile.mkdtemp(prefix="hl-q10-work-", dir=data))
     if args.mode == "run":
@@ -753,19 +967,27 @@ def main(argv: list[str] | None = None) -> int:
                 "run exige --model-path vers le GGUF du modèle local par défaut.", file=sys.stderr
             )
             return 2
-        generator = LocalGenerator(args.model_path)
-        runs, _ = execute(
-            generator,
-            time.monotonic,
-            structures=structures,
-            sizes=sizes,
+        if args.json_out is not None:
+            return _child(
+                args.model_path, structures, sizes, args.repeats, window, work_root, args.json_out
+            )
+        results_dir = args.results_dir or unique_path(
+            RESULTS_DIR / f"{when:%Y-%m-%d}-q10-structures-locales"
+        )
+        runs, model = measure_per_process(
+            args.model_path,
+            structures,
+            sizes,
             repeats=args.repeats,
-            work_root=work_root,
-            peak=peak_rss_mb,
+            window=window,
+            results_dir=results_dir,
+            when=when,
             log=lambda m: print(m, flush=True),
         )
-        model, measured = generator.version(), True
+        model = model or f"{args.model_path.name} (aucune mesure réussie)"
+        measured = True
     else:
+        results_dir = args.results_dir or unique_path(RESULTS_DIR / f"{when:%Y-%m-%d}-q10-gabarit")
         clock = FakeClock()
         runs, _ = execute(
             FakeGenerator(clock, seconds=1.0),
@@ -775,20 +997,23 @@ def main(argv: list[str] | None = None) -> int:
             repeats=args.repeats,
             work_root=work_root,
             peak=None,
+            window=window,
         )
         model, measured = "faux générateur (aucun modèle)", False
     v = verdict(runs, args.objective_s, structures)
     json_path = write_json(
-        args.results_dir,
+        results_dir,
         when,
         {
             "measured": measured,
             "model": model,
+            "window": window,
             "date": when.isoformat(timespec="seconds"),
             "objective_s": args.objective_s,
-            "runs": [r.__dict__ | {"s_per_call": r.s_per_call} for r in runs],
-            "live_rebuild_max_chars": v.max_chars,
-            "s_per_call": v.s_per_call,
+            "runs": [_record(r) for r in runs],
+            # a template decides nothing: no bound under the contract's name
+            "live_rebuild_max_chars": v.max_chars if measured else None,
+            "s_per_call": v.s_per_call if measured else None,
         },
     )
     text = render_report(
@@ -798,8 +1023,9 @@ def main(argv: list[str] | None = None) -> int:
         when=when,
         model=model,
         sizes=sizes,
-        commands=commands_for(args.objective_s),
-        json_name=json_path.name,
+        commands=commands_for(args.objective_s, window),
+        json_name=_shown(json_path),
+        window=window,
     )
     report = write_report(args.report, text, measured=measured, when=when)
     print(f"Rapport : {report}\nRésultats bruts : {json_path}")
