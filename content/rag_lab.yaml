@@ -1141,3 +1141,22 @@ sheets:
     sources:
       - label_text: "arXiv 2605.18490 : LLM Wiki et RAG sur 24 articles et 13 questions, environ 21 fois plus de tokens"
         url: "https://arxiv.org/html/2605.18490v1"
+
+# Q13 : l'export du LLM Wiki au format OKF et sa fiche. Sources lues le 2026-12-21 : la
+# spécification OKF v0.3 (github.com/open-knowledge-format/open-knowledge-format, SPEC.md) et
+# la page d'AGENTS.md (agents.md).
+wiki_okf:
+  button_text: "Exporter au format OKF"
+  hint_text: "Télécharge le wiki en un fichier zip de pages Markdown, au format OKF. Rien ne quitte votre poste."
+  failed_text: "L'export a échoué : réessayez."
+  title_text: "OKF, un format pour échanger un savoir"
+  what_text: "OKF (Open Knowledge Format) est un dossier de fichiers Markdown, chacun précédé d'un en-tête qui dit de quoi il parle, d'où il vient et qui l'a écrit. Aucun outil n'est imposé : qui sait ouvrir un fichier texte sait le lire."
+  why_text: "Il existe pour échanger un savoir entre des outils et des agents, avec sa provenance (les documents dont il vient) et sa fraîcheur (qui l'a écrit, et quand). Le wiki exporté ici suit la version 0.3 : une page par document et par concept, un index et un journal."
+  agents_text: "Ne le confondez pas avec AGENTS.md : ce fichier donne des consignes de travail à un agent dans un dépôt (comment compiler, tester, écrire). OKF décrit des concepts et cite leurs sources : il dit ce que l'on sait, pas ce qu'il faut faire."
+  links_text: "Les [[liens]] du wiki de l'atelier ne sont pas des liens OKF. À l'export, chacun devient un lien Markdown ordinaire vers le fichier de la page ; sans page cible, le lien est gardé et reste cassé, ce qu'OKF permet."
+  sources_text: "Sources, consultées le 21 décembre 2026 (spécification OKF lue : version 0.3)"
+  sources:
+    - label_text: "Open Knowledge Format : spécification et dépôt"
+      url: "https://github.com/open-knowledge-format/open-knowledge-format"
+    - label_text: "AGENTS.md : un format de consignes pour les agents de code"
+      url: "https://agents.md/"

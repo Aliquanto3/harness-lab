@@ -1142,3 +1142,22 @@ sheets:
     sources:
       - label_text: "arXiv 2605.18490: LLM Wiki und RAG an 24 Artikeln und 13 Fragen, etwa 21-mal mehr Tokens"
         url: "https://arxiv.org/html/2605.18490v1"
+
+# Q13: das LLM Wiki als OKF exportiert und sein Merkblatt. Quellen gelesen am 2026-12-21: die
+# OKF-Spezifikation v0.3 (github.com/open-knowledge-format/open-knowledge-format, SPEC.md) und
+# die Seite von AGENTS.md (agents.md).
+wiki_okf:
+  button_text: "Als OKF exportieren"
+  hint_text: "Lädt das Wiki als Zip-Datei mit Markdown-Seiten im OKF-Format herunter. Nichts verlässt Ihren Rechner."
+  failed_text: "Der Export ist fehlgeschlagen: Versuchen Sie es erneut."
+  title_text: "OKF, ein Format zum Austausch von Wissen"
+  what_text: "OKF (Open Knowledge Format) ist ein Ordner mit Markdown-Dateien, jede mit einem Kopf, der sagt, wovon sie handelt, woher sie stammt und wer sie geschrieben hat. Es wird kein Werkzeug verlangt: Wer eine Textdatei öffnen kann, kann sie lesen."
+  why_text: "Es gibt OKF, damit Werkzeuge und Agenten Wissen mit seiner Herkunft (den Dokumenten, aus denen es stammt) und seiner Aktualität (wer es geschrieben hat und wann) austauschen können. Das hier exportierte Wiki folgt Version 0.3: eine Seite pro Dokument und pro Konzept, ein Index und ein Protokoll."
+  agents_text: "Verwechseln Sie es nicht mit AGENTS.md: Diese Datei gibt einem Agenten in einem Repository Arbeitsanweisungen (wie man baut, testet, schreibt). OKF beschreibt Konzepte und nennt ihre Quellen: Es sagt, was man weiß, nicht, was zu tun ist."
+  links_text: "Die [[Links]] des Werkstatt-Wikis sind keine OKF-Links. Beim Export wird jeder zu einem gewöhnlichen Markdown-Link auf die Datei der Seite; ohne Zielseite bleibt der Link erhalten und ist ein toter Link, was OKF erlaubt."
+  sources_text: "Quellen, gelesen am 21. Dezember 2026 (gelesene OKF-Spezifikation: Version 0.3)"
+  sources:
+    - label_text: "Open Knowledge Format: Spezifikation und Repository"
+      url: "https://github.com/open-knowledge-format/open-knowledge-format"
+    - label_text: "AGENTS.md: ein Format für Anweisungen an Coding-Agenten"
+      url: "https://agents.md/"

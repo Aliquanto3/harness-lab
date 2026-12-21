@@ -599,6 +599,7 @@ session:
     update_unknown_operation: "Opération inconnue : {op}."
     update_unknown_doc: "Le document {doc} n'est pas dans la copie de travail du corpus."
     update_chunking: "La mise à jour de corpus n'est mesurée que pour le découpage par paragraphes : choisissez-le, ou rétablissez la chaîne livrée."
+    okf_empty: "Le wiki n'a aucune page à exporter : le corpus actif n'a pas de document, ou ils sont tous retirés. Ajoutez ou rétablissez un document, puis exportez."
     rebuild_no_model: "Aucun modèle chargé dans l'atelier : chargez un modèle pour réécrire les contextes."
     rebuild_expected: "Un appel du modèle par extrait ({chunks} à la taille livrée), quelques secondes chacun sur CPU : comptez plusieurs minutes. « Arrêter » garde les contextes déjà réécrits."
     noun:
@@ -1616,6 +1617,10 @@ rag_lab:
       empty_concept: "{page} : plus aucun document ne cite ce concept"
       missing_concept: "{page} : concept que le corpus appelle, sans page (recompilez le wiki)"
       stale_synthesis: "{page} : synthèse écrite pour un autre texte, recalculée par la règle"
+  okf:
+    description: "Le LLM Wiki d'HarnessLab exporté au format OKF : {pages} page(s) Markdown, une par document et une par concept."
+    log_title: "Journal des modifications"
+    log_entry: "Export du wiki par HarnessLab {version} : {pages} page(s)."
   query:
     input: "Question : {question}."
     input_history: "Questions précédentes de l'atelier : {history}."

@@ -592,6 +592,7 @@ session:
     update_unknown_operation: "Unknown operation: {op}."
     update_unknown_doc: "The document {doc} is not in the corpus's work copy."
     update_chunking: "The corpus update is only measured for the paragraph chunking: choose it, or restore the shipped chain."
+    okf_empty: "The wiki has no page to export: the active corpus has no document, or all are removed. Add or restore a document, then export."
     rebuild_no_model: "No model loaded in the workshop: load a model to rewrite the contexts."
     rebuild_expected: "One model call per chunk ({chunks} at the shipped size), a few seconds each on CPU: expect several minutes. “Stop” keeps the contexts already rewritten."
     noun:
@@ -1596,6 +1597,10 @@ rag_lab:
       empty_concept: "{page}: no document names this concept any more"
       missing_concept: "{page}: concept the corpus calls for, without a page (recompile the wiki)"
       stale_synthesis: "{page}: synthesis written for another text, recomputed by the rule"
+  okf:
+    description: "The HarnessLab LLM Wiki exported as OKF: {pages} Markdown page(s), one per document and one per concept."
+    log_title: "Change log"
+    log_entry: "Wiki exported by HarnessLab {version}: {pages} page(s)."
   query:
     input: "Question: {question}."
     input_history: "Earlier questions of the workshop: {history}."

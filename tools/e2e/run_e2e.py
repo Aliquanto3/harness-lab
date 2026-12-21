@@ -18,9 +18,11 @@ import json
 import os
 import re
 import sys
+import tempfile
 import threading
 import time
 import traceback
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -21632,6 +21634,36 @@ def s_rag_lab_wiki(r: Run) -> None:
             "le modèle choisit la page du télétravail dans l'index ; carte « compilé par une "
             "règle, sans modèle » et son estimation",
             str({k: wiki.get(k) for k in ("chosen", "stop", "trimmed", "answer_preview")}),
+        )
+        # Q13: « Exporter au format OKF » downloads a zip: every page a Markdown file with its
+        # `type`, the root `index.md` with `okf_version "0.3"`, no `[[link]]` left, and the
+        # sheet explains OKF in the card.
+        with page.expect_download(timeout=30_000) as download_info:
+            page.click("#rag-wiki-okf")
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "wiki-okf.zip"
+            download_info.value.save_as(target)
+            with zipfile.ZipFile(target) as bundle:
+                names = bundle.namelist()
+                texts = {n: bundle.read(n).decode("utf-8") for n in names}
+        concepts = [n for n in names if n not in ("index.md", "log.md")]
+        r.check(
+            download_info.value.suggested_filename == "harness-lab-wiki-okf-fr.zip"
+            and "okf_version: '0.3'" in texts["index.md"]
+            and concepts
+            and all(re.match(r"---\ntype: wiki_(source|concept)\n", texts[n]) for n in concepts)
+            and not any("[[" in text for text in texts.values())
+            and "source/teletravail.md" in names,
+            "« Exporter au format OKF » : un zip, un en-tête `type` par page, index.md en 0.3, "
+            "aucun [[lien]]",
+            str(names[:5]),
+        )
+        page.click("#rag-wiki-okf-sheet summary")
+        sheet = page.locator("#rag-wiki-okf-sheet").inner_text()
+        r.check(
+            "AGENTS.md" in sheet and "[[liens]]" in sheet and "agents.md" in sheet.lower(),
+            "la fiche d'OKF dit ce qu'est OKF, sa différence avec AGENTS.md et les [[liens]]",
+            sheet[:200],
         )
         r.shot("89-atelier-rag-wiki", full_page=True)
 
