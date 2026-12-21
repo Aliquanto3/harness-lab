@@ -1798,36 +1798,39 @@ class AppSession:
             _log.warning("outbound_text of %s ignored: %s: %s", brick_id, type(exc).__name__, exc)
             return None
 
+    def _path_modules(self) -> list[tuple[int, list[str]]]:
+        """K7: the modules of the path shown (the whole programme or the chosen journey), each
+        with its number in the programme (from 1) and the scenarios of it that the path holds;
+        a module the path does not visit is left out."""
+        scenarios = self._scenarios
+        if scenarios is None:
+            return []
+        journey = scenarios.journeys.get(self._progress()["journey"])
+        path = set(journey.scenarios) if journey is not None else None
+        result = []
+        for rank, module in enumerate(scenarios.program, start=1):
+            wanted = [i for i in module.scenarios if path is None or i in path]
+            if wanted:
+                result.append((rank, wanted))
+        return result
+
     def _first_modules(self) -> dict[str, int]:
-        """K7: for each brick, the number (from 1) of the first module of the programme whose
-        scenarios turn it on. A brick no module lights has no entry."""
+        """K7: for each brick, the number of the first module of the path shown whose scenarios
+        (those the path holds) turn it on. A brick no module of the path lights has no entry:
+        the map tells it is outside this path."""
         scenarios = self._scenarios
         first: dict[str, int] = {}
-        if scenarios is None:
-            return first
-        for rank, module in enumerate(scenarios.program, start=1):
-            for scenario_id in module.scenarios:
+        for rank, wanted in self._path_modules():
+            for scenario_id in wanted:
                 for brick_id in scenarios.scenarios[scenario_id].bricks:
                     first.setdefault(brick_id, rank)
         return first
 
     def _modules_done(self) -> list[int]:
-        """K7: the numbers of the modules done, on the path shown (the whole programme or the
-        chosen journey): every scenario of the module that this path holds is done, and the path
-        holds at least one."""
-        scenarios = self._scenarios
-        if scenarios is None:
-            return []
-        progress = self._progress()
-        done = set(progress["done"])
-        journey = scenarios.journeys.get(progress["journey"])
-        path = set(journey.scenarios) if journey is not None else None
-        result = []
-        for rank, module in enumerate(scenarios.program, start=1):
-            wanted = [i for i in module.scenarios if path is None or i in path]
-            if wanted and all(i in done for i in wanted):
-                result.append(rank)
-        return result
+        """K7: the numbers of the modules done on the path shown: every scenario of the module
+        that this path holds is done."""
+        done = set(self._progress()["done"])
+        return [rank for rank, wanted in self._path_modules() if all(i in done for i in wanted)]
 
     def _emit_bricks(self) -> None:
         with self._emit_lock:
@@ -7706,8 +7709,11 @@ class AppSession:
         with self._lock:
             if (journey, ids) == (self._journey, self._done):
                 return
+            journey_changed = journey != self._journey
             self._journey, self._done = journey, ids
         self._emit_scenario(refresh=True)
+        if journey_changed:
+            self._emit_bricks()  # K7: `first_module` follows the path shown
 
     def set_journey(self, journey_id: str) -> None:
         """Class (a), H2: the journey the picker offers; `KeyError` if unknown. A reset keeps
@@ -7722,6 +7728,7 @@ class AppSession:
                 return
             self._journey = journey_id
         self._emit_scenario(refresh=True)
+        self._emit_bricks()  # K7: `first_module` follows the path shown
 
     def _progress_turn(self) -> None:
         """H2: a turn completed in the active scenario makes it done (once)."""

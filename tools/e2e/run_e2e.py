@@ -19839,7 +19839,13 @@ def s_harness_map(r: Run) -> None:
     closes by Escape or « Fermer » with the focus back on its opener."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
+    # K7: a known start, whatever the scenarios run before: no module done, and two bricks of
+    # the scenario switched off (global_memory, first lit by module 2; mcp, by module 4).
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
     r.launch("harness_map")
+    for brick in ("global_memory", "mcp"):
+        r.api("POST", "/api/intentions/brick", {"brick": brick, "wanted": False})
+    page.wait_for_timeout(500)
     dialog = page.locator("#harness-map-dialog")
     # From the scenario's instructions: the popover's button, then Escape.
     page.locator("#scenario-info").click()
@@ -19847,22 +19853,45 @@ def s_harness_map(r: Run) -> None:
     expect(dialog).to_be_visible(timeout=5000)
     boxes = dialog.locator(".harness-map-box")
     r.check(boxes.count() == 7, "carte : 7 sous-systèmes", str(boxes.count()))
-    # K7: no module done yet, the bricks the scenario does not turn on are empty places
-    # (« À découvrir · module n »); « Tout afficher » gives back the whole map.
-    empty = dialog.locator(".harness-map-brick.is-empty")
+    # K7: no module done, every brick that is off is an empty place (« À découvrir · module
+    # n »), except the core's (reasoning, subagent), which stay named.
+    core = {"loop", "llm", "orchestration"}
+    bricks = r.bricks()
+    expected_empty = {
+        k
+        for k, b in bricks.items()
+        if not (b["wanted"] and b["available"]) and b["subsystem"] not in core
+    }
+    shown_empty = _k7_empty(page)
     r.check(
-        empty.count() > 0 and "À découvrir · module" in empty.first.inner_text(),
-        "carte K7 : une brique non découverte est une place vide dite en mots",
-        str(empty.count()),
+        {"global_memory", "mcp"} <= expected_empty and shown_empty == expected_empty,
+        "carte K7 : sans module fait, chaque brique éteinte est une place vide",
+        f"{expected_empty} / {shown_empty}",
+    )
+    texts = dialog.locator(".harness-map-brick.is-empty").all_inner_texts()
+    r.check(
+        "À découvrir · module 2" in texts and "À découvrir · module 4" in texts,
+        "carte K7 : la place vide dit en mots le module qui la révèle",
+        str(texts),
     )
     r.check(
-        dialog.locator(".harness-map-brick").count() == len(r.bricks()),
+        not ({"reasoning", "subagent"} & shown_empty),
+        "carte K7 : les briques du cœur restent nommées",
+    )
+    r.check(
+        dialog.locator(".harness-map-brick").count() == len(bricks),
         "carte K7 : chaque brique garde sa place, vide ou nommée",
     )
-    dialog.locator("#harness-map-show-all").click()
+    show_all = dialog.locator("#harness-map-show-all")
     r.check(
-        dialog.locator(".harness-map-brick.is-empty").count() == 0,
-        "carte K7 : « Tout afficher » nomme toutes les briques",
+        show_all.get_attribute("aria-pressed") == "false", "carte K7 : « Tout afficher » relâché"
+    )
+    show_all.click()
+    r.check(
+        dialog.locator(".harness-map-brick.is-empty").count() == 0
+        and dialog.locator("#harness-map-show-all").get_attribute("aria-pressed") == "true"
+        and dialog.locator("#harness-map-show-all").inner_text() == "Tout afficher",
+        "carte K7 : « Tout afficher » (enfoncé) nomme toutes les briques",
     )
     placed = dialog.locator(".harness-map-brick")
     r.check(
@@ -19945,6 +19974,53 @@ def s_harness_map(r: Run) -> None:
         "carte : un terme de la légende ouvre le glossaire sur sa définition",
     )
     page.locator("#glossary-close").click()
+
+    # K7: modules 1 and 2 done, « Tout afficher » released: global_memory (module 2) is named,
+    # mcp (module 4) is still an empty place.
+    modules = r.state()["scenario_changed"]["program"]["modules"]
+    done = [s["id"] for m in modules[:2] for s in m["scenarios"]]
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": done})
+    r.ev.wait("scenario_changed", seq, lambda p: p["modules_done"] == [1, 2], 10)
+    page.wait_for_timeout(500)
+    page.locator("#harness-map-open").click()
+    expect(dialog).to_be_visible(timeout=5000)
+    dialog.locator("#harness-map-show-all").click()
+    r.check(
+        dialog.locator("#harness-map-show-all").get_attribute("aria-pressed") == "false"
+        and "global_memory" not in _k7_empty(page)
+        and "mcp" in _k7_empty(page),
+        "carte K7 : module 2 fait, ses briques sont nommées, celles d'après restent vides",
+        str(_k7_empty(page)),
+    )
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden(timeout=5000)
+    # K7: on « Éclair », guardrails is lit by no scenario of the journey: named, « Hors de ce
+    # parcours », never an empty place.
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/progress", {"journey_id": "eclair", "done": []})
+    r.ev.wait("bricks_changed", seq, timeout=10)
+    page.wait_for_timeout(500)
+    page.locator("#harness-map-open").click()
+    expect(dialog).to_be_visible(timeout=5000)
+    guardrails = dialog.locator('.harness-map-brick[data-brick="guardrails"]')
+    r.check(
+        "guardrails" not in _k7_empty(page) and "Hors de ce parcours" in guardrails.inner_text(),
+        "carte K7 : une brique hors du parcours est nommée et dite « Hors de ce parcours »",
+        guardrails.inner_text(),
+    )
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden(timeout=5000)
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+
+
+def _k7_empty(page: Page) -> set[str]:
+    """K7: the bricks drawn as an empty place on the harness map."""
+    return set(
+        page.eval_on_selector_all(
+            "#harness-map-dialog .harness-map-brick.is-empty", "ns => ns.map(n => n.dataset.brick)"
+        )
+    )
 
 
 def s_rag_agentic(r: Run) -> None:

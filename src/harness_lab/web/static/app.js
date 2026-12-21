@@ -8458,10 +8458,12 @@ function harnessRoleMarks(brick) {
 // K7: « Tout afficher » is the page's choice (kept while the page lives), not the session's.
 let harnessMapShowAll = false;
 
-// K7: a brick is named once the first module that turns it on is done (`scenario_changed.
-// modules_done`, computed by the session), or when it is on; before that, its place is empty.
+// K7: a brick is named once the first module of the path shown that turns it on is done
+// (`scenario_changed.modules_done`, computed by the session), or when it is on; before that,
+// its place is empty. The core's bricks stay named, and so does a brick no module of the path
+// lights (no module will reveal it: the map says it is outside this path).
 function harnessBrickDiscovered(brick) {
-  if (harnessMapShowAll || !brick.first_module) return true;
+  if (harnessMapShowAll || !brick.first_module || HARNESS_CORE.includes(brick.subsystem)) return true;
   if (brick.wanted && brick.available) return true;
   return (store.scenarios?.modules_done ?? []).includes(brick.first_module);
 }
@@ -8492,6 +8494,10 @@ function drawHarnessMap() {
       row.append(symbol);
       const name = el("span", "harness-map-name", brick.label_text);
       row.append(name);
+      if (!harnessMapShowAll && !brick.first_module) {
+        row.classList.add("is-off-path");
+        row.append(el("span", "harness-map-off-path", t("main.harness_map.k7_off_path")));
+      }
       const badge = el("span", "harness-map-discipline");
       badge.dataset.discipline = brick.category;
       badge.title = brick.category_text;
@@ -8510,7 +8516,7 @@ function drawHarnessMap() {
     grid.append(box);
   }
   const hadFocus = document.activeElement?.id === "harness-map-show-all";
-  const toggle = el("button", "harness-map-show-all", t(harnessMapShowAll ? "main.harness_map.k7_hide_unseen" : "main.harness_map.k7_show_all"));
+  const toggle = el("button", "harness-map-show-all", t("main.harness_map.k7_show_all"));
   toggle.type = "button";
   toggle.id = "harness-map-show-all";
   toggle.setAttribute("aria-pressed", String(harnessMapShowAll));

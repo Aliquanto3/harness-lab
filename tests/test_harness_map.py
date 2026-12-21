@@ -145,17 +145,64 @@ def test_with_a_journey_a_module_is_done_when_its_scenarios_of_the_journey_are_d
     session.close()
 
 
-def test_the_map_script_names_a_brick_only_when_discovered():
-    from pathlib import Path
+def _first_modules_on(session, journey: str) -> dict[str, int | None]:
+    """The `first_module` of every brick in the `bricks_changed` the journey's choice sends."""
+    mark = get_journal().last_seq()
+    session.set_journey(journey)
+    payload = [e.payload for e in get_journal().events_since(mark) if e.kind == "bricks_changed"]
+    assert payload, "choosing a journey sends the bricks again"
+    return {b["id"]: b["first_module"] for b in payload[-1]["bricks"]}
 
-    js = (Path(__file__).parents[1] / "src/harness_lab/web/static/app.js").read_text("utf-8")
-    assert "function harnessBrickDiscovered" in js and "modules_done" in js
-    assert "is-empty" in js and "main.harness_map.k7_to_discover" in js
+
+def test_on_a_short_journey_first_module_follows_the_journey():
+    # Éclair holds short_memory and system_prompt (module 1), native_tools and agent_loop
+    # (module 2), rag (module 3) and harness_map (module 11): reasoning, guardrails and
+    # subagent are lit by no scenario of it, the extensibility bricks first by harness_map.
+    session = booted_session(FakeEngine())
+    eclair = _first_modules_on(session, "eclair")
+    assert eclair["short_memory"] == 1 and eclair["tools"] == 2 and eclair["rag"] == 3
+    assert eclair["mcp"] == 11 and eclair["hooks"] == 11 and eclair["compression"] == 11
+    assert {k for k, v in eclair.items() if v is None} == {"reasoning", "guardrails", "subagent"}
+    # Découverte has no rag scenario, and no agent_loop: global_memory waits for module 11.
+    discovery = _first_modules_on(session, "discovery")
+    assert discovery["tools"] == 2 and discovery["global_memory"] == 11
+    assert {k for k, v in discovery.items() if v is None} == {
+        "reasoning",
+        "rag",
+        "guardrails",
+        "subagent",
+    }
+    # Back to the whole programme: every brick has its module again.
+    full = _first_modules_on(session, "full")
+    assert full["reasoning"] == 1 and full["guardrails"] == 6 and None not in full.values()
+    session.close()
+
+
+def test_a_restored_journey_sends_its_first_modules():
+    session = booted_session(FakeEngine())
+    mark = get_journal().last_seq()
+    session.restore_progress("discovery", ["bare_llm"])
+    payload = [e.payload for e in get_journal().events_since(mark) if e.kind == "bricks_changed"]
+    assert payload and {b["id"]: b["first_module"] for b in payload[-1]["bricks"]}["rag"] is None
+    session.close()
+
+
+def test_module_2_done_reveals_the_bricks_of_modules_1_and_2_only():
+    # Criterion 2 on the payload the map reads: with modules 1 and 2 done, exactly the bricks
+    # whose first module is 1 or 2 are revealed (the drawing itself is the E2E `harness_map`).
+    session = booted_session(FakeEngine())
+    module_1 = ["bare_llm", "short_memory", "system_prompt", "reasoning"]
+    module_2 = ["native_tools", "global_memory", "agent_loop", "network_tools"]
+    done = _modules_done_emitted(session, module_1 + module_2)
+    first = {k: b["first_module"] for k, b in _bricks_payload(session).items()}
+    revealed = {k for k, n in first.items() if n in done}
+    assert revealed == {"short_memory", "system_prompt", "reasoning", "tools", "global_memory"}
+    session.close()
 
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_the_k7_texts_exist_in_each_language(lang):
     texts = ui_texts.load_ui_texts(lang)["main"]["harness_map"]
     assert "{n}" in texts["k7_to_discover"]
-    for key in ("k7_fills_up", "k7_show_all", "k7_hide_unseen"):
+    for key in ("k7_fills_up", "k7_show_all", "k7_off_path"):
         assert texts[key].strip(), (lang, key)
