@@ -571,10 +571,12 @@ session:
     twice_zero:
       identical_local: "Identiques : les deux réponses sont les mêmes, mot pour mot. C'est attendu : à température 0, le modèle prend toujours le mot le plus probable."
       identical_cloud: "Identiques : les deux réponses sont les mêmes, mot pour mot, pour ces deux appels."
-      different_local: "Différentes à partir du mot {word}. Même à température 0, deux tirages peuvent différer : quand deux mots sont presque à égalité, de minuscules écarts de calcul suffisent à les départager autrement."
+      different_local: "Différentes à partir du mot {word}. Même à température 0, deux réponses peuvent différer : quand deux mots sont presque à égalité, de minuscules écarts de calcul suffisent à les départager autrement."
       different_cloud: "Différentes à partir du mot {word}. HarnessLab constate l'écart sans en connaître la cause : il ne vérifie pas ce que fait le fournisseur."
       not_settable: "{provider} ne laisse pas régler la température : la comparaison à température 0 n'est pas possible."
       cost: "Deux appels payants, coût affiché après chaque appel. Plafond de dépense de la séance : {cap}."
+      cost_unpriced: "Deux appels au fournisseur. Ce modèle ne déclare pas de prix : HarnessLab ne chiffre pas leur coût et le plafond de dépense de la séance ne les compte pas."
+      no_text: "Pas de verdict : aucune des deux réponses ne contient de texte à comparer (raisonnement seul, ou réserve de sortie atteinte pendant le raisonnement)."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "Textes de l'atelier RAG illisibles (content/rag_lab.yaml) : corrigez le fichier puis rechargez la page."

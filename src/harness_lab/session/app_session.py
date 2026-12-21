@@ -10670,11 +10670,15 @@ class AppSession:
     def _lab_twice_zero(self) -> dict[str, Any]:
         """K4: what the page says before « Deux fois à température 0 »: with a priced cloud
         model, that two paid calls go out and the session's spending cap (the cost itself
-        comes after each call); `None` otherwise (a local model costs nothing)."""
+        comes after each call); with a cloud model without declared prices, that two calls
+        go out whose cost HarnessLab neither computes nor counts against the cap (CAP-4
+        counts priced calls only, as everywhere else); `None` for a local model."""
         with self._lock:
             cloud = self._cloud
-        if cloud is None or cloud.pricing is None:
+        if cloud is None:
             return {"cost_text": None}
+        if cloud.pricing is None:
+            return {"cost_text": self._t("session.llm_lab.twice_zero.cost_unpriced")}
         cap = usd_price_fr(self.cfg.max_session_usd, self._language)
         return {"cost_text": self._t("session.llm_lab.twice_zero.cost", cap=cap)}
 
@@ -11538,6 +11542,13 @@ class AppSession:
         if first is None or first[0] not in comparable or ended.get("status") not in comparable:
             return
         words_a, words_b = first[1].split(), answer.split()
+        where = "cloud" if cloud_used else "local"
+        if not words_a and not words_b:
+            # Two answers without text (reasoning only, or the limit reached while reasoning):
+            # nothing to compare, so no « Identiques » that would mean nothing.
+            ended["twice_zero_verdict"] = "no_text"
+            ended["twice_zero_text"] = Message("session.llm_lab.twice_zero.no_text")
+            return
         place = next(
             (
                 i + 1
@@ -11546,7 +11557,6 @@ class AppSession:
             ),
             None,
         )
-        where = "cloud" if cloud_used else "local"
         if place is None:
             ended["twice_zero_verdict"] = "identical"
             ended["twice_zero_text"] = Message(f"session.llm_lab.twice_zero.identical_{where}")

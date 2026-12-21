@@ -13953,7 +13953,7 @@ def _lab_compare(r: Run) -> None:
 
 def _lab_twice_zero(r: Run) -> None:
     """K4, on the fake llama-server: « Deux fois à température 0 » runs A then B at
-    temperature 0 and the session's verdict (B's end event) is written under the buttons."""
+    temperature 0 and the session's verdict (B's end event) is written under the two lanes."""
     page = r.page
     page.fill("#llm-prompt", "Explique " + "très longuement " * 14)
     button = page.locator("#twice-zero-button")
@@ -13965,14 +13965,18 @@ def _lab_twice_zero(r: Run) -> None:
     started = [e for e in r.ev.since(seq, "llm_generation_started") if e["context_id"] == "llm"]
     verdict = last["payload"].get("twice_zero_text") or ""
     shown = page.inner_text("#twice-zero-verdict")
+    lanes = page.locator("#compare-lanes").bounding_box()
+    box = page.locator("#twice-zero-verdict").bounding_box()
+    below = bool(lanes and box and box["y"] >= lanes["y"] + lanes["height"] - 1)
     r.check(
         [e["payload"]["sampling"]["temperature"] for e in started] == [0, 0]
         and last["payload"]["twice_zero_verdict"] in ("identical", "different")
         and verdict
         and verdict in shown
+        and below
         and "T 0 " in page.inner_text("#compare-b .compare-lane-sampling") + " ",
-        "« Deux fois à température 0 » : A et B à 0, verdict de la séance écrit sous les boutons",
-        f"{verdict[:80]!r} · {shown[:80]!r}",
+        "« Deux fois à température 0 » : A et B à 0, verdict de la séance sous les deux voies",
+        f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
     )
 
 

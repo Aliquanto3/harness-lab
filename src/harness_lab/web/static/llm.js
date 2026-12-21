@@ -1940,7 +1940,7 @@ function hideTwiceZeroVerdict() {
 
 function showTwiceZeroVerdict(sentence) {
   const node = $("twice-zero-verdict");
-  node.replaceChildren(el("strong", "", `${text("compare.twice_zero_verdict_label_text")} : `), sentence);
+  node.replaceChildren(el("strong", "", `${text("compare.twice_zero_verdict_label_text")} `), sentence);
   node.hidden = false;
 }
 

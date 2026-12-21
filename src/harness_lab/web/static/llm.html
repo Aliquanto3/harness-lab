@@ -359,7 +359,6 @@
         <div class="llm-actions">
           <button type="button" id="twice-zero-button" class="llm-button-secondary" data-text="compare.twice_zero_button_text">Deux fois à température 0</button>
         </div>
-        <p class="compare-verdict" id="twice-zero-verdict" role="status" aria-live="polite" hidden></p>
         <div class="compare-lanes" id="compare-lanes" hidden>
           <section class="compare-lane" id="compare-a" aria-labelledby="compare-a-title">
             <h4 class="compare-lane-title" id="compare-a-title"><span class="compare-lane-name" data-text="compare.lane_a_text">A</span> <span class="compare-lane-sampling"></span></h4>
@@ -376,6 +375,8 @@
             <p class="compare-lane-impact llm-figure" hidden></p>
           </section>
         </div>
+        <!-- K4: the session's verdict, under the two lanes. -->
+        <p class="compare-verdict" id="twice-zero-verdict" role="status" aria-live="polite" hidden></p>
       </div>
       <div class="structured" id="structured"></div>
     </section>

@@ -563,10 +563,12 @@ session:
     twice_zero:
       identical_local: "Identical: the two answers are the same, word for word. That is expected: at temperature 0, the model always takes the most likely word."
       identical_cloud: "Identical: the two answers are the same, word for word, for these two calls."
-      different_local: "Different from word {word} on. Even at temperature 0, two draws can differ: when two words are almost tied, tiny calculation differences are enough to rank them the other way."
+      different_local: "Different from word {word} on. Even at temperature 0, two answers can differ: when two words are almost tied, tiny calculation differences are enough to rank them the other way."
       different_cloud: "Different from word {word} on. HarnessLab sees the gap without knowing its cause: it does not check what the provider does."
       not_settable: "{provider} does not let you set the temperature: the comparison at temperature 0 is not possible."
       cost: "Two paid calls, cost shown after each call. Spending cap for the session: {cap}."
+      cost_unpriced: "Two calls to the provider. This model declares no prices: HarnessLab does not work out their cost, and the session's spending cap does not count them."
+      no_text: "No verdict: neither answer has any text to compare (reasoning only, or the output reserve reached while reasoning)."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "The RAG workshop's texts cannot be read (content/rag_lab.yaml): fix the file, then reload the page."

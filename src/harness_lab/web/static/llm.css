@@ -1870,7 +1870,7 @@ body.llm-page {
   color: var(--color-ink);
 }
 
-/* K4: « Deux fois à température 0 », the verdict under the buttons. */
+/* K4: « Deux fois à température 0 », the verdict under the two lanes. */
 .compare-verdict {
   margin: var(--spacing-2) 0 0;
   color: var(--color-ink);

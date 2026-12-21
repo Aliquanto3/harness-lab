@@ -1617,8 +1617,9 @@ class LlmGenerationEndedPayload(BaseModel):
     impact_method: str | None = None
     impact_note_text: str | None = None
     # K4: « Deux fois à température 0 », on B's end only: the verdict the session computed
-    # (never the page), the first word that differs (1-based) and its sentence.
-    twice_zero_verdict: Literal["identical", "different"] | None = None
+    # (never the page; `no_text`: neither answer has text to compare), the first word that
+    # differs (1-based) and its sentence.
+    twice_zero_verdict: Literal["identical", "different", "no_text"] | None = None
     twice_zero_word: int | None = None
     twice_zero_text: str | None = None
 

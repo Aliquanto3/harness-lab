@@ -556,11 +556,11 @@ compare:
   empty_text: "Noch nichts."
   twice_zero_button_text: "Zweimal bei Temperatur 0"
   twice_zero_intro_text: >-
-    Derselbe Prompt, dieselben Einstellungen, Temperatur 0 für A und B. Weichen die beiden
-    Antworten trotzdem voneinander ab, wurden zwei fast gleichauf liegende Wörter anders
-    gereiht: winzige Rechenunterschiede genügen.
-  twice_zero_running_text: "Zwei Ziehungen bei Temperatur 0: A, dann B…"
-  twice_zero_verdict_label_text: "Urteil"
+    Derselbe Prompt, zweimal erzeugt, A dann B, mit den Einstellungen aus Stufe 3 und
+    Temperatur 0: Die Einstellungen B oben werden nicht verwendet. Das Urteil unter den
+    beiden Antworten sagt, ob sie identisch sind oder ab welchem Wort sie abweichen.
+  twice_zero_running_text: "Zwei Generierungen bei Temperatur 0: A, dann B…"
+  twice_zero_verdict_label_text: "Urteil:"
 
 window:
   title_text: "Das Fenster, Token für Token"

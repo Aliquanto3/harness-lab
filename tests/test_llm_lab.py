@@ -1269,10 +1269,76 @@ def test_twice_zero_is_refused_when_the_cloud_model_does_not_take_the_temperatur
     assert session.lab_state()["sampling"]["supported"]["temperature"]
 
 
-def test_twice_zero_announces_no_cost_for_a_local_or_a_free_cloud_model():
+def test_twice_zero_announces_no_cost_for_a_local_model_and_an_uncounted_one_without_prices():
     assert booted_session(FakeEngine())._lab_twice_zero() == {"cost_text": None}
+    # Review K4: a cloud model without declared prices still sends two calls; the page says
+    # so before the click, and that the session's cap does not count them (CAP-4).
     free = _cloud_session("gemma", Provider(sse(delta(content="ok"), delta("stop"))))
-    assert free.lab_state()["twice_zero"] == {"cost_text": None}
+    cost = free.lab_state()["twice_zero"]["cost_text"]
+    assert cost.startswith("Deux appels au fournisseur.")
+    assert "ne déclare pas de prix" in cost and "plafond" in cost
+    assert "payants" not in cost
+
+
+def test_twice_zero_two_answers_without_text_give_no_identical_verdict():
+    """Review K4: two empty answers (reasoning only, or the reserve reached while reasoning)
+    are not « Identiques »: the verdict says there is no text to compare."""
+    engine = FakeEngine(output="Oui")
+    session = booted_session(engine)
+    _, first, second = _twice_zero(session, engine, ["", " \n"])
+    assert (first["status"], second["status"]) == ("completed", "completed")
+    assert second["twice_zero_verdict"] == "no_text" and second["twice_zero_word"] is None
+    assert second["twice_zero_text"].startswith("Pas de verdict")
+    assert "Identiques" not in second["twice_zero_text"]
+    # One answer with text, the other without: they differ from the first word.
+    _, _, one = _twice_zero(session, engine, ["", "Le chat"])
+    assert one["twice_zero_verdict"] == "different" and one["twice_zero_word"] == 1
+
+
+def test_twice_zero_verdicts_in_english_and_german():
+    engine = FakeEngine(output="Oui")
+    session = booted_session(engine)
+    expected = {
+        "en": ("Identical:", "Different from word 2 on.", "No verdict:"),
+        "de": ("Identisch:", "Unterschiedlich ab Wort 2.", "Kein Urteil:"),
+    }
+    for lang, (same, other, none) in expected.items():
+        session.set_language(lang)
+        _, _, identical = _twice_zero(session, engine, ["Le chat", "Le chat"])
+        _, _, different = _twice_zero(session, engine, ["Le chat", "Le chien"])
+        _, _, empty = _twice_zero(session, engine, ["", ""])
+        assert identical["twice_zero_text"].startswith(same)
+        assert different["twice_zero_text"].startswith(other)
+        assert empty["twice_zero_text"].startswith(none)
+        assert "{" not in identical["twice_zero_text"] + different["twice_zero_text"]
+
+
+def test_twice_zero_cost_note_in_english_and_german():
+    session = _cloud_session("groq", Provider(sse(delta(content="ok"), delta("stop"))))
+    for lang, start in (("en", "Two paid calls"), ("de", "Zwei kostenpflichtige Aufrufe")):
+        session.set_language(lang)
+        cost = session.lab_state()["twice_zero"]["cost_text"]
+        assert cost.startswith(start) and "{" not in cost
+
+
+def test_twice_zero_the_session_cap_refuses_b_once_a_reached_it():
+    """Review K4: the cap (CAP-4) applies to each of the two calls, as everywhere else: A's
+    cost reaches it, B is not sent, ends in error and no verdict is given."""
+    config.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    config.settings_path().write_text(
+        json.dumps({"finops": {"max_session_usd": 1e-9}}), encoding="utf-8"
+    )
+    provider = Provider(sse(delta(content="Salut toi"), delta("stop")))
+    session = _cloud_session("groq", provider)
+    before = len(provider.requests)
+    mark = get_journal().last_seq()
+    _, first, second = _twice_zero(session)
+    assert len(provider.requests) - before == 1  # A only
+    assert first["status"] == "completed" and first["cost_in_usd"] is not None
+    assert second["status"] == "error" and second["twice_zero_verdict"] is None
+    errors = [e.payload for e in get_journal().events_since(mark) if e.kind == "harness_error"]
+    assert [e["cause"] for e in errors] == ["max_session_usd"]
+    assert session.state == "idle"
 
 
 def test_twice_zero_route_and_page_texts():
