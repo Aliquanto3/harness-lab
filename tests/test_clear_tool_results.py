@@ -85,9 +85,12 @@ def test_documentations_skills_errors_too_short_and_cleared_results_stay():
 
 
 @pytest.mark.parametrize("keep", [0, -1])
-def test_keep_zero_or_less_clears_every_exchange(keep):
+def test_keep_zero_or_less_still_keeps_the_last_exchange_whole(keep):
     history = [Ex("t0", (result("a" * 100),)), Ex("t1", (result("b" * 100),))]
-    assert compaction.clear_tool_results(history, keep, MARKER, by_char).results == 2
+    cleared = compaction.clear_tool_results(history, keep, MARKER, by_char)
+    assert cleared.results == 1
+    assert cleared.exchanges[1] is history[1]
+    assert cleared.exchanges[0].steps[0]["content"] == MARKER.format(tokens=100)
 
 
 def test_the_plan_of_the_first_tier():
@@ -135,6 +138,15 @@ def test_the_missing_titles_are_added_at_the_end_whatever_their_case():
     assert compaction.sectioned(text, TITLES, "Rien.") == (
         f"{text}\n## Décisions\nRien.\n## Faits établis\nRien."
     )
+
+
+def test_a_title_counts_only_on_a_line_of_its_own():
+    text = "Il reste à faire le point sur l'objectif et les décisions."
+    assert compaction.sectioned(text, TITLES, "Rien.") == (
+        f"## Objectif\n{text}\n## Décisions\nRien.\n## Faits établis\nRien.\n## À faire\nRien."
+    )
+    bold = "**Objectif :**\nA\n### Décisions\nB\nFaits établis:\nC\n## À faire\nD"
+    assert compaction.sectioned(bold, TITLES, "Rien.") == bold
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
@@ -354,5 +366,51 @@ def test_the_summary_comes_back_with_the_four_titles_of_the_session_language(lan
             [f"## {titles[0]}\nIl est 9 h."] + [f"## {t}\n{empty}" for t in titles[1:]]
         )
         assert session._history[0].text == done["summary_text"]
+    finally:
+        session.close()
+
+
+def test_a_summary_cut_at_its_bound_is_never_sectioned_nor_kept():
+    """A summary stopped at `compaction_max_tokens` (64, one token per character) comes back
+    without text (`_ModelOutput("limit")`): the compaction fails, the history stays, so no
+    section can be filled with « Rien à signaler » under a cut summary."""
+    long = "## Objectif\n" + "x" * 200
+    engine = FakeEngine(outputs=["ok", "ok", "ok", long])
+    values = {"context": {"compaction_max_tokens": 64}}
+    session = booted_session(engine, window=4096, values=values)
+    try:
+        session.set_brick("short_memory", True)
+        session.join()
+        for i in range(3):
+            session.send(f"Message {i}")
+            session.join()
+        mark = get_journal().last_seq()
+        session.compact("compaction")
+        session.join()
+        session.join()
+        assert not since(mark, "history_compacted")
+        assert [e.payload["status"] for e in since(mark, "turn_ended")] == ["limit"]
+        assert [ex.turn_id for ex in session._history] == ["t1", "t2", "t3"]
+        assert not any(ex.summary for ex in session._history)
+    finally:
+        session.close()
+
+
+@pytest.mark.parametrize("how", ["scenario", "undo"])
+def test_a_scenario_unticks_the_option_and_undoing_a_reset_ticks_it_again(how):
+    _, session = session_with_results(turns=0)
+    try:
+        session.set_auto_clear(True)
+        if how == "scenario":
+            session.launch_scenario("short_memory")
+            session.join()
+            assert session._auto_clear is False and option()[0]["enabled"] is False
+            return
+        assert session.reset()
+        session.join()
+        assert session._auto_clear is False
+        session.undo_erase()
+        session.join()
+        assert session._auto_clear is True and option()[0]["enabled"] is True
     finally:
         session.close()

@@ -891,6 +891,7 @@ class CaseConfigSnapshot:
     sent: tuple[Any, ...]  # what the last turn froze: « Prend effet au prochain tour »
     sent_rerank: bool
     sent_skills_history: bool
+    auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
 class AppSession:
@@ -8023,6 +8024,7 @@ class AppSession:
                 sent=self._sent,
                 sent_rerank=self._sent_rerank,
                 sent_skills_history=self._sent_skills_history,
+                auto_clear=self._auto_clear,
             )
 
     def apply_case(
@@ -8079,6 +8081,7 @@ class AppSession:
             self._custom_prompt = snapshot.custom_prompt
             self._sent, self._sent_rerank = snapshot.sent, snapshot.sent_rerank
             self._sent_skills_history = snapshot.sent_skills_history
+            self._auto_clear = snapshot.auto_clear  # P6: a case starts it unticked
 
         self._case_reconfigure(apply, [], snapshot.active_scenario, snapshot.memory)
 

@@ -1959,8 +1959,10 @@ async function setOption(brickId, id, enabled) {
   const [path, body] =
     brickId === "rag_rerank"
       ? ["/api/intentions/rag_rerank", { enabled }]
-      : brickId === "short_memory" // P6: its automatic clearing of the old tool results
+      : brickId === "short_memory" && id === "short_memory.auto_clear" // P6: its one option
       ? ["/api/intentions/auto_clear", { enabled }]
+      : brickId === "short_memory"
+      ? [null, null] // no other option: nothing sent, the card redrawn as the session has it
       : brickId === "skills_placement"
       ? ["/api/intentions/skills_placement", { history: enabled }]
       : brickId === "mcp_mode"
@@ -1973,7 +1975,7 @@ async function setOption(brickId, id, enabled) {
             ? ["/api/intentions/hook", { hook: id, enabled }]
             : ["/api/intentions/tool", { tool: id, enabled }];
   try {
-    const response = await postIntention(path, body);
+    const response = path ? await postIntention(path, body) : { ok: false };
     if (response.ok) return; // `bricks_changed` redraws the card
   } catch {
     // Fall through: redraw from the last state the session sent.

@@ -99,12 +99,12 @@ class Cleared(NamedTuple):
 def clear_tool_results(
     exchanges: Sequence[Any], keep: int, marker: str, count: Callable[[str], int]
 ) -> Cleared:
-    """P6, pure: the tool results of every exchange but the `keep` most recent replaced by
-    `marker` (`{tokens}`: the result's tokens by `count`), without any model call. Only a
+    """P6, pure: the tool results of every exchange but the `keep` most recent (at least one,
+    the last exchange stays whole) replaced by `marker` (`{tokens}`: the result's tokens by `count`), without any model call. Only a
     tool result proper is cleared (a loaded documentation or skill stays, the model still
     needs it), one already cleared is not counted again. The exchanges are `NamedTuple`s
     with `steps`; a cleared step keeps its other keys and gets `cleared` (its tokens)."""
-    cut = max(0, len(exchanges) - max(0, keep))
+    cut = max(0, len(exchanges) - max(1, keep))
     out: list[Any] = []
     results = tokens = saved = 0
     for i, ex in enumerate(exchanges):
@@ -149,13 +149,21 @@ def clear_plan(cleared: Cleared, n: int, keep: int) -> Plan:
     return Plan(CLEAR_TOOL_RESULTS, True, kept, cleared.results)
 
 
+def _heading(line: str) -> str:
+    """A line read as a title: its `#`, `*` and trailing `:` left out, case folded."""
+    return line.strip().lstrip("#*").strip().rstrip(":*").strip().casefold()
+
+
 def sectioned(text: str, titles: dict[str, str], empty: str) -> str:
     """P6: the summary in its four sections (`SECTIONS`, titles in the session's language).
-    The model is asked for them; a title it left out is added at the end with `empty`, and
-    a summary without any of them goes whole under the first one."""
+    The model is asked for them; a title counts only on a line of its own (« ## Objectif »,
+    « **Objectif :** »), never inside a sentence. A title it left out is added at the end
+    with `empty`, and a summary without any of them goes whole under the first one. The
+    caller passes as `empty` what is true of a missing section: nothing to report, or the
+    summary cut at its output bound."""
     text = text.strip()
-    lowered = text.casefold()
-    missing = [key for key in SECTIONS if titles[key].casefold() not in lowered]
+    headings = {_heading(line) for line in text.splitlines()}
+    missing = [key for key in SECTIONS if titles[key].casefold() not in headings]
     if not missing:
         return text
     if len(missing) == len(SECTIONS):
