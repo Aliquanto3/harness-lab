@@ -551,3 +551,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 09:28 · run · décision · Anaël : settings.json supprimé (envoyé à la corbeille) par l'orchestrateur à sa demande ; HarnessLab repart de ses réglages par défaut · —
 - 2026-12-21 09:35 · J16 · CI · verte · 080c5544
 - 2026-12-21 09:35 · J16 · fusion · PR #316 MERGED 1317ae38 ; reste la colonne surprise sur un vrai GGUF et « Envoyer et comparer » avec une vraie clé (attente humaine) · 1317ae38
+- 2026-12-21 09:36 · run · fin · fin de la partie sans attente : 33 stories fusionnées + correctifs Z1, Z2 ; J8 (#278) et L0 (#283) en attente de lecture par Anaël ; 47 stories en attente de ses points de contrôle ; v2.8.0 proposée · 1317ae38
