@@ -1227,9 +1227,11 @@ body.annex-page {
   color: var(--color-ink-soft);
 }
 
-/* K3: the weight marker, written first and drawn second (the text carries the meaning). */
+/* K3: the weight marker, written first and drawn second (the text carries the meaning), on its
+   own line under the size; its text wraps rather than being cut. */
 .annex-page .model-card-weight {
-  display: inline-flex;
+  grid-column: 1 / -1;
+  display: flex;
   align-items: center;
   gap: var(--spacing-1);
   min-width: 0;
@@ -1240,9 +1242,6 @@ body.annex-page {
 
 .annex-page .model-card-weight .weight-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .annex-page .model-card-weight .weight-bar {
@@ -2851,6 +2850,34 @@ body.stage-mode .right .pane-hide {
 
 .annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-bytes {
   font: inherit;
+}
+
+/* K3: the third line of a compact local card, under its size, beside the pills that span both
+   lines: one line of the small text set solid, so the size and the marker together are no
+   higher than the pills and the card no higher than without marker (CA9: 16 cards at 1600 x
+   900). The short text (« Trop lourd »), the whole sentence in the tooltip; « Trop lourd » has
+   no bar (it would be full), the narrowest card has no room for both. */
+.annex-page .model-groups.is-compact .model-card.has-weight:not(.is-expanded) .model-card-head {
+  grid-template-areas:
+    "logo title title"
+    "logo size foot"
+    "logo weight foot";
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-weight {
+  grid-area: weight;
+  color: var(--color-ink-soft);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) / 12px
+    var(--typography-body-sm-font-family);
+  white-space: nowrap;
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-weight .weight-bar {
+  width: 20px;
+}
+
+.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-weight[data-weight="over"] .weight-bar {
+  display: none;
 }
 
 .annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot {

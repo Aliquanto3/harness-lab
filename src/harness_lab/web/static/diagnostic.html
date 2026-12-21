@@ -711,7 +711,9 @@
       const fill = node("span", "weight-bar-fill");
       fill.style.width = `${Math.round((card.weight_share ?? 0) * 100)}%`;
       bar.append(fill);
-      mark.append(node("span", "weight-text", card.weight_text), bar);
+      // The compact view has a short line: « Trop lourd », the whole sentence in the tooltip.
+      const text = modelsView === "compact" ? card.weight_short_text || card.weight_text : card.weight_text;
+      mark.append(node("span", "weight-text", text), bar);
       return mark;
     }
 
@@ -719,7 +721,9 @@
       const size = v.cloud
         ? v.members[0].prefix_text
         : [v.card.size_text, v.card.params_text].filter(Boolean).join(" ") || t("diagnostic.card.unknown_size");
-      const vars = { name: v.card.name, publisher: v.group.publisher_text, size, state: stateText(v.state) };
+      // K3: the weight marker is read with the size (the head's label replaces its content).
+      const weighed = !v.cloud && v.card.weight_text ? `${size}, ${v.card.weight_text}` : size;
+      const vars = { name: v.card.name, publisher: v.group.publisher_text, size: weighed, state: stateText(v.state) };
       if (v.members.length < 2) return t("diagnostic.card.name", vars);
       return t("diagnostic.card.name_sources", { ...vars, sources: t("diagnostic.card.sources", { count: v.members.length }) });
     }
@@ -738,6 +742,7 @@
       if (v.state === "active") classes.push("is-active");
       if (["incompatible", "error"].includes(v.state)) classes.push("is-unusable");
       if (open) classes.push("is-expanded");
+      if (!v.cloud && card.weight) classes.push("has-weight"); // K3: its third line, compact view
       const article = node("article", classes.join(" "));
       article.dataset.key = card.id;
       article.dataset.card = card.id;
@@ -759,7 +764,6 @@
       else {
         size.append(node("span", "model-card-bytes", card.size_text ?? "—"));
         if (card.params_text) size.append(node("span", "model-card-params", card.params_text));
-        if (card.weight) size.append(weightMark(card)); // K3: written, with a bar: never colour alone
       }
       const foot = node("span", "model-card-foot");
       foot.append(pill(v.state));
@@ -768,7 +772,11 @@
       if (saved) foot.append(node("span", "model-mark", t("diagnostic.saved_choice")));
       if (card.starter) foot.append(node("span", "model-mark starter-mark", t("diagnostic.welcome_starter_mark")));
       if (v.row?.disclosure?.trial) foot.append(node("span", "model-mark", t("diagnostic.card.trial")));
-      head.append(logoNode(group, group.publisher_text), title, size, foot);
+      head.append(logoNode(group, group.publisher_text), title, size);
+      // K3: written, with a bar (never colour alone), on its own line under the size (in the
+      // compact view, beside the pills, which take the height of both lines).
+      if (!v.cloud && card.weight) head.append(weightMark(card));
+      head.append(foot);
       article.append(head);
       if (!open) return article;
 

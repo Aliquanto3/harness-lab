@@ -2190,13 +2190,7 @@ class AppSession:
             if memory is None:
                 memory = ollama_load_bytes(served.gguf_path, window)
             return (memory or 0) + self._load_registry.margin_bytes
-        cost = self._load_registry.file_cost(choice.ref, window)
-        entry = probe_module.probed_entry(choice.ref) or {}
-        if not entry.get("kv_bytes_per_token"):
-            probed = int(entry.get("probe_window") or 0) if entry.get("rss_bytes") else 0
-            kv = probe_module.gguf_kv_bytes_per_token(choice.ref) or 0
-            cost += kv * max(window - probed, 0)
-        return cost
+        return self._load_registry.load_cost(choice.ref, window)
 
     def _served_vram(self, served: Any) -> int:
         """B3 (F3): a served model in memory's part in video memory, 0 with `[memory] gpu =
@@ -2244,10 +2238,23 @@ class AppSession:
             memory = served.size_bytes + kv * window
         return memory + self._load_registry.margin_bytes
 
-    @property
-    def load_registry(self) -> LoadRegistry:
-        """K3: the registry whose estimate and budget the model cards' weight marker reads."""
-        return self._load_registry
+    def card_cost(self, candidate: Any) -> int | None:
+        """K3: what loading the local `candidate` (`discovery.ModelCandidate`) would cost now,
+        the very estimate its load is refused on (`_cost`), for the model cards' weight
+        marker; `None` when nothing is known of it (no readable GGUF, a served model whose
+        server does not say its memory), never a made-up figure."""
+        if candidate.source == "server":
+            if candidate.resident or not candidate.gguf_path:
+                known = candidate.served_bytes is not None
+            else:  # the same reads as `_cost`, which would count the margin alone
+                window = self.configured_window
+                known = (
+                    candidate.served_bytes is not None and window == self.cfg.context_window
+                ) or ollama_load_bytes(candidate.gguf_path, window) is not None
+            return self._cost(ModelChoice.served(candidate)) if known else None
+        if not candidate.path or not Path(candidate.path).is_file():
+            return None
+        return self._cost(ModelChoice("file", candidate.path))
 
     @property
     def memory_budget_bytes(self) -> int:

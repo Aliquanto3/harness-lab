@@ -12278,6 +12278,7 @@ def s_model_catalog(r: Run) -> None:
     _models_sort_and_filters(r)  # story 3 of 2026-09-30
     _diagnostic_search_shown(r)  # story 3 of 2026-09-30
     _diagnostic_card_states(r)  # lot 3 of 2026-10-04: aggregated state, « Erreur », checks
+    _weight_marker_shown(r)  # K3
 
     # One truth: the reasoning card after the load and the table say the same.
     r.goto_app()
@@ -12310,6 +12311,145 @@ def s_model_catalog(r: Run) -> None:
     )
     _models_page_language(r)
     r.goto_app()
+
+
+# K3: the longest marker, the worst case for a card's line; the compact view writes its short
+# form, the whole sentence in its tooltip and in the card's label.
+_WEIGHT_OVER = "Trop lourd pour la mémoire réservée"
+_WEIGHT_WORDS = ("Léger", "Moyen", "Lourd", "Trop lourd")
+
+_WEIGHT_MEASURE = """(value) => {
+  const card = document.querySelector(`.model-card[data-values~="${value}"]`);
+  const mark = card?.querySelector('.model-card-weight');
+  if (!mark) return null;
+  const text = mark.querySelector('.weight-text');
+  const box = (e) => e.getBoundingClientRect();
+  const inside = (e, o) => box(e).left >= box(o).left - 0.5
+    && box(e).right <= box(o).right + 0.5
+    && box(e).top >= box(o).top - 0.5 && box(e).bottom <= box(o).bottom + 0.5;
+  const bar = mark.querySelector('.weight-bar');
+  return {
+    text: text.textContent,
+    title: mark.title,
+    label: card.querySelector('.model-card-head').getAttribute('aria-label'),
+    whole: text.scrollWidth <= text.clientWidth + 1 && box(text).width > 0 && inside(text, mark),
+    bar: box(bar).width > 0 && inside(bar, card),
+    inCard: inside(mark, card),
+    compact: !!card.closest('.model-groups.is-compact'),
+    height: Math.round(box(card).height),
+    grows: (() => {  // the card's height with its marker, less without it
+      const next = mark.nextSibling;
+      const parent = mark.parentElement;
+      const withMark = box(card).height;
+      mark.remove();
+      card.classList.remove('has-weight');
+      const without = box(card).height;
+      card.classList.add('has-weight');
+      parent.insertBefore(mark, next);
+      return Math.round(withMark - without);
+    })(),
+    fill: Math.round(box(mark.querySelector('.weight-bar-fill')).width)
+      === Math.round(box(bar).width) - 2,
+    clouds: document.querySelectorAll('#cloud-models .model-card-weight').length,
+  };
+}"""
+
+
+def _weight_marker_shown(r: Run) -> None:
+    """K3: the weight marker of a local card, written and with its bar: the faux llama-server's
+    own (the memory its server says, against the budget), then the longest one, never cut, in
+    the compact view at 1280 x 720 and 1600 x 900 (no card above CA9's 90 px) and in the
+    detailed view; no marker on a cloud card. The longest is given by rewriting the answer of
+    `/api/diagnostic` (its computation is `test_model_catalog`'s)."""
+    page = r.page
+    value = f"server:llama_server/{LLAMA_FILE}"
+    page.goto(f"{r.stack.app_url}/diagnostic")
+    expect(_card(r, value).locator(".model-card-weight")).to_be_visible(timeout=20_000)
+    m = page.evaluate(_WEIGHT_MEASURE, value)
+    r.check(
+        m is not None
+        and m["text"] in _WEIGHT_WORDS
+        and "mémoire réservée à HarnessLab" in m["title"]
+        and m["whole"]
+        and m["bar"]
+        and m["grows"] <= 0
+        and m["clouds"] == 0,
+        "K3 : la carte du faux llama-server porte son repère (« Léger », « Moyen », « Lourd » ou "
+        "« Trop lourd ») avec sa barre et son infobulle, sans grandir la carte compacte (CA9) ; "
+        "aucune carte cloud n'en porte",
+        str(m),
+    )
+    rewritten: list[str] = []
+
+    def rewrite(route) -> None:  # noqa: ANN001
+        try:
+            response = route.fetch()
+        except Exception:  # noqa: BLE001 - the page left meanwhile (a navigation)
+            return
+        body = response.json()
+        for group in (body.get("models") or {}).get("groups", []):
+            for card in group.get("cards", []):
+                if value in card.get("source_values", []):
+                    card.update(
+                        weight="over",
+                        weight_share=1.0,
+                        weight_text=_WEIGHT_OVER,
+                        weight_short_text="Trop lourd",
+                        weight_hint_text="Environ 9,0 Go pour 8,0 Go réservés à HarnessLab",
+                    )
+                    rewritten.append(card["id"])
+        try:
+            route.fulfill(response=response, json=body)
+        except Exception:  # noqa: BLE001 - idem
+            return
+
+    page.route("**/api/diagnostic", rewrite)
+    try:
+        for width, height in ((1280, 720), (1600, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.goto(f"{r.stack.app_url}/diagnostic")
+            expect(_card(r, value).locator(".model-card-weight")).to_be_visible(timeout=20_000)
+            m = page.evaluate(_WEIGHT_MEASURE, value)
+            r.check(
+                bool(rewritten)
+                and m is not None
+                and m["compact"]
+                and m["text"] == "Trop lourd"
+                and m["title"] == "Environ 9,0 Go pour 8,0 Go réservés à HarnessLab"
+                and _WEIGHT_OVER in (m["label"] or "")
+                and m["whole"]
+                and not m["bar"]  # a full bar would add nothing to « Trop lourd »
+                and m["inCard"]
+                and m["grows"] <= 0  # CA9
+                and m["clouds"] == 0,
+                f"K3 : vue compacte à {width} x {height}, « Trop lourd » écrit en entier dans sa "
+                f"carte, sans la grandir ; « {_WEIGHT_OVER} » dans son infobulle et l'intitulé "
+                "de la carte",
+                str(m),
+            )
+            if width == 1600:
+                r.shot("44b-modeles-repere-poids")
+        toggle = page.locator("#models-view-toggle")
+        toggle.click()
+        expect(toggle).to_have_text("Vue compacte")
+        m = page.evaluate(_WEIGHT_MEASURE, value)
+        r.check(
+            m is not None
+            and not m["compact"]
+            and m["text"] == _WEIGHT_OVER
+            and m["whole"]
+            and m["bar"]
+            and m["fill"]
+            and m["inCard"],
+            f"K3 : vue détaillée, « {_WEIGHT_OVER} » écrit en entier avec sa barre pleine",
+            str(m),
+        )
+        toggle.click()
+        expect(toggle).to_have_text("Vue détaillée")
+    finally:
+        page.unroute("**/api/diagnostic", rewrite)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        page.goto(f"{r.stack.app_url}/diagnostic")
 
 
 def _models_page_language(r: Run) -> None:

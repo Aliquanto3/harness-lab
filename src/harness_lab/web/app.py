@@ -1433,7 +1433,8 @@ def create_app(
                     app_session.configured_window,
                     app_session.language,
                     timings,
-                    app_session.load_registry,
+                    app_session.card_cost,
+                    app_session.memory_budget_bytes,
                 )
             }
         except Exception:  # noqa: BLE001 - the diagnostic's answer never fails for the table
