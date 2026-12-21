@@ -2670,6 +2670,7 @@ other_models:
     already: "{model} is already the active model."
     absent: "{model} is not on the disk ({files}, folder {folder}): download it first."
     refused_budget: "{refusal} {current} stays active."
+    refused_budget_none: "{refusal} Nothing was changed."
     not_saved: "{model} serves for this session, but the choice could not be saved in settings.json."
     applied: "{model} now serves the brick's reranking."
     load_failed: "{model} could not be loaded."

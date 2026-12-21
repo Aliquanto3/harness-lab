@@ -398,24 +398,41 @@ def test_a_load_in_flight_of_the_old_reranker_is_not_kept_after_the_swap(index):
     session.close()
 
 
-def test_with_reranking_off_a_budget_refusal_comes_in_writing_at_the_next_load(index):
+def test_with_no_reranker_loaded_a_budget_refusal_comes_from_the_click_and_writes_nothing(index):
     place_model()
     place_reranker()
     place_second()
     values = values_with_second(index, second_rss=900, measured_rss_mb=100)
+    rss = (4096 - 400) * 1024 * 1024  # an addition of 900 Mo does not fit
+    session, rerankers = session_for(values, rss=rss, rerank=False)
+    answer = select(client_for(session))
+    assert answer.status_code == 409
+    detail = answer.json()["detail"]
+    assert "Second reranker" in detail and "Mémoire insuffisante" in detail
+    assert detail.endswith("Faux reranker reste actif.")
+    assert "active_models" not in settings()
+    assert session._rerank_model.id == MODEL_ID
+    assert rerankers.made == []
+    session.close()
+
+
+def test_with_no_reranker_declared_a_budget_refusal_is_a_whole_sentence(index):
+    # Z2: no `[rag.reranker]`, no choice yet: the candidate only lives in `[[rag_lab.rerankers]]`.
+    place_model()
+    place_second()
+    values = values_with_second(index, second_rss=900)
+    del values["rag"]["reranker"]
     rss = (4096 - 400) * 1024 * 1024
     session, rerankers = session_for(values, rss=rss, rerank=False)
-    assert select(client_for(session)).status_code == 200  # nothing loaded: nothing to keep
-    mark = get_journal().last_seq()
-    session.set_rag_rerank(True)
-    session.join()
-    session.join()
-    option = rag_card(session)["rerank"]
-    assert option["available"] is False
-    assert "Second reranker" in option["reason_text"]
-    assert "Mémoire insuffisante" in option["reason_text"]
-    errors = [e for e in get_journal().events_since(mark) if e.kind == "harness_error"]
-    assert [e.component for e in errors] == ["rag.reranker"]
+    assert session._rerank_model is None
+    answer = select(client_for(session))
+    assert answer.status_code == 409
+    detail = answer.json()["detail"]
+    assert "Second reranker" in detail and "Mémoire insuffisante" in detail
+    assert detail.endswith(" Rien n'a changé.")
+    assert "reste actif" not in detail and "  " not in detail
+    assert "active_models" not in settings()
+    assert session._rerank_model is None
     assert rerankers.made == []
     session.close()
 
@@ -781,6 +798,22 @@ def test_an_embedding_budget_refusal_is_in_figures_and_keeps_the_old_one(index):
     assert "active_models" not in settings()
     assert session._rag_model.id == EMB_MODEL_ID
     assert embedders.made[0].closed is False and rag_card(session)["available"] is True
+    session.close()
+
+
+def test_an_embedding_budget_refusal_also_comes_when_no_embedder_is_loaded(index):
+    place_model()
+    place_embedding()
+    values = embedding_values(index, measured_rss_mb=100)
+    values["rag_lab"]["embeddings"][0]["measured_rss_mb"] = 900
+    rss = (4096 - 400) * 1024 * 1024
+    session, _ = rag_session(values, rss=rss)
+    session._load_registry.release(EMBEDDING)  # nothing loaded in the slot: an addition
+    answer = select(client_for(session), category="embedding", model_id=EMB_ID)
+    assert answer.status_code == 409
+    assert "Second embedding" in answer.json()["detail"]
+    assert "active_models" not in settings()
+    assert session._rag_model.id == EMB_MODEL_ID
     session.close()
 
 

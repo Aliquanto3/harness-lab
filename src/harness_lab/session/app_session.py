@@ -3734,11 +3734,12 @@ class AppSession:
 
     def select_other_model(self, category: str, model_id: str) -> Message:
         """J5 (class b): makes `model_id` the model of `category` that the brick serves. `idle`
-        only; a model absent from the disk is refused; the memory budget is checked while the
-        old reranker is still loaded, a refusal in figures keeps it and writes nothing. Then the
-        old one is released, `settings.json` written (`active_models`, merged) and the new one
-        loaded on the worker when reranking is wanted; its load failing brings the old one
-        back (`_sync_reranker`). `KeyError`: unknown id. Raises `SendRefused`."""
+        only; a model absent from the disk is refused; the memory budget is checked from the
+        click (a replacement when the old reranker is loaded, else an addition), a refusal in
+        figures keeps it and writes nothing. Then the old one is released, `settings.json`
+        written (`active_models`, merged) and the new one loaded on the worker when reranking
+        is wanted; its load failing brings the old one back (`_sync_reranker`).
+        `KeyError`: unknown id. Raises `SendRefused`."""
         if category not in active_models.ACTIVABLE_CATEGORIES:
             raise SendRefused(Message("other_models.active.no_consumer"))
         if category == "embedding":
@@ -3756,7 +3757,8 @@ class AppSession:
             if current is not None and current.id == model.id and self._rerank_stale is None:
                 return Message("other_models.active.already", model=model.label_text)
             swap = current is None or current.id != model.id
-            if swap and old is not None:
+            if swap:
+                # Z2: checked from the click, loaded or not (an empty slot is an addition).
                 refusal = active_models.budget_refusal(self._load_registry, model, current)
                 if refusal is not None:
                     raise SendRefused(refusal)

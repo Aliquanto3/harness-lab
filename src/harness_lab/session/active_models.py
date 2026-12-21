@@ -188,10 +188,15 @@ def embedding_budget_refusal(
     refusal = registry.check_component(label, cost, EMBEDDING)
     if refusal is None:
         return None
+    return refused_budget(refusal, current)
+
+
+def refused_budget(refusal: Message, current: LocalModelSpec | None) -> Message:
+    """Z2: the budget refusal naming the model that stays active; with none, a sentence alone."""
+    if current is None:
+        return Message("other_models.active.refused_budget_none", refusal=refusal)
     return Message(
-        "other_models.active.refused_budget",
-        refusal=refusal,
-        current=current.label_text if current else "",
+        "other_models.active.refused_budget", refusal=refusal, current=current.label_text
     )
 
 
@@ -211,18 +216,15 @@ def absent_refusal(model: LocalModelSpec) -> Message | None:
 def budget_refusal(
     registry: LoadRegistry, model: RerankerModel, current: RerankerModel | None
 ) -> Message | None:
-    """The refusal in figures when `model` would not fit in place of the loaded reranker."""
+    """The refusal in figures when `model` would not fit: a replacement of the loaded reranker,
+    else an addition (Z2: checked from the click, loaded or not)."""
     cost = registry.component_cost(model.measured_rss_mb, [f.size for f in model.files])
     refusal = registry.check_component(
         Message("session.rerank.label", label=model.label_text), cost, RERANKER
     )
     if refusal is None:
         return None
-    return Message(
-        "other_models.active.refused_budget",
-        refusal=refusal,
-        current=current.label_text if current else "",
-    )
+    return refused_budget(refusal, current)
 
 
 def record(category: str, model_id: str, unsaved: MutableMapping[str, str]) -> Exception | None:

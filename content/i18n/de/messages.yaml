@@ -2673,6 +2673,7 @@ other_models:
     already: "{model} ist bereits das aktive Modell."
     absent: "{model} liegt nicht auf der Festplatte ({files}, Ordner {folder}): Laden Sie es zuerst herunter."
     refused_budget: "{refusal} {current} bleibt aktiv."
+    refused_budget_none: "{refusal} Es wurde nichts geändert."
     not_saved: "{model} dient für diese Sitzung, doch die Wahl konnte nicht in settings.json gespeichert werden."
     applied: "{model} bedient jetzt das Reranking des Bausteins."
     load_failed: "{model} konnte nicht geladen werden."

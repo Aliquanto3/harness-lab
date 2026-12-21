@@ -600,11 +600,11 @@ prochain tour avec reranking passera par ce modèle. Rien à refaire. »), puis 
 « Annuler ». Le changement est possible seulement au repos, pas pendant un tour ni un chargement.
 Ensuite :
 - HarnessLab contrôle d'abord le disque (le fichier est-il là ?), et refuse s'il manque.
-- Pour la mémoire, deux cas. Si un modèle de reranking est déjà chargé, le budget est vérifié
-  avant le changement : s'il ne suffit pas, HarnessLab refuse, chiffres à l'appui, et l'ancien
-  modèle reste actif. Si aucun n'est chargé (reranking éteint, ou rien de chargé pour l'instant),
-  il n'y a pas de vérification à ce moment : le choix est annoncé, et le budget n'est vérifié
-  qu'au premier chargement, où le refus s'affiche alors.
+- Pour la mémoire, le budget est vérifié dès le clic, avant tout changement, qu'un modèle de
+  reranking soit déjà chargé ou non. S'il ne suffit pas, HarnessLab refuse, chiffres à l'appui, et
+  rien n'est enregistré : le modèle d'avant reste le choix. Avec un modèle déjà chargé, le calcul
+  compte un remplacement (sa place est rendue) ; sans modèle chargé (reranking éteint, ou rien de
+  chargé pour l'instant), il compte un ajout.
 - Si le nouveau modèle ne se charge pas (budget ou fichier inutilisable), le retour en arrière
   n'existe que si un ancien modèle était chargé : il resert alors, et l'erreur le dit. Sinon, le
   choix reste enregistré, la carte affiche l'erreur et le reranking ne tourne pas : choisissez
