@@ -485,3 +485,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:41 · J12 · review · passe 1 lancée (Sonnet, documentation) · 15329a0e
 - 2026-12-21 03:44 · J12 · review · passe 1 (Sonnet) : 6 constats corrigés dans la doc (deux cas du budget et du retour arrière, où déclarer un modèle trouvé, test des libellés strict qui échoue sur un libellé inventé, jargon expliqué) · 8f1a0de8
 - 2026-12-21 03:44 · J5 · décision · à trancher par Anaël : budget vérifié dès le clic même sans reranker chargé (recommandé, petit correctif) ou refus au premier chargement (actuel) · —
+- 2026-12-21 03:45 · J6 · second-avis · 1 « high » écarté par l'orchestrateur (reconstruire avec le modèle du toml réécrit l'index livré : comportement d'avant J6, c'est ainsi qu'il est produit), 2 medium (course avec un chargement d'embedding en cours, tests RAG cités non réalignés), 5 low · 6b205ceb
+- 2026-12-21 03:45 · J6 · review · passe 1 lancée (Opus) · 6b205ceb
