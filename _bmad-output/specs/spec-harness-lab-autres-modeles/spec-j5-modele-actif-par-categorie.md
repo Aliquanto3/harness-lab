@@ -81,3 +81,7 @@ Rebase sur origin/main (203aea1d, Q14) sans conflit, 3 commits gardés ; J7 non 
 - Pre-existing activé par J5, low, second avis 11 : corrigé (petit, perte de données) : `save_setting` et `merge_setting` refusent (OSError) d'écrire par-dessus un settings.json existant illisible ; `test_an_unreadable_settings_file_is_never_rewritten`.
 - Second avis 8 : à confirmer par Anaël, non traité.
 - Complexité : 0 constat.
+
+### Passe 2 (2026-12-21, SHA revu 5215f787, CI absente)
+- Aucun constat Important. Relu et confirmé : `_sync_reranker` ferme le modèle chargé pour rien (`_close_reranker(loaded)` si l'id n'est plus `_rerank_model`) ; `_active_unsaved` est lu par la carte, `resolve_reranker` et `other_models_view`, et vidé par `record` au premier enregistrement réussi ; le retour à l'ancien réécrit `active_models` et écrit le message, `_rerank_fallback` remis à `None` avant le retour, donc pas de boucle si l'ancien échoue aussi ; un seul `_lock`, l'ancien est détaché sous verrou (`_reranker = None`) puis fermé dehors, aucun tour ne peut l'emprunter (état `idle` exigé).
+- `save_setting` / `merge_setting` (OSError sur fichier illisible) : tous les appelants rattrapent (`_persist` des sondes, `set_language`, route `settings`, `apply_setting` dans `_save_choice`, `_save_window`, cache Claude, `_forget_choice`, `diagnostic_shown`, `active_models.record`) ; les clés cloud passent par `write_api_key`, fichier distinct. Aucun appelant à corriger.
