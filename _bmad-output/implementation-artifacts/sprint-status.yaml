@@ -78,7 +78,7 @@ development_status:
   # Run J à Q du 2026-12-20 (run-autonome.md) : story N = id de son stories.yaml
   # Lot J (spec-harness-lab-autres-modeles)
   j1-registre-autres-modeles-route-lecture: done
-  j2-garde-fous-declares-telecharges-comme: review
+  j2-garde-fous-declares-telecharges-comme: done
   j3-onglets-llm-autres-modeles-page: done
   j4-contenu-onglet-autres-modeles-telechargement: review
   j5-modele-actif-categorie-reranking-decision: backlog

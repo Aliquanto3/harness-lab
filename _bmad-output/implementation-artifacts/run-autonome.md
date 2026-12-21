@@ -309,3 +309,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:03 · Q13 · dev · lancé (Sonnet), spec OKF relue avant le code · 504c7ada
 - 2026-12-21 01:09 · J4 · second-avis · 2 medium (erreur sans rapport collée sur la carte du téléchargement, chemin de fichier affiché sur la carte), 4 low · f696450e
 - 2026-12-21 01:09 · J4 · review · lancé (Opus) · f696450e
+- 2026-12-21 01:09 · J2 · CI · verte · 269b451a
+- 2026-12-21 01:09 · J2 · fusion · PR #292 MERGED 91056d0d · 91056d0d
+- 2026-12-21 01:09 · J2 · attente humaine · rejouer l'E2E guardrails_on après « uv sync --extra guardrails » · 91056d0d
