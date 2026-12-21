@@ -503,3 +503,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 07:28 · run · report · pause de 04:37 à 07:24 : le second avis de J14 attendait sa propre tâche de fond sans jamais revenir, et l'orchestrateur n'avait aucun autre réveil ; second avis relancé, minuterie de secours de 20 min ajoutée · —
 - 2026-12-21 07:28 · J14 · second-avis · 4 medium (résumé coupé accepté comme bon, surprise sans arrêt ni délai, appel bas niveau jamais testé sur un vrai fichier, copie de l'état du moteur hors budget), 6 low, 1 info · ef1f92bf
 - 2026-12-21 07:28 · J14 · review · passe 1 lancée (Opus) · ef1f92bf
+- 2026-12-21 07:30 · J14 · review · passe 1 interrompue (pause du run) : aucun correctif écrit, 11 constats confirmés à corriger à la reprise · 9030e3e1
