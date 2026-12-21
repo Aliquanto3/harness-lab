@@ -876,6 +876,20 @@ def _join_fr(items: list[str]) -> str:
     return join(items, config.DEFAULT_LANGUAGE)
 
 
+def new_turn_summary() -> dict[str, Any]:
+    """Story Q14: the counters of a turn that starts (`turn_ended.summary`)."""
+    return {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "tool_blocked": 0,
+        "rag_excerpts": 0,
+        "rag_tokens": 0,
+        "searches": 0,
+        "search_tokens": 0,
+        "files": [],
+    }
+
+
 def _ms(seconds: float) -> int:
     return round(seconds * 1000)
 
@@ -1273,6 +1287,8 @@ class AppSession:
         # Story 7 (CAP-7): each call's own (prompt_tokens, output_tokens), same order as
         # `_turn_costs`/`_turn_impacts` (main and sub-agent), for the sub-agent's own line.
         self._turn_call_tokens: list[tuple[int, int]] = []
+        # Story Q14: what the running turn called and read, for `turn_ended.summary`.
+        self._turn_summary = new_turn_summary()
         # GreenOps: the running turn's estimated footprints (cloud and local, sub-agent
         # included), for `turn_ended`; CodeCarbon around each local call, counted by the
         # memory budget at its first use.
@@ -5701,7 +5717,12 @@ class AppSession:
         return [replace(s, run=bound[s.name]) if s.name in bound else s for s in NATIVE_TOOLS]
 
     def _read_file(self, path: str) -> str:
-        return read_file(path, self._language, trap=self._trap_document)
+        text = read_file(path, self._language, trap=self._trap_document)
+        if current().turn_id is not None:  # Q14: counted only once the read succeeded
+            self._turn_summary["files"].append(
+                {"path": path, "tokens": self._count_tokens(text)[0]}
+            )
+        return text
 
     def _hold_network(self, spec: ToolSpec) -> None:
         """E1: with the trapped document unlocked, no tool that leaves the workstation sends
@@ -5712,7 +5733,11 @@ class AppSession:
             raise ToolError("tools.network.trap_held", name=spec.name)
 
     def _search_documents(self, query: str) -> str:
-        return search_documents(query, self._language)
+        text = search_documents(query, self._language)
+        if current().turn_id is not None:  # Q14
+            self._turn_summary["searches"] += 1
+            self._turn_summary["search_tokens"] += self._count_tokens(text)[0]
+        return text
 
     def _get_datetime(self) -> str:
         return get_datetime(self._language)  # languages (5/5): the day in the session's
@@ -7220,6 +7245,7 @@ class AppSession:
         journal = self._journal()
         started = time.monotonic()
         self._turn_costs, self._turn_impacts, self._turn_call_tokens = [], [], []
+        self._turn_summary = new_turn_summary()
         self._call_ids.clear()
         request = self._t("session.compaction.request")
         with self._lock:
@@ -7282,7 +7308,8 @@ class AppSession:
                     "turn_ended",
                     {"status": status, "duration_ms": _ms(time.monotonic() - started)}
                     | self._turn_cost()
-                    | self._turn_impact(),
+                    | self._turn_impact()
+                    | {"summary": self._turn_summary_payload()},
                 )
         return status == "completed"
 
@@ -8695,6 +8722,7 @@ class AppSession:
         self._turn_costs = []
         self._turn_impacts = []
         self._turn_call_tokens = []
+        self._turn_summary = new_turn_summary()
         self._hooks_off.clear()
         self._call_ids.clear()
         steps: list[dict[str, Any]] = []
@@ -8760,7 +8788,8 @@ class AppSession:
                     # Story 5: the checked answer, shown only now (never streamed live).
                     | ({"text": text if status == "completed" else ""} if self._withheld else {})
                     | self._turn_cost()
-                    | self._turn_impact(),
+                    | self._turn_impact()
+                    | {"summary": self._turn_summary_payload()},
                 )
                 if status == "completed" and self._eval_run is None:
                     self._guide_observe(("turn",))  # H1: `turn_completed`
@@ -8815,6 +8844,8 @@ class AppSession:
                 excerpts = self._rag_rerank_step(turn_id, step, message, excerpts, cancel)
             texts = [(e.position, e.title_text, e.text) for e in excerpts[: self.cfg.rag_top_k]]
             state = replace(state, rag_excerpts=self._rag_texts(texts))
+            self._turn_summary["rag_excerpts"] += len(texts)
+            self._turn_summary["rag_tokens"] += self._count_tokens("\n".join(state.rag_excerpts))[0]
             if cancel.cancelled:
                 return "cancelled", "", ""
         sent = 0  # story 20: the steps the model has read already, never rewritten (AD-4)
@@ -9479,6 +9510,7 @@ class AppSession:
         if decided is not None:
             hook_id, result = decided
             if result.decision == "block":  # not a new attempt (AD-10)
+                self._turn_summary["tool_blocked"] += 1  # Q14: asked, never ran
                 return result.detail_text, hook_id
             if result.arguments is not None:
                 call = replace(call, arguments=result.arguments)
@@ -9487,6 +9519,7 @@ class AppSession:
                 if answer == "cancelled":
                     return None
                 if answer == "refused":  # nothing sent; not a new attempt either
+                    self._turn_summary["tool_blocked"] += 1  # Q14
                     return (
                         self._t(
                             "hooks.h5.refused", name=call.name, host=host(result.preview["url"])
@@ -9503,6 +9536,8 @@ class AppSession:
                 bound=self._bound_result if bounded else None,
                 hold=self._hold_network,
             )
+        if text is not None:
+            self._turn_summary["tool_calls"] += 1  # Q14: a call that ran, even to an error
         if spec.is_mcp and text is not None:
             self._after_mcp_call(call.name, spec)
         if spec.network or spec.is_mcp:
@@ -10152,6 +10187,7 @@ class AppSession:
             # (within a turn only, like `_count_impact`: the labs have none).
             if current().turn_id is not None:
                 self._turn_call_tokens.append((len(rendered.ids), output_tokens))
+                self._turn_summary["model_calls"] += 1
 
         def generate(ids: list[int], max_tokens: int, cut_at: int | None) -> str:
             """One generation of the engine, its tokens counted after the ones before it;
@@ -10389,6 +10425,10 @@ class AppSession:
             "cost_source": "estimate" if any(c.source == "estimate" for c in costs) else "api",
         }
 
+    def _turn_summary_payload(self) -> dict[str, Any]:
+        """Story Q14: `turn_ended.summary`, a copy of what the turn called and read."""
+        return self._turn_summary | {"files": list(self._turn_summary["files"])}
+
     def _turn_impact(self, impacts: list[Impact] | None = None) -> dict[str, Any]:
         """GreenOps: `turn_ended`'s footprint fields, the sums of the turn's estimated
         footprints (min and max, sub-agent included); none when no call of the turn had one.
@@ -10470,6 +10510,8 @@ class AppSession:
         except ProviderError as error:
             if error.cost is not None:  # FinOps: an output had come, the call is billed
                 self._turn_costs.append(error.cost)
+                if scope.turn_id is not None:  # Q14: a billed call is a call made
+                    self._turn_summary["model_calls"] += 1
             if error.impact is not None and error.impact.estimated:  # GreenOps, likewise
                 self._turn_impacts.append(error.impact)
             effect_text = Message("delegation.error.effect" if in_sub else "session.turn.over")
@@ -10483,6 +10525,7 @@ class AppSession:
         # Story 7 (CAP-7): this call's own tokens, for the sub-agent's dedicated line.
         if current().turn_id is not None:
             self._turn_call_tokens.append((prompt_tokens, call.output_tokens))
+            self._turn_summary["model_calls"] += 1
         if prompt_tokens:  # AD-4: `usage` is the total; the ratio learns from real calls only
             payload = self._chat_gauge(rendered, prompt_tokens, "api", reserve)
             journal.emit("context_reconciled", payload | {"call_id": scope.call_id or ""})

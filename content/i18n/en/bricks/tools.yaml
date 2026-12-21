@@ -12,6 +12,11 @@ explanation_text:
   - >-
     The five steps (description, request, execution, reinjection, answer) and every
     failure are shown in the Orchestration pane.
+  - >-
+    A tool can also be used to search: with no vectors and no index, the model looks for words
+    in the documents, then reads the file it found, as coding agents do. It pays for this with
+    extra calls (to the model and to tools): “Compare two turns” counts them against a RAG that
+    injects the excerpts in one go.
 # Story 23: what leaves the workstation and where to read it. The session fills {tools}
 # (declared network tools) and {servers} (public MCP servers).
 outbound_text: >-

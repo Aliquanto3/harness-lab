@@ -13,6 +13,11 @@ explanation_text:
   - >-
     Die fünf Schritte (Beschreibung, Anforderung, Ausführung, Einspeisung, Antwort) und
     jeder Fehlschlag erscheinen im Bereich Orchestrierung.
+  - >-
+    Ein Tool kann auch zum Suchen dienen: ohne Vektoren und ohne Index sucht das Modell Wörter
+    in den Dokumenten und liest dann die gefundene Datei, so wie es Coding-Agenten tun. Dafür
+    zahlt es mit zusätzlichen Aufrufen (an das Modell und an Tools): „Zwei Runden vergleichen“
+    zählt sie im Vergleich zu einem RAG, das die Auszüge in einem Zug einfügt.
 outbound_text: >-
   Können den Arbeitsplatz verlassen: {tools}, sowie die öffentlichen MCP-Server
   ({servers}) des Bausteins MCP (Model Context Protocol, ein gemeinsames Format zum

@@ -149,7 +149,7 @@ Ces noms sont fixés ici et envoyés aux agents dès le lancement. Une story qui
   - Wiki : `[rag_lab] wiki_concepts = "rule" | "model"`, pour la décision 8.
 - OKF (Q13) : nouveau module `rag/okf.py`, avec `OKF_VERSION = "0.3"` et `export_bundle(wiki, lang, profile) -> bytes` (zip de la bibliothèque standard) ; route `GET /api/rag_lab/wiki/okf`.
 - Recherche agentique (Q14, Q15) :
-  - `turn_ended` gagne `summary{model_calls, tool_calls, read: [{kind: "excerpt" | "file" | "search", ref, tokens}]}` (amendement d'AD-2). Il est calculé par la session et lu tel quel par « Comparer deux tours ».
+  - `turn_ended` gagne `summary{model_calls, tool_calls, tool_blocked, rag_excerpts, rag_tokens, searches, search_tokens, files: [{path, tokens}]}` (amendement d'AD-2, `TurnSummaryPayload` de `trace/catalog.py`, tous les champs avec défaut). Il est calculé par la session et lu tel quel par « Comparer deux tours » ; absent d'un journal plus ancien (« non mesuré », jamais zéro). Forme retenue à la revue de Q14 à la place de `read: [{kind, ref, tokens}]` prévue d'abord : des compteurs nommés se lisent sans tri par `kind`, et aucun autre lecteur ne dépendait de `read[]`. `model_calls` compte les appels répondus ou facturés (sous-agent compris), `tool_calls` les appels d'outil exécutés (même en erreur), `tool_blocked` ceux qu'un hook ou le formateur a refusés avant exécution ; `rag_tokens` compte tout le bloc du RAG, son introduction comprise. Écart : la compaction n'émet pas un `summary` vide, elle compte son appel de résumé (`model_calls: 1`).
   - Le coût reprend les champs FinOps que `turn_ended` porte déjà (`cost_in_usd`, `cost_out_usd`, `cost_source`, `app_session.py:9463`).
   - Préfixe `native.USER_DOCS_PREFIX = "user_docs/"` : les outils `search_documents` et `read_file` lisent les documents de l'apprenant sous ce nom virtuel quand `rag.index_source == "user"`, sans jamais montrer de chemin réel.
 - Images de pages (Q16, Q17) :
@@ -463,3 +463,18 @@ Branche rebasée sur `origin/main` (77db09f5) sans conflit, un seul commit, rien
 - Nit, low, second avis : apostrophes perdues dans `changes/Q13.md`. Corrigé.
 - Nit, low, second avis : sources OKF ajoutées à `litterature.md` du lot v1-2, qu'aucun test de `test_rag_sheets` n'exige. Corrigé : rangées dans les notes OKF de ce SPEC (« Sources ouvertes par Q13 »), le test de la fiche lit ce fichier. Les deux pages ont été relues en revue (spec OKF v0.3 ; agents.md, « un README pour les agents ») : aucune supprimée.
 - Complexité : 0 constat (chemins par ensemble, une passe par page et par lien).
+
+### Q14, passe 1 (2026-12-21, SHA revu ed2ffce2, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, medium, second avis : `summary` livré en compteurs nommés, SPEC annonçait `read: [{kind, ref, tokens}]`. Aucun autre lecteur prévu ne dépend de `read[]` (Q15 ne lit pas `summary`) : forme du code gardée, amendement réel d'AD-2 écrit plus haut (Recherche agentique).
+- Important, medium, second avis : l'E2E attendait « Lu : rien » au premier tour ; joué après `s_rag` (ordre de la CI), la brique RAG lit 3 extraits et le contrôle échouait. Corrigé : « 3 extraits » attendus quand l'index existe, « rien » sinon ; RAG et Mémoire courte éteintes avant le second tour, comme la consigne.
+- Important, medium, revue : la consigne du scénario faisait « Vider la conversation » puis « Rouvrez Comparer deux tours » : le vidage retire le premier tour du sélecteur, la comparaison promise était impossible. Corrigé (fr, en, de) : Mémoire courte éteinte à la place du vidage.
+- Important, medium, second avis : critère 2 non couvert (assertion vide sur le coût cloud). Corrigé : deux tours Gemini comparés, dollars écrits en dur (0,000102 $ / 0,0000125 $, puis 0,000192 $ / 0,0000325 $), tour sans prix sans dollars. Critère 3 : la validation d'un ancien `turn_ended` est testée ; l'affichage « non mesuré » ne l'est que par lecture du code (module JS non joignable par l'E2E) : à vérifier à la main sur un journal d'avant Q14.
+- Important, medium, second avis : appel d'outil bloqué par un hook (ou refusé par le formateur) ni compté ni dit. Corrigé : `tool_blocked`, « Appels d'outils : 0, 1 refusé » ; test avec H1.
+- Important, medium, revue : le faux modèle de l'E2E est une entrée cloud sans prix ; la rangée disait « — » comme pour un local. Corrigé : « 0 $, offre gratuite » ou « non compté, prix inconnu » d'après `unpriced` / `price_unknown` des appels ; E2E réaligné.
+- Nit, low, second avis : `ProviderError` facturé non compté dans `model_calls`. Corrigé, test.
+- Nit, low, second avis : `rag_tokens` inclut l'introduction du bloc RAG. Docstring alignée (c'est ce que le contexte reçoit).
+- Nit, low, second avis : tour en cours affiché « non mesuré ». Corrigé : « en cours ».
+- Nit, low, second avis : la compaction compte son appel de résumé (`model_calls: 1`), la spec disait « summary vide ». Comptage gardé, écart écrit dans l'amendement.
+- Pre-existing, low, second avis : `s_rag_agentic` échoue sur « module RAG : 60 min » (scenarios.yaml : 45 min, `rag_rerank` hors programme). Correctif à part.
+- Complexité : 0 constat (compteurs O(1) par événement ; la rangée coût parcourt les appels du tour à chaque rendu de la comparaison).

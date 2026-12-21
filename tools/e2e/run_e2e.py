@@ -20228,6 +20228,27 @@ def s_rag_agentic(r: Run) -> None:
     )
     off = next(o for o in r.bricks()["tools"]["options"] if o["id"] == "search_documents")
     r.check(not off["enabled"], "search_documents décoché au lancement", str(off))
+    # Q14: a first turn without the tool, to compare with. The RAG brick reads only once its
+    # index is built (by `s_rag` earlier in the same run): « 3 extraits » then, else nothing.
+    rag_on = r.bricks()["rag"]["available"]
+    first_prompt = next(s for s in module["scenarios"] if s["id"] == "rag_agentic")["prompts"][0]
+    first_seq = r.ev.mark()
+    r.send(first_prompt)
+    first_summary = r.ev.since(first_seq, "turn_ended")[-1]["payload"].get("summary")
+    r.check(
+        first_summary is not None
+        and first_summary["model_calls"] == 1
+        and first_summary["tool_calls"] == 0
+        and first_summary["searches"] == 0
+        and first_summary["files"] == []
+        and (first_summary["rag_excerpts"] == 3 if rag_on else first_summary["rag_excerpts"] == 0),
+        "Q14 : le tour du RAG se résume à un appel au modèle et à ses extraits, sans outil",
+        f"RAG prêt : {rag_on} · {first_summary}",
+    )
+    # As the scenario says: RAG and short memory off, then the tool ticked.
+    if rag_on:
+        r.set_brick("RAG", False)
+    r.set_brick("Mémoire courte", False)
     r.set_option("Outils", "Recherche dans les documents", True)
     prompt = next(s for s in module["scenarios"] if s["id"] == "rag_agentic")["prompts"][1]
     seq = r.ev.mark()
@@ -20248,6 +20269,48 @@ def s_rag_agentic(r: Run) -> None:
         "réponse finale d'après le document lu",
         r.last_answer()[:160],
     )
+    summary = r.ev.since(seq, "turn_ended")[-1]["payload"]["summary"]
+    r.check(
+        summary["model_calls"] >= 2
+        and summary["tool_calls"] == 2
+        and summary["searches"] == 1
+        and [f["path"] for f in summary["files"]] == ["corpus/mots_de_passe.md"]
+        and summary["search_tokens"] > 0
+        and summary["files"][0]["tokens"] > 0
+        and summary["rag_excerpts"] == 0,
+        "Q14 : le résumé du tour compte appels, recherche et fichier lu avec leurs tokens",
+        str(summary),
+    )
+    # Q14: « Comparer deux tours » shows the rows, the first turn against the agentic one.
+    r.page.click("#compare-turns")
+    cards = r.page.locator("#ctx .turn-compare-figures")
+    r.poll(lambda: cards.count() == 2, 10)
+    texts = [cards.nth(i).inner_text() for i in range(2)]
+    r.check(
+        "Appels au modèle : 1" in texts[0]
+        and f"Appels au modèle : {summary['model_calls']}" in texts[1]
+        and "Appels d'outils : 0" in texts[0]
+        and "Appels d'outils : 2" in texts[1],
+        "Q14 : la comparaison montre les appels au modèle et aux outils de chaque tour",
+        str(texts)[:400],
+    )
+    first_read = "Lu : 3 extraits (" if rag_on else "Lu : rien"
+    r.check(
+        first_read in texts[0]
+        and "1 recherche" in texts[1]
+        and "1 fichier lu (corpus/mots_de_passe.md" in texts[1],
+        "Q14 : la comparaison montre ce qui a été lu (recherche, fichier lu)",
+        str(texts)[:400],
+    )
+    # The fake model is a cloud entry with no declared price: its calls say `unpriced`, the
+    # row says so as the call's own line does (a local turn has no cost fields: « — »).
+    unpriced = all(e["payload"].get("unpriced") for e in r.ev.since(first_seq, "model_call_ended"))
+    r.check(
+        unpriced and all("Coût : 0 $, offre gratuite" in t for t in texts),
+        "Q14 : un modèle en ligne sans prix déclaré : « 0 $, offre gratuite » sur chaque tour",
+        str(texts)[:400],
+    )
+    r.page.locator("#ctx .turn-compare-head button").click()
 
 
 def s_claude_cache(r: Run) -> None:
