@@ -554,3 +554,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 09:36 · run · fin · fin de la partie sans attente : 33 stories fusionnées + correctifs Z1, Z2 ; J8 (#278) et L0 (#283) en attente de lecture par Anaël ; 47 stories en attente de ses points de contrôle ; v2.8.0 proposée · 1317ae38
 - 2026-12-21 09:42 · run · report · publication de la 2.8.0 arrêtée à la demande d'Anaël (redémarrage du PC) : PR #317 ouverte (CHANGELOG assemblé, version montée), ni fusion, ni tag, ni release ; à reprendre après le redémarrage · —
 - 2026-12-21 09:58 · run · fusion · version 2.8.0 : PR #317 MERGED 3ec571c1, tag annoté v2.8.0, release publiée · 3ec571c1
+- 2026-12-21 10:36 · run · report · run mis en pause à la demande d'Anaël : les 49 stories restantes attendent toutes ses points de contrôle (actions manuelles) ; aucun agent ni worktree en cours ; PR d'état #318 en brouillon ; reprise plus tard, depuis son portable · 90905960
