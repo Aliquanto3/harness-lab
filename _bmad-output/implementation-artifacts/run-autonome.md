@@ -372,3 +372,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:42 · K7 · review · lancé (Opus) · f99299fd
 - 2026-12-21 01:43 · K11 · second-avis · 1 medium (ancres ajoutées dans Attaquer alors que les cartes-questions F3 y mènent déjà : le critère 3 l'exclut), 5 low · 8b3ea3d8
 - 2026-12-21 01:43 · K11 · review · lancé (Sonnet, story simple) · 8b3ea3d8
+- 2026-12-21 01:47 · Q7 · CI · verte · bc55338d
+- 2026-12-21 01:47 · Q7 · fusion · PR #296 MERGED f27738ae · f27738ae
+- 2026-12-21 01:47 · Q7 · attente humaine · rejouer les E2E rag, rag_rerank, rag_lab_self_rag avec le classifieur local installé ; corriger la spec (grammaire de G5 inutilisable pour ces verdicts) · f27738ae
