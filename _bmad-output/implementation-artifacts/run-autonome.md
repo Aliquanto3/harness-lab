@@ -370,3 +370,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:41 · K11 · second-avis · lancé (Haiku) · 8b3ea3d8
 - 2026-12-21 01:42 · K7 · second-avis · 1 medium prouvé (sur un parcours court, des briques restent « À découvrir » pour toujours), 5 low · f99299fd
 - 2026-12-21 01:42 · K7 · review · lancé (Opus) · f99299fd
+- 2026-12-21 01:43 · K11 · second-avis · 1 medium (ancres ajoutées dans Attaquer alors que les cartes-questions F3 y mènent déjà : le critère 3 l'exclut), 5 low · 8b3ea3d8
+- 2026-12-21 01:43 · K11 · review · lancé (Sonnet, story simple) · 8b3ea3d8
