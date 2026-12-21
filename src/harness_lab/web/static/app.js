@@ -413,7 +413,8 @@ function applyEnvelope(envelope) {
         });
       }
       if (turn) turn.summaryText = p.summary_text;
-      store.replayGone = true; // until the resent message's turn, if any
+      // P6: a clearing made by a turn itself, before its first call, keeps that turn's replay.
+      if (!(p.strategy === "clear_tool_results" && envelope.turn_id)) store.replayGone = true;
       dropSelection();
       break;
     case "compaction_state":
@@ -1958,6 +1959,8 @@ async function setOption(brickId, id, enabled) {
   const [path, body] =
     brickId === "rag_rerank"
       ? ["/api/intentions/rag_rerank", { enabled }]
+      : brickId === "short_memory" // P6: its automatic clearing of the old tool results
+      ? ["/api/intentions/auto_clear", { enabled }]
       : brickId === "skills_placement"
       ? ["/api/intentions/skills_placement", { history: enabled }]
       : brickId === "mcp_mode"

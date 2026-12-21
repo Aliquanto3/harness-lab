@@ -156,6 +156,7 @@ session:
       cache_cleared: "Le cache du moteur a été vidé à la demande (bouton « Vider le cache ») : tout le contexte est relu."
       compaction: "Les anciens échanges ont été résumés (compaction) : l'historique a changé, le moteur relit le contexte à partir de l'historique."
       sliding_window: "Les échanges les plus anciens ont été retirés (fenêtre glissante) : l'historique a changé, le moteur relit le contexte à partir de l'historique."
+      clear_tool_results: "Les anciens résultats d'outils ont été retirés de l'historique : l'historique a changé, le moteur relit le contexte à partir de l'historique."
     evicted:
       stateless: " : ce moteur ne sait pas sauvegarder l'état du contexte principal"
       failed: " : la sauvegarde ou la restauration de l'état du contexte principal a échoué"
@@ -193,10 +194,14 @@ session:
       sliding_window:
         one: "ne garder que les échanges récents (aucun appel ; le plus ancien est retiré)"
         other: "ne garder que les échanges récents (aucun appel ; les {count} plus anciens sont retirés)"
+      clear_tool_results:
+        one: "retirer l'ancien résultat d'outil (aucun appel au modèle ; ≈ {tokens} tokens libérés)"
+        other: "retirer les {count} anciens résultats d'outils (aucun appel au modèle ; ≈ {tokens} tokens libérés)"
       unavailable:
         single: "Un seul échange : rien à retirer."
         too_few: "Pas assez d'échanges : la conversation en garde déjà les plus récents."
         still_too_long: "Même ainsi, le message et les résultats du tour ne tiendraient pas : raccourcissez le message ou essayez une autre stratégie."
+        no_tool_results: "Aucun ancien résultat d'outil à retirer : seuls les échanges récents en ont, et ils les gardent."
   # AD-6: the name of a model capability a brick requires.
   capabilities:
     tool_call_parser: "l'appel d'outils ({parser})"
@@ -288,6 +293,20 @@ session:
       other: "{count} plus anciens retirés sans résumé (transcription trop longue)"
     failed: "La compaction a échoué."
     unchanged: "La conversation reste telle qu'elle était ; aucun message n'est renvoyé."
+    # P6: the first tier, the old tool results cleared without any model call.
+    cleared:
+      one: "{count} ancien résultat d'outil retiré (≈ {tokens} tokens libérés)"
+      other: "{count} anciens résultats d'outils retirés (≈ {tokens} tokens libérés)"
+    auto_cleared: "retrait automatique : la jauge était à {percent} %, seuil {threshold} %"
+    marker: "[résultat retiré : {tokens} tokens]"
+    auto_clear: "Retirer automatiquement les anciens résultats d'outils à {percent} %"
+    # P6: the summary's four sections, the titles the prompt asks for.
+    sections:
+      goal: "Objectif"
+      decisions: "Décisions"
+      facts: "Faits établis"
+      todo: "À faire"
+      empty: "Rien à signaler."
     transcript:
       previous: "Résumé précédent :"
       user: "Utilisateur :"

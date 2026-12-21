@@ -251,12 +251,14 @@ def gauge(
     raw_used: int | None = None,
     categories: Mapping[str, str] = {},  # noqa: B006 (read only)
     seen: int = 0,
+    clear_ratio: float | None = None,
 ) -> dict[str, Any]:
     """The `context_rendered` / `context_preview` / `context_reconciled` payload: figures and
     per-group breakdown. `raw_used` (chat mode): the raw sum of the estimates, which alone
     decides the overflow (AD-4); `used` is then the corrected total. `categories` (story 33):
     brick id → category, for each segment's and group's `discipline` (AD-9). `seen` (story
-    32): the segments the previous call of the same context read already in the turn."""
+    32): the segments the previous call of the same context read already in the turn.
+    `clear_ratio` (P6): the first tier, where the old tool results are cleared."""
     usable = window - reserve
     used = sum(s.tokens for s in segments)
     groups: dict[str, dict[str, Any]] = {}
@@ -299,6 +301,8 @@ def gauge(
         "breakdown": list(groups.values()),
         "by_brick": tokens_by_brick(segments),
     }
+    if clear_ratio is not None:
+        payload["clear_ratio"] = clear_ratio
     sections, seen_segments, seen_tokens = context_sections(segments, labels, categories, seen)
     payload |= {"sections": sections, "seen_segments": seen_segments, "seen_tokens": seen_tokens}
     # Story 20 (AD-22): what the same context would weigh without compression, each compressed

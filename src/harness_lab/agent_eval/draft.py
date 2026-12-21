@@ -226,7 +226,8 @@ def reconstitute_draft(envelopes: Sequence[Envelope], turn_id: str) -> CaseDraft
                 else:
                     history.entries.append((e.turn_id, info.message, answer))
         elif kind == "history_compacted":
-            compactions.append(e)
+            if e.payload.get("strategy") != "clear_tool_results":  # P6: never an overflow's
+                compactions.append(e)
             removed = set(e.payload.get("removed_turn_ids") or [])
             history.entries = [x for x in history.entries if x[0] not in removed]
             history.compacted = True

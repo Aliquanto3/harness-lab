@@ -367,6 +367,7 @@ main:
       mcp: "Servers"
       skills: "Skills"
       hooks: "Hooks"
+      short_memory: "Options"
     brick_off: "brick off"
     options_summary:
       one: "{noun}: {count} of {total} enabled{mode}"
@@ -996,6 +997,7 @@ main:
       cache_cleared: "cache cleared"
       compaction: "compaction"
       sliding_window: "sliding window"
+      clear_tool_results: "old tool results removed"
     hook_decisions:
       allow: "let through"
       modify: "modified"

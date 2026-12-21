@@ -121,8 +121,14 @@ class CompactIntention(BaseModel):
     """V1.4 story 4 (CAP-5): a strategy on the main chat's history; `resend_turn_id`, the turn
     an overflow refused, whose message goes again alone."""
 
-    strategy: Literal["compaction", "sliding_window"]
+    strategy: Literal["compaction", "sliding_window", "clear_tool_results"]  # P6: the last one
     resend_turn_id: str | None = None
+
+
+class AutoClearIntention(BaseModel):
+    """P6 (decision 8): the short memory's automatic clearing of the old tool results."""
+
+    enabled: bool
 
 
 class LanguageIntention(BaseModel):
@@ -1677,6 +1683,13 @@ def create_app(
         """Class (a), G7: a loaded skill read in the system message or in the history, from
         the next turn."""
         app_session.set_skills_placement(intention.history)
+        return {"accepted": True}
+
+    @app.post("/api/intentions/auto_clear")
+    def auto_clear(intention: AutoClearIntention) -> dict[str, bool]:
+        """Class (a), P6: the old tool results cleared automatically at the gauge's first
+        tier, from the next turn."""
+        app_session.set_auto_clear(intention.enabled)
         return {"accepted": True}
 
     @app.post("/api/intentions/mcp_mode")

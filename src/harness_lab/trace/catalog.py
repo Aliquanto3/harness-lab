@@ -930,6 +930,7 @@ PrefixCause = Literal[
     "cache_cleared",  # V1.3 story 3: « Vider le cache » emptied the engine's memory
     "compaction",  # V1.4 story 4: the old exchanges summarized by the model
     "sliding_window",  # V1.4 story 4: the oldest exchanges removed, without a call
+    "clear_tool_results",  # P6: the old tool results cleared, without a call
 ]
 
 

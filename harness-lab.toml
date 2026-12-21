@@ -72,6 +72,11 @@ starter = "qwen3-4b"
 # (réglage de l'interface, sinon cette valeur).
 window = 4096
 near_limit_ratio = 0.8
+# Premier palier de la jauge (P6) : à cette part du contexte utilisable, le harnais peut retirer
+# les anciens résultats d'outils de l'historique, sans appel au modèle. Il ne le fait tout seul
+# que si l'option « Retirer automatiquement » de la mémoire courte est cochée (décochée par
+# défaut). `near_limit_ratio` reste le second palier.
+clear_ratio = 0.6
 # Compaction (V1.4) : sortie du résumé des anciens échanges, en tokens (64 à 512), et nombre
 # d'échanges récents que la compaction et la fenêtre glissante gardent quand on les demande hors
 # débordement, par le bouton « Compacter ▾ » (1 à 5). Au débordement, le harnais garde autant
