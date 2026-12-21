@@ -1241,6 +1241,7 @@ rag_lab:
     fallback_web: "Web search"
     fallback_kept_after: "Passages kept at the second attempt"
     fallback_answer: "Answer"
+    self_rag_outcome: "Final answer"
     wiki: Wiki
     wiki_pages: Wiki pages
     wiki_concepts: Concept pages
@@ -1624,6 +1625,8 @@ rag_lab:
       drop: "rejected"
       grounded: "grounded"
       not_grounded: "not grounded"
+      search: "search"
+      no_search: "do not search"
     author:
       classifier: "classifier ({model})"
       judge: "SLM judge (the workshop's active model)"
@@ -1652,6 +1655,14 @@ rag_lab:
     output: "Strategy chosen: “{strategy}” (probability {probability}, threshold {threshold}), by {author}. Steps left out: {left_out}."
     none_left_out: "none"
     routed_out: "Left out by the router: strategy “{strategy}”."
+    gate_input: "The question {question}, set against two decisions: search the documents, or answer without searching."
+    gate_search: "Decision: search the documents (probability {probability}, threshold {threshold}), by {author}."
+    gate_no_search: "Decision: do not search (probability {probability}, threshold {threshold}), by {author}. Steps left out: {left_out}. The model will answer without any passage."
+    gate_routed_out: "Left out by the router: the question needs no search."
+    gate_hypothesis:
+      search: "This question is about a company document, rule or fact."
+      no_search: "This question is a greeting, a thanks or a general question."
+    gate_instruction: "Does this question need a search in the company's documents?"
   filter:
     no_candidates: "No passage to filter."
     mismatch: "the reranker did not return one score per passage"
@@ -1692,6 +1703,19 @@ rag_lab:
     summaries_fact: "{rewritten} redone out of {total}"
     by_rule: "by the rule, without a model"
     by_model: "by the model (rebuilt tree)"
+  self_rag:
+    stick_instruction: "Answer strictly within the passages provided. Write only what they support; if they do not allow an answer, say so."
+    no_regeneration: "Second generation impossible ({why}): the first answer is kept, with its ungrounded sentences."
+    empty_regeneration: "The second generation produced nothing: the first answer is kept, with its ungrounded sentences."
+    no_recheck: "Second check impossible ({why}): the second answer is kept without being checked."
+    replaced: "A sentence was not grounded: the model answered a second time with the passages kept, and its answer replaces the first."
+    abstained: "The second answer also has an ungrounded sentence: the workshop answers “I don't know”."
+    unchecked: "The second check could not run: the second answer is kept without being checked."
+    abstained_answer: "I don't know: even after a second generation, a sentence of the answer is not supported by the passages."
+    outcome:
+      replaced: "the second answer replaces the first"
+      abstained: "“I don't know”"
+      unchecked: "the second answer, unchecked"
   fallback:
     no_filter: "No passage filter judged the list in this run (skipped or failed): nothing to correct."
     input: "The passages the filter kept: {kept}."

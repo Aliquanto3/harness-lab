@@ -298,6 +298,12 @@ params:
   judge_cascade:
     label_text: "Cascade to the SLM judge (not validated by the bench)"
     unit_text: "0 = no, 1 = yes"
+  search_gate:  # Q7
+    label_text: "The router decides to search or not"
+    unit_text: "0 = picks a strategy, 1 = search or not"
+  regenerate_once:  # Q7
+    label_text: "One regeneration if a sentence is not grounded"
+    unit_text: "0 = no, 1 = yes"
 
 # Lot 5a: the lines of the sequence. The technical name is the same in the three languages;
 # the action and the explanation are in the page's language. Without `explain_text`, the
@@ -403,6 +409,14 @@ steps:
   grounding_check:
     label_text: "Grounding check"
     action_text: "Check the grounding of each sentence of the answer"
+  regenerate:  # Q7
+    label_text: "Second generation"
+    action_text: "Write the answer again with the passages kept, staying within them"
+    explain_text: "When a sentence of the answer is not supported by the passages, the active model writes the answer a second time, once only, with the passages kept and the instruction to stay within them. This answer replaces the first if the second check finds it grounded. The cost of a second generation adds to the query."
+  recheck:  # Q7
+    label_text: "Second grounding check"
+    action_text: "Check the second answer's grounding again"
+    explain_text: "The same check as the first, on the second answer. If a sentence is still not supported, the workshop answers “I don't know” rather than regenerate again: there is a single regeneration."
   # V1.2 story 13: GraphRAG's graph built once, then queried at each question.
   graph_build:
     label_text: "Graph building"
@@ -575,6 +589,10 @@ presets:
     # Consulted 2026-12-19 (https://arxiv.org/abs/2401.18059): the RAPTOR paper embeds the passages ("recursively embedding, clustering, and summarizing"); here, words only.
     label_text: "RAPTOR"
     explain_text: "No embedding vectors in the workshop's simplified version (the paper computes them): a tree of summaries built once, the passages clustered by their words and summarized, then the summaries clustered and summarized. The query searches every level at once, without any model call. Costly to build with a model, summaries to redo at each update."
+  self_rag:  # Q7
+    # Consulted 2026-12-21 (https://arxiv.org/abs/2310.11511): the Self-RAG paper trains a single model to emit reflection tokens, retrieving on demand and judging passages and its own generations.
+    label_text: "Self-RAG"
+    explain_text: "A router decides whether to search; if so, dense search, passage filter, generation, then a check of each sentence of the answer. If a sentence is not supported by the passages, the answer is generated once more with the passages kept and the instruction to stay within them; if it is still not supported, the workshop answers “I don't know”. Note: the published Self-RAG trains the model itself to emit its critique tokens; here these decisions are left to classifiers and a judge, so this is not the paper's Self-RAG."
   crag:  # V1.2 story 12
     # Consulted 2026-12-19 (https://arxiv.org/abs/2401.15884): the CRAG paper extends the search to the web ("large-scale web searches are utilized as an extension").
     label_text: "Corrective RAG"
@@ -673,6 +691,9 @@ compare:
   at_text: "at {time}"
   search_text: "Search"
   context_text: "Context"
+  decisions_text: "Decisions, step by step"
+  no_decision_text: "No decision step in this chain."
+  final_text: "Final answer: {answer}"
   answer_text: "Answer"
   costs_text: "Costs (build, update, query)"
   prompt_text: "Final prompt"

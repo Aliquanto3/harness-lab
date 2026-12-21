@@ -2011,6 +2011,18 @@ class RagLabFallback(BaseModel):
     warnings: list[RagLabWarning] = []
 
 
+class RagLabSelfRag(BaseModel):
+    """Q7 (Self-RAG): the grounding check's regeneration: the first answer, the second one
+    (`None`: none written), what stands (`replaced`: the second answer; `abstained`: « je ne
+    sais pas »; `unchecked`: the second answer, its check impossible; `unavailable`: the first
+    answer, no second one) and the answer that stands."""
+
+    first_answer: str
+    second_answer: str | None = None
+    outcome: str
+    final_answer: str
+
+
 class RagLabWikiShown(BaseModel):
     """V1.2 story 14: a page of the index shown to the model (its title and synthesis cut)."""
 
@@ -2112,6 +2124,7 @@ class RagLabStageEndedPayload(BaseModel):
     # V1.2 story 12: RAPTOR's search on every level, Corrective RAG's fallback.
     raptor: RagLabRaptor | None = None
     fallback: RagLabFallback | None = None
+    self_rag: RagLabSelfRag | None = None  # Q7: Self-RAG's regeneration
     wiki: RagLabWiki | None = None  # V1.2 story 14
 
 

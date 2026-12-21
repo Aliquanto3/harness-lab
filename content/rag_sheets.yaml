@@ -658,6 +658,62 @@ architectures:
       text: 'Le jugement de chaque passage et le déclenchement du repli sont dans l''exécution : on voit pourquoi un passage a été gardé ou rejeté.'
     regulatory:
       text: 'Questions à poser, pas un verdict. RGPD : quelle base légale, quelle minimisation, et comment exercer le droit à l''effacement sur les deux index et les jugements gardés ? AI Act : quelle classification selon l''usage ? DORA ou NIS2 : selon le secteur de l''organisation. Dépendance fournisseur : que quitte l''atelier avec l''utilisation du modèle de génération et du modèle de décision (Jev) ?'
+- id: self_rag
+  hypotheses:
+  - H7
+  - H12
+  purpose_text: 'Un routeur décide s''il faut chercher ; si oui, recherche dense et filtre des passages, génération, puis contrôle de chaque phrase de la réponse ; une phrase non appuyée donne une seule régénération avec les passages gardés, sinon « je ne sais pas ». Ce n''est pas le Self-RAG publié : le papier entraîne le modèle à émettre ses propres jetons de critique, ici des classifieurs et un juge prennent ces décisions.'
+  when_text: 'À utiliser quand certaines questions n''ont pas besoin de documents et qu''une réponse non appuyée doit se corriger ou se refuser. À éviter si le classifieur laisse passer des phrases non étayées : le contrôle rassure à tort, et une seconde génération double le coût de la réponse. Quand le routeur décide de ne pas chercher, la réponse n''est pas contrôlée : aucun passage ne permet de la vérifier.'
+  cost_text: 'Construction : celle du RAG dense. Mise à jour : celle du RAG dense. Requête : une décision du routeur, la recherche dense, un jugement par passage, la génération, un contrôle par phrase, puis, si une phrase n''est pas appuyée, une seconde génération et un second contrôle.'
+  literature_text: 'Hypothèse : des décisions confiées à des classifieurs et à un juge approchent le Self-RAG entraîné de l''article : non démontrée, l''atelier ne la mesure pas. Les architectures dérivées compliquent l''effacement et les droits : partiellement soutenue.'
+  bench_text: ''
+  sources:
+  - label_text: 'Self-RAG (Asai et al., 2023)'
+    url: https://arxiv.org/abs/2310.11511
+  - label_text: Towards AI
+    url: https://pub.towardsai.net/jev-as-a-judge-for-rag-claim-verification-7b356619814c
+  - label_text: CRAG (Yan et al., 2024)
+    url: https://arxiv.org/abs/2401.15884
+  - label_text: arXiv 2508.04276
+    url: https://arxiv.org/abs/2508.04276
+  - label_text: Microsoft Research
+    url: https://www.microsoft.com/en-us/research/publication/enterprise-ai-must-enforce-participant-aware-access-control
+  axes:
+    location:
+      level: low
+      text: 'Documents, index, classifieurs et juge tournent dans l''atelier. La génération, et le modèle de décision en option cloud, peuvent partir chez un fournisseur.'
+      components:
+      - id: documents
+        class: local
+      - id: index
+        class: local
+      - id: generation
+        class: depends_on_provider
+      - id: judge
+        class: local
+      - id: trace_export
+        class: depends_on_provider
+    copies:
+      level: mid
+      text: 'Les mêmes copies que le RAG dense, plus les décisions de chaque étape et les deux réponses gardées dans l''exécution.'
+    erasure:
+      level: mid
+      text: 'Celle du RAG dense : retirer les passages du magasin. Les décisions et la réponse remplacée ne vivent que dans l''exécution.'
+      demo: rag-erasure-card
+    rights:
+      level: mid
+      text: 'Le filtre et le contrôle lisent les passages avant de décider : sans contrôle des droits avant la recherche, ils lisent des passages interdits. Le contrôle d''accès doit rester en amont de la recherche.'
+      demo: rag-access-card
+      before_search: true
+    injection:
+      level: mid
+      text: 'Un passage piégé est lu par le classifieur, le modèle et le contrôle ; la régénération redonne une chance au texte piégé de passer, avec la consigne de s''y tenir.'
+      demo: rag-atk-title
+    traceability:
+      level: low
+      text: 'Chaque décision (chercher ou non, passage gardé, phrase ancrée) et la seconde génération sont dans l''exécution : on voit quelle réponse a été remplacée et pourquoi.'
+    regulatory:
+      text: 'Questions à poser, pas un verdict. RGPD : quelle base légale, quelle minimisation, et comment exercer le droit à l''effacement sur l''index et les réponses gardées ? AI Act : quelle classification selon l''usage ? DORA ou NIS2 : selon le secteur de l''organisation. Dépendance fournisseur : que quitte l''atelier avec l''utilisation du modèle de génération et, en option cloud, du modèle de décision ?'
 
 # G4 (audit externe 2026-12) : fiches « état de l'art », sans démonstration. Faits relevés et sourcés
 # le 2026-12-20 ; chaque fait a une URL https et une date. `published: true` = date de la source ;

@@ -48,6 +48,7 @@ IN_WORKSHOP = (
     "graphrag",  # V1.2 story 13
     "raptor",  # V1.2 story 12
     "crag",
+    "self_rag",  # Q7
     "llm_wiki",  # V1.2 story 14
 )
 
@@ -348,7 +349,7 @@ def test_the_three_languages_mirror_each_other(lang):
 @pytest.mark.parametrize("lang", LANGS)
 def test_constructed_places_cite_the_code_and_name_their_story(lang):
     content = erasure.load_erasure(lang)
-    assert len(content.architectures) == 11
+    assert len(content.architectures) == 12
     constructed = [p for p in content.places if p.provenance]
     assert {p.id for p in constructed} == {
         "cag_cache",
@@ -466,7 +467,7 @@ def test_endpoints_shapes_and_422():
     assert got.status_code == 200
     body = got.json()
     assert body["defaults"] == {"sentinel_active": False, "step": "idle", "rebuilt": []}
-    assert body["code"] == CODE and len(body["architectures"]) == 11
+    assert body["code"] == CODE and len(body["architectures"]) == 12
     assert "places" not in body  # no computation
     posted = client.post(
         "/api/rag_lab/erasure",

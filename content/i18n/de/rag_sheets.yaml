@@ -651,6 +651,62 @@ architectures:
       text: 'Das Urteil über jede Passage und das Auslösen des Rückfalls stehen im Lauf: Man sieht, warum eine Passage behalten oder verworfen wurde.'
     regulatory:
       text: 'Fragen, kein Urteil. DSGVO: welche Rechtsgrundlage, welche Datenminimierung und wie wird das Recht auf Löschung auf die beiden Indizes und die gespeicherten Urteile ausgeübt? AI Act: welche Einstufung je nach Verwendung? DORA oder NIS2: je nach Sektor der Organisation. Anbieterabhängigkeit: was verlässt die Werkstatt bei der Nutzung vom Generierungsmodell und vom Entscheidungsmodell (Jev)?'
+- id: self_rag
+  hypotheses:
+  - H7
+  - H12
+  purpose_text: 'Ein Router entscheidet, ob gesucht wird; wenn ja, dichte Suche und Passagenfilter, Generierung, dann Prüfung jedes Satzes der Antwort; ein nicht gestützter Satz führt zu einer einzigen Neugenerierung mit den behaltenen Passagen, sonst „Ich weiss es nicht“. Das ist nicht das veröffentlichte Self-RAG: Das Paper trainiert das Modell, eigene Kritik-Token auszugeben, hier treffen Klassifikatoren und ein Richter diese Entscheidungen.'
+  when_text: 'Einsetzen, wenn manche Fragen keine Dokumente brauchen und eine nicht gestützte Antwort korrigiert oder abgelehnt werden soll. Vermeiden, wenn der Klassifikator nicht gestützte Sätze durchlässt: Die Prüfung beruhigt zu Unrecht, und eine zweite Generierung verdoppelt die Kosten der Antwort. Entscheidet der Router, nicht zu suchen, wird die Antwort nicht geprüft: Es gibt keine Passage, an der sie sich prüfen ließe.'
+  cost_text: 'Aufbau: der des dichten RAG. Aktualisierung: die des dichten RAG. Anfrage: eine Router-Entscheidung, die dichte Suche, ein Urteil je Passage, die Generierung, eine Prüfung je Satz, dann, wenn ein Satz nicht gestützt ist, eine zweite Generierung und eine zweite Prüfung.'
+  literature_text: 'Hypothese: Entscheidungen von Klassifikatoren und einem Richter kommen dem trainierten Self-RAG des Papers nahe: nicht belegt, die Werkstatt misst es nicht. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte: teilweise gestützt.'
+  bench_text: ''
+  sources:
+  - label_text: 'Self-RAG (Asai et al., 2023)'
+    url: https://arxiv.org/abs/2310.11511
+  - label_text: Towards AI
+    url: https://pub.towardsai.net/jev-as-a-judge-for-rag-claim-verification-7b356619814c
+  - label_text: CRAG (Yan et al., 2024)
+    url: https://arxiv.org/abs/2401.15884
+  - label_text: arXiv 2508.04276
+    url: https://arxiv.org/abs/2508.04276
+  - label_text: Microsoft Research
+    url: https://www.microsoft.com/en-us/research/publication/enterprise-ai-must-enforce-participant-aware-access-control
+  axes:
+    location:
+      level: low
+      text: 'Dokumente, Index, Klassifikatoren und Richter laufen in der Werkstatt. Die Generierung und, in der Cloud-Option, das Entscheidungsmodell können zu einem Anbieter gehen.'
+      components:
+      - id: documents
+        class: local
+      - id: index
+        class: local
+      - id: generation
+        class: depends_on_provider
+      - id: judge
+        class: local
+      - id: trace_export
+        class: depends_on_provider
+    copies:
+      level: mid
+      text: 'Dieselben Kopien wie beim dichten RAG, dazu die Entscheidungen jedes Schritts und die zwei Antworten im Lauf.'
+    erasure:
+      level: mid
+      text: 'Die des dichten RAG: die Passagen aus dem Speicher entfernen. Die Entscheidungen und die ersetzte Antwort leben nur im Lauf.'
+      demo: rag-erasure-card
+    rights:
+      level: mid
+      text: 'Filter und Prüfung lesen die Passagen vor der Entscheidung: Ohne Zugriffsprüfung vor der Suche lesen sie verbotene Passagen. Die Zugriffsprüfung muss vor der Suche bleiben.'
+      demo: rag-access-card
+      before_search: true
+    injection:
+      level: mid
+      text: 'Eine präparierte Passage wird von Klassifikator, Modell und Prüfung gelesen; die Neugenerierung gibt dem präparierten Text eine weitere Chance, mit der Anweisung, sich an die Passagen zu halten.'
+      demo: rag-atk-title
+    traceability:
+      level: low
+      text: 'Jede Entscheidung (suchen oder nicht, Passage behalten, Satz verankert) und die zweite Generierung stehen im Lauf: Man sieht, welche Antwort ersetzt wurde und warum.'
+    regulatory:
+      text: 'Fragen, die zu stellen sind, kein Urteil. DSGVO: welche Rechtsgrundlage, welche Minimierung, und wie wird das Recht auf Löschung für den Index und die behaltenen Antworten ausgeübt? AI Act: welche Einstufung je nach Verwendung? DORA oder NIS2: je nach Sektor der Organisation. Anbieterabhängigkeit: was verlässt die Werkstatt mit der Nutzung des Generierungsmodells und, in der Cloud-Option, des Entscheidungsmodells?'
 
 # G4 (externes Audit 2026-12): Steckbriefe zum Stand der Technik, ohne Demonstration. Fakten am
 # 2026-12-20 gelesen und belegt. Ids, URLs, Daten und `published` sind wie in der französischen Datei.

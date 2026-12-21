@@ -1244,6 +1244,7 @@ rag_lab:
     fallback_web: "Websuche"
     fallback_kept_after: "Beim zweiten Versuch behaltene Passagen"
     fallback_answer: "Antwort"
+    self_rag_outcome: "Endgültige Antwort"
     wiki: Wiki
     wiki_pages: Wiki-Seiten
     wiki_concepts: Begriffsseiten
@@ -1627,6 +1628,8 @@ rag_lab:
       drop: "verworfen"
       grounded: "verankert"
       not_grounded: "nicht verankert"
+      search: "suchen"
+      no_search: "nicht suchen"
     author:
       classifier: "Klassifikator ({model})"
       judge: "SLM-Richter (aktives Modell der Werkstatt)"
@@ -1655,6 +1658,14 @@ rag_lab:
     output: "Gewählte Strategie: „{strategy}“ (Wahrscheinlichkeit {probability}, Schwelle {threshold}), von {author}. Weggelassene Schritte: {left_out}."
     none_left_out: "keine"
     routed_out: "Vom Router weggelassen: Strategie „{strategy}“."
+    gate_input: "Die Frage {question}, gegen zwei Entscheidungen gehalten: in den Dokumenten suchen oder ohne Suche antworten."
+    gate_search: "Entscheidung: in den Dokumenten suchen (Wahrscheinlichkeit {probability}, Schwelle {threshold}), durch {author}."
+    gate_no_search: "Entscheidung: nicht suchen (Wahrscheinlichkeit {probability}, Schwelle {threshold}), durch {author}. Weggelassene Schritte: {left_out}. Das Modell antwortet ohne Passage."
+    gate_routed_out: "Vom Router weggelassen: die Frage braucht keine Suche."
+    gate_hypothesis:
+      search: "Diese Frage betrifft ein Dokument, eine Regel oder eine Tatsache der Firma."
+      no_search: "Diese Frage ist eine Begrüssung, ein Dank oder eine allgemeine Frage."
+    gate_instruction: "Erfordert diese Frage eine Suche in den Dokumenten der Firma?"
   filter:
     no_candidates: "Keine Passage zu filtern."
     mismatch: "der Reranker hat nicht einen Score pro Passage geliefert"
@@ -1695,6 +1706,19 @@ rag_lab:
     summaries_fact: "{rewritten} von {total} erneuert"
     by_rule: "per Regel, ohne Modell"
     by_model: "per Modell (neu aufgebauter Baum)"
+  self_rag:
+    stick_instruction: "Antworte streng innerhalb der gelieferten Passagen. Schreibe nur, was sie stützen; erlauben sie keine Antwort, sage es."
+    no_regeneration: "Zweite Generierung nicht möglich ({why}): Die erste Antwort bleibt, mit ihren nicht verankerten Sätzen."
+    empty_regeneration: "Die zweite Generierung hat nichts geliefert: Die erste Antwort bleibt, mit ihren nicht verankerten Sätzen."
+    no_recheck: "Zweite Prüfung nicht möglich ({why}): Die zweite Antwort bleibt ungeprüft."
+    replaced: "Ein Satz war nicht verankert: Das Modell hat mit den behaltenen Passagen ein zweites Mal geantwortet, und seine Antwort ersetzt die erste."
+    abstained: "Auch die zweite Antwort hat einen nicht verankerten Satz: Die Werkstatt antwortet „Ich weiss es nicht“."
+    unchecked: "Die zweite Prüfung konnte nicht laufen: Die zweite Antwort wird ungeprüft behalten."
+    abstained_answer: "Ich weiss es nicht: Auch nach einer zweiten Generierung ist ein Satz der Antwort nicht durch die Passagen gestützt."
+    outcome:
+      replaced: "die zweite Antwort ersetzt die erste"
+      abstained: "„Ich weiss es nicht“"
+      unchecked: "die zweite Antwort, ungeprüft"
   fallback:
     no_filter: "Kein Passagenfilter hat die Liste in dieser Ausführung beurteilt (übersprungen oder fehlgeschlagen): nichts zu korrigieren."
     input: "Die vom Filter behaltenen Passagen: {kept}."

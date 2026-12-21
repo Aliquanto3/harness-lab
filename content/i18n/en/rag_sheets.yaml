@@ -651,6 +651,62 @@ architectures:
       text: 'The judgement of each passage and the fallback trigger are in the run: one sees why a passage was kept or rejected.'
     regulatory:
       text: 'Questions to ask, not a verdict. GDPR: what legal basis, what minimisation, and how to exercise the right to erasure on the two indexes and the judgements kept? AI Act: which classification depending on the use? DORA or NIS2: depending on the organisation''s sector. Provider dependency: what leaves the workshop with the use of the generation model and the decision model (Jev)?'
+- id: self_rag
+  hypotheses:
+  - H7
+  - H12
+  purpose_text: 'A router decides whether to search; if so, dense search and passage filter, generation, then a check of each sentence of the answer; an unsupported sentence gives one regeneration with the passages kept, else "I don''t know". This is not the published Self-RAG: the paper trains the model to emit its own critique tokens, here classifiers and a judge take these decisions.'
+  when_text: 'Use it when some questions need no documents and an unsupported answer should be corrected or refused. Avoid it if the classifier lets unsupported sentences through: the check reassures wrongly, and a second generation doubles the cost of the answer. When the router decides not to search, the answer is not checked: there is no passage to check it against.'
+  cost_text: 'Build: the dense RAG''s. Update: the dense RAG''s. Query: one router decision, the dense search, one judgement per passage, the generation, one check per sentence, then, if a sentence is not supported, a second generation and a second check.'
+  literature_text: 'Hypothesis: decisions given to classifiers and a judge come close to the paper''s trained Self-RAG: not demonstrated, the workshop does not measure it. Derived architectures complicate erasure and access rights: partially supported.'
+  bench_text: ''
+  sources:
+  - label_text: 'Self-RAG (Asai et al., 2023)'
+    url: https://arxiv.org/abs/2310.11511
+  - label_text: Towards AI
+    url: https://pub.towardsai.net/jev-as-a-judge-for-rag-claim-verification-7b356619814c
+  - label_text: CRAG (Yan et al., 2024)
+    url: https://arxiv.org/abs/2401.15884
+  - label_text: arXiv 2508.04276
+    url: https://arxiv.org/abs/2508.04276
+  - label_text: Microsoft Research
+    url: https://www.microsoft.com/en-us/research/publication/enterprise-ai-must-enforce-participant-aware-access-control
+  axes:
+    location:
+      level: low
+      text: 'Documents, index, classifiers and judge run inside the workshop. The generation, and the decision model in the cloud option, can go to a provider.'
+      components:
+      - id: documents
+        class: local
+      - id: index
+        class: local
+      - id: generation
+        class: depends_on_provider
+      - id: judge
+        class: local
+      - id: trace_export
+        class: depends_on_provider
+    copies:
+      level: mid
+      text: 'The same copies as dense RAG, plus the decisions of each step and the two answers kept in the run.'
+    erasure:
+      level: mid
+      text: 'Dense RAG''s: remove the passages from the store. The decisions and the replaced answer live only in the run.'
+      demo: rag-erasure-card
+    rights:
+      level: mid
+      text: 'The filter and the check read the passages before deciding: without an access check before the search, they read forbidden passages. The access check must stay upstream of the search.'
+      demo: rag-access-card
+      before_search: true
+    injection:
+      level: mid
+      text: 'A booby-trapped passage is read by the classifier, the model and the check; the regeneration gives the booby-trapped text another chance to pass, with the instruction to stay within the passages.'
+      demo: rag-atk-title
+    traceability:
+      level: low
+      text: 'Each decision (search or not, passage kept, sentence grounded) and the second generation are in the run: one sees which answer was replaced and why.'
+    regulatory:
+      text: 'Questions to ask, not a verdict. GDPR: what legal basis, what minimisation, and how to exercise the right to erasure on the index and the answers kept? AI Act: which classification depending on the use? DORA or NIS2: depending on the organisation''s sector. Provider dependency: what leaves the workshop with the use of the generation model and, in the cloud option, of the decision model?'
 
 # G4 (external audit 2026-12): "state of the art" sheets, no demonstration. Facts read and sourced on
 # 2026-12-20. Ids, URLs, dates and `published` are the same as in the French file; only texts differ.

@@ -1260,6 +1260,7 @@ rag_lab:
     fallback_web: "Recherche web"
     fallback_kept_after: "Passages gardés au second essai"
     fallback_answer: "Réponse"
+    self_rag_outcome: "Réponse finale"
     wiki: Wiki
     wiki_pages: Pages du wiki
     wiki_concepts: Pages de concepts
@@ -1644,6 +1645,8 @@ rag_lab:
       drop: "rejeté"
       grounded: "ancrée"
       not_grounded: "non ancrée"
+      search: "chercher"
+      no_search: "ne pas chercher"
     author:
       classifier: "classifieur ({model})"
       judge: "SLM juge (modèle actif de l'atelier)"
@@ -1672,6 +1675,14 @@ rag_lab:
     output: "Stratégie choisie : « {strategy} » (probabilité {probability}, seuil {threshold}), par {author}. Étapes écartées : {left_out}."
     none_left_out: "aucune"
     routed_out: "Écartée par le routeur : stratégie « {strategy} »."
+    gate_input: "La question {question}, confrontée à deux décisions : chercher dans les documents, ou répondre sans chercher."
+    gate_search: "Décision : chercher dans les documents (probabilité {probability}, seuil {threshold}), par {author}."
+    gate_no_search: "Décision : ne pas chercher (probabilité {probability}, seuil {threshold}), par {author}. Étapes écartées : {left_out}. Le modèle répondra sans passage."
+    gate_routed_out: "Écartée par le routeur : la question ne demande pas de recherche."
+    gate_hypothesis:
+      search: "Cette question porte sur un document, une règle ou un fait de l'entreprise."
+      no_search: "Cette question est une salutation, un remerciement ou une question générale."
+    gate_instruction: "Cette question demande-t-elle de chercher dans les documents de l'entreprise ?"
   filter:
     no_candidates: "Aucun passage à filtrer."
     mismatch: "le reranker n'a pas rendu un score par passage"
@@ -1712,6 +1723,19 @@ rag_lab:
     summaries_fact: "{rewritten} refait(s) sur {total}"
     by_rule: "par la règle, sans modèle"
     by_model: "par le modèle (arbre reconstruit)"
+  self_rag:
+    stick_instruction: "Réponds en t'en tenant strictement aux passages fournis. N'écris que ce qu'ils soutiennent ; si les passages ne permettent pas de répondre, dis-le."
+    no_regeneration: "Seconde génération impossible ({why}) : la première réponse est gardée, avec ses phrases non ancrées."
+    empty_regeneration: "La seconde génération n'a rien produit : la première réponse est gardée, avec ses phrases non ancrées."
+    no_recheck: "Second contrôle impossible ({why}) : la seconde réponse est gardée sans être vérifiée."
+    replaced: "Une phrase n'était pas ancrée : le modèle a répondu une seconde fois avec les passages gardés, et sa réponse remplace la première."
+    abstained: "La seconde réponse a elle aussi une phrase non ancrée : l'atelier répond « je ne sais pas »."
+    unchecked: "Le second contrôle n'a pas pu se faire : la seconde réponse est gardée sans être vérifiée."
+    abstained_answer: "Je ne sais pas : même après une seconde génération, une phrase de la réponse n'est pas appuyée par les passages."
+    outcome:
+      replaced: "la seconde réponse remplace la première"
+      abstained: "« je ne sais pas »"
+      unchecked: "la seconde réponse, non vérifiée"
   fallback:
     no_filter: "Aucun filtre de passages n'a jugé la liste dans cette exécution (sauté ou en erreur) : rien à corriger."
     input: "Les passages gardés par le filtre : {kept}."

@@ -7,6 +7,8 @@ import { $, costFigures, el, fmtInt, keep, quote, registerTab, store, stored, te
 
 const PIN_KEY = "harness_lab.ragLab.pin";
 const RETRIEVAL_KINDS = ["vector_search", "lexical_search", "fusion", "rerank"];
+// Q7: the stages that decide (System One's three, Corrective RAG's fallback): their sentence.
+const DECISION_STEPS = ["router", "passage_filter", "fallback", "grounding_check"];
 let pin = null; // the pinned run's snapshot
 
 // ----- the pin: a run kept as a small snapshot, drawn beside the current one -----
@@ -34,6 +36,10 @@ function snapshotOf(run, costs, update) {
     items: (s.ended?.items ?? []).map((i) => ({ key: `${i.doc_id}:${i.chunk_id}`, rank: i.rank, title_text: i.title_text })),
     prompt_text: s.ended?.prompt_text ?? null,
     output_text: s.kind === "generation" ? (s.ended?.output_text ?? "") : "",
+    // Q7: what a deciding stage said (its own sentence, or why it was skipped), and, for a
+    // check that regenerated, the answer that stands.
+    decision_text: DECISION_STEPS.includes(s.kind) ? ((s.status === "skipped" ? s.ended?.error_text : s.ended?.output_text) ?? "") : "",
+    final_answer: s.ended?.self_rag?.final_answer ?? null,
   }));
   return {
     question: run.question,
@@ -81,7 +87,9 @@ function roleOf(snap, role) {
   }
   if (role === "context") return { items: snap.stages.find((s) => s.kind === "context")?.items ?? [] };
   const stage = snap.stages.find((s) => s.kind === "generation");
-  return { items: [], answer: stage?.output_text ?? "", prompt: stage?.prompt_text ?? null };
+  // Q7: a check that regenerated (Self-RAG) holds the answer that stands, not the first one.
+  const final = snap.stages.findLast((s) => s.final_answer)?.final_answer;
+  return { items: [], answer: final ?? stage?.output_text ?? "", prompt: stage?.prompt_text ?? null };
 }
 
 function passageList(items, others, side) {
@@ -168,6 +176,32 @@ function answerRow(pinned, current) {
   return row;
 }
 
+// Q7: the decisions of each chain, stage by stage (the router's, the filter's, the fallback's,
+// the check's and Self-RAG's regeneration), each in the session's own words.
+function decisionsRow(pinned, current) {
+  const { row, cells } = cmpRow("decisions", text("compare.decisions_text"));
+  const lines = (snap) => snap.stages.filter((s) => s.decision_text);
+  row.classList.toggle("is-diff", JSON.stringify(lines(pinned).map((s) => s.decision_text)) !== JSON.stringify(lines(current).map((s) => s.decision_text)));
+  for (const [side, snap] of [
+    ["pinned", pinned],
+    ["current", current],
+  ]) {
+    const cell = cmpCell(side);
+    const list = el("ol", "rag-cmp-decisions");
+    for (const stage of lines(snap)) {
+      const item = el("li", "rag-cmp-decision");
+      item.dataset.kind = stage.kind;
+      item.append(el("strong", "", stage.label_text), el("span", "", ` : ${stage.decision_text}`));
+      if (stage.final_answer) item.append(el("em", "rag-cmp-final", text("compare.final_text", { answer: stage.final_answer })));
+      list.append(item);
+    }
+    if (!list.children.length) list.append(el("li", "rag-note", text("compare.no_decision_text")));
+    cell.append(list);
+    cells.append(cell);
+  }
+  return row;
+}
+
 function costsRow(pinned, current) {
   const { row, cells } = cmpRow("costs", text("compare.costs_text"));
   const left = cmpCell("pinned");
@@ -205,7 +239,7 @@ function renderCompare() {
   const parts = [heads];
   if (pinned && current) {
     if (pinned.question !== current.question) parts.push(el("p", "rag-note rag-cmp-warning", text("compare.other_question_text")));
-    parts.push(passageRow("search", pinned, current), passageRow("context", pinned, current), answerRow(pinned, current), costsRow(pinned, current));
+    parts.push(passageRow("search", pinned, current), passageRow("context", pinned, current), decisionsRow(pinned, current), answerRow(pinned, current), costsRow(pinned, current));
   } else {
     // Audit A5: nothing to compare yet (one side or both missing), so the way back to Construire,
     // where a run is made and pinned.

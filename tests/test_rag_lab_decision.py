@@ -147,7 +147,13 @@ def test_the_kinds_options_settings_and_sheets():
         assert rag_lab.OPTIONS[kind] == ("local", "cloud")
         assert kind in rag_lab.SHEETED_KINDS and kind in rag_lab.STEPS
         for option in ("local", "cloud"):
-            assert rag_lab.PARAMS[(kind, option)] == ("decision_threshold", "judge_cascade")
+            # Q7: the router and the grounding check each gain one setting (Self-RAG).
+            extra = {"router": ("search_gate",), "grounding_check": ("regenerate_once",)}
+            assert rag_lab.PARAMS[(kind, option)] == (
+                "decision_threshold",
+                "judge_cascade",
+                *extra.get(kind, ()),
+            )
     assert {"router", "passage_filter"} <= set(rag_lab.RETRIEVAL)
     assert rag_lab.CHECKS == ("grounding_check",)
     assert rag_lab.BOUNDS["decision_threshold"] == (1, 99)

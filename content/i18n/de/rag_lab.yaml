@@ -302,6 +302,12 @@ params:
   judge_cascade:
     label_text: "Kaskade zum SLM-Richter (vom Prüfstand nicht validiert)"
     unit_text: "0 = nein, 1 = ja"
+  search_gate:  # Q7
+    label_text: "Der Router entscheidet, ob gesucht wird"
+    unit_text: "0 = wählt eine Strategie, 1 = suchen oder nicht"
+  regenerate_once:  # Q7
+    label_text: "Eine Neugenerierung, wenn ein Satz nicht verankert ist"
+    unit_text: "0 = nein, 1 = ja"
 
 # Lot 5a: the lines of the sequence. The technical name is the same in the three languages;
 # the action and the explanation are in the page's language. Without `explain_text`, the
@@ -411,6 +417,14 @@ steps:
   grounding_check:
     label_text: "Grounding check"
     action_text: "Die Verankerung jedes Satzes der Antwort prüfen"
+  regenerate:  # Q7
+    label_text: "Second generation"
+    action_text: "Die Antwort mit den behaltenen Passagen neu schreiben und sich daran halten"
+    explain_text: "Ist ein Satz der Antwort nicht durch die Passagen gestützt, schreibt das aktive Modell die Antwort ein zweites Mal, nur einmal, mit den behaltenen Passagen und der Anweisung, sich daran zu halten. Diese Antwort ersetzt die erste, wenn die zweite Prüfung sie als verankert findet. Die Kosten einer zweiten Generierung kommen zur Anfrage hinzu."
+  recheck:  # Q7
+    label_text: "Second grounding check"
+    action_text: "Die Verankerung der zweiten Antwort erneut prüfen"
+    explain_text: "Dieselbe Prüfung wie die erste, auf die zweite Antwort. Ist ein Satz weiterhin nicht gestützt, antwortet die Werkstatt „Ich weiss es nicht“, statt erneut zu generieren: Es gibt nur eine einzige Neugenerierung."
   # V1.2 story 13: GraphRAG's graph built once, then queried at each question.
   graph_build:
     label_text: "Graph building"
@@ -584,6 +598,10 @@ presets:
     # Abgerufen am 2026-12-19 (https://arxiv.org/abs/2401.18059): Der RAPTOR-Artikel bettet die Passagen ein ("recursively embedding, clustering, and summarizing"); hier nur die Wörter.
     label_text: "RAPTOR"
     explain_text: "Keine Embedding-Vektoren in der vereinfachten Version der Werkstatt (der Artikel berechnet sie): ein Baum von Zusammenfassungen, einmal aufgebaut, die Passagen nach ihren Wörtern gruppiert und zusammengefasst, dann die Zusammenfassungen gruppiert und zusammengefasst. Die Anfrage sucht auf allen Ebenen zugleich, ohne Modellaufruf. Teuer im Aufbau mit einem Modell, Zusammenfassungen bei jeder Aktualisierung zu erneuern."
+  self_rag:  # Q7
+    # Gelesen am 2026-12-21 (https://arxiv.org/abs/2310.11511): Das Self-RAG-Paper trainiert ein einzelnes Modell, Reflexions-Token auszugeben, um bei Bedarf zu suchen und Passagen und eigene Generierung zu beurteilen.
+    label_text: "Self-RAG"
+    explain_text: "Ein Router entscheidet, ob gesucht wird; wenn ja: dichte Suche, Passagenfilter, Generierung, dann Prüfung jedes Satzes der Antwort. Ist ein Satz nicht durch die Passagen gestützt, wird einmal mit den behaltenen Passagen und der Anweisung, sich daran zu halten, neu generiert; ist er weiterhin nicht gestützt, antwortet die Werkstatt „Ich weiss es nicht“. Achtung: Das veröffentlichte Self-RAG trainiert das Modell selbst, seine Kritik-Token auszugeben; hier übernehmen Klassifikatoren und ein Richter diese Entscheidungen, es ist also nicht das Self-RAG des Papers."
   crag:  # V1.2 story 12
     # Abgerufen am 2026-12-19 (https://arxiv.org/abs/2401.15884): Der CRAG-Artikel erweitert die Suche auf das Web ("large-scale web searches are utilized as an extension").
     label_text: "Corrective RAG"
@@ -682,6 +700,9 @@ compare:
   at_text: "um {time}"
   search_text: "Suche"
   context_text: "Kontext"
+  decisions_text: "Entscheidungen, Schritt für Schritt"
+  no_decision_text: "Kein Entscheidungsschritt in dieser Kette."
+  final_text: "Endgültige Antwort: {answer}"
   answer_text: "Antwort"
   costs_text: "Kosten (Aufbau, Aktualisierung, Anfrage)"
   prompt_text: "Endgültiger Prompt"

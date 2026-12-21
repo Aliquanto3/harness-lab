@@ -21570,6 +21570,89 @@ def s_rag_lab_raptor_crag(r: Run) -> None:
             )
 
 
+def _seq_steps(r: Run) -> list[str]:
+    return r.page.eval_on_selector_all(
+        "#rag-seq .rag-seq-step", "rows => rows.map(row => row.dataset.step)"
+    )
+
+
+def s_rag_lab_self_rag(r: Run) -> None:
+    """Q7, after `rag` and `rag_rerank`, no real model: « Self-RAG » (family « Recherche », before
+    « Corrective RAG ») applied: the router, dense search and the passage filter, the grounding
+    check closing the chain, the lines « Second generation » and « Second grounding check » after
+    the check's own. Without the local classifier (extra or files absent) the button says so and
+    the run is not played; with it, the run is `ok`, the check's focus says which answer stands,
+    and « Comparer » puts Self-RAG beside Corrective RAG, each column with its decisions. Another
+    preset leaves no regeneration line behind. Back to `/`."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _goto_rag_lab(r)
+    try:
+        _rag_mode(r, "compose")
+        if page.locator("#rag-reset-chain").is_visible():
+            page.locator("#rag-reset-chain").click()
+        search = _family_buttons(r, "search")
+        r.check(
+            search == ["dense", "hybrid", "rerank", "self_rag", "crag"],
+            "famille Recherche : Self-RAG avant Corrective RAG",
+            str(search),
+        )
+        _apply_preset(r, "self_rag")
+        kinds = _chain_kinds(r)
+        steps = _seq_steps(r)
+        r.check(
+            _pressed_preset(r) == ["self_rag"]
+            and kinds[kinds.index("router") :][:3] == ["router", "vector_search", "passage_filter"]
+            and kinds[-1] == "grounding_check"
+            and steps.index("regenerate") == steps.index("grounding_check") + 1
+            and steps.index("recheck") == steps.index("regenerate") + 1,
+            "« Self-RAG » appliqué : routeur, recherche dense, filtre, contrôle d'ancrage, puis "
+            "deux lignes de seconde génération",
+            f"{kinds} · {steps}",
+        )
+        grounding = _seq_row(r, "grounding_check")
+        r.check(
+            grounding.locator('input[data-param="regenerate_once"]').input_value() == "1",
+            "le contrôle d'ancrage a sa régénération réglée à 1",
+        )
+        preset = _rag_presets(r)["self_rag"]
+        if preset["unavailable"]:
+            r.check(
+                "indisponible" in preset["text"] and "lassifieur" in preset["title"],
+                "sans classifieur local, le bouton dit pourquoi (non rejoué)",
+                preset["title"][-200:],
+            )
+        else:
+            ended, seq = _rag_lab_run(r)
+            check = _stage_ended(r, seq, "grounding_check")
+            r.check(
+                ended["payload"]["status"] == "ok" and check.get("status") in ("ok", "skipped"),
+                "Self-RAG tourne jusqu'au bout",
+                str(check.get("status")),
+            )
+            r.shot("95-atelier-rag-self-rag", full_page=True)
+            page.click("#rag-pin")
+            _apply_preset(r, "crag")
+            _rag_lab_run(r)
+            page.click("#rag-tab-compare")
+            row = page.locator('#rag-cmp .rag-cmp-row[data-role="decisions"]')
+            r.check(
+                row.count() == 1 and row.locator(".rag-cmp-cell .rag-cmp-decision").count() >= 2,
+                "Comparer : les deux colonnes montrent leurs décisions étape par étape",
+                row.inner_text()[:240] if row.count() else "",
+            )
+            page.click("#rag-tab-build")
+        _apply_preset(r, "crag")
+        r.check(
+            "regenerate" not in _seq_steps(r) and "recheck" not in _seq_steps(r),
+            "un autre préréglage ne laisse aucune ligne de seconde génération",
+            str(_seq_steps(r)),
+        )
+    finally:
+        page.evaluate("localStorage.removeItem('harness_lab.ragLab')")
+        r.goto_app()
+
+
 def s_rag_lab_wiki(r: Run) -> None:
     """V1.2 story 14 (CAP-7), after `rag` and `rag_rerank`, no real model: the fake llama-server
     answers the workshop's short tasks by its script (`workshop_plan`: `PAGES:` of the télétravail
@@ -25620,6 +25703,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("rag_lab_agentic", s_rag_lab_agentic),  # V1.2 story 11
     ("rag_lab_graphrag", s_rag_lab_graphrag),  # V1.2 story 13
     ("rag_lab_raptor_crag", s_rag_lab_raptor_crag),  # V1.2 story 12
+    ("rag_lab_self_rag", s_rag_lab_self_rag),  # Q7
     ("rag_lab_evaluate", s_rag_lab_evaluate),  # V1.2 story 15
     ("rag_lab_attack", s_rag_lab_attack),  # V1.2 story 17
     ("rag_lab_rights", s_rag_lab_rights),  # V1.2 story 18
