@@ -305,3 +305,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:02 · J4 · second-avis · lancé (Haiku) · f696450e
 - 2026-12-21 01:02 · P6 · dev · fini : retrait des anciens résultats d'outils (fonction pure, grisé avec raison), sous-option de retrait automatique à 60 %, résumé en quatre sections ; E2E compaction et short_memory 36/36 ; 2 écarts à décider avec P7 · e2f7be78
 - 2026-12-21 01:02 · P6 · second-avis · lancé (Haiku) · e2f7be78
+- 2026-12-21 01:03 · K4 · dev · lancé (Sonnet), RAM libre 3,0 Go · 504c7ada
+- 2026-12-21 01:03 · Q13 · dev · lancé (Sonnet), spec OKF relue avant le code · 504c7ada
