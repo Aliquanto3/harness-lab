@@ -319,3 +319,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:13 · N7 · review · passe 2 lancée (Sonnet, ciblée, rebase sur v2.7.0) · 741ead0d
 - 2026-12-21 01:13 · run · décision · le run A à H est clos (v2.7.0, main 633052e2) : toutes les branches du run se rebasent dessus ; E2E c1_tous_scenarios à garder vert pour toute story qui touche la Vue humain · 633052e2
 - 2026-12-21 01:16 · N7 · review · passe 2 (Sonnet) : aucun Important, 2 nits (chemin de lecteur relatif, lien symbolique vers un partage) ; rebasée sur v2.7.0 ; CI en cours (PR #295) · b92e1077
+- 2026-12-21 01:16 · Q13 · dev · fini : export OKF du LLM Wiki (spec OKF relue le 2026-12-21, toujours v0.3), route et bouton, fiche datée ; E2E rag_lab_wiki 36/36 · 91ea1ebf
+- 2026-12-21 01:16 · Q13 · second-avis · lancé (Haiku) · 91ea1ebf
