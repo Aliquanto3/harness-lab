@@ -14,7 +14,7 @@ from fake_embedder import MODEL_ID as EMB_MODEL_ID
 from fake_reranker import MODEL_ID
 from starlette.testclient import TestClient
 from test_bricks import HEADERS
-from test_rag import build, place_model, rag_config, rag_session, session_nodes
+from test_rag import Embedders, build, place_model, rag_config, rag_session, session_nodes
 from test_rag_rerank import (
     URL,
     Rerankers,
@@ -544,7 +544,10 @@ def test_each_model_but_the_toml_one_has_its_index_in_the_data_folder(index):
     )
     assert active_models.index_path(cfg, EMB_ID, "fr") == own_index()
     assert active_models.index_path(cfg, EMB_ID, "en") == own_index(lang="en")
-    assert active_models.index_path(cfg, "a/b:c", "fr").name == "rag_index.a_b_c.sqlite"
+    # An id that is not a file name as it is gets a short digest: two ids, two files.
+    assert active_models.index_path(cfg, "a/b:c", "fr").name == "rag_index.a_b_c-3b07f80c.sqlite"
+    assert active_models.index_path(cfg, "a:b", "fr").name == "rag_index.a_b-6783a31e.sqlite"
+    assert active_models.index_path(cfg, "a_b", "fr").name == "rag_index.a_b.sqlite"
 
 
 def test_making_an_embedding_active_makes_the_brick_unavailable_until_the_rebuild(index):
@@ -616,6 +619,30 @@ def test_after_the_rebuild_the_search_goes_through_the_new_model_and_its_own_ind
         session.cfg, active_models.embedding_candidates(session.cfg)[EMB_ID], "en"
     )
     assert measured is not None and measured[1] == "measured"
+    session.close()
+
+
+def test_a_load_in_flight_of_the_old_embedding_is_not_kept_after_the_swap(index):
+    place_model()
+    place_embedding()
+    own_index().parent.mkdir(parents=True, exist_ok=True)
+    build(own_index(), model_id=EMB_ID)  # the new one's index fits: it loads after the swap
+    gate = threading.Event()
+    embedders = Embedders(gate=gate)
+    session, _ = rag_session(embedding_values(index), embedders=embedders, bricks=())
+    session.set_brick("rag", True)  # the old one loads on the worker, held by the gate
+    assert session.state == "idle"
+    assert select(client_for(session), category="embedding", model_id=EMB_ID).status_code == 200
+    gate.set()
+    session.join()
+    session.join()
+    assert [e.model_id for e in embedders.made] == [EMB_MODEL_ID, EMB_ID]
+    assert embedders.made[0].closed is True
+    assert session._embedder is embedders.made[1]
+    assert session._load_registry.holder(EMBEDDING) == "Second embedding"
+    assert rag_card(session)["available"] is True
+    turn(session)
+    assert embedders.made[1].queries and not embedders.made[0].queries
     session.close()
 
 
@@ -699,6 +726,22 @@ def test_the_fastembed_card_and_an_unknown_embedding_are_refused(index):
     assert select(client, category="embedding", model_id="fastembed").status_code == 422
     assert select(client, category="embedding", model_id="nope").status_code == 422
     assert "active_models" not in settings()
+    session.close()
+
+
+def test_with_rag_embedding_invalid_a_known_id_is_refused_with_the_reason(index):
+    place_model()
+    place_embedding()
+    session, _ = rag_session(embedding_values(index, dims=0))  # `[rag.embedding]` invalid
+    before = index.read_bytes()
+    answer = select(client_for(session), category="embedding", model_id=EMB_ID)
+    assert answer.status_code == 409
+    assert answer.json()["detail"].startswith("La section [rag.embedding] est invalide")
+    assert "active_models" not in settings()
+    assert session._rag_model is None and index.read_bytes() == before
+    # Never the shipped index for another model, whatever the declaration.
+    cfg = config.Config(values=embedding_values(index, dims=0))
+    assert active_models.index_path(cfg, EMB_ID, "fr") == own_index()
     session.close()
 
 
@@ -817,15 +860,14 @@ def test_the_workshop_offers_the_toml_embedding_download_not_the_active_one(inde
     session.close()
 
 
-def test_the_script_builds_the_active_embeddings_own_index(index, capsys, monkeypatch):
+def test_the_script_builds_the_active_embeddings_own_index(index, tmp_path, capsys, monkeypatch):
     import importlib.util
 
     place_model()
     place_embedding()
-    values = embedding_values(index)
     # `[[rag_lab.embeddings]]` is read from harness-lab.toml only: the script is given the
     # test's configuration as the session is.
-    monkeypatch.setattr(config, "load_config", lambda: config.Config(values=values))
+    cfg = config.Config(values=embedding_values(index))
     path = config.repo_root() / "scripts" / "build_rag_index.py"
     spec = importlib.util.spec_from_file_location("build_rag_index_j6", path)
     script = importlib.util.module_from_spec(spec)
@@ -836,9 +878,18 @@ def test_the_script_builds_the_active_embeddings_own_index(index, capsys, monkey
         return FakeEmbedder(model_id=model.id)
 
     write_active({"embedding": EMB_ID})
-    assert script.main([], embedder_factory=factory) == 0
+    assert script.main([], embedder_factory=factory, cfg=cfg) == 0
     assert rag_index.read_meta(own_index()).embedding_model_id == EMB_ID
     assert index.read_bytes() == before
-    assert script.main(["--model", EMB_MODEL_ID], embedder_factory=factory) == 0
+    assert script.main(["--model", EMB_MODEL_ID], embedder_factory=factory, cfg=cfg) == 0
     assert rag_index.read_meta(index).embedding_model_id == EMB_MODEL_ID
-    assert "Index written" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Index written" in out and "is the id of a declared embedding" not in out
+    # A file named as a declared id: the id wins, and the script says so.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / EMB_MODEL_ID).write_bytes(b"\0")
+    assert script.main(["--model", EMB_MODEL_ID], embedder_factory=factory, cfg=cfg) == 0
+    assert (
+        f"\u201c{EMB_MODEL_ID}\u201d is the id of a declared embedding: that model is used, not "
+        "the file of the same name. For the file, pass its path starting with ./"
+    ) in capsys.readouterr().out

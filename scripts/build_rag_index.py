@@ -69,7 +69,12 @@ def _mo(n: int) -> str:
     return f"{round(n / 1_000_000)}"
 
 
-def main(argv: list[str] | None = None, embedder_factory=LlamaCppEmbedder) -> int:  # noqa: ANN001
+def main(
+    argv: list[str] | None = None,
+    embedder_factory=LlamaCppEmbedder,  # noqa: ANN001
+    cfg: config.Config | None = None,
+) -> int:
+    """`cfg`: the configuration (tests); `harness-lab.toml` and `settings.json` by default."""
     parser = argparse.ArgumentParser(description=_en("description"))
     parser.add_argument("--model", help=_en("help_model"))
     parser.add_argument("--download", action="store_true", help=_en("help_download"))
@@ -80,7 +85,7 @@ def main(argv: list[str] | None = None, embedder_factory=LlamaCppEmbedder) -> in
         help=_en("help_lang"),
     )
     args = parser.parse_args(argv)
-    cfg = config.load_config()
+    cfg = cfg or config.load_config()
     model, error_text = cfg.rag_embedding
     if model is None:
         return _fail(render(error_text, TERMINAL) if error_text else _en("embedding_invalid"))
@@ -89,6 +94,8 @@ def main(argv: list[str] | None = None, embedder_factory=LlamaCppEmbedder) -> in
     model = active_models.resolve_embedding(cfg).active or model
     chosen = active_models.embedding_candidates(cfg).get(args.model or "")
     if chosen is not None:
+        if Path(args.model).is_file():  # a file of the same name: the id wins, said
+            print(_en("id_over_path", value=args.model))
         model, args.model = chosen, None
     try:
         content = load_rag_content(args.lang)

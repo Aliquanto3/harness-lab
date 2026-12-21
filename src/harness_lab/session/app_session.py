@@ -3789,8 +3789,13 @@ class AppSession:
         old embedder released, nothing loaded: an index of another model makes the brick
         unavailable until « Reconstruire l'index ». `KeyError`: unknown id (fastembed too)."""
         model = active_models.embedding_candidates(self.cfg).get(model_id)
-        if model is None or "rag" not in self._bricks or self._rag_content is None:
+        if model is None:
             raise KeyError(model_id)
+        if "rag" not in self._bricks or self._rag_content is None or not self._declared_rag_model:
+            # A known id, but no brick to serve: its texts or `[rag.embedding]` are invalid.
+            raise SendRefused(
+                self._content_errors.get("rag") or Message("session.rag.not_configured")
+            )
         absent = active_models.absent_refusal(model)
         if absent is not None:
             raise SendRefused(absent)
@@ -4009,12 +4014,18 @@ class AppSession:
         elif embedder is None:
             loaded, retriever, error = self._load_embedder(model)
             with self._lock:
-                still = "rag" in self._wanted  # switched off while it loaded?
+                # Switched off while it loaded, or another embedding made active (J6): not kept,
+                # its vectors would not be the index's.
+                current = self._rag_model is not None and self._rag_model.id == model.id
+                still = "rag" in self._wanted and current
                 if still:
                     self._embedder, self._rag_retriever = loaded, retriever
                     self._rag_load_error = error
             if not still:
                 self._close_embedder(loaded, retriever)
+                if not current:
+                    self._sync_rag()  # the model made active meanwhile, if its index fits
+                    return
             changed = True
         with self._lock:
             changed = changed or self._rag_loading
@@ -4052,7 +4063,8 @@ class AppSession:
                     "session.rag.sha256", path=config.shown_path(path), section="rag.embedding"
                 )
             embedder = self._embedder_factory(model)
-            retriever = SqliteVecRetriever(self._rag_index_path(), embedder, self.cfg.rag_top_k)
+            index = active_models.index_path(self.cfg, model.id, self._language)  # J6: its own
+            retriever = SqliteVecRetriever(index, embedder, self.cfg.rag_top_k)
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
             self._close_embedder(embedder, None)
             with scoped(brick="rag", component="rag.retriever"):

@@ -1864,6 +1864,7 @@ build_rag_index:
   content_invalid: "Le fichier {path} est absent ou invalide : {cause}"
   downloading: "Téléchargement de {count} fichier(s) dans {folder}…"
   download_failed: "Téléchargement impossible : {reason}."
+  id_over_path: "« {value} » est l'identifiant d'un embedding déclaré : ce modèle est utilisé, pas le fichier de même nom. Pour ce fichier, passez son chemin avec ./ devant."
   model_missing: "Modèle d'embedding introuvable : {path}. Relancez avec --download, ou copiez-le à cet endroit ({url}), ou passez --model CHEMIN."
   wrong_size: "{path} n'est pas le modèle déclaré dans [rag.embedding] : {size} octets au lieu de {expected}. L'index porterait l'identifiant « {model} » à tort."
   wrong_sha256: "{path} n'est pas le modèle déclaré : sha256 différent de [rag.embedding]."

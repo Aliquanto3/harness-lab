@@ -11,6 +11,7 @@ brick and the cards follow what the session serves.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
@@ -112,9 +113,11 @@ def index_path(cfg: config.Config, model_id: str, lang: str = config.DEFAULT_LAN
     (`rag/rag_index.<id>[.<lang>].sqlite`), so the shipped file is never written by it and
     making the toml's model active again needs no rebuild."""
     declared, _ = cfg.rag_embedding
-    if declared is None or not model_id or model_id == declared.id:
-        return cfg.rag_index_path(lang)
+    if not model_id or (declared is not None and model_id == declared.id):
+        return cfg.rag_index_path(lang)  # never another model's, even `[rag.embedding]` invalid
     name = re.sub(r"[^A-Za-z0-9._-]", "_", model_id)
+    if name != model_id.lower():  # « a:b » and « a_b », « E5 » and « e5 » (Windows): two files
+        name += "-" + hashlib.sha256(model_id.encode("utf-8")).hexdigest()[:8]
     lang = config.as_language(lang)
     suffix = "" if lang == config.DEFAULT_LANGUAGE else f".{lang}"
     return config.data_dir() / INDEX_FOLDER / f"rag_index.{name}{suffix}.sqlite"
