@@ -426,3 +426,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:23 · P7 · dev · fini (Sonnet) : jauge à deux paliers (texte et pictogramme), retrait en tête de « Compacter ▾ » avec son gain ; E2E compaction, clear_tool_results (nouveau), short_memory verts ; « début du contexte relu » non vérifiable sans moteur local (à rejouer par Anaël) · 01513013
 - 2026-12-21 02:23 · P7 · second-avis · lancé (Haiku) · 01513013
 - 2026-12-21 02:24 · K12 · review · passe 2 (Sonnet) : aucun constat ; E2E rag_lab_compare_steps et rag_lab_attack 46/46 · bdd97841
+- 2026-12-21 02:25 · J7 · second-avis · 5 medium (carte RAG sans « Télécharger » grisé pendant un téléchargement, échec de la toxicité sans explication, nom accessible du lien, contrôle E2E qui ne peut pas échouer, E2E de la spec non réalignés), 5 low · 75b7bd3e
+- 2026-12-21 02:25 · J7 · review · passe 1 lancée (Opus) · 75b7bd3e
