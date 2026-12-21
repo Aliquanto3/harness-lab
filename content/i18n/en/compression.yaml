@@ -17,3 +17,8 @@ limits_text: >-
   {min_chars} characters, in the main context. Never: the history, the skills, the
   sub-agent's result, a hook's refusal. No effect as long as neither Tools (or MCP) nor RAG
   is active: there is then nothing to compress.
+# J14: the "surprise" and "summary" variants.
+step_title_variant_text: "Compression ({variant})"
+unchanged_variant_text: >-
+  Unchanged: the chosen variant does not shorten this text (or the result is not shorter).
+  It goes as it is.

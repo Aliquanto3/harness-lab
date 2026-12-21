@@ -50,7 +50,7 @@ def test_a_new_poste_lists_the_inventory_in_five_categories(cfg, packages):
         "guardrail",
         "compression",
     ]
-    assert [c["count"] for c in registry["categories"]] == [3, 2, 2, 3, 1]
+    assert [c["count"] for c in registry["categories"]] == [3, 2, 2, 3, 3]
     assert [c["label_text"] for c in registry["categories"]] == [
         "Embedding",
         "Reranking",
@@ -71,6 +71,8 @@ def test_a_new_poste_lists_the_inventory_in_five_categories(cfg, packages):
         "guardrail:distilbert-multilingual-toxicity",
         "guardrail:spacy-fr-core-news-sm",
         "compression:rules",
+        "compression:surprisal",
+        "compression:abstractive",
     ]
     assert registry["undeclared"] == []
 
@@ -265,7 +267,7 @@ def test_an_undeclared_embedding_gguf_is_listed_with_its_role_from_the_header(cf
             "size_mb": max(1, round(path.stat().st_size / 1_000_000)),
         }
     ]
-    assert len(registry["models"]) == 11  # it adds no card
+    assert len(registry["models"]) == 13  # it adds no card
 
 
 def test_roles_read_in_the_header_cover_reranking_and_encoder_but_not_chat(cfg, packages):
@@ -337,7 +339,7 @@ def test_reading_the_registry_goes_nowhere_on_the_network(cfg, packages, monkeyp
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
-    assert len(_read(cfg)["models"]) == 11
+    assert len(_read(cfg)["models"]) == 13
 
 
 # ---------- through the session: `AppSession.other_models_view` ----------

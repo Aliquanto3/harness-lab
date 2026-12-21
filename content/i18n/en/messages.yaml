@@ -2004,6 +2004,34 @@ compression:
   wrong_version: "Unavailable: headroom-ai {version} is installed on this workstation, whereas HarnessLab was checked offline with version {pinned} only: ask your trainer."
   tiktoken_missing: "Unavailable: Headroom's counting table (tiktoken cl100k_base), shipped with HarnessLab, is missing ({path}). HarnessLab does not download it: restore this file from HarnessLab's repository (git checkout -- src/harness_lab/compression/tiktoken) or archive, then restart HarnessLab. The other bricks work without it."
   tiktoken_altered: "Unavailable: Headroom's counting table (tiktoken cl100k_base), shipped with HarnessLab, is altered (different sha256 fingerprint, often converted line endings): {path}. HarnessLab does not download it: restore this file from HarnessLab's repository (git checkout -- src/harness_lab/compression/tiktoken) or archive, then restart HarnessLab. The other bricks work without it."
+  variants:
+    label: "Compression variant"
+    names:
+      rules: Rules (Headroom)
+      surprisal: surprise
+      abstractive: summary
+    labels:
+      surprisal: "Surprise ({model})"
+      abstractive: "Summary ({model})"
+    reasons:
+      no_model: "No model is loaded: load one in the Models page."
+      cloud: "A cloud model ({provider}) is active: only a local model read by HarnessLab gives the probabilities of the text."
+      server: "The model is served by {provider}: HarnessLab cannot read the probabilities of the text there."
+      unsupported: "The loaded model does not give the probabilities of the text."
+    notes:
+      surprisal_local: "Stays on the workstation, no cost. Slower than the rules: the model reads the whole text."
+      abstractive_local: "Stays on the workstation, no cost. Slower than the rules: the model writes one summary per text."
+      abstractive_cloud: "Every compressed text goes to {provider} ({hosting}). Estimated cost: about {cost} per text of {chars} characters."
+      abstractive_unpriced: "Every compressed text goes to {provider} ({hosting}). This model's price is not declared: cost unknown."
+    stale: "The chosen variant ({id}) does not exist: the rules serve instead."
+    unusable_now: "The chosen variant cannot serve with the active model: {reason} Texts go out uncompressed."
+    no_probabilities: "The loaded model does not give the probabilities of the text."
+    bad_probabilities: "The model returned {got} probabilities for {size} tokens."
+    empty_answer: "The model returned no text."
+    too_long: "The text to summarize does not fit in the model's window."
+    call_failed: "The call to the model did not succeed (status: {status})."
+    window_size: "A window of {n} tokens for a batch of {batch}."
+    decode_failed: "The engine could not read the text window."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
@@ -2632,6 +2660,8 @@ other_models:
     toxicity: Multilingual DistilBERT toxicity (ONNX, gravitee-io)
     pii: spaCy fr_core_news_sm
     compression: Rule-based compression, no model
+    compression_surprisal: "Compression by surprise: the loaded model reads the text"
+    compression_abstractive: "Compression by summary: the active model rewrites the text"
   roles:
     embedding: "Turns a text into a vector to find the closest excerpts: used for search (retrieval)."
     reranking: "Rereads each excerpt found together with the question and puts them back in order of usefulness."
@@ -2641,6 +2671,8 @@ other_models:
     guardrail_toxicity: "Spots toxic wording in a message or in an answer."
     guardrail_pii: "Spots names and personal data in a text, to flag or mask them."
     compression_rules: "Shortens a tool result or an excerpt with rules, without loading any model."
+    compression_surprisal: "The local model already loaded reads the text without writing and drops the most predictable words, keeping 70% of them. Numbers and acronyms are kept. Nothing leaves the workstation."
+    compression_abstractive: "The active language model rewrites each text in half as many words. With a cloud model, every compressed text goes to the provider."
   used_by:
     rag_search: RAG brick (search)
     rag_lab_brick_embedding: "RAG workshop (option “Brick model”)"
@@ -2679,6 +2711,9 @@ other_models:
     embedding_ready: "{model} is now the RAG brick's embedding; its index is already built."
     embedding_revert: "{model} can be made active again without a rebuild: its index is kept."
     embedding_unchanged: "{unchanged} {hint}"
+    compression_applied: "The \"{model}\" variant now serves the brick's compression."
+  compression:
+    consequence: "The next compressed texts will go through this variant. Nothing to redo."
   embedding:
     unavailable: "The RAG brick will be unavailable until the index is rebuilt."
     dims_change: "Vector dimensions: {old} → {new}."

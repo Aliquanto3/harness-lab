@@ -24,7 +24,7 @@ from harness_lab.models import embedding as embedding_module
 from harness_lab.models import gguf_meta
 from harness_lab.models.download import missing_files
 from harness_lab.models.engine import pooling_of, specialized_role
-from harness_lab.session import active_models
+from harness_lab.session import active_models, compression_choice
 
 CATEGORIES = ("embedding", "reranking", "decision", "guardrail", "compression")
 
@@ -110,6 +110,7 @@ def other_models(
     active_unsaved: dict[str, str] | None = None,
     rag_content: Any = None,
     rebuild_index: bool = False,
+    compression: dict[str, compression_choice.Availability] | None = None,
 ) -> dict[str, Any]:
     """The registry in `lang`: `{"categories", "models", "undeclared"}`.
 
@@ -119,12 +120,15 @@ def other_models(
     `active_unsaved`: the session's choices settings.json refused (J5), which it serves.
     J6: `rag_content`, the session's corpus (`rag.yaml` read here when not given), whose
     excerpts the rebuild's estimate counts;
-    `rebuild_index`: the RAG card offers « Construire l'index » (the index does not fit)."""
+    `rebuild_index`: the RAG card offers « Construire l'index » (the index does not fit).
+    J14: `compression`, what each variant of the brick's compression can do with the model
+    loaded now (`AppSession.variant_states`); without it, no model is loaded."""
     lang = config.as_language(lang)
     build = _Builder(cfg, lang, download_target, decision_installed, openrouter_key)
     build.active_unsaved = active_unsaved or {}
     build.rag_content = rag_content
     build.rebuild_index = rebuild_index
+    build.variants = compression
     models = build.models()
     counts = {category: 0 for category in CATEGORIES}
     for model in models:
@@ -162,6 +166,7 @@ class _Builder:
         self.active_unsaved: dict[str, str] = {}
         self.rag_content: Any = None
         self.rebuild_index = False
+        self.variants: dict[str, compression_choice.Availability] | None = None
 
     def t(self, key: str, **kw: Any) -> str:
         return msg(f"other_models.{key}", self.lang, **kw)
@@ -175,7 +180,7 @@ class _Builder:
             *self._rerankers(),
             *self._decision(),
             *self._guardrails(),
-            self._compression(),
+            *self._compression(),
         ]
         seen: set[str] = set()
         unique = []
@@ -580,29 +585,81 @@ class _Builder:
             declared=True,
         )
 
-    def _compression(self) -> OtherModel:
-        """The rules of Headroom (`kompress_model = "disabled"`): no model, but the category
-        is shown with this card (D3)."""
+    def _compression(self) -> list[OtherModel]:
+        """The brick's compression variants (D3, J14): the rules of Headroom (no model), the
+        « surprise » (the SLM loaded reads the text) and the « résumé » (the active LLM
+        rewrites it). The chosen one says `active`; a variant the loaded model cannot serve
+        is `unavailable` with its reason; an available one gains « Rendre actif »."""
         installed = _installed(("headroom",))
-        return OtherModel(
-            key=f"compression:{RULES_ID}",
-            category="compression",
-            name_text=self.t("names.compression"),
-            publisher_text="Headroom",
-            role_text=self.t("roles.compression_rules"),
-            used_by=[self.used("brick", "compression")],
-            files_mb=None,
-            ram_mb=None,
-            ram_source=None,
-            license=None,
-            hosting="local",
-            provider_text=None,
-            state="active" if installed else "unavailable",
-            reason_text=None if installed else self._extra_missing("compression"),
-            download_target=None,
-            activable=False,
-            declared=True,
-        )
+        choice = compression_choice.resolve(self.cfg, self.active_unsaved)
+        states = self.variants or self._no_model_states(installed)
+        cards = []
+        for variant in compression_choice.VARIANTS:
+            state = states[variant]
+            if variant == "rules":  # the session says why Headroom cannot serve (its own check)
+                missing = state.reason is not None if self.variants is not None else not installed
+                reason = self._extra_missing("compression") if missing else None
+            else:
+                reason = state.reason.render(self.lang) if state.reason else None
+            note = state.note.render(self.lang) if state.note else None
+            if variant == choice.active:
+                shown = "active" if reason is None or variant != "rules" else "unavailable"
+                if choice.stale is not None:
+                    reason = self.t("active.stale", id=choice.stale)
+                activable, consequence = False, None
+            else:
+                shown = "available" if reason is None else "unavailable"
+                activable = reason is None
+                consequence = (
+                    " ".join(filter(None, (note, self.t("compression.consequence"))))
+                    if activable
+                    else None
+                )
+            cards.append(
+                OtherModel(
+                    key=f"compression:{variant}",
+                    category="compression",
+                    name_text=self.t(
+                        f"names.compression{'' if variant == 'rules' else '_' + variant}"
+                    ),
+                    publisher_text="Headroom" if variant == "rules" else None,
+                    role_text=self.t(
+                        f"roles.compression_{'rules' if variant == 'rules' else variant}"
+                    ),
+                    used_by=[self.used("brick", "compression")],
+                    files_mb=None,
+                    ram_mb=None,
+                    ram_source=None,
+                    license=None,
+                    hosting="cloud" if state.cloud else "local",
+                    provider_text=None,
+                    state=shown,
+                    reason_text=reason
+                    if reason is not None
+                    else (note if variant == choice.active else None),
+                    download_target=None,
+                    activable=activable,
+                    declared=True,
+                    consequence_text=consequence,
+                )
+            )
+        return cards
+
+    def _no_model_states(self, installed: bool) -> dict[str, compression_choice.Availability]:
+        """No session: nothing is loaded, so only the rules can be chosen."""
+        return {
+            variant: compression_choice.availability(
+                variant,
+                loaded=False,
+                active=None,
+                cloud=None,
+                can_measure=False,
+                rules_reason=None,
+                chars_per_token=self.cfg.chars_per_token,
+                lang=self.lang,
+            )
+            for variant in compression_choice.VARIANTS
+        }
 
     # ---------- the GGUF files nothing declares (E1) ----------
 

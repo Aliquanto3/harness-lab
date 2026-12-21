@@ -254,7 +254,15 @@ from harness_lab.rag.corpus import (
 )
 from harness_lab.rag.retriever import Excerpt, SqliteVecRetriever
 from harness_lab.scenarios import EMPTY_PROGRAM, FULL_JOURNEY, ScenariosContent, load_scenarios
-from harness_lab.session import active_models, compaction, guide, llm_lab, llm_structured, undo
+from harness_lab.session import (
+    active_models,
+    compaction,
+    guide,
+    llm_lab,
+    llm_structured,
+    undo,
+)
+from harness_lab.session.compression_variants import CompressionVariants
 from harness_lab.session.effects import (
     AuditAppend,
     Effect,
@@ -266,6 +274,7 @@ from harness_lab.session.effects import (
     apply_setting,
     model_choice_writes,
 )
+from harness_lab.session.refused import SendRefused
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
 from harness_lab.subagent import SubagentContent, load_subagent_content
 from harness_lab.tools.executor import ToolExecutor
@@ -741,12 +750,6 @@ class _ToolChoice(NamedTuple):
     loadable: tuple[str, ...]
 
 
-class SendRefused(Exception):
-    def __init__(self, reason_text: str) -> None:
-        super().__init__(reason_text)
-        self.reason_text = reason_text
-
-
 class DistributionMissing(Exception):
     """Story 5 of 2026-09-30: no candidates kept in memory for the token asked (404)."""
 
@@ -931,7 +934,7 @@ class CaseConfigSnapshot:
     auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
-class AppSession:
+class AppSession(CompressionVariants):
     """The only session once HarnessLab has a confirmed model."""
 
     def __init__(
@@ -1145,6 +1148,8 @@ class AppSession:
         self._compression_loading = False
         self._compression_load_error: str | None = None
         self._compressor_imported = False  # AD-8: its memory stays counted by the RSS once in
+        self._compression_cancel: CancelToken | None = None  # J14: the step's, for a rewrite
+        self._rewrites = 0  # J14: the numbering of the « résumé » calls (their `call_id`)
         # Story 29 (« LLM nu »): the screen's requests, numbered over the session's life
         # (`llm{n}`), and the content error already traced (once per message).
         self._labs = 0
@@ -1953,6 +1958,7 @@ class AppSession:
                 bricks[-1]["limits_text"] = self._compression_content.limits_text.format(
                     min_chars=self.cfg.compression_min_chars
                 )
+                bricks[-1]["variants"] = self._variants_card()  # J14
             if brick.id == "mcp":
                 bricks[-1] |= {
                     "mode": "lazy" if lazy else "full",
@@ -3744,6 +3750,8 @@ class AppSession:
             raise SendRefused(Message("other_models.active.no_consumer"))
         if category == "embedding":
             return self._select_embedding(model_id)
+        if category == "compression":
+            return self._select_compression(model_id)
         model = active_models.reranker_candidates(self.cfg).get(model_id)
         if model is None:
             raise KeyError(model_id)
@@ -4581,6 +4589,9 @@ class AppSession:
         """The loaded compressor's own label; before it loads, its factory's (Headroom's);
         else a generic noun, in the case its sentence wants (`to_load`: the object of the
         budget's refusal, « um den Kompressor zu laden » in German; else the subject)."""
+        variant = self._compression_variant()
+        if variant != "rules":  # J14: the model's name, read now (a swap changes it)
+            return self._t(f"compression.variants.labels.{variant}", model=self._model_name or "")
         with self._lock:
             compressor = self._compressor
         if compressor is not None:
@@ -4594,8 +4605,8 @@ class AppSession:
     def _compression_unavailable(self) -> str | None:
         """Story 20: Headroom not installed (or another version), then, once wanted, loading
         and a refused or failed load."""
-        if self._compression_missing is not None:
-            return self._compression_missing
+        if self._headroom_missing() is not None:
+            return self._headroom_missing()
         with self._lock:
             wanted = "compression" in self._wanted
             loading, error = self._compression_loading, self._compression_load_error
@@ -4618,7 +4629,7 @@ class AppSession:
             wanted, loaded = "compression" in self._wanted, self._compressor is not None
             if not wanted:
                 self._compression_load_error, self._compression_loading = None, False
-        static = self._compression_missing or self._content_errors.get("compression")
+        static = self._headroom_missing() or self._content_errors.get("compression")
         if wanted == loaded or (wanted and static is not None):
             return
         if wanted:
@@ -4631,7 +4642,7 @@ class AppSession:
         card and the schema again. Switched off while it loaded: closed and released."""
         with self._lock:
             wanted, compressor = "compression" in self._wanted, self._compressor
-        static = self._compression_missing or self._content_errors.get("compression")
+        static = self._headroom_missing() or self._content_errors.get("compression")
         changed = False
         if not wanted or static is not None:
             changed = compressor is not None
@@ -4656,6 +4667,11 @@ class AppSession:
         """The budget first (a refusal in figures, nothing imported), then the import and the
         warm-up call. Once imported, the library stays in memory until HarnessLab stops: a
         later load costs nothing more, its memory being in the RSS measured (AD-8)."""
+        variant = self._compression_variant()
+        if variant != "rules":  # J14: nothing to import nor to load, the model is the loaded one
+            compressor = self._variant_compressor(variant)
+            self._load_registry.grant(compressor.label_text, 0, COMPRESSOR)
+            return compressor, None
         label = self._compressor_label(to_load=True)
         cost = 0 if self._compressor_imported else self.cfg.compression_cost_bytes
         refusal = self._load_registry.check_component(label, cost, COMPRESSOR) if cost else None
@@ -8668,6 +8684,7 @@ class AppSession:
             active_unsaved=unsaved,
             rag_content=self._rag_content,
             rebuild_index=rebuild,
+            compression=self.variant_states(),
         )
 
     def _guardrail_target_access(
@@ -9372,6 +9389,8 @@ class AppSession:
         content = self._compression_content
         if compressor is None or content is None:
             return step, state  # unloaded meanwhile: the turn goes on uncompressed
+        label = self._compressor_label()  # J14: names the variant, and the model it reads with
+        self._compression_cancel = cancel
         minimum = self.cfg.compression_min_chars
         # (source_text, kind, brick, component, text, where: ("step" | "rag", index))
         candidates: list[tuple[str, SegmentKind, str | None, str | None, str, tuple]] = []
@@ -9413,14 +9432,15 @@ class AppSession:
         items: list[dict[str, Any]] = []
         errors: list[str] = []
         estimated = False
-        with scoped(**scope):
+        variant = self._compression_variant()
+        with scoped(**scope), self._engine_lent(compressor):
             journal.emit(
                 "compression_started",
                 {
                     "phase_label": content.phase_label_text,
-                    "title_text": content.step_title_text,
+                    "title_text": content.step_title_for(variant, self._variant_name(variant)),
                     "items": len(candidates),
-                    "compressor_text": compressor.label_text,
+                    "compressor_text": label,
                 },
             )
             started = time.monotonic()
@@ -9466,14 +9486,14 @@ class AppSession:
                     "compression_ended",
                     {
                         "status": "error" if errors else "ok",
-                        "compressor_text": compressor.label_text,
+                        "compressor_text": label,
                         "items": items,
                         "tokens_before": total_before,
                         "tokens_after": total_after,
                         "saved_tokens": saved_tokens,
                         "saved_usd": saved_usd,
                         "estimated": estimated,
-                        "unchanged_text": content.unchanged_text,
+                        "unchanged_text": content.unchanged_for(variant),
                         "error_text": " ".join(errors) or None,
                         "duration_ms": _ms(time.monotonic() - started),
                     },

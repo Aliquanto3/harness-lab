@@ -2007,6 +2007,34 @@ compression:
   wrong_version: "Nicht verfügbar: headroom-ai {version} ist auf diesem Rechner installiert, während HarnessLab offline nur mit der Version {pinned} geprüft wurde: Fragen Sie Ihren Trainer."
   tiktoken_missing: "Nicht verfügbar: Die Zähltabelle von Headroom (tiktoken cl100k_base), die mit HarnessLab geliefert wird, fehlt ({path}). HarnessLab lädt sie nicht herunter: Stellen Sie diese Datei aus dem Repository von HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) oder seinem Archiv wieder her und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
   tiktoken_altered: "Nicht verfügbar: Die Zähltabelle von Headroom (tiktoken cl100k_base), die mit HarnessLab geliefert wird, ist verändert (anderer sha256-Fingerabdruck, oft umgewandelte Zeilenenden): {path}. HarnessLab lädt sie nicht herunter: Stellen Sie diese Datei aus dem Repository von HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) oder seinem Archiv wieder her und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
+  variants:
+    label: "Variante der Komprimierung"
+    names:
+      rules: Regeln (Headroom)
+      surprisal: Überraschung
+      abstractive: Zusammenfassung
+    labels:
+      surprisal: "Überraschung ({model})"
+      abstractive: "Zusammenfassung ({model})"
+    reasons:
+      no_model: "Es ist kein Modell geladen: Laden Sie eines auf der Seite Modelle."
+      cloud: "Ein Cloud-Modell ({provider}) ist aktiv: Nur ein lokales, von HarnessLab gelesenes Modell liefert die Wahrscheinlichkeiten des Textes."
+      server: "Das Modell wird von {provider} bereitgestellt: HarnessLab kann dort die Wahrscheinlichkeiten des Textes nicht lesen."
+      unsupported: "Das geladene Modell liefert die Wahrscheinlichkeiten des Textes nicht."
+    notes:
+      surprisal_local: "Bleibt auf dem Rechner, keine Kosten. Langsamer als die Regeln: Das Modell liest den ganzen Text."
+      abstractive_local: "Bleibt auf dem Rechner, keine Kosten. Langsamer als die Regeln: Das Modell schreibt pro Text eine Zusammenfassung."
+      abstractive_cloud: "Jeder komprimierte Text geht an {provider} ({hosting}). Geschätzte Kosten: etwa {cost} pro Text von {chars} Zeichen."
+      abstractive_unpriced: "Jeder komprimierte Text geht an {provider} ({hosting}). Der Preis dieses Modells ist nicht angegeben: Kosten unbekannt."
+    stale: "Die gewählte Variante ({id}) existiert nicht: Stattdessen gelten die Regeln."
+    unusable_now: "Die gewählte Variante kann mit dem aktiven Modell nicht arbeiten: {reason} Die Texte gehen unkomprimiert hinaus."
+    no_probabilities: "Das geladene Modell liefert die Wahrscheinlichkeiten des Textes nicht."
+    bad_probabilities: "Das Modell lieferte {got} Wahrscheinlichkeiten für {size} Tokens."
+    empty_answer: "Das Modell lieferte keinen Text."
+    too_long: "Der zusammenzufassende Text passt nicht in das Fenster des Modells."
+    call_failed: "Der Aufruf des Modells war nicht erfolgreich (Status: {status})."
+    window_size: "Ein Fenster von {n} Tokens für einen Stapel von {batch}."
+    decode_failed: "Die Engine konnte das Textfenster nicht lesen."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
@@ -2635,6 +2663,8 @@ other_models:
     toxicity: Mehrsprachiges DistilBERT für Toxizität (ONNX, gravitee-io)
     pii: spaCy fr_core_news_sm
     compression: Komprimierung per Regeln, ohne Modell
+    compression_surprisal: "Komprimierung durch Überraschung: Das geladene Modell liest den Text"
+    compression_abstractive: "Komprimierung durch Zusammenfassung: Das aktive Modell schreibt den Text neu"
   roles:
     embedding: "Wandelt einen Text in einen Vektor um, um die nächstliegenden Auszüge zu finden: dient der Suche (Retrieval)."
     reranking: "Liest jeden gefundenen Auszug mit der Frage erneut und ordnet die Auszüge nach ihrem Nutzen."
@@ -2644,6 +2674,8 @@ other_models:
     guardrail_toxicity: "Erkennt toxische Äußerungen in einer Nachricht oder einer Antwort."
     guardrail_pii: "Erkennt Namen und personenbezogene Daten in einem Text, um sie zu melden oder zu maskieren."
     compression_rules: "Kürzt ein Werkzeugergebnis oder einen Auszug mit Regeln, ohne ein Modell zu laden."
+    compression_surprisal: "Das bereits geladene lokale Modell liest den Text, ohne zu schreiben, und entfernt die vorhersehbarsten Wörter, bis nur noch 70 % bleiben. Zahlen und Abkürzungen bleiben erhalten. Nichts verlässt den Rechner."
+    compression_abstractive: "Das aktive Sprachmodell schreibt jeden Text mit halb so vielen Wörtern neu. Bei einem Cloud-Modell geht jeder komprimierte Text an den Anbieter."
   used_by:
     rag_search: RAG-Baustein (Suche)
     rag_lab_brick_embedding: "RAG-Werkstatt (Option „Modell des Bausteins“)"
@@ -2682,6 +2714,9 @@ other_models:
     embedding_ready: "{model} ist jetzt das Embedding des RAG-Bausteins; sein Index ist bereits aufgebaut."
     embedding_revert: "{model} kann ohne Neuaufbau wieder aktiv werden: Sein Index bleibt erhalten."
     embedding_unchanged: "{unchanged} {hint}"
+    compression_applied: "Die Variante „{model}“ bedient jetzt die Komprimierung des Bausteins."
+  compression:
+    consequence: "Die nächsten komprimierten Texte laufen über diese Variante. Nichts muss neu gemacht werden."
   embedding:
     unavailable: "Der RAG-Baustein ist bis zum Neuaufbau des Index nicht verfügbar."
     dims_change: "Dimensionen der Vektoren: {old} → {new}."

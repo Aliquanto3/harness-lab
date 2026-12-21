@@ -16,3 +16,9 @@ limits_text: >-
   {min_chars} caractères, dans le contexte principal. Jamais : l'historique, les skills, le
   résultat du sous-agent, un refus de hook. Sans effet tant que ni Outils (ou MCP) ni RAG ne
   sont actifs : il n'y a alors rien à compresser.
+# J14 : les variantes « surprise » et « résumé ». Titre de l'étape ({variant} : le nom de la variante).
+step_title_variant_text: "Compression ({variant})"
+# Un texte que le modèle n'a pas raccourci.
+unchanged_variant_text: >-
+  Inchangé : la variante choisie ne raccourcit pas ce texte (ou le résultat n'est pas plus
+  court). Il part tel quel.

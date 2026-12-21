@@ -12,3 +12,8 @@ limits_text: >-
   {min_chars} Zeichen, im Hauptkontext. Nie: der Verlauf, die Skills, das Ergebnis des
   Sub-Agenten, eine Ablehnung durch einen Hook. Ohne Wirkung, solange weder Tools (oder
   MCP) noch RAG aktiv sind: Dann gibt es nichts zu komprimieren.
+# J14: die Varianten „Überraschung“ und „Zusammenfassung“.
+step_title_variant_text: "Komprimierung ({variant})"
+unchanged_variant_text: >-
+  Unverändert: Die gewählte Variante kürzt diesen Text nicht (oder das Ergebnis ist nicht
+  kürzer). Er geht so mit, wie er ist.

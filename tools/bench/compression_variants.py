@@ -37,12 +37,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+# J14: the windowed read and the mask are the product's (`compression/surprisal.py`): one copy.
+from harness_lab.compression.surprisal import (  # noqa: E402
+    WINDOW,
+    keep_mask,
+    log_softmax_at,
+    windows,
+)
+
+__all__ = ["WINDOW", "keep_mask", "log_softmax_at", "windows"]
 CORPUS = ROOT / "content" / "corpus"
 DEFAULT_OUT = ROOT / "tools" / "bench" / "results" / "2026-12-j13-compression"
 DEFAULT_REPORT = (
     ROOT / "_bmad-output" / "implementation-artifacts" / "rapport-banc-compression-2026-12.md"
 )
-WINDOW = 192  # tokens read at once by the surprisal variants
 TARGET_RATIO = 0.5  # share of tokens kept by the surprisal variants
 SPEC_MAX_SECONDS = 10.0  # SPEC: a 2,000-character text measured in under 10 s
 SPEC_CHARS = 2000
@@ -201,28 +211,6 @@ def facts_kept(text: str, facts: list[str]) -> tuple[int, int]:
     """(facts found in `text`, facts expected); compared normalised."""
     body = norm(text)
     return sum(1 for f in facts if norm(f) in body), len(facts)
-
-
-def log_softmax_at(logits: list[float], index: int) -> float:
-    top = max(logits)
-    total = math.log(sum(math.exp(v - top) for v in logits))
-    return logits[index] - top - total
-
-
-def keep_mask(surprisals: list[float], ratio: float) -> list[bool]:
-    """Keep the `ratio` most surprising tokens (at least one); ties go to the earlier token
-    so the result is deterministic. `inf` (a window's first token) is always kept."""
-    n = len(surprisals)
-    if n == 0:
-        return []
-    count = max(1, min(n, round(n * ratio)))
-    order = sorted(range(n), key=lambda i: (-surprisals[i], i))
-    chosen = set(order[:count])
-    return [i in chosen for i in range(n)]
-
-
-def windows(ids: list[int], size: int = WINDOW) -> list[list[int]]:
-    return [ids[i : i + size] for i in range(0, len(ids), size)]
 
 
 def summarize(rows: list[dict]) -> dict:
