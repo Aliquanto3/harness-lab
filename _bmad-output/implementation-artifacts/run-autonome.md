@@ -411,3 +411,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:10 · run · décision · correctif à ouvrir : E2E rag_lab et rag_lab_views en échec sur main (7 contrôles) · —
 - 2026-12-21 02:13 · K12 · second-avis · 8 low (stepper qui revient au premier écart à chaque événement, libellé de bascule, couverture E2E des critères 1 et 3) · e21496b6
 - 2026-12-21 02:13 · K12 · review · passe 1 lancée (Opus) · e21496b6
+- 2026-12-21 02:14 · K11 · CI · verte · e8bc0238
+- 2026-12-21 02:14 · K11 · fusion · PR #303 MERGED 1111eba9 · 1111eba9
