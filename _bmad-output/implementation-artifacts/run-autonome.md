@@ -390,3 +390,7 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:53 · K3 · review · passe 1 (Opus) : 5 medium corrigés (repère et refus de chargement par le même calcul, Ollama couvert, test aux valeurs écrites, repère sur sa propre ligne en vue compacte, E2E ajouté), 4 low · a39ead3d
 - 2026-12-21 01:53 · K7 · review · passe 2 (Sonnet) : aucun constat ; fiche de revue écrite ; CI en cours (PR #301) · 04875488
 - 2026-12-21 01:53 · K3 · review · passe 2 lancée (Sonnet, ciblée) ; PR #302 · 4c20c353
+- 2026-12-21 01:56 · K4 · CI · verte · eb6353a7
+- 2026-12-21 01:56 · K4 · fusion · PR #300 MERGED cec5fe33 · cec5fe33
+- 2026-12-21 01:56 · K3 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #302) · 4c20c353
+- 2026-12-21 01:56 · K11 · review · passe 1 (Sonnet) : 1 medium corrigé (ancres retirées d'Attaquer, critère 3), 3 low corrigés ; 7 échecs E2E rag_lab hors ancres à attribuer (main ?) ; PR #303 · e8bc0238
