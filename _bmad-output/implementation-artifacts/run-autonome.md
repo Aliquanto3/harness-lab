@@ -557,3 +557,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 10:36 · run · report · run mis en pause à la demande d'Anaël : les 49 stories restantes attendent toutes ses points de contrôle (actions manuelles) ; aucun agent ni worktree en cours ; PR d'état #318 en brouillon ; reprise plus tard, depuis son portable · 90905960
 - 2026-12-21 10:58 · run · décision · sauvegarde des fichiers propres au poste de dev (audit externe, PRD § 7.2, UX, AGENTS.md) sur chore/sauvegarde-poste-2026-12-21, PR brouillon #319 à relire par Anaël · dfa0da86
 - 2026-12-21 10:58 · run · décision · cohérence : prix de Haiku du banc P0 aligné sur le catalogue (0,10 $ / 0,50 $), PR #320 ; « décision 6 / 10 » des specs v2-agents vérifiées : numérotation locale de chaque SPEC (= 20 / 24 globales), rien à corriger · 0483b8e2
+- 2026-12-21 11:17 · run · fusion · cohérence du prix de Haiku (banc P0) : PR #320 MERGED fcbd6472, CI verte · fcbd6472
