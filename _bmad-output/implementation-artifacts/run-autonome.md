@@ -324,3 +324,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:17 · K11 · dev · lancé (Sonnet), RAM libre 4,6 Go · da90cafb
 - 2026-12-21 01:18 · K3 · dev · fini : repère léger, moyen, lourd ou trop lourd sur les cartes (texte et barre) ; E2E model_catalog, diagnostic, diagnostic_accueil 24/24, CA9 17/17 · 047daf29
 - 2026-12-21 01:18 · K3 · second-avis · lancé (Haiku) · 047daf29
+- 2026-12-21 01:19 · Q14 · dev · lancé (Sonnet), RAM libre 3,7 Go · da90cafb
