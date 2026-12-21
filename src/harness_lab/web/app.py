@@ -316,10 +316,12 @@ class SelectOtherModelIntention(BaseModel):
 class CompressionCompareIntention(BaseModel):
     """J16: the « Comparer » view of the Compression card. `only`: the variants to run (all
     three when absent); `confirm_cloud`: the user read the notice of a cloud variant (what
-    leaves, what it costs): without it nothing is sent."""
+    leaves, what it costs): without it nothing is sent; `text_id`: the compared text that
+    notice spoke of (the answer's `text_id`), the agreement holding for that text only."""
 
     only: list[Literal["rules", "surprisal", "abstractive"]] | None = None
     confirm_cloud: bool = False
+    text_id: str | None = Field(default=None, max_length=64)
 
 
 class ClaudeCacheIntention(BaseModel):
@@ -1586,7 +1588,9 @@ def create_app(
         _diagnostic_class_b()
         only = None if intention.only is None else tuple(intention.only)
         try:
-            answer = app_session.compression_compare(only, intention.confirm_cloud)
+            answer = app_session.compression_compare(
+                only, intention.confirm_cloud, intention.text_id
+            )
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)

@@ -11,13 +11,13 @@ lent to them); this mixin only runs them side by side. It reads the session's ow
 
 from __future__ import annotations
 
+import hashlib
 import time
 from typing import Any
 
 from harness_lab import config
 from harness_lab.compression.port import Compressor
 from harness_lab.messages import Message, number, render
-from harness_lab.models.cloud_base import record_spend
 from harness_lab.models.engine import CancelToken
 from harness_lab.models.load_registry import COMPRESSOR, process_rss
 from harness_lab.session import compression_choice
@@ -39,29 +39,43 @@ class CompressionCompare:
         return "example", "", content.compare_example_text.strip()
 
     def compression_compare(
-        self, only: tuple[str, ...] | None = None, confirm_cloud: bool = False
+        self,
+        only: tuple[str, ...] | None = None,
+        confirm_cloud: bool = False,
+        text_id: str | None = None,
     ) -> dict[str, Any]:
         """Intention `compression_compare` (class b): `idle` only, a model loaded. The session
         is in `llm_lab` while the variants run, one after the other, and goes back to `idle`
         at the end (« Arrêter » is heard between two variants). `only`: the variants to run
         (all three when absent). A cloud variant runs only with `confirm_cloud`, after the
         notice (what leaves, what it costs) the first answer carried: without it, its column
-        is that notice and nothing is sent."""
+        is that notice and nothing is sent. The agreement is bound to the text the notice
+        spoke of: `text_id` is the answer's own; a text changed since (a turn in between), or
+        no `text_id`, and the column is the notice again, for the new text."""
         if self._compression_content is None:
             raise SendRefused(Message("compression.compare.no_content"))
         with self._memory_lock, self._lock:
+            kept = self._lab_top  # the « LLM nu » screen's last distribution is not ours to erase
             request_id, cancel, _ = self._lab_begin(False, False)
-        self._emit_state()
+            self._lab_top = kept
         try:
-            return self._compare_run(request_id, cancel, only, confirm_cloud)
+            self._emit_state()
+            return self._compare_run(request_id, cancel, only, confirm_cloud, text_id)
         finally:
             self._lab_release(request_id)
 
     def _compare_run(
-        self, request_id: str, cancel: CancelToken, only: tuple[str, ...] | None, confirm: bool
+        self,
+        request_id: str,
+        cancel: CancelToken,
+        only: tuple[str, ...] | None,
+        confirm: bool,
+        text_id: str | None,
     ) -> dict[str, Any]:
         lang = self._language
         kind, source, text = self._compare_text()
+        shown_id = compare_text_id(text)
+        confirm = confirm and text_id == shown_id
         active = self._compression_variant()
         states = self.variant_states()
         before, estimated = self._count_tokens(text)
@@ -98,6 +112,7 @@ class CompressionCompare:
             "source_kind": kind,
             "source_text": source_text,
             "chars": len(text),
+            "text_id": shown_id,
             "active_text": self._t("compression.compare.active", name=self._variant_name(active)),
             "columns": columns,
         }
@@ -120,7 +135,11 @@ class CompressionCompare:
         if variant != "rules":
             return self._variant_compressor(variant), False
         with self._lock:
-            loaded = self._compressor
+            loaded, loading = self._compressor, self._compression_loading
+        if loading:  # the card is loading Headroom: no second one beside it
+            raise SendRefused(
+                self._compression_unavailable() or Message("session.compression.loading")
+            )
         if loaded is not None and self._compression_variant() == "rules":
             return loaded, False
         cost = 0 if self._compressor_imported else self.cfg.compression_cost_bytes
@@ -142,7 +161,9 @@ class CompressionCompare:
         cancel: CancelToken,
     ) -> dict[str, Any]:
         """One column: `text` through `variant`. A failure is the column's reason (AD-16) and
-        the text stays as it was; a stop is said as such."""
+        the text stays as it was; a stop is said as such. A cloud call's cost is already in the
+        session's total (`run_call` records it, even when stopped or failed after the call):
+        `_turn_costs` is only read here, for the column's « Coût réel »."""
         lang = self._language
         scope = self._lab_scope(request_id) | {
             "step_id": f"{request_id}.{variant}",
@@ -165,14 +186,10 @@ class CompressionCompare:
             obtained = (result.text or "").strip()
             if cancel.cancelled:
                 return {"state": "error", "reason_text": self._t("compression.compare.stopped")}
-            after, after_estimated = self._count_tokens(obtained) if obtained else (0, False)
+            if not obtained:  # nothing back is no « 100 % de moins »
+                return {"state": "error", "reason_text": self._t("compression.compare.empty")}
+            after, after_estimated = self._count_tokens(obtained)
             costs = self._turn_costs[costs_from:]
-            for cost in costs:
-                record_spend(
-                    cost,
-                    self.cfg.eur_per_usd,
-                    lambda spend: self._journal().emit("consumption_updated", spend),
-                )
             spent = sum(c.input_usd + c.output_usd for c in costs) if costs else None
             rows = self._compare_rows(
                 before, after, estimated or after_estimated, seconds, added, spent
@@ -228,3 +245,8 @@ class CompressionCompare:
             {"label_text": self._t(f"compression.compare.rows.{key}"), "value_text": value}
             for key, value in rows
         ]
+
+
+def compare_text_id(text: str) -> str:
+    """The compared text's fingerprint: what a cloud agreement is bound to."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]

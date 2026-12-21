@@ -9394,7 +9394,9 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
     card = r.card("Compression")
     before_calls = len(r.fake_calls())
     button = card.locator('button[data-action="compression-compare"]')
-    button.scroll_into_view_if_needed()
+    # The card is drawn again while the turn's last events come in: `click` waits for a button
+    # attached, enabled and stable (a held handle would point at a replaced one).
+    expect(button).to_be_enabled(timeout=10_000)
     button.click()
     panel = card.locator(".compare-panel")
     expect(panel).to_be_visible(timeout=30_000)
@@ -9407,6 +9409,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
         panel.inner_text()[:300],
     )
     rules = columns["rules"]
+    rules_state = rules.get_attribute("data-state")
     if not headroom:
         r.check(
             rules.get_attribute("data-state") == "unavailable"
@@ -9424,13 +9427,25 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
             "Comparer : les règles ont leur texte, leurs tokens, taux, durée et mémoire",
             rules.inner_text()[:300],
         )
+
+    def figured_or_said(column) -> bool:  # noqa: ANN001
+        """A column with its figures, or greyed (or failed) with its reason written."""
+        state = column.get_attribute("data-state")
+        if state == "done":
+            return (
+                "Tokens avant → après" in column.inner_text()
+                and column.locator("pre.compare-text").count() == 1
+            )
+        reason = column.locator(".brick-reason")
+        return state in ("unavailable", "error") and bool(
+            reason.count() and reason.first.inner_text().strip()
+        )
+
     grey = columns["surprisal"]
     r.check(
-        grey.get_attribute("data-state") in ("unavailable", "done")
-        and (
-            grey.get_attribute("data-state") == "done"
-            or grey.get_attribute("aria-disabled") == "true"
-        ),
+        figured_or_said(grey)
+        and (grey.get_attribute("data-state") != "unavailable")
+        == (grey.get_attribute("aria-disabled") != "true"),
         "Comparer : la surprise est chiffrée ou grisée avec sa raison",
         grey.inner_text()[:200],
     )
@@ -9439,8 +9454,29 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
         r.check(
             "Part vers" in summary.inner_text()
             and "Rien n'est envoyé avant votre accord" in summary.inner_text()
+            and summary.locator('button[data-action="compression-compare-confirm"]').count() == 1
             and len(r.fake_calls()) == before_calls,
             "Comparer : le résumé cloud dit ce qui part et son coût, rien n'est envoyé",
+            summary.inner_text()[:300],
+        )
+        # « Envoyer et comparer »: the summary alone goes, once, to the (loopback) fake provider.
+        summary.locator('button[data-action="compression-compare-confirm"]').click()
+        sent = panel.locator('.compare-col[data-variant="abstractive"]')
+        expect(sent).not_to_have_attribute("data-state", "confirm", timeout=30_000)
+        r.check(
+            figured_or_said(sent)
+            and len(r.fake_calls()) == before_calls + 1
+            and panel.locator(".compare-col").count() == 3
+            and panel.locator('.compare-col[data-variant="rules"]').get_attribute("data-state")
+            == rules_state,
+            "Comparer : « Envoyer et comparer » n'envoie que le résumé, une fois, les autres "
+            "colonnes restent",
+            f"{sent.inner_text()[:200]} · appels {len(r.fake_calls()) - before_calls}",
+        )
+    else:
+        r.check(
+            figured_or_said(summary),
+            "Comparer : le résumé local est chiffré ou dit pourquoi il manque",
             summary.inner_text()[:300],
         )
     r.check(

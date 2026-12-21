@@ -2080,6 +2080,7 @@ compression:
     ratio_none: "aucun gain"
     cloud_notice: "Part vers {provider} ({hosting}) : le texte de {chars} caractères est envoyé tel quel pour être résumé. Coût estimé : environ {cost}. Rien n'est envoyé avant votre accord."
     cloud_notice_unpriced: "Part vers {provider} ({hosting}) : le texte de {chars} caractères est envoyé tel quel pour être résumé. Le prix de ce modèle n'est pas déclaré : coût inconnu. Rien n'est envoyé avant votre accord."
+    empty: "Cette variante n'a rendu aucun texte. Le texte reste tel quel."
     failed: "Cette variante a échoué ({kind} : {cause}). Le texte reste tel quel."
     no_content: "Les textes de la compression sont invalides : il n'y a rien à comparer."
 

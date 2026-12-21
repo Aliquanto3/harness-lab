@@ -397,6 +397,7 @@ function applyEnvelope(envelope) {
       store.chatFrom = store.turns.length;
       store.clearedSeq = envelope.seq;
       store.compare = null;
+      store.compressionCompare = null; // J16: its text was the cleared conversation's
       break;
     case "clear_undone":
       // D2: the erasure is undone; the panes show the turns the erasure had hidden again (in
@@ -450,6 +451,7 @@ function applyEnvelope(envelope) {
       store.chatFrom = store.turns.length;
       store.resetSeq = envelope.seq;
       store.compare = null;
+      store.compressionCompare = null; // J16
       store.logFrom = store.journal.length;
       eventLog.list?.remove();
       Object.assign(eventLog, { groups: [], processed: store.logFrom, rows: [], list: null });
@@ -474,6 +476,7 @@ function applyEnvelope(envelope) {
         phaseLabel: p.window ? p.phase_label : null,
       };
       store.topStatus = null;
+      store.compressionCompare = null; // J16: the columns were the previous model's
       break;
     case "model_load_ended":
       store.modelLoad = null;
@@ -1820,7 +1823,7 @@ async function compareVariants(body, merge) {
     const answer = await response.json().catch(() => ({}));
     if (!response.ok) {
       state.error = typeof answer.detail === "string" ? answer.detail : t("common.action_refused");
-    } else if (previous) {
+    } else if (previous && previous.text_id === answer.text_id) {
       const fresh = new Map(answer.columns.map((c) => [c.id, c]));
       previous.columns = previous.columns.map((c) => fresh.get(c.id) || c);
     } else {
@@ -1879,7 +1882,9 @@ function comparePanel(compare) {
       send.type = "button";
       send.dataset.action = "compression-compare-confirm";
       send.disabled = Boolean(state.running) || !idle;
-      send.addEventListener("click", () => compareVariants({ only: [column.id], confirm_cloud: true }, true));
+      // The agreement holds for the text shown: changed since, the server says the notice again.
+      const body = { only: [column.id], confirm_cloud: true, text_id: result.text_id };
+      send.addEventListener("click", () => compareVariants(body, true));
       col.appendChild(send);
     }
     if (column.rows?.length) {

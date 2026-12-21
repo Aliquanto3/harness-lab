@@ -2059,6 +2059,7 @@ compression:
     ratio_none: "no gain"
     cloud_notice: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. Estimated cost: about {cost}. Nothing is sent before you agree."
     cloud_notice_unpriced: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. This model's price is not declared: cost unknown. Nothing is sent before you agree."
+    empty: "This variant gave back no text. The text stays as it was."
     failed: "This variant failed ({kind}: {cause}). The text stays as it was."
     no_content: "The compression texts are invalid: there is nothing to compare."
 

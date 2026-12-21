@@ -20,8 +20,9 @@ from test_tools import QWEN, call
 from test_turn import _run
 
 from harness_lab import config
-from harness_lab.compression.port import load_compression_content
+from harness_lab.compression.port import Compressed, load_compression_content
 from harness_lab.compression.surprisal import SurprisalCompressor
+from harness_lab.models.openai_chat import session_spend
 from harness_lab.session import compression_choice
 from harness_lab.session.app_session import AppSession, SendRefused
 
@@ -161,7 +162,7 @@ def test_criterion_2_a_cloud_llm_says_what_leaves_and_its_cost_before_sending_an
     )
     assert columns["rules"]["state"] == "done"
     # The click on « Envoyer et comparer »: only the summary, with the confirmation.
-    sent = session.compression_compare(("abstractive",), confirm_cloud=True)
+    sent = session.compression_compare(("abstractive",), True, answer["text_id"])
 
     assert len(provider.requests) == 1
     [done] = sent["columns"]
@@ -306,4 +307,139 @@ def test_the_card_carries_the_compare_texts_and_the_reason_without_a_model():
     compare = card(session)["variants"]["compare"]
     assert compare["label_text"] == "Comparer les variantes" and compare["reason_text"] is None
     assert compare["confirm_text"] == "Envoyer et comparer"
+    session.close()
+
+
+USAGE = {"x_groq": {"usage": {"prompt_tokens": 800, "completion_tokens": 4}}}
+
+
+def test_a_confirmed_cloud_call_is_counted_once_in_the_session_spend():
+    provider = Provider(sse(delta(content=SUMMARY), {**delta("stop"), **USAGE}))
+    session, _ = cloud_session(provider)
+    text_id = session.compression_compare(("abstractive",))["text_id"]
+
+    session.compression_compare(("abstractive",), True, text_id)
+
+    spend = session_spend(0.86)
+    assert spend is not None and spend["calls"] == 1  # `run_call` counts it; nothing more
+    assert spend["total_usd"] == pytest.approx(0.0001224)  # (800 × 0,15 + 4 × 0,60) / 1 000 000
+    session.close()
+
+
+def test_a_billed_call_whose_summary_is_refused_still_counts_its_cost():
+    # Cut at its bound (`length`): the summary is refused, the call was paid all the same.
+    provider = Provider(sse(delta(content=SUMMARY), {**delta("length"), **USAGE}))
+    session, _ = cloud_session(provider)
+    text_id = session.compression_compare(("abstractive",))["text_id"]
+
+    [column] = session.compression_compare(("abstractive",), True, text_id)["columns"]
+
+    assert len(provider.requests) == 1 and column["state"] == "error"
+    spend = session_spend(0.86)
+    assert spend is not None and spend["calls"] == 1
+    assert spend["total_usd"] == pytest.approx(0.0001224)  # (800 × 0,15 + 4 × 0,60) / 1 000 000
+    assert session.state == "idle"
+    session.close()
+
+
+def test_the_agreement_holds_for_the_text_shown_only():
+    provider = Provider(sse(delta(content=SUMMARY), {**delta("stop"), **USAGE}))
+    session, _ = cloud_session(provider)
+    shown = session.compression_compare(("abstractive",))
+    assert len(shown["text_id"]) == 16
+
+    # No fingerprint, or another text's: the notice again, nothing sent.
+    for text_id in (None, "0" * 16):
+        [column] = session.compression_compare(("abstractive",), True, text_id)["columns"]
+        assert column["state"] == "confirm" and provider.requests == []
+    # A turn changed the compared text since the notice: the agreement does not carry over.
+    session._compare_source = ("Résultat de l'outil « read_file »", "B " * 400)
+    again = session.compression_compare(("abstractive",), True, shown["text_id"])
+    assert again["text_id"] != shown["text_id"] and again["source_kind"] == "tool"
+    assert [c["state"] for c in again["columns"]] == ["confirm"] and provider.requests == []
+    client = client_for(session)
+    body = {"only": ["abstractive"], "confirm_cloud": True, "text_id": shown["text_id"]}
+    assert post(client, body).json()["columns"][0]["state"] == "confirm"
+    body["text_id"] = again["text_id"]
+    assert post(client, body).json()["columns"][0]["state"] == "done"
+    assert len(provider.requests) == 1
+    session.close()
+
+
+class EmptyCompressor:
+    label_text = "Compresseur vide"
+    closed = False
+
+    def compress(self, text: str) -> Compressed:
+        return Compressed("  ")
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_a_variant_that_gives_back_no_text_is_an_error_not_a_full_gain():
+    session = AppSession(
+        config.Config(values={"context": {"window": 16384, "near_limit_ratio": 0.8}}),
+        engine_factory=lambda path, n_ctx: prob_engine([]),
+        compressor_factory=EmptyCompressor,
+    )
+    session.boot("fake.gguf").result()
+    session.set_brick("compression", True)
+    session.join()
+
+    [column] = session.compression_compare(("rules",))["columns"]
+
+    assert column["state"] == "error" and column["rows"] == [] and column["text"] is None
+    assert column["reason_text"] == "Cette variante n'a rendu aucun texte. Le texte reste tel quel."
+    session.close()
+
+
+def test_a_failing_temporary_headroom_is_closed_and_the_state_put_back():
+    engine = prob_engine([])
+    compressors = Compressors(fail=True)
+    session = AppSession(
+        config.Config(values={"context": {"window": 16384, "near_limit_ratio": 0.8}}),
+        engine_factory=lambda path, n_ctx: engine,
+        compressor_factory=compressors,
+    )
+    session.boot("fake.gguf").result()
+    session.set_brick("compression", True)
+    session.join()
+    session.select_other_model("compression", "surprisal")
+    session.join()
+    active = session._compressor
+    made = len(compressors.made)
+
+    columns = by_id(session.compression_compare(("rules", "surprisal")))
+
+    assert columns["rules"]["state"] == "error" and columns["surprisal"]["state"] == "done"
+    assert len(compressors.made) == made + 1 and compressors.made[-1].closed
+    assert session._compressor is active and session._compression_cancel is None
+    assert session._turn_costs == [] and session.state == "idle" and session._cancel is None
+    session.close()
+
+
+def test_the_rules_are_refused_while_the_card_loads_headroom():
+    session = local_session(prob_engine([]))
+    with session._lock:
+        session._compression_loading = True
+        compressor, session._compressor = session._compressor, None
+
+    [column] = session.compression_compare(("rules",))["columns"]
+
+    assert column["state"] == "error" and column["reason_text"] == "Chargement du compresseur…"
+    with session._lock:
+        session._compression_loading, session._compressor = False, compressor
+    session.close()
+
+
+def test_comparing_keeps_the_llm_screen_s_last_distribution():
+    session = local_session(prob_engine([]))
+    kept = (session._engine, {0: {"token_text": "a", "p": [], "tail": 0.0}})
+    with session._lock:
+        session._lab_top = kept
+
+    session.compression_compare(("rules",))
+
+    assert session._lab_top is kept
     session.close()

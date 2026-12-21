@@ -2062,6 +2062,7 @@ compression:
     ratio_none: "kein Gewinn"
     cloud_notice: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Geschätzte Kosten: etwa {cost}. Ohne Ihre Zustimmung wird nichts gesendet."
     cloud_notice_unpriced: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Der Preis dieses Modells ist nicht angegeben: Kosten unbekannt. Ohne Ihre Zustimmung wird nichts gesendet."
+    empty: "Diese Variante hat keinen Text zurückgegeben. Der Text bleibt unverändert."
     failed: "Diese Variante ist fehlgeschlagen ({kind}: {cause}). Der Text bleibt unverändert."
     no_content: "Die Komprimierungstexte sind ungültig: Es gibt nichts zu vergleichen."
 
