@@ -481,3 +481,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:38 · J12 · second-avis · lancé (Haiku, exactitude de la doc contre le code) · 15329a0e
 - 2026-12-21 03:41 · J6 · dev · fini (Opus) : « Rendre actif » pour l'embedding, brique indisponible jusqu'à la reconstruction, index par modèle dans le dossier de données (index livré intact), durée chiffrée ou « inconnue » ; 6886 tests, E2E rag 62/62, rag_lab_no_index et other_models verts ; écarts consignés (raison other_model reformulée, --model du script) · 6b205ceb
 - 2026-12-21 03:41 · J6 · second-avis · lancé (Haiku) · 6b205ceb
+- 2026-12-21 03:41 · J12 · second-avis · 1 medium (la doc promet un contrôle de budget et un retour à l'ancien que le code ne fait que si un reranker est déjà chargé), 5 low (conseil de déclaration ambigu, test des libellés trop large, jargon) · 15329a0e
+- 2026-12-21 03:41 · J12 · review · passe 1 lancée (Sonnet, documentation) · 15329a0e
