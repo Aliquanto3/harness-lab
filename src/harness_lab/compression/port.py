@@ -38,6 +38,19 @@ class CompressionContent(BaseModel):
     rag_source_text: str = Field(min_length=1)  # « Extrait RAG n° {n} »
     unchanged_text: str = Field(min_length=1)  # a candidate left as it was
     limits_text: str = Field(min_length=1)  # the card's line: scope and threshold ({min_chars})
+    # J14: the two other variants. The step's title names the variant ({variant}); a text the
+    # model did not shorten is said without Headroom's name.
+    step_title_variant_text: str = Field(min_length=1)  # « Compression ({variant}) »
+    unchanged_variant_text: str = Field(min_length=1)
+
+    def step_title_for(self, variant: str, name: str) -> str:
+        """The step's title: Headroom's for the `rules`, else `variant`'s `name`."""
+        if variant == "rules":
+            return self.step_title_text
+        return self.step_title_variant_text.format(variant=name)
+
+    def unchanged_for(self, variant: str) -> str:
+        return self.unchanged_text if variant == "rules" else self.unchanged_variant_text
 
     @model_validator(mode="after")
     def _templates_format(self) -> CompressionContent:
@@ -47,6 +60,7 @@ class CompressionContent(BaseModel):
             ("tool_source_text", {"tool": "read_file"}),
             ("rag_source_text", {"n": 1}),
             ("limits_text", {"min_chars": 300}),
+            ("step_title_variant_text", {"variant": "surprise"}),
         ):
             try:
                 getattr(self, field).format(**values)

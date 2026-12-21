@@ -1543,6 +1543,7 @@ function renderBricks() {
       card.appendChild(options);
     }
     if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
+    if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
 
     if (brick.explanation_text?.length || brick.outbound_text) {
       // CAP-4 (2026-10-27): a <details> replaces the « ? » popover, folded by default; its
@@ -1764,6 +1765,43 @@ function rerankParts(brick, offReason = null) {
     box.appendChild(otherModelsLink("main", option.download.target, option.label_text, "brick-other-models")); // J7
   }
   return [box];
+}
+
+// J14: the Compression brick's variants (rules, surprise, summary): the one that serves is
+// selected; a variant the loaded model cannot serve is greyed with its reason written beside it;
+// an available one says what it costs or where the text goes. The same intention as the
+// « Autres modèles » tab (`select_other_model`), `idle` only.
+function variantParts(variants) {
+  const box = el("div", "brick-variants");
+  box.appendChild(el("p", "brick-note", variants.label_text));
+  const group = el("div", "guard-mode-switch");
+  group.setAttribute("role", "radiogroup");
+  group.setAttribute("aria-label", variants.label_text);
+  const notes = [];
+  const idle = store.sessionState?.state === "idle";
+  for (const option of variants.options) {
+    const selected = option.id === variants.active;
+    const button = el("button", "guard-mode-option", option.label_text);
+    button.type = "button";
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-checked", String(selected));
+    button.classList.toggle("is-selected", selected);
+    button.dataset.focusKey = `variant:compression:${option.id}`;
+    button.dataset.variant = option.id;
+    button.addEventListener("click", () => {
+      if (!selected) ragAction("/api/intentions/select_other_model", { category: "compression", id: option.id });
+    });
+    group.appendChild(button);
+    const reason = !option.available ? option.reason_text : !idle ? store.sessionState?.reason_text || t("common.busy") : null;
+    if (reason && !selected) setUnavailable(button, reason, { after: group });
+    if (selected && option.note_text) notes.push(option.note_text);
+    else if (!reason && option.note_text) notes.push(`${option.label_text} : ${option.note_text}`);
+  }
+  box.appendChild(group);
+  for (const note of notes) box.appendChild(el("p", "brick-note", note));
+  if (variants.warning_text) box.appendChild(el("p", "brick-reason", variants.warning_text));
+  if (store.downloadError) box.appendChild(el("p", "force-error", store.downloadError));
+  return box;
 }
 
 // Story 5 (CAP-5, CAP-6): the `guardrails` brick's rows — a guard-mode-switch per installed
@@ -6312,7 +6350,7 @@ function compressionBody(step) {
     head.addEventListener("click", () => setSelection(step.component || "compression.compressor"));
     entry.appendChild(head);
     if (item.error_text) entry.appendChild(el("p", "bubble-note is-error", item.error_text));
-    else if (!item.changed) entry.appendChild(el("p", "label", ended.unchanged_text));
+    else if (!item.changed) entry.appendChild(el("p", "label", item.unchanged_text || ended.unchanged_text)); // J14: a variant says why, per text
     const before = el("details");
     before.append(el("summary", "", t("main.orch.compression.before", { tokens: `${mark}${fmt(item.tokens_before)}` })), el("pre", "step-code", item.text_before));
     entry.appendChild(before);

@@ -14,6 +14,11 @@ The windowed read never uses `logits_all` over a long context: windows of `WINDO
 small context (`n_ctx = WINDOW + 8`), so the logits buffer stays at a few hundred MB at most.
 
 No dependency is added to the project: run with `uv run` (+ `--extra compression` for rules).
+Since J14 the windowed read and the mask (`WINDOW`, `windows`, `keep_mask`, `log_softmax_at`)
+are imported from the product (`harness_lab.compression.surprisal`, pure functions: one copy,
+the product's keep-whole rule for numbers and acronyms is not applied here, the J13 figures
+stay comparable). Importing `harness_lab` reads the user's data folder: run the bench with
+`HARNESS_LAB_DATA_DIR` set to a fresh temporary folder (the first line of `commands` does).
 Every `measure` run writes its OWN result file (never overwrites an older one); `report`
 rebuilds the Markdown report from every file and does not fail on an error row. A run in error
 is counted apart and is out of the denominators.
@@ -37,12 +42,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+# J14: the windowed read and the mask are the product's (`compression/surprisal.py`): one copy.
+from harness_lab.compression.surprisal import (  # noqa: E402
+    WINDOW,
+    keep_mask,
+    log_softmax_at,
+    windows,
+)
+
+__all__ = ["WINDOW", "keep_mask", "log_softmax_at", "windows"]
 CORPUS = ROOT / "content" / "corpus"
 DEFAULT_OUT = ROOT / "tools" / "bench" / "results" / "2026-12-j13-compression"
 DEFAULT_REPORT = (
     ROOT / "_bmad-output" / "implementation-artifacts" / "rapport-banc-compression-2026-12.md"
 )
-WINDOW = 192  # tokens read at once by the surprisal variants
 TARGET_RATIO = 0.5  # share of tokens kept by the surprisal variants
 SPEC_MAX_SECONDS = 10.0  # SPEC: a 2,000-character text measured in under 10 s
 SPEC_CHARS = 2000
@@ -201,28 +216,6 @@ def facts_kept(text: str, facts: list[str]) -> tuple[int, int]:
     """(facts found in `text`, facts expected); compared normalised."""
     body = norm(text)
     return sum(1 for f in facts if norm(f) in body), len(facts)
-
-
-def log_softmax_at(logits: list[float], index: int) -> float:
-    top = max(logits)
-    total = math.log(sum(math.exp(v - top) for v in logits))
-    return logits[index] - top - total
-
-
-def keep_mask(surprisals: list[float], ratio: float) -> list[bool]:
-    """Keep the `ratio` most surprising tokens (at least one); ties go to the earlier token
-    so the result is deterministic. `inf` (a window's first token) is always kept."""
-    n = len(surprisals)
-    if n == 0:
-        return []
-    count = max(1, min(n, round(n * ratio)))
-    order = sorted(range(n), key=lambda i: (-surprisals[i], i))
-    chosen = set(order[:count])
-    return [i in chosen for i in range(n)]
-
-
-def windows(ids: list[int], size: int = WINDOW) -> list[list[int]]:
-    return [ids[i : i + size] for i in range(0, len(ids), size)]
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -542,6 +535,8 @@ def commands_text() -> str:
         [
             "# À rejouer par Anaël : ligne par ligne, PowerShell, depuis la racine du dépôt. Chaque ligne écrit son propre fichier.",
             "# Le banc ne lit aucune clé et n'appelle aucun service cloud (seule la sonde appelle un serveur, en boucle locale).",
+            "# Dossier de données à part : le banc importe harness_lab, il ne lit ni n'écrit vos réglages.",
+            '$env:HARNESS_LAB_DATA_DIR = "$env:TEMP\\harness-lab-banc-j13"',
             "uv run --extra compression python tools/bench/compression_variants.py measure rules --label headroom-0.38.0",
             f'{py} measure surprisal --label "Qwen3.5-2B-Q4_K_M" --gguf "{slm}"',
             f'{py} measure abstractive --label "Qwen3.5-2B-Q4_K_M" --gguf "{slm}"',

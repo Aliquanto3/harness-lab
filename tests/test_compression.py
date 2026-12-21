@@ -545,12 +545,16 @@ def test_templates_with_an_unknown_placeholder_are_refused():
         "rag_source_text": "Extrait {n}",
         "unchanged_text": "Inchangé.",
         "limits_text": "Au moins {min_chars} caractères.",
+        "step_title_variant_text": "Compression ({variant})",
+        "unchanged_variant_text": "Inchangé, autre variante.",
     }
     CompressionContent.model_validate(good)
     with pytest.raises(ValueError, match="tool_source_text"):
         CompressionContent.model_validate(good | {"tool_source_text": "Outil {outil}"})
     with pytest.raises(ValueError, match="limits_text"):
         CompressionContent.model_validate(good | {"limits_text": "Seuil {"})
+    with pytest.raises(ValueError, match="step_title_variant_text"):
+        CompressionContent.model_validate(good | {"step_title_variant_text": "Compression ({nom})"})
 
 
 def test_switching_on_again_counts_the_library_once():

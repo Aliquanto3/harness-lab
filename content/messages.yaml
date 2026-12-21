@@ -157,6 +157,7 @@ session:
       compaction: "Les anciens échanges ont été résumés (compaction) : l'historique a changé, le moteur relit le contexte à partir de l'historique."
       sliding_window: "Les échanges les plus anciens ont été retirés (fenêtre glissante) : l'historique a changé, le moteur relit le contexte à partir de l'historique."
       clear_tool_results: "Les anciens résultats d'outils ont été retirés de l'historique : l'historique a changé, le moteur relit le contexte à partir de l'historique."
+      compression: "Une variante de compression (surprise ou résumé) a lu avec le modèle et occupé le cache du moteur{why}."
     evicted:
       stateless: " : ce moteur ne sait pas sauvegarder l'état du contexte principal"
       failed: " : la sauvegarde ou la restauration de l'état du contexte principal a échoué"
@@ -2025,6 +2026,38 @@ compression:
   wrong_version: "Indisponible : headroom-ai {version} est installé sur ce poste, alors que HarnessLab a été vérifié hors ligne avec la version {pinned} seulement : demandez à votre formateur."
   tiktoken_missing: "Indisponible : la table de comptage de Headroom (tiktoken cl100k_base), livrée avec HarnessLab, est absente ({path}). HarnessLab ne la télécharge pas : restaurez ce fichier depuis le dépôt de HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) ou son archive, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
   tiktoken_altered: "Indisponible : la table de comptage de Headroom (tiktoken cl100k_base), livrée avec HarnessLab, est altérée (empreinte sha256 différente, souvent des fins de ligne converties) : {path}. HarnessLab ne la télécharge pas : restaurez ce fichier depuis le dépôt de HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) ou son archive, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
+  variants:
+    label: "Variante de compression"
+    names:
+      rules: Règles (Headroom)
+      surprisal: surprise
+      abstractive: résumé
+    labels:
+      surprisal: "Surprise ({model})"
+      abstractive: "Résumé ({model})"
+    reasons:
+      no_model: "Aucun modèle n'est chargé : chargez-en un dans la page Modèles."
+      cloud: "Un modèle cloud ({provider}) est actif : seul un modèle local lu par HarnessLab donne les probabilités du texte."
+      server: "Le modèle est servi par {provider} : HarnessLab ne sait pas y lire les probabilités du texte."
+      unsupported: "Le modèle chargé ne donne pas les probabilités du texte."
+    notes:
+      surprisal_local: "Reste sur le poste, aucun coût. Plus lente que les règles : le modèle lit tout le texte."
+      abstractive_local: "Reste sur le poste, aucun coût. Plus lent que les règles : le modèle écrit un résumé par texte."
+      abstractive_cloud: "Chaque texte compressé part vers {provider} ({hosting}). Coût estimé : environ {cost} par texte de {chars} caractères."
+      abstractive_unpriced: "Chaque texte compressé part vers {provider} ({hosting}). Le prix de ce modèle n'est pas déclaré : coût inconnu."
+    stale: "La variante choisie ({id}) n'existe pas : les règles servent à la place."
+    unusable_now: "La variante choisie ne peut pas servir avec le modèle actif : {reason} Les textes partent sans être compressés."
+    no_probabilities: "Le modèle chargé ne donne pas les probabilités du texte."
+    bad_probabilities: "Le modèle a rendu {got} probabilités pour {size} tokens."
+    empty_answer: "Le modèle n'a rendu aucun texte."
+    too_long: "Le texte à résumer ne tient pas dans la fenêtre du modèle."
+    call_failed: "L'appel au modèle n'a pas abouti (état : {status})."
+    window_size: "Fenêtre de {n} tokens pour un lot de {batch}."
+    decode_failed: "Le moteur n'a pas pu lire la fenêtre de texte."
+    cut: "Le résumé a atteint la limite de {tokens} tokens sans finir : un texte coupé n'est pas gardé."
+    skipped: "Pas envoyé : l'appel au modèle a déjà échoué pendant ce tour."
+    too_slow: "La lecture du texte a dépassé {seconds} s : le texte part tel quel."
+    not_shorter: "Inchangé : le résultat ({after} tokens) n'est pas plus court que le texte d'origine ({before} tokens). Il part tel quel."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
@@ -2676,6 +2709,8 @@ other_models:
     toxicity: DistilBERT multilingue de toxicité (ONNX, gravitee-io)
     pii: spaCy fr_core_news_sm
     compression: Compression par règles, sans modèle
+    compression_surprisal: "Compression par surprise : le modèle chargé lit le texte"
+    compression_abstractive: "Compression par résumé : le modèle actif réécrit le texte"
   roles:
     embedding: "Transforme un texte en vecteur pour retrouver les extraits proches : sert à la recherche (retrieval)."
     reranking: "Relit chaque extrait trouvé avec la question et les remet dans l'ordre de leur utilité."
@@ -2685,6 +2720,8 @@ other_models:
     guardrail_toxicity: "Repère les propos toxiques dans un message ou dans une réponse."
     guardrail_pii: "Repère les noms et les données personnelles dans un texte, pour les signaler ou les masquer."
     compression_rules: "Raccourcit un résultat d'outil ou un extrait par des règles, sans charger de modèle."
+    compression_surprisal: "Le modèle local déjà chargé lit le texte sans écrire et retire les mots les plus prévisibles, jusqu'à n'en garder que 70 %. Les nombres et les sigles sont gardés. Rien ne quitte le poste."
+    compression_abstractive: "Le modèle de langage actif réécrit chaque texte en moitié moins de mots. Avec un modèle cloud, chaque texte compressé part chez le fournisseur."
   used_by:
     rag_search: Brique RAG (recherche)
     rag_lab_brick_embedding: "Atelier RAG (option « Modèle de la brique »)"
@@ -2723,6 +2760,9 @@ other_models:
     embedding_ready: "{model} est désormais l'embedding de la brique RAG ; son index est déjà construit."
     embedding_revert: "{model} peut redevenir actif sans reconstruction : son index est gardé."
     embedding_unchanged: "{unchanged} {hint}"
+    compression_applied: "La variante « {model} » sert désormais la compression de la brique."
+  compression:
+    consequence: "Les prochains textes compressés passeront par cette variante. Rien à refaire."
   embedding:
     unavailable: "La brique RAG sera indisponible jusqu'à la reconstruction de l'index."
     dims_change: "Dimensions des vecteurs : {old} → {new}."

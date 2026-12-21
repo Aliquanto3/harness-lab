@@ -27,9 +27,9 @@ from harness_lab.session.effects import SettingWrite, apply_setting
 
 # What the intention accepts (SPEC contract 3), and what it can really make active in J5:
 # `decision` has no consumer in the brick (only System One of the workshop reads a classifier).
-# J6: `embedding` too (fastembed excepted: the workshop's only).
-INTENTION_CATEGORIES = ("embedding", "reranking", "decision")
-ACTIVABLE_CATEGORIES = ("embedding", "reranking")
+# J6: `embedding` too (fastembed excepted: the workshop's only). J14: `compression`, the variant.
+INTENTION_CATEGORIES = ("embedding", "reranking", "decision", "compression")
+ACTIVABLE_CATEGORIES = ("embedding", "reranking", "compression")
 INDEX_FOLDER = "rag"  # J6: under the data folder, the indexes of the models the toml does not name
 
 

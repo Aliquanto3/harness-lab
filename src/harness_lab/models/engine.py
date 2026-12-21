@@ -10,12 +10,13 @@ from __future__ import annotations
 import codecs
 import ctypes
 import logging
+import math
 import threading
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
-from harness_lab.messages import Message
+from harness_lab.messages import KeyedError, Message
 
 StopReason = Literal["stop", "length", "cancelled", "error"]
 
@@ -420,6 +421,41 @@ class LlamaCppEngine:
         self._llm.reset()
         self._llm._requires_eval = True
         return True
+
+    def window_surprisals(self, ids: Sequence[int]) -> list[float]:
+        """J14: `-log p(ids[i] | ids[:i])` of each token of one short window, `inf` for the
+        first, with the logits of every token asked of one batch (the context itself is never
+        in `logits_all`). The context's memory is emptied first and left empty: the session
+        saved the conversation's state before (`_save_main_state`) and puts it back after.
+        Never run on a real model in the tests: a fake engine stands for it."""
+        import numpy as np
+
+        llm, lib = self._llm, self._lib
+        n = len(ids)
+        if n < 1 or n > llm.n_batch:
+            raise KeyedError("compression.variants.window_size", n=n, batch=llm.n_batch)
+        llm._ctx.kv_cache_clear()
+        llm.reset()
+        batch = lib.llama_batch_init(n, 0, 1)
+        try:
+            batch.n_tokens = n
+            for i, token in enumerate(ids):
+                batch.token[i], batch.pos[i], batch.n_seq_id[i] = int(token), i, 1
+                batch.seq_id[i][0], batch.logits[i] = 0, 1
+            if lib.llama_decode(llm.ctx, batch) != 0:
+                raise KeyedError("compression.variants.decode_failed")
+            vocab = int(llm.n_vocab())
+            out = [math.inf]
+            for i in range(n - 1):  # the row of token i predicts token i + 1
+                row = np.ctypeslib.as_array(lib.llama_get_logits_ith(llm.ctx, i), shape=(vocab,))
+                top = float(row.max())
+                total = math.log(float(np.exp(row - top).sum())) + top
+                out.append(total - float(row[int(ids[i + 1])]))
+            return out
+        finally:
+            lib.llama_batch_free(batch)
+            llm.reset()
+            llm._ctx.kv_cache_clear()
 
     def prefill(self, ids: Sequence[int], cancel: CancelToken) -> int | None:
         """E122: `Llama.eval` by batches of `PREFILL_BATCH`, after the cache is brought back

@@ -972,6 +972,7 @@ PrefixCause = Literal[
     "compaction",  # V1.4 story 4: the old exchanges summarized by the model
     "sliding_window",  # V1.4 story 4: the oldest exchanges removed, without a call
     "clear_tool_results",  # P6: the old tool results cleared, without a call
+    "compression",  # J14: a compression variant read with the engine, its state not put back
 ]
 
 
@@ -1469,6 +1470,8 @@ class CompressionItem(BaseModel):
     changed: bool  # false: the compressor left it as it was (or did not shorten it)
     transforms: list[str] = []
     error_text: str | None = None
+    # J14: why a variant (surprise, résumé) left this text as it was, with its figures.
+    unchanged_text: str | None = None
 
 
 class CompressionStartedPayload(BaseModel):
