@@ -394,3 +394,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:56 · K4 · fusion · PR #300 MERGED cec5fe33 · cec5fe33
 - 2026-12-21 01:56 · K3 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #302) · 4c20c353
 - 2026-12-21 01:56 · K11 · review · passe 1 (Sonnet) : 1 medium corrigé (ancres retirées d'Attaquer, critère 3), 3 low corrigés ; 7 échecs E2E rag_lab hors ancres à attribuer (main ?) ; PR #303 · e8bc0238
+- 2026-12-21 02:02 · Q14 · review · passe 2 (Sonnet) : rebase sur P6 (retrait automatique porte le résumé), 1 Important corrigé (consigne de 152 mots, limite 120) ; PR #304 · 3d13a59b
+- 2026-12-21 02:02 · Q14 · attente humaine · vérifier qu'un journal d'avant Q14 affiche « non mesuré » · 3d13a59b
