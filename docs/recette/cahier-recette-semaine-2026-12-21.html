@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cahier de recette HarnessLab — semaine du 2026-12-21 (v2.2.0 à v2.8.0)</title>
+<meta name="claude:search" content="Cahier de recette d'un démonstrateur pédagogique de harnais d'agent : fiches de test par version, de 2.2.0 à 2.8.0, et points en suspens à trancher. On coche un statut par fiche, on répond à chaque point, puis on copie ses réponses en texte. Page longue à volets repliables, thème clair et sombre, compteurs et filtres.">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--text:#1b1f24;--muted:#5b6470;--border:#d9dde3;--accent:#0b6b78;--ok:#1f7a3d;--ok-bg:#e3f4e8;--ko:#b42318;--ko-bg:#fde7e5;--warn:#8a5a00;--warn-bg:#fdf1d8;--todo-bg:#eef0f3;--code-bg:#eef1f4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--surface:#1b1f26;--text:#e7eaee;--muted:#9aa3ae;--border:#2e343d;--accent:#4fc1cf;--ok:#6fd28f;--ok-bg:#173323;--ko:#ff8a80;--ko-bg:#3a1c1a;--warn:#f2c25b;--warn-bg:#3a2e12;--todo-bg:#262b33;--code-bg:#262b33}}
+:root[data-theme="dark"]{--bg:#12151a;--surface:#1b1f26;--text:#e7eaee;--muted:#9aa3ae;--border:#2e343d;--accent:#4fc1cf;--ok:#6fd28f;--ok-bg:#173323;--ko:#ff8a80;--ko-bg:#3a1c1a;--warn:#f2c25b;--warn-bg:#3a2e12;--todo-bg:#262b33;--code-bg:#262b33}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px 12px 80px}
+h1{font-size:1.5rem;margin:8px 0 4px}h2.part{font-size:1.25rem;margin:32px 0 8px;padding-top:8px;border-top:2px solid var(--accent)}
+h3{font-size:1.02rem;margin:18px 0 6px}
+.lead,.muted{color:var(--muted)}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin:10px 0}
+.box.alert{border-left:5px solid var(--ko)}.box.warn{border-left:5px solid var(--warn)}
+code{font-family:ui-monospace,Consolas,monospace;background:var(--code-bg);padding:0 4px;border-radius:4px;font-size:.88em;word-break:break-word}
+pre{background:var(--code-bg);border-radius:8px;padding:8px 10px;overflow-x:auto;font-size:.82rem;margin:6px 0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,monospace}
+.bar{position:sticky;top:0;z-index:5;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:12px 0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.bar .grow{margin-right:auto;font-weight:600}
+.pill{padding:1px 9px;border-radius:999px;font-size:.8rem;font-weight:600;background:var(--todo-bg);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.ko{background:var(--ko-bg);color:var(--ko)}.pill.rev{background:var(--warn-bg);color:var(--warn)}
+button,select,textarea,input{font:inherit;color:var(--text)}
+button{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px 12px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--accent)}button.danger{color:var(--ko)}
+select{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:3px 6px}
+details.card{background:var(--surface);border:1px solid var(--border);border-left:5px solid var(--border);border-radius:10px;margin:8px 0}
+details.card[data-s="ok"]{border-left-color:var(--ok)}details.card[data-s="ko"]{border-left-color:var(--ko)}details.card[data-s="rev"]{border-left-color:var(--warn)}
+details.card>summary{cursor:pointer;padding:9px 12px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline}
+details.card>summary .id{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--accent)}
+details.card>summary .tt{font-weight:600;flex:1 1 220px}
+.body{padding:2px 14px 12px}
+.body h4{font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 0 3px}
+.body p,.body ul,.body ol{margin:0 0 4px}.body ul,.body ol{padding-left:22px}
+.tag{font-size:.72rem;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:0 5px;white-space:nowrap}
+.tag.cost{border-color:var(--warn);color:var(--warn)}
+.ans{margin-top:12px;padding-top:10px;border-top:1px dashed var(--border)}
+.ans .btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.ans button[aria-pressed="true"]{border-width:2px}
+.ans button[aria-pressed="true"][data-v="ok"]{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.ans button[aria-pressed="true"][data-v="ko"]{background:var(--ko-bg);color:var(--ko);border-color:var(--ko)}
+.ans button[aria-pressed="true"][data-v="rev"]{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.ans textarea{width:100%;min-height:54px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px}
+table{border-collapse:collapse;width:100%;font-size:.88rem;margin:6px 0}th,td{border:1px solid var(--border);padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--todo-bg)}
+details.fold{margin:6px 0}details.fold>summary{cursor:pointer;font-weight:600}
+a{color:var(--accent)}
+.opt{margin:2px 0}
+@media (max-width:600px){main{padding:8px 6px 80px}.body{padding:2px 8px 10px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Cahier de recette HarnessLab — semaine du 21 décembre 2026</h1>
+<p class="lead">Versions 2.2.0 à 2.8.0 (18 au 21 décembre) et points en suspens du run J à Q, mis en pause. Préparé le 2026-12-21 pour Anaël, à relire sur le portable. Sources : <code>CHANGELOG.md</code>, <code>run-autonome.md</code>, rapports d'essais, PR #278, #283 et #318. Les durées et coûts marqués « estimation » sont de ma part : les rapports ne les chiffrent pas.</p>
+
+<div class="bar" id="topbar" role="region" aria-label="Avancement">
+  <span class="grow">Avancement</span>
+  <span class="pill" id="cA"></span><span class="pill" id="cB"></span><span class="pill" id="cC"></span>
+</div>
+
+<details class="box" open id="howto"><summary><b>Comment utiliser ce cahier</b></summary>
+<ol>
+<li><b>Partie A</b> : à faire avant de quitter ce PC (fichiers qui n'existent que dans la copie <code>harness-lab</code> de ce PC).</li>
+<li><b>Partie B</b> : une fiche par fonctionnalité publiée, de la 2.8.0 à la 2.2.0. Choisissez un statut (OK, KO, À revoir) et notez l'écart.</li>
+<li><b>Partie C</b> : les points en suspens, dans l'ordre de ce qu'ils débloquent. Répondez <i>Levé</i> (vous avez lu, c'est tranché ou fait), <i>Pas encore</i> ou <i>Autre</i> (précisez en commentaire).</li>
+<li>Tout est gardé dans ce navigateur (<code>localStorage</code>) : sur le portable, rouvrez le même fichier <b>dans le même navigateur</b>, ou exportez avant de partir.</li>
+<li>En bas (et dans la barre ci-dessous) : <b>Copier mes réponses</b> produit un texte compact à coller dans une conversation Claude pour reprendre le run ; <b>Exporter en .md</b> en fait un fichier.</li>
+</ol>
+<div class="bar" style="position:static;margin:8px 0 0">
+  <button id="btnCopy">Copier mes réponses</button><button id="btnMd">Exporter en .md</button><button id="btnReset" class="danger">Tout réinitialiser</button><span class="muted" id="copyMsg" role="status"></span>
+</div>
+</details>
+
+<details class="box warn" id="portable"><summary><b>Ce qu'il faut sur le portable</b></summary>
+<p>Chaque fiche porte des étiquettes : <span class="tag">lecture</span> rien à installer · <span class="tag">appli</span> HarnessLab lancé, sans modèle · <span class="tag">modèle local</span> Qwen3.5-2B (1,3 Go) · <span class="tag">PC cible 16 Go</span> mesure à faire sur le PC de 16 Go, pas sur une tour de développement · <span class="tag">carte graphique</span> NVIDIA · <span class="tag">Ollama / llama-server</span> serveur local lancé par vous · <span class="tag cost">clé cloud</span> vraie clé, dépense réelle (plafond indiqué).</p>
+<p><b>Installation depuis GitHub</b> (Windows, PowerShell, sans droits administrateur, 3 Go de disque, 4 Go de RAM libre) :</p>
+<pre>irm https://raw.githubusercontent.com/Aliquanto3/harness-lab/main/install.ps1 | iex</pre>
+<p>À la main, si l'installeur échoue (commandes du README) :</p>
+<pre>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+git clone https://github.com/Aliquanto3/harness-lab.git
+cd harness-lab
+git checkout v2.8.0
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\HarnessLab\models" | Out-Null
+$ProgressPreference = "SilentlyContinue"
+Invoke-WebRequest -UseBasicParsing "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf" -OutFile "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
+uv run harness-lab</pre>
+<p class="muted">Le <code>git checkout v2.8.0</code> est ajouté par moi (le tag existe) pour recetter la version décrite ici. Les extras se rajoutent avec <code>uv sync --extra &lt;nom&gt; --inexact</code> (<code>--inexact</code> garde les autres extras). Sur un réseau d'entreprise : <code>$env:UV_SYSTEM_CERTS = "1"</code> d'abord. Les bancs d'essai des points en suspens se lancent depuis un clone du dépôt, pas depuis l'application installée.</p>
+<div class="box alert"><b>Règle pour tout script de banc hors pytest qui importe harness_lab.</b> Toujours lancer avec <code>HARNESS_LAB_DATA_DIR</code> sur un dossier temporaire neuf, pour ne jamais écrire dans <code>%LOCALAPPDATA%\HarnessLab</code> (ce fichier a été écrasé deux fois le 2026-12-21, voir C37) ; et sans clé cloud dans l'environnement, sauf pour un échelon payant voulu. Préfixe à coller avant chaque commande de banc (formulé comme dans le rapport Q10) :
+<pre>Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue; $env:HARNESS_LAB_DATA_DIR = Join-Path $env:TEMP ("hl-" + (Get-Date -Format yyyyMMddHHmmss));</pre>
+<span class="muted">Seul le banc Q10 écrit ce préfixe dans son rapport ; je l'ajoute aux autres par précaution (non vérifié qu'ils en ont besoin tous).</span></div>
+</details>
+
+<h2 class="part" id="partA">Partie A — À faire avant de quitter ce PC</h2>
+<div class="box alert">
+<p>La copie <code>C:\Users\Utilisateur\Documents\GitHub\harness-lab</code> est restée sur <code>main</code> au commit <code>f9398d3c</code> (v2.4.0). Je l'ai comparée, en lecture seule, à <code>hl3-etat</code> (main à jour + état du run). Résultat : <b>une bonne partie de ses « fichiers non suivis » est déjà sur GitHub</b>, y compris <code>decisions-specs-2026-12-20.md</code> (fusionné par la PR #275, commit <code>28c4313e</code>) : le fichier des décisions numérotées <b>n'est donc pas à sauver</b>. Ce qui n'existe que sur ce PC :</p>
+</div>
+<details class="box" open><summary><b>A1 · Fichiers non suivis absents de GitHub (à sauver)</b></summary>
+<table><tr><th>Fichier</th><th>Travail non publié ?</th></tr>
+<tr><td><code>docs/audit-externe/consolidation-2026-12-19.md</code></td><td><b>Oui, probable.</b> Contient vos décisions 1 à 13 de l'audit (§ 8). Trois specs publiées y renvoient : le lien est cassé sur GitHub.</td></tr>
+<tr><td><code>docs/audit-externe/rapports/</code> (4 rapports : antigravity, claude-code, codex, mistral-vibe)</td><td><b>Oui, irremplaçable</b> : sorties des agents externes.</td></tr>
+<tr><td><code>docs/audit-externe/maquettes/</code> (6 maquettes + C1, C3) et <code>maquettes/variantes/</code> (5 fichiers)</td><td><b>Oui, probable</b> (HTML générés ; <code>comparaison-*.html</code> en dépend).</td></tr>
+<tr><td><code>docs/audit-externe/e3-consignes-temoins-2026-12-20.md</code>, <code>prompt-maquettes.md</code>, <code>prompt-variantes.md</code></td><td>Oui, probable (prompts et consignes écrits pour le run).</td></tr>
+<tr><td><code>_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/SPEC.md</code> et <code>stories.yaml</code></td><td><b>Oui, probable</b> : la spec et les 48 stories du run A à H.</td></tr>
+<tr><td><code>_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-19-audit-externe.md</code></td><td>Oui, probable.</td></tr>
+<tr><td><code>AGENTS.md</code> (20 lignes)</td><td>Peut-être régénérable (bloc d'instructions d'agents) ; le copier ne coûte rien.</td></tr>
+<tr><td><code>.agents/</code> (30 skills, 2,1 Mo)</td><td>Non : skills BMAD, <b>réinstallables</b>.</td></tr>
+</table>
+<p class="muted">Écarts à vérifier à la main, car la copie ET main ont des lignes que l'autre n'a pas : <code>spec-harness-lab-deploiement-cloud/SPEC.md</code> (4 lignes côté copie) et <code>stories.yaml</code> (25 lignes côté copie). Le lot I a continué sur la branche <code>chore/etat-run-lot-i</code> ; la copie est sans doute plus ancienne, mais je ne peux pas l'affirmer.</p>
+<label><input type="checkbox" data-a="A1"> Fait : ces fichiers sont sauvegardés</label>
+</details>
+<details class="box" open><summary><b>A2 · Fichiers modifiés non commités</b></summary>
+<table><tr><th>Fichier (écart avec le HEAD de la copie)</th><th>Verdict</th></tr>
+<tr><td><code>prd.md</code> (+72 / −9)</td><td><b>Travail non publié.</b> Apprenant autonome (§ 2.1) et correction du § 7.2 (HyDE et CRAG déjà livrés en V1.2). Absent de main (aucune occurrence de « Apprenant autonome »).</td></tr>
+<tr><td><code>EXPERIENCE.md</code> (+57 / −8) et <code>DESIGN.md</code> (+38 / −1)</td><td><b>Travail non publié.</b> Section « Après l'audit externe (2026-12-19) », décisions 3 et 13. Absente de main.</td></tr>
+<tr><td><code>deferred-work.md</code> (+12 / −1)</td><td><b>Probablement non publié</b> : entrée du lot I (décision 9 de l'audit). Absente de main.</td></tr>
+<tr><td><code>.memlog.md</code> de l'architecture (+16)</td><td>Probablement déjà publié : il ne diffère de la version de main que de 3 lignes.</td></tr>
+<tr><td><code>content/messages.yaml</code>, <code>i18n/en</code>, <code>i18n/de</code></td><td><b>Obsolète.</b> Les textes « demandez à votre formateur » (B5b) sont déjà sur main (10 occurrences) ; la copie est juste en retard.</td></tr>
+<tr><td><code>run-autonome.md</code>, <code>sprint-status.yaml</code></td><td>Instantanés périmés du run A à H : la version finale est <code>run-autonome-audit-externe-2026-12-19.md</code>, publiée.</td></tr>
+</table>
+<label><input type="checkbox" data-a="A2"> Fait : prd, DESIGN, EXPERIENCE, deferred-work sauvegardés</label>
+</details>
+<details class="box" open><summary><b>A3 · Déjà sur GitHub, rien à faire</b></summary>
+<p><code>decisions-specs-2026-12-20.md</code>, <code>run-autonome-budget-cloud-2026-12-18.md</code>, <code>research/deploiement-cloud-2026-12/</code>, <code>spec-harness-lab-autres-modeles</code>, <code>-idees-reserve-2026-12</code>, <code>-v2-agents</code>, <code>-v2-modeles-donnees</code> : identiques ou plus récents sur main (PR #275). <code>ARCHITECTURE-AMENDMENT-mode-serveur.md</code> : main a 5 lignes de plus que la copie.</p>
+</details>
+<details class="box" open><summary><b>A4 · Option recommandée</b></summary>
+<p><b>Recommandation : une branche à part, poussée.</b> Dans la copie <code>harness-lab</code> (c'est vous qui lancez ; je n'y ai rien écrit) :</p>
+<pre>cd C:\Users\Utilisateur\Documents\GitHub\harness-lab
+git switch -c chore/sauvegarde-travail-non-publie-2026-12-21
+git add AGENTS.md docs/audit-externe _bmad-output/planning-artifacts/sprint-change-proposal-2026-12-19-audit-externe.md _bmad-output/specs/spec-harness-lab-audit-externe-2026-12 _bmad-output/planning-artifacts/prds _bmad-output/planning-artifacts/ux-designs _bmad-output/implementation-artifacts/deferred-work.md
+git commit -m "chore: sauvegarde du travail non publié (audit externe, PRD, UX)"
+git push -u origin chore/sauvegarde-travail-non-publie-2026-12-21</pre>
+<p class="muted">Ne pas ajouter <code>.agents/</code> (réinstallable) ni <code>messages.yaml</code>, <code>run-autonome.md</code>, <code>sprint-status.yaml</code> (périmés). Les rapports et maquettes pèsent environ 2 Mo : acceptable. Pas de merge nécessaire : la branche sert de coffre.</p>
+<ul><li><b>Option B</b> : copier ces fichiers sur une clé USB (même liste). Plus lent à relire, aucune trace dans Git.</li><li><b>Option C</b> : ne rien faire. Risque : perdre la consolidation de l'audit, les 4 rapports externes et la spec A à H si le disque de ce PC est touché.</li></ul>
+<label><input type="checkbox" data-a="A4"> Fait : branche poussée (ou clé copiée)</label>
+</details>
+
+<h2 class="part" id="partB">Partie B — Recette des fonctionnalités (2.8.0 à 2.2.0)</h2>
+<p class="muted">Une fiche par entrée visible du CHANGELOG, de la plus récente à la plus ancienne. Les emplacements viennent du CHANGELOG et des textes de l'interface ; si un libellé a bougé, notez-le en commentaire. Les numéros #NNN ouvrent la PR sur GitHub.</p>
+<div class="bar" style="position:static"><span class="grow">Filtres</span><select id="fB" aria-label="Filtrer par statut"></select><select id="fBp" aria-label="Filtrer par prérequis"></select></div>
+<div id="bRoot"></div>
+
+<h2 class="part" id="partC">Partie C — Points en suspens</h2>
+<p class="muted">Le run autonome J à Q est en pause : 33 stories sur 82 sont faites (plus les correctifs Z1 et Z2, v2.8.0 publiée) ; 49 attendent ces points. Répondez <i>Levé</i> quand le point est lu et tranché (ou fait), <i>Pas encore</i> sinon, <i>Autre</i> avec un commentaire. Les décisions numérotées renvoient à <code>decisions-specs-2026-12-20.md</code> (sur GitHub, PR #275).</p>
+<div class="bar" style="position:static"><span class="grow">Filtres</span><select id="fC" aria-label="Filtrer par réponse"></select><select id="fCp" aria-label="Filtrer par prérequis"></select></div>
+<div id="cRoot"></div>
+
+<h2 class="part" id="partD">Pour reprendre le run</h2>
+<div class="box"><p>Cliquez « Copier mes réponses », ouvrez une nouvelle conversation Claude Code dans le dépôt et collez le texte, avec :</p>
+<pre>Reprends le run autonome des lots J à Q de HarnessLab (état : run-autonome.md et sprint-status.yaml sur la branche chore/etat-run-2026-12-21, PR brouillon #318). Voici mes réponses aux points de contrôle (cahier de recette du 2026-12-21) : consigne-les au journal (étape « décision »), fusionne #278 et #283 si je les ai validées, puis lance les stories du sprint 3 dont les dépendances sont levées.</pre>
+<div class="bar" style="position:static;margin-top:8px"><button id="btnCopy2">Copier mes réponses</button></div></div>
+</main>
+<script>
+// Prérequis : lec=lecture, app=appli lancée, loc=modèle local, cible=PC cible 16 Go, gpu, srv=Ollama/llama-server, cle=clé cloud
+const TAGS={lec:"lecture",app:"appli",loc:"modèle local",cible:"PC cible 16 Go",gpu:"carte graphique",srv:"Ollama / llama-server",cle:"clé cloud"};
+const GH="https://github.com/Aliquanto3/harness-lab/pull/";
+// fiche : [id, titre, refs, où, étapes (séparées par " | "), attendu, prérequis]
+const FEATURES=[
+{v:"2.8.0",d:"2026-12-21",intro:"Run J à Q, partie sans attente : onglet « Autres modèles », compression, idées en réserve, compaction, permissions, Self-RAG, OKF.",items:[
+["B2.8-01","Page Modèles en deux onglets","J3:289","Modèles (/diagnostic), ligne des contrôles","Ouvrir Modèles | Cliquer « Autres modèles » : l'adresse finit par #autres-modeles | Retour arrière du navigateur | Cliquer la ligne « N modèles spécialisés : voir l'onglet Autres modèles »","L'onglet change avec l'adresse et le retour arrière ; la ligne ouvre l'onglet ; la vue compacte garde ses 16 cartes à 1600 × 900.",["app"]],
+["B2.8-02","Onglet « Autres modèles » : cartes, filtres, téléchargement","J4:297","Modèles > Autres modèles","Repérer une carte par modèle (embedding, reranking, décision, garde-fous, compression) | Essayer les 3 filtres (catégorie, Local/Réseau, téléchargés ou non) | Lancer « Télécharger » sur un petit modèle puis « Arrêter » | Chercher la section repliée des modèles trouvés sur le disque mais non déclarés","Rôle, taille, mémoire, licence et état sur chaque carte ; un seul téléchargement à la fois, les autres boutons grisés avec leur raison.",["app"]],
+["B2.8-03","« Rendre actif » un reranker, budget vérifié dès le clic","J5:309, Z2:313","Modèles > Autres modèles, carte d'un reranker présent sur le disque","Cliquer « Rendre actif » : lire la phrase sur ce qui change | Confirmer | Recommencer avec un modèle trop gros pour le budget mémoire (aucun reranker chargé aussi)","Choix accepté au repos ; sur un modèle trop lourd, refus chiffré dès le clic (même sans modèle chargé) et l'ancien modèle reste.",["app","loc"]],
+["B2.8-04","Embedding actif de la brique RAG et reconstruction d'index","J6:312","Modèles > Autres modèles, carte d'un embedding GGUF déclaré","« Rendre actif » : lire la conséquence chiffrée (brique RAG indisponible, dimensions, durée estimée) | « Reconstruire l'index » | Arrêter une reconstruction | Revenir au modèle du fichier de configuration","Après arrêt ou échec, l'ancien index reste ; le retour au modèle de la configuration ne demande aucune reconstruction ; la durée est « inconnue » tant qu'aucune vitesse n'est mesurée (voir C16).",["app","loc","cible"]],
+["B2.8-05","Boutons de téléchargement alignés","J7:310","Carte RAG du Harnais, Atelier RAG (Composer), carte Garde-fous","Lancer un téléchargement depuis l'onglet Autres modèles | Regarder l'état sur la carte RAG | Cliquer « Voir dans Autres modèles »","Même état partout ; le lien ouvre la carte du modèle ; « Télécharger » du classifieur de toxicité proposé quand ses fichiers manquent.",["app"]],
+["B2.8-06","Deux variantes de compression : « surprise » et « résumé »","J14:315","Harnais > carte Compression ; Modèles > Autres modèles","Choisir « Variante de compression » parmi les 3 boutons | Lancer un tour avec chaque variante | Avec un LLM cloud : lire le coût estimé du résumé | Avec Ollama ou un modèle cloud : vérifier que « surprise » est grisée avec sa raison","L'étape du tour nomme la variante (« Compression (surprise) ») ; une variante en échec laisse le texte d'origine avec la raison ; surprise garde ~70 % des mots (voir C17).",["app","loc","cible"]],
+["B2.8-07","« Comparer les variantes de compression »","J16:316","Harnais > carte Compression > « Comparer les variantes »","Cliquer le bouton | Lire les colonnes (texte, tokens, taux, durée, mémoire) | Avec un modèle cloud : « Envoyer et comparer » après lecture de ce qui part","Une colonne par variante, indisponible = grisée avec raison ; rien ne part sans « Envoyer et comparer » ; la variante choisie ne change pas.",["app","loc"]],
+["B2.8-08","Fin de tour annoncée, « Ce qui se clique », Journal vide","K1:291","Vue humain (lecteur d'écran), aide-mémoire des raccourcis, Journal","Terminer un tour avec un lecteur d'écran (Narrateur) | Ouvrir l'aide-mémoire : section « Ce qui se clique » | Ouvrir le Journal sans séance","Annonce unique « Réponse reçue en 0,8 s · 1 blocage (H1) » puis la réponse ; la section existe sur les six pages ; Journal vide : « Les refus, blocages et appels de la séance apparaîtront ici. » (descriptions à relire : C24)",["app","loc"]],
+["B2.8-09","Repère de poids sur les cartes de modèles locaux","K3:302","Modèles, carte d'un modèle local","Lire « Léger / Moyen / Lourd » et la barre sous la taille | Survoler une carte « Trop lourd » en vue compacte | Regarder une carte à plusieurs sources et une carte cloud","Repère au tiers et aux deux tiers du budget ; « À partir de… » pour plusieurs sources ; aucune barre pour un modèle de mémoire inconnue ou cloud.",["app"]],
+["B2.8-10","« Deux fois à température 0 »","K4:300","Atelier LLM, près de « Comparer les réglages »","Entrer un prompt, cliquer le bouton | Lire le verdict (« Identiques » ou « Différentes à partir du mot n ») | Avec un modèle cloud tarifé : lire l'annonce des deux appels payants avant le clic","En local : identiques attendues ; en cloud : coût sous chaque colonne ; sans prix déclaré : la page dit que le plafond ne les compte pas ; modèle sans réglage de température : bouton grisé avec raison.",["app","loc"]],
+["B2.8-11","Scénario qui demande un modèle cloud","K5:290","Sélecteur de scénario (barre du bas)","Lancer un scénario cloud avec un modèle local | Relire l'encadré des indisponibilités","L'encadré dit pourquoi le modèle ne convient pas, la consigne reste lisible. (Aucun scénario ne l'utilise encore : « La facture » K6 attend C10.)",["app","loc"]],
+["B2.8-12","Carte du harnais qui se remplit","K7:301","Harnais, carte du harnais","Séance neuve : ouvrir la carte | Faire un module | Cliquer « Tout afficher »","Briques vides « À découvrir · module n » avant leur module ; le cœur toujours nommé ; « Tout afficher » rend la carte complète ; briques hors parcours « Hors de ce parcours ».",["app"]],
+["B2.8-13","Atelier RAG : rangée de liens vers « Construire »","K11:303","Atelier RAG, sous les onglets","Cliquer chaque lien (chaîne, coûts, diagnostic par rang, MCP)","On arrive à la section et le titre reçoit le focus.",["app"]],
+["B2.8-14","« Comparer » étape par étape","K12:305","Atelier RAG > Comparer les exécutions","Faire deux exécutions RAG | Ouvrir « Étape par étape » | Avancer avec ◀ ▶","Les deux exécutions côte à côte ; le premier écart est écrit et ouvert d'emblée. (E2E à rejouer : C20)",["app","loc"]],
+["B2.8-15","Règles de permission (H1 et H5)","P5:306","Harnais > carte Hooks","Lire la table « Outil(motif) » (refuser, autoriser, demander) | Ajouter puis retirer une règle | Lancer un tour qui la déclenche | Réinitialiser","Le Journal nomme la règle qui a décidé ; la réinitialisation rend les règles fournies ; le listing de read_file ne nomme plus les fichiers confidentiels. (Confirmations : C21)",["app","loc"]],
+["B2.8-16","Compaction : retirer les anciens résultats d'outils","P6:299","Harnais > mémoire courte ; bouton « Compacter »","Faire plusieurs tours avec outils | Compacter : choisir le retrait | Cocher « Retirer automatiquement… à 60 % »","Les anciens résultats deviennent « [résultat retiré : N tokens] » ; documentations et skills restent ; l'événement porte les tokens avant et après ; option décochée par défaut.",["app","loc"]],
+["B2.8-17","Jauge de contexte à deux paliers et menu « Compacter ▾ »","P7:308","Barre de la jauge de contexte","Remplir le contexte jusqu'à 60 % puis 80 % | Ouvrir « Compacter ▾ »","Deux repères texte + pictogramme (jamais la couleur seule) ; le retrait des résultats d'outils en tête avec son gain estimé ; la jauge du cache dit que le début du contexte est relu. (Rejeu llama-server : C23)",["app","loc"]],
+["B2.8-18","Atelier RAG : préréglage Self-RAG","Q7:296","Atelier RAG, famille Recherche","Choisir Self-RAG | Poser une question hors corpus puis une question du corpus | Comparer","Un routeur décide de chercher ou non ; une phrase non appuyée donne une régénération puis « je ne sais pas » ; la fiche précise la différence avec le Self-RAG publié.",["app","loc"]],
+["B2.8-19","Export OKF du LLM Wiki","Q13:298","Atelier RAG, LLM Wiki","Lancer l'export | Ouvrir le zip | Lire la fiche OKF vs AGENTS.md","Pages Markdown avec en-tête, index et journal ; pages des documents RH absentes (confirmer ce défaut : C22).",["app"]],
+["B2.8-20","« Comparer deux tours » compte appels, lectures et coût","Q14:304","Comparer deux tours ; fiche de la brique Outils ; scénario « RAG injecté ou recherche agentique »","Comparer deux tours | Lire appels modèle, appels d'outils (dont refusés), lectures, coût | Ouvrir un ancien journal","Coût en dollars d'un modèle en ligne (« prix inconnu » ou « offre gratuite » sinon) ; un journal ancien affiche « non mesuré » (à confirmer : C25).",["app","loc"]],
+["B2.8-21","Atelier LLM, modèle servi : architecture et message « Modèle incompatible » traduit","N7:295, N6:285","Atelier LLM (bandeau) ; Journal du diagnostic","Choisir un modèle servi par llama-server ou Ollama | Lire le bandeau d'architecture | Provoquer « Modèle incompatible » en anglais ou allemand | Charger un vrai GGUF Qwen3 servi pour N6","Architecture lue dans l'en-tête quand c'est possible, sinon la raison ; raison traduite ; un chemin réseau annoncé par le serveur est ignoré ; Qwen3 reçoit le lecteur hermes (vérification N6 : C18).",["app","srv"]]
+],hidden:"J1 registre en lecture seule (GET /api/other_models) · J2 garde-fous déclarés et téléchargés (partie visible : C19) · J12 documentation de l'onglet · J13, N0, P0, L0 (PR #283, non fusionnée), M0, L8, Q0, Q10 : bancs d'essai hors produit (points C1 à C8, C15) · L1 contrats d'événements · Z1 tests réalignés"},
+{v:"2.7.0",d:"2026-12-21",intro:"Fin des lots A à H : module Sécurité, parcours guidé, parcours courts, mode formateur, quiz, mémo, réponses tirées des contenus.",items:[
+["B2.7-01","Module Sécurité (3 scénarios), carte « Trio létal », page à remplir","E1:258","Programme, module 6 ; page Sécurité","Lancer « Le document piégé » : H1 bloque puis H5 suspend l'envoi | « Refuser » | Faire « Garde-fous : masquer, puis bloquer » | Ouvrir la page Sécurité sans séance puis après","H5 montre la requête exacte ; la carte « Trio létal » se recalcule à chaque réglage et mène au réglage ; page vide : propose de lancer le scénario. Garde-fou « Données personnelles » seul joué (sans l'extra guardrails le scénario se lit sans se jouer : C19).",["app","loc"]],
+["B2.7-02","Repères de sécurité (frise de l'AI Act)","G2:261","Page Sécurité, encadré « Repères »","Lire la frise (règlement (UE) 2026/1744, art. 4 réécrit, art. 50, haut risque)","Dates et articles lisibles et sourcés ; à relire contre les textes officiels.",["app"]],
+["B2.7-03","Parcours guidé du module 1","H1:257","Vue humain, sous les prompts suggérés ; « ⋯ › Parcours guidé »","Lancer le module 1 | Cocher une étape (« Étape 2 sur 4 »), « Faire cette étape » | « Masquer le parcours » | Désactiver dans « ⋯ »","L'élément à utiliser est entouré ; « Faire cette étape » écrit au Journal ; aucun appel au modèle pour le guide ; affiché par défaut.",["app","loc"]],
+["B2.7-04","Ligne du parcours sur une rangée et « Une question ? »","R6:263, H7:260","Ligne du parcours guidé ; panneau Glossaire de chaque page","Voir la ligne à 1280 × 720 | Poser une question dans « Une question ? » (ex. « c'est quoi le top-k ? »)","Boutons à pictogramme de 24 px au moins, nom au survol ; la réponse donne au plus trois extraits recopiés mot pour mot avec source et mots surlignés ; aucun texte inventé.",["app"]],
+["B2.7-05","Parcours courts et progression","H2:259","Sélecteur de scénario, groupe « Parcours »","Choisir « Éclair » (45 min), puis « Découverte » (15 min), puis le programme complet | Faire des scénarios","Programme complet par défaut ; la progression suit les modules faits.",["app"]],
+["B2.7-06","Scénario « Expliquer simplement »","E5:262","Module 5, après « Skills »","Lancer le scénario | Ouvrir Contexte LLM","Le skill « Explication pour un enfant de 10 ans » se charge, son texte apparaît sous la brique skills et la jauge le compte.",["app","loc"]],
+["B2.7-07","Programme de 8 h en onze modules","E2:251","Sélecteur de scénario","Parcourir les modules | Chercher « RAG avec reranking », « Caveman », « Faire expirer le cache »","Programme = 480 min ; ces trois scénarios sont en annexe.",["app"]],
+["B2.7-08","Mode formateur et fenêtre /formateur","H4:265","« ⋯ › Mode formateur » puis « ⋯ › Ouvrir les notes »","Activer le mode | Ouvrir /formateur | Lancer un scénario dans l'écran principal","La fenêtre suit le scénario (titre, place, durée, « À faire », étapes) ; pas de notes du formateur dans l'écran projeté.",["app"]],
+["B2.7-09","Notes du formateur masquées dans le Journal en projection","R7:269","Journal, ligne scenario_changed dépliée, en projection","Activer la projection | Déplier la ligne","Les champs trainer_notes_text affichent « (notes du formateur masquées en projection) », y compris pour une ligne déjà dépliée.",["app"]],
+["B2.7-10","Quiz de fin de module et « Que va-t-il se passer ? »","H3:273","Bouton « Quiz du module » dans la ligne du champ ; dernière entrée de chaque module","Finir un module, ouvrir le quiz | Avant un prompt clé, tenter une prédiction","2 à 3 questions corrigées tout de suite ; la prédiction est rappelée sous la réponse ; rien gardé hors séance ; /formateur donne la bonne réponse.",["app","loc"]],
+["B2.7-11","Mémo de séance","H5:272","« ⋯ › Télécharger le mémo de séance » ; lien dans /formateur","Faire deux scénarios | Télécharger | Ouvrir le fichier","Markdown daté dans la langue de la séance : scénarios, briques, termes, bilan de dépense ; ni conversation ni clé ni chemin.",["app","loc"]],
+["B2.7-12","Glossaire : 8 termes ajoutés","E4:268","Panneau Glossaire","Chercher LLM nu, brique, top-k, BM25, rappel@k, MRR, JSON-RPC, OAuth","70 termes, définition en une phrase simple puis une analogie, en fr, en et de.",["app"]],
+["B2.7-13","La conversation garde sa place sur tous les scénarios","R9:287","Vue humain à 1280 × 720, 900–950 px de haut, 125 % de zoom","Passer les scénarios | Faire défiler les prompts suggérés à la molette","Au moins 138 px de conversation ; prompts sur une rangée qui défile de côté ; texte complet au focus.",["app"]]
+],hidden:"Aucune entrée purement technique ; première stories J à Q (bancs, registre, contrats) décrites en 2.8.0."},
+{v:"2.6.0",d:"2026-12-20",intro:"Écrans lisibles, projection, accessibilité, consignes en trois blocs, ateliers LLM, RAG et MCP simplifiés, Scaleway.",items:[
+["B2.6-01","Écrans lisibles : en-tête compact, barre du bas, composants communs","C1:230, C2:235, C5:244","Vue humain (menu « ⋯ »), barre du bas, Modèles, Sécurité, Harnais","Ouvrir « ⋯ » | Utiliser les flèches « scénario précédent / suivant » | Regarder les cartes Sécurité, Modèles, Harnais à 1280 px","Aucun texte coupé, barre du bas sans troncature.",["app"]],
+["B2.6-02","Mode projection sur les six pages","C3:239","« Affichage ▾ » > projection","Activer la projection | Changer de page | Au Harnais : deux volets en scène","Mode mémorisé d'une page à l'autre.",["app"]],
+["B2.6-03","Pictogrammes au trait","C6:247","Barre, cartes, schémas","Chercher un émoji porteur de sens","Aucun ; le libellé reste écrit.",["app"]],
+["B2.6-04","Clavier et lecteur d'écran","D3:228","Toutes pages","Tab, Échap, lien « Aller au contenu », flèches dans la barre du bas, aide-mémoire","Un seul panneau flottant ouvert à la fois ; Échap rend le focus.",["app"]],
+["B2.6-05","Consignes en trois blocs","E3:249","Chaque scénario","Lancer 3 scénarios au hasard","« Ce que vous allez voir », « À faire », « À retenir » ; notes du formateur à part. (Textes témoins à relire : C32)",["app"]],
+["B2.6-06","Atelier LLM plus simple","F4:245","Atelier LLM","Ouvrir l'atelier | Basculer « Essentiel » / « Complet »","Essentiel par défaut (température seule) ; réponses courtes sous chaque question ; titres d'étapes en français.",["app","loc"]],
+["B2.6-07","Atelier RAG : introduction, cartes-questions, fiches","F1:234, F3:246, F6:238","Atelier RAG, onglet Attaquer","Lire l'introduction (3 phrases) | Onglet Attaquer | Ouvrir une fiche","Cartes-questions avec ce qui est calculé ou simulé ; plus de chemin de fichier ni de code interne à l'écran.",["app"]],
+["B2.6-08","Atelier MCP : transports, version, révision du protocole","F5:241, G1:232, G8:237","Atelier MCP","Lire les transports | Lire la version de la connexion | Choisir la révision (sans état ou avec poignée de main)","Version lue dans la connexion ; repli expliqué.",["app"]],
+["B2.6-09","Prix et préréglages à jour, fiches d'état de l'art datées","G3:233, G4:236","Modèles ; fiches de l'Atelier RAG","Chercher l'alerte d'ancienneté d'un prix | Ouvrir une fiche d'état de l'art","Date et source visibles.",["app"]],
+["B2.6-10","Sorties structurées","G5:231","Atelier LLM > Comparer les réglages","Lancer la même demande libre puis contrainte par grammaire","Les deux réponses côte à côte.",["app","loc"]],
+["B2.6-11","Scaleway au catalogue cloud","I15","Modèles, carte Scaleway","Ouvrir la carte | Saisir une clé (SCW_SECRET_KEY) | Tester","4 modèles, aucun recommandé faute d'essai ; essai avec clé réelle non fait.",["app","cle"]]
+],hidden:"I0 outils de charge Scaleway (tools/bench_server/) et spécification du mode serveur : rien d'actif dans l'application (point C31)."},
+{v:"2.5.0",d:"2026-12-20",intro:"Un seul nom par objet, journaux renommés, effacements annulables, options grisées expliquées.",items:[
+["B2.5-01","Un seul nom par objet","B2:220","Descriptions des six pages, « barre du bas »","Relire les descriptions de page","Les noms suivent le lexique commun.",["app"]],
+["B2.5-02","Un nom par journal","D4:222","Barre du haut : « Activité »","Ouvrir « Activité », le Journal des événements, de sécurité, d'audit","Trois journaux nommés ; le compteur ne compte plus les blocages de hooks.",["app","loc"]],
+["B2.5-03","Composant absent : phrase simple","B5b:226","Brique dont l'extra manque","Allumer Headroom ou les garde-fous sans leur extra | Ouvrir « Pour l'installateur »","« Non installé sur ce poste : demandez à votre formateur » ; la commande (uv sync --extra … --inexact) est identique à celle du bouton « Installer ».",["app"]],
+["B2.5-04","Effacements annulables","D2:223","« Vider la conversation » ; « Réinitialiser »","Cliquer, puis « Annuler » dans les 10 secondes","L'état revient ; après 10 s, c'est effacé.",["app","loc"]],
+["B2.5-05","Raison des options grisées","D1:219, D1b:224","Toutes commandes indisponibles, sélecteur de langue","Focaliser une commande grisée au clavier","Elle reste focalisable et sa raison est écrite à côté.",["app"]],
+["B2.5-06","Couleurs d'état et contrastes","C4:221","Toutes pages, clair et sombre","Regarder « OK », texte secondaire, bordures, boutons désactivés","Vert doux pour OK ; boutons désactivés lisibles.",["app"]]
+],hidden:"B6 documentation (guide, modèles, installation, README alignés sur le lexique ; cache Anthropic réglable décrit) : lecture seule, voir README."},
+{v:"2.4.0",d:"2026-12-19",intro:"Accueil, consigne visible, ponts vers les ateliers, textes justes.",items:[
+["B2.4-01","Consigne « À faire » visible","A1:208","Changement de scénario","Changer de scénario","Une ligne « À faire », à la ligne plutôt que coupée. (Relecture des textes : C32)",["app"]],
+["B2.4-02","Accueil du Harnais","A2:216","Vue humain à l'ouverture","Séance neuve","Carte « Commencez ici · Module 1 · LLM nu » ; « Explorer librement » retenu pour l'onglet.",["app"]],
+["B2.4-03","Accueil de la page Modèles","A3:207","Modèles","Ouvrir Modèles","Le modèle conseillé pour débuter vient de la configuration et ressort.",["app"]],
+["B2.4-04","Ponts vers les ateliers","A4:217","Fin de consigne ; carte RAG","Lire « Pour aller plus loin » (LLM nu, RAG, MCP, Hooks) | Lien de la carte RAG","Les liens mènent à l'atelier.",["app"]],
+["B2.4-05","Chemin conseillé dans l'atelier RAG","A5:210","Atelier RAG","Ouvrir l'atelier","Un chemin conseillé est proposé.",["app"]],
+["B2.4-06","Textes justes","B1:215, B3:212, B4:213, B5:214","Textes visibles, Sécurité, Dépense","Relire plafond et bilan Dépense | Chercher une note interne","Plus de notes internes ; plafond et bilan en mots simples.",["app"]],
+["B2.4-07","RAG / Évaluer : question et synthèse en barres","F2:211","Atelier RAG > Évaluer","Ouvrir l'onglet","La vue s'ouvre sur la question et une synthèse en barres.",["app","loc"]]
+],hidden:"G6 : export OpenTelemetry d'un tour (POST /api/otel/turn/export, sans bouton, PR #209)."},
+{v:"2.3.1",d:"2026-12-19",intro:"Retours de recette : Ollama récent, modèles hors conversation, menu des fournisseurs, démarrage, avertissement cloud.",items:[
+["B2.3.1-01","Modèles Ollama récents (manifests-v2)","E1","Modèles","Avec un Ollama récent, regarder les modèles marqués « Fichier GGUF introuvable »","Ils redeviennent utilisables.",["app","srv"]],
+["B2.3.1-02","Modèles hors conversation et messages de refus","E1","Modèles, volet « Modèles spécialisés (hors conversation) »","Chercher un embedding | Essayer un modèle trop récent ou sans gabarit","Ils ne peuvent plus devenir le modèle actif ; chaque refus dit ce qui se passe et quoi faire.",["app","loc"]],
+["B2.3.1-03","Menu des fournisseurs","E1","Modèles, menu fournisseurs","Ouvrir le menu","Recommandés d'abord puis un groupe par éditeur, ordre alphabétique ; logos Groq et OpenRouter ; initiales tenues dans leur case.",["app"]],
+["B2.3.1-04","Démarrage sur le choix enregistré","E2:203","Premier écran","Choisir un modèle, quitter, relancer","Le choix est repris tout de suite ; les autres modèles locaux sont testés en arrière-plan ; on peut changer pendant les tests.",["app","loc"]],
+["B2.3.1-05","Avertissement cloud lisible","E3:204","Avertissement avant un modèle cloud","Choisir un modèle cloud","Pictogramme par point et tableau (entraînement, conservation, offre, Europe, clé, date de relecture).",["app"]]
+],hidden:"Mémoire : avec un budget d'au moins 4 096 Mo, la ligne du diagnostic devient une information · prompt d'audit externe (docs/audit-externe/prompt-audit.md, PR #205)."},
+{v:"2.3.0",d:"2026-12-19",intro:"Budget mémoire proportionnel, carte graphique, fournisseurs cloud déclarés une fois, OpenRouter, page Modèles dense.",items:[
+["B2.3-01","Budget mémoire proportionnel et carte graphique","B1:187, B2:188","Modèles, ligne mémoire du diagnostic","Lire la ligne mémoire | Avec une carte NVIDIA : charger un Ollama plus gros que le budget","Plafond = 25 % de la RAM (au moins 4 096 Mo, PC de 16 Go inchangé) ; carte nommée ; fiche avec la part en mémoire vidéo (recette T7 : C27).",["app","gpu","srv","cible"]],
+["B2.3-02","Fournisseurs cloud : une clé par fournisseur, OpenRouter","C1:190, C2:191, C3:194, C5:196","Modèles, carte d'un fournisseur","« Actualiser » la liste | Choisir un modèle du menu | Saisir une clé, « Tester »","Liste gardée 24 h (OpenRouter lu sans clé) ; « Tester » grisé sans clé ; une clé ne part que vers l'hôte de son fournisseur (essai réel : C26).",["app","cle"]],
+["B2.3-03","Page Modèles compacte","C4:192","Modèles","Ouvrir à 1600 × 900","16 cartes visibles sur 16 ; menu avec filtre au-delà de 20 modèles.",["app"]],
+["B2.3-04","Sécurité : flux « liste des modèles »","C6:198","Page Sécurité, « Où vont mes données »","Lire les flux","Le flux « liste des modèles » de chaque fournisseur y figure.",["app"]],
+["B2.3-05","Barre commune à 1280 px","D2:189","Barre du haut, projection, allemand","Régler 1280 px, projection, allemand","La barre tient sur une ligne.",["app"]]
+],hidden:"E2E : scénario diagnostic réparé, scénario cloud_catalog avec faux fournisseur · revues de sécurité des clés (aucune clé dans réponse, événement, journal, cache ou erreur)."},
+{v:"2.2.0",d:"2026-12-18",intro:"Modèles non utilisables, éditeurs et logos, README.",items:[
+["B2.2-01","Modèles non utilisables repliés","—","Modèles","Avoir un modèle local dont la sonde échoue","Volet « Modèles non utilisables (N) » avec aide ; résumé « N utilisables · M non utilisables ».",["app","loc"]],
+["B2.2-02","Éditeurs et logos","—","Modèles","Chercher Nemotron, LFM, MiniCPM","Nemotron chez NVIDIA ; logos Liquid AI et OpenBMB.",["app"]],
+["B2.2-03","README : GIF et vidéo refaits","—","README du dépôt","Ouvrir le README sur GitHub","Démonstration à la charte v2.1 ; cadre « Descriptions d'outils » mesuré.",["lec"]]
+],hidden:"Événement harness_error (champs source, path) · specs budget mémoire et fournisseurs cloud · reports (serveur multi-utilisateurs) · test de sonde stabilisé."}
+];
+
+// point : {id,k,g,t,pr,ctx,todo[],cmds[],cost,unl,opts[[a,b]],reco,where[]}
+const GROUPS={1:"Points de contrôle du run J à Q (du plus débloquant au moins débloquant)",2:"Mesures sur le PC cible et recettes des stories fusionnées",3:"Recettes avec clés réelles et carte graphique",4:"Points des runs plus anciens de la semaine",5:"Hygiène : branches, incidents, textes"};
+const POINTS=[
+{id:"C1",k:"N0",g:1,t:"Essai N0 : format chat des serveurs locaux, LFM3 en direct, cache KV",pr:["srv","cible","loc"],
+ctx:"HarnessLab parle aujourd'hui à llama-server et Ollama en « texte brut » : il écrit lui-même le gabarit de conversation. La plupart des outils passent par la voie « chat » du serveur. L'essai N0 compare les deux voies, essaie de charger LFM3 directement (llama-cpp-python 0.3.38) et mesure le cache de conversation compressé (q8_0 contre f16). **Rien n'a été mesuré** : le PC était partagé (≈ 6 Go libres). Le banc `tools/bench/v2n0_served_chat_trial.py` est livré et testé (29 tests, faux transport) ; tous les verdicts sont provisoires. Fusionné par la PR #277.",
+todo:["Un seul serveur à la fois. Commande 1 (voie chat) : llama-server b11938 ou plus récent avec `--jinja`, sur Qwen3.5-2B puis LFM3-1.7B-QAD-Q4_0, puis Ollama, puis LM Studio s'il est installé. Le PID : `(Get-Process llama-server).Id`.","Commande 2 (LFM3 en direct, environnement jetable, rien dans pyproject.toml) : sur LFM3 puis sur le modèle par défaut, sous 0.3.38, puis sous la version verrouillée 0.3.35. Lire `llama_cpp_version`, `status` (« charge » ou « refuse »), RSS, débit.","Commande 3 (cache KV) : f16 puis q8_0 à 4 096 et 16 384 tokens pour le modèle par défaut et LFM3, puis `kv-compare`.","Lire le verdict : le tableau « Ce qu'Anaël doit décider » du rapport."],
+cmds:["uv run python tools/bench/v2n0_served_chat_trial.py plan","uv run python tools/bench/v2n0_served_chat_trial.py trial --base-url http://127.0.0.1:8080 --label qwen3.5-2b --pid <PID du serveur>","uv run python tools/bench/v2n0_served_chat_trial.py trial --base-url http://127.0.0.1:11434 --model <nom Ollama, ex. qwen3.5:2b> --label ollama --pid <PID ollama>","uv run --with llama-cpp-python==0.3.38 --index https://abetlen.github.io/llama-cpp-python/whl/cpu python tools/bench/v2n0_served_chat_trial.py direct --model <GGUF LFM3-1.7B-QAD-Q4_0> --label lfm3","uv run --with llama-cpp-python==0.3.38 --index https://abetlen.github.io/llama-cpp-python/whl/cpu python tools/bench/v2n0_served_chat_trial.py direct --model <GGUF du modèle par défaut> --label defaut","uv run python tools/bench/v2n0_served_chat_trial.py direct --model <GGUF du modèle par défaut> --label defaut","llama-server -m <GGUF> --jinja -c 4096 --cache-type-k f16 --cache-type-v f16","uv run python tools/bench/v2n0_served_chat_trial.py kv-run --base-url <URL> --label <modele>-f16-4096 --pid <PID>","uv run python tools/bench/v2n0_served_chat_trial.py kv-compare <f16.json> <q8_0.json>"],
+cost:"Durée : non chiffrée dans le rapport ; estimation 1 h 30 à 2 h (trois serveurs, téléchargements de modèles et de la roue 0.3.38). Aucun appel payant.",
+unl:"**Commande 1 → N1 → N2 → tout le lot L** (décision 27 : N2 passe avant L2, même région du code), donc aussi M (M1 attend L3 et P3), P3 et P4, puis N3 et N4. Commande 2 → N5 (LFM3 en direct) et la mise à jour de llama-cpp-python (décision 34). Commande 3 → N8 (cache q8_0 par défaut). C'est le point qui bloque le plus de stories (sprint 3, vagues V13 à V21).",
+opts:[["Rejouer les trois commandes, puis lire","Verdict complet ; débloque N1, N5 et N8 à la fois."],["Rejouer seulement la commande 1 maintenant","Débloque N1 → N2 → L, M, P3, P4 (l'essentiel). N5 et N8 attendent."],["Reporter","Aucune des stories ci-dessus ne démarre : le run reste à l'arrêt sur ce chemin."]],
+reco:"Option 2 d'abord. La commande 1 suffit pour la chaîne N1 → N2 qui ouvre le lot L ; les commandes 2 et 3 n'alimentent que N5 et N8, tardives. Rejouez-les ensuite à loisir.",
+where:["_bmad-output/specs/spec-harness-lab-v2-modeles-donnees/rapport-essai-n0.md","PR #277 (fusionnée)","decisions-specs-2026-12-20.md : décisions 27, 28, 29, 34"]},
+{id:"C2",k:"J8",g:1,t:"J8 : amendement d'architecture « embedding et reranking cloud » (PR #278)",pr:["lec"],
+ctx:"Les stories J9 à J11 enverront le corpus du RAG à un fournisseur cloud pour calculer des embeddings (et feront noter les extraits par le LLM cloud actif). L'amendement AD-40 fixe les règles de sécurité de cet envoi. Il est écrit, revu une fois (6 points corrigés), mais **non fusionné** : la PR #278 attend votre validation. Il propose aussi de mettre à jour la spine d'architecture (AD-15, AD-20, AD-32).",
+todo:["Lire les 8 points en tête du fichier. 1 : jamais de retour silencieux au local (si le Wi-Fi tombe, la recherche s'arrête avec sa raison). 2 : seuls les documents d'audience « all » partent ; les documents RH ne partent pas, la question de l'apprenant part toujours. 3 : reranking par le LLM cloud, les extraits restreints ne sont pas envoyés. 4 : une entrée d'embedding cloud sans prix déclaré est refusée. 5 : confirmation « le corpus part » valable pour la séance seulement ; toute reconstruction la redemande. 6 : la confirmation passe dans l'intention `select_other_model{…, acknowledged}`. 7 : un texte trop long est tronqué avant l'envoi, jamais refusé. 8 : contradiction à trancher : la décision 4 réserve l'embedding cloud à la brique RAG, la story Q8 l'ajoute à l'atelier RAG.","Si validé : fusionner #278 (le statut passe à « merged »)."],
+cmds:["gh pr view 278","gh pr diff 278"],
+cost:"Lecture : 20 à 30 min (estimation). Aucun coût.",
+unl:"**J9 (V13) → J10, J11 (V14 à V16)**, Q8 (embedding cloud dans l'atelier RAG, V18) et, par J9, Q4 et J15.",
+opts:[["Valider les 8 points tels quels","Fusion de #278 ; J9 part. Q8 reste dans ce run (décision 4 levée pour Q8)."],["Valider avec corrections (dites lesquelles par numéro)","L'agent corrige le texte avant fusion."],["Valider 1 à 7 et sortir Q8 du run","Q8 attend un autre run ; l'atelier RAG montre les embeddings cloud grisés (« réservé à la brique RAG dans cette version »)."]],
+reco:"Valider 1 à 7. Pour le 8, garder Q8 dans ce run : l'amendement n'interdit pas Q8, ses contrats servent tels quels à l'atelier, et Q8 arrive en V18, après l'autorisation de Q3 sur les documents de l'apprenant. (Recommandation de ma part, à votre arbitrage.) Le point 2 (audience « all ») dépend de la déclaration de `content/rag.yaml`, pas d'une liste blanche : à garder en tête.",
+where:["PR #278 (branche docs/j8-amendement-embedding-cloud)","ARCHITECTURE-AMENDMENT-embedding-cloud.md (sur la branche de la PR, dossier architecture)","decisions-specs-2026-12-20.md : décisions 1 à 4"]},
+{id:"C3",k:"Q0",g:1,t:"Banc Q0 : lire, importer et indexer les documents de l'apprenant (docling-rs)",pr:["cible","net"],
+ctx:"Le lot Q permettra à l'apprenant d'importer ses documents (PDF, Word, texte) dans le RAG. La décision 37 remplace pypdf par docling-rs (licence MIT, sans torch, modèles ONNX < 1 Go), sous réserve de cet essai. Le banc est livré (PR #279), mais mesuré sur le poste de développement seulement : les 8 critères du verdict sont « à mesurer ». Les deux lecteurs de repli, pypdf et pypdfium2, ont été mesurés : rapides, mais 0 % de mots sur le PDF scanné et aucune table lue.",
+todo:["Poste libre, dans l'ordre (chaque commande ajoute son relevé à `tools/bench/results/v2q0/results.json`).","Étape 3 : lire la liste des licences de modèles (section 3 du rapport) et répondre `--decision ok` ou `ko`.","Étape 7 facultative : OCRia-nano (licence : gratuit en recherche et évaluation, payant au-delà de 2 M$ de chiffre d'affaires ; jamais candidat à la voie par défaut). À ne lancer que si la licence vous convient.","Décider : (a) la voie de lecture parmi les trois du verdict, et la version figée de docling-rs pour l'extra `docs` de Q1 (essayée : 2.114.0) ; (b) si l'écart de LiteParse avec OCRia-nano vaut une licence commerciale (décision 12)."],
+cmds:["uv run python tools/bench/v2q0_user_docs_bench.py index --confirm-idle","uv run python tools/bench/v2q0_user_docs_bench.py models --confirm-idle","uv run python tools/bench/v2q0_user_docs_bench.py licences --decision ok","uv run python tools/bench/v2q0_user_docs_bench.py mirror --confirm-idle","uv run python tools/bench/v2q0_user_docs_bench.py hostile --confirm-idle","uv run python tools/bench/v2q0_user_docs_bench.py readers --confirm-idle","uv run python tools/bench/v2q0_user_docs_bench.py readers --confirm-idle --only liteparse_ocria --ocria-nano --accept-ocria-license","uv run python tools/bench/v2q0_user_docs_bench.py report"],
+cost:"Durée : non chiffrée ; estimation 1 h (téléchargement d'environ 700 Mo de modèles). Pas de coût d'API.",
+unl:"**Q1 (V13), puis Q2 → Q3 → Q4/Q5/Q8/Q9 → Q6, Q11, Q12, Q15, Q16, Q17**, soit la plus grande part du lot Q (documents de l'apprenant). La dépendance d'Anaël de Q1 est la décision (a).",
+opts:[["Lancer les étapes 1 à 6 et trancher (a)","Q1 peut partir avec une dépendance figée."],["Écarter docling-rs et garder pypdf + pypdfium2","Q1 part sans nouvelle dépendance lourde, mais sans OCR ni tables : Q16 (pages scannées) perd son socle."],["Reporter","Tout le lot Q documents reste à l'arrêt."]],
+reco:"Jouer les étapes 1 à 6 et sauter la 7 : OCRia-nano ne peut pas être la voie par défaut à cause de sa licence, et la comparaison n'est qu'indicative. Décider (a) d'après les critères du verdict (mémoire ≤ 3 072 Mo, ≤ 15 s par page, ≥ 90 % des mots du PDF scanné, au moins une table lue).",
+where:["_bmad-output/specs/spec-harness-lab-v2-modeles-donnees/rapport-banc-q0.md","PR #279 (fusionnée)","décisions 12, 30, 37, 39"]},
+{id:"C4",k:"P0",g:1,t:"Banc P0 : le modèle planifie-t-il et écrit-il des briefs distincts ?",pr:["srv","cle","cible"],
+ctx:"P1 et P3 donneront au modèle un outil `write_todos` (liste de tâches) et la délégation à des sous-agents. Avant, le banc mesure si un petit modèle local planifie avant d'agir et rédige des briefs différents pour deux rôles. Le résultat fixe le texte d'avertissement local de P1 et P3. Rien n'est mesuré (aucun modèle chargé, aucune clé lue) ; PR #282 fusionnée.",
+todo:["Démarrer Ollama ou llama-server avec le modèle (Qwen3.5-2B, puis LFM3 si utilisable), puis jouer les commandes.","Confirmer les seuils : planifié ≥ 80 % (planification), briefs distincts ≥ 60 % (briefs), recouvrement de mots < 0,7 (convention, pas une mesure).","Confirmer le nom cloud `claude-haiku-5-5` et les prix : la constante du banc est 1 $ / 5 $ par million de tokens, alors que votre grille (CLAUDE.md) donne 0,10 $ / 0,50 $ pour Haiku 5.5. L'écart est du côté prudent pour le plafond, mais à corriger avant de lire un coût."],
+cmds:["uv run python tools/bench/v2p0_planning_bench.py run --out v2p0_runs.json --local-url http://127.0.0.1:11434/v1 --local-model qwen3.5:2b","uv run python tools/bench/v2p0_planning_bench.py run --out v2p0_runs.json --local-url http://127.0.0.1:11434/v1 --local-model <nom de LFM3 sur le serveur>","$env:ANTHROPIC_API_KEY = \"<clé>\"","uv run python tools/bench/v2p0_planning_bench.py run --out v2p0_runs.json --cloud","uv run python tools/bench/v2p0_planning_bench.py report v2p0_runs.json"],
+cost:"15 exécutions par modèle. Cloud : plafond cumulé de 2 $ (décision 20), journalisé ; le coût réel sera de quelques centimes (estimation). Durée locale : 30 à 60 min (estimation).",
+unl:"**P1 (V13) → P2, puis P3 (V17) → P4 (V19)** et la vague finale P9. P3 attend aussi L3, donc la chaîne C1.",
+opts:[["Rejouer local + cloud","Verdicts des deux pistes ; l'avertissement de P1 et P3 s'écrit pour elles."],["Rejouer le local seulement","Verdict « cloud d'abord, local avec avertissement » par défaut pour le cloud (non mesuré)."],["Valider sans rejouer","P1 part avec l'avertissement prudent (« cloud d'abord ») ; risque : avertir pour rien."]],
+reco:"Jouer local + cloud : 2 $ de plafond et quelques centimes réels pour décider un texte d'avertissement visible de tous les apprenants. Corrigez d'abord le prix de Haiku (voir ci-dessus).",
+where:["_bmad-output/implementation-artifacts/rapport-banc-planification-v2.md","PR #282 (fusionnée)","décision 20 (plafond 2 $)"]},
+{id:"C5",k:"L0",g:1,t:"Banc L0 : routage par tâche (PR #283 non fusionnée) et incident de clé",pr:["srv","cle","cible"],
+ctx:"Le lot L ajoutera un routeur qui choisit un modèle léger ou fort selon la tâche. Le banc L0 mesure quatre échelons sur 20 prompts étiquetés : règle écrite, classifieur local deberta, API de décision cloud, juge (local ou cloud). **Incident** (journal du 2026-12-20 23:49) : la première version du banc a utilisé la clé OPENROUTER_API_KEY présente dans l'environnement, 40 appels réels à openai/gpt-5-nano pour ≈ 0,0002 $ (journalisés). Il a été corrigé (porte `--spend`, environnement de l'enfant sans clé ni proxy). Le fichier `api-20261220T224652480250.json`, issu du premier passage, est sur la branche ; sa suppression a été refusée par l'auto-mode. J'ai lu le début du fichier dans la PR : il ne contient que des lignes « erreur : réponse inattendue » et des coûts, **aucune clé**.",
+todo:["Valider les 20 étiquettes et justifications (`tools/bench/data/v2l0_prompts.yaml`, propositions de l'agent ; p11 et p12 réécrits en revue). La règle écrite atteint 85 % (17/20), mais elle a été écrite en lisant ces mêmes 20 prompts : accord optimiste.","Valider ou changer le défaut `[routing]` proposé : `tier = \"rule\"`, `threshold = 0.5`, `cascade = false`.","Décider du fichier de l'incident (voir options).","Mesurer deberta, le juge local et les échelons cloud sur le PC cible, puis fusionner #283."],
+cmds:["uv run --with onnxruntime --with tokenizers --with huggingface-hub python tools/bench/v2l0_routing_bench.py local deberta_xsmall --download","uv run python tools/bench/v2l0_routing_bench.py local slm_judge","$env:OPENROUTER_API_KEY = \"<clé>\"; uv run python tools/bench/v2l0_routing_bench.py cloud api --spend","uv run python tools/bench/v2l0_routing_bench.py cloud judge_cloud --spend","uv run python tools/bench/v2l0_routing_bench.py report"],
+cost:"Cloud : plafond cumulé de 2 $, dépense à ce jour 0,0002 $. Local : 20 à 40 min (estimation). Identifiants de modèle et prix cloud à vérifier avant (non vérifiés).",
+unl:"**L5 (routeur, V17) → L6, L7, L9, L10** (L5 attend « L0 lu »), donc la fin du lot L. Mais L5 attend aussi L3 : la chaîne C1 passe avant.",
+opts:[["Fichier de l'incident : le retirer de la branche, garder le journal v2l0-depenses.jsonl","Trace de la dépense conservée (compte dans le plafond), pas de fichier de résultat trompeur (réponses toutes en erreur). Vous le retirez : `git rm` sur la branche de la PR."],["Le garder","L'incident reste documenté par un vrai relevé ; risque : un lecteur le prend pour une mesure valide."],["Fusionner #283 après validation des étiquettes, mesures locales et cloud ensuite","L5 peut partir sur « L0 lu » ; les échelons non mesurés restent « à rejouer »."]],
+reco:"Retirer les fichiers api-*.json de la branche (le second est aussi un relevé non mesuré), garder le journal des dépenses ; valider les étiquettes ; fusionner #283 ; lancer les mesures locales sur le PC cible et les échelons cloud ensuite. Ne lancez jamais le banc avec OPENROUTER_API_KEY dans l'environnement par accident.",
+where:["PR #283 (rapport-banc-routage-v2.md, tools/bench/v2l0_routing_bench.py)","journal du 2026-12-20 23:49 dans run-autonome.md","décision 20"]},
+{id:"C6",k:"J13",g:1,t:"Banc J13 : variantes de compression (verdict provisoire)",pr:["srv","cible","loc"],
+ctx:"Le banc compare trois compressions sur dix textes français : règles de Headroom, « surprise » (supprimer les mots prévisibles) et résumé par le petit modèle. Mesuré sur le poste de développement avec Qwen3.5-2B : règles 0,98 de taux et 20/20 faits gardés (presque pas de compression) ; surprise 0,57 mais 5/20 faits gardés, 10,5 s médians ; résumé 0,46 (dont une sortie dégénérée) et 12/20 faits, 31,6 s. LLMLingua-2 est écarté (aucun ONNX à licence compatible déclarée). Le modèle de mesure de 0,5 à 0,6 milliard n'est pas mesuré. J14 et J16 ont déjà livré les deux variantes (2.8.0).",
+todo:["Sonde : les serveurs rendent-ils les probabilités du texte d'entrée ? (Ollama puis llama-server.)","Trois mesures sur le PC cible (chemin du GGUF à adapter), puis le modèle de 0,5 à 0,6 Md après téléchargement par vos soins.","Décider avant J15 : rouvrir LLMLingua-2 seulement si une conversion ONNX sous licence compatible existe ; le modèle de mesure (décision 3) ne se décide qu'après la mesure 3."],
+cmds:["uv run python tools/bench/compression_variants.py probe-server --kind ollama --url http://127.0.0.1:11434 --model <nom-du-modele>","uv run python tools/bench/compression_variants.py probe-server --kind llama-server --url http://127.0.0.1:8080 --model <alias>","uv run --extra compression python tools/bench/compression_variants.py measure rules --label headroom-0.38.0","uv run python tools/bench/compression_variants.py measure surprisal --label \"Qwen3.5-2B-Q4_K_M\" --gguf \"$env:LOCALAPPDATA\\HarnessLab\\models\\Qwen3.5-2B-Q4_K_M.gguf\"","uv run python tools/bench/compression_variants.py measure abstractive --label \"Qwen3.5-2B-Q4_K_M\" --gguf \"$env:LOCALAPPDATA\\HarnessLab\\models\\Qwen3.5-2B-Q4_K_M.gguf\"","uv run python tools/bench/compression_variants.py measure surprisal --label \"mesure-0.6B\" --gguf \"C:\\chemin\\modele-0.6b-Q8_0.gguf\"","uv run python tools/bench/compression_variants.py report"],
+cost:"Estimation : 30 à 45 min (le résumé prend ~30 s par texte × 10). Pas d'appel payant. Le banc lit un GGUF dans votre dossier de modèles : isolez HARNESS_LAB_DATA_DIR comme indiqué en haut.",
+unl:"**J15 (V15) → J11 (V16)** : modèles de compression téléchargeables.",
+opts:[["Lire le tableau provisoire et décider sans remesurer","J15 part avec LLMLingua-2 écarté ; le modèle de mesure reste non décidé."],["Remesurer sur le PC cible, puis décider","Chiffres fiables (durées gonflées sur le poste de dev) ; J15 attend la mesure."],["Abandonner la variante « surprise »","Elle ne garde que 5 faits sur 20 : la suite du lot compression s'arrête à « résumé »."]],
+reco:"Remesurer sur le PC cible, puis décider. Sur les chiffres actuels « surprise » perd 15 faits sur 20 : le critère de décision doit venir d'une mesure propre, pas d'un poste chargé. Cela ne bloque que J15, tardive.",
+where:["_bmad-output/implementation-artifacts/rapport-banc-compression-2026-12.md","PR #286 (fusionnée)"]},
+{id:"C7",k:"M0",g:1,t:"M0 : A2A 1.0 et décision 24 (vrai transport A2A, story M4)",pr:["lec"],
+ctx:"Le lot M montre des agents qui collaborent. L'essai M0 a lu A2A 1.0.1 à la source, essayé le SDK officiel (a2a-sdk 1.4.1) sur la boucle locale (127.0.0.1), trois passages sans dépendance ajoutée. Les conditions techniques de M4 sont remplies : licence compatible, installation sans compilation, A2A 1.0. La question est un choix de produit : faut-il un vrai serveur A2A, ou seulement montrer chaque relais au format A2A, sans réseau ?",
+todo:["Trancher la décision 24 (numérotée 10 dans le SPEC du lot M).","Valider le gabarit du champ `team_message.a2a` dont M1 partira : requête JSON-RPC complète (proposé) ou seulement le message ; identifiants lisibles et stables du type `t1-r1-redacteur` (proposé) ou UUID (un identifiant stable se répète d'une séance à l'autre : sans effet sans réseau, à rendre unique avec un vrai serveur)."],
+cmds:[],cost:"Lecture : 15 min. Aucun coût.",
+unl:"**M1 (V18), M2, M3 (V21)** attendent « M0 lu » (et L3, P3). **M4 (V20)** n'existe que si vous choisissez un vrai transport.",
+opts:[["(b) Pas de transport dans ces lots","M1 à M3 montrent le relais au format A2A, sans réseau ; rien à installer ; M4 retirée (−1 story)."],["(a1) Transport avec le SDK officiel, extra facultatif `a2a`","8 paquets, ≈ 9 Mo, Python pur (Apache-2.0, MIT, BSD) ; M4 + une variante asynchrone de `create_loopback_client` (≈ 15 lignes) pour tenir « les requêtes ne quittent pas la boucle locale »."],["(a2) Petit serveur maison (Starlette ou FastAPI)","Aucune dépendance, mais moins de garantie de conformité."]],
+reco:"(b) pour ce run, comme le rapport : le gain pédagogique du transport est faible à côté du relais déjà montré au format A2A, et le lot M arrive en dernière vague. Si M4 est voulue plus tard, (a1) plutôt que (a2).",
+where:["_bmad-output/implementation-artifacts/essai-a2a.md (+ essai-a2a-boucle-locale.py)","PR #280 (fusionnée)","décision 24 de decisions-specs-2026-12-20.md"]},
+{id:"C8",k:"L8",g:1,t:"L8 : images chez les modèles cloud et décision 19 (garder L9 et L10 ?)",pr:["cle"],
+ctx:"Le lot L pourrait laisser joindre une image à un modèle de vision cloud. L'essai L8 (sans clé, d'après la documentation publique du 2026-12-21) classe 11 modèles cloud déclarés : 8 avec vision, 2 sans, 1 inconnu (Gemma 4, source non officielle à vérifier). Une image de 800 × 600 coûte moins de 0,001 $ ; aucun fournisseur ne la facture à part. Décision 19 : garder les stories L9 (format pivot, traducteurs) et L10 (joindre une image), ou les retirer.",
+todo:["Jouer les 6 vérifications avec `--spend` (une image PNG non confidentielle de 800 × 600 px dans `$env:TEMP\\demo.png`).","Clés lues dans ANTHROPIC_API_KEY, GEMINI_API_KEY (Gemini et Gemma), MISTRAL_API_KEY, OPENAI_API_KEY.","Trancher la décision 19."],
+cmds:["uv run python tools/bench/v2l8_image_trial.py","uv run python tools/bench/v2l8_image_trial.py --spend"],
+cost:"Moins de 0,01 $ au total pour les 6 appels, plafond 2 $ cumulé (décision 20). Je donne les deux formes que le rapport cite (plan sans clé, puis `--spend`) ; les arguments exacts sont dans sa section « À rejouer par Anaël ».",
+unl:"**L9 (V18, après L5) → L10 (V21)**, et **Q16** (pages scannées, V19). Garder L9 et L10 : 25 stories pour le lot ; les retirer : 23 (chiffres du journal).",
+opts:[["Garder L9 et L10 (25 stories)","Compréhension d'image, cloud seulement, après vérification des 6 points."],["Les retirer (23 stories)","Q16 et Q17 (vision cloud) perdent leur socle ou sont à réécrire."]],
+reco:"Garder, comme la décision 19 de départ et le rapport : coût d'une image négligeable, 8 modèles sur 11 la lisent. Jouer les 6 vérifications (moins de 1 centime) avant L9, surtout Gemini et le multiplicateur de gpt-6-luna.",
+where:["_bmad-output/implementation-artifacts/essai-images-cloud.md","tools/bench/v2l8_image_trial.py","PR #288 (fusionnée)","décisions 19 et 20"]},
+{id:"C9",k:"K2",g:1,t:"Relecture avant le code : K2, « Qu'est-ce que c'est ? » sur les libellés techniques",pr:["lec"],
+ctx:"K2 ajoutera un petit bouton « ? » après chaque libellé technique de l'interface (titres de volets, jauge, colonnes du bilan Dépense, onglets RAG et MCP) qui ouvre le glossaire sur le terme. La spec veut votre relecture de la liste des libellés avant le code.",
+todo:["Relire la liste des libellés dans `stories.yaml` (story K2) et dire lesquels garder, retirer, ajouter."],cmds:[],
+cost:"10 min.",unl:"**K2 (V22)**.",
+opts:[["Liste validée telle quelle","K2 part."],["Liste amendée (précisez)","La fiche est corrigée avant le code."]],
+reco:"Valider : un test de la story vérifie que chaque libellé a une clé d'interface et un terme de glossaire en fr, en, de.",
+where:["_bmad-output/specs/spec-harness-lab-idees-reserve-2026-12/stories.yaml (id K2)"]},
+{id:"C10",k:"K6",g:1,t:"Relecture avant le code : K6, scénario « La facture »",pr:["lec"],
+ctx:"Un scénario du module « Cache », avant « Le cache de Claude », avec un modèle cloud tarifé : mémoire courte et prompt système allumés, quatre prompts qui allongent la conversation ; la consigne fait ouvrir « Dépense » puis « Détail par appel » pour voir l'entrée grandir à chaque appel, puis « Vider la conversation ». Le plafond est expliqué, pas atteint. Avec un modèle local, l'encadré de K5 dit pourquoi le scénario demande le cloud.",
+todo:["Relire la consigne et la place du scénario ; confirmer qu'il reste cloud seulement."],cmds:[],cost:"10 min.",unl:"**K6 (V22)** ; K9 (V23) attend aussi K6.",
+opts:[["Valider","K6 part."],["Amender la consigne (précisez)","Fiche corrigée avant code."]],
+reco:"Valider : le scénario ne s'adresse qu'au cloud, sans prix écrit en dur, et K5 (déjà livrée) gère le cas local.",
+where:["stories.yaml de spec-harness-lab-idees-reserve-2026-12 (K6)"]},
+{id:"C11",k:"K9",g:1,t:"Relecture avant le code : K9, défi « Brique mystère »",pr:["lec"],
+ctx:"Un scénario hors modules : la séance tire au hasard une brique parmi des candidates (mémoire courte, prompt système, mémoire globale, outils, skills), allume les autres et masque le panneau des briques. L'apprenant envoie des prompts, lit Contexte LLM et Orchestration, devine la brique, puis rouvre le panneau. Rien n'est verrouillé ; la disposition enregistrée ne change pas. K9 pose le contrat « masquer un volet sans le mémoriser » que K8 réutilise.",
+todo:["Relire la liste des candidates et la consigne."],cmds:[],cost:"10 min.",unl:"**K9 (V23) → K8 (V23) → K13 (V24) → K14 (V25)**.",
+opts:[["Valider","K9 part après K1 et K6."],["Amender candidates ou consigne","Fiche corrigée."]],
+reco:"Valider les cinq candidates si chacune est bien visible dans Contexte LLM (condition posée par la fiche).",
+where:["stories.yaml de spec-harness-lab-idees-reserve-2026-12 (K9)"]},
+{id:"C12",k:"K10",g:1,t:"Relecture avant le code : K10, défi « Trouve la faille »",pr:["lec"],
+ctx:"Sur la page Sécurité, trois missions sans consigne pas à pas, cochées par la séance quand elles réussissent : lecture d'un fichier confidentiel bloquée ; adresse e-mail masquée par les garde-fous ; envoi refusé par l'apprenant (H5). Une quatrième facultative : écriture GitHub refusée. Chaque mission a un indice replié. Les missions restent cochées après « Réinitialiser ».",
+todo:["Relire les missions et les indices (`content/security_missions.yaml` sera créé par la story)."],cmds:[],cost:"10 min.",unl:"**K10 (V22)**.",
+opts:[["Valider","K10 part."],["Amender missions ou indices","Fiche corrigée."]],
+reco:"Valider, en gardant « jamais la solution d'office ». Rappel : la mission 2 dépend de l'extra garde-fous (C19).",
+where:["stories.yaml de spec-harness-lab-idees-reserve-2026-12 (K10)"]},
+{id:"C13",k:"K8",g:1,t:"Relecture avant le code : K8, mode découverte avec le parcours guidé",pr:["lec"],
+ctx:"Quand le parcours guidé est actif, chaque module déclare les volets qu'il montre ; les autres passent en puce « s'ouvre au module n », rouvrables d'un clic, sans rien verrouiller ni mémoriser. Exemple : au module 1, seuls le panneau des briques, la Vue humain et Contexte LLM sont ouverts, Orchestration dit « s'ouvre au module 2 ». Parcours éteint ou projection : aucun changement.",
+todo:["Valider les volets montrés par module (tableau à écrire dans `scenarios.yaml`)."],cmds:[],cost:"15 min.",unl:"**K8 (V23)** ; K13 (V24) et K14 (V25) attendent K8.",
+opts:[["Valider les volets proposés","K8 part après K9."],["Amender (précisez)","Fiche corrigée."]],
+reco:"Valider une fois K9 relue : K8 réutilise son contrat de volet masqué.",
+where:["stories.yaml de spec-harness-lab-idees-reserve-2026-12 (K8)"]},
+{id:"C14",k:"P9 / v1.5",g:1,t:"Recette de l'incrément 1 d'« Évaluer l'agent » (bloque P9 seulement)",pr:["app","loc","cle","cible"],
+ctx:"L'incrément 1 d'« Évaluer l'agent » (version 1.6.2) a un cahier de recette, jamais coché (30 cases). La décision 15 recommande de le faire avant le run (≈ 1 h sur le PC cible) ; sinon seule P9 (module « Planifier et déléguer ») l'attend. Le cahier couvre un modèle réel, le réseau, un fournisseur cloud (A3) et la lecture humaine. Prérequis : HarnessLab lancé depuis main, un modèle local chargé, réseau ouvert, une clé cloud valide pour A3.",
+todo:["Ouvrir `cahier-recette-v1-5.md` et cocher la section A (poste de développement) ; noter chaque écart (un écart devient un correctif).","Le correctif D7 (libellé allemand « „Agent bewerten“ öffnen ») est livré en 1.6.2 : à vérifier avec les tests ci-dessous puis le scénario E2E agent_case_form."],
+cmds:["uv run pytest -q --tb=short tests/test_content_language.py tests/test_agent_eval_ui.py"],
+cost:"≈ 1 h (décision 15). Coût cloud de A3 : quelques centimes (estimation).",unl:"**P9 (V22)** seulement.",
+opts:[["Faire la recette maintenant","P9 peut partir après P2, P4, P7."],["La différer","Seule P9 attend ; le reste du run avance."]],
+reco:"La différer sans inconvénient : seule P9 est concernée, en vague V22. La faire le jour où vous avez le PC cible sous la main.",
+where:["_bmad-output/implementation-artifacts/cahier-recette-v1-5.md","décision 15"]},
+{id:"C15",k:"Q10",g:2,t:"Banc Q10 : combien de temps prend la construction d'une structure par le modèle local ?",pr:["cible","loc"],
+ctx:"Wiki, arbre PageIndex, graphe et RAPTOR pourront être construits par le modèle local sur « Mes documents » (Q9). Le banc mesure, par structure et par taille (2 000, 5 000 et 10 000 caractères d'Exemplia), les secondes par appel, tokens, pic de mémoire et réponses illisibles ou coupées. Le rapport livré est un gabarit « non mesuré » (faux générateur). L'objectif de 2 min par construction en direct est à valider ; la borne `[user_docs] live_rebuild_max_chars` n'est pas encore écrite dans harness-lab.toml.",
+todo:["Lancer le banc avec le modèle par défaut (PowerShell, une ligne ; il isole déjà les données et retire la clé).","Valider l'objectif de 2 min et la borne avant de l'écrire dans harness-lab.toml."],
+cmds:["Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue; $env:HARNESS_LAB_DATA_DIR = Join-Path $env:TEMP (\"hl-q10-\" + (Get-Date -Format yyyyMMddHHmmss)); uv run python tools/bench/local_rebuild_bench.py run --model-path ($env:LOCALAPPDATA + \"\\HarnessLab\\models\\Qwen3.5-2B-Q4_K_M.gguf\") --window 4096 --objective-s 120"],
+cost:"Estimation : 20 à 40 min, aucun coût d'API.",unl:"**Q9 (V18, avec Q3)** (dépend de « Q10 mesuré ») → Q11, Q12 (V19 à V20).",
+opts:[["Rejouer et fixer la borne","Q9 part avec une borne mesurée."],["Garder l'objectif de 2 min sans mesure","Q9 part avec une borne par défaut prudente à définir ; risque d'une construction trop longue en direct."]],
+reco:"Rejouer : la commande est prête et isolée. C'est la seule façon de dire à l'apprenant « construction en direct possible jusqu'à N caractères ».",
+where:["_bmad-output/implementation-artifacts/banc-structures-locales.md","PR #314 (fusionnée)"]},
+{id:"C16",k:"J6",g:2,t:"J6 : mesurer la vitesse d'indexation des embeddings (measured_ms_per_chunk)",pr:["cible","loc"],
+ctx:"Quand on rend actif un autre embedding, HarnessLab estime la durée de reconstruction de l'index. Tant qu'aucune vitesse n'est mesurée ni déclarée, la page écrit « durée inconnue ». Il faut mesurer, sur le PC cible, `measured_ms_per_chunk` de chaque embedding déclaré et l'écrire dans la configuration.",
+todo:["Reconstruire l'index avec chaque embedding GGUF déclaré (Modèles > Autres modèles > « Reconstruire l'index » ; ou `scripts/build_rag_index.py --model <id>`, avec HARNESS_LAB_DATA_DIR isolé) et noter la durée par extrait.","Je n'ai pas trouvé de commande dédiée à cette mesure dans les sources lues : à confirmer."],
+cmds:["$env:HARNESS_LAB_DATA_DIR = Join-Path $env:TEMP (\"hl-j6-\" + (Get-Date -Format yyyyMMddHHmmss)); uv run python scripts/build_rag_index.py --model <id de l'embedding>"],
+cost:"Estimation : 5 à 15 min par embedding. Aucun coût.",unl:"Rien de bloquant : amélioration d'un affichage de J6 (fusionnée, #312).",
+opts:[["Mesurer et déclarer","« Durée inconnue » disparaît."],["Laisser","Aucun effet sur le run."]],reco:"À faire en passant, sans urgence.",
+where:["journal du 2026-12-21 03:09 (J6) dans run-autonome.md","docs/modeles.md, section « Autres modèles »"]},
+{id:"C17",k:"J14/J16",g:2,t:"Compression : rejouer « surprise » sur un vrai GGUF et le résumé avec un vrai LLM cloud",pr:["cible","loc","cle"],
+ctx:"Les variantes de compression (J14) et leur vue « Comparer » (J16) sont fusionnées et testées avec de faux moteurs. Jamais essayés sur un vrai modèle : la variante « surprise » (logits par lot de llama-cpp-python, durée sur le PC cible) et son affichage dans « Comparer » ; le résumé et « Envoyer et comparer » avec un vrai LLM cloud ; le résumé servi par llama-server.",
+todo:["Lancer HarnessLab avec un vrai GGUF ; Harnais > carte Compression > choisir « surprise », faire un tour, puis « Comparer les variantes ».","Avec une clé : « Envoyer et comparer » sur un modèle cloud après lecture de ce qui part et du coût estimé (texte de 2 000 caractères)."],cmds:[],
+cost:"Cloud : moins de 1 centime par texte (estimation) ; plafond de séance applicable.",unl:"Aucune story ; confirme J14 et J16. Liée à C6 (verdict du banc J13).",
+opts:[["Faire la recette (fiches B2.8-06, B2.8-07)","Les « non essayés » de la 2.8.0 sont levés."],["Reporter","Les limites restent écrites au CHANGELOG."]],reco:"Après C6 : la même séance de mesure sert aux deux.",where:["journal 2026-12-21 04:30 (J14), 09:35 (J16)","CHANGELOG 2.8.0 > Limites"]},
+{id:"C18",k:"N6",g:2,t:"N6 : un vrai Qwen3 servi reçoit-il le lecteur hermes ?",pr:["srv","loc"],
+ctx:"N6 corrige la règle qui choisit le lecteur d'appels d'outils d'un modèle servi par llama-server (SmolLM3 ne reçoit plus un lecteur qu'il ne sait pas relire). La fixture de test vient du gabarit officiel de Qwen3 ; jamais vérifié sur un vrai GGUF.",
+todo:["Charger un vrai GGUF Qwen3 par llama-server ou Ollama dans HarnessLab, lancer un scénario avec outils et vérifier le lecteur (Journal / diagnostic)."],cmds:[],cost:"15 min.",unl:"Rien : confirme N6 (#285). Même séance que C1 (llama-server).",
+opts:[["Vérifier","N6 confirmée."],["Reporter","Reste dans les limites."]],reco:"À grouper avec C1.",where:["deferred-work.md (entrée N6)","journal 2026-12-21 00:30"]},
+{id:"C19",k:"J2 / E2E",g:2,t:"Extra « garde-fous » : E2E guardrails_on jamais joué, téléchargement de la toxicité",pr:["app","loc","net"],
+ctx:"Depuis la 2.7.0, le scénario « Garde-fous : masquer, puis bloquer » se lit sans se jouer quand l'extra `guardrails` est absent : l'E2E `guardrails_on` a toujours été sauté. J2 a aussi rendu le classifieur de toxicité téléchargeable comme les autres modèles (il ne se télécharge plus en silence). J7 a aligné les boutons. Il reste à rejouer ces points avec l'extra installé. Prompt Guard 2 demande un jeton Hugging Face (fichier ou HF_TOKEN) et l'acceptation de la licence de Meta.",
+todo:["Installer l'extra, puis lancer l'E2E de la tranche.","Télécharger la toxicité (carte Garde-fous), et la carte RAG pendant un téléchargement lancé depuis Autres modèles."],
+cmds:["uv sync --extra guardrails --inexact","uv run --with playwright==1.56.0 python tools/e2e/run_e2e.py --channel msedge --only guardrails_on"],
+cost:"≈ 15 min (estimation). Taille des téléchargements non précisée dans les sources lues.",unl:"Rien : levée des limites 2.7.0 ; le défi K10 (C12) en profite.",
+opts:[["Rejouer","Limite 2.7.0 levée."],["Reporter","Reste en limite."]],reco:"À faire à l'occasion de la recette B2.7-01.",where:["journal 2026-12-21 01:09 (J2), 02:58 (J7)","CHANGELOG 2.7.0 > Limites"]},
+{id:"C20",k:"Q7 / K12",g:2,t:"E2E de l'atelier RAG à rejouer (Self-RAG, étape par étape) et spec de G5 à corriger",pr:["app","loc","cible"],
+ctx:"Self-RAG (Q7) et « Comparer étape par étape » (K12) n'ont pas pu être joués en E2E de bout en bout sur le poste de développement. De plus, la grammaire de G5 est inutilisable pour les verdicts de Self-RAG : la spec est à corriger.",
+todo:["Jouer les E2E sur un poste qui finit une exécution RAG, avec le classifieur local installé.","Corriger la spec (grammaire de G5)."],
+cmds:["uv run --with playwright==1.56.0 python tools/e2e/run_e2e.py --channel msedge --only rag rag_rerank rag_lab_self_rag rag_lab_views rag_lab_compare_steps"],
+cost:"≈ 20 min (estimation).",unl:"Rien de bloquant.",opts:[["Rejouer","Lève la limite."],["Reporter","—"]],reco:"Ordre à respecter : `rag rag_rerank` avant `rag_lab*` (même séance).",where:["journal 2026-12-21 01:47 (Q7), 02:22 (K12)"]},
+{id:"C21",k:"P5",g:2,t:"P5 : trois confirmations sur les règles de permission",pr:["lec"],
+ctx:"Les règles de permission (H1 et H5) sont livrées. Trois choix de l'agent attendent votre confirmation.",
+todo:["Confirmer (Q1) qu'une règle fournie ne se retire pas.","Confirmer que le « * » final d'un chemin réseau est accepté.","Confirmer qu'une redirection vers un autre hôte est refusée."],cmds:[],cost:"5 min.",unl:"Rien.",
+opts:[["Les trois confirmées","Rien à changer."],["Une à changer (précisez)","Petit correctif."]],reco:"Confirmer : choix prudents, cohérents avec l'esprit de H1.",where:["journal 2026-12-21 01:28 et 02:35 (P5)","PR #306"]},
+{id:"C22",k:"Q13",g:2,t:"Q13 : export OKF sans les pages RH par défaut ?",pr:["lec"],
+ctx:"L'export du LLM Wiki exclut par défaut les pages des documents réservés aux RH (profil `no_hr`). À confirmer.",
+todo:["Confirmer le défaut, ou demander une case pour les inclure."],cmds:[],cost:"2 min.",unl:"Rien.",opts:[["Défaut sans RH confirmé","Rien."],["Option pour inclure","Petite story."]],reco:"Garder « sans RH » : un export est un fichier qui sort de l'application.",where:["journal 2026-12-21 01:48 (Q13)","PR #298"]},
+{id:"C23",k:"P6 / P7",g:2,t:"Compaction : critère à amender, rejeu du cache, annonce dans la Vue humain",pr:["srv","loc"],
+ctx:"P6 : le critère 1 de la story dit « cause compaction » alors que le code écrit `clear_tool_results` : amender le critère. P7 : rejouer la relecture du cache après un retrait avec llama-server ; décider d'annoncer le retrait dans la Vue humain (avec le report de P6 : carte de débordement).",
+todo:["Amender le critère 1.","Rejouer avec llama-server.","Décider de l'annonce."],cmds:[],cost:"15 min.",unl:"Rien.",opts:[["Annoncer le retrait dans la Vue humain","Petite story."],["Ne pas l'annoncer","L'état « activé / désactivé » dans la carte suffit."]],reco:"Ne pas annoncer : l'orchestrateur a déjà retiré la règle correspondante, l'état est écrit dans le menu (journal 02:57).",where:["journal 2026-12-21 01:48 (P6), 02:44 et 02:57 (P7)"]},
+{id:"C24",k:"K1",g:2,t:"K1 : relire les six descriptions de « Ce qui se clique »",pr:["app"],
+ctx:"La spec ne donnait pas les textes ; l'agent a écrit six descriptions (ligne ▸, carte-question, puce de filtre, terme du glossaire, bouton grisé, puce d'un volet masqué) dans l'aide-mémoire des raccourcis.",
+todo:["Ouvrir l'aide-mémoire, lire la section, corriger les textes (clés `common.k1_ui`, fr, en, de)."],cmds:[],cost:"10 min.",unl:"Rien.",opts:[["Textes validés","—"],["Textes à corriger","Petit correctif de contenu."]],reco:"Relire en même temps que la fiche B2.8-08.",where:["journal 2026-12-21 01:47 (K1)","PR #291"]},
+{id:"C25",k:"Q14",g:2,t:"Q14 : un journal d'avant Q14 affiche-t-il bien « non mesuré » ?",pr:["app"],
+ctx:"« Comparer deux tours » compte appels, lectures et coût ; un ancien journal doit afficher « non mesuré ».",
+todo:["Ouvrir un journal enregistré avant la 2.8.0 dans Comparer."],cmds:[],cost:"5 min.",unl:"Rien.",opts:[["Vérifié","—"],["À corriger","—"]],reco:"Même vérification que la fiche B2.8-20.",where:["journal 2026-12-21 02:02 (Q14)","PR #304"]},
+{id:"C26",k:"Clés",g:3,t:"Vraies clés Mistral et OpenRouter (v2.3.0)",pr:["cle","app"],
+ctx:"Le catalogue de modèles des fournisseurs (liste gardée 24 h, clé par fournisseur) a été testé avec un faux fournisseur. La recette avec de vraies clés Mistral et OpenRouter n'est pas faite.",
+todo:["Modèles > carte du fournisseur > saisir la clé > « Tester » > « Actualiser » > choisir un modèle de la liste > un tour.","Fixer d'abord un plafond de séance bas dans Dépense.","Vérifier qu'aucune clé n'apparaît dans une réponse, le Journal ou une erreur."],cmds:[],
+cost:"Quelques centimes par fournisseur (estimation) ; fixez un plafond de séance de 1 $. La liste d'OpenRouter se lit sans clé.",unl:"Rien : lève la limite de la 2.3.0.",
+opts:[["Faire la recette avec plafond 1 $","Limite levée."],["Reporter","—"]],reco:"À grouper avec C14 (même poste, mêmes clés).",where:["_bmad-output/implementation-artifacts/spec-fournisseurs-cloud-catalogue.md","CHANGELOG 2.3.0 > Limites"]},
+{id:"C27",k:"GPU T7",g:3,t:"Recette sur une vraie carte graphique (T7 du budget mémoire)",pr:["gpu","srv","cible"],
+ctx:"Le budget mémoire est proportionnel à la RAM, la carte NVIDIA est détectée et un Ollama qui tient en mémoire vidéo est accepté même au-delà du budget RAM. Poste du 2026-12-18 (32 Go, NVIDIA) : Nemotron 3.5 Bolt E4B accepté. Reste : vérifier sur un poste à carte graphique la fiche (« estimé en mémoire vidéo ») et la ligne mémoire du diagnostic, et sur le PC cible (16 Go sans carte) que la durée du lancement est inchangée (CA1).",
+todo:["Poste avec carte NVIDIA : charger via Ollama un modèle plus gros que le budget RAM, lire « estimé en mémoire vidéo », ouvrir la fiche (part en mémoire vidéo).","PC cible 16 Go : chronométrer le lancement et comparer à la 2.2.0."],cmds:[],cost:"30 min ; aucun coût.",unl:"Rien.",
+opts:[["Faire les deux vérifications","Limite levée."],["Reporter","—"]],reco:"À faire quand vous aurez sous la main une machine avec carte graphique.",where:["_bmad-output/implementation-artifacts/spec-budget-memoire-adapte-au-poste.md (T7)"]},
+{id:"C28",k:"RAG",g:4,t:"Atelier RAG : embed_passages en erreur et « Modèle incompatible » sur le PC de dev",pr:["app","loc","cible"],
+ctx:"Pendant le run A à H, les E2E `rag_lab` échouaient sur le poste de développement (`embed_passages` en erreur, llama-cpp « Modèle incompatible »), y compris sur main. Une recette de l'atelier RAG sur un autre poste dira si c'est propre au poste ou un vrai défaut.",
+todo:["Lancer l'atelier RAG (Construire une chaîne, Comparer) sur le PC cible avec le modèle d'embedding téléchargé depuis l'interface.","Lire le Journal du diagnostic en cas d'erreur."],cmds:[],cost:"30 min.",unl:"Rien directement ; Q2 à Q5 ajoutent des documents à cet atelier.",opts:[["Recette faite : OK","Le défaut était propre au poste."],["Erreur reproduite","Un correctif est à ouvrir."]],reco:"À faire avant Q2 (V14), pour partir d'un atelier sain.",where:["run-autonome-audit-externe-2026-12-19.md (G2, 2026-12-20 20:08 et 20:21)"]},
+{id:"C29",k:"H6",g:4,t:"H6 (dictée vocale) gardée en réserve",pr:["lec"],ctx:"La dictée vocale n'est pas ouverte (décision 5 du run A à H). Elle reste en réserve ; le lot I (serveur partagé) est reporté après A à H et J à Q.",todo:["Dire si H6 reste en réserve."],cmds:[],cost:"—",unl:"Rien.",opts:[["En réserve","—"],["La rouvrir","À spécifier."]],reco:"Laisser en réserve.",where:["_bmad-output/implementation-artifacts/run-autonome-audit-externe-2026-12-19.md"]},
+{id:"C30",k:"LFM3",g:4,t:"LFM3 en chargement direct (llama-cpp-python) : jamais vérifié",pr:["srv","cible"],
+ctx:"LFM3 marche via llama-server (écarts corrigés en 1.7.2) mais le chargement direct par llama-cpp-python n'a jamais été vérifié. C'est exactement la commande 2 de l'essai N0 (C1) ; la décision 34 n'autorise la mise à jour de llama-cpp-python (0.3.35 → 0.3.38) que si LFM3 charge ET que le modèle par défaut garde ses mesures.",
+todo:["Rien de plus que C1, commande 2."],cmds:[],cost:"Voir C1.",unl:"N5 (V14) et N8 (V18).",opts:[["Traité dans C1","—"]],reco:"Répondre « Levé » une fois la commande 2 de C1 jouée.",where:["voir C1","run-autonome-lfm3-2026-10-28.md"]},
+{id:"C31",k:"Lot I",g:4,t:"Lot I, déploiement Scaleway : banc local I0 (a) et clé révoquée",pr:["cible","cle"],
+ctx:"Le lot I prépare un HarnessLab sur serveur partagé. I0 mesure la charge : (b) et (c) sur Scaleway ont été faites ; reste le banc local (a), à jouer sur un PC calme (CPU < 25 %, RAM libre > 6 Go). La clé Scaleway a été révoquée : refaire `scw init` avant toute nouvelle mesure. Journal du lot : branche `chore/etat-run-lot-i` (`run-autonome-lot-i.md`). Les vagues V1 à V4 du lot I attendent la fin de J à Q.",
+todo:["Depuis un worktree de main : le banc local, environ 40 min.","Refaire `scw init` si une mesure Scaleway est nécessaire."],
+cmds:["uv run python tools/bench_server/bench_sessions.py --sessions 10 50 100 150","scw init"],
+cost:"≈ 40 min en local, aucun coût. Scaleway : budget d'essai < 2 € fixé au départ.",unl:"Lot I (V1 à V4) après J à Q ; I5 attend I0, I1, I2.",
+opts:[["Jouer I0 (a) sur un PC calme","Mesure complète pour dimensionner max_sessions."],["Reporter","Le lot I ne démarre de toute façon pas avant la fin de J à Q."]],reco:"Reporter jusqu'à la reprise du lot I ; pas urgent. Ne pas lancer avec un E2E ou une suite de tests en cours (mesure faussée).",where:["branche chore/etat-run-lot-i : _bmad-output/implementation-artifacts/run-autonome-lot-i.md","tools/bench_server/README.md"]},
+{id:"C32",k:"Textes",g:4,t:"Relectures de textes de l'audit : lignes « À faire » (A1) et consignes témoins (E3)",pr:["lec"],ctx:"Le journal du run A à H note des relectures en attente : A1 (lignes « À faire », todo_text fr), E3 (trois consignes témoins : bare_llm, rag, hooks). Je n'ai pas pu établir dans les sources lues si elles ont été faites depuis.",todo:["Dire si c'est déjà tranché."],cmds:[],cost:"15 min si à faire.",unl:"Rien.",opts:[["Déjà fait","—"],["À faire","—"]],reco:"Répondre « Levé » si c'est déjà fait. Les textes témoins sont dans docs/audit-externe/e3-consignes-temoins-2026-12-20.md (fichier de la partie A, à sauver).",where:["run-autonome-audit-externe-2026-12-19.md (A1 2026-12-19 18:25, E3 2026-12-20 11:34)"]},
+{id:"C33",k:"Branches",g:5,t:"Branche d'état du run et PR #318 ; fin de run",pr:["lec"],
+ctx:"La branche `chore/etat-run-2026-12-20` est remplacée par `chore/etat-run-2026-12-21` (PR brouillon #318, « état du run J à Q, sprint 3 »). La PR d'état se fusionne en fin de run ; le run est en pause, donc #318 reste brouillon.",
+todo:["Rien à faire maintenant. À la reprise : fusionner #318 en fin de run, proposer une version (2.9.0 serait la suite logique), faire le récapitulatif.","Optionnel : supprimer l'ancienne branche chore/etat-run-2026-12-20 si elle est devenue inutile."],cmds:["gh pr view 318"],cost:"—",unl:"Fin de run.",opts:[["Garder en l'état jusqu'à la reprise","—"],["Fusionner #318 maintenant","L'état est publié sur main ; les agents ne le modifient plus."]],reco:"Garder en brouillon : l'état doit rester modifiable à la reprise.",where:["PR #318"]},
+{id:"C34",k:"Branche lot I",g:5,t:"Branche chore/etat-run-lot-i sans PR",pr:["lec"],ctx:"Le journal du lot I (`run-autonome-lot-i.md`) vit sur la branche `chore/etat-run-lot-i` (dernier commit : « I0 mesures Scaleway fusionnées (#274) »). Aucune PR ouverte : elle n'est donc ni relue ni sur main.",todo:["Décider : PR d'état dédiée (brouillon), ou laisser telle quelle jusqu'à la reprise du lot I."],cmds:[],cost:"—",unl:"Reprise du lot I.",opts:[["Laisser","Aucun risque tant qu'elle est poussée (je n'ai pas vérifié qu'elle l'est)."],["Ouvrir une PR brouillon","Le journal est visible sur GitHub."]],reco:"Ouvrir une PR brouillon pour ne pas la perdre.",where:["branche chore/etat-run-lot-i"]},
+{id:"C35",k:"Specs",g:5,t:"Deux références de décision à corriger dans les specs",pr:["lec"],ctx:"Le journal du 2026-12-20 23:58 note : `stories.yaml` (P0, l. 526) et `SPEC.md` (l. 191) de spec-harness-lab-v2-agents citent « décision 6 » pour le plafond de 2 $ (c'est la décision 20) ; M0 et M4 citent « décision 10 » (c'est la décision 24).",todo:["Accord pour corriger (petit commit de documentation à la reprise)."],cmds:[],cost:"—",unl:"Rien.",opts:[["Corriger","—"],["Laisser","Confusion possible pour les agents."]],reco:"Corriger.",where:["run-autonome.md, journal du 2026-12-20 23:58"]},
+{id:"C36",k:"Captures",g:5,t:"Limites restantes : captures non régénérées, échecs E2E connus",pr:["lec"],ctx:"Les captures de `tools/e2e/screenshots/` n'ont pas été régénérées depuis la 2.3.0 ; `llm_loop` (cas cloud A, exemple) dépasse l'écran à 1366 × 768 (791 px) ; les scénarios `rag_lab*` demandent `rag rag_rerank` dans la même séance. Rien de bloquant.",todo:["Décider si on régénère les captures à la prochaine release."],cmds:[],cost:"—",unl:"Rien.",opts:[["Régénérer à la prochaine version","—"],["Laisser","—"]],reco:"Régénérer avec la prochaine release.",where:["CHANGELOG 2.3.0 à 2.6.0 > Limites"]},
+{id:"C37",k:"settings.json",g:5,t:"Incident : settings.json de %LOCALAPPDATA%\\HarnessLab écrasé deux fois",pr:["lec"],ctx:"Le 2026-12-21, `settings.json` a été écrasé à 01:53 (revue de K3 : script de mesure sans dossier de données isolé, 40 fausses entrées probed_models) puis recréé à 08:18:41 (modèle cloud Mistral Nemo sélectionné, origine non établie ; un seul script lancé sans HARNESS_LAB_DATA_DIR : compression_variants.py commands). Vous n'aviez pas choisi Mistral Nemo. À votre demande, l'orchestrateur a envoyé le fichier à la corbeille à 09:28 : HarnessLab repart de ses réglages par défaut. Aucune autre écriture sous %LOCALAPPDATA%\\HarnessLab (audit.log, clés, modèles inchangés). La règle d'isolation est ajoutée à regles-dev.md.",todo:["Au prochain lancement : re-choisir le modèle, la langue et la vue ; vérifier que les clés sont toujours là.","Garder la règle du haut de ce cahier pour les bancs."],cmds:[],cost:"—",unl:"Rien.",opts:[["Pris en compte","—"],["Origine à creuser","—"]],reco:"Répondre « Levé » ; rien d'autre à faire côté Anaël.",where:["journal 2026-12-21 01:53, 08:27, 09:27, 09:28"]}
+];
+
+TAGS.net="réseau + téléchargement";
+const KEY="harnesslab-cahier-recette-2026-12-21-v1";
+let S={f:{},p:{},a:{}};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r));}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function md(s){return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>");}
+function el(tag,attrs,html){const e=document.createElement(tag);for(const k in(attrs||{})){if(k==="class")e.className=attrs[k];else e.setAttribute(k,attrs[k]);}if(html!=null)e.innerHTML=html;return e;}
+function tagsHtml(pr){return pr.map(function(t){return '<span class="tag'+(t==="cle"?" cost":"")+'">'+esc(TAGS[t]||t)+'</span>';}).join(" ");}
+function refsHtml(r){if(!r||r==="—")return "";return r.split(", ").map(function(x){const m=x.match(/^(.+):(\d+)$/);return m?'<a href="'+GH+m[2]+'" target="_blank" rel="noopener">'+esc(m[1])+" #"+m[2]+"</a>":esc(x);}).join(", ");}
+const FS=[["","Non testé"],["ok","OK"],["ko","KO"],["rev","À revoir"]];
+const PS=[["","Pas de réponse"],["ok","Levé"],["ko","Pas encore"],["rev","Autre"]];
+const FL={"":"Non testé",ok:"OK",ko:"KO",rev:"À revoir"};
+const PL={"":"",ok:"levé",ko:"pas encore",rev:"autre"};
+function answerBox(kind,id,opts,ph){
+  const box=el("div",{class:"ans"});const btns=el("div",{class:"btns"});
+  const st=(S[kind][id]||{});
+  opts.forEach(function(o){
+    if(o[0]==="")return;
+    const b=el("button",{type:"button","data-v":o[0],"aria-pressed":String(st.s===o[0])},esc(o[1]));
+    b.addEventListener("click",function(){const cur=S[kind][id]||{};cur.s=(cur.s===o[0])?"":o[0];S[kind][id]=cur;save();refresh();});
+    btns.appendChild(b);
+  });
+  const ta=el("textarea",{placeholder:ph,"aria-label":"Commentaire "+id});ta.value=st.c||"";
+  ta.addEventListener("input",function(){const cur=S[kind][id]||{};cur.c=ta.value;S[kind][id]=cur;save();});
+  box.appendChild(btns);box.appendChild(ta);return box;
+}
+function list(items,ordered){return "<"+(ordered?"ol":"ul")+">"+items.map(function(i){return "<li>"+md(i)+"</li>";}).join("")+"</"+(ordered?"ol":"ul")+">";}
+function renderB(){
+  const root=document.getElementById("bRoot");root.innerHTML="";
+  FEATURES.forEach(function(ver){
+    const sec=el("section",{"data-ver":ver.v});
+    sec.appendChild(el("h3",null,"Version "+esc(ver.v)+" — "+esc(ver.d)+' <span class="pill" data-vc="'+ver.v+'"></span>'));
+    sec.appendChild(el("p",{class:"muted"},esc(ver.intro)));
+    ver.items.forEach(function(it){
+      const id=it[0];
+      const d=el("details",{class:"card","data-id":id,"data-pr":it[6].join(" ")});
+      d.appendChild(el("summary",null,'<span class="id">'+esc(id)+'</span><span class="tt">'+esc(it[1])+'</span><span class="pill" data-sp="'+id+'"></span>'));
+      const b=el("div",{class:"body"});
+      b.innerHTML=(it[2]&&it[2]!=="—"?'<h4>Story / PR</h4><p>'+refsHtml(it[2])+"</p>":"")+'<h4>Où regarder</h4><p>'+md(it[3])+"</p><h4>Étapes</h4>"+list(it[4].split(" | "),true)+"<h4>Résultat attendu</h4><p>"+md(it[5])+"</p><h4>Prérequis</h4><p>"+tagsHtml(it[6])+"</p>";
+      b.appendChild(answerBox("f",id,FS,"Écart constaté, capture, remarque…"));
+      d.appendChild(b);sec.appendChild(d);
+    });
+    if(ver.hidden){const f=el("details",{class:"fold"});f.innerHTML="<summary>Sans recette visible ("+esc(ver.v)+")</summary><p class=\"muted\">"+md(ver.hidden)+"</p>";sec.appendChild(f);}
+    root.appendChild(sec);
+  });
+}
+function renderC(){
+  const root=document.getElementById("cRoot");root.innerHTML="";
+  let lastG=0;
+  POINTS.forEach(function(p){
+    if(p.g!==lastG){lastG=p.g;root.appendChild(el("h3",{"data-g":p.g},esc(GROUPS[p.g])));}
+    const d=el("details",{class:"card","data-id":p.id,"data-pr":p.pr.join(" ")});
+    d.appendChild(el("summary",null,'<span class="id">'+esc(p.id)+'</span><span class="tt">'+esc(p.k)+" · "+esc(p.t)+'</span><span class="pill" data-sp="'+p.id+'"></span>'));
+    const b=el("div",{class:"body"});
+    let h="<h4>Contexte</h4><p>"+md(p.ctx)+"</p><h4>Ce que vous devez faire</h4>"+list(p.todo,false);
+    if(p.cmds&&p.cmds.length){h+='<h4>Commandes (PowerShell, depuis la racine d\'un clone du dépôt)</h4>'+p.cmds.map(function(c){return "<pre>"+esc(c)+"</pre>";}).join("");}
+    h+="<h4>Durée et coût</h4><p>"+md(p.cost)+"</p><h4>Ce que cela débloque</h4><p>"+md(p.unl)+"</p><h4>Options</h4>"+p.opts.map(function(o){return '<p class="opt"><b>'+esc(o[0])+"</b> — "+md(o[1])+"</p>";}).join("")+"<h4>Recommandation</h4><p>"+md(p.reco)+"</p><h4>Où lire</h4>"+list(p.where,false)+"<h4>Prérequis</h4><p>"+tagsHtml(p.pr)+"</p>";
+    b.innerHTML=h;b.appendChild(answerBox("p",p.id,PS,"Votre décision, le choix d'option, une consigne…"));
+    d.appendChild(b);root.appendChild(d);
+  });
+}
+function applyFilters(){
+  const fs=document.getElementById("fB").value,fp=document.getElementById("fBp").value;
+  document.querySelectorAll("#bRoot details.card").forEach(function(d){
+    const s=(S.f[d.dataset.id]||{}).s||"";
+    const okS=(fs==="all")||(fs===(s||"none"));
+    const okP=(fp==="all")||d.dataset.pr.split(" ").indexOf(fp)>=0;
+    d.style.display=(okS&&okP)?"":"none";
+  });
+  const cs=document.getElementById("fC").value,cp=document.getElementById("fCp").value;
+  document.querySelectorAll("#cRoot details.card").forEach(function(d){
+    const s=(S.p[d.dataset.id]||{}).s||"";
+    const okS=(cs==="all")||(cs===(s||"none"));
+    const okP=(cp==="all")||d.dataset.pr.split(" ").indexOf(cp)>=0;
+    d.style.display=(okS&&okP)?"":"none";
+  });
+}
+function refresh(){
+  let nb=0,ok=0,ko=0,rev=0;
+  FEATURES.forEach(function(v){let n=0,o=0;v.items.forEach(function(it){nb++;n++;const s=(S.f[it[0]]||{}).s||"";if(s==="ok"){ok++;o++;}else if(s==="ko")ko++;else if(s==="rev")rev++;});const e=document.querySelector('[data-vc="'+v.v+'"]');if(e)e.textContent=o+" / "+n+" OK";});
+  let np=POINTS.length,pa=0,pl=0;
+  POINTS.forEach(function(p){const s=(S.p[p.id]||{}).s||"";if(s)pa++;if(s==="ok")pl++;});
+  const aN=document.querySelectorAll("input[data-a]").length,aD=Array.prototype.filter.call(document.querySelectorAll("input[data-a]"),function(i){return i.checked;}).length;
+  document.getElementById("cA").textContent="A : "+aD+" / "+aN+" faits";
+  document.getElementById("cB").textContent="B : "+ok+" OK, "+ko+" KO, "+rev+" à revoir, "+(nb-ok-ko-rev)+" non testées / "+nb;
+  document.getElementById("cC").textContent="C : "+pa+" / "+np+" répondus ("+pl+" levés)";
+  document.querySelectorAll("details.card[data-id]").forEach(function(d){
+    const id=d.dataset.id,isP=/^C\d+$/.test(id);const st=((isP?S.p:S.f)[id]||{}).s||"";
+    d.dataset.s=st;const sp=d.querySelector('[data-sp="'+id+'"]');
+    if(sp){sp.textContent=isP?(PL[st]||"à répondre"):FL[st];sp.className="pill"+(st?" "+st:"");}
+    d.querySelectorAll(".ans button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.v===st));});
+  });
+  applyFilters();
+}
+function fillFilters(){
+  function sel(id,opts){const s=document.getElementById(id);opts.forEach(function(o){s.appendChild(el("option",{value:o[0]},esc(o[1])));});s.addEventListener("change",applyFilters);}
+  sel("fB",[["all","Tous les statuts"],["none","Non testé"],["ok","OK"],["ko","KO"],["rev","À revoir"]]);
+  sel("fC",[["all","Toutes les réponses"],["none","Sans réponse"],["ok","Levé"],["ko","Pas encore"],["rev","Autre"]]);
+  const pr=[["all","Tous prérequis"]].concat(Object.keys(TAGS).map(function(k){return [k,TAGS[k]];}));
+  sel("fBp",pr);sel("fCp",pr);
+}
+function buildText(){
+  const L=[];L.push("Cahier de recette HarnessLab 2026-12-21 (v2.2.0 à v2.8.0) — mes réponses");L.push("");
+  L.push("## Points en suspens");
+  let any=false;
+  POINTS.forEach(function(p){const s=S.p[p.id]||{};if(!s.s&&!(s.c||"").trim())return;any=true;
+    L.push(p.id+" "+p.k+" : "+(PL[s.s]||"sans réponse")+((s.c||"").trim()?" — "+s.c.trim().replace(/\s*\n\s*/g," / "):""));});
+  if(!any)L.push("(aucune réponse)");
+  const un=POINTS.filter(function(p){return !(S.p[p.id]||{}).s;}).map(function(p){return p.id;});
+  L.push("Sans réponse : "+(un.length?un.join(", "):"aucun"));
+  L.push("");L.push("## Fiches KO ou À revoir");
+  let bad=false;
+  FEATURES.forEach(function(v){v.items.forEach(function(it){const s=S.f[it[0]]||{};if(s.s==="ko"||s.s==="rev"){bad=true;L.push(it[0]+" "+it[1]+" : "+FL[s.s]+((s.c||"").trim()?" — "+s.c.trim().replace(/\s*\n\s*/g," / "):""));}});});
+  if(!bad)L.push("(aucune)");
+  const cm=[];FEATURES.forEach(function(v){v.items.forEach(function(it){const s=S.f[it[0]]||{};if(s.s==="ok"&&(s.c||"").trim())cm.push(it[0]+" OK — "+s.c.trim().replace(/\s*\n\s*/g," / "));});});
+  if(cm.length){L.push("");L.push("## Fiches OK commentées");cm.forEach(function(x){L.push(x);});}
+  let nOk=0,nTot=0;FEATURES.forEach(function(v){v.items.forEach(function(it){nTot++;if((S.f[it[0]]||{}).s==="ok")nOk++;});});
+  L.push("");const doneA=Object.keys(S.a).filter(function(k){return S.a[k];});L.push("Recette : "+nOk+" OK sur "+nTot+" fiches. Partie A : "+(doneA.length?doneA.join(", ")+" faits":"aucune case cochée")+".");
+  return L.join("\n");
+}
+function msg(t){const m=document.getElementById("copyMsg");m.textContent=t;setTimeout(function(){m.textContent="";},4000);}
+document.getElementById("btnCopy").addEventListener("click",function(){
+  const t=buildText();
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){msg("Copié.");},fallback);}else fallback();
+  function fallback(){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");msg("Copié.");}catch(e){msg("Copie impossible : utilisez l'export .md.");}document.body.removeChild(ta);}
+});
+document.getElementById("btnCopy2").addEventListener("click",function(){document.getElementById("btnCopy").click();});
+document.getElementById("btnMd").addEventListener("click",function(){
+  const blob=new Blob([buildText()+"\n"],{type:"text/markdown;charset=utf-8"});const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="reponses-cahier-recette-2026-12-21.md";document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(a.href);},1000);msg("Fichier exporté. Si rien ne se télécharge (page ouverte sur claude.ai), utilisez « Copier mes réponses ».");
+});
+document.getElementById("btnReset").addEventListener("click",function(){
+  const b=this;
+  if(!b.dataset.armed){b.dataset.armed="1";b.dataset.label=b.textContent;b.textContent="Confirmer : tout effacer (définitif)";setTimeout(function(){if(b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.label;}},6000);return;}
+  delete b.dataset.armed;b.textContent=b.dataset.label;
+  S={f:{},p:{},a:{}};save();renderB();renderC();document.querySelectorAll("input[data-a]").forEach(function(i){i.checked=false;});refresh();msg("Tout est réinitialisé.");
+});
+document.querySelectorAll("input[data-a]").forEach(function(i){i.checked=!!S.a[i.dataset.a];i.addEventListener("change",function(){S.a[i.dataset.a]=i.checked;save();refresh();});});
+fillFilters();renderB();renderC();refresh();
+
+</script>
+</body>
+</html>
