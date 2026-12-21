@@ -268,3 +268,68 @@ def test_install_prompt_guard_route_requires_the_licence_box(monkeypatch) -> Non
     )
     assert answer.status_code == 409 and saved == []
     assert "hf_x" not in answer.text
+
+
+# ---------- J7: the toxicity classifier's « Télécharger » on the brick's card ----------
+
+
+def _declared_session() -> AppSession:
+    """A session whose config declares the shipped classifiers (`[[guardrails.models]]`)."""
+    from harness_lab import config
+
+    session = booted_session(FakeEngine(output="ok"), values=config.load_config().values)
+    session._guardrails_missing = None
+    return session
+
+
+def _toxicity_card(session: AppSession) -> dict:
+    return next(g for g in session._guardrails_card() if g["id"] == "toxicity")
+
+
+def test_toxicity_card_offers_the_shared_download_while_its_files_are_missing(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setattr("harness_lab.config.models_dir", lambda: tmp_path)
+    session = _declared_session()
+    model = session.cfg.guardrail_model("toxicity")
+    card = _toxicity_card(session)
+    assert card["status"] == "not_installed"
+    assert card["modes"] == [] and card["examples"] == []
+    # The target is the one of the « Autres modèles » card: one route, one download.
+    assert card["download"]["target"] == f"guardrail:{model.id}"
+    assert card["download"]["label_text"].startswith("Télécharger (")
+    assert card["download"]["label_text"].endswith(" Mo)")
+    assert "Autres modèles" in card["install_text"]
+    # The other two guardrails are untouched.
+    others = {g["id"]: g for g in session._guardrails_card()}
+    assert "download" not in others["pii"]
+
+
+def test_toxicity_card_shows_the_progress_while_its_target_downloads(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setattr("harness_lab.config.models_dir", lambda: tmp_path)
+    session = _declared_session()
+    target = f"guardrail:{session.cfg.guardrail_model('toxicity').id}"
+    session.state = "download"
+    session._downloading_target = target
+    card = _toxicity_card(session)
+    assert card["status"] == "loading"
+    assert card["download"] is None
+    assert card["download_target"] == target
+    session._downloading_target = "rag_embedding"  # another download: the offer stays
+    assert _toxicity_card(session)["status"] == "not_installed"
+    session.state = "idle"
+    session._downloading_target = None
+
+
+def test_toxicity_card_is_the_usual_switch_once_its_files_are_there(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("harness_lab.config.models_dir", lambda: tmp_path)
+    session = _declared_session()
+    for entry in session.cfg.guardrail_model("toxicity").files:
+        path = tmp_path / entry.path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x" * entry.size)
+    card = _toxicity_card(session)
+    assert "download" not in card
+    assert [m["id"] for m in card["modes"]] == ["block", "flag", "off"]

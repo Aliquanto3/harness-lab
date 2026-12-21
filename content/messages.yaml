@@ -2101,6 +2101,7 @@ guardrails:
   toxicity:
     model_noun: "du classifieur de toxicité"
     not_installed: "Non installé : le classifieur de toxicité est à télécharger (page Modèles, onglet Autres modèles)."
+    download_label: "Télécharger ({size} Mo)"
   # CAP-6: neutral, fabricated examples (brouillon validé de guardrails.md), never real
   # dangerous content; the button never shows the example's text, only its label.
   examples:

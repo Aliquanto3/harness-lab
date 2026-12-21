@@ -345,6 +345,9 @@ main:
     reset: "Réinitialiser"
   trigger:
     model: "Déclenché par le modèle"
+  other_models_link:
+    label: "Voir dans Autres modèles"
+    label_for: "Voir {model} dans Autres modèles"
   bricks:
     waiting_harness: "En attente du harnais…"
     link_hint: "Survolez une brique : elle s'éclaire dans le contexte, l'orchestration et le schéma."
@@ -1589,6 +1592,9 @@ llm:
   distribution_list: "Candidats du token choisi"
 
 rag:
+  other_models_link:
+    label: "Voir dans Autres modèles"
+    label_for: "Voir {model} dans Autres modèles"
   page_title: "HarnessLab — Atelier RAG"
   chain: "Chaîne {label}"
   rank:

@@ -22,6 +22,7 @@ import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installDetails } from "./install-hint.js"; // B5b
+import { otherModelsLink } from "./other-models-link.js"; // J7
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
 import { renderMarkdown } from "./markdown.js";
@@ -1672,6 +1673,8 @@ function downloadParts(brick) {
     stop.addEventListener("click", () => postIntention("/api/intentions/stop", {}).catch(() => {}));
     return [progress, stop];
   }
+  // J7: where the same download is followed and chosen, in « Autres modèles ».
+  const seeAll = brick.download ? otherModelsLink("main", brick.download.target, brick.label_text, "brick-other-models") : null;
   let offer = null;
   if (brick.download) {
     const body = { target: brick.download.target };
@@ -1695,6 +1698,7 @@ function downloadParts(brick) {
     parts.push(why);
   }
   if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
+  if (seeAll) parts.push(seeAll);
   button.addEventListener("click", offer.run);
   return parts;
 }
@@ -1736,6 +1740,7 @@ function rerankParts(brick, offReason = null) {
     box.appendChild(button);
     // A refusal (409) is said here when the card's own offer does not already say it.
     if (store.downloadError && !brick.download && !brick.build_index) box.appendChild(el("p", "force-error", store.downloadError));
+    box.appendChild(otherModelsLink("main", option.download.target, option.label_text, "brick-other-models")); // J7
   }
   return [box];
 }
@@ -1755,9 +1760,13 @@ function guardrailsParts(brick) {
       const chip = { not_installed: "is-off", loading: "is-off", error: "is-flagged" }[guardrail.status] || "is-off";
       row.appendChild(el("span", `status-chip ${chip}`, t(`main.bricks.status.${guardrail.status}`)));
       if (guardrail.install_text) row.appendChild(el("p", "brick-reason", guardrail.install_text));
+      if (guardrail.download) row.append(...toxicityDownloadParts(guardrail)); // J7
       const install = installDetails(guardrail.install_command); // B5b
       if (install) row.appendChild(install);
-      if (guardrail.status === "loading" && store.sessionState?.state === "download") row.append(...jobProgressParts("install-stop:injection"));
+      if (guardrail.status === "loading" && store.sessionState?.state === "download") {
+        row.append(...jobProgressParts(`install-stop:${guardrail.id}`));
+        if (guardrail.download_target) row.appendChild(otherModelsLink("main", guardrail.download_target, guardrail.label_text, "brick-other-models")); // J7
+      }
       else if (guardrail.needs_token) row.appendChild(tokenForm(idle));
       list.appendChild(row);
       continue;
@@ -1797,6 +1806,22 @@ function guardrailsParts(brick) {
     list.appendChild(row);
   }
   parts.push(list);
+  return parts;
+}
+
+// J7: « Télécharger » for the toxicity classifier (the `guardrail:<id>` target, the one of the
+// « Autres modèles » card: one route, one download at a time) and the link to that card. Greyed,
+// with the session's reason written beside it, while another download or a turn is running.
+function toxicityDownloadParts(guardrail) {
+  const state = store.sessionState?.state;
+  const button = el("button", "brick-edit brick-download", guardrail.download.label_text);
+  button.type = "button";
+  button.dataset.focusKey = `download:guardrails:${guardrail.id}`;
+  setUnavailable(button, state !== "idle" ? store.sessionState?.reason_text || t("common.busy") : null);
+  button.addEventListener("click", () => ragAction("/api/intentions/download_model", { target: guardrail.download.target }));
+  const parts = [button];
+  if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
+  parts.push(otherModelsLink("main", guardrail.download.target, guardrail.label_text, "brick-other-models"));
   return parts;
 }
 

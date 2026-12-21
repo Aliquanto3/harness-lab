@@ -4156,6 +4156,9 @@ class AppSession:
                     }
                 cards.append(card)
                 continue
+            if guardrail == "toxicity" and (offer := self._toxicity_offer()) is not None:
+                cards.append(offer)
+                continue
             mode = self._guardrails.modes[guardrail]
             flag_key = "flag_pii" if guardrail == "pii" else "flag"
             modes = [
@@ -4193,6 +4196,38 @@ class AppSession:
                 }
             )
         return cards
+
+    def _toxicity_offer(self) -> dict[str, Any] | None:
+        """J7: the toxicity classifier's card while its files are not on the disk: the same
+        `guardrail:<id>` target as the « Autres modèles » card (no second download), its
+        « Télécharger » while idle, `loading` (the shared progress) while it downloads.
+        None once the files are there, or when no valid model is declared."""
+        model = self.cfg.guardrail_model("toxicity")
+        if model is None:
+            return None
+        missing = download_module.missing_files(model.files, config.models_dir())
+        if not missing:
+            return None
+        target = f"guardrail:{model.id}"
+        card: dict[str, Any] = {
+            "id": "toxicity",
+            "label_text": self._t("guardrails.labels.toxicity"),
+            "mode": "off",
+            "modes": [],
+            "examples": [],
+            "install_text": self._t("guardrails.toxicity.not_installed"),
+            "download": None,
+        }
+        # Read without the session lock: the caller may hold it, and a stale read only
+        # shows the previous state for one render.
+        if self.state == "download" and self._downloading_target == target:
+            return card | {"status": "loading", "install_text": None, "download_target": target}
+        size = self._n(max(1, round(sum(f.size for f in missing) / 1_000_000)))
+        label = self._t("guardrails.toxicity.download_label", size=size)
+        return card | {
+            "status": "not_installed",
+            "download": {"target": target, "label_text": label},
+        }
 
     def install_guardrails_extra(self) -> str:
         """Story 13, class (b): `uv sync --extra guardrails --inexact` in the running `uv`

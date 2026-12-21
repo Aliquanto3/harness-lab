@@ -44,6 +44,7 @@ const view = {
   cards: new Map(), // card key → { node, model, signature }
   groups: new Map(), // category id → { section, grid, title }
   lastAnnounce: 0,
+  aimed: new URLSearchParams(location.search).get("cible"), // J7: the card a link points at
 };
 const els = {};
 
@@ -269,6 +270,20 @@ function apply() {
   drawCards();
   renderUndeclared(undeclared);
   applyFilters();
+  aimAtCard();
+}
+
+// J7: a link of a brick or of the RAG workshop (`?cible=<download target>`) opens the tab on
+// its card: scrolled to, focused (once), marked for the eye.
+function aimAtCard() {
+  if (!view.aimed) return;
+  const card = [...view.cards.values()].find((c) => c.model.download_target === view.aimed);
+  view.aimed = null;
+  if (!card) return;
+  card.node.classList.add("is-aimed");
+  card.node.tabIndex = -1;
+  card.node.scrollIntoView({ block: "center" });
+  card.node.focus({ preventScroll: true });
 }
 
 function drawCards() {
