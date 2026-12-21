@@ -537,3 +537,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:40 · J14 · review · passe 2 (Opus) : les 12 correctifs tiennent, 0 Important, 1 low corrigé (pas de « Inchangé » après un arrêt), 1 low reporté (retour au modèle précédent après UnsupportedArchitecture pendant un résumé local) · b4d7dc05
 - 2026-12-21 08:42 · J16 · dev · fini (Sonnet) : bouton « Comparer les variantes », colonnes côte à côte, grisage avec raison, rappel et coût avant tout envoi cloud, variante active inchangée ; 12 tests, E2E compression other_models 56/0 · bd380f8a
 - 2026-12-21 08:42 · J16 · second-avis · lancé (Haiku) · 21217cd9
+- 2026-12-21 08:45 · J16 · second-avis · 2 medium (dépense cloud perdue si arrêt ou échec après l'appel ; accord donné sur un texte, autre texte envoyé), 8 low, 3 info · 21217cd9
+- 2026-12-21 08:45 · J16 · review · passe 1 lancée (Opus) · 21217cd9
