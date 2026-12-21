@@ -440,3 +440,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:35 · P5 · review · passe 1 (Opus) : 1 medium corrigé (outils MCP publics sortis des règles : un « Autoriser *(*) » laissait partir un appel MCP avec jeton), 4 low corrigés (motif « ** » en temps linéaire, hôte IDNA, limite des motifs écrite, règle trop longue) ; redirection vers un autre hôte gardée refusée (fiche contradictoire, choix le plus sûr) ; PR #306 · 9786e476
 - 2026-12-21 02:35 · P5 · review · passe 2 lancée (Sonnet) · 9786e476
 - 2026-12-21 02:35 · P5 · attente humaine · confirmer Q1 (règle fournie non retirable), « * » final d'un chemin réseau, redirection vers un autre hôte refusée · 9786e476
+- 2026-12-21 02:36 · J5 · second-avis · 3 medium (course avec un chargement en cours, carte fausse après échec d'écriture, ancien reranker libéré avant de savoir si le nouveau se charge), 8 low dont settings.json réécrit avec une seule clé s'il est illisible · 142fe7e0
+- 2026-12-21 02:36 · J5 · review · passe 1 lancée (Opus) · 142fe7e0
