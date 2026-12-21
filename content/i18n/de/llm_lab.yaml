@@ -554,6 +554,13 @@ compare:
   lane_b_text: "B"
   waiting_text: "Warten auf das Ende von A."
   empty_text: "Noch nichts."
+  twice_zero_button_text: "Zweimal bei Temperatur 0"
+  twice_zero_intro_text: >-
+    Derselbe Prompt, zweimal erzeugt, A dann B, mit den Einstellungen aus Stufe 3 und
+    Temperatur 0: Die Einstellungen B oben werden nicht verwendet. Das Urteil unter den
+    beiden Antworten sagt, ob sie identisch sind oder ab welchem Wort sie abweichen.
+  twice_zero_running_text: "Zwei Generierungen bei Temperatur 0: A, dann B…"
+  twice_zero_verdict_label_text: "Urteil:"
 
 window:
   title_text: "Das Fenster, Token für Token"

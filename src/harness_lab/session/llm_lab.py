@@ -237,6 +237,11 @@ class CompareText(_Strict):
     lane_b_text: str
     waiting_text: str
     empty_text: str
+    # K4: « Deux fois à température 0 ».
+    twice_zero_button_text: str
+    twice_zero_intro_text: str
+    twice_zero_running_text: str
+    twice_zero_verdict_label_text: str
 
 
 class StructuredText(_Strict):

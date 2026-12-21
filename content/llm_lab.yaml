@@ -568,6 +568,14 @@ compare:
   lane_b_text: "B"
   waiting_text: "En attente de la fin de A."
   empty_text: "Rien pour l'instant."
+  # K4: « Deux fois à température 0 ».
+  twice_zero_button_text: "Deux fois à température 0"
+  twice_zero_intro_text: >-
+    Le même prompt, généré deux fois, A puis B, avec les réglages de l'étape 3 et la
+    température à 0 : les réglages B ci-dessus ne servent pas. Le verdict, sous les deux
+    réponses, dit si elles sont identiques ou à partir de quel mot elles diffèrent.
+  twice_zero_running_text: "Deux générations à température 0 : A, puis B…"
+  twice_zero_verdict_label_text: "Verdict :"
 
 window:
   title_text: "La fenêtre, token après token"

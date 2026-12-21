@@ -13705,6 +13705,7 @@ def _llm_screen(r: Run) -> None:
     _candidates_unavailable(r, "llama-server", "llama-server")
     _distribution_unavailable(r, "llama-server", "llama-server")
     _lab_compare(r)
+    _lab_twice_zero(r)
 
     # Increment 3: the reasoning, on the fake llama-server (Qwen3.5's template).
     toggle = page.locator("#reasoning-toggle")
@@ -13950,6 +13951,35 @@ def _lab_compare(r: Run) -> None:
         f"{a_text[:40]!r} · {b_text[:40]!r} · {boxes}",
     )
     r.shot("64-llm-nu-comparaison", full_page=True)
+
+
+def _lab_twice_zero(r: Run) -> None:
+    """K4, on the fake llama-server: « Deux fois à température 0 » runs A then B at
+    temperature 0 and the session's verdict (B's end event) is written under the two lanes."""
+    page = r.page
+    page.fill("#llm-prompt", "Explique " + "très longuement " * 14)
+    button = page.locator("#twice-zero-button")
+    expect(button).to_be_enabled(timeout=10_000)
+    seq = r.ev.mark()
+    button.click()
+    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 60)
+    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
+    started = [e for e in r.ev.since(seq, "llm_generation_started") if e["context_id"] == "llm"]
+    verdict = last["payload"].get("twice_zero_text") or ""
+    shown = page.inner_text("#twice-zero-verdict")
+    lanes = page.locator("#compare-lanes").bounding_box()
+    box = page.locator("#twice-zero-verdict").bounding_box()
+    below = bool(lanes and box and box["y"] >= lanes["y"] + lanes["height"] - 1)
+    r.check(
+        [e["payload"]["sampling"]["temperature"] for e in started] == [0, 0]
+        and last["payload"]["twice_zero_verdict"] in ("identical", "different")
+        and verdict
+        and verdict in shown
+        and below
+        and "T 0 " in page.inner_text("#compare-b .compare-lane-sampling") + " ",
+        "« Deux fois à température 0 » : A et B à 0, verdict de la séance sous les deux voies",
+        f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
+    )
 
 
 def _lab_compare_stopped(r: Run) -> None:

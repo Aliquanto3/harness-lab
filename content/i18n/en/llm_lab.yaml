@@ -545,6 +545,13 @@ compare:
   lane_b_text: "B"
   waiting_text: "Waiting for A to finish."
   empty_text: "Nothing yet."
+  twice_zero_button_text: "Twice at temperature 0"
+  twice_zero_intro_text: >-
+    The same prompt, generated twice, A then B, with the settings of stage 3 and the
+    temperature at 0: settings B above are not used. The verdict, under the two answers,
+    says whether they are identical or from which word they differ.
+  twice_zero_running_text: "Two generations at temperature 0: A, then B…"
+  twice_zero_verdict_label_text: "Verdict:"
 
 window:
   title_text: "The window, token after token"

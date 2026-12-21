@@ -55,7 +55,13 @@ from harness_lab.bricks.contract import (
     load_default_system_prompt,
 )
 from harness_lab.bricks.registry import BRICKS, check_panel_groups, check_unique_ids
-from harness_lab.cloud import active_model, chat_fields, fill, load_cloud_content
+from harness_lab.cloud import (
+    active_model,
+    chat_fields,
+    fill,
+    load_cloud_content,
+    usd_price_fr,
+)
 from harness_lab.compression import headroom_adapter
 from harness_lab.compression.port import (
     CompressionContent,
@@ -10550,6 +10556,7 @@ class AppSession:
             "session_state": {"state": state, "reason_text": reason_text},
             "tokenizer": self._tokenizer_state(),
             "sampling": self._lab_sampling(),
+            "twice_zero": self._lab_twice_zero(),  # K4
             "last_load": self._last_load(tip),
             "reasoning": self._lab_reasoning(),
             "structured": self._structured_info(),  # G5
@@ -10813,6 +10820,21 @@ class AppSession:
             "source_text": source_text,
         }
 
+    def _lab_twice_zero(self) -> dict[str, Any]:
+        """K4: what the page says before « Deux fois à température 0 »: with a priced cloud
+        model, that two paid calls go out and the session's spending cap (the cost itself
+        comes after each call); with a cloud model without declared prices, that two calls
+        go out whose cost HarnessLab neither computes nor counts against the cap (CAP-4
+        counts priced calls only, as everywhere else); `None` for a local model."""
+        with self._lock:
+            cloud = self._cloud
+        if cloud is None:
+            return {"cost_text": None}
+        if cloud.pricing is None:
+            return {"cost_text": self._t("session.llm_lab.twice_zero.cost_unpriced")}
+        cap = usd_price_fr(self.cfg.max_session_usd, self._language)
+        return {"cost_text": self._t("session.llm_lab.twice_zero.cost", cap=cap)}
+
     @staticmethod
     def _last_load(tip: int) -> list[dict[str, Any]]:
         """Story 29: the envelopes of the last model load up to `tip` (started, its steps,
@@ -10902,13 +10924,27 @@ class AppSession:
         sampling_b: Sampling,
         reasoning: bool = False,
         candidates: bool = False,
+        twice_zero: bool = False,
     ) -> str:
         """Intention `llm_compare` (story 5 of 2026-09-30, class b): the same prompt generated
         with two samplings, `llm{n}.a` then `llm{n}.b`, one after the other (never in
         parallel, local engine as cloud model), under one `llm_lab` state held from A's start
         to B's end; accepted in `idle` only, as `llm_generate`. « Arrêter » stops the whole
-        comparison. The live distribution is A's. Returns `llm{n}`."""
+        comparison. The live distribution is A's. Returns `llm{n}`.
+        K4 `twice_zero`: A and B both at temperature 0 with A's other settings (`sampling_b`
+        is ignored); a cloud model that does not take the temperature is refused. The session
+        compares the two answers word by word and says the verdict in B's end event."""
+        twice: dict[str, Any] | None = None
+        if twice_zero:
+            sampling_a = replace(sampling_a, temperature=0.0)
+            sampling_b = sampling_a
+            twice = {}
         with self._memory_lock, self._lock:
+            cloud = self._cloud
+            if twice_zero and cloud is not None and "temperature" not in cloud.sampling:
+                raise SendRefused(
+                    Message("session.llm_lab.twice_zero.not_settable", provider=cloud.provider)
+                )
             request_id, cancel, memory = self._lab_begin(reasoning, candidates)
         self._emit_state()
         self._executor.submit(
@@ -10920,6 +10956,7 @@ class AppSession:
             cancel,
             candidates,
             memory,
+            twice,
         )
         return request_id
 
@@ -10932,18 +10969,37 @@ class AppSession:
         cancel: CancelToken,
         candidates: bool,
         memory: dict[int, dict[str, Any]] | None,
+        twice: dict[str, Any] | None = None,
     ) -> None:
         """A, then B unless « Arrêter » came: then B ends `cancelled` without starting (the
-        page's column B says so). The session goes back to `idle` once, after both."""
+        page's column B says so). The session goes back to `idle` once, after both. `twice`
+        (K4): the dict A leaves its answer in, so that B's end carries the verdict."""
         first, second = f"{request_id}.a", f"{request_id}.b"
         try:
             self._run_lab(
-                first, prompt, samplings[0], reasoning, cancel, candidates, memory, release=False
+                first,
+                prompt,
+                samplings[0],
+                reasoning,
+                cancel,
+                candidates,
+                memory,
+                release=False,
+                twice=twice,
             )
             if not cancel.cancelled:
                 # B without the candidates: the live distribution is A's, B's would only cost
                 # a softmax over the vocabulary per token and fill the journal.
-                self._run_lab(second, prompt, samplings[1], reasoning, cancel, False, release=False)
+                self._run_lab(
+                    second,
+                    prompt,
+                    samplings[1],
+                    reasoning,
+                    cancel,
+                    False,
+                    release=False,
+                    twice=twice,
+                )
                 return
             with scoped(**self._lab_scope(second)):
                 zero = self._n(0)
@@ -11382,8 +11438,11 @@ class AppSession:
         continuation: Sequence[int] = (),
         max_tokens: int | None = None,
         raw: bool = False,
+        twice: dict[str, Any] | None = None,
     ) -> None:
         """One user message rendered by the model's template (AD-4), no brick, no history;
+        K4 `twice`: « Deux fois à température 0 », A leaves its answer in it, B's end event
+        carries the verdict (`_twice_zero_verdict`);
         the local call through `_call_model` (one `llm_token` per token), the cloud call
         through `run_call` directly (no `context_reconciled`, no `_ratio`). The main
         context's engine state is saved around it, else the next turn says why it reads
@@ -11401,6 +11460,7 @@ class AppSession:
         cloud_used = False
         touched, saved = False, None
         index = 0
+        answer_parts: list[str] = []  # K4: the answer's text, the reasoning left out
 
         def token(
             text: str,
@@ -11418,6 +11478,8 @@ class AppSession:
                 with self._lock:
                     memory[index] = {"token_text": text} | top
             counts[channel] = counts.get(channel, 0) + 1
+            if twice is not None:
+                answer_parts.extend(t for c, t in (parts or []) if c == "text")
             payload = LlmTokenPayload(
                 request_id=request_id,
                 index=index,
@@ -11595,6 +11657,8 @@ class AppSession:
                         if ended.get("read_tps")
                         else {}
                     )
+                    if twice is not None:
+                        self._twice_zero_close(twice, request_id, ended, answer_parts, cloud_used)
                     payload = LlmGenerationEndedPayload.model_validate(
                         in_language(ended, self._language)
                     )
@@ -11608,6 +11672,53 @@ class AppSession:
                 finally:
                     if release:
                         self._lab_release(request_id)
+
+    def _twice_zero_close(
+        self,
+        twice: dict[str, Any],
+        request_id: str,
+        ended: dict[str, Any],
+        answer_parts: list[str],
+        cloud_used: bool,
+    ) -> None:
+        """K4 (AD-1): lane A keeps its answer; at B's end the session compares the two word by
+        word and adds the verdict to B's end event. No verdict unless both answers ended
+        `completed` or `limit` (a stopped or failed lane proves nothing). The local text says
+        the identity is expected; the cloud text states the observation only (HarnessLab does
+        not check the provider)."""
+        answer = "".join(answer_parts)
+        if request_id.endswith(".a"):
+            twice["a"] = (ended.get("status"), answer)
+            return
+        first = twice.get("a")
+        comparable = ("completed", "limit")
+        if first is None or first[0] not in comparable or ended.get("status") not in comparable:
+            return
+        words_a, words_b = first[1].split(), answer.split()
+        where = "cloud" if cloud_used else "local"
+        if not words_a and not words_b:
+            # Two answers without text (reasoning only, or the limit reached while reasoning):
+            # nothing to compare, so no « Identiques » that would mean nothing.
+            ended["twice_zero_verdict"] = "no_text"
+            ended["twice_zero_text"] = Message("session.llm_lab.twice_zero.no_text")
+            return
+        place = next(
+            (
+                i + 1
+                for i in range(max(len(words_a), len(words_b)))
+                if words_a[i : i + 1] != words_b[i : i + 1]
+            ),
+            None,
+        )
+        if place is None:
+            ended["twice_zero_verdict"] = "identical"
+            ended["twice_zero_text"] = Message(f"session.llm_lab.twice_zero.identical_{where}")
+            return
+        ended["twice_zero_verdict"] = "different"
+        ended["twice_zero_word"] = place
+        ended["twice_zero_text"] = Message(
+            f"session.llm_lab.twice_zero.different_{where}", word=self._n(place)
+        )
 
     def _lab_cloud_call(
         self,
