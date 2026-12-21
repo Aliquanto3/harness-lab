@@ -10522,7 +10522,7 @@ class AppSession:
     def _lab_dimensions(self, engine: Any) -> dict[str, Any]:
         """The model's sizes (story 29): the engine's own answer when it has `dimensions`,
         else the GGUF header of the file loaded; tolerated absent or failing (AD-16)."""
-        source_text = self._t("session.llm_lab.dimensions_unknown")
+        source_text: Any = self._t("session.llm_lab.dimensions_unknown")
         dims: dict[str, Any] | None = None
         read = getattr(engine, "dimensions", None)
         if read is not None:
@@ -10533,7 +10533,8 @@ class AppSession:
         with self._lock:
             active = self._active
         if dims:
-            source_text = str(dims.get("source_text") or source_text)
+            # N7: a `Message` kept (the adapters' source), rendered in the session's language.
+            source_text = dims.get("source_text") or source_text
         # N7: the file whose header gives the sizes: the loaded file, or a served model's
         # file when this disk can read it (llama-server's `/props` path, an Ollama blob).
         served = active is not None and active.kind == "server"
@@ -10550,8 +10551,9 @@ class AppSession:
         # Lot 6 of 2026-10-04 (D4): the family the file's header says, `unknown` for a
         # header unread; N7: a served model without a readable file says why.
         architecture = llm_lab.read_architecture(file, lang=self._language)
-        if served and architecture["family"] == "unknown":
-            source_text = f"{source_text} {self._t('session.llm_lab.dimensions_served_unread')}"
+        if served and file is None:
+            said = render(source_text, self._language)
+            source_text = f"{said} {self._t('session.llm_lab.dimensions_served_unread')}"
         return llm_lab.dimensions_payload(
             dims, source_text, lang=self._language, architecture=architecture
         )
