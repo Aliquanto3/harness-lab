@@ -504,3 +504,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 07:28 · J14 · second-avis · 4 medium (résumé coupé accepté comme bon, surprise sans arrêt ni délai, appel bas niveau jamais testé sur un vrai fichier, copie de l'état du moteur hors budget), 6 low, 1 info · ef1f92bf
 - 2026-12-21 07:28 · J14 · review · passe 1 lancée (Opus) · ef1f92bf
 - 2026-12-21 07:30 · J14 · review · passe 1 interrompue (pause du run) : aucun correctif écrit, 11 constats confirmés à corriger à la reprise · 9030e3e1
+- 2026-12-21 07:33 · Z2 · dev · interrompu (pause du run) : budget vérifié dès le clic pour le reranking, l'embedding n'avait pas le trou, doc réalignée ; reste une erreur du contrôle rapide à lire, l'E2E other_models et le rebase · a51c965a
+- 2026-12-21 07:33 · run · report · pause du run à la demande d'Anaël (redémarrage du PC) ; à la reprise : finir Z2, corriger les 11 constats de J14 (revue passe 1), puis J16 · —
