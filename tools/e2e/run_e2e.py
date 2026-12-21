@@ -16201,13 +16201,133 @@ def s_rag_lab(r: Run) -> None:
         r.goto_app()
 
 
+# K12: two fixed snapshots, as `snapshotOf` keeps them (rag-compare.js), drawn by `stepsView`
+# without a run. `drop`: kinds left out of a side; `fused`: the fusion's passages; `old`: a pin
+# of a version without `label_text` (unreadable for the view); `pre_q7`: no `decision_text`.
+_K12_STEPS_JS = """
+async ({ pinned, current, host }) => {
+  const { stepsView } = await import('/static/rag-compare.js');
+  const CHAIN = [['chunking', 'Chunking'], ['embedding', 'Embedding'],
+    ['vector_store', 'Vector store'],
+    ['vector_search', 'Dense retrieval'], ['lexical_search', 'BM25'], ['fusion', 'Fusion (RRF)'],
+    ['rerank', 'Reranking'], ['context', 'Prompt augmentation'], ['generation', 'Generation']];
+  const item = (doc, rank) => ({ key: `${doc}:0`, rank, title_text: `Doc ${doc}` });
+  const snap = ({ drop = [], fused = ['a', 'b'], old = false, pre_q7 = false, at }) => ({
+    question: 'Q', at, costs: {},
+    stages: CHAIN.filter(([kind]) => !drop.includes(kind)).map(([kind, label]) => {
+      const items = ['vector_search', 'lexical_search'].includes(kind)
+        ? [item('a', 1), item('b', 2)]
+        : ['fusion', 'rerank', 'context'].includes(kind) ? fused.map((d, i) => item(d, i + 1)) : [];
+      const stage = { kind, option: 'x', option_label_text: 'x', status: 'ok', items,
+        prompt_text: null,
+        output_text: kind === 'generation' ? 'Réponse' : '', final_answer: null };
+      if (!old) stage.label_text = label;
+      if (!pre_q7) stage.decision_text = '';
+      return stage;
+    }),
+  });
+  document.getElementById(host)?.remove();
+  const box = document.createElement('div');
+  box.id = host;
+  const view = stepsView(snap(pinned), snap(current));
+  view.open = true;
+  box.append(view);
+  document.body.append(box);
+}
+"""
+
+
+def s_rag_lab_compare_steps(r: Run) -> None:
+    """K12, no run: « Étape par étape » of « Comparer » drawn from two fixed snapshots. A pin
+    without reranking that parts from the current run at the fusion: « Premier écart : Fusion
+    (RRF) », opened on it (step 6 of 9); ▶ to « Reranking », absent on the pinned side; ◀ ◀ to
+    BM25, the same on both sides; drawn again, the step read stays. Two equal runs, and a pin
+    from before Q7 (no `decision_text`): « Aucun écart ». A pin without stage names: the view
+    says why it is missing. Back to `/`."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _goto_rag_lab(r)
+    host = "k12-steps"
+    steps = page.locator(f"#{host} details.rag-cmp-steps")
+    title = steps.locator(".rag-cmp-step-title")
+
+    def draw(pinned: dict[str, Any], current: dict[str, Any]) -> None:
+        page.evaluate(_K12_STEPS_JS, {"pinned": pinned, "current": current, "host": host})
+
+    try:
+        apart = {"drop": ["rerank"], "fused": ["a", "b"], "at": "t1"}
+        rerank = {"fused": ["b", "a"], "at": "t2"}
+        draw(apart, rerank)
+        r.check(
+            steps.locator(".rag-cmp-first-gap").inner_text() == "Premier écart : Fusion (RRF)"
+            and steps.get_attribute("data-first-gap") == "fusion"
+            and steps.locator(".rag-cmp-step").get_attribute("data-kind") == "fusion"
+            and title.inner_text() == "Étape 6 sur 9 : Fusion (RRF)"
+            and steps.locator(".rag-cmp-verdict").inner_text() == "Le résultat diffère.",
+            "Étape par étape : premier écart à la fusion, la vue s'y place",
+            steps.inner_text()[:240],
+        )
+        steps.locator(".diagram-step-next").click()
+        pinned_cell = steps.locator(".rag-cmp-step .rag-cmp-cell").first
+        r.check(
+            title.inner_text() == "Étape 7 sur 9 : Reranking"
+            and "is-absent" in (pinned_cell.get_attribute("class") or "")
+            and pinned_cell.inner_text() == "Étape absente de cette exécution."
+            and steps.locator(".rag-cmp-step .rag-cmp-cell").nth(1).locator("li").count() == 2
+            and steps.locator(".rag-cmp-verdict").inner_text()
+            == "Cette étape n'existe que d'un côté.",
+            "▶ : « Reranking » côté courant, absent côté épinglé",
+            steps.inner_text()[:240],
+        )
+        steps.locator(".diagram-step-prev").click()
+        steps.locator(".diagram-step-prev").click()
+        r.check(
+            title.inner_text() == "Étape 5 sur 9 : BM25"
+            and steps.locator(".rag-cmp-verdict").inner_text() == "Même résultat des deux côtés.",
+            "◀ ◀ : BM25, même résultat des deux côtés",
+            title.inner_text(),
+        )
+        draw(apart, rerank)
+        r.check(
+            title.inner_text() == "Étape 5 sur 9 : BM25",
+            "redessinée (un événement), la vue garde l'étape lue",
+            title.inner_text(),
+        )
+        draw({"at": "t3"}, {"at": "t4"})
+        same = steps.locator(".rag-cmp-first-gap").inner_text()
+        draw({"pre_q7": True, "at": "t5"}, {"at": "t6"})
+        pre_q7 = steps.locator(".rag-cmp-first-gap").inner_text()
+        no_gap = (
+            "Aucun écart : les deux exécutions passent par les mêmes étapes"
+            " avec les mêmes résultats."
+        )
+        r.check(
+            same == no_gap
+            and pre_q7 == no_gap
+            and title.inner_text() == "Étape 1 sur 9 : Chunking",
+            "deux exécutions égales, et une épingle d'avant Q7 : « Aucun écart »",
+            f"{same} | {pre_q7}",
+        )
+        draw({"old": True, "at": "t7"}, {"at": "t8"})
+        r.check(
+            steps.locator(".rag-cmp-steps-missing").is_visible()
+            and steps.locator(".rag-cmp-stepper").count() == 0,
+            "épingle d'une version antérieure : la vue dit pourquoi elle manque",
+            steps.inner_text()[:240],
+        )
+    finally:
+        page.evaluate(f"document.getElementById('{host}')?.remove()")
+        r.goto_app()
+
+
 def s_rag_lab_views(r: Run) -> None:
     """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the five tabs of
     `/rag` (1 Construire by default, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
     Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
-    another question: the differences marked, the costs by time), the pin kept after a reload
-    (and `#compare` opening the tab). Back to `/`."""
+    another question: the differences marked, the costs by time), K12's « Étape par étape »
+    under the four rows, opened on the first gap, the pin kept after a reload (and `#compare`
+    opening the tab). Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     _goto_rag_lab(r)
@@ -26088,6 +26208,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("rag_agentic", s_rag_agentic),
     ("rag_lab", s_rag_lab),
     ("rag_lab_views", s_rag_lab_views),  # V1.2 story 4
+    ("rag_lab_compare_steps", s_rag_lab_compare_steps),  # K12
     ("rag_lab_query", s_rag_lab_query),  # V1.2 story 5
     ("rag_lab_diagnosis", s_rag_lab_diagnosis),  # V1.2 story 9
     ("rag_lab_tree", s_rag_lab_tree),  # V1.2 story 16

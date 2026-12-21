@@ -12,6 +12,7 @@ const RETRIEVAL_KINDS = ["vector_search", "lexical_search", "fusion", "rerank"];
 const DECISION_STEPS = ["router", "passage_filter", "fallback", "grounding_check"];
 let pin = null; // the pinned run's snapshot
 let stepsOpen = false; // K12: « Étape par étape » stays open across the redraws
+let stepsAt = null; // K12: the step shown for the same two runs, { pair, kind }, kept across the redraws
 
 // ----- the pin: a run kept as a small snapshot, drawn beside the current one -----
 
@@ -249,7 +250,8 @@ function mergedKinds(pinned, current) {
 }
 
 // What a stage shows of a run, to tell whether two runs part there: its passages, else its words.
-const stageSignature = (s) => JSON.stringify([s.items.map((i) => i.key), s.kind === "generation" ? s.output_text : s.decision_text]);
+// A pin from before Q7 has no `decision_text`: read as empty, like the current run's, not as a gap.
+const stageSignature = (s) => JSON.stringify([s.items.map((i) => i.key), (s.kind === "generation" ? s.output_text : s.decision_text) ?? ""]);
 
 function stepFrames(pinned, current) {
   return mergedKinds(pinned, current).map((kind) => {
@@ -276,7 +278,8 @@ function stepCell(side, stage, other) {
   return cell;
 }
 
-function stepsView(pinned, current) {
+// Exported for the E2E `rag_lab_compare_steps`, which draws it from two fixed snapshots.
+export function stepsView(pinned, current) {
   const details = el("details", "rag-cmp-steps");
   details.open = stepsOpen;
   details.addEventListener("toggle", () => {
@@ -295,7 +298,11 @@ function stepsView(pinned, current) {
   );
   const host = el("div", "rag-cmp-stepper");
   const body = el("div", "rag-cmp-step");
+  // The same two runs drawn again (an event, a language): the step being read stays.
+  const pair = JSON.stringify([pinned.at ?? null, current.at ?? null, pinned.question, current.question]);
   const show = (frame, index) => {
+    if (!frame) return; // no stage on either side: nothing to draw
+    stepsAt = { pair, kind: frame.kind };
     body.dataset.kind = frame.kind;
     const title = el("h5", "rag-cmp-step-title", text("compare.steps_position_text", { n: index + 1, total: frames.length, name: frame.name }));
     const cells = el("div", "rag-cmp-cells");
@@ -305,9 +312,11 @@ function stepsView(pinned, current) {
     body.classList.toggle("is-diff", frame.apart);
   };
   details.append(host, body);
+  // Read before the frames are loaded: `load` shows the last one, and `show` notes it.
+  const kept = stepsAt?.pair === pair ? frames.findIndex((f) => f.kind === stepsAt.kind) : -1;
   const stepper = createStepper(host, { onShow: show, describe: (frame) => frame.name, liveText: text("compare.steps_last_text") });
-  for (const frame of frames) stepper.push(frame);
-  stepper.show(Math.max(first, 0));
+  stepper.load(frames);
+  stepper.show(kept >= 0 ? kept : Math.max(first, 0));
   return details;
 }
 
