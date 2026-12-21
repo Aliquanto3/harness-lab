@@ -334,3 +334,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:23 · P5 · dev · lancé (Opus, story de sécurité : fiche d'abord), RAM libre 5,0 Go · da90cafb
 - 2026-12-21 01:23 · J4 · review · passe 1 (Opus) : 3 medium corrigés (erreur sur la bonne carte, aucun chemin affiché, focus perdu à chaque relecture), 4 low corrigés, 1 rejeté (chemin des fichiers non déclarés gardé) ; E2E 57/57, CA9 17/17 ; PR #297 · c947e78c
 - 2026-12-21 01:23 · J4 · review · passe 2 lancée (Sonnet, ciblée) · c947e78c
+- 2026-12-21 01:24 · P5 · dev · fiche écrite (refuser puis autoriser puis demander, table dans content/permissions.yaml, repli sûr), 6 questions ouvertes · 8a365ad5
+- 2026-12-21 01:24 · P5 · second-avis · relecture de la fiche lancée (Haiku) · 8a365ad5
