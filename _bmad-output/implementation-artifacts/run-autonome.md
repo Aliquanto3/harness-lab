@@ -929,3 +929,4 @@ Règles de reprise : `git worktree prune` ; E2E jamais deux à la fois, `PYTHONU
 - 2026-12-21 01:13 · run · fusion · PR #293 MERGED 633052e2 (version 2.7.0)
 - 2026-12-21 01:13 · run · décision · tag v2.7.0 posé sur 633052e2 et release publiée · 633052e2
 - 2026-12-21 01:13 · run · clôture · run A à H terminé : 48 stories et correctifs R2 à R9 fusionnés, v2.7.0 publiée · 633052e2
+- 2026-12-21 01:20 · run · ménage · PR #294 fusionnée (journal versé sur main) ; worktrees hl2-* supprimés (les 7 derniers ne contenaient que des captures E2E) · da90cafb
