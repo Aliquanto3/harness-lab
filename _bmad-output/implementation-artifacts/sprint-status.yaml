@@ -1,7 +1,7 @@
 # Statuts des runs autonomes, dérivés du journal de run-autonome.md (lu par avancement-run).
 # Correspondance : epic 16 = retours du 27/10 (spec-harness-lab-retours-2026-10-27), 15 = V1.5 (spec-harness-lab-evaluer-l-agent), 13 = V1.3, 14 = V1.4,
 # 12 = V1.2 ; story N = id de son stories.yaml.
-last_updated: 2026-10-27 12:30
+last_updated: 2026-12-21 09:36
 development_status:
   epic-12: done
   12-1-corpus-exemplia-enrichi: done
@@ -75,3 +75,90 @@ development_status:
   c4-densite-page-modeles: done
   c5-interface-fournisseurs: done
   c6-page-securite-flux-catalogue: done
+  # Run J à Q du 2026-12-20 (run-autonome.md) : story N = id de son stories.yaml
+  # Lot J (spec-harness-lab-autres-modeles)
+  j1-registre-autres-modeles-route-lecture: done
+  j2-garde-fous-declares-telecharges-comme: done
+  j3-onglets-llm-autres-modeles-page: done
+  j4-contenu-onglet-autres-modeles-telechargement: done
+  j5-modele-actif-categorie-reranking-decision: done
+  j6-embedding-actif-reconstruction-index: done
+  j7-boutons-telechargement-disperses-alignes-onglet: done
+  j12-documentation-onglet-autres-modeles: done
+  j8-amendement-architecture-embedding-reranking-cloud: review
+  j9-embedding-cloud-brique-rag: backlog
+  j10-avertissement-corpus-part-hors-poste: backlog
+  j11-reranking-llm-cloud-actif: backlog
+  j13-banc-court-variantes-compression: done
+  j14-variantes-surprise-resume-port-compressor: done
+  j15-modeles-compression-telechargeables-llmlingua-2: backlog
+  j16-vue-comparer-variantes-compression: done
+  # Lot K (spec-harness-lab-idees-reserve-2026-12)
+  k1-fin-tour-annoncee-qui-se: done
+  k2-libelles-techniques: backlog
+  k3-repere-leger-moyen-ou-lourd: done
+  k4-deux-fois-temperature-0-atelier: done
+  k5-scenario-qui-demande-modele-cloud: done
+  k6-scenario-facture: backlog
+  k9-defi-brique-mystere: backlog
+  k10-defi-trouve-faille-page-securite: backlog
+  k7-carte-harnais-qui-se-remplit: done
+  k8-mode-decouverte-avec-parcours-guide: backlog
+  k11-ancres-construire-attaquer: done
+  k12-comparer-etape-etape: done
+  k13-enregistrer-tour-comme-exemple: backlog
+  k14-voir-exemple-enregistre: backlog
+  # Lots L, M, P (spec-harness-lab-v2-agents)
+  l0-banc-routage-tache-modele-leger: review
+  l1-contrats-partages-lots-m-p: done
+  l2-cible-modele-appel-socle-sans: backlog
+  l3-sous-agent-autre-modele-seance: backlog
+  l4-sous-agent-autre-modele-carte: backlog
+  l5-routeur-modeles-decision-debut-tour: backlog
+  l6-brique-routage-carte-etape-orchestration: backlog
+  l7-scenarios-textes-choisir-modele-selon: backlog
+  l8-essai-images-chez-modeles-cloud: done
+  l9-image-vers-modele-vision-format: backlog
+  l10-image-vers-modele-vision-joindre: backlog
+  m0-essai-a2a-1-0-forme: done
+  m1-equipe-agents-moteur-bornes-evenements: backlog
+  m2-equipe-agents-etape-equipe-contextes: backlog
+  m3-scenario-textes-coute-collaboration-a2a: backlog
+  m4-agent-distant-a2a-boucle-locale: backlog
+  p0-banc-modele-planifie-t-il: done
+  p1-planification-meta-outil-write-todos: backlog
+  p2-planification-liste-cocher-vue-humain: backlog
+  p3-sous-agents-roles-catalogue-agents: backlog
+  p4-sous-agents-roles-roles-carte: backlog
+  p5-regles-permission-h1-h5-table: done
+  p6-compaction-paliers-retirer-anciens-resultats: done
+  p7-compaction-paliers-jauge-deux-paliers: done
+  p9-module-planifier-deleguer-scenarios-cas: backlog
+  # Lots N, Q (spec-harness-lab-v2-modeles-donnees)
+  n0-essai-mixte-format-chat-serveurs: done
+  n1-moteur-serveur-local-format-chat: backlog
+  n2-choisir-voie-modele-servi-page: backlog
+  n3-serveur-fait-prompt-forme-serveur: backlog
+  n4-scenario-qui-applique-gabarit: backlog
+  n5-lfm3-direct-mixte-si-essai: backlog
+  n6-smollm3-servi-regle-aller-retour: done
+  n7-atelier-llm-dimensions-modele-servi: done
+  n8-compresser-memoire-conversation-modele-local: backlog
+  q0-banc-mixte-lire-importer-indexer: done
+  q1-mes-documents-import-lecture-bornee: backlog
+  q2-mes-documents-atelier-rag: backlog
+  q3-autoriser-envoi-mes-documents-fournisseur: backlog
+  q4-mes-documents-brique-rag-harnais: backlog
+  q5-passages-suspects-signales-import: backlog
+  q6-hyde-brique-rag-harnais: backlog
+  q7-self-rag-atelier-rag: done
+  q8-embedding-reranking-cloud-atelier-rag: backlog
+  q9-construire-wiki-arbre-graphe-raptor: backlog
+  q10-banc-construire-structure-avec-modele: done
+  q11-regle-ou-modele-voir-modele: backlog
+  q12-modele-choisit-concepts-wiki: backlog
+  q13-exporter-llm-wiki-format-okf: done
+  q14-recherche-agentique-ou-rag-harnais: done
+  q15-recherche-agentique-harnais-mes-documents: backlog
+  q16-pages-scannees-structure-ocr-mise: backlog
+  q17-rag-images-pages-avec-modele: backlog
