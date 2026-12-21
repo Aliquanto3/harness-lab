@@ -220,7 +220,7 @@ class PermissionRuleIntention(BaseModel):
     the rule whose id is `rule`."""
 
     op: Literal["add", "remove"]
-    rule: str = Field(max_length=400)
+    rule: str = Field(max_length=4000)  # beyond `MAX_RULE`, refused with its reason
     effect: Literal["deny", "allow", "ask"] | None = None
 
 

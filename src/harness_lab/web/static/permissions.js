@@ -117,6 +117,7 @@ export function permissionParts(brick, deps) {
     send(post, render, { op: "add", effect: draft.effect, rule: draft.text }, () => (draft.text = ""));
   });
   box.appendChild(form);
+  box.appendChild(node("p", "permission-help", t("main.permissions.network")));
   box.appendChild(node("p", "permission-help", t("main.permissions.session")));
   return [box];
 }

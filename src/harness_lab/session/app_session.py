@@ -5761,8 +5761,8 @@ class AppSession:
                 continue
             if spec.reads_local_path:
                 scopes[name] = "path"
-            elif spec.network and spec.preview is not None:
-                scopes[name] = "network"
+            elif spec.network and spec.preview is not None and not spec.is_mcp:
+                scopes[name] = "network"  # an MCP server's tool stays out (H5 always asks)
         return scopes
 
     def _redirect_permission(self, tool: str, url: str, hop_url: str) -> None:

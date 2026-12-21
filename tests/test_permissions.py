@@ -650,3 +650,89 @@ def test_holidays_hops_are_judged_too(web):  # noqa: F811
     assert [str(r.url) for r in sent] == [first]
     assert "Redirection vers fr.wikipedia.org refusée" in events["tool_ended"][0]["error_text"]
     session.close()
+
+
+def test_an_approval_does_not_carry_a_redirect_to_another_listed_host(web):  # noqa: F811
+    # Review P5 (pass 1): with the rules provided, a hop to another host, listed or not, is
+    # refused; only the host the human saw in the preview was approved.
+    sent = web(redirecting(OTHER))
+    session = h5_session([call("fetch_page", url=WIKI), "Non."], "fetch_page")
+
+    events = run_asked(session, "Lis la page Paris.", answer(session, True))
+
+    assert [str(r.url) for r in sent] == [WIKI]
+    assert events["tool_ended"][0]["error_text"] == (
+        "Redirection vers calendrier.api.gouv.fr refusée : cet hôte demande une validation, "
+        "impossible au milieu d'un appel. Rien n'a été lu."
+    )
+    session.close()
+
+
+# ---------- review P5 (pass 1): bounds and the rules' reach ----------
+
+
+def test_many_double_stars_are_matched_in_bounded_time():
+    import time
+
+    stars = rule("deny", "read_file(" + "/".join(["**", "a"] * 12 + ["b"]) + ")")
+    consecutive = rule("deny", "read_file(" + "/".join(["**"] * 40) + "/b)")
+    start = time.perf_counter()
+    assert not matches(stars, "read_file", "/".join(["a"] * 60))
+    assert not matches(consecutive, "read_file", "/".join(["a"] * 60))
+    assert matches(consecutive, "read_file", "/".join(["a"] * 60) + "/b")
+    assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    "pattern, subject, expected",
+    [
+        ("**/**/plan.md", "plan.md", True),
+        ("a/**/**/b", "a/x/y/b", True),
+        ("**/b/**", "a/c", False),
+    ],
+)
+def test_consecutive_double_stars_mean_one(pattern, subject, expected):
+    assert matches(rule("deny", f"read_file({pattern})"), "read_file", subject) is expected
+
+
+def test_an_invalid_idna_host_has_no_subject():
+    from harness_lab.hooks import host
+
+    assert network_subject("https://xn--a.com/") is None
+    assert host("https://xn--a.com/") == "https://xn--a.com/"
+    result = h5("https://xn--a.com/", (rule("allow", "fetch_page(*)", "added-1"),))
+    assert result.decision == "ask_human" and result.rule_id is None
+
+
+def test_a_rule_text_beyond_the_bound_is_refused_with_its_reason():
+    _, session = hooks_session(tools=False)
+    response = add(session, "allow", "fetch_page(" + "a" * 500 + ")")
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Motif trop long : 200 caractères au plus."
+    session.close()
+
+
+def test_an_mcp_tool_always_asks_whatever_the_rules():
+    spec = ToolSpec(
+        name="search",
+        run=lambda **kw: "",
+        params={"q": "string"},
+        component="mcp.github",
+        source="mcp_public",
+        network=True,
+        preview=lambda **kw: {"method": "POST", "url": "https://api.github.com/mcp", "body": ""},
+    )
+    allow_all = rule("allow", "fetch_page(*)", "added-1")
+    allow_any = Rule("added-2", "allow", "*", "*", "network", added=True)
+    ctx = HookContext(
+        "before_tool",
+        "t1",
+        call=ToolCall("search", {"q": "x"}),
+        spec=spec,
+        permission_rules=(allow_all, allow_any),
+    )
+    result = ask(ctx)
+    assert result is not None and result.decision == "ask_human" and result.rule_id is None
+    assert result.preview is not None
+    with pytest.raises(RuleError):
+        parse_rule("allow", "search(api.github.com)", SCOPES, rule_id="x")

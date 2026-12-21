@@ -159,9 +159,10 @@ def network_tools(
         hosts = cfg.fetch_page_hosts
         try:
             target = httpx.URL(url)
-        except httpx.InvalidURL:
-            target = None
-        if target is None or target.scheme != "https" or target.host not in hosts:
+            refused = target.scheme != "https" or target.host not in hosts
+        except (httpx.InvalidURL, ValueError):  # ValueError: an invalid IDNA host
+            refused = True
+        if refused:
             raise ToolError("tools.network.url_refused", url=url, hosts=", ".join(hosts))
 
     def page_preview(url: str) -> dict[str, str]:

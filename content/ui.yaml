@@ -952,6 +952,7 @@ main:
     rule: "Outil(motif)"
     placeholder: "fetch_page(fr.wikipedia.org/*)"
     add: Ajouter
+    network: "Un motif réseau compare l'hôte et le chemin de l'adresse, sans ce qui suit « ? ». Refuser une page ne ferme pas les autres adresses qui y mènent : pour écarter un site, refusez son hôte entier. Les outils des serveurs MCP restent hors des règles : leurs appels demandent toujours une validation."
     session: "Règles de la séance, jamais enregistrées : la réinitialisation rend les règles fournies. Une règle ajoutée compte à partir du tour suivant."
   orch:
     catalog:

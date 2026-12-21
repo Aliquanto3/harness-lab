@@ -30,6 +30,7 @@ Scope = Literal["path", "network"]
 EFFECTS: tuple[Effect, ...] = ("deny", "allow", "ask")  # the evaluation order
 ANY_TOOL = "*"  # every network tool
 MAX_PATTERN = 200
+MAX_RULE = 400  # the whole `tool(pattern)` text, the intention's bound too
 MAX_ADDED = 20  # rules a learner may add in a session
 DEFAULT_EFFECT: dict[Scope, Effect] = {"path": "allow", "network": "ask"}
 _RULE = re.compile(r"^\s*([^()\s]+)\s*\((.*)\)\s*$", re.S)
@@ -116,6 +117,8 @@ def parse_rule(
     `scopes` names (exposed name -> `path` or `network`); `RuleError` with its reason."""
     if effect not in EFFECTS:
         raise _invalid("effect", effect=effect)
+    if len(text) > MAX_RULE:
+        raise _invalid("too_long", max=MAX_PATTERN)
     if _CONTROL.search(text):
         raise _invalid("control")
     found = _RULE.match(text)
@@ -142,13 +145,23 @@ def parse_rule(
 
 
 def _match_segments(pattern: list[str], parts: list[str]) -> bool:
-    """`**` matches any number of segments (none too), `*` and `?` stay in one segment."""
-    if not pattern:
-        return not parts
-    head, rest = pattern[0], pattern[1:]
-    if head == "**":
-        return any(_match_segments(rest, parts[i:]) for i in range(len(parts) + 1))
-    return bool(parts) and fnmatch.fnmatchcase(parts[0], head) and _match_segments(rest, parts[1:])
+    """`**` matches any number of segments (none too), `*` and `?` stay in one segment.
+
+    Dynamic programming over (pattern, path) positions: linear in their product whatever
+    the number of `**` (a naive backtracking is exponential in it, a self-inflicted stall)."""
+    pattern = [p for i, p in enumerate(pattern) if p != "**" or i == 0 or pattern[i - 1] != "**"]
+    n = len(parts)
+    # `after[j]`: `pattern[i + 1:]` matches `parts[j:]`, filled from the pattern's end.
+    after = [j == n for j in range(n + 1)]
+    for head in reversed(pattern):
+        here = [False] * (n + 1)
+        for j in range(n, -1, -1):
+            if head == "**":
+                here[j] = after[j] or (j < n and here[j + 1])
+            else:
+                here[j] = j < n and after[j + 1] and fnmatch.fnmatchcase(parts[j], head)
+        after = here
+    return after[0]
 
 
 def path_subject(rel: str) -> str:
@@ -161,9 +174,9 @@ def network_subject(url: str) -> tuple[str, str] | None:
     segments resolved; `None` when it has no host."""
     try:
         parsed = httpx.URL(url)
-    except (httpx.InvalidURL, TypeError):
-        return None
-    if not parsed.host:
+        if not parsed.host:  # decoding it raises on an invalid IDNA label (`xn--a`)
+            return None
+    except (httpx.InvalidURL, TypeError, ValueError):
         return None
     path = posixpath.normpath("/" + parsed.path.lstrip("/")) if parsed.path else "/"
     # The host as sent on the wire: lower case, an accented one in punycode.

@@ -938,6 +938,7 @@ main:
     rule: "Werkzeug(Muster)"
     placeholder: "fetch_page(fr.wikipedia.org/*)"
     add: Hinzufügen
+    network: "Ein Netzwerkmuster vergleicht Host und Pfad der Adresse, ohne den Teil nach „?“. Eine abgelehnte Seite sperrt nicht die anderen Adressen, die zu ihr führen: Um eine Website fernzuhalten, lehnen Sie ihren ganzen Host ab. Die Werkzeuge der MCP-Server bleiben außerhalb der Regeln: Ihre Aufrufe verlangen immer eine Bestätigung."
     session: "Regeln dieser Sitzung, nie gespeichert: Das Zurücksetzen stellt die mitgelieferten Regeln wieder her. Eine hinzugefügte Regel gilt ab der nächsten Runde."
   orch:
     catalog:

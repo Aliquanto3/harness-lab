@@ -347,7 +347,8 @@ def ask(ctx: HookContext) -> HookResult | None:
     """Asks a human before any network tool sends its request, showing exactly what would
     leave the workstation, unless a rule of the permission table decides (P5): a deny
     blocks it, an allow lets it leave without asking. A refused preview sends nothing: the
-    executor refuses the call. A destination without host always asks."""
+    executor refuses the call. A destination without host, or an MCP server's tool (out of
+    the rules' reach, P5), always asks."""
     spec, call = ctx.spec, ctx.call
     if spec is None or call is None or not spec.network or spec.preview is None:
         return None
@@ -356,6 +357,10 @@ def ask(ctx: HookContext) -> HookResult | None:
     except ToolError:
         return None
     lang, name, target = ctx.language, call.name, host(preview["url"])
+    if spec.is_mcp:  # rules name the native tools only: an MCP server always asks (as before)
+        return HookResult(
+            "ask_human", msg("hooks.h5.ask", lang, name=name, host=target), preview=preview
+        )
     subject = network_subject(preview["url"])
     decision = (
         evaluate(ctx.permission_rules, "network", name, subject)
@@ -376,7 +381,10 @@ def ask(ctx: HookContext) -> HookResult | None:
 
 def host(url: str) -> str:
     """The destination as the sender parses it (`httpx`), never another parser."""
-    return httpx.URL(url).host or url
+    try:
+        return httpx.URL(url).host or url
+    except (httpx.InvalidURL, ValueError):  # ValueError: an invalid IDNA host
+        return url
 
 
 DEMO_HOOKS = (

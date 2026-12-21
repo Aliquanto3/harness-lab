@@ -938,6 +938,7 @@ main:
     rule: "Tool(pattern)"
     placeholder: "fetch_page(fr.wikipedia.org/*)"
     add: Add
+    network: "A network pattern compares the host and the path of the address, without what follows “?”. Denying one page does not close the other addresses that lead to it: to keep a site out, deny its whole host. The tools of MCP servers stay outside the rules: their calls always ask for a validation."
     session: "Rules of this session, never saved: the reset gives the rules provided back. A rule added counts from the next turn."
   orch:
     catalog:
