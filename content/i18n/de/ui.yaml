@@ -332,6 +332,9 @@ main:
     reset: "Zurücksetzen"
   trigger:
     model: "Vom Modell ausgelöst"
+  other_models_link:
+    label: "In Weitere Modelle ansehen"
+    label_for: "In Weitere Modelle ansehen: {model}"
   bricks:
     waiting_harness: "Warten auf den Harness…"
     link_hint: "Zeigen Sie mit der Maus auf einen Baustein: Er leuchtet im Kontext, in der Orchestrierung und im Schema auf."
@@ -1574,6 +1577,9 @@ llm:
   distribution_list: "Kandidaten des gewählten Tokens"
 
 rag:
+  other_models_link:
+    label: "In Weitere Modelle ansehen"
+    label_for: "In Weitere Modelle ansehen: {model}"
   page_title: "HarnessLab — RAG-Werkstatt"
   chain: "Kette {label}"
   rank:

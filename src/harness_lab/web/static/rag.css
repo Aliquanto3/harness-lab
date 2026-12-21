@@ -2558,3 +2558,9 @@ body.rag-page {
 .rag-cost-title[tabindex="-1"] {
   scroll-margin-top: var(--spacing-4);
 }
+
+/* J7: « Voir dans Autres modèles », at the end of a stage's download line. */
+.rag-other-models {
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink);
+}

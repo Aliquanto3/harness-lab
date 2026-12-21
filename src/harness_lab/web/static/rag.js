@@ -25,6 +25,7 @@ import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
 import { installDetails } from "./install-hint.js"; // B5b
+import { otherModelsLink } from "./other-models-link.js"; // J7
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 
@@ -380,6 +381,8 @@ function fillDownloads(box) {
       button.addEventListener("click", () => downloadModel(kind, target));
       line.append(button);
     }
+    // J7: the same model's card in « Autres modèles » (where the download is followed too).
+    line.append(otherModelsLink("rag", target, option.label_text, "rag-other-models"));
     box.append(line);
   }
   const notice = store.downloadNotices[kind];

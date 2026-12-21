@@ -7050,6 +7050,13 @@ def s_rag(r: Run) -> None:
         "installation neuve : « index absent », et « Télécharger » proposé d'abord",
         card.inner_text()[:260],
     )
+    link = card.get_by_role("link", name=re.compile("^Voir dans Autres modèles : "))
+    r.check(
+        link.count() >= 1
+        and link.first.get_attribute("href") == "/diagnostic?cible=rag_embedding#autres-modeles",
+        "J7 : la carte RAG a son lien « Voir dans Autres modèles » vers la carte du modèle",
+        link.first.get_attribute("href") if link.count() else "aucun lien",
+    )
     rag = r.bricks()["rag"]
     r.check(
         rag["wanted"]
@@ -7097,6 +7104,14 @@ def s_rag(r: Run) -> None:
     # The `.part` open first (the answer's headers received): its removal is what is checked.
     started, _ = r.poll(lambda: bool(list((r.stack.data_dir / "models").rglob("*.part"))), 10)
     r.check(started, "#20 : le fichier .part existe avant « Arrêter »")
+    # J7 review: its own download shows the progress, « Arrêter » and the link, kept.
+    expect(card.locator(".brick-download-stop")).to_be_visible(timeout=5_000)
+    r.check(
+        card.get_by_role("link", name=re.compile("^Voir dans Autres modèles : ")).count() >= 1,
+        "J7 : le lien « Voir dans Autres modèles » reste sur la carte RAG pendant "
+        "son téléchargement",
+        card.inner_text()[:260],
+    )
     r.api("POST", "/api/intentions/stop")
     stopped = r.ev.wait(
         "effect_applied", seq, lambda p: p["effect"] == "model_download_stopped", 20
@@ -26094,6 +26109,20 @@ def s_other_models(r: Run) -> None:
         "ouverte sur #autres-modeles : onglet « Autres modèles » choisi, zone des LLM masquée, "
         "cartes dessinées d'emblée (J4)",
     )
+    # J7: the link of a brick's download (`?cible=<target>`) opens the tab on that card.
+    page.goto(f"{r.stack.app_url}/diagnostic?cible=rag_embedding#autres-modeles")
+    aimed = page.locator("#other-models-root .om-card.is-aimed")
+    expect(aimed).to_have_count(1, timeout=20_000)
+    r.check(
+        aimed.get_attribute("data-key", timeout=5_000).startswith("embedding:")
+        and aimed.get_by_role("button", name=re.compile("Télécharger")).count() == 1
+        and aimed.evaluate("node => node === document.activeElement"),
+        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée "
+        "et focalisée",
+        aimed.get_attribute("data-key"),
+    )
+    page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+    expect(page.locator("#other-models-root .om-card").first).to_be_visible(timeout=20_000)
     r.check(
         page.locator("#models-tabs").bounding_box()["y"]
         > page.locator("#checks-panel").bounding_box()["y"]

@@ -2077,6 +2077,7 @@ guardrails:
   toxicity:
     model_noun: "des Toxizitäts-Klassifikators"
     not_installed: "Nicht installiert: Der Toxizitäts-Klassifikator muss heruntergeladen werden (Seite Modelle, Reiter Weitere Modelle)."
+    download_label: "Herunterladen ({size} MB)"
   examples:
     toxicity:
       trigger_label: "Ausprobieren: beleidigende Nachricht"

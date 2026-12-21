@@ -2074,6 +2074,7 @@ guardrails:
   toxicity:
     model_noun: "of the toxicity classifier"
     not_installed: "Not installed: the toxicity classifier has to be downloaded (Models page, Other models tab)."
+    download_label: "Download ({size} MB)"
   examples:
     toxicity:
       trigger_label: "Try: an insulting message"

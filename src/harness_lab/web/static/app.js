@@ -22,9 +22,12 @@ import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installDetails } from "./install-hint.js"; // B5b
+import { otherModelsLink } from "./other-models-link.js"; // J7
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
 import { renderMarkdown } from "./markdown.js";
+// J7 review: the trace component of the toxicity classifier's download (`guardrail:<id>`).
+const TOXICITY_COMPONENT = "guardrails.toxicity";
 // Lot 2 (2026-10-04): the shared diagram's primitives (blocks, halo, wires, layer).
 import { block as diagramBlock, light, marker, svgEl, wire, wireLayer } from "./diagram.js";
 // Lot 4 (2026-10-04, AD-28): the panes' mechanics, shared with /mcp (the projection mode is
@@ -127,6 +130,7 @@ const store = {
   // download (finition V1, #20): `{ text, error }`, `error` false for a stop (neutral).
   ragNotice: null,
   rerankNotice: null, // story 16: the same, for the reranker's download or load
+  toxicityNotice: null, // J7 review: the same, for the toxicity classifier's download
   openExplanations: new Set(), // `options:{brick.id}` keys whose option list is unfolded (UI state only)
   openBrickHelp: new Set(), // brick ids whose explanation is unfolded (UI state only)
   closedPayloads: new Set(), // seq of outbound payloads folded by the user (open by default)
@@ -343,7 +347,7 @@ function applyEnvelope(envelope) {
   switch (envelope.kind) {
     case "session_state":
       // A new attempt clears the earlier failures, replayed or not (they come from the stream only).
-      if (p.state === "download" || p.state === "index_build") store.ragNotice = store.rerankNotice = null;
+      if (p.state === "download" || p.state === "index_build") store.ragNotice = store.rerankNotice = store.toxicityNotice = null;
       if (!isLive(envelope)) break;
       store.sessionState = p;
       // V1.5 story 4: « Évaluer l'agent » follows the application session only (the diagnostic
@@ -694,6 +698,11 @@ function applyEnvelope(envelope) {
         else store.ragNotice = notice;
         break;
       }
+      // J7 review: the toxicity classifier's download stopped, said on the guardrails card.
+      if (!turn && envelope.component === TOXICITY_COMPONENT && p.effect === "model_download_stopped") {
+        store.toxicityNotice = { text: p.lines.join(" "), error: false };
+        break;
+      }
       if (p.effect === "memory_write") {
         // Story 14: the entry `remember` wrote, shown in its own step.
         const step = turn?.steps.filter((s) => s.type === "tool" && s.started.tool === "remember").at(-1);
@@ -761,6 +770,11 @@ function applyEnvelope(envelope) {
         // Story 16: the reranker's, said under its switch.
         if (envelope.component === "rag.reranker") store.rerankNotice = notice;
         else store.ragNotice = notice;
+      }
+      // J7 review: the toxicity classifier's failed download, said on the guardrails card.
+      else if (envelope.component === TOXICITY_COMPONENT) {
+        const text = [p.message_text, p.cause ? t("main.bricks.notice_cause", { cause: p.cause }) : null, p.effect_text].filter(Boolean).join(" ");
+        store.toxicityNotice = { text, error: true };
       }
       break;
     case "turn_ended":
@@ -1649,7 +1663,15 @@ function markParentOff(row, toggle, offReason) {
 }
 
 function sessionKey() {
-  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}`;
+  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}|${store.toxicityNotice?.text ?? ""}`;
+}
+
+// J7 review: a download of another model (launched from « Autres modèles », say) leaves this
+// card's « Télécharger » in place, greyed with the progress as its reason, instead of « Arrêter ».
+function downloadsAnotherModel(brick) {
+  const target = store.sessionState?.state === "download" ? store.sessionState.download_target : null;
+  if (!target || !brick.download) return false;
+  return target !== brick.download.target && target !== brick.rerank?.download?.target;
 }
 
 // A notice of the RAG's card: red for a failure, neutral for a download stopped (#20).
@@ -1662,7 +1684,9 @@ function downloadParts(brick) {
   // it is there; the progress and « Arrêter » while either runs. Figures from the session.
   const state = store.sessionState?.state;
   const jobs = { download: t("main.bricks.stop_download"), index_build: t("main.bricks.stop_build") };
-  if (jobs[state]) {
+  // J7: where the same download is followed and chosen, in « Autres modèles ».
+  const seeAll = brick.download ? otherModelsLink("main", brick.download.target, brick.label_text, "brick-other-models") : null;
+  if (jobs[state] && !downloadsAnotherModel(brick)) {
     const progress = el("p", "brick-download-progress", store.sessionState.reason_text || t("common.in_progress"));
     progress.setAttribute("role", "status");
     if (store.sessionState.stoppable === false) return [progress]; // story 13: `uv sync`
@@ -1670,7 +1694,7 @@ function downloadParts(brick) {
     stop.type = "button";
     stop.dataset.focusKey = `download-stop:${brick.id}`;
     stop.addEventListener("click", () => postIntention("/api/intentions/stop", {}).catch(() => {}));
-    return [progress, stop];
+    return seeAll ? [progress, stop, seeAll] : [progress, stop];
   }
   let offer = null;
   if (brick.download) {
@@ -1695,6 +1719,7 @@ function downloadParts(brick) {
     parts.push(why);
   }
   if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
+  if (seeAll) parts.push(seeAll);
   button.addEventListener("click", offer.run);
   return parts;
 }
@@ -1736,6 +1761,7 @@ function rerankParts(brick, offReason = null) {
     box.appendChild(button);
     // A refusal (409) is said here when the card's own offer does not already say it.
     if (store.downloadError && !brick.download && !brick.build_index) box.appendChild(el("p", "force-error", store.downloadError));
+    box.appendChild(otherModelsLink("main", option.download.target, option.label_text, "brick-other-models")); // J7
   }
   return [box];
 }
@@ -1755,9 +1781,13 @@ function guardrailsParts(brick) {
       const chip = { not_installed: "is-off", loading: "is-off", error: "is-flagged" }[guardrail.status] || "is-off";
       row.appendChild(el("span", `status-chip ${chip}`, t(`main.bricks.status.${guardrail.status}`)));
       if (guardrail.install_text) row.appendChild(el("p", "brick-reason", guardrail.install_text));
+      if (guardrail.download) row.append(...toxicityDownloadParts(guardrail)); // J7
       const install = installDetails(guardrail.install_command); // B5b
       if (install) row.appendChild(install);
-      if (guardrail.status === "loading" && store.sessionState?.state === "download") row.append(...jobProgressParts("install-stop:injection"));
+      if (guardrail.status === "loading" && store.sessionState?.state === "download") {
+        row.append(...jobProgressParts(`install-stop:${guardrail.id}`));
+        if (guardrail.download_target) row.appendChild(otherModelsLink("main", guardrail.download_target, guardrail.label_text, "brick-other-models")); // J7
+      }
       else if (guardrail.needs_token) row.appendChild(tokenForm(idle));
       list.appendChild(row);
       continue;
@@ -1797,6 +1827,22 @@ function guardrailsParts(brick) {
     list.appendChild(row);
   }
   parts.push(list);
+  return parts;
+}
+
+// J7: « Télécharger » for the toxicity classifier (the `guardrail:<id>` target, the one of the
+// « Autres modèles » card: one route, one download at a time) and the link to that card. Greyed,
+// with the session's reason written beside it, while another download or a turn is running.
+function toxicityDownloadParts(guardrail) {
+  const state = store.sessionState?.state;
+  const button = el("button", "brick-edit brick-download", guardrail.download.label_text);
+  button.type = "button";
+  button.dataset.focusKey = `download:guardrails:${guardrail.id}`;
+  setUnavailable(button, state !== "idle" ? store.sessionState?.reason_text || t("common.busy") : null);
+  button.addEventListener("click", () => ragAction("/api/intentions/download_model", { target: guardrail.download.target }));
+  const parts = store.toxicityNotice ? [noticeLine(store.toxicityNotice), button] : [button];
+  if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
+  parts.push(otherModelsLink("main", guardrail.download.target, guardrail.label_text, "brick-other-models"));
   return parts;
 }
 

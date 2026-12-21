@@ -5942,3 +5942,10 @@ body > .site-nav {
 .compact-menu-item[aria-disabled="true"] {
   color: var(--color-ink-soft);
 }
+
+/* J7: « Voir dans Autres modèles », under a download button of a brick card. */
+.brick-other-models {
+  display: inline-block;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink);
+}

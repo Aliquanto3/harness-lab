@@ -332,6 +332,9 @@ main:
     reset: "Reset"
   trigger:
     model: "Triggered by the model"
+  other_models_link:
+    label: "See in Other models"
+    label_for: "See in Other models: {model}"
   bricks:
     waiting_harness: "Waiting for the harness…"
     link_hint: "Hover over a brick: it lights up in the context, the orchestration and the diagram."
@@ -1574,6 +1577,9 @@ llm:
   distribution_list: "Candidates of the chosen token"
 
 rag:
+  other_models_link:
+    label: "See in Other models"
+    label_for: "See in Other models: {model}"
   page_title: "HarnessLab — RAG workshop"
   chain: "Pipeline {label}"
   rank:
