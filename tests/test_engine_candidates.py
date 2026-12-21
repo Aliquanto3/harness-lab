@@ -89,12 +89,17 @@ def test_next_candidates_reads_the_next_token_without_drawing_one(engine):
     assert fresh is not None and set(fresh) == {"p", "texts", "tail"}
     assert fresh["p"] == sorted(fresh["p"], reverse=True)
     assert fresh["tail"] == pytest.approx(1 - sum(fresh["p"]), abs=1e-6)
-    drawn = list(
-        engine.complete(
+    # The tiny model draws at random, its distribution nearly flat: a draw whose first token is
+    # end-of-generation yields no token (and no `top`), so draw again, as the test above does.
+    first = None
+    for _ in range(30):
+        drawn = engine.complete(
             ids, [], 2, CancelToken(), sampling=Sampling(1.0, 0, 1.0, 0.0), candidates=5
         )
-    )
-    first = next(f for f in drawn if f.token_id is not None)
+        first = next((f for f in drawn if f.token_id is not None), None)
+        if first is not None:
+            break
+    assert first is not None
     assert first.top["texts"] == fresh["texts"]
     assert first.top["p"] == pytest.approx(fresh["p"], abs=1e-5)
     for _ in range(2):  # the cache past the ids, then exactly on them: read again the same

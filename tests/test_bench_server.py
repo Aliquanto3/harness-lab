@@ -105,7 +105,21 @@ def _serve(app):
         while not server.started and time.monotonic() < deadline:
             time.sleep(0.05)
         assert server.started
-        yield f"http://127.0.0.1:{port}"
+        # `started` only says the socket is bound: wait until a real request is answered, so a
+        # slow first connection (Windows loopback, loaded CI) does not eat the load window.
+        url = f"http://127.0.0.1:{port}"
+        ready_deadline = time.monotonic() + 15
+        while True:
+            try:
+                if httpx.get(url + "/healthz", timeout=2.0).status_code == 200:
+                    break
+            except httpx.HTTPError:
+                if time.monotonic() > ready_deadline:
+                    raise
+            else:
+                assert time.monotonic() <= ready_deadline, "/healthz never answered 200"
+            time.sleep(0.05)
+        yield url
     finally:
         server.should_exit = True
         thread.join(5)

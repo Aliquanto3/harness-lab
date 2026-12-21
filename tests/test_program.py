@@ -906,6 +906,7 @@ def test_module_10_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h
     root = Path(__file__).parent.parent
     guide = (root / "docs" / "guide.md").read_text("utf-8")
     assert "liste onze modules" in guide and "8 h au total" in guide
+    assert "3. RAG | 45 min" in guide  # Z1
     assert "6. Sécurité | 45 min" in guide  # E1
     assert "10. Évaluer l'agent | 45 min" in guide and "11. Conclusion | 30 min" in guide
     assert "onze modules (8 h)" in (root / "README.md").read_text("utf-8")
