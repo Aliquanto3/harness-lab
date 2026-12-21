@@ -433,7 +433,7 @@ session:
     refused_effect: "Der Baustein „Kompression“ ist nicht verfügbar; nichts wird geladen. Er lädt sich nach einem Modellwechsel von selbst oder wenn Sie ihn wieder aktivieren."
     load_failed: Headroom konnte nicht geladen werden.
     unavailable_effect: "Der Baustein „Kompression“ ist nicht verfügbar; der Rest von HarnessLab funktioniert."
-    load_failed_reason: "Nicht verfügbar: Headroom konnte nicht geladen werden ({kind}: {cause}). Installieren Sie es mit `uv sync --extra compression` neu und starten Sie HarnessLab dann neu."
+    load_failed_reason: "Nicht verfügbar: Headroom konnte nicht geladen werden ({kind}: {cause}). Bitten Sie Ihren Ausbilder, es neu zu installieren, und starten Sie HarnessLab dann neu."
     close_failed: Der Kompressor konnte nicht geschlossen werden.
     text_failed: "{source}: Die Komprimierung ist fehlgeschlagen ({kind}: {cause})."
     failed:
@@ -577,7 +577,7 @@ session:
       first: "erster Import: {said} in HarnessLab"
       budget: "{size} MB dauerhaft reserviert (ein Modul lässt sich nicht entladen)"
       refused: "Import abgelehnt: {label} konnte nicht geladen werden ({kind}: {cause}). Möglicherweise blockiert eine Sicherheitsrichtlinie (AppLocker, WDAC) seine nicht signierten Bibliotheken; die anderen Vektordatenbanken bleiben nutzbar."
-      failed: "Import fehlgeschlagen: {label} konnte nicht geladen werden ({kind}: {cause}). Seine Installation ist möglicherweise beschädigt: Führen Sie `{install}` im Ordner von HarnessLab erneut aus; die anderen Optionen bleiben nutzbar."
+      failed: "Import fehlgeschlagen: {label} konnte nicht geladen werden ({kind}: {cause}). Seine Installation ist möglicherweise beschädigt: Fragen Sie Ihren Ausbilder; die anderen Optionen bleiben nutzbar."
     interrupted: Die RAG-Werkstatt wurde durch einen Fehler unterbrochen.
     compress_not_wanted: "Die Karte Kompression ist nicht aktiv: Aktivieren Sie sie, damit die Option die Auszüge komprimiert."
     # V1.2 story 10: the architectures without an index (long context, CAG).
@@ -594,7 +594,7 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Ohne geladenes Modell wird der Kontext-Schritt übersprungen: Die Option bleibt anwendbar; laden Sie ein Modell, damit das Modell selbst sucht."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Nicht verfügbar: Der lokale Klassifikator braucht das Extra „decision“ (onnxruntime, tokenizers). Im Ordner von HarnessLab: `uv sync --extra decision` (behalten Sie Ihre anderen Extras, zum Beispiel `--extra compression`), dann starten Sie HarnessLab neu."
+    decision_extra: "Nicht verfügbar: Der lokale Klassifikator ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Ausbilder und starten Sie HarnessLab dann neu."
     lab_decision_absent: "Nicht verfügbar: Dateien des Klassifikators fehlen ({files} unter {folder}). Klicken Sie in diesem Schritt im Modus „Komponieren“ auf „Herunterladen“, oder holen Sie sie von den in harness-lab.toml deklarierten Adressen ([rag_lab.decision.classifier])."
     filter_label: "Schwelle auf dem Score des Rerankers ({model})"
     decision_cloud_label: "Entscheidungs-API (OpenRouter, {model})"
@@ -977,9 +977,9 @@ greenops:
     electricity_mix_pe_world: Primärenergiefaktor des weltweiten Strommixes als Standard
     electricity_mix_wue_world: Wasserfaktor des weltweiten Strommixes als Standard
   local:
-    missing: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon ist nicht installiert. Installieren Sie das Extra GreenOps aus dem Ordner von HarnessLab (`{install}`, fügen Sie Ihre anderen Extras hinzu) und starten Sie HarnessLab dann neu."
+    missing: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Ausbilder und starten Sie HarnessLab dann neu."
     refused: "Lokaler Fußabdruck nicht verfügbar: {refusal}"
-    not_loaded: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon konnte nicht geladen werden ({kind}: {cause}). Führen Sie `{install}` im Ordner von HarnessLab erneut aus."
+    not_loaded: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon konnte nicht geladen werden ({kind}: {cause}). Bitten Sie Ihren Ausbilder, es neu zu installieren."
     not_started: "Fußabdruck nicht geschätzt: CodeCarbon ist nicht gestartet ({kind})."
     no_measure: "Fußabdruck nicht geschätzt: CodeCarbon hat keine Messung geliefert ({kind})."
     invalid_energy: "Fußabdruck nicht geschätzt: CodeCarbon hat eine ungültige Energie geliefert ({kwh})."
@@ -995,7 +995,7 @@ rag_lab:
   list_separator: "; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "OTLP-Export nicht verfügbar: Das Extra otel ist nicht installiert (uv sync --extra otel)."
+    missing: "OTLP-Export nicht verfügbar: Das Extra otel ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Ausbilder."
     unset: "OTLP-Export nicht eingestellt: [otel] endpoint in harness-lab.toml oder settings.json eintragen, dann neu starten. Nichts verlässt den Rechner."
     no_run: "Kein abgeschlossener Lauf zum Exportieren."
     no_turn: "Kein abgeschlossener Zug zum Exportieren."
@@ -1096,7 +1096,7 @@ rag_lab:
     router_before: "Schritt „{stage}“: Er wählt die auszuführenden Suchen und muss daher vor ihnen stehen. Verschieben Sie ihn vor die Suchen."
     filter_after: "Schritt „{stage}“: Er sortiert eine Liste von Passagen, daher muss eine Suche vor ihm stehen. Verschieben Sie ihn hinter die Suchen."
     fallback_after_filter: "Schritt „{stage}“: Er liest die vom Schritt „{filter}“ behaltenen Passagen, der daher vor ihm stehen muss. Fügen Sie einen Passagenfilter hinzu oder verschieben Sie den Rückfall dahinter."
-  not_installed: "Nicht verfügbar: {library} ist nicht installiert. Im Ordner von HarnessLab: `{command}`, dann starten Sie HarnessLab neu. Ohne `--extra compression` würde Headroom entfernt."
+  not_installed: "Nicht verfügbar: {library} ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Ausbilder und starten Sie HarnessLab dann neu."
   folder_held: "Der Ordner {folder} kann nicht gelöscht werden ({error}: {cause}): Möglicherweise hält ein anderes Programm ihn geöffnet. Schließen Sie es, oder löschen Sie den Ordner rag_lab bei gestopptem HarnessLab."
   load_failed: "Das {noun} {model} konnte nicht geladen werden ({error}: {cause})."
   run:
@@ -1857,17 +1857,15 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  install: "Installieren Sie sie aus dem Ordner von HarnessLab mit `{command}`"
-  missing: "Nicht verfügbar: Die Bibliothek Headroom (headroom-ai {version}), eine optionale Abhängigkeit, ist nicht installiert. {install}, und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
+  missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Ausbilder. Die Bibliothek Headroom (headroom-ai {version}) ist eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
   unknown_version: unbekannt
-  wrong_version: "Nicht verfügbar: headroom-ai {version} ist installiert, während HarnessLab offline nur mit der Version {pinned} geprüft wurde. {install}, und starten Sie HarnessLab dann neu."
+  wrong_version: "Nicht verfügbar: headroom-ai {version} ist auf diesem Rechner installiert, während HarnessLab offline nur mit der Version {pinned} geprüft wurde: Fragen Sie Ihren Ausbilder."
   tiktoken_missing: "Nicht verfügbar: Die Zähltabelle von Headroom (tiktoken cl100k_base), die mit HarnessLab geliefert wird, fehlt ({path}). HarnessLab lädt sie nicht herunter: Stellen Sie diese Datei aus dem Repository von HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) oder seinem Archiv wieder her und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
   tiktoken_altered: "Nicht verfügbar: Die Zähltabelle von Headroom (tiktoken cl100k_base), die mit HarnessLab geliefert wird, ist verändert (anderer sha256-Fingerabdruck, oft umgewandelte Zeilenenden): {path}. HarnessLab lädt sie nicht herunter: Stellen Sie diese Datei aus dem Repository von HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) oder seinem Archiv wieder her und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  install: "Installieren Sie sie aus dem Ordner von HarnessLab mit `{command}`"
-  missing: "Nicht installiert: Die Bibliotheken der Leitplanken (onnxruntime, Presidio, spaCy), eine optionale Abhängigkeit, sind nicht installiert. {install}, und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
+  missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Ausbilder. Die Bibliotheken der Leitplanken (onnxruntime, Presidio, spaCy) sind eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
   labels:
     toxicity: Toxizität
     pii: Personenbezogene Daten

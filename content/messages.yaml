@@ -438,7 +438,7 @@ session:
     refused_effect: "La brique « Compression » est indisponible ; rien n'est chargé. Elle se charge d'elle-même après un changement de modèle, ou en la réactivant."
     load_failed: Headroom n'a pas pu être chargé.
     unavailable_effect: "La brique « Compression » est indisponible ; le reste de HarnessLab fonctionne."
-    load_failed_reason: "Indisponible : Headroom n'a pas pu être chargé ({kind}: {cause}). Réinstallez-le avec `uv sync --extra compression`, puis relancez HarnessLab."
+    load_failed_reason: "Indisponible : Headroom n'a pas pu être chargé ({kind}: {cause}). Demandez à votre formateur de le réinstaller, puis relancez HarnessLab."
     close_failed: Le compresseur n'a pas pu être fermé.
     text_failed: "{source} : la compression a échoué ({kind}: {cause})."
     failed:
@@ -582,7 +582,7 @@ session:
       first: "premier import : {said} dans HarnessLab"
       budget: "{size} Mo réservés à vie (un module ne se décharge pas)"
       refused: "Import refusé : {label} n'a pas pu être chargé ({kind} : {cause}). Une stratégie de sécurité (AppLocker, WDAC) bloque peut-être ses bibliothèques non signées ; les autres bases vectorielles restent utilisables."
-      failed: "Import en échec : {label} n'a pas pu être chargé ({kind} : {cause}). Son installation est peut-être abîmée : relancez `{install}` depuis le dossier de HarnessLab ; les autres options restent utilisables."
+      failed: "Import en échec : {label} n'a pas pu être chargé ({kind} : {cause}). Son installation est peut-être abîmée : demandez à votre formateur ; les autres options restent utilisables."
     interrupted: L'atelier RAG s'est interrompu sur une erreur.
     compress_not_wanted: "La carte Compression n'est pas activée : activez-la pour que l'option compresse les extraits."
     # V1.2 story 10: the architectures without an index (long context, CAG).
@@ -599,7 +599,7 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Sans modèle chargé, l'étape Contexte est sautée : l'option reste applicable, chargez un modèle pour que le modèle cherche lui-même."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Indisponible : le classifieur local demande l'extra « decision » (onnxruntime, tokenizers). Depuis le dossier de HarnessLab : `uv sync --extra decision` (gardez vos autres extras, par exemple `--extra compression`), puis relancez HarnessLab."
+    decision_extra: "Indisponible : le classifieur local n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
     lab_decision_absent: "Indisponible : fichiers du classifieur absents ({files} sous {folder}). Cliquez sur « Télécharger » dans cette étape en mode Composer, ou récupérez-les aux adresses déclarées dans harness-lab.toml ([rag_lab.decision.classifier])."
     filter_label: "Seuil sur le score du reranker ({model})"
     decision_cloud_label: "API de décision (OpenRouter, {model})"
@@ -992,9 +992,9 @@ greenops:
     electricity_mix_pe_world: facteur d'énergie primaire du mix mondial par défaut
     electricity_mix_wue_world: facteur d'eau du mix mondial par défaut
   local:
-    missing: "Empreinte locale indisponible : CodeCarbon n'est pas installé. Installez l'extra GreenOps depuis le dossier de HarnessLab (`{install}`, ajoutez vos autres extras), puis relancez HarnessLab."
+    missing: "Empreinte locale indisponible : CodeCarbon n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
     refused: "Empreinte locale indisponible : {refusal}"
-    not_loaded: "Empreinte locale indisponible : CodeCarbon n'a pas pu être chargé ({kind} : {cause}). Relancez `{install}` depuis le dossier de HarnessLab."
+    not_loaded: "Empreinte locale indisponible : CodeCarbon n'a pas pu être chargé ({kind} : {cause}). Demandez à votre formateur de le réinstaller."
     not_started: "Empreinte non estimée : CodeCarbon n'a pas démarré ({kind})."
     no_measure: "Empreinte non estimée : CodeCarbon n'a pas rendu de mesure ({kind})."
     invalid_energy: "Empreinte non estimée : CodeCarbon a rendu une énergie invalide ({kwh})."
@@ -1010,7 +1010,7 @@ rag_lab:
   list_separator: " ; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "Export OTLP indisponible : l'extra otel n'est pas installé (uv sync --extra otel)."
+    missing: "Export OTLP indisponible : l'extra otel n'est pas installé sur ce poste : demandez à votre formateur."
     unset: "Export OTLP non réglé : renseignez [otel] endpoint dans harness-lab.toml ou settings.json, puis redémarrez. Rien ne sort du poste."
     no_run: "Aucune exécution terminée à exporter."
     no_turn: "Aucun tour terminé à exporter."
@@ -1111,7 +1111,7 @@ rag_lab:
     router_before: "Étape « {stage} » : elle choisit les recherches à lancer, elle doit venir avant elles. Déplacez-la avant les recherches."
     filter_after: "Étape « {stage} » : elle trie une liste de passages, une recherche doit venir avant elle. Déplacez-la après les recherches."
     fallback_after_filter: "Étape « {stage} » : elle lit les passages gardés par l'étape « {filter} », qui doit venir avant elle. Ajoutez un filtre de passages, ou déplacez le repli après lui."
-  not_installed: "Indisponible : {library} n'est pas installé. Depuis le dossier de HarnessLab : `{command}`, puis relancez HarnessLab. Sans `--extra compression`, Headroom serait retiré."
+  not_installed: "Indisponible : {library} n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
   folder_held: "Le dossier {folder} ne peut pas être supprimé ({error} : {cause}) : un autre programme le tient peut-être ouvert. Fermez-le, ou supprimez le dossier rag_lab HarnessLab arrêté."
   load_failed: "Le {noun} {model} n'a pas pu être chargé ({error} : {cause})."
   run:
@@ -1873,17 +1873,15 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  install: "Installez-la depuis le dossier de HarnessLab avec `{command}`"
-  missing: "Indisponible : la bibliothèque Headroom (headroom-ai {version}), dépendance optionnelle, n'est pas installée. {install}, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
+  missing: "Non installé sur ce poste : demandez à votre formateur. La bibliothèque Headroom (headroom-ai {version}) est une dépendance optionnelle ; les autres briques fonctionnent sans elle."
   unknown_version: inconnue
-  wrong_version: "Indisponible : headroom-ai {version} est installé, alors que HarnessLab a été vérifié hors ligne avec la version {pinned} seulement. {install}, puis relancez HarnessLab."
+  wrong_version: "Indisponible : headroom-ai {version} est installé sur ce poste, alors que HarnessLab a été vérifié hors ligne avec la version {pinned} seulement : demandez à votre formateur."
   tiktoken_missing: "Indisponible : la table de comptage de Headroom (tiktoken cl100k_base), livrée avec HarnessLab, est absente ({path}). HarnessLab ne la télécharge pas : restaurez ce fichier depuis le dépôt de HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) ou son archive, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
   tiktoken_altered: "Indisponible : la table de comptage de Headroom (tiktoken cl100k_base), livrée avec HarnessLab, est altérée (empreinte sha256 différente, souvent des fins de ligne converties) : {path}. HarnessLab ne la télécharge pas : restaurez ce fichier depuis le dépôt de HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) ou son archive, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  install: "Installez-les depuis le dossier de HarnessLab avec `{command}`"
-  missing: "Non installés : les bibliothèques des garde-fous (onnxruntime, Presidio, spaCy), dépendance optionnelle, ne sont pas installées. {install}, puis relancez HarnessLab. Les autres briques fonctionnent sans elles."
+  missing: "Non installés sur ce poste : demandez à votre formateur. Les bibliothèques des garde-fous (onnxruntime, Presidio, spaCy) sont une dépendance optionnelle ; les autres briques fonctionnent sans elles."
   # Story 5 (CAP-5, CAP-6): the turn loop's verdicts (`AppSession._guardrail_check`) and the
   # brick's mode switches and « Essayer : … » buttons (`AppSession._guardrails_card`).
   labels:

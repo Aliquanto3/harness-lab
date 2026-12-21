@@ -2,7 +2,7 @@
 title: DESIGN — HarnessLab
 status: draft
 created: 2026-09-22
-updated: 2026-10-04
+updated: 2026-12-19
 sources:
   - ../../prds/prd-agentic-harness-training-demo-2026-09-22/prd.md
   - ../../prds/prd-agentic-harness-training-demo-2026-09-22/addendum.md
@@ -1324,6 +1324,43 @@ Noms de composants identiques dans EXPERIENCE.md, section Component Patterns.
   - **Pastille d'état (`state-pill`)** : un point de 12 px et un libellé en `label`, sur `{colors.surface}` bordé `{colors.line}`. Actif et Test réussi : point vert bordé encre sur `{colors.accent-soft}` ; Incompatible, Erreur, Échec du test : point rouge sur `{colors.danger-soft}` ; Disponible et Prêt : point creux encre douce ; Clé manquante : point en tirets gris, libellé encre douce ; Avertissement et Test en avertissement : « ⚠ » à la place du point. Le jaune n'est jamais un état (il dit « ça sort du poste »), y compris pour les avertissements, à la différence de `diagnostic-row`.
   - **Panneau des contrôles (`checks-panel`)** : `details` blanc bordé `{colors.line}`, `{rounded.md}`, résumé de 44 px de haut au moins : « ▸ Contrôles · 4 contrôles OK : mémoire, modèle, réseau, port ». Ouvert, il contient les `diagnostic-row` actuelles.
   - **Bande de filtres (`models-filters`)** : celle du tableau des modèles, avec l'hébergement en bouton segmenté (Tous, Local, Réseau ; segment choisi en `{colors.primary}`, texte `{colors.on-primary}`) et un menu « Trier par » en plus ; le compteur à droite en encre douce.
+
+## Après l'audit externe (2026-12-19)
+
+Décisions 3 et 13 d'Anaël sur la consolidation des audits (`docs/audit-externe/consolidation-2026-12-19.md`, § 8) ; comportement dans `EXPERIENCE.md`, section du même nom. **Les jetons ci-dessous ne sont pas encore dans le frontmatter** : `tests/test_web_tokens.py` (AD-18) exige que `tokens.css` le reprenne à l'identique. La story C4 les pose dans le frontmatter et dans `tokens.css` dans le même commit. Les valeurs ont été vérifiées par calcul le 2026-12-19 ; C4 les revérifie avec le test.
+
+### Couleurs d'état (décision 3 a, stories C4 et C6)
+
+L'or (`accent-soft`) disait à la fois « OK, réussi, risque faible, Autoriser ». Son fond est presque celui de l'avertissement (`warning-soft`, contraste 1,03:1 en clair, 1,11:1 en sombre). Trois états, trois teintes, trois pictogrammes :
+
+| État | Fond | Filet, point, pictogramme | Pictogramme | Remplace |
+|---|---|---|---|---|
+| Réussi, OK, risque faible, autorisé | `ok-soft` (nouveau) : `#E2F1E6` clair, `#14301E` sombre | `{colors.state-ok}` | ✓ | `accent-soft` dans `diagnostic-row.ok-background`, `state-pill.ok-background` et partout où l'or veut dire « OK » (inventaire dans C4) |
+| À confirmer, sur demande, avertissement | `{colors.warning-soft}` | `{colors.warning-line}` | ⚠ ; une personne pour « Demander » | — |
+| Refusé, bloqué, erreur | `{colors.danger-soft}` | `{colors.state-error}` | ✕ | — |
+
+- Contrastes calculés : encre sur `ok-soft` 15,2:1 ; `state-ok` sur `ok-soft` 5,2:1 ; en sombre, `ink-dark` sur `ok-soft-dark` 12,0:1 et `state-ok-dark` 7,3:1.
+- Entre deux fonds doux, le contraste de luminance reste proche de 1, quelles que soient les teintes : la distinction repose sur la teinte, le filet de couleur d'état et le pictogramme, jamais sur le fond seul.
+- Le jaune reste réservé au réseau ; l'or (`accent`, `accent-soft`) garde son rôle d'accent de la charte, sans sens d'état.
+- **Écart à la charte générique v2.1** : `ok-soft` est propre à HarnessLab. L'écart est à signaler aux mainteneurs de la charte, pour sa prochaine version (décision 3, option b écartée).
+
+### Contrastes de lecture (story C4)
+
+- **Texte secondaire à lire** : `{colors.ink-soft}` (6,6:1 sur `surface`, 7,0:1 sur blanc). `{colors.muted}` (4,21:1 sur `surface`) reste réservé à l'état indisponible et au non-textuel, comme le dit déjà la section Colors ; C4 retire ses usages comme texte.
+- **Bordures de volets et de cartes** : `{colors.line-strong}` (3,5:1 sur blanc, 3,3:1 sur `surface` ; sombre 3,8:1 sur `surface-dark`). `{colors.line}` (1,48:1) ne sert plus qu'aux séparateurs internes. En sombre, un volet (`surface-raised-dark` sur `surface-dark`, 1,08:1) se détache par cette bordure.
+- **Bouton désactivé** : plus d'opacité à 40 %. Texte `{colors.ink-soft}` (contraste 4,21:1 ; la raison est écrite à côté, dans la même couleur), fond `{colors.surface}`, bordure `{colors.line-strong}` en tirets, opacité 1. Il reste visible projeté.
+
+### Pictogrammes (story C6)
+
+- Un jeu de pictogrammes SVG au trait, servis en local depuis `static/` : un par brique, ✓ ⚠ ✕ pour les états, une personne pour « Demander », le globe du réseau.
+- Trait de `{spacing.stroke-min}`, couleur de l'encre ou de la discipline ; taille de la ligne de texte ; `aria-hidden`, le libellé est toujours écrit.
+- Plus d'émoji porteur de sens (« 🛠️ Modèles », « 🌐 RÉSEAU »…) : leur rendu change selon le poste et le lecteur d'écran les lit à voix haute.
+
+### Projection en scène (décision 13 b, story C3)
+
+- Deux volets en scène partagent la largeur ; les autres deviennent un bandeau d'une ligne (titre et pictogramme du volet), `{colors.surface-raised}` bordé `{colors.line-strong}`, cible d'au moins `{spacing.hit-target-min}`.
+- Le bandeau de projection porte la ligne « À faire » et le bouton « 4 volets ».
+- La bande du schéma suit la hauteur de l'écran (pas de 320 px fixes) ; à 1280 × 720, aucun libellé n'est coupé.
 
 ## Do's and Don'ts
 

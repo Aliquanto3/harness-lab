@@ -1,7 +1,8 @@
 # Statuts des runs autonomes, dérivés du journal de run-autonome.md (lu par avancement-run).
 # Correspondance : epic 16 = retours du 27/10 (spec-harness-lab-retours-2026-10-27), 15 = V1.5 (spec-harness-lab-evaluer-l-agent), 13 = V1.3, 14 = V1.4,
-# 12 = V1.2 ; story N = id de son stories.yaml.
-last_updated: 2026-10-27 12:30
+# 12 = V1.2 ; epic-a à epic-h = lots A à H de l'audit externe (spec-harness-lab-audit-externe-2026-12) ;
+# story N = id de son stories.yaml (A1 à H7 pour les lots ; avancement-run lit la clé a1-… comme A1).
+last_updated: 2026-12-19 17:27
 development_status:
   epic-12: done
   12-1-corpus-exemplia-enrichi: done
@@ -61,17 +62,85 @@ development_status:
   17-3-atelier-mcp-pictogrammes-colonne-modele: done
   17-4-atelier-rag-contexte-long-apres-appliquer: done
   17-5-securite-regle-en-pastille-filtre-vide: done
-  # Run du 2026-12-18 (run-autonome.md) : correctif D1, budget mémoire B1-B4, fournisseurs cloud C1-C6
-  d1-e2e-diagnostic-test-reussi-cloud: done
-  d2-barre-commune-1280: done
-  d3-e2e-fin-de-run: done
-  b1-plafond-proportionnel: done
-  b2-detection-gpu-et-diagnostic: done
-  b3-repartition-ram-vram-et-controle: done
-  b4-fiche-modele-memoire-video: done
-  c1-configuration-fournisseurs: done
-  c2-catalogue-des-modeles: done
-  c3-du-catalogue-au-modele: done
-  c4-densite-page-modeles: done
-  c5-interface-fournisseurs: done
-  c6-page-securite-flux-catalogue: done
+  # Run du 2026-12-18 (run-autonome-budget-cloud-2026-12-18.md) : correctif D1, budget mémoire B1-B4,
+  # fournisseurs cloud C1-C6, tous fusionnés (v2.3.0). Lignes archivées en commentaire le 2026-12-19 :
+  # avancement-run lirait c1-… comme C1 et les confondrait avec les stories des lots B, C et D.
+  # d1-e2e-diagnostic-test-reussi-cloud: done
+  # d2-barre-commune-1280: done
+  # d3-e2e-fin-de-run: done
+  # b1-plafond-proportionnel: done
+  # b2-detection-gpu-et-diagnostic: done
+  # b3-repartition-ram-vram-et-controle: done
+  # b4-fiche-modele-memoire-video: done
+  # c1-configuration-fournisseurs: done
+  # c2-catalogue-des-modeles: done
+  # c3-du-catalogue-au-modele: done
+  # c4-densite-page-modeles: done
+  # c5-interface-fournisseurs: done
+  # c6-page-securite-flux-catalogue: done
+
+  # Lots A à H après l'audit externe du 2026-12-19 (run-autonome.md, stories.yaml du dossier de spec)
+  epic-a: backlog  # savoir quoi faire
+  a1-consigne-visible-au-changement-de-scenario: backlog
+  a2-accueil-du-harnais-integre-a-la-page: backlog
+  a3-accueil-de-la-page-modeles: backlog
+  a4-ponts-entre-le-programme-et-les-ateliers: backlog
+  a5-chemin-conseille-dans-l-atelier-rag: backlog
+
+  epic-b: backlog  # des textes justes, sans jargon interne
+  b1-plus-de-notes-internes-dans-les-textes-visibles: backlog
+  b2-emplacements-justes-et-un-seul-nom-par-objet: backlog
+  b3-limites-de-securite-justes: backlog
+  b4-justesse-technique-des-textes: backlog
+  b5-depense-et-installation-en-mots-simples: backlog
+  b6-documentation-et-captures-de-reference-a-jour: backlog
+
+  epic-c: backlog  # lisible à l'écran et en salle
+  c1-en-tete-compact-de-la-vue-humain: backlog
+  c2-barre-du-bas-sans-troncature: backlog
+  c3-mode-projection-sur-les-six-pages-et-volets-en-scene: backlog
+  c4-couleurs-d-etat-contrastes-et-boutons-desactives: backlog
+  c5-finitions-et-composants-communs: backlog
+  c6-pictogrammes-au-trait-a-la-place-des-emojis-porteurs-de-sens: backlog
+
+  epic-d: backlog  # des gestes sûrs et des raisons visibles
+  d1-raison-des-options-grisees-ecrite-en-clair: backlog
+  d2-effacements-annulables-et-choix-surs-par-defaut: backlog
+  d3-accessibilite-au-clavier-et-au-lecteur-d-ecran: backlog
+  d4-un-nom-par-journal-et-un-compteur-juste: backlog
+
+  epic-e: backlog  # un programme complet
+  e1-module-securite: backlog
+  e2-retouches-de-l-ordre-du-programme: backlog
+  e3-consignes-en-trois-blocs: backlog
+  e4-glossaire-relie-et-simple: backlog
+  e5-scenario-expliquer-simplement-et-exemples-familiers: backlog
+  e6-premier-tour-lisible: backlog
+
+  epic-f: backlog  # des ateliers plus digestes
+  f1-introduction-de-l-atelier-rag-en-francais: backlog
+  f2-rag-evaluer-ouvert-sur-la-question: backlog
+  f3-rag-attaquer-en-cartes-questions-fiches-sans-codes-internes: backlog
+  f4-atelier-llm-plus-simple: backlog
+  f5-atelier-mcp-sans-mots-coupes: backlog
+  f6-rag-sans-chemins-locaux-chargement-annonce: backlog
+  f7-preliminaire-facultatif-qu-est-ce-qu-un-llm: backlog
+
+  epic-g: backlog  # à jour fin 2026
+  g1-mcp-version-nommee-et-encadre-date: backlog
+  g2-securite-reperes-ai-act-et-owasp-trio-letal: backlog
+  g3-prereglages-et-prix-a-jour-alerte-d-anciennete: backlog
+  g4-fiches-d-etat-de-l-art: backlog
+  g5-demonstration-des-sorties-structurees: backlog
+  g6-traces-opentelemetry-de-la-conversation-principale: backlog
+  g7-placement-d-un-skill-charge-presente-comme-un-choix: backlog
+  g8-mcp-sans-etat-sur-le-serveur-local-du-glossaire: backlog
+
+  epic-h: backlog  # guide et outils du formateur
+  h1-parcours-guide-scripte: backlog
+  h2-parcours-eclair-et-progression-sauvegardee: backlog
+  h3-quiz-de-fin-de-module-et-predire-avant-de-voir: backlog
+  h4-mode-formateur: backlog
+  h5-memo-de-seance-exporte: backlog
+  # H6 (dictée vocale) non ouverte : décision 5, en réserve
+  h7-reponses-tirees-des-contenus-du-depot: backlog
