@@ -473,3 +473,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:09 · J6 · attente humaine · mesurer measured_ms_per_chunk des embeddings sur le PC cible · 45245554
 - 2026-12-21 03:14 · P7 · CI · verte · 714f6b9a
 - 2026-12-21 03:14 · P7 · fusion · PR #308 MERGED 1dcf27f1 · 1dcf27f1
+- 2026-12-21 03:19 · J7 · décision · rebase sur P7 par l'orchestrateur : conflit dans app.css résolu des deux côtés (jauge de P7, lien de J7) ; 355 tests ciblés verts · 5e352f25
