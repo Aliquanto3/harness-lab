@@ -2140,6 +2140,9 @@ diagnostic:
       make_active_consequence: "Der nächste Durchgang mit Reranking läuft über dieses Modell. Nichts muss neu gemacht werden."
       make_active_confirm: "Bestätigen"
       make_active_cancel: "Abbrechen"
+      rebuild_index: "Index neu aufbauen"
+      rebuild_index_named: "Index des RAG-Bausteins mit {name} neu aufbauen"
+      rebuild_index_note: "Der RAG-Baustein bleibt bis zum Ende des Neuaufbaus nicht verfügbar."
       make_active_not_idle: "Nur im Ruhezustand möglich: Warten Sie das Ende des laufenden Durchgangs oder Ladens ab."
     undeclared:
       title: "Auf der Festplatte gefunden, nicht deklariert ({count})"

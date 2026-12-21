@@ -371,7 +371,8 @@ def test_the_session_view_follows_a_download_to_its_end_and_never_shows_the_key(
         gate.set()
         wait_download(session)
         view = session.other_models_view()
-        assert _card_of(view, "rag_embedding")["state"] == "available"
+        # J6: the brick's embedding, on the disk now, is the active one.
+        assert _card_of(view, "rag_embedding")["state"] == "active"
         assert session._downloading_target is None
         # Another `download` job (install_guardrails_extra, install_prompt_guard): no card
         # takes it for the last `download_model` target.

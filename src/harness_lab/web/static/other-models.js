@@ -15,6 +15,11 @@
 // in the card, and « Confirmer » sends `select_other_model` `{category, id}`; the refusal of the
 // server (memory, disk, not idle) is said in the card. Greyed, with its reason beside it, while
 // the session is not idle.
+//
+// J6: an embedding's consequence comes from the server (`consequence_text`: the brick unavailable
+// until the rebuild, the dimensions, the rebuild's duration). The active embedding's card offers
+// « Reconstruire l'index » (`rebuild_index`, the existing `build_rag_index` intention) while its
+// index does not fit; the progress and « Arrêter » follow the session's `index_build` state.
 
 import { ready, t } from "/static/i18n.js";
 import { icon } from "/static/icons.js";
@@ -41,6 +46,7 @@ const view = {
   activeKey: null, // the card whose download is in flight (error and stop lines go there)
   notices: new Map(), // card key → { text, error }
   confirming: null, // J5: the key of the card whose « Rendre actif » waits for its confirmation
+  rebuildKey: null, // J6: the card whose « Reconstruire l'index » runs (its failure goes there)
   cards: new Map(), // card key → { node, model, signature }
   groups: new Map(), // category id → { section, grid, title }
   lastAnnounce: 0,
@@ -293,7 +299,8 @@ function drawCards() {
   for (const card of view.cards.values()) {
     const idle = view.session?.state === "idle";
     const confirming = view.confirming === card.model.key;
-    const signature = JSON.stringify([card.model, view.notices.get(card.model.key) ?? null, locked, stoppable, idle, confirming]);
+    const rebuilding = card.model.rebuild_index && view.session?.state === "index_build" ? view.session.reason_text ?? "" : null;
+    const signature = JSON.stringify([card.model, view.notices.get(card.model.key) ?? null, locked, stoppable, idle, confirming, rebuilding]);
     if (signature === card.signature) continue;
     card.signature = signature;
     drawCard(card, stoppable, locked);
@@ -372,6 +379,7 @@ function drawCard(card, stoppable, locked) {
   if (!reason && model.state !== "downloading" && model.reason_text) reason = model.reason_text;
   if (reason) el.append(node("p", "om-reason", reason));
   if (model.activable) drawActivation(card, foot, el);
+  if (model.rebuild_index) drawRebuild(model, foot, el, stoppable);
   const notice = view.notices.get(model.key);
   if (notice) {
     const line = node("p", `om-notice${notice.error ? " is-error" : ""}`, notice.text);
@@ -403,7 +411,7 @@ function drawActivation(card, foot, el) {
   const { model } = card;
   if (view.confirming === model.key) {
     const box = node("div", "om-confirm");
-    box.append(node("p", "om-consequence", t(`${T}.cards.make_active_consequence`)));
+    box.append(node("p", "om-consequence", model.consequence_text ?? t(`${T}.cards.make_active_consequence`)));
     const ok = node("button", "button-primary om-confirm-yes", t(`${T}.cards.make_active_confirm`));
     ok.type = "button";
     ok.addEventListener("click", () => makeActive(model));
@@ -441,6 +449,45 @@ async function makeActive(model) {
     view.notices.set(model.key, { text: answer.detail, error: true });
   }
   await refresh();
+  drawCards();
+}
+
+// J6: « Reconstruire l'index » on the active embedding's card, then its progress and « Arrêter ».
+function drawRebuild(model, foot, el, stoppable) {
+  if (view.session?.state === "index_build") {
+    if (stoppable) {
+      const stop = node("button", "button-secondary om-stop", t(`${T}.cards.stop`));
+      stop.type = "button";
+      stop.addEventListener("click", () => stopDownload(model));
+      foot.append(stop);
+    }
+    const progress = node("p", "om-progress om-rebuild-progress", view.session.reason_text ?? "");
+    progress.setAttribute("role", "status");
+    el.append(progress);
+    return;
+  }
+  const button = node("button", "button-primary om-rebuild", t(`${T}.cards.rebuild_index`));
+  button.type = "button";
+  button.setAttribute("aria-label", t(`${T}.cards.rebuild_index_named`, { name: model.name_text }));
+  button.addEventListener("click", () => {
+    if (button.getAttribute("aria-disabled") === "true") return;
+    rebuild(model);
+  });
+  foot.append(button);
+  el.append(node("p", "om-reason", t(`${T}.cards.rebuild_index_note`)));
+  if (view.session?.state !== "idle" || busy()) {
+    setUnavailable(button, t(`${T}.cards.make_active_not_idle`));
+  }
+}
+
+async function rebuild(model) {
+  view.notices.delete(model.key);
+  view.rebuildKey = model.key;
+  const answer = await send("/api/intentions/build_rag_index", {});
+  if (!answer.ok) {
+    view.rebuildKey = null;
+    view.notices.set(model.key, { text: answer.detail, error: true });
+  }
   drawCards();
 }
 
@@ -567,6 +614,17 @@ document.addEventListener("models-stream", (event) => {
     updateProgress(true);
     // A download started or ended, here or elsewhere (the RAG workshop): the list is read again.
     if (live && view.open && (payload.state === "download") !== (before === "download")) refresh();
+    // J6: an index build ended: the active embedding's card is « Actif » without the button now.
+    if (live && view.open && before === "index_build" && payload.state !== "index_build") {
+      refresh();
+      view.rebuildKey = null;
+    }
+    return;
+  }
+  // J6: the failure or the stop of « Reconstruire l'index » is written on its card.
+  if (live && view.rebuildKey && kind === "harness_error") {
+    view.notices.set(view.rebuildKey, { text: [payload.message_text, payload.effect_text].filter(Boolean).join(" "), error: true });
+    drawCards();
     return;
   }
   // A replayed line of the journal is no news; and a line goes on a card only while its download

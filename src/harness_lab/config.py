@@ -698,6 +698,9 @@ class EmbeddingModel(LocalModelSpec):
     dims: int = Field(gt=0)
     query_prefix: str = ""
     passage_prefix: str = ""
+    # J6: the time one excerpt takes to embed at the brick's index build, measured on the target
+    # PC; read when this model never built the index here (the rebuild's estimate).
+    measured_ms_per_chunk: int | None = Field(default=None, gt=0)
 
 
 # J5 (SPEC contract 3): the categories `settings.json` `active_models` may name (the guardrails'

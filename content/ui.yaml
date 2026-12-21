@@ -2162,6 +2162,9 @@ diagnostic:
       make_active_consequence: "Le prochain tour avec reranking passera par ce modèle. Rien à refaire."
       make_active_confirm: "Confirmer"
       make_active_cancel: "Annuler"
+      rebuild_index: "Reconstruire l'index"
+      rebuild_index_named: "Reconstruire l'index de la brique RAG avec {name}"
+      rebuild_index_note: "La brique RAG reste indisponible jusqu'à la fin de la reconstruction."
       make_active_not_idle: "Possible seulement au repos : attendez la fin du tour ou du chargement en cours."
     undeclared:
       title: "Trouvés sur le disque, non déclarés ({count})"

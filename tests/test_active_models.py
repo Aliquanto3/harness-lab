@@ -9,10 +9,12 @@ from __future__ import annotations
 import threading
 
 import pytest
+from fake_embedder import DIMS, FakeEmbedder
+from fake_embedder import MODEL_ID as EMB_MODEL_ID
 from fake_reranker import MODEL_ID
 from starlette.testclient import TestClient
 from test_bricks import HEADERS
-from test_rag import build, place_model
+from test_rag import Embedders, build, place_model, rag_config, rag_session, session_nodes
 from test_rag_rerank import (
     URL,
     Rerankers,
@@ -23,9 +25,12 @@ from test_rag_rerank import (
     turn,
 )
 
-from harness_lab import config
+from harness_lab import config, greenops
 from harness_lab.models import other_models
-from harness_lab.models.load_registry import RERANKER
+from harness_lab.models.load_registry import EMBEDDING, RERANKER
+from harness_lab.rag import index as rag_index
+from harness_lab.rag import lab as rag_lab
+from harness_lab.rag.corpus import chunk_corpus, load_rag_content
 from harness_lab.session import active_models
 from harness_lab.session.diagnostic import DiagnosticSession
 from harness_lab.trace.journal import get_journal
@@ -456,3 +461,435 @@ def test_the_workshop_offers_the_toml_model_download_not_the_active_one(index):
     assert download["target"] == "rag_reranker"
     assert session._rerank_card()["download"] is None  # the brick's active model is on the disk
     session.close()
+
+
+# ---------- J6: the brick's embedding ----------
+
+EMB_ID = "second-embedding"
+EMB_FILE = "embedding/second.gguf"
+EMB_SIZE = 900
+WIDE_ID = "wide-embedding"
+WIDE_FILE = "embedding/wide.gguf"
+CORPUS_CHUNKS = 73  # the French corpus cut at 700 characters (the shipped index says 73 too)
+
+
+def embedding_values(index, *, ms: int | None = None, wide_ms: int | None = None, **extra):
+    """`[rag]` of test_rag (the fake model, 64 dimensions) and two workshop embeddings: one of
+    the same dimensions, one of 1024."""
+    values = rag_config(index, **extra)
+
+    def entry(model_id, label, path, dims, rate):
+        model = {
+            "id": model_id,
+            "backend": "llama_cpp",
+            "label_text": label,
+            "license": "MIT",
+            "dims": dims,
+            "max_tokens": 512,
+            "load_path": path,
+            "files": [{"url": URL + model_id, "path": path, "size": EMB_SIZE}],
+        }
+        if rate is not None:
+            model["measured_ms_per_chunk"] = rate
+        return model
+
+    values["rag_lab"] = {
+        "embeddings": [
+            entry(EMB_ID, "Second embedding", EMB_FILE, DIMS, ms),
+            entry(WIDE_ID, "Large embedding", WIDE_FILE, 1024, wide_ms),
+        ]
+    }
+    return values
+
+
+def place_embedding(path: str = EMB_FILE) -> None:
+    target = config.models_dir() / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"\0" * EMB_SIZE)
+
+
+def own_index(model_id: str = EMB_ID, lang: str = "fr"):
+    suffix = "" if lang == "fr" else f".{lang}"
+    return config.data_dir() / "rag" / f"rag_index.{model_id}{suffix}.sqlite"
+
+
+def wait_build(session) -> None:  # noqa: ANN001
+    """The build's own thread ended (its last reads come after `idle`), then the worker."""
+    for thread in threading.enumerate():
+        if thread.name == "harness-lab-index-build":
+            thread.join(timeout=10)
+    session.join()
+    session.join()
+
+
+def test_the_embedding_order_is_active_models_then_the_toml(index):
+    cfg = config.Config(values=embedding_values(index))
+    toml = active_models.resolve_embedding(cfg)
+    assert (toml.active.id, toml.declared.id, toml.stale) == (EMB_MODEL_ID, EMB_MODEL_ID, None)
+    write_active({"embedding": EMB_ID})
+    chosen = active_models.resolve_embedding(cfg)
+    assert (chosen.active.id, chosen.declared.id, chosen.stale) == (EMB_ID, EMB_MODEL_ID, None)
+    write_active({"embedding": "removed-id"})
+    stale = active_models.resolve_embedding(cfg)
+    assert (stale.active.id, stale.stale) == (EMB_MODEL_ID, "removed-id")
+    assert active_models.resolve_embedding(cfg, {"embedding": WIDE_ID}).active.id == WIDE_ID
+    assert list(active_models.embedding_candidates(cfg)) == [EMB_MODEL_ID, EMB_ID, WIDE_ID]
+
+
+def test_each_model_but_the_toml_one_has_its_index_in_the_data_folder(index):
+    cfg = config.Config(values=embedding_values(index))
+    assert active_models.index_path(cfg, EMB_MODEL_ID, "fr") == index
+    assert active_models.index_path(cfg, EMB_MODEL_ID, "de") == index.with_name(
+        "rag_index.de.sqlite"
+    )
+    assert active_models.index_path(cfg, EMB_ID, "fr") == own_index()
+    assert active_models.index_path(cfg, EMB_ID, "en") == own_index(lang="en")
+    # An id that is not a file name as it is gets a short digest: two ids, two files.
+    assert active_models.index_path(cfg, "a/b:c", "fr").name == "rag_index.a_b_c-3b07f80c.sqlite"
+    assert active_models.index_path(cfg, "a:b", "fr").name == "rag_index.a_b-6783a31e.sqlite"
+    assert active_models.index_path(cfg, "a_b", "fr").name == "rag_index.a_b.sqlite"
+
+
+def test_making_an_embedding_active_makes_the_brick_unavailable_until_the_rebuild(index):
+    place_model()
+    place_embedding()
+    session, embedders = rag_session(embedding_values(index))
+    assert rag_card(session)["available"] is True and len(embedders.made) == 1
+    before = index.read_bytes()
+
+    answer = select(client_for(session), category="embedding", model_id=EMB_ID)
+
+    assert answer.status_code == 200
+    assert answer.json() == {
+        "category": "embedding",
+        "id": EMB_ID,
+        "active": True,
+        "message_text": "Second embedding est désormais l'embedding de la brique RAG. "
+        "Reconstruisez l'index pour la rendre disponible.",
+    }
+    assert settings()["active_models"] == {"embedding": EMB_ID}
+    assert embedders.made[0].closed is True  # the old one released, nothing loaded
+    assert session._load_registry.holder(EMBEDDING) is None
+    rag = rag_card(session)
+    assert rag["available"] is False
+    assert rag["reason_text"].startswith(
+        "Indisponible : l'index a été construit avec le modèle d'embedding « fake-embedding »"
+    )
+    assert "alors que la brique RAG utilise « second-embedding »" in rag["reason_text"]
+    assert rag["build_index"] == {"label_text": "Construire l'index"}
+    found = cards(session)
+    assert found[f"embedding:{EMB_ID}"]["state"] == "active"
+    assert found[f"embedding:{EMB_ID}"]["rebuild_index"] is True
+    toml = found[f"embedding:{EMB_MODEL_ID}"]
+    assert (toml["state"], toml["activable"]) == ("available", True)
+    assert toml["consequence_text"] == (
+        "L'index de ce modèle est déjà construit : la brique RAG reste disponible, rien à "
+        "reconstruire."
+    )
+    assert index.read_bytes() == before  # the shipped index, never written
+    session.close()
+
+
+def test_after_the_rebuild_the_search_goes_through_the_new_model_and_its_own_index(index):
+    place_model()
+    place_embedding()
+    session, embedders = rag_session(embedding_values(index))
+    before = index.read_bytes()
+    assert select(client_for(session), category="embedding", model_id=EMB_ID).status_code == 200
+
+    session.build_rag_index()
+    wait_build(session)
+
+    meta = rag_index.read_meta(own_index())
+    assert (meta.embedding_model_id, meta.chunks) == (EMB_ID, CORPUS_CHUNKS)
+    assert index.read_bytes() == before
+    rag = rag_card(session)
+    assert rag["available"] is True and rag["build_index"] is None, rag["reason_text"]
+    assert cards(session)[f"embedding:{EMB_ID}"]["rebuild_index"] is False
+    events = turn(session)
+    started = next(e for e in events if e.kind == "rag_search_started")
+    ended = next(e for e in events if e.kind == "rag_search_ended")
+    assert started.component == "rag.retriever" and ended.payload["status"] == "ok"
+    assert embedders.made[-1].model_id == EMB_ID and embedders.made[-1].queries
+    nodes = {n["id"]: n for n in session_nodes()}
+    assert nodes["rag.retriever"]["detail_text"] == f"Modèle d'embedding {EMB_ID}, processus local"
+    assert "rag_index.second-embedding.sqlite" in nodes["file.rag_index"]["detail_text"]
+    # The duration measured at this build is what the next estimate reads (another language).
+    measured = active_models.ms_per_chunk(
+        session.cfg, active_models.embedding_candidates(session.cfg)[EMB_ID], "en"
+    )
+    assert measured is not None and measured[1] == "measured"
+    session.close()
+
+
+def test_a_load_in_flight_of_the_old_embedding_is_not_kept_after_the_swap(index):
+    place_model()
+    place_embedding()
+    own_index().parent.mkdir(parents=True, exist_ok=True)
+    build(own_index(), model_id=EMB_ID)  # the new one's index fits: it loads after the swap
+    gate = threading.Event()
+    embedders = Embedders(gate=gate)
+    session, _ = rag_session(embedding_values(index), embedders=embedders, bricks=())
+    session.set_brick("rag", True)  # the old one loads on the worker, held by the gate
+    assert session.state == "idle"
+    assert select(client_for(session), category="embedding", model_id=EMB_ID).status_code == 200
+    gate.set()
+    session.join()
+    session.join()
+    assert [e.model_id for e in embedders.made] == [EMB_MODEL_ID, EMB_ID]
+    assert embedders.made[0].closed is True
+    assert session._embedder is embedders.made[1]
+    assert session._load_registry.holder(EMBEDDING) == "Second embedding"
+    assert rag_card(session)["available"] is True
+    turn(session)
+    assert embedders.made[1].queries and not embedders.made[0].queries
+    session.close()
+
+
+def test_making_the_toml_model_active_again_needs_no_rebuild(index):
+    place_model()
+    place_embedding()
+    session, embedders = rag_session(embedding_values(index))
+    client = client_for(session)
+    assert select(client, category="embedding", model_id=EMB_ID).status_code == 200
+
+    back = select(client, category="embedding", model_id=EMB_MODEL_ID)
+
+    assert back.json()["message_text"] == (
+        "Faux embedding est désormais l'embedding de la brique RAG ; son index est déjà construit."
+    )
+    assert settings()["active_models"] == {"embedding": EMB_MODEL_ID}
+    rag = rag_card(session)
+    assert rag["available"] is True and rag["build_index"] is None
+    assert [e.model_id for e in embedders.made] == [EMB_MODEL_ID, EMB_MODEL_ID]
+    session.close()
+
+
+def test_the_consequence_gives_the_dimensions_and_a_duration_in_figures(index):
+    place_model()
+    place_embedding()
+    place_embedding(WIDE_FILE)
+    session, _ = rag_session(embedding_values(index, ms=550, wide_ms=2000))
+    assert len(chunk_corpus(load_rag_content(), 700)) == CORPUS_CHUNKS
+    found = cards(session)
+    assert found[f"embedding:{EMB_ID}"]["consequence_text"] == (
+        "La brique RAG sera indisponible jusqu'à la reconstruction de l'index. "
+        "Dimensions des vecteurs : 64, inchangées. "
+        "Reconstruction estimée : environ 40 s (73 extraits du corpus de la langue en cours "
+        "× 0,55 s, durée déclarée dans la configuration)."
+    )
+    assert found[f"embedding:{WIDE_ID}"]["consequence_text"] == (
+        "La brique RAG sera indisponible jusqu'à la reconstruction de l'index. "
+        "Dimensions des vecteurs : 64 → 1024. "
+        "Reconstruction estimée : environ 2 min (73 extraits du corpus de la langue en cours "
+        "× 2,00 s, durée déclarée dans la configuration)."
+    )
+    assert found[f"embedding:{EMB_MODEL_ID}"]["consequence_text"] is None  # the active one
+    session.close()
+
+
+def test_without_measure_nor_declaration_the_duration_is_said_unknown(index):
+    place_model()
+    place_embedding()
+    session, _ = rag_session(embedding_values(index))
+    assert cards(session)[f"embedding:{EMB_ID}"]["consequence_text"] == (
+        "La brique RAG sera indisponible jusqu'à la reconstruction de l'index. "
+        "Dimensions des vecteurs : 64, inchangées. "
+        "73 extraits du corpus de la langue en cours à indexer ; durée inconnue : ce modèle "
+        "n'a jamais construit l'index de la brique sur ce poste."
+    )
+    session.close()
+
+
+def test_a_measured_duration_comes_before_the_declared_one(index):
+    place_model()
+    place_embedding()
+    cfg = config.Config(values=embedding_values(index, ms=550))
+    model = active_models.embedding_candidates(cfg)[EMB_ID]
+    assert active_models.ms_per_chunk(cfg, model, "fr") == (550.0, "declared")
+    built = rag_index.build_index(
+        load_rag_content(), FakeEmbedder(model_id=EMB_ID), own_index(), chunk_max_chars=700
+    )
+    rag_lab.write_build_cost(
+        rag_lab.brick_costs_path(own_index()),
+        "embedding",
+        greenops.StageCost("build", "embedding", 1000, 14600.0, 0.0, None),
+    )
+    assert active_models.ms_per_chunk(cfg, model, "fr") == (14600.0 / built.chunks, "measured")
+    assert active_models.ms_per_chunk(cfg, model, "de") == (14600.0 / built.chunks, "measured")
+
+
+def test_the_fastembed_card_and_an_unknown_embedding_are_refused(index):
+    place_model()
+    session, _ = rag_session(embedding_values(index))
+    client = client_for(session)
+    assert select(client, category="embedding", model_id="fastembed").status_code == 422
+    assert select(client, category="embedding", model_id="nope").status_code == 422
+    assert "active_models" not in settings()
+    session.close()
+
+
+def test_with_rag_embedding_invalid_a_known_id_is_refused_with_the_reason(index):
+    place_model()
+    place_embedding()
+    session, _ = rag_session(embedding_values(index, dims=0))  # `[rag.embedding]` invalid
+    before = index.read_bytes()
+    answer = select(client_for(session), category="embedding", model_id=EMB_ID)
+    assert answer.status_code == 409
+    assert answer.json()["detail"].startswith("La section [rag.embedding] est invalide")
+    assert "active_models" not in settings()
+    assert session._rag_model is None and index.read_bytes() == before
+    # Never the shipped index for another model, whatever the declaration.
+    cfg = config.Config(values=embedding_values(index, dims=0))
+    assert active_models.index_path(cfg, EMB_ID, "fr") == own_index()
+    session.close()
+
+
+def test_an_embedding_absent_from_the_disk_or_outside_idle_is_refused(index):
+    place_model()
+    session, embedders = rag_session(embedding_values(index))
+    client = client_for(session)
+    absent = select(client, category="embedding", model_id=EMB_ID)
+    assert absent.status_code == 409
+    assert absent.json()["detail"].startswith(
+        "Second embedding n'est pas sur le disque (second.gguf"
+    )
+    place_embedding()
+    session.state = "turn"
+    try:
+        busy = select(client, category="embedding", model_id=EMB_ID)
+    finally:
+        session.state = "idle"
+    assert busy.status_code == 409
+    assert "active_models" not in settings()
+    assert session._rag_model.id == EMB_MODEL_ID and embedders.made[0].closed is False
+    session.close()
+
+
+def test_an_embedding_budget_refusal_is_in_figures_and_keeps_the_old_one(index):
+    place_model()
+    place_embedding()
+    values = embedding_values(index, measured_rss_mb=100)
+    values["rag_lab"]["embeddings"][0]["measured_rss_mb"] = 900
+    rss = (4096 - 400) * 1024 * 1024  # the first fits (100 Mo), the second does not (900 Mo)
+    session, embedders = rag_session(values, rss=rss)
+    assert session._load_registry.holder(EMBEDDING) == "Faux embedding"
+    answer = select(client_for(session), category="embedding", model_id=EMB_ID)
+    assert answer.status_code == 409
+    detail = answer.json()["detail"]
+    assert "Second embedding" in detail and detail.endswith("Faux embedding reste actif.")
+    assert "active_models" not in settings()
+    assert session._rag_model.id == EMB_MODEL_ID
+    assert embedders.made[0].closed is False and rag_card(session)["available"] is True
+    session.close()
+
+
+def test_a_stopped_rebuild_keeps_the_new_model_and_says_the_old_one_can_come_back(index):
+    place_model()
+    place_embedding()
+    session, embedders = rag_session(embedding_values(index))
+    assert select(client_for(session), category="embedding", model_id=EMB_ID).status_code == 200
+    gate = threading.Event()
+    embedders.gate = gate
+    mark = get_journal().last_seq()
+    session.build_rag_index()
+    assert session.stop() is True
+    gate.set()
+    wait_build(session)
+
+    error = [e for e in get_journal().events_since(mark) if e.kind == "harness_error"][0]
+    assert error.payload["message_text"] == "Construction de l'index RAG arrêtée."
+    assert error.payload["effect_text"].endswith(
+        "Faux embedding peut redevenir actif sans reconstruction : son index est gardé."
+    )
+    assert (
+        not own_index().exists() and not own_index().with_name(own_index().name + ".tmp").exists()
+    )
+    assert session._rag_model.id == EMB_ID  # no automatic return
+    assert settings()["active_models"] == {"embedding": EMB_ID}
+    assert rag_card(session)["available"] is False
+    session.close()
+
+
+def test_a_damaged_file_fails_the_rebuild_before_any_excerpt_and_keeps_the_old_index(index):
+    place_model()
+    place_embedding()
+    values = embedding_values(index)
+    values["rag_lab"]["embeddings"][0]["files"][0]["sha256"] = "0" * 64
+    session, embedders = rag_session(values)
+    assert select(client_for(session), category="embedding", model_id=EMB_ID).status_code == 200
+    first = rag_index.build_index(
+        load_rag_content(), FakeEmbedder(model_id=EMB_ID), own_index(), chunk_max_chars=650
+    )
+    mark = get_journal().last_seq()
+    session.build_rag_index()
+    wait_build(session)
+
+    error = [e for e in get_journal().events_since(mark) if e.kind == "harness_error"][0]
+    assert error.payload["message_text"] == "L'index RAG n'a pas pu être construit."
+    assert "n'est pas le modèle déclaré" in error.payload["cause"]
+    assert "[rag_lab.embeddings]" in error.payload["cause"]
+    assert [e.model_id for e in embedders.made] == [EMB_MODEL_ID]  # never loaded
+    assert rag_index.read_meta(own_index()) == first  # the old index, as it was
+    assert session._rag_model.id == EMB_ID
+    session.close()
+
+
+def test_the_workshop_keeps_the_toml_embedding_and_its_shipped_index(index):
+    place_model()
+    place_embedding()
+    write_active({"embedding": EMB_ID})
+    session, _ = rag_session(embedding_values(index))
+    assert session._rag_model.id == EMB_ID
+    assert session._declared_rag_model.id == EMB_MODEL_ID
+    assert session._rag_lab_identity("declared")["id"] == EMB_MODEL_ID
+    assert session._rag_mcp_index_error() is None  # the shipped index fits the toml's model
+    assert session._declared_rag_download() is None  # the toml's file is there
+    assert rag_card(session)["available"] is False  # the brick waits for its own index
+    session.close()
+
+
+def test_the_workshop_offers_the_toml_embedding_download_not_the_active_one(index):
+    place_embedding()  # the toml's own file is missing, the active one is there
+    write_active({"embedding": EMB_ID})
+    session, _ = rag_session(embedding_values(index))
+    offer = session._declared_rag_download()
+    assert offer is not None and offer["target"] == "rag_embedding"
+    assert offer["label_text"].startswith("Télécharger")
+    assert rag_card(session)["download"] is None  # the brick's active model is on the disk
+    session.close()
+
+
+def test_the_script_builds_the_active_embeddings_own_index(index, tmp_path, capsys, monkeypatch):
+    import importlib.util
+
+    place_model()
+    place_embedding()
+    # `[[rag_lab.embeddings]]` is read from harness-lab.toml only: the script is given the
+    # test's configuration as the session is.
+    cfg = config.Config(values=embedding_values(index))
+    path = config.repo_root() / "scripts" / "build_rag_index.py"
+    spec = importlib.util.spec_from_file_location("build_rag_index_j6", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    before = index.read_bytes()
+
+    def factory(model, file):  # noqa: ANN001, ARG001
+        return FakeEmbedder(model_id=model.id)
+
+    write_active({"embedding": EMB_ID})
+    assert script.main([], embedder_factory=factory, cfg=cfg) == 0
+    assert rag_index.read_meta(own_index()).embedding_model_id == EMB_ID
+    assert index.read_bytes() == before
+    assert script.main(["--model", EMB_MODEL_ID], embedder_factory=factory, cfg=cfg) == 0
+    assert rag_index.read_meta(index).embedding_model_id == EMB_MODEL_ID
+    out = capsys.readouterr().out
+    assert "Index written" in out and "is the id of a declared embedding" not in out
+    # A file named as a declared id: the id wins, and the script says so.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / EMB_MODEL_ID).write_bytes(b"\0")
+    assert script.main(["--model", EMB_MODEL_ID], embedder_factory=factory, cfg=cfg) == 0
+    assert (
+        f"\u201c{EMB_MODEL_ID}\u201d is the id of a declared embedding: that model is used, not "
+        "the file of the same name. For the file, pass its path starting with ./"
+    ) in capsys.readouterr().out

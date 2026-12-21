@@ -1,12 +1,15 @@
 """Builds the RAG index (story 15, AD-22): the corpus of `content/`, chunked and embedded
-offline with the model `[rag.embedding]` names, written into `[rag] index_path`. The RAG
+offline with the model `[rag.embedding]` names, written into `[rag] index_path`. J6: the
+brick's active embedding (`settings.json` `active_models.embedding`, else `[rag.embedding]`),
+or the one `--model <id>` names; another model than `[rag.embedding]` writes its own index in
+the data folder (`rag/rag_index.<id>[.<lang>].sqlite`), never the shipped one. The RAG
 card of HarnessLab does the same (« Construire l'index »). Languages (4/5): `--lang` (`fr` by
 default, never read from `settings.json`) picks the corpus and its titles
 (`content/i18n/{lang}/`) and the index (`rag_index.{lang}.sqlite` outside French).
 Languages (5/5): what it prints is always English (`content/messages.yaml`, section
 `build_rag_index`, read in `en`), whatever `--lang` and `settings.json` say.
 
-    uv run python scripts/build_rag_index.py [--lang fr|en|de] [--download] [--model CHEMIN]
+    uv run python scripts/build_rag_index.py [--lang fr|en|de] [--download] [--model ID|CHEMIN]
 
 The network guard is installed first: loopback only, or, with `--download`, the hosts of
 `[net] allowed_hosts` (huggingface.co, *.hf.co) to fetch the model's files beforehand.
@@ -44,6 +47,7 @@ from harness_lab.rag.index import (  # noqa: E402
     passage_text,
 )
 from harness_lab.rag.lab import brick_costs_path, write_build_cost  # noqa: E402
+from harness_lab.session import active_models  # noqa: E402
 
 TERMINAL = "en"  # the terminal's language (languages 5/5), never `settings.json`'s
 
@@ -65,9 +69,14 @@ def _mo(n: int) -> str:
     return f"{round(n / 1_000_000)}"
 
 
-def main(argv: list[str] | None = None, embedder_factory=LlamaCppEmbedder) -> int:  # noqa: ANN001
+def main(
+    argv: list[str] | None = None,
+    embedder_factory=LlamaCppEmbedder,  # noqa: ANN001
+    cfg: config.Config | None = None,
+) -> int:
+    """`cfg`: the configuration (tests); `harness-lab.toml` and `settings.json` by default."""
     parser = argparse.ArgumentParser(description=_en("description"))
-    parser.add_argument("--model", type=Path, help=_en("help_model"))
+    parser.add_argument("--model", help=_en("help_model"))
     parser.add_argument("--download", action="store_true", help=_en("help_download"))
     parser.add_argument(
         "--lang",
@@ -76,10 +85,18 @@ def main(argv: list[str] | None = None, embedder_factory=LlamaCppEmbedder) -> in
         help=_en("help_lang"),
     )
     args = parser.parse_args(argv)
-    cfg = config.load_config()
+    cfg = cfg or config.load_config()
     model, error_text = cfg.rag_embedding
     if model is None:
         return _fail(render(error_text, TERMINAL) if error_text else _en("embedding_invalid"))
+    # J6: the brick's active embedding, or the declared one `--model` names by its id; any
+    # other `--model` is the path of the active model's file, as before.
+    model = active_models.resolve_embedding(cfg).active or model
+    chosen = active_models.embedding_candidates(cfg).get(args.model or "")
+    if chosen is not None:
+        if Path(args.model).is_file():  # a file of the same name: the id wins, said
+            print(_en("id_over_path", value=args.model))
+        model, args.model = chosen, None
     try:
         content = load_rag_content(args.lang)
     except (OSError, ValueError, ValidationError) as exc:
@@ -95,7 +112,7 @@ def main(argv: list[str] | None = None, embedder_factory=LlamaCppEmbedder) -> in
                 reason = render(exc.reason_text, TERMINAL)
                 return _fail("\n" + _en("download_failed", reason=reason))
             print()
-    path = args.model or model_path(model)
+    path = Path(args.model) if args.model else model_path(model)
     if not path.is_file():
         return _fail(_en("model_missing", path=path, url=model.load_file.url))
     declared = model.load_file
@@ -112,7 +129,7 @@ def main(argv: list[str] | None = None, embedder_factory=LlamaCppEmbedder) -> in
         embedder = embedder_factory(model, path)
     except (ValueError, OSError) as exc:
         return _fail(_en("model_unusable", cause=exception_text(exc, TERMINAL)))
-    target = cfg.rag_index_path(args.lang)
+    target = active_models.index_path(cfg, model.id, args.lang)
     # V1.2 story 3 (CAP-8): the build's cost, kept next to the index (`rag_index.cost.json`),
     # which the workshop shows, marked « mesuré à la construction », for this precomputed index.
     probe = Probe(lambda: LocalMeter(cfg.local_gco2e_per_kwh).start(machine=False))

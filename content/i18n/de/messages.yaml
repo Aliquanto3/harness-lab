@@ -61,7 +61,7 @@ session:
     index_absent: "Nicht verfügbar: Index fehlt ({path}). {build}."
     index_unreadable: "Nicht verfügbar: Der Index {path} ist unlesbar ({kind}). {build}, um ihn neu zu erstellen."
     built_file: ", Datei von {size} MB"
-    other_model: "Nicht verfügbar: Der Index wurde mit dem Embedding-Modell „{built_id}“ erstellt ({built_dims} Dimensionen{built_file}), während [rag.embedding] „{model}“ deklariert ({dims} Dimensionen, Datei von {size} MB). {build}, um ihn neu zu erstellen."
+    other_model: "Nicht verfügbar: Der Index wurde mit dem Embedding-Modell „{built_id}“ erstellt ({built_dims} Dimensionen{built_file}), während der RAG-Baustein „{model}“ verwendet ({dims} Dimensionen, Datei von {size} MB). {build}, um ihn neu zu erstellen."
     stale: "Nicht verfügbar: Index veraltet. Der Korpus (content/corpus) oder [rag] chunk_max_chars haben sich seit seiner Erstellung ({built_at}) geändert. {build}, um ihn neu zu erstellen."
     loading: "Embedding-Modell {label} wird geladen…"
     not_loaded: "Embedding-Modell nicht geladen: Deaktivieren und aktivieren Sie den RAG-Baustein erneut."
@@ -1839,13 +1839,14 @@ rag:
 # the index's language, never the terminal's.
 build_rag_index:
   description: "Erstellt den RAG-Index (sqlite-vec) des Demo-Korpus."
-  help_model: "Pfad der Embedding-GGUF-Datei (Standard: load_path von [rag.embedding], im Modellordner). Sie muss die deklarierte Datei sein (gleiche Größe, gleicher sha256, falls angegeben)."
+  help_model: "Kennung eines deklarierten Embeddings ([rag.embedding] oder [[rag_lab.embeddings]]) oder Pfad der GGUF-Datei des aktiven Embeddings des Bausteins (Standard: das aus settings.json, sonst [rag.embedding], Datei aus dem Modellordner). Die Datei muss die deklarierte sein (gleiche Größe, gleicher sha256, falls angegeben)."
   help_download: "Lädt zuerst die fehlenden Dateien von [rag.embedding] herunter."
   help_lang: "Sprache des Korpus und des Index (Standard: fr, der Index [rag] index_path; en und de: rag_index.en.sqlite und rag_index.de.sqlite daneben)."
   embedding_invalid: "Der Abschnitt [rag.embedding] ist ungültig."
   content_invalid: "Die Datei {path} fehlt oder ist ungültig: {cause}"
   downloading: "Download von {count} Datei(en) nach {folder}…"
   download_failed: "Download nicht möglich: {reason}."
+  id_over_path: "„{value}“ ist die Kennung eines deklarierten Embeddings: Dieses Modell wird verwendet, nicht die gleichnamige Datei. Für die Datei geben Sie ihren Pfad mit ./ am Anfang an."
   model_missing: "Embedding-Modell nicht gefunden: {path}. Starten Sie mit --download neu, kopieren Sie es an diese Stelle ({url}), oder übergeben Sie --model PFAD."
   wrong_size: "{path} ist nicht das in [rag.embedding] deklarierte Modell: {size} Bytes statt {expected}. Der Index trüge zu Unrecht die Kennung „{model}“."
   wrong_sha256: "{path} ist nicht das deklarierte Modell: sha256 weicht von [rag.embedding] ab."
@@ -2676,6 +2677,20 @@ other_models:
     applied: "{model} bedient jetzt das Reranking des Bausteins."
     load_failed: "{model} konnte nicht geladen werden."
     reverted: "Die Wahl ist rückgängig gemacht: {current} bedient wieder das Reranking des Bausteins."
+    embedding_applied: "{model} ist jetzt das Embedding des RAG-Bausteins. Bauen Sie den Index neu auf, damit der Baustein verfügbar wird."
+    embedding_ready: "{model} ist jetzt das Embedding des RAG-Bausteins; sein Index ist bereits aufgebaut."
+    embedding_revert: "{model} kann ohne Neuaufbau wieder aktiv werden: Sein Index bleibt erhalten."
+    embedding_unchanged: "{unchanged} {hint}"
+  embedding:
+    unavailable: "Der RAG-Baustein ist bis zum Neuaufbau des Index nicht verfügbar."
+    dims_change: "Dimensionen der Vektoren: {old} → {new}."
+    dims_same: "Dimensionen der Vektoren: {dims}, unverändert."
+    duration_measured: "Geschätzter Neuaufbau: etwa {duration} ({chunks} Auszüge des Korpus in der aktuellen Sprache × {per_chunk} s, gemessen beim letzten Aufbau durch dieses Modell)."
+    duration_declared: "Geschätzter Neuaufbau: etwa {duration} ({chunks} Auszüge des Korpus in der aktuellen Sprache × {per_chunk} s, in der Konfiguration angegeben)."
+    duration_unknown: "{chunks} Auszüge des Korpus in der aktuellen Sprache zu indexieren; Dauer unbekannt: Dieses Modell hat den Index des Bausteins auf diesem Rechner noch nie aufgebaut."
+    index_ready: "Der Index dieses Modells ist bereits aufgebaut: Der RAG-Baustein bleibt verfügbar, nichts neu aufzubauen."
+    seconds: "{n} s"
+    minutes: "{n} Min."
   undeclared_roles:
     embedding: Embedding (aus dem Dateikopf gelesen)
     reranking: Reranking (aus dem Dateikopf gelesen)
