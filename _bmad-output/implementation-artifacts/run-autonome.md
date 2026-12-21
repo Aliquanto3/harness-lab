@@ -312,3 +312,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:09 · J2 · CI · verte · 269b451a
 - 2026-12-21 01:09 · J2 · fusion · PR #292 MERGED 91056d0d · 91056d0d
 - 2026-12-21 01:09 · J2 · attente humaine · rejouer l'E2E guardrails_on après « uv sync --extra guardrails » · 91056d0d
+- 2026-12-21 01:10 · P6 · second-avis · 2 medium (retrait automatique jamais décoché à la réinitialisation, résumé tronqué complété par « Rien à signaler »), 6 low · e2f7be78
+- 2026-12-21 01:10 · P6 · review · lancé (Opus) · e2f7be78
