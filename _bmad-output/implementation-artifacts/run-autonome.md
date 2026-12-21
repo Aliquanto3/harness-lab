@@ -548,3 +548,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 09:15 · J16 · CI · verte (passe 2 de revue en cours, fusion après son verdict) · 58b15931
 - 2026-12-21 09:17 · J16 · review · passe 2 (Opus) : les correctifs tiennent (dépense comptée une fois, accord lié au texte), 0 Important, 1 low laissé ; fiche seulement · 080c5544
 - 2026-12-21 09:27 · run · incident · Anaël n'a pas choisi Mistral Nemo : settings.json réécrit à 08:18:41 par un processus non identifié (déjà écrasé à 01:53 par la revue de K3, 40 fausses sondes ; la version de 08:18 ne les a plus) ; aucune autre écriture sous %LOCALAPPDATA%\HarnessLab (audit.log, clés, modèles inchangés) ; restauration laissée à Anaël · —
+- 2026-12-21 09:28 · run · décision · Anaël : settings.json supprimé (envoyé à la corbeille) par l'orchestrateur à sa demande ; HarnessLab repart de ses réglages par défaut · —
