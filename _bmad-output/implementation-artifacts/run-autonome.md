@@ -422,3 +422,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:22 · K12 · review · passe 1 (Opus) : 2 medium corrigés (faux écart sur une épingle d'avant Q7 ; couverture : E2E rag_lab_compare_steps sans modèle ni index, 6 contrôles), 1 low ; rebasé sur K11 ; PR #305 · 83120fc6
 - 2026-12-21 02:22 · K12 · review · passe 2 lancée (Sonnet) · 83120fc6
 - 2026-12-21 02:22 · K12 · attente humaine · rejouer rag rag_rerank rag_lab_views rag_lab_compare_steps sur un poste qui finit une exécution RAG · 83120fc6
+- 2026-12-21 02:22 · Z1 · dev · lancé (Sonnet) : correctif hors spec, « module RAG : 60 min » de l'E2E rag_agentic, tests instables test_bench_server (Windows) et test_engine_candidates (Ubuntu) · 203aea1d
