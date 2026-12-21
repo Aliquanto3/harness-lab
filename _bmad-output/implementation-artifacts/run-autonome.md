@@ -398,3 +398,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:02 · Q14 · attente humaine · vérifier qu'un journal d'avant Q14 affiche « non mesuré » · 3d13a59b
 - 2026-12-21 02:03 · K3 · CI · verte · 4c20c353
 - 2026-12-21 02:03 · K3 · fusion · PR #302 MERGED e08e6e5a · e08e6e5a
+- 2026-12-21 02:04 · P5 · dev · fini (Opus) : règles refuser/autoriser/demander, H1 et H5 en table ; tests 90 + garde-fous, E2E hooks h5 security c1 verts ; écarts consignés dans la fiche (« * » final d'un chemin réseau, Q1 à confirmer) · 5acf42aa
+- 2026-12-21 02:04 · P5 · second-avis · lancé (Haiku) · 5acf42aa
