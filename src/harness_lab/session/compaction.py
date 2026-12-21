@@ -100,9 +100,9 @@ def clear_tool_results(
     exchanges: Sequence[Any], keep: int, marker: str, count: Callable[[str], int]
 ) -> Cleared:
     """P6, pure: the tool results of every exchange but the `keep` most recent (at least one,
-    the last exchange stays whole) replaced by `marker` (`{tokens}`: the result's tokens by `count`), without any model call. Only a
-    tool result proper is cleared (a loaded documentation or skill stays, the model still
-    needs it), one already cleared is not counted again. The exchanges are `NamedTuple`s
+    the last exchange stays whole) replaced by `marker` (`{tokens}`: the result's tokens by
+    `count`), without any model call. Only a tool result proper is cleared (a loaded
+    documentation or skill stays, the model still needs it), one already cleared is not counted again. The exchanges are `NamedTuple`s
     with `steps`; a cleared step keeps its other keys and gets `cleared` (its tokens)."""
     cut = max(0, len(exchanges) - max(1, keep))
     out: list[Any] = []
