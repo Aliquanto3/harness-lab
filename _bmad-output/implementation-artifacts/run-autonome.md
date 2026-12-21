@@ -477,3 +477,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:35 · J7 · CI · verte · 5e352f25
 - 2026-12-21 03:35 · J7 · fusion · PR #310 MERGED 213fdceb · 213fdceb
 - 2026-12-21 03:35 · J12 · dev · lancé (Sonnet, documentation) · 213fdceb
+- 2026-12-21 03:38 · J12 · dev · fini (Sonnet) : section « Autres modèles » de docs/modeles.md, test des noms de boutons et des tables du toml cités ; 322 tests verts · 15329a0e
+- 2026-12-21 03:38 · J12 · second-avis · lancé (Haiku, exactitude de la doc contre le code) · 15329a0e
