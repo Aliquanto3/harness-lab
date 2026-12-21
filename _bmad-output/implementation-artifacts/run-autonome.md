@@ -419,3 +419,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:19 · Q14 · fusion · PR #304 MERGED 203aea1d · 203aea1d
 - 2026-12-21 02:22 · J7 · dev · fini (Sonnet) : liens « Voir dans Autres modèles » (carte RAG, Reranking, Composer, Garde-fous), téléchargement de la toxicité dans la carte Garde-fous ; E2E rag, other_models, security_page, diagnostic, c1 verts · 75b7bd3e
 - 2026-12-21 02:22 · J7 · second-avis · lancé (Haiku) · 75b7bd3e
+- 2026-12-21 02:22 · K12 · review · passe 1 (Opus) : 2 medium corrigés (faux écart sur une épingle d'avant Q7 ; couverture : E2E rag_lab_compare_steps sans modèle ni index, 6 contrôles), 1 low ; rebasé sur K11 ; PR #305 · 83120fc6
+- 2026-12-21 02:22 · K12 · review · passe 2 lancée (Sonnet) · 83120fc6
+- 2026-12-21 02:22 · K12 · attente humaine · rejouer rag rag_rerank rag_lab_views rag_lab_compare_steps sur un poste qui finit une exécution RAG · 83120fc6
