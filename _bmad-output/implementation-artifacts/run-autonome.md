@@ -456,3 +456,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:48 · J5 · review · passe 2 lancée (Sonnet) · 5215f787
 - 2026-12-21 02:50 · P5 · CI · verte · 4ee03775
 - 2026-12-21 02:50 · P5 · fusion · PR #306 MERGED d6ea7e91 · d6ea7e91
+- 2026-12-21 02:53 · J5 · review · passe 2 (Sonnet) : aucun constat ; tous les appelants de l'écriture des réglages rattrapent l'erreur · f136bb31
