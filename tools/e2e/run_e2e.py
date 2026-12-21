@@ -20824,6 +20824,96 @@ def s_compact_button(r: Run) -> None:
         page.unroute("**/api/intentions/compact")
 
 
+def s_clear_tool_results(r: Run) -> None:
+    """P7: the gauge at about 65 % says its first tier in words and with a pictogram (and
+    shows its two lines), « Compacter ▾ » opens on the clearing of the old tool results
+    (greyed with its reason while nothing can be cleared, then with its gain), then the
+    clearing: one marker « [résultat retiré : N tokens] » in the context, two results whole,
+    and the cache gauge says the start of the context is read again."""
+    page = r.page
+    seq = r.ev.mark()
+    r.launch("compaction")
+    preview = r.ev.wait("context_preview", seq, timeout=10)["payload"]
+    target = 0.65 * preview["usable"] - preview["used"]
+    _COMPACT_WORDS[0] = int(target)  # about one token per word, as `_compact_overflow` counts
+    r.send(_compact_long(1))
+    figures = page.locator("#gauge-figures")
+    expect(figures).to_contain_text("Premier palier atteint", timeout=10000)
+    r.check(
+        figures.locator("svg use[href$='#i-info']").count() == 1
+        and page.locator("#gauge-clear-mark").is_visible()
+        and page.locator("#gauge-threshold").is_visible(),
+        "jauge entre les deux paliers : texte et pictogramme, deux repères sur la piste",
+        figures.inner_text(),
+    )
+    _open_more(page)
+    toggle = page.locator("#compact-conversation")
+    toggle.click()
+    panel = page.locator("#compact-menu-panel")
+    first = panel.locator(".compact-menu-item").first
+    r.check(
+        first.get_attribute("data-strategy") == "clear_tool_results"
+        and "Retirer les anciens résultats d'outils (sans appel au modèle)"
+        in first.locator(".compact-menu-text").inner_text()
+        and first.get_attribute("aria-disabled") == "true"
+        and bool(first.locator(".compact-menu-reason").inner_text()),
+        "« Compacter ▾ » : le retrait en tête, grisé avec sa raison si rien n'est à retirer",
+        first.inner_text(),
+    )
+    r.check(
+        panel.locator("#compact-auto-clear").is_visible()
+        and panel.locator("#compact-auto-clear").get_attribute("aria-checked") == "false",
+        "l'option automatique est proposée sous les stratégies, décochée",
+    )
+    _close_more(page)
+
+    r.launch("compression")
+    if r.bricks()["compression"]["wanted"]:
+        r.set_brick("Compression", False)
+    question = _prompts("compression")[0]
+    for _ in range(3):
+        ended = r.send(question)
+        r.check(ended["payload"]["status"] == "completed", "tour avec un résultat d'outil terminé")
+    _open_more(page)
+    toggle.click()
+    first = panel.locator(".compact-menu-item").first
+    expect(first.locator(".compact-menu-gain")).to_contain_text("Gain estimé", timeout=5000)
+    r.check(
+        first.get_attribute("data-strategy") == "clear_tool_results"
+        and first.get_attribute("aria-disabled") == "false"
+        and re.search(r"environ \d+ tokens", first.locator(".compact-menu-gain").inner_text()),
+        "le retrait en tête, actif, avec son gain estimé",
+        first.inner_text(),
+    )
+    seq = r.ev.mark()
+    calls = len(r.fake_calls())
+    first.click()
+    done = r.ev.wait("history_compacted", seq, timeout=30)["payload"]
+    r.wait_idle()
+    r.check(
+        done["strategy"] == "clear_tool_results"
+        and not r.ev.since(seq, "turn_started")
+        and len(r.fake_calls()) == calls,
+        "le retrait ne lance ni tour ni appel au modèle",
+        str(done.get("message_text")),
+    )
+    seq = r.ev.mark()
+    r.send("Et maintenant ?")
+    rendered = r.ev.since(seq, "context_rendered")[0]["payload"]
+    text = "".join(seg["text"] for seg in rendered["segments"])
+    r.check(
+        len(re.findall(r"\[résultat retiré : \d+ tokens\]", text)) == 1,
+        "Contexte LLM : chaque résultat retiré apparaît « [résultat retiré : N tokens] »",
+    )
+    if r.ev.since(seq, "prefix_not_reused"):  # a local engine only: the cloud fake has no prefix
+        expect(page.locator("#cache-gauge-text")).to_contain_text(
+            "début du contexte relu", timeout=10000
+        )
+        r.check(True, "la jauge du cache dit que le début du contexte est relu")
+    else:
+        print("  SKIP jauge du cache : le faux fournisseur cloud n’émet aucune cause de préfixe")
+
+
 def _case_button(r: Run):
     """« En faire un cas » under the last turn of the Vue humain."""
     button = r.page.locator("#chat .turn-actions button").last
@@ -26232,6 +26322,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("compression", s_compression),
     ("harness_map", s_harness_map),
     ("compaction", s_compaction),  # V1.4 story 4 (CAP-5)
+    ("clear_tool_results", s_clear_tool_results),  # P7
     ("sliding_window", s_sliding_window),
     ("compact_button", s_compact_button),
     ("agent_case", s_agent_case),  # V1.5 story 3 (CAP-3)

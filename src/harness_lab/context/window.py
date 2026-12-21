@@ -303,6 +303,10 @@ def gauge(
     }
     if clear_ratio is not None:
         payload["clear_ratio"] = clear_ratio
+        # P7: the tier the gauge stands in, told by the session (the page only displays it).
+        payload["gauge_tier"] = (
+            "near" if ratio >= near_limit_ratio else "clear" if ratio >= clear_ratio else "none"
+        )
     sections, seen_segments, seen_tokens = context_sections(segments, labels, categories, seen)
     payload |= {"sections": sections, "seen_segments": seen_segments, "seen_tokens": seen_tokens}
     # Story 20 (AD-22): what the same context would weigh without compression, each compressed

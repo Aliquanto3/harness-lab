@@ -454,6 +454,10 @@ main:
     clear_cache_no_answer: "HarnessLab antwortet nicht: Der Cache wurde nicht geleert."
     compact: "Kompaktieren"
     compact_menu:
+      clear_tool_results: "Alte Tool-Ergebnisse entfernen (ohne Aufruf des Modells)"
+      clear_gain: "Geschätzter Gewinn: etwa {tokens} Tokens. Die Engine liest danach den ganzen Kontext neu."
+      auto_on: "an"
+      auto_off: "aus"
       compaction: "Kompaktierung: die alten Austausche zusammenfassen (ein Modellaufruf)"
       sliding_window: "Gleitendes Fenster: nur die letzten {keep} Austausche behalten"
     compact_disabled:
@@ -1183,7 +1187,9 @@ main:
     waiting: "Kontext: wartet auf Modell"
     segment: "{label}: {tokens} Tokens · {discipline}"
     free: "Freier Platz: {tokens} Tokens"
-    threshold: "Warnschwelle: {percent} %"
+    threshold: "Zweite Stufe: {percent} %"
+    clear_mark: "Erste Stufe: {percent} %"
+    tier_clear: "Erste Stufe erreicht ({percent} %): alte Tool-Ergebnisse können entfernt werden"
     figures: "{approx}{used} / {usable} Tokens · {percent} %"
     overflow: "Kontext überschritten"
     near_limit: "Kontext zu {percent} % voll"
@@ -1206,6 +1212,7 @@ main:
     short: "Cache: {percent} % gelesen"
     short_none: "Cache: nicht angegeben"
     short_not_measured: "Cache: nicht gemessen"
+    prefix_reread: "Kontextanfang neu gelesen"
     pair: "{name}: {value}"
   cost:
     call_label: "Geschätzte Kosten: "

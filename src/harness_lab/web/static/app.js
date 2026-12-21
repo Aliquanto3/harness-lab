@@ -2413,6 +2413,7 @@ function renderGauge() {
   const bar = document.getElementById("gauge-bar");
   const figures = document.getElementById("gauge-figures");
   const threshold = document.getElementById("gauge-threshold");
+  const clearMark = document.getElementById("gauge-clear-mark"); // P7: the first tier
   const root = document.getElementById("gauge");
   // Story 34: a segment has the keyboard focus: given back to the rebuilt one.
   const focusedGroup = bar.contains(document.activeElement) ? document.activeElement.dataset.group : null;
@@ -2420,8 +2421,10 @@ function renderGauge() {
   const gauge = store.gauge;
   root.classList.toggle("is-overflow", Boolean(gauge?.payload.overflow));
   root.classList.toggle("is-near-limit", Boolean(gauge?.payload.near_limit));
+  root.classList.toggle("is-clear-tier", gauge?.payload.gauge_tier === "clear"); // P7
   if (!gauge) {
     threshold.hidden = true;
+    clearMark.hidden = true;
     renderGaugeLegend([]);
     figures.textContent = t("main.gauge.waiting");
     figures.title = figures.textContent;
@@ -2455,14 +2458,22 @@ function renderGauge() {
   threshold.hidden = p.overflow; // past 100 % the bar no longer maps to `usable`
   threshold.style.left = `${p.near_limit_ratio * 100}%`;
   threshold.title = t("main.gauge.threshold", { percent: p.near_limit_ratio * 100 });
+  // P7: the first tier, a second line on the track (its state is told by the session, not worked out here).
+  clearMark.hidden = p.overflow || typeof p.clear_ratio !== "number";
+  if (!clearMark.hidden) {
+    clearMark.style.left = `${p.clear_ratio * 100}%`;
+    clearMark.title = t("main.gauge.clear_mark", { percent: Math.round(p.clear_ratio * 100) });
+  }
 
   let text = t("main.gauge.figures", { approx: approxTotal(p), used: p.used, usable: p.usable, percent: p.percent });
   if (p.overflow) text = `${text} · ${t("main.gauge.overflow")}`;
   else if (p.near_limit) text = `${text} · ${t("main.gauge.near_limit", { percent: p.percent })}`;
+  else if (p.gauge_tier === "clear") text = `${text} · ${t("main.gauge.tier_clear", { percent: Math.round(p.clear_ratio * 100) })}`;
   if (p.uncertain_text) text += ` · ${p.uncertain_text}`;
   if (gauge.preview) text += ` · ${t("main.gauge.next_turn")}`;
   figures.textContent = text;
   if (p.overflow || p.near_limit) prependPicto(figures, "warn"); // C6: the sign, the words stay
+  else if (p.gauge_tier === "clear") prependPicto(figures, "info"); // P7: first tier, sign and words
   figures.title = text; // story 33: cut on a narrow window, whole in the tooltip
   root.title = t("main.gauge.title", { window: p.window, reserve: p.reserve, usable: p.usable });
 }
@@ -2533,9 +2544,11 @@ function renderCacheGauge() {
   if (total === 0) bar.appendChild(el("span", "cache-seg cache-seg-none"));
   const read = p.cache_read_tokens;
   const known = typeof read === "number" && total > 0;
-  document.getElementById("cache-gauge-text").textContent = known
+  let shortText = known
     ? t("main.cache_gauge.short", { percent: Math.round((read / total) * 100) })
     : t(p.cache_origin === "local" ? "main.cache_gauge.short_not_measured" : "main.cache_gauge.short_none");
+  if (entry.cause) shortText += ` · ${t("main.cache_gauge.prefix_reread")}`; // P7: the start of the context is read again
+  document.getElementById("cache-gauge-text").textContent = shortText;
   const description = cacheGaugeDescription(p, entry.cause);
   root.title = description;
   root.setAttribute("aria-label", description);
@@ -3237,16 +3250,34 @@ function renderCompactMenu(state) {
   setUnavailable(toggle, reason, { after: document.getElementById("compact-menu") });
   if (reason && !panel.hidden) setCompactMenu(false);
   const choices = store.compactionState?.choices || [];
-  for (const item of panel.querySelectorAll(".compact-menu-item")) {
+  for (const item of panel.querySelectorAll(".compact-menu-item[data-strategy]")) {
     const choice = choices.find((c) => c.strategy === item.dataset.strategy);
     const keep = choice?.kept ?? 0;
     const text = t(`main.chat.compact_menu.${item.dataset.strategy}`, { keep: String(keep) });
     setText(item.querySelector(".compact-menu-text"), text);
+    const gainNode = item.querySelector(".compact-menu-gain"); // P7: the estimate sent by the session
+    if (gainNode) {
+      const gain = choice?.available ? t("main.chat.compact_menu.clear_gain", { tokens: choice.saved_tokens ?? 0 }) : "";
+      setText(gainNode, gain);
+      gainNode.hidden = !gain;
+    }
     const why = choice && !choice.available ? choice.reason_text : null;
     item.setAttribute("aria-disabled", String(!choice || !choice.available)); // D1: stays focusable, the reason is written under it
     item.dataset.d1 = "";
     setText(item.querySelector(".compact-menu-reason"), why ?? "");
     item.querySelector(".compact-menu-reason").hidden = !why;
+  }
+  // P7: the automatic clearing (the short memory's option), under the strategies.
+  const auto = (brick?.options || []).find((o) => o.id === "short_memory.auto_clear");
+  const autoItem = document.getElementById("compact-auto-clear");
+  autoItem.hidden = !auto;
+  if (auto) {
+    autoItem.setAttribute("aria-checked", String(auto.enabled));
+    setText(autoItem.querySelector(".compact-menu-text"), auto.label_text + " : " + t(auto.enabled ? "main.chat.compact_menu.auto_on" : "main.chat.compact_menu.auto_off"));
+    const autoWhy = brick?.wanted && brick?.available ? null : t("main.chat.compact_disabled.short_memory");
+    autoItem.setAttribute("aria-disabled", String(Boolean(autoWhy)));
+    setText(autoItem.querySelector(".compact-menu-reason"), autoWhy ?? "");
+    autoItem.querySelector(".compact-menu-reason").hidden = !autoWhy;
   }
   const error = document.getElementById("compact-menu-error");
   setText(error, store.compactMenuError ?? "");
@@ -3300,9 +3331,14 @@ function initCompactMenu() {
     setCompactMenu(panel.hidden);
     if (!panel.hidden) panel.querySelector('.compact-menu-item:not([aria-disabled="true"])')?.focus();
   });
-  for (const item of panel.querySelectorAll(".compact-menu-item")) {
+  for (const item of panel.querySelectorAll(".compact-menu-item[data-strategy]")) {
     item.addEventListener("click", () => compactFromMenu(item.dataset.strategy));
   }
+  document.getElementById("compact-auto-clear").addEventListener("click", (event) => {
+    if (event.currentTarget.getAttribute("aria-disabled") === "true") return;
+    const on = event.currentTarget.getAttribute("aria-checked") === "true";
+    setOption("short_memory", "short_memory.auto_clear", !on); // P7: the same route as the card
+  });
 }
 
 // Lot C (C1): the « ⋯ » menu. Arrows up and down, Home and End walk its controls (the ones
