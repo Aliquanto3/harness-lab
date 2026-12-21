@@ -753,3 +753,9 @@ def test_the_models_page_has_two_tabs_and_a_second_panel(monkeypatch, tmp_path):
     assert '"autres-modeles"' in script.text and "hashchange" in script.text
     assert "ArrowRight" in script.text
     assert client.get("/static/other-models.css").status_code == 200
+    # J4: the tab's root, no waiting sentence, and the stream's relay to the tab's script.
+    assert 'id="other-models-root"' in page and "other-models-pending" not in page
+    assert '"session_state", "harness_error", "effect_applied"' in page
+    assert '"models-stream"' in page and '"models-stream"' in script.text
+    assert '"/api/intentions/download_model"' in script.text
+    assert '"/api/intentions/stop"' in script.text

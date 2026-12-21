@@ -1,20 +1,53 @@
-// J3: the two tabs of the Modèles page, « LLM » and « Autres modèles ». The open tab is kept in
-// the address (`#autres-modeles`; `#llm` or nothing for the LLM tab), so the browser's Back
-// button changes tab. Arrow keys move the focus and open the tab (ARIA tabs pattern, as in
-// rag.js). The content of « Autres modèles » is filled by J4; this file only switches panels.
+// The « Autres modèles » tab of the Modèles page.
+//
+// J3: the two tabs, « LLM » and « Autres modèles ». The open tab is kept in the address
+// (`#autres-modeles`; `#llm` or nothing for the LLM tab), so the browser's Back button changes
+// tab. Arrow keys move the focus and open the tab (ARIA tabs pattern, as in rag.js).
+//
+// J4: the content of the second tab. One card per model of `GET /api/other_models`, grouped by
+// category, filtered in the page (nothing asked of the server), and the central download: the
+// existing `download_model` and `stop` intentions, one download at a time. The session's state
+// (progress, « Arrêter ») comes from the diagnostic stream the page already opens: the page
+// relays `session_state`, `harness_error` and `effect_applied` here as a `models-stream` event.
+// The list is read again at each opening of the tab and when a download starts or ends.
+
+import { ready, t } from "/static/i18n.js";
+import { icon } from "/static/icons.js";
+import { setUnavailable } from "/static/reasons.js";
 
 const TABS = { llm: "llm", "autres-modeles": "other" };
 const HASH_OF = { llm: "llm", other: "autres-modeles" };
+const ANNOUNCE_EVERY_MS = 10_000; // the progress, said politely, not at each tick
+const T = "diagnostic.other_models";
 
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");
   return TABS[id] ?? "llm";
 }
 
+const view = {
+  open: false, // the tab is the one shown
+  built: false,
+  data: null, // the last answer of `/api/other_models`
+  seq: 0, // the newest read: an older answer is dropped
+  filters: { category: "", hosting: "", download: "" },
+  session: null, // `session_state` of the stream: { state, reason_text, stoppable }
+  launching: false, // a « Télécharger » of this page is being sent
+  activeKey: null, // the card whose download is in flight (error and stop lines go there)
+  notices: new Map(), // card key → { text, error }
+  cards: new Map(), // card key → { node, model, signature }
+  groups: new Map(), // category id → { section, grid, title }
+  lastAnnounce: 0,
+};
+const els = {};
+
+// ---------- the tabs (J3) ----------
+
 export function initOtherModels() {
   const list = document.getElementById("models-tabs");
   if (!list) return;
   const buttons = [...list.querySelectorAll('[role="tab"]')];
+  let current = null;
 
   function show(tab, { focus = false } = {}) {
     for (const button of buttons) {
@@ -25,7 +58,12 @@ export function initOtherModels() {
       if (panel) panel.hidden = !on;
       if (on && focus) button.focus();
     }
+    const changed = tab !== current;
+    current = tab;
     document.dispatchEvent(new CustomEvent("models-tab", { detail: { tab } }));
+    // J4: drawn from here, not from a listener of the page (its script runs after this one).
+    view.open = tab === "other";
+    if (view.open && changed) refresh();
   }
 
   // The address is the truth: a click only writes it, `hashchange` shows the tab.
@@ -58,5 +96,395 @@ export function initOtherModels() {
   });
   show(tabFromHash());
 }
+
+// ---------- the content (J4) ----------
+
+function node(tag, className, text) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function busy() {
+  return view.launching || view.session?.state === "download";
+}
+
+async function refresh() {
+  const mine = ++view.seq;
+  await ready;
+  const root = document.getElementById("other-models-root");
+  if (!root) return;
+  if (!view.built) root.replaceChildren(node("p", "models-zone-note loading-note", t(`${T}.cards.loading`)));
+  let data;
+  try {
+    const response = await fetch("/api/other_models");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    data = await response.json();
+  } catch {
+    if (mine === view.seq && !view.built) showLoadError(root);
+    return;
+  }
+  if (mine !== view.seq) return;
+  view.data = data;
+  if (!view.built) build(root);
+  apply();
+}
+
+function showLoadError(root) {
+  const box = node("div", "models-zone-note");
+  const text = node("p", "", t(`${T}.cards.load_failed`));
+  text.setAttribute("role", "alert");
+  const retry = node("button", "button-secondary", t(`${T}.cards.retry`));
+  retry.type = "button";
+  retry.addEventListener("click", () => refresh());
+  box.append(text, retry);
+  root.replaceChildren(box);
+}
+
+// The frame, built once: the filters, the groups, the section of the undeclared files.
+function build(root) {
+  view.built = true;
+  const filters = node("div", "om-filters");
+  filters.setAttribute("role", "search");
+  filters.setAttribute("aria-label", t(`${T}.filters.name`));
+  els.category = segmented(filters, "category", t(`${T}.filters.category`));
+  els.hosting = segmented(filters, "hosting", t(`${T}.filters.hosting`), [
+    ["", t(`${T}.filters.all`)],
+    ["local", t(`${T}.filters.local`)],
+    ["network", t(`${T}.filters.network`)],
+  ]);
+  els.download = segmented(filters, "download", t(`${T}.filters.download`), [
+    ["", t(`${T}.filters.all`)],
+    ["downloaded", t(`${T}.filters.downloaded`)],
+    ["to_download", t(`${T}.filters.to_download`)],
+  ]);
+  els.status = node("p", "om-status");
+  els.status.setAttribute("role", "status");
+  els.status.setAttribute("aria-live", "polite");
+  filters.append(els.status);
+
+  els.empty = node("p", "models-zone-note", t(`${T}.filters.empty`));
+  els.empty.hidden = true;
+  els.groups = node("div", "om-groups");
+  els.undeclared = node("details", "om-undeclared");
+  els.undeclared.hidden = true;
+  els.live = node("p", "visually-hidden");
+  els.live.setAttribute("role", "status");
+  els.live.setAttribute("aria-live", "polite");
+  root.replaceChildren(filters, els.empty, els.groups, els.undeclared, els.live);
+}
+
+function segmented(parent, name, label, options = []) {
+  const field = node("div", "field");
+  field.setAttribute("role", "group");
+  const caption = node("span", "", label);
+  caption.id = `om-filter-${name}-label`;
+  field.setAttribute("aria-labelledby", caption.id);
+  const box = node("span", "segmented");
+  box.dataset.filter = name;
+  field.append(caption, box);
+  parent.append(field);
+  box.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    view.filters[name] = button.dataset.value;
+    for (const other of box.querySelectorAll("button")) {
+      other.setAttribute("aria-pressed", String(other === button));
+    }
+    applyFilters();
+  });
+  if (options.length) setOptions(box, options, view.filters[name]);
+  return box;
+}
+
+function setOptions(box, options, value) {
+  box.replaceChildren(
+    ...options.map(([id, label]) => {
+      const button = node("button", "", label);
+      button.type = "button";
+      button.dataset.value = id;
+      button.setAttribute("aria-pressed", String(id === value));
+      return button;
+    })
+  );
+}
+
+function apply() {
+  const { categories, models, undeclared } = view.data;
+  // The category chips, with their counts (the whole registry, not the filtered cards).
+  const chip = (label, count) => t(`${T}.filters.chip`, { label, count });
+  const focused = els.category.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+  setOptions(
+    els.category,
+    [["", chip(t(`${T}.filters.all_categories`), models.length)], ...categories.map((c) => [c.id, chip(c.label_text, c.count)])],
+    view.filters.category
+  );
+  if (focused !== null) els.category.querySelector(`button[data-value="${CSS.escape(focused)}"]`)?.focus();
+  // One group by category, in the registry's order.
+  for (const category of categories) {
+    let group = view.groups.get(category.id);
+    if (!group) {
+      const section = node("section", "om-group");
+      const title = node("h3", "om-group-title");
+      title.id = `om-group-${category.id}`;
+      section.setAttribute("aria-labelledby", title.id);
+      const grid = node("ul", "om-grid");
+      section.append(title, grid);
+      group = { section, grid, title };
+      view.groups.set(category.id, group);
+    }
+    group.title.textContent = `${category.label_text} · ${t(`${T}.cards.group_count`, { count: category.count })}`;
+    els.groups.append(group.section); // keeps the order
+  }
+  // The cards: one node by key, drawn again only when what it shows changed.
+  const keys = new Set(models.map((m) => m.key));
+  for (const [key, card] of view.cards) {
+    if (!keys.has(key)) {
+      card.node.remove();
+      view.cards.delete(key);
+    }
+  }
+  for (const model of models) {
+    let card = view.cards.get(model.key);
+    if (!card) {
+      card = { node: node("li", "om-card"), model, signature: null };
+      card.node.dataset.key = model.key;
+      view.cards.set(model.key, card);
+    }
+    card.model = model;
+    view.groups.get(model.category)?.grid.append(card.node);
+  }
+  const downloading = models.find((m) => m.state === "downloading");
+  if (downloading) view.activeKey = downloading.key;
+  else if (!view.launching) view.activeKey = null;
+  drawCards();
+  renderUndeclared(undeclared);
+  applyFilters();
+}
+
+function drawCards() {
+  const stoppable = view.session?.stoppable === true;
+  const locked = busy();
+  for (const card of view.cards.values()) {
+    const signature = JSON.stringify([card.model, view.notices.get(card.model.key) ?? null, locked, stoppable]);
+    if (signature === card.signature) continue;
+    card.signature = signature;
+    drawCard(card, stoppable, locked);
+  }
+  updateProgress(false);
+}
+
+function drawCard(card, stoppable, locked) {
+  const { model } = card;
+  const el = card.node;
+  const hadFocus = el.contains(document.activeElement);
+  el.className = `om-card is-${model.state}${model.hosting === "cloud" ? " is-cloud" : ""}`;
+  el.dataset.state = model.state;
+  el.dataset.hosting = model.hosting;
+  el.dataset.category = model.category;
+
+  const head = node("div", "om-head");
+  head.append(node("h4", "om-name", model.name_text));
+  if (model.publisher_text) head.append(node("span", "om-publisher", model.publisher_text));
+
+  const used = node("p", "om-used", t(`${T}.cards.used_by`, { list: model.used_by.map((u) => u.label_text).join(" ; ") }));
+
+  const facts = node("ul", "om-facts");
+  const fact = (text) => facts.append(node("li", "", text));
+  fact(model.files_mb === null ? t(`${T}.cards.size_none`) : t(`${T}.cards.size`, { size: model.files_mb }));
+  if (model.hosting === "local") {
+    fact(
+      model.ram_mb === null
+        ? t(`${T}.cards.ram_none`)
+        : t(model.ram_source === "target" ? `${T}.cards.ram_target` : `${T}.cards.ram_indicative`, { ram: model.ram_mb })
+    );
+  }
+  fact(model.license ? t(`${T}.cards.license`, { license: model.license }) : t(`${T}.cards.license_none`));
+  const hosting = node("li", "om-hosting");
+  if (model.hosting === "cloud") {
+    hosting.append(icon("cloud"), t(`${T}.cards.hosting_cloud`, { provider: model.provider_text ?? "" }));
+  } else {
+    hosting.append(icon("laptop"), t(`${T}.cards.hosting_local`));
+  }
+  facts.append(hosting);
+
+  const foot = node("div", "om-foot");
+  foot.append(node("span", "om-state", t(`${T}.cards.state.${model.state}`)));
+  let downloadButton = null;
+  let reason = null;
+  if (model.state === "downloading") {
+    if (stoppable) {
+      const stop = node("button", "button-secondary om-stop", t(`${T}.cards.stop`));
+      stop.type = "button";
+      stop.setAttribute("aria-label", t(`${T}.cards.stop_named`, { name: model.name_text }));
+      stop.addEventListener("click", () => stopDownload(model));
+      foot.append(stop);
+    }
+  } else if (model.state === "to_download") {
+    if (model.download_target) {
+      downloadButton = node("button", "button-primary om-download", t(`${T}.cards.download`));
+      downloadButton.type = "button";
+      downloadButton.setAttribute("aria-label", t(`${T}.cards.download_named`, { name: model.name_text }));
+      downloadButton.addEventListener("click", () => startDownload(model));
+      foot.append(downloadButton);
+    } else {
+      // Nothing to press: the registry says how it gets there.
+      reason = model.reason_text || t(`${T}.cards.no_target`);
+    }
+  } else if (model.state === "unavailable") {
+    reason = model.reason_text;
+  }
+
+  el.replaceChildren(head, node("p", "om-role", model.role_text), used, facts, foot);
+  if (model.state === "downloading") {
+    const progress = node("p", "om-progress", progressText(model));
+    progress.dataset.progress = "";
+    el.append(progress);
+  }
+  if (reason) el.append(node("p", "om-reason", reason));
+  const notice = view.notices.get(model.key);
+  if (notice) {
+    const line = node("p", `om-notice${notice.error ? " is-error" : ""}`, notice.text);
+    line.setAttribute("role", notice.error ? "alert" : "status");
+    el.append(line);
+  }
+  // « Télécharger » greyed, whichever the card, with its reason written beside it.
+  if (downloadButton && locked) setUnavailable(downloadButton, t(`${T}.cards.busy`));
+  if (hadFocus) (el.querySelector(".om-stop") ?? el.querySelector("button"))?.focus();
+}
+
+function progressText(model) {
+  return view.session?.state === "download" && view.session.reason_text ? view.session.reason_text : (model.reason_text ?? "");
+}
+
+// The figures of the card downloading, in place; said politely at most every ten seconds.
+function updateProgress(announce) {
+  const card = view.activeKey && view.cards.get(view.activeKey);
+  const line = card?.node.querySelector("[data-progress]");
+  if (!line) return;
+  const text = progressText(card.model);
+  if (line.textContent !== text) line.textContent = text;
+  const now = Date.now();
+  if (announce && els.live && text && now - view.lastAnnounce >= ANNOUNCE_EVERY_MS) {
+    view.lastAnnounce = now;
+    els.live.textContent = text;
+  }
+}
+
+function matches(model) {
+  const f = view.filters;
+  if (f.category && model.category !== f.category) return false;
+  if (f.hosting === "local" && model.hosting !== "local") return false;
+  if (f.hosting === "network" && model.hosting !== "cloud") return false;
+  // « Téléchargés »: a local model ready to run; « À télécharger »: still to fetch or on its way.
+  // An unavailable model, and a cloud one (nothing to download), appear under « Tous » only.
+  const downloaded = model.hosting === "local" && (model.state === "active" || model.state === "available");
+  const toDownload = model.state === "to_download" || model.state === "downloading";
+  if (f.download === "downloaded" && !downloaded) return false;
+  if (f.download === "to_download" && !toDownload) return false;
+  return true;
+}
+
+function applyFilters() {
+  if (!view.built || !view.data) return;
+  let shown = 0;
+  for (const card of view.cards.values()) {
+    const on = matches(card.model);
+    card.node.hidden = !on;
+    if (on) shown += 1;
+  }
+  for (const group of view.groups.values()) {
+    group.section.hidden = ![...group.grid.children].some((li) => !li.hidden);
+  }
+  els.empty.hidden = shown > 0;
+  els.status.textContent = t(`${T}.filters.status`, { count: shown, total: view.data.models.length });
+}
+
+function renderUndeclared(files) {
+  const box = els.undeclared;
+  box.hidden = files.length === 0;
+  if (!files.length) return;
+  const items = node("ul", "om-undeclared-list");
+  for (const file of files) {
+    const li = node("li", "", `${t(`${T}.undeclared.item`, { role: file.role_text ?? file.role, size: file.size_mb })} `);
+    li.append(node("code", "om-path", file.path));
+    items.append(li);
+  }
+  const open = box.open;
+  box.replaceChildren(node("summary", "", t(`${T}.undeclared.title`, { count: files.length })), node("p", "om-help", t(`${T}.undeclared.help`)), items);
+  box.open = open;
+}
+
+// ---------- the actions ----------
+
+async function send(path, body) {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    let answer = null;
+    try {
+      answer = await response.json();
+    } catch {
+      /* no body */
+    }
+    return { ok: response.ok, detail: typeof answer?.detail === "string" ? answer.detail : null };
+  } catch {
+    return { ok: false, detail: null };
+  }
+}
+
+async function startDownload(model) {
+  if (busy()) return;
+  view.launching = true;
+  view.activeKey = model.key;
+  view.notices.delete(model.key);
+  drawCards();
+  const answer = await send("/api/intentions/download_model", { target: model.download_target });
+  if (!answer.ok) {
+    view.notices.set(model.key, { text: answer.detail ?? t(`${T}.cards.request_failed`), error: true });
+    view.activeKey = null;
+  } else {
+    await refresh(); // the card says « Téléchargement en cours » now
+  }
+  view.launching = false;
+  drawCards();
+}
+
+async function stopDownload(model) {
+  const answer = await send("/api/intentions/stop", {});
+  if (!answer.ok) {
+    view.notices.set(model.key, { text: answer.detail ?? t(`${T}.cards.request_failed`), error: true });
+    drawCards();
+  }
+}
+
+// ---------- the stream (relayed by the page) ----------
+
+document.addEventListener("models-stream", (event) => {
+  const { kind, payload, live } = event.detail;
+  if (kind === "session_state") {
+    const before = view.session?.state;
+    view.session = payload;
+    drawCards();
+    updateProgress(true);
+    // A download started or ended, here or elsewhere (the RAG workshop): the list is read again.
+    if (live && view.open && (payload.state === "download") !== (before === "download")) refresh();
+    return;
+  }
+  if (!live || !view.activeKey) return; // a replayed line of the journal is no news
+  if (kind === "harness_error") {
+    const text = [payload.message_text, payload.cause].filter(Boolean).join(" ");
+    view.notices.set(view.activeKey, { text, error: true });
+  } else if (kind === "effect_applied" && payload.effect === "model_download_stopped") {
+    view.notices.set(view.activeKey, { text: (payload.lines ?? []).join(" ") || t(`${T}.cards.stopped`), error: false });
+  } else {
+    return;
+  }
+  drawCards();
+});
 
 initOtherModels();

@@ -25239,12 +25239,14 @@ def s_other_models(r: Run) -> None:
     expect(page.locator("#models-tab-other")).to_have_attribute(
         "aria-selected", "true", timeout=20_000
     )
+    expect(page.locator("#other-models-root .om-card").first).to_be_visible(timeout=20_000)
     r.check(
         page.locator("#models-tab-llm").get_attribute("aria-selected") == "false"
         and page.locator("#models-panel-llm").is_hidden()
         and page.locator("#models-panel-other").is_visible()
-        and page.locator("#other-models-pending").inner_text().strip() != "",
-        "ouverte sur #autres-modeles : onglet « Autres modèles » choisi, zone des LLM masquée",
+        and page.locator("#other-models-root .om-card").count() > 0,
+        "ouverte sur #autres-modeles : onglet « Autres modèles » choisi, zone des LLM masquée, "
+        "cartes dessinées d'emblée (J4)",
     )
     r.check(
         page.locator("#models-tabs").bounding_box()["y"]
@@ -25314,6 +25316,234 @@ def s_other_models(r: Run) -> None:
     r.shot("48a-modeles-onglet-autres")
     _toggle_projection(page)
     page.set_viewport_size({"width": 1600, "height": 1000})
+    _other_models_content(r)
+
+
+OTHER_MODELS_MIN_VISIBLE = 3  # J4: whole cards in view at 1280 x 720 (measured: see the report)
+
+
+def _om_registry(r: Run) -> dict[str, Any]:
+    return r.api("GET", "/api/other_models").json()
+
+
+def _om_card(page: Page, key: str):  # noqa: ANN202
+    return page.locator(f'#other-models-root .om-card[data-key="{key}"]')
+
+
+def _om_press(page: Page, filter_name: str, value: str) -> None:
+    page.locator(
+        f'#other-models-root [data-filter="{filter_name}"] button[data-value="{value}"]'
+    ).click()
+
+
+def _other_models_content(r: Run) -> None:
+    """J4: the tab's content at 1280 x 720: the chips and their counts, the filters, the card
+    of a model with its actions, the cloud one greyed with its reason, the download by the fake
+    file server (failure, « Arrêter », success), and the other cards' « Télécharger » greyed
+    meanwhile; then the German texts, and the tab in projection."""
+    page = r.page
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+    root = page.locator("#other-models-root")
+    expect(root.locator(".om-card").first).to_be_visible(timeout=20_000)
+    registry = _om_registry(r)
+    models = registry["models"]
+    # 1. The chips carry the registry's counts; the cards are grouped by category.
+    chips = {
+        b.get_attribute("data-value"): b.inner_text()
+        for b in root.locator('[data-filter="category"] button').all()
+    }
+    r.check(
+        chips[""].endswith(f"({len(models)})")
+        and all(chips[c["id"]].endswith(f"({c['count']})") for c in registry["categories"]),
+        "J4 : puces de catégorie avec leur nombre (Toutes + une par catégorie)",
+        str(chips),
+    )
+    r.check(
+        root.locator(".om-card").count() == len(models)
+        and root.locator(".om-group").count() == len(registry["categories"]),
+        "J4 : une carte par modèle du registre, un groupe par catégorie",
+        f"{root.locator('.om-card').count()} cartes / {len(models)}",
+    )
+    # Density: whole cards in view at 1280 x 720, before any filter.
+    page.evaluate("window.scrollTo(0, 0)")
+    whole = page.evaluate(
+        """() => [...document.querySelectorAll('#other-models-root .om-card')].filter((c) => {
+            const b = c.getBoundingClientRect();
+            return b.top >= 0 && b.bottom <= window.innerHeight;
+        }).length"""
+    )
+    print(f"  densité : {whole} cartes entières visibles à 1280 x 720")
+    r.check(
+        whole >= OTHER_MODELS_MIN_VISIBLE,
+        f"J4 : au moins {OTHER_MODELS_MIN_VISIBLE} cartes entières visibles à 1280 x 720",
+        str(whole),
+    )
+    # 2. « Reranking »: the registry's rerankers, each with « Télécharger », its size and RAM.
+    _om_press(page, "category", "reranking")
+    shown = root.locator(".om-card:visible")
+    rerank = [m for m in models if m["category"] == "reranking"]
+    r.check(
+        shown.count() == len(rerank)
+        and root.locator('[data-filter="category"] button[aria-pressed="true"]').get_attribute(
+            "data-value"
+        )
+        == "reranking",
+        "J4 : puce « Reranking » : ses cartes seulement, la puce est aria-pressed",
+        f"{shown.count()} / {len(rerank)}",
+    )
+    first = shown.first
+    text = first.inner_text()
+    r.check(
+        all(m["state"] == "to_download" for m in rerank)
+        and shown.locator(".om-download").count() == len(rerank)
+        and "Taille" in text
+        and "Mémoire" in text
+        and "Licence" in text,
+        "J4 : chaque reranker à télécharger a « Télécharger », sa taille, sa mémoire, sa licence",
+        text[:200],
+    )
+    # 3. « Réseau »: the OpenRouter card, greyed (no key in this run), its reason written.
+    _om_press(page, "category", "")
+    _om_press(page, "hosting", "network")
+    cloud = [m for m in models if m["hosting"] == "cloud"]
+    card = _om_card(page, "decision:openrouter")
+    r.check(
+        root.locator(".om-card:visible").count() == len(cloud)
+        and card.is_visible()
+        and all(m["hosting"] == "cloud" for m in cloud),
+        "J4 : filtre « Réseau » : les cartes cloud restent visibles",
+    )
+    if cloud[0]["state"] == "unavailable":
+        r.check(
+            card.locator(".om-reason").inner_text().strip() == cloud[0]["reason_text"].strip()
+            and card.get_attribute("data-state") == "unavailable",
+            "J4 : la carte cloud sans clé est « Indisponible », la raison écrite sur la carte",
+            card.inner_text()[:200],
+        )
+    _om_press(page, "hosting", "")
+    _om_press(page, "download", "downloaded")
+    downloaded = [
+        m for m in models if m["hosting"] == "local" and m["state"] in ("active", "available")
+    ]
+    r.check(
+        root.locator(".om-card:visible").count() == len(downloaded),
+        "J4 : filtre « Téléchargés » : les modèles locaux prêts seulement",
+        f"{root.locator('.om-card:visible').count()} / {len(downloaded)}",
+    )
+    _om_press(page, "download", "to_download")
+    waiting = [m for m in models if m["state"] in ("to_download", "downloading")]
+    r.check(
+        root.locator(".om-card:visible").count() == len(waiting),
+        "J4 : filtre « À télécharger » : les modèles à récupérer seulement",
+    )
+    _om_press(page, "download", "")
+    # 4. The download by the fake file server: failure, « Arrêter », success.
+    target = next(m for m in models if m["download_target"] == "rag_embedding")
+    key = target["key"]
+    others = [m for m in models if m["download_target"] and m["key"] != key]
+    card = _om_card(page, key)
+    download = card.locator(".om-download")
+    expect(download).to_be_visible(timeout=5_000)
+    seq = r.ev.mark()
+    download.click()  # the fake file is not served yet: the download fails
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "download", 10)
+    r.ev.wait("harness_error", seq, timeout=20)
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 20)
+    expect(card.locator(".om-notice.is-error")).to_be_visible(timeout=10_000)
+    r.check(
+        card.locator(".om-download").is_enabled() and card.locator(".om-stop").count() == 0,
+        "J4 : téléchargement échoué : message d'erreur sur la carte, « Télécharger » de nouveau là",
+        card.inner_text()[:200],
+    )
+    httpx.post(
+        f"{r.stack.fake_url}/_e2e/model_ready", json={"slow": True}, timeout=5, trust_env=False
+    )
+    seq = r.ev.mark()
+    card.locator(".om-download").click()
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "download", 10)
+    stop = card.locator(".om-stop")
+    expect(stop).to_be_visible(timeout=10_000)
+    expect(card.locator(".om-progress")).not_to_be_empty(timeout=10_000)
+    expect(card).to_have_attribute("data-state", "downloading", timeout=10_000)
+    r.check(
+        card.locator(".om-state").inner_text() == "Téléchargement en cours"
+        and card.locator(".om-notice").count() == 0,
+        "J4 : la carte en cours dit « Téléchargement en cours », avec sa progression",
+        card.inner_text()[:200],
+    )
+    greyed = [
+        _om_card(page, m["key"]).locator(".om-download")
+        for m in others
+        if m["state"] == "to_download"
+    ]
+    for button in greyed:
+        expect(button).to_have_attribute("aria-disabled", "true", timeout=5_000)
+    reasons = [
+        b.locator("xpath=following-sibling::span[contains(@class,'d1-reason')]") for b in greyed
+    ]
+    r.check(
+        bool(greyed) and all("déjà en cours" in x.inner_text() for x in reasons),
+        "J4 : pendant un téléchargement, les autres « Télécharger » sont grisés, raison écrite",
+        str([x.inner_text() for x in reasons]),
+    )
+    r.api("POST", "/api/intentions/stop")  # the page's own button is exercised below
+    r.ev.wait("effect_applied", seq, lambda p: p["effect"] == "model_download_stopped", 20)
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 20)
+    expect(card.locator(".om-notice")).to_contain_text("arrêté", timeout=10_000)
+    expect(card.locator(".om-download")).to_be_enabled(timeout=10_000)
+    r.check(
+        not r.ev.since(seq, "harness_error")
+        and all(b.get_attribute("aria-disabled") is None for b in greyed),
+        "J4 : « Arrêter » : ligne neutre sur la carte, sans erreur ; les autres boutons dégrisés",
+    )
+    # « Arrêter » pressed on the page itself.
+    seq = r.ev.mark()
+    card.locator(".om-download").click()
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "download", 10)
+    expect(card.locator(".om-stop")).to_be_visible(timeout=10_000)
+    card.locator(".om-stop").click()
+    r.ev.wait("effect_applied", seq, lambda p: p["effect"] == "model_download_stopped", 20)
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 20)
+    expect(card.locator(".om-download")).to_be_enabled(timeout=10_000)
+    r.check(True, "J4 : le bouton « Arrêter » de la carte arrête le téléchargement")
+    httpx.post(f"{r.stack.fake_url}/_e2e/model_ready", timeout=5, trust_env=False)
+    seq = r.ev.mark()
+    card.locator(".om-download").click()
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "download", 10)
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 30)
+    expect(card).to_have_attribute("data-state", "available", timeout=15_000)
+    r.check(
+        card.locator(".om-download").count() == 0
+        and (r.stack.data_dir / "models" / "embedding" / "fake-e2e.gguf").is_file(),
+        "J4 : téléchargement réussi : la carte est « Disponible », plus de bouton",
+        card.inner_text()[:200],
+    )
+    r.shot("48b-modeles-autres-cartes")
+    # 5. Projection: the tab keeps its cards; then German.
+    _toggle_projection(page)
+    r.check(
+        root.locator(".om-card:visible").count() == len(models)
+        and page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"),
+        "J4 : mode projection : les cartes restent, sans défilement horizontal",
+    )
+    _toggle_projection(page)
+    r.goto_app()
+    _switch_language(r, "de")
+    try:
+        page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+        expect(root.locator(".om-card").first).to_be_visible(timeout=20_000)
+        de_card = root.locator(".om-card.is-to_download").first
+        r.check(
+            "Herunterladen" in de_card.locator(".om-download").inner_text()
+            and "Größe" in de_card.inner_text()
+            and "Taille" not in root.inner_text(),
+            "J4 : de : cartes et boutons dans la langue de la séance",
+            de_card.inner_text()[:200],
+        )
+    finally:
+        r.goto_app()
+        _switch_language(r, "fr")
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [

@@ -1,6 +1,6 @@
 ---
 id: SPEC-J4-onglet-autres-modeles
-status: draft
+status: review
 story: J4 (lot J, cadrage AM-4, § 3) ; dépend de J1 (registre), J3 (onglets)
 ---
 
@@ -19,12 +19,12 @@ téléchargement centralisé. Il remplace la phrase d'attente `diagnostic.other_
 
 ## Structure
 - `static/other-models.js` : export `initOtherModels` (déjà appelé) étendu ; le rendu va dans des fonctions du même module, `static/other-models.css` pour les styles. Pas de test JS par node.
-- Rendu au premier affichage de l'onglet (événement `models-tab`), pas au chargement de la page : aucune requête vers `/api/other_models` tant que l'onglet n'est pas ouvert.
+- Rendu lancé par `initOtherModels` lui-même : appel direct si l'onglet actif à l'initialisation est « Autres modèles » (arrivée par `#autres-modeles`), puis à chaque passage sur l'onglet ; aucune requête vers `/api/other_models` tant qu'il n'a pas été ouvert.
 - Filtres en `segmented` avec `aria-pressed`, comme l'onglet LLM : catégories avec leur nombre (Toutes, Embedding, Reranking, Décision, Garde-fous, Compression ; nombres lus de `categories[].count`), Local / Cloud, Téléchargés / À télécharger. Les trois se combinent (ET) ; un résultat vide écrit une phrase.
 - Groupes par rôle : un titre de catégorie puis ses cartes, dans l'ordre de `categories`. Un groupe sans carte filtrée est masqué.
 - Carte : nom et éditeur, catégorie, rôle (`role_text`), qui s'en sert (`used_by`), taille (`files_mb`), RAM (`ram_mb` + « PC cible » / « PC de dév. » selon `ram_source`), licence, hébergement (« Local » ou `provider_text`), état, actions.
 - Section repliée (`details`) « Trouvés sur le disque, non déclarés (N) » : rôle et taille de `undeclared`, plus une aide pour les déclarer dans `harness-lab.toml`. Masquée si N = 0.
-- Téléchargement : « Télécharger » → `POST /api/intentions/download_model {target: download_target}` (place disque contrôlée côté serveur). Un seul à la fois (règle de la séance). « Arrêter » → `POST /api/intentions/stop`. Progression : `reason_text` de `session_state` (flux d'état existant, `/api/state` relu) pendant que `GET /api/other_models` donne `state = downloading` pour la carte ciblée ; à la fin, la liste est relue. Pas de nouveau flux. À vérifier au code : la page Modèles ne suit pas encore `session_state` ; sinon relecture de `/api/state` toutes les 2 s pendant un téléchargement seulement.
+- Téléchargement : « Télécharger » → `POST /api/intentions/download_model {target: download_target}` (place disque contrôlée côté serveur). Un seul à la fois (règle de la séance). « Arrêter » → `POST /api/intentions/stop`. Progression : `session_state` (état `download`, `reason_text`, `stoppable`) lu sur l'EventSource que la page ouvre déjà (`/api/diagnostic/stream`) et relayé à `other-models.js` par un `CustomEvent` `models-stream` (avec `harness_error` et `effect_applied`). Pas de sondage.
 
 ## États d'une carte
 | `state` | Affichage | Action |
@@ -57,3 +57,15 @@ Préfixe `diagnostic.other_models.cards.*` (étiquettes, états, boutons, « PC 
 
 ## Hors périmètre
 « Rendre actif » (J5), boutons de téléchargement des briques (J7), cartes de garde-fous téléchargeables au-delà de ce que la route renvoie (J2 en revue : on lit la route, rien de plus).
+
+## Décisions de relecture (2026-12-21)
+1. Rendu déclenché depuis `initOtherModels` (voir Structure) ; pas d'écouteur `models-tab` du module de la page.
+2. Flux d'état : l'EventSource de la page relaie `session_state`, `harness_error`, `effect_applied` (CustomEvent `models-stream`, avec le drapeau `live` : l'historique rejoué ne produit pas de message).
+3. Liste relue à chaque ouverture de l'onglet et quand `session_state` entre dans `download` ou en sort (téléchargement lancé ou fini ailleurs, par exemple dans l'atelier RAG).
+4. « Télécharger » seulement si `download_target` n'est pas nul et l'état `to_download` ; sinon la raison du registre est écrite sur la carte (marche avec ou sans la cible `guardrail:<id>` de J2).
+5. Échec (`harness_error`) et arrêt (`model_download_stopped`) : message sur la carte du téléchargement en cours. « Arrêter » seulement si `session_state.stoppable`. Dès que `session_state.state == "download"` (ou qu'un envoi est parti), tous les « Télécharger » sont grisés : « Un téléchargement est déjà en cours. »
+6. Densité mesurée : 3 cartes entières visibles à 1280 × 720 (une ligne de 3 colonnes sous l'en-tête de page) ; seuil du E2E à 3. En projection : pas de défilement horizontal. CA9 de l'onglet LLM reste à 16 (17 mesurées).
+7. Table état → filtre : « Téléchargés » = local et `active`/`available` ; « À télécharger » = `to_download` et `downloading` ; `unavailable` et les entrées cloud ne sont visibles que sous « Tous ». « Réseau » (même mot que l'onglet LLM, `models.filters.network`) = `hosting == "cloud"`.
+8. Une carte n'est redessinée que si son contenu change (signature) ; la progression est écrite en place ; annoncée en `aria-live="polite"` au plus toutes les 10 s ; le focus passe sur « Arrêter » quand la carte qui l'avait change d'état.
+9. Références : filtres LLM `diagnostic.html` ~140-185 ; règle « un seul téléchargement » dans `download_model` (`app_session.py` ~8008-8020). Pas de `REVIEW.md` à la racine : mention retirée.
+10. Textes sans nom de fichier ni « PC de dév. » : mémoire « mesurée sur le PC cible » ou « mesure indicative » ; licence expliquée en une demi-phrase (« ce que son éditeur autorise »). L'aide des fichiers non déclarés renvoie à « la configuration des modèles » (formateur).

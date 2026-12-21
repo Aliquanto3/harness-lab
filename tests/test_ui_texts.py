@@ -468,8 +468,52 @@ def test_the_models_tabs_texts_exist_in_every_language():
     for lang in ("fr", *TRANSLATED):
         catalogue = FRENCH if lang == "fr" else _read(CONTENT / "i18n" / lang / "ui.yaml")
         tabs = catalogue["diagnostic"]["other_models"]["tabs"]
-        assert set(tabs) == {"label", "llm", "others", "pending", "specialized_line"}, lang
+        assert set(tabs) == {"label", "llm", "others", "specialized_line"}, lang
         assert set(tabs["specialized_line"]) == {"one", "other"}, lang
         assert all("{count}" in tabs["specialized_line"][k] for k in ("one", "other")), lang
         assert "specialized" not in catalogue["models"], lang
     assert FRENCH["diagnostic"]["other_models"]["tabs"]["others"] == "Autres modèles"
+
+
+def _flat_leaves(tree, prefix=""):
+    for key, value in tree.items():
+        if isinstance(value, dict):
+            yield from _flat_leaves(value, f"{prefix}{key}.")
+        else:
+            yield f"{prefix}{key}", value
+
+
+def test_the_other_models_tab_texts_match_in_every_language_and_the_script_uses_only_them():
+    """J4: filters, cards and undeclared section: the same keys and the same `{placeholders}`
+    in fr, en and de; every key the script reads exists; no file name and no `PC de dév.` in
+    the texts the learner reads."""
+    placeholders = re.compile(r"\{(\w+)\}")
+    trees = {}
+    for lang in ("fr", *TRANSLATED):
+        catalogue = FRENCH if lang == "fr" else _read(CONTENT / "i18n" / lang / "ui.yaml")
+        node = catalogue["diagnostic"]["other_models"]
+        assert {"tabs", "filters", "cards", "undeclared"} <= set(node), lang
+        assert "pending" not in node["tabs"], lang
+        trees[lang] = dict(_flat_leaves({k: node[k] for k in ("filters", "cards", "undeclared")}))
+    for lang in TRANSLATED:
+        assert set(trees[lang]) == set(trees["fr"]), lang
+        for key, text in trees[lang].items():
+            assert set(placeholders.findall(text)) == set(placeholders.findall(trees["fr"][key])), (
+                lang,
+                key,
+            )
+            assert text.strip(), (lang, key)
+    for key, text in trees["fr"].items():
+        assert "toml" not in text and "dév." not in text, key
+    script = (config.content_dir().parent / "src/harness_lab/web/static/other-models.js").read_text(
+        encoding="utf-8"
+    )
+    used = set(re.findall(r"\$\{T\}\.((?:filters|cards|undeclared)\.[\w.]+)", script))
+    assert used
+    plain = {key.removesuffix(".one").removesuffix(".other") for key in trees["fr"]}
+    for key in used:
+        if key.endswith("."):  # `cards.state.${model.state}`: checked below
+            continue
+        assert key in plain, key
+    for state in ("active", "available", "to_download", "downloading", "unavailable"):
+        assert f"cards.state.{state}" in trees["fr"], state
