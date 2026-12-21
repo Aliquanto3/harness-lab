@@ -46,7 +46,10 @@ BRIEF_MIN_WORDS = 4
 BRIEF_MAX_OVERLAP = 0.7  # Jaccard similarity from which two briefs are near copies
 CLOUD_CAP_USD = 2.0  # decision 20
 CLOUD_MODEL = "claude-haiku-5-5"
-CLOUD_PRICE_PER_MTOK = (1.0, 5.0)  # (input, output) USD, to check against the price list
+# (input, output) USD per million tokens: the standard tier of claude-haiku-5-5 in
+# harness-lab.toml (checked 2026-12-20; a test keeps the two equal). The bench's prompts stay far
+# below the 100,000-token long-prompt tier, so that tier is not applied.
+CLOUD_PRICE_PER_MTOK = (0.10, 0.50)
 NO_KEY = "non mesuré : pas de clé"
 VERDICT_USABLE = "utilisable en local"
 VERDICT_CLOUD_FIRST = "cloud d'abord, local avec avertissement"
