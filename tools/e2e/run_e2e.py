@@ -20213,7 +20213,7 @@ def _k7_empty(page: Page) -> set[str]:
 
 
 def s_rag_agentic(r: Run) -> None:
-    """V1.4 story 3 (CAP-4): the RAG module's third scenario, 60 minutes in all; the tool
+    """V1.4 story 3 (CAP-4): the RAG module's second scenario, 45 minutes in all; the tool
     `search_documents` is off at launch, ticked on the Tools card, then a search followed by a
     reading of the corpus document it found (the same path `read_file` opens), H1 allowing it."""
     r.launch("rag_agentic")
@@ -20221,9 +20221,9 @@ def s_rag_agentic(r: Run) -> None:
         m for m in r.state()["scenario_changed"]["program"]["modules"] if m["title_text"] == "RAG"
     )
     r.check(
-        module["duration_min"] == 60
-        and [s["id"] for s in module["scenarios"]] == ["rag", "rag_rerank", "rag_agentic"],
-        "module RAG : 60 min et le scénario de comparaison en dernier",
+        module["duration_min"] == 45
+        and [s["id"] for s in module["scenarios"]] == ["rag", "rag_agentic"],
+        "module RAG : 45 min et le scénario de comparaison en dernier",
         str((module["duration_min"], [s["id"] for s in module["scenarios"]])),
     )
     off = next(o for o in r.bricks()["tools"]["options"] if o["id"] == "search_documents")
