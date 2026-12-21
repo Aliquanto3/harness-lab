@@ -19847,6 +19847,23 @@ def s_harness_map(r: Run) -> None:
     expect(dialog).to_be_visible(timeout=5000)
     boxes = dialog.locator(".harness-map-box")
     r.check(boxes.count() == 7, "carte : 7 sous-systèmes", str(boxes.count()))
+    # K7: no module done yet, the bricks the scenario does not turn on are empty places
+    # (« À découvrir · module n »); « Tout afficher » gives back the whole map.
+    empty = dialog.locator(".harness-map-brick.is-empty")
+    r.check(
+        empty.count() > 0 and "À découvrir · module" in empty.first.inner_text(),
+        "carte K7 : une brique non découverte est une place vide dite en mots",
+        str(empty.count()),
+    )
+    r.check(
+        dialog.locator(".harness-map-brick").count() == len(r.bricks()),
+        "carte K7 : chaque brique garde sa place, vide ou nommée",
+    )
+    dialog.locator("#harness-map-show-all").click()
+    r.check(
+        dialog.locator(".harness-map-brick.is-empty").count() == 0,
+        "carte K7 : « Tout afficher » nomme toutes les briques",
+    )
     placed = dialog.locator(".harness-map-brick")
     r.check(
         placed.count() == len(r.bricks()), "carte : chaque brique est placée", str(placed.count())

@@ -1421,6 +1421,10 @@ main:
     source_fowler: "Böckeler, martinfowler.com (guides et capteurs)"
     core_label: "Cœur du harnais"
     off_badge: "éteinte"
+    k7_to_discover: "À découvrir · module {n}"
+    k7_fills_up: "La carte se remplit au fil des modules : une brique apparaît quand le premier module qui l'utilise est fait, ou quand elle est allumée."
+    k7_show_all: "Tout afficher"
+    k7_hide_unseen: "Cacher ce qui reste à découvrir"
     subsystems:
       loop: "Boucle de l'agent"
       llm: "Intégration du LLM"

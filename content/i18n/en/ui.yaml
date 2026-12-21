@@ -1407,6 +1407,10 @@ main:
     source_fowler: "Böckeler, martinfowler.com (guides and sensors)"
     core_label: "Harness core"
     off_badge: "off"
+    k7_to_discover: "To discover · module {n}"
+    k7_fills_up: "The map fills up as you go: a brick appears once the first module that uses it is done, or when it is switched on."
+    k7_show_all: "Show everything"
+    k7_hide_unseen: "Hide what is still to discover"
     subsystems:
       loop: "Agent loop"
       llm: "LLM integration"

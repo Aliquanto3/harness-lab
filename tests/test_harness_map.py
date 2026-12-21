@@ -87,3 +87,75 @@ def test_bricks_changed_carries_the_placement_of_every_brick():
     by_id = {s.id: s for s in states}
     assert by_id["hooks"].roles == ["guide", "sensor"] and by_id["hooks"].sensor_kind == "computed"
     assert all(s.subsystem in SUBSYSTEMS for s in states)
+
+
+# ---------- K7: the map fills up ----------
+
+
+def _bricks_payload(session) -> dict[str, dict]:
+    mark = get_journal().last_seq()
+    session.set_brick("short_memory", True)
+    payload = [e.payload for e in get_journal().events_since(mark) if e.kind == "bricks_changed"][
+        -1
+    ]
+    return {b["id"]: b for b in payload["bricks"]}
+
+
+def _modules_done_emitted(session, done: list[str], journey: str = "full") -> list[int]:
+    mark = get_journal().last_seq()
+    session.restore_progress(journey, done)
+    return [
+        e.payload["modules_done"]
+        for e in get_journal().events_since(mark)
+        if e.kind == "scenario_changed"
+    ][-1]
+
+
+def test_first_module_is_the_first_module_of_the_programme_that_turns_the_brick_on():
+    session = booted_session(FakeEngine())
+    first = {k: b["first_module"] for k, b in _bricks_payload(session).items()}
+    assert first["short_memory"] == 1 and first["system_prompt"] == 1 and first["reasoning"] == 1
+    assert first["tools"] == 2 and first["global_memory"] == 2
+    assert first["rag"] == 3 and first["mcp"] == 4
+    assert first["skills"] == 5 and first["hooks"] == 5
+    assert first["guardrails"] == 6 and first["subagent"] == 7 and first["compression"] == 8
+    assert set(first) == {b.id for b in BRICKS}
+    assert all(isinstance(v, int) and 1 <= v <= 11 for v in first.values()), first
+    session.close()
+
+
+def test_a_module_is_done_when_all_its_scenarios_are_done():
+    session = booted_session(FakeEngine())
+    assert session._modules_done() == []
+    module_1 = ["bare_llm", "short_memory", "system_prompt", "reasoning"]
+    assert _modules_done_emitted(session, module_1[:3]) == []
+    assert _modules_done_emitted(session, module_1) == [1]
+    module_2 = ["native_tools", "global_memory", "agent_loop", "network_tools"]
+    assert _modules_done_emitted(session, module_1 + module_2) == [1, 2]
+    assert _modules_done_emitted(session, module_2) == [2]
+    session.close()
+
+
+def test_with_a_journey_a_module_is_done_when_its_scenarios_of_the_journey_are_done():
+    session = booted_session(FakeEngine())
+    # « Découverte » holds bare_llm and system_prompt of module 1, native_tools of module 2.
+    assert _modules_done_emitted(session, ["bare_llm", "system_prompt"], "discovery") == [1]
+    done = ["bare_llm", "system_prompt", "native_tools"]
+    assert _modules_done_emitted(session, done, "discovery") == [1, 2]
+    session.close()
+
+
+def test_the_map_script_names_a_brick_only_when_discovered():
+    from pathlib import Path
+
+    js = (Path(__file__).parents[1] / "src/harness_lab/web/static/app.js").read_text("utf-8")
+    assert "function harnessBrickDiscovered" in js and "modules_done" in js
+    assert "is-empty" in js and "main.harness_map.k7_to_discover" in js
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_k7_texts_exist_in_each_language(lang):
+    texts = ui_texts.load_ui_texts(lang)["main"]["harness_map"]
+    assert "{n}" in texts["k7_to_discover"]
+    for key in ("k7_fills_up", "k7_show_all", "k7_hide_unseen"):
+        assert texts[key].strip(), (lang, key)

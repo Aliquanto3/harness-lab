@@ -8455,6 +8455,17 @@ function harnessRoleMarks(brick) {
   return marks;
 }
 
+// K7: « Tout afficher » is the page's choice (kept while the page lives), not the session's.
+let harnessMapShowAll = false;
+
+// K7: a brick is named once the first module that turns it on is done (`scenario_changed.
+// modules_done`, computed by the session), or when it is on; before that, its place is empty.
+function harnessBrickDiscovered(brick) {
+  if (harnessMapShowAll || !brick.first_module) return true;
+  if (brick.wanted && brick.available) return true;
+  return (store.scenarios?.modules_done ?? []).includes(brick.first_module);
+}
+
 function drawHarnessMap() {
   const bricks = store.bricks?.bricks ?? [];
   const body = document.getElementById("harness-map-body");
@@ -8466,6 +8477,13 @@ function drawHarnessMap() {
     for (const brick of bricks.filter((b) => b.subsystem === id)) {
       const row = el("div", "harness-map-brick");
       row.dataset.brick = brick.id;
+      if (!harnessBrickDiscovered(brick)) {
+        // An empty place, told in words (a dashed outline is only its look).
+        row.classList.add("is-empty");
+        row.append(el("span", "harness-map-name", t("main.harness_map.k7_to_discover", { n: brick.first_module })));
+        box.append(row);
+        continue;
+      }
       const off = !(brick.wanted && brick.available);
       if (off) row.classList.add("is-off");
       const marks = harnessRoleMarks(brick);
@@ -8491,8 +8509,19 @@ function drawHarnessMap() {
     }
     grid.append(box);
   }
+  const hadFocus = document.activeElement?.id === "harness-map-show-all";
+  const toggle = el("button", "harness-map-show-all", t(harnessMapShowAll ? "main.harness_map.k7_hide_unseen" : "main.harness_map.k7_show_all"));
+  toggle.type = "button";
+  toggle.id = "harness-map-show-all";
+  toggle.setAttribute("aria-pressed", String(harnessMapShowAll));
+  toggle.addEventListener("click", () => {
+    harnessMapShowAll = !harnessMapShowAll;
+    drawHarnessMap();
+  });
   body.replaceChildren(
     el("p", "drawer-help", t("main.harness_map.intro")),
+    el("p", "drawer-help", t("main.harness_map.k7_fills_up")),
+    toggle,
     el("p", "drawer-help", t("main.harness_map.legend_roles")),
     el("p", "drawer-help", t("main.harness_map.legend_discipline")),
     grid,
@@ -8500,6 +8529,7 @@ function drawHarnessMap() {
     el("p", "drawer-help", t("main.harness_map.not_shown")),
     harnessMapSources()
   );
+  if (hadFocus) toggle.focus();
 }
 
 // CAP-3 (2026-10-27): the two sources as links opened in a new tab (URLs checked by hand,

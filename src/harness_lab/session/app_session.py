@@ -1798,6 +1798,37 @@ class AppSession:
             _log.warning("outbound_text of %s ignored: %s: %s", brick_id, type(exc).__name__, exc)
             return None
 
+    def _first_modules(self) -> dict[str, int]:
+        """K7: for each brick, the number (from 1) of the first module of the programme whose
+        scenarios turn it on. A brick no module lights has no entry."""
+        scenarios = self._scenarios
+        first: dict[str, int] = {}
+        if scenarios is None:
+            return first
+        for rank, module in enumerate(scenarios.program, start=1):
+            for scenario_id in module.scenarios:
+                for brick_id in scenarios.scenarios[scenario_id].bricks:
+                    first.setdefault(brick_id, rank)
+        return first
+
+    def _modules_done(self) -> list[int]:
+        """K7: the numbers of the modules done, on the path shown (the whole programme or the
+        chosen journey): every scenario of the module that this path holds is done, and the path
+        holds at least one."""
+        scenarios = self._scenarios
+        if scenarios is None:
+            return []
+        progress = self._progress()
+        done = set(progress["done"])
+        journey = scenarios.journeys.get(progress["journey"])
+        path = set(journey.scenarios) if journey is not None else None
+        result = []
+        for rank, module in enumerate(scenarios.program, start=1):
+            wanted = [i for i in module.scenarios if path is None or i in path]
+            if wanted and all(i in done for i in wanted):
+                result.append(rank)
+        return result
+
     def _emit_bricks(self) -> None:
         with self._emit_lock:
             self._emit_bricks_now()
@@ -1809,6 +1840,7 @@ class AppSession:
             custom = self._custom_prompt
             lazy = self._mcp_lazy
         bricks = []
+        first_modules = self._first_modules()
         for brick in self._bricks.values():
             available, reason_text = self._availability(brick.id)
             content = self._content.get(brick.id)
@@ -1821,6 +1853,7 @@ class AppSession:
                     "subsystem": brick.subsystem,
                     "roles": list(brick.roles),
                     "sensor_kind": brick.sensor_kind,
+                    "first_module": first_modules.get(brick.id),
                     "category_text": content.category_text if content else brick.category,
                     "hosting_text": content.hosting_text if content else "",
                     "explanation_text": self._explanation(content),
@@ -7710,6 +7743,7 @@ class AppSession:
             {
                 "program": program,
                 "progress": self._progress(),
+                "modules_done": self._modules_done(),  # K7: read by the harness map
                 "active": active,
                 "unavailable": self._scenario_unavailable(),
                 "refresh": refresh,

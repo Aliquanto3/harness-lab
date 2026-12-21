@@ -792,6 +792,8 @@ class BrickState(BaseModel):
     subsystem: str | None = None
     roles: list[str] = []
     sensor_kind: str | None = None
+    # K7: the number (from 1) of the first module of the programme that turns the brick on.
+    first_module: int | None = None
     # Story 33: « Ce que le modèle lit » (`reads`) or « Ce que le harnais fait » (`acts`).
     group: Literal["reads", "acts"] | None = None
     category_text: str
