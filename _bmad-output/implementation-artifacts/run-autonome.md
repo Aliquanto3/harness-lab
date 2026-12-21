@@ -445,3 +445,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:38 · P5 · review · passe 2 (Sonnet) : aucun Important ; correspondance des motifs identique à l'ancienne sur 20 000 cas · f185023a
 - 2026-12-21 02:38 · Z1 · review · passe 1 (Sonnet) : attente du serveur bornée, déplacement du délai du banc retiré, ligne RAG du guide verrouillée par un test · 2e16423e
 - 2026-12-21 02:38 · Z1 · review · passe 2 (orchestrateur, relecture du correctif) : attente bornée correcte · 2e16423e
+- 2026-12-21 02:40 · P5 · décision · rebase sur Q14 par l'orchestrateur : 2 conflits dans app_session.py résolus des deux côtés (lecture de fichier masquée par les règles ET comptée dans le résumé ; table de règles du tour ET appel compté), refus par règle compté comme appel refusé ; 248 tests ciblés verts · 4ee03775
