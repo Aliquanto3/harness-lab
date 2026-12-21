@@ -82,7 +82,7 @@ development_status:
   j3-onglets-llm-autres-modeles-page: done
   j4-contenu-onglet-autres-modeles-telechargement: done
   j5-modele-actif-categorie-reranking-decision: done
-  j6-embedding-actif-reconstruction-index: backlog
+  j6-embedding-actif-reconstruction-index: in-progress
   j7-boutons-telechargement-disperses-alignes-onglet: in-progress
   j12-documentation-onglet-autres-modeles: backlog
   j8-amendement-architecture-embedding-reranking-cloud: review

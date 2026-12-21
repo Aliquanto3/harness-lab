@@ -468,3 +468,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:04 · J5 · CI · verte · f136bb31
 - 2026-12-21 03:04 · J5 · fusion · PR #309 MERGED c479de04 · c479de04
 - 2026-12-21 03:06 · J7 · décision · rebase sur J5 par l'orchestrateur : conflit dans other-models.css résolu des deux côtés (confirmation de J5, carte visée de J7) ; 135 tests ciblés verts, E2E other_models 53/53 au second passage (premier : un élément pas encore visible, sous charge) · cf1fe3c6
+- 2026-12-21 03:06 · J6 · dev · lancé (Opus, pivot, fiche d'abord) ; RAM libre 4,4 Go · c479de04
