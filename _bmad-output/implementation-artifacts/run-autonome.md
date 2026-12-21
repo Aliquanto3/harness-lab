@@ -506,3 +506,7 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 07:30 · J14 · review · passe 1 interrompue (pause du run) : aucun correctif écrit, 11 constats confirmés à corriger à la reprise · 9030e3e1
 - 2026-12-21 07:33 · Z2 · dev · interrompu (pause du run) : budget vérifié dès le clic pour le reranking, l'embedding n'avait pas le trou, doc réalignée ; reste une erreur du contrôle rapide à lire, l'E2E other_models et le rebase · a51c965a
 - 2026-12-21 07:33 · run · report · pause du run à la demande d'Anaël (redémarrage du PC) ; à la reprise : finir Z2, corriger les 11 constats de J14 (revue passe 1), puis J16 · —
+- 2026-12-21 07:52 · run · reprise · après redémarrage ; RAM libre 18,6 Go, non paginée 1,1 Go ; origin/main inchangé (f59fe525), pas de rebase · —
+- 2026-12-21 07:52 · Z2 · dev · fini (orchestrateur) : contrôle rapide vert (docstring repliée) · 6b0792ca
+- 2026-12-21 07:52 · Z2 · second-avis · lancé (Haiku) · 6b0792ca
+- 2026-12-21 07:52 · J14 · review · passe 1 relancée (Opus), 11 constats à corriger · 9030e3e1
