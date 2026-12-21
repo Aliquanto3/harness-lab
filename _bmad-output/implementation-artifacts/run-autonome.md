@@ -546,3 +546,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:58 · J16 · décision · rebase sur main après la fusion de J14 (--onto), sans conflit · 58b15931
 - 2026-12-21 08:58 · J16 · review · passe 2 lancée (Opus) ; PR ouverte pour la CI · 58b15931
 - 2026-12-21 09:15 · J16 · CI · verte (passe 2 de revue en cours, fusion après son verdict) · 58b15931
+- 2026-12-21 09:17 · J16 · review · passe 2 (Opus) : les correctifs tiennent (dépense comptée une fois, accord lié au texte), 0 Important, 1 low laissé ; fiche seulement · 080c5544
