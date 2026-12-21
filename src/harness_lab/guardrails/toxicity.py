@@ -16,30 +16,12 @@ from pathlib import Path
 import numpy as np
 
 from harness_lab import config
-from harness_lab.config import ModelFile
-from harness_lab.guardrails.contract import Classification, Entity
-from harness_lab.models.download import DownloadError, download_files, missing_files
-from harness_lab.models.engine import CancelToken
+from harness_lab.guardrails.contract import Classification, Entity, NotInstalled
+from harness_lab.messages import Message
+from harness_lab.models.download import DownloadError, missing_files
 
-# Pinned revision, sizes and sha256 checked on 2026-10-16, like the models of `harness-lab.toml`.
-_REPO = (
-    "https://huggingface.co/gravitee-io/distilbert-multilingual-toxicity-classifier/resolve/"
-    "865ad1b453a49e4a7f2471fc40b727ececd28314/"
-)
-FILES = (
-    ModelFile(
-        url=_REPO + "model.quant.onnx",
-        path="model.quant.onnx",
-        size=135582999,
-        sha256="c8169782758fe097c6cf036ddc48f6ff7b3c861764d6124c20d8b31bc0ba93d7",
-    ),
-    ModelFile(
-        url=_REPO + "tokenizer.json",
-        path="tokenizer.json",
-        size=2919627,
-        sha256="c2c0e4d392f08c2c2eb950156eb26e4e5ddd15b557faa45ed6a0decaf45b5f98",
-    ),
-)
+# J2: the files (pinned revision, sizes and sha256 checked on 2026-10-16) are declared in
+# harness-lab.toml (`[[guardrails.models]]`), read through `config.guardrail_model`.
 THRESHOLD = 0.5
 TOXIC_LABEL = 1  # config.json: id2label.1 == "toxic"
 # Measured on 2026-10-16: one insult after ~200 tokens of neutral text, or even inside a
@@ -57,7 +39,19 @@ _STRIDE = 32
 
 
 def _dest() -> Path:
-    return config.models_dir() / "guardrails" / "toxicity"
+    """The folder the files' paths (`guardrails/toxicity/…`) are relative to."""
+    return config.models_dir()
+
+
+def declared() -> config.GuardrailModel:
+    """The toxicity classifier of `[[guardrails.models]]`; `NotInstalled` (with the reason
+    the section gave) when there is none."""
+    cfg = config.load_config()
+    model = cfg.guardrail_model("toxicity")
+    if model is None:
+        errors = cfg.guardrail_models[1]
+        raise NotInstalled(str(errors[0] if errors else Message("config.guardrail_models.absent")))
+    return model
 
 
 class ToxicityGuardrail:
@@ -74,17 +68,21 @@ class ToxicityGuardrail:
     def ensure_loaded(self) -> None:
         if self.loaded:
             return
+        model = declared()
+        dest = _dest()
+        if missing_files(model.files, dest):
+            # J2: no silent download at the first turn; « Télécharger » is the learner's choice
+            # (Models page, other models tab). Said as « not installed », never a block.
+            raise NotInstalled(str(Message("guardrails.toxicity.not_installed")))
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
-        dest = _dest()
-        if missing_files(FILES, dest):
-            download_files(FILES, dest, CancelToken(), lambda done, total: None)
-        self._tokenizer = Tokenizer.from_file(str(dest / "tokenizer.json"))
+        folder = dest / "guardrails" / "toxicity"
+        self._tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
         self._tokenizer.enable_truncation(max_length=_WINDOW, stride=_STRIDE)
         self._tokenizer.no_padding()
         self._session = ort.InferenceSession(
-            str(dest / "model.quant.onnx"), providers=["CPUExecutionProvider"]
+            str(folder / "model.quant.onnx"), providers=["CPUExecutionProvider"]
         )
 
     def classify(self, text: str) -> Classification:

@@ -3,23 +3,22 @@
 
 One list, built from what `harness-lab.toml` and `settings.json` declare (`[rag.embedding]`,
 `[rag.reranker]`, `[[rag_lab.embeddings]]`, `[[rag_lab.rerankers]]`,
-`[rag_lab.decision.classifier]`, the fastembed setting) and from the guardrails' constants (until
-J2 moves them to the toml), then from the GGUF files found under `models/` that nothing declares
-(E1). Reading it loads no model and calls no network: only file sizes, GGUF headers (their
-head), the presence of Python packages and of a key are looked at.
+`[rag_lab.decision.classifier]`, the fastembed setting, `[[guardrails.models]]`), then from the
+GGUF files found under `models/` that nothing declares (E1). Reading it loads no model and
+calls no network: only file sizes, GGUF headers (their head), the presence of Python packages
+and of a key are looked at.
 """
 
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
 from harness_lab import config, extras
-from harness_lab.config import ModelFile
 from harness_lab.messages import msg, number
 from harness_lab.models import embedding as embedding_module
 from harness_lab.models import gguf_meta
@@ -40,15 +39,11 @@ _PUBLISHERS = {
     "deberta-v3-xsmall-zeroshot": "MoritzLaurer",
 }
 
-# Until J2 declares them in the toml: the guardrails' classifiers and spaCy's model.
-INJECTION_ID = "llama-prompt-guard-2-22m"
-TOXICITY_ID = "distilbert-multilingual-toxicity"
+# spaCy's model (a wheel, not a download; J2: the classifiers are `[[guardrails.models]]`'s).
 PII_ID = "spacy-fr-core-news-sm"
 OPENROUTER_ID = "openrouter"
 RULES_ID = "rules"
 SPACY_FILES_MB = 15  # `fr_core_news_sm`'s wheel, about 15 MB (cadrage § 1)
-# Licence of the weights Prompt Guard 2 derives from (guardrails/injection.py, docstring).
-INJECTION_LICENSE = "Llama 4 Community"
 
 _ONNX_PACKAGES = ("onnxruntime", "tokenizers")
 _SPACY_PACKAGES = ("spacy", "fr_core_news_sm")
@@ -370,62 +365,69 @@ class _Builder:
     def _guardrails(self) -> list[OtherModel]:
         return [
             self._guardrail_classifier(
-                INJECTION_ID,
-                "injection",
-                _injection_files,
-                publisher="Meta",
-                license=INJECTION_LICENSE,
-                first_use="reasons.first_use_token",
+                "injection", publisher="Meta", first_use="reasons.to_download_token"
             ),
             self._guardrail_classifier(
-                TOXICITY_ID,
-                "toxicity",
-                _toxicity_files,
-                publisher="gravitee-io",
-                license=None,
-                first_use="reasons.first_use",
+                "toxicity", publisher="gravitee-io", first_use="reasons.to_download"
             ),
             self._spacy(),
         ]
 
-    def _guardrail_classifier(
-        self,
-        model_id: str,
-        kind: str,
-        files: Callable[[], Sequence[ModelFile]],
-        *,
-        publisher: str,
-        license: str | None,
-        first_use: str,
-    ) -> OtherModel:
-        """A classifier of `guardrails/`: its constants' files, under `models/guardrails/<kind>`.
-        No download target before J2: the guardrail fetches them at its first use."""
-        declared = files()
-        dest = self.dest / "guardrails" / kind
-        self.files += [dest / f.path for f in declared]
-        state, reason = "available", None
-        if not self._extra_installed("guardrails", _ONNX_PACKAGES):
-            state, reason = "unavailable", self._extra_missing("guardrails")
-        elif missing_files(declared, dest):
-            state, reason = "to_download", self.t(first_use)
-        return OtherModel(
-            key=f"guardrail:{model_id}",
+    def _guardrail_classifier(self, kind: str, *, publisher: str, first_use: str) -> OtherModel:
+        """J2: a classifier declared in `[[guardrails.models]]`, its files under
+        `models/guardrails/<kind>`, downloaded by the target `guardrail:<id>`. Without a valid
+        declaration the card stays, greyed, with the section's own reason. Prompt Guard also
+        needs the saved token (`config.hf_token`): without it, the card says so."""
+        model = self.cfg.guardrail_model(kind)
+        common = dict(
             category="guardrail",
             name_text=self.t(f"names.{kind}"),
             publisher_text=publisher,
             role_text=self.t(f"roles.guardrail_{kind}"),
             used_by=[self.used("brick", f"guardrails_{kind}")],
-            files_mb=max(1, round(sum(f.size for f in declared) / _MB)),
-            ram_mb=None,
             ram_source=None,
-            license=license,
             hosting="local",
             provider_text=None,
-            state=state,
-            reason_text=reason,
-            download_target=None,
             activable=False,
             declared=True,
+        )
+        if model is None:
+            errors = self.cfg.guardrail_models[1]
+            reason = errors[0].render(self.lang) if errors else ""
+            return OtherModel(
+                key=f"guardrail:{kind}",  # no declared id: the guardrail's own name
+                files_mb=None,
+                ram_mb=None,
+                license=None,
+                state="unavailable",
+                reason_text=reason,
+                download_target=None,
+                **common,
+            )
+        target = f"guardrail:{model.id}"
+        self.files += [self.dest / f.path for f in model.files]
+        missing = missing_files(model.files, self.dest)
+        state, reason = "available", None
+        if not self._extra_installed("guardrails", _ONNX_PACKAGES):
+            state, reason = "unavailable", self._extra_missing("guardrails")
+        elif self.download_target == target:
+            state, reason = "downloading", self.t("reasons.downloading")
+        elif missing:
+            size = number(max(1, round(sum(f.size for f in missing) / _MB)), self.lang)
+            has_token = kind != "injection" or config.hf_token() is not None
+            state = "to_download"
+            reason = self.t("reasons.to_download" if has_token else first_use, size=size)
+        elif kind == "injection" and config.hf_token() is None:
+            state, reason = "unavailable", self.t("reasons.token_required")
+        return OtherModel(
+            key=target,
+            files_mb=max(1, round(sum(f.size for f in model.files) / _MB)),
+            ram_mb=model.measured_rss_mb,
+            license=model.license,
+            state=state,
+            reason_text=reason,
+            download_target=target,
+            **{**common, "ram_source": "dev" if model.measured_rss_mb else None},
         )
 
     def _spacy(self) -> OtherModel:
@@ -521,15 +523,3 @@ def _gguf_role(path: Path) -> str | None:
     if not isinstance(arch, str) or not arch:
         return None
     return specialized_role(arch, pooling_of(head.get(f"{arch}.pooling_type")))
-
-
-def _injection_files() -> Sequence[ModelFile]:
-    from harness_lab.guardrails import injection
-
-    return injection.FILES
-
-
-def _toxicity_files() -> Sequence[ModelFile]:
-    from harness_lab.guardrails import toxicity
-
-    return toxicity.FILES

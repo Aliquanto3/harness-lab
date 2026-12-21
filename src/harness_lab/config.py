@@ -708,10 +708,46 @@ RAG_LAB_RERANKER_RESERVED_IDS = ("declared",)
 RAG_LAB_ID_MAX = 32
 
 
+def _stays_under(folder: Path, relative: str) -> bool:
+    """J2: the resolved path of a file (symlinks and `..` followed) stays under `folder`."""
+    target = (folder.parent.parent / relative).resolve()
+    return target.is_relative_to(folder.resolve())
+
+
+def _host_ok(url: str, hosts: list[str], is_host_allowed: Callable[[str, list[str]], bool]) -> bool:
+    """J2: `url` is https on a host of `[net].allowed_hosts` (the one list, AD-15). The
+    loopback, that `net` always lets through, is no Hugging Face host: refused here."""
+    parts = urlsplit(url)
+    host = parts.hostname
+    return (
+        parts.scheme == "https"
+        and bool(host)
+        and not is_loopback(host)
+        and is_host_allowed(host, hosts)
+    )
+
+
 def _under(path: str, folder: str) -> bool:
     """Lot 5c-1: a path of the models folder under `folder/` (« . » is not: no part)."""
     parts = PureWindowsPath(path).parts
     return bool(parts) and parts[0].casefold() == folder
+
+
+class GuardrailModel(_Strict):
+    """J2: a classifier of the guardrails brick (`[[guardrails.models]]`): the injection one
+    (Prompt Guard 2, gated: `gated_probe` is the small file of Meta's repository asked with
+    the token before any weight) or the toxicity one. Files are relative to `models_dir()`."""
+
+    id: str = Field(min_length=1)
+    guardrail: Literal["injection", "toxicity"]
+    label_text: str = Field(min_length=1, validation_alias=_text_alias("label"))
+    license: str | None = Field(default=None, min_length=1)
+    measured_rss_mb: int | None = Field(default=None, gt=0)
+    files: list[ModelFile] = Field(min_length=1)
+    gated_probe: str | None = None  # injection only; ignored for toxicity
+
+
+GUARDRAIL_ID_MAX = 32
 
 
 class RerankerModel(LocalModelSpec):
@@ -1055,6 +1091,7 @@ class Config:
     """Merged configuration: harness-lab.toml defaults overridden by settings.json."""
 
     values: dict[str, Any] = field(default_factory=dict)
+    shipped_unreadable: bool = False  # harness-lab.toml exists but could not be parsed (J2)
 
     def get(self, *path: str, default: Any = None) -> Any:
         node: Any = self.values
@@ -1639,6 +1676,68 @@ class Config:
         return valid, errors
 
     @cached_property
+    def guardrail_models(self) -> tuple[list[GuardrailModel], list[Message]]:
+        """J2: the guardrails' classifiers (`[[guardrails.models]]`, harness-lab.toml only) and
+        why each invalid entry was left out. Never raises: an absent section or an unreadable
+        file gives `([], [message])`, so the guardrails' cards say why they are greyed. An id
+        unique and at most 32 characters; one model per guardrail (the first valid wins);
+        every url (and the probe) on a host of `[net].allowed_hosts`; the files under the
+        guardrail's own folder `guardrails/<kind>/`; a probe for injection."""
+        from harness_lab.net.guard import is_host_allowed
+
+        raw = self.get("guardrails", "models")
+        if not isinstance(raw, list) or not raw:
+            key = "unreadable" if self.shipped_unreadable else "absent"
+            return [], [_message(f"config.guardrail_models.{key}")]
+        valid: list[GuardrailModel] = []
+        errors: list[Message] = []
+        hosts = self.allowed_hosts
+        for n, entry in enumerate(raw, start=1):
+            name = entry.get("id", f"#{n}") if isinstance(entry, dict) else f"#{n}"
+            try:
+                model = GuardrailModel.model_validate(entry)
+            except ValidationError as exc:
+                fields = ", ".join(
+                    ".".join(str(p) for p in e["loc"]) or "entrée" for e in exc.errors()
+                )
+                errors.append(_message("config.guardrail_models.invalid", name=name, fields=fields))
+                continue
+            urls = [f.url for f in model.files]
+            if model.guardrail == "injection":
+                urls.append(model.gated_probe or "")
+            if len(model.id) > GUARDRAIL_ID_MAX:
+                why = "too_long"
+            elif any(m.id == model.id for m in valid):
+                why = "duplicate_id"
+            elif any(m.guardrail == model.guardrail for m in valid):
+                why = "duplicate_type"
+            elif model.guardrail == "injection" and not model.gated_probe:
+                why = "no_probe"
+            elif not all(
+                PureWindowsPath(f.path).parts[:2] == ("guardrails", model.guardrail)
+                and len(PureWindowsPath(f.path).parts) > 2
+                and _stays_under(models_dir() / "guardrails" / model.guardrail, f.path)
+                for f in model.files
+            ):
+                why = "outside"
+            elif not all(_host_ok(u, hosts, is_host_allowed) for u in urls):
+                why = "host"
+            else:
+                valid.append(model)
+                continue
+            errors.append(
+                _message(f"config.guardrail_models.{why}", name=name, max=GUARDRAIL_ID_MAX)
+            )
+        return valid, errors
+
+    def guardrail_model(self, kind: str) -> GuardrailModel | None:
+        """J2: the valid classifier declared for a guardrail (`injection` or `toxicity`)."""
+        return next((m for m in self.guardrail_models[0] if m.guardrail == kind), None)
+
+    def guardrail_model_by_id(self, model_id: str) -> GuardrailModel | None:
+        return next((m for m in self.guardrail_models[0] if m.id == model_id), None)
+
+    @cached_property
     def rag_lab_fastembed(self) -> tuple[FastembedModel | None, str | None]:
         """Story 30: the workshop's fastembed model, or why there is none (French)."""
         raw = self.get("rag_lab", "fastembed")
@@ -1905,12 +2004,13 @@ def estimate_tokens(text: str, chars_per_token: float) -> int:
 def load_config() -> Config:
     """Load harness-lab.toml, then overlay settings.json from the data dir."""
     defaults: dict[str, Any] = {}
+    unreadable = False
     toml_path = repo_root() / "harness-lab.toml"
     if toml_path.exists():
         try:
             defaults = tomllib.loads(toml_path.read_text(encoding="utf-8"))
-        except tomllib.TOMLDecodeError:
-            defaults = {}
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+            defaults, unreadable = {}, True
 
     settings = _legacy_text_keys(read_settings())
     values = _deep_merge(defaults, settings)
@@ -1930,7 +2030,14 @@ def load_config() -> Config:
             if isinstance(shipped, dict) and section in shipped:
                 lab[section] = shipped[section]
             values["rag_lab"] = lab
-    return Config(values=values)
+    # J2: the guardrails' classifiers are harness-lab.toml's only, never settings.json's.
+    shipped_guardrails = defaults.get("guardrails")
+    if isinstance(values.get("guardrails"), dict) or isinstance(shipped_guardrails, dict):
+        merged = {k: v for k, v in (values.get("guardrails") or {}).items() if k != "models"}
+        if isinstance(shipped_guardrails, dict) and "models" in shipped_guardrails:
+            merged["models"] = shipped_guardrails["models"]
+        values["guardrails"] = merged
+    return Config(values=values, shipped_unreadable=unreadable)
 
 
 def _cloud_list(values: dict[str, Any], section: str = "models") -> Any:

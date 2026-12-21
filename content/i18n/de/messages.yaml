@@ -985,6 +985,17 @@ config:
     reserved: "Embedding-Modell der Werkstatt „{name}“ ausgeschlossen: Seine ID ist bereits die einer Option des Embedding-Schritts (declared, fastembed oder das Modell des RAG-Bausteins). Benennen Sie es in harness-lab.toml um und starten Sie HarnessLab dann neu."
     duplicate: "Embedding-Modell der Werkstatt „{name}“ ausgeschlossen: Ein anderes Modell in [[rag_lab.embeddings]] trägt bereits diese ID. Benennen Sie es in harness-lab.toml um und starten Sie HarnessLab dann neu."
     outside: "Embedding-Modell der Werkstatt „{name}“ ausgeschlossen: Seine Dateien müssen unter embedding/ im Modellordner liegen (nie als Chat-Modelle angeboten). Korrigieren Sie load_path und files in harness-lab.toml und starten Sie HarnessLab dann neu."
+  # J2: an entry of [[guardrails.models]] left out, or the whole section missing.
+  guardrail_models:
+    absent: "Leitplanken nicht verfügbar: Der Abschnitt [[guardrails.models]] fehlt in harness-lab.toml. Stellen Sie ihn aus dem Repository wieder her und starten Sie HarnessLab neu."
+    unreadable: "Leitplanken nicht verfügbar: harness-lab.toml ist nicht lesbar, also auch der Abschnitt [[guardrails.models]]. Korrigieren Sie die Datei und starten Sie HarnessLab neu."
+    invalid: "Klassifikator der Leitplanke \"{name}\" ausgelassen: ungültige Deklaration ({fields}). Korrigieren Sie [[guardrails.models]] in harness-lab.toml und starten Sie HarnessLab neu."
+    too_long: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Seine ID ist länger als {max} Zeichen. Kürzen Sie sie in harness-lab.toml und starten Sie HarnessLab neu."
+    duplicate_type: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Ein anderer Klassifikator aus [[guardrails.models]] bedient diese Leitplanke bereits (der erste gültige bleibt)."
+    duplicate_id: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Ein anderer Klassifikator aus [[guardrails.models]] trägt bereits diese ID (der erste gültige bleibt). Benennen Sie ihn in harness-lab.toml um und starten Sie HarnessLab neu."
+    no_probe: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Die Injektions-Leitplanke braucht gated_probe, die Seite des offiziellen Repositorys, die vor allen Gewichten mit dem Token abgefragt wird."
+    outside: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Seine Dateien müssen je nach Leitplanke unter guardrails/injection/ oder guardrails/toxicity/ im Modellordner liegen. Korrigieren Sie files in harness-lab.toml und starten Sie HarnessLab neu."
+    host: "Klassifikator der Leitplanke \"{name}\" ausgelassen: Eine seiner Adressen liegt nicht auf einem in [net].allowed_hosts erlaubten Host. Korrigieren Sie sie in harness-lab.toml und starten Sie HarnessLab neu."
   # Lot 5c-2: an entry of [[rag_lab.rerankers]] left out (the others are kept).
   rag_lab_rerankers:
     invalid: "Reranking-Modell der Werkstatt „{name}“ ausgeschlossen: ungültige Deklaration ({fields}). Korrigieren Sie [[rag_lab.rerankers]] in harness-lab.toml und starten Sie HarnessLab dann neu."
@@ -1964,8 +1975,13 @@ guardrails:
     install_done: "Leitplanke Injection installiert (Prompt Guard 2, 22M, ONNX-quantisiert)."
     install_failed: "Der Download von Prompt Guard 2 ist fehlgeschlagen: {cause}. Prüfen Sie das Token (Llama-4-Community-Lizenz akzeptiert?) und das Netzwerk, und klicken Sie dann erneut auf « Installieren »."
     licence_refused: "Zugriff auf das offizielle Modell von Meta verweigert: Akzeptieren Sie zuerst die Llama-4-Community-Lizenz auf der Meta-Seite des Modells ({url}), angemeldet mit dem Konto dieses Tokens, und klicken Sie dann erneut auf « Installieren »."
+    target_needs_token: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
+    not_installed: "Nicht installiert: Prompt Guard 2 muss heruntergeladen werden (« Installieren » im Baustein Leitplanken oder Seite Modelle, Reiter Weitere Modelle)."
     licence_unchecked: "Kreuzen Sie « Ich habe die Llama-4-Community-Lizenz auf Hugging Face akzeptiert » an, bevor Sie Prompt Guard 2 installieren."
     built_with: "Built with Llama"
+  toxicity:
+    model_noun: "des Toxizitäts-Klassifikators"
+    not_installed: "Nicht installiert: Der Toxizitäts-Klassifikator muss heruntergeladen werden (Seite Modelle, Reiter Weitere Modelle)."
   examples:
     toxicity:
       trigger_label: "Ausprobieren: beleidigende Nachricht"
@@ -2534,8 +2550,8 @@ other_models:
   reasons:
     to_download: "Herunterzuladen: {size} MB."
     downloading: Download läuft.
-    first_use: Wird bei der ersten Nutzung der Leitplanke heruntergeladen.
-    first_use_token: "Wird bei der ersten Nutzung der Leitplanke heruntergeladen, mit einem Hugging-Face-Token und akzeptierter Lizenz von Meta."
+    to_download_token: "Herunterzuladen: {size} MB. Braucht ein Hugging-Face-Token (Baustein Leitplanken) und die akzeptierte Lizenz von Meta."
+    token_required: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
     extra_missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer oder führen Sie {command} aus."
     key_missing: "Braucht einen OpenRouter-Schlüssel, der in der Umgebungsvariable {env} dieses Rechners hinterlegt wird."
     fastembed_missing: "Das Paket fastembed ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."

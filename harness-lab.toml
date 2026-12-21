@@ -1038,3 +1038,37 @@ pricing = { input_usd_per_mtok = 0.29, output_usd_per_mtok = 1.74, checked = "20
 # retention_text = "Politique de données propre à chaque fournisseur routé."
 # offer_text = "50 requêtes par jour sans crédits."
 # before_text = "Catalogue gratuit instable : vérifiez le nom du modèle avant la séance."
+
+# J2 : les deux classifieurs des garde-fous, déclarés comme les autres modèles. Lus de ce
+# fichier seulement (settings.json ne peut pas les remplacer). Les poids se téléchargent
+# depuis l'onglet « Autres modèles » (cible guardrail:<id>) ou la brique Garde-fous ; rien ne
+# se télécharge au premier tour. Hôtes : ceux de [net].allowed_hosts, pas d'autre liste.
+# Champs : id, guardrail ("injection" ou "toxicity", un seul modèle de chaque), label_text,
+# license (facultatif), measured_rss_mb (facultatif, pas encore mesuré), files (url, path
+# sous models/, size, sha256) et gated_probe (injection seulement : petit fichier du dépôt
+# officiel de Meta, interrogé en HEAD avec le jeton avant tout poids, pour vérifier que la
+# licence est acceptée ; ignoré pour la toxicité). Relevé des tailles et sha256 : 2026-10-16.
+
+# Llama Prompt Guard 2 22M, conversion ONNX de gravitee-io (pas de révision épinglée : `main`,
+# comme son README). tokenizer.json est un fichier git simple (pas de LFS, pas de sha256
+# publié sur le Hub) : contrôlé par sa taille seulement. Licence des poids d'origine : Meta.
+[[guardrails.models]]
+id = "llama-prompt-guard-2-22m"
+guardrail = "injection"
+label_text = "Llama Prompt Guard 2 22M (ONNX, conversion gravitee-io)"
+license = "Llama 4 Community"
+gated_probe = "https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-22M/resolve/main/config.json"
+files = [
+    { url = "https://huggingface.co/gravitee-io/Llama-Prompt-Guard-2-22M-onnx/resolve/main/tokenizer.json", path = "guardrails/injection/tokenizer.json", size = 8649291 },
+    { url = "https://huggingface.co/gravitee-io/Llama-Prompt-Guard-2-22M-onnx/resolve/main/model.quant.onnx", path = "guardrails/injection/model.quant.onnx", size = 72542430, sha256 = "38c3f03e30a4d5d229aeb7bf638e778322f8179d0ed0d4953eb22f88d8e0cf6b" },
+]
+
+# DistilBERT multilingue de toxicité, conversion ONNX de gravitee-io, révision épinglée.
+[[guardrails.models]]
+id = "distilbert-multilingual-toxicity"
+guardrail = "toxicity"
+label_text = "DistilBERT multilingue de toxicité (ONNX, gravitee-io)"
+files = [
+    { url = "https://huggingface.co/gravitee-io/distilbert-multilingual-toxicity-classifier/resolve/865ad1b453a49e4a7f2471fc40b727ececd28314/model.quant.onnx", path = "guardrails/toxicity/model.quant.onnx", size = 135582999, sha256 = "c8169782758fe097c6cf036ddc48f6ff7b3c861764d6124c20d8b31bc0ba93d7" },
+    { url = "https://huggingface.co/gravitee-io/distilbert-multilingual-toxicity-classifier/resolve/865ad1b453a49e4a7f2471fc40b727ececd28314/tokenizer.json", path = "guardrails/toxicity/tokenizer.json", size = 2919627, sha256 = "c2c0e4d392f08c2c2eb950156eb26e4e5ddd15b557faa45ed6a0decaf45b5f98" },
+]

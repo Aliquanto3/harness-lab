@@ -8040,6 +8040,10 @@ class AppSession:
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
+        headers: dict[str, str] | None = None
+        probe: Callable[[], None] | None = None
+        if isinstance(model, config.GuardrailModel):
+            headers, probe = self._guardrail_target_access(model)
         dest = config.models_dir()
         missing = download_module.missing_files(model.files, dest)
         if not missing:  # e.g. copied by hand meanwhile: the card catches up now
@@ -8064,7 +8068,7 @@ class AppSession:
         threading.Thread(
             target=self._run_download,
             args=(missing, dest, cancel, previous),
-            kwargs={"noun": noun, "scope": scope},
+            kwargs={"noun": noun, "scope": scope, "headers": headers, "before": probe},
             name="harness-lab-download",
             daemon=True,
         ).start()
@@ -8083,15 +8087,49 @@ class AppSession:
             openrouter_key=self._decision_key() is not None,
         )
 
+    def _guardrail_target_access(
+        self, model: config.GuardrailModel
+    ) -> tuple[dict[str, str] | None, Callable[[], None] | None]:
+        """J2: what a `guardrail:<id>` download needs, read only once the session is `idle`.
+        Prompt Guard: the saved token (`config.hf_token`: file or HF_TOKEN) or a refusal with
+        no request at all; its `Authorization` header (this model's files only, never the
+        toxicity classifier's); and, to run on the download thread before any weight, the
+        HEAD on the toml's `gated_probe` (Meta's licence accepted?). The toxicity classifier
+        is not gated: no token read, no header. The token is never put in a message."""
+        if model.guardrail != "injection":
+            return None, None
+        token = config.hf_token()
+        if token is None:
+            raise SendRefused(Message("guardrails.injection.target_needs_token"))
+        secret = token.get_secret_value()
+
+        def check() -> None:
+            from harness_lab.guardrails import injection  # numpy: the optional extra's
+
+            injection.check_licence(
+                secret, transport=self._download_transport, probe=model.gated_probe
+            )
+
+        return {"Authorization": f"Bearer {secret}"}, check
+
     def _download_target(
         self, target: str
-    ) -> tuple[EmbeddingModel | RerankerModel, Message, dict[str, Any]]:
+    ) -> tuple[EmbeddingModel | RerankerModel | config.GuardrailModel, Message, dict[str, Any]]:
         """A `download_model` target: its model, its noun (« d'embedding », « de
         reranking ») and its trace scope. The brick's (`rag_embedding`, `rag_reranker`) keep
         the brick's scope; the workshop's (lot 5c-4, `rag_lab_embedding:<id>`,
         `rag_lab_reranker:<id>`) are traced outside it, so the RAG card does not show them.
         `KeyError` for an unknown target, `SendRefused` for a brick's model not declared."""
         kind, _, model_id = target.partition(":")
+        if kind == "guardrail" and model_id:  # J2: a classifier of `[[guardrails.models]]`
+            guard_model = self.cfg.guardrail_model_by_id(model_id)
+            if guard_model is None or "guardrails" not in self._bricks:
+                raise KeyError(target)
+            if self._guardrails_missing is not None:
+                raise SendRefused(self._guardrails_missing)
+            scope = {"brick": "guardrails", "component": f"guardrails.{guard_model.guardrail}"}
+            noun = Message(f"guardrails.{guard_model.guardrail}.model_noun")
+            return guard_model, noun, scope
         if kind == "rag_lab_decision" and model_id:  # V1.2 story 8: System One's classifier
             decision_model, _ = self.cfg.rag_lab_decision_classifier
             if decision_model is None or decision_model.id != model_id:
@@ -8202,6 +8240,8 @@ class AppSession:
         *,
         noun: str | None = None,
         scope: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        before: Callable[[], None] | None = None,
     ) -> None:
         """The download thread, then back to `idle`; the index and the files are read again,
         and the model loads if wanted. Each file's sha256 is traced (to pin it in
@@ -8213,12 +8253,15 @@ class AppSession:
         digests: dict[str, str] = {}
         try:
             with scoped(**scope, origin="download"):
+                if before is not None:  # J2: Meta's licence asked before the first weight
+                    before()
                 digests = download_module.download_files(
                     files,
                     dest,
                     cancel,
                     self._throttled("download", lambda d, t: self._download_fr(d, t, noun)),
                     transport=self._download_transport,
+                    headers=headers,
                 )
         except download_module.DownloadError as exc:
             failed, stopped = exc.reason_text, exc.cancelled
