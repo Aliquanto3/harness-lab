@@ -132,7 +132,7 @@ development_status:
   p4-sous-agents-roles-roles-carte: backlog
   p5-regles-permission-h1-h5-table: in-progress
   p6-compaction-paliers-retirer-anciens-resultats: done
-  p7-compaction-paliers-jauge-deux-paliers: backlog
+  p7-compaction-paliers-jauge-deux-paliers: in-progress
   p9-module-planifier-deleguer-scenarios-cas: backlog
   # Lots N, Q (spec-harness-lab-v2-modeles-donnees)
   n0-essai-mixte-format-chat-serveurs: done
