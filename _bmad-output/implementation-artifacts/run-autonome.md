@@ -301,3 +301,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:58 · J2 · review · passe 2 (Sonnet) : aucun Important, 1 nit (jeton lu localement pendant un tour, sans réseau) ; CI en cours (PR #292) · 269b451a
 - 2026-12-21 01:00 · N7 · second-avis · 3 medium (branche d'en-tête jamais atteinte pour un vrai modèle servi, texte mi-français en séance en/de, chemin UNC du serveur ouvert sans contrôle), 4 low · bd8e37af
 - 2026-12-21 01:00 · N7 · review · lancé (Opus) · bd8e37af
+- 2026-12-21 01:02 · J4 · dev · fini : onglet Autres modèles (cartes, filtres, téléchargement suivi par le flux d'état existant, Arrêter, raisons écrites) ; E2E other_models 48, diagnostic et diagnostic_accueil 24/24, CA9 17/17 · f696450e
+- 2026-12-21 01:02 · J4 · second-avis · lancé (Haiku) · f696450e
