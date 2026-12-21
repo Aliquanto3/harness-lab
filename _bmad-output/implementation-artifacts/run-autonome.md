@@ -327,3 +327,7 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:19 · Q14 · dev · lancé (Sonnet), RAM libre 3,7 Go · da90cafb
 - 2026-12-21 01:19 · Q13 · second-avis · 3 medium (version écrite 2.0.0 au lieu de 2.7.0, test de version tautologique, export par défaut avec les pages RH sous un nom trompeur), 7 low · 91ea1ebf
 - 2026-12-21 01:19 · Q13 · review · lancé (Opus) · 91ea1ebf
+- 2026-12-21 01:22 · Q7 · review · passe 1 (Opus) : 2 medium corrigés (réponse finale dans Comparer, tests qui vérifient), 5 low corrigés ; écart de spec pour Anaël (grammaire de G5 inutilisable sans la modifier, juge actuel gardé) ; PR #296 · 6ebdbe9f
+- 2026-12-21 01:22 · Q7 · review · passe 2 lancée (Sonnet, ciblée) · 6ebdbe9f
+- 2026-12-21 01:22 · K4 · dev · fini : deux fois à température 0 (verdict par la séance, coût sous chaque colonne, bouton grisé si non réglable) ; E2E llm_screen et llm_live 86/86 · 5f9f6e19
+- 2026-12-21 01:22 · K4 · second-avis · lancé (Haiku) · 5f9f6e19
