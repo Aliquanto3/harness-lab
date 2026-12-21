@@ -531,3 +531,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:27 · J14 · review · passe 1 (Opus) : 11 constats corrigés + 1 high trouvé (cause « compression » absente du catalogue, MessageError au tour suivant), 38 tests de la story, garde-fous verts, E2E compression 51/51 et other_models PASS · ab05cf21
 - 2026-12-21 08:27 · J14 · décision · rebase sur Z2 et Q10 par l'orchestrateur, sans conflit · 2bba38a3
 - 2026-12-21 08:27 · run · incident · %LOCALAPPDATA%\HarnessLab\settings.json recréé à 08:18:41 (modèle cloud Mistral Nemo sélectionné) ; origine non établie : tests et E2E isolés, un seul script lancé sans HARNESS_LAB_DATA_DIR par la revue J14 (compression_variants.py commands, qui ne choisit aucun modèle) ; fichier laissé tel quel, à confirmer par Anaël · —
+- 2026-12-21 08:28 · J14 · review · passe 2 lancée (Opus, diff de la passe 1) ; PR ouverte pour la CI · 2bba38a3
