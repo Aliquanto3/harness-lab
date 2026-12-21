@@ -437,3 +437,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:32 · Z1 · second-avis · 1 medium (attente du serveur sans borne si /healthz répond autre chose que 200), 5 low · 50e4f1ab
 - 2026-12-21 02:32 · Z1 · review · passe 1 lancée (Sonnet, correctif de tests) · 50e4f1ab
 - 2026-12-21 02:33 · run · CI · main verte après les fusions de K4, K3, K7, K11 et Q14 (run 50706664875) · 203aea1d
+- 2026-12-21 02:35 · P5 · review · passe 1 (Opus) : 1 medium corrigé (outils MCP publics sortis des règles : un « Autoriser *(*) » laissait partir un appel MCP avec jeton), 4 low corrigés (motif « ** » en temps linéaire, hôte IDNA, limite des motifs écrite, règle trop longue) ; redirection vers un autre hôte gardée refusée (fiche contradictoire, choix le plus sûr) ; PR #306 · 9786e476
+- 2026-12-21 02:35 · P5 · review · passe 2 lancée (Sonnet) · 9786e476
+- 2026-12-21 02:35 · P5 · attente humaine · confirmer Q1 (règle fournie non retirable), « * » final d'un chemin réseau, redirection vers un autre hôte refusée · 9786e476
