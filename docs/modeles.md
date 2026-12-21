@@ -569,21 +569,23 @@ Quatre champs facultatifs :
 Le Harnais ne se sert pas que d'un modèle de conversation. D'autres petits modèles travaillent en
 coulisses : ils cherchent des extraits, les classent, filtrent les messages. La page Modèles les
 range dans l'onglet « Autres modèles » (l'autre onglet, « LLM », garde les modèles de
-conversation). Une ligne de l'onglet LLM y renvoie : « voir l'onglet Autres modèles ».
+conversation). Une ligne de l'onglet LLM y renvoie, avec le nombre de modèles spécialisés.
 
 ### Les catégories
 
 Chaque modèle a sa carte : son rôle, qui s'en sert, sa taille, sa mémoire, sa licence et son état
 (« Actif », « Disponible », « À télécharger », « Téléchargement en cours » ou « Indisponible »,
 avec la raison). Les cartes sont rangées en cinq catégories :
-- **Embedding** : transforme un texte en nombres pour retrouver les extraits proches. Il sert à
-  la recherche (RAG).
-- **Reranking** : relit chaque extrait trouvé avec la question et les remet dans l'ordre de leur
-  utilité.
-- **Décision** : juge si un extrait répond à la question (routeur et contrôle d'ancrage de
-  System One). Un classifieur local, ou l'API de décision d'OpenRouter, hors du poste.
-- **Garde-fous** : repère les injections de prompt, les propos toxiques et les données
-  personnelles.
+- **Embedding** (plongement) : transforme un texte en nombres pour retrouver les extraits
+  proches. Il sert à la recherche (RAG, la recherche dans les documents avant de répondre).
+- **Reranking** (second tri) : relit chaque extrait trouvé avec la question et les remet dans
+  l'ordre de leur utilité.
+- **Décision** : juge si un extrait répond à la question. Il sert à deux choix : quelle voie
+  prendre (le routeur) et si la réponse s'appuie bien sur les extraits (le contrôle
+  d'ancrage), tous deux dans le mode System One du Harnais (le mode qui décide avec de petits modèles). Un petit classifieur local, ou
+  l'API de décision d'OpenRouter, hors du poste.
+- **Garde-fous** : repère les consignes cachées dans un texte (injections de prompt), les
+  propos toxiques et les données personnelles.
 - **Compression** : raccourcit un résultat d'outil par des règles, sans charger de modèle.
 
 Trois filtres réduisent la liste : « Catégorie » (avec le nombre de modèles de chacune),
@@ -597,14 +599,23 @@ Pour le **reranking**, un modèle présent sur le disque et pas encore actif por
 prochain tour avec reranking passera par ce modèle. Rien à refaire. »), puis « Confirmer » ou
 « Annuler ». Le changement est possible seulement au repos, pas pendant un tour ni un chargement.
 Ensuite :
-- HarnessLab contrôle le disque (le fichier est-il là ?) et la mémoire. Si le budget ne suffit
-  pas, il refuse, chiffres à l'appui, et l'ancien modèle reste actif.
-- Si le nouveau modèle ne se charge pas, le choix est annulé : l'ancien modèle sert de nouveau.
+- HarnessLab contrôle d'abord le disque (le fichier est-il là ?), et refuse s'il manque.
+- Pour la mémoire, deux cas. Si un modèle de reranking est déjà chargé, le budget est vérifié
+  avant le changement : s'il ne suffit pas, HarnessLab refuse, chiffres à l'appui, et l'ancien
+  modèle reste actif. Si aucun n'est chargé (reranking éteint, ou rien de chargé pour l'instant),
+  il n'y a pas de vérification à ce moment : le choix est annoncé, et le budget n'est vérifié
+  qu'au premier chargement, où le refus s'affiche alors.
+- Si le nouveau modèle ne se charge pas (budget ou fichier inutilisable), le retour en arrière
+  n'existe que si un ancien modèle était chargé : il resert alors, et l'erreur le dit. Sinon, le
+  choix reste enregistré, la carte affiche l'erreur et le reranking ne tourne pas : choisissez
+  un autre modèle.
 - Si le choix ne peut pas être enregistré, le modèle sert pour la séance seulement, et la carte le
   dit.
 - Le choix est mémorisé dans `settings.json` (clé `active_models`) et passe avant la configuration
   (`[rag.reranker]` de `harness-lab.toml`). Si le modèle choisi n'existe plus au lancement suivant,
-  le modèle de la configuration sert à sa place, avec un avertissement sur la carte.
+  le modèle de `[rag.reranker]` sert à sa place, avec un avertissement sur sa carte. Sans
+  `[rag.reranker]` dans la configuration, aucun modèle ne le remplace et il n'y a pas
+  d'avertissement : le reranking ne tourne pas.
 - L'Atelier RAG garde son propre choix de reranking : « Rendre actif » ne le change pas.
 
 Le budget mémoire est celui de [Budget mémoire](#budget-mémoire) (`budget_mb` et les réglages
@@ -625,14 +636,18 @@ des événements, en bas d'Orchestration.
 Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, étape
 Composer de l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le
 même état. Chacun a un lien « Voir dans Autres modèles », qui ouvre l'onglet sur la carte du
-modèle. Un modèle qui ne se télécharge pas depuis la page (par exemple un modèle fastembed, à
+modèle. Un modèle qui ne se télécharge pas depuis la page (par exemple un modèle de la bibliothèque fastembed, à
 copier à la main) le dit sur sa carte, et un modèle qui demande une clé ou un jeton le dit aussi.
 
 ### Un modèle trouvé sur le disque
 
 Un fichier peut se trouver dans le dossier des modèles sans que rien ne le décrive. Il est alors
-listé dans la section repliée « Trouvés sur le disque, non déclarés », avec son rôle lu dans
-l'en-tête du fichier (Embedding, Reranking ou Encodeur) et sa taille. HarnessLab ne s'en sert pas
-tant qu'il n'est pas déclaré : pour l'utiliser, ajoutez sa description à la configuration des
-modèles, par exemple `[rag.reranker]` ou `[rag.embedding]` dans `harness-lab.toml` (ou demandez à
-votre formateur). Une fois déclaré, il a sa carte et peut être rendu actif (reranking).
+listé dans la section repliée intitulée Trouvés sur le disque, non déclarés, avec son rôle lu dans
+l'en-tête du fichier (Embedding, Reranking ou Encodeur, un modèle qui lit un texte sans en
+écrire) et sa taille. Seuls ces trois rôles sont listés : un modèle de conversation déposé là
+n'apparaît pas. HarnessLab ne s'en sert pas
+tant qu'il n'est pas déclaré : pour l'utiliser, ajoutez sa description à `harness-lab.toml` (ou demandez à
+votre formateur). Pour un modèle de reranking, ajoutez une entrée `[[rag_lab.rerankers]]` à la
+suite de celles qui existent ; pour un embedding, `[[rag_lab.embeddings]]`. Ne la mettez pas
+dans `[rag.reranker]` ni `[rag.embedding]` : ces tables n'ont qu'un modèle, celui de la brique, et
+y mettre un fichier le remplace. Une fois déclaré, il a sa carte et peut être rendu actif (reranking).

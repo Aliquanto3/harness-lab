@@ -59,14 +59,16 @@ def test_quoted_names_exist_in_the_interface_texts() -> None:
     quotes = [_norm(q).rstrip(".") for q in re.findall(r"«\s*([^»]+?)\s*»", _section())]
     assert "Rendre actif" in quotes
     assert "Voir dans Autres modèles" in quotes
-    missing = [q for q in quotes if not any(q in s for s in corpus)]
+    whole = {s.rstrip(".") for s in corpus}  # a whole text or label, not a fragment of one
+    missing = [q for q in quotes if q not in whole]
     assert not missing, f"quoted but absent from content/ui.yaml and messages.yaml: {missing}"
 
 
 def test_cited_toml_tables_exist() -> None:
     cfg = tomllib.loads((ROOT / "harness-lab.toml").read_text(encoding="utf-8"))
-    cited = re.findall(r"`\[([a-z_.]+)\]`", _section())
+    cited = re.findall(r"`\[{1,2}([a-z_.]+)\]{1,2}`", _section())
     assert "rag.reranker" in cited
+    assert "rag_lab.rerankers" in cited
     for table in cited:
         node = cfg
         for part in table.split("."):
