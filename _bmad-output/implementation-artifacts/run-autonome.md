@@ -362,3 +362,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:38 · K4 · review · passe 2 lancée (Sonnet, ciblée) · eb6353a7
 - 2026-12-21 01:38 · K7 · dev · fini : carte du harnais qui se remplit (briques non découvertes en pointillés « À découvrir · module n », bouton Tout afficher) ; E2E harness_map 39/39 · f99299fd
 - 2026-12-21 01:38 · K7 · second-avis · lancé (Haiku) · f99299fd
+- 2026-12-21 01:39 · J4 · CI · verte · c947e78c
+- 2026-12-21 01:39 · J4 · fusion · PR #297 MERGED f9081866 · f9081866
