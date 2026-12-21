@@ -654,7 +654,6 @@ costs:
   cancel_text: "Annuler"
   update_of_text: "Dernière mise à jour mesurée"
 
-# V1.2 story 4 : les onglets de vue, la question préparée, la comparaison de deux exécutions.
 anchors:
   label_text: "Aller à une section de la vue"
   build:
@@ -662,10 +661,7 @@ anchors:
     costs_text: "Les coûts"
     diag_text: "Diagnostic par rang"
     mcp_text: "Exposer en MCP"
-  attack:
-    trap_text: "Document piégé"
-    erasure_text: "Effacement"
-    access_text: "Droits d'accès"
+# V1.2 story 4 : les onglets de vue, la question préparée, la comparaison de deux exécutions.
 tabs:
   label_text: "Vues de l'atelier"
   build_text: "1 Construire"

@@ -2209,11 +2209,11 @@ export function registerTab(id, hooks) {
   }
 }
 
-// K11: the row of links under the tabs, one per section of the open tab (Build, Attack only).
+// K11: the row of links under the tabs, one per section of the Build tab (the Attack tab has its
+// three cards with their questions, F3).
 // A link scrolls to the section's title and focuses it; the hash stays the tab's.
 const ANCHORS = {
   build: [["chain", "sec-chain-title"], ["costs", "rag-costs-title"], ["diag", "rag-diag-title"], ["mcp", "rag-mcp-title"]],
-  attack: [["trap", "rag-atk-title"], ["erasure", "rag-era-title"], ["access", "rag-acc-title"]],
 };
 
 function jumpTo(targetId) {
@@ -2253,6 +2253,13 @@ const TAB_IDS = ["build", "compare", "attack", "evaluate", "sheets"];
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");
   return TAB_IDS.includes(id) ? id : "build";
+}
+
+// An address `#<title id>` (a link of the row opened in a new tab) opens Build and goes to that section.
+function setTabAndAnchor() {
+  const id = location.hash.replace(/^#/, "");
+  setTab(tabFromHash());
+  if (ANCHORS.build.some(([, targetId]) => targetId === id)) jumpTo(id);
 }
 
 function setTab(tab, { focus = false } = {}) {
@@ -2297,7 +2304,7 @@ function wireTabs() {
       setTab(next.dataset.tab, { focus: true });
     });
   }
-  window.addEventListener("hashchange", () => setTab(tabFromHash()));
+  window.addEventListener("hashchange", setTabAndAnchor);
 }
 
 function renderContent() {
@@ -2529,7 +2536,7 @@ async function main() {
   store.mounted = true;
   everyTab("mount");
   everyTab("render");
-  setTab(tabFromHash());
+  setTabAndAnchor();
   question.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && $("rag-run").getAttribute("aria-disabled") !== "true") runChain();
   });

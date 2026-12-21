@@ -713,20 +713,11 @@ class AnchorBuildTexts(_Strict):
     mcp_text: str = Field(min_length=1)
 
 
-class AnchorAttackTexts(_Strict):
-    """K11: the links to the parts of the Attack tab."""
-
-    trap_text: str = Field(min_length=1)
-    erasure_text: str = Field(min_length=1)
-    access_text: str = Field(min_length=1)
-
-
 class AnchorTexts(_Strict):
     """K11: the row of links under the tabs."""
 
     label_text: str = Field(min_length=1)
     build: AnchorBuildTexts
-    attack: AnchorAttackTexts
 
 
 class TabTexts(_Strict):

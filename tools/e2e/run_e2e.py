@@ -17465,12 +17465,7 @@ def _rag_lab_tabs(r: Run) -> None:
         and page.evaluate("location.hash") == "",
         "ancre « Diagnostic par rang » : le titre prend le focus, l'adresse ne change pas",
     )
-    page.click("#rag-tab-attack")
-    r.check(
-        page.locator("#rag-anchors a").count() == 3,
-        "Attaquer : trois ancres (document piégé, effacement, droits d'accès)",
-    )
-    for tab in ("compare", "evaluate", "sheets"):
+    for tab in ("attack", "compare", "evaluate", "sheets"):
         page.click(f"#rag-tab-{tab}")
         r.check(page.locator("#rag-anchors").is_hidden(), f"onglet {tab} : aucune rangée d'ancres")
     page.click("#rag-tab-build")
