@@ -321,17 +321,15 @@ function drawCard(card, stoppable, locked) {
       stop.addEventListener("click", () => stopDownload(model));
       foot.append(stop);
     }
+  } else if ((model.state === "to_download" || model.state === "unavailable") && model.download_target) {
+    downloadButton = node("button", "button-primary om-download", t(`${T}.cards.download`));
+    downloadButton.type = "button";
+    downloadButton.setAttribute("aria-label", t(`${T}.cards.download_named`, { name: model.name_text }));
+    downloadButton.addEventListener("click", () => startDownload(model));
+    foot.append(downloadButton);
   } else if (model.state === "to_download") {
-    if (model.download_target) {
-      downloadButton = node("button", "button-primary om-download", t(`${T}.cards.download`));
-      downloadButton.type = "button";
-      downloadButton.setAttribute("aria-label", t(`${T}.cards.download_named`, { name: model.name_text }));
-      downloadButton.addEventListener("click", () => startDownload(model));
-      foot.append(downloadButton);
-    } else {
-      // Nothing to press: the registry says how it gets there.
-      reason = model.reason_text || t(`${T}.cards.no_target`);
-    }
+    // Nothing to press: the registry says how it gets there.
+    reason = model.reason_text || t(`${T}.cards.no_target`);
   } else if (model.state === "unavailable") {
     reason = model.reason_text;
   }
@@ -349,9 +347,24 @@ function drawCard(card, stoppable, locked) {
     line.setAttribute("role", notice.error ? "alert" : "status");
     el.append(line);
   }
-  // « Télécharger » greyed, whichever the card, with its reason written beside it.
-  if (downloadButton && locked) setUnavailable(downloadButton, t(`${T}.cards.busy`));
-  if (hadFocus) (el.querySelector(".om-stop") ?? el.querySelector("button"))?.focus();
+  // « Télécharger » greyed, with its reason written beside it: the registry's (an extra or a
+  // token missing), else the download already running.
+  if (downloadButton && model.state === "unavailable") {
+    setUnavailable(downloadButton, model.reason_text || t(`${T}.cards.no_target`));
+  } else if (downloadButton && locked) {
+    setUnavailable(downloadButton, t(`${T}.cards.busy`));
+  }
+  // The focus stays in the card that had it: on « Arrêter » when there is one, else on its
+  // first button, else on the card itself until « Arrêter » comes (decision 8).
+  el.removeAttribute("tabindex");
+  if (hadFocus) {
+    const target = el.querySelector(".om-stop") ?? el.querySelector("button");
+    if (target) target.focus();
+    else {
+      el.tabIndex = -1;
+      el.focus();
+    }
+  }
 }
 
 function progressText(model) {
@@ -431,9 +444,10 @@ async function send(path, body) {
     } catch {
       /* no body */
     }
-    return { ok: response.ok, detail: typeof answer?.detail === "string" ? answer.detail : null };
+    const detail = typeof answer?.detail === "string" ? answer.detail : null;
+    return { ok: response.ok, detail: detail ?? (response.ok ? null : t(`${T}.cards.request_refused`)) };
   } catch {
-    return { ok: false, detail: null };
+    return { ok: false, detail: t(`${T}.cards.request_failed`) };
   }
 }
 
@@ -445,7 +459,7 @@ async function startDownload(model) {
   drawCards();
   const answer = await send("/api/intentions/download_model", { target: model.download_target });
   if (!answer.ok) {
-    view.notices.set(model.key, { text: answer.detail ?? t(`${T}.cards.request_failed`), error: true });
+    view.notices.set(model.key, { text: answer.detail, error: true });
     view.activeKey = null;
   } else {
     await refresh(); // the card says « Téléchargement en cours » now
@@ -457,7 +471,7 @@ async function startDownload(model) {
 async function stopDownload(model) {
   const answer = await send("/api/intentions/stop", {});
   if (!answer.ok) {
-    view.notices.set(model.key, { text: answer.detail ?? t(`${T}.cards.request_failed`), error: true });
+    view.notices.set(model.key, { text: answer.detail, error: true });
     drawCards();
   }
 }
@@ -469,15 +483,20 @@ document.addEventListener("models-stream", (event) => {
   if (kind === "session_state") {
     const before = view.session?.state;
     view.session = payload;
+    // The download ended (here or elsewhere, tab open or not): no card is « in flight » now.
+    if (before === "download" && payload.state !== "download" && !view.launching) view.activeKey = null;
     drawCards();
     updateProgress(true);
     // A download started or ended, here or elsewhere (the RAG workshop): the list is read again.
     if (live && view.open && (payload.state === "download") !== (before === "download")) refresh();
     return;
   }
-  if (!live || !view.activeKey) return; // a replayed line of the journal is no news
+  // A replayed line of the journal is no news; and a line goes on a card only while its download
+  // runs (the failure and the stop are written before the session goes back to `idle`).
+  if (!live || !view.activeKey || !busy()) return;
   if (kind === "harness_error") {
-    const text = [payload.message_text, payload.cause].filter(Boolean).join(" ");
+    // The cause may name a folder or an address: it stays in the event log (decision 10).
+    const text = [payload.message_text, t(`${T}.cards.failed_detail`)].filter(Boolean).join(" ");
     view.notices.set(view.activeKey, { text, error: true });
   } else if (kind === "effect_applied" && payload.effect === "model_download_stopped") {
     view.notices.set(view.activeKey, { text: (payload.lines ?? []).join(" ") || t(`${T}.cards.stopped`), error: false });

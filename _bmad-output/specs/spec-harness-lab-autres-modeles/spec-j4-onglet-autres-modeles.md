@@ -69,3 +69,15 @@ Préfixe `diagnostic.other_models.cards.*` (étiquettes, états, boutons, « PC 
 8. Une carte n'est redessinée que si son contenu change (signature) ; la progression est écrite en place ; annoncée en `aria-live="polite"` au plus toutes les 10 s ; le focus passe sur « Arrêter » quand la carte qui l'avait change d'état.
 9. Références : filtres LLM `diagnostic.html` ~140-185 ; règle « un seul téléchargement » dans `download_model` (`app_session.py` ~8008-8020). Pas de `REVIEW.md` à la racine : mention retirée.
 10. Textes sans nom de fichier ni « PC de dév. » : mémoire « mesurée sur le PC cible » ou « mesure indicative » ; licence expliquée en une demi-phrase (« ce que son éditeur autorise »). L'aide des fichiers non déclarés renvoie à « la configuration des modèles » (formateur).
+
+## Revue
+
+### Passe 1 (2026-12-21, SHA revu 8832b199, CI absente)
+Branche rebasée sur origin/main (91056d0d, avec J2 et sa cible `guardrail:<id>`), puis sur 633052e2 (v2.7.0) après les correctifs ; branche non poussée, pas de run de CI de branche. Complexité : 0 constat (une quinzaine de cartes, rendu par signature).
+- Important · medium · second avis 1 · corrigé : une `harness_error` quelconque reçue onglet fermé après un téléchargement allait sur la carte de ce téléchargement (`activeKey` remis à zéro dans `apply()` seulement). `activeKey` est purgé quand `session_state` sort de `download`, et une ligne ne va sur une carte que pendant le téléchargement (`busy()`).
+- Important · medium · second avis 2 · corrigé en partie : `session.download.by_hand` (dossier, noms de fichiers) n'était pas relayé (seuls `message_text` et `cause` l'étaient), mais `cause` peut citer une adresse ou un chemin (`http_error`, `write_failed`). La carte écrit `message_text` puis « Le détail est dans le journal des événements » (`cards.failed_detail`) ; contrôle E2E ajouté.
+- Nit · low · second avis 3 · corrigé : focus perdu entre le clic sur « Télécharger » et l'arrivée de `stoppable` ; la carte garde le focus (`tabindex=-1`) jusqu'à « Arrêter », vérifié en E2E (`to_be_focused`).
+- Nit · low · second avis 4 · corrigé : carte `unavailable` avec `download_target` (extra ou jeton manquant, garde-fous de J2) : « Télécharger » grisé par `setUnavailable` avec la raison du registre, comme le tableau des états ; contrôle E2E ajouté.
+- Nit · low · second avis 5 · corrigé : refus HTTP sans `detail` : « Le serveur a refusé la demande » (`cards.request_refused`) ; « le serveur ne répond pas » réservé à l'échec réseau.
+- Nit · low · second avis 6 · corrigé : `r.check(True, …)` après « Arrêter » remplacé par une vérification (pas d'erreur, ligne « arrêté », état `to_download`).
+- Nit · low · relecture · rejeté : la section des fichiers non déclarés montre le chemin du fichier (décision 10) ; gardé, c'est ce qui distingue deux fichiers de même rôle et taille pour le formateur.

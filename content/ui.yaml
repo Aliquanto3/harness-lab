@@ -2090,6 +2090,8 @@ diagnostic:
       no_target: "Ce modèle ne se télécharge pas depuis cette page."
       stopped: "Téléchargement arrêté."
       request_failed: "La demande n'a pas abouti : le serveur ne répond pas."
+      request_refused: "Le serveur a refusé la demande. Réessayez dans un instant."
+      failed_detail: "Le détail est dans le journal des événements (en bas d'Orchestration)."
     undeclared:
       title: "Trouvés sur le disque, non déclarés ({count})"
       help: "Ces fichiers sont dans le dossier des modèles, mais aucune carte ne les déclare : HarnessLab ne s'en sert pas. Pour les utiliser, ajoutez leur description à la configuration des modèles (demandez à votre formateur)."

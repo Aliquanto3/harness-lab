@@ -2068,6 +2068,8 @@ diagnostic:
       no_target: "Dieses Modell lässt sich auf dieser Seite nicht herunterladen."
       stopped: "Download angehalten."
       request_failed: "Die Anfrage ist fehlgeschlagen: Der Server antwortet nicht."
+      request_refused: "Der Server hat die Anfrage abgelehnt. Versuchen Sie es gleich noch einmal."
+      failed_detail: "Die Einzelheiten stehen im Ereignisprotokoll (unten in Orchestrierung)."
     undeclared:
       title: "Auf der Festplatte gefunden, nicht deklariert ({count})"
       help: "Diese Dateien liegen im Modellordner, aber keine Karte deklariert sie: HarnessLab verwendet sie nicht. Um sie zu nutzen, fügen Sie ihre Beschreibung der Modellkonfiguration hinzu (fragen Sie Ihre Trainerin oder Ihren Trainer)."

@@ -25422,6 +25422,17 @@ def _other_models_content(r: Run) -> None:
             card.inner_text()[:200],
         )
     _om_press(page, "hosting", "")
+    # A card unavailable with a target (an extra or a token missing): « Télécharger » greyed,
+    # the registry's reason written beside it.
+    for m in (m for m in models if m["state"] == "unavailable" and m["download_target"]):
+        button = _om_card(page, m["key"]).locator(".om-download")
+        why = button.locator("xpath=following-sibling::span[contains(@class,'d1-reason')]")
+        r.check(
+            button.get_attribute("aria-disabled") == "true"
+            and why.inner_text().strip() == m["reason_text"].strip(),
+            f"J4 : {m['key']} « Indisponible » : « Télécharger » grisé, raison écrite",
+            _om_card(page, m["key"]).inner_text()[:200],
+        )
     _om_press(page, "download", "downloaded")
     downloaded = [
         m for m in models if m["hosting"] == "local" and m["state"] in ("active", "available")
@@ -25451,6 +25462,12 @@ def _other_models_content(r: Run) -> None:
     r.ev.wait("harness_error", seq, timeout=20)
     r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 20)
     expect(card.locator(".om-notice.is-error")).to_be_visible(timeout=10_000)
+    notice = card.locator(".om-notice.is-error").inner_text()
+    r.check(
+        "http" not in notice and "/" not in notice and "\\" not in notice,
+        "J4 : l'erreur de la carte ne cite ni adresse ni dossier (détail au journal)",
+        notice,
+    )
     r.check(
         card.locator(".om-download").is_enabled() and card.locator(".om-stop").count() == 0,
         "J4 : téléchargement échoué : message d'erreur sur la carte, « Télécharger » de nouveau là",
@@ -25464,6 +25481,7 @@ def _other_models_content(r: Run) -> None:
     r.ev.wait("session_state", seq, lambda p: p["state"] == "download", 10)
     stop = card.locator(".om-stop")
     expect(stop).to_be_visible(timeout=10_000)
+    expect(stop).to_be_focused(timeout=5_000)  # decision 8: the focus follows to « Arrêter »
     expect(card.locator(".om-progress")).not_to_be_empty(timeout=10_000)
     expect(card).to_have_attribute("data-state", "downloading", timeout=10_000)
     r.check(
@@ -25506,7 +25524,13 @@ def _other_models_content(r: Run) -> None:
     r.ev.wait("effect_applied", seq, lambda p: p["effect"] == "model_download_stopped", 20)
     r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 20)
     expect(card.locator(".om-download")).to_be_enabled(timeout=10_000)
-    r.check(True, "J4 : le bouton « Arrêter » de la carte arrête le téléchargement")
+    r.check(
+        not r.ev.since(seq, "harness_error")
+        and "arrêté" in card.locator(".om-notice").inner_text()
+        and card.get_attribute("data-state") == "to_download",
+        "J4 : le bouton « Arrêter » de la carte arrête le téléchargement",
+        card.inner_text()[:200],
+    )
     httpx.post(f"{r.stack.fake_url}/_e2e/model_ready", timeout=5, trust_env=False)
     seq = r.ev.mark()
     card.locator(".om-download").click()
