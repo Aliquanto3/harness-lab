@@ -332,3 +332,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:22 · K4 · dev · fini : deux fois à température 0 (verdict par la séance, coût sous chaque colonne, bouton grisé si non réglable) ; E2E llm_screen et llm_live 86/86 · 5f9f6e19
 - 2026-12-21 01:22 · K4 · second-avis · lancé (Haiku) · 5f9f6e19
 - 2026-12-21 01:23 · P5 · dev · lancé (Opus, story de sécurité : fiche d'abord), RAM libre 5,0 Go · da90cafb
+- 2026-12-21 01:23 · J4 · review · passe 1 (Opus) : 3 medium corrigés (erreur sur la bonne carte, aucun chemin affiché, focus perdu à chaque relecture), 4 low corrigés, 1 rejeté (chemin des fichiers non déclarés gardé) ; E2E 57/57, CA9 17/17 ; PR #297 · c947e78c
+- 2026-12-21 01:23 · J4 · review · passe 2 lancée (Sonnet, ciblée) · c947e78c
