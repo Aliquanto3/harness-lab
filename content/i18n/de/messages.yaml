@@ -156,6 +156,7 @@ session:
       compaction: "Die alten Austausche wurden zusammengefasst (Kompaktierung): der Verlauf hat sich geändert, die Engine liest den Kontext ab dem Verlauf neu."
       sliding_window: "Die ältesten Austausche wurden entfernt (gleitendes Fenster): der Verlauf hat sich geändert, die Engine liest den Kontext ab dem Verlauf neu."
       clear_tool_results: "Alte Tool-Ergebnisse wurden aus dem Verlauf entfernt: der Verlauf hat sich geändert, die Engine liest den Kontext ab dem Verlauf neu."
+      compression: "Eine Kompressionsvariante (Überraschung oder Zusammenfassung) hat mit dem Modell gelesen und den Cache der Engine belegt{why}."
     evicted:
       stateless: ": Diese Engine kann den Zustand des Hauptkontexts nicht sichern"
       failed: ": Das Sichern oder Wiederherstellen des Zustands des Hauptkontexts ist fehlgeschlagen"
@@ -2035,6 +2036,10 @@ compression:
     call_failed: "Der Aufruf des Modells war nicht erfolgreich (Status: {status})."
     window_size: "Ein Fenster von {n} Tokens für einen Stapel von {batch}."
     decode_failed: "Die Engine konnte das Textfenster nicht lesen."
+    cut: "Die Zusammenfassung hat die Grenze von {tokens} Tokens erreicht, ohne fertig zu sein: ein abgeschnittener Text wird nicht behalten."
+    skipped: "Nicht gesendet: der Aufruf des Modells ist in dieser Runde bereits fehlgeschlagen."
+    too_slow: "Das Lesen des Textes hat länger als {seconds} s gedauert: der Text geht unverändert weiter."
+    not_shorter: "Unverändert: das Ergebnis ({after} Tokens) ist nicht kürzer als der Originaltext ({before} Tokens). Er geht unverändert weiter."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:

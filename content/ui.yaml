@@ -1057,6 +1057,7 @@ main:
       compaction: "compaction"
       sliding_window: "fenêtre glissante"
       clear_tool_results: "anciens résultats d'outils retirés"
+      compression: "variante de compression"
     hook_decisions:
       allow: "laissé passer"
       modify: "modifié"

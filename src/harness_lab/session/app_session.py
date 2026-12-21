@@ -1150,6 +1150,10 @@ class AppSession(CompressionVariants):
         self._compressor_imported = False  # AD-8: its memory stays counted by the RSS once in
         self._compression_cancel: CancelToken | None = None  # J14: the step's, for a rewrite
         self._rewrites = 0  # J14: the numbering of the « résumé » calls (their `call_id`)
+        # J14: the turn whose « résumé » call failed (the next texts are not sent again), and
+        # the turn whose compression failure is already traced (one `harness_error` a turn).
+        self._rewrite_failed_turn: str | None = None
+        self._compression_error_turn: str | None = None
         # Story 29 (« LLM nu »): the screen's requests, numbered over the session's life
         # (`llm{n}`), and the content error already traced (once per message).
         self._labs = 0
@@ -9448,7 +9452,7 @@ class AppSession(CompressionVariants):
                 for source, kind, brick, component, text, (where, i) in candidates:
                     if cancel.cancelled:
                         break  # the turn stops right after: the others stay as they were
-                    item = self._compress_one(compressor, source, kind, text, errors)
+                    item = self._compress_one(compressor, source, kind, text, errors, variant)
                     item |= {"brick": brick, "component": component}
                     estimated = estimated or item.pop("estimated")
                     items.append(item)
@@ -9519,6 +9523,7 @@ class AppSession(CompressionVariants):
         kind: SegmentKind,
         text: str,
         errors: list[str],
+        variant: str = "rules",
     ) -> dict[str, Any]:
         """One candidate: its tokens before and after, counted by HarnessLab (AD-1). An empty
         result, one not shorter in tokens, or a failure keeps the original (`changed` false);
@@ -9535,14 +9540,30 @@ class AppSession(CompressionVariants):
                 "session.compression.text_failed", source=source, kind=type(exc).__name__, cause=exc
             )
             errors.append(error_text)
-            self._error(
-                Message("session.compression.failed.message"),
-                exc,
-                Message("session.compression.failed.effect"),
-            )
+            # J14: one `harness_error` a turn (a variant failing text after text says it once),
+            # none when the failed call traced its own; each text keeps its reason.
+            turn = current().turn_id
+            if not getattr(exc, "traced", False) and (
+                turn is None or self._compression_error_turn != turn
+            ):
+                self._error(
+                    Message("session.compression.failed.message"),
+                    exc,
+                    Message("session.compression.failed.effect"),
+                )
+            self._compression_error_turn = turn
         after, estimate_after = self._count_tokens(after_text) if after_text else (0, False)
         changed = error_text is None and bool(after_text) and after_text != original
         changed = changed and after < before
+        # J14: a variant's text left as it was says why, with its figures (the rules keep
+        # Headroom's sentence for the whole step).
+        unchanged = None
+        if error_text is None and not changed and variant != "rules":
+            unchanged = Message(
+                "compression.variants.not_shorter",
+                after=self._n(after),
+                before=self._n(before),
+            )
         return {
             "source_text": source,
             "kind": kind.value,
@@ -9553,6 +9574,7 @@ class AppSession(CompressionVariants):
             "changed": changed,
             "transforms": list(transforms),
             "error_text": error_text,
+            "unchanged_text": unchanged,
             "estimated": estimated or estimate_after,
         }
 
@@ -10250,7 +10272,9 @@ class AppSession(CompressionVariants):
                 cause = "abandoned"
         if evicted is not None:  # the engine holds the sub-agent's context, not the main one
             cached = _engine_cached_ids(self._engine) or []
-            cause = cause or "subagent"
+            # J14: within a turn, the compression that took the cache names itself.
+            cause = cause or self._cache_cause or "subagent"
+            self._cache_cause = None
         else:
             cached = self._main_cache
             if cleared and cached == []:  # V1.3 story 3: emptied since, refilled by nothing
@@ -10404,6 +10428,7 @@ class AppSession(CompressionVariants):
         candidates: int = 0,
         registry: ToolRegistry | None = None,
         withhold: bool = False,
+        error_effect: Message | None = None,
     ) -> _ModelOutput:
         """One streamed call of at most `reserve` output tokens (AD-9); with tools on, its
         `<tool_call>` blocks are parsed, outside the reasoning (AD-6). `reasons`: the model
@@ -10414,10 +10439,11 @@ class AppSession(CompressionVariants):
         the trace says which sampling. Lot 4 of 2026-10-04 (AD-27): `registry`, the MCP
         workshop's, whose schemas parse the calls; its calls' ids are not the turn's
         (`_call_ids` untouched). Local engine only: the workshop's cloud calls go through
-        `run_call` directly."""
+        `run_call` directly. J14: `error_effect`, what the `harness_error` of a failed call
+        says happens next, when the turn goes on (a compression's rewrite)."""
         assert self._engine is not None and self._caps is not None
         if isinstance(rendered, RenderedChat):
-            return self._call_model_chat(rendered, cancel, reserve, withhold)
+            return self._call_model_chat(rendered, cancel, reserve, withhold, error_effect)
         # GreenOps: CodeCarbon started before the call, so that neither `prompt_ms` nor the
         # read rate counts its start; the whole machine for a served model (another process).
         # Stopped whatever happens (`stop` is idempotent: `end` stops it first).
@@ -10436,6 +10462,7 @@ class AppSession(CompressionVariants):
                 measure,
                 registry,
                 withhold,
+                error_effect,
             )
         finally:
             measure.stop()
@@ -10453,6 +10480,7 @@ class AppSession(CompressionVariants):
         measure: Measure,
         registry: ToolRegistry | None = None,
         withhold: bool = False,
+        error_effect: Message | None = None,
     ) -> _ModelOutput:
         """`_call_model` on a local engine, under its CodeCarbon `measure`. `withhold`
         (story 5): the answer's text is never streamed, nor in `model_call_ended` when the
@@ -10679,6 +10707,7 @@ class AppSession(CompressionVariants):
                     if back is not None
                     else Message("session.load.unsupported.none")
                 )
+            effect = error_effect or effect
             self._error(getattr(error, "message", None) or error.message_text, error.cause, effect)
             return _ModelOutput("error")
         except Exception:
@@ -10860,7 +10889,12 @@ class AppSession(CompressionVariants):
         return session_spend(self.cfg.eur_per_usd)
 
     def _call_model_chat(
-        self, rendered: RenderedChat, cancel: CancelToken, reserve: int, withhold: bool = False
+        self,
+        rendered: RenderedChat,
+        cancel: CancelToken,
+        reserve: int,
+        withhold: bool = False,
+        error_effect: Message | None = None,
     ) -> _ModelOutput:
         """AD-5, chat mode: the body sent as is, under `origin = model`; a provider's refusal
         becomes `harness_error` (AD-16); `usage` reconciles the gauge (AD-4)."""
@@ -10899,6 +10933,7 @@ class AppSession(CompressionVariants):
             if error.impact is not None and error.impact.estimated:  # GreenOps, likewise
                 self._turn_impacts.append(error.impact)
             effect_text = Message("delegation.error.effect" if in_sub else "session.turn.over")
+            effect_text = error_effect or effect_text
             journal.emit("harness_error", error.payload(effect_text, lang=self._language))
             return _ModelOutput("error", message_text=error.message_text)
         if call.cost is not None:

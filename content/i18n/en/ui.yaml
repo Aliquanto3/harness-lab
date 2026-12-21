@@ -1043,6 +1043,7 @@ main:
       compaction: "compaction"
       sliding_window: "sliding window"
       clear_tool_results: "old tool results removed"
+      compression: "compression variant"
     hook_decisions:
       allow: "let through"
       modify: "modified"

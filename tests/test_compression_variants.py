@@ -9,14 +9,17 @@ from __future__ import annotations
 
 import json
 import math
+import re
+import time
 from collections.abc import Iterator, Sequence
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fake_engine import FakeEngine
 from pydantic import SecretStr
 from test_active_models import client_for, select
-from test_cloud import SENTINEL, Provider
+from test_cloud import SENTINEL, Provider, delta, sse
 from test_compression import (
     ERROR_LINE,
     ORIGINAL,
@@ -32,7 +35,7 @@ from harness_lab.compression import surprisal
 from harness_lab.compression.abstractive import AbstractiveCompressor
 from harness_lab.compression.port import CompressionContent, load_compression_content
 from harness_lab.compression.surprisal import SurprisalCompressor
-from harness_lab.messages import Message
+from harness_lab.messages import KeyedError, Message
 from harness_lab.models.engine import CancelToken, Fragment
 from harness_lab.session import compression_choice
 from harness_lab.session.app_session import AppSession, SendRefused
@@ -157,10 +160,10 @@ def test_surprisal_drops_the_most_predictable_tokens_and_keeps_numbers():
 def test_surprisal_fails_with_its_reason_when_the_engine_cannot_read_probabilities():
     plain = FakeEngine()
     compressor = SurprisalCompressor(lambda: plain, "Surprise")
-    with pytest.raises(Exception, match="probabilités du texte") as caught:
+    with pytest.raises(KeyedError, match="probabilités du texte") as caught:
         compressor.compress(PROSE)
     assert caught.value.render("de").startswith("Das geladene Modell")
-    with pytest.raises(Exception, match="Aucun modèle"):
+    with pytest.raises(KeyedError, match="Aucun modèle"):
         SurprisalCompressor(
             lambda: None, "S", unavailable=lambda: Message("compression.variants.reasons.no_model")
         ).compress("x")
@@ -171,7 +174,7 @@ def test_surprisal_refuses_a_wrong_number_of_probabilities():
         def window_surprisals(self, ids):  # noqa: ANN001, ANN201
             return [math.inf]
 
-    with pytest.raises(Exception, match="1 probabilités pour 192 tokens"):
+    with pytest.raises(KeyedError, match="1 probabilités pour 192 tokens"):
         SurprisalCompressor(lambda: Short(), "S").compress(PROSE)
 
 
@@ -179,7 +182,7 @@ def test_abstractive_returns_the_rewrite_and_refuses_an_empty_one():
     compressor = AbstractiveCompressor(lambda text: "  Court.  ", "Résumé")
     assert compressor.compress("long texte").text == "Court."
     assert compressor.compress("long texte").transforms == ("abstractive",)
-    with pytest.raises(Exception, match="aucun texte"):
+    with pytest.raises(KeyedError, match="aucun texte"):
         AbstractiveCompressor(lambda text: "  ", "Résumé").compress("x")
 
 
@@ -280,14 +283,21 @@ def test_the_surprisal_step_hands_the_conversation_state_back_after_reading():
     engine = prob_engine([call("read_file", path="journal_serveur.log"), "Fini."])
     session = local_session(engine)
     session.select_other_model("compression", "surprisal")
-    saved = []
-    original = engine.snapshot
-    engine.snapshot = lambda: saved.append(1) or original()  # noqa: B023
-    restored = []
-    engine_restore = engine.restore
-    engine.restore = lambda snap: restored.append(1) or engine_restore(snap)
-    _run(session, "Lis le fichier journal_serveur.log")
-    assert saved and len(restored) >= 1
+    held: list[list[int]] = []
+
+    def read(ids):  # noqa: ANN001, ANN202 - as llama.cpp: the window's read empties the cache
+        held.append(list(engine.cache))
+        engine.cache = []
+        return [math.inf, *(table(i) for i in list(ids)[1:])]
+
+    engine.window_surprisals = read
+    events = _run(session, "Lis le fichier journal_serveur.log")
+    assert engine.snapshots == 1 and engine.restores == 1  # one copy, put back once
+    assert len(held) == math.ceil(len(ORIGINAL.encode()) / surprisal.WINDOW)  # one per window
+    assert held[0] == engine.calls[0] + list(engine.outputs[0].encode())  # the conversation
+    # The answer's call extends the conversation the first call left: no reading again.
+    assert "prefix_not_reused" not in events
+    assert engine.calls[1][: len(held[0])] == held[0]
     session.close()
 
 
@@ -585,7 +595,7 @@ def test_every_new_text_exists_in_the_three_languages_with_the_same_variables():
     from harness_lab import messages
 
     keys = [k for k in messages.load_messages("fr") if k.startswith("compression.variants.")]
-    assert len(keys) == 23
+    assert len(keys) == 27
     for lang in ("en", "de"):
         for key in keys:
             assert messages.variables(messages.load_messages(lang)[key]) == messages.variables(
@@ -630,4 +640,229 @@ def test_the_headroom_double_is_only_for_the_rules():
     assert json.loads(config.settings_path().read_text(encoding="utf-8"))["active_models"] == {
         "compression": "rules"
     }
+    session.close()
+
+
+# ---------- review J14, pass 1 ----------
+
+
+def _old_protected(pieces):  # noqa: ANN001, ANN202 - the first, quadratic version: the oracle
+    joined = b"".join(pieces)
+    spans = [m.span() for m in re.finditer(rb"\S*\d\S*|\b[A-Z]{2,}\b", joined)]
+    marks, start = [], 0
+    for piece in pieces:
+        end = start + len(piece)
+        marks.append(any(s < end and start < e for s, e in spans))
+        start = end
+    return marks
+
+
+@pytest.mark.parametrize(
+    "pieces",
+    [
+        [b" le", b" (CMD)", b" a", b"BC", b"-def", b" x9", b"y", b"\n", b"PDF", b"s", b" OK."],
+        [b"A", b"B", b" ", b"ab", b"Cd", b" 1", b" ", b" HTTP", b"/2", b" UTF", b"-8"],
+        [bytes([c]) for c in b"  Ticket CMD-4471 du 06 07 08, NASA et 4h30\n"],
+    ],
+)
+def test_the_protected_tokens_match_the_first_regex_on_mixed_texts(pieces):
+    assert surprisal.protected_tokens(pieces) == _old_protected(pieces)
+
+
+def test_the_protected_tokens_stay_linear_on_a_long_text_without_spaces():
+    pieces = [b"abcdefgh"] * 25_000 + [b" CMD", b"-1"]  # 200 000 bytes in one word, then one
+    started = time.perf_counter()
+    marks = surprisal.protected_tokens(pieces)
+    assert time.perf_counter() - started < 2.0  # the first regex took minutes here
+    assert marks[:-2] == [False] * 25_000 and marks[-2:] == [True, True]
+
+
+def test_a_stop_between_two_windows_gives_the_text_back_as_it_was():
+    engine = ProbEngine()
+    asked = []
+    compressor = SurprisalCompressor(
+        lambda: engine, "S", stopped=lambda: asked.append(1) or len(engine.windows) >= 1
+    )
+    result = compressor.compress(PROSE)
+    assert result.text == PROSE and result.transforms == ()
+    assert len(engine.windows) == 1 and len(asked) == 2  # one window read, then the stop
+
+
+def test_a_text_read_past_the_time_bound_fails_with_its_reason():
+    class Slow(ProbEngine):
+        def window_surprisals(self, ids):  # noqa: ANN001, ANN201
+            time.sleep(0.02)
+            return super().window_surprisals(ids)
+
+    engine = Slow()
+    compressor = SurprisalCompressor(lambda: engine, "S", max_seconds=0.01)
+    with pytest.raises(KeyedError, match="La lecture du texte a dépassé 0 s") as caught:
+        compressor.compress(PROSE)
+    assert caught.value.message.key == "compression.variants.too_slow"
+    assert len(engine.windows) == 1  # the bound is checked before the second window
+
+
+def test_a_surprisal_that_cannot_read_lends_nothing():
+    assert SurprisalCompressor(lambda: ProbEngine(), "S").uses_engine is True
+    assert SurprisalCompressor(lambda: FakeEngine(), "S").uses_engine is False
+    blocked = SurprisalCompressor(
+        lambda: ProbEngine(),
+        "S",
+        unavailable=lambda: Message("compression.variants.reasons.no_model"),
+    )
+    assert blocked.uses_engine is False
+
+
+def test_a_summary_cut_at_its_bound_is_refused_and_the_original_kept():
+    long = "Résumé " + "très " * 120  # 600 characters: one token each, over the bound of 64
+    engine = prob_engine([call("read_file", path="journal_serveur.log"), long, "Disque plein."])
+    session = AppSession(
+        config.Config(
+            values={
+                "context": {"window": 16384, "near_limit_ratio": 0.8, "compaction_max_tokens": 64}
+            }
+        ),
+        engine_factory=lambda path, n_ctx: engine,
+        compressor_factory=Compressors(),
+    )
+    session.boot("fake.gguf").result()
+    for brick in ("tools", "compression"):
+        session.set_brick(brick, True)
+    session.join()
+    session.select_other_model("compression", "abstractive")
+
+    events = _run(session, "Lis le fichier journal_serveur.log")
+
+    item = events["compression_ended"][0]["items"][0]
+    assert item["changed"] is False and item["text_after"] is None
+    assert item["error_text"].endswith(
+        "(KeyedError: Le résumé a atteint la limite de 64 tokens sans finir : un texte coupé"
+        " n'est pas gardé.)."
+    )
+    assert events["turn_ended"][0]["status"] == "completed"
+    [result] = [s for s in events["context_rendered"][-1]["segments"] if s["kind"] == "tool_result"]
+    assert result["text"] == ORIGINAL
+    session.close()
+
+
+def test_a_text_the_variant_did_not_shorten_says_why_on_its_text():
+    engine = prob_engine([call("read_file", path="journal_serveur.log"), "OK"])
+    session = local_session(engine)
+    session.select_other_model("compression", "surprisal")
+    session.join()
+    session._compressor._ratio = 1.0  # every token kept: the text comes back as it was
+    events = _run(session, "Lis le fichier journal_serveur.log")
+    ended = events["compression_ended"][0]
+    item = ended["items"][0]
+    assert item["changed"] is False and item["error_text"] is None
+    assert item["unchanged_text"] == (
+        "Inchangé : le résultat (3\u202f368 tokens) n'est pas plus court que le texte d'origine"
+        " (3\u202f368 tokens). Il part tel quel."
+    )
+    assert item["tokens_before"] == item["tokens_after"] == 3368
+    assert ended["status"] == "ok" and "harness_error" not in events
+    session.close()
+
+
+def test_a_surprisal_failing_on_every_text_of_a_turn_traces_one_harness_error():
+    engines = [prob_engine(["OK"])]
+    session = AppSession(
+        config.Config(values={"context": {"window": 16384, "near_limit_ratio": 0.8}}),
+        engine_factory=lambda path, n_ctx: engines[0],
+        compressor_factory=Compressors(),
+    )
+    session.boot("fake.gguf").result()
+    for brick in ("tools", "compression"):
+        session.set_brick(brick, True)
+    session.join()
+    session.select_other_model("compression", "surprisal")
+    engines[0] = FakeEngine(  # no probabilities: each text fails, two compression steps
+        outputs=[
+            call("read_file", path="journal_serveur.log"),
+            call("read_file", path="journal_serveur.log"),
+            "OK",
+        ],
+        template=QWEN.decode("utf-8"),
+        architecture="qwen35",
+    )
+    session.boot("other.gguf").result()
+    session.join()
+
+    events = _run(session, "Lis le fichier journal_serveur.log")
+
+    assert len(events["compression_ended"]) == 2
+    for ended in events["compression_ended"]:
+        assert "probabilités du texte" in ended["items"][0]["error_text"]
+    assert len(events["harness_error"]) == 1
+    assert events["harness_error"][0]["effect_text"] == (
+        "Le texte d'origine part tel quel ; le tour continue."
+    )
+    assert engines[0].snapshots == 0  # nothing read with the engine: no copy of its state
+    session.close()
+
+
+def test_a_cloud_rewrite_that_fails_is_traced_once_and_the_next_text_is_not_sent():
+    read = sse(
+        *(
+            delta(
+                tool_calls=[
+                    {
+                        "index": n,
+                        "id": f"call_{n}",
+                        "type": "function",
+                        "function": {
+                            "name": "read_file",
+                            "arguments": '{"path": "journal_serveur.log"}',
+                        },
+                    }
+                ]
+            )
+            for n in (0, 1)
+        ),
+        {
+            **delta("tool_calls"),
+            "x_groq": {"usage": {"prompt_tokens": 900, "completion_tokens": 9}},
+        },
+    )
+    refused = httpx.Response(400, json={"error": {"message": "requête refusée"}})
+    text = sse(
+        delta(content="Disque plein."),
+        {**delta("stop"), "x_groq": {"usage": {"prompt_tokens": 800, "completion_tokens": 4}}},
+    )
+    provider = Provider(read, refused, text)
+    cfg = config.load_config()
+    entry = cfg.cloud_model("groq")
+    config.write_api_key(entry.id, entry.host, SecretStr(SENTINEL))
+    session = AppSession(cfg, cloud_factory=provider.factory, compressor_factory=Compressors())
+    session.boot_cloud(entry).result()
+    for brick in ("tools", "compression"):
+        session.set_brick(brick, True)
+    session.join()
+    session.select_other_model("compression", "abstractive")
+
+    events = _run(session, "Lis le fichier journal_serveur.log")
+
+    assert len(provider.requests) == 3  # the call, one rewrite refused, the answer
+    first, second = events["compression_ended"][0]["items"]
+    assert "L'appel au modèle n'a pas abouti (état : error)" in first["error_text"]
+    assert "Pas envoyé : l'appel au modèle a déjà échoué pendant ce tour." in second["error_text"]
+    [error] = events["harness_error"]  # the provider's, with what happens next
+    assert error["effect_text"] == "Le texte d'origine part tel quel ; le tour continue."
+    assert events["turn_ended"][0]["status"] == "completed"
+    session.close()
+
+
+def test_a_compression_whose_state_copy_failed_names_itself_at_the_next_call():
+    engine = prob_engine([call("read_file", path="journal_serveur.log"), "Fini."])
+    engine.fail_restore = True
+    session = local_session(engine)
+    session.select_other_model("compression", "surprisal")
+    events = _run(session, "Lis le fichier journal_serveur.log")
+    [prefix] = events["prefix_not_reused"]
+    assert prefix["cause"] == "compression"
+    assert prefix["message_text"].startswith(
+        "Une variante de compression (surprise ou résumé) a lu avec le modèle et occupé le cache"
+        " du moteur : la sauvegarde ou la restauration de l'état du contexte principal a échoué"
+    )
+    assert events["turn_ended"][0]["status"] == "completed"
     session.close()

@@ -154,6 +154,7 @@ session:
       compaction: "The old exchanges were summarized (compaction): the history changed, the engine reads the context again from the history."
       sliding_window: "The oldest exchanges were removed (sliding window): the history changed, the engine reads the context again from the history."
       clear_tool_results: "Old tool results were removed from the history: the history changed, the engine reads the context again from the history."
+      compression: "A compression variant (surprise or summary) read with the model and took the engine's cache{why}."
     evicted:
       stateless: ": this engine cannot save the state of the main context"
       failed: ": saving or restoring the state of the main context failed"
@@ -2032,6 +2033,10 @@ compression:
     call_failed: "The call to the model did not succeed (status: {status})."
     window_size: "A window of {n} tokens for a batch of {batch}."
     decode_failed: "The engine could not read the text window."
+    cut: "The summary reached the {tokens}-token limit before it ended: a cut text is not kept."
+    skipped: "Not sent: the call to the model already failed during this turn."
+    too_slow: "Reading the text took more than {seconds} s: the text goes on as it was."
+    not_shorter: "Unchanged: the result ({after} tokens) is not shorter than the original text ({before} tokens). It goes on as it was."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:

@@ -125,15 +125,26 @@ class CompressionVariants:
         label = self._compressor_label()
         if variant == "surprisal":
             return SurprisalCompressor(
-                lambda: self._engine, label, unavailable=self._surprisal_reason
+                lambda: self._engine,
+                label,
+                unavailable=self._surprisal_reason,
+                stopped=self._compression_stopped,
             )
         return AbstractiveCompressor(self._rewrite_text, label)
+
+    def _compression_stopped(self) -> bool:
+        """The step's stop (the turn's `CancelToken`), read between two windows of text."""
+        cancel = self._compression_cancel
+        return cancel is not None and cancel.cancelled
 
     @contextmanager
     def _engine_lent(self, compressor: Compressor) -> Iterator[None]:
         """A compressor that reads with the context's engine (`uses_engine`) takes its cache:
         the main context's state is copied before and put back after, as for a workshop's
-        call (`_lab_restore`); a cloud model has no cache."""
+        call (`_lab_restore`); a cloud model has no cache. The copy is the llama.cpp state of
+        the conversation (its KV cache, AD-11's, as the sub-agent's and the workshops'): held
+        for the step only, never counted in the memory budget. An engine without one (a
+        server) has its context read again at the next call, said by `prefix_not_reused`."""
         lent = getattr(compressor, "uses_engine", False) and self._cloud is None
         saved = self._save_main_state() if lent else None
         try:
@@ -146,7 +157,13 @@ class CompressionVariants:
         """The « résumé » call: `content/prompts/compression_summary.md` then `text`, no tools,
         no reasoning, the answer bounded to `compaction_max_tokens`; the compaction's way
         (render, gauge, call), local or cloud (its cost counted by the call). Raises when the
-        call gave no text: the compressor's caller keeps the original and says why (AD-16)."""
+        call gave no text: the compressor's caller keeps the original and says why (AD-16). A
+        summary cut at its bound (`limit`) is refused too: a text cut short is not a summary. A stop
+        gives the text back as it was (nothing to say). After a call that failed in this turn
+        (its `harness_error` already traced), the next texts are not sent again."""
+        turn = current().turn_id
+        if turn is not None and self._rewrite_failed_turn == turn:
+            raise traced(KeyedError("compression.variants.skipped"))
         if self._engine is None or self._caps is None or self._labels is None:
             raise KeyedError("compression.variants.reasons.no_model")
         prompt = config.content_file("prompts/compression_summary.md", self._language)
@@ -172,8 +189,29 @@ class CompressionVariants:
             if payload["overflow"]:
                 raise KeyedError("compression.variants.too_long")
             self._journal().emit("context_rendered", payload)
-            out = self._call_model(rendered, self._compression_cancel or CancelToken(), (), bound)
+            out = self._call_model(
+                rendered,
+                self._compression_cancel or CancelToken(),
+                (),
+                bound,
+                error_effect=Message("session.compression.failed.effect"),
+            )
         answer = (out.text or "").strip()
-        if out.status not in ("completed", "limit") or not answer:
-            raise KeyedError("compression.variants.call_failed", status=out.status)
+        if out.status == "cancelled":
+            return text
+        if out.status == "limit":
+            raise KeyedError("compression.variants.cut", tokens=bound)
+        if out.status != "completed" or not answer:
+            error = KeyedError("compression.variants.call_failed", status=out.status)
+            if out.status == "error":  # the call's own `harness_error` is in the trace
+                self._rewrite_failed_turn = turn
+                raise traced(error)
+            raise error
         return answer
+
+
+def traced(error: KeyedError) -> KeyedError:
+    """`error` whose `harness_error` is already in the trace: the step writes its reason on
+    the text only (one `harness_error` per failure)."""
+    error.traced = True  # type: ignore[attr-defined]
+    return error

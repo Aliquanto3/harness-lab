@@ -157,6 +157,7 @@ session:
       compaction: "Les anciens échanges ont été résumés (compaction) : l'historique a changé, le moteur relit le contexte à partir de l'historique."
       sliding_window: "Les échanges les plus anciens ont été retirés (fenêtre glissante) : l'historique a changé, le moteur relit le contexte à partir de l'historique."
       clear_tool_results: "Les anciens résultats d'outils ont été retirés de l'historique : l'historique a changé, le moteur relit le contexte à partir de l'historique."
+      compression: "Une variante de compression (surprise ou résumé) a lu avec le modèle et occupé le cache du moteur{why}."
     evicted:
       stateless: " : ce moteur ne sait pas sauvegarder l'état du contexte principal"
       failed: " : la sauvegarde ou la restauration de l'état du contexte principal a échoué"
@@ -2053,6 +2054,10 @@ compression:
     call_failed: "L'appel au modèle n'a pas abouti (état : {status})."
     window_size: "Fenêtre de {n} tokens pour un lot de {batch}."
     decode_failed: "Le moteur n'a pas pu lire la fenêtre de texte."
+    cut: "Le résumé a atteint la limite de {tokens} tokens sans finir : un texte coupé n'est pas gardé."
+    skipped: "Pas envoyé : l'appel au modèle a déjà échoué pendant ce tour."
+    too_slow: "La lecture du texte a dépassé {seconds} s : le texte part tel quel."
+    not_shorter: "Inchangé : le résultat ({after} tokens) n'est pas plus court que le texte d'origine ({before} tokens). Il part tel quel."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:

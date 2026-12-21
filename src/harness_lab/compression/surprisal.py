@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
@@ -24,9 +25,14 @@ from harness_lab.messages import KeyedError, Message
 
 WINDOW = 192  # tokens read at once
 KEEP_RATIO = 0.7  # share of the tokens kept (J13: 0.5 was too hard, numbers and names went)
-# A word with a digit (`CMD-4471`, `4h30`, `06 07`'s digits alone are tokens of such a word's
-# own) or an acronym in capitals: kept whole, whatever its surprise.
-_PROTECTED = re.compile(rb"\S*\d\S*|\b[A-Z]{2,}\b")
+# J13 bench: 10 s for 2,000 characters on a CPU; past this bound between two windows, the text
+# is left as it was with its reason (a stop asked by the learner is checked there too).
+MAX_SECONDS = 120.0
+# A word (a run without spaces) with a digit (`CMD-4471`, `4h30`) or an acronym in capitals:
+# kept whole, whatever its surprise. Each run is read once (linear, no backtracking).
+_WORD = re.compile(rb"\S+")
+_DIGIT = re.compile(rb"\d")
+_ACRONYM = re.compile(rb"\b[A-Z]{2,}\b")
 
 
 class SurprisalEngine(Protocol):
@@ -68,18 +74,29 @@ def windows(ids: list[int], size: int = WINDOW) -> list[list[int]]:
     return [ids[i : i + size] for i in range(0, len(ids), size)]
 
 
+def protected_spans(joined: bytes) -> list[tuple[int, int]]:
+    """The byte spans kept whole, in order: each word with a digit, each acronym elsewhere."""
+    spans: list[tuple[int, int]] = []
+    for word in _WORD.finditer(joined):
+        if _DIGIT.search(joined, word.start(), word.end()):
+            spans.append(word.span())
+        else:
+            spans.extend(m.span() for m in _ACRONYM.finditer(joined, word.start(), word.end()))
+    return spans
+
+
 def protected_tokens(pieces: Sequence[bytes]) -> list[bool]:
     """Which tokens belong to a word carrying a digit or to an acronym in capitals, found on
-    the bytes the tokens spell together (a word cut in several tokens is kept in full)."""
+    the bytes the tokens spell together (a word cut in several tokens is kept in full). The
+    tokens and the spans are both in order: one sweep of each."""
     marks = [False] * len(pieces)
-    joined = b"".join(pieces)
-    spans = [m.span() for m in _PROTECTED.finditer(joined)]
-    if not spans:
-        return marks
-    start = 0
+    spans = protected_spans(b"".join(pieces))
+    k, start = 0, 0
     for i, piece in enumerate(pieces):
         end = start + len(piece)
-        marks[i] = any(s < end and start < e for s, e in spans)
+        while k < len(spans) and spans[k][1] <= start:
+            k += 1  # spans ended before this token: never met again
+        marks[i] = k < len(spans) and spans[k][0] < end and start < spans[k][1]
         start = end
     return marks
 
@@ -89,8 +106,6 @@ class SurprisalCompressor:
     hands its current engine): a model swapped meanwhile is the new one, and one that cannot
     read probabilities (a server, a cloud model) fails the text with its reason."""
 
-    uses_engine = True  # the session lends the context's engine: its state saved and restored
-
     def __init__(
         self,
         engine: Callable[[], object | None],
@@ -98,11 +113,22 @@ class SurprisalCompressor:
         *,
         unavailable: Callable[[], Message | None] | None = None,
         ratio: float = KEEP_RATIO,
+        stopped: Callable[[], bool] = lambda: False,
+        max_seconds: float = MAX_SECONDS,
     ) -> None:
         self._engine = engine
         self._unavailable = unavailable
         self._ratio = ratio
+        self._stopped = stopped
+        self._max_seconds = max_seconds
         self.label_text = label_text
+
+    @property
+    def uses_engine(self) -> bool:
+        """The session lends the context's engine (its state saved and restored) only when
+        this variant will read with it: a model that cannot touches nothing."""
+        why = self._unavailable() if self._unavailable is not None else None
+        return why is None and hasattr(self._engine(), "window_surprisals")
 
     def compress(self, text: str) -> Compressed:
         why = self._unavailable() if self._unavailable is not None else None
@@ -118,7 +144,12 @@ class SurprisalCompressor:
         protected = protected_tokens(pieces)
         kept: list[bytes] = []
         offset = 0
+        started = time.monotonic()
         for chunk in windows(ids):
+            if self._stopped():
+                return Compressed(text, ())  # a stop: the text goes on as it was
+            if time.monotonic() - started > self._max_seconds:
+                raise KeyedError("compression.variants.too_slow", seconds=round(self._max_seconds))
             size = len(chunk)
             sur = engine.window_surprisals(chunk)
             if len(sur) != size:

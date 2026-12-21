@@ -6350,7 +6350,7 @@ function compressionBody(step) {
     head.addEventListener("click", () => setSelection(step.component || "compression.compressor"));
     entry.appendChild(head);
     if (item.error_text) entry.appendChild(el("p", "bubble-note is-error", item.error_text));
-    else if (!item.changed) entry.appendChild(el("p", "label", ended.unchanged_text));
+    else if (!item.changed) entry.appendChild(el("p", "label", item.unchanged_text || ended.unchanged_text)); // J14: a variant says why, per text
     const before = el("details");
     before.append(el("summary", "", t("main.orch.compression.before", { tokens: `${mark}${fmt(item.tokens_before)}` })), el("pre", "step-code", item.text_before));
     entry.appendChild(before);

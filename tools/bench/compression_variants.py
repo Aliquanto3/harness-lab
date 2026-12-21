@@ -14,6 +14,11 @@ The windowed read never uses `logits_all` over a long context: windows of `WINDO
 small context (`n_ctx = WINDOW + 8`), so the logits buffer stays at a few hundred MB at most.
 
 No dependency is added to the project: run with `uv run` (+ `--extra compression` for rules).
+Since J14 the windowed read and the mask (`WINDOW`, `windows`, `keep_mask`, `log_softmax_at`)
+are imported from the product (`harness_lab.compression.surprisal`, pure functions: one copy,
+the product's keep-whole rule for numbers and acronyms is not applied here, the J13 figures
+stay comparable). Importing `harness_lab` reads the user's data folder: run the bench with
+`HARNESS_LAB_DATA_DIR` set to a fresh temporary folder (the first line of `commands` does).
 Every `measure` run writes its OWN result file (never overwrites an older one); `report`
 rebuilds the Markdown report from every file and does not fail on an error row. A run in error
 is counted apart and is out of the denominators.
@@ -530,6 +535,8 @@ def commands_text() -> str:
         [
             "# À rejouer par Anaël : ligne par ligne, PowerShell, depuis la racine du dépôt. Chaque ligne écrit son propre fichier.",
             "# Le banc ne lit aucune clé et n'appelle aucun service cloud (seule la sonde appelle un serveur, en boucle locale).",
+            "# Dossier de données à part : le banc importe harness_lab, il ne lit ni n'écrit vos réglages.",
+            '$env:HARNESS_LAB_DATA_DIR = "$env:TEMP\\harness-lab-banc-j13"',
             "uv run --extra compression python tools/bench/compression_variants.py measure rules --label headroom-0.38.0",
             f'{py} measure surprisal --label "Qwen3.5-2B-Q4_K_M" --gguf "{slm}"',
             f'{py} measure abstractive --label "Qwen3.5-2B-Q4_K_M" --gguf "{slm}"',
