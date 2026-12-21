@@ -866,3 +866,92 @@ def test_qwen3_architecture_without_round_trip_gets_no_reader(name):
         ).tool_call_parser
         == "hermes"
     )
+
+
+# ---------- K3: the weight marker of a local card ----------
+
+
+def _weighed(tmp_path, margin_gib: float, budget_gib: int = 8, lang: str = "fr") -> dict:
+    from harness_lab.models.load_registry import LoadRegistry
+
+    registry = LoadRegistry(budget_gib * catalog.GIB, int(margin_gib * catalog.GIB))
+    cards = catalog.models_payload(
+        [_file(_qwen_file(tmp_path))], config.load_config(), load_registry=registry, lang=lang
+    )["groups"]
+    return {c["id"]: c for g in cards for c in g["cards"]}
+
+
+def _local_card(cards: dict) -> dict:
+    [card] = [c for c in cards.values() if c["hosting"] == "local"]
+    return card
+
+
+def test_a_two_gib_model_on_eight_gib_is_light_with_a_quarter_bar(tmp_path):
+    card = _local_card(_weighed(tmp_path, margin_gib=2))
+    assert card["weight"] == "light"
+    assert card["weight_text"] == "Léger"
+    assert card["weight_share"] == pytest.approx(0.25, abs=0.001)
+    assert card["weight_hint_text"].startswith("25 % de la mémoire réservée à HarnessLab")
+
+
+def test_the_weight_uses_the_estimate_of_the_load_refusal(tmp_path):
+    from harness_lab.models.load_registry import LoadRegistry
+
+    registry = LoadRegistry(8 * catalog.GIB, 2 * catalog.GIB)
+    path = _qwen_file(tmp_path)
+    card = _local_card(_weighed(tmp_path, margin_gib=2))
+    assert card["weight_share"] == pytest.approx(
+        registry.file_cost(str(path), 4096) / (8 * catalog.GIB)
+    )
+
+
+def test_a_model_over_the_budget_says_it_is_too_heavy(tmp_path):
+    card = _local_card(_weighed(tmp_path, margin_gib=9))
+    assert card["weight"] == "over"
+    assert card["weight_text"] == "Trop lourd pour la mémoire réservée"
+    assert card["weight_share"] == 1.0
+    assert card["weight_hint_text"] == "Environ 9,0\u00a0Go pour 8,0\u00a0Go réservés à HarnessLab"
+
+
+@pytest.mark.parametrize(
+    ("margin", "weight"), [(3, "medium"), (5, "medium"), (6, "heavy"), (7.5, "heavy")]
+)
+def test_the_thresholds_sit_at_a_third_and_two_thirds(tmp_path, margin, weight):
+    assert _local_card(_weighed(tmp_path, margin_gib=margin))["weight"] == weight
+
+
+def test_weight_class_borders():
+    budget = 3 * 1024
+    assert catalog.weight_class(1024, budget) == "light"
+    assert catalog.weight_class(1025, budget) == "medium"
+    assert catalog.weight_class(2048, budget) == "medium"
+    assert catalog.weight_class(2049, budget) == "heavy"
+    assert catalog.weight_class(budget, budget) == "heavy"
+    assert catalog.weight_class(budget + 1, budget) == "over"
+
+
+def test_the_weight_texts_exist_in_three_languages(tmp_path):
+    texts = {
+        lang: _local_card(_weighed(tmp_path, 2, lang=lang))["weight_text"]
+        for lang in ("fr", "en", "de")
+    }
+    assert texts == {"fr": "Léger", "en": "Light", "de": "Leicht"}
+
+
+def test_a_cloud_card_and_a_payload_without_registry_carry_no_weight(tmp_path):
+    cards = _weighed(tmp_path, margin_gib=2)
+    clouds = [c for c in cards.values() if c["hosting"] == "network"]
+    assert all(c["weight"] is None and c["weight_text"] is None for c in clouds)
+    plain = catalog.models_payload([_file(_qwen_file(tmp_path))], config.load_config())
+    assert all(c["weight"] is None for g in plain["groups"] for c in g["cards"])
+
+
+def test_a_card_without_a_readable_file_has_no_weight(tmp_path):
+    from harness_lab.models.load_registry import LoadRegistry
+
+    registry = LoadRegistry(8 * catalog.GIB, catalog.GIB)
+    payload = catalog.models_payload(
+        [_ollama_missing()], config.load_config(), load_registry=registry
+    )
+    local = [c for g in payload["groups"] if g["hosting"] == "local" for c in g["cards"]]
+    assert local and all(c["weight"] is None for c in local)

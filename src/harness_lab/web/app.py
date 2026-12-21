@@ -1433,6 +1433,7 @@ def create_app(
                     app_session.configured_window,
                     app_session.language,
                     timings,
+                    app_session.load_registry,
                 )
             }
         except Exception:  # noqa: BLE001 - the diagnostic's answer never fails for the table

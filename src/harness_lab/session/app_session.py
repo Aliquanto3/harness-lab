@@ -2245,6 +2245,11 @@ class AppSession:
         return memory + self._load_registry.margin_bytes
 
     @property
+    def load_registry(self) -> LoadRegistry:
+        """K3: the registry whose estimate and budget the model cards' weight marker reads."""
+        return self._load_registry
+
+    @property
     def memory_budget_bytes(self) -> int:
         """Story 24: the budget the refusals use (`/api/diagnostic`, the E2E run)."""
         return self._load_registry.budget_bytes

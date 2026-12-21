@@ -27,7 +27,7 @@ import time
 from collections.abc import Iterable, Sequence
 from functools import cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlsplit
 
 import yaml
@@ -64,6 +64,9 @@ from harness_lab.models.engine import (
     specialized_role,
 )
 from harness_lab.models.servers import local_path
+
+if TYPE_CHECKING:
+    from harness_lab.models.load_registry import LoadRegistry
 
 log = logging.getLogger(__name__)
 
@@ -976,6 +979,66 @@ class ModelCard(BaseModel):
     source_values: list[str]
     # A3 (Mo-01): the card `[models] starter` names, marked « pour débuter » by the page.
     starter: bool = False
+    # K3: how heavy the model is for the memory reserved to HarnessLab (local cards only):
+    # `weight` light / medium / heavy, or `over` when the estimate exceeds the budget (the
+    # load is refused); `weight_share` the estimate's share of the budget, 0 to 1 (the bar).
+    weight: Literal["light", "medium", "heavy", "over"] | None = None
+    weight_share: float | None = None
+    weight_text: str | None = None  # « Léger », « Trop lourd pour la mémoire réservée »
+    weight_hint_text: str | None = None  # « 25 % de la mémoire réservée à HarnessLab (2 Go) »
+
+
+# K3: the thresholds of the marker, as shares of the memory reserved to HarnessLab: up to a
+# third of it is « light », up to two thirds « medium », beyond « heavy »; above the whole
+# budget the load is refused (`LoadRegistry`), the marker says so.
+WEIGHT_LIGHT_MAX = 1 / 3
+WEIGHT_MEDIUM_MAX = 2 / 3
+
+
+def weight_class(cost: int, budget: int) -> Literal["light", "medium", "heavy", "over"]:
+    """K3: a load's estimated cost against the budget, by the thresholds above."""
+    if cost > budget:
+        return "over"
+    if cost <= budget * WEIGHT_LIGHT_MAX:
+        return "light"
+    return "medium" if cost <= budget * WEIGHT_MEDIUM_MAX else "heavy"
+
+
+def _weigh(groups: Sequence[ModelGroup], registry: LoadRegistry, window: int, lang: str) -> None:
+    """K3: the weight marker of every local card with a readable GGUF: the smallest estimate
+    of its sources (`LoadRegistry.file_cost`, the refusal's own) against `budget_bytes`. A
+    card without file, or without budget, gets none."""
+    budget = registry.budget_bytes
+    if budget <= 0:
+        return
+    for group in groups:
+        if group.hosting != "local":
+            continue
+        by_value = {m.value: m for m in group.models}
+        for card in group.cards:
+            paths = [by_value[v].gguf_path for v in card.source_values if v in by_value]
+            costs = [registry.file_cost(p, window) for p in paths if p and Path(p).is_file()]
+            if not costs:
+                continue
+            cost = min(costs)
+            weight = weight_class(cost, budget)
+            card.weight = weight
+            card.weight_share = min(cost / budget, 1.0)
+            card.weight_text = msg(f"models.catalog.weight.{weight}", lang)
+            if weight == "over":
+                card.weight_hint_text = msg(
+                    "models.catalog.weight.over_hint",
+                    lang,
+                    cost=_bytes_text(cost, lang),
+                    budget=_bytes_text(budget, lang),
+                )
+            else:
+                card.weight_hint_text = msg(
+                    "models.catalog.weight.hint",
+                    lang,
+                    percent=number(round(cost / budget * 100), lang),
+                    cost=_bytes_text(cost, lang),
+                )
 
 
 def _bytes_text(size_bytes: int, lang: str) -> str:
@@ -1139,13 +1202,16 @@ def models_payload(
     window: int | None = None,
     lang: str = config.DEFAULT_LANGUAGE,
     timings: PayloadTimings | None = None,
+    load_registry: LoadRegistry | None = None,
 ) -> dict[str, Any]:
     """`/api/diagnostic.models`: the legend, the groups (their models, the picker's options,
     and their cards, the page's), and why the publishers' table could not be read, if so.
     One answer serves the picker and the « Diagnostic et modèles » page. `window`
     (story 26): the window configured now (`AppSession.configured_window`); `lang`
     (languages 3/5): the session's language, for the publishers' texts; `timings` (R1):
-    filled with each step's duration, for the diagnostic's log line."""
+    filled with each step's duration, for the diagnostic's log line; `load_registry` (K3): the
+    session's, whose estimate and budget give the local cards their weight marker (none
+    without it)."""
     timings = timings or PayloadTimings()
     content, error_text = load_publishers(lang)
     timings.lap("load_publishers")
@@ -1156,6 +1222,8 @@ def models_payload(
     timings.lap("cloud_entries")
     grouped = group_models(local + cloud, lang)
     mark_starter(grouped, cfg.starter_model)
+    if load_registry is not None:
+        _weigh(grouped, load_registry, cfg.context_window if window is None else window, lang)
     groups = [g.model_dump(mode="json") for g in grouped]
     timings.lap("group_models")
     return {

@@ -700,6 +700,21 @@
     }
 
     // « {nom}, {éditeur}, {taille ou RÉSEAU · fournisseur}, {état} », then « {n} sources ».
+    // K3: « Léger », « Moyen », « Lourd » (or « Trop lourd… ») and a bar of the share of the memory
+    // reserved to HarnessLab; the session computed both (`ModelCard.weight*`), nothing is guessed here.
+    function weightMark(card) {
+      const mark = node("span", "model-card-weight");
+      mark.dataset.weight = card.weight;
+      mark.title = card.weight_hint_text || "";
+      const bar = node("span", "weight-bar");
+      bar.setAttribute("aria-hidden", "true");
+      const fill = node("span", "weight-bar-fill");
+      fill.style.width = `${Math.round((card.weight_share ?? 0) * 100)}%`;
+      bar.append(fill);
+      mark.append(node("span", "weight-text", card.weight_text), bar);
+      return mark;
+    }
+
     function cardName(v) {
       const size = v.cloud
         ? v.members[0].prefix_text
@@ -744,6 +759,7 @@
       else {
         size.append(node("span", "model-card-bytes", card.size_text ?? "—"));
         if (card.params_text) size.append(node("span", "model-card-params", card.params_text));
+        if (card.weight) size.append(weightMark(card)); // K3: written, with a bar: never colour alone
       }
       const foot = node("span", "model-card-foot");
       foot.append(pill(v.state));

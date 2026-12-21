@@ -2307,6 +2307,14 @@ models:
       explicit: chemin indiqué
     size_served: "≈ {size}"
     size_range: "{low} à {high}"
+    # K3: the weight marker of a local card, against the memory reserved to HarnessLab.
+    weight:
+      light: "Léger"
+      medium: "Moyen"
+      heavy: "Lourd"
+      over: "Trop lourd pour la mémoire réservée"
+      hint: "{percent} % de la mémoire réservée à HarnessLab (environ {cost})"
+      over_hint: "Environ {cost} pour {budget} réservés à HarnessLab"
   # `models/load_registry.py` (AD-8, stories 24 and 26): a load refused by the budget.
   load_registry:
     refused: "Changement refusé : {label} demande environ {cost} ; HarnessLab occupe {without} sans le modèle actif, pour un budget de {budget}.{stays}{vram} {advice}"
