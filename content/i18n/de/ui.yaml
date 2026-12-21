@@ -1407,6 +1407,10 @@ main:
     source_fowler: "Böckeler, martinfowler.com (Guides und Sensoren)"
     core_label: "Kern des Harness"
     off_badge: "aus"
+    k7_to_discover: "Noch zu entdecken · Modul {n}"
+    k7_fills_up: "Die Karte füllt sich mit den Modulen: Ein Baustein erscheint, sobald das erste Modul, das ihn nutzt, abgeschlossen ist, oder wenn er eingeschaltet ist."
+    k7_show_all: "Alles anzeigen"
+    k7_off_path: "Nicht Teil dieses Pfads"
     subsystems:
       loop: "Agentenschleife"
       llm: "LLM-Integration"

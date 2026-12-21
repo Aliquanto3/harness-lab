@@ -4949,6 +4949,26 @@ body > .site-nav {
   flex: 1;
 }
 
+/* K7: an empty place, told in words ("À découvrir · module n"); the dashed outline and the
+   italic are only its look. */
+.harness-map-brick.is-empty {
+  padding: 2px var(--spacing-1);
+  border: 1px dashed var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  font-style: italic;
+}
+
+.harness-map-show-all {
+  margin: var(--spacing-1) 0;
+}
+
+/* K7: a brick no module of the chosen journey lights, named and told in words. */
+.harness-map-off-path {
+  color: var(--color-ink-soft);
+  font-size: var(--typography-label-font-size);
+  font-style: italic;
+}
+
 .harness-map-discipline {
   width: 12px;
   height: 12px;
