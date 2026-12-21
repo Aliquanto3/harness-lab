@@ -523,3 +523,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:01 · Q10 · review · passe 1 lancée (Opus) · 0ff52bdf
 - 2026-12-21 08:08 · Q10 · review · passe 1 (Opus) : 4 Important corrigés (dossier créé, un processus par structure, fenêtre lue, gabarit sans borne), 4 low corrigés ; 29 tests · 11b601be
 - 2026-12-21 08:08 · Q10 · review · passe 2 lancée (Opus, diff de la passe 1) ; PR ouverte en parallèle pour la CI · 11b601be
+- 2026-12-21 08:10 · Q10 · review · passe 2 (Opus) : les 4 correctifs tiennent (sous-processus réel vérifié sans modèle), 0 Important, 2 low laissés · 11b601be
