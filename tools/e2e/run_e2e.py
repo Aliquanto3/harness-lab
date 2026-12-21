@@ -20223,7 +20223,7 @@ def s_rag_agentic(r: Run) -> None:
     r.check(
         module["duration_min"] == 45
         and [s["id"] for s in module["scenarios"]] == ["rag", "rag_agentic"],
-        "module RAG : 45 min et le scénario de comparaison en dernier",
+        "module RAG : 45 min et deux scénarios : rag puis rag_agentic",
         str((module["duration_min"], [s["id"] for s in module["scenarios"]])),
     )
     off = next(o for o in r.bricks()["tools"]["options"] if o["id"] == "search_documents")
