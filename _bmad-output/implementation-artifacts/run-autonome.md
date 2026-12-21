@@ -406,3 +406,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:05 · K12 · dev · fini (Sonnet) : vue « Étape par étape » sous les quatre lignes de Comparer ; E2E de la vue jamais joué (rag_lab_views échoue avant, à l'identique sur main : #rag-pin désactivé) · e21496b6
 - 2026-12-21 02:05 · K12 · second-avis · lancé (Haiku) · e21496b6
 - 2026-12-21 02:07 · J5 · dev · lancé (Sonnet, fiche d'abord, multi-couches) ; RAM libre 3,6 Go, 3 places · 2f0daee4
+- 2026-12-21 02:09 · J5 · décision · fiche d37375d6 : active_models relu à chaque chargement, l'atelier garde le reranker du toml (D1 A), catégorie « décision » acceptée mais non activable (aucun tour du Harnais n'en a), écart à confirmer par Anaël · d37375d6
