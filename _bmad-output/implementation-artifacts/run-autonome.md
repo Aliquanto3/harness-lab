@@ -500,3 +500,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 04:30 · J14 · attente humaine · rejouer la variante surprise sur un vrai GGUF (logits par lot de llama-cpp-python, durée sur le PC cible) et le résumé avec un vrai LLM · ef1f92bf
 - 2026-12-21 07:24 · J5 · décision · Anaël : option 2, le budget est vérifié dès le clic sur « Rendre actif », même sans modèle déjà chargé (correctif Z2) · f59fe525
 - 2026-12-21 07:24 · Z2 · dev · lancé (Sonnet) : correctif hors spec, budget vérifié dès le clic pour le reranking (et l'embedding si le même trou existe), doc J12 réalignée · f59fe525
+- 2026-12-21 07:28 · run · report · pause de 04:37 à 07:24 : le second avis de J14 attendait sa propre tâche de fond sans jamais revenir, et l'orchestrateur n'avait aucun autre réveil ; second avis relancé, minuterie de secours de 20 min ajoutée · —
