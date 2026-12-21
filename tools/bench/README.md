@@ -116,3 +116,15 @@ uv run python tools/bench/v12s21_visual_search_bench.py report --write
 ```
 
 `measure --only colsmol_256m_onnx` mesure un seul candidat (3 min) ; `--pages` et `--queries` règlent le jeu ; les dossiers (`--models-dir`, `--work-dir` pour les images de pages) sont hors du dépôt.
+
+## Banc Q10 : construire une structure avec le modèle local
+
+`local_rebuild_bench.py` mesure, avec le modèle local par défaut, la construction du wiki, de l'arbre PageIndex, du graphe et de RAPTOR sur trois tailles de texte d'Exemplia (environ 2 000, 5 000 et 10 000 caractères) : secondes par appel, tokens, pic de RSS, part de réponses illisibles. Il pilote `RebuildRun` sur une copie de travail dans un dossier temporaire (jamais `rag_lab_dir()`), en tire `live_rebuild_max_chars` (objectif de 2 minutes, `--objective-s`) et la durée par appel et par cible pour l'estimation de Q9. Il n'écrit pas `harness-lab.toml` : le rapport `_bmad-output/implementation-artifacts/banc-structures-locales.md` donne le bloc à coller après l'accord d'Anaël. Les résultats bruts vont dans `tools/bench/results/` (horodatés, jamais écrasés).
+
+```powershell
+$env:HARNESS_LAB_DATA_DIR = "$env:TEMP\hl-q10-banc"
+uv run python tools/bench/local_rebuild_bench.py run --model-path ($env:LOCALAPPDATA + "\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf")
+uv run python tools/bench/local_rebuild_bench.py fake
+```
+
+`fake` écrit un gabarit avec un faux générateur, marqué « non mesuré » : aucune borne, aucune valeur à coller. Une exécution en erreur sort du dénominateur des taux et est comptée à part.
