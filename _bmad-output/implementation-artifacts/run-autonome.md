@@ -454,3 +454,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:47 · P7 · review · passe 2 (Sonnet) : aucun constat ; E2E compaction et clear_tool_results 42/42 · 6d51a399
 - 2026-12-21 02:48 · J5 · review · passe 1 (Opus) : 4 Important corrigés (course avec un chargement en cours, carte juste après échec d'écriture, retour à l'ancien reranker si le nouveau ne se charge pas, un seul verrou), settings.json illisible plus jamais réécrit avec une seule clé ; E2E 89/89 et 52/52 ; PR #309 · 5215f787
 - 2026-12-21 02:48 · J5 · review · passe 2 lancée (Sonnet) · 5215f787
+- 2026-12-21 02:50 · P5 · CI · verte · 4ee03775
+- 2026-12-21 02:50 · P5 · fusion · PR #306 MERGED d6ea7e91 · d6ea7e91

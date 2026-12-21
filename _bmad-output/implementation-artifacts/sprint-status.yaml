@@ -1,7 +1,7 @@
 # Statuts des runs autonomes, dérivés du journal de run-autonome.md (lu par avancement-run).
 # Correspondance : epic 16 = retours du 27/10 (spec-harness-lab-retours-2026-10-27), 15 = V1.5 (spec-harness-lab-evaluer-l-agent), 13 = V1.3, 14 = V1.4,
 # 12 = V1.2 ; story N = id de son stories.yaml.
-last_updated: 2026-12-21 02:48
+last_updated: 2026-12-21 02:50
 development_status:
   epic-12: done
   12-1-corpus-exemplia-enrichi: done
@@ -130,7 +130,7 @@ development_status:
   p2-planification-liste-cocher-vue-humain: backlog
   p3-sous-agents-roles-catalogue-agents: backlog
   p4-sous-agents-roles-roles-carte: backlog
-  p5-regles-permission-h1-h5-table: in-progress
+  p5-regles-permission-h1-h5-table: done
   p6-compaction-paliers-retirer-anciens-resultats: done
   p7-compaction-paliers-jauge-deux-paliers: in-progress
   p9-module-planifier-deleguer-scenarios-cas: backlog
