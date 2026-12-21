@@ -120,8 +120,8 @@ async def run(
     }  # fmt: skip
     limits = httpx.Limits(max_connections=connections + 10, max_keepalive_connections=0)
     timeout = httpx.Timeout(30.0, read=None if silent else read_timeout_s)
-    deadline = time.monotonic() + seconds
     async with httpx.AsyncClient(limits=limits, timeout=timeout) as http:
+        deadline = time.monotonic() + seconds  # after the client is built: it costs time
         endpoint = url.rstrip("/") + "/events" + ("?silent=1" if silent else "")
         await asyncio.gather(
             *(client(http, endpoint, deadline, stats, retry_s) for _ in range(connections))
