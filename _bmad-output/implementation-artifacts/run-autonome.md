@@ -533,3 +533,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:27 · run · incident · %LOCALAPPDATA%\HarnessLab\settings.json recréé à 08:18:41 (modèle cloud Mistral Nemo sélectionné) ; origine non établie : tests et E2E isolés, un seul script lancé sans HARNESS_LAB_DATA_DIR par la revue J14 (compression_variants.py commands, qui ne choisit aucun modèle) ; fichier laissé tel quel, à confirmer par Anaël · —
 - 2026-12-21 08:28 · J14 · review · passe 2 lancée (Opus, diff de la passe 1) ; PR ouverte pour la CI · 2bba38a3
 - 2026-12-21 08:28 · J16 · dev · lancé (Sonnet, fiche puis code), empilée sur J14 (2bba38a3) ; RAM libre 11,7 Go, non paginée 2,23 Go (1,1 à la reprise, à surveiller) · 2bba38a3
+- 2026-12-21 08:39 · J14 · CI · verte (passe 2 de revue en cours, fusion après son verdict) · 2bba38a3
