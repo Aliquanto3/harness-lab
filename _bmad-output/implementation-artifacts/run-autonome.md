@@ -467,3 +467,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:02 · J7 · review · passe 2 (Sonnet) : aucun constat ; rebasé sans conflit ; E2E rag 57/57, other_models diagnostic security_page 86/86 ; contrôle rapide vert · 94ea44ab
 - 2026-12-21 03:04 · J5 · CI · verte · f136bb31
 - 2026-12-21 03:04 · J5 · fusion · PR #309 MERGED c479de04 · c479de04
+- 2026-12-21 03:06 · J7 · décision · rebase sur J5 par l'orchestrateur : conflit dans other-models.css résolu des deux côtés (confirmation de J5, carte visée de J7) ; 135 tests ciblés verts, E2E other_models 53/53 au second passage (premier : un élément pas encore visible, sous charge) · cf1fe3c6
