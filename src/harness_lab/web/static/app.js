@@ -125,6 +125,7 @@ const store = {
   // (AD-1); the drawer's unsaved texts, by entry id (UI state only).
   memory: null,
   memoryDrafts: new Map(),
+  compressionCompare: null, // J16: the « Comparer » panel (running, error, result), UI state only
   downloadError: null, // story 15: the last refusal of « Télécharger » (UI state only)
   // Story 15: the last failure of the RAG's download or build (`harness_error`), or a stopped
   // download (finition V1, #20): `{ text, error }`, `error` false for a stop (neutral).
@@ -396,6 +397,7 @@ function applyEnvelope(envelope) {
       store.chatFrom = store.turns.length;
       store.clearedSeq = envelope.seq;
       store.compare = null;
+      store.compressionCompare = null; // J16: its text was the cleared conversation's
       break;
     case "clear_undone":
       // D2: the erasure is undone; the panes show the turns the erasure had hidden again (in
@@ -449,6 +451,7 @@ function applyEnvelope(envelope) {
       store.chatFrom = store.turns.length;
       store.resetSeq = envelope.seq;
       store.compare = null;
+      store.compressionCompare = null; // J16
       store.logFrom = store.journal.length;
       eventLog.list?.remove();
       Object.assign(eventLog, { groups: [], processed: store.logFrom, rows: [], list: null });
@@ -473,6 +476,7 @@ function applyEnvelope(envelope) {
         phaseLabel: p.window ? p.phase_label : null,
       };
       store.topStatus = null;
+      store.compressionCompare = null; // J16: the columns were the previous model's
       break;
     case "model_load_ended":
       store.modelLoad = null;
@@ -1800,7 +1804,99 @@ function variantParts(variants) {
   box.appendChild(group);
   for (const note of notes) box.appendChild(el("p", "brick-note", note));
   if (variants.warning_text) box.appendChild(el("p", "brick-reason", variants.warning_text));
+  if (variants.compare) box.appendChild(comparePanel(variants.compare)); // J16
   if (store.downloadError) box.appendChild(el("p", "force-error", store.downloadError));
+  return box;
+}
+
+// J16: « Comparer » in the Compression card. The same text through each variant, the columns
+// side by side (text obtained, tokens, rate, time, memory). A greyed variant says why; a cloud
+// variant says what leaves and what it costs, and goes only after « Envoyer et comparer ».
+// No modal: the panel opens in the card. The brick's own variant is never changed.
+async function compareVariants(body, merge) {
+  const previous = merge ? store.compressionCompare?.result : null;
+  const state = (store.compressionCompare = { running: true, error: null, result: previous });
+  renderedBricks = null;
+  scheduleRender();
+  try {
+    const response = await postIntention("/api/intentions/compression_compare", body);
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      state.error = typeof answer.detail === "string" ? answer.detail : t("common.action_refused");
+    } else if (previous && previous.text_id === answer.text_id) {
+      const fresh = new Map(answer.columns.map((c) => [c.id, c]));
+      previous.columns = previous.columns.map((c) => fresh.get(c.id) || c);
+    } else {
+      state.result = answer;
+    }
+  } catch {
+    state.error = t("main.bricks.no_answer_nothing_started");
+  }
+  state.running = false;
+  renderedBricks = null;
+  scheduleRender();
+}
+
+function comparePanel(compare) {
+  const box = el("div", "brick-compare");
+  const state = store.compressionCompare;
+  const idle = store.sessionState?.state === "idle";
+  const button = el("button", "guardrail-try", compare.label_text);
+  button.type = "button";
+  button.dataset.focusKey = "compare:compression";
+  button.dataset.action = "compression-compare";
+  button.addEventListener("click", () => compareVariants({}, false));
+  box.appendChild(button);
+  const reason = compare.reason_text || (!idle && !state?.running ? store.sessionState?.reason_text || t("common.busy") : null);
+  if (reason) setUnavailable(button, reason, { after: box });
+  else if (state?.running) button.disabled = true;
+  if (state?.running) box.appendChild(el("p", "brick-note", compare.running_text));
+  if (state?.error) box.appendChild(el("p", "force-error", state.error));
+  const result = state?.result;
+  if (!result) return box;
+  const panel = el("section", "compare-panel");
+  panel.setAttribute("aria-label", compare.title_text);
+  const head = el("div", "compare-head");
+  head.appendChild(el("h4", "", compare.title_text));
+  const close = el("button", "guardrail-try", compare.close_text);
+  close.type = "button";
+  close.dataset.action = "compression-compare-close";
+  close.addEventListener("click", () => {
+    store.compressionCompare = null;
+    renderedBricks = null;
+    scheduleRender();
+  });
+  head.appendChild(close);
+  panel.append(head, el("p", "brick-note", result.source_text), el("p", "brick-note", result.active_text));
+  const grid = el("div", "compare-columns");
+  for (const column of result.columns) {
+    const col = el("article", `compare-col is-${column.state}`);
+    col.dataset.variant = column.id;
+    col.dataset.state = column.state;
+    col.appendChild(el("h5", "", column.label_text));
+    if (column.state === "unavailable") col.setAttribute("aria-disabled", "true");
+    if (column.reason_text) col.appendChild(el("p", "brick-reason", column.reason_text));
+    if (column.notice_text) {
+      col.appendChild(el("p", "brick-note", column.notice_text));
+      const send = el("button", "guardrail-try", compare.confirm_text);
+      send.type = "button";
+      send.dataset.action = "compression-compare-confirm";
+      send.disabled = Boolean(state.running) || !idle;
+      // The agreement holds for the text shown: changed since, the server says the notice again.
+      const body = { only: [column.id], confirm_cloud: true, text_id: result.text_id };
+      send.addEventListener("click", () => compareVariants(body, true));
+      col.appendChild(send);
+    }
+    if (column.rows?.length) {
+      const list = el("dl", "compare-rows");
+      for (const row of column.rows) list.append(el("dt", "", row.label_text), el("dd", "number", row.value_text));
+      col.appendChild(list);
+    }
+    if (column.text != null) col.appendChild(el("pre", "step-code compare-text", column.text));
+    grid.appendChild(col);
+  }
+  panel.appendChild(grid);
+  box.appendChild(panel);
   return box;
 }
 

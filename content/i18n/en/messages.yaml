@@ -2037,6 +2037,31 @@ compression:
     skipped: "Not sent: the call to the model already failed during this turn."
     too_slow: "Reading the text took more than {seconds} s: the text goes on as it was."
     not_shorter: "Unchanged: the result ({after} tokens) is not shorter than the original text ({before} tokens). It goes on as it was."
+  # J16: the "Compare" view of the Compression card (`session/compression_compare.py`).
+  compare:
+    label: "Compare the variants"
+    title: "Comparison of the variants"
+    running: "Comparison in progress: the same text goes through each variant."
+    stopped: "Comparison stopped."
+    close: "Close the comparison"
+    confirm: "Send and compare"
+    source_tool: "Compared text: {source}, {chars} characters."
+    source_example: "Compared text: the example text, {chars} characters (no tool result to compare yet)."
+    active: "The brick's variant stays \"{name}\": comparing does not change it."
+    rows:
+      tokens: "Tokens before → after"
+      ratio: "Rate"
+      duration: "Duration"
+      ram: "Memory added"
+      cost: "Actual cost"
+    tokens_value: "{before} → {after}"
+    ratio_value: "{percent} less"
+    ratio_none: "no gain"
+    cloud_notice: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. Estimated cost: about {cost}. Nothing is sent before you agree."
+    cloud_notice_unpriced: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. This model's price is not declared: cost unknown. Nothing is sent before you agree."
+    empty: "This variant gave back no text. The text stays as it was."
+    failed: "This variant failed ({kind}: {cause}). The text stays as it was."
+    no_content: "The compression texts are invalid: there is nothing to compare."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:

@@ -2040,6 +2040,31 @@ compression:
     skipped: "Nicht gesendet: der Aufruf des Modells ist in dieser Runde bereits fehlgeschlagen."
     too_slow: "Das Lesen des Textes hat länger als {seconds} s gedauert: der Text geht unverändert weiter."
     not_shorter: "Unverändert: das Ergebnis ({after} Tokens) ist nicht kürzer als der Originaltext ({before} Tokens). Er geht unverändert weiter."
+  # J16: die Ansicht „Vergleichen“ der Karte Komprimierung (`session/compression_compare.py`).
+  compare:
+    label: "Varianten vergleichen"
+    title: "Vergleich der Varianten"
+    running: "Vergleich läuft: Derselbe Text durchläuft jede Variante."
+    stopped: "Vergleich gestoppt."
+    close: "Vergleich schließen"
+    confirm: "Senden und vergleichen"
+    source_tool: "Verglichener Text: {source}, {chars} Zeichen."
+    source_example: "Verglichener Text: der Beispieltext, {chars} Zeichen (noch kein Werkzeugergebnis zum Vergleichen)."
+    active: "Die Variante des Bausteins bleibt „{name}“: Vergleichen ändert sie nicht."
+    rows:
+      tokens: "Tokens vorher → nachher"
+      ratio: "Rate"
+      duration: "Dauer"
+      ram: "Zusätzlicher Speicher"
+      cost: "Tatsächliche Kosten"
+    tokens_value: "{before} → {after}"
+    ratio_value: "{percent} weniger"
+    ratio_none: "kein Gewinn"
+    cloud_notice: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Geschätzte Kosten: etwa {cost}. Ohne Ihre Zustimmung wird nichts gesendet."
+    cloud_notice_unpriced: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Der Preis dieses Modells ist nicht angegeben: Kosten unbekannt. Ohne Ihre Zustimmung wird nichts gesendet."
+    empty: "Diese Variante hat keinen Text zurückgegeben. Der Text bleibt unverändert."
+    failed: "Diese Variante ist fehlgeschlagen ({kind}: {cause}). Der Text bleibt unverändert."
+    no_content: "Die Komprimierungstexte sind ungültig: Es gibt nichts zu vergleichen."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:

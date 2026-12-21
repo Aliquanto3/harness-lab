@@ -547,6 +547,7 @@ def test_templates_with_an_unknown_placeholder_are_refused():
         "limits_text": "Au moins {min_chars} caractères.",
         "step_title_variant_text": "Compression ({variant})",
         "unchanged_variant_text": "Inchangé, autre variante.",
+        "compare_example_text": "2026-09-21 02:00:00 INFO exemple",
     }
     CompressionContent.model_validate(good)
     with pytest.raises(ValueError, match="tool_source_text"):

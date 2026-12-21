@@ -17,3 +17,16 @@ step_title_variant_text: "Komprimierung ({variant})"
 unchanged_variant_text: >-
   Unverändert: Die gewählte Variante kürzt diesen Text nicht (oder das Ergebnis ist nicht
   kürzer). Er geht so mit, wie er ist.
+# J16: der Beispieltext der Ansicht „Vergleichen“ (ein Serverprotokoll, länger als die Komprimierungsschwelle).
+compare_example_text: |-
+  2026-09-21 02:01:10 INFO Sicherung: Paket 1 ohne Fehler kopiert
+  2026-09-21 02:02:10 INFO Sicherung: Paket 2 ohne Fehler kopiert
+  2026-09-21 02:03:10 INFO Sicherung: Paket 3 ohne Fehler kopiert
+  2026-09-21 02:04:10 INFO Sicherung: Paket 4 ohne Fehler kopiert
+  2026-09-21 02:05:10 INFO Sicherung: Paket 5 ohne Fehler kopiert
+  2026-09-21 02:05:55 WARN freier Platz fällt unter 5 % auf /srv/archives
+  2026-09-21 02:06:10 INFO Sicherung: Paket 6 ohne Fehler kopiert
+  2026-09-21 02:07:10 INFO Sicherung: Paket 7 ohne Fehler kopiert
+  2026-09-21 02:08:10 INFO Sicherung: Paket 8 ohne Fehler kopiert
+  2026-09-21 02:09:30 ERROR Datenträger voll auf /srv/archives (Code 507), Schreiben von Paket 9 fehlgeschlagen
+  2026-09-21 02:09:31 INFO Sicherungsdienst beendet
