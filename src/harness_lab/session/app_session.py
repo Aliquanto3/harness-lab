@@ -3735,10 +3735,11 @@ class AppSession:
     def select_other_model(self, category: str, model_id: str) -> Message:
         """J5 (class b): makes `model_id` the model of `category` that the brick serves. `idle`
         only; a model absent from the disk is refused; the memory budget is checked from the
-        click (a replacement when the old reranker is loaded, else an addition), a refusal in figures keeps it and writes nothing. Then the
-        old one is released, `settings.json` written (`active_models`, merged) and the new one
-        loaded on the worker when reranking is wanted; its load failing brings the old one
-        back (`_sync_reranker`). `KeyError`: unknown id. Raises `SendRefused`."""
+        click (a replacement when the old reranker is loaded, else an addition), a refusal in
+        figures keeps it and writes nothing. Then the old one is released, `settings.json`
+        written (`active_models`, merged) and the new one loaded on the worker when reranking
+        is wanted; its load failing brings the old one back (`_sync_reranker`).
+        `KeyError`: unknown id. Raises `SendRefused`."""
         if category not in active_models.ACTIVABLE_CATEGORIES:
             raise SendRefused(Message("other_models.active.no_consumer"))
         if category == "embedding":
