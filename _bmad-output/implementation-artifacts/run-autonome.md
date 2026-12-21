@@ -407,3 +407,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:05 · K12 · second-avis · lancé (Haiku) · e21496b6
 - 2026-12-21 02:07 · J5 · dev · lancé (Sonnet, fiche d'abord, multi-couches) ; RAM libre 3,6 Go, 3 places · 2f0daee4
 - 2026-12-21 02:09 · J5 · décision · fiche d37375d6 : active_models relu à chaque chargement, l'atelier garde le reranker du toml (D1 A), catégorie « décision » acceptée mais non activable (aucun tour du Harnais n'en a), écart à confirmer par Anaël · d37375d6
+- 2026-12-21 02:10 · K11 · review · passe 2 (Sonnet) : aucun constat ; les 7 échecs E2E rag_lab et rag_lab_views existent aussi sur main (run en erreur à embed_passages sans modèle d'embedding, catalogue à 3 modèles au lieu de 2) · e8bc0238
+- 2026-12-21 02:10 · run · décision · correctif à ouvrir : E2E rag_lab et rag_lab_views en échec sur main (7 contrôles) · —
