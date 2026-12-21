@@ -521,3 +521,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:00 · Z2 · PR · #313 ouverte, CI lancée · 848aaaf6
 - 2026-12-21 08:01 · Q10 · second-avis · 1 high (dossier de données de la commande à rejouer jamais créé), 3 medium (pic RSS cumulatif, fenêtre figée à 4096, borne du gabarit dans le JSON), 3 low, 3 info · 0ff52bdf
 - 2026-12-21 08:01 · Q10 · review · passe 1 lancée (Opus) · 0ff52bdf
+- 2026-12-21 08:08 · Q10 · review · passe 1 (Opus) : 4 Important corrigés (dossier créé, un processus par structure, fenêtre lue, gabarit sans borne), 4 low corrigés ; 29 tests · 11b601be
+- 2026-12-21 08:08 · Q10 · review · passe 2 lancée (Opus, diff de la passe 1) ; PR ouverte en parallèle pour la CI · 11b601be
