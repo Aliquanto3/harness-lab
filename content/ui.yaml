@@ -2124,6 +2124,12 @@ diagnostic:
       request_failed: "La demande n'a pas abouti : le serveur ne répond pas."
       request_refused: "Le serveur a refusé la demande. Réessayez dans un instant."
       failed_detail: "Le détail est dans le journal des événements (en bas d'Orchestration)."
+      make_active: "Rendre actif"
+      make_active_named: "Rendre actif : {name}"
+      make_active_consequence: "Le prochain tour avec reranking passera par ce modèle. Rien à refaire."
+      make_active_confirm: "Confirmer"
+      make_active_cancel: "Annuler"
+      make_active_not_idle: "Possible seulement au repos : attendez la fin du tour ou du chargement en cours."
     undeclared:
       title: "Trouvés sur le disque, non déclarés ({count})"
       help: "Ces fichiers sont dans le dossier des modèles, mais aucune carte ne les déclare : HarnessLab ne s'en sert pas. Pour les utiliser, ajoutez leur description à la configuration des modèles (demandez à votre formateur)."

@@ -10,6 +10,11 @@
 // (progress, « Arrêter ») comes from the diagnostic stream the page already opens: the page
 // relays `session_state`, `harness_error` and `effect_applied` here as a `models-stream` event.
 // The list is read again at each opening of the tab and when a download starts or ends.
+//
+// J5: « Rendre actif » on a card whose `activable` is true. A click shows what changes, written
+// in the card, and « Confirmer » sends `select_other_model` `{category, id}`; the refusal of the
+// server (memory, disk, not idle) is said in the card. Greyed, with its reason beside it, while
+// the session is not idle.
 
 import { ready, t } from "/static/i18n.js";
 import { icon } from "/static/icons.js";
@@ -35,6 +40,7 @@ const view = {
   launching: false, // a « Télécharger » of this page is being sent
   activeKey: null, // the card whose download is in flight (error and stop lines go there)
   notices: new Map(), // card key → { text, error }
+  confirming: null, // J5: the key of the card whose « Rendre actif » waits for its confirmation
   cards: new Map(), // card key → { node, model, signature }
   groups: new Map(), // category id → { section, grid, title }
   lastAnnounce: 0,
@@ -269,7 +275,9 @@ function drawCards() {
   const stoppable = view.session?.stoppable === true;
   const locked = busy();
   for (const card of view.cards.values()) {
-    const signature = JSON.stringify([card.model, view.notices.get(card.model.key) ?? null, locked, stoppable]);
+    const idle = view.session?.state === "idle";
+    const confirming = view.confirming === card.model.key;
+    const signature = JSON.stringify([card.model, view.notices.get(card.model.key) ?? null, locked, stoppable, idle, confirming]);
     if (signature === card.signature) continue;
     card.signature = signature;
     drawCard(card, stoppable, locked);
@@ -342,7 +350,11 @@ function drawCard(card, stoppable, locked) {
     progress.dataset.progress = "";
     el.append(progress);
   }
+  // J5: the warning of an active card (an id removed from the configuration) and the line of a
+  // model nothing serves yet are written too, not only the reason of an unavailable one.
+  if (!reason && model.state !== "downloading" && model.reason_text) reason = model.reason_text;
   if (reason) el.append(node("p", "om-reason", reason));
+  if (model.activable) drawActivation(card, foot, el);
   const notice = view.notices.get(model.key);
   if (notice) {
     const line = node("p", `om-notice${notice.error ? " is-error" : ""}`, notice.text);
@@ -367,6 +379,52 @@ function drawCard(card, stoppable, locked) {
       el.focus();
     }
   }
+}
+
+// J5: « Rendre actif », then the consequence written before « Confirmer ».
+function drawActivation(card, foot, el) {
+  const { model } = card;
+  if (view.confirming === model.key) {
+    const box = node("div", "om-confirm");
+    box.append(node("p", "om-consequence", t(`${T}.cards.make_active_consequence`)));
+    const ok = node("button", "button-primary om-confirm-yes", t(`${T}.cards.make_active_confirm`));
+    ok.type = "button";
+    ok.addEventListener("click", () => makeActive(model));
+    const no = node("button", "button-secondary om-confirm-no", t(`${T}.cards.make_active_cancel`));
+    no.type = "button";
+    no.addEventListener("click", () => {
+      view.confirming = null;
+      drawCards();
+    });
+    box.append(ok, no);
+    el.append(box);
+    return;
+  }
+  const button = node("button", "button-secondary om-activate", t(`${T}.cards.make_active`));
+  button.type = "button";
+  button.setAttribute("aria-label", t(`${T}.cards.make_active_named`, { name: model.name_text }));
+  button.addEventListener("click", () => {
+    if (button.getAttribute("aria-disabled") === "true") return;
+    view.confirming = model.key;
+    view.notices.delete(model.key);
+    drawCards();
+  });
+  foot.append(button);
+  if (view.session?.state !== "idle" || busy()) {
+    setUnavailable(button, t(`${T}.cards.make_active_not_idle`));
+  }
+}
+
+async function makeActive(model) {
+  const answer = await send("/api/intentions/select_other_model", { category: model.category, id: model.key.split(":", 2)[1] });
+  view.confirming = null;
+  if (answer.ok) {
+    view.notices.set(model.key, { text: answer.message ?? "", error: false });
+  } else {
+    view.notices.set(model.key, { text: answer.detail, error: true });
+  }
+  await refresh();
+  drawCards();
 }
 
 function progressText(model) {
@@ -447,7 +505,8 @@ async function send(path, body) {
       /* no body */
     }
     const detail = typeof answer?.detail === "string" ? answer.detail : null;
-    return { ok: response.ok, detail: detail ?? (response.ok ? null : t(`${T}.cards.request_refused`)) };
+    const message = typeof answer?.message_text === "string" ? answer.message_text : null;
+    return { ok: response.ok, message, detail: detail ?? (response.ok ? null : t(`${T}.cards.request_refused`)) };
   } catch {
     return { ok: false, detail: t(`${T}.cards.request_failed`) };
   }

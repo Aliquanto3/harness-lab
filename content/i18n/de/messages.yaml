@@ -2078,6 +2078,7 @@ web:
   origin_refused: Herkunft abgelehnt.
   json_expected: JSON erwartet.
   model_ref_missing: "Ungültige Absicht: Geben Sie das gewählte Modell (ref) oder den Pfad (path) an."
+  other_model_unknown: "Ungültige Absicht: Dieses Modell gibt es in dieser Kategorie nicht."
   settings_not_saved: "Einstellung nicht gespeichert: {cause}."
   audit_unreadable: "Das Audit-Protokoll ({path}) ist unlesbar: {cause}"
   cloud_test:
@@ -2626,6 +2627,15 @@ other_models:
     key_missing: "Braucht einen OpenRouter-Schlüssel, der in der Umgebungsvariable {env} dieses Rechners hinterlegt wird."
     fastembed_missing: "Das Paket fastembed ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
     fastembed_folder: "Kopieren Sie das Modell von Hand nach {folder}: HarnessLab lädt es nie herunter."
+  active:
+    stale: "Das gewählte Modell ({id}) existiert nicht mehr: Stattdessen dient das in der Konfiguration deklarierte."
+    decision_none: "Derzeit läuft kein Durchgang des Harness über ein Entscheidungsmodell."
+    no_consumer: "Derzeit läuft kein Durchgang des Harness über ein Entscheidungsmodell."
+    already: "{model} ist bereits das aktive Modell."
+    absent: "{model} liegt nicht auf der Festplatte ({files}, Ordner {folder}): Laden Sie es zuerst herunter."
+    refused_budget: "{refusal} {current} bleibt aktiv."
+    not_saved: "{model} dient für diese Sitzung, doch die Wahl konnte nicht in settings.json gespeichert werden."
+    applied: "{model} bedient jetzt das Reranking des Bausteins."
   undeclared_roles:
     embedding: Embedding (aus dem Dateikopf gelesen)
     reranking: Reranking (aus dem Dateikopf gelesen)

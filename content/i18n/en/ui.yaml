@@ -2102,6 +2102,12 @@ diagnostic:
       request_failed: "The request did not go through: the server does not answer."
       request_refused: "The server refused the request. Try again in a moment."
       failed_detail: "The details are in the event log (folded, at the bottom of Orchestration)."
+      make_active: "Make active"
+      make_active_named: "Make active: {name}"
+      make_active_consequence: "The next turn with reranking will go through this model. Nothing to redo."
+      make_active_confirm: "Confirm"
+      make_active_cancel: "Cancel"
+      make_active_not_idle: "Only possible when idle: wait for the current turn or load to end."
     undeclared:
       title: "Found on disk, not declared ({count})"
       help: "These files are in the models folder, but no card declares them: HarnessLab does not use them. To use them, add their description to the models configuration (ask your trainer)."

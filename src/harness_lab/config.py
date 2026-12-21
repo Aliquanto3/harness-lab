@@ -700,6 +700,10 @@ class EmbeddingModel(LocalModelSpec):
     passage_prefix: str = ""
 
 
+# J5 (SPEC contract 3): the categories `settings.json` `active_models` may name (the guardrails'
+# are reserved, D5; embedding and compression come with J6 and the compression lot).
+ACTIVE_MODEL_CATEGORIES = ("embedding", "reranking", "decision", "compression")
+
 # Lot 5c-1: `[[rag_lab.embeddings]]`, the workshop's own embedding models: their id is an
 # option of the Embedding stage, never one of its other options, at most this long. Lot 5c-2:
 # `[[rag_lab.rerankers]]`, the same for the Reranking stage, whose only option is `declared`.
@@ -1979,6 +1983,20 @@ class Config:
         if isinstance(value, dict) and value.get("kind") in ("file", "server", "cloud"):
             return {"kind": str(value["kind"]), "ref": str(value.get("ref") or "")}
         return {"kind": "file", "ref": str(value)} if isinstance(value, str) and value else None
+
+    @property
+    def active_models(self) -> dict[str, str]:
+        """J5 (SPEC contract 3): `{category: id}` of `settings.json`, read at each call (the
+        merged `values` are fixed at startup). Tolerant: a non-object, an unknown category, a
+        reserved one (`guardrail_*`, D5) or a value that is no non-empty string is ignored."""
+        raw = read_settings().get("active_models")
+        if not isinstance(raw, dict):
+            return {}
+        return {
+            key: value
+            for key, value in raw.items()
+            if key in ACTIVE_MODEL_CATEGORIES and isinstance(value, str) and value
+        }
 
 
 def cloud_window(entry: CloudModel, configured: int) -> tuple[int, str]:

@@ -1,6 +1,6 @@
 ---
 id: SPEC-J5-modele-actif-par-categorie
-status: draft
+status: review
 story: J5 (lot J, cadrage AM-5, § 2) ; dépend de J4 (page), J2 (garde-fous) ; contrat 3 du SPEC ; D1 A
 ---
 
@@ -53,3 +53,13 @@ Atelier RAG (D1 A) : ses étapes, `[[rag_lab.rerankers]]` comme options, sa rout
 6. **Reranking éteint** (brique RAG ou sous-option off). Reco : le choix est écrit sans chargement, le budget est contrôlé au prochain chargement, et le refus chiffré d'alors laisse « Reranking indisponible » avec la raison (comportement existant) ; l'intention ne renvoie « refus budget » que si l'ancien est chargé.
 7. **Rebase J7** (boutons de téléchargement, `other-models.js`/`pages.css`) avant le code. Reco : rebaser, puis ajouter le bouton dans la même zone `om-foot`.
 8. **Numéros de lignes de `invoke_dev_with`** périmés (config.py 1843→~1969, `_load_rag` 3291→~3549, `_load_reranker` 4007→~4274, `_rag_lab_decision_states` 12184→~13232, `select_model` app.py 1326→~1447) : repérés par symbole.
+
+## Décisions (orchestrateur, 2026-12-21)
+1. `active_models` relu par `read_settings()` à chaque `_load_rag` et chaque appel du registre ; pas de cache figé.
+2. `_rerank_model` = actif de la brique ; `_declared_rerank_model` (toml) pour l'atelier (option « declared », filtre local, cible `rag_reranker`) : l'atelier ne change pas de comportement (testé).
+3. `decision` accepté par le contrat mais `activable=false` partout, raison écrite dans la carte : « Aucun tour du Harnais ne passe par un modèle de décision pour l'instant. » **Écart à faire confirmer par Anaël.**
+4. Valeur périmée gardée ; avertissement sur la carte du modèle du toml ; effacée au prochain « Rendre actif ».
+5. Revenir au toml : écrire l'id explicite.
+6. Reranking éteint : choix écrit sans chargement ; refus « budget » seulement si l'ancien est chargé.
+7. Backend et tests d'abord ; rebase sur J7 avant `other-models.js` si fusionnée, sinon à la fin.
+8. Écriture dans `settings.json` après les contrôles disque et budget ; le chargement du nouveau modèle se fait sur le worker (son refus éventuel s'affiche comme aujourd'hui sur la sous-option).
