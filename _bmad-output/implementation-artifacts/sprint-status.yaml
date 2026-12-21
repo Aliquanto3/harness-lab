@@ -1,7 +1,7 @@
 # Statuts des runs autonomes, dérivés du journal de run-autonome.md (lu par avancement-run).
 # Correspondance : epic 16 = retours du 27/10 (spec-harness-lab-retours-2026-10-27), 15 = V1.5 (spec-harness-lab-evaluer-l-agent), 13 = V1.3, 14 = V1.4,
 # 12 = V1.2 ; story N = id de son stories.yaml.
-last_updated: 2026-12-21 07:52
+last_updated: 2026-12-21 07:53
 development_status:
   epic-12: done
   12-1-corpus-exemplia-enrichi: done
@@ -154,7 +154,7 @@ development_status:
   q7-self-rag-atelier-rag: done
   q8-embedding-reranking-cloud-atelier-rag: backlog
   q9-construire-wiki-arbre-graphe-raptor: backlog
-  q10-banc-construire-structure-avec-modele: backlog
+  q10-banc-construire-structure-avec-modele: in-progress
   q11-regle-ou-modele-voir-modele: backlog
   q12-modele-choisit-concepts-wiki: backlog
   q13-exporter-llm-wiki-format-okf: done

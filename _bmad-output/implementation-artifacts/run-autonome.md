@@ -510,3 +510,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 07:52 · Z2 · dev · fini (orchestrateur) : contrôle rapide vert (docstring repliée) · 6b0792ca
 - 2026-12-21 07:52 · Z2 · second-avis · lancé (Haiku) · 6b0792ca
 - 2026-12-21 07:52 · J14 · review · passe 1 relancée (Opus), 11 constats à corriger · 9030e3e1
+- 2026-12-21 07:53 · Q10 · dev · lancé (Sonnet, script du banc seulement, worktree hl3-q10) ; 3 places occupées, aucune autre story prête sans attente · f59fe525
