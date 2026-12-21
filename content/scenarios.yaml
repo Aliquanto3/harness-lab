@@ -426,10 +426,12 @@ scenarios:
       do_text: >-
         Envoyez le premier prompt, brique RAG allumée et outil décoché, puis ouvrez « Comparer
         deux tours ». Cliquez « Vider la conversation », éteignez la brique RAG, cochez l'outil et
-        envoyez le second prompt.
+        envoyez le second prompt. Rouvrez « Comparer deux tours » : les rangées « Appels au modèle »,
+        « Appels d'outils » et « Lu » comptent ce que chaque méthode a fait.
       remember_text: >-
         Le RAG met des extraits dans chaque tour. La recherche agentique ajoute des tours d'appel
-        d'outil et un fichier lu en entier : le contexte n'est pas le même.
+        d'outil et un fichier lu en entier : le contexte n'est pas le même, et chaque appel en plus
+        se paie en temps, en tokens et, avec un modèle en ligne, en dollars.
     trainer_notes_text: >-
       Le second prompt pose la même question en nommant l'outil (un petit modèle ne fait pas seul
       le lien) : le modèle cherche des mots (search_documents), puis lit le document trouvé

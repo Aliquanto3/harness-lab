@@ -43,6 +43,12 @@ common:
     excerpt:
       one: "{count} Auszug"
       other: "{count} Auszüge"
+    search_run:
+      one: "{count} Suche"
+      other: "{count} Suchen"
+    file_read:
+      one: "{count} Datei gelesen"
+      other: "{count} Dateien gelesen"
     kept:
       one: "{count} behalten"
       other: "{count} behalten"
@@ -702,6 +708,14 @@ main:
     time: "Zeit: {time}{diff}"
     no_context: "Für diese Runden wurde kein Kontext gerendert."
     button: "Zwei Runden vergleichen"
+    calls: "Modellaufrufe: {count}{diff}"
+    tool_calls: "Werkzeugaufrufe: {count}{diff}"
+    read: "Gelesen: {what}"
+    read_nothing: "nichts"
+    read_file: "{path}, {tokens}"
+    cost: "Kosten: {cost}"
+    cost_local: "—"
+    not_measured: "nicht gemessen"
   agent_case:
     form:
       action: "Als Fall speichern"

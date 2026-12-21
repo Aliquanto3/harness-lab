@@ -11,6 +11,11 @@ explanation_text:
   - >-
     Les cinq étapes (description, demande, exécution, réinjection, réponse) et
     chaque échec s'affichent dans le volet Orchestration.
+  - >-
+    Un outil peut aussi servir à chercher : sans vecteurs ni index, le modèle cherche des mots
+    dans les documents puis lit le fichier trouvé, comme le font des agents de code. Il paie
+    pour cela des appels en plus (au modèle et aux outils) : « Comparer deux tours » les compte
+    face à un RAG qui injecte les extraits d'un seul coup.
 # Story 23 : ce qui sort du poste et où le lire. La session remplit {tools} (outils
 # réseau déclarés) et {servers} (serveurs MCP publics).
 outbound_text: >-

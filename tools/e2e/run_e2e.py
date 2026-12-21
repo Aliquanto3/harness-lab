@@ -19946,6 +19946,20 @@ def s_rag_agentic(r: Run) -> None:
     )
     off = next(o for o in r.bricks()["tools"]["options"] if o["id"] == "search_documents")
     r.check(not off["enabled"], "search_documents décoché au lancement", str(off))
+    # Q14: a first turn without the tool (one model call, nothing read), to compare with.
+    first_prompt = next(s for s in module["scenarios"] if s["id"] == "rag_agentic")["prompts"][0]
+    first_seq = r.ev.mark()
+    r.send(first_prompt)
+    first_summary = r.ev.since(first_seq, "turn_ended")[-1]["payload"].get("summary")
+    r.check(
+        first_summary is not None
+        and first_summary["model_calls"] == 1
+        and first_summary["tool_calls"] == 0
+        and first_summary["searches"] == 0
+        and first_summary["files"] == [],
+        "Q14 : le tour sans outil se résume à un appel au modèle, rien de lu",
+        str(first_summary),
+    )
     r.set_option("Outils", "Recherche dans les documents", True)
     prompt = next(s for s in module["scenarios"] if s["id"] == "rag_agentic")["prompts"][1]
     seq = r.ev.mark()
@@ -19966,6 +19980,43 @@ def s_rag_agentic(r: Run) -> None:
         "réponse finale d'après le document lu",
         r.last_answer()[:160],
     )
+    summary = r.ev.since(seq, "turn_ended")[-1]["payload"]["summary"]
+    r.check(
+        summary["model_calls"] >= 2
+        and summary["tool_calls"] == 2
+        and summary["searches"] == 1
+        and [f["path"] for f in summary["files"]] == ["corpus/mots_de_passe.md"]
+        and summary["search_tokens"] > 0
+        and summary["files"][0]["tokens"] > 0,
+        "Q14 : le résumé du tour compte appels, recherche et fichier lu avec leurs tokens",
+        str(summary),
+    )
+    # Q14: « Comparer deux tours » shows the rows, the first turn against the agentic one.
+    r.page.click("#compare-turns")
+    cards = r.page.locator("#ctx .turn-compare-figures")
+    r.poll(lambda: cards.count() == 2, 10)
+    texts = [cards.nth(i).inner_text() for i in range(2)]
+    r.check(
+        "Appels au modèle : 1" in texts[0]
+        and f"Appels au modèle : {summary['model_calls']}" in texts[1]
+        and "Appels d'outils : 0" in texts[0]
+        and "Appels d'outils : 2" in texts[1],
+        "Q14 : la comparaison montre les appels au modèle et aux outils de chaque tour",
+        str(texts)[:400],
+    )
+    r.check(
+        "Lu : rien" in texts[0]
+        and "1 recherche" in texts[1]
+        and "1 fichier lu (corpus/mots_de_passe.md" in texts[1],
+        "Q14 : la comparaison montre ce qui a été lu (recherche, fichier lu)",
+        str(texts)[:400],
+    )
+    r.check(
+        all("Coût : —" in t for t in texts),
+        "Q14 : un modèle local n'a pas de coût en dollars (« — »)",
+        str(texts)[:400],
+    )
+    r.page.locator("#ctx .turn-compare-head button").click()
 
 
 def s_claude_cache(r: Run) -> None:

@@ -385,10 +385,12 @@ scenarios:
       do_text: >-
         Senden Sie den ersten Prompt bei eingeschaltetem Baustein RAG und abgehaktem Tool und
         öffnen Sie dann „Zwei Runden vergleichen“. Klicken Sie auf „Unterhaltung leeren“, schalten
-        Sie den Baustein RAG aus, haken Sie das Tool an und senden Sie den zweiten Prompt.
+        Sie den Baustein RAG aus, haken Sie das Tool an und senden Sie den zweiten Prompt. Öffnen Sie „Zwei Runden vergleichen“ erneut: Die Zeilen
+        „Modellaufrufe“, „Werkzeugaufrufe“ und „Gelesen“ zählen, was jede Methode getan hat.
       remember_text: >-
         RAG legt in jede Runde Auszüge. Die agentische Suche fügt Runden mit Tool-Aufrufen und
-        eine vollständig gelesene Datei hinzu: Der Kontext ist nicht derselbe.
+        eine vollständig gelesene Datei hinzu: Der Kontext ist nicht derselbe, und jeder zusätzliche
+        Aufruf kostet Zeit, Tokens und bei einem Online-Modell auch Dollar.
     trainer_notes_text: >-
       Der zweite Prompt stellt dieselbe Frage und nennt das Tool (ein kleines Modell stellt die
       Verbindung nicht allein her): Das Modell sucht Wörter (search_documents) und liest dann das

@@ -210,6 +210,29 @@ class TurnStartedPayload(BaseModel):
     run_id: str | None = None
 
 
+class TurnFileRead(BaseModel):
+    """Story Q14: a file the `read_file` tool read whole during the turn, and its tokens."""
+
+    path: str
+    tokens: int = 0
+
+
+class TurnSummaryPayload(BaseModel):
+    """Story Q14 (amends AD-2): what a turn called and read, counted by the session as the
+    turn runs. Every field has a default: a log written before it has no `summary`, which
+    is « not measured », never zero. `rag_excerpts`: the excerpts of the RAG brick put in the
+    context; `searches`: calls of `search_documents`; `files`: whole files read; the
+    `*_tokens` are the tokens of what came back, as the context counts them."""
+
+    model_calls: int = 0
+    tool_calls: int = 0
+    rag_excerpts: int = 0
+    rag_tokens: int = 0
+    searches: int = 0
+    search_tokens: int = 0
+    files: list[TurnFileRead] = []
+
+
 class TurnEndedPayload(BaseModel):
     status: TurnStatus
     duration_ms: int | None = None
@@ -227,6 +250,8 @@ class TurnEndedPayload(BaseModel):
     # Story 5: the answer after its output guardrails, when it was withheld from the live
     # stream (`model_call_started.withheld`); empty when blocked. Absent otherwise.
     text: str | None = None
+    # Story Q14: the turn's calls and reads; absent from a log that predates it.
+    summary: TurnSummaryPayload | None = None
 
 
 class CompressedFromPayload(BaseModel):

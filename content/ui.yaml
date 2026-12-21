@@ -52,6 +52,12 @@ common:
     excerpt:
       one: "{count} extrait"
       other: "{count} extraits"
+    search_run:
+      one: "{count} recherche"
+      other: "{count} recherches"
+    file_read:
+      one: "{count} fichier lu"
+      other: "{count} fichiers lus"
     kept:
       one: "{count} gardé"
       other: "{count} gardés"
@@ -716,6 +722,14 @@ main:
     time: "Temps : {time}{diff}"
     no_context: "Aucun contexte rendu pour ces tours."
     button: "Comparer deux tours"
+    calls: "Appels au modèle : {count}{diff}"
+    tool_calls: "Appels d'outils : {count}{diff}"
+    read: "Lu : {what}"
+    read_nothing: "rien"
+    read_file: "{path}, {tokens}"
+    cost: "Coût : {cost}"
+    cost_local: "—"
+    not_measured: "non mesuré"
   agent_case:
     form:
       action: "En faire un cas"

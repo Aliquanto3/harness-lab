@@ -767,6 +767,8 @@ function applyEnvelope(envelope) {
         turn.cost = p.cost_in_usd != null ? p : null;
         // GreenOps: its footprint likewise, when one of its calls had one.
         turn.footprint = p.energy_wh_min != null ? p : null;
+        // Q14: what it called and read; absent from a log that predates it (« non mesuré »).
+        turn.summary = p.summary ?? null;
         announce(turn, p.duration_ms);
         // V1.4 story 4: a compaction cancelled or failed leaves its card valid: buttons back.
         if (turn.kind === "compaction" && store.compactPending) {
@@ -5704,6 +5706,37 @@ function compareCell(turn, group, other) {
   return cell;
 }
 
+// Q14: « 3 extraits (…) » or « 1 recherche (…), 1 fichier lu (corpus/…, … tokens) », from
+// `turn_ended.summary`; formatting only.
+function readText(summary) {
+  const parts = [];
+  if (summary.rag_excerpts) parts.push(`${plural(summary.rag_excerpts, "excerpt")} (${plural(summary.rag_tokens, "token")})`);
+  if (summary.searches) parts.push(`${plural(summary.searches, "search_run")} (${plural(summary.search_tokens, "token")})`);
+  if (summary.files.length) {
+    const files = summary.files.map((f) => t("main.compare.read_file", { path: f.path, tokens: plural(f.tokens, "token") }));
+    parts.push(`${plural(summary.files.length, "file_read")} (${files.join("; ")})`);
+  }
+  return parts.length ? parts.join(", ") : t("main.compare.read_nothing");
+}
+
+// Q14: the rows of calls, reads and cost under a turn's figures. A turn from an old log has
+// no summary: « non mesuré », never zero. Cost: dollars of a cloud turn, « — » for a local one.
+function summaryRows(turn, other) {
+  const summary = turn.summary;
+  const rows = [];
+  const row = (cls, text) => {
+    const node = el("div", `number ${cls}`, text);
+    rows.push(node);
+  };
+  const unknown = t("main.compare.not_measured");
+  const diff = (key) => (other?.summary ? ` (${signed(summary[key] - other.summary[key], fmt)})` : "");
+  row("compare-calls", summary ? t("main.compare.calls", { count: summary.model_calls, diff: diff("model_calls") }) : t("main.compare.calls", { count: unknown, diff: "" }));
+  row("compare-tool-calls", summary ? t("main.compare.tool_calls", { count: summary.tool_calls, diff: diff("tool_calls") }) : t("main.compare.tool_calls", { count: unknown, diff: "" }));
+  row("compare-read", t("main.compare.read", { what: summary ? readText(summary) : unknown }));
+  row("compare-cost", t("main.compare.cost", { cost: turn.cost ? costText(turn.cost, "") : t("main.compare.cost_local") }));
+  return rows;
+}
+
 function renderCompare(pane) {
   const turns = shownTurns();
   const left = turns.find((t) => t.id === store.compare.left);
@@ -5756,7 +5789,8 @@ function renderCompare(pane) {
     card.append(
       el("div", "number", t("main.compare.input", { tokens: figures.input, diff: diff("input", fmt) })),
       el("div", "number", t("main.compare.output", { tokens: figures.output, diff: diff("output", fmt) })),
-      el("div", "number", t("main.compare.time", { time: time(figures.duration), diff: diff("duration", seconds) }))
+      el("div", "number", t("main.compare.time", { time: time(figures.duration), diff: diff("duration", seconds) })),
+      ...summaryRows(turn, other === null ? null : left)
     );
     grid.append(card);
   }

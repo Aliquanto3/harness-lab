@@ -43,6 +43,12 @@ common:
     excerpt:
       one: "{count} excerpt"
       other: "{count} excerpts"
+    search_run:
+      one: "{count} search"
+      other: "{count} searches"
+    file_read:
+      one: "{count} file read"
+      other: "{count} files read"
     kept:
       one: "{count} kept"
       other: "{count} kept"
@@ -702,6 +708,14 @@ main:
     time: "Time: {time}{diff}"
     no_context: "No context rendered for these turns."
     button: "Compare two turns"
+    calls: "Model calls: {count}{diff}"
+    tool_calls: "Tool calls: {count}{diff}"
+    read: "Read: {what}"
+    read_nothing: "nothing"
+    read_file: "{path}, {tokens}"
+    cost: "Cost: {cost}"
+    cost_local: "—"
+    not_measured: "not measured"
   agent_case:
     form:
       action: "Make it a case"
