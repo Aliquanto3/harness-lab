@@ -27,3 +27,18 @@ date: 2026-12-21
 - Affichage dans « Compacter ▾ », jauge à deux repères, note « cache perdu » de l'option : P7.
 - Offrir le retrait sur la carte de débordement (calcul `fits` avec l'historique allégé) et comme `on_overflow` d'un cas d'agent : non fait, à décider avec P7.
 - Le marqueur compte les tokens par l'estimation `chars_per_token`, pas par le tokenizer du modèle.
+
+## Revue
+
+### Passe 1 (2026-12-21, SHA revu 95619613, CI absente)
+Branche rebasée sur origin/main 633052e2 (v2.7.0, sans conflit) ; branche non poussée, pas de CI de branche sur ce SHA.
+- Rejeté · medium · second avis 1 (`_auto_clear` jamais remis à False au reset ni au scénario) : `reset()` et `launch_scenario()` passent par `_reconfigure` → `_apply_launch_config`, qui le remet à False ; couvert par `test_the_option_is_unticked_by_default_and_set_by_its_route` (reset) et `test_a_scenario_unticks_the_option_and_undoing_a_reset_ticks_it_again[scenario]`.
+- Rejeté · medium · second avis 2 (résumé tronqué complété par « Rien à signaler. ») : un appel coupé à `compaction_max_tokens` rend `_ModelOutput("limit")` sans texte (chemins local et cloud) ; `_summarize` renvoie alors `limit`, la compaction échoue et l'historique reste. Aucun résumé tronqué n'arrive à `sectioned` ; prouvé par `test_a_summary_cut_at_its_bound_is_never_sectioned_nor_kept`.
+- Important · low-medium · second avis 3 (titre cherché par sous-chaîne dans tout le texte) : corrigé, un titre ne compte que sur sa propre ligne (`##`, `**…:**` ou `Titre:` acceptés) ; test `test_a_title_counts_only_on_a_line_of_its_own`.
+- Nit · low · second avis 4 (critère 1 de `stories.yaml` dit « cause compaction », le code émet `clear_tool_results`) : gardé (décision 5, plus juste : la cause dit ce qui a changé, valeur ajoutée à `PrefixCause` avec ses textes fr/en/de). **À amender par Anaël** : le critère 1 de l'entrée P6 de `stories.yaml` doit dire « cause `clear_tool_results` ».
+- Important · low-medium · second avis 5 (`agent_eval/draft.py` : un retrait posait `history.compacted` et la note « compacted ») : corrigé, un `history_compacted` de stratégie `clear_tool_results` est ignoré (le brouillon ne garde aucun résultat d'outil) ; tests `test_clearing_the_old_tool_results_keeps_the_history_without_a_note`, `test_a_clearing_between_an_overflow_and_its_resend_is_not_its_strategy`.
+- Nit · low · second avis 6 (`replayGone` sans test) : reporté à P7. Le serveur factice des E2E ne produit pas de résultat d'outil assez long pour un retrait automatique ; côté session, `test_the_automatic_clearing_runs_before_the_first_call_only_when_ticked` vérifie que le retrait automatique porte le `turn_id` du tour et garde `_last`, et le retrait du menu `turn_id` nul. Vérification à faire avec P7 : retrait automatique dans un tour, puis « Rejouer » actif dans la Vue humain.
+- Nit · low · second avis 7 (`setOption` envoyait toute option de `short_memory` vers `/auto_clear`) : corrigé, seul l'id `short_memory.auto_clear` y va ; un autre id ne poste rien et redessine la carte.
+- Nit · low · second avis 8 (`clear_tool_results(keep=0)` effaçait le dernier échange) : corrigé, `keep` borné à 1 dans la fonction ; test réaligné `test_keep_zero_or_less_still_keeps_the_last_exchange_whole`.
+- Nit · low · revue : « Annuler » une réinitialisation ne rendait pas l'option cochée (`_auto_clear` absent de `undo.ATTRS`), et la fin d'un run de cas d'agent la laissait décochée (`CaseConfigSnapshot`) : corrigé (attribut ajouté aux deux) ; test `…[undo]`.
+- Complexité : 0 constat (`clear_tool_results` linéaire en étapes, appelée une fois par tour et par `compaction_state`).
