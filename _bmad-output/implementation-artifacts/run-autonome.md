@@ -494,3 +494,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:58 · J6 · review · passe 2 (Sonnet) : correctif de passe 1 juste ; doc J12 réalignée (« Rendre actif » pour l'embedding) ; rebasé sur J12 · 307e68d4
 - 2026-12-21 04:08 · J6 · CI · verte · 307e68d4
 - 2026-12-21 04:08 · J6 · fusion · PR #312 MERGED f59fe525 · f59fe525
+- 2026-12-21 04:09 · J14 · dev · lancé (Sonnet, fiche puis code) ; RAM libre 4,3 Go · f59fe525
