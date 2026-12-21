@@ -254,7 +254,7 @@ from harness_lab.rag.corpus import (
 )
 from harness_lab.rag.retriever import Excerpt, SqliteVecRetriever
 from harness_lab.scenarios import EMPTY_PROGRAM, FULL_JOURNEY, ScenariosContent, load_scenarios
-from harness_lab.session import compaction, guide, llm_lab, llm_structured, undo
+from harness_lab.session import active_models, compaction, guide, llm_lab, llm_structured, undo
 from harness_lab.session.effects import (
     AuditAppend,
     Effect,
@@ -1099,7 +1099,15 @@ class AppSession:
         self._decision_transport: Any = None
         self._decision_key: Callable[[], str | None] = rag_decision.read_key
         self._downloading_target: str | None = None  # J1: the `download_model` target in flight
-        self._rerank_model: RerankerModel | None = None
+        self._rerank_model: RerankerModel | None = None  # J5: the brick's, active_models first
+        self._declared_rerank_model: RerankerModel | None = (
+            None  # J5: `[rag.reranker]`'s (workshop)
+        )
+        self._rerank_stale: str | None = (
+            None  # J5: an `active_models.reranking` id no longer declared
+        )
+        self._active_unsaved: dict[str, str] = {}  # J5: choices settings.json refused
+        self._rerank_fallback: RerankerModel | None = None  # J5: loaded before a swap
         self._rerank_config_error: str | None = None
         self._rerank_missing: list[ModelFile] = []
         self._rerank_missing_text: str | None = None  # its reason, read with the files
@@ -3585,7 +3593,8 @@ class AppSession:
         """Story 15 (AD-19): its texts, then `[rag.embedding]`, then the index and the model's
         files. Invalid: the brick is unavailable with the reason, never a crash. Story 16:
         `[rag.reranker]` first, whose error makes only the sub-option unavailable."""
-        self._rerank_model, self._rerank_config_error = self.cfg.rag_reranker
+        _, self._rerank_config_error = self.cfg.rag_reranker
+        self._resolve_reranker()
         self._rerank_refresh()  # before any early return: the sub-option says why
         try:
             self._rag_content = self._localized(load_rag_content)
@@ -3687,6 +3696,99 @@ class AppSession:
             _missing_model_fr("embedding", model.label_text, missing) if missing else None
         )
         return kind, reason, chunks, longest, missing, missing_text
+
+    def _resolve_reranker(self) -> None:
+        """J5: the brick's reranker (`active_models.reranking` first, else `[rag.reranker]`),
+        and the toml's own, which the RAG workshop keeps (D1 A)."""
+        choice = active_models.resolve_reranker(self.cfg, self._active_unsaved)
+        self._declared_rerank_model = choice.declared
+        self._rerank_model, self._rerank_stale = choice.active, choice.stale
+
+    def _declared_rerank_offers(self) -> tuple[str | None, dict[str, str] | None]:
+        """J5 (D1 A): the note and the « Télécharger » of the workshop's « declared » reranking
+        option, which is `[rag.reranker]`'s whichever model the brick serves."""
+        declared, active = self._declared_rerank_model, self._rerank_model
+        if declared is not None and active is not None and declared.id == active.id:
+            return self._rerank_static_reason(), (self._rerank_card() or {}).get("download")
+        if declared is None:
+            return self._rerank_config_error or Message("session.rerank.not_configured"), None
+        missing = download_module.missing_files(declared.files, config.models_dir())
+        if not missing:
+            return None, None
+        tail = Message("session.rag.works_without_reranking")
+        note = _missing_model_fr("reranking", declared.label_text, missing, tail)
+        content = self._rag_content
+        if content is None:
+            return note, None
+        size_mb = max(1, round(sum(f.size for f in missing) / 1_000_000))
+        return note, {
+            "target": RERANK_TARGET,
+            "label_text": content.rerank_download_label_text.format(size_mb=size_mb),
+        }
+
+    def select_other_model(self, category: str, model_id: str) -> Message:
+        """J5 (class b): makes `model_id` the model of `category` that the brick serves. `idle`
+        only; a model absent from the disk is refused; the memory budget is checked while the
+        old reranker is still loaded, a refusal in figures keeps it and writes nothing. Then the
+        old one is released, `settings.json` written (`active_models`, merged) and the new one
+        loaded on the worker when reranking is wanted; its load failing brings the old one
+        back (`_sync_reranker`). `KeyError`: unknown id. Raises `SendRefused`."""
+        if category not in active_models.ACTIVABLE_CATEGORIES:
+            raise SendRefused(Message("other_models.active.no_consumer"))
+        model = active_models.reranker_candidates(self.cfg).get(model_id)
+        if model is None:
+            raise KeyError(model_id)
+        absent = active_models.absent_refusal(model)
+        if absent is not None:
+            raise SendRefused(absent)
+        with self._lock:  # one hold: no turn starts, no load lands, between check and swap
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+            current, old = self._rerank_model, self._reranker
+            if current is not None and current.id == model.id and self._rerank_stale is None:
+                return Message("other_models.active.already", model=model.label_text)
+            swap = current is None or current.id != model.id
+            if swap and old is not None:
+                refusal = active_models.budget_refusal(self._load_registry, model, current)
+                if refusal is not None:
+                    raise SendRefused(refusal)
+            if swap:
+                self._reranker, self._rerank_model, self._rerank_load_error = None, model, None
+                self._rerank_fallback = current if old is not None else None
+            else:
+                old = None
+            self._rerank_stale = None
+        if old is not None:
+            self._close_reranker(old)
+        failed = active_models.record(category, model_id, self._active_unsaved)
+        if failed is not None:
+            self._error(
+                Message("session.settings.unwritable"),
+                failed,
+                Message("other_models.active.not_saved", model=model.label_text),
+            )
+        self._rag_refresh()
+        self._request_rag_sync()
+        self._emit_bricks()
+        self._emit_architecture()
+        key = "applied" if failed is None else "not_saved"
+        return Message(f"other_models.active.{key}", model=model.label_text)
+
+    def _rerank_revert(self, failed: RerankerModel, fallback: RerankerModel, reason: str) -> None:
+        """J5: the reranker just made active could not load: the one it replaced is the
+        brick's again (and in `settings.json`), said in writing; the caller loads it."""
+        with self._lock:
+            if self._rerank_model is None or self._rerank_model.id != failed.id:
+                return
+            self._rerank_model, self._rerank_load_error = fallback, None
+        active_models.record("reranking", fallback.id, self._active_unsaved)
+        with scoped(brick="rag", component=RAG_RERANKER):
+            self._error(
+                Message("other_models.active.load_failed", model=failed.label_text),
+                reason,
+                Message("other_models.active.reverted", current=fallback.label_text),
+            )
+        self._rerank_refresh()
 
     def _rerank_refresh(self) -> None:
         """Story 16: the reranker's files read again, and the reason they give."""
@@ -3992,8 +4094,10 @@ class AppSession:
         download = None
         if model is not None and missing:
             size_mb = max(1, round(sum(f.size for f in missing) / 1_000_000))
+            declared = self._declared_rerank_model
+            same = declared is not None and model is not None and declared.id == model.id
             download = {
-                "target": RERANK_TARGET,
+                "target": RERANK_TARGET if same else f"rag_lab_reranker:{model.id}",
                 "label_text": content.rerank_download_label_text.format(size_mb=size_mb),
             }
         return {
@@ -4295,11 +4399,19 @@ class AppSession:
         elif reranker is None and error is None:  # a refusal waits for a new request
             loaded, error = self._load_reranker(model)
             with self._lock:
-                still = "rag" in self._wanted and self._rag_rerank  # switched off meanwhile?
+                # Switched off meanwhile, or another model made active (J5): not kept.
+                current = self._rerank_model is not None and self._rerank_model.id == model.id
+                still = "rag" in self._wanted and self._rag_rerank and current
                 if still:
                     self._reranker, self._rerank_load_error = loaded, error
+                fallback = self._rerank_fallback if current else None
+                if current:
+                    self._rerank_fallback = None
             if not still:
                 self._close_reranker(loaded)
+            elif loaded is None and fallback is not None and error is not None:
+                self._rerank_revert(model, fallback, error)  # J5: the old one comes back
+                self._sync_reranker()
             changed = True
         with self._lock:
             changed = changed or self._rerank_loading
@@ -8440,12 +8552,14 @@ class AppSession:
         in the session's language. Nothing is loaded, nothing goes out on the network."""
         with self._lock:
             downloading = self._downloading_target if self.state == "download" else None
+            unsaved = dict(self._active_unsaved)
         return other_models_module.other_models(
             self.cfg,
             self._language,
             download_target=downloading,
             decision_installed=self._decision_installed(),
             openrouter_key=self._decision_key() is not None,
+            active_unsaved=unsaved,
         )
 
     def _guardrail_target_access(
@@ -8512,7 +8626,7 @@ class AppSession:
         if target not in (RAG_TARGET, RERANK_TARGET) or "rag" not in self._bricks:
             raise KeyError(target)
         rerank = target == RERANK_TARGET  # story 16: the reranking model
-        model = self._rerank_model if rerank else self._rag_model
+        model = self._declared_rerank_model if rerank else self._rag_model
         noun = self._model_noun(rerank)
         if model is None:
             raise SendRefused(
@@ -12075,10 +12189,9 @@ class AppSession:
         # Lot 5c-4: « Télécharger » in the stage, the RAG card's own offer (its target).
         embedding.download = self._rag_offers()["download"]
         rerank = options[("rerank", "declared")]
-        if self._rerank_model is not None:
-            rerank.label_text = self._rerank_model.label_text
-        rerank.note_text = self._rerank_static_reason()
-        rerank.download = (self._rerank_card() or {}).get("download")
+        if self._declared_rerank_model is not None:
+            rerank.label_text = self._declared_rerank_model.label_text
+        rerank.note_text, rerank.download = self._declared_rerank_offers()
         # Lot 5c-3: the generation by the workshop's active model, named after it; without a
         # model loaded, it can still be chosen, its stage skipped (the note says so).
         generation = options[("generation", "active")]
@@ -13428,12 +13541,11 @@ class AppSession:
                 state.available, state.reason_text = False, absent
             state.download = self._rag_lab_decision_download(texts, model)
         sieve = options[("passage_filter", "local")]
-        if self._rerank_model is not None:
+        if self._declared_rerank_model is not None:
             sieve.label_text = self._t(
-                "session.rag_lab.filter_label", model=self._rerank_model.label_text
+                "session.rag_lab.filter_label", model=self._declared_rerank_model.label_text
             )
-        sieve.note_text = self._rerank_static_reason()
-        sieve.download = (self._rerank_card() or {}).get("download")
+        sieve.note_text, sieve.download = self._declared_rerank_offers()
         has_key = self._decision_key() is not None
         models = self.cfg.rag_lab_decision_models
         for kind, role in (
@@ -14389,13 +14501,15 @@ class AppSession:
         lab_model = self.cfg.rag_lab_reranker(option)
         if lab_model is not None:
             return self._rag_lab_declared_reranker_lent(lab_model, loans)
-        model = self._rerank_model
+        model = self._declared_rerank_model
         if option != "declared" or model is None:
             raise rag_lab.StageSkipped(
                 self._rerank_config_error or Message("session.rag_lab.no_reranker")
             )
         with self._lock:
-            borrowed = self._reranker
+            # J5 (D1 A): the brick's loaded reranker only when it is the toml's own.
+            active = self._rerank_model
+            borrowed = self._reranker if active is not None and active.id == model.id else None
         missing = download_module.missing_files(model.files, config.models_dir())
         unavailable = None
         if missing:

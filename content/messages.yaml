@@ -2141,6 +2141,7 @@ web:
   origin_refused: Origine refusée.
   json_expected: JSON attendu.
   model_ref_missing: "Intention invalide : indiquez le modèle choisi (ref) ou le chemin (path)."
+  other_model_unknown: "Intention invalide : ce modèle n'existe pas dans cette catégorie."
   settings_not_saved: "Réglage non enregistré : {cause}."
   audit_unreadable: "Le journal d'audit ({path}) est illisible : {cause}"
   cloud_test:
@@ -2704,6 +2705,17 @@ other_models:
     key_missing: "Demande une clé OpenRouter, à placer dans la variable d'environnement {env} de ce poste."
     fastembed_missing: "Le paquet fastembed n'est pas installé sur ce poste : demandez à votre formateur."
     fastembed_folder: "Copiez le modèle à la main dans {folder} : HarnessLab ne le télécharge jamais."
+  active:
+    stale: "Le modèle choisi ({id}) n'existe plus : le modèle déclaré dans la configuration sert à sa place."
+    decision_none: "Aucun tour du Harnais ne passe par un modèle de décision pour l'instant."
+    no_consumer: "Aucun tour du Harnais ne passe par un modèle de décision pour l'instant."
+    already: "{model} est déjà le modèle actif."
+    absent: "{model} n'est pas sur le disque ({files}, dossier {folder}) : téléchargez-le d'abord."
+    refused_budget: "{refusal} {current} reste actif."
+    not_saved: "{model} sert pour cette séance, mais le choix n'a pas pu être enregistré dans settings.json."
+    applied: "{model} sert désormais le reranking de la brique."
+    load_failed: "{model} n'a pas pu être chargé."
+    reverted: "Le choix est annulé : {current} sert de nouveau le reranking de la brique."
   undeclared_roles:
     embedding: Embedding (lu dans l'en-tête du fichier)
     reranking: Reranking (lu dans l'en-tête du fichier)

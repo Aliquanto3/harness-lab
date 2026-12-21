@@ -127,6 +127,7 @@
 .om-reason,
 .om-progress,
 .om-notice,
+.om-consequence,
 .om-help {
   margin: 0;
 }
@@ -207,4 +208,17 @@
 
 .om-path {
   overflow-wrap: anywhere;
+}
+
+/* J5: « Rendre actif » and the consequence written before its confirmation. */
+.om-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  align-items: center;
+}
+
+.om-consequence {
+  flex: 1 1 100%;
+  color: var(--color-ink);
 }

@@ -304,6 +304,13 @@ class ContextWindowIntention(BaseModel):
     window: Literal[config.WINDOW_CHOICES]  # type: ignore[valid-type]
 
 
+class SelectOtherModelIntention(BaseModel):
+    """J5 (SPEC contract 3): `{category, id}`, the model of a category that the brick serves."""
+
+    category: Literal["reranking", "decision"]
+    id: str = Field(min_length=1, max_length=200)
+
+
 class ClaudeCacheIntention(BaseModel):
     """V1.3 story 5: Claude's prompt cache setting."""
 
@@ -1538,6 +1545,27 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
         return {"switching": future is not None, "message_text": shown(message_text)}
+
+    @app.post("/api/intentions/select_other_model")
+    def select_other_model(intention: SelectOtherModelIntention) -> dict[str, object]:
+        """J5, class (b): the model of `category` that the brick serves, written in
+        `settings.json` (`active_models`). `idle` only; refused with its reason when the
+        model is not on the disk or the memory budget does not allow it (the old one stays)."""
+        _diagnostic_class_b()
+        try:
+            message_text = app_session.select_other_model(intention.category, intention.id)
+        except KeyError:
+            raise HTTPException(status_code=422, detail=t("web.other_model_unknown")) from None
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        return {
+            "category": intention.category,
+            "id": intention.id,
+            "active": True,
+            "message_text": shown(message_text),
+        }
 
     @app.post("/api/intentions/claude_cache")
     def claude_cache(intention: ClaudeCacheIntention) -> dict[str, object]:

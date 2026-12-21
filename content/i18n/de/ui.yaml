@@ -2122,6 +2122,12 @@ diagnostic:
       request_failed: "Die Anfrage ist fehlgeschlagen: Der Server antwortet nicht."
       request_refused: "Der Server hat die Anfrage abgelehnt. Versuchen Sie es gleich noch einmal."
       failed_detail: "Die Einzelheiten stehen im Ereignisprotokoll (unten in Orchestrierung)."
+      make_active: "Aktiv setzen"
+      make_active_named: "Aktiv setzen: {name}"
+      make_active_consequence: "Der nächste Durchgang mit Reranking läuft über dieses Modell. Nichts muss neu gemacht werden."
+      make_active_confirm: "Bestätigen"
+      make_active_cancel: "Abbrechen"
+      make_active_not_idle: "Nur im Ruhezustand möglich: Warten Sie das Ende des laufenden Durchgangs oder Ladens ab."
     undeclared:
       title: "Auf der Festplatte gefunden, nicht deklariert ({count})"
       help: "Diese Dateien liegen im Modellordner, aber keine Karte deklariert sie: HarnessLab verwendet sie nicht. Um sie zu nutzen, fügen Sie ihre Beschreibung der Modellkonfiguration hinzu (fragen Sie Ihre Trainerin oder Ihren Trainer)."

@@ -700,6 +700,10 @@ class EmbeddingModel(LocalModelSpec):
     passage_prefix: str = ""
 
 
+# J5 (SPEC contract 3): the categories `settings.json` `active_models` may name (the guardrails'
+# are reserved, D5; embedding and compression come with J6 and the compression lot).
+ACTIVE_MODEL_CATEGORIES = ("embedding", "reranking", "decision", "compression")
+
 # Lot 5c-1: `[[rag_lab.embeddings]]`, the workshop's own embedding models: their id is an
 # option of the Embedding stage, never one of its other options, at most this long. Lot 5c-2:
 # `[[rag_lab.rerankers]]`, the same for the Reranking stage, whose only option is `declared`.
@@ -1980,6 +1984,20 @@ class Config:
             return {"kind": str(value["kind"]), "ref": str(value.get("ref") or "")}
         return {"kind": "file", "ref": str(value)} if isinstance(value, str) and value else None
 
+    @property
+    def active_models(self) -> dict[str, str]:
+        """J5 (SPEC contract 3): `{category: id}` of `settings.json`, read at each call (the
+        merged `values` are fixed at startup). Tolerant: a non-object, an unknown category, a
+        reserved one (`guardrail_*`, D5) or a value that is no non-empty string is ignored."""
+        raw = read_settings().get("active_models")
+        if not isinstance(raw, dict):
+            return {}
+        return {
+            key: value
+            for key, value in raw.items()
+            if key in ACTIVE_MODEL_CATEGORIES and isinstance(value, str) and value
+        }
+
 
 def cloud_window(entry: CloudModel, configured: int) -> tuple[int, str]:
     """AD-9: min(`window` or the configured window, `context`, `tpm // 2`), and its source."""
@@ -2079,11 +2097,29 @@ def read_settings() -> dict[str, Any]:
     return settings if isinstance(settings, dict) else {}
 
 
-def save_setting(key: str, value: Any) -> None:
-    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
-    atomic replace. Raises OSError on write failure (the file is then left as it was)."""
+def _settings_for_write() -> dict[str, Any]:
+    """settings.json read before a write. An existing file that is no JSON object (`read_settings`
+    gives `{}`) raises OSError: rewriting it would lose its other keys (J5 review)."""
+    path = settings_path()
     with _SETTINGS_LOCK:
         settings = read_settings()
+        if not settings and path.exists():
+            try:
+                raw = path.read_text(encoding="utf-8")
+                unreadable = not isinstance(json.loads(raw), dict)
+            except ValueError:  # JSONDecodeError, UnicodeDecodeError
+                unreadable = True
+            if unreadable:
+                raise OSError(f"{path.name} is not a JSON object: left as it is")
+    return settings
+
+
+def save_setting(key: str, value: Any) -> None:
+    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
+    atomic replace. Raises OSError on write failure, or when the existing file cannot be read
+    (the file is then left as it was)."""
+    with _SETTINGS_LOCK:
+        settings = _settings_for_write()
         settings[key] = value
         _write_settings(settings)
 
@@ -2091,9 +2127,9 @@ def save_setting(key: str, value: Any) -> None:
 def merge_setting(key: str, entries: dict[str, Any]) -> None:
     """C3 (F4): adds `entries` to the object held by `key` (others kept; a non-object is
     replaced), the read and the write under the same `_SETTINGS_LOCK`, by an atomic replace.
-    Raises OSError on write failure."""
+    Raises OSError on write failure, or when the existing file cannot be read."""
     with _SETTINGS_LOCK:
-        settings = read_settings()
+        settings = _settings_for_write()
         current = settings.get(key)
         settings[key] = {**(current if isinstance(current, dict) else {}), **entries}
         _write_settings(settings)

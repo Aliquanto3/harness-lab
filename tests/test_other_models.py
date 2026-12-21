@@ -159,7 +159,11 @@ def test_the_openrouter_decision_api_is_a_cloud_card_greyed_without_a_key(cfg, p
     )
     assert card["download_target"] is None and card["files_mb"] is None
     with_key = _by_key(_read(cfg, openrouter_key=True))["decision:openrouter"]
-    assert with_key["state"] == "available" and with_key["reason_text"] is None
+    assert with_key["state"] == "available" and with_key["activable"] is False
+    # J5: nothing in the brick serves a decision model, and the card says so.
+    assert with_key["reason_text"] == (
+        "Aucun tour du Harnais ne passe par un modèle de décision pour l'instant."
+    )
 
 
 def test_a_missing_extra_makes_its_models_unavailable_with_the_command(cfg, monkeypatch):
@@ -188,7 +192,9 @@ def test_a_model_whose_files_are_all_there_is_available(cfg, packages):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * f.size)
     card = _by_key(_read(cfg))["reranking:bge-reranker-v2-m3-q4_k_m"]
-    assert card["state"] == "available" and card["reason_text"] is None
+    # J5: the toml's reranker serves the brick until another is made active.
+    assert card["state"] == "active" and card["reason_text"] is None
+    assert card["activable"] is False
 
 
 def test_the_model_being_downloaded_says_so(cfg, packages):

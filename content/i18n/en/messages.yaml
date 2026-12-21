@@ -2111,6 +2111,7 @@ web:
   origin_refused: Origin refused.
   json_expected: JSON expected.
   model_ref_missing: "Invalid intention: give the chosen model (ref) or the path (path)."
+  other_model_unknown: "Invalid intention: this model does not exist in this category."
   settings_not_saved: "Setting not saved: {cause}."
   audit_unreadable: "The audit log ({path}) is unreadable: {cause}"
   cloud_test:
@@ -2660,6 +2661,17 @@ other_models:
     key_missing: "Needs an OpenRouter key, to be set in the {env} environment variable of this computer."
     fastembed_missing: "The fastembed package is not installed on this workstation: ask your trainer."
     fastembed_folder: "Copy the model by hand into {folder}: HarnessLab never downloads it."
+  active:
+    stale: "The chosen model ({id}) no longer exists: the one declared in the configuration serves instead."
+    decision_none: "No turn of the Harness goes through a decision model for now."
+    no_consumer: "No turn of the Harness goes through a decision model for now."
+    already: "{model} is already the active model."
+    absent: "{model} is not on the disk ({files}, folder {folder}): download it first."
+    refused_budget: "{refusal} {current} stays active."
+    not_saved: "{model} serves for this session, but the choice could not be saved in settings.json."
+    applied: "{model} now serves the brick's reranking."
+    load_failed: "{model} could not be loaded."
+    reverted: "The choice is undone: {current} serves the brick's reranking again."
   undeclared_roles:
     embedding: Embedding (read from the file's header)
     reranking: Reranking (read from the file's header)

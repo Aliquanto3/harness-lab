@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,7 @@ from harness_lab.models import embedding as embedding_module
 from harness_lab.models import gguf_meta
 from harness_lab.models.download import missing_files
 from harness_lab.models.engine import pooling_of, specialized_role
+from harness_lab.session import active_models
 
 CATEGORIES = ("embedding", "reranking", "decision", "guardrail", "compression")
 
@@ -69,7 +70,7 @@ class OtherModel:
     state: str  # `active` | `available` | `to_download` | `downloading` | `unavailable`
     reason_text: str | None
     download_target: str | None
-    activable: bool  # `false` until J5
+    activable: bool  # J5: « Rendre actif » is offered (a local reranker on the disk, not active)
     declared: bool
 
     def as_dict(self) -> dict[str, Any]:
@@ -101,14 +102,17 @@ def other_models(
     download_target: str | None = None,
     decision_installed: bool | None = None,
     openrouter_key: bool | None = None,
+    active_unsaved: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The registry in `lang`: `{"categories", "models", "undeclared"}`.
 
     `download_target`: the `download_model` target now being downloaded (the session's), so
     its card says `downloading`. `decision_installed` and `openrouter_key`: what the session
-    knows of the `decision` extra and of the OpenRouter key; read here when not given."""
+    knows of the `decision` extra and of the OpenRouter key; read here when not given.
+    `active_unsaved`: the session's choices settings.json refused (J5), which it serves."""
     lang = config.as_language(lang)
     build = _Builder(cfg, lang, download_target, decision_installed, openrouter_key)
+    build.active_unsaved = active_unsaved or {}
     models = build.models()
     counts = {category: 0 for category in CATEGORIES}
     for model in models:
@@ -143,6 +147,7 @@ class _Builder:
         self.openrouter_key = openrouter_key
         self.dest = config.models_dir()
         self.files: list[Path] = []  # every file a declared model owns, for the fusion by path
+        self.active_unsaved: dict[str, str] = {}
 
     def t(self, key: str, **kw: Any) -> str:
         return msg(f"other_models.{key}", self.lang, **kw)
@@ -289,8 +294,12 @@ class _Builder:
         )
 
     def _rerankers(self) -> list[OtherModel]:
+        """J5: the brick's reranker is the `active_models` one, else the toml's. The active card
+        says `active` and gains « Rendre actif » on the others that are on the disk; a stale
+        `active_models` id puts its warning on the toml's card."""
         out = []
-        brick, _ = self.cfg.rag_reranker
+        choice = active_models.resolve_reranker(self.cfg, self.active_unsaved)
+        brick = choice.declared
         if brick is not None:
             out.append(
                 self._local(
@@ -316,7 +325,26 @@ class _Builder:
                     ram_source="dev",
                 )
             )
-        return out
+        return [self._activation(card, choice) for card in out]
+
+    def _activation(self, card: OtherModel, choice: active_models.RerankerChoice) -> OtherModel:
+        model_id = card.key.split(":", 1)[1]
+        active = choice.active
+        if active is not None and model_id == active.id:
+            used_by = card.used_by
+            if not any(u["label_text"] == self.t("used_by.rag_rerank") for u in used_by):
+                used_by = [self.used("brick", "rag_rerank"), *used_by]
+            reason = card.reason_text
+            if choice.stale and choice.declared and choice.declared.id == model_id:
+                reason = self.t("active.stale", id=choice.stale)
+            if card.state == "available":
+                return replace(card, state="active", reason_text=reason, used_by=used_by)
+            return replace(card, used_by=used_by)
+        used_by = [u for u in card.used_by if u["where"] != "brick"]
+        card = replace(card, used_by=used_by or card.used_by)
+        if card.state == "available":
+            return replace(card, activable=True)
+        return card
 
     def _decision(self) -> list[OtherModel]:
         out = []
@@ -334,7 +362,13 @@ class _Builder:
                 )
             )
         out.append(self._openrouter())
-        return out
+        # J5: no turn of the brick uses a decision model: nothing to make active, said on the card.
+        return [
+            replace(m, reason_text=m.reason_text or self.t("active.decision_none"))
+            if m.state in ("available", "active")
+            else m
+            for m in out
+        ]
 
     def _openrouter(self) -> OtherModel:
         """The decision API of OpenRouter: the cloud counterpart of the local classifier,
