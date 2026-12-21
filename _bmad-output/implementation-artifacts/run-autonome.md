@@ -338,3 +338,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:24 · P5 · second-avis · relecture de la fiche lancée (Haiku) · 8a365ad5
 - 2026-12-21 01:26 · K4 · second-avis · 3 medium (deux réponses vides dites identiques, cloud sans prix : deux appels payants non annoncés, verdict au-dessus des voies), 4 low · 5f9f6e19
 - 2026-12-21 01:26 · K4 · review · lancé (Opus) · 5f9f6e19
+- 2026-12-21 01:26 · K3 · second-avis · 5 medium (repère sans la mémoire de contexte comptée par le refus : « Moyen » puis refusé, même écart pour Ollama, test qui fige l'écart, repère rogné en vue compacte, aucun E2E), 4 low · 047daf29
+- 2026-12-21 01:26 · K3 · review · lancé (Opus) · 047daf29
