@@ -487,3 +487,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:44 · J5 · décision · à trancher par Anaël : budget vérifié dès le clic même sans reranker chargé (recommandé, petit correctif) ou refus au premier chargement (actuel) · —
 - 2026-12-21 03:45 · J6 · second-avis · 1 « high » écarté par l'orchestrateur (reconstruire avec le modèle du toml réécrit l'index livré : comportement d'avant J6, c'est ainsi qu'il est produit), 2 medium (course avec un chargement d'embedding en cours, tests RAG cités non réalignés), 5 low · 6b205ceb
 - 2026-12-21 03:45 · J6 · review · passe 1 lancée (Opus) · 6b205ceb
+- 2026-12-21 03:56 · J6 · review · passe 1 (Opus) : 2 Important corrigés (chargement en cours de l'ancien embedding gardé après la bascule ; autre modèle pouvant écrire l'index livré si [rag.embedding] invalide), 4 low corrigés, 2 rejetés ; 7268 tests, E2E rag rag_lab_no_index 79/79, other_models 53/53 · 9a8ace69
+- 2026-12-21 03:56 · J6 · review · passe 2 lancée (Sonnet, ciblée) · 9a8ace69
