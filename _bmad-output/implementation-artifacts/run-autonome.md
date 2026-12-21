@@ -351,3 +351,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:31 · K7 · dev · lancé (Sonnet), RAM libre 5,1 Go · d1e3f461
 - 2026-12-21 01:33 · Q13 · review · passe 1 (Opus) : 5 Important corrigés (version lue dans le paquet : 2.7.0 au lieu de 2.0.0, aussi pour OTel ; profils no_hr par défaut et all par l'API ; refus écrit si seulement des pages RH), 4 low corrigés, 1 rejeté ; choix des profils à confirmer par Anaël ; PR #298 · d373d555
 - 2026-12-21 01:33 · Q13 · review · passe 2 lancée (Sonnet, ciblée) · d373d555
+- 2026-12-21 01:33 · P6 · review · passe 1 (Opus) : 2 Important corrigés (titre reconnu en début de ligne, retrait ne marque plus un cas comme compacté), 5 low corrigés ou reportés à P7, 2 rejetés avec preuve ; critère 1 à amender par Anaël ; E2E 50/50, c1_tous_scenarios 650/650 ; PR #299 · 18069ab5
+- 2026-12-21 01:33 · P6 · review · passe 2 lancée (Sonnet, ciblée) · 18069ab5
