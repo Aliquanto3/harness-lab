@@ -517,3 +517,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 07:58 · Q10 · dev · fini (Sonnet) : script du banc des quatre structures, borne et bloc toml proposés sans écrire harness-lab.toml, gabarit « non mesuré » ; 22 tests · 0ff52bdf
 - 2026-12-21 07:58 · Q10 · second-avis · lancé (Haiku) · 0ff52bdf
 - 2026-12-21 07:58 · Q10 · attente humaine · lancer le banc sur le PC cible (commande en tête de banc-structures-locales.md), valider l'objectif de 2 min et la borne avant de l'écrire dans harness-lab.toml · 0ff52bdf
+- 2026-12-21 08:00 · Z2 · review · passe 1 (Opus) : 0 Important, 2 low corrigés (phrase entière sans modèle actif, docstring) ; E2E other_models 53/53, échecs précédents instables (53/53 aussi sur main seul) · 848aaaf6
+- 2026-12-21 08:00 · Z2 · PR · #313 ouverte, CI lancée · 848aaaf6
