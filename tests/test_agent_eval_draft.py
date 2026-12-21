@@ -448,6 +448,48 @@ def test_a_sliding_window_removes_the_exchanges_it_removed():
     assert d.history_note == "compacted" and d.history_available
 
 
+def clearing(j: J, turn: str | None = None) -> int:
+    """P6: the old tool results cleared, every exchange kept (« Compacter ▾ » or a turn)."""
+    return j.add(
+        "history_compacted",
+        {
+            "strategy": "clear_tool_results",
+            "removed_turn_ids": [],
+            "summary_text": None,
+            "before_tokens": 10,
+            "after_tokens": 5,
+            "message_text": "m",
+        },
+        turn,
+    )
+
+
+def test_clearing_the_old_tool_results_keeps_the_history_without_a_note():
+    j = J()
+    for i in (1, 2, 3):
+        j.exchange(f"t{i}", f"q{i}", f"a{i}")
+    clearing(j)
+    j.start("t4")
+    j.end("t4")
+    d = draft(j, "t4")
+    assert [h.user for h in d.history] == ["q1", "q2", "q3"]
+    assert d.history_available and d.history_note is None and d.on_overflow == "none"
+
+
+def test_a_clearing_between_an_overflow_and_its_resend_is_not_its_strategy():
+    j = J()
+    j.exchange("t1", "q1", "a1")
+    j.start("t2", "Question longue")
+    j.end("t2", "overflow")
+    clearing(j)
+    j.start("t3", "Question longue")
+    j.call("t3", "ok")
+    j.end("t3")
+    d = draft(j, "t3")
+    assert d.on_overflow == "none" and d.verdict_turn_ids == ["t3"]
+    assert [h.user for h in d.history] == ["q1"] and d.history_note is None
+
+
 def test_a_compaction_puts_the_summary_first():
     j = J()
     for i in (1, 2, 3):

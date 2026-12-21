@@ -153,6 +153,7 @@ session:
       cache_cleared: "The engine's cache was cleared on request (« Clear the cache » button): the whole context is read again."
       compaction: "The old exchanges were summarized (compaction): the history changed, the engine reads the context again from the history."
       sliding_window: "The oldest exchanges were removed (sliding window): the history changed, the engine reads the context again from the history."
+      clear_tool_results: "Old tool results were removed from the history: the history changed, the engine reads the context again from the history."
     evicted:
       stateless: ": this engine cannot save the state of the main context"
       failed: ": saving or restoring the state of the main context failed"
@@ -189,10 +190,14 @@ session:
       sliding_window:
         one: "keep only the recent exchanges (no call; the oldest one is removed)"
         other: "keep only the recent exchanges (no call; the {count} oldest are removed)"
+      clear_tool_results:
+        one: "remove the old tool result (no model call; ≈ {tokens} tokens freed)"
+        other: "remove the {count} old tool results (no model call; ≈ {tokens} tokens freed)"
       unavailable:
         single: "A single exchange: nothing to remove."
         too_few: "Not enough exchanges: the conversation already keeps only the most recent ones."
         still_too_long: "Even so, the message and the turn's results would not fit: shorten the message or try another strategy."
+        no_tool_results: "No old tool result to remove: only the recent exchanges have some, and they keep them."
   # AD-6: the name of a model capability a brick requires.
   capabilities:
     tool_call_parser: "tool calling ({parser})"
@@ -282,6 +287,20 @@ session:
       other: "{count} oldest removed without a summary (transcript too long)"
     failed: "The compaction failed."
     unchanged: "The conversation stays as it was; no message is sent again."
+    # P6: the first tier, the old tool results cleared without any model call.
+    cleared:
+      one: "{count} old tool result removed (≈ {tokens} tokens freed)"
+      other: "{count} old tool results removed (≈ {tokens} tokens freed)"
+    auto_cleared: "automatic removal: the gauge was at {percent}%, threshold {threshold}%"
+    marker: "[result removed: {tokens} tokens]"
+    auto_clear: "Automatically remove old tool results at {percent}%"
+    # P6: the summary's four sections, the titles the prompt asks for.
+    sections:
+      goal: "Goal"
+      decisions: "Decisions"
+      facts: "Established facts"
+      todo: "To do"
+      empty: "Nothing to report."
     transcript:
       previous: "Previous summary:"
       user: "User:"

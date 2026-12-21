@@ -35,6 +35,7 @@ ATTRS = (
     "_mcp_lazy",
     "_skills_history",
     "_rag_rerank",
+    "_auto_clear",
     "_trap_document",
     "_sent_rerank",
     "_sent_skills_history",

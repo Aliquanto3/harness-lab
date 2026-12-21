@@ -3,6 +3,8 @@
 Pure helpers of the session: which strategies apply and how many exchanges they keep
 (`compaction_plan`), the transcript the summary call reads (`transcript_entries`), and the
 local documentations still read in the history once old exchanges left it (`kept_docs`).
+Spec v2-agents P6: the first tier, `clear_tool_results` (the old tool results replaced by a
+marker, no model call, `clear_plan`), and the summary written in sections (`sectioned`).
 """
 
 from __future__ import annotations
@@ -10,8 +12,14 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any, Literal, NamedTuple
 
-Strategy = Literal["compaction", "sliding_window"]
+Strategy = Literal["compaction", "sliding_window", "clear_tool_results"]
+# The strategies that summarize or remove whole exchanges (`compaction_plan`, overflow cards).
 STRATEGIES: tuple[Strategy, ...] = ("compaction", "sliding_window")
+# P6: the first tier, which keeps every exchange and only clears their old tool results.
+CLEAR_TOOL_RESULTS: Strategy = "clear_tool_results"
+ALL_STRATEGIES: tuple[Strategy, ...] = (*STRATEGIES, CLEAR_TOOL_RESULTS)
+TOOL_RESULT = "tool_result"  # `SegmentKind.TOOL_RESULT`: the only steps the clearing touches
+SECTIONS = ("goal", "decisions", "facts", "todo")  # `session.compaction.sections.*`
 COMPONENT = "short_memory.compaction"  # the summary call's and the summary's component
 LOAD_TOOL_DOC = "load_tool_doc"  # the lazy loading meta-tool (AD-25)
 LABELS = ("previous", "user", "assistant", "tool")  # `session.compaction.transcript.*`
@@ -75,6 +83,95 @@ def compaction_plan(
         kept = _largest(1, n - 1, lambda k: fits(k, False))
         plans["sliding_window"] = Plan("sliding_window", True, kept, n - kept)
     return {s: plans[s] for s in STRATEGIES}
+
+
+class Cleared(NamedTuple):
+    """`clear_tool_results`' outcome: the history with its old tool results replaced, how
+    many were (`results`), their tokens before (`tokens`) and the tokens freed (`saved`,
+    their tokens minus the markers')."""
+
+    exchanges: tuple[Any, ...]
+    results: int
+    tokens: int
+    saved: int
+
+
+def clear_tool_results(
+    exchanges: Sequence[Any], keep: int, marker: str, count: Callable[[str], int]
+) -> Cleared:
+    """P6, pure: the tool results of every exchange but the `keep` most recent (at least one,
+    the last exchange stays whole) replaced by `marker` (`{tokens}`: the result's tokens by
+    `count`), without any model call. Only a tool result proper is cleared (a loaded
+    documentation or skill stays, the model still needs it), one already cleared is not
+    counted again. The exchanges are `NamedTuple`s with `steps`; a cleared step keeps its
+    other keys and gets `cleared` (its tokens)."""
+    cut = max(0, len(exchanges) - max(1, keep))
+    out: list[Any] = []
+    results = tokens = saved = 0
+    for i, ex in enumerate(exchanges):
+        if i >= cut or getattr(ex, "summary", False):
+            out.append(ex)
+            continue
+        steps = []
+        for step in ex.steps:
+            content = step.get("content")
+            clearable = (
+                step.get("role") == "tool"
+                and step.get("kind", TOOL_RESULT) == TOOL_RESULT
+                and "cleared" not in step
+                and isinstance(content, str)
+                and content
+            )
+            if not clearable:
+                steps.append(step)
+                continue
+            before = count(content)
+            text = marker.format(tokens=before)
+            if count(text) >= before:  # a marker as long as the result frees nothing
+                steps.append(step)
+                continue
+            kept = {k: v for k, v in step.items() if k != "compressed_from"}
+            steps.append(kept | {"content": text, "cleared": before})
+            results, tokens, saved = results + 1, tokens + before, saved + before - count(text)
+        changed = any(a is not b for a, b in zip(steps, ex.steps, strict=True))
+        out.append(ex._replace(steps=tuple(steps)) if changed else ex)
+    return Cleared(tuple(out), results, tokens, saved)
+
+
+def clear_plan(cleared: Cleared, n: int, keep: int) -> Plan:
+    """P6: the `clear_tool_results` choice for `n` exchanges; `removed` counts the tool
+    results it clears. Unavailable with no more exchanges than `keep` (`too_few`) or no
+    old tool result to clear (`no_tool_results`)."""
+    kept = min(keep, n)
+    if n <= keep:
+        return Plan(CLEAR_TOOL_RESULTS, False, kept, 0, "too_few")
+    if not cleared.results:
+        return Plan(CLEAR_TOOL_RESULTS, False, kept, 0, "no_tool_results")
+    return Plan(CLEAR_TOOL_RESULTS, True, kept, cleared.results)
+
+
+def _heading(line: str) -> str:
+    """A line read as a title: its `#`, `*` and trailing `:` left out, case folded."""
+    return line.strip().lstrip("#*").strip().rstrip(":*").strip().casefold()
+
+
+def sectioned(text: str, titles: dict[str, str], empty: str) -> str:
+    """P6: the summary in its four sections (`SECTIONS`, titles in the session's language).
+    The model is asked for them; a title counts only on a line of its own (« ## Objectif »,
+    « **Objectif :** »), never inside a sentence. A title it left out is added at the end
+    with `empty`, and a summary without any of them goes whole under the first one. The
+    caller passes as `empty` what is true of a missing section: nothing to report, or the
+    summary cut at its output bound."""
+    text = text.strip()
+    headings = {_heading(line) for line in text.splitlines()}
+    missing = [key for key in SECTIONS if titles[key].casefold() not in headings]
+    if not missing:
+        return text
+    if len(missing) == len(SECTIONS):
+        first, *rest = SECTIONS
+        parts = [f"## {titles[first]}\n{text}"] + [f"## {titles[k]}\n{empty}" for k in rest]
+        return "\n".join(parts)
+    return "\n".join([text, *(f"## {titles[k]}\n{empty}" for k in missing)])
 
 
 def transcript_entries(exchanges: Iterable[Any], labels: dict[str, str]) -> list[str]:

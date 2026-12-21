@@ -367,6 +367,7 @@ main:
       mcp: "Server"
       skills: "Skills"
       hooks: "Hooks"
+      short_memory: "Optionen"
     brick_off: "Baustein ausgeschaltet"
     options_summary:
       one: "{noun}: {count} von {total} aktiviert{mode}"
@@ -996,6 +997,7 @@ main:
       cache_cleared: "Cache geleert"
       compaction: "Kompaktierung"
       sliding_window: "gleitendes Fenster"
+      clear_tool_results: "alte Tool-Ergebnisse entfernt"
     hook_decisions:
       allow: "durchgelassen"
       modify: "geändert"

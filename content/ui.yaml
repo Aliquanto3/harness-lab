@@ -381,6 +381,7 @@ main:
       mcp: "Serveurs"
       skills: "Skills"
       hooks: "Hooks"
+      short_memory: "Options"
     brick_off: "brique éteinte"
     options_summary:
       one: "{noun} : {count} activé sur {total}{mode}"
@@ -1010,6 +1011,7 @@ main:
       cache_cleared: "cache vidé"
       compaction: "compaction"
       sliding_window: "fenêtre glissante"
+      clear_tool_results: "anciens résultats d'outils retirés"
     hook_decisions:
       allow: "laissé passer"
       modify: "modifié"

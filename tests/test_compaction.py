@@ -25,6 +25,15 @@ from harness_lab.trace.journal import get_journal
 LONG = "a" * 400
 REFUSED = "b" * 700
 VALUES = {"context": {"compaction_max_tokens": 64}}
+# P6: a summary without the four section titles goes whole under the first one.
+EMPTY = (
+    "## Décisions\nRien à signaler.\n## Faits établis\nRien à signaler."
+    "\n## À faire\nRien à signaler."
+)
+
+
+def in_sections(text: str) -> str:
+    return f"## Objectif\n{text}\n{EMPTY}"
 
 
 def settle(session) -> None:
@@ -282,7 +291,7 @@ def test_the_compaction_summarizes_then_sends_again():
     assert ended[0]["text"] == "Résumé des échanges."
     (compacted,) = payloads(mark, "history_compacted")
     assert compacted["removed_turn_ids"] == first_ids[:count]
-    assert compacted["summary_text"] == "Résumé des échanges."
+    assert compacted["summary_text"] == in_sections("Résumé des échanges.")
     statuses = [e.payload["status"] for e in events_of(mark, "turn_ended")]
     assert statuses == ["completed", "completed"]
 
@@ -294,7 +303,9 @@ def test_the_compaction_summarizes_then_sends_again():
     ]
     assert reread["cause"] == "compaction"
     rendered = [e.payload for e in events_of(mark, "context_rendered") if e.turn_id != summary_turn]
-    summary = [s for s in rendered[0]["segments"] if s["text"] == "Résumé des échanges."]
+    summary = [
+        s for s in rendered[0]["segments"] if s["text"] == in_sections("Résumé des échanges.")
+    ]
     assert summary[0]["component"] == compaction.COMPONENT
     assert summary[0]["label_text"] == "Résumé (compaction)"
     session.close()
@@ -326,7 +337,13 @@ def test_the_compact_menu_compacts_without_sending_and_forgets_the_replay():
     assert len(session._history) == 3 and session._history[0].summary  # summary + 2 kept
     assert session._last is None and session.state == "idle"
     (state,) = payloads(mark, "compaction_state", None)[-1:]
-    assert all(c["available"] for c in state["choices"])  # the summary counts: 3 > keep 2
+    choices = {c["strategy"]: c for c in state["choices"]}
+    # The summary counts: 3 > keep 2; no tool was called, nothing to clear (P6).
+    assert all(choices[s]["available"] for s in compaction.STRATEGIES)
+    assert choices["clear_tool_results"]["reason_text"] == (
+        "Aucun ancien résultat d'outil à retirer : seuls les échanges récents en ont, "
+        "et ils les gardent."
+    )
     with pytest.raises(SendRefused):
         session.replay()
     session.close()
@@ -518,7 +535,9 @@ def test_in_cloud_the_summary_cost_enters_its_turn_and_the_cap_applies():
         settle(session)
         (ended,) = payloads(mark, "turn_ended")
         assert ended["status"] == "completed" and ended["cost_in_usd"] > 0
-        assert session._history[0].summary and session._history[0].text == "Il est 9 h."
+        assert session._history[0].summary and session._history[0].text == in_sections(
+            "Il est 9 h."
+        )
 
     finally:
         session.close()

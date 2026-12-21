@@ -1815,6 +1815,17 @@ class Config:
             return 0.8
 
     @property
+    def clear_ratio(self) -> float:
+        """Spec v2-agents P6: the gauge's first tier, where the old tool results are cleared
+        (automatically when the learner ticks the option), 0.05 to 0.95; 0.6 when unreadable.
+        `near_limit_ratio` stays the second tier."""
+        try:
+            value = float(self.get("context", "clear_ratio", default=0.6))
+        except (TypeError, ValueError):
+            return 0.6
+        return min(0.95, max(0.05, value)) if value == value else 0.6
+
+    @property
     def compaction_max_tokens(self) -> int:
         """V1.4 story 4 (CAP-5): the output bound of the compaction's summary, 64 to 512."""
         return min(512, max(64, self._int("context", "compaction_max_tokens", default=256)))

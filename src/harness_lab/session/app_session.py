@@ -517,6 +517,7 @@ _OVERFLOW_GROUP = {
 # AD-6: the name of a model capability a brick requires (`session.capabilities`).
 _CAPABILITIES = ("tool_call_parser",)
 _OVERFLOW_STRATEGIES = ("sliding_window", "compaction", "old_tool_results", "lazy_loading")
+AUTO_CLEAR = "short_memory.auto_clear"  # P6: the short memory's sub-option
 
 
 class Exchange(NamedTuple):
@@ -890,6 +891,7 @@ class CaseConfigSnapshot:
     sent: tuple[Any, ...]  # what the last turn froze: « Prend effet au prochain tour »
     sent_rerank: bool
     sent_skills_history: bool
+    auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
 class AppSession:
@@ -1327,6 +1329,7 @@ class AppSession:
         self._mcp_lazy = False  # story 6b: documentation complète by default
         self._skills_history = self._sent_skills_history = False  # G7: in the system message
         self._rag_rerank = self._sent_rerank = False  # story 16: no reranking at launch
+        self._auto_clear = False  # P6 (decision 8): the automatic clearing, unticked
         self._trap_document = False  # E1: the trapped document stays out of `read_file`
         self._skills_enabled = set(self._skill_ids())  # story 7: all enabled
         self._hooks_enabled = set(self._hook_ids()) - {"h5"}  # story 8: H5 disabled (8b, Q1)
@@ -1696,6 +1699,22 @@ class AppSession:
             for hook_id in self._hook_ids()
         ]
 
+    def _short_memory_options(self) -> list[dict[str, Any]]:
+        """P6: the short memory's one sub-option, the automatic clearing of the old tool
+        results at `clear_ratio` (greyed with the brick's reason while the brick is off)."""
+        with self._lock:
+            enabled = self._auto_clear
+        percent = self._n(round(self.cfg.clear_ratio * 100))
+        return [
+            {
+                "id": AUTO_CLEAR,
+                "label_text": self._t("session.compaction.auto_clear", percent=percent),
+                "enabled": enabled,
+                "hosting_text": self._t("session.hosting.local"),
+                "network": False,
+            }
+        ]
+
     def _tool_options(self) -> list[dict[str, Any]]:
         with self._lock:
             enabled = set(self._tools_enabled)
@@ -1807,6 +1826,8 @@ class AppSession:
                         if brick.id == "skills"
                         else self._hook_options()
                         if brick.id == "hooks"
+                        else self._short_memory_options()
+                        if brick.id == "short_memory"
                         else []
                     ),
                     "limits_text": self._limits_fr() if brick.id == "tools" else None,
@@ -5129,6 +5150,7 @@ class AppSession:
             window=self._window,
             reserve=self._reserve_of(state),
             near_limit_ratio=self.cfg.near_limit_ratio,
+            clear_ratio=self.cfg.clear_ratio,  # P6: the first tier
             labels=self._labels,
             window_source=self._window_source,
             categories=self._categories(),
@@ -5206,6 +5228,7 @@ class AppSession:
             window=self._window,
             reserve=reserve,
             near_limit_ratio=self.cfg.near_limit_ratio,
+            clear_ratio=self.cfg.clear_ratio,  # P6: the first tier
             labels=self._labels,
             window_source=self._window_source,
             raw_used=rendered.raw_total,
@@ -5581,6 +5604,15 @@ class AppSession:
             self._mcp_lazy = lazy
         self._emit_bricks()
         self._refresh_preview()
+
+    def set_auto_clear(self, enabled: bool) -> None:
+        """Class (a), P6 (decision 8): the old tool results cleared automatically at the
+        start of a turn whose gauge reaches `clear_ratio`, from the next turn."""
+        with self._lock:
+            if self._auto_clear == enabled:
+                return
+            self._auto_clear = enabled
+        self._emit_bricks()
 
     def set_skills_placement(self, history: bool) -> None:
         """Class (a), G7: where a loaded skill is read, the system message (default) or the
@@ -6828,12 +6860,22 @@ class AppSession:
             ],
         }
 
-    def _choice(self, plan: compaction.Plan, history: list[Exchange]) -> dict[str, Any]:
-        """A `CompactionChoice`: its line, with the compaction's estimated duration."""
+    def _choice(
+        self,
+        plan: compaction.Plan,
+        history: list[Exchange],
+        cleared: compaction.Cleared | None = None,
+    ) -> dict[str, Any]:
+        """A `CompactionChoice`: its line, with the compaction's estimated duration, or the
+        tokens the clearing frees (P6, `cleared`)."""
         key = f"session.overflow.choices.{plan.strategy}"
+        saved = None
         if plan.strategy == "compaction":
             duration = self._compaction_duration(history[: plan.removed])
             detail = self._t(key, count=plan.removed, duration=duration)
+        elif plan.strategy == compaction.CLEAR_TOOL_RESULTS:
+            saved = cleared.saved if cleared is not None else 0
+            detail = self._t(key, count=plan.removed, tokens=self._n(saved))
         else:
             detail = self._t(key, count=plan.removed)
         return {
@@ -6843,7 +6885,17 @@ class AppSession:
             "kept": plan.kept,
             "detail_text": detail,
             "reason_text": self._plan_reason(plan) if plan.reason else None,
-        }
+        } | ({"saved_tokens": saved} if saved is not None else {})
+
+    def _cleared(self, history: list[Exchange]) -> compaction.Cleared:
+        """P6: `history` with the tool results of all but its `compaction_keep` most recent
+        exchanges cleared, counted with the session's estimate."""
+        return compaction.clear_tool_results(
+            history,
+            self.cfg.compaction_keep,
+            self._t("session.compaction.marker", tokens="{tokens}"),
+            lambda text: config.estimate_tokens(text, self.cfg.chars_per_token),
+        )
 
     def _plan_reason(self, plan: compaction.Plan) -> str:
         return self._t(f"session.overflow.choices.unavailable.{plan.reason}")
@@ -6875,8 +6927,12 @@ class AppSession:
         `compaction_keep` exchanges), out of any turn."""
         with self._lock:
             history = list(self._history)
-        plans = compaction.compaction_plan(len(history), None, self.cfg.compaction_keep, False)
+        keep = self.cfg.compaction_keep
+        plans = compaction.compaction_plan(len(history), None, keep, False)
         choices = [self._choice(plan, history) for plan in plans.values()]
+        cleared = self._cleared(history)  # P6: the first tier, after the two strategies
+        plan = compaction.clear_plan(cleared, len(history), keep)
+        choices.append(self._choice(plan, history, cleared))
         with scoped(turn_id=None, context_id=None, call_id=None, step_id=None, component=None):
             self._journal().emit("compaction_state", {"choices": choices}, actor="harness")
 
@@ -6888,7 +6944,7 @@ class AppSession:
         again alone, as a new turn. Refused outside `idle`, with the short memory off,
         without an exchange, on a stale card or an unavailable choice. The strategy runs on
         the worker, the state `turn` meanwhile (a `send` is refused)."""
-        if strategy not in compaction.STRATEGIES:
+        if strategy not in compaction.ALL_STRATEGIES:
             raise SendRefused(Message("session.refused.compact_stale"))
         if resend_turn_id is not None:
             self._wait_mcp_connections()  # never on the worker: the resend's tools
@@ -6906,11 +6962,16 @@ class AppSession:
                 last = self._last
                 if resend_turn_id != self._overflowed or last is None or last[0] != resend_turn_id:
                     raise SendRefused(Message("session.refused.compact_stale"))
+                if strategy not in self._overflow_plans:  # P6: no overflow card offers it
+                    raise SendRefused(Message("session.refused.compact_stale"))
                 plan = self._overflow_plans[strategy]
                 message = last[1]  # the raw message: the resend passes the guardrails again
             else:
                 n, keep = len(self._history), self.cfg.compaction_keep
-                plan = compaction.compaction_plan(n, None, keep, False)[strategy]
+                if strategy == compaction.CLEAR_TOOL_RESULTS:
+                    plan = compaction.clear_plan(self._cleared(list(self._history)), n, keep)
+                else:
+                    plan = compaction.compaction_plan(n, None, keep, False)[strategy]
             if not plan.available:
                 raise SendRefused(Message(f"session.overflow.choices.unavailable.{plan.reason}"))
             turn_id = None
@@ -6937,6 +6998,13 @@ class AppSession:
         try:
             if strategy == "sliding_window":
                 applied = self._apply_sliding_window(plan, message is None)
+            elif strategy == compaction.CLEAR_TOOL_RESULTS:
+                with self._lock:
+                    history = list(self._history)
+                cleared = self._cleared(history)
+                applied = bool(cleared.results)
+                if applied:
+                    self._apply_clear(cleared, message is None, self._preview_used(0))
             else:
                 assert turn_id is not None
                 applied = self._run_compaction(turn_id, plan, message is None, cancel)
@@ -7016,6 +7084,67 @@ class AppSession:
             )
         return True
 
+    def _apply_clear(
+        self,
+        cleared: compaction.Cleared,
+        forget_last: bool,
+        before: int,
+        auto: float | None = None,
+    ) -> None:
+        """P6: the history becomes `cleared`'s, every exchange kept, without any call nor
+        turn; the next call's cache cause is `clear_tool_results`. `auto`: the gauge's ratio
+        that made the turn clear it by itself (`_auto_clear_tool_results`)."""
+        with self._lock:
+            self._history[:] = list(cleared.exchanges)
+            self._cache_cause = compaction.CLEAR_TOOL_RESULTS
+            if forget_last:
+                self._last = None
+            self._overflowed, self._overflow_plans = None, {}
+        told = self._t(
+            "session.compaction.cleared", count=cleared.results, tokens=self._n(cleared.saved)
+        )
+        if auto is not None:
+            told += " · " + self._t(
+                "session.compaction.auto_cleared",
+                percent=self._n(round(auto * 100)),
+                threshold=self._n(round(self.cfg.clear_ratio * 100)),
+            )
+        payload = {
+            "strategy": compaction.CLEAR_TOOL_RESULTS,
+            "removed_turn_ids": [],  # every exchange stays, only its old results go
+            "summary_text": None,
+            "before_tokens": before,
+            "after_tokens": self._preview_used(before),
+            "message_text": told,
+        }
+        if auto is not None:  # within the turn, before its first call
+            self._journal().emit("history_compacted", payload, actor="harness")
+            return
+        with scoped(turn_id=None, context_id=None, call_id=None, step_id=None, component=None):
+            self._journal().emit("history_compacted", payload, actor="harness")
+
+    def _auto_clear_tool_results(self, state: TurnState) -> TurnState:
+        """P6 (decision 8): the option ticked, the short memory effective and the gauge at
+        `clear_ratio` or more as the turn starts, the old tool results are cleared before
+        its first call; otherwise nothing happens."""
+        with self._lock:
+            on = self._auto_clear
+        if not on or "short_memory" not in state.effective or not state.history:
+            return state
+        cleared = self._cleared(list(state.history))
+        if not cleared.results:
+            return state
+        try:
+            gauge_now = self._preview_payload()
+        except Exception:  # noqa: BLE001 - no figure, no clearing: the turn goes on
+            return state
+        usable, used = gauge_now["usable"], gauge_now["used"]
+        ratio = used / usable if usable > 0 else float("inf")
+        if ratio < self.cfg.clear_ratio:
+            return state
+        self._apply_clear(cleared, False, int(used), auto=ratio)
+        return replace(state, history=cleared.exchanges)
+
     def _run_compaction(
         self, turn_id: str, plan: compaction.Plan, forget_last: bool, cancel: CancelToken
     ) -> bool:
@@ -7047,6 +7176,14 @@ class AppSession:
                 ).seq
                 status, summary, dropped = self._summarize(turn_id, removed, cancel)
                 if status == "completed":
+                    summary = compaction.sectioned(  # P6: goal, decisions, facts, to do
+                        summary,
+                        {
+                            k: self._t(f"session.compaction.sections.{k}")
+                            for k in compaction.SECTIONS
+                        },
+                        self._t("session.compaction.sections.empty"),
+                    )
                     head = [Exchange(turn_id, request, summary, "")._replace(summary=True)]
                     ids, before = self._history_compacted(
                         "compaction", removed, kept, head, forget_last
@@ -7160,6 +7297,7 @@ class AppSession:
                 window=self._window,
                 reserve=reserve,
                 near_limit_ratio=self.cfg.near_limit_ratio,
+                clear_ratio=self.cfg.clear_ratio,  # P6: the first tier
                 labels=self._labels,
                 window_source=self._window_source,
                 categories=self._categories(),
@@ -7886,6 +8024,7 @@ class AppSession:
                 sent=self._sent,
                 sent_rerank=self._sent_rerank,
                 sent_skills_history=self._sent_skills_history,
+                auto_clear=self._auto_clear,
             )
 
     def apply_case(
@@ -7942,6 +8081,7 @@ class AppSession:
             self._custom_prompt = snapshot.custom_prompt
             self._sent, self._sent_rerank = snapshot.sent, snapshot.sent_rerank
             self._sent_skills_history = snapshot.sent_skills_history
+            self._auto_clear = snapshot.auto_clear  # P6: a case starts it unticked
 
         self._case_reconfigure(apply, [], snapshot.active_scenario, snapshot.memory)
 
@@ -8501,6 +8641,7 @@ class AppSession:
                     | self._case_tag(),
                     actor="user",
                 ).seq
+                state = self._auto_clear_tool_results(state)  # P6: before the first call
                 decided = self._hook("on_user_message", state)
                 if decided is not None and decided[1].injection:  # computed once for the turn
                     state = replace(state, injection=decided[1].injection)
