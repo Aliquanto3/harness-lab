@@ -180,3 +180,23 @@ Les stories sont écrites selon la recommandation ; une réponse courte suffit (
 - K5 : « Le cache de Claude » (`scenarios.yaml:524-547`) demande une clé Claude ; il pourrait prendre `model_need: cloud_priced`, mais la raison affichée dirait « modèle cloud » et non « Claude ». À garder tel quel, sauf avis contraire d'Anaël.
 - K3 : sur le serveur partagé (lot I), la mémoire de référence est celle du serveur ; le libellé dit « la mémoire réservée à HarnessLab », juste dans les deux cas.
 - K13 : en lot I, « Enregistrer comme exemple » devra être réservé au rôle formateur (un fichier de `data_dir()` est vu de toutes les séances).
+
+## Revue
+
+### K3 · Passe 1 (2026-12-21, SHA revu 3bff85ca, CI absente : branche non poussée, sur consigne)
+
+Rebasée sur origin/main (da90cafb, v2.7.0), sans conflit ; 1 commit avant et après.
+
+- Important · medium · second avis (1) · corrigé : le repère prenait `LoadRegistry.file_cost` sans le cache KV lu dans l'en-tête que le refus ajoute (`AppSession._cost`) ; un fichier jamais sondé était « Léger » à 28 % alors que le refus l'estime à 34 %. Le calcul du refus est factorisé dans `LoadRegistry.load_cost`, appelé par `_cost` ; la page prend `AppSession.card_cost`, qui appelle `_cost`.
+- Important · medium · second avis (2) · corrigé : même écart pour Ollama et llama-server (blob, KV à la fenêtre, marge ; mémoire dite par le serveur pour un modèle déjà chargé). `card_cost` passe par `_cost` ; mémoire inconnue (llama-server muet, blob illisible) : aucun repère plutôt que la marge seule.
+- Important · medium · second avis (3) · corrigé : le test comparait à `file_cost` (même formule que le code). Valeurs écrites en dur (2 752 Mio sur 8 192, « Moyen », 34 %) avec un en-tête qui porte un KV, un refus réel de `switch_model` pour « Trop lourd », Ollama chargé ou non.
+- Nit · low/medium · second avis (4) · corrigé : une carte à plusieurs sources a un « Choisir » par source, aucune n'est chargée au clic sur la carte ; l'infobulle dit « À partir de … selon la source choisie » quand les sources diffèrent.
+- Nit · low · second avis (5) · corrigé en partie : `read_settings` lu une fois par source fichier au lieu de deux ; mesuré 0,44 ms la lecture (40 entrées), gardé tel quel pour ne pas toucher `probe.probed_entry`, que le refus partage.
+- Nit · low · second avis (7) · corrigé : l'infobulle de « Lourd » ajoute que le chargement peut être refusé si HarnessLab occupe déjà une partie de la mémoire (le refus compte la mémoire déjà prise par HarnessLab).
+- Important · medium · second avis (8) · corrigé : confirmé à l'E2E (texte coupé par « … » en vue compacte à 1280 et 1600). Le repère a sa propre ligne sous la taille, à côté des pastilles qui couvrent les deux lignes (carte compacte pas plus haute : 16 cartes à 1600 x 900 tiennent, CA9) ; « Trop lourd » en vue compacte, phrase entière dans l'infobulle, l'intitulé de la carte et la vue détaillée.
+- Important · medium · second avis (10) · corrigé : `model_catalog` vérifie le repère réel du faux llama-server, puis le plus long (réponse réécrite), entier, dans la carte, sans la grandir, à 1280 x 720 et 1600 x 900, et en vue détaillée.
+- Nit · low · revue · corrigé : l'intitulé de la carte (`aria-label`, qui remplace son contenu) ne disait pas le repère ; il le dit avec la taille.
+- Nit · low · revue · corrigé : une estimation qui lève une exception emportait tout le tableau des modèles (`_models`) ; elle ne coûte plus que le repère de la carte (`_safe_cost`).
+- Pre-existing · low · revue · reporté : le juge local de l'atelier RAG (`_LocalJudge`) pèse un fichier par `file_cost` seul, sans le KV de l'en-tête ; il pourrait passer `load_cost`.
+- Pre-existing · medium · E2E · reporté : `model_catalog`, « sélecteur : groupes par hébergement puis éditeur » échoue déjà sur 3bff85ca, avant les correctifs, alors que K3 ne touche pas aux groupes (groupe « Réseau · Qwen (Alibaba) » en plus) ; à vérifier sur main.
+- Complexité : 0 constat (un appel d'estimation par source locale et par réponse, aucune structure qui grossit).

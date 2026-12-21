@@ -186,13 +186,28 @@ class LoadRegistry:
         (0 when the probe did not read it; lot E: llama.cpp clears the whole KV buffer when
         it creates the context, so the probe's RSS holds the KV of `probe_window` tokens, and
         the compute buffers of a batch); plus the margin."""
-        entry = probe.probed_entry(path) or {}
+        return self._file_cost(path, window, probe.probed_entry(path) or {})
+
+    def _file_cost(self, path: str, window: int, entry: dict[str, Any]) -> int:
         # The probe's measure, but never less than the file: mmap'd weights may not all be
         # resident when the probe measures them.
         weights = max(int(entry.get("rss_bytes") or 0), _file_size(path))
         probed = int(entry.get("probe_window") or 0) if entry.get("rss_bytes") else 0
         kv = (entry.get("kv_bytes_per_token") or 0) * max(window - probed, 0)
         return int(weights) + int(kv) + self.margin_bytes
+
+    def load_cost(self, path: str, window: int) -> int:
+        """The estimate a GGUF's load is refused on (`AppSession._cost`, K3's weight marker):
+        `file_cost`, plus, when the probe did not read its KV cache (never probed, or an old
+        entry), that cache read in its header for the tokens beyond the probe's own window
+        (story 26: the same rule for the check and the grant)."""
+        entry = probe.probed_entry(path) or {}
+        cost = self._file_cost(path, window, entry)
+        if not entry.get("kv_bytes_per_token"):
+            probed = int(entry.get("probe_window") or 0) if entry.get("rss_bytes") else 0
+            kv = probe.gguf_kv_bytes_per_token(path) or 0
+            cost += kv * max(window - probed, 0)
+        return cost
 
     @staticmethod
     def file_share(path: str) -> int:

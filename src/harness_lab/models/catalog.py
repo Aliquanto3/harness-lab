@@ -24,7 +24,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
@@ -554,6 +554,9 @@ class ModelEntry(BaseModel):
     # never sent.
     _identity: dict[str, Any] = PrivateAttr(default_factory=dict)
     _origin_short: str = PrivateAttr(default="")
+    # K3: the discovery candidate a local entry was built from, whose load the weight marker
+    # estimates (`AppSession.card_cost`); never sent.
+    _candidate: ModelCandidate | None = PrivateAttr(default=None)
 
 
 def _capabilities(
@@ -804,6 +807,7 @@ def _local_entry(
         logo=publisher.logo,
     )
     entry._origin_short = short
+    entry._candidate = candidate
     entry._identity = _identity(local, raw, quantization)
     if timings is not None:
         timings.candidate(name, read, time.perf_counter() - started - read)
@@ -976,6 +980,91 @@ class ModelCard(BaseModel):
     source_values: list[str]
     # A3 (Mo-01): the card `[models] starter` names, marked « pour débuter » by the page.
     starter: bool = False
+    # K3: how heavy the model is for the memory reserved to HarnessLab (local cards only):
+    # `weight` light / medium / heavy, or `over` when the estimate exceeds the budget (the
+    # load is refused); `weight_share` the estimate's share of the budget, 0 to 1 (the bar).
+    weight: Literal["light", "medium", "heavy", "over"] | None = None
+    weight_share: float | None = None
+    weight_text: str | None = None  # « Léger », « Trop lourd pour la mémoire réservée »
+    weight_short_text: str | None = None  # the compact view's: « Trop lourd »
+    weight_hint_text: str | None = None  # « 25 % de la mémoire réservée à HarnessLab (2 Go) »
+
+
+# K3: the thresholds of the marker, as shares of the memory reserved to HarnessLab: up to a
+# third of it is « light », up to two thirds « medium », beyond « heavy »; above the whole
+# budget the load is refused (`LoadRegistry`), the marker says so.
+WEIGHT_LIGHT_MAX = 1 / 3
+WEIGHT_MEDIUM_MAX = 2 / 3
+
+
+def weight_class(cost: int, budget: int) -> Literal["light", "medium", "heavy", "over"]:
+    """K3: a load's estimated cost against the budget, by the thresholds above."""
+    if cost > budget:
+        return "over"
+    if cost <= budget * WEIGHT_LIGHT_MAX:
+        return "light"
+    return "medium" if cost <= budget * WEIGHT_MEDIUM_MAX else "heavy"
+
+
+# K3: what loading a local candidate would cost now, by the load refusal's own estimate
+# (`AppSession.card_cost`); `None` when it cannot be told (no readable file, a served model
+# whose memory its server does not say).
+LoadCostFn = Callable[[ModelCandidate], int | None]
+
+
+def _safe_cost(cost_of: LoadCostFn, entry: ModelEntry) -> int | None:
+    """An entry's estimate, `None` when it has no candidate or the estimate fails (AD-16: a
+    marker never costs the cards)."""
+    if entry._candidate is None:
+        return None
+    try:
+        return cost_of(entry._candidate)
+    except Exception:  # noqa: BLE001 - the card is drawn without its marker
+        log.exception("Repère de poids impossible pour %s", entry.value)
+        return None
+
+
+def _weigh(groups: Sequence[ModelGroup], cost_of: LoadCostFn, budget: int, lang: str) -> None:
+    """K3: the weight marker of every local card whose load can be estimated: the smallest
+    estimate of its sources (`cost_of`, the refusal's) against `budget`, « à partir de »
+    when its sources differ (each source has its own « Choisir »). A card without an
+    estimate, or without budget, gets none."""
+    if budget <= 0:
+        return
+    for group in groups:
+        if group.hosting != "local":
+            continue
+        by_value = {m.value: m for m in group.models}
+        for card in group.cards:
+            members = [by_value[v] for v in card.source_values if v in by_value]
+            known = [c for m in members if (c := _safe_cost(cost_of, m)) is not None]
+            if not known:
+                continue
+            cost = min(known)
+            weight = weight_class(cost, budget)
+            card.weight = weight
+            card.weight_share = min(cost / budget, 1.0)
+            card.weight_text = msg(f"models.catalog.weight.{weight}", lang)
+            short = "over_short" if weight == "over" else weight
+            card.weight_short_text = msg(f"models.catalog.weight.{short}", lang)
+            if weight == "over":
+                card.weight_hint_text = msg(
+                    "models.catalog.weight.over_hint",
+                    lang,
+                    cost=_bytes_text(cost, lang),
+                    budget=_bytes_text(budget, lang),
+                )
+                continue
+            key = "hint_from" if max(known) > cost else "hint"
+            hint = msg(
+                f"models.catalog.weight.{key}",
+                lang,
+                percent=number(round(cost / budget * 100), lang),
+                cost=_bytes_text(cost, lang),
+            )
+            if weight == "heavy":  # the refusal also counts what HarnessLab already holds
+                hint = f"{hint}. {msg('models.catalog.weight.heavy_note', lang)}"
+            card.weight_hint_text = hint
 
 
 def _bytes_text(size_bytes: int, lang: str) -> str:
@@ -1139,13 +1228,17 @@ def models_payload(
     window: int | None = None,
     lang: str = config.DEFAULT_LANGUAGE,
     timings: PayloadTimings | None = None,
+    load_cost: LoadCostFn | None = None,
+    budget_bytes: int = 0,
 ) -> dict[str, Any]:
     """`/api/diagnostic.models`: the legend, the groups (their models, the picker's options,
     and their cards, the page's), and why the publishers' table could not be read, if so.
     One answer serves the picker and the « Diagnostic et modèles » page. `window`
     (story 26): the window configured now (`AppSession.configured_window`); `lang`
     (languages 3/5): the session's language, for the publishers' texts; `timings` (R1):
-    filled with each step's duration, for the diagnostic's log line."""
+    filled with each step's duration, for the diagnostic's log line; `load_cost` and
+    `budget_bytes` (K3): the session's load estimate and memory budget, which give the local
+    cards their weight marker (none without them)."""
     timings = timings or PayloadTimings()
     content, error_text = load_publishers(lang)
     timings.lap("load_publishers")
@@ -1156,6 +1249,8 @@ def models_payload(
     timings.lap("cloud_entries")
     grouped = group_models(local + cloud, lang)
     mark_starter(grouped, cfg.starter_model)
+    if load_cost is not None:
+        _weigh(grouped, load_cost, budget_bytes, lang)
     groups = [g.model_dump(mode="json") for g in grouped]
     timings.lap("group_models")
     return {

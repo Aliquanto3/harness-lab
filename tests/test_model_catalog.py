@@ -866,3 +866,223 @@ def test_qwen3_architecture_without_round_trip_gets_no_reader(name):
         ).tool_call_parser
         == "hermes"
     )
+
+
+# ---------- K3: the weight marker of a local card ----------
+
+MIB = 1024**2
+# llama3.2:3b's header: 28 layers x 8 KV heads x (128 + 128) x 2 bytes = 112 Kio a token.
+KV = 112 * 1024
+KV_HEADER = {
+    "general.architecture": "llama",
+    "general.basename": "Llama-3.2",
+    "general.size_label": "3B",
+    "general.file_type": 15,  # Q4_K_M
+    "llama.block_count": 28,
+    "llama.attention.head_count": 24,
+    "llama.attention.head_count_kv": 8,
+    "llama.attention.key_length": 128,
+    "llama.attention.value_length": 128,
+    "tokenizer.chat_template": HERMES_THINKING,
+}
+
+
+def _weighed(tmp_path, margin_gib: float, budget_gib: int = 8, lang: str = "fr") -> dict:
+    """The cards of a 2-B file without KV in its header (its cost: its size, ~0, plus the
+    margin), weighed by `LoadRegistry.load_cost` against `budget_gib`."""
+    from harness_lab.models.load_registry import LoadRegistry
+
+    registry = LoadRegistry(budget_gib * catalog.GIB, int(margin_gib * catalog.GIB))
+    cards = catalog.models_payload(
+        [_file(_qwen_file(tmp_path))],
+        config.load_config(),
+        lang=lang,
+        load_cost=lambda c: registry.load_cost(c.path, 4096),
+        budget_bytes=registry.budget_bytes,
+    )["groups"]
+    return {c["id"]: c for g in cards for c in g["cards"]}
+
+
+def _local_card(cards: dict) -> dict:
+    [card] = [c for c in cards.values() if c["hosting"] == "local"]
+    return card
+
+
+def _kv_file(path: Path, size: int, **extra) -> Path:
+    """A GGUF never probed, its KV cache in its header, `size` bytes (sparse)."""
+    from gguf_writer import make_sparse
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_gguf(path, {**KV_HEADER, **extra})
+    make_sparse(path, size)
+    return path
+
+
+def _budget_session(budget_mb: int, margin_mb: int = 256):
+    from harness_lab.session.app_session import AppSession
+
+    cfg = config.load_config()
+    cfg.values["memory"] = {
+        "budget_mb": budget_mb,
+        "budget_mode": "fixed",  # the budget asked, whatever RAM this machine has free
+        "load_margin_mb": margin_mb,
+    }
+    session = AppSession(cfg, engine_factory=lambda *a, **k: FakeEngine(), rss_fn=lambda: 0)
+    assert session.configured_window == 4096
+    assert session.memory_budget_bytes == budget_mb * MIB
+    return session
+
+
+def _session_cards(session, candidates) -> list[dict]:
+    payload = catalog.models_payload(
+        candidates,
+        session.cfg,
+        load_cost=session.card_cost,
+        budget_bytes=session.memory_budget_bytes,
+    )
+    return [c for g in payload["groups"] if g["hosting"] == "local" for c in g["cards"]]
+
+
+def test_a_two_gib_model_on_eight_gib_is_light_with_a_quarter_bar(tmp_path):
+    card = _local_card(_weighed(tmp_path, margin_gib=2))
+    assert card["weight"] == "light"
+    assert card["weight_text"] == "Léger"
+    assert card["weight_share"] == pytest.approx(0.25, abs=0.001)
+    assert card["weight_hint_text"].startswith("25 % de la mémoire réservée à HarnessLab")
+
+
+def test_the_weight_counts_the_kv_cache_the_load_refusal_counts(tmp_path):
+    """A file never probed: the refusal adds its KV cache read in its header at the window
+    (2 Gio + 112 Kio x 4 096 + 256 Mio = 2 752 Mio): on 8 Gio, « Moyen » (34 %), where its
+    file alone (2 304 Mio, 28 %) would have said « Léger »."""
+    path = _kv_file(tmp_path / "Llama-3.2-3B-Q4_K_M.gguf", 2 * catalog.GIB)
+    [card] = _session_cards(_budget_session(8192), [_file(path)])
+    assert card["weight"] == "medium"
+    assert card["weight_share"] == pytest.approx(2752 / 8192)
+    assert card["weight_hint_text"].startswith("34 % de la mémoire réservée à HarnessLab")
+
+
+def test_a_model_the_load_refuses_is_too_heavy_on_its_card(tmp_path):
+    """Budget 2 600 Mio: its file and margin (2 304 Mio) would fit, its KV does not; the
+    load is refused (`switch_model`), the card says so."""
+    from harness_lab.models.load_registry import ModelChoice
+    from harness_lab.session.app_session import SendRefused
+
+    path = _kv_file(tmp_path / "Llama-3.2-3B-Q4_K_M.gguf", 2 * catalog.GIB)
+    session = _budget_session(2600)
+    [card] = _session_cards(session, [_file(path)])
+    assert card["weight"] == "over"
+    assert card["weight_text"] == "Trop lourd pour la mémoire réservée"
+    assert session.boot(None).result() == "error"  # idle without a model
+    with pytest.raises(SendRefused) as refused:
+        session.switch_model(ModelChoice("file", str(path)))
+    assert "Changement refusé" in str(refused.value.reason_text)
+
+
+def test_an_ollama_model_weighs_what_ollama_will_load(tmp_path):
+    """Not in memory: its blob, its KV at the window, the margin (`ollama_load_bytes`), as
+    the refusal; in memory: what its server says it takes, no margin."""
+    blob = _kv_file(tmp_path / "blobs" / "sha256-abc", 2 * catalog.GIB)
+    candidate = ModelCandidate(
+        source="server",
+        status="server",
+        server_url="http://127.0.0.1:11434",
+        name="llama3.2:3b",
+        engine="ollama",
+        ref="ollama/llama3.2:3b",
+        provider="Ollama",
+        gguf_path=str(blob),
+        resident=False,
+    )
+    session = _budget_session(8192)
+    [card] = _session_cards(session, [candidate])
+    assert card["weight"] == "medium"
+    assert card["weight_share"] == pytest.approx(2752 / 8192)
+    resident = candidate.model_copy(update={"resident": True, "served_bytes": 6 * catalog.GIB})
+    [card] = _session_cards(session, [resident])
+    assert card["weight"] == "heavy"
+    assert card["weight_share"] == pytest.approx(0.75)
+    assert card["weight_hint_text"] == (
+        "75 % de la mémoire réservée à HarnessLab (environ 6,0\u00a0Go). Le chargement peut "
+        "être refusé si HarnessLab occupe déjà une partie de cette mémoire."
+    )
+
+
+def test_a_served_model_of_unknown_memory_has_no_weight(tmp_path):
+    """llama-server already holds it and does not say its memory: no figure made up."""
+    [card] = _session_cards(_budget_session(8192), [_llama_server(None)])
+    assert card["weight"] is None and card["weight_text"] is None
+
+
+def test_a_card_of_several_sources_says_from(tmp_path):
+    """Two files of the same model (same base name, size and quantization), 2 and 4 Gio:
+    the smallest weighs the card, « À partir de », each source has its own « Choisir »."""
+    same = {"general.finetune": "Instruct", "general.version": "3.2"}
+    small = _kv_file(tmp_path / "a" / "Llama-3.2-3B-Q4_K_M.gguf", 2 * catalog.GIB, **same)
+    large = _kv_file(tmp_path / "b" / "Llama-3.2-3B-Q4_K_M.gguf", 4 * catalog.GIB, **same)
+    [card] = _session_cards(_budget_session(8192), [_file(small), _file(large)])
+    assert len(card["source_values"]) == 2
+    assert card["weight"] == "medium"
+    assert card["weight_hint_text"].startswith("À partir de 34 % de la mémoire réservée")
+
+
+def test_a_model_over_the_budget_says_it_is_too_heavy(tmp_path):
+    card = _local_card(_weighed(tmp_path, margin_gib=9))
+    assert card["weight"] == "over"
+    assert card["weight_text"] == "Trop lourd pour la mémoire réservée"
+    assert card["weight_share"] == 1.0
+    assert card["weight_hint_text"] == "Environ 9,0\u00a0Go pour 8,0\u00a0Go réservés à HarnessLab"
+
+
+@pytest.mark.parametrize(
+    ("margin", "weight"), [(3, "medium"), (5, "medium"), (6, "heavy"), (7.5, "heavy")]
+)
+def test_the_thresholds_sit_at_a_third_and_two_thirds(tmp_path, margin, weight):
+    assert _local_card(_weighed(tmp_path, margin_gib=margin))["weight"] == weight
+
+
+def test_weight_class_borders():
+    budget = 3 * 1024
+    assert catalog.weight_class(1024, budget) == "light"
+    assert catalog.weight_class(1025, budget) == "medium"
+    assert catalog.weight_class(2048, budget) == "medium"
+    assert catalog.weight_class(2049, budget) == "heavy"
+    assert catalog.weight_class(budget, budget) == "heavy"
+    assert catalog.weight_class(budget + 1, budget) == "over"
+
+
+def test_the_weight_texts_exist_in_three_languages(tmp_path):
+    texts = {
+        lang: _local_card(_weighed(tmp_path, 2, lang=lang))["weight_text"]
+        for lang in ("fr", "en", "de")
+    }
+    assert texts == {"fr": "Léger", "en": "Light", "de": "Leicht"}
+
+
+def test_a_cloud_card_and_a_payload_without_estimate_carry_no_weight(tmp_path):
+    cards = _weighed(tmp_path, margin_gib=2)
+    clouds = [c for c in cards.values() if c["hosting"] == "network"]
+    assert all(c["weight"] is None and c["weight_text"] is None for c in clouds)
+    plain = catalog.models_payload([_file(_qwen_file(tmp_path))], config.load_config())
+    assert all(c["weight"] is None for g in plain["groups"] for c in g["cards"])
+
+
+def test_a_card_without_a_readable_file_has_no_weight(tmp_path):
+    local = _session_cards(_budget_session(8192), [_ollama_missing()])
+    assert local and all(c["weight"] is None for c in local)
+
+
+def test_a_failing_estimate_leaves_the_cards_without_a_marker(tmp_path):
+    """AD-16: an estimate that raises costs its marker, never the table."""
+
+    def broken(candidate):
+        raise OSError("disque illisible")
+
+    payload = catalog.models_payload(
+        [_file(_qwen_file(tmp_path))], config.load_config(), load_cost=broken, budget_bytes=GIB8
+    )
+    cards = [c for g in payload["groups"] for c in g["cards"]]
+    assert cards and all(c["weight"] is None for c in cards)
+
+
+GIB8 = 8 * 1024**3
