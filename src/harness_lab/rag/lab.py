@@ -704,6 +704,22 @@ class CostTexts(_Strict):
     update_of_text: str = Field(min_length=1)
 
 
+class AnchorBuildTexts(_Strict):
+    """K11: the links to the sections of the Build tab."""
+
+    chain_text: str = Field(min_length=1)
+    costs_text: str = Field(min_length=1)
+    diag_text: str = Field(min_length=1)
+    mcp_text: str = Field(min_length=1)
+
+
+class AnchorTexts(_Strict):
+    """K11: the row of links under the tabs."""
+
+    label_text: str = Field(min_length=1)
+    build: AnchorBuildTexts
+
+
 class TabTexts(_Strict):
     """V1.2 story 4 (vues.md): the view tabs of the page."""
 
@@ -905,6 +921,7 @@ class RagLabContent(_Strict):
     unavailable_text: str = Field(min_length=1)
     queries_text: str = Field(min_length=1)  # V1.2 story 5: « Requêtes produites »
     costs: CostTexts
+    anchors: AnchorTexts
     tabs: TabTexts
     todo: TodoTexts
     prepared: PreparedTexts

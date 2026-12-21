@@ -654,6 +654,13 @@ costs:
   cancel_text: "Annuler"
   update_of_text: "Dernière mise à jour mesurée"
 
+anchors:
+  label_text: "Aller à une section de la vue"
+  build:
+    chain_text: "La chaîne"
+    costs_text: "Les coûts"
+    diag_text: "Diagnostic par rang"
+    mcp_text: "Exposer en MCP"
 # V1.2 story 4 : les onglets de vue, la question préparée, la comparaison de deux exécutions.
 tabs:
   label_text: "Vues de l'atelier"
