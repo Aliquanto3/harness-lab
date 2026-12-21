@@ -417,3 +417,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:18 · P5 · review · passe 1 lancée (Opus) · 5acf42aa
 - 2026-12-21 02:19 · Q14 · CI · verte · 3d13a59b
 - 2026-12-21 02:19 · Q14 · fusion · PR #304 MERGED 203aea1d · 203aea1d
+- 2026-12-21 02:22 · J7 · dev · fini (Sonnet) : liens « Voir dans Autres modèles » (carte RAG, Reranking, Composer, Garde-fous), téléchargement de la toxicité dans la carte Garde-fous ; E2E rag, other_models, security_page, diagnostic, c1 verts · 75b7bd3e
+- 2026-12-21 02:22 · J7 · second-avis · lancé (Haiku) · 75b7bd3e
