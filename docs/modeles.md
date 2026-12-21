@@ -12,6 +12,7 @@ vous avez lancé (Ollama, llama-server) ou un modèle cloud. Pour obtenir le mod
 - [Modèles cloud](#modèles-cloud) : [clé, test et choix](#clé-test-et-choix),
   [particularités des fournisseurs](#particularités-des-fournisseurs),
   [ajouter ou modifier un modèle](#ajouter-ou-modifier-un-modèle)
+- [Autres modèles](#autres-modèles) : catégories, modèle actif, téléchargement, fichiers non déclarés
 
 ## Changer de modèle
 
@@ -562,3 +563,76 @@ Quatre champs facultatifs :
   `"pricing": {"input_usd_per_mtok": 0.15, "output_usd_per_mtok": 0.6, "checked": "2026-09-29"}`.
 - `impacts` (voir [GreenOps](guide.md#greenops-empreinte-estimée-des-appels-au-modèle)) : le modèle tel qu'EcoLogits le connaît, par exemple
   `"impacts": {"provider": "mistralai", "model": "mistral-small-latest", "zone": "FRA"}`.
+
+## Autres modèles
+
+Le Harnais ne se sert pas que d'un modèle de conversation. D'autres petits modèles travaillent en
+coulisses : ils cherchent des extraits, les classent, filtrent les messages. La page Modèles les
+range dans l'onglet « Autres modèles » (l'autre onglet, « LLM », garde les modèles de
+conversation). Une ligne de l'onglet LLM y renvoie : « voir l'onglet Autres modèles ».
+
+### Les catégories
+
+Chaque modèle a sa carte : son rôle, qui s'en sert, sa taille, sa mémoire, sa licence et son état
+(« Actif », « Disponible », « À télécharger », « Téléchargement en cours » ou « Indisponible »,
+avec la raison). Les cartes sont rangées en cinq catégories :
+- **Embedding** : transforme un texte en nombres pour retrouver les extraits proches. Il sert à
+  la recherche (RAG).
+- **Reranking** : relit chaque extrait trouvé avec la question et les remet dans l'ordre de leur
+  utilité.
+- **Décision** : juge si un extrait répond à la question (routeur et contrôle d'ancrage de
+  System One). Un classifieur local, ou l'API de décision d'OpenRouter, hors du poste.
+- **Garde-fous** : repère les injections de prompt, les propos toxiques et les données
+  personnelles.
+- **Compression** : raccourcit un résultat d'outil par des règles, sans charger de modèle.
+
+Trois filtres réduisent la liste : « Catégorie » (avec le nombre de modèles de chacune),
+« Hébergement » (« Local » ou « Réseau ») et « Téléchargement » (« Téléchargés » ou
+« À télécharger »). Sans résultat, la page dit « Aucun modèle ne correspond à ces filtres. ».
+
+### Le modèle actif et ses conséquences
+
+Pour le **reranking**, un modèle présent sur le disque et pas encore actif porte le bouton
+« Rendre actif ». Un clic ne change rien tout de suite : la carte dit d'abord ce qui change (« Le
+prochain tour avec reranking passera par ce modèle. Rien à refaire. »), puis « Confirmer » ou
+« Annuler ». Le changement est possible seulement au repos, pas pendant un tour ni un chargement.
+Ensuite :
+- HarnessLab contrôle le disque (le fichier est-il là ?) et la mémoire. Si le budget ne suffit
+  pas, il refuse, chiffres à l'appui, et l'ancien modèle reste actif.
+- Si le nouveau modèle ne se charge pas, le choix est annulé : l'ancien modèle sert de nouveau.
+- Si le choix ne peut pas être enregistré, le modèle sert pour la séance seulement, et la carte le
+  dit.
+- Le choix est mémorisé dans `settings.json` (clé `active_models`) et passe avant la configuration
+  (`[rag.reranker]` de `harness-lab.toml`). Si le modèle choisi n'existe plus au lancement suivant,
+  le modèle de la configuration sert à sa place, avec un avertissement sur la carte.
+- L'Atelier RAG garde son propre choix de reranking : « Rendre actif » ne le change pas.
+
+Le budget mémoire est celui de [Budget mémoire](#budget-mémoire) (`budget_mb` et les réglages
+voisins de `[memory]`).
+
+**Décision : pas de bouton.** Aucun tour du Harnais ne passe par un modèle de décision pour
+l'instant (seul l'Atelier RAG s'en sert, par `[rag_lab.decision.classifier]`). Il n'y a donc rien à
+rendre actif : la carte le dit. Les garde-fous et la compression n'ont pas non plus de bouton.
+Le choix d'un embedding actif n'est pas encore proposé dans cet onglet.
+
+### Télécharger un modèle
+
+Un modèle « À télécharger » a un bouton « Télécharger » sur sa carte, et « Arrêter » pendant le
+téléchargement. Un seul téléchargement à la fois : les autres boutons sont grisés (« Un
+téléchargement est déjà en cours. »). Si le téléchargement échoue, le détail est dans le journal
+des événements, en bas d'Orchestration.
+
+Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, étape
+Composer de l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le
+même état. Chacun a un lien « Voir dans Autres modèles », qui ouvre l'onglet sur la carte du
+modèle. Un modèle qui ne se télécharge pas depuis la page (par exemple un modèle fastembed, à
+copier à la main) le dit sur sa carte, et un modèle qui demande une clé ou un jeton le dit aussi.
+
+### Un modèle trouvé sur le disque
+
+Un fichier peut se trouver dans le dossier des modèles sans que rien ne le décrive. Il est alors
+listé dans la section repliée « Trouvés sur le disque, non déclarés », avec son rôle lu dans
+l'en-tête du fichier (Embedding, Reranking ou Encodeur) et sa taille. HarnessLab ne s'en sert pas
+tant qu'il n'est pas déclaré : pour l'utiliser, ajoutez sa description à la configuration des
+modèles, par exemple `[rag.reranker]` ou `[rag.embedding]` dans `harness-lab.toml` (ou demandez à
+votre formateur). Une fois déclaré, il a sa carte et peut être rendu actif (reranking).
