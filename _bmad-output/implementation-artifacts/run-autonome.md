@@ -346,3 +346,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:28 · J4 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #297) · c947e78c
 - 2026-12-21 01:29 · N7 · CI · verte · b92e1077
 - 2026-12-21 01:29 · N7 · fusion · PR #295 MERGED d1e3f461 · d1e3f461
+- 2026-12-21 01:30 · Q14 · dev · fini : résumé de chaque tour (appels au modèle, appels d'outils, lectures, coût) et rangées de comparaison ; E2E s_rag_agentic +9 vérifications ; échec antérieur sur main « module RAG : 60 min » · 09dbdd10
+- 2026-12-21 01:30 · Q14 · second-avis · lancé (Haiku) · 09dbdd10
