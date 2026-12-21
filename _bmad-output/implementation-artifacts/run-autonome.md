@@ -469,3 +469,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:04 · J5 · fusion · PR #309 MERGED c479de04 · c479de04
 - 2026-12-21 03:06 · J7 · décision · rebase sur J5 par l'orchestrateur : conflit dans other-models.css résolu des deux côtés (confirmation de J5, carte visée de J7) ; 135 tests ciblés verts, E2E other_models 53/53 au second passage (premier : un élément pas encore visible, sous charge) · cf1fe3c6
 - 2026-12-21 03:06 · J6 · dev · lancé (Opus, pivot, fiche d'abord) ; RAM libre 4,4 Go · c479de04
+- 2026-12-21 03:09 · J6 · décision · fiche 45245554 : index d'un autre embedding écrit dans le dossier de données (le fichier livré n'est jamais réécrit, retour immédiat au modèle du toml), pas de retour automatique, empreinte vérifiée avant construction, durée « inconnue » tant qu'aucune vitesse n'est mesurée (mesure par Anaël), l'atelier garde le modèle du toml · 45245554
+- 2026-12-21 03:09 · J6 · attente humaine · mesurer measured_ms_per_chunk des embeddings sur le PC cible · 45245554
