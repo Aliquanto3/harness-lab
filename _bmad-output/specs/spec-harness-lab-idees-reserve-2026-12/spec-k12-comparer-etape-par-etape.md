@@ -26,3 +26,12 @@ Branche rebasée sur `origin/main` (2f0daee4, K7) sans conflit. CI absente : `ci
 - Nit · low · second avis 8 · corrigé : la docstring de `s_rag_lab_views` cite maintenant la vue « Étape par étape », et l'entrée README de ce scénario aussi.
 - Reporté : le contrôle K12 de l'E2E `rag_lab_views` (vraie exécution épinglée puis relancée) ne peut pas tourner sur ce poste. À rejouer par Anaël : `uv run --with playwright==1.56.0 python tools/e2e/run_e2e.py --channel msedge --only rag rag_rerank rag_lab_views rag_lab_compare_steps`
 - Tests : 6679 passés (rag_lab, rag_lab_views, rag_lab_self_rag, ui_texts, i18n, backend_messages, text_accuracy, content_language) ; contrôle rapide et ruff au vert ; E2E `rag_lab_compare_steps` : 6 contrôles au vert ; captures restaurées.
+
+### Passe 2 (2026-12-21, SHA revu 83120fc6, CI absente)
+
+- Nit, low, relecture : `stageSignature` avec `?? ""` ne masque pas d'écart réel. Une valeur présente d'un côté (« x ») et absente de l'autre (undefined) donne « x » contre « » : écart signalé. Seule l'absence contre le vide est tenue pour égale (épingle d'avant Q7). Une épingle d'avant Q7 comparée à une exécution courante qui a une phrase de décision est signalée comme écart : acceptable, la phrase n'existait pas. Aucune action.
+- Aucun constat : l'étape lue est gardée pour la même paire (`at` + question des deux côtés) et réinitialisée sur le premier écart quand l'épingle ou la courante change (E2E : « redessinée », puis `t3`/`t4` : étape 1).
+- Aucun constat : l'export de `stepsView` ne change rien pour la page (appel inchangé dans `renderCompare`, aucun effet de bord à l'import).
+- Aucun constat : l'E2E `rag_lab_compare_steps` vérifie des textes et des positions exacts (« Étape 6 sur 9 : Fusion (RRF) », absence côté épinglé, verdicts) ; chaque contrôle peut échouer.
+- Aucun constat : K12 ne touche pas `rag.js` ; rien ne cohabite mal avec les ancres de K11 (rebase propre).
+- Tests : 360 passés (suites ciblées) ; E2E `rag_lab_compare_steps` et `rag_lab_attack` : 46 vérifications, 0 en échec ; captures restaurées.
