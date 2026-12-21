@@ -6,6 +6,8 @@ Files live under the test's data folder; nothing touches the network.
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 from fake_reranker import MODEL_ID
 from starlette.testclient import TestClient
@@ -13,6 +15,7 @@ from test_bricks import HEADERS
 from test_rag import build, place_model
 from test_rag_rerank import (
     URL,
+    Rerankers,
     place_reranker,
     rag_card,
     rerank_config,
@@ -25,6 +28,7 @@ from harness_lab.models import other_models
 from harness_lab.models.load_registry import RERANKER
 from harness_lab.session import active_models
 from harness_lab.session.diagnostic import DiagnosticSession
+from harness_lab.trace.journal import get_journal
 from harness_lab.web.app import create_app
 
 SECOND_ID = "second-reranker"
@@ -316,20 +320,98 @@ def test_the_decision_category_is_accepted_by_the_contract_but_refused_with_its_
     session.close()
 
 
-def test_an_unwritable_settings_file_keeps_the_choice_for_the_session(index, monkeypatch):
+def test_an_unwritable_settings_file_keeps_the_choice_for_the_session_and_its_card(index):
     place_model()
     place_reranker()
     place_second()
-    session, _ = session_for(values_with_second(index))
-
-    def refuse(key, entries):  # noqa: ANN001, ANN202
-        raise OSError("disk full")
-
-    monkeypatch.setattr(config, "merge_setting", refuse)
+    session, rerankers = session_for(values_with_second(index))
+    config.settings_path().write_text("{not json", encoding="utf-8")  # a real refusal to write
     answer = select(client_for(session))
     assert answer.status_code == 200
-    assert answer.json()["message_text"].startswith("Second reranker sert pour cette séance")
+    assert answer.json()["message_text"] == (
+        "Second reranker sert pour cette séance, mais le choix n'a pas pu être enregistré dans"
+        " settings.json."
+    )
+    session.join()
+    session.join()
+    assert config.settings_path().read_text(encoding="utf-8") == "{not json"  # left as it was
+    found = cards(session)  # the cards say what the session serves, not the file
+    assert found[f"reranking:{SECOND_ID}"]["state"] == "active"
+    assert found[f"reranking:{MODEL_ID}"]["state"] == "available"
+    assert found[f"reranking:{MODEL_ID}"]["activable"] is True
+    session._load_rag()  # a reload of the brick keeps the unsaved choice
     assert session._rerank_model.id == SECOND_ID
+    turn(session)
+    assert [r.model_id for r in rerankers.made] == [MODEL_ID, SECOND_ID]
+    session.close()
+
+
+def test_a_new_reranker_that_fails_to_load_brings_the_old_one_back_in_writing(index):
+    place_model()
+    place_reranker()
+    place_second()
+    values = values_with_second(index)
+    values["rag_lab"]["rerankers"][0]["files"][0]["sha256"] = "0" * 64  # a damaged file
+    session, rerankers = session_for(values)
+    mark = get_journal().last_seq()
+    assert select(client_for(session)).status_code == 200
+    session.join()
+    session.join()
+    assert session._rerank_model.id == MODEL_ID
+    assert settings()["active_models"] == {"reranking": MODEL_ID}
+    assert [r.model_id for r in rerankers.made] == [MODEL_ID, MODEL_ID]
+    assert rerankers.made[0].closed is True and rerankers.made[1].closed is False
+    errors = [e for e in get_journal().events_since(mark) if e.kind == "harness_error"]
+    reverted = [e.payload for e in errors if "rag.reranker" == e.component][-1]
+    assert reverted["message_text"] == "Second reranker n'a pas pu être chargé."
+    assert reverted["effect_text"] == (
+        "Le choix est annulé : Faux reranker sert de nouveau le reranking de la brique."
+    )
+    assert "sha256" in reverted["cause"]
+    assert cards(session)[f"reranking:{MODEL_ID}"]["state"] == "active"
+    assert rag_card(session)["rerank"]["available"] is True
+    session.close()
+
+
+def test_a_load_in_flight_of_the_old_reranker_is_not_kept_after_the_swap(index):
+    place_model()
+    place_reranker()
+    place_second()
+    gate = threading.Event()
+    rerankers = Rerankers(gate=gate)
+    session, _ = session_for(values_with_second(index), rerank=False, rerankers=rerankers)
+    session.set_rag_rerank(True)  # the old one loads on the worker, held by the gate
+    assert session.state == "idle"
+    assert select(client_for(session)).status_code == 200
+    gate.set()
+    session.join()
+    session.join()
+    assert [r.model_id for r in rerankers.made] == [MODEL_ID, SECOND_ID]
+    assert rerankers.made[0].closed is True
+    assert session._reranker is rerankers.made[1]
+    assert session._load_registry.holder(RERANKER) == "Second reranker"
+    session.close()
+
+
+def test_with_reranking_off_a_budget_refusal_comes_in_writing_at_the_next_load(index):
+    place_model()
+    place_reranker()
+    place_second()
+    values = values_with_second(index, second_rss=900, measured_rss_mb=100)
+    rss = (4096 - 400) * 1024 * 1024
+    session, rerankers = session_for(values, rss=rss, rerank=False)
+    assert select(client_for(session)).status_code == 200  # nothing loaded: nothing to keep
+    mark = get_journal().last_seq()
+    session.set_rag_rerank(True)
+    session.join()
+    session.join()
+    option = rag_card(session)["rerank"]
+    assert option["available"] is False
+    assert "Second reranker" in option["reason_text"]
+    assert "Mémoire insuffisante" in option["reason_text"]
+    errors = [e for e in get_journal().events_since(mark) if e.kind == "harness_error"]
+    assert [e.component for e in errors] == ["rag.reranker"]
+    assert rerankers.made == []
     session.close()
 
 

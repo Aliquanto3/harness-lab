@@ -2633,6 +2633,8 @@ other_models:
     refused_budget: "{refusal} {current} stays active."
     not_saved: "{model} serves for this session, but the choice could not be saved in settings.json."
     applied: "{model} now serves the brick's reranking."
+    load_failed: "{model} could not be loaded."
+    reverted: "The choice is undone: {current} serves the brick's reranking again."
   undeclared_roles:
     embedding: Embedding (read from the file's header)
     reranking: Reranking (read from the file's header)

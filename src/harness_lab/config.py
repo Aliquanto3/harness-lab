@@ -2097,11 +2097,29 @@ def read_settings() -> dict[str, Any]:
     return settings if isinstance(settings, dict) else {}
 
 
-def save_setting(key: str, value: Any) -> None:
-    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
-    atomic replace. Raises OSError on write failure (the file is then left as it was)."""
+def _settings_for_write() -> dict[str, Any]:
+    """settings.json read before a write. An existing file that is no JSON object (`read_settings`
+    gives `{}`) raises OSError: rewriting it would lose its other keys (J5 review)."""
+    path = settings_path()
     with _SETTINGS_LOCK:
         settings = read_settings()
+        if not settings and path.exists():
+            try:
+                raw = path.read_text(encoding="utf-8")
+                unreadable = not isinstance(json.loads(raw), dict)
+            except ValueError:  # JSONDecodeError, UnicodeDecodeError
+                unreadable = True
+            if unreadable:
+                raise OSError(f"{path.name} is not a JSON object: left as it is")
+    return settings
+
+
+def save_setting(key: str, value: Any) -> None:
+    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
+    atomic replace. Raises OSError on write failure, or when the existing file cannot be read
+    (the file is then left as it was)."""
+    with _SETTINGS_LOCK:
+        settings = _settings_for_write()
         settings[key] = value
         _write_settings(settings)
 
@@ -2109,9 +2127,9 @@ def save_setting(key: str, value: Any) -> None:
 def merge_setting(key: str, entries: dict[str, Any]) -> None:
     """C3 (F4): adds `entries` to the object held by `key` (others kept; a non-object is
     replaced), the read and the write under the same `_SETTINGS_LOCK`, by an atomic replace.
-    Raises OSError on write failure."""
+    Raises OSError on write failure, or when the existing file cannot be read."""
     with _SETTINGS_LOCK:
-        settings = read_settings()
+        settings = _settings_for_write()
         current = settings.get(key)
         settings[key] = {**(current if isinstance(current, dict) else {}), **entries}
         _write_settings(settings)

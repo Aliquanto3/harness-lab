@@ -2636,6 +2636,8 @@ other_models:
     refused_budget: "{refusal} {current} bleibt aktiv."
     not_saved: "{model} dient für diese Sitzung, doch die Wahl konnte nicht in settings.json gespeichert werden."
     applied: "{model} bedient jetzt das Reranking des Bausteins."
+    load_failed: "{model} konnte nicht geladen werden."
+    reverted: "Die Wahl ist rückgängig gemacht: {current} bedient wieder das Reranking des Bausteins."
   undeclared_roles:
     embedding: Embedding (aus dem Dateikopf gelesen)
     reranking: Reranking (aus dem Dateikopf gelesen)

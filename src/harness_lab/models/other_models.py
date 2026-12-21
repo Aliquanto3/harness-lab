@@ -102,14 +102,17 @@ def other_models(
     download_target: str | None = None,
     decision_installed: bool | None = None,
     openrouter_key: bool | None = None,
+    active_unsaved: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The registry in `lang`: `{"categories", "models", "undeclared"}`.
 
     `download_target`: the `download_model` target now being downloaded (the session's), so
     its card says `downloading`. `decision_installed` and `openrouter_key`: what the session
-    knows of the `decision` extra and of the OpenRouter key; read here when not given."""
+    knows of the `decision` extra and of the OpenRouter key; read here when not given.
+    `active_unsaved`: the session's choices settings.json refused (J5), which it serves."""
     lang = config.as_language(lang)
     build = _Builder(cfg, lang, download_target, decision_installed, openrouter_key)
+    build.active_unsaved = active_unsaved or {}
     models = build.models()
     counts = {category: 0 for category in CATEGORIES}
     for model in models:
@@ -144,6 +147,7 @@ class _Builder:
         self.openrouter_key = openrouter_key
         self.dest = config.models_dir()
         self.files: list[Path] = []  # every file a declared model owns, for the fusion by path
+        self.active_unsaved: dict[str, str] = {}
 
     def t(self, key: str, **kw: Any) -> str:
         return msg(f"other_models.{key}", self.lang, **kw)
@@ -294,7 +298,7 @@ class _Builder:
         says `active` and gains « Rendre actif » on the others that are on the disk; a stale
         `active_models` id puts its warning on the toml's card."""
         out = []
-        choice = active_models.resolve_reranker(self.cfg)
+        choice = active_models.resolve_reranker(self.cfg, self.active_unsaved)
         brick = choice.declared
         if brick is not None:
             out.append(

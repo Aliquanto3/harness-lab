@@ -63,3 +63,21 @@ Atelier RAG (D1 A) : ses étapes, `[[rag_lab.rerankers]]` comme options, sa rout
 6. Reranking éteint : choix écrit sans chargement ; refus « budget » seulement si l'ancien est chargé.
 7. Backend et tests d'abord ; rebase sur J7 avant `other-models.js` si fusionnée, sinon à la fin.
 8. Écriture dans `settings.json` après les contrôles disque et budget ; le chargement du nouveau modèle se fait sur le worker (son refus éventuel s'affiche comme aujourd'hui sur la sous-option).
+9. (Revue, passe 1) Un fichier abîmé ne fait pas perdre l'ancien reranker : la bascule libère l'ancien et charge le nouveau sur le worker ; si ce chargement échoue (sha256, chargeur), l'ancien redevient le reranker de la brique, est rechargé et réécrit dans `active_models`, avec un `harness_error` écrit (« <nouveau> n'a pas pu être chargé. » / « Le choix est annulé : <ancien> sert de nouveau le reranking de la brique. »). Retenu plutôt que « charger avant de libérer » : le budget, compté en remplacement, n'autorise pas les deux modèles à la fois.
+
+## Revue
+
+### Passe 1 (2026-12-21, SHA revu e3d08046, CI absente)
+Rebase sur origin/main (203aea1d, Q14) sans conflit, 3 commits gardés ; J7 non fusionnée, non prise. CI de branche absente (`ci.yml` : PR et push sur main seulement).
+- Important, medium, second avis 1 : course réelle (test rouge sur l'ancien code) : un chargement de l'ancien reranker en cours sur le worker se posait après la bascule. Corrigé : `_sync_reranker` ne garde un chargement que si `_rerank_model` a toujours le même id ; test `test_a_load_in_flight_of_the_old_reranker_is_not_kept_after_the_swap`.
+- Important, medium, second avis 2 : après échec d'écriture, la carte relisait settings.json (ancien « Actif ») et un `_load_rag` revenait à l'ancien ; le « déjà actif » comparait au fichier. Corrigé : choix non enregistré gardé par la séance (`_active_unsaved`), passé à `resolve_reranker` et au registre ; « déjà actif » comparé au modèle servi ; test de la carte et du rechargement.
+- Important, medium, second avis 3 : un fichier corrompu faisait perdre l'ancien. Corrigé par retour à l'ancien sur échec de chargement (décision 9) ; test avec sha256 faux.
+- Nit, low, second avis 4 : confirmé, le refus budget au chargement suivant (reranking éteint au moment du choix) est écrit sur la sous-option et en `harness_error` ; test ajouté.
+- Nit, low, second avis 5 : en partie : refus « absent », refus budget et écriture sortis dans `session/active_models.py` ; `app_session.py` reste à +146 lignes (bascule sous verrou et retour à l'ancien manipulent l'état de la séance).
+- Nit, low, second avis 6 : docstring corrigée.
+- Important, low, second avis 7 : réel ; contrôle `idle`, budget et bascule (`_reranker`, `_rerank_model`) sous un seul `_lock`, fermeture de l'ancien hors verrou sur un objet que plus personne ne peut emprunter.
+- Nit, low, second avis 9 : rejeté : `harness_lab_e2e.py` n'est lancé que par `tools/e2e/stack.py` (aucun import ailleurs), comme ses autres greffes.
+- Nit, low, second avis 10 : corrigé : le test d'échec d'écriture utilise un vrai settings.json illisible, plus de monkeypatch.
+- Pre-existing activé par J5, low, second avis 11 : corrigé (petit, perte de données) : `save_setting` et `merge_setting` refusent (OSError) d'écrire par-dessus un settings.json existant illisible ; `test_an_unreadable_settings_file_is_never_rewritten`.
+- Second avis 8 : à confirmer par Anaël, non traité.
+- Complexité : 0 constat.

@@ -2677,6 +2677,8 @@ other_models:
     refused_budget: "{refusal} {current} reste actif."
     not_saved: "{model} sert pour cette séance, mais le choix n'a pas pu être enregistré dans settings.json."
     applied: "{model} sert désormais le reranking de la brique."
+    load_failed: "{model} n'a pas pu être chargé."
+    reverted: "Le choix est annulé : {current} sert de nouveau le reranking de la brique."
   undeclared_roles:
     embedding: Embedding (lu dans l'en-tête du fichier)
     reranking: Reranking (lu dans l'en-tête du fichier)
