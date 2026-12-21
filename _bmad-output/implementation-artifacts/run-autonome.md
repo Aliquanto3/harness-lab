@@ -325,3 +325,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:18 · K3 · dev · fini : repère léger, moyen, lourd ou trop lourd sur les cartes (texte et barre) ; E2E model_catalog, diagnostic, diagnostic_accueil 24/24, CA9 17/17 · 047daf29
 - 2026-12-21 01:18 · K3 · second-avis · lancé (Haiku) · 047daf29
 - 2026-12-21 01:19 · Q14 · dev · lancé (Sonnet), RAM libre 3,7 Go · da90cafb
+- 2026-12-21 01:19 · Q13 · second-avis · 3 medium (version écrite 2.0.0 au lieu de 2.7.0, test de version tautologique, export par défaut avec les pages RH sous un nom trompeur), 7 low · 91ea1ebf
+- 2026-12-21 01:19 · Q13 · review · lancé (Opus) · 91ea1ebf
