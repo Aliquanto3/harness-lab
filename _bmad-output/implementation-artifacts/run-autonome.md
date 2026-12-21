@@ -534,3 +534,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:28 · J14 · review · passe 2 lancée (Opus, diff de la passe 1) ; PR ouverte pour la CI · 2bba38a3
 - 2026-12-21 08:28 · J16 · dev · lancé (Sonnet, fiche puis code), empilée sur J14 (2bba38a3) ; RAM libre 11,7 Go, non paginée 2,23 Go (1,1 à la reprise, à surveiller) · 2bba38a3
 - 2026-12-21 08:39 · J14 · CI · verte (passe 2 de revue en cours, fusion après son verdict) · 2bba38a3
+- 2026-12-21 08:40 · J14 · review · passe 2 (Opus) : les 12 correctifs tiennent, 0 Important, 1 low corrigé (pas de « Inchangé » après un arrêt), 1 low reporté (retour au modèle précédent après UnsupportedArchitecture pendant un résumé local) · b4d7dc05
