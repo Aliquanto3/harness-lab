@@ -101,3 +101,12 @@ Branche rebasée sur origin/main (1111eba9), sans conflit ; 2 commits conservés
 - Rejeté, low, second avis n° 7 : le test du lien symbolique n'est sauté que sur `OSError` ; la matrice CI comprend `ubuntu-latest`, où la création de lien réussit : il y joue.
 - Non tranchés ici (points d'Anaël) : Q1 (règle fournie non retirable) et l'exception du `*` final d'un chemin réseau.
 - Tests de la passe : 11 fichiers ciblés (445 réussis, 1 sauté : le lien symbolique sous Windows), garde-fous de textes et `test_mcp*` (verts après correction des guillemets en, de) ; E2E `hooks`, `h5`, `security_page`, `security_module` : verts, `security_module` rejoué une fois (échec ponctuel de la page Sécurité « deux sur trois », vert au second passage, hors des fichiers de P5) ; captures restaurées.
+
+### Passe 2 (2026-12-21, SHA revu 9786e476, CI absente)
+Passe ciblée sur les correctifs de la passe 1 ; aucune PR de CI de branche pour ce SHA (état « absente »). Aucun défaut Important.
+- Vérifié, outils MCP : `_permission_scopes` écarte `is_mcp` (local et public) ; H5 demande toujours pour eux (`hooks.ask`), `parse_rule` refuse `search(...)` et une règle `*` ou `fetch_page(*)` ne les atteint pas (`test_an_mcp_tool_always_asks_whatever_the_rules`). Les seuls outils réseau avec aperçu hors MCP restent dans le périmètre.
+- Vérifié, `_match_segments` : comparé à l'ancienne version récursive sur 20000 cas tirés au hasard (`**`, `*`, `?`, `a*`, 0 à 5 segments) : résultats identiques ; `**` traverse, `*` reste dans un segment, `*` final réseau devenu `**` ; borne de temps testée.
+- Vérifié, hôte IDNA invalide : `network_subject` rend `None`, H5 demande même avec `Autoriser fetch_page(*)` (`test_an_invalid_idna_host_has_no_subject`).
+- Vérifié, règle trop longue : refusée avec « Motif trop long : 200 caractères au plus. » ; redirection vers un autre hôte refusée et figée (`test_an_approval_does_not_carry_a_redirect_to_another_listed_host`).
+- Nit, low : une règle de plus de 4000 caractères (borne pydantic de l'intention) donne encore un 422 brut. Non corrigé : hors usage de l'interface (le champ de saisie est borné bien avant), aucune conséquence de sécurité.
+- Tests : 8 fichiers ciblés, 488 réussis, 1 sauté (lien symbolique sous Windows). Pas d'E2E (front inchangé).
