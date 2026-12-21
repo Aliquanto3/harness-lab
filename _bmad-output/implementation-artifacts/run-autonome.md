@@ -558,3 +558,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 10:58 · run · décision · sauvegarde des fichiers propres au poste de dev (audit externe, PRD § 7.2, UX, AGENTS.md) sur chore/sauvegarde-poste-2026-12-21, PR brouillon #319 à relire par Anaël · dfa0da86
 - 2026-12-21 10:58 · run · décision · cohérence : prix de Haiku du banc P0 aligné sur le catalogue (0,10 $ / 0,50 $), PR #320 ; « décision 6 / 10 » des specs v2-agents vérifiées : numérotation locale de chaque SPEC (= 20 / 24 globales), rien à corriger · 0483b8e2
 - 2026-12-21 11:17 · run · fusion · cohérence du prix de Haiku (banc P0) : PR #320 MERGED fcbd6472, CI verte · fcbd6472
+- 2026-12-21 11:21 · run · fusion · sauvegarde du poste de dev : PR #319 MERGED d45d35fe (CI verte), liens vers la consolidation de l'audit réparés · d45d35fe
+- 2026-12-21 11:21 · run · fusion · PR d'état #318 fusionnée à la demande d'Anaël pendant la pause ; la reprise rouvrira une PR d'état depuis main · d45d35fe
