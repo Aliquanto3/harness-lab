@@ -401,3 +401,7 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:04 · P5 · dev · fini (Opus) : règles refuser/autoriser/demander, H1 et H5 en table ; tests 90 + garde-fous, E2E hooks h5 security c1 verts ; écarts consignés dans la fiche (« * » final d'un chemin réseau, Q1 à confirmer) · 5acf42aa
 - 2026-12-21 02:04 · P5 · second-avis · lancé (Haiku) · 5acf42aa
 - 2026-12-21 02:04 · P7 · dev · lancé (Sonnet) · e08e6e5a
+- 2026-12-21 02:05 · K7 · CI · verte · 04875488
+- 2026-12-21 02:05 · K7 · fusion · PR #301 MERGED 2f0daee4 · 2f0daee4
+- 2026-12-21 02:05 · K12 · dev · fini (Sonnet) : vue « Étape par étape » sous les quatre lignes de Comparer ; E2E de la vue jamais joué (rag_lab_views échoue avant, à l'identique sur main : #rag-pin désactivé) · e21496b6
+- 2026-12-21 02:05 · K12 · second-avis · lancé (Haiku) · e21496b6
