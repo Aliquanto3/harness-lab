@@ -476,3 +476,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:19 · J7 · décision · rebase sur P7 par l'orchestrateur : conflit dans app.css résolu des deux côtés (jauge de P7, lien de J7) ; 355 tests ciblés verts · 5e352f25
 - 2026-12-21 03:35 · J7 · CI · verte · 5e352f25
 - 2026-12-21 03:35 · J7 · fusion · PR #310 MERGED 213fdceb · 213fdceb
+- 2026-12-21 03:35 · J12 · dev · lancé (Sonnet, documentation) · 213fdceb
