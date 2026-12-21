@@ -3,6 +3,7 @@
 // costs), the differences marked. Figures and strings are the session's (AD-1). Registered with
 // the shell (`registerTab`); the pin button sits in the Build bar, wired here.
 
+import { createStepper } from "./diagram.js";
 import { $, costFigures, el, fmtInt, keep, quote, registerTab, store, stored, text } from "./rag.js";
 
 const PIN_KEY = "harness_lab.ragLab.pin";
@@ -10,6 +11,8 @@ const RETRIEVAL_KINDS = ["vector_search", "lexical_search", "fusion", "rerank"];
 // Q7: the stages that decide (System One's three, Corrective RAG's fallback): their sentence.
 const DECISION_STEPS = ["router", "passage_filter", "fallback", "grounding_check"];
 let pin = null; // the pinned run's snapshot
+let stepsOpen = false; // K12: « Étape par étape » stays open across the redraws
+let stepsAt = null; // K12: the step shown for the same two runs, { pair, kind }, kept across the redraws
 
 // ----- the pin: a run kept as a small snapshot, drawn beside the current one -----
 
@@ -228,6 +231,95 @@ function costsRow(pinned, current) {
   return row;
 }
 
+// K12: « Étape par étape », under the four rows: each stage of the two chains side by side, one
+// at a time, with ◀ ▶. The pin keeps the stages already: nothing is run again. The first step
+// where the two runs part is said, and the view opens on it. Strings and lists are the session's.
+const stagesReadable = (snap) => snap.stages.every((s) => typeof s.kind === "string" && s.kind && typeof s.label_text === "string");
+
+// The stages of both chains in one order: the pinned chain's, the current one's extra stages put
+// after the stage that precedes them.
+function mergedKinds(pinned, current) {
+  const kinds = pinned.stages.map((s) => s.kind);
+  let at = -1;
+  for (const { kind } of current.stages) {
+    const known = kinds.indexOf(kind);
+    if (known >= 0) at = known;
+    else kinds.splice(++at, 0, kind);
+  }
+  return kinds;
+}
+
+// What a stage shows of a run, to tell whether two runs part there: its passages, else its words.
+// A pin from before Q7 has no `decision_text`: read as empty, like the current run's, not as a gap.
+const stageSignature = (s) => JSON.stringify([s.items.map((i) => i.key), (s.kind === "generation" ? s.output_text : s.decision_text) ?? ""]);
+
+function stepFrames(pinned, current) {
+  return mergedKinds(pinned, current).map((kind) => {
+    const a = pinned.stages.find((s) => s.kind === kind) ?? null;
+    const b = current.stages.find((s) => s.kind === kind) ?? null;
+    return { kind, a, b, name: (b ?? a).label_text, apart: !a || !b || stageSignature(a) !== stageSignature(b) };
+  });
+}
+
+function stepCell(side, stage, other) {
+  const cell = cmpCell(side);
+  if (!stage) {
+    cell.classList.add("is-absent");
+    cell.append(el("p", "rag-cmp-absent", text("compare.steps_absent_text")));
+    return cell;
+  }
+  cell.append(el("p", "rag-cmp-arch", stage.option_label_text ?? ""));
+  if (stage.kind === "generation") {
+    cell.append(el("p", "rag-cmp-answer", stage.output_text || text("compare.no_answer_text")));
+  } else if (stage.items.length || !stage.decision_text) {
+    cell.append(passageList(stage.items, other?.items ?? [], side));
+  }
+  if (stage.decision_text) cell.append(el("p", "rag-cmp-decision", stage.decision_text));
+  return cell;
+}
+
+// Exported for the E2E `rag_lab_compare_steps`, which draws it from two fixed snapshots.
+export function stepsView(pinned, current) {
+  const details = el("details", "rag-cmp-steps");
+  details.open = stepsOpen;
+  details.addEventListener("toggle", () => {
+    stepsOpen = details.open;
+  });
+  details.append(el("summary", "", text("compare.steps_text")));
+  if (!stagesReadable(pinned) || !stagesReadable(current)) {
+    details.append(el("p", "rag-note rag-cmp-steps-missing", text("compare.steps_unreadable_text")));
+    return details;
+  }
+  const frames = stepFrames(pinned, current);
+  const first = frames.findIndex((f) => f.apart);
+  details.dataset.firstGap = first >= 0 ? frames[first].kind : "";
+  details.append(
+    el("p", "rag-note rag-cmp-first-gap", first >= 0 ? text("compare.steps_first_gap_text", { name: frames[first].name }) : text("compare.steps_no_gap_text")),
+  );
+  const host = el("div", "rag-cmp-stepper");
+  const body = el("div", "rag-cmp-step");
+  // The same two runs drawn again (an event, a language): the step being read stays.
+  const pair = JSON.stringify([pinned.at ?? null, current.at ?? null, pinned.question, current.question]);
+  const show = (frame, index) => {
+    if (!frame) return; // no stage on either side: nothing to draw
+    stepsAt = { pair, kind: frame.kind };
+    body.dataset.kind = frame.kind;
+    const title = el("h5", "rag-cmp-step-title", text("compare.steps_position_text", { n: index + 1, total: frames.length, name: frame.name }));
+    const cells = el("div", "rag-cmp-cells");
+    cells.append(stepCell("pinned", frame.a, frame.b), stepCell("current", frame.b, frame.a));
+    const verdict = !frame.a || !frame.b ? "compare.steps_one_side_text" : frame.apart ? "compare.steps_differs_text" : "compare.steps_same_text";
+    body.replaceChildren(title, cells, el("p", "rag-note rag-cmp-verdict", text(verdict)));
+    body.classList.toggle("is-diff", frame.apart);
+  };
+  details.append(host, body);
+  // Read before the frames are loaded: `load` shows the last one, and `show` notes it.
+  const kept = stepsAt?.pair === pair ? frames.findIndex((f) => f.kind === stepsAt.kind) : -1;
+  const stepper = createStepper(host, { onShow: show, describe: (frame) => frame.name, liveText: text("compare.steps_last_text") });
+  stepper.load(frames);
+  stepper.show(kept >= 0 ? kept : Math.max(first, 0));
+  return details;
+}
+
 function renderCompare() {
   const box = $("rag-cmp");
   if (!box || !store.content) return;
@@ -239,7 +331,7 @@ function renderCompare() {
   const parts = [heads];
   if (pinned && current) {
     if (pinned.question !== current.question) parts.push(el("p", "rag-note rag-cmp-warning", text("compare.other_question_text")));
-    parts.push(passageRow("search", pinned, current), passageRow("context", pinned, current), decisionsRow(pinned, current), answerRow(pinned, current), costsRow(pinned, current));
+    parts.push(passageRow("search", pinned, current), passageRow("context", pinned, current), decisionsRow(pinned, current), answerRow(pinned, current), costsRow(pinned, current), stepsView(pinned, current));
   } else {
     // Audit A5: nothing to compare yet (one side or both missing), so the way back to Construire,
     // where a run is made and pinned.

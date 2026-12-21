@@ -1538,6 +1538,29 @@ body.rag-page {
   white-space: pre-wrap;
 }
 
+/* K12: « Étape par étape » under the four rows; the gap is said in words, the border only helps. */
+.rag-cmp-steps {
+  margin-top: var(--spacing-3);
+}
+
+.rag-cmp-steps summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rag-cmp-step.is-diff .rag-cmp-cell {
+  border-left: 4px solid var(--color-primary);
+}
+
+.rag-cmp-cell.is-absent {
+  border-style: dashed;
+}
+
+.rag-cmp-absent {
+  margin: 0;
+  font-style: italic;
+}
+
 /* V1.2 story 5 (CAP-3): the queries the query understanding produced, in the focus. */
 .rag-focus-queries-title {
   margin: var(--spacing-3) 0 var(--spacing-1);

@@ -717,6 +717,16 @@ compare:
   differs_text: "Les passages diffèrent."
   lost_text: "perdu"
   added_text: "ajouté"
+  steps_text: "Étape par étape"
+  steps_unreadable_text: "Cette vue manque : l'exécution épinglée vient d'une version plus ancienne, qui n'a pas gardé ses étapes. Les quatre lignes ci-dessus restent lisibles ; épinglez de nouveau une exécution pour l'avoir."
+  steps_first_gap_text: "Premier écart : {name}"
+  steps_no_gap_text: "Aucun écart : les deux exécutions passent par les mêmes étapes avec les mêmes résultats."
+  steps_position_text: "Étape {n} sur {total} : {name}"
+  steps_absent_text: "Étape absente de cette exécution."
+  steps_same_text: "Même résultat des deux côtés."
+  steps_differs_text: "Le résultat diffère."
+  steps_one_side_text: "Cette étape n'existe que d'un côté."
+  steps_last_text: "Dernière étape"
 
 # V1.2 story 5 (CAP-17) : la fiche de chaque option de la compréhension de la requête, en cinq
 # blocs ; « bench_text » reste vide tant que le projet de banc ne publie rien.

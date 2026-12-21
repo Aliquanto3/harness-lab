@@ -719,6 +719,16 @@ compare:
   differs_text: "Die Passagen unterscheiden sich."
   lost_text: "verloren"
   added_text: "hinzugefügt"
+  steps_text: "Schritt für Schritt"
+  steps_unreadable_text: "Diese Ansicht fehlt: Der angeheftete Lauf stammt aus einer älteren Version, die ihre Schritte nicht gespeichert hat. Die vier Zeilen oben bleiben lesbar; heften Sie einen Lauf erneut an, um sie zu erhalten."
+  steps_first_gap_text: "Erste Abweichung: {name}"
+  steps_no_gap_text: "Keine Abweichung: Beide Läufe durchlaufen dieselben Schritte mit denselben Ergebnissen."
+  steps_position_text: "Schritt {n} von {total}: {name}"
+  steps_absent_text: "Dieser Schritt fehlt in diesem Lauf."
+  steps_same_text: "Gleiches Ergebnis auf beiden Seiten."
+  steps_differs_text: "Das Ergebnis weicht ab."
+  steps_one_side_text: "Dieser Schritt existiert nur auf einer Seite."
+  steps_last_text: "Letzter Schritt"
 
 # V1.2 story 5 (CAP-17) : la fiche de chaque option de la compréhension de la requête, en cinq
 # blocs ; « bench_text » reste vide tant que le projet de banc ne publie rien.

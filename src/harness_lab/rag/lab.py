@@ -827,6 +827,16 @@ class CompareTexts(_Strict):
     differs_text: str = Field(min_length=1)
     lost_text: str = Field(min_length=1)
     added_text: str = Field(min_length=1)
+    steps_text: str = Field(min_length=1)
+    steps_unreadable_text: str = Field(min_length=1)
+    steps_first_gap_text: str = Field(min_length=1)
+    steps_no_gap_text: str = Field(min_length=1)
+    steps_position_text: str = Field(min_length=1)
+    steps_absent_text: str = Field(min_length=1)
+    steps_same_text: str = Field(min_length=1)
+    steps_differs_text: str = Field(min_length=1)
+    steps_one_side_text: str = Field(min_length=1)
+    steps_last_text: str = Field(min_length=1)
 
 
 class TreeTexts(_Strict):
