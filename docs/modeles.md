@@ -624,7 +624,12 @@ voisins de `[memory]`).
 **Décision : pas de bouton.** Aucun tour du Harnais ne passe par un modèle de décision pour
 l'instant (seul l'Atelier RAG s'en sert, par `[rag_lab.decision.classifier]`). Il n'y a donc rien à
 rendre actif : la carte le dit. Les garde-fous et la compression n'ont pas non plus de bouton.
-Le choix d'un embedding actif n'est pas encore proposé dans cet onglet.
+Pour l'**embedding**, un modèle présent sur le disque porte aussi « Rendre actif ». Les vecteurs
+d'un autre modèle ne valent pas ceux de l'index : la brique RAG reste indisponible jusqu'à la reconstruction de
+l'index (« {model} est désormais l'embedding de la brique RAG. Reconstruisez l'index pour la rendre
+disponible. »). Si l'index de ce modèle est déjà construit, la carte le dit (son index est déjà
+construit) et rien n'est à refaire. L'index du modèle de `[rag.embedding]` n'est jamais écrasé : les
+autres modèles ont leur propre fichier dans le dossier de données.
 
 ### Télécharger un modèle
 

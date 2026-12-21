@@ -88,3 +88,9 @@ Branche déjà sur origin/main (213fdceb), pas de rebase. Branche non poussée a
 - **Nit**, low, second avis (7) : « a:b » et « a_b » tombaient sur le même fichier. **Corrigé** : 8 caractères du sha256 de l'id ajoutés quand le nom assaini diffère de l'id en minuscules (couvre aussi « E5 »/« e5 » sous Windows) ; les ids livrés ne changent pas de nom ; testé.
 - **Nit**, low, second avis (8) : `_select_embedding` levait `KeyError` (422 « identifiant inconnu ») pour un id connu sans brique servable. **Corrigé** avec le deuxième Important (409 et la raison).
 - Complexité : 0 constat (aucune structure qui grossit parcourue à chaque événement ; `ms_per_chunk` lit au plus 3 index par carte).
+
+### Passe 2 (2026-12-21, SHA revu f613b3b5, CI absente)
+Correctif de passe 1 relu (`6b205ceb..9a8ace69`), rebase sur origin/main (29f09988, J12). Tests : ciblés (116 passés) puis avec `test_docs_other_models.py`.
+- Aucun défaut dans le correctif : `_sync_rag` ne garde l'embedder que si son id est l'actif, sinon fermé (slot `EMBEDDING` libéré par `_close_embedder`) puis `_sync_rag` relancé pour le bon ; le retriever s'ouvre sur l'index de `model` ; `_rag_loading` remis à faux sur tous les chemins (le relancé le fait, `_load_embedder` capture les exceptions). Pas de boucle : une relance par bascule effective. `index_path`, refus 409 et suffixe de hachage conformes ; ids livrés inchangés ; script `cfg=None` et avertissement testés.
+- **Important**, medium, coordinateur : `docs/modeles.md` (J12) disait « Le choix d'un embedding actif n'est pas encore proposé », faux avec J6. **Corrigé** : paragraphe décrivant « Rendre actif » pour l'embedding, la reconstruction et le message exact `embedding_applied`. Le test de J12 passe.
+- Nit, low : les tests lisent `session._embedder` et `_load_registry.holder` (état interne) ; le comportement (carte disponible, requêtes sur le bon embedder) est aussi vérifié. Non corrigé.
