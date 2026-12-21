@@ -37,3 +37,14 @@ Base : à jour d'`origin/main` (203aea1d), pas de rebase nécessaire. CI de bran
 - Nit · low · second avis 7 · rejeté : sans `compaction_state` (aucun modèle chargé), le bouton « Compacter ▾ » est lui-même indisponible avec sa raison (état non `idle` ou conversation vide) : le menu ne s'ouvre pas ; comportement identique pour les deux stratégies d'avant P7.
 - Nit · low · second avis 6 · reporté : « L'historique montre les résultats retirés » est tenu par le Contexte LLM (marqueurs de P6, E2E). La Vue humain ne dit rien après un retrait depuis le menu (`removed_turn_ids` vide, `message_text` jamais affiché) : à décider (bulle « N anciens résultats d'outils retirés »), avec le report P6 du retrait sur la carte de débordement, non traité par P7.
 - Complexité : 0 constat (rendu en O(choix) à chaque événement, pas de parcours qui grossit).
+
+### Passe 2 (2026-12-21, SHA revu e9f63a3f, CI absente)
+Base : déjà sur `origin/main` (K12, Q14 compris), pas de rebase. Relu : correctifs de la passe 1 seulement. Aucun constat nouveau.
+
+- Vérifié · premier palier : la promesse du retrait dépend du choix `clear_tool_results` de `compaction_state` ; `renderGauge` est rappelé à chaque enveloppe, le texte suit donc le changement d'état.
+- Vérifié · « N tokens relus » : seulement si une cause existe et `again_tokens > 0` ; `prefix_reread` n'est plus lue nulle part (grep src, content, tools, tests).
+- Vérifié · bouton de l'option automatique : `aria-pressed` posé depuis `option.enabled`, clic vers `setOption` puis `/api/intentions/auto_clear`, comme la carte P6.
+- Vérifié · fins de ligne : index en LF sur les 13 fichiers touchés, aucun fichier passé de CRLF à LF (diff de 308 lignes, sans réécriture entière).
+- Vérifié · nouveaux tests : valeurs écrites en dur (paliers 500/600/799/800/950, fenêtres sans marge).
+- Tests : 384 réussis (liste demandée) ; contrôle rapide vert ; E2E `compaction` et `clear_tool_results` : 42 réussis, 0 échec (SKIP cloud connu) ; captures restaurées.
+- Complexité : 0 constat.
