@@ -333,6 +333,8 @@ class LlmCompareIntention(BaseModel):
     sampling_b: SamplingIntention
     reasoning: bool = False
     candidates: bool = False  # A's live distribution; the in-process engine only, else 409
+    # K4: « Deux fois à température 0 »: A's settings at temperature 0 for both, B's ignored.
+    twice_zero: bool = False
 
 
 class LlmStepIntention(BaseModel):
@@ -732,6 +734,7 @@ def create_app(
                 Sampling(**intention.sampling_b.model_dump()),
                 reasoning=intention.reasoning,
                 candidates=intention.candidates,
+                twice_zero=intention.twice_zero,
             )
         except SendRefused as refused:
             raise HTTPException(

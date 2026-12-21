@@ -1142,6 +1142,163 @@ def test_compare_runs_a_then_b_under_one_state():
     assert session.state == "idle"
 
 
+def _twice_zero(session, engine=None, answers=(), sampling=SCREEN):
+    """K4: « Deux fois à température 0 » run to its end; returns (ids, A's end, B's end)."""
+    if engine is not None:
+        engine.outputs = [engine.output] * len(engine.calls) + list(answers)
+    mark = get_journal().last_seq()
+    request_id = session.llm_compare(
+        "Bonjour", sampling, Sampling(2.0, 1, 0.5, 0.5), twice_zero=True
+    )
+    session.join()
+    ended = {
+        e.payload["request_id"]: e.payload
+        for e in get_journal().events_since(mark)
+        if e.kind == "llm_generation_ended"
+    }
+    return request_id, ended[f"{request_id}.a"], ended[f"{request_id}.b"]
+
+
+def test_twice_zero_local_identical_runs_both_lanes_at_zero_and_says_it_is_expected():
+    engine = FakeEngine(output="Oui")
+    session = booted_session(engine)
+    request_id, first, second = _twice_zero(session, engine, ["Le chat dort", "Le chat dort"])
+    # A's settings but the temperature, for both lanes (B's own settings are ignored).
+    zero = replace(SCREEN, temperature=0.0)
+    assert engine.samplings[-2:] == [zero, zero]
+    assert (first["status"], second["status"]) == ("completed", "completed")
+    assert first["twice_zero_verdict"] is None and first["twice_zero_text"] is None
+    assert second["twice_zero_verdict"] == "identical" and second["twice_zero_word"] is None
+    assert second["twice_zero_text"].startswith("Identiques")
+    assert "C'est attendu" in second["twice_zero_text"]
+    assert request_id.startswith("llm") and session.state == "idle"
+
+
+def test_twice_zero_local_different_gives_the_first_differing_word():
+    engine = FakeEngine(output="Oui")
+    session = booted_session(engine)
+    _, _, second = _twice_zero(session, engine, ["Le chat dort ici", "Le chien dort ici"])
+    assert second["twice_zero_verdict"] == "different" and second["twice_zero_word"] == 2
+    assert second["twice_zero_text"].startswith("Différentes à partir du mot 2.")
+    assert "presque à égalité" in second["twice_zero_text"]  # why two draws can differ
+    # One answer ending the other's: the verdict points at the first missing word.
+    _, _, shorter = _twice_zero(session, engine, ["Le chat dort", "Le chat"])
+    assert shorter["twice_zero_word"] == 3
+    # Blanks alone do not make two answers differ.
+    _, _, spaced = _twice_zero(session, engine, ["Le chat", "Le  chat\n"])
+    assert spaced["twice_zero_verdict"] == "identical"
+
+
+def test_twice_zero_has_no_verdict_when_a_lane_did_not_complete():
+    engine = FakeEngine(output="Oui", delay=0.01)
+    session = booted_session(engine)
+    engine.outputs = [engine.output] * len(engine.calls) + ["Oui", "x" * 400]
+    mark = get_journal().last_seq()
+    request_id = session.llm_compare("Bonjour", SCREEN, SCREEN, twice_zero=True)
+
+    def b_started() -> bool:
+        return any(
+            e.kind == "llm_token" and e.step_id == f"{request_id}.b"
+            for e in get_journal().events_since(mark)
+        )
+
+    deadline = time.monotonic() + 10
+    while not b_started():
+        assert time.monotonic() < deadline, "B never produced a token"
+        time.sleep(0.01)
+    assert session.stop() is True
+    session.join()
+    ended = {
+        e.payload["request_id"]: e.payload
+        for e in get_journal().events_since(mark)
+        if e.kind == "llm_generation_ended"
+    }
+    assert ended[f"{request_id}.b"]["status"] == "cancelled"
+    assert ended[f"{request_id}.b"]["twice_zero_verdict"] is None
+    assert ended[f"{request_id}.b"]["twice_zero_text"] is None
+
+
+def test_twice_zero_with_a_priced_cloud_model_says_the_cost_before_and_no_cause_after():
+    provider = _ByTemperature(
+        {
+            0.0: sse(delta(content="Salut"), delta(content=" toi"), delta("stop")),
+        }
+    )
+    session = _cloud_session("groq", provider)
+    cost = session.lab_state()["twice_zero"]["cost_text"]
+    cap = session.cfg.max_session_usd
+    assert cost.startswith("Deux appels payants, coût affiché après chaque appel.")
+    assert f"{cap:.2f}".replace(".", ",") in cost and "Plafond de dépense" in cost
+    before = len(provider.requests)
+    _, first, second = _twice_zero(session)
+    bodies = [json.loads(r.content) for r in provider.requests[before:]]
+    assert [b["temperature"] for b in bodies] == [0.0, 0.0]
+    assert second["twice_zero_verdict"] == "identical"
+    assert "attendu" not in second["twice_zero_text"]  # the cause is not asserted
+    assert first["cost_in_usd"] is not None and second["cost_in_usd"] is not None
+
+
+def test_twice_zero_cloud_difference_does_not_name_a_cause():
+    class _Alternating(Provider):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            self.requests.append(request)
+            word = "Salut" if len(self.requests) % 2 else "Bonjour"
+            return httpx.Response(
+                200,
+                content=sse(delta(content=f"{word} toi"), delta("stop")),
+                headers={"content-type": "text/event-stream"},
+            )
+
+    session = _cloud_session("groq", _Alternating(b""))
+    _, _, second = _twice_zero(session)
+    assert second["twice_zero_verdict"] == "different" and second["twice_zero_word"] == 1
+    assert second["twice_zero_text"].startswith("Différentes à partir du mot 1.")
+    assert "ne vérifie pas ce que fait le fournisseur" in second["twice_zero_text"]
+
+
+def test_twice_zero_is_refused_when_the_cloud_model_does_not_take_the_temperature(monkeypatch):
+    provider = Provider(sse(delta(content="ok"), delta("stop")))
+    session = _cloud_session("groq", provider)
+    monkeypatch.setattr(session, "_cloud", session._cloud.model_copy(update={"sampling": []}))
+    before = len(provider.requests)
+    with pytest.raises(SendRefused) as refused:
+        session.llm_compare("Bonjour", SCREEN, SCREEN, twice_zero=True)
+    assert "ne laisse pas régler la température" in str(refused.value.reason_text)
+    assert session.state == "idle" and len(provider.requests) == before
+    # The page's reason for the grey button is the sampling's own « Non réglable » one.
+    assert session.lab_state()["sampling"]["supported"]["temperature"]
+
+
+def test_twice_zero_announces_no_cost_for_a_local_or_a_free_cloud_model():
+    assert booted_session(FakeEngine())._lab_twice_zero() == {"cost_text": None}
+    free = _cloud_session("gemma", Provider(sse(delta(content="ok"), delta("stop"))))
+    assert free.lab_state()["twice_zero"] == {"cost_text": None}
+
+
+def test_twice_zero_route_and_page_texts():
+    session = booted_session(FakeEngine(output="ok"))
+    client = _web(session)
+    good = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
+    answer = client.post(
+        "/api/intentions/llm_compare",
+        json={"prompt": "Bonjour", "sampling_a": good, "sampling_b": good, "twice_zero": True},
+        headers=ORIGIN,
+    )
+    assert answer.status_code == 200
+    session.join()
+    for lang, needle in (("fr", "température 0"), ("en", "temperature 0"), ("de", "Temperatur 0")):
+        path = config.content_file("llm_lab.yaml", lang)
+        compare = yaml.safe_load(path.read_text(encoding="utf-8"))["compare"]
+        keys = [k for k in compare if k.startswith("twice_zero_")]
+        assert sorted(keys) == [
+            "twice_zero_button_text",
+            "twice_zero_intro_text",
+            "twice_zero_running_text",
+            "twice_zero_verdict_label_text",
+        ]
+        assert needle in compare["twice_zero_intro_text"] + compare["twice_zero_button_text"]
+
+
 def test_compare_route_refused_outside_idle_validated_and_stopped_whole():
     session = booted_session(FakeEngine())
     client = _web(session)

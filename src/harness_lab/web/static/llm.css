@@ -1870,6 +1870,18 @@ body.llm-page {
   color: var(--color-ink);
 }
 
+/* K4: « Deux fois à température 0 », the verdict under the buttons. */
+.compare-verdict {
+  margin: var(--spacing-2) 0 0;
+  color: var(--color-ink);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+}
+
+.compare-lane-impact {
+  margin: var(--spacing-1) 0 0;
+}
+
 @media (max-width: 900px) {
   .compare-lanes {
     grid-template-columns: 1fr;

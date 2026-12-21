@@ -202,6 +202,7 @@ function renderBusy() {
     const button = $(id);
     markBlocked(button, Boolean(reason) || pending, "llm-busy", Boolean(reason)); // D1: the reason is the « llm-busy » line
   }
+  renderTwiceZero(); // K4
   // « Arrêter »: while the screen generates (class c, `/api/intentions/stop`).
   $("stop-button").disabled = store.session.state !== "llm_lab";
   renderStep(); // lot 6: « Tirer le token suivant » and its reason
@@ -1887,6 +1888,7 @@ function laneBox(lane) {
     thinking: box.querySelector(".compare-lane-thinking"),
     text: box.querySelector(".compare-lane-text"),
     status: box.querySelector(".compare-lane-status"),
+    impact: box.querySelector(".compare-lane-impact"),
   };
 }
 
@@ -1897,6 +1899,8 @@ function clearCompareLane(lane, sampling, status) {
   box.text.textContent = "";
   box.status.textContent = status;
   box.status.classList.remove("is-error");
+  box.impact.hidden = true;
+  box.impact.textContent = "";
 }
 
 function compareEvent(lane, kind, p) {
@@ -1904,7 +1908,10 @@ function compareEvent(lane, kind, p) {
   if (kind === "llm_generation_started") {
     $("compare-lanes").hidden = false;
     clearCompareLane(lane, p.sampling, text("generation.running_text"));
-    if (lane === "a") clearCompareLane("b", null, text("compare.waiting_text"));
+    if (lane === "a") {
+      clearCompareLane("b", null, text("compare.waiting_text"));
+      hideTwiceZeroVerdict();
+    }
   } else if (kind === "llm_token") {
     for (const part of p.parts || []) {
       (part.channel === "reasoning" ? box.thinking : box.text).textContent += part.text;
@@ -1913,10 +1920,49 @@ function compareEvent(lane, kind, p) {
     box.status.classList.toggle("is-error", p.status === "error");
     box.status.textContent = [text(`generation.status.${p.status}`), p.message_text].filter(Boolean).join(" ");
     if (!box.text.textContent && !box.thinking.textContent) box.text.textContent = text("compare.empty_text");
+    if (store.twiceRun) {
+      // K4: each call's cost (or footprint), as « Générer » shows it, under its column.
+      const { line, note } = impactLine(p);
+      box.impact.hidden = !line;
+      box.impact.textContent = line;
+      box.impact.title = note;
+    }
+    if (lane === "b" && p.twice_zero_text) showTwiceZeroVerdict(p.twice_zero_text);
   }
 }
 
-async function compareRun() {
+// K4: the verdict is the session's (B's end event); the page writes it, never computes it.
+function hideTwiceZeroVerdict() {
+  const node = $("twice-zero-verdict");
+  node.hidden = true;
+  node.textContent = "";
+}
+
+function showTwiceZeroVerdict(sentence) {
+  const node = $("twice-zero-verdict");
+  node.replaceChildren(el("strong", "", `${text("compare.twice_zero_verdict_label_text")} : `), sentence);
+  node.hidden = false;
+}
+
+// K4: before the click, what a paid pair of calls costs (a priced cloud model: the session's
+// sentence, with its cap), and why the button is grey (a temperature the model does not take).
+function renderTwiceZero() {
+  const note = $("twice-zero-cost");
+  const cost = store.twiceZero?.cost_text || "";
+  note.hidden = !cost;
+  note.textContent = cost;
+  const button = $("twice-zero-button");
+  const reason = store.sampling?.supported?.temperature || null;
+  const busy = Boolean(busyReason()) || anyPending();
+  if (reason) {
+    setUnavailable(button, reason, { after: button });
+  } else {
+    setUnavailable(button, null);
+    markBlocked(button, busy, "llm-busy", Boolean(busyReason()));
+  }
+}
+
+async function compareRun({ twice = false } = {}) {
   const status = $("compare-status");
   if (!$("llm-prompt").value.trim()) {
     status.classList.add("is-error");
@@ -1924,7 +1970,9 @@ async function compareRun() {
     return;
   }
   status.classList.remove("is-error");
-  status.textContent = text("compare.running_text");
+  status.textContent = text(twice ? "compare.twice_zero_running_text" : "compare.running_text");
+  store.twiceRun = twice;
+  hideTwiceZeroVerdict();
   store.pending.compare = "…";
   renderBusy();
   const answer = await post("/api/intentions/llm_compare", {
@@ -1933,6 +1981,7 @@ async function compareRun() {
     sampling_b: samplingToSend(store.valuesB),
     reasoning: store.reasoning?.mode === "toggle" && $("reasoning-toggle").checked,
     candidates: Boolean(store.candidates?.available) && $("candidates-toggle").checked,
+    twice_zero: twice,
   });
   if (!answer.ok) {
     status.classList.add("is-error");
@@ -2153,6 +2202,13 @@ function renderGenerationEnded(p) {
 // gratuite » instead of silence. A local call is never `unpriced` (it keeps its footprint).
 function renderImpact(p) {
   const node = $("generation-impact");
+  const { line, note } = impactLine(p);
+  node.hidden = !line;
+  node.textContent = line;
+  node.title = note;
+}
+
+function impactLine(p) {
   const parts = [];
   if (p.cost_in_usd != null && p.cost_out_usd != null) {
     const guess = p.cost_source === "estimate" ? "≈ " : "";
@@ -2174,9 +2230,7 @@ function renderImpact(p) {
     const gco2e = p.gco2e_min != null ? ` · ${rangeText(p.gco2e_min, p.gco2e_max, "g CO₂e")}` : "";
     parts.push(`${t("main.footprint.call_label")}${energy}${gco2e}`);
   }
-  node.hidden = !parts.length;
-  node.textContent = parts.join(" · ");
-  node.title = p.impact_note_text || "";
+  return { line: parts.join(" · "), note: p.impact_note_text || "" };
 }
 
 async function generate() {
@@ -2601,6 +2655,7 @@ async function refresh() {
   }
   store.tokenizer = body.tokenizer;
   store.sampling = body.sampling;
+  store.twiceZero = body.twice_zero; // K4
   store.reasoning = body.reasoning;
   // Correction F (2026-10-05): a token drawn in the example and one drawn by the engine never
   // mix: a model that starts (or stops) drawing for real clears the other mode's draws.
@@ -2678,7 +2733,8 @@ async function main() {
   $("stop-button").addEventListener("click", stopGeneration);
   $("sampling-reset").addEventListener("click", resetSampling);
   for (const id of ["essential", "full"]) $(`sampling-view-${id}`).addEventListener("click", () => setView(id));
-  $("compare-button").addEventListener("click", compareRun);
+  $("compare-button").addEventListener("click", () => compareRun());
+  $("twice-zero-button").addEventListener("click", () => compareRun({ twice: true }));
   document.addEventListener("keydown", (event) => {
     // Story 2 (2026-09-30): an Escape that closed « Affichage ▾ » (site-nav.js) stops there.
     if (event.key === "Escape" && !event.defaultPrevented) {

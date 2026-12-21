@@ -567,6 +567,14 @@ session:
     end_untraced: La fin de la génération de l'Atelier LLM n'a pas pu être tracée.
     back_to_idle: "La session revient en attente ; l'atelier reste utilisable."
     stops: "La génération de l'écran s'arrête ; HarnessLab reste utilisable."
+    # K4: « Deux fois à température 0 », the verdict of B's end and what comes before the click.
+    twice_zero:
+      identical_local: "Identiques : les deux réponses sont les mêmes, mot pour mot. C'est attendu : à température 0, le modèle prend toujours le mot le plus probable."
+      identical_cloud: "Identiques : les deux réponses sont les mêmes, mot pour mot, pour ces deux appels."
+      different_local: "Différentes à partir du mot {word}. Même à température 0, deux tirages peuvent différer : quand deux mots sont presque à égalité, de minuscules écarts de calcul suffisent à les départager autrement."
+      different_cloud: "Différentes à partir du mot {word}. HarnessLab constate l'écart sans en connaître la cause : il ne vérifie pas ce que fait le fournisseur."
+      not_settable: "{provider} ne laisse pas régler la température : la comparaison à température 0 n'est pas possible."
+      cost: "Deux appels payants, coût affiché après chaque appel. Plafond de dépense de la séance : {cap}."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "Textes de l'atelier RAG illisibles (content/rag_lab.yaml) : corrigez le fichier puis rechargez la page."

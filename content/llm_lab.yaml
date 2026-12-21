@@ -568,6 +568,14 @@ compare:
   lane_b_text: "B"
   waiting_text: "En attente de la fin de A."
   empty_text: "Rien pour l'instant."
+  # K4: « Deux fois à température 0 ».
+  twice_zero_button_text: "Deux fois à température 0"
+  twice_zero_intro_text: >-
+    Même prompt, mêmes réglages, température à 0 pour A et B. Si les deux réponses
+    diffèrent malgré tout, c'est que deux mots presque à égalité ont été départagés
+    autrement : de minuscules écarts de calcul suffisent.
+  twice_zero_running_text: "Deux tirages à température 0 : A, puis B…"
+  twice_zero_verdict_label_text: "Verdict"
 
 window:
   title_text: "La fenêtre, token après token"

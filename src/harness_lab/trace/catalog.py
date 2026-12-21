@@ -1616,6 +1616,11 @@ class LlmGenerationEndedPayload(BaseModel):
     gco2e_max: float | None = None
     impact_method: str | None = None
     impact_note_text: str | None = None
+    # K4: « Deux fois à température 0 », on B's end only: the verdict the session computed
+    # (never the page), the first word that differs (1-based) and its sentence.
+    twice_zero_verdict: Literal["identical", "different"] | None = None
+    twice_zero_word: int | None = None
+    twice_zero_text: str | None = None
 
 
 # ---------- story 30: the RAG workshop (AD-2, AD-22), context `rag_lab`, no turn ----------

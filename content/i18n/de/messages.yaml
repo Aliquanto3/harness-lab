@@ -562,6 +562,13 @@ session:
     end_untraced: Das Ende der Generierung der LLM-Werkstatt konnte nicht protokolliert werden.
     back_to_idle: "Die Sitzung kehrt in den Wartezustand zurück; die Werkstatt bleibt nutzbar."
     stops: "Die Generierung der Ansicht stoppt; HarnessLab bleibt nutzbar."
+    twice_zero:
+      identical_local: "Identisch: Die beiden Antworten sind Wort für Wort gleich. Das ist zu erwarten: Bei Temperatur 0 nimmt das Modell immer das wahrscheinlichste Wort."
+      identical_cloud: "Identisch: Die beiden Antworten sind bei diesen zwei Aufrufen Wort für Wort gleich."
+      different_local: "Unterschiedlich ab Wort {word}. Auch bei Temperatur 0 können zwei Ziehungen abweichen: Liegen zwei Wörter fast gleichauf, genügen winzige Rechenunterschiede, um sie anders zu reihen."
+      different_cloud: "Unterschiedlich ab Wort {word}. HarnessLab stellt die Abweichung fest, ohne ihre Ursache zu kennen: Es prüft nicht, was der Anbieter tut."
+      not_settable: "{provider} lässt die Temperatur nicht einstellen: Der Vergleich bei Temperatur 0 ist nicht möglich."
+      cost: "Zwei kostenpflichtige Aufrufe, die Kosten werden nach jedem Aufruf angezeigt. Ausgabenlimit der Sitzung: {cap}."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "Texte der RAG-Werkstatt unlesbar (content/rag_lab.yaml): Korrigieren Sie die Datei und laden Sie die Seite dann neu."
