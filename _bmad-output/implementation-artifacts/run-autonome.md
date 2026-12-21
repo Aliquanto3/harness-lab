@@ -483,3 +483,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:41 · J6 · second-avis · lancé (Haiku) · 6b205ceb
 - 2026-12-21 03:41 · J12 · second-avis · 1 medium (la doc promet un contrôle de budget et un retour à l'ancien que le code ne fait que si un reranker est déjà chargé), 5 low (conseil de déclaration ambigu, test des libellés trop large, jargon) · 15329a0e
 - 2026-12-21 03:41 · J12 · review · passe 1 lancée (Sonnet, documentation) · 15329a0e
+- 2026-12-21 03:44 · J12 · review · passe 1 (Sonnet) : 6 constats corrigés dans la doc (deux cas du budget et du retour arrière, où déclarer un modèle trouvé, test des libellés strict qui échoue sur un libellé inventé, jargon expliqué) · 8f1a0de8
+- 2026-12-21 03:44 · J5 · décision · à trancher par Anaël : budget vérifié dès le clic même sans reranker chargé (recommandé, petit correctif) ou refus au premier chargement (actuel) · —
