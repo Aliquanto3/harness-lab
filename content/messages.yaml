@@ -2714,6 +2714,7 @@ other_models:
     already: "{model} est déjà le modèle actif."
     absent: "{model} n'est pas sur le disque ({files}, dossier {folder}) : téléchargez-le d'abord."
     refused_budget: "{refusal} {current} reste actif."
+    refused_budget_none: "{refusal} Rien n'a changé."
     not_saved: "{model} sert pour cette séance, mais le choix n'a pas pu être enregistré dans settings.json."
     applied: "{model} sert désormais le reranking de la brique."
     load_failed: "{model} n'a pas pu être chargé."

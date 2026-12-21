@@ -416,6 +416,27 @@ def test_with_no_reranker_loaded_a_budget_refusal_comes_from_the_click_and_write
     session.close()
 
 
+def test_with_no_reranker_declared_a_budget_refusal_is_a_whole_sentence(index):
+    # Z2: no `[rag.reranker]`, no choice yet: the candidate only lives in `[[rag_lab.rerankers]]`.
+    place_model()
+    place_second()
+    values = values_with_second(index, second_rss=900)
+    del values["rag"]["reranker"]
+    rss = (4096 - 400) * 1024 * 1024
+    session, rerankers = session_for(values, rss=rss, rerank=False)
+    assert session._rerank_model is None
+    answer = select(client_for(session))
+    assert answer.status_code == 409
+    detail = answer.json()["detail"]
+    assert "Second reranker" in detail and "Mémoire insuffisante" in detail
+    assert detail.endswith(" Rien n'a changé.")
+    assert "reste actif" not in detail and "  " not in detail
+    assert "active_models" not in settings()
+    assert session._rerank_model is None
+    assert rerankers.made == []
+    session.close()
+
+
 def test_with_reranking_off_the_choice_is_written_without_loading(index):
     place_model()
     place_reranker()
