@@ -221,7 +221,8 @@ def test_cloud_backend_cost_journal_and_cap(tmp_path):
             {"type": "tool_use", "id": "t1", "name": "write_todos", "input": {"items": ["a"]}}
         ]
         return httpx.Response(
-            200, json={"content": content, "usage": {"input_tokens": 1_000_000, "output_tokens": 0}}
+            200,
+            json={"content": content, "usage": {"input_tokens": 10_000_000, "output_tokens": 0}},
         )
 
     journal = tmp_path / "j.jsonl"
@@ -278,7 +279,7 @@ def _cloud_reply(request: httpx.Request) -> httpx.Response:
         200,
         json={
             "content": [{"type": "text", "text": "fini"}],
-            "usage": {"input_tokens": 100_000, "output_tokens": 0},  # 0.10 USD a call
+            "usage": {"input_tokens": 1_000_000, "output_tokens": 0},  # 0.10 USD a call
         },
     )
 
@@ -326,3 +327,14 @@ def test_run_merges_runs_file_and_cap_at_start_keeps_earlier_cloud_tier(tmp_path
     assert set(tiers) == {"claude-haiku-5-5", "qwen3.5:2b"}
     assert tiers["claude-haiku-5-5"]["cost_usd"] == 1.9
     assert len(tiers["qwen3.5:2b"]["runs"]) == 5
+
+
+def test_cloud_price_equals_the_catalog_price_of_haiku():
+    import tomllib
+
+    toml = Path(__file__).resolve().parent.parent / "harness-lab.toml"
+    models = tomllib.loads(toml.read_text(encoding="utf-8"))["cloud"]["models"]
+    pricing = next(m for m in models if m["model"] == bench.CLOUD_MODEL)["pricing"]
+    catalog = (pricing["input_usd_per_mtok"], pricing["output_usd_per_mtok"])
+    assert bench.CLOUD_PRICE_PER_MTOK == catalog == (0.10, 0.50)
+    assert bench.CLOUD_CAP_USD == 2.0

@@ -31,7 +31,7 @@ uv run python tools/bench/v2p0_planning_bench.py report v2p0_runs.json
 
 Chaque `run` fusionne dans `v2p0_runs.json` : un modèle mesuré remplace la ligne du même modèle, une ligne « non mesuré » ou sans exécution ne remplace jamais un relevé déjà fait. On peut donc jouer le local et le cloud dans des commandes séparées, dans n'importe quel ordre.
 
-À vérifier avant le relevé : le nom du modèle local (`qwen3.5:2b`) sur le serveur ; l'identifiant cloud par défaut `claude-haiku-5-5` (option `--cloud-model`) ; les prix par million de jetons (1 $ en entrée, 5 $ en sortie, constante `CLOUD_PRICE_PER_MTOK`), dont dépend le plafond. Le tableau affiché remplace celui du haut de ce rapport.
+À vérifier avant le relevé : le nom du modèle local (`qwen3.5:2b`) sur le serveur ; l'identifiant cloud par défaut `claude-haiku-5-5` (option `--cloud-model`) ; les prix par million de jetons (0,10 $ en entrée, 0,50 $ en sortie, vérifiés le 2026-12-20 dans le catalogue `harness-lab.toml`, constante `CLOUD_PRICE_PER_MTOK`), dont dépend le plafond. Le tableau affiché remplace celui du haut de ce rapport.
 
 ## Ce que le banc mesure
 
