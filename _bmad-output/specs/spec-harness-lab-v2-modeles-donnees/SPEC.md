@@ -419,3 +419,15 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
 - Pre-existing, low, second avis : `app_session.py:9971`, `assert self._caps.tool_call_parser is not None` hors verrou. Noté, non corrigé.
 - Reporté (poste réel) : charger un vrai GGUF Qwen3 (fichier et servi) et vérifier `tool_call_parser == "hermes"` ; la fixture est réécrite de mémoire, pas copiée du GGUF.
 - Complexité : 0 constat (sonde en cache par gabarit).
+
+### N7, passe 1 (2026-12-21, SHA revu 0ead7639, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, medium, second avis : `str(dims["source_text"])` rendait en français le `Message` des adaptateurs, puis le suffixe en/de s'y ajoutait (phrase mixte). Corrigé : `Message` gardé, rendu dans la langue de la séance avant le suffixe ; test en et de.
+- Important, medium, second avis (en partie) : l'architecture était bien lue pour un modèle servi (`read_architecture(file)` ne dépend pas des dimensions), mais les tests ne l'établissaient qu'avec un moteur qui rend `{}`, forme absente en production. Corrigé : tests avec la forme réelle (`Message` d'Ollama) et avec le vrai `LlamaServerEngine` derrière `SizedServer` dont `/props` donne un GGUF lisible (critère 1). La branche de lecture des dimensions par l'en-tête reste pour un moteur sans dimensions.
+- Important, medium, second avis : `local_path` rendait tel quel un chemin absolu venu de `/props` (UNC, périphérique, FIFO). Corrigé dans `local_path` (profite à tous ses appelants, défaut en partie antérieur) : `\\…` et `//…` refusés sans accès au disque, chemin absolu gardé seulement s'il est un fichier ordinaire ; tests ; `test_model_catalog.py` réaligné (fichier absent : `None`).
+- Nit, low, second avis : suffixe « le serveur ne donne pas de fichier lisible » ajouté aussi quand le fichier est lu sans architecture. Corrigé : suffixe seulement sans fichier lisible ; test.
+- Nit, low, second avis : six captures `tools/e2e/screenshots/*.jpg` modifiées sans lien. Corrigé : reprises de origin/main (toutes y existent).
+- Rejeté, low, second avis : en-tête relu à chaque appel. En production les adaptateurs rendent leurs dimensions, `_lab_dimensions` ne relit donc pas l'en-tête ; l'architecture passe par `read_architecture`, en cache par date de modification. La lecture des dimensions par `_header_dimensions` à chaque tokenisation est antérieure (Pre-existing).
+- Pre-existing, low, second avis : chemin relatif résolu sous `models_dir` (fichier homonyme). Règle de `local_path` antérieure à la story, choisie (lot de la découverte) ; noté.
+- Pre-existing, low, revue : `discovery` garde `model.model_path` brut quand `local_path` le refuse (`gguf_path`) ; ses lecteurs passent par `local_path`, sauf l'affichage. Noté.
+- Complexité : 0 constat.

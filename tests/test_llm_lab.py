@@ -19,7 +19,7 @@ from fake_engine import FakeEngine, booted_session
 from gguf_writer import write_gguf
 from starlette.testclient import TestClient
 from test_cloud import Provider, _cloud_session, delta, sse
-from test_model_servers import GIB, LLAMA_URL, FakeServer, _booted
+from test_model_servers import GIB, LLAMA_URL, FakeServer, _booted, _candidate, _session
 from test_probe import LFM3_1_7B
 
 from harness_lab import config
@@ -1549,6 +1549,140 @@ def test_the_tokenized_dimensions_carry_the_architecture(tmp_path):
     unknown = _tokenized(booted_session(SpecialEngine()), "Le chat")["dimensions"]
     assert unknown["architecture"]["family"] == "unknown"
     assert llm_lab.dimensions_payload(None, "x")["architecture"] is None  # the default
+
+
+class _ServedEngine(SpecialEngine):
+    """A served model's adapter, as `OllamaRawEngine.dimensions` answers: its sizes and its
+    source as a `Message` (never an empty dict: the header is read for the architecture)."""
+
+    def dimensions(self) -> dict:
+        from harness_lab.messages import Message
+
+        return super().dimensions() | {"source_text": Message("models.servers.dimensions.ollama")}
+
+
+def _served_at(engine: FakeEngine, gguf_path: str | None) -> object:
+    """A booted session whose active model is one a server serves, its file at `gguf_path`."""
+    from harness_lab.models.discovery import ModelCandidate
+    from harness_lab.models.load_registry import ModelChoice
+
+    session = booted_session(engine)
+    candidate = ModelCandidate(
+        source="server",
+        path="llama_server/m.gguf",
+        status="server",
+        ref="llama_server/m.gguf",
+        provider="llama-server",
+        engine="llama_server",
+        name="m.gguf",
+        gguf_path=gguf_path,
+    )
+    session._active = ModelChoice.served(candidate)
+    return session
+
+
+def test_a_served_model_with_a_readable_file_shows_its_architecture(tmp_path):
+    llm_lab.read_architecture.cache_clear()
+    path = write_gguf(tmp_path / "served.gguf", QWEN35_HEADER)
+    session = _served_at(_ServedEngine(), str(path))
+    dims = _tokenized(session, "Le chat")["dimensions"]
+    assert dims["architecture"]["family"] == "hybrid"
+    assert dims["architecture"]["name"] == "qwen35"
+    assert dims["architecture"]["attention_interval"] == 4
+    assert dims["source_text"].startswith("Vocabulaire lu par le tokenizer")
+    assert "inconnue" not in dims["source_text"]
+
+
+def test_llama_server_with_a_readable_file_shows_its_architecture(monkeypatch, tmp_path):
+    """N7 (AC 1): the real llama-server adapter, whose `/props` file is on this disk: its
+    sizes come from the server, the architecture from the file's header."""
+    llm_lab.read_architecture.cache_clear()
+    path = write_gguf(tmp_path / "served.gguf", QWEN35_HEADER)
+    server = SizedServer()
+    server.model_path = str(path)  # `/props`: the file it loaded, on this disk
+    monkeypatch.setattr(servers, "default_transport", httpx.MockTransport(server))
+    candidate = _candidate("llama_server")
+    candidate.gguf_path = servers.local_path(server.model_path)  # as discovery sets it
+    session = _session()
+    assert session.boot_server(candidate).result() == "ok"
+    dims = _tokenized(session)["dimensions"]
+    assert dims["architecture"]["family"] == "hybrid" and dims["architecture"]["name"] == "qwen35"
+    assert dims["layer_count"] == 24  # the header's, the server not giving it
+    assert "llama-server (/v1/models)" in dims["source_text"]
+    assert "inconnue" not in dims["source_text"]
+
+
+@pytest.mark.parametrize(
+    ("language", "source", "reason"),
+    [
+        ("en", "Vocabulary read by the tokenizer", "The architecture stays unknown"),
+        ("de", "Vokabular", "Die Architektur bleibt unbekannt"),
+    ],
+)
+def test_a_served_model_source_and_reason_are_in_the_session_language(
+    tmp_path, language, source, reason
+):
+    """N7: the adapter's `Message` and the reason, both in the session's language."""
+    llm_lab.read_architecture.cache_clear()
+    session = _served_at(_ServedEngine(), None)
+    session.set_language(language)
+    text = _tokenized(session, "Le chat")["dimensions"]["source_text"]
+    assert text.startswith(source) and reason in text
+    assert "Vocabulaire" not in text and "inconnue" not in text
+
+
+def test_a_served_model_with_an_unreadable_relative_path_says_why(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path / "data"))
+    llm_lab.read_architecture.cache_clear()
+    # A relative path under no models directory: HarnessLab never searches for it.
+    session = _served_at(SpecialEngine(), "missing/served.gguf")
+    dims = _tokenized(session, "Le chat")["dimensions"]
+    assert dims["architecture"]["family"] == "unknown"
+    assert dims["source_text"] == (
+        "Lues dans le faux moteur. L'architecture reste inconnue : le serveur ne donne pas de "
+        "fichier que cet ordinateur peut lire."
+    )
+    assert dims["embedding_length"] == 2048  # the sizes the adapter gave stay
+    no_path = _tokenized(_served_at(SpecialEngine(), None), "Le chat")["dimensions"]
+    assert no_path["architecture"]["family"] == "unknown"
+    assert "L'architecture reste inconnue" in no_path["source_text"]
+
+
+def test_a_served_model_with_a_readable_file_without_architecture_keeps_its_source(tmp_path):
+    """N7: a file read but whose header names no architecture is not « no readable file »."""
+    llm_lab.read_architecture.cache_clear()
+    path = tmp_path / "not-a-gguf.gguf"
+    path.write_bytes(b"not a gguf")
+    dims = _tokenized(_served_at(SpecialEngine(), str(path)), "Le chat")["dimensions"]
+    assert dims["architecture"]["family"] == "unknown"
+    assert dims["source_text"] == "Lues dans le faux moteur."
+
+
+@pytest.mark.parametrize("path", ["\\\\host\\share\\m.gguf", "//host/share/m.gguf", "\\\\.\\CON"])
+def test_a_network_or_device_path_from_the_server_is_never_opened(path, monkeypatch):
+    """N7: a path `/props` gives is never a network share nor a device (Windows would
+    authenticate to the host or block): refused before any access to the disk."""
+
+    def no_access(*args, **kwargs):  # noqa: ANN002, ANN003
+        raise AssertionError("the path was accessed")
+
+    monkeypatch.setattr(servers.Path, "is_file", no_access)
+    assert servers.local_path(path) is None
+
+
+def test_an_absolute_path_from_the_server_must_be_a_regular_file(tmp_path):
+    """N7: an absolute path is kept only when it names a regular file of this disk."""
+    target = tmp_path / "m.gguf"
+    target.write_bytes(b"GGUF")
+    assert servers.local_path(str(target)) == str(target)
+    assert servers.local_path(str(tmp_path)) is None  # a directory
+    assert servers.local_path(str(tmp_path / "missing.gguf")) is None
+
+
+def test_a_loaded_file_without_header_keeps_its_plain_source_text(tmp_path):
+    llm_lab.read_architecture.cache_clear()
+    dims = _tokenized(booted_session(SpecialEngine()), "Le chat")["dimensions"]
+    assert dims["source_text"] == "Lues dans le faux moteur."  # no served-model reason here
 
 
 def _step(session, prompt="Bonjour", continuation=(), sampling=SCREEN) -> tuple[str, list]:  # noqa: ANN001

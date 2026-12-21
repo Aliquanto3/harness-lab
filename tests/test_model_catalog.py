@@ -621,6 +621,8 @@ def test_header_path_is_the_file_the_entry_reads(tmp_path, monkeypatch):
     assert catalog.header_path(relative) == str(tmp_path / "m.gguf")
     assert catalog.header_path(_llama_server("relatif.gguf")) is None  # not this disk's
     absolute = str(tmp_path / "served.gguf")
+    assert catalog.header_path(_llama_server(absolute)) is None  # N7: no such file here
+    (tmp_path / "served.gguf").write_bytes(b"GGUF")
     assert catalog.header_path(_llama_server(absolute)) == absolute
     assert catalog.header_path(_llama_server(None)) is None
 

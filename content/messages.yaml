@@ -521,6 +521,7 @@ session:
     dimensions_cloud: "Dimensions inconnues : le modèle tourne chez {provider}, qui ne les publie pas dans son API."
     dimensions_unknown: Ce moteur ne dit pas les dimensions du modèle.
     dimensions_gguf: Lues dans l'en-tête GGUF du fichier du modèle.
+    dimensions_served_unread: "L'architecture reste inconnue : le serveur ne donne pas de fichier que cet ordinateur peut lire."
     sampling:
       names:
         temperature: température
