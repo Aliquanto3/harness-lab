@@ -539,3 +539,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:42 · J16 · second-avis · lancé (Haiku) · 21217cd9
 - 2026-12-21 08:45 · J16 · second-avis · 2 medium (dépense cloud perdue si arrêt ou échec après l'appel ; accord donné sur un texte, autre texte envoyé), 8 low, 3 info · 21217cd9
 - 2026-12-21 08:45 · J16 · review · passe 1 lancée (Opus) · 21217cd9
+- 2026-12-21 08:56 · J14 · CI · verte · b4d7dc05
+- 2026-12-21 08:56 · J14 · fusion · PR #315 MERGED 6af62d70 ; reste la recette sur un vrai GGUF et un vrai LLM (attente humaine) · 6af62d70
