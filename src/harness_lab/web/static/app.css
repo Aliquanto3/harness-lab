@@ -5878,10 +5878,6 @@ body > .site-nav {
   color: var(--color-ink-soft);
 }
 
-.compact-auto[aria-pressed="true"] .compact-menu-text::before {
-  content: "✓ ";
-}
-
 .compact-menu-item[aria-disabled="true"] {
   color: var(--color-ink-soft);
 }
