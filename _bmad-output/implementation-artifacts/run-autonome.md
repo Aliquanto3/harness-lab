@@ -307,3 +307,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:02 · P6 · second-avis · lancé (Haiku) · e2f7be78
 - 2026-12-21 01:03 · K4 · dev · lancé (Sonnet), RAM libre 3,0 Go · 504c7ada
 - 2026-12-21 01:03 · Q13 · dev · lancé (Sonnet), spec OKF relue avant le code · 504c7ada
+- 2026-12-21 01:09 · J4 · second-avis · 2 medium (erreur sans rapport collée sur la carte du téléchargement, chemin de fichier affiché sur la carte), 4 low · f696450e
+- 2026-12-21 01:09 · J4 · review · lancé (Opus) · f696450e
