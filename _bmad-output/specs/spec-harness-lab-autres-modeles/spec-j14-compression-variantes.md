@@ -71,3 +71,16 @@ Base à jour (origin/main f59fe525, pas de rebase). La passe interrompue du mati
 Complexité : 1 constat (n° 8).
 Tests : `test_compression_variants.py` (38, dont 10 nouveaux, tous rouges sur le code d'avant), `test_engine_cache.py` (5, dont 1 nouveau), `test_compression.py`, `test_other_models.py`, `test_cache_gauge_texts.py`, `test_catalog_v2_agents.py`, `test_compression_variants_bench.py` verts ; garde-fous de textes ; contrôle rapide ; E2E `compression` et `other_models` (résultats dans le rapport de passe).
 À rejouer par Anaël : la surprise sur un vrai GGUF (Qwen3.5-2B) et sa durée sur le PC cible ; la taille de la copie d'état pendant l'étape (trace `prefix_not_reused` absente = remise réussie) ; le résumé avec llama-server (contexte relu, cause `compression`).
+
+### Passe 2 (2026-12-21, SHA revu 2bba38a3, CI en cours sur la PR : correctifs relus sur le code, tests ciblés verts localement)
+Base : origin/main d8a70be0 (Z2 et Q10, rebase de l'orchestrateur sans conflit). Périmètre : `00fa7a1f..2bba38a3`, les correctifs de la passe 1.
+
+| # | Étiquette | Sévérité | Source | Constat | Suite |
+|---|---|---|---|---|---|
+| 1-12 | — | — | revue | les 12 correctifs de la passe 1 tiennent : `limit` refusé, arrêt rendu tel quel ; `stopped` et `MAX_SECONDS` lus avant chaque fenêtre ; test tiny-llama exécuté (non sauté) ; fiche à jour ; `unchanged_text` affiché ; `error_effect` facultatif (aucun autre appelant de `_call_model` ne le passe, effet inchangé sinon) ; `protected_tokens` identique à l'ancienne regex sur 20 000 textes tirés au hasard (fuzz) ; cause `compression` lue au milieu du tour seulement quand une remise a échoué, les autres causes (compaction, rejeu, ateliers, sous-agent) gardent leur chemin | vérifié |
+| 13 | Nit | low | revue | un arrêt pendant la surprise ou le résumé rend le texte tel quel, et l'étape affichait alors « Inchangé : le résultat (N tokens) n'est pas plus court… », chiffres faux pour un texte non lu | corrigé : pas de `unchanged_text` après un arrêt ; test |
+| 14 | Nit | low | revue | un `ServerError` `UnsupportedArchitecture` pendant un résumé local pose encore le retour en arrière en attente (`_unsupported`) alors que l'effet affiché dit « le tour continue » | reporté : cas d'un modèle déjà actif qui ne se charge pas, sans effet réel ici |
+| 15 | Nit | low | revue | « un seul `harness_error` par tour » s'applique aussi aux règles de Headroom (même `_compress_one`) | rejeté : comportement voulu, aucun test ne supposait l'ancien |
+
+Complexité : 0 constat.
+Tests : `test_compression_variants.py`, `test_compression.py`, `test_other_models.py`, `test_active_models.py`, `test_engine_cache.py` (143 verts, puis 144 avec le test ajouté) ; `test_subagent.py`, `test_cache_bilan.py`, `test_cache_gauge_texts.py`, `test_cloud.py`, `test_llm_lab.py`, `test_compaction.py`, `test_catalog_v2_agents.py`, `test_reasoning_budget.py` et garde-fous de textes. Pas d'E2E : aucun code d'interface modifié dans cette passe.

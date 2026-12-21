@@ -866,3 +866,26 @@ def test_a_compression_whose_state_copy_failed_names_itself_at_the_next_call():
     )
     assert events["turn_ended"][0]["status"] == "completed"
     session.close()
+
+
+# ---------- review J14, pass 2 ----------
+
+
+def test_a_stop_during_the_surprisal_says_no_figures_on_the_text():
+    engine = prob_engine([call("read_file", path="journal_serveur.log"), "Fini."])
+    session = local_session(engine)
+    session.select_other_model("compression", "surprisal")
+    read = engine.window_surprisals
+
+    def stop_then_read(ids):  # noqa: ANN001, ANN202 - the learner stops during the first window
+        session._compression_cancel.cancel()
+        return read(ids)
+
+    engine.window_surprisals = stop_then_read
+    events = _run(session, "Lis le fichier journal_serveur.log")
+    item = events["compression_ended"][0]["items"][0]
+    assert item["changed"] is False and item["error_text"] is None
+    assert item["unchanged_text"] is None  # not « pas plus court » : the text was not read
+    assert len(engine.windows) == 1
+    assert events["turn_ended"][0]["status"] == "cancelled"
+    session.close()

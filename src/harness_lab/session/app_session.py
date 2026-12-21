@@ -9556,9 +9556,10 @@ class AppSession(CompressionVariants):
         changed = error_text is None and bool(after_text) and after_text != original
         changed = changed and after < before
         # J14: a variant's text left as it was says why, with its figures (the rules keep
-        # Headroom's sentence for the whole step).
+        # Headroom's sentence for the whole step); a stop is not a result: nothing said.
         unchanged = None
-        if error_text is None and not changed and variant != "rules":
+        stopped = self._compression_stopped()
+        if error_text is None and not changed and variant != "rules" and not stopped:
             unchanged = Message(
                 "compression.variants.not_shorter",
                 after=self._n(after),
