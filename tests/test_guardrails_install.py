@@ -297,28 +297,79 @@ def test_toxicity_card_offers_the_shared_download_while_its_files_are_missing(
     assert card["modes"] == [] and card["examples"] == []
     # The target is the one of the « Autres modèles » card: one route, one download.
     assert card["download"]["target"] == f"guardrail:{model.id}"
-    assert card["download"]["label_text"].startswith("Télécharger (")
-    assert card["download"]["label_text"].endswith(" Mo)")
+    # 135 582 999 + 2 919 627 bytes declared in harness-lab.toml: 139 Mo.
+    assert card["download"]["label_text"] == "Télécharger (139 Mo)"
     assert "Autres modèles" in card["install_text"]
     # The other two guardrails are untouched.
     others = {g["id"]: g for g in session._guardrails_card()}
     assert "download" not in others["pii"]
 
 
-def test_toxicity_card_shows_the_progress_while_its_target_downloads(monkeypatch, tmp_path) -> None:
-    monkeypatch.setattr("harness_lab.config.models_dir", lambda: tmp_path)
-    session = _declared_session()
-    target = f"guardrail:{session.cfg.guardrail_model('toxicity').id}"
-    session.state = "download"
-    session._downloading_target = target
-    card = _toxicity_card(session)
-    assert card["status"] == "loading"
-    assert card["download"] is None
-    assert card["download_target"] == target
-    session._downloading_target = "rag_embedding"  # another download: the offer stays
-    assert _toxicity_card(session)["status"] == "not_installed"
-    session.state = "idle"
-    session._downloading_target = None
+def _toxicity_rows(mark: int) -> list[dict]:
+    """The toxicity row of each `bricks_changed` emitted since `mark` (what the card shows)."""
+    rows = []
+    for event in get_journal().events_since(mark):
+        if event.kind != "bricks_changed":
+            continue
+        brick = next(b for b in event.payload["bricks"] if b["id"] == "guardrails")
+        rows.append(next(g for g in brick["guardrails"] if g["id"] == "toxicity"))
+    return rows
+
+
+def test_toxicity_download_from_the_card_is_followed_by_the_card_and_the_state() -> None:
+    """The card's target posted as is: the session says the target in flight, the card turns
+    to `loading` as soon as the download starts (not only at its end), then to the switch."""
+    import threading
+
+    from test_guardrail_models import TOX_ID, Hub
+    from test_guardrail_models import _session as hub_session
+
+    gate = threading.Event()
+    session = hub_session(Hub(gate=gate))
+    try:
+        mark = get_journal().last_seq()
+        session._emit_bricks()
+        offer = _toxicity_rows(mark)[-1]
+        assert offer["status"] == "not_installed"
+        assert offer["download"]["target"] == f"guardrail:{TOX_ID}"
+        mark = get_journal().last_seq()
+        session.download_model(offer["download"]["target"])
+        states = [e.payload for e in get_journal().events_since(mark) if e.kind == "session_state"]
+        assert states[-1]["state"] == "download"
+        assert states[-1]["download_target"] == f"guardrail:{TOX_ID}"
+        loading = _toxicity_rows(mark)[-1]
+        assert loading["status"] == "loading" and loading["download"] is None
+        assert loading["download_target"] == f"guardrail:{TOX_ID}"
+        gate.set()
+        wait_idle(session)
+        states = [e.payload for e in get_journal().events_since(mark) if e.kind == "session_state"]
+        assert states[-1]["state"] == "idle" and states[-1]["download_target"] is None
+        done = _toxicity_rows(mark)[-1]
+        assert "download" not in done
+        assert [m["id"] for m in done["modes"]] == ["block", "flag", "off"]
+    finally:
+        gate.set()
+        session.close()
+
+
+def test_a_failed_toxicity_download_is_said_under_the_toxicity_component() -> None:
+    """The card says the failure from this event (`brick` guardrails, `component`
+    guardrails.toxicity), and offers « Télécharger » again."""
+    import httpx
+    from test_guardrail_models import TOX_ID
+    from test_guardrail_models import _session as hub_session
+
+    session = hub_session(lambda request: httpx.Response(503))  # the Hub out of order
+    try:
+        mark = get_journal().last_seq()
+        session.download_model(f"guardrail:{TOX_ID}")
+        wait_idle(session)
+        errors = [e for e in get_journal().events_since(mark) if e.kind == "harness_error"]
+        assert [(e.brick, e.component) for e in errors] == [("guardrails", "guardrails.toxicity")]
+        assert "classifieur de toxicité" in errors[0].payload["message_text"]
+        assert _toxicity_rows(mark)[-1]["download"]["target"] == f"guardrail:{TOX_ID}"
+    finally:
+        session.close()
 
 
 def test_toxicity_card_is_the_usual_switch_once_its_files_are_there(monkeypatch, tmp_path) -> None:

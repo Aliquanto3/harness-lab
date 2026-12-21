@@ -1434,12 +1434,16 @@ class AppSession:
             stoppable = self._download_cancel is not None if state in jobs else None
             if state == "agent_eval":  # V1.5 story 4: « Arrêter » stops the run
                 stoppable = True
+            # J7 review: the `download_model` target in flight, so a card whose own model is
+            # not the one downloading shows its « Télécharger » greyed with the progress.
+            target = self._downloading_target if state == "download" else None
         self._journal().emit(
             "session_state",
             {
                 "state": state,
                 "reason_text": reason_text,
                 "stoppable": stoppable,
+                "download_target": target,
                 "active_model": self.active_model(),
                 "language": language,
                 "language_locked": locked,
@@ -8573,6 +8577,10 @@ class AppSession:
         previous = self._enter_rag_job(
             "download", self._download_fr(0, total, noun), cancel, target=target
         )
+        if isinstance(model, config.GuardrailModel):
+            # J7 review: the guardrails card shows this download (`loading`, the progress and
+            # « Arrêter ») from now on, not only once it ends.
+            self._emit_bricks()
         threading.Thread(
             target=self._run_download,
             args=(missing, dest, cancel, previous),

@@ -134,6 +134,9 @@ class SessionStatePayload(BaseModel):
     # Story 13 review: during `download`/`index_build`, whether « Arrêter » acts (`false` for
     # `uv sync`, never interrupted midway); absent elsewhere.
     stoppable: bool | None = None
+    # J7 review: during `download`, the `download_model` target in flight (`None` for a job
+    # without one, e.g. `uv sync`); absent elsewhere.
+    download_target: str | None = None
 
 
 class ArchitectureNode(BaseModel):
@@ -755,6 +758,10 @@ class GuardrailCard(BaseModel):
     needs_token: bool = False
     # Story 13 review: « Built with Llama » under `injection` once installed (its licence).
     note_text: str | None = None
+    # J7: the toxicity classifier's « Télécharger » while its files are missing (the
+    # `guardrail:<id>` target of « Autres modèles »), and that target while it downloads.
+    download: dict[str, str] | None = None
+    download_target: str | None = None
 
 
 class TargetChoice(BaseModel):

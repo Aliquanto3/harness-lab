@@ -280,6 +280,7 @@ function aimAtCard() {
   const card = [...view.cards.values()].find((c) => c.model.download_target === view.aimed);
   view.aimed = null;
   if (!card) return;
+  card.aimed = true;
   card.node.classList.add("is-aimed");
   card.node.tabIndex = -1;
   card.node.scrollIntoView({ block: "center" });
@@ -305,6 +306,7 @@ function drawCard(card, stoppable, locked) {
   const el = card.node;
   const hadFocus = el.contains(document.activeElement);
   el.className = `om-card is-${model.state}${model.hosting === "cloud" ? " is-cloud" : ""}`;
+  el.classList.toggle("is-aimed", card.aimed === true); // J7: kept through the redraws
   el.dataset.state = model.state;
   el.dataset.hosting = model.hosting;
   el.dataset.category = model.category;
