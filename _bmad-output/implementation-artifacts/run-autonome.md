@@ -353,3 +353,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:33 · Q13 · review · passe 2 lancée (Sonnet, ciblée) · d373d555
 - 2026-12-21 01:33 · P6 · review · passe 1 (Opus) : 2 Important corrigés (titre reconnu en début de ligne, retrait ne marque plus un cas comme compacté), 5 low corrigés ou reportés à P7, 2 rejetés avec preuve ; critère 1 à amender par Anaël ; E2E 50/50, c1_tous_scenarios 650/650 ; PR #299 · 18069ab5
 - 2026-12-21 01:33 · P6 · review · passe 2 lancée (Sonnet, ciblée) · 18069ab5
+- 2026-12-21 01:33 · Q7 · review · passe 2 (Sonnet) : aucun constat ; E2E rag_lab_self_rag 29/29 ; CI en cours (PR #296) · 6ebdbe9f
