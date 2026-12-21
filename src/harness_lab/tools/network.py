@@ -19,20 +19,35 @@ from harness_lab.net.factory import create_client
 from harness_lab.net.guard import NetworkBlocked
 from harness_lab.tools.registry import ToolError, ToolSpec, Unreachable
 
+Redirect = Callable[[str, str, str], None]  # (tool, first url, redirect url) -> may refuse
+
 
 def send(
     preview: dict[str, str],
     not_found_text: Message | None = None,
     check: Callable[[str], None] | None = None,
+    hop: Callable[[str], None] | None = None,
 ) -> httpx.Response:
     """Send `preview` as is; the service answered (even with an error) unless `Unreachable`.
 
-    `check(url)` runs on every hop, redirects included, before the factory traces and sends it.
+    `check(url)` runs on every hop, redirects included, before the factory traces and sends it;
+    `hop(url)` (P5, the permission rules) on every redirect hop, the first request excluded:
+    H5 decided that one before the call.
     """
+    seen = 0
+
+    def on_request(request: httpx.Request) -> None:
+        nonlocal seen
+        url = str(request.url)
+        if check is not None:
+            check(url)
+        if hop is not None and seen:
+            hop(url)
+        seen += 1
+
     try:
         with create_client() as client:
-            if check is not None:
-                client.event_hooks["request"].insert(0, lambda request: check(str(request.url)))
+            client.event_hooks["request"].insert(0, on_request)
             response = client.request(
                 preview["method"],
                 preview["url"],
@@ -104,10 +119,18 @@ def html_to_text(html: str) -> str:
 
 
 def network_tools(
-    cfg: config.Config, language: Callable[[], str] = lambda: config.DEFAULT_LANGUAGE
+    cfg: config.Config,
+    language: Callable[[], str] = lambda: config.DEFAULT_LANGUAGE,
+    redirect: Redirect | None = None,
 ) -> list[ToolSpec]:
     """The network tools; `language` is the session's (languages 5/5), read at each call
-    for the texts a result carries (`fetch_page`'s cut)."""
+    for the texts a result carries (`fetch_page`'s cut). `redirect(tool, url, hop_url)`
+    (P5) judges each redirect hop by the permission rules, and may refuse it (`ToolError`)."""
+
+    def hop(tool: str, url: str) -> Callable[[str], None] | None:
+        if redirect is None:
+            return None
+        return lambda hop_url: redirect(tool, url, hop_url)
 
     def holidays_preview(year: int) -> dict[str, str]:
         if not 1900 <= year <= 2100:
@@ -115,7 +138,8 @@ def network_tools(
         return _get(f"https://calendrier.api.gouv.fr/jours-feries/metropole/{year}.json")
 
     def public_holidays(year: int) -> str:
-        days = send(holidays_preview(year)).json()
+        preview = holidays_preview(year)
+        days = send(preview, hop=hop("public_holidays", preview["url"])).json()
         return "\n".join(f"{date} : {name}" for date, name in days.items())
 
     def wikipedia_preview(title: str) -> dict[str, str]:
@@ -126,7 +150,9 @@ def network_tools(
 
     def wikipedia_summary(title: str) -> str:
         absent = Message("tools.network.page_absent", title=title)
-        summary = send(wikipedia_preview(title), not_found_text=absent).json()
+        preview = wikipedia_preview(title)
+        hops = hop("wikipedia_summary", preview["url"])
+        summary = send(preview, not_found_text=absent, hop=hops).json()
         return f"{summary.get('title') or title}\n{summary.get('extract') or ''}".strip()
 
     def check_page_url(url: str) -> None:
@@ -143,7 +169,8 @@ def network_tools(
         return _get(url)
 
     def fetch_page(url: str) -> str:
-        response = send(page_preview(url), check=check_page_url)  # redirects checked too
+        preview = page_preview(url)  # redirects checked too, by the list and by the rules
+        response = send(preview, check=check_page_url, hop=hop("fetch_page", preview["url"]))
         text = response.text
         if "html" in response.headers.get("content-type", "").lower():
             text = html_to_text(text)

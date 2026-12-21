@@ -41,6 +41,7 @@ ATTRS = (
     "_sent_skills_history",
     "_skills_enabled",
     "_hooks_enabled",
+    "_permission_rules",  # P5: the rules added in the session
     "_sent",
     "_active_scenario",
     "_rag_lab_asked",

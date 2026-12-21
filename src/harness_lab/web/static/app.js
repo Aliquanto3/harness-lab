@@ -34,6 +34,7 @@ import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPi
 // V1.5 story 3: « En faire un cas » on a finished turn.
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
 import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
+import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
 
 const PANES = ["bricks", "human", "ctx", "orch", "schema"];
 const PANE_LABELS = section("main.pane_titles");
@@ -1475,6 +1476,7 @@ function renderBricks() {
     }
     if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
     if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
+    if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
     if (always) {
       const why = el("p", "brick-reason brick-always", brick.always_text);
       why.id = `always-${brick.id}`;
@@ -6344,6 +6346,7 @@ function hookCard(step) {
     el("p", "", t("main.orch.hook.point", { point: p.point_text, hook: p.hook_text })),
     el("p", "", t("main.orch.hook.decision", { decision: HOOK_DECISIONS[p.decision], detail: p.detail_text })),
   ];
+  if (p.rule_text) lines.push(el("p", "hook-rule", t("main.orch.hook.rule", { rule: p.rule_text }))); // P5
   const badge = triggerBadge(hookTrigger(step)); // on a tool call the model decided
   if (badge) lines.unshift(badge);
   if (block) {
@@ -7618,7 +7621,7 @@ function eventSummary(group) {
     case "mcp_lab_closed":
       return labelValue(mcpServerLabel(p.server), p.cause);
     case "hook_decided":
-      return `${p.hook.toUpperCase()} · ${p.point_text} · ${HOOK_DECISIONS[p.decision]}`;
+      return [p.hook.toUpperCase(), p.point_text, HOOK_DECISIONS[p.decision], p.rule_text].filter(Boolean).join(" · ");
     case "guardrail_verdict":
       return `${p.guardrail_text} · ${p.direction_text} · ${p.verdict_text}`;
     case "security_event": // story 9: the reason, already in the session's language

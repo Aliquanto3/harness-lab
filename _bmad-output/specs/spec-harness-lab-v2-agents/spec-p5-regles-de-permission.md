@@ -58,3 +58,32 @@ Clés sous `hooks.permissions.*` (`messages.yaml`) et `permissions.*` (`ui.yaml`
 4. `Refuser` sur un outil réseau (bloquer un hôte sans demander) : permis (proposé), ce qui fait bloquer H5.
 5. Garder `ask` limité au réseau, ou permettre « Demander read_file(...) » (il faudrait un aperçu de lecture) ?
 6. Les règles s'appliquent-elles aux sous-agents (`sub{n}`) ? Proposé : oui, même table, comme H1 et H5 aujourd'hui.
+
+## Décisions de relecture (orchestrateur, 2026-12-21)
+1. Motifs : `**` traverse les segments, `*` non ; un motif réseau sans `/` vaut l'hôte seul (tous ses chemins) ; casefold des deux côtés ; `\` refusé à la saisie avec sa raison (pas normalisé).
+2. Confidentiel : `read_file("")`, `confidentiel/..` et le message « fichier absent » ne nomment plus aucun fichier qu'une règle de refus couvre (défaut antérieur corrigé ici).
+3. Redirections : la décision s'applique à chaque saut ; un « Autoriser » sur un hôte ne laisse pas passer sans validation un saut vers un autre hôte. La liste `[net]` (et celle de `fetch_page`) reste en dessous de tout.
+4. Un outil réseau sans aperçu est refusé dès sa déclaration (`ToolSpec`), pour que « réseau = demander » tienne toujours.
+5. Une règle fournie qui vise un outil inexistant ou le mauvais périmètre est signalée (raison écrite, repli sur `PROVIDED_RULES`).
+6. Le tour reçoit le tuple figé des règles dans `build_turn_state`, jamais une lecture en direct.
+7. `host()` vide : `ask_human`, jamais `allow`.
+8. Pas de mock de module interne : le dossier de démonstration (lien vers `confidentiel/`) et le fichier de la table passent par un paramètre.
+9. Refus réseau : texte propre à H5 (`hooks.h5.denied`), fr, en, de.
+10. Motif saisi rendu en `textContent` partout (carte, journal).
+- Q1 : non, une règle fournie ne se retire pas (l'interrupteur de H1 existe). **Choix produit à faire confirmer par Anaël.** Q2 : demander. Q3 : voir 1. Q4 : oui, avec le texte de H5. Q5 : « demander » reste limité au réseau. Q6 : oui, sous-agents couverts (test).
+
+## Réalisation (écarts à la fiche ci-dessus)
+- **`hôte/*` final** : pour que l'acceptation 2 (`fetch_page(fr.wikipedia.org/*)`) marche telle qu'écrite avec des pages `/wiki/X`, un `*` qui termine le chemin d'un motif réseau couvre tout le reste du chemin (comme `/**`). Ailleurs, `*` reste dans son segment. Seule exception à la décision 1 : à confirmer.
+- `*` à la place de l'outil vise les outils réseau seulement ; une règle de chemin nomme son outil (`read_file`).
+- Le port n'est pas comparé (`fr.wikipedia.org` couvre `:8443`) : les listes d'hôtes restent le plancher.
+- `content/permissions.yaml` ne porte que les règles, sans texte visible : pas de surcouche en, de. Les verbes, défauts et raisons vivent dans `messages.yaml` (`hooks.permissions.*`) et la carte dans `ui.yaml` (`main.permissions.*`).
+- Saisie : un seul champ `Outil(motif)` et un choix d'effet ; l'intention prend `{op: add, effect, rule: "fetch_page(…)"}` ou `{op: remove, rule: <rule_id>}` ; 422 avec la raison en clair, 404 pour un identifiant inconnu.
+- Sans règle, `rule_id` vaut `None`, mais `rule_text` porte le défaut écrit (« Aucune règle : demander (par défaut) »).
+- Saut de redirection : refuser l'arrête ; demander l'arrête vers un autre hôte que celui de la requête (personne ne peut répondre au milieu d'un appel) et le laisse passer sur le même hôte ; autoriser le laisse passer. Jugé seulement avec H5 actif ; les serveurs MCP publics ne sont pas concernés (leur client suit ses propres sauts).
+- Masquage du listing : seulement avec H1 actif dans l'appel (H1 éteint, le dossier se lit, il se liste).
+- « Annuler » d'une réinitialisation rend aussi les règles ajoutées (`undo.ATTRS`).
+- Les cas d'agent et les scénarios gardent la table de la séance ; seule la réinitialisation rend les règles fournies.
+
+## Reports
+- Le test du lien symbolique se saute sous Windows sans droit de création de liens ; il joue sous Linux et macOS en CI.
+- Rejouer les sauts de redirection d'un serveur MCP public par les règles : hors périmètre.

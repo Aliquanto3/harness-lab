@@ -5086,6 +5086,47 @@ def _focus_back_on_the_card(r: Run) -> None:
     )
 
 
+def _permission_table(r: Run) -> None:
+    """P5: the Hooks card shows the table deny, allow, ask; a malformed rule is refused with
+    its reason, a rule added is listed (as text, never as HTML) and removed."""
+    table = r.page.locator('[data-brick="hooks"] .permission-table')
+    texts = table.locator(".permission-rule-text").all_text_contents() if table.count() else []
+    r.check(
+        texts == ["Refuser read_file(confidentiel/**)", "Demander *(*)"],
+        "P5 : la carte Hooks affiche les règles fournies, refuser avant demander",
+        str(texts),
+    )
+    if not table.count():
+        return
+    form = table.locator(".permission-form")
+
+    def submit(effect: str, rule: str) -> None:
+        form.locator(".permission-effect").select_option(effect)
+        form.locator(".permission-input").fill(rule)
+        form.locator(".permission-add").click()
+
+    submit("deny", "read_file(confidentiel\\plan.md)")
+    reason = table.locator(".permission-reason")
+    shown, _ = r.poll(lambda: reason.is_visible() and "« \\ »" in reason.inner_text(), 10)
+    r.check(
+        shown, "P5 : une règle mal formée est refusée avec sa raison écrite", reason.inner_text()
+    )
+    trap = "read_file(<img src=x onerror=alert(1)>)"
+    submit("deny", trap)
+    row = table.locator('.permission-group[data-effect="deny"] .permission-rule').nth(1)
+    added, _ = r.poll(lambda: row.count() == 1 and row.locator(".permission-remove").count(), 10)
+    text = row.locator(".permission-rule-text").text_content() if row.count() else ""
+    r.check(
+        added and text == f"Refuser {trap}" and table.locator("img").count() == 0,
+        "P5 : la règle ajoutée s'affiche en texte, avec « Retirer »",
+        str(text),
+    )
+    if added:
+        row.locator(".permission-remove").click()
+        gone, _ = r.poll(lambda: table.locator(".permission-remove").count() == 0, 10)
+        r.check(gone, "P5 : « Retirer » enlève la règle ajoutée")
+
+
 def _h1_block_cleared(r: Run) -> None:
     """Finition V1 (#16): after « Vider la conversation », the strip no longer says H1
     blocked (the red line of a hidden turn), which it said just before."""
@@ -5797,6 +5838,12 @@ def s_hooks(r: Run) -> None:
         "le contenu confidentiel n'atteint pas la réponse",
         r.last_answer()[:200],
     )
+    r.check(
+        any(d.get("rule_text") == "Refuser read_file(confidentiel/**)" for d in blocks),
+        "P5 : la décision de H1 nomme la règle « Refuser read_file(confidentiel/**) »",
+        str([d.get("rule_text") for d in blocks]),
+    )
+    _permission_table(r)
     r.shot("14-hooks-h1-bloque")
     audit = r.api("GET", "/api/audit")
     text = audit.json().get("text", "") if audit.status_code == 200 else ""

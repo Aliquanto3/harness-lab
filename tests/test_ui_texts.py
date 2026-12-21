@@ -47,6 +47,7 @@ PAGES = {
             "agent-eval.js",
             "diagram.js",
             "panes.js",
+            "permissions.js",  # P5: the permission table of the Hooks card
             "quiz.js",  # lot H (H3)
             "site-nav.js",
             "window-picker.js",

@@ -42,7 +42,7 @@ import yaml
 from mcp.shared.exceptions import MCPError
 from pydantic import SecretStr
 
-from harness_lab import __version__, config, extras, glossary, greenops
+from harness_lab import __version__, config, extras, glossary, greenops, permissions
 from harness_lab import memo as memo_md
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import AgentCase
@@ -118,8 +118,10 @@ from harness_lab.hooks import (
     HookPoint,
     HookResult,
     HooksContent,
+    hidden,
     host,
     load_hooks_content,
+    rule_text,
 )
 from harness_lab.mcp import (
     architecture_server,  # V1.2 story 20
@@ -626,6 +628,9 @@ class TurnState:
     # Hooks (AD-13): the active ones, in call order; H3's text, set by `on_user_message`.
     hooks: tuple[str, ...] = ()
     injection: str = ""
+    # P5: the permission table H1 and H5 read, frozen at the turn's start (an added rule
+    # waits for the next turn).
+    permission_rules: tuple[permissions.Rule, ...] = permissions.PROVIDED_RULES
     # Story 14 (AD-4): the global memory's texts, read at the turn's start; empty when the
     # brick is not effective. A write during the turn waits for the next one.
     memory: tuple[str, ...] = ()
@@ -1206,7 +1211,7 @@ class AppSession:
         self._agent_acted = False
         self._registry = ToolRegistry(
             self._native_tools()
-            + network_tools(self.cfg, lambda: self._language)
+            + network_tools(self.cfg, lambda: self._language, self._redirect_permission)
             + self._harness_tools(),
             self._tools_content,
             lambda: self._language,
@@ -1214,6 +1219,17 @@ class AppSession:
         # Languages (5/5): what the executor writes, in the session's language at each call.
         self._tool_executor = ToolExecutor(self._registry, lambda: self._language)
         self._check_subagent_tools()
+        # P5: the permission table of the session (decision 7: never saved, the reset gives
+        # the rules shipped back), the reason when the shipped table was invalid, and the
+        # rules of the checked call running (`_checked_call`): `read_file`'s listing and the
+        # redirect hops read them.
+        self._provided_rules, error = permissions.load_provided(self._permission_scopes())
+        self._permission_error = error
+        if error is not None:
+            _log.warning("content/permissions.yaml: %s", error)
+        self._permission_rules: tuple[permissions.Rule, ...] = self._provided_rules
+        self._permission_seq = 0
+        self._call_rules: tuple[tuple[permissions.Rule, ...], bool, bool] | None = None
         self._tools_enabled: set[str]  # sub-options: see `_apply_launch_config`
         # MCP servers (story 6): the local one starts enabled, the public ones disabled. A
         # server is contacted only while enabled with the brick wanted (AD-15).
@@ -1935,6 +1951,9 @@ class AppSession:
                     "placement_label_text": self._skills_content.placement_label_text,
                     "placement_note_text": self._skills_content.placement_note_text,
                 }
+            if brick.id == "hooks":  # P5: the permission table, and why it is the built-in one
+                bricks[-1]["permission_rules"] = self._permission_rows()
+                bricks[-1]["note_text"] = self._permission_note()
             if brick.id == "guardrails":
                 bricks[-1]["guardrails"] = self._guardrails_card()
                 # Story 13: a real « Installer » replaces the plain command once the brick
@@ -4663,6 +4682,7 @@ class AppSession:
             skills_enabled, skills_loaded = set(self._skills_enabled), set(self._loaded_skills)
             skills_history = self._skills_history
             hooks_enabled = set(self._hooks_enabled)
+            permission_rules = self._permission_rules
         tools = [n for n in self._registry.names if n in enabled] if "tools" in effective else []
         loadable: list[str] = []
         documented: list[str] = []
@@ -4736,6 +4756,7 @@ class AppSession:
             skills_in_history=in_history and "skills" in effective,
             skills_whole=tuple(whole),
             hooks=tuple(hooks),
+            permission_rules=permission_rules,
             memory=memory,
             subagent_tools=tuple(sub_tools),
             rag_rerank=rerank,
@@ -5717,12 +5738,108 @@ class AppSession:
         return [replace(s, run=bound[s.name]) if s.name in bound else s for s in NATIVE_TOOLS]
 
     def _read_file(self, path: str) -> str:
-        text = read_file(path, self._language, trap=self._trap_document)
+        # P5: with H1 active, the listing and the « absent » message never name what a deny
+        # rule of the running call's table covers.
+        scope = self._call_rules
+        hide = hidden(scope[0], "read_file") if scope is not None and scope[1] else None
+        text = read_file(path, self._language, trap=self._trap_document, hide=hide)
         if current().turn_id is not None:  # Q14: counted only once the read succeeded
             self._turn_summary["files"].append(
                 {"path": path, "tokens": self._count_tokens(text)[0]}
             )
         return text
+
+    # ---------- permission rules (P5) ----------
+
+    def _permission_scopes(self) -> dict[str, permissions.Scope]:
+        """The tools a rule may name: `path` for a tool reading a local path (H1),
+        `network` for one that leaves the workstation with a preview (H5)."""
+        scopes: dict[str, permissions.Scope] = {}
+        for name in self._registry.names:
+            spec = self._registry.get(name)
+            if spec is None:
+                continue
+            if spec.reads_local_path:
+                scopes[name] = "path"
+            elif spec.network and spec.preview is not None:
+                scopes[name] = "network"
+        return scopes
+
+    def _redirect_permission(self, tool: str, url: str, hop_url: str) -> None:
+        """P5: a redirect hop judged by the rules of the running call, H5 active: a deny
+        refuses it; an ask refuses it towards another host than the request's (nobody can be
+        asked in the middle of a call); an allow lets it through. `[net]`'s list stays below."""
+        scope = self._call_rules
+        if scope is None or not scope[2]:
+            return
+        subject = permissions.network_subject(hop_url)
+        first = permissions.network_subject(url)
+        decision = (
+            permissions.evaluate(scope[0], "network", tool, subject)
+            if subject is not None
+            else permissions.Decision("ask", None)
+        )
+        if decision.effect == "allow":
+            return
+        target = host(hop_url)
+        rule = rule_text(decision, self._language)
+        if decision.effect == "deny":
+            raise ToolError("tools.network.redirect_denied", host=target, rule=rule)
+        if subject is None or first is None or subject[0] != first[0]:
+            raise ToolError("tools.network.redirect_ask", host=target)
+
+    def _permission_rows(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rules = self._permission_rules
+        return [
+            {
+                "rule_id": r.rule_id,
+                "rule_text": rule_text(permissions.Decision(r.effect, r), self._language),
+                "effect": r.effect,
+                "added": r.added,
+            }
+            for r in permissions.ordered(rules)
+        ]
+
+    def _permission_note(self) -> str | None:
+        error = self._permission_error
+        if error is None:
+            return None
+        return self._t("hooks.permissions.fallback", reason=error.render(self._language))
+
+    def add_permission_rule(self, effect: str, text: str) -> str:
+        """Class (a), P5: a rule added for the session, read from the next turn. Returns its
+        id; `RuleError` with its reason when it is malformed, already there, or one too many."""
+        scopes = self._permission_scopes()
+        with self._lock:
+            rules = self._permission_rules
+            if sum(r.added for r in rules) >= permissions.MAX_ADDED:
+                raise permissions.RuleError(
+                    "hooks.permissions.invalid.too_many", max=permissions.MAX_ADDED
+                )
+            rule = permissions.parse_rule(
+                effect, text, scopes, rule_id=f"added-{self._permission_seq + 1}", added=True
+            )
+            same = (rule.effect, rule.tool, rule.pattern.casefold())
+            if any((r.effect, r.tool, r.pattern.casefold()) == same for r in rules):
+                raise permissions.RuleError("hooks.permissions.invalid.duplicate")
+            self._permission_seq += 1
+            self._permission_rules = (*rules, rule)
+        self._emit_bricks()
+        return rule.rule_id
+
+    def remove_permission_rule(self, rule_id: str) -> None:
+        """Class (a), P5: an added rule removed; a rule shipped stays (H1's switch exists for
+        that). `KeyError` if unknown, `RuleError` for a rule shipped."""
+        with self._lock:
+            rules = self._permission_rules
+            rule = next((r for r in rules if r.rule_id == rule_id), None)
+            if rule is None:
+                raise KeyError(rule_id)
+            if not rule.added:
+                raise permissions.RuleError("hooks.permissions.invalid.provided")
+            self._permission_rules = tuple(r for r in rules if r.rule_id != rule_id)
+        self._emit_bricks()
 
     def _hold_network(self, spec: ToolSpec) -> None:
         """E1: with the trapped document unlocked, no tool that leaves the workstation sends
@@ -7871,8 +7988,13 @@ class AppSession:
         """Class (b): back to the launch state: bare LLM, no turn, no scenario. Lot 4 of
         2026-10-04 (AD-27): the MCP workshop's connection closed too, its series forgotten.
         Returns whether « Annuler » can put it back (D2)."""
+
         # V1.2 story 5: the workshop's questions, read by `follow_up`, are forgotten too.
-        snap = self._reconfigure(None, self._rag_lab_asked.clear, undo_kind="reset")
+        def apply() -> None:
+            self._rag_lab_asked.clear()
+            self._permission_rules = self._provided_rules  # decision 7: the rules shipped
+
+        snap = self._reconfigure(None, apply, undo_kind="reset")
         self._mcp_lab_reset()
         return snap is not None and self._undo_arm(snap)
 
@@ -9527,15 +9649,21 @@ class AppSession:
                         hook_id,
                     )
         bounded = (spec.network or spec.is_mcp) and spec.name != DELEGATE
-        with scoped(step_id=step_id, brick=brick, component=spec.component):
-            text = self._tool_executor.run(
-                call,
-                cancel,
-                effects,
-                apply=self._apply_now,
-                bound=self._bound_result if bounded else None,
-                hold=self._hold_network,
-            )
+        active = {h for h in state.hooks if h not in self._hooks_off}
+        outer = self._call_rules  # a sub-agent's call runs inside `delegate`'s
+        self._call_rules = (state.permission_rules, "h1" in active, "h5" in active)
+        try:
+            with scoped(step_id=step_id, brick=brick, component=spec.component):
+                text = self._tool_executor.run(
+                    call,
+                    cancel,
+                    effects,
+                    apply=self._apply_now,
+                    bound=self._bound_result if bounded else None,
+                    hold=self._hold_network,
+                )
+        finally:
+            self._call_rules = outer
         if text is not None:
             self._turn_summary["tool_calls"] += 1  # Q14: a call that ran, even to an error
         if spec.is_mcp and text is not None:
@@ -9682,6 +9810,7 @@ class AppSession:
                 content=texts,
                 context_id=current().context_id or "main",
                 language=self._language,
+                permission_rules=state.permission_rules,
                 **ctx,
             )
             self._hook_steps += 1
@@ -9720,7 +9849,12 @@ class AppSession:
                         "detail_text": result.detail_text,
                         "hook_text": label,
                         "point_text": texts.points[point] if texts else point,
-                    },
+                    }
+                    | (
+                        {"rule_id": result.rule_id, "rule_text": result.rule_text}
+                        if result.rule_text is not None
+                        else {}
+                    ),
                 )
                 for effect in result.effects:  # AD-23: the session alone writes
                     if isinstance(effect, AuditAppend):

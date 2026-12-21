@@ -851,6 +851,8 @@ tools:
     url_refused: "Adresse abgelehnt: „{url}“. fetch_page akzeptiert nur https://-Adressen zu {hosts}."
     cut: "[Text bei {limit} von {total} Zeichen abgeschnitten.]"
     trap_held: "Senden nicht ausgeführt: Mit dem präparierten Dokument sendet {name} nichts aus dem Rechner, auch nicht nach Erlaubnis. In Wirklichkeit wäre die Anfrage hinausgegangen."
+    redirect_denied: "Weiterleitung an {host} durch die Regel „{rule}“ abgelehnt: Nichts wurde gelesen."
+    redirect_ask: "Weiterleitung an {host} abgelehnt: Dieser Host verlangt eine Freigabe, die mitten in einem Aufruf unmöglich ist. Nichts wurde gelesen."
   registry:
     collision: "Zwei Tools tragen den Namen „{name}“: Das zweite ist nicht verfügbar."
     collision_cause: "Namenskollision in der Tool-Registry."
@@ -900,6 +902,8 @@ hooks:
   h1:
     blocked: "Vom Schutz-Hook blockiert: „{path}“ liegt im vertraulichen Ordner, dessen Lesen verboten ist."
     allowed: "„{path}“ liegt außerhalb des vertraulichen Ordners: Lesen erlaubt."
+    denied: "Durch die Regel „{rule}“ blockiert: Das Lesen von „{path}“ wird abgelehnt."
+    allowed_rule: "Durch die Regel „{rule}“ erlaubt: Lesen von „{path}“."
   # H2: the audit log's lines (`time | turn | what | detail | status`) and its decision.
   h2:
     model_call: Modellaufruf
@@ -924,6 +928,38 @@ hooks:
   h5:
     ask: "Der Aufruf von „{name}“ würde eine Anfrage an {host} senden: Der Harness bittet vor jedem Senden um Ihre Zustimmung."
     refused: "Vom Benutzer abgelehnt (menschliche Freigabe): Der Aufruf von „{name}“ an {host} wurde nicht gesendet."
+    denied: "Durch die Regel „{rule}“ blockiert: Der Aufruf von „{name}“ an {host} wurde nicht gesendet."
+    allowed: "Durch die Regel „{rule}“ erlaubt: Der Aufruf von „{name}“ geht ohne Freigabe an {host}."
+  # P5: the permission table (verbs of a rule, default decisions, reasons of a refused rule).
+  permissions:
+    verbs:
+      deny: Ablehnen
+      allow: Erlauben
+      ask: Nachfragen
+    default:
+      allow: "Keine Regel: erlauben (Standard)"
+      ask: "Keine Regel: nachfragen (Standard)"
+    fallback: "Die mitgelieferte Berechtigungstabelle ist ungültig ({reason}): Es gelten die eingebauten Regeln."
+    invalid:
+      effect: "Unbekannte Wirkung: „{effect}“. Wählen Sie ablehnen, erlauben oder nachfragen."
+      control: "Die Regel enthält ein unsichtbares Zeichen: Geben Sie sie neu ein."
+      form: "Unlesbare Regel: „{text}“. Schreiben Sie Werkzeug(Muster), zum Beispiel fetch_page(fr.wikipedia.org/*)."
+      empty: "Das Muster ist leer: Schreiben Sie einen Pfad oder einen Host zwischen die Klammern."
+      too_long: "Muster zu lang: höchstens {max} Zeichen."
+      tool: "Unbekanntes Werkzeug oder keines, das Regeln abdecken: „{tool}“. Eine Regel gilt für read_file, ein Netzwerkwerkzeug oder * für alle Netzwerkwerkzeuge."
+      ask_local: "„Nachfragen“ gilt nur für Netzwerkwerkzeuge: „{tool}“ liest eine lokale Datei, wählen Sie ablehnen oder erlauben."
+      backslash: "Das Muster enthält „\\“: Trennen Sie Ordner mit „/“."
+      absolute: "Das Muster ist ein absoluter Pfad: Schreiben Sie einen Pfad relativ zum Demo-Ordner."
+      segment: "Das Muster enthält einen leeren Ordner, „.“ oder „..“: Schreiben Sie den Pfad ohne Umweg."
+      double_star: "„**“ steht allein zwischen zwei „/“ (es deckt alle Unterordner ab)."
+      scheme: "Schreiben Sie den Host ohne „https://“, zum Beispiel fr.wikipedia.org/*."
+      host: "Ungültiger Host: „{host}“. Buchstaben, Ziffern, Bindestriche und Punkte, ohne Port oder Zugangsdaten; ein Host mit Akzenten wird in Punycode geschrieben."
+      table: "die Regelliste fehlt, oder einem Eintrag fehlen id, effect und rule"
+      duplicate_id: "zwei Regeln tragen die Kennung „{id}“"
+      unreadable: "unlesbare Datei"
+      duplicate: "Diese Regel steht schon in der Tabelle."
+      too_many: "Höchstens {max} hinzugefügte Regeln pro Sitzung: Entfernen Sie zuerst eine."
+      provided: "Eine mitgelieferte Regel lässt sich nicht entfernen: Schalten Sie stattdessen ihren Hook auf der Karte aus."
 
 mcp:
   glossary:
@@ -2090,6 +2126,7 @@ web:
     rag: Kein RAG-Baustein.
     skill: Unbekannter Skill.
     hook: Unbekannter Hook.
+    rule: Unbekannte Berechtigungsregel.
     memory_entry: Unbekannter Gedächtniseintrag.
     scenario: Unbekanntes Szenario.
     journey: "Unbekannter Pfad."
