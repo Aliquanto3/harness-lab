@@ -357,3 +357,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:34 · Q14 · second-avis · 4 medium (forme du résumé différente de l'amendement écrit, E2E qui attend « Lu : rien » avec le RAG allumé, coût cloud non testé, appel bloqué par un hook non compté), 6 low · 09dbdd10
 - 2026-12-21 01:34 · Q14 · review · lancé (Opus) · 09dbdd10
 - 2026-12-21 01:35 · Q13 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #298) · d373d555
+- 2026-12-21 01:35 · P6 · review · passe 2 (Sonnet) : aucun Important (titre numéroté non reconnu, noté) ; CI en cours (PR #299) · 18069ab5
