@@ -49,6 +49,9 @@ common:
     file_read:
       one: "{count} Datei gelesen"
       other: "{count} Dateien gelesen"
+    tool_refused:
+      one: "{count} abgelehnt"
+      other: "{count} abgelehnt"
     kept:
       one: "{count} behalten"
       other: "{count} behalten"
@@ -709,12 +712,14 @@ main:
     no_context: "Für diese Runden wurde kein Kontext gerendert."
     button: "Zwei Runden vergleichen"
     calls: "Modellaufrufe: {count}{diff}"
-    tool_calls: "Werkzeugaufrufe: {count}{diff}"
+    tool_calls: "Werkzeugaufrufe: {count}{diff}{refused}"
     read: "Gelesen: {what}"
     read_nothing: "nichts"
     read_file: "{path}, {tokens}"
     cost: "Kosten: {cost}"
     cost_local: "—"
+    cost_unknown: "nicht gezählt, Preis unbekannt"
+    cost_free: "0 $, kostenloses Angebot"
     not_measured: "nicht gemessen"
   agent_case:
     form:

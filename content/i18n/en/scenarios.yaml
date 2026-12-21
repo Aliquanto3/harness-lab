@@ -363,10 +363,10 @@ scenarios:
         card. Two methods are compared: the RAG injects excerpts into your message, the agentic
         search lets the model search by itself.
       do_text: >-
-        Send the first prompt, with the RAG brick on and the tool unticked, then open “Compare two
-        turns”. Click “Clear the conversation”, turn the RAG brick off, tick the tool and send the
-        second prompt. Open “Compare two turns” again: the “Model calls”, “Tool calls” and “Read”
-        rows count what each method did.
+        Send the first prompt, with the RAG brick on and the tool unticked. Then turn the RAG and
+        Short-term memory bricks off (the second turn no longer sees the first answer), tick the
+        tool and send the second prompt. Open “Compare two turns”: the “Model calls”, “Tool calls”
+        and “Read” rows count what each method did.
       remember_text: >-
         The RAG puts excerpts in every turn. The agentic search adds tool-call turns and a file
         read in full: the context is not the same, and every extra call costs time, tokens and,

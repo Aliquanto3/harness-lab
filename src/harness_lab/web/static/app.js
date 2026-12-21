@@ -5719,8 +5719,18 @@ function readText(summary) {
   return parts.length ? parts.join(", ") : t("main.compare.read_nothing");
 }
 
+// Q14: the cost row's value: dollars of a priced turn; for a cloud turn without them, what its
+// calls said (`price_unknown`, `unpriced`, as `renderImpact` reads them); « — » otherwise.
+function compareCost(turn) {
+  if (turn.cost) return costText(turn.cost, "");
+  const ended = turn.steps.filter((s) => s.type === "call").map((s) => s.ended ?? {});
+  if (ended.some((p) => p.price_unknown)) return t("main.compare.cost_unknown");
+  if (ended.some((p) => p.unpriced)) return t("main.compare.cost_free");
+  return t("main.compare.cost_local");
+}
+
 // Q14: the rows of calls, reads and cost under a turn's figures. A turn from an old log has
-// no summary: « non mesuré », never zero. Cost: dollars of a cloud turn, « — » for a local one.
+// no summary: « non mesuré », never zero; a running turn has none yet: « en cours ».
 function summaryRows(turn, other) {
   const summary = turn.summary;
   const rows = [];
@@ -5728,12 +5738,13 @@ function summaryRows(turn, other) {
     const node = el("div", `number ${cls}`, text);
     rows.push(node);
   };
-  const unknown = t("main.compare.not_measured");
-  const diff = (key) => (other?.summary ? ` (${signed(summary[key] - other.summary[key], fmt)})` : "");
-  row("compare-calls", summary ? t("main.compare.calls", { count: summary.model_calls, diff: diff("model_calls") }) : t("main.compare.calls", { count: unknown, diff: "" }));
-  row("compare-tool-calls", summary ? t("main.compare.tool_calls", { count: summary.tool_calls, diff: diff("tool_calls") }) : t("main.compare.tool_calls", { count: unknown, diff: "" }));
+  const unknown = t(turn.status === null ? "main.ctx.call_state.running" : "main.compare.not_measured");
+  const diff = (key) => (summary && other?.summary ? ` (${signed(summary[key] - other.summary[key], fmt)})` : "");
+  const refused = summary?.tool_blocked ? `, ${plural(summary.tool_blocked, "tool_refused")}` : "";
+  row("compare-calls", t("main.compare.calls", { count: summary ? summary.model_calls : unknown, diff: diff("model_calls") }));
+  row("compare-tool-calls", t("main.compare.tool_calls", { count: summary ? summary.tool_calls : unknown, diff: diff("tool_calls"), refused }));
   row("compare-read", t("main.compare.read", { what: summary ? readText(summary) : unknown }));
-  row("compare-cost", t("main.compare.cost", { cost: turn.cost ? costText(turn.cost, "") : t("main.compare.cost_local") }));
+  row("compare-cost", t("main.compare.cost", { cost: compareCost(turn) }));
   return rows;
 }
 

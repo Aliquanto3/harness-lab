@@ -875,6 +875,7 @@ def new_turn_summary() -> dict[str, Any]:
     return {
         "model_calls": 0,
         "tool_calls": 0,
+        "tool_blocked": 0,
         "rag_excerpts": 0,
         "rag_tokens": 0,
         "searches": 0,
@@ -9450,6 +9451,7 @@ class AppSession:
         if decided is not None:
             hook_id, result = decided
             if result.decision == "block":  # not a new attempt (AD-10)
+                self._turn_summary["tool_blocked"] += 1  # Q14: asked, never ran
                 return result.detail_text, hook_id
             if result.arguments is not None:
                 call = replace(call, arguments=result.arguments)
@@ -9458,6 +9460,7 @@ class AppSession:
                 if answer == "cancelled":
                     return None
                 if answer == "refused":  # nothing sent; not a new attempt either
+                    self._turn_summary["tool_blocked"] += 1  # Q14
                     return (
                         self._t(
                             "hooks.h5.refused", name=call.name, host=host(result.preview["url"])
@@ -10448,6 +10451,8 @@ class AppSession:
         except ProviderError as error:
             if error.cost is not None:  # FinOps: an output had come, the call is billed
                 self._turn_costs.append(error.cost)
+                if scope.turn_id is not None:  # Q14: a billed call is a call made
+                    self._turn_summary["model_calls"] += 1
             if error.impact is not None and error.impact.estimated:  # GreenOps, likewise
                 self._turn_impacts.append(error.impact)
             effect_text = Message("delegation.error.effect" if in_sub else "session.turn.over")

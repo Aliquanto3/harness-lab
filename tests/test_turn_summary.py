@@ -5,20 +5,35 @@ Fake engines only: nothing touches the network.
 
 from __future__ import annotations
 
-from test_cloud import GROQ_TEXT, Provider, _cloud_session
+import json
+
+import pytest
+from test_cloud import (
+    GEMINI_TEXT,
+    GEMINI_TOOL,
+    GROQ_TEXT,
+    GeminiProvider,
+    Provider,
+    _cloud_session,
+    delta,
+    sse,
+)
 from test_cloud import _of as _cloud_of
 from test_cloud import _turn as _cloud_turn
 from test_compaction import payloads, session_with_history, settle
+from test_hooks import SECRET, hooks_session
 from test_rag import COVERED, build, place_model, rag_config, rag_session, turn_events
 from test_tools import call, tool_session
 from test_turn import _run
 
+from harness_lab import config
 from harness_lab.tools.native import read_file
 from harness_lab.trace.catalog import TurnEndedPayload, TurnSummaryPayload
 
 EMPTY = {
     "model_calls": 0,
     "tool_calls": 0,
+    "tool_blocked": 0,
     "rag_excerpts": 0,
     "rag_tokens": 0,
     "searches": 0,
@@ -116,14 +131,57 @@ def test_a_local_model_has_a_summary_and_no_cost():
     assert "cost_in_usd" not in ended and ended["summary"]["model_calls"] == 1
 
 
-def test_a_cloud_turn_has_its_summary_next_to_its_cost():
+def test_two_cloud_turns_carry_their_calls_next_to_their_dollars():
+    """Criterion 2: Gemini at 0.30 $ in, 2.50 $ out per million tokens (the preset). A plain
+    turn (340 in, 5 out), then a tool turn (300 in, 8 out, then 340 in, 5 out)."""
+    session = _cloud_session(
+        "gemini",
+        GeminiProvider(GEMINI_TEXT, GEMINI_TOOL, GEMINI_TEXT),
+        bricks=("tools",),
+    )
+
+    plain = _cloud_of(_cloud_turn(session, "Bonjour"), "turn_ended")[0].payload
+    agent = _cloud_of(_cloud_turn(session, "Quelle heure est-il ?"), "turn_ended")[0].payload
+
+    assert plain["summary"] == EMPTY | {"model_calls": 1}
+    assert plain["cost_in_usd"] == pytest.approx(0.000102)  # 340 × 0.30 / 1e6
+    assert plain["cost_out_usd"] == pytest.approx(0.0000125)  # 5 × 2.50 / 1e6
+    assert agent["summary"] == EMPTY | {"model_calls": 2, "tool_calls": 1}
+    assert agent["cost_in_usd"] == pytest.approx(0.000192)  # 640 × 0.30 / 1e6
+    assert agent["cost_out_usd"] == pytest.approx(0.0000325)  # 13 × 2.50 / 1e6
+    session.close()
+
+
+def test_a_cloud_call_billed_despite_its_error_is_counted_like_its_cost():
+    error = {"error": {"message": "Internal error", "code": 500}}
+    session = _cloud_session("gemini", GeminiProvider(sse(delta(content="Il est"), error)))
+
+    ended = _cloud_of(_cloud_turn(session, "Quelle heure est-il ?"), "turn_ended")[0].payload
+
+    assert ended["status"] == "error" and ended["cost_in_usd"] > 0
+    assert ended["summary"]["model_calls"] == 1
+    session.close()
+
+
+def test_an_unpriced_cloud_turn_has_its_calls_and_no_dollars():
+    settings = {"cloud": {"models": [{"id": "groq", "pricing": None, "impacts": None}]}}
+    config.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    config.settings_path().write_text(json.dumps(settings), encoding="utf-8")
     session = _cloud_session("groq", Provider(GROQ_TEXT))
 
-    events = _cloud_turn(session, "Bonjour")
+    ended = _cloud_of(_cloud_turn(session, "Bonjour"), "turn_ended")[0].payload
 
-    ended = _cloud_of(events, "turn_ended")[0].payload
-    assert ended["summary"] == EMPTY | {"model_calls": 1}
-    assert "cost_in_usd" not in ended or ended["cost_in_usd"] >= 0  # priced or not, never lost
+    assert ended["summary"] == EMPTY | {"model_calls": 1} and "cost_in_usd" not in ended
+    session.close()
+
+
+def test_a_call_blocked_by_a_hook_is_counted_apart_never_as_run():
+    _, session = hooks_session([call("read_file", path=SECRET), "Je ne peux pas le lire."])
+
+    summary = _run(session, "Quel est le budget du projet ?")["turn_ended"][0]["summary"]
+
+    assert summary == EMPTY | {"model_calls": 2, "tool_blocked": 1}
+    session.close()
 
 
 def test_a_compaction_turn_ends_with_the_one_summary_call_it_made():

@@ -220,12 +220,16 @@ class TurnFileRead(BaseModel):
 class TurnSummaryPayload(BaseModel):
     """Story Q14 (amends AD-2): what a turn called and read, counted by the session as the
     turn runs. Every field has a default: a log written before it has no `summary`, which
-    is « not measured », never zero. `rag_excerpts`: the excerpts of the RAG brick put in the
-    context; `searches`: calls of `search_documents`; `files`: whole files read; the
-    `*_tokens` are the tokens of what came back, as the context counts them."""
+    is « not measured », never zero. `model_calls`: calls answered or billed (sub-agent
+    included); `tool_calls`: tool calls that ran, even to an error; `tool_blocked`: calls a hook
+    or the trainer refused before they ran; `rag_excerpts`: the excerpts of the RAG brick put
+    in the context, `rag_tokens` the tokens of that whole block (its intro included);
+    `searches`: calls of `search_documents`, `search_tokens` the tokens of their results;
+    `files`: whole files read. A compaction counts its one summary call."""
 
     model_calls: int = 0
     tool_calls: int = 0
+    tool_blocked: int = 0
     rag_excerpts: int = 0
     rag_tokens: int = 0
     searches: int = 0

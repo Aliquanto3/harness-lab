@@ -424,10 +424,10 @@ scenarios:
         sur la carte Outils. Deux méthodes se comparent : le RAG injecte des extraits dans votre
         message, la recherche agentique laisse le modèle chercher lui-même.
       do_text: >-
-        Envoyez le premier prompt, brique RAG allumée et outil décoché, puis ouvrez « Comparer
-        deux tours ». Cliquez « Vider la conversation », éteignez la brique RAG, cochez l'outil et
-        envoyez le second prompt. Rouvrez « Comparer deux tours » : les rangées « Appels au modèle »,
-        « Appels d'outils » et « Lu » comptent ce que chaque méthode a fait.
+        Envoyez le premier prompt, brique RAG allumée et outil décoché. Éteignez ensuite les
+        briques RAG et Mémoire courte (le second tour ne voit plus la première réponse), cochez
+        l'outil et envoyez le second prompt. Ouvrez « Comparer deux tours » : les rangées « Appels
+        au modèle », « Appels d'outils » et « Lu » comptent ce que chaque méthode a fait.
       remember_text: >-
         Le RAG met des extraits dans chaque tour. La recherche agentique ajoute des tours d'appel
         d'outil et un fichier lu en entier : le contexte n'est pas le même, et chaque appel en plus

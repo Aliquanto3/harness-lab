@@ -49,6 +49,9 @@ common:
     file_read:
       one: "{count} file read"
       other: "{count} files read"
+    tool_refused:
+      one: "{count} refused"
+      other: "{count} refused"
     kept:
       one: "{count} kept"
       other: "{count} kept"
@@ -709,12 +712,14 @@ main:
     no_context: "No context rendered for these turns."
     button: "Compare two turns"
     calls: "Model calls: {count}{diff}"
-    tool_calls: "Tool calls: {count}{diff}"
+    tool_calls: "Tool calls: {count}{diff}{refused}"
     read: "Read: {what}"
     read_nothing: "nothing"
     read_file: "{path}, {tokens}"
     cost: "Cost: {cost}"
     cost_local: "—"
+    cost_unknown: "not counted, price unknown"
+    cost_free: "$0, free offer"
     not_measured: "not measured"
   agent_case:
     form:
