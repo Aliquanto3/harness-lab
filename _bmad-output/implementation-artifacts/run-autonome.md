@@ -519,3 +519,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 07:58 · Q10 · attente humaine · lancer le banc sur le PC cible (commande en tête de banc-structures-locales.md), valider l'objectif de 2 min et la borne avant de l'écrire dans harness-lab.toml · 0ff52bdf
 - 2026-12-21 08:00 · Z2 · review · passe 1 (Opus) : 0 Important, 2 low corrigés (phrase entière sans modèle actif, docstring) ; E2E other_models 53/53, échecs précédents instables (53/53 aussi sur main seul) · 848aaaf6
 - 2026-12-21 08:00 · Z2 · PR · #313 ouverte, CI lancée · 848aaaf6
+- 2026-12-21 08:01 · Q10 · second-avis · 1 high (dossier de données de la commande à rejouer jamais créé), 3 medium (pic RSS cumulatif, fenêtre figée à 4096, borne du gabarit dans le JSON), 3 low, 3 info · 0ff52bdf
+- 2026-12-21 08:01 · Q10 · review · passe 1 lancée (Opus) · 0ff52bdf
