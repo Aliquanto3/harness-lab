@@ -451,3 +451,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:44 · P7 · review · passe 1 (Opus) : 3 Important corrigés (premier palier sans promesse quand le retrait est indisponible, « N tokens relus » au lieu d'un texte faux, critère 2 vérifié en local par local_server), 4 low ; rebasé ; PR #308 · e9f63a3f
 - 2026-12-21 02:44 · P7 · review · passe 2 lancée (Sonnet) · e9f63a3f
 - 2026-12-21 02:44 · P7 · attente humaine · rejouer la relecture du cache après un retrait avec llama-server ; décider de l'annonce du retrait dans la Vue humain (avec le report P6 de la carte de débordement) · e9f63a3f
+- 2026-12-21 02:47 · P7 · review · passe 2 (Sonnet) : aucun constat ; E2E compaction et clear_tool_results 42/42 · 6d51a399
