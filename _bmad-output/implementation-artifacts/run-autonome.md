@@ -432,3 +432,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:26 · P7 · review · passe 1 lancée (Opus) · 01513013
 - 2026-12-21 02:30 · Z1 · dev · fini (Sonnet) : E2E rag_agentic aligné sur le programme (45 min), banc SSE qui attend le serveur prêt, test des candidats robuste à un premier jeton de fin ; 20/20 passages chacun · 50e4f1ab
 - 2026-12-21 02:30 · Z1 · second-avis · lancé (Haiku) · 50e4f1ab
+- 2026-12-21 02:31 · J5 · dev · fini (Sonnet) : « Rendre actif » pour le reranker (écrit active_models, refus chiffré qui garde l'ancien, id retiré averti), décision refusée avec sa raison ; tests 7137, E2E rag rag_rerank 89/89 et other_models 52/52 ; E2E rag_rerank réparé (module passé en annexe) · 142fe7e0
+- 2026-12-21 02:31 · J5 · second-avis · lancé (Haiku) · 142fe7e0
