@@ -360,3 +360,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:35 · P6 · review · passe 2 (Sonnet) : aucun Important (titre numéroté non reconnu, noté) ; CI en cours (PR #299) · 18069ab5
 - 2026-12-21 01:38 · K4 · review · passe 1 (Opus) : 3 medium corrigés (pas de verdict sans texte, deux appels cloud annoncés avant le clic — un modèle sans prix n'est ni chiffré ni compté par le plafond, comme ailleurs dans l'atelier —, verdict sous les voies), 4 low corrigés ; E2E 86/86 ; PR #300 · eb6353a7
 - 2026-12-21 01:38 · K4 · review · passe 2 lancée (Sonnet, ciblée) · eb6353a7
+- 2026-12-21 01:38 · K7 · dev · fini : carte du harnais qui se remplit (briques non découvertes en pointillés « À découvrir · module n », bouton Tout afficher) ; E2E harness_map 39/39 · f99299fd
+- 2026-12-21 01:38 · K7 · second-avis · lancé (Haiku) · f99299fd
