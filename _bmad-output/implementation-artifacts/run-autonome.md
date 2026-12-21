@@ -340,3 +340,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:26 · K4 · review · lancé (Opus) · 5f9f6e19
 - 2026-12-21 01:26 · K3 · second-avis · 5 medium (repère sans la mémoire de contexte comptée par le refus : « Moyen » puis refusé, même écart pour Ollama, test qui fige l'écart, repère rogné en vue compacte, aucun E2E), 4 low · 047daf29
 - 2026-12-21 01:26 · K3 · review · lancé (Opus) · 047daf29
+- 2026-12-21 01:28 · P5 · second-avis · fiche : 4 medium (motif * qui ne couvre pas les pages profondes, noms de fichiers confidentiels listés par read_file — défaut antérieur, redirections décidées au premier saut seulement, outil réseau sans aperçu non garanti), 6 low · 8a365ad5
+- 2026-12-21 01:28 · P5 · décision · 10 décisions envoyées à l'agent ; Q1 (une règle fournie ne se retire pas) à confirmer par Anaël · 8a365ad5
+- 2026-12-21 01:28 · P5 · dev · code lancé (Opus) · 8a365ad5
