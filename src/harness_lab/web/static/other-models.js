@@ -235,7 +235,8 @@ function apply() {
       view.groups.set(category.id, group);
     }
     group.title.textContent = `${category.label_text} · ${t(`${T}.cards.group_count`, { count: category.count })}`;
-    els.groups.append(group.section); // keeps the order
+    // Moved only when not in place: moving a node takes the focus out of it.
+    if (group.section.parentNode !== els.groups) els.groups.append(group.section);
   }
   // The cards: one node by key, drawn again only when what it shows changed.
   const keys = new Set(models.map((m) => m.key));
@@ -253,7 +254,8 @@ function apply() {
       view.cards.set(model.key, card);
     }
     card.model = model;
-    view.groups.get(model.category)?.grid.append(card.node);
+    const grid = view.groups.get(model.category)?.grid;
+    if (grid && card.node.parentNode !== grid) grid.append(card.node);
   }
   const downloading = models.find((m) => m.state === "downloading");
   if (downloading) view.activeKey = downloading.key;
