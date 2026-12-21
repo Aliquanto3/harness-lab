@@ -39,7 +39,7 @@ from pydantic import (
 )
 from starlette.routing import Route
 
-from harness_lab import config, glossary, guide_search, quiz
+from harness_lab import config, glossary, guide_search, permissions, quiz
 from harness_lab.mcp import architecture_server  # V1.2 story 20
 from harness_lab.messages import in_language, msg, render
 from harness_lab.models import catalog
@@ -213,6 +213,15 @@ class SkillIntention(BaseModel):
 class HookIntention(BaseModel):
     hook: str
     enabled: bool
+
+
+class PermissionRuleIntention(BaseModel):
+    """P5: `add` a rule `effect` `rule` (« fetch_page(fr.wikipedia.org/*) »), or `remove`
+    the rule whose id is `rule`."""
+
+    op: Literal["add", "remove"]
+    rule: str = Field(max_length=4000)  # beyond `MAX_RULE`, refused with its reason
+    effect: Literal["deny", "allow", "ask"] | None = None
 
 
 class ScenarioIntention(BaseModel):
@@ -1869,6 +1878,24 @@ def create_app(
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.hook")) from None
         return {"accepted": True}
+
+    @app.post("/api/intentions/permission_rule")
+    def permission_rule(intention: PermissionRuleIntention) -> dict[str, Any]:
+        """Class (a), P5: a permission rule added or removed for the session, read from the
+        next turn (decision 7: never saved). 422 with the reason of a refused rule."""
+        try:
+            if intention.op == "remove":
+                app_session.remove_permission_rule(intention.rule)
+                return {"accepted": True}
+            if intention.effect is None:
+                raise permissions.RuleError("hooks.permissions.invalid.effect", effect="")
+            rule_id = app_session.add_permission_rule(intention.effect, intention.rule)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.rule")) from None
+        except permissions.RuleError as exc:
+            reason = exc.render(app_session.language)
+            raise HTTPException(status_code=422, detail=reason) from None
+        return {"accepted": True, "rule_id": rule_id}
 
     @app.get("/api/audit")
     def audit() -> dict[str, str]:

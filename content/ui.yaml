@@ -935,6 +935,25 @@ main:
       "no": "Annuler"
     error:
       no_answer: "HarnessLab ne répond pas : la vue n'a pas pu être mise à jour."
+  # P5: the permission table of the Hooks card (permissions.js).
+  permissions:
+    title: "Règles de permission"
+    order: "Lues dans l'ordre : refuser, puis autoriser, puis demander. Dans chaque groupe, la première règle qui correspond décide."
+    groups:
+      deny: Refuser
+      allow: Autoriser
+      ask: Demander
+    empty: "Aucune règle."
+    provided: fournie
+    remove: Retirer
+    remove_named: "Retirer la règle {rule}"
+    add_label: "Ajouter une règle"
+    effect: Effet
+    rule: "Outil(motif)"
+    placeholder: "fetch_page(fr.wikipedia.org/*)"
+    add: Ajouter
+    network: "Un motif réseau compare l'hôte et le chemin de l'adresse, sans ce qui suit « ? ». Refuser une page ne ferme pas les autres adresses qui y mènent : pour écarter un site, refusez son hôte entier. Les outils des serveurs MCP restent hors des règles : leurs appels demandent toujours une validation."
+    session: "Règles de la séance, jamais enregistrées : la réinitialisation rend les règles fournies. Une règle ajoutée compte à partir du tour suivant."
   orch:
     catalog:
       one: "{count} outil décrit au modèle dans le contexte : {tokens} tokens."
@@ -1060,6 +1079,7 @@ main:
       effect_tool: "Effet sur le tour : l'outil ne s'exécute pas ; le refus est réinjecté au modèle, qui reprend la main (ce n'est pas un nouvel essai)."
       effect_turn: "Effet sur le tour : le tour s'arrête ici."
       audit_lines: "Lignes ajoutées au journal d'audit"
+      rule: "Règle qui a décidé : {rule}"
     guardrail:
       direction: "Direction : {direction}"
       mode: "Mode : {mode}"

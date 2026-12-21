@@ -921,6 +921,25 @@ main:
       "no": "Cancel"
     error:
       no_answer: "HarnessLab is not responding: the view could not be updated."
+  # P5: the permission table of the Hooks card (permissions.js).
+  permissions:
+    title: "Permission rules"
+    order: "Read in order: deny, then allow, then ask. In each group, the first rule that matches decides."
+    groups:
+      deny: Deny
+      allow: Allow
+      ask: Ask
+    empty: "No rule."
+    provided: provided
+    remove: Remove
+    remove_named: "Remove the rule {rule}"
+    add_label: "Add a rule"
+    effect: Effect
+    rule: "Tool(pattern)"
+    placeholder: "fetch_page(fr.wikipedia.org/*)"
+    add: Add
+    network: "A network pattern compares the host and the path of the address, without what follows “?”. Denying one page does not close the other addresses that lead to it: to keep a site out, deny its whole host. The tools of MCP servers stay outside the rules: their calls always ask for a validation."
+    session: "Rules of this session, never saved: the reset gives the rules provided back. A rule added counts from the next turn."
   orch:
     catalog:
       one: "{count} tool described to the model in the context: {tokens} tokens."
@@ -1046,6 +1065,7 @@ main:
       effect_tool: "Effect on the turn: the tool does not run; the refusal is reinjected into the model, which takes over again (this is not a retry)."
       effect_turn: "Effect on the turn: the turn stops here."
       audit_lines: "Lines added to the audit log"
+      rule: "Rule that decided: {rule}"
     guardrail:
       direction: "Direction: {direction}"
       mode: "Mode: {mode}"

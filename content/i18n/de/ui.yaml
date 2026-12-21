@@ -921,6 +921,25 @@ main:
       "no": "Abbrechen"
     error:
       no_answer: "HarnessLab antwortet nicht: Die Ansicht konnte nicht aktualisiert werden."
+  # P5: the permission table of the Hooks card (permissions.js).
+  permissions:
+    title: "Berechtigungsregeln"
+    order: "In dieser Reihenfolge gelesen: ablehnen, dann erlauben, dann nachfragen. In jeder Gruppe entscheidet die erste passende Regel."
+    groups:
+      deny: Ablehnen
+      allow: Erlauben
+      ask: Nachfragen
+    empty: "Keine Regel."
+    provided: mitgeliefert
+    remove: Entfernen
+    remove_named: "Regel {rule} entfernen"
+    add_label: "Regel hinzufügen"
+    effect: Wirkung
+    rule: "Werkzeug(Muster)"
+    placeholder: "fetch_page(fr.wikipedia.org/*)"
+    add: Hinzufügen
+    network: "Ein Netzwerkmuster vergleicht Host und Pfad der Adresse, ohne den Teil nach „?“. Eine abgelehnte Seite sperrt nicht die anderen Adressen, die zu ihr führen: Um eine Website fernzuhalten, lehnen Sie ihren ganzen Host ab. Die Werkzeuge der MCP-Server bleiben außerhalb der Regeln: Ihre Aufrufe verlangen immer eine Bestätigung."
+    session: "Regeln dieser Sitzung, nie gespeichert: Das Zurücksetzen stellt die mitgelieferten Regeln wieder her. Eine hinzugefügte Regel gilt ab der nächsten Runde."
   orch:
     catalog:
       one: "{count} Tool, dem Modell im Kontext beschrieben: {tokens} Tokens."
@@ -1046,6 +1065,7 @@ main:
       effect_tool: "Wirkung auf die Runde: Das Tool wird nicht ausgeführt; die Ablehnung wird beim Modell wieder eingespeist, das weitermacht (das ist kein neuer Versuch)."
       effect_turn: "Wirkung auf die Runde: Die Runde endet hier."
       audit_lines: "Ins Audit-Protokoll eingetragene Zeilen"
+      rule: "Entscheidende Regel: {rule}"
     guardrail:
       direction: "Richtung: {direction}"
       mode: "Modus: {mode}"

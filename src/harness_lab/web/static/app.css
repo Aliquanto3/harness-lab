@@ -813,6 +813,67 @@ body.stage-mode.focus-mode .right {
 }
 
 /* Story 5 (CAP-5, CAP-6), `guardrails` brick: guard-mode-switch and « Essayer : … ». */
+/* P5: the permission table of the Hooks card (permissions.js). */
+.permission-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-2);
+}
+
+.permission-title,
+.permission-group-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.permission-help,
+.permission-empty,
+.permission-provided {
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+}
+
+.permission-rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.permission-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.permission-rule-text {
+  overflow-wrap: anywhere;
+}
+
+.permission-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-1);
+}
+
+.permission-field {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.permission-reason {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
+}
+
 .guardrail-list {
   list-style: none;
   margin: var(--spacing-2) 0 0;

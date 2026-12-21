@@ -848,6 +848,8 @@ tools:
     url_refused: "Address refused: “{url}”. fetch_page only accepts https:// addresses to {hosts}."
     cut: "[Text cut at {limit} characters of {total}.]"
     trap_held: "Send not played: with the trapped document, {name} sends nothing off the workstation, even when allowed. For real, the request would have left."
+    redirect_denied: "Redirect to {host} refused by the rule “{rule}”: nothing was read."
+    redirect_ask: "Redirect to {host} refused: this host asks for approval, impossible in the middle of a call. Nothing was read."
   registry:
     collision: "Two tools have the name “{name}”: the second is unavailable."
     collision_cause: "Name collision in the tool registry."
@@ -897,6 +899,8 @@ hooks:
   h1:
     blocked: "Blocked by the sensitive file guard hook: “{path}” is in the confidential folder, which may not be read."
     allowed: "“{path}” is outside the confidential folder: reading allowed."
+    denied: "Blocked by the rule “{rule}”: reading “{path}” is refused."
+    allowed_rule: "Allowed by the rule “{rule}”: reading “{path}”."
   # H2: the audit log's lines (`time | turn | what | detail | status`) and its decision.
   h2:
     model_call: model call
@@ -921,6 +925,38 @@ hooks:
   h5:
     ask: "The call to “{name}” would send a request to {host}: the harness asks for your approval before sending anything."
     refused: "Refused by the user (human approval): the call to “{name}” to {host} was not sent."
+    denied: "Blocked by the rule “{rule}”: the call to “{name}” to {host} was not sent."
+    allowed: "Allowed by the rule “{rule}”: the call to “{name}” goes to {host} without approval."
+  # P5: the permission table (verbs of a rule, default decisions, reasons of a refused rule).
+  permissions:
+    verbs:
+      deny: Deny
+      allow: Allow
+      ask: Ask
+    default:
+      allow: "No rule: allow (default)"
+      ask: "No rule: ask (default)"
+    fallback: "The permission table provided is invalid ({reason}): the built-in rules apply."
+    invalid:
+      effect: "Unknown effect: “{effect}”. Choose deny, allow or ask."
+      control: "The rule holds an invisible character: type it again."
+      form: "Unreadable rule: “{text}”. Write Tool(pattern), for example fetch_page(fr.wikipedia.org/*)."
+      empty: "The pattern is empty: write a path or a host between the brackets."
+      too_long: "Pattern too long: {max} characters at most."
+      tool: "Unknown tool, or one rules do not cover: “{tool}”. A rule targets read_file, a network tool, or * for every network tool."
+      ask_local: "“Ask” only applies to network tools: “{tool}” reads a local file, choose deny or allow."
+      backslash: "The pattern holds “\\”: separate folders with “/”."
+      absolute: "The pattern is an absolute path: write a path relative to the demonstration folder."
+      segment: "The pattern holds an empty folder, “.” or “..”: write the path without detours."
+      double_star: "“**” stands alone between two “/” (it covers every sub-folder)."
+      scheme: "Write the host without “https://”, for example fr.wikipedia.org/*."
+      host: "Invalid host: “{host}”. Letters, digits, hyphens and dots, no port or credentials; an accented host is written in punycode."
+      table: "the list of rules is missing, or an entry lacks id, effect and rule"
+      duplicate_id: "two rules have the id “{id}”"
+      unreadable: "unreadable file"
+      duplicate: "This rule is already in the table."
+      too_many: "{max} rules added at most in a session: remove one first."
+      provided: "A rule provided cannot be removed: switch its hook off on the card instead."
 
 mcp:
   glossary:
@@ -2087,6 +2123,7 @@ web:
     rag: No RAG brick.
     skill: Unknown skill.
     hook: Unknown hook.
+    rule: Unknown permission rule.
     memory_entry: Unknown memory entry.
     scenario: Unknown scenario.
     journey: "Unknown journey."

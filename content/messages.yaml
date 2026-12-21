@@ -866,6 +866,8 @@ tools:
     cut: "[Texte coupé à {limit} caractères sur {total}.]"
     # E1 : module Sécurité, le document piégé déverrouillé : la fuite est expliquée, jamais jouée.
     trap_held: "Envoi non joué : avec le document piégé, {name} n'envoie rien hors du poste, même autorisé. En vrai, la requête serait partie."
+    redirect_denied: "Redirection vers {host} refusée par la règle « {rule} » : rien n'a été lu."
+    redirect_ask: "Redirection vers {host} refusée : cet hôte demande une validation, impossible au milieu d'un appel. Rien n'a été lu."
   registry:
     collision: "Deux outils portent le nom « {name} » : le second est indisponible."
     collision_cause: "Collision de noms dans le registre d'outils."
@@ -915,6 +917,8 @@ hooks:
   h1:
     blocked: "Bloqué par le hook garde-fou : « {path} » est dans le dossier confidentiel, dont la lecture est interdite."
     allowed: "« {path} » est hors du dossier confidentiel : lecture permise."
+    denied: "Bloqué par la règle « {rule} » : la lecture de « {path} » est refusée."
+    allowed_rule: "Permis par la règle « {rule} » : lecture de « {path} »."
   # H2: the audit log's lines (`time | turn | what | detail | status`) and its decision.
   h2:
     model_call: appel au modèle
@@ -939,6 +943,38 @@ hooks:
   h5:
     ask: "L'appel à « {name} » enverrait une requête vers {host} : le harnais demande votre accord avant tout envoi."
     refused: "Refusé par l'utilisateur (validation humaine) : l'appel à « {name} » vers {host} n'a pas été envoyé."
+    denied: "Bloqué par la règle « {rule} » : l'appel à « {name} » vers {host} n'a pas été envoyé."
+    allowed: "Permis par la règle « {rule} » : l'appel à « {name} » part vers {host} sans validation."
+  # P5: the permission table (verbs of a rule, default decisions, reasons of a refused rule).
+  permissions:
+    verbs:
+      deny: Refuser
+      allow: Autoriser
+      ask: Demander
+    default:
+      allow: "Aucune règle : autoriser (par défaut)"
+      ask: "Aucune règle : demander (par défaut)"
+    fallback: "La table de permissions fournie est invalide ({reason}) : les règles intégrées s'appliquent."
+    invalid:
+      effect: "Effet inconnu : « {effect} ». Choisissez refuser, autoriser ou demander."
+      control: "La règle contient un caractère invisible : retapez-la."
+      form: "Règle illisible : « {text} ». Écrivez Outil(motif), par exemple fetch_page(fr.wikipedia.org/*)."
+      empty: "Le motif est vide : écrivez un chemin ou un hôte entre les parenthèses."
+      too_long: "Motif trop long : {max} caractères au plus."
+      tool: "Outil inconnu ou hors des règles : « {tool} ». Une règle vise read_file, un outil réseau, ou * pour tous les outils réseau."
+      ask_local: "« Demander » ne s'applique qu'aux outils réseau : « {tool} » lit un fichier local, choisissez refuser ou autoriser."
+      backslash: "Le motif contient « \\ » : séparez les dossiers par « / »."
+      absolute: "Le motif est un chemin absolu : écrivez un chemin relatif au dossier de démonstration."
+      segment: "Le motif contient un dossier vide, « . » ou « .. » : écrivez le chemin sans détour."
+      double_star: "« ** » s'écrit seul entre deux « / » (il couvre tous les sous-dossiers)."
+      scheme: "Écrivez l'hôte sans « https:// », par exemple fr.wikipedia.org/*."
+      host: "Hôte invalide : « {host} ». Lettres, chiffres, tirets et points, sans port ni identifiant ; un hôte accentué s'écrit en punycode."
+      table: "la liste des règles manque ou une entrée n'a pas id, effect et rule"
+      duplicate_id: "deux règles portent l'identifiant « {id} »"
+      unreadable: "fichier illisible"
+      duplicate: "Cette règle est déjà dans la table."
+      too_many: "{max} règles ajoutées au plus dans une séance : retirez-en une d'abord."
+      provided: "Une règle fournie ne se retire pas : éteignez plutôt son hook dans la carte."
 
 mcp:
   glossary:
@@ -2117,6 +2153,7 @@ web:
     rag: Aucune brique RAG.
     skill: Skill inconnu.
     hook: Hook inconnu.
+    rule: Règle de permission inconnue.
     memory_entry: Entrée de mémoire inconnue.
     scenario: Scénario inconnu.
     journey: "Parcours inconnu."
