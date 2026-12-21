@@ -2209,6 +2209,45 @@ export function registerTab(id, hooks) {
   }
 }
 
+// K11: the row of links under the tabs, one per section of the open tab (Build, Attack only).
+// A link scrolls to the section's title and focuses it; the hash stays the tab's.
+const ANCHORS = {
+  build: [["chain", "sec-chain-title"], ["costs", "rag-costs-title"], ["diag", "rag-diag-title"], ["mcp", "rag-mcp-title"]],
+  attack: [["trap", "rag-atk-title"], ["erasure", "rag-era-title"], ["access", "rag-acc-title"]],
+};
+
+function jumpTo(targetId) {
+  const target = $(targetId);
+  if (!target) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.tabIndex = -1;
+  target.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+  target.focus({ preventScroll: true });
+}
+
+function renderAnchors() {
+  const nav = $("rag-anchors");
+  const list = $("rag-anchors-list");
+  const items = ANCHORS[store.tab] || [];
+  nav.hidden = items.length === 0;
+  nav.setAttribute("aria-label", text("anchors.label_text"));
+  list.replaceChildren();
+  for (const [key, targetId] of items) {
+    const label = text(`anchors.${store.tab}.${key}_text`);
+    if (!label) continue;
+    const link = document.createElement("a");
+    link.href = `#${targetId}`;
+    link.textContent = label;
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      jumpTo(targetId);
+    });
+    const item = document.createElement("li");
+    item.append(link);
+    list.append(item);
+  }
+}
+
 const TAB_IDS = ["build", "compare", "attack", "evaluate", "sheets"];
 
 function tabFromHash() {
@@ -2232,6 +2271,7 @@ function setTab(tab, { focus = false } = {}) {
   history.replaceState(null, "", tab === "build" ? location.pathname + location.search : `#${tab}`);
   if (tab === "build") redraw(); // the views were hidden: drawn again
   tabHook(tab, "show");
+  renderAnchors();
 }
 
 function renderTabs() {
@@ -2273,6 +2313,7 @@ function renderContent() {
     $("rag-question").placeholder = store.content.question_placeholder_text;
     $("rag-modes").setAttribute("aria-label", store.content.modes_label_text);
     renderTabs();
+    renderAnchors();
     everyTab("render");
   }
 }

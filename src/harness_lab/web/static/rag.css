@@ -2520,3 +2520,18 @@ body.rag-page {
   font-size: 0.9em;
   margin: var(--spacing-1) 0 var(--spacing-2);
 }
+
+/* K11: the row of links under the tabs. */
+.rag-anchors ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-4);
+  list-style: none;
+  margin: var(--spacing-2) 0;
+  padding: 0;
+}
+
+.rag-section-title[tabindex="-1"],
+.rag-cost-title[tabindex="-1"] {
+  scroll-margin-top: var(--spacing-4);
+}

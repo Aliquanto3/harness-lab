@@ -657,6 +657,17 @@ costs:
   update_of_text: "Zuletzt gemessene Aktualisierung"
 
 # V1.2 Story 4: die Ansichts-Tabs, die vorbereitete Frage, der Vergleich zweier Läufe.
+anchors:
+  label_text: "Zu einem Abschnitt dieser Ansicht springen"
+  build:
+    chain_text: "Die Kette"
+    costs_text: "Kosten"
+    diag_text: "Diagnose nach Rang"
+    mcp_text: "Als MCP bereitstellen"
+  attack:
+    trap_text: "Präpariertes Dokument"
+    erasure_text: "Löschung"
+    access_text: "Zugriffsrechte"
 tabs:
   label_text: "Ansichten der Werkstatt"
   build_text: "1 Aufbauen"

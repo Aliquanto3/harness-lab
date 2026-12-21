@@ -648,6 +648,17 @@ costs:
   update_of_text: "Last update measured"
 
 # V1.2 story 4: the view tabs, the prepared question, the comparison of two runs.
+anchors:
+  label_text: "Jump to a section of this view"
+  build:
+    chain_text: "The chain"
+    costs_text: "Costs"
+    diag_text: "Diagnosis by rank"
+    mcp_text: "Expose as MCP"
+  attack:
+    trap_text: "Booby-trapped document"
+    erasure_text: "Erasure"
+    access_text: "Access rights"
 tabs:
   label_text: "Workshop views"
   build_text: "1 Build"

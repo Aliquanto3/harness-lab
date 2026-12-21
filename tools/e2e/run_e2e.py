@@ -17450,6 +17450,30 @@ def _rag_lab_tabs(r: Run) -> None:
         page.locator("#rag-panel-build .rag-todo").inner_text().startswith("À faire ici"),
         "Construire : la ligne « À faire ici » en tête",
     )
+    # K11: the row of anchors of Construire; a click scrolls to the section and focuses its title.
+    anchors = page.locator("#rag-anchors a")
+    r.check(
+        anchors.all_inner_texts()
+        == ["La chaîne", "Les coûts", "Diagnostic par rang", "Exposer en MCP"]
+        and page.locator("#rag-anchors").is_visible(),
+        "Construire : la rangée d'ancres (chaîne, coûts, diagnostic par rang, MCP)",
+        str(anchors.all_inner_texts()),
+    )
+    page.get_by_role("link", name="Diagnostic par rang").click()
+    r.check(
+        page.evaluate("document.activeElement && document.activeElement.id") == "rag-diag-title"
+        and page.evaluate("location.hash") == "",
+        "ancre « Diagnostic par rang » : le titre prend le focus, l'adresse ne change pas",
+    )
+    page.click("#rag-tab-attack")
+    r.check(
+        page.locator("#rag-anchors a").count() == 3,
+        "Attaquer : trois ancres (document piégé, effacement, droits d'accès)",
+    )
+    for tab in ("compare", "evaluate", "sheets"):
+        page.click(f"#rag-tab-{tab}")
+        r.check(page.locator("#rag-anchors").is_hidden(), f"onglet {tab} : aucune rangée d'ancres")
+    page.click("#rag-tab-build")
     page.click("#rag-tab-compare")
     expect(page.locator("#rag-cmp-go-build")).to_have_text("Aller à Construire", timeout=5000)
     page.click("#rag-cmp-go-build")
