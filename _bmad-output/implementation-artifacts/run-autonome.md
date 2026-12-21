@@ -526,3 +526,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 08:10 · Q10 · review · passe 2 (Opus) : les 4 correctifs tiennent (sous-processus réel vérifié sans modèle), 0 Important, 2 low laissés · 11b601be
 - 2026-12-21 08:14 · Z2 · CI · verte · 848aaaf6
 - 2026-12-21 08:14 · Z2 · fusion · PR #313 MERGED 87018f2a · 87018f2a
+- 2026-12-21 08:23 · Q10 · CI · verte · 11b601be
+- 2026-12-21 08:23 · Q10 · fusion · PR #314 MERGED d8a70be0 ; reste la mesure sur le PC cible (attente humaine) · d8a70be0
