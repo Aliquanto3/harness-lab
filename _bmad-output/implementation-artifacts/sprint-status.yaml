@@ -105,7 +105,7 @@ development_status:
   k7-carte-harnais-qui-se-remplit: done
   k8-mode-decouverte-avec-parcours-guide: backlog
   k11-ancres-construire-attaquer: done
-  k12-comparer-etape-etape: in-progress
+  k12-comparer-etape-etape: done
   k13-enregistrer-tour-comme-exemple: backlog
   k14-voir-exemple-enregistre: backlog
   # Lots L, M, P (spec-harness-lab-v2-agents)
