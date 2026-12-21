@@ -62,7 +62,7 @@ session:
     index_absent: "Indisponible : index absent ({path}). {build}."
     index_unreadable: "Indisponible : l'index {path} est illisible ({kind}). {build} pour le reconstruire."
     built_file: ", fichier de {size} Mo"
-    other_model: "Indisponible : l'index a été construit avec le modèle d'embedding « {built_id} » ({built_dims} dimensions{built_file}), alors que [rag.embedding] déclare « {model} » ({dims} dimensions, fichier de {size} Mo). {build} pour le reconstruire."
+    other_model: "Indisponible : l'index a été construit avec le modèle d'embedding « {built_id} » ({built_dims} dimensions{built_file}), alors que la brique RAG utilise « {model} » ({dims} dimensions, fichier de {size} Mo). {build} pour le reconstruire."
     stale: "Indisponible : index périmé. Le corpus (content/corpus) ou [rag] chunk_max_chars ont changé depuis sa construction ({built_at}). {build} pour le reconstruire."
     loading: "Chargement du modèle d'embedding {label}…"
     not_loaded: "Modèle d'embedding non chargé : désactivez puis réactivez la brique RAG."
@@ -1857,7 +1857,7 @@ rag:
 # the index's language, never the terminal's.
 build_rag_index:
   description: "Construit l'index RAG (sqlite-vec) du corpus de démonstration."
-  help_model: "Chemin du GGUF d'embedding (par défaut : load_path de [rag.embedding], dans le dossier des modèles). Il doit être le fichier déclaré (même taille, même sha256 s'il est renseigné)."
+  help_model: "Identifiant d'un embedding déclaré ([rag.embedding] ou [[rag_lab.embeddings]]), ou chemin du GGUF de l'embedding actif de la brique (par défaut : celui de settings.json, sinon [rag.embedding], fichier pris dans le dossier des modèles). Le fichier doit être celui déclaré (même taille, même sha256 s'il est renseigné)."
   help_download: "Télécharge d'abord les fichiers manquants de [rag.embedding]."
   help_lang: "Langue du corpus et de l'index (par défaut : fr, l'index [rag] index_path ; en et de : rag_index.en.sqlite et rag_index.de.sqlite à côté)."
   embedding_invalid: "La section [rag.embedding] est invalide."
@@ -2717,6 +2717,20 @@ other_models:
     applied: "{model} sert désormais le reranking de la brique."
     load_failed: "{model} n'a pas pu être chargé."
     reverted: "Le choix est annulé : {current} sert de nouveau le reranking de la brique."
+    embedding_applied: "{model} est désormais l'embedding de la brique RAG. Reconstruisez l'index pour la rendre disponible."
+    embedding_ready: "{model} est désormais l'embedding de la brique RAG ; son index est déjà construit."
+    embedding_revert: "{model} peut redevenir actif sans reconstruction : son index est gardé."
+    embedding_unchanged: "{unchanged} {hint}"
+  embedding:
+    unavailable: "La brique RAG sera indisponible jusqu'à la reconstruction de l'index."
+    dims_change: "Dimensions des vecteurs : {old} → {new}."
+    dims_same: "Dimensions des vecteurs : {dims}, inchangées."
+    duration_measured: "Reconstruction estimée : environ {duration} ({chunks} extraits du corpus de la langue en cours × {per_chunk} s, durée mesurée lors de la dernière construction par ce modèle)."
+    duration_declared: "Reconstruction estimée : environ {duration} ({chunks} extraits du corpus de la langue en cours × {per_chunk} s, durée déclarée dans la configuration)."
+    duration_unknown: "{chunks} extraits du corpus de la langue en cours à indexer ; durée inconnue : ce modèle n'a jamais construit l'index de la brique sur ce poste."
+    index_ready: "L'index de ce modèle est déjà construit : la brique RAG reste disponible, rien à reconstruire."
+    seconds: "{n} s"
+    minutes: "{n} min"
   undeclared_roles:
     embedding: Embedding (lu dans l'en-tête du fichier)
     reranking: Reranking (lu dans l'en-tête du fichier)

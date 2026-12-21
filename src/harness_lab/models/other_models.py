@@ -72,6 +72,11 @@ class OtherModel:
     download_target: str | None
     activable: bool  # J5: « Rendre actif » is offered (a local reranker on the disk, not active)
     declared: bool
+    # J6: what making this embedding active changes, read before « Confirmer » (the brick
+    # unavailable until the rebuild, the dimensions, the rebuild's duration); `None` elsewhere.
+    consequence_text: str | None = None
+    # J6: « Reconstruire l'index » on the active embedding's card while its index does not fit.
+    rebuild_index: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -103,16 +108,23 @@ def other_models(
     decision_installed: bool | None = None,
     openrouter_key: bool | None = None,
     active_unsaved: dict[str, str] | None = None,
+    rag_content: Any = None,
+    rebuild_index: bool = False,
 ) -> dict[str, Any]:
     """The registry in `lang`: `{"categories", "models", "undeclared"}`.
 
     `download_target`: the `download_model` target now being downloaded (the session's), so
     its card says `downloading`. `decision_installed` and `openrouter_key`: what the session
     knows of the `decision` extra and of the OpenRouter key; read here when not given.
-    `active_unsaved`: the session's choices settings.json refused (J5), which it serves."""
+    `active_unsaved`: the session's choices settings.json refused (J5), which it serves.
+    J6: `rag_content`, the session's corpus (`rag.yaml` read here when not given), whose
+    excerpts the rebuild's estimate counts;
+    `rebuild_index`: the RAG card offers « Construire l'index » (the index does not fit)."""
     lang = config.as_language(lang)
     build = _Builder(cfg, lang, download_target, decision_installed, openrouter_key)
     build.active_unsaved = active_unsaved or {}
+    build.rag_content = rag_content
+    build.rebuild_index = rebuild_index
     models = build.models()
     counts = {category: 0 for category in CATEGORIES}
     for model in models:
@@ -148,6 +160,8 @@ class _Builder:
         self.dest = config.models_dir()
         self.files: list[Path] = []  # every file a declared model owns, for the fusion by path
         self.active_unsaved: dict[str, str] = {}
+        self.rag_content: Any = None
+        self.rebuild_index = False
 
     def t(self, key: str, **kw: Any) -> str:
         return msg(f"other_models.{key}", self.lang, **kw)
@@ -254,10 +268,89 @@ class _Builder:
                     ram_source="dev",
                 )
             )
+        choice = active_models.resolve_embedding(self.cfg, self.active_unsaved)
+        out = [self._embedding_activation(card, choice) for card in out]
         fastembed = self._fastembed()
         if fastembed is not None:
-            out.append(fastembed)
+            out.append(fastembed)  # J6: the workshop's only, never made active
         return out
+
+    def _embedding_activation(
+        self, card: OtherModel, choice: active_models.EmbeddingChoice
+    ) -> OtherModel:
+        """J6: the active embedding's card says `active` (and « Reconstruire l'index » while its
+        index does not fit); the others on the disk gain « Rendre actif » and its consequence."""
+        model_id = card.key.split(":", 1)[1]
+        active = choice.active
+        if active is not None and model_id == active.id:
+            used_by = card.used_by
+            if not any(u["where"] == "brick" for u in used_by):
+                used_by = [self.used("brick", "rag_search"), *used_by]
+            reason = card.reason_text
+            if choice.stale and choice.declared and choice.declared.id == model_id:
+                reason = self.t("active.stale", id=choice.stale)
+            if card.state != "available":
+                return replace(card, used_by=used_by)
+            return replace(
+                card,
+                state="active",
+                reason_text=reason,
+                used_by=used_by,
+                rebuild_index=self.rebuild_index,
+            )
+        used_by = [u for u in card.used_by if u["where"] != "brick"]
+        card = replace(card, used_by=used_by or card.used_by)
+        model = active_models.embedding_candidates(self.cfg).get(model_id)
+        if card.state != "available" or model is None:
+            return card
+        return replace(card, activable=True, consequence_text=self._consequence(model, active))
+
+    def _consequence(self, model: config.EmbeddingModel, current: Any) -> str:
+        """J6: the brick unavailable until the rebuild, the dimensions X → Y and the rebuild's
+        duration on the corpus of the session's language (or that its index is already built)."""
+        chunks = self._chunks()
+        path = active_models.index_path(self.cfg, model.id, self.lang)
+        max_chars = self.cfg.rag_chunk_max_chars
+        if chunks is not None and active_models.index_fits(path, model, chunks, max_chars):
+            return self.t("embedding.index_ready")
+        parts = [self.t("embedding.unavailable")]
+        if current is None or current.dims == model.dims:
+            parts.append(self.t("embedding.dims_same", dims=model.dims))
+        else:
+            parts.append(self.t("embedding.dims_change", old=current.dims, new=model.dims))
+        if chunks is not None:
+            parts.append(self._duration(model, len(chunks)))
+        return " ".join(parts)
+
+    def _chunks(self) -> list[Any] | None:
+        """The corpus's excerpts in this language (the session's corpus, else `rag.yaml`)."""
+        from harness_lab.rag.corpus import chunk_corpus, load_rag_content
+
+        content = self.rag_content
+        if content is None:
+            try:
+                content = load_rag_content(self.lang)
+            except Exception:  # noqa: BLE001 - said by the RAG card; no duration here
+                return None
+        return chunk_corpus(content, self.cfg.rag_chunk_max_chars, self.lang)
+
+    def _duration(self, model: config.EmbeddingModel, chunks: int) -> str:
+        speed = active_models.ms_per_chunk(self.cfg, model, self.lang)
+        count = number(chunks, self.lang)
+        if speed is None:
+            return self.t("embedding.duration_unknown", chunks=count)
+        ms, source = speed
+        seconds = chunks * ms / 1000
+        if seconds < 90:
+            duration = self.t("embedding.seconds", n=number(max(1, round(seconds)), self.lang))
+        else:
+            duration = self.t("embedding.minutes", n=number(round(seconds / 60), self.lang))
+        return self.t(
+            f"embedding.duration_{source}",
+            duration=duration,
+            chunks=count,
+            per_chunk=number(ms / 1000, self.lang, 2),
+        )
 
     def _fastembed(self) -> OtherModel | None:
         """The model `settings.json` names (`rag_lab.fastembed`), copied by hand under

@@ -1066,7 +1066,10 @@ class AppSession:
         self._embedder_factory = embedder_factory or embedding_module.open_embedder
         self._download_transport = download_transport  # tests: an `httpx.MockTransport`
         self._rag_content: RagContent | None = None
-        self._rag_model: EmbeddingModel | None = None
+        self._rag_model: EmbeddingModel | None = None  # J6: the brick's, active_models first
+        self._declared_rag_model: EmbeddingModel | None = None  # J6: `[rag.embedding]`'s
+        self._rag_stale: str | None = None  # J6: an `active_models.embedding` no longer declared
+        self._rag_previous: EmbeddingModel | None = None  # J6: the one a choice replaced
         # The index's state: `vec` (sqlite-vec), `absent`, `unreadable`, `other_model`,
         # `stale`, or `None` (usable), with its French reason.
         self._rag_index_kind: str | None = None
@@ -3613,6 +3616,10 @@ class AppSession:
             )
             return
         model, error_text = self.cfg.rag_embedding
+        if model is not None:  # J6: `active_models.embedding` first
+            choice = active_models.resolve_embedding(self.cfg, self._active_unsaved)
+            self._declared_rag_model, self._rag_stale = choice.declared, choice.stale
+            model = choice.active
         if model is None:
             self._content_errors["rag"] = error_text or Message("session.rag.section_invalid")
             if self.cfg.get("rag", "embedding") is not None:  # absent: said by the card only
@@ -3627,8 +3634,9 @@ class AppSession:
 
     def _rag_index_path(self) -> Path:
         """Languages (4/5): the index of the session's language (`[rag] index_path` in
-        French, `rag_index.{lang}.sqlite` otherwise)."""
-        return self.cfg.rag_index_path(self._language)
+        French, `rag_index.{lang}.sqlite` otherwise). J6: the active model's own."""
+        model_id = self._rag_model.id if self._rag_model else ""
+        return active_models.index_path(self.cfg, model_id, self._language)
 
     def _rag_refresh(self) -> None:
         """Story 15: what the availability reads of the index (`meta`, the preview's
@@ -3657,7 +3665,7 @@ class AppSession:
         index's kind and reason, its excerpts, the preview's excerpts, the files missing and
         their reason. Languages (4/5): the index and the corpus of the session's language."""
         lang = self._language
-        path = self.cfg.rag_index_path(lang)
+        path = active_models.index_path(self.cfg, model.id, lang)
         kind, reason, chunks, longest = None, None, 0, []
         missing = download_module.missing_files(model.files, config.models_dir())
         build = Message("session.rag.build")
@@ -3667,18 +3675,12 @@ class AppSession:
         if why is not None:
             kind, reason = ("vec", Message("session.rag.vec_unavailable", why=why))
         elif not path.is_file():
-            script = "scripts/build_rag_index.py"
-            if lang != config.DEFAULT_LANGUAGE:  # languages (4/5): the script's option
-                script += f" --lang {lang}"
-            kind, reason = (
-                "absent",
-                Message(
-                    "session.rag.index_absent",
-                    path=config.shown_path(path),
-                    build=build,
-                    script=script,
-                ),
+            kind, reason = active_models.index_absent(
+                model, self._declared_rag_model, path, build, lang
             )
+            shipped = active_models.shipped_meta(self.cfg, path, lang)  # J6: another model's
+            if shipped is not None:
+                kind, reason = self._rag_index_mismatch(shipped, model, content, build, lang)
         else:
             try:
                 meta = rag_index.read_meta(path)
@@ -3739,6 +3741,8 @@ class AppSession:
         back (`_sync_reranker`). `KeyError`: unknown id. Raises `SendRefused`."""
         if category not in active_models.ACTIVABLE_CATEGORIES:
             raise SendRefused(Message("other_models.active.no_consumer"))
+        if category == "embedding":
+            return self._select_embedding(model_id)
         model = active_models.reranker_candidates(self.cfg).get(model_id)
         if model is None:
             raise KeyError(model_id)
@@ -3764,18 +3768,55 @@ class AppSession:
             self._rerank_stale = None
         if old is not None:
             self._close_reranker(old)
-        failed = active_models.record(category, model_id, self._active_unsaved)
-        if failed is not None:
-            self._error(
-                Message("session.settings.unwritable"),
-                failed,
-                Message("other_models.active.not_saved", model=model.label_text),
-            )
+        failed = self._record_active(category, model)
         self._rag_refresh()
         self._request_rag_sync()
         self._emit_bricks()
         self._emit_architecture()
         key = "applied" if failed is None else "not_saved"
+        return Message(f"other_models.active.{key}", model=model.label_text)
+
+    def _record_active(self, category: str, model: EmbeddingModel | RerankerModel) -> Any:
+        """J5, J6: the choice written in `settings.json`; its failure said, and returned."""
+        failed = active_models.record(category, model.id, self._active_unsaved)
+        if failed is not None:
+            not_saved = Message("other_models.active.not_saved", model=model.label_text)
+            self._error(Message("session.settings.unwritable"), failed, not_saved)
+        return failed
+
+    def _select_embedding(self, model_id: str) -> Message:
+        """J6: as the reranker's (`idle`, disk, budget in place of the current one), then the
+        old embedder released, nothing loaded: an index of another model makes the brick
+        unavailable until « Reconstruire l'index ». `KeyError`: unknown id (fastembed too)."""
+        model = active_models.embedding_candidates(self.cfg).get(model_id)
+        if model is None or "rag" not in self._bricks or self._rag_content is None:
+            raise KeyError(model_id)
+        absent = active_models.absent_refusal(model)
+        if absent is not None:
+            raise SendRefused(absent)
+        with self._lock:  # one hold: no turn starts, no load lands, between check and swap
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+            current = self._rag_model
+            if current is not None and current.id == model.id and self._rag_stale is None:
+                return Message("other_models.active.already", model=model.label_text)
+            refusal = active_models.embedding_budget_refusal(self._load_registry, model, current)
+            if refusal is not None:
+                raise SendRefused(refusal)
+            if current is None or current.id != model.id:
+                self._rag_model, self._rag_previous = model, current
+                self._rag_load_error = None
+            self._rag_stale = None
+            embedder, self._embedder = self._embedder, None
+            retriever, self._rag_retriever = self._rag_retriever, None
+        self._close_embedder(embedder, retriever)  # no turn can borrow it: `idle` was checked
+        failed = self._record_active("embedding", model)
+        self._rag_caught_up()
+        if failed is not None:
+            return Message("other_models.active.not_saved", model=model.label_text)
+        with self._lock:
+            ready = self._rag_index_kind is None
+        key = "embedding_ready" if ready else "embedding_applied"
         return Message(f"other_models.active.{key}", model=model.label_text)
 
     def _rerank_revert(self, failed: RerankerModel, fallback: RerankerModel, reason: str) -> None:
@@ -3889,7 +3930,14 @@ class AppSession:
         if missing:
             size_mb = max(1, round(sum(f.size for f in missing) / 1_000_000))
             label = content.download_label_text.format(size_mb=size_mb)
-            return none | {"download": {"target": RAG_TARGET, "label_text": label}}
+            return none | {
+                "download": {
+                    "target": active_models.download_target(
+                        self._declared_rag_model, model, RAG_TARGET
+                    ),
+                    "label_text": label,
+                }
+            }
         if kind is not None:
             return none | {"build_index": {"label_text": content.build_label_text}}
         return none
@@ -8596,6 +8644,7 @@ class AppSession:
         with self._lock:
             downloading = self._downloading_target if self.state == "download" else None
             unsaved = dict(self._active_unsaved)
+        rebuild = "rag" in self._bricks and self._rag_offers()["build_index"] is not None
         return other_models_module.other_models(
             self.cfg,
             self._language,
@@ -8603,6 +8652,8 @@ class AppSession:
             decision_installed=self._decision_installed(),
             openrouter_key=self._decision_key() is not None,
             active_unsaved=unsaved,
+            rag_content=self._rag_content,
+            rebuild_index=rebuild,
         )
 
     def _guardrail_target_access(
@@ -8669,7 +8720,8 @@ class AppSession:
         if target not in (RAG_TARGET, RERANK_TARGET) or "rag" not in self._bricks:
             raise KeyError(target)
         rerank = target == RERANK_TARGET  # story 16: the reranking model
-        model = self._declared_rerank_model if rerank else self._rag_model
+        # J5, J6: the toml's model (its card); another one downloads by its `rag_lab_*` target.
+        model = self._declared_rerank_model if rerank else self._declared_rag_model
         noun = self._model_noun(rerank)
         if model is None:
             raise SendRefused(
@@ -8875,8 +8927,9 @@ class AppSession:
         """The build thread: its own embedding model, through the registry (AD-8), closed
         afterwards; the index written then read again; the brick loads if wanted.
         Languages (4/5): the index and the corpus of `lang`, the session's (no change of
-        language outside `idle`)."""
-        path = self.cfg.rag_index_path(lang)
+        language outside `idle`). J6: the index of `model` (`active_models.index_path`),
+        written through a temporary file: stopped or failed, the old one stays as it was."""
+        path = active_models.index_path(self.cfg, model.id, lang)
         self._release_embedder()  # its connection to the old index closes first (Windows)
         failed: BaseException | str | None = None
         stopped = False
@@ -8925,9 +8978,10 @@ class AppSession:
                 self._error(
                     Message("session.build.stopped" if stopped else "session.build.failed"),
                     failed,
-                    Message("session.build.unchanged", path=config.shown_path(path)),
+                    active_models.build_unchanged(self.cfg, model, self._rag_previous, path, lang),
                 )
             elif meta is not None:
+                self._rag_previous = None  # J6: built; the hint of a return is no longer due
                 self._journal().emit(
                     "effect_applied",
                     {
@@ -8943,6 +8997,7 @@ class AppSession:
                         ],
                     },
                 )
+        self._rag_refresh()  # J6: read before `idle`, which the « Autres modèles » tab follows
         self._set_state("idle", previous)
         try:
             self._rag_caught_up()
@@ -8950,7 +9005,8 @@ class AppSession:
             pass
 
     def _build_embedder(self, model: EmbeddingModel) -> tuple[Embedder | None, str | None]:
-        """The build's embedding model, loaded as the brick's is (budget, then load)."""
+        """The build's embedding model, loaded as the brick's is (budget, then load). J6: its
+        declared sha256 checked first, so a damaged file fails before the first excerpt."""
         label = Message("session.rag.embedding_label", label=model.label_text)
         cost = self._load_registry.component_cost(
             model.measured_rss_mb, [f.size for f in model.files]
@@ -8958,6 +9014,9 @@ class AppSession:
         refusal = self._load_registry.check_component(label, cost, EMBEDDING)
         if refusal is not None:
             return None, refusal
+        damaged = active_models.file_refusal(model, self._declared_rag_model)
+        if damaged is not None:
+            return None, damaged
         try:
             embedder = self._embedder_factory(model)
         except Exception as exc:  # noqa: BLE001 - AD-16
@@ -12213,7 +12272,7 @@ class AppSession:
         """The options the workshop offers, named after the brick's models, with what a run
         would meet now: the embedding model's files, the brick's index, the reranker's files
         (the reasons of `_rag_unavailable` and `_rerank_availability`, read afresh)."""
-        model, content = self._rag_model, self._rag_content
+        model, content = self._declared_rag_model, self._rag_content  # J6: D1 A, the toml's
         options: dict[tuple[str, str], rag_lab.OptionState] = {}
         for kind, names in rag_lab.OPTIONS.items():
             for name in names:
@@ -12229,8 +12288,9 @@ class AppSession:
             _, index_error, _, _, _, missing_text = self._rag_index_state(model, content)
             embedding.note_text = missing_text
             store.note_text = index_error
-        # Lot 5c-4: « Télécharger » in the stage, the RAG card's own offer (its target).
-        embedding.download = self._rag_offers()["download"]
+        # Lot 5c-4: « Télécharger » in the stage, the RAG card's own offer (its target); J6:
+        # the toml's model's own when the brick serves another one.
+        embedding.download = self._declared_rag_download()
         rerank = options[("rerank", "declared")]
         if self._declared_rerank_model is not None:
             rerank.label_text = self._declared_rerank_model.label_text
@@ -13464,6 +13524,15 @@ class AppSession:
     def _judge_messages(self, prompt: str) -> list[dict[str, Any]]:
         return [{"role": "user", "content": [Part(SegmentKind.USER_MESSAGE, prompt)]}]
 
+    def _declared_rag_download(self) -> dict[str, str] | None:
+        """J6 (D1 A): the workshop's « declared » option downloads `[rag.embedding]`'s model."""
+        declared, active, content = self._declared_rag_model, self._rag_model, self._rag_content
+        if declared is None or active is None or declared.id == active.id:
+            return self._rag_offers()["download"]
+        if content is None or "rag" in self._content_errors:
+            return None
+        return active_models.download_offer(declared, content.download_label_text, RAG_TARGET)
+
     def _rag_lab_deps(
         self,
         texts: rag_lab.RagLabContent,
@@ -13475,7 +13544,7 @@ class AppSession:
     ) -> rag_lab.LabDeps:
         """What a run of the workshop (a chain, or the measure of an update) is given."""
         content = self._rag_content
-        model = self._rag_model
+        model = self._declared_rag_model  # J6 (D1 A): the toml's model and its shipped index
         index_error = None
         if model is not None and content is not None:
             index_error = self._rag_index_state(model, content)[1]
@@ -13485,7 +13554,7 @@ class AppSession:
             texts=texts,
             catalog=catalog,
             shipped_chunk_max_chars=self.cfg.rag_chunk_max_chars,
-            brick_index=self._rag_index_path(),
+            brick_index=self.cfg.rag_index_path(self._language),
             brick_index_error=index_error,
             lab_dir=config.rag_lab_dir(),
             embedder=lambda option: self._rag_lab_embedder(option, loans),
@@ -14344,11 +14413,13 @@ class AppSession:
         lab_model = self.cfg.rag_lab_embedding(option)
         if lab_model is not None:
             return self._rag_lab_declared_lent(lab_model, loans)
-        model = self._rag_model
+        model = self._declared_rag_model  # J6 (D1 A): the toml's, whichever the brick serves
         if option != "declared" or model is None:
             raise rag_lab.StageFailed(
                 self._content_errors.get("rag") or Message("session.rag_lab.no_embedding")
             )
+        if self._rag_model is not None and self._rag_model.id != model.id:
+            return self._rag_lab_declared_lent(model, loans)  # its own slot, never the brick's
         with self._lock:
             borrowed = self._embedder
         missing = download_module.missing_files(model.files, config.models_dir())
@@ -14523,7 +14594,7 @@ class AppSession:
                 embedding_module.fastembed_dir() / model.folder_name
             )
             return {"id": model.model_name, "dims": model.dims, "size": size, "sha256": sha}
-        model = self.cfg.rag_lab_embedding(option) or self._rag_model
+        model = self.cfg.rag_lab_embedding(option) or self._declared_rag_model
         assert model is not None  # the stage loaded it
         declared = model.load_file
         sha = declared.sha256 or rag_lab.file_digest(embedding_module.model_path(model))
@@ -14774,8 +14845,9 @@ class AppSession:
         }
 
     def _rag_mcp_index_error(self) -> Any:
-        """Why the brick's index cannot serve now (read afresh), or `None`."""
-        model, content = self._rag_model, self._rag_content
+        """Why the brick's index cannot serve now (read afresh), or `None`. J6: the shipped
+        index, the workshop's « declared » chain's (D1 A)."""
+        model, content = self._declared_rag_model, self._rag_content
         if model is None or content is None:
             return self._content_errors.get("rag") or Message("session.rag.not_configured")
         return self._rag_index_state(model, content)[1]

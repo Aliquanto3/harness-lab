@@ -59,7 +59,7 @@ session:
     index_absent: "Unavailable: index missing ({path}). {build}."
     index_unreadable: "Unavailable: the index {path} is unreadable ({kind}). {build} to rebuild it."
     built_file: ", {size} MB file"
-    other_model: "Unavailable: the index was built with the embedding model “{built_id}” ({built_dims} dimensions{built_file}), whereas [rag.embedding] declares “{model}” ({dims} dimensions, {size} MB file). {build} to rebuild it."
+    other_model: "Unavailable: the index was built with the embedding model “{built_id}” ({built_dims} dimensions{built_file}), whereas the RAG brick uses “{model}” ({dims} dimensions, {size} MB file). {build} to rebuild it."
     stale: "Unavailable: index out of date. The corpus (content/corpus) or [rag] chunk_max_chars have changed since it was built ({built_at}). {build} to rebuild it."
     loading: "Loading the embedding model {label}…"
     not_loaded: "Embedding model not loaded: disable then re-enable the RAG brick."
@@ -1836,7 +1836,7 @@ rag:
 # the index's language, never the terminal's.
 build_rag_index:
   description: "Builds the RAG index (sqlite-vec) of the demonstration corpus."
-  help_model: "Path of the embedding GGUF (default: load_path of [rag.embedding], in the models folder). It must be the declared file (same size, same sha256 if given)."
+  help_model: "Id of a declared embedding ([rag.embedding] or [[rag_lab.embeddings]]), or path of the GGUF of the brick's active embedding (default: the one in settings.json, else [rag.embedding], its file taken from the models folder). The file must be the declared one (same size, same sha256 if given)."
   help_download: "Downloads the missing files of [rag.embedding] first."
   help_lang: "Language of the corpus and of the index (default: fr, the index [rag] index_path; en and de: rag_index.en.sqlite and rag_index.de.sqlite next to it)."
   embedding_invalid: "The [rag.embedding] section is invalid."
@@ -2673,6 +2673,20 @@ other_models:
     applied: "{model} now serves the brick's reranking."
     load_failed: "{model} could not be loaded."
     reverted: "The choice is undone: {current} serves the brick's reranking again."
+    embedding_applied: "{model} is now the RAG brick's embedding. Rebuild the index to make the brick available."
+    embedding_ready: "{model} is now the RAG brick's embedding; its index is already built."
+    embedding_revert: "{model} can be made active again without a rebuild: its index is kept."
+    embedding_unchanged: "{unchanged} {hint}"
+  embedding:
+    unavailable: "The RAG brick will be unavailable until the index is rebuilt."
+    dims_change: "Vector dimensions: {old} → {new}."
+    dims_same: "Vector dimensions: {dims}, unchanged."
+    duration_measured: "Estimated rebuild: about {duration} ({chunks} excerpts of the corpus in the current language × {per_chunk} s, measured at this model's last build)."
+    duration_declared: "Estimated rebuild: about {duration} ({chunks} excerpts of the corpus in the current language × {per_chunk} s, declared in the configuration)."
+    duration_unknown: "{chunks} excerpts of the corpus in the current language to index; duration unknown: this model has never built the brick's index on this computer."
+    index_ready: "This model's index is already built: the RAG brick stays available, nothing to rebuild."
+    seconds: "{n} s"
+    minutes: "{n} min"
   undeclared_roles:
     embedding: Embedding (read from the file's header)
     reranking: Reranking (read from the file's header)

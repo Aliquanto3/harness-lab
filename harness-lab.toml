@@ -146,6 +146,10 @@ passage_prefix = ""
 load_path = "embedding/granite-embedding-107m-multilingual-Q8_0.gguf"
 # Banc de la story 12 sur le PC cible (2026-09-27) : pic 481 Mo, base 53 Mo.
 measured_rss_mb = 430
+# J6 : `measured_ms_per_chunk` (facultatif, ici et dans chaque [[rag_lab.embeddings]]) donne la
+# durée d'un extrait à la construction de l'index, pour estimer une reconstruction quand ce
+# modèle n'a jamais construit l'index de la brique sur le poste. À mesurer sur le PC cible
+# (aucune valeur relevée à ce jour) ; sans elle, la carte dit « durée inconnue ».
 # sha256 et commit relevés sur le PC cible (2026-09-27), identiques à l'oid LFS de Hugging Face.
 files = [
     { url = "https://huggingface.co/bartowski/granite-embedding-107m-multilingual-GGUF/resolve/52fed1c818636b7cb8c4e4e3ae73189efeb78081/granite-embedding-107m-multilingual-Q8_0.gguf", path = "embedding/granite-embedding-107m-multilingual-Q8_0.gguf", size = 121020096, sha256 = "15691dfe830257f569a1e3521977351d16eac18e48e414908dc98ed9b8455e07" },

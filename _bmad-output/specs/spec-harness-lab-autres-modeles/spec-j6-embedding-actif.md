@@ -56,3 +56,19 @@ L'atelier RAG (D1 A) : ses options `[[rag_lab.embeddings]]`, fastembed et ses ca
 5. **Autres langues** : seul l'index de la langue en cours est reconstruit ; les autres le seront à leur tour (raison et bouton existants quand on change de langue). La durée affichée vaut pour la langue en cours, et c'est écrit.
 6. **`scripts/build_rag_index.py`** construit avec `[rag.embedding]`. Reco : le script lit le même `resolve_embedding` (`settings.json` puis toml), affiche le modèle utilisé et reçoit l'option `--model <id>` ; sinon, un index construit en ligne de commande redeviendrait « d'un autre modèle ».
 7. **Numéros de `invoke_dev_with`** relus par symbole : `_load_rag` ~3592 (3291 cité), `_rag_index_mismatch` ~3802 (3411), `build_rag_index` ~8788 (7753), `_run_build` ~8822, `_build_embedder` ~8912, `IndexMeta` `rag/index.py:29`, `build_index` ~281, `write_index` ~157 ; slot `EMBEDDING` dans `models/load_registry.py`.
+
+## Décisions (orchestrateur, 2026-12-21)
+1. Variante A : l'index de tout modèle autre que celui du toml s'écrit dans le dossier de données (`rag/rag_index.<id>[.<lang>].sqlite` et son `.cost.json`) ; le fichier livré n'est jamais réécrit ; retour au modèle du toml immédiat. `_rag_index_state` lit l'index du modèle actif ; s'il est absent et que l'index livré existe, c'est la règle `other_model` (méta de l'index livré) qui donne la raison, ce qui garde le critère 1. **Écart au texte de la story** (« un seul index ») : écrit ici et dans le rapport.
+2. Pas de retour automatique ; le message d'échec ou d'arrêt dit que l'ancien modèle peut redevenir actif sans reconstruction (quand son index convient). `_build_embedder` vérifie le sha256 déclaré avant de construire.
+3. `measured_ms_per_chunk` livré sans valeur ; la carte dit « N extraits ; durée inconnue ». Mesure à faire par Anaël sur le PC cible. Aucun modèle réel chargé.
+4. `_declared_rag_model` pour l'atelier (option « declared », identité de cache, magasin `sqlite_vec` sur l'index livré, serveur MCP, téléchargement `rag_embedding`) ; testé.
+5. Seul l'index de la langue en cours est reconstruit ; la durée le dit.
+6. `scripts/build_rag_index.py` lit `resolve_embedding` et accepte `--model <id>` ; testé.
+
+## Mise en œuvre (écarts et précisions)
+- `--model` existait déjà (chemin du fichier) : une valeur égale à l'id d'un embedding déclaré choisit ce modèle, toute autre valeur reste un chemin (compatibilité).
+- La raison `session.rag.other_model` dit désormais « alors que la brique RAG utilise « {model} » » au lieu de « [rag.embedding] déclare » (fr, en, de) : le modèle actif peut venir de `settings.json`.
+- La cible `rag_embedding` télécharge le modèle du toml (carte du toml, comme J5 pour le reranker) ; la carte RAG propose `rag_lab_embedding:<id>` quand le modèle actif est un autre.
+- « Déjà construit » (pas de reconstruction) exige l'index du modèle à jour du corpus ; la vitesse mesurée est cherchée dans la langue en cours, puis dans les autres.
+- `_run_build` relit l'index avant de repasser en `idle` : l'onglet relit le registre sur ce passage.
+- `app_session.py` : +72 lignes ; logique pure dans `session/active_models.py`.

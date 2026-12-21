@@ -72,20 +72,46 @@ def _install_workshop_reranker_stand_in() -> None:
     value for that one file name and reads every other file as before."""
     from harness_lab.rag import index as rag_index
 
-    declared = "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48"
+    declared = {
+        "qwen3-reranker-0.6b-q8_0.gguf": (
+            "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48"
+        ),
+        # J6: multilingual-e5-small, made the brick's embedding then rebuilt, the same way.
+        "multilingual-e5-small-q8_0.gguf": (
+            "e011debc1208e31bf7b6aebee2d9fc8bd2ca11694a77ed66ac9d0c9d0a877c93"
+        ),
+    }
     read = rag_index.file_sha256
 
     def sha_or_stand_in(path):  # noqa: ANN001, ANN202
-        if Path(path).name == "qwen3-reranker-0.6b-q8_0.gguf":
-            return declared
-        return read(path)
+        return declared.get(Path(path).name) or read(path)
 
     rag_index.file_sha256 = sha_or_stand_in
 
 
 _install_workshop_reranker_stand_in()
 _install_quota_trace()
-embedding.open_embedder = lambda model: FakeEmbedder(model_id=model.id)
+
+
+class _SizedEmbedder(FakeEmbedder):
+    """J6: the fake vectors padded with zeros to the model's declared dimensions (e5: 384), so
+    an index built by another declared model fits it."""
+
+    def __init__(self, model) -> None:  # noqa: ANN001
+        super().__init__(model_id=model.id)
+        self.dims = model.dims
+
+    def _sized(self, vectors):  # noqa: ANN001, ANN202
+        return [v + [0.0] * (self.dims - len(v)) for v in vectors]
+
+    def embed_queries(self, texts):  # noqa: ANN001, ANN201
+        return self._sized(super().embed_queries(texts))
+
+    def embed_passages(self, texts):  # noqa: ANN001, ANN201
+        return self._sized(super().embed_passages(texts))
+
+
+embedding.open_embedder = _SizedEmbedder
 reranker.open_reranker = lambda model: _E2EReranker(model_id=model.id)  # story 16
 
 if os.environ.get("HARNESS_LAB_E2E_NO_HEADROOM") == "1":

@@ -305,9 +305,10 @@ class ContextWindowIntention(BaseModel):
 
 
 class SelectOtherModelIntention(BaseModel):
-    """J5 (SPEC contract 3): `{category, id}`, the model of a category that the brick serves."""
+    """J5 (SPEC contract 3): `{category, id}`, the model of a category that the brick serves.
+    J6: `embedding` too (the index then rebuilt from the card)."""
 
-    category: Literal["reranking", "decision"]
+    category: Literal["embedding", "reranking", "decision"]
     id: str = Field(min_length=1, max_length=200)
 
 

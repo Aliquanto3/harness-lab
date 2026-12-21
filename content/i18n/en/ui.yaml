@@ -2140,6 +2140,9 @@ diagnostic:
       make_active_consequence: "The next turn with reranking will go through this model. Nothing to redo."
       make_active_confirm: "Confirm"
       make_active_cancel: "Cancel"
+      rebuild_index: "Rebuild the index"
+      rebuild_index_named: "Rebuild the RAG brick's index with {name}"
+      rebuild_index_note: "The RAG brick stays unavailable until the rebuild ends."
       make_active_not_idle: "Only possible when idle: wait for the current turn or load to end."
     undeclared:
       title: "Found on disk, not declared ({count})"

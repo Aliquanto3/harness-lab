@@ -7303,6 +7303,103 @@ def s_rag(r: Run) -> None:
         re.match(r"3 extraits · ", step.locator(".turn-step-figure").inner_text()) is not None,
         "après rechargement, l'étape « Recherche RAG » est toujours là",
     )
+    _embedding_make_active(r)
+
+
+E5_KEY = "embedding:multilingual-e5-small"
+E5_FILE = "embedding/multilingual-e5-small-q8_0.gguf"
+E5_SIZE = 132439008  # its declared size: a sparse file stands for it
+
+
+def _embedding_make_active(r: Run) -> None:
+    """J6: from the « Autres modèles » card, multilingual-e5-small (its file there) becomes the
+    brick's embedding: the consequence in figures before « Confirmer », the RAG brick then
+    unavailable (index of another model), « Reconstruire l'index » in the same card, the next
+    search through e5 and its own index; then the toml's model back, without any rebuild."""
+    page = r.page
+    e5 = r.stack.data_dir / "models" / E5_FILE
+    e5.parent.mkdir(parents=True, exist_ok=True)
+    with e5.open("wb") as handle:
+        handle.truncate(E5_SIZE)
+    own = r.stack.data_dir / "rag" / "rag_index.multilingual-e5-small.sqlite"
+    try:
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+        card = _om_card(page, E5_KEY)
+        button = card.locator(".om-activate")
+        expect(button).to_be_visible(timeout=20_000)
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=20_000)
+        button.click()
+        consequence = card.locator(".om-consequence")
+        expect(consequence).to_be_visible(timeout=5_000)
+        text = consequence.inner_text()
+        r.check(
+            text.startswith("La brique RAG sera indisponible jusqu'à la reconstruction de l'index.")
+            and "Dimensions des vecteurs : 64 → 384." in text
+            and "73 extraits du corpus de la langue en cours" in text,
+            "J6 : avant « Confirmer », la conséquence chiffrée (indisponible, 64 → 384, extraits)",
+            text,
+        )
+        card.locator(".om-confirm-yes").click()
+        expect(card.locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        rebuild = card.locator(".om-rebuild")
+        expect(rebuild).to_be_visible(timeout=10_000)
+        rag = r.bricks()["rag"]
+        r.check(
+            rag["available"] is False
+            and "construit avec le modèle d'embedding « fake-embedding »" in rag["reason_text"]
+            and "« multilingual-e5-small »" in rag["reason_text"],
+            "J6 : la brique RAG est indisponible, index construit par un autre modèle",
+            rag["reason_text"][:300],
+        )
+        rebuild.click()
+        rebuilt, _ = r.poll(lambda: card.locator(".om-rebuild").count() == 0, 30)
+        r.check(
+            rebuilt and own.is_file() and card.locator(".om-state").inner_text() == "Actif",
+            "J6 : « Reconstruire l'index » dans la carte, l'index d'e5 écrit dans le dossier de "
+            "données, la carte « Actif » sans le bouton",
+            f"{rebuilt} · {own.is_file()} · {card.locator('.om-state').all_inner_texts()} · "
+            f"{sorted(p.name for p in own.parent.glob('*'))}",
+        )
+        r.goto_app()
+        r.wait_idle()
+        ready, _ = r.poll(lambda: r.bricks()["rag"].get("available") is True, 20)
+        r.check(ready, "J6 : après la reconstruction, la brique RAG est disponible")
+        seq = r.ev.mark()
+        ended = r.send(RAG_QUESTION)
+        node = next(
+            n for n in r.state()["architecture_changed"]["nodes"] if n["id"] == "rag.retriever"
+        )
+        r.check(
+            ended["payload"]["status"] == "completed"
+            and [e["payload"]["status"] for e in r.ev.since(seq, "rag_search_ended")] == ["ok"]
+            and "multilingual-e5-small" in node["detail_text"],
+            "J6 : la recherche du tour suivant passe par e5 (schéma : son identifiant)",
+            node["detail_text"],
+        )
+        page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+        back = _om_card(page, "embedding:fake-embedding")
+        back.locator(".om-activate").click()
+        expect(back.locator(".om-consequence")).to_have_text(
+            "L'index de ce modèle est déjà construit : la brique RAG reste disponible, rien à "
+            "reconstruire.",
+            timeout=5_000,
+        )
+        back.locator(".om-confirm-yes").click()
+        expect(back.locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        r.check(
+            saved.get("active_models", {}).get("embedding") == "fake-embedding"
+            and back.locator(".om-rebuild").count() == 0,
+            "J6 : le modèle du toml revient sans reconstruction",
+            str(saved.get("active_models")),
+        )
+        r.goto_app()
+        r.wait_idle()
+        again, _ = r.poll(lambda: r.bricks()["rag"].get("available") is True, 20)
+        r.check(again, "J6 : la brique RAG est de nouveau disponible avec l'index livré")
+    finally:
+        e5.unlink(missing_ok=True)
 
 
 RERANK_QUESTION = "Quel plafond de remboursement pour une nuit d'hôtel à Paris chez Exemplia ?"
@@ -26411,11 +26508,12 @@ def _other_models_content(r: Run) -> None:
     card.locator(".om-download").click()
     r.ev.wait("session_state", seq, lambda p: p["state"] == "download", 10)
     r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 30)
-    expect(card).to_have_attribute("data-state", "available", timeout=15_000)
+    # J6: the brick's embedding, on the disk now, is the active one.
+    expect(card).to_have_attribute("data-state", "active", timeout=15_000)
     r.check(
         card.locator(".om-download").count() == 0
         and (r.stack.data_dir / "models" / "embedding" / "fake-e2e.gguf").is_file(),
-        "J4 : téléchargement réussi : la carte est « Disponible », plus de bouton",
+        "J4 : téléchargement réussi : la carte est « Actif » (J6), plus de bouton",
         card.inner_text()[:200],
     )
     r.shot("48b-modeles-autres-cartes")
