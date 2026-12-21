@@ -423,3 +423,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:22 · K12 · review · passe 2 lancée (Sonnet) · 83120fc6
 - 2026-12-21 02:22 · K12 · attente humaine · rejouer rag rag_rerank rag_lab_views rag_lab_compare_steps sur un poste qui finit une exécution RAG · 83120fc6
 - 2026-12-21 02:22 · Z1 · dev · lancé (Sonnet) : correctif hors spec, « module RAG : 60 min » de l'E2E rag_agentic, tests instables test_bench_server (Windows) et test_engine_candidates (Ubuntu) · 203aea1d
+- 2026-12-21 02:23 · P7 · dev · fini (Sonnet) : jauge à deux paliers (texte et pictogramme), retrait en tête de « Compacter ▾ » avec son gain ; E2E compaction, clear_tool_results (nouveau), short_memory verts ; « début du contexte relu » non vérifiable sans moteur local (à rejouer par Anaël) · 01513013
+- 2026-12-21 02:23 · P7 · second-avis · lancé (Haiku) · 01513013
