@@ -436,3 +436,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:31 · J5 · second-avis · lancé (Haiku) · 142fe7e0
 - 2026-12-21 02:32 · Z1 · second-avis · 1 medium (attente du serveur sans borne si /healthz répond autre chose que 200), 5 low · 50e4f1ab
 - 2026-12-21 02:32 · Z1 · review · passe 1 lancée (Sonnet, correctif de tests) · 50e4f1ab
+- 2026-12-21 02:33 · run · CI · main verte après les fusions de K4, K3, K7, K11 et Q14 (run 50706664875) · 203aea1d
