@@ -498,3 +498,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 04:30 · J14 · dev · fini (Sonnet) : variantes surprise (moteur déjà chargé, fenêtres de 192, pas de second modèle) et résumé (LLM actif, coût par texte affiché si cloud), choix dans la carte et l'onglet, échec → texte d'origine et raison dans la trace ; 375 tests, E2E compression et other_models 80/0 · ef1f92bf
 - 2026-12-21 04:30 · J14 · second-avis · lancé (Haiku) · ef1f92bf
 - 2026-12-21 04:30 · J14 · attente humaine · rejouer la variante surprise sur un vrai GGUF (logits par lot de llama-cpp-python, durée sur le PC cible) et le résumé avec un vrai LLM · ef1f92bf
+- 2026-12-21 07:24 · J5 · décision · Anaël : option 2, le budget est vérifié dès le clic sur « Rendre actif », même sans modèle déjà chargé (correctif Z2) · f59fe525
+- 2026-12-21 07:24 · Z2 · dev · lancé (Sonnet) : correctif hors spec, budget vérifié dès le clic pour le reranking (et l'embedding si le même trou existe), doc J12 réalignée · f59fe525
