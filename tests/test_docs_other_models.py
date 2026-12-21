@@ -40,8 +40,8 @@ def _norm(text: str) -> str:
 
 
 def test_section_names_every_category() -> None:
-    from harness_lab.models.other_models import CATEGORIES
     from harness_lab.messages import msg
+    from harness_lab.models.other_models import CATEGORIES
 
     section = _section()
     for category in CATEGORIES:
