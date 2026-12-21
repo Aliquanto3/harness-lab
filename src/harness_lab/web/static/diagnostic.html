@@ -222,9 +222,9 @@
     <p id="cards-live" class="visually-hidden" aria-live="polite"></p>
     </div>
 
-    <!-- J3: the other models' tab, empty until J4 fills it. -->
+    <!-- J3: the other models' tab; J4: its content is drawn by other-models.js in the root. -->
     <div class="models-panel" id="models-panel-other" role="tabpanel" aria-labelledby="models-tab-other" hidden>
-      <p class="other-models-pending" id="other-models-pending" data-i18n="diagnostic.other_models.tabs.pending">Les autres modèles (embedding, reranking, décision, garde-fous, compression) arrivent ici.</p>
+      <div id="other-models-root"></div>
     </div>
   </main>
 
@@ -2100,6 +2100,12 @@
       source.addEventListener("harness_error", (event) => onEnvelope(event, renderHarnessError));
       source.addEventListener("model_load_ended", (event) => onEnvelope(event, onModelLoadEnded));
       source.addEventListener("diagnostic_progress", (event) => onEnvelope(event, onProgress));
+      // J4: the session's download state and its outcome, for the « Autres modèles » tab.
+      for (const kind of ["session_state", "harness_error", "effect_applied"]) {
+        source.addEventListener(kind, (event) => onEnvelope(event, (payload, live) => {
+          document.dispatchEvent(new CustomEvent("models-stream", { detail: { kind, payload, live } }));
+        }));
+      }
       source.addEventListener("consumption_updated", (event) => {
         feedBar(JSON.parse(event.data)); // story 9: the bar's « Dépense », live
         onEnvelope(event, onSpend);

@@ -1,12 +1,9 @@
 /* J3: the « Autres modèles » tab of the Modèles page (the tabs themselves use the common
-   `.tabs` of pages.css). J4 adds the cards here. */
+   `.tabs` of pages.css). J4: its filters, its groups and its cards, with the tokens of
+   tokens.css only; the buttons are the common template (`.button-primary`, `.button-secondary`)
+   and the filters the `.segmented` of the LLM tab. */
 .models-panel[hidden] {
   display: none;
-}
-
-.other-models-pending {
-  margin: var(--spacing-3) 0;
-  color: var(--color-ink-soft);
 }
 
 .specialized-pointer {
@@ -33,4 +30,181 @@
 #models-tabs {
   flex: none;
   margin: var(--spacing-2) 0 0;
+}
+
+/* J4: the three filters on one band, the count last. */
+.om-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-2) var(--spacing-4);
+  margin: var(--spacing-2) 0 var(--spacing-3);
+}
+
+.om-filters .segmented {
+  flex-wrap: wrap;
+}
+
+.om-status {
+  margin: 0;
+  color: var(--color-ink-soft);
+}
+
+.om-group {
+  margin-top: var(--spacing-3);
+}
+
+.om-group[hidden],
+.om-card[hidden] {
+  display: none;
+}
+
+.om-group-title {
+  margin: 0 0 var(--spacing-2);
+  font: var(--typography-pane-title-font-weight) var(--typography-pane-title-font-size) /
+    var(--typography-pane-title-line-height) var(--typography-pane-title-font-family);
+}
+
+/* Cards of 300 px at least: three columns at 1280 px, four at 1600 px. */
+.om-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.om-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 0;
+  padding: var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+}
+
+/* A cloud card: the network coding of the LLM tab (dashed, the network ground). */
+.om-card.is-cloud {
+  background: var(--color-discipline-network-soft);
+  border: 2px dashed var(--color-hosting-boundary);
+}
+
+.om-card.is-unavailable {
+  background: var(--color-danger-soft);
+}
+
+.om-card.is-active {
+  border: 3px solid var(--color-ink);
+  box-shadow: 0 var(--spacing-1) 0 var(--color-state-active);
+}
+
+.om-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--spacing-2);
+}
+
+.om-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 700 var(--typography-body-font-size) / var(--typography-body-line-height)
+    var(--typography-body-font-family);
+}
+
+.om-publisher {
+  color: var(--color-ink-soft);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+}
+
+.om-role,
+.om-used,
+.om-reason,
+.om-progress,
+.om-notice,
+.om-help {
+  margin: 0;
+}
+
+.om-used,
+.om-facts {
+  color: var(--color-ink-soft);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+}
+
+.om-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.om-hosting {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.om-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: auto;
+  padding-top: var(--spacing-1);
+}
+
+.om-state {
+  padding: 0 var(--spacing-2);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-ink-soft);
+  border-radius: var(--rounded-full);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  white-space: nowrap;
+}
+
+.om-card.is-active .om-state,
+.om-card.is-available .om-state {
+  background: var(--color-ok-soft);
+}
+
+.om-card.is-downloading .om-state {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.om-reason,
+.om-progress {
+  color: var(--color-ink-soft);
+}
+
+.om-notice.is-error {
+  color: var(--color-danger);
+}
+
+.om-undeclared {
+  margin-top: var(--spacing-4);
+}
+
+.om-undeclared > summary {
+  cursor: pointer;
+}
+
+.om-undeclared-list {
+  margin: var(--spacing-2) 0 0;
+  padding-left: var(--spacing-4);
+}
+
+.om-path {
+  overflow-wrap: anywhere;
 }
