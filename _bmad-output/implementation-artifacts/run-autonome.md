@@ -405,3 +405,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:05 · K7 · fusion · PR #301 MERGED 2f0daee4 · 2f0daee4
 - 2026-12-21 02:05 · K12 · dev · fini (Sonnet) : vue « Étape par étape » sous les quatre lignes de Comparer ; E2E de la vue jamais joué (rag_lab_views échoue avant, à l'identique sur main : #rag-pin désactivé) · e21496b6
 - 2026-12-21 02:05 · K12 · second-avis · lancé (Haiku) · e21496b6
+- 2026-12-21 02:07 · J5 · dev · lancé (Sonnet, fiche d'abord, multi-couches) ; RAM libre 3,6 Go, 3 places · 2f0daee4
