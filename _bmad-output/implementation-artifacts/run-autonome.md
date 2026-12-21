@@ -299,3 +299,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 00:57 · K1 · fusion · PR #291 MERGED 504c7ada · 504c7ada
 - 2026-12-21 00:57 · K1 · attente humaine · relire les six descriptions de « Ce qui se clique » (écrites par l'agent, la spec n'en donnait pas) · 504c7ada
 - 2026-12-21 00:58 · J2 · review · passe 2 (Sonnet) : aucun Important, 1 nit (jeton lu localement pendant un tour, sans réseau) ; CI en cours (PR #292) · 269b451a
+- 2026-12-21 01:00 · N7 · second-avis · 3 medium (branche d'en-tête jamais atteinte pour un vrai modèle servi, texte mi-français en séance en/de, chemin UNC du serveur ouvert sans contrôle), 4 low · bd8e37af
+- 2026-12-21 01:00 · N7 · review · lancé (Opus) · bd8e37af
