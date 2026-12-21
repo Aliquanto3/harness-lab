@@ -305,9 +305,7 @@ def test_toxicity_card_offers_the_shared_download_while_its_files_are_missing(
     assert "download" not in others["pii"]
 
 
-def test_toxicity_card_shows_the_progress_while_its_target_downloads(
-    monkeypatch, tmp_path
-) -> None:
+def test_toxicity_card_shows_the_progress_while_its_target_downloads(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr("harness_lab.config.models_dir", lambda: tmp_path)
     session = _declared_session()
     target = f"guardrail:{session.cfg.guardrail_model('toxicity').id}"
