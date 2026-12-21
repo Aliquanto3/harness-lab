@@ -469,7 +469,7 @@ main:
     compact: "Compacter"
     compact_menu:
       clear_tool_results: "Retirer les anciens résultats d'outils (sans appel au modèle)"
-      clear_gain: "Gain estimé : environ {tokens} tokens. Le moteur relira ensuite tout le contexte."
+      clear_gain: "Gain estimé : environ {tokens} tokens. Le moteur relira ensuite le contexte à partir du premier résultat retiré."
       auto_on: "activé"
       auto_off: "désactivé"
       compaction: "Compaction : résumer les anciens échanges (un appel au modèle)"
@@ -1204,6 +1204,7 @@ main:
     threshold: "Second palier : {percent} %"
     clear_mark: "Premier palier : {percent} %"
     tier_clear: "Premier palier atteint ({percent} %) : les anciens résultats d'outils peuvent être retirés"
+    tier_clear_bare: "Premier palier atteint ({percent} %)"
     figures: "{approx}{used} / {usable} tokens · {percent} %"
     overflow: "contexte dépassé"
     near_limit: "Contexte plein à {percent} %"
@@ -1226,7 +1227,6 @@ main:
     short: "Cache : {percent} % lu"
     short_none: "Cache : non déclaré"
     short_not_measured: "Cache : non mesuré"
-    prefix_reread: "début du contexte relu"
     pair: "{name} : {value}"
   cost:
     call_label: "Coût estimé : "

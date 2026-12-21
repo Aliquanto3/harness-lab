@@ -561,7 +561,11 @@ function applyEnvelope(envelope) {
       // V1.3 story 2: the cache gauge reads this call's cells and the cause that preceded it;
       // V1.2 story 10: never a call of the RAG workshop (context `rag_lab`), not the chat's.
       if (envelope.context_id !== "rag_lab") {
-        store.cacheGauge = { payload: p, cause: store.cachePrefix ? store.cachePrefix.cause : null };
+        store.cacheGauge = {
+          payload: p,
+          cause: store.cachePrefix ? store.cachePrefix.cause : null,
+          again: store.cachePrefix ? store.cachePrefix.again_tokens : null, // P7: the tokens read again
+        };
         store.cachePrefix = null;
       }
       // AD-2: the `*_ended` payload is authoritative and replaces the deltas.
@@ -2468,7 +2472,12 @@ function renderGauge() {
   let text = t("main.gauge.figures", { approx: approxTotal(p), used: p.used, usable: p.usable, percent: p.percent });
   if (p.overflow) text = `${text} · ${t("main.gauge.overflow")}`;
   else if (p.near_limit) text = `${text} · ${t("main.gauge.near_limit", { percent: p.percent })}`;
-  else if (p.gauge_tier === "clear") text = `${text} · ${t("main.gauge.tier_clear", { percent: Math.round(p.clear_ratio * 100) })}`;
+  else if (p.gauge_tier === "clear") {
+    // P7: the removal is promised only when « Compacter ▾ » offers it (the session's plan).
+    const clearing = (store.compactionState?.choices || []).find((c) => c.strategy === "clear_tool_results");
+    const key = clearing?.available ? "main.gauge.tier_clear" : "main.gauge.tier_clear_bare";
+    text = `${text} · ${t(key, { percent: Math.round(p.clear_ratio * 100) })}`;
+  }
   if (p.uncertain_text) text += ` · ${p.uncertain_text}`;
   if (gauge.preview) text += ` · ${t("main.gauge.next_turn")}`;
   figures.textContent = text;
@@ -2547,7 +2556,8 @@ function renderCacheGauge() {
   let shortText = known
     ? t("main.cache_gauge.short", { percent: Math.round((read / total) * 100) })
     : t(p.cache_origin === "local" ? "main.cache_gauge.short_not_measured" : "main.cache_gauge.short_none");
-  if (entry.cause) shortText += ` · ${t("main.cache_gauge.prefix_reread")}`; // P7: the start of the context is read again
+  // P7: the tokens the engine read again after the prefix changed (none when the new ids end in its cache).
+  if (entry.cause && entry.again > 0) shortText += ` · ${t("main.orch.rows.again_tokens", { count: entry.again })}`;
   document.getElementById("cache-gauge-text").textContent = shortText;
   const description = cacheGaugeDescription(p, entry.cause);
   root.title = description;
@@ -3272,7 +3282,7 @@ function renderCompactMenu(state) {
   const autoItem = document.getElementById("compact-auto-clear");
   autoItem.hidden = !auto;
   if (auto) {
-    autoItem.setAttribute("aria-checked", String(auto.enabled));
+    autoItem.setAttribute("aria-pressed", String(auto.enabled)); // a toggle button, like the group's other buttons
     setText(autoItem.querySelector(".compact-menu-text"), auto.label_text + " : " + t(auto.enabled ? "main.chat.compact_menu.auto_on" : "main.chat.compact_menu.auto_off"));
     const autoWhy = brick?.wanted && brick?.available ? null : t("main.chat.compact_disabled.short_memory");
     autoItem.setAttribute("aria-disabled", String(Boolean(autoWhy)));
@@ -3336,7 +3346,7 @@ function initCompactMenu() {
   }
   document.getElementById("compact-auto-clear").addEventListener("click", (event) => {
     if (event.currentTarget.getAttribute("aria-disabled") === "true") return;
-    const on = event.currentTarget.getAttribute("aria-checked") === "true";
+    const on = event.currentTarget.getAttribute("aria-pressed") === "true";
     setOption("short_memory", "short_memory.auto_clear", !on); // P7: the same route as the card
   });
 }

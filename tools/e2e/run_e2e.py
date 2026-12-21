@@ -20842,8 +20842,10 @@ def s_clear_tool_results(r: Run) -> None:
     r.check(
         figures.locator("svg use[href$='#i-info']").count() == 1
         and page.locator("#gauge-clear-mark").is_visible()
-        and page.locator("#gauge-threshold").is_visible(),
-        "jauge entre les deux paliers : texte et pictogramme, deux repères sur la piste",
+        and page.locator("#gauge-threshold").is_visible()
+        and "peuvent être retirés" not in figures.inner_text(),  # nothing to clear yet
+        "jauge entre les deux paliers : texte et pictogramme, deux repères sur la piste, sans "
+        "promettre un retrait que « Compacter ▾ » grise",
         figures.inner_text(),
     )
     _open_more(page)
@@ -20862,7 +20864,7 @@ def s_clear_tool_results(r: Run) -> None:
     )
     r.check(
         panel.locator("#compact-auto-clear").is_visible()
-        and panel.locator("#compact-auto-clear").get_attribute("aria-checked") == "false",
+        and panel.locator("#compact-auto-clear").get_attribute("aria-pressed") == "false",
         "l'option automatique est proposée sous les stratégies, décochée",
     )
     _close_more(page)
@@ -20906,12 +20908,21 @@ def s_clear_tool_results(r: Run) -> None:
         "Contexte LLM : chaque résultat retiré apparaît « [résultat retiré : N tokens] »",
     )
     if r.ev.since(seq, "prefix_not_reused"):  # a local engine only: the cloud fake has no prefix
-        expect(page.locator("#cache-gauge-text")).to_contain_text(
-            "début du contexte relu", timeout=10000
+        expect(page.locator("#cache-gauge")).to_have_attribute(
+            "data-cause", "clear_tool_results", timeout=10000
         )
-        r.check(True, "la jauge du cache dit que le début du contexte est relu")
+        r.check(
+            "relus" in (page.locator("#cache-gauge-text").text_content() or ""),
+            "la jauge du cache dit les tokens relus après le retrait",
+        )
     else:
-        print("  SKIP jauge du cache : le faux fournisseur cloud n’émet aucune cause de préfixe")
+        # The cloud fake has no prefix: the short text is checked in local mode by
+        # s_local_server (_compaction_cache), the cause `clear_tool_results` by
+        # tests/test_clear_tool_results.py; on a real llama-server, a human check (spec P7).
+        print(
+            "  SKIP jauge du cache : le faux fournisseur cloud n’émet aucune cause de préfixe "
+            "(vérifiée en mode local par local_server ; avec llama-server, à rejouer par Anaël)"
+        )
 
 
 def _case_button(r: Run):
@@ -21150,6 +21161,22 @@ def _compaction_cache(r: Run) -> None:
             and catalogue[f"main.orch.prefix_causes.{strategy}"] in title,
             f"jauge du cache après « {strategy} » : une part écrite, la cause citée",
             f"{reread} · {call.get('cache_write_tokens')} · {title}",
+        )
+        # P7: the short text says how many tokens were read again (any prefix cause, the
+        # clearing included: the cloud fake of s_clear_tool_results has no prefix).
+        again = [e["payload"]["again_tokens"] for e in r.ev.since(seq, "prefix_not_reused")]
+        short = page.locator("#cache-gauge-text").text_content() or ""
+        if again and again[0] > 0:
+            number = page.evaluate("n => new Intl.NumberFormat('fr-FR').format(n)", again[0])
+            said = catalogue[
+                f"main.orch.rows.again_tokens.{'one' if again[0] == 1 else 'other'}"
+            ].format(count=number)
+        else:
+            said = None
+        r.check(
+            said is not None and short.endswith(f" · {said}"),
+            f"jauge du cache après « {strategy} » : le texte court dit les tokens relus",
+            f"{again} · {short}",
         )
 
 

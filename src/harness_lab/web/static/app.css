@@ -5878,7 +5878,7 @@ body > .site-nav {
   color: var(--color-ink-soft);
 }
 
-.compact-auto[aria-checked="true"] .compact-menu-text::before {
+.compact-auto[aria-pressed="true"] .compact-menu-text::before {
   content: "✓ ";
 }
 

@@ -22,3 +22,18 @@ date: 2026-12-21
 ## Reports
 - Jauge du cache « relue » vérifiée seulement avec un moteur local : à rejouer par Anaël avec llama-server.
 - Retrait automatique dans un tour puis « Rejouer » (report de P6) : non rejoué ici.
+
+## Revue
+
+### Passe 1 (2026-12-21, SHA revu 01513013, CI absente)
+Base : à jour d'`origin/main` (203aea1d), pas de rebase nécessaire. CI de branche non lancée (branche non poussée avant la revue) ; les tests ciblés et les E2E ont tourné en local.
+
+- Important · medium · second avis 1 · corrigé : « Premier palier atteint (60 %) : les anciens résultats d'outils peuvent être retirés » ne suivait que le ratio ; à 65 % avec un seul échange la jauge promettait un retrait que « Compacter ▾ » grisait. La promesse n'est écrite que si le choix `clear_tool_results` de `compaction_state` est disponible, sinon « Premier palier atteint (60 %) » (`main.gauge.tier_clear_bare`, fr, en, de) ; E2E `clear_tool_results` vérifie l'absence de promesse.
+- Important · low · second avis 5 · corrigé : « début du contexte relu » était faux pour `history`, `in_turn`, `clear_tool_results`… (le moteur relit à partir de l'écart, pas du début) et quand rien n'est relu (`again_tokens` nul). Le texte court dit maintenant « N tokens relus » (`main.orch.rows.again_tokens`, déjà traduit), seulement si `again_tokens > 0` ; clé `main.cache_gauge.prefix_reread` retirée. Même défaut dans le gain du menu (« Le moteur relira ensuite tout le contexte ») : « … le contexte à partir du premier résultat retiré » (fr, en, de).
+- Important · medium · second avis 2 · corrigé en partie : le critère 2 (jauge du cache) est vérifié en mode local par `local_server` (`_compaction_cache` : texte court après fenêtre glissante et compaction, même chemin de code pour toute cause) ; la cause `clear_tool_results` est prouvée par `test_clearing_from_the_menu_calls_no_model_and_the_next_call_reads_again`. Le SKIP de `clear_tool_results` reste (faux fournisseur cloud) et renvoie au report ci-dessus (llama-server réel).
+- Nit · low · second avis 3 · corrigé : fenêtre nulle ou réserve ≥ fenêtre → `near` (comme `near_limit`) ; `test_a_gauge_with_no_usable_room_stands_at_its_second_tier`.
+- Nit · low · second avis 4 · corrigé : `gauge_tier == "none"` écrit en dur (historique allégé à 59 %).
+- Nit · low · second avis 8 · corrigé : l'option automatique était un `menuitemcheckbox` hors menu ; bouton à bascule (`aria-pressed`) comme les autres boutons du groupe.
+- Nit · low · second avis 7 · rejeté : sans `compaction_state` (aucun modèle chargé), le bouton « Compacter ▾ » est lui-même indisponible avec sa raison (état non `idle` ou conversation vide) : le menu ne s'ouvre pas ; comportement identique pour les deux stratégies d'avant P7.
+- Nit · low · second avis 6 · reporté : « L'historique montre les résultats retirés » est tenu par le Contexte LLM (marqueurs de P6, E2E). La Vue humain ne dit rien après un retrait depuis le menu (`removed_turn_ids` vide, `message_text` jamais affiché) : à décider (bulle « N anciens résultats d'outils retirés »), avec le report P6 du retrait sur la carte de débordement, non traité par P7.
+- Complexité : 0 constat (rendu en O(choix) à chaque événement, pas de parcours qui grossit).
