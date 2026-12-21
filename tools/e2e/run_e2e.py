@@ -17716,6 +17716,23 @@ def _rag_lab_tabs(r: Run) -> None:
         f"{marks} marques",
     )
 
+    # K12: « Étape par étape » under the four rows, on the first stage where the runs part.
+    steps = cmp_box.locator("details.rag-cmp-steps")
+    steps.locator("summary").click()
+    expect(steps.locator(".rag-cmp-first-gap")).to_contain_text("Premier écart :", timeout=5000)
+    gap = steps.get_attribute("data-first-gap")
+    r.check(
+        bool(gap)
+        and steps.locator(".rag-cmp-step").get_attribute("data-kind") == gap
+        and "Étape " in steps.locator(".rag-cmp-step-title").inner_text()
+        and " sur " in steps.locator(".rag-cmp-step-title").inner_text()
+        and steps.locator(".rag-cmp-step .rag-cmp-cell").count() == 2
+        and steps.locator(".diagram-step-next").is_visible()
+        and cmp_box.locator(".rag-cmp-row").count() == 4,
+        "Comparer : « Étape par étape » ouverte sur le premier écart, ◀ ▶, quatre lignes",
+        steps.inner_text()[:240],
+    )
+
     # The pin survives a reload; `#compare` opens its tab.
     page.goto(f"{r.stack.app_url}/rag#compare")
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)

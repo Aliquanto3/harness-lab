@@ -710,6 +710,16 @@ compare:
   differs_text: "The passages differ."
   lost_text: "lost"
   added_text: "added"
+  steps_text: "Step by step"
+  steps_unreadable_text: "This view is missing: the pinned run comes from an older version that did not keep its steps. The four rows above still work; pin a run again to get it."
+  steps_first_gap_text: "First gap: {name}"
+  steps_no_gap_text: "No gap: both runs go through the same steps with the same results."
+  steps_position_text: "Step {n} of {total}: {name}"
+  steps_absent_text: "This step is absent from this run."
+  steps_same_text: "Same result on both sides."
+  steps_differs_text: "The result differs."
+  steps_one_side_text: "This step exists on one side only."
+  steps_last_text: "Last step"
 
 # V1.2 story 5 (CAP-17) : la fiche de chaque option de la compréhension de la requête, en cinq
 # blocs ; « bench_text » reste vide tant que le projet de banc ne publie rien.
