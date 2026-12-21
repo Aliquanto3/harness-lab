@@ -303,6 +303,7 @@ def test_the_widened_kinds_take_their_new_values():
 # gives back what a journal held before these lots, even once their emitters exist.
 L1_ONLY_FIELDS = {
     "clear_ratio",
+    "gauge_tier",
     "target_choices",
     "target_id",
     "target_ids",

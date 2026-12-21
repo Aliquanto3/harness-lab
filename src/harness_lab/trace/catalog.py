@@ -353,6 +353,8 @@ class ContextWindowPayload(BaseModel):
     # Spec v2-agents (L1, emitted by P6): the gauge's first tier, where the old tool results
     # are cleared; `near_limit_ratio` stays the second. `None`: no such tier.
     clear_ratio: float | None = None
+    # P7: where the gauge stands, `none`, `clear` (first tier reached) or `near` (second tier).
+    gauge_tier: Literal["none", "clear", "near"] | None = None
 
 
 class ContextReconciledPayload(ContextWindowPayload):

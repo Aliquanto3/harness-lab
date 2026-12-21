@@ -454,6 +454,10 @@ main:
     clear_cache_no_answer: "HarnessLab does not answer: the cache was not cleared."
     compact: "Compact"
     compact_menu:
+      clear_tool_results: "Remove old tool results (no call to the model)"
+      clear_gain: "Estimated gain: about {tokens} tokens. The engine will then read the context again from the first removed result."
+      auto_on: "on"
+      auto_off: "off"
       compaction: "Compaction: summarize the old exchanges (one model call)"
       sliding_window: "Sliding window: keep only the last {keep} exchanges"
     compact_disabled:
@@ -1203,7 +1207,10 @@ main:
     waiting: "Context: waiting for the model"
     segment: "{label}: {tokens} tokens · {discipline}"
     free: "Free space: {tokens} tokens"
-    threshold: "Warning threshold: {percent}%"
+    threshold: "Second tier: {percent}%"
+    clear_mark: "First tier: {percent}%"
+    tier_clear: "First tier reached ({percent}%): old tool results can be removed"
+    tier_clear_bare: "First tier reached ({percent}%)"
     figures: "{approx}{used} / {usable} tokens · {percent}%"
     overflow: "context exceeded"
     near_limit: "Context {percent}% full"

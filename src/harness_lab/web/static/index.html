@@ -199,8 +199,10 @@
                   <div class="compact-menu" id="compact-menu">
                     <button type="button" id="compact-conversation" class="more-menu-item" aria-expanded="false" aria-controls="compact-menu-panel"><span data-i18n="main.chat.compact">Compacter</span> ▾</button>
                     <div id="compact-menu-panel" class="compact-menu-panel" role="group" aria-labelledby="compact-conversation" hidden>
+                      <button type="button" class="compact-menu-item" data-strategy="clear_tool_results"><span class="compact-menu-text"></span><span class="compact-menu-gain" hidden></span><span class="compact-menu-reason" hidden></span></button>
                       <button type="button" class="compact-menu-item" data-strategy="compaction"><span class="compact-menu-text"></span><span class="compact-menu-reason" hidden></span></button>
                       <button type="button" class="compact-menu-item" data-strategy="sliding_window"><span class="compact-menu-text"></span><span class="compact-menu-reason" hidden></span></button>
+                      <button type="button" id="compact-auto-clear" class="compact-menu-item compact-auto" aria-pressed="false"><span class="compact-menu-text"></span><span class="compact-menu-reason" hidden></span></button>
                       <p id="compact-menu-error" class="compact-error" role="alert" hidden></p>
                     </div>
                   </div>
@@ -341,6 +343,7 @@
     <div class="gauge" id="gauge">
       <div class="gauge-stack">
         <div class="gauge-bar" id="gauge-bar" role="group" aria-label="Jauge de contexte" data-i18n-aria-label="main.gauge.label">
+          <span class="gauge-threshold gauge-clear-mark" id="gauge-clear-mark" hidden></span>
           <span class="gauge-threshold" id="gauge-threshold" hidden></span>
         </div>
         <ul class="gauge-legend" id="gauge-legend" aria-label="Disciplines présentes dans le contexte" data-i18n-aria-label="main.gauge.legend_label"></ul>

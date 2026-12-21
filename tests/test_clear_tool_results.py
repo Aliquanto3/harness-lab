@@ -246,6 +246,7 @@ def test_clearing_from_the_menu_calls_no_model_and_the_next_call_reads_again():
         assert len(set(after[:3])) == 1  # the same file read thrice: the same marker
         assert text.count(after[0]) == 3 and text.count(before[0]) == 2  # 2 kept whole
         assert rendered["clear_ratio"] == 0.6 and rendered["near_limit_ratio"] == 0.8
+        assert rendered["gauge_tier"] == "none"  # P7: the cleared history weighs about 59 %
     finally:
         session.close()
 
@@ -414,3 +415,42 @@ def test_a_scenario_unticks_the_option_and_undoing_a_reset_ticks_it_again(how):
         assert session._auto_clear is True and option()[0]["enabled"] is True
     finally:
         session.close()
+
+
+@pytest.mark.parametrize(
+    ("used", "tier"), [(500, "none"), (600, "clear"), (799, "clear"), (800, "near"), (950, "near")]
+)
+def test_the_gauge_says_its_tier_at_the_two_ratios(used, tier):
+    """P7: below 60 % nothing, from 60 % the first tier, from 80 % the second (the page
+    only displays what the session says)."""
+    from harness_lab.context import window
+    from harness_lab.context.segments import Segment, SegmentKind, SegmentLabels
+
+    labels = SegmentLabels(kinds={k: k.value for k in SegmentKind}, groups={})
+    seg = Segment(id="s", kind=SegmentKind.USER_MESSAGE, text="x", tokens=used)
+    payload = window.gauge(
+        [seg], window=1000, reserve=0, near_limit_ratio=0.8, labels=labels, clear_ratio=0.6
+    )
+    assert payload["gauge_tier"] == tier
+    older = window.gauge([seg], window=1000, reserve=0, near_limit_ratio=0.8, labels=labels)
+    assert "gauge_tier" not in older
+
+
+@pytest.mark.parametrize(("window_size", "reserve"), [(0, 0), (1000, 1000), (1000, 1200)])
+def test_a_gauge_with_no_usable_room_stands_at_its_second_tier(window_size, reserve):
+    """P7: no usable room (an empty window, or a reserve as large as it): the second tier,
+    as `near_limit` says, never the first."""
+    from harness_lab.context import window
+    from harness_lab.context.segments import Segment, SegmentKind, SegmentLabels
+
+    labels = SegmentLabels(kinds={k: k.value for k in SegmentKind}, groups={})
+    seg = Segment(id="s", kind=SegmentKind.USER_MESSAGE, text="x", tokens=1)
+    payload = window.gauge(
+        [seg],
+        window=window_size,
+        reserve=reserve,
+        near_limit_ratio=0.8,
+        labels=labels,
+        clear_ratio=0.6,
+    )
+    assert payload["gauge_tier"] == "near" and payload["near_limit"] is True

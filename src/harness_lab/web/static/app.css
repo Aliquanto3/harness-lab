@@ -5921,3 +5921,24 @@ body > .site-nav {
     flex: 0 0 auto;
   }
 }
+
+/* P7: the gauge's first tier (60 %): a dashed line next to the second tier's solid one; the
+   state is also written and drawn as a pictogram in the figures, never the line alone. */
+.gauge-clear-mark {
+  width: 0;
+  background: none;
+  border-left: 2px dashed var(--color-ink);
+}
+
+.gauge.is-clear-tier .gauge-figures {
+  border-bottom: 2px dashed var(--color-ink);
+}
+
+.compact-menu-gain {
+  font-size: var(--typography-label-font-size);
+  color: var(--color-ink-soft);
+}
+
+.compact-menu-item[aria-disabled="true"] {
+  color: var(--color-ink-soft);
+}
