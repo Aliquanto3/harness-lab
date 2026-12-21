@@ -64,3 +64,17 @@ Tests après correctifs : ciblés (`test_guardrails_install`, `test_other_models
 Captures restaurées. Le passage de la carte RAG à « Télécharger » grisé pendant le téléchargement
 d'un autre modèle n'a pas d'E2E (la pile n'en sert qu'un) : à rejouer par Anaël (onglet « Autres
 modèles », lancer un autre modèle, ouvrir le Harnais, vérifier le bouton grisé et la progression).
+
+### Passe 2 (2026-12-21, SHA revu 28e4c2f5, CI absente)
+
+Rebase sur origin/main sans conflit (3 commits de la story conservés, aucun marqueur). Relecture
+ciblée des correctifs de passe 1 : `download_target` facultatif dans l'état de séance, carte RAG
+grisée pendant le téléchargement d'un autre modèle (« Arrêter » gardé pour le sien et le Reranking),
+échec ou arrêt de la toxicité dits sur la carte Garde-fous, état `loading` émis au départ, nom
+accessible « Voir dans Autres modèles : {model} » (fr, en, de), E2E du focus de la carte visée,
+téléchargement sur Hub simulé (`test_net_guard` vert).
+- Aucun constat nouveau.
+
+Tests : lot ciblé demandé 6770 passés ; contrôle rapide vert ; E2E sous verrou `rag` (57/0) et
+`other_models diagnostic security_page` (86/0) verts ; captures restaurées. `c1_tous_scenarios` non
+rejoué (aucun conflit dans app.js ni other-models.js).
