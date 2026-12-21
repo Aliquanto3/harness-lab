@@ -7402,8 +7402,11 @@ def s_rag_rerank(r: Run) -> None:
     message sent, the reranker in the schema; switched off: pending, no step; a reload."""
     r.launch("rag_rerank")
     program = r.state()["scenario_changed"]["program"]
+    # `rag_rerank` lives in the annex since lot E (E2), outside the modules.
     scenario = next(
-        s for m in program["modules"] for s in m["scenarios"] if s["id"] == "rag_rerank"
+        s
+        for s in [*(s for m in program["modules"] for s in m["scenarios"]), *program["annex"]]
+        if s["id"] == "rag_rerank"
     )
     r.check(
         scenario["prompts"][0] == RERANK_QUESTION
@@ -7612,6 +7615,87 @@ def s_rag_rerank(r: Run) -> None:
         5,
     )
     r.check(relit, "brique RAG rallumée : « Reranking » de nouveau réglable, toujours coché")
+    _rerank_make_active(r)
+
+
+QWEN_RERANKER_KEY = "reranking:qwen3-reranker-0.6b"
+QWEN_RERANKER_FILE = "reranker/qwen3-reranker-0.6b-q8_0.gguf"
+QWEN_RERANKER_SIZE = 639153184  # its declared size: a sparse file stands for it
+
+
+def _om_make_active(r: Run, key: str) -> None:
+    """J5: « Rendre actif » on the card `key`, the consequence written, then « Confirmer »."""
+    card = _om_card(r.page, key)
+    button = card.locator(".om-activate")
+    expect(button).to_be_visible(timeout=20_000)
+    expect(button).not_to_have_attribute("aria-disabled", "true", timeout=20_000)
+    button.click()
+    expect(card.locator(".om-consequence")).to_have_text(
+        "Le prochain tour avec reranking passera par ce modèle. Rien à refaire.", timeout=5_000
+    )
+    card.locator(".om-confirm-yes").click()
+    expect(card.locator(".om-state")).to_have_text("Actif", timeout=15_000)
+
+
+def _rerank_make_active(r: Run) -> None:
+    """J5: from the « Autres modèles » card, the workshop's Qwen3-Reranker (its file there)
+    becomes the brick's reranker: `settings.json`, the card, the next turn's schema, the
+    other card back to « Disponible »; then the first one is made active again."""
+    page = r.page
+    qwen = r.stack.data_dir / "models" / QWEN_RERANKER_FILE
+    qwen.parent.mkdir(parents=True, exist_ok=True)
+    with qwen.open("wb") as handle:
+        handle.truncate(QWEN_RERANKER_SIZE)
+    try:
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+        first = _om_card(page, "reranking:fake-reranker")
+        expect(first.locator(".om-state")).to_have_text("Actif", timeout=20_000)
+        r.check(
+            first.locator(".om-activate").count() == 0
+            and _om_card(page, "reranking:bge-reranker-v2-m3-q4_k_m").count() == 0,
+            "J5 : la carte du reranker actif n'a pas de « Rendre actif »",
+        )
+        _om_make_active(r, QWEN_RERANKER_KEY)
+        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        r.check(
+            saved.get("active_models") == {"reranking": "qwen3-reranker-0.6b"}
+            and first.locator(".om-state").inner_text() == "Disponible"
+            and first.locator(".om-activate").count() == 1,
+            "J5 : settings.json porte active_models.reranking, l'ancienne carte est « Disponible »",
+            str(saved.get("active_models")),
+        )
+        r.goto_app()
+        r.wait_idle()
+        # The new model loads on the worker: the sub-option is available again once it is there.
+        loaded, _ = r.poll(
+            lambda: (r.bricks()["rag"].get("rerank") or {}).get("available") is True, 20
+        )
+        r.check(loaded, "J5 : le modèle choisi est chargé (« Reranking » disponible)")
+        seq = r.ev.mark()
+        ended = r.send(RERANK_QUESTION)
+        node = next(
+            n for n in r.state()["architecture_changed"]["nodes"] if n["id"] == "rag.reranker"
+        )
+        r.check(
+            ended["payload"]["status"] == "completed"
+            and [e["payload"]["status"] for e in r.ev.since(seq, "rag_rerank_ended")] == ["ok"]
+            and "qwen3-reranker-0.6b" in node["detail_text"],
+            "J5 : le tour suivant est reranké par le modèle choisi (schéma : son identifiant)",
+            f"{ended['payload']['status']} · {node['detail_text']} · "
+            f"{[e['payload'] for e in r.ev.since(seq, 'rag_rerank_ended')]}"[:400],
+        )
+        page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+        _om_make_active(r, "reranking:fake-reranker")
+        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        r.check(
+            saved.get("active_models") == {"reranking": "fake-reranker"},
+            "J5 : « Rendre actif » sur l'autre carte écrit son identifiant",
+        )
+        r.goto_app()
+        r.wait_idle()
+    finally:
+        qwen.unlink(missing_ok=True)
 
 
 def _compression_step(r: Run):

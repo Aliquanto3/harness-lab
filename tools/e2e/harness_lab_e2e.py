@@ -66,6 +66,24 @@ def _install_quota_trace() -> None:
     factory._traced = traced_or_marked
 
 
+def _install_workshop_reranker_stand_in() -> None:
+    """J5: Qwen3-Reranker's file is a sparse file of its declared size (the e2e run never
+    downloads 600 MB), so its declared sha256 cannot match: the check answers the declared
+    value for that one file name and reads every other file as before."""
+    from harness_lab.rag import index as rag_index
+
+    declared = "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48"
+    read = rag_index.file_sha256
+
+    def sha_or_stand_in(path):  # noqa: ANN001, ANN202
+        if Path(path).name == "qwen3-reranker-0.6b-q8_0.gguf":
+            return declared
+        return read(path)
+
+    rag_index.file_sha256 = sha_or_stand_in
+
+
+_install_workshop_reranker_stand_in()
 _install_quota_trace()
 embedding.open_embedder = lambda model: FakeEmbedder(model_id=model.id)
 reranker.open_reranker = lambda model: _E2EReranker(model_id=model.id)  # story 16
