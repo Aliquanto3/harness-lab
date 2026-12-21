@@ -52,7 +52,10 @@ def test_section_names_every_category() -> None:
 def test_quoted_names_exist_in_the_interface_texts() -> None:
     corpus = []
     for name in ("ui.yaml", "messages.yaml"):
-        corpus += [_norm(s) for s in _strings(yaml.safe_load((ROOT / "content" / name).read_text(encoding="utf-8")))]
+        corpus += [
+            _norm(s)
+            for s in _strings(yaml.safe_load((ROOT / "content" / name).read_text(encoding="utf-8")))
+        ]
     quotes = [_norm(q).rstrip(".") for q in re.findall(r"«\s*([^»]+?)\s*»", _section())]
     assert "Rendre actif" in quotes
     assert "Voir dans Autres modèles" in quotes
@@ -67,5 +70,7 @@ def test_cited_toml_tables_exist() -> None:
     for table in cited:
         node = cfg
         for part in table.split("."):
-            assert part in node, f"[{table}] is cited in docs/modeles.md but absent from harness-lab.toml"
+            assert part in node, (
+                f"[{table}] is cited in docs/modeles.md but absent from harness-lab.toml"
+            )
             node = node[part]
