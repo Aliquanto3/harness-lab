@@ -415,3 +415,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:14 · K11 · fusion · PR #303 MERGED 1111eba9 · 1111eba9
 - 2026-12-21 02:18 · P5 · second-avis · 1 medium (redirection vers un autre hôte refusée par défaut, à aligner sur la fiche), 6 low (motif « ** » au temps exponentiel, adresse IDNA, contournement d'un refus par une autre forme d'adresse, outils MCP réseau, message d'erreur 422, test de lien sauté sous Windows) · 5acf42aa
 - 2026-12-21 02:18 · P5 · review · passe 1 lancée (Opus) · 5acf42aa
+- 2026-12-21 02:19 · Q14 · CI · verte · 3d13a59b
+- 2026-12-21 02:19 · Q14 · fusion · PR #304 MERGED 203aea1d · 203aea1d
