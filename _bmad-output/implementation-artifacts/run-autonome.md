@@ -459,3 +459,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:53 · J5 · review · passe 2 (Sonnet) : aucun constat ; tous les appelants de l'écriture des réglages rattrapent l'erreur · f136bb31
 - 2026-12-21 02:53 · Z1 · CI · verte · 2e16423e
 - 2026-12-21 02:53 · Z1 · fusion · PR #307 MERGED 11082eb7 · 11082eb7
+- 2026-12-21 02:57 · P7 · CI · rouge : test_pictograms refuse le « ✓ » ajouté en CSS à l'option automatique · 6d51a399
+- 2026-12-21 02:57 · P7 · décision · règle retirée par l'orchestrateur (l'état est déjà écrit « activé / désactivé ») ; test_pictograms, test_ui_texts, test_web_app verts · 714f6b9a
