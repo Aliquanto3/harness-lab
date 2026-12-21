@@ -430,3 +430,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:25 · J7 · review · passe 1 lancée (Opus) · 75b7bd3e
 - 2026-12-21 02:26 · P7 · second-avis · 2 medium (texte du premier palier qui promet un retrait que le menu grise ; critère 2 en SKIP dans l'E2E), 6 low · 01513013
 - 2026-12-21 02:26 · P7 · review · passe 1 lancée (Opus) · 01513013
+- 2026-12-21 02:30 · Z1 · dev · fini (Sonnet) : E2E rag_agentic aligné sur le programme (45 min), banc SSE qui attend le serveur prêt, test des candidats robuste à un premier jeton de fin ; 20/20 passages chacun · 50e4f1ab
+- 2026-12-21 02:30 · Z1 · second-avis · lancé (Haiku) · 50e4f1ab
