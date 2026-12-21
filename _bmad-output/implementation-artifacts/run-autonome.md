@@ -552,3 +552,11 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 09:35 · J16 · CI · verte · 080c5544
 - 2026-12-21 09:35 · J16 · fusion · PR #316 MERGED 1317ae38 ; reste la colonne surprise sur un vrai GGUF et « Envoyer et comparer » avec une vraie clé (attente humaine) · 1317ae38
 - 2026-12-21 09:36 · run · fin · fin de la partie sans attente : 33 stories fusionnées + correctifs Z1, Z2 ; J8 (#278) et L0 (#283) en attente de lecture par Anaël ; 47 stories en attente de ses points de contrôle ; v2.8.0 proposée · 1317ae38
+- 2026-12-21 09:42 · run · report · publication de la 2.8.0 arrêtée à la demande d'Anaël (redémarrage du PC) : PR #317 ouverte (CHANGELOG assemblé, version montée), ni fusion, ni tag, ni release ; à reprendre après le redémarrage · —
+- 2026-12-21 09:58 · run · fusion · version 2.8.0 : PR #317 MERGED 3ec571c1, tag annoté v2.8.0, release publiée · 3ec571c1
+- 2026-12-21 10:36 · run · report · run mis en pause à la demande d'Anaël : les 49 stories restantes attendent toutes ses points de contrôle (actions manuelles) ; aucun agent ni worktree en cours ; PR d'état #318 en brouillon ; reprise plus tard, depuis son portable · 90905960
+- 2026-12-21 10:58 · run · décision · sauvegarde des fichiers propres au poste de dev (audit externe, PRD § 7.2, UX, AGENTS.md) sur chore/sauvegarde-poste-2026-12-21, PR brouillon #319 à relire par Anaël · dfa0da86
+- 2026-12-21 10:58 · run · décision · cohérence : prix de Haiku du banc P0 aligné sur le catalogue (0,10 $ / 0,50 $), PR #320 ; « décision 6 / 10 » des specs v2-agents vérifiées : numérotation locale de chaque SPEC (= 20 / 24 globales), rien à corriger · 0483b8e2
+- 2026-12-21 11:17 · run · fusion · cohérence du prix de Haiku (banc P0) : PR #320 MERGED fcbd6472, CI verte · fcbd6472
+- 2026-12-21 11:21 · run · fusion · sauvegarde du poste de dev : PR #319 MERGED d45d35fe (CI verte), liens vers la consolidation de l'audit réparés · d45d35fe
+- 2026-12-21 11:21 · run · fusion · PR d'état #318 fusionnée à la demande d'Anaël pendant la pause ; la reprise rouvrira une PR d'état depuis main · d45d35fe
