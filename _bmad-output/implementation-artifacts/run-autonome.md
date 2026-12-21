@@ -381,3 +381,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:48 · Q13 · CI · verte · d373d555
 - 2026-12-21 01:48 · Q13 · fusion · PR #298 MERGED 05280d82 · 05280d82
 - 2026-12-21 01:48 · Q13 · attente humaine · confirmer l'export par défaut sans les pages RH (profil no_hr) · 05280d82
+- 2026-12-21 01:49 · K12 · dev · lancé (Sonnet), RAM libre 3,2 Go · 05280d82
