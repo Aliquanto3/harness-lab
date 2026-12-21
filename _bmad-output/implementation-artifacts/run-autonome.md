@@ -465,3 +465,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:58 · J7 · review · passe 2 lancée (Sonnet, avec rebase sur P5 et J5) · 0df6ab44
 - 2026-12-21 02:58 · J7 · attente humaine · rejouer le téléchargement de la toxicité avec l'extra guardrails, et la carte RAG pendant un téléchargement lancé depuis Autres modèles · 0df6ab44
 - 2026-12-21 03:02 · J7 · review · passe 2 (Sonnet) : aucun constat ; rebasé sans conflit ; E2E rag 57/57, other_models diagnostic security_page 86/86 ; contrôle rapide vert · 94ea44ab
+- 2026-12-21 03:04 · J5 · CI · verte · f136bb31
+- 2026-12-21 03:04 · J5 · fusion · PR #309 MERGED c479de04 · c479de04
