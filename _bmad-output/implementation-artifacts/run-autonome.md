@@ -442,3 +442,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:35 · P5 · attente humaine · confirmer Q1 (règle fournie non retirable), « * » final d'un chemin réseau, redirection vers un autre hôte refusée · 9786e476
 - 2026-12-21 02:36 · J5 · second-avis · 3 medium (course avec un chargement en cours, carte fausse après échec d'écriture, ancien reranker libéré avant de savoir si le nouveau se charge), 8 low dont settings.json réécrit avec une seule clé s'il est illisible · 142fe7e0
 - 2026-12-21 02:36 · J5 · review · passe 1 lancée (Opus) · 142fe7e0
+- 2026-12-21 02:38 · P5 · review · passe 2 (Sonnet) : aucun Important ; correspondance des motifs identique à l'ancienne sur 20 000 cas · f185023a
