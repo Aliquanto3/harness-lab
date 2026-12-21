@@ -1052,8 +1052,19 @@
   evidence: Message du 2026-12-18 sur la page Modèles : « Changement refusé : hf.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:UD-Q4_K_XL demande environ 5,0 Go ; HarnessLab occupe 73 Mo sans le modèle actif, pour un budget de 4,0 Go (= plafond [memory] budget_mb) » ; diagnostic : RAM 31 862 Mo, dont 15 487 Mo disponibles. Contournement actuel : `budget_mode = "fixed"` et `budget_mb` plus grand, à la main. Pistes : plafond proportionnel à la RAM totale (au lieu de 4 096 Mo fixes) ; détecter la VRAM (NVIDIA via `nvidia-smi` ou NVML, sans dépendance obligatoire) et budgéter à part les couches déchargées sur GPU ; pour un modèle servi, lire la répartition RAM/VRAM rendue par le serveur (`/api/ps` d'Ollama : `size_vram`) ; afficher dans la ligne `memory` du diagnostic la VRAM vue et la règle appliquée ; garder 4 096 Mo comme défaut sur un poste sans GPU de 16 Go (NFR-2). Spec : `_bmad-output/implementation-artifacts/spec-budget-memoire-adapte-au-poste.md` (prête, décisions du 2026-12-18).
   closed: run du 2026-12-18 — stories B1 (plafond proportionnel, #187), B2 (détection GPU, #188), B3 (répartition RAM/VRAM, Ollama non chargé accepté sur la carte, #193), B4 (part en mémoire vidéo sur la fiche, #195). Recette sur carte graphique (T7) à faire par Anaël.
 
-- source_spec: demande d'Anaël du 2026-12-18 (déploiement futur sur un serveur web)
+- source_spec: demande d'Anaël du 2026-12-18 (déploiement futur sur un serveur web) ; décision 9 de l'audit externe du 2026-12-19 (`docs/audit-externe/consolidation-2026-12-19.md`, § 7 lot I et § 8)
   summary: Déployer HarnessLab entier sur un serveur web, accessible par URL et identifiants depuis n'importe où, sans cloner le dépôt, pour le faire tester par plusieurs personnes en même temps. Enjeux majeurs : sécurité et FinOps.
+  planned: >-
+    Lot I « Serveur partagé et travail en groupe », retenu par Anaël le 2026-12-19 (décision 9,
+    option b, reportée) : à faire après les lots A à H de l'audit externe
+    (`_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/`), hors de ce correct-course.
+    Inscrit au PRD § 7.2 comme version ultérieure ; le non-objectif du PRD § 6 dit désormais
+    « pas dans cette version ». Contenu attendu : authentification, séances séparées par
+    apprenant, budget cloud global (idée I-32). Les quatre audits posent l'authentification et
+    les séances séparées comme préalables. Les lots A à H rangent leurs nouveaux états
+    (progression H2, mode formateur H4, mémo H5) dans la séance, pas dans l'application
+    entière, pour ne pas compliquer ce lot. Point de départ : une spec d'architecture
+    (`bmad-architecture`), avant toute story.
   evidence: L'application est aujourd'hui conçue pour un seul utilisateur sur son poste : serveur sur la boucle locale (127.0.0.1:8420), une seule `AppSession` partagée (`web/app.py`, `create_app`), dossier de données et clés (`api_keys.json`) propres à la machine, modèles locaux chargés dans le processus (un seul à la fois, AD-8), plafond de dépense par séance (`[finops] max_session_usd`), pas d'authentification. Chantiers à cadrer : (1) authentification (comptes ou SSO) et HTTPS ; (2) une session isolée par utilisateur (conversation, briques, mémoire, journal, fichiers), plus l'état partagé actuel ; (3) modèles locaux partagés sur le serveur (file d'attente, mémoire, CPU ou GPU) ou cloud seulement ; (4) clés des fournisseurs : clés de l'opérateur côté serveur, jamais exposées, ou clé de chaque utilisateur ; (5) FinOps : plafond par utilisateur, par jour et global, quotas, tableau de bord des dépenses, coupure automatique ; (6) sécurité : outils qui touchent fichiers et réseau (bac à sable par utilisateur, liste d'hôtes AD-15 côté serveur), serveurs MCP, injection de prompt depuis le corpus RAG, limitation de débit, journaux d'audit par utilisateur, données personnelles (RGPD) ; (7) hébergement et exploitation : conteneur, mises à jour, sauvegardes, supervision (l'export OTLP existe déjà). Point de départ conseillé : une spec d'architecture (`bmad-architecture`) avant toute story.
 
 - source_spec: spec-fournisseurs-cloud-catalogue.md (D2, run du 2026-12-18)

@@ -2,7 +2,7 @@
 title: PRD — HarnessLab
 status: final
 created: 2026-09-22
-updated: 2026-09-24
+updated: 2026-12-19
 ---
 
 # PRD : HarnessLab
@@ -56,15 +56,22 @@ Trajectoire :
 - Repartir avec au moins une idée d'application agentique pour son métier.
 - *(Nouvel arrivant)* Comprendre d'abord ce qu'est un LLM nu, avant l'agentique.
 
+**Apprenant autonome (salarié non spécialiste, ajouté le 2026-12-19)**
+
+*Décision 1 de l'audit externe (`docs/audit-externe/consolidation-2026-12-19.md`, § 8) : en plus de la salle menée par un formateur, HarnessLab sert un apprenant qui suit le programme seul sur son poste. Un enfant peut le suivre accompagné d'un adulte, avec le scénario « Expliquer simplement » et des exemples familiers ; il n'y a pas de palier « Français simple » à part : le français par défaut est écrit plus simplement.*
+- Savoir, à chaque écran, par où commencer et quoi faire ensuite, sans formateur à côté.
+- Comprendre ce qu'ajoute chaque brique en la voyant agir, avec des consignes courtes et un vocabulaire expliqué.
+- Reprendre là où il s'est arrêté, et garder une trace de ce qu'il a vu.
+
 ### 2.2 Non-utilisateurs (V1)
 
-- Les clients en autonomie : la démo client, menée par un formateur, est une cible V2.
+- Les clients en autonomie : la démo client, menée par un formateur, est une cible V2. L'apprenant autonome (§ 2.1) est un salarié en formation, pas un client.
 - Les développeurs qui cherchent un framework agentique réutilisable : HarnessLab est un outil pédagogique, pas une bibliothèque.
 - Les personnes qui évaluent la qualité d'un modèle : ce n'est pas un banc d'essai.
 
 ### 2.3 Parcours utilisateurs clés
 
-*Déroulé par défaut d'une session : le formateur est seul aux commandes, HarnessLab est projeté. Une session dure de 30 min à 1 h ; le programme complet se découpe en modules, répartis sur plusieurs sessions pour découvrir les briques progressivement. Quelques profils techniques installeront HarnessLab sur leur poste, en amont ou après, en suivant le README.*
+*Déroulé par défaut d'une session : le formateur est seul aux commandes, HarnessLab est projeté. Une session dure de 30 min à 1 h ; le programme complet se découpe en modules, répartis sur plusieurs sessions pour découvrir les briques progressivement. Quelques profils techniques installeront HarnessLab sur leur poste, en amont ou après, en suivant le README. Depuis le 2026-12-19, un second usage est visé : l'apprenant seul sur son poste (UJ-8).*
 
 - **UJ-1. Anaël anime une session et fait émerger le « déclic MCP ».**
   - *Contexte.* Anaël forme douze consultants de la BU en salle, pour un premier module d'une heure. HarnessLab tourne sur son portable, projeté.
@@ -101,6 +108,13 @@ Trajectoire :
   - *Compression.* Anaël rejoue une question dont le résultat d'outil est volumineux, par exemple la lecture d'une page web, cette fois avec la compression du contexte (FR-31). Le volet contexte LLM montre le contexte avant et après, avec le nombre de tokens de chaque version. La latence de chaque tour s'affiche.
   - *Caveman.* Il déclenche ensuite Caveman et rejoue la même question (FR-7) : les tokens de sortie chutent, l'information reste.
   - *Temps fort.* La salle voit la symétrie : Headroom réduit ce qui entre, Caveman ce qui sort. En local, l'enjeu se compte en secondes, pas en euros.
+- **UJ-8 (ajouté le 2026-12-19). Nadia, assistante RH, suit le module 1 seule sur son poste.**
+  - *Contexte.* Nadia n'a pas assisté à la session. Elle a HarnessLab sur son poste et une heure devant elle.
+  - *Arrivée.* La page Modèles l'accueille en deux phrases et lui propose un modèle « pour débuter ». Une fois le modèle actif, le bouton « Aller au Harnais » s'allume (FR-44).
+  - *Premier pas.* Le Harnais lui montre « Commencez ici · Module 1 · LLM nu ». Elle lance le scénario ; une ligne « À faire » lui dit de demander l'heure, puis d'ouvrir Contexte LLM. Le parcours guidé, qu'elle a laissé allumé, désigne le volet à regarder (FR-45).
+  - *Compréhension.* La consigne tient en trois blocs courts. Un mot inconnu, « gabarit », renvoie au glossaire. Elle active la mémoire courte, rejoue, et voit le contexte grossir.
+  - *Suite.* Le lendemain, HarnessLab lui propose le module 2. En fin de module, elle exporte un mémo de ce qu'elle a vu (FR-46).
+  - *Cas limite.* Le bouton « Rejouer » est grisé : la raison est écrite à côté (« Envoyez d'abord un message »), sans survol.
 
 ## 3. Glossaire
 
@@ -459,6 +473,9 @@ HarnessLab fournit au moins un scénario par brique : une configuration de briqu
 - Au moins un scénario transverse porte sur l'hébergement : « Où vont mes données ? » (UJ-4).
 - Les scénarios sont ordonnés en un programme découpé en modules de 30 min à 1 h. L'utilisateur peut démarrer un module directement, avec les briques des modules précédents déjà actives.
 - Ordre du programme : LLM nu, raisonnement, mémoire courte, prompt système, mémoire globale, outils, RAG (simple, puis reranking), MCP (documentation complète, puis lazy loading), skills, hooks, sous-agent, compression du contexte.
+- *Retouches du 2026-12-19 (décision 6 c de l'audit externe, lot E).* La mémoire globale passe après les outils natifs ; le raisonnement devient facultatif, en fin de module 1 ; « agent » et « harnais » sont définis dès le premier scénario ; un scénario montre la boucle de l'agent ; la Carte du harnais conclut le programme ; « Lire un bilan d'agent-cost-kit » passe en annexe. Un module Sécurité s'ajoute : garde-fous, injection par un document lu, validation humaine, trio létal. Un préliminaire facultatif « Qu'est-ce qu'un LLM ? », de 30 min dans l'atelier LLM, précède le module 1, hors décompte. L'ordre détaillé et les durées sont dans `docs/guide.md`.
+- Chaque consigne de scénario se lit sans ouvrir de bulle : une ligne « À faire » fixe, puis trois blocs courts, « Ce que vous allez voir », « À faire », « À retenir ». Les notes d'animation du formateur en sont séparées.
+- Le programme relie les ateliers : chaque module renvoie à l'atelier LLM, RAG ou MCP, ou à la page Sécurité, quand ils prolongent le sujet.
 
 #### FR-39 : Réinitialisation rapide
 L'utilisateur peut revenir en un geste à l'état initial : LLM nu, conversation vide, mémoire globale de démonstration restaurée.
@@ -470,6 +487,27 @@ HarnessLab fournit au moins trois scénarios ancrés dans le métier d'une pract
 - Souveraineté : une recherche dans les données publiques françaises, via le serveur MCP data.gouv.fr, avec le schéma qui montre ce qui sort du poste.
 
 D'autres métiers s'ajouteront au fil des sessions, sans modifier le code.
+
+### 4.14 Apprenant autonome (ajouté le 2026-12-19)
+
+**Description.** L'audit externe du 2026-12-19 constate que HarnessLab explique bien ce qu'il montre, mais ne dit pas à l'apprenant quoi faire. Ces exigences servent l'apprenant autonome (§ 2.1, UJ-8) sans retirer quoi que ce soit au formateur. Aucune ne recouvre la zone de démonstration d'une fenêtre ; aucune ne fait appel à un modèle.
+
+#### FR-44 : Premier pas et raisons visibles
+- La page Modèles et le Harnais ont chacun un accueil intégré à la page : une ou deux phrases, un premier geste (« pour débuter », « Commencez ici · Module 1 »), et un lien « Explorer librement ».
+- La consigne du scénario actif est visible sans clic (FR-38).
+- Toute commande désactivée dit pourquoi, en clair, à côté d'elle ; une information n'est jamais donnée au seul survol.
+- Un effacement d'un clic (réinitialiser, vider la conversation, rétablir le prompt) s'annule pendant quelques secondes. FR-39 reste « en un geste ».
+
+#### FR-45 : Parcours guidé scripté
+- Un parcours sans modèle, désactivable, désigne l'élément suivant de chaque scénario et avance quand l'état change ; la consigne devient une suite d'étapes à cocher.
+- Il ne clique jamais à la place de l'apprenant, sauf par un bouton « Faire cette étape » explicite, écrit au journal.
+- Ensuite, une question de l'apprenant peut recevoir des extraits cités des contenus du dépôt (guide, glossaire, fiches), trouvés par recherche, sans texte inventé. Un tuteur fondé sur un modèle n'est pas prévu (§ 7.2).
+
+#### FR-46 : Mode formateur et mémo de séance
+- Un mode formateur sépare les notes d'animation de la consigne projetée.
+- La progression (modules faits, prochain module) est retenue, et des parcours courts (éclair, découverte) sont proposés.
+- Un mémo de séance s'exporte : scénarios faits, briques vues, termes rencontrés, coût. Il ne contient ni la conversation ni aucun secret, et n'est pas une relecture de séance (§ 7.2).
+- La progression, le mode formateur et le mémo sont rangés dans l'état de la séance, pas dans un état global de l'application, pour préparer le serveur partagé (§ 7.2).
 
 ## 5. Exigences non fonctionnelles transverses
 
@@ -499,7 +537,8 @@ D'autres métiers s'ajouteront au fil des sessions, sans modifier le code.
 - **NFR-5 Sans droits admin.** Aucune étape d'installation ni d'exécution ne requiert de droits administrateur, ni ne déclenche d'invite du pare-feu.
 - **NFR-6 Plateforme.** Cible principale : Windows 11 sur poste professionnel. `[ASSUMPTION]` macOS et Linux sont pris en charge au mieux, sans garantie en V1.
 - **NFR-7 Langue.**
-  - Interface, explications, scénarios et documentation utilisateur en français.
+  - Interface, explications, scénarios et documentation utilisateur en français. L'anglais et l'allemand sont des surcouches (`content/i18n/{en,de}/`).
+  - Les textes destinés à l'apprenant sont écrits en français simple : phrases courtes, terme anglais entre parenthèses, mots techniques reliés au glossaire. Ils ne contiennent aucune note interne de développement (numéro de story, décision d'architecture, chemin d'outil), ce qu'un test vérifie (2026-12-19).
   - Code et identifiants en anglais.
 - **NFR-8 Robustesse en démonstration.** Aucune défaillance du modèle ne fait planter l'application : sortie mal formée, boucle d'appels d'outils ou dépassement de contexte. Chacune est affichée comme un événement lisible dans le volet orchestration.
   - Le harnais borne le nombre d'appels au modèle par tour : 6 au plus, dont 2 nouveaux essais au plus et 4 pour le sous-agent ; une action forcée n'est pas comptée ; la borne est réglable.
@@ -508,6 +547,8 @@ D'autres métiers s'ajouteront au fil des sessions, sans modifier le code.
     - propose comment poursuivre la démonstration.
   - Aucune de ces stratégies n'est automatique en V1 ; la compression du contexte (FR-31) reste une brique distincte.
 - **NFR-9 Lisibilité en projection.** L'interface reste lisible projetée, dans une salle ou en visio. Une taille de texte agrandie est disponible.
+  - *Précisé le 2026-12-19 (décision 13 de l'audit externe).* Le mode projection existe sur les six pages. Sur le Harnais, il met deux volets en scène (Vue humain et Contexte LLM par défaut, selon le module) et réduit les autres à un bandeau ; un bouton rend la vue à quatre volets. À 1280 × 720, aucun libellé n'est tronqué.
+  - Un état ne se lit jamais à la seule couleur : succès, avertissement et refus ont chacun leur pictogramme, et le texte à lire passe le contraste AA dans les deux thèmes.
 - **NFR-10 Licences.** Le dépôt GitHub est public. Toutes les dépendances et tous les modèles embarqués ont des licences compatibles avec une redistribution publique et une démonstration en clientèle.
   - Les licences restrictives sont signalées avant adoption : Caveman proxy en BSL-1.1, LM Studio propriétaire.
 - **NFR-11 Contenu publiable.** Le dépôt étant public, rien de ce qu'il contient n'est confidentiel : corpus RAG, scénarios, mémoire globale de démonstration et exemples de hooks.
@@ -521,7 +562,7 @@ D'autres métiers s'ajouteront au fil des sessions, sans modifier le code.
 - HarnessLab ne cherche **pas** la qualité des réponses : la faiblesse du SLM est assumée et devient un matériau pédagogique.
 - HarnessLab n'exige **aucun** fournisseur de modèle cloud et n'en utilise aucun par défaut : le cloud reste une option explicite (FR-43).
 - HarnessLab n'est **pas** un banc d'essai ni un comparateur de modèles.
-- HarnessLab ne propose **pas** de gestion d'utilisateurs, de comptes ni de mode serveur partagé : une instance par poste.
+- HarnessLab ne propose **pas, dans cette version,** de gestion d'utilisateurs, de comptes ni de mode serveur partagé : une instance par poste. Un serveur partagé est prévu ensuite, après les lots de l'audit externe (§ 7.2, lot I).
 - HarnessLab évite CrewAI et, plus largement, tout framework multi-agents lourd.
 
 ## 7. Périmètre MVP
@@ -545,19 +586,39 @@ Toute la liste ci-dessous fait partie de la V1 : Anaël ne présente HarnessLab 
 
 ### 7.2 Hors périmètre V1
 
-- **Multi-agent collaboratif** (agents qui dialoguent) : V2.
-- **Routage vers des modèles spécialisés** (modèle de décision, image) : V2.
+- **Multi-agent collaboratif** (agents qui dialoguent) : V2. D'ici là, une fiche explique A2A et sa différence avec MCP (décision 11 de l'audit externe du 2026-12-19).
+- **Routage vers des modèles spécialisés** (modèle de décision, image) : V2. D'ici là, une fiche explique le choix du modèle selon la tâche et le réglage d'effort.
 - **Serveur local au format chat** (compatible OpenAI) comme voie visée : V2. En V1, le format chat sert aux modèles cloud (FR-43) ; en local, le texte brut natif montre le gabarit.
-- **RAG avancé** (HyDE, self-RAG) : V2. Les stratégies RAG restent interchangeables pour le préparer.
+- **RAG avancé** : l'atelier RAG livre déjà en V1.2 HyDE, CRAG, la recherche agentique, PageIndex, le LLM Wiki, un graphe GraphRAG et RAPTOR, précalculés par une règle fixe. Restent en V2 (`_bmad-output/specs/spec-harness-lab-v2-modeles-donnees/`, lot Q, cadré le 2026-12-20) : Self-RAG, HyDE dans le Harnais, les documents de l'apprenant, la construction de ces structures par un modèle, l'export OKF et les pages en images.
 - **Indexation de documents propres à l'utilisateur** : V2.
-- **Enregistrement et relecture de sessions dans HarnessLab** : non prévu. Le repli est une vidéo de réunion Teams.
+- **Enregistrement et relecture de sessions dans HarnessLab** : non prévu. Le repli est une vidéo de réunion Teams. Le mémo de séance (FR-46, décision 8 du 2026-12-19) n'est pas une relecture : il liste les scénarios faits, les briques vues, les termes rencontrés et le coût, sans la conversation.
 - **Démonstration client** : conditionnée au succès des sessions internes. C'est la trajectoire qui justifie l'investissement ; NFR-10 et FR-38 la préparent dès la V1.
+- **Serveur partagé et travail en groupe (lot I)** : version ultérieure, prévue après les lots A à H de l'audit externe (décision 9 du 2026-12-19). HarnessLab déployé sur un serveur, accessible par URL et identifiants, pour plusieurs apprenants à la fois. Préalables posés par les quatre audits : une authentification et des séances séparées par apprenant (conversation, briques, mémoire, journal, fichiers). S'y ajoutent un budget cloud global, les clés des fournisseurs côté serveur, les modèles locaux partagés et la sécurité des outils par apprenant. Cadrage par une spec d'architecture avant toute story ; détail dans `_bmad-output/implementation-artifacts/deferred-work.md`.
+- **Tuteur fondé sur un modèle** : non prévu (décision 4 du 2026-12-19). Le guidage passe par un parcours scripté, puis par des extraits cités des contenus (FR-45). Un tuteur sur modèle peut devenir, plus tard, une étude de cas de harnais.
+- **Dictée vocale** : pas maintenant (décision 5 du 2026-12-19). Si un besoin d'accessibilité réel se présente, un extra optionnel 100 % local ; jamais la dictée du navigateur, dont l'audio peut sortir du poste.
+- **Palier « Français simple »** en surcouche complète : non prévu (décision 1 du 2026-12-19). Le français par défaut est écrit plus simplement (NFR-7).
 
 ### 7.3 Trajectoire
 
 1. **Session pilote** avec un petit groupe, pour valider le déroulé et le poste de référence.
 2. **Déploiement** sur 50 à 100 personnes de la BU.
 3. **Si le résultat est probant** : démonstrateur client et support de vente de formations (V2).
+
+### 7.4 Lots issus de l'audit externe (2026-12-19)
+
+Quatre audits de la version 2.3.1, par trois familles de modèles externes et un contrôle interne, ont été consolidés dans `docs/audit-externe/consolidation-2026-12-19.md`. Anaël en a tranché les décisions le 2026-12-19. Les lots sont spécifiés dans `_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/` :
+
+| Lot | Objet | Exigences |
+|---|---|---|
+| A | Savoir quoi faire : consigne visible, accueils, ponts vers les ateliers, chemin conseillé dans l'atelier RAG | FR-38, FR-44 |
+| B | Des textes justes, sans jargon interne, en fr, en et de | NFR-7 |
+| C | Lisible à l'écran et en salle : en-tête compact, barre sans troncature, projection sur six pages, couleurs d'état, pictogrammes | NFR-9 |
+| D | Des gestes sûrs et des raisons visibles : options grisées expliquées, effacements annulables, clavier | FR-44 |
+| E | Un programme complet : module Sécurité, ordre retouché, consignes en trois blocs, glossaire relié | FR-38 |
+| F | Des ateliers plus digestes : RAG, LLM (avec un préliminaire facultatif), MCP | FR-38 |
+| G | À jour fin 2026 : MCP 2026-07-28, AI Act et OWASP, prix, fiches A2A et routage, sorties structurées, traces | FR-22, FR-43 |
+| H | Guide et outils du formateur : parcours guidé, parcours courts, quiz, mode formateur, mémo | FR-45, FR-46 |
+| I | Serveur partagé : reporté après A à H (§ 7.2) | — |
 
 ## 8. Indicateurs de succès
 
@@ -591,6 +652,8 @@ Toute la liste ci-dessous fait partie de la V1 : Anaël ne présente HarnessLab 
 | Les prompts envoyés à un modèle cloud servent à entraîner le modèle du fournisseur. | Avertissement et infobulle par fournisseur ; scénarios sans donnée sensible (NFR-11) ; désactivation en console quand elle existe (Mistral). |
 | Une clé API fuit (trace, dépôt, capture d'écran). | Clé hors dépôt, jamais tracée ni renvoyée au navigateur, champ masqué. |
 | Périmètre V1 large (11 briques, scénarios) pour un porteur seul. | Pas d'échéance imposée. Livraison en deux paliers (§7.1), le socle d'abord, pour tester tôt. |
+| Un apprenant seul ne sait pas quoi faire après le prompt, et abandonne (audit externe du 2026-12-19). | Consigne visible sans clic, accueils intégrés, raisons écrites, parcours guidé scripté (FR-38, FR-44, FR-45). |
+| Les contenus d'état de l'art vieillissent (versions de MCP, calendrier de l'AI Act, prix des fournisseurs). | Chaque fait externe est daté et sourcé ; version du protocole MCP nommée dans l'atelier ; alerte quand un prix a plus de 60 jours. |
 | Le plafond de 4 Go ne laisse pas de place au modèle, aux embeddings, au reranker et aux serveurs MCP locaux réunis. | Mesure sur le poste de référence avant de figer le modèle par défaut. Modèles d'embedding et de reranking légers. Chargement des composants à l'activation de leur brique. |
 
 ## 10. Questions ouvertes
