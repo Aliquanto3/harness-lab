@@ -656,7 +656,7 @@ architectures:
   - H7
   - H12
   purpose_text: 'A router decides whether to search; if so, dense search and passage filter, generation, then a check of each sentence of the answer; an unsupported sentence gives one regeneration with the passages kept, else "I don''t know". This is not the published Self-RAG: the paper trains the model to emit its own critique tokens, here classifiers and a judge take these decisions.'
-  when_text: 'Use it when some questions need no documents and an unsupported answer should be corrected or refused. Avoid it if the classifier lets unsupported sentences through: the check reassures wrongly, and a second generation doubles the cost of the answer.'
+  when_text: 'Use it when some questions need no documents and an unsupported answer should be corrected or refused. Avoid it if the classifier lets unsupported sentences through: the check reassures wrongly, and a second generation doubles the cost of the answer. When the router decides not to search, the answer is not checked: there is no passage to check it against.'
   cost_text: 'Build: the dense RAG''s. Update: the dense RAG''s. Query: one router decision, the dense search, one judgement per passage, the generation, one check per sentence, then, if a sentence is not supported, a second generation and a second check.'
   literature_text: 'Hypothesis: decisions given to classifiers and a judge come close to the paper''s trained Self-RAG: not demonstrated, the workshop does not measure it. Derived architectures complicate erasure and access rights: partially supported.'
   bench_text: ''

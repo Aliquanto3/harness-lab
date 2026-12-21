@@ -1710,6 +1710,7 @@ rag_lab:
     no_recheck: "Second check impossible ({why}): the second answer is kept without being checked."
     replaced: "A sentence was not grounded: the model answered a second time with the passages kept, and its answer replaces the first."
     abstained: "The second answer also has an ungrounded sentence: the workshop answers “I don't know”."
+    unchecked: "The second check could not run: the second answer is kept without being checked."
     abstained_answer: "I don't know: even after a second generation, a sentence of the answer is not supported by the passages."
     outcome:
       replaced: "the second answer replaces the first"

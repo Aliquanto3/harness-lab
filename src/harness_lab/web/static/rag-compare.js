@@ -87,7 +87,9 @@ function roleOf(snap, role) {
   }
   if (role === "context") return { items: snap.stages.find((s) => s.kind === "context")?.items ?? [] };
   const stage = snap.stages.find((s) => s.kind === "generation");
-  return { items: [], answer: stage?.output_text ?? "", prompt: stage?.prompt_text ?? null };
+  // Q7: a check that regenerated (Self-RAG) holds the answer that stands, not the first one.
+  const final = snap.stages.findLast((s) => s.final_answer)?.final_answer;
+  return { items: [], answer: final ?? stage?.output_text ?? "", prompt: stage?.prompt_text ?? null };
 }
 
 function passageList(items, others, side) {

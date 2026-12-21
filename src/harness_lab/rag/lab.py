@@ -5892,10 +5892,10 @@ class LabRun:
 
     def _router_gate(self, chain: _Chain, stage: Stage, step_id: str) -> _Result:
         """Q7 (Self-RAG): the router decides whether the question needs a search at all. The
-        classifier compares the question to one hypothesis per answer (`GATE_HYPOTHESES`);
-        « no search »: the searches and the filter are left out, the context stays empty and
-        the model answers from the question alone. The other decisions keep the router's way
-        (threshold, cascade to the judge, cost)."""
+        classifier compares the question to one hypothesis per answer (`GATE_LABELS`, the
+        hypotheses in `messages.yaml`); « no search »: the searches and the filter are left
+        out, the context stays empty and the model answers from the question alone. The other
+        decisions keep the router's way (threshold, cascade to the judge, cost)."""
         lang = config.as_language(self._lang)
         threshold, cascade = self._decision_settings(stage)
         hypotheses = {k: self._text(f"router.gate_hypothesis.{k}") for k in GATE_LABELS}
@@ -6239,6 +6239,12 @@ class LabRun:
             )
             payload["outcome"] = "unchecked"
             payload["final_answer"] = text
+            # Said in the check's sentence and facts too, not only in its warning.
+            first.output_text = f"{first.output_text} {say('self_rag.unchecked')}"
+            first.facts = [
+                *first.facts,
+                (say("fact.self_rag_outcome"), say("self_rag.outcome.unchecked")),
+            ]
             return first
         if again.decisions and all(d["verdict"] == "grounded" for d in again.decisions):
             payload["outcome"] = "replaced"

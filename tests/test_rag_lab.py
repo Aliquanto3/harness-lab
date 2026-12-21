@@ -1216,11 +1216,13 @@ def test_the_catalog_renders_the_presets_their_segment_and_availability(index):
     assert all(p["note_text"] is None for p in presets.values())  # every model on the PC
     assert [s["kind"] for s in presets["dense"]["segment"]] == ["vector_search"]
     assert [s["kind"] for s in presets["rerank"]["segment"]] == ["vector_search", "rerank"]
-    # Q7: Self-RAG and Corrective RAG need System One's models: greyed with their reason here
-    # (no classifier, no reranker file), the others run.
-    assert all(presets[k]["available"] and presets[k]["label_text"] for k in search[:3])
+    # Q7: Self-RAG's router needs System One's classifier, not declared here: greyed with its
+    # reason; the others (Corrective RAG included) run.
+    runnable = [k for k in search if k != "self_rag"]
+    assert all(presets[k]["available"] and presets[k]["label_text"] for k in runnable)
     assert presets["self_rag"]["label_text"] == "Self-RAG"
-    assert not presets["self_rag"]["available"] and presets["self_rag"]["reason_text"]
+    assert not presets["self_rag"]["available"]
+    assert "[rag_lab.decision.classifier]" in presets["self_rag"]["reason_text"]
     # « RAG + reranking » is the shipped chain; each preset only replaces its segment.
     shipped = catalog.preset_pipeline("rerank")
     assert shipped.model_dump() == catalog.default.model_dump()
@@ -1233,7 +1235,11 @@ def test_the_catalog_renders_the_presets_their_segment_and_availability(index):
         fixed = [s.model_dump(exclude={"id"}) for s in (*body[:3], *body[-2:])]
         default = catalog.default.stages
         assert fixed == [s.model_dump(exclude={"id"}) for s in (*default[:3], *default[-2:])]
-        assert (rag_lab.check_pipeline(chain, catalog) is None) == presets[key]["available"], key
+        refusal = rag_lab.check_pipeline(chain, catalog)
+        if key in runnable:
+            assert refusal is None, key
+        else:
+            assert refusal is not None and refusal[1] == stage(chain, "router").id, key
     # No « hybride + reranking »: it is composed by hand.
     assert not any(
         {k for k, _ in s} >= {"lexical_search", "rerank"} for s in rag_lab.PRESETS.values()

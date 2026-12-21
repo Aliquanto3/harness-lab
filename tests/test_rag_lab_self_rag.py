@@ -17,6 +17,7 @@ from test_rag import build
 from test_rag_lab import QUESTION, run, run_status, stage
 from test_rag_lab_decision import FakeClassifier, ready, with_stage
 from test_rag_lab_generation import own_chain
+from test_rag_lab_no_index import facts, summary
 
 from harness_lab.rag import exposed
 from harness_lab.rag import lab as rag_lab
@@ -192,6 +193,22 @@ def test_a_sentence_not_grounded_gives_one_more_generation_that_replaces_the_fir
     # The claims checked: the two of the first answer, then the one of the second.
     claims = [c[2]["claim"] for c in gate.calls if c[0] == "grounding"]
     assert claims == [GOOD, "Les licornes votent.", GOOD]
+    # The regeneration costs a second generation and a second check, each in the query time,
+    # counted once in the run's total.
+    regenerated = [c for c in second["costs"] if c["phase"] == "query"]
+    assert regenerated and sum(c["tokens"] or 0 for c in regenerated) > 0
+    assert [c["kind"] for c in regenerated] == ["generation"]
+    assert [c["phase"] for c in recheck["costs"]] == ["query"]
+    spent = sum(
+        c["tokens"] or 0
+        for e in events
+        if e.kind == "rag_lab_stage_ended"
+        for c in e.payload["costs"]
+        if c["phase"] == "query"
+    )
+    assert summary(events, "query")["tokens"] == spent
+    first = sum(c["tokens"] or 0 for c in ended(events, "generation")["costs"])
+    assert spent >= first + sum(c["tokens"] or 0 for c in regenerated)
     session.close()
 
 
@@ -304,4 +321,26 @@ def test_the_router_without_the_gate_is_system_ones_unchanged(index):
     events = run(session, QUESTION, chain)
     router = ended(events, "router")
     assert router["status"] == "skipped" and "au moins deux" in router["error_text"]
+    session.close()
+
+
+def test_a_second_check_that_cannot_run_keeps_the_second_answer_and_says_so(index):
+    session, gate = opened(index, BAD, GOOD)
+    noul = gate.noul
+
+    def failing(task, lang, state):  # noqa: ANN001, ANN202
+        if state.get("claim") == GOOD and sum(c[0] == "grounding" for c in gate.calls) >= 2:
+            raise RuntimeError("classifier down")
+        return noul(task, lang, state)
+
+    gate.noul = failing
+    events = run(session, QUESTION, self_rag(session))
+    assert run_status(events) == "ok"
+    assert parts(events, "recheck")["status"] == "error"
+    grounding = ended(events, "grounding_check")
+    info = grounding["self_rag"]
+    assert (info["outcome"], info["final_answer"]) == ("unchecked", GOOD)
+    assert "Second contrôle impossible" in grounding["warning_text"]
+    assert "sans être vérifiée" in grounding["output_text"]
+    assert facts(grounding)["Réponse finale"] == "la seconde réponse, non vérifiée"
     session.close()

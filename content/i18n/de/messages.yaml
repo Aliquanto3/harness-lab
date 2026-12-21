@@ -1713,6 +1713,7 @@ rag_lab:
     no_recheck: "Zweite Prüfung nicht möglich ({why}): Die zweite Antwort bleibt ungeprüft."
     replaced: "Ein Satz war nicht verankert: Das Modell hat mit den behaltenen Passagen ein zweites Mal geantwortet, und seine Antwort ersetzt die erste."
     abstained: "Auch die zweite Antwort hat einen nicht verankerten Satz: Die Werkstatt antwortet „Ich weiss es nicht“."
+    unchecked: "Die zweite Prüfung konnte nicht laufen: Die zweite Antwort wird ungeprüft behalten."
     abstained_answer: "Ich weiss es nicht: Auch nach einer zweiten Generierung ist ein Satz der Antwort nicht durch die Passagen gestützt."
     outcome:
       replaced: "die zweite Antwort ersetzt die erste"

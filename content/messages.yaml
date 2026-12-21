@@ -1730,6 +1730,7 @@ rag_lab:
     no_recheck: "Second contrôle impossible ({why}) : la seconde réponse est gardée sans être vérifiée."
     replaced: "Une phrase n'était pas ancrée : le modèle a répondu une seconde fois avec les passages gardés, et sa réponse remplace la première."
     abstained: "La seconde réponse a elle aussi une phrase non ancrée : l'atelier répond « je ne sais pas »."
+    unchecked: "Le second contrôle n'a pas pu se faire : la seconde réponse est gardée sans être vérifiée."
     abstained_answer: "Je ne sais pas : même après une seconde génération, une phrase de la réponse n'est pas appuyée par les passages."
     outcome:
       replaced: "la seconde réponse remplace la première"

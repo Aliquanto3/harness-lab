@@ -663,7 +663,7 @@ architectures:
   - H7
   - H12
   purpose_text: 'Un routeur décide s''il faut chercher ; si oui, recherche dense et filtre des passages, génération, puis contrôle de chaque phrase de la réponse ; une phrase non appuyée donne une seule régénération avec les passages gardés, sinon « je ne sais pas ». Ce n''est pas le Self-RAG publié : le papier entraîne le modèle à émettre ses propres jetons de critique, ici des classifieurs et un juge prennent ces décisions.'
-  when_text: 'À utiliser quand certaines questions n''ont pas besoin de documents et qu''une réponse non appuyée doit se corriger ou se refuser. À éviter si le classifieur laisse passer des phrases non étayées : le contrôle rassure à tort, et une seconde génération double le coût de la réponse.'
+  when_text: 'À utiliser quand certaines questions n''ont pas besoin de documents et qu''une réponse non appuyée doit se corriger ou se refuser. À éviter si le classifieur laisse passer des phrases non étayées : le contrôle rassure à tort, et une seconde génération double le coût de la réponse. Quand le routeur décide de ne pas chercher, la réponse n''est pas contrôlée : aucun passage ne permet de la vérifier.'
   cost_text: 'Construction : celle du RAG dense. Mise à jour : celle du RAG dense. Requête : une décision du routeur, la recherche dense, un jugement par passage, la génération, un contrôle par phrase, puis, si une phrase n''est pas appuyée, une seconde génération et un second contrôle.'
   literature_text: 'Hypothèse : des décisions confiées à des classifieurs et à un juge approchent le Self-RAG entraîné de l''article : non démontrée, l''atelier ne la mesure pas. Les architectures dérivées compliquent l''effacement et les droits : partiellement soutenue.'
   bench_text: ''
