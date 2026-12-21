@@ -331,3 +331,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:22 · Q7 · review · passe 2 lancée (Sonnet, ciblée) · 6ebdbe9f
 - 2026-12-21 01:22 · K4 · dev · fini : deux fois à température 0 (verdict par la séance, coût sous chaque colonne, bouton grisé si non réglable) ; E2E llm_screen et llm_live 86/86 · 5f9f6e19
 - 2026-12-21 01:22 · K4 · second-avis · lancé (Haiku) · 5f9f6e19
+- 2026-12-21 01:23 · P5 · dev · lancé (Opus, story de sécurité : fiche d'abord), RAM libre 5,0 Go · da90cafb
