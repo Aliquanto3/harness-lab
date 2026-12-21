@@ -421,17 +421,16 @@ scenarios:
     brief:
       see_text: >-
         Mêmes briques que le scénario [[g:rag|RAG]], avec l'[[g:tool|outil]] « Recherche dans les documents » à cocher
-        sur la carte Outils. Deux méthodes se comparent : le RAG injecte des extraits dans votre
+        sur la carte Outils. Le RAG injecte des extraits dans votre
         message, la recherche agentique laisse le modèle chercher lui-même.
       do_text: >-
-        Envoyez le premier prompt, brique RAG allumée et outil décoché. Éteignez ensuite les
-        briques RAG et Mémoire courte (le second tour ne voit plus la première réponse), cochez
-        l'outil et envoyez le second prompt. Ouvrez « Comparer deux tours » : les rangées « Appels
-        au modèle », « Appels d'outils » et « Lu » comptent ce que chaque méthode a fait.
+        Envoyez le premier prompt, brique RAG allumée et outil décoché. Éteignez les briques RAG et
+        Mémoire courte, cochez l'outil, envoyez le second prompt, puis ouvrez « Comparer deux
+        tours » : les rangées « Appels au modèle », « Appels d'outils » et « Lu » montrent ce que chaque méthode a fait.
       remember_text: >-
         Le RAG met des extraits dans chaque tour. La recherche agentique ajoute des tours d'appel
-        d'outil et un fichier lu en entier : le contexte n'est pas le même, et chaque appel en plus
-        se paie en temps, en tokens et, avec un modèle en ligne, en dollars.
+        d'outil et un fichier lu en entier : chaque appel en plus coûte du temps.
+
     trainer_notes_text: >-
       Le second prompt pose la même question en nommant l'outil (un petit modèle ne fait pas seul
       le lien) : le modèle cherche des mots (search_documents), puis lit le document trouvé
