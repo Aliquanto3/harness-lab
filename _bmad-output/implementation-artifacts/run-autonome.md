@@ -349,3 +349,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:30 · Q14 · dev · fini : résumé de chaque tour (appels au modèle, appels d'outils, lectures, coût) et rangées de comparaison ; E2E s_rag_agentic +9 vérifications ; échec antérieur sur main « module RAG : 60 min » · 09dbdd10
 - 2026-12-21 01:30 · Q14 · second-avis · lancé (Haiku) · 09dbdd10
 - 2026-12-21 01:31 · K7 · dev · lancé (Sonnet), RAM libre 5,1 Go · d1e3f461
+- 2026-12-21 01:33 · Q13 · review · passe 1 (Opus) : 5 Important corrigés (version lue dans le paquet : 2.7.0 au lieu de 2.0.0, aussi pour OTel ; profils no_hr par défaut et all par l'API ; refus écrit si seulement des pages RH), 4 low corrigés, 1 rejeté ; choix des profils à confirmer par Anaël ; PR #298 · d373d555
+- 2026-12-21 01:33 · Q13 · review · passe 2 lancée (Sonnet, ciblée) · d373d555
