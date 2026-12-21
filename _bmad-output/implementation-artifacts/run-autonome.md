@@ -513,3 +513,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 07:53 · Q10 · dev · lancé (Sonnet, script du banc seulement, worktree hl3-q10) ; 3 places occupées, aucune autre story prête sans attente · f59fe525
 - 2026-12-21 07:53 · Z2 · second-avis · 0 medium ; 2 low (refus sans sujet quand aucun modèle n'est configuré, docstring de budget_refusal périmée), 4 info ; aucune déduction à tort de la mémoire d'un modèle non chargé · 6b0792ca
 - 2026-12-21 07:53 · Z2 · review · passe 1 lancée (Opus) · 6b0792ca
+- 2026-12-21 07:54 · Z2 · E2E · other_models : 1er passage 1 échec (J4 téléchargement échoué), 2e passage arrêt sur un élément non visible après 30 vérifications ; rejeu sur main confié au relecteur · 6b0792ca
