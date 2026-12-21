@@ -343,3 +343,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:28 · P5 · second-avis · fiche : 4 medium (motif * qui ne couvre pas les pages profondes, noms de fichiers confidentiels listés par read_file — défaut antérieur, redirections décidées au premier saut seulement, outil réseau sans aperçu non garanti), 6 low · 8a365ad5
 - 2026-12-21 01:28 · P5 · décision · 10 décisions envoyées à l'agent ; Q1 (une règle fournie ne se retire pas) à confirmer par Anaël · 8a365ad5
 - 2026-12-21 01:28 · P5 · dev · code lancé (Opus) · 8a365ad5
+- 2026-12-21 01:28 · J4 · review · passe 2 (Sonnet) : aucun constat ; CI en cours (PR #297) · c947e78c
