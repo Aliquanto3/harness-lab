@@ -461,3 +461,6 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 02:53 · Z1 · fusion · PR #307 MERGED 11082eb7 · 11082eb7
 - 2026-12-21 02:57 · P7 · CI · rouge : test_pictograms refuse le « ✓ » ajouté en CSS à l'option automatique · 6d51a399
 - 2026-12-21 02:57 · P7 · décision · règle retirée par l'orchestrateur (l'état est déjà écrit « activé / désactivé ») ; test_pictograms, test_ui_texts, test_web_app verts · 714f6b9a
+- 2026-12-21 02:58 · J7 · review · passe 1 (Opus) : 6 medium corrigés (carte RAG grisée pendant un autre téléchargement, échec de la toxicité dit, état « en cours » affiché, nom accessible du lien, contrôle E2E toujours vrai, test du clic jusqu'à la cible), 3 low ; PR #310 · 0df6ab44
+- 2026-12-21 02:58 · J7 · review · passe 2 lancée (Sonnet, avec rebase sur P5 et J5) · 0df6ab44
+- 2026-12-21 02:58 · J7 · attente humaine · rejouer le téléchargement de la toxicité avec l'extra guardrails, et la carte RAG pendant un téléchargement lancé depuis Autres modèles · 0df6ab44
