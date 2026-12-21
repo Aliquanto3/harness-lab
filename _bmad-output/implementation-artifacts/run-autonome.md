@@ -389,3 +389,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 01:53 · run · blocked · incident : la revue de K3 a écrasé le vrai %LOCALAPPDATA%\HarnessLab\settings.json d'Anaël (script de mesure sans dossier de données isolé ; ancien contenu perdu : dernier modèle, langue, vue, cache des sondes ; 40 fausses entrées probed_models). Fichier laissé tel quel pour Anaël ; règle ajoutée à regles-dev.md et envoyée aux agents en cours · —
 - 2026-12-21 01:53 · K3 · review · passe 1 (Opus) : 5 medium corrigés (repère et refus de chargement par le même calcul, Ollama couvert, test aux valeurs écrites, repère sur sa propre ligne en vue compacte, E2E ajouté), 4 low · a39ead3d
 - 2026-12-21 01:53 · K7 · review · passe 2 (Sonnet) : aucun constat ; fiche de revue écrite ; CI en cours (PR #301) · 04875488
+- 2026-12-21 01:53 · K3 · review · passe 2 lancée (Sonnet, ciblée) ; PR #302 · 4c20c353
