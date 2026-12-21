@@ -313,6 +313,15 @@ class SelectOtherModelIntention(BaseModel):
     id: str = Field(min_length=1, max_length=200)
 
 
+class CompressionCompareIntention(BaseModel):
+    """J16: the « Comparer » view of the Compression card. `only`: the variants to run (all
+    three when absent); `confirm_cloud`: the user read the notice of a cloud variant (what
+    leaves, what it costs): without it nothing is sent."""
+
+    only: list[Literal["rules", "surprisal", "abstractive"]] | None = None
+    confirm_cloud: bool = False
+
+
 class ClaudeCacheIntention(BaseModel):
     """V1.3 story 5: Claude's prompt cache setting."""
 
@@ -1568,6 +1577,21 @@ def create_app(
             "active": True,
             "message_text": shown(message_text),
         }
+
+    @app.post("/api/intentions/compression_compare")
+    def compression_compare(intention: CompressionCompareIntention) -> dict[str, object]:
+        """J16, class (b): the same text through each compression variant, side by side. `idle`
+        only (409 with the session's reason), a model loaded; the brick's variant is never
+        changed. A cloud variant is sent only with `confirm_cloud`."""
+        _diagnostic_class_b()
+        only = None if intention.only is None else tuple(intention.only)
+        try:
+            answer = app_session.compression_compare(only, intention.confirm_cloud)
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        return shown(answer)
 
     @app.post("/api/intentions/claude_cache")
     def claude_cache(intention: ClaudeCacheIntention) -> dict[str, object]:

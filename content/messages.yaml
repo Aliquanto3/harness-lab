@@ -2058,6 +2058,30 @@ compression:
     skipped: "Pas envoyé : l'appel au modèle a déjà échoué pendant ce tour."
     too_slow: "La lecture du texte a dépassé {seconds} s : le texte part tel quel."
     not_shorter: "Inchangé : le résultat ({after} tokens) n'est pas plus court que le texte d'origine ({before} tokens). Il part tel quel."
+  # J16 : la vue « Comparer » de la carte Compression (`session/compression_compare.py`).
+  compare:
+    label: "Comparer les variantes"
+    title: "Comparaison des variantes"
+    running: "Comparaison en cours : le même texte passe par chaque variante."
+    stopped: "Comparaison arrêtée."
+    close: "Fermer la comparaison"
+    confirm: "Envoyer et comparer"
+    source_tool: "Texte comparé : {source}, {chars} caractères."
+    source_example: "Texte comparé : le texte d'exemple, {chars} caractères (aucun résultat d'outil à comparer pour l'instant)."
+    active: "La variante de la brique reste « {name} » : comparer ne la change pas."
+    rows:
+      tokens: "Tokens avant → après"
+      ratio: "Taux"
+      duration: "Durée"
+      ram: "Mémoire ajoutée"
+      cost: "Coût réel"
+    tokens_value: "{before} → {after}"
+    ratio_value: "{percent} de moins"
+    ratio_none: "aucun gain"
+    cloud_notice: "Part vers {provider} ({hosting}) : le texte de {chars} caractères est envoyé tel quel pour être résumé. Coût estimé : environ {cost}. Rien n'est envoyé avant votre accord."
+    cloud_notice_unpriced: "Part vers {provider} ({hosting}) : le texte de {chars} caractères est envoyé tel quel pour être résumé. Le prix de ce modèle n'est pas déclaré : coût inconnu. Rien n'est envoyé avant votre accord."
+    failed: "Cette variante a échoué ({kind} : {cause}). Le texte reste tel quel."
+    no_content: "Les textes de la compression sont invalides : il n'y a rien à comparer."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:

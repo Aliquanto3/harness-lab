@@ -22,3 +22,16 @@ step_title_variant_text: "Compression ({variant})"
 unchanged_variant_text: >-
   Inchangé : la variante choisie ne raccourcit pas ce texte (ou le résultat n'est pas plus
   court). Il part tel quel.
+# J16 : le texte d'exemple de la vue « Comparer » (un journal de serveur, plus long que le seuil de compression).
+compare_example_text: |-
+  2026-09-21 02:01:10 INFO sauvegarde : lot 1 copié sans erreur
+  2026-09-21 02:02:10 INFO sauvegarde : lot 2 copié sans erreur
+  2026-09-21 02:03:10 INFO sauvegarde : lot 3 copié sans erreur
+  2026-09-21 02:04:10 INFO sauvegarde : lot 4 copié sans erreur
+  2026-09-21 02:05:10 INFO sauvegarde : lot 5 copié sans erreur
+  2026-09-21 02:05:55 WARN l'espace libre passe sous 5 % sur /srv/archives
+  2026-09-21 02:06:10 INFO sauvegarde : lot 6 copié sans erreur
+  2026-09-21 02:07:10 INFO sauvegarde : lot 7 copié sans erreur
+  2026-09-21 02:08:10 INFO sauvegarde : lot 8 copié sans erreur
+  2026-09-21 02:09:30 ERROR disque plein sur /srv/archives (code 507), l'écriture du lot 9 a échoué
+  2026-09-21 02:09:31 INFO arrêt du service de sauvegarde

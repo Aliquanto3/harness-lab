@@ -9210,6 +9210,7 @@ def s_compression(r: Run) -> None:
             and not r.ev.since(seq, "compression_started"),
             "headroom-ai absent : le tour aboutit, sans étape de compression",
         )
+        _compression_compare(r, headroom=False)  # J16: the view works without Headroom
         print("  SKIP compression : headroom-ai n'est pas installé (uv sync --extra compression)")
         return
     seq = r.ev.mark()
@@ -9381,6 +9382,77 @@ def s_compression(r: Run) -> None:
         "de la prose (le guide du harnais) passe inchangée : la limite de Headroom",
         str([(i["source_text"], i["tokens_before"], i["changed"]) for i in prose])[:200],
     )
+    _compression_compare(r, headroom=True)
+
+
+def _compression_compare(r: Run, *, headroom: bool) -> None:
+    """J16: « Comparer les variantes » in the Compression card, at 1280 × 720: the text of the
+    last tool result (else the example) through each variant, side by side; the brick's variant
+    unchanged; a cloud variant says what leaves and what it costs and sends nothing before
+    « Envoyer et comparer ». `headroom` false: the rules column is greyed with its reason."""
+    r.page.set_viewport_size({"width": 1280, "height": 720})
+    card = r.card("Compression")
+    before_calls = len(r.fake_calls())
+    button = card.locator('button[data-action="compression-compare"]')
+    button.scroll_into_view_if_needed()
+    button.click()
+    panel = card.locator(".compare-panel")
+    expect(panel).to_be_visible(timeout=30_000)
+    columns = {c.get_attribute("data-variant"): c for c in panel.locator(".compare-col").all()}
+    r.check(
+        list(columns) == ["rules", "surprisal", "abstractive"]
+        and "Texte comparé : " in panel.inner_text()
+        and "comparer ne la change pas" in panel.inner_text(),
+        "Comparer : trois colonnes, le texte comparé est dit",
+        panel.inner_text()[:300],
+    )
+    rules = columns["rules"]
+    if not headroom:
+        r.check(
+            rules.get_attribute("data-state") == "unavailable"
+            and rules.get_attribute("aria-disabled") == "true"
+            and "formateur" in rules.inner_text(),
+            "Comparer : sans Headroom, la colonne des règles est grisée avec sa raison",
+            rules.inner_text()[:200],
+        )
+    else:
+        r.check(
+            rules.get_attribute("data-state") == "done"
+            and "Tokens avant → après" in rules.inner_text()
+            and "Mémoire ajoutée" in rules.inner_text()
+            and rules.locator("pre.compare-text").count() == 1,
+            "Comparer : les règles ont leur texte, leurs tokens, taux, durée et mémoire",
+            rules.inner_text()[:300],
+        )
+    grey = columns["surprisal"]
+    r.check(
+        grey.get_attribute("data-state") in ("unavailable", "done")
+        and (
+            grey.get_attribute("data-state") == "done"
+            or grey.get_attribute("aria-disabled") == "true"
+        ),
+        "Comparer : la surprise est chiffrée ou grisée avec sa raison",
+        grey.inner_text()[:200],
+    )
+    summary = columns["abstractive"]
+    if summary.get_attribute("data-state") == "confirm":
+        r.check(
+            "Part vers" in summary.inner_text()
+            and "Rien n'est envoyé avant votre accord" in summary.inner_text()
+            and len(r.fake_calls()) == before_calls,
+            "Comparer : le résumé cloud dit ce qui part et son coût, rien n'est envoyé",
+            summary.inner_text()[:300],
+        )
+    r.check(
+        card.locator('button[role="radio"][aria-checked="true"]').first.get_attribute(
+            "data-variant"
+        )
+        == "rules",
+        "Comparer : la variante de la brique n'a pas changé",
+    )
+    r.shot("24b-compression-comparer")
+    panel.get_by_role("button", name="Fermer la comparaison").click()
+    expect(panel).to_have_count(0, timeout=5000)
 
 
 def s_busy_and_stop(r: Run) -> None:

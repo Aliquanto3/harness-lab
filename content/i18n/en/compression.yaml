@@ -22,3 +22,16 @@ step_title_variant_text: "Compression ({variant})"
 unchanged_variant_text: >-
   Unchanged: the chosen variant does not shorten this text (or the result is not shorter).
   It goes as it is.
+# J16: the example text of the "Compare" view (a server log, longer than the compression threshold).
+compare_example_text: |-
+  2026-09-21 02:01:10 INFO backup: batch 1 copied without error
+  2026-09-21 02:02:10 INFO backup: batch 2 copied without error
+  2026-09-21 02:03:10 INFO backup: batch 3 copied without error
+  2026-09-21 02:04:10 INFO backup: batch 4 copied without error
+  2026-09-21 02:05:10 INFO backup: batch 5 copied without error
+  2026-09-21 02:05:55 WARN free space drops below 5% on /srv/archives
+  2026-09-21 02:06:10 INFO backup: batch 6 copied without error
+  2026-09-21 02:07:10 INFO backup: batch 7 copied without error
+  2026-09-21 02:08:10 INFO backup: batch 8 copied without error
+  2026-09-21 02:09:30 ERROR disk full on /srv/archives (code 507), writing batch 9 failed
+  2026-09-21 02:09:31 INFO backup service stopped

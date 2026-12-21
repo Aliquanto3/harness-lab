@@ -262,6 +262,7 @@ from harness_lab.session import (
     llm_structured,
     undo,
 )
+from harness_lab.session.compression_compare import CompressionCompare
 from harness_lab.session.compression_variants import CompressionVariants
 from harness_lab.session.effects import (
     AuditAppend,
@@ -934,7 +935,7 @@ class CaseConfigSnapshot:
     auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
-class AppSession(CompressionVariants):
+class AppSession(CompressionVariants, CompressionCompare):
     """The only session once HarnessLab has a confirmed model."""
 
     def __init__(
@@ -1150,6 +1151,9 @@ class AppSession(CompressionVariants):
         self._compressor_imported = False  # AD-8: its memory stays counted by the RSS once in
         self._compression_cancel: CancelToken | None = None  # J14: the step's, for a rewrite
         self._rewrites = 0  # J14: the numbering of the « résumé » calls (their `call_id`)
+        # J16: the last text the compression step saw (its source and the text), what « Comparer »
+        # compares; none until a step ran, and emptied with the conversation.
+        self._compare_source: tuple[str, str] | None = None
         # J14: the turn whose « résumé » call failed (the next texts are not sent again), and
         # the turn whose compression failure is already traced (one `harness_error` a turn).
         self._rewrite_failed_turn: str | None = None
@@ -7151,6 +7155,7 @@ class AppSession(CompressionVariants):
             self._loaded_docs.clear()  # AD-25: the documentations leave with the conversation
             self._loaded_skills.clear()  # and so do the skills
             self._last = None  # nothing left to replay (story 9b)
+            self._compare_source = None  # J16: no text of the cleared conversation stays
             self._memory_snapshot = None  # N1: the next conversation reads the memory again
             self._cache_cause = "reset"
             self._overflowed, self._overflow_plans = None, {}  # V1.4 story 4: card stale
@@ -9421,6 +9426,7 @@ class AppSession(CompressionVariants):
                 )
         if not candidates:
             return step, state
+        self._compare_source = (candidates[-1][0], candidates[-1][4])  # J16
         step += 1
         step_id = f"{turn_id}.main.s{step}"
         journal = self._journal()

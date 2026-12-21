@@ -42,6 +42,8 @@ class CompressionContent(BaseModel):
     # model did not shorten is said without Headroom's name.
     step_title_variant_text: str = Field(min_length=1)  # « Compression ({variant}) »
     unchanged_variant_text: str = Field(min_length=1)
+    # J16: the text the « Comparer » view uses when no tool result has been compressed yet.
+    compare_example_text: str = Field(min_length=1)
 
     def step_title_for(self, variant: str, name: str) -> str:
         """The step's title: Headroom's for the `rules`, else `variant`'s `name`."""

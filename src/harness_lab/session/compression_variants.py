@@ -70,6 +70,7 @@ class CompressionVariants:
             "label_text": self._t("compression.variants.label"),
             "active": choice.active,
             "warning_text": stale,
+            "compare": self._compare_card(),
             "options": [
                 {
                     "id": variant,
@@ -80,6 +81,20 @@ class CompressionVariants:
                 }
                 for variant, state in states.items()
             ],
+        }
+
+    def _compare_card(self) -> dict[str, Any]:
+        """J16: the texts of the « Comparer » panel, and why it cannot open (no model loaded)."""
+        with self._lock:
+            loaded = self._engine is not None
+        reason = None if loaded else Message("compression.variants.reasons.no_model")
+        return {
+            "label_text": self._t("compression.compare.label"),
+            "title_text": self._t("compression.compare.title"),
+            "running_text": self._t("compression.compare.running"),
+            "close_text": self._t("compression.compare.close"),
+            "confirm_text": self._t("compression.compare.confirm"),
+            "reason_text": reason.render(self._language) if reason is not None else None,
         }
 
     def _select_compression(self, variant: str) -> Message:
