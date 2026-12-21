@@ -900,10 +900,11 @@ def create_app(
             ) from None
 
     @app.get("/api/rag_lab/wiki/okf")
-    def rag_lab_wiki_okf(profile: Literal["all", "hr"] = "hr") -> Response:
+    def rag_lab_wiki_okf(profile: Literal["no_hr", "all"] = "no_hr") -> Response:
         """Q13: the LLM Wiki as an OKF bundle, a zip made in memory and downloaded (nothing
-        is written, nothing leaves). `profile=all` leaves out the pages of `hr` audience.
-        409 with its reason when the wiki has no page."""
+        is written, nothing leaves). `profile=no_hr` (the default, the button's) leaves out
+        the pages of `hr` audience, `profile=all` exports every page. 409 with its reason
+        when the profile leaves no page."""
         try:
             body = app_session.export_rag_lab_wiki_okf(profile)
         except SendRefused as refused:

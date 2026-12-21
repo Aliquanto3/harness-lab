@@ -600,6 +600,7 @@ session:
     update_unknown_doc: "Le document {doc} n'est pas dans la copie de travail du corpus."
     update_chunking: "La mise à jour de corpus n'est mesurée que pour le découpage par paragraphes : choisissez-le, ou rétablissez la chaîne livrée."
     okf_empty: "Le wiki n'a aucune page à exporter : le corpus actif n'a pas de document, ou ils sont tous retirés. Ajoutez ou rétablissez un document, puis exportez."
+    okf_only_hr: "Toutes les pages du wiki viennent de documents réservés aux RH, que l'export laisse de côté : il serait vide. Ajoutez ou rétablissez un document ouvert à tous, puis exportez."
     rebuild_no_model: "Aucun modèle chargé dans l'atelier : chargez un modèle pour réécrire les contextes."
     rebuild_expected: "Un appel du modèle par extrait ({chunks} à la taille livrée), quelques secondes chacun sur CPU : comptez plusieurs minutes. « Arrêter » garde les contextes déjà réécrits."
     noun:

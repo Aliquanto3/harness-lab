@@ -6,7 +6,9 @@ zipped in memory: each page is a concept (`source/<slug>.md`, `concept/<slug>.md
 wiki_source` or `wiki_concept`), a root `index.md` carries `okf_version` and lists the pages, a
 `log.md` carries the date of the export. The wiki's `[[page]]` links are not OKF links (§ 6.1):
 each one is rewritten as a Markdown link, relative to the page that holds it; a link with no
-target page is kept as a link to the file it would have (OKF accepts broken links).
+target page is kept as a link to the file it would have (OKF accepts broken links). OKF has no
+notion of audience: the profile is HarnessLab's own (`no_hr`, the default, leaves out the pages
+fed by a document of `hr` audience; `all` exports every page).
 
 Pure: the wiki in, the bytes of a zip out. No file read or written, no network. The clock is a
 parameter (`built_at`), the bundle is the same for the same input.
@@ -32,19 +34,24 @@ from harness_lab.rag import wiki as rag_wiki
 OKF_VERSION = "0.3"
 SHIPPED_LICENSE = "Apache-2.0"  # the shipped corpus is the repository's own text
 RESERVED = frozenset({"index", "log"})  # OKF § 3.1: never a concept's file name
+# A file Windows cannot create, whatever its extension: the zip must unpack there too.
+WINDOWS_RESERVED = frozenset(
+    {"con", "prn", "aux", "nul"} | {f"{d}{n}" for d in ("com", "lpt") for n in range(10)}
+)
 TYPES = {"source": "wiki_source", "concept": "wiki_concept"}
 FOLDERS = {"source": "source", "concept": "concept"}
-Profile = Literal["all", "hr"]
+Profile = Literal["no_hr", "all"]
+PROFILES: tuple[str, ...] = ("no_hr", "all")
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 _ZIP_MIN_YEAR = 1980
 
 
 def slug(text: str) -> str:
     """ASCII, lower case, words joined by `-`: no space, no accent, no `/`, no `.`. Never empty,
-    never `index` or `log`."""
+    never `index` or `log`, never a name Windows reserves (`con`, `nul`, `com1`...)."""
     folded = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode("ascii")
     out = _NOT_SLUG.sub("-", folded).strip("-") or "page"
-    return f"{out}-page" if out in RESERVED else out
+    return f"{out}-page" if out in RESERVED | WINDOWS_RESERVED else out
 
 
 def _folder_and_name(page_id: str) -> tuple[str, str]:
@@ -99,10 +106,15 @@ def _front(data: dict[str, Any]) -> str:
 
 
 def _actor(wiki: rag_wiki.Wiki, page: rag_wiki.Page) -> str:
-    """Who wrote the page's synthesis: the model of a recompilation (`<provider>/<model>`), else
-    the rule (`harness-lab/<version>`)."""
+    """Who wrote the page's synthesis (an OKF actor, § 7): the rule, `harness-lab/<version>`;
+    a recompilation, its model as the wiki file names it. A name `<provider>/<model>` (a cloud
+    catalog's) is kept; any other (a local model's label, several models) has no provider to
+    say, and becomes the opaque actor `model:<name>`, a non-human scheme OKF accepts."""
     if page.source == "rebuilt" and wiki.rebuilt is not None:
-        return "+".join(m.strip().replace(" ", "_") for m in wiki.rebuilt.model.split(" + "))
+        names = [m.strip() for m in wiki.rebuilt.model.split(" + ") if m.strip()]
+        if len(names) == 1 and re.fullmatch(r"[^\s/:]+/[^\s]+", names[0]):
+            return names[0]
+        return "model:" + "+".join(n.replace(" ", "_") for n in names)
     return f"harness-lab/{__version__}"
 
 
@@ -113,22 +125,23 @@ def _document_path(doc_id: str) -> str:
 def export_bundle(
     wiki: rag_wiki.Wiki,
     lang: str,
-    profile: Profile = "hr",
+    profile: Profile = "no_hr",
     *,
     built_at: datetime | None = None,
     license: str | None = None,
 ) -> bytes:
-    """The zip (bytes) of the wiki as an OKF v0.3 bundle. `profile`: `hr` exports every page,
-    `all` leaves out the pages of `hr` audience (their links stay, broken). `built_at`: the
+    """The zip (bytes) of the wiki as an OKF v0.3 bundle. `profile`: `no_hr` leaves out the
+    pages of `hr` audience (a link to one becomes its plain text: every link left resolves),
+    `all` exports every page. `built_at`: the
     export's time (a naive time is taken as local); `license`: an SPDX expression for the root
     header, left out when `None` (the learner's own documents carry none). Raises `ValueError`
     for a wiki with no page, an unknown profile or a path that would leave the bundle."""
-    if profile not in ("all", "hr"):
+    if profile not in PROFILES:
         raise ValueError(f"unknown profile: {profile!r}")
     when = built_at or datetime.now()
     if when.tzinfo is None:
         when = when.astimezone()  # a naive time is the local one: say its offset
-    pages = [p for p in wiki.listed() if profile == "hr" or p.audience != "hr"]
+    pages = [p for p in wiki.listed() if profile == "all" or p.audience != "hr"]
     if not pages:
         raise ValueError("the wiki has no page to export")
     paths = _paths(pages)
@@ -140,6 +153,8 @@ def export_bundle(
             if target in paths:
                 path = paths[target]
                 text = titles.get(target) or target
+            elif target in titles:  # a page the profile leaves out: its name, no link
+                return _label(titles[target] or target)
             else:
                 folder, name = _folder_and_name(target)
                 path = posixpath.join(folder, f"{slug(name)}.md")
@@ -209,4 +224,4 @@ def export_bundle(
     return buffer.getvalue()
 
 
-__all__ = ["OKF_VERSION", "SHIPPED_LICENSE", "export_bundle", "slug"]
+__all__ = ["OKF_VERSION", "PROFILES", "SHIPPED_LICENSE", "export_bundle", "slug"]

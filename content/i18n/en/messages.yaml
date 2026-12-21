@@ -593,6 +593,7 @@ session:
     update_unknown_doc: "The document {doc} is not in the corpus's work copy."
     update_chunking: "The corpus update is only measured for the paragraph chunking: choose it, or restore the shipped chain."
     okf_empty: "The wiki has no page to export: the active corpus has no document, or all are removed. Add or restore a document, then export."
+    okf_only_hr: "Every page of the wiki comes from documents restricted to HR, which the export leaves out: it would be empty. Add or restore a document open to everyone, then export."
     rebuild_no_model: "No model loaded in the workshop: load a model to rewrite the contexts."
     rebuild_expected: "One model call per chunk ({chunks} at the shipped size), a few seconds each on CPU: expect several minutes. “Stop” keeps the contexts already rewritten."
     noun:

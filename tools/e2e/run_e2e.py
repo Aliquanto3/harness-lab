@@ -21635,9 +21635,9 @@ def s_rag_lab_wiki(r: Run) -> None:
             "règle, sans modèle » et son estimation",
             str({k: wiki.get(k) for k in ("chosen", "stop", "trimmed", "answer_preview")}),
         )
-        # Q13: « Exporter au format OKF » downloads a zip: every page a Markdown file with its
-        # `type`, the root `index.md` with `okf_version "0.3"`, no `[[link]]` left, and the
-        # sheet explains OKF in the card.
+        # Q13: « Exporter au format OKF, sans les pages RH » downloads a zip: every page a
+        # Markdown file with its `type`, the root `index.md` with `okf_version "0.3"`, no
+        # `[[link]]` left, no page of an HR document, and the sheet explains OKF in the card.
         with page.expect_download(timeout=30_000) as download_info:
             page.click("#rag-wiki-okf")
         with tempfile.TemporaryDirectory() as folder:
@@ -21653,9 +21653,10 @@ def s_rag_lab_wiki(r: Run) -> None:
             and concepts
             and all(re.match(r"---\ntype: wiki_(source|concept)\n", texts[n]) for n in concepts)
             and not any("[[" in text for text in texts.values())
-            and "source/teletravail.md" in names,
-            "« Exporter au format OKF » : un zip, un en-tête `type` par page, index.md en 0.3, "
-            "aucun [[lien]]",
+            and "source/teletravail.md" in names
+            and "source/grille-remunerations.md" not in names,
+            "« Exporter au format OKF, sans les pages RH » : un zip, un en-tête `type` par page, "
+            "index.md en 0.3, aucun [[lien]], aucune page RH",
             str(names[:5]),
         )
         page.click("#rag-wiki-okf-sheet summary")

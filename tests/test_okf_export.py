@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import posixpath
 import re
+import tomllib
 import zipfile
 from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote
@@ -30,13 +31,17 @@ from harness_lab.session.app_session import SendRefused
 
 LANGS = ("fr", "en", "de")
 WHEN = datetime(2026, 12, 21, 10, 30, 5, tzinfo=timezone(timedelta(hours=2)))
-LITERATURE = (
+SPEC = (
     config.repo_root()
     / "_bmad-output"
     / "specs"
-    / "spec-harness-lab-v1-2-atelier-recherche-documentaire"
-    / "litterature.md"
+    / "spec-harness-lab-v2-modeles-donnees"
+    / "SPEC.md"
 )
+# The version an install says: the one of `pyproject.toml`, read here apart from the package.
+VERSION = tomllib.loads((config.repo_root() / "pyproject.toml").read_text(encoding="utf-8"))[
+    "project"
+]["version"]
 DOCS = [
     DocText(
         "alpha",
@@ -129,7 +134,7 @@ def exemplia(lang: str = "fr") -> rag_wiki.Wiki:
 
 def test_the_shipped_wiki_gives_a_conformant_bundle_whose_links_all_resolve():
     book = exemplia()
-    files = opened(okf.export_bundle(book, "fr", "hr", built_at=WHEN, license="Apache-2.0"))
+    files = opened(okf.export_bundle(book, "fr", "all", built_at=WHEN, license="Apache-2.0"))
     concepts = check_bundle(files)
     assert len(concepts) == len(book.listed()) >= 50
     assert {h["type"] for h in concepts.values()} == {"wiki_source", "wiki_concept"}
@@ -170,11 +175,15 @@ def test_the_header_of_a_page_has_its_type_title_description_tags_and_sources():
 # ---------- who wrote it, when (criterion 2) ----------
 
 
+def test_the_package_version_is_the_one_of_pyproject():
+    assert __version__ == VERSION and re.fullmatch(r"\d+\.\d+\.\d+", VERSION)
+
+
 def test_a_wiki_of_the_rule_says_harness_lab_and_its_version_with_the_offset():
     files = opened(okf.export_bundle(small_wiki(), "fr", built_at=WHEN))
     for name, header in check_bundle(files).items():
         assert header["generated"] == {
-            "by": f"harness-lab/{__version__}",
+            "by": f"harness-lab/{VERSION}",
             "at": "2026-12-21T10:30:05+02:00",
         }, name
 
@@ -194,9 +203,36 @@ def test_a_page_a_model_wrote_says_its_provider_and_model():
     files = opened(okf.export_bundle(book, "fr", built_at=WHEN))
     assert header_of(files["source/alpha.md"])["generated"]["by"] == "ollama/qwen3:4b"
     # The syntheses the rule wrote stay the rule's, even in a recompiled wiki.
-    assert header_of(files["source/beta.md"])["generated"]["by"] == f"harness-lab/{__version__}"
+    assert header_of(files["source/beta.md"])["generated"]["by"] == f"harness-lab/{VERSION}"
     at = header_of(files["source/alpha.md"])["generated"]["at"]
     assert datetime.fromisoformat(at).utcoffset() == timedelta(hours=2)
+
+
+@pytest.mark.parametrize(
+    ("model", "actor"),
+    [
+        ("openai/gpt-oss-120b", "openai/gpt-oss-120b"),
+        ("Qwen3 4B Instruct", "model:Qwen3_4B_Instruct"),  # a local label: no provider to say
+        ("mistral-small-latest", "model:mistral-small-latest"),
+        ("ollama/qwen3:4b + Qwen3 4B", "model:ollama/qwen3:4b+Qwen3_4B"),  # two rebuilds
+    ],
+)
+def test_the_actor_of_a_model_is_an_okf_actor(model, actor):
+    """OKF § 7: `<producer>/<version>`, or `<scheme>:<id>` (non-human) when no provider is
+    known: never a bare label with spaces."""
+    book = small_wiki()
+    book.rebuilt = rag_wiki.WikiFile(
+        author="rebuilt",
+        method="llm",
+        model=model,
+        tokens=1,
+        duration_ms=1,
+        concepts=book.concepts,
+        pages=[],
+    )
+    book.pages["source/alpha"].source = "rebuilt"
+    files = opened(okf.export_bundle(book, "fr", built_at=WHEN))
+    assert header_of(files["source/alpha.md"])["generated"]["by"] == actor
 
 
 def test_without_a_given_time_the_offset_is_still_written():
@@ -279,6 +315,17 @@ def test_the_slug():
     assert okf.slug("INDEX") == "index-page" and okf.slug("log") == "log-page"
 
 
+@pytest.mark.parametrize("name", ["con", "PRN", "Aux", "nul", "com1", "LPT9", "com0"])
+def test_a_name_windows_reserves_is_never_a_file_name(name):
+    assert okf.slug(name) == f"{name.lower()}-page"
+    files = opened(okf.export_bundle(wiki_of(page(f"concept/{name}", name)), "fr", built_at=WHEN))
+    assert f"concept/{name.lower()}-page.md" in files
+
+
+def test_a_name_that_only_starts_like_a_reserved_one_is_kept():
+    assert okf.slug("console") == "console" and okf.slug("com10") == "com10"
+
+
 def test_a_document_id_with_a_slash_stays_a_single_path_segment_of_the_source():
     book = wiki_of(page("concept/x", "X", sources=["../etc/passwd"]))
     files = opened(okf.export_bundle(book, "fr", built_at=WHEN))
@@ -290,18 +337,24 @@ def test_a_document_id_with_a_slash_stays_a_single_path_segment_of_the_source():
 # ---------- profiles, empty wiki, purity ----------
 
 
-def test_the_profile_all_leaves_out_the_hr_pages_and_keeps_their_links_broken():
+def test_the_default_profile_leaves_out_the_hr_pages_and_unlinks_them():
     book = small_wiki({"alpha": "hr"})
-    everything = opened(okf.export_bundle(book, "fr", "hr", built_at=WHEN))
-    open_only = opened(okf.export_bundle(book, "fr", "all", built_at=WHEN))
+    everything = opened(okf.export_bundle(book, "fr", "all", built_at=WHEN))
+    open_only = opened(okf.export_bundle(book, "fr", built_at=WHEN))  # `no_hr`, the button's
+    assert open_only == opened(okf.export_bundle(book, "fr", "no_hr", built_at=WHEN))
     assert "source/alpha.md" in everything and "source/alpha.md" not in open_only
     assert header_of(everything["source/alpha.md"])["tags"] == ["llm-wiki", "source", "hr"]
     check_bundle(open_only)
-    # The concept both documents feed is HR too: its link stays in the page left, broken.
+    # The concept both documents feed is HR too: left out, its name stays as plain text in
+    # the page kept, so every link left resolves in the bundle.
     assert "concept/cellule.md" in everything and "concept/cellule.md" not in open_only
-    assert "[concept/cellule](../concept/cellule.md)" in open_only["source/beta.md"]
+    beta = open_only["source/beta.md"].partition("\n---\n")[2]
+    assert "cellule" in beta and "cellule.md" not in beta and "[[" not in beta
+    assert "[cellule](../concept/cellule.md)" in everything["source/beta.md"]
+    assert all(target in open_only for _, target in resolved_links(open_only))
     assert "source/alpha.md" not in open_only["index.md"]
     assert "source/alpha.md" in everything["index.md"]
+    assert "Alpha" not in open_only["index.md"]
 
 
 def test_a_wiki_with_no_page_and_an_unknown_profile_are_refused():
@@ -309,9 +362,10 @@ def test_a_wiki_with_no_page_and_an_unknown_profile_are_refused():
         okf.export_bundle(rag_wiki.Wiki(pages={}, concepts=[]), "fr")
     book = small_wiki({"alpha": "hr", "beta": "hr", "gamma": "hr"})
     with pytest.raises(ValueError, match="no page"):
-        okf.export_bundle(book, "fr", "all")
+        okf.export_bundle(book, "fr", "no_hr")
+    assert opened(okf.export_bundle(book, "fr", "all", built_at=WHEN))
     with pytest.raises(ValueError, match="profile"):
-        okf.export_bundle(small_wiki(), "fr", "admin")  # type: ignore[arg-type]
+        okf.export_bundle(small_wiki(), "fr", "hr")  # type: ignore[arg-type]
 
 
 def test_the_export_is_pure_and_the_same_for_the_same_input(tmp_path, monkeypatch):
@@ -329,6 +383,9 @@ def test_the_export_is_pure_and_the_same_for_the_same_input(tmp_path, monkeypatc
 def test_the_index_and_the_log_speak_the_language_of_the_session(lang):
     files = opened(okf.export_bundle(exemplia(lang), lang, built_at=WHEN))
     check_bundle(files)
+    # The button's export (no HR page) of Exemplia: every link left resolves in the bundle.
+    assert "source/grille-remunerations.md" not in files
+    assert all(target in files for _, target in resolved_links(files))
     heading = {"fr": "# Pages des sources", "en": "# Source pages", "de": "# Quellenseiten"}[lang]
     assert heading in files["index.md"]
     log_title = {"fr": "Journal des modifications", "en": "Change log", "de": "Änderungsprotokoll"}
@@ -368,10 +425,38 @@ def test_the_route_downloads_the_zip_of_the_small_corpus(session):
     files = opened(answer.content)
     check_bundle(files)
     assert header_of(files["index.md"])["license"] == "Apache-2.0"
-    assert set(files) >= {"index.md", "log.md"}
-    only_open = opened(client.get("/api/rag_lab/wiki/okf?profile=all").content)
-    assert len(only_open) <= len(files)
+    assert set(files) >= {"index.md", "log.md", "source/teletravail.md"}
     assert client.get("/api/rag_lab/wiki/okf?profile=root").status_code == 422
+    assert client.get("/api/rag_lab/wiki/okf?profile=hr").status_code == 422  # the old name
+
+
+def test_the_route_leaves_out_the_hr_pages_unless_asked_for_all(session):
+    content = session._rag_content
+    docs = [
+        d.model_copy(update={"audience": "hr"}) if d.id == "teletravail" else d
+        for d in content.documents
+    ]
+    session._rag_content = content.model_copy(update={"documents": docs})
+    client = client_for(session)
+    default = opened(client.get("/api/rag_lab/wiki/okf").content)
+    no_hr = opened(client.get("/api/rag_lab/wiki/okf?profile=no_hr").content)
+    everything = opened(client.get("/api/rag_lab/wiki/okf?profile=all").content)
+    assert "source/teletravail.md" not in default and "source/mots-de-passe.md" in default
+    assert set(no_hr) == set(default)
+    assert "source/teletravail.md" in everything and set(default) < set(everything)
+    assert session._rag_lab_contexts()["wiki"]["okf_blocked_text"] is None
+
+
+def test_a_wiki_of_hr_pages_only_says_the_export_leaves_them_out(session):
+    content = session._rag_content
+    docs = [d.model_copy(update={"audience": "hr"}) for d in content.documents]
+    session._rag_content = content.model_copy(update={"documents": docs})
+    reason = session._rag_lab_contexts()["wiki"]["okf_blocked_text"]
+    assert reason and "réservés aux RH" in reason and "aucune page" not in reason
+    client = client_for(session)
+    answer = client.get("/api/rag_lab/wiki/okf")
+    assert answer.status_code == 409 and answer.json()["detail"] == reason
+    assert client.get("/api/rag_lab/wiki/okf?profile=all").status_code == 200
 
 
 def test_the_learners_own_text_leaves_the_license_out(session):
@@ -438,10 +523,10 @@ def test_the_sheet_is_really_translated():
         assert len(values) == 3, field
 
 
-def test_every_url_of_the_sheet_is_in_the_literature_of_the_spec():
-    if not LITERATURE.exists():
+def test_every_url_of_the_sheet_is_in_the_sources_of_the_spec():
+    if not SPEC.exists():
         pytest.skip("dossier de specs absent")
-    known = set(re.findall(r"\((https://[^)]+)\)", LITERATURE.read_text(encoding="utf-8")))
+    known = set(re.findall(r"\((https://[^)]+)\)", SPEC.read_text(encoding="utf-8")))
     for lang in LANGS:
         for source in rag_lab.load_lab_content(lang).wiki_okf.sources:
             assert source.url in known, (lang, source.url)
@@ -454,3 +539,4 @@ def test_the_okf_messages_exist_in_the_three_languages():
         assert "{" not in msg("rag_lab.okf.description", lang, pages=3)
         assert msg("rag_lab.okf.log_entry", lang, pages=3, version="1.2.3").count("3") >= 1
         assert msg("session.rag_lab.okf_empty", lang)
+        assert msg("session.rag_lab.okf_only_hr", lang)

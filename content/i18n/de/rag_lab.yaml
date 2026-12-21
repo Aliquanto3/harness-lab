@@ -1147,8 +1147,8 @@ sheets:
 # OKF-Spezifikation v0.3 (github.com/open-knowledge-format/open-knowledge-format, SPEC.md) und
 # die Seite von AGENTS.md (agents.md).
 wiki_okf:
-  button_text: "Als OKF exportieren"
-  hint_text: "Lädt das Wiki als Zip-Datei mit Markdown-Seiten im OKF-Format herunter. Nichts verlässt Ihren Rechner."
+  button_text: "Als OKF exportieren, ohne die Personalseiten"
+  hint_text: "Lädt das Wiki als Zip-Datei mit Markdown-Seiten im OKF-Format herunter, ohne die Seiten aus Dokumenten, die der Personalabteilung vorbehalten sind: Ein Link auf eine davon wird zu ihrem bloßen Namen. Nichts verlässt Ihren Rechner."
   failed_text: "Der Export ist fehlgeschlagen: Versuchen Sie es erneut."
   title_text: "OKF, ein Format zum Austausch von Wissen"
   what_text: "OKF (Open Knowledge Format) ist ein Ordner mit Markdown-Dateien, jede mit einem Kopf, der sagt, wovon sie handelt, woher sie stammt und wer sie geschrieben hat. Es wird kein Werkzeug verlangt: Wer eine Textdatei öffnen kann, kann sie lesen."

@@ -873,6 +873,17 @@ def _ms(seconds: float) -> int:
     return round(seconds * 1000)
 
 
+def _okf_blocked(book: rag_wiki.Wiki, profile: str) -> Message | None:
+    """Q13: why the OKF export of `profile` would be empty (no page at all, or only pages of
+    `hr` audience that `no_hr` leaves out), else `None`."""
+    listed = book.listed()
+    if not listed:
+        return Message("session.rag_lab.okf_empty")
+    if profile == "no_hr" and all(p.audience == "hr" for p in listed):
+        return Message("session.rag_lab.okf_only_hr")
+    return None
+
+
 @dataclass(frozen=True)
 class CaseConfigSnapshot:
     """V1.5 story 4: the configuration an agent cases' run restores at its end."""
@@ -12265,7 +12276,7 @@ class AppSession:
         audiences = {d.id: d.audience for d in content.documents}
         book = rag_wiki.load_wiki(documents, lang, config.rag_lab_dir(), audiences)
         findings = rag_wiki.lint(book, documents, lang)
-        okf_blocked = None if book.listed() else Message("session.rag_lab.okf_empty")
+        okf_blocked = _okf_blocked(book, "no_hr")  # the button's profile
         rebuilt = book.rebuilt
         mark = (
             rag_lab._t("wiki.mark_rebuilt", lang, model=rebuilt.model)
@@ -12337,11 +12348,12 @@ class AppSession:
             "error_text": book.error,
         }
 
-    def export_rag_lab_wiki_okf(self, profile: Literal["all", "hr"] = "hr") -> bytes:
+    def export_rag_lab_wiki_okf(self, profile: Literal["no_hr", "all"] = "no_hr") -> bytes:
         """`GET /api/rag_lab/wiki/okf` (Q13): the wiki read now, as an OKF bundle (a zip in
-        memory, nothing written). Refused (409) when the wiki has no page. The root header
-        names the license of the shipped corpus only while the work copy adds or appends
-        nothing: the learner's own text carries none."""
+        memory, nothing written). Refused (409) when the profile leaves no page. The root
+        header names the license of the shipped corpus only while the work copy adds or
+        appends nothing: the learner's own text carries none. No lock, any state: it only
+        reads, like the Wiki card, and a rebuild replaces its file whole (`_replace`)."""
         content = self._rag_content
         lang = self._language
         if content is None:
@@ -12351,6 +12363,9 @@ class AppSession:
         audiences = {d.id: d.audience for d in content.documents}
         book = rag_wiki.load_wiki(documents, lang, config.rag_lab_dir(), audiences)
         own_text = bool(copy.added or copy.appended)
+        blocked = _okf_blocked(book, profile)
+        if blocked is not None:
+            raise SendRefused(blocked)
         try:
             return rag_okf.export_bundle(
                 book, lang, profile, license=None if own_text else rag_okf.SHIPPED_LICENSE
