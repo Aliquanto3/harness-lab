@@ -489,3 +489,5 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 03:45 · J6 · review · passe 1 lancée (Opus) · 6b205ceb
 - 2026-12-21 03:56 · J6 · review · passe 1 (Opus) : 2 Important corrigés (chargement en cours de l'ancien embedding gardé après la bascule ; autre modèle pouvant écrire l'index livré si [rag.embedding] invalide), 4 low corrigés, 2 rejetés ; 7268 tests, E2E rag rag_lab_no_index 79/79, other_models 53/53 · 9a8ace69
 - 2026-12-21 03:56 · J6 · review · passe 2 lancée (Sonnet, ciblée) · 9a8ace69
+- 2026-12-21 03:56 · J12 · CI · verte · 8f1a0de8
+- 2026-12-21 03:56 · J12 · fusion · PR #311 MERGED 29f09988 · 29f09988

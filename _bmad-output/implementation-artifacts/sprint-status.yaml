@@ -84,7 +84,7 @@ development_status:
   j5-modele-actif-categorie-reranking-decision: done
   j6-embedding-actif-reconstruction-index: in-progress
   j7-boutons-telechargement-disperses-alignes-onglet: done
-  j12-documentation-onglet-autres-modeles: in-progress
+  j12-documentation-onglet-autres-modeles: done
   j8-amendement-architecture-embedding-reranking-cloud: review
   j9-embedding-cloud-brique-rag: backlog
   j10-avertissement-corpus-part-hors-poste: backlog
