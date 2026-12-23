@@ -1,0 +1,154 @@
+{
+ "tier": "rule",
+ "status": "measured",
+ "rows": [
+  {
+   "prompt": "p01",
+   "expected": "leger",
+   "label": "leger",
+   "ms": 0.012
+  },
+  {
+   "prompt": "p02",
+   "expected": "leger",
+   "label": "leger",
+   "ms": 0.004
+  },
+  {
+   "prompt": "p03",
+   "expected": "leger",
+   "label": "leger",
+   "ms": 0.005
+  },
+  {
+   "prompt": "p04",
+   "expected": "leger",
+   "label": "leger",
+   "ms": 0.003
+  },
+  {
+   "prompt": "p05",
+   "expected": "leger",
+   "label": "fort",
+   "ms": 0.007
+  },
+  {
+   "prompt": "p06",
+   "expected": "leger",
+   "label": "fort",
+   "ms": 0.007
+  },
+  {
+   "prompt": "p07",
+   "expected": "leger",
+   "label": "leger",
+   "ms": 0.004
+  },
+  {
+   "prompt": "p08",
+   "expected": "leger",
+   "label": "leger",
+   "ms": 0.004
+  },
+  {
+   "prompt": "p09",
+   "expected": "leger",
+   "label": "leger",
+   "ms": 0.003
+  },
+  {
+   "prompt": "p10",
+   "expected": "leger",
+   "label": "leger",
+   "ms": 0.002
+  },
+  {
+   "prompt": "p11",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.002
+  },
+  {
+   "prompt": "p12",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.001
+  },
+  {
+   "prompt": "p13",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.003
+  },
+  {
+   "prompt": "p14",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.003
+  },
+  {
+   "prompt": "p15",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.003
+  },
+  {
+   "prompt": "p16",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.006
+  },
+  {
+   "prompt": "p17",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.004
+  },
+  {
+   "prompt": "p18",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.005
+  },
+  {
+   "prompt": "p19",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.004
+  },
+  {
+   "prompt": "p20",
+   "expected": "fort",
+   "label": "fort",
+   "ms": 0.003
+  }
+ ],
+ "ram_added_mb": 0,
+ "rule": {
+  "length_chars": 170,
+  "keywords": [
+   "compare",
+   "analyse",
+   "audit",
+   "plan ",
+   "étapes",
+   "stratégie",
+   "synthèse",
+   "rédige",
+   "démontre",
+   "explique pas à pas",
+   "justifie",
+   "recommande",
+   "chronologie",
+   "scénario",
+   "pourquoi",
+   "reconstitue",
+   "regroupe"
+  ]
+ },
+ "platform": "Windows-11-10.0.26300-SP0",
+ "python": "3.13.15",
+ "target_pc": false,
+ "note": "poste de dev, à remesurer sur le PC cible",
+ "at": "2026-12-20T22:45:29+00:00"
+}
