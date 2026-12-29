@@ -1,6 +1,6 @@
 # Retours d'Anaël du 2026-12-29 : constats, propositions, décisions
 
-Maquettes : `maquettes.html` (même dossier). Statut : maquettes validées le 2026-12-29. Stories : `_bmad-output/specs/spec-harness-lab-retours-2026-12-29/` (lot S, 22 stories). Aucun code de l'application modifié.
+Maquettes : `maquettes.html` (même dossier). Statut : maquettes validées le 2026-12-29. Stories : `_bmad-output/specs/spec-harness-lab-retours-2026-12-29/` (lot S, 24 stories). Aucun code de l'application modifié.
 
 ## Décisions d'Anaël (2026-12-29)
 
@@ -65,3 +65,52 @@ Granite 4 350M, « La capitale de [pays] est la ville de », couche 27 sur 28. S
 - Avec un texte libre en français, Granite 350M donne souvent une suite faible. Des phrases d'exemple choisies restent nécessaires.
 - Essai fait sur un seul modèle, d'architecture dense. L'écran serait donc lié au modèle témoin.
 - Le rappel passe par une interface bas niveau du moteur : version à garder figée, test à prévoir.
+
+---
+
+# Deuxième partie : S11, RAG, MCP, Sécurité
+
+Maquettes : `maquettes-rag-mcp-securite.html`. Statut : **à valider par Anaël**. Seules S11, S23 et S24 sont écrites ; les autres stories attendent la validation.
+
+## Décision d'Anaël
+
+- **S11 acceptée** : calcul sur le texte de l'apprenant, Granite 350M par défaut, plus quelques modèles un peu plus gros et meilleurs en français, selon la mémoire du PC.
+
+## Constats vérifiés (v2.8.0)
+
+- **RAG, étapes « 8/8 ».** `playFrames` (`rag.js`) ne donne au pas-à-pas que les étapes déjà atteintes ; le total affiché est donc leur nombre. La visite sans exécution affiche bien 10.
+- **RAG, cache de Claude.** `window-picker.js` sert au Harnais et au RAG et dessine toujours ce réglage, quel que soit le modèle actif.
+- **RAG, barres d'Évaluer.** Bug : `.rag-eval-bar-fill` est un `span` en ligne, `width` et `height` n'ont pas d'effet. Largeur mesurée : 0 px, pour des valeurs de 44 à 88 %. Toutes les barres sont vides.
+- **RAG, données d'Évaluer.** Le jeu est écrit à la main (`provenance: constructed`), aucun modèle n'a été lancé, et la référence est une proposition (`annotated_by: draft`) qu'Anaël doit encore valider.
+- **Longueur à 1366 × 768.** Construire 3,5 écrans et 1 091 mots ; Attaquer 5,5 et 1 909 ; Évaluer 9,6 et 3 676 ; Référence 4,4 (58 fiches) ; Sécurité 3,6 et 1 035.
+- **MCP.** La brique MCP du Harnais ne donne que les outils. Ressources et prompts n'existent que dans l'atelier. Seul le glossaire local en propose (une ressource, un prompt).
+- **Sécurité.** « Le document piégé » est dans Harnais, catégorie 6 (Sécurité), premier scénario.
+
+## S11 : modèles essayés
+
+PC de développement, CPU, 4 fils, llama-cpp-python 0.3.35. Script : `essai-plusieurs-modeles.txt`. Notes : slm-quality-bench 0.6.1, sans raisonnement, sur 100. Le débit est mesuré avec la lecture active.
+
+| Modèle | Note globale | Rédaction en français | Fichier | Débit | Ce qu'on peut lire |
+|---|---|---|---|---|---|
+| Granite 4 350M (BF16) | 25 | 41 | 675 Mo | 34 à 41 tokens/s | Tout : 28 couches, « regarder » et « calculer » |
+| Qwen3.5 0.8B (Q8) | 37 | 60 | 774 Mo | 31 à 33 | Chaque couche, mais l'attention sur 6 couches sur 24 seulement |
+| Gemma 3 1B (Q4) | non notée | non notée | 777 Mo | 28 à 30 | Les 26 couches et leur attention ; dernière lecture à corriger (jusqu'à 19 points d'écart) |
+| MiniCPM5 2B (Q4) | 61 | 69 | 1 488 Mo | 18 | Tout : 42 couches, « regarder » et « calculer » |
+| LFM3 1.7B | 51 | 80 | 1,1 Go | — | Rien : le moteur embarqué ne le charge pas |
+
+- **Qwen3.5 0.8B** écrit mieux que Granite 350M, mais il boucle vite en texte brut, et trois couches sur quatre n'ont pas d'attention à montrer. Le film « regarder, calculer » y serait faux.
+- **MiniCPM5 2B** est le meilleur candidat mesuré : lecture complète et bonne note. La réponse n'apparaît qu'à la 42e et dernière couche, ce qui rend le film moins parlant.
+- **Mémoire.** Pic du script : 1,7 Go (Granite) à 4,1 Go (MiniCPM5), car la table des mots est dépliée en entier. La lecture finale devra l'éviter.
+- **Pas encore mesurés, à télécharger** : Granite 4.0 1B (1,0 Go, même famille que le témoin, déjà connu de l'installateur), Granite 4.2 3B (rédaction 84, 2,4 Go) et Ministral 3 3B (rédaction 87, 2,6 Go).
+
+## Propositions
+
+1. **RAG, onglet « 0 Découvrir »** : le modèle seul contre le modèle avec les documents, les 27 fichiers lisibles d'un clic, puis Indexing et Retrieval en deux phrases.
+2. **RAG, Construire** : « Étape 8 sur 10, en cours », total fixe dès le départ, une phrase sur l'étape.
+3. **RAG, Comparer** : textes dictés par Anaël, onglets de couleur repris dans le texte, « Dernière exécution » au lieu de « Courante », avertissement si les deux colonnes montrent la même exécution.
+4. **RAG, Attaquer** : déplacé dans Sécurité, une attaque à la fois, sans puis avec protection.
+5. **RAG, Évaluer** : l'apprenant note lui-même une réponse, puis compare avec les juges ; trois mesures en barres ; le reste replié.
+6. **RAG, Référence** : grille de sept familles, filtre, fiche en fenêtre superposée.
+7. **MCP, trois fenêtres** : Se connecter ; Les échanges ; Ce que le harnais voit (outils, ressources, prompts, à essayer d'un clic). « Architecture » et « Révision du protocole » repliées dans la première.
+8. **Harnais** : bouton « + MCP » près de la saisie, pour joindre une ressource ou remplir un prompt.
+9. **Sécurité, cinq sous-onglets** : Piéger l'agent, Piéger le RAG, Les protections, Le journal, Limites et loi (frise horizontale). Un encadré « À faire / À retenir » ouvre chaque exercice.

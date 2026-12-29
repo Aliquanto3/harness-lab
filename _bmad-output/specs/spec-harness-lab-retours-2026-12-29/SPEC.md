@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-retours-2026-12-29
-status: 'prête ; maquettes validées par Anaël le 2026-12-29 ; une décision ouverte (S11), qui ne bloque pas les autres stories'
+status: 'prête pour S1 à S24 ; maquettes LLM, briques et modèles validées le 2026-12-29 ; maquettes RAG, MCP et Sécurité à valider, leurs stories seront ajoutées ensuite'
 created: '2026-12-29'
 companions:
   - stories.yaml
@@ -9,6 +9,7 @@ sources:
   - docs/retours-2026-12-29/maquettes.html
   - docs/retours-2026-12-29/essai-couches.txt
   - docs/retours-2026-12-29/essai-cacher-un-mot.txt
+  - docs/retours-2026-12-29/essai-plusieurs-modeles.txt
 ---
 
 > **Contrat canonique.** Ce SPEC et `stories.yaml` disent quoi construire, tester et valider pour le **lot S**. La maquette fait foi pour la disposition et les textes français, `retours.md` pour les constats et les mesures. Points de départ relus le 2026-12-29 sur `main` 9f9f7c75 (v2.8.0) : chaque story les relit avant de coder.
@@ -27,6 +28,7 @@ Trois écrans gênent la démonstration. Dans l'atelier LLM, l'étape Transforma
 | Anaël, 2026-12-29 | Granite 4 350M imposé dans « Dans le modèle » ; modèle actif dans « Autour du modèle ». | S3 à S8 |
 | Anaël, 2026-12-29 | Installation complète par défaut, repli sur la base. | S12, S13 |
 | Anaël, 2026-12-29 | Même tiroir à droite et résumé au survol pour les briques et les modèles. | S16, S17, S19, S20 |
+| Anaël, 2026-12-29 | Le calcul sur le texte de l'apprenant est accepté : Granite 350M par défaut, modèles plus grands selon le PC. | S11, S24 |
 | Choix technique | La Transformation affiche des **mesures enregistrées** du modèle témoin, sur trois phrases fixes. Les écrans validés n'ont besoin de rien d'autre, et l'application n'appelle pas l'interface bas niveau du moteur. | S2, S9, S10. Le calcul en direct sur un texte libre est S11. |
 | Choix technique | Le texte par défaut de l'Entrée devient « La capitale de la France est la ville de », la phrase de la Transformation. « Janvier, février, mars, », montré dans la maquette, reste un exemple proposé d'un clic. | S5. Les quatre étapes partent du même texte. |
 
@@ -70,13 +72,13 @@ Trois écrans gênent la démonstration. Dans l'atelier LLM, l'étape Transforma
 | Fichier | Stories, dans l'ordre |
 |---|---|
 | `static/llm.js`, `llm.html`, `llm.css` | S4, S5, S6, S7, S8 |
-| `static/llm-transfo.js` (créé par S4) | S9, S10, S11 |
+| `static/llm-transfo.js` (créé par S4) | S9, S10, S11, S24 |
 | `content/llm_lab.yaml`, `session/llm_lab.py` | S4, S5, S9, S6, S10, S7, S8 : sections distinctes, rebase avant revue |
 | `static/app.js`, `app.css` | S17, S13 |
 | `static/diagnostic.html` | S19, S21 |
 | `static/other-models.js` | S20 |
-| `session/app_session.py` | S3, S8, S11, S13, S15, S20 : régions distinctes, rebase avant revue |
-| `harness-lab.toml` | S2, S3, S15, S21 : une à la fois |
+| `session/app_session.py` | S3, S8, S11, S13, S15, S20, S24 : régions distinctes, rebase avant revue |
+| `harness-lab.toml` | S2, S3, S15, S21, S24 : une à la fois |
 | `config.py` | S1, S3, S15, S21 : une à la fois |
 | `content/bricks/*.yaml` | S16, S18, S15 |
 
@@ -86,15 +88,16 @@ Au plus 3 stories en développement à la fois.
 
 | Vague | Stories | Après |
 |---|---|---|
-| V0 | S1 · S2 ★ (mixte) · S16 | — |
+| V0 | S1 · S2 ★ (mixte) · S16 · S23 | — |
 | V1 | S4 · S12 ★ · S17 ★ | S12 ← S2 ; S17 ← S16 |
 | V2 | S3 ★ · S9 ★ · S19 ★ | S3 ← S2 ; S9 ← S2, S4 ; S19 ← S16 |
 | V3 | S5 · S13 · S14 (mixte) | S5 ← S3, S4 ; S13 ← S12, S17 |
 | V4 | S6 · S10 · S20 | S6 ← S5 ; S10 ← S9 ; S20 ← S1, S16 |
 | V5 | S7 · S18 · S21 | S7 ← S6 ; S18 ← S17 ; S21 ← S19 |
 | V6 | S8 · S15 (sous condition) | S8 ← S7 ; S15 ← S14 lu, S13, S18 |
-| V7 | S11 (sous condition) | S11 ← S3, S10, décision 1 |
-| V8 | S22 (mixte) | toutes |
+| V7 | S11 ★ | S11 ← S3, S10 |
+| V8 | S24 ★ (mixte) | S24 ← S11 |
+| V9 | S22 (mixte) | toutes |
 
 ★ : story à risque ou multi-couches, sur Opus. Chemin critique : S2 → S3 → S5 → S6 → S7 → S8.
 
@@ -109,7 +112,9 @@ Au plus 3 stories en développement à la fois.
 | Briques compactes, résumé au survol, détail à droite avec flèches | S16, S17 |
 | Hooks, Garde-fous et Compression trop verbeux | S18 |
 | LLM § 1 : découpage sans effet visible, compteur sur 2 000 | S5 |
-| LLM § 2 : Transformation | S2, S9, S10 (S11 en option) |
+| LLM § 2 : Transformation | S2, S9, S10, S11, S24 |
+| RAG : barres vides, étapes « 8/8 », cache de Claude | S23 |
+| RAG, MCP, Sécurité : le reste | Après validation des maquettes |
 | LLM § 3 : texte choisi, où trouver top-k, top-p et min-p | S5 |
 | LLM § 4 : flèches, ordre, second sous-onglet | S4, S7 |
 | LLM § 5 : ce qui lance la lecture | S7 |
@@ -125,15 +130,8 @@ Au plus 3 stories en développement à la fois.
 
 - **Modèles dans une image Docker.** La seule image prévue est celle du serveur partagé (I9, AD-39), qui exclut les modèles locaux. L'idée d'un volume rempli au premier démarrage vaudra pour une image locale, si elle est décidée un jour.
 - Le premier lancement long avec beaucoup de modèles Ollama, constaté pendant l'étude mais hors des retours : inscrit dans `deferred-work.md`.
-- Une Transformation pour un autre modèle que le témoin.
+- Refaire les six pas mesurés pour un autre modèle que le témoin. Un modèle plus grand ne sert qu'au texte de l'apprenant (S24).
 - Le changement de version de llama-cpp-python (N5). S2 enregistre la version employée ; une nouvelle version ne périme pas les mesures.
-
-## Décision à trancher
-
-**1. Transformation sur le texte de l'apprenant (S11) : la faire ?**
-*Contexte.* Les six pas validés montrent trois phrases mesurées à l'avance. Si l'apprenant tape un autre texte dans l'Entrée, la Transformation garde sa phrase d'exemple et le dit.
-*Options.* a. En rester là : écran identique pour tous, aucun risque technique ; mais l'apprenant ne voit pas les couches agir sur ses mots. b. Ajouter S11 : un bouton « Essayer avec mon texte » dans « 28 fois » et « Le film », calculé en environ une seconde sur le PC de développement. Elle s'appuie sur une interface bas niveau du moteur, qui peut casser à une mise à jour, et Granite 350M donne souvent une suite faible en français.
-*Recommandation.* **a** maintenant, et reprendre S11 après avoir vu les six pas en démonstration.
 
 ## Success signal
 

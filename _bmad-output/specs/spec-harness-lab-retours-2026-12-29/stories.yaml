@@ -1,6 +1,6 @@
 # Stories du lot S : retours d'Anaël du 2026-12-29 (docs/retours-2026-12-29/), écrites le même jour
 # après validation des maquettes. Effort : S ou M. Points de départ relus sur main 9f9f7c75 (v2.8.0) ;
-# chaque story les relit avant de coder. Contrats partagés, ordre et décision ouverte : SPEC.md.
+# chaque story les relit avant de coder. Contrats partagés, ordre : SPEC.md.
 # Chemins courts : static/ = src/harness_lab/web/static/ ; les autres .py sont sous src/harness_lab/.
 
 # ---------- Correction indépendante ----------
@@ -353,19 +353,20 @@
   wave: V4
 
 - id: "S11"
-  title: "Transformation avec le texte de l'apprenant (sous condition : décision 1)"
+  title: "Transformation avec le texte de l'apprenant"
   description: >-
-    Effort M. À risque. Ne part que si Anaël choisit l'option b. Dans « 28 fois » et « Le film », un
-    bouton « Essayer avec mon texte » lit les couches du témoin sur le texte de l'Entrée. Limite :
-    64 tokens. Les pas 1, 2, 3 et 5 gardent les phrases mesurées.
+    Effort M. À risque. Acceptée par Anaël le 2026-12-29. Dans « 28 fois » et « Le film », un bouton
+    « Essayer avec mon texte » lit les couches du témoin (Granite 4 350M) sur le texte de l'Entrée.
+    Limite : 64 tokens. Les pas 1, 2, 3 et 5 gardent les phrases mesurées.
   spec_checkpoint: true
   invoke_dev_with: >-
     Opus. Moteur dédié à la lecture, ouvert avec `cb_eval` et flash_attn=False, dans models/ ; ne pas
     modifier `LlamaCppEngine` ni remplacer globalement `llama_context_default_params`. Lire les poids
-    sans dépendance nouvelle. Contrôle au chargement : la dernière lecture redonne la sortie du moteur
-    à 1 point près, sinon la fonction se grise avec sa raison. Budget mémoire par `LoadRegistry`.
-    Une fiche courte est à écrire et à faire relire avant le code. Tests : test_llama_engine.py, un
-    test `model`.
+    sans dépendance nouvelle et sans déplier toute la table des mots en float32 (pic mesuré : 1,7 Go
+    pour un fichier de 675 Mo). Contrôle au chargement : la dernière lecture redonne la sortie du
+    moteur à 1 point près, sinon la fonction se grise avec sa raison. Budget mémoire par
+    `LoadRegistry`. Une fiche courte est à écrire et à faire relire avant le code. Le nombre de couches
+    vient du modèle, jamais d'une constante 28 (S24). Tests : test_llama_engine.py, un test `model`.
   acceptance:
     - >-
       Given un texte de 20 tokens et le témoin prêt, When on clique le bouton, Then les 28 lectures
@@ -376,6 +377,64 @@
   names_to_create: []
   depends_on: ["S3", "S10"]
   wave: V7
+
+- id: "S24"
+  title: "Transformation avec un modèle plus grand, selon le PC (mixte)"
+  description: >-
+    Effort M. À risque. Pour le texte de l'apprenant seulement, une liste propose Granite 4 350M (par
+    défaut) et deux modèles plus grands au plus, meilleurs en français. Un modèle trop gros pour la
+    mémoire libre est grisé avec sa raison. Les phrases mesurées restent celles du témoin. Première
+    étape : mesurer Granite 4.0 1B, Granite 4.2 3B et Ministral 3 3B, puis retenir au plus un modèle
+    de taille moyenne et un grand. MiniCPM5 2B, déjà mesuré, est le grand par défaut.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Mesure par docs/retours-2026-12-29/essai-plusieurs-modeles.txt. Télécharger Granite 4.0 1B
+    depuis l'adresse épinglée d'install.ps1 ; pour les deux autres, seulement si Anaël l'a autorisé.
+    Admission : licence ouverte, chaque couche lisible avec son attention et son état entre les deux
+    gestes, dernière lecture à 1 point de la sortie, bonne capitale sur les trois phrases, au moins
+    8 tokens/s. Qwen3.5 0.8B est écarté : 6 couches sur 24 ont une attention. Déclaration à côté de
+    `[llm_lab.witness]` ; mémoire par `LoadRegistry`. Même dépendance interdite que S11.
+  acceptance:
+    - >-
+      Given un PC dont la mémoire libre ne suffit pas au grand modèle, When on ouvre la liste, Then il
+      est grisé avec la mémoire manquante et Granite 350M reste choisi.
+    - >-
+      Given un modèle admis de 42 couches, When on lance « Essayer avec mon texte », Then le pas
+      « 28 fois » et le film disent et montrent 42 couches.
+    - >-
+      Given un candidat qui rate un critère d'admission, When la mesure finit, Then il n'est pas
+      proposé et le rapport dit lequel.
+  names_to_create: []
+  depends_on: ["S11"]
+  wave: V8
+
+# ---------- RAG : corrections sans maquette ----------
+- id: "S23"
+  title: "RAG : barres vides, total des étapes, cache de Claude"
+  description: >-
+    Effort S. Trois défauts constatés le 2026-12-29. Les barres d'Évaluer ont une largeur nulle. Le
+    pas-à-pas affiche « Étape 8 / 8 » pendant une exécution de dix étapes. Le réglage « Cache de prompt
+    de Claude » apparaît alors que le modèle actif n'est pas Claude.
+  invoke_dev_with: >-
+    Sonnet. rag.css:2434 (`.rag-eval-bar-fill`, span en ligne : `display: block`). rag.js:1359
+    (`playFrames`) et diagram.js:250 : le pas-à-pas reçoit le nombre d'étapes prévu, distinct des
+    étapes atteintes ; « suivant » reste borné aux étapes atteintes ; les autres pages qui emploient
+    `createStepper` ne changent pas. window-picker.js:80 : réglage caché si le modèle actif n'est pas
+    un modèle Claude, sans effacer la valeur enregistrée ; il revient au changement de modèle. Vaut
+    pour le Harnais et le RAG. Le scénario `cache_claude` doit rester jouable.
+  acceptance:
+    - >-
+      Given une valeur de 0,75, When on ouvre Évaluer, Then la barre occupe 75 % de sa piste, mesuré
+      dans le navigateur à 2 points près.
+    - >-
+      Given une chaîne de dix étapes en cours à la huitième, When on lit le pas-à-pas, Then il dit
+      « Étape 8 / 10 » ; après un échec à la huitième, il dit toujours 10.
+    - >-
+      Given un modèle local actif, When on ouvre « Fenêtre », Then le cache de Claude n'apparaît pas ;
+      avec un modèle Claude, il apparaît avec la valeur enregistrée.
+  names_to_create: []
+  depends_on: []
+  wave: V0
 
 # ---------- Installation ----------
 - id: "S12"
@@ -731,5 +790,5 @@
       « calculer » est au rapport, avec les points restés confus.
   names_to_create: []
   done_checkpoint: true
-  depends_on: ["S5", "S6", "S7", "S8", "S10", "S12", "S13", "S17", "S18", "S19", "S20", "S21"]
-  wave: V8
+  depends_on: ["S5", "S6", "S7", "S8", "S10", "S12", "S13", "S17", "S18", "S19", "S20", "S21", "S23", "S24"]
+  wave: V9
