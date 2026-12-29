@@ -232,3 +232,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:19 · S34 · review · passe 2 ciblée (Sonnet) : 1 medium corrigé (erreur du SDK sans borne) ; fusion à la CI verte · 226bd4e5
 - 2026-12-29 17:23 · S10 · dev · fini, 97 vérifications E2E, 0 échec · 5d6294c3
 - 2026-12-29 17:23 · S10 · PR · #345 ouverte, second avis lancé (Haiku) · 5d6294c3
+- 2026-12-29 17:23 · S20 · dev · lancé, empilé sur la branche de S19 · 98963eb9
