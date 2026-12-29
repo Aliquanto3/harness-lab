@@ -888,7 +888,7 @@ export function renderTransfoNote() {
 const visibleLines = (value) => (value.trim() ? value.replace(/\s*\n\s*/g, " ↵ ") : visibleBlanks(value));
 const witnessState = () => (["ready", "loaded"].includes(store.witness?.state) ? "ready" : (store.witness?.state ?? "unknown"));
 
-// Why no reading can start now, or null. `pending`: greyed for a moment, without a word.
+// Why no reading can start now, or null. (Another request in flight only greys the button.)
 function mineReason() {
   if (witnessState() !== "ready") return store.witness?.reason_text || s("mine.checking_text");
   if (!mine.check) return s("mine.checking_text");
@@ -937,6 +937,7 @@ async function askCheck() {
     return renderMine();
   }
   const ticket = (mine.asking += 1);
+  const { reading: known } = mine;
   if (!mine.check?.available) mine.check = null;
   renderMine();
   let answer;
@@ -949,7 +950,8 @@ async function askCheck() {
   }
   if (ticket !== mine.asking) return;
   mine.check = answer;
-  if (answer.read === false && mine.reading && !store.pending.layers) {
+  // Dropped only when it was there before the question: one may have ended meanwhile.
+  if (answer.read === false && known && mine.reading === known && !store.pending.layers) {
     mine.reading = null;
     mine.note = null;
     if (mine.wanted) {

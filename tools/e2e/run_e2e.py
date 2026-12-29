@@ -18218,6 +18218,7 @@ def _film_my_text(r: Run) -> None:
         running = plain("#transfo-mine-status")
         end(7)
         ignored = plain("#transfo-step-title")
+        answer["read"] = True  # the session keeps it from now on
         end(1)
         expect(mine).to_have_attribute("aria-pressed", "true")
         state = page.evaluate(_FILM_STATE_JS)
@@ -18302,6 +18303,14 @@ def _film_my_text(r: Run) -> None:
             f"{country} {again} {third}",
         )
 
+        # The application reset: the reading is gone with the next check.
+        answer["read"] = False
+        step(6)
+        expect(mine).to_have_text("Essayer avec mon texte")
+        answer["read"] = True
+        step(4)
+        expect(mine).to_have_text("Mon texte")
+
         # The text changed: the one read is quoted, the new one offered; too long, it is refused.
         mine.click()
         page.fill("#llm-prompt", "Un autre texte")
@@ -18331,7 +18340,6 @@ def _film_my_text(r: Run) -> None:
                 ]
                 r.shot_element(f"s11-{theme}-{number}", "#stage-transfo")
         _pick_theme(page, "system")
-        answer["read"] = True  # kept by the session: found again after a reload
         for lang in ("fr", "en", "de"):
             page.set_viewport_size({"width": 1366, "height": 768})
             r.goto_app()
