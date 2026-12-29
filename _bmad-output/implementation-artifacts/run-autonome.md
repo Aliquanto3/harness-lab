@@ -448,3 +448,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 00:17 · S24 · CI · verte · da41b6c6
 - 2026-12-30 00:17 · S24 · fusion · PR #368 MERGED · 8addd913
 - 2026-12-30 00:17 · S22 · lecteur neuf lancé (Sonnet, hl-w11) sur la Transformation, film et grand modèle compris · 8addd913
+- 2026-12-30 00:20 · Z6 · CI · verte · 1ec66a34
