@@ -792,7 +792,7 @@ function phaseSummary(phase) {
   // A failure first, whatever the exchange (an `ask`'s `outcome` says its own end).
   if (end.status !== "ok" && !end.outcome) {
     const reason = end.error_text || (end.error_kind ? t(`mcp.error_kinds.${end.error_kind}`) : "");
-    return t("mcp.phase.failed", { reason });
+    return t("mcp.phase.failed", { reason: clip(reason, MAX_ABOUT) });
   }
   const time = duration(end.duration_ms);
   if (phase.exchange === "connect") {
@@ -806,7 +806,7 @@ function phaseSummary(phase) {
     const parts = [time, end.share_text, end.outcome ? t(`mcp.outcomes.${end.outcome}`) : null];
     return parts.filter(Boolean).join(" · ");
   }
-  if (end.status !== "ok") return t("mcp.phase.failed", { reason: end.error_text || "" });
+  if (end.status !== "ok") return t("mcp.phase.failed", { reason: clip(end.error_text || "", MAX_ABOUT) });
   return time;
 }
 
@@ -1156,11 +1156,15 @@ function placeBlocks() {
     const where = phase === out?.key ? "mcp-run-out" : phase === sent?.key ? "mcp-run-sent" : "mcp-other-blocks";
     places[where].push(node);
   }
+  let moved = false;
   for (const [id, nodes] of Object.entries(places)) {
     const place = $(id);
     if (!place) continue;
-    if (nodes.length !== place.children.length || nodes.some((node, i) => node !== place.children[i])) place.replaceChildren(...nodes);
+    if (nodes.length === place.children.length && nodes.every((node, i) => node === place.children[i])) continue;
+    place.replaceChildren(...nodes);
+    moved = true;
   }
+  if (moved) renderModelReveal(revealedAt(shownIndex));
   const title = $("mcp-others-title");
   if (title) title.hidden = !places["mcp-other-blocks"].length;
 }
@@ -1328,7 +1332,8 @@ function renderModelReveal(seen) {
   const toolsShown = [...seen.keys].some((key) => store.model?.arrows.find((a) => a.key === key)?.mv === "tools");
   for (const node of $("mcp-harness-body").querySelectorAll("[data-mv]")) {
     const key = node.dataset.mv;
-    const on = key === "tools" ? toolsShown : seen.keys.has(key);
+    // Under the form, a context stays shown at any step replayed: its button sends it.
+    const on = key === "tools" ? toolsShown : seen.keys.has(key) || Boolean(node.closest("#mcp-run"));
     reveal(node, on);
     node.classList.toggle("mcp-ahead", !on);
   }
@@ -1361,7 +1366,7 @@ function renderNow() {
   let lead = "";
   let said = text("tools_empty_text");
   if (step) {
-    lead = t(connect ? "mcp.now.step" : "mcp.now.live");
+    lead = t(connect || !stepper?.live ? "mcp.now.step" : "mcp.now.live");
     said = text(`steps.${step}`);
   } else if (failed) {
     said = t("mcp.model.failed", { server: serverLabel(connect.server) });
@@ -1940,7 +1945,7 @@ function renderCommands() {
   const open = connection();
   const phase = store.model?.phases[0];
   const waiting = phase?.exchange === "connect" && !store.model.connect;
-  const key = open || waiting ? `${phase.key}:${open ? "open" : "waiting"}` : null;
+  const key = open || waiting ? `${phase.key}:${phase.server}:${open ? "open" : "waiting"}` : null;
   if (key !== commandsKey) {
     commandsKey = key;
     forms.clear();
@@ -2097,9 +2102,11 @@ function shownPhases() {
     resources: (p) => p.exchange === "read" && p.start.uri === name,
     prompts: (p) => p.exchange === "prompt" && p.start.prompt === name,
   }[item.kind];
-  // What would be sent: the last one that succeeded.
-  const ready = item.kind === "tools" ? null : last((p) => test(p) && p.end?.status === "ok");
-  return { out: last(test), ready, sent: ready && last((p) => p.exchange === "ask" && p.start.of === ready.key) };
+  const out = last(test);
+  // What would be sent: the text shown under the form, never an earlier one that a failed or
+  // running exchange replaced there.
+  const ready = item.kind !== "tools" && out?.end?.status === "ok" ? out : null;
+  return { out, ready, sent: ready && last((p) => p.exchange === "ask" && p.start.of === ready.key) };
 }
 
 // An exchange with no text to read under its form: under way, stopped, failed, no answer.
@@ -2242,7 +2249,10 @@ function sendForm(id, question, ...content) {
   const form = el("form", "mcp-form mcp-send");
   const send = command(id, "mcp-button-secondary", t("mcp.ask.send"));
   form.append(...content, send, reasonLine(), modelNote());
-  return submitted(form, send, () => ask({ question: question(), of: shownPhases().ready?.key }, "mcp-send-status"));
+  return submitted(form, send, () => {
+    const { ready } = shownPhases();
+    if (ready) ask({ question: question(), of: ready.key }, "mcp-send-status");
+  });
 }
 
 function reasonLine() {

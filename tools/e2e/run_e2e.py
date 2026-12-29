@@ -9110,6 +9110,15 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         "colonnes en attente",
         f"{now} · {waiting}",
     )
+    page.locator("#mcp-stepper .diagram-step-prev").click()
+    replayed = page.locator("#mcp-now").inner_text()
+    page.locator("#mcp-stepper .diagram-step-live").click()
+    r.check(
+        replayed.startswith("À cette étape. ")
+        and page.locator("#mcp-now").inner_text().startswith("En ce moment. "),
+        "S33 : ◀ pendant la connexion dit « À cette étape », le direct « En ce moment »",
+        replayed,
+    )
     page.unroute("**/api/mcp_lab")
 
     # (5) A public server's tools, served by `page.route` (no network here).
@@ -9253,6 +9262,8 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     )
     page.unroute("**/api/mcp_lab")
 
+    _mcp_sends_what_is_seen(r)
+
     # (7) The reset (`harness_reset`): the series drawn live goes, as a reload would show it.
     _goto_mcp(r)
     rows = page.locator("#mcp-seq li.mcp-row")
@@ -9295,6 +9306,107 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         f"{revision_before} → {revision_after}",
     )
     r.check(not errors, "/mcp : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _mcp_sends_what_is_seen(r: Run) -> None:
+    """S33 (review): « Envoyer au modèle » sends the text shown under the form, never an earlier
+    one replaced by a failed or running read, nor another element's (states served)."""
+    page = r.page
+    terms, other = "glossary://terms", "glossary://other"
+    sent: list[dict[str, Any]] = []
+    reads: list[tuple[str, str]] = []
+
+    def served(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_reads(body["seq"], reads)
+        body["open_server"] = "local"
+        body["ask"] = {"model_ready": True, "tools": True, "model": None}
+        route.fulfill(response=response, json=body)
+
+    def asked(route) -> None:  # noqa: ANN001
+        sent.append(route.request.post_data_json)
+        route.fulfill(status=409, json={"detail": "refus (e2e)"})
+
+    def look(uri: str) -> dict[str, Any]:
+        _goto_mcp(r)
+        _mcp_item(r, "resources", uri).click()
+        before = len(sent)
+        page.locator("#mcp-read-send").click(force=True)
+        page.locator("#mcp-read-question").press("Enter")
+        page.wait_for_timeout(200)
+        return {
+            "ready": page.locator("#mcp-read-send").get_attribute("aria-disabled") == "false",
+            "shown": page.locator("#mcp-run-out .mcp-text").all_inner_texts(),
+            "outcome": page.locator("#mcp-run-outcome").inner_text(),
+            "of": sorted({body.get("of") for body in sent[before:]}),
+        }
+
+    page.route("**/api/mcp_lab", served)
+    page.route("**/api/intentions/mcp_lab_ask", asked)
+    seen = {}
+    for name, series, uri in (
+        ("lue", [(terms, "ok")], terms),
+        ("autre élément", [(terms, "ok")], other),
+        ("puis en échec", [(terms, "ok"), (terms, "error")], terms),
+        ("puis en cours", [(terms, "ok"), (terms, "running")], terms),
+        ("puis arrêtée", [(terms, "ok"), (terms, "cancelled")], terms),
+        ("relue", [(terms, "ok"), (terms, "error"), (other, "ok"), (terms, "ok")], terms),
+    ):
+        reads[:] = series
+        seen[name] = look(uri)
+        if name == "lue":
+            back = page.locator("#mcp-stepper .diagram-step-prev")
+            while back.get_attribute("aria-disabled") != "true":
+                back.click()
+            replay = page.locator("#mcp-run-out .mcp-text").is_visible()
+    blocked = ("autre élément", "puis en échec", "puis en cours", "puis arrêtée")
+    r.check(
+        seen["lue"]["of"] == ["mcp96"]
+        and seen["lue"]["shown"] == ["Texte lu par mcp96"]
+        and seen["relue"]["of"] == ["mcp99"]
+        and seen["relue"]["shown"] == ["Texte lu par mcp99"]
+        and all(
+            not seen[name]["ready"] and not seen[name]["shown"] and not seen[name]["of"]
+            for name in blocked
+        ),
+        "S33 : « Envoyer au modèle » n'envoie que le texte affiché : rien après un échec, un "
+        "arrêt, une lecture en cours ou pour un autre élément",
+        str({name: (v["ready"], v["shown"], v["of"]) for name, v in seen.items()})[:500],
+    )
+    r.check(replay, "S33 : le texte à envoyer reste affiché quand ◀ rejoue une étape passée")
+    r.check(
+        0 < len(seen["puis en échec"]["outcome"]) < 700,
+        "S33 : un texte d'erreur très long est borné sous le formulaire",
+        str(len(seen["puis en échec"]["outcome"])),
+    )
+    page.unroute("**/api/mcp_lab")
+    page.unroute("**/api/intentions/mcp_lab_ask")
+
+
+def _mcp_fake_reads(seq: int, reads: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """The glossary's connection of `_mcp_fake_failures`, with a second resource, then `reads`
+    (`mcp96`…): their uri and their end (`ok`, `error`, `cancelled`, or `running`: none)."""
+    opened = _mcp_fake_failures(seq)[:-4]
+    listed = opened[-1]["payload"]["resources"]
+    listed.append(listed[0] | {"uri": "glossary://other", "name": "other"})
+    series = list(opened)
+    for n, (uri, end) in enumerate(reads, start=96):
+        step = f"mcp{n}"
+        common = opened[0] | {"step_id": step}
+        started = {"exchange": "read", "server": "local", "transport": "stdio", "by": "hand"}
+        series.append(
+            common | {"kind": "mcp_lab_exchange_started", "payload": started | {"uri": uri}}
+        )
+        if end == "running":
+            continue
+        done = {"server": "local", "uri": uri, "status": end, "connection": "open"}
+        if end == "ok":
+            done |= {"text": f"Texte lu par {step}", "tokens": 5, "duration_ms": 3}
+        elif end == "error":
+            done |= {"error_kind": "protocol", "error_text": "Erreur du serveur. " * 300}
+        series.append(common | {"kind": "mcp_lab_read_ended", "payload": done})
+    return series
 
 
 _DATAGOUV_SCHEMA = {
