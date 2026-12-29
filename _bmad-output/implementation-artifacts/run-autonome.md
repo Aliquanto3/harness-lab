@@ -292,3 +292,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:38 · Poste · mémoire non paginée du noyau à 6,5 Go (4,5 Go à 17:13), seuil de 6 Go franchi ; Anaël prévenu pour un redémarrage, 11,6 Go libres · -
 - 2026-12-29 18:38 · S31 · second-avis · 1 high (test_g4_state_of_art périmé, CI rouge attendue), 3 low ; revue lancée (Opus) · 0d811452
 - 2026-12-29 18:39 · S5 · review · passe 1 : 1 high, 4 medium corrigés (tokens d’un ancien texte, deux onglets mêlés, témoin retiré), E2E 171/0 ; contrôle ciblé lancé (Haiku) ; pour S6 : curseurs de l’étape 3 réduits à la poignée à 390 px en projection · 66fcf665
+- 2026-12-29 18:39 · S5 · recette · à faire par Anaël : vrai témoin, texte par défaut, « Paris » en tête à environ 77 % · -
