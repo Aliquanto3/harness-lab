@@ -409,3 +409,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:47 · S35 · review · passe 2 ciblée : 2 medium (question restée ouverte au changement de scénario, plancher de 138 px à prouver), 3 low ; correction demandée au relecteur · 1cd05a98
 - 2026-12-29 22:49 · S8 · dev · fini, PR #366, 687 tests ciblés, E2E verts ; second avis lancé (Haiku) · 9990ebde
 - 2026-12-29 22:53 · S8 · review · second avis : 3 medium (réponse vide inexpliquée quand la réflexion prend la réserve, tests), 2 low ; passe 1 lancée (Opus) · 9990ebde
+- 2026-12-29 22:58 · Z4 · dev · fini, PR #367 : 6 points sur 8 corrigés ; test MCP instable non reproduit ; avertissement cloud laissé tel quel (il annonce plus que ce qui part, jamais moins) ; second avis lancé (Haiku) · a4c4042f
