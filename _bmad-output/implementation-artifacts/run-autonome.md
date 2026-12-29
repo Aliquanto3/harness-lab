@@ -236,3 +236,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:24 · S19 · CI · verte · 98963eb9
 - 2026-12-29 17:24 · S19 · fusion · PR #341 MERGED · 4b172304
 - 2026-12-29 17:25 · S26 · dev · fini, 601 tests ciblés, tous les rag* joués ; Z3 s’allonge : rag_lab_tree, rag_lab_decision, barre_du_bas, annex_language en échec aussi sur main · 12426279
+- 2026-12-29 17:25 · S26 · PR · #344 ouverte, second avis lancé (Haiku) · 12426279
