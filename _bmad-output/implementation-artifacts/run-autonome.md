@@ -224,3 +224,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:43 · S34 · second-avis · 1 medium probable (adresse brute dans la compaction), 5 low ; revue lancée (Opus) · f62ed658
 - 2026-12-29 17:02 · S19 · décision · Anaël, 2026-12-29 : option A, deux cartes pour deux conversions différentes ; remplace sa décision du 2026-10-04 (règles 2 et 3) · 102f062d
 - 2026-12-29 17:02 · S19 · review · derniers correctifs lancés (fichier verrouillé pendant l’empreinte, décision à consigner), puis fusion à la CI verte · 102f062d
+- 2026-12-29 17:07 · S34 · review · passe 1 (Opus) : 2 medium corrigés (adresse masquée reprise en compaction, tailles extrêmes) ; passe 2 ciblée (Sonnet) lancée ; Z3 : 2 tests qui échouent sur ce poste aussi sur main (public_server_discovery, presidio) · 9a51fd3b
