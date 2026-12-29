@@ -7,6 +7,7 @@ injected RSS that follows the engines open."""
 from __future__ import annotations
 
 import hashlib
+import sys
 import threading
 import time
 from pathlib import Path
@@ -542,6 +543,7 @@ def test_a_base_measured_with_the_witness_goes_down_with_it():
     """The active model loaded after the witness: its base (640 Mo) held the witness's 440."""
     rss = [940 * MIB]
     registry = LoadRegistry(1000 * MIB, 0, rss_fn=lambda: rss[0])
+    registry.releasable[LLM_WITNESS] = lambda: False
     registry.grant("témoin", 640 * MIB, LLM_WITNESS, share=440 * MIB)
     registry.grant("A", 300 * MIB, GENERATIVE, share=300 * MIB, base=640 * MIB)
     assert registry.check("B", 800 * MIB) is None  # 200 without both
@@ -550,6 +552,107 @@ def test_a_base_measured_with_the_witness_goes_down_with_it():
     rss[0] = 500 * MIB
     assert registry.check("B", 800 * MIB) is None
     assert registry.check("B", 801 * MIB) is not None
+
+
+def _workshop(budget_mb: int, held: tuple[str, ...] = ()) -> tuple[LoadRegistry, set, list]:
+    """S24: 200 Mo of HarnessLab, then `grand` (2 200), `moyen` (1 100) and the witness (440)."""
+    shares = {"grand": 2200, "moyen": 1100, LLM_WITNESS: 440}
+    loaded, left = set(shares), []
+    registry = LoadRegistry(
+        budget_mb * MIB, 0, rss_fn=lambda: (200 + sum(shares[s] for s in loaded)) * MIB
+    )
+
+    def leave(slot: str) -> bool:
+        left.append(slot)
+        if slot in held:
+            return False
+        loaded.discard(slot)
+        registry.release(slot)
+        return True
+
+    for slot, share in shares.items():
+        registry.releasable[slot] = lambda slot=slot: leave(slot)
+        registry.grant(slot, share * MIB, slot)
+    return registry, loaded, left
+
+
+@pytest.mark.parametrize(
+    ("cost_mb", "left"),
+    [
+        (60, []),
+        (61, ["grand"]),
+        (2260, ["grand"]),
+        (2261, ["grand", "moyen"]),
+        (3360, ["grand", "moyen"]),
+        (3361, ["grand", "moyen", LLM_WITNESS]),
+        (3800, ["grand", "moyen", LLM_WITNESS]),
+    ],
+)
+def test_the_larger_models_leave_first_and_only_as_many_as_needed(cost_mb, left):
+    """4 000 Mo of budget, 3 940 taken."""
+    registry, _, gone = _workshop(4000)
+    assert registry.check_component("X", cost_mb * MIB, EMBEDDING, preview=True) is None
+    assert gone == []
+    assert registry.check_component("X", cost_mb * MIB, EMBEDDING) is None
+    assert gone == left
+
+
+def test_a_load_too_big_without_all_of_them_releases_none():
+    registry, loaded, gone = _workshop(4000)
+    assert registry.check_component("X", 3801 * MIB, EMBEDDING) is not None
+    assert registry.shortfall(3801 * MIB, preview=False) == MIB
+    assert gone == [] and len(loaded) == 3
+
+
+def test_a_model_held_by_a_calculation_stays_and_the_next_one_leaves():
+    registry, loaded, gone = _workshop(4000, held=("grand",))
+    assert registry.check_component("X", 1000 * MIB, EMBEDDING) is None
+    assert gone == ["grand", "moyen"] and loaded == {"grand", LLM_WITNESS}
+
+
+def test_the_memory_is_counted_while_another_thread_loads():
+    """The routes read the registry while the worker grants and releases."""
+    registry, _, _ = _workshop(4000)
+    for n in range(300):
+        registry.releasable[f"m{n}"] = lambda: False
+        registry.grant(f"m{n}", 0, f"m{n}")
+    over, failed = threading.Event(), []
+
+    def move() -> None:
+        while not over.is_set():
+            registry.grant("X", 0, "x")
+            registry.release("x")
+
+    worker = threading.Thread(target=move)
+    before = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    worker.start()
+    try:
+        for _ in range(2000):
+            registry.shortfall(MIB)
+    except RuntimeError as exc:
+        failed.append(str(exc))
+    finally:
+        over.set()
+        worker.join()
+        sys.setswitchinterval(before)
+    assert failed == []
+
+
+def test_a_base_goes_down_by_each_model_it_held_and_by_no_other():
+    """The active model loaded beside `grand` and the witness, `moyen` come later."""
+    registry, loaded, _ = _workshop(4000)
+    registry.releasable["moyen"]()
+    registry.grant("A", 300 * MIB, GENERATIVE, share=300 * MIB, base=2840 * MIB)
+    registry.grant("moyen", 1100 * MIB, "moyen")
+    grant = registry.granted()
+    assert grant.base_with == {"grand", LLM_WITNESS}
+    registry.release("moyen")
+    assert grant.base == 2840 * MIB
+    registry.releasable["grand"]()
+    assert (grant.base, grant.base_with) == (640 * MIB, {LLM_WITNESS})
+    registry.releasable[LLM_WITNESS]()
+    assert (grant.base, grant.base_with) == (200 * MIB, frozenset()) and loaded == set()
 
 
 # ---------- the declaration and the download ----------
@@ -575,6 +678,50 @@ def test_the_declaration_is_read_strictly_from_the_toml_alone():
     witness = session.lab_state()["witness"]
     assert (witness["state"], witness["reason_text"]) == ("refused", reason)
     assert witness["id"] is witness["size_mb"] is witness["download"] is None
+
+
+def test_the_larger_models_are_shipped_and_read_from_the_toml_alone():
+    """S24: two at most, in the screen's order, never settings.json's."""
+    config.data_dir().mkdir(parents=True, exist_ok=True)
+    (config.data_dir() / "settings.json").write_text(
+        '{"llm_lab": {"layer_models": [], "kept": 1}}', encoding="utf-8"
+    )
+    cfg = config.load_config()
+    models, errors = cfg.llm_layer_models
+    assert errors == [] and cfg.get("llm_lab", "kept") == 1
+    assert [(m.id, m.license, m.cost_mb, m.share_mb, m.load_file.size) for m in models] == [
+        ("granite-4.0-1b-q4_k_m", "Apache-2.0", 1400, 1100, 1023645440),
+        ("granite-4.2-3b-q4_k_m", "Apache-2.0", 2700, 2200, 2244011552),
+    ]
+    for model in models:
+        assert "/resolve/main/" not in model.load_file.url and len(model.load_file.sha256) == 64
+
+
+def test_an_invalid_larger_model_leaves_the_others_and_the_witness():
+    lab = config.load_config().get("llm_lab")
+    first, second = lab["layer_models"]
+    entries = [
+        first | {"share_mb": 1400},  # the bound: as much as the cost
+        second | {"cost_mb": 0},
+        second | {"id": lab["witness"]["id"]},
+        first,
+        second | {"share_mb": 2701},
+        "x",
+        second,
+    ]
+    cfg = config.Config(values={"llm_lab": lab | {"layer_models": entries}})
+    models, errors = cfg.llm_layer_models
+    assert [m.id for m in models] == [first["id"], second["id"]]
+    assert cfg.llm_witness[1] is None
+    assert [str(e).split(" de [[")[0] for e in errors] == [
+        f"Indisponible : le modèle « {second['id']} »",
+        f"Indisponible : l'identifiant « {lab['witness']['id']} »",
+        f"Indisponible : l'identifiant « {first['id']} »",
+        f"Indisponible : le modèle « {second['id']} »",
+        "Indisponible : le modèle « #6 »",
+    ]
+    assert "est invalide (cost_mb)" in errors[0] and "est déjà pris" in errors[1]
+    assert config.Config(values={}).llm_layer_models == ([], [])
 
 
 def test_the_download_is_asked_shown_and_makes_the_witness_ready(tmp_path):

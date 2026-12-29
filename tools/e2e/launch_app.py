@@ -97,18 +97,18 @@ def _fake_witness() -> FakeEngine:
 
 
 def _witness_status(self, *, preview: bool = True):  # noqa: ANN001, ANN202
-    if _faked():
+    if self.model is None and _faked():  # S24: the larger models are never faked
         return ("loaded" if self.loaded else "ready"), None
     if isinstance(self._engine, FakeEngine):
         self._engine = None
     return _status(self, preview=preview)
 
 
-def _witness_load(self) -> None:  # noqa: ANN001
-    if _faked():
+def _witness_load(self, cancel=None) -> None:  # noqa: ANN001
+    if self.model is None and _faked():
         self._engine = _fake_witness()
         return
-    _load(self)
+    _load(self, cancel)
 
 
 llm_witness.Witness.status = _witness_status

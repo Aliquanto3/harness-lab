@@ -1772,6 +1772,7 @@ class LlmLayersEndedPayload(BaseModel):
     tokens nor the readings (`GET /api/llm_lab/transformation/text`, in memory only)."""
 
     request_id: str
+    model: str | None = None  # S24: the id of the one that read
     status: Literal["completed", "cancelled", "limit", "error"]
     duration_ms: int
     token_count: int | None = None

@@ -363,11 +363,14 @@ class VocabTokenizer:
 class LlamaCppEngine:
     """In-process adapter; its tokenizer is `VocabTokenizer` on the loaded model."""
 
-    def __init__(self, model_path: str, n_ctx: int) -> None:
+    def __init__(self, model_path: str, n_ctx: int, use_mmap: bool = True) -> None:
+        """S24: `use_mmap=False` reads the file instead of mapping it (a lower peak of RSS)."""
         import llama_cpp
 
         self._lib = llama_cpp
-        self._llm = llama_cpp.Llama(model_path=model_path, n_ctx=n_ctx, verbose=False)
+        self._llm = llama_cpp.Llama(
+            model_path=model_path, n_ctx=n_ctx, use_mmap=use_mmap, verbose=False
+        )
         self._tokenizer = VocabTokenizer(model=self._llm._model)
         self._last_evaluated: int | None = None
 

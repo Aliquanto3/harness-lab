@@ -1036,12 +1036,22 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         self._load_registry = LoadRegistry(
             self.cfg.memory_budget, self.cfg.load_margin_bytes, rss_fn or process_rss
         )
-        # S3: the LLM workshop's witness model, released first when another load lacks memory.
-        self._witness = llm_witness.Witness(
-            self.cfg,
-            self._load_registry,
-            lambda path, n_ctx: self._engine_factory(path, n_ctx=n_ctx),
-        )
+        # S3, S24: the LLM workshop's models, released first when another load lacks memory: the
+        # larger ones (the largest first), then the witness.
+        models, invalid = self.cfg.llm_layer_models
+        for reason in invalid:
+            logging.getLogger(__name__).warning("%s", reason)
+        workshop = {
+            model.id if model else None: llm_witness.Witness(
+                self.cfg,
+                self._load_registry,
+                lambda path, n_ctx, **options: self._engine_factory(path, n_ctx=n_ctx, **options),
+                model,
+            )
+            for model in (*sorted(models, key=lambda m: -m.cost_mb), None)
+        }
+        self._witness = workshop[None]
+        self._layer_models = {model.id: workshop[model.id] for model in models}
         self._active: ModelChoice | None = None  # the model loaded now (AD-3)
         # E119: the model active before the last load, and a refusal of the active model's
         # architecture seen in the running turn (the way back runs once the turn ends).
@@ -1168,8 +1178,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # S13 review: installed, but cut midway or refused by an import: why, by extra.
         self._install_broken: dict[str, Message] = {}
         self._install_stop = threading.Event()  # set by `close`: uv does not outlive us
-        # S11: the witness's layers read on the learner's text.
-        self._layers = llm_layers.LayerLab(self._witness, self._load_registry, self._install_stop)
+        # S11: a model's layers read on the learner's text.
+        self._layers = llm_layers.LayerLab(self._load_registry, self._install_stop)
         self._install_thread: threading.Thread | None = None
         self._rerank_model: RerankerModel | None = None  # J5: the brick's, active_models first
         self._declared_rerank_model: RerankerModel | None = (
@@ -2293,7 +2303,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         self._release_embedder()  # story 15 (AD-8)
         self._release_reranker()  # story 16
         self._release_compressor()  # story 20 (AD-8)
-        self._witness.release()  # S3
+        for model in (*self._layer_models.values(), self._witness):  # S24, S3
+            model.release()
         if self._engine is not None:
             self._engine.close()
             self._engine = None
@@ -2741,10 +2752,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         return status
 
     def _make_room(self, choice: ModelChoice, window: int | None) -> None:
-        """S3, on the worker, the active model released: the witness leaves when `choice` does
-        not fit beside it (the budget's check counted on it), then the budget is checked again
-        on the memory really freed. Nothing without a witness loaded."""
-        if not self._witness.loaded or not self._checked(choice):
+        """S3, S24, on the worker, the active model released: the LLM workshop's models leave
+        when `choice` does not fit beside them (the budget's check counted on it), then the
+        budget is checked again on the memory really freed. Nothing without one loaded."""
+        if not self._load_registry.has_releasable or not self._checked(choice):
             return
         fit = self._vram_pending_for(choice, window)
         if fit is not None:  # B3 (F4): only its RAM part weighs
@@ -9142,6 +9153,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 raise SendRefused(invalid or Message("config.llm_witness.absent"))
             return witness, Message("session.llm_lab.witness.noun"), self._lab_scope(target)
         kind, _, model_id = target.partition(":")
+        if kind == llm_layers.TARGET and model_id:  # S24: a larger model, traced there too
+            layer_model = self._layer_models[model_id].model
+            assert layer_model is not None
+            noun = Message("session.llm_lab.layer_model.noun", label=layer_model.label_text)
+            return layer_model, noun, self._lab_scope(target)
         if kind == "guardrail" and model_id:  # J2: a classifier of `[[guardrails.models]]`
             guard_model = self.cfg.guardrail_model_by_id(model_id)
             if guard_model is None or "guardrails" not in self._bricks:
@@ -11615,6 +11631,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "compare_cost_text": self._lab_send_cost("twice_"),  # S8: part C's two calls
             "distribution": {"tokens": self._lab_top_tokens()},
             "witness": self._lab_witness(),  # S3
+            "layer_models": [self._lab_layer_model(m) for m in self._layer_models.values()],
             "text_limit": llm_lab.TEXT_LIMIT,  # S5: the field's `maxlength` and counter
             "seq": tip,
         }
@@ -11632,14 +11649,31 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         cap = usd_price_fr(self.cfg.max_session_usd, self._language)
         return self._t(f"session.llm_lab.send_cost.{calls}priced", cap=cap)
 
+    def _lab_layer_model(self, model: llm_witness.Witness) -> dict[str, Any]:
+        """One of `lab_state().layer_models` (S24), as `witness`; `refused` too once its layers
+        failed a check. A model whose file goes among the chat models says it."""
+        spec = model.spec
+        assert spec is not None
+        shown = self._lab_model_state(model, f"{llm_layers.TARGET}:{spec.id}", "layer_model")
+        failure = self._layers.known_failure(model)
+        if shown["state"] in ("ready", "loaded") and failure is not None:
+            shown |= {"state": "refused", "reason_text": failure}
+        if shown["download"] and not discovery_module.is_reserved(model.path):
+            note = Message("session.llm_lab.layer_model.chat_note", label=spec.label_text)
+            shown["download"]["note_text"] = note
+        return shown
+
     def _lab_witness(self) -> dict[str, Any]:
+        return self._lab_model_state(self._witness, llm_witness.TARGET, "witness")
+
+    def _lab_model_state(self, model: llm_witness.Witness, target: str, key: str) -> dict[str, Any]:
         """`lab_state().witness` (S3): the witness's name and size, its state (`absent`,
         `downloading`, `ready`, `loaded`, `refused`), why it cannot calculate (`None` when it
         can), and the download to offer when its file is missing."""
-        spec = self._witness.spec
-        state, reason = self._witness.status()
+        spec = model.spec
+        state, reason = model.status()
         with self._lock:
-            if self.state == "download" and self._downloading_target == llm_witness.TARGET:
+            if self.state == "download" and self._downloading_target == target:
                 state, reason = "downloading", self.reason_text
         size = max(1, round(sum(f.size for f in spec.files) / 1_000_000)) if spec else None
         return {
@@ -11650,20 +11684,25 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "license": spec.license if spec else None,
             "size_mb": size,
             "download": {
-                "target": llm_witness.TARGET,
-                "label_text": Message("session.llm_lab.witness.download", size=self._n(size or 0)),
+                "target": target,
+                "label_text": Message(
+                    f"session.llm_lab.{key}.download",
+                    size=self._n(size or 0),
+                    label=spec.label_text if spec else "",
+                    license=spec.license if spec else "",
+                ),
             }
             if state == "absent"
             else None,
         }
 
-    def _witness_begin(self) -> None:
+    def _witness_begin(self, model: llm_witness.Witness | None = None) -> None:
         """S3, under `_lock`: refused (`SendRefused`) outside `idle`, or when the witness
         cannot calculate: absent (nothing is downloaded), damaged or without room in the
-        budget. An active model is not needed."""
+        budget. An active model is not needed. S24: `model`, in place of the witness."""
         if self.state != "idle" or self._eval_run is not None:
             raise SendRefused(self._refusal_reason())
-        reason = self._witness.refusal()
+        reason = (model or self._witness).refusal()
         if reason is not None:
             raise SendRefused(reason)
 
@@ -12022,15 +12061,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         return request_id
 
     def _lab_begin(
-        self, reasoning: bool, candidates: bool, witness: bool = False
+        self,
+        reasoning: bool,
+        candidates: bool,
+        witness: bool = False,
+        model: llm_witness.Witness | None = None,
     ) -> tuple[str, CancelToken, dict[int, dict[str, Any]] | None]:
         """Under `_memory_lock` and `_lock`: refused outside `idle` (`SendRefused`), else the
         session switched to `llm_lab`, the request's id `llm{n}`, its `CancelToken`, and the
         memory of the most probable tokens (story 5 of 2026-09-30), emptied: a new generation
         erases the last one's (`None` without candidates). S3: `witness`, the active model is
-        neither needed nor read."""
+        neither needed nor read; S24: `model`, a larger one in its place."""
         if witness:
-            self._witness_begin()
+            self._witness_begin(model)
         else:
             if self.state != "idle" or self._engine is None or self.reason_text:
                 raise SendRefused(self._refusal_reason())
@@ -12386,42 +12429,55 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 finally:
                     self._lab_release(request_id)
 
-    def llm_layers(self, text: str) -> str:
+    def _layer_model(self, model_id: str | None) -> llm_witness.Witness:
+        """S24: the larger model of this id, the witness without one; `KeyError` if unknown."""
+        return self._witness if model_id is None else self._layer_models[model_id]
+
+    def llm_layers(self, text: str, model_id: str | None = None) -> str:
         """Intention `llm_layers` (S11, class b): the witness's layers read on `text`, its very
         ids (`_step_context`, as the OUTPUT's step), on the worker. Refused (`SendRefused`)
         outside `idle`, without the witness, or once a check failed. Returns `llm{n}.layers`;
         `llm_layers_ended` says how it ended, `llm_layers_text` gives the readings. The
-        candidates kept by the OUTPUT stay."""
+        candidates kept by the OUTPUT stay. S24: `model_id`, a larger model in place of the
+        witness (`KeyError` when unknown)."""
+        model = self._layer_model(model_id)
         with self._memory_lock, self._lock:
-            failure = self._layers.known_failure()
+            failure = self._layers.known_failure(model)
             if self.state == "idle" and failure is not None:
                 raise SendRefused(failure)
             kept = self._lab_top
-            base, cancel, _ = self._lab_begin(False, False, witness=True)
+            base, cancel, _ = self._lab_begin(False, False, witness=True, model=model)
             self._lab_top = kept
         request_id = f"{base}.layers"
         self._emit_state()
-        self._executor.submit(self._run_layers, request_id, text, cancel)
+        self._executor.submit(self._run_layers, request_id, text, cancel, model)
         return request_id
 
-    def _run_layers(self, request_id: str, text: str, cancel: CancelToken) -> None:
-        """The check in a child process when it was not run yet, then the reading, the witness
+    def _run_layers(
+        self, request_id: str, text: str, cancel: CancelToken, model: llm_witness.Witness
+    ) -> None:
+        """The check in a child process when it was not run yet, then the reading, `model`
         held. Neither the text, nor its tokens, nor the readings are traced; a failure is told
         by its kind only (a third party's message could quote the text)."""
         started = time.monotonic()
-        ended: dict[str, Any] = {"request_id": request_id, "status": "error"}
+        spec = model.spec
+        ended: dict[str, Any] = {
+            "request_id": request_id,
+            "status": "error",
+            "model": spec.id if spec else None,
+        }
         figures = {"limit": self._n(llm_layers.TOKEN_LIMIT)}
         stopped = {"status": "cancelled", "message_text": self._t("session.llm_lab.layers.stopped")}
         with scoped(**self._lab_scope(request_id), trigger="user"):
             try:
-                failure = self._layers.check(cancel)
+                failure = self._layers.check(model, cancel)
                 if cancel.cancelled:
                     ended |= stopped
                     return
                 if failure is not None:
                     raise SendRefused(failure)
-                with self._lab_model(True) as model:
-                    engine = model.engine
+                with model.lease(cancel) as leased:
+                    engine = leased.engine
 
                     def tokenize(value: str) -> list[int]:
                         return list(self._step_context(engine, request_id, value, []).ids)
@@ -12435,11 +12491,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                             "session.llm_lab.layers.too_long", **figures
                         )
                         return
-                    if self._layers.read(engine, text, tokenize, cancel) is None:
+                    if self._layers.read(model, engine, text, tokenize, cancel) is None:
                         ended |= stopped
                         return
                 ended["status"] = "completed"
                 ended["message_text"] = self._t("session.llm_lab.layers.done", **figures)
+            except llm_witness.LoadStopped:
+                ended |= stopped
             except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
                 kind = type(exc).__name__
                 if isinstance(exc, SendRefused):
@@ -12465,10 +12523,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 finally:
                     self._lab_release(request_id)
 
-    def llm_layers_check(self) -> dict[str, Any]:
+    def llm_layers_check(self, model_id: str | None = None) -> dict[str, Any]:
         """`GET /api/llm_lab/transformation/check` (S11): whether the layers can be read on a
-        text, tried in a child process (about a second, once); the witness is not loaded."""
-        reason = self._layers.check()
+        text, tried in a child process (about a second, once); the witness is not loaded. S24:
+        `model_id`, as `llm_layers`."""
+        reason = self._layers.check(self._layer_model(model_id))
         return {
             "available": reason is None,
             "reason_text": reason,
@@ -15087,8 +15146,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             if snapshot is not None:
                 size = snapshot.size_bytes
                 rss, budget = self._rss_now(), self._load_registry.budget_bytes
-                if rss is not None and rss > budget and self._witness.release():
-                    rss = self._rss_now()  # S3: the witness leaves before the state does
+                if rss is not None and rss > budget:
+                    # S3, S24: the LLM workshop's models leave before the state does.
+                    self._load_registry.release_while(lambda: (self._rss_now() or 0) > budget)
+                    rss = self._rss_now()
                 if rss is not None and rss > budget:
                     snapshot = None  # dropped at once: never referenced again
                     warning = Message(
