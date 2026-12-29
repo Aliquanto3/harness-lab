@@ -134,7 +134,7 @@ texts:
     memory_text: 'Nicht genug Speicher, um den Richter zu laden: {reason}'
   live:
     title_text: Einen Lauf dieser Sitzung bewerten
-    none_text: 'Führen Sie die Kette in „Bauen“ auf einer vorbereiteten Frage aus: Der Lauf erscheint
+    none_text: 'Führen Sie die Kette in {tab:build} auf einer vorbereiteten Frage aus: Der Lauf erscheint
       hier mit seinen Maßen ohne Modell (Recall, MRR). Eine freie Frage zählt nicht in n.'
     button_text: Diesen Lauf bewerten
     judge_text: mit

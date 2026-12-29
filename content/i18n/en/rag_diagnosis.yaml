@@ -4,7 +4,7 @@ texts:
   hint_text: >-
     For a prepared question, the rank of the expected passage at each stage, and the stage where
     it disappears or drops. No answer of the model is read: only the ranks count. One question,
-    one run: the mean over several questions is the Evaluate tab's.
+    one run: the mean over several questions is in the {tab:evaluate} tab.
   free_question_text: "Free question: pick a prepared question to know which passage was expected."
   no_expected_text: "This question has no passage to find: there is nothing to diagnose."
   wait_text: "Run the chain on this question to see the rank of the expected passage at each stage."

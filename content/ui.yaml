@@ -10,6 +10,9 @@
 #   4/5). Les textes des ateliers eux-mêmes sont dans content/llm_lab.yaml et content/rag_lab.yaml.
 
 common:
+  task_box:
+    todo: "À faire"
+    keep: "À retenir"
   language:
     name: "Langue"
     help: "Langue de l'interface, des briques et des scénarios, des ateliers et des pages annexes, de ce qui part vers le modèle (prompt système, outils, fichiers de démonstration, skills, hooks, mémoire, glossaire, RAG et son corpus) et des noms d'outils, de hooks, de skills et de serveurs MCP."

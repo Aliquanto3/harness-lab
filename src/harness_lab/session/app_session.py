@@ -13688,7 +13688,7 @@ class AppSession(CompressionVariants, CompressionCompare):
             (q for q in load_rag_questions(self._language) if q.id == run.question_id), None
         )
         if question is None:
-            raise SendRefused(str(texts["live"]["none_text"]))
+            raise SendRefused(rag_lab.name_tabs(str(live_texts["none_text"]), self._language))
         if criterion not in rag_evaluation.CRITERIA or (criterion == "correct_refusal") != (
             question.type == "no_answer"
         ):

@@ -809,7 +809,7 @@ g4_state_of_art:
   - id: memory_poisoning
     title_text: 'Dauerhaftes und vergiftetes Gedächtnis'
     body_text: 'Ein dauerhaftes Gedächtnis erlaubt dem Agenten, von einer Sitzung zur nächsten wiederzufinden, was er notiert hat. Das ist nützlich, aber alles, was hineinkommt, wird später so gelesen, als wäre es verlässlich. Forschungsarbeiten zeigen, dass sich böswillige Erinnerungen einschleusen lassen, selbst ohne direkten Zugriff auf das Gedächtnis. Man muss daher prüfen, was geschrieben wird, die Größe begrenzen und alte Notizen verfallen lassen.'
-    shows_text: 'Der Workshop zeigt ein Agentengedächtnis; die Vergiftung, die er inszeniert, ist die eines RAG-Dokuments (Reiter Angreifen), nicht die des Agentengedächtnisses.'
+    shows_text: 'Der Workshop zeigt ein Agentengedächtnis; die Vergiftung, die er inszeniert, ist die eines RAG-Dokuments (Reiter {tab:attack}), nicht die des Agentengedächtnisses.'
     facts:
     - text: 'Das Gedächtniswerkzeug von Anthropic lässt den Agenten Dateien anlegen, lesen, ändern und löschen, die zwischen Sitzungen bestehen bleiben; die Host-Anwendung behält die Kontrolle über den Speicher.'
       url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
