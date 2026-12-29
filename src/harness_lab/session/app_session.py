@@ -257,6 +257,7 @@ from harness_lab.scenarios import EMPTY_PROGRAM, FULL_JOURNEY, ScenariosContent,
 from harness_lab.session import (
     active_models,
     compaction,
+    download_batch,
     guide,
     llm_lab,
     llm_structured,
@@ -488,6 +489,19 @@ _LIMIT_IDS = (
     "no_authentication",
     "costs_estimated",
 )
+# S29: the families the page folds them in, each limit in exactly one (test).
+_LIMIT_FAMILIES = {
+    "guardrails": ("guardrails_wrong", "guardrails_scope", "injection_indirect"),
+    "access": (
+        "tool_name_only",
+        "github_token_scope",
+        "github_token_storage",
+        "sandbox_not_isolated",
+        "screenshot_whole_screen",
+    ),
+    "demo": ("journal_not_audit", "cloud_provider", "no_authentication", "costs_estimated"),
+}
+_LIMIT_FAMILY = {limit: family for family, ids in _LIMIT_FAMILIES.items() for limit in ids}
 # Story 6 of 2026-09-30: past the connection's own delay, what its closing may take.
 MCP_LAB_CLOSE_WAIT_S = CLOSE_TIMEOUT_S + 1
 # V1 finishing (#5, 2026-10-04): past the connection's own delay, what applying its outcome on
@@ -1146,6 +1160,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         self._decision_transport: Any = None
         self._decision_key: Callable[[], str | None] = self._read_decision_key
         self._downloading_target: str | None = None  # J1: the `download_model` target in flight
+        self._download_batch: download_batch.Batch | None = None  # S20: « Tout télécharger »
         # S13: how each extra's last « Installer » ended: (message key, safe output or None).
         self._install_reports: dict[str, tuple[str, str | None]] = {}
         # S13 review: installed, but cut midway or refused by an import: why, by extra.
@@ -1502,6 +1517,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             # J7 review: the `download_model` target in flight, so a card whose own model is
             # not the one downloading shows its « Télécharger » greyed with the progress.
             target = self._downloading_target if state == "download" else None
+            batch = self._download_batch.progress() if target and self._download_batch else None
         self._journal().emit(
             "session_state",
             {
@@ -1509,6 +1525,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 "reason_text": reason_text,
                 "stoppable": stoppable,
                 "download_target": target,
+                "download_batch": batch,
                 "active_model": self.active_model(),
                 "language": language,
                 "language_locked": locked,
@@ -8907,13 +8924,164 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         ).start()
         return self._download_fr(0, total, noun)
 
+    def download_all(self) -> str:
+        """Class (b), S20: every model of « Autres modèles » still to fetch, one after the
+        other on one thread, the session staying in `download` for the whole queue (so a
+        second click is refused, and « Arrêter » ends it). Each is `download_model`'s own
+        download (pinned revision, sha256, `.part`). Left out: `download_batch.plan`.
+        `SendRefused` outside `idle`, with nothing to take, or without the room for all."""
+        with self._lock:
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+        items, _ = self._batch_plan(self._other_models_registry()["models"])
+        if not items:
+            raise SendRefused(Message("session.download.batch_nothing"))
+        dest = config.models_dir()
+        total = download_batch.total_bytes(items, dest)
+        free = download_module.free_bytes(dest)
+        if free is not None and free < total:
+            raise SendRefused(
+                Message(
+                    "session.download.batch_disk_full",
+                    need=Lazy(lambda lang: number(max(1, math.ceil(total / 1_000_000)), lang)),
+                    free=Lazy(lambda lang: number(free // 1_000_000, lang)),
+                    dest=dest,
+                )
+            )
+        batch = download_batch.Batch(keys=[item.key for item in items], index=1)
+        reason = Message("session.download.batch_starting", count=len(items))
+        cancel = download_module.StopToken()
+        previous = self._enter_rag_job(
+            "download", reason, cancel, target=items[0].target, batch=batch
+        )
+        threading.Thread(
+            target=self._run_download_all,
+            args=(items, batch, dest, cancel, previous),
+            name="harness-lab-download",
+            daemon=True,
+        ).start()
+        return reason
+
+    def _batch_plan(
+        self, models: list[dict[str, Any]]
+    ) -> tuple[list[download_batch.Item], list[dict[str, str]]]:
+        def guardrail(target: str) -> config.GuardrailModel | None:
+            kind, _, model_id = target.partition(":")
+            return self.cfg.guardrail_model_by_id(model_id) if kind == "guardrail" else None
+
+        def resolve(target: str) -> tuple[list[ModelFile] | None, str | None]:
+            declared = guardrail(target)  # its files are known even when its brick refuses
+            files = declared.files if declared is not None else None
+            try:
+                return self._download_target(target)[0].files, None
+            except SendRefused as refused:
+                return files, self._text(refused.reason_text)
+            except KeyError:  # the brick that would serve it is not in this session
+                return files, self._t("other_models.batch.excluded_unserved")
+
+        def licensed(target: str) -> bool:  # Prompt Guard: never taken by the queue
+            model = guardrail(target)
+            return model is not None and model.guardrail == "injection"
+
+        return download_batch.plan(
+            models,
+            config.models_dir(),
+            resolve=resolve,
+            licensed=licensed,
+            lang=self._language,
+        )
+
+    def _run_download_all(
+        self,
+        items: list[download_batch.Item],
+        batch: download_batch.Batch,
+        dest: Path,
+        cancel: CancelToken,
+        previous: str | None,
+    ) -> None:
+        """The queue's thread: a model's failure is said and the next one starts."""
+        try:
+            for index, item in enumerate(items, 1):
+                if cancel.cancelled:
+                    break
+                try:
+                    self._download_item(index, item, batch, dest, cancel)
+                except Exception as exc:  # noqa: BLE001 - AD-16: the queue goes on
+                    batch.failed.append(item.key)
+                    self._error(
+                        Message(
+                            "session.download.failed",
+                            noun=Message("session.download.batch_noun"),
+                        ),
+                        f"{type(exc).__name__}: {exc}",
+                    )
+        finally:
+            with self._lock:
+                batch.running, batch.stopped = False, cancel.cancelled
+                self._download_cancel = None
+                self._downloading_target = None
+            self._end_download(previous)
+
+    def _download_item(
+        self,
+        index: int,
+        item: download_batch.Item,
+        batch: download_batch.Batch,
+        dest: Path,
+        cancel: CancelToken,
+    ) -> None:
+        model, noun, scope = self._download_target(item.target)
+        missing = download_module.missing_files(model.files, dest)
+
+        def text(done: int, total: int) -> Message:
+            return Message(
+                "session.download.batch_progress",
+                index=index,
+                count=len(batch.keys),
+                progress=self._download_fr(done, total, noun),
+            )
+
+        with self._lock:
+            batch.index = index
+            self._downloading_target = item.target
+            self.reason_text = text(0, sum(f.size for f in missing))
+        self._emit_state()
+        if isinstance(model, config.GuardrailModel):
+            self._emit_bricks()  # its card says `loading` (J7)
+        if missing:
+            headers: dict[str, str] | None = None
+            probe: Callable[[], None] | None = None
+            if isinstance(model, config.GuardrailModel):
+                headers, probe = self._guardrail_target_access(model)
+            failed, stopped, digests = self._fetch(
+                missing, dest, cancel, text, scope, headers, probe
+            )
+            self._trace_download(missing, dest, failed, stopped, digests, noun, scope)
+            if stopped:
+                return
+            if failed is not None:
+                batch.failed.append(item.key)
+                return
+        batch.done.append(item.key)
+
     def _read_decision_key(self) -> str | None:
         """S1: the decision API's key, the provider being the session's configuration's."""
         return rag_decision.read_key(cfg=self.cfg)
 
     def other_models_view(self) -> dict[str, Any]:
         """J1: the registry of the models that are no chat model (`GET /api/other_models`),
-        in the session's language. Nothing is loaded, nothing goes out on the network."""
+        in the session's language. Nothing is loaded, nothing goes out on the network.
+        S20: `batch`, what « Tout télécharger » would take, takes or took."""
+        registry = self._other_models_registry()
+        items, excluded = self._batch_plan(registry["models"])
+        with self._lock:
+            batch = self._download_batch
+        registry["batch"] = download_batch.view(
+            registry["models"], config.models_dir(), items, excluded, batch, self._language
+        )
+        return registry
+
+    def _other_models_registry(self) -> dict[str, Any]:
         with self._lock:
             downloading = self._downloading_target if self.state == "download" else None
             unsaved = dict(self._active_unsaved)
@@ -9029,6 +9197,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         cancel: CancelToken | None,
         *,
         target: str | None = None,
+        batch: download_batch.Batch | None = None,
     ) -> str | None:
         """`download` or `index_build`, switched under the lock from `idle` (class b). Returns
         the reason `idle` had (e.g. no model loaded), given back afterwards. `target`: the
@@ -9041,6 +9210,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             self.state, self.reason_text = state, reason_text
             self._download_cancel = cancel
             self._downloading_target = target
+            self._download_batch = batch  # S20: any other job drops the last queue's outcome
         self._emit_state()
         return previous
 
@@ -9097,9 +9267,34 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         [rag.embedding]). `scope`: where the trace goes, the brick's embedding model by
         default (lot 5c-4: the workshop's models outside the brick)."""
         scope = scope or {"brick": "rag", "component": "rag.retriever"}
-        failed: str | None = None
-        stopped = False
-        digests: dict[str, str] = {}
+        failed, stopped, digests = self._fetch(
+            files,
+            dest,
+            cancel,
+            lambda d, t: self._download_fr(d, t, noun),
+            scope,
+            headers,
+            before,
+        )
+        noun = noun or Message("session.rag.model_noun.embedding")
+        with self._lock:
+            self._download_cancel = None
+            self._downloading_target = None
+        self._trace_download(files, dest, failed, stopped, digests, noun, scope)
+        self._end_download(previous)
+
+    def _fetch(
+        self,
+        files: list[ModelFile],
+        dest: Path,
+        cancel: CancelToken,
+        text: Callable[[int, int], str],
+        scope: dict[str, Any],
+        headers: dict[str, str] | None,
+        before: Callable[[], None] | None,
+    ) -> tuple[str | None, bool, dict[str, str]]:
+        """One model's files: why it failed (`None`: it did not), whether « Arrêter » did it,
+        and each file's sha256."""
         try:
             with scoped(**scope, origin="download"):
                 if before is not None:  # J2: Meta's licence asked before the first weight
@@ -9108,18 +9303,26 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     files,
                     dest,
                     cancel,
-                    self._throttled("download", lambda d, t: self._download_fr(d, t, noun)),
+                    self._throttled("download", text),
                     transport=self._download_transport,
                     headers=headers,
                 )
         except download_module.DownloadError as exc:
-            failed, stopped = exc.reason_text, exc.cancelled
+            return exc.reason_text, exc.cancelled, {}
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
-            failed = f"{type(exc).__name__}: {exc}"
-        noun = noun or Message("session.rag.model_noun.embedding")
-        with self._lock:
-            self._download_cancel = None
-            self._downloading_target = None
+            return f"{type(exc).__name__}: {exc}", False, {}
+        return None, False, digests
+
+    def _trace_download(
+        self,
+        files: list[ModelFile],
+        dest: Path,
+        failed: str | None,
+        stopped: bool,
+        digests: dict[str, str],
+        noun: str,
+        scope: dict[str, Any],
+    ) -> None:
         with scoped(**scope):  # the card shows the brick's (AD-1), the workshop its own
             if stopped:
                 # Finition V1 (#20): « Arrêter » is no failure; the `.part` is gone, said in a
@@ -9147,6 +9350,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         "lines": [f"{dest / path} · sha256 {sha}" for path, sha in digests.items()],
                     },
                 )
+
+    def _end_download(self, previous: str | None) -> None:
+        """Back to `idle`, the files read again."""
         try:
             # Lot 5c-4: the files read again before `idle`, which the RAG workshop answers by
             # reading its catalog again (its « Télécharger » then gone).
@@ -15991,6 +16197,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def _limit_dict(self, limit_id: str) -> dict[str, str]:
         return {
             "id": limit_id,
+            "family": _LIMIT_FAMILY[limit_id],
             "statement_text": self._t(f"security.limits.{limit_id}.statement"),
             "reason_text": self._t(f"security.limits.{limit_id}.reason"),
             "production_text": self._t(f"security.limits.{limit_id}.production"),

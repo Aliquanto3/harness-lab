@@ -7551,7 +7551,15 @@ def _embedding_make_active(r: Run) -> None:
             rag["reason_text"][:300],
         )
         rebuild.click()
-        rebuilt, _ = r.poll(lambda: card.locator(".om-rebuild").count() == 0, 30)
+        # The button also goes away while the index is being built: the file is waited for too.
+        rebuilt, _ = r.poll(
+            lambda: (
+                own.is_file()
+                and card.locator(".om-rebuild").count() == 0
+                and card.locator(".om-rebuild-progress").count() == 0
+            ),
+            30,
+        )
         r.check(
             rebuilt and own.is_file() and card.locator(".om-state").inner_text() == "Actif",
             "J6 : « Reconstruire l'index » dans la carte, l'index d'e5 écrit dans le dossier de "
@@ -22919,6 +22927,153 @@ def _security_tabs(r: Run) -> None:
     )
 
 
+_SEC_TIMELINE_JS = """() => [...document.querySelectorAll('#sec-landmarks ol.sec-timeline > li')]
+  .map((li) => li.classList.contains('sec-timeline-today')
+    ? 'today' : li.querySelector(':scope > time').dateTime)"""
+
+
+def _dated_security(r: Run, day: str, anchor: str = "limits") -> tuple:
+    """S29: the page Sécurité in a context of its own, the workstation's clock set to `day` at
+    23:30 local time (a UTC reading would give the next or the previous day)."""
+    context = r.page.context.browser.new_context(
+        viewport={"width": 1600, "height": 900}, timezone_id="America/New_York"
+    )
+    context.clock.set_fixed_time(f"{day}T23:30:00-05:00")
+    page = context.new_page()
+    page.goto(f"{r.stack.app_url}/security#{anchor}")
+    expect(page.locator("#sec-limits .sec-family")).to_have_count(3, timeout=10_000)
+    return context, page
+
+
+def _security_law(r: Run) -> None:
+    """S29: « Aujourd'hui » by the workstation's date, the texts on a click, the families."""
+    dates = ["2026-07-27", "2026-08-02", "2026-12-02", "2027-12-02", "2028-08-02"]
+    cases = {
+        "2026-01-01": (0, "0. À venir : 5"),
+        "2026-12-29": (3, "3. À venir : 2"),
+        "2027-12-03": (4, "4. À venir : 1"),
+        "2029-01-01": (5, "5. À venir : 0"),
+    }
+    for day, (at, counts) in cases.items():
+        context, page = _dated_security(r, day)
+        try:
+            order = page.evaluate(_SEC_TIMELINE_JS)
+            detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+            r.check(
+                order == dates[:at] + ["today"] + dates[at:]
+                and counts in detail
+                and page.locator(".sec-timeline-today").is_visible(),
+                f"S29 : au {day}, « Aujourd'hui » est à sa place, visible, et compte les dates",
+                f"{order} / {detail}",
+            )
+        finally:
+            context.close()
+
+    context, page = _dated_security(r, "2026-12-02")
+    try:
+        detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        rings = page.evaluate(
+            """() => ['is-past', 'is-today', 'sec-timeline-today'].map((name) => getComputedStyle(
+              document.querySelector(`.sec-timeline li.${name}`), '::after').borderColor)"""
+        )
+        r.check(
+            page.evaluate(_SEC_TIMELINE_JS) == dates[:3] + ["today"] + dates[3:]
+            and states == ["Passée"] * 2 + ["Aujourd'hui"] + ["À venir"] * 2
+            and "Échéance du jour : Marquage des contenus." in detail
+            and "2. À venir : 2" in detail
+            and rings[0] != rings[1] == rings[2],
+            "S29 : le jour d'une échéance, elle est nommée et son repère se distingue",
+            f"{states} / {detail} / {rings}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29")
+    try:
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        r.check(
+            states == ["Passée"] * 3 + ["À venir"] * 2,
+            "S29 : passée ou à venir se dit en mots",
+            str(states),
+        )
+        page.locator("[data-family] > .sec-row-head").first.wait_for()
+        folded = page.locator("#sec-limits .sec-limit:visible").count()
+        heads = page.locator("#sec-limits .sec-family > .sec-row-head")
+        for i in range(heads.count()):
+            heads.nth(i).click()
+        ids = page.locator("#sec-limits .sec-limit:visible").evaluate_all(
+            "els => els.map(e => e.id)"
+        )
+        r.check(
+            folded == 0 and len(ids) == len(set(ids)) == 12,
+            "S29 : trois familles repliées ; dépliées, douze limites, chacune une fois",
+            f"{folded} / {ids}",
+        )
+        picks = page.locator(".sec-timeline-pick")
+        picks.nth(2).click()
+        mouse = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2026 · Passée" in mouse and "marquage de leurs contenus" in mouse,
+            "S29 : cliquer une date affiche son texte et son état",
+            mouse,
+        )
+        picks.nth(3).focus()
+        page.keyboard.press("Tab")
+        expect(picks.nth(4)).to_be_focused()
+        page.keyboard.press("Enter")
+        keys = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2027 · À venir" in keys
+            and "annexe III" in keys
+            and picks.nth(4).get_attribute("aria-pressed") == "true",
+            "S29 : au clavier, Tab puis Entrée affichent le texte de la date voisine",
+            keys,
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        boxes = page.locator("ol.sec-timeline > li").evaluate_all(
+            "els => els.map(e => [e.getBoundingClientRect().left, e.getBoundingClientRect().top])"
+        )
+        wide = page.evaluate(
+            "document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
+        )
+        r.check(
+            len({round(x) for x, _ in boxes}) == 1
+            and [y for _, y in boxes] == sorted({y for _, y in boxes})
+            and wide <= 0,
+            "S29 : frise verticale à 390 px, sans défilement de côté",
+            f"{boxes} / {wide}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29", anchor="limit-journal_not_audit")
+    try:
+        row = page.locator("#limit-journal_not_audit")
+        expect(row).to_be_focused()
+        opened = page.locator(
+            "#sec-limits .sec-family > .sec-row-head[aria-expanded='true']"
+        ).all_inner_texts()
+        r.check(
+            row.is_visible() and len(opened) == 1 and "production" in opened[0],
+            "S29 : l'adresse d'une limite ouvre sa famille, et elle seule",
+            str(opened),
+        )
+        # The same kind of address followed from another sub-tab, then the browser's way back.
+        page.locator("#sec-tab-journal").click()
+        page.evaluate("location.hash = 'limit-sandbox_not_isolated'")
+        expect(page.locator("#limit-sandbox_not_isolated")).to_be_focused()
+        shown = page.locator("#limit-sandbox_not_isolated").is_visible()
+        page.go_back()
+        expect(page.locator("#sec-tab-journal")).to_have_attribute("aria-selected", "true")
+        r.check(
+            shown and page.locator("#sec-panel-limits").is_hidden(),
+            "S29 : depuis un autre onglet, l'adresse mène à la limite ; retour arrière y ramène",
+        )
+    finally:
+        context.close()
+
+
 def s_security_page(r: Run) -> None:
     """Story 10 (CAP-3, CAP-8, CAP-9): the page Sécurité, flux 1's temps fort (ux/EXPERIENCE.md,
     étapes 7-8) : the RSSI unfolds the fusion's refused row and reads « Envoyé à GitHub : non »,
@@ -22993,10 +23148,12 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la frise cite EUR-Lex, lien annoncé « nouvel onglet »",
         )
         # The limits that match an OWASP entry cite it on a line of their own; the others do not.
-        tool_limit = page.locator("#sec-limits .sec-row", has_text="nom de l'outil")
+        for head in page.locator("#sec-limits .sec-family > .sec-row-head").all():
+            head.click()
+        tool_limit = page.locator("#sec-limits .sec-limit", has_text="nom de l'outil")
         tool_limit.get_by_role("button").click()
         tool_text = tool_limit.locator(".disclosure-row-body").inner_text()
-        audit_limit = page.locator("#sec-limits .sec-row", has_text="valeur d'audit")
+        audit_limit = page.locator("#sec-limits .sec-limit", has_text="valeur d'audit")
         audit_limit.get_by_role("button").click()
         audit_text = audit_limit.locator(".disclosure-row-body").inner_text()
         r.check(
@@ -23007,6 +23164,7 @@ def s_security_page(r: Run) -> None:
             f"{tool_text} / {audit_text}",
         )
 
+        _security_law(r)
         page.locator("#sec-tab-journal").click()
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")
         expect(row).to_be_visible(timeout=10_000)
@@ -27668,6 +27826,8 @@ def s_clavier_lecteur(r: Run) -> None:
         )
     page.emulate_media(reduced_motion="no-preference")
 
+    _security_law(r)  # S29: both criteria again, the date set, by mouse and keyboard
+
 
 # Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
 # « Changer de modèle… » and « Évaluer l'agent »; one line from 1280 px, two at most under.
@@ -29106,12 +29266,24 @@ def s_other_models(r: Run) -> None:
     expect(aimed).to_have_count(1, timeout=20_000)
     r.check(
         aimed.get_attribute("data-key", timeout=5_000).startswith("embedding:")
-        and aimed.get_by_role("button", name=re.compile("Télécharger")).count() == 1
-        and aimed.evaluate("node => node === document.activeElement"),
-        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée "
-        "et focalisée",
+        and aimed.get_by_role("button", name=re.compile("^Télécharger")).count() == 1,
+        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée",
         aimed.get_attribute("data-key"),
     )
+    # S20: the link opens the card's detail; Escape gives the focus back to the card's name.
+    drawer = page.locator("#detail-drawer")
+    expect(drawer).to_be_visible(timeout=5_000)
+    name = aimed.locator(".om-open")
+    r.check(
+        drawer.locator("h2").inner_text() == name.inner_text()
+        and drawer.locator(".om-download").count() == 1
+        and "Sert à" in drawer.inner_text(),
+        "S20 : le lien direct ouvre le détail de la carte visée, avec « Télécharger »",
+        drawer.inner_text()[:200],
+    )
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden(timeout=5_000)
+    expect(name).to_be_focused(timeout=5_000)
     page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
     expect(page.locator("#other-models-root .om-card").first).to_be_visible(timeout=20_000)
     tabs = [page.locator(f"#models-tab-{name}") for name in ("llm", "other")]
@@ -29756,7 +29928,12 @@ def _other_models_content(r: Run) -> None:
         f"{shown.count()} / {len(rerank)}",
     )
     first = shown.first
-    text = first.inner_text()
+    first.locator(".om-open").click()  # S20: the rest of the card is in the shared drawer
+    drawer = page.locator("#detail-drawer")
+    expect(drawer).to_be_visible(timeout=5_000)
+    text = f"{first.inner_text()}\n{drawer.inner_text()}"
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden(timeout=5_000)
     r.check(
         all(m["state"] == "to_download" for m in rerank)
         and shown.locator(".om-download").count() == len(rerank)
@@ -29831,6 +30008,9 @@ def _other_models_content(r: Run) -> None:
         "J4 : l'erreur de la carte ne cite ni adresse ni dossier (détail au journal)",
         notice,
     )
+    # The notice comes with the failure, before `idle` and the list read again: waited for.
+    expect(card.locator(".om-stop")).to_have_count(0, timeout=10_000)
+    expect(card.locator(".om-download")).to_be_enabled(timeout=10_000)
     r.check(
         card.locator(".om-download").is_enabled() and card.locator(".om-stop").count() == 0,
         "J4 : téléchargement échoué : message d'erreur sur la carte, « Télécharger » de nouveau là",
@@ -29908,6 +30088,7 @@ def _other_models_content(r: Run) -> None:
         card.inner_text()[:200],
     )
     r.shot("48b-modeles-autres-cartes")
+    _om_batch_and_key(r)
     # 5. Projection: the tab keeps its cards; then German.
     _toggle_projection(page)
     r.check(
@@ -29932,6 +30113,81 @@ def _other_models_content(r: Run) -> None:
     finally:
         r.goto_app()
         _switch_language(r, "fr")
+
+
+def _om_batch_and_key(r: Run) -> None:
+    """S20: the total said before « Tout télécharger » and the key field of the Décision card.
+    Both intentions are answered in the browser: the shipped workshop's models and OpenRouter
+    are real addresses, which the tests never call (the queue is `test_download_all.py`'s)."""
+    page = r.page
+    band = page.locator("#other-models-root .om-batch")
+    batch = _om_registry(r)["batch"]
+    start = band.locator(".om-batch-start")
+    expect(start).to_be_visible(timeout=10_000)
+    r.check(
+        batch["count"] > 0
+        and band.locator(".om-batch-header").inner_text() == batch["header_text"],
+        "S20 : le nombre et la taille totale écrits avant « Tout télécharger »",
+        str(batch["header_text"]),
+    )
+    out = band.locator(".om-batch-out")
+    if batch["excluded"]:
+        out.locator("summary").click()
+        r.check(
+            all(x["reason_text"] in out.inner_text() for x in batch["excluded"]),
+            "S20 : les modèles non compris sont listés avec leur raison",
+            out.inner_text()[:300],
+        )
+        out.locator("summary").click()
+    sent: list[str] = []
+    keys: list[Any] = []
+    secret = "sk-or-v1-e2e-never-shown-0001"
+
+    def all_route(route: Any) -> None:
+        sent.append(route.request.url)
+        route.fulfill(json={"started": True, "reason_text": ""})
+
+    def key_route(route: Any) -> None:
+        keys.append(route.request.post_data_json)
+        if len(keys) == 1:
+            route.fulfill(status=409, json={"detail": "Refusé pour l'essai."})
+            return
+        route.fulfill(json={"key_set": True, "message_text": "Clé enregistrée pour OpenRouter."})
+
+    page.route("**/api/intentions/download_all", all_route)
+    page.route("**/api/intentions/set_provider_key", key_route)
+    try:
+        field = page.locator("#om-openrouter-key")
+        field.fill(secret)
+        start.dblclick()
+        expect(start).to_be_enabled(timeout=10_000)
+        r.check(
+            len(sent) == 1 and field.input_value() == secret,
+            "S20 : « Tout télécharger » envoie `download_all` ; la saisie en cours reste",
+            str(sent),
+        )
+        save = page.locator("#other-models-root .om-key-save")
+        card = _om_card(page, "decision:openrouter")
+        save.click()
+        expect(card.locator(".om-notice")).to_contain_text("Refusé", timeout=10_000)
+        expect(field).to_have_value(secret, timeout=10_000)
+        r.check(
+            field.get_attribute("type") == "password" and secret not in page.content(),
+            "S20 : envoi refusé, la clé reste dans le champ masqué, absente de la page",
+        )
+        expect(save).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        save.click()
+        expect(card.locator(".om-notice")).to_contain_text("Clé enregistrée", timeout=10_000)
+        r.check(
+            keys == [{"provider": "openrouter", "key": secret}] * 2
+            and field.input_value() == ""
+            and field.get_attribute("type") == "password"
+            and secret not in page.content(),
+            "S20 : la clé part par `set_provider_key`, puis n'est ni gardée ni réaffichée",
+        )
+    finally:
+        page.unroute("**/api/intentions/download_all")
+        page.unroute("**/api/intentions/set_provider_key")
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [

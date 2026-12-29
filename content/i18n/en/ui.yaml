@@ -2198,6 +2198,12 @@ diagnostic:
       rebuild_index_named: "Rebuild the RAG brick's index with {name}"
       rebuild_index_note: "The RAG brick stays unavailable until the rebuild ends."
       make_active_not_idle: "Only possible when idle: wait for the current turn or load to end."
+      batch_start: "Download all"
+      batch_stop_named: "Stop “Download all”"
+      batch_excluded: "Not included in “Download all” ({count})"
+      batch_excluded_item: "{name}: {reason}"
+      batch_failed: "The download failed during “Download all”. The detail is in the event log (bottom of Orchestration)."
+      key_shared: "The same key as in the LLM tab: enter it once, it counts on both sides. Stored on this computer, never shown."
     undeclared:
       title: "Found on disk, not declared ({count})"
       help: "These files are in the models folder, but no card declares them: HarnessLab does not use them. To use them, add their description to the models configuration (ask your trainer)."
@@ -2615,6 +2621,11 @@ security:
     subtitle: "To keep in mind before using an agent for real. Unfold for the reason and what production would need."
     reason_label: "Why"
     production_label: "In production"
+    grouped: "The {count} current limits, grouped into {families} families."
+    families:
+      guardrails: "Guardrails make mistakes or do not see everything"
+      access: "The rights granted are wider than the action"
+      demo: "This demonstrator is not a production tool"
   # G2: the « Landmarks » box (AI Act, OWASP).
   landmarks:
     title: "Landmarks: AI Act and OWASP"
@@ -2624,19 +2635,31 @@ security:
       source_label: "Source:"
       source: "Regulation (EU) 2026/1744 on EUR-Lex"
       consulted: "accessed on 20 December 2026"
+      today: "Today"
+      today_text: "Past deadlines: {past}. Upcoming: {coming}."
+      today_due: "Due today: {title}."
+      state:
+        past: "Past"
+        today: "Today"
+        coming: "Upcoming"
       in_force:
+        title: "The revised text enters into force"
         date: "27 July 2026"
         text: "Regulation (EU) 2026/1744 of 8 July 2026, published in the Official Journal on 24 July, enters into force. It rewrites Article 4: providers and deployers take measures to support the AI literacy of their staff, without having to ensure a sufficient level any more."
       art50:
+        title: "Transparency"
         date: "2 August 2026"
         text: "Article 50 (transparency) applies."
       art50_delay:
+        title: "Content marking"
         date: "2 December 2026"
         text: "Systems generating synthetic content, placed on the market before 2 August 2026, must have content marking in place (Article 50, paragraph 2)."
       high_iii:
+        title: "High risk, Annex III"
         date: "2 December 2027"
         text: "High-risk systems of Annex III, postponed to this date."
       high_i:
+        title: "High risk, Annex I"
         date: "2 August 2028"
         text: "High-risk systems of Annex I, postponed to this date."
     owasp:
