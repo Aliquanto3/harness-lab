@@ -543,6 +543,8 @@ def test_cloud_screen_generation_traces_what_the_provider_takes():
     assert all(f["token_id"] is None for f in fragments)
     assert not [e for e in events if e.kind == "context_reconciled"]
     assert session.lab_state()["reasoning"]["refuses_sampling"] is False  # Z7: Groq takes them
+    undeclared = session._active.entry.model_copy(update={"sampling": []})  # as a catalog model
+    assert session._reasoning_info(None, undeclared, 0)["refuses_sampling"] is False
     lab = session.lab_state()["sampling"]
     assert lab["supported"]["temperature"] is None
     assert "non réglable chez Groq" in lab["supported"]["top_k"]

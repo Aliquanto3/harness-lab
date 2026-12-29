@@ -12031,8 +12031,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "budget": self.cfg.reasoning_budget_tokens if local else None,
             "budget_text": self._reasoning_budget_fr(),
             "reserve": MAX_RESERVE,
-            # Z7: nothing of the screen's sampling leaves while this model reasons.
-            "refuses_sampling": cloud is not None and not cloud.sampling_sent(True),
+            # Z7: the settings this model takes stay home while it reasons. An entry that
+            # declares none (the catalog's) refuses nothing: they are simply not adjustable.
+            "refuses_sampling": cloud is not None
+            and bool(cloud.sampling)
+            and not cloud.sampling_sent(True),
         }
 
     def llm_generate(
