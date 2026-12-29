@@ -124,3 +124,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:11 · run · décision · Anaël : 5 stories en développement ; 8 agents au plus ; 12,7 Go libres, processeur 35 à 61 % · 08d3accf
 - 2026-12-29 15:11 · S9 · dev · lancé (Opus) · 08d3accf
 - 2026-12-29 15:11 · S25 · dev · lancé (Sonnet) · 08d3accf
+- 2026-12-29 15:11 · S37 · review · passe 1 (Opus) : 1 medium et 2 low corrigés, 92 vérifications E2E ; règle : un envoi retenu par la démonstration n’est jamais « bloqué » ; fiche S34 § 2.1 point 9 à corriger avant son code · 12707e47
