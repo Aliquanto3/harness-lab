@@ -577,6 +577,50 @@ def test_the_declaration_is_read_strictly_from_the_toml_alone():
     assert witness["id"] is witness["size_mb"] is witness["download"] is None
 
 
+def test_the_larger_models_are_shipped_and_read_from_the_toml_alone():
+    """S24: two at most, in the screen's order, never settings.json's."""
+    config.data_dir().mkdir(parents=True, exist_ok=True)
+    (config.data_dir() / "settings.json").write_text(
+        '{"llm_lab": {"layer_models": [], "kept": 1}}', encoding="utf-8"
+    )
+    cfg = config.load_config()
+    models, errors = cfg.llm_layer_models
+    assert errors == [] and cfg.get("llm_lab", "kept") == 1
+    assert [(m.id, m.license, m.cost_mb, m.share_mb, m.load_file.size) for m in models] == [
+        ("granite-4.0-1b-q4_k_m", "Apache-2.0", 1400, 1100, 1023645440),
+        ("granite-4.2-3b-q4_k_m", "Apache-2.0", 2700, 2200, 2244011552),
+    ]
+    for model in models:
+        assert "/resolve/main/" not in model.load_file.url and len(model.load_file.sha256) == 64
+
+
+def test_an_invalid_larger_model_leaves_the_others_and_the_witness():
+    lab = config.load_config().get("llm_lab")
+    first, second = lab["layer_models"]
+    entries = [
+        first | {"share_mb": 1400},  # the bound: as much as the cost
+        second | {"cost_mb": 0},
+        second | {"id": lab["witness"]["id"]},
+        first,
+        second | {"share_mb": 2701},
+        "x",
+        second,
+    ]
+    cfg = config.Config(values={"llm_lab": lab | {"layer_models": entries}})
+    models, errors = cfg.llm_layer_models
+    assert [m.id for m in models] == [first["id"], second["id"]]
+    assert cfg.llm_witness[1] is None
+    assert [str(e).split(" de [[")[0] for e in errors] == [
+        f"Indisponible : le modèle « {second['id']} »",
+        f"Indisponible : l'identifiant « {lab['witness']['id']} »",
+        f"Indisponible : l'identifiant « {first['id']} »",
+        f"Indisponible : le modèle « {second['id']} »",
+        "Indisponible : le modèle « #6 »",
+    ]
+    assert "est invalide (cost_mb)" in errors[0] and "est déjà pris" in errors[1]
+    assert config.Config(values={}).llm_layer_models == ([], [])
+
+
 def test_the_download_is_asked_shown_and_makes_the_witness_ready(tmp_path):
     asked: list[str] = []
     answer = threading.Event()

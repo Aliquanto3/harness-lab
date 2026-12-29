@@ -707,6 +707,21 @@ class WitnessModel(ModelFiles):
     """S3: `[llm_lab.witness]` of `harness-lab.toml`, the LLM workshop's witness model."""
 
 
+class LayerModel(ModelFiles):
+    """S24: one of `[[llm_lab.layer_models]]`, a larger model whose layers are read on the
+    learner's text. Megabytes measured with `use_mmap=False`: `cost_mb` the peak of RSS its load
+    adds, `share_mb` what its release surely gives back."""
+
+    cost_mb: int = Field(gt=0)
+    share_mb: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _share_within_cost(self) -> Self:
+        if self.share_mb > self.cost_mb:
+            raise ValueError("share_mb must not exceed cost_mb")
+        return self
+
+
 class LocalModelSpec(ModelFiles):
     """What `[rag.embedding]` and `[rag.reranker]` share: `ModelFiles`, and the RSS story 12
     measured when declared. Only the `llama_cpp` backend has an adapter."""
@@ -1884,6 +1899,32 @@ class Config:
             )
             return None, _message("config.llm_witness.invalid", fields=fields)
 
+    @cached_property
+    def llm_layer_models(self) -> tuple[list[LayerModel], list[Message]]:
+        """S24: the larger models of `[[llm_lab.layer_models]]`, in the file's order, and why
+        each invalid one was left out: neither the others nor the witness depend on it."""
+        valid: list[LayerModel] = []
+        errors: list[Message] = []
+        witness = self.llm_witness[0]
+        taken = {witness.id} if witness is not None else set()
+        raw = self.get("llm_lab", "layer_models", default=[])
+        for n, entry in enumerate(raw if isinstance(raw, list) else [], start=1):
+            name = entry.get("id", f"#{n}") if isinstance(entry, dict) else f"#{n}"
+            try:
+                model = LayerModel.model_validate(entry)
+            except ValidationError as exc:
+                fields = ", ".join(
+                    ".".join(str(p) for p in e["loc"]) or "section" for e in exc.errors()
+                )
+                errors.append(_message("config.llm_layer_models.invalid", name=name, fields=fields))
+                continue
+            if model.id in taken:
+                errors.append(_message("config.llm_layer_models.duplicate", name=name))
+                continue
+            taken.add(model.id)
+            valid.append(model)
+        return valid, errors
+
     @property
     def rag_lab_decision_models(self) -> dict[str, str]:
         """V1.2 story 8: the decision API's model of each role (`[rag_lab.decision]`
@@ -2174,13 +2215,15 @@ def load_config() -> Config:
         if isinstance(shipped_guardrails, dict) and "models" in shipped_guardrails:
             merged["models"] = shipped_guardrails["models"]
         values["guardrails"] = merged
-    # S3: the witness is harness-lab.toml's only: its recorded measures describe that file.
+    # S3, S24: the witness and the larger models are harness-lab.toml's only: the recorded
+    # measures and the memory figures describe those files.
     workshop, shipped_workshop = values.get("llm_lab"), defaults.get("llm_lab")
     if isinstance(workshop, dict) or isinstance(shipped_workshop, dict):
         kept = dict(workshop) if isinstance(workshop, dict) else {}
-        kept.pop("witness", None)
-        if isinstance(shipped_workshop, dict) and "witness" in shipped_workshop:
-            kept["witness"] = shipped_workshop["witness"]
+        for key in ("witness", "layer_models"):
+            kept.pop(key, None)
+            if isinstance(shipped_workshop, dict) and key in shipped_workshop:
+                kept[key] = shipped_workshop[key]
         values["llm_lab"] = kept
     return Config(
         values=values,

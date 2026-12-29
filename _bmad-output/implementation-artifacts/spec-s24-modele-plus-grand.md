@@ -2,13 +2,13 @@
 title: "S24 : Transformation avec un modèle plus grand, selon le PC"
 type: 'feature'
 created: '2026-12-29'
-status: 'review'
+status: 'in-progress'
 route: ''
 review_loop_iteration: 0
 context: ['_bmad-output/specs/spec-harness-lab-retours-2026-12-29/SPEC.md', '_bmad-output/implementation-artifacts/spec-s11-texte-apprenant.md', '_bmad-output/implementation-artifacts/rapport-modeles-texte-apprenant.md']
 ---
 
-Première étape faite : mesures et fiche, aucun code de l'application. Écrite sur S11 à 001249bf, dont la revue bouge encore : relire son code fusionné avant de coder. **[M]** : mesuré le 2026-12-29 ; **[S]** : supposé.
+Mesures et fiche faites, développement commencé (voir « Réalisation »). Écrite sur S11 à 001249bf, réalignée sur 8720bb28. **[M]** : mesuré le 2026-12-29 ; **[S]** : supposé.
 
 ## Intent
 
@@ -82,12 +82,19 @@ Tous les critères d'admission sont tenus. Écartés : Ministral 3 3B (le moteur
 
 La story donnait MiniCPM5 2B. **Granite 4.2 3B** : rédaction 84 contre 69 (notes reprises, non rejouées), réponse dès la couche 36 sur 40 ; couches, mémoire et débit mesurés avec le lecteur de S11. **MiniCPM5 2B** : fichier de 1,56 Go, environ 1 900 Mo de coût **[S]**, donc proposé plus souvent sur 16 Go ; 18 tokens/s contre 14,8 (mesures différentes) ; réponse à la dernière couche seulement.
 
-- **Si Granite** : critère 2 de la story à réécrire : « Given un modèle admis de 40 couches, When on lance « Essayer avec mon texte », Then le pas « 40 fois » et le film disent et montrent 40 couches. »
+- **Granite, retenu en attendant la réponse d'Anaël** : le critère 2 de la story (« 42 couches ») devient ici : « Given un modèle admis de 40 couches, When on lance « Essayer avec mon texte », Then le pas « 40 fois » et le film disent et montrent 40 couches. »
 - **Si MiniCPM5** : le critère à 42 couches reste, E2E compris. À faire avant le code : le mesurer avec le banc (écart, capitales, mémoire sans mmap). Architecture `llama` : un second mini-modèle (`make_tiny_gguf.py`, `.gitignore`) et le choix par architecture dans la sonde. Fichier et épinglage de l'installateur, à la racine, comme le 1B. Le reste de la fiche ne change pas.
 
 **Ministral 3 3B** : une copie corrigée tient les critères [M], mais n'est publiée nulle part ; une autre conversion demande un nouvel accord de téléchargement (environ 2 Go).
 
 **Non essayé** : PC cible de 16 Go, Linux, macOS, disque froid, modèle actif et grand modèle ensemble, `use_mmap=False` hors du banc, MiniCPM5 2B avec le lecteur de S11.
+
+## Réalisation (2026-12-29, partielle)
+
+- **Fait** : `[[llm_lab.layer_models]]`, `config.llm_layer_models` (`LayerModel`), 3B jamais proposé comme modèle de conversation, `use_mmap` optionnel de `LlamaCppEngine`.
+- **Restes de S11, faits** : fichier verrouillé ou abîmé entre le contrôle et la lecture dit `unreadable` ; `.llm-transfo-nav` n'a plus qu'une règle ; deux tests attendent un état, plus une durée.
+- **Pas fait** : porteurs, registre mémoire, contrôle d'architecture, contrat, téléchargement, écran, E2E, mesure dans l'application. La lecture de `models/load_registry.py` a été refusée par une règle de permission (chemin relatif) ; la mémoire, l'ordre de libération et la base du modèle actif en dépendent.
+- **Réaligné sur S11 revue** : code `unreadable` non gardé, à traiter comme `context` et `file` pour le retour au 350M (raison dite, pas de blocage durable) ; `layers.file` n'a plus `{detail}`.
 
 ## Revue
 

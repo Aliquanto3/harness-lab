@@ -22,6 +22,7 @@ from typing import Any
 from harness_lab import extras
 from harness_lab.messages import Message
 from harness_lab.models.engine import CancelToken
+from harness_lab.models.gguf_meta import GGUFError
 from harness_lab.models.load_registry import LLM_LAYERS, LoadRegistry
 from harness_lab.session.llm_transformation import load_transformation, look
 from harness_lab.session.llm_witness import Witness
@@ -288,15 +289,18 @@ class LayerLab:
         if self._ready is not None and self._ready[0]() is engine:
             weights = self._ready[1]
         measured = load_transformation()
-        if weights is None:
-            # A flat output (a short text) proves little: the first recorded sentence, whose
-            # output is strong, is read first on this very file.
-            weights = layer_reader.Weights(self._witness.path, lib)
-            if layers(weights, tokenize(measured["phrases"][0]["prompt"])) is None:
-                return None
-            self._ready = weakref.ref(engine), weights
-        ids = tokenize(text)
-        reading = layers(weights, ids)
+        try:
+            if weights is None:
+                # A flat output (a short text) proves little: the first recorded sentence, whose
+                # output is strong, is read first on this very file.
+                weights = layer_reader.Weights(self._witness.path, lib)
+                if layers(weights, tokenize(measured["phrases"][0]["prompt"])) is None:
+                    return None
+                self._ready = weakref.ref(engine), weights
+            ids = tokenize(text)
+            reading = layers(weights, ids)
+        except (OSError, GGUFError) as exc:  # locked or cut since the check
+            raise layer_reader.LayerReadError("unreadable", type(exc).__name__) from None
         if reading is None:
             return None
         spec = self._witness.spec

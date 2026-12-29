@@ -1100,6 +1100,9 @@ config:
     absent: "La section [rag.embedding] de harness-lab.toml est absente : elle nomme le modèle d'embedding. Rétablissez-la, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
     invalid: "La section [rag.embedding] est invalide ({fields}). Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
   # V1.2 story 8 (CAP-6)
+  llm_layer_models:
+    duplicate: "Indisponible : l'identifiant « {name} » de [[llm_lab.layer_models]] est déjà pris. Corrigez harness-lab.toml, puis relancez HarnessLab."
+    invalid: "Indisponible : le modèle « {name} » de [[llm_lab.layer_models]] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."
   llm_witness:
     absent: "Indisponible : la section [llm_lab.witness] de harness-lab.toml est absente (elle nomme le modèle témoin de l'Atelier LLM). Rétablissez-la, puis relancez HarnessLab."
     invalid: "Indisponible : la section [llm_lab.witness] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."

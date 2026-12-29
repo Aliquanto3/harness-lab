@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from harness_lab.models import layer_probe, layer_reader
-from harness_lab.models.engine import CancelToken
+from harness_lab.models.engine import CancelToken, LlamaCppEngine
 from harness_lab.models.layer_reader import LayerReadError, Weights, load_library, read_layers
 
 llama_cpp = pytest.importorskip("llama_cpp")
@@ -65,6 +65,22 @@ def read(llm, weights, count=7, cancel=None, api=llama_cpp, lib=LIB):  # noqa: A
 
 
 # ---------- the reading ----------
+
+
+@pytest.mark.parametrize(
+    ("options", "mode"),
+    [
+        ({}, llama_cpp.LLAMA_LOAD_MODE_MMAP),
+        ({"use_mmap": False}, llama_cpp.LLAMA_LOAD_MODE_NONE),
+    ],
+)
+def test_the_engine_maps_its_file_unless_told_otherwise(options, mode):
+    """S24: the larger models are read without mapping; every other engine is unchanged."""
+    engine = LlamaCppEngine(str(layer_probe.MODEL), n_ctx=128, **options)
+    try:
+        assert engine._llm.model_params.load_mode == mode
+    finally:
+        engine._llm.close()
 
 
 def test_the_shipped_model_has_a_strong_output_and_every_layer_is_read(llm, weights):

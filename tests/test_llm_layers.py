@@ -13,6 +13,7 @@ import threading
 import time
 from types import SimpleNamespace
 
+import psutil
 import pytest
 from fake_engine import FakeEngine
 from test_llm_lab import _web
@@ -21,6 +22,7 @@ from test_llm_witness import ORIGIN, _of, _run
 from harness_lab import config
 from harness_lab.models import layer_probe, layer_reader
 from harness_lab.models.engine import LlamaCppEngine, Sampling
+from harness_lab.models.gguf_meta import GGUFError
 from harness_lab.models.load_registry import LLM_LAYERS, LLM_WITNESS
 from harness_lab.session import llm_layers
 from harness_lab.session.app_session import AppSession, SendRefused
@@ -92,6 +94,14 @@ def passed(monkeypatch):
 
 def _child(monkeypatch, code: str) -> None:  # noqa: ANN001
     monkeypatch.setattr(llm_layers, "probe_argv", lambda path: [sys.executable, "-c", code])
+
+
+def _until(reached) -> None:  # noqa: ANN001
+    """Waits for a state; the minute only ends a test that would never reach it."""
+    deadline = time.monotonic() + 60
+    while not reached():
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
 
 
 # ---------- the pure part ----------
@@ -337,29 +347,26 @@ def test_a_stop_keeps_the_last_reading_and_the_next_one_works(make, passed):
 
 
 def test_a_stop_ends_the_child_too(make, monkeypatch, tmp_path):
-    beats = tmp_path / "beats"
+    born = tmp_path / "pid"
     _child(
         monkeypatch,
-        "import time\nfor _ in range(600):\n"
-        f"    open({str(beats)!r}, 'a').write('x'); time.sleep(0.1)",
+        "import os, time\n"
+        f"with open({str(born)!r}, 'w') as f: f.write(f'{{os.getpid()}}\\n')\n"
+        "time.sleep(600)",
     )
+    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 600.0)
+    children: list[psutil.Process] = []
     lab = make()
 
     def stopped() -> None:
         lab.session.llm_layers("abcd")
-        deadline = time.monotonic() + 15
-        while not beats.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
+        _until(lambda: born.exists() and born.read_text().endswith("\n"))
+        children.append(psutil.Process(int(born.read_text())))
         lab.session.stop()
 
-    started = time.monotonic()
     events = _run(lab.session, stopped)
     assert _of(events, "llm_layers_ended")[0]["status"] == "cancelled"
-    assert time.monotonic() - started < 30
-    count = beats.stat().st_size
-    assert count > 0
-    time.sleep(0.5)
-    assert beats.stat().st_size == count  # no longer running
+    _until(lambda: not children[0].is_running())
     assert lab.opened == 0
 
 
@@ -435,20 +442,41 @@ def test_a_check_too_long_is_asked_again(make, monkeypatch):
     assert _reason(lab) is None
 
 
-def test_the_requests_that_waited_for_a_check_too_long_get_its_answer(make, monkeypatch, tmp_path):
-    log = tmp_path / "children"
-    _child(monkeypatch, f"import time; open({str(log)!r}, 'a').write('x'); time.sleep(60)")
-    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 3.0)
+def test_the_requests_that_waited_for_a_check_too_long_get_its_answer(make, monkeypatch):
+    children: list[str] = []
+
+    def argv(path: str) -> list[str]:
+        children.append(path)
+        return [sys.executable, "-c", "import time; time.sleep(600)"]
+
+    monkeypatch.setattr(llm_layers, "probe_argv", argv)
+    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 1.0)
     lab = make()
+    turn, waiting = threading.Lock(), set()
+
+    class Turn:
+        """The check's own lock, which says who waits for it."""
+
+        def acquire(self, timeout: float) -> bool:
+            waiting.add(threading.get_ident())
+            return turn.acquire(timeout=timeout)
+
+        def release(self) -> None:
+            turn.release()
+
+    lab.session._layers._checking = Turn()
+    turn.acquire()
     answers: list[str] = []
     ask = lambda: answers.append(str(lab.session.llm_layers_check()["reason_text"]))  # noqa: E731
     threads = [threading.Thread(target=ask) for _ in range(3)]
     for thread in threads:
         thread.start()
+    _until(lambda: len(waiting) == 3)
+    turn.release()
     for thread in threads:
         thread.join()
-    assert len(answers) == 3 and all("plus de 3 s" in answer for answer in answers)
-    assert log.read_text() == "x"
+    assert len(answers) == 3 and all("plus de 1 s" in answer for answer in answers)
+    assert len(children) == 1
 
 
 def test_a_file_that_could_not_be_read_is_tried_again(make, monkeypatch):
@@ -551,6 +579,28 @@ def test_a_file_replaced_under_the_engine_is_not_read(make, passed):
     assert lab.session.llm_layers_text() is before
     lab.session._witness.release()
     assert lab.read("abcd")["status"] == "completed"
+
+
+@pytest.mark.parametrize("error", [PermissionError("locked"), GGUFError("cut")])
+def test_a_file_that_closes_after_the_check_is_unreadable_then_read_again(
+    make, passed, monkeypatch, error
+):
+    """Locked or cut between the check and the reading: said, and never kept."""
+    lab = make()
+
+    def refuse(path, *args, **kw):  # noqa: ANN001, ANN002, ANN003, ANN202
+        raise error
+
+    with monkeypatch.context() as patch:
+        patch.setattr(layer_reader, "read_metadata", refuse)
+        ended = lab.read("abc")
+    assert ended["status"] == "error" and ended["message_text"] == (
+        "Lecture des couches indisponible : le fichier du modèle témoin n'a pas pu être lu "
+        f"({type(error).__name__}). Un autre programme l'utilise peut-être, ou il est incomplet : "
+        f"rouvrez ce pas pour réessayer. {KEPT}"
+    )
+    assert _reason(lab) is None
+    assert lab.read("abc")["status"] == "completed"
 
 
 # ---------- the real file ----------

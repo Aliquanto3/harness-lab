@@ -1084,6 +1084,9 @@ config:
     absent: "Der Abschnitt [rag.embedding] von harness-lab.toml fehlt: Er nennt das Embedding-Modell. Stellen Sie ihn wieder her und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
     invalid: "Der Abschnitt [rag.embedding] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml oder settings.json und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
   # V1.2 story 8 (CAP-6)
+  llm_layer_models:
+    duplicate: "Nicht verfügbar: Die Kennung „{name}“ von [[llm_lab.layer_models]] ist bereits vergeben. Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
+    invalid: "Nicht verfügbar: Das Modell „{name}“ von [[llm_lab.layer_models]] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
   llm_witness:
     absent: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] von harness-lab.toml fehlt (er benennt das Zeugen-Modell der LLM-Werkstatt). Stellen Sie ihn wieder her, dann starten Sie HarnessLab neu."
     invalid: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."

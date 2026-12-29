@@ -638,8 +638,7 @@ body.llm-page {
 
 .llm-transfo-walk,
 .llm-transfo-choices,
-.llm-transfo-country,
-.llm-transfo-nav {
+.llm-transfo-country {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -667,7 +666,11 @@ body.llm-page {
 }
 
 .llm-transfo-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: var(--spacing-2);
   margin-top: var(--spacing-3);
 }
 

@@ -1081,6 +1081,9 @@ config:
     absent: "The [rag.embedding] section of harness-lab.toml is missing: it names the embedding model. Restore it, then restart HarnessLab (the configuration is only read at launch)."
     invalid: "The [rag.embedding] section is invalid ({fields}). Fix harness-lab.toml or settings.json, then restart HarnessLab (the configuration is only read at launch)."
   # V1.2 story 8 (CAP-6)
+  llm_layer_models:
+    duplicate: "Unavailable: the id “{name}” of [[llm_lab.layer_models]] is already taken. Fix harness-lab.toml, then restart HarnessLab."
+    invalid: "Unavailable: the model “{name}” of [[llm_lab.layer_models]] is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
   llm_witness:
     absent: "Unavailable: the [llm_lab.witness] section of harness-lab.toml is missing (it names the LLM workshop's witness model). Restore it, then restart HarnessLab."
     invalid: "Unavailable: the [llm_lab.witness] section is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
