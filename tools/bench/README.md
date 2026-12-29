@@ -129,3 +129,7 @@ Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue; $env:HARNESS_L
 ```
 
 `fake` écrit un gabarit avec un faux générateur, marqué « non mesuré » : aucune borne, aucune valeur à coller (`live_rebuild_max_chars` et `s_per_call` à `null` dans le JSON). Une exécution en erreur (y compris un processus de structure arrêté en route) sort du dénominateur des taux et est comptée à part.
+
+## Banc S14 : un garde-fou d'injection sans jeton
+
+`injection_guard_bench.py` compare `NeuralTrust/prompt-guard-oss-small` (ONNX d'origine et INT8) à Llama Prompt Guard 2 22M, sur le jeu étiqueté `data/s14_injection_cases.yaml` : injections trouvées et fausses alertes par langue, consignes cachées dans des documents à part, latence sur 4 fils, mémoire, taille. Aucun jeton n'est lu ; seul `download` utilise le réseau. Commandes, résultats et verdict : `_bmad-output/implementation-artifacts/rapport-banc-garde-fou-injection.md`.

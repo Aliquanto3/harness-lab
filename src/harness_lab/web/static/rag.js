@@ -27,6 +27,7 @@ import { feedBar } from "./bar.js";
 import { installDetails } from "./install-hint.js"; // B5b
 import { otherModelsLink } from "./other-models-link.js"; // J7
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
+import { labelTabs } from "./tab-chip.js"; // S25
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 
 const $ = (id) => document.getElementById(id);
@@ -2296,9 +2297,7 @@ function setTab(tab, { focus = false } = {}) {
 }
 
 function renderTabs() {
-  for (const button of document.querySelectorAll("#rag-tabs [data-tab]")) {
-    button.textContent = text(`tabs.${button.dataset.tab}_text`);
-  }
+  labelTabs($("rag-tabs"), (id) => text(`tabs.${id}_text`));
   $("rag-tabs").setAttribute("aria-label", text("tabs.label_text"));
   for (const id of ["evaluate", "attack", "sheets"]) {
     $(`rag-panel-${id}`).querySelector(".rag-soon").textContent = text("tabs.soon_text", { name: text(`tabs.${id}_text`) });

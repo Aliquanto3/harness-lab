@@ -10,6 +10,9 @@
 #   4/5). Les textes des ateliers eux-mêmes sont dans content/llm_lab.yaml et content/rag_lab.yaml.
 
 common:
+  task_box:
+    todo: "À faire"
+    keep: "À retenir"
   language:
     name: "Langue"
     help: "Langue de l'interface, des briques et des scénarios, des ateliers et des pages annexes, de ce qui part vers le modèle (prompt système, outils, fichiers de démonstration, skills, hooks, mémoire, glossaire, RAG et son corpus) et des noms d'outils, de hooks, de skills et de serveurs MCP."
@@ -279,7 +282,7 @@ common:
       r5_keys: "← → ou ↑ ↓"
       r5_what: "Sur une poignée entre deux volets, déplace la frontière."
       r6_keys: "Entrée · Espace"
-      r6_what: "Sur une carte de brique de l'Atelier Harnais, sélectionne la carte et les éléments qui lui sont liés."
+      r6_what: "Sur la ligne d'une brique de l'Atelier Harnais, sélectionne la brique et les éléments qui lui sont liés."
       r7_keys: "↑ ↓ · Début · Fin"
       r7_what: "Dans l'Atelier MCP, passe d'une flèche de la séquence à l'autre."
       r8_keys: "← → · Début · Fin"
@@ -355,9 +358,14 @@ main:
     label_for: "Voir dans Autres modèles : {model}"
   bricks:
     waiting_harness: "En attente du harnais…"
-    link_hint: "Survolez une brique : elle s'éclaire dans le contexte, l'orchestration et le schéma."
+    link_hint: "Survolez une brique : ses liens s'éclairent. Son nom ouvre sa carte."
     card_name: "Brique {brick}"
-    locked_by_model: "Verrouillé : imposé par ce modèle"
+    # S17: what a brick's row says without opening its drawer.
+    row:
+      outbound: "Sort du poste"
+      to_install: "À installer"
+      to_check: "À vérifier"
+      pending: "Au prochain message"
     pending: "Prend effet au prochain tour"
     mcp_workshop: "Atelier MCP"
     outbound_summary: "Sort du poste : {names}"
@@ -1794,15 +1802,13 @@ mcp:
   to_server: "Client MCP → serveur"
   from_server: "Serveur → client MCP"
   panes:
-    servers: "Serveurs et commandes"
-    seq: "Séquence"
-    model: "Ce que le modèle voit"
-    arch: "Architecture"
+    servers: "Se connecter"
+    seq: "Les échanges"
+    model: "Ce que le harnais voit"
   subtitles:
-    servers: "Choisissez un serveur, puis ce que vous lui demandez"
+    servers: "Choisissez un serveur"
     seq: "Qui parle à qui, dans l'ordre"
-    model: "Ce qui entre dans son contexte, et son poids"
-    arch: "Où tourne chaque pièce, et par quel transport"
+    model: "Ce que le serveur propose, et ce qu'en lit le modèle"
   tokens:
     one: "{n} token"
     other: "{n} tokens"
@@ -1829,7 +1835,7 @@ mcp:
     connected: "connecté"
     unreachable: "injoignable"
     failed_note: "La connexion a échoué : {reason} Le glossaire, local, reste disponible."
-    hint: "Une fois connecté, choisissez ici un outil, une ressource ou un prompt."
+    hint: "Une fois connecté, choisissez un outil, une ressource ou un prompt dans la fenêtre 3."
     not_connected: "Connectez-vous d'abord à ce serveur."
     nothing_to_stop: "Rien à arrêter : aucun échange de l'atelier en cours."
     sending: "Demande envoyée…"
@@ -2040,6 +2046,8 @@ mcp:
       one: "↓ {n} nouveau message"
       other: "↓ {n} nouveaux messages"
   model:
+    title: "Ce que le modèle voit"
+    lead: "Ce qui entre dans son contexte, et son poids"
     listing: "Liste des outils en cours…"
     failed: "La connexion à {server} a échoué : aucun outil listé."
     doc_mode: "Documentation des outils envoyée"
@@ -2076,6 +2084,9 @@ mcp:
     prompt_sent: "Envoyés au modèle comme votre message."
     refused: "Non envoyé au serveur"
   arch:
+    title: "Architecture"
+    lead: "Où tourne chaque pièce, et par quel transport :"
+    enlarge: "Agrandir le schéma"
     view: "Vue de l'architecture"
     before: "Avant MCP"
     after: "Avec MCP"

@@ -147,8 +147,8 @@ def test_every_floating_panel_announces_itself_and_closes_for_the_others():
 def test_the_two_drawers_keep_the_focus_and_give_it_back():
     app = _js("app.js")
     assert "for (const node of [drawer(), memoryDrawer()])" in app and "trapTab(event, node)" in app
-    assert 'returnFocusTo(drawerOpener, "edit-system-prompt")' in app
-    assert 'returnFocusTo(memoryOpener, "edit-memory")' in app
+    assert 'returnFocusTo(drawerOpener, "brick-name-system_prompt")' in app
+    assert 'returnFocusTo(memoryOpener, "brick-name-global_memory")' in app
 
 
 def test_the_composer_reason_is_a_status_linked_to_its_field():

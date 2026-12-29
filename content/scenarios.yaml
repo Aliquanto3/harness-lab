@@ -194,7 +194,7 @@ scenarios:
     do_steps_text:
       - "Envoyez le premier prompt (votre prénom et métier)."
       - "Envoyez le second prompt."
-      - "Éteignez la mémoire courte sur sa carte."
+      - "Éteignez la mémoire courte."
       - "Renvoyez le second prompt."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}

@@ -4,6 +4,8 @@
 // the shell (`registerTab`); the pin button sits in the Build bar, wired here.
 
 import { createStepper } from "./diagram.js";
+import { tabButton, withTabLinks } from "./tab-chip.js";
+import { fillTaskBox } from "./task-box.js";
 import { $, costFigures, el, fmtInt, keep, quote, registerTab, store, stored, text } from "./rag.js";
 
 const PIN_KEY = "harness_lab.ragLab.pin";
@@ -45,6 +47,9 @@ function snapshotOf(run, costs, update) {
     final_answer: s.ended?.self_rag?.final_answer ?? null,
   }));
   return {
+    // S25: which run this is, so a column is never compared with itself unsaid. The time of its
+    // start tells apart the `run_id`s, which begin again when the application restarts.
+    run_key: `${run.runId}@${run.startedAt}`,
     question: run.question,
     at: run.startedAt,
     stages,
@@ -128,12 +133,22 @@ function cmpCell(side) {
   return cell;
 }
 
+// S25: a text which names a tab (`{tab:build}`), the name drawn as the bar's, clickable.
+function linked(tag, className, path) {
+  const node = el(tag, className);
+  node.append(...withTabLinks($("rag-tabs"), text(path)));
+  return node;
+}
+
 function compareHead(side, snap) {
   const head = el("div", "rag-cmp-head");
   head.dataset.side = side;
-  head.append(el("h3", "rag-cmp-side", text(side === "pinned" ? "compare.pinned_text" : "compare.current_text")));
+  head.append(
+    el("h3", "rag-cmp-side", text(side === "pinned" ? "compare.pinned_text" : "compare.current_text")),
+    linked("p", "rag-note rag-cmp-help", `compare.${side === "pinned" ? "pinned" : "current"}_help_text`),
+  );
   if (!snap) {
-    head.append(el("p", "rag-note", text(side === "pinned" ? "compare.empty_pin_text" : "compare.empty_current_text")));
+    head.append(linked("p", "rag-note rag-cmp-empty", side === "pinned" ? "compare.empty_pin_text" : "compare.empty_current_text"));
     return head;
   }
   const when = snap.at ? new Date(snap.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
@@ -320,6 +335,19 @@ export function stepsView(pinned, current) {
   return details;
 }
 
+// S25: the run compared with itself, said in a live region kept in the page (rag.html), written
+// only when it changes. A pin of an older version has no `run_key`: nothing is said.
+function renderSameRun(pinned, current) {
+  const box = $("rag-cmp-status");
+  const same = Boolean(pinned?.run_key && pinned.run_key === current?.run_key);
+  if (same === box.childElementCount > 0) return;
+  box.replaceChildren();
+  if (!same) return;
+  const note = linked("p", "rag-cmp-same", "compare.same_run_text");
+  note.prepend(el("strong", "", text("compare.same_run_title_text")), " ");
+  box.append(note);
+}
+
 function renderCompare() {
   const box = $("rag-cmp");
   if (!box || !store.content) return;
@@ -329,17 +357,17 @@ function renderCompare() {
   const heads = el("div", "rag-cmp-heads");
   heads.append(compareHead("pinned", pinned), compareHead("current", current));
   const parts = [heads];
+  renderSameRun(pinned, current);
   if (pinned && current) {
     if (pinned.question !== current.question) parts.push(el("p", "rag-note rag-cmp-warning", text("compare.other_question_text")));
     parts.push(passageRow("search", pinned, current), passageRow("context", pinned, current), decisionsRow(pinned, current), answerRow(pinned, current), costsRow(pinned, current), stepsView(pinned, current));
   } else {
     // Audit A5: nothing to compare yet (one side or both missing), so the way back to Construire,
     // where a run is made and pinned.
-    if (pinned || current) parts.push(el("p", "rag-note", text(pinned ? "compare.need_current_text" : "compare.need_pin_text")));
-    const go = el("button", "rag-button-secondary rag-cmp-go", text("compare.go_build_text"));
-    go.type = "button";
+    if (pinned || current) parts.push(linked("p", "rag-note rag-cmp-need", pinned ? "compare.need_current_text" : "compare.need_pin_text"));
+    const go = tabButton($("rag-tabs"), text("compare.go_build_text"));
+    go.classList.add("rag-cmp-go");
     go.id = "rag-cmp-go-build";
-    go.addEventListener("click", () => $("rag-tab-build").click());
     parts.push(go);
   }
   box.replaceChildren(...parts);
@@ -351,7 +379,14 @@ function mount() {
   $("rag-unpin").addEventListener("click", unpinRun);
 }
 
+// S25: the head of the tab, drawn once the bar bears its names.
+function renderIntro() {
+  fillTaskBox($("rag-cmp-task"), { todo: text("todo.compare_text"), keep: text("compare.takeaway_text") });
+  $("rag-cmp-hint").replaceChildren(...withTabLinks($("rag-tabs"), text("compare.hint_text")));
+}
+
 function render() {
+  renderIntro();
   renderPin();
   if (store.tab === "compare") renderCompare();
 }

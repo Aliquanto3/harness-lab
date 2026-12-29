@@ -4,6 +4,7 @@
 // table and the aggregates, and draws them. The one view that averages; the banner « Démonstration,
 // pas un banc » is outside every folding section. Registered with the shell (`registerTab`).
 
+import { withTabLinks } from "./tab-chip.js";
 import { $, el, quote, registerTab, store } from "./rag.js";
 import { whileLoading } from "./rag-loading.js";
 
@@ -343,7 +344,9 @@ function drawLive() {
   box.append(el("h4", "rag-cost-title", t("live.title_text")));
   const runs = [...ev.runs.values()];
   if (!runs.length) {
-    box.append(el("p", "rag-note", t("live.none_text")));
+    const note = el("p", "rag-note");
+    note.append(...withTabLinks(document.getElementById("rag-tabs"), t("live.none_text"))); // S25
+    box.append(note);
     return box;
   }
   const choices = judgeChoices();

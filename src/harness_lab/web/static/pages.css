@@ -2338,6 +2338,80 @@ body.focus-mode .pane.is-focused .pane-body {
   overflow: auto;
 }
 
+/* ---------- S25: tab pills (tab-chip.js) and « À faire / À retenir » (task-box.js) ---------- */
+
+[data-chip-tone="primary"] { --chip-color: var(--color-primary); }
+[data-chip-tone="accent"] { --chip-color: var(--color-accent); }
+[data-chip-tone="ok"] { --chip-color: var(--color-state-ok); }
+[data-chip-tone="harness"] { --chip-color: var(--color-discipline-harness); }
+[data-chip-tone="warning"] { --chip-color: var(--color-warning-line); }
+[data-chip-tone="neutral"] { --chip-color: var(--color-ink-soft); }
+
+.tab-chip {
+  display: inline-block;
+  min-width: 1.8em;
+  padding: 0 var(--spacing-1);
+  border-radius: 6px;
+  background: var(--chip-color, var(--color-ink-soft));
+  color: var(--color-surface-raised);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1.8 var(--typography-label-font-family);
+  text-align: center;
+}
+
+.tabs [role="tab"][data-chip-tone][aria-selected="true"] {
+  border-color: var(--chip-color);
+  border-bottom-color: var(--chip-color);
+  background: color-mix(in srgb, var(--chip-color) 14%, var(--color-surface-raised));
+}
+
+.tab-go {
+  display: inline-block;
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-2) 0 var(--spacing-1);
+  border: 1px solid var(--chip-color, var(--color-line-strong));
+  border-radius: var(--rounded-sm);
+  background: color-mix(in srgb, var(--chip-color, var(--color-ink-soft)) 12%, var(--color-surface-raised));
+  color: var(--color-ink);
+  font: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.tab-go:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.task-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-4);
+  margin: var(--spacing-3) 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--rounded-md);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+}
+
+.task-box p {
+  margin: 0;
+}
+
+.task-box b {
+  display: block;
+  font-family: var(--typography-label-font-family);
+}
+
+.task-box:empty {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .task-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- story 34: projection mode (DESIGN.md > projection-toggle, NFR-9) ----------
    The type ramp × 9/7, rounded (body 14 → 18 px); tokens.css stays DESIGN.md's mirror, so the
    ramp is redefined here, for every page that offers the mode (panes.js, AD-28). The
@@ -2412,7 +2486,7 @@ body.stage-mode .right .pane-hide {
 .pane-body#bricks {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
+  gap: 4px; /* S17: every row in view at 1600 x 900 */
 }
 
 .pane-actions .pane-text-action {
@@ -2457,7 +2531,7 @@ body.stage-mode .right .pane-hide {
 }
 
 /* ---------- the MCP workshop's own settings of the shared pane rules ----------
-   Lot 4 of 2026-10-04 (AD-28): « Serveurs et commandes » is long beside a narrow pane, and in
+   Lot 4 of 2026-10-04 (AD-28): a pane's title is long beside its tools, and in
    projection mode its title pushed ⛶ and « — » out: on /mcp, the heading shrinks and the title
    wraps, the pane's tools always in view. */
 .mcp-layout .pane-heading {
@@ -2469,10 +2543,20 @@ body.stage-mode .right .pane-hide {
   overflow-wrap: anywhere;
 }
 
-/* The Architecture band's body: a tighter padding, so that its three lanes keep their hit
-   targets inside the 206 px band (the maquette's 6 px 10 px 8 px). */
-.mcp-layout .pane[data-pane="arch"] > .pane-body {
-  padding: var(--spacing-1) var(--spacing-3) var(--spacing-2);
+/* S32: its windows one under the other (mcp.css): nothing to resize between them. */
+@media (max-width: 860px) {
+  .mcp-layout .pane-resize-handle {
+    display: none;
+  }
+
+  /* « Les échanges »: the stepper under the title, never over it. */
+  .mcp-layout .pane[data-pane="seq"] > .pane-header {
+    flex-wrap: wrap;
+  }
+
+  .mcp-layout .pane[data-pane="seq"] .pane-heading {
+    flex: 1 0 60%;
+  }
 }
 
 /* V1.3 CAP-3: the cache bilan's two columns and the ring « où part l'argent ». The ring's
@@ -3352,6 +3436,11 @@ main#main-content:focus {
 /* Over the open drawer, whose texts cite it; at its usual level otherwise (under « Annuler »). */
 body:has(> .detail-drawer:not([hidden])) > .glossary-panel {
   z-index: 43;
+}
+
+/* S17: « Annuler » stays reachable for its ten seconds, over the drawer. */
+body:has(> .detail-drawer:not([hidden])) > .d2-undo {
+  z-index: 44;
 }
 
 .detail-drawer {
