@@ -19,13 +19,14 @@ page (`group_sources`, rules 1 to 3); the picker keeps one option per source.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -653,15 +654,19 @@ def _identity(path: str | None, raw: dict[str, Any], quantization: str | None) -
     """What `group_sources` compares for a local source: its file (resolved, as the file
     system compares paths) and its bytes, its architecture, and the header's base name,
     variant, version and size, with its quantization; its `general.name`, the card's name."""
-    file = size = None
+    file = size = inode = mtime = None
     if path:
         try:
-            size = os.stat(path).st_size
+            stat = os.stat(path)
+            size, mtime = stat.st_size, stat.st_mtime_ns
+            inode = (stat.st_dev, stat.st_ino) if stat.st_ino else None
             file = os.path.normcase(os.path.realpath(path))
         except OSError:
-            file = size = None
+            file = size = inode = mtime = None
     return {
         "file": file,
+        "inode": inode,
+        "mtime": mtime,
         "bytes": size,
         "architecture": _compared(raw.get("general.architecture")),
         "basename": _compared(raw.get("general.basename")),
@@ -766,9 +771,11 @@ def _local_entry(
         kind, ref = "file", candidate.path or ""
         title = candidate.path or name
     # Lot 3 of 2026-10-04: Ollama says its quantization; a file's header says it.
-    quantization = (candidate.quantization if engine == "ollama" else None) or file_type_text(
-        raw.get("general.file_type")
-    )
+    # S19: « unknown » (a model pulled from Hugging Face) says nothing: the header's then.
+    said = candidate.quantization if engine == "ollama" else None
+    if _compared(said) == "unknown":
+        said = None
+    quantization = said or file_type_text(raw.get("general.file_type"))
     origin, short = _origin(candidate, lang)
     entry = ModelEntry(
         value=f"{kind}:{ref}",
@@ -904,6 +911,54 @@ def _same_file(identity: dict[str, Any]) -> tuple[Any, ...] | None:
     return None if identity.get("file") is None else ("file", identity["file"])
 
 
+def _same_inode(identity: dict[str, Any]) -> tuple[Any, ...] | None:
+    """S19: the same file under two names (a hard link), which `realpath` cannot tell."""
+    return None if identity.get("inode") is None else ("inode", *identity["inode"])
+
+
+def _same_content(identity: dict[str, Any]) -> tuple[Any, ...] | None:
+    """S19: a copy of the same size whose sampled bytes are the same, whatever its header
+    leaves out: Ollama's blob of a file also in the models folder often has no
+    `general.basename`, or a quantization only Ollama names (`_sample_twins`)."""
+    sample = identity.get("sample")
+    return None if sample is None else ("content", identity["bytes"], sample)
+
+
+_SAMPLES = 16  # windows read in a file, evenly spread, the first and the last bytes included
+_SAMPLE_BYTES = 4096
+
+
+@lru_cache(maxsize=256)
+def _read_sample(file: str, size: int, mtime_ns: int) -> str:
+    """A digest of `_SAMPLES` windows of `file` (a whole hash would read gigabytes), kept by
+    path, size and date; a failed read is not kept."""
+    digest = hashlib.sha256()
+    last = max(size - _SAMPLE_BYTES, 0)
+    with open(file, "rb") as f:
+        for i in range(_SAMPLES):
+            f.seek(last * i // (_SAMPLES - 1))
+            digest.update(f.read(_SAMPLE_BYTES))
+    return digest.hexdigest()
+
+
+def _sample(file: str, size: int, mtime_ns: int) -> str | None:
+    try:
+        return _read_sample(file, size, mtime_ns)
+    except OSError:
+        return None
+
+
+def _sample_twins(identities: Sequence[dict[str, Any]]) -> None:
+    """Samples the files that share their size with another file, and only those."""
+    by_size: dict[int, set[str]] = {}
+    for identity in identities:
+        if identity.get("file") and identity.get("bytes"):
+            by_size.setdefault(identity["bytes"], set()).add(identity["file"])
+    for identity in identities:
+        if identity.get("file") and len(by_size.get(identity.get("bytes") or 0, ())) > 1:
+            identity["sample"] = _sample(identity["file"], identity["bytes"], identity["mtime"])
+
+
 def _same_copy(identity: dict[str, Any]) -> tuple[Any, ...] | None:
     """Rule 2, an identical copy: the same bytes, architecture, base name and size; never two
     quantizations, variants or versions (unknown is a value of its own: compared, never
@@ -923,15 +978,15 @@ def _same_model(identity: dict[str, Any]) -> tuple[Any, ...] | None:
     return None if None in key else ("model", *key)
 
 
-GROUPING_RULES = (_same_file, _same_copy, _same_model)
+GROUPING_RULES = (_same_file, _same_inode, _same_content, _same_copy, _same_model)
 
 
 def group_sources(entries: Sequence[ModelEntry]) -> None:
     """Lot 3 of 2026-10-04: gives each entry its card (`card_id`). The local sources of one
-    model share a card by rules 1 to 3 (`GROUPING_RULES`), in that order; a cloud model has
-    its own, never shared with a local one. A card's sources all take the publisher of its
-    first source (the first in `entries`), so that the page and the picker group them
-    alike."""
+    model share a card by `GROUPING_RULES`, in that order; a cloud model has its own, never
+    shared with a local one. A card's sources all take the publisher of its first source (the
+    first in `entries`), so that the page and the picker group them alike."""
+    _sample_twins([e._identity for e in entries if e.hosting == "local"])
     parent = list(range(len(entries)))
 
     def root(i: int) -> int:
@@ -978,6 +1033,10 @@ class ModelCard(BaseModel):
     origin_text: str  # « Fichier GGUF · Hugging Face », « 2 sources · Hugging Face, Ollama »
     quantization_text: str | None = None
     source_values: list[str]
+    # S19: the source « Choisir » takes unless the user picks another (HarnessLab when it reads
+    # the file, else the server that has it), and why, when the card has several.
+    default_value: str | None = None
+    default_reason_text: str | None = None
     # A3 (Mo-01): the card `[models] starter` names, marked « pour débuter » by the page.
     starter: bool = False
     # K3: how heavy the model is for the memory reserved to HarnessLab (local cards only):
@@ -1092,10 +1151,66 @@ def _stem(name: str) -> str:
     return name[: -len(".gguf")] if name.casefold().endswith(".gguf") else name
 
 
+# S19: header names that name no model: a digest, « Source », a conversion's folder
+# (« 2B_dequant_qat_it_hf »).
+_DIGEST = re.compile(r"(?:sha256[-:])?[0-9a-f]{32,}", re.I)
+_CONVERSION = re.compile(r"(?:.*_)?(?:dequant|merged|checkpoint|ckpt|hf|safetensors)(?:_.*)?", re.I)
+_PLACEHOLDERS = {"source", "model", "output", "checkpoint", "snapshot", "tmp"}
+
+
+def _internal_name(name: str) -> bool:
+    return bool(
+        name.casefold() in _PLACEHOLDERS or _DIGEST.fullmatch(name) or _CONVERSION.fullmatch(name)
+    )
+
+
+def _ollama_name(entry: ModelEntry) -> str | None:
+    """The name Ollama gives a source (its blob, or the model it serves), if it is one."""
+    candidate = entry._candidate
+    if candidate is None or "ollama" not in (candidate.source, candidate.engine):
+        return None
+    return candidate.name
+
+
+def _card_name(members: Sequence[ModelEntry]) -> str:
+    """S19: a model only Ollama has bears Ollama's name; another, its header's name unless it
+    is an internal one, then Ollama's, then its file's, never a digest."""
+    ollama = [_ollama_name(m) for m in members]
+    if all(ollama):
+        return str(ollama[0])
+    names = [m._identity.get("name") for m in members]
+    stems = [_stem(m.name) for m in members]
+    readable = [n for n in [*names, *ollama, *stems] if n and not _internal_name(n)]
+    if readable:
+        return readable[0]
+    head = members[0]._identity
+    said = " ".join(str(p) for p in (head.get("architecture"), members[0].params_label) if p)
+    return said or stems[0]
+
+
+def _default_source(members: Sequence[ModelEntry], lang: str) -> tuple[str | None, str | None]:
+    """S19: the source chosen unless told otherwise, and why (`ModelCard.default_value`)."""
+    usable = [m for m in members if m.usable]
+    ours = next((m for m in usable if m.kind == "file"), None)
+    chosen = ours or next(iter(usable), None)
+    if chosen is None:
+        return None, None
+    if len(members) == 1:
+        return chosen.value, None
+    if ours is not None:
+        return ours.value, msg("models.catalog.run.harnesslab", lang)
+    refused = next((m.disabled_text for m in members if m.kind == "file" and m.disabled_text), None)
+    if refused is None:  # no file of ours: nothing to explain
+        return chosen.value, None
+    return chosen.value, msg(
+        "models.catalog.run.served", lang, provider=chosen.served_by_text, reason=refused
+    )
+
+
 def _card(members: Sequence[ModelEntry], lang: str) -> ModelCard:
     head = members[0]
     local = head.hosting == "local"
-    name = next((m._identity["name"] for m in members if m._identity.get("name")), None)
+    default_value, default_reason = _default_source(members, lang) if local else (None, None)
     size_min, size_text = _card_size(members, lang) if local else (None, None)
     params = next((m.params_label for m in members if m.params_label), None)
     if len(members) > 1:
@@ -1105,8 +1220,10 @@ def _card(members: Sequence[ModelEntry], lang: str) -> ModelCard:
         origin = head.origin_text
     return ModelCard(
         id=head.card_id or f"card:{head.value}",
-        name=name or _stem(head.name),
+        name=_card_name(members) if local else head.name,
         hosting=head.hosting,
+        default_value=default_value,
+        default_reason_text=default_reason,
         size_bytes_min=size_min,
         size_text=size_text,
         params_text=params_fr(params, lang) if params and local else None,
@@ -1175,7 +1292,10 @@ def mark_starter(groups: Sequence[ModelGroup], starter: str) -> None:
             # The card's name (its model's) counts once a source is usable; a source's own name
             # or reference only if that source is usable: an unusable one never marks the card.
             usable = [m for m in members if m.usable]
-            names = ([card.name] if usable else []) + [n for m in usable for n in (m.name, m.ref)]
+            # S19: the header's name too, which an Ollama card no longer shows.
+            headers = [m._identity["name"] for m in usable if m._identity.get("name")]
+            names = [card.name, *headers] if usable else []
+            names += [n for m in usable for n in (m.name, m.ref)]
             if any(wanted in config.starter_key(n) for n in names):
                 card.starter = True
                 return

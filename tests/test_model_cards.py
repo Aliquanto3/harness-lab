@@ -250,6 +250,177 @@ def test_the_card_sizes():
     assert catalog._card_size([], "fr") == (None, None)
 
 
+# ---------- S19: one file, one card, whatever its header says ----------
+
+# What Ollama's own conversions write: no base name, a name of the conversion.
+SOURCE = {
+    "general__architecture": "qwen35",
+    "general__size_label": "4.2B",
+    "general__name": "Source",
+    "general__file_type": 15,
+}
+
+
+def _ollama_file(blob: Path, name: str = "qwen3:4b") -> ModelCandidate:
+    return ModelCandidate(
+        source="ollama",
+        status="found",
+        path=str(blob),
+        name=name,
+        size_bytes=blob.stat().st_size,
+    )
+
+
+def test_a_copy_without_base_name_joins_the_card_of_the_ollama_blob(tmp_path):
+    """Rules 1 to 3 all missed it: two paths, and no `general.basename` to compare."""
+    path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **SOURCE)
+    [card] = _cards([_file(path, "models_dir"), _ollama_file(blob), _ollama_served(blob)])
+    assert card["source_values"] == [f"file:{path}", f"file:{blob}", "server:ollama/qwen3:4b"]
+
+
+@pytest.mark.parametrize("said", ["Q1_0", "unknown"])
+def test_a_copy_whose_quantization_only_ollama_says(tmp_path, said):
+    meta = {k: v for k, v in QWEN3.items() if k not in ("general__version", "general__file_type")}
+    path = _gguf(tmp_path / "models" / "qwen.gguf", **meta)
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **meta)
+    [card] = _cards([_file(path), _ollama_served(blob, quantization=said)])
+    assert len(card["source_values"]) == 2
+
+
+def test_ollamas_unknown_quantization_gives_way_to_the_headers(tmp_path):
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **QWEN3)
+    [card] = _cards([_ollama_served(blob, quantization="unknown")])
+    assert card["quantization_text"] == "Q4_K_M"
+
+
+def test_a_hard_link_is_the_same_file(tmp_path, monkeypatch):
+    path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
+    link = tmp_path / "blobs" / "sha256-1"
+    link.parent.mkdir()
+    try:
+        os.link(path, link)
+    except OSError:
+        pytest.skip("pas de lien physique sur ce système de fichiers")
+    monkeypatch.setattr(catalog, "_sample", lambda *_: None)  # its bytes are not needed
+    [card] = _cards([_file(path), _ollama_served(link)])
+    assert len(card["source_values"]) == 2
+
+
+def test_two_files_of_one_size_and_header_but_other_weights_stay_apart(tmp_path):
+    """A fine-tune published with its base's header: the bytes say it is another model."""
+    path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **SOURCE)
+    for file, weights in ((path, b"a"), (blob, b"b")):
+        with open(file, "ab") as f:
+            f.write(weights * 500_000)
+    assert path.stat().st_size == blob.stat().st_size
+    assert len(_cards([_file(path), _ollama_served(blob)])) == 2
+
+
+def test_only_files_of_one_size_are_sampled(tmp_path, monkeypatch):
+    read = []
+    monkeypatch.setattr(catalog, "_sample", lambda file, *_: read.append(file))
+    path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", padding=8, **SOURCE)
+    _cards([_file(path), _ollama_file(blob), _ollama_served(blob)])
+    assert read == []
+
+
+def test_the_sample_is_none_when_the_file_is_gone(tmp_path):
+    assert catalog._sample(str(tmp_path / "absent.gguf"), 10, 0) is None
+
+
+# ---------- S19: the card's name ----------
+
+
+@pytest.mark.parametrize(
+    "internal",
+    ["Source", "2B_dequant_qat_it_hf", "Ab00687315Bc1298E9D54E9C4B611Dde9867Ccc2", "Qwen3 4B"],
+)
+def test_an_ollama_model_bears_the_name_ollama_gives_it(tmp_path, internal):
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **{**SOURCE, "general__name": internal})
+    for candidates in ([_ollama_served(blob)], [_ollama_file(blob), _ollama_served(blob)]):
+        [card] = _cards(candidates)
+        assert card["name"] == "qwen3:4b"
+
+
+def test_two_ollama_models_named_source_keep_their_own_names(tmp_path):
+    a = _gguf(tmp_path / "blobs" / "sha256-1", **SOURCE)
+    b = _gguf(tmp_path / "blobs" / "sha256-2", **{**SOURCE, "general__file_type": 7})
+    names = [c["name"] for c in _cards([_ollama_file(a, "qwen:4b"), _ollama_file(b, "qwen:0.8b")])]
+    assert sorted(names) == ["qwen:0.8b", "qwen:4b"]
+
+
+@pytest.mark.parametrize(
+    "internal", ["Source", "2B_dequant_qat_it_hf", "Ab00687315Bc1298E9D54E9C4B611Dde9867Ccc2"]
+)
+def test_a_file_never_shows_an_internal_name(tmp_path, internal):
+    meta = {**SOURCE, "general__name": internal}
+    path = _gguf(tmp_path / "models" / "Qwen3.5-4B-Q4_K_M.gguf", **meta)
+    [card] = _cards([_file(path)])
+    assert card["name"] == "Qwen3.5-4B-Q4_K_M"
+    [card] = _cards([_file(path), _ollama_served(path)])  # Ollama knows it: its name
+    assert card["name"] == "qwen3:4b"
+
+
+def test_a_blob_given_by_its_path_is_not_named_by_its_digest(tmp_path):
+    blob = _gguf(tmp_path / "blobs" / f"sha256-{'ab' * 32}", **SOURCE)
+    [card] = _cards([_file(blob, "explicit")])
+    assert card["name"] == "qwen35 4.2B"
+
+
+@pytest.mark.parametrize("name", ["Granite 4.0 350m", "Qwen3_4B", "Llama 3.2 3B Instruct", "tev1"])
+def test_a_readable_header_name_is_kept(tmp_path, name):
+    path = _gguf(tmp_path / "models" / "f.gguf", **{**SOURCE, "general__name": name})
+    assert _cards([_file(path)])[0]["name"] == name
+
+
+# ---------- S19: who runs the file ----------
+
+
+def test_the_default_program_is_harnesslab_when_it_reads_the_file(tmp_path):
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **SOURCE)
+    [card] = _cards([_ollama_served(blob), _ollama_file(blob)])
+    assert card["default_value"] == f"file:{blob}"
+    assert card["default_reason_text"] == "Conseillé : HarnessLab sait lire ce fichier."
+
+
+def test_the_default_program_is_ollama_when_harnesslab_cannot_read_the_file(tmp_path):
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **SOURCE)
+    file = _ollama_file(blob)
+    file.status, file.reason = "incompatible", "Architecture trop récente."
+    [card] = _cards([file, _ollama_served(blob)])
+    assert card["default_value"] == "server:ollama/qwen3:4b"
+    assert card["default_reason_text"] == (
+        "Conseillé : Ollama, car HarnessLab ne peut pas exécuter ce fichier. "
+        "Architecture trop récente."
+    )
+
+
+def test_a_card_nothing_can_run_has_no_default(tmp_path):
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **SOURCE)
+    file, served = _ollama_file(blob), _ollama_served(blob)
+    file.status = served.status = "incompatible"
+    [card] = _cards([file, served])
+    assert (card["default_value"], card["default_reason_text"]) == (None, None)
+
+
+def test_a_lone_source_is_the_default_without_a_reason(tmp_path):
+    path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
+    [card] = _cards([_file(path)])
+    assert (card["default_value"], card["default_reason_text"]) == (f"file:{path}", None)
+
+
+@pytest.mark.parametrize("lang", ["en", "de"])
+def test_the_program_reasons_exist_in_the_other_languages(lang):
+    for key in ("harnesslab", "served"):
+        text = catalog.msg(f"models.catalog.run.{key}", lang, provider="Ollama", reason="x.")
+        assert text != catalog.msg(
+            f"models.catalog.run.{key}", "fr", provider="Ollama", reason="x."
+        )
+
+
 # ---------- the logos (static/logos, publishers.yaml) ----------
 
 

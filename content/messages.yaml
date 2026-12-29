@@ -2415,6 +2415,10 @@ models:
       explicit: chemin indiqué
     size_served: "≈ {size}"
     size_range: "{low} à {high}"
+    # S19: who runs a file several programs can run, and why this one first.
+    run:
+      harnesslab: "Conseillé : HarnessLab sait lire ce fichier."
+      served: "Conseillé : {provider}, car HarnessLab ne peut pas exécuter ce fichier. {reason}"
     # K3: the weight marker of a local card, against the memory reserved to HarnessLab.
     weight:
       light: "Léger"
