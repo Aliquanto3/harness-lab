@@ -283,3 +283,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:30 · Z4 · à faire · gpt-6-luna : palier long et écriture du cache à relire sur la page d’OpenAI, non déclarés · -
 - 2026-12-29 18:33 · S21 · review · contrôle ciblé : 3 low, versés à Z4 (échec de lecture des réglages mal dit, titre « (0) » après le dernier retour au prix livré) ; fusion à la CI verte · a1c76018
 - 2026-12-29 18:34 · Poste · trois programmes python lancés avec un script vide par des agents finis (S11, S26, S33) tournaient sans fin, un cœur chacun ; arrêtés, consigne ajoutée · -
+- 2026-12-29 18:34 · S29 · dev · lancé (Sonnet) · 162bcf45
