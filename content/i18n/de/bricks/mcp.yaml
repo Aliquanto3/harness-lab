@@ -2,6 +2,7 @@
 # paragraphs and lists, same `{servers}` placeholder (public MCP servers, filled by the
 # session).
 label_text: MCP
+summary_text: "Bindet externe Tools über ein gemeinsames Protokoll an."
 category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:

@@ -3343,3 +3343,94 @@ main#main-content:focus {
 .trifecta-summary-dots { display: inline-flex; gap: 2px; vertical-align: middle; }
 .trifecta-dot.is-lit { background: var(--color-warning); border-color: var(--color-warning-line); }
 .trifecta-band .trifecta-sides { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+
+/* ---------- S16: the detail drawer and the hover summary (detail-drawer.js) ---------- */
+/* Over the open drawer, whose texts cite it; at its usual level otherwise (under « Annuler »). */
+body:has(> .detail-drawer:not([hidden])) > .glossary-panel {
+  z-index: 43;
+}
+
+.detail-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 42; /* over the page and its navigation bar */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100vw);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border-left: 1px solid var(--color-line-strong);
+  box-shadow: -8px 0 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  font: var(--typography-body-font-weight) var(--typography-body-font-size) /
+    var(--typography-body-line-height) var(--typography-body-font-family);
+}
+
+.detail-drawer[hidden],
+.detail-summary[hidden] {
+  display: none;
+}
+
+.detail-drawer header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-4);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.detail-drawer h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--typography-label-font-family);
+  font-size: calc(var(--typography-label-font-size) * 1.35);
+}
+
+.detail-drawer header button {
+  flex: none;
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  cursor: pointer;
+}
+
+.detail-drawer header button[aria-disabled="true"] {
+  color: var(--color-ink-soft);
+  border-style: dashed;
+  cursor: default;
+}
+
+.detail-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--spacing-4);
+  overflow-wrap: anywhere;
+}
+
+.detail-drawer-summary {
+  margin-top: 0;
+}
+
+.detail-summary {
+  position: fixed;
+  z-index: 44; /* over the drawer too */
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 18%, transparent);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+  pointer-events: none;
+}

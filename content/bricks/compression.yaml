@@ -1,5 +1,6 @@
 # Brique « Compression du contexte » (story 20, AD-12, AD-19, AD-22).
 label_text: Compression
+summary_text: "Raccourcit les gros résultats avant que le modèle les lise."
 category_text: context engineering
 hosting_text: Local
 explanation_text:

@@ -1,5 +1,6 @@
 # Brique « Outils » (AD-12, AD-19).
 label_text: Outils
+summary_text: "Le modèle demande une action, le harnais l'exécute."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:

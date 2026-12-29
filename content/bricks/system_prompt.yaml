@@ -1,5 +1,6 @@
 # Brique « Prompt système » (AD-12, AD-19).
 label_text: Prompt système
+summary_text: "Les consignes placées avant la conversation."
 category_text: prompt engineering
 hosting_text: Local
 explanation_text:

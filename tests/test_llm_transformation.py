@@ -1,0 +1,363 @@
+"""S2: the recorded measures of the « Transformation » step and the choice of the witness
+model's file, without any model or network."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import importlib.util
+import json
+import sys
+import tomllib
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from harness_lab import config
+
+ROOT = Path(__file__).resolve().parent.parent
+PATH = ROOT / "scripts" / "record_llm_transformation.py"
+spec = importlib.util.spec_from_file_location("record_llm_transformation", PATH)
+rec = importlib.util.module_from_spec(spec)
+sys.modules["record_llm_transformation"] = rec
+spec.loader.exec_module(rec)
+
+TEXT = (ROOT / "content" / "llm_transformation.json").read_text(encoding="utf-8")
+SHIPPED = json.loads(TEXT)
+IDS = ["france", "italy", "spain"]
+Q8_SHA = "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36"
+
+
+@pytest.fixture
+def document() -> dict:
+    return copy.deepcopy(SHIPPED)
+
+
+def as_measure(document: dict) -> dict:
+    """What a measuring process returns, rebuilt from the shipped document."""
+    return copy.deepcopy(
+        {
+            "llama_cpp_python": "0.3.35",
+            "model": {"layers": 28, "heads": 16, "width": 1024, "vocabulary": 100352},
+            "phrases": [
+                {
+                    **{k: v for k, v in p.items() if k != "key_layers"},
+                    "_lens_gap": 0.0001,
+                    "_default_engine": p["output"],
+                }
+                for p in document["phrases"]
+            ],
+            "similarity": document["similarity"],
+            "_cost": {"memory_mb": 467, "tokens_per_s": 60.0},
+        }
+    )
+
+
+@pytest.fixture
+def measures(document: dict) -> dict:
+    return {q: as_measure(document) for q in ("BF16", "Q8_0", "Q4_K_M")}
+
+
+def raise_first(measure: dict, index: int, by: float) -> None:
+    measure["phrases"][index]["output"][0][1] += by
+
+
+# ---------- The shipped document ----------
+
+
+def test_shipped_header_is_complete_and_names_the_kept_file():
+    assert SHIPPED["model"] == {
+        "id": "granite-4.0-350m-q8_0",
+        "name": "Granite 4.0 350M",
+        "repository": "ibm-granite/granite-4.0-350m-GGUF",
+        "revision": "b8208a86a58427e1739265318028eb5895b74bf2",
+        "quantization": "Q8_0",
+        "layers": 28,
+        "heads": 16,
+        "width": 1024,
+        "vocabulary": 100352,
+    }
+    assert SHIPPED["file"] == "granite-4.0-350m-Q8_0.gguf"
+    assert SHIPPED["sha256"] == Q8_SHA
+    assert SHIPPED["llama_cpp_python"] == "0.3.35"
+    assert SHIPPED["date"] == "2026-12-29"
+
+
+def test_shipped_document_is_valid_and_written_by_the_script():
+    rec.validate(SHIPPED)
+    assert rec.dumps(SHIPPED) == TEXT
+    assert [p["id"] for p in SHIPPED["phrases"]] == IDS
+    for phrase in SHIPPED["phrases"]:
+        assert len(phrase["layers"]) == 28
+        assert len(phrase["hidden"]["country"]) == len(phrase["hidden"]["city"]) == 28
+        assert len(phrase["film"]) == 57
+
+
+@pytest.mark.parametrize(
+    ("index", "country", "city", "answer"),
+    [(0, [" France"], " ville", " Paris"), (1, ["'It", "alie"], " ville", " Rome")]
+    + [(2, ["Esp", "agne"], " ville", " Madrid")],
+)
+def test_shipped_tokens_and_answer(index, country, city, answer):
+    phrase = SHIPPED["phrases"][index]
+    assert [phrase["tokens"][i] for i in phrase["country_tokens"]] == country
+    assert [phrase["tokens"][i] for i in phrase["city_tokens"]] == [city]
+    assert phrase["answer"] == phrase["output"][0][0] == answer
+    assert phrase["answer_output"] == phrase["output"][0][1]
+
+
+@pytest.mark.parametrize("phrase", SHIPPED["phrases"], ids=IDS)
+def test_shipped_steps_follow_one_another(phrase):
+    """The last layer's reading is the output (1 point), each layer starts from the sheet the
+    previous one left, and the film shows the same readings as the layers."""
+    last = dict(map(tuple, phrase["layers"][27]["after_compute"]))
+    for text, p in phrase["output"]:
+        assert last[text] == pytest.approx(p, abs=0.01)
+    for before, layer in zip(phrase["layers"], phrase["layers"][1:], strict=False):
+        assert layer["numbers"]["before_look"] == before["numbers"]["after_compute"]
+    assert phrase["film"][0]["top"][0] == " de"
+    for n, layer in enumerate(phrase["layers"], 1):
+        assert phrase["film"][2 * n - 1]["top"] == layer["after_look"][0]
+        assert phrase["film"][2 * n]["top"] == layer["after_compute"][0]
+
+
+def test_shipped_effects_are_those_the_screens_explain():
+    france, italy, spain = SHIPPED["phrases"]
+    assert italy["layers"][26]["after_look"][0][0] == " Florence"
+    assert italy["layers"][26]["after_compute"][0][0] == " Rome"
+    for phrase in (france, italy, spain):
+        assert phrase["key_layers"] == {"cities": 25, "decisive": 27}
+        assert phrase["hidden"]["country"][26]["answer"] < phrase["answer_output"] / 2
+        assert phrase["layers"][25]["after_compute"][0][0] == " London"
+
+
+# ---------- validate ----------
+
+
+def _set(path: str, value):
+    def change(document: dict) -> None:
+        *parents, last = [int(k) if k.isdigit() else k for k in path.split(".")]
+        target = document
+        for key in parents:
+            target = target[key]
+        target[last] = value
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (_set("sha256", ""), "header: sha256 is missing"),
+        (_set("date", ""), "header: date is missing"),
+        (_set("model.layers", 27), "model: 28 layers"),
+        (lambda d: d["phrases"].pop(), "phrases: ids"),
+        (_set("phrases.0.tokens.1", "x"), "france: tokens"),
+        (_set("phrases.0.country_tokens", []), "france: country_tokens"),
+        (_set("phrases.0.city_tokens", [9]), "france: city_tokens"),
+        (lambda d: d["phrases"][1]["layers"].pop(), "italy: 28 layers"),
+        (lambda d: d["phrases"][0]["layers"][2]["attention"].pop(), "layer 3: one attention"),
+        (_set("phrases.0.layers.2.attention.0", 1.2), "layer 3: attention from 0 to 1"),
+        (_set("phrases.0.layers.2.attention.0", 0.0), "layer 3: attention adds up to 1"),
+        (_set("phrases.0.layers.0.after_look.0.1", 1.1), "after_look: probabilities between"),
+        (_set("phrases.0.layers.27.after_compute.4.1", 0.9), "the most probable first"),
+        (_set("phrases.0.layers.0.numbers.after_look", [0.0] * 5), "layer 1: 6 numbers"),
+        (_set("phrases.0.layers.0.numbers.after_look.0", float("nan")), "layer 1: 6 numbers"),
+        (lambda d: d["phrases"][2]["hidden"]["city"].pop(), "spain: hidden city"),
+        (_set("phrases.2.hidden.country.4.answer", -0.1), "country hidden at 5: answer"),
+        (lambda d: d["phrases"][0]["output"].pop(), "france, output: 5 candidates"),
+        (lambda d: d["phrases"][0]["film"].pop(), "france: 57 positions"),
+        (_set("phrases.0.film.3.others", 0.9), "film 3: values add up to 1"),
+        (_set("phrases.0.key_layers.cities", 29), "france: keys"),
+        (_set("similarity.dog.0.1", 1.5), "similarity dog: from -1 to 1"),
+        (_set("similarity.dog.5.1", 0.9), "similarity dog: closest first"),
+    ],
+)
+def test_validate_refuses(document, change, message):
+    change(document)
+    with pytest.raises(rec.RecordError, match=message):
+        rec.validate(document)
+
+
+# ---------- The rule ----------
+
+
+def test_the_lightest_file_that_meets_the_rule_is_kept(measures):
+    assert rec.choose(measures) == ("Q4_K_M", {"Q4_K_M": [], "Q8_0": []})
+
+
+@pytest.mark.parametrize(("gap", "kept"), [(0.05, "Q4_K_M"), (0.0501, "Q8_0")])
+@pytest.mark.parametrize("sign", [1, -1])
+def test_five_points_from_the_reference_at_most(measures, gap, kept, sign):
+    raise_first(measures["Q4_K_M"], 2, sign * gap)
+    assert rec.choose(measures)[0] == kept
+
+
+def test_another_first_token_is_refused(measures):
+    measures["Q4_K_M"]["phrases"][0]["output"][0][0] = " Lyon"
+    kept, failures = rec.choose(measures)
+    assert kept == "Q8_0"
+    assert failures["Q4_K_M"] == ["france: first token ' Lyon', ' Paris' in the reference"]
+
+
+@pytest.mark.parametrize(("hidden", "kept"), [(0.3867, "Q4_K_M"), (0.3868, "Q8_0")])
+def test_hiding_the_country_must_halve_the_answer(measures, hidden, kept):
+    phrase = measures["Q4_K_M"]["phrases"][0]
+    assert phrase["answer_output"] == 0.7736
+    phrase["hidden"]["country"][26]["answer"] = hidden
+    assert rec.choose(measures)[0] == kept
+
+
+@pytest.mark.parametrize(
+    ("step", "token"), [("after_look", " Rome"), ("after_compute", " Florence")]
+)
+def test_rome_must_take_the_lead_at_the_computation(measures, step, token):
+    measures["Q4_K_M"]["phrases"][1]["layers"][26][step][0][0] = token
+    kept, failures = rec.choose(measures)
+    assert kept == "Q8_0"
+    assert len(failures["Q4_K_M"]) == 1
+    assert "' Rome' must take the lead there" in failures["Q4_K_M"][0]
+
+
+# ---------- Writing, or not ----------
+
+
+@pytest.fixture
+def files(tmp_path):
+    out, toml = tmp_path / "out.json", tmp_path / "harness-lab.toml"
+    toml.write_text("[server]\nport = 8420\n", encoding="utf-8")
+    return out, toml
+
+
+def test_both_files_are_written(measures, files, capsys):
+    raise_first(measures["Q4_K_M"], 0, 0.06)
+    out, toml = files
+    assert rec.conclude(measures, out, toml) == 0
+    written = json.loads(out.read_text(encoding="utf-8"))
+    assert written["file"] == "granite-4.0-350m-Q8_0.gguf"
+    assert written["phrases"] == SHIPPED["phrases"]  # no private key left
+    values = tomllib.loads(toml.read_text(encoding="utf-8"))
+    assert values["server"] == {"port": 8420}
+    assert values["llm_lab"]["witness"]["id"] == "granite-4.0-350m-q8_0"
+    assert "Kept: Q8_0" in capsys.readouterr().out
+
+
+def test_nothing_is_written_when_no_file_meets_the_rule(measures, files, capsys):
+    raise_first(measures["Q4_K_M"], 0, 0.06)
+    raise_first(measures["Q8_0"], 1, 0.06)
+    out, toml = files
+    assert rec.conclude(measures, out, toml) == 1
+    assert "No file meets the rule: nothing written." in capsys.readouterr().err
+    assert not out.exists()
+    assert toml.read_text(encoding="utf-8") == "[server]\nport = 8420\n"
+
+
+@pytest.mark.parametrize("quantization", ["BF16", "Q8_0", "Q4_K_M"])
+def test_nothing_is_written_when_a_reading_is_not_the_output(measures, files, quantization):
+    out, toml = files
+    phrase = measures[quantization]["phrases"][2]
+    phrase["_lens_gap"] = 0.01
+    rec.check_lens(measures)
+    phrase["_lens_gap"] = 0.0101
+    with pytest.raises(rec.RecordError, match=f"{quantization}, spain: .* 0.0101 away"):
+        rec.conclude(measures, out, toml)
+    assert not out.exists()
+    assert toml.read_text(encoding="utf-8") == "[server]\nport = 8420\n"
+
+
+@pytest.mark.parametrize("former", [None, "{}\n"])
+def test_a_failed_write_leaves_both_files_as_they_were(measures, files, monkeypatch, former):
+    out, toml = files
+    if former is not None:
+        out.write_text(former, encoding="utf-8")
+    replace = rec.os.replace
+
+    def refuse_the_toml(source, target):
+        if target == toml:
+            raise PermissionError("in use")
+        replace(source, target)
+
+    monkeypatch.setattr(rec.os, "replace", refuse_the_toml)
+    with pytest.raises(PermissionError, match="in use"):
+        rec.conclude(measures, out, toml)
+    assert (out.read_text(encoding="utf-8") if out.exists() else None) == former
+    assert toml.read_text(encoding="utf-8") == "[server]\nport = 8420\n"
+    assert not list(toml.parent.glob("*.tmp"))
+
+
+def test_dry_run_writes_nothing(measures, files):
+    out, toml = files
+    assert rec.conclude(measures, out, toml, dry_run=True) == 0
+    assert not out.exists()
+    assert "llm_lab" not in toml.read_text(encoding="utf-8")
+
+
+# ---------- The witness's declaration ----------
+
+
+def test_shipped_declaration_is_the_measured_file():
+    witness = config.load_config().get("llm_lab", "witness")
+    assert set(witness) == {"id", "label_text", "license", "load_path", "files"}
+    assert witness["id"] == SHIPPED["model"]["id"]
+    assert witness["license"] == "Apache-2.0"
+    assert witness["load_path"] == SHIPPED["file"]
+    file = config.ModelFile(**witness["files"][0])
+    assert len(witness["files"]) == 1
+    assert (file.path, file.size, file.sha256) == (SHIPPED["file"], 378138016, Q8_SHA)
+    assert file.url == (
+        "https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/resolve/"
+        "b8208a86a58427e1739265318028eb5895b74bf2/granite-4.0-350m-Q8_0.gguf"
+    )
+
+
+def test_declaration_is_replaced_in_place():
+    first = rec.with_witness("[a]\nx = 1\n", "Q4_K_M") + "\n[b]\ny = 2\n"
+    second = rec.with_witness(first, "Q8_0")
+    values = tomllib.loads(second)
+    assert values["llm_lab"]["witness"]["load_path"] == "granite-4.0-350m-Q8_0.gguf"
+    assert (values["a"], values["b"]) == ({"x": 1}, {"y": 2})
+    assert rec.with_witness(second, "Q8_0") == second
+
+
+def test_declaration_without_its_end_mark_is_refused():
+    broken = rec.with_witness("", "Q8_0").replace(rec.WITNESS_END, "")
+    with pytest.raises(rec.RecordError, match="end mark"):
+        rec.with_witness(broken, "Q8_0")
+
+
+# ---------- Reading and files ----------
+
+
+def test_rounding_of_the_engine():
+    values = np.zeros(256, np.float32)
+    values[:4] = [127, 1.4, 1.6, -2.6]
+    values[32:34] = [-254, 3.2]  # another block of 32, the same block of 256
+    small = rec.as_engine_input(values, "Q8_0")
+    assert small[:4].tolist() == [127, 1, 2, -3]
+    assert small[32:34].tolist() == [-254, 4]
+    assert not small[64:].any()  # blocks of zeros stay zeros
+    large = rec.as_engine_input(values, "Q6_K")
+    assert large[:4].tolist() == [128, 2, 2, -2]
+    assert large[32:34].tolist() == [-254, 4]
+    assert rec.as_engine_input(values, "BF16") is values
+    with pytest.raises(rec.RecordError, match="Q4_0"):
+        rec.as_engine_input(values, "Q4_0")
+
+
+@pytest.mark.parametrize("name", ["ggml-base.dll", "libggml-base.so", "libggml-base.dylib"])
+def test_ggml_base_on_each_system(tmp_path, name):
+    with pytest.raises(rec.RecordError, match="ggml-base not found"):
+        rec.ggml_base(tmp_path)
+    (tmp_path / name).touch()
+    assert rec.ggml_base(tmp_path) == tmp_path / name
+
+
+def test_a_file_with_another_sha256_is_refused(tmp_path, monkeypatch):
+    good = hashlib.sha256(b"good").hexdigest()
+    monkeypatch.setattr(rec, "FILES", {"Q8_0": {"path": "a.gguf", "sha256": good}})
+    (tmp_path / "a.gguf").write_bytes(b"good")
+    rec.check_files(tmp_path)
+    (tmp_path / "a.gguf").write_bytes(b"evil")
+    with pytest.raises(rec.RecordError, match="a.gguf: unexpected sha256"):
+        rec.check_files(tmp_path)

@@ -1,6 +1,7 @@
 # German translation of content/bricks/global_memory.yaml (languages 3/5, AD-19): same
 # fields, same paragraphs and lists.
 label_text: Globales Gedächtnis
+summary_text: "Fakten, die von einem Gespräch zum nächsten erhalten bleiben."
 category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:

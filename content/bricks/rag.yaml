@@ -1,5 +1,6 @@
 # Brique « RAG » (AD-12, AD-19, AD-22).
 label_text: RAG
+summary_text: "Cherche des extraits dans vos documents avant de répondre."
 category_text: context engineering
 hosting_text: Local
 workshop_link:

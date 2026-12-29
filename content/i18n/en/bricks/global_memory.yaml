@@ -1,6 +1,7 @@
 # English translation of content/bricks/global_memory.yaml (languages 3/5, AD-19): same
 # fields, same number of paragraphs and bullets.
 label_text: Global memory
+summary_text: "Facts kept from one conversation to the next."
 category_text: context engineering
 hosting_text: Local
 explanation_text:

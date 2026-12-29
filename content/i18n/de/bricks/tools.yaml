@@ -2,6 +2,7 @@
 # paragraphs, same `{tools}` and `{servers}` placeholders (network tools and public MCP
 # servers, filled by the session).
 label_text: Tools
+summary_text: "Das Modell fordert eine Aktion an, der Harness führt sie aus."
 category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:

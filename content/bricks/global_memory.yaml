@@ -1,5 +1,6 @@
 # Brique « Mémoire globale » (AD-12, AD-19, AD-20).
 label_text: Mémoire globale
+summary_text: "Des faits gardés d'une conversation à l'autre."
 category_text: context engineering
 hosting_text: Local
 explanation_text:
