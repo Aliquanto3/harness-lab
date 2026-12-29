@@ -55,7 +55,8 @@ def test_shipped_config_declares_seven_providers_and_recommended_models():
 
 
 def test_shipped_models_keep_their_effective_fields_after_inheritance():
-    """The 7 models as `CloudModel`s before C1 (v2.2.0, frozen in the fixture): unchanged."""
+    """The 7 models as `CloudModel`s before C1 (v2.2.0, frozen in the fixture): unchanged,
+    but for the prices read again since."""
     expected = json.loads(SHIPPED.read_text(encoding="utf-8"))
     models, _ = _load().cloud_models
 
