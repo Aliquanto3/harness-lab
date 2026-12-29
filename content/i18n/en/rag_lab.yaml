@@ -654,7 +654,7 @@ tabs:
   build_text: "Build"
   compare_text: "Compare runs"
   evaluate_text: "Evaluate"
-  attack_text: "Attack"
+  security_text: "To trick a RAG: Security page, \"{name}\" tab"
   sheets_text: "Reference"
   soon_text: "{name}: coming soon."
 # S26: the « 0 Discover » tab. The question shown is `default_question_text`; both answers are
@@ -697,7 +697,6 @@ discover:
 todo:
   build_text: "To do here: pick a question and a chain, then run it to see each step."
   compare_text: "Pin a run, change one setting, run again, then compare."
-  attack_text: "To do here: launch an attack on the chain you built and see what it lets through."
   evaluate_text: "To do here: measure the chain on reference questions to see whether it answers correctly."
   sheets_text: "To read: the sheets on components and architectures, whenever you need them."
 prepared:

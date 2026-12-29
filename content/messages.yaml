@@ -584,10 +584,8 @@ session:
       by_provider: "Réglé par {provider} : HarnessLab n'envoie aucun réglage d'échantillonnage."
       not_settable: "{names} non réglables chez {provider}."
       with_reasoning: "{provider} refuse la température et le top-p quand le modèle raisonne : HarnessLab n'envoie aucun réglage d'échantillonnage. Éteignez « Raisonner avant de répondre » pour les régler."
-      local: "Envoyés au moteur à chaque génération de l'écran ; l'atelier garde les valeurs du harnais."
       no_api: "{label} non réglable chez {provider} : l'API compatible OpenAI ne le prévoit pas."
       not_declared: "{label} non réglable chez {provider} : le modèle ne le déclare pas (sampling) dans la configuration ; le fournisseur garde sa valeur."
-      cloud: "Seuls les réglages que {model} déclare partent chez {provider} ; les tours de l'atelier n'en envoient aucun."
       defaults: "Valeurs du harnais : {values}"
     no_reasoning: "Raisonnement indisponible : {reason}"
     cannot_reason: le modèle actif ne sait pas raisonner.
@@ -627,9 +625,7 @@ session:
       different_local: "Différentes à partir du mot {word}. Même à température 0, deux réponses peuvent différer : quand deux mots sont presque à égalité, de minuscules écarts de calcul suffisent à les départager autrement."
       different_cloud: "Différentes à partir du mot {word}. HarnessLab constate l'écart sans en connaître la cause : il ne vérifie pas ce que fait le fournisseur."
       not_settable: "{provider} ne laisse pas régler la température : la comparaison à température 0 n'est pas possible."
-      cost: "Deux appels payants, coût affiché après chaque appel. Plafond de dépense de la séance : {cap}."
-      cost_unpriced: "Deux appels au fournisseur. Ce modèle ne déclare pas de prix : HarnessLab ne chiffre pas leur coût et le plafond de dépense de la séance ne les compte pas."
-      no_text: "Pas de verdict : aucune des deux réponses ne contient de texte à comparer (raisonnement seul, ou réserve de sortie atteinte pendant le raisonnement)."
+      no_text: "Pas de verdict : aucune des deux réponses ne contient de texte à comparer."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "Textes de l'atelier RAG illisibles (content/rag_lab.yaml) : corrigez le fichier puis rechargez la page."
@@ -2662,7 +2658,7 @@ security:
       production: "Un contrôle sur chaque entrée et chaque sortie du modèle, sous-agents et outils compris."
     injection_indirect:
       statement: "L'injection indirecte n'est pas contrôlée dans la conversation."
-      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un détecteur sur les passages lus."
+      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seule l'attaque « Une consigne cachée » (page Sécurité, onglet « 2 Piéger le RAG ») montre un détecteur sur les passages lus."
       production: "Détection sur tout contenu entrant, pas seulement sur le message de l'utilisateur."
     tool_name_only:
       statement: "L'autorisation porte sur le nom de l'outil, pas sur ce qu'il fait."

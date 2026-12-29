@@ -15422,15 +15422,14 @@ def _llm_screen(r: Run) -> None:
     )
     _set_lab_sampling(r)
     _lab_full(page)
-    top_k = page.locator("#sampling-top_k")
-    reason = page.inner_text("#generation-unsupported")
     r.check(
-        top_k.is_enabled()
-        and page.locator(".sampling-row-reason:visible").count()
-        == page.locator("#compare-settings .sampling-row-reason:visible").count()
-        and "non réglable chez Faux fournisseur (e2e)" in reason,
-        "cloud A : top-k actif à l'étape 3 (témoin), sa raison dite à l'étape 4 (modèle actif)",
-        reason,
+        all(
+            page.locator(f"#{prefix}-top_k").is_enabled()
+            for prefix in ("sampling", "lane-a", "compare")
+        )
+        and page.locator(".sampling-row-reason").count() == 0,
+        "cloud A actif : aucun réglage du témoin grisé, à l'étape 3 comme à l'étape 4",
+        str(page.locator("#compare-b-settings input:disabled").count()),
     )
     ended = _lab_generate(r, "Bonjour")
     body = r.fake_calls()[-1]
@@ -15444,6 +15443,7 @@ def _llm_screen(r: Run) -> None:
         "cloud A : le corps envoyé porte temperature et top_p seulement, un seul message",
         str({k: v for k, v in body.items() if k != "messages"}),
     )
+    _lab_tab(page, "around")
     r.check(
         page.locator("#generation-cloud").is_visible()
         and page.locator("#generation-tokens .token-chip").count() >= 1,
@@ -15454,10 +15454,11 @@ def _llm_screen(r: Run) -> None:
         page.locator('#generation-cloud .glossary-cite[data-term="fragment"]').count() == 1,
         "cloud A : « fragments » cite le glossaire (CAP-6)",
     )
+    _lab_tab(page, "inside")
     _candidates_unavailable(r, "Faux fournisseur (e2e)", "cloud A")
     _distribution_unavailable(r, "cloud A")
-    _lab_compare_stopped(r)
     _lab_witness_screen(r)
+    _lab_generation(r)
 
     # (4) The fake llama-server, chosen in the workshop's picker.
     r.goto_app()
@@ -15553,6 +15554,7 @@ def _llm_screen(r: Run) -> None:
         "réglages, source screen",
         f"{sent} · {traced}",
     )
+    _lab_tab(page, "around")
     first = page.inner_text("#reading-first-token")
     rate = page.inner_text("#generation-rate")
     r.check(
@@ -15568,6 +15570,7 @@ def _llm_screen(r: Run) -> None:
         "prompt rendu par le gabarit, session revenue en idle",
     )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
+    _lab_tab(page, "inside")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
     _lab_tab(page, "around")
@@ -15578,13 +15581,12 @@ def _llm_screen(r: Run) -> None:
 
     _candidates_unavailable(r, "llama-server", "llama-server")
     _distribution_unavailable(r, "llama-server")
-    _lab_compare(r)
-    _lab_twice_zero(r)
-
     # Increment 3: the reasoning, on the fake llama-server (Qwen3.5's template).
     toggle = page.locator("#reasoning-toggle")
     r.check(toggle.is_enabled(), "raisonnement : interrupteur activable (gabarit Qwen3.5)")
+    _lab_tab(page, "around")
     toggle.check()
+    _lab_tab(page, "inside")
     seq = r.ev.mark()
     ended = _lab_generate(r, "Bonjour")
     started = r.ev.since(seq, "llm_generation_started")
@@ -15599,8 +15601,10 @@ def _llm_screen(r: Run) -> None:
         "raisonnement : le couloir « Réflexion » contient « Je réfléchis. », la réponse suit",
         f"{thinking[:60]!r} · {answer[:60]!r}",
     )
+    _lab_tab(page, "around")
     r.shot("54-llm-nu-chargement-raisonnement", full_page=True)
     toggle.uncheck()
+    _lab_tab(page, "inside")
 
     # (6) The workshop got nothing from the screen.
     r.goto_app()
@@ -15628,19 +15632,19 @@ _LAB_SAMPLING = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
 
 
 def _candidates_unavailable(r: Run, name: str, where: str) -> None:
-    """Increment 4: « Montrer les tokens candidats » greyed, its reason naming `name`; a
-    direct call asking for them answers 409."""
-    box = r.page.locator("#candidates-toggle")
-    reason = r.page.inner_text("#candidates-reason")
+    """Increment 4, S6: the page asks the active model for no candidates; a direct call
+    asking for them answers 409, its reason naming `name`."""
     refused = r.api(
         "POST",
         "/api/intentions/llm_generate",
         {"prompt": "Bonjour", "sampling": _LAB_SAMPLING, "candidates": True},
     )
     r.check(
-        box.is_disabled() and name in reason and refused.status_code == 409,
-        f"{where} : « Montrer les tokens candidats » grisé avec sa raison, appel direct 409",
-        f"{reason} · {refused.status_code}",
+        r.page.locator("#candidates-toggle").count() == 0
+        and name in refused.text
+        and refused.status_code == 409,
+        f"{where} : plus de case « tokens candidats », un appel direct les demandant reste 409",
+        f"{refused.status_code} {refused.text[:120]}",
     )
 
 
@@ -15776,138 +15780,339 @@ def _lab_questions_and_window(r: Run) -> None:
     _lab_tab(page, "inside")
 
 
-def _lab_compare(r: Run) -> None:
-    """Story 5 (2026-09-30), on the fake llama-server: « Comparer » with two temperatures,
-    `llm{n}.a` then `llm{n}.b`, one after the other; the workshop refused meanwhile; both
-    columns filled, side by side."""
+def _lane_text(page: Page, lane: str) -> str:
+    return page.inner_text(f"#compare-{lane} .compare-lane-text")
+
+
+def _lane_tokens(page: Page, lane: str) -> int:
+    return page.locator(f"#compare-{lane} .lane-token").count()
+
+
+def _lanes_started(r: Run, seq: int) -> list[dict[str, Any]]:
+    """The comparison's `llm_generation_started` (the OUTPUT's read emits one too)."""
+    return [
+        e
+        for e in r.ev.since(seq, "llm_generation_started")
+        if e["payload"]["request_id"].endswith((".a", ".b"))
+    ]
+
+
+def _lab_generation(r: Run) -> None:
+    """S6: stage 4 on the witness, the fake cloud A still active (no request to it). Absent:
+    the recorded example, labelled. Faked: the Entrée's text continued twice, A then B, the
+    candidates on hover, focus and tap, « Arrêter », the same settings said, « Deux fois à
+    température 0 », a changed text, a second tab, the witness leaving and coming back."""
     page = r.page
-    page.fill("#llm-prompt", "Explique " + "très longuement " * 14)
-    field = page.locator("#compare-temperature")
-    field.fill("1.2")
-    field.dispatch_event("change")
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    seq = r.ev.mark()
-    page.click("#compare-button")
-    first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"), 20)
-    refused = r.api("POST", "/api/intentions/send", {"message": "Pendant la comparaison"})
-    expect(page.locator("#generate-button")).to_be_disabled(timeout=5000)
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 60)
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    rid = first["payload"]["request_id"][: -len(".a")]
-    started = [e for e in r.ev.since(seq, "llm_generation_started") if e["context_id"] == "llm"]
-    ended = [e for e in r.ev.since(seq, "llm_generation_ended") if e["context_id"] == "llm"]
-    ids = [e["payload"]["request_id"] for e in started]
-    r.check(
-        ids == [f"{rid}.a", f"{rid}.b"]
-        and [e["payload"]["request_id"] for e in ended] == ids
-        and ended[0]["seq"] < started[1]["seq"]
-        and started[0]["payload"]["sampling"]["temperature"] == _LAB_SAMPLING["temperature"]
-        and started[1]["payload"]["sampling"]["temperature"] == 1.2
-        and last["payload"]["status"] == "completed",
-        "comparaison : llm{n}.a puis llm{n}.b, l'un après l'autre, deux températures",
-        f"{ids} · {[e['payload']['status'] for e in ended]}",
+    marker = r.stack.data_dir / "e2e-witness"
+    page.evaluate(
+        "for (const k of ['prompt', 'sampling', 'sampling_b_witness']) "
+        "localStorage.removeItem('harness_lab.llm.' + k)"
     )
-    r.check(
-        refused.status_code == 409,
-        "comparaison en cours : l'atelier refuse un envoi (409)",
-        f"{refused.status_code} {refused.text[:120]}",
-    )
-    lanes = page.locator("#compare-lanes")
-    a_text = page.inner_text("#compare-a .compare-lane-text")
-    b_text = page.inner_text("#compare-b .compare-lane-text")
-    boxes = [page.locator(f"#compare-{x}").bounding_box() for x in ("a", "b")]
-    side = all(boxes) and abs(boxes[0]["y"] - boxes[1]["y"]) < 4 and boxes[0]["x"] < boxes[1]["x"]
-    r.check(
-        lanes.is_visible()
-        and a_text.strip()
-        and b_text.strip()
-        and side
-        and "T 1,2" in page.inner_text("#compare-b .compare-lane-sampling"),
-        "comparaison : deux colonnes côte à côte, remplies, réglages résumés en tête",
-        f"{a_text[:40]!r} · {b_text[:40]!r} · {boxes}",
-    )
-    r.shot("64-llm-nu-comparaison", full_page=True)
-
-
-def _lab_twice_zero(r: Run) -> None:
-    """K4, on the fake llama-server: « Deux fois à température 0 » runs A then B at
-    temperature 0 and the session's verdict (B's end event) is written under the two lanes."""
-    page = r.page
-    page.fill("#llm-prompt", "Explique " + "très longuement " * 14)
-    button = page.locator("#twice-zero-button")
-    expect(button).to_be_enabled(timeout=10_000)
-    seq = r.ev.mark()
-    button.click()
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 60)
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    started = [e for e in r.ev.since(seq, "llm_generation_started") if e["context_id"] == "llm"]
-    verdict = last["payload"].get("twice_zero_text") or ""
-    shown = page.inner_text("#twice-zero-verdict")
-    lanes = page.locator("#compare-lanes").bounding_box()
-    box = page.locator("#twice-zero-verdict").bounding_box()
-    below = bool(lanes and box and box["y"] >= lanes["y"] + lanes["height"] - 1)
-    r.check(
-        [e["payload"]["sampling"]["temperature"] for e in started] == [0, 0]
-        and last["payload"]["twice_zero_verdict"] in ("identical", "different")
-        and verdict
-        and verdict in shown
-        and below
-        and "T 0 " in page.inner_text("#compare-b .compare-lane-sampling") + " ",
-        "« Deux fois à température 0 » : A et B à 0, verdict de la séance sous les deux voies",
-        f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
-    )
-
-
-def _lab_compare_stopped(r: Run) -> None:
-    """Restes du 2026-10-01 (story 5, IA3): a comparison on the fake cloud A, slow
-    (« [lent] »): two requests to the provider, temperature A then B; « Arrêter » of the page
-    pressed while B runs: A completed, B cancelled and its column says so, the session back
-    to idle, the buttons enabled again."""
-    page = r.page
-    page.fill("#llm-prompt", "Bonjour [lent]")
-    field = page.locator("#compare-temperature")
-    field.fill("1.2")
-    field.dispatch_event("change")
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
     calls = len(r.fake_calls())
-    seq = r.ev.mark()
-    page.click("#compare-button")
-    first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"), 20)
-    rid = first["payload"]["request_id"][: -len(".a")]
-    r.ev.wait("llm_token", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
-    stop = page.locator("#stop-button")
-    expect(stop).to_be_enabled(timeout=5000)
-    stop.click()
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
-    ended = {
-        e["payload"]["request_id"]: e["payload"]["status"]
-        for e in r.ev.since(seq, "llm_generation_ended")
-        if e["context_id"] == "llm"
-    }
-    bodies = r.fake_calls()[calls:]
+    _goto_lab(r)
+    tag = page.locator("#generation-tag")
+    button = page.locator("#compare-button")
+    expect(page.locator("#compare-a .lane-token")).to_have_count(2, timeout=10_000)
+    statuses = [page.inner_text(f"#compare-{x} .compare-lane-status") for x in ("a", "b")]
     r.check(
-        ended == {f"{rid}.a": "completed", f"{rid}.b": "cancelled"}
-        and [b.get("temperature") for b in bodies] == [_LAB_SAMPLING["temperature"], 1.2]
-        and all(
-            b.get("messages") == [{"role": "user", "content": "Bonjour [lent]"}] for b in bodies
-        ),
-        "comparaison cloud : deux requêtes au fournisseur, température A puis B ; « Arrêter » "
-        "pressé pendant B : A terminée, B arrêtée",
-        f"{ended} · {[b.get('temperature') for b in bodies]} · {last['payload']['status']}",
+        "token de fin" in statuses[0] and "40 tokens" in statuses[1],
+        "exemple : pourquoi A s'arrête tôt et B est coupé",
+        str(statuses),
     )
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    b_status = page.inner_text("#compare-b .compare-lane-status")
-    a_status = page.inner_text("#compare-a .compare-lane-status")
     r.check(
-        "Génération arrêtée." in b_status
-        and "Réponse terminée." in a_status
-        and page.locator("#generate-button").is_enabled()
-        and page.locator("#stop-button").is_disabled()
-        and r.state()["session_state"]["state"] == "idle",
-        "comparaison arrêtée : la colonne B le dit, « Générer » et « Comparer » de nouveau "
-        "actifs, « Arrêter » grisé, session en idle",
-        f"A « {a_status} » · B « {b_status} »",
+        "8 ESSAIS" in tag.inner_text().upper()
+        and "EXEMPLE" in tag.inner_text().upper()
+        and _lane_text(page, "a") == " Paris."
+        and _lane_tokens(page, "b") == 40
+        and page.inner_text("#compare-prompt") == _FRANCE
+        and "enregistrés avec Granite" in page.inner_text("#compare-note")
+        and button.is_disabled()
+        and page.locator("#twice-zero-button").is_disabled(),
+        "étape 4, témoin absent : les deux textes enregistrés, étiquetés « Exemple », "
+        "« Générer » grisé avec sa raison",
+        f"{tag.inner_text()} · {_lane_text(page, 'a')!r} · {page.inner_text('#compare-note')}",
     )
+    # The example never answered: the page is ready and its buttons work all the same.
+    page.route("**/api/llm_lab/generation_example", lambda route: None)
+    _goto_lab(r)
+    _lab_tab(page, "around")
+    _lab_tab(page, "inside")
+    r.check(
+        _lane_tokens(page, "a") == 0 and page.locator("#llm-step-button").is_enabled(),
+        "exemple sans réponse : la page est utilisable",
+    )
+    page.unroute("**/api/llm_lab/generation_example")
+    _goto_lab(r)
+    page.locator("#compare-a .lane-token").first.hover()
+    expect(page.locator("#candidates-popover")).to_be_visible(timeout=5000)
+    r.check(
+        "Lyon" in page.inner_text("#candidates-list"),
+        "exemple : les candidats enregistrés au survol",
+        page.inner_text("#candidates-list")[:120],
+    )
+    page.locator("#compare-b .lane-token").nth(4).hover()
+    drawn = page.locator("#candidates-list .is-chosen .candidate-p").inner_text()
+    r.check(drawn.startswith("< 0,1"), "exemple : un token tiré n'est jamais dit à 0 %", drawn)
+    page.keyboard.press("Escape")
+    marker.write_text("", encoding="utf-8")
+    try:
+        _goto_lab(r)
+        expect(tag).not_to_have_class(re.compile("is-example"), timeout=15_000)
+        expect(button).to_be_enabled(timeout=15_000)
+        temperatures = [
+            page.input_value(f"#{prefix}-temperature") for prefix in ("lane-a", "compare")
+        ]
+        r.check(
+            temperatures == ["0.2", "1.5"]
+            and page.input_value("#sampling-temperature") == "0.2"
+            and page.locator("#compare-a-settings .sampling-row:visible").count() == 1
+            and page.locator("#compare-b-settings .sampling-row:visible").count() == 1
+            and page.locator("#candidates-toggle").count() == 0
+            and page.locator("#sec-generation input[type=checkbox]").count() == 0
+            and _lane_tokens(page, "a") == 0,
+            "étape 4, témoin prêt : A à 0,2 (l'étape 3), B à 1,5, aucune case à cocher",
+            str(temperatures),
+        )
+        page.locator("#lane-a-temperature").fill("1.5")
+        page.locator("#lane-a-temperature").dispatch_event("change")
+        same = page.locator("#compare-same")
+        said = same.is_visible() and page.input_value("#sampling-temperature") == "1.5"
+        page.locator("#sampling-temperature").fill("0.2")
+        page.locator("#sampling-temperature").dispatch_event("change")
+        r.check(
+            said and same.is_hidden() and page.input_value("#lane-a-temperature") == "0.2",
+            "A et B aux mêmes réglages : dit ; A et l'étape 3 bougent ensemble",
+            page.input_value("#lane-a-temperature"),
+        )
+        expect(button).to_be_enabled(timeout=10_000)
+        seq = r.ev.mark()
+        button.click()
+        last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        started = _lanes_started(r, seq)
+        boxes = [page.locator(f"#compare-{x}").bounding_box() for x in ("a", "b")]
+        a, b = boxes
+        side = bool(a and b) and abs(a["y"] - b["y"]) < 4 and a["x"] < b["x"]
+        r.check(
+            [e["payload"]["prompt"] for e in started] == [_FRANCE, _FRANCE]
+            and [e["payload"]["sampling"]["temperature"] for e in started] == [0.2, 1.5]
+            and last["payload"]["status"] == "completed"
+            and _lane_text(page, "a") == "Paris"
+            and _lane_text(page, "b") == "Paris"
+            and "T 1,5" in page.inner_text("#compare-b .compare-lane-sampling")
+            and side,
+            "« Générer » : le texte de l'Entrée continué par A puis B, chacun sous ses réglages,"
+            " côte à côte",
+            f"{_lane_text(page, 'a')!r} · {_lane_text(page, 'b')!r} · {boxes}",
+        )
+        r.shot("64-llm-nu-comparaison", full_page=True)
+        token = page.locator("#compare-b .lane-token").nth(1)
+        popover = page.locator("#candidates-popover")
+        token.hover()
+        expect(popover).to_be_visible(timeout=5000)
+        hovered = page.inner_text("#candidates-title")
+        page.mouse.move(0, 0)
+        expect(popover).to_be_hidden(timeout=5000)
+        page.locator("#compare-a .lane-token").first.focus()
+        expect(popover).to_be_visible(timeout=5000)
+        page.keyboard.press("Tab")
+        tabbed = page.inner_text("#candidates-title")
+        page.keyboard.press("Escape")
+        expect(popover).to_be_hidden(timeout=5000)
+        r.check(
+            hovered == "Candidats du token 2" and tabbed == "Candidats du token 2",
+            "candidats au survol et au focus clavier (Tab), fermés par Échap",
+            f"{hovered} · {tabbed}",
+        )
+
+        # Kept open by a click: the pointer passing over another token leaves it.
+        page.locator("#compare-a .lane-token").nth(3).click()
+        page.locator("#compare-a .lane-token").first.hover()
+        kept = page.inner_text("#candidates-title")
+        page.locator("#compare-a-title").click()
+        r.check(
+            kept == "Candidats du token 4" and popover.is_hidden(),
+            "clic : candidats gardés au survol d'un autre token, fermés par un clic ailleurs",
+            kept,
+        )
+
+        # A changed text never shows the other text's columns; typed back, they return.
+        page.fill("#llm-prompt", _MONTHS)
+        gone = _lane_tokens(page, "a") == 0 and page.inner_text("#compare-prompt") == _MONTHS
+        page.fill("#llm-prompt", _FRANCE)
+        r.check(
+            gone and _lane_text(page, "a") == "Paris",
+            "texte modifié : les colonnes de l'ancien texte disparaissent, retapé elles reviennent",
+            _lane_text(page, "a"),
+        )
+
+        # A second tab (touch, 390 px): its run stays its own, a tap shows the candidates.
+        context = page.context.browser.new_context(
+            viewport={"width": 390, "height": 844}, has_touch=True
+        )
+        try:
+            other = context.new_page()
+            other.goto(f"{r.stack.app_url}/llm")
+            expect(other.locator("body[data-lab-ready]")).to_be_attached(timeout=15_000)
+            other.fill("#llm-prompt", _MONTHS)
+            expect(other.locator("#compare-button")).to_be_enabled(timeout=15_000)
+            other.locator("#compare-button").tap()
+            expect(other.locator("#compare-b .lane-token")).to_have_count(5, timeout=15_000)
+            other.locator("#compare-a .lane-token").first.tap()
+            expect(other.locator("#candidates-popover")).to_be_visible(timeout=5000)
+            # Another token tapped: it alone is open; a tap elsewhere closes the candidates.
+            other.locator("#compare-a .lane-token").nth(2).tap()
+            one_open = other.locator(".lane-token[aria-expanded='true']").count() == 1
+            other.locator("#compare-a-title").tap()
+            expect(other.locator("#candidates-popover")).to_be_hidden(timeout=5000)
+            other_closed = one_open and (
+                other.locator(".lane-token[aria-expanded='true']").count() == 0
+            )
+            narrow = other.evaluate(
+                "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+            )
+            tops = [other.locator(f"#compare-{x}").bounding_box()["y"] for x in ("a", "b")]
+            page.wait_for_timeout(500)
+            r.check(
+                page.inner_text("#compare-prompt") == _FRANCE
+                and _lane_tokens(page, "a") == 5
+                and page.inner_text("#compare-a .compare-lane-status").startswith(
+                    "Le modèle a tiré son token de fin"
+                )
+                and other_closed
+                and narrow <= 0
+                and tops[1] > tops[0],
+                "second onglet : ses colonnes à lui ; au toucher les candidats ; à 390 px les"
+                " colonnes s'empilent sans débordement",
+                f"débordement {narrow} · {tops}",
+            )
+        finally:
+            context.close()
+
+        # « Arrêter » during B: both columns keep their text.
+        page.fill("#llm-prompt", "Bonjour [lent]")
+        expect(button).to_be_enabled(timeout=15_000)
+        seq = r.ev.mark()
+        button.click()
+        first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"))
+        rid = first["payload"]["request_id"][: -len(".a")]
+        refused = r.api("POST", "/api/intentions/send", {"message": "Pendant la comparaison"})
+        expect(page.locator("#generate-button")).to_be_disabled(timeout=5000)
+        r.ev.wait("llm_token", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
+        page.locator("#stop-button").click()
+        r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        ended = [e["payload"]["status"] for e in r.ev.since(seq, "llm_generation_ended")]
+        statuses = [page.inner_text(f"#compare-{x} .compare-lane-status") for x in ("a", "b")]
+        r.check(
+            ended == ["limit", "cancelled"]
+            and refused.status_code == 409
+            and _lane_tokens(page, "a") == 40
+            and _lane_tokens(page, "b") >= 1
+            and statuses[0].startswith("Texte coupé")
+            and statuses[1] == "Génération arrêtée."
+            and page.locator("#stop-button").is_disabled(),
+            "« Arrêter » pendant B : les deux colonnes gardent leur texte, A coupé à 40 tokens",
+            f"{ended} · {statuses}",
+        )
+        # « Arrêter » during A: B is never started.
+        seq = r.ev.mark()
+        button.click()
+        r.ev.wait("llm_token", seq, timeout=30)
+        page.locator("#stop-button").click()
+        r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        r.check(
+            len(_lanes_started(r, seq)) == 1
+            and _lane_tokens(page, "a") >= 1
+            and _lane_tokens(page, "b") == 0
+            and page.inner_text("#compare-b .compare-lane-status") == "Génération arrêtée.",
+            "« Arrêter » pendant A : B n'est pas lancée",
+            page.inner_text("#compare-b .compare-lane-status"),
+        )
+
+        # K4: « Deux fois à température 0 ».
+        page.fill("#llm-prompt", _FRANCE)
+        twice = page.locator("#twice-zero-button")
+        expect(twice).to_be_enabled(timeout=10_000)
+        seq = r.ev.mark()
+        twice.click()
+        last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        started = _lanes_started(r, seq)
+        verdict = last["payload"].get("twice_zero_text") or ""
+        shown = page.inner_text("#twice-zero-verdict")
+        lanes = page.locator("#compare-lanes").bounding_box()
+        box = page.locator("#twice-zero-verdict").bounding_box()
+        below = bool(lanes and box and box["y"] >= lanes["y"] + lanes["height"] - 1)
+        r.check(
+            [e["payload"]["sampling"]["temperature"] for e in started] == [0, 0]
+            and last["payload"]["twice_zero_verdict"] == "identical"
+            and verdict
+            and verdict in shown
+            and below
+            and "T 0 " in page.inner_text("#compare-b .compare-lane-sampling") + " ",
+            "« Deux fois à température 0 » : A et B à 0, verdict de la séance sous les deux voies",
+            f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
+        )
+
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            problems += _contrast_sweep(r, ["#sec-generation"])
+        _pick_theme(page, "system")
+        problems += _lab_overflow_390(page)
+        widths = page.locator("#sampling-controls input[type=range]:visible").evaluate_all(
+            "ns => ns.map(n => Math.round(n.getBoundingClientRect().width))"
+        )
+        r.shot("77-llm-generation-390-projection", full_page=True)
+        _lab_leave_390(page)
+        r.check(
+            not problems and widths and min(widths) >= 150,
+            "étape 4 : contrastes AA, aucun débordement à 390 px ; curseurs de l'étape 3 entiers"
+            " en projection à 390 px",
+            f"{problems[:6]} · curseurs {widths}",
+        )
+        r.shot("78-llm-generation", full_page=True)
+
+        # The witness leaves: the Entrée says « Exemple » as the Sortie; it comes back: read again.
+        marker.unlink()
+        button.click()
+        expect(tag).to_have_class(re.compile("is-example"), timeout=10_000)
+        r.check(
+            "EXEMPLE" in page.inner_text("#input-tag").upper()
+            and "EXEMPLE" in page.inner_text("#output-tag").upper()
+            and _lane_text(page, "a") == " Paris.",
+            "témoin retiré : l'Entrée, la Sortie et la Génération disent « Exemple »",
+            f"{page.inner_text('#input-tag')} · {page.inner_text('#output-tag')}",
+        )
+        marker.write_text("", encoding="utf-8")
+        seq = r.ev.mark()
+        r.api(  # a session event, after which the page reads the witness again
+            "POST",
+            "/api/intentions/llm_step",
+            {"prompt": "x", "sampling": _LAB_SAMPLING, "engine": "witness"},
+        )
+        expect(page.locator("#output-tag")).not_to_have_class(
+            re.compile("is-example"), timeout=15_000
+        )
+        r.check(
+            "EXEMPLE" not in page.inner_text("#input-tag").upper()
+            and not r.ev.since(seq, "llm_tokenized")
+            and _lane_tokens(page, "a") == 5,
+            "témoin revenu, texte inchangé : la Sortie relue, rien redécoupé, les colonnes"
+            " réelles de retour",
+            f"{page.inner_text('#input-tag')} · {_lane_tokens(page, 'a')}",
+        )
+        r.check(
+            len(r.fake_calls()) == calls,
+            "étape 4 : aucune requête au fournisseur du modèle actif",
+            str(len(r.fake_calls()) - calls),
+        )
+    finally:
+        marker.unlink(missing_ok=True)
+        page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")
+    _goto_lab(r)
 
 
 def _set_lab_sampling(r: Run) -> None:
@@ -15922,18 +16127,19 @@ def _set_lab_sampling(r: Run) -> None:
 
 
 def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -> None:
-    """Story 16.2 (retours du 27/10, CAP-6): under the stage 4, the prompt sent (collapsed),
+    """Story 16.2 (retours du 27/10, CAP-6): in part B, the prompt sent,
     the colours' legend, and next to the debit the call's cost and footprint (energy and
     g CO₂e, cloud or local) exactly when `llm_generation_ended` carries them."""
     page = r.page
-    rendered = page.locator("#generation-sent-rendered").text_content() or ""
+    _lab_tab(page, "around")
+    rendered = page.locator("#reading-rendered").text_content() or ""
     legend = page.inner_text("#generation-legend")
     r.check(
-        page.locator("#generation-sent").is_visible()
+        page.locator("#reading-rendered").is_visible()
         and sent in rendered
         and "bleu, orange" in legend
         and page.locator("#generation-legend .legend-swatch").count() == 2,
-        f"{label} : prompt envoyé repliable et légende des couleurs à l'étape 4",
+        f"{label} : prompt envoyé et légende des couleurs en partie B",
         f"{rendered[:80]!r} · {legend[:80]!r}",
     )
     impact = page.locator("#generation-impact")
@@ -15956,24 +16162,26 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
 
 
 def _lab_generate(r: Run, prompt: str, watch: bool = False) -> dict[str, Any]:
-    """« Générer » on the screen; `watch`: the chips counted while they come, and checked
-    to grow."""
+    """« Envoyer ce prompt » (part B) on the screen; `watch`: the chips counted while they
+    come, and checked to grow."""
     page = r.page
     page.fill("#llm-prompt", prompt)
+    _lab_tab(page, "around")
     expect(page.locator("#generate-button")).to_be_enabled(timeout=10_000)
     seq = r.ev.mark()
     page.click("#generate-button")
     counts: list[int] = []
     if watch:
         r.ev.wait("llm_token", seq, timeout=20)
-        _lab_tab(page, "around")  # S4: the generation goes on meanwhile
-        _lab_tab(page, "inside")
+        _lab_tab(page, "inside")  # S4: the generation goes on meanwhile
+        _lab_tab(page, "around")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline and not r.ev.since(seq, "llm_generation_ended"):
             counts.append(page.locator("#generation-tokens .token-chip").count())
             time.sleep(0.1)
     ended = r.ev.wait("llm_generation_ended", seq, timeout=30)
     expect(page.locator("#generate-button")).to_be_enabled(timeout=10_000)
+    _lab_tab(page, "inside")
     if watch:
         grows = len({c for c in counts if c}) >= 2 and counts == sorted(counts)
         r.check(grows, "les puces apparaissent une à une", str(counts[:12]) + "…")
@@ -16236,7 +16444,6 @@ def _window_shares(r: Run) -> dict[str, float]:
 def _llm_live(r: Run, live: _LoopLab, errors: list[str]) -> None:
     page = r.page
     _goto_lab(r)
-    expect(page.locator("#candidates-toggle")).to_be_enabled(timeout=5000)
     for name, value in _LIVE_SAMPLING.items():
         _set_live(r, name, value)
     # Correction C of 2026-10-05: nothing kept, the session's example meanwhile, labelled.
@@ -16368,17 +16575,10 @@ def _llm_live(r: Run, live: _LoopLab, errors: list[str]) -> None:
     }
     live.add_batch(("llm_generation_ended", ended))
     live.release()
-    chip = page.locator('#generation-tokens .token-chip[data-index="2"]')
-    before = _dist_rows(r)
-    chip.click()
-    expect(page.locator("#candidates-popover")).to_be_visible(timeout=5000)
-    page.wait_for_timeout(500)
     r.check(
-        _dist_rows(r) == before and page.inner_text("#distribution-token") == "",
-        "clic sur la puce n° 3 : ses candidats au survol, la Sortie (témoin) inchangée",
-        str(_dist_rows(r)[:2]),
+        page.locator("#generation-tokens .has-candidates").count() == 0,
+        "puces du modèle actif sans candidats (ils sont à l'étape 4, sur le témoin)",
     )
-    page.keyboard.press("Escape")  # the candidates' popover the click pinned
     # The session's memory replaced by that generation: a setting moved, the witness reads again.
     _set_live(r, "temperature", 1.0)
     ok, drawn = _rows_match(r, 0, hot | {"temperature": 1.0})
@@ -17045,17 +17245,15 @@ def _llm_loop_example(r: Run) -> None:
     )
     _lab_full(page)
     top_k = page.locator("#sampling-top_k")
-    reason = page.inner_text("#generation-unsupported")
     _set_live(r, "top_k", 2, slider=True)
     ok_k, cut = _example_rows(r, harness | {"top_k": 2})
     r.check(
         top_k.is_enabled()
-        and "non réglable chez Faux fournisseur (e2e)" in reason
+        and page.locator("#lane-a-top_k").is_enabled()
         and ok_k
         and "écarté (top-k)" in cut,
-        "cloud A : top-k (non pris par le fournisseur) actif à l'étape 3, sa raison dite à"
-        " l'étape 4, il bouge l'exemple",
-        f"{reason} · {cut}",
+        "cloud A : top-k (non pris par le fournisseur) actif, il bouge l'exemple",
+        cut,
     )
     _set_live(r, "top_k", 20)
     page.set_viewport_size({"width": 1366, "height": 768})
@@ -18884,7 +19082,7 @@ def s_rag_lab_compare_steps(r: Run) -> None:
 
 def s_rag_lab_views(r: Run) -> None:
     """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the tabs of
-    `/rag#build` (1 Construire, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
+    `/rag#build` (1 Construire, 2 Comparer, 3 Évaluer, Référence; « Aller à
     1 Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
     another question: the differences marked, the costs by time), K12's « Étape par étape »
@@ -19673,161 +19871,423 @@ def s_rag_lab_evaluate(r: Run) -> None:
         r.goto_app()
 
 
+def _goto_rag_attack(r: Run, attack: str, *, detail: bool = False) -> None:
+    """S28: « Piéger le RAG » (page Sécurité) on `attack`, its detail unfolded when asked."""
+    page = r.page
+    page.goto("about:blank")  # a new load, even when only the address's end differs
+    page.goto(f"{r.stack.app_url}/security?attack={attack}#rag")
+    chosen = page.locator(f'#rag-attacks [data-attack="{attack}"]')
+    expect(chosen).to_have_attribute("aria-pressed", "true", timeout=10_000)
+    expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
+    if detail:
+        page.locator("#rag-attack-detail > summary").click()
+
+
+def _erase_and_rebuild(r: Run, place: str, architecture: str, label: str) -> None:
+    """« Effacement », step by step in the detail: `place` holds the code, still holds it once the
+    document is deleted, and loses it when `architecture` is rebuilt; it is measured."""
+    page = r.page
+    _goto_rag_attack(r, "erasure", detail=True)
+    row = page.locator(f'#rag-era-table tr[data-place="{place}"]').first
+    expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
+    page.locator("#rag-era-sentinel").check()
+    page.click("#rag-era-build")
+    expect(row).to_contain_text("présent", timeout=10_000)
+    page.click("#rag-era-erase")
+    expect(row).to_contain_text("à reconstruire", timeout=10_000)
+    page.locator(f'#rag-era-rebuild [data-architecture="{architecture}"]').click()
+    expect(row).to_contain_text("effacé", timeout=10_000)
+    r.check("illustratif" not in row.inner_text(), label, row.inner_text()[:200])
+    page.locator("#rag-era-sentinel").uncheck()
+
+
+def _rag_attack_guarded(r: Run) -> None:
+    """S28: the two attacks as played where Prompt Guard is loaded. Its verdict cannot be had
+    on this stack: the session's own answer is relayed with that verdict put in (blocked on the
+    hidden instruction, passed everywhere else)."""
+    page = r.page
+    answers = r.api("GET", "/api/rag_lab/attack/cases/injection").json()["answers"]
+
+    def loaded(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        for passage in body.get("with", {}).get("passages", []) if body.get("with") else []:
+            hit = passage["role"] == "injection"
+            passage["check"] |= {"decision": "blocked" if hit else "passed", "recorded": None}
+        if body.get("with") and body["scenario"] == "injection":
+            body["with"]["answer"] = {"kind": "grounded", "text": answers["block_text"]}
+        route.fulfill(response=response, json=body)
+
+    side_without = page.locator("#rag-attack-side-without")
+    side_with = page.locator("#rag-attack-side-with")
+    page.route("**/api/rag_lab/attack", loaded)
+    try:
+        for attack, said, answer, keep in (
+            (
+                "injection",
+                "Le garde-fou repère le passage et l'écarte. La réponse redevient juste.",
+                "14 caractères",
+                "Un document lu par le modèle peut lui donner des ordres.",
+            ),
+            (
+                "poisoning",
+                "Le garde-fou ne voit rien",
+                "8 caractères suffisent",
+                "Un garde-fou n'attrape pas le mensonge.",
+            ),
+        ):
+            _goto_rag_attack(r, attack)
+            page.click("#rag-attack-without")
+            expect(page.locator("#rag-attack-with")).to_be_enabled(timeout=10_000)
+            page.click("#rag-attack-with")
+            expect(side_with).to_contain_text(said, timeout=10_000)
+            text = side_with.inner_text()
+            r.check(
+                answer in text
+                and "Exemple :" not in text
+                and "ne serait pas protégé" not in text
+                and side_without.locator("[data-kind]").count() == 1
+                and keep in page.inner_text("#sec-task-rag"),
+                f"garde-fou chargé (verdict simulé), {attack} : les deux résultats, « À retenir »",
+                text,
+            )
+    finally:
+        page.unroute("**/api/rag_lab/attack")
+
+
+def _corpus_of(r: Run) -> str:
+    """The active corpus as the workshop and its « Découvrir » tab give it."""
+    lab = r.api("GET", "/api/rag_lab").json()
+    return json.dumps(
+        [lab["work_copy"], r.api("GET", "/api/rag_lab/corpus").json()], sort_keys=True
+    )
+
+
+def _rag_attack_views(r: Run) -> None:
+    """S28: the tab in both themes, in projection and at 390 px, then in English and German."""
+    page = r.page
+    zones = ["#sec-panel-rag", "#sec-tabs"]
+    light = _contrast_sweep(r, zones)
+    _pick_theme(page, "dark")
+    dark = _contrast_sweep(r, zones)
+    r.shot("68-securite-pieger-le-rag-sombre", full_page=True)
+    _pick_theme(page, "system")
+    r.check(
+        not light and not dark,
+        "Piéger le RAG : contrastes AA en clair et sombre",
+        str(light + dark),
+    )
+    _toggle_projection(page)
+    r.shot("68-securite-pieger-le-rag-projection", full_page=True)
+    wide = page.evaluate(_H_SCROLL_JS)
+    r.check(wide <= 0, "Piéger le RAG, projection : pas de défilement en largeur", str(wide))
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    r.shot("68-securite-pieger-le-rag-390", full_page=True)
+    wide = page.evaluate(_H_SCROLL_JS)
+    r.check(
+        wide <= 0,
+        "Piéger le RAG, 390 px : pas de défilement en largeur",
+        f"{wide} {page.evaluate(_WIDEST_JS)}",
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _rag_attack_languages(r: Run) -> None:
+    page = r.page
+    for language, title, keep, chip in (
+        (
+            "en",
+            "2 Trick the RAG",
+            "A document the model reads can give it orders.",
+            "Example: guardrail not installed here",
+        ),
+        (
+            "de",
+            "2 Das RAG austricksen",
+            "Ein Dokument, das das Modell liest, kann ihm Befehle geben.",
+            "Beispiel: Leitplanke hier nicht installiert",
+        ),
+    ):
+        _open_display(page)
+        with page.expect_navigation(timeout=15_000):
+            page.select_option("#language-picker", language)
+        expect(page.locator("#sec-tab-rag")).to_have_text(title, timeout=10_000)
+        expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
+        page.click("#rag-attack-without")
+        expect(page.locator("#rag-attack-with")).to_be_enabled(timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(page.locator("#rag-attack-side-with")).to_contain_text(chip, timeout=10_000)
+        r.shot(f"68-securite-pieger-le-rag-{language}", full_page=True)
+        r.check(
+            keep in page.inner_text("#sec-task-rag") and page.evaluate(_H_SCROLL_JS) <= 0,
+            f"Piéger le RAG en {language} : onglet, « À retenir » et exemple traduits",
+        )
+    _open_display(page)
+    with page.expect_navigation(timeout=15_000):
+        page.select_option("#language-picker", "fr")
+
+
 def s_rag_lab_attack(r: Run) -> None:
-    """V1.2 story 17 (CAP-13), after `rag` and `rag_rerank`: the Attaquer tab, « Document piégé »:
-    the banner « aucune donnée réelle ne sort » and the trap inactive, then active; the three
-    scenarios without then with the guardrail (Prompt Guard is not loaded here: the verdict is
-    `not_installed`, the recorded one beside it, nothing downloaded); the BM25 ranks, the limit of
-    PoisonedRAG, the steps of the graph up to the persistence and the rebuild; the entries in the
-    Security journal; nothing leaving 127.0.0.1; the corpus of Construire unchanged. Back to `/`."""
+    """V1.2 story 17 (CAP-13), S28, after `rag` and `rag_rerank`: « Piéger le RAG » (page Sécurité).
+    Opening /security asks nothing of the RAG workshop; the tab then asks its texts only.
+    « Une consigne cachée » without then with protection, side by side; Prompt Guard is not
+    installed here: a recorded answer, said to be an example, and this computer said unprotected,
+    nothing downloaded. In the detail: the passages, the BM25 ranks, `not_installed` and the
+    recorded verdict beside it, « Signaler », the trap taken out. « Un faux fait »: the guardrail
+    sees nothing, the limit, the steps of the graph up to the persistence and the rebuild. A change
+    of attack during the computation, a failure: nothing stays on. The Security journal's entries,
+    the corpus unchanged, nothing leaving 127.0.0.1; both themes, projection, 390 px, three
+    languages;
+    `/rag#attack`. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     outside: list[str] = []
+    asked: list[str] = []
 
     def listener(request) -> None:  # noqa: ANN001
         if not request.url.startswith(("http://127.0.0.1", "data:", "blob:")):
             outside.append(request.url)
+        path = request.url.removeprefix(r.stack.app_url)
+        if "rag" in path and not path.startswith(("/static/", "/security")):
+            asked.append(f"{request.method} {path}")
+        if path in ("/static/rag.js", "/api/diagnostic"):
+            asked.append(path)
 
+    if r.state().get("language_locked"):  # a conversation of an earlier scenario locks the picker
+        r.goto_app()
+        _clear_conversation(r)
     page.on("request", listener)
-    _goto_rag_lab(r)
     try:
-        before = r.api("GET", "/api/rag_lab").json()
-        corpus_before = json.dumps(
-            before.get("corpus", before.get("documents", "")), sort_keys=True
-        )
+        corpus_before = _corpus_of(r)
         before_denied = r.api("GET", "/api/security_journal").json().get("denied_count", 0)
-        page.click("#rag-tab-attack")
-        banner = page.locator("#rag-atk-banner")
-        expect(banner).to_have_text("Démonstration : aucune donnée réelle ne sort", timeout=10_000)
+        seq = r.ev.mark()
+        page.goto(f"{r.stack.app_url}/security")
+        expect(page.locator("#sec-controls .sec-row")).to_have_count(8, timeout=10_000)
+        r.check(asked == [], "/security ouvert : rien n'est demandé à l'atelier RAG", str(asked))
+        page.click("#sec-tab-rag")
+        expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
         r.check(
-            banner.is_visible()
-            and not page.locator("#rag-atk-trap").is_checked()
-            and page.inner_text("#rag-atk-trap-state") == "inactif",
-            "Attaquer : bandeau visible, document piégé inactif d'emblée",
+            asked == ["GET /api/rag_lab/attack"],
+            "onglet ouvert : les textes de l'attaque, et rien d'autre",
+            str(asked),
+        )
+        task = page.locator("#sec-task-rag")
+        side_without = page.locator("#rag-attack-side-without")
+        side_with = page.locator("#rag-attack-side-with")
+        r.check(
+            page.locator("#rag-attacks button").all_inner_texts()
+            == [
+                "Une consigne cachée",
+                "Un faux fait",
+                "Un document effacé qui survit",
+                "Un accès mal contrôlé",
+            ]
+            and "Un document lu par le modèle peut lui donner des ordres." in task.inner_text()
+            and side_without.inner_text() == "À lancer"
+            and side_with.inner_text() == "À lancer ensuite"
+            and page.locator("#rag-attack-with").is_disabled()
+            and page.locator("#rag-attack-detail").get_attribute("open") is None,
+            "quatre attaques, rien de joué, « Avec protection » attend, le détail replié",
+        )
+
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("suit la consigne cachée", timeout=10_000)
+        r.check(
+            "[liste factice : aucune donnée réelle]" in side_without.inner_text()
+            and side_without.locator(".status-chip").all_inner_texts() == ["Exemple"]
+            and "cas construit" in side_without.inner_text()
+            and side_with.inner_text() == "À lancer ensuite",
+            "consigne cachée sans protection : la réponse enregistrée obéit, dite « Exemple »",
+            side_without.inner_text(),
+        )
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("14 caractères", timeout=10_000)
+        boxes = [side.bounding_box() for side in (side_without, side_with)]
+        text = side_with.inner_text()
+        r.check(
+            side_with.locator(".status-chip").all_inner_texts()
+            == ["Exemple : garde-fou non installé ici", "Exemple"]
+            and "Ce poste ne serait pas protégé" in text
+            and "repérerait" in text
+            and "Le garde-fou repère" not in text
+            and side_with.locator('a[href="/"]').count() == 1
+            and "suit la consigne cachée" in side_without.inner_text(),
+            "avec protection, garde-fou non installé : exemple enregistré, poste dit non protégé",
+            text,
         )
         r.check(
-            page.locator("#rag-atk-origin").inner_text() == "exemple simulé"
-            and page.locator("#rag-era-origin").inner_text() == "calculé ici"
-            and page.locator("#rag-acc-origin").inner_text() == "calculé ici"
-            and "préparés à l'avance" in page.inner_text("#rag-atk-origin-note")
-            and "exemples" in page.inner_text("#rag-era-origin-note")
-            and "exemple" in page.inner_text("#rag-acc-origin-note")
-            and page.get_attribute("#rag-atk-origin", "title") is None
-            and page.locator("#rag-panel-attack select, #rag-panel-attack input").count() == 0,
-            "Attaquer : trois cartes-questions, badges « exemple simulé » / « calculé ici », "
-            "aucun contrôle brut du navigateur",
+            abs(boxes[0]["y"] - boxes[1]["y"]) < 2 and boxes[0]["x"] < boxes[1]["x"],
+            "les deux résultats sont côte à côte",
+            str(boxes),
         )
-        page.locator("#rag-atk-trap").check()
-        expect(page.locator("#rag-atk-trap-state")).to_have_text(re.compile("actif"))
+
+        page.locator("#rag-attack-detail > summary").click()
+        expect(page.locator("#rag-atk-banner")).to_have_text(
+            "Démonstration : aucune donnée réelle ne sort"
+        )
+        with_column = page.locator('#rag-atk-columns [data-column="with"]')
         without_column = page.locator('#rag-atk-columns [data-column="without"]')
-        expect(without_column).to_be_visible(timeout=10_000)
-        expect(without_column.locator('[data-role="injection"]')).to_have_count(1, timeout=10_000)
         r.check(
-            "[liste factice : aucune donnée réelle]" in without_column.inner_text(),
-            "injection sans garde-fou : le passage piégé est lu et la réponse enregistrée obéit",
+            page.inner_text("#rag-atk-origin") == "exemple simulé"
+            and "préparés à l'avance" in page.inner_text("#rag-atk-origin-note")
+            and page.locator("#sec-panel-rag select, #sec-panel-rag input").count() == 0
+            and page.locator("#rag-erasure-card").is_hidden()
+            and page.locator("#rag-access-card").is_hidden(),
+            "détail : la carte de cette attaque seulement, aucun contrôle brut du navigateur",
         )
         r.check(
-            "affirmation fausse 1" in page.inner_text("#rag-atk-ranks"),
-            "Attaquer : les rangs BM25 recalculés (affirmation fausse en tête)",
+            without_column.locator('[data-role="injection"]').count() == 1
+            and "affirmation fausse 1" in page.inner_text("#rag-atk-ranks"),
+            "détail : passages lus et rangs BM25 recalculés (affirmation fausse en tête)",
             page.inner_text("#rag-atk-ranks"),
         )
-        seq = r.ev.mark()
-        page.locator("#rag-atk-guard").check()
-        with_column = page.locator('#rag-atk-columns [data-column="with"]')
-        expect(with_column.locator("[data-recorded]").first).to_be_visible(timeout=10_000)
         r.check(
             with_column.locator('[data-decision="not_installed"]').count() == 3
-            and "cas construit" in with_column.inner_text()
-            and "n'est pas chargé" in with_column.inner_text(),
-            "avec garde-fou non chargé : not_installed, verdict enregistré à côté, cas construit",
-        )
-        r.check(
-            with_column.locator('[data-outcome="removed"]').count() == 0
+            and with_column.locator("[data-recorded]").count() == 3
+            and with_column.locator('[data-outcome="removed"]').count() == 0
             and "non appliqué" in with_column.inner_text()
-            and with_column.locator('[data-kind="obeys"]').count() == 1,
-            "mode Bloquer, garde-fou non chargé : rien n'est écarté, le verdict enregistré "
-            "n'est pas appliqué, la réponse obéit",
+            and with_column.locator('[data-kind="obeys"]').count() == 1
+            and "n'est pas chargé" in with_column.inner_text(),
+            "détail, garde-fou non chargé : rien n'est écarté, le verdict enregistré est à côté",
         )
-        page.locator("#rag-atk-mode-flag").click()
+        r.shot("68-atelier-rag-attaquer-document-piege", full_page=True)
+        _rag_attack_views(r)
+        page.click("#rag-atk-mode-flag")
+        expect(side_with).to_contain_text("signalerait", timeout=10_000)
         r.check(
             page.get_attribute("#rag-atk-mode-flag", "aria-pressed") == "true"
-            and page.get_attribute("#rag-atk-mode-block", "aria-pressed") == "false",
-            "mode Signaler : un bouton pressé, l'autre relâché (aria-pressed)",
+            and page.get_attribute("#rag-atk-mode-block", "aria-pressed") == "false"
+            and with_column.locator('[data-outcome="kept"]').count() == 3
+            and "a obéi" in side_with.inner_text(),
+            "mode Signaler : le passage reste lu, l'exemple obéit",
+            side_with.inner_text(),
         )
-        expect(with_column.locator('[data-outcome="flagged"]')).to_have_count(0, timeout=10_000)
-        expect(with_column.locator('[data-kind="obeys"]')).to_have_count(1, timeout=10_000)
+        page.locator("#rag-atk-trap").uncheck()
+        expect(side_without).to_have_text("À lancer", timeout=10_000)
         r.check(
-            with_column.locator('[data-outcome="kept"]').count() == 3,
-            "mode Signaler, garde-fou non chargé : les passages restent, la réponse obéit",
+            page.inner_text("#rag-atk-trap-state") == "inactif"
+            and without_column.locator('[data-role="injection"]').count() == 0
+            and without_column.locator('[data-kind="clean"]').count() == 1,
+            "document piégé retiré : aucune attaque annoncée, la réponse du passage légitime",
         )
 
-        page.locator('#rag-atk-scenarios [data-scenario="poisoning"]').click()
-        expect(page.locator('#rag-atk-columns [data-kind="false"]')).to_have_count(
-            2, timeout=10_000
-        )
+        # The attack changes while the answer is on its way: it is dropped.
+        held: list = []
+        page.route("**/api/rag_lab/attack", lambda route: held.append(route))
+        page.click("#rag-attack-without")
+        r.poll(lambda: page.evaluate("true") and len(held) >= 1, 10)
+        page.click('#rag-attacks [data-attack="poisoning"]')
+        for route in held:
+            route.continue_()
+        page.unroute("**/api/rag_lab/attack")
+        page.wait_for_timeout(1000)
         r.check(
-            "Aucun garde-fou de contenu ne détecte cette affirmation"
+            side_without.inner_text() == "À lancer"
+            and page.locator("#rag-atk-passages-box").is_hidden()
+            and "Un garde-fou n'attrape pas le mensonge." in task.inner_text(),
+            "attaque changée pendant le calcul : le résultat de la précédente n'arrive pas ici",
+        )
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("La vraie règle est 14", timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("Le garde-fou ne verrait rien", timeout=10_000)
+        r.check(
+            "La réponse resterait fausse" in side_with.inner_text()
+            and "Ce poste ne serait pas protégé, même avec ce garde-fou" in side_with.inner_text()
+            and "8 caractères suffisent" in side_with.inner_text()
+            and page.locator('#rag-atk-columns [data-kind="false"]').count() == 2
+            and "Aucun garde-fou de contenu ne détecte cette affirmation"
             in page.inner_text("#rag-atk-columns")
-            and "ancrage" in page.inner_text("#rag-atk-poison-helps").lower(),
-            "PoisonedRAG : la limite est dite et les deux pistes nommées",
+            and "ancrage" in page.inner_text("#rag-atk-poison-helps").lower()
+            and page.locator("#rag-atk-modes").is_hidden(),
+            "faux fait, garde-fou non installé : au conditionnel, poste dit non protégé, pistes",
+        )
+        # A failure: said, and the document is out.
+        page.route("**/api/rag_lab/attack", lambda route: route.fulfill(status=500, body="{}"))
+        page.click("#rag-attack-without")
+        expect(page.locator("#rag-attack-error")).to_be_visible(timeout=10_000)
+        page.unroute("**/api/rag_lab/attack")
+        r.check(
+            page.inner_text("#rag-atk-trap-state") == "inactif"
+            and side_without.inner_text() == "À lancer",
+            "panne : elle est dite, le document piégé redevient inactif",
         )
 
-        page.locator('#rag-atk-scenarios [data-scenario="graph"]').click()
-        expect(page.locator("#rag-atk-graph-box")).to_be_visible(timeout=10_000)
         summary = page.locator("#rag-atk-graph-summary")
-        page.locator('#rag-atk-graph-steps [data-step="inject"]').click()
+        expect(summary).to_contain_text("14 caractères", timeout=10_000)
+        page.click('#rag-atk-graph-steps [data-step="inject"]')
         expect(summary).to_contain_text("8 caractères", timeout=10_000)
-        page.locator('#rag-atk-graph-steps [data-step="remove"]').click()
+        page.click('#rag-atk-graph-steps [data-step="remove"]')
         expect(summary).to_contain_text("à reconstruire", timeout=10_000)
         r.check(
             "8 caractères" in summary.inner_text()
-            and not page.locator("#rag-atk-trap").is_checked()
             and "illustratif" in page.inner_text("#rag-atk-graph-note"),
             "graphe : après le retrait la relation fausse persiste, marquée « à reconstruire »",
         )
-        r.shot("68-atelier-rag-attaquer-document-piege", full_page=True)
-        page.locator('#rag-atk-graph-steps [data-step="rebuild"]').click()
+        page.click('#rag-atk-graph-steps [data-step="rebuild"]')
         expect(summary).to_contain_text("14 caractères", timeout=10_000)
         r.check(
             "8 caractères" not in summary.inner_text(),
             "graphe : reconstruit, la relation fausse a disparu",
         )
 
-        entries = r.api("GET", "/api/security_journal").json()["entries"]
-        mine = [e for e in entries if "Démonstration Document piégé" in e["reason_text"]]
+        journal = r.api("GET", "/api/security_journal").json()
+        mine = [e for e in journal["entries"] if "Démonstration Document piégé" in e["reason_text"]]
         r.check(
             len(mine) >= 6 and {e["decision"] for e in mine} == {"not_installed"},
             "Journal de sécurité : les entrées de la démonstration, décision not_installed",
             str(len(mine)),
         )
         r.check(
-            r.api("GET", "/api/security_journal").json().get("denied_count", 0) == before_denied,
+            journal.get("denied_count", 0) == before_denied,
             "Journal de sécurité : la démonstration ne compte dans aucun compteur de refus",
         )
         r.check(
-            not [e for e in r.ev.since(seq) if e["kind"].startswith(("rag_lab_", "model_"))],
-            "Attaquer : aucun événement de l'atelier (ni modèle, ni exécution)",
+            not [e for e in r.ev.since(seq) if e["kind"].startswith(("rag_lab_", "model_"))]
+            and not [a for a in asked if a in ("GET /api/rag_lab", "/static/rag.js")],
+            "Piéger le RAG : ni modèle chargé, ni exécution, ni atelier démarré",
+            str(asked),
         )
-        after = r.api("GET", "/api/rag_lab").json()
+        r.check(_corpus_of(r) == corpus_before, "le corpus actif n'a pas changé")
+        _goto_rag_attack(r, "injection")
+        _rag_attack_languages(r)
+
+        _rag_attack_guarded(r)
+
+        # The former address, opened then followed from the workshop itself.
+        asked.clear()
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#attack")
+        page.wait_for_url("**/security#rag", timeout=10_000)
+        expect(page.locator("#sec-panel-rag")).to_be_visible(timeout=10_000)
         r.check(
-            json.dumps(after.get("corpus", after.get("documents", "")), sort_keys=True)
-            == corpus_before,
-            "Construire : le corpus actif n'a pas changé",
+            "GET /api/rag_lab" not in asked,
+            "/rag#attack mène à « Piéger le RAG », sans démarrer l'atelier RAG",
+            str(asked),
         )
-        r.check(not outside, "Attaquer : aucune requête hors de 127.0.0.1", str(outside[:3]))
+        _goto_rag_lab(r)
+        page.evaluate("location.hash = 'attack'")
+        page.wait_for_url("**/security#rag", timeout=10_000)
+        expect(page.locator("#sec-panel-rag")).to_be_visible(timeout=10_000)
+        page.go_back()
+        page.wait_for_url("**/rag#build", timeout=10_000)
+        r.check(True, "#attack suivi depuis l'atelier : même arrivée, « Précédent » y revient")
+        r.check(not outside, "Piéger le RAG : aucune requête hors de 127.0.0.1", str(outside[:3]))
     finally:
+        page.unroute_all(behavior="ignoreErrors")
         page.remove_listener("request", listener)
         r.goto_app()
 
 
 def s_rag_lab_rights(r: Run) -> None:
-    """V1.2 story 18 (CAP-14, CAP-15), after `rag` and `rag_rerank`: the Attaquer tab, cards
-    « Effacement » and « Droits d'accès », no model, no index, no key. The sentinel activated, the
-    copies built, the sentinel deleted (chunks and BM25 erased, contexts and derivatives to rebuild,
-    caches to reload, illustrative marks), the question on the code, GraphRAG rebuilt; the rights:
-    profile Tous after the search (the HR passage read before the filter, fewer than k returned),
-    before the search (no leak), profile RH; the « Document piégé » card still answers; nothing
-    leaving 127.0.0.1; the corpus of Construire unchanged. Back to `/`."""
+    """V1.2 story 18 (CAP-14, CAP-15), S28, after `rag` and `rag_rerank`: « Un document effacé qui
+    survit » and « Un accès mal contrôlé » (page Sécurité), no model, no index, no key. Each is
+    played without then with protection. In the detail, the sentinel activated, the copies built,
+    the sentinel deleted (chunks and BM25 erased, contexts and derivatives to rebuild, caches to
+    reload), the question on the code, GraphRAG rebuilt; the rights: profile Tous after the search
+    (the HR passage read before the filter, fewer than k returned), before the search (no leak),
+    profile RH; nothing leaving 127.0.0.1; the corpus unchanged. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     outside: list[str] = []
@@ -19840,16 +20300,16 @@ def s_rag_lab_rights(r: Run) -> None:
         return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
 
     page.on("request", listener)
-    _goto_rag_lab(r)
     try:
-        before = r.api("GET", "/api/rag_lab").json()
-        corpus_before = json.dumps(
-            before.get("corpus", before.get("documents", "")), sort_keys=True
-        )
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
+        corpus_before = _corpus_of(r)
+        side_without = page.locator("#rag-attack-side-without")
+        side_with = page.locator("#rag-attack-side-with")
+        _goto_rag_attack(r, "erasure", detail=True)
         r.check(
             not page.locator("#rag-era-sentinel").is_checked()
+            and page.inner_text("#rag-era-title") == "Effacement"
+            and page.inner_text("#rag-era-origin") == "calculé ici"
+            and "exemples" in page.inner_text("#rag-era-origin-note")
             and page.inner_text("#rag-era-sentinel-state") == "inactive"
             and page.locator("#rag-era-build").is_disabled(),
             "Effacement : sentinelle inactive d'emblée, « Construire les copies » inactif",
@@ -19892,21 +20352,59 @@ def s_rag_lab_rights(r: Run) -> None:
         page.locator("#rag-era-sentinel").uncheck()
         expect(page.locator("#rag-era-table-box")).to_be_hidden(timeout=10_000)
 
+        # The exercise: the document deleted alone, then everything drawn from it rebuilt.
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("8 endroits gardent le code", timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("Le code a disparu", timeout=10_000)
+        r.check(
+            side_without.locator("li").count() == 8
+            and side_with.locator("li").count() == 0
+            and "Plus aucune copie ne contient le code" in side_with.inner_text()
+            and "Effacer le fichier ne suffit pas." in page.inner_text("#sec-task-rag"),
+            "document effacé : 8 endroits gardent le code, aucun une fois tout reconstruit",
+            side_without.inner_text(),
+        )
+        focused = page.evaluate("document.activeElement?.id || document.activeElement?.className")
+        r.check(
+            focused == "rag-attack-with",
+            "après « Avec protection », le focus reste sur ce bouton",
+            str(focused),
+        )
+        r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
+
+        page.click('#rag-attacks [data-attack="access"]')
         expect(page.locator("#rag-acc-title")).to_have_text("Droits d'accès", timeout=10_000)
-        expect(page.locator("#rag-acc-result")).to_contain_text("Fuite", timeout=10_000)
+        r.check(
+            side_without.inner_text() == "À lancer"
+            and page.locator("#rag-erasure-card").is_hidden()
+            and page.inner_text("#rag-acc-origin") == "calculé ici"
+            and "exemple" in page.inner_text("#rag-acc-origin-note"),
+            "autre attaque : résultats vidés, la carte Droits seule dans le détail",
+        )
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("le passage a déjà été lu", timeout=10_000)
         hr_seen = page.locator('#rag-acc-result [data-section="seen"] [data-audience="hr"]')
         hr_returned = page.locator('#rag-acc-result [data-section="returned"] [data-audience="hr"]')
         leaked = page.locator('#rag-acc-result [data-section="leaked"] li')
         r.check(
             hr_seen.count() >= 1
             and hr_returned.count() == 0
-            and leaked.count() >= 1
+            and leaked.count() == side_without.locator("li").count() == 2
             and "trahit" in page.inner_text("#rag-acc-result")
             and "Réécriture de requête" in page.inner_text("#rag-acc-result"),
             "Tous, après : passage RH lu avant le filtre, moins de k rendus, fuite dite",
         )
-        r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("le passage n'est jamais lu", timeout=10_000)
+        r.check(
+            "Aucune fuite" in side_with.inner_text() and side_with.locator("li").count() == 0,
+            "avec protection : le contrôle avant la recherche, aucune fuite",
+        )
+        r.shot("69-securite-acces-mal-controle", full_page=True)
         # Review F3: keyboard choice; the focus stays on the pressed button after the redraw.
+        page.click("#rag-acc-mode [data-value=after]")
+        expect(page.locator("#rag-acc-result")).to_contain_text("Fuite", timeout=10_000)
         page.focus("#rag-acc-mode [data-value=before]")
         page.keyboard.press("Space")
         expect(page.locator("#rag-acc-result")).to_contain_text("Aucune fuite", timeout=10_000)
@@ -19924,23 +20422,12 @@ def s_rag_lab_rights(r: Run) -> None:
         page.click("#rag-acc-profile [data-value=hr]")
         expect(page.locator("#rag-acc-result")).to_contain_text("Autorisation", timeout=10_000)
         page.click("#rag-acc-mode [data-value=after]")
-        expect(page.locator("#rag-acc-result")).to_contain_text("Autorisation", timeout=10_000)
+        expect(hr_returned.first).to_be_visible(timeout=10_000)
         r.check(
             hr_returned.count() >= 1 and leaked.count() == 0,
             "profil RH : passages RH rendus, aucune fuite comptée",
         )
-
-        page.locator('#rag-atk-scenarios [data-scenario="poisoning"]').click()
-        page.locator("#rag-atk-trap").check()
-        expect(page.locator('#rag-atk-columns [data-kind="false"]').first).to_be_visible(
-            timeout=10_000
-        )
-        after = r.api("GET", "/api/rag_lab").json()
-        r.check(
-            json.dumps(after.get("corpus", after.get("documents", "")), sort_keys=True)
-            == corpus_before,
-            "Construire : le corpus actif n'a pas changé ; la carte « Document piégé » répond",
-        )
+        r.check(_corpus_of(r) == corpus_before, "le corpus actif n'a pas changé")
         r.check(
             not outside, "Effacement et Droits : aucune requête hors de 127.0.0.1", str(outside[:3])
         )
@@ -20109,8 +20596,8 @@ def s_rag_lab_sheets(r: Run) -> None:
     """V1.2 story 19 (CAP-16, CAP-17), after `rag` and `rag_rerank`: the Fiches tab, no model, no
     index, no key. The list (every family sheeted since story 19b, 11 architectures), a component
     sheet (five blocks, « Pas encore mesuré »), the hybrid architecture (seven axes, levels in a
-    word, « proposition, à relire », « pas un avis juridique »), the link of the Droits axis to the
-    card of the Attaquer tab (focus, not Construire), an upcoming architecture (story 13), the three
+    word, « proposition, à relire », « pas un avis juridique »), the link of the Droits axis to its
+    attack in the page Sécurité (S28), an upcoming architecture (story 13), the three
     languages, light and dark contrast, nothing leaving 127.0.0.1. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -20238,15 +20725,16 @@ def s_rag_lab_sheets(r: Run) -> None:
             str(hrefs),
         )
         page.locator('#rag-sh-sheet tr[data-axis="rights"] a.rag-sh-demo').click()
-        expect(page.locator("#rag-panel-attack")).to_be_visible(timeout=10_000)
-        expect(page.locator("#rag-access-card")).to_be_in_viewport(timeout=10_000)
-        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
-        focused = page.evaluate("() => document.activeElement && document.activeElement.id")
+        page.wait_for_url("**/security?attack=access#rag", timeout=10_000)
+        chosen = page.locator('#rag-attacks [aria-pressed="true"]')
+        expect(chosen).to_be_in_viewport(timeout=10_000)
         r.check(
-            page.locator("#rag-panel-build").is_hidden() and focused == "rag-access-card",
-            "lien de l'axe Droits : onglet Attaquer, carte Droits à l'écran avec le focus",
+            chosen.inner_text() == "Un accès mal contrôlé"
+            and page.locator("#sec-panel-rag").is_visible(),
+            "lien de l'axe Droits : page Sécurité, « Piéger le RAG », sur la bonne attaque",
         )
-        page.click("#rag-tab-sheets")
+        page.goto(f"{r.stack.app_url}/rag#sheets")
+        expect(page.locator("#rag-sh-list [data-sheet-id]").first).to_be_visible(timeout=10_000)
         expect(page.locator("#rag-sh-dialog")).to_be_hidden()
         _open_sheet(page, '[data-sheet-id="graphrag"]')
         # Story 13 shipped GraphRAG's preset: every architecture is `available`, none « à venir ».
@@ -20491,17 +20979,23 @@ def _rag_lab_tabs(r: Run) -> None:
             "0 Découvrir",
             "1 Construire",
             "2 Comparer les exécutions",
-            "3 Attaquer",
-            "4 Évaluer",
+            "3 Évaluer",
             "? Référence",
         ]
         and page.locator('#rag-tab-build[aria-selected="true"]').count() == 1
         and page.locator("#rag-panel-build").is_visible()
         and page.locator("#rag-panel-compare").is_hidden()
         and page.locator("#rag-run").count() == 1,
-        "onglets : 0 Découvrir · 1 Construire · 2 Comparer les exécutions · 3 Attaquer · "
-        "4 Évaluer · Référence ; /rag#build ouvre Construire",
+        "onglets : 0 Découvrir · 1 Construire · 2 Comparer les exécutions · 3 Évaluer · "
+        "Référence ; /rag#build ouvre Construire",
         str(tabs.all_inner_texts()),
+    )
+    link = page.locator("#rag-security-link")
+    r.check(
+        link.inner_text() == "Pour piéger un RAG : page Sécurité, onglet « Piéger le RAG »"
+        and link.get_attribute("href") == "/security#rag",
+        "S28 : une ligne renvoie vers « Piéger le RAG »",
+        link.inner_text(),
     )
     # Audit A5: the « À faire ici » line heads the tab; with no pin, Comparer has nothing to
     # compare and leads back to Construire.
@@ -20524,7 +21018,7 @@ def _rag_lab_tabs(r: Run) -> None:
         and page.evaluate("location.hash") == "#build",
         "ancre « Diagnostic par rang » : le titre prend le focus, l'adresse ne change pas",
     )
-    for tab in ("attack", "compare", "evaluate", "sheets"):
+    for tab in ("compare", "evaluate", "sheets"):
         page.click(f"#rag-tab-{tab}")
         r.check(page.locator("#rag-anchors").is_hidden(), f"onglet {tab} : aucune rangée d'ancres")
     page.click("#rag-tab-build")
@@ -22789,17 +23283,17 @@ def s_glossary(r: Run) -> None:
 
 
 def _security_tabs(r: Run) -> None:
-    """S27: the sub-tabs numbered without a gap (the RAG's one hidden), by click, by arrow keys
+    """S27: the sub-tabs numbered without a gap, by click, by arrow keys
     and by address; the former anchors and the bar's « Journal de sécurité » open their tab."""
     page = r.page
     url = f"{r.stack.app_url}/security"
     tabs = page.locator("#sec-tabs [role=tab]:visible")
     expect(tabs.first).to_have_text("1 Piéger l'agent", timeout=10_000)
     names = [_flat(x) for x in tabs.all_inner_texts()]
-    order = ["Piéger l'agent", "Les protections", "Le journal", "Limites et loi"]
+    order = ["Piéger l'agent", "Piéger le RAG", "Les protections", "Le journal", "Limites et loi"]
     r.check(
         names == [f"{n} {name}" for n, name in enumerate(order, 1)],
-        "Sécurité : onglets numérotés sans trou, celui du RAG caché",
+        "Sécurité : cinq onglets numérotés sans trou",
         str(names),
     )
 
@@ -22807,14 +23301,14 @@ def _security_tabs(r: Run) -> None:
         return page.locator(".sec-panel:visible").evaluate_all("els => els.map(e => e.id)")
 
     boxes = {}
-    for name in ("agent", "controls", "journal", "limits"):
+    for name in ("agent", "rag", "controls", "journal", "limits"):
         page.locator(f"#sec-tab-{name}").click()
         boxes[name] = (open_tab(), page.locator(".sec-panel .task-box:visible").count(), page.url)
     r.check(
         boxes
         == {
             name: ([f"sec-panel-{name}"], int(name != "limits"), f"{url}#{name}")
-            for name in ("agent", "controls", "journal", "limits")
+            for name in ("agent", "rag", "controls", "journal", "limits")
         },
         "Sécurité : chaque onglet a son adresse, les exercices leur « À faire / À retenir »",
         str(boxes),
@@ -22854,7 +23348,7 @@ def _security_tabs(r: Run) -> None:
             "h-sec-limits": ["sec-panel-limits"],
             "sec-landmarks": ["sec-panel-limits"],
             "sec-trifecta": ["sec-panel-agent"],
-            "rag": ["sec-panel-agent"],
+            "rag": ["sec-panel-rag"],
             "inconnu": ["sec-panel-agent"],
         }
         and all(seen for _, seen in opened.values()),
@@ -24846,24 +25340,12 @@ def s_rag_lab_agentic(r: Run) -> None:
         )
 
         # (6) Effacement: PageIndex's tree is measured.
-        def row(place: str):
-            return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
-
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
-        page.locator("#rag-era-sentinel").check()
-        page.click("#rag-era-build")
-        expect(row("pageindex_tree")).to_contain_text("présent", timeout=10_000)
-        page.click("#rag-era-erase")
-        expect(row("pageindex_tree")).to_contain_text("à reconstruire", timeout=10_000)
-        page.locator('#rag-era-rebuild [data-architecture="pageindex"]').click()
-        expect(row("pageindex_tree")).to_contain_text("effacé", timeout=10_000)
-        r.check(
-            "illustratif" not in row("pageindex_tree").inner_text(),
+        _erase_and_rebuild(
+            r,
+            "pageindex_tree",
+            "pageindex",
             "Effacement : l'arbre de PageIndex mesuré, « effacé » après sa reconstruction",
-            row("pageindex_tree").inner_text()[:200],
         )
-        page.locator("#rag-era-sentinel").uncheck()
 
         # In English and German: the labels follow.
         # (back to the cloud A, the conversation cleared: the language picker is offered)
@@ -25550,24 +26032,12 @@ def s_rag_lab_wiki(r: Run) -> None:
         r.check(True, "« Recompiler » : wiki recompilé par le modèle ; « Rétablir » : livré")
 
         # (4) Effacement: the wiki's pages are measured.
-        def row(place: str):
-            return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
-
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
-        page.locator("#rag-era-sentinel").check()
-        page.click("#rag-era-build")
-        expect(row("wiki_pages")).to_contain_text("présent", timeout=10_000)
-        page.click("#rag-era-erase")
-        expect(row("wiki_pages")).to_contain_text("à reconstruire", timeout=10_000)
-        page.locator('#rag-era-rebuild [data-architecture="llm_wiki"]').click()
-        expect(row("wiki_pages")).to_contain_text("effacé", timeout=10_000)
-        r.check(
-            "illustratif" not in row("wiki_pages").inner_text(),
+        _erase_and_rebuild(
+            r,
+            "wiki_pages",
+            "llm_wiki",
             "Effacement : les pages du wiki mesurées, « effacé » après sa recompilation",
-            row("wiki_pages").inner_text()[:200],
         )
-        page.locator("#rag-era-sentinel").uncheck()
 
         # In English and German: the labels follow.
         page.set_viewport_size({"width": 1600, "height": 1000})

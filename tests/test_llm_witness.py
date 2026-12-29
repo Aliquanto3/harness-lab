@@ -640,3 +640,13 @@ def test_the_real_witness_beside_a_cloud_model(real_models_dir, monkeypatch):
         assert provider.requests == []
     finally:
         session.close()
+
+
+def test_each_text_of_the_witness_s_comparison_stops_at_forty_tokens(tmp_path):
+    """S6: two short texts side by side; the output reserve (512) is not asked of the witness."""
+    bench = Bench(tmp_path, output="x" * 100)
+    session = bench.local()
+    events = _run(session, lambda: session.llm_compare("a", SAMPLING, SAMPLING, engine="witness"))
+    tokens = [t["request_id"] for t in _of(events, "llm_token")]
+    assert (tokens.count("llm1.a"), tokens.count("llm1.b")) == (40, 40)
+    assert [e["status"] for e in _of(events, "llm_generation_ended")] == ["limit", "limit"]

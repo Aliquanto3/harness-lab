@@ -50,6 +50,22 @@ Garde-fous. La page a des sous-onglets, chacun avec son adresse. Tous, sauf
   configuration du moment (`read_file` sans H1, une source non fiable, un outil réseau sans
   H5). Un côté allumé dit quoi faire ; « Aller au réglage » mène à l'écran Harnais.
 
+**Piéger le RAG** (`/security#rag`, l'ancien onglet « Attaquer » de l'Atelier RAG ; `/rag#attack` y mène)
+
+- **Quatre attaques**, une à la fois, à lancer « Sans protection » puis « Avec protection » ; les
+  deux résultats restent côte à côte : une consigne cachée, un faux fait, un document effacé qui
+  survit, un accès mal contrôlé. `/security?attack=access#rag` ouvre la dernière (`injection`,
+  `poisoning`, `erasure`, `access`).
+- **Ce qui est calculé, ce qui est un exemple** : la recherche, les copies d'un document effacé et
+  le filtre de droits sont recalculés sur le poste, sans modèle. Les réponses sont écrites
+  d'avance et marquées « Exemple ». Si le garde-fou d'injection n'est pas chargé, « Avec protection »
+  montre ce qu'il ferait, marqué « Exemple : garde-fou non installé ici », et dit que le poste ne
+  serait pas protégé.
+- **Voir les passages lus et les limites** déplie le détail de l'attaque : passages, scores,
+  verdicts, mode Bloquer ou Signaler, graphe empoisonné, copies à reconstruire, profils et limites.
+- Le document piégé n'entre jamais dans le corpus actif : il part avec chaque requête, et rien
+  n'est chargé ni téléchargé.
+
 **Les protections** (`/security#controls`)
 
 - **Le chemin d'un message**, en cinq étapes : cliquez une étape pour voir son réglage.
@@ -217,8 +233,8 @@ production. Résumé :
   d'un bloc.
 - L'injection indirecte (cachée dans un document ou un résultat d'outil) n'est pas contrôlée
   dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message, les
-  ressources MCP jointes et la réponse finale. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un
-  détecteur sur les passages lus.
+  ressources MCP jointes et la réponse finale. Seule l'attaque « Une consigne cachée » (page
+  Sécurité, onglet « 2 Piéger le RAG ») montre un détecteur sur les passages lus.
 - L'autorisation porte sur le nom d'un outil, pas sur ce qu'il fait vraiment côté serveur.
 - Le jeton GitHub ne demande que le droit `read:user`, et HarnessLab refuse par défaut les
   outils d'écriture. Mais ce filtre est dans l'application : le jeton reste valable 8 h pour

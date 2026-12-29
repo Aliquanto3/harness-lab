@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -26,6 +26,7 @@ __all__ = ["dimensions_from_header", "piece_text"]
 
 TOKEN_LIMIT = 512  # the chips shown at most: the page stays fluid on a projector
 TEXT_LIMIT = 2000  # the characters of a prompt the screen accepts
+COMPARE_TOKENS = 40  # S6: each text of the witness's A/B at most
 STEP_LIMIT = 64  # lot 6: the tokens the OUTPUT may add to the INPUT, one step at a time
 
 # The dimensions a model's diagram shows, in its order.
@@ -138,12 +139,13 @@ class SamplingText(_Strict):
     view_essential_text: str
     view_full_text: str
     view_essential_note_text: str
-    unsupported_text: str
     settings: SamplingSettings
 
 
 class ReadingText(_Strict):
     empty_text: str
+    send_text: str
+    send_note_text: str
     rendered_label_text: str
     body_label_text: str
     token_noun: PluralText  # correctif nuit du 2026-10-01 : `tokens_text` composes two of these
@@ -176,7 +178,6 @@ class GenerationText(_Strict):
     # Story 16.2 (retours du 27/10, CAP-6): the colours' legend, the collapsible echo of the
     # prompt sent (étape 5 already shows it; its own summary).
     legend_text: str
-    sent_summary_text: str
     status: GenerationStatus
 
 
@@ -207,8 +208,6 @@ class ReasoningText(_Strict):
 
 
 class CandidatesText(_Strict):
-    toggle_text: str
-    help_text: str
     title_text: str
     probability_text: str
     chance_text: str
@@ -233,18 +232,28 @@ class DistributionText(_Strict):
 
 
 class CompareText(_Strict):
-    """Story 5 of 2026-09-30: stage 4's A/B comparison."""
+    """S6: stage 4, the same text continued by the witness with settings A and B."""
 
-    title_text: str
-    intro_text: str
-    b_settings_text: str
-    button_text: str
-    running_text: str
+    subtitle_text: str
+    tag_text: str
+    example_tag_text: str
+    example_note_text: str
+    missing_text: str
+    head_text: str
+    example_head_text: str
+    no_prompt_text: str
     lane_a_text: str
     lane_b_text: str
+    shared_text: str
+    essential_text: str
+    same_text: str
+    read_text: str
+    hover_text: str
+    running_text: str
     waiting_text: str
     empty_text: str
-    # K4: « Deux fois à température 0 ».
+    end_text: str
+    limit_text: str
     twice_zero_button_text: str
     twice_zero_intro_text: str
     twice_zero_running_text: str
@@ -918,3 +927,44 @@ def dimensions_fr(values: dict[str, Any], *, lang: str = config.DEFAULT_LANGUAGE
     if layers:
         return msg("llm_lab.vector_layers", lang, width=width, layers=lang_int(layers, lang))
     return msg("llm_lab.vector", lang, width=width)
+
+
+class RecordedCandidate(_Strict):
+    text: str
+    p: float
+    p_sampled: float
+    kept: bool
+    chosen: bool
+
+
+class RecordedToken(_Strict):
+    text: str
+    candidates: list[RecordedCandidate]
+
+
+class RecordedLane(_Strict):
+    temperature: float
+    status: Literal["completed", "limit"]
+    tokens: list[RecordedToken]
+
+
+class RecordedModel(_Strict):
+    id: str
+    sha256: str
+
+
+class GenerationExample(_Strict):
+    """S6: `content/llm_generation_example.json`, two texts recorded in the witness, shown by
+    stage 4 when it cannot calculate. No text of the interface: the same in every language."""
+
+    model: RecordedModel
+    takes: int = Field(ge=1)  # the recordings made, this one chosen among them
+    prompt: str
+    a: RecordedLane
+    b: RecordedLane
+
+
+def load_generation_example() -> GenerationExample:
+    """Read again at each call (a few Kb). Raises on an absent or invalid file."""
+    path = config.content_dir() / "llm_generation_example.json"
+    return GenerationExample.model_validate_json(path.read_text(encoding="utf-8"))
