@@ -384,3 +384,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:51 · S30 · review · second avis : 1 high (un piège dévoile l’exercice), 1 medium, 5 low ; passe 1 lancée (Opus) · 2e619ec2
 - 2026-12-29 21:52 · S11 · review · second avis : 2 medium (lecture périmée affichée, test réel hors CI), 6 low ; passe 1 lancée (Opus) · 001249bf
 - 2026-12-29 21:53 · S35 · review · second avis : 2 medium (taille limite non annoncée, conversation peut-être trop basse), 5 low ; passe 1 lancée (Opus) · 59a00452
+- 2026-12-29 21:58 · S24 · mesure et fiche · Granite 4.0 1B et Granite 4.2 3B retenus, Ministral 3 3B écarté (fichier refusé par le moteur), MiniCPM5 2B remplacé : choix du grand soumis à Anaël, travail poursuivi avec Granite 3B ; relecture de la fiche (Opus) · 68865e19
