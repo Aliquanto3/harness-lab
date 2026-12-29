@@ -326,3 +326,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:32 · S6 · dev · fini, 180 vérifications E2E, 0 échec ; exemple enregistré choisi parmi 8 prises, à dire dans la page · 3def6896
 - 2026-12-29 19:32 · S6 · PR · #358 ouverte, second avis lancé (Haiku) · 3def6896
 - 2026-12-29 19:34 · Z5 · dev · cause prouvée (serveur local éteint avant d’avoir démarré : attente jusqu’au délai de connexion), PR 354, CI verte ; second avis lancé · d55e9d92
+- 2026-12-29 19:35 · Z3 · review · second avis : 1 high (adresses web plus signalées), 3 medium, 3 low ; décision : garde non relâchée, correctif limité aux noms de fichiers ; passe 1 lancée (Opus) · ffab784e
