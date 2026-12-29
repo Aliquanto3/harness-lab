@@ -285,3 +285,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:34 · Poste · trois programmes python lancés avec un script vide par des agents finis (S11, S26, S33) tournaient sans fin, un cœur chacun ; arrêtés, consigne ajoutée · -
 - 2026-12-29 18:34 · S29 · dev · lancé (Sonnet) · 162bcf45
 - 2026-12-29 18:35 · S26 · CI · un échec étranger (test_list_during_a_tool_call_keeps_its_own_scope, S34, repère posé trop tôt), confié à Z3 ; travail en échec relancé · d2dac54b
+- 2026-12-29 18:35 · S31 · dev · fini, 144 vérifications E2E, 0 échec · 0d811452
