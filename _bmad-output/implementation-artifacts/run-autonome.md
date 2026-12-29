@@ -371,3 +371,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:25 · S18 · PR · #361 ouverte, second avis lancé (Haiku) · 982ee358
 - 2026-12-29 21:28 · S18 · review · second avis : 1 medium (jeton Hugging Face moins clair), 5 low ; passe 1 lancée (Opus) · 982ee358
 - 2026-12-29 21:31 · S36 · CI · verte · 33244503
+- 2026-12-29 21:31 · S36 · fusion · PR #355 MERGED · 3f6f061d
