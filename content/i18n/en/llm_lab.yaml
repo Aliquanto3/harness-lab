@@ -6,9 +6,9 @@ intro_text: >-
   An LLM (Large Language Model) is the model that writes the text.
   No bricks here: no system prompt, no history, no tools, no memory. We look at what the
   model does by itself: split the text into tokens, turn them into vectors, then produce
-  an answer, token by token. The Input and the Output calculate with the reference
+  an answer, token by token. The Input, the Output and the Generation calculate with the reference
   model, a small fixed model; the Transformation shows measurements made in advance in that same model;
-  generation and “Around the model” use the workshop's active model, without touching its
+  “Around the model” uses the workshop's active model, without touching its
   conversation.
 change_model_text: "Change model in the workshop"
 active_model_text: "Active model"
@@ -82,23 +82,18 @@ sections:
       - "The window is the model's working memory: what it reads and what it writes share the same room. If the prompt fills it, nothing is left to answer."
   generation:
     title_text: "Generation"
-    intro_text: >-
-      The active model answers the text of step 1, with the settings of step 3, one token at a
-      time: each token drawn is read back to draw the next one.
+    intro_text: "The reference model continues the text of step 1 twice, with two settings, one token at a time: each token drawn is read back to draw the next one."
     questions_text:
       - "Why does the answer come token by token?"
       - "Could the model have chosen another token at this point?"
       - "Do two different settings give two different answers?"
     answers_text:
       - "Because each token depends on the ones before it: the model can only compute the next one once the previous one is drawn."
-      - "Yes, the draw is random among the candidates. Click a chip to see the other candidates and their probability."
-      - "Often yes: the settings change the candidates kept and their chance of being drawn. At temperature 0, a local model always gives the same answer; a cloud provider does not guarantee it."
+      - "Yes, the draw is random among the candidates. Hover a generated word to see the other candidates and their probability."
+      - "Often yes: the settings change the candidates kept and their chance of being drawn. At temperature 0, the reference model always takes the most probable token."
   reasoning:
     title_text: "Reasoning"
-    intro_text: >-
-      A reasoning model first writes out its thinking, then its answer. Both are tokens,
-      produced in the same way. To see it, tick “Reason before answering” at stage 4, in
-      “Inside the model”, then click “Generate”.
+    intro_text: "A reasoning model first writes out its thinking, then its answer. Both are tokens, produced in the same way. To see it, tick “Reason before answering” below, then click “Send this prompt” in part B."
     questions_text:
       - "Where does the model “think”?"
       - "Does the thinking cost tokens, like the answer?"
@@ -468,7 +463,7 @@ stages:
     running_text: "The engine is drawing a token…"
     reading_text: "The engine is reading the next token's probabilities, drawing none…"
     end_text: "The engine drew its end token: for it, the text stops here. Nothing to add."
-    raw_text: "Here, the engine reads the text as is, without the chat template: it continues it. “Generate” (stage 4) reads it as a message and answers it."
+    raw_text: "Here, the engine reads the text as is, without the chat template: it continues it, as at stage 4. Part B, “Around the model”, sends it as a message, and the model answers it."
     limit_text: "64 tokens added at most: remove one, or change the text."
     step_token_text: "Candidates of the token the engine drew: {texte}."
     help_text: "What this setting does"
@@ -545,7 +540,6 @@ sampling:
     Essential mode: only the temperature acts. The other settings are set to their neutral
     value, with no effect, while you are in essential mode; "Full" shows them and brings
     back your values.
-  unsupported_text: "Not adjustable"
   settings:
     temperature:
       label_text: "Temperature"
@@ -571,7 +565,9 @@ sampling:
         one; 0 discards nothing.
 
 reading:
-  empty_text: "Generate an answer at stage 4, in “Inside the model”: the prompt rendered by the model's template will appear here."
+  empty_text: "Click “Send this prompt”: the exact text the active model receives will show here."
+  send_text: "Send this prompt"
+  send_note_text: "The active model receives the text of the Input (stage 1, “Inside the model”), wrapped by its template, then answers it."
   rendered_label_text: "Prompt rendered by the template (exact text sent to the model)"
   body_label_text: "JSON body sent to the provider (the template is applied on its side)"
   token_noun:
@@ -606,7 +602,6 @@ generation:
   legend_text: >-
     The colours (blue, orange) alternate from one chip to the next without meaning anything:
     they only separate a token from its neighbour.
-  sent_summary_text: "See the prompt sent to the model"
   status:
     completed: "Answer complete."
     cancelled: "Generation stopped."
@@ -641,10 +636,6 @@ reasoning:
     other: "Output reserve: {reserve} tokens when the model reasons."
 
 candidates:
-  toggle_text: "Show the candidate tokens"
-  help_text: >-
-    For each token produced, the five tokens the model judged most probable at that point.
-    Hover over a chip, give it focus or click it.
   title_text: "Candidates for token {index}"
   probability_text: "model probability"
   chance_text: "chance of being drawn: {chance}"
@@ -680,22 +671,28 @@ distribution:
     the candidates kept only: an approximation, faithful as long as this rest is small.
 
 compare:
-  title_text: "Compare settings"
-  intro_text: >-
-    The same prompt, generated twice: A with the settings of stage 3, B with those below.
-    A single model runs on the processor: B starts once A has finished. “Stop” stops both.
-  b_settings_text: "Settings B"
-  button_text: "Compare settings"
-  running_text: "Comparison in progress: A, then B…"
-  lane_a_text: "A"
-  lane_b_text: "B"
+  subtitle_text: "the same text, two settings"
+  tag_text: "Real · {modele}"
+  example_tag_text: "Example chosen from 8 tries · Granite 4.0 350M"
+  example_note_text: "Two texts recorded with Granite 4.0 350M, A at temperature 0.2 and B at 1.5, without top-k, top-p or min-p: the sliders do not change them, and this is not the calculation of your text."
+  missing_text: "Generation unavailable: the reference model cannot calculate. The reason is at stage 3, Output."
+  head_text: "Text of the Input, continued twice:"
+  example_head_text: "Text of the example, continued twice:"
+  no_prompt_text: "(no text: write one at stage 1)"
+  lane_a_text: "Settings A"
+  lane_b_text: "Settings B"
+  shared_text: "Settings A are those of stage 3: changing them here changes them up there, and the other way round."
+  essential_text: "Top-k, top-p, min-p: no effect in “Essential” mode (button “Full” at stage 3)."
+  same_text: "A and B have the same settings: only the chance of the draw can tell them apart."
+  read_text: "Compare: at a low temperature, the model almost always draws its favourites. The higher it goes, the more unlikely words come out, and the text may stop making sense."
+  hover_text: "Hover a generated word, reach it with the keyboard or tap it: its competitors and their probability show."
+  running_text: "Generation in progress: A, then B…"
   waiting_text: "Waiting for A to finish."
   empty_text: "Nothing yet."
+  limit_text: "Text cut at 40 tokens, the maximum length of this comparison."
+  end_text: "The model drew its end token: as far as it is concerned, the text stops here."
   twice_zero_button_text: "Twice at temperature 0"
-  twice_zero_intro_text: >-
-    The same prompt, generated twice, A then B, with the settings of stage 3 and the
-    temperature at 0: settings B above are not used. The verdict, under the two answers,
-    says whether they are identical or from which word they differ.
+  twice_zero_intro_text: "The same text, A then B, with settings A and the temperature at 0: settings B are not used. The verdict, under the two texts, says whether they are identical or from which word they differ."
   twice_zero_running_text: "Two generations at temperature 0: A, then B…"
   twice_zero_verdict_label_text: "Verdict:"
 

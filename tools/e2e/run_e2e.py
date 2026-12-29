@@ -15422,15 +15422,14 @@ def _llm_screen(r: Run) -> None:
     )
     _set_lab_sampling(r)
     _lab_full(page)
-    top_k = page.locator("#sampling-top_k")
-    reason = page.inner_text("#generation-unsupported")
     r.check(
-        top_k.is_enabled()
-        and page.locator(".sampling-row-reason:visible").count()
-        == page.locator("#compare-settings .sampling-row-reason:visible").count()
-        and "non réglable chez Faux fournisseur (e2e)" in reason,
-        "cloud A : top-k actif à l'étape 3 (témoin), sa raison dite à l'étape 4 (modèle actif)",
-        reason,
+        all(
+            page.locator(f"#{prefix}-top_k").is_enabled()
+            for prefix in ("sampling", "lane-a", "compare")
+        )
+        and page.locator(".sampling-row-reason").count() == 0,
+        "cloud A actif : aucun réglage du témoin grisé, à l'étape 3 comme à l'étape 4",
+        str(page.locator("#compare-b-settings input:disabled").count()),
     )
     ended = _lab_generate(r, "Bonjour")
     body = r.fake_calls()[-1]
@@ -15444,6 +15443,7 @@ def _llm_screen(r: Run) -> None:
         "cloud A : le corps envoyé porte temperature et top_p seulement, un seul message",
         str({k: v for k, v in body.items() if k != "messages"}),
     )
+    _lab_tab(page, "around")
     r.check(
         page.locator("#generation-cloud").is_visible()
         and page.locator("#generation-tokens .token-chip").count() >= 1,
@@ -15454,10 +15454,11 @@ def _llm_screen(r: Run) -> None:
         page.locator('#generation-cloud .glossary-cite[data-term="fragment"]').count() == 1,
         "cloud A : « fragments » cite le glossaire (CAP-6)",
     )
+    _lab_tab(page, "inside")
     _candidates_unavailable(r, "Faux fournisseur (e2e)", "cloud A")
     _distribution_unavailable(r, "cloud A")
-    _lab_compare_stopped(r)
     _lab_witness_screen(r)
+    _lab_generation(r)
 
     # (4) The fake llama-server, chosen in the workshop's picker.
     r.goto_app()
@@ -15553,6 +15554,7 @@ def _llm_screen(r: Run) -> None:
         "réglages, source screen",
         f"{sent} · {traced}",
     )
+    _lab_tab(page, "around")
     first = page.inner_text("#reading-first-token")
     rate = page.inner_text("#generation-rate")
     r.check(
@@ -15568,6 +15570,7 @@ def _llm_screen(r: Run) -> None:
         "prompt rendu par le gabarit, session revenue en idle",
     )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
+    _lab_tab(page, "inside")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
     _lab_tab(page, "around")
@@ -15578,13 +15581,12 @@ def _llm_screen(r: Run) -> None:
 
     _candidates_unavailable(r, "llama-server", "llama-server")
     _distribution_unavailable(r, "llama-server")
-    _lab_compare(r)
-    _lab_twice_zero(r)
-
     # Increment 3: the reasoning, on the fake llama-server (Qwen3.5's template).
     toggle = page.locator("#reasoning-toggle")
     r.check(toggle.is_enabled(), "raisonnement : interrupteur activable (gabarit Qwen3.5)")
+    _lab_tab(page, "around")
     toggle.check()
+    _lab_tab(page, "inside")
     seq = r.ev.mark()
     ended = _lab_generate(r, "Bonjour")
     started = r.ev.since(seq, "llm_generation_started")
@@ -15599,8 +15601,10 @@ def _llm_screen(r: Run) -> None:
         "raisonnement : le couloir « Réflexion » contient « Je réfléchis. », la réponse suit",
         f"{thinking[:60]!r} · {answer[:60]!r}",
     )
+    _lab_tab(page, "around")
     r.shot("54-llm-nu-chargement-raisonnement", full_page=True)
     toggle.uncheck()
+    _lab_tab(page, "inside")
 
     # (6) The workshop got nothing from the screen.
     r.goto_app()
@@ -15628,19 +15632,19 @@ _LAB_SAMPLING = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
 
 
 def _candidates_unavailable(r: Run, name: str, where: str) -> None:
-    """Increment 4: « Montrer les tokens candidats » greyed, its reason naming `name`; a
-    direct call asking for them answers 409."""
-    box = r.page.locator("#candidates-toggle")
-    reason = r.page.inner_text("#candidates-reason")
+    """Increment 4, S6: the page asks the active model for no candidates; a direct call
+    asking for them answers 409, its reason naming `name`."""
     refused = r.api(
         "POST",
         "/api/intentions/llm_generate",
         {"prompt": "Bonjour", "sampling": _LAB_SAMPLING, "candidates": True},
     )
     r.check(
-        box.is_disabled() and name in reason and refused.status_code == 409,
-        f"{where} : « Montrer les tokens candidats » grisé avec sa raison, appel direct 409",
-        f"{reason} · {refused.status_code}",
+        r.page.locator("#candidates-toggle").count() == 0
+        and name in refused.text
+        and refused.status_code == 409,
+        f"{where} : plus de case « tokens candidats », un appel direct les demandant reste 409",
+        f"{refused.status_code} {refused.text[:120]}",
     )
 
 
@@ -15776,138 +15780,339 @@ def _lab_questions_and_window(r: Run) -> None:
     _lab_tab(page, "inside")
 
 
-def _lab_compare(r: Run) -> None:
-    """Story 5 (2026-09-30), on the fake llama-server: « Comparer » with two temperatures,
-    `llm{n}.a` then `llm{n}.b`, one after the other; the workshop refused meanwhile; both
-    columns filled, side by side."""
+def _lane_text(page: Page, lane: str) -> str:
+    return page.inner_text(f"#compare-{lane} .compare-lane-text")
+
+
+def _lane_tokens(page: Page, lane: str) -> int:
+    return page.locator(f"#compare-{lane} .lane-token").count()
+
+
+def _lanes_started(r: Run, seq: int) -> list[dict[str, Any]]:
+    """The comparison's `llm_generation_started` (the OUTPUT's read emits one too)."""
+    return [
+        e
+        for e in r.ev.since(seq, "llm_generation_started")
+        if e["payload"]["request_id"].endswith((".a", ".b"))
+    ]
+
+
+def _lab_generation(r: Run) -> None:
+    """S6: stage 4 on the witness, the fake cloud A still active (no request to it). Absent:
+    the recorded example, labelled. Faked: the Entrée's text continued twice, A then B, the
+    candidates on hover, focus and tap, « Arrêter », the same settings said, « Deux fois à
+    température 0 », a changed text, a second tab, the witness leaving and coming back."""
     page = r.page
-    page.fill("#llm-prompt", "Explique " + "très longuement " * 14)
-    field = page.locator("#compare-temperature")
-    field.fill("1.2")
-    field.dispatch_event("change")
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    seq = r.ev.mark()
-    page.click("#compare-button")
-    first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"), 20)
-    refused = r.api("POST", "/api/intentions/send", {"message": "Pendant la comparaison"})
-    expect(page.locator("#generate-button")).to_be_disabled(timeout=5000)
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 60)
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    rid = first["payload"]["request_id"][: -len(".a")]
-    started = [e for e in r.ev.since(seq, "llm_generation_started") if e["context_id"] == "llm"]
-    ended = [e for e in r.ev.since(seq, "llm_generation_ended") if e["context_id"] == "llm"]
-    ids = [e["payload"]["request_id"] for e in started]
-    r.check(
-        ids == [f"{rid}.a", f"{rid}.b"]
-        and [e["payload"]["request_id"] for e in ended] == ids
-        and ended[0]["seq"] < started[1]["seq"]
-        and started[0]["payload"]["sampling"]["temperature"] == _LAB_SAMPLING["temperature"]
-        and started[1]["payload"]["sampling"]["temperature"] == 1.2
-        and last["payload"]["status"] == "completed",
-        "comparaison : llm{n}.a puis llm{n}.b, l'un après l'autre, deux températures",
-        f"{ids} · {[e['payload']['status'] for e in ended]}",
+    marker = r.stack.data_dir / "e2e-witness"
+    page.evaluate(
+        "for (const k of ['prompt', 'sampling', 'sampling_b_witness']) "
+        "localStorage.removeItem('harness_lab.llm.' + k)"
     )
-    r.check(
-        refused.status_code == 409,
-        "comparaison en cours : l'atelier refuse un envoi (409)",
-        f"{refused.status_code} {refused.text[:120]}",
-    )
-    lanes = page.locator("#compare-lanes")
-    a_text = page.inner_text("#compare-a .compare-lane-text")
-    b_text = page.inner_text("#compare-b .compare-lane-text")
-    boxes = [page.locator(f"#compare-{x}").bounding_box() for x in ("a", "b")]
-    side = all(boxes) and abs(boxes[0]["y"] - boxes[1]["y"]) < 4 and boxes[0]["x"] < boxes[1]["x"]
-    r.check(
-        lanes.is_visible()
-        and a_text.strip()
-        and b_text.strip()
-        and side
-        and "T 1,2" in page.inner_text("#compare-b .compare-lane-sampling"),
-        "comparaison : deux colonnes côte à côte, remplies, réglages résumés en tête",
-        f"{a_text[:40]!r} · {b_text[:40]!r} · {boxes}",
-    )
-    r.shot("64-llm-nu-comparaison", full_page=True)
-
-
-def _lab_twice_zero(r: Run) -> None:
-    """K4, on the fake llama-server: « Deux fois à température 0 » runs A then B at
-    temperature 0 and the session's verdict (B's end event) is written under the two lanes."""
-    page = r.page
-    page.fill("#llm-prompt", "Explique " + "très longuement " * 14)
-    button = page.locator("#twice-zero-button")
-    expect(button).to_be_enabled(timeout=10_000)
-    seq = r.ev.mark()
-    button.click()
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 60)
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    started = [e for e in r.ev.since(seq, "llm_generation_started") if e["context_id"] == "llm"]
-    verdict = last["payload"].get("twice_zero_text") or ""
-    shown = page.inner_text("#twice-zero-verdict")
-    lanes = page.locator("#compare-lanes").bounding_box()
-    box = page.locator("#twice-zero-verdict").bounding_box()
-    below = bool(lanes and box and box["y"] >= lanes["y"] + lanes["height"] - 1)
-    r.check(
-        [e["payload"]["sampling"]["temperature"] for e in started] == [0, 0]
-        and last["payload"]["twice_zero_verdict"] in ("identical", "different")
-        and verdict
-        and verdict in shown
-        and below
-        and "T 0 " in page.inner_text("#compare-b .compare-lane-sampling") + " ",
-        "« Deux fois à température 0 » : A et B à 0, verdict de la séance sous les deux voies",
-        f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
-    )
-
-
-def _lab_compare_stopped(r: Run) -> None:
-    """Restes du 2026-10-01 (story 5, IA3): a comparison on the fake cloud A, slow
-    (« [lent] »): two requests to the provider, temperature A then B; « Arrêter » of the page
-    pressed while B runs: A completed, B cancelled and its column says so, the session back
-    to idle, the buttons enabled again."""
-    page = r.page
-    page.fill("#llm-prompt", "Bonjour [lent]")
-    field = page.locator("#compare-temperature")
-    field.fill("1.2")
-    field.dispatch_event("change")
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
     calls = len(r.fake_calls())
-    seq = r.ev.mark()
-    page.click("#compare-button")
-    first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"), 20)
-    rid = first["payload"]["request_id"][: -len(".a")]
-    r.ev.wait("llm_token", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
-    stop = page.locator("#stop-button")
-    expect(stop).to_be_enabled(timeout=5000)
-    stop.click()
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
-    ended = {
-        e["payload"]["request_id"]: e["payload"]["status"]
-        for e in r.ev.since(seq, "llm_generation_ended")
-        if e["context_id"] == "llm"
-    }
-    bodies = r.fake_calls()[calls:]
+    _goto_lab(r)
+    tag = page.locator("#generation-tag")
+    button = page.locator("#compare-button")
+    expect(page.locator("#compare-a .lane-token")).to_have_count(2, timeout=10_000)
+    statuses = [page.inner_text(f"#compare-{x} .compare-lane-status") for x in ("a", "b")]
     r.check(
-        ended == {f"{rid}.a": "completed", f"{rid}.b": "cancelled"}
-        and [b.get("temperature") for b in bodies] == [_LAB_SAMPLING["temperature"], 1.2]
-        and all(
-            b.get("messages") == [{"role": "user", "content": "Bonjour [lent]"}] for b in bodies
-        ),
-        "comparaison cloud : deux requêtes au fournisseur, température A puis B ; « Arrêter » "
-        "pressé pendant B : A terminée, B arrêtée",
-        f"{ended} · {[b.get('temperature') for b in bodies]} · {last['payload']['status']}",
+        "token de fin" in statuses[0] and "40 tokens" in statuses[1],
+        "exemple : pourquoi A s'arrête tôt et B est coupé",
+        str(statuses),
     )
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    b_status = page.inner_text("#compare-b .compare-lane-status")
-    a_status = page.inner_text("#compare-a .compare-lane-status")
     r.check(
-        "Génération arrêtée." in b_status
-        and "Réponse terminée." in a_status
-        and page.locator("#generate-button").is_enabled()
-        and page.locator("#stop-button").is_disabled()
-        and r.state()["session_state"]["state"] == "idle",
-        "comparaison arrêtée : la colonne B le dit, « Générer » et « Comparer » de nouveau "
-        "actifs, « Arrêter » grisé, session en idle",
-        f"A « {a_status} » · B « {b_status} »",
+        "8 ESSAIS" in tag.inner_text().upper()
+        and "EXEMPLE" in tag.inner_text().upper()
+        and _lane_text(page, "a") == " Paris."
+        and _lane_tokens(page, "b") == 40
+        and page.inner_text("#compare-prompt") == _FRANCE
+        and "enregistrés avec Granite" in page.inner_text("#compare-note")
+        and button.is_disabled()
+        and page.locator("#twice-zero-button").is_disabled(),
+        "étape 4, témoin absent : les deux textes enregistrés, étiquetés « Exemple », "
+        "« Générer » grisé avec sa raison",
+        f"{tag.inner_text()} · {_lane_text(page, 'a')!r} · {page.inner_text('#compare-note')}",
     )
+    # The example never answered: the page is ready and its buttons work all the same.
+    page.route("**/api/llm_lab/generation_example", lambda route: None)
+    _goto_lab(r)
+    _lab_tab(page, "around")
+    _lab_tab(page, "inside")
+    r.check(
+        _lane_tokens(page, "a") == 0 and page.locator("#llm-step-button").is_enabled(),
+        "exemple sans réponse : la page est utilisable",
+    )
+    page.unroute("**/api/llm_lab/generation_example")
+    _goto_lab(r)
+    page.locator("#compare-a .lane-token").first.hover()
+    expect(page.locator("#candidates-popover")).to_be_visible(timeout=5000)
+    r.check(
+        "Lyon" in page.inner_text("#candidates-list"),
+        "exemple : les candidats enregistrés au survol",
+        page.inner_text("#candidates-list")[:120],
+    )
+    page.locator("#compare-b .lane-token").nth(4).hover()
+    drawn = page.locator("#candidates-list .is-chosen .candidate-p").inner_text()
+    r.check(drawn.startswith("< 0,1"), "exemple : un token tiré n'est jamais dit à 0 %", drawn)
+    page.keyboard.press("Escape")
+    marker.write_text("", encoding="utf-8")
+    try:
+        _goto_lab(r)
+        expect(tag).not_to_have_class(re.compile("is-example"), timeout=15_000)
+        expect(button).to_be_enabled(timeout=15_000)
+        temperatures = [
+            page.input_value(f"#{prefix}-temperature") for prefix in ("lane-a", "compare")
+        ]
+        r.check(
+            temperatures == ["0.2", "1.5"]
+            and page.input_value("#sampling-temperature") == "0.2"
+            and page.locator("#compare-a-settings .sampling-row:visible").count() == 1
+            and page.locator("#compare-b-settings .sampling-row:visible").count() == 1
+            and page.locator("#candidates-toggle").count() == 0
+            and page.locator("#sec-generation input[type=checkbox]").count() == 0
+            and _lane_tokens(page, "a") == 0,
+            "étape 4, témoin prêt : A à 0,2 (l'étape 3), B à 1,5, aucune case à cocher",
+            str(temperatures),
+        )
+        page.locator("#lane-a-temperature").fill("1.5")
+        page.locator("#lane-a-temperature").dispatch_event("change")
+        same = page.locator("#compare-same")
+        said = same.is_visible() and page.input_value("#sampling-temperature") == "1.5"
+        page.locator("#sampling-temperature").fill("0.2")
+        page.locator("#sampling-temperature").dispatch_event("change")
+        r.check(
+            said and same.is_hidden() and page.input_value("#lane-a-temperature") == "0.2",
+            "A et B aux mêmes réglages : dit ; A et l'étape 3 bougent ensemble",
+            page.input_value("#lane-a-temperature"),
+        )
+        expect(button).to_be_enabled(timeout=10_000)
+        seq = r.ev.mark()
+        button.click()
+        last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        started = _lanes_started(r, seq)
+        boxes = [page.locator(f"#compare-{x}").bounding_box() for x in ("a", "b")]
+        a, b = boxes
+        side = bool(a and b) and abs(a["y"] - b["y"]) < 4 and a["x"] < b["x"]
+        r.check(
+            [e["payload"]["prompt"] for e in started] == [_FRANCE, _FRANCE]
+            and [e["payload"]["sampling"]["temperature"] for e in started] == [0.2, 1.5]
+            and last["payload"]["status"] == "completed"
+            and _lane_text(page, "a") == "Paris"
+            and _lane_text(page, "b") == "Paris"
+            and "T 1,5" in page.inner_text("#compare-b .compare-lane-sampling")
+            and side,
+            "« Générer » : le texte de l'Entrée continué par A puis B, chacun sous ses réglages,"
+            " côte à côte",
+            f"{_lane_text(page, 'a')!r} · {_lane_text(page, 'b')!r} · {boxes}",
+        )
+        r.shot("64-llm-nu-comparaison", full_page=True)
+        token = page.locator("#compare-b .lane-token").nth(1)
+        popover = page.locator("#candidates-popover")
+        token.hover()
+        expect(popover).to_be_visible(timeout=5000)
+        hovered = page.inner_text("#candidates-title")
+        page.mouse.move(0, 0)
+        expect(popover).to_be_hidden(timeout=5000)
+        page.locator("#compare-a .lane-token").first.focus()
+        expect(popover).to_be_visible(timeout=5000)
+        page.keyboard.press("Tab")
+        tabbed = page.inner_text("#candidates-title")
+        page.keyboard.press("Escape")
+        expect(popover).to_be_hidden(timeout=5000)
+        r.check(
+            hovered == "Candidats du token 2" and tabbed == "Candidats du token 2",
+            "candidats au survol et au focus clavier (Tab), fermés par Échap",
+            f"{hovered} · {tabbed}",
+        )
+
+        # Kept open by a click: the pointer passing over another token leaves it.
+        page.locator("#compare-a .lane-token").nth(3).click()
+        page.locator("#compare-a .lane-token").first.hover()
+        kept = page.inner_text("#candidates-title")
+        page.locator("#compare-a-title").click()
+        r.check(
+            kept == "Candidats du token 4" and popover.is_hidden(),
+            "clic : candidats gardés au survol d'un autre token, fermés par un clic ailleurs",
+            kept,
+        )
+
+        # A changed text never shows the other text's columns; typed back, they return.
+        page.fill("#llm-prompt", _MONTHS)
+        gone = _lane_tokens(page, "a") == 0 and page.inner_text("#compare-prompt") == _MONTHS
+        page.fill("#llm-prompt", _FRANCE)
+        r.check(
+            gone and _lane_text(page, "a") == "Paris",
+            "texte modifié : les colonnes de l'ancien texte disparaissent, retapé elles reviennent",
+            _lane_text(page, "a"),
+        )
+
+        # A second tab (touch, 390 px): its run stays its own, a tap shows the candidates.
+        context = page.context.browser.new_context(
+            viewport={"width": 390, "height": 844}, has_touch=True
+        )
+        try:
+            other = context.new_page()
+            other.goto(f"{r.stack.app_url}/llm")
+            expect(other.locator("body[data-lab-ready]")).to_be_attached(timeout=15_000)
+            other.fill("#llm-prompt", _MONTHS)
+            expect(other.locator("#compare-button")).to_be_enabled(timeout=15_000)
+            other.locator("#compare-button").tap()
+            expect(other.locator("#compare-b .lane-token")).to_have_count(5, timeout=15_000)
+            other.locator("#compare-a .lane-token").first.tap()
+            expect(other.locator("#candidates-popover")).to_be_visible(timeout=5000)
+            # Another token tapped: it alone is open; a tap elsewhere closes the candidates.
+            other.locator("#compare-a .lane-token").nth(2).tap()
+            one_open = other.locator(".lane-token[aria-expanded='true']").count() == 1
+            other.locator("#compare-a-title").tap()
+            expect(other.locator("#candidates-popover")).to_be_hidden(timeout=5000)
+            other_closed = one_open and (
+                other.locator(".lane-token[aria-expanded='true']").count() == 0
+            )
+            narrow = other.evaluate(
+                "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+            )
+            tops = [other.locator(f"#compare-{x}").bounding_box()["y"] for x in ("a", "b")]
+            page.wait_for_timeout(500)
+            r.check(
+                page.inner_text("#compare-prompt") == _FRANCE
+                and _lane_tokens(page, "a") == 5
+                and page.inner_text("#compare-a .compare-lane-status").startswith(
+                    "Le modèle a tiré son token de fin"
+                )
+                and other_closed
+                and narrow <= 0
+                and tops[1] > tops[0],
+                "second onglet : ses colonnes à lui ; au toucher les candidats ; à 390 px les"
+                " colonnes s'empilent sans débordement",
+                f"débordement {narrow} · {tops}",
+            )
+        finally:
+            context.close()
+
+        # « Arrêter » during B: both columns keep their text.
+        page.fill("#llm-prompt", "Bonjour [lent]")
+        expect(button).to_be_enabled(timeout=15_000)
+        seq = r.ev.mark()
+        button.click()
+        first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"))
+        rid = first["payload"]["request_id"][: -len(".a")]
+        refused = r.api("POST", "/api/intentions/send", {"message": "Pendant la comparaison"})
+        expect(page.locator("#generate-button")).to_be_disabled(timeout=5000)
+        r.ev.wait("llm_token", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
+        page.locator("#stop-button").click()
+        r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        ended = [e["payload"]["status"] for e in r.ev.since(seq, "llm_generation_ended")]
+        statuses = [page.inner_text(f"#compare-{x} .compare-lane-status") for x in ("a", "b")]
+        r.check(
+            ended == ["limit", "cancelled"]
+            and refused.status_code == 409
+            and _lane_tokens(page, "a") == 40
+            and _lane_tokens(page, "b") >= 1
+            and statuses[0].startswith("Texte coupé")
+            and statuses[1] == "Génération arrêtée."
+            and page.locator("#stop-button").is_disabled(),
+            "« Arrêter » pendant B : les deux colonnes gardent leur texte, A coupé à 40 tokens",
+            f"{ended} · {statuses}",
+        )
+        # « Arrêter » during A: B is never started.
+        seq = r.ev.mark()
+        button.click()
+        r.ev.wait("llm_token", seq, timeout=30)
+        page.locator("#stop-button").click()
+        r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        r.check(
+            len(_lanes_started(r, seq)) == 1
+            and _lane_tokens(page, "a") >= 1
+            and _lane_tokens(page, "b") == 0
+            and page.inner_text("#compare-b .compare-lane-status") == "Génération arrêtée.",
+            "« Arrêter » pendant A : B n'est pas lancée",
+            page.inner_text("#compare-b .compare-lane-status"),
+        )
+
+        # K4: « Deux fois à température 0 ».
+        page.fill("#llm-prompt", _FRANCE)
+        twice = page.locator("#twice-zero-button")
+        expect(twice).to_be_enabled(timeout=10_000)
+        seq = r.ev.mark()
+        twice.click()
+        last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        started = _lanes_started(r, seq)
+        verdict = last["payload"].get("twice_zero_text") or ""
+        shown = page.inner_text("#twice-zero-verdict")
+        lanes = page.locator("#compare-lanes").bounding_box()
+        box = page.locator("#twice-zero-verdict").bounding_box()
+        below = bool(lanes and box and box["y"] >= lanes["y"] + lanes["height"] - 1)
+        r.check(
+            [e["payload"]["sampling"]["temperature"] for e in started] == [0, 0]
+            and last["payload"]["twice_zero_verdict"] == "identical"
+            and verdict
+            and verdict in shown
+            and below
+            and "T 0 " in page.inner_text("#compare-b .compare-lane-sampling") + " ",
+            "« Deux fois à température 0 » : A et B à 0, verdict de la séance sous les deux voies",
+            f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
+        )
+
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            problems += _contrast_sweep(r, ["#sec-generation"])
+        _pick_theme(page, "system")
+        problems += _lab_overflow_390(page)
+        widths = page.locator("#sampling-controls input[type=range]:visible").evaluate_all(
+            "ns => ns.map(n => Math.round(n.getBoundingClientRect().width))"
+        )
+        r.shot("77-llm-generation-390-projection", full_page=True)
+        _lab_leave_390(page)
+        r.check(
+            not problems and widths and min(widths) >= 150,
+            "étape 4 : contrastes AA, aucun débordement à 390 px ; curseurs de l'étape 3 entiers"
+            " en projection à 390 px",
+            f"{problems[:6]} · curseurs {widths}",
+        )
+        r.shot("78-llm-generation", full_page=True)
+
+        # The witness leaves: the Entrée says « Exemple » as the Sortie; it comes back: read again.
+        marker.unlink()
+        button.click()
+        expect(tag).to_have_class(re.compile("is-example"), timeout=10_000)
+        r.check(
+            "EXEMPLE" in page.inner_text("#input-tag").upper()
+            and "EXEMPLE" in page.inner_text("#output-tag").upper()
+            and _lane_text(page, "a") == " Paris.",
+            "témoin retiré : l'Entrée, la Sortie et la Génération disent « Exemple »",
+            f"{page.inner_text('#input-tag')} · {page.inner_text('#output-tag')}",
+        )
+        marker.write_text("", encoding="utf-8")
+        seq = r.ev.mark()
+        r.api(  # a session event, after which the page reads the witness again
+            "POST",
+            "/api/intentions/llm_step",
+            {"prompt": "x", "sampling": _LAB_SAMPLING, "engine": "witness"},
+        )
+        expect(page.locator("#output-tag")).not_to_have_class(
+            re.compile("is-example"), timeout=15_000
+        )
+        r.check(
+            "EXEMPLE" not in page.inner_text("#input-tag").upper()
+            and not r.ev.since(seq, "llm_tokenized")
+            and _lane_tokens(page, "a") == 5,
+            "témoin revenu, texte inchangé : la Sortie relue, rien redécoupé, les colonnes"
+            " réelles de retour",
+            f"{page.inner_text('#input-tag')} · {_lane_tokens(page, 'a')}",
+        )
+        r.check(
+            len(r.fake_calls()) == calls,
+            "étape 4 : aucune requête au fournisseur du modèle actif",
+            str(len(r.fake_calls()) - calls),
+        )
+    finally:
+        marker.unlink(missing_ok=True)
+        page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")
+    _goto_lab(r)
 
 
 def _set_lab_sampling(r: Run) -> None:
@@ -15922,18 +16127,19 @@ def _set_lab_sampling(r: Run) -> None:
 
 
 def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -> None:
-    """Story 16.2 (retours du 27/10, CAP-6): under the stage 4, the prompt sent (collapsed),
+    """Story 16.2 (retours du 27/10, CAP-6): in part B, the prompt sent,
     the colours' legend, and next to the debit the call's cost and footprint (energy and
     g CO₂e, cloud or local) exactly when `llm_generation_ended` carries them."""
     page = r.page
-    rendered = page.locator("#generation-sent-rendered").text_content() or ""
+    _lab_tab(page, "around")
+    rendered = page.locator("#reading-rendered").text_content() or ""
     legend = page.inner_text("#generation-legend")
     r.check(
-        page.locator("#generation-sent").is_visible()
+        page.locator("#reading-rendered").is_visible()
         and sent in rendered
         and "bleu, orange" in legend
         and page.locator("#generation-legend .legend-swatch").count() == 2,
-        f"{label} : prompt envoyé repliable et légende des couleurs à l'étape 4",
+        f"{label} : prompt envoyé et légende des couleurs en partie B",
         f"{rendered[:80]!r} · {legend[:80]!r}",
     )
     impact = page.locator("#generation-impact")
@@ -15956,24 +16162,26 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
 
 
 def _lab_generate(r: Run, prompt: str, watch: bool = False) -> dict[str, Any]:
-    """« Générer » on the screen; `watch`: the chips counted while they come, and checked
-    to grow."""
+    """« Envoyer ce prompt » (part B) on the screen; `watch`: the chips counted while they
+    come, and checked to grow."""
     page = r.page
     page.fill("#llm-prompt", prompt)
+    _lab_tab(page, "around")
     expect(page.locator("#generate-button")).to_be_enabled(timeout=10_000)
     seq = r.ev.mark()
     page.click("#generate-button")
     counts: list[int] = []
     if watch:
         r.ev.wait("llm_token", seq, timeout=20)
-        _lab_tab(page, "around")  # S4: the generation goes on meanwhile
-        _lab_tab(page, "inside")
+        _lab_tab(page, "inside")  # S4: the generation goes on meanwhile
+        _lab_tab(page, "around")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline and not r.ev.since(seq, "llm_generation_ended"):
             counts.append(page.locator("#generation-tokens .token-chip").count())
             time.sleep(0.1)
     ended = r.ev.wait("llm_generation_ended", seq, timeout=30)
     expect(page.locator("#generate-button")).to_be_enabled(timeout=10_000)
+    _lab_tab(page, "inside")
     if watch:
         grows = len({c for c in counts if c}) >= 2 and counts == sorted(counts)
         r.check(grows, "les puces apparaissent une à une", str(counts[:12]) + "…")
@@ -16236,7 +16444,6 @@ def _window_shares(r: Run) -> dict[str, float]:
 def _llm_live(r: Run, live: _LoopLab, errors: list[str]) -> None:
     page = r.page
     _goto_lab(r)
-    expect(page.locator("#candidates-toggle")).to_be_enabled(timeout=5000)
     for name, value in _LIVE_SAMPLING.items():
         _set_live(r, name, value)
     # Correction C of 2026-10-05: nothing kept, the session's example meanwhile, labelled.
@@ -16368,17 +16575,10 @@ def _llm_live(r: Run, live: _LoopLab, errors: list[str]) -> None:
     }
     live.add_batch(("llm_generation_ended", ended))
     live.release()
-    chip = page.locator('#generation-tokens .token-chip[data-index="2"]')
-    before = _dist_rows(r)
-    chip.click()
-    expect(page.locator("#candidates-popover")).to_be_visible(timeout=5000)
-    page.wait_for_timeout(500)
     r.check(
-        _dist_rows(r) == before and page.inner_text("#distribution-token") == "",
-        "clic sur la puce n° 3 : ses candidats au survol, la Sortie (témoin) inchangée",
-        str(_dist_rows(r)[:2]),
+        page.locator("#generation-tokens .has-candidates").count() == 0,
+        "puces du modèle actif sans candidats (ils sont à l'étape 4, sur le témoin)",
     )
-    page.keyboard.press("Escape")  # the candidates' popover the click pinned
     # The session's memory replaced by that generation: a setting moved, the witness reads again.
     _set_live(r, "temperature", 1.0)
     ok, drawn = _rows_match(r, 0, hot | {"temperature": 1.0})
@@ -17045,17 +17245,15 @@ def _llm_loop_example(r: Run) -> None:
     )
     _lab_full(page)
     top_k = page.locator("#sampling-top_k")
-    reason = page.inner_text("#generation-unsupported")
     _set_live(r, "top_k", 2, slider=True)
     ok_k, cut = _example_rows(r, harness | {"top_k": 2})
     r.check(
         top_k.is_enabled()
-        and "non réglable chez Faux fournisseur (e2e)" in reason
+        and page.locator("#lane-a-top_k").is_enabled()
         and ok_k
         and "écarté (top-k)" in cut,
-        "cloud A : top-k (non pris par le fournisseur) actif à l'étape 3, sa raison dite à"
-        " l'étape 4, il bouge l'exemple",
-        f"{reason} · {cut}",
+        "cloud A : top-k (non pris par le fournisseur) actif, il bouge l'exemple",
+        cut,
     )
     _set_live(r, "top_k", 20)
     page.set_viewport_size({"width": 1366, "height": 768})

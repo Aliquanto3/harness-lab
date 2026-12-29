@@ -79,11 +79,21 @@ def _faked() -> bool:
     return (config.data_dir() / "e2e-witness").exists()
 
 
+class _WitnessFake(FakeEngine):
+    """S6: « Paris », each token with its candidates; a prompt with « [lent] » answers slowly
+    and long (past the comparison's limit), for « Arrêter » to be pressed."""
+
+    def complete(self, prompt_ids, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN201
+        slow = b"[lent]" in bytes(i for i in prompt_ids if i < 256)
+        self.output, self.delay = ("Paris " * 10, 0.12) if slow else ("Paris", 0.0)
+        return super().complete(prompt_ids, *args, **kwargs)
+
+
 def _fake_witness() -> FakeEngine:
     logits = [0.0] * 256
     for byte, score in ((ord("P"), 12.0), (ord("L"), 9.0), (ord("M"), 8.0)):
         logits[byte] = score
-    return FakeEngine(output="Paris", logits_script=[logits])
+    return _WitnessFake(output="Paris", logits_script=[logits] * 60)
 
 
 def _witness_status(self, *, preview: bool = True):  # noqa: ANN001, ANN202

@@ -794,6 +794,15 @@ def create_app(
         except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
             raise HTTPException(status_code=404, detail=type(exc).__name__) from None
 
+    @app.get("/api/llm_lab/generation_example")
+    def llm_generation_example() -> dict[str, object]:
+        """S6 (AD-1): stage 4's recorded example, for a witness that cannot calculate; 404
+        when the file cannot be read."""
+        try:
+            return llm_lab.load_generation_example().model_dump()
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail=type(exc).__name__) from None
+
     @app.post("/api/intentions/llm_tokenize")
     def llm_tokenize(intention: LlmTokenizeIntention) -> dict[str, str]:
         """Story 29, class (b): accepted in `idle` only (AD-3); `llm_tokenized` answers."""

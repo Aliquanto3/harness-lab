@@ -480,8 +480,8 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
     « ↺ Ajouter à la suite » l'ajoute à l'INPUT, en colonne marquée, pour tirer le suivant :
     c'est toute la génération, un token à la fois. « Retirer le dernier » enlève le dernier
     ajouté ; 64 ajouts au plus, et changer le texte les efface. Ce pas lit le texte tel quel,
-    sans gabarit de chat : il le prolonge (« Générer », étape 4, le lit comme un message et y
-    répond). Quand le moteur tire son token de fin, la page le dit : rien à ajouter.
+    sans gabarit de chat : il le prolonge, comme à l'étape 4. Quand le moteur tire son token de
+    fin, la page le dit : rien à ajouter.
 
 - **Modèle témoin ou exemple.** L'INPUT et l'OUTPUT calculent avec le modèle témoin, quel que
   soit le modèle actif. Témoin prêt et session au repos, la page découpe à son ouverture le texte
@@ -495,44 +495,41 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   candidats gardés selon les chances affichées, sans appel au modèle ni ligne au journal ; la puce
   porte la mention « exemple », et « ↺ Ajouter à la suite » et « Retirer le dernier » sont masqués.
 
-L'étape 4, toujours dans « Dans le modèle », reprend la génération complète ; les sections A à D,
-du second sous-onglet, disent ce qui l'entoure :
+L'étape 4, toujours dans « Dans le modèle », compare deux réglages ; les sections A à D, du
+second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
 
-- **4. Génération.** Les tokens arrivent un par un (des fragments pour un modèle cloud, les
-  morceaux du flux pour un serveur), avec le débit de sortie ; « Arrêter » interrompt. Pendant
-  la génération, l'atelier attend (« L'Atelier LLM génère une réponse : attendez sa fin ou
-  arrêtez-la. ») ; sa conversation n'en reçoit rien, et l'état du moteur est restauré pour le
-  tour suivant. « Générer » envoie les réglages de l'OUTPUT au moteur en processus, à
-  llama-server et à Ollama, et la page y dit ceux que le modèle actif ne prend pas. Un modèle cloud ne prend que ce que son entrée déclare (`sampling`,
-  voir [Modèles cloud](modeles.md#modèles-cloud)) : pour les autres réglages, la valeur du
-  harnais part. Chaque appel trace son échantillonnage dans `model_call_started` (journal des
-  événements).
-  - **Tokens candidats.** Avec un fichier GGUF chargé par HarnessLab (moteur en processus),
-    « Montrer les tokens candidats » garde, pour chaque token produit, les cinq tokens que le
-    modèle jugeait les plus probables : survolez, donnez le focus ou cliquez une puce pour voir
-    leur probabilité, ceux que top-k, top-p ou min-p écartent et leur chance réelle d'être tirés
-    (la température appliquée), le token tiré marqué. La lecture coûte peu (le vocabulaire d'une
-    seule position par token). Avec llama-server, Ollama ou un modèle cloud, la case est grisée :
-    HarnessLab ne lit pas leurs probabilités.
-  - **Comparer les réglages.** « Comparer les réglages » génère deux fois le même prompt : A avec les
-    réglages de l'OUTPUT, B avec les « Réglages B », côte à côte. Un seul modèle tourne sur le
-    processeur : B commence quand A a fini, et « Arrêter » arrête les deux. Les réglages B
-    qu'un modèle cloud ne prend pas sont grisés.
+- **4. Génération.** « Générer » fait continuer le texte de l'INPUT, rappelé en tête, deux fois
+  par le modèle témoin : A puis B, chacun sous ses réglages, côte à côte (l'un sous l'autre sur un
+  écran étroit). Les réglages A sont ceux de l'OUTPUT : les modifier d'un côté les modifie de
+  l'autre. Au premier passage, A est à la température 0,2 et B à 1,5 ; en « Essentiel », top-k,
+  top-p et min-p sont sans effet des deux côtés. Des réglages identiques sont signalés. Chaque
+  texte s'arrête à 40 tokens au plus. « Arrêter » garde ce qui est écrit, et B n'est pas lancé
+  s'il n'avait pas commencé. Survolez un mot généré, atteignez-le au clavier ou touchez-le : ses
+  candidats, leur probabilité et leur chance d'être tirés s'affichent. Un texte modifié retire les
+  deux colonnes. Aucun appel au modèle actif ni à un fournisseur. Témoin absent : deux textes
+  enregistrés avec lui, marqués « Exemple ».
+  - **Deux fois à température 0.** Le même texte, A puis B, avec les réglages A et la température
+    à 0 ; le verdict, sous les deux colonnes, dit si les textes sont identiques ou à partir de
+    quel mot ils diffèrent.
 - **A. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier, étape
   par étape (libération du modèle précédent, sonde, contrôle du budget, création du moteur,
   prêt), avec les durées et la mémoire : RAM du processeur pour un fichier (pas de carte
   graphique), processus du serveur pour un modèle d'Ollama ou de llama-server, aucune mémoire
   sur le poste pour un modèle cloud. Un chargement en cours se suit en direct.
-- **B. Lecture du prompt.** « Générer » (étape 4) envoie le texte comme un seul message de
-  l'utilisateur, rendu par le gabarit du modèle, sans prompt système ni historique. La section
-  montre le prompt rendu (pour un modèle cloud, le corps JSON envoyé au fournisseur, qui
-  applique le gabarit chez lui), son nombre de tokens et la réserve de sortie, le schéma « La
-  fenêtre, token après token », l'échantillonnage envoyé, le temps jusqu'au premier token et le
-  débit de lecture.
-- **C. Raisonnement.** « Raisonner avant de répondre » (étape 4) s'active quand le modèle sait
-  raisonner (grisé avec la raison sinon, verrouillé pour un modèle qui raisonne toujours) ; la
-  réflexion et la réponse s'affichent dans deux couloirs, avec la réserve de 1 536 tokens et,
-  en local, la coupe du harnais au budget de réflexion.
+- **B. Lecture du prompt.** « Envoyer ce prompt » envoie le texte de l'INPUT au modèle actif,
+  comme un seul message de l'utilisateur, rendu par son gabarit, sans prompt système ni
+  historique, avec les réglages de l'OUTPUT que ce modèle prend (pour les autres, la valeur du
+  harnais). La section montre le prompt rendu (pour un modèle cloud, le corps JSON envoyé au
+  fournisseur, qui applique le gabarit chez lui), son nombre de tokens et la réserve de sortie, le
+  schéma « La fenêtre, token après token », l'échantillonnage envoyé, le temps jusqu'au premier
+  token, les débits et les tokens de la réponse (des fragments pour un modèle cloud, les morceaux
+  du flux pour un serveur), avec le coût et l'empreinte de l'appel. « Arrêter » interrompt.
+  Pendant la génération, l'atelier attend ; sa conversation n'en reçoit rien, et l'état du moteur
+  est restauré pour le tour suivant.
+- **C. Raisonnement.** « Raisonner avant de répondre », coché ici avant « Envoyer ce prompt »,
+  s'active quand le modèle sait raisonner (grisé avec la raison sinon, verrouillé pour un modèle
+  qui raisonne toujours) ; la réflexion et la réponse s'affichent dans deux couloirs, avec la
+  réserve de 1 536 tokens et, en local, la coupe du harnais au budget de réflexion.
 - **D. Imposer le format.** La démonstration de sortie structurée : la même demande, libre puis
   contrainte par une grammaire GBNF, côte à côte.
 
