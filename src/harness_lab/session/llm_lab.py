@@ -429,6 +429,7 @@ class TransfoLook(StageStep):
     after_text: str
     change_text: str
     note_text: str  # the first token left out, the last one's look at itself not drawn
+    trial_text: str  # Z8: the readings on the way are ours, the model reads at the end only
 
 
 class TransfoCompute(StageStep):
@@ -441,7 +442,8 @@ class TransfoCompute(StageStep):
     changed_text: str  # the computation puts the answer first
     kept_text: str  # it was first already
     try_text: str
-    not_final_text: str
+    not_final_text: str  # the answer stays first at the end
+    not_final_behind_text: str  # Z8: another token is first at the end
     learned_text: str
 
 
@@ -511,13 +513,15 @@ class TransfoFilm(StageStep):
     start_text: str
     start_effect_text: str
     look_text: str
-    look_effect_text: str
+    look_effect_text: str  # the first token takes the largest share
+    look_effect_other_text: str  # Z8: it does not
     decisive_text: str
     compute_text: str
     compute_effect_text: str
     cities_text: str
     end_text: str
     end_effect_text: str
+    end_drop_text: str  # Z8: the last computation lowered the answer
     note_text: str
     groups: TransfoFilmGroups
 

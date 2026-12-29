@@ -997,6 +997,8 @@ class DiagnosticSession:
             future = app_session.boot(result.model_path, _name(result, result.model_path))
         elif launch and result.ready:
             app_session.boot(None)  # a server only: no model, the session says why
+        elif launch:
+            app_session.no_model_ready()  # Z8: nothing runs any more, a model is to be chosen
         if launch and result.cloud_model is None:  # E2 (review): no RAM race for a cloud one
             self._launch_boot = future
         if hasattr(future, "add_done_callback"):  # lot E: a boot left without any model
