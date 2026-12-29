@@ -123,3 +123,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:05 · Z1 · fusion · PR #331 MERGED · 08d3accf
 - 2026-12-29 15:11 · run · décision · Anaël : 5 stories en développement ; 8 agents au plus ; 12,7 Go libres, processeur 35 à 61 % · 08d3accf
 - 2026-12-29 15:11 · S9 · dev · lancé (Opus) · 08d3accf
+- 2026-12-29 15:11 · S25 · dev · lancé (Sonnet) · 08d3accf
