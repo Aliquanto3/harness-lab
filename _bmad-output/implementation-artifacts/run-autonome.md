@@ -438,3 +438,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:55 · S35 · fusion · PR #365 MERGED · 6eead43f
 - 2026-12-29 23:56 · S22 · dev · lancée (Sonnet, hl-w6) : guides, README et cahier de recette ; captures, S15 et S24 en fin de lot · 6eead43f
 - 2026-12-29 23:56 · S15 · dev · fiche corrigée (bc237687) ; code lancé (Opus, hl-w5), identifiant du commit Hugging Face à venir
+- 2026-12-29 23:57 · S14 · CI · verte · d394e8b4
