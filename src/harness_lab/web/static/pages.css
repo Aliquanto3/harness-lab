@@ -2457,7 +2457,7 @@ body.stage-mode .right .pane-hide {
 }
 
 /* ---------- the MCP workshop's own settings of the shared pane rules ----------
-   Lot 4 of 2026-10-04 (AD-28): « Serveurs et commandes » is long beside a narrow pane, and in
+   Lot 4 of 2026-10-04 (AD-28): a pane's title is long beside its tools, and in
    projection mode its title pushed ⛶ and « — » out: on /mcp, the heading shrinks and the title
    wraps, the pane's tools always in view. */
 .mcp-layout .pane-heading {
@@ -2469,10 +2469,20 @@ body.stage-mode .right .pane-hide {
   overflow-wrap: anywhere;
 }
 
-/* The Architecture band's body: a tighter padding, so that its three lanes keep their hit
-   targets inside the 206 px band (the maquette's 6 px 10 px 8 px). */
-.mcp-layout .pane[data-pane="arch"] > .pane-body {
-  padding: var(--spacing-1) var(--spacing-3) var(--spacing-2);
+/* S32: its windows one under the other (mcp.css): nothing to resize between them. */
+@media (max-width: 860px) {
+  .mcp-layout .pane-resize-handle {
+    display: none;
+  }
+
+  /* « Les échanges »: the stepper under the title, never over it. */
+  .mcp-layout .pane[data-pane="seq"] > .pane-header {
+    flex-wrap: wrap;
+  }
+
+  .mcp-layout .pane[data-pane="seq"] .pane-heading {
+    flex: 1 0 60%;
+  }
 }
 
 /* V1.3 CAP-3: the cache bilan's two columns and the ring « où part l'argent ». The ring's

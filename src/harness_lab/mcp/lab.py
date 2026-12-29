@@ -158,6 +158,8 @@ class RevisionsText(_Strict):
 
     version_text: str = Field(min_length=1)
     version_waiting_text: str = Field(min_length=1)
+    short_text: str = Field(min_length=1)  # S32: the fold's few lines, then the whole list
+    all_changes_text: str = Field(min_length=1)
     title_text: str = Field(min_length=1)
     consulted_text: str = Field(min_length=1)
     new_title_text: str = Field(min_length=1)
@@ -199,6 +201,14 @@ class RevisionChoiceText(_Strict):
                 if variable not in getattr(self, name):
                     raise ValueError(f"g8_revision.{name} : il manque {variable}")
         return self
+
+
+class PurposeText(_Strict):
+    """S32: « À quoi ça sert ? », folded in the first window above the two schemas."""
+
+    title_text: str = Field(min_length=1)
+    lead_text: str = Field(min_length=1)
+    sandbox_text: str = Field(min_length=1)
 
 
 class BeforeText(_Strict):
@@ -246,6 +256,7 @@ class McpLabContent(_Strict):
     primitives: dict[str, PrimitiveText]
     servers: dict[str, ServerSourceText]
     restaurant: dict[str, PieceText]
+    purpose: PurposeText
     revisions: RevisionsText
     g8_revision: RevisionChoiceText
     before: BeforeText

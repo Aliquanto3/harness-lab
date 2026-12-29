@@ -1,6 +1,7 @@
 // Lot 4 of the 2026-10-04 corrections plan: the MCP workshop in sequence (`/mcp`, EXPERIENCE.md
-// « Atelier MCP en séquence », AD-27, AD-28). Four panes laid out by panes.js (Serveurs et
-// commandes, 1 Séquence, 2 Ce que le modèle voit, 3 Architecture); the sequence, the context
+// « Atelier MCP en séquence », AD-27, AD-28). Three windows laid out by panes.js (S32: 1 Se
+// connecter, 2 Les échanges, 3 Ce que le harnais voit; the architecture folded in the first,
+// under « À quoi ça sert ? »); the sequence, the context
 // blocks and the architecture are drawn from the `mcp_lab` events only (AD-1): the page never
 // reads `jsonrpc` but in the detail that shows it, never compares a `*_text`, computes nothing
 // it did not receive. The live stream and the reload (`last_session`) go through the same pure
@@ -47,7 +48,9 @@ const KINDS = new Set([
 const SOURCED = new Set(["tools/call", "resources/read", "prompts/get"]);
 // AD-27: the error kinds where no answer came back (a `jsonrpc_error` is an answer).
 const NO_REPLY_KINDS = new Set(["timeout", "lost", "unreachable", "guard_blocked", "policy_denied", "stopped"]);
-const PANES_KEY = "harness_lab.mcp.panes";
+// S32: a key of its own: the sizes and hidden panes kept for the four-pane layout (until 2.8.0,
+// `harness_lab.mcp.panes`) are not read any more.
+const PANES_KEY = "harness_lab.mcp.windows";
 const ARCH_KEY = "harness_lab.mcp.arch_view";
 // G8: the protocol revision chosen for the local server, kept like the architecture's view
 // (a display choice of the workshop: « Réinitialiser » leaves it).
@@ -319,8 +322,6 @@ export function frames(envelopes) {
               request.unanswered = NO_REPLY_KINDS.has(failed.error_kind);
             }
           }
-          // G8: the stateless revision fell back on the handshake, the reason written.
-          if (p.revision_fallback_text) note(base, `${base}:fallback`, p.revision_fallback_text);
           add({ key: `${base}:lists`, phase: base, kind: "host", from: CLIENT, to: HOST, step: true, prims: true,
             text: primitivesText(p) });
         } else {
@@ -916,31 +917,32 @@ function renderSequence(model, { restoring = false } = {}) {
     }
   }
   $("mcp-seq-empty").hidden = model.phases.length > 0;
-  renderVersion(model);
 }
 
 // G1: the protocol version of the last connection, as the connection negotiated it (the
 // `protocol_version` of `mcp_lab_connect_ended`), never a constant of the page. Once the
 // connection is closed (`mcp_lab_closed`: stop, lost, reset), no version is shown any more.
+// S32: written once, on the connected server's card; without a connection, the line waits in
+// « Révision du protocole ».
 function renderVersion(model) {
   const connect = model?.closed ? null : model?.connect;
   const version = connect?.status === "ok" ? connect.protocol_version : null;
-  $("mcp-version").textContent = version
-    ? text("revisions.version_text", { version })
-    : text("revisions.version_waiting_text");
-  $("mcp-version").dataset.version = version || "";
+  const node = $("mcp-version");
+  node.textContent = version ? text("revisions.version_text", { version }) : text("revisions.version_waiting_text");
+  node.dataset.version = version || "";
   // G8: a fallback on the handshake is said under the version, as the session wrote it.
   const fallback = $("mcp-revision-fallback");
-  if (fallback) {
-    fallback.textContent = (version && connect.revision_fallback_text) || "";
-    fallback.hidden = !fallback.textContent;
-  }
+  fallback.textContent = (version && connect.revision_fallback_text) || "";
+  fallback.hidden = !fallback.textContent;
+  const card = version ? $("mcp-servers").querySelector(`[data-server="${connect.server}"] .mcp-server-version`) : null;
+  const home = card ?? $("mcp-version-home");
+  if (node.parentElement !== home) home.append(node, fallback);
 }
 
 function renderRevisions() {
   for (const [id, key] of [["mcp-revisions-new", "new_items"], ["mcp-revisions-existing", "existing_items"]]) {
     const list = $(id);
-    list.replaceChildren(...(store.content?.revisions?.[key] ?? []).map((item) => el("li", null, item)));
+    list.replaceChildren(...(store.content?.revisions?.[key] ?? []).map((item) => withBreaks(el("li"), item, /(?<=\/)/)));
   }
 }
 
@@ -1016,7 +1018,9 @@ function onShow(arrow, index) {
     if (node && node.list.hidden) setFolded(current.phase, false);
     if (!suspended && !$("mcp-seq").contains(document.activeElement)) {
       programmatic = true;
+      const { scrollX, scrollY } = window;
       entry.li.scrollIntoView({ block: "nearest" });
+      window.scrollTo(scrollX, scrollY); // S32: windows stacked, only « Les échanges » scrolls
       requestAnimationFrame(() => (programmatic = false));
     } else if (stepper?.live) {
       unseen += 1;
@@ -1109,6 +1113,7 @@ function renderModelPane(model) {
       body.append(outside);
     }
   }
+  $("mcp-model-head").hidden = state !== "ready";
   if (state !== "ready") return;
   for (const block of model.blocks) {
     const sig = JSON.stringify(block);
@@ -1152,11 +1157,16 @@ const totalOf = (connect) => (store.docMode === "lazy" ? connect.lazy_tokens : c
 function nameCell(value) {
   const cell = el("td", "mcp-code");
   cell.lang = "en";
-  String(value ?? "").split(/(?<=_)/).forEach((part, i) => {
-    if (i) cell.append(document.createElement("wbr"));
-    cell.append(part);
+  return withBreaks(cell, String(value ?? ""), /(?<=_)/);
+}
+
+// The text, with a place to wrap at each `at` (a long identifier in a narrow window).
+function withBreaks(node, value, at) {
+  value.split(at).forEach((part, i) => {
+    if (i) node.append(document.createElement("wbr"));
+    node.append(part);
   });
-  return cell;
+  return node;
 }
 
 function fillTools(block, connect) {
@@ -1661,12 +1671,9 @@ function setRevision(value) {
 
 function buildRevisionChoice() {
   $("mcp-revision")?.remove();
-  $("mcp-revision-fallback")?.remove();
   if (!store.content?.g8_revision) return;
   const box = el("div", "mcp-revision");
   box.id = "mcp-revision";
-  const legend = el("p", "mcp-legend", text("g8_revision.legend_text"));
-  legend.id = "mcp-revision-legend";
   const group = segmented(
     "mcp-revision-switch",
     text("g8_revision.legend_text"),
@@ -1675,17 +1682,13 @@ function buildRevisionChoice() {
     setRevision,
     (value) => (value === "stateless" && isNetwork(store.selected) ? text("g8_revision.network_text") : null),
   );
-  group.removeAttribute("aria-label");
-  group.setAttribute("aria-labelledby", legend.id);
-  const help = el("p", "mcp-note");
-  help.id = "mcp-revision-help";
-  group.setAttribute("aria-describedby", help.id);
-  box.append(legend, group, help);
-  $("mcp-connect").parentElement.before(box);
-  const fallback = el("p", "mcp-note");
-  fallback.id = "mcp-revision-fallback";
-  fallback.hidden = true;
-  $("mcp-version").after(fallback);
+  // S32: always written, so the reason of the greyed choice too (a public server); the detail of
+  // the revision chosen (`mcp-revision-help`) is one level lower, with the list of changes.
+  const scope = sentence("mcp-note", text("g8_revision.network_text"));
+  scope.id = "mcp-revision-scope";
+  group.setAttribute("aria-describedby", scope.id);
+  box.append(group, scope);
+  $("mcp-revision-slot").append(box);
   renderRevisionChoice();
 }
 
@@ -1695,9 +1698,7 @@ function renderRevisionChoice() {
   group.update();
   const asked = askedRevision();
   $("mcp-revision").dataset.revision = asked;
-  $("mcp-revision-help").textContent = isNetwork(store.selected)
-    ? text("g8_revision.network_text")
-    : text(`g8_revision.${asked}_help_text`);
+  $("mcp-revision-help").textContent = text(`g8_revision.${asked}_help_text`);
 }
 
 function renderServers() {
@@ -1754,7 +1755,7 @@ function renderServers() {
         info.setAttribute("aria-expanded", String(!details.hidden));
       });
       const badges = el("span", "mcp-server-badges");
-      item.append(label, info, badges, details);
+      item.append(label, info, badges, el("div", "mcp-server-version"), details);
       list.append(item);
     }
   }
@@ -1774,6 +1775,7 @@ function renderServers() {
   else if (closed && !store.openServer) note.textContent = t("mcp.notes.closed", { cause: t(`mcp.close_causes.${closed.cause}`) });
   else if (!store.openServer) note.textContent = t("mcp.servers.hint");
   note.hidden = Boolean(store.openServer) && !failed;
+  renderVersion(store.model);
 }
 
 function idle() {
@@ -2284,20 +2286,22 @@ function callArguments(connect) {
 
 // ---------- gestures ----------
 
-function commandStatus(value, error = false) {
-  const status = $("mcp-command-status");
+// S32: a refused connection is said under « Se connecter », a refused command above its form.
+function commandStatus(value, error = false, where = "mcp-command-status") {
+  const status = $(where);
   status.textContent = value || "";
   status.classList.toggle("is-error", error);
 }
 
-async function exchange(path, body) {
+async function exchange(path, body, where) {
   if (store.pending) return;
   commandStatus("");
+  commandStatus("", false, "mcp-connect-status");
   store.pending = true;
   renderControls();
   const answer = await post(path, body);
   store.pending = false;
-  if (!answer.ok) commandStatus(refusalText(answer), true);
+  if (!answer.ok) commandStatus(refusalText(answer), true, where);
   else if (stepper && !stepper.live) stepper.follow(); // a new exchange goes back to live
   renderControls();
 }
@@ -2326,7 +2330,7 @@ function ask({ question = null, of = null }) {
 function connect() {
   if ($("mcp-connect").getAttribute("aria-disabled") === "true") return;
   store.failures.delete(store.selected);
-  exchange("/api/intentions/mcp_lab_connect", { server: store.selected, revision: askedRevision() });
+  exchange("/api/intentions/mcp_lab_connect", { server: store.selected, revision: askedRevision() }, "mcp-connect-status");
 }
 
 async function stop() {
@@ -2662,26 +2666,31 @@ function startPanes() {
     servers: t("mcp.panes.servers"),
     seq: t("mcp.panes.seq"),
     model: t("mcp.panes.model"),
-    arch: t("mcp.panes.arch"),
   };
   panes = createPanes({
-    panes: ["servers", "seq", "model", "arch"],
+    panes: ["servers", "seq", "model"],
     labels,
     storageKey: PANES_KEY,
     layout: $("layout"),
     left: "servers",
     row: ["seq", "model"],
-    bottom: "arch",
     pinned: ["seq"],
     chips: $("mcp-pane-chips"),
     escape: true, // story 3 (V1.1): Echap leaves « Mode focus »
     onChange: () => {
       panes.render();
-      layer?.schedule();
+      $("mcp-arch-enlarge").setAttribute("aria-pressed", String(panes.focused === "servers"));
+      scheduleSchemas();
     },
   });
   panes.load();
   panes.start();
+}
+
+// The schemas' wires, measured again: folded, they have no size.
+function scheduleSchemas() {
+  layer?.schedule();
+  beforeLayer?.schedule();
 }
 
 function startSequence() {
@@ -2753,6 +2762,9 @@ async function main() {
     setArchView(store.archView === "before" ? "after" : "before");
     $("mcp-arch-switch").querySelector('[aria-checked="true"]').focus();
   });
+  $("mcp-purpose").addEventListener("toggle", scheduleSchemas);
+  // The window's own « Mode focus »: the schema at the width of the page, Echap to come back.
+  $("mcp-arch-enlarge").addEventListener("click", () => panes.toggleFocus("servers"));
   $("mcp-connect").addEventListener("click", connect);
   $("mcp-stop").addEventListener("click", stop);
   $("mcp-github-connect").addEventListener("click", githubConnect);

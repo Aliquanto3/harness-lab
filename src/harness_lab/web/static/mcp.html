@@ -99,8 +99,9 @@
     </div>
   </nav>
 
-  <!-- Lot 4 of 2026-10-04 (« Atelier MCP en séquence », AD-27, AD-28): four panes as the
-       Atelier Harnais's (panes.js), the sequence drawn from the `mcp_lab` events (AD-1).
+  <!-- Lot 4 of 2026-10-04 (« Atelier MCP en séquence », AD-27, AD-28), S32: three windows laid
+       out by panes.js (1 connect, 2 the exchanges, 3 what the harness sees), the sequence drawn
+       from the `mcp_lab` events (AD-1).
        Texts from content/mcp_lab.yaml (`data-text`) or ui.yaml, section `mcp` (`data-i18n`). -->
   <header class="mcp-page-head">
     <h1 class="mcp-title" id="main-content" tabindex="-1" data-i18n="mcp.title">Atelier MCP</h1>
@@ -112,9 +113,10 @@
   <main class="layout mcp-layout" id="layout">
     <section class="pane" data-pane="servers" aria-labelledby="mcp-t-servers">
       <header class="pane-header">
+        <span class="pane-step" aria-hidden="true">1</span>
         <div class="pane-heading">
-          <h2 class="pane-title" id="mcp-t-servers" data-i18n="mcp.panes.servers">Serveurs et commandes</h2>
-          <p class="pane-subtitle" data-i18n="mcp.subtitles.servers">Choisissez un serveur, puis ce que vous lui demandez</p>
+          <h2 class="pane-title" id="mcp-t-servers" data-i18n="mcp.panes.servers">Se connecter</h2>
+          <p class="pane-subtitle" data-i18n="mcp.subtitles.servers">Choisissez un serveur</p>
         </div>
         <div class="pane-actions">
           <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
@@ -123,15 +125,6 @@
       </header>
       <div class="pane-body" id="mcp-servers-body">
         <p class="mcp-busy" id="mcp-busy" hidden></p>
-        <!-- CAP-2 (vague 2, story 1): a tool whose rule is « Demander » waits here, without
-             a modal, until « Autoriser une fois » or « Refuser » is clicked. -->
-        <div class="mcp-authorize" id="mcp-authorize" hidden>
-          <p class="mcp-note" id="mcp-authorize-text"></p>
-          <div class="mcp-row-buttons">
-            <button type="button" class="mcp-button-primary" id="mcp-authorize-allow" data-i18n="mcp.authorize.allow_once">Autoriser une fois</button>
-            <button type="button" class="mcp-button-secondary" id="mcp-authorize-deny" data-i18n="mcp.authorize.deny">Refuser</button>
-          </div>
-        </div>
         <fieldset class="mcp-server-set">
           <legend class="mcp-legend" data-i18n="mcp.servers.legend">Serveur</legend>
           <ul class="mcp-server-list" id="mcp-servers"></ul>
@@ -155,27 +148,20 @@
           <button type="button" class="mcp-button-primary" id="mcp-connect" data-i18n="mcp.servers.connect">Se connecter</button>
           <button type="button" class="mcp-button-secondary" id="mcp-stop" aria-disabled="true" data-i18n="mcp.servers.stop">Arrêter</button>
         </div>
-        <p class="mcp-command-status" id="mcp-command-status" role="status"></p>
-        <div class="mcp-commands" id="mcp-commands"></div>
-      </div>
-    </section>
-
-    <div class="right">
-      <div class="top-row">
-        <section class="pane" data-pane="seq" aria-labelledby="mcp-t-seq">
-          <header class="pane-header">
-            <span class="pane-step" aria-hidden="true">1</span>
-            <div class="pane-heading">
-              <h2 class="pane-title" id="mcp-t-seq" data-i18n="mcp.panes.seq">Séquence</h2>
-              <p class="pane-subtitle" data-i18n="mcp.subtitles.seq">Qui parle à qui, dans l'ordre</p>
-            </div>
-            <div class="mcp-stepper-host" id="mcp-stepper"></div>
-            <div class="pane-actions">
-              <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
-            </div>
-          </header>
-          <div class="pane-body" id="mcp-seq-body">
+        <p class="mcp-command-status" id="mcp-connect-status" role="status"></p>
+        <!-- S32: the protocol's versions, out of « Les échanges »: a short text and the choice
+             (built by mcp.js), the full list of changes one level lower. -->
+        <details class="mcp-fold" id="mcp-revision-fold">
+          <summary data-text="g8_revision.legend_text"></summary>
+          <p class="mcp-note" data-text="revisions.short_text"></p>
+          <div id="mcp-revision-slot"></div>
+          <div id="mcp-version-home">
             <p class="mcp-version" id="mcp-version"></p>
+            <p class="mcp-note" id="mcp-revision-fallback" hidden></p>
+          </div>
+          <details class="mcp-fold" id="mcp-revisions-fold">
+            <summary data-text="revisions.all_changes_text"></summary>
+            <p class="mcp-note" id="mcp-revision-help"></p>
             <aside class="mcp-revisions" id="mcp-revisions" aria-labelledby="mcp-revisions-title">
               <h3 class="mcp-revisions-title" id="mcp-revisions-title" data-text="revisions.title_text"></h3>
               <p class="mcp-revisions-date" data-text="revisions.consulted_text"></p>
@@ -190,6 +176,47 @@
                 </section>
               </div>
             </aside>
+          </details>
+        </details>
+        <!-- S32: the former « Architecture » pane, its two schemas kept as they were; wider than
+             the window, they scroll in their frame or fill the page with « Agrandir ». -->
+        <details class="mcp-fold" id="mcp-purpose">
+          <summary data-text="purpose.title_text"></summary>
+          <p class="mcp-note" data-text="purpose.lead_text"></p>
+          <p class="mcp-note" data-text="purpose.sandbox_text"></p>
+          <p class="mcp-note" data-i18n="mcp.arch.lead">Où tourne chaque pièce, et par quel transport :</p>
+          <div class="mcp-arch-tools">
+            <div class="mcp-switch" id="mcp-arch-switch" role="radiogroup" aria-label="Vue de l'architecture" data-i18n-aria-label="mcp.arch.view">
+              <button type="button" role="radio" aria-checked="false" data-view="before" data-i18n="mcp.arch.before">Avant MCP</button>
+              <button type="button" role="radio" aria-checked="true" data-view="after" data-i18n="mcp.arch.after">Avec MCP</button>
+            </div>
+            <button type="button" class="mcp-link" id="mcp-arch-enlarge" aria-pressed="false" data-i18n="mcp.arch.enlarge">Agrandir le schéma</button>
+          </div>
+          <div class="mcp-arch-scroll" id="mcp-arch-body" role="region" tabindex="0" aria-label="Architecture" data-i18n-aria-label="mcp.arch.title">
+            <div class="mcp-arch-frame">
+              <div class="mcp-arch" id="mcp-arch"></div>
+              <div class="mcp-arch mcp-arch-before" id="mcp-arch-before" hidden></div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <div class="right">
+      <div class="top-row">
+        <section class="pane" data-pane="seq" aria-labelledby="mcp-t-seq">
+          <header class="pane-header">
+            <span class="pane-step" aria-hidden="true">2</span>
+            <div class="pane-heading">
+              <h2 class="pane-title" id="mcp-t-seq" data-i18n="mcp.panes.seq">Les échanges</h2>
+              <p class="pane-subtitle" data-i18n="mcp.subtitles.seq">Qui parle à qui, dans l'ordre</p>
+            </div>
+            <div class="mcp-stepper-host" id="mcp-stepper"></div>
+            <div class="pane-actions">
+              <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
+            </div>
+          </header>
+          <div class="pane-body" id="mcp-seq-body">
             <div class="mcp-seq-frame">
               <div class="mcp-heads" id="mcp-heads"></div>
               <div class="mcp-seq-stage" id="mcp-seq-stage">
@@ -204,41 +231,36 @@
 
         <section class="pane" data-pane="model" aria-labelledby="mcp-t-model">
           <header class="pane-header">
-            <span class="pane-step" aria-hidden="true">2</span>
+            <span class="pane-step" aria-hidden="true">3</span>
             <div class="pane-heading">
-              <h2 class="pane-title" id="mcp-t-model" data-i18n="mcp.panes.model">Ce que le modèle voit</h2>
-              <p class="pane-subtitle" data-i18n="mcp.subtitles.model">Ce qui entre dans son contexte, et son poids</p>
+              <h2 class="pane-title" id="mcp-t-model" data-i18n="mcp.panes.model">Ce que le harnais voit</h2>
+              <p class="pane-subtitle" data-i18n="mcp.subtitles.model">Ce que le serveur propose, et ce qu'en lit le modèle</p>
             </div>
             <div class="pane-actions">
               <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
               <button type="button" data-action="hide" title="Masquer le volet" data-i18n-title="common.panes.hide_short" aria-label="Masquer le volet" data-i18n-aria-label="common.panes.hide_short">—</button>
             </div>
           </header>
-          <div class="pane-body" id="mcp-model-body"></div>
+          <div class="pane-body" id="mcp-harness-body">
+            <!-- CAP-2 (vague 2, story 1): a tool whose rule is « Demander » waits here, without
+                 a modal, until « Autoriser une fois » or « Refuser » is clicked. -->
+            <div class="mcp-authorize" id="mcp-authorize" hidden>
+              <p class="mcp-note" id="mcp-authorize-text"></p>
+              <div class="mcp-row-buttons">
+                <button type="button" class="mcp-button-primary" id="mcp-authorize-allow" data-i18n="mcp.authorize.allow_once">Autoriser une fois</button>
+                <button type="button" class="mcp-button-secondary" id="mcp-authorize-deny" data-i18n="mcp.authorize.deny">Refuser</button>
+              </div>
+            </div>
+            <p class="mcp-command-status" id="mcp-command-status" role="status"></p>
+            <div class="mcp-commands" id="mcp-commands"></div>
+            <div class="mcp-model-head" id="mcp-model-head" hidden>
+              <h3 class="mcp-model-title" data-i18n="mcp.model.title">Ce que le modèle voit</h3>
+              <p class="mcp-note" data-i18n="mcp.model.lead">Ce qui entre dans son contexte, et son poids</p>
+            </div>
+            <div id="mcp-model-body"></div>
+          </div>
         </section>
       </div>
-
-      <section class="pane" data-pane="arch" aria-labelledby="mcp-t-arch">
-        <header class="pane-header">
-          <span class="pane-step" aria-hidden="true">3</span>
-          <div class="pane-heading">
-            <h2 class="pane-title" id="mcp-t-arch" data-i18n="mcp.panes.arch">Architecture</h2>
-            <p class="pane-subtitle" data-i18n="mcp.subtitles.arch">Où tourne chaque pièce, et par quel transport</p>
-          </div>
-          <div class="mcp-switch" id="mcp-arch-switch" role="radiogroup" aria-label="Vue de l'architecture" data-i18n-aria-label="mcp.arch.view">
-            <button type="button" role="radio" aria-checked="false" data-view="before" data-i18n="mcp.arch.before">Avant MCP</button>
-            <button type="button" role="radio" aria-checked="true" data-view="after" data-i18n="mcp.arch.after">Avec MCP</button>
-          </div>
-          <div class="pane-actions">
-            <button type="button" data-action="focus" title="Mode focus" aria-label="Mode focus">⛶</button>
-            <button type="button" data-action="hide" title="Masquer le volet" data-i18n-title="common.panes.hide_short" aria-label="Masquer le volet" data-i18n-aria-label="common.panes.hide_short">—</button>
-          </div>
-        </header>
-        <div class="pane-body" id="mcp-arch-body">
-          <div class="mcp-arch" id="mcp-arch"></div>
-          <div class="mcp-arch mcp-arch-before" id="mcp-arch-before" hidden></div>
-        </div>
-      </section>
     </div>
   </main>
 

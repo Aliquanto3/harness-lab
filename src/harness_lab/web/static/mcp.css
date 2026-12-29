@@ -77,17 +77,12 @@ body.mcp-page {
   border-radius: var(--rounded-sm);
 }
 
-/* ---------- the four panes (DESIGN.md > mcp-panes): the sizes, the mechanics pages.css's ---------- */
+/* ---------- the three windows (S32; DESIGN.md > mcp-panes): the sizes, the mechanics pages.css's ---------- */
 
 .mcp-layout {
   --pane-servers-width: var(--spacing-brick-panel-width);
-  --pane-arch-height: 206px;
-  --pane-seq-grow: 2.4;
+  --pane-seq-grow: 2;
   --pane-model-grow: 1;
-}
-
-:root.projection .mcp-layout {
-  --pane-arch-height: 260px;
 }
 
 .mcp-layout > .pane[data-pane="servers"] {
@@ -105,15 +100,6 @@ body.mcp-page {
 
 .top-row .pane[data-pane="model"] {
   flex-grow: var(--pane-model-grow);
-}
-
-.right > .pane[data-pane="arch"] {
-  flex: 0 0
-    clamp(
-      var(--pane-min-height),
-      var(--pane-arch-height),
-      calc(100% - var(--pane-min-height) - var(--spacing-gutter))
-    );
 }
 
 .mcp-stepper-host {
@@ -371,13 +357,9 @@ body.mcp-page {
 }
 
 /* Story 3 (vague 2): the GitHub block, its own OAuth state (reuses the risk chip's colours). */
-/* G8: the protocol revision (stateless 2026-07-28 or the handshake), above « Se connecter ». */
+/* G8: the protocol revision (stateless 2026-07-28 or the handshake), in « Révision du protocole ». */
 .mcp-revision {
   margin: 0 0 var(--spacing-2);
-}
-
-.mcp-revision .mcp-legend {
-  margin: 0;
 }
 
 .mcp-revision .mcp-note {
@@ -560,6 +542,64 @@ body.mcp-page {
   grid-column: 1 / -1;
 }
 
+.mcp-server-version {
+  grid-column: 1 / -1;
+}
+
+.mcp-server-version:empty {
+  display: none;
+}
+
+/* S32: what is folded in « Se connecter » (the protocol's revision, what MCP is for). */
+.mcp-fold {
+  margin: var(--spacing-1) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.mcp-fold > summary {
+  cursor: pointer;
+  color: var(--color-ink);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--spacing-hit-target-min) var(--typography-label-font-family);
+}
+
+.mcp-arch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--spacing-3);
+}
+
+.mcp-arch-scroll {
+  overflow-x: auto;
+}
+
+/* The schemas keep the size they had in their pane: under it, their labels would be cut. */
+.mcp-arch-frame {
+  box-sizing: border-box;
+  min-width: 960px;
+  height: 220px;
+  padding: var(--spacing-3) 2px var(--spacing-2); /* the host's label stands above its frame */
+}
+
+:root.projection .mcp-arch-frame {
+  min-width: 1160px;
+  height: 280px;
+}
+
+/* « Ce que le modèle voit », under the commands of the third window. */
+.mcp-model-head {
+  margin-top: var(--spacing-3);
+  padding-top: var(--spacing-2);
+  border-top: 1px solid var(--color-line);
+}
+
+.mcp-model-title {
+  margin: 0;
+  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
+    var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
 .mcp-row-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -706,7 +746,7 @@ textarea.mcp-input {
   align-items: center;
   justify-content: center;
   min-height: var(--spacing-hit-target-min);
-  padding: 2px var(--spacing-1);
+  padding: 2px 1px;
   border: var(--spacing-stroke-min) solid var(--color-ink-soft);
   border-radius: var(--rounded-sm);
   background: var(--color-surface);
@@ -1391,7 +1431,7 @@ button.mcp-arrow:hover {
    the start (progressive discovery only shows them). */
 .mcp-lanes-local {
   display: grid;
-  grid-template-columns: 5.5em minmax(0, 1.5fr) minmax(0, 1.9fr) minmax(0, 0.9fr);
+  grid-template-columns: 5.5em minmax(0, 1.4fr) minmax(0, 1.7fr) minmax(0, 1.3fr);
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 3px var(--spacing-3);
   height: 100%;
@@ -1607,12 +1647,11 @@ button.mcp-arrow:hover {
 
 .mcp-arch-empty {
   position: absolute;
-  left: 30%;
-  top: 55%;
-  transform: translate(-50%, -50%);
-  max-width: 22em;
+  left: var(--spacing-2);
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 16em; /* seen whole in the window, without scrolling the schema */
   margin: 0;
-  text-align: center;
   color: var(--color-ink-soft);
   font-size: var(--typography-body-sm-font-size);
   pointer-events: none;
@@ -1674,7 +1713,7 @@ button.mcp-arrow:hover {
 }
 
 .mcp-lanes-before {
-  grid-template-columns: 5.2em minmax(0, 1fr) auto;
+  grid-template-columns: 7em minmax(0, 1fr) auto; /* « Utilisateur » in one piece */
 }
 
 .mcp-lanes-before-network {
@@ -1811,7 +1850,8 @@ button.mcp-arrow:hover {
 .mcp-version {
   margin: 0 0 var(--spacing-1);
   color: var(--color-ink-soft);
-  font-weight: 600;
+  font-size: var(--typography-body-sm-font-size);
+  line-height: var(--typography-body-sm-line-height);
 }
 
 .mcp-revisions {
@@ -1842,4 +1882,41 @@ button.mcp-arrow:hover {
 .mcp-revisions ul {
   margin: 0;
   padding-left: 1.2em;
+}
+
+/* S32: a narrow window (a phone, 390 px): the three windows one under the other, the page
+   scrolls; the lifelines keep a readable width in their own frame. */
+@media (max-width: 860px) {
+  body.mcp-page {
+    height: auto;
+    min-height: 100vh;
+    padding: 0 var(--spacing-2) var(--spacing-2);
+  }
+
+  .mcp-page-head {
+    flex-wrap: wrap;
+  }
+
+  .mcp-intro {
+    flex-basis: 100%;
+  }
+
+  .mcp-layout,
+  .mcp-layout .right,
+  .mcp-layout .top-row {
+    flex: 0 0 auto;
+    flex-direction: column;
+  }
+
+  .mcp-layout .pane:not(.is-hidden) {
+    flex: 0 0 auto;
+  }
+
+  .mcp-layout .pane[data-pane="seq"]:not(.is-hidden) {
+    height: 80vh;
+  }
+
+  .mcp-seq-frame {
+    min-width: 560px;
+  }
 }

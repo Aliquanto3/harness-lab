@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sys
 import time
+from pathlib import Path
 
 import httpx2
 import psutil
@@ -470,6 +472,46 @@ def test_revisions_box_follows_the_spec_table_without_a_mandatory_handshake():
         everything = " ".join([*revisions.new_items, *revisions.existing_items]).lower()
         for forbidden in ("obligatoire", "mandatory", "required", "verpflichtend", "pflicht"):
             assert forbidden not in everything
+
+
+def test_the_folded_texts_of_the_first_window():
+    """S32: the revision's few lines, then the whole list one level lower; « À quoi ça sert ? »
+    keeps the former introduction (the sandbox); a missing text is refused."""
+    from pydantic import ValidationError
+
+    content = mcp_lab.load_lab_content("fr")
+    assert content.g8_revision.handshake_label_text == "Avec présentation (avant)"
+    assert content.g8_revision.network_text == (
+        "Ce choix vaut pour le glossaire. Les services publics gardent la présentation."
+    )
+    assert content.revisions.all_changes_text == "Tout ce qui a changé"
+    assert content.purpose.title_text == "À quoi ça sert ?"
+    sandbox = {"fr": "bac à sable", "en": "sandbox", "de": "Sandbox"}
+    for language, word in sandbox.items():
+        texts = mcp_lab.load_lab_content(language)
+        assert word in " ".join(texts.purpose.sandbox_text.split())
+        assert word not in texts.intro_text
+        assert "2026-07-28" not in texts.revisions.short_text
+    data = content.model_dump()
+    del data["purpose"]["lead_text"]
+    with pytest.raises(ValidationError, match="purpose.lead_text"):
+        mcp_lab.McpLabContent.model_validate(data)
+
+
+def test_the_page_has_three_windows_and_keeps_every_block_of_the_former_panes():
+    """S32: the commands and the authorization are in the third window, the revisions and the
+    two schemas folded in the first, nothing about versions in the second."""
+    page = (Path(mcp_lab.__file__).parents[1] / "web/static/mcp.html").read_text(encoding="utf-8")
+    assert re.findall(r'data-pane="(\w+)"', page) == ["servers", "seq", "model"]
+    first, rest = page.split('data-pane="seq"')
+    second, third = rest.split('data-pane="model"')
+    for block in ("mcp-github", "mcp-connect-status", "mcp-version", "mcp-revisions-new"):
+        assert f'id="{block}"' in first, block
+    for block in ("mcp-arch", "mcp-arch-before", "mcp-arch-switch", "mcp-revision-help"):
+        assert f'id="{block}"' in first, block
+    assert "revision" not in second and "version" not in second
+    for block in ("mcp-authorize", "mcp-command-status", "mcp-commands", "mcp-model-body"):
+        assert f'id="{block}"' in third, block
 
 
 def test_local_handshake_lists_the_three_primitives_and_leaves_the_brick(loop):

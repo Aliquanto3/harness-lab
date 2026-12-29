@@ -7946,7 +7946,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
         _pick_model(r, A_LABEL)
     brick_before = r.bricks()["mcp"]
-    # (1) The links, the page and its four panes.
+    # (1) The links, the page and its three windows (S32).
     link = page.locator('.site-nav a[href="/mcp"]')
     r.check(
         link.is_visible() and link.inner_text() == "MCP",
@@ -7965,14 +7965,16 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     page.wait_for_url("**/mcp")
     expect(page.locator("body[data-mcp-ready]")).to_be_attached(timeout=10_000)
     panes = page.locator("#layout .pane").evaluate_all("ps => ps.map(p => p.dataset.pane)")
+    titles = [_flat(text) for text in page.locator("#layout .pane-title").all_inner_texts()]
     r.check(
         page.locator("nav.site-nav a[aria-current=page]").inner_text() == "MCP"
         and page.title() == "HarnessLab — Atelier MCP"
         and page.locator("h1").inner_text() == "Atelier MCP"
-        and panes == ["servers", "seq", "model", "arch"]
+        and panes == ["servers", "seq", "model"]
+        and titles == ["Se connecter", "Les échanges", "Ce que le harnais voit"]
         and not _site_nav_problems(r),
-        "/mcp : barre commune, « MCP » courant, titre « Atelier MCP », quatre volets",
-        f"{panes} {_site_nav_problems(r)}",
+        "/mcp : barre commune, « MCP » courant, titre « Atelier MCP », trois fenêtres",
+        f"{panes} {titles} {_site_nav_problems(r)}",
     )
     servers = page.locator("#mcp-servers .mcp-server").evaluate_all(
         "items => items.map(i => i.dataset.server)"
@@ -7998,12 +8000,28 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(
         page.locator("#mcp-seq-empty").is_visible()
         and not _mcp_revealed_heads(r)
-        and page.locator("#mcp-arch-empty").is_visible(),
-        "avant connexion : la Séquence invite à se connecter, aucune colonne, Architecture vide",
+        and page.locator("#mcp-commands > *").count() == 0,
+        "avant connexion : « Les échanges » vides, aucune colonne, aucune commande",
     )
+    folds = ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose")
+    r.check(
+        all(page.locator(f"{fold}:not([open])").count() == 1 for fold in folds)
+        and page.locator("#mcp-revision-switch").is_hidden()
+        and page.locator("#mcp-arch-switch").is_hidden(),
+        "S32 : « Révision du protocole » et « À quoi ça sert ? » repliés à l'arrivée",
+    )
+    page.locator("#mcp-purpose > summary").click()
+    r.check(
+        page.locator("#mcp-arch-empty").is_visible()
+        and "un seul branchement suffit" in page.locator("#mcp-purpose").inner_text(),
+        "S32 : « À quoi ça sert ? » ouvre la phrase et le schéma, encore vide",
+    )
+    page.locator("#mcp-purpose > summary").click()
 
     # G1: the dated box (new in July 2026 / already existed), then the version read from the
     # connection once connected.
+    page.locator("#mcp-revision-fold > summary").click()
+    page.locator("#mcp-revisions-fold > summary").click()
     box = page.locator("#mcp-revisions")
     box_text = box.inner_text()
     r.check(
@@ -8023,6 +8041,8 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     revision = page.locator("#mcp-revision-switch")
     page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
     _goto_mcp(r)
+    page.locator("#mcp-revision-fold > summary").click()
+    page.locator("#mcp-revisions-fold > summary").click()
     checked = revision.locator('[aria-checked="true"]')
     default_help = page.locator("#mcp-revision-help").inner_text()
     r.check(
@@ -8035,12 +8055,12 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     page.locator('#mcp-servers input[value="datagouv"]').check()
     stateless = revision.locator('[data-value="stateless"]')
-    help_text = page.locator("#mcp-revision-help").inner_text()
+    help_text = page.locator("#mcp-revision-scope").inner_text()
     r.check(
         stateless.get_attribute("aria-disabled") == "true"
         and checked.get_attribute("data-value") == "handshake"
-        and "serveurs publics gardent ici la poignée de main" in help_text,
-        "G8 : serveur public, la poignée de main gardée, la raison écrite (pas au seul survol)",
+        and "services publics gardent la présentation" in help_text,
+        "G8 : serveur public, la présentation gardée, la raison écrite (pas au seul survol)",
         help_text[:120],
     )
     page.locator('#mcp-servers input[value="local"]').check()
@@ -8061,6 +8081,21 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "G8 : glossaire en révision 2026-07-28 sans état : server/discover, ni initialize ni "
         "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
         f"{methods} · {ended.get('protocol_version')} · {why}",
+    )
+    # S32: the version written once, on the connected server's card; none in « Les échanges ».
+    exchanges = page.locator('.pane[data-pane="seq"]').inner_text()
+    card = page.locator('#mcp-servers .mcp-server[data-server="local"] #mcp-version')
+    r.check(
+        card.count() == 1
+        and card.is_visible()
+        and card.inner_text() == "Protocole 2026-07-28, négocié à la connexion."
+        and page.locator("#mcp-version").count() == 1
+        and "2026-07-28" not in exchanges
+        and "évision" not in exchanges
+        and "ersion" not in exchanges,
+        "S32 : version écrite une fois, sous le serveur connecté ; aucun texte de version dans "
+        "« Les échanges »",
+        exchanges[:300],
     )
 
     # (2) The glossary's handshake, chosen (G8): five methods captured, the lists, the tabs.
@@ -8307,7 +8342,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         f"{len(before)} / {len(after)} flèches · {folded} repliées sur {phases}",
     )
 
-    # (9) The panes: « Ce que le modèle voit » hidden, its chip, shown again; Séquence focused.
+    # (9) The panes: « Ce que le harnais voit » hidden, its chip, shown again; Séquence focused.
     page.locator('.pane[data-pane="model"] [data-action="hide"]').click()
     chip = page.locator("#mcp-pane-chips .pane-chip")
     hidden_ok = page.locator('.pane[data-pane="model"]').is_hidden() and chip.count() == 1
@@ -8320,8 +8355,25 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and page.locator('.pane[data-pane="model"]').is_visible()
         and focused
         and page.locator('.pane[data-pane="seq"] [data-action="hide"]').count() == 0,
-        "volets : « — » masque, la puce « + Ce que le modèle voit » réaffiche, ⛶ met la "
-        "Séquence en focus, la Séquence ne se masque pas",
+        "volets : « — » masque, la puce « + Ce que le harnais voit » réaffiche, ⛶ met "
+        "« Les échanges » en focus, qui ne se masquent pas",
+    )
+    page.locator("#mcp-purpose > summary").click()
+    enlarge = page.locator("#mcp-arch-enlarge")
+    enlarge.click()
+    frame = page.locator("#mcp-arch-body")
+    r.check(
+        enlarge.get_attribute("aria-pressed") == "true"
+        and frame.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        and page.locator('#mcp-arch [data-node="server-local"]').is_visible()
+        and page.locator("#mcp-arch path.diagram-wire").count() > 0,
+        "S32 : « Agrandir le schéma » le montre entier, pièces et fils de la série",
+    )
+    page.keyboard.press("Escape")
+    r.check(
+        enlarge.get_attribute("aria-pressed") == "false"
+        and page.locator('.pane[data-pane="servers"].is-focused').count() == 0,
+        "S32 : Échap ramène les trois fenêtres",
     )
     page.locator('#mcp-arch-switch [data-view="before"]').click()
     before_view = (
@@ -8345,7 +8397,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     page.locator('#mcp-arch-switch [data-view="after"]').click()
     r.check(
         before_view and before_ok,
-        "Architecture : la vue « Avant MCP », puis « Avec MCP » (github : forme, ligne, "
+        "schéma : la vue « Avant MCP », puis « Avec MCP » (github : forme, ligne, "
         "jamais en pointillés, CAP-8)",
         f"{github_shape} · {github_row.inner_text() if github_row.count() else '—'} · "
         f"pointillés : {dotted}",
@@ -8384,13 +8436,26 @@ def s_mcp_lab_page(r: Run) -> None:
         r.goto_app()
 
 
-# P-03 (F5): in the MCP workshop's servers, model (table) and schema panes, no text overflows
-# its box, no word is cut in the middle, and no two text boxes overlap. A word cut by the
+# S32: « Se connecter » before any connection: its body's height and content, the lowest edge
+# of the four servers and of the button.
+_MCP_CONNECT_FIT_JS = """() => {
+  const body = document.querySelector('#mcp-servers-body');
+  const servers = [...document.querySelectorAll('#mcp-servers .mcp-server')];
+  const edges = [...servers, document.querySelector('#mcp-connect')]
+    .map(e => e.getBoundingClientRect().bottom);
+  return {servers: servers.length, scroll: body.scrollHeight, client: body.clientHeight,
+    lowest: Math.round(Math.max(...edges)),
+    bottom: Math.round(body.getBoundingClientRect().bottom)};
+}"""
+
+
+# P-03 (F5): in the MCP workshop's first (servers, schema) and third (table) windows, no text
+# overflows its box, no word is cut in the middle, and no two text boxes overlap. A word cut by the
 # wrapping shows as several line boxes for one word; a text wider than its box as a scroll
 # width above the client width. Leaves the blocks that scroll on purpose (`pre`).
 _MCP_NO_CUT_JS = """() => {
   const problems = [];
-  const roots = ['servers', 'model', 'arch']
+  const roots = ['servers', 'model']
     .map(p => document.querySelector(`.pane[data-pane="${p}"]`)).filter(Boolean);
   const boxes = [];
   let measured = 0;
@@ -8474,6 +8539,9 @@ def s_mcp_sans_coupure(r: Run) -> None:
             ended = _mcp_connect(r, "local")
             r.check(ended["status"] == "ok", f"{lang} : glossaire connecté", str(ended["status"]))
             expect(page.locator("#mcp-doc-mode")).to_be_visible(timeout=15_000)
+            # S32: the folded contents are measured too, open.
+            for fold in ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose"):
+                page.locator(f"{fold} > summary").click()
             servers = page.locator("#mcp-servers").inner_text()
             lazy = page.locator("#mcp-doc-mode").inner_text()
             wanted = {
@@ -8607,6 +8675,40 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         "/mcp injoignable : l'alerte le dit, la page se rétablit seule (nouvel essai)",
         said,
     )
+
+    # (1a) S32: the four servers and the button seen without scrolling at 1366 × 768, whatever
+    # the sizes and hidden panes an older version kept (four panes, « arch » among them).
+    page.evaluate(
+        "localStorage.setItem('harness_lab.mcp.panes', JSON.stringify({hidden: ['arch', "
+        "'servers'], sizes: {servers: 900, seq: 9, model: 0.1, arch: 400}}))"
+    )
+    page.set_viewport_size({"width": 1366, "height": 768})
+    _goto_mcp(r)
+    fit = page.evaluate(_MCP_CONNECT_FIT_JS)
+    r.check(
+        fit["servers"] == 4 and fit["scroll"] <= fit["client"] and fit["lowest"] <= fit["bottom"],
+        "S32 : à 1366 × 768, avant connexion, les quatre serveurs et « Se connecter » visibles "
+        "sans défilement ; tailles d'une ancienne version ignorées",
+        str(fit),
+    )
+    # A phone's width: the windows one under the other, no sideways scroll of the page.
+    page.set_viewport_size({"width": 390, "height": 844})
+    narrow = page.evaluate(
+        "() => ({lefts: [...document.querySelectorAll('#layout .pane')]"
+        ".map(p => Math.round(p.getBoundingClientRect().left)),"
+        " tops: [...document.querySelectorAll('#layout .pane')]"
+        ".map(p => Math.round(p.getBoundingClientRect().top)),"
+        " layout: document.querySelector('#layout').scrollWidth, page: innerWidth})"
+    )
+    r.check(
+        len(set(narrow["lefts"])) == 1
+        and narrow["tops"] == sorted(set(narrow["tops"]))
+        and narrow["layout"] <= narrow["page"],
+        "S32 : à 390 px, les trois fenêtres l'une sous l'autre, sans débordement",
+        str(narrow),
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.evaluate("localStorage.removeItem('harness_lab.mcp.panes')")
 
     # (1b) Story 3 (V1.1, CAP-6): « Mode focus » grows the Séquence pane, Echap closes it.
     seq_pane = page.locator('.pane[data-pane="seq"]')
@@ -8793,10 +8895,13 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     # G1: no connection any more, no version « lue dans la connexion ».
     version = page.locator("#mcp-version")
     expect(version).to_have_attribute("data-version", "", timeout=10_000)
+    waiting = version.text_content() or ""  # S32: back in the folded « Révision du protocole »
     r.check(
-        version.get_attribute("data-version") == "" and "s'affichera" in version.inner_text(),
+        version.get_attribute("data-version") == ""
+        and "s'affichera" in waiting
+        and page.locator("#mcp-revision-fold #mcp-version").count() == 1,
         "/mcp : après la réinitialisation, plus de version affichée (texte d'attente)",
-        version.inner_text()[:120],
+        waiting[:120],
     )
     revision_after = page.locator(chosen).get_attribute("data-value")
     stored = page.evaluate("localStorage.getItem('harness_lab.mcp.revision')")
@@ -25052,7 +25157,7 @@ def s_clavier_lecteur(r: Run) -> None:
         for pane in page.locator(".pane").all()
     ]
     r.check(
-        len(names) == 4 and all(label == f"Mode focus : {title}" for title, label in names),
+        len(names) == 3 and all(label == f"Mode focus : {title}" for title, label in names),
         "/mcp : chaque « Mode focus » porte le nom de son volet",
         str(names),
     )

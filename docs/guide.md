@@ -742,25 +742,28 @@ harnais) et un serveur, message par message. C'est un bac à sable : l'atelier o
 connexions, et la brique MCP de l'atelier (ses serveurs cochés, son mode, ses connexions) ne
 change pas.
 
-La page a quatre volets, comme l'Atelier Harnais : « Serveurs et commandes » à gauche, puis
-① « Séquence », ② « Ce que le modèle voit » et ③ « Architecture ». Chaque volet a son « Mode
-focus » (⛶) ; les autres que la Séquence se masquent (« Masquer le volet », —) et se
-réaffichent par leur bouton sous le titre de la page. Les pièces des trois volets numérotés
-apparaissent une à une, quand elles interviennent.
+La page a trois fenêtres : ① « Se connecter », ② « Les échanges » et ③ « Ce que le harnais
+voit ». Chacune a son « Mode focus » (⛶) ; la première et la troisième se masquent (« Masquer le
+volet », —) et se réaffichent par leur bouton sous le titre de la page. Les pièces apparaissent
+une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se suivent de haut en bas.
 
-- **Les serveurs.** Les trois de la brique : le glossaire local, un processus Python lancé sur
-  le poste et joint par « stdio (processus enfant) », data.gouv.fr et Microsoft Learn, joints en
-  « Streamable HTTP » derrière la garde réseau (étiquette « 🌐 RÉSEAU »). Le bouton ⓘ d'un
+- **Les serveurs.** Les quatre de la brique : le glossaire local, un processus Python lancé sur
+  le poste (« sur ce poste (stdio) »), data.gouv.fr, Microsoft Learn et GitHub, joints « par
+  Internet (HTTP) » derrière la garde réseau (étiquette « 🌐 RÉSEAU »). Le bouton ⓘ d'un
   serveur donne sa commande de lancement ou son adresse, et ce qui sort du poste. « Se
   connecter » ouvre la connexion de l'atelier, une seule à la fois : une nouvelle connexion
   ferme la précédente. Un serveur injoignable est marqué « injoignable », avec la raison ; le
-  glossaire, local, reste disponible.
-- **La poignée de main.** Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
+  glossaire, local, reste disponible. La version du protocole négociée s'écrit sous le serveur
+  connecté.
+- **La révision du protocole**, repliée dans « Se connecter » : « Sans état (2026-07-28) » ou
+  « Avec présentation (avant) », pour le glossaire seulement ; « Tout ce qui a changé » donne le
+  détail du choix et la liste datée des changements de MCP.
+- **La poignée de main** (révision « Avec présentation », et les services publics). Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
   non reconstitué : `initialize` et la réponse du serveur (nom, version, capacités),
   `notifications/initialized`, `tools/list`, puis `resources/list` et `prompts/list` quand le
   serveur annonce des ressources et des prompts. « Pourquoi une poignée de main ? » l'explique
   par une analogie, le restaurant.
-- **La Séquence.** Une colonne par acteur : « Utilisateur », le modèle (« SLM local », ou le
+- **Les échanges.** Une colonne par acteur : « Utilisateur », le modèle (« SLM local », ou le
   modèle cloud et son fournisseur), « Hôte HarnessLab », « Client MCP », « Serveur MCP » et
   « Source de données » ; un clic sur l'en-tête d'une colonne l'explique, avec une analogie (le
   restaurant). Chaque flèche porte son origine (« capturé sur le transport », « dans l'hôte ·
@@ -771,8 +774,8 @@ apparaissent une à une, quand elles interviennent.
   phase (« Poignée de main · … », « Appel d'outil · à la main »…), les phases passées repliées.
   ◀ ▶ parcourent les flèches une à une ; « Suivre le direct » revient à la dernière, et
   « ↓ N nouveaux messages » signale celles arrivées pendant une relecture.
-- **Les commandes.** Une fois connecté, trois onglets, avec le nombre annoncé par le serveur
-  (« ⊘ » quand il n'en annonce pas) : le glossaire local a deux outils, une ressource et un
+- **Les commandes**, en tête de « Ce que le harnais voit ». Une fois connecté, trois onglets, avec le nombre annoncé par le serveur
+  (« ⊘ » quand il n'en annonce pas) : le glossaire local a cinq outils, une ressource et un
   prompt. Chaque onglet dit qui choisit la primitive :
   - **Outils** (« Choisi par le modèle »). « Qui choisit l'outil » : « À la main », vous jouez
     le modèle (l'outil, un préréglage, un champ par paramètre du schéma, puis « Appeler » :
@@ -789,7 +792,7 @@ apparaissent une à une, quand elles interviennent.
   - **Prompts** (« Choisi par l'utilisateur »). Choisissez un prompt (`explain_term`) et ses
     arguments, « Obtenir le prompt » (`prompts/get`), puis « Envoyer au modèle » envoie ses
     messages comme les vôtres.
-- **Ce que le modèle voit.** Le bloc « outils » du contexte avec ce serveur, au choix en
+- **Ce que le modèle voit**, sous les commandes. Le bloc « outils » du contexte avec ce serveur, au choix en
   « Documentation complète » ou en « Lazy loading » : son poids total, puis, pour chaque outil,
   son nom vu par le modèle (`{serveur}__{outil}`) et son poids en tokens (en lazy loading, sa
   ligne dans le catalogue de `load_tool_doc`, et la définition de `load_tool_doc`), compté par
@@ -798,9 +801,10 @@ apparaissent une à une, quand elles interviennent.
   (borné comme un résultat d'outil), le contenu d'une ressource, les messages d'un prompt, et
   ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens, gabarit compris », sans
   prompt système).
-- **L'architecture.** « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
+- **L'architecture**, repliée sous « À quoi ça sert ? » dans « Se connecter » ; « Agrandir le
+  schéma » la montre sur toute la page (Échap pour revenir). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
   réseau, de part et d'autre de la frontière du poste, avec le transport de chaque fil ; un clic
-  sur une pièce l'explique, comme dans la Séquence. « Avant MCP » : un schéma de principe, rien
+  sur une pièce l'explique, comme dans « Les échanges ». « Avant MCP » : un schéma de principe, rien
   n'est capturé (une intégration à écrire et à maintenir par outil).
 
 « Arrêter » interrompt l'échange en cours : une requête MCP arrêtée ferme la connexion, une
