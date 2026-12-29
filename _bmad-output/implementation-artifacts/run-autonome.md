@@ -316,3 +316,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:21 · S36 · PR · #355 ouverte, empilée sur S26, second avis lancé (Haiku) · 5f0c4281
 - 2026-12-29 19:23 · S26 · CI · verte · 175bc7d8
 - 2026-12-29 19:23 · S26 · fusion · PR #344 MERGED · e2853dd8
+- 2026-12-29 19:25 · S31 · intégration · main et S26 repris, fusion à la CI verte · 9d2a18f3
