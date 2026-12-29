@@ -356,3 +356,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 20:55 · S28 · review · passe 2 ciblée : aucun medium ; fusion à la CI verte · 25e5683e
 - 2026-12-29 21:01 · report 2.8.1 · CI · verte · 8d163b0b
 - 2026-12-29 21:01 · report 2.8.1 · fusion · PR #360 MERGED · ab207348
+- 2026-12-29 21:02 · S6 · review · passe 1 : 4 medium corrigés (exemple choisi parmi 8 dit, fin de texte expliquée, fenêtre des candidats au toucher), 6 low ; E2E 184, 0 échec ; contrôle ciblé (Haiku) · dbf856af
