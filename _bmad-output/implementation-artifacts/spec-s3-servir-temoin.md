@@ -41,3 +41,17 @@ Faire calculer Granite 4.0 350M dans l'atelier LLM quel que soit le modèle acti
 - S20 : le témoin n'est pas dans la liste « Autres modèles » (ce serait visible à l'écran).
 - S5, S6 : `lab_state().sampling`, `candidates` et `twice_zero` décrivent toujours le modèle actif ; le témoin accepte les quatre réglages.
 - Une génération du témoin s'arrête à 512 tokens ou à la fin de texte ; un texte continué peut aller au bout.
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu daef454f, CI verte sauf windows 4, encore en cours à la lecture)
+
+- Important, medium, second avis 1, corrigé : les garde-fous se chargent hors budget sans libérer le témoin. `GuardrailsManager` appelle `before_load` juste avant le chargement d'un classifieur (premier message contrôlé, ou « Installer ») ; la séance y appelle `make_room` pour 500 Mo, d'après la mesure de `docs/securite.md` (Toxicité et Données personnelles ensemble). Leur chargement n'est toujours ni refusé ni compté : seul le témoin part.
+- Important, medium, revue, corrigé : le fichier du témoin, à la racine des modèles, était listé comme modèle de conversation ; il pouvait devenir le modèle par défaut d'un poste neuf, ou un juge local de l'atelier RAG. **Tranché : il n'y apparaît pas** (`discovery._rag_model_files`), comme les modèles du RAG. `granite-4.0-350m-Q4_K_M.gguf`, modèle de conversation facultatif, reste listé. Un chemin donné explicitement reste accepté.
+- Nit, low, second avis 2, corrigé : `_make_room` revérifie aussi au rechargement avec une autre fenêtre (`check_window`) ; en cas de refus, le modèle revient avec sa fenêtre.
+- Nit, low, second avis 3, corrigé : « Zeugen-Modell » partout en allemand, forme imposée par les messages communs `{noun}-Modell`.
+- Nit, low, second avis 4, rejeté : le test raccourcit un délai (`RELEASE_WAIT_S`) pour ne pas attendre 5 s ; aucun module interne n'est remplacé.
+- Verrous, vérifié, sans défaut : le calcul et la fermeture prennent le même verrou `_busy`. Le calcul prend `_busy` puis le verrou de séance ; aucun chemin ne libère le témoin en tenant le verrou de séance (les contrôles faits sous ce verrou sont `check`, `check_window` ou `preview=True`).
+- Nit, low, revue, reporté : si la mémoire manque pendant la préparation de CodeCarbon en fond et qu'un calcul du témoin démarre, chacun attend l'autre 5 s au plus (`RELEASE_WAIT_S`), puis CodeCarbon est refusé et redemandé à l'appel suivant.
+- `lab_state().witness` suffit à S5 et S6 : nom, état, raison, taille et cible de téléchargement. À savoir : `llm_tokenize` ne change pas l'état de la séance, donc S5 doit montrer lui-même l'attente du premier chargement ; S6 ne doit pas griser ses réglages d'après `sampling`, `candidates` ou `twice_zero`, qui décrivent le modèle actif.
+- Complexité : 0 constat.

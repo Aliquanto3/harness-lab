@@ -329,6 +329,9 @@ RAG_INDEX = "file.rag_index"  # the schema node of the RAG index (story 15, AD-1
 # Lot G: the card's reason when another program keeps the index open (Windows).
 INDEX_HELD_FR = Message("session.rag.index_held")
 LabEngine = Literal["active", "witness"]  # S3: what an LLM workshop's request runs on
+# S3: the room a guardrail's load is given by the witness's departure: toxicity and personal data
+# together take about 0,5 Go (docs/securite.md). Their load itself stays out of the budget.
+GUARDRAIL_LOAD_BYTES = 500 * 1024**2
 RAG_TARGET = "rag_embedding"  # a `download_model` target: the embedding model (story 15)
 RERANK_TARGET = "rag_reranker"  # the other one: the reranking model (story 16)
 RAG_RERANKER = "rag.reranker"  # the reranker's schema node (story 16, AD-12)
@@ -1143,7 +1146,9 @@ class AppSession(CompressionVariants, CompressionCompare):
         # Story 4 (CAP-5): the guardrails brick, an optional dependency checked once; its two
         # models (toxicity, personal data) load lazily, at the manager's first `check`.
         self._guardrails_missing = guardrails_availability.missing_fr()
-        self._guardrails = GuardrailsManager()
+        self._guardrails = GuardrailsManager(
+            before_load=lambda: self._load_registry.make_room(GUARDRAIL_LOAD_BYTES, "guardrails")
+        )
         # Story 13: true while `install_prompt_guard`'s thread runs (its own `loading`
         # status, on the `injection` row only; the brick stays `idle`/`download` as before).
         self._injection_loading = False
@@ -2676,8 +2681,12 @@ class AppSession(CompressionVariants, CompressionCompare):
             cost = fit.ram
         else:
             cost = self._cost(choice) if window is None else self._reload_cost(choice, window) or 0
-        if self._load_registry.make_room(cost) and window is None:
-            refusal = self._load_registry.check(choice.label, cost)
+        if self._load_registry.make_room(cost):
+            refusal = (
+                self._load_registry.check(choice.label, cost)
+                if window is None
+                else self._load_registry.check_window(choice.label, window, self._window, cost)
+            )
             if refusal is not None:
                 raise _LoadFailed(Message("session.load.over_budget"), refusal)
 

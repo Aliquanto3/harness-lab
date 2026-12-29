@@ -20,6 +20,8 @@ from test_llm_lab import _web
 from test_model_switch import Tracker, _record_probe, _switch
 
 from harness_lab import config
+from harness_lab.guardrails.contract import Classification
+from harness_lab.models import discovery
 from harness_lab.models.engine import Sampling
 from harness_lab.models.load_registry import (
     EMBEDDING,
@@ -415,6 +417,71 @@ def test_a_component_releases_the_witness_first_and_a_preview_releases_nothing(t
     # The next calculation loads it again when the room is back.
     _run(bench.session, lambda: bench.session.llm_step("a", [], SAMPLING, engine="witness"))
     assert bench.tracker.open == {"A", NAME}
+
+
+def test_a_window_reload_is_checked_again_once_the_witness_is_released(tmp_path):
+    """The witness closed gives back 340 Mo, not the 440 counted: the reload no longer fits, the
+    model comes back with its window."""
+    bench = _loaded(tmp_path, 1200)
+    session = bench.session
+    before = session._window
+    freed = bench.rss
+    session._load_registry._rss = lambda: freed() + (0 if NAME in bench.tracker.open else 100 * MIB)
+    # 200 Mo of HarnessLab, 300 of weights and 650 of KV: 1 150 without the witness, 1 250 then.
+    _record_probe(bench.paths["A"], rss_bytes=300 * MIB, kv_bytes_per_token=650 * MIB // 8192)
+    mark = get_journal().last_seq()
+    _, future = session.set_context_window(8192)
+    assert future.result() == "restored"
+    assert bench.tracker.open == {"A"} and session.state == "idle"
+    ended = _of(get_journal().events_since(mark), "model_load_ended")
+    assert ended[0]["status"] == "restored"
+    assert "A demanderait environ 950 Mo" in ended[0]["reason_text"] and session._window == before
+
+
+class LazyClassifier:
+    """A guardrail's classifier whose model loads at the first `classify`, as the real ones."""
+
+    def __init__(self, bench: Bench) -> None:
+        self.bench, self.loaded, self.seen = bench, False, []
+
+    def ensure_loaded(self, on_progress=None, cancel=None) -> None:  # noqa: ANN001
+        self.seen.append(NAME in self.bench.tracker.open)
+        self.loaded = True
+
+    def classify(self, text: str) -> Classification:
+        if not self.loaded:
+            self.ensure_loaded()
+        return Classification(detected=False, score=0.1, threshold=0.5)
+
+
+@pytest.mark.parametrize(("budget_mb", "kept"), [(1440, True), (1439, False)])
+@pytest.mark.parametrize("install", [False, True])
+def test_a_guardrail_load_releases_the_witness_when_memory_lacks(
+    tmp_path, budget_mb, kept, install
+):
+    """200 Mo of HarnessLab, 300 of A, 440 of the witness and 500 for the guardrail: 1 440."""
+    bench = _loaded(tmp_path, budget_mb)
+    guardrails = bench.session._guardrails
+    classifier = LazyClassifier(bench)
+    guardrails._factories = {"injection": lambda: classifier}
+    guardrails.set_mode("injection", "flag")
+    if install:
+        guardrails.install_injection(lambda done, total: None)
+    (verdict,) = guardrails.check("input", "bonjour")
+    assert verdict.status == "active"
+    assert classifier.seen == [kept]
+    assert bench.state()[0] == ("loaded" if kept else "ready")
+
+
+def test_the_witness_is_never_offered_as_a_chat_model(monkeypatch):
+    root = config.models_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    for name in (f"{NAME}.gguf", "granite-4.0-350m-Q4_K_M.gguf"):
+        (root / name).write_bytes(b"GGUF")
+    monkeypatch.setattr(discovery, "_ollama_candidates", lambda: [])
+    monkeypatch.setattr(discovery, "_server_candidates", lambda cfg: [])
+    listed = {c.name for c in discovery.discover() if c.source == "models_dir"}
+    assert listed == {"granite-4.0-350m-Q4_K_M.gguf"}
 
 
 def test_the_witness_is_never_closed_under_a_calculation(tmp_path, monkeypatch):
