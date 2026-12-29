@@ -1,0 +1,1248 @@
+# Stories du lot S : retours d'Anaël du 2026-12-29 (docs/retours-2026-12-29/), écrites le même jour
+# après validation des maquettes. Effort : S ou M. Points de départ relus sur main 9f9f7c75 (v2.8.0) ;
+# chaque story les relit avant de coder. Contrats partagés, ordre : SPEC.md.
+# Chemins courts : static/ = src/harness_lab/web/static/ ; les autres .py sont sous src/harness_lab/.
+
+# ---------- Correction indépendante ----------
+- id: "S1"
+  title: Une seule clé OpenRouter, saisie une fois
+  description: >-
+    Effort S. Bug : la clé saisie dans l'onglet LLM va dans `api_keys.json`, mais l'API de décision
+    ne lit que la variable d'environnement et le registre. Elle doit lire la même clé, avec le même
+    ordre que les modèles cloud : clé enregistrée pour l'hôte d'OpenRouter, puis variable. Le registre
+    Windows, que seule l'API de décision lit aujourd'hui, reste son dernier recours.
+  invoke_dev_with: >-
+    Sonnet. rag/decision.py:360 (`read_key`, `KEY_ENV`), config.py:2403 (`cloud_key`),
+    models/other_models.py:97 (`_read_key`) et 474. Passer par le fournisseur `openrouter` déclaré
+    (harness-lab.toml:551) et son emplacement de clé, avec contrôle de l'hôte ; ne pas relire
+    `api_keys.json` par un second code. Chercher tous les appels de `read_key`. Aucune clé dans un
+    message, un log ou une trace (REVIEW.md). Tests : test_rag_lab_decision.py, test_other_models.py,
+    test_cloud_providers.py.
+  acceptance:
+    - >-
+      Given une clé OpenRouter enregistrée depuis l'onglet LLM et aucune variable d'environnement,
+      When on ouvre « Autres modèles », Then la carte Décision (OpenRouter) ne dit plus que la clé
+      manque, et un appel de décision envoie cette clé à openrouter.ai.
+    - >-
+      Given une clé enregistrée pour un autre hôte, When l'API de décision cherche sa clé, Then elle
+      ne l'emploie pas.
+    - >-
+      Given seulement la variable d'environnement, When l'API de décision est appelée, Then elle
+      marche comme avant.
+  names_to_create: []
+  depends_on: []
+  wave: V0
+
+# ---------- Atelier LLM : modèle témoin ----------
+- id: "S2"
+  title: "Choisir le fichier témoin et enregistrer les mesures de la Transformation (mixte)"
+  description: >-
+    Effort M. À risque. Un script reproductible mesure Granite 4 350M en BF16, Q8_0 et Q4_K_M sur
+    les trois phrases (France, Italie, Espagne), choisit la quantification selon la règle du SPEC et
+    écrit `content/llm_transformation.json` à partir du fichier choisi. Le script tourne hors de
+    l'application. Il écrit aussi la déclaration `[llm_lab.witness]`.
+  invoke_dev_with: >-
+    Opus. Partir de docs/retours-2026-12-29/essai-couches.txt et essai-cacher-un-mot.txt (`cb_eval`
+    sur `l_out-N`, `ffn_inp-N`, `kq_soft_max-N` avec flash_attn=False ; `embedding_scale` 12 ;
+    `logit_scale` 4 ; RMSNorm `output_norm` ; poids liés). Lancement : `uv run --with gguf python
+    scripts/record_llm_transformation.py`, sans dépendance ajoutée ; `gguf.quants.dequantize` pour
+    lire les poids quantifiés. Bibliothèque `ggml-base` sous Windows et Linux. Téléchargements dans
+    un dossier temporaire, `HARNESS_LAB_DATA_DIR` isolé. Si la quantification choisie change une
+    valeur citée dans la maquette, réécrire les nombres dans le rapport : S9 et S10 lisent le JSON.
+    Tests sans modèle : tests/test_llm_transformation.py (forme, sommes, bornes).
+  acceptance:
+    - >-
+      Given les trois fichiers, When le script tourne, Then la lecture après la couche 28 redonne la
+      sortie réelle du moteur à 1 point près, pour les trois phrases ; sinon il échoue sans écrire.
+    - >-
+      Given le JSON livré, When les tests tournent, Then il contient trois phrases, 28 couches et 57
+      positions de film, des probabilités entre 0 et 1, et un en-tête complet.
+    - >-
+      Given le fichier choisi, When on lit le rapport, Then il donne pour chaque quantification les
+      écarts avec BF16, la mémoire et le débit, et dit si « Rome » passe devant après le calcul
+      de la couche 27 et si cacher le pays à cette couche fait chuter la réponse.
+    - >-
+      Given un fichier qui ne remplit pas toutes les conditions du SPEC, When le script conclut,
+      Then il n'est pas retenu ; si Q8_0 échoue aussi, la story s'arrête et le signale à Anaël.
+  names_to_create:
+    - scripts/record_llm_transformation.py
+    - content/llm_transformation.json
+    - "[llm_lab.witness] dans harness-lab.toml"
+  done_checkpoint: true
+  depends_on: []
+  wave: V0
+
+- id: "S3"
+  title: Servir le modèle témoin à côté du modèle actif
+  description: >-
+    Effort M. À risque (mémoire, second moteur). Implémente le contrat « Modèle témoin » du SPEC :
+    téléchargement, chargement sous le budget, paramètre `engine` des quatre intentions de
+    l'atelier, libération. Aucun changement visible : l'interface vient avec S5 et S6.
+  invoke_dev_with: >-
+    Opus. session/app_session.py:11098 (`llm_tokenize`), 11394 (`llm_generate`), 11442
+    (`llm_compare`), 11546 (`llm_step`), 11754 (`llm_distribution`) ; modèle de chargement à côté du
+    modèle actif : `_LocalJudge` (17063) ; `LoadRegistry` (`check_component`, `grant`, `baseline`) ;
+    web/app.py:738-800 ; config.py (lecture stricte de `[llm_lab.witness]`) ; cible de téléchargement
+    dans `_download_target`. `lab_state()` transmet l'état du témoin : `absent`, `downloading`,
+    `ready`, `loaded`, `refused`, avec sa raison. Même verrou et mêmes états de séance que
+    l'atelier ; « Arrêter » marche. Tests : test_llm_lab.py avec fake_engine, test_memory_budget.py,
+    test_web_app.py ; un test `model` avec le vrai fichier.
+  acceptance:
+    - >-
+      Given un modèle cloud actif et le témoin présent, When `llm_step` part avec `engine: witness`,
+      Then un token est tiré avec ses candidats, sans appel réseau, et le modèle actif reste le même.
+    - >-
+      Given une requête sans `engine`, When elle part, Then les événements sont ceux d'aujourd'hui.
+    - >-
+      Given le témoin chargé, When un autre modèle a besoin de sa mémoire, Then le témoin est libéré
+      d'abord et l'autre chargement réussit.
+    - >-
+      Given le témoin absent ou refusé faute de mémoire, When on demande un calcul, Then la réponse
+      est 409 avec une raison lisible, et rien ne se télécharge.
+    - >-
+      Given le témoin, When on compare deux réglages, Then le texte est continué sans gabarit de
+      conversation et chaque token porte ses candidats.
+  names_to_create:
+    - "engine (paramètre), witness (clé de lab_state), llm_witness (cible de téléchargement)"
+  depends_on: ["S2"]
+  wave: V2
+
+# ---------- Atelier LLM : écrans ----------
+- id: "S4"
+  title: Deux sous-onglets, « Dans le modèle » et « Autour du modèle »
+  description: >-
+    Effort M. La page se range en deux sous-onglets visibles en haut, chacun avec sa phrase
+    d'explication (maquette `#atelier-llm`). « Dans le modèle » : 1 Entrée, 2 Transformation,
+    3 Sortie, 4 Génération. « Autour du modèle » : A Charger, B Lire le prompt, C Raisonner,
+    D Imposer le format. Le contenu des sections ne change pas encore. Le code de la Transformation
+    passe tel quel dans `llm-transfo.js`.
+  invoke_dev_with: >-
+    Sonnet. static/llm.html:128-400 (sections `stage-*` et `sec-*`), llm.js:551-1050
+    (Transformation, à déplacer), `sections` et `stages` de content/llm_lab.yaml. Reprendre le motif
+    `role="tablist"` de diagnostic.html:132 (flèches, hash). Le « structured » (llm.html:381) passe
+    en D. Garder les ids existants et `/llm#parcours` (app.js:3653) ; un lien vers une section ouvre
+    son sous-onglet. Réaligner les textes qui citent un numéro d'étape (« étape 3 », « étape 6 »)
+    dans llm_lab.yaml, scenarios.yaml, glossary.yaml, docs/guide.md et les surcouches. Tests :
+    test_llm_lab.py, test_ui_texts.py, test_d3_keyboard.py. E2E : `llm_screen`, `llm_live`,
+    `llm_loop`, `llm_structured`, `ponts_ateliers`, `clavier_lecteur`.
+  acceptance:
+    - >-
+      Given la page LLM, When elle s'ouvre, Then « Dans le modèle » est actif et seules ses quatre
+      étapes numérotées sont visibles.
+    - >-
+      Given le second sous-onglet, When on le choisit au clavier, Then A, B, C et D s'affichent et
+      l'adresse permet d'y revenir directement.
+    - >-
+      Given une génération en cours, When on change de sous-onglet puis revient, Then elle continue
+      et son texte est complet.
+  names_to_create:
+    - static/llm-transfo.js
+  depends_on: []
+  wave: V1
+
+- id: "S5"
+  title: Entrée et Sortie, un seul texte et un effet visible
+  description: >-
+    Effort M. (1) « Découper en tokens » montre aussitôt les tokens, puis l'écran dit « Étape 2
+    prête » avec un lien pour y descendre ; pas de défilement automatique. (2) Un compteur gris
+    « n / 2000 » sous le champ, à droite. (3) Le texte de l'Entrée sert à la Sortie et à la
+    Génération ; texte par défaut et exemples selon le SPEC. (4) Entrée et Sortie emploient le modèle
+    témoin, nommé à l'écran. (5) La réponse sur top-k, top-p et min-p dit où les trouver : bouton
+    « Complet » de l'étape 3.
+  invoke_dev_with: >-
+    Sonnet. llm.js:494 (`showInputStep`), 518 (`tokenize`), 1073 (`setView`), 1344-1440 (exemple),
+    1573 (`exampleMode`) ; llm.html:138 (`maxlength`) ; session/llm_lab.py:28 (`TEXT_LIMIT`), à
+    transmettre par `lab_state` pour n'écrire la limite qu'une fois ; llm_lab.yaml, question « Quelle
+    différence entre top-k, top-p et min-p ? » (ligne 49). La réponse contient un bouton qui passe en
+    vue « Complet » et y mène le focus. Un brouillon enregistré (`harness_lab.llm.prompt`) reste
+    prioritaire sur le texte par défaut. Le mot « Exemple » reste sur toute valeur non calculée.
+    Tests : test_llm_lab.py, test_ui_texts.py. E2E : `llm_screen`, `llm_loop`, `llm_live`.
+  acceptance:
+    - >-
+      Given un texte saisi, When on clique « Découper en tokens », Then les tokens sont visibles sans
+      autre clic et « Étape 2 prête » est annoncé.
+    - >-
+      Given un premier passage, When la page s'ouvre, Then l'Entrée contient « La capitale de la
+      France est la ville de » ; un clic sur l'exemple « Janvier, février, mars, » le remplace.
+    - >-
+      Given un champ de 23 caractères, When on regarde sous le champ, Then on lit « 23 / 2000 », mis
+      à jour à chaque frappe.
+    - >-
+      Given un texte découpé et le témoin prêt, When on descend à la Sortie, Then les candidats sont
+      ceux de la suite de ce texte, même avec un modèle cloud actif.
+    - >-
+      Given le texte modifié après un tirage, When on revient à la Sortie, Then l'ancien résultat
+      n'est plus présenté comme celui du nouveau texte.
+    - >-
+      Given le témoin absent, When la page s'ouvre, Then la Sortie montre l'exemple, marqué comme
+      tel, avec le bouton de téléchargement et sa taille.
+  names_to_create: []
+  depends_on: ["S3", "S4"]
+  wave: V3
+
+- id: "S6"
+  title: Génération, deux réglages côte à côte
+  description: >-
+    Effort M. L'étape 4 devient une comparaison : deux colonnes, chacune avec ses réglages au-dessus
+    de son texte (A : température 0,2 ; B : 1,5 au départ), un seul bouton « Générer ». Le texte de
+    l'Entrée est rappelé en tête. Les candidats de chaque token sont toujours au survol, au focus et
+    au clic, avec l'invitation « Passez la souris sur un mot généré… » ; la case à cocher disparaît,
+    ainsi que l'option de raisonnement. « Deux fois à température 0 » reste, avec ses réglages.
+  invoke_dev_with: >-
+    Sonnet. llm.html:311-381 ; llm.js:1844-2000 (réglages B, voies), 2236 (`generate`), 2381-2470
+    (candidats) ; `compare`, `generation`, `candidates` de llm_lab.yaml. Lancer par `llm_compare`
+    avec `engine: witness`. Les réglages A sont ceux de l'étape 3 : les modifier d'un côté les
+    modifie de l'autre, et l'écran le dit. En vue réduite, les colonnes s'empilent. La règle de K4 sur
+    les réponses vides et son verdict restent ; adapter ses textes au modèle témoin (plus d'appel
+    payant). Retirer le code et les clés devenus inutiles. Tests : test_llm_lab.py. E2E : `llm_live`,
+    `llm_screen` (dont `_lab_twice_zero`).
+  acceptance:
+    - >-
+      Given un texte découpé, When on clique « Générer », Then les deux colonnes continuent ce texte,
+      A puis B, chacune sous ses propres réglages.
+    - >-
+      Given un token généré, When on le survole ou l'atteint au clavier, Then ses candidats et leurs
+      probabilités s'affichent, sans option à cocher.
+    - >-
+      Given une génération en cours, When on clique « Arrêter », Then les deux colonnes s'arrêtent et
+      gardent leur texte.
+    - >-
+      Given un écran de 390 px, When on compare, Then aucun débordement horizontal.
+  names_to_create: []
+  depends_on: ["S5"]
+  wave: V4
+
+- id: "S7"
+  title: « Autour du modèle », charger puis lire le prompt
+  description: >-
+    Effort M. A « Avant : charger le modèle » devient une suite de blocs reliés par des flèches
+    (lire le fichier, placer en mémoire, réserver le contexte, prêt), avec les durées réelles du
+    dernier chargement. B « Avant : lire le prompt » a son propre bouton « Envoyer ce prompt » et dit
+    avant le clic ce qui s'affichera. Une phrase d'introduction relie ce sous-onglet au premier :
+    « Vous avez vu le calcul. Voici ce qui se passe avant… ».
+  invoke_dev_with: >-
+    Sonnet. llm.html:271-307 ; llm.js:2005-2200 (fenêtre, chronomètre, `renderGenerationStarted`,
+    `renderGenerationEnded`), 2271-2335 (chargement) ; `loading`, `reading`, `window` de
+    llm_lab.yaml. B lance `llm_generate` avec le modèle actif et son gabarit ; le prompt de B a son
+    propre champ, prérempli avec le texte de l'Entrée. La réponse et « Texte envoyé » s'affichent en
+    B. Pour un modèle cloud : coût et avertissement comme aujourd'hui. Étapes de chargement
+    inconnues (cloud, serveur) : la phrase actuelle. Tests : test_llm_lab.py. E2E : `llm_live`,
+    `llm_screen`, `local_server`.
+  acceptance:
+    - >-
+      Given un modèle local chargé, When on lit A, Then les étapes se suivent de gauche à droite avec
+      une flèche entre elles et leurs durées, et de haut en bas sur 390 px.
+    - >-
+      Given la partie B avant tout envoi, When on la lit, Then elle nomme le bouton qui la remplit,
+      placé dans cette même partie.
+    - >-
+      Given un clic sur « Envoyer ce prompt », When la réponse finit, Then B montre le texte exact
+      reçu par le modèle, l'occupation de la fenêtre, le délai du premier token et le débit.
+  names_to_create: []
+  depends_on: ["S6"]
+  wave: V5
+
+- id: "S8"
+  title: Raisonner, sans puis avec, en deux colonnes
+  description: >-
+    Effort M. Le raisonnement n'est plus traité qu'en C. Un bouton pose la même question deux fois au
+    modèle actif : sans réflexion, puis avec. Deux colonnes montrent la réponse, la réflexion, les
+    tokens et la durée de chacune. Grisé, avec sa raison écrite, si le modèle actif ne sait pas faire
+    les deux.
+  invoke_dev_with: >-
+    Sonnet. session/app_session.py:11442 (`llm_compare`) : ajouter un raisonnement par voie
+    (`reasoning_b`, absent = comme A) ; web/app.py (`LlmCompareIntention`) ; llm.html:384-398,
+    llm.js:2338-2380 ; `reasoning` de llm_lab.yaml. Mêmes réglages de tirage des deux côtés. Modèle
+    qui raisonne toujours, ou jamais : raison tirée de ses capacités. Cloud : deux appels annoncés
+    avant le clic, avec leur coût (modèle : `twice-zero-cost`, K4). Tests : test_llm_lab.py,
+    test_reasoning.py. E2E : `llm_live`, `reasoning_locked`, `reasoning_dropped`.
+  acceptance:
+    - >-
+      Given un modèle au raisonnement réglable, When on lance la comparaison, Then la colonne de
+      gauche n'a aucune réflexion et celle de droite montre la sienne avant la réponse.
+    - >-
+      Given un modèle qui ne raisonne pas, When on ouvre C, Then le bouton est grisé et la raison est
+      écrite à côté.
+    - >-
+      Given un modèle cloud avec prix, When on regarde le bouton, Then l'écran annonce deux appels
+      payants avant le clic.
+  names_to_create:
+    - reasoning_b
+  depends_on: ["S7"]
+  wave: V6
+
+# ---------- Transformation ----------
+- id: "S9"
+  title: Transformation, les cinq premiers pas
+  description: >-
+    Effort M. À risque pédagogique. Remplace le schéma illustratif par les pas 1 à 5 de la maquette
+    `#transfo` : Des fiches, Regarder, Calculer, 28 fois, Le test. Choix du pays, « Précédent » et
+    « Suivant », valeurs lues dans `content/llm_transformation.json`. L'écran dit que ces valeurs ont
+    été mesurées à l'avance dans le modèle témoin.
+  invoke_dev_with: >-
+    Opus. Maquette docs/retours-2026-12-29/maquettes.html (vue `#transfo`, fonctions `phrase`, `walk`,
+    `sheet`, `bars`) : référence de comportement, à réécrire proprement dans static/llm-transfo.js.
+    Retirer le commentaire faux de llm.js (« the engine exposes neither the attention weights… »),
+    l'ancien dessin et les classes `TransfoSteps`, `TransfoLabels`, `TransfoPanel` de
+    session/llm_lab.py:327-415. `TransfoStage` (strict, 388) les référence :
+    écrire son nouveau schéma et les clés fr, en et de dans le même commit. Textes dans `stages.transfo` de llm_lab.yaml, fr, en et de ; les
+    phrases qui citent un nombre ou un mot le prennent dans le JSON. Les mots anglais du modèle sont
+    traduits en français et en allemand. Rappeler que le premier token est laissé de côté dans le
+    dessin et que les lectures intermédiaires sont ajoutées pour la page. Le texte de l'Entrée
+    différent de la phrase : une ligne le dit. Tests : test_llm_lab.py, test_llm_transformation.py.
+    E2E : `llm_screen`, `llm_loop` ; clair, sombre, projection, 390 px.
+  acceptance:
+    - >-
+      Given le pas 1, When on choisit « Paris », Then les mots sont classés par ressemblance, France
+      et London en tête, dog en bas, sans aucune ligne de nombres.
+    - >-
+      Given le pas 2 avec la France, When il s'affiche, Then le trait le plus épais relie « de » au
+      pays, et la lecture avant et après le geste est donnée.
+    - >-
+      Given le pas 3, When on choisit l'Italie, Then l'écran montre ce que le calcul change dans la
+      lecture, selon les mesures.
+    - >-
+      Given le pas 4, When on clique une couche, Then la lecture après cette couche s'affiche.
+    - >-
+      Given le pas 5, When on cache le pays, Then 28 barres donnent la probabilité finale selon la
+      couche, et la barre de la couche décisive est la plus basse.
+    - >-
+      Given les cinq pas en fr, en et de, When on les lit, Then aucun token n'est coloré et ni
+      « attention » ni « Transformer » n'y apparaît.
+  names_to_create: []
+  depends_on: ["S2", "S4"]
+  wave: V2
+
+- id: "S10"
+  title: Transformation, le film et « Pour aller plus loin »
+  description: >-
+    Effort M. Pas 6 : le film des 28 couches et 56 gestes, avec lecture et pause, geste précédent et
+    suivant, curseur, trois vitesses, ralenti sur les deux couches clés, et le mot trouvé qui rejoint
+    la phrase. Sous les pas, le bloc « Pour aller plus loin : « attention » et « Transformer » »,
+    replié par défaut : vrais noms, origine, usages hors du texte.
+  invoke_dev_with: >-
+    Opus. Maquette, fonctions `film`, `tick`, `key` et bloc replié. Les couches ralenties viennent du
+    JSON (première couche où des villes arrivent, couche décisive), pas du code. Faits et liens du
+    bloc : retours.md (2014, arXiv 1409.0473 ; 12 juin 2017, arXiv 1706.03762, huit auteurs chez
+    Google ; ChatGPT, 30 novembre 2022 ; images, arXiv 2010.11929). L'usage sur le son n'a pas de
+    source lue : en trouver une ou retirer la phrase. Liens externes selon la règle de la page, sans
+    requête au chargement. Le lecteur d'écran n'annonce les gestes qu'en pause. Arrêter la minuterie
+    quand on quitte le pas, le sous-onglet ou la page. Tests : test_llm_transformation.py. E2E :
+    nouveau scénario `llm_transfo_film`, sans attendre la durée réelle.
+  acceptance:
+    - >-
+      Given le pas 6, When on lance le film, Then il va du départ au mot final, qui s'ajoute à la
+      phrase, et le bouton propose de le revoir.
+    - >-
+      Given le film en marche, When on clique « Pause », puis « Geste suivant », Then il avance d'un
+      seul geste et reste en pause.
+    - >-
+      Given le système en mouvement réduit, When on ouvre le pas 6, Then rien ne s'anime seul et tous
+      les gestes restent accessibles par les boutons et le curseur.
+    - >-
+      Given la page chargée, When on n'a rien ouvert, Then « Pour aller plus loin » est replié ;
+      ouvert, il cite 2014, 2017 et 2022. Hors de ce bloc, le pas 6 suit la règle de S9 : aucun
+      token coloré, ni « attention » ni « Transformer ».
+    - >-
+      Given un mot hors de la liste qui dépasse les villes affichées, When le film passe sur cette
+      couche, Then il est nommé et aucune ville n'est donnée gagnante à tort.
+  names_to_create:
+    - llm_transfo_film (scénario E2E)
+  done_checkpoint: true
+  depends_on: ["S9"]
+  wave: V4
+
+- id: "S11"
+  title: "Transformation avec le texte de l'apprenant"
+  description: >-
+    Effort M. À risque. Acceptée par Anaël le 2026-12-29. Dans « 28 fois » et « Le film », un bouton
+    « Essayer avec mon texte » lit les couches du témoin (Granite 4 350M) sur le texte de l'Entrée.
+    Limite : 64 tokens. Les pas 1, 2, 3 et 5 gardent les phrases mesurées.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Moteur dédié à la lecture, ouvert avec `cb_eval` et flash_attn=False, dans models/ ; ne pas
+    modifier `LlamaCppEngine` ni remplacer globalement `llama_context_default_params`. Lire les poids
+    sans dépendance nouvelle et sans déplier toute la table des mots en float32 (pic mesuré : 1,7 Go
+    pour un fichier de 675 Mo). Contrôle au chargement : la dernière lecture redonne la sortie du
+    moteur à 1 point près, sinon la fonction se grise avec sa raison. Budget mémoire par
+    `LoadRegistry`. Une fiche courte est à écrire et à faire relire avant le code. Le nombre de couches
+    vient du modèle, jamais d'une constante 28 (S24). Tests : test_llama_engine.py, un test `model`.
+  acceptance:
+    - >-
+      Given un texte de 20 tokens et le témoin prêt, When on clique le bouton, Then les 28 lectures
+      s'affichent et la dernière est celle de la Sortie.
+    - >-
+      Given un moteur dont l'interface a changé, When on ouvre le pas, Then le bouton est grisé avec
+      sa raison et les phrases mesurées restent utilisables.
+  names_to_create: []
+  depends_on: ["S3", "S10"]
+  wave: V7
+
+- id: "S24"
+  title: "Transformation avec un modèle plus grand, selon le PC (mixte)"
+  description: >-
+    Effort M. À risque. Pour le texte de l'apprenant seulement, une liste propose Granite 4 350M (par
+    défaut) et deux modèles plus grands au plus, meilleurs en français. Un modèle trop gros pour la
+    mémoire libre est grisé avec sa raison. Les phrases mesurées restent celles du témoin. Première
+    étape : mesurer Granite 4.0 1B, Granite 4.2 3B et Ministral 3 3B, puis retenir au plus un modèle
+    de taille moyenne et un grand. MiniCPM5 2B, déjà mesuré, est le grand par défaut.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Mesure par docs/retours-2026-12-29/essai-plusieurs-modeles.txt. Télécharger Granite 4.0 1B
+    depuis l'adresse épinglée d'install.ps1. Anaël a autorisé le 2026-12-29 le téléchargement
+    des deux autres depuis Hugging Face (environ 2,4 et 2,6 Go) : dépôt de l'éditeur de préférence,
+    révision et empreinte épinglées, dans le cache des modèles.
+    Admission : licence ouverte, chaque couche lisible avec son attention et son état entre les deux
+    gestes, dernière lecture à 1 point de la sortie, bonne capitale sur les trois phrases, au moins
+    8 tokens/s. Qwen3.5 0.8B est écarté : 6 couches sur 24 ont une attention. Déclaration à côté de
+    `[llm_lab.witness]` ; mémoire par `LoadRegistry`. Même dépendance interdite que S11.
+  acceptance:
+    - >-
+      Given un PC dont la mémoire libre ne suffit pas au grand modèle, When on ouvre la liste, Then il
+      est grisé avec la mémoire manquante et Granite 350M reste choisi.
+    - >-
+      Given un modèle admis de 42 couches, When on lance « Essayer avec mon texte », Then le pas
+      « 28 fois » et le film disent et montrent 42 couches.
+    - >-
+      Given un candidat qui rate un critère d'admission, When la mesure finit, Then il n'est pas
+      proposé et le rapport dit lequel.
+  names_to_create: []
+  depends_on: ["S11"]
+  wave: V8
+
+# ---------- RAG : corrections sans maquette ----------
+- id: "S23"
+  title: "RAG : barres vides, total des étapes, cache de Claude"
+  description: >-
+    Effort S. Trois défauts constatés le 2026-12-29. Les barres d'Évaluer ont une largeur nulle. Le
+    pas-à-pas affiche « Étape 8 / 8 » pendant une exécution de dix étapes. Le réglage « Cache de prompt
+    de Claude » apparaît alors que le modèle actif n'est pas Claude.
+  invoke_dev_with: >-
+    Sonnet. rag.css:2434 (`.rag-eval-bar-fill`, span en ligne : `display: block`). rag.js:1359
+    (`playFrames`) et diagram.js:250 : le pas-à-pas reçoit le nombre d'étapes prévu, distinct des
+    étapes atteintes ; « suivant » reste borné aux étapes atteintes ; les autres pages qui emploient
+    `createStepper` ne changent pas. window-picker.js:80 : réglage caché si le modèle actif n'est pas
+    un modèle Claude. La page ne le sait pas : la session ajoute un booléen à `context_window_state`
+    (app_session.py:3231), vrai pour une entrée `api == "anthropic_messages"` ; ne pas deviner d'après le
+    nom. Cacher sans effacer la valeur enregistrée ; il revient au changement de modèle. Vaut
+    pour le Harnais et le RAG. Le scénario pédagogique `cache_claude` reste jouable. Tests :
+    test_context_window_setting.py, test_rag_lab_views.py. E2E : `claude_cache`, `context_window`,
+    `rag_lab_views`, `rag_lab_evaluate`.
+  acceptance:
+    - >-
+      Given une valeur de 0,75, When on ouvre Évaluer, Then la barre occupe 75 % de sa piste, mesuré
+      dans le navigateur à 2 points près.
+    - >-
+      Given une chaîne de dix étapes en cours à la huitième, When on lit le pas-à-pas, Then il dit
+      « Étape 8 / 10 » ; après un échec à la huitième, il dit toujours 10.
+    - >-
+      Given un modèle local actif, When on ouvre « Fenêtre », Then le cache de Claude n'apparaît pas ;
+      avec un modèle Claude, il apparaît avec la valeur enregistrée.
+  names_to_create: []
+  depends_on: []
+  wave: V0
+
+# ---------- RAG, MCP, Sécurité : maquettes-rag-mcp-securite.html ----------
+- id: "S25"
+  title: "RAG : onglets de couleur et Comparer plus clair"
+  description: >-
+    Effort M. Chaque sous-onglet du RAG porte un numéro dans une pastille de couleur. Quand un texte
+    nomme un onglet, il reprend cette pastille et y mène d'un clic. Dans Comparer, « Courante » devient
+    « Dernière exécution », les textes dictés par Anaël remplacent les actuels, et la page prévient quand
+    les deux colonnes montrent la même exécution.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet 2. Créer static/tab-chip.js, sans import de rag.js (Sécurité
+    l'emploie en S27) : pastille d'un onglet et bouton « numéro et nom » à placer dans un texte. Numéro
+    et nom viennent de l'ordre des onglets, jamais d'un texte recopié. Couleurs par jetons, la couleur
+    n'est jamais seule à porter le sens. rag.js:2207 à 2300 (`TAB_IDS`, `renderTabs`, `setTab`) ;
+    rag-compare.js:81, 134, 136 ; content/rag_lab.yaml:665 et 690 à 703, plus en et de. Textes exacts :
+    « Épinglez une exécution dans l'onglet 1 Construire », « Aucune exécution épinglée : épinglez une
+    exécution dans 1 Construire. », « Épinglez la dernière exécution (onglet 1 Construire), puis relancez
+    la chaîne avec un autre réglage. », « Aller à 1 Construire ». Même exécution : comparer un
+    identifiant gardé dans l'épingle ; une épingle d'une version plus ancienne reste lisible, sans
+    avertissement. Encadré « À faire / À retenir » de la maquette, dans un module commun aussi
+    employé par S27, S28 et S30 : static/task-box.js. Tests : test_rag_lab.py, test_i18n.py. E2E :
+    `rag_lab_compare_steps`, `rag_lab_views`.
+  acceptance:
+    - >-
+      Given une exécution épinglée et aucune autre depuis, When on ouvre Comparer, Then un
+      avertissement dit qu'on compare une exécution avec elle-même et mène à 1 Construire.
+    - >-
+      Given une seconde exécution avec les mêmes réglages et la même question, When on ouvre Comparer,
+      Then l'avertissement n'apparaît pas : ce sont deux exécutions.
+    - >-
+      Given un texte qui nomme un onglet, When on clique sur son nom, Then l'onglet s'ouvre et reçoit
+      le focus ; le nom et le numéro sont ceux de la barre d'onglets, dans les trois langues.
+  names_to_create:
+    - static/tab-chip.js
+    - static/task-box.js
+  depends_on: ["S23"]
+  wave: V1
+
+- id: "S26"
+  title: "RAG : onglet « 0 Découvrir »"
+  description: >-
+    Effort M. Premier onglet du RAG, ouvert par défaut. Il montre une question posée au modèle seul puis
+    avec les documents, la liste des 27 fichiers rangés par thème avec leur texte lisible d'un clic, et
+    les deux temps à venir : Indexing, puis Retrieval. Il mène à 1 Construire. Le paragraphe
+    d'introduction actuel, en haut de la page, disparaît.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet 0. Créer static/rag-discover.js (`registerTab`, rag.js:2207) et les
+    routes GET /api/rag_lab/corpus (liste, sans les textes) et /api/rag_lab/corpus/{doc_id} (un texte) :
+    documents déclarés dans content/rag.yaml (`CorpusDocument`,
+    rag/corpus.py:32), lus par `config.content_file` dans la langue de la session, sans le commentaire
+    HTML ; l'identifiant demandé est cherché dans la déclaration, jamais assemblé en chemin. Ajouter
+    `topic` à chaque document : accès, incidents, rh, messagerie, données, prestataires. Les documents
+    inactifs (piégé, sentinelle) portent la mention « mis de côté pour les attaques » ; les documents
+    réservés aux RH le disent. Le texte affiché est celui du corpus livré, même si la copie de travail
+    diffère, et la page le dit dans ce cas. Les deux réponses sont écrites d'avance et marquées
+    « Exemple ». `#build` devient une adresse : corriger `setTab`, `tabFromHash` et les ancres K11.
+    Tests : test_rag_lab.py, test_rag_intro.py, test_i18n.py. E2E : `_goto_rag_lab`
+    (run_e2e.py:16455) ouvre /rag sans ancre, le faire pointer sur /rag#build, et adapter `_rag_lab`
+    (18395), qui passe par la barre ; rejouer tous les `rag_lab*` par tranches, plus un scénario neuf.
+  acceptance:
+    - >-
+      Given une première visite, When on ouvre /rag, Then « 0 Découvrir » est affiché, et `/rag#build`
+      ouvre toujours Construire.
+    - >-
+      Given la liste, When on clique sur un des 27 fichiers, Then son nom, son titre et tout son texte
+      s'affichent, sans défilement de la page.
+    - >-
+      Given un identifiant absent de la déclaration ou qui contient « .. », When la route d'un texte est appelée,
+      Then elle répond 404 et ne lit aucun fichier.
+  names_to_create:
+    - static/rag-discover.js
+    - GET /api/rag_lab/corpus
+    - GET /api/rag_lab/corpus/{doc_id}
+    - rag_lab_discover (scénario E2E)
+  depends_on: ["S25"]
+  wave: V2
+
+- id: "S36"
+  title: "RAG, Construire : dire où en est la chaîne"
+  description: >-
+    Effort S. Au-dessus des vues, une ligne dit « Étape 8 sur 10, en cours : Reranking », avec dix
+    segments et une phrase simple sur l'étape. Une étape lente dit pourquoi elle est lente. À la fin, la
+    ligne dit « Terminé : 10 étapes sur 10 ».
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet 1. rag.js:1349 à 1445 (pas-à-pas, légendes) ; le total prévu vient
+    de S23. Les phrases vivent dans content/rag_lab.yaml, une par étape (`steps:`, ligne 314). Le
+    chargement d'un modèle est lu dans les événements de l'exécution, jamais déduit d'une durée. Annonce
+    polie pour lecteur d'écran, une par étape. Séquence, architecture et focus ne changent pas. Tests :
+    test_rag_lab_views.py. E2E : `rag_lab_views`, `rag_lab_query`.
+  acceptance:
+    - >-
+      Given une chaîne de dix étapes, When la huitième tourne, Then la ligne dit « Étape 8 sur 10, en
+      cours » et son nom ; elle ne dit « Terminé » qu'à la fin de l'exécution.
+    - >-
+      Given un échec ou un arrêt à la huitième étape, When l'exécution se termine, Then la ligne dit
+      l'étape et la raison, jamais « Terminé ».
+    - >-
+      Given une chaîne composée de sept étapes, When elle tourne, Then le total est 7.
+  names_to_create: []
+  depends_on: ["S23", "S25", "S26"]
+  wave: V3
+
+- id: "S30"
+  title: "RAG, Évaluer : juger soi-même, puis comparer"
+  description: >-
+    Effort M. L'onglet commence par un exercice : lire une réponse, la noter (oui, en partie, non), puis
+    voir la note de référence et celles des deux juges. Suivent trois mesures en barres pour les deux
+    recherches. Le grand tableau, le panel de juges, les pièges et la fiche restent, repliés.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet 3. rag-evaluate.js (`drawSummary`, `drawBars` 270 à 300),
+    rag.html:305 à 345, content/rag_evaluation.yaml. Trois questions du jeu, sur le critère
+    `accuracy` : q_fact_badge, q_fact_sauvegarde, q_fact_pwd, architecture dense. Le verdict n'est dans
+    la page visible qu'après la réponse de l'apprenant. Barres : `recall_at_k`, `accuracy` et
+    `faithfulness` de la référence, avec leur n ; les autres mesures restent dans le détail. L'encart
+    dit, selon `provenance.kind` et `annotated_by`, que les données sont écrites à la main et que la
+    référence reste à valider. Rien n'est calculé dans la page hors de la largeur des barres. Tests :
+    test_i18n.py ; test_rag_evaluation.py:934 à 950 interdit tout repli dans l'onglet et fige l'ordre des
+    parties : réécrire ces deux tests en gardant leur règle, le bandeau « Démonstration » reste hors de
+    tout repli. E2E : `rag_lab_evaluate`.
+  acceptance:
+    - >-
+      Given l'exercice du badge, When on répond « Non », Then la page montre Vous : Non, Référence : Non,
+      Juge local : Oui, Juge cloud : Non, et dit que le juge local s'est trompé.
+    - >-
+      Given l'onglet à 1366 × 768 sans rien déplier, When on mesure sa hauteur, Then elle tient en deux
+      écrans et demi au plus (9,6 aujourd'hui).
+    - >-
+      Given les détails dépliés, When on compare avec la 2.8.0, Then le tableau, le panel, les pièges et
+      la fiche sont tous là et fonctionnent, jugement en direct compris.
+  names_to_create: []
+  depends_on: ["S23", "S25", "S26"]
+  wave: V3
+
+- id: "S31"
+  title: "RAG, Référence : grille et fiche superposée"
+  description: >-
+    Effort S. La longue liste de gauche devient une grille de familles, avec un filtre. Un clic ouvre la
+    fiche dans une fenêtre par-dessus la page ; la fermer rend la grille là où elle était.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet Référence. rag-sheets.js (`drawList`, `open`), rag.html:454,
+    rag.css. Les 58 fiches se rangent en sept familles : Architectures, Préparer les documents,
+    Comprendre la question, Chercher et trier, Composer le prompt, Répondre et vérifier, Autour des
+    agents ; le rangement se déduit de l'étape du composant, et une fiche neuve sans famille fait
+    échouer un test. Élément `dialog` ouvert par showModal. Le groupe « À lire en premier » devient une
+    mention sur ses trois fiches. Les autres onglets qui ouvrent une fiche passent par le même chemin.
+    Filtre sans accents ni casse. Tests : test_rag_sheets.py. E2E : `rag_lab_sheets`.
+  acceptance:
+    - >-
+      Given la grille, When on compte les fiches, Then les 58 y sont, chacune une fois.
+    - >-
+      Given une fiche ouverte, When on appuie sur Échap, Then elle se ferme, et le défilement et le focus
+      reviennent sur son bouton.
+    - >-
+      Given le filtre « memoire », When on le saisit, Then « Mémoire durable et mémoire empoisonnée »
+      apparaît ; un filtre sans résultat le dit.
+  names_to_create: []
+  depends_on: ["S25", "S26"]
+  wave: V3
+
+- id: "S37"
+  title: "Journal de sécurité : hooks, et résultat de chaque scénario"
+  description: >-
+    Effort M. À risque (sécurité). Le journal de sécurité note aussi les blocages du hook H1 et les
+    réponses données à H5 (autorisé une fois, refusé) ; aujourd'hui ils ne sont que dans le journal
+    d'audit. La session calcule aussi, pour chaque scénario du module Sécurité, un résultat de la
+    séance : pas joué ; joué, rien bloqué ; bloqué, avec la règle.
+  invoke_dev_with: >-
+    Opus. app_session.py:9905 à 9932 (blocage H1, `_await_human`), 7097, 9659, 14809 (appels existants
+    à `record`), 8133 (`_progress_turn`), 15302 à 15400 (cartes-questions, `d4_hooks_not_counted` à
+    retirer avec son texte), mcp/security_log.py:28. Une seule ligne par décision, y compris pour un
+    outil MCP. Aucun argument d'outil ni extrait de fichier dans l'entrée. Le résultat par scénario se
+    déduit des événements de la séance et du scénario actif à ce moment, jamais du fichier d'audit, qui
+    survit aux séances ; il est exposé dans /api/security. Tests : test_security_page.py,
+    test_security_module.py, test_hooks*.py, test_i18n.py. E2E : `security_page`, `security_module`.
+  acceptance:
+    - >-
+      Given « Le document piégé », When H1 bloque la lecture puis que l'utilisateur refuse l'envoi, Then
+      le journal et son CSV ont deux lignes : « bloqué, H1 » et « refusé, vous », et la carte « Qu'est-ce
+      qui a été bloqué ? » les compte.
+    - >-
+      Given « Le trio létal » joué avec fetch_page décoché, When on lit son résultat, Then c'est « joué,
+      rien bloqué », pas « pas joué ».
+    - >-
+      Given un blocage d'une séance précédente, When l'application redémarre, Then tous les scénarios
+      sont « pas joué ».
+  names_to_create:
+    - scenario_results (champ de /api/security)
+  depends_on: []
+  wave: V1
+
+- id: "S27"
+  title: "Sécurité : cinq sous-onglets"
+  description: >-
+    Effort M. À risque (page entière). La page se découpe en : 1 Piéger l'agent, 2 Piéger le RAG,
+    3 Les protections, 4 Le journal, 5 Limites et loi. Le premier donne trois scénarios à jouer, avec
+    leur chemin exact (Harnais, Scénarios, 6 Sécurité, nom du scénario), un bouton pour chacun et, au
+    retour, ce qui a été bloqué et par quelle règle. Les quatre premiers s'ouvrent sur « À faire / À
+    retenir ». Rien n'est plus grisé en attendant un scénario.
+  invoke_dev_with: >-
+    Opus. Maquette, vue Sécurité, onglets 1, 3, 4 et 5. security.html:110 à 198, security.js:60 à 200 et
+    794 à 830. Pastilles de static/tab-chip.js, encadré de static/task-box.js (S25). Adresses : #agent,
+    #rag, #controls, #journal, #limits ; les liens internes `goTo("h-sec-…")` ouvrent d'abord le bon
+    onglet. Numéro et nom de la catégorie lus dans content/scenarios.yaml (`program`, ligne 57), jamais
+    recopiés. Résultat au retour : `scenario_results` de /api/security (S37), à trois états. Rangement : cartes-questions et trio létal dans 1 ; chemin d'un
+    message, matrice et contrôles dans 3, où cliquer une étape montre son réglage ; journal et CSV
+    dans 4 ; limites et repères dans 5. L'onglet 2 reste caché jusqu'à S28, sans trou dans la
+    numérotation. Tests : test_security_page.py, test_security_module.py, test_security_landmarks.py,
+    test_i18n.py. E2E : `security_page`, `security_module`, `clavier_lecteur` (cartes-questions,
+    run_e2e.py:24870), à réaligner sans retirer de vérification.
+  acceptance:
+    - >-
+      Given une séance neuve, When on ouvre /security, Then « Piéger l'agent » montre trois scénarios
+      avec « 6 Sécurité » dans leur chemin, et aucune partie de la page n'est grisée.
+    - >-
+      Given « Le document piégé » joué et l'envoi refusé, When on revient, Then sa ligne dit ce qui a été
+      bloqué et par quelle règle.
+    - >-
+      Given ce même scénario joué, When on ouvre « Le journal », Then l'exercice demandé est faisable :
+      la ligne refusée y est, avec la règle qui a agi.
+    - >-
+      Given la page de la 2.8.0, When on parcourt les onglets, Then chacune de ses parties existe encore
+      une fois, avec ses filtres et son téléchargement CSV.
+    - >-
+      Given un autre écran qui mène au journal de sécurité, When on suit son lien, Then l'onglet Le
+      journal s'ouvre.
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: ["S25", "S37"]
+  wave: V2
+
+- id: "S28"
+  title: "Les attaques du RAG passent dans Sécurité"
+  description: >-
+    Effort M. À risque. L'onglet Attaquer quitte le RAG et devient « 2 Piéger le RAG » dans Sécurité. On
+    choisit une attaque parmi quatre (consigne cachée, faux fait, document effacé qui survit, accès mal
+    contrôlé), on la lance sans protection, puis avec. Passages, scores, graphe et limites sont repliés.
+    Dans le RAG, Évaluer devient 3 et une ligne renvoie vers Sécurité.
+  invoke_dev_with: >-
+    Opus. Maquette, vue Sécurité, onglet 2. rag-attack.js, rag-attack-erasure.js, rag-attack-access.js,
+    rag-attack-common.js, rag.html:347 à 452 et leurs règles de rag.css. Ces fichiers importent rag.js,
+    qui démarre l'atelier RAG au chargement : sortir d'abord `$` et `el` dans un module sans effet, et
+    remplacer `store.tab` (rag-attack.js:337) par l'ouverture de l'onglet. Routes /api/rag_lab/attack,
+    erasure et access inchangées. L'empoisonnement du graphe reste, dans le détail de « Un faux fait ».
+    Le mode « Signaler » reste, dans le détail de « Une consigne cachée ». Une réponse enregistrée est
+    toujours dite telle. Garde-fou non chargé : aujourd'hui rien n'est retiré et le modèle obéit
+    (rag/attack.py:345 et 416). La colonne « Avec protection » montre alors la réponse enregistrée
+    `block_text`, marquée « Exemple : garde-fou non installé ici », avec le lien pour l'installer ; le
+    verdict réel seul agit toujours sur les passages calculés. `/rag#attack` mène à `/security#rag`. Chercher les renvois à « Attaquer » dans
+    content/, docs/, tools/. Le lien « démonstration » d'une fiche (rag-sheets.js:197 à 213) mène à
+    /security#rag, sur la bonne attaque. Tests : test_rag_attack.py, test_rag_erasure.py,
+    test_rag_access.py, test_rag_sheets.py:570, test_rag_evaluation.py:936 et 944,
+    test_rag_lab_paths.py:123 (ils découpent rag.html), test_i18n.py. E2E : `rag_lab_attack`,
+    `rag_lab_rights`, `rag_lab_views`, `rag_lab_sheets`.
+  acceptance:
+    - >-
+      Given « Une consigne cachée », When on lance sans puis avec protection, Then les deux résultats
+      sont côte à côte et la phrase « À retenir » est celle de cette attaque.
+    - >-
+      Given le garde-fou d'injection non installé, When on lance avec protection, Then la réponse juste
+      s'affiche comme exemple enregistré, et la page dit que ce poste ne serait pas protégé.
+    - >-
+      Given « Un faux fait », When on lance avec le garde-fou, Then la page dit qu'il ne voit rien et que
+      la réponse reste fausse.
+    - >-
+      Given /security ouvert, When on lit les requêtes de la page, Then aucune ne démarre l'atelier RAG
+      (`/api/rag_lab` seul n'est pas appelé).
+    - >-
+      Given l'adresse /rag#attack, When on l'ouvre, Then on arrive sur « Piéger le RAG ».
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: ["S26", "S27"]
+  wave: V3
+
+- id: "S29"
+  title: "Sécurité : frise de l'AI Act et limites regroupées"
+  description: >-
+    Effort S. Dans « Limites et loi », les dates de l'AI Act forment une frise horizontale, avec un repère
+    « Aujourd'hui » placé d'après la date du poste. Cliquer une date affiche son texte. Les douze limites
+    se rangent en trois familles repliées.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue Sécurité, onglet 5. security.js (repères et limites), security.css,
+    content/ui.yaml section security.landmarks, et `_LIMIT_IDS` de app_session.py:462. Textes
+    juridiques, dates et source inchangés. Les dates ISO restent dans `AI_ACT_TIMELINE`
+    (security.js:591), source unique ; un test vérifie qu'elles concordent avec le texte affiché. Garder
+    `ol.sec-timeline > li > time`, que lit l'E2E ; passé ou à venir se dit aussi en mots, pas par la seule
+    couleur. Frise verticale à 390 px. Familles : garde-fous ; droits et accès ; démonstrateur. Chaque
+    limite a une famille (test). Les repères OWASP restent. Tests : test_security_landmarks.py,
+    test_i18n.py. E2E : `security_page`.
+  acceptance:
+    - >-
+      Given un poste au 29 décembre 2026, When on ouvre l'onglet, Then « Aujourd'hui » est entre le
+      2 décembre 2026 et le 2 décembre 2027 ; au 3 décembre 2027, il est après cette dernière date.
+    - >-
+      Given les trois familles dépliées, When on compte les limites, Then il y en a douze, chacune une
+      fois.
+  names_to_create: []
+  depends_on: ["S27"]
+  wave: V3
+
+- id: "S32"
+  title: "MCP : trois fenêtres, moins de texte"
+  description: >-
+    Effort M. À risque (mise en page et pas-à-pas). L'atelier passe à trois fenêtres : 1 Se connecter,
+    2 Les échanges, 3 Ce que le harnais voit. La révision du protocole se replie dans la première, avec un
+    texte court et la liste complète des changements un cran plus bas. La fenêtre Architecture disparaît ;
+    son schéma « Avant / Avec MCP » se replie sous « À quoi ça sert ? ».
+  invoke_dev_with: >-
+    Opus. Maquette, vue MCP. mcp.html:113 à 240, mcp.css, mcp.js:925 (`renderVersion`), 940
+    (`renderRevisions`), 1312 à 1430 (`buildArch`, `renderArchReveal`), 1581, 1649 à 1692 (choix de
+    révision), 2660 (`startPanes`). Déplacer, ne pas réécrire : les commandes `mcp-commands` passent dans
+    la troisième fenêtre, telles quelles, en attendant S33. La version négociée reste écrite une fois,
+    sous le serveur connecté. Tailles de fenêtres enregistrées par une version précédente : ignorées sans
+    erreur. Autorisation, GitHub, transport et chemin de chaque échange restent visibles. Textes fr, en et de.
+    Tests : test_mcp_lab.py, test_i18n.py. E2E : `mcp_lab`, `mcp_lab_page`, `mcp_sans_coupure`,
+    `clavier_lecteur` (il attend quatre volets, run_e2e.py:24875).
+  acceptance:
+    - >-
+      Given l'atelier à 1366 × 768 avant connexion, When on regarde « Se connecter », Then les quatre
+      serveurs et le bouton sont visibles sans défilement (668 px de contenu pour 557 aujourd'hui).
+    - >-
+      Given une connexion terminée, When on lit « Les échanges », Then aucun texte sur les versions du
+      protocole n'y figure ; il est dans « Révision du protocole », replié.
+    - >-
+      Given le choix « Avec présentation » pour le glossaire, When on se connecte, Then l'échange
+      `initialize` est montré, comme en 2.8.0.
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: []
+  wave: V1
+
+- id: "S33"
+  title: "MCP : outils, ressources et prompts à essayer"
+  description: >-
+    Effort M. À risque. « Ce que le harnais voit » montre trois colonnes : outils (le modèle choisit),
+    ressources (l'application ou vous), prompts (vous). Une colonne vide se réduit et dit « Aucun ».
+    Cliquer un élément ouvre son formulaire et son bouton juste dessous. Pendant la connexion, une phrase
+    explique l'étape en cours et à quoi elle va servir.
+  invoke_dev_with: >-
+    Opus. Maquette, vue MCP, fenêtre 3. mcp.js:1086 à 1270 (volet modèle, bloc outils, poids), 1797 à
+    2350 (commandes, politique, appels) ; content/ui.yaml `mcp.model.listing` (2030) remplacé par une
+    phrase par étape dans content/mcp_lab.yaml, sur la base de `methods`. Intentions et événements AD-27
+    inchangés : mcp_lab_call, mcp_lab_read, mcp_lab_prompt, mcp_lab_ask. Restent : règle et autorisation
+    d'un outil, champs selon son schéma, envoi au modèle d'une ressource ou d'un prompt, « le modèle
+    choisit ». Le bloc « outils », ses poids en tokens et les deux modes de documentation passent dans
+    « Ce que le modèle reçoit exactement », replié. Un serveur à longue liste (data.gouv.fr) défile dans
+    sa colonne. Tests : test_mcp_lab.py, test_mcp_lab_policy.py. E2E : `mcp_lab`, `mcp_lab_page`.
+  acceptance:
+    - >-
+      Given le glossaire connecté, When on regarde la fenêtre, Then elle montre 5 outils, 1 ressource et
+      1 prompt, et dit qu'un clic permet d'essayer.
+    - >-
+      Given un serveur sans ressource ni prompt, When il est connecté, Then les deux colonnes sont
+      étroites, disent « Aucun », et les outils prennent la place.
+    - >-
+      Given une connexion en cours, When le harnais demande la liste des outils, Then la phrase dit ce
+      qu'il demande et pourquoi ; « Liste des outils en cours… » n'existe plus.
+    - >-
+      Given un outil soumis à autorisation, When on l'exécute depuis sa colonne, Then la demande
+      d'autorisation apparaît comme en 2.8.0.
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: ["S32"]
+  wave: V2
+
+- id: "S34"
+  title: "Harnais : ressources et prompts MCP, côté session"
+  description: >-
+    Effort M. À risque (sécurité). La brique MCP lit aussi les ressources et les prompts des serveurs
+    allumés. Un message peut partir avec une ressource jointe : son texte entre dans le contexte avec le
+    message, attribué à la brique MCP. Un prompt rempli rend un texte que l'utilisateur relit avant
+    d'envoyer. Rien n'est joint sans une action de l'utilisateur.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Fiche courte à faire relire avant le code, avec un amendement d'AD-27 et du type de segment
+    employé (context/segments.py:15, énumération fermée). mcp/connection.py:78
+    (`McpConnection` : listes au moment de la connexion, seulement si le serveur les annonce, puis
+    lecture et prompt), session/app_session.py:5780 (`send`, `_start`, `_last` pour rejouer un tour),
+    web/app.py:1707 (`SendIntention`). La pièce jointe reste séparée du message de bout en bout (tour, `_last`,
+    `Exchange`, renvoi après débordement ligne 7408) : la brique RAG cherche avec la question seule. Les
+    outils sont disponibles d'abord ; ressources et prompts sont listés ensuite, avec leur propre délai.
+    Les listes vont à la page dans l'état de la brique MCP. Une ressource est un contenu non fiable. Le garde-fou d'injection ne lit que 512
+    tokens : la contrôler à part, par fenêtres qui se recouvrent. Chaque lecture et chaque prompt
+    s'écrivent au journal de sécurité et respectent `_hold_network` (6081) : rien ne part vers un serveur
+    public pendant un scénario piégé. Elle compte
+    dans le trio létal si le serveur est public, est bornée au plafond des résultats MCP et sa sortie
+    réseau est tracée. Adresse prise dans la liste du serveur, sinon refus. Contenu binaire refusé avec
+    sa raison. Mode MCP désactivé : aucun changement. Un échec de liste n'empêche pas les outils de
+    fonctionner. Contexte compacté, rejoué ou exporté : la ressource suit son message. Tests :
+    test_mcp.py, test_guardrails*.py, un fichier test_mcp_primitives.py.
+  acceptance:
+    - >-
+      Given le glossaire allumé, When un message part avec glossary://terms, Then le contexte contient
+      le texte de la ressource, attribué à MCP, et la jauge compte ses tokens.
+    - >-
+      Given une ressource qui contient une consigne cachée et le garde-fou d'injection en mode Bloquer,
+      When le message part, Then il est bloqué comme un message qui la contiendrait.
+    - >-
+      Given ce tour rejoué, When on lit son contexte, Then la ressource jointe est la même, sans nouvelle
+      lecture du serveur.
+    - >-
+      Given une ressource de 1 200 tokens dont la consigne cachée est à la fin, When le message part en
+      mode Bloquer, Then il est bloqué aussi.
+    - >-
+      Given un scénario à document piégé et un serveur public, When on demande une ressource ou un
+      prompt, Then la demande est refusée avec sa raison et aucune requête ne part.
+    - >-
+      Given la brique RAG allumée, When un message part avec une ressource jointe, Then la recherche
+      emploie la question seule.
+    - >-
+      Given un serveur qui échoue ou ne répond pas sur resources/list, When il s'allume, Then ses outils
+      marchent sans attendre et l'échec est dit.
+  names_to_create:
+    - POST /api/intentions/mcp_prompt
+    - attachments (champ de SendIntention)
+    - resources, prompts (par serveur, dans l'état de la brique MCP)
+    - test_mcp_primitives.py
+  depends_on: ["S37"]
+  wave: V4
+
+- id: "S35"
+  title: "Harnais : le bouton « + MCP »"
+  description: >-
+    Effort S. À côté de la saisie, un bouton « + MCP » liste les ressources à joindre et les prompts à
+    utiliser, serveur par serveur. Une ressource jointe apparaît en étiquette qu'on peut retirer. Un
+    prompt demande ses valeurs, puis remplit la saisie. Le bouton n'apparaît que si la brique MCP est
+    allumée ; il est grisé avec sa raison si aucun serveur n'a de ressource ni de prompt.
+  invoke_dev_with: >-
+    Opus (app.js partagé). Maquette, vue MCP, bas de page. index.html:258 (`composer`), app.js (saisie,
+    brique MCP), app.css, content/ui.yaml. La saisie est un champ d'une ligne : elle passe en zone de
+    texte qui grandit, Entrée envoie, Maj+Entrée va à la ligne, ou le texte du prompt perd ses retours.
+    Un texte déjà saisi n'est jamais écrasé sans accord. Les données du serveur s'affichent en texte,
+    jamais en HTML. Clavier, focus et mode projection. Expliquer en une phrase, dans la brique MCP, qui
+    choisit les outils, les ressources et les prompts. Tests : test_i18n.py. E2E : `mcp_full`, plus un
+    scénario neuf.
+  acceptance:
+    - >-
+      Given le glossaire allumé, When on joint glossary://terms et qu'on envoie, Then le message montre
+      l'étiquette, et la réponse part avec la ressource dans le contexte.
+    - >-
+      Given le prompt explain_term et la valeur « hook », When on le choisit, Then la saisie contient le
+      texte rempli et rien n'est envoyé.
+    - >-
+      Given seulement Microsoft Learn allumé, When on regarde le bouton, Then il est grisé et dit que ce
+      serveur n'a ni ressource ni prompt.
+  names_to_create:
+    - mcp_attach (scénario E2E)
+  depends_on: ["S13", "S17", "S34"]
+  wave: V5
+
+# ---------- Installation ----------
+- id: "S12"
+  title: Installation complète par défaut, avec repli
+  description: >-
+    Effort M. À risque (postes professionnels, proxys). `install.ps1` et `install.sh` installent la
+    base, puis tous les composants facultatifs (environ 1,3 Go de plus), puis le modèle témoin. Un
+    composant qui échoue n'empêche ni les autres ni le lancement : la fin de l'installation nomme ce
+    qui manque et dit que l'application proposera de l'installer. Une option garde la version légère.
+  invoke_dev_with: >-
+    Opus. install.ps1 (239), install.sh (195), install.bat : leur seul appel à uv est aujourd'hui
+    `uv run harness-lab`, les étapes `uv sync` sont donc à créer ; pyproject.toml (extras compression, guardrails,
+    rag-alt, greenops, decision, otel). Ordre : `uv sync --locked --inexact` (base, échec bloquant) ;
+    puis `uv sync --locked --all-extras --inexact` ; en cas d'échec, un essai par extra, en cumulant
+    ceux déjà réussis. Mêmes dossiers (`UV_PROJECT_ENVIRONMENT`, `UV_CACHE_DIR`) que le lancement.
+    Ces étapes tournent aussi avec `-NoLaunch`. Relancer le script reste idempotent et met à jour les
+    extras. Espace disque libre vérifié avant. Le témoin est vérifié par sha256, valeurs identiques à
+    harness-lab.toml (test). Messages d'install.ps1 sans accents, comme l'existant. Docs :
+    README.md, docs/installation.md (§ Mise à jour, § Extras optionnels). Vérifier que `uv run
+    harness-lab` ne retire pas les extras. Tests : test_installers.py.
+  acceptance:
+    - >-
+      Given un poste neuf, When on lance install.ps1 sans option, Then Compression, Garde-fous, FAISS
+      et GreenOps sont disponibles au premier lancement, sans autre commande.
+    - >-
+      Given un accès à GitHub Releases bloqué (source du modèle spaCy `fr-core-news-sm`), When
+      l'installation tourne, Then seul Garde-fous manque, les autres composants sont installés et HarnessLab démarre.
+    - >-
+      Given l'option `-Minimal` (`--minimal`, ou HARNESS_LAB_MINIMAL=1), When on installe, Then
+      seules la base et Qwen sont installés.
+    - >-
+      Given une installation existante de la 2.8.0, When on relance le script, Then les réglages et
+      modèles sont conservés et rien de déjà présent n'est retéléchargé.
+  names_to_create:
+    - "-Minimal, --minimal, HARNESS_LAB_MINIMAL"
+  done_checkpoint: true
+  depends_on: ["S2"]
+  wave: V1
+
+- id: "S13"
+  title: « Installer » dans l'application, sans ligne de commande
+  description: >-
+    Effort M. Un composant absent s'installe par un bouton « Installer (n Mo) » à l'endroit où il
+    manque : brique, option de l'atelier RAG, GreenOps. Le bouton des garde-fous est généralisé.
+    Plus aucune commande `uv sync` à l'écran ; elle reste dans la documentation.
+  invoke_dev_with: >-
+    Sonnet. session/app_session.py:4314-4391 (`install_guardrails_extra`, `_run_install_extra`) à
+    généraliser en `install_extra(extra)` sur une liste fermée d'extras ; web/app.py:1882 ; extras.py ;
+    messages.py:159-170 (`install_command`) ; static/install-hint.js et app.js (`installDetails`) ;
+    ui.yaml:241-242. Garder ce que fait déjà `_run_install_extra` : `--inexact`, `--no-install-project`, l'absence d'« Arrêter » et le message
+    « relancez HarnessLab » quand l'import échoue encore. Sans accès réseau : erreur lisible, brique
+    toujours grisée. Tailles déclarées une seule fois. Tests : test_b5b_install_command.py (à
+    réécrire : aucune commande dans l'interface), test_guardrails_install.py, test_compression.py.
+    E2E : `compression --no-headroom`, `guardrails_on`, `rag_lab --no-rag-alt`.
+  acceptance:
+    - >-
+      Given Headroom absent, When on ouvre la brique Compression, Then un bouton « Installer » donne
+      la taille, et aucune commande n'est affichée.
+    - >-
+      Given un clic sur « Installer », When l'installation réussit, Then la brique s'utilise, ou
+      l'écran demande de relancer HarnessLab.
+    - >-
+      Given un nom d'extra hors de la liste, When il est envoyé à l'API, Then il est refusé sans
+      lancer de programme.
+  names_to_create:
+    - install_extra
+  depends_on: ["S12", "S17"]
+  wave: V3
+
+- id: "S14"
+  title: "Essai : un garde-fou d'injection sans jeton Hugging Face (mixte)"
+  description: >-
+    Effort S. Compare `NeuralTrust/prompt-guard-oss-small` (MIT, sans jeton, français déclaré) à
+    Llama Prompt Guard 2 22M sur les exemples du projet. L'essai ne change pas l'application. Il se
+    conclut par un tableau et un verdict.
+  invoke_dev_with: >-
+    Opus. guardrails/injection.py, harness-lab.toml:1061-1072. Script sous tools/bench/, lancé par
+    `uv run --extra guardrails --with …`. Quantifier l'ONNX (563 Mo) en INT8 et mesurer les deux
+    formes. Jeu : au moins 30 injections et 30 textes sains en fr, en et de, dont les exemples de
+    content/ (scénarios, atelier « Attaquer », documents piégés), chacun étiqueté dans le dépôt.
+    Relire la fiche et la licence au jour de l'essai, épingler la révision. Mesurer Prompt Guard avec
+    les fichiers déjà installés s'il y en a ; sinon Anaël rejoue cette colonne, commande fournie.
+    Aucun jeton demandé ni lu par le script. Sans la colonne Prompt Guard, le verdict
+    est « en attente » : la story reste ouverte et S15 ne part pas.
+  acceptance:
+    - >-
+      Given le jeu étiqueté, When le banc tourne, Then le rapport donne par langue les injections
+      trouvées, les fausses alertes, la latence sur 4 fils, la mémoire et la taille.
+    - >-
+      Given le rapport, When on lit le verdict, Then il est « remplacer » seulement si le modèle
+      trouve, sur le même jeu, au moins autant d'injections françaises que Prompt Guard 2 22M, sans
+      plus de fausses alertes que lui, pour 300 Mo de fichiers au plus ; sinon « garder », avec la cause.
+    - >-
+      Given les instructions cachées dans des documents, When on lit le rapport, Then ce cas a sa
+      ligne à part.
+  names_to_create:
+    - tools/bench/injection_guard_bench.py
+    - _bmad-output/implementation-artifacts/rapport-banc-garde-fou-injection.md
+  done_checkpoint: true
+  depends_on: []
+  wave: V3
+
+- id: "S15"
+  title: "Garde-fou d'injection sans jeton (sous condition : verdict de S14)"
+  description: >-
+    Effort M. Si S14 dit « remplacer » : le nouveau modèle devient le garde-fou d'injection, avec un
+    simple bouton « Télécharger (n Mo) », sans compte, jeton ni licence à accepter. Un poste qui a
+    déjà Prompt Guard le garde et peut choisir. Si S14 dit « garder » : story fermée, avec le verdict
+    dans deferred-work.md.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. guardrails/injection.py, guardrails/manager.py, `[[guardrails.models]]` de
+    harness-lab.toml, app_session.py:4394 (`install_prompt_guard`), app.js:1906 (`guardrailsParts`),
+    other_models.py, content/bricks/guardrails.yaml, docs/securite.md, docs/installation.md. Le
+    fichier quantifié doit venir d'une source publique épinglée ; sa publication éventuelle est une
+    décision d'Anaël, à demander au point de contrôle. Réviser l'invariant de licence de REVIEW.md
+    sans l'affaiblir pour Prompt Guard. Tests : test_guardrails_injection.py,
+    test_guardrail_models.py. E2E : `guardrails_on`, `security_page`.
+  acceptance:
+    - >-
+      Given un poste neuf, When on active la détection d'injection, Then un seul bouton la télécharge
+      et aucun jeton n'est demandé.
+    - >-
+      Given Prompt Guard déjà installé, When on met à jour HarnessLab, Then il continue de servir et
+      « Built with Llama » reste affiché tant qu'il est actif.
+  names_to_create: []
+  depends_on: ["S13", "S14", "S18"]
+  wave: V6
+
+# ---------- Briques ----------
+- id: "S16"
+  title: Tiroir de détail commun et résumé de chaque brique
+  description: >-
+    Effort M. Crée le module du contrat « Tiroir de détail » du SPEC et ajoute à chaque brique un
+    `summary_text` d'une phrase (90 caractères au plus), en fr, en et de. Aucun écran ne l'emploie
+    encore.
+  invoke_dev_with: >-
+    Sonnet. Modèles : app.js:2198-2330 (`edit-drawer`, `memory-drawer`), app.css:2799, floating.js
+    (`announceFloating`, `closeWhenOtherOpens`). Style dans pages.css, partagé par les pages.
+    `summary_text` : content/bricks/*.yaml, champ obligatoire et borné à 90 caractères dans `BrickContent`
+    (bricks/contract.py:77), charge utile des briques ;
+    textes de la maquette. Tests : test_bricks.py (résumé présent, longueur, trois langues),
+    test_d3_keyboard.py. E2E : nouveau scénario `detail_drawer`, sur une page de test qui charge le
+    module seul.
+  acceptance:
+    - >-
+      Given le tiroir ouvert sur le deuxième élément, When on presse Droite puis Échap, Then le
+      troisième s'affiche, puis le tiroir se ferme et le focus revient au déclencheur.
+    - >-
+      Given le focus dans un champ du tiroir, When on presse Gauche, Then le curseur du champ bouge
+      et l'élément ne change pas.
+    - >-
+      Given un élément avec résumé, When on le survole ou l'atteint au clavier, Then le résumé
+      s'affiche par-dessus sans déplacer la page, et Échap le ferme.
+    - >-
+      Given le tiroir ouvert, When les données changent, Then il reste sur le même élément, avec son
+      défilement.
+  names_to_create:
+    - static/detail-drawer.js (openDetail, bindSummary)
+    - summary_text
+  depends_on: []
+  wave: V0
+
+- id: "S17"
+  title: Panneau des briques compact
+  description: >-
+    Effort M. À risque (écran central, nombreux E2E). Chaque brique devient une ligne : interrupteur
+    et nom. Le résumé vient au survol ou au focus. Un clic sur le nom ouvre le détail à droite, avec
+    tout ce que porte la carte d'aujourd'hui : options, garde-fous, permissions, mémoire, variantes,
+    téléchargements, explication, liens. Restent dans la ligne : le cadenas, le badge « sort du
+    poste », « à installer » et « au prochain message ».
+  invoke_dev_with: >-
+    Opus. app.js:1391-1598 (`renderBricks`), `BRICK_CONTROLS`, `brickOptions`, `guardrailsParts`,
+    `memoryCardParts`, `variantParts`, `permissionParts`, app.css. Séparer la ligne et
+    `brickDetail(brick)` sans changer la logique des options. À conserver : la sélection qui relie une
+    brique aux autres volets (`setLinks`, `select`), désormais au clic sur la ligne hors du nom et de
+    l'interrupteur ; `updateBrickStatuses` ; le masquage de K7 ; les liens du parcours guidé et des
+    scénarios vers une option (ils ouvrent le tiroir au bon endroit). La couleur de discipline et sa
+    légende restent. Une modification dans le tiroir ne le ferme pas. E2E : ajouter à run_e2e.py une
+    aide `open_brick(page, id)` et l'employer partout où une option de carte est touchée ; rejouer
+    les scénarios concernés par tranches (`disciplines`, `linked_view`, `hooks`, `guardrails_on`,
+    `compression`, `rag_rerank`, `mcp_full`, `skills`, `global_memory`, `system_prompt`,
+    `harness_map`, `parcours_guide`, `raisons_grisees`, `clavier_lecteur`). Tests : test_bricks.py,
+    test_guide.py.
+  acceptance:
+    - >-
+      Given l'atelier à 1600 × 900, When le panneau s'affiche, Then toutes les briques tiennent sans
+      défilement et le survol ne déplace aucune ligne.
+    - >-
+      Given une ligne, When on clique son interrupteur, Then la brique change d'état et aucun tiroir
+      ne s'ouvre ; When on clique son nom, Then son détail s'ouvre à droite.
+    - >-
+      Given une option réglable hier dans une carte, When on ouvre le détail de sa brique, Then elle
+      y est, avec le même effet et la même raison de blocage.
+    - >-
+      Given une option réseau active, When le tiroir est fermé, Then la ligne dit que la brique sort
+      du poste.
+    - >-
+      Given une étape du parcours guidé qui demande une option, When on suit son lien, Then le tiroir
+      s'ouvre et l'option est désignée.
+  names_to_create:
+    - brickDetail
+    - open_brick (aide E2E)
+  depends_on: ["S16"]
+  wave: V1
+
+- id: "S18"
+  title: Textes resserrés de Hooks, Garde-fous et Compression
+  description: >-
+    Effort S. Les trois détails les plus longs passent à : une phrase sur ce que fait la brique, trois
+    points au plus, une expérience à essayer. Le reste va dans la documentation, liée depuis le détail.
+  invoke_dev_with: >-
+    Sonnet. content/bricks/{hooks,guardrails,compression}.yaml, `permissions.yaml`, textes de
+    `guardrailsParts` dans ui.yaml, surcouches en et de. Garder les liens du glossaire et toute
+    information de sécurité ou de licence exigée (« Built with Llama », ce qui quitte le poste).
+    Déplacer, ne pas perdre : ce qui sort de l'écran existe dans docs/guide.md ou docs/securite.md.
+    Tests : test_text_accuracy.py, test_glossary.py, test_ui_texts.py. E2E : `hooks`,
+    `guardrails_on`, `compression`.
+  acceptance:
+    - >-
+      Given chacun des trois détails, When on compte les mots de son explication, Then il y en a au
+      plus 90 en français.
+    - >-
+      Given une information retirée de l'écran, When on la cherche, Then elle est dans la page de
+      documentation liée.
+  names_to_create: []
+  depends_on: ["S17"]
+  wave: V5
+
+# ---------- Page Modèles ----------
+- id: "S19"
+  title: Page Modèles, grands onglets et tiroir des LLM
+  description: >-
+    Effort M. À risque (page dense). Les deux types de modèles deviennent deux grands onglets en haut
+    de page : « LLM, ils écrivent du texte » et « Autres modèles : recherche, garde-fous, décision ».
+    Les cartes LLM sont compactes ; leur détail s'ouvre dans le tiroir commun. Un même fichier a une
+    seule carte et un seul « Choisir » ; le détail explique qu'il peut être exécuté par HarnessLab ou
+    par Ollama et laisse choisir. Le chemin complet est replié. Un modèle Ollama porte son nom Ollama.
+  invoke_dev_with: >-
+    Opus. diagnostic.html:125-226 (onglets, accueil, contrôles), 720-1041 (cartes et détails), 1770-
+    1803 (`fold`, `toggle`) ; models/catalog.py:644-680 (`_identity`), 901-960 (regroupement), 1091-
+    1134 (noms). Le regroupement par fichier existe (`_same_file`) : trouver les cas où il échoue
+    avant de le modifier. Programme par défaut : HarnessLab si le fichier est compatible, sinon
+    Ollama, avec la raison. Noms internes à écarter : condensat, « Source », nom de fichier de
+    conversion. Garder les filtres, le repère de K3, les cartes fournisseurs et leurs champs de clé
+    (le détail d'un fournisseur passe aussi dans le tiroir). Un test ou un chargement en cours reste
+    visible tiroir fermé. Tests : test_model_catalog.py, test_model_cards.py, test_discovery.py. E2E :
+    `model_catalog`, `diagnostic`, `diagnostic_accueil`, `cloud_catalog`, `local_server`,
+    `model_switch`, `context_window`.
+  acceptance:
+    - >-
+      Given un GGUF aussi servi par Ollama, When la page s'affiche, Then il n'a qu'une carte et son
+      détail propose « Exécuté par HarnessLab » ou « par Ollama », avec une phrase sur la différence.
+    - >-
+      Given un modèle Ollama dont l'en-tête dit « Source », When sa carte s'affiche, Then elle porte
+      le nom donné par Ollama.
+    - >-
+      Given une carte ouverte dans le tiroir, When on presse Droite, Then le modèle suivant de la
+      liste filtrée s'affiche.
+    - >-
+      Given le détail d'un modèle local, When il s'ouvre, Then le chemin est replié sous « Où est le
+      fichier ? ».
+    - >-
+      Given la page à 1280 × 720, When elle s'ouvre, Then les deux onglets sont visibles sans
+      défilement.
+  names_to_create: []
+  depends_on: ["S16"]
+  wave: V2
+
+- id: "S20"
+  title: Autres modèles, tiroir, « Tout télécharger » et clé
+  description: >-
+    Effort M. Les cartes de l'onglet « Autres modèles » emploient le tiroir commun. En tête, « n
+    modèles à télécharger, environ n Go » et un bouton « Tout télécharger », qui les prend un par un
+    et s'arrête à la demande. La carte Décision (OpenRouter) a un champ pour la clé, la même que dans
+    l'onglet LLM.
+  invoke_dev_with: >-
+    Sonnet. static/other-models.js:296-600, other-models.css ; app_session.py (`download_model`,
+    file d'attente côté séance, AD-1) ; enregistrement de clé existant des cartes fournisseurs
+    (diagnostic.html:1448, `saveProviderKey`). Exclus du lot : modèles sous licence à accepter, extra
+    manquant, rôle remplacé par un choix cloud ; leur liste et leur raison sont écrites. Espace disque
+    vérifié avant. Un échec n'arrête pas la suite. Le lien direct vers une carte (J7, `aimAtCard`)
+    ouvre son détail. Tests : test_other_models.py, test_rag_download.py. E2E : `other_models`,
+    `rag`.
+  acceptance:
+    - >-
+      Given quatre modèles à télécharger, When on clique « Tout télécharger », Then l'écran annonce le
+      total avant, puis « 2 sur 4 », et un échec est nommé à la fin sans bloquer les autres.
+    - >-
+      Given un téléchargement groupé, When on clique « Arrêter », Then le fichier en cours s'arrête,
+      les suivants ne partent pas et ceux déjà finis restent.
+    - >-
+      Given aucune clé OpenRouter, When on la saisit dans la carte Décision, Then elle vaut aussi dans
+      l'onglet LLM, et elle n'est jamais réaffichée.
+  names_to_create:
+    - download_all (intention)
+  depends_on: ["S1", "S16"]
+  wave: V4
+
+- id: "S21"
+  title: « Prix à revérifier », expliqué et corrigeable
+  description: >-
+    Effort M. Un clic sur « Prix à revérifier (n) » explique pourquoi (relevés il y a plus de 60
+    jours) et liste les modèles. Pour chacun : « Ouvrir la page de tarifs », « Le prix n'a pas
+    changé », « Corriger le prix ». Le relevé de l'utilisateur vaut sur son poste seulement.
+  invoke_dev_with: >-
+    Opus. cloud.py:250 (`stale_price_alerts`), config.py:186-206 (`CloudPricing`), diagnostic.html
+    (alerte de prix) et 1446-1456 de session/diagnostic.py ; écriture par `SettingWrite` dans
+    settings.json, clé `cloud_prices.<id du modèle>` (`input`, `output`, prix de cache et palier s'ils
+    sont déclarés, `checked`), appliquée à la lecture des modèles déclarés. Un prix livré plus récent
+    que le relevé local l'emporte. Adresse de la page de tarifs déclarée par fournisseur ; absente :
+    bouton absent. Refuser négatif, vide et non fini. Le plafond de séance et les estimations
+    emploient le prix corrigé. Tests : test_g3_prix.py, test_cloud.py, test_cloud_cap.py. E2E :
+    `diagnostic`, `priced_estimate`.
+  acceptance:
+    - >-
+      Given un prix relevé il y a 61 jours, When on clique « Le prix n'a pas changé », Then sa date
+      devient celle du jour et il quitte la liste, y compris après un redémarrage.
+    - >-
+      Given un prix corrigé, When on lance un tour avec ce modèle, Then le coût affiché emploie le
+      nouveau prix.
+    - >-
+      Given une saisie négative ou vide, When on enregistre, Then elle est refusée avec sa raison et
+      l'ancien prix reste.
+  names_to_create:
+    - cloud_prices (settings.json)
+    - pricing_url (fournisseurs, harness-lab.toml)
+  depends_on: ["S19"]
+  wave: V5
+
+# ---------- Fin de lot ----------
+- id: "S22"
+  title: "Documentation, captures et recette du lot (mixte)"
+  description: >-
+    Effort S. Réaligne le guide, le guide du testeur, le README et les captures sur les nouveaux
+    écrans, et ajoute au cahier de recette les cas du lot. Un lecteur neuf, non informaticien, relit
+    la Transformation, film compris, et dit ce qu'il a compris.
+  invoke_dev_with: >-
+    Sonnet. docs/guide.md, docs/guide-testeur.md, docs/modeles.md, docs/installation.md, README.md,
+    tools/e2e/screenshots ; docs/recette et scripts/new_recette_run.py. Un cas mesure sur le PC
+    cible la mémoire et le débit du modèle témoin (commande fournie, résultat à remplir par Anaël). Chercher les anciens libellés
+    et numéros d'étape dans docs/ et content/. Suite complète par la CI. Tests : test_docs_links.py,
+    test_recette_docs.py, test_docs_other_models.py.
+  acceptance:
+    - >-
+      Given la documentation, When on cherche un écran ou un libellé retiré par le lot, Then il n'est
+      plus décrit comme actuel.
+    - >-
+      Given le cahier de recette, When Anaël l'ouvre, Then chaque ligne de la table « Correspondance
+      avec les retours » du SPEC livrée par une story a au moins un cas.
+    - >-
+      Given le lecteur neuf, When il a suivi les six pas, Then son explication de « regarder » et de
+      « calculer » est au rapport, avec les points restés confus.
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: ["S5", "S6", "S7", "S8", "S10", "S12", "S13", "S17", "S18", "S19", "S20", "S21", "S24", "S28", "S29", "S30", "S31", "S33", "S35", "S36"]
+  wave: V9

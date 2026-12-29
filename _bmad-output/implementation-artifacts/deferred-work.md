@@ -1118,3 +1118,7 @@
 - source_spec: H5 (2026-12-20)
   summary: Registre de dépense par séance pour le mode serveur : le bilan (barre du bas et mémo de séance) est celui du processus depuis son lancement (`_spend` de cloud_base), partagé entre séances et non remis à zéro par « Réinitialiser ». Le mémo le dit ; un registre par séance est à reprendre avec le lot serveur.
   evidence: Revue H5, constat 2 du second avis ; memo.py lit `session_spend` via `AppSession.consumption`.
+
+- source_spec: spec-harness-lab-retours-2026-12-29 (2026-12-29)
+  summary: Premier lancement long sur un poste qui a beaucoup de modèles Ollama : le diagnostic teste chaque modèle pendant plusieurs minutes, briques indisponibles.
+  evidence: Constaté le 2026-12-29 avec 20 modèles Ollama (docs/retours-2026-12-29/retours.md) ; comportement décrit dans docs/installation.md, « Premier lancement long ».
