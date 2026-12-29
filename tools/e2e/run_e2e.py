@@ -14870,6 +14870,32 @@ def _corrected_price(r: Run) -> None:
         "S21 : « Le prix n'a pas changé » : le modèle a quitté la liste, page rechargée",
     )
 
+    # Z4: one price corrected, no other left to check (the answer is filtered: the E2E prices
+    # are all old), then put back: the title says so, not « (0) ».
+    def no_alert(route: Any) -> None:
+        response = route.fetch()
+        body = response.json()
+        body["cloud"] |= {"price_alerts": [], "price_notes": []}
+        route.fulfill(response=response, json=body)
+
+    typed = {"id": PRICED_ENTRY_ID, "prices": {"input": "0,16", "output": "0,60"}}
+    r.api("POST", "/api/intentions/cloud_price", typed)
+    page.route("**/api/diagnostic", no_alert)
+    try:
+        _goto_diagnostic(r)
+        box.locator("#g3-price-alerts-title").click()
+        row.locator('[data-price-action="shipped"]').click()
+        expect(page.locator("#price-status")).to_contain_text("prix livré repris", timeout=10_000)
+        expect(page.locator("#price-corrected")).to_be_hidden()
+        title = box.locator("#g3-price-alerts-title").inner_text()
+        r.check(
+            title == "Aucun prix à revérifier",
+            "Z4 : après le dernier retour au prix livré, le titre n'affiche pas « (0) »",
+            title,
+        )
+    finally:
+        page.unroute("**/api/diagnostic")
+
 
 # ---------- story 29: the « LLM nu » screen ----------
 
@@ -28870,6 +28896,26 @@ def s_clavier_lecteur(r: Run) -> None:
         str(clickable),
     )
     r.check(_active_id(page) == "shortcuts-close", "aide-mémoire : le focus est sur « Fermer »")
+    veil = """(theme) => {
+      document.documentElement.dataset.theme = theme;
+      const canvas = document.createElement('canvas').getContext('2d');
+      canvas.fillStyle = getComputedStyle(document.querySelector('#shortcuts-dialog'),
+                                          '::backdrop').backgroundColor;
+      canvas.fillRect(0, 0, 1, 1);
+      return Math.max(...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    }"""
+    theme = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+    veils = {name: page.evaluate(veil, name) for name in ("light", "dark")}
+    page.evaluate(
+        "(t) => t ? document.documentElement.setAttribute('data-theme', t)"
+        " : document.documentElement.removeAttribute('data-theme')",
+        theme,
+    )
+    r.check(
+        all(value < 96 for value in veils.values()),
+        "aide-mémoire : le voile assombrit la page en clair comme en sombre",
+        str(veils),
+    )
     page.keyboard.press("Tab")
     r.check(_active_id(page) == "shortcuts-close", "aide-mémoire : le focus reste dans la boîte")
     page.keyboard.press("Escape")
@@ -31267,6 +31313,15 @@ def _om_batch_and_key(r: Run) -> None:
 
     page.route("**/api/intentions/download_all", all_route)
     page.route("**/api/intentions/set_provider_key", key_route)
+
+    def env_route(route: Any) -> None:
+        response = route.fetch()
+        body = response.json()
+        for model in body["models"]:
+            if model["key"] == "decision:openrouter":
+                model |= {"state": "available", "key_env": "OPENROUTER_API_KEY"}
+        route.fulfill(response=response, json=body)
+
     try:
         field = page.locator("#om-openrouter-key")
         field.fill(secret)
@@ -31296,9 +31351,24 @@ def _om_batch_and_key(r: Run) -> None:
             and secret not in page.content(),
             "S20 : la clé part par `set_provider_key`, puis n'est ni gardée ni réaffichée",
         )
+        # Z4: a key from the variable is said so, not « enregistrée » (the answer is edited).
+        page.route("**/api/other_models", env_route)
+        field.fill(secret)
+        save.click()
+        source = page.locator("#other-models-root .om-key-source")
+        expect(source).to_have_text(
+            "Clé fournie par la variable OPENROUTER_API_KEY", timeout=10_000
+        )
+        r.check(
+            field.get_attribute("placeholder")
+            == "Clé lue dans OPENROUTER_API_KEY (en saisir une pour la remplacer)",
+            "Z4 : la carte de décision dit que la clé vient de la variable d'environnement",
+            str(field.get_attribute("placeholder")),
+        )
     finally:
         page.unroute("**/api/intentions/download_all")
         page.unroute("**/api/intentions/set_provider_key")
+        page.unroute("**/api/other_models")
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [

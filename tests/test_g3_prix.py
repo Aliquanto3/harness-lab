@@ -131,8 +131,8 @@ def test_the_alert_text_follows_the_language():
 def test_the_diagnostic_carries_the_alerts_with_an_injected_date():
     session = DiagnosticSession(config.load_config(), port=8421, today=lambda: date(2026, 12, 20))
     alerts = session.cloud_rows()["price_alerts"]
-    # Oldest first; the other prices were not read again on 2026-12-20 (Gemini, Sonnet, OpenAI).
-    assert [a["id"] for a in alerts] == ["gemini", "claude_sonnet", "openai_luna"]
+    # Oldest first; the other prices were not read again on 2026-12-20 (Gemini, Sonnet).
+    assert [a["id"] for a in alerts] == ["gemini", "claude_sonnet"]
     fresh = DiagnosticSession(config.load_config(), port=8421, today=lambda: date(2026, 9, 30))
     assert fresh.cloud_rows()["price_alerts"] == []
 
@@ -463,3 +463,40 @@ def test_back_to_the_shipped_price_never_rewrites_an_unreadable_file():
         session.reset_cloud_price("gemini")
     assert _prices(session.cfg) == (0.33, 0.71, "2026-12-20")
     assert config.settings_path().read_text(encoding="utf-8") == "{broken"
+
+
+@pytest.mark.parametrize("reset", [False, True])
+def test_a_settings_file_that_is_no_json_is_said_so_and_kept(reset):
+    session = _session()
+    path = config.settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{secret-content", encoding="utf-8")
+    with pytest.raises(Refused) as refused:
+        if reset:
+            session.reset_cloud_price("gemini")
+        else:
+            session.set_cloud_price("gemini", None)
+    assert str(refused.value) == (
+        "Le prix n'a pas été enregistré : le fichier de réglages settings.json n'est pas un objet"
+        " JSON lisible ; il est laissé tel quel. L'ancien prix reste."
+    )
+    assert path.read_text(encoding="utf-8") == "{secret-content"
+
+
+@pytest.mark.parametrize("reset", [False, True])
+def test_a_settings_file_that_cannot_be_read_is_said_so_without_its_path(reset):
+    session = _session()
+    config.settings_path().mkdir(parents=True)  # a folder in its place: the read fails
+    with pytest.raises(Refused) as refused:
+        if reset:
+            session.reset_cloud_price("gemini")
+        else:
+            session.set_cloud_price("gemini", None)
+    said = str(refused.value)
+    assert said.startswith(
+        "Le prix n'a pas été enregistré : le fichier de réglages settings.json"
+        " ne peut pas être lu ("
+    )
+    assert said.endswith("). L'ancien prix reste.")
+    assert str(config.settings_path().parent) not in said
+    assert _prices(session.cfg) == DECLARED

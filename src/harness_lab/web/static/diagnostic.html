@@ -1386,7 +1386,8 @@
       $("g3-price-alerts").hidden = alone && !corrected.length && !$("price-status").textContent;
       $("g3-price-alerts-title").textContent = alerts.length
         ? t("diagnostic.g3_price_alerts_title", { count: String(alerts.length) })
-        : notes.length ? t("diagnostic.price_ignored_title", { count: String(notes.length) }) : correctedTitle;
+        : notes.length ? t("diagnostic.price_ignored_title", { count: String(notes.length) })
+          : corrected.length ? correctedTitle : t("diagnostic.price_none_title");
       $("price-intro").hidden = !alerts.length;
       patchList($("price-notes"), notes.map((text) => node("li", "", text)));
       patchList($("price-rows"), alerts.map((row) => priceRow(row, true)));

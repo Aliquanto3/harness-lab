@@ -665,3 +665,28 @@ def test_the_real_classifier_when_installed():
     assert yes > no
     probs, _ = nli.choice("Who wrote it?", rag_decision.ROUTER_HYPOTHESES["en"])
     assert abs(sum(probs.values()) - 1) < 1e-6
+
+
+@pytest.mark.parametrize(
+    ("saved", "variable", "key_env"),
+    [
+        (False, True, "OPENROUTER_API_KEY"),
+        (True, True, None),  # the saved key comes first
+        (True, False, None),
+        (False, False, None),
+    ],
+)
+def test_the_decision_card_says_when_its_key_comes_from_the_variable(
+    index, monkeypatch, saved, variable, key_env
+):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr(rag_decision, "read_registry_key", lambda name=None: None)
+    if variable:
+        monkeypatch.setenv("OPENROUTER_API_KEY", KEY)
+    if saved:
+        saved_openrouter_key()
+    session = ready_with_the_real_key_reader(index)
+    view = session.other_models_view()
+    card = {m["key"]: m for m in view["models"]}["decision:openrouter"]
+    assert card["key_env"] == key_env
+    assert KEY not in json.dumps(view) and SAVED_KEY not in json.dumps(view)

@@ -435,10 +435,17 @@
    "input_usd_per_mtok": 0.1,
    "output_usd_per_mtok": 0.5,
    "cache_read_usd_per_mtok": 0.01,
-   "cache_write_usd_per_mtok": null,
+   "cache_write_usd_per_mtok": 0.125,
    "cache_write_1h_usd_per_mtok": null,
-   "checked": "2026-10-03",
-   "long_prompt": null
+   "checked": "2026-12-29",
+   "long_prompt": {
+    "above_tokens": 272000,
+    "input_usd_per_mtok": 0.2,
+    "output_usd_per_mtok": 0.75,
+    "cache_read_usd_per_mtok": 0.02,
+    "cache_write_usd_per_mtok": 0.25,
+    "cache_write_1h_usd_per_mtok": null
+   }
   },
   "impacts": {
    "provider": "openai",

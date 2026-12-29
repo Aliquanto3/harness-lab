@@ -362,7 +362,7 @@ def read_registry_key(name: str = KEY_ENV) -> str | None:  # pragma: no cover - 
         return None
 
 
-def _saved_key(cfg: Config | None) -> str | None:
+def saved_key(cfg: Config | None) -> str | None:
     """S1: the key typed for the `openrouter` provider, by `config`'s reader of
     `api_keys.json`; `None` unless that provider's host is one this API may call."""
     from harness_lab import config
@@ -383,7 +383,7 @@ def read_key(
 ) -> str | None:
     """The key saved for OpenRouter's host, else the variable, else the user's registry;
     never printed anywhere. `cfg` (default: `load_config()`) declares the provider."""
-    saved = _saved_key(cfg)
+    saved = saved_key(cfg)
     if saved:
         return saved
     environ = os.environ if environ is None else environ

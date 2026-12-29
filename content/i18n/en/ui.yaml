@@ -2115,6 +2115,7 @@ diagnostic:
   price_scope: "Your entry applies to this computer only. A more recent price, shipped with a HarnessLab update, will replace it."
   price_ignored_title: "Entered price ignored ({count})"
   price_corrected_title: "Prices corrected on this computer ({count})"
+  price_none_title: "No price to check again"
   price_reset: "Back to the shipped price"
   price_confirm_intro: "This price is at least ten times lower or higher than the former one. Check the decimal point: the spending cap will count with the new price."
   price_confirm: "Confirm this price"
