@@ -133,6 +133,8 @@ from harness_lab.mcp.connection import (
     CLOSE_TIMEOUT_S,
     McpConnection,
     describe_error,
+    prompt_rows,
+    resource_rows,
     result_text,
 )
 from harness_lab.mcp.policy import RULES, ToolPolicy
@@ -275,6 +277,15 @@ from harness_lab.session.effects import (
     ToolReply,
     apply_setting,
     model_choice_writes,
+)
+from harness_lab.session.mcp_primitives import (
+    PROMPT,
+    RESOURCE,
+    Attachment,
+    AttachmentRef,
+    ExchangeAttachment,
+    McpPrimitives,
+    PrimitiveRefused,
 )
 from harness_lab.session.refused import SendRefused
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
@@ -491,6 +502,7 @@ _CONVERSATION_KINDS = {
     SegmentKind.HISTORY,
     SegmentKind.USER_MESSAGE,
     SegmentKind.RAG_EXCERPT,
+    SegmentKind.MCP_RESOURCE,
     SegmentKind.HOOK_INJECTION,
 }
 _SYSTEM_KINDS = {
@@ -524,6 +536,7 @@ _READ_NO_MODEL_FR = Message("session.window.read_no_model")
 _OVERFLOW_CAUSES = (
     SegmentKind.USER_MESSAGE,
     SegmentKind.RAG_EXCERPT,  # story 15: after the message, which wins the ties
+    SegmentKind.MCP_RESOURCE,  # S34
     SegmentKind.HISTORY,
     SegmentKind.SYSTEM_PROMPT,
     SegmentKind.TOOL_CATALOG,  # in lazy loading; see `tool_catalog_full`
@@ -566,6 +579,21 @@ class Exchange(NamedTuple):
     # V1.4 story 4 (CAP-5): the compaction's summary, at the head of the history (`user`: the
     # summary's request, `text`: the summary).
     summary: bool = False
+    # S34: the MCP resources joined to the message, apart from it, as the model read them.
+    attachments: tuple[ExchangeAttachment, ...] = ()
+
+
+class LastTurn(NamedTuple):
+    """Story 9b (AD-17): the last turn started and the conversational state it started from,
+    for the replay."""
+
+    turn_id: str
+    message: str
+    history: tuple[Exchange, ...]
+    skills: frozenset[str]  # loaded
+    docs: frozenset[str]  # documentations loaded
+    memory: tuple[tuple[str, str], ...] | None  # N1: the global memory it read
+    attachments: tuple[Attachment, ...] = ()  # S34: with their text once read
 
 
 class _TokenTap:
@@ -652,6 +680,9 @@ class TurnState:
     # Story 15 (AD-4): the RAG's intro then its excerpts, formatted, found by this turn's
     # search; never kept in the history.
     rag_excerpts: tuple[str, ...] = ()
+    # S34 (AD-27): the MCP resources joined to the message: their server, and their text, read
+    # once by the turn and passed by the guardrails.
+    attachments: tuple[tuple[str, str], ...] = ()
     # Story 16: the RAG's search is reranked (sub-option enabled, reranker loaded at start).
     rag_rerank: bool = False
     # Story 16: the sub-option enabled, but no reranker at the turn's start: why (the RAG
@@ -940,7 +971,7 @@ class CaseConfigSnapshot:
     auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
-class AppSession(CompressionVariants, CompressionCompare):
+class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     """The only session once HarnessLab has a confirmed model."""
 
     def __init__(
@@ -1310,17 +1341,11 @@ class AppSession(CompressionVariants, CompressionCompare):
         # Story 9b (AD-17): the last turn started and the conversational state it started
         # from (turn id, message, history, skills and documentations loaded), for the replay.
         # Lot A (N1): with the global memory it read, frozen for the conversation.
-        self._last: (
-            tuple[
-                str,
-                str,
-                tuple[Exchange, ...],
-                frozenset[str],
-                frozenset[str],
-                tuple[tuple[str, str], ...] | None,
-            ]
-            | None
-        ) = None
+        self._last: LastTurn | None = None
+        # S34: the resources the running turn joins to its exchange, and the public servers
+        # the trifecta card last showed as read by the conversation.
+        self._turn_attachments: tuple[ExchangeAttachment, ...] = ()
+        self._attached_shown: tuple[str, ...] = ()
         # Lot A (N1, AD-17): the global memory the conversation reads, taken at its first
         # turn; `None` until then (the preview reads the file's current entries).
         # `(id, text)` pairs: an entry deleted or edited since leaves it at once.
@@ -1761,6 +1786,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                 if server.id in drifts
                 else None,
             }
+            | self._primitives_option(server)  # S34
             for server in self._mcp_servers.values()
             # Story 3 (CAP-4): GitHub is an Atelier MCP server only, never a Harnais brick
             # sub-option (its own OAuth block lives on the MCP page, not here).
@@ -2008,6 +2034,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                 # is missing its extra, on this card alone (the toggle is already disabled).
                 bricks[-1]["installable"] = self._guardrails_missing is not None
         text = custom if custom is not None else self._default_prompt
+        self._attached_shown = self._attached_servers()  # S34: see `_emit_attached`
         self._journal().emit(
             "bricks_changed",
             {
@@ -2050,6 +2077,7 @@ class AppSession(CompressionVariants, CompressionCompare):
             trap_document=trap,
             mcp_public=public,
             mcp_outbound=outbound,
+            mcp_attached=self._attached_servers(),  # S34
         )
 
     def _trifecta_state(self) -> dict[str, Any]:
@@ -2087,7 +2115,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                     "state_text": self._t(
                         f"security.trifecta.state.{side.id}_{state}", sources=named
                     ),
-                    "fix_text": self._t(f"security.trifecta.fix.{side.id}") if side.on else None,
+                    "fix_text": self._trifecta_fix(side.id) if side.on else None,
                     "brick": bricks[side.id],
                 }
             )
@@ -2153,6 +2181,16 @@ class AppSession(CompressionVariants, CompressionCompare):
     def _n(self, n: float) -> str:
         """A count in the session's language: « 8 192 », « 8,192 », « 8.192 »."""
         return number(n, self._language)
+
+    def _trifecta_fix(self, side_id: str) -> str:
+        """The setting that removes a lit side. S34: a public server's resource still in the
+        conversation is removed with it, not by switching the server off."""
+        attached = self._attached_servers() if side_id == "untrusted" else ()
+        fix = self._t(f"security.trifecta.fix.{side_id}")
+        if not attached:
+            return fix
+        names = join([self._mcp_label(s) for s in attached], self._language)
+        return self._t("security.trifecta.fix_attached", servers=names, fix=fix)
 
     def _t(self, key: str, /, **kw: Any) -> str:
         """Languages (5/5): the message `key` of `messages.yaml` in the session's language."""
@@ -5336,6 +5374,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                     memory = ("short_memory", compaction.COMPONENT)
                     label = self._t("session.compaction.label")
                 user = [Part(SegmentKind.HISTORY, ex.user, *memory, label=label)]
+                user[:0] = [Part(SegmentKind.HISTORY, a.text, *memory) for a in ex.attachments]
                 if ex.injection:  # H3's text stays before its message
                     user.insert(0, Part(SegmentKind.HISTORY, ex.injection, *memory))
                 messages.append({"role": "user", "content": user})
@@ -5379,7 +5418,11 @@ class AppSession(CompressionVariants, CompressionCompare):
             Part(SegmentKind.RAG_EXCERPT, t, "rag", "rag.retriever", compressed_from=w)
             for t, w in zip(state.rag_excerpts, was, strict=True)
         ]
-        user = [*rag, Part(SegmentKind.USER_MESSAGE, message)]
+        joined = [  # S34 (AD-27): between the RAG's excerpts and the message
+            Part(SegmentKind.MCP_RESOURCE, text, "mcp", f"mcp.{server}")
+            for server, text in state.attachments
+        ]
+        user = [*rag, *joined, Part(SegmentKind.USER_MESSAGE, message)]
         if state.injection:  # AD-13: added before the message, never rewriting it
             user.insert(0, Part(SegmentKind.HOOK_INJECTION, state.injection, "hooks", "hooks.h3"))
         messages.append({"role": "user", "content": user})
@@ -5823,23 +5866,46 @@ class AppSession(CompressionVariants, CompressionCompare):
 
     # ---------- intentions ----------
 
-    def send(self, message: str) -> str:
-        """Intention class (b): refused outside `idle`, with the reason."""
-        return self._start(message)
+    def send(self, message: str, attachments: Sequence[AttachmentRef] = ()) -> str:
+        """Intention class (b): refused outside `idle`, with the reason. S34: `attachments`,
+        the MCP resources joined to it, read by the turn; `KeyError` for an unknown server."""
+        for item in attachments:
+            self._mcp_known(item.server)
+        return self._start_asked(message, tuple(attachments))
 
     def replay(self) -> str:
         """Intention class (b), story 9b: the last turn's message again, from the
-        conversational state that preceded that turn (AD-17), with the current configuration."""
-        return self._start(None)
+        conversational state that preceded that turn (AD-17), with the current configuration.
+        S34: the resources joined to it are the same, not read again once they were."""
+        return self._start_asked(None)
 
-    def _start(self, message: str | None, chained: bool = False, *, by_run: bool = False) -> str:
+    def _start_asked(self, message: str | None, attachments: tuple[AttachmentRef, ...] = ()) -> str:
+        """`_start`, a resource's refusal written in the security journal once `_lock` is
+        free (S34)."""
+        try:
+            return self._start(message, attachments=attachments)
+        except PrimitiveRefused as refused:
+            self._journal_refusal(refused)
+            raise
+
+    def _start(
+        self,
+        message: str | None,
+        chained: bool = False,
+        *,
+        by_run: bool = False,
+        attachments: tuple[AttachmentRef | Attachment, ...] = (),
+    ) -> str:
         """Starts a turn: `message`, or the replay of the last turn when `None`. V1.4 story 4:
         `chained`, the refused message sent again after a strategy, from the `turn` state
         that strategy holds (its MCP connections were waited for by `compact`). V1.5 story
-        4: `by_run`, an agent case's prompt, from the `agent_eval` state (never the API's)."""
+        4: `by_run`, an agent case's prompt, from the `agent_eval` state (never the API's).
+        S34: `attachments`, the resources to join, checked before anything changes; a replay
+        takes its turn's."""
         replay_of = None
         if not chained:
             self._wait_mcp_connections()  # #5: the tools this turn freezes include theirs
+        effective = self._effective()  # S34: takes `_lock`, not reentrant
         with self._memory_lock, self._lock:  # never while a drawer write or a reset runs
             held = chained and self.state == "turn"
             if by_run:  # and « Arrêter » not asked meanwhile (the run's step 1 raced it)
@@ -5848,37 +5914,40 @@ class AppSession(CompressionVariants, CompressionCompare):
                 ready = held or (self.state == "idle" and not self.reason_text)
             if self._engine is None or not ready:
                 raise SendRefused(self._refusal_reason())
+            last = self._last if message is None else None
+            if message is None and last is None:
+                raise SendRefused(Message("session.refused.nothing_to_replay"))
+            joined = self._checked_attachments(effective, last.attachments if last else attachments)
             self._overflowed, self._overflow_plans = None, {}  # V1.4 story 4
-            if message is None:
-                if self._last is None:
-                    raise SendRefused(Message("session.refused.nothing_to_replay"))
-                replay_of, message, history, skills, docs, memory = self._last
-                self._history[:] = history
-                self._loaded_skills, self._loaded_docs = set(skills), set(docs)
-                self._memory_snapshot = memory  # N1: the memory of its conversation
+            if last is not None:
+                replay_of, message = last.turn_id, last.message
+                self._history[:] = last.history
+                self._loaded_skills, self._loaded_docs = set(last.skills), set(last.docs)
+                self._memory_snapshot = last.memory  # N1: the memory of its conversation
                 self._cache_cause = self._cache_cause or "replay"
             self._turns += 1
             turn_id = f"t{self._turns}"
             cancel = self._cancel = CancelToken()
             # Switched under the lock, so a second `send` racing this one is refused.
             self.state, self.reason_text = "turn", self._turn_reason()
-            self._last = (
+            self._last = LastTurn(
                 turn_id,
                 message,
                 tuple(self._history),
                 frozenset(self._loaded_skills),
                 frozenset(self._loaded_docs),
                 self._memory_snapshot,
+                joined,
             )
         self._emit_state()
         self._abandon_prefill()  # E122: none runs nor starts over a conversation's cache
         # N1: the conversation's memory, taken at its first turn with the brick effective
         # (no write can run meanwhile: the state is `turn`).
-        if "global_memory" in self._effective():
+        if "global_memory" in effective:
             with self._lock:
                 if self._memory_snapshot is None:
                     self._memory_snapshot = tuple((e.id, e.text) for e in self._memory)
-                self._last = (*self._last[:5], self._memory_snapshot)  # type: ignore[index]
+                self._last = self._last._replace(memory=self._memory_snapshot)
         # Frozen now: a later toggle waits for the next turn.
         state = self.build_turn_state()
         had_pending = bool(self._pending_ids())
@@ -5899,9 +5968,11 @@ class AppSession(CompressionVariants, CompressionCompare):
             self._sent_skills_history = self._skills_history  # G7
         if had_pending:  # « Prend effet au prochain tour » is over for what this turn reads
             self._emit_bricks()
+        if replay_of is not None:  # S34: the replay took its history back
+            self._emit_attached()
         if replay_of is not None:  # the schema shows the skills loaded in the replayed branch
             self._emit_architecture()
-        self._executor.submit(self._run_turn, turn_id, message, cancel, state, replay_of)
+        self._executor.submit(self._run_turn, turn_id, message, cancel, state, replay_of, joined)
         return turn_id
 
     def set_brick(self, brick_id: str, wanted: bool) -> None:
@@ -6896,6 +6967,8 @@ class AppSession(CompressionVariants, CompressionCompare):
                     connect_timeout=self.cfg.mcp_connect_timeout_s,
                     call_timeout=self.cfg.mcp_call_timeout_s,
                     language=self._language,
+                    held=lambda: self._mcp_held(server),  # S34
+                    on_lists=self._mcp_lists_changed,
                 )
                 if loop is not None and not github_blocked
                 else None
@@ -7022,6 +7095,8 @@ class AppSession(CompressionVariants, CompressionCompare):
                 }
                 | ({"drift_text": self._drift_text(server_id, drift)} if drift else {}),
             )
+        if error_text is None and server_id != "github":  # S34: once the tools are there
+            conn.request_lists()
         self._emit_architecture()
         self._emit_bricks()
         self._emit_preview()
@@ -7161,9 +7236,14 @@ class AppSession(CompressionVariants, CompressionCompare):
             conn.close(wait=False)
         self._executor.submit(self._registry.remove, f"{server_id}__")
 
-    def _mcp_failed(self, server_id: str, reason_text: str | None) -> None:
-        """On the worker: a call could not reach its server, which becomes `unavailable`."""
+    def _mcp_failed(
+        self, server_id: str, reason_text: str | None, lost: McpConnection | None = None
+    ) -> None:
+        """On the worker: a call could not reach its server, which becomes `unavailable`.
+        S34: `lost`, the connection that failed; replaced meanwhile, nothing changes."""
         with self._lock:
+            if lost is not None and self._mcp_conns.get(server_id) is not lost:
+                return
             conn = self._mcp_conns.pop(server_id, None)
             if conn is None:  # disabled during the call: it stays « non contacté »
                 return
@@ -7217,6 +7297,7 @@ class AppSession(CompressionVariants, CompressionCompare):
         self._emit_guide()
         self._emit_spend_reset(spend_reset)
         self._emit_architecture()
+        self._emit_attached()  # S34
         self._refresh_preview()
         return self._undo_arm(snap)
 
@@ -7399,10 +7480,14 @@ class AppSession(CompressionVariants, CompressionCompare):
         return self._t(f"session.overflow.choices.unavailable.{plan.reason}")
 
     def _transcript_labels(self) -> dict[str, str]:
-        """The transcript's labels; the tool's keeps its `{name}` and `{chars}` to fill."""
+        """The transcript's labels; a tool's and a resource's keep their `{name}` and
+        `{chars}` to fill."""
         holes = {"name": "{name}", "chars": "{chars}"}
         return {
-            k: self._t(f"session.compaction.transcript.{k}", **(holes if k == "tool" else {}))
+            k: self._t(
+                f"session.compaction.transcript.{k}",
+                **(holes if k in ("tool", "resource") else {}),
+            )
             for k in compaction.LABELS
         }
 
@@ -7456,6 +7541,7 @@ class AppSession(CompressionVariants, CompressionCompare):
             if not self._history:
                 raise SendRefused(Message("session.refused.compact_empty"))
             message = None
+            joined: tuple[Attachment, ...] = ()
             if resend_turn_id is not None:
                 last = self._last
                 if resend_turn_id != self._overflowed or last is None or last[0] != resend_turn_id:
@@ -7463,7 +7549,8 @@ class AppSession(CompressionVariants, CompressionCompare):
                 if strategy not in self._overflow_plans:  # P6: no overflow card offers it
                     raise SendRefused(Message("session.refused.compact_stale"))
                 plan = self._overflow_plans[strategy]
-                message = last[1]  # the raw message: the resend passes the guardrails again
+                # The raw message (S34: and its resources): the guardrails read them again.
+                message, joined = last.message, last.attachments
             else:
                 n, keep = len(self._history), self.cfg.compaction_keep
                 if strategy == compaction.CLEAR_TOOL_RESULTS:
@@ -7480,7 +7567,7 @@ class AppSession(CompressionVariants, CompressionCompare):
             self.state, self.reason_text = "turn", self._turn_reason()
         self._emit_state()
         self._abandon_prefill()
-        self._executor.submit(self._run_strategy, strategy, plan, message, cancel, turn_id)
+        self._executor.submit(self._run_strategy, strategy, plan, message, cancel, turn_id, joined)
 
     def _run_strategy(
         self,
@@ -7489,6 +7576,7 @@ class AppSession(CompressionVariants, CompressionCompare):
         message: str | None,
         cancel: CancelToken,
         turn_id: str | None,
+        attachments: tuple[Attachment, ...] = (),
     ) -> None:
         """On the worker: the strategy, then the refused message again (`_start`, chained),
         or back to `idle`."""
@@ -7508,7 +7596,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                 applied = self._run_compaction(turn_id, plan, message is None, cancel)
             if applied and message is not None:
                 self._emit_architecture()
-                self._start(message, chained=True)
+                self._start(message, chained=True, attachments=attachments)
                 resent = True
         except SendRefused:
             # The model left meanwhile: nothing is sent, and the replay, which holds the
@@ -7526,6 +7614,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                 self._set_state(*self._rest_state())
                 self._emit_architecture()
                 self._refresh_preview()  # with `compaction_state`
+            self._emit_attached()  # S34
 
     def _history_compacted(
         self,
@@ -8348,6 +8437,7 @@ class AppSession(CompressionVariants, CompressionCompare):
             self._mcp_connect(server_id)
         self._request_rag_sync()  # story 15: loaded or released as the brick is now wanted
         self._request_compression_sync()  # story 20: the same for Headroom
+        self._resume_mcp_lists()  # S34: those the trapped document held
         self._emit_bricks()
         self._emit_architecture()
         self._executor.submit(self._emit_preview)  # the scenario's preview, before its prefill
@@ -8640,6 +8730,10 @@ class AppSession(CompressionVariants, CompressionCompare):
     def _refusal_reason(self) -> str:
         if self._eval_run is not None:  # V1.5 story 4: whatever the state of the run
             return Message("agent_eval.refused.running")
+        if self.state == "turn" and getattr(self.reason_text, "key", "") == (
+            "session.mcp.prompt_running"
+        ):
+            return self.reason_text  # S34: no turn, a prompt fetched
         if self.state == "turn":
             return Message("session.refused.turn")
         if self.reason_text:
@@ -9149,6 +9243,7 @@ class AppSession(CompressionVariants, CompressionCompare):
         cancel: CancelToken,
         state: TurnState,
         replay_of: str | None = None,
+        attachments: tuple[Attachment, ...] = (),
     ) -> None:
         started = time.monotonic()
         status = "error"
@@ -9156,6 +9251,7 @@ class AppSession(CompressionVariants, CompressionCompare):
         self._hook_steps = 0
         self._guardrail_steps = 0
         self._turn_input, self._withheld = message, False
+        self._turn_attachments = ()
         self._approvals = 0
         self._turn_called = False  # lot A: set by `_keep_cache`
         self._turn_costs = []
@@ -9175,6 +9271,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                         "replay_of": replay_of,
                         "message": message,
                         "active_model": self.active_model(),
+                        "attachments": [a.named() for a in attachments],  # S34
                     }
                     | self._case_tag(),
                     actor="user",
@@ -9185,7 +9282,9 @@ class AppSession(CompressionVariants, CompressionCompare):
                     state = replace(state, injection=decided[1].injection)
                 self._turn_ctx = (state, cancel)  # what `delegate` reads (AD-11)
                 self._final_thinking = ((), None)
-                status, text, reasoning = self._turn(turn_id, message, cancel, state, steps)
+                status, text, reasoning = self._turn(
+                    turn_id, message, cancel, state, steps, attachments
+                )
             except Exception as exc:  # noqa: BLE001 - AD-16
                 self._error(
                     # Story 18: a local server stopped while the prompt was tokenized.
@@ -9218,6 +9317,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                         state.injection,
                         thinking=self._final_thinking[0],
                         thinking_for=self._final_thinking[1],
+                        attachments=self._turn_attachments,
                     )
                     with self._lock:
                         self._history.append(exchange)
@@ -9245,6 +9345,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                     self._set_state(*self._rest_state())
                 self._emit_window_state()  # story 26: the read rate this turn measured
                 self._emit_compaction_state()  # V1.4 story 4: « Compacter ▾ »
+        self._emit_attached()  # S34: the turn joined its resource to the history
         if way_back is not None:  # out of the turn's scope: a load of its own
             self._run_way_back(*way_back)
 
@@ -9255,6 +9356,7 @@ class AppSession(CompressionVariants, CompressionCompare):
         cancel: CancelToken,
         state: TurnState,
         steps: list[dict[str, Any]],
+        attachments: tuple[Attachment, ...] = (),
     ) -> tuple[str, str, str]:
         """The bounded loop of AD-10. Returns `(status, text, reasoning)`; fills `steps`."""
         journal = self._journal()
@@ -9275,6 +9377,14 @@ class AppSession(CompressionVariants, CompressionCompare):
             if blocked:
                 return "blocked", "", ""
             self._withheld = self._guardrails.withholds_output()
+        if attachments:  # S34: read after the message passed, before the RAG and any call
+            ended, step, texts = self._join_attachments(
+                turn_id, step, attachments, state.effective, cancel
+            )
+            if ended is not None:
+                return ended, "", ""
+            servers = (a.server for a in attachments)
+            state = replace(state, attachments=tuple(zip(servers, texts, strict=True)))
         if "rag" in state.effective:  # story 15: once per turn, main context, before any call
             step += 1
             excerpts = self._rag_search(
@@ -9648,17 +9758,27 @@ class AppSession(CompressionVariants, CompressionCompare):
             "estimated": estimated or estimate_after,
         }
 
-    def _guardrail_check(self, turn_id: str, direction: str, text: str) -> tuple[str, bool]:
+    def _guardrail_check(
+        self,
+        turn_id: str | None,
+        direction: str,
+        text: str,
+        *,
+        long: bool = False,
+        said: list[str] | None = None,
+    ) -> tuple[str, bool]:
         """Story 5 (CAP-5): runs every active guardrail (toxicity, pii; `injection` stays
         `off`, story 13) on `text`, once, for this `direction`. Each verdict is a step of
         its own (as a hook's, AD-13) and a security journal entry (CAP-3); masked, if any
         guardrail masked it, never loses what was not: the manager decides, this method
         only applies it. Returns the text to use downstream, and whether a guardrail
         blocks (the turn ends there, fail-closed only on a real detection; a classifier's
-        own failure reports `error` and never blocks, AD-16)."""
+        own failure reports `error` and never blocks, AD-16). S34: `long`, a third party's
+        bounded text, read whole; `turn_id` `None`, a prompt fetched out of any turn: no
+        event, the journal only, and each banner added to `said`."""
         journal = self._journal()
         blocked = False
-        for v in self._guardrails.check(direction, text):  # type: ignore[arg-type]
+        for v in self._guardrails.check(direction, text, long=long):  # type: ignore[arg-type]
             if v.masks and v.masked_text is not None:
                 text = v.masked_text
             blocked = blocked or v.blocks
@@ -9678,8 +9798,9 @@ class AppSession(CompressionVariants, CompressionCompare):
                 else "passed"
             )
             if v.status == "error":
+                key = "error" if turn_id is not None else "error_prompt"
                 banner_text = self._t(
-                    "guardrails.banner.error", guardrail=label, detail=v.detail_text
+                    f"guardrails.banner.{key}", guardrail=label, detail=v.detail_text
                 )
             elif v.blocks:
                 banner_text = self._t(f"guardrails.banner.blocked_{v.direction}", guardrail=label)
@@ -9691,40 +9812,48 @@ class AppSession(CompressionVariants, CompressionCompare):
                 banner_text = self._t("guardrails.banner.partial", guardrail=label)
             else:
                 banner_text = None
-            self._guardrail_steps += 1
-            with scoped(
-                step_id=f"{turn_id}.main.g{self._guardrail_steps}",
-                brick="guardrails",
-                component=f"guardrails.{v.guardrail}",
-            ):
-                journal.emit(
-                    "guardrail_verdict",
-                    {
-                        "guardrail": v.guardrail,
-                        "guardrail_text": label,
-                        "direction": v.direction,
-                        "direction_text": self._t(f"guardrails.directions.{v.direction}"),
-                        "mode": v.mode,
-                        "mode_text": self._t(f"guardrails.modes.{mode_key}"),
-                        "status": v.status,
-                        "detected": v.detected,
-                        "score": v.score,
-                        "threshold": v.threshold,
-                        "entities": list(v.entities),
-                        "masked_text": v.masked_text,
-                        "detail_text": v.detail_text,
-                        "partial": v.partial,
-                        "verdict_text": self._t(f"guardrails.verdicts.{decision}"),
-                        "banner_text": banner_text,
-                    },
-                )
+            if said is not None and banner_text is not None:
+                said.append(banner_text)
+            if turn_id is not None:
+                self._guardrail_steps += 1
+                with scoped(
+                    step_id=f"{turn_id}.main.g{self._guardrail_steps}",
+                    brick="guardrails",
+                    component=f"guardrails.{v.guardrail}",
+                ):
+                    journal.emit(
+                        "guardrail_verdict",
+                        {
+                            "guardrail": v.guardrail,
+                            "guardrail_text": label,
+                            "direction": v.direction,
+                            "direction_text": self._t(f"guardrails.directions.{v.direction}"),
+                            "mode": v.mode,
+                            "mode_text": self._t(f"guardrails.modes.{mode_key}"),
+                            "status": v.status,
+                            "detected": v.detected,
+                            "score": v.score,
+                            "threshold": v.threshold,
+                            "entities": list(v.entities),
+                            "masked_text": v.masked_text,
+                            "detail_text": v.detail_text,
+                            "partial": v.partial,
+                            "verdict_text": self._t(f"guardrails.verdicts.{decision}"),
+                            "banner_text": banner_text,
+                        },
+                    )
             self._record_security(
                 "guardrail",
                 f"guardrails.{v.guardrail}",
                 decision,
                 self._t(
                     f"guardrails.decisions.{decision}"
-                    + (f"_{v.direction}" if decision in ("blocked", "masked") else ""),
+                    + (
+                        f"_{v.direction}"
+                        if decision in ("blocked", "masked")
+                        or (decision == "error" and turn_id is None)
+                        else ""
+                    ),
                     guardrail=label,
                     detail=v.detail_text,
                 ),
@@ -15487,6 +15616,8 @@ class AppSession(CompressionVariants, CompressionCompare):
             return self._t("security.hook_name", hook=hook.upper(), label=self._hook_label(hook))
         if source == "human":
             return self._t("security.human_name", tool=self._security_label_text("tool", name))
+        if source in (RESOURCE, PROMPT):  # S34: « Ressource MCP « glossary://terms » (…) »
+            return self._primitive_label_text(source, name)
         key = f"security.tools.{name}"
         return self._t(key) if key in load_messages(self._language) else name
 
@@ -16071,30 +16202,8 @@ class AppSession(CompressionVariants, CompressionCompare):
             "revision_fallback_text": self._mcp_lab_fallback_text(handshake),
             "resources": None
             if handshake.resources is None
-            else [
-                {
-                    "uri": str(r.uri),
-                    "name": r.name,
-                    "title": r.title,
-                    "mime_type": r.mime_type,
-                    "description": r.description,
-                }
-                for r in handshake.resources
-            ],
-            "prompts": None
-            if handshake.prompts is None
-            else [
-                {
-                    "name": p.name,
-                    "title": p.title,
-                    "description": p.description,
-                    "arguments": [
-                        {"name": a.name, "description": a.description, "required": bool(a.required)}
-                        for a in p.arguments or []
-                    ],
-                }
-                for p in handshake.prompts
-            ],
+            else resource_rows(handshake.resources),
+            "prompts": None if handshake.prompts is None else prompt_rows(handshake.prompts),
             "list_errors": handshake.list_errors,
             "tools": None,
         }
