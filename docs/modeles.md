@@ -488,7 +488,10 @@ ajoutez du crédit dans la console Anthropic (forme de l'erreur lue dans la docu
 d'Anthropic, non mesurée).
 
 **GPT-6 Luna (OpenAI, API Responses).** `openai_luna` (`gpt-6-luna`, 1 050 000 tokens,
-0,10 $ / 0,50 $ par million de tokens, cache lu 0,01 $) passe par l'API Responses d'OpenAI
+0,10 $ / 0,50 $ par million de tokens, cache lu 0,01 $, écrit 0,125 $ ; au-delà de 272 000
+tokens d'entrée, cache compris, toute la requête passe à 0,20 $ / 0,75 $, cache lu 0,02 $,
+écrit 0,25 $ ; prix du 2026-12-29. OpenAI cite aussi une écriture « 12h » deux fois plus
+chère, à demander : HarnessLab ne la demande pas) passe par l'API Responses d'OpenAI
 (`api = "openai_responses"`) : par Chat Completions, GPT-6 n'appelle d'outils que raisonnement
 éteint et ne renvoie jamais son raisonnement. HarnessLab l'utilise sans état (`store: false`,
 jamais `previous_response_id`) : tout l'historique part à chaque appel, comme pour les autres

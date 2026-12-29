@@ -2260,14 +2260,28 @@ def read_settings() -> dict[str, Any]:
     return settings if isinstance(settings, dict) else {}
 
 
+class SettingsUnreadable(OSError):
+    """settings.json cannot be read before a write, which is then not attempted. `cause`: the
+    system's words (no path), `None` when the content is no JSON object."""
+
+    def __init__(self, message: str, cause: str | None = None) -> None:
+        super().__init__(message)
+        self.cause = cause
+
+
 def _settings_for_write() -> dict[str, Any]:
     """settings.json read before a write. An existing file that is no JSON object (`read_settings`
     gives `{}`) raises OSError: rewriting it would lose its other keys (J5 review)."""
     path = settings_path()
     with _SETTINGS_LOCK:
-        settings = read_settings()
-        if not settings and _settings_unreadable():
-            raise OSError(f"{path.name} is not a JSON object: left as it is")
+        try:
+            settings = read_settings()
+            invalid = not settings and _settings_unreadable()
+        except OSError as exc:
+            cause = exc.strerror or type(exc).__name__
+            raise SettingsUnreadable(f"{path.name} cannot be read: {cause}", cause) from exc
+        if invalid:
+            raise SettingsUnreadable(f"{path.name} is not a JSON object: left as it is")
     return settings
 
 

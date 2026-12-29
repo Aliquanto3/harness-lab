@@ -510,11 +510,18 @@ function keyField(model) {
     });
     const row = node("div", "om-key-row");
     row.append(input, save);
-    box.append(label, row, node("p", "om-help", t(`${T}.cards.key_shared`)));
-    view.keyBox = { box, input, save };
+    const source = node("p", "om-help om-key-source");
+    box.append(label, row, source, node("p", "om-help", t(`${T}.cards.key_shared`)));
+    view.keyBox = { box, input, save, source };
   }
-  const { box, input, save } = view.keyBox;
-  input.placeholder = t(model.state === "available" ? "diagnostic.key.saved" : "diagnostic.key.placeholder");
+  const { box, input, save, source } = view.keyBox;
+  // AD-20: the variable's name only; a key typed here comes first.
+  const env = model.key_env;
+  input.placeholder = env
+    ? t("diagnostic.key.from_env", { env })
+    : t(model.state === "available" ? "diagnostic.key.saved" : "diagnostic.key.placeholder");
+  source.hidden = !env;
+  source.textContent = env ? t("diagnostic.key.env_source", { env }) : "";
   const state = view.session?.state;
   // The server refuses outside `idle` (and the diagnostic): said before the click.
   queueMicrotask(() =>

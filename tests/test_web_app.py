@@ -723,6 +723,7 @@ def test_other_models_route_lists_the_registry_without_loading_anything(monkeypa
         "ram_mb", "ram_source", "license", "hosting", "provider_text", "state", "reason_text",
         "download_target", "activable", "declared",
         "consequence_text", "rebuild_index",  # J6
+        "key_env",  # Z4: the name of the variable the key came from, never the key
     }  # fmt: skip
     for card in body["models"]:
         assert set(card) == fields

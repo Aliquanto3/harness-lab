@@ -47,6 +47,7 @@ def _count(value: Any) -> int:
 def pivot_usage(usage: dict[str, Any]) -> dict[str, Any]:
     """The Responses `usage` in the pivot shape (CAP-4): `prompt_tokens = input_tokens` (the
     cached tokens included), `prompt_tokens_details.cached_tokens` those read from the cache,
+    `cache_write_tokens` those written to it (billed by OpenAI),
     `completion_tokens = output_tokens` (the reasoning included, detailed in
     `completion_tokens_details.reasoning_tokens`)."""
     details = usage.get("input_tokens_details")
@@ -56,6 +57,8 @@ def pivot_usage(usage: dict[str, Any]) -> dict[str, Any]:
     # V1.3 CAP-1: a read the response does not declare stays out of the pivot (not a 0).
     declared = isinstance(details, dict) and "cached_tokens" in details
     cached = {"cached_tokens": _count(details["cached_tokens"])} if declared else {}
+    if isinstance(details, dict) and "cache_write_tokens" in details:
+        cached["cache_write_tokens"] = _count(details["cache_write_tokens"])
     reasoning = _count(out_details.get("reasoning_tokens")) if isinstance(out_details, dict) else 0
     return {
         "prompt_tokens": prompt,
