@@ -396,3 +396,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:12 · S24 · dev · lancé (Opus), hl-w11, empilé sur S11, avec Granite 4.2 3B faute de réponse d’Anaël · 595ef5a5
 - 2026-12-29 22:13 · S7 · CI · verte · 13bbdd55
 - 2026-12-29 22:13 · S7 · fusion · PR #363 MERGED · ff6682dd
+- 2026-12-29 22:16 · S11 · review · passe 2 ciblée : aucun medium, 5 low (3 confiés à S24) ; fusion à la CI verte · 8720bb28
