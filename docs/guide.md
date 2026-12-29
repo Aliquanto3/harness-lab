@@ -771,33 +771,36 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   phase (« Poignée de main · … », « Appel d'outil · à la main »…), les phases passées repliées.
   ◀ ▶ parcourent les flèches une à une ; « Suivre le direct » revient à la dernière, et
   « ↓ N nouveaux messages » signale celles arrivées pendant une relecture.
-- **Les commandes**, en tête de « Ce que le harnais voit ». Une fois connecté, trois onglets, avec le nombre annoncé par le serveur
-  (« ⊘ » quand il n'en annonce pas) : le glossaire local a cinq outils, une ressource et un
-  prompt. Chaque onglet dit qui choisit la primitive :
-  - **Outils** (« Choisi par le modèle »). « Qui choisit l'outil » : « À la main », vous jouez
-    le modèle (l'outil, un préréglage, un champ par paramètre du schéma, puis « Appeler » :
-    la requête `tools/call` et la réponse du serveur) ; ou « Par le modèle », le modèle actif
+- **Ce que le harnais voit.** Pendant la connexion, une phrase dit ce que le harnais demande et à
+  quoi cela va servir ; ◀ ▶ la rejouent étape par étape. Une fois connecté, trois colonnes, avec
+  le nombre annoncé par le serveur (une colonne vide se réduit et dit « Aucun ») : le glossaire
+  local a cinq outils, une ressource et un prompt. Un clic sur un élément ouvre son formulaire
+  juste dessous ; son résultat s'affiche sous le formulaire. Au clavier, une liste est un seul
+  arrêt de tabulation : ↑ ↓, Début et Fin s'y déplacent. Chaque colonne dit qui choisit :
+  - **Outils** (« Le modèle choisit »). Vous jouez le modèle : la règle de l'outil, un
+    préréglage, un champ par paramètre du schéma, puis « Exécuter l'outil » (la requête
+    `tools/call` et la réponse du serveur). Avec « Laisser le modèle choisir », le modèle actif
     reçoit votre question et les outils du serveur, puis choisit lui-même (« Envoyer au
     modèle », lent sur CPU : 10 à 40 s). L'appel passe toujours par l'hôte et le client ;
     l'atelier s'arrête au premier outil, la boucle complète est dans l'Atelier Harnais.
-    « Par le modèle » est indisponible sans modèle chargé ou avec un modèle qui n'appelle pas
-    d'outils. Un terme inconnu du glossaire montre une réponse `isError`, réinjectée telle
-    quelle.
-  - **Ressources** (« Choisie par l'application »). Vous jouez l'application : choisissez une
-    ressource (`glossary://terms` pour le glossaire), « Lire » (`resources/read`), puis
-    « Envoyer au modèle » envoie son contenu avec votre question.
-  - **Prompts** (« Choisi par l'utilisateur »). Choisissez un prompt (`explain_term`) et ses
-    arguments, « Obtenir le prompt » (`prompts/get`), puis « Envoyer au modèle » envoie ses
-    messages comme les vôtres.
-- **Ce que le modèle voit**, sous les commandes. Le bloc « outils » du contexte avec ce serveur, au choix en
-  « Documentation complète » ou en « Lazy loading » : son poids total, puis, pour chaque outil,
-  son nom vu par le modèle (`{serveur}__{outil}`) et son poids en tokens (en lazy loading, sa
-  ligne dans le catalogue de `load_tool_doc`, et la définition de `load_tool_doc`), compté par
-  le modèle chargé, sinon estimé ; « Voir le JSON envoyé au modèle » montre le bloc tel quel.
-  Ressources et prompts n'y entrent pas. Suivent, au fil des échanges, le résultat réinjecté
-  (borné comme un résultat d'outil), le contenu d'une ressource, les messages d'un prompt, et
-  ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens, gabarit compris », sans
-  prompt système).
+    Sans modèle chargé, ou avec un modèle qui n'appelle pas d'outils, le bouton est indisponible
+    et la raison est écrite. Un terme inconnu du glossaire montre une réponse `isError`,
+    réinjectée telle quelle.
+  - **Ressources** (« L'application ou vous choisissez »). « Lire la ressource »
+    (`resources/read`, `glossary://terms` pour le glossaire) montre son texte, puis « Envoyer au
+    modèle » l'envoie avec votre question.
+  - **Prompts** (« Vous choisissez »). « Remplir le prompt » (`prompts/get`, `explain_term` pour
+    le glossaire) montre ses messages, puis « Envoyer au modèle » les envoie comme les vôtres.
+- **Ce que le modèle reçoit exactement**, replié sous les colonnes. Le bloc « outils » du contexte
+  avec ce serveur, au choix en « Documentation complète » ou en « Chargement à la demande (lazy
+  loading) » : son poids total, puis, pour chaque outil, son nom vu par le modèle
+  (`{serveur}__{outil}`) et son poids en tokens (en lazy loading, sa ligne dans le catalogue de
+  `load_tool_doc`, et la définition de `load_tool_doc`), compté par le modèle chargé, sinon
+  estimé ; « Voir le JSON envoyé au modèle » montre le bloc tel quel. Ressources et prompts n'y
+  entrent pas. Suivent les autres essais de la connexion. Chaque essai montre ce qui entre dans le
+  contexte : le résultat réinjecté (borné comme un résultat d'outil), le contenu d'une ressource,
+  les messages d'un prompt, et ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens,
+  gabarit compris », sans prompt système).
 - **L'architecture**, repliée sous « À quoi ça sert ? » dans « Se connecter » ; « Agrandir le
   schéma » la montre sur toute la page (Échap pour revenir). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
   réseau, de part et d'autre de la frontière du poste, avec le transport de chaque fil ; un clic
