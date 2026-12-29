@@ -31,7 +31,7 @@ et **Activité** (compteur des refus et blocages, voir
 | Onglet | Écran | Adresse | À quoi il sert |
 |---|---|---|---|
 | **Harnais** | Atelier Harnais | `/` | L'écran principal : les briques, la conversation et ses quatre volets |
-| **LLM** | Atelier LLM | `/llm` | L'intérieur du modèle actif, sans aucune brique (voir [Atelier LLM](#atelier-llm)) |
+| **LLM** | Atelier LLM | `/llm` | L'intérieur d'un modèle, sans aucune brique (voir [Atelier LLM](#atelier-llm)) |
 | **RAG** | Atelier RAG | `/rag` | Une chaîne RAG à monter et exécuter pièce par pièce (voir [Atelier RAG](#atelier-rag)) |
 | **MCP** | Atelier MCP | `/mcp` | Le protocole MCP entre le harnais et un serveur, dont le bloc GitHub (voir [Atelier MCP](#atelier-mcp) et [Sécurité](securite.md)) |
 | **Sécurité** | Page Sécurité | `/security` | La matrice de risques des outils, les contrôles actifs et le journal, pour un RSSI (voir [Sécurité, garde-fous et FinOps visible](securite.md)) |
@@ -138,8 +138,9 @@ poste » et le scénario se lit sans se jouer). Le troisième allume la bande «
 (données privées, contenu non fiable, sortie vers l'extérieur, d'après Simon Willison, 16 juin
 2025) : l'apprenant retire un côté en allumant H1 ou H5, ou en décochant fetch_page. La fuite
 n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau ni serveur MCP
-public n'envoie rien, même autorisé, y compris depuis un sous-agent. La page Sécurité reprend la carte du trio ; vide à l'arrivée, elle propose de
-lancer « Le document piégé ».
+public n'envoie rien, même autorisé, y compris depuis un sous-agent. La page Sécurité, onglet « Piéger l'agent »,
+lance ces trois scénarios, dit au retour ce qui a été bloqué et par quelle règle, et reprend la
+carte du trio.
 
 **Parcours courts.** Le groupe « Parcours » du sélecteur offre, en plus du programme complet (par
 défaut), deux parcours de scénarios existants : « Éclair » (45 min : LLM nu, mémoire courte, prompt
@@ -420,23 +421,23 @@ d'une section) rouvre le bon. Changer de sous-onglet n'arrête rien : une géné
 Le premier sous-onglet suit d'abord la boucle du modèle en trois étapes empilées, chacune
 tenant dans l'écran : **1. INPUT** (le texte devient des nombres), **2. TRANSFORMATION** (les nombres
 traversent les couches du modèle) et **3. OUTPUT** (du vecteur au token suivant). L'étiquette
-de chaque étape dit ce qu'elle montre : « Réel · tokenizer du modèle » et « Réel · probabilités
-et tirage » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Mesuré à l'avance · pas
-en direct » pour la TRANSFORMATION, toujours, et « Exemple · tokens d'illustration » ou
-« Exemple · probabilités d'illustration » quand l'INPUT ou l'OUTPUT montre un exemple (voir plus
+de chaque étape dit ce qu'elle montre : « Réel · modèle témoin : … » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Mesuré à l'avance · pas
+en direct » pour la TRANSFORMATION, toujours, et « Exemple · enregistré avec Granite 4.0 350M » quand l'INPUT ou l'OUTPUT montre un exemple (voir plus
 bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans l'en-tête de l'INPUT et de l'OUTPUT, avec
 « Tout montrer » (INPUT) ou « Suivre le direct » (OUTPUT) pour aller au dernier pas ; la légende
 sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons. L'INPUT, l'OUTPUT, l'étape 4 et les sections A à C ont leur encadré
 « Les questions que vous vous posez ».
 
 - **INPUT.** « Découper en tokens » découpe le texte du champ « Texte à découper » (2 000
-  caractères au plus), sans gabarit, par le tokenizer du modèle actif. Trois pas : « Texte » (le
-  texte d'un bloc), « Tokens » (une colonne par token, les blancs rendus visibles : `␣`, `↵`),
-  « Identifiants » (sous chaque token, son numéro dans le vocabulaire). 512 colonnes au plus ;
-  un marqueur du gabarit comme `<|im_end|>` est un seul token, marqué « spécial ». À droite, les
-  compteurs : tokens, caractères et identifiants (« N nombres entre 0 et … »). Quand le modèle
-  demande un token de début de texte (Gemma, Llama), une phrase le nomme : l'OUTPUT le lit avant
-  ces tokens. Le texte du champ et les réglages de l'OUTPUT sont gardés par le navigateur.
+  caractères au plus, compteur sous le champ), sans gabarit, par le tokenizer du modèle témoin
+  (Granite 4.0 350M), et montre aussitôt tokens et identifiants. Les flèches rejouent les trois
+  pas : « Texte » (le texte d'un bloc), « Tokens » (une colonne par token, les blancs rendus
+  visibles : `␣`, `↵`), « Identifiants » (sous chaque token, son numéro dans le vocabulaire).
+  512 colonnes au plus ; un marqueur du gabarit comme `<|im_end|>` est un seul token, marqué
+  « spécial ». À droite, les compteurs : tokens, caractères et identifiants (« N nombres entre 0
+  et … »). L'OUTPUT calcule avec le même témoin sur ce texte, quel que soit le modèle actif ; sans
+  lui, les deux montrent un exemple enregistré et l'OUTPUT propose de le télécharger. Le texte du
+  champ et les réglages de l'OUTPUT sont gardés par le navigateur.
 - **TRANSFORMATION.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
   valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
   la capitale de la France, de l'Italie, de l'Espagne. Rien n'y est calculé en direct, et changer
@@ -478,29 +479,17 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
     sans gabarit de chat : il le prolonge (« Générer », étape 4, le lit comme un message et y
     répond). Quand le moteur tire son token de fin, la page le dit : rien à ajouter.
 
-  Après une génération avec « Montrer les tokens candidats » coché (étape 4), les Logits et
-  le Tirage montrent aussi les candidats d'un token produit : le premier, ou celui dont on
-  clique la puce à l'étape 4.
-- **Moteur en processus ou exemple.** Seul un fichier GGUF chargé par HarnessLab (moteur en
-  processus) donne ses probabilités et tire un token. Avec lui, à l'ouverture de la page
-  (session au repos, aucune génération gardée), la page découpe le texte du champ et fait lire
-  les candidats du token suivant, sans rien tirer : l'INPUT et l'OUTPUT montrent des valeurs
-  réelles sans clic, et le journal des événements dit « Atelier LLM : lecture des probabilités
-  commencée », puis « terminée ». Un texte modifié doit être redécoupé avant « 🎲 Tirer le token
-  suivant » (« Découpez d'abord ce texte en tokens (étape 1). »). Sinon (modèle cloud, Ollama, llama-server ou aucun
-  modèle), l'INPUT et l'OUTPUT montrent un exemple étiqueté : l'INPUT, des tokens et des
-  identifiants d'illustration (« Bonjour, comment allez-vous ») jusqu'à un découpage exact ;
-  l'OUTPUT, six candidats d'illustration après ces tokens. Avec Ollama ou llama-server,
-  « Découper en tokens » remplace l'exemple de l'INPUT par le vrai découpage. Un modèle cloud
-  n'a pas de tokenizer sur le poste : l'INPUT garde l'exemple, qui ne se présente pas comme le
-  découpage du modèle, à côté de l'estimation du harnais pour votre texte (après « Découper en
-  tokens »). Les curseurs font bouger l'exemple comme le vrai tirage, même un réglage que le
-  fournisseur ne prend pas (sa raison reste affichée, suivie de « Il ne bouge que
-  l'exemple. »). « 🎲 Tirer le token
-  suivant » tire alors dans l'exemple : la session tire un des candidats gardés selon les
-  chances affichées, sans appel au modèle ni ligne au journal ; la puce porte la mention
-  « exemple », et « ↺ Ajouter à la suite » et « Retirer le dernier » sont masqués (l'exemple
-  n'a pas de suite).
+- **Modèle témoin ou exemple.** L'INPUT et l'OUTPUT calculent avec le modèle témoin, quel que
+  soit le modèle actif. Témoin prêt et session au repos, la page découpe à son ouverture le texte
+  du champ et fait lire les candidats du token suivant, sans rien tirer, et le journal des
+  événements dit « Atelier LLM : lecture des probabilités commencée », puis « terminée ». Un texte
+  modifié doit être redécoupé avant « 🎲 Tirer le token suivant » (« Découpez d'abord ce texte en
+  tokens (étape 1). »). Témoin absent ou inutilisable, les deux montrent un exemple enregistré avec
+  lui, étiqueté « Exemple » ; la raison et le bouton de téléchargement, avec sa taille, sont en tête
+  de l'OUTPUT, et « Découper en tokens » est grisé. Les curseurs font bouger l'exemple comme le vrai
+  tirage. « 🎲 Tirer le token suivant » tire alors dans l'exemple : la session tire un des
+  candidats gardés selon les chances affichées, sans appel au modèle ni ligne au journal ; la puce
+  porte la mention « exemple », et « ↺ Ajouter à la suite » et « Retirer le dernier » sont masqués.
 
 L'étape 4, toujours dans « Dans le modèle », reprend la génération complète ; les sections A à D,
 du second sous-onglet, disent ce qui l'entoure :
@@ -510,7 +499,7 @@ du second sous-onglet, disent ce qui l'entoure :
   la génération, l'atelier attend (« L'Atelier LLM génère une réponse : attendez sa fin ou
   arrêtez-la. ») ; sa conversation n'en reçoit rien, et l'état du moteur est restauré pour le
   tour suivant. « Générer » envoie les réglages de l'OUTPUT au moteur en processus, à
-  llama-server et à Ollama. Un modèle cloud ne prend que ce que son entrée déclare (`sampling`,
+  llama-server et à Ollama, et la page y dit ceux que le modèle actif ne prend pas. Un modèle cloud ne prend que ce que son entrée déclare (`sampling`,
   voir [Modèles cloud](modeles.md#modèles-cloud)) : pour les autres réglages, la valeur du
   harnais part. Chaque appel trace son échantillonnage dans `model_call_started` (journal des
   événements).
@@ -782,33 +771,36 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   phase (« Poignée de main · … », « Appel d'outil · à la main »…), les phases passées repliées.
   ◀ ▶ parcourent les flèches une à une ; « Suivre le direct » revient à la dernière, et
   « ↓ N nouveaux messages » signale celles arrivées pendant une relecture.
-- **Les commandes**, en tête de « Ce que le harnais voit ». Une fois connecté, trois onglets, avec le nombre annoncé par le serveur
-  (« ⊘ » quand il n'en annonce pas) : le glossaire local a cinq outils, une ressource et un
-  prompt. Chaque onglet dit qui choisit la primitive :
-  - **Outils** (« Choisi par le modèle »). « Qui choisit l'outil » : « À la main », vous jouez
-    le modèle (l'outil, un préréglage, un champ par paramètre du schéma, puis « Appeler » :
-    la requête `tools/call` et la réponse du serveur) ; ou « Par le modèle », le modèle actif
+- **Ce que le harnais voit.** Pendant la connexion, une phrase dit ce que le harnais demande et à
+  quoi cela va servir ; ◀ ▶ la rejouent étape par étape. Une fois connecté, trois colonnes, avec
+  le nombre annoncé par le serveur (une colonne vide se réduit et dit « Aucun ») : le glossaire
+  local a cinq outils, une ressource et un prompt. Un clic sur un élément ouvre son formulaire
+  juste dessous ; son résultat s'affiche sous le formulaire. Au clavier, une liste est un seul
+  arrêt de tabulation : ↑ ↓, Début et Fin s'y déplacent. Chaque colonne dit qui choisit :
+  - **Outils** (« Le modèle choisit »). Vous jouez le modèle : la règle de l'outil, un
+    préréglage, un champ par paramètre du schéma, puis « Exécuter l'outil » (la requête
+    `tools/call` et la réponse du serveur). Avec « Laisser le modèle choisir », le modèle actif
     reçoit votre question et les outils du serveur, puis choisit lui-même (« Envoyer au
     modèle », lent sur CPU : 10 à 40 s). L'appel passe toujours par l'hôte et le client ;
     l'atelier s'arrête au premier outil, la boucle complète est dans l'Atelier Harnais.
-    « Par le modèle » est indisponible sans modèle chargé ou avec un modèle qui n'appelle pas
-    d'outils. Un terme inconnu du glossaire montre une réponse `isError`, réinjectée telle
-    quelle.
-  - **Ressources** (« Choisie par l'application »). Vous jouez l'application : choisissez une
-    ressource (`glossary://terms` pour le glossaire), « Lire » (`resources/read`), puis
-    « Envoyer au modèle » envoie son contenu avec votre question.
-  - **Prompts** (« Choisi par l'utilisateur »). Choisissez un prompt (`explain_term`) et ses
-    arguments, « Obtenir le prompt » (`prompts/get`), puis « Envoyer au modèle » envoie ses
-    messages comme les vôtres.
-- **Ce que le modèle voit**, sous les commandes. Le bloc « outils » du contexte avec ce serveur, au choix en
-  « Documentation complète » ou en « Lazy loading » : son poids total, puis, pour chaque outil,
-  son nom vu par le modèle (`{serveur}__{outil}`) et son poids en tokens (en lazy loading, sa
-  ligne dans le catalogue de `load_tool_doc`, et la définition de `load_tool_doc`), compté par
-  le modèle chargé, sinon estimé ; « Voir le JSON envoyé au modèle » montre le bloc tel quel.
-  Ressources et prompts n'y entrent pas. Suivent, au fil des échanges, le résultat réinjecté
-  (borné comme un résultat d'outil), le contenu d'une ressource, les messages d'un prompt, et
-  ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens, gabarit compris », sans
-  prompt système).
+    Sans modèle chargé, ou avec un modèle qui n'appelle pas d'outils, le bouton est indisponible
+    et la raison est écrite. Un terme inconnu du glossaire montre une réponse `isError`,
+    réinjectée telle quelle.
+  - **Ressources** (« L'application ou vous choisissez »). « Lire la ressource »
+    (`resources/read`, `glossary://terms` pour le glossaire) montre son texte, puis « Envoyer au
+    modèle » l'envoie avec votre question.
+  - **Prompts** (« Vous choisissez »). « Remplir le prompt » (`prompts/get`, `explain_term` pour
+    le glossaire) montre ses messages, puis « Envoyer au modèle » les envoie comme les vôtres.
+- **Ce que le modèle reçoit exactement**, replié sous les colonnes. Le bloc « outils » du contexte
+  avec ce serveur, au choix en « Documentation complète » ou en « Chargement à la demande (lazy
+  loading) » : son poids total, puis, pour chaque outil, son nom vu par le modèle
+  (`{serveur}__{outil}`) et son poids en tokens (en lazy loading, sa ligne dans le catalogue de
+  `load_tool_doc`, et la définition de `load_tool_doc`), compté par le modèle chargé, sinon
+  estimé ; « Voir le JSON envoyé au modèle » montre le bloc tel quel. Ressources et prompts n'y
+  entrent pas. Suivent les autres essais de la connexion. Chaque essai montre ce qui entre dans le
+  contexte : le résultat réinjecté (borné comme un résultat d'outil), le contenu d'une ressource,
+  les messages d'un prompt, et ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens,
+  gabarit compris », sans prompt système).
 - **L'architecture**, repliée sous « À quoi ça sert ? » dans « Se connecter » ; « Agrandir le
   schéma » la montre sur toute la page (Échap pour revenir). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
   réseau, de part et d'autre de la frontière du poste, avec le transport de chaque fil ; un clic

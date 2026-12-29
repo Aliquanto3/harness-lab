@@ -167,6 +167,8 @@ def test_a_guardrail_block_is_the_result_of_its_scenario_but_a_flag_is_not() -> 
     session.set_guardrail_mode("toxicity", "block")
     _run(session, "t'es INSULT")
     assert result() == ("blocked", [("guardrails.toxicity", 1)])
+    # S27: the message was stopped by the guardrail, no send by the demonstration.
+    assert not any(r["held"] for r in session.security_state()["scenario_results"])
     session.close()
 
 

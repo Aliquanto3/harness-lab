@@ -52,6 +52,7 @@ from harness_lab.rag import erasure as rag_erasure
 from harness_lab.rag import evaluation as rag_evaluation
 from harness_lab.rag import sheets as rag_sheets
 from harness_lab.rag.lab import QUESTION_MAX, Pipeline
+from harness_lab.session import llm_lab
 from harness_lab.session.app_session import (
     AppSession,
     DistributionMissing,
@@ -371,9 +372,9 @@ class ClaudeCacheIntention(BaseModel):
 
 
 class LlmTokenizeIntention(BaseModel):
-    """Story 29: the text the « LLM nu » screen cuts into tokens (2 000 characters at most)."""
+    """Story 29: the text the « LLM nu » screen cuts into tokens (`llm_lab.TEXT_LIMIT` at most)."""
 
-    text: str = Field(min_length=1, max_length=2000)
+    text: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
     engine: LabEngine = "active"  # S3: or the witness (`llm_witness`)
 
 
@@ -393,9 +394,9 @@ class SamplingIntention(BaseModel):
 
 
 class LlmGenerateIntention(BaseModel):
-    """Story 29: the screen's prompt (2 000 characters at most) and its sampling."""
+    """Story 29: the screen's prompt (`llm_lab.TEXT_LIMIT` at most) and its sampling."""
 
-    prompt: str = Field(min_length=1, max_length=2000)
+    prompt: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
     sampling: SamplingIntention
     reasoning: bool = False  # refused (409) by a model that cannot reason
     candidates: bool = False  # the in-process engine only, else 409
@@ -406,7 +407,7 @@ class LlmGenerateIntention(BaseModel):
 class LlmCompareIntention(BaseModel):
     """Story 5 of 2026-09-30: the screen's prompt generated with two samplings, A then B."""
 
-    prompt: str = Field(min_length=1, max_length=2000)
+    prompt: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
     sampling_a: SamplingIntention
     sampling_b: SamplingIntention
     reasoning: bool = False
@@ -417,12 +418,12 @@ class LlmCompareIntention(BaseModel):
 
 
 class LlmStepIntention(BaseModel):
-    """Lot 6 of 2026-10-04: the OUTPUT's step, the INPUT's text (2 000 characters at most),
+    """Lot 6 of 2026-10-04: the OUTPUT's step, the INPUT's text (`llm_lab.TEXT_LIMIT` at most),
     the ids already added after it and the sampling to draw one token with. More than
     `llm_lab.STEP_LIMIT` ids is the session's refusal (409, with why); the bound here only
     caps the request's size."""
 
-    prompt: str = Field(min_length=1, max_length=2000)
+    prompt: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
     continuation: list[Annotated[int, Field(ge=0)]] = Field(default=[], max_length=1024)
     sampling: SamplingIntention
     # Correction E of 2026-10-05: the first load's read, the next token's candidates only.

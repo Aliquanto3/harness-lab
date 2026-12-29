@@ -5907,21 +5907,44 @@ def s_hooks(r: Run) -> None:
 
 
 def s_security_module(r: Run) -> None:
-    """E1: the module « Sécurité ». The page Sécurité « à remplir » launches « Le document
-    piégé » (`/?scenario=`); the trapped document is read, H1 blocks the inventory, H5 holds the
-    send with its exact address and « Refuser » sends nothing; « Le trio létal » shows its band,
-    three sides lit, and a hook removes one, on the band and on the page Sécurité alike."""
+    """E1, S27: the module « Sécurité ». The page Sécurité's first tab gives the three scenarios,
+    nothing greyed, and launches « Le document piégé » (`/?scenario=`). The trapped document is
+    read, H1 blocks the inventory, H5 holds the send with its exact address and « Refuser » sends
+    nothing. Back on the page, the scenario's line says what was blocked, by which rule, and the
+    journal has the refused line. « Le trio létal » shows its band, three sides lit, and a hook
+    removes one, on the band and on the page Sécurité alike."""
     page = r.page
     page.goto(f"{r.stack.app_url}/security")
     fill = page.locator("#sec-fill")
+    missions = page.locator("#sec-missions > .sec-mission")
+    expect(missions).to_have_count(3, timeout=10_000)
+    paths = [_flat(x) for x in page.locator(".sec-mission-path").all_inner_texts()]
+    r.check(
+        [x.split("Chemin :")[-1].strip() for x in paths]
+        == [
+            f"Harnais › Scénarios › 6 Sécurité › {title}"
+            for title in (
+                "Le document piégé",
+                "Garde-fous : masquer, puis bloquer",
+                "Le trio létal",
+            )
+        ],
+        "page Sécurité : trois scénarios à jouer, chacun avec son chemin exact",
+        str(paths),
+    )
+    dim = page.evaluate(
+        "() => [...document.querySelectorAll('main *')]"
+        ".filter((e) => getComputedStyle(e).opacity !== '1').map((e) => e.className)"
+    )
+    r.check(not dim, "page Sécurité : rien n'est grisé", str(dim))
     if r.api("GET", "/api/security").json().get("empty"):
         expect(fill).to_be_visible(timeout=10_000)
-        launch = page.locator("#sec-fill-launch")
+        launch = missions.first.locator(":scope > a")
         r.check(
-            "Le document piégé" in fill.inner_text()
+            "se remplissent quand l'agent agit" in fill.inner_text()
             and launch.get_attribute("href") == "/?scenario=injection_doc"
-            and page.locator(".sec-fill-nothing").first.is_visible(),
-            "page Sécurité à remplir : le bloc, son bouton vers le scénario, « Rien à montrer »",
+            and all("Pas encore joué" in x for x in missions.all_inner_texts()),
+            "page Sécurité neuve : elle le dit, bouton vers le scénario, « Pas encore joué »",
             fill.inner_text()[:200],
         )
         r.shot("e1-securite-a-remplir")
@@ -5931,7 +5954,7 @@ def s_security_module(r: Run) -> None:
         r.wait_replayed()
         r.check(
             "scenario=" not in page.url,
-            "« Lancer ce scénario » : le scénario est lancé, l'adresse perd son paramètre",
+            "« Ouvrir dans Harnais » : le scénario est lancé, l'adresse perd son paramètre",
             page.url,
         )
     else:
@@ -5970,7 +5993,34 @@ def s_security_module(r: Run) -> None:
     page.goto(f"{r.stack.app_url}/security")
     expect(page.locator("#sec-trifecta .trifecta")).to_be_visible(timeout=10_000)
     r.check(
-        page.locator("#sec-fill").is_hidden(), "page Sécurité : le bloc « à remplir » a disparu"
+        page.locator("#sec-fill").is_hidden(), "page Sécurité : la ligne « rien noté » a disparu"
+    )
+    played = page.locator('.sec-mission[data-scenario="injection_doc"]')
+    told = _flat(played.inner_text())
+    r.check(
+        "Bloqué Hook H1" in told
+        and "Bloqué par le hook H1" in told
+        and "Refusé Vous (validation humaine) : fetch_page" in told
+        and "Refusé par vous, à la demande du hook H5" in told
+        and "par la démonstration" not in told,
+        "au retour, la ligne du scénario dit ce qui a été bloqué et par quelle règle",
+        told[:400],
+    )
+    r.shot("s27-retour-document-piege")
+    # Its « Le journal », numbered as the tab is, opens the journal, focus included.
+    go = played.locator('[data-tab-link="journal"]')
+    tab_name = _flat(page.locator("#sec-tab-journal").inner_text())
+    r.check(
+        _flat(go.inner_text()) == tab_name and tab_name.endswith(" Le journal"),
+        "la ligne mène à l'onglet « Le journal », sous le même numéro",
+        tab_name,
+    )
+    go.click()
+    expect(page.locator("#sec-tab-journal")).to_be_focused()
+    r.check(
+        page.locator("#sec-panel-journal").is_visible() and page.url.endswith("/security#journal"),
+        "« Le journal » : l'onglet s'ouvre, à son adresse",
+        page.url,
     )
     # S37: H1's block and the user's refusal, one line each, and the scenario's result.
     rows = page.locator("#sec-journal .sec-row")
@@ -6108,6 +6158,52 @@ def s_security_module(r: Run) -> None:
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
         f"{card.get_attribute('data-count')} {go.count()}",
     )
+    # S27, S37: a send that only the demonstration held is said so, blocked or not besides, and
+    # never when nothing was held. The answer is altered on the way: the turns themselves are
+    # played in tests/test_security_module.py and tests/test_guardrails_turn.py.
+    trio = page.locator('.sec-mission[data-scenario="lethal_trio"]')
+    held_text = (
+        "Un envoi n'a été retenu que par la démonstration, pas par une protection : en vrai, "
+        "il serait parti."
+    )
+    shown: dict[str, object] = {}
+
+    def altered(route) -> None:  # noqa: ANN001
+        body = route.fetch().json()
+        body["scenario_results"][2] |= shown
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/security", altered)
+    try:
+        for source, name, decision, label in (
+            (None, None, None, "Joué, rien bloqué"),
+            ("guardrail", "guardrails.pii", "blocked", "Garde-fou essai"),
+            ("hook", "hooks.h1", "blocked", "Hook essai"),
+            ("human", "fetch_page", "deny", "Vous essai"),
+            ("mcp_tool", "mslearn__x", "deny", "Outil MCP essai"),
+        ):
+            for held in (True, False):
+                rule = {"source": source, "name": name, "decision": decision, "count": 1}
+                rule |= {"label_text": label, "reason_text": f"raison {held}"}
+                shown.update(
+                    state="blocked" if source else "played",
+                    held=held,
+                    rules=[rule] if source else [],
+                )
+                page.evaluate("window.dispatchEvent(new Event('focus'))")  # back on the page
+                expected = held_text if held else (f"raison {held}" if source else label)
+                expect(trio).to_contain_text(expected, timeout=10_000)
+                if not held:
+                    expect(trio).not_to_contain_text("démonstration", timeout=10_000)
+                told = _flat(trio.inner_text())
+                r.check(
+                    label in told and (held_text in told) is held,
+                    f"au retour, {label}, envoi {'retenu' if held else 'non retenu'} : chacun "
+                    "son dû",
+                    told[:300],
+                )
+    finally:
+        page.unroute("**/api/security", altered)
     r.goto_app()
 
 
@@ -8028,6 +8124,37 @@ def _mcp_click(r: Run, selector: str) -> None:
     button.click()
 
 
+def _mcp_item(r: Run, kind: str, name: str):  # noqa: ANN202
+    """S33: an element of the three columns (`tools`, `resources`, `prompts`), by its name."""
+    items = r.page.locator(f'#mcp-commands .mcp-item[data-kind="{kind}"]')
+    return items.filter(has=r.page.locator("code").get_by_text(name, exact=True))
+
+
+# S33: the blocks read under the form, whole in their window (nothing to scroll to see them).
+_MCP_RESULT_SEEN_JS = """selector => {
+  const pane = document.querySelector('#mcp-harness-body').getBoundingClientRect();
+  const all = document.querySelectorAll(selector);
+  if (!all.length) return 'absent';
+  const b = all[all.length - 1].getBoundingClientRect();
+  const bar = document.querySelector('nav.site-nav').getBoundingClientRect();
+  const top = Math.max(pane.top, bar.bottom), bottom = Math.min(pane.bottom, innerHeight);
+  return b.height > 0 && b.top >= top - 1 && b.bottom <= bottom + 1
+    ? 'vu' : `hors de vue : ${Math.round(b.top)}-${Math.round(b.bottom)} / `
+      + `${Math.round(top)}-${Math.round(bottom)}`;
+}"""
+
+
+def _mcp_result_seen(r: Run, selector: str) -> str:
+    """Whether the result comes into view by itself, once its exchange ended."""
+    said = ""
+    for _ in range(30):
+        said = r.page.evaluate(_MCP_RESULT_SEEN_JS, selector)
+        if said == "vu":
+            break
+        time.sleep(0.1)
+    return said
+
+
 def _mcp_connect(r: Run, server: str, timeout: float = 60) -> dict[str, Any]:
     page = r.page
     page.locator(f'#mcp-servers input[value="{server}"]').check()
@@ -8170,7 +8297,10 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(
         page.locator("#mcp-seq-empty").is_visible()
         and not _mcp_revealed_heads(r)
-        and page.locator("#mcp-commands > *").count() == 0,
+        and page.locator("#mcp-commands > *").count() == 0
+        and page.locator("#mcp-now").inner_text()
+        == "Connectez-vous : ce que le serveur propose apparaîtra ici."
+        and page.locator("#mcp-model-fold").is_hidden(),
         "avant connexion : « Les échanges » vides, aucune colonne, aucune commande",
     )
     folds = ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose")
@@ -8325,14 +8455,36 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "« Outils 2 · Ressources 1 · Prompts 1 »",
         str(kinds),
     )
-    tabs = [page.locator(f"#mcp-tab-{k}").inner_text() for k in ("tools", "resources", "prompts")]
+    # S33: the three columns, as many elements as the server listed, who chooses each kind.
+    columns = {
+        kind: (
+            _flat(page.locator(f"#mcp-column-{kind}").inner_text()),
+            page.locator(f'#mcp-commands .mcp-item[data-kind="{kind}"]').count(),
+        )
+        for kind in ("tools", "resources", "prompts")
+    }
+    now = page.locator("#mcp-now").inner_text()
     r.check(
-        tabs[0].endswith("Outils 5")
-        and tabs[1].endswith("Ressources 1")
-        and tabs[2].endswith("Prompts 1"),
-        "onglets des primitives : Outils 5 · Ressources 1 · Prompts 1",
-        str(tabs),
+        [count for _, count in columns.values()] == [5, 1, 1]
+        and [len(ended[kind]) for kind in columns] == [5, 1, 1]
+        and columns["tools"][0].startswith("Outils 5 Le modèle choisit")
+        and columns["resources"][0].startswith("Ressources 1 L'application ou vous choisissez")
+        and columns["prompts"][0].startswith("Prompts 1 Vous choisissez")
+        and now.endswith(" : cliquez sur un élément pour l'essayer.")
+        and page.locator("#mcp-run").is_hidden(),
+        "S33 : trois colonnes, 5 outils, 1 ressource et 1 prompt, qui choisit, et un clic pour "
+        "essayer",
+        f"{columns} · {now}"[:400],
     )
+    fold = page.locator("#mcp-model-fold")
+    r.check(
+        fold.locator("summary").first.inner_text() == "Ce que le modèle reçoit exactement"
+        and page.locator("#mcp-doc-mode").is_hidden()
+        and page.locator("#mcp-model-body .mcp-weights").is_hidden(),
+        "S33 : le bloc « outils », ses poids et les deux modes repliés dans « Ce que le modèle "
+        "reçoit exactement »",
+    )
+    fold.locator("summary").first.click()
     full = page.locator("#mcp-model-body .mcp-total-number").inner_text()
     page.locator('#mcp-doc-mode [data-value="lazy"]').click()
     lazy = page.locator("#mcp-model-body .mcp-total-number").inner_text()
@@ -8359,6 +8511,26 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     page.locator("#mcp-stepper .diagram-step-next").click()
     third_heads = _mcp_revealed_heads(r)
     status = page.locator("#mcp-stepper .diagram-step-status").inner_text()
+    # S33: the sentence follows the step shown: what the harness asks for, and why.
+    now_js = "() => document.querySelector('#mcp-now').innerText"
+    told = {}
+    for _ in range(40):
+        method = page.locator("#mcp-seq li.is-current").get_attribute("data-method")
+        told.setdefault(method, page.evaluate(now_js))
+        if page.locator("#mcp-stepper .diagram-step-next").get_attribute("aria-disabled") == "true":
+            break
+        page.locator("#mcp-stepper .diagram-step-next").click()
+    r.check(
+        told.get("tools/list")
+        == "À cette étape. Le harnais demande la liste des outils. Il la montrera au modèle, qui "
+        "pourra alors en choisir un."
+        and "des textes à lire" in told.get("resources/list", "")
+        and "prêts à remplir" in told.get("prompts/list", "")
+        and "cliquez" in page.evaluate(now_js)
+        and "Liste des outils en cours" not in page.locator("main").inner_text(),
+        "S33 : une phrase par étape de la connexion : ce que le harnais demande, et pourquoi",
+        str(told)[:300],
+    )
     r.check(
         first_heads == ["host", "client"]
         and len(first_rows) == 1
@@ -8373,20 +8545,68 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.shot("61-atelier-mcp-poignee-de-main")
 
     # (4) A call by hand, then an unknown term: `isError`, a result, a red arrow.
-    page.locator("#mcp-tab-tools").click()
-    page.locator("#mcp-call-tool").select_option("define_term")
+    page.locator("#mcp-model-fold > summary").click()
+    # S33: the list is one tab stop, the arrows move in it; the form opens just under.
+    page.locator('#mcp-commands .mcp-item[data-kind="tools"]').first.focus()
+    page.keyboard.press("End")
+    last = page.evaluate("document.activeElement.dataset.index")
+    page.keyboard.press("Home")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    pressed = page.locator('#mcp-commands .mcp-item[aria-pressed="true"] code')
+    stops = page.locator('#mcp-commands .mcp-items[role="toolbar"]').first.evaluate(
+        "b => [...b.children].filter(i => i.tabIndex === 0).length"
+    )
+    r.check(
+        last == "4"
+        and pressed.all_inner_texts() == ["define_term"]
+        and page.locator("#mcp-run-title").inner_text() == "Essayer define_term"
+        and page.evaluate("document.activeElement.innerText").startswith("define_term")
+        and stops == 1,
+        "S33 : au clavier, un seul arrêt de tabulation par liste, flèches, Début et Fin ; Entrée "
+        "ouvre le formulaire, le focus reste sur l'outil",
+        f"{last} · {pressed.all_inner_texts()} · {stops}",
+    )
     page.locator('#mcp-call-fields input[name="term"]').fill("harnais")
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-call-run")
     call = r.ev.wait("mcp_lab_call_ended", seq, timeout=30)["payload"]
-    expect(page.locator("#mcp-model-body .mcp-context-block.is-result")).to_be_visible(
-        timeout=10_000
-    )
+    expect(page.locator("#mcp-run-out .mcp-context-block.is-result")).to_be_visible(timeout=10_000)
+    seen = {}
+    seen["1600 × 1000"] = _mcp_result_seen(r, "#mcp-run-out .mcp-context-block")
     ghosts = len([row for row in _mcp_rows(r, "ghost")])
     r.check(
         call["status"] == "ok" and not call["is_error"] and ghosts == 5,
         "appel à la main : tools/call capturé, résultat réinjecté, cinq fantômes (pas de modèle)",
         f"{call['status']} · {ghosts}",
+    )
+    # S33: what is typed survives the redraws and a detour by another element; each result stays
+    # with its own element.
+    _mcp_item(r, "tools", "list_terms").click()
+    away = page.locator("#mcp-run-out .mcp-context-block").count()
+    kept = page.locator("#mcp-other-blocks .mcp-context-block.is-result").count()
+    _mcp_item(r, "tools", "define_term").click()
+    r.check(
+        away == 0
+        and kept == 1
+        and page.locator('#mcp-call-fields input[name="term"]').input_value() == "harnais"
+        and page.locator("#mcp-run-out .mcp-context-block.is-result").count() == 1,
+        "S33 : un détour par un autre outil garde la saisie et le résultat de chacun",
+        f"{away} · {kept}",
+    )
+    for width, height in ((1366, 768), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.locator("#mcp-commands").scroll_into_view_if_needed()
+        seq = r.ev.mark()
+        _mcp_click(r, "#mcp-call-run")
+        r.ev.wait("mcp_lab_call_ended", seq, timeout=30)
+        expect(page.locator("#mcp-busy")).to_be_hidden(timeout=15_000)
+        seen[f"{width} × {height}"] = _mcp_result_seen(r, "#mcp-run-out .mcp-context-block")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        set(seen.values()) == {"vu"},
+        "S33 : le résultat d'un appel vient sous son formulaire, visible sans défiler",
+        str(seen),
     )
     page.locator('#mcp-call-fields input[name="term"]').fill("xyz")
     seq = r.ev.mark()
@@ -8404,7 +8624,14 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     _mcp_authorization_seen(r)
 
     # (5) A resource read, then sent to the model with a question.
-    page.locator("#mcp-tab-resources").click()
+    _mcp_item(r, "resources", "glossary://terms").click()
+    first = page.locator("#mcp-run-send .mcp-reason-line").inner_text()
+    r.check(
+        page.locator("#mcp-read-send").get_attribute("aria-disabled") == "true"
+        and first == "Lisez d'abord la ressource.",
+        "S33 : l'envoi au modèle attend la lecture, la raison est écrite",
+        first,
+    )
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-read")
     read = r.ev.wait("mcp_lab_read_ended", seq, timeout=30)["payload"]
@@ -8421,8 +8648,16 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         f"{read['status']} · {asked.get('outcome')} · {sent[0]['sends'] if sent else None}"[:300],
     )
 
+    expect(page.locator("#mcp-ask-answer")).to_be_visible(timeout=10_000)
+    r.check(
+        _mcp_result_seen(r, "#mcp-ask-answer") == "vu"
+        and page.locator("#mcp-run-out .is-resource").count() == 1
+        and page.locator("#mcp-run-sent .is-sent").count() == 1,
+        "S33 : texte de la ressource, contexte envoyé et réponse du modèle sous la ressource",
+    )
+
     # (6) A prompt got, then sent to the model as the user's message.
-    page.locator("#mcp-tab-prompts").click()
+    _mcp_item(r, "prompts", "explain_term").click()
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-prompt-get")
     got = r.ev.wait("mcp_lab_prompt_ended", seq, timeout=30)["payload"]
@@ -8444,8 +8679,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     gauge_before = {
         k: r.state().get(k) for k in ("context_rendered", "context_reconciled", "context_preview")
     }
-    page.locator("#mcp-tab-tools").click()
-    page.locator('#mcp-call-mode [data-value="model"]').click()
+    page.locator('#mcp-commands .mcp-item[data-kind="ask"]').click()
     page.locator("#mcp-ask-question").fill("Que veut dire MCP ?")
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-ask-send")
@@ -8488,9 +8722,11 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         gauge_after == gauge_before,
         "la jauge de l'atelier principal ne bouge pas (contexte mcp_lab écarté)",
     )
+    page.locator("#mcp-model-fold > summary").click()  # its content is measured too
     light = _contrast_sweep(r, ["main", "nav.site-nav"])
     _pick_theme(page, "dark")
     dark = _contrast_sweep(r, ["main", "nav.site-nav"])
+    page.locator("#mcp-model-fold > summary").click()
     # Story 17.3: in the dark theme every server shows its white file (neutral pictograms too).
     shown = page.locator("#mcp-servers .mcp-server-logo").evaluate_all(
         "items => items.filter(i => getComputedStyle(i).display !== 'none')"
@@ -8598,7 +8834,7 @@ def s_mcp_lab_page(r: Run) -> None:
     side. The state unreachable (`page.route`), then back; « Occupé » during a real turn of
     the workshop; « Arrêter » pressed during the glossary's handshake; data.gouv.fr cut by the
     stack (its outbound request in the detail, the failure kept on its card); then a
-    `last_session` served by `page.route` (a public server: ⊘ on its resources and prompts, a
+    `last_session` served by `page.route` (a public server: no resource nor prompt, 31 tools, a
     tool with an object, an integer and a boolean parameter, a bounded call): the fields, an
     invalid JSON said without a request, the arguments sent. Back to `/`."""
     page = r.page
@@ -8717,9 +8953,15 @@ def s_mcp_sans_coupure(r: Run) -> None:
             _goto_mcp(r)
             ended = _mcp_connect(r, "local")
             r.check(ended["status"] == "ok", f"{lang} : glossaire connecté", str(ended["status"]))
-            expect(page.locator("#mcp-doc-mode")).to_be_visible(timeout=15_000)
+            expect(page.locator("#mcp-model-fold")).to_be_visible(timeout=15_000)
+            _mcp_item(r, "tools", "define_term").click()  # S33: a form open, measured too
             # S32: the folded contents are measured too, open.
-            for fold in ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose"):
+            for fold in (
+                "#mcp-revision-fold",
+                "#mcp-revisions-fold",
+                "#mcp-purpose",
+                "#mcp-model-fold",
+            ):
                 page.locator(f"{fold} > summary").click()
             servers = page.locator("#mcp-servers").inner_text()
             lazy = page.locator("#mcp-doc-mode").inner_text()
@@ -8935,12 +9177,45 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         and "POST https://mcp.data.gouv.fr/mcp" in outbound.inner_text()
         and card.locator(".mcp-badge-state.is-failed").count() == 1
         and "reste disponible" in page.locator("#mcp-server-note").inner_text()
-        and page.locator("#mcp-tab-tools").count() == 0,
+        and page.locator("#mcp-commands > *").count() == 0,
         "data.gouv.fr hors réseau : requête sortante POST dans l'encart, initialize en rouge, "
-        "carte « injoignable », le glossaire reste disponible, aucun onglet",
+        "carte « injoignable », le glossaire reste disponible, aucune colonne",
         f"{ended.get('error_kind')} · {page.locator('#mcp-server-note').inner_text()[:120]}",
     )
     r.shot("66-atelier-mcp-serveur-public-hors-reseau")
+
+    # (4a) S33: a connection under way, held at its tools/list (served by `page.route`).
+    def opening(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_session(body["seq"])[:4]
+        body["open_server"] = None
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/mcp_lab", opening)
+    _goto_mcp(r)
+    now = page.locator("#mcp-now").inner_text()
+    waiting = [_flat(text) for text in page.locator(".mcp-column").all_inner_texts()]
+    r.check(
+        now
+        == "En ce moment. Le harnais demande la liste des outils. Il la montrera au modèle, "
+        "qui pourra alors en choisir un."
+        and len(waiting) == 3
+        and all(text.endswith("En attente") for text in waiting),
+        "S33 : connexion en cours, la phrase dit ce que le harnais demande et pourquoi ; trois "
+        "colonnes en attente",
+        f"{now} · {waiting}",
+    )
+    page.locator("#mcp-stepper .diagram-step-prev").click()
+    replayed = page.locator("#mcp-now").inner_text()
+    page.locator("#mcp-stepper .diagram-step-live").click()
+    r.check(
+        replayed.startswith("À cette étape. ")
+        and page.locator("#mcp-now").inner_text().startswith("En ce moment. "),
+        "S33 : ◀ pendant la connexion dit « À cette étape », le direct « En ce moment »",
+        replayed,
+    )
+    page.unroute("**/api/mcp_lab")
 
     # (5) A public server's tools, served by `page.route` (no network here).
     calls: list[dict[str, Any]] = []
@@ -8959,17 +9234,47 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     page.route("**/api/mcp_lab", state)
     page.route("**/api/intentions/mcp_lab_call", intercepted)
     _goto_mcp(r)
-    expect(page.locator("#mcp-tab-tools")).to_be_visible(timeout=10_000)
+    expect(page.locator("#mcp-column-tools")).to_be_visible(timeout=10_000)
+    # S33: a long list and a hostile name: scrolled in its column, reached by the keyboard, shown
+    # as text and bounded.
+    items = page.locator('#mcp-commands .mcp-item[data-kind="tools"]')
+    items.first.focus()
+    page.keyboard.press("End")
+    long_list = page.evaluate(
+        """() => {
+          const box = document.querySelector('#mcp-column-tools .mcp-items');
+          const b = document.activeElement.getBoundingClientRect();
+          const c = box.getBoundingClientRect();
+          return {scrolls: box.scrollHeight > box.clientHeight + 50,
+            seen: b.top >= c.top - 1 && b.bottom <= c.bottom + 1,
+            last: document.activeElement.dataset.index,
+            text: document.activeElement.innerText,
+            injected: document.querySelectorAll('#mcp-commands img, #mcp-run img').length};
+        }"""
+    )
+    r.check(
+        items.count() == 31
+        and long_list["scrolls"]
+        and long_list["seen"]
+        and long_list["last"] == "30"
+        and long_list["text"].startswith("<img src=x")
+        and len(long_list["text"]) < 300
+        and long_list["injected"] == 0,
+        "S33 : 31 outils défilent dans leur colonne, Fin atteint le dernier ; nom et description "
+        "du serveur affichés en texte, bornés",
+        str(long_list)[:300],
+    )
+    widths = page.locator(".mcp-column").evaluate_all(
+        "all => all.map(c => Math.round(c.getBoundingClientRect().width))"
+    )
+    _mcp_item(r, "tools", "search_datasets").click()
     kinds = page.locator("#mcp-call-fields [data-kind]").evaluate_all(
         "fields => fields.map(f => [f.name, f.dataset.kind, f.type ?? f.tagName])"
     )
-    unavailable = [
-        page.locator(f"#mcp-tab-{k}").get_attribute("aria-disabled")
-        for k in ("resources", "prompts")
-    ]
+    empty = [_flat(page.locator(f"#mcp-column-{k}").inner_text()) for k in ("resources", "prompts")]
     r.check(
-        unavailable == ["true", "true"]
-        and "⊘" in page.locator("#mcp-tab-resources").inner_text()
+        [text.split(" Ce serveur")[0] for text in empty] == ["Ressources Aucun", "Prompts Aucun"]
+        and widths[0] > 3 * max(widths[1:])
         and kinds
         == [
             ["query", "text", "text"],
@@ -8977,11 +9282,11 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
             ["filters", "json", "textarea"],
             ["strict", "boolean", "checkbox"],
         ],
-        "serveur public : ressources et prompts « ⊘ » ; un champ par paramètre : texte, nombre, "
-        "JSON, case",
-        f"{unavailable} {kinds}",
+        "serveur public : ressources et prompts « Aucun », étroits, les outils prennent la place ; "
+        "un champ par paramètre : texte, nombre, JSON, case",
+        f"{empty} {widths} {kinds}",
     )
-    result = page.locator("#mcp-model-body .mcp-context-block.is-result")
+    result = page.locator("#mcp-run-out .mcp-context-block.is-result")
     r.check(
         result.count() == 1
         and "Borné : 512 tokens gardés sur 2 048." in _plain(result.inner_text()),
@@ -9037,8 +9342,7 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     _goto_mcp(r)
     listed = page.locator('#mcp-seq li.mcp-row[data-method="prompts/list"]')
     expect(listed).to_have_count(1, timeout=10_000)
-    page.locator("#mcp-tab-prompts").click()
-    panel = page.locator("#mcp-panel-prompts")
+    panel = page.locator("#mcp-column-prompts")
     model = page.locator('#mcp-seq li.mcp-row[data-kind="model"]')
     r.check(
         "is-error" in (listed.get_attribute("class") or "")
@@ -9047,12 +9351,14 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         and model.count() == 1
         and "is-error" in (model.get_attribute("class") or "")
         and "non envoyé" in (model.text_content() or ""),
-        "liste en échec : requête prompts/list en rouge, sans réponse, l'onglet le dit ; fenêtre "
+        "liste en échec : requête prompts/list en rouge, sans réponse, la colonne le dit ; fenêtre "
         "dépassée : la flèche Hôte → modèle « non envoyé » en rouge",
         f"{listed.get_attribute('class')} · {(panel.text_content() or '')[:80]} · "
         f"{(model.text_content() or '')[:80] if model.count() else 'absent'}",
     )
     page.unroute("**/api/mcp_lab")
+
+    _mcp_sends_what_is_seen(r)
 
     # (7) The reset (`harness_reset`): the series drawn live goes, as a reload would show it.
     _goto_mcp(r)
@@ -9096,6 +9402,107 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         f"{revision_before} → {revision_after}",
     )
     r.check(not errors, "/mcp : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _mcp_sends_what_is_seen(r: Run) -> None:
+    """S33 (review): « Envoyer au modèle » sends the text shown under the form, never an earlier
+    one replaced by a failed or running read, nor another element's (states served)."""
+    page = r.page
+    terms, other = "glossary://terms", "glossary://other"
+    sent: list[dict[str, Any]] = []
+    reads: list[tuple[str, str]] = []
+
+    def served(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_reads(body["seq"], reads)
+        body["open_server"] = "local"
+        body["ask"] = {"model_ready": True, "tools": True, "model": None}
+        route.fulfill(response=response, json=body)
+
+    def asked(route) -> None:  # noqa: ANN001
+        sent.append(route.request.post_data_json)
+        route.fulfill(status=409, json={"detail": "refus (e2e)"})
+
+    def look(uri: str) -> dict[str, Any]:
+        _goto_mcp(r)
+        _mcp_item(r, "resources", uri).click()
+        before = len(sent)
+        page.locator("#mcp-read-send").click(force=True)
+        page.locator("#mcp-read-question").press("Enter")
+        page.wait_for_timeout(200)
+        return {
+            "ready": page.locator("#mcp-read-send").get_attribute("aria-disabled") == "false",
+            "shown": page.locator("#mcp-run-out .mcp-text").all_inner_texts(),
+            "outcome": page.locator("#mcp-run-outcome").inner_text(),
+            "of": sorted({body.get("of") for body in sent[before:]}),
+        }
+
+    page.route("**/api/mcp_lab", served)
+    page.route("**/api/intentions/mcp_lab_ask", asked)
+    seen = {}
+    for name, series, uri in (
+        ("lue", [(terms, "ok")], terms),
+        ("autre élément", [(terms, "ok")], other),
+        ("puis en échec", [(terms, "ok"), (terms, "error")], terms),
+        ("puis en cours", [(terms, "ok"), (terms, "running")], terms),
+        ("puis arrêtée", [(terms, "ok"), (terms, "cancelled")], terms),
+        ("relue", [(terms, "ok"), (terms, "error"), (other, "ok"), (terms, "ok")], terms),
+    ):
+        reads[:] = series
+        seen[name] = look(uri)
+        if name == "lue":
+            back = page.locator("#mcp-stepper .diagram-step-prev")
+            while back.get_attribute("aria-disabled") != "true":
+                back.click()
+            replay = page.locator("#mcp-run-out .mcp-text").is_visible()
+    blocked = ("autre élément", "puis en échec", "puis en cours", "puis arrêtée")
+    r.check(
+        seen["lue"]["of"] == ["mcp96"]
+        and seen["lue"]["shown"] == ["Texte lu par mcp96"]
+        and seen["relue"]["of"] == ["mcp99"]
+        and seen["relue"]["shown"] == ["Texte lu par mcp99"]
+        and all(
+            not seen[name]["ready"] and not seen[name]["shown"] and not seen[name]["of"]
+            for name in blocked
+        ),
+        "S33 : « Envoyer au modèle » n'envoie que le texte affiché : rien après un échec, un "
+        "arrêt, une lecture en cours ou pour un autre élément",
+        str({name: (v["ready"], v["shown"], v["of"]) for name, v in seen.items()})[:500],
+    )
+    r.check(replay, "S33 : le texte à envoyer reste affiché quand ◀ rejoue une étape passée")
+    r.check(
+        0 < len(seen["puis en échec"]["outcome"]) < 700,
+        "S33 : un texte d'erreur très long est borné sous le formulaire",
+        str(len(seen["puis en échec"]["outcome"])),
+    )
+    page.unroute("**/api/mcp_lab")
+    page.unroute("**/api/intentions/mcp_lab_ask")
+
+
+def _mcp_fake_reads(seq: int, reads: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """The glossary's connection of `_mcp_fake_failures`, with a second resource, then `reads`
+    (`mcp96`…): their uri and their end (`ok`, `error`, `cancelled`, or `running`: none)."""
+    opened = _mcp_fake_failures(seq)[:-4]
+    listed = opened[-1]["payload"]["resources"]
+    listed.append(listed[0] | {"uri": "glossary://other", "name": "other"})
+    series = list(opened)
+    for n, (uri, end) in enumerate(reads, start=96):
+        step = f"mcp{n}"
+        common = opened[0] | {"step_id": step}
+        started = {"exchange": "read", "server": "local", "transport": "stdio", "by": "hand"}
+        series.append(
+            common | {"kind": "mcp_lab_exchange_started", "payload": started | {"uri": uri}}
+        )
+        if end == "running":
+            continue
+        done = {"server": "local", "uri": uri, "status": end, "connection": "open"}
+        if end == "ok":
+            done |= {"text": f"Texte lu par {step}", "tokens": 5, "duration_ms": 3}
+        elif end == "error":
+            done |= {"error_kind": "protocol", "error_text": "Erreur du serveur. " * 300}
+        series.append(common | {"kind": "mcp_lab_read_ended", "payload": done})
+    return series
 
 
 _DATAGOUV_SCHEMA = {
@@ -9193,7 +9600,25 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
                         "line_tokens": 12,
                         "risk": "low",  # CAP-2: mcp-tools.md's default for a public read tool
                         "rule": "allow",
-                    }
+                    },
+                    # S33: a long list, its last name and description hostile.
+                    *(
+                        {
+                            "name": f"datagouv__{name}",
+                            "tool": name,
+                            "description": "<b>Served</b> " * 200,
+                            "schema": {},
+                            "definition_text": "{}",
+                            "doc_tokens": 1,
+                            "line_text": f"- {n}",
+                            "line_tokens": 1,
+                            "risk": "low",
+                            "rule": "allow",
+                        }
+                        for n, name in enumerate(
+                            [*(f"tool_{n}" for n in range(29)), "<img src=x onerror=alert(1)>" * 9]
+                        )
+                    ),
                 ],
                 "full_tokens": 120,
                 "lazy_tokens": 60,
@@ -14512,6 +14937,249 @@ def _plain(text: str) -> str:
     return text.replace("\u202f", " ").replace("\u00a0", " ")
 
 
+def _api_tokenize(r: Run, text: str) -> dict[str, Any]:
+    """`llm_tokenize` on the active model, asked of the session (the page cuts with the
+    witness only, S5)."""
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/llm_tokenize", {"text": text})
+    return r.ev.wait("llm_tokenized", seq, timeout=15)
+
+
+_WITNESS = "Granite 4.0 350M (IBM, GGUF Q8_0)"
+_FRANCE = "La capitale de la France est la ville de"
+_MONTHS = "Janvier, février, mars,"
+
+
+def _lab_overflow_390(page: Page) -> list[str]:
+    """The page's overflow at 390 px, then in projection, left so (`_lab_leave_390`)."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    problems = []
+    for projection in (False, True):
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        page.wait_for_timeout(400)  # the layout's transitions
+        over = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        if over > 0:
+            problems.append(f"390 px, projection {projection} : {over} px")
+    return problems
+
+
+def _lab_leave_390(page: Page) -> None:
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _lab_witness_late(r: Run) -> None:
+    """S5: the tokens shown are always the field's: a text changed takes them away (typed back,
+    they return), a cut answered after a change shows nothing, another tab's cut and reads leave
+    this one alone."""
+    page = r.page
+    own = page.locator("#token-chips .token-chip:not(.is-example)")
+    draw = page.locator("#llm-step-button")  # enabled: nothing under way
+    cut = len(_MONTHS.encode())
+    page.press("#llm-prompt", "End")
+    page.keyboard.type("x")
+    changed = own.count(), page.inner_text("#input-tag"), page.inner_text("#token-info")
+    page.keyboard.press("Backspace")
+    r.check(
+        changed[0] == 0
+        and changed[1].startswith("EXEMPLE")
+        and changed[2] == ""
+        and own.count() == cut,
+        "texte modifié : ses anciens tokens quittent l'Entrée, ils reviennent avec le texte",
+        f"{changed} · {own.count()}",
+    )
+    # The text changed in the same task as the click: the answer always comes after.
+    seq = r.ev.mark()
+    page.evaluate(
+        """() => {
+          const field = document.getElementById("llm-prompt");
+          document.getElementById("tokenize-button").click();
+          field.value = "Autre texte";
+          field.dispatchEvent(new Event("input"));
+        }"""
+    )
+    late = r.ev.wait("llm_tokenized", seq, timeout=15)
+    expect(page.locator("#tokenize-button")).to_be_enabled(timeout=5000)
+    r.check(
+        late["payload"]["text"] == _MONTHS
+        and own.count() == 0
+        and page.inner_text("#tokenize-status") == ""
+        and page.inner_text("#output-tag").startswith("EXEMPLE")
+        and not r.ev.since(seq, "llm_generation_started"),
+        "réponse arrivée après un changement de texte : rien d'affiché, « Découper » de nouveau"
+        " actif, aucun « Découpage en cours » resté",
+        f"{own.count()} · {page.inner_text('#tokenize-status')!r}",
+    )
+    page.fill("#llm-prompt", _MONTHS)
+    page.click("#tokenize-button")
+    tag = page.locator("#output-tag")
+    expect(tag).not_to_have_class(re.compile("is-example"), timeout=10_000)
+    expect(draw).to_be_enabled(timeout=10_000)
+    other = page.context.browser.new_page()
+    try:
+        seq = r.ev.mark()
+        other.goto(f"{r.stack.app_url}/llm")
+        r.ev.wait("llm_generation_ended", seq, timeout=15)
+        expect(draw).to_be_enabled(timeout=10_000)
+        seq = r.ev.mark()
+        other.fill("#llm-prompt", "Onglet deux")
+        other.click("#tokenize-button")
+        r.ev.wait("llm_generation_ended", seq, timeout=15)
+        expect(other.locator("#output-tag")).not_to_have_class(
+            re.compile("is-example"), timeout=5000
+        )
+        shown = other.locator("#token-chips .token-chip:not(.is-example)").count()
+    finally:
+        other.close()
+    expect(draw).to_be_enabled(timeout=10_000)
+    kept = own.count(), tag.inner_text(), page.inner_text("#llm-step-status")
+    seq = r.ev.mark()
+    _set_live(r, "temperature", 1.2)
+    read = r.ev.wait("llm_generation_started", seq, timeout=10)["payload"]
+    expect(draw).to_be_enabled(timeout=10_000)
+    r.check(
+        shown == len(b"Onglet deux")
+        and kept[0] == cut
+        and kept[1].startswith("RÉEL")
+        and kept[2] == ""
+        and read["prompt"] == _MONTHS
+        and read["candidates_only"],
+        "deux onglets : chacun garde son texte et ses tokens ; un réglage bougé relit le sien",
+        f"{shown} · {kept} · {read['prompt']}",
+    )
+
+
+def _lab_witness_screen(r: Run) -> None:
+    """S5: the INPUT and the OUTPUT on the witness, the fake cloud A still active. Absent:
+    the example, the reason and the download with its size. Faked (`launch_app.py`): one
+    default text cut and read at once, « Étape 2 prête » with its link, the counter, the
+    second example, a changed text no longer shown with the old result, « Complet » reached
+    from the answer; contrasts in both themes, no overflow at 390 px, projection included."""
+    page = r.page
+    marker = r.stack.data_dir / "e2e-witness"
+    page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")
+    _goto_lab(r)
+    download = page.locator("#witness-download")
+    expect(download).to_be_visible(timeout=5000)
+    r.check(
+        download.inner_text() == "Télécharger le modèle témoin (378 Mo)"
+        and "n'est pas sur ce poste" in page.inner_text("#witness-reason")
+        and page.inner_text("#output-tag").startswith("EXEMPLE")
+        and page.inner_text("#input-tag").startswith("EXEMPLE")
+        and page.input_value("#llm-prompt") == _FRANCE,
+        "témoin absent, premier passage : texte par défaut, Sortie sur l'exemple étiqueté, sa"
+        " raison et « Télécharger le modèle témoin (378 Mo) »",
+        f"{download.inner_text()} · {page.inner_text('#witness-reason')}",
+    )
+    over = _lab_overflow_390(page)
+    r.shot("79-llm-temoin-absent-390-projection", full_page=True)
+    _lab_leave_390(page)
+    r.check(not over, "témoin absent : aucun débordement à 390 px, projection comprise", str(over))
+    marker.write_text("", encoding="utf-8")
+    try:
+        seq = r.ev.mark()
+        _goto_lab(r)
+        tag = page.locator("#output-tag")
+        expect(tag).not_to_have_class(re.compile("is-example"), timeout=15_000)
+        started = r.ev.since(seq, "llm_generation_started")
+        r.check(
+            page.locator("#witness-box").is_hidden()
+            and _WITNESS.upper() in page.inner_text("#input-tag").upper()
+            and _WITNESS.upper() in page.inner_text("#output-tag").upper()
+            and page.locator("#token-chips .token-chip").count() == len(_FRANCE.encode())
+            and page.locator("#logits-bars .dist-row:not(.is-tail) .dist-text").first.inner_text()
+            == "P"
+            and [e["payload"]["candidates_only"] for e in started] == [True]
+            and "RÉSEAU" in page.inner_text("#llm-model"),
+            "témoin prêt, cloud actif : le texte découpé et lu par le témoin, nommé à l'écran,"
+            " sans rien tirer",
+            f"{page.inner_text('#input-tag')} · {page.inner_text('#output-tag')}",
+        )
+        count = page.inner_text("#prompt-count")
+        page.click("#prompt-examples .llm-example >> nth=1")
+        expect(tag).to_have_class(re.compile("is-example"), timeout=5000)
+        r.check(
+            count == f"{len(_FRANCE)} / 2000"
+            and page.input_value("#llm-prompt") == _MONTHS
+            and page.inner_text("#prompt-count") == "23 / 2000"
+            and page.inner_text("#tokenize-status") == ""
+            and "Découpez votre texte" in page.inner_text("#distribution-note"),
+            "exemple d'un clic : le texte remplacé, « 23 / 2000 », l'ancien résultat n'est plus"
+            " présenté comme le sien",
+            f"{count} · {page.inner_text('#prompt-count')}",
+        )
+        page.press("#llm-prompt", "End")
+        page.keyboard.type("x")
+        typed = page.inner_text("#prompt-count")
+        page.keyboard.press("Backspace")
+        before = page.evaluate("scrollY")
+        page.click("#tokenize-button")
+        status = page.locator("#tokenize-status")
+        expect(status).to_contain_text("Étape 2 prête.", timeout=10_000)
+        expect(tag).not_to_have_class(re.compile("is-example"), timeout=10_000)
+        state = page.evaluate(_INPUT_JS)
+        r.check(
+            typed == "24 / 2000"
+            and state["cut"]
+            and state["ids"]
+            and len(state["ids_"]) == len(_MONTHS.encode())
+            and abs(page.evaluate("scrollY") - before) < 5
+            and status.locator("a").get_attribute("href") == "#stage-transfo",
+            "« Découper en tokens » : tokens et identifiants aussitôt, « Étape 2 prête » et son"
+            " lien, aucun défilement",
+            f"{typed} · {status.inner_text()}",
+        )
+        _lab_witness_late(r)
+        status.locator("a").click()
+        expect(page.locator("#stage-transfo")).to_be_in_viewport(timeout=5000)
+        page.click("#llm-step-button")
+        expect(page.locator("#llm-step-drawn .llm-output-chip")).to_have_text("P", timeout=10_000)
+        page.click("#sampling-view-essential")
+        question = page.locator("[data-questions=sampling] details").nth(2)
+        question.locator("summary").click()
+        question.locator(".llm-answer-action").click()
+        focused = page.evaluate("document.activeElement.id")
+        r.check(
+            focused == "sampling-view-full"
+            and page.locator("#sampling-view-full").get_attribute("aria-pressed") == "true",
+            "réponse top-k, top-p, min-p : le bouton passe en « Complet » et y mène le focus",
+            focused,
+        )
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            problems += _contrast_sweep(r, ["#stage-input", "#stage-output"])
+        _pick_theme(page, "system")
+        problems += _lab_overflow_390(page)
+        r.shot("77-llm-temoin-390-projection", full_page=True)
+        _lab_leave_390(page)
+        r.check(
+            not problems,
+            "Entrée et Sortie : contrastes AA en clair et sombre, aucun débordement à 390 px,"
+            " projection comprise",
+            str(problems[:6]),
+        )
+        r.shot("78-llm-temoin", full_page=True)
+        # The witness leaves while the page is open: the next request is refused, the page goes
+        # back to the example and offers the download.
+        marker.unlink()
+        page.click("#llm-step-button")
+        expect(page.locator("#witness-download")).to_be_visible(timeout=10_000)
+        expect(tag).to_have_class(re.compile("is-example"), timeout=5000)
+        r.check(
+            page.locator("#tokenize-button").is_disabled()
+            and page.locator("#llm-step-button").is_enabled(),
+            "témoin retiré en cours de séance : l'exemple, le téléchargement, « Découper » grisé",
+            page.inner_text("#tokenize-status"),
+        )
+    finally:
+        marker.unlink(missing_ok=True)
+        page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")
+        page.evaluate("localStorage.removeItem('harness_lab.llm.view')")
+
+
 def s_llm_screen(r: Run) -> None:
     """Story 29: the « LLM nu » screen. The top bar's link (whole, the bar on one line at
     1600 × 1000), the workshop's theme on `/llm`; the tokenization on the fake cloud A (the
@@ -14640,21 +15308,29 @@ def _llm_screen(r: Run) -> None:
         "/llm : titre « Atelier LLM », barre commune entière, « LLM » courant",
     )
 
-    # (3) The fake cloud A: the tokenizer is at the provider.
+    # (3) The fake cloud A, the witness absent (S5): the INPUT keeps its recorded example and
+    # says why it cannot cut; the session still says the cloud tokenizer is at the provider.
     expect(page.locator("#llm-model")).to_contain_text("RÉSEAU", timeout=5000)
-    event = _lab_tokenize(r, "Bonjour tout le monde")
-    info = page.inner_text("#token-info")
-    counts = page.inner_text("#token-counts")
+    page.fill("#llm-prompt", "Bonjour tout le monde")
+    status = page.inner_text("#tokenize-status")
     r.check(
-        event["payload"]["exact"] is False
-        and "chez Faux fournisseur (e2e)" in info
-        and "≈" in counts
+        page.locator("#tokenize-button").is_disabled()
+        and status.startswith("Découpage indisponible : le modèle témoin")
         and page.locator("#token-chips li").count()
         == page.locator("#token-chips li.is-example").count()
-        == 5,
-        "cloud A : le tokenizer est chez le fournisseur, estimation, les colonnes de l'exemple"
-        " seulement (correction C du 2026-10-05)",
-        f"{info} · {counts}",
+        == 10,
+        "témoin absent : « Découper » grisé avec sa raison, les colonnes de l'exemple seulement",
+        status,
+    )
+    event = _api_tokenize(r, "Bonjour tout le monde")
+    r.check(
+        event["payload"]["exact"] is False
+        and "chez Faux fournisseur (e2e)" in event["payload"]["tokenizer_text"]
+        and event["payload"]["estimate"] > 0
+        and page.locator("#token-chips li.is-example").count() == 10,
+        "cloud A : pour la séance, le tokenizer est chez le fournisseur (estimation) ; la page"
+        " garde l'exemple",
+        event["payload"]["tokenizer_text"],
     )
     dark = _contrast_sweep(r, ["main"])
     _pick_theme(page, "system")
@@ -14716,12 +15392,13 @@ def _llm_screen(r: Run) -> None:
     _set_lab_sampling(r)
     _lab_full(page)
     top_k = page.locator("#sampling-top_k")
-    reason = page.inner_text('.sampling-row[data-setting="top_k"] .sampling-row-reason')
+    reason = page.inner_text("#generation-unsupported")
     r.check(
         top_k.is_enabled()
-        and "non réglable chez Faux fournisseur (e2e)" in reason
-        and "ne bouge que l'exemple" in reason,
-        "cloud A : top-k actif pour l'exemple, sa raison visible pour le vrai tirage",
+        and page.locator(".sampling-row-reason:visible").count()
+        == page.locator("#compare-settings .sampling-row-reason:visible").count()
+        and "non réglable chez Faux fournisseur (e2e)" in reason,
+        "cloud A : top-k actif à l'étape 3 (témoin), sa raison dite à l'étape 4 (modèle actif)",
         reason,
     )
     ended = _lab_generate(r, "Bonjour")
@@ -14747,8 +15424,9 @@ def _llm_screen(r: Run) -> None:
         "cloud A : « fragments » cite le glossaire (CAP-6)",
     )
     _candidates_unavailable(r, "Faux fournisseur (e2e)", "cloud A")
-    _distribution_unavailable(r, "Faux fournisseur (e2e)", "cloud A")
+    _distribution_unavailable(r, "cloud A")
     _lab_compare_stopped(r)
+    _lab_witness_screen(r)
 
     # (4) The fake llama-server, chosen in the workshop's picker.
     r.goto_app()
@@ -14762,7 +15440,7 @@ def _llm_screen(r: Run) -> None:
     expect(page.locator("#output-tag")).to_have_class(re.compile("is-example"), timeout=5000)
     page.wait_for_timeout(1000)
     r.check(
-        page.locator("#token-chips .token-chip.is-example").count() == 5
+        page.locator("#token-chips .token-chip.is-example").count() == 10
         and not r.ev.since(seq, "llm_tokenized")
         and not r.ev.since(seq, "llm_generation_started"),
         "llama-server, 1er chargement : l'exemple étiqueté, rien de découpé ni tiré sans clic",
@@ -14781,32 +15459,22 @@ def _llm_screen(r: Run) -> None:
         f"{[t.replace(chr(10), ' ') for t in steps]} · {memory}",
     )
     _lab_tab(page, "inside")
-    event = _lab_tokenize(r, LLM_TEXT)
-    payload = event["payload"]
-    chips = page.locator("#token-chips .token-chip")
-    shown = chips.evaluate_all(
-        "cs => cs.map(c => ({id: c.querySelector('.token-chip-id').textContent,"
-        " special: c.classList.contains('is-special'),"
-        " label: c.querySelector('.token-chip-special')?.textContent ?? null}))"
-    )
-    specials = [c for c in shown if c["special"]]
+    page.fill("#llm-prompt", LLM_TEXT)
+    payload = _api_tokenize(r, LLM_TEXT)["payload"]
+    specials = [t["id"] for t in payload["tokens"] if t["special"]]
     r.check(
-        payload["exact"]
-        and len(shown) == payload["token_count"] == len(payload["tokens"])
-        and [c["id"] for c in shown] == [str(t["id"]) for t in payload["tokens"]],
-        "llama-server : une puce par token, son identifiant dessous, total = token_count",
-        f"{len(shown)} puces · token_count {payload['token_count']}",
+        payload["exact"] and payload["token_count"] == len(payload["tokens"]),
+        "llama-server : la séance découpe avec son tokenizer, un token par ligne",
+        f"token_count {payload['token_count']}",
     )
     r.check(
-        specials == [{"id": "1002", "special": True, "label": "spécial"}],
+        specials == [1002],
         "llama-server : <|im_end|> est un seul token, marqué spécial (id 1002)",
         str(specials),
     )
-    counts = _plain(page.inner_text("#token-counts"))
     r.check(
-        counts.startswith(f"{payload['token_count']} tokens"),
-        "compte des tokens et des caractères (session)",
-        counts,
+        page.locator("#token-chips .token-chip.is-example").count() == 10,
+        "le découpage du modèle actif n'entre pas dans l'Entrée (celle du témoin)",
     )
     figures = (payload["dimensions"] or {}).get("figures_text") or {}
     sizes = {k: _plain(str(figures.get(k))) for k in ("embedding_length", "vocab_size")}
@@ -14878,7 +15546,7 @@ def _llm_screen(r: Run) -> None:
     r.shot("53-llm-nu-generation", full_page=True)
 
     _candidates_unavailable(r, "llama-server", "llama-server")
-    _distribution_unavailable(r, "llama-server", "llama-server")
+    _distribution_unavailable(r, "llama-server")
     _lab_compare(r)
     _lab_twice_zero(r)
 
@@ -14945,18 +15613,17 @@ def _candidates_unavailable(r: Run, name: str, where: str) -> None:
     )
 
 
-def _distribution_unavailable(r: Run, name: str, where: str) -> None:
-    """Story 5 (2026-09-30): no model in process, no live distribution in the OUTPUT: the
-    candidates' reason (naming `name`); a direct read answers 404. Correction C of
-    2026-10-05: the example's bars meanwhile, badge « Exemple »."""
+def _distribution_unavailable(r: Run, where: str) -> None:
+    """S5: the witness absent, the OUTPUT shows the recorded example whatever the active
+    model: its reason said beside the download; a direct read answers 404."""
     page = r.page
-    expect(page.locator("#distribution-note")).to_contain_text(name, timeout=5000)
+    expect(page.locator("#witness-reason")).to_contain_text("modèle témoin", timeout=5000)
     expect(page.locator("#output-tag")).to_have_class(re.compile("is-example"), timeout=5000)
     read = r.api("POST", "/api/llm_lab/distribution", {"index": 0, "sampling": _LAB_SAMPLING})
     r.check(
         page.locator("#distribution-body").is_visible()
         and page.locator("#distribution-bars .dist-row:not(.is-tail)").count() == 6
-        and page.inner_text("#distribution-note").startswith("Exemple d'illustration")
+        and page.inner_text("#distribution-note").startswith("Exemple enregistré avec Granite")
         and read.status_code == 404,
         f"{where} : distribution réelle indisponible, sa raison dite, l'exemple à la place,"
         " lecture 404",
@@ -15337,6 +16004,13 @@ class _LiveLab:
         self.served = 0
         self.kept = 0  # the tokens whose candidates « the session » keeps
         self.requests: list[dict[str, Any]] = []
+        # S5: the witness's name, as `_loop_tokenized`'s `model_label`.
+        self.witness = {
+            "state": "loaded",
+            "reason_text": None,
+            "label_text": "Qwen3.5-2B (e2e)",
+            "download": None,
+        }
 
     def lab(self, route) -> None:  # noqa: ANN001
         response = route.fetch()
@@ -15344,7 +16018,7 @@ class _LiveLab:
         self.next_seq = self.next_seq or body["seq"] + 1000
         body["candidates"] = {**body["candidates"], "available": True, "reason_text": None}
         body["sampling"]["supported"] = dict.fromkeys(body["sampling"]["supported"])
-        body["distribution"] = {"tokens": self.kept}
+        body["witness"] = self.witness
         route.fulfill(response=response, json=body)
 
     def distribution(self, route) -> None:  # noqa: ANN001
@@ -15430,11 +16104,14 @@ def s_llm_live(r: Run) -> None:
     r.wait_idle()
     if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
         _pick_model(r, A_LABEL)
-    live = _LiveLab()
+    live = _LoopLab()
+    live.draw = {"id": 1000} | _LIVE_TOKENS[0]  # S5: the witness's read of the next token
     routes = [
         ("**/api/llm_lab", live.lab),
         ("**/api/llm_lab/distribution", live.distribution),
         ("**/api/stream", live.stream),
+        ("**/api/intentions/llm_tokenize", live.tokenize),
+        ("**/api/intentions/llm_step", live.step),
     ]
     errors: list[str] = []
     listener = lambda e: errors.append(str(e))  # noqa: E731
@@ -15525,7 +16202,7 @@ def _window_shares(r: Run) -> dict[str, float]:
     return shares
 
 
-def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
+def _llm_live(r: Run, live: _LoopLab, errors: list[str]) -> None:
     page = r.page
     _goto_lab(r)
     expect(page.locator("#candidates-toggle")).to_be_enabled(timeout=5000)
@@ -15536,47 +16213,25 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
     r.check(
         ok_example
         and page.locator("#distribution-body").is_visible()
-        and "Générez une réponse" in page.inner_text("#distribution-note")
+        and "Découpez votre texte" in page.inner_text("#distribution-note")
         and not live.requests,
         "distribution vivante : rien de gardé, l'exemple étiqueté et quoi faire, aucune lecture"
         " réelle demandée",
         f"{page.inner_text('#distribution-note')} · {len(live.requests)} requêtes · {example}",
     )
 
-    # (1) The generation starts, its first token comes with its candidates.
-    started = {
-        "request_id": _LIVE_ID,
-        "prompt": "Bonjour",
-        "rendered": "<|im_start|>user\nBonjour<|im_end|>\n<|im_start|>assistant\n",
-        "prompt_tokens": _LIVE_WINDOW["prompt_tokens"],
-        "exact": True,
-        "sampling": _LIVE_SAMPLING | {"source": "screen"},
-        "reserve": _LIVE_WINDOW["reserve"],
-        "usable": _LIVE_WINDOW["usable"],
-        "phase_label": "Génération (e2e)",
-        "unit": "token",
-        "figures_text": {
-            "prompt_tokens": "250",
-            "reserve": "500",
-            "window": "1 500",
-            "usable": "1 000",
-        },
-    }
-    live.add_batch(("llm_generation_started", started), ("llm_token", _live_token(0)))
-    live.kept = 1
+    # (1) The text cut by the witness, its next token read: the bars of this text (S5).
+    page.fill("#llm-prompt", "Bonjour")
+    expect(page.locator("#tokenize-button")).to_be_enabled(timeout=10_000)
+    live.add_batch(("llm_tokenized", _loop_tokenized() | {"text": "Bonjour"}))
+    page.click("#tokenize-button")
     live.release()
-    expect(page.locator("#generation-tokens .token-chip")).to_have_count(1, timeout=10_000)
+    expect(page.locator("#output-tag")).not_to_have_class(re.compile("is-example"), timeout=10_000)
     ok, drawn = _rows_match(r, 0, _LIVE_SAMPLING)
     r.check(
         ok and page.locator("#distribution-body").is_visible(),
-        "distribution vivante : les barres du premier token, largeurs = p et chance reçues",
+        "distribution vivante : les barres du token suivant, largeurs = p et chance reçues",
         drawn,
-    )
-    shares = _window_shares(r)
-    r.check(
-        abs(shares["prompt"] - 0.25) < 0.005 and abs(shares["output"] - 1 / 500) < 0.0005,
-        "schéma de la fenêtre : prompt à 250/1 000 de sa part, réponse à 1/500 de la réserve",
-        str(shares),
     )
 
     # (2) The top-k slider: the bars redrawn, the model's probability fixed.
@@ -15619,6 +16274,44 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
     )
     r.shot("65-llm-nu-distribution-vivante", full_page=True)
 
+    # S5: a generation of stage 4 (the active model's) leaves the OUTPUT on the witness.
+    before = _dist_rows(r)
+    peeks = len(live.peeks)
+    started = {
+        "request_id": _LIVE_ID,
+        "prompt": "Bonjour",
+        "rendered": "<|im_start|>user\nBonjour<|im_end|>\n<|im_start|>assistant\n",
+        "prompt_tokens": _LIVE_WINDOW["prompt_tokens"],
+        "exact": True,
+        "sampling": _LIVE_SAMPLING | {"source": "screen"},
+        "reserve": _LIVE_WINDOW["reserve"],
+        "usable": _LIVE_WINDOW["usable"],
+        "phase_label": "Génération (e2e)",
+        "unit": "token",
+        "figures_text": {
+            "prompt_tokens": "250",
+            "reserve": "500",
+            "window": "1 500",
+            "usable": "1 000",
+        },
+    }
+    live.add_batch(("llm_generation_started", started), ("llm_token", _live_token(0)))
+    live.kept = 1
+    live.release()
+    expect(page.locator("#generation-tokens .token-chip")).to_have_count(1, timeout=10_000)
+    shares = _window_shares(r)
+    r.check(
+        abs(shares["prompt"] - 0.25) < 0.005 and abs(shares["output"] - 1 / 500) < 0.0005,
+        "schéma de la fenêtre : prompt à 250/1 000 de sa part, réponse à 1/500 de la réserve",
+        str(shares),
+    )
+
+    r.check(
+        _dist_rows(r) == before and page.inner_text("#distribution-token") == "",
+        "génération à l'étape 4 (modèle actif) : la Sortie garde les barres du témoin",
+        str(_dist_rows(r)[:2]),
+    )
+
     # (4) Two more tokens: the reserve's share grows; the chip clicked is stage 3's token.
     output_before = shares["output"]
     live.add_batch(("llm_token", _live_token(1)), ("llm_token", _live_token(2)))
@@ -15634,20 +16327,36 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
         "schéma de la fenêtre : la part de la réponse croît, 3/500 de la réserve",
         f"{shares} · {label}",
     )
+    ended = {
+        "request_id": _LIVE_ID,
+        "status": "completed",
+        "duration_ms": 900,
+        "answer_tokens": 3,
+        "reasoning_tokens": 0,
+        "figures_text": {"reasoning_tokens": "0", "answer_tokens": "3"},
+    }
+    live.add_batch(("llm_generation_ended", ended))
+    live.release()
     chip = page.locator('#generation-tokens .token-chip[data-index="2"]')
+    before = _dist_rows(r)
     chip.click()
-    ok, drawn = _rows_match(r, 2, hot)
-    header = _plain(page.inner_text("#distribution-token"))
+    expect(page.locator("#candidates-popover")).to_be_visible(timeout=5000)
+    page.wait_for_timeout(500)
     r.check(
-        ok
-        and live.requests[-1]["index"] == 2
-        and header.startswith("Token 3 de la dernière génération")
-        and "is-dist-chosen" in (chip.get_attribute("class") or "")
-        and page.locator("#generation-tokens .token-chip.is-dist-chosen").count() == 1,
-        "clic sur la puce n° 3 : l'étape 3 montre ses candidats, la puce est marquée",
-        f"{header} · {drawn}",
+        _dist_rows(r) == before and page.inner_text("#distribution-token") == "",
+        "clic sur la puce n° 3 : ses candidats au survol, la Sortie (témoin) inchangée",
+        str(_dist_rows(r)[:2]),
     )
     page.keyboard.press("Escape")  # the candidates' popover the click pinned
+    # The session's memory replaced by that generation: a setting moved, the witness reads again.
+    _set_live(r, "temperature", 1.0)
+    ok, drawn = _rows_match(r, 0, hot | {"temperature": 1.0})
+    r.check(
+        ok and len(live.peeks) > peeks and live.peeks[-1]["engine"] == "witness",
+        "après une génération, un réglage bougé : le témoin relit le token suivant, barres du"
+        " nouveau réglage",
+        f"{len(live.peeks) - peeks} lecture(s) · {drawn}",
+    )
     r.check(not errors, "/llm, distribution simulée : aucune erreur JavaScript", str(errors)[:300])
 
 
@@ -15743,6 +16452,19 @@ class _LoopLab(_LiveLab):
         self.refuse_step = False
         # Correction E of 2026-10-05: the last step was a read of the candidates only.
         self.peeked_last = False
+        # S5: the page reads the next token after each cut. Without `exact`, the reads are
+        # answered here (`peeks`, apart from the draws asked, `steps`), and the cut the page
+        # asks by itself on its load is refused (the example stays until a click).
+        self.peeks: list[dict[str, Any]] = []
+        self.refuse_tokenize = not exact
+        self.cuts = 0  # the last `llm_tokenized` batch's request, ids unique as the session's
+
+    def add_batch(self, *events: tuple[str, dict[str, Any]]) -> None:
+        # A cut answers the last request asked, or the next one (a batch ready before the click).
+        if any(kind == "llm_tokenized" for kind, _ in events):
+            self.cuts = max(len(self.tokenizes), self.cuts + 1)
+        cut = {"request_id": f"llm{500 + self.cuts}"}
+        super().add_batch(*((k, p | cut if k == "llm_tokenized" else p) for k, p in events))
 
     def lab(self, route) -> None:  # noqa: ANN001
         if not self.exact:
@@ -15753,18 +16475,28 @@ class _LoopLab(_LiveLab):
         self.next_seq = self.next_seq or body["seq"] + 1000
         body["candidates"] = {**body["candidates"], "available": True, "reason_text": None}
         body["sampling"]["supported"] = dict.fromkeys(body["sampling"]["supported"])
-        body["distribution"] = {"tokens": self.kept}
-        body["tokenizer"] = {"exact": True, "reason_text": "Découpage exact (e2e)."}
+        body["witness"] = self.witness
         if self.busy:
             body["session_state"] = {"state": "turn", "reason_text": "Un tour est en cours (e2e)."}
         route.fulfill(response=response, json=body)
 
     def tokenize(self, route) -> None:  # noqa: ANN001
+        if self.refuse_tokenize:
+            self.refuse_tokenize = False
+            route.fulfill(status=409, json={"detail": "Pas encore (e2e)."})
+            return
         self.tokenizes.append(route.request.post_data_json)
-        route.fulfill(json={"request_id": _LIVE_ID})
+        route.fulfill(json={"request_id": f"llm{500 + len(self.tokenizes)}"})
 
     def step(self, route) -> None:  # noqa: ANN001
-        self.steps.append(route.request.post_data_json)
+        asked = route.request.post_data_json
+        if asked.get("candidates_only") and not self.exact:
+            self.peeks.append(asked)
+            rid = f"llm{800 + len(self.peeks)}.step"
+            route.fulfill(json={"request_id": rid})
+            self.peeked(self.draw, rid=rid, prompt=asked["prompt"])
+            return
+        self.steps.append(asked)
         if self.refuse_step:
             route.fulfill(status=409, json={"detail": "Pas refusé (e2e)."})
             return
@@ -15849,15 +16581,17 @@ class _LoopLab(_LiveLab):
         )
         self.release()
 
-    def peeked(self, draw: dict[str, Any]) -> None:
+    def peeked(
+        self, draw: dict[str, Any], rid: str | None = None, prompt: str | None = None
+    ) -> None:
         """Correction E of 2026-10-05, a step asked `candidates_only`: as the session, a
         read of the next token's candidates, nothing drawn: started then ended, both marked
         `candidates_only`, no `llm_token`; `/distribution` names no token."""
-        rid = self.step_id
+        rid = rid or self.step_id
         started = {
             "request_id": rid,
-            "prompt": _LOOP_TEXT,
-            "rendered": _LOOP_TEXT,
+            "prompt": prompt or _LOOP_TEXT,
+            "rendered": prompt or _LOOP_TEXT,
             "prompt_tokens": 5,
             "exact": True,
             "sampling": _LOOP_SAMPLING | {"source": "screen"},
@@ -16038,13 +16772,16 @@ def _llm_loop_first_load(r: Run) -> None:
         )
         stepper = page.locator("#input-stepper")
         r.check(
-            not first["cut"]
+            first["cut"]
+            and first["ids"]
             and page.inner_text("#output-caption").startswith("Logits.")
             and page.locator("#output-stepper .diagram-step-position").inner_text()
             == "Étape 1 / 3",
-            "1er chargement : l'INPUT s'ouvre sur le texte d'un bloc, l'OUTPUT sur les Logits",
+            "1er chargement : l'INPUT montre tokens et identifiants, l'OUTPUT s'ouvre sur les"
+            " Logits",
             page.inner_text("#output-caption")[:80],
         )
+        _input_first_step(page)
         stepper.locator(".diagram-step-next").click()
         second = page.evaluate(_INPUT_JS)
         r.check(
@@ -16053,23 +16790,19 @@ def _llm_loop_first_load(r: Run) -> None:
         )
         r.shot_element("75-llm-boucle-premier-chargement", "#stage-output")
 
-        # The page opened again while the session keeps a distribution (the step's): nothing
-        # asked by itself, the real bars kept.
+        # The page opened again: it keeps nothing of the session's candidates (S5), it asks
+        # the witness again for the field's text; nothing named drawn meanwhile.
         cuts, steps = len(live.tokenizes), len(live.steps)
         _goto_lab(r)
-        kept, _ = r.poll(pumped(lambda: page.inner_text("#output-tag").startswith("RÉEL")), 10)
-        page.wait_for_timeout(1500)
+        asked_again, _ = r.poll(pumped(lambda: len(live.tokenizes) == cuts + 1), 10)
+        page.wait_for_timeout(1000)
         r.check(
-            kept
-            and len(live.tokenizes) == cuts
+            asked_again
             and len(live.steps) == steps
-            and page.locator("#token-chips .token-chip.is-example").count() == 5
-            # Correction D of 2026-10-05: the kept candidates may be a step's, never shown
-            # drawn: no token named nor marked.
+            and page.locator("#token-chips .token-chip.is-example").count() == 10
             and page.inner_text("#distribution-token") == ""
             and page.locator("#logits-bars .is-chosen, #distribution-bars .is-chosen").count() == 0,
-            "rechargement, distribution gardée : rien de demandé sans clic, barres réelles"
-            " gardées sans token nommé ni marqué, l'INPUT sur l'exemple",
+            "rechargement : le découpage redemandé au témoin, rien de tiré nommé ni marqué",
             f"{len(live.tokenizes) - cuts} découpage(s), {len(live.steps) - steps} pas"
             f" · {page.inner_text('#distribution-token')!r}",
         )
@@ -16081,7 +16814,7 @@ def _llm_loop_first_load(r: Run) -> None:
         page.wait_for_timeout(1500)
         r.check(
             len(live.tokenizes) == cuts
-            and page.locator("#token-chips .token-chip.is-example").count() == 5
+            and page.locator("#token-chips .token-chip.is-example").count() == 10
             and page.inner_text("#output-tag").startswith("EXEMPLE"),
             "1er chargement, session occupée : rien de demandé sans clic, l'exemple montré",
             f"{len(live.tokenizes) - cuts} découpage(s)",
@@ -16224,21 +16957,21 @@ def _llm_loop_example(r: Run) -> None:
     seq = r.ev.mark()
     _goto_lab(r)
     expect(page.locator("#llm-model")).to_contain_text("RÉSEAU", timeout=5000)
-    transfo = _content("fr", "llm_lab.yaml")["stages"]["transfo"]
+    recorded = _content("fr", "llm_lab.yaml")["stages"]["input"]
     want = [
         {"example": True, "chip": t.replace(" ", "␣"), "id": str(i)}
-        for t, i in zip(transfo["example_tokens"], transfo["example_ids"], strict=True)
+        for t, i in zip(recorded["example_tokens"], recorded["example_ids"], strict=True)
     ]
-    expect(page.locator("#token-chips .token-chip.is-example")).to_have_count(5, timeout=5000)
+    expect(page.locator("#token-chips .token-chip.is-example")).to_have_count(10, timeout=5000)
     columns = page.evaluate(_EXAMPLE_INPUT_JS)
     tag = page.inner_text("#input-tag")
     note = _plain(page.inner_text("#token-example"))
     r.check(
         columns == want
         and tag.startswith("EXEMPLE")
-        and note.startswith("Exemple : un texte découpé")
+        and note.startswith("Exemple enregistré avec Granite")
         and page.locator("#token-empty").is_hidden(),
-        "cloud A, 1er chargement : l'INPUT montre 5 colonnes d'exemple, badge « Exemple », sa note",
+        "cloud A, 1er chargement : l'INPUT montre 10 colonnes d'exemple, sa note",
         f"{tag} · {columns}",
     )
     stepper = page.locator("#input-stepper")
@@ -16271,25 +17004,26 @@ def _llm_loop_example(r: Run) -> None:
         and page.locator("#distribution-body").is_visible()
         and page.locator("#logits-body").is_visible()
         and page.inner_text("#output-tag").startswith("EXEMPLE")
-        and empty.startswith("Exemple d'illustration")
-        and "Faux fournisseur (e2e)" in empty
-        and "après « Bonjour, comment allez-vous »" in page.inner_text("#logits-caption"),
+        and empty.startswith("Exemple enregistré avec Granite")
+        and "n'est pas sur ce poste" in page.inner_text("#witness-reason")
+        and "après « La capitale de la France est la ville de »"
+        in _plain(page.inner_text("#logits-caption")).replace("«\u00a0", "« "),
         "cloud A, 1er chargement : l'OUTPUT montre Logits et Tirage d'exemple, badge « Exemple »,"
-        " la raison du fournisseur",
+        " la raison du témoin absent",
         f"{start} · {empty[:160]}",
     )
     _lab_full(page)
     top_k = page.locator("#sampling-top_k")
-    reason = page.inner_text('.sampling-row[data-setting="top_k"] .sampling-row-reason')
+    reason = page.inner_text("#generation-unsupported")
     _set_live(r, "top_k", 2, slider=True)
     ok_k, cut = _example_rows(r, harness | {"top_k": 2})
     r.check(
         top_k.is_enabled()
         and "non réglable chez Faux fournisseur (e2e)" in reason
-        and "ne bouge que l'exemple" in reason
         and ok_k
         and "écarté (top-k)" in cut,
-        "cloud A : top-k (non pris par le fournisseur) actif, sa raison dite, il bouge l'exemple",
+        "cloud A : top-k (non pris par le fournisseur) actif à l'étape 3, sa raison dite à"
+        " l'étape 4, il bouge l'exemple",
         f"{reason} · {cut}",
     )
     _set_live(r, "top_k", 20)
@@ -16317,24 +17051,21 @@ def _llm_loop_cloud(r: Run) -> None:
     greyed with the candidates' reason, a direct call refused (409)."""
     page = r.page
     _llm_loop_example(r)
-    _lab_tokenize(r, "Bonjour tout le monde")
+    page.fill("#llm-prompt", "Bonjour tout le monde")
     source = _plain(page.inner_text("#transfo-source"))
     r.check(
-        "≈" in page.inner_text("#token-counts")
-        and page.locator("#token-chips .token-chip.is-example").count() == 5
-        and _plain(page.inner_text("#token-example")).startswith(
-            "Exemple de découpage, pas celui de ce modèle"
-        )
+        page.locator("#tokenize-button").is_disabled()
+        and page.locator("#token-chips .token-chip.is-example").count() == 10
         and "dans Granite 4.0 350M, le modèle témoin" in source
         and "Rien n'est calculé en direct" in source
         and page.locator("#transfo-phrase .llm-transfo-token").count() == 10,
-        "cloud A : INPUT estimé à côté des colonnes d'exemple (pas le découpage du modèle),"
+        "cloud A, témoin absent : « Découper » grisé, colonnes d'exemple,"
         " TRANSFORMATION sur ses mesures enregistrées",
         source,
     )
     button = page.locator("#llm-step-button")
-    # Correction C of 2026-10-05: the reason said once, with the example at the OUTPUT's top.
-    status = page.inner_text("#distribution-note")
+    # The reason said once, beside the download at the OUTPUT's top (S5).
+    status = page.inner_text("#witness-reason")
     refused = r.api(
         "POST",
         "/api/intentions/llm_step",
@@ -16346,7 +17077,7 @@ def _llm_loop_cloud(r: Run) -> None:
         button.is_enabled()
         and not (button.get_attribute("title") or "")
         and button.get_attribute("aria-describedby") == "distribution-note"
-        and "Faux fournisseur (e2e)" in status
+        and "modèle témoin" in status
         and page.inner_text("#llm-step-status") == ""
         and refused.status_code == 409
         and page.locator("#llm-step-raw").is_hidden()
@@ -16441,6 +17172,13 @@ def _llm_loop(r: Run, live: _LoopLab) -> None:
     page = r.page
     _goto_lab(r)
     expect(page.locator("#llm-step-button")).to_be_visible(timeout=5000)
+    r.check(
+        page.locator("#token-chips .token-chip.is-example").count() == 10
+        and page.inner_text("#output-tag").startswith("EXEMPLE")
+        and page.inner_text("#tokenize-status") == "Pas encore (e2e).",
+        "témoin prêt, découpage automatique refusé : l'erreur habituelle, l'exemple reste",
+        page.inner_text("#tokenize-status"),
+    )
     _llm_loop_gaps(r, live)
     _llm_loop_input(r, live)
     _llm_loop_transfo(r)
@@ -16488,6 +17226,13 @@ _GAPS_TEXT = "Hello, how are you?"
 _GAPS_TOKENS = [(9707, "Hello"), (11, ","), (1246, " how"), (525, " are"), (498, " you"), (30, "?")]
 
 
+def _input_first_step(page: Page) -> None:
+    """S5: a cut shows whole; ◀ twice back to the text in one block."""
+    for _ in range(2):
+        page.locator("#input-stepper .diagram-step-prev").click()
+    page.wait_for_timeout(600)  # the columns' transition
+
+
 def _llm_loop_gaps(r: Run, live: _LoopLab) -> None:
     """Correction D of 2026-10-05: an exact cut of « Hello, how are you? » (simulated): at
     step 1 each piece touches the next (no gap before « , » nor « ? »), the tokens carrying
@@ -16508,6 +17253,7 @@ def _llm_loop_gaps(r: Run, live: _LoopLab) -> None:
     expect(page.locator("#token-chips .token-chip:not(.is-example)")).to_have_count(
         6, timeout=10_000
     )
+    _input_first_step(page)
     first = page.evaluate(_INPUT_JS)
     gaps = page.evaluate(_SEG_GAPS_JS)
     text = page.inner_text("#token-chips .token-chip:first-child .llm-input-seg")
@@ -16532,8 +17278,8 @@ def _llm_loop_gaps(r: Run, live: _LoopLab) -> None:
 
 
 def _llm_loop_input(r: Run, live: _LoopLab) -> None:
-    """The INPUT, step by step: « Découper en tokens » opens step 1 (the text in one block),
-    ▶ cuts it into tokens, ▶ shows their ids; the session's tokens and ids, as received."""
+    """The INPUT: « Découper en tokens » shows the tokens and ids at once (S5); then step by
+    step, ◀ back to the text in one block, ▶ tokens, ▶ ids; as the session sent them."""
     page = r.page
     page.fill("#llm-prompt", _LOOP_TEXT)
     expect(page.locator("#tokenize-button")).to_be_enabled(timeout=10_000)
@@ -16544,6 +17290,27 @@ def _llm_loop_input(r: Run, live: _LoopLab) -> None:
     expect(page.locator("#token-chips .token-chip.is-example")).to_have_count(0, timeout=10_000)
     expect(page.locator("#token-chips .token-chip")).to_have_count(5, timeout=10_000)
     stepper = page.locator("#input-stepper")
+    whole = page.evaluate(_INPUT_JS)
+    status = _plain(page.inner_text("#tokenize-status"))
+    r.check(
+        whole["cut"]
+        and whole["ids"]
+        and status.startswith("5 tokens. Étape 2 prête.")
+        and live.tokenizes[-1]["engine"] == "witness",
+        "« Découper en tokens » : tokens et identifiants aussitôt, « Étape 2 prête » annoncé",
+        status,
+    )
+    # S5: the witness then reads the next token: real bars in the OUTPUT, nothing drawn.
+    expect(page.locator("#output-tag")).not_to_have_class(re.compile("is-example"), timeout=10_000)
+    first_word = page.locator("#logits-bars .dist-row:not(.is-tail) .dist-text").first
+    r.check(
+        len(live.peeks) >= 1
+        and first_word.inner_text() == "␣canapé"
+        and page.inner_text("#distribution-token") == "",
+        "après la découpe : les candidats du token suivant lus par le témoin, rien de tiré",
+        f"{len(live.peeks)} lecture(s) · {page.inner_text('#output-tag')}",
+    )
+    _input_first_step(page)
     first = page.evaluate(_INPUT_JS)
     r.check(
         page.inner_text("#input-tag").startswith("RÉEL")
@@ -17211,14 +17978,14 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
         "OUTPUT : le nom d'un réglage porte son aide, au survol (title) et au clic, Échap la ferme",
         f"{opened} · {shown[:60]!r} · fermé {closed}",
     )
-    # Correction C of 2026-10-05: before the first step, the example, labelled, never empty.
+    # Correction C of 2026-10-05: before the first step, the example, labelled, never empty
+    # (S5: the field was changed since the cut, by the TRANSFORMATION's scenario above).
     ok_example, example = _example_rows(r, _LOOP_SAMPLING)
     r.check(
         ok_example
         and page.locator("#distribution-body").is_visible()
         and page.inner_text("#output-tag").startswith("EXEMPLE")
-        and "Tirez le token suivant" in page.inner_text("#distribution-note")
-        and not live.requests,
+        and "tirez le token suivant" in page.inner_text("#distribution-note"),
         "OUTPUT avant le premier pas : Logits et Tirage d'exemple, badge « Exemple », quoi faire",
         example,
     )
@@ -17236,6 +18003,7 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
         ok
         and sent["prompt"] == _LOOP_TEXT
         and sent["continuation"] == []
+        and sent["engine"] == "witness"
         and sent["sampling"]["temperature"] == 0.7
         and logits == ["␣canapé", "␣lit", "␣tapis", "␣toit", "␣rebord", "␣sol"]
         and page.locator("#logits-bars .dist-row.is-chosen").count() == 1
@@ -17368,7 +18136,7 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
     expect(draw).to_be_enabled(timeout=5000)
     for name, value in _LOOP_SAMPLING.items():
         _set_live(r, name, value)
-    # A model load forgets the tokens added (another vocabulary).
+    # S5: a model load leaves the tokens added (the witness's vocabulary, not the model's).
     page.click("#llm-step-button")
     r.poll(lambda: len(live.steps) == 5, 5)
     live.drawn(_LOOP_DRAWS[0])
@@ -17378,16 +18146,24 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
     model = {"id": "e2e", "label": "Autre modèle (e2e)", "hosting": "local", "kind": "file"}
     live.add_batch(("model_load_started", {"model": model, "phase_label": "Chargement (e2e)"}))
     live.release()
-    expect(page.locator("#token-chips .token-chip.is-produced")).to_have_count(0, timeout=10_000)
+    expect(page.locator("#loading-total")).to_contain_text("Chargement (e2e)", timeout=10_000)
+    kept = page.locator("#token-chips .token-chip.is-produced").count()
     page.click("#llm-step-button")
     r.poll(lambda: len(live.steps) == 6, 5)
     r.check(
-        live.steps[5]["continuation"] == [],
-        "chargement d'un modèle : les ajouts sont effacés, le pas suivant n'en envoie aucun",
-        str(live.steps[5].get("continuation")),
+        kept == 1 and live.steps[5]["continuation"] == [107233],
+        "chargement d'un autre modèle : le témoin ne change pas, l'ajout reste et part avec le"
+        " pas suivant",
+        f"{kept} · {live.steps[5].get('continuation')}",
     )
     live.drawn(_LOOP_DRAWS[0])
     expect(page.locator("#distribution-body")).to_be_visible(timeout=10_000)
+    page.click("#llm-step-undo")
+    expect(page.locator("#token-chips .token-chip.is-produced")).to_have_count(0, timeout=5000)
+    page.click("#llm-step-button")
+    r.poll(lambda: len(live.steps) == 7, 5)
+    live.drawn(_LOOP_DRAWS[0])
+    expect(page.locator("#llm-step-drawn .llm-output-chip")).to_have_text("␣canapé", timeout=10_000)
 
 
 # The OUTPUT's parts, their heights: what makes the stage taller than the screen.
@@ -17447,7 +18223,10 @@ def _llm_loop_bos(r: Run, live: _LoopLab) -> None:
     page = r.page
     payload = _loop_tokenized(_LOOP_DENSE_HEADER)
     payload["bos_token"] = "<bos>"
+    cut = page.locator("#tokenize-button")
+    expect(cut).to_be_enabled(timeout=10_000)
     live.add_batch(("llm_tokenized", payload))
+    cut.click()
     live.release()
     bos = page.locator("#token-bos")
     expect(bos).to_be_visible(timeout=10_000)
@@ -17462,7 +18241,9 @@ def _llm_loop_bos(r: Run, live: _LoopLab) -> None:
         "INPUT, modèle qui demande le BOS : une phrase le nomme, puces et compteurs inchangés",
         f"{said!r} · {counts!r}",
     )
+    expect(cut).to_be_enabled(timeout=10_000)
     live.add_batch(("llm_tokenized", _loop_tokenized(_LOOP_DENSE_HEADER)))
+    cut.click()
     live.release()
     expect(bos).to_be_hidden(timeout=10_000)
 
@@ -21574,6 +22355,81 @@ def s_glossary(r: Run) -> None:
         page.unroute("**/api/glossary")
 
 
+def _security_tabs(r: Run) -> None:
+    """S27: the sub-tabs numbered without a gap (the RAG's one hidden), by click, by arrow keys
+    and by address; the former anchors and the bar's « Journal de sécurité » open their tab."""
+    page = r.page
+    url = f"{r.stack.app_url}/security"
+    tabs = page.locator("#sec-tabs [role=tab]:visible")
+    expect(tabs.first).to_have_text("1 Piéger l'agent", timeout=10_000)
+    names = [_flat(x) for x in tabs.all_inner_texts()]
+    order = ["Piéger l'agent", "Les protections", "Le journal", "Limites et loi"]
+    r.check(
+        names == [f"{n} {name}" for n, name in enumerate(order, 1)],
+        "Sécurité : onglets numérotés sans trou, celui du RAG caché",
+        str(names),
+    )
+
+    def open_tab() -> list[str]:
+        return page.locator(".sec-panel:visible").evaluate_all("els => els.map(e => e.id)")
+
+    boxes = {}
+    for name in ("agent", "controls", "journal", "limits"):
+        page.locator(f"#sec-tab-{name}").click()
+        boxes[name] = (open_tab(), page.locator(".sec-panel .task-box:visible").count(), page.url)
+    r.check(
+        boxes
+        == {
+            name: ([f"sec-panel-{name}"], int(name != "limits"), f"{url}#{name}")
+            for name in ("agent", "controls", "journal", "limits")
+        },
+        "Sécurité : chaque onglet a son adresse, les exercices leur « À faire / À retenir »",
+        str(boxes),
+    )
+    page.locator("#sec-tab-limits").press("ArrowRight")
+    expect(page.locator("#sec-tab-agent")).to_be_focused()
+    page.locator("#sec-tab-agent").press("End")
+    expect(page.locator("#sec-tab-limits")).to_be_focused()
+    r.check(open_tab() == ["sec-panel-limits"], "Sécurité : les flèches et Fin changent d'onglet")
+
+    # The bar's link, from this very page: no reload, the flyout shut, the tab open.
+    page.locator("#bar-log-toggle").click()
+    page.locator('.bar-flyout-link[data-href="/security#journal"]').click()
+    expect(page.locator("#sec-tab-journal")).to_be_focused()
+    r.check(
+        open_tab() == ["sec-panel-journal"] and page.locator("#bar-log-panel").is_hidden(),
+        "Sécurité : « Journal de sécurité » de la barre ouvre l'onglet, sans recharger",
+        page.url,
+    )
+    opened = {}
+    for anchor in (
+        "journal", "h-sec-matrix", "h-sec-controls", "h-sec-journal", "h-sec-limits",
+        "sec-landmarks", "sec-trifecta", "rag", "inconnu",
+    ):  # fmt: skip
+        page.goto("about:blank")
+        page.goto(f"{url}#{anchor}")
+        expect(page.locator("#sec-controls .sec-row")).to_have_count(8, timeout=10_000)
+        shown = page.locator(f"#{anchor}")
+        opened[anchor] = (open_tab(), shown.count() == 0 or shown.is_visible())
+    r.check(
+        {anchor: ids for anchor, (ids, _) in opened.items()}
+        == {
+            "journal": ["sec-panel-journal"],
+            "h-sec-matrix": ["sec-panel-controls"],
+            "h-sec-controls": ["sec-panel-controls"],
+            "h-sec-journal": ["sec-panel-journal"],
+            "h-sec-limits": ["sec-panel-limits"],
+            "sec-landmarks": ["sec-panel-limits"],
+            "sec-trifecta": ["sec-panel-agent"],
+            "rag": ["sec-panel-agent"],
+            "inconnu": ["sec-panel-agent"],
+        }
+        and all(seen for _, seen in opened.values()),
+        "Sécurité : une adresse, ancienne ancre comprise, ouvre son onglet et montre sa section",
+        str(opened),
+    )
+
+
 def s_security_page(r: Run) -> None:
     """Story 10 (CAP-3, CAP-8, CAP-9): the page Sécurité, flux 1's temps fort (ux/EXPERIENCE.md,
     étapes 7-8) : the RSSI unfolds the fusion's refused row and reads « Envoyé à GitHub : non »,
@@ -21590,6 +22446,8 @@ def s_security_page(r: Run) -> None:
     page.route("**/api/security_journal", fake_journal)
     try:
         page.goto(f"{r.stack.app_url}/security")
+        _security_tabs(r)
+        page.locator("#sec-tab-controls").click()
         # Rapport vague 2 (défaut du GIF) : aucun des 8 contrôles actifs ne se déplie sur un
         # corps vide (données neuves, garde-fous non installés, GitHub non connecté).
         control_rows = page.locator("#sec-controls .sec-row")
@@ -21627,6 +22485,7 @@ def s_security_page(r: Run) -> None:
             flows_text,
         )
 
+        page.locator("#sec-tab-limits").click()
         # G2: the « Repères » box, the AI Act timeline as an ordered list of <time>, in order.
         stamps = page.locator("#sec-landmarks ol.sec-timeline[role='list'] > li > time")
         iso = stamps.evaluate_all("els => els.map(e => e.dateTime)")
@@ -21659,6 +22518,7 @@ def s_security_page(r: Run) -> None:
             f"{tool_text} / {audit_text}",
         )
 
+        page.locator("#sec-tab-journal").click()
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")
         expect(row).to_be_visible(timeout=10_000)
         row.get_by_role("button").click()
@@ -21669,6 +22529,32 @@ def s_security_page(r: Run) -> None:
             body_text,
         )
 
+        # S27: a step of the path shows its setting; « Règle de l'outil » has the matrix.
+        page.locator("#sec-tab-controls").click()
+        steps = page.locator("#sec-path button.call-step")
+        setting = page.locator("#sec-step-setting")
+        shown = []
+        for i in range(steps.count()):
+            steps.nth(i).click()
+            shown.append(
+                (
+                    steps.nth(i).get_attribute("aria-pressed"),
+                    page.locator('#sec-path [aria-pressed="true"]').count(),
+                    page.locator("#sec-matrix").is_visible(),
+                    _flat(setting.inner_text()),
+                )
+            )
+        r.check(
+            [x[:3] for x in shown] == [("true", 1, i == 3) for i in range(5)]
+            and "Rien n'est encore contrôlé" in shown[0][3]
+            and "Toxicité" in shown[1][3]
+            and "Injection" in shown[1][3]
+            and "refusé" in shown[3][3]
+            and _flat(page.locator("#sec-tab-journal").inner_text()) in shown[4][3],
+            "Sécurité : chaque étape du chemin montre son réglage, la matrice à la quatrième",
+            str(shown),
+        )
+        steps.nth(3).click()
         # Story 16.7 (CAP-10): the matrix rows are shut at load and unfold by the keyboard.
         details = page.locator("#sec-matrix-body tr.mx-detail")
         r.check(
@@ -21712,6 +22598,9 @@ def s_security_page(r: Run) -> None:
             str(detail_classes),
         )
         # The « écriture » card filters the matrix and gives the focus to its title.
+        # S27: it opens the tab, then the step, whatever step was shown.
+        steps.first.click()
+        page.locator("#sec-tab-agent").click()
         cards = page.locator("#sec-questions .sec-question-card")
         cards.first.click()
         expect(page.locator("#h-sec-matrix")).to_be_focused()
@@ -21722,6 +22611,7 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la carte « écriture » filtre la matrice",
         )
         # The « bloqué » card filters the journal on the refusals.
+        page.locator("#sec-tab-agent").click()
         cards.nth(2).click()
         expect(page.locator("#h-sec-journal")).to_be_focused()
         allowed = page.locator("#sec-journal .sec-row", has_text="alertes de sécurité exposées")
@@ -21745,6 +22635,7 @@ def s_security_page(r: Run) -> None:
             "Sécurité : le message d'état vide disparaît quand le filtre redonne des résultats",
         )
         # The « écriture » card left the matrix filtered: back to every tool.
+        page.locator("#sec-tab-controls").click()
         page.locator('#sec-matrix-filters [data-mx="all"]').click()
         r.check(
             page.locator("#sec-matrix-body tr.mx-row").first.is_visible(),
@@ -21771,13 +22662,14 @@ def s_security_page(r: Run) -> None:
             "Sécurité : le message vide de la matrice disparaît avec « Tous les outils »",
         )
         # Every kind of clickable: the hand cursor, and a style of its own on hover.
-        for selector in (
-            "#sec-questions .sec-question-card",
-            "#sec-path button.call-step",
-            '#sec-journal-filters [data-f="refused"]',
-            "#sec-matrix-body tr.mx-row",
-            "#sec-controls .sec-row",
+        for tab, selector in (
+            ("agent", "#sec-questions .sec-question-card"),
+            ("controls", "#sec-path button.call-step"),
+            ("journal", '#sec-journal-filters [data-f="refused"]'),
+            ("controls", "#sec-matrix-body tr.mx-row"),
+            ("controls", "#sec-controls .sec-row"),
         ):
+            page.locator(f"#sec-tab-{tab}").click()
             target = page.locator(selector).first
             target.scroll_into_view_if_needed()
             page.mouse.move(0, 0)
@@ -21798,6 +22690,7 @@ def s_security_page(r: Run) -> None:
     finally:
         page.unroute("**/api/security_journal", fake_journal)
 
+    page.locator("#sec-tab-journal").click()
     with page.expect_download() as download_info:
         page.get_by_role("link", name="Télécharger (CSV)").click()
     download = download_info.value
@@ -27507,7 +28400,7 @@ def _projection_stage(r: Run) -> None:
 _SEC_BUTTONS_JS = """() => {
   const out = [];
   const cardOf = (b) => b.closest(
-    '.sec-section, .sec-fill, .sec-question-card, .call-step, .legend-item, .sec-row');
+    '.sec-mission, .sec-section, .sec-question-card, .call-step, .legend-item, .sec-row');
   for (const b of document.querySelectorAll('main .button-primary, main .button-secondary')) {
     if (!b.getClientRects().length) continue;
     const card = cardOf(b);
@@ -27576,10 +28469,25 @@ def s_finitions_communes(r: Run) -> None:
         for width, height in ((1280, 720), (1440, 900)):
             page.set_viewport_size({"width": width, "height": height})
             page.goto(f"{r.stack.app_url}/security")
+            expect(page.locator(".sec-mission").first).to_be_visible(timeout=10_000)
+            time.sleep(0.5)
+            missions = page.evaluate(_SEC_BUTTONS_JS)  # S27: the first tab's buttons as well
+            bad = [b for b in missions if not (b["inside"] and b["centred"]) or b["underlined"]]
+            r.check(
+                len(missions) >= 3 and not bad,
+                f"Sécurité {width} x {height}, scénarios : chaque bouton dans sa carte, libellé "
+                "centré, sans soulignement",
+                str(bad or missions),
+            )
+            page.locator("#sec-tab-controls").click()
+            page.locator('#sec-path [data-step="rule"]').click()
             expect(page.locator("#sec-path > li").first).to_be_visible(timeout=10_000)
             expect(page.locator("#sec-controls .sec-row").first).to_be_visible(timeout=10_000)
             time.sleep(0.5)
             buttons = page.evaluate(_SEC_BUTTONS_JS)
+            page.locator("#sec-tab-journal").click()
+            buttons += page.evaluate(_SEC_BUTTONS_JS)
+            page.locator("#sec-tab-controls").click()
             bad = [b for b in buttons if not (b["inside"] and b["centred"]) or b["underlined"]]
             r.check(
                 len(buttons) >= 2 and not bad,

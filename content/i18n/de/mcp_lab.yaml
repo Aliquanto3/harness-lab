@@ -80,6 +80,16 @@ methods:
   "resources/read": "Der Client fragt den Inhalt einer Ressource über ihre Adresse an; der Server sendet ihn mit Adresse und Typ zurück."
   "prompts/get": "Der Client fragt einen Prompt mit seinen Argumenten an; der Server sendet Nachrichten zurück, die bereit sind, in das Gespräch einzugehen."
 
+# S33: beim Verbinden, was der Harness anfragt und wozu es dient (Fenster 3).
+steps:
+  start: "Der Harness öffnet die Verbindung zum Server. Danach kann er ihn fragen, was er anbietet."
+  initialize: "Der Harness stellt sich vor und fragt den Server, was er anbietet. So weiß er, welche Listen er anfordern kann."
+  "notifications/initialized": "Der Harness bestätigt, dass die Sitzung offen ist. Jetzt kann er die Listen anfordern."
+  "server/discover": "Der Harness fragt den Server, was er anbietet. So weiß er, welche Listen er anfordern kann."
+  "tools/list": "Der Harness fordert die Liste der Tools an. Er zeigt sie dem Modell, das dann eines auswählen kann."
+  "resources/list": "Der Harness fordert die Liste der Ressourcen an: Texte zum Lesen. Das Modell sieht sie nicht: Sie oder die Anwendung fügen eine hinzu."
+  "prompts/list": "Der Harness fordert die Liste der Prompts an: Nachrichten zum Ausfüllen. Sie wählen einen davon aus."
+
 columns:
   user:
     name_text: "Nutzer"

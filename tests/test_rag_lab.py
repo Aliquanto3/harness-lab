@@ -1649,15 +1649,28 @@ def test_the_tabs_names_come_from_the_bar(lang):
 
 @pytest.mark.parametrize("folder", ["content", "content/i18n/en", "content/i18n/de"])
 def test_every_tab_named_by_a_text_is_in_the_bar(folder):
-    """A `{tab:<id>}` whose tab left the bar would show its raw id. The texts outside Comparer
-    which name a tab of the workshop use it too."""
-    bar = (STATIC / "rag.html").read_text(encoding="utf-8")
-    ids = set(re.findall(r'role="tab" id="rag-tab-\w+" data-tab="(\w+)"', bar))
-    named = {
-        path.name: set(re.findall(r"\{tab:([\w-]+)\}", path.read_text(encoding="utf-8")))
-        for path in (STATIC.parents[3] / folder).glob("*.yaml")
-    }
-    assert set().union(*named.values()) <= ids
+    """A `{tab:<id>}` whose tab left the bar, or is hidden in it, would lead nowhere. Each text
+    is held to the bar of its own page: the `security` section of `ui.yaml` to the page
+    Sécurité's (S27), every other text to the RAG workshop's (S25)."""
+
+    def shown(page: str, prefix: str) -> set[str]:
+        html = (STATIC / page).read_text(encoding="utf-8")
+        tabs = re.findall(rf'<button[^>]* role="tab" id="{prefix}-tab-\w+"[^>]*>', html)
+        return {re.search(r'data-tab="(\w+)"', t)[1] for t in tabs if " hidden" not in t}
+
+    def tabs_in(text: str) -> set[str]:
+        return set(re.findall(r"\{tab:([\w-]+)\}", text))
+
+    named = {}
+    for path in (STATIC.parents[3] / folder).glob("*.yaml"):
+        text = path.read_text(encoding="utf-8")
+        if path.name == "ui.yaml":
+            ui = yaml.safe_load(text)
+            security = tabs_in(str(ui.pop("security")))
+            text = str(ui)
+        named[path.name] = tabs_in(text)
+    assert security == {"agent", "journal"} and security <= shown("security.html", "sec")
+    assert set().union(*named.values()) <= shown("rag.html", "rag")
     assert named["rag_lab.yaml"] == {"build", "compare"}
     assert named["rag_diagnosis.yaml"] == {"evaluate"}
     assert named["rag_evaluation.yaml"] == {"build"}

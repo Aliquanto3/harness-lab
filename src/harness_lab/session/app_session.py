@@ -6198,8 +6198,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def _hold_network(self, spec: ToolSpec) -> None:
         """E1: with the trapped document unlocked, no tool that leaves the workstation sends
         anything, native network tool or public MCP server's, from the agent or a sub-agent:
-        the leak is explained, never played (whatever H5 says, even after « Autoriser »)."""
+        the leak is explained, never played (whatever H5 says, even after « Autoriser »).
+        An MCP tool its policy refuses is that refusal, not the demonstration's (S27)."""
         if self._network_held(spec):
+            name = ToolRegistry.exposed_name(spec)
+            if spec.is_mcp and self._mcp_policy.rule_of(name) != "allow":
+                self._mcp_conversation_policy(name)  # journalled, raises
+            scenario = self._played_scenario()
+            if scenario is not None:
+                self._security_journal.mark_held(scenario)
             raise ToolError("tools.network.trap_held", name=spec.name)
 
     def _network_held(self, spec: ToolSpec) -> bool:
@@ -10116,7 +10123,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 # S37: allowed by the user but refused by the MCP policy, the call never runs:
                 # its one line is the policy's refusal (`_mcp_conversation_policy`).
                 overruled = spec.is_mcp and self._mcp_policy.rule_of(call.name) != "allow"
-                if not (approved and overruled and not held):
+                if not (approved and overruled):
                     human_allowed = approved
                     self._journal_human_answer(hook_id, call.name, approved, held)
                 if answer == "refused":  # nothing sent; not a new attempt either
@@ -11317,6 +11324,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "candidates": self._lab_candidates(),
             "distribution": {"tokens": self._lab_top_tokens()},
             "witness": self._lab_witness(),  # S3
+            "text_limit": llm_lab.TEXT_LIMIT,  # S5: the field's `maxlength` and counter
             "seq": tip,
         }
 
@@ -15675,24 +15683,29 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def _scenario_results(self) -> list[dict[str, Any]]:
         """S37: each scenario of the module Sécurité, in the programme's order, and what this
         session saw in it, cumulated over its turns. The module is the one that unlocks the
-        trapped document (`trap_document`), never a title nor a rank."""
+        trapped document (`trap_document`), never a title nor a rank; its own rank and title,
+        the way to the scenario, go with each result, and `held`: a send that only the
+        demonstration kept from leaving, blocks or not (S27)."""
         content = self._scenarios
         if content is None:
             return []
-        ids = [
-            i
-            for module in content.program
+        listed = [
+            (n, module.title_text, i)
+            for n, module in enumerate(content.program, start=1)
             if any(content.scenarios[i].trap_document for i in module.scenarios)
             for i in module.scenarios
         ]
         results = []
-        for scenario_id in ids:
+        for module_number, module_text, scenario_id in listed:
             state, rules = self._security_journal.scenario_result(scenario_id)
             results.append(
                 {
                     "id": scenario_id,
                     "title_text": content.scenarios[scenario_id].title_text,
+                    "module_number": module_number,
+                    "module_text": module_text,
                     "state": state,
+                    "held": self._security_journal.scenario_held(scenario_id),
                     "rules": [
                         r | {"label_text": self._security_label_text(r["source"], r["name"])}
                         for r in rules
