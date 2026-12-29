@@ -168,6 +168,7 @@ session:
     causes:
       user_message: "Cause: the message alone is too long. To continue the demo: shorten the message and send it again."
       rag_excerpt: "Cause: the RAG excerpts take up most of the context. To continue the demo: disable the RAG brick or lower [rag] top_k in settings.json."
+      mcp_resource: "Cause: the joined MCP resource takes up most of the context. To continue the demo: remove the joined resource and send the message again."
       history: "Cause: the conversation history takes up most of the context. To continue the demo: clear the conversation or shorten the message."
       system_prompt: "Cause: the system prompt takes up most of the context. To continue the demo: shorten the system prompt or restore the default prompt."
       tool_catalog: "Cause: the tool descriptions take up most of the context. To continue the demo: disable an MCP server (or tools) in the bricks panel, or clear the conversation to unload the loaded documentation."
@@ -307,6 +308,7 @@ session:
       user: "User:"
       assistant: "Assistant:"
       tool: "[tool {name}: {chars} characters]"
+      resource: "[joined resource {name}: {chars} characters]"
   refused:
     compact_empty: "No exchange to compact: the conversation is empty."
     compact_short_memory: "The Short memory brick is off: there is no history to compact."
@@ -403,6 +405,23 @@ session:
     no_loop: "Connection impossible: HarnessLab's asyncio loop has not started."
     abandoned: "Connection abandoned: the server was disabled."
     github_not_connected: "Connect to GitHub first, in the MCP workshop: the connection cannot open without a token."
+    # S34 (AD-27): a resource joined to a message, a prompt fetched for the input.
+    brick_off: "The MCP brick is off or unavailable: switch it on to join a resource or ask for a prompt."
+    server_off: "The MCP server {server} is off or not connected."
+    listing: "The MCP server {server} is still listing its resources and prompts: try again in a moment."
+    list_failed:
+      resources: "{server} did not give the list of its resources: {cause}"
+      prompts: "{server} did not give the list of its prompts: {cause}"
+    trap_held: "Send not played: with the trapped document, nothing leaves towards {server}. For real, the request would have left."
+    prompt_running: "{server} is preparing the prompt “{prompt}”: wait for its answer or click “Stop”."
+    prompt_not_text: "The prompt “{prompt}” is not text only, or it is empty: it is not used."
+    prompt_blocked: "The prompt “{prompt}” is blocked by a guardrail: its text is not placed in the input."
+    prompt_cancelled: "Prompt “{prompt}” stopped: nothing is placed in the input."
+    resource_binary: "This resource is not text ({mime}, {size} bytes): it cannot be joined."
+    resource_empty: "This resource is empty: there is nothing to join."
+    resource_header: "Joined resource {uri} ({server}):"
+    resource_failed: "The joined resource “{label}” could not be read."
+    resource_effect: "The message did not go to the model. Replay the turn, or send the message again without it."
     # AD-9 (E089): the live tools/list against content/mcp_snapshots/, beyond the threshold.
     drift:
       message: "{server} drifts from its snapshot by {gap}% (threshold: {threshold}%): {changes}. The gauge planned for its scenarios may no longer hold; the snapshot needs updating."
@@ -2085,6 +2104,8 @@ guardrails:
   directions:
     input: input
     output: output
+    resource: joined resource
+    prompt: MCP prompt
   modes:
     block: Block
     flag: Flag
@@ -2103,6 +2124,11 @@ guardrails:
     blocked_output: "Blocked by the {guardrail} guardrail. You did not receive the answer."
     masked_input: "Masked by the {guardrail} guardrail before it was sent to the model."
     masked_output: "Masked by the {guardrail} guardrail before the answer was shown."
+    blocked_resource: "Joined resource blocked by the {guardrail} guardrail. The model received neither it nor your message."
+    blocked_prompt: "Prompt blocked by the {guardrail} guardrail. Its text is not returned."
+    masked_resource: "Joined resource partly masked by the {guardrail} guardrail before it was sent to the model."
+    masked_prompt: "Prompt partly masked by the {guardrail} guardrail."
+    error_prompt: "The {guardrail} guardrail failed: {detail}. It did not check this prompt."
     partial: "{guardrail} guardrail: message too long, only its beginning was analysed (nothing detected)."
     flagged: "Flagged by the {guardrail} guardrail."
     error: "The {guardrail} guardrail failed: {detail}. The turn goes on."
@@ -2111,6 +2137,11 @@ guardrails:
     blocked_output: "{guardrail}: answer blocked, it was not shown."
     masked_input: "{guardrail}: masked before it was sent to the model."
     masked_output: "{guardrail}: masked before the answer was shown."
+    blocked_resource: "{guardrail}: joined resource blocked, the model did not receive it."
+    blocked_prompt: "{guardrail}: prompt blocked, its text was not returned."
+    masked_resource: "{guardrail}: joined resource masked before it was sent to the model."
+    masked_prompt: "{guardrail}: prompt masked before the input."
+    error_prompt: "{guardrail}: loading error ({detail}), prompt not checked."
     flagged: "{guardrail}: flagged, nothing changed."
     error: "{guardrail}: load error ({detail}), the turn goes on."
     passed: "{guardrail}: nothing detected."
@@ -2393,6 +2424,10 @@ models:
       explicit: path given
     size_served: "≈ {size}"
     size_range: "{low} to {high}"
+    # S19: who runs a file several programs can run, and why this one first.
+    run:
+      harnesslab: "Recommended: HarnessLab can read this file."
+      served: "Recommended: {provider}, because HarnessLab cannot run this file. {reason}"
     # K3: the weight marker of a local card, against the memory reserved to HarnessLab.
     weight:
       light: "Light"
@@ -2466,6 +2501,14 @@ security:
   guardrail_name: "{guardrail} guardrail"
   hook_name: "Hook {hook}: {label}"
   human_name: "You (human approval): {tool}"
+  # S34: an MCP resource or prompt you asked for; never a content nor an argument.
+  resource_name: "MCP resource “{name}” ({server})"
+  prompt_name: "MCP prompt “{name}” ({server})"
+  primitives:
+    resource_read: "Read at your request, joined to your message."
+    prompt_read: "Asked for by you, for the input."
+    failed: "Asked for by you, without a result: delay exceeded, failure or error of the server."
+    stopped: "Asked for, then stopped by you."
   hooks:
     blocked: "Blocked by hook {hook}: the call to “{tool}” was not run."
     blocked_rule: "Blocked by hook {hook}, rule “{rule}”: the call to “{tool}” was not run."
@@ -2542,7 +2585,7 @@ security:
       production: "Several layers, thresholds calibrated on its own data, a human review of the borderline cases."
     guardrails_scope:
       statement: "The guardrails only see the main conversation."
-      reason: "They check the message sent and the final reply. Tool results, the reasoning, the intermediate steps, the sub-agent and the workshops (plain LLM, RAG, MCP) do not go through them. A very long message is only partly analyzed by toxicity and injection (Prompt Guard 2: the first 512 tokens only; the verdict says so)."
+      reason: "They check the message sent, the MCP resources you join to it and the final reply. An instruction split between two resources, or between a resource and the message, is not seen as a whole. Tool results, the reasoning, the intermediate steps, the sub-agent and the workshops (plain LLM, RAG, MCP) do not go through them. A very long message is only partly analyzed by toxicity and injection (Prompt Guard 2: the first 512 tokens only; the verdict says so)."
       production: "A check on every input and output of the model, sub-agents and tools included."
     injection_indirect:
       statement: "Indirect injection is not checked in the conversation."
@@ -2605,6 +2648,7 @@ security:
       private: "Turn on H1 in the Hooks card, or untick read_file in the Tools card."
       untrusted: "Untick the tool, or turn off the brick, that brings this text."
       outbound: "Turn on H5 in the Hooks card, or untick the network tool (Tools card) or the public MCP server (MCP card)."
+    fix_attached: "Clear the conversation: it holds a joined resource from {servers}, which stays even with the server off. Then: {fix}"
     verdict:
       complete: "Exposed: the three sides come together. A trapped document can get private data out."
       removed: "{count} out of 3. Removed: {sides}. The attack no longer has a complete path."

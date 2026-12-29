@@ -4,6 +4,7 @@
 // the page draws them. One question, one run: no mean here (the means are the Evaluate tab's).
 // Registered with the shell (`registerTab`); its section sits under the Build tab's views.
 
+import { withTabLinks } from "./tab-chip.js";
 import { $, el, fmtInt, quote, registerTab, store } from "./rag.js";
 import { clearBusy, showLoading, whileLoading } from "./rag-loading.js";
 
@@ -186,7 +187,7 @@ async function mount() {
     return;
   }
   $("rag-diag-title").textContent = t("title_text");
-  $("rag-diag-hint").textContent = t("hint_text");
+  $("rag-diag-hint").replaceChildren(...withTabLinks($("rag-tabs"), t("hint_text"))); // S25
   $("rag-cases-title").textContent = t("cases_title_text");
   $("rag-cases-hint").textContent = t("cases_hint_text");
   renderCases();

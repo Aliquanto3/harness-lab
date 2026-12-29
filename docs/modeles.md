@@ -65,10 +65,12 @@ détails d'Ollama ou dans le nom. L'éditeur est reconnu par `content/models/pub
 **Tableau des modèles.** L'avant-dernière entrée du sélecteur, « Tableau des modèles et de leurs
 capacités… » (bouton « Ouvrir le tableau »), ouvre la page « Modèles »
 (`/diagnostic` ; l'ancienne adresse `/models` y redirige). Une carte par modèle, groupée par
-éditeur : un même modèle trouvé sous plusieurs sources (le fichier d'Ollama et le modèle
+éditeur : un même fichier trouvé sous plusieurs sources (le fichier d'Ollama et le modèle
 qu'Ollama sert, une copie dans le cache Hugging Face et dans LM Studio…) n'a qu'une carte,
-« 2 sources », et chaque source garde son « Choisir cette source » dans la carte dépliée ; le
-sélecteur, lui, garde une option par source. Un clic déplie la carte. Pour chaque modèle : éditeur, taille
+« 2 sources », et un seul « Choisir ce modèle » : son détail propose « Exécuté par HarnessLab » ou
+« Exécuté par Ollama ». Une copie de plus de 8 Mo n'est réunie qu'une fois lue en entier, en
+arrière-plan ; d'ici là, ou si deux fichiers diffèrent, chacun garde sa carte. Le sélecteur, lui,
+garde une option par source. Un clic ouvre le détail dans un tiroir. Pour chaque modèle : éditeur, taille
 (paramètres et octets), hébergement, fenêtre de contexte que HarnessLab utiliserait, appel d'outils (oui, non, inconnu) et
 raisonnement (jamais, toujours, activable ou inconnu), avec la raison. Ces capacités sont lues
 comme au chargement, par les mêmes règles que les cartes des briques, sans charger ni sonder le

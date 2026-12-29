@@ -812,6 +812,12 @@ class CompareTexts(_Strict):
     need_pin_text: str = Field(min_length=1)
     need_current_text: str = Field(min_length=1)
     other_question_text: str = Field(min_length=1)
+    # S25: `{tab:<id>}` in these texts and in the ones above names a tab of the bar.
+    pinned_help_text: str = Field(min_length=1)
+    current_help_text: str = Field(min_length=1)
+    same_run_title_text: str = Field(min_length=1)
+    same_run_text: str = Field(min_length=1)
+    takeaway_text: str = Field(min_length=1)
     at_text: str = Field(min_length=1)  # `{time}`
     search_text: str = Field(min_length=1)
     context_text: str = Field(min_length=1)
@@ -1008,6 +1014,13 @@ def load_lab_content(lang: str = config.DEFAULT_LANGUAGE) -> RagLabContent:
     content = RagLabContent.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
     _CONTENT[str(path)] = (mtime, content)
     return content
+
+
+def name_tabs(value: str, lang: str = config.DEFAULT_LANGUAGE) -> str:
+    """A text of the workshop said outside its page's links (a refusal, S25): each `{tab:<id>}`
+    written as the tab's name."""
+    tabs = load_lab_content(lang).tabs
+    return re.sub(r"\{tab:(\w+)\}", lambda m: getattr(tabs, f"{m[1]}_text"), value)
 
 
 load_lab_content.cache_clear = _CONTENT.clear  # type: ignore[attr-defined]
