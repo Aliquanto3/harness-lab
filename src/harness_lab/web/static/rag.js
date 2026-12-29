@@ -28,6 +28,7 @@ import { feedBar } from "./bar.js";
 import { installParts } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
+import { renderProgress } from "./rag-progress.js"; // S36
 import { labelTabs } from "./tab-chip.js"; // S25
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 
@@ -1457,6 +1458,21 @@ function renderLegend() {
   legend.textContent = text(key);
 }
 
+// S36: the line above the views, from the run of the chain shown, whatever the mode.
+function renderStanding(entries = sequence()) {
+  const run = chainRun();
+  const playing = store.mode === "play" && stepper;
+  renderProgress($("rag-progress"), {
+    entries,
+    run,
+    other: !run && Boolean(store.run) && !store.run.ended,
+    phases: store.catalog.phases,
+    view: playing ? { index: stepper.index, frame: stepper.frames[stepper.index], live: stepper.live, landing: run?.ended ? landing() : -1 } : null,
+    text,
+    labelOfKind: (kind) => store.catalog.steps.find((s) => s.key === kind || (s.own && s.stage === kind))?.label_text ?? kind,
+  });
+}
+
 // The views drawn again, the stepper first brought up to date in « Dérouler ».
 function redraw(options) {
   if (store.mode === "play" && syncFrames(options)) return;
@@ -1476,6 +1492,7 @@ function renderViews() {
   renderCurrent(entries);
   renderRefusals();
   renderLegend();
+  renderStanding(entries);
 }
 
 // ---------- the run, projected from its events ----------
@@ -1557,6 +1574,12 @@ function applyEnvelope(envelope) {
       if (stage) stage.status = "running";
       break;
     }
+    case "rag_lab_model_loading": // S36: said by the events, never guessed from a duration
+    case "rag_lab_model_loaded": {
+      const stage = partOf(envelope);
+      if (stage) stage.loading = envelope.kind === "rag_lab_model_loading" ? p.model_label : null;
+      break;
+    }
     case "rag_lab_stage_progress": {
       const stage = partOf(envelope);
       if (stage) stage.progress = { done: p.done, total: p.total };
@@ -1606,9 +1629,12 @@ function closeStaleRun() {
   if (!run || run.ended) return false;
   run.ended = { status: "error", duration_ms: null };
   for (const stage of run.stages) {
-    if (!stage.ended) stage.status = "skipped";
     // B2: a part run apart (BM25's index) never stays « en cours » either.
-    for (const part of Object.values(stage.parts ?? {})) if (!part.ended) part.status = "skipped";
+    for (const one of [stage, ...Object.values(stage.parts ?? {})]) {
+      if (one.ended) continue;
+      one.cut = one.status === "running"; // S36: the line still names the step it was at
+      one.status = "skipped";
+    }
   }
   return true;
 }
@@ -1751,6 +1777,7 @@ function renderRun() {
   renderAnswerTile();
   renderCurrent();
   renderLegend();
+  if (store.catalog && chain()) renderStanding();
 }
 
 // ---------- V1.2 story 3 (CAP-8): the costs in three times and the work copy ----------
@@ -2238,11 +2265,14 @@ const ANCHORS = {
   build: [["chain", "sec-chain-title"], ["costs", "rag-costs-title"], ["diag", "rag-diag-title"], ["mcp", "rag-mcp-title"]],
 };
 
+// The other addresses that lead into Build.
+const BUILD_IDS = ["sec-chain", "rag-costs", "rag-question", ...ANCHORS.build.map(([, targetId]) => targetId)];
+
 function jumpTo(targetId) {
   const target = $(targetId);
   if (!target) return;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  target.tabIndex = -1;
+  if (!target.matches("input, button, select, textarea, a")) target.tabIndex = -1; // a field keeps Tab
   target.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
   target.focus({ preventScroll: true });
 }
@@ -2282,7 +2312,7 @@ function leaveForSecurity() {
 
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");
-  if (ANCHORS.build.some(([, targetId]) => targetId === id)) return "build";
+  if (BUILD_IDS.includes(id)) return "build";
   const tab = id.split("/")[0]; // S31: `#sheets/<type>/<id>` opens a sheet
   return TAB_IDS.includes(tab) ? tab : "discover";
 }
@@ -2291,7 +2321,7 @@ function tabFromHash() {
 function setTabAndAnchor() {
   const id = location.hash.replace(/^#/, "");
   setTab(tabFromHash());
-  if (ANCHORS.build.some(([, targetId]) => targetId === id)) jumpTo(id);
+  if (BUILD_IDS.includes(id)) jumpTo(id);
 }
 
 function setTab(tab, { focus = false } = {}) {

@@ -14052,6 +14052,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             else:
                 lab_run = rag_lab.UpdateRun(run_id, question, chain, deps, *update)
                 lab_run.keep = self._rag_lab_keep_copy
+            loans.on_load = lab_run.loading  # S36
             lab_run.run()
         except Exception as exc:  # noqa: BLE001 - AD-16: the state still comes back
             with scoped(**self._rag_lab_scope(run_id, "rag_lab", brick=None)):

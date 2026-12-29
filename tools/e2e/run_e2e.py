@@ -19163,7 +19163,13 @@ def _rag_lab_discover(r: Run) -> None:
     )
     page.click("#rag-tab-discover")
     r.check(page.evaluate("location.hash") == "", "retour à Découvrir : adresse /rag sans ancre")
-    for address in ("/rag#build", "/rag#rag-diag-title"):
+    for address in (
+        "/rag#build",
+        "/rag#rag-diag-title",
+        "/rag#sec-chain",
+        "/rag#rag-costs",
+        "/rag#rag-question",
+    ):
         _open_discover(r, address)
         r.check(
             page.locator("#rag-panel-build").is_visible()
@@ -19190,6 +19196,20 @@ def _rag_lab_discover(r: Run) -> None:
     r.check(
         first.evaluate("(node) => node.isConnected") and files.count() == 27,
         "retour sur Découvrir : la liste n'est pas redessinée quand rien n'a changé",
+    )
+
+    # S36: the list of files unreadable, then read again by « Réessayer ».
+    page.route("**/api/rag_lab/corpus", lambda route: route.abort())
+    _open_discover(r)
+    retry = page.locator("#rag-disc-retry")
+    expect(retry).to_be_visible(timeout=5000)
+    failed = page.locator("#rag-disc-error").is_visible() and retry.inner_text() == "Réessayer"
+    page.unroute("**/api/rag_lab/corpus")
+    retry.click()
+    expect(files).to_have_count(27, timeout=10_000)
+    r.check(
+        failed and retry.is_hidden() and page.locator("#rag-disc-error").is_hidden(),
+        "liste des fichiers non lue : l'erreur et « Réessayer », qui la relit",
     )
 
     # The two other languages: their texts, and the marked passage found in the translated file.
@@ -22132,8 +22152,23 @@ def _rag_lab_views(r: Run) -> None:
         "« Visite guidée », pas de « Suivre le direct »",
         str({k: first[k] for k in ("rows", "tiles", "position", "legend", "lit")}),
     )
+    line = page.locator("#rag-progress .rag-progress-line")
+    notes = page.locator("#rag-progress .rag-progress-notes")
+    r.check(  # S36
+        line.inner_text() == "Prêt : 10 étapes"
+        and page.locator("#rag-progress .rag-progress-bar span").count() == 10
+        and notes.inner_text() == "Visite guidée, étape 1 sur 10 (Documents) : rien n'est exécuté.",
+        "S36 : sans exécution, « Prêt : 10 étapes » et dix segments",
+        f"{line.inner_text()!r} · {notes.inner_text()!r}",
+    )
     nxt.click()
     second = _rag_play(r)
+    r.check(  # S36
+        line.inner_text() == "Prêt : 10 étapes"
+        and notes.inner_text() == "Visite guidée, étape 2 sur 10 (Chunking) : rien n'est exécuté.",
+        "S36 : ▶ en visite guidée n'est pas dit comme une exécution",
+        f"{line.inner_text()!r} · {notes.inner_text()!r}",
+    )
     r.check(
         second["rows"] == ["documents", "chunking"]
         and second["tiles"] == ["documents", "chunks"]
@@ -22274,6 +22309,15 @@ def _rag_lab_views(r: Run) -> None:
             }
         ),
     )
+    live = page.locator("#rag-progress .rag-progress-live")
+    r.check(  # S36
+        line.inner_text() == "Terminé : 10 étapes sur 10"
+        and live.inner_text() == line.inner_text()
+        and page.locator("#rag-progress .rag-progress-bar .is-done").count() == 10
+        and "La réponse est affichée plus bas." in page.inner_text("#rag-progress"),
+        "S36 : fin de run, « Terminé : 10 étapes sur 10 », annoncé",
+        f"{line.inner_text()!r} · {live.inner_text()!r}",
+    )
     # Lot 5c-3: the focus shows the prompt sent (folded) and the answer; the Réponse tile, the
     # answer's first lines (the whole in its tooltip).
     focus_answer = page.locator("#rag-focus .rag-answer-text").inner_text()
@@ -22299,6 +22343,12 @@ def _rag_lab_views(r: Run) -> None:
         "◀ : Prompt augmentation montrée avec ses chiffres, Generation masquée (et ses tuiles "
         "LLM, Réponse), « Relecture »",
         str({k: back[k] for k in ("focus", "rows", "tiles", "legend")}),
+    )
+    r.check(  # S36
+        line.inner_text() == "Terminé : 10 étapes sur 10"
+        and notes.inner_text().startswith("Vous relisez l'étape 9 sur 10 (Prompt augmentation)"),
+        "S36 : ◀ relit sans changer l'état réel",
+        f"{line.inner_text()!r} · {notes.inner_text()!r}",
     )
     nxt.click()
     again = _rag_play(r)
@@ -22349,6 +22399,32 @@ def _rag_lab_views(r: Run) -> None:
         "focus ; ▶ montre la suite",
         str({k: failed[k] for k in ("focus", "run", "pill", "error", "rows")})[:300],
     )
+    r.check(  # S36
+        line.inner_text().startswith("Échec à l'étape 8 sur 10 : Reranking. ")
+        and "Terminé" not in page.inner_text("#rag-progress")
+        and "La chaîne a continué sans cette étape." in page.inner_text("#rag-progress"),
+        "S36 : un échec dit l'étape et la raison, jamais « Terminé »",
+        line.inner_text(),
+    )
+
+    # S36: « Arrêter » during the tenth step, whose answer the fake model writes slowly.
+    page.fill("#rag-question", f"{RAG_LAB_QUESTION} [lent]")
+    seq = r.ev.mark()
+    page.locator("#rag-run").click()
+    expect(line).to_have_text("Étape 10 sur 10, en cours : Generation", timeout=60_000)
+    during = page.inner_text("#rag-progress")
+    page.locator("#rag-stop").click()
+    r.ev.wait("rag_lab_run_ended", seq, lambda p: p["status"] == "cancelled", 30)
+    expect(line).to_have_text(re.compile("^Arrêtée à l'étape 10 sur 10 : Generation\\. .+"))
+    r.check(
+        "chargé en mémoire" not in during
+        and live.inner_text() == line.inner_text()
+        and page.locator("#rag-progress .is-failed").count() == 1
+        and "Terminé" not in page.inner_text("#rag-progress"),
+        "S36 : « Arrêter » dit l'étape et la raison, annoncé, jamais « Terminé »",
+        f"{line.inner_text()!r} · {live.inner_text()!r} · {during!r}",
+    )
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 30)
     page.fill("#rag-question", RAG_LAB_QUESTION)
 
     # S23: a chain stopped at its eighth step of ten: « 8 / 10 », ▶ greyed with its reason;
@@ -29533,6 +29609,11 @@ def _projection_pages(r: Run, lang: str) -> None:
             f"{lang}, {path} : mode projection "
             + ("repris de la page précédente" if index else "éteint au départ"),
         )
+        if path == "/rag#build":  # S26's review: the Build tab is the one measured
+            r.check(
+                page.locator("#rag-panel-build").is_visible(),
+                f"{lang}, {path} : « Construire » affiché",
+            )
         if not _projection_on(page):
             _toggle_projection(page, stage=True)
             time.sleep(0.4)

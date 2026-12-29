@@ -853,6 +853,7 @@ d'autres (story 21) :
   autre question : passages perdus et ajoutés marqués, avertissement), les coûts B/U/Q des deux
   colonnes, la vue « Étape par étape » (K12) ouverte sur le premier écart, l'épingle conservée
   après rechargement (`/rag#compare` ouvre l'onglet) ; capture `62-atelier-rag-comparer.jpg`.
+  S36 : la ligne « où en est la chaîne » (prêt, visite guidée, terminé et annoncé, relecture, échec du reranker).
 
 - `rag_lab_discover`, S26, seul (ni modèle ni index) : une première visite de `/rag` ouvre
   « 0 Découvrir » ; les 27 fichiers par thème, chacun lu d'un clic sans que la page défile, en
