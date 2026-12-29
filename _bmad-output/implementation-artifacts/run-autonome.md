@@ -241,3 +241,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:28 · S10 · second-avis · 0 medium, 4 low ; revue lancée (Opus) · 5d6294c3
 - 2026-12-29 17:29 · S26 · second-avis · 2 medium (liens « Atelier RAG » qui ouvrent Découvrir, E2E sur panneau caché), 2 low ; revue lancée (Opus) · 12426279
 - 2026-12-29 17:30 · S34 · CI · verte · 226bd4e5
+- 2026-12-29 17:30 · S34 · fusion · PR #342 MERGED · f2335567
