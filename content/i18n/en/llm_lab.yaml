@@ -62,7 +62,7 @@ sections:
       - "What changes between a loaded file, a local server and a cloud model?"
     answers_text:
       - "The model must first be read from the disk and placed in memory. The next calls find it ready."
-      - "Roughly the size of its file, in memory or on the graphics card, plus room for the context. The detail of the last load is shown above."
+      - "Roughly the size of its file, in memory or on the graphics card, plus room for the context. The detail of the last load is shown below."
       - "A file is loaded by HarnessLab itself, a local server loads it on its side, and a cloud model is not loaded here: it runs at its provider."
   reading:
     title_text: "Reading the prompt"
@@ -95,7 +95,8 @@ sections:
     title_text: "Reasoning"
     intro_text: >-
       A reasoning model first writes out its thinking, then its answer. Both are tokens,
-      produced in the same way.
+      produced in the same way. To see it, tick “Reason before answering” at stage 4, in
+      “Inside the model”, then click “Generate”.
     questions_text:
       - "Where does the model “think”?"
       - "Does the thinking cost tokens, like the answer?"
@@ -424,7 +425,7 @@ sampling:
         one; 0 discards nothing.
 
 reading:
-  empty_text: "Generate an answer: the prompt rendered by the model's template will appear here."
+  empty_text: "Generate an answer at stage 4, in “Inside the model”: the prompt rendered by the model's template will appear here."
   rendered_label_text: "Prompt rendered by the template (exact text sent to the model)"
   body_label_text: "JSON body sent to the provider (the template is applied on its side)"
   token_noun:

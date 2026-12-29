@@ -14839,13 +14839,13 @@ _DIST_ROWS_JS = """rows => rows.map(row => {
 
 
 def _dist_rows(r: Run) -> list[dict[str, Any]]:
-    """The bars of section 2, as drawn: text, greyed, the two values and their widths."""
+    """The bars of stage 3, as drawn: text, greyed, the two values and their widths."""
     rows = r.page.locator("#distribution-bars .dist-row:not(.is-tail)")
     return rows.evaluate_all(_DIST_ROWS_JS)
 
 
 def _rows_match(r: Run, index: int, sampling: dict[str, float]) -> tuple[bool, str]:
-    """Whether section 2 draws token `index` for `sampling` (polled: the page waits 80 ms
+    """Whether stage 3 draws token `index` for `sampling` (polled: the page waits 80 ms
     before it asks, then draws the answer)."""
     want = [
         (not row["kept"], row["p"] * 100, row["p_sampled"] * 100)
@@ -14867,7 +14867,7 @@ def _rows_match(r: Run, index: int, sampling: dict[str, float]) -> tuple[bool, s
 
 
 def _set_live(r: Run, name: str, value: float, *, slider: bool = False) -> None:
-    """A setting of section 2, by its number field or by its slider (`fill` on a range
+    """A setting of stage 3, by its number field or by its slider (`fill` on a range
     input sets its value and fires `input` then `change`, as a drag does)."""
     _lab_full(r.page)
     row = r.page.locator(f'#sampling-controls .sampling-row[data-setting="{name}"]')
@@ -14992,7 +14992,7 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
     )
     r.shot("65-llm-nu-distribution-vivante", full_page=True)
 
-    # (4) Two more tokens: the reserve's share grows; the chip clicked is section 2's token.
+    # (4) Two more tokens: the reserve's share grows; the chip clicked is stage 3's token.
     output_before = shares["output"]
     live.add_batch(("llm_token", _live_token(1)), ("llm_token", _live_token(2)))
     live.kept = 3

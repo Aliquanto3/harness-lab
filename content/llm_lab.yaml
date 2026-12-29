@@ -64,7 +64,7 @@ sections:
       - "Qu'est-ce qui change entre un fichier chargé, un serveur local et un modèle cloud ?"
     answers_text:
       - "Le modèle doit d'abord être lu depuis le disque et placé en mémoire. Les appels suivants le trouvent déjà prêt."
-      - "À peu près la taille de son fichier, en mémoire vive ou sur la carte graphique, plus la place du contexte. Le détail du dernier chargement est affiché ci-dessus."
+      - "À peu près la taille de son fichier, en mémoire vive ou sur la carte graphique, plus la place du contexte. Le détail du dernier chargement est affiché ci-dessous."
       - "Un fichier est chargé par HarnessLab lui-même, un serveur local le charge de son côté, et un modèle cloud ne se charge pas ici : il tourne chez son fournisseur."
   reading:
     title_text: "Lecture du prompt"
@@ -97,7 +97,8 @@ sections:
     title_text: "Raisonnement"
     intro_text: >-
       Un modèle qui raisonne écrit d'abord une réflexion, puis sa réponse. Les deux sont des
-      tokens produits de la même façon.
+      tokens produits de la même façon. Pour le voir, cochez « Raisonner avant de répondre » à
+      l'étape 4, dans « Dans le modèle », puis cliquez sur « Générer ».
     questions_text:
       - "Où le modèle « réfléchit »-il ?"
       - "La réflexion coûte-t-elle des tokens, comme la réponse ?"
@@ -442,7 +443,7 @@ sampling:
         probable ; 0 n'écarte rien.
 
 reading:
-  empty_text: "Générez une réponse : le prompt rendu par le gabarit du modèle apparaîtra ici."
+  empty_text: "Générez une réponse à l'étape 4, dans « Dans le modèle » : le prompt rendu par le gabarit du modèle apparaîtra ici."
   rendered_label_text: "Prompt rendu par le gabarit (texte exact envoyé au modèle)"
   body_label_text: "Corps JSON envoyé au fournisseur (le gabarit est appliqué chez lui)"
   # Correctif nuit du 2026-10-01 : `token_noun` compose `tokens_text` deux fois.

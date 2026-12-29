@@ -591,7 +591,7 @@ Vérifications ajoutées aux scénarios existants :
   token (largeurs = `p` et chance), le curseur top-k (lignes grisées « écarté », `p` inchangé),
   trois mouvements rapides (le dernier gagne), la température (la chance bouge, pas `p`), le
   schéma de la fenêtre (prompt à 250/1 000 de sa part, réponse à 1/500 puis 3/500 de la réserve)
-  et le clic sur une puce (ses candidats en section 2, la puce marquée). Capture
+  et le clic sur une puce (ses candidats à l'étape 3, la puce marquée). Capture
   `65-llm-nu-distribution-vivante.jpg`.
 
 ## Atelier MCP (story 6 du 2026-09-30)

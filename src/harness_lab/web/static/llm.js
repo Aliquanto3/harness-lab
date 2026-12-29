@@ -1594,7 +1594,7 @@ function renderGenerationStarted(p) {
   unitNote.textContent = text(p.exact ? "generation.server_text" : "generation.cloud_text");
   $("generation-more").textContent = "";
   // Story 16.2 (retours du 27/10, CAP-6): the exact text sent to the model, echoed here too
-  // (étape 5 already shows it above); collapsed, so it never crowds the token stream.
+  // (section B, in the other sub-tab, shows it too); collapsed, so it never crowds the token stream.
   $("generation-sent").hidden = false;
   $("generation-sent-rendered").textContent = p.rendered;
   const impact = $("generation-impact");

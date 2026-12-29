@@ -63,7 +63,7 @@ sections:
       - "Was ändert sich zwischen einer geladenen Datei, einem lokalen Server und einem Cloud-Modell?"
     answers_text:
       - "Das Modell muss zuerst von der Festplatte gelesen und in den Speicher gelegt werden. Die folgenden Aufrufe finden es schon bereit."
-      - "Ungefähr die Größe seiner Datei, im Arbeitsspeicher oder auf der Grafikkarte, plus Platz für den Kontext. Die Einzelheiten des letzten Ladens stehen oben."
+      - "Ungefähr die Größe seiner Datei, im Arbeitsspeicher oder auf der Grafikkarte, plus Platz für den Kontext. Die Einzelheiten des letzten Ladens stehen unten."
       - "Eine Datei lädt HarnessLab selbst, ein lokaler Server lädt sie auf seiner Seite, und ein Cloud-Modell wird hier nicht geladen: Es läuft beim Anbieter."
   reading:
     title_text: "Lesen des Prompts"
@@ -96,7 +96,8 @@ sections:
     title_text: "Denkprozess"
     intro_text: >-
       Ein Modell mit Denkprozess schreibt zuerst eine Überlegung, dann seine Antwort. Beide
-      sind Tokens, die auf dieselbe Weise erzeugt werden.
+      sind Tokens, die auf dieselbe Weise erzeugt werden. Um das zu sehen, aktivieren Sie in
+      Stufe 4, unter „Im Modell“, „Vor dem Antworten nachdenken“ und klicken Sie auf „Generieren“.
     questions_text:
       - "Wo „denkt“ das Modell?"
       - "Kostet die Überlegung Tokens, wie die Antwort?"
@@ -427,7 +428,7 @@ sampling:
         wahrscheinlichsten liegt; 0 verwirft nichts.
 
 reading:
-  empty_text: "Generieren Sie eine Antwort: Der von der Vorlage des Modells gerenderte Prompt erscheint hier."
+  empty_text: "Generieren Sie eine Antwort in Stufe 4, unter „Im Modell“: Der von der Vorlage des Modells gerenderte Prompt erscheint hier."
   rendered_label_text: "Von der Vorlage gerenderter Prompt (exakter, an das Modell gesendeter Text)"
   body_label_text: "An den Anbieter gesendeter JSON-Body (die Vorlage wird dort angewendet)"
   token_noun:
