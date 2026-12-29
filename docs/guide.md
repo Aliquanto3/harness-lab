@@ -138,8 +138,9 @@ poste » et le scénario se lit sans se jouer). Le troisième allume la bande «
 (données privées, contenu non fiable, sortie vers l'extérieur, d'après Simon Willison, 16 juin
 2025) : l'apprenant retire un côté en allumant H1 ou H5, ou en décochant fetch_page. La fuite
 n'est jamais jouée : tant que le document piégé est ouvert, aucun outil réseau ni serveur MCP
-public n'envoie rien, même autorisé, y compris depuis un sous-agent. La page Sécurité reprend la carte du trio ; vide à l'arrivée, elle propose de
-lancer « Le document piégé ».
+public n'envoie rien, même autorisé, y compris depuis un sous-agent. La page Sécurité, onglet « Piéger l'agent »,
+lance ces trois scénarios, dit au retour ce qui a été bloqué et par quelle règle, et reprend la
+carte du trio.
 
 **Parcours courts.** Le groupe « Parcours » du sélecteur offre, en plus du programme complet (par
 défaut), deux parcours de scénarios existants : « Éclair » (45 min : LLM nu, mémoire courte, prompt
