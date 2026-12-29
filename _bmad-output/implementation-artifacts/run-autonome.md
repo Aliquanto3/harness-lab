@@ -215,3 +215,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:32 · S9 · CI · verte · 998089ef
 - 2026-12-29 16:32 · S9 · fusion · PR #337 MERGED · 86990162
 - 2026-12-29 16:33 · S27 · dev · fini, 522 tests ciblés ; E2E préexistants : guardrails_on (2), finitions_communes (2) · 0666f777
+- 2026-12-29 16:33 · S27 · PR · #343 ouverte, second avis lancé (Haiku) · 0666f777
