@@ -413,3 +413,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:02 · Z4 · review · second avis : 1 medium levé (guide d'OpenAI : 0,125 est le tarif par défaut, aucune durée demandée ; commentaires corrigés), 7 low acceptés ; calcul du coût vérifié aux bornes ; pas de revue Opus (retouche) ; fusion à la CI verte · 4e0e09c5
 - 2026-12-29 23:17 · S8 · review · passe 1 : 5 importants corrigés (réponse vide expliquée en B et C, raison du bouton, note de B, tests), 4 nits, E2E 212/212 ; contrôle ciblé (Haiku) · 1875587e
 - 2026-12-29 23:21 · S8 · review · passe 2 ciblée : aucun medium, 2 low consignés ; fusion à la CI verte · 1875587e
+- 2026-12-29 23:22 · Z4 · review · CI rouge : contrat de /api/other_models à réaligner (champ key_env), corrigé ; relancée · 53cbd57c
