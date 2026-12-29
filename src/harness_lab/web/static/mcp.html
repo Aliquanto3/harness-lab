@@ -242,14 +242,27 @@
               <button type="button" data-action="hide" title="Masquer le volet" data-i18n-title="common.panes.hide_short" aria-label="Masquer le volet" data-i18n-aria-label="common.panes.hide_short">—</button>
             </div>
           </header>
-          <div class="pane-body" id="mcp-harness-body">
-            <p class="mcp-command-status" id="mcp-command-status" role="status"></p>
-            <div class="mcp-commands" id="mcp-commands"></div>
-            <div class="mcp-model-head" id="mcp-model-head" hidden>
-              <h3 class="mcp-model-title" data-i18n="mcp.model.title">Ce que le modèle voit</h3>
-              <p class="mcp-note" data-i18n="mcp.model.lead">Ce qui entre dans son contexte, et son poids</p>
-            </div>
-            <div id="mcp-model-body"></div>
+          <div class="pane-body mcp-harness" id="mcp-harness-body">
+            <!-- S33: the step under way and what it is for, then the three columns; the element
+                 clicked opens its form just under them, and its result is read under its form. -->
+            <p class="mcp-now" id="mcp-now" role="status"></p>
+            <div class="mcp-commands" id="mcp-commands" hidden></div>
+            <section class="mcp-run" id="mcp-run" aria-labelledby="mcp-run-title" hidden>
+              <div id="mcp-run-form"></div>
+              <p class="mcp-command-status" id="mcp-command-status" role="status"></p>
+              <p class="mcp-outcome" id="mcp-run-outcome" hidden></p>
+              <div id="mcp-run-out"></div>
+              <div id="mcp-run-send"></div>
+              <p class="mcp-command-status" id="mcp-send-status" role="status"></p>
+              <p class="mcp-outcome" id="mcp-send-outcome" hidden></p>
+              <p class="mcp-ask-answer" id="mcp-ask-answer" hidden></p>
+              <div id="mcp-run-sent"></div>
+            </section>
+            <details class="mcp-fold" id="mcp-model-fold" hidden>
+              <summary data-i18n="mcp.model.title">Ce que le modèle reçoit exactement</summary>
+              <p class="mcp-note" data-i18n="mcp.model.lead">Seulement les outils. Leur documentation occupe de la place dans le contexte, d'où deux réglages : tout envoyer, ou charger à la demande.</p>
+              <div id="mcp-model-body"></div>
+            </details>
           </div>
         </section>
       </div>

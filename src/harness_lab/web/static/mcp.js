@@ -74,8 +74,7 @@ const store = {
   failures: new Map(), // server -> the reason of its last failed connection (the page's memory)
   pending: false, // an intention posted, not answered yet
   selected: "local",
-  tab: "tools",
-  mode: "hand", // « À la main » | « Par le modèle »
+  item: null, // S33: the element tried in window 3, `{kind, index}` (`ask`: the model chooses)
   docMode: "full", // « Documentation complète » | « Lazy loading »
   archView: "after",
   revision: "stateless", // G8: « Sans état (2026-07-28) » | « Avec poignée de main »
@@ -124,6 +123,13 @@ function tokens(n, estimated = false) {
 }
 
 const quote = (value) => t("mcp.quote", { text: value });
+// S33: what a server writes (names, descriptions, schemas, texts) is shown as text, never as
+// HTML, and bounded; the whole value stays in the captured message (« Les échanges »).
+const MAX_NAME = 120;
+const MAX_LINE = 160;
+const MAX_ABOUT = 600;
+const MAX_TEXT = 20_000;
+const MAX_JSON = 200_000;
 const clip = (value, max = 60) => (value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value);
 
 function callText(name, args) {
@@ -178,7 +184,7 @@ function refusalText(answer) {
 // The envelopes of the current series, in the order of their `seq`, give the phases (one per
 // exchange `mcp{n}`), the arrows (each with its `revealAt`: the step from which it shows; a
 // step arrow is its own step, a ghost or a note shows with the step before it) and the blocks
-// of « Ce que le modèle voit » (each shown with the arrow that produces it). Same input, same
+// of what enters the model's context (each shown with the arrow that produces it). Same input, same
 // output: the stream and the reload draw the same arrows.
 export function frames(envelopes) {
   const phases = [];
@@ -192,7 +198,6 @@ export function frames(envelopes) {
   let connect = null; // the series' `mcp_lab_connect_ended`
   let generating = null; // a call to the model started, not ended: its step
   let closed = null;
-  let lastAnswer = null; // CAP-8: the series' last final answer, in full (never clipped)
 
   const add = (arrow) => {
     arrow.revealAt = arrow.step ? steps++ : Math.max(steps - 1, 0);
@@ -336,7 +341,7 @@ export function frames(envelopes) {
           const result = add({ key: `${step}:result`, phase: base, kind: "host", from: CLIENT, to: HOST, step: true,
             text: t(p.is_error ? "mcp.arrow.result_error" : "mcp.arrow.result", { tokens: tokens(p.tokens, p.estimated) }),
             isError: p.is_error, mv: `${step}:result` });
-          blocks.push({ kind: "result", key: `${step}:result`, arrow: result.key, payload: p, sent: sub });
+          blocks.push({ phase: base, kind: "result", key: `${step}:result`, arrow: result.key, payload: p, sent: sub });
           if (!sub) {
             ghost(base, `${base}:ghost-result`, HOST, MODEL, t("mcp.chips.tool_result"), t("mcp.ghosts.not_here"));
             ghost(base, `${base}:ghost-answer`, MODEL, HOST, t("mcp.chips.answer"), t("mcp.ghosts.not_here"));
@@ -353,7 +358,7 @@ export function frames(envelopes) {
         if (p.status === "ok") {
           const content = add({ key: `${step}:content`, phase: base, kind: "host", from: CLIENT, to: HOST, step: true,
             text: t("mcp.arrow.content", { tokens: tokens(p.tokens, p.estimated) }) });
-          blocks.push({ kind: "resource", key: step, arrow: content.key, payload: p });
+          blocks.push({ phase: base, kind: "resource", key: step, arrow: content.key, payload: p });
           ghost(base, `${base}:ghost-context`, HOST, MODEL, t("mcp.chips.in_context"), t("mcp.ghosts.if_added"));
         } else {
           markFailed(base, p);
@@ -367,7 +372,7 @@ export function frames(envelopes) {
           const count = (p.messages || []).length;
           const content = add({ key: `${step}:content`, phase: base, kind: "host", from: CLIENT, to: HOST, step: true,
             text: t("mcp.arrow.messages", { count, n: count, tokens: tokens(p.tokens, p.estimated) }) });
-          blocks.push({ kind: "prompt", key: step, arrow: content.key, payload: p });
+          blocks.push({ phase: base, kind: "prompt", key: step, arrow: content.key, payload: p });
           ghost(base, `${base}:ghost-message`, HOST, MODEL, t("mcp.chips.user_message"), t("mcp.ghosts.not_sent"));
         } else {
           markFailed(base, p);
@@ -382,7 +387,7 @@ export function frames(envelopes) {
           text: tokens(p.prompt_tokens, p.estimated), cloud: p.model?.hosting === "network",
           startedAt: envelope.ts, mv: step });
         models.set(step, arrow);
-        blocks.push({ kind: "sent", key: step, arrow: arrow.key, payload: p, ended: null });
+        blocks.push({ phase: base, kind: "sent", key: step, arrow: arrow.key, payload: p, ended: null });
         break;
       }
       case "mcp_lab_model_ended": {
@@ -421,14 +426,15 @@ export function frames(envelopes) {
         const answer = add({ key: `${step}:out`, phase: base, kind: "model", from: MODEL, to: HOST, step: true,
           produced: true, chip, cloud, error, text: duration(p.duration_ms),
           json: p.tool_call ? p.tool_call.arguments_text : null, mv: p.outcome === "refused" ? `${step}:refused` : null });
-        if (p.outcome === "refused") blocks.push({ kind: "refused", key: `${step}:refused`, arrow: answer.key, payload: p });
+        if (p.outcome === "refused") blocks.push({ phase: base, kind: "refused", key: `${step}:refused`, arrow: answer.key, payload: p });
         if (p.final && p.outcome === "answer") {
           const full = p.answer_text || "";
           // CAP-8: the row keeps the 60-char preview, its detail (click to expand, already
           // wired by `renderDetail`) shows the reply in full.
           add({ key: `${step}:reply`, phase: base, kind: "user", from: HOST, to: USER, step: true,
             text: quote(clip(full)), full: quote(full) });
-          lastAnswer = full;
+          // CAP-8: the exchange's final answer, in full, read under its form.
+          if (phaseOf.has(base)) phaseOf.get(base).answer = full;
           if (p.direct) note(base, `${step}:direct`, t("mcp.notes.direct"));
         }
         break;
@@ -451,7 +457,7 @@ export function frames(envelopes) {
         break;
     }
   }
-  return { phases, arrows, blocks, connect, model, generating, closed, steps, lastAnswer };
+  return { phases, arrows, blocks, connect, model, generating, closed, steps };
 }
 
 function primitivesText(end) {
@@ -498,6 +504,9 @@ function modelKey(model) {
   return model ? `${model.hosting}|${model.label}` : "";
 }
 
+// « glossary.yaml » and « HarnessLab » wrap between their parts in a narrow column, never in a word.
+const HEAD_BREAKS = /(?<=[a-z])(?=[A-Z.])/;
+
 function renderHeads() {
   const heads = $("mcp-heads");
   const lifelines = $("mcp-lifelines");
@@ -541,12 +550,12 @@ function renderHeads() {
       sub = model?.label ?? sub;
     }
     const nameEl = head.querySelector(".mcp-head-name");
-    nameEl.textContent = name;
+    nameEl.replaceChildren();
+    withBreaks(nameEl, name, HEAD_BREAKS);
     if (globeMark) prependPicto(nameEl, "globe");
     const subEl = head.querySelector(".mcp-head-sub");
-    // S32: « glossary.yaml » wraps before its extension in a narrow column, never in a word.
     subEl.replaceChildren();
-    withBreaks(subEl, sub, id === "source" ? /(?=\.)/ : /$^/);
+    withBreaks(subEl, sub, HEAD_BREAKS);
     // Story 17.3: the model's name can be long; the full text stays available on hover/a11y.
     if (id === "model" && sub) subEl.title = sub;
     else subEl.removeAttribute("title");
@@ -783,7 +792,7 @@ function phaseSummary(phase) {
   // A failure first, whatever the exchange (an `ask`'s `outcome` says its own end).
   if (end.status !== "ok" && !end.outcome) {
     const reason = end.error_text || (end.error_kind ? t(`mcp.error_kinds.${end.error_kind}`) : "");
-    return t("mcp.phase.failed", { reason });
+    return t("mcp.phase.failed", { reason: clip(reason, MAX_ABOUT) });
   }
   const time = duration(end.duration_ms);
   if (phase.exchange === "connect") {
@@ -797,7 +806,7 @@ function phaseSummary(phase) {
     const parts = [time, end.share_text, end.outcome ? t(`mcp.outcomes.${end.outcome}`) : null];
     return parts.filter(Boolean).join(" · ");
   }
-  if (end.status !== "ok") return t("mcp.phase.failed", { reason: end.error_text || "" });
+  if (end.status !== "ok") return t("mcp.phase.failed", { reason: clip(end.error_text || "", MAX_ABOUT) });
   return time;
 }
 
@@ -1038,6 +1047,7 @@ function onShow(arrow, index) {
   updateRoving();
   renderArchReveal(seen);
   renderModelReveal(seen);
+  renderNow();
 }
 
 function renderNewChip() {
@@ -1081,7 +1091,7 @@ function describeStep(arrow) {
   return t("mcp.a11y.step", { from: columnName(known.from), to: columnName(known.to), label: arrowLabel(known) });
 }
 
-// ---------- Ce que le modèle voit ----------
+// ---------- Ce que le harnais voit: what enters the model's context, the step under way ----------
 
 const blockNodes = new Map(); // block key -> {node, sig}
 let toolsKey = null;
@@ -1095,34 +1105,32 @@ function chooserBadge(kind) {
   return el("span", `mcp-badge is-${kind}`, label);
 }
 
+// « Ce que le modèle reçoit exactement », folded: the « outils » block and its weights, then the
+// contexts of the exchanges that are not under the form (`placeBlocks`).
 function renderModelPane(model) {
   const body = $("mcp-model-body");
   const connect = model?.connect;
-  const phases = model?.phases ?? [];
-  const connectPhase = phases[0];
-  let state = "empty";
-  if (connectPhase && !connect) state = "pending";
-  else if (connect && connect.status !== "ok") state = "failed";
-  else if (connect) state = "ready";
-  if (body.dataset.state !== state || toolsKey !== (connectPhase?.key ?? null)) {
-    body.replaceChildren();
+  const ready = connect?.status === "ok";
+  const key = ready ? model.phases[0].key : null;
+  if (toolsKey !== key) {
+    for (const { node } of blockNodes.values()) node.remove();
     blockNodes.clear();
-    body.dataset.state = state;
-    toolsKey = connectPhase?.key ?? null;
-    if (state === "empty") body.append(sentence("mcp-note", text("tools_empty_text")));
-    if (state === "pending") body.append(sentence("mcp-note", t("mcp.model.listing")));
-    if (state === "failed") body.append(sentence("mcp-note", t("mcp.model.failed", { server: serverLabel(connect.server) })));
-    if (state === "ready") {
-      const pending = sentence("mcp-note mcp-tools-pending", t("mcp.model.listing"));
-      pending.id = "mcp-tools-pending";
-      body.append(pending, toolsBlock(connect));
+    body.replaceChildren();
+    toolsKey = key;
+    if (ready) {
+      const early = sentence("mcp-note", t("mcp.model.not_yet"));
+      early.id = "mcp-tools-early";
       const outside = sentence("mcp-note", text("outside_text"));
       outside.dataset.mv = "tools";
-      body.append(outside);
+      const others = el("div", "mcp-other-blocks");
+      others.id = "mcp-other-blocks";
+      const title = el("h4", "mcp-model-title", t("mcp.model.others"));
+      title.id = "mcp-others-title";
+      body.append(early, toolsBlock(connect), outside, title, others);
     }
   }
-  $("mcp-model-head").hidden = state !== "ready";
-  if (state !== "ready") return;
+  $("mcp-model-fold").hidden = !ready;
+  if (!ready) return;
   for (const block of model.blocks) {
     const sig = JSON.stringify(block);
     const entry = blockNodes.get(block.key);
@@ -1130,10 +1138,35 @@ function renderModelPane(model) {
     const node = contextBlock(block, model);
     node.dataset.mv = block.arrow;
     if (entry) entry.node.replaceWith(node);
-    else body.append(node);
+    else $("mcp-other-blocks").append(node);
     reveal(node, false);
     blockNodes.set(block.key, { node, sig, block });
   }
+}
+
+// S33: a context is read where it was asked for: under the form of its element. The others wait
+// in « Ce que le modèle reçoit exactement ». A node moves only when its place changes: a redraw
+// keeps its scroll and its focus.
+function placeBlocks() {
+  const { out, sent } = shownPhases();
+  const places = { "mcp-run-out": [], "mcp-run-sent": [], "mcp-other-blocks": [] };
+  for (const { phase, key } of store.model?.blocks ?? []) {
+    const node = blockNodes.get(key)?.node;
+    if (!node) continue;
+    const where = phase === out?.key ? "mcp-run-out" : phase === sent?.key ? "mcp-run-sent" : "mcp-other-blocks";
+    places[where].push(node);
+  }
+  let moved = false;
+  for (const [id, nodes] of Object.entries(places)) {
+    const place = $(id);
+    if (!place) continue;
+    if (nodes.length === place.children.length && nodes.every((node, i) => node === place.children[i])) continue;
+    place.replaceChildren(...nodes);
+    moved = true;
+  }
+  if (moved) renderModelReveal(revealedAt(shownIndex));
+  const title = $("mcp-others-title");
+  if (title) title.hidden = !places["mcp-other-blocks"].length;
 }
 
 function toolsBlock(connect) {
@@ -1214,6 +1247,7 @@ function fillTools(block, connect) {
   const pre = el("pre", "mcp-json", store.docMode === "lazy"
     ? pretty(connect.lazy_definition_text || "")
     : JSON.stringify(connect.tools.map((tool) => JSON.parse(tool.definition_text)), null, 2));
+  pre.textContent = clip(pre.textContent, MAX_JSON);
   pre.lang = "en";
   pre.id = "mcp-tools-json";
   pre.hidden = true;
@@ -1262,18 +1296,18 @@ function contextBlock(block, model) {
     if (p.is_error) head.append(el("span", "mcp-tag is-error", "isError"));
     node.append(sentence("mcp-note", block.sent ? t("mcp.model.result_sent") : t("mcp.model.result_hand")));
     if (!block.sent) node.append(sentence("mcp-note", text("reinjected_help_text")));
-    node.append(el("pre", "mcp-text", p.text || ""));
+    node.append(contextText(p.text || "", t("mcp.model.result")));
     if (p.truncated) node.append(sentence("mcp-note", t("mcp.model.truncated", { kept: p.truncated.tokens, total: p.truncated.total_tokens })));
   } else if (block.kind === "resource") {
     head.append(t("mcp.model.resource"), el("span", "mcp-number", tokens(p.tokens, p.estimated)), chooserBadge("app"));
     const sent = sentAfter(model, block.key);
     node.append(sentence("mcp-note", t(sent ? "mcp.model.resource_sent" : "mcp.model.resource_waits")));
-    node.append(el("pre", "mcp-text", p.text || ""));
+    node.append(contextText(p.text || "", t("mcp.model.resource")));
   } else if (block.kind === "prompt") {
     head.append(t("mcp.model.prompt"), el("span", "mcp-number", tokens(p.tokens, p.estimated)), chooserBadge("user"));
     const sent = sentAfter(model, block.key);
     node.append(sentence("mcp-note", t(sent ? "mcp.model.prompt_sent" : "mcp.model.prompt_waits")));
-    node.append(el("pre", "mcp-text", (p.messages || []).map((m) => `${m.role} : ${m.text}`).join("\n\n")));
+    node.append(contextText((p.messages || []).map((m) => `${m.role} : ${m.text}`).join("\n\n"), t("mcp.model.prompt")));
   } else if (block.kind === "refused") {
     head.append(t("mcp.model.refused"), el("span", "mcp-tag is-error", t("mcp.outcomes.refused")));
     node.append(sentence("mcp-block-line", p.refusal_text || ""));
@@ -1281,21 +1315,70 @@ function contextBlock(block, model) {
   return node;
 }
 
+// A text from the server, in its own scrolling frame, reached by the keyboard.
+function contextText(value, name) {
+  const pre = el("pre", "mcp-text", clip(value, MAX_TEXT));
+  pre.tabIndex = 0;
+  pre.setAttribute("role", "region");
+  pre.setAttribute("aria-label", name);
+  return pre;
+}
+
 function sentAfter(model, step) {
   return model.phases.some((phase) => phase.exchange === "ask" && phase.start.of === step);
 }
 
 function renderModelReveal(seen) {
-  const body = $("mcp-model-body");
   const toolsShown = [...seen.keys].some((key) => store.model?.arrows.find((a) => a.key === key)?.mv === "tools");
-  for (const node of body.querySelectorAll("[data-mv]")) {
+  for (const node of $("mcp-harness-body").querySelectorAll("[data-mv]")) {
     const key = node.dataset.mv;
-    const on = key === "tools" ? toolsShown : seen.keys.has(key);
+    // Under the form, a context stays shown at any step replayed: its button sends it.
+    const on = key === "tools" ? toolsShown : seen.keys.has(key) || Boolean(node.closest("#mcp-run"));
     reveal(node, on);
     node.classList.toggle("mcp-ahead", !on);
   }
-  const pending = $("mcp-tools-pending");
-  if (pending) pending.hidden = toolsShown;
+  const early = $("mcp-tools-early");
+  if (early) early.hidden = toolsShown;
+}
+
+// S33: the step of the connection shown by the stepper (live, the one under way): the last
+// request of the connection already shown. `null` once its lists are given to the host.
+function connectionStep() {
+  const phase = store.model?.phases[0];
+  if (phase?.exchange !== "connect") return null;
+  let step = "start";
+  for (const arrow of store.model.arrows) {
+    if (arrow.phase !== phase.key || arrow.revealAt > shownIndex) continue;
+    if (arrow.prims) return null;
+    if (arrow.kind === "rpc" && arrow.from === CLIENT && store.content?.steps?.[arrow.method]) step = arrow.method;
+  }
+  return step;
+}
+
+// What the harness is asking for and why, then what to do. Written only when it changes: a live
+// region said once.
+function renderNow() {
+  const box = $("mcp-now");
+  const connect = store.model?.connect;
+  const failed = connect && connect.status !== "ok";
+  const last = shownIndex >= (store.model?.steps ?? 0) - 1;
+  const step = store.model?.phases.length && !(failed && last) ? connectionStep() : null;
+  let lead = "";
+  let said = text("tools_empty_text");
+  if (step) {
+    lead = t(connect || !stepper?.live ? "mcp.now.step" : "mcp.now.live");
+    said = text(`steps.${step}`);
+  } else if (failed) {
+    said = t("mcp.model.failed", { server: serverLabel(connect.server) });
+  } else if (connection()) {
+    const any = KINDS_SHOWN.some(([kind]) => connect[kind]?.length);
+    said = t(any ? "mcp.now.try" : "mcp.now.nothing", { server: serverLabel(connect.server) });
+  }
+  const key = `${lead}|${said}`;
+  if (box.dataset.said === key) return;
+  box.dataset.said = key;
+  box.classList.toggle("is-step", Boolean(step));
+  box.replaceChildren(...(lead ? [el("strong", null, lead), " "] : []), said);
 }
 
 // ---------- Architecture ----------
@@ -1806,13 +1889,6 @@ function setAvailable(button, reason) {
 
 const connection = () => (store.model?.connect?.status === "ok" && store.openServer === store.model.connect.server ? store.model.connect : null);
 
-function lastOk(kind) {
-  const model = store.model;
-  if (!model) return null;
-  const phase = [...model.phases].reverse().find((p) => p.exchange === kind && p.end?.status === "ok");
-  return phase ?? null;
-}
-
 // CAP-2: the tool whose rule is « Demander » the Séquence's connection is waiting on, if
 // any (the last request not yet resolved; one at a time in practice).
 function pendingAuthorization() {
@@ -1859,254 +1935,208 @@ function renderControls() {
   renderCommands();
 }
 
+// S33: the three columns of « Ce que le harnais voit », what a server offers, each with who
+// chooses it. Their items open one form, under the columns.
+const KINDS_SHOWN = [["tools", "wrench"], ["resources", "doc"], ["prompts", "chat"]];
 let commandsKey = null;
+const forms = new Map(); // `kind:index` -> its nodes: what is typed survives a redraw and a detour
 
 function renderCommands() {
-  const box = $("mcp-commands");
   const open = connection();
-  const key = open ? `${store.model.phases[0]?.key}:${store.selected}` : null;
+  const phase = store.model?.phases[0];
+  const waiting = phase?.exchange === "connect" && !store.model.connect;
+  const key = open || waiting ? `${phase.key}:${phase.server}:${open ? "open" : "waiting"}` : null;
   if (key !== commandsKey) {
     commandsKey = key;
+    forms.clear();
+    store.item = null;
+    showForm();
+    const box = $("mcp-commands");
     box.replaceChildren();
-    if (open && open.server === store.selected) buildCommands(box, open);
+    box.hidden = !key;
+    if (key) buildColumns(box, open);
   }
   updateCommands();
+  renderNow();
 }
 
-function tabReason(kind, end) {
-  if (!end.primitives?.[kind]) return t(`mcp.lists.not_announced.${kind}`);
-  return null;
-}
-
-function buildCommands(box, end) {
-  const tablist = el("div", "mcp-primitive-tabs");
-  tablist.setAttribute("role", "tablist");
-  tablist.setAttribute("aria-label", t("mcp.tabs.label"));
-  const reasons = el("div", "mcp-tab-reasons");
-  const tabs = [];
-  const panels = [];
-  for (const [kind, icon] of [["tools", "wrench"], ["resources", "doc"], ["prompts", "chat"]]) {
-    const tab = el("button", "mcp-tab");
-    tab.type = "button";
-    tab.id = `mcp-tab-${kind}`;
-    tab.setAttribute("role", "tab");
-    tab.dataset.tab = kind;
-    const list = end[kind];
-    const count = list ? ` ${fmt(list.length)}` : end.primitives?.[kind] ? " ?" : "";
-    const reason = tabReason(kind, end);
-    tab.append(reason ? "⊘ " : "", picto(icon), `${t(`mcp.tabs.${kind}`)}${count}`);
-    if (reason) {
-      tab.setAttribute("aria-disabled", "true");
-      tab.classList.add("is-unavailable");
-      const said = sentence("mcp-note", reason);
-      said.id = `mcp-tab-reason-${kind}`;
-      tab.setAttribute("aria-describedby", said.id);
-      reasons.append(said);
-    }
-    const panel = el("div", "mcp-tab-panel");
-    panel.id = `mcp-panel-${kind}`;
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", tab.id);
-    tab.setAttribute("aria-controls", panel.id);
-    tab.addEventListener("click", () => {
-      if (tab.getAttribute("aria-disabled") === "true") return;
-      store.tab = kind;
-      selectTab();
-    });
-    tabs.push(tab);
-    panels.push(panel);
-    tablist.append(tab);
-  }
-  tablist.addEventListener("keydown", (event) => {
-    const at = tabs.indexOf(document.activeElement);
-    if (at < 0) return;
-    let next = null;
-    if (event.key === "ArrowRight") next = tabs[(at + 1) % tabs.length];
-    else if (event.key === "ArrowLeft") next = tabs[(at - 1 + tabs.length) % tabs.length];
-    else if (event.key === "Home") next = tabs[0];
-    else if (event.key === "End") next = tabs.at(-1);
-    if (!next) return;
-    event.preventDefault();
-    next.focus();
-    next.click();
-  });
-  box.append(tablist, reasons, ...panels);
-  fillToolsPanel(panels[0], end);
-  fillResources(panels[1], end);
-  fillPrompts(panels[2], end);
-  if (tabReason(store.tab, end)) store.tab = "tools";
-  function selectTab() {
-    for (const [i, tab] of tabs.entries()) {
-      const on = tab.dataset.tab === store.tab;
-      tab.setAttribute("aria-selected", String(on));
-      tab.tabIndex = on ? 0 : -1;
-      panels[i].hidden = !on;
-    }
-  }
-  selectTab();
-  function fillToolsPanel(panel, connect) {
-    panel.append(whoChooses("model", t("mcp.choosers.tool_note")));
-    if (!connect.tools?.length) { // not listed, failed, or an empty list: no form
-      const failed = (connect.list_errors || []).find((e) => e.method === "tools/list");
-      panel.append(sentence("mcp-note", failed ? t("mcp.lists.failed_tools", { reason: failed.error_text }) : t("mcp.lists.none_tools")));
-      return;
-    }
-    const mode = segmented("mcp-call-mode", t("mcp.call.who"), [["hand", t("mcp.call.hand")], ["model", t("mcp.call.model")]],
-      () => store.mode, (value) => {
-        store.mode = value;
-        updateCommands();
-      }, (value) => (value === "model" ? byModelReason() : null));
-    mode.dataset.role = "mode";
-    const reason = sentence("mcp-note mcp-reason-line", "");
-    reason.id = "mcp-by-model-reason";
-    const hand = el("form", "mcp-form");
-    hand.id = "mcp-call-form";
-    hand.append(sentence("mcp-note", text("by_hand_text")), sentence("mcp-note", text("call_help_text")));
-    const toolField = field(t("mcp.call.tool"), select("mcp-call-tool", connect.tools.map((tool) => [tool.tool, tool.name])));
-    const policy = el("div", "mcp-tool-policy");
-    policy.id = "mcp-call-policy";
-    const presetField = field(t("mcp.call.preset"), select("mcp-call-preset", []));
-    const fields = el("div", "mcp-fields");
-    fields.id = "mcp-call-fields";
-    const run = el("button", "mcp-button-primary", t("mcp.call.run"));
-    run.type = "submit";
-    run.id = "mcp-call-run";
-    hand.append(toolField, policy, presetField, fields, run);
-    const byModel = el("form", "mcp-form");
-    byModel.id = "mcp-ask-form";
-    const question = el("textarea", "mcp-input");
-    question.id = "mcp-ask-question";
-    question.rows = 2;
-    question.maxLength = 4000;
-    question.value = t("mcp.call.default_question");
-    const send = el("button", "mcp-button-primary", t("mcp.ask.send"));
-    send.type = "submit";
-    send.id = "mcp-ask-send";
-    const modelLine = sentence("mcp-note mcp-model-line", "");
-    modelLine.id = "mcp-ask-model";
-    // CAP-8: the model's final answer, in full, readable right under « Envoyer au modèle ».
-    const answerLine = sentence("mcp-note mcp-ask-answer", "");
-    answerLine.id = "mcp-ask-answer";
-    answerLine.hidden = true;
-    byModel.append(sentence("mcp-note", text("by_model_text")), field(t("mcp.ask.question"), question), send, modelLine, answerLine);
-    panel.append(mode, reason, hand, byModel);
-    $("mcp-call-tool")?.addEventListener("change", () => renderCallFields(connect));
-    $("mcp-call-preset")?.addEventListener("change", () => applyPreset(connect));
-    hand.addEventListener("submit", (event) => {
-      event.preventDefault();
-      callTool(connect);
-    });
-    byModel.addEventListener("submit", (event) => {
-      event.preventDefault();
-      ask({ question: question.value });
-    });
-    renderCallFields(connect);
-  }
-  function fillResources(panel, connect) {
-    panel.append(whoChooses("app", text("primitives.resources.note_text")));
-    if (!connect.primitives?.resources) return;
-    if (!connect.resources) {
-      const failed = (connect.list_errors || []).find((e) => e.method === "resources/list");
-      panel.append(sentence("mcp-note", t("mcp.lists.failed_resources", { reason: failed?.error_text ?? "" })));
-      return;
-    }
-    if (!connect.resources.length) {
-      panel.append(sentence("mcp-note", t("mcp.lists.none_resources")));
-      return;
-    }
-    const group = el("fieldset", "mcp-resource-set");
-    group.append(el("legend", "mcp-legend", t("mcp.read.legend")));
-    connect.resources.forEach((resource, i) => {
-      const label = el("label", "mcp-resource");
-      const radio = el("input");
-      radio.type = "radio";
-      radio.name = "mcp-resource";
-      radio.value = resource.uri;
-      radio.checked = i === 0;
-      const uri = el("code", "mcp-code", resource.uri);
-      uri.lang = "en";
-      label.append(radio, uri, el("span", "mcp-note", [resource.title || resource.name, resource.mime_type].filter(Boolean).join(" · ")));
-      group.append(label);
-    });
-    const read = el("button", "mcp-button-secondary", t("mcp.read.run"));
-    read.type = "button";
-    read.id = "mcp-read";
-    read.addEventListener("click", () => {
-      if (read.getAttribute("aria-disabled") === "true") return;
-      const uri = panel.querySelector('input[name="mcp-resource"]:checked')?.value;
-      if (uri) exchange("/api/intentions/mcp_lab_read", { server: connect.server, uri });
-    });
-    const question = el("input", "mcp-input");
-    question.id = "mcp-read-question";
-    question.value = t("mcp.read.default_question");
-    const send = el("button", "mcp-button-primary", t("mcp.ask.send"));
-    send.type = "button";
-    send.id = "mcp-read-send";
-    send.addEventListener("click", () => {
-      if (send.getAttribute("aria-disabled") === "true") return;
-      ask({ question: question.value, of: lastOk("read")?.key });
-    });
-    const line = sentence("mcp-note mcp-model-line", "");
-    line.id = "mcp-read-model";
-    panel.append(group, read, field(t("mcp.read.question"), question), send, line);
-  }
-  function fillPrompts(panel, connect) {
-    panel.append(whoChooses("user", text("primitives.prompts.note_text")));
-    if (!connect.primitives?.prompts) return;
-    if (!connect.prompts) {
-      const failed = (connect.list_errors || []).find((e) => e.method === "prompts/list");
-      panel.append(sentence("mcp-note", t("mcp.lists.failed_prompts", { reason: failed?.error_text ?? "" })));
-      return;
-    }
-    if (!connect.prompts.length) {
-      panel.append(sentence("mcp-note", t("mcp.lists.none_prompts")));
-      return;
-    }
-    const chooser = select("mcp-prompt", connect.prompts.map((p) => [p.name, p.title ? `${p.name} · ${p.title}` : p.name]));
-    const fields = el("div", "mcp-fields");
-    fields.id = "mcp-prompt-fields";
-    const renderArgs = () => {
-      fields.replaceChildren();
-      const prompt = connect.prompts.find((p) => p.name === chooser.value);
-      for (const argument of prompt?.arguments ?? []) {
-        const input = el("input", "mcp-input");
-        input.name = argument.name;
-        input.required = Boolean(argument.required);
-        if (argument.name === "term") input.value = t("mcp.prompt.default_term");
-        const label = argument.required ? t("mcp.prompt.required", { name: argument.name }) : argument.name;
-        const wrap = field(label, input);
-        if (argument.description) wrap.append(sentence("mcp-note", argument.description));
-        fields.append(wrap);
+// `end`: the connection's lists; `null` while it opens.
+function buildColumns(box, end) {
+  const widths = [];
+  for (const [kind, icon] of KINDS_SHOWN) {
+    const list = end?.[kind];
+    const failed = end ? (end.list_errors || []).find((e) => e.method === `${kind}/list`) : null;
+    const empty = Boolean(end) && !failed && !list?.length;
+    const column = el("div", `mcp-column is-${kind}`);
+    column.id = `mcp-column-${kind}`;
+    column.setAttribute("role", "group");
+    const title = el("h3", "mcp-column-title");
+    title.id = `mcp-column-title-${kind}`;
+    column.setAttribute("aria-labelledby", title.id);
+    if (!empty) title.append(picto(icon));
+    title.append(el("span", null, t(`mcp.tabs.${kind}`)));
+    column.append(title);
+    widths.push(empty ? "max-content" : kind === "tools" ? "minmax(0, 1.35fr)" : "minmax(0, 1fr)");
+    if (empty) {
+      column.classList.add("is-empty");
+      const none = sentence("mcp-note", t("mcp.lists.none"));
+      const reason = t(end.primitives?.[kind] ? `mcp.lists.none_${kind}` : `mcp.lists.not_announced.${kind}`);
+      none.title = reason;
+      column.append(none, srOnly(reason));
+    } else {
+      column.append(sentence("mcp-note mcp-column-who", t(`mcp.who.${kind}`)));
+      if (!end) column.append(sentence("mcp-note", t("mcp.lists.waiting")));
+      else if (failed) column.append(sentence("mcp-note", t(`mcp.lists.failed_${kind}`, { reason: clip(failed.error_text, MAX_ABOUT) })));
+      else {
+        title.append(el("span", "mcp-column-count", fmt(list.length)));
+        column.append(itemList(kind, list));
       }
-    };
-    chooser.addEventListener("change", renderArgs);
-    renderArgs();
-    const get = el("button", "mcp-button-secondary", t("mcp.prompt.run"));
-    get.type = "button";
-    get.id = "mcp-prompt-get";
-    get.addEventListener("click", () => {
-      if (get.getAttribute("aria-disabled") === "true") return;
-      const args = {};
-      for (const input of fields.querySelectorAll("input")) if (input.value.trim()) args[input.name] = input.value.trim();
-      exchange("/api/intentions/mcp_lab_prompt", { server: connect.server, prompt: chooser.value, arguments: args });
-    });
-    const send = el("button", "mcp-button-primary", t("mcp.ask.send"));
-    send.type = "button";
-    send.id = "mcp-prompt-send";
-    send.addEventListener("click", () => {
-      if (send.getAttribute("aria-disabled") === "true") return;
-      ask({ of: lastOk("prompt")?.key });
-    });
-    const line = sentence("mcp-note mcp-model-line", "");
-    line.id = "mcp-prompt-model";
-    panel.append(field(t("mcp.prompt.name"), chooser), fields, get, send, line);
+      if (kind === "tools" && list?.length) column.append(itemButton("ask", 0, t("mcp.call.model"), t("mcp.call.model_hint")));
+    }
+    box.append(column);
   }
+  box.style.setProperty("--mcp-columns", widths.join(" "));
 }
 
-function whoChooses(kind, note) {
-  const box = el("div", "mcp-who");
-  box.append(chooserBadge(kind), el("span", "mcp-note", note));
+// A list of elements: one tab stop, the arrows, Home and End inside (a server may list dozens).
+function itemList(kind, list) {
+  const box = el("div", "mcp-items");
+  box.setAttribute("role", "toolbar");
+  box.setAttribute("aria-orientation", "vertical");
+  box.setAttribute("aria-labelledby", `mcp-column-title-${kind}`);
+  list.forEach((entry, i) => {
+    const about = kind === "resources" ? [entry.title || entry.name, entry.mime_type].filter(Boolean).join(" · ") : entry.description || entry.title;
+    const button = itemButton(kind, i, itemName(kind, entry), about, true);
+    button.tabIndex = i ? -1 : 0;
+    box.append(button);
+  });
+  box.addEventListener("keydown", (event) => {
+    const buttons = [...box.children];
+    const at = buttons.indexOf(event.target.closest("button"));
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 }[event.key];
+    if (at < 0 || to === undefined) return;
+    event.preventDefault();
+    const next = buttons[Math.min(Math.max(to, 0), buttons.length - 1)];
+    rove(box, next);
+    next.focus();
+  });
   return box;
+}
+
+function rove(box, holder) {
+  for (const button of box.children) button.tabIndex = button === holder ? 0 : -1;
+}
+
+const itemName = (kind, entry) => (kind === "tools" ? entry.tool : kind === "resources" ? entry.uri : entry.name);
+
+function itemButton(kind, index, name, about, code = false) {
+  const button = el("button", `mcp-item is-${kind}`);
+  button.type = "button";
+  button.dataset.kind = kind;
+  button.dataset.index = String(index);
+  button.setAttribute("aria-pressed", "false");
+  button.setAttribute("aria-controls", "mcp-run");
+  button.append(code ? codeName(name) : el("span", "mcp-item-name", name));
+  if (about) button.append(el("small", null, clip(String(about).trim().split("\n")[0], MAX_LINE)));
+  button.addEventListener("click", () => {
+    if (button.parentElement.classList.contains("mcp-items")) rove(button.parentElement, button);
+    store.item = { kind, index };
+    commandStatus("");
+    commandStatus("", false, "mcp-send-status");
+    showForm();
+    updateCommands();
+    $("mcp-run").scrollIntoView({ block: "nearest" });
+  });
+  return button;
+}
+
+// An identifier given by the server, bounded, that wraps between its parts.
+function codeName(value) {
+  const code = el("code", "mcp-code mcp-item-name");
+  code.lang = "en";
+  return withBreaks(code, clip(String(value), MAX_NAME), /(?<=[_/:.-])/);
+}
+
+// The form of the element chosen, just under the columns: built once, put back as it was left.
+function showForm() {
+  const { item } = store;
+  const run = $("mcp-run");
+  for (const button of $("mcp-commands").querySelectorAll(".mcp-item")) {
+    button.setAttribute("aria-pressed", String(button.dataset.kind === item?.kind && button.dataset.index === String(item.index)));
+  }
+  run.hidden = !item;
+  if (!item) {
+    $("mcp-run-form").replaceChildren();
+    $("mcp-run-send").replaceChildren();
+    return;
+  }
+  const key = `${item.kind}:${item.index}`;
+  if (!forms.has(key)) {
+    const connect = connection();
+    const entry = connect[item.kind]?.[item.index];
+    const build = { tools: toolForm, resources: resourceForm, prompts: promptForm, ask: askForm }[item.kind];
+    const title = el("h3", "mcp-run-title");
+    title.id = "mcp-run-title";
+    if (entry) title.append(`${t("mcp.run.title")} `, codeName(itemName(item.kind, entry)));
+    else title.append(t("mcp.call.model"));
+    const { form, send = [] } = build(connect, entry);
+    const about = entry?.description ? [sentence("mcp-note mcp-run-about", clip(entry.description, MAX_ABOUT))] : [];
+    forms.set(key, { form: [title, ...about, form], send });
+  }
+  const { form, send } = forms.get(key);
+  $("mcp-run-form").replaceChildren(...form);
+  $("mcp-run-send").replaceChildren(...send);
+}
+
+// The exchanges the element chosen is about: `out`, its last call, read or prompt; `sent`, the
+// last sending to the model (of what was read, or of the question the model answers).
+function shownPhases() {
+  const connect = connection();
+  const { item } = store;
+  if (!item || !connect) return {};
+  const last = (test) => [...store.model.phases].reverse().find(test) ?? null;
+  if (item.kind === "ask") return { sent: last((p) => p.exchange === "ask" && p.by === "model") };
+  const name = itemName(item.kind, connect[item.kind][item.index]);
+  const test = {
+    tools: (p) => p.exchange === "call" && p.start.tool === name,
+    resources: (p) => p.exchange === "read" && p.start.uri === name,
+    prompts: (p) => p.exchange === "prompt" && p.start.prompt === name,
+  }[item.kind];
+  const out = last(test);
+  // What would be sent: the text shown under the form, never an earlier one that a failed or
+  // running exchange replaced there.
+  const ready = item.kind !== "tools" && out?.end?.status === "ok" ? out : null;
+  return { out, ready, sent: ready && last((p) => p.exchange === "ask" && p.start.of === ready.key) };
+}
+
+// An exchange with no text to read under its form: under way, stopped, failed, no answer.
+function renderOutcome(id, phase) {
+  const line = $(id);
+  const ended = phase?.end;
+  const silent = phase && (!ended || ended.status !== "ok" || (phase.exchange === "ask" && !phase.answer));
+  line.hidden = !silent;
+  line.textContent = silent ? phaseSummary(phase) : "";
+  line.classList.toggle("is-error", Boolean(silent && ended && !["ok", "cancelled"].includes(ended.status)));
+}
+
+// A command was just sent from the form: how many exchanges came before it. Its end is brought
+// into view, unless another gesture came meanwhile.
+let following = null;
+
+function stopFollowing(event) {
+  // The decision on a tool (« Demander ») is part of the call; any other gesture takes over.
+  if (!event.target.closest?.("#mcp-authorize")) following = null;
+}
+
+function followResult() {
+  if (following === null || !(store.model?.phases.length > following)) return;
+  const phase = store.model.phases.at(-1);
+  const { out, sent } = shownPhases();
+  if (!phase?.end || store.pending || (phase !== out && phase !== sent)) return;
+  following = null;
+  const lines = phase === sent ? ["mcp-ask-answer", "mcp-send-outcome"] : ["mcp-run-outcome"];
+  const target = lines.map($).find((line) => !line.hidden) ?? $(phase === sent ? "mcp-run-sent" : "mcp-run-out").lastElementChild;
+  target?.scrollIntoView({ block: "nearest" });
 }
 
 function field(label, control) {
@@ -2121,6 +2151,117 @@ function select(id, options) {
   for (const [value, label] of options) node.append(new Option(label, value));
   return node;
 }
+
+function command(id, className, label) {
+  const button = el("button", className, label);
+  button.type = "submit";
+  button.id = id;
+  return button;
+}
+
+function submitted(form, button, run) {
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (button.getAttribute("aria-disabled") !== "true") run();
+  });
+  return form;
+}
+
+// The longer explanations, one click away.
+function howItWorks(...texts) {
+  const fold = el("details", "mcp-fold");
+  fold.append(el("summary", null, t("mcp.run.how")), ...texts.map((value) => sentence("mcp-note", value)));
+  return fold;
+}
+
+function toolForm(connect, tool) {
+  const form = el("form", "mcp-form");
+  form.id = "mcp-call-form";
+  const fields = el("div", "mcp-fields");
+  fields.id = "mcp-call-fields";
+  fillFields(fields, tool);
+  const presets = Object.hasOwn(store.presets, tool.name) ? store.presets[tool.name] : [];
+  form.append(toolPolicy(tool));
+  if (presets.length) {
+    const chooser = select("mcp-call-preset", [["", t("mcp.call.preset_none")], ...presets.map((entry, i) => [String(i), entry.label_text])]);
+    chooser.addEventListener("change", () => applyPreset(fields, presets[Number(chooser.value || -1)]));
+    form.append(field(t("mcp.call.preset"), chooser));
+  }
+  const run = command("mcp-call-run", "mcp-button-primary", t("mcp.call.run"));
+  form.append(fields, run, howItWorks(text("primitives.tools.note_text"), text("by_hand_text"), text("call_help_text")));
+  return { form: submitted(form, run, () => callTool(connect, tool, fields)) };
+}
+
+function askForm() {
+  const form = el("form", "mcp-form");
+  form.id = "mcp-ask-form";
+  const question = el("textarea", "mcp-input");
+  question.id = "mcp-ask-question";
+  question.rows = 2;
+  question.maxLength = 4000;
+  question.value = t("mcp.call.default_question");
+  const send = command("mcp-ask-send", "mcp-button-primary", t("mcp.ask.send"));
+  form.append(sentence("mcp-note", text("by_model_text")), field(t("mcp.ask.question"), question), send, reasonLine(), modelNote());
+  return { form: submitted(form, send, () => ask({ question: question.value })) };
+}
+
+function resourceForm(connect, resource) {
+  const form = el("form", "mcp-form");
+  const read = command("mcp-read", "mcp-button-primary", t("mcp.read.run"));
+  form.append(read, howItWorks(text("primitives.resources.note_text")));
+  submitted(form, read, () => exchange("/api/intentions/mcp_lab_read", { server: connect.server, uri: resource.uri }));
+  const question = el("input", "mcp-input");
+  question.id = "mcp-read-question";
+  question.value = t("mcp.read.default_question");
+  return { form, send: [sendForm("mcp-read-send", () => question.value, field(t("mcp.read.question"), question))] };
+}
+
+function promptForm(connect, prompt) {
+  const form = el("form", "mcp-form");
+  const fields = el("div", "mcp-fields");
+  fields.id = "mcp-prompt-fields";
+  for (const argument of prompt.arguments ?? []) {
+    const input = el("input", "mcp-input");
+    input.name = argument.name;
+    if (argument.name === "term") input.value = t("mcp.prompt.default_term");
+    const name = clip(argument.name, MAX_NAME);
+    const wrap = field(argument.required ? t("mcp.prompt.required", { name }) : name, input);
+    if (argument.description) wrap.append(sentence("mcp-note", clip(argument.description, MAX_ABOUT)));
+    fields.append(wrap);
+  }
+  const get = command("mcp-prompt-get", "mcp-button-primary", t("mcp.prompt.run"));
+  form.append(fields, get, howItWorks(text("primitives.prompts.note_text")));
+  submitted(form, get, () => {
+    const inputs = [...fields.querySelectorAll("input")];
+    const missing = prompt.arguments?.find((argument, i) => argument.required && !inputs[i].value.trim());
+    if (missing) {
+      commandStatus(t("mcp.call.missing", { name: clip(missing.name, MAX_NAME) }), true);
+      return;
+    }
+    const args = Object.fromEntries(inputs.map((input) => [input.name, input.value.trim()]).filter(([, value]) => value));
+    exchange("/api/intentions/mcp_lab_prompt", { server: connect.server, prompt: prompt.name, arguments: args });
+  });
+  return { form, send: [sendForm("mcp-prompt-send", () => null)] };
+}
+
+// What was read or filled, sent to the model: the second step, under what is sent.
+function sendForm(id, question, ...content) {
+  const form = el("form", "mcp-form mcp-send");
+  const send = command(id, "mcp-button-secondary", t("mcp.ask.send"));
+  form.append(...content, send, reasonLine(), modelNote());
+  return submitted(form, send, () => {
+    const { ready } = shownPhases();
+    if (ready) ask({ question: question(), of: ready.key }, "mcp-send-status");
+  });
+}
+
+function reasonLine() {
+  const line = sentence("mcp-note mcp-reason-line", "");
+  line.hidden = true;
+  return line;
+}
+
+const modelNote = () => sentence("mcp-note mcp-model-line", "");
 
 function byModelReason() {
   const ask = store.ask;
@@ -2138,50 +2279,39 @@ function modelLine() {
 
 function updateCommands() {
   const busy = idle() ? null : busyReason();
-  const open = connection();
-  const mode = $("mcp-call-mode");
-  mode?.update();
-  const byModel = store.mode === "model";
-  const reasonLine = $("mcp-by-model-reason");
-  if (reasonLine) {
-    const reason = byModelReason();
-    reasonLine.textContent = reason ? t("mcp.ask.unavailable", { reason }) : "";
-    reasonLine.hidden = !reason;
-    mode?.querySelector('[data-value="model"]')?.setAttribute("aria-describedby", reasonLine.id);
+  const { out, ready, sent } = shownPhases();
+  for (const id of ["mcp-call-run", "mcp-read", "mcp-prompt-get"]) setAvailable($(id), busy);
+  const noModel = store.ask?.model_ready ? null : store.ask?.model_reason_text || t("mcp.ask.no_model");
+  const reasons = {
+    "mcp-ask-send": byModelReason(),
+    "mcp-read-send": noModel || (ready ? null : t("mcp.read.first")),
+    "mcp-prompt-send": noModel || (ready ? null : t("mcp.prompt.first")),
+  };
+  for (const [id, reason] of Object.entries(reasons)) {
+    const button = $(id);
+    if (!button) continue;
+    setAvailable(button, busy || reason);
+    // Written too, never at the hover only; what is under way is said by the page's banner.
+    const line = button.form.querySelector(".mcp-reason-line");
+    line.id = `${id}-reason`;
+    line.hidden = !reason;
+    line.textContent = reason ?? "";
+    button.setAttribute("aria-describedby", line.id);
+    button.form.querySelector(".mcp-model-line").textContent = modelLine();
   }
-  if ($("mcp-call-form")) $("mcp-call-form").hidden = byModel;
-  if ($("mcp-ask-form")) $("mcp-ask-form").hidden = !byModel;
-  setAvailable($("mcp-call-run"), busy || (open ? null : t("mcp.servers.not_connected")));
-  setAvailable($("mcp-ask-send"), busy || byModelReason() || (open ? null : t("mcp.servers.not_connected")));
-  setAvailable($("mcp-read"), busy || (open ? null : t("mcp.servers.not_connected")));
-  setAvailable($("mcp-prompt-get"), busy || (open ? null : t("mcp.servers.not_connected")));
-  const ready = store.ask?.model_ready ? null : store.ask?.model_reason_text || t("mcp.ask.no_model");
-  setAvailable($("mcp-read-send"), busy || ready || (lastOk("read") ? null : t("mcp.read.first")));
-  setAvailable($("mcp-prompt-send"), busy || ready || (lastOk("prompt") ? null : t("mcp.prompt.first")));
-  for (const id of ["mcp-ask-model", "mcp-read-model", "mcp-prompt-model"]) {
-    const line = $(id);
-    if (line) line.textContent = modelLine();
-  }
-  // CAP-8: the last final answer, in full, under « Envoyer au modèle ».
-  const answerLine = $("mcp-ask-answer");
-  if (answerLine) {
-    const full = store.model?.lastAnswer;
-    answerLine.hidden = !full;
-    answerLine.textContent = full ? t("mcp.ask.answer", { text: quote(full) }) : "";
-  }
+  renderOutcome("mcp-run-outcome", out);
+  renderOutcome("mcp-send-outcome", sent);
+  // CAP-8: the model's final answer, in full, right under what was sent.
+  const answer = $("mcp-ask-answer");
+  answer.hidden = !sent?.answer;
+  answer.textContent = sent?.answer ? t("mcp.ask.answer", { text: quote(sent.answer) }) : "";
+  placeBlocks();
 }
 
-function selectedTool(connect) {
-  const name = $("mcp-call-tool")?.value;
-  return connect.tools?.find((tool) => tool.tool === name) ?? null;
-}
-
-function renderToolPolicy(tool) {
-  // CAP-2: the selected tool's risk (fixed) and rule (Autoriser/Demander/Refuser, editable).
-  const box = $("mcp-call-policy");
-  if (!box) return;
-  box.replaceChildren();
-  if (!tool) return;
+function toolPolicy(tool) {
+  // CAP-2: the tool's risk (fixed) and rule (Autoriser/Demander/Refuser, editable).
+  const box = el("div", "mcp-tool-policy");
+  box.id = "mcp-call-policy";
   const risk = el("p", "mcp-note mcp-tool-risk", `${t("mcp.policy.risk_label")} : `);
   const chip = el("span", "mcp-risk-chip", t(`mcp.policy.risk.${tool.risk}`));
   chip.dataset.level = tool.risk;
@@ -2199,19 +2329,12 @@ function renderToolPolicy(tool) {
   );
   switcher.classList.add("mcp-rule-switch");
   box.append(risk, label, switcher);
+  return box;
 }
 
-function renderCallFields(connect) {
-  const tool = selectedTool(connect);
-  renderToolPolicy(tool);
-  const fields = $("mcp-call-fields");
-  if (!fields) return;
-  fields.replaceChildren();
-  const preset = $("mcp-call-preset");
-  preset.replaceChildren(new Option(t("mcp.call.preset_none"), ""));
-  (store.presets[tool?.name] || []).forEach((entry, i) => preset.append(new Option(entry.label_text, String(i))));
-  const properties = tool?.schema?.properties || {};
-  const required = new Set(tool?.schema?.required || []);
+function fillFields(fields, tool) {
+  const properties = tool.schema?.properties || {};
+  const required = new Set(tool.schema?.required || []);
   if (!Object.keys(properties).length) {
     fields.append(sentence("mcp-note", t("mcp.call.no_params")));
     return;
@@ -2239,54 +2362,50 @@ function renderCallFields(connect) {
     }
     input.name = name;
     input.dataset.kind = kind;
-    const label = [name, required.has(name) ? t("mcp.call.required") : null, kind === "json" ? t("mcp.call.json") : null].filter(Boolean).join(" · ");
+    const label = [clip(name, MAX_NAME), required.has(name) ? t("mcp.call.required") : null, kind === "json" ? t("mcp.call.json") : null].filter(Boolean).join(" · ");
     const wrap = field(label, input);
-    if (schema?.description) wrap.append(sentence("mcp-note", schema.description));
+    if (schema?.description) wrap.append(sentence("mcp-note", clip(String(schema.description), MAX_ABOUT)));
     fields.append(wrap);
   }
 }
 
-function applyPreset(connect) {
-  const tool = selectedTool(connect);
-  const index = $("mcp-call-preset").value;
-  const preset = index === "" ? null : (store.presets[tool?.name] || [])[Number(index)];
+function applyPreset(fields, preset) {
   if (!preset) return;
-  for (const input of $("mcp-call-fields").querySelectorAll("[data-kind]")) {
+  for (const input of fields.querySelectorAll("[data-kind]")) {
+    if (!Object.hasOwn(preset.args, input.name)) continue;
     const value = preset.args[input.name];
-    if (value === undefined) continue;
     if (input.dataset.kind === "boolean") input.checked = Boolean(value);
     else input.value = typeof value === "string" ? value : JSON.stringify(value);
   }
 }
 
-function callArguments(connect) {
-  const tool = selectedTool(connect);
-  const required = new Set(tool?.schema?.required || []);
+function callArguments(tool, fields) {
+  const required = new Set(tool.schema?.required || []);
   const args = {};
-  for (const input of $("mcp-call-fields").querySelectorAll("[data-kind]")) {
-    const name = input.name;
+  for (const input of fields.querySelectorAll("[data-kind]")) {
+    const said = { name: clip(input.name, MAX_NAME) };
     const kind = input.dataset.kind;
     if (kind === "boolean") {
-      args[name] = input.checked;
+      args[input.name] = input.checked;
       continue;
     }
     const raw = input.value.trim();
     if (!raw) {
-      if (required.has(name)) return { error: t("mcp.call.missing", { name }) };
+      if (required.has(input.name)) return { error: t("mcp.call.missing", said) };
       continue;
     }
     if (kind === "number") {
       const value = Number(raw);
-      if (!Number.isFinite(value)) return { error: t("mcp.call.invalid_number", { name }) };
-      args[name] = value;
+      if (!Number.isFinite(value)) return { error: t("mcp.call.invalid_number", said) };
+      args[input.name] = value;
     } else if (kind === "json") {
       try {
-        args[name] = JSON.parse(raw);
+        args[input.name] = JSON.parse(raw);
       } catch {
-        return { error: t("mcp.call.invalid_json", { name }) };
+        return { error: t("mcp.call.invalid_json", said) };
       }
     } else {
-      args[name] = raw;
+      args[input.name] = raw;
     }
   }
   return { args };
@@ -2304,21 +2423,24 @@ function commandStatus(value, error = false, where = "mcp-command-status") {
 async function exchange(path, body, where) {
   if (store.pending) return;
   commandStatus("");
+  commandStatus("", false, "mcp-send-status");
   commandStatus("", false, "mcp-connect-status");
+  following = where === "mcp-connect-status" ? null : store.model?.phases.length ?? 0;
   store.pending = true;
   renderControls();
   const answer = await post(path, body);
   store.pending = false;
-  if (!answer.ok) commandStatus(refusalText(answer), true, where);
-  else if (stepper && !stepper.live) stepper.follow(); // a new exchange goes back to live
+  if (!answer.ok) {
+    following = null;
+    commandStatus(refusalText(answer), true, where);
+  } else if (stepper && !stepper.live) stepper.follow(); // a new exchange goes back to live
   renderControls();
+  followResult(); // its end may have been drawn before the answer to the intention
 }
 
-function callTool(connect) {
+function callTool(connect, tool, fields) {
   if ($("mcp-call-run").getAttribute("aria-disabled") === "true") return;
-  const tool = selectedTool(connect);
-  if (!tool) return; // no tool listed, or none chosen: nothing to call
-  const { args, error } = callArguments(connect);
+  const { args, error } = callArguments(tool, fields);
   if (error) {
     commandStatus(error, true);
     return;
@@ -2326,13 +2448,13 @@ function callTool(connect) {
   exchange("/api/intentions/mcp_lab_call", { server: connect.server, tool: tool.tool, arguments: args });
 }
 
-function ask({ question = null, of = null }) {
+function ask({ question = null, of = null }, where) {
   const open = connection();
   if (!open) return;
   const body = { server: open.server, doc_mode: store.docMode };
   if (question !== null && question.trim()) body.question = question.trim();
   if (of) body.of = of;
-  exchange("/api/intentions/mcp_lab_ask", body);
+  exchange("/api/intentions/mcp_lab_ask", body, where);
 }
 
 function connect() {
@@ -2416,6 +2538,7 @@ function redraw({ restoring = false } = {}) {
   announce(model);
   store.restoring = false;
   renderControls();
+  followResult();
 }
 
 function newSeries(first) {
@@ -2725,6 +2848,9 @@ function startSequence() {
     if (!programmatic && document.activeElement?.closest?.("#mcp-seq-body")) suspended = true;
   });
   $("mcp-seq").addEventListener("keydown", onSequenceKey);
+  for (const type of ["wheel", "touchmove", "pointerdown", "keydown"]) {
+    document.addEventListener(type, stopFollowing, { capture: true, passive: true });
+  }
   $("mcp-new-messages").addEventListener("click", () => {
     suspended = false;
     unseen = 0;

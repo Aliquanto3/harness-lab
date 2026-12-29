@@ -19,6 +19,7 @@ import httpx2
 import psutil
 import pytest
 import test_mcp
+import yaml
 from fake_engine import FakeEngine
 from starlette.testclient import TestClient
 from test_mcp import (
@@ -517,6 +518,76 @@ def test_the_page_has_three_windows_and_keeps_every_block_of_the_former_panes():
     assert 'id="mcp-authorize"' in after
     for language in ("fr", "en", "de"):  # the detail of a message, unfolded in the second
         assert "2026" not in mcp_lab.load_lab_content(language).methods["server/discover"]
+
+
+def test_the_third_window_holds_the_columns_the_form_and_the_folded_context():
+    """S33: the sentence of the step, the columns, the form with its result under it, then what
+    the model receives, folded; the former loading text is gone from the three languages."""
+    static = Path(mcp_lab.__file__).parents[1] / "web/static"
+    page = (static / "mcp.html").read_text(encoding="utf-8")
+    third = page.split('data-pane="model"')[1].split("</main>")[0]
+    order = [
+        "mcp-now",
+        "mcp-commands",
+        "mcp-run",
+        "mcp-run-form",
+        "mcp-command-status",
+        "mcp-run-out",
+        "mcp-run-send",
+        "mcp-ask-answer",
+        "mcp-run-sent",
+        "mcp-model-fold",
+        "mcp-model-body",
+    ]
+    places = [third.index(f'id="{block}"') for block in order]
+    assert places == sorted(places)
+    assert '<details class="mcp-fold" id="mcp-model-fold" hidden>' in third
+    script = (static / "mcp.js").read_text(encoding="utf-8")
+    assert "mcp.model.listing" not in script
+    # The only markup written as HTML is the robot's drawing: a server's text never is.
+    assert script.count("innerHTML") == 1 and "insertAdjacentHTML" not in script
+    root = Path(mcp_lab.__file__).parents[3] / "content"
+    for path in (root, root / "i18n/en", root / "i18n/de"):
+        ui = yaml.safe_load((path / "ui.yaml").read_text(encoding="utf-8"))["mcp"]
+        assert "listing" not in ui["model"]
+        assert "{server}" in ui["now"]["try"]
+    french = yaml.safe_load((root / "ui.yaml").read_text(encoding="utf-8"))["mcp"]
+    assert french["lists"]["none"] == "Aucun"
+    assert french["who"] == {
+        "tools": "Le modèle choisit",
+        "resources": "L'application ou vous choisissez",
+        "prompts": "Vous choisissez",
+    }
+
+
+def test_every_step_of_a_connection_says_what_is_asked_and_why():
+    """S33: one text per step, before the first message then per method of the opening and of the
+    lists; a missing, unknown or empty one is refused."""
+    from pydantic import ValidationError
+
+    assert mcp_lab.STEPS == (
+        "start",
+        "initialize",
+        "notifications/initialized",
+        "server/discover",
+        "tools/list",
+        "resources/list",
+        "prompts/list",
+    )
+    steps = mcp_lab.load_lab_content("fr").steps
+    assert steps["tools/list"] == (
+        "Le harnais demande la liste des outils. Il la montrera au modèle, qui pourra alors en "
+        "choisir un."
+    )
+    for language in ("fr", "en", "de"):
+        texts = mcp_lab.load_lab_content(language).steps
+        assert set(texts) == set(mcp_lab.STEPS)
+        assert "2026" not in " ".join(texts.values())
+    for change in ({"tools/list": None}, {"tools/call": "x"}, {"start": "  "}):
+        data = mcp_lab.load_lab_content("fr").model_dump()
+        data["steps"] = {k: v for k, v in (data["steps"] | change).items() if v is not None}
+        with pytest.raises(ValidationError, match="steps : "):
+            mcp_lab.McpLabContent.model_validate(data)
 
 
 def test_local_handshake_lists_the_three_primitives_and_leaves_the_brick(loop):

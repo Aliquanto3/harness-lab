@@ -1821,11 +1821,12 @@ mcp:
     nothing_to_stop: "Nichts zu stoppen: kein Austausch der Werkstatt im Gange."
     sending: "Anfrage gesendet…"
   tabs:
-    label: "Primitive des Servers"
     tools: "Tools"
     resources: "Ressourcen"
     prompts: "Prompts"
   lists:
+    none: "Keine"
+    waiting: "Ausstehend"
     not_announced:
       tools: "Dieser Server kündigt keine Tools an."
       resources: "Dieser Server kündigt keine Ressourcen an."
@@ -1837,19 +1838,29 @@ mcp:
     none_tools: "Kein Tool"
     none_resources: "Keine Ressource"
     none_prompts: "Kein Prompt"
+  # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
+  who:
+    tools: "Das Modell wählt"
+    resources: "Die Anwendung oder Sie wählen"
+    prompts: "Sie wählen"
+  now:
+    live: "Gerade jetzt."
+    step: "In diesem Schritt."
+    try: "{server}: Klicken Sie auf ein Element, um es auszuprobieren."
+    nothing: "{server}: Dieser Server bietet nichts zum Ausprobieren an."
+  run:
+    title: "Ausprobieren:"
+    how: "So funktioniert es"
   choosers:
     model: "Vom Modell gewählt"
     app: "Von der Anwendung gewählt"
     user: "Vom Nutzer gewählt"
-    tool_note: "das Tool und seine Argumente"
   call:
-    who: "Wer das Tool wählt"
-    hand: "Von Hand"
-    model: "Durch das Modell"
-    tool: "Tool"
+    model: "Das Modell wählen lassen"
+    model_hint: "Stellen Sie eine Frage: Es wählt das Tool."
     preset: "Voreinstellung"
     preset_none: "Keine"
-    run: "Aufrufen"
+    run: "Tool ausführen"
     required: "erforderlich"
     json: "JSON-Wert"
     no_params: "Dieses Tool nimmt kein Argument."
@@ -1862,22 +1873,19 @@ mcp:
     send: "An das Modell senden"
     no_model: "Kein Modell geladen: Wählen Sie eines auf der Seite Modelle."
     no_tools: "Das aktive Modell ruft keine Tools auf: Wählen Sie auf der Seite Modelle ein anderes."
-    unavailable: "„Durch das Modell“ nicht verfügbar: {reason}"
     local_line: "{model} · Lokal"
     cloud_line: "{model} · NETZWERK · {provider}"
     answer: "Antwort des Modells: {text}"
   read:
-    legend: "Ressource"
-    run: "Lesen"
+    run: "Ressource lesen"
     question: "Frage, mit der Ressource gesendet"
     default_question: "Welche Begriffe betreffen den Kontext?"
     first: "Lesen Sie zuerst die Ressource."
   prompt:
-    name: "Prompt"
     required: "{name} (erforderlich)"
-    run: "Prompt abrufen"
+    run: "Prompt ausfüllen"
     default_term: "Hook"
-    first: "Rufen Sie zuerst den Prompt ab."
+    first: "Füllen Sie zuerst den Prompt aus."
   columns:
     cloud: "Modell · NETZWERK · {provider}"
   phase:
@@ -2025,9 +2033,10 @@ mcp:
       one: "↓ {n} neue Nachricht"
       other: "↓ {n} neue Nachrichten"
   model:
-    title: "Was das Modell sieht"
-    lead: "Was in seinen Kontext kommt, und sein Gewicht"
-    listing: "Tools werden aufgelistet…"
+    title: "Was das Modell genau erhält"
+    lead: "Nur die Tools. Ihre Dokumentation braucht Platz im Kontext, daher zwei Einstellungen: alles senden oder bei Bedarf laden."
+    not_yet: "In diesem Schritt hat das Modell noch nichts erhalten."
+    others: "Die anderen Versuche dieser Verbindung"
     failed: "Die Verbindung zu {server} ist fehlgeschlagen: kein Tool aufgelistet."
     doc_mode: "Gesendete Tool-Dokumentation"
     full: "Vollständige Dokumentation"
