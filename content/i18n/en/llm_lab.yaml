@@ -107,8 +107,8 @@ sections:
       - "To limit time and tokens: a very long thinking delays the answer and can fill the window."
 
 # Lot 6 of 2026-10-04: the model's loop in three stacked stages, in place of sections 1 and
-# 2. INPUT and OUTPUT are real (read in the engine), the TRANSFORMATION is illustrative: only
-# its dimensions are read.
+# 2. INPUT and OUTPUT are real (read in the engine), the TRANSFORMATION shows
+# recorded measures (S9).
 stages:
   show_all_text: "Show all"
   input:
@@ -155,132 +155,192 @@ stages:
       text, HarnessLab only gives the estimate alongside.
   transfo:
     title_text: "Transformation"
-    subtitle_text: "the numbers go through the model's layers (its stages of computation)"
-    tag_text: "Illustrative · real dimensions"
-    link_text: "the last token's vector is compared with the whole vocabulary"
-    steps:
-      embed:
-        title_text: "Embeddings: each identifier fetches its row"
-        text_text: >-
-          The embedding table has one row per token of the vocabulary. The identifier picks its
-          row: a vector of numbers learned in training, which encodes what the model “knows”
-          of the token, alone, without context. A given token has the same vector in every
-          sentence.
-      attention:
-        title_text: "Layer 1 · attention: the tokens look at each other"
-        text_text: >-
-          Each token looks at the tokens before it and takes what concerns it. Here, {dernier}
-          (the last one) looks mostly at {cible}: the thickest line. Its vector changes: it
-          now knows what the text is about.
-      mlp:
-        title_text: "Layer 1 · MLP: each token, alone, goes through a wider network"
-        text_text: >-
-          The MLP (multilayer perceptron) is a small neural network. The vector goes
-          through it: it widens (more neurons), a few
-          neurons light up, then it comes back to its size. This is where the model adds
-          learned knowledge. The same network applies to each token, separately.
-      attention_2:
-        title_text: "Layer 2 · attention"
-        text_text: >-
-          The same operation, with other weights: each layer learns to look for something
-          else (grammar, meaning, what was just said…).
-      mlp_2:
-        title_text: "Layer 2 · MLP"
-        text_text: "The same operation, with another network."
-      skip:
-        title_text: "… and so on, layer after layer"
-        text_text: >-
-          The vectors go through the model's {couches} layers, each doing attention then MLP.
-          Each layer adds a little to the vector without erasing what it carried.
-      final:
-        title_text: "The last token's vector leaves for the Output"
-        text_text: >-
-          Only the last token's vector is used to predict what comes next: it sums up
-          everything before it. It is compared with each token of the vocabulary (stage 3).
-    attention_alone_text: >-
-      Each token looks at the tokens before it and takes what concerns it. Here, {dernier} is
-      alone: it can only look at itself.
-    skip_unknown_text: >-
-      The vectors go through all the model's layers, each doing attention then MLP. Each layer
-      adds a little to the vector without erasing what it carried.
-    moe_mlp_text: >-
-      Here, the MLP is a mixture of experts: a router picks a few small networks (the experts)
-      among many, and only those compute.
-    example_text: "example: split a text, its real tokens will replace these"
+    subtitle_text: "what each layer (a stage of computation) does with the sentence"
+    tag_text: "Measured in advance · not live"
+    link_text: "the last token's sheet is compared with the whole vocabulary"
     example_tokens: ["Hello", ",", " how", " are", " you"]
     example_ids: [9707, 11, 1246, 525, 498]
-    labels:
-      tokens_text: "Tokens"
-      ids_text: "Identifiers"
-      vectors_text: "Vectors"
-      drawn_text: "{n} numbers drawn"
-      of_text: "out of {dimension}"
-      table_text: "Embedding table"
-      table_rows_text: "{vocabulaire} rows × {dimension}"
-      attention_text: >-
-        Drawn: what {dernier} looks at, for a single attention head (a layer looks in
-        several ways in parallel, one per head; in reality: {tetes}, every token does the
-        same).
-      self_text: "{p} itself"
-      mlp_title_text: "MLP · {entree} → {cachee} → {entree} neurons"
-      mlp_real_text: "in reality: {mlp}"
-      input_text: "input"
-      output_text: "output"
-      mlp_note_text: "Drawn for the last token; every other token goes, alone, through the same network."
-      moe_title_text: "Router → 2 active experts"
-      moe_drawn_text: "6 drawn; in reality {actifs} out of {experts}"
-      moe_drawn_any_text: "6 drawn; in reality {experts} experts"
-      expert_text: "expert {n}"
-      expert_active_text: "expert {n} · active"
-      moe_note_text: >-
-        Drawn for the last token; for every other token, the router picks other experts.
-      layers_text: "layer 3 … layer {couches}: attention then MLP, every time"
-      layers_unknown_text: "layer 3 … last layer: attention then MLP, every time"
-      final_text: "to the Output: compared with the vocabulary's {vocabulaire} tokens"
-    panel:
-      facts_title_text: "In reality, for {modele}"
-      width_text: "vectors of {dimension} numbers"
-      table_text: "embedding table: {vocabulaire} × {dimension}, that is {parametres} learned numbers"
-      table_only_text: "embedding table: {vocabulaire} × {dimension}"
-      layers_text: "{couches} layers, each: attention ({tetes}) then MLP ({mlp})"
-      layers_unknown_text: "each layer: attention ({tetes}) then MLP ({mlp})"
-      heads_text: "{tetes} attention heads"
-      heads_kv_text: "{tetes} attention heads, {kv} K/V (key and value heads, shared between them)"
-      mlp_text: "{dimension} → {largeur} → {dimension}"
-      moe_text: "{experts} experts of {dimension} → {largeur} → {dimension}, {actifs} active per token"
-      moe_any_text: "{experts} experts of {dimension} → {largeur} → {dimension}"
-      stack_title_text: "The model's layers"
-      stack_none_text: "no layer crossed yet"
-      stack_now_text: "layer {n} of {couches}"
-      stack_hybrid_text: "layer {n} of {couches} · solid: full attention, dashed: recurrent"
-      stack_done_text: "{couches} layers crossed"
-      stack_unknown_text: "number of layers unknown for this model"
-      unknown_text: "Dimensions unknown for this model: HarnessLab cannot read them."
-    note_text:
-      one: >-
-        The engine exposes neither the attention weights nor the hidden states: {n} token, 8
-        numbers per vector and a handful of neurons show the shape of the computation; the
-        colours are made up, the panel's figures are the model's.
-      other: >-
-        The engine exposes neither the attention weights nor the hidden states: {n} tokens, 8
-        numbers per vector and a handful of neurons show the shape of the computation; the
-        colours are made up, the panel's figures are the model's.
-    banner_title_text: "Simplified diagram, inaccurate for this architecture."
-    banner_hybrid_text: >-
-      {modele} is hybrid: only one layer in {intervalle} does full attention; the others are
-      recurrent layers (a state of fixed size), drawn here as attention layers.
-    banner_hybrid_any_text: >-
-      {modele} is hybrid: some or all of its layers are recurrent layers (a state of fixed
-      size), drawn here as attention layers.
-    banner_moe_text: >-
-      The MLP of {modele} is a mixture of experts: for each token, a router picks {actifs}
-      experts out of {experts}. The diagram draws 6 of them, 2 active.
-    banner_moe_any_text: >-
-      The MLP of {modele} is a mixture of {experts} experts: for each token, a router picks a
-      few. The diagram draws 6 of them, 2 active.
-    unknown_architecture_text: >-
-      Architecture not read for this model: the dense decoder transformer's diagram by
-      default (the most common architecture of LLMs).
+    source_text: >-
+      Values measured in advance, on {date}, in {modele}, the reference model (file {fichier}), on
+      three fixed sentences. Nothing is computed live here, and the active model changes nothing
+      to it.
+    other_text_text: >-
+      The text of step 1 is different: this step keeps its own sentences, the only ones measured in
+      advance.
+    unavailable_text: >-
+      The measures of this step cannot be read (content/llm_transformation.json). The rest of the
+      page works.
+    walk_label_text: "The steps of the Transformation"
+    country_label_text: "The country:"
+    prev_text: "Previous"
+    next_text: "Next: {pas}"
+    restart_text: "Back to the first step"
+    phrase_label_text: "Sentence: {phrase}"
+    sheet_title_text: "Sheet of {dernier}: the first {n} numbers out of {largeur}"
+    sheet_label_text: "Extract of the sheet of {dernier}"
+    before_text: "Before"
+    after_text: "After"
+    word_text: "{traduction} ({mot})"
+    sheet_word_text: "{mot} ({traduction})"
+    no_space_text: "{mot}, no space before"
+    blank_text: "(blank)"
+    broken_text: "(incomplete character)"
+    city_word_text: "ville (city)"
+    added_text: >-
+      In reality, the model reads the sheet only once, after layer {couches}: the readings in
+      between are added for this page.
+    fragments_text: >-
+      A token is not always a whole word: some lines are pieces of words or signs.
+    phrases:
+      france:
+        country_text: "France"
+        translation_text: "The capital of France is the city of"
+      italy:
+        country_text: "Italy"
+        translation_text: "The capital of Italy is the city of"
+      spain:
+        country_text: "Spain"
+        translation_text: "The capital of Spain is the city of"
+    words:
+      London: "London"
+      Paris: "Paris"
+      Rome: "Rome"
+      Madrid: "Madrid"
+      Florence: "Florence"
+      Naples: "Naples"
+      Milan: "Milan"
+      Barcelona: "Barcelona"
+      France: "France"
+      Québec: "Quebec"
+      city: "city"
+      City: "City"
+      cities: "cities"
+      town: "town"
+      ciudad: "city"
+      capitals: "capitals"
+      centre: "centre"
+      Centre: "Centre"
+      neighbourhood: "neighbourhood"
+      Birth: "Birth"
+      births: "births"
+      redirects: "redirects"
+      zdarma: "free"
+      vida: "life"
+      Monday: "Monday"
+      Tuesday: "Tuesday"
+      dog: "dog"
+      cat: "cat"
+      king: "king"
+      blue: "blue"
+      bread: "bread"
+    steps:
+      sheets:
+        name_text: "Sheets"
+        title_text: "Each piece of a word becomes a sheet"
+        text_text: >-
+          The model does not handle words, but numbers. It replaces each piece of a word (token)
+          with a sheet: a list of {largeur} numbers, set during training. One number alone means
+          nothing. What matters is that related words have sheets that look alike.
+        choose_text: "Choose a word"
+        question_text: "Which sheets look like the one of {mot}?"
+        scale_text: >-
+          1: identical sheets. Around 0: no likeness. Measured in the model, which mostly knows
+          English.
+        start_text: >-
+          To write what comes next, the model reads only the last sheet, the one of {dernier}. At
+          the start, it says nothing about {pays}: there is no way to find the right city.
+        read_text: >-
+          Reading the sheet means comparing it with a reference list: a series of numbers for each
+          token the model knows. The better a token matches, the more likely it is to be written.
+        need_text: >-
+          So {pays} has to reach this sheet. That is the work of the {couches} layers. Each one
+          makes two moves: look at the words before, then compute from its own sheet.
+      look:
+        name_text: "Look"
+        title_text: "First move: look at the other words"
+        text_text: >-
+          This is layer {couche}. The sheet of {dernier} fetches information from the sheets of the
+          words before it. The thicker the line, the more it takes. Here, the thickest comes from
+          {cible}: {p} of the look, leaving out the very first token.
+        added_text: "What it took"
+        addition_text: >-
+          Just look at the addition: nothing is replaced, the layer adds numbers to the sheet.
+        before_text: "Read before"
+        after_text: "Read after looking"
+        change_text: >-
+          Before this move, {avant} was in the lead, at {p_avant}. After it, {apres} is, at
+          {p_apres}.
+        note_text: >-
+          For the curious: the layer looks in {tetes} ways at once, the line shows their average.
+          The very first token alone receives {p} of the look, a common effect that says nothing
+          about the sentence: it is left out, in the drawing and in the percentages. The look of
+          {dernier} at itself counts, but is not drawn.
+      compute:
+        name_text: "Compute"
+        title_text: "Second move: compute, alone"
+        text_text: >-
+          Still layer {couche}. This time, {dernier} looks at no one. A computation learned during
+          training starts from what the sheet already holds and adds more numbers to it.
+        added_text: "What the computation adds"
+        before_text: "Read before computing"
+        after_text: "Read after"
+        changed_text: >-
+          After the first move, the sheet led mostly to {premier} and {second}. After the second,
+          {reponse} takes the lead, at {p}.
+        kept_text: >-
+          With {pays}, {reponse} was already in the lead after the first move, at {p_avant}, and
+          stays there after the computation, at {p_apres}.
+        try_text: "Choose {autre} to see this second move change the answer."
+        not_final_text: >-
+          This is not the final answer yet: the sheet keeps changing up to layer {couches}, and
+          {reponse} ends at {p}.
+        learned_text: >-
+          Nobody wrote this answer in the program: it comes from settings found during training.
+      layers:
+        name_text: "{couches} times"
+        title_text: "The same sheet, completed {couches} times"
+        text_text: >-
+          All the layers make these two moves, each with its own settings. The answer read changes
+          because the sheet changed between two readings. The way it is read stays the same.
+        choose_text: "Choose a layer to read the sheet at that point"
+        read_text: "Sheet read after layer {couche}"
+        one_text: "Layer {de}"
+        pair_text: "Layers {de} and {a}"
+        range_text: "Layers {de} to {a}"
+        phases:
+          start_text: >-
+            The reading mostly gives {dernier} itself back, or pieces unrelated to the sentence.
+          words_text: >-
+            Words for “city” appear, often in English. The reading is still hesitant.
+          cities_text: >-
+            Names of large cities arrive, but the right one is not in the lead yet: {tete} is.
+          answer_text: >-
+            The right city takes the lead: {reponse}, at {p} at the output. The next step tests what
+            the country changes to it.
+      hide:
+        name_text: "The test"
+        title_text: "What if a word is hidden from it?"
+        text_text: >-
+          {dernier} is kept from looking at {mot} in a single layer, then the computation goes on to
+          the end. Each bar gives the final probability of {reponse} for the layer where the word is
+          hidden.
+        choose_text: "Choose the hidden word"
+        button_text: "Hide {mot}"
+        headline_text: >-
+          Final probability of {reponse}: {p} with nothing hidden, {p_cache} if the word is hidden
+          in layer {couche}
+        bar_text: "Hidden in layer {couche}: {p}"
+        nothing_text: "Nothing hidden"
+        hidden_text: "{mot} hidden in layer {couche}"
+        country_effect_text: >-
+          When the country is hidden in layer {couche}, {reponse} falls from {p} to {p_cache}.
+          Hidden in another layer, {reponse} stays between {min} and {max}. In this model and for
+          this sentence, layer {couche} is therefore where looking at the country counts most.
+        city_effect_text: >-
+          Whatever the layer, {reponse} stays between {min} and {max}, against {p} with nothing
+          hidden: no layer is decisive. In this test, hiding this word changes the answer far less
+          than hiding the country in layer {couche}.
+        note_text: "Another kind of sentence or another model could give another decisive layer."
   output:
     title_text: "Output"
     subtitle_text: "from the vector to the next token"
@@ -621,10 +681,10 @@ primer:
       remember_text: "The model does not read letters: it reads token numbers."
     - title_text: "Numbers travel through the model"
       minutes: 5
-      see_text: "The simplified path of the numbers through the model's layers."
+      see_text: "What the model's layers do with a sentence, measured in advance in a small model."
       do_text: >-
-        In « Transformation », click « Next step » until the end, or « Show all ».
-      remember_text: "Each layer transforms the numbers. This diagram is an illustration."
+        In « Transformation », click « Next » until the last step, then change the country.
+      remember_text: "Each layer looks at the words before, then computes. The answer is read only at the end."
     - title_text: "The next word is drawn at random"
       minutes: 8
       see_text: "The most likely words after your text, with their chance of being drawn."

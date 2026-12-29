@@ -49,10 +49,12 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
 **L'atelier** se lit de gauche à droite :
 
 - **Panneau des briques** : chaque brique (raisonnement, prompt système, mémoires, outils, RAG,
-  MCP, skills, hooks, garde-fous, sous-agent, compression) s'allume par son interrupteur ; une
-  puce « 🌐 RÉSEAU » n'apparaît sur sa carte que si une option activée sort du poste, et son
-  explication, repliée sous un aperçu d'une ligne qui se déplie au clic, dit alors en détail ce
-  qui en sort et où le lire. Le document `guide_harnais.md` (section 10)
+  MCP, skills, hooks, garde-fous, sous-agent, compression) est une ligne : son interrupteur et son
+  nom, avec un résumé au survol ou au focus. La ligne dit aussi « Sort du poste » si une option
+  activée en sort, « À installer », « Au prochain message » et « Imposé par ce modèle ». Un clic
+  sur le nom ouvre la carte de la brique dans un tiroir à droite : options, garde-fous,
+  permissions, mémoire, téléchargements, explication, et ce qui sort du poste ; les flèches
+  passent d'une brique à l'autre, Échap ferme. Le document `guide_harnais.md` (section 10)
   explique l'emboîtement prompt ⊂ contexte ⊂ harnais, les guides et les capteurs.
 - **① Vue humain** : la conversation, telle que la voit l'utilisateur, avec les prompts
   suggérés du scénario ; le menu « ⋯ » (Autres actions) donne « Rejouer le dernier prompt »,
@@ -419,12 +421,12 @@ Le premier sous-onglet suit d'abord la boucle du modèle en trois étapes empil�
 tenant dans l'écran : **1. INPUT** (le texte devient des nombres), **2. TRANSFORMATION** (les nombres
 traversent les couches du modèle) et **3. OUTPUT** (du vecteur au token suivant). L'étiquette
 de chaque étape dit ce qu'elle montre : « Réel · tokenizer du modèle » et « Réel · probabilités
-et tirage » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Illustratif · vraies
-dimensions » pour la TRANSFORMATION, toujours, et « Exemple · tokens d'illustration » ou
+et tirage » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Mesuré à l'avance · pas
+en direct » pour la TRANSFORMATION, toujours, et « Exemple · tokens d'illustration » ou
 « Exemple · probabilités d'illustration » quand l'INPUT ou l'OUTPUT montre un exemple (voir plus
-bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans son en-tête, et « Tout montrer » (INPUT,
-TRANSFORMATION) ou « Suivre le direct » (OUTPUT) pour aller au dernier pas ; la légende sous
-l'étape explique le pas affiché. L'INPUT, l'OUTPUT, l'étape 4 et les sections A à C ont leur encadré
+bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans l'en-tête de l'INPUT et de l'OUTPUT, avec
+« Tout montrer » (INPUT) ou « Suivre le direct » (OUTPUT) pour aller au dernier pas ; la légende
+sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons. L'INPUT, l'OUTPUT, l'étape 4 et les sections A à C ont leur encadré
 « Les questions que vous vous posez ».
 
 - **INPUT.** « Découper en tokens » découpe le texte du champ « Texte à découper » (2 000
@@ -435,20 +437,21 @@ l'étape explique le pas affiché. L'INPUT, l'OUTPUT, l'étape 4 et les sections
   compteurs : tokens, caractères et identifiants (« N nombres entre 0 et … »). Quand le modèle
   demande un token de début de texte (Gemma, Llama), une phrase le nomme : l'OUTPUT le lit avant
   ces tokens. Le texte du champ et les réglages de l'OUTPUT sont gardés par le navigateur.
-- **TRANSFORMATION.** Le moteur n'expose ni les poids d'attention ni les états cachés : le
-  schéma est illustratif. Il dessine les derniers tokens de l'INPUT (5 au plus), 8 nombres par
-  vecteur et une poignée de neurones, en sept pas : les embeddings (chaque identifiant va
-  chercher sa ligne de la table d'embedding), l'attention puis le MLP de la couche 1, ceux de la
-  couche 2, « … et ainsi de suite, couche après couche », puis le vecteur du dernier token, qui
-  part vers l'OUTPUT. Le panneau « En vrai, pour … » donne les vraies dimensions du modèle
-  (largeur des vecteurs, table d'embedding, couches, têtes d'attention, MLP, experts), lues par
-  llama.cpp, dans l'en-tête GGUF, ou données par llama-server, et la pile des couches suit le
-  pas affiché. Pour un modèle hybride (des couches récurrentes, comme Qwen3.5) ou à mélange
-  d'experts (MoE), un bandeau « ⚠ Schéma simplifié, inexact pour cette architecture. » dit en
-  quoi il s'écarte du schéma. Une architecture non lue (un modèle servi, un en-tête illisible)
-  est dessinée en transformeur dense, et la page le dit ; des dimensions inconnues (un modèle
-  cloud) s'affichent « inconnue », avec la raison. Avant tout découpage, le schéma dessine les
-  tokens de l'exemple (voir plus bas).
+- **TRANSFORMATION.** Cinq pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
+  valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
+  la capitale de la France, de l'Italie, de l'Espagne. Rien n'y est calculé en direct, et changer
+  de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
+  1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
+     qui se ressemblent.
+  2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
+     des mots précédents. Plus le trait est épais, plus elle en prend ; le plus épais vient du pays.
+  3. **Calculer** : la fiche se complète seule. Avec l'Italie, c'est ce geste qui met Rome en tête.
+  4. **28 fois** : cliquez une couche pour lire la fiche à cet endroit. Ces lectures
+     intermédiaires sont ajoutées pour la page : le modèle ne lit la fiche qu'à la fin.
+  5. **Le test** : on cache le pays, ou « ville », à une seule couche ; une barre par couche
+     donne la probabilité finale de la bonne réponse.
+  Le tout premier token, qui reçoit à cette couche la plus grande part du regard dans les trois
+  phrases, est laissé de côté dans le dessin et dans les pourcentages.
 - **OUTPUT.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
   - **Logits** : le vecteur du dernier token est comparé à chaque token du vocabulaire ; les
     six candidats les plus probables après la fin du texte, en barres, avec leur probabilité.
@@ -742,25 +745,28 @@ harnais) et un serveur, message par message. C'est un bac à sable : l'atelier o
 connexions, et la brique MCP de l'atelier (ses serveurs cochés, son mode, ses connexions) ne
 change pas.
 
-La page a quatre volets, comme l'Atelier Harnais : « Serveurs et commandes » à gauche, puis
-① « Séquence », ② « Ce que le modèle voit » et ③ « Architecture ». Chaque volet a son « Mode
-focus » (⛶) ; les autres que la Séquence se masquent (« Masquer le volet », —) et se
-réaffichent par leur bouton sous le titre de la page. Les pièces des trois volets numérotés
-apparaissent une à une, quand elles interviennent.
+La page a trois fenêtres : ① « Se connecter », ② « Les échanges » et ③ « Ce que le harnais
+voit ». Chacune a son « Mode focus » (⛶) ; la première et la troisième se masquent (« Masquer le
+volet », —) et se réaffichent par leur bouton sous le titre de la page. Les pièces apparaissent
+une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se suivent de haut en bas.
 
-- **Les serveurs.** Les trois de la brique : le glossaire local, un processus Python lancé sur
-  le poste et joint par « stdio (processus enfant) », data.gouv.fr et Microsoft Learn, joints en
-  « Streamable HTTP » derrière la garde réseau (étiquette « 🌐 RÉSEAU »). Le bouton ⓘ d'un
+- **Les serveurs.** Les quatre de la brique : le glossaire local, un processus Python lancé sur
+  le poste (« sur ce poste (stdio) »), data.gouv.fr, Microsoft Learn et GitHub, joints « par
+  Internet (HTTP) » derrière la garde réseau (étiquette « 🌐 RÉSEAU »). Le bouton ⓘ d'un
   serveur donne sa commande de lancement ou son adresse, et ce qui sort du poste. « Se
   connecter » ouvre la connexion de l'atelier, une seule à la fois : une nouvelle connexion
   ferme la précédente. Un serveur injoignable est marqué « injoignable », avec la raison ; le
-  glossaire, local, reste disponible.
-- **La poignée de main.** Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
+  glossaire, local, reste disponible. La version du protocole négociée s'écrit sous le serveur
+  connecté.
+- **La révision du protocole**, repliée dans « Se connecter » : « Sans état (2026-07-28) » ou
+  « Avec présentation (avant) », pour le glossaire seulement ; « Tout ce qui a changé » donne le
+  détail du choix et la liste datée des changements de MCP.
+- **La poignée de main** (révision « Avec présentation », et les services publics). Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
   non reconstitué : `initialize` et la réponse du serveur (nom, version, capacités),
   `notifications/initialized`, `tools/list`, puis `resources/list` et `prompts/list` quand le
   serveur annonce des ressources et des prompts. « Pourquoi une poignée de main ? » l'explique
   par une analogie, le restaurant.
-- **La Séquence.** Une colonne par acteur : « Utilisateur », le modèle (« SLM local », ou le
+- **Les échanges.** Une colonne par acteur : « Utilisateur », le modèle (« SLM local », ou le
   modèle cloud et son fournisseur), « Hôte HarnessLab », « Client MCP », « Serveur MCP » et
   « Source de données » ; un clic sur l'en-tête d'une colonne l'explique, avec une analogie (le
   restaurant). Chaque flèche porte son origine (« capturé sur le transport », « dans l'hôte ·
@@ -771,8 +777,8 @@ apparaissent une à une, quand elles interviennent.
   phase (« Poignée de main · … », « Appel d'outil · à la main »…), les phases passées repliées.
   ◀ ▶ parcourent les flèches une à une ; « Suivre le direct » revient à la dernière, et
   « ↓ N nouveaux messages » signale celles arrivées pendant une relecture.
-- **Les commandes.** Une fois connecté, trois onglets, avec le nombre annoncé par le serveur
-  (« ⊘ » quand il n'en annonce pas) : le glossaire local a deux outils, une ressource et un
+- **Les commandes**, en tête de « Ce que le harnais voit ». Une fois connecté, trois onglets, avec le nombre annoncé par le serveur
+  (« ⊘ » quand il n'en annonce pas) : le glossaire local a cinq outils, une ressource et un
   prompt. Chaque onglet dit qui choisit la primitive :
   - **Outils** (« Choisi par le modèle »). « Qui choisit l'outil » : « À la main », vous jouez
     le modèle (l'outil, un préréglage, un champ par paramètre du schéma, puis « Appeler » :
@@ -789,7 +795,7 @@ apparaissent une à une, quand elles interviennent.
   - **Prompts** (« Choisi par l'utilisateur »). Choisissez un prompt (`explain_term`) et ses
     arguments, « Obtenir le prompt » (`prompts/get`), puis « Envoyer au modèle » envoie ses
     messages comme les vôtres.
-- **Ce que le modèle voit.** Le bloc « outils » du contexte avec ce serveur, au choix en
+- **Ce que le modèle voit**, sous les commandes. Le bloc « outils » du contexte avec ce serveur, au choix en
   « Documentation complète » ou en « Lazy loading » : son poids total, puis, pour chaque outil,
   son nom vu par le modèle (`{serveur}__{outil}`) et son poids en tokens (en lazy loading, sa
   ligne dans le catalogue de `load_tool_doc`, et la définition de `load_tool_doc`), compté par
@@ -798,9 +804,10 @@ apparaissent une à une, quand elles interviennent.
   (borné comme un résultat d'outil), le contenu d'une ressource, les messages d'un prompt, et
   ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens, gabarit compris », sans
   prompt système).
-- **L'architecture.** « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
+- **L'architecture**, repliée sous « À quoi ça sert ? » dans « Se connecter » ; « Agrandir le
+  schéma » la montre sur toute la page (Échap pour revenir). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
   réseau, de part et d'autre de la frontière du poste, avec le transport de chaque fil ; un clic
-  sur une pièce l'explique, comme dans la Séquence. « Avant MCP » : un schéma de principe, rien
+  sur une pièce l'explique, comme dans « Les échanges ». « Avant MCP » : un schéma de principe, rien
   n'est capturé (une intégration à écrire et à maintenir par outil).
 
 « Arrêter » interrompt l'échange en cours : une requête MCP arrêtée ferme la connexion, une

@@ -116,6 +116,24 @@ class Events:
 # ---------- the run ----------
 
 
+def open_brick(page: Page, brick_id: str):
+    """S17: the brick's detail (options, guardrails, permissions, memory, downloads…), its
+    drawer opened by a click on the brick's name unless it already shows it. The drawer covers
+    the right of the page: `close_brick` before a click there."""
+    detail = page.locator(f'#detail-drawer .brick-detail[data-brick="{brick_id}"]')
+    if not detail.is_visible():
+        page.click(f"#brick-name-{brick_id}")
+        expect(detail).to_be_visible(timeout=5000)
+    return detail
+
+
+def close_brick(page: Page) -> None:
+    drawer = page.locator("#detail-drawer")
+    if drawer.is_visible():
+        drawer.locator(".detail-drawer-close").click()
+        expect(drawer).to_be_hidden(timeout=5000)
+
+
 class Run:
     def __init__(self, page: Page, stack: Stack, events: Events) -> None:
         self.page, self.stack, self.ev = page, stack, events
@@ -265,14 +283,19 @@ class Run:
         return self.page.locator("#chat .bubble-model").last.inner_text()
 
     def card(self, name: str):
+        """The brick's row in the panel: its switch, its name, its marks."""
         return self.page.locator("article.brick-card").filter(
             has=self.page.locator(".brick-name", has_text=name)
         )
 
+    def detail(self, name: str):
+        """The brick's detail, its drawer open (`open_brick`)."""
+        return open_brick(self.page, self.card(name).get_attribute("data-brick"))
+
     def parent_off(self, brick: str) -> dict[str, Any]:
         """Story 22: the sub-options of a card, as its brick off shows them."""
         self.open_options(brick)
-        details = self.card(brick).locator("details.brick-options")
+        details = self.detail(brick).locator("details.brick-options")
         return details.evaluate(
             "d => ({ summary: d.querySelector('summary').textContent,"
             " switches: [...d.querySelectorAll('input.brick-toggle')].map(t => ({"
@@ -287,7 +310,7 @@ class Run:
         )
 
     def set_brick(self, name: str, on: bool) -> None:
-        toggle = self.card(name).locator(".brick-head input.brick-toggle")
+        toggle = self.card(name).locator("input.brick-toggle")
         if toggle.is_checked() != on:
             seq = self.ev.mark()
             toggle.click()
@@ -295,8 +318,9 @@ class Run:
             time.sleep(0.3)
 
     def open_options(self, brick: str) -> None:
-        """Unfolds the card's option list: checked open, and clicked again if not."""
-        details = self.card(brick).locator("details.brick-options")
+        """Opens the brick's drawer and unfolds its option list: checked open, and clicked again
+        if not."""
+        details = self.detail(brick).locator("details.brick-options")
         for _ in range(3):
             if details.get_attribute("open") is None:
                 details.locator("summary").click()
@@ -308,7 +332,7 @@ class Run:
     def set_option(self, brick: str, option: str, on: bool) -> None:
         self.open_options(brick)
         toggle = (
-            self.card(brick)
+            self.detail(brick)
             .locator("label.brick-option", has_text=option)
             .locator("input.brick-toggle")
         )
@@ -322,6 +346,7 @@ class Run:
             toggle.click()
             self.ev.wait("bricks_changed", seq, timeout=10)
             time.sleep(0.3)
+        close_brick(self.page)
 
     def poll(self, condition: Callable[[], bool], timeout: float = 15) -> tuple[bool, float]:
         """Whether `condition` becomes true within `timeout`, and after how long."""
@@ -1023,14 +1048,13 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
             f"{seen['summary']} · {len(switches)} interrupteurs · {expected}",
         )
         if brick_id == "mcp":
-            lazy = r.card(label).locator('input[data-focus-key="option:mcp:lazy"]')
+            lazy = r.detail(label).locator('input[data-focus-key="option:mcp:lazy"]')
             r.check(
                 lazy.is_disabled() and card["lazy_label_text"] not in seen["summary"],
                 "MCP éteint : « Lazy loading » désactivé, le résumé ne le montre plus actif",
                 f"mode {card['mode']} · {seen['summary']}",
             )
-        else:  # folded again: only MCP's list stays open for the capture
-            r.card(label).locator("details.brick-options").evaluate("d => { d.open = false; }")
+    close_brick(r.page)
 
 
 def s_short_memory(r: Run) -> None:
@@ -1053,7 +1077,7 @@ def s_system_prompt(r: Run) -> None:
     r.send("Présente-toi en quelques phrases.")
     first = r.fake_calls()[-1]
     r.check(first["messages"][0]["role"] == "system", "le prompt système part en tête du contexte")
-    r.page.click("#edit-system-prompt")
+    open_brick(r.page, "system_prompt").locator("#edit-system-prompt").click()
     save = r.page.locator("#drawer-save")
     status = r.page.locator("#drawer-status")
     r.check(
@@ -1102,7 +1126,7 @@ def s_system_prompt(r: Run) -> None:
     _default_compare_pair(r)
 
     # Story 22: « Rétablir le prompt par défaut » confirms too.
-    r.page.click("#edit-system-prompt")
+    open_brick(r.page, "system_prompt").locator("#edit-system-prompt").click()
     r.page.click("#drawer-reset")
     try:
         expect(status).to_contain_text("Prompt par défaut rétabli", timeout=5000)
@@ -2922,29 +2946,31 @@ def _unfold_step(r: Run, title: str) -> None:
 
 
 def _outbound_card(r: Run) -> None:
-    """CAP-4 (panneau allégé): the Outils card shows one line (only the enabled network
-    options) folded, and the full text (every declared one) in its explanation, folded."""
-    card = r.card("Outils")
+    """CAP-4 (panneau allégé), S17: the Outils row says it leaves the workstation; its detail
+    names the enabled network options, and its explanation every declared one."""
+    mark = r.card("Outils").locator(".brick-network")
+    r.check(
+        mark.is_visible() and mark.inner_text().strip() == "Sort du poste",
+        "ligne Outils, tiroir fermé : « Sort du poste »",
+    )
+    card = r.detail("Outils")
     summary = card.locator(".brick-outbound").first.inner_text()
     r.check(
         summary.strip() == "Sort du poste : Jours fériés, Résumé Wikipédia, Lecture de page web",
-        "carte Outils, repliée : une ligne, seules les options activées qui sortent du poste",
+        "détail d'Outils : une ligne, seules les options activées qui sortent du poste",
         summary,
     )
-    details = card.locator("details.brick-explain")
-    folded_before = details.get_attribute("open") is None
-    details.locator("summary").click()
-    text = details.locator(".brick-outbound").last.inner_text()
+    text = card.locator(".brick-explain").locator(".brick-outbound").last.inner_text()
     names = ["Jours fériés", "Résumé Wikipédia", "Lecture de page web"]
     names += ["data.gouv.fr", "Microsoft Learn", "Données sortantes"]
     names.insert(0, "Peuvent sortir du poste")  # declared, enabled or not
     missing = [n for n in names if n not in text]
     r.check(
-        folded_before and not missing,
-        "carte Outils, explication dépliée : le texte complet de ce qui sort du poste, où le lire",
+        not missing,
+        "détail d'Outils, explication : le texte complet de ce qui sort du poste, où le lire",
         f"manque {missing} dans « {text[:200]} »" if missing else "",
     )
-    details.locator("summary").click()  # re-fold: state as found
+    close_brick(r.page)
 
 
 def _holidays_outbound(r: Run, seq: int) -> None:
@@ -3275,7 +3301,7 @@ def s_disciplines(r: Run) -> None:
         == r.token_color("--color-discipline-neutral-soft"),
         "carte RAG éteinte : fond --color-discipline-neutral-soft",
     )
-    prompt_switch = r.card("Prompt système").locator(".brick-head input.brick-toggle")
+    prompt_switch = r.card("Prompt système").locator("input.brick-toggle")
     r.check(
         r.css(prompt_switch, "background-color") == r.token_color("--color-discipline-prompt"),
         "carte Prompt système : interrupteur coché de sa discipline",
@@ -3283,9 +3309,10 @@ def s_disciplines(r: Run) -> None:
 
     # The status lines, from the values received.
     status = {
-        name: r.card(name).locator("p.brick-status").inner_text()
+        name: r.detail(name).locator("p.brick-status").inner_text()
         for name in ("Prompt système", "Mémoire globale", "Outils")
     }
+    close_brick(page)
     row = next(
         (b for b in _last_gauge(r).get("by_brick", []) if b["brick"] == "system_prompt"), None
     )
@@ -3324,60 +3351,43 @@ def s_disciplines(r: Run) -> None:
         f"{status['Outils']} ; nœuds contactés : {contacted}",
     )
     r.check(
-        r.card("Outils").locator(".brick-network").inner_text().strip() == "RÉSEAU",
-        "carte Outils : puce « RÉSEAU » et son globe",
+        r.card("Outils").locator(".brick-network").inner_text().strip() == "Sort du poste",
+        "ligne Outils : puce « Sort du poste » et son globe",
     )
     bricks_pane = r.page.locator('.pane[data-pane="bricks"]')
     r.check(
         bricks_pane.locator(".hosting-tag-local").count() == 0
         and bricks_pane.locator(".brick-card:not(.is-active) .brick-network").count() == 0,
-        "panneau allégé : aucune puce « Local », aucun « RÉSEAU » sur une brique éteinte",
+        "panneau allégé : aucune puce « Local », aucun « Sort du poste » sur une brique éteinte",
     )
     r.shot_element("29-disciplines-briques", '.pane[data-pane="bricks"]')
 
-    # CAP-4: on load, no explanation is unfolded; each one unfolds from its summary by the
-    # mouse and by the keyboard (Enter unfolds, Space folds back).
+    # S17: on load, no drawer; each brick's explanation is whole in its detail, by the mouse and
+    # by the keyboard, and the arrows go from one brick to the next.
     r.reload_app()
-    r.check(
-        page.locator("details.brick-explain").count() >= 5
-        and page.locator("details.brick-explain[open]").count() == 0,
-        "au chargement, aucune explication de brique n'est dépliée",
-    )
+    r.check(not page.locator("#detail-drawer").is_visible(), "au chargement, aucun tiroir ouvert")
     for brick_id in ("tools", "mcp", "subagent", "guardrails", "compression"):
-        details = page.locator(f"#explain-{brick_id}")
-        summary = details.locator("summary")
-        summary.click()
-        by_mouse = details.evaluate("e => e.open")
-        summary.click()
-        folded = not details.evaluate("e => e.open")
-        summary.focus()
-        page.keyboard.press("Enter")
-        by_enter = details.evaluate("e => e.open")
-        page.keyboard.press("Space")
-        by_space = not details.evaluate("e => e.open")
-        r.check(
-            by_mouse and folded and by_enter and by_space,
-            f"explication {brick_id} : dépliée et repliée à la souris et au clavier",
-            f"souris {by_mouse}/{folded} · Entrée {by_enter} · Espace {by_space}",
-        )
+        shown = _flat(open_brick(page, brick_id).locator(".brick-explain").inner_text())
+        missing = [p[:60] for p in _paragraphs(r.bricks()[brick_id], "fr") if p not in shown]
+        close_brick(page)
+        r.check(not missing, f"détail de {brick_id} : l'explication entière", f"manque {missing}")
+    page.focus("#brick-name-system_prompt")
+    page.keyboard.press("Enter")
+    explain = page.locator("#detail-drawer #explain-system_prompt")
+    r.check(explain.is_visible(), "Entrée sur le nom de Prompt système : son détail s'ouvre")
 
-    # Prompt système off (by the API): the explanation (a <details>) stays open, and CAP-4
-    # drops the status line entirely instead of saying « Éteinte ».
-    explain = r.card("Prompt système").locator("#explain-system_prompt")
-    explain.locator("summary").click()
-    r.check(explain.evaluate("e => e.open"), "le clic sur le résumé déplie l'explication")
+    # Prompt système off (by the API): the drawer stays on it, and CAP-4 drops the status line
+    # entirely instead of saying « Éteinte ».
     seq = r.ev.mark()
     r.api("POST", "/api/intentions/brick", {"brick": "system_prompt", "wanted": False})
     r.ev.wait("bricks_changed", seq, timeout=10)
     time.sleep(0.5)
     r.check(
-        r.card("Prompt système").locator("p.brick-status").count() == 0,
+        r.detail("Prompt système").locator("p.brick-status").count() == 0,
         "Prompt système éteint : plus de ligne d'état (CAP-4 : pas de « Éteinte »)",
     )
-    r.check(
-        page.locator("#explain-system_prompt").evaluate("e => e.open"),
-        "l'explication ouverte reste ouverte",
-    )
+    r.check(explain.is_visible(), "le détail ouvert reste ouvert")
+    close_brick(page)
     r.set_brick("Prompt système", True)
 
     # Vue humain: the user's bubble on ink; every pane's band on surface.
@@ -4021,7 +4031,7 @@ def _themes(r: Run, errors: list[str]) -> None:
     expect(page.locator("#window-panel")).to_be_visible(timeout=5000)
     overlays["panneau « Fenêtre »"] = _contrast_sweep(r, ["#window-panel"])
     page.keyboard.press("Escape")
-    r.card("Prompt système").locator(".brick-edit").click()
+    r.detail("Prompt système").locator(".brick-edit").click()
     expect(page.locator("#edit-drawer")).to_be_visible(timeout=5000)
     overlays["tiroir d'édition"] = _contrast_sweep(r, ["#edit-drawer"])
     page.locator("#drawer-close").click()
@@ -4483,7 +4493,7 @@ def s_linked_view(r: Run) -> None:
     _pictograms_resolve(r, "atelier après un tour d'outil réseau")
 
     # Hover: the Outils card lights its nodes, segments and steps; the rest is dimmed.
-    r.card("Outils").locator("p.brick-status").hover()
+    r.card("Outils").locator(".brick-marks").hover()
     time.sleep(0.3)
     wiki = page.locator("#schema .arch-node", has_text="Résumé Wikipédia").first
     calc = page.locator("#schema .arch-node", has_text="Calculatrice").first
@@ -5128,7 +5138,7 @@ def _focus_back_on_the_card(r: Run) -> None:
 def _permission_table(r: Run) -> None:
     """P5: the Hooks card shows the table deny, allow, ask; a malformed rule is refused with
     its reason, a rule added is listed (as text, never as HTML) and removed."""
-    table = r.page.locator('[data-brick="hooks"] .permission-table')
+    table = open_brick(r.page, "hooks").locator(".permission-table")
     texts = table.locator(".permission-rule-text").all_text_contents() if table.count() else []
     r.check(
         texts == ["Refuser read_file(confidentiel/**)", "Demander *(*)"],
@@ -5136,6 +5146,7 @@ def _permission_table(r: Run) -> None:
         str(texts),
     )
     if not table.count():
+        close_brick(r.page)
         return
     form = table.locator(".permission-form")
 
@@ -5164,6 +5175,7 @@ def _permission_table(r: Run) -> None:
         row.locator(".permission-remove").click()
         gone, _ = r.poll(lambda: table.locator(".permission-remove").count() == 0, 10)
         r.check(gone, "P5 : « Retirer » enlève la règle ajoutée")
+    close_brick(r.page)
 
 
 def _h1_block_cleared(r: Run) -> None:
@@ -6043,9 +6055,22 @@ def s_security_module(r: Run) -> None:
     )
     band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
     focused = page.evaluate(
-        "() => document.activeElement?.closest('article.brick-card')?.dataset.brick ?? ''"
+        "() => document.activeElement?.closest('[data-brick]')?.dataset.brick ?? ''"
     )
-    r.check(focused == "hooks", "« Aller au réglage » mène à la carte Hooks", focused)
+    r.check(
+        focused == "hooks" and page.locator("#detail-drawer").is_visible(),
+        "« Aller au réglage », Hooks allumée : le tiroir de Hooks, le focus dans ses options",
+        focused,
+    )
+    close_brick(page)
+    r.set_brick("Hooks", False)
+    band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
+    key = page.evaluate("() => document.activeElement?.dataset.focusKey ?? ''")
+    r.check(
+        key == "toggle:hooks" and not page.locator("#detail-drawer").is_visible(),
+        "« Aller au réglage », Hooks éteinte : le focus sur son interrupteur",
+        key,
+    )
     r.set_brick("Hooks", True)
     r.set_option("Hooks", "Garde-fou fichier sensible", True)
     ok, _ = r.poll(lambda: band.get_attribute("data-count") == "2", 10)
@@ -6056,6 +6081,21 @@ def s_security_module(r: Run) -> None:
         band.inner_text()[:200],
     )
     r.shot("e1-trio-un-cote-retire")
+    go = band.locator(".trifecta-side.is-lit .trifecta-go").first
+    brick_id = go.get_attribute("data-brick") or ""
+    go.click()
+    option = page.evaluate(
+        "() => [document.querySelector('#detail-drawer .brick-detail')?.dataset.brick ?? '',"
+        " document.activeElement?.dataset.focusKey ?? '']"
+    )
+    r.check(
+        r.bricks()[brick_id]["wanted"]
+        and option[0] == brick_id
+        and option[1].startswith(f"option:{brick_id}:"),
+        "« Aller au réglage », brique allumée : le tiroir s'ouvre sur ses options",
+        f"{brick_id} · {option}",
+    )
+    close_brick(page)
     page.goto(f"{r.stack.app_url}/security")
     card = page.locator("#sec-trifecta .trifecta")
     expect(card).to_be_visible(timeout=10_000)
@@ -6084,7 +6124,7 @@ def s_guardrails_on(r: Run) -> None:
         )
         print("  SKIP guardrails_on : extra guardrails absent (uv sync --extra guardrails)")
         return
-    card = r.card("Garde-fous")
+    card = r.detail("Garde-fous")
 
     def pii(seq: int) -> list[dict[str, Any]]:
         return [
@@ -6107,6 +6147,7 @@ def s_guardrails_on(r: Run) -> None:
             f"« Données personnelles » sur « {mode} » : l'exemple est vu ({wanted})",
             str([(v["mode"], v["detected"], bool(v["masked_text"])) for v in seen]),
         )
+    close_brick(r.page)
     seq = r.ev.mark()
     ended = r.send(_prompts("guardrails_on")[0])
     r.check(
@@ -6904,9 +6945,11 @@ def s_global_memory(r: Run) -> None:
     """Story 14: written by the model, read back after clearing, edited in the
     drawer (from the schema's node and from the card), restored by the reset."""
     r.launch("global_memory")
-    card = r.card("Mémoire globale")
-    expect(card).to_contain_text("3 entrées en mémoire globale", timeout=5000)
+    expect(r.detail("Mémoire globale")).to_contain_text(
+        "3 entrées en mémoire globale", timeout=5000
+    )
     r.check(True, "la carte compte les 3 entrées de démonstration")
+    close_brick(r.page)
 
     # The model writes (the fake model calls `remember` on « Retiens que … »).
     seq = r.ev.mark()
@@ -7033,13 +7076,13 @@ def s_global_memory(r: Run) -> None:
     r.check(len(_memory_file(r)) == 5, "abandonner : rien n'est écrit")
 
     # Story 22: the cross closes the drawer like « Fermer ».
-    card.get_by_role("button", name="Modifier la mémoire").click()
+    r.detail("Mémoire globale").get_by_role("button", name="Modifier la mémoire").click()
     expect(drawer).to_be_visible(timeout=5000)
     drawer.get_by_role("button", name="Fermer la mémoire globale").click()
     closed, _ = r.poll(lambda: drawer.is_hidden(), 5)
     r.check(closed, "la croix « × » ferme le tiroir de la mémoire")
 
-    card.get_by_role("button", name="Modifier la mémoire").click()
+    r.detail("Mémoire globale").get_by_role("button", name="Modifier la mémoire").click()
     expect(drawer).to_be_visible(timeout=5000)
     drawer.get_by_role("button", name="Tout effacer", exact=True).click()
     expect(alert).to_contain_text("Effacer les 5 entrées")
@@ -7098,7 +7141,7 @@ def s_rag(r: Run) -> None:
     RAG, the search step, the excerpts in Contexte LLM, the index in the schema, « Comparer »,
     and the step still there after a reload."""
     r.launch("rag")
-    card = r.card("RAG")
+    card = r.detail("RAG")
     download = card.get_by_role("button", name=re.compile("Télécharger le modèle d'embedding"))
     expect(download).to_be_visible(timeout=10_000)
     r.check(
@@ -7232,6 +7275,7 @@ def s_rag(r: Run) -> None:
     ]
     r.check(len(written) == 1, "construction réussie : effet rag_index_write tracé")
     r.check(True, "index construit : la brique RAG devient disponible")
+    close_brick(r.page)
     path = r.stack.data_dir / "rag_index.sqlite"
     chunks = rag_index.read_meta(path).chunks if path.is_file() else -1
     nodes = {n["id"]: n for n in r.state()["architecture_changed"]["nodes"]}
@@ -7631,7 +7675,7 @@ def s_rag_rerank(r: Run) -> None:
         "le premier prompt du scénario est celui que le parcours joue ; consigne chiffrée",
         scenario["brief"]["see_text"][:160],
     )
-    card = r.card("RAG")
+    card = r.detail("RAG")
     toggle = card.locator('input[data-focus-key="option:rag:rerank"]')
     download = card.get_by_role("button", name=re.compile("Télécharger le modèle de reranking"))
     expect(download).to_be_visible(timeout=10_000)
@@ -7705,6 +7749,7 @@ def s_rag_rerank(r: Run) -> None:
     )
     expect(download).to_be_hidden(timeout=5000)
     r.check(True, "la carte ne propose plus « Télécharger le modèle de reranking »")
+    close_brick(r.page)
 
     # The prompt replayed: 8 candidates, reranked; the first three go to the message.
     seq = r.ev.mark()
@@ -7783,10 +7828,16 @@ def s_rag_rerank(r: Run) -> None:
     _rerank_step_failed(r)
 
     # Switched off: « Prend effet au prochain tour », no reranker in the schema, no step.
+    r.detail("RAG")
     seq = r.ev.mark()
     toggle.click()
     r.ev.wait("bricks_changed", seq, timeout=10)
     expect(card.locator(".brick-pending")).to_be_visible(timeout=5000)
+    close_brick(r.page)
+    r.check(
+        r.card("RAG").locator(".brick-pending").inner_text() == "Au prochain message",
+        "tiroir fermé : la ligne RAG dit « Au prochain message »",
+    )
     expect(chip).to_have_count(0, timeout=5000)
     r.check(True, "case décochée : « Prend effet au prochain tour », le reranker quitte le schéma")
     seq = r.ev.mark()
@@ -7798,7 +7849,8 @@ def s_rag_rerank(r: Run) -> None:
     )
 
     # Story 22 (M3): « Reranking » checked, then the RAG brick off: greyed, disabled, the
-    # reason on hover; the brick back on, the switch is active again, still checked.
+    # reason written; the brick back on, the switch is active again, still checked.
+    r.detail("RAG")
     seq = r.ev.mark()
     toggle.click()
     r.ev.wait("bricks_changed", seq, timeout=10)
@@ -7832,6 +7884,7 @@ def s_rag_rerank(r: Run) -> None:
         5,
     )
     r.check(relit, "brique RAG rallumée : « Reranking » de nouveau réglable, toujours coché")
+    close_brick(r.page)
     _rerank_make_active(r)
 
 
@@ -7997,6 +8050,65 @@ def _mcp_revealed_heads(r: Run) -> list[str]:
     )
 
 
+# S32: the pending authorization: its text and its two buttons whole in the screen, nothing
+# over the buttons.
+_MCP_AUTHORIZE_SEEN_JS = """() => {
+  const inside = b => b.width > 0 && b.top >= 0 && b.left >= 0
+    && b.bottom <= innerHeight + 1 && b.right <= innerWidth + 1;
+  const text = document.querySelector('#mcp-authorize-text').getBoundingClientRect();
+  return inside(text) && ['#mcp-authorize-allow', '#mcp-authorize-deny'].every(id => {
+    const button = document.querySelector(id);
+    const b = button.getBoundingClientRect();
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return inside(b) && button.contains(top);
+  });
+}"""
+
+
+def _mcp_authorization_seen(r: Run) -> None:
+    """S32: a tool on « Demander » called by hand: the request is seen whichever window is
+    hidden or focused, in projection mode, and under 860 px wherever the page is scrolled.
+    Refused at the end, the tool's rule put back."""
+    page = r.page
+    rule = page.locator("#mcp-tool-rule")
+    before = rule.locator('[aria-checked="true"]').get_attribute("data-value")
+    with page.expect_response("**/api/intentions/mcp_tool_rule"):
+        rule.locator('[data-value="ask"]').click()
+    seq = r.ev.mark()
+    _mcp_click(r, "#mcp-call-run")
+    r.ev.wait("mcp_lab_authorization_requested", seq, timeout=30)
+    expect(page.locator("#mcp-authorize")).to_be_visible(timeout=10_000)
+    seen = {}
+    seen["1600 × 1000"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator('.pane[data-pane="model"] [data-action="hide"]').click()
+    seen["fenêtre 3 masquée"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator("#mcp-pane-chips .pane-chip").first.click()
+    page.locator('.pane[data-pane="seq"] [data-action="focus"]').click()
+    seen["« Les échanges » en mode focus"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator('.pane[data-pane="seq"] [data-action="focus"]').click()
+    page.set_viewport_size({"width": 1366, "height": 768})
+    _toggle_projection(page)
+    seen["1366 × 768, projection"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    for where, y in (("haut", "0"), ("milieu", "document.body.scrollHeight / 2"), ("bas", "1e6")):
+        page.evaluate(f"window.scrollTo(0, {y})")
+        time.sleep(0.2)
+        seen[f"390 × 844, {where} de page"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.locator("#mcp-authorize-deny").click()
+    ended = r.ev.wait("mcp_lab_call_ended", seq, timeout=30)["payload"]
+    expect(page.locator("#mcp-authorize")).to_be_hidden(timeout=10_000)
+    with page.expect_response("**/api/intentions/mcp_tool_rule"):
+        rule.locator(f'[data-value="{before}"]').click()
+    r.check(
+        all(seen.values()) and ended["status"] != "ok",
+        "S32 : une autorisation en attente se voit toujours : fenêtre masquée, mode focus, "
+        "projection, écran étroit à tout défilement",
+        f"{seen} · {ended['status']}",
+    )
+
+
 def _mcp_lab(r: Run, errors: list[str]) -> None:
     page = r.page
     r.goto_app()
@@ -8004,7 +8116,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
         _pick_model(r, A_LABEL)
     brick_before = r.bricks()["mcp"]
-    # (1) The links, the page and its four panes.
+    # (1) The links, the page and its three windows (S32).
     link = page.locator('.site-nav a[href="/mcp"]')
     r.check(
         link.is_visible() and link.inner_text() == "MCP",
@@ -8013,24 +8125,26 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     ok, detail = _bar_fits(r)
     r.check(ok, "barre commune entière avec six onglets, sur une ligne, à 1600 × 1000", detail)
+    workshop = open_brick(page, "mcp").locator('a.brick-workshop-link[href="/mcp"]')
     r.check(
-        page.locator('a.brick-workshop-link[href="/mcp"]').count() == 1
-        and page.locator('a.brick-workshop-link[href="/mcp"]').inner_text().strip()
-        == "Atelier MCP",
+        workshop.count() == 1 and workshop.inner_text().strip() == "Atelier MCP",
         "la carte de la brique MCP renvoie à l'atelier MCP (« Atelier MCP »)",
     )
+    close_brick(page)
     link.click()
     page.wait_for_url("**/mcp")
     expect(page.locator("body[data-mcp-ready]")).to_be_attached(timeout=10_000)
     panes = page.locator("#layout .pane").evaluate_all("ps => ps.map(p => p.dataset.pane)")
+    titles = [_flat(text) for text in page.locator("#layout .pane-title").all_inner_texts()]
     r.check(
         page.locator("nav.site-nav a[aria-current=page]").inner_text() == "MCP"
         and page.title() == "HarnessLab — Atelier MCP"
         and page.locator("h1").inner_text() == "Atelier MCP"
-        and panes == ["servers", "seq", "model", "arch"]
+        and panes == ["servers", "seq", "model"]
+        and titles == ["Se connecter", "Les échanges", "Ce que le harnais voit"]
         and not _site_nav_problems(r),
-        "/mcp : barre commune, « MCP » courant, titre « Atelier MCP », quatre volets",
-        f"{panes} {_site_nav_problems(r)}",
+        "/mcp : barre commune, « MCP » courant, titre « Atelier MCP », trois fenêtres",
+        f"{panes} {titles} {_site_nav_problems(r)}",
     )
     servers = page.locator("#mcp-servers .mcp-server").evaluate_all(
         "items => items.map(i => i.dataset.server)"
@@ -8056,12 +8170,28 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(
         page.locator("#mcp-seq-empty").is_visible()
         and not _mcp_revealed_heads(r)
-        and page.locator("#mcp-arch-empty").is_visible(),
-        "avant connexion : la Séquence invite à se connecter, aucune colonne, Architecture vide",
+        and page.locator("#mcp-commands > *").count() == 0,
+        "avant connexion : « Les échanges » vides, aucune colonne, aucune commande",
     )
+    folds = ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose")
+    r.check(
+        all(page.locator(f"{fold}:not([open])").count() == 1 for fold in folds)
+        and page.locator("#mcp-revision-switch").is_hidden()
+        and page.locator("#mcp-arch-switch").is_hidden(),
+        "S32 : « Révision du protocole » et « À quoi ça sert ? » repliés à l'arrivée",
+    )
+    page.locator("#mcp-purpose > summary").click()
+    r.check(
+        page.locator("#mcp-arch-empty").is_visible()
+        and "un seul branchement suffit" in page.locator("#mcp-purpose").inner_text(),
+        "S32 : « À quoi ça sert ? » ouvre la phrase et le schéma, encore vide",
+    )
+    page.locator("#mcp-purpose > summary").click()
 
     # G1: the dated box (new in July 2026 / already existed), then the version read from the
     # connection once connected.
+    page.locator("#mcp-revision-fold > summary").click()
+    page.locator("#mcp-revisions-fold > summary").click()
     box = page.locator("#mcp-revisions")
     box_text = box.inner_text()
     r.check(
@@ -8081,6 +8211,8 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     revision = page.locator("#mcp-revision-switch")
     page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
     _goto_mcp(r)
+    page.locator("#mcp-revision-fold > summary").click()
+    page.locator("#mcp-revisions-fold > summary").click()
     checked = revision.locator('[aria-checked="true"]')
     default_help = page.locator("#mcp-revision-help").inner_text()
     r.check(
@@ -8093,19 +8225,19 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     page.locator('#mcp-servers input[value="datagouv"]').check()
     stateless = revision.locator('[data-value="stateless"]')
-    help_text = page.locator("#mcp-revision-help").inner_text()
+    help_text = page.locator("#mcp-revision-scope").inner_text()
     r.check(
         stateless.get_attribute("aria-disabled") == "true"
         and checked.get_attribute("data-value") == "handshake"
-        and "serveurs publics gardent ici la poignée de main" in help_text,
-        "G8 : serveur public, la poignée de main gardée, la raison écrite (pas au seul survol)",
+        and "services publics gardent la présentation" in help_text,
+        "G8 : serveur public, la présentation gardée, la raison écrite (pas au seul survol)",
         help_text[:120],
     )
     page.locator('#mcp-servers input[value="local"]').check()
     ended = _mcp_connect(r, "local")
     expect(page.locator('#mcp-seq li.mcp-row[data-key$=":lists"]')).to_be_attached(timeout=10_000)
     methods = [row["method"] for row in _mcp_rows(r, "rpc")]
-    why = page.locator("#mcp-seq .mcp-phase").last.locator(".mcp-phase-why").inner_text()
+    why = page.locator("#mcp-revision-why").inner_text()  # S32: out of « Les échanges »
     r.check(
         ended["status"] == "ok"
         and ended["revision"] == "stateless"
@@ -8115,10 +8247,33 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and "notifications/initialized" not in methods
         and page.locator("#mcp-version").get_attribute("data-version") == "2026-07-28"
         and ended["protocol_version"] == "2026-07-28"
-        and why == "Pourquoi pas de poignée de main ?",
+        and why.startswith("Pourquoi pas de poignée de main ?")
+        and page.locator("#mcp-seq .mcp-phase-why").last.is_hidden(),
         "G8 : glossaire en révision 2026-07-28 sans état : server/discover, ni initialize ni "
         "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
-        f"{methods} · {ended.get('protocol_version')} · {why}",
+        f"{methods} · {ended.get('protocol_version')} · {why[:80]}",
+    )
+    # S32: the version written once, on the connected server's card; none in « Les échanges ».
+    # What is folded or hidden there counts too; the messages as captured (`pre`) do not.
+    exchanges = _flat(
+        page.locator('.pane[data-pane="seq"]').evaluate(
+            "p => { const c = p.cloneNode(true);"
+            " c.querySelectorAll('pre').forEach(x => x.remove());"
+            " return c.textContent; }"
+        )
+    )
+    told = re.search(r".{0,80}(2026-07-28|évision|ersion).{0,80}", exchanges)
+    card = page.locator('#mcp-servers .mcp-server[data-server="local"] #mcp-version')
+    r.check(
+        card.count() == 1
+        and card.is_visible()
+        and card.inner_text() == "Protocole 2026-07-28, négocié à la connexion."
+        and page.locator("#mcp-version").count() == 1
+        and len(exchanges) > 200
+        and told is None,
+        "S32 : version écrite une fois, sous le serveur connecté ; aucun texte de version dans "
+        "« Les échanges »",
+        told.group(0) if told else exchanges[:120],
     )
 
     # (2) The glossary's handshake, chosen (G8): five methods captured, the lists, the tabs.
@@ -8246,6 +8401,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         str(unknown)[:200],
     )
     r.shot("62-atelier-mcp-appel")
+    _mcp_authorization_seen(r)
 
     # (5) A resource read, then sent to the model with a question.
     page.locator("#mcp-tab-resources").click()
@@ -8365,7 +8521,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         f"{len(before)} / {len(after)} flèches · {folded} repliées sur {phases}",
     )
 
-    # (9) The panes: « Ce que le modèle voit » hidden, its chip, shown again; Séquence focused.
+    # (9) The panes: « Ce que le harnais voit » hidden, its chip, shown again; Séquence focused.
     page.locator('.pane[data-pane="model"] [data-action="hide"]').click()
     chip = page.locator("#mcp-pane-chips .pane-chip")
     hidden_ok = page.locator('.pane[data-pane="model"]').is_hidden() and chip.count() == 1
@@ -8378,8 +8534,25 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and page.locator('.pane[data-pane="model"]').is_visible()
         and focused
         and page.locator('.pane[data-pane="seq"] [data-action="hide"]').count() == 0,
-        "volets : « — » masque, la puce « + Ce que le modèle voit » réaffiche, ⛶ met la "
-        "Séquence en focus, la Séquence ne se masque pas",
+        "volets : « — » masque, la puce « + Ce que le harnais voit » réaffiche, ⛶ met "
+        "« Les échanges » en focus, qui ne se masquent pas",
+    )
+    page.locator("#mcp-purpose > summary").click()
+    enlarge = page.locator("#mcp-arch-enlarge")
+    enlarge.click()
+    frame = page.locator("#mcp-arch-body")
+    r.check(
+        enlarge.get_attribute("aria-pressed") == "true"
+        and frame.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        and page.locator('#mcp-arch [data-node="server-local"]').is_visible()
+        and page.locator("#mcp-arch path.diagram-wire").count() > 0,
+        "S32 : « Agrandir le schéma » le montre entier, pièces et fils de la série",
+    )
+    page.keyboard.press("Escape")
+    r.check(
+        enlarge.get_attribute("aria-pressed") == "false"
+        and page.locator('.pane[data-pane="servers"].is-focused').count() == 0,
+        "S32 : Échap ramène les trois fenêtres",
     )
     page.locator('#mcp-arch-switch [data-view="before"]').click()
     before_view = (
@@ -8403,7 +8576,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     page.locator('#mcp-arch-switch [data-view="after"]').click()
     r.check(
         before_view and before_ok,
-        "Architecture : la vue « Avant MCP », puis « Avec MCP » (github : forme, ligne, "
+        "schéma : la vue « Avant MCP », puis « Avec MCP » (github : forme, ligne, "
         "jamais en pointillés, CAP-8)",
         f"{github_shape} · {github_row.inner_text() if github_row.count() else '—'} · "
         f"pointillés : {dotted}",
@@ -8442,13 +8615,26 @@ def s_mcp_lab_page(r: Run) -> None:
         r.goto_app()
 
 
-# P-03 (F5): in the MCP workshop's servers, model (table) and schema panes, no text overflows
-# its box, no word is cut in the middle, and no two text boxes overlap. A word cut by the
+# S32: « Se connecter » before any connection: its body's height and content, the lowest edge
+# of the four servers and of the button.
+_MCP_CONNECT_FIT_JS = """() => {
+  const body = document.querySelector('#mcp-servers-body');
+  const servers = [...document.querySelectorAll('#mcp-servers .mcp-server')];
+  const edges = [...servers, document.querySelector('#mcp-connect')]
+    .map(e => e.getBoundingClientRect().bottom);
+  return {servers: servers.length, scroll: body.scrollHeight, client: body.clientHeight,
+    lowest: Math.round(Math.max(...edges)),
+    bottom: Math.round(body.getBoundingClientRect().bottom)};
+}"""
+
+
+# P-03 (F5): in the MCP workshop's first (servers, schema) and third (table) windows, no text
+# overflows its box, no word is cut in the middle, and no two text boxes overlap. A word cut by the
 # wrapping shows as several line boxes for one word; a text wider than its box as a scroll
 # width above the client width. Leaves the blocks that scroll on purpose (`pre`).
 _MCP_NO_CUT_JS = """() => {
   const problems = [];
-  const roots = ['servers', 'model', 'arch']
+  const roots = ['servers', 'model']
     .map(p => document.querySelector(`.pane[data-pane="${p}"]`)).filter(Boolean);
   const boxes = [];
   let measured = 0;
@@ -8532,6 +8718,9 @@ def s_mcp_sans_coupure(r: Run) -> None:
             ended = _mcp_connect(r, "local")
             r.check(ended["status"] == "ok", f"{lang} : glossaire connecté", str(ended["status"]))
             expect(page.locator("#mcp-doc-mode")).to_be_visible(timeout=15_000)
+            # S32: the folded contents are measured too, open.
+            for fold in ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose"):
+                page.locator(f"{fold} > summary").click()
             servers = page.locator("#mcp-servers").inner_text()
             lazy = page.locator("#mcp-doc-mode").inner_text()
             wanted = {
@@ -8665,6 +8854,40 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         "/mcp injoignable : l'alerte le dit, la page se rétablit seule (nouvel essai)",
         said,
     )
+
+    # (1a) S32: the four servers and the button seen without scrolling at 1366 × 768, whatever
+    # the sizes and hidden panes an older version kept (four panes, « arch » among them).
+    page.evaluate(
+        "localStorage.setItem('harness_lab.mcp.panes', JSON.stringify({hidden: ['arch', "
+        "'servers'], sizes: {servers: 900, seq: 9, model: 0.1, arch: 400}}))"
+    )
+    page.set_viewport_size({"width": 1366, "height": 768})
+    _goto_mcp(r)
+    fit = page.evaluate(_MCP_CONNECT_FIT_JS)
+    r.check(
+        fit["servers"] == 4 and fit["scroll"] <= fit["client"] and fit["lowest"] <= fit["bottom"],
+        "S32 : à 1366 × 768, avant connexion, les quatre serveurs et « Se connecter » visibles "
+        "sans défilement ; tailles d'une ancienne version ignorées",
+        str(fit),
+    )
+    # A phone's width: the windows one under the other, no sideways scroll of the page.
+    page.set_viewport_size({"width": 390, "height": 844})
+    narrow = page.evaluate(
+        "() => ({lefts: [...document.querySelectorAll('#layout .pane')]"
+        ".map(p => Math.round(p.getBoundingClientRect().left)),"
+        " tops: [...document.querySelectorAll('#layout .pane')]"
+        ".map(p => Math.round(p.getBoundingClientRect().top)),"
+        " layout: document.querySelector('#layout').scrollWidth, page: innerWidth})"
+    )
+    r.check(
+        len(set(narrow["lefts"])) == 1
+        and narrow["tops"] == sorted(set(narrow["tops"]))
+        and narrow["layout"] <= narrow["page"],
+        "S32 : à 390 px, les trois fenêtres l'une sous l'autre, sans débordement",
+        str(narrow),
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.evaluate("localStorage.removeItem('harness_lab.mcp.panes')")
 
     # (1b) Story 3 (V1.1, CAP-6): « Mode focus » grows the Séquence pane, Echap closes it.
     seq_pane = page.locator('.pane[data-pane="seq"]')
@@ -8851,10 +9074,18 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     # G1: no connection any more, no version « lue dans la connexion ».
     version = page.locator("#mcp-version")
     expect(version).to_have_attribute("data-version", "", timeout=10_000)
+    # S32: back in « Révision du protocole », folded: seen once opened.
+    folded_away = version.is_hidden()
+    page.locator("#mcp-revision-fold > summary").click()
+    waiting = version.inner_text()
     r.check(
-        version.get_attribute("data-version") == "" and "s'affichera" in version.inner_text(),
+        version.get_attribute("data-version") == ""
+        and "s'affichera" in waiting
+        and folded_away
+        and version.is_visible()
+        and page.locator("#mcp-revision-fold #mcp-version").count() == 1,
         "/mcp : après la réinitialisation, plus de version affichée (texte d'attente)",
-        version.inner_text()[:120],
+        waiting[:120],
     )
     revision_after = page.locator(chosen).get_attribute("data-value")
     stored = page.evaluate("localStorage.getItem('harness_lab.mcp.revision')")
@@ -9256,8 +9487,13 @@ def s_compression(r: Run) -> None:
         and brick.get("install_command") == "uv sync --extra compression --inexact"
     ):
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
-        text = r.card("Compression").inner_text()
-        install = r.card("Compression").locator("details.b5b-install")  # B5b
+        r.check(
+            r.card("Compression").locator(".brick-to-install").inner_text() == "À installer",
+            "headroom-ai absent : la ligne dit « À installer », sans ouvrir le tiroir",
+        )
+        card = r.detail("Compression")
+        text = card.inner_text()
+        install = card.locator("details.b5b-install")  # B5b
         r.check(
             "formateur" in text
             and "uv sync" not in text
@@ -9269,6 +9505,7 @@ def s_compression(r: Run) -> None:
             "« Pour l'installateur » replié, scénario sauté",
             reason[:160],
         )
+        close_brick(r.page)
         seq = r.ev.mark()
         ended = r.send(question)
         r.check(
@@ -9287,12 +9524,13 @@ def s_compression(r: Run) -> None:
         30,
     )
     r.check(bool(ready), "brique Compression disponible (Headroom chargé)")
-    card = r.card("Compression")
+    card = r.detail("Compression")
     r.check(
         "300 caractères" in card.inner_text(),
         "carte Compression : ce qui est compressé et le seuil",
         card.inner_text()[:200],
     )
+    close_brick(r.page)
     chip = r.page.locator('#schema .arch-chip[data-component="compression.compressor"]')
     r.check(
         chip.locator("svg use[href$='#i-compress']").count() == 1
@@ -9355,7 +9593,8 @@ def s_compression(r: Run) -> None:
     # Story 33: the card's status line, the gap between two values of the last gauge.
     gauge = _last_gauge(r)
     gain = (gauge.get("uncompressed_used") or gauge.get("used", 0)) - gauge.get("used", 0)
-    line = r.card("Compression").locator("p.brick-status").inner_text()
+    line = r.detail("Compression").locator("p.brick-status").inner_text()
+    close_brick(r.page)
     found = re.search(r"Gain : (\d+)", line.replace("\u202f", "").replace("\xa0", ""))
     r.check(
         found is not None and gain > 0 and int(found.group(1)) == gain,
@@ -9457,7 +9696,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
     unchanged; a cloud variant says what leaves and what it costs and sends nothing before
     « Envoyer et comparer ». `headroom` false: the rules column is greyed with its reason."""
     r.page.set_viewport_size({"width": 1280, "height": 720})
-    card = r.card("Compression")
+    card = r.detail("Compression")
     before_calls = len(r.fake_calls())
     button = card.locator('button[data-action="compression-compare"]')
     # The card is drawn again while the turn's last events come in: `click` waits for a button
@@ -9555,6 +9794,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
     r.shot("24b-compression-comparer")
     panel.get_by_role("button", name="Fermer la comparaison").click()
     expect(panel).to_have_count(0, timeout=5000)
+    close_brick(r.page)
 
 
 def s_busy_and_stop(r: Run) -> None:
@@ -9657,7 +9897,8 @@ def _connect_local_mcp(r: Run) -> None:
 
 def _reset_keeps_prep_and_folds(r: Run) -> None:
     """E043 and E047 (story 5 of the deferred leftovers), after « Réinitialiser »: the harness
-    preparation keeps the MCP connection seen before the turns; no option list stays open."""
+    preparation keeps the MCP connection seen before the turns; an option list folded by the
+    user is back as at launch (S17: unfolded, in the drawer)."""
     prep = r.page.locator("#orch-scroll .harness-prep")
     ok, _ = r.poll(lambda: prep.count() == 1 and "Glossaire HarnessLab" in prep.inner_text(), 5)
     r.check(
@@ -9665,13 +9906,10 @@ def _reset_keeps_prep_and_folds(r: Run) -> None:
         "E043 : après « Réinitialiser », la préparation du harnais garde la connexion MCP",
         prep.inner_text()[:200] if prep.count() else "aucune préparation",
     )
-    opened = r.page.locator("#bricks details.brick-options[open]")
-    folded, _ = r.poll(lambda: opened.count() == 0, 5)
-    r.check(
-        folded,
-        "E047 : « Réinitialiser » referme les listes d'options ouvertes",
-        f"{opened.count()} liste(s) ouverte(s)",
-    )
+    options = r.detail("Hooks").locator("details.brick-options")
+    back, _ = r.poll(lambda: options.get_attribute("open") is not None, 5)
+    r.check(back, "E047 : « Réinitialiser » rend la liste d'options comme au lancement, dépliée")
+    close_brick(r.page)
 
 
 def s_reload_and_reset(r: Run) -> None:
@@ -9704,11 +9942,14 @@ def s_reload_and_reset(r: Run) -> None:
         " return [Math.round(b.width), Math.round(b.height)]; })"
     )
     before = r.page.evaluate(measure)
-    r.open_options("Hooks")  # E047: an option list open before the reset
+    r.open_options("Hooks")  # E047: an option list folded by the user before the reset
+    r.detail("Hooks").locator("details.brick-options > summary").click()
+    close_brick(r.page)
     r.check(
-        r.card("Hooks").locator("details.brick-options").get_attribute("open") is not None,
-        "E047 : liste d'options des Hooks ouverte avant « Réinitialiser »",
+        r.detail("Hooks").locator("details.brick-options").get_attribute("open") is None,
+        "E047 : liste d'options des Hooks repliée, encore repliée au retour dans le tiroir",
     )
+    close_brick(r.page)
     seq = r.ev.mark()
     r.page.click("#reset-button")
     r.ev.wait("harness_reset", seq, timeout=10)
@@ -10373,10 +10614,8 @@ def _content_language(r: Run, lang: str) -> None:
         f"« {title} » · « {guide[:80]} » · {prompts}",
     )
 
-    # The Tools brick's explanation, a <details> unfolded from its summary.
-    explain = page.locator("#explain-tools")
-    explain.locator("summary").click()
-    shown = _flat(explain.inner_text())
+    # The Tools brick's explanation, whole in its drawer.
+    shown = _flat(open_brick(page, "tools").locator(".brick-explain").inner_text())
     missing = [p[:60] for p in _paragraphs(brick, lang) if p not in shown]
     r.check(
         not missing,
@@ -10384,11 +10623,10 @@ def _content_language(r: Run, lang: str) -> None:
         f"absents : {missing}",
     )
     if lang == "de":
+        close_brick(page)  # the captures show the panes
         for width, height in ((1280, 720), (1600, 1000)):
             page.set_viewport_size({"width": width, "height": height})
             for projection in (False, True):
-                # The rebuild on projection restores the <details> open state by itself
-                # (`store.openBrickHelp`): no click needed here, unlike the old popover.
                 if projection:
                     _toggle_projection(page)
                 time.sleep(0.4)
@@ -10399,9 +10637,11 @@ def _content_language(r: Run, lang: str) -> None:
                 if projection:
                     _toggle_projection(page)
         page.set_viewport_size({"width": 1600, "height": 1000})
+        open_brick(page, "tools")
 
-    # No French value of the scope that differs from its translation.
+    # No French value of the scope that differs from its translation (the drawer's included).
     body = _flat(page.locator("body").inner_text())
+    close_brick(page)
     french_values = [
         french["title_text"],
         *french["brief"].values(),
@@ -10609,7 +10849,7 @@ def _annex_rag_turn(r: Run) -> None:
             30,
         )
         r.wait_idle()
-    card = r.card(brick)
+    card = r.detail(brick)
     build = card.get_by_role("button", name=rag_texts["build_label_text"])
     expect(build).to_be_visible(timeout=10_000)
     target = r.stack.data_dir / "rag_index.de.sqlite"
@@ -10627,6 +10867,7 @@ def _annex_rag_turn(r: Run) -> None:
         60,
     )
     r.check(target.is_file(), "de : la carte construit data/rag_index.de.sqlite", str(target))
+    close_brick(r.page)
     r.wait_idle()
     seq = r.ev.mark()
     ended = r.send(ANNEX_QUESTIONS[lang])
@@ -13444,14 +13685,14 @@ def s_reasoning_locked(r: Run) -> None:
     try:
         _pick_model(r, f"RÉSEAU · Faux fournisseur R (e2e) · {REASONING_MODEL}")
         card = r.card("Raisonnement")
-        toggle = card.locator(".brick-head input.brick-toggle")
+        toggle = card.locator("input.brick-toggle")
         r.check(
             toggle.is_checked() and toggle.is_disabled(),
             "modèle qui raisonne toujours : interrupteur coché et désactivé",
         )
         r.check(card.locator(".brick-lock").is_visible(), "🔒 à côté de l'interrupteur")
-        status = card.locator("p.brick-status").inner_text()
-        r.check(status == "Imposé par ce modèle", "ligne d'état « Imposé par ce modèle »", status)
+        status = card.locator(".brick-lock").inner_text().strip()
+        r.check(status == "Imposé par ce modèle", "la ligne dit « Imposé par ce modèle »", status)
         r.shot_element("34-raisonnement-impose", '.pane[data-pane="bricks"]')
     finally:
         # Entry A back whatever happened: the scenarios after this one play on it.
@@ -13459,13 +13700,13 @@ def s_reasoning_locked(r: Run) -> None:
             r.goto_app()  # a clean page, whatever dialog a failure left open
             _pick_model(r, a_label)
     card = r.card("Raisonnement")
-    toggle = card.locator(".brick-head input.brick-toggle")
-    status = card.locator("p.brick-status").inner_text()
+    toggle = card.locator("input.brick-toggle")
+    status = card.inner_text()
     # Entry A does not reason: the card is no longer locked, it says it is off or unavailable.
     r.check(
         not toggle.is_checked()
         and card.locator(".brick-lock").count() == 0
-        and status != "Imposé par ce modèle",
+        and "Imposé par ce modèle" not in status,
         "retour à l'entrée A : plus de verrou ni de « Imposé par ce modèle »",
         status,
     )
@@ -13880,7 +14121,7 @@ def s_gemini_shape(r: Run) -> None:
         r.check(active.get("ref") == GEMINI_ENTRY_ID, "faux Gemini actif", str(active.get("ref")))
         r.set_brick("Raisonnement", False)
         card = r.card("Raisonnement")
-        toggle = card.locator(".brick-head input.brick-toggle")
+        toggle = card.locator("input.brick-toggle")
         r.check(
             not toggle.is_disabled() and card.locator(".brick-lock").count() == 0,
             "faux Gemini : carte Raisonnement réglable, sans verrou",
@@ -14402,11 +14643,12 @@ def _llm_screen(r: Run) -> None:
         "compte des tokens et des caractères (session)",
         counts,
     )
-    diagram = _plain(page.inner_text("#embedding-diagram"))
+    figures = (payload["dimensions"] or {}).get("figures_text") or {}
+    sizes = {k: _plain(str(figures.get(k))) for k in ("embedding_length", "vocab_size")}
     r.check(
-        "2 048" in diagram and "1 004" in diagram,
-        "schéma de vectorisation : 2 048 dimensions, 1 004 tokens de vocabulaire",
-        diagram.replace("\n", " · ")[:300],
+        sizes == {"embedding_length": "2 048", "vocab_size": "1 004"},
+        "dimensions lues par la session : 2 048 nombres par vecteur, 1 004 tokens de vocabulaire",
+        str(sizes),
     )
     r.shot("52-llm-nu-tokenisation", full_page=True)
 
@@ -15480,7 +15722,7 @@ class _LoopLab(_LiveLab):
 def s_llm_loop(r: Run) -> None:
     """Lot 6 of 2026-10-04: /llm's first three stages, without an engine in process
     (`_LoopLab`): the INPUT step by step (text, tokens, ids, in aligned columns), the
-    TRANSFORMATION's 7 steps and its banner on a simulated hybrid header, the OUTPUT (a
+    TRANSFORMATION's five steps on its recorded measures (S9), the OUTPUT (a
     setting's help, a simulated step drawn, the chances following a setting, « Ajouter à la
     suite » then « Retirer le dernier »); each stage within the screen at 1600 × 1000 and
     1366 × 768; no JavaScript error. On the fake cloud A, whose `/api/llm_lab` is rewritten;
@@ -15906,25 +16148,24 @@ def _llm_loop_example(r: Run) -> None:
 def _llm_loop_cloud(r: Run) -> None:
     """The spec's « Cloud » row, on the fake cloud A as it is (no route): the example first
     (correction C of 2026-10-05), then the INPUT's estimate beside the example's columns, the
-    TRANSFORMATION's dimensions « inconnue » and « Architecture non lue », « Tirer le token
-    suivant » greyed with the candidates' reason, a direct call refused (409)."""
+    TRANSFORMATION's recorded measures whatever the model (S9), « Tirer le token suivant »
+    greyed with the candidates' reason, a direct call refused (409)."""
     page = r.page
     _llm_loop_example(r)
     _lab_tokenize(r, "Bonjour tout le monde")
-    facts = page.inner_text("#transfo-facts")
-    unknown = page.inner_text("#transfo-unknown")
+    source = _plain(page.inner_text("#transfo-source"))
     r.check(
         "≈" in page.inner_text("#token-counts")
         and page.locator("#token-chips .token-chip.is-example").count() == 5
         and _plain(page.inner_text("#token-example")).startswith(
             "Exemple de découpage, pas celui de ce modèle"
         )
-        and "inconnue" in facts
-        and page.locator("#transfo-unknown").is_visible()
-        and unknown.startswith("Architecture non lue"),
+        and "dans Granite 4.0 350M, le modèle témoin" in source
+        and "Rien n'est calculé en direct" in source
+        and page.locator("#transfo-phrase .llm-transfo-token").count() == 10,
         "cloud A : INPUT estimé à côté des colonnes d'exemple (pas le découpage du modèle),"
-        " TRANSFORMATION « inconnue », architecture non lue",
-        f"{facts.replace(chr(10), ' ')[:160]} · {unknown}",
+        " TRANSFORMATION sur ses mesures enregistrées",
+        source,
     )
     button = page.locator("#llm-step-button")
     # Correction C of 2026-10-05: the reason said once, with the example at the OUTPUT's top.
@@ -16040,7 +16281,6 @@ def _llm_loop(r: Run, live: _LoopLab) -> None:
     _llm_loop_transfo(r)
     _llm_loop_output(r, live)
     _llm_loop_heights(r)
-    _llm_loop_families(r, live)
     _llm_loop_bos(r, live)
     _llm_loop_end(r, live)
 
@@ -16187,74 +16427,170 @@ def _llm_loop_input(r: Run, live: _LoopLab) -> None:
     r.shot_element("70-llm-boucle-input", "#stage-input")
 
 
+_TRANSFO_ROWS_JS = """root => [...document.querySelectorAll(root + ' li')].map(li =>
+  [li.querySelector('.llm-transfo-word').textContent, li.querySelector('.llm-transfo-value')
+    .textContent.replace(/[\\u00a0\\u202f]/g, ' ')])"""
+
+
+def _transfo_step(page: Page, number: int, country: str = "France") -> None:
+    page.locator("#transfo-walk button").nth(number - 1).click()
+    page.locator("#transfo-countries button", has_text=country).click()
+
+
+def _transfo_heights(r: Run) -> list[int]:
+    """The stage's height at each of its steps, on Spain (the longest sentence)."""
+    heights = []
+    for number in range(1, 6):
+        _transfo_step(r.page, number, "Espagne")
+        heights.append(r.page.evaluate("document.getElementById('stage-transfo').offsetHeight"))
+    _transfo_step(r.page, 1)
+    return heights
+
+
 def _llm_loop_transfo(r: Run) -> None:
-    """The TRANSFORMATION: the banner of a hybrid (D4), its 7 steps with the GGUF's real
-    dimensions, the stack of layers (one in four in full attention), the note."""
+    """S9: the TRANSFORMATION's five steps on its recorded measures. Every figure expected is
+    read in `content/llm_transformation.json`, never written here."""
     page = r.page
-    banner = _plain(page.inner_text("#transfo-banner"))
+    measures = json.loads((REPO / "content" / "llm_transformation.json").read_text("utf-8"))
+    france, italy, _ = measures["phrases"]
+    percent = lambda p: "< 1 %" if p < 0.01 else f"{int(p * 100 + 0.5)} %"  # noqa: E731
+    rows = lambda root: page.evaluate(_TRANSFO_ROWS_JS, root)  # noqa: E731
+
+    # What the step shows is not the INPUT's text; the same text, no line.
+    typed = page.input_value("#llm-prompt")
+    said = page.locator("#transfo-other").is_visible()
+    page.fill("#llm-prompt", france["prompt"])
+    quiet = page.locator("#transfo-other").is_hidden()
+    page.fill("#llm-prompt", typed)
+    r.check(said and quiet, "TRANSFORMATION : une ligne dit que le texte de l'INPUT est différent")
+
+    # 1. The sheets: the words by likeness, no line of numbers.
+    near = rows("#transfo-view")
     r.check(
-        page.locator("#transfo-banner").is_visible()
-        and banner.startswith("Schéma simplifié, inexact pour cette architecture.")
-        and "est hybride : seule une couche sur 4 fait de l'attention complète" in banner,
-        "TRANSFORMATION : bandeau D4 d'un modèle hybride, l'intervalle lu dans l'en-tête",
-        banner[:200],
+        [word for word, _ in near[:2]] == ["France", "London (Londres)"]
+        and near[-1][0] == "dog (chien)"
+        and page.locator("#transfo-view table").count() == 0
+        and page.locator("#transfo-prev").is_disabled(),
+        "pas 1, « Paris » : France et London en tête, dog en bas, aucune ligne de nombres",
+        str(near),
     )
-    stepper = page.locator("#transfo-stepper")
-    titles, drawn = [], []
-    for step in range(7):
-        if step:
-            stepper.locator(".diagram-step-next").click()
-        titles.append(page.inner_text("#transfo-step-title"))
-        drawn.append(page.locator("#transfo-svg > *").count())
-        if step == 1:
-            legend = page.inner_text("#transfo-stack-legend")
-            stack = page.locator("#transfo-stack i")
-            rec = page.locator("#transfo-stack i.is-rec").count()
-            now = page.locator("#transfo-stack i.is-now").count()
-            attention = page.locator("#transfo-svg .llm-transfo-arc").count()
-    r.check(
-        len(set(titles)) == 7
-        and titles[0].startswith("Embeddings")
-        and titles[-1].startswith("Le vecteur du dernier token")
-        and all(drawn)
-        and stepper.locator(".diagram-step-next").get_attribute("aria-disabled") == "true",
-        "TRANSFORMATION : 7 pas, un dessin et un titre chacun, ▶ grisé au dernier",
-        str(titles),
+    page.locator("#transfo-view button", has_text="Monday").click()
+    first = rows("#transfo-view")[0]
+    r.check(first[0] == "Tuesday (mardi)", "pas 1, « Monday » : Tuesday en tête", str(first))
+
+    # 2. Look: the thickest arc from the country, the reading before and after.
+    page.click("#transfo-next")
+    focused = page.evaluate("document.activeElement.id")
+    arcs = page.locator("#transfo-phrase path").evaluate_all(
+        "ps => ps.map(p => [Number(p.dataset.token), parseFloat(p.style.strokeWidth)])"
     )
+    thickest = max(arcs, key=lambda arc: arc[1])[0]
+    boxes = page.locator("#transfo-view .llm-transfo-box").all_inner_texts()
+    layer = france["layers"][26]
+    before = france["layers"][25]["after_compute"][0][1]
+    said = _plain(page.inner_text("#transfo-view"))
     r.check(
-        stack.count() == 24
-        and rec == 18
-        and now == 1
-        and attention == 5
-        and "plein : attention complète, tirets : récurrente" in legend,
-        "TRANSFORMATION : 24 couches, 1 sur 4 pleine (attention complète), la couche 1 en cours",
-        f"{stack.count()} couches, {rec} récurrentes · {legend}",
+        focused == "transfo-step-title"
+        and len(arcs) == 8
+        and thickest == france["country_tokens"][-1]
+        and f"Londres était en tête, à {percent(before)}" in said
+        and f"c'est Paris, à {percent(layer['after_look'][0][1])}" in said
+        and len(boxes) == 3,
+        "pas 2, France : le trait le plus épais va au pays, lecture avant et après",
+        f"{focused} · {arcs} · {said[-420:]}",
     )
-    panel = _plain(page.inner_text("#embedding-diagram"))
-    note = page.inner_text("#transfo-note")
+
+    # 3. Compute, with Italy: the answer takes the lead.
+    _transfo_step(page, 3, "Italie")
+    layer = italy["layers"][26]
+    said = _plain(page.inner_text("#transfo-view"))
     r.check(
-        "vecteurs de 2 048 nombres" in panel
-        and "248 320 × 2 048" in panel
-        and "24 couches" in panel
-        and "8 têtes d'attention, 2 K/V" in panel
-        and "2 048 → 6 144 → 2 048" in panel
-        and "24 couches traversées" in panel
-        and note.startswith(
-            "Le moteur n'expose ni les poids d'attention ni les états cachés : 5 tokens"
-        ),
-        "TRANSFORMATION : les vraies dimensions du GGUF au panneau, la note « illustratif »",
-        panel.replace("\n", " · ")[:300],
+        "menait surtout à Florence et Naples" in said
+        and f"Rome passe devant, à {percent(layer['after_compute'][0][1])}" in said
+        and f"Rome finit à {percent(italy['answer_output'])}" in said,
+        "pas 3, Italie : le calcul met Rome en tête, selon les mesures",
+        said[:600],
     )
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()  # the MLP of layer 1: 8 → 16 → 8
+
+    # 4. A button per layer: the reading after the one clicked.
+    _transfo_step(page, 4)
+    layers = page.locator("#transfo-view .llm-transfo-layers button")
+    wrong = []
+    for number, recorded in enumerate(france["layers"], start=1):
+        layers.nth(number - 1).click()
+        want = [percent(p) for _, p in recorded["after_compute"][:3]]
+        got = [value for _, value in rows("#transfo-view")]
+        text = page.inner_text("#transfo-view")
+        if got != want or "\ufffd" in text or "\u200b" in text:
+            wrong.append((number, got, want))
     r.check(
-        page.locator("#transfo-svg .llm-transfo-neuron").count() == 32
-        and page.locator("#transfo-svg .llm-transfo-neuron.is-on").count() == 5,
-        "TRANSFORMATION, MLP : 8 → 16 → 8 neurones, cinq allumés",
+        layers.count() == measures["model"]["layers"] and not wrong,
+        "pas 4 : chaque couche cliquée donne sa lecture, sans caractère illisible",
+        str(wrong[:3]),
+    )
+
+    # 5. The country hidden: a bar per layer, the decisive one the lowest.
+    page.click("#transfo-next")
+    bars = page.locator("#transfo-view .llm-transfo-cols li").evaluate_all(
+        "ls => ls.map(l => [l.querySelector('i').getBoundingClientRect().height,"
+        " l.classList.contains('is-low'), l.querySelector('.llm-sr-only').textContent])"
+    )
+    heights = [bar[0] for bar in bars]
+    hidden = france["hidden"]["country"][26]["answer"]
+    r.check(
+        len(bars) == 28
+        and heights.index(min(heights)) == 26
+        and [i for i, bar in enumerate(bars) if bar[1]] == [26]
+        and _plain(bars[26][2]) == f"Caché à la couche 27 : {percent(hidden)}"
+        and page.locator("#transfo-phrase s").all_inner_texts() == ["France"]
+        and _plain(page.inner_text("#transfo-next")) == "Revenir au premier pas",
+        "pas 5 : 28 barres, la couche décisive la plus basse, le pays barré",
+        str(bars[24:]),
+    )
+    page.locator("#transfo-view button", has_text="ville").click()
+    r.check(
+        page.locator("#transfo-phrase s").all_inner_texts() == ["ville"]
+        and page.locator("#transfo-view .is-low").count() == 0
+        and "aucune couche n'est décisive" in _plain(page.inner_text("#transfo-view")),
+        "pas 5, « ville » caché : aucune barre basse",
     )
     r.shot_element("71-llm-boucle-transformation", "#stage-transfo")
+
+    # Both themes, projection, 390 px: contrasts, no horizontal scroll, the same token colour.
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        for number in range(1, 6):
+            _transfo_step(page, number)
+            problems += [f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+            grounds = page.locator(".llm-transfo-token").evaluate_all(
+                "ts => [...new Set(ts.map(t => getComputedStyle(t).backgroundColor))]"
+            )
+            if len(grounds) != 1:
+                problems.append(f"{theme} {number} : tokens colorés {grounds}")
+    _pick_theme(page, "system")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('projection')")
+    for mode in ("projection", "normal"):
+        for number in range(1, 6):
+            _transfo_step(page, number, "Espagne")
+            over = page.evaluate(
+                "(() => { const s = document.getElementById('stage-transfo');"
+                " return [s.scrollWidth - s.clientWidth,"
+                " Math.round(s.getBoundingClientRect().right - innerWidth)]; })()"
+            )
+            if max(over) > 0:
+                problems.append(f"390 px, {mode}, pas {number} : {over}")
+        page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size(size)
+    _transfo_step(page, 1)
+    r.check(
+        not problems,
+        "TRANSFORMATION : contrastes AA en clair et en sombre, aucun token coloré, rien ne"
+        " déborde à 390 px, projection comprise",
+        str(problems[:6]),
+    )
 
 
 def _llm_loop_rows(r: Run, sampling: dict[str, float]) -> tuple[bool, str]:
@@ -16508,23 +16844,18 @@ def _llm_loop_heights(r: Run) -> None:
             f"chaque étape tient dans l'écran à {width} × {height}",
             f"{heights} · défilement horizontal {wide} · {page.evaluate(_OUTPUT_PARTS_JS)}",
         )
+        steps = _transfo_heights(r)
+        r.check(
+            all(h <= height for h in steps),
+            f"TRANSFORMATION : chacun des cinq pas tient dans l'écran à {width} × {height}",
+            str(steps),
+        )
         for _, selector in (("input", "#stage-input"), ("output", "#stage-output")):
             page.locator(selector).scroll_into_view_if_needed()
         number = 73 if width == 1600 else 74
         r.shot(f"{number}-llm-boucle-{width}x{height}", full_page=True)
 
 
-_LOOP_MOE_HEADER = {
-    "general.architecture": "qwen3moe",
-    "qwen3moe.block_count": 48,
-    "qwen3moe.embedding_length": 2048,
-    "qwen3moe.feed_forward_length": 6144,
-    "qwen3moe.expert_feed_forward_length": 768,
-    "qwen3moe.expert_count": 128,
-    "qwen3moe.expert_used_count": 8,
-    "qwen3moe.attention.head_count": 32,
-    "qwen3moe.attention.head_count_kv": 4,
-}
 _LOOP_DENSE_HEADER = {
     "general.architecture": "qwen3",
     "qwen3.block_count": 28,
@@ -16533,60 +16864,6 @@ _LOOP_DENSE_HEADER = {
     "qwen3.attention.head_count": 16,
     "qwen3.attention.head_count_kv": 8,
 }
-
-
-def _llm_loop_retokenize(r: Run, live: _LoopLab, header: dict[str, Any]) -> str:
-    """A tokenization by a model of `header`: the banner's text once drawn again ('' hidden)."""
-    page = r.page
-    before = page.inner_text("#embedding-source")
-    payload = _loop_tokenized(header)
-    payload["dimensions"]["source_text"] = f"{before} ·"  # a change to wait for
-    live.add_batch(("llm_tokenized", payload))
-    live.release()
-    expect(page.locator("#embedding-source")).to_have_text(f"{before} ·", timeout=10_000)
-    banner = page.locator("#transfo-banner")
-    return _plain(banner.inner_text()) if banner.is_visible() else ""
-
-
-def _llm_loop_families(r: Run, live: _LoopLab) -> None:
-    """The TRANSFORMATION's banner (D4) for a mixture of experts (its router and experts at
-    the MLP step, numbered below its 128 experts), a hybrid with experts (both reasons) and a
-    dense model (no banner)."""
-    page = r.page
-    page.set_viewport_size({"width": 1600, "height": 1000})
-    stepper = page.locator("#transfo-stepper")
-    banner = _llm_loop_retokenize(r, live, _LOOP_MOE_HEADER)
-    stepper.locator(".diagram-step-live").click()
-    for _ in range(4):
-        stepper.locator(".diagram-step-prev").click()  # the MLP of layer 1
-    experts = page.locator("#transfo-svg .llm-transfo-expert")
-    labels = page.locator("#transfo-svg text").all_text_contents()
-    r.check(
-        "un routeur choisit 8 experts sur 128" in banner
-        and "une couche sur" not in banner
-        and experts.count() == 6
-        and page.locator("#transfo-svg .llm-transfo-expert.is-on").count() == 2
-        and "expert 117" in labels
-        and "expert 121" not in labels
-        and page.locator("#transfo-svg .llm-transfo-neuron").count() == 0,
-        "TRANSFORMATION, mélange d'experts : bandeau (8 sur 128), routeur et 6 experts au pas MLP",
-        f"{banner[:160]} · {[t for t in labels if t.startswith('expert')]}",
-    )
-    both = _llm_loop_retokenize(
-        r, live, _LOOP_HEADER | {"qwen35.expert_count": 256, "qwen35.expert_used_count": 8}
-    )
-    r.check(
-        "seule une couche sur 4 fait de l'attention complète" in both
-        and "un routeur choisit 8 experts sur 256" in both,
-        "TRANSFORMATION, hybride à experts : les deux raisons dans le bandeau",
-        both[:240],
-    )
-    dense = _llm_loop_retokenize(r, live, _LOOP_DENSE_HEADER)
-    r.check(
-        dense == "" and page.locator("#transfo-banner").is_hidden(),
-        "TRANSFORMATION, modèle dense : pas de bandeau",
-        dense[:160],
-    )
 
 
 def _llm_loop_bos(r: Run, live: _LoopLab) -> None:
@@ -16880,6 +17157,32 @@ async ({ pinned, current, host }) => {
 """
 
 
+# S25: `tab-chip.js` on a bar which is not the workshop's: numbered from `data-first-number`.
+_S25_BAR_JS = """
+async () => {
+  const chips = await import('/static/tab-chip.js');
+  const bar = document.createElement('div');
+  bar.id = 's25-bar';
+  for (const id of ['discover', 'absent', 'build', 'reference']) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.dataset.tab = id;
+    tab.dataset.chipTone = 'accent';
+    if (id === 'reference') tab.dataset.chip = '?';
+    tab.hidden = id === 'absent'; // takes no number (S27)
+    tab.addEventListener('click', () => { bar.dataset.opened = id; });
+    bar.append(tab);
+  }
+  bar.dataset.firstNumber = '0';
+  const text = document.createElement('p');
+  document.body.prepend(bar, text);
+  chips.labelTabs(bar, (id) => `Nom ${id}`);
+  text.id = 's25-text';
+  text.append(...chips.withTabLinks(bar, 'Voir {tab:build}, puis {tab:discover}.'));
+}
+"""
+
+
 def s_rag_lab_compare_steps(r: Run) -> None:
     """K12, no run: « Étape par étape » of « Comparer » drawn from two fixed snapshots. A pin
     without reranking that parts from the current run at the fusion: « Premier écart : Fusion
@@ -16898,6 +17201,19 @@ def s_rag_lab_compare_steps(r: Run) -> None:
         page.evaluate(_K12_STEPS_JS, {"pinned": pinned, "current": current, "host": host})
 
     try:
+        page.evaluate(_S25_BAR_JS)
+        names = page.locator("#s25-bar button:visible").all_inner_texts()
+        said = page.locator("#s25-text").inner_text()
+        page.locator("#s25-text .tab-go").first.click()
+        r.check(
+            names == ["0 Nom discover", "1 Nom build", "? Nom reference"]
+            and said == "Voir 1 Nom build, puis 0 Nom discover."
+            and page.locator("#s25-bar").get_attribute("data-opened") == "build"
+            and page.evaluate("document.activeElement.dataset.tab") == "build",
+            "tab-chip : numéros et noms lus dans la barre, le nom cliqué ouvre l'onglet",
+            f"{names} | {said}",
+        )
+        page.evaluate("document.querySelectorAll('#s25-bar, #s25-text').forEach((n) => n.remove())")
         apart = {"drop": ["rerank"], "fused": ["a", "b"], "at": "t1"}
         rerank = {"fused": ["b", "a"], "at": "t2"}
         draw(apart, rerank)
@@ -16966,7 +17282,7 @@ def s_rag_lab_compare_steps(r: Run) -> None:
 def s_rag_lab_views(r: Run) -> None:
     """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the five tabs of
     `/rag` (1 Construire by default, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
-    Construire » while Comparer has nothing to compare), the selector of
+    1 Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
     another question: the differences marked, the costs by time), K12's « Étape par étape »
     under the five rows (Q7), opened on the first gap, the pin kept after a reload (and `#compare`
@@ -18115,6 +18431,14 @@ def s_rag_lab_sheets(r: Run) -> None:
             and page.locator("#rag-sh-sheet .rag-sh-source-list a").count() >= 1,
             "composant chunking.semantic : cinq blocs, « Pas encore mesuré », une source",
         )
+        # S25: a sheet which names a tab leads to it, under the bar's own number and name.
+        page.locator('#rag-sh-list [data-sheet-id="context.agent_loop"]').click()
+        link = page.locator('#rag-sh-sheet[data-sheet="component.context.agent_loop"] .tab-go')
+        expect(link).to_have_text("2 Comparer les exécutions", timeout=10_000)
+        link.click()
+        expect(page.locator("#rag-panel-compare")).to_be_visible()
+        expect(page.locator("#rag-tab-compare")).to_be_focused()
+        page.click("#rag-tab-sheets")
         # G4: seven state-of-the-art sheets, each with a dated fact, its https source and the date.
         art_entries = page.locator('#rag-sh-list [data-sheet-type="art"]')
         expect(art_entries).to_have_count(7, timeout=10_000)
@@ -18390,7 +18714,7 @@ def _rag_lab_tabs(r: Run) -> None:
     tabs = page.locator('#rag-tabs [role="tab"]')
     r.check(
         tabs.all_inner_texts()
-        == ["1 Construire", "2 Comparer les exécutions", "3 Attaquer", "4 Évaluer", "Référence"]
+        == ["1 Construire", "2 Comparer les exécutions", "3 Attaquer", "4 Évaluer", "? Référence"]
         and page.locator('#rag-tab-build[aria-selected="true"]').count() == 1
         and page.locator("#rag-panel-build").is_visible()
         and page.locator("#rag-panel-compare").is_hidden()
@@ -18425,9 +18749,19 @@ def _rag_lab_tabs(r: Run) -> None:
         r.check(page.locator("#rag-anchors").is_hidden(), f"onglet {tab} : aucune rangée d'ancres")
     page.click("#rag-tab-build")
     page.click("#rag-tab-compare")
-    expect(page.locator("#rag-cmp-go-build")).to_have_text("Aller à Construire", timeout=5000)
+    # S25: the « À faire / À retenir » box, the dictated texts, the tab named as in the bar.
+    task = page.locator("#rag-cmp-task")
+    expect(page.locator("#rag-cmp-go-build")).to_have_text("Aller à 1 Construire", timeout=5000)
+    r.check(
+        task.locator("b").all_inner_texts() == ["À faire", "À retenir"]
+        and page.locator(".rag-cmp-empty").first.inner_text()
+        == "Aucune exécution épinglée : épinglez une exécution dans 1 Construire.",
+        "Comparer vide : encadré « À faire / À retenir », texte dicté avec « 1 Construire »",
+        page.locator("#rag-panel-compare").inner_text()[:300],
+    )
     page.click("#rag-cmp-go-build")
     expect(page.locator('#rag-tab-build[aria-selected="true"]')).to_have_count(1)
+    expect(page.locator("#rag-tab-build")).to_be_focused()
     expect(page.locator("#rag-panel-build")).to_be_visible()
     # V1.2 story 19: Référence (ex-Fiches) shows its list (components, 11 architectures), its
     # note stays hidden.
@@ -18469,6 +18803,32 @@ def _rag_lab_tabs(r: Run) -> None:
     expect(page.locator("#rag-pin")).to_be_enabled(timeout=5000)
     page.click("#rag-pin")
     expect(page.locator("#rag-pin-status")).to_contain_text("Épinglée", timeout=5000)
+    # S25: the run compared with itself is said, also after a reload; a pin without its run's
+    # identifier (an older version) says nothing.
+    page.click("#rag-tab-compare")
+    same = page.locator("#rag-cmp-status[role=status] .rag-cmp-same")
+    expect(same).to_have_text(
+        "Vous comparez une exécution avec elle-même. Les deux colonnes seront identiques. "
+        "Changez un réglage et relancez dans 1 Construire",
+        timeout=5000,
+    )
+    page.reload()
+    expect(same).to_be_visible(timeout=10_000)
+    page.evaluate(
+        "() => { const k = 'harness_lab.ragLab.pin';"
+        " const pin = JSON.parse(localStorage.getItem(k)); delete pin.run_key;"
+        " localStorage.setItem(k, JSON.stringify(pin)); }"
+    )
+    page.reload()
+    expect(page.locator("#rag-cmp .rag-cmp-row")).to_have_count(5, timeout=10_000)
+    r.check(same.count() == 0, "Comparer : une épingle d'avant S25 se lit, sans avertissement")
+    page.click("#rag-tab-build")
+    page.click("#rag-pin")  # pinned again, with its identifier
+    page.click("#rag-tab-compare")
+    expect(same).to_be_visible(timeout=5000)
+    same.locator(".tab-go").click()
+    expect(page.locator("#rag-tab-build")).to_be_focused()
+    expect(page.locator("#rag-panel-build")).to_be_visible()
     _rag_lab_run(r, first["question_text"])
     page.click("#rag-tab-compare")
     cmp_box = page.locator("#rag-cmp")
@@ -18476,15 +18836,18 @@ def _rag_lab_tabs(r: Run) -> None:
     r.check(
         cmp_box.locator(".rag-cmp-row").evaluate_all("rs => rs.map(r => r.dataset.role)")
         == ["search", "context", "decisions", "answer", "costs"]
-        and cmp_box.locator('.rag-cmp-head[data-side="pinned"] h3').inner_text() == "Épinglée"
-        and cmp_box.locator('.rag-cmp-head[data-side="current"] h3').inner_text() == "Courante"
+        and cmp_box.locator('.rag-cmp-head[data-side="pinned"] h3').inner_text()
+        == "Exécution épinglée"
+        and cmp_box.locator('.rag-cmp-head[data-side="current"] h3').inner_text()
+        == "Dernière exécution"
         and first["question_text"]
         in cmp_box.locator('.rag-cmp-head[data-side="pinned"]').inner_text()
         and "Mêmes passages" in cmp_box.locator('[data-role="search"]').inner_text()
         and cmp_box.locator("[data-role=search] .rag-cmp-mark").count() == 0
         and cmp_box.locator('[data-role="costs"] .rag-cmp-cost').count() == 6
-        and not cmp_box.locator(".rag-cmp-warning").count(),
-        "Comparer : colonnes Épinglée et Courante, mêmes passages pour la même question, 5 lignes",
+        and not cmp_box.locator(".rag-cmp-warning").count()
+        and not page.locator(".rag-cmp-same").count(),  # S25: two runs, even alike
+        "Comparer : épinglée et dernière exécution, mêmes passages pour la même question, 5 lignes",
         cmp_box.inner_text()[:240],
     )
     r.shot("62-atelier-rag-comparer", full_page=True)
@@ -23382,7 +23745,7 @@ def s_agent_eval(r: Run) -> None:
             heure.inner_text()[:240],
         )
         # 6. The system prompt changed, the suite again, A and B compared.
-        page.click("#edit-system-prompt")
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
         page.fill("#drawer-text", pirate)
         page.click("#drawer-save")
         expect(page.locator("#drawer-status")).to_contain_text(
@@ -23475,7 +23838,7 @@ def s_agent_eval(r: Run) -> None:
             r.bricks_state()["system_prompt"]["is_default"] is False,
             "configuration rétablie : le prompt système modifié reste",
         )
-        page.click("#edit-system-prompt")
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
         r.check(page.input_value("#drawer-text") == pirate, "le tiroir montre le texte modifié")
         page.click("#drawer-close")
         # 9. « Effacer mes cas ».
@@ -23524,7 +23887,7 @@ def s_agent_eval(r: Run) -> None:
             r.wait_idle(120)
             r.api("DELETE", "/api/agent_eval/cases")
             if not r.bricks_state()["system_prompt"]["is_default"]:
-                page.click("#edit-system-prompt")
+                open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
                 page.click("#drawer-reset")
                 page.click("#drawer-close")
             if (r.state().get("context_window_state") or {}).get("configured") != 4096:
@@ -24303,7 +24666,7 @@ def s_parcours_guide(r: Run) -> None:
         str(_guide_target(page)),
     )
     seq = r.ev.mark()
-    _guide_do(r, "3 sur 4, Éteignez la mémoire courte sur sa carte.")
+    _guide_do(r, "3 sur 4, Éteignez la mémoire courte.")
     _guide_wait(r, seq, 3)
     r.check(not r.bricks()["short_memory"]["wanted"], "« Faire » a éteint la mémoire courte")
     seq = r.ev.mark()
@@ -24318,7 +24681,53 @@ def s_parcours_guide(r: Run) -> None:
     seq = r.ev.mark()
     _guide_do(r, "1 sur 3, Envoyez le prompt.", turn=True)
     _guide_wait(r, seq, 1)
-    r.check(_guide_target(page) == ["edit-system-prompt"], "étape 2 : « Modifier » désigné")
+    # S17: « Modifier » is in the brick's drawer: its name is pointed at, then the button.
+    r.check(
+        _guide_target(page) == ["brick-name-system_prompt"],
+        "étape 2, tiroir fermé : le nom de la brique Prompt système est désigné",
+        str(_guide_target(page)),
+    )
+    edit = open_brick(page, "system_prompt").locator("#edit-system-prompt")
+    r.check(
+        _guide_target(page) == ["edit-system-prompt"]
+        and edit.evaluate(
+            "e => { const b = e.getBoundingClientRect();"
+            " return b.top >= 0 && b.bottom <= innerHeight; }"
+        ),
+        "étape 2 : le nom ouvre le tiroir, « Modifier » y est désigné et visible",
+        str(_guide_target(page)),
+    )
+    # A redraw (another brick switched) keeps the reader's scroll and does not glow again.
+    size = page.viewport_size
+    page.set_viewport_size({"width": 1600, "height": 260})
+    top = page.evaluate(
+        "() => { document.querySelector('.guide-glow')?.classList.remove('guide-glow');"
+        " const b = document.querySelector('.detail-drawer-body'); b.scrollTop = 0;"
+        " return b.scrollHeight - b.clientHeight; }"
+    )
+    wanted = r.bricks()["hooks"]["wanted"]
+    for on in (not wanted, wanted):
+        seq = r.ev.mark()
+        r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": on})
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+    kept = page.evaluate(
+        "() => [document.querySelector('.detail-drawer-body').scrollTop,"
+        " document.querySelectorAll('.guide-glow').length]"
+    )
+    r.check(
+        top > 0 and kept == [0, 0] and _guide_target(page) == ["edit-system-prompt"],
+        "redessin, tiroir ouvert : « Modifier » reste désigné, sans recentrage ni nouveau halo",
+        f"à défiler {top} px · {kept} · {_guide_target(page)}",
+    )
+    page.set_viewport_size(size)
+    page.keyboard.press("ArrowRight")
+    r.check(
+        _guide_target(page) == ["brick-name-system_prompt"],
+        "tiroir passé à la brique suivante : le nom est désigné de nouveau",
+        str(_guide_target(page)),
+    )
+    close_brick(page)
     seq = r.ev.mark()
     _guide_do(r, "2 sur 3, Modifiez le prompt système depuis sa carte.")
     _guide_wait(r, seq, 2)
@@ -24979,13 +25388,16 @@ def s_ponts_ateliers(r: Run) -> None:
         "la consigne de LLM nu se termine par « Pour aller plus loin : Atelier LLM »",
         _flat(further.inner_text()),
     )
-    rag_card = page.locator('#bricks article.brick-card[data-brick="rag"] a.brick-workshop-link')
+    page.keyboard.press("Escape")  # the instructions' bubble
+    rag_card = open_brick(page, "rag").locator("a.brick-workshop-link")
     r.check(
         rag_card.count() == 1
         and rag_card.get_attribute("href") == "/rag"
         and _flat(rag_card.inner_text()) == "Atelier RAG",
         "la carte de la brique RAG renvoie à l'atelier RAG (« Atelier RAG »)",
     )
+    close_brick(page)
+    page.locator("#scenario-info").click()
     link = further.locator("a")
     r.check(link.get_attribute("href") == "/llm", "le lien vise l'atelier LLM")
     link.click()
@@ -25026,13 +25438,19 @@ def _active_id(page: Page) -> str:
     return page.evaluate("document.activeElement?.id ?? ''")
 
 
-def _drawer_cycle(r: Run, opener: str, drawer: str, name: str) -> None:
+def _drawer_cycle(r: Run, brick_id: str, opener: str, drawer: str, name: str) -> None:
     """D3 (K-09): the drawer takes the focus, Tab and Maj+Tab turn round inside it, Echap
-    closes it and gives the focus back to the button that opened it."""
+    closes it. S17: it opens from the brick's detail, which closes (one drawer at a time), so
+    the focus goes back to the brick's name; and the detail cannot open over an unsaved text."""
     page = r.page
+    open_brick(page, brick_id)
     page.locator(opener).focus()
     page.keyboard.press("Enter")
     expect(page.locator(drawer)).to_be_visible(timeout=5000)
+    r.check(
+        not page.locator("#detail-drawer").is_visible(),
+        f"{name} : le détail de la brique se ferme, un seul tiroir ouvert",
+    )
     inside = f"document.querySelector('{drawer}').contains(document.activeElement)"
     r.check(bool(page.evaluate(inside)), f"{name} : le focus entre dans le tiroir")
     lost = []
@@ -25044,8 +25462,8 @@ def _drawer_cycle(r: Run, opener: str, drawer: str, name: str) -> None:
     page.keyboard.press("Escape")
     expect(page.locator(drawer)).to_be_hidden(timeout=5000)
     r.check(
-        _active_id(page) == opener.lstrip("#"),
-        f"{name} : Échap ferme le tiroir et rend le focus à son bouton",
+        _active_id(page) == f"brick-name-{brick_id}",
+        f"{name} : Échap ferme le tiroir et rend le focus au nom de la brique",
         _active_id(page),
     )
 
@@ -25132,9 +25550,11 @@ def s_clavier_lecteur(r: Run) -> None:
     )
 
     # 3. The two drawers (system prompt, then global memory).
-    _drawer_cycle(r, "#edit-system-prompt", "#edit-drawer", "« Modifier le prompt »")
+    _drawer_cycle(
+        r, "system_prompt", "#edit-system-prompt", "#edit-drawer", "« Modifier le prompt »"
+    )
     r.launch("global_memory")
-    _drawer_cycle(r, "#edit-memory", "#memory-drawer", "« Mémoire »")
+    _drawer_cycle(r, "global_memory", "#edit-memory", "#memory-drawer", "« Mémoire »")
 
     # 4. « Mode focus » names its pane, on the three pages that lay panes out.
     for pane in ("bricks", "human", "ctx", "orch", "schema"):
@@ -25259,7 +25679,7 @@ def s_clavier_lecteur(r: Run) -> None:
         for pane in page.locator(".pane").all()
     ]
     r.check(
-        len(names) == 4 and all(label == f"Mode focus : {title}" for title, label in names),
+        len(names) == 3 and all(label == f"Mode focus : {title}" for title, label in names),
         "/mcp : chaque « Mode focus » porte le nom de son volet",
         str(names),
     )
@@ -26877,6 +27297,243 @@ def s_detail_drawer(r: Run) -> None:
         page.close()
 
 
+# Every row of the panel: its top and height, and whether the pane scrolls.
+_BRICK_ROWS_JS = """() => {
+  const pane = document.getElementById('bricks');
+  const rows = [...pane.querySelectorAll('article.brick-card')];
+  return { tops: rows.map((e) => e.getBoundingClientRect().top),
+    count: rows.length, room: pane.clientHeight, content: pane.scrollHeight,
+    side: pane.scrollWidth - pane.clientWidth };
+}"""
+
+
+def _brick_rows_fit(r: Run, where: str) -> dict[str, Any]:
+    rows = r.page.evaluate(_BRICK_ROWS_JS)
+    r.check(
+        rows["count"] == len(r.bricks()) == 12
+        and rows["content"] <= rows["room"]
+        and rows["side"] <= 0,
+        f"1600 × 900, {where} : les 12 briques tiennent sans défilement",
+        f"contenu {rows['content']} px, place {rows['room']} px",
+    )
+    return rows
+
+
+def _unsaved_text_keeps_its_drawer(r: Run) -> None:
+    """Review of S17: an unsaved prompt or memory entry refuses the detail (« Aller au réglage »
+    is the way left, the rows are inert): the alert shows, the text stays; abandoned, it opens."""
+    page = r.page
+    detail = page.locator("#detail-drawer")
+    r.launch("lethal_trio")
+    r.set_brick("Hooks", True)
+    r.set_brick("Mémoire globale", True)
+    go = page.locator('#trifecta-card .trifecta-go[data-brick="hooks"]').first
+    for brick_id, opener, box, field, alert in (
+        ("system_prompt", "#edit-system-prompt", "#edit-drawer", "#drawer-text", "#drawer-alert"),
+        (
+            "global_memory",
+            "#edit-memory",
+            "#memory-drawer",
+            "#memory-list textarea",
+            "#memory-alert",
+        ),
+    ):
+        open_brick(page, brick_id).locator(opener).click()
+        text = page.locator(field).first
+        text.fill("Texte pas encore enregistré")
+        go.evaluate("e => e.click()")
+        r.check(
+            page.locator(box).is_visible()
+            and page.locator(alert).is_visible()
+            and not detail.is_visible()
+            and text.input_value() == "Texte pas encore enregistré",
+            f"{brick_id}, texte non enregistré : le détail ne s'ouvre pas, le texte reste",
+        )
+        page.locator(box).get_by_role("button", name="Abandonner").click()
+        expect(page.locator(box)).to_be_hidden(timeout=5000)
+        go.evaluate("e => e.click()")
+        r.check(detail.is_visible(), f"{brick_id}, texte abandonné : le détail s'ouvre")
+        close_brick(page)
+
+
+def s_brick_panel(r: Run) -> None:
+    """S17: the compact bricks panel. At 1600 x 900 every row fits and the hover moves none;
+    the switch opens nothing, the name opens the detail; a redraw keeps the drawer, its scroll
+    and its focus; one drawer at a time; the row says what leaves the workstation."""
+    page = r.page
+    drawer, title = page.locator("#detail-drawer"), page.locator("#detail-drawer-title")
+    summary = page.locator("#detail-summary")
+    try:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("network_tools")
+        r.rest_pointer()
+        waiting = page.locator("#bricks .brick-pending").count()
+        r.check(waiting >= 3, "au lancement, les lignes disent « Au prochain message »")
+        before = _brick_rows_fit(r, "network_tools")
+        page.locator("#brick-name-tools").hover()
+        expect(summary).to_be_visible(timeout=5000)
+        r.check(
+            summary.inner_text() == r.bricks()["tools"]["summary_text"]
+            and page.evaluate(_BRICK_ROWS_JS) == before,
+            "survol d'une ligne : le résumé par-dessus, aucune ligne ne bouge",
+            summary.inner_text(),
+        )
+        r.shot("s17-panneau-briques", keep_pointer=True)
+
+        # The switch, then the name; the row elsewhere selects.
+        r.set_brick("Hooks", True)
+        r.check(
+            r.bricks()["hooks"]["wanted"] and not drawer.is_visible(),
+            "interrupteur : la brique s'allume, aucun tiroir",
+        )
+        mark = r.card("Outils").locator(".brick-network")
+        r.check(
+            mark.inner_text().strip() == "Sort du poste",
+            "option réseau active, tiroir fermé : la ligne dit « Sort du poste »",
+        )
+        mark.click()
+        r.check(
+            not drawer.is_visible()
+            and "is-selection-linked" in (r.card("Outils").get_attribute("class") or ""),
+            "clic sur la ligne hors du nom et de l'interrupteur : la brique est sélectionnée",
+        )
+        page.keyboard.press("Escape")
+        page.click("#brick-name-tools")
+        r.check(
+            drawer.is_visible()
+            and title.inner_text() == "Outils"
+            and page.locator(".detail-drawer-summary").inner_text()
+            == r.bricks()["tools"]["summary_text"]
+            and page.locator("#brick-name-tools").get_attribute("aria-expanded") == "true",
+            "clic sur le nom : le détail à droite, le résumé en première ligne",
+        )
+
+        # A redraw: another option's switch, then a brick by the API.
+        last = drawer.locator(".brick-options .brick-toggle").last
+        key = last.get_attribute("data-focus-key")
+        wanted = not last.is_checked()
+        last.focus()
+        seq = r.ev.mark()
+        page.keyboard.press("Space")
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+        page.set_viewport_size({"width": 1600, "height": 500})  # a drawer that scrolls
+        page.evaluate("() => { document.querySelector('.detail-drawer-body').scrollTop = 120; }")
+        seq = r.ev.mark()
+        r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": False})
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+        kept = page.evaluate(
+            "() => [document.activeElement.dataset.focusKey ?? '',"
+            " document.querySelector('.detail-drawer-body').scrollTop]"
+        )
+        r.check(
+            drawer.is_visible()
+            and title.inner_text() == "Outils"
+            and last.is_checked() == wanted
+            and kept == [key, 120],
+            "option changée puis redessin : tiroir, défilement et focus gardés",
+            str(kept),
+        )
+        page.set_viewport_size({"width": 1600, "height": 900})
+        seq = r.ev.mark()
+        last.click()  # as found
+        r.ev.wait("bricks_changed", seq, timeout=10)
+
+        # One drawer at a time, both ways; an unsaved text is not lost.
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
+        edit = page.locator("#edit-drawer")
+        r.check(
+            edit.is_visible() and not drawer.is_visible(),
+            "« Modifier le prompt » : son tiroir s'ouvre, le détail se ferme",
+        )
+        page.click("#drawer-close")
+        r.check(
+            edit.is_hidden() and _active_id(page) == "brick-name-system_prompt",
+            "tiroir fermé : le focus revient au nom de la brique",
+            _active_id(page),
+        )
+        _unsaved_text_keeps_its_drawer(r)
+        # « Annuler » stays reachable over the drawer.
+        r.send("Bonjour")
+        open_brick(page, "tools")
+        page.set_viewport_size({"width": 900, "height": 900})
+        page.evaluate("() => document.getElementById('clear-conversation').click()")
+        undo = page.locator("#d2-undo-button")
+        expect(undo).to_be_visible(timeout=5000)
+        r.check(
+            undo.evaluate(
+                "e => { const b = e.getBoundingClientRect(); const at = document"
+                ".elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);"
+                " return e.contains(at); }"
+            ),
+            "tiroir ouvert, page étroite : « Annuler » reste par-dessus",
+        )
+        close_brick(page)
+
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("bare_llm")
+        r.rest_pointer()
+        _brick_rows_fit(r, "bare_llm, briques indisponibles comprises")
+        r.shot("s17-panneau-briques-indisponibles")
+        # Every blocked switch points to its whole reason, « À installer » included.
+        for brick in r.bricks().values():
+            if brick["available"]:
+                continue
+            said = page.evaluate(
+                "id => { const row = document.querySelector(`#bricks [data-brick='${id}']`);"
+                " const ids = row.querySelector('.brick-toggle').getAttribute('aria-describedby');"
+                " return (ids ?? '').split(' ').map(i => document.getElementById(i)?.textContent"
+                " ?? '').join(' '); }",
+                brick["id"],
+            )
+            r.check(
+                brick["reason_text"] in said,
+                f"{brick['id']} indisponible : l'interrupteur renvoie à la raison entière",
+                said[:160],
+            )
+        # Most bricks on and waiting, in the three languages (the longest texts are German).
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _switch_language(r, lang)
+            r.launch("harness_map")
+            r.rest_pointer()
+            waiting = page.locator("#bricks .brick-pending").count()
+            _brick_rows_fit(r, f"harness_map en {lang}, {waiting} briques en attente")
+            r.shot(f"s17-panneau-briques-{lang}")
+        for brick_id in ("hooks", "guardrails", "mcp"):
+            open_brick(page, brick_id)
+            r.shot(f"s17-carte-{brick_id}")
+        # Light and dark, the rows and the detail; the projection's larger texts stay inside.
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            low = _contrast_sweep(r, ["#bricks", "#detail-drawer"])
+            r.check(not low, f"{theme} : aucun contraste sous AA (lignes, carte)", "; ".join(low))
+            r.shot(f"s17-carte-{theme}")
+        page.emulate_media(color_scheme="light")
+        close_brick(page)
+        _toggle_projection(page)
+        side = page.evaluate(_BRICK_ROWS_JS)["side"]
+        r.shot("s17-panneau-projection")
+        _toggle_projection(page)
+        r.check(side <= 0, "projection : aucune ligne ne déborde en largeur", f"{side} px")
+        page.set_viewport_size({"width": 390, "height": 844})
+        side = page.evaluate(_BRICK_ROWS_JS)["side"]
+        r.shot("s17-panneau-390")
+        r.check(side <= 0, "à 390 px : aucune ligne ne déborde en largeur", f"{side} px")
+        page.set_viewport_size({"width": 1600, "height": 900})
+        open_brick(page, "mcp")
+        page.set_viewport_size({"width": 390, "height": 844})
+        r.shot("s17-carte-390")
+        wide = page.evaluate("() => document.querySelector('.detail-drawer-body').scrollWidth")
+        r.check(wide <= 390, "à 390 px : la carte tient en largeur", f"{wide} px")
+    finally:
+        close_brick(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def _detail_drawer_under_menus(r: Run, page: Page, early: bool) -> None:
     """Review of S16: on the main screen, Escape closes the menu open over the drawer, then the
     drawer, whether the module was loaded before the page's own scripts or after them."""
@@ -27317,6 +27974,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("disciplines", s_disciplines),
     ("themes", s_themes),
     ("detail_drawer", s_detail_drawer),  # S16
+    ("brick_panel", s_brick_panel),  # S17
     ("linked_view", s_linked_view),
     ("panes", s_panes),  # restes différés, story 6 (E033)
     ("h5", s_h5),

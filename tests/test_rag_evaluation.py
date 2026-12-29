@@ -741,6 +741,22 @@ def test_a_cloud_judge_without_a_key_sends_nothing(index):
     assert config.cloud_key(config.load_config().cloud_model("gemini")) is None
 
 
+def test_a_free_question_is_refused_with_the_tab_by_its_name(index):
+    """S25: the refusal is shown as plain text, so no `{tab:build}` left in it."""
+    session = judged_session(index, Provider(GROQ_TEXT))
+    with pytest.raises(SendRefused) as refused:
+        session.judge_rag_lab_run(
+            live_run().model_copy(update={"question_id": "q_libre"}),
+            role="cloud",
+            judge_id="gemini",
+            criterion="faithfulness",
+        )
+    assert refused.value.reason_text.startswith(
+        "Lancez la chaîne sur une question préparée dans Construire : "
+    )
+    assert "{" not in refused.value.reason_text
+
+
 def test_a_cloud_judge_with_a_key_gives_a_verdict_and_the_session_pays_it(index):
     provider = Provider(GROQ_TEXT, reply(VERDICT_JSON))
     session = judged_session(index, provider)

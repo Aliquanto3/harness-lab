@@ -145,7 +145,7 @@ scenarios:
     do_steps_text:
       - "Senden Sie den ersten Prompt (Ihr Vorname und Beruf)."
       - "Senden Sie den zweiten Prompt."
-      - "Schalten Sie das Kurzzeitgedächtnis auf seiner Karte aus."
+      - "Schalten Sie das Kurzzeitgedächtnis aus."
       - "Senden Sie den zweiten Prompt erneut."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}

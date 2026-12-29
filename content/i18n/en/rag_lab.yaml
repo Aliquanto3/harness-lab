@@ -657,15 +657,15 @@ anchors:
 # V1.2 story 4: the view tabs, the prepared question, the comparison of two runs.
 tabs:
   label_text: "Workshop views"
-  build_text: "1 Build"
-  compare_text: "2 Compare runs"
-  evaluate_text: "4 Evaluate"
-  attack_text: "3 Attack"
+  build_text: "Build"
+  compare_text: "Compare runs"
+  evaluate_text: "Evaluate"
+  attack_text: "Attack"
   sheets_text: "Reference"
   soon_text: "{name}: coming soon."
 todo:
   build_text: "To do here: pick a question and a chain, then run it to see each step."
-  compare_text: "To do here: pin a run, run again with another setting, then compare the two columns."
+  compare_text: "Pin a run, change one setting, run again, then compare."
   attack_text: "To do here: launch an attack on the chain you built and see what it lets through."
   evaluate_text: "To do here: measure the chain on reference questions to see whether it answers correctly."
   sheets_text: "To read: the sheets on components and architectures, whenever you need them."
@@ -682,18 +682,18 @@ prepared:
     follow_up_text: "Follow-up"
 compare:
   title_text: "Compare runs"
-  hint_text: "Pin a run in the Build tab, run the chain again (another architecture, another setting), then read the differences: passages, answer, costs. No written summary."
+  hint_text: "Pin a run in the {tab:build} tab, run the chain again (another architecture, another setting), then read the differences: passages, answer, costs. No written summary."
   pin_text: "Pin this run"
   pin_wait_text: "Run the chain: a finished run can be pinned."
   unpin_text: "Unpin"
   pinned_status_text: "Pinned: {question}"
-  pinned_text: "Pinned"
-  current_text: "Current"
-  empty_pin_text: "No run pinned."
-  go_build_text: "Go to Build"
+  pinned_text: "Pinned run"
+  current_text: "Latest run"
+  empty_pin_text: "No run pinned: pin a run in {tab:build}."
+  go_build_text: "Go to {tab:build}"
   empty_current_text: "No finished run to compare."
-  need_pin_text: "Pin the current run (Build tab), then run the chain again with another setting."
-  need_current_text: "Run the chain to get the current run."
+  need_pin_text: "Pin the latest run ({tab:build} tab), then run the chain again with another setting."
+  need_current_text: "Run the chain to get the latest run."
   other_question_text: "The two runs do not share a question: the difference may come from it."
   at_text: "at {time}"
   search_text: "Search"
@@ -720,6 +720,11 @@ compare:
   steps_differs_text: "The result differs."
   steps_one_side_text: "This step exists on one side only."
   steps_last_text: "Last step"
+  pinned_help_text: "The one you set aside"
+  current_help_text: "The most recent one run in {tab:build}"
+  same_run_title_text: "You are comparing a run with itself."
+  same_run_text: "Both columns will be identical. Change a setting and run again in {tab:build}"
+  takeaway_text: "Change one setting at a time: otherwise you cannot tell what made the difference."
 
 # V1.2 story 5 (CAP-17) : la fiche de chaque option de la compréhension de la requête, en cinq
 # blocs ; « bench_text » reste vide tant que le projet de banc ne publie rien.
@@ -1023,7 +1028,7 @@ sheets:
   context.agent_loop:
     purpose_text: "Index nothing: let the model search the corpus files by itself, with three tools (list_files, grep, read_file) confined to the work copy, one action per round, until ANSWER or the limit of six rounds. What the tools return becomes the context."
     when_text: "To use on a volatile corpus that changes often: nothing to rebuild, an added document is found from the next query. To avoid when the query must be fast or cheap, and on a large corpus: the advantage fades towards 100 to 1,000 documents. A small model may not follow the protocol: the loop then stops with a warning."
-    cost_text: "No build and no update: no index. Each query costs several model calls (one per round, the prompt read again each time) then the generation: the Query time shows it, to compare with dense RAG in the Compare runs tab."
+    cost_text: "No build and no update: no index. Each query costs several model calls (one per round, the prompt read again each time) then the generation: the Query time shows it, to compare with dense RAG in the {tab:compare} tab."
     literature_text: "Framing hypothesis, partly supported: agentic search matches RAG but costs more, 3.3 times more tokens (arXiv 2601.07711) and up to 107 s per query (arXiv 2610.05750); it wins on a volatile corpus, which was never tested. The measures on the target PC remain to be made."
     bench_text: ""
     sources:

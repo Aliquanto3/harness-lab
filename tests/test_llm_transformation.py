@@ -7,6 +7,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -15,6 +16,7 @@ import numpy as np
 import pytest
 
 from harness_lab import config
+from harness_lab.session import llm_transformation as shown
 
 ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "scripts" / "record_llm_transformation.py"
@@ -361,3 +363,107 @@ def test_a_file_with_another_sha256_is_refused(tmp_path, monkeypatch):
     (tmp_path / "a.gguf").write_bytes(b"evil")
     with pytest.raises(rec.RecordError, match="a.gguf: unexpected sha256"):
         rec.check_files(tmp_path)
+
+
+# ---------- S9: what the page draws from the measures ----------
+
+
+def test_look_leaves_the_first_token_out_and_groups_the_country():
+    # The country in tokens 2 and 3, the last token (5) looking at itself.
+    found = shown.look([0.6, 0.04, 0.1, 0.06, 0.12, 0.08], [2, 3])
+    assert found == {"arcs": [[1, 0.1], [3, 0.4], [4, 0.3]], "main": 3}
+
+
+def test_look_names_another_word_when_it_takes_more():
+    assert shown.look([0.5, 0.3, 0.1, 0.1], [2]) == {"arcs": [[1, 0.6], [2, 0.2]], "main": 1}
+
+
+def test_look_refuses_a_layer_without_anything_else():
+    with pytest.raises(ValueError, match="nothing but the first token"):
+        shown.look([1.0, 0.0, 0.0], [1])
+
+
+def _phrase(words: list[str], cities: int, decisive: int) -> dict:
+    layers = [{"after_compute": [["x", 0.6], [word, 0.4]]} for word in words]
+    return {"layers": layers, "key_layers": {"cities": cities, "decisive": decisive}}
+
+
+@pytest.mark.parametrize(
+    ("words", "cities", "decisive", "expected"),
+    [
+        (
+            "d d c d L P P",
+            5,
+            6,
+            [("start", 1, 2), ("words", 3, 4), ("cities", 5, 5), ("answer", 6, 7)],
+        ),
+        ("d d d L P", 4, 5, [("start", 1, 3), ("cities", 4, 4), ("answer", 5, 5)]),  # no word
+        ("d d P c", 3, 3, [("start", 1, 2), ("answer", 3, 4)]),  # a word too late, no wait
+        ("c L P", 2, 3, [("words", 1, 1), ("cities", 2, 2), ("answer", 3, 3)]),
+    ],
+)
+def test_phases(words, cities, decisive, expected):
+    found = shown.phases(_phrase(words.split(), cities, decisive), ["c"])
+    assert [(p["key"], p["first"], p["last"]) for p in found] == expected
+
+
+def test_the_page_receives_the_record_and_what_it_draws():
+    found = shown.load_transformation()
+    for phrase, recorded in zip(found["phrases"], SHIPPED["phrases"], strict=True):
+        assert [(p["first"], p["last"]) for p in phrase["phases"]] == [
+            (1, 16),
+            (17, 24),
+            (25, 26),
+            (27, 28),
+        ]
+        looks = [layer["look"] for layer in phrase["layers"]]
+        assert len(looks) == 28
+        assert looks[26]["main"] == phrase["country_tokens"][-1]  # the thickest: the country
+        bare = {k: v for k, v in phrase.items() if k != "phases"}
+        bare["layers"] = [{k: v for k, v in x.items() if k != "look"} for x in phrase["layers"]]
+        assert bare == recorded
+    shares = [dict(map(tuple, p["layers"][26]["look"]["arcs"])) for p in found["phrases"]]
+    assert [shares[0][5], shares[1][6], shares[2][7]] == [0.3811, 0.4153, 0.4135]
+
+
+def test_a_corrected_file_is_read_again(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "content_dir", lambda: tmp_path)
+    path = tmp_path / "llm_transformation.json"
+    for number, date in enumerate(("2026-12-29", "2027-01-02")):
+        path.write_text(json.dumps(SHIPPED | {"date": date}), encoding="utf-8")
+        os.utime(path, ns=(number * 10**9, number * 10**9))
+        assert shown.load_transformation()["date"] == date
+
+
+# What the sentences of the screen say of the shipped measures, whatever the country.
+
+
+def test_shipped_sheets_put_the_related_words_first():
+    near = sorted(SHIPPED["similarity"]["Paris"], key=lambda pair: -pair[1])
+    assert [word for word, _ in near[:2]] == ["France", "London"] and near[-1][0] == "dog"
+
+
+@pytest.mark.parametrize("phrase", SHIPPED["phrases"], ids=IDS)
+def test_shipped_measures_hold_what_the_steps_say(phrase):
+    answer = phrase["answer"]
+    layers = phrase["layers"]
+    assert layers[25]["after_compute"][0][0] == " London"  # « the right one is not first yet »
+    assert layers[26]["after_compute"][0][0] == phrase["output"][0][0] == answer
+    hidden = [measure["answer"] for measure in phrase["hidden"]["country"]]
+    assert hidden.index(min(hidden)) == 26  # the lowest bar
+    others = [p for i, p in enumerate(hidden) if i != 26]
+    assert hidden[26] < phrase["answer_output"] / 2 < min(others)
+    # « No layer is decisive » for « ville », hidden, it changes far less than the country.
+    city = min(m["answer"] for m in phrase["hidden"]["city"])
+    assert city > phrase["answer_output"] * 0.8
+    # « The reading mostly gives « de » back », then a word for « ville » or not, never a city.
+    first = [layer["after_compute"][0][0] for layer in layers[:16]]
+    assert first.count(" de") > 8 and not {" London", answer} & set(first)
+    # The thickest line is the country's, the first token (left out) receives more.
+    attention = layers[26]["attention"]
+    assert attention[0] == max(attention)
+
+
+def test_shipped_computation_changes_the_answer_for_italy_only():
+    first = [p["layers"][26]["after_look"][0][0] == p["answer"] for p in SHIPPED["phrases"]]
+    assert first == [True, False, True]
