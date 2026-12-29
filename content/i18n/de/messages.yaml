@@ -607,7 +607,7 @@ session:
         min_p: min-p
       by_provider: "Von {provider} eingestellt: HarnessLab sendet keine Sampling-Einstellung."
       not_settable: "{names} bei {provider} nicht einstellbar."
-      with_reasoning: "{provider} lehnt Temperatur und Top-p ab, während das Modell nachdenkt: HarnessLab sendet keine Sampling-Einstellung. Schalten Sie „Vor dem Antworten nachdenken“ aus, um sie einzustellen."
+      with_reasoning: "{provider} lehnt Temperatur und Top-p ab, während das Modell nachdenkt: HarnessLab sendet dann keine Sampling-Einstellung."
       no_api: "{label} bei {provider} nicht einstellbar: Die OpenAI-kompatible API sieht es nicht vor."
       not_declared: "{label} bei {provider} nicht einstellbar: Das Modell deklariert es nicht in der Konfiguration (sampling); der Anbieter behält seinen Wert."
       defaults: "Werte des Harness: {values}"
@@ -645,6 +645,8 @@ session:
     send_cost:
       priced: "Ein kostenpflichtiger Aufruf: Seine Kosten erscheinen nach der Antwort. Ausgabenlimit der Sitzung: {cap}."
       unpriced: "Ein Aufruf beim Anbieter. Dieses Modell gibt keinen Preis an: HarnessLab beziffert seine Kosten nicht, und das Ausgabenlimit der Sitzung zählt ihn nicht."
+      twice_priced: "Zwei kostenpflichtige Aufrufe: Die Kosten jedes Aufrufs erscheinen nach seiner Antwort. Ausgabenobergrenze der Sitzung: {cap}."
+      twice_unpriced: "Zwei Aufrufe an den Anbieter. Dieses Modell gibt keinen Preis an: HarnessLab berechnet ihre Kosten nicht, und die Ausgabenobergrenze der Sitzung zählt sie nicht."
     twice_zero:
       identical_local: "Identisch: Die beiden Antworten sind Wort für Wort gleich. Das ist zu erwarten: Bei Temperatur 0 nimmt das Modell immer das wahrscheinlichste Wort."
       identical_cloud: "Identisch: Die beiden Antworten sind bei diesen zwei Aufrufen Wort für Wort gleich."

@@ -11628,6 +11628,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "structured": self._structured_info(),  # G5
             "candidates": self._lab_candidates(),
             "send_cost_text": self._lab_send_cost(),  # S7
+            "compare_cost_text": self._lab_send_cost("twice_"),  # S8: part C's two calls
             "distribution": {"tokens": self._lab_top_tokens()},
             "witness": self._lab_witness(),  # S3
             "layer_models": [self._lab_layer_model(m) for m in self._layer_models.values()],
@@ -11635,17 +11636,18 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "seq": tip,
         }
 
-    def _lab_send_cost(self) -> str | None:
+    def _lab_send_cost(self, calls: str = "") -> str | None:
         """`lab_state().send_cost_text` (S7): what part B says before the click of a cloud
-        model's call (paid and capped, or with no declared price); `None` elsewhere."""
+        model's call (paid and capped, or with no declared price); `None` elsewhere. S8:
+        `calls="twice_"`, the two calls of part C (`compare_cost_text`)."""
         with self._lock:
             cloud = self._cloud
         if cloud is None:
             return None
         if cloud.pricing is None:
-            return self._t("session.llm_lab.send_cost.unpriced")
+            return self._t(f"session.llm_lab.send_cost.{calls}unpriced")
         cap = usd_price_fr(self.cfg.max_session_usd, self._language)
-        return self._t("session.llm_lab.send_cost.priced", cap=cap)
+        return self._t(f"session.llm_lab.send_cost.{calls}priced", cap=cap)
 
     def _lab_layer_model(self, model: llm_witness.Witness) -> dict[str, Any]:
         """One of `lab_state().layer_models` (S24), as `witness`; `refused` too once its layers
@@ -12106,6 +12108,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         candidates: bool = False,
         twice_zero: bool = False,
         engine: LabEngine = "active",
+        reasoning_b: bool | None = None,
     ) -> str:
         """Intention `llm_compare` (story 5 of 2026-09-30, class b): the same prompt generated
         with two samplings, `llm{n}.a` then `llm{n}.b`, one after the other (never in
@@ -12115,10 +12118,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         K4 `twice_zero`: A and B both at temperature 0 with A's other settings (`sampling_b`
         is ignored); a cloud model that does not take the temperature is refused. The session
         compares the two answers word by word and says the verdict in B's end event.
-        S3: `engine="witness"`, as `llm_generate`, and B's tokens carry their candidates too."""
+        S3: `engine="witness"`, as `llm_generate`, and B's tokens carry their candidates too.
+        S8: `reasoning_b`, B's own reasoning (`None`: as A's), for part C's « sans, puis
+        avec »."""
         witness = engine == "witness"
+        second = reasoning if reasoning_b is None else reasoning_b
         if witness:
-            reasoning, candidates = False, True
+            reasoning, second, candidates = False, False, True
         twice: dict[str, Any] | None = None
         if twice_zero:
             sampling_a = replace(sampling_a, temperature=0.0)
@@ -12130,14 +12136,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 raise SendRefused(
                     Message("session.llm_lab.twice_zero.not_settable", provider=cloud.provider)
                 )
-            request_id, cancel, memory = self._lab_begin(reasoning, candidates, witness)
+            request_id, cancel, memory = self._lab_begin(reasoning or second, candidates, witness)
         self._emit_state()
         self._executor.submit(
             self._run_compare,
             request_id,
             prompt,
             (sampling_a, sampling_b),
-            reasoning,
+            (reasoning, second),
             cancel,
             candidates,
             memory,
@@ -12151,7 +12157,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         request_id: str,
         prompt: str,
         samplings: tuple[Sampling, Sampling],
-        reasoning: bool,
+        reasonings: tuple[bool, bool],
         cancel: CancelToken,
         candidates: bool,
         memory: dict[int, dict[str, Any]] | None,
@@ -12169,7 +12175,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 first,
                 prompt,
                 samplings[0],
-                reasoning,
+                reasonings[0],
                 cancel,
                 candidates,
                 memory,
@@ -12186,7 +12192,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     second,
                     prompt,
                     samplings[1],
-                    reasoning,
+                    reasonings[1],
                     cancel,
                     witness,
                     release=False,

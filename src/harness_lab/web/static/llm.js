@@ -36,7 +36,10 @@ const store = {
   serverInstance: null,
   lastSeq: 0,
   // compare: `llm{n}.b`, story 5; step: `llm{n}.step`, lot 6 (the OUTPUT's draw)
-  pending: { tokenize: null, generate: null, compare: null, step: null },
+  pending: { tokenize: null, generate: null, compare: null, step: null, twice: null },
+  // S8, part C: the comparison this page asked (`id` "llm{n}", its two lanes), the envelopes
+  // held while the POST has not said its id (`asking`), and what its two calls cost.
+  twice: { id: null, asking: false, held: [], lanes: null, cost: { model: null, text: null } },
   sampling: null, // `lab_state().sampling`: defaults, bounds, what can be set
   values: null, // the sliders' values, sent with « Générer »
   gen: { id: null, callTs: null, timer: null, first: false, cloud: false },
@@ -229,7 +232,9 @@ function renderBusy() {
   renderCloudNotice(); // S7: said before the click
   renderCompareActions(); // S6: stage 4, the witness's
   // « Arrêter »: while the screen generates (class c, `/api/intentions/stop`).
-  for (const id of ["stop-button", "reading-stop-button"]) $(id).disabled = store.session.state !== "llm_lab";
+  for (const id of ["stop-button", "reading-stop-button", "twice-stop-button"])
+    $(id).disabled = store.session.state !== "llm_lab";
+  renderReasoning(); // S8: part C's button and what it says before the click
   renderStep(); // lot 6: « Tirer le token suivant » and its reason
   structured.render(); // G5
 }
@@ -1830,6 +1835,10 @@ function renderGenerationStarted(p) {
   store.gen.id = p.request_id;
   store.gen.first = false;
   $("reading-answer").textContent = "";
+  Object.assign(store.gen, { started: p, thinking: "", answer: "" }); // S8: `reflectionSays`
+  $("reading-thinking").hidden = true;
+  $("reading-thought").textContent = "";
+  $("reading-thinking-title").textContent = text("reasoning.thinking_text");
   store.gen.cloud = !p.exact;
   store.gen.fragments = p.unit === "fragment";
   $("reading-empty").hidden = true;
@@ -1854,7 +1863,6 @@ function renderGenerationStarted(p) {
   const impact = $("generation-impact");
   impact.hidden = true;
   impact.textContent = "";
-  clearLanes();
   const status = $("generate-status");
   status.classList.remove("is-error");
   status.textContent = text("generation.running_text");
@@ -1863,9 +1871,14 @@ function renderGenerationStarted(p) {
 
 function renderToken(p) {
   store.gen.first = true;
-  // S7: the answer as text; the reflection stays in part C.
+  // S7: the answer as text; S8: a reflection that came is folded under it.
   for (const part of p.parts || []) {
-    if (part.channel !== "reasoning") $("reading-answer").append(part.text);
+    const thought = part.channel === "reasoning";
+    const channel = thought ? "thinking" : "answer";
+    const piece = leadingBlanksCut(store.gen[channel], part.text);
+    store.gen[channel] += part.text;
+    $(thought ? "reading-thought" : "reading-answer").append(piece);
+    if (thought) $("reading-thinking").hidden = !store.gen.thinking.trim();
   }
   windowToken(p);
   $("generation-count").textContent = text(store.gen.fragments ? "generation.fragments_text" : "generation.count_text", {
@@ -1905,27 +1918,18 @@ function renderGenerationEnded(p) {
   stopStopwatch();
   const status = $("generate-status");
   status.classList.toggle("is-error", p.status === "error");
-  status.textContent = [text(`generation.status.${p.status}`), p.message_text].filter(Boolean).join(" ");
+  const run = { started: store.gen.started, ended: p, thinking: store.gen.thinking, answer: store.gen.answer };
+  const why = reflectionSays(run);
+  const answered = Boolean(run.answer.trim());
+  status.textContent = [text(`generation.status.${p.status}`), p.message_text, answered && why].filter(Boolean).join(" ");
+  $("reading-thinking-title").textContent = text("reasoning.thought_title_text", { compte: channelCount(run, "reasoning_tokens") });
   $("reading-rate").textContent = p.figures_text?.read_tps
     ? text("reading.read_rate_text", { debit: p.figures_text.read_tps })
     : store.gen.cloud
       ? ""
       : text("reading.read_rate_unknown_text");
   if (!$("generation-tokens").children.length) $("generation-empty").hidden = false;
-  if (!$("reading-answer").textContent) $("reading-answer").textContent = text("reading.no_answer_text");
-  const figures = p.figures_text || {};
-  const key = store.gen.fragments ? "reasoning.fragments_count_text" : "reasoning.count_text";
-  $("lane-thinking-count").textContent = text(key, {
-    tokens: figures.reasoning_tokens ?? "0",
-    count: p.reasoning_tokens ?? 0,
-  });
-  $("lane-answer-count").textContent = text(key, {
-    tokens: figures.answer_tokens ?? "0",
-    count: p.answer_tokens ?? 0,
-  });
-  for (const id of ["lane-thinking", "lane-answer"]) {
-    if (!$(id).textContent) $(id).textContent = text("reasoning.empty_text");
-  }
+  if (!answered) $("reading-answer").textContent = why || text("reading.no_answer_text");
   renderImpact(p);
 }
 
@@ -1985,7 +1989,6 @@ async function generate() {
   const answer = await post("/api/intentions/llm_generate", {
     prompt: $("reading-prompt").value,
     sampling: samplingToSend(),
-    reasoning: store.reasoning?.mode === "toggle" && $("reasoning-toggle").checked,
   });
   if (!answer.ok) {
     status.classList.add("is-error");
@@ -2123,24 +2126,54 @@ function renderLastLoad() {
   }
 }
 
-// ---------- section C: reasoning ----------
+// ---------- section C: reasoning (S8: the same question, without thinking then with it) ----------
+//
+// « Comparer » asks the active model twice (`llm_compare`, `reasoning: false` then
+// `reasoning_b: true`, one sampling for both). The page follows the run whose id its own POST
+// answered: the ids also end in `.a` / `.b`, as stage 4's, so neither part ever fills the other,
+// and a reloaded page or another tab shows nothing of it. Model texts are written as text.
+
+// The blank lines a model writes around its reflection are not shown above a text.
+const leadingBlanksCut = (before, piece) => (before.trim() ? piece : piece.trimStart());
+
+// Parts B and C: why an answer is empty or cut when the reflection explains it, else "".
+function reflectionSays({ started, ended, thinking, answer }) {
+  const thought = Boolean(thinking.trim());
+  const reserve = decimals().format(started?.reserve ?? 0);
+  const full = ended.status === "limit";
+  if (answer.trim()) return full && thought ? text("reasoning.cut_answer_text", { reserve }) : "";
+  if (full && thought) return text("reasoning.no_room_text", { reserve });
+  if (full && started?.reasoning) return text("reasoning.no_room_hidden_text", { reserve });
+  return ended.status === "completed" && thought ? text("reasoning.thought_only_text") : "";
+}
+
+// A channel's tokens (fragments for a stream), as the session counted them.
+function channelCount({ started, ended }, name) {
+  if (!ended[name]) return text("reasoning.none_text");
+  return text(started?.unit === "fragment" ? "reasoning.fragments_count_text" : "reasoning.count_text", {
+    tokens: ended.figures_text?.[name] ?? decimals().format(ended[name]),
+    count: ended[name],
+  });
+}
+
+const twiceNode = (id, name) => $(`twice-${id}`).querySelector(`.twice-${name}, .reasoning-${name}`);
 
 function renderReasoning() {
   const r = store.reasoning;
-  const box = $("reasoning-toggle-box");
-  const toggle = $("reasoning-toggle");
+  const button = $("twice-button");
+  const cloud = store.activeModel?.kind === "cloud";
+  $("twice-cloud").hidden = !cloud || r?.mode !== "toggle";
+  $("twice-cloud-warning").textContent = cloud ? store.activeModel.warning_text || "" : "";
+  const { model: of, text: cost } = store.twice.cost; // as part B's: never another model's
+  $("twice-cloud-cost").textContent = cloud && of === store.activeModel.id ? cost || "" : "";
+  // Greyed: a model that always or never reasons (why, from its capabilities, stays written),
+  // no model or a busy session (the « llm-busy » line), a request not answered yet.
+  const why = !r || !store.activeModel || r.mode === "toggle" ? "" : r.mode === "always" ? text("reasoning.always_text") : cannotCompare(r.reason_text);
+  const busy = busyReason();
+  setText($("reasoning-reason"), why);
+  const describedBy = why ? "reasoning-reason" : "llm-busy";
+  markBlocked(button, Boolean(why || busy) || anyPending(), describedBy, Boolean(why || busy));
   if (!r) return;
-  const always = r.mode === "always";
-  const can = r.mode === "toggle";
-  markBlocked(toggle, !can, "reasoning-reason", Boolean(r.reason_text) || always); // D1: the reason is written below
-  if (always) toggle.checked = true;
-  if (!can && !always) toggle.checked = false;
-  box.classList.toggle("is-disabled", !can);
-  $("reasoning-reason").textContent = always
-    ? text("reasoning.always_text")
-    : can
-      ? ""
-      : r.reason_text || "";
   $("reasoning-budget").textContent = [
     r.budget_text,
     text("reasoning.reserve_text", { reserve: decimals().format(r.reserve), count: r.reserve }),
@@ -2149,19 +2182,164 @@ function renderReasoning() {
     .join(" ");
 }
 
-function clearLanes() {
-  for (const id of ["lane-thinking", "lane-answer", "lane-thinking-count", "lane-answer-count"]) {
-    $(id).textContent = "";
-  }
-  $("lane-cut").hidden = true;
+// The capabilities' reason is a clause (« le gabarit n'a pas… ») or whole sentences.
+function cannotCompare(reason) {
+  return !reason || reason.endsWith(".") ? reason || "" : text("reasoning.unavailable_text", { raison: reason });
 }
 
-// The lanes read the token's decoded text by channel (tags dropped), never its bytes.
-function laneToken(p) {
-  for (const part of p.parts || []) {
-    const lane = part.channel === "reasoning" ? $("lane-thinking") : $("lane-answer");
-    lane.textContent += part.text;
+// Written only when it changes: renderBusy runs often.
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
+}
+
+// Two sides, `a` without thinking and `b` with it, emptied.
+function resetTwice() {
+  const lane = () => ({ started: null, ended: null, thinking: "", answer: "" });
+  store.twice.lanes = { a: lane(), b: lane() };
+  $("twice-differs").hidden = true;
+  for (const id of LANES) {
+    for (const name of ["sampling", "thought", "answer", "state", "figures", "note", "impact", "cut"]) {
+      const node = twiceNode(id, name);
+      node.textContent = "";
+      if (name === "impact" || name === "cut") node.hidden = true;
+    }
+    twiceNode(id, "state").classList.remove("is-error");
+    twiceNode(id, "thinking").hidden = true;
   }
+  twiceNode("b", "state").textContent = text("reasoning.waiting_text");
+}
+
+// What is said of a side's reflection: none asked, none received, or one that came anyway.
+function twiceNote(id) {
+  const lane = store.twice.lanes[id];
+  if (id === "a") return lane.thinking.trim() ? text("reasoning.despite_text") : lane.started ? text("reasoning.not_asked_text") : "";
+  return lane.ended && lane.started && !lane.thinking.trim() ? text("reasoning.none_received_text") : "";
+}
+
+// A side's tokens and duration, as the session counted them; never made up.
+function twiceFigures(lane) {
+  const p = lane.ended;
+  // Nothing received from a failed call: nothing was measured to say.
+  if (!lane.started || (p.status === "error" && !p.reasoning_tokens && !p.answer_tokens))
+    return text("reasoning.unmeasured_text");
+  return text("reasoning.figures_text", {
+    reflexion: channelCount(lane, "reasoning_tokens"),
+    reponse: channelCount(lane, "answer_tokens"),
+    duree: duration(p.duration_ms),
+  });
+}
+
+function twiceEnded(id, p) {
+  const lane = store.twice.lanes[id];
+  lane.ended = p;
+  const state = twiceNode(id, "state");
+  state.classList.toggle("is-error", p.status === "error");
+  const notRun = id === "b" && !lane.started && p.status === "cancelled";
+  const why = reflectionSays(lane);
+  const answered = Boolean(lane.answer.trim());
+  state.textContent = notRun
+    ? text("reasoning.not_run_text")
+    : [text(`generation.status.${p.status}`), p.message_text, answered && why].filter(Boolean).join(" ");
+  if (!answered && !notRun) twiceNode(id, "answer").textContent = why || text("reasoning.no_answer_text");
+  twiceNode(id, "figures").textContent = notRun ? "" : twiceFigures(lane);
+  const { line, note } = impactLine(p);
+  const impact = twiceNode(id, "impact");
+  impact.hidden = !line;
+  impact.textContent = line;
+  impact.title = note;
+  if (id === "a") {
+    if (p.status === "cancelled") return; // the second one's end says it
+    $("twice-status").textContent = text(p.status === "error" ? "reasoning.first_failed_text" : "reasoning.first_done_text");
+    twiceNode("b", "state").textContent = text("generation.running_text");
+    return;
+  }
+  const statuses = LANES.map((x) => store.twice.lanes[x].ended?.status);
+  const empty = LANES.some((x) => !store.twice.lanes[x].answer.trim());
+  const said = statuses.includes("cancelled") ? "stopped" : statuses.includes("error") ? "failed" : empty ? "empty" : "done";
+  $("twice-status").textContent = text(`reasoning.${said}_text`);
+  store.pending.twice = null;
+  renderBusy();
+}
+
+// One envelope of the page's own comparison.
+function twiceLaneEvent(envelope, id) {
+  const p = envelope.payload;
+  const lane = store.twice.lanes[id];
+  if (envelope.kind === "llm_generation_started") {
+    lane.started = p;
+    twiceNode(id, "sampling").textContent = samplingFr(p.sampling);
+    twiceNode(id, "state").textContent = text("generation.running_text");
+    const { a, b } = store.twice.lanes;
+    if (a.started && b.started) $("twice-differs").hidden = samplingFr(a.started.sampling) === samplingFr(b.started.sampling);
+  } else if (envelope.kind === "llm_token") {
+    for (const part of p.parts || []) {
+      const channel = part.channel === "reasoning" ? "thinking" : "answer";
+      const piece = leadingBlanksCut(lane[channel], part.text);
+      lane[channel] += part.text;
+      if (channel === "thinking") twiceNode(id, "thinking").hidden = !lane.thinking.trim();
+      twiceNode(id, channel === "thinking" ? "thought" : "answer").append(piece);
+    }
+  } else if (envelope.kind === "reasoning_cut") {
+    const cut = twiceNode(id, "cut");
+    cut.hidden = false;
+    cut.textContent = p.message_text;
+    return;
+  } else if (envelope.kind === "llm_generation_ended") {
+    twiceEnded(id, p);
+  } else {
+    return;
+  }
+  setText(twiceNode(id, "note"), twiceNote(id));
+}
+
+function twiceEvent(envelope) {
+  const run = store.twice;
+  const requestId = envelope.payload.request_id || envelope.step_id;
+  if (run.asking) run.held.push(envelope);
+  else if (run.id && requestId.startsWith(`${run.id}.`)) twiceLaneEvent(envelope, compareLane(requestId));
+}
+
+async function compareReasoning() {
+  const status = $("twice-status");
+  status.classList.remove("is-error");
+  renderReadingField();
+  if (readingProblem()) {
+    // Part B's field holds the question: the problem is said there, which takes the focus.
+    status.textContent = "";
+    $("reading-prompt").focus();
+    return;
+  }
+  const prompt = $("reading-prompt").value;
+  const sampling = samplingToSend();
+  status.textContent = text("reasoning.running_text");
+  Object.assign(store.twice, { id: null, asking: true, held: [] });
+  store.pending.twice = "…";
+  renderBusy();
+  const answer = await post("/api/intentions/llm_compare", {
+    prompt,
+    sampling_a: sampling,
+    sampling_b: sampling,
+    reasoning: false,
+    reasoning_b: true,
+  });
+  const held = store.twice.held;
+  Object.assign(store.twice, { asking: false, held: [] });
+  if (!answer.ok) {
+    status.classList.add("is-error");
+    status.textContent = refusalText(answer);
+    store.pending.twice = null;
+    renderBusy();
+    return;
+  }
+  store.twice.id = store.pending.twice = answer.body.request_id;
+  resetTwice();
+  $("twice-question").textContent = text("reasoning.question_text", {
+    modele: store.activeModel?.label || "",
+    question: prompt,
+  });
+  $("twice-body").hidden = false;
+  held.forEach(twiceEvent);
+  renderBusy();
 }
 
 // ---------- increment 4: the candidates of each token ----------
@@ -2322,6 +2500,7 @@ function applyEnvelope(envelope) {
     if (p.active_model !== undefined) store.activeModel = p.active_model;
     // S7: at rest, no generation is running: the button never stays blocked.
     if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
+    if (p.state === "idle" && store.pending.twice !== "…") store.pending.twice = null; // S8
     renderModel();
     renderBusy();
     refreshWitness(); // S5: a download's progress; a release of the witness emits nothing
@@ -2356,6 +2535,7 @@ function applyEnvelope(envelope) {
   if (envelope.kind === "llm_generation_started") store.dist.lost = true;
   if (compareLane(p.request_id || envelope.step_id)) {
     compareEvent(envelope);
+    twiceEvent(envelope); // S8: each part follows its own run's id only
     return;
   }
   switch (envelope.kind) {
@@ -2381,14 +2561,7 @@ function applyEnvelope(envelope) {
       // S7: a page reloaded mid-answer shows none of it rather than a part.
       if (p.request_id !== store.gen.id) break;
       renderToken(p);
-      laneToken(p);
       break;
-    case "reasoning_cut": {
-      const cut = $("lane-cut");
-      cut.hidden = false;
-      cut.textContent = p.message_text;
-      break;
-    }
     case "model_call_ended":
       if (envelope.step_id !== store.gen.id) break;
       renderCallEnded(p);
@@ -2537,6 +2710,8 @@ async function refreshWitness() {
   witnessAsked = null;
   if (body) {
     store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
+    store.twice.cost = { model: body.active_model?.id, text: body.compare_cost_text }; // S8
+    store.reasoning = body.reasoning; // S8: a model switch changes what part C may ask
     renderCloudNotice();
     store.layerModels = body.layer_models || []; // S24
     const changed = setWitness(body.witness);
@@ -2581,6 +2756,7 @@ async function refresh() {
   $("llm-prompt").maxLength = body.text_limit;
   store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
   store.layerModels = body.layer_models || []; // S24
+  store.twice.cost = { model: body.active_model?.id, text: body.compare_cost_text }; // S8
   setWitness(body.witness);
   store.sampling = body.sampling;
   store.reasoning = body.reasoning;
@@ -2593,7 +2769,6 @@ async function refresh() {
   renderModel();
   renderWitness();
   renderSampling();
-  renderReasoning();
   if (!store.load.timer) renderLastLoad();
   renderBusy();
   scheduleDistribution(0);
@@ -2663,6 +2838,8 @@ async function main() {
   $("generate-button").addEventListener("click", generate);
   $("stop-button").addEventListener("click", stopGeneration);
   $("reading-stop-button").addEventListener("click", stopGeneration);
+  $("twice-button").addEventListener("click", compareReasoning);
+  $("twice-stop-button").addEventListener("click", stopGeneration);
   $("witness-download").addEventListener("click", downloadWitness);
   $("witness-stop").addEventListener("click", stopGeneration);
   $("sampling-reset").addEventListener("click", resetSampling);

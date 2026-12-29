@@ -424,6 +424,7 @@ class LlmCompareIntention(BaseModel):
     # K4: « Deux fois à température 0 »: A's settings at temperature 0 for both, B's ignored.
     twice_zero: bool = False
     engine: LabEngine = "active"  # S3
+    reasoning_b: bool | None = None  # S8: B's own reasoning; absent, as A's
 
 
 class LlmStepIntention(BaseModel):
@@ -883,6 +884,7 @@ def create_app(
                 candidates=intention.candidates,
                 twice_zero=intention.twice_zero,
                 engine=intention.engine,
+                reasoning_b=intention.reasoning_b,
             )
         except SendRefused as refused:
             raise HTTPException(

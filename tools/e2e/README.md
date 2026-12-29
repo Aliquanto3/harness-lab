@@ -570,10 +570,14 @@ Vérifications ajoutées aux scénarios existants :
   session est revenue en `idle`. Capture `53-llm-nu-generation.jpg`. (6) La Vue humain de
   l'atelier a le même nombre de bulles. Incrément 3 : après le passage au faux llama-server,
   la section « Chargement du modèle » montre les étapes, dont « Connexion à llama-server », leur
-  durée, « dans son propre processus » et « En local : RAM du CPU, pas de GPU » ; le raisonnement
-  coché sur le faux llama-server (gabarit Qwen3.5) : réserve de 1 536, le couloir « Réflexion »
-  contient « Je réfléchis. » et le couloir « Réponse » la réponse. Capture
-  `54-llm-nu-chargement-raisonnement.jpg`. Incrément 4 : sur le faux cloud A puis sur le faux llama-server,
+  durée, « dans son propre processus » et « En local : RAM du CPU, pas de GPU » ; S8 (`_lab_compare`,
+  partie C) : « Comparer sans et avec réflexion » sur le faux llama-server (gabarit Qwen3.5) : à
+  gauche aucune réflexion, à droite « Je réfléchis. » puis la réponse, tokens et durée, mêmes
+  réglages ; question écrite en texte ; ni l'étape 4, ni la partie B, ni un second onglet, ni la page
+  rechargée ne la reçoivent ; colonnes l'une sous l'autre à 390 px ; « Arrêter » pendant la première
+  (la seconde « n'a pas eu lieu ») ; bouton grisé avec sa raison pour un modèle qui raisonne
+  toujours ou jamais. Captures `54-llm-nu-raisonnement-sans-puis-avec.jpg` et `-390.jpg`.
+  Incrément 4 : sur le faux cloud A puis sur le faux llama-server,
   la page n'a plus de case « tokens candidats » (S6) ; la raison du refus nomme le fournisseur ou « llama-server »,
   et un appel direct qui les demande reçoit 409 (l'affichage des candidats passe par pytest :
   aucun moteur en processus dans le parcours). (7) Retour au faux cloud A, puis `/llm` dit « aucune
