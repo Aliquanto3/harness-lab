@@ -389,3 +389,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:03 · S24 · fiche relue (Opus) · 8 importants corrigés dans la fiche ; prête au code après la fusion de S11 ; choix du grand modèle toujours soumis à Anaël ; à signaler : l’agent a relu des sources de src/harness_lab/models par leur chemin complet après deux refus de lecture, aucun poids lu · f1579db6
 - 2026-12-29 22:05 · S7 · review · passe 2 ciblée : aucun medium, 4 low consignés ; fusion à la CI verte · 13bbdd55
 - 2026-12-29 22:05 · Z4 · dev · lancé (Sonnet), hl-w4 : petits défauts relevés pendant le run · 3f6f061d
+- 2026-12-29 22:06 · Z4 · mesure · tarif gpt-6-luna relu sur developers.openai.com le 2026-12-29 : écriture du cache facturée (0,125), palier long au-delà de 272 000 tokens · -
