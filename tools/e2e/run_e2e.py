@@ -19499,6 +19499,68 @@ def _rag_lab_context(r: Run, headroom: bool) -> None:
         )
 
 
+def _rag_eval_exercise(r: Run) -> None:
+    """S30: judge first. Before the answer, no verdict of the three questions is in the page;
+    « Non » on the badge says the local judge was wrong; the answer can be changed and the
+    exercise started again. Height at 1366 x 768, nothing unfolded."""
+    page = r.page
+    page.set_viewport_size({"width": 1366, "height": 768})
+    height = page.evaluate("() => document.documentElement.scrollHeight")
+    r.check(
+        height <= 2.5 * 768,
+        "Évaluer : à 1366 x 768, rien de déplié, deux écrans et demi au plus",
+        f"{height} px = {height / 768:.2f} écrans",
+    )
+    result = page.locator("#rag-eval-ex-result")
+    badge = (
+        '#rag-eval-table tr[data-source="recorded"][data-question="q_fact_badge"]'
+        '[data-preset="dense"] td[data-criterion="accuracy"]'
+    )
+    r.check(
+        result.evaluate("e => e.childElementCount") == 0
+        and page.locator(f"{badge} [data-agreement], {badge} .rag-eval-ref").count() == 0
+        and "Caché" in page.locator(badge).text_content(),
+        "Évaluer : avant la réponse, ni référence ni juges dans la page (encart et tableau)",
+    )
+    said = "e => [...e.querySelectorAll('dd')].map(d => d.textContent)"
+    page.focus('#rag-eval-ex button[data-verdict="no"]')
+    page.keyboard.press("Enter")
+    r.check(
+        result.evaluate(said) == ["Non", "Non", "Oui", "Non"]
+        and "Le juge local s'est trompé" in result.inner_text()
+        and page.evaluate("() => document.activeElement?.dataset.verdict") == "no"
+        and page.locator(f"{badge} .rag-eval-ref").count() == 1,
+        "Évaluer : « Non » : Vous Non, Référence Non, local Oui, cloud Non, le local s'est trompé",
+        result.inner_text(),
+    )
+    page.click('#rag-eval-ex button[data-verdict="yes"]')
+    r.check(
+        result.evaluate(said)[0] == "Oui" and "Vous vous écartez" in result.inner_text(),
+        "Évaluer : on change d'avis, l'écart à la référence est dit",
+    )
+    page.click('#rag-eval-ex-nav [data-nav="next"]')
+    r.check(
+        result.evaluate("e => e.childElementCount") == 0
+        and page.evaluate("() => document.activeElement?.className") == "rag-eval-ex-question",
+        "Évaluer : question suivante, sans verdict, le focus sur la question",
+    )
+    page.click('#rag-eval-ex-nav [data-nav="restart"]')
+    r.check(
+        "Question 1 sur 3" in page.inner_text("#rag-eval-ex")
+        and result.evaluate("e => e.childElementCount") == 0
+        and page.locator('#rag-eval-ex button[aria-pressed="true"]').count() == 0
+        and page.locator(f"{badge} .rag-eval-ref").count() == 0,
+        "Évaluer : « Recommencer » efface les réponses et recache les verdicts",
+    )
+    encart = page.inner_text("#rag-eval-encart")
+    r.check(
+        "écrites à la main" in encart and "reste à valider" in encart,
+        "Évaluer : l'encart dit les données écrites à la main, la référence à valider",
+        encart,
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def s_rag_lab_evaluate(r: Run) -> None:
     """V1.2 story 15 (CAP-11), after `rag` and `rag_rerank`: the Évaluer tab without any run (the
     banner « Démonstration, pas un banc » with n, the recorded set's table with a written-out
@@ -19530,6 +19592,15 @@ def s_rag_lab_evaluate(r: Run) -> None:
             banner.is_visible() and banner.evaluate("e => !e.closest('details')"),
             "Évaluer : le bandeau est visible en permanence, hors de tout volet repliable",
         )
+        _rag_eval_exercise(r)
+        # S30: the folds opened with the keyboard before reading what they hold.
+        for fold in ("#rag-eval-detail", "#rag-eval-traps-box"):
+            page.focus(f"{fold} > summary")
+            page.keyboard.press("Enter")
+        r.check(
+            page.locator("#rag-eval-detail[open], #rag-eval-traps-box[open]").count() == 2,
+            "Évaluer : les deux replis s'ouvrent au clavier",
+        )
         table = page.locator("#rag-eval-table")
         r.check(
             page.locator('#rag-eval-table tr[data-source="recorded"]').count() == 20
@@ -19554,7 +19625,7 @@ def s_rag_lab_evaluate(r: Run) -> None:
             and "@k" in page.inner_text("#rag-eval-terms")
             and "MRR" in page.inner_text("#rag-eval-terms")
             and "GBNF" in page.inner_text("#rag-eval-terms"),
-            "Évaluer : la question posée, les barres et les trois termes expliqués en tête",
+            "Évaluer : les barres, puis dans le détail la question posée et les trois termes",
         )
         # S23: each bar as wide as its value, measured on its track (within 2 points).
         widths = page.eval_on_selector_all(
@@ -19616,6 +19687,13 @@ def s_rag_lab_evaluate(r: Run) -> None:
             not [e for e in r.ev.since(seq) if e["kind"].startswith(("rag_lab_", "model_"))],
             "pièges : rejoués sans événement de l'atelier (ni modèle, ni exécution)",
         )
+
+        # S30: a direct link opens its fold.
+        for part, fold in (("traps", "rag-eval-traps-box"), ("table", "rag-eval-detail")):
+            page.evaluate(f"() => {{ document.getElementById('{fold}').open = false; }}")
+            page.evaluate(f"() => {{ location.hash = '#evaluate/{part}'; }}")
+            expect(page.locator(f"#{fold}[open]")).to_have_count(1, timeout=5000)
+        r.check(True, "Évaluer : #evaluate/traps et #evaluate/table ouvrent leur repli")
 
         # A finished run of a prepared question joins the table and n.
         questions = r.api("GET", "/api/rag_lab").json()["questions"]

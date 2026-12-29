@@ -6,6 +6,55 @@
 # passe `provenance.kind` à `recorded` avec sa date. Les annotations (`annotated_by: draft`) sont
 # proposées par le développeur, à valider par Anaël.
 texts:
+  task:
+    todo_text: 'Bewerten Sie selbst eine Antwort und vergleichen Sie dann mit zwei Richtern.'
+    keep_text: 'Ein Modell kann ein anderes bewerten, aber es irrt sich auch. Darum vergleicht man mit einer Referenz, die ein Mensch prüfen muss.'
+  exercise:
+    title_text: 1. Jetzt urteilen Sie
+    progress_text: Frage {i} von {n}
+    expected_text: 'Erwartete Antwort:'
+    answer_text: 'Antwort des RAG:'
+    ask_text: Ist sie richtig?
+    you_text: Sie
+    local_text: Lokaler Richter
+    cloud_text: Cloud-Richter
+    you_agree_text: Sie haben wie die Referenz geantwortet.
+    you_differ_text: 'Sie weichen von der Referenz ab: Sie sagen „{you}“, die Referenz sagt „{reference}“.'
+    all_right_text: Beide Richter stimmen mit der Referenz überein.
+    right_local_text: Der lokale Richter stimmt mit der Referenz überein.
+    right_cloud_text: Der Cloud-Richter stimmt mit der Referenz überein.
+    wrong_local_text: 'Der lokale Richter hat sich geirrt: Er sagt „{verdict}“, die Referenz sagt „{reference}“.'
+    wrong_cloud_text: 'Der Cloud-Richter hat sich geirrt: Er sagt „{verdict}“, die Referenz sagt „{reference}“.'
+    silent_local_text: Der lokale Richter hat kein lesbares Urteil abgegeben.
+    silent_cloud_text: Der Cloud-Richter hat kein lesbares Urteil abgegeben.
+    previous_text: Vorherige Frage
+    next_text: Nächste Frage
+    restart_text: Neu beginnen
+    hidden_text: Verborgen, bis Sie unter „Jetzt urteilen Sie“ geantwortet haben.
+  compare:
+    title_text: 2. Welches RAG antwortet am besten?
+    hint_text: Dieselben Fragen, zwei Arten zu suchen. Ein voller Balken ist 1, das Maximum.
+    presets:
+      dense_text: 'Dense: nach der Bedeutung'
+      hybrid_text: 'Hybrid: nach Bedeutung und Wörtern'
+    measures:
+      recall_at_k:
+        title_text: Wird die richtige Passage gefunden?
+        name_text: 'Recall@k, ohne Richter gemessen'
+      accuracy:
+        title_text: Ist die Antwort richtig?
+        name_text: Richtigkeit, von der Referenz benotet
+      faithfulness:
+        title_text: Bleibt sie bei den Passagen?
+        name_text: Treue, von der Referenz benotet
+    absent_text: keine Messung
+  encart:
+    constructed_text: 'Von Hand geschriebene Daten zur Vorführung: Noch wurde kein Modell ausgeführt.'
+    recorded_text: Antworten und Noten aufgezeichnet am {date} mit {local} und {cloud}.
+    draft_text: Die Referenz muss noch geprüft werden.
+    human_text: Die Referenz wurde von {by} annotiert.
+    few_text: So wenige Fragen reichen für einen Schluss nicht aus.
+  detail_title_text: 'Alle Details: {n} Fragen, {c} Kriterien, {j} Richter'
   title_text: 'Bewerten: Richter gegen die Referenz'
   hint_text: 'Für jede vorbereitete Frage, Architektur und jedes Kriterium: das Urteil jedes Richters,
     die Referenzannotation, Übereinstimmung oder Abweichung. Mittelwerte gibt es nur in diesem Tab, immer
@@ -81,13 +130,10 @@ texts:
       partly_text: Die Antwort schwankt zwischen Verweigern und Antworten.
       no_text: Die Antwort erfindet etwas, statt zu verweigern.
   summary:
-    title_text: Auf einen Blick
     question_title_text: Gestellte Frage
     question_recorded_text: Frage aus dem aufgezeichneten Satz (noch kein Durchlauf in dieser Sitzung)
     question_free_text: 'freie Frage, nicht im Satz: die Balken beziehen sich auf die Fragen des Satzes'
     none_text: Keine Frage anzuzeigen.
-    hint_text: 'Ein Balken pro Architektur und Maß, berechnet über die {n} Fragen des Satzes; der Wert steht daneben (1 = am besten). Die Details folgen weiter unten.'
-    no_value_text: nicht zutreffend
   terms:
     title_text: Drei Begriffe
     recall_text: '[[g:recall_at_k|Recall@k]]: der Anteil der richtigen Textstellen, der unter den ersten k Suchergebnissen gefunden wird (1 = alle gefunden).'
@@ -193,6 +239,14 @@ texts:
       answer: 'Antwort:'
       expected: 'Erwartete Antwort:'
     format: 'Antworte nur mit einem JSON-Objekt {"verdict": "yes|partly|no", "why": "ein Satz"}.'
+# S30 : l'exercice « À vous de juger » (mêmes questions dans les trois langues).
+exercise:
+  criterion: accuracy
+  preset: dense
+  questions:
+  - q_fact_badge
+  - q_fact_sauvegarde
+  - q_fact_pwd
 refusal_markers:
 - ich weiß es nicht
 - nicht abgedeckt

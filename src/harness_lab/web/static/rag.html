@@ -345,46 +345,57 @@
       </section>
     </div>
     <div id="rag-panel-evaluate" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-evaluate" hidden>
-      <p class="rag-note rag-todo" data-text="todo.evaluate_text"></p>
+      <div id="rag-eval-task"></div>
       <!-- V1.2 story 15 (CAP-11): the judges against the reference, the aggregates, the traps.
            The shell still writes its « à venir » text into this note; it stays hidden. -->
       <p class="rag-note rag-soon" hidden></p>
       <p class="rag-eval-banner" id="rag-eval-banner" role="status"></p>
-      <section class="rag-section" aria-labelledby="rag-eval-summary-title" id="rag-eval-summary-box">
-        <h3 class="rag-cost-title" id="rag-eval-summary-title"></h3>
-        <p class="rag-eval-question"><strong id="rag-eval-question-label"></strong> <span id="rag-eval-question"></span></p>
-        <p class="rag-note" id="rag-eval-summary-hint"></p>
+      <!-- S30: judge first, then compare; the rest is folded. -->
+      <section class="rag-section" aria-labelledby="rag-eval-ex-title">
+        <h2 class="rag-section-title" id="rag-eval-ex-title"></h2>
+        <div class="rag-eval-ex" id="rag-eval-ex"></div>
+        <div id="rag-eval-ex-result" role="status"></div>
+        <div class="rag-copy-buttons" id="rag-eval-ex-nav"></div>
+      </section>
+      <section class="rag-section" aria-labelledby="rag-eval-cmp-title">
+        <h2 class="rag-section-title" id="rag-eval-cmp-title"></h2>
+        <p class="rag-note" id="rag-eval-cmp-hint"></p>
         <div id="rag-eval-bars"></div>
-        <h4 class="rag-cost-title" id="rag-eval-terms-title"></h4>
-        <ul class="rag-eval-terms" id="rag-eval-terms"></ul>
+        <p class="rag-eval-encart" id="rag-eval-encart"></p>
       </section>
-      <section class="rag-section" aria-labelledby="rag-eval-title">
-        <h2 class="rag-section-title" id="rag-eval-title"></h2>
-        <p class="rag-note" id="rag-eval-hint"></p>
-        <p class="rag-note" id="rag-eval-provenance"></p>
-        <p class="rag-note" id="rag-eval-translated" hidden></p>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-eval-panel-title">
-        <h3 class="rag-cost-title" id="rag-eval-panel-title"></h3>
-        <div id="rag-eval-panel"></div>
-      </section>
-      <section class="rag-section" aria-label="Tableau" id="rag-eval-table-box">
-        <div class="rag-eval-scroll" id="rag-eval-table"></div>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-eval-aggs-title">
-        <h3 class="rag-cost-title" id="rag-eval-aggs-title"></h3>
-        <div id="rag-eval-aggs"></div>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-eval-traps-title">
-        <h3 class="rag-cost-title" id="rag-eval-traps-title"></h3>
+      <details class="rag-details rag-eval-fold" id="rag-eval-detail">
+        <summary id="rag-eval-detail-summary"></summary>
+        <section class="rag-section" aria-labelledby="rag-eval-title">
+          <h3 class="rag-cost-title" id="rag-eval-title"></h3>
+          <p class="rag-note" id="rag-eval-hint"></p>
+          <p class="rag-note" id="rag-eval-provenance"></p>
+          <p class="rag-note" id="rag-eval-translated" hidden></p>
+          <p class="rag-eval-question"><strong id="rag-eval-question-label"></strong> <span id="rag-eval-question"></span></p>
+          <h4 class="rag-cost-title" id="rag-eval-terms-title"></h4>
+          <ul class="rag-eval-terms" id="rag-eval-terms"></ul>
+        </section>
+        <section class="rag-section" aria-labelledby="rag-eval-panel-title" id="rag-eval-panel-box">
+          <h3 class="rag-cost-title" id="rag-eval-panel-title"></h3>
+          <div id="rag-eval-panel"></div>
+        </section>
+        <section class="rag-section" aria-label="Tableau" id="rag-eval-table-box">
+          <div class="rag-eval-scroll" id="rag-eval-table"></div>
+        </section>
+        <section class="rag-section" aria-labelledby="rag-eval-aggs-title" id="rag-eval-aggs-box">
+          <h3 class="rag-cost-title" id="rag-eval-aggs-title"></h3>
+          <div id="rag-eval-aggs"></div>
+        </section>
+        <section class="rag-section" aria-labelledby="rag-eval-sheet-title" id="rag-eval-sheet-box">
+          <h3 class="rag-cost-title" id="rag-eval-sheet-title"></h3>
+          <p class="rag-note" id="rag-eval-sheet"></p>
+        </section>
+      </details>
+      <details class="rag-details rag-eval-fold" id="rag-eval-traps-box">
+        <summary id="rag-eval-traps-title"></summary>
         <p class="rag-note" id="rag-eval-traps-hint"></p>
-        <div class="rag-copy-buttons" id="rag-eval-traps" role="group"></div>
+        <div class="rag-copy-buttons" id="rag-eval-traps" role="group" aria-labelledby="rag-eval-traps-title"></div>
         <div id="rag-eval-trap" aria-live="polite"></div>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-eval-sheet-title">
-        <h3 class="rag-cost-title" id="rag-eval-sheet-title"></h3>
-        <p class="rag-note" id="rag-eval-sheet"></p>
-      </section>
+      </details>
     </div>
     <div id="rag-panel-sheets" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-sheets" hidden>
       <p class="rag-note rag-todo" data-text="todo.sheets_text"></p>

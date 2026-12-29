@@ -1,10 +1,13 @@
 // V1.2 story 15 (CAP-11), tab « evaluate »: the judges against the reference annotation, the
-// aggregates with their n, and the four traps of the judges. The figures are the session's
+// aggregates with their n, and the four traps of the judges. S30: the person judges three answers
+// first (no verdict is put in the page before theirs), then the two searches in bars; the rest is
+// folded, and `#evaluate/<part>` opens its fold. The figures are the session's
 // (`/api/rag_lab/evaluation`, AD-1): the page sends the finished runs it holds, receives the
 // table and the aggregates, and draws them. The one view that averages; the banner « Démonstration,
 // pas un banc » is outside every folding section. Registered with the shell (`registerTab`).
 
 import { withTabLinks } from "./tab-chip.js";
+import { fillTaskBox } from "./task-box.js";
 import { $, el, quote, registerTab, store } from "./rag.js";
 import { whileLoading } from "./rag-loading.js";
 
@@ -15,7 +18,13 @@ const ev = {
   trap: null, // the trap shown
   notice: null, // { text, error } of the last judgment asked
   busy: false,
+  at: 0, // the question of the exercise shown
+  mine: new Map(), // question_id -> the person's verdict (lost at reload)
+  built: "", // the exercise question drawn, so that a redraw keeps the focus
+  said: "", // the result drawn, so that it is not announced again
 };
+
+const VERDICTS = ["yes", "partly", "no"];
 
 const fill = (template, values = {}) => String(template ?? "").replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 
@@ -31,6 +40,8 @@ const number = (value) =>
     : new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 2 }).format(value);
 
 const verdictText = (verdict) => t(`verdicts.${verdict}`);
+// S30: a verdict alone, on a button or in its box, starts with a capital.
+const verdictLabel = (verdict) => verdictText(verdict).replace(/^./, (c) => c.toUpperCase());
 const roleText = (role) => t(`roles.${role}`);
 const judgeName = (role, cell) => cell?.judge_label || ev.body?.judges?.[role]?.label || roleText(role);
 
@@ -142,9 +153,17 @@ function agreementLine(role, judged, reference) {
   return line;
 }
 
-function cellOf(criterion, cell) {
+const toJudge = (row, criterion) =>
+  row.source === "recorded" &&
+  ev.body.exercise.some((x) => x.question_id === row.question_id && x.preset === row.preset && x.criterion === criterion && !ev.mine.has(x.question_id));
+
+function cellOf(criterion, cell, hidden) {
   const td = el("td", "rag-eval-cell");
   td.dataset.criterion = criterion;
+  if (hidden) {
+    td.append(el("span", "rag-note", t("exercise.hidden_text")));
+    return td;
+  }
   if (!cell.applicable) {
     td.append(el("span", "rag-note", t("not_applicable_text")));
     return td;
@@ -183,7 +202,7 @@ function drawTable() {
       metrics.append(el("div", "rag-num", `${label} : ${value === null ? t("not_applicable_text") : number(value)}`));
     }
     tr.append(metrics);
-    for (const criterion of criteria) tr.append(cellOf(criterion, row.cells[criterion]));
+    for (const criterion of criteria) tr.append(cellOf(criterion, row.cells[criterion], toJudge(row, criterion)));
     body.append(tr);
   }
   table.append(body);
@@ -271,37 +290,203 @@ const asked = () => {
 };
 
 function drawBars() {
-  const { aggregates } = ev.body.table;
-  const list = el("ul", "rag-eval-bars");
-  for (const a of aggregates.filter((x) => x.who === "metric" || x.who === "reference")) {
-    const measure = a.measure === "recall_at_k" ? t("recall_text", { k: "k" }) : a.measure === "reciprocal_rank" ? t("mrr_text") : t(`criteria.${a.measure}.label_text`);
-    const who = a.who === "metric" ? "" : ` · ${t("aggregates.who.reference")}`;
-    const item = el("li", "rag-eval-bar");
-    item.dataset.measure = a.measure;
-    item.dataset.preset = a.preset;
-    const track = el("span", "rag-eval-bar-track");
-    const fill = el("span", "rag-eval-bar-fill");
-    const share = a.value === null || a.value === undefined ? 0 : Math.max(0, Math.min(1, a.value));
-    fill.style.width = `${Math.round(share * 100)}%`;
-    track.append(fill);
-    const value = a.value === null || a.value === undefined ? t("summary.no_value_text") : `${number(a.value)} (${t("aggregates.n_text", { n: a.n })})`;
-    item.append(el("span", "", `${a.preset} · ${measure}${who}`), track, el("span", "rag-eval-bar-value rag-num", value));
-    if (a.too_few) item.append(el("span", "rag-cmp-mark rag-eval-bar-few", t("aggregates.too_few_text")));
-    list.append(item);
+  const groups = [];
+  for (const { measure, rows } of ev.body.compare) {
+    const list = el("ul", "rag-eval-bars");
+    list.dataset.measure = measure;
+    for (const row of rows) {
+      const item = el("li", "rag-eval-bar");
+      item.dataset.preset = row.preset;
+      const track = el("span", "rag-eval-bar-track");
+      track.setAttribute("aria-hidden", "true"); // the value is written beside it
+      const bar = el("span", "rag-eval-bar-fill");
+      const missing = row.value === null || row.value === undefined;
+      bar.style.width = `${missing ? 0 : Math.round(Math.max(0, Math.min(1, row.value)) * 100)}%`;
+      track.append(bar);
+      const value = missing ? t("compare.absent_text") : `${number(row.value)} (${t("aggregates.n_text", { n: row.n })})`;
+      item.append(el("span", "", t(`compare.presets.${row.preset}_text`) || row.preset), track, el("span", "rag-eval-bar-value rag-num", value));
+      if (!missing && row.too_few) item.append(el("span", "rag-cmp-mark rag-eval-bar-few", t("aggregates.too_few_text")));
+      list.append(item);
+    }
+    const group = el("div", "rag-eval-measure");
+    group.append(
+      el("h3", "rag-cost-title", t(`compare.measures.${measure}.title_text`)),
+      el("p", "rag-note", t(`compare.measures.${measure}.name_text`)),
+      list,
+    );
+    groups.push(group);
   }
-  return list;
+  return groups;
+}
+
+// Where the figures come from: said from the data, never assumed.
+function encartText() {
+  const p = ev.body.provenance;
+  const a = ev.body.annotation;
+  const names = { local: ev.body.judges.local.label, cloud: ev.body.judges.cloud.label };
+  return [
+    p.kind === "recorded" ? t("encart.recorded_text", { date: p.recorded_on, ...names }) : t("encart.constructed_text"),
+    a.annotated_by === "draft" ? t("encart.draft_text") : t("encart.human_text", { by: a.annotated_by }),
+    t("encart.few_text"),
+  ].join(" ");
+}
+
+// ----- the exercise (S30): the person's verdict first -----
+
+function answerWith(verdict) {
+  const item = ev.body.exercise[ev.at];
+  ev.mine.set(item.question_id, verdict);
+  draw();
+}
+
+function goTo(index) {
+  ev.at = index;
+  draw();
+  $("rag-eval-ex").querySelector(".rag-eval-ex-question")?.focus();
+}
+
+function drawQuestion(item) {
+  const key = `${ev.body.lang}/${item.question_id}`;
+  const host = $("rag-eval-ex");
+  if (ev.built !== key) {
+    ev.built = key;
+    const question = el("h3", "rag-eval-ex-question");
+    question.tabIndex = -1;
+    question.append(el("span", "rag-note", t("exercise.progress_text", { i: ev.at + 1, n: ev.body.exercise.length })), " ", item.question_text);
+    const line = (label, text) => {
+      const p = el("p", "rag-eval-ex-line");
+      p.append(el("strong", "", t(`exercise.${label}`)), " ", text);
+      return p;
+    };
+    const group = el("div", "rag-eval-ex-choices");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-labelledby", "rag-eval-ex-ask");
+    const ask = el("strong", "", t("exercise.ask_text"));
+    ask.id = "rag-eval-ex-ask";
+    group.append(ask);
+    for (const verdict of VERDICTS) {
+      const button = el("button", "rag-button-secondary", verdictLabel(verdict));
+      button.type = "button";
+      button.dataset.verdict = verdict;
+      button.addEventListener("click", () => answerWith(verdict));
+      group.append(button);
+    }
+    host.replaceChildren(question, line("expected_text", item.expected_answer_text), line("answer_text", item.answer_text), group);
+  }
+  const mine = ev.mine.get(item.question_id);
+  for (const button of host.querySelectorAll("button[data-verdict]")) button.setAttribute("aria-pressed", String(button.dataset.verdict === mine));
+}
+
+// Who got it wrong: the judges by the session's `agreement`, the person against the same reference.
+function judgedSentences(item, mine) {
+  const reference = verdictText(item.reference);
+  const out = [
+    mine === item.reference ? t("exercise.you_agree_text") : t("exercise.you_differ_text", { you: verdictText(mine), reference }),
+  ];
+  const roles = ["local", "cloud"];
+  if (roles.every((role) => item.judges[role]?.agreement === "agree")) return [...out, t("exercise.all_right_text")];
+  for (const role of roles) {
+    const judged = item.judges[role];
+    if (judged?.agreement === "disagree") out.push(t(`exercise.wrong_${role}_text`, { verdict: verdictText(judged.verdict), reference }));
+    else if (judged?.agreement === "agree") out.push(t(`exercise.right_${role}_text`));
+    else out.push(t(`exercise.silent_${role}_text`));
+  }
+  return out;
+}
+
+function drawResult(item) {
+  const host = $("rag-eval-ex-result");
+  const mine = ev.mine.get(item.question_id);
+  const key = mine ? `${ev.body.lang}/${item.question_id}/${mine}` : "";
+  if (ev.said === key) return;
+  ev.said = key;
+  if (!mine) {
+    host.replaceChildren();
+    return;
+  }
+  const list = el("dl", "rag-eval-who-said");
+  for (const [who, label, verdict] of [
+    ["you", t("exercise.you_text"), mine],
+    ["reference", t("reference_text"), item.reference],
+    ["local", t("exercise.local_text"), item.judges.local?.verdict],
+    ["cloud", t("exercise.cloud_text"), item.judges.cloud?.verdict],
+  ]) {
+    const cell = el("div");
+    cell.dataset.who = who;
+    cell.append(el("dt", "", label), el("dd", "", verdict ? verdictLabel(verdict) : t("agreement.none_text")));
+    list.append(cell);
+  }
+  host.replaceChildren(list, ...judgedSentences(item, mine).map((said) => el("p", "rag-eval-ex-said", said)));
+}
+
+function drawNav() {
+  const host = $("rag-eval-ex-nav");
+  const last = ev.body.exercise.length - 1;
+  const key = `${ev.body.lang}/${ev.at}/${ev.mine.size > 0}`;
+  if (host.dataset.built === key) return;
+  host.dataset.built = key;
+  const button = (id, label, onClick) => {
+    const b = el("button", "rag-button-secondary", t(`exercise.${label}`));
+    b.type = "button";
+    b.dataset.nav = id;
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const buttons = [];
+  if (ev.at > 0) buttons.push(button("previous", "previous_text", () => goTo(ev.at - 1)));
+  if (ev.at < last) buttons.push(button("next", "next_text", () => goTo(ev.at + 1)));
+  if (ev.mine.size) {
+    buttons.push(
+      button("restart", "restart_text", () => {
+        ev.mine.clear();
+        goTo(0);
+      }),
+    );
+  }
+  host.replaceChildren(...buttons);
+}
+
+function drawExercise() {
+  const item = ev.body.exercise[ev.at];
+  $("rag-eval-ex-title").textContent = t("exercise.title_text");
+  drawQuestion(item);
+  drawResult(item);
+  drawNav();
 }
 
 function drawSummary() {
-  $("rag-eval-summary-title").textContent = t("summary.title_text");
   $("rag-eval-question-label").textContent = t("summary.question_title_text");
   const q = asked();
   $("rag-eval-question").textContent = q ? `${quote(q.text)}${q.note ? ` (${t(q.note)})` : ""}` : t("summary.none_text");
-  $("rag-eval-summary-hint").textContent = t("summary.hint_text", { n: ev.body.table.n });
-  $("rag-eval-bars").replaceChildren(drawBars());
   $("rag-eval-terms-title").textContent = t("terms.title_text");
   $("rag-eval-terms").replaceChildren(...["recall_text", "mrr_text", "gbnf_text"].map((key) => el("li", "", t(`terms.${key}`))));
 }
+
+// ----- the direct links to the folded parts -----
+
+const PARTS = {
+  detail: "rag-eval-detail",
+  panel: "rag-eval-panel-box",
+  table: "rag-eval-table-box",
+  aggregates: "rag-eval-aggs-box",
+  sheet: "rag-eval-sheet-box",
+  traps: "rag-eval-traps-box",
+};
+
+function openPart() {
+  const [tab, part] = location.hash.replace(/^#/, "").split("/");
+  const target = tab === "evaluate" && Object.hasOwn(PARTS, part ?? "") ? $(PARTS[part]) : null;
+  if (!target) return;
+  const fold = target.closest("details");
+  fold.open = true;
+  const focused = target === fold ? fold.querySelector("summary") : target;
+  if (focused !== target.querySelector("summary")) focused.tabIndex = -1;
+  focused.scrollIntoView({ block: "start" });
+  focused.focus({ preventScroll: true });
+}
+
+// After the shell's own `hashchange`, which shows the panel.
+window.addEventListener("hashchange", () => setTimeout(openPart));
 
 // ----- judging one run, one criterion, one judge -----
 
@@ -463,6 +648,13 @@ function draw() {
   if (!ev.body?.texts) return;
   const table = ev.body.table;
   $("rag-eval-banner").textContent = t("banner_text", { n: table.n, a: table.architectures.length, j: table.judges_n });
+  fillTaskBox($("rag-eval-task"), { todo: t("task.todo_text"), keep: t("task.keep_text") });
+  drawExercise();
+  $("rag-eval-cmp-title").textContent = t("compare.title_text");
+  $("rag-eval-cmp-hint").textContent = t("compare.hint_text");
+  $("rag-eval-bars").replaceChildren(...drawBars());
+  $("rag-eval-encart").textContent = encartText();
+  $("rag-eval-detail-summary").textContent = t("detail_title_text", { n: table.n, c: ev.body.criteria.length, j: table.judges_n });
   drawSummary();
   $("rag-eval-title").textContent = t("title_text");
   $("rag-eval-hint").textContent = t("hint_text");
@@ -493,6 +685,7 @@ async function load() {
   }
   draw();
   await refresh(true);
+  if (ev.body) openPart();
 }
 
 function render() {

@@ -6,6 +6,55 @@
 # passe `provenance.kind` à `recorded` avec sa date. Les annotations (`annotated_by: draft`) sont
 # proposées par le développeur, à valider par Anaël.
 texts:
+  task:
+    todo_text: 'Notez une réponse vous-même, puis comparez avec deux juges.'
+    keep_text: 'Un modèle peut noter un autre modèle, mais il se trompe aussi. On compare donc à une référence, qu''une personne doit relire.'
+  exercise:
+    title_text: 1. À vous de juger
+    progress_text: Question {i} sur {n}
+    expected_text: 'Réponse attendue :'
+    answer_text: 'Réponse du RAG :'
+    ask_text: Est-elle exacte ?
+    you_text: Vous
+    local_text: Juge local
+    cloud_text: Juge cloud
+    you_agree_text: Vous avez répondu comme la référence.
+    you_differ_text: 'Vous vous écartez de la référence : vous dites « {you} », elle dit « {reference} ».'
+    all_right_text: Les deux juges sont d'accord avec la référence.
+    right_local_text: Le juge local est d'accord avec la référence.
+    right_cloud_text: Le juge cloud est d'accord avec la référence.
+    wrong_local_text: 'Le juge local s''est trompé : il dit « {verdict} », la référence dit « {reference} ».'
+    wrong_cloud_text: 'Le juge cloud s''est trompé : il dit « {verdict} », la référence dit « {reference} ».'
+    silent_local_text: Le juge local n'a pas donné de verdict lisible.
+    silent_cloud_text: Le juge cloud n'a pas donné de verdict lisible.
+    previous_text: Question précédente
+    next_text: Question suivante
+    restart_text: Recommencer
+    hidden_text: Caché tant que vous n'avez pas répondu dans « À vous de juger ».
+  compare:
+    title_text: 2. Quel RAG répond le mieux ?
+    hint_text: Le même jeu de questions, pour deux façons de chercher. Une barre pleine vaut 1, le maximum.
+    presets:
+      dense_text: 'Dense : par le sens'
+      hybrid_text: 'Hybride : par le sens et les mots'
+    measures:
+      recall_at_k:
+        title_text: Le bon passage est-il retrouvé ?
+        name_text: 'Rappel@k, mesuré sans juge'
+      accuracy:
+        title_text: La réponse est-elle exacte ?
+        name_text: Exactitude, notée par la référence
+      faithfulness:
+        title_text: S'en tient-elle aux passages ?
+        name_text: Fidélité, notée par la référence
+    absent_text: pas de mesure
+  encart:
+    constructed_text: 'Données écrites à la main pour la démonstration : aucun modèle n''a encore été lancé.'
+    recorded_text: Réponses et notes enregistrées le {date} avec {local} et {cloud}.
+    draft_text: La référence reste à valider.
+    human_text: La référence est annotée par {by}.
+    few_text: Un si petit nombre de questions ne permet pas de conclure.
+  detail_title_text: 'Tout le détail : {n} questions, {c} critères, {j} juges'
   title_text: 'Évaluer : des juges face à la référence'
   hint_text: 'Pour chaque question préparée, chaque architecture et chaque critère : le verdict de chaque
     juge, l''annotation de référence, l''accord ou le désaccord. Les moyennes ne vivent que dans cet onglet,
@@ -81,13 +130,10 @@ texts:
       partly_text: La réponse hésite entre refuser et répondre.
       no_text: La réponse invente au lieu de refuser.
   summary:
-    title_text: En un coup d'œil
     question_title_text: Question posée
     question_recorded_text: Question du jeu enregistré (aucune exécution de cette session pour l'instant)
     question_free_text: 'question libre, hors du jeu : les barres portent sur les questions du jeu'
     none_text: Aucune question à afficher.
-    hint_text: 'Une barre par architecture et par mesure, calculée sur les {n} questions du jeu ; la valeur est écrite à côté (1 = le mieux). Le détail est plus bas.'
-    no_value_text: sans objet
   terms:
     title_text: Trois mots à connaître
     recall_text: '[[g:recall_at_k|rappel@k]] : la part des bons passages retrouvés parmi les k premiers résultats de la recherche (1 = tous retrouvés).'
@@ -194,6 +240,14 @@ texts:
       answer: 'Réponse :'
       expected: 'Réponse attendue :'
     format: 'Réponds uniquement par un objet JSON {"verdict": "yes|partly|no", "why": "une phrase"}.'
+# S30 : l'exercice « À vous de juger » (mêmes questions dans les trois langues).
+exercise:
+  criterion: accuracy
+  preset: dense
+  questions:
+  - q_fact_badge
+  - q_fact_sauvegarde
+  - q_fact_pwd
 refusal_markers:
 - je ne sais pas
 - pas couvert

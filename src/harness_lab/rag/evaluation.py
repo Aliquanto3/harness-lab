@@ -158,11 +158,34 @@ class Trap(_Strict):
     claims: list[Claim] = []
 
 
+class Exercise(_Strict):
+    """S30: the recorded runs the person judges first, on one criterion and one architecture."""
+
+    criterion: Literal[
+        "context_precision", "faithfulness", "relevance", "accuracy", "correct_refusal"
+    ]
+    preset: str = Field(pattern=r"^[a-z0-9_]+$")
+    questions: list[str] = Field(min_length=1)
+
+
 class EvaluationContent(_Strict):
     texts: dict[str, Any]
+    exercise: Exercise
     refusal_markers: list[str] = Field(min_length=1)
     recorded: RecordedSet
     traps: list[Trap] = Field(min_length=4, max_length=4)
+
+    @model_validator(mode="after")
+    def _exercise_is_recorded(self) -> EvaluationContent:
+        for question_id in self.exercise.questions:
+            found = [
+                r.verdicts.get(self.exercise.criterion)
+                for r in self.recorded.runs
+                if (r.question_id, r.preset) == (question_id, self.exercise.preset)
+            ]
+            if not found or found[0] is None or found[0].reference is None:
+                raise ValueError(f"the exercise needs a referenced recorded run of {question_id}")
+        return self
 
 
 def load_evaluation(lang: str | None = None) -> EvaluationContent:
@@ -599,6 +622,65 @@ def build_table(
     }
 
 
+# ---------- S30: the exercise and the two searches compared ----------
+
+# The three measures shown as bars, and whose value each one is.
+COMPARED = (("recall_at_k", "metric"), ("accuracy", REFERENCE), ("faithfulness", REFERENCE))
+
+
+def exercise(content: EvaluationContent, lang: str) -> list[dict[str, Any]]:
+    """The answers to judge, each with the reference and the judges' verdicts and agreement."""
+    questions = {q.id: q for q in load_rag_questions(lang)}
+    wanted = content.exercise
+    runs = {(r.question_id, r.preset): r for r in content.recorded.runs}
+    out = []
+    for question_id in wanted.questions:
+        run = runs[(question_id, wanted.preset)]
+        verdicts = run.verdicts[wanted.criterion]
+        out.append(
+            {
+                "question_id": question_id,
+                "question_text": questions[question_id].question_text,
+                "expected_answer_text": questions[question_id].expected_answer_text,
+                "answer_text": run.answer_text,
+                "preset": wanted.preset,
+                "criterion": wanted.criterion,
+                "reference": verdicts.reference,
+                "judges": {
+                    role: (
+                        None
+                        if (v := getattr(verdicts, role)) is None
+                        else {"verdict": v, "agreement": agreement(v, verdicts.reference)}
+                    )
+                    for role in ROLES
+                },
+            }
+        )
+    return out
+
+
+def compare(content: EvaluationContent, lang: str) -> list[dict[str, Any]]:
+    """The measures of `COMPARED` for each architecture of the recorded set, from that set alone
+    (the session's runs are in the detail). A measure without a value is said, not left out."""
+    table = build_table(content, lang)
+    found = {(a["preset"], a["measure"], a["who"]): a for a in table["aggregates"]}
+    out = []
+    for measure, who in COMPARED:
+        rows = []
+        for preset in table["architectures"]:
+            a = found.get((preset, measure, who))
+            rows.append(
+                {
+                    "preset": preset,
+                    "value": a["value"] if a else None,
+                    "n": a["n"] if a else 0,
+                    "too_few": a["too_few"] if a else True,
+                }
+            )
+        out.append({"measure": measure, "rows": rows})
+    return out
+
+
 # ---------- the four traps ----------
 
 
@@ -701,6 +783,8 @@ def listing(
         "annotation": recorded.annotation.model_dump(),
         "judges": {r: j.model_dump() for r, j in recorded.judges.items()},
         "table": build_table(content, lang, live, session_criteria=session_criteria),
+        "exercise": exercise(content, lang),
+        "compare": compare(content, lang),
         "traps": [{"id": t.id, "kind": t.kind, "title_text": t.title_text} for t in content.traps],
     }
 

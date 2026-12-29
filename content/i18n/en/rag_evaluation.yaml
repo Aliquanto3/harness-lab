@@ -6,6 +6,55 @@
 # passe `provenance.kind` à `recorded` avec sa date. Les annotations (`annotated_by: draft`) sont
 # proposées par le développeur, à valider par Anaël.
 texts:
+  task:
+    todo_text: 'Grade an answer yourself, then compare with two judges.'
+    keep_text: 'A model can grade another model, but it gets things wrong too. So we compare with a reference, which a person has to check.'
+  exercise:
+    title_text: 1. Your turn to judge
+    progress_text: Question {i} of {n}
+    expected_text: 'Expected answer:'
+    answer_text: 'RAG answer:'
+    ask_text: Is it accurate?
+    you_text: You
+    local_text: Local judge
+    cloud_text: Cloud judge
+    you_agree_text: You answered like the reference.
+    you_differ_text: 'You differ from the reference: you say "{you}", it says "{reference}".'
+    all_right_text: Both judges agree with the reference.
+    right_local_text: The local judge agrees with the reference.
+    right_cloud_text: The cloud judge agrees with the reference.
+    wrong_local_text: 'The local judge got it wrong: it says "{verdict}", the reference says "{reference}".'
+    wrong_cloud_text: 'The cloud judge got it wrong: it says "{verdict}", the reference says "{reference}".'
+    silent_local_text: The local judge gave no readable verdict.
+    silent_cloud_text: The cloud judge gave no readable verdict.
+    previous_text: Previous question
+    next_text: Next question
+    restart_text: Start again
+    hidden_text: Hidden until you have answered in "Your turn to judge".
+  compare:
+    title_text: 2. Which RAG answers best?
+    hint_text: The same set of questions, for two ways of searching. A full bar is 1, the maximum.
+    presets:
+      dense_text: 'Dense: by meaning'
+      hybrid_text: 'Hybrid: by meaning and words'
+    measures:
+      recall_at_k:
+        title_text: Is the right passage found?
+        name_text: 'Recall@k, measured without a judge'
+      accuracy:
+        title_text: Is the answer accurate?
+        name_text: Accuracy, graded by the reference
+      faithfulness:
+        title_text: Does it stick to the passages?
+        name_text: Faithfulness, graded by the reference
+    absent_text: no measure
+  encart:
+    constructed_text: 'Data written by hand for the demonstration: no model has been run yet.'
+    recorded_text: Answers and grades recorded on {date} with {local} and {cloud}.
+    draft_text: The reference still has to be checked.
+    human_text: The reference was annotated by {by}.
+    few_text: So few questions are not enough to conclude.
+  detail_title_text: 'All the detail: {n} questions, {c} criteria, {j} judges'
   title_text: 'Evaluate: judges against the reference'
   hint_text: 'For each prepared question, architecture and criterion: each judge''s verdict, the reference
     annotation, and whether they agree. Averages live only in this tab, always with their n. Live judgments
@@ -81,13 +130,10 @@ texts:
       partly_text: The answer hesitates between declining and answering.
       no_text: The answer makes something up instead of declining.
   summary:
-    title_text: At a glance
     question_title_text: Question asked
     question_recorded_text: Question from the recorded set (no run from this session yet)
     question_free_text: 'free question, outside the set: the bars are about the questions of the set'
     none_text: No question to show.
-    hint_text: 'One bar per architecture and per measure, computed over the {n} questions of the set; the value is written next to it (1 = best). Details are further down.'
-    no_value_text: not applicable
   terms:
     title_text: Three words to know
     recall_text: '[[g:recall_at_k|recall@k]]: the share of the right passages found among the first k results of the search (1 = all found).'
@@ -192,6 +238,14 @@ texts:
       answer: 'Answer:'
       expected: 'Expected answer:'
     format: 'Answer only with a JSON object {"verdict": "yes|partly|no", "why": "one sentence"}.'
+# S30 : l'exercice « À vous de juger » (mêmes questions dans les trois langues).
+exercise:
+  criterion: accuracy
+  preset: dense
+  questions:
+  - q_fact_badge
+  - q_fact_sauvegarde
+  - q_fact_pwd
 refusal_markers:
 - i don't know
 - not covered
