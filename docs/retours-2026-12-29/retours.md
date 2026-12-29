@@ -1,10 +1,10 @@
 # Retours d'Anaël du 2026-12-29 : constats, propositions, décisions
 
-Maquettes : `maquettes.html` (même dossier). Statut : décisions 2, 3 et 4 prises ; la Transformation, refaite, attend la validation d'Anaël. Aucun code de l'application modifié.
+Maquettes : `maquettes.html` (même dossier). Statut : maquettes validées le 2026-12-29. Stories : `_bmad-output/specs/spec-harness-lab-retours-2026-12-29/` (lot S, 22 stories). Aucun code de l'application modifié.
 
 ## Décisions d'Anaël (2026-12-29)
 
-1. **Transformation** : variantes A, B et C refusées. On n'y comprenait ni ce que fait une couche, ni les couleurs des tokens, ni pourquoi la valeur lue change. Maquette refaite en cinq pas, jugée bien plus claire le même jour ; Anaël demande alors un pas 1 compréhensible, un film des couches et un bloc « Pour aller plus loin ». Version en six pas à valider.
+1. **Transformation** : variantes A, B et C refusées. On n'y comprenait ni ce que fait une couche, ni les couleurs des tokens, ni pourquoi la valeur lue change. Maquette refaite en cinq pas, jugée bien plus claire le même jour ; Anaël demande alors un pas 1 compréhensible, un film des couches et un bloc « Pour aller plus loin ». Version en six pas validée le même jour (« Écris les stories »).
 2. **Modèle témoin** : Granite 4 350M imposé dans « Dans le modèle » ; le modèle actif sert dans « Autour du modèle ».
 3. **Installation** : complète par défaut, avec repli automatique sur la version de base.
 4. **Briques et modèles** : même tiroir à droite, résumé au survol.
