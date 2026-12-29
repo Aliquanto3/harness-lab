@@ -2170,8 +2170,8 @@ function resetTwice() {
 // What is said of a side's reflection: none asked, none received, or one that came anyway.
 function twiceNote(id) {
   const lane = store.twice.lanes[id];
-  if (id === "a") return lane.thinking ? text("reasoning.despite_text") : lane.started ? text("reasoning.not_asked_text") : "";
-  return lane.ended && lane.started && !lane.thinking ? text("reasoning.none_received_text") : "";
+  if (id === "a") return lane.thinking.trim() ? text("reasoning.despite_text") : lane.started ? text("reasoning.not_asked_text") : "";
+  return lane.ended && lane.started && !lane.thinking.trim() ? text("reasoning.none_received_text") : "";
 }
 
 // A side's tokens and duration, as the session counted them; never made up.
@@ -2204,7 +2204,7 @@ function twiceEnded(id, p) {
   state.textContent = notRun
     ? text("reasoning.not_run_text")
     : [text(`generation.status.${p.status}`), p.message_text].filter(Boolean).join(" ");
-  if (!lane.answer && !notRun) twiceNode(id, "answer").textContent = text("reasoning.no_answer_text");
+  if (!lane.answer.trim() && !notRun) twiceNode(id, "answer").textContent = text("reasoning.no_answer_text");
   twiceNode(id, "figures").textContent = notRun ? "" : twiceFigures(lane);
   const { line, note } = impactLine(p);
   const impact = twiceNode(id, "impact");
@@ -2236,9 +2236,11 @@ function twiceLaneEvent(envelope, id) {
   } else if (envelope.kind === "llm_token") {
     for (const part of p.parts || []) {
       const channel = part.channel === "reasoning" ? "thinking" : "answer";
+      // The blank lines a model writes after its reflection are not shown above the answer.
+      const piece = lane[channel].trim() ? part.text : part.text.trimStart();
       lane[channel] += part.text;
-      if (channel === "thinking") twiceNode(id, "thinking").hidden = false;
-      twiceNode(id, channel === "thinking" ? "thought" : "answer").append(part.text);
+      if (channel === "thinking") twiceNode(id, "thinking").hidden = !lane.thinking.trim();
+      twiceNode(id, channel === "thinking" ? "thought" : "answer").append(piece);
     }
   } else if (envelope.kind === "reasoning_cut") {
     const cut = twiceNode(id, "cut");

@@ -15009,7 +15009,8 @@ def _lab_compare(r: Run) -> None:
             and "Réponse du faux llama-server" in b[1]
             and "Réflexion : aucune reçue" in a[2]
             and "Durée" in a[2]
-            and "tokens" in b[2]
+            and b[1].startswith("Réponse")  # no blank lines left above it
+            and "fragments" in b[2]  # a served model counts the stream's pieces
             and a[3] == b[3],
             "raisonnement : à gauche aucune réflexion, à droite la réflexion puis la réponse,"
             " tokens, durée, mêmes réglages",
