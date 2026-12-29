@@ -1814,6 +1814,18 @@ class RagLabStageProgressPayload(BaseModel):
     part: str | None = None
 
 
+class RagLabModelLoadingPayload(BaseModel):
+    """S36: the step under way first loads a model (never guessed from its duration); the
+    same payload once it is loaded (`rag_lab_model_loaded`)."""
+
+    run_id: str
+    stage_id: str
+    kind: str
+    option: str
+    model_label: str
+    part: str | None = None
+
+
 class RagLabFact(BaseModel):
     label_text: str
     value_text: str
@@ -2802,6 +2814,8 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "rag_lab_run_started": RagLabRunStartedPayload,
     "rag_lab_stage_started": RagLabStageStartedPayload,
     "rag_lab_stage_progress": RagLabStageProgressPayload,
+    "rag_lab_model_loading": RagLabModelLoadingPayload,
+    "rag_lab_model_loaded": RagLabModelLoadingPayload,
     "rag_lab_stage_ended": RagLabStageEndedPayload,
     "rag_lab_run_ended": RagLabRunEndedPayload,
     "mcp_lab_exchange_started": McpLabExchangeStartedPayload,

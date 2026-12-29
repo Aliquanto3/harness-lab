@@ -625,6 +625,8 @@ class StepText(_Strict):
 
     label_text: str = Field(min_length=1)
     action_text: str = Field(min_length=1)
+    # S36: the plain sentence of the step, under the line saying where the chain stands.
+    now_text: str = Field(min_length=1)
     explain_text: str | None = Field(default=None, min_length=1)
     note_text: str | None = Field(default=None, min_length=1)
 
@@ -892,6 +894,7 @@ class DiscoverTexts(_Strict):
     hr_only_text: str = Field(min_length=1)
     copy_changed_text: str = Field(min_length=1)
     failed_text: str = Field(min_length=1)
+    retry_text: str = Field(min_length=1)  # S36: the list of files read again
     # The document opened first, and the words of it marked (the answer's source).
     example_doc_id: str = Field(min_length=1)
     highlight_text: str = Field(min_length=1)
@@ -902,6 +905,34 @@ class DiscoverTexts(_Strict):
     retrieval_title_text: str = Field(min_length=1)
     retrieval_text: str = Field(min_length=1)
     next_text: str = Field(min_length=1)  # {tab:build}
+
+
+class ProgressTexts(_Strict):
+    """S36: the line above the views, « Étape 8 sur 10, en cours : Reranking »."""
+
+    ready_text: str = Field(min_length=1)  # {total}
+    ready_note_text: str = Field(min_length=1)
+    starting_text: str = Field(min_length=1)  # {total}
+    running_text: str = Field(min_length=1)  # {n} {total} {step}
+    between_text: str = Field(min_length=1)  # {n} {total} {step}
+    done_text: str = Field(min_length=1)  # {done} {total}
+    done_note_text: str = Field(min_length=1)
+    skipped_text: str = Field(min_length=1)  # {steps}
+    failed_text: str = Field(min_length=1)  # {n} {total} {step} {reason}
+    stopped_text: str = Field(min_length=1)  # {n} {total} {step} {reason}
+    stopped_reason_text: str = Field(min_length=1)
+    continued_text: str = Field(min_length=1)
+    interrupted_text: str = Field(min_length=1)  # {n} {total} {step}
+    interrupted_in_text: str = Field(min_length=1)  # {n} {total} {step}
+    interrupted_early_text: str = Field(min_length=1)  # {total}
+    loading_text: str = Field(min_length=1)  # {model}
+    rounds_text: str = Field(min_length=1)  # {done} {total}
+    redo_text: str = Field(min_length=1)  # {step}
+    back_text: str = Field(min_length=1)  # {step}
+    other_text: str = Field(min_length=1)
+    replay_text: str = Field(min_length=1)  # {n} {total} {step}
+    tour_text: str = Field(min_length=1)  # {n} {total} {step}
+    phase_text: str = Field(min_length=1)  # {phase} {done} {total} {from} {to}
 
 
 class RagLabContent(_Strict):
@@ -987,6 +1018,7 @@ class RagLabContent(_Strict):
     stages: dict[str, StageText]
     options: dict[str, dict[str, OptionText]]
     params: dict[str, ParamText]
+    progress: ProgressTexts  # S36
     steps: dict[str, StepText]
     components: dict[str, ComponentText]
     groups: dict[str, GroupText]
@@ -1343,6 +1375,7 @@ class Catalog:
                     "uses": uses,
                     "label_text": text.label_text,
                     "action_text": text.action_text,
+                    "now_text": text.now_text,
                     "explain_text": explain,
                     "note_text": text.note_text,
                 }
@@ -2133,6 +2166,9 @@ class Loans:
     def __init__(self, registry: LoadRegistry) -> None:
         self._registry = registry
         self._opened: list[tuple[Any, str]] = []
+        # S36: told the model's label just before a load, then once it is loaded (`True`),
+        # so that the run can say it.
+        self.on_load: Callable[[str, bool], None] | None = None
 
     def lend(
         self,
@@ -2160,6 +2196,8 @@ class Loans:
         refusal = self._registry.check_component(named, cost, slot)
         if refusal is not None:
             raise StageFailed(refusal, soft=soft)
+        if self.on_load is not None:
+            self.on_load(label_text, False)
         try:
             model = open_model()
         except Exception as exc:  # noqa: BLE001 - said in the stage, never a crash
@@ -2175,6 +2213,8 @@ class Loans:
             ) from exc
         self._registry.grant(label_text, cost, slot)
         self._opened.append((model, slot))
+        if self.on_load is not None:
+            self.on_load(label_text, True)
         return Lent(model, False, label_text)
 
     def close(self) -> list[str]:
@@ -2520,12 +2560,25 @@ class LabRun:
         self.deps = deps
         self.chain: _Chain | None = None
         self.ended = False  # `rag_lab_run_ended` emitted
+        self._running: tuple[dict[str, Any], str, str] | None = None  # S36: the last step begun
         self.costs: list[StageCost] = []  # V1.2 story 3: every part's cost, by time
 
     # -- events --
 
     def _emit(self, kind: str, payload: dict[str, Any], step_id: str, component: str) -> None:
+        if kind == "rag_lab_stage_started":
+            self._running = (payload, step_id, component)
         self.deps.emit(kind, {"run_id": self.run_id, **payload}, step_id, component)
+
+    def loading(self, model_label: str, loaded: bool) -> None:
+        """S36: the step under way loads a model (`rag_lab_model_loading`), then has it
+        (`rag_lab_model_loaded`)."""
+        if self._running is None:
+            return
+        payload, step_id, component = self._running
+        base = {k: v for k, v in payload.items() if k != "phase_label"}
+        kind = "rag_lab_model_loaded" if loaded else "rag_lab_model_loading"
+        self._emit(kind, base | {"model_label": model_label}, step_id, component)
 
     def _step(self, index: int) -> str:
         return f"{self.run_id}.s{index}"
