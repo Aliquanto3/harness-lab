@@ -81,3 +81,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:17 · S2 · review · lancé (Opus) · 70af736c
 - 2026-12-29 14:26 · S23 · dev · fini ; barres et total mesurés dans le navigateur ; 3 échecs E2E préexistants sur main (rag_rerank J5, rag_lab Composer, rag_lab_views Comparer) · fd53cbb1
 - 2026-12-29 14:26 · S23 · PR · #329 ouverte · fd53cbb1
+- 2026-12-29 14:26 · S23 · second-avis · lancé (Haiku) · fd53cbb1
