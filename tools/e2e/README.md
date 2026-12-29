@@ -844,8 +844,8 @@ d'autres (story 21) :
   (identifiant pris) dit sa raison, la carte et la copie survivent au rechargement, un run lit
   alors la copie (le Chunking le dit), « Revenir à l'état livré » supprime la copie ; capture `60-atelier-rag-couts.jpg`.
 
-- `rag_lab_views`, V1.2 story 4 (CAP-9, CAP-2), après `rag` et `rag_rerank` : les cinq onglets de
-  `/rag` (1 Construire par défaut, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence ; ligne « À faire ici »,
+- `rag_lab_views`, V1.2 story 4 (CAP-9, CAP-2), après `rag` et `rag_rerank` : les onglets de
+  `/rag#build` (0 Découvrir, 1 Construire, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence ; ligne « À faire ici »,
   « Aller à 1 Construire » tant que Comparer n'a rien à comparer, l'avertissement d'une exécution
   comparée avec elle-même), le sélecteur de questions
   préparées et son badge, une exécution épinglée puis relancée (même question : mêmes passages ;
@@ -853,6 +853,10 @@ d'autres (story 21) :
   colonnes, la vue « Étape par étape » (K12) ouverte sur le premier écart, l'épingle conservée
   après rechargement (`/rag#compare` ouvre l'onglet) ; capture `62-atelier-rag-comparer.jpg`.
 
+- `rag_lab_discover`, S26, seul (ni modèle ni index) : une première visite de `/rag` ouvre
+  « 0 Découvrir » ; les 27 fichiers par thème, chacun lu d'un clic sans que la page défile, en
+  texte et jamais en HTML ; les mentions ; la copie de travail signalée ; `/rag#build` et les ancres ;
+  clair, sombre, projection, 390 px ; captures `90-rag-decouvrir*.jpg`.
 - `rag_lab_compare_steps`, K12, seul (ni modèle ni index) : la vue « Étape par étape » de
   « Comparer » dessinée à partir de deux instantanés fixes (et `tab-chip.js` sur une barre fabriquée). Épingle sans reranking qui diverge à
   la fusion : « Premier écart : Fusion (RRF) », vue placée dessus ; ▶ vers « Reranking », absent
