@@ -29,4 +29,20 @@ Un composant facultatif absent s'installe par « Installer (n Mo) » là où il 
 
 - Page Modèles, onglet « Autres modèles » : la raison n'a plus de commande, mais pas de bouton (S20 touche `other-models.js`).
 - Empreintes de l'Atelier LLM et de l'Atelier RAG : la raison seule, le bouton est sur l'écran Harnais.
-- Un import cassé (Headroom, CodeCarbon, FAISS) garde « demandez à votre formateur » : `uv sync` ne le répare pas.
+- Un import cassé découvert à l'usage (et non juste après « Installer ») garde « demandez à votre formateur ».
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu de40e723, CI en cours : ubuntu 1 et 2, windows 1 verts)
+
+- Important, medium, second avis 1 : succès jugé par `find_spec`. Corrigé : `extras.load_error` importe les modules dans un processus neuf ; sinon le composant est grisé avec la cause et « Installer » reste offert (FAISS et LanceDB jugés séparément).
+- Important, medium, second avis 2 : `uv` survivait à la fermeture. Corrigé : `run_program` laisse 3 s puis tue, `AppSession.close` attend sa fin.
+- Important, medium, revue : un `uv sync` coupé pendant la copie laisse des paquets à moitié écrits qu'uv tient pour installés (mesuré : 9 paquets sur 25, dont 2 sans METADATA). Corrigé : témoin `.harness-lab-install-<extra>` dans l'environnement, composant grisé au lancement suivant, `--reinstall-package` pour les paquets sans INSTALLER. Coupure puis reprise rejouées pour de vrai avec `rag-alt` et `compression`.
+- Important, low, second avis 8 : l'écran ne disait pas d'où vient le téléchargement. Corrigé (`source_text`, PyPI, et GitHub pour les garde-fous).
+- Nit, second avis 3 : `uv` cherché par son nom nu. Corrigé (`uv_program`, chemin entier, jamais le dossier courant).
+- Nit, second avis 4 et 5 : `TOKENIZERS_*` masqué, mot de passe de proxy contenant « / » non masqué. Corrigés.
+- Nit, second avis 6 : `missing_fr` simulé dans deux tests. Corrigé (`find_spec` simulé) ; `run_program` reste simulé, c'est la frontière avec un programme externe. Un test lance et arrête un vrai processus.
+- Nit, second avis 7 : reste de `command=` dans `other_models.py`. Corrigé, `install_command` retiré.
+- Vérifié, sans défaut : `--inexact` garde les autres extras et un paquet hors du verrou ; extra déjà chargé : uv ne touche à rien, et une réinstallation forcée d'un `.pyd` chargé réussit sous Windows.
+- Pre-existing, low : à 390 px, la page Harnais et l'Atelier RAG défilent en largeur (en-tête des volets, schéma d'architecture), en français comme en allemand, et de la même largeur une fois les éléments de S13 masqués (727 et 737 px, 625 px). Le tiroir de la brique tient. Pas corrigé ici.
+- Complexité : 0 constat.

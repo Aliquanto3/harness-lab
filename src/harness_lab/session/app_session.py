@@ -4498,6 +4498,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         elif extra == "rag-alt":
             for option in rag_lab.LIBRARIES:
                 self._rag_lab_import_errors.pop(option, None)
+        elif extra == "greenops":
+            self._local_meter.forget_failure()
 
     def _run_install_extra(self, extra: str, previous: str | None) -> None:
         brick = extra if extra in ("compression", "guardrails") else None

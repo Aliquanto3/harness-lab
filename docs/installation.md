@@ -422,7 +422,9 @@ Le bouton **Installer** lance `uv sync --extra <extra> --inexact --locked --no-i
 dans l'environnement de HarnessLab, pour les seuls extras de ce tableau, un à la fois, et dit que
 l'installation est en cours, y compris tiroir fermé. Il ne s'interrompt pas (pas de bouton
 « Arrêter » : un `uv sync` coupé en route laisserait l'environnement à moitié installé). Si
-l'installation réussit, le composant s'utilise sans relancer HarnessLab, sauf message contraire.
+l'installation réussit, HarnessLab vérifie que le composant se charge ; il s'utilise alors sans
+relancer HarnessLab, sauf message contraire. Fermer HarnessLab pendant l'installation arrête `uv`
+au bout de 3 s : au lancement suivant, le composant est grisé et « Installer » termine le travail.
 Sans réseau, l'écran dit que l'installation a échoué, montre la fin de la sortie d'uv (mots de
 passe du proxy masqués) et le composant reste grisé.
 

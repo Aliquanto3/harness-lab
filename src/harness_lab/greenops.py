@@ -337,6 +337,11 @@ class LocalMeter:
             self._tracker_class = tracker_class
             return self._tracker_class, None
 
+    def forget_failure(self) -> None:
+        """S13: CodeCarbon installed again: its import is tried at the next call."""
+        with self._lock:
+            self._broken = None
+
     def warm_up(self, machine: bool) -> None:
         """In the background, once a local model is ready: CodeCarbon imported (within the
         budget) and the CPU detected by a first tracker, discarded, so that the first call
