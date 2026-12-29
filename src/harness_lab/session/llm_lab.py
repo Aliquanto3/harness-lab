@@ -74,6 +74,15 @@ class TokenizationText(_Strict):
     prompt_label_text: str
     placeholder_text: str
     default_text_text: str
+    # S5: the texts offered in one click, the counter under the field (`{n}`, `{max}`), what is
+    # said once the text is cut, and while the witness loads or is missing.
+    examples_label_text: str
+    example_texts: list[str] = Field(min_length=1)
+    counter_text: str
+    ready_text: str  # `{tokens}`
+    ready_link_text: str
+    loading_witness_text: str
+    witness_missing_text: str
     button_text: str
     running_text: str
     # Correctif nuit du 2026-10-01 (restes différés) : `token_noun` and `character_noun` are
@@ -87,7 +96,6 @@ class TokenizationText(_Strict):
     special_help_text: str
     blanks_text: str
     exact_text: str
-    estimate_text: str
     empty_text: str
 
 
@@ -215,7 +223,6 @@ class DistributionText(_Strict):
     title_text: str
     intro_text: str
     empty_text: str
-    token_text: str
     probability_text: str
     chance_text: str
     dropped_text: str
@@ -317,11 +324,22 @@ class InputStage(_Strict):
     column_label_text: str  # a column's accessible name
     produced_label_text: str  # the same, for a token the engine drew and the trainer added
     bos_text: str  # « Avant ces tokens, le moteur lit aussi {bos} » (the step's BOS)
-    # Correction C of 2026-10-05: the example shown with no exact tokenization (the
-    # TRANSFORMATION's `example_tokens` and `example_ids`), its badge and what it is.
+    # Correction C of 2026-10-05: the example shown before any cut, its badge and what it is.
     example_tag_text: str  # the badge, in place of `tag_text`
-    example_text: str  # before any tokenization
-    example_cloud_text: str  # an approximate tokenizer (cloud): not the model's own cut
+    example_text: str
+    # S5: the witness's cut of the default text, recorded in advance.
+    example_tokens: list[str]
+    example_ids: list[int]
+
+    @model_validator(mode="after")
+    def _ids_match_tokens(self) -> InputStage:
+        if not self.example_tokens:
+            raise ValueError("example_tokens: at least one token, the INPUT shows them")
+        if len(self.example_ids) != len(self.example_tokens):
+            raise ValueError("example_ids: one id per token of example_tokens")
+        if any(i < 0 for i in self.example_ids):
+            raise ValueError("example_ids: non-negative ids only")
+        return self
 
 
 class TransfoSheets(StageStep):
@@ -497,10 +515,6 @@ class TransfoStage(_Strict):
     subtitle_text: str
     tag_text: str
     link_text: str  # the line down to the OUTPUT
-    # Correction C of 2026-10-05: the INPUT's example before any exact cut, its tokens and
-    # their ids (illustrative).
-    example_tokens: list[str]
-    example_ids: list[int]
     source_text: str  # where the values come from: measured in advance, nothing live
     other_text_text: str  # the INPUT's text is not this stage's sentence
     unavailable_text: str
@@ -527,19 +541,10 @@ class TransfoStage(_Strict):
     steps: TransfoSteps
     more: TransfoMore
 
-    @model_validator(mode="after")
-    def _ids_match_tokens(self) -> TransfoStage:
-        if not self.example_tokens:
-            raise ValueError("example_tokens: at least one token, the INPUT shows them")
-        if len(self.example_ids) != len(self.example_tokens):
-            raise ValueError("example_ids: one id per token of example_tokens")
-        if any(i < 0 for i in self.example_ids):
-            raise ValueError("example_ids: non-negative ids only")
-        return self
-
 
 class ExampleCandidate(_Strict):
-    """One word of the OUTPUT's example and its probability (illustrative, never read)."""
+    """One word of the OUTPUT's example and its probability (S5: recorded in advance in the
+    witness model, never read live)."""
 
     text: str
     p: float = Field(gt=0.0, le=1.0)
@@ -552,7 +557,6 @@ class OutputExample(_Strict):
 
     tag_text: str  # the badge, in place of `tag_text`
     note_text: str  # before the reason the real candidates cannot be read, or what to do
-    unsupported_text: str  # after a setting's reason: it only moves the example
     # Correction F of 2026-10-05: the token drawn in the example, its chip's mention and
     # accessible name (`{texte}`: the token's text).
     drawn_text: str
