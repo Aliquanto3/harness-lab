@@ -1545,25 +1545,6 @@ s.llm-transfo-token {
 
 /* ---------- reasoning (increment 3): two lanes, « Réflexion » then « Réponse » ---------- */
 
-.reasoning-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  min-height: var(--spacing-hit-target-min);
-  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
-    var(--typography-heading-line-height) var(--typography-heading-font-family);
-}
-
-.reasoning-toggle input {
-  width: 1.2em;
-  height: 1.2em;
-  accent-color: var(--color-primary);
-}
-
-.reasoning-toggle.is-disabled {
-  color: var(--color-ink-soft);
-}
-
 .reasoning-lanes {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1577,25 +1558,21 @@ s.llm-transfo-token {
   border-left: 4px solid var(--color-ink-soft);
 }
 
-.reasoning-lane.is-thinking {
+/* S8: the reflection, above the answer, on its own tint. */
+.twice-thinking {
   background: var(--color-reasoning-soft);
+  border-radius: 8px;
+  padding: 0 0.6rem 0.4rem;
 }
 
-.reasoning-lane.is-answer {
-  background: var(--color-produced-soft);
-  border-left-color: var(--color-ink);
+.reasoning-lane p:empty {
+  display: none;
 }
 
 .reasoning-lane-title {
   margin: 0 0 var(--spacing-1);
   font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
     var(--typography-heading-line-height) var(--typography-heading-font-family);
-}
-
-.reasoning-lane-count {
-  color: var(--color-ink-soft);
-  font: var(--typography-number-font-weight) var(--typography-label-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
 }
 
 .reasoning-lane-text {

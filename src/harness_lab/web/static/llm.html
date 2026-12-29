@@ -413,6 +413,10 @@
       <div id="reading-body" hidden>
         <h3 class="llm-label" data-text="reading.answer_title_text">Réponse</h3>
         <p class="reading-answer" id="reading-answer"></p>
+        <details class="llm-primer" id="reading-thinking" hidden>
+          <summary id="reading-thinking-title"></summary>
+          <p class="reasoning-lane-text" id="reading-thought"></p>
+        </details>
         <p class="llm-label" id="reading-label"></p>
         <pre class="rendered-prompt" id="reading-rendered"></pre>
         <p class="llm-counts" id="reading-tokens"></p>
@@ -450,22 +454,54 @@
       <h2 class="llm-section-title" id="sec-reasoning-title"><span class="llm-step" aria-hidden="true">C</span> <span data-text="sections.reasoning.title_text">Raisonnement</span></h2>
       <p class="llm-section-intro" data-text="sections.reasoning.intro_text"></p>
       <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="reasoning"></ul></aside>
-      <label class="reasoning-toggle" id="reasoning-toggle-box">
-        <input type="checkbox" id="reasoning-toggle" />
-        <span data-text="reasoning.toggle_text">Raisonner avant de répondre</span>
-      </label>
+      <!-- S8: the same question twice, without thinking then with it (`llm_compare`). -->
+      <p class="llm-note" data-text="reasoning.same_text"></p>
+      <div class="reading-cloud" id="twice-cloud" hidden>
+        <p id="twice-cloud-warning"></p>
+        <p id="twice-cloud-cost"></p>
+      </div>
+      <div class="llm-actions">
+        <button type="button" id="twice-button" class="llm-button-primary" aria-describedby="reasoning-reason" data-text="reasoning.button_text">Comparer sans et avec réflexion</button>
+        <button type="button" id="twice-stop-button" class="llm-button-secondary" data-text="generation.stop_text" disabled>Arrêter</button>
+        <span class="llm-status" id="twice-status" role="status" aria-live="polite"></span>
+      </div>
       <p class="llm-note" id="reasoning-reason"></p>
       <p class="llm-note" id="reasoning-budget"></p>
-      <div class="reasoning-lanes">
-        <section class="reasoning-lane is-thinking" aria-labelledby="lane-thinking-title">
-          <h3 class="reasoning-lane-title" id="lane-thinking-title"><span data-text="reasoning.thinking_text">Réflexion</span> <span class="reasoning-lane-count" id="lane-thinking-count"></span></h3>
-          <p class="reasoning-lane-text" id="lane-thinking"></p>
-          <p class="reasoning-cut" id="lane-cut" role="status" hidden></p>
+      <div id="twice-body" hidden>
+        <p class="llm-note" id="twice-question"></p>
+        <p class="llm-note" id="twice-differs" data-text="reasoning.sampling_differs_text" hidden></p>
+        <div class="reasoning-lanes">
+        <section class="reasoning-lane" id="twice-a" aria-labelledby="twice-a-title">
+          <h3 class="reasoning-lane-title" id="twice-a-title" data-text="reasoning.without_text">Sans réflexion</h3>
+          <p class="llm-note twice-sampling"></p>
+          <div class="twice-thinking" hidden>
+            <h4 class="llm-label" data-text="reasoning.thinking_text">Réflexion</h4>
+            <p class="reasoning-lane-text twice-thought"></p>
+          </div>
+          <p class="llm-note twice-note"></p>
+          <p class="reasoning-cut" role="status" hidden></p>
+          <h4 class="llm-label" data-text="reasoning.answer_text">Réponse</h4>
+          <p class="reasoning-lane-text twice-answer"></p>
+          <p class="llm-status twice-state"></p>
+          <p class="llm-figure twice-figures"></p>
+          <p class="llm-figure twice-impact" hidden></p>
         </section>
-        <section class="reasoning-lane is-answer" aria-labelledby="lane-answer-title">
-          <h3 class="reasoning-lane-title" id="lane-answer-title"><span data-text="reasoning.answer_text">Réponse</span> <span class="reasoning-lane-count" id="lane-answer-count"></span></h3>
-          <p class="reasoning-lane-text" id="lane-answer"></p>
+        <section class="reasoning-lane" id="twice-b" aria-labelledby="twice-b-title">
+          <h3 class="reasoning-lane-title" id="twice-b-title" data-text="reasoning.with_text">Avec réflexion</h3>
+          <p class="llm-note twice-sampling"></p>
+          <div class="twice-thinking" hidden>
+            <h4 class="llm-label" data-text="reasoning.thinking_text">Réflexion</h4>
+            <p class="reasoning-lane-text twice-thought"></p>
+          </div>
+          <p class="llm-note twice-note"></p>
+          <p class="reasoning-cut" role="status" hidden></p>
+          <h4 class="llm-label" data-text="reasoning.answer_text">Réponse</h4>
+          <p class="reasoning-lane-text twice-answer"></p>
+          <p class="llm-status twice-state"></p>
+          <p class="llm-figure twice-figures"></p>
+          <p class="llm-figure twice-impact" hidden></p>
         </section>
+        </div>
       </div>
     </section>
     <section class="llm-section" id="sec-structured" aria-labelledby="sec-structured-title">
