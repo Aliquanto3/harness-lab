@@ -353,3 +353,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 20:40 · Z3 · fusion · PR #357 MERGED · 640876f4
 - 2026-12-29 20:51 · 2.8.1 · publiée · tag v2.8.1, release GitHub, PR 359 ; report sur main en PR · 8d07bf10
 - 2026-12-29 20:51 · S28 · review · passe 1 : 3 medium corrigés (absence de protection dite, alerte /rag, « signalé » affiché à tort), 2 low corrigés, 2 rejetés ; E2E 208, 0 échec ; contrôle ciblé (Haiku) · 25e5683e
+- 2026-12-29 20:55 · S28 · review · passe 2 ciblée : aucun medium ; fusion à la CI verte · 25e5683e
