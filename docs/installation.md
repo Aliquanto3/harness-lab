@@ -175,14 +175,20 @@ cd <dossier-cloné>
 
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\HarnessLab\models" | Out-Null
 $ProgressPreference = "SilentlyContinue"   # sinon PowerShell 5.1 télécharge très lentement
-Invoke-WebRequest -UseBasicParsing "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf" -OutFile "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
+$qwen = "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
+Invoke-WebRequest -UseBasicParsing "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf" -OutFile "$qwen.part"
+# Le fichier n'est gardé que si son empreinte est la bonne.
+if ((Get-FileHash "$qwen.part" -Algorithm SHA256).Hash -eq "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223") { Move-Item -Force "$qwen.part" $qwen }
+else { Remove-Item "$qwen.part"; Write-Error "Qwen incomplet ou modifié : recommencez le téléchargement." }
 
 uv run harness-lab
 ```
 
 Si le téléchargement du modèle échoue derrière le proxy (erreur 407 notamment), prenez
 [le fichier](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf)
-avec le navigateur et copiez-le dans `%LOCALAPPDATA%\HarnessLab\models`.
+avec le navigateur et copiez-le dans `%LOCALAPPDATA%\HarnessLab\models`. Vérifiez-le ensuite :
+`(Get-FileHash "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf").Hash` doit donner
+`AAF42C8B7C3CAB2BF3D69C355048D4A0EE9973D48F16C731C0520EE914699223`.
 
 Au premier clone, Git vous demande de vous authentifier auprès de l'hébergeur du dépôt. Avec
 l'archive zip, décompressez-la, ouvrez un terminal dans le dossier obtenu, puis lancez
@@ -214,8 +220,11 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 source "$HOME/.local/bin/env"   # uv dans ce terminal, sans le rouvrir
 git clone <adresse-du-dépôt> && cd <dossier-cloné>
 mkdir -p ~/.local/share/harness-lab/models
-curl -fL -o ~/.local/share/harness-lab/models/Qwen3.5-2B-Q4_K_M.gguf \
+qwen=~/.local/share/harness-lab/models/Qwen3.5-2B-Q4_K_M.gguf
+curl -fL -o "$qwen.part" \
   https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf
+# Gardé seulement si l'empreinte est la bonne (macOS : shasum -a 256 -c - à la place de sha256sum -c -).
+echo "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223  $qwen.part" | sha256sum -c - && mv "$qwen.part" "$qwen"
 uv run harness-lab
 ```
 
@@ -389,8 +398,11 @@ les ajoute toutes, sauf en version légère ; `uv run harness-lab` seul ne les i
 commandes ci-dessous valent pour une installation à la main (l'installeur garde son environnement
 dans le dossier de données : relancez-le plutôt). Ajoutez-les depuis le dossier de HarnessLab, HarnessLab arrêté, puis
 relancez-le. `--inexact` garde les extras déjà installés : sans lui, la commande désinstallerait
-ceux qu'elle ne nomme pas. C'est la commande qu'affiche le détail « Pour l'installateur » d'une
-brique ou d'une option non installée :
+ceux qu'elle ne nomme pas.
+
+Dans l'application, aucune commande n'est nécessaire : un composant absent a son bouton
+**Installer (n Mo)** là où il manque (brique Compression ou Garde-fous, option de l'Atelier RAG,
+export OTLP, empreinte d'un appel local). À la main :
 
 ```bash
 uv sync --extra compression --extra rag-alt --extra greenops --inexact
@@ -403,14 +415,18 @@ uv sync --all-extras --inexact   # ou tous d'un coup (environ 1,3 Go)
 | `rag-alt` | FAISS et LanceDB dans l'Atelier RAG | ≈ 390 Mo | [FAISS et LanceDB](guide.md#faiss-et-lancedb-extra-rag-alt) |
 | `greenops` | L'empreinte des modèles locaux (CodeCarbon) | ≈ 150 Mo | [GreenOps](guide.md#greenops-empreinte-estimée-des-appels-au-modèle) |
 | `guardrails` | La brique Garde-fous (toxicité ONNX, Presidio et spaCy français) ; le modèle de toxicité (≈ 140 Mo) se télécharge depuis Hugging Face à la première utilisation | ≈ 500 Mo | Le modèle spaCy `fr_core_news_sm` vient des releases GitHub de spaCy : autoriser `github.com`, `objects.githubusercontent.com` et `release-assets.githubusercontent.com` derrière un proxy |
-| `decision` | Le classifieur local de System One (ONNX), sans Presidio ni spaCy | compris dans `guardrails` | |
+| `decision` | Le classifieur local de System One (ONNX), sans Presidio ni spaCy | ≈ 100 Mo (déjà compris dans `guardrails`) | |
 | `otel` | L'export OpenTelemetry (OTLP) de l'arbre d'une exécution | moins de 5 Mo | |
 
-Depuis la brique Garde-fous, un bouton **Installer** lance cette même commande (`uv sync
---extra guardrails --inexact --no-install-project`) dans l'environnement de HarnessLab et
-affiche la progression ; cette étape ne s'interrompt pas (pas de bouton « Arrêter » : un `uv
-sync` coupé en route laisserait l'environnement à moitié installé). Si l'installation réussit,
-la brique s'utilise sans relancer HarnessLab, sauf message contraire affiché par le bouton.
+Le bouton **Installer** lance `uv sync --extra <extra> --inexact --locked --no-install-project`
+dans l'environnement de HarnessLab, pour les seuls extras de ce tableau, un à la fois, et dit que
+l'installation est en cours, y compris tiroir fermé. Il ne s'interrompt pas (pas de bouton
+« Arrêter » : un `uv sync` coupé en route laisserait l'environnement à moitié installé). Si
+l'installation réussit, HarnessLab vérifie que le composant se charge ; il s'utilise alors sans
+relancer HarnessLab, sauf message contraire. Fermer HarnessLab pendant l'installation arrête `uv`
+au bout de 3 s : au lancement suivant, le composant est grisé et « Installer » termine le travail.
+Sans réseau, l'écran dit que l'installation a échoué, montre la fin de la sortie d'uv (mots de
+passe du proxy masqués) et le composant reste grisé.
 
 **Garde-fou injection (Prompt Guard 2, optionnel)** : un poids ONNX quantifié (≈ 70 Mo, repris
 de `gravitee-io/Llama-Prompt-Guard-2-22M-onnx`, sans torch) protégé par la licence Llama 4

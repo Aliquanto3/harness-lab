@@ -687,7 +687,7 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Ohne geladenes Modell wird der Kontext-Schritt übersprungen: Die Option bleibt anwendbar; laden Sie ein Modell, damit das Modell selbst sucht."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Nicht verfügbar: Der lokale Klassifikator ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer und starten Sie HarnessLab dann neu."
+    decision_extra: "Nicht verfügbar: Der lokale Klassifikator ist auf diesem Rechner nicht installiert."
     lab_decision_absent: "Nicht verfügbar: Dateien des Klassifikators fehlen ({files} unter {folder}). Klicken Sie in diesem Schritt im Modus „Komponieren“ auf „Herunterladen“, oder holen Sie sie von den in harness-lab.toml deklarierten Adressen ([rag_lab.decision.classifier])."
     filter_label: "Schwelle auf dem Score des Rerankers ({model})"
     decision_cloud_label: "Entscheidungs-API (OpenRouter, {model})"
@@ -1121,7 +1121,7 @@ greenops:
     electricity_mix_pe_world: Primärenergiefaktor des weltweiten Strommixes als Standard
     electricity_mix_wue_world: Wasserfaktor des weltweiten Strommixes als Standard
   local:
-    missing: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer und starten Sie HarnessLab dann neu."
+    missing: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon ist auf diesem Rechner nicht installiert."
     refused: "Lokaler Fußabdruck nicht verfügbar: {refusal}"
     not_loaded: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon konnte nicht geladen werden ({kind}: {cause}). Bitten Sie Ihren Trainer, es neu zu installieren."
     not_started: "Fußabdruck nicht geschätzt: CodeCarbon ist nicht gestartet ({kind})."
@@ -1139,7 +1139,7 @@ rag_lab:
   list_separator: "; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "OTLP-Export nicht verfügbar: Das Extra otel ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
+    missing: "OTLP-Export nicht verfügbar: Das Extra otel ist auf diesem Rechner nicht installiert."
     unset: "OTLP-Export nicht eingestellt: [otel] endpoint in harness-lab.toml oder settings.json eintragen, dann neu starten. Nichts verlässt den Rechner."
     no_run: "Kein abgeschlossener Lauf zum Exportieren."
     no_turn: "Kein abgeschlossener Zug zum Exportieren."
@@ -1240,7 +1240,7 @@ rag_lab:
     router_before: "Schritt „{stage}“: Er wählt die auszuführenden Suchen und muss daher vor ihnen stehen. Verschieben Sie ihn vor die Suchen."
     filter_after: "Schritt „{stage}“: Er sortiert eine Liste von Passagen, daher muss eine Suche vor ihm stehen. Verschieben Sie ihn hinter die Suchen."
     fallback_after_filter: "Schritt „{stage}“: Er liest die vom Schritt „{filter}“ behaltenen Passagen, der daher vor ihm stehen muss. Fügen Sie einen Passagenfilter hinzu oder verschieben Sie den Rückfall dahinter."
-  not_installed: "Nicht verfügbar: {library} ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer und starten Sie HarnessLab dann neu."
+  not_installed: "Nicht verfügbar: {library} ist auf diesem Rechner nicht installiert."
   folder_held: "Der Ordner {folder} kann nicht gelöscht werden ({error}: {cause}): Möglicherweise hält ein anderes Programm ihn geöffnet. Schließen Sie es, oder löschen Sie den Ordner rag_lab bei gestopptem HarnessLab."
   load_failed: "Das {noun} {model} konnte nicht geladen werden ({error}: {cause})."
   run:
@@ -2037,9 +2037,9 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer. Die Bibliothek Headroom (headroom-ai {version}) ist eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
+  missing: "Auf diesem Rechner nicht installiert. Die Bibliothek Headroom (headroom-ai {version}) ist eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
   unknown_version: unbekannt
-  wrong_version: "Nicht verfügbar: headroom-ai {version} ist auf diesem Rechner installiert, während HarnessLab offline nur mit der Version {pinned} geprüft wurde: Fragen Sie Ihren Trainer."
+  wrong_version: "Nicht verfügbar: headroom-ai {version} ist auf diesem Rechner installiert, während HarnessLab offline nur mit der Version {pinned} geprüft wurde."
   tiktoken_missing: "Nicht verfügbar: Die Zähltabelle von Headroom (tiktoken cl100k_base), die mit HarnessLab geliefert wird, fehlt ({path}). HarnessLab lädt sie nicht herunter: Stellen Sie diese Datei aus dem Repository von HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) oder seinem Archiv wieder her und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
   tiktoken_altered: "Nicht verfügbar: Die Zähltabelle von Headroom (tiktoken cl100k_base), die mit HarnessLab geliefert wird, ist verändert (anderer sha256-Fingerabdruck, oft umgewandelte Zeilenenden): {path}. HarnessLab lädt sie nicht herunter: Stellen Sie diese Datei aus dem Repository von HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) oder seinem Archiv wieder her und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
   variants:
@@ -2102,7 +2102,7 @@ compression:
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer. Die Bibliotheken der Leitplanken (onnxruntime, Presidio, spaCy) sind eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
+  missing: "Auf diesem Rechner nicht installiert. Die Bibliotheken der Leitplanken (onnxruntime, Presidio, spaCy) sind eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
   labels:
     toxicity: Toxizität
     pii: Personenbezogene Daten
@@ -2158,13 +2158,6 @@ guardrails:
     reason: "Demonstration Präpariertes Dokument, Passage {passage}: {decision}"
     blocked: "{guardrail}: Passage aus dem Kontext entfernt."
     not_loaded: "Prompt Guard 2 ist in dieser Sitzung nicht geladen (kein Token, kein Modell oder ein Modell auf der Platte, das nicht geladen ist): Aktivieren Sie die Injektions-Leitplanke im Baustein Leitplanken."
-  install_extra:
-    installing: "Installation läuft…"
-    already_installed: "Bereits installiert."
-    done: "Bibliotheken der Leitplanken installiert (onnxruntime, Presidio, spaCy); der Baustein ist nutzbar, ohne HarnessLab neu zu starten."
-    restart_needed: "Bibliotheken installiert, aber eine davon lädt nur beim Start: Starten Sie HarnessLab neu, um sie zu nutzen."
-    failed_message: "Die Installation der Leitplanken ist fehlgeschlagen."
-    failed_effect: "Nichts ist installiert: Der Baustein bleibt « nicht installiert »."
   injection:
     no_token: "Nicht installiert: Ein Hugging-Face-Token ist erforderlich."
     how_to_install: "Erstellen Sie ein Hugging-Face-Konto, akzeptieren Sie die Llama-4-Community-Lizenz auf der Seite von meta-llama/Llama-Prompt-Guard-2-22M, fügen Sie unten Ihr Zugriffstoken ein und klicken Sie dann auf « Installieren »."
@@ -2266,6 +2259,7 @@ web:
     download_target: Unbekanntes Download-Ziel.
     mcp_tool_rule: "Ungültige Regel: Erlauben, Fragen oder Ablehnen."
     mcp_authorization: Keine ausstehende Autorisierungsanfrage mit dieser ID.
+    extra: Unbekannte Komponente.
     guardrail_mode: "Unbekannte Leitplanke oder unbekannter Modus: Blockieren, Melden oder Deaktiviert, für Toxizität, personenbezogene Daten oder Injection (sobald installiert)."
     cloud_provider: Unbekannter oder deaktivierter Cloud-Anbieter.
 
@@ -2818,7 +2812,7 @@ other_models:
     downloading: Download läuft.
     to_download_token: "Herunterzuladen: {size} MB. Braucht ein Hugging-Face-Token (Baustein Leitplanken) und die akzeptierte Lizenz von Meta."
     token_required: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
-    extra_missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer oder führen Sie {command} aus."
+    extra_missing: "Auf diesem Rechner nicht installiert: Installieren Sie es im Baustein oder in der Werkstatt-Option, die es verwendet."
     key_missing: "Braucht einen OpenRouter-Schlüssel: Speichern Sie ihn im Reiter LLM, oder hinterlegen Sie ihn in der Umgebungsvariable {env} dieses Rechners."
     fastembed_missing: "Das Paket fastembed ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
     fastembed_folder: "Kopieren Sie das Modell von Hand nach {folder}: HarnessLab lädt es nie herunter."
@@ -2855,3 +2849,27 @@ other_models:
     embedding: Embedding (aus dem Dateikopf gelesen)
     reranking: Reranking (aus dem Dateikopf gelesen)
     encoder: Encoder (aus dem Dateikopf gelesen)
+
+# S13: « Installer » a missing optional component, from the application.
+install_extra:
+  label: "Installieren ({size} MB)"
+  installing: "Installation läuft: {name}…"
+  already_installed: "Bereits installiert."
+  done: "Installation abgeschlossen: ohne Neustart von HarnessLab nutzbar."
+  restart_needed: "Installiert, wird aber erst beim Start geladen: Starten Sie HarnessLab neu."
+  failed: "Die Installation ist fehlgeschlagen. Prüfen Sie das Netzwerk (Proxy) und klicken Sie erneut auf „Installieren“."
+  failed_message: "Die Installation ist fehlgeschlagen: {name}."
+  failed_effect: "Diese Komponente fehlt weiterhin; der Rest von HarnessLab funktioniert."
+  source: "Download von PyPI (pypi.org), erst nach Ihrem Klick."
+  source_github: "Download von PyPI (pypi.org) und GitHub (github.com, französisches spaCy-Modell), erst nach Ihrem Klick."
+  broken: "Installiert, lässt sich aber nicht laden: Ein Virenschutz oder eine Regel dieses Rechners blockiert möglicherweise die Dateien. Klicken Sie nach der Behebung erneut auf „Installieren“."
+  broken_reason: "Nicht verfügbar, installiert, lässt sich auf diesem Rechner aber nicht laden: {name}."
+  interrupted: "Die letzte Installation wurde unterbrochen. Klicken Sie auf „Installieren“, um sie abzuschließen."
+  interrupted_reason: "Nicht verfügbar, unvollständige Installation: {name}."
+  names:
+    compression: "Headroom"
+    guardrails: "Bibliotheken der Leitplanken"
+    rag_alt: "FAISS und LanceDB"
+    greenops: "CodeCarbon"
+    decision: "lokaler Klassifikator"
+    otel: "OpenTelemetry-Export"

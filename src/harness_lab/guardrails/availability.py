@@ -5,16 +5,13 @@ from __future__ import annotations
 
 from importlib.util import find_spec
 
-from harness_lab import extras
 from harness_lab.messages import Message
-
-INSTALL_COMMAND = extras.install_command("guardrails")  # B5b: the « Installer » runs it too
 
 
 def missing_fr() -> str | Message | None:
     """`None` once `onnxruntime`, `tokenizers`, `presidio_analyzer`/`presidio_anonymizer`,
     `spacy` and its `fr_core_news_sm` wheel are all importable; the brick reports "non
-    installés" with the command otherwise. The toxicity model is downloaded and every model
+    installés" otherwise, naming the extra. The toxicity model is downloaded and every model
     loaded lazily, at its first use (story 4), never at this check."""
     missing = [
         name
@@ -30,4 +27,4 @@ def missing_fr() -> str | Message | None:
     ]
     if not missing:
         return None
-    return Message("guardrails.missing", command=INSTALL_COMMAND)
+    return Message("guardrails.missing", extra="guardrails")

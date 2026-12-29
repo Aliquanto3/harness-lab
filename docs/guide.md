@@ -354,8 +354,12 @@ entrent dans le message. L'étape « Reranking » d'Orchestration montre l'ordre
 
 La brique Compression passe les gros résultats d'outils et les extraits RAG à
 [Headroom](https://pypi.org/project/headroom-ai/) (`headroom-ai` 0.38.0, Apache-2.0), avant
-l'appel au modèle. C'est une dépendance optionnelle, non installée par `uv run harness-lab` seul :
-installez-la une fois, depuis le dossier de HarnessLab, avant une séance qui l'utilise.
+l'appel au modèle. C'est une dépendance optionnelle, non installée par `uv run harness-lab` seul.
+Avant une séance qui l'utilise, ouvrez la brique Compression et cliquez sur « Installer (285 Mo) ».
+
+Sinon, l'installeur en une commande l'ajoute : relancez-le. La commande ci-dessous ne vaut que pour
+une installation faite à la main ([Windows](installation.md#windows)) : après l'installeur, elle
+viserait le `.venv` du dossier et non l'environnement qu'il utilise.
 
 ```bash
 uv sync --extra compression --inexact
@@ -377,7 +381,7 @@ uv run harness-lab
 - **Poste verrouillé.** headroom-ai apporte deux binaires natifs non signés (`_core.pyd` et
   l'exécutable `ast-grep`) : AppLocker ou WDAC peuvent les bloquer. La carte de la brique dit
   alors pourquoi elle est indisponible ; le reste de HarnessLab fonctionne.
-- **Sans l'extra,** la carte de la brique est indisponible et donne la commande d'installation.
+- **Sans l'extra,** la brique est indisponible et propose « Installer ».
 - **Réglages.** Headroom ajoute 84 Mo de mémoire au pic sur le PC cible (107 Mo sous Linux),
   avec le comptage `gpt-4` ; `[compression] cost_mb` en compte 110, contrôlés par le budget.
   Un texte plus court que
@@ -695,7 +699,12 @@ les montre. Après un rechargement, la page réaffiche la dernière exécution.
 La base vectorielle de l'Atelier RAG peut aussi être [FAISS](https://pypi.org/project/faiss-cpu/)
 (`faiss-cpu` 1.15.1, MIT) ou [LanceDB](https://pypi.org/project/lancedb/) (`lancedb` 0.39.0,
 Apache-2.0, avec `pyarrow` 25.0.1). Ce sont des dépendances optionnelles, l'extra `rag-alt`,
-non installées par `uv run harness-lab` seul. Depuis le dossier de HarnessLab :
+non installées par `uv run harness-lab` seul. Dans l'Atelier RAG, choisissez la ligne « Base
+vectorielle » et cliquez sur « Installer (390 Mo) ».
+
+Sinon, l'installeur en une commande les ajoute : relancez-le. La commande ci-dessous ne vaut que pour
+une installation faite à la main ([Windows](installation.md#windows)) : après l'installeur, elle
+viserait le `.venv` du dossier et non l'environnement qu'il utilise.
 
 ```bash
 uv sync --extra compression --extra rag-alt --inexact
@@ -718,8 +727,7 @@ uv run harness-lab
   WDAC peuvent les bloquer. L'étape « Base vectorielle » dit alors « Import refusé », l'option
   devient indisponible, et les autres bases (sqlite-vec, recherche en mémoire) restent
   utilisables.
-- **Sans l'extra,** FAISS et LanceDB sont grisés dans l'Atelier RAG, avec la commande
-  d'installation.
+- **Sans l'extra,** FAISS et LanceDB sont grisés dans l'Atelier RAG, avec le bouton « Installer ».
 - **fastembed n'est pas livré** (décision de la story 30) : ni dépendance ni extra de HarnessLab,
   car il ajoute onnxruntime et un client de téléchargement que le parcours n'a pas vérifiés hors
   ligne sous la garde réseau, ni sous Windows. Un formateur qui veut le montrer l'ajoute sur son
@@ -952,6 +960,12 @@ l'appel (kWh × 41,4 g/kWh), sans la fabrication du poste. Le chiffre cloud d'Ec
 cycle de vie : l'électricité des serveurs et une part de leur fabrication. Les deux s'additionnent
 dans la séance, mais ne se comparent pas terme à terme.
 
+Sans l'extra, la ligne « Empreinte indisponible » d'un appel local propose « Installer (150 Mo) ».
+
+Sinon, l'installeur en une commande l'ajoute : relancez-le. La commande ci-dessous ne vaut que pour
+une installation faite à la main ([Windows](installation.md#windows)) : après l'installeur, elle
+viserait le `.venv` du dossier et non l'environnement qu'il utilise.
+
 ```bash
 uv sync --extra compression --extra greenops --inexact   # gardez vos autres extras dans la commande
 ```
@@ -962,7 +976,7 @@ en mémoire, `[greenops] codecarbon_cost_mb = 80` comptés une fois, à vie, par
 et détecte le processeur (quelques secondes, une seule fois ; un appel qui commence avant la fin
 de cette préparation l'attend). Sans l'extra, ou si le budget le
 refuse, tout le reste fonctionne : l'empreinte locale est « indisponible », et l'infobulle en
-donne la raison (la commande d'installation, ou le refus du budget). Une estimation qui échoue
+donne la raison (l'extra absent, ou le refus du budget). Une estimation qui échoue
 n'arrête jamais un tour : l'appel n'a pas d'empreinte, avec la raison.
 
 **Affichage.** « Empreinte estimée : 0,11 Wh · 0,046 g CO₂e » dans le détail de chaque appel
