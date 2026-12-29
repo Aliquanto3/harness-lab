@@ -50,6 +50,9 @@ commandes près.
   (archive zip ou tar.gz de HarnessLab quand Git manque) et les hôtes des releases GitHub,
   `objects.githubusercontent.com` et `release-assets.githubusercontent.com` (roue CPU de
   `llama-cpp-python`, nécessaire à la base), `huggingface.co` et `*.hf.co`.
+- **Sans accès aux releases GitHub, un poste neuf ne peut pas installer HarnessLab** : la base
+  elle-même en dépend (`llama-cpp-python`), et l'installeur s'arrête. Faites autoriser ces hôtes, ou
+  faites la première installation sur un réseau ouvert : ensuite, HarnessLab se relance sans eux.
 - Pour l'extra `guardrails` (modèle spaCy français) et pour llama-server, facultatif (voir [Obtenir llama-server sans droits d'administrateur](modeles.md#obtenir-llama-server-sans-droits-dadministrateur-windows)) :
   `api.github.com`, et les mêmes hôtes des releases GitHub.
 - Pour l'Atelier MCP, serveur GitHub (connexion par code, device flow) : `github.com` (déjà
@@ -115,7 +118,8 @@ curl -fsSL https://raw.githubusercontent.com/Aliquanto3/harness-lab/main/install
 **Si un composant échoue.** Les extras s'installent d'abord tous ensemble ; en cas d'échec,
 l'installeur les essaie un par un et garde ceux qui réussissent. Un extra ou le modèle témoin en
 échec n'empêche ni les autres ni le lancement : la fin de l'installation nomme ce qui manque, que
-l'application proposera d'installer. Seul l'échec de la base ou de Qwen arrête l'installeur.
+l'application proposera d'installer. Seul l'échec de la base ou de Qwen (ou d'un modèle demandé par `-Models`) arrête
+l'installeur ; la base échoue sur un poste neuf [sans accès aux releases GitHub](#derrière-un-proxy-dentreprise).
 La place libre est vérifiée avant les téléchargements : trop juste pour l'installation complète,
 l'installeur saute ce qui ne tient pas et le nomme ; trop juste pour la base et Qwen, il s'arrête.
 

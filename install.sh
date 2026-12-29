@@ -132,9 +132,10 @@ for id in $(echo "$REQUESTED" | tr ',' ' '); do
         exit 1
     fi
 done
-# Lignes de la table retenues, dans l'ordre de la table (sans doublon).
+# Lignes de la table retenues, dans l'ordre de la table (sans doublon). Parenthese ouvrante du
+# motif : bash 3.2 (macOS) ferme sinon $( ) sur celle qui termine le motif.
 SELECTED="$(echo "$OPTIONAL_MODELS" | while IFS= read -r line; do
-    case "$REQUESTED" in *",${line%%|*},"*) echo "$line" ;; esac
+    case "$REQUESTED" in (*",${line%%|*},"*) echo "$line" ;; esac
 done)"
 
 # -- Dossier du projet : sur place si on est deja dans un clone ou un zip, sinon un
@@ -236,6 +237,7 @@ if [ -n "$SELECTED" ]; then
 fi
 WITH_WITNESS="$FULL"
 WITH_EXTRAS="$FULL"
+TIGHT_EXTRAS=""
 FREE_MB="$(free_mb "$DATA_DIR")"
 if [ -z "$FREE_MB" ]; then
     echo "Attention : place libre illisible pour $DATA_DIR, verification ignoree." >&2
@@ -254,16 +256,7 @@ else
                 NEED_MB=$((NEED_MB + WITNESS_MB))
             fi
         fi
-        if [ "$FREE_MB" -lt $((NEED_MB + EXTRAS_MB)) ]; then
-            # Tout est peut-etre deja installe : uv le dit sans rien telecharger.
-            if ! sync_env --all-extras --inexact --check -qq; then
-                WITH_EXTRAS=""
-                add_missing "$EXTRA_LABELS"
-            fi
-        fi
-        if [ -n "$MISSING" ]; then
-            echo "Attention : espace disque insuffisant pour l'installation complete ($FREE_MB Mo libres). Non installe ou non mis a jour : $MISSING." >&2
-        fi
+        if [ "$FREE_MB" -lt $((NEED_MB + EXTRAS_MB)) ]; then TIGHT_EXTRAS=1; fi
     fi
 fi
 
@@ -272,6 +265,20 @@ echo "Installation de la base..."
 if ! sync_env --inexact; then
     echo "L'installation de la base a echoue (uv sync)." >&2
     exit 1
+fi
+
+# -- Place trop juste pour les composants : certains sont peut-etre deja installes, uv le dit sans
+#    rien telecharger (apres la base, qu'une mise a jour de HarnessLab change aussi).
+if [ -n "$TIGHT_EXTRAS" ]; then
+    while IFS='|' read -r extra label; do
+        if ! sync_env --extra "$extra" --inexact --check -qq; then
+            WITH_EXTRAS=""
+            add_missing "$label"
+        fi
+    done <<< "$EXTRAS"
+fi
+if [ -n "$MISSING" ]; then
+    echo "Attention : espace disque insuffisant pour l'installation complete ($FREE_MB Mo libres). Non installe ou non mis a jour : $MISSING." >&2
 fi
 
 # -- Modele Qwen : telecharge si absent (idempotent).

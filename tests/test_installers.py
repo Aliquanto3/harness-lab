@@ -488,7 +488,7 @@ ALL_LABELS = ", ".join(LABELS.values())
 WITNESS_BYTES = b"petit faux temoin"
 BASE_SYNC = ["sync", "--locked", "--inexact"]
 FULL_SYNC = ["sync", "--locked", "--all-extras", "--inexact"]
-CHECK = [*FULL_SYNC, "--check", "-qq"]
+CHECKS = [["sync", "--locked", "--extra", e, "--inexact", "--check", "-qq"] for e in LABELS]
 LAUNCH = ["run", "harness-lab"]
 FAKE_UV = """
 import json, os, sys
@@ -561,6 +561,9 @@ def test_install_sh_has_no_bash_4_syntax() -> None:
         r"\|&",
     ):
         assert not re.search(pattern, text), pattern
+    # bash 3.2 ends `$(` at the `)` of a `case` pattern without its opening parenthesis.
+    [selected] = re.findall(r'^SELECTED="\$\((.*?)^done\)"', text, re.MULTILINE | re.DOTALL)
+    assert selected.count("(") == selected.count(")")
 
 
 @pytest.fixture
@@ -571,12 +574,13 @@ def witness_server():
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
             hits.append(self.path)
-            found = self.path == "/witness.gguf"
+            cut = self.path == "/cut.gguf"  # the connection closes halfway
+            found = cut or self.path == "/witness.gguf"
             self.send_response(200 if found else 404)
             self.send_header("Content-Length", str(len(WITNESS_BYTES) if found else 0))
             self.end_headers()
             if found:
-                self.wfile.write(WITNESS_BYTES)
+                self.wfile.write(WITNESS_BYTES[:5] if cut else WITNESS_BYTES)
 
         def log_message(self, *args):
             pass
@@ -774,11 +778,11 @@ def test_failing_base_stops_the_install(make_installer, witness_server) -> None:
     assert witness_server[1] == []
 
 
-@pytest.mark.parametrize("fault", ["absent", "sha256"])
+@pytest.mark.parametrize("fault", ["absent", "cut", "sha256"])
 def test_failing_witness_still_launches(make_installer, witness_server, fault) -> None:
     installer = make_installer()
-    if fault == "absent":
-        installer.patch("/witness.gguf", "/absent.gguf")
+    if fault != "sha256":
+        installer.patch("/witness.gguf", f"/{fault}.gguf")
     else:
         installer.patch(_sha256(WITNESS_BYTES), "0" * 64)
     result = installer.run(launch=True)
@@ -823,12 +827,21 @@ def test_disk_too_small_for_the_extras(make_installer, up_to_date) -> None:
     assert result.returncode == 0, result.stderr
     assert installer.witness.exists()
     if up_to_date:
-        assert installer.args() == [CHECK, BASE_SYNC, FULL_SYNC, LAUNCH]
+        assert installer.args() == [BASE_SYNC, *CHECKS, FULL_SYNC, LAUNCH]
         assert "insuffisant" not in _one_line(result)
     else:
-        assert installer.args() == [CHECK, BASE_SYNC, LAUNCH]
+        assert installer.args() == [BASE_SYNC, *CHECKS, LAUNCH]
         assert "espace disque insuffisant" in _one_line(result).lower()
         assert f"Il manque : {ALL_LABELS}.\n" in result.stdout
+
+
+def test_disk_too_small_names_only_the_absent_extras(make_installer) -> None:
+    installer = make_installer()
+    installer.size("$ExtrasMB", "EXTRAS_MB", 900_000_000)
+    result = installer.run(FAKE_UV_FAIL="guardrails")
+    assert result.returncode == 0, result.stderr
+    assert installer.args() == [BASE_SYNC, *CHECKS]
+    assert "Il manque : Garde-fous.\n" in result.stdout
 
 
 def test_disk_too_small_for_the_witness(make_installer, witness_server) -> None:
@@ -839,6 +852,34 @@ def test_disk_too_small_for_the_witness(make_installer, witness_server) -> None:
     assert installer.args() == [BASE_SYNC, FULL_SYNC]
     assert witness_server[1] == []
     assert "Il manque : Modele temoin.\n" in result.stdout
+
+
+@needs_windows
+def test_install_ps1_with_redirected_output(tmp_path, witness_server) -> None:
+    # `*> file` turns uv's stderr (its progress) into errors, which must not stop the script.
+    installer = Installer("ps1", tmp_path, witness_server[0])
+    fake = tmp_path / "bin" / "fake_uv.py"
+    fake.write_text("import sys\nprint('progress', file=sys.stderr)\n" + FAKE_UV, "utf-8")
+    log = tmp_path / "install.log"
+    command = (
+        f"& '{installer.script}' -InstallDir '{installer.project}' -DataDir '{installer.data}' "
+        f"*> '{log}'"
+    )
+    result = subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+        capture_output=True,
+        text=True,
+        env={
+            **_clean_env(),
+            "PATH": installer.path,
+            "FAKE_UV_LOG": str(installer.log),
+            "FAKE_UV_FAIL": "--all-extras guardrails",
+        },
+        timeout=90,
+    )
+    assert result.returncode == 0, result.stderr
+    assert installer.args()[-1] == LAUNCH
+    assert "Il manque : Garde-fous." in log.read_text("utf-16")
 
 
 @needs_bash

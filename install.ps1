@@ -155,6 +155,14 @@ param(
         }
     }
 
+    # Lance un programme, dont $LASTEXITCODE dit seul s'il a echoue : sortie redirigee vers un fichier
+    # (`*> journal.txt`), Windows PowerShell 5.1 fait sinon une erreur bloquante de sa sortie stderr,
+    # ou uv et git ecrivent leur progression.
+    function Invoke-Native([string]$Program) {
+        $ErrorActionPreference = 'Continue'
+        & $Program @args
+    }
+
     # Place libre, en Mo, sur le disque d'un dossier (qui peut ne pas exister) ; $null si elle est
     # illisible (partage reseau) : l'installation continue alors sans cette verification.
     function Get-FreeMB([string]$Path) {
@@ -232,7 +240,7 @@ param(
         $parent = Split-Path -Parent $InstallDir
         if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
         if (Get-Command git -ErrorAction SilentlyContinue) {
-            git clone $RepoUrl $InstallDir
+            Invoke-Native git clone $RepoUrl $InstallDir
             if ($LASTEXITCODE -ne 0) { throw "git clone a echoue (code $LASTEXITCODE)." }
         } else {
             # Pas de git sur le poste : archive zip de la branche main, sans droits admin.
@@ -263,6 +271,7 @@ param(
         }
         $withWitness = $Full
         $withExtras = $Full
+        $tightExtras = $false
         $missing = @()
         $freeMB = Get-FreeMB $DataDir
         if ($null -eq $freeMB) {
@@ -281,24 +290,26 @@ param(
                         $needMB += $witnessMB
                     }
                 }
-                if ($freeMB -lt $needMB + $ExtrasMB) {
-                    # Tout est peut-etre deja installe : uv le dit sans rien telecharger.
-                    & uv sync --locked --all-extras --inexact --check -qq
-                    if ($LASTEXITCODE -ne 0) {
-                        $withExtras = $false
-                        $missing += @($Extras | ForEach-Object { $_.Label })
-                    }
-                }
-                if ($missing) {
-                    Write-Warning "Espace disque insuffisant pour l'installation complete ($freeMB Mo libres). Non installe ou non mis a jour : $($missing -join ', ')."
-                }
+                $tightExtras = $freeMB -lt $needMB + $ExtrasMB
             }
         }
 
         # -- Base : son echec arrete l'installation.
         Write-Host 'Installation de la base...'
-        & uv sync --locked --inexact
+        Invoke-Native uv sync --locked --inexact
         if ($LASTEXITCODE -ne 0) { throw "L'installation de la base a echoue (uv sync, code $LASTEXITCODE)." }
+
+        # -- Place trop juste pour les composants : certains sont peut-etre deja installes, uv le dit
+        #    sans rien telecharger (apres la base, qu'une mise a jour de HarnessLab change aussi).
+        if ($tightExtras) {
+            foreach ($extra in $Extras) {
+                Invoke-Native uv sync --locked --extra $extra.Id --inexact --check -qq
+                if ($LASTEXITCODE -ne 0) { $withExtras = $false; $missing += $extra.Label }
+            }
+        }
+        if ($missing) {
+            Write-Warning "Espace disque insuffisant pour l'installation complete ($freeMB Mo libres). Non installe ou non mis a jour : $($missing -join ', ')."
+        }
 
         # -- Modele Qwen : telecharge si absent (idempotent).
         New-Item -ItemType Directory -Force -Path $ModelsDir | Out-Null
@@ -330,14 +341,14 @@ param(
         #    cumulant ceux deja reussis. --inexact : rien de deja installe n'est retire.
         if ($withExtras) {
             Write-Host "Installation des composants facultatifs (environ 1,3 Go la premiere fois)..."
-            & uv sync --locked --all-extras --inexact
+            Invoke-Native uv sync --locked --all-extras --inexact
             if ($LASTEXITCODE -ne 0) {
                 Write-Host 'Installation groupee impossible : essai composant par composant...'
                 $done = @()
                 foreach ($extra in $Extras) {
                     Write-Host "Composant : $($extra.Label)..."
                     $try = $done + @('--extra', $extra.Id)
-                    & uv sync --locked @try --inexact
+                    Invoke-Native uv sync --locked @try --inexact
                     if ($LASTEXITCODE -eq 0) { $done = $try } else { $missing += $extra.Label }
                 }
             }
@@ -375,7 +386,7 @@ param(
 
         if (-not $NoLaunch) {
             Write-Host 'Lancement de HarnessLab...'
-            & uv run harness-lab
+            Invoke-Native uv run harness-lab
         }
     } finally {
         Pop-Location
