@@ -7,7 +7,9 @@ intro_text: >-
   Un LLM (Large Language Model, grand modèle de langage) est le modèle qui écrit le texte.
   Ici, aucune brique : ni prompt système, ni historique, ni outil, ni mémoire. On regarde ce
   que fait le modèle lui-même : découper le texte en tokens, les transformer en vecteurs,
-  puis produire une réponse, token par token. Cet écran travaille sur le modèle actif de
+  puis produire une réponse, token par token. L'Entrée et la Sortie calculent avec
+  le modèle témoin, un petit modèle fixe ; la Transformation montre des mesures faites à l'avance
+  dans ce même modèle ; la génération et « Autour du modèle » emploient le modèle actif de
   l'atelier, sans toucher à sa conversation.
 change_model_text: "Changer de modèle dans l'atelier"
 active_model_text: "Modèle actif"
@@ -51,7 +53,7 @@ sections:
     answers_text:
       - "Parce que le token suivant est tiré au sort parmi les candidats, selon leur probabilité. Un autre tirage peut donner un autre token, puis une autre suite."
       - "Seulement le tirage. Le modèle calcule les mêmes scores ; la température change la façon d'en tirer les chances : basse, elle les resserre sur les meilleurs candidats, haute, elle les étale."
-      - "Top-k garde un nombre fixe de candidats, top-p un groupe qui totalise une probabilité donnée, min-p écarte ceux qui sont trop loin du plus probable."
+      - "Top-k garde un nombre fixe de candidats, top-p un groupe qui totalise une probabilité donnée, min-p écarte ceux qui sont trop loin du plus probable. Les trois réglages sont à l'étape 3, masqués en vue « Essentiel » : cliquez sur {complet} pour les montrer."
       - "Mettez la température à 0 : un modèle local prend alors toujours le token le plus probable. Chez un fournisseur cloud, rien ne le garantit."
   loading:
     title_text: "Chargement du modèle"
@@ -83,8 +85,8 @@ sections:
   generation:
     title_text: "Génération"
     intro_text: >-
-      Le modèle produit sa réponse un token à la fois : chaque token tiré est relu pour
-      tirer le suivant.
+      Le modèle actif répond au texte de l'étape 1, sous les réglages de l'étape 3, un token à
+      la fois : chaque token tiré est relu pour tirer le suivant.
     questions_text:
       - "Pourquoi la réponse arrive-t-elle token par token ?"
       - "Le modèle aurait-il pu choisir un autre token à cet endroit ?"
@@ -116,7 +118,7 @@ stages:
   input:
     title_text: "Entrée"
     subtitle_text: "le texte devient des nombres"
-    tag_text: "Réel · tokenizer du modèle"
+    tag_text: "Réel · modèle témoin : {modele}"
     link_text: "les identifiants entrent dans le modèle"
     rows:
       text_text: "Texte"
@@ -148,23 +150,19 @@ stages:
     column_label_text: "{texte} → token {token} → identifiant {id}"
     produced_label_text: "{texte} → token {token} → identifiant {id}, tiré par le moteur et ajouté à la suite"
     bos_text: "Avant ces tokens, le moteur lit aussi {bos} : le token de début de texte que ce modèle demande."
-    # Correction C du 2026-10-05 : sans découpage exact, l'INPUT montre un exemple étiqueté
-    # (les tokens et identifiants d'exemple de la TRANSFORMATION).
-    example_tag_text: "Exemple · tokens d'illustration"
+    # Correction C du 2026-10-05 : avant tout découpage, l'INPUT montre un exemple étiqueté.
+    # S5 : le découpage par le modèle témoin (Q8_0) de « La capitale de la France est la ville de », enregistré.
+    example_tag_text: "Exemple · enregistré avec Granite 4.0 350M"
     example_text: >-
-      Exemple : un texte découpé comme le ferait un tokenizer, avec des identifiants
-      d'illustration. Découpez votre texte : ses vrais tokens remplaceront ceux-ci.
-    example_cloud_text: >-
-      Exemple de découpage, pas celui de ce modèle : son tokenizer est chez son fournisseur.
-      Pour votre texte, HarnessLab donne seulement l'estimation ci-contre.
+      Exemple enregistré avec Granite 4.0 350M : le découpage de « La capitale de la France est la ville de ».
+      Découpez votre texte : ses vrais tokens remplaceront ceux-ci.
+    example_tokens: ["La", " capit", "ale", " de", " la", " France", " est", " la", " ville", " de"]
+    example_ids: [8921, 61510, 1604, 409, 1208, 9822, 1826, 1208, 39973, 409]
   transfo:
     title_text: "Transformation"
     subtitle_text: "ce que chaque couche (un étage de calcul) fait de la phrase"
     tag_text: "Mesuré à l'avance · pas en direct"
     link_text: "la fiche du dernier token est comparée à tout le vocabulaire"
-    # L'exemple de l'Entrée tant qu'aucun découpage exact n'existe : ses tokens, ses identifiants.
-    example_tokens: ["Bonjour", ",", " comment", " allez", "-vous"]
-    example_ids: [81581, 11, 3681, 70593, 45844]  # d'illustration, un par token
     # S9, S10 : six pas sur des mesures enregistrées (content/llm_transformation.json). Tout nombre et
     # tout mot du modèle cité ici arrive par une accolade : il est lu dans ce fichier. Vocabulaire :
     # « fiche », « regarder », « calculer » ; les noms techniques n'apparaissent pas dans les pas.
@@ -445,7 +443,7 @@ stages:
   output:
     title_text: "Sortie"
     subtitle_text: "du vecteur au token suivant"
-    tag_text: "Réel · probabilités et tirage"
+    tag_text: "Réel · modèle témoin : {modele}"
     steps:
       logits:
         title_text: "Logits."
@@ -492,34 +490,40 @@ stages:
     help_text: "Ce que fait ce réglage"
     tokenize_first_text: "Découpez d'abord ce texte en tokens (étape 1)."
     # Correction C du 2026-10-05 : tant qu'aucun candidat réel n'est lisible, les candidats
-    # qui suivent les tokens d'exemple (stages.transfo.example_tokens), probabilités
-    # d'illustration dont la somme avec `tail` fait 1. La session les tire à nouveau pour
+    # qui suivent les tokens d'exemple (stages.input.example_tokens). S5 : probabilités lues
+    # dans le modèle témoin (Q8_0), enregistrées ; leur somme avec `tail` fait 1. La session les tire à nouveau pour
     # chaque réglage, comme les vrais (POST /api/llm_lab/example_distribution).
     example:
-      tag_text: "Exemple · probabilités d'illustration"
-      note_text: "Exemple d'illustration, pas le calcul du modèle : les réglages le font bouger comme le vrai tirage."
-      unsupported_text: "Il ne bouge que l'exemple."
+      tag_text: "Exemple · enregistré avec Granite 4.0 350M"
+      note_text: "Exemple enregistré avec Granite 4.0 350M sur « La capitale de la France est la ville de », pas le calcul de votre texte : les réglages le font bouger comme le vrai tirage."
       # Correction F du 2026-10-05 : « Tirer le token suivant » tire dans l'exemple
       # (POST /api/llm_lab/example_draw) ; la mention de la puce et son nom accessible.
       drawn_text: "exemple"
       chip_label_text: "{texte}, tiré dans l'exemple"
       candidates:
-        - {text: " ?", p: 0.52}
-        - {text: "?", p: 0.14}
-        - {text: " aujourd", p: 0.08}
-        - {text: ",", p: 0.06}
-        - {text: " bien", p: 0.04}
-        - {text: " ce", p: 0.03}
-      tail: 0.13
+        - {text: " Paris", p: 0.774}
+        - {text: " Lyon", p: 0.062}
+        - {text: " Mon", p: 0.019}
+        - {text: " Marseille", p: 0.019}
+        - {text: " Str", p: 0.016}
+        - {text: " N", p: 0.016}
+      tail: 0.094
 
 tokenization:
   prompt_label_text: "Texte à découper"
-  placeholder_text: "Écrivez un texte, par exemple : Bonjour, comment allez-vous ?"
-  default_text_text: "Bonjour, comment allez-vous ?"
+  placeholder_text: "Écrivez un texte, par exemple : La capitale de la France est la ville de"
+  default_text_text: "La capitale de la France est la ville de"
+  examples_label_text: "Textes d'exemple :"
+  example_texts: ["La capitale de la France est la ville de", "Janvier, février, mars,"]
+  counter_text: "{n} / {max}"
+  ready_text: "{tokens}. Étape 2 prête."
+  ready_link_text: "Descendre à la Transformation"
+  loading_witness_text: "Chargement du modèle témoin, puis découpage…"
+  witness_missing_text: "Découpage indisponible : le modèle témoin ne peut pas calculer. La raison est à l'étape 3, Sortie."
   button_text: "Découper en tokens"
   running_text: "Découpage en cours…"
   # Correctif nuit du 2026-10-01 (restes différés) : « 1 tokens produits » n'accordait pas
-  # le singulier. `token_noun` et `character_noun` composent `counts_text` et `estimate_text`
+  # le singulier. `token_noun` et `character_noun` composent `counts_text`
   # (`{n}` : le nombre déjà mis en forme dans la langue).
   token_noun:
     one: "{n} token"
@@ -537,9 +541,6 @@ tokenization:
     token.
   blanks_text: "␣ marque une espace, ↵ un retour à la ligne : ils sont des tokens comme les autres."
   exact_text: "Découpage exact, par le tokenizer du modèle actif."
-  estimate_text: >-
-    Estimation du harnais : ≈ {estimation_phrase} ({caracteres_phrase}, à raison de {ratio}
-    caractères par token).
   empty_text: "Découpez un texte : ses tokens apparaîtront ici."
 
 vectorization:
@@ -694,9 +695,8 @@ distribution:
     HarnessLab recalcule qui reste en lice et la chance de chacun d'être tiré, sans nouvelle
     génération. La probabilité du modèle, elle, ne bouge pas.
   empty_text: >-
-    Tirez le token suivant, ci-dessous. Générez une réponse avec « Montrer les tokens
-    candidats » coché (étape 4) : les candidats de son premier token apparaîtront aussi ici.
-  token_text: "Token {index} de la dernière génération (A pour une comparaison) : {texte}. Cliquez sur une autre puce de l'étape 4 pour la choisir."
+    Découpez votre texte (étape 1) ou tirez le token suivant, ci-dessous : les candidats du
+    modèle témoin remplaceront cet exemple.
   probability_text: "Probabilité du modèle"
   chance_text: "Chance d'être tiré"
   dropped_text: "écarté"
