@@ -321,3 +321,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:30 · S20 · intégration · conflit de doc avec S21 résolu, fusion à la CI verte · 88a4608b
 - 2026-12-29 19:30 · S28 · dev · fini, 200 vérifications E2E, 0 échec · 6f6447e5
 - 2026-12-29 19:30 · S28 · PR · #356 ouverte, second avis lancé (Haiku) · 6f6447e5
+- 2026-12-29 19:31 · S29 · review · passe 1 : aucun medium, échéance du jour corrigée, 4 low ; recettes : dates cliquées, lien #limit- replié ; fusion à la CI verte · adbce645
