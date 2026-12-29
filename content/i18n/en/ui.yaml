@@ -504,6 +504,7 @@ main:
     who: "Here, you choose. The tools are chosen by the model."
     close: "Close"
     join: "Join a resource"
+    cut: "A resource that is too long is cut: Orchestration says how much is kept."
     use: "Use a prompt"
     sends_resource: "the resource's address, when the message is sent"
     sends_prompt: "the prompt's name and its values, when you click “Fill the field”"

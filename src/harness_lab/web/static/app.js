@@ -4477,7 +4477,7 @@ async function guideDoStep(state) {
     const input = document.getElementById("composer-input");
     if (name === "fill") {
       // S35: over a text the learner wrote, the step waits for their agreement.
-      const later = () => guidePost("/api/intentions/guide_do", { step: index });
+      const later = () => guideState()?.scenario.id === scenario.id && guidePost("/api/intentions/guide_do", { step: index });
       if (!fillField(scenario.prompts[Number(arg)], later)) return;
     } else if (name === "send") {
       // Sent as it is: a different text the learner was writing stays in the field.
@@ -4689,7 +4689,8 @@ function renderScenarioControls(state) {
       chip.setAttribute("aria-label", t("main.scenario.fill", { prompt }));
       chip.addEventListener("click", () => {
         // Fills the field without sending: the trainer can comment or edit first (UJ-2).
-        const filled = () => guideSignal(`prompt_filled:${i}`); // H1
+        const from = store.scenarios?.active;
+        const filled = () => store.scenarios?.active === from && guideSignal(`prompt_filled:${i}`); // H1
         if (!fillField(prompt, filled)) return; // S35: a text already written, the person chooses
         focusField();
         filled();
@@ -4714,6 +4715,7 @@ function syncCappedStrips() {
   const noMcp = document.querySelector("#composer + .d1-reason"); // S35: why « + MCP » is grey
   // Named by its own text: it describes the button, and a name replaces the text there.
   if (noMcp) markScrollBox(noMcp, () => noMcp.textContent, "region");
+  markScrollBox(document.getElementById("mcp-joined"), () => t("main.mcp_attach.title"), "region"); // S35
   const unavailable = document.getElementById("scenario-unavailable");
   markScrollBox(unavailable, () => unavailable.querySelector("strong")?.textContent ?? "", null);
 }
@@ -4746,7 +4748,7 @@ function markScrollBox(box, name, role) {
 
 // The strips' sizes follow the window (the 999 px threshold, its width, the zoom) and their texts.
 const cappedStrips = new ResizeObserver(() => syncCappedStrips());
-for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable"]) {
+for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable", "mcp-joined"]) {
   const node = document.getElementById(id);
   if (node) cappedStrips.observe(node);
 }
@@ -4954,7 +4956,7 @@ async function sendMessage(event) {
   try {
     const response = await postIntention("/api/intentions/send", { message, ...(joined.length ? { attachments: joined } : {}) });
     if (response.ok) {
-      setFieldText("");
+      if (input.value.trim() === message) setFieldText(""); // else typed while it left: kept
       messageSent(attachments);
     } else {
       store.pendingPrediction = null;

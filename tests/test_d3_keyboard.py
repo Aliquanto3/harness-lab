@@ -163,7 +163,9 @@ def test_the_field_sends_with_enter_but_not_while_characters_are_composed():
     """S35: a text area; Shift+Enter goes to the next line, an IME's Enter sends nothing."""
     assert re.search(r'<textarea id="composer-input" rows="1"', _html("index"))
     source = _js("composer-field.js")
-    assert 'event.key !== "Enter" || event.isComposing || event.keyCode === 229' in source
+    assert "event.isComposing || event.keyCode === 229" in source
+    assert 'event.key !== "Enter" || isComposing(event)' in source
+    assert "if (isComposing(event)) {" in _js("mcp-attach.js")  # a prompt's form too
     assert "if (event.shiftKey || event.altKey) return;" in source
 
 

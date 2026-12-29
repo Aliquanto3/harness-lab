@@ -504,6 +504,7 @@ main:
     who: "Hier wählen Sie. Die Tools dagegen wählt das Modell."
     close: "Schließen"
     join: "Eine Ressource anhängen"
+    cut: "Eine zu lange Ressource wird gekürzt: Orchestrierung sagt, wie viel davon bleibt."
     use: "Einen Prompt verwenden"
     sends_resource: "die Adresse der Ressource, beim Senden der Nachricht"
     sends_prompt: "der Name des Prompts und seine Werte, beim Klick auf „Feld ausfüllen“"

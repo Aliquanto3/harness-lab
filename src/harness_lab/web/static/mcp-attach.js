@@ -4,7 +4,7 @@
 // field and sends nothing. Every name, description and message of a server is a third party's:
 // written as text (`textContent`), never as HTML, and bounded.
 
-import { closeAsk, FILLED, fillField, focusField } from "./composer-field.js";
+import { closeAsk, FILLED, fillField, focusField, isComposing } from "./composer-field.js";
 import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js";
 import { iconEl } from "./icons.js";
 import { joinList, t } from "./i18n.js";
@@ -174,6 +174,7 @@ function serverSection(server) {
   box.append(leaves(server, `main.mcp_attach.sends_${both ? "both" : server.resources?.length ? "resource" : "prompt"}`));
   if (server.resources?.length) {
     box.append(
+      el("p", "mcp-attach-about", t("main.mcp_attach.cut")),
       group(
         t("main.mcp_attach.join"),
         server.resources.map((row) => {
@@ -516,6 +517,11 @@ export function initMcpAttach(options) {
   toggle().addEventListener("click", () => (isOpen() ? close(true) : open()));
   closeWhenOtherOpens("mcp-attach", () => close(false));
   panel().addEventListener("keydown", (event) => {
+    if (isComposing(event)) {
+      // An IME's Enter or Escape is its own: neither the form sent nor the panel closed.
+      if (event.key === "Enter") event.preventDefault();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

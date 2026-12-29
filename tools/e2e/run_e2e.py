@@ -5504,6 +5504,43 @@ def _h5_cleared(r: Run) -> None:
     )
 
 
+# What a key typed while characters are composed does: `isComposing`, then Safari's 229.
+_COMPOSED_JS = """(f, key) => [{ isComposing: true }, { keyCode: 229 }].map((extra) => {
+    const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
+    f.dispatchEvent(e);
+    return [e.isComposing, e.keyCode, e.defaultPrevented]; })"""
+
+
+def _attach_room(r: Run, what: str, texts: list[str], ask: bool = False) -> None:
+    """Rule C1: with a long text, resources joined or the question open, the conversation keeps
+    138 px (or what it had) and the field and its buttons stay in the pane."""
+    page = r.page
+    before = page.viewport_size
+    measure = """() => { const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const pane = box(".pane-body-human"), send = box("#composer-send");
+        return { chat: box("#chat").height, field: box("#composer-input").height,
+          inside: box("#composer").bottom <= pane.bottom && send.top >= pane.top,
+          ask: box("#composer-ask").top >= pane.top }; }"""
+    for width, height in ((1280, 720), (1440, 900)):
+        page.set_viewport_size({"width": width, "height": height})
+        for text in texts:
+            page.fill("#composer-input", text)
+            if ask:
+                page.locator("#suggested-prompts button").first.click()
+                expect(page.locator("#composer-ask")).to_be_visible()
+            time.sleep(0.4)
+            m = page.evaluate(measure)
+            r.check(
+                m["chat"] >= 138 and m["inside"] and (m["ask"] or not ask),
+                f"{what}, {width} x {height} : 138 px de conversation, saisie visible",
+                str(m),
+            )
+            if ask:
+                page.click("#composer-ask-keep")
+    page.set_viewport_size(before)
+    page.fill("#composer-input", "")
+
+
 _ATTACH_EVIL = "<img src=x onerror=window.__evil=1>"
 
 
@@ -5599,17 +5636,18 @@ def s_mcp_attach(r: Run) -> None:
         "Maj+Entrée va à la ligne, la zone grandit",
         repr(field.input_value()),
     )
-    page.evaluate(
-        """() => { const f = document.getElementById("composer-input");
-        const press = (extra) => f.dispatchEvent(new KeyboardEvent("keydown",
-          { key: "Enter", bubbles: true, cancelable: true, ...extra }));
-        press({ isComposing: true }); press({ keyCode: 229 }); }"""
-    )
+    # Each branch on its own: the field takes over (`defaultPrevented`) an Enter it sends.
+    composed = field.evaluate(_COMPOSED_JS, "Enter")
     time.sleep(0.5)
     r.check(
-        not r.ev.since(seq, "turn_started") and field.input_value() == text,
+        composed == [[True, 0, False], [False, 229, False]]
+        and not r.ev.since(seq, "turn_started")
+        and field.input_value() == text,
         "Entrée pendant une composition de caractères : rien n'est envoyé",
+        str(composed),
     )
+    _attach_room(r, "texte long", ["Une ligne assez longue pour le champ. " * 20])
+    field.fill(text)
 
     # (3) Criterion 1: the resource joined, sent, on the message, in the context.
     toggle.click()
@@ -5664,10 +5702,24 @@ def s_mcp_attach(r: Run) -> None:
     r.check(
         shown, "Orchestration : l'étape de lecture", _flat(page.inner_text("#orch-scroll"))[:400]
     )
+    # A text typed while the message leaves is not the message: it stays.
+    page.evaluate(
+        """() => { const real = window.fetch;
+        window.fetch = async (url, options) => { const answer = await real(url, options);
+          if (String(url).endsWith("/api/intentions/send")) { window.fetch = real;
+            document.getElementById("composer-input").value = "La suite"; }
+          return answer; }; }"""
+    )
+    r.send("Une question")
+    r.check(field.input_value() == "La suite", "texte tapé pendant l'envoi : gardé")
+    field.fill("")
+    toggle.click()
+    again.click()
+    r.send("Encore")
     r.replay()
     r.reload_app()
     labels = page.locator("#chat .bubble-user .bubble-attachments")
-    r.check(labels.count() == 2, "rejeu puis rechargement : étiquette sur les deux messages")
+    r.check(labels.count() == 3, "rejeu puis rechargement : étiquette sur les trois messages")
 
     # (4) Criterion 2: the prompt fills the field, nothing leaves.
     seq = r.ev.mark()
@@ -5690,6 +5742,12 @@ def s_mcp_attach(r: Run) -> None:
         error.inner_text(),
     )
     r.shot("s35-prompt")
+    r.check(
+        [e[2] for e in value.evaluate(_COMPOSED_JS, "Enter")] == [True, True]
+        and [e[2] for e in value.evaluate(_COMPOSED_JS, "Escape")] == [False, False]
+        and panel.is_visible(),
+        "formulaire : Entrée et Échap d'une composition n'envoient ni ne ferment rien",
+    )
     value.fill("hook")
     page.keyboard.press("Enter")
     expect(panel).to_be_hidden(timeout=15_000)
@@ -5812,6 +5870,9 @@ def s_mcp_attach(r: Run) -> None:
         and page.evaluate("() => window.__evil") is None,
         "trois ressources publiques jointes : ce qui sort est dit avant l'envoi",
     )
+    long = "Une ligne assez longue pour le champ. " * 20
+    _attach_room(r, "trois ressources jointes", ["Court", long])
+    _attach_room(r, "trois ressources et la question", [long], ask=True)
     toggle.click()
     fourth = learn.locator(".mcp-attach-item", has_text="https://learn.test/3")
     r.check(
@@ -29331,9 +29392,9 @@ def s_quiz_prediction(r: Run) -> None:
         str(box),
     )
     r.check(
-        abs(chat_height() - filled) <= 1,
-        "prédiction ouverte : la conversation garde sa hauteur",
-        f"{height} -> {chat_height()}",
+        abs(chat_height() - filled) <= 1 and filled >= 138,
+        "prédiction ouverte : la conversation garde sa hauteur, 138 px au moins",
+        f"{height} -> {filled} -> {chat_height()}",
     )
     r.shot("h3-prediction")
     # Review H3: a resize keeps the box open, placed again over the composer (nothing cancelled).

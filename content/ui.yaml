@@ -517,6 +517,7 @@ main:
     who: "Ici, c'est vous qui choisissez. Les outils, eux, sont choisis par le modèle."
     close: "Fermer"
     join: "Joindre une ressource"
+    cut: "Une ressource trop longue est coupée : Orchestration dit ce qui en est gardé."
     use: "Utiliser un prompt"
     sends_resource: "l'adresse de la ressource, à l'envoi du message"
     sends_prompt: "le nom du prompt et ses valeurs, au clic sur « Remplir la saisie »"

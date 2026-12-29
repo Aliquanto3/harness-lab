@@ -605,8 +605,10 @@ body.stage-mode.focus-mode .right {
   gap: var(--spacing-2);
 }
 
+/* S35 (rule C1): the conversation's 138 px come before the joined resources' strip, which shrinks
+   first, and before the field, which grows in the room left only (composer-field.js). */
 .chat {
-  flex: 1;
+  flex: 1 1000 139px; /* 138, and one for the rounding */
   min-height: 0;
   overflow: auto;
   display: flex;
@@ -6132,7 +6134,8 @@ body > .site-nav {
     max-height: 40px;
     overflow-y: auto;
     scrollbar-width: thin;
-    flex: 0 0 auto;
+    flex: 0 10000000 auto; /* down to one line before the conversation gives way */
+    min-height: 1.25em;
   }
 }
 
@@ -6300,7 +6303,22 @@ body > .site-nav {
   border: 1px solid var(--color-line-strong);
 }
 
+/* Over the conversation, above the field: the question takes no room from either. */
+.composer-ask-place {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  margin-top: calc(-1 * var(--spacing-1));
+}
+
+.composer-ask-place:has(> [hidden]) {
+  display: none;
+}
+
 .composer-ask {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--color-surface-raised);
   padding: var(--spacing-2);
   border: var(--spacing-stroke-min) solid var(--color-line-strong);
   border-radius: var(--rounded-md);
@@ -6315,13 +6333,38 @@ body > .site-nav {
   display: none;
 }
 
-/* A bounded strip above the field: it scrolls rather than taking the conversation's room. */
+/* A bounded strip above the field: it shrinks to one label, then scrolls, rather than taking the
+   conversation's room (a tab stop while it overflows, app.js). */
 .mcp-joined {
   display: grid;
+  grid-auto-rows: max-content; /* it scrolls: a label is never squeezed */
   gap: var(--spacing-1);
   max-height: 9em;
+  min-height: 28px;
   overflow-y: auto;
-  flex: 0 0 auto;
+  scrollbar-width: thin;
+  flex: 0 10000000 auto;
+}
+
+/* On a low screen the labels hold on one row that scrolls sideways, like the suggested prompts:
+   what leaves the workstation stays in sight under them. */
+@media (max-height: 999px) {
+  .mcp-joined-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .mcp-joined-list .mcp-joined-item {
+    flex: 0 0 auto;
+    max-width: 85%;
+    white-space: nowrap;
+  }
+
+  .mcp-joined-list .mcp-joined-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .mcp-joined p {
