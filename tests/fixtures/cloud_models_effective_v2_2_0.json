@@ -42,12 +42,12 @@
   ],
   "tool_call_extra": {},
   "pricing": {
-   "input_usd_per_mtok": 0.15,
-   "output_usd_per_mtok": 0.6,
-   "cache_read_usd_per_mtok": null,
+   "input_usd_per_mtok": 0.33,
+   "output_usd_per_mtok": 0.71,
+   "cache_read_usd_per_mtok": 0.17,
    "cache_write_usd_per_mtok": null,
    "cache_write_1h_usd_per_mtok": null,
-   "checked": "2026-09-29",
+   "checked": "2026-12-29",
    "long_prompt": null
   },
   "impacts": {

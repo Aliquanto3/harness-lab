@@ -649,8 +649,8 @@ suivants ne partent pas et les modèles finis restent. Ne sont pas compris, avec
 écrite : un modèle sous licence à accepter, un modèle dont un extra manque, et le classifieur de
 décision local quand une clé OpenRouter est enregistrée.
 
-Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, étape
-Composer de l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le
+Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, mode
+Composer de l'onglet 1, Construire, dans l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le
 même état. Chacun a un lien « Voir dans Autres modèles », qui ouvre l'onglet sur la carte du
 modèle. Un modèle qui ne se télécharge pas depuis la page (par exemple un modèle de la bibliothèque fastembed, à
 copier à la main) le dit sur sa carte, et un modèle qui demande une clé ou un jeton le dit aussi.

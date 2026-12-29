@@ -547,11 +547,12 @@ dans la durée du programme.
 
 ## Atelier RAG
 
-Le lien **« RAG »** de la barre de navigation ouvre l'Atelier RAG (page `/rag`) : l'architecture d'une chaîne
-RAG, dessinée pièce par pièce, puis exécutée sur une question, étape par étape. C'est un bac à
-sable : la brique RAG de l'atelier (ses réglages, son index, ses modèles) ne change pas.
+Le lien **« RAG »** de la barre de navigation ouvre l'Atelier RAG (page `/rag`), sur l'onglet
+« 0 Découvrir ». L'onglet « 1 Construire » montre l'architecture d'une chaîne RAG, dessinée pièce par
+pièce, puis exécutée sur une question, étape par étape. C'est un bac à sable : la brique RAG de
+l'atelier (ses réglages, son index, ses modèles) ne change pas.
 
-- **Atelier RAG, onglets et comparaison.** La page `/rag` porte ce titre (le lien de la barre est « RAG »). Cinq onglets : **1 Construire** (la page décrite ci-dessous), **2 Comparer les exécutions**, **3 Attaquer**, **4 Évaluer** et **Référence**, où se lisent les fiches des composants et des architectures (à quoi elles servent, ce qu'elles coûtent, ce que dit la littérature, leurs risques de conformité). Un sélecteur de **question préparée** (jeu de questions du corpus Exemplia, avec le badge de son type) remplit la question. **« Épingler cette exécution »** garde l'exécution terminée (elle survit au rechargement) ; l'onglet Comparer les exécutions la pose à côté de l'exécution courante : recherche, contexte, réponse, coûts de construction, de mise à jour et de requête, les passages perdus ou ajoutés et les chiffres qui diffèrent marqués, sans synthèse rédigée. Deux exécutions successives, pas de voie B.
+- **Atelier RAG, onglets et comparaison.** La page `/rag` porte ce titre (le lien de la barre est « RAG »). Six onglets : **0 Découvrir**, ouvert par défaut (la même question posée au modèle seul puis avec les documents, deux réponses écrites d'avance et marquées « Exemple » ; les 27 fichiers du corpus livré rangés par thème, lisibles d'un clic ; les deux temps, Indexing et Retrieval), **1 Construire** (la page décrite ci-dessous, à l'adresse `/rag#build`), **2 Comparer les exécutions**, **3 Attaquer**, **4 Évaluer** et **Référence**, où se lisent les fiches des composants et des architectures (à quoi elles servent, ce qu'elles coûtent, ce que dit la littérature, leurs risques de conformité). Un sélecteur de **question préparée** (jeu de questions du corpus Exemplia, avec le badge de son type) remplit la question. **« Épingler cette exécution »** garde l'exécution terminée (elle survit au rechargement) ; l'onglet Comparer les exécutions la pose à côté de l'exécution courante : recherche, contexte, réponse, coûts de construction, de mise à jour et de requête, les passages perdus ou ajoutés et les chiffres qui diffèrent marqués, sans synthèse rédigée. Deux exécutions successives, pas de voie B.
 - **Atelier RAG, compréhension de la requête.** Le composant « Query understanding » s'ajoute depuis la palette (il se place après le Vector store, avant les recherches) avec quatre options : **réécriture** (une requête plus proche du vocabulaire des documents), **décomposition** (jusqu'à quatre sous-questions, chacune cherchée à part et les listes fusionnées par rangs réciproques, avec le rang de chaque extrait pour chaque requête), **question de suivi rendue autonome** (elle lit les trois dernières questions posées dans la session, l'atelier n'ayant pas de conversation ; sans question précédente, l'étape est sautée) et **document hypothétique (HyDE)** (le modèle écrit une réponse plausible, cherchée comme un passage). C'est le modèle actif de l'atelier qui répond, avec une consigne propre à la tâche (256 tokens au plus, sans raisonnement) ; sans modèle, ou si le modèle ne donne rien d'exploitable, la question est cherchée telle quelle et l'étape le dit. Les requêtes produites sont listées dans le focus de l'étape ; leur appel est compté dans les coûts de requête. Chaque option a sa fiche (à quoi elle sert, quand l'utiliser, ce qu'elle coûte, ce que dit la littérature) dans `content/rag_lab.yaml` et ses versions `en` et `de`.
 - **Trois vues.** À gauche la **séquence** des étapes, en deux temps : « BUILD · Indexing »
   (Documents, Chunking, Embedding des chunks, Indexing dans le vector store, puis Lexical
@@ -860,8 +861,9 @@ fichiers que `content/` ; un fichier absent y est lu en français.
 Chaque entrée `[[cloud.models]]` (voir [Modèles cloud](modeles.md#modèles-cloud)) peut
 déclarer ses prix dans `pricing` : prix d'entrée et prix de
 sortie, en dollars par million de tokens, et la date du relevé (`checked`, au format
-AAAA-MM-JJ). Relevés le 2026-09-29 sur les pages officielles : Groq `openai/gpt-oss-120b` et
-Mistral Small 4 à 0,15 $ / 0,60 $, Gemini `gemini-3.5-flash-lite` à 0,30 $ / 2,50 $. Sur le
+AAAA-MM-JJ). Relevés sur les pages officielles : Groq `openai/gpt-oss-120b` à 0,33 $ / 0,71 $
+(2026-12-29), Mistral Small 4 à 0,15 $ / 0,60 $ (2026-12-20), Gemini `gemini-3.5-flash-lite` à
+0,30 $ / 2,50 $ (2026-09-29). Sur le
 plan gratuit de Mistral, le coût réel est nul : le prix affiché est le prix catalogue ; sur un
 plan payant, la consommation est facturée à ce prix. Gemma n'a pas de `pricing` : le modèle est
 gratuit, aucun coût n'est estimé ni affiché (« — »).
@@ -901,8 +903,18 @@ un relancement de HarnessLab le fait (il n'est jamais écrit sur le disque). Les
 sont aussi sur la ligne « Prix » de la carte dépliée d'un modèle, page Modèles. Un modèle
 local n'a pas de coût, et une entrée sans `pricing` non plus.
 
-**Mettre les prix à jour.** Relevez les prix sur la page du fournisseur, puis surchargez l'entrée
-dans `settings.json`, par exemple `{"id": "gemini", "pricing": {"input_usd_per_mtok": 0.3,
+**Mettre les prix à jour.** Page Modèles, « Prix à revérifier (n) » liste les prix relevés il y a
+plus de 60 jours. Pour chacun : « Ouvrir la page de tarifs » (dans votre navigateur), puis « Le prix
+n'a pas changé » ou « Corriger le prix », en dollars par million de tokens, virgule ou point
+acceptés. Le nouveau prix sert dès le prochain appel, au coût affiché comme au plafond de la séance.
+Il est gardé dans `settings.json` (`cloud_prices`), sur ce poste seulement, et un prix plus récent
+livré avec HarnessLab le remplace. Un prix de `cloud_prices` invalide (négatif, nul, texte, date
+future, autre modèle) est ignoré, avec sa raison dans ce même encadré : le prix déclaré sert alors.
+Un prix saisi au moins dix fois plus bas ou plus haut que l'ancien demande une confirmation. Les prix
+corrigés restent dans « Prix corrigés sur ce poste (n) », même quand rien n'est à revérifier :
+« Corriger le prix » ou « Revenir au prix livré ».
+
+Pour un prix qui n'est pas dans cette liste, surchargez l'entrée dans `settings.json`, par exemple `{"id": "gemini", "pricing": {"input_usd_per_mtok": 0.3,
 "output_usd_per_mtok": 2.5, "cache_read_usd_per_mtok": 0.03, "checked": "2027-01-02"}}`, et
 relancez HarnessLab (`cache_read_usd_per_mtok` et `cache_write_usd_per_mtok` sont facultatifs). Le taux de
 conversion se règle dans `[finops] eur_per_usd` (euros pour un dollar, 0,86 par défaut, borné de

@@ -48,9 +48,9 @@ def test_the_tab_prepared_and_compare_texts_exist_in_each_language(lang):
     assert load_rag_questions(lang)  # the same questions, the same file in each language
 
 
-def test_the_page_is_the_document_search_workshop_with_five_tabs():
+def test_the_page_is_the_document_search_workshop_with_its_tabs():
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
-    for tab in ("build", "compare", "evaluate", "attack", "sheets"):
+    for tab in ("discover", "build", "compare", "evaluate", "attack", "sheets"):
         assert f'data-tab="{tab}"' in html and f'id="rag-panel-{tab}"' in html
     assert (
         "Atelier recherche documentaire" not in html and "Atelier RAG :" in html.split("<main")[1]
@@ -80,7 +80,7 @@ def test_the_page_loads_each_tab_file_after_the_shell():
     # The CI runs no E2E: a tab file left out of the page would go unseen.
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
     shell = html.index('src="/static/rag.js"')
-    for tab in ("build", "compare", "evaluate", "attack", "sheets"):
+    for tab in ("discover", "build", "compare", "evaluate", "attack", "sheets"):
         script = f'<script type="module" src="/static/rag-{tab}.js"></script>'
         assert (STATIC / f"rag-{tab}.js").is_file() and html.index(script) > shell
         source = (STATIC / f"rag-{tab}.js").read_text(encoding="utf-8")
