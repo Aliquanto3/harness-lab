@@ -77,3 +77,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:13 · S2 · dev · fini : Q8_0 retenu (378 Mo), Q4_K_M écarté (Paris 87 % contre 77 %, Rome 30 % contre 18 %) ; 56 tests · 70af736c
 - 2026-12-29 14:13 · S2 · PR · #328 ouverte · 70af736c
 - 2026-12-29 14:13 · S2 · second-avis · lancé (Haiku) · 70af736c
+- 2026-12-29 14:17 · S2 · second-avis · 1 medium (deux écritures non atomiques), 3 low · 70af736c
