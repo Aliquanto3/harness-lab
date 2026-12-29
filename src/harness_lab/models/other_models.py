@@ -77,6 +77,8 @@ class OtherModel:
     consequence_text: str | None = None
     # J6: « Reconstruire l'index » on the active embedding's card while its index does not fit.
     rebuild_index: bool = False
+    # The variable a cloud card's key comes from; `None` when saved here, or without a key.
+    key_env: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -98,6 +100,13 @@ def _read_key(cfg: config.Config) -> str | None:
     from harness_lab.rag import decision
 
     return decision.read_key(cfg=cfg)
+
+
+def _variable_name(cfg: config.Config) -> str | None:
+    """The variable's name when no key is saved for OpenRouter, the saved one coming first."""
+    from harness_lab.rag import decision
+
+    return None if decision.saved_key(cfg) else decision.KEY_ENV
 
 
 def other_models(
@@ -496,6 +505,7 @@ class _Builder:
             download_target=None,
             activable=False,
             declared=True,
+            key_env=_variable_name(self.cfg) if has_key else None,
         )
 
     def _guardrails(self) -> list[OtherModel]:

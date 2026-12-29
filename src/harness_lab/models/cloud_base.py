@@ -452,7 +452,8 @@ def cache_tokens(usage: dict[str, Any], prompt_tokens: int, usage_source: str) -
     """V1.3 CAP-1: `model_call_ended`'s cache cells of a cloud call, priced or not. A cell
     is declared only when the pivot carries it, 0 included: the read when the response has
     `cached_tokens` (Mistral, Groq… may not), the write when it has `cache_write_tokens` (the
-    Anthropic adapter's); else `None`, never 0. Without a usable usage, every cell is `None`.
+    Anthropic and Responses adapters'); else `None`, never 0. Without a usable usage, every
+    cell is `None`.
     The uncached part is what is neither read nor written (an undeclared write included),
     `None` when the read is not declared."""
     fields: dict[str, Any] = {
@@ -490,7 +491,7 @@ def cache_tokens(usage: dict[str, Any], prompt_tokens: int, usage_source: str) -
 def _cached_tokens(usage: dict[str, Any]) -> tuple[int, int]:
     """The pivot usage's cached input tokens (CAP-4): `prompt_tokens_details.cached_tokens`
     read from the cache (OpenAI's shape), `cache_write_tokens` written to it (the Anthropic
-    adapter's); 0 when absent or unreadable."""
+    and Responses adapters'); 0 when absent or unreadable."""
     details = usage.get("prompt_tokens_details")
     if not isinstance(details, dict):
         return 0, 0

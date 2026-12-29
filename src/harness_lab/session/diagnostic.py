@@ -1334,7 +1334,11 @@ class DiagnosticSession:
             declared = self.cfg.declared_price(model_id)
             if entry is None or declared is None:
                 raise Refused(self._t("cloud.price_undeclared", id=model_id))
-            saved = config.read_settings().get("cloud_prices")
+            try:
+                saved = config.read_settings().get("cloud_prices")
+            except OSError as exc:
+                cause = exc.strerror or type(exc).__name__
+                raise self._price_refused_by_file("cloud.price_file_unread", cause) from None
             others = saved if isinstance(saved, dict) else {}
             effect = SettingWrite(
                 key="cloud_prices", value={k: v for k, v in others.items() if k != model_id}
@@ -1356,15 +1360,18 @@ class DiagnosticSession:
     ) -> None:
         try:
             apply_setting(effect)
+        except config.SettingsUnreadable as exc:
+            key = "cloud.price_file_invalid" if exc.cause is None else "cloud.price_file_unread"
+            raise self._price_refused_by_file(key, exc.cause) from None
         except OSError as exc:
-            raise Refused(
-                self._t(
-                    "cloud.price_not_saved",
-                    path=config.settings_path(),
-                    cause=exc.strerror or str(exc),
-                )
-            ) from None
+            cause = exc.strerror or type(exc).__name__
+            raise self._price_refused_by_file("cloud.price_not_saved", cause) from None
         self.cfg.set_cloud_price(entry.id, price)
+
+    def _price_refused_by_file(self, key: str, cause: str | None) -> Refused:
+        """S21: why settings.json kept the former price: its name only, never its path (the
+        user's account) nor its content."""
+        return Refused(self._t(key, file=config.settings_path().name, cause=cause or ""))
 
     # ---------- cloud providers' cards (C5a, AD-15, AD-20) ----------
 

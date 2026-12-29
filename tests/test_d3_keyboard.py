@@ -231,3 +231,10 @@ def test_the_workshops_buttons_stay_hidden_when_the_page_hides_them() -> None:
     hidden = [rule for rule in rules if ".rag-button-secondary[hidden]" in rule[0]]
     # The selectors exactly: a rule split by this one would hide every primary button.
     assert hidden == [([f"{selector}[hidden]" for selector in template], "display: none;")]
+
+
+def test_the_shortcuts_veil_darkens_the_page_in_both_themes() -> None:
+    [body] = re.findall(r"\.shortcuts-dialog::backdrop \{([^}]*)\}", _js("pages.css"))
+    light, dark = re.findall(r"color-mix\(in srgb, var\((--color-[a-z-]+)\) (\d+)%", body)
+    assert "light-dark(" in body
+    assert (light, dark) == (("--color-ink", "45"), ("--color-surface", "75"))
