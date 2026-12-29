@@ -39,3 +39,24 @@ Story : entrée `S6` de `stories.yaml`.
 - S7 : champ propre à la partie B, réponse en texte, mise en page de A et B.
 - S8 : comparaison sans et avec raisonnement ; la case de la partie C disparaît alors. Les textes de coût de K4 (`session.llm_lab.twice_zero.cost*`) sont retirés : les reprendre dans l'historique si S8 en a besoin.
 - `peek()` et `store.dist.lost` gardés : une génération, du témoin ou du modèle actif, remplace toujours la mémoire de la séance.
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu 0d0ded1e, CI non lue : l'orchestrateur la surveille)
+
+0d0ded1e est 3def6896 après fusion de `origin/main`. Second avis = SA, revue = R.
+
+- Important, medium, SA 1 : exemple choisi parmi 8 essais sans le dire. Corrigé : étiquette dans les trois langues, champ `takes` du JSON.
+- Important, medium, SA 2 : les candidats du modèle actif disparaissent sans être consignés. Perte voulue : S6 retire la case et met les candidats à l'étape 4, sur le témoin ; S7 liste ce que B affiche, sans eux. Consigné dans `changes/S6.md`. L'API (`llm_generate`, `candidates`) reste en place, la page ne s'en sert plus.
+- Important, medium, R : l'exemple ne disait pas pourquoi A s'arrête à « Paris. » ni pourquoi B est coupé, et rien n'aidait à comparer. Corrigé : fin de chaque texte écrite (token de fin, ou 40 tokens), phrase « À comparer », aussi pour les textes réels.
+- Important, medium, SA 4 : au toucher, les candidats ne se fermaient pas par un appui ailleurs ; un second token touché laissait le premier surligné. Corrigé.
+- Nit, low, SA 3 : libellés disparus dans `lexique.md` et `tools/e2e/README.md`. Corrigé.
+- Nit, low, SA 6 : la page attendait l'exemple avant de brancher ses boutons. Corrigé : lecture jamais attendue.
+- Nit, low, SA 5 : la Sortie se relit après une génération. Rejeté : même texte et même modèle, donc mêmes probabilités, et la relecture affiche « Le moteur lit les probabilités du token suivant… ». Commentaire du code corrigé.
+- Nit, low, R : « mêmes réglages » pouvait s'afficher sous l'exemple, que les curseurs ne changent pas. Corrigé.
+- Nit, low, R : un token tiré pouvait être dit à « 0 % ». Corrigé : « < 0,1 % ».
+- Nit, low, R : à 390 px en projection, la dernière ligne d'un texte était coupée par son cadre à défilement. Corrigé.
+- Nit, low, R : « witness model » et « reference model » mêlés dans les textes anglais ajoutés. Corrigé.
+- Pre-existing, low, R : à 390 px en projection, la pastille du numéro d'étape est écrasée par le titre. Non corrigé.
+- Vérifié sans défaut : pas de décalage entre texte et candidats (le témoin n'a ni séquence d'arrêt ni balise de raisonnement ; un caractère en plusieurs tokens s'affiche sur le dernier) ; valeurs envoyées égales aux curseurs ; « Revenir aux valeurs du harnais » change A et l'étape 3, pas B ; « Arrêter » entre A et B (test ajouté) ; second onglet.
+- Complexité : 0 constat (chaque token s'ajoute sans relire les précédents, 40 au plus).

@@ -2016,6 +2016,12 @@ function laneToken(p) {
 
 const percent = () => numberFormat({ style: "percent", maximumFractionDigits: 1 });
 
+// A token drawn never shows « 0 % »: under 0.1 %, it says so.
+function candidateShare(c, value) {
+  const tiny = value < 0.0005 && (value > 0 || c.chosen);
+  return tiny ? `< ${percent().format(0.001)}` : percent().format(value);
+}
+
 function bindCandidates(chip, p) {
   chip.classList.add("has-candidates");
   chip.tabIndex = 0;
@@ -2069,9 +2075,9 @@ function showCandidates(chip, p) {
     fill.style.width = `${Math.max(0, Math.min(1, c.p)) * 100}%`;
     bar.append(fill);
     bar.setAttribute("aria-hidden", "true");
-    row.append(bar, el("span", "candidate-p", percent().format(c.p)));
+    row.append(bar, el("span", "candidate-p", candidateShare(c, c.p)));
     const notes = [
-      text("candidates.chance_text", { chance: percent().format(c.p_sampled) }),
+      text("candidates.chance_text", { chance: candidateShare(c, c.p_sampled) }),
       c.kept ? null : text("candidates.dropped_text"),
       c.chosen ? text("candidates.chosen_text") : null,
     ].filter(Boolean);

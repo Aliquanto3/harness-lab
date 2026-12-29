@@ -15844,6 +15844,9 @@ def _lab_generation(r: Run) -> None:
         "exemple : les candidats enregistrés au survol",
         page.inner_text("#candidates-list")[:120],
     )
+    page.locator("#compare-b .lane-token").nth(4).hover()
+    drawn = page.locator("#candidates-list .is-chosen .candidate-p").inner_text()
+    r.check(drawn.startswith("< 0,1"), "exemple : un token tiré n'est jamais dit à 0 %", drawn)
     page.keyboard.press("Escape")
     marker.write_text("", encoding="utf-8")
     try:
