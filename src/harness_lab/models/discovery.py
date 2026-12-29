@@ -96,7 +96,9 @@ def _key(path: Path) -> str:
 def _rag_model_files(cfg: config.Config) -> set[str]:
     """The files `[rag.embedding]`, `[rag.reranker]`, (lot 5c-1) `[[rag_lab.embeddings]]` and
     (lot 5c-2) `[[rag_lab.rerankers]]` declare under `models_dir()`, as `_key` gives them:
-    never offered as a model, wherever `load_path` puts them."""
+    never offered as a model, wherever `load_path` puts them. S3: nor the LLM workshop's
+    witness (`[llm_lab.witness]`), installed at the root: never the default chat model, nor a
+    local judge."""
     root = config.models_dir()
     files: set[str] = set()
     models = [
@@ -104,6 +106,7 @@ def _rag_model_files(cfg: config.Config) -> set[str]:
         cfg.rag_reranker[0],
         *cfg.rag_lab_embeddings[0],
         *cfg.rag_lab_rerankers[0],
+        cfg.llm_witness[0],
     ]
     for model in models:
         if model is not None:
@@ -302,7 +305,7 @@ def discover(
     """
     candidates: list[ModelCandidate] = []
     cfg = config.load_config()
-    rag_files = _rag_model_files(cfg)  # stories 15, 16: the RAG's models are no chat model
+    rag_files = _rag_model_files(cfg)  # stories 15, 16, S3: no chat model
     candidates += [
         ModelCandidate(source="models_dir", status="found", path=str(p))
         for p in _glob_gguf(config.models_dir())

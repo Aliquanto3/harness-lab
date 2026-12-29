@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from functools import cached_property
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 from urllib.parse import urlsplit
 
 # ponytail: pydantic is imported before the network guard (cli imports config first); it
@@ -660,18 +660,14 @@ def _relative_path(value: str) -> str:
     return value
 
 
-class LocalModelSpec(_Strict):
-    """What `[rag.embedding]` and `[rag.reranker]` share: the model's name, licence and
-    files (downloaded and identified by their size and sha256), the one loaded, and the RSS
-    story 12 measured when declared. Only the `llama_cpp` backend has an adapter."""
+class ModelFiles(_Strict):
+    """A local model's name, licence and files (downloaded and identified by their size and
+    sha256), and the one loaded."""
 
     id: str = Field(min_length=1)
-    backend: Literal["llama_cpp"]
     label_text: str = Field(min_length=1, validation_alias=_text_alias("label"))
     license: str = Field(min_length=1)
-    max_tokens: int = Field(gt=0)
     load_path: str = Field(min_length=1)
-    measured_rss_mb: int | None = Field(default=None, gt=0)
     files: list[ModelFile] = Field(min_length=1)
 
     @field_validator("load_path")
@@ -680,7 +676,7 @@ class LocalModelSpec(_Strict):
         return _relative_path(value)
 
     @model_validator(mode="after")
-    def _load_path_is_declared(self) -> LocalModelSpec:
+    def _load_path_is_declared(self) -> Self:
         """The file loaded is one of `files`: its size (and sha256) identify the model."""
         if PurePosixPath(self.load_path) not in {PurePosixPath(f.path) for f in self.files}:
             raise ValueError("load_path must be one of files[].path")
@@ -689,6 +685,19 @@ class LocalModelSpec(_Strict):
     @property
     def load_file(self) -> ModelFile:
         return next(f for f in self.files if PurePosixPath(f.path) == PurePosixPath(self.load_path))
+
+
+class WitnessModel(ModelFiles):
+    """S3: `[llm_lab.witness]` of `harness-lab.toml`, the LLM workshop's witness model."""
+
+
+class LocalModelSpec(ModelFiles):
+    """What `[rag.embedding]` and `[rag.reranker]` share: `ModelFiles`, and the RSS story 12
+    measured when declared. Only the `llama_cpp` backend has an adapter."""
+
+    backend: Literal["llama_cpp"]
+    max_tokens: int = Field(gt=0)
+    measured_rss_mb: int | None = Field(default=None, gt=0)
 
 
 class EmbeddingModel(LocalModelSpec):
@@ -1779,6 +1788,21 @@ class Config:
             )
             return None, _message("config.rag_lab_decision.invalid", fields=fields)
 
+    @cached_property
+    def llm_witness(self) -> tuple[WitnessModel | None, Message | None]:
+        """S3: the LLM workshop's witness model (`[llm_lab.witness]`), or why its declaration
+        is absent or invalid."""
+        raw = self.get("llm_lab", "witness")
+        if raw is None:
+            return None, _message("config.llm_witness.absent")
+        try:
+            return WitnessModel.model_validate(raw), None
+        except ValidationError as exc:
+            fields = ", ".join(
+                ".".join(str(p) for p in e["loc"]) or "section" for e in exc.errors()
+            )
+            return None, _message("config.llm_witness.invalid", fields=fields)
+
     @property
     def rag_lab_decision_models(self) -> dict[str, str]:
         """V1.2 story 8: the decision API's model of each role (`[rag_lab.decision]`
@@ -2069,6 +2093,14 @@ def load_config() -> Config:
         if isinstance(shipped_guardrails, dict) and "models" in shipped_guardrails:
             merged["models"] = shipped_guardrails["models"]
         values["guardrails"] = merged
+    # S3: the witness is harness-lab.toml's only: its recorded measures describe that file.
+    workshop, shipped_workshop = values.get("llm_lab"), defaults.get("llm_lab")
+    if isinstance(workshop, dict) or isinstance(shipped_workshop, dict):
+        kept = dict(workshop) if isinstance(workshop, dict) else {}
+        kept.pop("witness", None)
+        if isinstance(shipped_workshop, dict) and "witness" in shipped_workshop:
+            kept["witness"] = shipped_workshop["witness"]
+        values["llm_lab"] = kept
     return Config(values=values, shipped_unreadable=unreadable)
 
 
