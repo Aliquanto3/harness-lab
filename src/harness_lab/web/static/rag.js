@@ -2502,7 +2502,7 @@ async function main() {
   if (MODES.includes(mode)) store.mode = mode;
   wires = wireLayer($("rag-views"), drawWires);
   // The stepper before the legend, in « Dérouler »'s bar (its labels read now: after `ready`).
-  stepper = createStepper($("rag-stepper"), { onShow: showFrame });
+  stepper = createStepper($("rag-stepper"), { onShow: showFrame, total: () => sequence().length });
   $("rag-stepper").prepend(stepper.element);
   // Story 16.9 (CAP-7): the « Fenêtre » picker beside « Lancer », its state the session's.
   createWindowPicker({

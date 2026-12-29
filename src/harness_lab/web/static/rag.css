@@ -2432,6 +2432,7 @@ body.rag-page {
 }
 
 .rag-eval-bar-fill {
+  display: block; /* a span: without it, its width has no effect */
   height: 100%;
   background: var(--color-primary);
 }

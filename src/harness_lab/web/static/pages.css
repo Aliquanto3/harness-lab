@@ -2153,6 +2153,10 @@ body.is-resizing-y * {
   gap: var(--spacing-2);
 }
 
+.window-choices[hidden] {
+  display: none;
+}
+
 .window-choices-legend {
   padding: 0;
   margin-bottom: var(--spacing-1);

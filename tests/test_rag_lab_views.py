@@ -85,3 +85,15 @@ def test_the_page_loads_each_tab_file_after_the_shell():
         assert (STATIC / f"rag-{tab}.js").is_file() and html.index(script) > shell
         source = (STATIC / f"rag-{tab}.js").read_text(encoding="utf-8")
         assert f'registerTab("{tab}"' in source
+
+
+def test_s23_the_stepper_gets_the_expected_steps_and_the_bars_their_width():
+    # The CI runs no E2E: the three front fixes of S23 are read in the sources.
+    read = lambda name: (STATIC / name).read_text(encoding="utf-8")  # noqa: E731
+    assert "total: () => sequence().length" in read("rag.js")
+    diagram = read("diagram.js")
+    assert "const count = () => Math.max(frames.length, total?.() ?? 0);" in diagram
+    assert "index >= reached - 1" in diagram  # ▶ stays bound to the steps reached
+    assert "display: block" in read("rag.css").split(".rag-eval-bar-fill {")[1].split("}")[0]
+    assert "!ws.claude_model_active" in read("window-picker.js")
+    assert ".window-choices[hidden]" in read("pages.css")

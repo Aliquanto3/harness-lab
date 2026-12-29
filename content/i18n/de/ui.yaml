@@ -247,6 +247,7 @@ common:
     focus_sequence: "Fokusmodus: Sequenz"
     step_first: "Erster Schritt: davor kommt nichts"
     step_last: "Letzter Schritt: danach kommt nichts"
+    step_unreached: "Der nächste Schritt ist noch nicht erreicht"
     shortcuts:
       open: "Tastenkürzel"
       title: "Tastenkürzel"

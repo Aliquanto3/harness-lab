@@ -13065,6 +13065,11 @@ def s_context_window(r: Run) -> None:
         r.send("Bonjour encore")
         r.ev.wait("context_window_state", seq, lambda p: p["read_tps"] is not None, 10)
         _window_panel(r)
+        r.check(
+            page.locator("#claude-cache").is_hidden()
+            and page.locator("#claude-cache-note").is_hidden(),
+            "modèle local : le cache de Claude n'apparaît pas dans « Fenêtre »",
+        )
         page.locator('#window-choices input[name="window-choice"][value="16384"]').check()
         row = page.locator('#window-choices .window-choice[data-window="16384"]')
         r.check(
@@ -17342,6 +17347,28 @@ def s_rag_lab_evaluate(r: Run) -> None:
             and "GBNF" in page.inner_text("#rag-eval-terms"),
             "Évaluer : la question posée, les barres et les trois termes expliqués en tête",
         )
+        # S23: each bar as wide as its value, measured on its track (within 2 points).
+        widths = page.eval_on_selector_all(
+            "#rag-eval-bars .rag-eval-bar",
+            "items => items.map(i => { const f = i.querySelector('.rag-eval-bar-fill');"
+            " const t = i.querySelector('.rag-eval-bar-track');"
+            " const v = i.querySelector('.rag-eval-bar-value').textContent.match(/^\\d+(,\\d+)?/);"
+            " return [v ? Number(v[0].replace(',', '.')) * 100 : 0,"
+            " f.getBoundingClientRect().width / t.clientWidth * 100]; })",
+        )
+        probe = page.eval_on_selector(
+            "#rag-eval-bars .rag-eval-bar-fill",
+            "f => { const before = f.style.width; f.style.width = '75%';"
+            " const got = f.getBoundingClientRect().width / f.parentElement.clientWidth * 100;"
+            " f.style.width = before; return got; }",
+        )
+        r.check(
+            any(value > 0 for value, _ in widths)
+            and all(abs(value - got) <= 2 for value, got in widths)
+            and abs(probe - 75) <= 2,
+            "Évaluer : chaque barre occupe la part de sa valeur (0,75 : 75 % de la piste)",
+            f"{[(round(v), round(g, 1)) for v, g in widths]} · 75 % → {probe:.1f}",
+        )
         r.shot("67-atelier-rag-evaluer", full_page=True)
 
         # The four traps, replayed with no model.
@@ -18822,6 +18849,7 @@ _WATCH_PLAY_JS = """() => {
       ? document.querySelector(`#rag-seq .rag-seq-step[data-step="${step}"]`) : null;
     window.__ragPlay.push({
       step,
+      position: document.querySelector('#rag-stepper .diagram-step-position')?.textContent ?? '',
       pill: row?.querySelector('.rag-seq-status')?.textContent ?? '',
       lit: [...document.querySelectorAll('#rag-views .is-active')]
         .map(n => n.dataset.step || n.dataset.component).sort(),
@@ -18964,6 +18992,12 @@ def _rag_lab_views(r: Run) -> None:
         f"flèches vues en cours : {len(drawn)} · {unlit[:2]} · "
         f"{[s for s in drawn if s['flowing'] != len(s['wires'])][:2]}",
     )
+    positions = [(s["step"], s["position"]) for s in running if s["step"] in keys]
+    r.check(
+        positions and all(p == f"Étape {keys.index(k) + 1} / {len(keys)}" for k, p in positions),
+        "en cours : le pas-à-pas compte les dix étapes prévues, pas les seules atteintes",
+        str(sorted(set(positions))),
+    )
     # Lot 5c-3: while the generation runs, its pill counts tokens (« n / N tokens ») and the
     # focus shows the answer as it comes (or that the model reasons).
     tokens_form = texts["progress_tokens_text"].replace("{done}", "").replace("{total}", "")
@@ -19088,12 +19122,44 @@ def _rag_lab_views(r: Run) -> None:
         and failed["pill"].startswith(texts["status"]["error_text"])
         and bool(failed["error"])
         and failed["rows"] == keys[:8]
+        and failed["position"] == "Étape 8 / 10"
         and after["focus"] == "context",
         "étape en erreur : le run s'arrête sur Reranking, pastille croix et l'erreur dans le "
         "focus ; ▶ montre la suite",
         str({k: failed[k] for k in ("focus", "run", "pill", "error", "rows")})[:300],
     )
     page.fill("#rag-question", RAG_LAB_QUESTION)
+
+    # S23: a chain stopped at its eighth step of ten: « 8 / 10 », ▶ greyed with its reason;
+    # without `total` (the other pages), the frames only.
+    stopped = page.evaluate(
+        """async () => {
+          const d = await import('/static/diagram.js');
+          return [() => 10, undefined].map((total) => {
+            const host = document.createElement('div');
+            document.body.append(host);
+            const s = d.createStepper(host, { total });
+            for (let i = 0; i < 8; i += 1) s.push(i);
+            const next = host.querySelector('.diagram-step-next');
+            const out = [host.querySelector('.diagram-step-position').textContent,
+              next.getAttribute('aria-disabled'), next.title];
+            next.click();
+            out.push(s.index);
+            host.remove();
+            return out;
+          });
+        }"""
+    )
+    r.check(
+        stopped
+        == [
+            ["Étape 8 / 10", "true", "L'étape suivante n'est pas encore atteinte", 7],
+            ["Étape 8 / 8", "true", "Dernière étape : il n'y a rien après", 7],
+        ],
+        "pas-à-pas arrêté à la huitième : « 8 / 10 », ▶ borné aux étapes atteintes ; sans "
+        "total, inchangé",
+        str(stopped),
+    )
 
     # (e) Composer: the last run is this chain's, its figures are in « Dérouler »; a setting
     # edited, « Dérouler » gives the edited chain's guided tour, without the run's figures.
@@ -20880,6 +20946,23 @@ def s_claude_cache(r: Run) -> None:
             saved["cloud"]["claude_cache"] == "1h" and saved["cloud"].get("models"),
             "settings.json : cloud.claude_cache == « 1h », les modèles gardés",
         )
+        # S23: another model: the setting hidden, its value kept; back to Claude, shown.
+        _pick_model(r, a_label)
+        open_panel()
+        r.check(
+            group.is_hidden() and page.locator("#claude-cache-note").is_hidden(),
+            "modèle non Claude : le cache de Claude est caché",
+        )
+        page.keyboard.press("Escape")
+        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        r.check(saved["cloud"]["claude_cache"] == "1h", "caché, « 1h » reste enregistré")
+        _pick_model(r, f"RÉSEAU · {ANTHROPIC_PROVIDER} · {ANTHROPIC_MODEL}")
+        open_panel()
+        r.check(
+            group.is_visible() and group.locator("input[value='1h']").is_checked(),
+            "retour à Claude : le réglage reparaît avec « 1 heure »",
+        )
+        page.keyboard.press("Escape")
         pick("off")
         page.keyboard.press("Escape")
         r.send("Retour à off")

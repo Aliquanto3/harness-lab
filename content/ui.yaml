@@ -258,6 +258,7 @@ common:
     focus_sequence: "Mode focus : Séquence"
     step_first: "Première étape : il n'y a rien avant"
     step_last: "Dernière étape : il n'y a rien après"
+    step_unreached: "L'étape suivante n'est pas encore atteinte"
     shortcuts:
       open: "Raccourcis clavier"
       title: "Raccourcis clavier"

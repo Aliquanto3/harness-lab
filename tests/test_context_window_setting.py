@@ -25,6 +25,7 @@ from harness_lab.models import discovery, probe, servers
 from harness_lab.models.load_registry import LoadRegistry, ModelChoice
 from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.session.diagnostic import DiagnosticSession
+from harness_lab.session.effects import SettingWrite, apply_setting
 from harness_lab.trace.catalog import ContextWindowStatePayload
 from harness_lab.trace.journal import get_journal
 from harness_lab.web.app import create_app
@@ -820,3 +821,43 @@ def test_hybrid_4b_at_16384_fits_a_fixed_budget_of_6144(tmp_path):
 
     assert choice["fits"] and choice["refusal_text"] is None
     assert choice["kv_bytes"] == 32_768 * 16384
+
+
+# ---------- S23: Claude's cache setting, for an active Claude model only ----------
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"api": "anthropic_messages"}, True),
+        ({}, False),  # the default API, chat completions
+        # Named like a Claude, served by another API: the name says nothing.
+        ({"model": "claude-sonnet-5"}, False),
+    ],
+)
+def test_the_window_state_says_whether_the_active_model_takes_claude_cache(fields, expected):
+    session = _cloud(**fields)
+    try:
+        assert _state(session)["claude_model_active"] is expected
+    finally:
+        session.close()
+
+
+def test_the_saved_claude_cache_is_kept_while_another_model_is_active():
+    apply_setting(SettingWrite(key="cloud", value={"claude_cache": "1h"}))
+    session = _cloud()
+    try:
+        state = _state(session)
+        assert state["claude_model_active"] is False
+        assert state["claude_cache"] == "1h"
+        assert config.read_settings()["cloud"]["claude_cache"] == "1h"
+    finally:
+        session.close()
+
+
+def test_no_claude_cache_setting_before_any_model():
+    session = _session()
+    try:
+        assert session._window_state()["claude_model_active"] is False
+    finally:
+        session.close()
