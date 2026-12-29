@@ -1044,6 +1044,7 @@ def test_the_catalog_renders_the_sequence_its_components_groups_and_phases(index
     assert "raptor_build" in build  # V1.2 story 12: drawn for `raptor_search` only
     assert steps["documents"] | {"explain_text": ""} == {
         "key": "documents",
+        "now_text": "On lit les documents de l'entreprise.",
         "phase": "build",
         "stage": "chunking",
         "own": False,
