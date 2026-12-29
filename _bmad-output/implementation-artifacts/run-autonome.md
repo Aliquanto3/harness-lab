@@ -57,3 +57,4 @@ Ceux du SPEC, section « Contrats partagés ».
 
 - 2026-12-29 13:59 · run · décision · run du lot S lancé sur main 979233c2 ; état J à Q archivé ; portable Dumas, 12,6 Go libres, pool 3,0 Go · 979233c2
 - 2026-12-29 14:00 · S1 · dev · lancé (Sonnet) · 979233c2
+- 2026-12-29 14:00 · S2 · dev · lancé (Opus) · 979233c2
