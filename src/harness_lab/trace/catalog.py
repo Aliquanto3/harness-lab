@@ -406,7 +406,9 @@ class ContextWindowStatePayload(BaseModel):
     read_note_text: str
     locked_text: str | None = None
     # V1.3 story 5: Claude's prompt cache setting (`off`, `5m`, `1h`), why it is greyed
-    # (no Claude key), and its one-line note.
+    # (no Claude key), and its one-line note. S23: `claude_model_active`, the active model
+    # takes it (an `anthropic_messages` entry), the panel hides the setting otherwise.
+    claude_model_active: bool = False
     claude_cache: Literal["off", "5m", "1h"] = "off"
     claude_cache_locked_text: str | None = None
     claude_cache_note_text: str | None = None

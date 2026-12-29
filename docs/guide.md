@@ -409,8 +409,14 @@ actif, sans aucune brique (ni prompt système, ni historique, ni outil, ni mémo
 toucher à la conversation de l'atelier. Le modèle ne s'y change pas : le lien « Changer de modèle
 dans l'atelier » ramène au sélecteur de la barre du bas.
 
-Le haut de la page suit la boucle du modèle en trois étapes empilées, chacune tenant dans
-l'écran : **1. INPUT** (le texte devient des nombres), **2. TRANSFORMATION** (les nombres
+La page se range en deux sous-onglets, chacun avec sa phrase. **Dans le modèle**, ouvert par
+défaut : 1 Entrée, 2 Transformation, 3 Sortie, 4 Génération. **Autour du modèle** : A Charger,
+B Lire le prompt, C Raisonner, D Imposer le format. Ils se choisissent au clic ou au clavier
+(flèches, Début, Fin) ; l'adresse (`/llm#dans-le-modele`, `/llm#autour-du-modele`, ou le lien
+d'une section) rouvre le bon. Changer de sous-onglet n'arrête rien : une génération continue.
+
+Le premier sous-onglet suit d'abord la boucle du modèle en trois étapes empilées, chacune
+tenant dans l'écran : **1. INPUT** (le texte devient des nombres), **2. TRANSFORMATION** (les nombres
 traversent les couches du modèle) et **3. OUTPUT** (du vecteur au token suivant). L'étiquette
 de chaque étape dit ce qu'elle montre : « Réel · tokenizer du modèle » et « Réel · probabilités
 et tirage » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Illustratif · vraies
@@ -418,7 +424,7 @@ dimensions » pour la TRANSFORMATION, toujours, et « Exemple · tokens d'illust
 « Exemple · probabilités d'illustration » quand l'INPUT ou l'OUTPUT montre un exemple (voir plus
 bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans son en-tête, et « Tout montrer » (INPUT,
 TRANSFORMATION) ou « Suivre le direct » (OUTPUT) pour aller au dernier pas ; la légende sous
-l'étape explique le pas affiché. L'INPUT, l'OUTPUT et chaque section suivante ont leur encadré
+l'étape explique le pas affiché. L'INPUT, l'OUTPUT, l'étape 4 et les sections A à C ont leur encadré
 « Les questions que vous vous posez ».
 
 - **INPUT.** « Découper en tokens » découpe le texte du champ « Texte à découper » (2 000
@@ -461,12 +467,12 @@ l'étape explique le pas affiché. L'INPUT, l'OUTPUT et chaque section suivante 
     « ↺ Ajouter à la suite » l'ajoute à l'INPUT, en colonne marquée, pour tirer le suivant :
     c'est toute la génération, un token à la fois. « Retirer le dernier » enlève le dernier
     ajouté ; 64 ajouts au plus, et changer le texte les efface. Ce pas lit le texte tel quel,
-    sans gabarit de chat : il le prolonge (« Générer », section 6, le lit comme un message et y
+    sans gabarit de chat : il le prolonge (« Générer », étape 4, le lit comme un message et y
     répond). Quand le moteur tire son token de fin, la page le dit : rien à ajouter.
 
-  Après une génération avec « Montrer les tokens candidats » coché (section 6), les Logits et
+  Après une génération avec « Montrer les tokens candidats » coché (étape 4), les Logits et
   le Tirage montrent aussi les candidats d'un token produit : le premier, ou celui dont on
-  clique la puce en section 6.
+  clique la puce à l'étape 4.
 - **Moteur en processus ou exemple.** Seul un fichier GGUF chargé par HarnessLab (moteur en
   processus) donne ses probabilités et tire un token. Avec lui, à l'ouverture de la page
   (session au repos, aucune génération gardée), la page découpe le texte du champ et fait lire
@@ -488,20 +494,10 @@ l'étape explique le pas affiché. L'INPUT, l'OUTPUT et chaque section suivante 
   « exemple », et « ↺ Ajouter à la suite » et « Retirer le dernier » sont masqués (l'exemple
   n'a pas de suite).
 
-Les sections suivantes reprennent la génération complète :
+L'étape 4, toujours dans « Dans le modèle », reprend la génération complète ; les sections A à D,
+du second sous-onglet, disent ce qui l'entoure :
 
-- **4. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier, étape
-  par étape (libération du modèle précédent, sonde, contrôle du budget, création du moteur,
-  prêt), avec les durées et la mémoire : RAM du processeur pour un fichier (pas de carte
-  graphique), processus du serveur pour un modèle d'Ollama ou de llama-server, aucune mémoire
-  sur le poste pour un modèle cloud. Un chargement en cours se suit en direct.
-- **5. Lecture du prompt.** « Générer » (section 6) envoie le texte comme un seul message de
-  l'utilisateur, rendu par le gabarit du modèle, sans prompt système ni historique. La section
-  montre le prompt rendu (pour un modèle cloud, le corps JSON envoyé au fournisseur, qui
-  applique le gabarit chez lui), son nombre de tokens et la réserve de sortie, le schéma « La
-  fenêtre, token après token », l'échantillonnage envoyé, le temps jusqu'au premier token et le
-  débit de lecture.
-- **6. Génération.** Les tokens arrivent un par un (des fragments pour un modèle cloud, les
+- **4. Génération.** Les tokens arrivent un par un (des fragments pour un modèle cloud, les
   morceaux du flux pour un serveur), avec le débit de sortie ; « Arrêter » interrompt. Pendant
   la génération, l'atelier attend (« L'Atelier LLM génère une réponse : attendez sa fin ou
   arrêtez-la. ») ; sa conversation n'en reçoit rien, et l'état du moteur est restauré pour le
@@ -521,10 +517,23 @@ Les sections suivantes reprennent la génération complète :
     réglages de l'OUTPUT, B avec les « Réglages B », côte à côte. Un seul modèle tourne sur le
     processeur : B commence quand A a fini, et « Arrêter » arrête les deux. Les réglages B
     qu'un modèle cloud ne prend pas sont grisés.
-- **7. Raisonnement.** « Raisonner avant de répondre » (section 6) s'active quand le modèle sait
+- **A. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier, étape
+  par étape (libération du modèle précédent, sonde, contrôle du budget, création du moteur,
+  prêt), avec les durées et la mémoire : RAM du processeur pour un fichier (pas de carte
+  graphique), processus du serveur pour un modèle d'Ollama ou de llama-server, aucune mémoire
+  sur le poste pour un modèle cloud. Un chargement en cours se suit en direct.
+- **B. Lecture du prompt.** « Générer » (étape 4) envoie le texte comme un seul message de
+  l'utilisateur, rendu par le gabarit du modèle, sans prompt système ni historique. La section
+  montre le prompt rendu (pour un modèle cloud, le corps JSON envoyé au fournisseur, qui
+  applique le gabarit chez lui), son nombre de tokens et la réserve de sortie, le schéma « La
+  fenêtre, token après token », l'échantillonnage envoyé, le temps jusqu'au premier token et le
+  débit de lecture.
+- **C. Raisonnement.** « Raisonner avant de répondre » (étape 4) s'active quand le modèle sait
   raisonner (grisé avec la raison sinon, verrouillé pour un modèle qui raisonne toujours) ; la
   réflexion et la réponse s'affichent dans deux couloirs, avec la réserve de 1 536 tokens et,
   en local, la coupe du harnais au budget de réflexion.
+- **D. Imposer le format.** La démonstration de sortie structurée : la même demande, libre puis
+  contrainte par une grammaire GBNF, côte à côte.
 
 Les textes de la page sont dans `content/llm_lab.yaml`. Les événements de l'écran sont tracés
 dans le contexte `llm` : le journal des événements de l'atelier les liste, aucun volet ne les

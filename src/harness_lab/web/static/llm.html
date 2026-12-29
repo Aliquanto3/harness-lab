@@ -121,6 +121,19 @@
       <p class="llm-busy" id="llm-busy" role="status" hidden></p>
     </header>
 
+    <!-- S4: two sub-tabs. Only the shown panel changes: a generation goes on in the other one. -->
+    <div class="tabs llm-tabs" id="llm-tabs" role="tablist" aria-label="Sous-onglets de l'atelier LLM" data-i18n-aria-label="llm.tabs.label">
+      <button type="button" role="tab" id="llm-tab-inside" data-tab="inside" aria-selected="true" aria-controls="llm-panel-inside">
+        <span class="llm-tab-name" data-i18n="llm.tabs.inside">Dans le modèle</span>
+        <span class="llm-tab-hint" data-i18n="llm.tabs.inside_hint">1 Entrée, 2 Transformation, 3 Sortie, 4 Génération</span>
+      </button>
+      <button type="button" role="tab" id="llm-tab-around" data-tab="around" aria-selected="false" aria-controls="llm-panel-around" tabindex="-1">
+        <span class="llm-tab-name" data-i18n="llm.tabs.around">Autour du modèle</span>
+        <span class="llm-tab-hint" data-i18n="llm.tabs.around_hint">Avant et après le calcul : charger, lire, raisonner, formater</span>
+      </button>
+    </div>
+
+    <div id="llm-panel-inside" role="tabpanel" data-tab="inside" aria-labelledby="llm-tab-inside">
     <!-- Lot 6 (2026-10-04): the model's loop in three stacked stages, each whole on the screen
          (EXPERIENCE.md and DESIGN.md of lot 6), in place of sections 1 and 2. INPUT and OUTPUT
          are real (read in the engine), the TRANSFORMATION is illustrative (its dimensions
@@ -268,48 +281,8 @@
       <p class="llm-stage-caption" id="output-caption" aria-live="polite"></p>
     </section>
 
-    <section class="llm-section" id="sec-loading" aria-labelledby="sec-loading-title">
-      <h2 class="llm-section-title" id="sec-loading-title"><span class="llm-step" aria-hidden="true">4</span> <span data-text="sections.loading.title_text">Chargement du modèle</span></h2>
-      <p class="llm-section-intro" data-text="sections.loading.intro_text"></p>
-      <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="loading"></ul></aside>
-      <p class="llm-counts" id="loading-total" role="status"></p>
-      <ol class="load-steps" id="loading-steps"></ol>
-      <p class="llm-note" id="loading-empty" data-text="loading.empty_text" hidden></p>
-      <p class="load-memory" id="loading-memory" hidden></p>
-      <p class="llm-note" id="loading-local" data-text="loading.local_text" hidden></p>
-      <p><a href="/" class="llm-link" data-text="change_model_text">Changer de modèle dans l'atelier</a></p>
-    </section>
-
-    <section class="llm-section" id="sec-reading" aria-labelledby="sec-reading-title">
-      <h2 class="llm-section-title" id="sec-reading-title"><span class="llm-step" aria-hidden="true">5</span> <span data-text="sections.reading.title_text">Lecture du prompt</span></h2>
-      <p class="llm-section-intro" data-text="sections.reading.intro_text"></p>
-      <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="reading"></ul></aside>
-      <p class="llm-note" id="reading-empty" data-text="reading.empty_text"></p>
-      <div id="reading-body" hidden>
-        <p class="llm-label" id="reading-label"></p>
-        <pre class="rendered-prompt" id="reading-rendered"></pre>
-        <p class="llm-counts" id="reading-tokens"></p>
-        <!-- Story 5 (2026-09-30): the window, from the values of `llm_generation_started`. -->
-        <figure class="window-diagram" id="window-diagram" hidden>
-          <figcaption class="embedding-title" data-text="window.title_text">La fenêtre, token après token</figcaption>
-          <div class="window-bar" id="window-bar" aria-hidden="true">
-            <span class="window-part is-usable"><span class="window-fill is-prompt"></span></span>
-            <span class="window-part is-reserve"><span class="window-fill is-output"></span></span>
-          </div>
-          <div class="window-labels">
-            <span id="window-usable-label"></span>
-            <span id="window-reserve-label"></span>
-          </div>
-          <p class="llm-note" id="window-caption"></p>
-        </figure>
-        <p class="llm-note" id="reading-sampling"></p>
-        <p class="llm-figure" id="reading-first-token" role="status"></p>
-        <p class="llm-figure" id="reading-rate"></p>
-      </div>
-    </section>
-
     <section class="llm-section" id="sec-generation" aria-labelledby="sec-generation-title">
-      <h2 class="llm-section-title" id="sec-generation-title"><span class="llm-step" aria-hidden="true">6</span> <span data-text="sections.generation.title_text">Génération</span></h2>
+      <h2 class="llm-section-title" id="sec-generation-title"><span class="llm-step" aria-hidden="true">4</span> <span data-text="sections.generation.title_text">Génération</span></h2>
       <p class="llm-section-intro" data-text="sections.generation.intro_text"></p>
       <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="generation"></ul></aside>
       <label class="reasoning-toggle" id="reasoning-toggle-box">
@@ -378,11 +351,54 @@
         <!-- K4: the session's verdict, under the two lanes. -->
         <p class="compare-verdict" id="twice-zero-verdict" role="status" aria-live="polite" hidden></p>
       </div>
-      <div class="structured" id="structured"></div>
+    </section>
+    </div>
+
+    <div id="llm-panel-around" role="tabpanel" data-tab="around" aria-labelledby="llm-tab-around" hidden>
+    <p class="llm-intro" data-i18n="llm.tabs.around_intro">Vous avez vu le calcul. Voici ce qui se passe avant, puis ce que le harnais peut demander en plus. Ces étapes utilisent votre modèle actif.</p>
+
+    <section class="llm-section" id="sec-loading" aria-labelledby="sec-loading-title">
+      <h2 class="llm-section-title" id="sec-loading-title"><span class="llm-step" aria-hidden="true">A</span> <span data-text="sections.loading.title_text">Chargement du modèle</span></h2>
+      <p class="llm-section-intro" data-text="sections.loading.intro_text"></p>
+      <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="loading"></ul></aside>
+      <p class="llm-counts" id="loading-total" role="status"></p>
+      <ol class="load-steps" id="loading-steps"></ol>
+      <p class="llm-note" id="loading-empty" data-text="loading.empty_text" hidden></p>
+      <p class="load-memory" id="loading-memory" hidden></p>
+      <p class="llm-note" id="loading-local" data-text="loading.local_text" hidden></p>
+      <p><a href="/" class="llm-link" data-text="change_model_text">Changer de modèle dans l'atelier</a></p>
+    </section>
+
+    <section class="llm-section" id="sec-reading" aria-labelledby="sec-reading-title">
+      <h2 class="llm-section-title" id="sec-reading-title"><span class="llm-step" aria-hidden="true">B</span> <span data-text="sections.reading.title_text">Lecture du prompt</span></h2>
+      <p class="llm-section-intro" data-text="sections.reading.intro_text"></p>
+      <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="reading"></ul></aside>
+      <p class="llm-note" id="reading-empty" data-text="reading.empty_text"></p>
+      <div id="reading-body" hidden>
+        <p class="llm-label" id="reading-label"></p>
+        <pre class="rendered-prompt" id="reading-rendered"></pre>
+        <p class="llm-counts" id="reading-tokens"></p>
+        <!-- Story 5 (2026-09-30): the window, from the values of `llm_generation_started`. -->
+        <figure class="window-diagram" id="window-diagram" hidden>
+          <figcaption class="embedding-title" data-text="window.title_text">La fenêtre, token après token</figcaption>
+          <div class="window-bar" id="window-bar" aria-hidden="true">
+            <span class="window-part is-usable"><span class="window-fill is-prompt"></span></span>
+            <span class="window-part is-reserve"><span class="window-fill is-output"></span></span>
+          </div>
+          <div class="window-labels">
+            <span id="window-usable-label"></span>
+            <span id="window-reserve-label"></span>
+          </div>
+          <p class="llm-note" id="window-caption"></p>
+        </figure>
+        <p class="llm-note" id="reading-sampling"></p>
+        <p class="llm-figure" id="reading-first-token" role="status"></p>
+        <p class="llm-figure" id="reading-rate"></p>
+      </div>
     </section>
 
     <section class="llm-section" id="sec-reasoning" aria-labelledby="sec-reasoning-title">
-      <h2 class="llm-section-title" id="sec-reasoning-title"><span class="llm-step" aria-hidden="true">7</span> <span data-text="sections.reasoning.title_text">Raisonnement</span></h2>
+      <h2 class="llm-section-title" id="sec-reasoning-title"><span class="llm-step" aria-hidden="true">C</span> <span data-text="sections.reasoning.title_text">Raisonnement</span></h2>
       <p class="llm-section-intro" data-text="sections.reasoning.intro_text"></p>
       <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="reasoning"></ul></aside>
       <p class="llm-note" id="reasoning-budget"></p>
@@ -398,6 +414,11 @@
         </section>
       </div>
     </section>
+    <section class="llm-section" id="sec-structured" aria-labelledby="sec-structured-title">
+      <h2 class="llm-section-title" id="sec-structured-title"><span class="llm-step" aria-hidden="true">D</span> <span data-i18n="llm.tabs.format_title">Imposer le format</span></h2>
+      <div class="structured" id="structured"></div>
+    </section>
+    </div>
   </main>
 
   <div class="candidates-popover" id="candidates-popover" role="dialog" aria-labelledby="candidates-title" hidden>
