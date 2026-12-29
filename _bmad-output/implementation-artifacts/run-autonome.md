@@ -134,3 +134,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:13 · S19 · dev · lancé (Opus) · 08d3accf
 - 2026-12-29 15:13 · S12 · second-avis · 0 medium, 5 low ; revue lancée (Opus) · 457db454
 - 2026-12-29 15:19 · S3 · second-avis · 1 medium (garde-fous chargés sans libérer le témoin), 3 low ; revue lancée (Opus) · daef454f
+- 2026-12-29 15:20 · S12 · review · passe 1 (Opus) : 2 medium et 1 high préexistant (install.sh illisible par bash 3.2 de macOS) corrigés ; report Z2 : épingler Qwen (révision, SHA-256) dans l’installateur · d0c6b1fe
