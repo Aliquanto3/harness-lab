@@ -2319,6 +2319,12 @@
       }
     });
 
+    // S20: a key saved on the « Autres modèles » tab: the provider's card and list are read again.
+    document.addEventListener("provider-key-saved", (event) => {
+      invalidateProvider(event.detail.provider);
+      loadDiagnostic();
+    });
+
     // « Exécuté par »: the picked source, taken by « Choisir ».
     document.addEventListener("change", (event) => {
       const radio = event.target.closest?.("input[data-run-card]");

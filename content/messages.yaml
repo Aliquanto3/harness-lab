@@ -454,6 +454,11 @@ session:
     by_hand: "Rien n'est installé. Pour continuer, copiez le fichier à la main dans {folder} ({names}), puis cliquez de nouveau sur « Télécharger »."
     # Lot 5c-4: the room on the disk, checked before any download starts.
     disk_full: "Place insuffisante pour le modèle {noun} : {need} Mo à télécharger, {free} Mo libres dans {dest}. Libérez de la place, puis cliquez de nouveau sur « Télécharger »."
+    batch_starting: "Tout télécharger : modèles à la suite ({count})."
+    batch_progress: "{index} sur {count} · {progress}"
+    batch_nothing: "Rien à télécharger d'un seul geste : les modèles restants ont leur propre bouton."
+    batch_noun: "suivant"
+    batch_disk_full: "Place insuffisante : {need} Mo à télécharger en tout, {free} Mo libres dans {dest}. Rien n'a été lancé. Libérez de la place, puis cliquez de nouveau sur « Tout télécharger »."
   build:
     no_model: La brique RAG n'a pas de modèle déclaré.
     model_missing: "Construction impossible : le modèle d'embedding n'est pas sur le poste. Cliquez d'abord sur « Télécharger »."
@@ -2814,6 +2819,18 @@ agent_eval:
 # J1 (lot J) `models/other_models.py`: the registry of the models that are no chat model
 # (`GET /api/other_models`): categories, roles, who uses each, why one is unavailable.
 other_models:
+  batch:
+    header_one: "{count} modèle à télécharger, environ {size} en tout."
+    header_other: "{count} modèles à télécharger, environ {size} en tout."
+    size_gb: "{n} Go"
+    size_mb: "{n} Mo"
+    position: "{index} sur {count} : {name}"
+    excluded_licence: "Licence à accepter : son bouton « Télécharger » reste sur sa carte."
+    excluded_cloud: "Rôle tenu par l'API de décision d'OpenRouter (clé enregistrée) : son bouton « Télécharger » reste sur sa carte."
+    excluded_unserved: "Aucune brique de cette session ne se sert de ce modèle."
+    done: "Tout télécharger, modèles téléchargés : {done} sur {count}."
+    failed: "Échec : {names}."
+    stopped: "Arrêté : les modèles finis restent."
   categories:
     embedding: Embedding
     reranking: Reranking
@@ -2858,7 +2875,7 @@ other_models:
     to_download_token: "À télécharger : {size} Mo. Demande un jeton Hugging Face (brique Garde-fous) et la licence de Meta acceptée."
     token_required: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
     extra_missing: "Non installé sur ce poste : installez-le depuis la brique ou l'option d'atelier qui l'emploie."
-    key_missing: "Demande une clé OpenRouter : enregistrez-la dans l'onglet LLM, ou placez-la dans la variable d'environnement {env} de ce poste."
+    key_missing: "Demande une clé OpenRouter : saisissez-la ici ou dans l'onglet LLM, ou placez-la dans la variable d'environnement {env} de ce poste."
     fastembed_missing: "Le paquet fastembed n'est pas installé sur ce poste : demandez à votre formateur."
     fastembed_folder: "Copiez le modèle à la main dans {folder} : HarnessLab ne le télécharge jamais."
   active:
