@@ -190,3 +190,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:07 · S9 · review · passe 2 ciblée (Sonnet) : aucun constat ; fusion à la CI verte · 998089ef
 - 2026-12-29 16:07 · S10 · dev · lancé (Opus), empilé sur la branche de S9 · 998089ef
 - 2026-12-29 16:07 · S11 · fiche · écrite (moteur faisable sans second modèle, 0,4 à 0,9 s par lecture) ; relecture lancée (Opus) · 31cdc4da
+- 2026-12-29 16:08 · Run · CI · l’état du run relançait toute la suite (il touche .gitattributes) : commits d’état en [skip ci], une vraie CI jouée avant de fusionner #325 · -
