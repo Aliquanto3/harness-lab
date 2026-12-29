@@ -303,7 +303,11 @@ body.mcp-page {
 
 /* CAP-2 (vague 2, story 1): a tool's rule is « Demander » — waits for a decision. */
 .mcp-authorize {
-  margin: 0 0 var(--spacing-2);
+  position: sticky; /* the windows stacked (860 px): the page scrolls, the request stays */
+  bottom: 0;
+  z-index: 5;
+  flex: 0 0 auto;
+  margin: var(--spacing-2) 0 0;
   padding: var(--spacing-2);
   border-left: var(--spacing-1) solid var(--color-warning-line);
   background: var(--color-warning-soft);

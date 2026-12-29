@@ -72,7 +72,7 @@ transports:
 methods:
   initialize: "Der Client stellt sich vor: Protokollversion, Fähigkeiten des Clients, Name und Version. Der Server antwortet mit der gewählten Version, seinem Namen und seinen Fähigkeiten: den Primitiven, die er anbietet (seinen Arten von Diensten: Tools, Ressourcen, Prompts)."
   "notifications/initialized": "Eine Benachrichtigung, ohne Antwort und ohne ID: Der Client bestätigt, dass die Sitzung offen ist."
-  "server/discover": "Revision 2026-07-28, zustandslos: Der Client fragt den Server, was er anbietet (unterstützte Versionen, Fähigkeiten, Name), ohne eine Sitzung zu öffnen. Jede folgende Anfrage trägt selbst ihre Version und die Fähigkeiten des Clients, in _meta."
+  "server/discover": "Der Client fragt den Server, was er anbietet (Fähigkeiten, Name), ohne eine Sitzung zu öffnen. Jede folgende Anfrage stellt sich selbst vor, in _meta."
   "tools/list": "Der Client fragt nach der Liste der Tools. Jedes Tool kommt mit Name, Beschreibung und dem Schema seiner Argumente: Das legt der Host in den Kontext des Modells."
   "resources/list": "Der Server hat Ressourcen angekündigt: Der Client fragt nach ihrer Liste. Jede Ressource hat eine Adresse (URI), einen Namen und einen Typ; nichts kommt in den Kontext."
   "prompts/list": "Der Server hat Prompts angekündigt: Der Client fragt nach ihrer Liste. Jeder Prompt hat einen Namen, eine Beschreibung und seine Argumente; der Host bietet sie dem Nutzer an, wie Befehle."

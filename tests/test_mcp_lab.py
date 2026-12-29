@@ -499,19 +499,24 @@ def test_the_folded_texts_of_the_first_window():
 
 
 def test_the_page_has_three_windows_and_keeps_every_block_of_the_former_panes():
-    """S32: the commands and the authorization are in the third window, the revisions and the
-    two schemas folded in the first, nothing about versions in the second."""
+    """S32: the commands are in the third window, the revisions and the two schemas folded in
+    the first, nothing about versions in the second; the authorization is outside the windows,
+    which can be hidden, focused or scrolled."""
     page = (Path(mcp_lab.__file__).parents[1] / "web/static/mcp.html").read_text(encoding="utf-8")
     assert re.findall(r'data-pane="(\w+)"', page) == ["servers", "seq", "model"]
     first, rest = page.split('data-pane="seq"')
     second, third = rest.split('data-pane="model"')
+    third, after = third.split("</main>")
     for block in ("mcp-github", "mcp-connect-status", "mcp-version", "mcp-revisions-new"):
         assert f'id="{block}"' in first, block
-    for block in ("mcp-arch", "mcp-arch-before", "mcp-arch-switch", "mcp-revision-help"):
+    for block in ("mcp-arch", "mcp-arch-before", "mcp-arch-switch", "mcp-revision-why"):
         assert f'id="{block}"' in first, block
     assert "revision" not in second and "version" not in second
-    for block in ("mcp-authorize", "mcp-command-status", "mcp-commands", "mcp-model-body"):
+    for block in ("mcp-command-status", "mcp-commands", "mcp-model-body"):
         assert f'id="{block}"' in third, block
+    assert 'id="mcp-authorize"' in after
+    for language in ("fr", "en", "de"):  # the detail of a message, unfolded in the second
+        assert "2026" not in mcp_lab.load_lab_content(language).methods["server/discover"]
 
 
 def test_local_handshake_lists_the_three_primitives_and_leaves_the_brick(loop):

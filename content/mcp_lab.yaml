@@ -74,7 +74,7 @@ transports:
 methods:
   initialize: "Le client se présente : version du protocole, capacités du client, nom et version. Le serveur répond par la version retenue, son nom et ses capacités : les primitives qu'il propose (ses types de services : outils, ressources, prompts)."
   "notifications/initialized": "Une notification, sans réponse ni identifiant : le client confirme que la session est ouverte."
-  "server/discover": "Révision 2026-07-28, sans état : le client demande au serveur ce qu'il propose (versions prises en charge, capacités, nom), sans ouvrir de session. Chaque requête qui suit porte elle-même sa version et les capacités du client, dans _meta."
+  "server/discover": "Le client demande au serveur ce qu'il propose (capacités, nom), sans ouvrir de session. Chaque requête qui suit se présente elle-même, dans _meta."
   "tools/list": "Le client demande la liste des outils. Chaque outil vient avec son nom, sa description et le schéma de ses arguments : c'est ce que l'hôte met dans le contexte du modèle."
   "resources/list": "Le serveur a annoncé des ressources : le client en demande la liste. Chaque ressource a une adresse (URI), un nom et un type ; rien n'entre dans le contexte."
   "prompts/list": "Le serveur a annoncé des prompts : le client en demande la liste. Chaque prompt a un nom, une description et ses arguments ; l'hôte les propose à l'utilisateur, comme des commandes."

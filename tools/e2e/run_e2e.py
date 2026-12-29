@@ -7958,6 +7958,65 @@ def _mcp_revealed_heads(r: Run) -> list[str]:
     )
 
 
+# S32: the pending authorization: its text and its two buttons whole in the screen, nothing
+# over the buttons.
+_MCP_AUTHORIZE_SEEN_JS = """() => {
+  const inside = b => b.width > 0 && b.top >= 0 && b.left >= 0
+    && b.bottom <= innerHeight + 1 && b.right <= innerWidth + 1;
+  const text = document.querySelector('#mcp-authorize-text').getBoundingClientRect();
+  return inside(text) && ['#mcp-authorize-allow', '#mcp-authorize-deny'].every(id => {
+    const button = document.querySelector(id);
+    const b = button.getBoundingClientRect();
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return inside(b) && button.contains(top);
+  });
+}"""
+
+
+def _mcp_authorization_seen(r: Run) -> None:
+    """S32: a tool on « Demander » called by hand: the request is seen whichever window is
+    hidden or focused, in projection mode, and under 860 px wherever the page is scrolled.
+    Refused at the end, the tool's rule put back."""
+    page = r.page
+    rule = page.locator("#mcp-tool-rule")
+    before = rule.locator('[aria-checked="true"]').get_attribute("data-value")
+    with page.expect_response("**/api/intentions/mcp_tool_rule"):
+        rule.locator('[data-value="ask"]').click()
+    seq = r.ev.mark()
+    _mcp_click(r, "#mcp-call-run")
+    r.ev.wait("mcp_lab_authorization_requested", seq, timeout=30)
+    expect(page.locator("#mcp-authorize")).to_be_visible(timeout=10_000)
+    seen = {}
+    seen["1600 × 1000"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator('.pane[data-pane="model"] [data-action="hide"]').click()
+    seen["fenêtre 3 masquée"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator("#mcp-pane-chips .pane-chip").first.click()
+    page.locator('.pane[data-pane="seq"] [data-action="focus"]').click()
+    seen["« Les échanges » en mode focus"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator('.pane[data-pane="seq"] [data-action="focus"]').click()
+    page.set_viewport_size({"width": 1366, "height": 768})
+    _toggle_projection(page)
+    seen["1366 × 768, projection"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    for where, y in (("haut", "0"), ("milieu", "document.body.scrollHeight / 2"), ("bas", "1e6")):
+        page.evaluate(f"window.scrollTo(0, {y})")
+        time.sleep(0.2)
+        seen[f"390 × 844, {where} de page"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.locator("#mcp-authorize-deny").click()
+    ended = r.ev.wait("mcp_lab_call_ended", seq, timeout=30)["payload"]
+    expect(page.locator("#mcp-authorize")).to_be_hidden(timeout=10_000)
+    with page.expect_response("**/api/intentions/mcp_tool_rule"):
+        rule.locator(f'[data-value="{before}"]').click()
+    r.check(
+        all(seen.values()) and ended["status"] != "ok",
+        "S32 : une autorisation en attente se voit toujours : fenêtre masquée, mode focus, "
+        "projection, écran étroit à tout défilement",
+        f"{seen} · {ended['status']}",
+    )
+
+
 def _mcp_lab(r: Run, errors: list[str]) -> None:
     page = r.page
     r.goto_app()
@@ -8086,7 +8145,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     ended = _mcp_connect(r, "local")
     expect(page.locator('#mcp-seq li.mcp-row[data-key$=":lists"]')).to_be_attached(timeout=10_000)
     methods = [row["method"] for row in _mcp_rows(r, "rpc")]
-    why = page.locator("#mcp-seq .mcp-phase").last.locator(".mcp-phase-why").inner_text()
+    why = page.locator("#mcp-revision-why").inner_text()  # S32: out of « Les échanges »
     r.check(
         ended["status"] == "ok"
         and ended["revision"] == "stateless"
@@ -8096,25 +8155,33 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and "notifications/initialized" not in methods
         and page.locator("#mcp-version").get_attribute("data-version") == "2026-07-28"
         and ended["protocol_version"] == "2026-07-28"
-        and why == "Pourquoi pas de poignée de main ?",
+        and why.startswith("Pourquoi pas de poignée de main ?")
+        and page.locator("#mcp-seq .mcp-phase-why").last.is_hidden(),
         "G8 : glossaire en révision 2026-07-28 sans état : server/discover, ni initialize ni "
         "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
-        f"{methods} · {ended.get('protocol_version')} · {why}",
+        f"{methods} · {ended.get('protocol_version')} · {why[:80]}",
     )
     # S32: the version written once, on the connected server's card; none in « Les échanges ».
-    exchanges = page.locator('.pane[data-pane="seq"]').inner_text()
+    # What is folded or hidden there counts too; the messages as captured (`pre`) do not.
+    exchanges = _flat(
+        page.locator('.pane[data-pane="seq"]').evaluate(
+            "p => { const c = p.cloneNode(true);"
+            " c.querySelectorAll('pre').forEach(x => x.remove());"
+            " return c.textContent; }"
+        )
+    )
+    told = re.search(r".{0,80}(2026-07-28|évision|ersion).{0,80}", exchanges)
     card = page.locator('#mcp-servers .mcp-server[data-server="local"] #mcp-version')
     r.check(
         card.count() == 1
         and card.is_visible()
         and card.inner_text() == "Protocole 2026-07-28, négocié à la connexion."
         and page.locator("#mcp-version").count() == 1
-        and "2026-07-28" not in exchanges
-        and "évision" not in exchanges
-        and "ersion" not in exchanges,
+        and len(exchanges) > 200
+        and told is None,
         "S32 : version écrite une fois, sous le serveur connecté ; aucun texte de version dans "
         "« Les échanges »",
-        exchanges[:300],
+        told.group(0) if told else exchanges[:120],
     )
 
     # (2) The glossary's handshake, chosen (G8): five methods captured, the lists, the tabs.
@@ -8242,6 +8309,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         str(unknown)[:200],
     )
     r.shot("62-atelier-mcp-appel")
+    _mcp_authorization_seen(r)
 
     # (5) A resource read, then sent to the model with a question.
     page.locator("#mcp-tab-resources").click()
@@ -8914,10 +8982,15 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     # G1: no connection any more, no version « lue dans la connexion ».
     version = page.locator("#mcp-version")
     expect(version).to_have_attribute("data-version", "", timeout=10_000)
-    waiting = version.text_content() or ""  # S32: back in the folded « Révision du protocole »
+    # S32: back in « Révision du protocole », folded: seen once opened.
+    folded_away = version.is_hidden()
+    page.locator("#mcp-revision-fold > summary").click()
+    waiting = version.inner_text()
     r.check(
         version.get_attribute("data-version") == ""
         and "s'affichera" in waiting
+        and folded_away
+        and version.is_visible()
         and page.locator("#mcp-revision-fold #mcp-version").count() == 1,
         "/mcp : après la réinitialisation, plus de version affichée (texte d'attente)",
         waiting[:120],

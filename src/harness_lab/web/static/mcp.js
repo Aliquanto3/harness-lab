@@ -544,7 +544,9 @@ function renderHeads() {
     nameEl.textContent = name;
     if (globeMark) prependPicto(nameEl, "globe");
     const subEl = head.querySelector(".mcp-head-sub");
-    subEl.textContent = sub;
+    // S32: « glossary.yaml » wraps before its extension in a narrow column, never in a word.
+    subEl.replaceChildren();
+    withBreaks(subEl, sub, id === "source" ? /(?=\.)/ : /$^/);
     // Story 17.3: the model's name can be long; the full text stays available on hover/a11y.
     if (id === "model" && sub) subEl.title = sub;
     else subEl.removeAttribute("title");
@@ -800,12 +802,21 @@ function phaseSummary(phase) {
 }
 
 // The texts of a phase's « Pourquoi ». « Par le modèle » is an `ask` without `of`: the phase
-// of a tool call. G8: a stateless opening has no handshake, its own « Pourquoi », except after
-// a fallback, where the handshake did take place (known at the phase's end).
+// of a tool call. G8: a stateless opening has no handshake, except after a fallback, where it
+// did take place (known at the phase's end). S32: why it has none is a text on the protocol's
+// versions, kept in « Révision du protocole »: no « Pourquoi » here (null).
 function phaseWhyKey(phase) {
   const kind = phase.exchange === "ask" && phase.by === "model" ? "call" : phase.exchange;
   const stateless = phase.start?.revision === "stateless" && !phase.end?.revision_fallback_text;
-  return kind === "connect" && stateless ? "g8_revision" : `phases.${kind}`;
+  return kind === "connect" && stateless ? null : `phases.${kind}`;
+}
+
+function renderPhaseWhy(node, phase) {
+  const key = phaseWhyKey(phase);
+  node.why.hidden = !key;
+  if (!key) return;
+  node.why.textContent = text(`${key}.why_label_text`);
+  node.whyBox.textContent = text(`${key}.why_text`);
 }
 
 function phaseNode(phase) {
@@ -826,10 +837,9 @@ function phaseNode(phase) {
   const meta = el("span", "mcp-phase-meta");
   toggle.append(chevron, title, meta);
   heading.append(toggle);
-  const whyKey = phaseWhyKey(phase);
-  const why = el("button", "mcp-phase-why", text(`${whyKey}.why_label_text`));
+  const why = el("button", "mcp-phase-why");
   why.type = "button";
-  const whyBox = el("p", "mcp-phase-explain", text(`${whyKey}.why_text`));
+  const whyBox = el("p", "mcp-phase-explain");
   whyBox.id = `mcp-why-${phase.key}`;
   whyBox.hidden = true;
   why.setAttribute("aria-expanded", "false");
@@ -877,9 +887,7 @@ function renderSequence(model, { restoring = false } = {}) {
     const node = phaseNode(phase);
     node.title.textContent = phaseTitle(phase);
     node.meta.textContent = ` · ${phaseSummary(phase)}`;
-    const whyKey = phaseWhyKey(phase); // G8: the fallback is only known at the end
-    node.why.textContent = text(`${whyKey}.why_label_text`);
-    node.whyBox.textContent = text(`${whyKey}.why_text`);
+    renderPhaseWhy(node, phase); // G8: the fallback is only known at the end
     if (fresh) startedPhases.push(phase.key);
   }
   for (const arrow of model.arrows) {
