@@ -128,3 +128,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:11 · S12 · dev · fini, 102 tests, essai réel Windows ; pyproject et uv.lock reçoivent des métadonnées de la roue spaCy, sans dépendance nouvelle ; critère 2 : la base exige aussi GitHub Releases (llama-cpp-python) sur un poste neuf · 457db454
 - 2026-12-29 15:12 · S12 · PR · #333 ouverte, second avis lancé (Haiku) · 457db454
 - 2026-12-29 15:12 · S32 · dev · lancé (Opus) · 08d3accf
+- 2026-12-29 15:12 · S37 · review · contrôle des correctifs : cas restant accepté (tour annulé entre l’accord et le refus de la politique : aucune ligne, rien d’exécuté) ; fusion à la CI verte · 12707e47
