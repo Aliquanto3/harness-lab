@@ -230,8 +230,6 @@ common:
     without_optimization: "„Ohne Optimierung“: was die Sitzung ohne Prompt-Cache und ohne Komprimierung gekostet hätte."
     not_counted_title: "Was die Schätzung nicht zählt"
     not_counted_text: "Aufrufe ohne angegebenen Preis („außerhalb des Rings“), lokale Modelle (kostenlos, verbrauchen aber Strom), Steuern und Rabatte sowie die echte Rechnung des Anbieters. Es ist eine Schätzung, nicht Ihre Rechnung."
-  b5b_installer_summary: "Für den Installateur"
-  b5b_installer_note: "Im Ordner von HarnessLab, bei beendetem HarnessLab, danach neu starten. --inexact behält die bereits installierten anderen Extras: ohne diese Option würde der Befehl sie entfernen."
   # Story B2 (2026-12-19): Seitenbeschreibungen (meta), Tooltip des Links „Modelle“, Name der unteren Leiste.
   b2_ui:
     toolbar_label: "Untere Leiste: Szenario, Füllstandsanzeige, Fenster, Agentenbewertung, Bereiche, Modell, Zurücksetzen"
@@ -1670,7 +1668,7 @@ rag:
   cache_evaluated: "Ausgewertet: {tokens} Tokens"
   cache_build: "Präfix aufgebaut in {ms} ms"
   cache_size: "Größe des Zustands: {mb} MB"
-  sheets_error: "Die Blätter konnten nicht geladen werden. Öffnen Sie den Tab erneut, um es noch einmal zu versuchen."
+  sheets_error: "Die Steckbriefe konnten nicht geladen werden. Öffnen Sie den Tab erneut, um es noch einmal zu versuchen."
   # V1.2 story 11: the agent's rounds, PageIndex's descent and its « Arbre » card.
   agent_title: "Runden der Werkzeugschleife: {rounds} / {max}"
   agent_round: "Runde {round}"

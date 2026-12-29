@@ -173,16 +173,17 @@ def test_a_missing_extra_makes_its_models_unavailable_with_the_command(cfg, monk
     models = _by_key(_read(cfg, decision_installed=False))
     decision = models["decision:deberta-v3-xsmall-zeroshot"]
     assert decision["state"] == "unavailable"
-    assert "uv sync --extra decision" in decision["reason_text"]
+    assert "installez-le depuis" in decision["reason_text"]  # S13: no command
+    assert "uv sync" not in decision["reason_text"]
     for key in (
         "guardrail:llama-prompt-guard-2-22m",
         "guardrail:distilbert-multilingual-toxicity",
         "guardrail:spacy-fr-core-news-sm",
     ):
         assert models[key]["state"] == "unavailable", key
-        assert "uv sync --extra guardrails" in models[key]["reason_text"], key
+        assert "uv sync" not in models[key]["reason_text"], key
     assert models["compression:rules"]["state"] == "unavailable"
-    assert "uv sync --extra compression" in models["compression:rules"]["reason_text"]
+    assert "uv sync" not in models["compression:rules"]["reason_text"]
     # The GGUF models need no extra: still to download.
     assert models["reranking:bge-reranker-v2-m3-q4_k_m"]["state"] == "to_download"
 
