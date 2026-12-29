@@ -31,15 +31,15 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from harness_lab import config, extras, greenops
+from harness_lab import config, greenops
 from harness_lab.compression.port import Compressor
 from harness_lab.greenops import Measure, Probe, StageCost
 from harness_lab.messages import (
     KeyedError,
     Lazy,
     Message,
-    install_command,
     join,
+    missing_extra,
     msg,
     number,
     render,
@@ -1130,7 +1130,7 @@ class Catalog:
                         "label_text": state.label_text,
                         "available": state.available,
                         "reason_text": _rendered(state.reason_text, self.lang),
-                        "install_command": install_command(state.reason_text),  # B5b
+                        "extra": missing_extra(state.reason_text),  # S13
                         "note_text": _rendered(state.note_text, self.lang),
                         "params": params,
                         "download": state.download,
@@ -1849,8 +1849,6 @@ class MemoryStore:
 # Increment 3: the vector stores of the `rag-alt` extra, their module and French name.
 LIBRARIES = {"faiss": ("faiss", "FAISS"), "lancedb": ("lancedb", "LanceDB")}
 # B5b review: `--inexact` keeps the other extras (Headroom…), no need to list them.
-INSTALL_COMMAND = extras.install_command("rag-alt")
-DECISION_INSTALL_COMMAND = extras.install_command("decision")
 
 
 def _find_spec(name: str) -> Any:
@@ -1868,9 +1866,9 @@ def installed(name: str) -> bool:
 
 
 def not_installed_fr(option: str) -> str:
-    """Why FAISS or LanceDB cannot be chosen: the extra, and the command that installs it.
+    """Why FAISS or LanceDB cannot be chosen: their extra, named for « Installer ».
     A `Message` (French as a `str`), rendered in the catalog's language by `payload`."""
-    return Message("rag_lab.not_installed", library=LIBRARIES[option][1], command=INSTALL_COMMAND)
+    return Message("rag_lab.not_installed", library=LIBRARIES[option][1], extra="rag-alt")
 
 
 @dataclass

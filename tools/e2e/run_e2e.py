@@ -9442,11 +9442,7 @@ def s_compression(r: Run) -> None:
         "compression : RAG non voulu, la consigne donne le rejeu en secours (CAP-5)",
     )
     brick = r.bricks()["compression"]
-    reason = brick.get("reason_text") or ""
-    if (
-        not brick["available"]
-        and brick.get("install_command") == "uv sync --extra compression --inexact"
-    ):
+    if not brick["available"] and (brick.get("install") or {}).get("extra") == "compression":
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
         r.check(
             r.card("Compression").locator(".brick-to-install").inner_text() == "À installer",
@@ -9454,17 +9450,32 @@ def s_compression(r: Run) -> None:
         )
         card = r.detail("Compression")
         text = card.inner_text()
-        install = card.locator("details.b5b-install")  # B5b
+        button = card.locator("button.install-button")  # S13
         r.check(
-            "formateur" in text
+            "formateur" not in text
             and "uv sync" not in text
-            and install.count() == 1
-            and install.get_attribute("open") is None
-            and install.locator("code").text_content() == "uv sync --extra compression --inexact"
-            and "Pour l'installateur" in (install.locator("summary").text_content() or ""),
-            "headroom-ai absent : la carte dit une phrase simple, la commande dans le détail "
-            "« Pour l'installateur » replié, scénario sauté",
-            reason[:160],
+            and button.count() == 1
+            and button.inner_text() == "Installer (285 Mo)",
+            "S13, headroom-ai absent : « Installer (285 Mo) » dans le détail, aucune commande",
+            text[:200],
+        )
+        # The stack's uv is a double (`harness_lab_e2e.py`): a slow failure, nothing installed.
+        button.click()
+        close_brick(r.page)
+        row = r.card("Compression").locator(".brick-activity")
+        expect(row).to_contain_text("Installation en cours", timeout=5000)
+        r.check(True, "S13 : l'installation en cours se lit dans la ligne, tiroir fermé")
+        expect(row).to_contain_text("L'installation a échoué", timeout=20000)
+        card = r.detail("Compression")
+        shown = card.inner_text()
+        r.check(
+            "http://***@proxy.local:8080" in shown
+            and "S3cretProxy" not in r.page.content()
+            and card.locator("button.install-button").is_enabled()
+            and not r.bricks()["compression"]["available"],
+            "S13 : l'échec se lit, le mot de passe du proxy masqué, la brique reste grisée "
+            "et « Installer » reste offert",
+            shown[:300],
         )
         close_brick(r.page)
         seq = r.ev.mark()
@@ -17552,10 +17563,7 @@ def _context_compression_ready(r: Run) -> bool:
     """The Compression card activated when Headroom is installed (loaded before the workshop's
     page reads its catalog); `False`: the extra is absent, the card cannot serve."""
     brick = r.bricks()["compression"]
-    if (
-        not brick["available"]
-        and brick.get("install_command") == "uv sync --extra compression --inexact"
-    ):
+    if not brick["available"] and (brick.get("install") or {}).get("extra") == "compression":
         return False
     seq = r.ev.mark()
     r.set_brick("Compression", True)
@@ -20013,21 +20021,27 @@ def _rag_lab_alt(r: Run) -> None:
         hidden = reasons.first.is_hidden()  # shown on the line selected only
         _focus_of(r, "vector_store")
         reasons = reasons.all_inner_texts()
+        button = _seq_row(r, "vector_store").locator("button.install-button")
         r.check(
             any(t.startswith("FAISS") for t in disabled)
             and any(t.startswith("LanceDB") for t in disabled)
             and hidden
             and len(reasons) == 2
-            and all("formateur" in t and "uv sync" not in t for t in reasons)
-            and _seq_row(r, "vector_store").locator("details.b5b-install").count() == 2
-            and "uv sync --extra rag-alt --inexact"
-            in (
-                _seq_row(r, "vector_store").locator("details.b5b-install").first.text_content()
-                or ""
-            ),
+            and all("uv sync" not in t for t in reasons)
+            and button.count() == 1
+            and button.inner_text() == "Installer (390 Mo)",
             "sans l'extra : FAISS et LanceDB désactivés ; la ligne sélectionnée donne la phrase "
-            "simple, la commande dans le détail « Pour l'installateur »",
+            "simple et un seul « Installer (390 Mo) », aucune commande",
             str(reasons)[:300],
+        )
+        button.click()
+        row = _seq_row(r, "vector_store")
+        expect(row.locator(".install-progress")).to_contain_text("Installation", timeout=5000)
+        expect(row.locator(".install-error")).to_contain_text("échoué", timeout=20000)
+        r.check(
+            "S3cretProxy" not in page.content()
+            and row.locator("button.install-button").count() == 1,
+            "S13 : l'échec de l'installation se lit dans l'étape, sans le mot de passe du proxy",
         )
         page.locator("#rag-reset-chain").click()
         return

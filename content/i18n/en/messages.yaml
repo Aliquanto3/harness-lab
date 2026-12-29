@@ -669,7 +669,7 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Without a loaded model, the Context step is skipped: the option stays applicable, load a model for the model to search by itself."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Unavailable: the local classifier is not installed on this workstation: ask your trainer, then restart HarnessLab."
+    decision_extra: "Unavailable: the local classifier is not installed on this workstation."
     lab_decision_absent: "Unavailable: the classifier's files are missing ({files} under {folder}). Click “Download” in this stage in “Compose” mode, or get them from the addresses declared in harness-lab.toml ([rag_lab.decision.classifier])."
     filter_label: "Threshold on the reranker's score ({model})"
     decision_cloud_label: "Decision API (OpenRouter, {model})"
@@ -1103,7 +1103,7 @@ greenops:
     electricity_mix_pe_world: primary energy factor of the world mix by default
     electricity_mix_wue_world: water factor of the world mix by default
   local:
-    missing: "Local footprint unavailable: CodeCarbon is not installed on this workstation: ask your trainer, then restart HarnessLab."
+    missing: "Local footprint unavailable: CodeCarbon is not installed on this workstation."
     refused: "Local footprint unavailable: {refusal}"
     not_loaded: "Local footprint unavailable: CodeCarbon could not be loaded ({kind}: {cause}). Ask your trainer to reinstall it."
     not_started: "Footprint not estimated: CodeCarbon did not start ({kind})."
@@ -1121,7 +1121,7 @@ rag_lab:
   list_separator: "; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "OTLP export unavailable: the otel extra is not installed on this workstation: ask your trainer."
+    missing: "OTLP export unavailable: the otel extra is not installed on this workstation."
     unset: "OTLP export not set: fill in [otel] endpoint in harness-lab.toml or settings.json, then restart. Nothing leaves the workstation."
     no_run: "No finished run to export."
     no_turn: "No finished turn to export."
@@ -1222,7 +1222,7 @@ rag_lab:
     router_before: "Step “{stage}”: it chooses the searches to run, so it must come before them. Move it before the searches."
     filter_after: "Step “{stage}”: it sorts a list of passages, so a search must come before it. Move it after the searches."
     fallback_after_filter: "Step “{stage}”: it reads the passages kept by the step “{filter}”, which must come before it. Add a passage filter, or move the fallback after it."
-  not_installed: "Unavailable: {library} is not installed on this workstation: ask your trainer, then restart HarnessLab."
+  not_installed: "Unavailable: {library} is not installed on this workstation."
   folder_held: "The folder {folder} cannot be deleted ({error}: {cause}): another program may be holding it open. Close it, or delete the rag_lab folder with HarnessLab stopped."
   load_failed: "The {noun} {model} could not be loaded ({error}: {cause})."
   run:
@@ -2012,9 +2012,9 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  missing: "Not installed on this workstation: ask your trainer. The Headroom library (headroom-ai {version}) is an optional dependency; the other bricks work without it."
+  missing: "Not installed on this workstation. The Headroom library (headroom-ai {version}) is an optional dependency; the other bricks work without it."
   unknown_version: unknown
-  wrong_version: "Unavailable: headroom-ai {version} is installed on this workstation, whereas HarnessLab was checked offline with version {pinned} only: ask your trainer."
+  wrong_version: "Unavailable: headroom-ai {version} is installed on this workstation, whereas HarnessLab was checked offline with version {pinned} only."
   tiktoken_missing: "Unavailable: Headroom's counting table (tiktoken cl100k_base), shipped with HarnessLab, is missing ({path}). HarnessLab does not download it: restore this file from HarnessLab's repository (git checkout -- src/harness_lab/compression/tiktoken) or archive, then restart HarnessLab. The other bricks work without it."
   tiktoken_altered: "Unavailable: Headroom's counting table (tiktoken cl100k_base), shipped with HarnessLab, is altered (different sha256 fingerprint, often converted line endings): {path}. HarnessLab does not download it: restore this file from HarnessLab's repository (git checkout -- src/harness_lab/compression/tiktoken) or archive, then restart HarnessLab. The other bricks work without it."
   variants:
@@ -2077,7 +2077,7 @@ compression:
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  missing: "Not installed on this workstation: ask your trainer. The guardrails' libraries (onnxruntime, Presidio, spaCy) are an optional dependency; the other bricks work without them."
+  missing: "Not installed on this workstation. The guardrails' libraries (onnxruntime, Presidio, spaCy) are an optional dependency; the other bricks work without them."
   labels:
     toxicity: Toxicity
     pii: Personal data
@@ -2121,13 +2121,6 @@ guardrails:
     reason: "Trapped document demonstration, passage {passage}: {decision}"
     blocked: "{guardrail}: passage dropped from the context."
     not_loaded: "Prompt Guard 2 is not loaded in this session (no token, no model, or a model on disk that is not loaded): switch the injection guardrail on in the Guardrails brick."
-  install_extra:
-    installing: "Installing…"
-    already_installed: "Already installed."
-    done: "Guardrails' libraries installed (onnxruntime, Presidio, spaCy); the brick is usable without restarting HarnessLab."
-    restart_needed: "Libraries installed, but one of them only loads at startup: restart HarnessLab to use them."
-    failed_message: "Installing the guardrails failed."
-    failed_effect: "Nothing is installed: the brick stays « not installed »."
   injection:
     no_token: "Not installed: a Hugging Face token is required."
     how_to_install: "Create a Hugging Face account, accept the Llama 4 Community licence on meta-llama/Llama-Prompt-Guard-2-22M's page, paste your access token below, then click « Install »."
@@ -2204,6 +2197,7 @@ web:
     download_target: Unknown download target.
     mcp_tool_rule: "Invalid rule: allow, ask or deny."
     mcp_authorization: No pending authorization request with this id.
+    extra: Unknown component.
     guardrail_mode: "Unknown guardrail or mode: block, flag or off, on toxicity, personal data or injection (once installed)."
     cloud_provider: Unknown or disabled cloud provider.
 
@@ -2743,7 +2737,7 @@ other_models:
     downloading: Download in progress.
     to_download_token: "To download: {size} MB. Needs a Hugging Face token (Guardrails brick) and Meta's licence accepted."
     token_required: "Hugging Face token required: install it from the Guardrails brick."
-    extra_missing: "Not installed on this workstation: ask your trainer, or run {command}."
+    extra_missing: "Not installed on this workstation: install it from the brick or workshop option that uses it."
     key_missing: "Needs an OpenRouter key: save it in the LLM tab, or set it in the {env} environment variable of this computer."
     fastembed_missing: "The fastembed package is not installed on this workstation: ask your trainer."
     fastembed_folder: "Copy the model by hand into {folder}: HarnessLab never downloads it."
@@ -2780,3 +2774,21 @@ other_models:
     embedding: Embedding (read from the file's header)
     reranking: Reranking (read from the file's header)
     encoder: Encoder (read from the file's header)
+
+# S13: « Installer » a missing optional component, from the application.
+install_extra:
+  label: "Install ({size} MB)"
+  installing: "Installing: {name}…"
+  already_installed: "Already installed."
+  done: "Installation complete: usable without restarting HarnessLab."
+  restart_needed: "Installed, but only loaded at start-up: restart HarnessLab to use it."
+  failed: "The installation failed. Check the network (proxy), then click “Install” again."
+  failed_message: "The installation failed: {name}."
+  failed_effect: "This component is still missing; the rest of HarnessLab works."
+  names:
+    compression: "Headroom"
+    guardrails: "guardrail libraries"
+    rag_alt: "FAISS and LanceDB"
+    greenops: "CodeCarbon"
+    decision: "local classifier"
+    otel: "OpenTelemetry export"

@@ -9,7 +9,6 @@
 
 import { dateTimeFormat, has, ready, t } from "./i18n.js";
 import { BAR_MODEL_KINDS, feedBar } from "./bar.js";
-import { installDetails } from "./install-hint.js"; // B5b
 import { icon } from "./icons.js"; // C6 (K-06, I-17)
 import { trifectaView } from "./trifecta.js"; // E1
 
@@ -423,8 +422,7 @@ function renderControls(controls) {
     const body = g.install_text
       ? kv([[t("security.limits.reason_label"), g.install_text]])
       : kv([[t("security.controls.guardrail_mode_label"), text]]);
-    const install = installDetails(g.install_command); // B5b: the command, folded
-    rows.push(discRow(g.label_text, chip(text, level), [...body, ...(install ? [install] : []), link(t("security.controls.change_in_bricks"), "/")], whatText(g.id)));
+    rows.push(discRow(g.label_text, chip(text, level), [...body, link(t("security.controls.change_in_bricks"), "/")], whatText(g.id)));
   }
 
   const enabledHooks = controls.hooks.filter((h) => h.enabled);

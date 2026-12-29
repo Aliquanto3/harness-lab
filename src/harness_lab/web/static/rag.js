@@ -24,7 +24,7 @@ import { prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
-import { installDetails } from "./install-hint.js"; // B5b
+import { installParts } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { labelTabs } from "./tab-chip.js"; // S25
@@ -54,6 +54,7 @@ const store = {
   promptOpen: false, // lot 5c-3: the generation's prompt unfolded, kept across the renders
   download: null, // lot 5c-4: the download this page launched, { target, kind }, until `idle`
   downloadNotices: {}, // lot 5c-4: its outcome, said in its stage, by kind: { text, error }
+  installError: null, // S13: the last refusal of « Installer »
   costs: { build: null, query: null }, // V1.2 story 3: the last run's sums by time
   update: null, // the last update run: { runId, label, ended, summary }
   workCopy: null, // the corpus's work copy (where it lives, what it changes, its documents)
@@ -329,8 +330,6 @@ function stageControls(stage, index) {
   for (const other of info?.options ?? []) {
     if (!other.available && other.reason_text) {
       box.append(el("p", "rag-chain-unavailable", labelled(other.label_text, other.reason_text)));
-      const install = installDetails(other.install_command); // B5b: the command, folded
-      if (install) box.append(install);
     }
   }
   const downloads = el("div", "rag-chain-downloads");
@@ -357,6 +356,12 @@ function fillDownloads(box) {
   const kind = box.dataset.kind;
   const options = (stageInfo(kind)?.options ?? []).filter((o) => o.download);
   box.replaceChildren();
+  // S13: one « Installer » per missing extra of the stage (FAISS and LanceDB share theirs).
+  const offers = new Map((stageInfo(kind)?.options ?? []).filter((o) => o.install).map((o) => [o.install.extra, o.install]));
+  for (const offer of offers.values()) {
+    box.append(...installParts(offer, { session: store.session, onInstall: installExtra, focusKey: `install-extra:${offer.extra}:${kind}` }));
+  }
+  if (store.installError && offers.size) box.append(el("p", "install-error", store.installError));
   for (const option of options) {
     const target = option.download.target;
     const line = el("p", "rag-chain-download");
@@ -426,6 +431,16 @@ function renderDownloads() {
   noteDownloadFocus();
   for (const box of document.querySelectorAll(".rag-chain-downloads")) fillDownloads(box);
   restoreDownloadFocus();
+}
+
+// S13: the session says the progress, the catalog (read again after it) how it ended.
+export async function installExtra(extra) {
+  store.installError = null;
+  const answer = await post("/api/intentions/install_extra", { extra });
+  if (!answer.ok) {
+    store.installError = refusalText(answer);
+    renderDownloads();
+  }
 }
 
 async function downloadModel(kind, target) {
@@ -1504,7 +1519,7 @@ function applyEnvelope(envelope) {
   switch (envelope.kind) {
     case "session_state": {
       const was = store.session.state;
-      store.session = { state: p.state, reason_text: p.reason_text };
+      store.session = { state: p.state, reason_text: p.reason_text, download_target: p.download_target };
       if (p.state === "idle" && closeStaleRun()) renderRun();
       renderBusy();
       renderWindowPicker(); // story 16.9: « Appliquer » between two runs only

@@ -1,19 +1,37 @@
-// B5b: a missing optional component says one plain sentence to the learner; the `uv sync …`
-// command, which the session sends apart (`install_command`, never cut out of the sentence),
-// sits in a closed « Pour l'installateur » detail. No command: no detail.
+// S13: « Installer (n Mo) » where an optional component is missing. The session sends the offer
+// (`extra`, `label_text`, how the last attempt ended); no command is ever shown here.
 import { t } from "./i18n.js";
 
-export function installDetails(command) {
-  if (!command) return null;
-  const details = document.createElement("details");
-  details.className = "b5b-install";
-  const summary = document.createElement("summary");
-  summary.textContent = t("common.b5b_installer_summary");
-  const code = document.createElement("code");
-  code.textContent = command;
-  // Review: where to run it, and why `--inexact` (it keeps the other extras installed).
-  const note = document.createElement("p");
-  note.textContent = t("common.b5b_installer_note");
-  details.append(summary, code, note);
-  return details;
+// Whether this offer's installation is the job in progress (`session_state`).
+export const installing = (offer, session) => session?.state === "download" && session.download_target === `extra:${offer.extra}`;
+
+// The offer's nodes: the progress while it runs, else how the last attempt ended (with the end of
+// uv's output) and the button. `onInstall(extra)` posts the intention.
+export function installParts(offer, { session, onInstall, focusKey }) {
+  if (!offer) return [];
+  if (installing(offer, session)) {
+    const progress = node("p", "install-progress", session.reason_text || t("common.in_progress"));
+    progress.setAttribute("role", "status");
+    return [progress];
+  }
+  const parts = [];
+  if (offer.notice_text) parts.push(node("p", offer.restart ? "install-restart" : "install-error", offer.notice_text));
+  if (offer.cause_text) parts.push(node("pre", "install-cause", offer.cause_text));
+  if (offer.restart) return parts; // installed: only a new launch is left to do
+  const button = node("button", "install-button", offer.label_text);
+  button.type = "button";
+  button.dataset.extra = offer.extra;
+  button.dataset.focusKey = focusKey ?? `install-extra:${offer.extra}`;
+  button.disabled = session?.state !== "idle";
+  if (button.disabled && session?.reason_text) button.title = session.reason_text;
+  button.addEventListener("click", () => onInstall(offer.extra));
+  parts.push(button);
+  return parts;
+}
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  return element;
 }
