@@ -365,3 +365,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:07 · S30 · dev · lancé (Sonnet), hl-w2 · 4370f6d8
 - 2026-12-29 21:08 · S36 · review · passe 1 : 3 medium corrigés, « Réessayer » resté affiché corrigé, 3 rejetés ; E2E verts sauf un corrigé par Z3 ; contrôle ciblé (Haiku) · df481a02
 - 2026-12-29 21:11 · S36 · review · passe 2 : aucun medium, 3 low consignés ; main repris avec S28, fusion à la CI verte · df481a02
+- 2026-12-29 21:19 · S6 · CI · verte · dbf856af
