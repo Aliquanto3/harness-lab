@@ -1,4 +1,4 @@
-"""V1.2 story 18 (CAP-14): the « Effacement » card of the Attack tab.
+"""V1.2 story 18 (CAP-14): the « Effacement » card of « Piéger le RAG » (page Sécurité).
 
 Pure and read only (AD-1: the figures are the session's, the page draws them). The sentinel
 document of the shipped corpus (`projet_talvane`, inactive in `rag.yaml`, code `TLV-7731-QZ`) is

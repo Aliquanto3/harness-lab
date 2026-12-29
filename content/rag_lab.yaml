@@ -661,7 +661,7 @@ tabs:
   build_text: "Construire"
   compare_text: "Comparer les exécutions"
   evaluate_text: "Évaluer"
-  attack_text: "Attaquer"
+  security_text: "Pour piéger un RAG : page Sécurité, onglet « {name} »"
   sheets_text: "Référence"
   soon_text: "{name} : à venir."
 # S26 : l'onglet « 0 Découvrir ». La question montrée est `default_question_text` ; les deux
@@ -707,7 +707,6 @@ discover:
 todo:
   build_text: "À faire ici : choisissez une question et une chaîne, puis lancez-la pour voir chaque étape."
   compare_text: "Épinglez une exécution, changez un réglage, relancez, puis comparez."
-  attack_text: "À faire ici : lancez une attaque contre la chaîne construite et regardez ce qu'elle laisse passer."
   evaluate_text: "À faire ici : mesurez la chaîne sur des questions de référence pour savoir si elle répond juste."
   sheets_text: "À consulter : les fiches des composants et des architectures, à lire quand vous en avez besoin."
 prepared:

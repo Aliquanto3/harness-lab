@@ -6,9 +6,9 @@ intro_text: >-
   Ein LLM (Large Language Model, großes Sprachmodell) ist das Modell, das den Text schreibt.
   Hier gibt es keinen Baustein: keinen System-Prompt, keinen Verlauf, kein Tool, kein
   Gedächtnis. Wir sehen, was das Modell selbst tut: den Text in Tokens zerlegen, sie in
-  Vektoren umwandeln und dann eine Antwort erzeugen, Token für Token. Eingabe und Ausgabe rechnen mit dem
+  Vektoren umwandeln und dann eine Antwort erzeugen, Token für Token. Eingabe, Ausgabe und Generierung rechnen mit dem
   Referenzmodell, einem kleinen festen Modell; die Transformation zeigt Messwerte, die vorab in
-  demselben Modell aufgenommen wurden; die Generierung und „Rund um das Modell“ nutzen das
+  demselben Modell aufgenommen wurden; „Rund um das Modell“ nutzt das
   aktive Modell der Werkstatt, ohne deren Unterhaltung anzutasten.
 change_model_text: "Modell in der Werkstatt wechseln"
 active_model_text: "Aktives Modell"
@@ -83,23 +83,18 @@ sections:
       - "Das Fenster ist der Arbeitsspeicher des Modells: Was es liest und was es schreibt, teilt sich denselben Platz. Füllt der Prompt es aus, bleibt nichts zum Antworten."
   generation:
     title_text: "Generierung"
-    intro_text: >-
-      Das aktive Modell antwortet auf den Text von Schritt 1, mit den Einstellungen von Schritt 3,
-      Token für Token: Jedes gezogene Token wird wieder gelesen, um das nächste zu ziehen.
+    intro_text: "Das Referenzmodell setzt den Text aus Schritt 1 zweimal fort, mit zwei Einstellungen, ein Token nach dem anderen: Jedes gezogene Token wird wieder gelesen, um das nächste zu ziehen."
     questions_text:
       - "Warum kommt die Antwort Token für Token?"
       - "Hätte das Modell an dieser Stelle ein anderes Token wählen können?"
       - "Geben zwei verschiedene Einstellungen zwei verschiedene Antworten?"
     answers_text:
       - "Weil jedes Token von den vorherigen abhängt: Das Modell kann das nächste erst berechnen, wenn das vorige gezogen ist."
-      - "Ja, die Ziehung ist zufällig unter den Kandidaten. Klicken Sie auf einen Chip, um die anderen Kandidaten und ihre Wahrscheinlichkeit zu sehen."
-      - "Oft ja: Die Einstellungen ändern die behaltenen Kandidaten und ihre Chance, gezogen zu werden. Bei Temperatur 0 gibt ein lokales Modell immer dieselbe Antwort; ein Cloud-Anbieter garantiert das nicht."
+      - "Ja, gezogen wird zufällig unter den Kandidaten. Fahren Sie mit der Maus über ein erzeugtes Wort, um die anderen Kandidaten und ihre Wahrscheinlichkeit zu sehen."
+      - "Oft ja: Die Einstellungen ändern die behaltenen Kandidaten und ihre Chance, gezogen zu werden. Bei Temperatur 0 nimmt das Referenzmodell immer das wahrscheinlichste Token."
   reasoning:
     title_text: "Denkprozess"
-    intro_text: >-
-      Ein Modell mit Denkprozess schreibt zuerst eine Überlegung, dann seine Antwort. Beide
-      sind Tokens, die auf dieselbe Weise erzeugt werden. Um das zu sehen, aktivieren Sie in
-      Stufe 4, unter „Im Modell“, „Vor dem Antworten nachdenken“ und klicken Sie auf „Generieren“.
+    intro_text: "Ein Modell, das nachdenkt, schreibt zuerst eine Überlegung, dann seine Antwort. Beides sind Tokens, die auf dieselbe Weise entstehen. Um das zu sehen, haken Sie unten „Vor der Antwort nachdenken“ an und klicken Sie dann in Teil B auf „Diesen Prompt senden“."
     questions_text:
       - "Wo „denkt“ das Modell?"
       - "Kostet die Überlegung Tokens, wie die Antwort?"
@@ -502,7 +497,7 @@ stages:
     running_text: "Die Engine zieht ein Token…"
     reading_text: "Die Engine liest die Wahrscheinlichkeiten des nächsten Tokens, ohne eines zu ziehen…"
     end_text: "Die Engine hat ihr End-Token gezogen: für sie endet der Text hier. Nichts anzuhängen."
-    raw_text: "Hier liest die Engine den Text so, wie er ist, ohne Chat-Vorlage: sie setzt ihn fort. „Generieren“ (Stufe 4) liest ihn als Nachricht und antwortet darauf."
+    raw_text: "Hier liest die Engine den Text so, wie er ist, ohne Chat-Vorlage: Sie setzt ihn fort, wie in Schritt 4. Teil B, „Rund um das Modell“, sendet ihn als Nachricht, und das Modell antwortet darauf."
     limit_text: "Höchstens 64 angehängte Tokens: entfernen Sie eines oder ändern Sie den Text."
     step_token_text: "Kandidaten des von der Engine gezogenen Tokens: {texte}."
     help_text: "Was diese Einstellung tut"
@@ -580,7 +575,6 @@ sampling:
     Modus „Wesentlich“: Nur die Temperatur wirkt. Die anderen Einstellungen stehen auf ihrem
     neutralen Wert, ohne Wirkung, solange Sie im Modus „Wesentlich“ sind; „Vollständig“ zeigt
     sie und stellt Ihre Werte wieder her.
-  unsupported_text: "Nicht einstellbar"
   settings:
     temperature:
       label_text: "Temperatur"
@@ -606,7 +600,9 @@ sampling:
         wahrscheinlichsten liegt; 0 verwirft nichts.
 
 reading:
-  empty_text: "Generieren Sie eine Antwort in Stufe 4, unter „Im Modell“: Der von der Vorlage des Modells gerenderte Prompt erscheint hier."
+  empty_text: "Klicken Sie auf „Diesen Prompt senden“: Der genaue Text, den das aktive Modell erhält, erscheint hier."
+  send_text: "Diesen Prompt senden"
+  send_note_text: "Das aktive Modell erhält den Text der Eingabe (Schritt 1, „Im Modell“), in seine Vorlage verpackt, und antwortet darauf."
   rendered_label_text: "Von der Vorlage gerenderter Prompt (exakter, an das Modell gesendeter Text)"
   body_label_text: "An den Anbieter gesendeter JSON-Body (die Vorlage wird dort angewendet)"
   token_noun:
@@ -642,7 +638,6 @@ generation:
   legend_text: >-
     Die Farben (Blau, Orange) wechseln von Chip zu Chip ohne Bedeutung: Sie trennen nur ein
     Token von seinem Nachbarn.
-  sent_summary_text: "Den an das Modell gesendeten Prompt ansehen"
   status:
     completed: "Antwort beendet."
     cancelled: "Generierung gestoppt."
@@ -677,11 +672,6 @@ reasoning:
     other: "Ausgabereserve: {reserve} Tokens, wenn das Modell nachdenkt."
 
 candidates:
-  toggle_text: "Kandidaten-Tokens zeigen"
-  help_text: >-
-    Für jedes erzeugte Token die fünf Tokens, die das Modell an dieser Stelle für am
-    wahrscheinlichsten hielt. Zeigen Sie mit der Maus auf einen Chip, geben Sie ihm den Fokus
-    oder klicken Sie darauf.
   title_text: "Kandidaten für Token {index}"
   probability_text: "Wahrscheinlichkeit des Modells"
   chance_text: "Chance, gezogen zu werden: {chance}"
@@ -719,23 +709,28 @@ distribution:
     ist.
 
 compare:
-  title_text: "Einstellungen vergleichen"
-  intro_text: >-
-    Derselbe Prompt, zweimal erzeugt: A mit den Einstellungen aus Stufe 3, B mit den
-    folgenden. Ein einziges Modell läuft auf dem Prozessor: B beginnt, wenn A fertig ist.
-    „Stoppen“ stoppt beide.
-  b_settings_text: "Einstellungen B"
-  button_text: "Einstellungen vergleichen"
-  running_text: "Vergleich läuft: A, dann B…"
-  lane_a_text: "A"
-  lane_b_text: "B"
-  waiting_text: "Warten auf das Ende von A."
+  subtitle_text: "derselbe Text, zwei Einstellungen"
+  tag_text: "Echt · {modele}"
+  example_tag_text: "Beispiel, aus 8 Versuchen gewählt · Granite 4.0 350M"
+  example_note_text: "Zwei mit Granite 4.0 350M aufgenommene Texte, A bei Temperatur 0,2 und B bei 1,5, ohne Top-k, Top-p und Min-p: Die Regler ändern sie nicht, und es ist nicht die Berechnung Ihres Textes."
+  missing_text: "Generierung nicht verfügbar: Das Referenzmodell kann nicht rechnen. Der Grund steht in Schritt 3, Ausgabe."
+  head_text: "Text der Eingabe, zweimal fortgesetzt:"
+  example_head_text: "Text des Beispiels, zweimal fortgesetzt:"
+  no_prompt_text: "(kein Text: Schreiben Sie einen in Schritt 1)"
+  lane_a_text: "Einstellung A"
+  lane_b_text: "Einstellung B"
+  shared_text: "Die Einstellungen A sind die aus Schritt 3: Wer sie hier ändert, ändert sie auch oben, und umgekehrt."
+  essential_text: "Top-k, Top-p, Min-p: ohne Wirkung im Modus „Wesentlich“ (Schaltfläche „Vollständig“ in Schritt 3)."
+  same_text: "A und B haben dieselben Einstellungen: Nur der Zufall beim Ziehen kann sie unterscheiden."
+  read_text: "Zum Vergleichen: Bei niedriger Temperatur zieht das Modell fast immer seine Favoriten. Je höher sie ist, desto mehr unwahrscheinliche Wörter kommen heraus, und der Text kann seinen Sinn verlieren."
+  hover_text: "Fahren Sie mit der Maus über ein erzeugtes Wort, erreichen Sie es mit der Tastatur oder tippen Sie es an: Seine Konkurrenten und ihre Wahrscheinlichkeit erscheinen."
+  running_text: "Generierung läuft: A, dann B…"
+  waiting_text: "Wartet auf das Ende von A."
   empty_text: "Noch nichts."
+  limit_text: "Text bei 40 Tokens abgeschnitten, der Höchstlänge dieses Vergleichs."
+  end_text: "Das Modell hat sein End-Token gezogen: Für das Modell endet der Text hier."
   twice_zero_button_text: "Zweimal bei Temperatur 0"
-  twice_zero_intro_text: >-
-    Derselbe Prompt, zweimal erzeugt, A dann B, mit den Einstellungen aus Stufe 3 und
-    Temperatur 0: Die Einstellungen B oben werden nicht verwendet. Das Urteil unter den
-    beiden Antworten sagt, ob sie identisch sind oder ab welchem Wort sie abweichen.
+  twice_zero_intro_text: "Derselbe Text, A dann B, mit den Einstellungen A und Temperatur 0: Die Einstellungen B zählen nicht. Das Urteil unter den beiden Texten sagt, ob sie identisch sind oder ab welchem Wort sie sich unterscheiden."
   twice_zero_running_text: "Zwei Generierungen bei Temperatur 0: A, dann B…"
   twice_zero_verdict_label_text: "Urteil:"
 

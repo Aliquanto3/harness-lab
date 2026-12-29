@@ -1,4 +1,4 @@
-"""V1.2 story 18 (CAP-15): the « Droits d'accès » card of the Attack tab.
+"""V1.2 story 18 (CAP-15): the « Droits d'accès » card of « Piéger le RAG » (page Sécurité).
 
 No model, no network. The ranks, the leaks and the numbers returned are written by hand,
 measured at the spec's checkpoint on the real corpus (`q_global_rh`, k = 3).
@@ -259,5 +259,5 @@ def test_the_page_script_has_no_colour_and_no_inner_html():
         "utf-8"
     )
     assert "innerHTML" not in code and "insertAdjacentHTML" not in code
-    assert 'registerTab("attack_access"' in code and 'registerTab("attack"' not in code
+    assert "export const accessCard" in code and "registerTab" not in code
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", code)

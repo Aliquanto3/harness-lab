@@ -8,6 +8,7 @@ Real code throughout; the doubles stand at the boundary (fake embedder, reranker
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -50,7 +51,7 @@ def test_the_tab_prepared_and_compare_texts_exist_in_each_language(lang):
 
 def test_the_page_is_the_document_search_workshop_with_its_tabs():
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
-    for tab in ("discover", "build", "compare", "evaluate", "attack", "sheets"):
+    for tab in ("discover", "build", "compare", "evaluate", "sheets"):
         assert f'data-tab="{tab}"' in html and f'id="rag-panel-{tab}"' in html
     assert (
         "Atelier recherche documentaire" not in html and "Atelier RAG :" in html.split("<main")[1]
@@ -80,7 +81,7 @@ def test_the_page_loads_each_tab_file_after_the_shell():
     # The CI runs no E2E: a tab file left out of the page would go unseen.
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
     shell = html.index('src="/static/rag.js"')
-    for tab in ("discover", "build", "compare", "evaluate", "attack", "sheets"):
+    for tab in ("discover", "build", "compare", "evaluate", "sheets"):
         script = f'<script type="module" src="/static/rag-{tab}.js"></script>'
         assert (STATIC / f"rag-{tab}.js").is_file() and html.index(script) > shell
         source = (STATIC / f"rag-{tab}.js").read_text(encoding="utf-8")
@@ -97,3 +98,51 @@ def test_s23_the_stepper_gets_the_expected_steps_and_the_bars_their_width():
     assert "display: block" in read("rag.css").split(".rag-eval-bar-fill {")[1].split("}")[0]
     assert "!ws.claude_model_active" in read("window-picker.js")
     assert ".window-choices[hidden]" in read("pages.css")
+
+
+def test_s28_the_attacks_left_for_the_security_page():
+    html = (STATIC / "rag.html").read_text(encoding="utf-8")
+    assert "rag-attack" not in html and 'data-tab="attack"' not in html
+    assert '<a id="rag-security-link" href="/security#rag">' in html
+    script = (STATIC / "rag.js").read_text(encoding="utf-8")
+    # The former address leads there, first thing at load and when followed from the workshop.
+    assert 'location.replace("/security#rag");' in script
+    assert "async function main() {\n  if (leaveForSecurity()) return;" in script
+    assert '"hashchange", () => {\n    if (leaveForSecurity()) return;' in script
+
+
+def _imports(name: str) -> set[str]:
+    source = (STATIC / name).read_text(encoding="utf-8")
+    return set(re.findall(r"""(?:from|import\(?)\s*["']\./([\w-]+\.js)["']""", source))
+
+
+def test_the_security_page_never_loads_the_workshop():
+    """`rag.js` starts the RAG workshop when it is loaded: no path of imports leads to it."""
+    html = (STATIC / "security.html").read_text(encoding="utf-8")
+    todo = set(re.findall(r'src="/static/([\w-]+\.js)"', html))
+    seen: set[str] = set()
+    while todo:
+        name = todo.pop()
+        seen.add(name)
+        todo |= _imports(name) - seen
+    assert {"security.js", "security-rag.js", "rag-attack.js", "dom.js"} <= seen
+    assert "rag.js" not in seen
+
+
+def test_no_class_of_the_attacks_is_left_without_its_rule():
+    """S28 review: the rules left with the cards; the workshop's page must not use them any more,
+    and what the cards draw needs a rule in a sheet of the page Sécurité."""
+    for file in [STATIC / "rag.html", *STATIC.glob("rag*.js")]:
+        if not file.name.startswith("rag-attack"):
+            source = file.read_text(encoding="utf-8")
+            assert not re.search(r"\brag-(atk|era|acc)-", source), file.name
+    assert ".rag-mcp-refused {" in (STATIC / "rag.css").read_text(encoding="utf-8")
+    # The waiting line of `rag-loading.js` is drawn there too.
+    assert ".rag-loading {" in (STATIC / "security.css").read_text(encoding="utf-8")
+
+
+def test_the_rules_of_the_attacks_moved_and_are_written_once():
+    rag, security = ((STATIC / f"{n}.css").read_text(encoding="utf-8") for n in ("rag", "security"))
+    assert not re.search(r"\.rag-(atk|era|acc)-", rag)
+    for selector in ("atk-columns", "atk-modes", "era-table", "acc-passage", "atk-answer"):
+        assert len(re.findall(rf"(?m)^\.rag-{selector} \{{", security)) == 1, selector

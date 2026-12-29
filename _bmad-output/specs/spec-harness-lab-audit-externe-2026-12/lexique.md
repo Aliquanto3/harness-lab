@@ -11,7 +11,7 @@ Un nom par objet dans les textes visibles (fr, en, de). À réutiliser par E3, E
 | Limite d'appels au modèle d'un cas ou d'un tour | « plafond d'appels » / « call limit » / « Aufrufobergrenze » | « plafond » seul pour des appels |
 | Limite d'argent de la séance | « plafond de dépense » / « spending cap » / « Ausgabenobergrenze » | « plafond de séance », « plafond de (la) session », « session cap », « session's cap », « Sitzungslimit », « Obergrenze der Sitzung » sans « Ausgaben » |
 | Comparer des tours (Harnais) | « Comparer deux tours » / « Compare two turns » / « Zwei Runden vergleichen » (bouton et titre) | « Comparer » seul (« « Comparer » » dans un texte, ou bouton « Comparer » dans le HTML) |
-| Comparer des réglages (Atelier LLM) | « Comparer les réglages » / « Compare settings » / « Einstellungen vergleichen » (titre de section et bouton) | idem, et « Comparer deux réglages » |
+| Comparer des réglages (Atelier LLM) | depuis S6 : étape 4 « Génération », « Réglage A » et « Réglage B » / « Settings A », « Settings B » / « Einstellung A », « Einstellung B », bouton « Générer » / « Generate » / « Generieren » | idem, et « Comparer deux réglages » |
 | Comparer des exécutions (onglet RAG) | « Comparer les exécutions » (onglet « 2 Comparer les exécutions », titre du panneau) / « Compare runs » / « Läufe vergleichen » | idem, et « Comparer deux exécutions » |
 | Comparer deux évaluations (Évaluer l'agent) | « Comparer A et B » (inchangé) | |
 | Lien vers la page des modèles | « 🛠️ Modèles », infobulle « Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine » | |
