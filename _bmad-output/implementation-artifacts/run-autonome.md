@@ -414,3 +414,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:17 · S8 · review · passe 1 : 5 importants corrigés (réponse vide expliquée en B et C, raison du bouton, note de B, tests), 4 nits, E2E 212/212 ; contrôle ciblé (Haiku) · 1875587e
 - 2026-12-29 23:21 · S8 · review · passe 2 ciblée : aucun medium, 2 low consignés ; fusion à la CI verte · 1875587e
 - 2026-12-29 23:22 · Z4 · review · CI rouge : contrat de /api/other_models à réaligner (champ key_env), corrigé ; relancée · 53cbd57c
+- 2026-12-29 23:26 · S35 · review · passe 2 : 2 medium corrigés et mesurés, E2E 715/715 ; dernier contrôle (Haiku) en parallèle de la CI · b5ab8276
