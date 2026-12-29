@@ -39,7 +39,7 @@ Mots en français, lien compris : Hooks 192 → 87, Garde-fous 210 → 74, Compr
 | Processus du harnais ; définition de la télémétrie | « Données » |
 | Un texte lu n'est jamais réécrit | « Historique » |
 
-Restent à l'écran : licence Llama 4 Community et jeton Hugging Face, mention « Built with Llama » (`guardrails.injection.built_with`), liste de ce que les garde-fous ne contrôlent pas, « rien ne quitte le poste » et « hors ligne », requête montrée avant l'envoi, installation (S13, inchangée).
+Restent à l'écran : licence Llama 4 Community et jeton Hugging Face, mention « Built with Llama » (`guardrails.injection.built_with`), liste de ce que les garde-fous ne contrôlent pas, « avec Headroom, rien ne quitte le poste » (la variante « Résumé » envoie le texte au modèle cloud : sa note, inchangée, le dit) et « hors ligne », requête montrée avant l'envoi, installation (S13, inchangée).
 
 ## Ajout de précision
 

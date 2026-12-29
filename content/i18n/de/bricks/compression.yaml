@@ -8,6 +8,6 @@ explanation_text:
   - "Die [[g:compression|Kompression]] verkleinert, was in den Kontext gelangt: [[g:headroom|Headroom]] kürzt große Tool-Ergebnisse und RAG-Auszüge ([[g:caveman|Caveman]] verkleinert, was herauskommt)."
   - - "Nutzen: weniger gelesene Tokens bei JSON oder Protokollen; Fließtext bleibt unverändert."
     - "Kosten: Abgeschnittenes ist für das Modell verloren. HarnessLab holt es nicht zurück."
-    - "Zum Komprimieren verlässt nichts den Arbeitsplatz: Headroom läuft offline, ohne Telemetrie."
+    - "Mit Headroom verlässt nichts den Arbeitsplatz: offline, ohne Telemetrie."
   - "Ausprobieren: im Szenario „Komprimierung des Kontexts“ die Runden mit und ohne vergleichen."
   - "[[doc:guide.md#compression-du-contexte-headroom|Alle Details in der Dokumentation (auf Französisch, github.com, neuer Tab)]]"
