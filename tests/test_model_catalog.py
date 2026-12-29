@@ -230,7 +230,8 @@ def test_prices_per_million_tokens_for_the_cloud_and_a_dash_for_local(tmp_path):
     """FinOps: « 0,30 $ / 2,50 $ » (input / output) with its date; « — » without prices."""
     prices = {e.ref: e for e in catalog.cloud_entries(config.load_config())}
     assert prices["gemini"].price_text == "0,30 $ / 2,50 $"
-    assert prices["groq"].price_text == prices["mistral"].price_text == "0,15 $ / 0,60 $"
+    assert prices["groq"].price_text == "0,33 $ / 0,71 $"
+    assert prices["mistral"].price_text == "0,15 $ / 0,60 $"
     reason = prices["gemini"].price_reason_text
     assert reason == (
         "par million de tokens (entrée / sortie), relevé le 29/09/2026 ; le coût de chaque "

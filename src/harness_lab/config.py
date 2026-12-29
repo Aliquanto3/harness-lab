@@ -263,6 +263,15 @@ def _https_base_url(value: str) -> str:
     return value.rstrip("/")
 
 
+def _https_page(value: str | None) -> str | None:
+    """S21: the address of a page the user opens in the browser: https, a host, no account."""
+    if value is not None:
+        parts = urlsplit(value)
+        if parts.scheme != "https" or not parts.hostname or parts.username is not None:
+            raise ValueError("pricing_url must be an https address with a host")
+    return value
+
+
 def _extra_headers_allowed(value: dict[str, str], info: ValidationInfo) -> dict[str, str]:
     """AD-5: a fixed header traced in clear would hide nothing, and one that replaces
     `Content-Type` or the key's header would change what is sent: both are refused.
@@ -417,7 +426,8 @@ class CloudProvider(_Strict):
     the format of its model list, read at `base_url + catalog_path` (story C2), with the key
     unless `key_required_for_catalog` is false (OpenRouter's public list). `enabled = false`
     leaves out the provider, its host (AD-15) and its models. `ecologits_provider`: its name
-    in EcoLogits, for the models that declare no `impacts` (story C3)."""
+    in EcoLogits, for the models that declare no `impacts` (story C3). `pricing_url` (S21): its
+    page of prices, opened by the user's browser, never read by HarnessLab."""
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     provider: str = Field(min_length=1)
@@ -443,7 +453,13 @@ class CloudProvider(_Strict):
     terms_checked: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     defaults: ProviderDefaults = ProviderDefaults()
     ecologits_provider: str | None = Field(default=None, min_length=1)
+    pricing_url: str | None = None
     enabled: bool = True
+
+    @field_validator("pricing_url")
+    @classmethod
+    def _pricing_page(cls, value: str | None) -> str | None:
+        return _https_page(value)
 
     @field_validator("base_url")
     @classmethod
@@ -1108,6 +1124,7 @@ class Config:
 
     values: dict[str, Any] = field(default_factory=dict)
     shipped_unreadable: bool = False  # harness-lab.toml exists but could not be parsed (J2)
+    settings_unreadable: bool = False  # S21: likewise settings.json, whose prices are not read
 
     def get(self, *path: str, default: Any = None) -> Any:
         node: Any = self.values
@@ -1235,9 +1252,73 @@ class Config:
         """The enabled, valid cloud models, and why each invalid entry (or provider) was left
         out (French). C1: an entry with a `provider_id` inherits from that provider before its
         validation (`_with_provider`); an unknown or invalid provider is an error, never
-        ignored; a disabled provider leaves its models out."""
+        ignored; a disabled provider leaves its models out. S21: each carries the price read
+        again on this workstation, if any; why one was ignored ends the reasons."""
         valid, _, errors = self._cloud_model_table
-        return valid, errors
+        return valid, [*errors, *self.cloud_price_notes]
+
+    @property
+    def cloud_price_notes(self) -> list[str]:
+        """S21: why a price saved in settings.json (`cloud_prices`) is not used."""
+        return list(self._cloud_price_table[1].values())
+
+    @cached_property
+    def _cloud_price_table(self) -> tuple[dict[str, CloudPricing], dict[str, str]]:
+        """S21: the declared price of each cloud model, by id, and why a saved one was ignored
+        (by id; `""`, all of them). Built once, with the models: applies the saved prices."""
+        from harness_lab.cloud_prices import PriceRefused, from_saved
+
+        models = self._cloud_model_table[0]
+        disabled = {m.id for m in self._cloud_model_table[1]}
+        declared = {m.id: m.pricing for m in models if m.pricing is not None}
+        saved = self.get("cloud_prices", default={})
+        if self.settings_unreadable:
+            return declared, {"": _message("cloud.price.settings_unreadable")}
+        if not isinstance(saved, dict):
+            return declared, {"": _message("cloud.price.all_ignored")}
+        notes: dict[str, str] = {}
+        by_id = {m.id: m for m in models}
+        for model_id, raw in saved.items():
+            entry = by_id.get(model_id)
+            if entry is None:
+                if model_id not in disabled:
+                    notes[model_id] = _message("cloud.price.ignored_unknown", name=model_id)
+                continue
+            try:
+                entry.pricing = from_saved(raw, entry, date.today())
+            except PriceRefused as refused:
+                notes[model_id] = _message(
+                    "cloud.price.ignored", name=entry.model, reason=refused.message
+                )
+        return declared, notes
+
+    def declared_price(self, model_id: str) -> CloudPricing | None:
+        """S21: the price declared for a cloud model, whatever was read again here."""
+        return self._cloud_price_table[0].get(model_id)
+
+    @property
+    def corrected_prices(self) -> list[CloudModel]:
+        """S21: the models whose price in use, corrected here, is not the declared one."""
+        from harness_lab.cloud_prices import fields_of
+
+        declared = self._cloud_price_table[0]
+        return [
+            entry
+            for entry in self._cloud_model_table[0]
+            if entry.pricing is not None
+            and entry.id in declared
+            and fields_of(entry.pricing) != fields_of(declared[entry.id])
+        ]
+
+    def set_cloud_price(self, model_id: str, pricing: CloudPricing) -> None:
+        """S21: `pricing` in place of the model's price, at once and everywhere: the engine, the
+        session and the lists hold the very entry of `cloud_models`, changed in place."""
+        notes = self._cloud_price_table[1]
+        for entry in self._cloud_model_table[0]:
+            if entry.id == model_id:
+                entry.pricing = pricing
+        notes.pop(model_id, None)
+        notes.pop("", None)
 
     @cached_property
     def _cloud_model_table(self) -> tuple[list[CloudModel], list[CloudModel], list[str]]:
@@ -2101,7 +2182,11 @@ def load_config() -> Config:
         if isinstance(shipped_workshop, dict) and "witness" in shipped_workshop:
             kept["witness"] = shipped_workshop["witness"]
         values["llm_lab"] = kept
-    return Config(values=values, shipped_unreadable=unreadable)
+    return Config(
+        values=values,
+        shipped_unreadable=unreadable,
+        settings_unreadable=_settings_unreadable(),
+    )
 
 
 def _cloud_list(values: dict[str, Any], section: str = "models") -> Any:
@@ -2138,15 +2223,21 @@ def _settings_for_write() -> dict[str, Any]:
     path = settings_path()
     with _SETTINGS_LOCK:
         settings = read_settings()
-        if not settings and path.exists():
-            try:
-                raw = path.read_text(encoding="utf-8")
-                unreadable = not isinstance(json.loads(raw), dict)
-            except ValueError:  # JSONDecodeError, UnicodeDecodeError
-                unreadable = True
-            if unreadable:
-                raise OSError(f"{path.name} is not a JSON object: left as it is")
+        if not settings and _settings_unreadable():
+            raise OSError(f"{path.name} is not a JSON object: left as it is")
     return settings
+
+
+def _settings_unreadable() -> bool:
+    """An existing settings.json that is no JSON object: `read_settings` gives `{}` for it."""
+    path = settings_path()
+    with _SETTINGS_LOCK:
+        if not path.exists():
+            return False
+        try:
+            return not isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+        except ValueError:  # JSONDecodeError, UnicodeDecodeError
+            return True
 
 
 def save_setting(key: str, value: Any) -> None:
