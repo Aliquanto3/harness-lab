@@ -29,6 +29,14 @@ Au plus 5 stories en développement à la fois (accord d'Anaël du 2026-12-29 ; 
 
 Ceux du SPEC, section « Contrats partagés ».
 
+- **S5** (de S3) : `lab_state().witness` = `{state, reason_text, id, label_text, license, size_mb, download}` ; `llm_tokenize` laisse la séance `idle`, l'écran montre lui-même l'attente du premier chargement ; relire `GET /api/llm_lab` à chaque `session_state` (une libération n'émet rien). Corriger la Sortie cloud (791 px) à 1366 × 768 (Z1).
+- **S6** (de S3) : ne pas griser les réglages d'après `sampling`, `candidates` ou `twice_zero`, qui décrivent le modèle actif.
+- **S26** (de S25) : `data-first-number="0"` sur `#rag-tabs` ; un texte nomme un onglet par `{tab:<id>}`.
+- **S27** (de S37) : `scenario_results` dans /api/security ; un envoi retenu par la démonstration n'est jamais « bloqué » : dire « joué, rien bloqué » et qu'en vrai il serait parti.
+- **S20** (de S3) : le témoin n'est pas dans « Autres modèles », à décider.
+- **S13** (de S12, S17) : commandes `uv sync` de docs/guide.md, progression d'un téléchargement lisible tiroir fermé.
+- **Correctifs à part** : Z2 (Qwen sans empreinte dans l'installateur, installation de uv hors `Invoke-Native`), Z3 (E2E préexistants : model_catalog, cache_module, guardrails_on, J6 instable).
+
 ## Recettes à faire par Anaël
 
 (rempli au fil du run)
@@ -146,3 +154,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:29 · S17 · dev · fini, 12 briques sans défilement à 1600 × 900 ; échecs E2E préexistants : guardrails_on (2, poste), model_catalog (1), cache_module (1), J6 instable · 170a4bd0
 - 2026-12-29 15:29 · S17 · PR · #336 ouverte, second avis lancé (Haiku) · 170a4bd0
 - 2026-12-29 15:29 · S14 · dev · lancé (Opus) · 84b3e7bb
+- 2026-12-29 15:30 · S3 · review · passe 1 (Opus) : 2 medium corrigés (garde-fous, témoin listé comme modèle de conversation), 2 low ; passe 2 ciblée (Sonnet) lancée · de79cc55
