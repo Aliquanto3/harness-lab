@@ -451,3 +451,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 00:20 · Z6 · CI · verte · 1ec66a34
 - 2026-12-30 00:20 · Z6 · fusion · PR #369 MERGED · 5f9981d7
 - 2026-12-30 00:38 · S22 · lecteur neuf · rapport : 5 pas sur 6 compris, « regarder » et « calculer » bien expliqués ; 1 point bloquant (part du premier token, pas 2), 8 gênes ; défaut trouvé : bouton grisé « Diagnostic en cours » sans fin quand aucun modèle n'est choisi
+- 2026-12-30 00:38 · Z8 · dev · retours du lecteur neuf (Sonnet, hl-w11) · 5f9981d7
