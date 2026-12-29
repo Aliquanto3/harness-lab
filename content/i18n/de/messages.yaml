@@ -554,6 +554,23 @@ session:
       absent: "Das Zeugen-Modell {label} ist nicht auf diesem Arbeitsplatz: Die Datei {file} fehlt in {folder}. Laden Sie es herunter, um die Berechnung zu starten."
       damaged: "Die Datei des Zeugen-Modells ist beschädigt oder nicht die erwartete (anderer sha256-Wert): Löschen Sie {path} und laden Sie sie dann erneut herunter."
       load_failed: "Das Zeugen-Modell {label} konnte nicht geladen werden ({kind}). Starten Sie die Berechnung erneut; schlägt sie weiter fehl, starten Sie HarnessLab neu."
+    # S11: the witness's layers read on the learner's text (`session/llm_layers.py`). Never the text here.
+    layers:
+      label: "das Lesen der Schichten"
+      done: "Text gelesen: {token_count} von höchstens {limit} Tokens."
+      too_long: "Dieser Text hat {token_count} Tokens; die Grenze liegt bei {limit}. Kürzen Sie ihn in Schritt 1: Nichts wurde gekürzt oder gelesen."
+      stopped: "Lesen gestoppt."
+      none: "Noch kein Text gelesen."
+      failed: "Das Lesen der Schichten ist fehlgeschlagen ({kind}). Die gemessenen Sätze bleiben nutzbar."
+      engine: "Das Lesen der Schichten ist nicht verfügbar: Diese Engine gibt keinen Zugang zu ihren Berechnungen. Die gemessenen Sätze bleiben nutzbar."
+      interface: "Das Lesen der Schichten ist nicht verfügbar: Die Engine (llama-cpp-python {version}) hat sich geändert und lässt sich hier nicht mehr lesen ({detail}). Die gemessenen Sätze bleiben nutzbar."
+      weights: "Das Lesen der Schichten ist nicht verfügbar: Diese Seite kann die Gewichte vom Typ {detail} dieser Datei nicht lesen. Die gemessenen Sätze bleiben nutzbar."
+      mismatch: "Das Lesen der Schichten ist bis zum Neustart nicht verfügbar: Die Kontrolle ergibt nicht die Ausgabe der Engine ({detail}), deshalb wird nichts angezeigt. Die gemessenen Sätze bleiben nutzbar."
+      crashed: "Das Lesen der Schichten ist nicht verfügbar: Die Prüfung der Engine ist abgestürzt (Code {detail}). Die gemessenen Sätze bleiben nutzbar."
+      slow: "Die Prüfung der Engine dauerte länger als {seconds} s: Sie wurde gestoppt und läuft beim nächsten Öffnen dieses Schritts erneut. Die gemessenen Sätze bleiben nutzbar."
+      context: "Die Engine konnte das Lesen nicht starten ({detail}). Schließen Sie Anwendungen, um Speicher freizugeben, und versuchen Sie es erneut."
+      file: "Die Datei des Zeugen-Modells hat sich seit dem Laden geändert. Starten Sie HarnessLab neu und versuchen Sie es erneut."
+      unreadable: "Das Lesen der Schichten ist nicht verfügbar: Die Datei des Zeugen-Modells konnte nicht gelesen werden ({detail}). Vielleicht nutzt sie ein anderes Programm, oder sie ist unvollständig: Öffnen Sie diesen Schritt erneut, um es noch einmal zu versuchen. Die gemessenen Sätze bleiben nutzbar."
     content_invalid: "Texte der LLM-Werkstatt unlesbar (content/llm_lab.yaml): Korrigieren Sie die Datei und laden Sie die Seite dann neu."
     content_invalid_effect: Die Seite „LLM-Werkstatt“ wird ohne ihre Texte weiter ausgeliefert.
     tokenizer:
@@ -613,6 +630,9 @@ session:
     end_untraced: Das Ende der Generierung der LLM-Werkstatt konnte nicht protokolliert werden.
     back_to_idle: "Die Sitzung kehrt in den Wartezustand zurück; die Werkstatt bleibt nutzbar."
     stops: "Die Generierung der Ansicht stoppt; HarnessLab bleibt nutzbar."
+    send_cost:
+      priced: "Ein kostenpflichtiger Aufruf: Seine Kosten erscheinen nach der Antwort. Ausgabenlimit der Sitzung: {cap}."
+      unpriced: "Ein Aufruf beim Anbieter. Dieses Modell gibt keinen Preis an: HarnessLab beziffert seine Kosten nicht, und das Ausgabenlimit der Sitzung zählt ihn nicht."
     twice_zero:
       identical_local: "Identisch: Die beiden Antworten sind Wort für Wort gleich. Das ist zu erwarten: Bei Temperatur 0 nimmt das Modell immer das wahrscheinlichste Wort."
       identical_cloud: "Identisch: Die beiden Antworten sind bei diesen zwei Aufrufen Wort für Wort gleich."

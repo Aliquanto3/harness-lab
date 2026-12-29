@@ -148,6 +148,15 @@ class ReadingText(_Strict):
     send_note_text: str
     rendered_label_text: str
     body_label_text: str
+    # S7: part B's own text (the Input's until changed), why it cannot be sent, the answer.
+    prompt_label_text: str
+    follow_text: str
+    own_text: str
+    restore_text: str
+    empty_field_text: str
+    too_long_text: str
+    answer_title_text: str
+    no_answer_text: str
     token_noun: PluralText  # correctif nuit du 2026-10-01 : `tokens_text` composes two of these
     tokens_text: str
     waiting_text: str
@@ -188,7 +197,27 @@ class LoadingStatus(_Strict):
     error: str
 
 
+class LoadingBlock(_Strict):
+    name_text: str
+    sub_text: str
+
+
+class LoadingBlocks(_Strict):
+    """S7: the four blocks of a file's load, in order."""
+
+    read: LoadingBlock
+    place: LoadingBlock
+    context: LoadingBlock
+    ready: LoadingBlock
+
+
 class LoadingText(_Strict):
+    blocks: LoadingBlocks
+    total_time_text: str
+    shared_time_text: str
+    unmeasured_text: str
+    together_text: str
+    detail_text: str
     empty_text: str
     running_text: str
     total_text: str
@@ -516,6 +545,28 @@ class TransfoPhrases(_Strict):
     spain: TransfoPhrase
 
 
+class TransfoMine(_Strict):
+    """S11: the learner's own text, read on this PC, in « 28 fois » and « Le film »."""
+
+    tag_text: str
+    source_text: str
+    try_text: str
+    mine_text: str
+    checking_text: str
+    running_text: str
+    stop_text: str
+    empty_text: str
+    changed_text: str
+    again_text: str
+    drawn_text: str
+    head_text: str
+    settled_text: str
+    last_only_text: str
+    changes_text: PluralText
+    note_text: str
+    no_arc_text: str
+
+
 class TransfoStage(_Strict):
     """2 TRANSFORMATION (S9, S10): six steps on the measures recorded in the witness model
     (`content/llm_transformation.json`), whose words and figures the page fills in."""
@@ -547,6 +598,7 @@ class TransfoStage(_Strict):
     fragments_text: str
     phrases: TransfoPhrases
     words: dict[str, str]  # the model's words, by the token without its spaces
+    mine: TransfoMine
     steps: TransfoSteps
     more: TransfoMore
 

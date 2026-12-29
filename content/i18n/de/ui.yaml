@@ -1339,6 +1339,7 @@ main:
       llm_generation_started: "LLM-Werkstatt: Generierung begonnen"
       llm_token: "LLM-Werkstatt: Token erzeugt"
       llm_generation_ended: "LLM-Werkstatt: Generierung beendet"
+      llm_layers_ended: "LLM-Werkstatt: Schichten Ihres Textes gelesen"
       mcp_lab_message: "MCP-Werkstatt: JSON-RPC-Nachricht"
       mcp_lab_connect_ended: "MCP-Werkstatt: Handshake beendet"
       mcp_lab_call_ended: "MCP-Werkstatt: Aufruf beendet"

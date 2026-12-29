@@ -646,6 +646,22 @@ body.llm-page {
   gap: var(--spacing-2);
 }
 
+/* S11: a line of its own under the walk, only as tall as what it says. */
+.llm-transfo-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.llm-transfo-mine[hidden] {
+  display: none;
+}
+
+.llm-transfo-mine .llm-status {
+  margin: 0;
+}
+
 .llm-transfo-country .llm-label {
   margin: 0;
 }
@@ -2428,4 +2444,119 @@ s.llm-transfo-token {
     min-height: 24px;
     padding: var(--spacing-2) var(--spacing-3);
   }
+}
+
+/* ---------- S7: part A's blocks and arrows, part B's answer and cloud notice ---------- */
+
+.load-blocks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-5);
+  margin: var(--spacing-3) 0 var(--spacing-2);
+  padding: 0;
+  list-style: none;
+}
+
+.load-blocks[hidden] {
+  display: none;
+}
+
+.load-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-ink-soft);
+  border-radius: var(--rounded-md);
+  overflow-wrap: anywhere;
+}
+
+/* The arrow sits in the gap before its block: right on a wide page, down when stacked. */
+.load-block-arrow {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: var(--spacing-5);
+  transform: translateY(-50%);
+  text-align: center;
+  font-weight: 700;
+}
+
+.load-block-arrow::before {
+  content: "\2192";
+}
+
+.load-block-name {
+  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
+    var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
+.load-block-sub {
+  color: var(--color-ink-soft);
+}
+
+.load-block-time {
+  margin-top: auto;
+  font: var(--typography-number-font-weight) var(--typography-number-font-size) /
+    var(--typography-number-line-height) var(--typography-number-font-family);
+}
+
+@media (max-width: 800px) {
+  .load-blocks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .load-block-arrow {
+    top: auto;
+    right: auto;
+    bottom: 100%;
+    left: 50%;
+    width: auto;
+    transform: translateX(-50%);
+    line-height: var(--spacing-5);
+  }
+
+  .load-block-arrow::before {
+    content: "\2193";
+  }
+}
+
+.reading-source .llm-note {
+  margin: 0;
+}
+
+.reading-answer {
+  margin: 0 0 var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  max-height: 20rem;
+  overflow: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-sm);
+  font: var(--typography-chat-font-weight) var(--typography-chat-font-size) /
+    var(--typography-chat-line-height) var(--typography-chat-font-family);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reading-cloud {
+  margin: var(--spacing-2) 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-line);
+  border-radius: var(--rounded-sm);
+}
+
+.reading-cloud[hidden] {
+  display: none;
+}
+
+.reading-cloud p {
+  margin: var(--spacing-1) 0;
+}
+
+#reading-problem:empty {
+  display: none;
 }

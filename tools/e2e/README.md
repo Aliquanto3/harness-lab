@@ -582,6 +582,8 @@ Vérifications ajoutées aux scénarios existants :
   du modèle actif. Témoin absent : l'exemple enregistré, pourquoi A s'arrête et B est coupé. Témoin
   factice : A puis B, candidats au survol, au clavier et au toucher, fermés par un appui ailleurs,
   « Arrêter » pendant A puis pendant B, « Deux fois à température 0 », second onglet à 390 px.
+- S7, dans `llm_screen` (`_lab_around`) : les blocs du chargement d'un fichier (`/api/llm_lab` réécrit), à
+  1600 et 390 px, et le champ de la partie B (suit l'Entrée, gardé modifié, vide ou trop long).
 - `llm_live` (restes du 2026-10-01), juste après `llm_screen`, sans moteur en processus : des
   `page.route` remplacent `/api/llm_lab` (la vraie réponse, candidats disponibles, réglages tous
   permis), `/api/llm_lab/distribution` (calculée par la vraie `candidates.distribution`) et
@@ -1002,3 +1004,6 @@ d'autres (story 21) :
   mouvement réduit ; mesures réécrites à 3 couches sans `key_layers` ; « Pour aller plus loin »
   replié puis ouvert, aucune requête vers ses sources ; contrastes AA clair et sombre, 1366 × 768,
   390 px, projection, en fr, en et de ; captures `s10-*.jpg`.
+  S11 : « Essayer avec mon texte », témoin absent pour de vrai puis routes simulées (document à
+  3 couches, dont une sans trait) : raison du bouton grisé, lecture, retour au pays, texte modifié ou
+  trop long, les deux pas en fr, en et de, 1366 et 390 px, projection comprise.

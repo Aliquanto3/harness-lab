@@ -156,8 +156,8 @@ stages:
     link_text: "the last token's sheet is compared with the whole vocabulary"
     source_text: >-
       Values measured in advance, on {date}, in {modele}, the reference model (file {fichier}), on
-      three fixed sentences. Nothing is computed live here, and the active model changes nothing
-      to it.
+      three fixed sentences. Nothing is computed live for them, and the active model changes
+      nothing to it.
     other_text_text: >-
       The text of step 1 is different: this step keeps its own sentences, the only ones measured in
       advance.
@@ -227,6 +227,30 @@ stages:
       king: "king"
       blue: "blue"
       bread: "bread"
+    mine:
+      tag_text: "Computed on this PC · reference model"
+      source_text: >-
+        Values computed on this PC, at {heure}, in {modele}, the reference model (file {fichier}), on
+        your text.
+      try_text: "Try with my text"
+      mine_text: "My text"
+      checking_text: "Checking the engine…"
+      running_text: "The reference model is reading your text, layer after layer…"
+      stop_text: "Stop"
+      empty_text: "Step 1 is empty: write a text of {limite} tokens at most there."
+      changed_text: "The text read here is {lu}. The one in step 1 is different."
+      again_text: "Read the text of step 1"
+      drawn_text: "The tokens added in step 3 are not read here: only your text is."
+      head_text: "At the output, {mot} leads, at {p}."
+      settled_text: "In these readings, it leads from layer {couche} on."
+      last_only_text: "In these readings, it leads at the last layer only ({couche})."
+      changes_text:
+        one: "From one layer to the next, the leading token changes {n} time."
+        other: "From one layer to the next, the leading token changes {n} times."
+      note_text: >-
+        They often have nothing to do with the text and do not say what the model “thinks”.
+      no_arc_text: >-
+        No line here: the very first token is left out, and nothing is left to draw before {dernier}.
     steps:
       sheets:
         name_text: "Sheets"
@@ -565,11 +589,11 @@ sampling:
         one; 0 discards nothing.
 
 reading:
-  empty_text: "Click “Send this prompt”: the exact text the active model receives will show here."
+  empty_text: "Click “Send this prompt”: the answer, the exact text the model receives, the room taken in the window, the delay before the first token and the rate will show here."
   send_text: "Send this prompt"
-  send_note_text: "The active model receives the text of the Input (stage 1, “Inside the model”), wrapped by its template, then answers it."
-  rendered_label_text: "Prompt rendered by the template (exact text sent to the model)"
-  body_label_text: "JSON body sent to the provider (the template is applied on its side)"
+  send_note_text: "The active model receives this text, wrapped by its template, with no history and no system prompt, with the settings of stage 3."
+  rendered_label_text: "Text sent to the model, wrapped by its template"
+  body_label_text: "Text sent: JSON body received by the provider (the template is applied on its side)"
   token_noun:
     one: "{n} token"
     other: "{n} tokens"
@@ -579,6 +603,14 @@ reading:
   read_rate_text: "Reading rate: {debit} tokens/s"
   read_rate_unknown_text: "Reading rate: not reported by this engine."
   sampling_text: "Sampling sent: {reglages}"
+  prompt_label_text: "The prompt to send"
+  follow_text: "This text follows the Input's (stage 1) as long as you do not change it."
+  own_text: "You changed this text: the Input's no longer replaces it."
+  restore_text: "Take the Input's text again"
+  empty_field_text: "Write a text to send."
+  too_long_text: "Text too long: {max} characters at most."
+  answer_title_text: "Answer"
+  no_answer_text: "No answer."
 
 generation:
   button_text: "Generate"
@@ -613,6 +645,24 @@ loading:
   running_text: "Loading… {duree}"
   total_text: "{modele}: {statut} in {duree}"
   local_text: "Local: CPU RAM, no GPU. The model runs on this workstation's processor."
+  blocks:
+    read:
+      name_text: "Read the file"
+      sub_text: "from the disk"
+    place:
+      name_text: "Place in memory"
+      sub_text: "the model's weights"
+    context:
+      name_text: "Reserve the context"
+      sub_text: "its working memory"
+    ready:
+      name_text: "Ready"
+      sub_text: "once per model"
+  total_time_text: "in all: {duree}"
+  shared_time_text: "shared time"
+  unmeasured_text: "time not measured"
+  together_text: "Read, place and reserve: {duree} for the three together (the engine does them in one call)."
+  detail_text: "The detail HarnessLab measured"
   status:
     ok: "loaded"
     restored: "failed, previous model reloaded"

@@ -1,0 +1,594 @@
+"""S11: the layers read on the learner's text, from the route to the memory: the session around
+the real llama.cpp, the witness played by the small model shipped for the check."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import shutil
+import sys
+import threading
+import time
+from types import SimpleNamespace
+
+import pytest
+from fake_engine import FakeEngine
+from test_llm_lab import _web
+from test_llm_witness import ORIGIN, _of, _run
+
+from harness_lab import config
+from harness_lab.models import layer_probe, layer_reader
+from harness_lab.models.engine import LlamaCppEngine, Sampling
+from harness_lab.models.load_registry import LLM_LAYERS, LLM_WITNESS
+from harness_lab.session import llm_layers
+from harness_lab.session.app_session import AppSession, SendRefused
+from harness_lab.trace.catalog import LlmLayersEndedPayload
+from harness_lab.trace.journal import get_journal
+
+MIB = 1024**2
+NAME = "granite-4.0-350m-Q8_0.gguf"
+KEPT = "Les phrases mesurées restent utilisables."
+SAMPLING = Sampling(0.2, 5, 0.9, 0.05)
+
+
+class Lab:
+    """A session at rest, without an active model, whose witness is `layer_probe.gguf`."""
+
+    def __init__(self, engine=None, *, budget_mb: int = 4000, file: bool = True) -> None:  # noqa: ANN001
+        cfg = config.load_config()
+        cfg.values["memory"] = {
+            "budget_mode": "fixed", "budget_mb": budget_mb, "load_margin_mb": 0,
+        }  # fmt: skip
+        declared = cfg.values["llm_lab"]["witness"]
+        data = layer_probe.MODEL.read_bytes()
+        declared["files"] = [
+            declared["files"][0] | {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        ]
+        self.path = config.models_dir() / NAME
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if file:
+            shutil.copy(layer_probe.MODEL, self.path)
+        self.rss_mb = 200
+        self.opened = 0
+
+        def factory(path: str, n_ctx: int):  # noqa: ANN202
+            self.opened += 1
+            return engine(path) if engine is not None else LlamaCppEngine(path, n_ctx=256)
+
+        self.session = AppSession(cfg, engine_factory=factory, rss_fn=lambda: self.rss_mb * MIB)
+        self.session.boot(None).result()
+
+    def read(self, text: str) -> dict:
+        events = _run(self.session, lambda: self.session.llm_layers(text))
+        (ended,) = _of(events, "llm_layers_ended")
+        self.errors = _of(events, "harness_error")
+        return ended
+
+    @property
+    def phrase(self) -> dict:
+        return self.session.llm_layers_text()["phrases"][0]
+
+
+@pytest.fixture
+def make():
+    labs = []
+
+    def build(*args, **kw) -> Lab:  # noqa: ANN002, ANN003
+        labs.append(Lab(*args, **kw))
+        return labs[-1]
+
+    yield build
+    for lab in labs:
+        lab.session.close()
+
+
+@pytest.fixture
+def passed(monkeypatch):
+    """The child answers at once that all is well (one test runs the real one)."""
+    _child(monkeypatch, "print('{\"ok\": true}')")
+
+
+def _child(monkeypatch, code: str) -> None:  # noqa: ANN001
+    monkeypatch.setattr(llm_layers, "probe_argv", lambda path: [sys.executable, "-c", code])
+
+
+# ---------- the pure part ----------
+
+
+@pytest.mark.parametrize(
+    ("leads", "answer", "first", "changes"),
+    [
+        ([1, 2, 3], 3, 3, 2),
+        ([3, 3, 3], 3, 1, 0),
+        ([3, 2, 3, 3], 3, 3, 2),
+        ([3, 3, 2], 3, None, 1),
+        ([7], 7, 1, 0),
+        ([7], 8, None, 0),
+    ],
+)
+def test_settled_and_lead_changes(leads, answer, first, changes):
+    assert llm_layers.settled(leads, answer) == first
+    assert llm_layers.lead_changes(leads) == changes
+
+
+def _document(leads: list[int], attention: list[float]) -> dict:
+    """One layer; the output's two candidates (5, then 6) read the same."""
+    frames = [SimpleNamespace(top=[(lead, 0.4)], groups=[0.31, 0.2]) for lead in leads]
+    reading = SimpleNamespace(
+        output=[(5, 0.31), (6, 0.2)], frames=frames, numbers=[[0.0]] * 3, attention=[attention]
+    )
+    pieces = lambda ids: [{5: b"\xf0", 6: b"\xf0", 9: b" x"}[i] for i in ids]  # noqa: E731
+    return llm_layers.document("t", [9] * len(attention), reading, pieces, {"model": {}})
+
+
+def test_the_leading_bar_is_named_by_its_token_not_by_its_text():
+    document = _document([6, 5, 9], [0.5, 0.2, 0.3])
+    assert document["film_groups"] == {"t1": ["\ufffd"], "t2": ["\ufffd"]}
+    film = document["phrases"][0]["film"]
+    assert [frame["lead"] for frame in film] == ["t2", "t1", None]
+    assert film[0]["groups"] == {"t1": 0.31, "t2": 0.2} and film[0]["others"] == 0.49
+    assert film[2]["top"] == [" x", 0.4]
+
+
+@pytest.mark.parametrize("attention", [[1.0], [0.4, 0.6], [1.0, 0.0, 0.0]])
+def test_without_any_arc_to_draw_the_look_is_null(attention):
+    assert _document([5, 5, 5], attention)["phrases"][0]["layers"][0]["look"] is None
+
+
+def test_from_three_tokens_the_look_is_the_recorded_one_s():
+    look = _document([5, 5, 5], [0.5, 0.2, 0.3])["phrases"][0]["layers"][0]["look"]
+    assert look == {"arcs": [[1, 0.4]], "main": 1}
+
+
+def test_the_limit_is_the_reader_s():
+    assert llm_layers.TOKEN_LIMIT == layer_reader.TOKEN_LIMIT == 64
+
+
+# ---------- the contract ----------
+
+
+def test_a_text_is_read_from_the_route_with_the_real_check(make):
+    lab = make()
+    client = _web(lab.session)
+    check = client.get("/api/llm_lab/transformation/check").json()
+    assert check == {"available": True, "reason_text": None, "token_limit": 64, "read": False}
+    assert lab.opened == 0  # the witness is not loaded for it
+    none = client.get("/api/llm_lab/transformation/text")
+    assert (none.status_code, none.json()["detail"]) == (404, "Aucun texte lu pour l'instant.")
+
+    mark = get_journal().last_seq()
+    answer = client.post("/api/intentions/llm_layers", json={"text": "abcde"}, headers=ORIGIN)
+    assert answer.status_code == 200, answer.text
+    lab.session.join()
+    (ended,) = _of(get_journal().events_since(mark), "llm_layers_ended")
+    assert ended.pop("duration_ms") >= 0
+    assert ended == {
+        "request_id": answer.json()["request_id"],
+        "status": "completed",
+        "token_count": 5,
+        "message_text": "Texte lu : 5 sur 64 tokens au plus.",
+        "figures_text": {"limit": "64", "token_count": "5"},
+    }
+    assert answer.json()["request_id"] == "llm1.layers"
+    document = client.get("/api/llm_lab/transformation/text").json()
+    assert document["live"] is True and document["file"] == NAME
+    assert document["model"] == {
+        "id": "granite-4.0-350m-q8_0",
+        "name": "Granite 4.0 350M (IBM, GGUF Q8_0)",
+        "layers": 3,
+        "heads": 4,
+        "width": 32,
+        "vocabulary": 259,
+    }
+    (phrase,) = document["phrases"]
+    assert phrase["prompt"] == "abcde" and phrase["tokens"] == list("abcde")
+    assert (phrase["country_tokens"], phrase["city_tokens"], phrase["phases"]) == ([], [], [])
+    assert (phrase["key_layers"], phrase["hidden"], document["similarity"]) == ({}, None, {})
+    assert len(phrase["layers"]) == 3 and len(phrase["film"]) == 7
+    assert list(document["film_groups"]) == ["t1", "t2", "t3", "t4", "t5"]
+    assert phrase["answer"] == document["film_groups"]["t1"][0] == phrase["output"][0][0]
+    assert phrase["film"][-1]["groups"]["t1"] == pytest.approx(phrase["answer_output"], abs=0.01)
+    assert client.get("/api/llm_lab/transformation/check").json()["read"] is True
+    assert lab.opened == 1
+
+
+def test_the_output_is_the_step_s_and_its_candidates_are_kept(make, passed):
+    lab = make()
+    session = lab.session
+    _run(session, lambda: session.llm_step("abcde", [], SAMPLING, True, engine="witness"))
+    step = session.llm_distribution(0, SAMPLING)["candidates"]
+    assert lab.read("abcde")["status"] == "completed"
+    for (text, p), row in zip(lab.phrase["output"], step, strict=False):
+        assert text == row["text"] or "\ufffd" in text  # « ⟨E8⟩ » there, for half a character
+        assert p == pytest.approx(row["p"], abs=0.01)
+    assert session.llm_distribution(0, SAMPLING)["candidates"] == step
+
+
+def test_the_event_has_no_field_for_the_text():
+    assert set(LlmLayersEndedPayload.model_fields) == {
+        "request_id", "status", "duration_ms", "token_count", "message_text", "figures_text",
+    }  # fmt: skip
+
+
+class Quoting(LlamaCppEngine):
+    """A library whose error quotes the text it was given."""
+
+    def tokenize(self, text: str) -> list[int]:
+        raise RuntimeError(f"cannot cut {text}")
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_text_goes_neither_to_the_journal_nor_to_the_logs(make, passed, caplog, capfd, fails):
+    lab = make((lambda path: Quoting(path, n_ctx=256)) if fails else None)
+    caplog.set_level(logging.DEBUG)
+    secret = "zqxsentinelle"
+    ended = lab.read(secret)
+    assert ended["status"] == ("error" if fails else "completed")
+    if fails:
+        assert ended["message_text"] == f"La lecture des couches a échoué (RuntimeError). {KEPT}"
+        assert [e["cause"] for e in lab.errors] == ["RuntimeError"]
+    events = json.dumps([e.model_dump(mode="json") for e in get_journal().events_since(0)])
+    out, err = capfd.readouterr()
+    for place in (events, caplog.text, out, err):
+        assert secret not in place
+
+
+def test_sixty_four_tokens_pass_and_sixty_five_are_refused_whole(make, passed):
+    lab = make()
+    assert lab.read("a" * 64)["status"] == "completed"
+    before = lab.session.llm_layers_text()
+    ended = lab.read("b" * 65)
+    assert (ended["status"], ended["token_count"]) == ("limit", 65)
+    assert ended["message_text"] == (
+        "Ce texte fait 65 tokens ; la limite est de 64. Raccourcissez-le à l'étape 1 : rien n'a "
+        "été coupé ni lu."
+    )
+    assert lab.errors == []
+    assert lab.session.llm_layers_text() is before
+    assert lab.session.state == "idle"
+
+
+@pytest.mark.parametrize(("text", "tokens"), [("a", ["a"]), (" ", [" "]), ("ab", ["a", "b"])])
+def test_one_or_two_tokens_are_read_without_an_arc(make, passed, text, tokens):
+    lab = make()
+    assert lab.read(text)["status"] == "completed"
+    assert lab.phrase["tokens"] == tokens
+    assert [layer["look"] for layer in lab.phrase["layers"]] == [None] * 3
+
+
+def test_a_cut_character_and_blanks_are_kept_as_they_are(make, passed):
+    lab = make()
+    assert lab.read("é\n<|im_end|>")["status"] == "completed"
+    assert lab.phrase["tokens"][:3] == ["\ufffd", "\ufffd", "\n"]
+    assert lab.phrase["prompt"] == "é\n<|im_end|>"
+
+
+# ---------- refusals before the calculation ----------
+
+
+def test_the_requests_refused_at_once(make, passed):
+    lab = make(file=False)
+    client = _web(lab.session)
+    ask = lambda text: client.post(  # noqa: E731
+        "/api/intentions/llm_layers", json={"text": text}, headers=ORIGIN
+    )
+    absent = ask("abc")
+    assert absent.status_code == 409 and "n'est pas sur ce poste" in absent.json()["detail"]
+    assert ask("").status_code == 422
+    long = ask("zqxsentinelle" * 200)
+    assert long.status_code == 422 and "zqx" not in long.text
+    shutil.copy(layer_probe.MODEL, lab.path)
+    lab.session.state, lab.session.reason_text = "turn", "Tour en cours."
+    assert ask("abc").status_code == 409
+    lab.session.state, lab.session.reason_text = "idle", None
+    assert ask("abc").status_code == 200
+    lab.session.join()
+    assert lab.opened == 1
+
+
+def test_no_memory_is_said_in_figures_and_the_witness_stays(make, passed):
+    lab = make(budget_mb=1700)
+    assert lab.read("abc")["status"] == "completed"
+    before = lab.session.llm_layers_text()
+    lab.rss_mb = 1501  # 200 more pass the budget; without the witness, they would not
+    ended = lab.read("abcd")
+    assert ended["status"] == "error"
+    message = ended["message_text"].replace("\u202f", " ").replace("\u00a0", " ")
+    for figure in ("la lecture des couches", "1 501", "200", "1 700"):
+        assert figure in message
+    assert lab.session._witness.loaded
+    assert lab.session.llm_layers_text() is before
+    lab.rss_mb = 1500
+    assert lab.read("abcd")["status"] == "completed"  # nothing was kept against it
+    assert lab.session._load_registry.granted(LLM_LAYERS) is None
+
+
+# ---------- stops ----------
+
+
+def _blocked(session: AppSession) -> threading.Event:
+    """The worker held, so that a stop comes before the reading."""
+    gate = threading.Event()
+    session._executor.submit(gate.wait, 10)
+    return gate
+
+
+def test_a_stop_keeps_the_last_reading_and_the_next_one_works(make, passed):
+    lab = make()
+    lab.read("abc")
+    before = lab.session.llm_layers_text()
+
+    def stopped() -> None:
+        gate = _blocked(lab.session)
+        lab.session.llm_layers("abcd")
+        lab.session.stop()
+        gate.set()
+
+    events = _run(lab.session, stopped)
+    (ended,) = _of(events, "llm_layers_ended")
+    assert (ended["status"], ended["message_text"]) == ("cancelled", "Lecture arrêtée.")
+    assert _of(events, "harness_error") == []
+    assert lab.session.llm_layers_text() is before
+    assert lab.session.state == "idle"
+    assert lab.session._load_registry.granted(LLM_LAYERS) is None
+    assert lab.read("abcd")["status"] == "completed"
+
+
+def test_a_stop_ends_the_child_too(make, monkeypatch, tmp_path):
+    beats = tmp_path / "beats"
+    _child(
+        monkeypatch,
+        "import time\nfor _ in range(600):\n"
+        f"    open({str(beats)!r}, 'a').write('x'); time.sleep(0.1)",
+    )
+    lab = make()
+
+    def stopped() -> None:
+        lab.session.llm_layers("abcd")
+        deadline = time.monotonic() + 15
+        while not beats.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        lab.session.stop()
+
+    started = time.monotonic()
+    events = _run(lab.session, stopped)
+    assert _of(events, "llm_layers_ended")[0]["status"] == "cancelled"
+    assert time.monotonic() - started < 30
+    count = beats.stat().st_size
+    assert count > 0
+    time.sleep(0.5)
+    assert beats.stat().st_size == count  # no longer running
+    assert lab.opened == 0
+
+
+def test_the_reset_forgets_the_reading(make, passed):
+    lab = make()
+    lab.read("abc")
+    lab.session.reset()
+    lab.session.join()
+    assert lab.session.llm_layers_text() is None
+
+
+def test_a_witness_released_between_two_readings_is_loaded_again(make, passed):
+    lab = make()
+    lab.read("abc")
+    assert lab.session._witness.release() is True
+    assert lab.read("abc")["status"] == "completed"
+    assert lab.opened == 2
+
+
+# ---------- the check ----------
+
+
+def _reason(lab: Lab) -> str | None:
+    return _web(lab.session).get("/api/llm_lab/transformation/check").json()["reason_text"]
+
+
+@pytest.mark.parametrize(
+    ("code", "message"),
+    [
+        (
+            """print('{"ok": false, "code": "interface", "detail": "l_out-0"}')""",
+            "le moteur (llama-cpp-python {version}) a changé et ne se lit plus ici (l_out-0).",
+        ),
+        (
+            """print('{"ok": false, "code": "weights", "detail": "q4_0"}')""",
+            "cette page ne sait pas lire les poids de type q4_0 de ce fichier.",
+        ),
+        (
+            "import os; print('{\"ok\": true}', flush=True); os._exit(9)",
+            "la vérification du moteur s'est arrêtée brutalement (code 9).",
+        ),
+        ("import os; os._exit(7)", "la vérification du moteur s'est arrêtée brutalement (code 7)."),
+    ],
+)
+def test_an_engine_that_changed_greys_the_button_and_the_sentences_stay(
+    make, monkeypatch, code, message
+):
+    _child(monkeypatch, code)
+    lab = make()
+    expected = message.replace("{version}", llm_layers._version())
+    assert _reason(lab) == f"Lecture des couches indisponible : {expected} {KEPT}"
+    client = _web(lab.session)
+    assert len(client.get("/api/llm_lab/transformation").json()["phrases"]) == 3
+    refused = client.post("/api/intentions/llm_layers", json={"text": "abc"}, headers=ORIGIN)
+    assert refused.status_code == 409 and expected in refused.json()["detail"]
+    assert lab.opened == 0
+    _child(monkeypatch, "print('{\"ok\": true}')")
+    assert expected in _reason(lab)  # until a restart, or another file
+    os.utime(lab.path, (1, 1))
+    assert _reason(lab) is None
+
+
+def test_a_check_too_long_is_asked_again(make, monkeypatch):
+    _child(monkeypatch, "import time; time.sleep(60)")
+    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 1.0)
+    lab = make()
+    assert _reason(lab) == (
+        "La vérification du moteur a duré plus de 1 s : elle a été arrêtée et sera refaite à la "
+        f"prochaine ouverture de ce pas. {KEPT}"
+    )
+    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 30.0)
+    _child(monkeypatch, "print('{\"ok\": true}')")
+    assert _reason(lab) is None
+
+
+def test_the_requests_that_waited_for_a_check_too_long_get_its_answer(make, monkeypatch, tmp_path):
+    log = tmp_path / "children"
+    _child(monkeypatch, f"import time; open({str(log)!r}, 'a').write('x'); time.sleep(60)")
+    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 3.0)
+    lab = make()
+    answers: list[str] = []
+    ask = lambda: answers.append(str(lab.session.llm_layers_check()["reason_text"]))  # noqa: E731
+    threads = [threading.Thread(target=ask) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(answers) == 3 and all("plus de 3 s" in answer for answer in answers)
+    assert log.read_text() == "x"
+
+
+def test_a_file_that_could_not_be_read_is_tried_again(make, monkeypatch):
+    _child(
+        monkeypatch,
+        """print('{"ok": false, "code": "unreadable", "detail": "PermissionError"}')""",
+    )
+    lab = make()
+    assert _reason(lab) == (
+        "Lecture des couches indisponible : le fichier du modèle témoin n'a pas pu être lu "
+        "(PermissionError). Un autre programme l'utilise peut-être, ou il est incomplet : rouvrez "
+        f"ce pas pour réessayer. {KEPT}"
+    )
+    _child(monkeypatch, "print('{\"ok\": true}')")
+    assert _reason(lab) is None
+
+
+def test_one_child_at_a_time_then_the_answer_is_kept(make, monkeypatch, tmp_path):
+    log = tmp_path / "children"
+    _child(
+        monkeypatch,
+        f"import time; open({str(log)!r}, 'a').write('x'); time.sleep(0.5);"
+        " print('{\"ok\": true}')",
+    )
+    lab = make()
+    answers: list[object] = []
+    threads = [
+        threading.Thread(target=lambda: answers.append(lab.session.llm_layers_check()["available"]))
+        for _ in range(3)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert answers == [True] * 3 and log.read_text() == "x"
+
+
+def test_a_request_without_a_check_runs_it_first(make, monkeypatch):
+    _child(monkeypatch, "import os; os._exit(3)")
+    lab = make()
+    ended = lab.read("abc")
+    assert ended["status"] == "error" and "(code 3)" in ended["message_text"]
+    assert lab.opened == 0
+
+
+# ---------- a reading that fails its check shows nothing ----------
+
+
+def _shifted(path: str) -> LlamaCppEngine:
+    """The engine opened on a copy whose table of words is moved by one row: the file on the
+    disk is no longer what the engine computes with."""
+    import llama_cpp
+
+    table = layer_reader.Weights(layer_probe.MODEL, layer_reader.load_library(llama_cpp)).output
+    data = bytearray(layer_probe.MODEL.read_bytes())
+    end = table.offset + table.rows * table.row_bytes
+    rows = data[table.offset : end]
+    data[table.offset : end] = rows[table.row_bytes :] + rows[: table.row_bytes]
+    other = config.models_dir().parent / "shifted.gguf"
+    other.write_bytes(data)
+    return LlamaCppEngine(str(other), n_ctx=256)
+
+
+def test_a_failed_check_shows_nothing_and_greys_the_button(make, passed):
+    lab = make(_shifted)
+    ended = lab.read("abc")
+    assert ended["status"] == "error"
+    assert ended["message_text"].startswith(
+        "Lecture des couches indisponible jusqu'au redémarrage : la lecture de contrôle ne redonne "
+        "pas la sortie du moteur ("
+    )
+    assert lab.session.llm_layers_text() is None
+    assert _reason(lab) == ended["message_text"]
+    with pytest.raises(SendRefused, match="jusqu'au redémarrage"):
+        lab.session.llm_layers("abc")
+    assert lab.session.state == "idle"
+    assert lab.session._load_registry.granted(LLM_LAYERS) is None
+    assert lab.session._load_registry.granted(LLM_WITNESS) is not None
+
+
+def test_an_engine_without_llama_cpp_is_said(make, passed):
+    lab = make(lambda path: FakeEngine())
+    ended = lab.read("abc")
+    assert ended["message_text"] == (
+        f"Lecture des couches indisponible : ce moteur ne donne pas accès à ses calculs. {KEPT}"
+    )
+    assert _reason(lab) == ended["message_text"]
+
+
+def test_a_file_replaced_under_the_engine_is_not_read(make, passed):
+    lab = make()
+    lab.read("abc")
+    before = lab.session.llm_layers_text()
+    os.utime(lab.path, (1, 1))
+    ended = lab.read("abcd")
+    assert ended["message_text"] == (
+        "Le fichier du modèle témoin a changé depuis son chargement. Relancez "
+        "HarnessLab, puis réessayez."
+    )
+    assert lab.session.llm_layers_text() is before
+    lab.session._witness.release()
+    assert lab.read("abcd")["status"] == "completed"
+
+
+# ---------- the real file ----------
+
+
+@pytest.mark.model
+def test_the_real_witness_reads_the_recorded_sentences(real_models_dir, monkeypatch):
+    if not (real_models_dir / NAME).is_file():
+        pytest.skip(f"{NAME} is not in HARNESS_LAB_TEST_MODELS_DIR")
+    monkeypatch.setattr(config, "models_dir", lambda: real_models_dir)
+    session = AppSession(config.load_config())
+    session.boot(None).result()
+    recorded = json.loads((config.content_dir() / "llm_transformation.json").read_text("utf-8"))
+    try:
+        assert session.llm_layers_check()["available"] is True
+        for want in recorded["phrases"]:
+            _run(session, lambda want=want: session.llm_layers(want["prompt"]))
+            (got,) = session.llm_layers_text()["phrases"]
+            assert (got["tokens"], got["answer"]) == (want["tokens"], want["answer"])
+            for a, b in zip(got["layers"], want["layers"], strict=True):
+                assert a["attention"] == pytest.approx(b["attention"], abs=0.01)
+                for step in ("after_look", "after_compute"):
+                    assert [w for w, _ in a[step]] == [w for w, _ in b[step]]
+                    assert [p for _, p in a[step]] == pytest.approx(
+                        [p for _, p in b[step]], abs=0.01
+                    )
+            assert [f["top"][0] for f in got["film"]] == [f["top"][0] for f in want["film"]]
+
+        text = "Le chat dort sur le tapis du salon pendant que la pluie tombe sur le toit de la"
+        events = _run(session, lambda: session.llm_layers(text))
+        assert _of(events, "llm_layers_ended")[0]["token_count"] >= 18
+        (got,) = session.llm_layers_text()["phrases"]
+        assert len(got["layers"]) == 28 and len(got["film"]) == 57
+        _run(session, lambda: session.llm_step(text, [], SAMPLING, True, engine="witness"))
+        step = {c["text"]: c["p"] for c in session.llm_distribution(0, SAMPLING)["candidates"]}
+        for word, p in got["output"]:
+            assert p == pytest.approx(step[word], abs=0.01)
+        last = dict(map(tuple, got["layers"][-1]["after_compute"]))
+        assert last[got["answer"]] == pytest.approx(got["answer_output"], abs=0.01)
+    finally:
+        session.close()
