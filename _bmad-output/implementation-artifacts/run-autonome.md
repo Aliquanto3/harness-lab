@@ -230,3 +230,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:08 · S19 · recette · à faire par Anaël : vrais modèles Ollama (noms, cartes), lisibilité du tiroir · -
 - 2026-12-29 17:13 · S27 · CI · rouge sur 0666f777 : test_every_tab_named_by_a_text_is_in_the_bar n’admet que les onglets du RAG ; transmis à la revue en cours · 0666f777
 - 2026-12-29 17:19 · S34 · review · passe 2 ciblée (Sonnet) : 1 medium corrigé (erreur du SDK sans borne) ; fusion à la CI verte · 226bd4e5
+- 2026-12-29 17:23 · S10 · dev · fini, 97 vérifications E2E, 0 échec · 5d6294c3
