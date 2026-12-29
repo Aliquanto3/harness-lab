@@ -98,3 +98,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:35 · S1 · recette · à faire par Anaël : saisir la clé OpenRouter dans l’onglet LLM sans variable ni registre, vérifier la carte Décision · -
 - 2026-12-29 14:35 · Z1 · dev · lancé (Sonnet) : 4 échecs E2E préexistants · -
 - 2026-12-29 14:37 · S16 · review · passe 2 (Sonnet) : 0 constat · 0f534441
+- 2026-12-29 14:38 · S16 · CI · verte · 0f534441
