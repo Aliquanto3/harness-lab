@@ -2196,6 +2196,12 @@ diagnostic:
       rebuild_index_named: "Rebuild the RAG brick's index with {name}"
       rebuild_index_note: "The RAG brick stays unavailable until the rebuild ends."
       make_active_not_idle: "Only possible when idle: wait for the current turn or load to end."
+      batch_start: "Download all"
+      batch_stop_named: "Stop “Download all”"
+      batch_excluded: "Not included in “Download all” ({count})"
+      batch_excluded_item: "{name}: {reason}"
+      batch_failed: "The download failed during “Download all”. The detail is in the event log (bottom of Orchestration)."
+      key_shared: "The same key as in the LLM tab: enter it once, it counts on both sides. Stored on this computer, never shown."
     undeclared:
       title: "Found on disk, not declared ({count})"
       help: "These files are in the models folder, but no card declares them: HarnessLab does not use them. To use them, add their description to the models configuration (ask your trainer)."

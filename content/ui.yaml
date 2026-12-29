@@ -2217,6 +2217,12 @@ diagnostic:
       rebuild_index_named: "Reconstruire l'index de la brique RAG avec {name}"
       rebuild_index_note: "La brique RAG reste indisponible jusqu'à la fin de la reconstruction."
       make_active_not_idle: "Possible seulement au repos : attendez la fin du tour ou du chargement en cours."
+      batch_start: "Tout télécharger"
+      batch_stop_named: "Arrêter « Tout télécharger »"
+      batch_excluded: "Non compris dans « Tout télécharger » ({count})"
+      batch_excluded_item: "{name} : {reason}"
+      batch_failed: "Le téléchargement a échoué pendant « Tout télécharger ». Le détail est dans le journal des événements (en bas d'Orchestration)."
+      key_shared: "La même clé que dans l'onglet LLM : saisie une fois, elle vaut des deux côtés. Stockée sur ce poste, jamais affichée."
     undeclared:
       title: "Trouvés sur le disque, non déclarés ({count})"
       help: "Ces fichiers sont dans le dossier des modèles, mais aucune carte ne les déclare : HarnessLab ne s'en sert pas. Pour les utiliser, ajoutez leur description à la configuration des modèles (demandez à votre formateur)."
