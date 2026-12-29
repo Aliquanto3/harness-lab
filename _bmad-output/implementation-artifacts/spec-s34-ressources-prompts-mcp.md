@@ -203,3 +203,14 @@ Relu contre le code de `979233c2`. Tout est corrigé ci-dessus, sauf mention con
 - **Chemins suivis sans autre défaut** : RAG, sous-agent, historique, rejeu, renvoi, export OTLP, brouillon de cas, fin d'un prompt en erreur ou arrêté (retour à `idle`).
 - Complexité : 1 constat (taille des listes, ci-dessus).
 - Tests : 107 de `test_mcp_primitives.py`, 631 autres ciblés ; 2 échecs, identiques sur `origin/main` sur ce poste, extra `guardrails` installé (`test_public_server_discovery_is_traced_and_weighs_in_the_gauge`, `test_real_presidio_masks_the_guardrails_md_example`). E2E `mcp_full`, `security_module`, `mcp_lab` verts ; `guardrails_on` : les 2 échecs « Données personnelles » déjà connus sur `main`.
+
+### Passe 2 (2026-12-29, SHA revu 9a51fd3b, CI verte)
+
+Ciblée sur `58d4bea1..9a51fd3b`.
+
+- **Important**, medium, revue : la borne d'une erreur ne couvrait que l'erreur JSON-RPC. Une liste refusée par le SDK (`ValidationError`) cite chacune de ses fautes : 2 000 entrées sans adresse donnaient 365 000 caractères, recopiés dans chaque `bricks_changed`. **Corrigé** : cette cause est coupée à 500 caractères aussi.
+- **Nit**, low, revue : une adresse sans `//` de la forme `user:motdepasse@hôte` (ou `//user:motdepasse@hôte`) reste entière au journal de sécurité. **Rejeté** : même forme que `mailto:bob@x.fr`, et ce n'est pas une adresse de ressource plausible.
+- **Nit**, low, revue : un prompt dont les descriptions sont faites de caractères de contrôle dépasse 40 000 caractères à lui seul et écarte les suivants. **Rejeté** : serveur hostile seulement, la borne tient.
+- Sans autre défaut : compaction d'un tour rejoué (texte gardé par les garde-fous, adresse jamais plus large), coupe des listes par éléments entiers, erreur de la connexion courante toujours prise en compte.
+- Complexité : 0 constat.
+- Tests : 205 de `test_mcp*.py` ciblés ; 1 échec déjà connu sur `main` (`test_public_server_discovery_is_traced_and_weighs_in_the_gauge`).

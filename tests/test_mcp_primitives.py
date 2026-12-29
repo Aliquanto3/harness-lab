@@ -879,6 +879,14 @@ def test_a_list_and_its_error_are_bounded_as_a_whole(online):
     assert "x" * 499 + "…" in long and len(long) < 700
 
 
+def test_the_error_of_a_list_the_sdk_refuses_is_bounded(online):
+    session, server = online()
+    session.set_mcp_server(PUBLIC, False)
+    server.resources = [{"name": "sans adresse"}] * 2000  # one fault each
+    switch_on(session, state="error")
+    assert len(option()["primitives_text"]) < 800
+
+
 # ---------- its content ----------
 
 

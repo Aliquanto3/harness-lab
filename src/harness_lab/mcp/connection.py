@@ -169,7 +169,9 @@ def describe_error(exc: BaseException, timeout: float) -> Message:
         return Message("mcp.error.closed")
     if isinstance(leaf, OSError):
         return Message("mcp.error.process", cause=leaf)
-    return Message("mcp.error.failed", kind=type(leaf).__name__, cause=leaf)
+    # A list or a content the SDK refuses quotes each of its faults, the server's: bounded.
+    cause = _cut(str(leaf), MAX_DESCRIPTION)
+    return Message("mcp.error.failed", kind=type(leaf).__name__, cause=cause)
 
 
 def result_text(result: CallToolResult, lang: str = "fr") -> str:
