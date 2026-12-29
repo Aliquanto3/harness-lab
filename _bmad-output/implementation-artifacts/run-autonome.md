@@ -155,3 +155,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:29 · S17 · PR · #336 ouverte, second avis lancé (Haiku) · 170a4bd0
 - 2026-12-29 15:29 · S14 · dev · lancé (Opus) · 84b3e7bb
 - 2026-12-29 15:30 · S3 · review · passe 1 (Opus) : 2 medium corrigés (garde-fous, témoin listé comme modèle de conversation), 2 low ; passe 2 ciblée (Sonnet) lancée · de79cc55
+- 2026-12-29 15:32 · S3 · review · passe 2 ciblée (Sonnet) : aucun constat, 155 tests verts ; fusion à la CI verte · de79cc55
