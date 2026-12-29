@@ -2048,8 +2048,6 @@ s.llm-transfo-token {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.9;
-  max-height: 16rem;
-  overflow: auto;
 }
 
 /* One token of a lane: its candidates on hover, focus, click or tap. */
