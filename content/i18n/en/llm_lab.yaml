@@ -591,7 +591,7 @@ sampling:
 reading:
   empty_text: "Click “Send this prompt”: the answer, the exact text the model receives, the room taken in the window, the delay before the first token and the rate will show here."
   send_text: "Send this prompt"
-  send_note_text: "The active model receives this text, wrapped by its template, with no history and no system prompt, with the settings of stage 3."
+  send_note_text: "The active model receives this text, wrapped by its template, with no history and no system prompt, with the settings of stage 3. HarnessLab does not ask it to think, even if thinking is on in the workshop; a model that always reasons thinks all the same."
   rendered_label_text: "Text sent to the model, wrapped by its template"
   body_label_text: "Text sent: JSON body received by the provider (the template is applied on its side)"
   token_noun:
@@ -671,11 +671,11 @@ loading:
 
 reasoning:
   button_text: "Compare without and with thinking"
-  same_text: "The button sends the text of part B to the active model, twice, with the same drawing settings. Only the thinking and the room reserved for the output change. Above temperature 0, the chance of the draw also plays a part."
+  same_text: "The button sends the text of part B to the active model, twice, with the same drawing settings. Only the thinking and the room reserved for the output change. Above temperature 0, the chance of the draw also plays a part. Some providers refuse these settings while the model reasons: each column says what was sent."
   without_text: "Without thinking"
   with_text: "With thinking"
   question_text: "Question asked to {modele}: {question}"
-  not_asked_text: "No thinking."
+  not_asked_text: "No thinking asked for, none received."
   despite_text: "This model did some thinking despite the instruction."
   none_received_text: "No thinking arrived."
   waiting_text: "Waiting for the first answer…"
@@ -686,11 +686,19 @@ reasoning:
   unmeasured_text: "Tokens and duration not measured."
   running_text: "Without thinking first, then with it…"
   first_done_text: "First answer finished, the second one is running."
+  first_failed_text: "The first answer failed, the second one is running."
   done_text: "Both answers are there."
+  empty_text: "Comparison finished, but at least one answer is empty."
   stopped_text: "Comparison stopped."
   failed_text: "Comparison finished with an error."
   sampling_differs_text: "The settings sent differ from one side to the other: see under each column."
-  always_text: "Always: this model reasons for every answer."
+  always_text: "Always: this model reasons for every answer, so it cannot be asked the question without thinking."
+  unavailable_text: "Comparison not available with this model: {raison}."
+  thought_title_text: "Thinking before the answer: {compte}"
+  no_room_text: "No answer: the thinking filled all the room reserved for the output ({reserve} tokens)."
+  no_room_hidden_text: "No answer: all the room reserved for the output ({reserve} tokens) is used. This model reasons before answering; its thinking, which HarnessLab did not receive, may have filled it."
+  cut_answer_text: "The thinking took part of this room ({reserve} tokens)."
+  thought_only_text: "No answer: the model stopped after its thinking."
   thinking_text: "Thinking"
   answer_text: "Answer"
   count_text:

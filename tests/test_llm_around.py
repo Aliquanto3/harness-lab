@@ -13,9 +13,12 @@ from pathlib import Path
 
 import pytest
 from fake_engine import FakeEngine
+from test_cloud import Provider, _cloud_session, delta, sse
+from test_llm_lab import SCREEN, _compare_reasoning, _generate, _reasoning_session
 from test_model_switch import Tracker, _files, _session
 
 from harness_lab.session import llm_lab
+from harness_lab.trace.journal import get_journal
 from harness_lab.web.app import STATIC_DIR
 
 # In the CI, node missing is a failure: these tests are part B's only ones there.
@@ -31,7 +34,7 @@ class Node {
     this.children = []; this.own = ""; this.value = ""; this.dataset = {}; this.attributes = {};
     this.hidden = false; this.open = false;
   }
-  get textContent() { return this.own + this.children.map((c) => c.textContent).join(""); }
+  get textContent() { return this.own + this.children.map((c) => c.textContent ?? c).join(""); }
   set textContent(value) { this.own = value; this.children = []; }
   setAttribute(name, value) { this.attributes[name] = value; }
   append(...nodes) { this.children.push(...nodes); }
@@ -56,7 +59,8 @@ globalThis.localStorage = {
 };
 const { content, given } = JSON.parse(readFileSync(0, "utf8"));
 const text = (path, values = {}) => {
-  const raw = path.split(".").reduce((o, k) => o?.[k], content) ?? "";
+  const found = path.split(".").reduce((o, k) => o?.[k], content) ?? "";
+  const raw = typeof found === "object" ? found[values.count === 1 ? "one" : "other"] : found;
   return raw.replace(/\\{(\\w+)\\}/g, (all, k) => values[k] ?? all);
 };
 const t = (key) => key;
@@ -280,7 +284,6 @@ def test_part_c_s_cost_is_the_active_model_s_or_none(tmp_path):
 function markBlocked() {}
 function busyReason() { return null; }
 function anyPending() { return false; }
-content.reasoning.reserve_text = "";  // a plural: the harness reads strings only
 store.reasoning = { mode: "toggle", reserve: 1536 };
 store.twice = { cost: { model: "a", text: "Deux appels, chez A" } };
 const look = () => {
@@ -316,3 +319,305 @@ applyEnvelope(idle);
 """,
     )
     assert free is None and asking == "…"
+
+
+@needs_node
+def test_part_c_s_greyed_button_says_a_whole_sentence(tmp_path):
+    """The capabilities' reason is a clause, or already whole sentences; without a model, the
+    page's own line says it."""
+    always, never, small, none = _run(
+        tmp_path,
+        [PART_C],
+        """
+let blocked = null;
+function markBlocked(button, value) { blocked = value; }
+function busyReason() { return null; }
+function anyPending() { return false; }
+store.twice = { cost: { model: null, text: null } };
+store.activeModel = { id: "f", kind: "file" };
+const look = (mode, reason_text) => {
+  store.reasoning = { mode, reason_text, reserve: 1536 };
+  renderReasoning();
+  out.push([blocked, $("reasoning-reason").textContent]);
+};
+look("always", "raisonne à chaque réponse");
+look("never", "le gabarit n'a pas de variable de raisonnement");
+look("never", "Indisponible : la fenêtre est trop petite. Agrandissez-la.");
+store.activeModel = null;
+look("unknown", "capacités non lues");
+""",
+    )
+    assert always == [
+        True,
+        "Toujours : ce modèle raisonne à chaque réponse, impossible de lui poser la question"
+        " sans réflexion.",
+    ]
+    assert never == [
+        True,
+        "Comparaison indisponible avec ce modèle : le gabarit n'a pas de variable de raisonnement.",
+    ]
+    assert small == [True, "Indisponible : la fenêtre est trop petite. Agrandissez-la."]
+    assert none[1] == ""
+
+
+# The page around part C: its nodes by class, the click's POST answered when the test says so.
+TWICE = """
+Node.prototype.querySelector = function (query) {
+  this.named ??= {};
+  const name = query.match(/\\.twice-(\\w+)/)[1];
+  return (this.named[name] ??= new Node());
+};
+Object.defineProperty(Node.prototype, "classList", {
+  get() { return { toggle() {}, remove() {}, add() {} }; },
+});
+const LANES = ["a", "b"];
+const compareLane = (id) => /\\.(a|b)$/.exec(id || "")?.[1] ?? null;
+const samplingFr = (trace) => `T ${trace.temperature}`;
+const samplingToSend = () => ({});
+const impactLine = () => ({ line: "", note: "" });
+const refusalText = (answer) => answer.body.detail;
+const markBlocked = () => {};
+const busyReason = () => null;
+const anyPending = () => store.pending.twice !== null;
+const renderBusy = () => renderReasoning();
+store.pending.twice = null;
+store.reasoning = { mode: "toggle", reserve: 1536 };
+store.activeModel = { id: "f", kind: "file", label: "Modèle" };
+store.twice = { id: null, asking: false, held: [], lanes: null, cost: { model: null, text: null } };
+let reply;
+const post = () => new Promise((resolve) => (reply = resolve));
+const status = () => $("twice-status").textContent;
+const side = (id) =>
+  Object.fromEntries(
+    ["thought", "answer", "state", "figures", "note"].map((n) => [n, twiceNode(id, n).textContent])
+  );
+$("reading-prompt").value = "Combien ?";
+const start = async () => {
+  const asked = compareReasoning();
+  return async (id) => { reply({ ok: true, body: { request_id: id } }); await asked; };
+};
+"""
+
+
+def _twice(tmp_path, events, script):  # noqa: ANN001, ANN202
+    given = [
+        {"kind": e.kind, "step_id": e.step_id, "payload": e.payload}
+        for e in events
+        if e.kind
+        in ("llm_generation_started", "llm_token", "reasoning_cut", "llm_generation_ended")
+    ]
+    return _run(tmp_path, [DURATION, FIELD, PART_C], TWICE + script, given)
+
+
+@needs_node
+def test_part_c_shows_its_run_even_when_it_ends_before_the_click_s_answer(tmp_path):
+    engine, session = _reasoning_session("")
+    engine.outputs = ["Quatre.", "Je compte.\n</think>\n\nQuatre."]
+    run, events = _compare_reasoning(session, reasoning=False, reasoning_b=True)
+    early, late, after = _twice(
+        tmp_path,
+        events,
+        f"""
+const answer = await start();
+given.forEach(twiceEvent);  // all of it before the POST's answer: held
+out.push(status());
+await answer("{run}");
+out.push([status(), side("a"), side("b"), store.pending.twice]);
+for (const e of given) {{  // stage 4's or another tab's run, afterwards
+  const other = JSON.parse(JSON.stringify(e).replaceAll("{run}.", "llm99."));
+  twiceEvent(other);
+}}
+out.push([status(), side("a").answer, side("b").answer]);
+""",
+    )
+    assert early == "Sans réflexion d'abord, puis avec…"
+    said, a, b, pending = late
+    assert said == "Les deux réponses sont là." and pending is None
+    assert a["thought"] == "" and a["answer"] == "Quatre."
+    assert a["note"] == "Aucune réflexion demandée ni reçue."
+    assert b["thought"].startswith("Je compte.") and b["answer"] == "Quatre."
+    assert after == [said, "Quatre.", "Quatre."]
+
+
+@needs_node
+def test_part_c_stopped_during_the_first_answer_never_announces_the_second(tmp_path):
+    engine, session = _reasoning_session("Un long texte. " * 20)
+    engine.delay = 0.01
+    mark = get_journal().last_seq()
+    run = session.llm_compare("Combien ?", SCREEN, SCREEN, reasoning=False, reasoning_b=True)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if any(e.kind == "llm_token" for e in get_journal().events_since(mark)):
+            break
+        time.sleep(0.01)
+    session.stop()
+    session.join()
+    events = [e for e in get_journal().events_since(mark) if e.context_id == "llm"]
+    seen, b, pending = _twice(
+        tmp_path,
+        events,
+        f"""
+const answer = await start();
+await answer("{run}");
+const seen = given.map((e) => (twiceEvent(e), status()));
+out.push([...new Set(seen)], side("b"), store.pending.twice);
+""",
+    )
+    assert seen == ["Sans réflexion d'abord, puis avec…", "Comparaison arrêtée."]
+    assert b["state"] == "La seconde réponse n'a pas eu lieu." and b["figures"] == ""
+    assert pending is None
+
+
+@needs_node
+def test_part_c_a_failed_first_answer_is_not_said_finished(tmp_path):
+    engine, session = _reasoning_session("Je compte.\n</think>\n\nQuatre.")
+    run, events = _compare_reasoning(session, reasoning=False, reasoning_b=True)
+    second = [e for e in events if e.step_id == f"{run}.b"]
+    first = [e for e in events if e.step_id == f"{run}.a" and e.kind == "llm_generation_started"]
+    engine.fail = True
+    broken, failed = _compare_reasoning(session, reasoning=False, reasoning_b=True)
+    end = next(e for e in failed if e.kind == "llm_generation_ended" and e.step_id == f"{broken}.a")
+    assert end.payload["status"] == "error"
+    end.payload["request_id"] = f"{run}.a"
+    seen, a, b = _twice(
+        tmp_path,
+        [*first, end, *second],
+        f"""
+const answer = await start();
+await answer("{run}");
+const seen = given.map((e) => (twiceEvent(e), status()));
+out.push([...new Set(seen)], side("a"), side("b"));
+""",
+    )
+    assert seen == [
+        "Sans réflexion d'abord, puis avec…",
+        "La première réponse a échoué, la seconde est en cours.",
+        "Comparaison terminée avec une erreur.",
+    ]
+    assert a["figures"] == "Tokens et durée non mesurés."
+    assert b["answer"] == "Quatre."
+
+
+FULL = "Aucune réponse : la réflexion a rempli toute la place réservée à la sortie"
+
+
+def _thinks(words: str) -> dict:
+    return delta(content=[{"type": "thinking", "thinking": [{"type": "text", "text": words}]}])
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("second", "answer", "state", "said"),
+    [
+        pytest.param(
+            [_thinks("Je compte."), delta("length")],
+            f"{FULL} (1,536 tokens).",
+            "Réserve de sortie atteinte : la réponse est coupée.",
+            "Comparaison terminée, mais une réponse au moins est vide.",
+            id="reflection-only",
+        ),
+        pytest.param(
+            [delta("length")],
+            "Aucune réponse : toute la place réservée à la sortie (1,536 tokens) est prise. Ce"
+            " modèle raisonne avant de répondre ; sa réflexion, que HarnessLab n'a pas reçue, a"
+            " pu la remplir.",
+            "Réserve de sortie atteinte : la réponse est coupée.",
+            "Comparaison terminée, mais une réponse au moins est vide.",
+            id="reflection-not-received",
+        ),
+        pytest.param(
+            [_thinks("Je compte."), delta(content="Qua"), delta("length")],
+            "Qua",
+            "Réserve de sortie atteinte : la réponse est coupée. La réflexion a pris une partie"
+            " de cette place (1,536 tokens).",
+            "Les deux réponses sont là.",
+            id="answer-cut",
+        ),
+    ],
+)
+def test_part_c_says_what_the_reflection_did_to_the_reserve(tmp_path, second, answer, state, said):
+    """A cloud model: no cut by the harness, the provider stops at the reserve."""
+    provider = Provider(sse(delta(content="Quatre."), delta("stop")), sse(*second))
+    session = _cloud_session("mistral", provider)
+    run, events = _compare_reasoning(session, reasoning=False, reasoning_b=True)
+    shown, b = _twice(
+        tmp_path,
+        events,
+        f"""
+const answer = await start();
+await answer("{run}");
+given.forEach(twiceEvent);
+out.push(status(), side("b"));
+""",
+    )
+    assert shown == said
+    assert (b["answer"], b["state"]) == (answer, state)
+
+
+# ---------- S8: part B, a model that thinks although it is not asked to ----------
+
+PART_B = (
+    "// ---------- section B and stage 4: the prompt's reading, the generation token by token"
+    " ----------",
+    "\n// ---------- ",
+)
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("output", "answer", "status"),
+    [
+        ("<think>\n" + "x" * 900, f"{FULL} (512 tokens).", "Réserve de sortie atteinte"),
+        (
+            "<think>\nJe compte.\n</think>\n\n",
+            "Aucune réponse : le modèle s'est arrêté après sa réflexion.",
+            "Réponse terminée.",
+        ),
+        ("<think>\nJe compte.\n</think>\n\nQuatre.", "Quatre.", "Réponse terminée."),
+        ("Quatre.", "Quatre.", "Réponse terminée."),
+    ],
+    ids=["reserve-full", "thought-only", "both", "no-thought"],
+)
+def test_part_b_shows_the_reflection_and_why_an_answer_is_empty(tmp_path, output, answer, status):
+    _, session = _reasoning_session(output)
+    events = [
+        {"kind": e.kind, "step_id": e.step_id, "payload": e.payload}
+        for e in _generate(session, "Combien ?")
+        if e.kind in ("llm_generation_started", "llm_token", "llm_generation_ended")
+    ]
+    shown, said, hidden, thought, title = _run(
+        tmp_path,
+        [PART_B, PART_C],
+        """
+Object.defineProperty(Node.prototype, "classList", {
+  get() { return { toggle() {}, remove() {}, add() {} }; },
+});
+const samplingFr = () => "";
+const quote = (value) => value;
+const visibleBlanks = (value) => value;
+const usd = String;
+store.gen = {};
+store.win = {};
+$("window-diagram").hidden = true;
+Node.prototype.querySelector = () => new Node();
+Node.prototype.querySelectorAll = () => [0, 1].map(() => Object.assign(new Node(), { style: {} }));
+globalThis.document = { querySelector: () => null };
+function renderWindow() {}
+function windowToken() {}
+for (const { kind, payload } of given) {
+  if (kind === "llm_generation_started") renderGenerationStarted(payload);
+  else if (kind === "llm_token") renderToken(payload);
+  else renderGenerationEnded(payload);
+}
+out.push($("reading-answer").textContent);
+out.push($("generate-status").textContent, $("reading-thinking").hidden);
+out.push($("reading-thought").textContent, $("reading-thinking-title").textContent);
+""",
+        events,
+    )
+    assert shown == answer
+    assert said.startswith(status)
+    thinks = output.startswith("<think>")
+    assert hidden is not thinks and bool(thought) is thinks
+    if thinks:
+        assert title.startswith("Réflexion avant la réponse : ") and "aucune" not in title

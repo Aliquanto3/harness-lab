@@ -15077,8 +15077,12 @@ def _lab_compare(r: Run) -> None:
         "raisonnement : arrêt entre les deux, la première reste, la seconde n'a pas eu lieu",
         state_b,
     )
-    for mode, why in (("never", "Indisponible : pas de raisonnement."), ("always", "Toujours :")):
-        page.route("**/api/llm_lab", _lab_reasoning_mode(mode, why))
+    clause = "le gabarit n'a pas de variable de raisonnement"
+    for mode, reason, why in (
+        ("never", clause, f"Comparaison indisponible avec ce modèle : {clause}."),
+        ("always", "raisonne à chaque réponse", "Toujours :"),
+    ):
+        page.route("**/api/llm_lab", _lab_reasoning_mode(mode, reason))
         try:
             page.reload()
             expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)

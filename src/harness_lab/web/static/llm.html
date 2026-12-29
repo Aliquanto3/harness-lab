@@ -413,6 +413,10 @@
       <div id="reading-body" hidden>
         <h3 class="llm-label" data-text="reading.answer_title_text">Réponse</h3>
         <p class="reading-answer" id="reading-answer"></p>
+        <details class="llm-primer" id="reading-thinking" hidden>
+          <summary id="reading-thinking-title"></summary>
+          <p class="reasoning-lane-text" id="reading-thought"></p>
+        </details>
         <p class="llm-label" id="reading-label"></p>
         <pre class="rendered-prompt" id="reading-rendered"></pre>
         <p class="llm-counts" id="reading-tokens"></p>
@@ -475,7 +479,7 @@
             <p class="reasoning-lane-text twice-thought"></p>
           </div>
           <p class="llm-note twice-note"></p>
-          <p class="reasoning-cut" hidden></p>
+          <p class="reasoning-cut" role="status" hidden></p>
           <h4 class="llm-label" data-text="reasoning.answer_text">Réponse</h4>
           <p class="reasoning-lane-text twice-answer"></p>
           <p class="llm-status twice-state"></p>
@@ -490,7 +494,7 @@
             <p class="reasoning-lane-text twice-thought"></p>
           </div>
           <p class="llm-note twice-note"></p>
-          <p class="reasoning-cut" hidden></p>
+          <p class="reasoning-cut" role="status" hidden></p>
           <h4 class="llm-label" data-text="reasoning.answer_text">Réponse</h4>
           <p class="reasoning-lane-text twice-answer"></p>
           <p class="llm-status twice-state"></p>

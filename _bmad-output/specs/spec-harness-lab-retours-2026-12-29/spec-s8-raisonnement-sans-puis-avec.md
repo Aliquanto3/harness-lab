@@ -34,4 +34,19 @@ Story : entrée `S8` de `stories.yaml`.
 
 ## Reports
 
-- Le modèle qui raisonne toujours ne montre plus sa réflexion dans l'Atelier LLM (B n'affiche que la réponse).
+- Aucun. (La réflexion d'un modèle qui raisonne toujours est de nouveau visible en B, repliée : voir la revue.)
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu 9990ebde, CI verte)
+
+- Important, medium, second avis 1 : en B, une réponse vide ou coupée par la réflexion n'était pas expliquée. Corrigé : raison écrite avec la réserve, réflexion repliée sous la réponse avec son compte. Rejeté pour la coupe du harnais : elle ne peut pas arriver en B (elle demande une réflexion demandée sur un modèle local, et B n'en demande pas).
+- Important, medium, second avis 2 : même silence en C, et « Les deux réponses sont là. » avec une réponse vide. Corrigé (réflexion reçue, non reçue, réponse coupée, modèle arrêté après sa réflexion).
+- Important, medium, second avis 3 : flux de C testé seulement par l'E2E. Corrigé : `test_llm_around.py` joue en node les vrais événements de la session (tout reçu avant la réponse du POST, arrêt pendant la première, première en erreur, réserve pleine). Les quelques fonctions voisines de la page restent remplacées.
+- Nit, low, second avis 4 : première réponse en erreur ou arrêtée annoncée « terminée ». Corrigé.
+- Nit, low, second avis 5 : coupe non annoncée au lecteur d'écran. Corrigé (`role="status"`).
+- Important, medium, revue : raison du bouton grisé en fragment technique (« le gabarit n'a pas de variable… ») sans conséquence. Corrigé : phrase entière ; « toujours » dit pourquoi la comparaison est impossible ; sans modèle, seule la ligne de la page parle.
+- Important, medium, revue : B ignore la réflexion allumée dans l'atelier sans le dire. Corrigé dans la note de B, fr, en, de.
+- Nit, low, revue : la note de C promettait les mêmes réglages alors qu'Anthropic et OpenAI n'en reçoivent aucun quand le modèle raisonne. Corrigé avant le clic (la différence était déjà dite après).
+- Nit, low, revue : « Aucune réflexion. » affirmait plus que ce qui est mesuré. Corrigé : « Aucune réflexion demandée ni reçue. »
+- Complexité : 0 constat (ajout de texte au fil des tokens, 1 536 au plus).

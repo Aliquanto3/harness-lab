@@ -242,11 +242,20 @@ class ReasoningText(_Strict):
     unmeasured_text: str
     running_text: str
     first_done_text: str
+    first_failed_text: str
     done_text: str
+    empty_text: str
     stopped_text: str
     failed_text: str
     sampling_differs_text: str
     always_text: str
+    unavailable_text: str
+    # An answer empty or cut because of the reflection, said in parts B and C.
+    thought_title_text: str
+    no_room_text: str
+    no_room_hidden_text: str
+    cut_answer_text: str
+    thought_only_text: str
     thinking_text: str
     answer_text: str
     count_text: PluralText  # correctif nuit du 2026-10-01
