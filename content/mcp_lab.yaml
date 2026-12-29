@@ -82,6 +82,16 @@ methods:
   "resources/read": "Le client demande le contenu d'une ressource par son adresse ; le serveur le renvoie avec son adresse et son type."
   "prompts/get": "Le client demande un prompt avec ses arguments ; le serveur renvoie des messages prêts à entrer dans la conversation."
 
+# S33 : pendant la connexion, ce que le harnais demande et à quoi cela va servir (fenêtre 3).
+steps:
+  start: "Le harnais ouvre la connexion avec le serveur. Il pourra ensuite lui demander ce qu'il propose."
+  initialize: "Le harnais se présente et demande au serveur ce qu'il propose. Il saura ainsi quelles listes demander."
+  "notifications/initialized": "Le harnais confirme que la session est ouverte. Il peut maintenant demander les listes."
+  "server/discover": "Le harnais demande au serveur ce qu'il propose. Il saura ainsi quelles listes demander."
+  "tools/list": "Le harnais demande la liste des outils. Il la montrera au modèle, qui pourra alors en choisir un."
+  "resources/list": "Le harnais demande la liste des ressources, des textes à lire. Le modèle ne les voit pas : c'est vous ou l'application qui en joignez une."
+  "prompts/list": "Le harnais demande la liste des prompts, des messages prêts à remplir. C'est vous qui en choisissez un."
+
 columns:
   user:
     name_text: "Utilisateur"

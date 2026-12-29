@@ -40,7 +40,7 @@ MAIN_BOXES = {
 SHEET_INDEX = 0  # which entry of the Fiches list the take opens
 MAP_BOXES = {"map": "#harness-map-body .harness-map-grid"}
 RAG_BOXES = {"seq": "#rag-seq", "arch": "#rag-arch", "focus": "#rag-focus", "tabs": "#rag-tabs"}
-MCP_BOXES = {"seq": "#mcp-seq-body", "model": "#mcp-model-body"}
+MCP_BOXES = {"seq": "#mcp-seq-body", "model": "#mcp-harness-body"}
 SEC_BOXES = {
     "questions": "#sec-questions",
     "control": "#sec-controls .sec-row:first-child",
