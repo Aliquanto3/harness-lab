@@ -162,7 +162,7 @@ stages:
     link_text: "der Steckbrief des letzten Tokens wird mit dem ganzen Vokabular verglichen"
     source_text: >-
       Werte vorab gemessen, am {date}, in {modele}, dem Referenzmodell (Datei {fichier}), an drei
-      festen Sätzen. Hier wird nichts live berechnet, und das aktive Modell ändert daran nichts.
+      festen Sätzen. Für sie wird nichts live berechnet, und das aktive Modell ändert daran nichts.
     other_text_text: >-
       Der Text von Schritt 1 ist anders: Dieser Schritt behält seine eigenen Sätze, die einzigen,
       die vorab gemessen wurden.
@@ -232,6 +232,31 @@ stages:
       king: "König"
       blue: "blau"
       bread: "Brot"
+    mine:
+      tag_text: "Auf diesem PC berechnet · Referenzmodell"
+      source_text: >-
+        Werte auf diesem PC berechnet, um {heure}, in {modele}, dem Referenzmodell (Datei {fichier}),
+        an Ihrem Text.
+      try_text: "Mit meinem Text ausprobieren"
+      mine_text: "Mein Text"
+      checking_text: "Die Engine wird geprüft…"
+      running_text: "Das Referenzmodell liest Ihren Text, Schicht für Schicht…"
+      stop_text: "Stoppen"
+      empty_text: "Schritt 1 ist leer: Schreiben Sie dort einen Text mit höchstens {limite} Tokens."
+      changed_text: "Der hier gelesene Text ist {lu}. Der Text in Schritt 1 ist ein anderer."
+      again_text: "Den Text aus Schritt 1 lesen"
+      drawn_text: "Die in Schritt 3 hinzugefügten Tokens werden hier nicht gelesen, nur Ihr Text."
+      head_text: "Am Ausgang liegt {mot} vorn, mit {p}."
+      settled_text: "In diesen Lesungen liegt es ab Schicht {couche} vorn."
+      last_only_text: "In diesen Lesungen liegt es nur in der letzten Schicht ({couche}) vorn."
+      changes_text:
+        one: "Von einer Schicht zur nächsten wechselt das führende Token {n} Mal."
+        other: "Von einer Schicht zur nächsten wechselt das führende Token {n} Mal."
+      note_text: >-
+        Sie haben oft nichts mit dem Text zu tun und sagen nicht, was das Modell „denkt“.
+      no_arc_text: >-
+        Keine Linie hier: Das allererste Token wird ausgelassen, und vor {dernier} bleibt nichts zu
+        zeichnen.
     steps:
       sheets:
         name_text: "Steckbriefe"

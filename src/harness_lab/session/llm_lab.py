@@ -507,6 +507,28 @@ class TransfoPhrases(_Strict):
     spain: TransfoPhrase
 
 
+class TransfoMine(_Strict):
+    """S11: the learner's own text, read on this PC, in « 28 fois » and « Le film »."""
+
+    tag_text: str
+    source_text: str
+    try_text: str
+    mine_text: str
+    checking_text: str
+    running_text: str
+    stop_text: str
+    empty_text: str
+    changed_text: str
+    again_text: str
+    drawn_text: str
+    head_text: str
+    settled_text: str
+    last_only_text: str
+    changes_text: PluralText
+    note_text: str
+    no_arc_text: str
+
+
 class TransfoStage(_Strict):
     """2 TRANSFORMATION (S9, S10): six steps on the measures recorded in the witness model
     (`content/llm_transformation.json`), whose words and figures the page fills in."""
@@ -538,6 +560,7 @@ class TransfoStage(_Strict):
     fragments_text: str
     phrases: TransfoPhrases
     words: dict[str, str]  # the model's words, by the token without its spaces
+    mine: TransfoMine
     steps: TransfoSteps
     more: TransfoMore
 

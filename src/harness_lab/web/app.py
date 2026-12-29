@@ -440,6 +440,13 @@ class LlmStepIntention(BaseModel):
     engine: LabEngine = "active"  # S3
 
 
+class LlmLayersIntention(BaseModel):
+    """S11: the text whose layers are read (`llm_lab.TEXT_LIMIT` at most); past
+    `llm_layers.TOKEN_LIMIT` tokens, the end says so (`limit`), nothing is cut."""
+
+    text: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
+
+
 class LlmDistributionRequest(BaseModel):
     """Story 5 of 2026-09-30, read only: a token of the last generation (its `llm_token`
     index) and the sampling to draw its candidates again with."""
@@ -793,6 +800,29 @@ def create_app(
             return load_transformation()
         except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
             raise HTTPException(status_code=404, detail=type(exc).__name__) from None
+
+    @app.get("/api/llm_lab/transformation/check")
+    def api_llm_lab_layers_check() -> dict[str, object]:
+        """S11: whether the layers can be read on a text here, tried in a child process."""
+        return shown(app_session.llm_layers_check())
+
+    @app.get("/api/llm_lab/transformation/text")
+    def api_llm_lab_layers_text() -> dict[str, object]:
+        """S11: the last text read, the recorded measures' shape with `live`; 404 without one."""
+        reading = app_session.llm_layers_text()
+        if reading is None:
+            raise HTTPException(status_code=404, detail=t("session.llm_lab.layers.none"))
+        return reading
+
+    @app.post("/api/intentions/llm_layers")
+    def llm_layers(intention: LlmLayersIntention) -> dict[str, str]:
+        """S11, class (b): accepted in `idle` only; `llm_layers_ended` answers."""
+        try:
+            return {"request_id": app_session.llm_layers(intention.text)}
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=t("web.refused_now", reason=refused.reason_text)
+            ) from None
 
     @app.post("/api/intentions/llm_tokenize")
     def llm_tokenize(intention: LlmTokenizeIntention) -> dict[str, str]:

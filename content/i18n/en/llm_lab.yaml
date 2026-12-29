@@ -161,8 +161,8 @@ stages:
     link_text: "the last token's sheet is compared with the whole vocabulary"
     source_text: >-
       Values measured in advance, on {date}, in {modele}, the reference model (file {fichier}), on
-      three fixed sentences. Nothing is computed live here, and the active model changes nothing
-      to it.
+      three fixed sentences. Nothing is computed live for them, and the active model changes
+      nothing to it.
     other_text_text: >-
       The text of step 1 is different: this step keeps its own sentences, the only ones measured in
       advance.
@@ -232,6 +232,30 @@ stages:
       king: "king"
       blue: "blue"
       bread: "bread"
+    mine:
+      tag_text: "Computed on this PC · reference model"
+      source_text: >-
+        Values computed on this PC, at {heure}, in {modele}, the reference model (file {fichier}), on
+        your text.
+      try_text: "Try with my text"
+      mine_text: "My text"
+      checking_text: "Checking the engine…"
+      running_text: "The reference model is reading your text, layer after layer…"
+      stop_text: "Stop"
+      empty_text: "Step 1 is empty: write a text of {limite} tokens at most there."
+      changed_text: "The text read here is {lu}. The one in step 1 is different."
+      again_text: "Read the text of step 1"
+      drawn_text: "The tokens added in step 3 are not read here: only your text is."
+      head_text: "At the output, {mot} leads, at {p}."
+      settled_text: "In these readings, it leads from layer {couche} on."
+      last_only_text: "In these readings, it leads at the last layer only ({couche})."
+      changes_text:
+        one: "From one layer to the next, the leading token changes {n} time."
+        other: "From one layer to the next, the leading token changes {n} times."
+      note_text: >-
+        They often have nothing to do with the text and do not say what the model “thinks”.
+      no_arc_text: >-
+        No line here: the very first token is left out, and nothing is left to draw before {dernier}.
     steps:
       sheets:
         name_text: "Sheets"

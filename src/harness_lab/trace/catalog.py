@@ -1767,6 +1767,18 @@ class LlmGenerationEndedPayload(BaseModel):
     twice_zero_text: str | None = None
 
 
+class LlmLayersEndedPayload(BaseModel):
+    """S11: the witness's layers read on the learner's text, or why not. Never the text, its
+    tokens nor the readings (`GET /api/llm_lab/transformation/text`, in memory only)."""
+
+    request_id: str
+    status: Literal["completed", "cancelled", "limit", "error"]
+    duration_ms: int
+    token_count: int | None = None
+    message_text: str | None = None
+    figures_text: dict[str, str] = {}
+
+
 # ---------- story 30: the RAG workshop (AD-2, AD-22), context `rag_lab`, no turn ----------
 
 RagLabStageStatus = Literal["ok", "error", "skipped", "cancelled", "not_run"]
@@ -2799,6 +2811,7 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "llm_generation_started": LlmGenerationStartedPayload,
     "llm_token": LlmTokenPayload,
     "llm_generation_ended": LlmGenerationEndedPayload,
+    "llm_layers_ended": LlmLayersEndedPayload,
     "rag_lab_run_started": RagLabRunStartedPayload,
     "rag_lab_stage_started": RagLabStageStartedPayload,
     "rag_lab_stage_progress": RagLabStageProgressPayload,
