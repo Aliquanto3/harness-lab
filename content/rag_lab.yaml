@@ -765,7 +765,6 @@ discover:
 todo:
   build_text: "À faire ici : choisissez une question et une chaîne, puis lancez-la pour voir chaque étape."
   compare_text: "Épinglez une exécution, changez un réglage, relancez, puis comparez."
-  evaluate_text: "À faire ici : mesurez la chaîne sur des questions de référence pour savoir si elle répond juste."
   sheets_text: "À consulter : les fiches des composants et des architectures, à lire quand vous en avez besoin."
 prepared:
   label_text: "Question préparée"

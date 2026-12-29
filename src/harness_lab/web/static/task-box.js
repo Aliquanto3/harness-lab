@@ -17,9 +17,16 @@ function side(heading, body) {
   return block;
 }
 
+const boxes = new WeakMap(); // host -> its last two bodies; one wait for the texts per box
+
 export function fillTaskBox(host, { todo, keep }) {
   host.classList.add("task-box");
-  const draw = () => host.replaceChildren(side(t("common.task_box.todo"), todo), side(t("common.task_box.keep"), keep));
+  const first = !boxes.has(host);
+  boxes.set(host, { todo, keep });
+  const draw = () => {
+    const box = boxes.get(host);
+    host.replaceChildren(side(t("common.task_box.todo"), box.todo), side(t("common.task_box.keep"), box.keep));
+  };
   draw();
-  ready.then(draw); // a box filled before the interface's texts arrived
+  if (first) ready.then(draw); // a box filled before the interface's texts arrived
 }

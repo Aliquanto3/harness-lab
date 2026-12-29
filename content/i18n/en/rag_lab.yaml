@@ -755,7 +755,6 @@ discover:
 todo:
   build_text: "To do here: pick a question and a chain, then run it to see each step."
   compare_text: "Pin a run, change one setting, run again, then compare."
-  evaluate_text: "To do here: measure the chain on reference questions to see whether it answers correctly."
   sheets_text: "To read: the sheets on components and architectures, whenever you need them."
 prepared:
   label_text: "Prepared question"

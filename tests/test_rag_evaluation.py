@@ -512,6 +512,7 @@ def test_the_data_is_the_same_in_the_three_languages():
                 k: v for k, v in b.items() if k != "answer_text"
             }
         assert fr["judges"] == other["judges"] and fr["provenance"] == other["provenance"]
+        assert docs[lang]["exercise"] == docs["fr"]["exercise"]
         for a, b in zip(docs["fr"]["traps"], docs[lang]["traps"], strict=True):
             assert (
                 a["id"] == b["id"] and a.get("verdicts", {}).keys() == b.get("verdicts", {}).keys()
@@ -947,34 +948,151 @@ def test_no_average_in_the_json_of_the_workshop_and_of_the_diagnosis(index):
         assert not [k for k in keys_of(body) if AVERAGE.search(k)]
 
 
-def test_the_evaluate_tab_leaves_the_banner_outside_any_folding_section():
+def evaluate_panel() -> str:
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
-    panel = html.split('id="rag-panel-evaluate"')[1].split('id="rag-panel-sheets"')[0]
-    assert 'id="rag-eval-banner"' in panel and "<details" not in panel
+    return html.split('id="rag-panel-evaluate"')[1].split('id="rag-panel-sheets"')[0]
+
+
+def test_the_evaluate_tab_leaves_the_banner_outside_any_folding_section():
+    panel = evaluate_panel()
+    folds = re.findall(r"<details.*?</details>", panel, flags=re.DOTALL)
+    assert [re.search(r'id="([\w-]+)"', f)[1] for f in folds] == [
+        "rag-eval-detail",
+        "rag-eval-traps-box",
+    ]
+    assert not any(" open" in f.split(">")[0] for f in folds)  # folded when the tab opens
+    outside = re.sub(r"<details.*?</details>", "", panel, flags=re.DOTALL)
+    for kept in ("rag-eval-banner", "rag-eval-ex", "rag-eval-bars", "rag-eval-encart"):
+        assert f'id="{kept}"' in outside, kept
     js = (STATIC / "rag-evaluate.js").read_text(encoding="utf-8")
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", js)
 
 
-def test_the_evaluate_view_opens_on_the_question_and_bars_then_the_tables():
-    html = (STATIC / "rag.html").read_text(encoding="utf-8")
-    panel = html.split('id="rag-panel-evaluate"')[1].split('id="rag-panel-sheets"')[0]
+def test_the_evaluate_view_opens_on_the_exercise_and_bars_then_the_tables():
+    panel = evaluate_panel()
     order = [
-        panel.index(i)
+        panel.index(f'id="{i}"')
         for i in (
-            'id="rag-eval-question"',
-            'id="rag-eval-bars"',
-            'id="rag-eval-terms"',
-            'id="rag-eval-table"',
-            'id="rag-eval-aggs"',
+            "rag-eval-banner",
+            "rag-eval-ex",
+            "rag-eval-ex-result",
+            "rag-eval-bars",
+            "rag-eval-encart",
+            "rag-eval-detail",
+            "rag-eval-question",
+            "rag-eval-terms",
+            "rag-eval-panel-box",
+            "rag-eval-table-box",
+            "rag-eval-aggs-box",
+            "rag-eval-sheet-box",
+            "rag-eval-traps-box",
         )
     ]
     assert order == sorted(order)
-    assert panel.index('id="rag-eval-summary-box"') < panel.index('id="rag-eval-panel"')
     js = (STATIC / "rag-evaluate.js").read_text(encoding="utf-8")
     assert 'el("details", "rag-details rag-eval-rejected")' in js  # set-aside judges are folded
+    assert "innerHTML" not in js
+    # Every part a direct link names is in the page.
+    parts = dict(re.findall(r'^  (\w+): "(rag-eval-[\w-]+)",$', js, flags=re.MULTILINE))
+    assert set(parts) == {"detail", "panel", "table", "aggregates", "sheet", "traps"}
+    assert all(f'id="{i}"' in panel for i in parts.values())
     css = (STATIC / "rag.css").read_text(encoding="utf-8")
     bars = css[css.index(".rag-eval-bar-fill") :].split("}")[0]
     assert "var(--color-" in bars and not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(", bars)
+
+
+# ---------- S30: the exercise and the two searches ----------
+
+
+def test_the_exercise_gives_the_three_answers_with_their_verdicts_and_agreements():
+    items = ev.listing("fr")["exercise"]
+    assert [i["question_id"] for i in items] == ["q_fact_badge", "q_fact_sauvegarde", "q_fact_pwd"]
+    assert {(i["preset"], i["criterion"]) for i in items} == {("dense", "accuracy")}
+    badge, backup, pwd = items
+    assert badge["answer_text"] == "Le badge est désactivé sous une semaine."
+    assert badge["expected_answer_text"] == "Dans les 24 heures qui suivent son départ."
+    assert badge["reference"] == "no"
+    assert badge["judges"] == {
+        "local": {"verdict": "yes", "agreement": "disagree"},
+        "cloud": {"verdict": "no", "agreement": "agree"},
+    }
+    assert backup["reference"] == "partly"
+    assert [backup["judges"][r]["agreement"] for r in ("local", "cloud")] == ["disagree", "agree"]
+    assert [pwd["judges"][r]["agreement"] for r in ("local", "cloud")] == ["agree", "agree"]
+
+
+def test_the_exercise_says_what_the_data_say_not_a_fixed_answer():
+    content = ev.load_evaluation("fr").model_copy(deep=True)
+    run = next(
+        r for r in content.recorded.runs if (r.question_id, r.preset) == ("q_fact_badge", "dense")
+    )
+    run.verdicts["accuracy"] = ev.CellVerdicts(reference="partly", local="unreadable", cloud=None)
+    badge = ev.exercise(content, "fr")[0]
+    assert badge["reference"] == "partly"
+    assert badge["judges"] == {
+        "local": {"verdict": "unreadable", "agreement": "unreadable"},
+        "cloud": None,
+    }
+
+
+def test_an_exercise_on_a_run_without_a_reference_is_refused():
+    raw = ev.load_evaluation("fr").model_dump()
+    raw["exercise"]["questions"] = ["q_unknown"]
+    with pytest.raises(ValueError, match="referenced recorded run of q_unknown"):
+        ev.EvaluationContent.model_validate(raw)
+
+
+def test_a_question_recorded_twice_for_one_architecture_is_refused():
+    raw = ev.load_evaluation("fr").model_dump()
+    twice = next(r for r in raw["recorded"]["runs"] if r["question_id"] == "q_fact_badge")
+    raw["recorded"]["runs"].append(twice | {"answer_text": "Autre réponse."})
+    with pytest.raises(ValueError, match="once per architecture.*q_fact_badge.*dense"):
+        ev.EvaluationContent.model_validate(raw)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_page_can_tell_which_traps_give_an_exercise_answer_away(lang):
+    """S30: the page covers these until the person has answered (E2E `rag_lab_evaluate`)."""
+    body = ev.listing(lang)
+    assert {t["id"]: t["question_id"] for t in body["traps"]} == {
+        "two_judges": "q_fact_badge",
+        "variance": "q_temporal_taille",
+        "two_tools": "q_multi_crise",
+        "ranking": None,
+    }
+    # The hybrid search gave the exercise's own answer on the password: covered with it.
+    answers = {i["question_id"]: i["answer_text"] for i in body["exercise"]}
+    same = {
+        (r["question_id"], r["preset"])
+        for r in body["table"]["rows"]
+        if answers.get(r["question_id"]) == r["answer_text"]
+    }
+    assert same == {(q, "dense") for q in answers} | {("q_fact_pwd", "hybrid")}
+
+
+def test_the_bars_are_three_measures_of_the_two_searches_with_their_n():
+    measures = ev.listing("fr")["compare"]
+    assert [m["measure"] for m in measures] == ["recall_at_k", "accuracy", "faithfulness"]
+    shown = {(m["measure"], r["preset"]): (r["value"], r["n"]) for m in measures for r in m["rows"]}
+    assert shown == {
+        ("recall_at_k", "dense"): (0.75, 8),
+        ("recall_at_k", "hybrid"): (1.0, 8),
+        ("accuracy", "dense"): (0.4375, 8),
+        ("accuracy", "hybrid"): (0.875, 8),
+        ("faithfulness", "dense"): (0.875, 8),
+        ("faithfulness", "hybrid"): (1.0, 8),
+    }
+    assert not any(r["too_few"] for m in measures for r in m["rows"])
+
+
+def test_a_measure_without_a_value_is_listed_as_absent():
+    content = ev.load_evaluation("fr").model_copy(deep=True)
+    for recorded in content.recorded.runs:
+        recorded.verdicts.pop("faithfulness", None)
+    faithfulness = ev.compare(content, "fr")[2]
+    assert faithfulness["rows"] == [
+        {"preset": p, "value": None, "n": 0, "too_few": True} for p in ("dense", "hybrid")
+    ]
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
@@ -987,5 +1105,9 @@ def test_the_evaluate_texts_explain_recall_mrr_and_gbnf_and_the_rejected_judges(
         "@k" in terms["recall_text"] and "MRR" in terms["mrr_text"] and "GBNF" in terms["gbnf_text"]
     )
     assert all(len(terms[k]) > 40 for k in ("recall_text", "mrr_text", "gbnf_text"))
-    assert "{n}" in texts["panel"]["rejected_title_text"] and "{n}" in texts["summary"]["hint_text"]
-    assert texts["summary"]["question_title_text"] and texts["summary"]["title_text"]
+    assert "{n}" in texts["panel"]["rejected_title_text"]
+    assert texts["summary"]["question_title_text"]
+    for role in ("local", "cloud"):
+        assert "{verdict}" in texts["exercise"][f"wrong_{role}_text"]
+        assert "{reference}" in texts["exercise"][f"wrong_{role}_text"]
+    assert set(texts["compare"]["measures"]) == {"recall_at_k", "accuracy", "faithfulness"}
