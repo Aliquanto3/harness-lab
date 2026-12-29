@@ -17531,6 +17531,25 @@ def _llm_loop(r: Run, live: _LoopLab) -> None:
     _llm_loop_heights(r)
     _llm_loop_bos(r, live)
     _llm_loop_end(r, live)
+    _llm_loop_tiny(r, live)
+
+
+def _llm_loop_tiny(r: Run, live: _LoopLab) -> None:
+    """S6 (reste): a token drawn under 0.05 % never reads « 0 % » in its chart rows."""
+    page = r.page
+    before = len(live.steps)
+    page.click("#llm-step-button")
+    r.poll(lambda: len(live.steps) == before + 1, 5)
+    top = [(" canapé", 0.9999), (" lit", 0.0001)]
+    live.drawn({"id": 13, "text": " lit", "top": top, "tail": 0.0})
+    row = page.locator("#distribution-bars .dist-row.is-chosen")
+    ok, _ = r.poll(lambda: row.count() == 1 and "lit" in row.inner_text(), 10)
+    shown = _plain(row.inner_text()) if ok else ""
+    r.check(
+        shown.count("< 0,1 %") == 2,
+        "token tiré à 0,01 % : « < 0,1 % » dans le tableau, jamais « 0 % »",
+        shown,
+    )
 
 
 _INPUT_JS = """() => {
@@ -18341,25 +18360,6 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
     r.poll(lambda: len(live.steps) == 1, 5)
     live.drawn(_LOOP_DRAWS[0])
     expect(page.locator("#llm-step-drawn .llm-output-chip")).to_have_text("␣canapé", timeout=10_000)
-
-    # S6 (reste): a token drawn under 0.05 % never reads « 0 % » in its chart row.
-    drawn = live.draw
-    live.draw = drawn | {
-        "text": " lit",
-        "top": [(" canapé", 0.9999), (" lit", 0.0001)],
-        "tail": 0.0,
-    }
-    _set_live(r, "temperature", 1.0)
-    row = page.locator("#distribution-bars .dist-row.is-chosen")
-    ok, _ = r.poll(lambda: row.count() == 1 and "lit" in row.inner_text(), 10)
-    shown = _plain(row.inner_text()) if ok else ""
-    r.check(
-        shown.count("< 0,1 %") == 2,
-        "token tiré à 0,01 % : « < 0,1 % » dans le tableau, jamais « 0 % »",
-        shown,
-    )
-    live.draw = drawn
-    _set_live(r, "temperature", _LOOP_SAMPLING["temperature"])
     ok, drawn = _llm_loop_rows(r, _LOOP_SAMPLING)
     logits = page.locator("#logits-bars .dist-row:not(.is-tail) .dist-text").all_inner_texts()
     sent = live.steps[0]
