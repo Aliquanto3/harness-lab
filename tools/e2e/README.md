@@ -661,6 +661,11 @@ deux états difficiles à atteindre, réécrivent une réponse par `page.route`.
   MCP (corps postés à `/api/intentions/mcp_server`) ; la nouvelle connexion, après le tour, dit
   « connecté », aucune ligne « connexion… », badge « MCP » une fois dépliée ; outils du serveur
   dans l'infobulle de son nœud ; « Vider la conversation » masque cette connexion.
+- `mcp_attach` (S35) : bouton « + MCP » de la saisie, avec le vrai glossaire : ressource jointe,
+  envoyée, rejouée, rechargée ; prompt rempli sans envoi ; accord avant de remplacer un texte ;
+  envoi refusé, serveur éteint après coup. Les états d'un serveur public (sans ressource ni
+  prompt, en cours, en erreur, retenu, noms en HTML) sont écrits dans `/api/state` par
+  `page.route` : aucun serveur public n'est interrogé.
 - `mcp_lazy` (E017) : « Lazy loading » décoché puis recoché (`/api/intentions/mcp_mode`) ; étape
   « Chargement de la documentation » avec le badge « MCP ».
 - `skills` (E023) : skill décoché puis recoché (`/api/intentions/skill`) ; nœud du schéma

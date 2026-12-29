@@ -5504,6 +5504,405 @@ def _h5_cleared(r: Run) -> None:
     )
 
 
+_ATTACH_EVIL = "<img src=x onerror=window.__evil=1>"
+
+
+def _attach_state(page: Page, change: Callable[[dict[str, Any]], None]) -> None:
+    """S35: the page loaded again with the MCP brick's servers as `change` leaves them: the
+    states a real public server would give, without asking one."""
+
+    def served(route) -> None:  # noqa: ANN001
+        body = route.fetch().json()
+        brick = next(b for b in body["bricks_changed"]["bricks"] if b["id"] == "mcp")
+        change({o["id"]: o for o in brick["options"]})
+        route.fulfill(json=body)
+
+    page.unroute("**/api/state")
+    page.route("**/api/state", served)
+
+
+def _attach_only(options: dict[str, Any], server: str, **state: Any) -> None:
+    empty = {"primitives_state": "ok", "primitives_text": None, "resources": None, "prompts": None}
+    for name, option in options.items():
+        option["enabled"] = name == server
+    options[server].update(empty | state)
+
+
+def s_mcp_attach(r: Run) -> None:
+    """S35: « + MCP » beside the field. A resource joined leaves with the message and stays on
+    it (replay, reload); a prompt fills the field and sends nothing; a text already written is
+    never replaced without agreement; a refusal keeps the text and the labels; the button says
+    why it is grey; the field sends with Enter, not while characters are composed."""
+    page = r.page
+    toggle, panel = page.locator("#mcp-attach-toggle"), page.locator("#mcp-attach-panel")
+    field, chips = page.locator("#composer-input"), page.locator("#mcp-joined .mcp-joined-item")
+    why = page.locator("#composer + .d1-reason")
+    focused = "() => document.activeElement?.id || document.activeElement?.className || ''"
+
+    r.launch("bare_llm")
+    r.check(toggle.is_hidden(), "brique MCP éteinte : pas de bouton « + MCP »")
+    r.launch("mcp_full")
+    expect(panel).to_be_hidden()
+    # The lists come after the connection: until then, grey and said.
+    r.poll(lambda: toggle.is_visible() and not why.count(), 20)
+    r.check(
+        toggle.is_visible() and toggle.get_attribute("aria-disabled") is None and not why.count(),
+        "glossaire allumé : bouton « + MCP » actif, sans raison",
+        why.inner_text() if why.count() else "",
+    )
+
+    # (1) Keyboard: open, Tab turns round inside, Escape gives the focus back.
+    toggle.focus()
+    page.keyboard.press("Enter")
+    expect(panel).to_be_visible()
+    r.check(
+        page.evaluate(focused) == "mcp-attach-item"
+        and toggle.get_attribute("aria-expanded") == "true",
+        "ouvert au clavier, le focus est sur le premier élément",
+        page.evaluate(focused),
+    )
+    glossary = panel.locator('[data-server="local"]')
+    r.check(
+        "glossary://terms" in glossary.inner_text()
+        and "explain_term" in glossary.inner_text()
+        and "Rien ne sort du poste" in glossary.inner_text(),
+        "glossaire : sa ressource, son prompt, rien ne sort du poste",
+        _flat(glossary.inner_text())[:300],
+    )
+    r.check(
+        "serveur non connecté" in panel.locator('[data-server="datagouv"]').inner_text(),
+        "data.gouv.fr injoignable : dit dans le panneau",
+    )
+    for _ in range(12):
+        page.keyboard.press("Tab")
+    r.check(
+        page.evaluate("() => document.activeElement.closest('#mcp-attach-panel') !== null"),
+        "Tab tourne dans le panneau",
+    )
+    r.shot("s35-panneau")
+    page.keyboard.press("Escape")
+    r.check(
+        panel.is_hidden() and page.evaluate(focused) == "mcp-attach-toggle",
+        "Échap ferme et rend le focus au bouton",
+    )
+
+    # (2) The field: a new line with Shift+Enter, a bounded growth, no sending while composing.
+    seq = r.ev.mark()
+    low = field.bounding_box()["height"]
+    field.click()
+    page.keyboard.type("Lesquels parlent du contexte ?")
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.type("Réponds en une ligne.")
+    text = "Lesquels parlent du contexte ?\nRéponds en une ligne."
+    r.check(
+        field.input_value() == text and field.bounding_box()["height"] > low + 10,
+        "Maj+Entrée va à la ligne, la zone grandit",
+        repr(field.input_value()),
+    )
+    page.evaluate(
+        """() => { const f = document.getElementById("composer-input");
+        const press = (extra) => f.dispatchEvent(new KeyboardEvent("keydown",
+          { key: "Enter", bubbles: true, cancelable: true, ...extra }));
+        press({ isComposing: true }); press({ keyCode: 229 }); }"""
+    )
+    time.sleep(0.5)
+    r.check(
+        not r.ev.since(seq, "turn_started") and field.input_value() == text,
+        "Entrée pendant une composition de caractères : rien n'est envoyé",
+    )
+
+    # (3) Criterion 1: the resource joined, sent, on the message, in the context.
+    toggle.click()
+    glossary.locator(".mcp-attach-item", has_text="glossary://terms").click()
+    r.check(
+        chips.count() == 1
+        and panel.is_hidden()
+        and page.evaluate(focused) == "composer-input"
+        and field.input_value() == text,
+        "ressource jointe : étiquette, panneau fermé, focus et texte dans la saisie",
+        chips.first.inner_text() if chips.count() else "",
+    )
+    label = _flat(chips.first.locator(".mcp-joined-name").inner_text())
+    toggle.click()
+    again = glossary.locator(".mcp-attach-item", has_text="glossary://terms")
+    r.check(again.get_attribute("aria-disabled") == "true", "déjà jointe : grisée dans la liste")
+    page.keyboard.press("Escape")
+    chips.first.locator(".mcp-joined-remove").click()
+    r.check(chips.count() == 0, "l'étiquette se retire")
+    toggle.click()
+    again.click()
+    field.focus()
+    r.shot("s35-jointe")
+    with page.expect_request("**/api/intentions/send") as sent:
+        page.keyboard.press("Enter")
+    r.check(
+        sent.value.post_data_json
+        == {"message": text, "attachments": [{"server": "local", "uri": "glossary://terms"}]},
+        "corps envoyé : le message et la ressource",
+        str(sent.value.post_data_json),
+    )
+    ended = r.ev.wait("turn_ended", seq)
+    r.wait_idle()
+    bubble = page.locator("#chat .bubble-user").last
+    read = [e["payload"]["status"] for e in r.ev.since(seq, "mcp_resource_ended")]
+    kinds = [s["kind"] for s in (r.state()["context_rendered"] or {})["payload"]["segments"]]
+    r.check(
+        ended["payload"]["status"] == "completed" and read == ["ok"] and "mcp_resource" in kinds,
+        "tour terminé, ressource lue et présente dans le contexte",
+        f"{ended['payload']['status']} {read} {kinds}",
+    )
+    r.check(
+        chips.count() == 0
+        and field.input_value() == ""
+        and label in _flat(bubble.locator(".bubble-attachments").inner_text()),
+        "envoi accepté : saisie vidée, étiquette sur le message",
+    )
+    step = page.locator(
+        "#orch-scroll .turn-step-title", has_text=f"Lit la ressource jointe : {label}"
+    )
+    shown, _ = r.poll(lambda: step.count() == 1, 5)
+    r.check(
+        shown, "Orchestration : l'étape de lecture", _flat(page.inner_text("#orch-scroll"))[:400]
+    )
+    r.replay()
+    r.reload_app()
+    labels = page.locator("#chat .bubble-user .bubble-attachments")
+    r.check(labels.count() == 2, "rejeu puis rechargement : étiquette sur les deux messages")
+
+    # (4) Criterion 2: the prompt fills the field, nothing leaves.
+    seq = r.ev.mark()
+    prompt = glossary.locator(".mcp-attach-item", has_text="explain_term")
+    toggle.click()
+    prompt.click()
+    value = panel.locator("input").first
+    r.check(
+        value.evaluate("e => e === document.activeElement && e.required")
+        and "(requis)" in panel.locator("label").first.inner_text(),
+        "le champ obligatoire est signalé et prend le focus",
+    )
+    page.keyboard.press("Enter")
+    error = panel.locator(".mcp-attach-field .mcp-attach-error")
+    r.check(
+        "term est obligatoire" in error.inner_text()
+        and value.get_attribute("aria-invalid") == "true"
+        and error.get_attribute("id") in value.get_attribute("aria-describedby"),
+        "valeur absente : erreur près du champ, liée à lui",
+        error.inner_text(),
+    )
+    r.shot("s35-prompt")
+    value.fill("hook")
+    page.keyboard.press("Enter")
+    expect(panel).to_be_hidden(timeout=15_000)
+    r.wait_idle()
+    filled = field.input_value()
+    r.check("hook" in filled, "la saisie contient le texte du prompt", filled[:200])
+    r.check(
+        not r.ev.since(seq, "turn_started")
+        and "Relisez-le, puis envoyez" in page.locator("#mcp-joined").inner_text(),
+        "rien n'est envoyé, et la page le dit",
+    )
+
+    # (5) A text already written: kept, completed or replaced, as the person says.
+    ask = page.locator("#composer-ask")
+
+    def fill_again(mine: str) -> None:
+        field.fill(mine)
+        toggle.click()
+        prompt.click()
+        value.fill("hook")
+        page.keyboard.press("Enter")
+        expect(ask).to_be_visible(timeout=15_000)
+        r.check(field.input_value() == mine, "texte déjà saisi : pas touché avant l'accord")
+
+    fill_again("Mon texte")
+    r.check(
+        "Relisez-le" not in page.locator("#mcp-joined").inner_text(),
+        "autre texte saisi : la note du prompt précédent est partie",
+    )
+    r.check(page.evaluate(focused) == "composer-ask-keep", "le focus est sur « Garder mon texte »")
+    r.shot("s35-accord")
+    page.keyboard.press("Escape")
+    r.check(ask.is_hidden() and field.input_value() == "Mon texte", "Échap garde le texte")
+    fill_again("Mon texte")
+    page.click("#composer-ask-append")
+    r.check(field.input_value() == f"Mon texte\n\n{filled}", "« Ajouter à la suite »")
+    fill_again("Mon texte")
+    page.click("#composer-ask-replace")
+    r.check(field.input_value() == filled, "« Remplacer mon texte »")
+    field.fill("Mon texte")
+    page.locator("#suggested-prompts button").first.click()
+    r.check(
+        ask.is_visible() and field.input_value() == "Mon texte",
+        "un prompt suggéré demande aussi avant de remplacer un texte saisi",
+    )
+    page.click("#composer-ask-keep")
+
+    # (6) The server switched off after the joining: said, refused, nothing lost.
+    toggle.click()
+    again.click()
+    r.api("POST", "/api/intentions/mcp_server", {"server": "local", "enabled": False})
+    problem = page.locator("#mcp-joined .mcp-joined-problem")
+    expect(problem).to_be_visible(timeout=10_000)
+    r.check("est éteint" in problem.inner_text(), "serveur éteint : dit", problem.inner_text())
+    r.wait_idle()
+    field.focus()
+    page.keyboard.press("Enter")
+    reason = page.locator("#composer-reason")
+    expect(reason).to_be_visible(timeout=10_000)
+    r.check(
+        field.input_value() == "Mon texte" and chips.count() == 1,
+        "envoi refusé : le texte et l'étiquette restent",
+        reason.inner_text(),
+    )
+    r.shot("s35-refus")
+    r.api("POST", "/api/intentions/mcp_server", {"server": "local", "enabled": True})
+    r.poll(lambda: problem.count() == 0, 20)
+    r.check(problem.count() == 0, "serveur rallumé : l'étiquette redevient utilisable")
+
+    # (7) Criterion 3 and the other states, served to the page: no public server is asked.
+    def grey(what: str, wanted: str, **state: Any) -> None:
+        _attach_state(page, lambda options: _attach_only(options, "mslearn", **state))
+        r.reload_app()
+        expect(toggle).to_be_visible()
+        said = why.inner_text() if why.count() else ""
+        r.check(
+            toggle.get_attribute("aria-disabled") == "true"
+            and wanted in said
+            and toggle.get_attribute("aria-describedby") == why.get_attribute("id"),
+            what,
+            said,
+        )
+        toggle.focus()
+        page.keyboard.press("Enter")
+        r.check(panel.is_hidden() and page.evaluate(focused) == toggle.get_attribute("id"),
+                "grisé : atteint au clavier, rien ne s'ouvre")  # fmt: skip
+
+    grey(
+        "Microsoft Learn seul : grisé, dit pourquoi", "Microsoft Learn n'a ni ressource ni prompt."
+    )
+    r.shot("s35-grise")
+    for state, said in (("listing", "Liste en cours"), ("error", "Panne"), ("held", "Retenu ici")):
+        grey(f"état « {state} » dit", said, primitives_state=state, primitives_text=said)
+
+    row = {"name": _ATTACH_EVIL, "title": None, "description": _ATTACH_EVIL}
+    many = [row | {"uri": f"https://learn.test/{n}", "mime_type": None} for n in range(4)]
+    _attach_state(
+        page,
+        lambda options: _attach_only(
+            options, "mslearn", resources=many, prompts=[row | {"arguments": []}]
+        ),
+    )
+    r.reload_app()
+    toggle.click()
+    learn = panel.locator('[data-server="mslearn"]')
+    r.check(
+        "Ce qui sort du poste : l'adresse de la ressource" in learn.inner_text()
+        and _ATTACH_EVIL in learn.inner_text()
+        and panel.locator("img").count() == 0,
+        "serveur public : ce qui sort est dit ; un nom en HTML reste du texte",
+    )
+    page.keyboard.press("Escape")
+    for n in range(3):
+        toggle.click()
+        learn.locator(".mcp-attach-item", has_text=f"https://learn.test/{n}").click()
+    r.check(
+        chips.count() == 3
+        and "Ce qui sort du poste" in page.locator("#mcp-joined").inner_text()
+        and page.locator("#mcp-joined img").count() == 0
+        and page.evaluate("() => window.__evil") is None,
+        "trois ressources publiques jointes : ce qui sort est dit avant l'envoi",
+    )
+    toggle.click()
+    fourth = learn.locator(".mcp-attach-item", has_text="https://learn.test/3")
+    r.check(
+        fourth.get_attribute("aria-disabled") == "true"
+        and "3 ressources au plus" in learn.inner_text(),
+        "la quatrième est refusée, raison écrite",
+    )
+    # `truncated` and `warning_text`, then a failure of the server (502), served too.
+    answers = [
+        (502, {"detail": f"Panne {_ATTACH_EVIL}"}),
+        (
+            200,
+            {
+                "server": "mslearn",
+                "prompt": _ATTACH_EVIL,
+                "text": "Texte du prompt",
+                "tokens": 4,
+                "estimated": False,
+                "truncated": {"tokens": 4, "total_tokens": 9, "estimated": False},
+                "warning_text": "Signalé par un garde-fou",
+            },
+        ),
+    ]
+    page.route(
+        "**/api/intentions/mcp_prompt",
+        lambda route: (lambda a: route.fulfill(status=a[0], json=a[1]))(answers.pop(0)),
+    )
+    learn.locator(".mcp-attach-group").last.locator(".mcp-attach-item").click()
+    panel.locator(".mcp-attach-fill").click()
+    failed = panel.locator(".mcp-attach-failed")
+    expect(failed).to_be_visible()
+    r.check(
+        failed.inner_text() == f"Panne {_ATTACH_EVIL}" and field.input_value() == "",
+        "échec du serveur : dit dans le formulaire, en texte",
+    )
+    panel.locator(".mcp-attach-fill").click()
+    expect(panel).to_be_hidden()
+    notes = page.locator("#mcp-joined").inner_text()
+    r.check(
+        field.input_value() == "Texte du prompt"
+        and "4 tokens gardés sur 9" in notes
+        and "Signalé par un garde-fou" in notes,
+        "texte coupé et signalement du garde-fou montrés",
+        _flat(notes)[:300],
+    )
+    page.unroute("**/api/intentions/mcp_prompt")
+
+    # (8) 390 px, projection, light and dark: whole in the window, no sideways scroll.
+    # At 390 px the five panes side by side leave no room to any: « Vue humain » alone, as there.
+    size = page.viewport_size
+    page.locator("section[data-pane='human'] .pane-focus").click()
+    for name, width, height, classes in (
+        ("390", 390, 844, ""),
+        ("390-projection", 390, 844, "projection"),
+        ("projection", 1280, 720, "projection"),
+        ("sombre", 1280, 720, "dark"),
+    ):
+        page.set_viewport_size({"width": width, "height": height})
+        page.evaluate(
+            """(c) => { const root = document.documentElement;
+            root.classList.toggle("projection", c === "projection");
+            root.dataset.theme = c === "dark" ? "dark" : "light"; }""",
+            classes,
+        )
+        # The bar at the bottom already overflows at 390 px: « + MCP » adds nothing to it.
+        wide = "document.documentElement.scrollWidth"
+        toggle.evaluate("e => (e.style.display = 'none')")
+        alone = page.evaluate(wide)
+        toggle.evaluate("e => (e.style.display = '')")
+        toggle.scroll_into_view_if_needed()
+        toggle.click()
+        box, line = panel.bounding_box(), field.bounding_box()
+        r.check(
+            box["x"] >= 0
+            and box["y"] >= 0
+            and box["x"] + box["width"] <= width
+            and box["y"] + box["height"] <= height
+            and line["width"] >= 120
+            and page.evaluate(wide) <= alone
+            and panel.evaluate("e => e.scrollWidth <= e.clientWidth"),
+            f"{name} : panneau entier dans la fenêtre, saisie lisible, sans défilement de côté",
+            f"{box} {line} page {alone} -> {page.evaluate(wide)}",
+        )
+        r.shot(f"s35-{name}")
+        page.keyboard.press("Escape")
+    page.locator("section[data-pane='human'] .pane-focus").click()
+    page.set_viewport_size(size)
+    page.unroute("**/api/state")
+    r.goto_app()
+
+
 def s_mcp_full(r: Run) -> None:
     seq = r.ev.mark()
     r.launch("mcp_full")
@@ -28665,6 +29064,7 @@ def s_quiz_prediction(r: Run) -> None:
     # 1. The prediction: over the composer, nothing sent before the answer.
     seq = r.ev.mark()
     page.fill("#composer-input", prompt)
+    filled = chat_height()  # S35: the field grew with the prompt, before any prediction
     page.press("#composer-input", "Enter")
     panel = page.locator("#prediction-panel")
     expect(panel).to_be_visible(timeout=5000)
@@ -28683,7 +29083,7 @@ def s_quiz_prediction(r: Run) -> None:
         str(box),
     )
     r.check(
-        abs(chat_height() - height) <= 1,
+        abs(chat_height() - filled) <= 1,
         "prédiction ouverte : la conversation garde sa hauteur",
         f"{height} -> {chat_height()}",
     )
@@ -30629,6 +31029,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("panes", s_panes),  # restes différés, story 6 (E033)
     ("h5", s_h5),
     ("mcp_full", s_mcp_full),
+    ("mcp_attach", s_mcp_attach),  # S35
     ("mcp_lazy", s_mcp_lazy),
     ("skills", s_skills),
     ("explain_simply", s_explain_simply),  # E5
