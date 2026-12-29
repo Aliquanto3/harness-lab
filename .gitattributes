@@ -6,3 +6,4 @@ src/harness_lab/compression/tiktoken/9b5ad71b2ce5302211f9c61530b329a4922fc6a4 -t
 install.sh text eol=lf
 # cmd.exe reads install.bat: keep CRLF.
 install.bat text eol=crlf
+_bmad-output/implementation-artifacts/run-autonome.md merge=union
