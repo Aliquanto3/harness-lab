@@ -16,8 +16,10 @@
 set -euo pipefail
 
 # Memes valeurs que README.md (une seule source de verite : voir tests/test_installers.py)
-QWEN_URL="https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf"
+QWEN_URL="https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf"
 QWEN_FILE="Qwen3.5-2B-Q4_K_M.gguf"
+# Revision epinglee (1 280 835 840 octets) ; empreinte verifiee avant le nom definitif.
+QWEN_SHA256="aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
 # Modeles locaux facultatifs : une seule table, lue par HARNESS_LAB_MODELS. Une ligne par modele :
 # identifiant|fichier|taille|licence|sha256|url (revision epinglee).
 OPTIONAL_MODELS="qwen3.5-0.8b|Qwen3.5-0.8B-Q4_K_M.gguf|0,5 Go|Apache-2.0|bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517|https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf
@@ -287,6 +289,7 @@ if [ ! -f "$MODEL_PATH" ]; then
     echo "Telechargement du modele Qwen (1,3 Go)..."
     # Telechargement vers .part puis renommage : une coupure ne laisse pas un faux modele.
     curl -fL -o "$MODEL_PATH.part" "$QWEN_URL"
+    verify_sha256 "$MODEL_PATH.part" "$QWEN_SHA256"
     mv -f "$MODEL_PATH.part" "$MODEL_PATH"
 else
     echo "Modele Qwen deja present, pas de nouveau telechargement."

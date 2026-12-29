@@ -28,9 +28,7 @@ from harness_lab import config
 
 ROOT = config.repo_root()
 README_TEXT = (ROOT / "README.md").read_text(encoding="utf-8")
-QWEN_URL_RE = re.compile(
-    r"https://huggingface\.co/unsloth/Qwen3\.5-2B-GGUF/resolve/main/[^\s)\"']+"
-)
+QWEN_URL_RE = re.compile(r"https://huggingface\.co/unsloth/Qwen3\.5-2B-GGUF/resolve/[^\s)\"']+")
 
 
 def _qwen_url(text: str) -> str:
@@ -40,12 +38,25 @@ def _qwen_url(text: str) -> str:
 
 
 README_QWEN_URL = _qwen_url(README_TEXT)
+# Hugging Face Hub public API: commit of unsloth/Qwen3.5-2B-GGUF and LFS oid of the file.
+QWEN_REVISION = "f6d5376be1edb4d416d56da11e5397a961aca8ae"
+QWEN_SHA256 = "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
 
 
 @pytest.mark.parametrize("name", ["install.ps1", "install.sh"])
 def test_installer_reuses_readme_qwen_url(name: str) -> None:
     text = (ROOT / name).read_text(encoding="utf-8")
     assert _qwen_url(text) == README_QWEN_URL
+
+
+@pytest.mark.parametrize("name", ["install.ps1", "install.sh", "docs/installation.md"])
+def test_qwen_revision_is_pinned(name: str) -> None:
+    text = (ROOT / name).read_text(encoding="utf-8")
+    assert _qwen_url(text) == (
+        "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/"
+        f"{QWEN_REVISION}/Qwen3.5-2B-Q4_K_M.gguf"
+    )
+    assert "Qwen3.5-2B-GGUF/resolve/main/" not in text
 
 
 def test_install_bat_delegates_to_install_ps1() -> None:
@@ -486,6 +497,7 @@ LABELS = {
 }
 ALL_LABELS = ", ".join(LABELS.values())
 WITNESS_BYTES = b"petit faux temoin"
+QWEN_BYTES = b"petit faux Qwen complet"
 BASE_SYNC = ["sync", "--locked", "--inexact"]
 FULL_SYNC = ["sync", "--locked", "--all-extras", "--inexact"]
 CHECKS = [["sync", "--locked", "--extra", e, "--inexact", "--check", "-qq"] for e in LABELS]
@@ -568,19 +580,24 @@ def test_install_sh_has_no_bash_4_syntax() -> None:
 
 @pytest.fixture
 def witness_server():
-    """The witness model's host: a real HTTP server on 127.0.0.1, which counts its requests."""
+    """The models' host: a real HTTP server on 127.0.0.1, which counts its requests."""
     hits: list[str] = []
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
             hits.append(self.path)
-            cut = self.path == "/cut.gguf"  # the connection closes halfway
-            found = cut or self.path == "/witness.gguf"
-            self.send_response(200 if found else 404)
-            self.send_header("Content-Length", str(len(WITNESS_BYTES) if found else 0))
+            body = {
+                "/witness.gguf": WITNESS_BYTES,
+                "/cut.gguf": WITNESS_BYTES,  # the connection closes halfway
+                "/qwen.gguf": QWEN_BYTES,
+                "/qwen-cut.gguf": QWEN_BYTES,
+                "/qwen-short.gguf": QWEN_BYTES[:5],  # truncated, yet a successful response
+            }.get(self.path)
+            self.send_response(404 if body is None else 200)
+            self.send_header("Content-Length", str(len(body or b"")))
             self.end_headers()
-            if found:
-                self.wfile.write(WITNESS_BYTES[:5] if cut else WITNESS_BYTES)
+            if body is not None:
+                self.wfile.write(body[:5] if "cut" in self.path else body)
 
         def log_message(self, *args):
             pass
@@ -623,6 +640,8 @@ class Installer:
         [file] = WITNESS["files"]
         self.patch(file["url"], witness_url)
         self.patch(file["sha256"], _sha256(WITNESS_BYTES))
+        self.patch(README_QWEN_URL, witness_url.replace("/witness.gguf", "/qwen.gguf"))
+        self.patch(QWEN_SHA256, _sha256(QWEN_BYTES))
 
     def patch(self, old: str, new: str) -> None:
         text = self.script.read_bytes().decode("utf-8")
@@ -793,6 +812,91 @@ def test_failing_witness_still_launches(make_installer, witness_server, fault) -
     assert [p.name for p in installer.models.iterdir()] == [config.DEFAULT_MODEL_FILE]
     if fault == "sha256":
         assert "Empreinte SHA-256 non conforme" in _one_line(result)
+
+
+def test_absent_qwen_is_downloaded_and_checked(make_installer, witness_server) -> None:
+    installer = make_installer()
+    model = installer.models / config.DEFAULT_MODEL_FILE
+    model.unlink()
+    result = installer.run(minimal="option")
+    assert result.returncode == 0, result.stderr
+    assert model.read_bytes() == QWEN_BYTES
+    assert witness_server[1] == ["/qwen.gguf"]
+    assert [p.name for p in installer.models.iterdir()] == [config.DEFAULT_MODEL_FILE]
+
+
+@pytest.mark.parametrize("fault", ["short", "cut"])
+def test_truncated_qwen_is_refused(make_installer, witness_server, fault) -> None:
+    installer = make_installer()
+    model = installer.models / config.DEFAULT_MODEL_FILE
+    model.unlink()
+    installer.patch("/qwen.gguf", f"/qwen-{fault}.gguf")
+    result = installer.run(launch=True)
+    assert result.returncode != 0
+    assert not model.exists()
+    assert witness_server[1] == [f"/qwen-{fault}.gguf"]
+    # Nothing after the base: neither extras, witness nor launch.
+    assert installer.args() == [BASE_SYNC]
+    if fault == "short":
+        assert "Empreinte SHA-256 non conforme" in _one_line(result)
+        assert list(installer.models.iterdir()) == []
+
+
+def test_present_qwen_is_neither_removed_nor_downloaded_again(
+    make_installer, witness_server
+) -> None:
+    # A file of the user's own, whose SHA-256 is not the pinned one.
+    installer = make_installer()
+    result = installer.run()
+    assert result.returncode == 0, result.stderr
+    assert (installer.models / config.DEFAULT_MODEL_FILE).read_bytes() == b"faux Qwen"
+    assert witness_server[1] == ["/witness.gguf"]
+
+
+@needs_windows
+@pytest.mark.parametrize("code", [0, 7])
+def test_install_ps1_uv_install_with_redirected_output(tmp_path, witness_server, code) -> None:
+    # uv's installer writes on stderr: with `*> file`, that must not stop the script.
+    installer = Installer("ps1", tmp_path, witness_server[0])
+    bin_dir = tmp_path / "bin"
+    uv_dir = tmp_path / "uv-home"
+    uv_dir.mkdir()
+    (bin_dir / "uv.cmd").rename(uv_dir / "uv.cmd")
+    (bin_dir / "fake_uv.py").rename(uv_dir / "fake_uv.py")
+    # Stands in for the `powershell -c "irm ... | iex"` child: nothing is fetched.
+    (bin_dir / "powershell.cmd").write_text(
+        f"@echo progression 1>&2\r\n@exit /b {code}\r\n", "ascii", newline=""
+    )
+    system = Path(os.environ["SystemRoot"]) / "System32"
+    path = os.pathsep.join([str(bin_dir), str(system)])
+    assert shutil.which("uv", path=path) is None
+    log = tmp_path / "install.log"
+    command = (
+        f"& '{installer.script}' -InstallDir '{installer.project}' -DataDir '{installer.data}' "
+        f"-UvInstallDir '{uv_dir}' -Minimal -NoLaunch *> '{log}'"
+    )
+    result = subprocess.run(
+        [
+            shutil.which("powershell"),
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            command,
+        ],
+        capture_output=True,
+        text=True,
+        env={**_clean_env(), "PATH": path, "FAKE_UV_LOG": str(installer.log)},
+        timeout=90,
+    )
+    out = " ".join(log.read_text("utf-16").split())
+    assert "progression" in out
+    if code:
+        assert result.returncode != 0
+        assert installer.args() == []
+    else:
+        assert result.returncode == 0, result.stderr + out
+        assert installer.args() == [BASE_SYNC]
 
 
 def test_disk_too_small_for_the_base_stops_before_anything(make_installer, witness_server) -> None:
