@@ -405,3 +405,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:34 · S30 · CI · verte · 01564683
 - 2026-12-29 22:34 · S30 · fusion · PR #362 MERGED · 655ba7e0
 - 2026-12-29 22:34 · Z6 · dev · lancé (Sonnet), hl-w2 : défauts RAG et Sécurité relevés pendant le run · 655ba7e0
+- 2026-12-29 22:43 · S35 · review · passe 1 : 1 high (conversation réduite à 0 px) et 1 medium corrigés, 4 nits, 2 rejetés, E2E 815/815 ; contrôle ciblé (Haiku) ; déjà là avant : saisie de 26 px à 390 px, conversation de 76 px en projection à quatre volets · 1cd05a98
