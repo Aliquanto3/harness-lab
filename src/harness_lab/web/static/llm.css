@@ -2417,6 +2417,11 @@ s.llm-transfo-token {
     min-width: 3.6em;
   }
 
+  .llm-output-knobs .llm-actions .llm-button-secondary {
+    flex: 0 1 auto;
+    white-space: normal;
+  }
+
   .llm-output-knobs .llm-actions {
     flex-wrap: wrap;
   }

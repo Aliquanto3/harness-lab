@@ -14483,6 +14483,7 @@ def _lab_witness_late(r: Run) -> None:
     this one alone."""
     page = r.page
     own = page.locator("#token-chips .token-chip:not(.is-example)")
+    draw = page.locator("#llm-step-button")  # enabled: nothing under way
     cut = len(_MONTHS.encode())
     page.press("#llm-prompt", "End")
     page.keyboard.type("x")
@@ -14522,13 +14523,13 @@ def _lab_witness_late(r: Run) -> None:
     page.click("#tokenize-button")
     tag = page.locator("#output-tag")
     expect(tag).not_to_have_class(re.compile("is-example"), timeout=10_000)
-    r.wait_idle()
-    other = page.context.new_page()
+    expect(draw).to_be_enabled(timeout=10_000)
+    other = page.context.browser.new_page()
     try:
         seq = r.ev.mark()
         other.goto(f"{r.stack.app_url}/llm")
         r.ev.wait("llm_generation_ended", seq, timeout=15)
-        r.wait_idle()
+        expect(draw).to_be_enabled(timeout=10_000)
         seq = r.ev.mark()
         other.fill("#llm-prompt", "Onglet deux")
         other.click("#tokenize-button")
@@ -14539,12 +14540,12 @@ def _lab_witness_late(r: Run) -> None:
         shown = other.locator("#token-chips .token-chip:not(.is-example)").count()
     finally:
         other.close()
-    r.wait_idle()
+    expect(draw).to_be_enabled(timeout=10_000)
     kept = own.count(), tag.inner_text(), page.inner_text("#llm-step-status")
     seq = r.ev.mark()
     _set_live(r, "temperature", 1.2)
     read = r.ev.wait("llm_generation_started", seq, timeout=10)["payload"]
-    r.wait_idle()
+    expect(draw).to_be_enabled(timeout=10_000)
     r.check(
         shown == len(b"Onglet deux")
         and kept[0] == cut
@@ -14555,7 +14556,6 @@ def _lab_witness_late(r: Run) -> None:
         "deux onglets : chacun garde son texte et ses tokens ; un réglage bougé relit le sien",
         f"{shown} · {kept} · {read['prompt']}",
     )
-    page.fill("#llm-prompt", _MONTHS)  # the shared draft too
 
 
 def _lab_witness_screen(r: Run) -> None:
@@ -15964,6 +15964,14 @@ class _LoopLab(_LiveLab):
         # asks by itself on its load is refused (the example stays until a click).
         self.peeks: list[dict[str, Any]] = []
         self.refuse_tokenize = not exact
+        self.cuts = 0  # the last `llm_tokenized` batch's request, ids unique as the session's
+
+    def add_batch(self, *events: tuple[str, dict[str, Any]]) -> None:
+        # A cut answers the last request asked, or the next one (a batch ready before the click).
+        if any(kind == "llm_tokenized" for kind, _ in events):
+            self.cuts = max(len(self.tokenizes), self.cuts + 1)
+        cut = {"request_id": f"llm{500 + self.cuts}"}
+        super().add_batch(*((k, p | cut if k == "llm_tokenized" else p) for k, p in events))
 
     def lab(self, route) -> None:  # noqa: ANN001
         if not self.exact:
@@ -15985,7 +15993,7 @@ class _LoopLab(_LiveLab):
             route.fulfill(status=409, json={"detail": "Pas encore (e2e)."})
             return
         self.tokenizes.append(route.request.post_data_json)
-        route.fulfill(json={"request_id": _LIVE_ID})
+        route.fulfill(json={"request_id": f"llm{500 + len(self.tokenizes)}"})
 
     def step(self, route) -> None:  # noqa: ANN001
         asked = route.request.post_data_json
@@ -17722,7 +17730,10 @@ def _llm_loop_bos(r: Run, live: _LoopLab) -> None:
     page = r.page
     payload = _loop_tokenized(_LOOP_DENSE_HEADER)
     payload["bos_token"] = "<bos>"
+    cut = page.locator("#tokenize-button")
+    expect(cut).to_be_enabled(timeout=10_000)
     live.add_batch(("llm_tokenized", payload))
+    cut.click()
     live.release()
     bos = page.locator("#token-bos")
     expect(bos).to_be_visible(timeout=10_000)
@@ -17737,7 +17748,9 @@ def _llm_loop_bos(r: Run, live: _LoopLab) -> None:
         "INPUT, modèle qui demande le BOS : une phrase le nomme, puces et compteurs inchangés",
         f"{said!r} · {counts!r}",
     )
+    expect(cut).to_be_enabled(timeout=10_000)
     live.add_batch(("llm_tokenized", _loop_tokenized(_LOOP_DENSE_HEADER)))
+    cut.click()
     live.release()
     expect(bos).to_be_hidden(timeout=10_000)
 
