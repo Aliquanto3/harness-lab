@@ -1802,15 +1802,13 @@ mcp:
   to_server: "Client MCP → serveur"
   from_server: "Serveur → client MCP"
   panes:
-    servers: "Serveurs et commandes"
-    seq: "Séquence"
-    model: "Ce que le modèle voit"
-    arch: "Architecture"
+    servers: "Se connecter"
+    seq: "Les échanges"
+    model: "Ce que le harnais voit"
   subtitles:
-    servers: "Choisissez un serveur, puis ce que vous lui demandez"
+    servers: "Choisissez un serveur"
     seq: "Qui parle à qui, dans l'ordre"
-    model: "Ce qui entre dans son contexte, et son poids"
-    arch: "Où tourne chaque pièce, et par quel transport"
+    model: "Ce que le serveur propose, et ce qu'en lit le modèle"
   tokens:
     one: "{n} token"
     other: "{n} tokens"
@@ -1837,7 +1835,7 @@ mcp:
     connected: "connecté"
     unreachable: "injoignable"
     failed_note: "La connexion a échoué : {reason} Le glossaire, local, reste disponible."
-    hint: "Une fois connecté, choisissez ici un outil, une ressource ou un prompt."
+    hint: "Une fois connecté, choisissez un outil, une ressource ou un prompt dans la fenêtre 3."
     not_connected: "Connectez-vous d'abord à ce serveur."
     nothing_to_stop: "Rien à arrêter : aucun échange de l'atelier en cours."
     sending: "Demande envoyée…"
@@ -2048,6 +2046,8 @@ mcp:
       one: "↓ {n} nouveau message"
       other: "↓ {n} nouveaux messages"
   model:
+    title: "Ce que le modèle voit"
+    lead: "Ce qui entre dans son contexte, et son poids"
     listing: "Liste des outils en cours…"
     failed: "La connexion à {server} a échoué : aucun outil listé."
     doc_mode: "Documentation des outils envoyée"
@@ -2084,6 +2084,9 @@ mcp:
     prompt_sent: "Envoyés au modèle comme votre message."
     refused: "Non envoyé au serveur"
   arch:
+    title: "Architecture"
+    lead: "Où tourne chaque pièce, et par quel transport :"
+    enlarge: "Agrandir le schéma"
     view: "Vue de l'architecture"
     before: "Avant MCP"
     after: "Avec MCP"
