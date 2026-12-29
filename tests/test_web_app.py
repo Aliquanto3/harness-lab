@@ -709,7 +709,7 @@ def test_other_models_route_lists_the_registry_without_loading_anything(monkeypa
     answer = client.get("/api/other_models")
     assert answer.status_code == 200
     body = answer.json()
-    assert set(body) == {"categories", "models", "undeclared"}
+    assert set(body) == {"batch", "categories", "models", "undeclared"}
     assert [c["id"] for c in body["categories"]] == [
         "embedding",
         "reranking",

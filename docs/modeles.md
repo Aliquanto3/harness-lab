@@ -575,9 +575,9 @@ conversation). Une ligne de l'onglet LLM y renvoie, avec le nombre de modèles s
 
 ### Les catégories
 
-Chaque modèle a sa carte : son rôle, qui s'en sert, sa taille, sa mémoire, sa licence et son état
-(« Actif », « Disponible », « À télécharger », « Téléchargement en cours » ou « Indisponible »,
-avec la raison). Les cartes sont rangées en cinq catégories :
+Chaque modèle a sa carte : sa taille, son hébergement et son état (« Actif », « Disponible »,
+« À télécharger », « Téléchargement en cours » ou « Indisponible », avec la raison). Son nom ouvre
+un tiroir de détail : son rôle, qui s'en sert, sa mémoire et sa licence. Les cartes sont rangées en cinq catégories :
 - **Embedding** (plongement) : transforme un texte en nombres pour retrouver les extraits
   proches. Il sert à la recherche (RAG, la recherche dans les documents avant de répondre).
 - **Reranking** (second tri) : relit chaque extrait trouvé avec la question et les remet dans
@@ -585,8 +585,8 @@ avec la raison). Les cartes sont rangées en cinq catégories :
 - **Décision** : juge si un extrait répond à la question. Il sert à deux choix : quelle voie
   prendre (le routeur) et si la réponse s'appuie bien sur les extraits (le contrôle
   d'ancrage), tous deux dans le mode System One du Harnais (le mode qui décide avec de petits modèles). Un petit classifieur local, ou
-  l'API de décision d'OpenRouter, hors du poste. Elle emploie la clé OpenRouter enregistrée dans
-  l'onglet LLM, sinon la variable `OPENROUTER_API_KEY`, sinon, sous Windows, la même variable dans le
+  l'API de décision d'OpenRouter, hors du poste. Elle emploie la clé OpenRouter enregistrée sur sa
+  carte ou dans l'onglet LLM (c'est la même), sinon la variable `OPENROUTER_API_KEY`, sinon, sous Windows, la même variable dans le
   registre de l'utilisateur.
 - **Garde-fous** : repère les consignes cachées dans un texte (injections de prompt), les
   propos toxiques et les données personnelles.
@@ -641,6 +641,13 @@ Un modèle « À télécharger » a un bouton « Télécharger » sur sa carte, 
 téléchargement. Un seul téléchargement à la fois : les autres boutons sont grisés (« Un
 téléchargement est déjà en cours. »). Si le téléchargement échoue, le détail est dans le journal
 des événements, en bas d'Orchestration.
+
+En tête de l'onglet, « Tout télécharger » prend les modèles un par un, après avoir écrit leur nombre
+et la taille totale, et après avoir vérifié la place pour le tout. La page dit où elle en est (par exemple 2 sur 4), un échec
+n'arrête pas la suite et il est nommé à la fin ; « Arrêter » arrête le fichier en cours, les
+suivants ne partent pas et les modèles finis restent. Ne sont pas compris, avec leur raison
+écrite : un modèle sous licence à accepter, un modèle dont un extra manque, et le classifieur de
+décision local quand une clé OpenRouter est enregistrée.
 
 Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, mode
 Composer de l'onglet 1, Construire, dans l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le
