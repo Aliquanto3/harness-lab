@@ -262,3 +262,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:02 · S26 · review · passe 1 : 1 high (test rag_erasure), 3 medium corrigés ; contrôle ciblé des correctifs lancé (Haiku) · 5eab6116
 - 2026-12-29 18:02 · S31 · dev · lancé (Sonnet), empilé sur la branche de S26 · 5eab6116
 - 2026-12-29 18:03 · S21 · dev · fini, 70 vérifications E2E, 0 échec ; prix Groq livré peut-être périmé (0,15/0,60 déclaré, 0,33/0,71 lu) · 5386f148
+- 2026-12-29 18:03 · S21 · PR · #349 ouverte, second avis lancé (Haiku) · 5386f148
