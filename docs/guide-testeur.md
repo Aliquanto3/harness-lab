@@ -21,7 +21,7 @@ Sur un réseau d'entreprise, tapez d'abord `$env:UV_SYSTEM_CERTS = "1"`. En cas 
 | 3 | Atelier Harnais | Allumer la brique Outils, reposer la même question | Appel de `get_datetime` visible pas à pas ; les quatre volets restent cohérents |
 | 4 | Atelier Harnais | Enchaîner 2 ou 3 scénarios du programme (mémoire, RAG, skills…) | Consignes claires, prompts proposés utiles |
 | 5 | Atelier LLM | Taper une phrase | Tokens, vecteurs, probabilités et token tiré lisibles |
-| 6 | Atelier RAG | Télécharger les modèles demandés, appliquer un préréglage, poser une question | Étapes d'indexation et de requête compréhensibles ; coûts affichés |
+| 6 | Atelier RAG | Lire « 0 Découvrir », puis dans « 1 Construire » : télécharger les modèles demandés, appliquer un préréglage, poser une question | Étapes d'indexation et de requête compréhensibles ; coûts affichés |
 | 7 | Atelier MCP | Lancer un échange | Les messages JSON-RPC se suivent |
 | 8 | Sécurité | Parcourir la matrice des risques et les garde-fous | Textes compréhensibles, cohérents avec ce qu'on a vu |
 | 9 | Langue | Passer en anglais puis en allemand | Aucun texte resté en français, aucune clé brute affichée |

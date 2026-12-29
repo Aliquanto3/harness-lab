@@ -2,13 +2,6 @@
 # stage, option and param ids, same placeholders. Validated by harness_lab.rag.lab.RagLabContent.
 
 title_text: "RAG workshop: search, then answer"
-intro_text: >-
-  Retrieval-augmented generation (RAG) makes the model answer from passages found in the
-  documents of the Exemplia corpus. Indexing first splits these documents into chunks and
-  stores their embeddings in a vector store; for each question, the query finds the useful
-  chunks there and places them in the model's prompt. Run the pipeline on a question to see
-  what each step receives, produces and costs, in a sandbox that does not change the
-  workshop's search brick.
 busy_text: "Unavailable for now: {raison}"
 
 chain_title_text: "The RAG pipeline, step by step"
@@ -657,12 +650,50 @@ anchors:
 # V1.2 story 4: the view tabs, the prepared question, the comparison of two runs.
 tabs:
   label_text: "Workshop views"
+  discover_text: "Discover"
   build_text: "Build"
   compare_text: "Compare runs"
   evaluate_text: "Evaluate"
   attack_text: "Attack"
   sheets_text: "Reference"
   soon_text: "{name}: coming soon."
+# S26: the « 0 Discover » tab. The question shown is `default_question_text`; both answers are
+# written ahead and marked `example_text`.
+discover:
+  lead_text: >-
+    We want to ask a model a question. The answer is not in its memory: it is in our documents.
+    Retrieval-augmented generation (RAG) brings it to the model.
+  alone_title_text: "The model alone"
+  alone_answer_text: "“It depends on the company, often two or three days.”"
+  alone_note_text: "It has never read Exemplia's agreement. It is guessing."
+  rag_title_text: "The model with our documents: RAG"
+  same_question_text: "The same question"
+  rag_answer_text: "“Up to 3 days a week, after 2 months of onboarding.”"
+  rag_note_text: "The harness found the right passage and slipped it into the prompt."
+  example_text: "Example"
+  docs_title_text: "The documents: {count} files of a fictitious company, Exemplia"
+  docs_help_text: "Text files in Markdown format (.md), about {words} words in all. Click a file to read it."
+  files_label_text: "Files"
+  set_aside_text: "set aside for the attacks"
+  hr_only_text: "restricted to HR"
+  copy_changed_text: >-
+    Your work copy of the corpus differs: the text shown here is that of the delivered corpus.
+  failed_text: "The documents cannot be read for now."
+  example_doc_id: teletravail
+  highlight_text: "up to 3 days a week"
+  topics:
+    access_text: "Access and passwords"
+    incidents_text: "Incidents and continuity"
+    hr_text: "Human resources"
+    messaging_text: "Email"
+    data_text: "Data and AI"
+    vendors_text: "Suppliers"
+  next_title_text: "What happens next, in two stages"
+  indexing_title_text: "Indexing: sort, only once"
+  indexing_text: "Cut the documents into passages, then file them by meaning to find them fast."
+  retrieval_title_text: "Retrieval: search, at each question"
+  retrieval_text: "Find the useful passages, add them to the prompt, let the model answer."
+  next_text: "You will see both in {tab:build}"
 todo:
   build_text: "To do here: pick a question and a chain, then run it to see each step."
   compare_text: "Pin a run, change one setting, run again, then compare."
