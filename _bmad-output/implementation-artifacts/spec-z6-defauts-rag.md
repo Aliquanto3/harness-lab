@@ -11,7 +11,7 @@ Cinq défauts relevés pendant le run du lot S : pièges des juges dits « enreg
 
 ## Revue
 
-### Passe 1 (2026-12-29, SHA revu f6f6a5b4 : f1ae99ac et `origin/main` fusionné, CI de f1ae99ac en cours)
+### Passe 1 (2026-12-29, SHA revu f6f6a5b4 : f1ae99ac et `origin/main` fusionné, CI verte sur f1ae99ac)
 
 Complexité : 0 constat (`rag_lab_state` parcourt le journal une fois de plus, à la lecture de la page seulement).
 
