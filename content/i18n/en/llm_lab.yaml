@@ -6,8 +6,10 @@ intro_text: >-
   An LLM (Large Language Model) is the model that writes the text.
   No bricks here: no system prompt, no history, no tools, no memory. We look at what the
   model does by itself: split the text into tokens, turn them into vectors, then produce
-  an answer, token by token. This screen works on the workshop's active model, without
-  touching its conversation.
+  an answer, token by token. The Input and the Output calculate with the reference
+  model, a small fixed model; the Transformation shows measurements made in advance in that same model;
+  generation and “Around the model” use the workshop's active model, without touching its
+  conversation.
 change_model_text: "Change model in the workshop"
 active_model_text: "Active model"
 no_model_text: "No active model: choose one in the workshop."
@@ -49,7 +51,7 @@ sections:
     answers_text:
       - "Because the next token is drawn at random among the candidates, according to their probability. Another draw can give another token, then another continuation."
       - "Only the draw. The model computes the same scores; the temperature changes how the chances are drawn from them: low, it tightens them on the best candidates, high, it spreads them."
-      - "Top-k keeps a fixed number of candidates, top-p keeps a group that adds up to a given probability, min-p drops those too far below the most probable one."
+      - "Top-k keeps a fixed number of candidates, top-p keeps a group that adds up to a given probability, min-p drops those too far below the most probable one. The three settings are at step 3, hidden in the “Essential” view: click {complet} to show them."
       - "Set the temperature to 0: a local model then always takes the most probable token. With a cloud provider, nothing guarantees it."
   loading:
     title_text: "Loading the model"
@@ -81,8 +83,8 @@ sections:
   generation:
     title_text: "Generation"
     intro_text: >-
-      The model produces its answer one token at a time: each token drawn is read back to
-      draw the next one.
+      The active model answers the text of step 1, with the settings of step 3, one token at a
+      time: each token drawn is read back to draw the next one.
     questions_text:
       - "Why does the answer come token by token?"
       - "Could the model have chosen another token at this point?"
@@ -114,7 +116,7 @@ stages:
   input:
     title_text: "Input"
     subtitle_text: "the text becomes numbers"
-    tag_text: "Real · the model's tokenizer"
+    tag_text: "Real · reference model: {modele}"
     link_text: "the identifiers go into the model"
     rows:
       text_text: "Text"
@@ -146,20 +148,17 @@ stages:
     column_label_text: "{texte} → token {token} → identifier {id}"
     produced_label_text: "{texte} → token {token} → identifier {id}, drawn by the engine and added at the end"
     bos_text: "Before these tokens, the engine also reads {bos}: the begin-of-text token this model asks for."
-    example_tag_text: "Example · illustrative tokens"
+    example_tag_text: "Example · recorded with Granite 4.0 350M"
     example_text: >-
-      Example: a text split as a tokenizer would, with illustrative ids. Split your text: its
-      real tokens will replace these.
-    example_cloud_text: >-
-      An example of splitting, not this model's: its tokenizer is at its provider. For your
-      text, HarnessLab only gives the estimate alongside.
+      Example recorded with Granite 4.0 350M: the split of “La capitale de la France est la ville de”.
+      Split your text: its real tokens will replace these.
+    example_tokens: ["La", " capit", "ale", " de", " la", " France", " est", " la", " ville", " de"]
+    example_ids: [8921, 61510, 1604, 409, 1208, 9822, 1826, 1208, 39973, 409]
   transfo:
     title_text: "Transformation"
     subtitle_text: "what each layer (a stage of computation) does with the sentence"
     tag_text: "Measured in advance · not live"
     link_text: "the last token's sheet is compared with the whole vocabulary"
-    example_tokens: ["Hello", ",", " how", " are", " you"]
-    example_ids: [9707, 11, 1246, 525, 498]
     source_text: >-
       Values measured in advance, on {date}, in {modele}, the reference model (file {fichier}), on
       three fixed sentences. Nothing is computed live here, and the active model changes nothing
@@ -428,7 +427,7 @@ stages:
   output:
     title_text: "Output"
     subtitle_text: "from the vector to the next token"
-    tag_text: "Real · probabilities and draw"
+    tag_text: "Real · reference model: {modele}"
     steps:
       logits:
         title_text: "Logits."
@@ -475,24 +474,30 @@ stages:
     help_text: "What this setting does"
     tokenize_first_text: "First split this text into tokens (stage 1)."
     example:
-      tag_text: "Example · illustrative probabilities"
-      note_text: "An illustrative example, not the model's computation: the settings move it as they move the real draw."
-      unsupported_text: "It only moves the example."
+      tag_text: "Example · recorded with Granite 4.0 350M"
+      note_text: "Example recorded with Granite 4.0 350M on “La capitale de la France est la ville de”, not the computation of your text: the settings move it as they move the real draw."
       drawn_text: "example"
       chip_label_text: "{texte}, drawn in the example"
       candidates:
-        - {text: "?", p: 0.48}
-        - {text: " doing", p: 0.17}
-        - {text: " today", p: 0.09}
-        - {text: ",", p: 0.06}
-        - {text: "!", p: 0.04}
-        - {text: " all", p: 0.03}
-      tail: 0.13
+        - {text: " Paris", p: 0.774}
+        - {text: " Lyon", p: 0.062}
+        - {text: " Mon", p: 0.019}
+        - {text: " Marseille", p: 0.019}
+        - {text: " Str", p: 0.016}
+        - {text: " N", p: 0.016}
+      tail: 0.094
 
 tokenization:
   prompt_label_text: "Text to split"
-  placeholder_text: "Write a text, for example: Hello, how are you?"
-  default_text_text: "Hello, how are you?"
+  placeholder_text: "Write a text, for example: La capitale de la France est la ville de"
+  default_text_text: "La capitale de la France est la ville de"
+  examples_label_text: "Example texts:"
+  example_texts: ["La capitale de la France est la ville de", "Janvier, février, mars,"]
+  counter_text: "{n} / {max}"
+  ready_text: "{tokens}. Step 2 is ready."
+  ready_link_text: "Go down to the Transformation"
+  loading_witness_text: "Loading the reference model, then splitting…"
+  witness_missing_text: "Splitting unavailable: the reference model cannot compute. The reason is at step 3, Output."
   button_text: "Split into tokens"
   running_text: "Splitting…"
   token_noun:
@@ -510,9 +515,6 @@ tokenization:
     Special token: a template marker (start or end of a message), read as a single token.
   blanks_text: "␣ marks a space, ↵ a line break: they are tokens like any other."
   exact_text: "Exact split, by the active model's tokenizer."
-  estimate_text: >-
-    Harness estimate: ≈ {estimation_phrase} ({caracteres_phrase}, at {ratio} characters per
-    token).
   empty_text: "Split a text: its tokens will appear here."
 
 vectorization:
@@ -662,9 +664,8 @@ distribution:
     HarnessLab works out again which ones stay in the running and each one's chance of being
     drawn, without a new generation. The model probability does not move.
   empty_text: >-
-    Draw the next token, below. Generate an answer with “Show the candidate tokens” ticked
-    (stage 4): the candidates of its first token will appear here too.
-  token_text: "Token {index} of the last generation (A for a comparison): {texte}. Click another chip in stage 4 to choose it."
+    Split your text (step 1) or draw the next token, below: the reference model's candidates
+    will replace this example.
   probability_text: "Model probability"
   chance_text: "Chance of being drawn"
   dropped_text: "discarded"
