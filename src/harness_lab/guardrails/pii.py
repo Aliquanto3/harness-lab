@@ -50,6 +50,23 @@ _FR_PATTERNS = (
 _PHONE_CONTEXT = ["téléphone", "tél", "portable", "mobile", "joignable", "appeler", "numéro"]
 
 
+def _offline_email_recognizer():
+    """Presidio's e-mail recognizer checks the domain with `tldextract`, whose default fetches
+    the public suffix list from publicsuffix.org on first use (refused by the network guard:
+    the whole verdict then failed, and nothing was masked). The copy shipped in the package is
+    read instead, without cache."""
+    import tldextract
+    from presidio_analyzer.predefined_recognizers import EmailRecognizer
+
+    extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+
+    class OfflineEmailRecognizer(EmailRecognizer):
+        def validate_result(self, pattern_text: str) -> bool:
+            return extract(pattern_text).fqdn != ""
+
+    return OfflineEmailRecognizer(supported_language="fr")
+
+
 def _build_analyzer():
     from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
     from presidio_analyzer.nlp_engine import NlpEngineProvider
@@ -70,6 +87,11 @@ def _build_analyzer():
             supported_language="fr",
         )
         analyzer.registry.add_recognizer(recognizer)
+    analyzer.registry.remove_recognizer("EmailRecognizer", language="fr")
+    analyzer.registry.add_recognizer(_offline_email_recognizer())
+    # An address of a page is not personal data, and Presidio reads one in a file name
+    # (« faq_mots_de_passe.md » : `.md` is a domain), which blocked a harmless prompt.
+    analyzer.registry.remove_recognizer("UrlRecognizer", language="fr")
     # The built-in phone recognizer has no FR region and English context words only.
     analyzer.registry.add_recognizer(
         PhoneRecognizer(supported_language="fr", supported_regions=("FR",), context=_PHONE_CONTEXT)

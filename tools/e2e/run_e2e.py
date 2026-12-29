@@ -12911,6 +12911,7 @@ def s_model_catalog(r: Run) -> None:
     # declared without a key, come in the table's order before.
     expected = [
         "Sur ce poste · Qwen (Alibaba)",
+        "Réseau · Qwen (Alibaba)",  # I15: Scaleway's Qwen preset
         "Réseau · Gemma (Google)",
         "Réseau · Gemini (Google)",
         "Réseau · Mistral (Mistral AI)",
@@ -22274,8 +22275,8 @@ def _compaction_cache(r: Run) -> None:
 
 
 def s_cache_module(r: Run) -> None:
-    """V1.3 story 6 (CAP-6): the « Cache » module, 45 minutes, four scenarios
-    (the bilan is in the annex); the gestures are
+    """V1.3 story 6 (CAP-6): the « Cache » module, 30 minutes since E1, three scenarios
+    (the expiry and the bilan are in the annex); the gestures are
     in the instructions, nothing is scripted. On the fake local engine: two prompts of
     « Lire le cache » give a read part; « Casser le préfixe » (the system prompt switched off)
     gives the cause « message système modifié »; « Vider le cache » gives « cache vidé »."""
@@ -22285,10 +22286,11 @@ def s_cache_module(r: Run) -> None:
     module = next(m for m in content["program"] if "cache_read" in m["scenarios"])
     r.check(
         module["title_text"] == "Cache"
-        and module["duration_min"] == 45
-        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_expiry", "cache_claude"]
-        and content["annex"] == ["cache_bilan"],
-        "module « Cache » : 45 min, quatre scénarios ; « Lire un bilan » en annexe",
+        and module["duration_min"] == 30
+        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_claude"]
+        and [s for s in content["annex"] if s.startswith("cache_")]
+        == ["cache_expiry", "cache_bilan"],
+        "module « Cache » : 30 min, trois scénarios ; expiration et bilan en annexe",
         str(module),
     )
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake
@@ -25824,8 +25826,9 @@ def _bottom_bar_arrows(r: Run) -> None:
         f"{on_next} {after} {home} {end}",
     )
     # On the program's first scenario the first arrow is greyed and says why.
+    # Lot H (H2): the journeys come first in the picker; a scenario's value has no « : ».
     first = page.eval_on_selector_all(
-        "#scenario-picker option", "os => os.filter(o => o.value)[0].value"
+        "#scenario-picker option", "os => os.filter(o => o.value && !o.value.includes(':'))[0].value"
     )
     r.launch(first)
     time.sleep(0.5)
@@ -25894,7 +25897,8 @@ def s_barre_du_bas(r: Run) -> None:
     options = page.eval_on_selector_all(
         "#scenario-picker option", "os => os.map(o => [o.value, o.textContent.trim()])"
     )
-    longest = max((o for o in options if o[0]), key=lambda o: len(o[1]))
+    # A scenario, not a journey or a quiz (lot H: `journey:…`, `quiz:…`), which launches nothing.
+    longest = max((o for o in options if o[0] and ":" not in o[0]), key=lambda o: len(o[1]))
     for lang in ("fr", "de"):
         _switch_language(r, lang)
         r.launch(longest[0])
@@ -26968,7 +26972,8 @@ _CARD_BOXES_JS = """() => [...document.querySelectorAll('#cloud-models .model-ca
 _BRICKS_JS = """() => {
   const body = document.getElementById('bricks');
   const clipped = [...body.querySelectorAll('*')].filter((e) => e.getClientRects().length
-    && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible')
+    && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible'
+      && !e.classList.contains('sr-only'))  // S17: screen-reader text, clipped to 1 px
     .map((e) => `${e.className || e.tagName} ${e.scrollWidth}>${e.clientWidth}`);
   const edge = body.getBoundingClientRect().left + body.clientWidth;
   const wide = [...body.querySelectorAll('*')].filter((e) => e.getClientRects().length

@@ -179,3 +179,25 @@ def test_a_greyed_stepper_arrow_says_why(lang):
     diagram = _js("diagram.js")
     assert 't(atFirst ? "common.d3_ui.step_first" : "common.diagram.prev")' in diagram
     assert 't(atLast ? "common.d3_ui.step_last" : "common.diagram.next")' in diagram
+
+
+def test_the_workshops_buttons_stay_hidden_when_the_page_hides_them() -> None:
+    """Z3: `display: inline-flex` of the common button template beat the `hidden` attribute:
+    the RAG workshop's OTLP export showed with no collector configured."""
+    css = re.sub(r"/\*.*?\*/", "", _js("pages.css"), flags=re.S)
+    rules = [
+        ([s.strip() for s in selectors.split(",")], body.strip())
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+    ]
+    hidden = [rule for rule in rules if ".rag-button-secondary[hidden]" in rule[0]]
+    # The selectors exactly: a rule split by this one would hide every primary button.
+    assert hidden == [
+        (
+            [
+                ".rag-button-primary[hidden]",
+                ".rag-button-secondary[hidden]",
+                ".trifecta-go[hidden]",
+            ],
+            "display: none;",
+        )
+    ]

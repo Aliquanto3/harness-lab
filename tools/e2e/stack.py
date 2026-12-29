@@ -361,10 +361,23 @@ def closed_port() -> Iterator[int]:
         yield s.getsockname()[1]
 
 
+def _declared_key_envs() -> set[str]:
+    """The variables' names (never their values) that hold a provider's key."""
+    with (REPO / "harness-lab.toml").open("rb") as f:
+        cloud = tomllib.load(f)["cloud"]
+    entries = [*cloud.get("providers", []), *cloud.get("models", [])]
+    return {e["key_env"] for e in entries if "key_env" in e}
+
+
 def _env(data_dir: Path, proxy_port: int | None) -> dict[str, str]:
     """`proxy_port=None` (manual exploration with `--network`) keeps the workstation's
     proxies: the real network stays reachable."""
     env = dict(os.environ)
+    if proxy_port is not None:
+        # Z3: the run is the same whatever keys the workstation holds: HarnessLab sees none
+        # of those `harness-lab.toml` names (with `--network`, they are kept).
+        for name in _declared_key_envs():
+            env.pop(name, None)
     if proxy_port is not None:
         # Every inherited proxy variable goes (any case, any scheme): only ours remain.
         env = {k: v for k, v in env.items() if not k.lower().endswith("_proxy")}
