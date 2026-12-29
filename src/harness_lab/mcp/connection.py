@@ -347,8 +347,16 @@ class McpConnection:
 
     async def start(self) -> list[Tool]:
         """Connect and list the tools, within `connect_timeout`. Raises on failure."""
-        self._ready = self.loop.create_future()
-        self._task = asyncio.create_task(self._run(self._ready))
+        ready = self._ready = self.loop.create_future()
+        self._task = asyncio.create_task(self._run(ready))
+
+        def ended(_: asyncio.Task[None]) -> None:
+            """Closed before its first step, the task never enters `_run`, whose `finally`
+            settles `ready`: without this, `start` would wait its whole delay for nothing."""
+            if not ready.done():
+                ready.set_exception(ConnectionError("connexion fermée"))
+
+        self._task.add_done_callback(ended)
         try:
             return await asyncio.wait_for(asyncio.shield(self._ready), self.connect_timeout)
         except BaseException:
