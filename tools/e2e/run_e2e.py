@@ -15341,6 +15341,114 @@ def _lab_sub_tabs(r: Run) -> None:
     _goto_lab(r)
 
 
+def _file_load(route) -> None:  # noqa: ANN001
+    """S7: `/api/llm_lab` with a file's load as the last one, its durations fixed."""
+    response = route.fetch()
+    body = response.json()
+    model = {"id": "e2e", "label": "Modèle en fichier (e2e)", "hosting": "local", "kind": "file"}
+
+    def event(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return {"kind": kind, "ts": "2026-12-29T10:00:00+00:00", "payload": payload}
+
+    body["last_load"] = [
+        event("model_load_started", {"model": model, "phase_label": "Chargement (e2e)"}),
+        *(
+            event(
+                "model_load_step",
+                {"step": step, "label_text": step, "duration_ms": ms, "elapsed_ms": ms},
+            )
+            for step, ms in (("release", 10), ("check", 5), ("engine", 1200), ("ready", 0))
+        ),
+        event("model_load_ended", {"model": model, "status": "ok", "duration_ms": 1300}),
+    ]
+    route.fulfill(response=response, json=body)
+
+
+def _lab_around(r: Run) -> None:
+    """S7: part A's blocks, left to right then top to bottom at 390 px; part B's own text,
+    never overwritten once changed, kept across a reload, its problems said beside it."""
+    page = r.page
+    page.route("**/api/llm_lab", _file_load)
+    try:
+        page.reload()
+        expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+        _lab_tab(page, "around")
+        blocks = page.locator("#loading-blocks .load-block")
+        expect(blocks).to_have_count(4, timeout=5000)
+        wide = [blocks.nth(i).bounding_box() for i in range(4)]
+        times = [_plain(t) for t in page.locator(".load-block-time").all_inner_texts()]
+        together = _plain(page.inner_text("#loading-together"))
+        r.check(
+            all(
+                a["x"] < b["x"] and abs(a["y"] - b["y"]) < 1
+                for a, b in zip(wide, wide[1:], strict=False)
+            )
+            and page.locator("#loading-blocks .load-block-arrow[aria-hidden=true]").count() == 3
+            and times == ["durée commune"] * 3 + ["en tout : 1,3 s"]
+            and "1,2 s" in together
+            and page.locator("#loading-detail").get_attribute("open") is None,
+            "chargement d'un fichier : quatre blocs de gauche à droite, trois flèches, durées"
+            " mesurées seulement",
+            f"{times} · {together}",
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        time.sleep(0.3)
+        tall = [blocks.nth(i).bounding_box() for i in range(4)]
+        over = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            all(a["y"] + a["height"] <= b["y"] for a, b in zip(tall, tall[1:], strict=False))
+            and over <= 0,
+            "à 390 px les blocs vont de haut en bas, sans débordement",
+            f"débordement {over}",
+        )
+    finally:
+        page.unroute("**/api/llm_lab")
+
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    field = page.locator("#reading-prompt")
+    restore = page.locator("#reading-restore")
+    _lab_tab(page, "inside")
+    page.fill("#llm-prompt", "Texte de l'Entrée")
+    _lab_tab(page, "around")
+    followed = field.input_value() == "Texte de l'Entrée" and restore.is_hidden()
+    field.fill("Mon <b>prompt</b>")
+    _lab_tab(page, "inside")
+    page.fill("#llm-prompt", "Autre texte")
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    _lab_tab(page, "around")
+    kept = field.input_value()
+    r.check(
+        followed and kept == "Mon <b>prompt</b>" and restore.is_visible(),
+        "partie B : le texte suit l'Entrée, puis, modifié, reste après rechargement",
+        kept,
+    )
+    seq = r.ev.mark()
+    problems = []
+    for value in ("", "a" * 2001):
+        field.fill(value)
+        page.click("#generate-button")
+        problems.append(_plain(page.inner_text("#reading-problem")))
+    page.wait_for_timeout(500)
+    r.check(
+        problems == ["Écrivez un texte à envoyer.", "Texte trop long : 2 000 caractères au plus."]
+        and not r.ev.since(seq, "llm_generation_started"),
+        "partie B : texte vide ou trop long dit près du champ, rien d'envoyé",
+        str(problems),
+    )
+    restore.click()
+    r.check(
+        field.input_value() == page.input_value("#llm-prompt") and restore.is_hidden(),
+        "partie B : « Reprendre le texte de l'Entrée » le remet à la suite",
+        field.input_value(),
+    )
+    _lab_tab(page, "inside")
+
+
 def _lab_full(page: Any) -> None:
     """F4: the settings open in « Essentiel » (temperature alone); the scenarios that move the
     other three switch to « Complet » first (the choice is kept in the browser)."""
@@ -15968,6 +16076,12 @@ def _llm_screen(r: Run) -> None:
         and r.state()["session_state"]["state"] == "idle",
         "prompt rendu par le gabarit, session revenue en idle",
     )
+    answer = page.locator("#reading-answer").text_content() or ""
+    r.check(
+        "Réponse du faux llama-server" in answer and page.locator("#loading-blocks").is_hidden(),
+        "partie B : la réponse en texte ; modèle servi : pas de blocs de chargement",
+        answer[:80],
+    )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
     _lab_tab(page, "inside")
     _lab_questions_and_window(r)
@@ -16004,6 +16118,8 @@ def _llm_screen(r: Run) -> None:
     r.shot("54-llm-nu-chargement-raisonnement", full_page=True)
     toggle.uncheck()
     _lab_tab(page, "inside")
+
+    _lab_around(r)
 
     # (6) The workshop got nothing from the screen.
     r.goto_app()
@@ -17814,6 +17930,25 @@ def _llm_loop(r: Run, live: _LoopLab) -> None:
     _llm_loop_heights(r)
     _llm_loop_bos(r, live)
     _llm_loop_end(r, live)
+    _llm_loop_tiny(r, live)
+
+
+def _llm_loop_tiny(r: Run, live: _LoopLab) -> None:
+    """S6 (reste): a token drawn under 0.05 % never reads « 0 % » in its chart rows."""
+    page = r.page
+    before = len(live.steps)
+    page.click("#llm-step-button")
+    r.poll(lambda: len(live.steps) == before + 1, 5)
+    top = [(" canapé", 0.9999), (" lit", 0.0001)]
+    live.drawn({"id": 13, "text": " lit", "top": top, "tail": 0.0})
+    row = page.locator("#distribution-bars .dist-row.is-chosen")
+    ok, _ = r.poll(lambda: row.count() == 1 and "lit" in row.inner_text(), 10)
+    shown = _plain(row.inner_text()) if ok else ""
+    r.check(
+        shown.count("< 0,1 %") == 2,
+        "token tiré à 0,01 % : « < 0,1 % » dans le tableau, jamais « 0 % »",
+        shown,
+    )
 
 
 _INPUT_JS = """() => {
@@ -23732,6 +23867,43 @@ def s_glossary(r: Run) -> None:
         current.inner_text(),
     )
     page.keyboard.press("Escape")
+
+    # S18: a term and a documentation link in one paragraph, a broken marker left as it is, and
+    # a page that settles: rewriting a node by the same text would wake the observer for ever.
+    page.evaluate(
+        """() => {
+          const p = document.createElement("p");
+          p.id = "e2e-doc";
+          window.__docWrites = 0;
+          new MutationObserver((records) => { window.__docWrites += records.length; })
+            .observe(p, { childList: true, subtree: true, characterData: true });
+          p.textContent = "Le [[g:call_ceiling|plafond]], [[doc:guide.md#a|<b>le guide</b>]], "
+            + "[[doc:https://example.org/x.md#a|ailleurs]].";
+          document.body.appendChild(p);
+        }"""
+    )
+    doc = page.locator("#e2e-doc a")
+    expect(doc).to_have_count(1, timeout=10_000)
+    page.wait_for_timeout(500)
+    writes = page.evaluate("() => window.__docWrites")
+    shown = page.locator("#e2e-doc").inner_text()
+    r.check(
+        shown == "Le plafond, <b>le guide</b>, [[doc:https://example.org/x.md#a|ailleurs]]."
+        and page.locator("#e2e-doc .glossary-cite").count() == 1
+        and page.locator("#e2e-doc b").count() == 0,
+        "Documentation : terme et lien dans un même paragraphe, sans HTML ni autre adresse",
+        shown,
+    )
+    r.check(
+        doc.get_attribute("href")
+        == "https://github.com/Aliquanto3/harness-lab/blob/main/docs/guide.md#a"
+        and doc.get_attribute("target") == "_blank"
+        and doc.get_attribute("rel") == "noopener noreferrer",
+        "Documentation : le lien mène à docs/ du dépôt, dans un nouvel onglet",
+        str(doc.get_attribute("href")),
+    )
+    r.check(writes <= 3, "Documentation : la page ne se réécrit pas en boucle", str(writes))
+    page.evaluate("() => document.getElementById('e2e-doc').remove()")
 
     # E4: the glossary unreadable, a citation still shows its text, never `[[g:…]]`.
     page.route("**/api/glossary", lambda route: route.abort())

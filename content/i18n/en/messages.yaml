@@ -611,6 +611,9 @@ session:
     end_untraced: The end of the LLM workshop's generation could not be traced.
     back_to_idle: "The session goes back to waiting; the workshop stays usable."
     stops: "The screen's generation stops; HarnessLab stays usable."
+    send_cost:
+      priced: "One paid call: its cost shows after the answer. Session spending cap: {cap}."
+      unpriced: "One call to the provider. This model declares no price: HarnessLab does not figure its cost and the session's spending cap does not count it."
     twice_zero:
       identical_local: "Identical: the two answers are the same, word for word. That is expected: at temperature 0, the model always takes the most likely word."
       identical_cloud: "Identical: the two answers are the same, word for word, for these two calls."

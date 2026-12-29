@@ -619,6 +619,9 @@ session:
     back_to_idle: "La session revient en attente ; l'atelier reste utilisable."
     stops: "La génération de l'écran s'arrête ; HarnessLab reste utilisable."
     # K4: « Deux fois à température 0 », the verdict of B's end and what comes before the click.
+    send_cost:
+      priced: "Un appel payant : son coût s'affiche après la réponse. Plafond de dépense de la séance : {cap}."
+      unpriced: "Un appel au fournisseur. Ce modèle ne déclare pas de prix : HarnessLab ne chiffre pas son coût et le plafond de dépense de la séance ne le compte pas."
     twice_zero:
       identical_local: "Identiques : les deux réponses sont les mêmes, mot pour mot. C'est attendu : à température 0, le modèle prend toujours le mot le plus probable."
       identical_cloud: "Identiques : les deux réponses sont les mêmes, mot pour mot, pour ces deux appels."

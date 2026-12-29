@@ -39,7 +39,11 @@ const store = {
   pending: { tokenize: null, generate: null, compare: null, step: null },
   sampling: null, // `lab_state().sampling`: defaults, bounds, what can be set
   values: null, // the sliders' values, sent with « Générer »
-  gen: { callTs: null, timer: null, first: false, cloud: false },
+  gen: { id: null, callTs: null, timer: null, first: false, cloud: false },
+  // S7, part B: `own`, its text was changed by the person (no longer the Input's);
+  // `cost`, what a paid call would be said before the click (`lab_state().send_cost_text`),
+  // with the `model` it was read for: never shown for another one.
+  reading: { own: false, cost: { model: null, text: null } },
   reasoning: null, // `lab_state().reasoning`: mode, reason, budget, reserve
   pinned: null, // the token whose candidates a click keeps open
   lastLoad: [], // the envelopes of the last model load
@@ -124,6 +128,7 @@ const BLANKS = { " ": "␣", "\n": "↵", "\r": "␍", "\t": "⇥" };
 const visibleBlanks = (value) => value.replace(/[ \n\r\t]/g, (c) => BLANKS[c]);
 
 const PROMPT_KEY = "harness_lab.llm.prompt";
+const READING_KEY = "harness_lab.llm.reading_prompt"; // S7: only a text the person changed
 
 function loadDraft() {
   try {
@@ -221,6 +226,7 @@ function renderBusy() {
   renderTokenizeButton();
   // D1: the reason is the « llm-busy » line. Part B: the active model's.
   markBlocked($("generate-button"), Boolean(reason) || pending, "llm-busy", Boolean(reason));
+  renderCloudNotice(); // S7: said before the click
   renderCompareActions(); // S6: stage 4, the witness's
   // « Arrêter »: while the screen generates (class c, `/api/intentions/stop`).
   for (const id of ["stop-button", "reading-stop-button"]) $(id).disabled = store.session.state !== "llm_lab";
@@ -375,10 +381,91 @@ function renderExamples() {
 
 // « 23 / 2000 », at each keystroke; the limit is the session's.
 function renderCounter() {
+  followInput(); // S7: part B's text, unless the person changed it
   const count = String($("llm-prompt").value.length);
   $("prompt-count").textContent = store.textLimit
     ? text("tokenization.counter_text", { n: count, max: String(store.textLimit) })
     : "";
+}
+
+// ---------- S7: part B's own text ----------
+
+// The session's limit counts characters (code points), not UTF-16 units.
+const characters = (value) => [...value].length;
+
+// Why part B's text cannot be sent, else "".
+function readingProblem() {
+  const value = $("reading-prompt").value;
+  if (!value.trim()) return text("reading.empty_field_text");
+  if (store.textLimit && characters(value) > store.textLimit) {
+    return text("reading.too_long_text", { max: decimals().format(store.textLimit) });
+  }
+  return "";
+}
+
+function renderReadingField() {
+  if (!store.content) return;
+  const value = $("reading-prompt").value;
+  $("reading-count").textContent = store.textLimit
+    ? text("tokenization.counter_text", { n: String(characters(value)), max: String(store.textLimit) })
+    : "";
+  const problem = readingProblem();
+  $("reading-problem").textContent = problem;
+  $("reading-prompt").setAttribute("aria-invalid", String(Boolean(problem)));
+  $("reading-source").textContent = text(store.reading.own ? "reading.own_text" : "reading.follow_text");
+  $("reading-restore").hidden = !store.reading.own;
+}
+
+function followInput() {
+  if (!store.reading.own) $("reading-prompt").value = $("llm-prompt").value;
+  renderReadingField();
+}
+
+// Typed by the person: theirs, kept across reloads; the Input's very text follows it again.
+function editReading() {
+  const value = $("reading-prompt").value;
+  store.reading.own = value !== $("llm-prompt").value;
+  try {
+    if (store.reading.own) localStorage.setItem(READING_KEY, value);
+    else localStorage.removeItem(READING_KEY);
+  } catch {
+    // no storage: the text lives with the page
+  }
+  renderReadingField();
+}
+
+function restoreReading() {
+  store.reading.own = false;
+  try {
+    localStorage.removeItem(READING_KEY);
+  } catch {
+    // no storage
+  }
+  followInput();
+  $("reading-prompt").focus();
+}
+
+function loadReading() {
+  let kept = null;
+  try {
+    kept = localStorage.getItem(READING_KEY);
+  } catch {
+    kept = null;
+  }
+  store.reading.own = kept !== null;
+  if (kept !== null) $("reading-prompt").value = kept;
+  followInput();
+}
+
+// A cloud model: its warning and what the call costs, before the click. Just after a switch,
+// the cost read is still the former model's: none is shown until this one's is read.
+function renderCloudNotice() {
+  const model = store.activeModel;
+  const cloud = model?.kind === "cloud";
+  $("reading-cloud").hidden = !cloud;
+  $("reading-cloud-warning").textContent = cloud ? model.warning_text || "" : "";
+  const { model: of, text: cost } = store.reading.cost;
+  $("reading-cloud-cost").textContent = cloud && of === model.id ? cost || "" : "";
 }
 
 // ---------- lot 6 (2026-10-04): stage 1, INPUT (real) ----------
@@ -1069,8 +1156,10 @@ function renderDistribution(body) {
     const why = body.dropped_by?.[i];
     const dropped = why ? text("stages.output.dropped_text", { reglage: why }) : text("distribution.dropped_text");
     row.append(distText(c.text));
-    row.append(distributionBar("is-model", c.p, percent().format(c.p), probability));
-    row.append(distributionBar("is-chance", c.p_sampled, c.kept ? percent().format(c.p_sampled) : dropped, chance));
+    // A token drawn never reads « 0 % » (candidateShare, as the candidates window).
+    const share = (value) => candidateShare({ chosen: isChosen(c, i) }, value);
+    row.append(distributionBar("is-model", c.p, share(c.p), probability));
+    row.append(distributionBar("is-chance", c.p_sampled, c.kept ? share(c.p_sampled) : dropped, chance));
     list.append(row);
   });
   // The rest of the vocabulary: its mass at temperature 1, never drawn here (approximate).
@@ -1737,7 +1826,9 @@ function startStopwatch(ts) {
 const CHIP_LIMIT = 512; // as the tokenization: the page stays fluid on a projector
 
 function renderGenerationStarted(p) {
+  store.gen.id = p.request_id;
   store.gen.first = false;
+  $("reading-answer").textContent = "";
   store.gen.cloud = !p.exact;
   store.gen.fragments = p.unit === "fragment";
   $("reading-empty").hidden = true;
@@ -1771,6 +1862,10 @@ function renderGenerationStarted(p) {
 
 function renderToken(p) {
   store.gen.first = true;
+  // S7: the answer as text; the reflection stays in part C.
+  for (const part of p.parts || []) {
+    if (part.channel !== "reasoning") $("reading-answer").append(part.text);
+  }
   windowToken(p);
   $("generation-count").textContent = text(store.gen.fragments ? "generation.fragments_text" : "generation.count_text", {
     tokens: decimals().format(p.index + 1),
@@ -1816,6 +1911,7 @@ function renderGenerationEnded(p) {
       ? ""
       : text("reading.read_rate_unknown_text");
   if (!$("generation-tokens").children.length) $("generation-empty").hidden = false;
+  if (!$("reading-answer").textContent) $("reading-answer").textContent = text("reading.no_answer_text");
   const figures = p.figures_text || {};
   const key = store.gen.fragments ? "reasoning.fragments_count_text" : "reasoning.count_text";
   $("lane-thinking-count").textContent = text(key, {
@@ -1874,9 +1970,11 @@ function impactLine(p) {
 
 async function generate() {
   const status = $("generate-status");
-  if (!$("llm-prompt").value.trim()) {
-    status.classList.add("is-error");
-    status.textContent = t("llm.empty_prompt");
+  renderReadingField();
+  if (readingProblem()) {
+    // Said beside the field, which takes the focus.
+    status.textContent = "";
+    $("reading-prompt").focus();
     return;
   }
   status.classList.remove("is-error");
@@ -1884,7 +1982,7 @@ async function generate() {
   store.pending.generate = "…";
   renderBusy();
   const answer = await post("/api/intentions/llm_generate", {
-    prompt: $("llm-prompt").value,
+    prompt: $("reading-prompt").value,
     sampling: samplingToSend(),
     reasoning: store.reasoning?.mode === "toggle" && $("reasoning-toggle").checked,
   });
@@ -1916,16 +2014,65 @@ function stopLoadTimer() {
 function appendLoadStep(p) {
   const item = el("li", "load-step");
   item.dataset.step = p.step;
+  item.dataset.ms = String(p.duration_ms);
   item.append(el("span", "load-step-name", STEP_NAMES[p.step] || p.step));
   item.append(el("span", "", p.label_text));
   item.append(
     el("span", "load-step-time", t("llm.step_time", { duration: duration(p.duration_ms), elapsed: duration(p.elapsed_ms) }))
   );
   $("loading-steps").append(item);
+  $("loading-detail").hidden = false; // open or folded: as the person left it
+}
+
+// S7: a file loaded in this process, as blocks and arrows. The engine reads the file, places
+// the weights and reserves the context in one call: one measured time for the three, never
+// one invented for each. Cloud, server or a failed load: the sentences only.
+const LOAD_BLOCKS = ["read", "place", "context", "ready"];
+
+function renderLoadBlocks(p) {
+  const shown = Boolean(p) && p.status === "ok" && p.model.kind === "file";
+  const list = $("loading-blocks");
+  const together = $("loading-together");
+  list.hidden = !shown;
+  together.hidden = !shown;
+  list.replaceChildren();
+  together.textContent = "";
+  if (!shown) return;
+  const engine = $("loading-steps").querySelector('[data-step="engine"]');
+  for (const id of LOAD_BLOCKS) {
+    const item = el("li", "load-block");
+    item.dataset.block = id;
+    if (id !== "read") {
+      const arrow = el("span", "load-block-arrow");
+      arrow.setAttribute("aria-hidden", "true");
+      item.append(arrow);
+    }
+    item.append(el("span", "load-block-name", text(`loading.blocks.${id}.name_text`)));
+    item.append(el("span", "load-block-sub", text(`loading.blocks.${id}.sub_text`)));
+    const time =
+      id === "ready"
+        ? text("loading.total_time_text", { duree: duration(p.duration_ms) })
+        : text(engine ? "loading.shared_time_text" : "loading.unmeasured_text");
+    item.append(el("span", "load-block-time", time));
+    list.append(item);
+  }
+  together.textContent = engine
+    ? text("loading.together_text", { duree: duration(Number(engine.dataset.ms)) })
+    : "";
+  together.hidden = !engine;
+}
+
+// The measured steps: folded under the blocks, open when there are none.
+function renderLoadDetail() {
+  const detail = $("loading-detail");
+  detail.hidden = !$("loading-steps").children.length;
+  detail.open = $("loading-blocks").hidden;
 }
 
 function renderLoadEnded(p) {
   stopLoadTimer();
+  renderLoadBlocks(p);
+  renderLoadDetail();
   const status = text(`loading.status.${p.status}`) || p.status;
   $("loading-total").textContent = [
     text("loading.total_text", { modele: p.model.label, statut: status, duree: duration(p.duration_ms) }),
@@ -1942,6 +2089,8 @@ function renderLoadEnded(p) {
 function renderLoadStarted(envelope) {
   stopLoadTimer();
   $("loading-steps").replaceChildren();
+  renderLoadBlocks(null);
+  renderLoadDetail();
   $("loading-empty").hidden = true;
   $("loading-memory").hidden = true;
   $("loading-local").hidden = true;
@@ -1960,6 +2109,8 @@ function renderLastLoad() {
   const events = store.lastLoad || [];
   $("loading-steps").replaceChildren();
   $("loading-empty").hidden = events.length > 0;
+  renderLoadBlocks(null);
+  renderLoadDetail();
   if (!events.length) {
     $("loading-total").textContent = "";
     return;
@@ -2168,6 +2319,8 @@ function applyEnvelope(envelope) {
   if (envelope.kind === "session_state") {
     store.session = { state: p.state, reason_text: p.reason_text };
     if (p.active_model !== undefined) store.activeModel = p.active_model;
+    // S7: at rest, no generation is running: the button never stays blocked.
+    if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
     renderModel();
     renderBusy();
     refreshWitness(); // S5: a download's progress; a release of the witness emits nothing
@@ -2218,9 +2371,12 @@ function applyEnvelope(envelope) {
       renderGenerationStarted(p);
       break;
     case "model_call_started":
+      if (envelope.step_id !== store.gen.id) break;
       startStopwatch(envelope.ts);
       break;
     case "llm_token":
+      // S7: a page reloaded mid-answer shows none of it rather than a part.
+      if (p.request_id !== store.gen.id) break;
       renderToken(p);
       laneToken(p);
       break;
@@ -2231,14 +2387,23 @@ function applyEnvelope(envelope) {
       break;
     }
     case "model_call_ended":
+      if (envelope.step_id !== store.gen.id) break;
       renderCallEnded(p);
       break;
-    case "llm_generation_ended":
+    case "llm_generation_ended": {
       store.answered.add(p.request_id);
+      const own = isOwn("generate", p.request_id);
       if (store.pending.generate === p.request_id) store.pending.generate = null;
-      renderGenerationEnded(p);
+      if (p.request_id === store.gen.id) renderGenerationEnded(p);
+      else if (own) {
+        // S7: it failed before it started (the model could not be had): still said.
+        const status = $("generate-status");
+        status.classList.toggle("is-error", p.status === "error");
+        status.textContent = [text(`generation.status.${p.status}`), p.message_text].filter(Boolean).join(" ");
+      }
       renderBusy();
       break;
+    }
     case "harness_error":
       if (envelope.step_id) store.answered.add(envelope.step_id);
       if (envelope.step_id === store.witness?.download?.target) {
@@ -2367,6 +2532,8 @@ async function refreshWitness() {
   }
   witnessAsked = null;
   if (body) {
+    store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
+    renderCloudNotice();
     const changed = setWitness(body.witness);
     renderWitness();
     renderInput();
@@ -2407,6 +2574,7 @@ async function refresh() {
   }
   store.textLimit = body.text_limit;
   $("llm-prompt").maxLength = body.text_limit;
+  store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
   setWitness(body.witness);
   store.sampling = body.sampling;
   store.reasoning = body.reasoning;
@@ -2455,7 +2623,10 @@ async function main() {
   }
   $("llm-content-error").hidden = !body.content_error_text;
   prompt.value = loadDraft() ?? (text("tokenization.default_text_text") || "");
+  loadReading(); // S7
   renderCounter();
+  $("reading-prompt").addEventListener("input", editReading);
+  $("reading-restore").addEventListener("click", restoreReading);
   prompt.addEventListener("input", () => {
     saveDraft(prompt.value);
     renderCounter();
