@@ -195,3 +195,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:08 · S32 · recette · à faire par Anaël : bandeau d’autorisation en bas de l’écran, schéma replié, fenêtre 3 en projection · -
 - 2026-12-29 16:12 · S25 · CI · verte · 886811e9
 - 2026-12-29 16:12 · S25 · fusion · PR #335 MERGED · b5e4c436
+- 2026-12-29 16:13 · Z2 · CI · verte · 86f980b9
