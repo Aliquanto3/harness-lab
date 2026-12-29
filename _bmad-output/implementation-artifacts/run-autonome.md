@@ -198,3 +198,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:13 · Z2 · CI · verte · 86f980b9
 - 2026-12-29 16:13 · Z2 · fusion · PR #340 MERGED · 3d130d18
 - 2026-12-29 16:13 · S32 · review · contrôle des correctifs : aucun medium · 2ff21ddb
+- 2026-12-29 16:13 · S25 · recette · à faire par Anaël : hauteur des pastilles d’onglet dans une phrase, rendu en projection · -
