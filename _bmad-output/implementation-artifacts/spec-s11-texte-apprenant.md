@@ -2,13 +2,13 @@
 title: "S11 : Transformation avec le texte de l'apprenant"
 type: 'feature'
 created: '2026-12-29'
-status: 'draft'
+status: 'ready-for-dev'
 route: ''
 review_loop_iteration: 0
 context: ['_bmad-output/specs/spec-harness-lab-retours-2026-12-29/SPEC.md']
 ---
 
-Fiche à relire avant le code. Code après S5, S9 et S10. **[M]** : mesuré le 2026-12-29 ; **[S]** : supposé.
+Fiche relue le 2026-12-29 avant le code. Code après S5, S9 et S10 : relire leur code fusionné. **[M]** : mesuré le 2026-12-29 ; **[S]** : supposé.
 
 ## Intent
 
@@ -16,95 +16,75 @@ Dans « 28 fois » et « Le film », « Essayer avec mon texte » lit les couche
 
 ## Mesures
 
-PC de développement (Windows 11, 8 fils, d'autres agents actifs), llama-cpp-python 0.3.35, témoin Q8_0. Prototype hors dépôt.
+PC de développement (Windows 11, 8 fils), llama-cpp-python 0.3.35, témoin Q8_0, prototypes hors dépôt.
 
 | Mesure [M] | Résultat |
 |---|---|
-| Lecture de 20 tokens : calcul + 57 lectures | 80 à 104 ms + 275 à 285 ms |
-| Lecture de 64 tokens | 235 à 285 ms + 299 à 326 ms (pire passage : 0,9 s) |
-| Premier clic, en plus | sha256 241 ms, chargement 292 ms, en-tête 32 ms, contexte 9 ms |
-| Mémoire du second contexte | +19 Mo de RSS, +88 Mo de mémoire privée |
-| Pic pendant une lecture | +40 à +77 Mo de RSS ; total après essais : +102 Mo de RSS, +194 Mo de mémoire privée |
-| Même essai, softmax des 57 lectures d'un bloc | pic de +136 à +169 Mo : faire une position à la fois |
-| Charger un second modèle à la place | +476 Mo de RSS |
-| Dernière lecture contre sortie du moteur de S3, 12 textes | 0,02 point au plus (Q8_0) ; Q4_K_M 0,0001 et BF16 0,07 sur 7 textes |
-| Trois phrases relues contre `llm_transformation.json` | 840 candidats, 0 texte différent, écart de 0,0005 au plus |
+| Lecture de 20 tokens ; de 64 tokens | 0,4 s ; 0,6 s (pire passage : 0,9 s) |
+| Premier clic, en plus (sha256, chargement, en-tête, contexte) | 0,6 s |
+| Mémoire après les essais (second contexte et lectures) | +102 Mo de RSS, +194 Mo de mémoire privée |
+| Softmax des 57 lectures d'un bloc | pic de +136 à +169 Mo : une position à la fois |
+| Dernière lecture contre sortie du moteur de S3, 12 textes | 0,02 point au plus |
+| Trois phrases contre `llm_transformation.json` | 840 candidats, aucun texte différent, 0,0005 au plus |
 | 20 ouvertures et fermetures du contexte | pas de fuite ; le témoin répond comme avant |
-| Sans `flash_attn` coupé | `kq_soft_max` absent : la coupure est nécessaire |
-| `cb_eval` qui rend `False` | calcul interrompu, mais **`llama_decode` rend 0** |
-| Mini-modèle fabriqué (3 couches, 517 Ko), dossier accentué | lu, écart de 0,0008 point |
+| Sans `flash_attn` coupé | `kq_soft_max` absent |
+| `cb_eval` rend `False` | question (`ask`) : tenseur sauté, le calcul continue ; valeur : calcul arrêté. **`llama_decode` rend 0 dans les deux cas** |
+| Sonde : mini-modèle `granite`, 3 couches, Q8_0, 48 Ko, processus enfant | 1,0 à 1,2 s, 50 Mo de RSS |
+| Contrôle à 1 point, mini-modèle aux poids faibles (sortie à 0,8 % au plus) | **une lecture fausse passe** (0,16 point au plus) |
+| Même contrôle, poids forts (sortie à 63 %) | juste : 0,03 point ; trois lectures fausses : 22 à 34 points |
 
 ## Moteur : `models/layer_reader.py`
 
-1. **Il partage le modèle de S3.** `open_reader(engine, path)` crée un second contexte sur le modèle déjà chargé (`engine._llm.model`) par `llama_init_from_model` : ses propres paramètres, `cb_eval`, `LLAMA_FLASH_ATTN_TYPE_DISABLED`, `n_ctx` 128 (256 en pratique [M]), `n_ubatch` 64, fils du témoin. `LlamaCppEngine` et `llama_context_default_params` ne changent pas ; le cache de S3 n'est pas touché. Moteur sans `_llm` : fonction indisponible.
-2. **Le contexte vit le temps d'une lecture**, sous `Witness.lease()`, fermé en `finally`. Rien à ajouter à `Witness.release`.
-3. **Poids lus par `ggml-base`**, livré avec llama-cpp-python : `gguf_*` pour l'en-tête, `dequantize_row_*`, `ggml_bf16_to_fp32_row` et `ggml_fp16_to_fp32_row` pour les lignes. La table est lue par `seek` et `read`, 4 096 lignes à la fois, jamais projetée en mémoire ni dépliée entière. `output.weight` s'il existe, sinon `token_embd.weight`.
-4. **Arrondi à 8 bits de S2** (`as_engine_input`) avant la multiplication : blocs de 32 (Q8_0) ou 256 (types K). Type inconnu : refus nommé. Le script de S2 n'est pas modifié ; un test compare les deux.
-5. Lire les tenseurs par `ggml_nbytes`, sans recopier la structure `ggml_tensor`. Dans le rappel, attraper toute exception et la relever après le calcul.
-6. `block_count`, têtes, largeur, epsilon, `logit_scale` et `embedding_scale` viennent du fichier : aucun 28, 56 ou 57 dans le code ni dans les textes.
-
-**Pour S24** : `open_reader` prend tout moteur en process et son fichier. S24 ajoute le porteur du grand modèle, un champ `model` à l'intention et ses coûts. Un modèle à la lecture finale différente (Gemma, par exemple [S]) échoue au contrôle au lieu d'afficher du faux.
+1. **Il partage le modèle de S3** : second contexte par `llama_init_from_model(engine._llm.model, …)`, avec ses propres paramètres : `cb_eval`, `LLAMA_FLASH_ATTN_TYPE_DISABLED`, `n_ctx` 128, `n_batch` et `n_ubatch` 64, fils du témoin. `LlamaCppEngine`, `llama_context_default_params` et le cache de S3 ne changent pas. Moteur sans `_llm` : fonction indisponible.
+2. **Le contexte vit le temps d'une lecture**, sous `Witness.lease()`. `finally` : `llama_free`, puis seulement l'abandon du rappel ctypes, dont la référence est gardée jusque-là. `Witness.release` attend le bail et `AppSession.close` attend `_executor` : le modèle ne se ferme jamais sous un contexte ouvert.
+3. **Poids lus par `ggml-base`**, livré avec llama-cpp-python : `gguf_*`, `dequantize_row_*`, `ggml_bf16_to_fp32_row`, `ggml_fp16_to_fp32_row`. Table lue par `seek` et `read`, 4 096 lignes à la fois, ni projetée ni dépliée entière. `output.weight` s'il existe, sinon `token_embd.weight`.
+4. **Arrondi à 8 bits de S2** (`as_engine_input`) avant la multiplication ; type de poids inconnu : refus nommé. Le script de S2 ne change pas, un test compare les deux.
+5. **Rappel** : tenseurs lus par `ggml_nbytes`, sans recopier `ggml_tensor`. Une exception ou un arrêt est noté, et le rappel rend ensuite `False` à chaque appel. Après `llama_decode`, dans l'ordre : exception, jeton d'arrêt, code, puis présence de **tous** les tenseurs attendus. Un code 0 ne prouve rien.
+6. Couches, têtes, largeur, epsilon et échelles viennent du fichier (échelle absente : 1). Aucun 28, 56 ou 57 dans le code ni dans les textes.
 
 ## Contrôle
 
-- **À l'ouverture de la page, sans modèle** : `cb_eval` dans `llama_context_params._fields_`, symboles présents, en-tête lisible, type de poids connu. Résultat gardé par (taille, date) du fichier.
-- **Au premier clic après le chargement** : lecture de la première phrase de `llm_transformation.json`. Toutes les couches annoncées doivent être là, chaque attention totaliser 1 à 0,01 près, et la dernière lecture être à 1 point au plus de la sortie, sur tout le vocabulaire.
-- **À chaque lecture**, le même contrôle, sans coût : les logits réels sont là. Échec : rien n'est affiché, le bouton se grise pour ce fichier jusqu'au redémarrage.
-- **Limite** : un nom de tenseur changé ne se voit qu'au premier clic, car le voir à l'ouverture obligerait à charger le modèle. Le contrôle ne prouve pas les lectures intermédiaires ; le test `model` les compare au JSON.
+- **À l'ouverture du pas** (« 28 fois » ou film), une sonde dans un **processus enfant** (`python -m harness_lab.models.layer_probe`, garde réseau comme `probe.py`), sans charger le témoin : lecture complète d'un mini-modèle livré, `models/layer_probe.gguf`, puis en-tête et type de poids du fichier du témoin s'il est là. Elle voit un champ, un symbole, un nom de tenseur ou une structure changés ; un plantage natif tue l'enfant, pas l'application. Le critère « interface changée, bouton grisé à l'ouverture » est tenu.
+- `GET /api/llm_lab/transformation/check` rend `{available, reason_text, token_limit}`. Une seule sonde à la fois ; résultat gardé en mémoire par version de llama-cpp-python et (taille, date) du fichier. Pendant la sonde, bouton grisé, « Vérification du moteur… ». Au-delà de 30 s : grisé avec sa raison, non gardé, refait à la prochaine ouverture. Témoin absent : `lab_state().witness` prime, avec son téléchargement.
+- **Mini-modèle** : écrit par `make_tiny_gguf.py` étendu (architecture `granite`, 3 couches, échelles différentes de 1, Q8_0, poids forts), même fichier pour les tests. Sa sortie dépasse 50 %, sinon le contrôle à 1 point ne prouve rien. Ajouter son exception au `.gitignore`, qui écarte `*.gguf` (hatchling le suit aussi).
+- **Au premier clic après le chargement** : lecture de la première phrase de `llm_transformation.json` sur le vrai fichier. **À chaque lecture**, même contrôle : toutes les couches, attention totale à 1 (0,01 près), valeurs finies, dernière lecture à 1 point au plus de la sortie sur tout le vocabulaire. Échec : rien n'est affiché, bouton grisé pour ce fichier jusqu'au redémarrage.
+- **Limites** : sur une sortie plate (« Bonjour », 2 %), ce contrôle est faible, d'où la phrase de référence. Il ne prouve pas les lectures intermédiaires : le test `model` les compare au JSON.
 
 ## Contrat
 
-- `POST /api/intentions/llm_layers` `{text}` (1 à 2 000 caractères) rend `{request_id}` ; 409 et `detail` comme `llm_step` (séance occupée, témoin absent ou refusé, contrôle en échec).
-- Ids : `_step_context(engine, …, text, [])`, donc exactement ceux de la Sortie, même texte non rogné.
-- Événement `llm_layers_ended` : `request_id`, `status` (`completed`, `cancelled`, `limit`, `error`), `duration_ms`, `token_count`, `message_text`, `figures_text`. Il ne porte pas les lectures : le journal reste court.
-- `GET /api/llm_lab/transformation/text` : la dernière lecture réussie, en mémoire de la séance ; 404 sinon. Remise à zéro de la séance : effacée. Une lecture ratée ou arrêtée garde la précédente.
-- `lab_state().layers` : `{available, reason_text, token_limit}`. Témoin absent : `lab_state().witness` prime, avec son téléchargement.
-
-**Données** : le document de S2, avec `live: true` et une seule entrée dans `phrases`.
-- Mêmes champs : `model`, `file`, `llama_cpp_python`, `date`, `tokens`, `layers[]` (`attention`, `after_look`, `after_compute`, `numbers`, `look`), `output`, `answer`, `answer_output`, `film[]` (`groups`, `others`, `top`).
-- `film_groups` : les 5 premiers candidats de la sortie, clés `t1` à `t5`, à la place des villes.
-- Sans objet : `country_tokens` et `city_tokens` vides, `hidden: null`, `phases: []`, `key_layers: {}`, `similarity: {}`.
-- En plus, calculés par la session (AD-1) : `settled`, la couche depuis laquelle le mot final reste en tête, et `lead_changes`, le nombre de changements de tête d'une couche à l'autre.
-- `output` vient des logits du moteur, pas de la lecture.
-- `look` de S9 échoue sous 3 tokens : `null` dans ce cas, et aucun trait.
+- `POST /api/intentions/llm_layers` `{text}` (1 à 2 000 caractères) rend `{request_id}`. 409 et `detail` pour ce qui se sait avant le calcul : séance occupée, témoin absent ou refusé, contrôle déjà en échec. Mémoire refusée, chargement ou contrôle raté pendant le travail : `llm_layers_ended` en `error`.
+- Ids : `_step_context(engine, …, text, [])`, ceux de la Sortie, texte non rogné.
+- Événement `llm_layers_ended` : `request_id`, `status` (`completed`, `cancelled`, `limit`, `error`), `duration_ms`, `token_count`, `message_text`, `figures_text`. **Ni le texte, ni ses tokens, ni les lectures** dans le journal, les logs ou un message d'erreur.
+- `GET /api/llm_lab/transformation/text` : dernière lecture réussie, en mémoire seulement ; 404 sinon. Effacée à la remise à zéro ; une lecture ratée ou arrêtée garde la précédente.
+- **Document** : celui de S2 avec `live: true` et une phrase, construit sans `complete()` de S9, qui exige `key_layers`. `film_groups` : les 5 premiers candidats de la sortie, clés `t1` à `t5`. `answer` : le premier. Vides : `country_tokens`, `city_tokens`, `phases`, `key_layers`, `similarity` ; `hidden: null`. `look` : `null` si celui de S9 lève (moins de 3 tokens).
+- `output` vient des logits du moteur. Calculés par la session (AD-1), par id de token, sur `after_compute` : `settled`, première couche depuis laquelle `answer` reste en tête jusqu'à la fin (`null` si la dernière lecture en met un autre en tête, cas d'une quasi-égalité), et `lead_changes`, changements de tête d'une couche à la suivante.
 
 ## Mémoire et concurrence
 
-- Emplacement `LLM_LAYERS` de `LoadRegistry`, 200 Mo (194 mesurés), accordé puis rendu à chaque lecture. `check_component` est appelé sous le bail : le témoin ne peut pas être libéré pour sa propre lecture, le refus dit les chiffres.
-- Même chemin que `llm_step` : `_lab_begin`, état `llm_lab`, travail sur `_executor`. `_lab_begin` sans candidats efface `_lab_top` : garder ceux de la Sortie, qui n'a pas changé. Conversation, atelier et chargement de modèle s'excluent donc déjà ; les autres chargements attendent le bail (5 s) ou sont refusés.
-- « Arrêter » : jeton lu dans le rappel et entre deux blocs de poids. Vérifier ce jeton **avant** le code de `llama_decode`, qui vaut 0 après un arrêt.
-- Onglet quitté : la lecture finit seule. La page ignore un `request_id` qui n'est pas le sien. Au retour, elle relit la route `GET`.
+- Emplacement `LLM_LAYERS`, 200 Mo, accordé puis rendu en `finally`. `check_component` est appelé sous le bail, par le fil qui le tient : `release` y rend `False`, le témoin n'est pas libéré pour sa propre lecture, et le refus dit les chiffres.
+- Chemin de `llm_step` : `_lab_begin`, état `llm_lab`, `_executor`. `_lab_begin` sans candidats efface `_lab_top` : garder ceux de la Sortie. Les autres chargements attendent le bail (5 s) ou sont refusés.
+- « Arrêter » : jeton lu dans le rappel et entre deux blocs de poids. Onglet quitté : la lecture finit, la page ignore un `request_id` étranger et relit la route `GET` au retour.
 
 ## Écran
 
-- Pas « 28 fois » et film : à côté des pays, « Essayer avec mon texte », puis « Mon texte » pressé. Choisir un pays ou un autre pas revient à la phrase mesurée ; la lecture est gardée.
-- `phrase()` et `measures` de `llm-transfo.js` passent par une source unique, « mesurée » ou « mon texte ». L'étiquette « pas en direct », `source_text` et `other_text_text` ont leur variante : « calculé sur ce PC, à {heure}, dans {modèle} ».
-- **Accroche pour S10** : le film lit ses barres dans `film_groups` (ordre et nombre), ses ralentis dans `key_layers` s'il y en a, et sa longueur dans `film.length`. Sans texte pour une clé, la barre porte le mot du modèle.
-- Texte de l'Entrée changé depuis : une ligne cite le texte lu et propose de relire. Tokens ajoutés dans la Sortie : une ligne dit qu'ils ne sont pas compris dans la lecture.
-
-**Honnêteté.** [M] Les lectures utiles des trois phrases ne se retrouvent pas partout : « Le chat dort sur le » finit sur « blog » à 3 %, « Bonjour » sur « , » à 2 %. L'écran ne donne que des faits, sans seuil ni verdict :
-- le mot de tête à la sortie et sa probabilité, toujours en chiffres ;
-- « en tête depuis la couche {settled} », ou « seulement à la dernière couche », et le nombre de changements ;
-- toujours la même note : les lectures avant la fin sont ajoutées par la page, souvent sans rapport avec le texte, et ne disent pas ce que le modèle « pense » ;
-- ni « couche décisive » (il faudrait cacher un mot), ni tranches « des villes arrivent », ni ralenti, ni « bonne réponse ».
+- À côté des pays, « Essayer avec mon texte », puis « Mon texte » pressé. Un pays ou un autre pas ramène à la phrase mesurée ; la lecture est gardée. `phrase()` et `measures` passent par une source unique ; étiquette, `source_text` et `other_text_text` ont leur variante « calculé sur ce PC, à {heure}, dans {modèle} ».
+- **Pour S10** : barres lues dans `film_groups`, ralentis dans `key_layers` s'il y en a, longueur dans `film.length`. Clé sans texte : le mot du modèle.
+- Texte de l'Entrée changé : une ligne cite le texte lu et propose de relire. Tokens ajoutés dans la Sortie : une ligne dit qu'ils ne sont pas lus.
+- **Aucune conclusion** [M : « Le chat dort sur le » finit sur « blog » à 3 %]. Le mot de tête à la sortie et sa probabilité ; « en tête depuis la couche {settled} », « seulement à la dernière couche », ou rien si `null` ; le nombre de changements. Toujours la note : ces lectures avant la fin sont ajoutées par la page, souvent sans rapport avec le texte, et ne disent pas ce que le modèle « pense ». Ni couche décisive, ni tranches, ni ralenti, ni « bonne réponse ».
 
 ## Cas de bord
 
-- 65 tokens ou plus : `limit`, message avec le compte et la limite ; jamais de coupe silencieuse. 64 passe.
-- 1 ou 2 tokens (« Bonjour » en fait 1), espace seul [M] : lecture affichée, sans trait.
-- Caractère coupé, blancs, retours à la ligne, code : `readable` de S9. Deux tokens de même texte : clés `t1` à `t5`, jamais le texte.
-- Texte spécial (`<|end_of_text|>`) : découpé comme dans la Sortie.
-- Témoin libéré entre deux clics : rechargé. Fichier remplacé : signature différente, contrôle refait.
-- Valeur non finie : contrôle en échec. Changement de langue : le document n'a aucun texte d'interface.
+65 tokens : `limit`, avec le compte et la limite, jamais de coupe ; 64 passe. 1 ou 2 tokens, espace seul : lecture sans trait. Caractère coupé, blancs, code : `readable` de S9. `<|end_of_text|>` : découpé comme dans la Sortie. Témoin libéré entre deux clics : rechargé. Fichier remplacé : contrôle refait.
 
 ## Tests
 
-- `tests/test_layer_reader.py`, **vrai moteur en CI, sans téléchargement** : mini-modèle écrit dans `tmp_path` par `tests/gguf_writer.py`, à étendre aux tenseurs. Écart de 1 point au plus, 3 couches donc 7 lectures, 1, 2, 64 et 65 tokens, arrêt puis nouvelle lecture, contexte fermé, blocs de tailles différentes au même résultat, type de poids refusé, dossier accentué, table des mots abîmée donc contrôle en échec.
-- Interface changée : fausse bibliothèque sans `cb_eval` ou sans un symbole, frontière externe. Raison exacte, phrases mesurées toujours servies.
-- `test_llm_witness.py`, `test_llm_transformation.py` : contrat, 409, mémoire refusée en chiffres, arrêt, 404, lecture précédente gardée, `settled` et `lead_changes` aux bornes, aucun nombre de couches en dur.
-- Test `model` avec le témoin : les trois phrases redonnent le JSON à 0,01 près ; texte de 20 tokens, 28 lectures, `output` égal aux candidats de `llm_step` à 1 point près.
-- E2E, dans `llm_transfo_film` et `llm_loop`, routes simulées comme `_LoopLab` : bouton, document à **3 couches**, bouton grisé avec raison, retour au pays, texte modifié ; clair, sombre, projection, 390 px, clavier.
+- `test_layer_reader.py`, **vrai moteur en CI, sans téléchargement**, sur le mini-modèle : sortie au-dessus de 50 %, écart de 1 point au plus, 7 lectures, 1, 2, 64 et 65 tokens, arrêt puis nouvelle lecture, exception dans le rappel, contexte fermé, blocs de tailles différentes, type refusé, dossier accentué. **Le contrôle échoue** avec une échelle fausse, l'avant-dernière couche, ou la table d'un autre fichier (abîmer le fichier commun changerait aussi le moteur et ne prouverait rien).
+- Interface changée, doublure de llama-cpp-python ou ggml seulement : champ ou symbole absent, nom de tenseur changé ; enfant qui meurt ou dépasse le délai. Raison exacte, phrases mesurées servies, témoin non chargé.
+- `test_llm_witness.py`, `test_llm_transformation.py` : contrat, 409, mémoire refusée en chiffres, 404, lecture précédente gardée, `settled` (dont `null`) et `lead_changes` aux bornes, texte sentinelle absent du journal et des logs.
+- Test `model` : trois phrases égales au JSON à 0,01 près ; 20 tokens, 28 lectures, `output` égal à `llm_step` à 1 point près.
+- E2E, routes simulées, dans `llm_transfo_film` et `llm_loop` : document à **3 couches**, bouton grisé avec raison, retour au pays, texte modifié ; clair, sombre, projection, 390 px, clavier.
 
-## Non essayé
+## Pour S24 et non essayé
 
-Linux, macOS (bibliothèques `.so` et `.dylib`, autres bits de calcul), PC cible, modèles de S24, poids autres que Q8_0, Q6_K et BF16. Un plantage natif ne se rattrape pas en Python : le contrôle sans modèle et la version figée dans `uv.lock` réduisent ce risque sans le supprimer.
+- S24 ajoute le porteur du grand modèle, un champ `model`, ses coûts et un mini-modèle par architecture admise. Une couche sans attention ou une lecture finale différente échoue au contrôle au lieu d'afficher du faux. 42 couches : 85 lectures, durée à mesurer.
+- Non essayé : Linux, macOS (`.so`, `.dylib`), PC cible, autres poids que Q8_0, Q6_K et BF16. La sonde ne couvre pas un plantage propre au vrai fichier ; `uv.lock` fige la version.
