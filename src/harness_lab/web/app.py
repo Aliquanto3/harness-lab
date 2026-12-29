@@ -55,6 +55,7 @@ from harness_lab.rag.lab import QUESTION_MAX, Pipeline
 from harness_lab.session.app_session import (
     AppSession,
     DistributionMissing,
+    LabEngine,
     SendRefused,
     UndoRefused,
 )
@@ -277,7 +278,8 @@ class ApprovalIntention(BaseModel):
 
 class DownloadModelIntention(BaseModel):
     """Stories 15 and 16: the model to download, `rag_embedding` or `rag_reranker`; lot 5c-4:
-    a RAG workshop's own model, `rag_lab_embedding:<id>` or `rag_lab_reranker:<id>`."""
+    a RAG workshop's own model, `rag_lab_embedding:<id>` or `rag_lab_reranker:<id>`; S3: the
+    LLM workshop's witness, `llm_witness`."""
 
     target: str
 
@@ -335,6 +337,7 @@ class LlmTokenizeIntention(BaseModel):
     """Story 29: the text the « LLM nu » screen cuts into tokens (2 000 characters at most)."""
 
     text: str = Field(min_length=1, max_length=2000)
+    engine: LabEngine = "active"  # S3: or the witness (`llm_witness`)
 
 
 def _bounded(name: str) -> Any:
@@ -359,6 +362,8 @@ class LlmGenerateIntention(BaseModel):
     sampling: SamplingIntention
     reasoning: bool = False  # refused (409) by a model that cannot reason
     candidates: bool = False  # the in-process engine only, else 409
+    # S3: the witness continues the text without template nor reasoning, candidates read.
+    engine: LabEngine = "active"
 
 
 class LlmCompareIntention(BaseModel):
@@ -371,6 +376,7 @@ class LlmCompareIntention(BaseModel):
     candidates: bool = False  # A's live distribution; the in-process engine only, else 409
     # K4: « Deux fois à température 0 »: A's settings at temperature 0 for both, B's ignored.
     twice_zero: bool = False
+    engine: LabEngine = "active"  # S3
 
 
 class LlmStepIntention(BaseModel):
@@ -384,6 +390,7 @@ class LlmStepIntention(BaseModel):
     sampling: SamplingIntention
     # Correction E of 2026-10-05: the first load's read, the next token's candidates only.
     candidates_only: bool = False
+    engine: LabEngine = "active"  # S3
 
 
 class LlmDistributionRequest(BaseModel):
@@ -744,7 +751,7 @@ def create_app(
     def llm_tokenize(intention: LlmTokenizeIntention) -> dict[str, str]:
         """Story 29, class (b): accepted in `idle` only (AD-3); `llm_tokenized` answers."""
         try:
-            return {"request_id": app_session.llm_tokenize(intention.text)}
+            return {"request_id": app_session.llm_tokenize(intention.text, intention.engine)}
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=t("web.refused_now", reason=refused.reason_text)
@@ -761,6 +768,7 @@ def create_app(
                 sampling,
                 reasoning=intention.reasoning,
                 candidates=intention.candidates,
+                engine=intention.engine,
             )
             return {"request_id": request_id}
         except SendRefused as refused:
@@ -780,6 +788,7 @@ def create_app(
                 reasoning=intention.reasoning,
                 candidates=intention.candidates,
                 twice_zero=intention.twice_zero,
+                engine=intention.engine,
             )
         except SendRefused as refused:
             raise HTTPException(
@@ -799,6 +808,7 @@ def create_app(
                 intention.continuation,
                 Sampling(**intention.sampling.model_dump()),
                 candidates_only=intention.candidates_only,
+                engine=intention.engine,
             )
         except SendRefused as refused:
             raise HTTPException(
