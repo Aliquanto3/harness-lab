@@ -42,6 +42,7 @@ RAG_LAB_FASTEMBED = "rag_lab.fastembed"  # fastembed and onnxruntime, imported o
 RAG_LAB_CAG = "rag_lab.cag"
 RAG_LAB_JUDGE = "rag_lab.judge"  # V1.2 story 15: the Evaluate tab's local judge, loaded per call
 LLM_WITNESS = "llm_lab.witness"  # S3: the LLM workshop's witness model, beside the active one
+LLM_LAYER_MODEL = "llm_lab.layer_model"  # S24: a larger one, `llm_lab.layer_model.<id>`
 LLM_LAYERS = "llm_lab.layers"  # S11: a second context on the witness, the time of one reading
 GREENOPS_CODECARBON = "greenops.codecarbon"  # GreenOps: CodeCarbon, imported at first use
 _MIB = 1024**2
@@ -142,8 +143,9 @@ class _Grant:
     # Story 24: HarnessLab's RSS measured just before this holder's engine was created (after
     # the previous one's release): the floor of what HarnessLab weighs without it.
     base: int | None = None
-    # S3: `base` was measured with the witness in memory: it goes down when the witness leaves.
-    base_with_witness: bool = False
+    # S3, S24: the releasable models in memory when `base` was measured: it goes down when one
+    # of them leaves.
+    base_with: frozenset[str] = frozenset()
     # B3: a served model's part in video memory (never in any RSS), and whether it is an
     # estimate (F4: an Ollama model not loaded yet, accepted on the free video memory).
     vram: int = 0
@@ -183,9 +185,10 @@ class LoadRegistry:
         self.margin_bytes = margin_bytes
         self._rss = rss_fn
         self._slots: dict[str, _Grant] = {}
-        # S3: closes the witness (`LLM_WITNESS`) and releases its slot; `False` when a
-        # calculation holds it. It is the only component freed for another one.
-        self.release_witness: Callable[[], bool] = lambda: False
+        # S3, S24: the LLM workshop's models, the only components freed for another one, by
+        # slot, in the order they leave (the larger ones, then the witness). Each closes its
+        # model and releases its slot; `False` when a calculation holds it.
+        self.releasable: dict[str, Callable[[], bool]] = {}
 
     def file_cost(self, path: str, window: int) -> int:
         """A GGUF's estimated cost: the probe's measured RSS or the file's size, whichever is
@@ -272,7 +275,7 @@ class LoadRegistry:
         if cost_bytes <= 0:
             return None
         held = self._slots.get(slot)
-        without = self._without(held, witness=False)
+        without = self._without(held, releasable=False)
         if without + cost_bytes <= self.budget_bytes:
             return None
         stays = Message("models.load_registry.stays", label=held.label) if held else ""
@@ -310,7 +313,7 @@ class LoadRegistry:
             cost_bytes = vram.ram  # the card holds the model: only its RAM part is weighed
         if cost_bytes <= 0:
             return None
-        without = self._without(self._slots.get(GENERATIVE), witness=False)
+        without = self._without(self._slots.get(GENERATIVE), releasable=False)
         if without + cost_bytes <= self.budget_bytes:
             return None
         advice = Message(
@@ -353,20 +356,25 @@ class LoadRegistry:
         (the previous one released): what it weighs without the model."""
         return self._rss()
 
-    def _without(self, held: _Grant | None, *, witness: bool = True) -> int:
+    def _without(self, held: _Grant | None, *, releasable: bool = True) -> int:
         """HarnessLab's RSS without the slot's holder: its share comes off only when it is in
         this process (lot E, E3: a served model's memory was never in the RSS), and never
         below the RSS measured before its engine was created (story 24: mmap'd weights may
         be far less resident than the probe measured); above it, what loaded after the
         model (embedding, reranker, caches) still counts; never above the RSS now (memory
-        freed since the base was measured). S3, `witness=False`: without the witness either,
-        which leaves before a load that lacks memory (`make_room`)."""
+        freed since the base was measured). S3, S24, `releasable=False`: without the LLM
+        workshop's models either, which leave before a load that lacks memory (`make_room`)."""
         rss = self._rss()
-        grant = self._slots.get(LLM_WITNESS)
-        gone = self._share(grant) if grant is not None and not witness else 0
+        shares = {
+            slot: self._share(grant)
+            # A copy: the routes read this while the worker loads and releases.
+            for slot, grant in list(self._slots.items())
+            if not releasable and slot in self.releasable and grant is not held
+        }
+        gone = sum(shares.values())
         if held is None or not held.in_process:
             return max(rss - gone, 0)
-        floor = (held.base or 0) - (gone if held.base_with_witness else 0)
+        floor = (held.base or 0) - sum(shares.get(slot, 0) for slot in held.base_with)
         return max(min(rss, max(floor, rss - self._share(held) - gone)), 0)
 
     @staticmethod
@@ -374,14 +382,50 @@ class LoadRegistry:
         return held.share if held.share is not None else held.cost
 
     def make_room(self, cost_bytes: int, slot: str = GENERATIVE) -> bool:
-        """S3: the witness released when `cost_bytes` more in `slot` would exceed the budget
-        with it. `True` when it was: the caller checks again, on the memory really freed.
-        Never called under the session's lock (it waits for a calculation under way)."""
-        if LLM_WITNESS not in self._slots or cost_bytes <= 0:
+        """S3, S24: the LLM workshop's models released, one after the other, while `cost_bytes`
+        more in `slot` would exceed the budget with them. `True` when one was: the caller checks
+        again, on the memory really freed. Never called under the session's lock (it waits for
+        a calculation under way)."""
+        if cost_bytes <= 0:
             return False
-        if self._without(self._slots.get(slot)) + cost_bytes <= self.budget_bytes:
-            return False
-        return self.release_witness()
+        return self.release_while(
+            lambda: self._without(self._slots.get(slot)) + cost_bytes > self.budget_bytes
+        )
+
+    @property
+    def has_releasable(self) -> bool:
+        return any(slot in self._slots for slot in self.releasable)
+
+    def release_while(self, lacking: Callable[[], bool]) -> bool:
+        """S24: the LLM workshop's models released in their order while `lacking` (the memory is
+        read again each time). `True` when one was."""
+        released = False
+        for slot, release in self.releasable.items():
+            if slot not in self._slots:
+                continue
+            if not lacking():
+                break
+            released = release() or released
+        return released
+
+    def shortfall(self, cost_bytes: int, *, preview: bool = True) -> int:
+        """S24: the bytes that lack to load one of the LLM workshop's larger models, 0 when it
+        fits once the others of that workshop left. `preview=False`: they do leave, if that is
+        enough, and what lacks is counted on the memory really freed."""
+        lacks = self._without(None, releasable=False) + cost_bytes - self.budget_bytes
+        if lacks <= 0 and not preview:
+            # Nobody's place is taken: the active model stays, and counts.
+            self.release_while(lambda: self._without(None) + cost_bytes > self.budget_bytes)
+            lacks = self._without(None) + cost_bytes - self.budget_bytes
+        return max(lacks, 0)
+
+    @property
+    def component_advice(self) -> Message:
+        return Message(
+            "models.load_registry.advice.component_ram"
+            if self._ram_limited
+            else "models.load_registry.advice.component"
+        )
 
     def component_cost(self, measured_rss_mb: int | None, file_sizes: list[int]) -> int:
         """Stories 15 and 16 (embedding, reranker): the RSS story 12 measured when declared,
@@ -394,31 +438,27 @@ class LoadRegistry:
         self, label: Any, cost_bytes: int, slot: str, *, preview: bool = False
     ) -> str | None:
         """The refusal (a `Message`), in figures, when loading `label` (a brick's component)
-        into `slot` would exceed the budget, else `None`. S3: the witness is released first
-        when the load fits without it; `preview`: nothing loads now, nothing is released."""
+        into `slot` would exceed the budget, else `None`. S3, S24: the LLM workshop's models
+        are released first when the load fits without them; `preview`: nothing loads now, nothing
+        is released."""
         held = self._slots.get(slot)
         without = self._without(held)
         if without + cost_bytes <= self.budget_bytes:
             return None
-        if self._without(held, witness=False) + cost_bytes <= self.budget_bytes:
+        if self._without(held, releasable=False) + cost_bytes <= self.budget_bytes:
             if preview:
                 return None
-            if self.release_witness():
+            if self.make_room(cost_bytes, slot):
                 without = self._without(held)
                 if without + cost_bytes <= self.budget_bytes:
                     return None
-        advice = Message(
-            "models.load_registry.advice.component_ram"
-            if self._ram_limited
-            else "models.load_registry.advice.component"
-        )
         return Message(
             "models.load_registry.component_refused",
             label=label,
             without=_in(_mo_unit, without),
             cost=_in(_mo, cost_bytes),
             budget=self._budget(_mo_unit),
-            advice=advice,
+            advice=self.component_advice,
         )
 
     def grant(
@@ -443,7 +483,7 @@ class LoadRegistry:
             in_process,
             share,
             base,
-            base_with_witness=LLM_WITNESS in self._slots,
+            base_with=frozenset(self._slots.keys() & self.releasable.keys()),
             vram=max(vram, 0),
             estimated_vram=estimated_vram,
         )
@@ -454,12 +494,13 @@ class LoadRegistry:
 
     def release(self, slot: str = GENERATIVE) -> None:
         gone = self._slots.pop(slot, None)
-        if slot != LLM_WITNESS or gone is None:
+        if slot not in self.releasable or gone is None:
             return
-        for grant in list(self._slots.values()):  # S3: their base no longer holds the witness
-            if grant.base is not None and grant.base_with_witness:
-                grant.base = max(grant.base - self._share(gone), 0)
-            grant.base_with_witness = False
+        for grant in list(self._slots.values()):  # S3, S24: their base no longer holds it
+            if slot in grant.base_with:
+                if grant.base is not None:
+                    grant.base = max(grant.base - self._share(gone), 0)
+                grant.base_with -= {slot}
 
     def holder(self, slot: str = GENERATIVE) -> str | None:
         grant = self._slots.get(slot)

@@ -201,35 +201,40 @@
       </div>
       <!-- S36: where the chain stands (rag-progress.js). -->
       <div class="rag-progress" id="rag-progress"></div>
-      <div class="rag-views" id="rag-views" data-mode="play">
-        <div class="rag-seq" id="rag-seq">
-          <div class="rag-seq-view-head">
-            <span class="rag-view-label" data-text="sequence_title_text">Séquence</span>
-            <div class="pane-actions">
-              <button
-                type="button"
-                id="rag-seq-expand"
-                aria-pressed="false"
-                title="Mode focus : Séquence"
-                data-i18n-title="common.d3_ui.focus_sequence"
-                aria-label="Mode focus : Séquence"
-                data-i18n-aria-label="common.d3_ui.focus_sequence"
-              >⛶</button>
+      <!-- Z6: on a narrow page the views scroll in this frame, not the page (the wires stay
+           measured from #rag-views). `tabindex` set while it scrolls (rag.js). -->
+      <p class="rag-note" id="rag-views-hint" data-i18n="rag.views_hint" hidden>Faites défiler vers la droite pour voir toute l'architecture.</p>
+      <div class="rag-views-frame" id="rag-views-frame" role="group" aria-label="Séquence et architecture" data-i18n-aria-label="rag.views_frame">
+        <div class="rag-views" id="rag-views" data-mode="play">
+          <div class="rag-seq" id="rag-seq">
+            <div class="rag-seq-view-head">
+              <span class="rag-view-label" data-text="sequence_title_text">Séquence</span>
+              <div class="pane-actions">
+                <button
+                  type="button"
+                  id="rag-seq-expand"
+                  aria-pressed="false"
+                  title="Mode focus : Séquence"
+                  data-i18n-title="common.d3_ui.focus_sequence"
+                  aria-label="Mode focus : Séquence"
+                  data-i18n-aria-label="common.d3_ui.focus_sequence"
+                >⛶</button>
+              </div>
             </div>
+            <p class="rag-phase is-build" id="rag-phase-build"></p>
+            <ol class="rag-seq-list" id="rag-seq-build" aria-labelledby="rag-phase-build"></ol>
+            <p class="rag-phase is-run" id="rag-phase-run"></p>
+            <ol class="rag-seq-list" id="rag-seq-run" aria-labelledby="rag-phase-run"></ol>
+            <p class="rag-chain-refusal-general" id="rag-chain-refusal-a" hidden></p>
+            <p class="rag-visually-hidden" id="rag-refusal-live" role="status" aria-live="polite"></p>
+            <div class="rag-palette" id="rag-palette-a"></div>
           </div>
-          <p class="rag-phase is-build" id="rag-phase-build"></p>
-          <ol class="rag-seq-list" id="rag-seq-build" aria-labelledby="rag-phase-build"></ol>
-          <p class="rag-phase is-run" id="rag-phase-run"></p>
-          <ol class="rag-seq-list" id="rag-seq-run" aria-labelledby="rag-phase-run"></ol>
-          <p class="rag-chain-refusal-general" id="rag-chain-refusal-a" hidden></p>
-          <p class="rag-visually-hidden" id="rag-refusal-live" role="status" aria-live="polite"></p>
-          <div class="rag-palette" id="rag-palette-a"></div>
+          <div class="rag-arch" id="rag-arch">
+            <span class="rag-view-label" data-text="architecture_title_text">Architecture</span>
+            <div id="rag-arch-groups"></div>
+          </div>
+          <article class="rag-focus" id="rag-focus"></article>
         </div>
-        <div class="rag-arch" id="rag-arch">
-          <span class="rag-view-label" data-text="architecture_title_text">Architecture</span>
-          <div id="rag-arch-groups"></div>
-        </div>
-        <article class="rag-focus" id="rag-focus"></article>
       </div>
       <!-- V1.2 story 3 (CAP-8): the costs in three times, then the work copy's buttons. -->
       <section class="rag-costs" id="rag-costs" aria-labelledby="rag-costs-title">
@@ -380,7 +385,7 @@
           <h3 class="rag-cost-title" id="rag-eval-panel-title"></h3>
           <div id="rag-eval-panel"></div>
         </section>
-        <section class="rag-section" aria-label="Tableau" id="rag-eval-table-box">
+        <section class="rag-section" aria-label="Tableau" data-i18n-aria-label="rag.eval_table" id="rag-eval-table-box">
           <div class="rag-eval-scroll" id="rag-eval-table"></div>
         </section>
         <section class="rag-section" aria-labelledby="rag-eval-aggs-title" id="rag-eval-aggs-box">

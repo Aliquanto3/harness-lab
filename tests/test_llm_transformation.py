@@ -321,6 +321,10 @@ def test_declaration_is_replaced_in_place():
     assert values["llm_lab"]["witness"]["load_path"] == "granite-4.0-350m-Q8_0.gguf"
     assert (values["a"], values["b"]) == ({"x": 1}, {"y": 2})
     assert rec.with_witness(second, "Q8_0") == second
+    # S24: the larger models, declared after the end mark, survive the script.
+    shipped = (config.repo_root() / "harness-lab.toml").read_text(encoding="utf-8")
+    assert "[[llm_lab.layer_models]]" in shipped
+    assert rec.with_witness(shipped, "Q8_0") == shipped
 
 
 def test_declaration_without_its_end_mark_is_refused():

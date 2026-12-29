@@ -592,7 +592,7 @@ function trapVerdict(label, v) {
 }
 
 function drawTrap(trap) {
-  const parts = [el("span", "rag-badge", t("traps.badge_text")), el("h4", "rag-cost-title", trap.title_text), el("p", "rag-note", trap.explain_text)];
+  const parts = [el("span", "rag-badge", t(`traps.badge_${ev.body.provenance.kind}_text`)), el("h4", "rag-cost-title", trap.title_text), el("p", "rag-note", trap.explain_text)];
   if (trap.question_text) parts.push(el("p", "rag-cmp-question", quote(trap.question_text)));
   if (trap.answer_text) parts.push(el("p", "rag-note", `${t("traps.answer_text")} : ${quote(trap.answer_text)}`));
   if (trap.kind === "two_judges") {

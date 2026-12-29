@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from harness_lab.models import layer_probe, layer_reader
-from harness_lab.models.engine import CancelToken
+from harness_lab.models.engine import CancelToken, LlamaCppEngine
 from harness_lab.models.layer_reader import LayerReadError, Weights, load_library, read_layers
 
 llama_cpp = pytest.importorskip("llama_cpp")
@@ -65,6 +65,22 @@ def read(llm, weights, count=7, cancel=None, api=llama_cpp, lib=LIB):  # noqa: A
 
 
 # ---------- the reading ----------
+
+
+@pytest.mark.parametrize(
+    ("options", "mode"),
+    [
+        ({}, llama_cpp.LLAMA_LOAD_MODE_MMAP),
+        ({"use_mmap": False}, llama_cpp.LLAMA_LOAD_MODE_NONE),
+    ],
+)
+def test_the_engine_maps_its_file_unless_told_otherwise(options, mode):
+    """S24: the larger models are read without mapping; every other engine is unchanged."""
+    engine = LlamaCppEngine(str(layer_probe.MODEL), n_ctx=128, **options)
+    try:
+        assert engine._llm.model_params.load_mode == mode
+    finally:
+        engine._llm.close()
 
 
 def test_the_shipped_model_has_a_strong_output_and_every_layer_is_read(llm, weights):
@@ -362,10 +378,31 @@ def test_the_child_reads_the_shipped_model_then_the_file():
     assert (done.returncode, json.loads(done.stdout)) == (0, {"ok": True}), done.stderr
 
 
-def test_the_child_refuses_a_file_it_cannot_read():
+def test_the_child_refuses_a_file_of_another_architecture():
+    """S24: nothing was proved for it by the shipped model, `granite`."""
     done = _child(str(TINY))
     assert done.returncode == 1
-    assert json.loads(done.stdout) == {"ok": False, "code": "weights", "detail": "f16"}
+    assert json.loads(done.stdout) == {"ok": False, "code": "architecture", "detail": "llama"}
+
+
+def test_weights_this_reader_cannot_round_are_named():
+    with pytest.raises(LayerReadError) as caught:
+        layer_probe.read_file(TINY, lambda: Weights(TINY, LIB))
+    assert (caught.value.code, caught.value.detail) == ("weights", "f16")
+
+
+def test_a_file_ggml_refuses_to_open_is_unreadable(tmp_path):
+    """S24: its header reads, but one table has a type ggml does not know."""
+    data = bytearray(layer_probe.MODEL.read_bytes())
+    name = b"token_embd.weight"
+    kind = data.index(name) + len(name) + 4 + 2 * 8  # after the number of sizes, then two sizes
+    assert data[kind : kind + 4] == (8).to_bytes(4, "little")  # q8_0
+    data[kind : kind + 4] = (999).to_bytes(4, "little")
+    path = tmp_path / "refused.gguf"
+    path.write_bytes(data)
+    assert layer_probe.probe(path) == {
+        "ok": False, "code": "unreadable", "detail": "gguf_init_from_file",
+    }  # fmt: skip
 
 
 def test_the_child_reads_a_witness_under_a_folder_with_accents(tmp_path):

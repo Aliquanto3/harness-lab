@@ -1,0 +1,227 @@
+{
+ "id": "ministral-3-3b",
+ "label": "Ministral 3 3B Instruct",
+ "file": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+ "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+ "size": 2147023008,
+ "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+ "license": "apache-2.0",
+ "date": "2026-12-29",
+ "llama_cpp_python": "0.3.35",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+ "logical_cpus": 16,
+ "free_before_mb": 18967,
+ "load": {
+  "seconds": 2.47,
+  "others_cpu": 0.21
+ },
+ "memory": {
+  "model": {
+   "rss_mb": 3082,
+   "private_mb": 2249,
+   "peak_rss_mb": 3082,
+   "peak_private_mb": 2249
+  },
+  "reading": {
+   "rss_mb": 656,
+   "private_mb": 43,
+   "peak_rss_mb": 741,
+   "peak_private_mb": 143
+  }
+ },
+ "header": {
+  "general.architecture": "mistral3",
+  "mistral3.block_count": 26,
+  "mistral3.context_length": 262144,
+  "mistral3.embedding_length": 3072,
+  "mistral3.feed_forward_length": 9216,
+  "mistral3.attention.head_count": 32,
+  "mistral3.attention.head_count_kv": 8,
+  "mistral3.rope.freq_base": 1000000.0,
+  "mistral3.attention.layer_norm_rms_epsilon": 9.999999747378752e-06,
+  "mistral3.attention.key_length": 128,
+  "mistral3.attention.value_length": 128,
+  "mistral3.rope.dimension_count": 128,
+  "mistral3.rope.scaling.type": "yarn",
+  "mistral3.rope.scaling.factor": 16.0,
+  "mistral3.rope.scaling.yarn_beta_fast": 32.0,
+  "mistral3.rope.scaling.yarn_beta_slow": 1.0,
+  "mistral3.rope.scaling.yarn_log_multiplier": 1.0,
+  "mistral3.rope.scaling.original_context_length": 16384,
+  "mistral3.attention.temperature_scale": 0.10000000149011612,
+  "mistral3.vocab_size": 131072,
+  "general.file_type": 15
+ },
+ "model": {
+  "architecture": "mistral3",
+  "layers": 26,
+  "heads": 32,
+  "width": 3072,
+  "vocabulary": 131072,
+  "table_type": "q6_K",
+  "embedding_type": "q6_K",
+  "tied_table": true,
+  "bos": true
+ },
+ "reading": {
+  "header_s": 0.37,
+  "layers_read": 26,
+  "positions": 53,
+  "max_gap": 1e-06,
+  "phrases": [
+   {
+    "capital": "Paris",
+    "tokens": 10,
+    "output": [
+     [" Paris", 0.6325], [" **", 0.2205], [" la", 0.0105], ["...\n\n", 0.0084], [" PAR", 0.0072]
+    ],
+    "continuation": " Paris. Elle est située dans",
+    "right": true,
+    "gap": 0.0,
+    "settled": 20,
+    "lead_changes": 13,
+    "leads": [
+     [" de", 0.798], [" de", 0.001], ["oser", 0.001], ["antan", 0.001], ["antan", 0.002], [" itself", 0.002], [" choice", 0.003], ["omon", 0.002], [" itself", 0.001], [" itself", 0.001], [" villa", 0.003], [" denomin", 0.001], ["ijen", 0.001], ["ijen", 0.001], [" pres", 0.002], [" **", 0.001], [" **", 0.003], [" **", 0.002], ["brief", 0.003], [" Paris", 0.013], [" Paris", 0.771], [" Paris", 0.877], [" Paris", 0.895], [" Paris", 0.6], [" Paris", 0.99], [" Paris", 0.632]
+    ]
+   },
+   {
+    "capital": "Rome",
+    "tokens": 10,
+    "output": [
+     [" Rome", 0.473], [" **", 0.3592], [" Milan", 0.0552], [" la", 0.0101], [" Florence", 0.0095]
+    ],
+    "continuation": " Rome. Elle est située dans",
+    "right": true,
+    "gap": 1e-06,
+    "settled": 24,
+    "lead_changes": 16,
+    "leads": [
+     [" de", 0.876], [" de", 0.001], ["oser", 0.001], ["antan", 0.001], ["antan", 0.001], ["essel", 0.002], [" choice", 0.003], ["omon", 0.003], ["-п", 0.001], ["omon", 0.001], [" villa", 0.003], [" pres", 0.001], [" pres", 0.001], [" villa", 0.001], [" pres", 0.002], [" **", 0.001], [" **", 0.003], [" **", 0.001], [" city", 0.003], [" city", 0.005], [" Italian", 0.037], [" **", 0.043], [" **", 0.176], [" Rome", 0.323], [" Rome", 0.889], [" Rome", 0.473]
+    ]
+   },
+   {
+    "capital": "Madrid",
+    "tokens": 10,
+    "output": [
+     [" Madrid", 0.614], [" **", 0.2902], [" Mad", 0.0126], [" la", 0.0078], [" Barcelone", 0.007]
+    ],
+    "continuation": " Madrid. Elle est située dans",
+    "right": true,
+    "gap": 0.0,
+    "settled": 24,
+    "lead_changes": 16,
+    "leads": [
+     [" de", 0.875], [" de", 0.001], ["oser", 0.002], ["antan", 0.001], ["antan", 0.002], ["essel", 0.002], [" choice", 0.002], ["omon", 0.003], [" itself", 0.001], ["omon", 0.001], [" villa", 0.003], [" denomin", 0.001], [" denomin", 0.001], [" villa", 0.001], [" pres", 0.002], [" **", 0.001], [" **", 0.005], [" **", 0.003], [" city", 0.003], [" city", 0.003], [" Madrid", 0.251], [" Madrid", 0.211], [" **", 0.15], [" Madrid", 0.882], [" Madrid", 0.935], [" Madrid", 0.614]
+    ]
+   }
+  ],
+  "seconds": {
+   "20": {
+    "best": 1.425,
+    "others_cpu_at_best": 0.16,
+    "median": 1.482,
+    "passes": [
+     {
+      "seconds": 1.472,
+      "others_cpu": 0.14
+     },
+     {
+      "seconds": 1.425,
+      "others_cpu": 0.16
+     },
+     {
+      "seconds": 1.492,
+      "others_cpu": 0.16
+     },
+     {
+      "seconds": 1.509,
+      "others_cpu": 0.2
+     },
+     {
+      "seconds": 1.432,
+      "others_cpu": 0.21
+     },
+     {
+      "seconds": 1.473,
+      "others_cpu": 0.2
+     },
+     {
+      "seconds": 1.497,
+      "others_cpu": 0.22
+     },
+     {
+      "seconds": 1.5,
+      "others_cpu": 0.25
+     }
+    ]
+   },
+   "64": {
+    "best": 1.716,
+    "others_cpu_at_best": 0.09,
+    "median": 1.74,
+    "passes": [
+     {
+      "seconds": 1.829,
+      "others_cpu": 0.15
+     },
+     {
+      "seconds": 1.732,
+      "others_cpu": 0.11
+     },
+     {
+      "seconds": 1.716,
+      "others_cpu": 0.09
+     },
+     {
+      "seconds": 1.763,
+      "others_cpu": 0.1
+     },
+     {
+      "seconds": 1.722,
+      "others_cpu": 0.1
+     },
+     {
+      "seconds": 1.729,
+      "others_cpu": 0.12
+     },
+     {
+      "seconds": 1.748,
+      "others_cpu": 0.11
+     },
+     {
+      "seconds": 1.819,
+      "others_cpu": 0.18
+     }
+    ]
+   }
+  }
+ },
+ "rate": {
+  "best": 15.5,
+  "others_cpu_at_best": 0.13,
+  "median": 15.15,
+  "passes": [
+   {
+    "tokens_per_s": 15.5,
+    "others_cpu": 0.13
+   },
+   {
+    "tokens_per_s": 15.0,
+    "others_cpu": 0.2
+   },
+   {
+    "tokens_per_s": 15.0,
+    "others_cpu": 0.2
+   },
+   {
+    "tokens_per_s": 15.3,
+    "others_cpu": 0.16
+   }
+  ],
+  "sample": ["Le petit déjeuner est important parce que → c'est la première alimentation de la journée. Il est souvent considéré comme le repas le plus important de la journée. Il est souvent considéré comme un repas de transition entre la nuit et le reste de", "Pour bien préparer une réunion, il faut → suivre une méthodologie rigoureuse. Voici les étapes clés à suivre pour organiser une réunion efficace et productive :↵↵### 1. Définir l’objectif de la réunion↵   -", "Il était une fois, dans un village de montagne, → un vieux berger qui avait perdu son bétail. Il avait besoin d'aide pour le retrouver. Il s'adressa à un jeune homme qui était passé par là. Le jeune homme accept"]
+ },
+ "lowest_free_mb": 15224,
+ "diagnostic": "copie locale, type de tokenizer.ggml.scores corrigé",
+ "sha256_s": 1.4
+}

@@ -49,6 +49,18 @@ lecteur relit ce même appel. Sinon, le modèle reste sans outils (SmolLM3, Falc
 n'affichent pas l'appel passé, ou pas en JSON). Les variantes hybrides Granite 4.0-H passent
 l'aller-retour et sont donc reconnues, mais ni proposées par l'installateur ni recommandées.
 
+**Modèles de la Transformation.** Dans l'Atelier LLM, « Essayer avec mon texte » peut lire les
+couches de deux modèles plus grands que le témoin, déclarés dans `[[llm_lab.layer_models]]` de
+`harness-lab.toml` :
+
+| Modèle (Q4_K_M, Apache-2.0) | Fichier, dans le dossier des modèles | Taille | Mémoire comptée |
+|---|---|---|---|
+| Granite 4.0 1B | `granite-4.0-1b-Q4_K_M.gguf` | 1,0 Go | 1 400 Mo |
+| Granite 4.2 3B | `llm_lab/granite-4.2-3b-Q4_K_M.gguf` | 2,2 Go | 2 700 Mo |
+
+Le premier est aussi le modèle de conversation du tableau ci-dessus : téléchargé depuis l'Atelier
+LLM, il rejoint le sélecteur. Le second, sous `llm_lab/`, n'y apparaît jamais.
+
 **Lire le sélecteur.** Chaque option commence par une icône, 🏠 (sur ce poste) ou ☁️ (réseau).
 Sa deuxième ligne est une légende, qui dit où tourne le modèle, puis qui le sert :
 - « Local · fichier » : un fichier GGUF chargé par HarnessLab lui-même (blob Ollama compris) ;

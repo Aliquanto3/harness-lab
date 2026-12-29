@@ -242,6 +242,14 @@ stages:
       source_text: >-
         Valeurs calculées sur ce PC, à {heure}, dans {modele}, le modèle témoin (fichier {fichier}),
         sur votre texte.
+      # S24 : un modèle plus grand, nommé.
+      tag_model_text: "Calculé sur ce PC · {modele}"
+      source_model_text: "Valeurs calculées sur ce PC, à {heure}, dans {modele} (fichier {fichier}), sur votre texte."
+      models_label_text: "Modèle qui lit votre texte"
+      model_text: "Modèle : {modele}"
+      running_model_text: "{modele} lit votre texte, couche après couche…"
+      loading_model_text: "HarnessLab vérifie et charge {modele} : une dizaine de secondes, plus si le disque est lent. La lecture suit."
+      back_text: "Retour à {defaut} : {modele} ne peut pas lire votre texte. {raison}"
       try_text: "Essayer avec mon texte"
       mine_text: "Mon texte"
       checking_text: "Vérification du moteur…"

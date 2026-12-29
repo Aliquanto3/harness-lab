@@ -11797,6 +11797,13 @@ def _goto_annex(r: Run, name: str) -> None:
 def _annex_page(r: Run, lang: str, name: str) -> None:
     _goto_annex(r, name)
     left = _annex_french_left(r, lang)
+    if name == "rag":
+        label = r.page.locator("#rag-eval-table-box").get_attribute("aria-label")
+        r.check(
+            label == {"en": "Table", "de": "Tabelle"}[lang],
+            f"{lang} : /rag, le tableau d'Évaluer est nommé dans la langue",
+            str(label),
+        )
     if name == "llm":  # S4: the second sub-tab too
         _lab_tab(r.page, "around")
         left += _annex_french_left(r, lang)
@@ -18719,6 +18726,7 @@ def s_llm_transfo_film(r: Run) -> None:
         _film_reduced_motion(r)
         _film_other_measures(r)
         _film_my_text(r)
+        _film_larger_models(r)  # S24
         _film_looks(r, asked)
     finally:
         page.remove_listener("pageerror", on_error)
@@ -18991,10 +18999,11 @@ def _film_other_measures(r: Run) -> None:
     page.unroute("**/api/llm_lab/transformation")
 
 
-def _my_text_document() -> dict[str, Any]:
-    """S11: what the session serves for « Le chat dort sur le », in three layers. The first
-    layer has no arc to draw, the lead changes twice, the last reading gives the output."""
-    heads = [" sur", " sur", "\n", " blog", " temps", " blog", " blog"]
+def _my_text_document(more: int = 0, **model: Any) -> dict[str, Any]:
+    """S11: what the session serves for « Le chat dort sur le », in three layers (S24: `more` of
+    them before the last, read by `model`). The first layer has no arc to draw, the lead changes
+    twice, the last reading gives the output."""
+    heads = [" sur", " sur", "\n", " blog", " temps", *([" temps"] * 2 * more), " blog", " blog"]
     words = [" blog", " temps", " monde", " site", " programme"]
     film = [
         {
@@ -19010,18 +19019,20 @@ def _my_text_document() -> dict[str, Any]:
     layers = [
         {"attention": [0.7, 0.05, 0.05, 0.1, 0.1], "after_look": row(heads[2 * n + 1])}
         | {"after_compute": row(heads[2 * n + 2]), "numbers": {}, "look": look if n else None}
-        for n in range(3)
+        for n in range(3 + more)
     ]
     phrase = {
         "id": "live", "prompt": "Le chat dort sur le", "answer": " blog",
         "tokens": ["Le", " chat", " dort", " sur", " le"], "country_tokens": [],
         "city_tokens": [], "phases": [], "key_layers": {}, "hidden": None, "layers": layers,
-        "output": row(" blog"), "answer_output": 0.034, "film": film, "settled": 3,
+        "output": row(" blog"), "answer_output": 0.034, "film": film, "settled": 3 + more,
         "lead_changes": 2,
     }  # fmt: skip
     return {
         "live": True,
-        "model": {"id": "w", "name": _WITNESS, "layers": 3, "heads": 4, "width": 32},
+        "model": {"id": "granite-4.0-350m-q8_0", "name": _WITNESS, "layers": 3 + more, "heads": 4}
+        | {"width": 32}
+        | model,
         "file": "granite-4.0-350m-Q8_0.gguf",
         "date": "2026-12-29T14:05:00+00:00",
         "film_groups": {f"t{n}": [word] for n, word in enumerate(words, 1)},
@@ -19073,7 +19084,7 @@ def _film_my_text(r: Run) -> None:
         "**/api/llm_lab": lab,
         "**/api/intentions/llm_tokenize": refuse,
         "**/api/intentions/llm_layers": ask,
-        "**/api/llm_lab/transformation/check": lambda route: route.fulfill(json=answer),
+        "**/api/llm_lab/transformation/check*": lambda route: route.fulfill(json=answer),
         "**/api/llm_lab/transformation/text": lambda route: route.fulfill(json=_my_text_document()),
     }
     for path, handler in routes.items():
@@ -19275,6 +19286,287 @@ def _film_my_text(r: Run) -> None:
         r.check(
             not problems,
             "mon texte : contrastes AA en clair et en sombre, rien ne déborde à 1366 ni à 390 px,"
+            " projection comprise, en fr, en et de",
+            str(problems[:8]),
+        )
+    finally:
+        for path in routes:
+            page.unroute(path)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        _switch_language(r, "fr")
+
+
+def _film_larger_models_stream(
+    r: Run, models: dict[str, dict[str, Any]], medium: str, option: Callable[[str], Any]
+) -> None:
+    """S24: what the stream tells the choice: a download that failed, said on its model's line,
+    then a reset, which brings the witness back even while a reading is kept."""
+    page = r.page
+    waiting: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+    seq = 1_000_000
+
+    def stream(route: Any) -> None:
+        nonlocal seq
+        frames = []
+        while waiting:
+            kind, scope, payload = waiting.pop(0)
+            seq += 1
+            envelope = {"seq": seq, "ts": "2026-12-29T14:05:00Z", "session_epoch": 0} | {
+                "kind": kind, "actor": "harness", "trigger": "harness", "payload": payload,
+            }  # fmt: skip
+            frames.append(f"id: {seq}\nevent: {kind}\ndata: {json.dumps(envelope | scope)}\n\n")
+        route.fulfill(
+            status=200, headers={"Content-Type": "text/event-stream"}, body="".join(frames)
+        )
+
+    page.route("**/api/stream", stream)
+    try:
+        _film_open(r)
+        page.click("#transfo-models-name")
+        expect(option("1B")).to_have_attribute("aria-disabled", "true")
+        waiting.append(
+            (
+                "harness_error",
+                {"context_id": "llm", "step_id": f"llm_layers:{medium}"},
+                {"message_text": "Téléchargement en échec (e2e).", "cause": "HTTP 503 (e2e)."}
+                | {"effect_text": ""},
+            )
+        )
+        line = page.locator(f"#{option('1B').get_attribute('aria-describedby')}")
+        expect(line).to_contain_text("Téléchargement en échec (e2e). HTTP 503 (e2e).")
+        other = page.locator(f"#{option('3B').get_attribute('aria-describedby')}").inner_text()
+        r.check(
+            "échec" not in other,
+            "téléchargement en échec : dit sur la ligne de son modèle, pas sur l'autre",
+            other,
+        )
+        models[medium] = {"state": "ready", "reason_text": None, "download": None}
+        page.locator("#transfo-walk button").nth(3).click()
+        option("1B").click()
+        expect(option("1B")).to_have_attribute("aria-pressed", "true")
+        waiting.append(("harness_reset", {}, {}))
+        expect(option("350M")).to_have_attribute("aria-pressed", "true")
+        r.check(True, "remise à zéro : le choix revient au 350M")
+    finally:
+        page.unroute("**/api/stream")
+
+
+def _film_larger_models(r: Run) -> None:
+    """S24: the model that reads the learner's text, its routes simulated: 40 layers, greyed with
+    the memory that lacks, a download offered and never started alone, the way back."""
+    page = r.page
+    plain = lambda selector: _plain(page.inner_text(selector))  # noqa: E731
+    mine, box = page.locator("#transfo-mine"), page.locator("#transfo-models")
+    step = lambda n: page.locator("#transfo-walk button").nth(n - 1).click()  # noqa: E731
+    option = lambda name: box.locator("[role=group] button", has_text=name)  # noqa: E731
+    pressed = lambda: box.locator("[aria-pressed=true]").all_inner_texts()  # noqa: E731
+    names = {
+        "granite-4.0-1b-q4_k_m": "Granite 4.0 1B (IBM, GGUF Q4_K_M)",
+        "granite-4.2-3b-q4_k_m": "Granite 4.2 3B (IBM, GGUF Q4_K_M)",
+    }
+    medium, large = names
+    lacks = "Granite 4.2 3B ne tient pas dans la mémoire (e2e) : il manque 812 Mo."
+    offer = {
+        "target": f"llm_layers:{medium}",
+        "label_text": "Télécharger Granite 4.0 1B : 1 024 Mo, licence Apache-2.0",
+        "note_text": "Aussi un modèle de conversation (e2e).",
+    }
+    models = {
+        medium: {"state": "absent", "reason_text": "Il manque (e2e).", "download": offer},
+        large: {"state": "refused", "reason_text": lacks, "download": None},
+    }
+    document = _my_text_document(37, id=medium, name=names[medium]) | {"file": "1b.gguf"}
+    asked: list[str] = []
+    sent: list[dict[str, Any]] = []
+    loads: list[str] = []
+    read = {"kept": False}
+
+    def lab(route: Any) -> None:
+        body = route.fetch().json()
+        body["witness"] |= {"state": "ready", "reason_text": None, "download": None}
+        body["layer_models"] = [
+            {"id": id_, "label_text": names[id_], "license": "Apache-2.0", "size_mb": 1} | state
+            for id_, state in models.items()
+        ]
+        route.fulfill(json=body)
+
+    def check(route: Any) -> None:
+        asked.append(route.request.url.partition("?")[2])
+        route.fulfill(
+            json={"available": True, "reason_text": None, "token_limit": 64, "read": read["kept"]}
+        )
+
+    def ask(route: Any) -> None:
+        sent.append(route.request.post_data_json)
+        route.fulfill(json={"request_id": f"llm{950 + len(sent)}.layers"})
+
+    def download(route: Any) -> None:
+        loads.append(route.request.post_data_json["target"])
+        route.fulfill(json={"started": True, "reason_text": ""})
+
+    def end() -> None:
+        page.evaluate(
+            "p => import('/static/llm-transfo.js').then(m => m.transfoEvent(p))",
+            {"request_id": f"llm{950 + len(sent)}.layers", "status": "completed"}
+            | {"message_text": "Texte lu (e2e)."},
+        )
+
+    refuse = lambda route: route.fulfill(status=409, json={"detail": "Pas ici (e2e)."})  # noqa: E731
+    routes = {
+        "**/api/llm_lab": lab,
+        "**/api/intentions/llm_tokenize": refuse,
+        "**/api/intentions/llm_layers": ask,
+        "**/api/intentions/download_model": download,
+        "**/api/llm_lab/transformation/check*": check,
+        "**/api/llm_lab/transformation/text": lambda route: route.fulfill(json=document),
+    }
+    for path, handler in routes.items():
+        page.route(path, handler)
+    try:
+        _film_open(r)
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        page.fill("#llm-prompt", "Le chat dort sur le")
+        folded = (plain("#transfo-models-name"), option("3B").is_visible())
+        page.focus("#transfo-models-name")
+        page.keyboard.press("Enter")
+        expect(option("3B")).to_be_visible()
+        greyed = [option(n).get_attribute("aria-disabled") for n in ("350M", "1B", "3B")]
+        why = page.locator(f"#{option('3B').get_attribute('aria-describedby')}")
+        option("3B").focus()
+        page.keyboard.press("Enter")
+        option("1B").click(force=True)
+        r.check(
+            folded == ("Modèle : Granite 4.0 350M", False)
+            and greyed == [None, "true", "true"]
+            and pressed() == ["Granite 4.0 350M"]
+            and "il manque 812 Mo" in _plain(why.inner_text())
+            and not loads
+            and set(asked) == {""},
+            "trois modèles : 350M choisi, le grand grisé dit la mémoire qui manque, rien ne part",
+            f"{folded} {greyed} {pressed()} {why.inner_text()} {loads} {asked}",
+        )
+        get = box.get_by_role("button", name="Télécharger")
+        offered = plain("#transfo-models")
+        r.shot_element("s24-choix", "#stage-transfo")
+        get.click()
+        page.wait_for_timeout(200)
+        r.check(
+            loads == [f"llm_layers:{medium}"]
+            and "1 024 Mo, licence Apache-2.0" in offered
+            and "Aussi un modèle de conversation" in offered,
+            "téléchargement proposé avec sa taille et sa licence, lancé par son seul bouton",
+            f"{loads} {offered}",
+        )
+
+        # The file is there: chosen by keyboard, it reads, and every count follows its layers.
+        models[medium] = {"state": "ready", "reason_text": None, "download": None}
+        step(5)
+        step(6)
+        expect(option("1B")).not_to_have_attribute("aria-disabled", "true")
+        option("1B").focus()
+        page.keyboard.press("Enter")
+        expect(option("1B")).to_have_attribute("aria-pressed", "true")
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        mine.click()
+        expect(page.locator("#transfo-mine-stop")).to_be_visible()
+        running = plain("#transfo-mine-status")
+        blocked = option("350M").get_attribute("aria-disabled")
+        read["kept"] = True
+        end()
+        expect(mine).to_have_attribute("aria-pressed", "true")
+        title = plain("#transfo-step-title")
+        track = page.locator(".llm-transfo-track-layer").count()
+        slider = page.get_attribute("#transfo-film-position", "max")
+        tag, source = plain("#transfo-tag").upper(), plain("#transfo-source")
+        walk = plain("#transfo-walk")
+        r.shot_element("s24-film-40", "#stage-transfo")
+        step(4)
+        buttons = page.locator("#transfo-view .llm-transfo-layers button").count()
+        layers = " ".join(
+            plain(x) for x in ("#transfo-step-title", "#transfo-mine-facts", "#transfo-walk")
+        ) + " ".join(page.locator("#transfo-view > .llm-note").all_inner_texts())
+        r.shot_element("s24-couches-40", "#stage-transfo")
+        r.check(
+            sent == [{"text": "Le chat dort sur le", "model": medium}]
+            and asked[-1] == f"model={medium}"
+            and running.startswith("HarnessLab vérifie et charge Granite 4.0 1B")
+            and blocked == "true"
+            and title == "Le film : 40 couches, 80 gestes"
+            and (track, slider, buttons) == (40, "81", 40)
+            and "4. 40 fois" in walk
+            and tag == "CALCULÉ SUR CE PC · GRANITE 4.0 1B (IBM, GGUF Q4_K_M)"
+            and "(fichier 1b.gguf)" in source
+            and "témoin" not in source
+            and not re.search(r"\b(28|56|57)\b", layers),
+            "un modèle de 40 couches : « 40 fois », le film et l'étiquette le disent",
+            f"{sent} {running} {title} {track} {slider} {buttons} {walk} {tag} {source}",
+        )
+
+        # Another choice: the reading stays under the name of the model that made it.
+        option("350M").click()
+        expect(page.locator("#transfo-mine-again")).to_be_visible()
+        stays = plain("#transfo-tag").upper()
+        option("1B").click()
+        expect(page.locator("#transfo-mine-again")).to_be_hidden()
+        r.check(
+            "GRANITE 4.0 1B" in stays and len(sent) == 1,
+            "choix changé : la lecture garde le nom de son modèle, rien n'est relu tout seul",
+            stays,
+        )
+
+        # The memory goes: back to the witness, and why.
+        models[medium] = {"state": "refused", "reason_text": "Il manque 9 Mo (e2e).",
+                          "download": None}  # fmt: skip
+        step(6)
+        expect(option("350M")).to_have_attribute("aria-pressed", "true")
+        back = plain("#transfo-mine-status")
+        r.check(
+            back.startswith("Retour à Granite 4.0 350M : Granite 4.0 1B ne peut pas lire")
+            and "Il manque 9 Mo (e2e)." in back
+            and len(sent) == 1,
+            "modèle perdu : retour au 350M, avec sa raison, sans lecture",
+            back,
+        )
+
+        models[medium] = {"state": "absent", "reason_text": "Il manque (e2e).", "download": offer}
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            step(4)
+            step(6)
+            problems += [f"{theme} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+            r.shot_element(f"s24-{theme}", "#stage-transfo")
+        _pick_theme(page, "system")
+        _film_larger_models_stream(r, models, medium, option)
+        for lang in ("fr", "en", "de"):
+            page.set_viewport_size({"width": 1366, "height": 768})
+            r.goto_app()
+            _switch_language(r, lang)
+            _film_open(r)
+            page.click("#transfo-models-name")
+            for width, height in ((1366, 768), (390, 844)):
+                page.set_viewport_size({"width": width, "height": height})
+                for number in (4, 6):
+                    step(number)
+                    if mine.get_attribute("aria-pressed") != "true":
+                        mine.click()
+                    for projection in ("true", "false"):
+                        page.evaluate(
+                            f"document.documentElement.classList.toggle('projection', {projection})"
+                        )
+                        if page.evaluate(
+                            "(() => { const s = document.getElementById('stage-transfo');"
+                            " return s.scrollWidth > s.clientWidth ||"
+                            " Math.round(s.getBoundingClientRect().right) > innerWidth; })()"
+                        ):
+                            problems.append(f"{lang} {width} {number} {projection} déborde")
+                        if lang != "en":
+                            mode = "-proj" if projection == "true" else ""
+                            r.shot_element(f"s24-{lang}-{width}-{number}{mode}", "#stage-transfo")
+        r.check(
+            not problems,
+            "choix du modèle et 40 couches : contrastes AA, rien ne déborde à 1366 ni à 390 px,"
             " projection comprise, en fr, en et de",
             str(problems[:8]),
         )
@@ -19896,11 +20188,81 @@ def s_rag_lab(r: Run) -> None:
     page.on("pageerror", listener)
     try:
         _rag_lab(r, errors)
+        _rag_lab_narrow(r)
     finally:
         page.remove_listener("pageerror", listener)
         if page.locator("#theme-picker").count():
             _pick_theme(page, "system")
         r.goto_app()
+
+
+def _rag_lab_narrow(r: Run) -> None:
+    """Z6: « 1 Construire » at 390 px, normal and in projection: the page does not scroll
+    sideways, the views do in their frame, reached and scrolled by the keyboard; the step
+    numbers stay round."""
+    page = r.page
+    _goto_rag_lab(r)
+    frame = page.locator("#rag-views-frame")
+    hint = page.locator("#rag-views-hint")
+    expect(frame).not_to_have_attribute("tabindex", "0")
+    expect(hint).to_be_hidden()
+    try:
+        # Opened narrow: the views are drawn after the frame is watched, nothing is resized.
+        page.set_viewport_size({"width": 390, "height": 800})
+        page.goto("about:blank")
+        _goto_rag_lab(r)
+        expect(frame).to_have_attribute("tabindex", "0", timeout=5000)
+        expect(hint).to_be_visible()
+        r.check(
+            "défiler vers la droite" in hint.inner_text(),
+            "390 px, page ouverte étroite : les vues défilent au clavier, et c'est dit",
+            hint.inner_text(),
+        )
+        for projection in (False, True):
+            page.set_viewport_size({"width": 1280, "height": 800})
+            if projection:
+                _toggle_projection(page)
+            expect(frame).not_to_have_attribute("tabindex", "0")
+            expect(hint).to_be_hidden()
+            page.set_viewport_size({"width": 390, "height": 800})
+            mode = "projection" if projection else "normal"
+            expect(frame).to_have_attribute("tabindex", "0", timeout=5000)
+            width = page.evaluate("() => document.documentElement.scrollWidth")
+            focus = page.evaluate(
+                "() => [document.getElementById('rag-focus').getBoundingClientRect().width,"
+                " document.getElementById('rag-views-frame').clientWidth]"
+            )
+            frame.evaluate("e => { e.scrollLeft = 0; }")
+            frame.focus()
+            page.keyboard.press("ArrowRight")
+            page.wait_for_function(
+                "() => document.getElementById('rag-views-frame').scrollLeft > 0"
+            )
+            frame.evaluate("e => { e.scrollLeft = e.scrollWidth; }")
+            cut = page.evaluate(
+                "() => document.getElementById('rag-views-frame').getBoundingClientRect().left"
+                " - document.getElementById('rag-focus').getBoundingClientRect().left"
+            )
+            r.check(
+                width <= 390 and focus[0] <= focus[1] and cut <= 1,
+                f"390 px, {mode} : la page ne déborde pas, les vues défilent au clavier dans leur"
+                " cadre, le focus y tient",
+                f"{width} · {focus} · {cut}",
+            )
+            pills = page.locator(".rag-chain-number:visible, .rag-step:visible").evaluate_all(
+                "els => els.map(e => [e.offsetWidth, e.offsetHeight])"
+            )
+            r.check(
+                bool(pills) and all(w == h for w, h in pills),
+                f"390 px, {mode} : les pastilles des numéros d'étape restent rondes",
+                str(pills),
+            )
+            r.shot(f"90-rag-construire-390-{mode}", full_page=True)
+    finally:
+        page.set_viewport_size({"width": 1280, "height": 800})
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
 
 
 # K12: two fixed snapshots, as `snapshotOf` keeps them (rag-compare.js), drawn by `stepsView`
@@ -21010,17 +21372,22 @@ def _rag_eval_exercise(r: Run) -> None:
         and trap.locator(".rag-eval-trap-verdict").count() == 0,
         "Évaluer : « Recommencer » efface les réponses et recache les verdicts, piège compris",
     )
-    # The three answered: everything the rest of the scenario reads is there.
+    # The three answered: everything the rest of the scenario reads is there. The trap shown
+    # is read again from the server (`playTrap`), its « Répondez-y d'abord » staying meanwhile.
     for index in range(3):
         page.click('#rag-eval-ex button[data-verdict="partly"]')
         if index < 2:
             page.click('#rag-eval-ex-nav [data-nav="next"]')
+    expect(trap.locator(".rag-eval-trap-verdict")).to_have_count(2, timeout=5000)
     r.check(
         min(told(covered)) > 0
         and judges_means.count() > 0
         and page.locator("#rag-panel-evaluate .rag-eval-hidden").count() == 0
         and "Les deux juges sont d'accord" in result.inner_text(),
         "Évaluer : les trois réponses données, tableau et moyennes sont complets",
+        f"{told(covered)} · {judges_means.count()} · "
+        f"{page.locator('#rag-panel-evaluate .rag-eval-hidden').count()} · "
+        f"{result.inner_text()[:300]}",
     )
     page.click("#rag-eval-traps-box > summary")
     encart = page.inner_text("#rag-eval-encart")
@@ -21140,6 +21507,11 @@ def s_rag_lab_evaluate(r: Run) -> None:
         )
         buttons.nth(0).click()
         expect(page.locator("#rag-eval-trap .rag-eval-trap-verdict")).to_have_count(2, timeout=5000)
+        r.check(
+            page.locator("#rag-eval-trap .rag-badge").text_content()
+            == "Cas écrit à la main pour la démonstration, aucun appel au modèle",
+            "piège : un cas écrit à la main n'est pas dit enregistré",
+        )
         buttons.nth(1).click()
         expect(page.locator("#rag-eval-trap")).to_contain_text("la température", timeout=5000)
         buttons.nth(3).click()
@@ -21692,6 +22064,10 @@ def s_rag_lab_rights(r: Run) -> None:
         # GraphRAG (story 13) measures its places: rebuilt in memory, the code is gone.
         expect(row("graph_communities")).to_contain_text("avec le code : 0", timeout=10_000)
         r.check(
+            page.evaluate("() => document.activeElement?.dataset.architecture") == "graphrag",
+            "Reconstruire : le focus reste sur le bouton pressé, redessiné",
+        )
+        r.check(
             "effacé" in row("graph_communities").inner_text()
             and "effacé" in row("graph_entities").inner_text()
             and "avec le code : 0" in row("graph_entities").inner_text()
@@ -21854,6 +22230,12 @@ def _sheet_dialog(r: Run) -> None:
         expect(dialog).to_be_visible()
         page.mouse.wheel(0, -2000)
         page.wait_for_timeout(600)  # the wheel scrolls smoothly: let it end
+        # The focus comes back at once (the dialog), the scroll in the `close` event, queued for
+        # the next frame: wait for it. Added after the page's listener, so it runs after it.
+        page.evaluate(
+            "() => { window.__closed = false; document.getElementById('rag-sh-dialog')"
+            ".addEventListener('close', () => { window.__closed = true; }, { once: true }); }"
+        )
         if way == "Échap":
             page.keyboard.press("Escape")
         elif way == "bouton Fermer":
@@ -21861,6 +22243,7 @@ def _sheet_dialog(r: Run) -> None:
         else:
             page.mouse.click(5, 5)
         expect(dialog).to_be_hidden()
+        page.wait_for_function("() => window.__closed")
         expect(button).to_be_focused()
         after = page.evaluate("() => window.scrollY")
         r.check(after == before, f"{way} : focus et défilement rendus", f"{before} -> {after}")
@@ -24041,11 +24424,14 @@ def _rag_lab_costs(r: Run) -> None:
     page.click("#rag-copy-apply")
     expect(page.locator("#rag-copy-error")).to_contain_text("existe déjà", timeout=5000)
     page.click("#rag-copy-cancel")
-    # After a reload: the last update's card and the copy are still there.
+    # After a reload: the last update's card and the copy are still there. `goto` on the same
+    # `#build` stays in the document: reloaded for good.
+    page.reload()
     _goto_rag_lab(r)
     expect(page.locator('#rag-cost-cards [data-phase="update"] .rag-cost-op')).to_contain_text(
         "doc_atelier", timeout=5000
     )
+    expect(page.locator("#rag-copy-info")).to_contain_text("1 ajouté", timeout=5000)
     r.check(
         "1 ajouté" in page.locator("#rag-copy-info").inner_text()
         and "1 supprimé" in page.locator("#rag-copy-info").inner_text(),

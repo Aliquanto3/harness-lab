@@ -446,6 +446,7 @@ class LlmLayersIntention(BaseModel):
     `llm_layers.TOKEN_LIMIT` tokens, the end says so (`limit`), nothing is cut."""
 
     text: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
+    model: str | None = None  # S24: a larger model's id, in place of the witness
 
 
 class LlmDistributionRequest(BaseModel):
@@ -803,9 +804,13 @@ def create_app(
             raise HTTPException(status_code=404, detail=type(exc).__name__) from None
 
     @app.get("/api/llm_lab/transformation/check")
-    def api_llm_lab_layers_check() -> dict[str, object]:
-        """S11: whether the layers can be read on a text here, tried in a child process."""
-        return shown(app_session.llm_layers_check())
+    def api_llm_lab_layers_check(model: str | None = None) -> dict[str, object]:
+        """S11: whether the layers can be read on a text here, tried in a child process. S24:
+        `model`, a larger model's id; unknown: 422."""
+        try:
+            return shown(app_session.llm_layers_check(model))
+        except KeyError:
+            raise HTTPException(422, detail=t("web.unknown.layer_model")) from None
 
     @app.get("/api/llm_lab/transformation/text")
     def api_llm_lab_layers_text() -> dict[str, object]:
@@ -817,9 +822,12 @@ def create_app(
 
     @app.post("/api/intentions/llm_layers")
     def llm_layers(intention: LlmLayersIntention) -> dict[str, str]:
-        """S11, class (b): accepted in `idle` only; `llm_layers_ended` answers."""
+        """S11, class (b): accepted in `idle` only; `llm_layers_ended` answers. S24: 422 for an
+        unknown `model`."""
         try:
-            return {"request_id": app_session.llm_layers(intention.text)}
+            return {"request_id": app_session.llm_layers(intention.text, intention.model)}
+        except KeyError:
+            raise HTTPException(422, detail=t("web.unknown.layer_model")) from None
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=t("web.refused_now", reason=refused.reason_text)

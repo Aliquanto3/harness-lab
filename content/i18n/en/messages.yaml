@@ -552,6 +552,15 @@ session:
       absent: "The witness model {label} is not on this workstation: the file {file} is missing in {folder}. Download it to run the calculation."
       damaged: "The witness model's file is damaged or not the expected one (different sha256): delete {path}, then download it again."
       load_failed: "The witness model {label} could not be loaded ({kind}). Run the calculation again; if it keeps failing, restart HarnessLab."
+    # S24: a larger model, for the learner's text only.
+    layer_model:
+      noun: "{label}"
+      download: "Download {label}: {size} MB, {license} licence"
+      absent: "{label} is not on this workstation: the file {file} is missing in {folder}."
+      damaged: "The file of {label} is damaged or not the expected one (different sha256): delete {path}, then download it again."
+      load_failed: "{label} could not be loaded ({kind}). Try again; if it keeps failing, restart HarnessLab."
+      no_memory: "{label} does not fit in the memory set aside for HarnessLab: {missing} MB are missing. {advice}"
+      chat_note: "This file is also a chat model: it will be offered with the others and, if you have not chosen any model, it may become the active one at the next start."
     # S11: the witness's layers read on the learner's text (`session/llm_layers.py`). Never the text here.
     layers:
       label: "the reading of the layers"
@@ -569,6 +578,9 @@ session:
       context: "The engine could not open the reading ({detail}). Close some applications to free memory, then try again."
       file: "The witness model's file has changed since it was loaded. Restart HarnessLab, then try again."
       unreadable: "Reading the layers is unavailable: the witness model's file could not be read ({detail}). Another program may be using it, or it is incomplete: open this step again to retry. The measured sentences still work."
+      architecture: "Reading the layers is unavailable: this page cannot read a model of architecture {detail}. The measured sentences still work."
+      file_model: "The file of {label} has changed since it was loaded. Restart HarnessLab, then try again."
+      unreadable_model: "Reading the layers is unavailable: the file of {label} could not be read ({detail}). Another program may be using it, or it is incomplete: choose this model again to retry. The measured sentences still work."
     content_invalid: "The LLM workshop's texts cannot be read (content/llm_lab.yaml): fix the file, then reload the page."
     content_invalid_effect: The “LLM workshop” page is still served without its texts.
     tokenizer:
@@ -1086,6 +1098,9 @@ config:
     absent: "The [rag.embedding] section of harness-lab.toml is missing: it names the embedding model. Restore it, then restart HarnessLab (the configuration is only read at launch)."
     invalid: "The [rag.embedding] section is invalid ({fields}). Fix harness-lab.toml or settings.json, then restart HarnessLab (the configuration is only read at launch)."
   # V1.2 story 8 (CAP-6)
+  llm_layer_models:
+    duplicate: "Unavailable: the id “{name}” of [[llm_lab.layer_models]] is already taken. Fix harness-lab.toml, then restart HarnessLab."
+    invalid: "Unavailable: the model “{name}” of [[llm_lab.layer_models]] is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
   llm_witness:
     absent: "Unavailable: the [llm_lab.witness] section of harness-lab.toml is missing (it names the LLM workshop's witness model). Restore it, then restart HarnessLab."
     invalid: "Unavailable: the [llm_lab.witness] section is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
@@ -2282,6 +2297,7 @@ web:
     scenario: Unknown scenario.
     journey: "Unknown journey."
     guide_step: "Unknown step: the active scenario has no tour step with this number."
+    layer_model: "Unknown model of the LLM workshop."
     download_target: Unknown download target.
     mcp_tool_rule: "Invalid rule: allow, ask or deny."
     mcp_authorization: No pending authorization request with this id.
