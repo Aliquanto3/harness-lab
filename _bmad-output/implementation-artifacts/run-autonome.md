@@ -59,3 +59,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:00 · S1 · dev · lancé (Sonnet) · 979233c2
 - 2026-12-29 14:00 · S2 · dev · lancé (Opus) · 979233c2
 - 2026-12-29 14:00 · S16 · dev · lancé (Sonnet) · 979233c2
+- 2026-12-29 14:00 · S34 · décision · fiche écrite dès V0 par un agent Opus, relue par un second avant le code ; développement en V4 · 979233c2
