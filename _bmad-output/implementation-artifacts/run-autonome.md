@@ -160,3 +160,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:38 · S12 · CI · verte · d0c6b1fe
 - 2026-12-29 15:38 · S12 · fusion · PR #333 MERGED · d2fe82e2
 - 2026-12-29 15:38 · S12 · recette · à faire par Anaël : install.bat sur un poste professionnel derrière son proxy ; install.sh sur un Mac · -
+- 2026-12-29 15:48 · S9 · dev · fini, 700 tests ciblés, E2E 144 OK et 1 échec connu (Sortie cloud, S5) · e670593e

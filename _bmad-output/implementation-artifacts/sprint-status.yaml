@@ -1,6 +1,6 @@
 # Statuts du run autonome du lot S (spec-harness-lab-retours-2026-12-29), dérivés du journal de run-autonome.md.
 # Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
-last_updated: 2026-12-29 15:38
+last_updated: 2026-12-29 15:48
 development_status:
   s1-seule-cle-openrouter-saisie-fois: done
   s2-choisir-fichier-temoin-enregistrer-mesures: done
@@ -10,7 +10,7 @@ development_status:
   s6-generation-deux-reglages-cote-cote: backlog
   s7-autour-modele-charger-puis-lire: backlog
   s8-raisonner-sans-puis-avec-en: backlog
-  s9-transformation-cinq-premiers-pas: in-progress
+  s9-transformation-cinq-premiers-pas: review
   s10-transformation-film-aller-plus-loin: backlog
   s11-transformation-avec-texte-apprenant: backlog
   s12-installation-complete-defaut-avec-repli: done
