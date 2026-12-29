@@ -324,3 +324,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:31 · S29 · review · passe 1 : aucun medium, échéance du jour corrigée, 4 low ; recettes : dates cliquées, lien #limit- replié ; fusion à la CI verte · adbce645
 - 2026-12-29 19:32 · Z3 · dev · fini, PR 357 ; deux défauts réels de l’application : garde-fou des données personnelles en panne sans réseau vers publicsuffix.org, nom de fichier pris pour une adresse web · ffab784e
 - 2026-12-29 19:32 · S6 · dev · fini, 180 vérifications E2E, 0 échec ; exemple enregistré choisi parmi 8 prises, à dire dans la page · 3def6896
+- 2026-12-29 19:32 · S6 · PR · #358 ouverte, second avis lancé (Haiku) · 3def6896
