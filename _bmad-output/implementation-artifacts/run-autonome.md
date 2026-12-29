@@ -394,3 +394,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:07 · S18 · fusion · PR #361 MERGED · a445f98f
 - 2026-12-29 22:12 · S11 · review · passe 1 : 2 importants (CSS des boutons perdu, lecture sous la mauvaise étiquette) et 6 constats corrigés, 2 rejetés, test réel vert, E2E 199/199 ; contrôle ciblé (Haiku) · 8720bb28
 - 2026-12-29 22:12 · S24 · dev · lancé (Opus), hl-w11, empilé sur S11, avec Granite 4.2 3B faute de réponse d’Anaël · 595ef5a5
+- 2026-12-29 22:13 · S7 · CI · verte · 13bbdd55
