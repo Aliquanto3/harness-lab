@@ -118,7 +118,8 @@ function notesOf(rows, { state, at }, { text, labelOfKind, view, run }) {
   const replayed = view && view.index >= 0 ? rows.findIndex((r) => r.step.key === view.frame) : -1;
   if (replayed >= 0) {
     const values = { n: replayed + 1, total, step: rows[replayed].step.label_text };
-    if (!run && view.index > 0) notes.push(text("progress.tour_text", values));
+    // The tour says so from its first frame: the views below never move as it goes on.
+    if (!run) notes.push(text("progress.tour_text", values));
     else if (run && (run.ended ? view.index !== view.landing : !view.live)) notes.push(text("progress.replay_text", values));
   }
   return notes;

@@ -20636,7 +20636,7 @@ def _rag_lab_views(r: Run) -> None:
     r.check(  # S36
         line.inner_text() == "Prêt : 10 étapes"
         and page.locator("#rag-progress .rag-progress-bar span").count() == 10
-        and notes.inner_text() == "",
+        and notes.inner_text() == "Visite guidée, étape 1 sur 10 (Documents) : rien n'est exécuté.",
         "S36 : sans exécution, « Prêt : 10 étapes » et dix segments",
         f"{line.inner_text()!r} · {notes.inner_text()!r}",
     )

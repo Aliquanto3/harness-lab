@@ -2712,7 +2712,8 @@ body.rag-page {
 /* S36: where the chain stands, above the views. */
 .rag-progress { display: grid; gap: 4px; margin: 12px 0; }
 .rag-progress p { margin: 0; overflow-wrap: anywhere; }
-.rag-progress p:empty { display: none; }
+/* A line kept for each, empty or not: the views below do not move at each step. */
+.rag-progress-say, .rag-progress-notes { min-height: 1.5em; }
 .rag-progress-line { font-size: 1.15rem; font-weight: 600; }
 .rag-progress-bar { display: flex; gap: 4px; }
 .rag-progress-bar span { flex: 1; height: 10px; border: 1px solid var(--color-line-strong); border-radius: 3px; }
