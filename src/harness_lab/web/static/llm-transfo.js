@@ -16,7 +16,9 @@ const READ_WORDS = 3; // the words a reading shows
 const ARC_ROOM = 88; // the height kept above the sentence for the arcs, in pixels
 const ARC_WIDTH = 22; // the stroke of an arc that would take everything
 const SPEEDS = { slow: 2.2, normal: 1, fast: 0.4 }; // the film's, as a factor of its delays
-const HOLD_MS = { start: 1200, gesture: 480, key: 2200 }; // how long a position stays shown
+// How long a position stays shown. A key gesture brings a sentence of its own: time to read it at
+// « Normal », and the whole text at « Lent »; the others follow the bars, « Pause » lets them be read.
+const HOLD_MS = { start: 1200, gesture: 480, key: 5000 };
 
 let measures = null; // the recorded document, once read
 let drawnTexts = null; // the texts the stage was drawn with

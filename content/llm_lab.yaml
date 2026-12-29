@@ -361,7 +361,8 @@ stages:
         name_text: "Le film"
         title_text: "Le film : {couches} couches, {gestes} gestes"
         text_text: >-
-          Vous connaissez chaque geste. Les voici à la suite, sur la fiche de {dernier}.
+          Vous connaissez chaque geste. Les voici à la suite, sur la fiche de {dernier}. Pour
+          lire un geste à votre rythme, mettez le film en pause.
         play_text: "Lancer le film"
         pause_text: "Pause"
         again_text: "Revoir le film"

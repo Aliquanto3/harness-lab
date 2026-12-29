@@ -16728,9 +16728,9 @@ def _film_plays(r: Run) -> None:
         str(end),
     )
     delays = page.evaluate("window.__film.delays")
-    slow = [i for i, delay in enumerate(delays) if delay == 2200]
+    slow = [i for i, delay in enumerate(delays) if delay == 5000]
     r.check(
-        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 2200},
+        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 5000},
         "le film ralentit sur les deux gestes des couches 25 et 27, seulement",
         str(delays),
     )

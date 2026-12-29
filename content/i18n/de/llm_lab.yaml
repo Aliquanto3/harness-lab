@@ -353,7 +353,7 @@ stages:
         title_text: "Der Film: {couches} Schichten, {gestes} Schritte"
         text_text: >-
           Sie kennen beides, Schauen und Rechnen. Hier läuft alles nacheinander ab, am Steckbrief von
-          {dernier}.
+          {dernier}. Um einen Schritt in Ruhe zu lesen, halten Sie den Film an.
         play_text: "Film starten"
         pause_text: "Pause"
         again_text: "Film noch einmal ansehen"

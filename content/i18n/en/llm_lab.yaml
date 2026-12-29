@@ -345,7 +345,8 @@ stages:
         name_text: "The film"
         title_text: "The film: {couches} layers, {gestes} moves"
         text_text: >-
-          You know each move. Here they are one after the other, on the sheet of {dernier}.
+          You know each move. Here they are one after the other, on the sheet of {dernier}. To
+          read a move at your own pace, pause the film.
         play_text: "Play the film"
         pause_text: "Pause"
         again_text: "Watch again"

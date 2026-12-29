@@ -42,6 +42,21 @@ Le sixième pas de la Transformation rejoue chaque geste de chaque couche sur la
 | Mots et morceaux d'image dans un même modèle | arXiv 2102.03334, 2021 |
 | « Generative Pre-trained Transformer » | arXiv 2303.10130, résumé |
 
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu 765e2235, CI en cours, surveillée par l'orchestrateur)
+
+Second avis repris, film regardé en temps réel (Edge, 1366 × 768, France, trois vitesses), mesures relues phrase par phrase.
+
+- **Important**, medium, revue : le ralenti ne laissait pas lire. 2,2 s à « Normal » et 4,8 s à « Lent » pour environ 45 mots à la couche 27 (11 s à 4 mots par seconde). Corrigé : 5 s à « Normal », 11 s à « Lent », 2 s à « Rapide » ; écart assumé à la maquette (2,2 s). Film entier : environ 47 s, 1 min 43 et 19 s.
+- **Nit**, low, revue : les autres gestes (0,2, 0,5 ou 1,1 s) ne se lisent à aucune vitesse. Durée gardée, les barres et les traits se suivent ; l'introduction dit maintenant de mettre en pause pour lire. Corrigé.
+- **Nit**, low, second avis 1 : « C'est une ville » sans vérification. Rejeté : `test_the_shipped_film_holds_what_its_texts_say` exige à cette couche un des quatre noms de ville, différent de la réponse ; sans `key_layers` (S11), la phrase ne sort pas.
+- **Nit**, low, second avis 2 : « le T de GPT » sans lien. Rejeté : c'est le sens d'un sigle, sourcé dans le YAML (arXiv 2303.10130, relu). Le fragment ne promet plus une source que pour les faits. Corrigé.
+- **Nit**, low, second avis 3 : `reducedMotion` inutilisée. Rejeté : `llm.js` l'importe. En mouvement réduit, rien ne part à l'ouverture ; après un clic sur « Lancer le film », les positions se suivent sans animation, et « Pause » arrête.
+- **Nit**, low, second avis 4 : `setTimeout` remplacé pour toute la page. Rejeté : seuls les appels dont la pile contient `llm-transfo.js` sont retenus, les autres passent à la vraie minuterie.
+- Faits du bloc : les cinq articles relus sur arXiv (titres, dates de v1, auteurs, résumés), conformes. L'annonce d'OpenAI n'a pas été rouverte.
+- Complexité : 0 constat ; la durée d'un geste ne dépend que du nombre de couches.
+
 ## Reports
 
 - S11 : `look` peut valoir `null` sous 3 tokens (fiche S11). `filmTexts` et `show` le lisent sans repli : à ajouter avec son texte.
