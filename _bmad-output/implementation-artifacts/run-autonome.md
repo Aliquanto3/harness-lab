@@ -383,3 +383,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:49 · S7 · review · second avis : 3 medium (coût cloud périmé, tests), 5 low ; passe 1 lancée (Opus) · 1ec71b12
 - 2026-12-29 21:51 · S30 · review · second avis : 1 high (un piège dévoile l’exercice), 1 medium, 5 low ; passe 1 lancée (Opus) · 2e619ec2
 - 2026-12-29 21:52 · S11 · review · second avis : 2 medium (lecture périmée affichée, test réel hors CI), 6 low ; passe 1 lancée (Opus) · 001249bf
+- 2026-12-29 21:53 · S35 · review · second avis : 2 medium (taille limite non annoncée, conversation peut-être trop basse), 5 low ; passe 1 lancée (Opus) · 59a00452
