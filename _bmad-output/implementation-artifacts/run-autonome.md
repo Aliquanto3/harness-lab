@@ -257,3 +257,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:59 · S5 · second-avis · 1 high (tokens d’un ancien texte affichés), 2 medium, 3 low ; revue lancée (Opus) · 76c08ccf
 - 2026-12-29 18:01 · S13 · second-avis · 2 medium (succès jugé sans import, uv survit à l’arrêt), 6 low ; revue lancée (Opus) · de40e723
 - 2026-12-29 18:01 · S27 · CI · rouge sur 2a5c1401, Ubuntu 2 seulement : test_a_cloud_rewrite_that_fails_is_traced_once (compression), instabilité ou régression à établir · 2a5c1401
+- 2026-12-29 18:02 · S27 · review · passe 2 ciblée (Sonnet) : aucun défaut medium ni high · 2a5c1401
