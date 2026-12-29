@@ -138,3 +138,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:22 · S12 · review · contrôle des correctifs : 0 medium ; installation de uv hors Invoke-Native ajoutée à Z2 · d0c6b1fe
 - 2026-12-29 15:23 · S37 · CI · verte · 12707e47
 - 2026-12-29 15:23 · S37 · fusion · PR #332 MERGED · 84b3e7bb
+- 2026-12-29 15:23 · S37 · recette · à faire par Anaël : libellés du journal en fr, en, de ; compteur rouge d’Activité sur H1 et refus H5 · -
