@@ -44,7 +44,7 @@ MCP_BOXES = {"seq": "#mcp-seq-body", "model": "#mcp-harness-body"}
 SEC_BOXES = {
     "questions": "#sec-questions",
     "control": "#sec-controls .sec-row:first-child",
-    "limit": "#sec-limits .sec-row:first-child",
+    "limit": "#sec-limits .sec-limit:first-child",
 }
 
 
@@ -293,7 +293,8 @@ def security_sequence(page: Page, folder: Path) -> None:
     rec.hold("sec_control", 1.5)
     page.locator("#sec-tab-limits").click()
     page.locator("#sec-limits").scroll_into_view_if_needed()
-    page.locator("#sec-limits .disclosure-row-head").first.click()
+    page.locator("#sec-limits .disclosure-row-head").first.click()  # S29: its family
+    page.locator("#sec-limits .sec-limit .disclosure-row-head").first.click()
     page.wait_for_timeout(400)
     rec.hold("sec_limit", 1.5)
     rec.save()
