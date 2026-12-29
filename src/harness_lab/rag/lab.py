@@ -740,7 +740,6 @@ class TodoTexts(_Strict):
 
     build_text: str = Field(min_length=1)
     compare_text: str = Field(min_length=1)
-    evaluate_text: str = Field(min_length=1)
     sheets_text: str = Field(min_length=1)
 
 

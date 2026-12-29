@@ -767,7 +767,6 @@ discover:
 todo:
   build_text: "Hier zu tun: Frage und Kette wählen, dann starten und jeden Schritt ansehen."
   compare_text: "Einen Lauf anpinnen, eine Einstellung ändern, neu starten, dann vergleichen."
-  evaluate_text: "Hier zu tun: die Kette an Referenzfragen messen, um zu sehen, ob sie richtig antwortet."
   sheets_text: "Zum Nachlesen: die Steckbriefe zu Komponenten und Architekturen, wenn Sie sie brauchen."
 prepared:
   label_text: "Vorbereitete Frage"
