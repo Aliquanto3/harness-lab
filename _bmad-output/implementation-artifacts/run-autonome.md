@@ -281,3 +281,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:29 · S33 · fusion · PR #346 MERGED · 162bcf45
 - 2026-12-29 18:30 · S21 · review · passe 1 : 4 medium corrigés (confirmation d’un prix très différent, prix corrigés modifiables, prix Groq confirmé 0,33/0,71, styles) ; contrôle ciblé lancé (Haiku) · a1c76018
 - 2026-12-29 18:30 · Z4 · à faire · gpt-6-luna : palier long et écriture du cache à relire sur la page d’OpenAI, non déclarés · -
+- 2026-12-29 18:33 · S21 · review · contrôle ciblé : 3 low, versés à Z4 (échec de lecture des réglages mal dit, titre « (0) » après le dernier retour au prix livré) ; fusion à la CI verte · a1c76018
