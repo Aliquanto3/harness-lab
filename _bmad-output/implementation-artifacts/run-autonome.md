@@ -201,3 +201,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:13 · S25 · recette · à faire par Anaël : hauteur des pastilles d’onglet dans une phrase, rendu en projection · -
 - 2026-12-29 16:13 · S11 · fiche · relue et corrigée (2 high, 5 medium) : prête, à coder après S5, S9, S10 ; branche docs/s11-fiche · 23da9362
 - 2026-12-29 16:19 · S17 · CI · verte · baf6be61
+- 2026-12-29 16:19 · S17 · fusion · PR #336 MERGED · faa7c3f0
