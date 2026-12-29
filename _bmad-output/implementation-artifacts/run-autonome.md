@@ -71,3 +71,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:09 · S34 · décision · fiche relue (Opus) : 2 high et 5 medium corrigés, aucune question ; à lever au codage : requêtes HTTP concurrentes du SDK mcp ; code en V4, fiche sur docs/s34-fiche · 3eb3666e
 - 2026-12-29 14:09 · S4 · dev · lancé (Sonnet) · 979233c2
 - 2026-12-29 14:10 · S16 · second-avis · 1 medium (Échap ferme le tiroir avant un menu ouvert), 5 low · 928efbdb
+- 2026-12-29 14:10 · S16 · review · lancé (Opus) · 928efbdb
