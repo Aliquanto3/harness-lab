@@ -1,6 +1,6 @@
 # Statuts du run autonome du lot S (spec-harness-lab-retours-2026-12-29), dérivés du journal de run-autonome.md.
 # Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
-last_updated: 2026-12-30 00:12
+last_updated: 2026-12-30 00:16
 development_status:
   s1-seule-cle-openrouter-saisie-fois: done
   s2-choisir-fichier-temoin-enregistrer-mesures: done
@@ -23,7 +23,7 @@ development_status:
   s19-page-modeles-grands-onglets-tiroir: done
   s20-autres-modeles-tiroir-tout-telecharger: done
   s21-prix-reverifier-explique-corrigeable: done
-  s22-documentation-captures-recette-lot-mixte: in-progress
+  s22-documentation-captures-recette-lot-mixte: review
   s23-rag-barres-vides-total-etapes: done
   s24-transformation-avec-modele-plus-grand: review
   s25-rag-onglets-couleur-comparer-plus: done

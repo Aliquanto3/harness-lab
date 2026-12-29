@@ -444,3 +444,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 00:03 · S24 · review · passe 2 ciblée : 1 medium d'affichage reporté à Z7 (lecture encore affichée après « Réinitialiser » au 350M), 5 low consignés ; fusion à la CI verte · da41b6c6
 - 2026-12-30 00:09 · Z6 · review · passe 1 (Opus) : 3 importants corrigés (exécution gardée par langue, attente de l'E2E, phrase de défilement à 390 px), E2E verts ; contrôle ciblé (Haiku) · 1ec66a34
 - 2026-12-30 00:12 · Z6 · review · passe 2 ciblée : 1 medium accepté (fenêtre très courte, second onglet pendant le changement de langue), 5 low consignés ; fusion à la CI verte · 1ec66a34
+- 2026-12-30 00:16 · S22 · dev · 1re passe : PR #371 (brouillon), 45 cas de recette, docs réalignées, tests verts ; 2e passe après S15 et S24 (captures, lecteur neuf, cas joués à l'écran) · 150f16b8
