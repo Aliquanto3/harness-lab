@@ -19298,7 +19298,11 @@ def _film_my_text(r: Run) -> None:
 
 
 def _film_larger_models_stream(
-    r: Run, models: dict[str, dict[str, Any]], medium: str, option: Callable[[str], Any]
+    r: Run,
+    models: dict[str, dict[str, Any]],
+    medium: str,
+    option: Callable[[str], Any],
+    read: dict[str, bool],
 ) -> None:
     """S24: what the stream tells the choice: a download that failed, said on its model's line,
     then a reset, which brings the witness back even while a reading is kept."""
@@ -19348,6 +19352,25 @@ def _film_larger_models_stream(
         waiting.append(("harness_reset", {}, {}))
         expect(option("350M")).to_have_attribute("aria-pressed", "true")
         r.check(True, "remise à zéro : le choix revient au 350M")
+        # Z7: with the 350M already chosen, the learner's reading leaves the screen too.
+        kept = page.locator("#transfo-mine")
+        before = read["kept"]
+        read["kept"] = True
+        step_in = page.locator("#transfo-walk button")
+        step_in.nth(3).click()
+        expect(kept).to_have_text("Mon texte")
+        kept.click()
+        tag = page.locator("#transfo-tag")
+        expect(tag).not_to_have_class(re.compile("is-recorded"))
+        read["kept"] = False  # as the session after its reset
+        waiting.append(("harness_reset", {}, {}))
+        expect(tag).to_have_class(re.compile("is-recorded"))
+        r.check(
+            kept.get_attribute("aria-pressed") == "false" and kept.inner_text() == "Essayer avec mon texte",
+            "remise à zéro au 350M, reçue du flux : la lecture du texte de l'apprenant disparaît",
+            f"{kept.inner_text()} {kept.get_attribute('aria-pressed')}",
+        )
+        read["kept"] = before  # the captures that follow show the reading again
     finally:
         page.unroute("**/api/stream")
 
@@ -19538,7 +19561,7 @@ def _film_larger_models(r: Run) -> None:
             problems += [f"{theme} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
             r.shot_element(f"s24-{theme}", "#stage-transfo")
         _pick_theme(page, "system")
-        _film_larger_models_stream(r, models, medium, option)
+        _film_larger_models_stream(r, models, medium, option, read)
         for lang in ("fr", "en", "de"):
             page.set_viewport_size({"width": 1366, "height": 768})
             r.goto_app()

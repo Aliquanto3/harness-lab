@@ -407,6 +407,25 @@ def test_the_reset_forgets_the_reading(make, passed):
     assert lab.session.llm_layers_text() is None
 
 
+def test_the_reading_is_forgotten_before_the_reset_is_said(make, passed):
+    """Z7: a page asks again as soon as it gets `harness_reset`."""
+    lab = make()
+    lab.read("abc")
+    seen: list[object] = []
+
+    def said(envelope) -> None:  # noqa: ANN001
+        if envelope.kind == "harness_reset":
+            seen.append(lab.session.llm_layers_text())
+
+    get_journal().subscribe(said)
+    try:
+        lab.session.reset()
+    finally:
+        get_journal().unsubscribe(said)
+
+    assert seen == [None]
+
+
 def test_a_witness_released_between_two_readings_is_loaded_again(make, passed):
     lab = make()
     lab.read("abc")

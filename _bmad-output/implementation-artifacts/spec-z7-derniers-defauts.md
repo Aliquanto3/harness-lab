@@ -16,6 +16,7 @@ status: 'review'
 | 5. Réponse précédente sous l'erreur | corrigé : `#reading-body` masqué à l'envoi, redessiné à `llm_generation_started` |
 | 6. `reasoning.same_text` | corrigé : phrase sortie en `reasoning.refused_text`, montrée si `sampling_sent(True)` est vide |
 | 7. File MCP et fermeture avant `_task` | corrigé : la file est vidée dans `ended` ; `aclose` avant `start` interdit l'ouverture |
+| 8. Lecture restée après « Réinitialiser » (350M) | corrigé : `transfoReset` retire la lecture affichée ; la session l'oublie avant d'émettre `harness_reset`, pour qu'une page qui redemande ne la relise pas |
 
 ## Constat (point 1), sans changement de comportement
 

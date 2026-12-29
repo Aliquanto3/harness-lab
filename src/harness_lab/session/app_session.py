@@ -8493,9 +8493,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         def apply() -> None:
             self._rag_lab_asked.clear()
             self._permission_rules = self._provided_rules  # decision 7: the rules shipped
+            # S11: the learner's text, forgotten before `harness_reset` tells the pages.
+            self._layers.forget()
 
         snap = self._reconfigure(None, apply, undo_kind="reset")
-        self._layers.forget()  # S11: the learner's text, kept in memory only
         self._mcp_lab_reset()
         return snap is not None and self._undo_arm(snap)
 
