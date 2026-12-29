@@ -99,7 +99,8 @@ body {
 
 /* ---------- buttons (charte v2.1): neutral primary, outlined secondary, no relief ---------- */
 
-.composer button:not(.composer-stop):not(.quiz-chip),
+.composer button:not(.composer-stop):not(.quiz-chip):not(.mcp-attach-toggle),
+.mcp-attach-panel .mcp-attach-fill,
 .drawer-actions button.primary,
 .harness-map-head button.primary {
   background: var(--color-button);
@@ -107,7 +108,8 @@ body {
   border: 1px solid var(--color-button);
 }
 
-.composer button:not(.composer-stop):not(.quiz-chip):hover:not(:disabled),
+.composer button:not(.composer-stop):not(.quiz-chip):not(.mcp-attach-toggle):hover:not(:disabled),
+.mcp-attach-panel .mcp-attach-fill:hover:not(:disabled):not([aria-disabled="true"]),
 .drawer-actions button.primary:hover:not(:disabled),
 .harness-map-head button.primary:hover:not(:disabled) {
   background: var(--color-button-hover);
@@ -117,6 +119,7 @@ body {
 .brick-edit,
 .drawer-actions button:not(.primary),
 .composer .composer-stop,
+.composer .mcp-attach-toggle,
 .harness-map-open {
   background: var(--color-surface-raised);
   color: var(--color-ink);
@@ -602,8 +605,10 @@ body.stage-mode.focus-mode .right {
   gap: var(--spacing-2);
 }
 
+/* S35 (rule C1): the conversation's 138 px come before the joined resources' strip, which shrinks
+   first, and before the field, which grows in the room left only (composer-field.js). */
 .chat {
-  flex: 1;
+  flex: 1 1000 139px; /* 138, and one for the rounding */
   min-height: 0;
   overflow: auto;
   display: flex;
@@ -1079,6 +1084,7 @@ body.stage-mode.focus-mode .right {
 
 .composer {
   display: flex;
+  align-items: flex-end; /* S35: the buttons stay at the last line of a field that grew */
   gap: var(--spacing-2);
 }
 
@@ -1756,21 +1762,28 @@ body.stage-mode.focus-mode .right {
   font-size: var(--typography-body-font-size);
 }
 
-.composer input {
+/* S35: a text area; composer-field.js gives it the height of its text, up to this bound. */
+.composer textarea {
   flex: 1;
   min-width: 0; /* the send and stop buttons stay inside a narrow pane */
   border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-full);
+  border-radius: var(--rounded-md);
   padding: var(--spacing-2) var(--spacing-3);
   font: inherit;
+  display: block;
+  box-sizing: border-box;
+  max-height: min(9em, 30vh);
+  overflow-y: auto;
+  resize: none;
 }
 
-.composer input:focus {
+.composer textarea:focus {
   outline: 2px solid transparent; /* still visible in forced-colors mode */
   border-color: var(--color-primary);
 }
 
 .composer button {
+  min-height: calc(1lh + 2 * var(--spacing-2) + 2px); /* the field's, on one line */
   border-radius: var(--rounded-full);
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
@@ -1778,7 +1791,7 @@ body.stage-mode.focus-mode .right {
 }
 
 .composer button:disabled,
-.composer input:disabled {
+.composer textarea:disabled {
   opacity: 1;
   color: var(--color-ink-soft);
   border: var(--spacing-stroke-min) dashed var(--color-line-strong);
@@ -6076,4 +6089,352 @@ body > .site-nav {
   display: inline-block;
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink);
+}
+
+/* S35: « + MCP » beside the field, its panel, and what is joined to the message (mcp-attach.js). */
+.composer .mcp-attach-toggle {
+  flex: 0 0 auto;
+  padding: 0 var(--spacing-3);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.composer .mcp-attach-toggle[aria-disabled="true"] {
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  cursor: not-allowed;
+}
+
+.composer .mcp-attach-toggle:focus-visible,
+.mcp-attach-panel :is(button, input):focus-visible,
+.composer-ask button:focus-visible,
+.mcp-joined-remove:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Its reason, on a line of its own under the field: beside, it would squeeze it. */
+.composer + .d1-reason {
+  display: block;
+  max-width: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.composer textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Rule C1: on a low screen, two lines at most, then it scrolls (a tab stop, app.js). */
+@media (max-height: 999px) {
+  .composer + .d1-reason {
+    max-height: 40px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    flex: 0 10000000 auto; /* down to one line before the conversation gives way */
+    min-height: 1.25em;
+  }
+}
+
+/* What « + MCP » adds (a label, its reason) is taken from the lines above the field, down to one
+   line each, before the conversation; they scroll then (a tab stop, app.js). */
+@media (max-height: 999px) {
+  .pane-body-human:has(> .mcp-joined:not([hidden]), > .composer + .d1-reason)
+    > :is(.composer-reason, :root:not(.projection) .scenario-todo-row:has(> :not([hidden]))) {
+    flex: 0 10000000 auto;
+    min-height: calc(1lh + 2 * var(--spacing-1));
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+/* With « + MCP » the row holds one more button: too narrow, the field takes a row of its own. */
+.composer:has(.mcp-attach-toggle:not([hidden])) {
+  flex-wrap: wrap;
+}
+
+.composer:has(.mcp-attach-toggle:not([hidden])) textarea {
+  flex: 1 1 6rem;
+}
+
+/* During a turn the field is off and « Arrêter » joins the row: no new row for it. */
+.composer:has(.mcp-attach-toggle:not([hidden])):has(.composer-stop:not([hidden])) textarea {
+  flex-basis: 1rem;
+}
+
+@media (width < 640px) {
+  .composer:has(.mcp-attach-toggle:not([hidden])) textarea {
+    flex-basis: 100%;
+    order: -1;
+  }
+}
+
+.mcp-attach-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 2 * var(--spacing-2)));
+  padding: var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: var(--typography-body-font-size);
+}
+
+.mcp-attach-panel :is(p, h2, h3, h4, ul) {
+  margin: 0;
+}
+
+.mcp-attach-panel :is(h2, h3) {
+  font-size: var(--typography-body-font-size);
+}
+
+.mcp-attach-panel h4 {
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.mcp-attach-panel :is(.mcp-attach-who, .mcp-attach-leaves, .mcp-attach-about, .mcp-attach-from, .mcp-attach-state, .mcp-attach-status) {
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+}
+
+.mcp-attach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.mcp-attach-server {
+  display: grid;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.mcp-attach-group ul {
+  display: grid;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-1);
+  padding: 0;
+  list-style: none;
+}
+
+.mcp-attach-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-2);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mcp-attach-item:hover:not([aria-disabled="true"]) {
+  background: var(--color-primary-soft);
+}
+
+.mcp-attach-panel .d1-reason {
+  display: block;
+  max-width: none;
+  margin: var(--spacing-1) 0 0;
+}
+
+.mcp-attach-form,
+.mcp-attach-field {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.mcp-attach-form {
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+
+.mcp-attach-field input {
+  min-width: 0;
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-1) var(--spacing-2);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  font: inherit;
+}
+
+.mcp-attach-field input[aria-invalid="true"] {
+  border: var(--spacing-stroke-min) solid var(--color-danger);
+}
+
+.mcp-attach-error {
+  color: var(--color-danger);
+}
+
+.mcp-attach-error:empty,
+.mcp-attach-status:empty {
+  display: none;
+}
+
+.mcp-attach-actions,
+.composer-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.mcp-attach-panel :is(.mcp-attach-fill, .mcp-attach-stop, .mcp-attach-back, .mcp-attach-close),
+.composer-ask button {
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-3);
+  border-radius: var(--rounded-full);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  cursor: pointer;
+}
+
+.mcp-attach-panel :is(.mcp-attach-stop, .mcp-attach-back, .mcp-attach-close),
+.composer-ask button {
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+}
+
+/* Over the conversation, above the field: the question takes no room from either. */
+.composer-ask-place {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  margin-top: calc(-1 * var(--spacing-1));
+}
+
+.composer-ask-place:has(> [hidden]) {
+  display: none;
+}
+
+.composer-ask {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--color-surface-raised);
+  padding: var(--spacing-2);
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+}
+
+.composer-ask p {
+  margin: 0;
+  flex: 1 1 100%;
+}
+
+:is(.composer-ask, .mcp-joined, .mcp-attach-stop)[hidden] {
+  display: none;
+}
+
+/* A bounded strip above the field: it shrinks to one label, then scrolls, rather than taking the
+   conversation's room (a tab stop while it overflows, app.js). */
+.mcp-joined {
+  display: grid;
+  grid-auto-rows: max-content; /* it scrolls: a label is never squeezed */
+  gap: var(--spacing-1);
+  max-height: 9em;
+  min-height: 28px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  flex: 0 10000000 auto;
+}
+
+/* On a low screen the labels hold on one row that scrolls sideways, like the suggested prompts:
+   what leaves the workstation stays in sight under them. */
+@media (max-height: 999px) {
+  .mcp-joined-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .mcp-joined-list .mcp-joined-item {
+    flex: 0 0 auto;
+    max-width: 85%;
+    white-space: nowrap;
+  }
+
+  .mcp-joined-list .mcp-joined-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.mcp-joined p {
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.mcp-joined p.mcp-joined-problem {
+  color: var(--color-ink);
+  border-left: 3px solid var(--color-warning-line);
+  padding-left: var(--spacing-2);
+}
+
+.mcp-joined-list,
+.bubble-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bubble-attachments {
+  margin-top: var(--spacing-1);
+}
+
+.mcp-joined-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  max-width: 100%;
+  padding: 0 var(--spacing-2);
+  border: 1px solid currentColor;
+  border-radius: var(--rounded-md);
+  font-size: var(--typography-body-sm-font-size);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mcp-joined-item.is-gone {
+  border-style: dashed;
+}
+
+.mcp-joined-server {
+  opacity: 0.85;
+}
+
+.mcp-joined-remove {
+  flex: 0 0 auto;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  background: none;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
 }

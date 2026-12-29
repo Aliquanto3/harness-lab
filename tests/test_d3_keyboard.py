@@ -159,6 +159,25 @@ def test_the_composer_reason_is_a_status_linked_to_its_field():
     assert 'field.removeAttribute("aria-describedby")' in app
 
 
+def test_the_field_sends_with_enter_but_not_while_characters_are_composed():
+    """S35: a text area; Shift+Enter goes to the next line, an IME's Enter sends nothing."""
+    assert re.search(r'<textarea id="composer-input" rows="1"', _html("index"))
+    source = _js("composer-field.js")
+    assert "event.isComposing || event.keyCode === 229" in source
+    assert 'event.key !== "Enter" || isComposing(event)' in source
+    assert "if (isComposing(event)) {" in _js("mcp-attach.js")  # a prompt's form too
+    assert "if (event.shiftKey || event.altKey) return;" in source
+
+
+def test_the_mcp_panel_keeps_the_focus_and_writes_a_server_s_texts_as_text():
+    """S35: « + MCP » is one floating panel among the others; a server's words are never HTML."""
+    source = _js("mcp-attach.js")
+    assert 'announceFloating("mcp-attach")' in source
+    assert 'closeWhenOtherOpens("mcp-attach"' in source and "trapTab(event, panel())" in source
+    for name in ("mcp-attach.js", "composer-field.js"):
+        assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML", _js(name)), name
+
+
 def test_the_transformation_is_walked_with_the_keyboard():
     """S9: the step's title takes the focus, the step shown is marked, the scrolled zones are
     reachable, and a choice is said."""

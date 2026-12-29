@@ -60,6 +60,12 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
 - **① Vue humain** : la conversation, telle que la voit l'utilisateur, avec les prompts
   suggérés du scénario ; le menu « ⋯ » (Autres actions) donne « Rejouer le dernier prompt »,
   « Compacter », « Vider le cache » et « Afficher le raisonnement ».
+  Dans la saisie, Entrée envoie et Maj+Entrée va à la ligne. Quand la brique MCP est allumée, le
+  bouton **« + MCP »** liste, serveur par serveur, les ressources à joindre au message (trois au
+  plus) et les prompts à utiliser : une ressource part avec le message et reste écrite dessus ;
+  un prompt demande ses valeurs, puis remplit la saisie sans rien envoyer. Un texte déjà saisi
+  n'est jamais remplacé sans votre accord. Le bouton grisé dit pourquoi : aucun serveur n'a de
+  ressource ni de prompt, leur liste est en cours, ou elle a échoué.
 - **② Contexte LLM** : ce que le modèle lit vraiment, dans l'ordre, segment par segment
   (gabarit, prompt système, descriptions d'outils, historique…), en « Lecture groupée » ou en
   « Texte exact » ; « Comparer deux tours » met deux tours côte à côte. Le JSON du contexte (définitions

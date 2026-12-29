@@ -45,7 +45,9 @@ PAGES = {
             "app.js",
             "agent-case-form.js",
             "agent-eval.js",
+            "composer-field.js",  # S35
             "diagram.js",
+            "mcp-attach.js",  # S35
             "panes.js",
             "permissions.js",  # P5: the permission table of the Hooks card
             "quiz.js",  # lot H (H3)
