@@ -332,3 +332,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:36 · Z5 · fusion · PR #354 MERGED · ef11d5f6
 - 2026-12-29 19:37 · S28 · review · second avis : 2 medium (absence de protection non dite pour « Un faux fait », style perdu sur /rag), 4 low ; passe 1 lancée (Opus) · 6f6447e5
 - 2026-12-29 19:37 · CI · GitHub saturé (6 passages en file) ; passages de Z3 et S28 annulés, leurs revues vont pousser · -
+- 2026-12-29 19:38 · S13 · CI · verte · 5f0eca08
