@@ -345,3 +345,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:53 · Z3 · review · passe 1 : adresses web de nouveau signalées, e-mail à suffixe inconnu masqué, jetons du poste retirés ; 2.8.0 touchée, prouvé (garde-fou en panne sur un e-mail) ; passe 2 ciblée (Haiku) · e05181d7
 - 2026-12-29 20:29 · S20 · CI · verte · 04d8a6c0
 - 2026-12-29 20:29 · S20 · fusion · PR #350 MERGED · d822a4ab
+- 2026-12-29 20:29 · E2E · brick_panel à 1600 × 900, 8 briques en attente : 7 px de trop, étranger à S20, comparaison sur main en cours · 04d8a6c0
