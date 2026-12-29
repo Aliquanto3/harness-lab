@@ -342,3 +342,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:49 · S29 · CI · verte · adbce645
 - 2026-12-29 19:49 · S29 · fusion · PR #353 MERGED · 81684222
 - 2026-12-29 19:52 · S20 · intégration · conflit avec S13 résolu (textes et champs de session), 356 tests verts, E2E à rejouer, fusion à la CI verte · 04d8a6c0
+- 2026-12-29 19:53 · Z3 · review · passe 1 : adresses web de nouveau signalées, e-mail à suffixe inconnu masqué, jetons du poste retirés ; 2.8.0 touchée, prouvé (garde-fou en panne sur un e-mail) ; passe 2 ciblée (Haiku) · e05181d7
