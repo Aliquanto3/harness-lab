@@ -39,7 +39,7 @@ import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPi
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
 import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
-import { fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
+import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
 import { attachmentLabels, attachmentsToSend, initMcpAttach, messageSent, syncMcpAttach } from "./mcp-attach.js"; // S35
 
 const PANES = ["bricks", "human", "ctx", "orch", "schema"];
@@ -439,7 +439,10 @@ function applyEnvelope(envelope) {
     case "scenario_changed":
       if (!isLive(envelope)) break;
       store.scenarios = p;
-      if (!p.refresh) forgetPredictions(); // H3: a launch asks its predictions again
+      if (!p.refresh) {
+        forgetPredictions(); // H3: a launch asks its predictions again
+        closeAsk(); // S35: the prompt it offers is the scenario's just left
+      }
       rememberProgress(p.progress); // H2: the learner's progress, kept by the browser
       // Lot E (E5): a refresh after a model load is no launch: the load's outcome stays.
       if (p.active && !p.refresh) store.topStatus = null;
@@ -461,6 +464,7 @@ function applyEnvelope(envelope) {
       store.memoryDrafts.clear();
       forgetAnswers(); // H3: the quiz answers go with the session
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
+      closeAsk(); // S35
       setWelcomeClosed(false); // lot A (A2): the welcome card is offered again
       store.topStatus = resetStatusText();
       // A4: a discreet confirmation, over the panes: it leaves on its own.
@@ -4715,6 +4719,8 @@ function syncCappedStrips() {
   const noMcp = document.querySelector("#composer + .d1-reason"); // S35: why « + MCP » is grey
   // Named by its own text: it describes the button, and a name replaces the text there.
   if (noMcp) markScrollBox(noMcp, () => noMcp.textContent, "region");
+  const said = document.getElementById("composer-reason"); // S35: it may shrink to one line
+  markScrollBox(said, () => said.textContent, null);
   markScrollBox(document.getElementById("mcp-joined"), () => t("main.mcp_attach.title"), "region"); // S35
   const unavailable = document.getElementById("scenario-unavailable");
   markScrollBox(unavailable, () => unavailable.querySelector("strong")?.textContent ?? "", null);
@@ -4748,7 +4754,7 @@ function markScrollBox(box, name, role) {
 
 // The strips' sizes follow the window (the 999 px threshold, its width, the zoom) and their texts.
 const cappedStrips = new ResizeObserver(() => syncCappedStrips());
-for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable", "mcp-joined"]) {
+for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable", "mcp-joined", "composer-reason"]) {
   const node = document.getElementById(id);
   if (node) cappedStrips.observe(node);
 }
@@ -9283,6 +9289,7 @@ async function boot() {
     store.architecture = body.architecture_changed || { nodes: [], edges: [] };
     store.bricks = body.bricks_changed;
     store.scenarios = body.scenario_changed;
+    closeAsk(); // S35: a question asked before this state is not about it
     store.guide = body.guide_changed ?? null; // H1
     store.trainerMode = Boolean(body.trainer_mode); // H4
     store.memory = body.memory_changed ?? null;

@@ -5541,6 +5541,47 @@ def _attach_room(r: Run, what: str, texts: list[str], ask: bool = False) -> None
     page.fill("#composer-input", "")
 
 
+def _attach_trio(r: Run) -> None:
+    """S35: the « Trio létal » card open, a resource joined, a message under the conversation and
+    a long text: the field and « Envoyer » stay in the pane. Folded, the conversation keeps what
+    it had without the resource (137 px)."""
+    page = r.page
+    r.launch("lethal_trio")
+    r.api("POST", "/api/intentions/brick", {"brick": "mcp", "wanted": True})
+    toggle = page.locator("#mcp-attach-toggle")
+    r.poll(lambda: toggle.is_visible() and toggle.get_attribute("aria-disabled") is None, 20)
+    toggle.click()
+    page.locator('[data-server="local"] .mcp-attach-item').first.click()
+    size = page.viewport_size
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.fill("#composer-input", "Une ligne assez longue pour le champ. " * 20)
+    for state in ("repliée", "ouverte"):
+        if state == "ouverte":
+            page.click("#trifecta-toggle")
+        time.sleep(0.4)
+        page.evaluate(
+            """() => { const n = document.getElementById("composer-reason"); n.hidden = false;
+            n.textContent = "Message non envoyé : le serveur Glossaire HarnessLab est éteint, "
+              + "rallumez-le dans la brique MCP."; }"""
+        )
+        time.sleep(0.4)
+        m = page.evaluate(
+            """() => { const pane = document.querySelector(".pane-body-human");
+            return { over: pane.scrollHeight - pane.clientHeight,
+              chat: document.getElementById("chat").getBoundingClientRect().height,
+              band: document.getElementById("trifecta-band").getBoundingClientRect().height }; }"""
+        )
+        r.check(
+            m["over"] <= 0 and (m["band"] >= 80 if state == "ouverte" else m["chat"] >= 137),
+            f"trio létal, carte {state}, ressource jointe et message : la saisie reste visible",
+            str(m),
+        )
+    page.click("#trifecta-toggle")
+    page.locator(".mcp-joined-remove").first.click()
+    page.fill("#composer-input", "")
+    page.set_viewport_size(size)
+
+
 _ATTACH_EVIL = "<img src=x onerror=window.__evil=1>"
 
 
@@ -5793,7 +5834,38 @@ def s_mcp_attach(r: Run) -> None:
         ask.is_visible() and field.input_value() == "Mon texte",
         "un prompt suggéré demande aussi avant de remplacer un texte saisi",
     )
-    page.click("#composer-ask-keep")
+    # Escape from the field too, but an IME's own Escape leaves the question there.
+    field.focus()
+    composed = [e[2] for e in field.evaluate(_COMPOSED_JS, "Escape")]
+    still = ask.is_visible()
+    page.keyboard.press("Escape")
+    r.check(
+        composed == [False, False]
+        and still
+        and ask.is_hidden()
+        and field.input_value() == "Mon texte",
+        "Échap dans la saisie retire la question, pas celui d'une composition",
+    )
+    # The question is about the scenario on screen: another one, or a reset, withdraws it.
+    for gesture, act in (
+        ("scénario changé", lambda: r.launch("native_tools")),
+        ("réinitialisation", lambda: r.api("POST", "/api/intentions/reset")),
+    ):
+        r.launch("mcp_full")
+        field.fill("Mon texte")
+        page.locator("#suggested-prompts button").first.click()
+        expect(ask).to_be_visible()
+        act()
+        r.poll(ask.is_hidden, 5)
+        r.check(
+            ask.is_hidden() and field.input_value() == "Mon texte",
+            f"{gesture} : la question est retirée, le texte reste",
+        )
+    field.fill("")
+    _attach_trio(r)
+    r.launch("mcp_full")
+    r.poll(lambda: toggle.is_visible() and not why.count(), 20)
+    field.fill("Mon texte")
 
     # (6) The server switched off after the joining: said, refused, nothing lost.
     toggle.click()

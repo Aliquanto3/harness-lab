@@ -23,6 +23,7 @@ export function initField(prompts) {
   suggested = prompts;
   field.addEventListener("input", growField);
   field.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && offer && !isComposing(event)) withdraw(event);
     if (event.key !== "Enter" || isComposing(event)) return;
     if (event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -44,13 +45,15 @@ export function initField(prompts) {
       growField();
     });
   }).observe(chat);
-  askBox.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    closeAsk();
-    focusField();
-  });
+  askBox.addEventListener("keydown", (event) => event.key === "Escape" && withdraw(event));
+}
+
+// Escape, from the question or from the field: the question goes, and nothing else on the page.
+function withdraw(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  closeAsk();
+  focusField();
 }
 
 /** While characters are composed (Japanese, Chinese, dead keys), Enter validates them. Safari

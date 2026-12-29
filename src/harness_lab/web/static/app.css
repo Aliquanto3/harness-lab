@@ -6139,6 +6139,18 @@ body > .site-nav {
   }
 }
 
+/* What « + MCP » adds (a label, its reason) is taken from the lines above the field, down to one
+   line each, before the conversation; they scroll then (a tab stop, app.js). */
+@media (max-height: 999px) {
+  .pane-body-human:has(> .mcp-joined:not([hidden]), > .composer + .d1-reason)
+    > :is(.composer-reason, :root:not(.projection) .scenario-todo-row:has(> :not([hidden]))) {
+    flex: 0 10000000 auto;
+    min-height: calc(1lh + 2 * var(--spacing-1));
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
 /* With « + MCP » the row holds one more button: too narrow, the field takes a row of its own. */
 .composer:has(.mcp-attach-toggle:not([hidden])) {
   flex-wrap: wrap;

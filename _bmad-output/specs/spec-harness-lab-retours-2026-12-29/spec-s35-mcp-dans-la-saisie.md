@@ -56,3 +56,12 @@ Story : entrée `S35` de `stories.yaml`. Contrat du serveur : S34, inchangé. Ma
 - Nit, low (revue) : la question restée ouverte pendant un changement de scénario cochait une étape du parcours du nouveau scénario. Corrigé.
 - Pre-existing : à 390 px, la saisie fait 26 px de large sur `origin/main` aussi. En projection à quatre volets (1280 × 720), la conversation n'a que 76 px sur `origin/main` ; S35 n'y ajoute que la raison grisée (une ligne) ou l'étiquette d'une ressource jointe.
 - Complexité : 0 constat.
+
+### Passe 2 (2026-12-29, SHA revu 1cd05a98, contrôle ciblé demandé par l'orchestrateur)
+
+- Important, medium : la question « Garder / Ajouter / Remplacer » restait ouverte après un changement de scénario, et « Remplacer » posait le prompt de l'ancien. Corrigé : retirée au changement de scénario, à la réinitialisation et à la lecture de l'état ; le texte saisi reste. E2E (scénario, réinitialisation).
+- Important, medium : à 1280 × 720, carte « Trio létal » ouverte, une ressource jointe poussait « Envoyer » plus loin hors du volet. `origin/main` débordait déjà sans elle. Corrigé pour les deux : la carte cède et défile (177 px, 125 px avec un message, au lieu de 249), plus aucun débordement. La conversation y est à 0 px, comme sur `origin/main`. E2E.
+- Important, low : ressource jointe et message sous la conversation, 105 px contre 137 sur `origin/main`. Corrigé : « À faire » et le message se resserrent jusqu'à une ligne et défilent ; 139 px. E2E.
+- Nit, low : Échap retire aussi la question depuis la saisie, sauf pendant une composition. E2E.
+- Mesures à 1280 × 720, français et allemand : 137 px au moins carte repliée, texte long, message et ressource compris (`origin/main` : 137). Projection avec le bouton grisé : 51 px à quatre volets (76 sur `origin/main`), 273 px en scène, l'affichage par défaut (298). L'écart de 25 px est la raison écrite, sur une ligne.
+- Complexité : 0 constat.
