@@ -2,7 +2,7 @@
 title: "S11 : Transformation avec le texte de l'apprenant"
 type: 'feature'
 created: '2026-12-29'
-status: 'ready-for-dev'
+status: 'review'
 route: ''
 review_loop_iteration: 0
 context: ['_bmad-output/specs/spec-harness-lab-retours-2026-12-29/SPEC.md']
@@ -88,3 +88,22 @@ PC de développement (Windows 11, 8 fils), llama-cpp-python 0.3.35, témoin Q8_0
 
 - S24 ajoute le porteur du grand modèle, un champ `model`, ses coûts et un mini-modèle par architecture admise. Une couche sans attention ou une lecture finale différente échoue au contrôle au lieu d'afficher du faux. 42 couches : 85 lectures, durée à mesurer.
 - Non essayé : Linux, macOS (`.so`, `.dylib`), PC cible, autres poids que Q8_0, Q6_K et BF16. La sonde ne couvre pas un plantage propre au vrai fichier ; `uv.lock` fige la version.
+
+## Réalisation (2026-12-29)
+
+- `models/layer_reader.py` (lecture), `models/layer_probe.py` et `layer_probe.gguf` (enfant), `session/llm_layers.py` (`LayerLab` : contrôle, mémoire, document), `llm-transfo.js` (`source()` : mesures ou lecture de l'apprenant).
+- **`look: null`** : le film tel que S10 l'a livré aurait échoué. Le geste « regarder » s'affiche sans trait et dit pourquoi (`mine.no_arc_text`).
+
+### Écarts à la fiche
+
+- `check` rend aussi `read` : une lecture est gardée. La page la relit au retour sans provoquer de 404, et l'oublie après une remise à zéro.
+- Les métadonnées du GGUF passent par `gguf_meta.read_metadata`, déjà dans le projet, et non par `gguf_get_val_*`, dont un mauvais type arrête le processus. `ggml-base` donne l'emplacement et le type des tables, et les déplie.
+- Chaque position du film porte `lead`, la barre du token de tête par son id : deux tokens peuvent se lire pareil (caractère coupé).
+- `model` ne porte que ce que la page lit (id, nom, couches, têtes, largeur, vocabulaire).
+- L'enfant est lancé par `extras.run_program`, qui l'arrête avec l'application et sur « Arrêter ». Une requête sans contrôle préalable le lance d'abord.
+- Passer directement de « 28 fois » au « Film » garde « Mon texte » ; tout autre pas ramène à la phrase mesurée.
+- Une échelle d'entrée fausse ne changerait que la position de départ, hors du contrôle à 1 point : seul le test `model` la compare.
+- Un fichier modifié sous un témoin chargé : refus sans blocage durable, la lecture repart une fois le témoin rechargé.
+- Les mots du modèle ne sont pas traduits sur le texte de l'apprenant : la liste `words` est faite pour les phrases mesurées.
+- La Sortie écrit un demi-caractère « ⟨E8⟩ », la Transformation « (caractère incomplet) », comme pour les phrases mesurées.
+- `source_text` : « Rien n'est calculé en direct pour elles » remplace « ici », devenu faux à côté du bouton.

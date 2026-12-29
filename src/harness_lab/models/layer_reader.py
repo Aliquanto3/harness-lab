@@ -92,6 +92,8 @@ def ggml_base(folder: Path) -> Path:
     for name in ("ggml-base.dll", "libggml-base.so", "libggml-base.dylib"):
         if (folder / name).is_file():
             return folder / name
+    for path in sorted(folder.glob("libggml-base.*")):  # versioned: `libggml-base.so.0`
+        return path
     raise LayerReadError("interface", "ggml-base")
 
 

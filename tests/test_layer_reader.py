@@ -272,7 +272,20 @@ def test_the_first_scale_only_changes_the_start(llm, weights):
     assert wrong.numbers[1:] == right.numbers[1:]
 
 
-# ---------- the weights ----------
+# ---------- the library and the weights ----------
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["ggml-base.dll", "libggml-base.so", "libggml-base.dylib", "libggml-base.so.0"],
+)
+def test_ggml_base_on_each_system(tmp_path, name):
+    with pytest.raises(LayerReadError) as caught:
+        layer_reader.ggml_base(tmp_path)
+    assert (caught.value.code, caught.value.detail) == ("interface", "ggml-base")
+    (tmp_path / name).touch()
+    (tmp_path / "libggml-cpu.so").touch()
+    assert layer_reader.ggml_base(tmp_path) == tmp_path / name
 
 
 def test_weights_whose_rounding_is_unknown_are_refused():
