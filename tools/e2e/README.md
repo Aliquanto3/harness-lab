@@ -719,7 +719,9 @@ un module, `robotPose`, `moveBoundary` ou `loadPaneLayout` se lisent par ce qu'i
   reconstruction du panneau. `--channel msedge` joue la tranche sous Edge.
 - `priced_estimate` (E135), scénario nouveau joué après `gemini_shape` : `fake_m` (prix du
   préréglage Mistral, `stream_usage = false`) ; « ≈ » sur la ligne de coût de l'appel, dans
-  l'en-tête du tour et devant la dépense de la barre haute.
+  l'en-tête du tour et devant la dépense de la barre haute. S21 : `fake_m` a un prix à revérifier
+  (relevé du 2026-09-01) ; saisie négative ou vide refusée, texte tapé gardé à un redessin, prix
+  corrigé employé au tour suivant, puis confirmé ; trois langues, sombre, 390 px, projection.
 - `gemini_shape` (E141) : `_footprint_line` attend que la page ait rendu le tour terminé, puis
   déplie l'étape « Appelle le modèle » jusqu'à voir son empreinte (sans délai fixe).
 

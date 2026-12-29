@@ -14249,6 +14249,131 @@ def s_priced_estimate(r: Run) -> None:
         (r.state().get("active_model") or {}).get("ref") == MODEL_ENTRY_ID,
         "retour à l'entrée A",
     )
+    _corrected_price(r)
+
+
+_PRICE_FIT_JS = """() => {
+  const box = document.querySelector('#g3-price-alerts');
+  const wide = [...box.querySelectorAll('*')].filter(e => e.offsetParent !== null
+    && e.getBoundingClientRect().right > box.getBoundingClientRect().right + 1);
+  return {page: document.documentElement.scrollWidth - innerWidth, wide: wide.length,
+          title: box.querySelector('summary').textContent,
+          intro: document.querySelector('#price-intro').textContent};
+}"""
+
+
+def _price_row(page: Page, entry_id: str) -> Any:
+    return page.locator(f'#price-rows > li[data-key="price:{entry_id}"]')
+
+
+def _corrected_price(r: Run) -> None:
+    """S21: « Prix à revérifier »: why, the provider's page, a refused entry, a corrected price
+    used by the next turn, a price confirmed."""
+    page = r.page
+    r.goto_app()
+    r.launch("bare_llm")  # an empty conversation: the language may change
+    box, row = page.locator("#g3-price-alerts"), _price_row(page, PRICED_ENTRY_ID)
+    seen = []
+    try:
+        for lang in ("en", "de", "fr"):
+            r.api("POST", "/api/intentions/language", {"language": lang})
+            _goto_diagnostic(r)
+            box.locator("summary").click()
+            row.locator('[data-price-action="correct"]').click()
+            seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": lang})
+            r.shot(f"44h-modeles-prix-{lang}")
+        for width, height, theme in ((1280, 720, "dark"), (390, 844, "light"), (390, 844, "dark")):
+            page.set_viewport_size({"width": width, "height": height})
+            page.evaluate("(theme) => { document.documentElement.dataset.theme = theme; }", theme)
+            seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": f"{width} {theme}"})
+            seen[-1]["contrast"] = _contrast_sweep(r, ["#g3-price-alerts"])[:3]
+            r.shot(f"44h-modeles-prix-{width}-{theme}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _toggle_projection(page)
+        seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": "projection"})
+        r.shot("44h-modeles-prix-projection")
+        _toggle_projection(page)
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.api("POST", "/api/intentions/language", {"language": "fr"})
+    r.check(
+        all(s["page"] <= 1 and not s["wide"] and not s.get("contrast") for s in seen)
+        and len({s["intro"] for s in seen}) == 3
+        and "il y a plus de 60 jours" in seen[2]["intro"],
+        "S21 : l'encadré dit pourquoi, en trois langues ; clair, sombre, 390 px et projection sans "
+        "débordement, contrastes AA",
+        str(seen),
+    )
+    link = _price_row(page, "groq").get_by_role("link")
+    r.check(
+        link.get_attribute("href") == "https://console.groq.com/docs/models"
+        and link.get_attribute("target") == "_blank"
+        and row.get_by_role("link").count() == 0,
+        "S21 : « Ouvrir la page de tarifs » de Groq ; sans adresse déclarée, pas de bouton",
+    )
+    price_in, price_out = row.locator("input[name=input]"), row.locator("input[name=output]")
+    r.check(
+        price_in.input_value() == "0,15"
+        and row.locator(".price-unit").first.inner_text() == "$ par million de tokens",
+        "S21 : le prix en vigueur est proposé, devise et unité à côté du champ",
+        price_in.input_value(),
+    )
+    for typed, reason in (("-1", "est négatif"), ("", "est vide")):
+        price_in.fill(typed)
+        price_in.press("Enter")
+        expect(row.locator(".price-error")).to_contain_text(reason, timeout=10_000)
+    saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+    r.check(
+        "0,15 $ / 0,60 $" in row.inner_text() and "cloud_prices" not in saved,
+        "S21 : une saisie négative ou vide est refusée avec sa raison, l'ancien prix reste",
+        row.inner_text().replace("\n", " · "),
+    )
+    price_in.fill("1,5")
+    price_out.fill("6")
+    page.select_option("#filter-sort", "name")  # a repaint
+    page.select_option("#filter-sort", "")
+    r.check(
+        (price_in.input_value(), price_out.input_value()) == ("1,5", "6"),
+        "S21 : les prix tapés survivent à un redessin",
+    )
+    title = box.locator("summary").inner_text()
+    price_out.press("Enter")
+    expect(page.locator("#price-status")).to_contain_text("prix corrigé", timeout=10_000)
+    due = int(re.search(r"\d+", title).group())
+    expect(box.locator("summary")).to_have_text(f"Prix à revérifier ({due - 1})")
+    r.check(
+        "1,50 $ / 6,00 $" in row.inner_text()
+        and row.locator('[data-price-action="same"]').count() == 0,
+        "S21 : le prix corrigé quitte le compte, et reste corrigeable",
+        row.inner_text().replace("\n", " · "),
+    )
+    r.goto_app()
+    try:
+        _pick_model(r, PRICED_LABEL)
+        seq = r.ev.mark()
+        r.send("Bonjour")
+        (call,) = [e["payload"] for e in r.ev.since(seq, "model_call_ended")]
+        expected = (call["prompt_tokens"] * 1.5 / 1e6, call["output_tokens"] * 6 / 1e6)
+        r.check(
+            abs(call["cost_in_usd"] - expected[0]) < 1e-12
+            and abs(call["cost_out_usd"] - expected[1]) < 1e-12,
+            "S21 : le tour suivant est compté au prix corrigé",
+            f"{call['cost_in_usd']} · {call['cost_out_usd']} · {expected}",
+        )
+    finally:
+        if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
+            r.goto_app()
+            _pick_model(r, A_LABEL)
+    _goto_diagnostic(r)
+    box.locator("summary").click()
+    _price_row(page, "groq").locator('[data-price-action="same"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix confirmé", timeout=10_000)
+    _goto_diagnostic(r)
+    r.check(
+        _price_row(page, "groq").count() == 0 and row.count() == 0,
+        "S21 : « Le prix n'a pas changé » : le modèle a quitté la liste, page rechargée",
+    )
 
 
 # ---------- story 29: the « LLM nu » screen ----------

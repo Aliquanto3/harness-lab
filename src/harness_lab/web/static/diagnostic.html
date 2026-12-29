@@ -111,7 +111,14 @@
       <button type="button" role="tab" id="models-tab-llm" data-tab="llm" aria-selected="true" aria-controls="models-panel-llm"><span class="models-tab-name" data-i18n="diagnostic.other_models.tabs.llm">LLM</span> <span class="models-tab-hint" data-i18n="diagnostic.other_models.tabs.llm_hint">ils écrivent du texte</span></button>
       <button type="button" role="tab" id="models-tab-other" data-tab="other" aria-selected="false" aria-controls="models-panel-other" tabindex="-1"><span class="models-tab-name" data-i18n="diagnostic.other_models.tabs.others">Autres modèles</span> <span class="models-tab-hint" data-i18n="diagnostic.other_models.tabs.others_hint">recherche, garde-fous, décision</span></button>
     </div>
-    <details id="g3-price-alerts" class="g3-price-alerts" hidden><summary id="g3-price-alerts-title"></summary><ul></ul></details>
+    <!-- S21: why these prices are listed, and each one confirmed or corrected in its row. -->
+    <details id="g3-price-alerts" class="g3-price-alerts" hidden><summary id="g3-price-alerts-title"></summary>
+      <p id="price-intro" data-i18n="diagnostic.price_intro">Ces prix ont été relevés il y a plus de 60 jours. Les coûts affichés et le plafond de dépense s'en servent. Ouvrez la page de tarifs du fournisseur et comparez, puis confirmez ou corrigez.</p>
+      <p class="card-why" data-i18n="diagnostic.price_scope">Votre relevé vaut sur ce poste seulement. Un prix plus récent, livré avec une mise à jour de HarnessLab, le remplacera.</p>
+      <p id="price-status" class="price-status" role="status"></p>
+      <ul id="price-notes" class="price-notes"></ul>
+      <ul id="price-rows" class="price-rows"></ul>
+    </details>
     </div>
     <!-- A3 (Mo-01): the welcome of a workstation with no saved choice, and the way on to the
          Harness, greyed with its reason written beside it until a model is active. -->
@@ -1359,6 +1366,152 @@
       followedName = detailItems.find((x) => x.id === id)?.title ?? "";
     }
 
+    // ---------- S21: the prices to check again (G3) ----------
+
+    const priceForms = new Set(); // ids whose « Corriger le prix » form is open
+    const priceErrors = new Map(); // id -> why its last price was refused
+    // id -> the row of a price saved since the page opened: its card stays, to correct a typo.
+    const pricesSaved = new Map();
+    let priceSending = null; // the id whose price is being saved
+
+    function paintPrices() {
+      const alerts = body.cloud?.price_alerts ?? [];
+      const notes = body.cloud?.price_notes ?? [];
+      const due = new Set(alerts.map((a) => a.id));
+      const saved = [...pricesSaved.values()].filter((row) => !due.has(row.id));
+      $("g3-price-alerts").hidden = !alerts.length && !notes.length && !saved.length;
+      $("g3-price-alerts-title").textContent = alerts.length
+        ? t("diagnostic.g3_price_alerts_title", { count: String(alerts.length) })
+        : notes.length ? t("diagnostic.price_ignored_title", { count: String(notes.length) }) : t("diagnostic.price_saved_title");
+      $("price-intro").hidden = !alerts.length;
+      patchList($("price-notes"), notes.map((text) => node("li", "", text)));
+      patchList($("price-rows"), [...alerts, ...saved].map((row) => priceRow(row, due.has(row.id))));
+    }
+
+    function priceButton(action, row, className, text) {
+      const button = node("button", className, text);
+      button.type = "button";
+      button.dataset.priceAction = action;
+      button.dataset.id = row.id;
+      button.disabled = priceSending !== null;
+      button.setAttribute("aria-label", t("common.format.label_value", { label: text, value: row.model }));
+      return button;
+    }
+
+    // `due`: the price is to be checked again; otherwise it was just saved, and only corrected.
+    function priceRow(row, due) {
+      const li = node("li", "price-row");
+      li.dataset.key = `price:${row.id}`;
+      const actions = node("div", "price-actions");
+      if (row.pricing_url) {
+        const link = node("a", "", t("diagnostic.price_open"));
+        link.href = row.pricing_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.setAttribute("aria-label", t("diagnostic.price_open_label", { provider: row.provider }));
+        actions.append(link);
+      }
+      if (due) actions.append(priceButton("same", row, "button-secondary", t("diagnostic.price_same")));
+      const correct = priceButton("correct", row, "button-secondary", t("diagnostic.price_correct"));
+      correct.setAttribute("aria-expanded", String(priceForms.has(row.id)));
+      actions.append(correct);
+      li.append(node("p", "price-model", due ? row.text : `${row.provider}, ${row.model}`), node("p", "card-why", row.price_text), actions);
+      if (priceForms.has(row.id)) li.append(priceForm(row));
+      const error = priceErrors.get(row.id);
+      if (error) {
+        const line = node("p", "price-error", error);
+        line.id = `price-error-${row.id}`;
+        line.setAttribute("role", "alert");
+        li.append(line);
+      }
+      return li;
+    }
+
+    function priceForm(row) {
+      const form = node("form", "price-form");
+      form.noValidate = true;
+      form.dataset.priceForm = row.id;
+      const amount = numberFormat({ maximumFractionDigits: 6, useGrouping: false });
+      for (const { key, label_text: text, value } of row.fields) {
+        const label = node("label", "price-field");
+        const input = node("input", "field-input");
+        input.type = "text";
+        input.inputMode = "decimal";
+        input.autocomplete = "off";
+        input.name = key;
+        input.setAttribute("value", amount.format(value)); // the attribute: a typed text survives
+        if (priceErrors.has(row.id)) input.setAttribute("aria-describedby", `price-error-${row.id}`);
+        label.append(node("span", "", text), input, node("span", "price-unit", t("diagnostic.price_unit")));
+        form.append(label);
+      }
+      const rate = numberFormat({ maximumFractionDigits: 4 }).format(body.cloud?.eur_per_usd ?? 1);
+      form.append(node("p", "card-why", t("diagnostic.price_euro", { rate })));
+      const actions = node("div", "price-actions");
+      const save = priceButton("save", row, "button-primary", t("diagnostic.price_save"));
+      save.type = "submit";
+      actions.append(save, priceButton("cancel", row, "button-secondary", t("diagnostic.price_cancel")));
+      form.append(actions);
+      return form;
+    }
+
+    const priceControl = (action, id) =>
+      $("price-rows").querySelector(`[data-price-action="${action}"][data-id="${CSS.escape(id)}"]`);
+
+    function togglePriceForm(id) {
+      const open = !priceForms.has(id);
+      priceErrors.delete(id);
+      if (open) priceForms.add(id);
+      else priceForms.delete(id);
+      paint();
+      if (open) document.querySelector(`form[data-price-form="${CSS.escape(id)}"] input`)?.focus();
+      else priceControl("correct", id)?.focus();
+    }
+
+    // `prices`: the form's texts, read by the session; null: the price has not changed.
+    async function sendPrice(id, prices) {
+      if (priceSending !== null) return;
+      priceSending = id;
+      priceErrors.delete(id);
+      $("price-status").textContent = "";
+      paint();
+      let saved = null;
+      try {
+        const { ok, body: answer } = await post("/api/intentions/cloud_price", { id, prices });
+        if (ok) saved = answer;
+        else priceErrors.set(id, typeof answer.detail === "string" ? answer.detail : t("diagnostic.failed", { cause: "HTTP 422" }));
+      } catch (error) {
+        priceErrors.set(id, t("diagnostic.failed", { cause: error.message }));
+      }
+      priceSending = null;
+      if (!saved) {
+        paint();
+        (prices ? document.querySelector(`form[data-price-form="${CSS.escape(id)}"] input`) : priceControl("same", id))?.focus();
+        return;
+      }
+      priceForms.delete(id);
+      pricesSaved.set(id, saved.price);
+      body.cloud.price_alerts = (body.cloud.price_alerts ?? []).filter((a) => a.id !== id);
+      $("price-status").textContent = saved.message_text;
+      // The menu and the details read before hold the former price.
+      if (saved.price.provider_id) invalidateProvider(saved.price.provider_id);
+      paint();
+      priceControl("correct", id)?.focus();
+      loadDiagnostic();
+    }
+
+    $("g3-price-alerts").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-price-action]");
+      if (!button) return;
+      const { priceAction: action, id } = button.dataset;
+      if (action === "same") sendPrice(id, null);
+      else if (action === "correct" || action === "cancel") togglePriceForm(id);
+    });
+    $("g3-price-alerts").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.target;
+      sendPrice(form.dataset.priceForm, Object.fromEntries(new FormData(form)));
+    });
+
     // The cards, the zones and the counter; a card, a typed key and the focus survive it.
     function paint() {
       if (!body) return;
@@ -1367,16 +1520,7 @@
       const errorText = body.models?.publishers_error_text ?? "";
       error.hidden = !errorText;
       error.textContent = errorText;
-      // G3: one line per price read more than 60 days ago (provider, model, date).
-      const priceAlerts = body.cloud?.price_alerts ?? [];
-      const priceBox = $("g3-price-alerts");
-      priceBox.hidden = priceAlerts.length === 0;
-      $("g3-price-alerts-title").textContent = t("diagnostic.g3_price_alerts_title", { count: String(priceAlerts.length) });
-      priceBox.querySelector("ul").replaceChildren(...priceAlerts.map((a) => {
-        const li = document.createElement("li");
-        li.textContent = a.text;
-        return li;
-      }));
+      paintPrices();
       const all = views();
       fillPublishers(all);
       const wanted = wantedFilters();

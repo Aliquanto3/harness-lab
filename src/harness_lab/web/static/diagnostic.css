@@ -77,7 +77,7 @@
 .diagnostic-list > li.fail { background: var(--color-danger-soft); }
 /* G3: the prices read more than 60 days ago (one line each, texts from /api/diagnostic). */
 .g3-price-alerts {
-  position: relative;
+  min-width: 0;
   padding: var(--spacing-1) var(--spacing-3);
   background: var(--color-warning-soft);
   border: var(--spacing-stroke-min) solid var(--color-warning-line);
@@ -86,18 +86,27 @@
 }
 .g3-price-alerts[hidden] { display: none; }
 .g3-price-alerts summary { cursor: pointer; }
-.g3-price-alerts ul {
-  position: absolute;
-  z-index: 5;
-  left: 0;
-  margin: var(--spacing-1) 0 0;
-  padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) var(--spacing-5);
-  width: max-content;
-  max-width: min(60ch, 90vw);
+/* S21: open, its own line under the tabs: the forms need the width of the page. */
+.g3-price-alerts[open] { flex: 1 1 100%; padding-bottom: var(--spacing-3); }
+.g3-price-alerts p { margin: var(--spacing-2) 0 0; max-width: 90ch; overflow-wrap: anywhere; }
+.g3-price-alerts p[hidden], .price-status:empty, .g3-price-alerts ul:empty { display: none; }
+.g3-price-alerts .card-why { color: var(--color-ink); }
+.price-notes { margin: var(--spacing-2) 0 0; padding-left: var(--spacing-5); overflow-wrap: anywhere; }
+.price-rows { display: grid; gap: var(--spacing-2); margin: var(--spacing-2) 0 0; padding: 0; list-style: none; }
+.price-row {
+  padding: var(--spacing-2) var(--spacing-3);
   background: var(--color-surface-raised);
-  border: var(--spacing-stroke-min) solid var(--color-warning-line);
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
   border-radius: var(--rounded-sm);
 }
+.price-row > .price-model { margin-top: 0; font-weight: var(--typography-heading-font-weight); }
+.price-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2) var(--spacing-3); margin-top: var(--spacing-2); }
+.price-form { margin-top: var(--spacing-2); }
+.price-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-2); margin-top: var(--spacing-2); }
+.price-field > span:first-child { flex: 0 1 20rem; }
+.annex-page .price-field > .field-input { flex: 0 0 8rem; width: 8rem; min-width: 0; }
+.g3-price-alerts .price-error { color: var(--color-danger); }
+.price-status { font-weight: var(--typography-heading-font-weight); }
 /* R1 (recette du 02/10): the wait for /api/diagnostic, until each list's first rendering. */
 .diagnostic-list > li.loading-note, .loading-note {
   color: var(--color-ink-soft);

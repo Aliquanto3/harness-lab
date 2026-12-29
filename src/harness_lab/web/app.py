@@ -107,6 +107,14 @@ class SetProviderKeyIntention(BaseModel):
     key: SecretStr  # AD-15: a secret from the intention to the adapter
 
 
+class CloudPriceIntention(BaseModel):
+    """S21: a declared cloud model's price read again: the form's texts by field, dollars per
+    million tokens; `None`, unchanged."""
+
+    id: str
+    prices: dict[str, str] | None = None
+
+
 class CloudTestIntention(BaseModel):
     """`id`, a cloud model's id; C3: or `provider` and `model`, a model of a provider's list."""
 
@@ -1686,6 +1694,20 @@ def create_app(
             entry = session.cfg.cloud_model(active.ref)
             if entry is not None and entry.provider_id == intention.provider:
                 app_session.use_api_key(active.ref)
+        return shown(answer)
+
+    @app.post("/api/intentions/cloud_price")
+    def cloud_price(intention: CloudPriceIntention) -> dict[str, object]:
+        """S21, class (b): a price confirmed or corrected; the active model takes it at its
+        next call, nothing reloads."""
+        _diagnostic_class_b()
+        try:
+            answer = session.set_cloud_price(intention.id, intention.prices)
+        except Refused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        app_session.price_changed(intention.id)
         return shown(answer)
 
     @app.post("/api/intentions/test_cloud_model")

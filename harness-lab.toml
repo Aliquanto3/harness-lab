@@ -454,6 +454,10 @@ neutralize_markers = [
 # (date AAAA-MM-JJ de relecture des conditions). Ils s'héritent un par un, comme notes_text ;
 # training_note_text seulement avec training, jamais d'un agrégateur. Une valeur "" bloque
 # l'héritage. Une entrée qui n'a que notes_text reste valide : il s'affiche dans « À savoir ».
+# pricing_url (S21), facultatif : la page de tarifs du fournisseur, en https, que la page Modèles
+# propose d'ouvrir pour un prix à revérifier (HarnessLab ne la lit pas). Relevées le 2026-12-29.
+# Un prix corrigé sur cette page va dans settings.json (cloud_prices, par id de modèle) ; il
+# remplace celui d'ici tant que son relevé n'est pas plus ancien que checked.
 # Une clé saisie pour un fournisseur (rangée provider:<id> dans api_keys.json) sert à tous ses
 # modèles ; elle passe avant une clé saisie pour un modèle, qui passe avant key_env. C5 : une
 # clé saisie avant C5 pour un modèle déclaré du fournisseur (même hôte) sert aussi à sa carte
@@ -461,6 +465,7 @@ neutralize_markers = [
 [[cloud.providers]]
 id = "groq"
 provider = "Groq"
+pricing_url = "https://console.groq.com/docs/models"
 base_url = "https://api.groq.com/openai/v1"
 catalog = "openai"
 catalog_path = "/models"
@@ -474,6 +479,7 @@ defaults = { stream_usage = true, sampling = ["temperature", "top_p"] }
 [[cloud.providers]]
 id = "mistral"
 provider = "Mistral AI"
+pricing_url = "https://docs.mistral.ai/inference/pricing"
 base_url = "https://api.mistral.ai/v1"
 catalog = "openai"
 catalog_path = "/models"
@@ -491,6 +497,7 @@ defaults = { stream_usage = false, min_interval_s = 1, sampling = ["temperature"
 [[cloud.providers]]
 id = "google"
 provider = "Google AI Studio"
+pricing_url = "https://aistudio.google.com/docs/pricing"
 base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 catalog = "gemini"
 catalog_path = "/models"
@@ -507,6 +514,7 @@ defaults = { stream_usage = true }
 [[cloud.providers]]
 id = "anthropic"
 provider = "Anthropic"
+pricing_url = "https://platform.claude.com/docs/en/about-claude/pricing"
 base_url = "https://api.anthropic.com/v1"
 api = "anthropic_messages"
 catalog = "anthropic"
@@ -525,6 +533,7 @@ ecologits_provider = "anthropic"
 [[cloud.providers]]
 id = "openai"
 provider = "OpenAI"
+pricing_url = "https://developers.openai.com/api/docs/pricing"
 base_url = "https://api.openai.com/v1"
 api = "openai_responses"
 catalog = "openai"
@@ -550,6 +559,7 @@ ecologits_provider = "openai"
 [[cloud.providers]]
 id = "openrouter"
 provider = "OpenRouter"
+pricing_url = "https://openrouter.ai/models"
 base_url = "https://openrouter.ai/api/v1"
 api = "openai_chat"
 catalog = "openrouter"
@@ -570,6 +580,7 @@ notes_text = "Les réglages de confidentialité du compte OpenRouter permettent 
 [[cloud.providers]]
 id = "scaleway"
 provider = "Scaleway"
+pricing_url = "https://www.scaleway.com/en/pricing/model-as-a-service/"
 base_url = "https://api.scaleway.ai/v1"
 api = "openai_chat"
 catalog = "openai"

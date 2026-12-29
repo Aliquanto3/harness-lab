@@ -55,6 +55,13 @@ class CompressionVariants:
             for variant in compression_choice.VARIANTS
         }
 
+    def price_changed(self, model_id: str) -> None:
+        """S21: the active model's price changed: the « LLM » variant's cost is sent again."""
+        with self._lock:
+            active = self._cloud is not None and self._cloud.id == model_id
+        if active:
+            self._emit_bricks()
+
     def _variants_card(self) -> dict[str, Any]:
         """J14: the brick's card, « Variante » with one button per variant: the reason under
         a greyed one, its cost or where the text goes under an available one."""
