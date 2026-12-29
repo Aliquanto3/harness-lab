@@ -16,7 +16,7 @@ date: 2026-12-29
 | `finitions_communes`, panneau des briques | textes `sr-only` (S17) comptés comme coupés | vérification | `sr-only` écarté |
 | `barre_du_bas`, `scenario_changed` | la première option est un parcours (`journey:full`) | vérification | première option qui est un scénario |
 | `barre_du_bas`, raison de ‹ (masqué par le précédent) | une brique défilée hors du panneau comptée comme recouverte | vérification | rectangle coupé par les ancêtres à défilement |
-| `annex_language`, « France » | tokens de la phrase mesurée (S9), en français par nature | vérification | `.llm-transfo-token` écartés |
+| `annex_language`, « France » | tokens de la phrase mesurée (S9), en français par nature | vérification | `.llm-transfo-token` et les tokens d’exemple de l’Entrée (S5) écartés |
 | `rag_lab_tree`, bouton OTLP | `display: inline-flex` l'emporte sur `hidden` | application | règle `[hidden]` dans `pages.css` |
 | `rag_lab_decision`, option cloud ; tout le parcours | les clés du poste entraient dans HarnessLab | poste | `stack.py` retire les variables de clé de `harness-lab.toml` |
 | `test_public_server_discovery_…` | le faux serveur répond avant le contrôle « pas encore contacté » | test | réponse retenue (PR 352) |
@@ -28,3 +28,4 @@ date: 2026-12-29
 ## Reports
 
 - Un tour envoyé pendant le chargement d'un compresseur part sans compression : la carte dit « Chargement », le tour ne le redit pas. Choix d'origine (story 20), inchangé.
+- `annex_language` joué juste après `rag_lab_decision` : /rag en anglais garde « Coût en dollars non chiffré… » de la course faite en français.
