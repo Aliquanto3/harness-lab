@@ -22665,6 +22665,15 @@ def s_rag_lab_self_rag(r: Run) -> None:
                 "Self-RAG tourne jusqu'au bout",
                 str(check.get("status")),
             )
+            # S23: the second generation not needed, ▶ still reaches its skipped lines.
+            position = page.inner_text("#rag-stepper .diagram-step-position")
+            greyed = page.get_attribute("#rag-stepper .diagram-step-next", "aria-disabled")
+            r.check(
+                position.endswith(f"/ {len(steps)}")
+                and (greyed == "false" or position == f"Étape {len(steps)} / {len(steps)}"),
+                "run fini : le pas-à-pas ne dit pas « pas encore atteinte » d'une ligne sautée",
+                f"{position} · ▶ grisé : {greyed}",
+            )
             r.shot("95-atelier-rag-self-rag", full_page=True)
             page.click("#rag-pin")
             _apply_preset(r, "crag")
