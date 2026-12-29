@@ -351,3 +351,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 20:40 · Z3 · review · passe 2 : aucun medium sur le garde-fou, 41 adresses et e-mails comparés à main ; tests Presidio sautés en CI, joués ici (18 verts) · e05181d7
 - 2026-12-29 20:40 · Z3 · CI · verte · e05181d7
 - 2026-12-29 20:40 · Z3 · fusion · PR #357 MERGED · 640876f4
+- 2026-12-29 20:51 · 2.8.1 · publiée · tag v2.8.1, release GitHub, PR 359 ; report sur main en PR · 8d07bf10
