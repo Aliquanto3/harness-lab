@@ -1555,6 +1555,14 @@ main:
     leads_out: "Click: its outbound data in Orchestration"
 
 llm:
+  tabs:
+    label: "LLM workshop sub-tabs"
+    inside: "Inside the model"
+    inside_hint: "1 Input, 2 Transformation, 3 Output, 4 Generation"
+    around: "Around the model"
+    around_hint: "Before and after the computation: load, read, reason, format"
+    around_intro: "You have seen the computation. Here is what happens before it, then what the harness can ask on top. These steps use your active model."
+    format_title: "Force the format"
   page_title: "HarnessLab — LLM workshop"
   token_list: "Tokens of the text"
   generated_list: "Tokens produced"

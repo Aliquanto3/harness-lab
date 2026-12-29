@@ -226,7 +226,7 @@ class DistributionText(_Strict):
 
 
 class CompareText(_Strict):
-    """Story 5 of 2026-09-30: section 5's A/B comparison."""
+    """Story 5 of 2026-09-30: stage 4's A/B comparison."""
 
     title_text: str
     intro_text: str
@@ -269,7 +269,7 @@ class StructuredText(_Strict):
 
 
 class WindowText(_Strict):
-    """Story 5 of 2026-09-30: section 4's diagram of the context window."""
+    """Story 5 of 2026-09-30: section B's diagram of the context window."""
 
     title_text: str
     prompt_text: str

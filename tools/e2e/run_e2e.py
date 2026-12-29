@@ -10507,6 +10507,9 @@ def _goto_annex(r: Run, name: str) -> None:
 def _annex_page(r: Run, lang: str, name: str) -> None:
     _goto_annex(r, name)
     left = _annex_french_left(r, lang)
+    if name == "llm":  # S4: the second sub-tab too
+        _lab_tab(r.page, "around")
+        left += _annex_french_left(r, lang)
     r.check(
         not left and _html_lang(r) == lang,
         f"{lang} : /{name} sans texte français du catalogue (ui.yaml, ateliers), "
@@ -13811,6 +13814,52 @@ def _goto_lab(r: Run) -> None:
     expect(r.page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
 
 
+def _lab_tab(page: Any, tab: str) -> None:
+    """S4: the sub-tab « inside » (stages 1 to 4) or « around » (sections A to D), shown."""
+    page.click(f"#llm-tab-{tab}")
+    expect(page.locator(f"#llm-panel-{tab}")).to_be_visible(timeout=5000)
+
+
+def _lab_shown(page: Any) -> list[str]:
+    """S4: the sections of the page really shown, in order."""
+    return page.evaluate(
+        "() => [...document.querySelectorAll('main section[id^=stage-], main section[id^=sec-]')]"
+        ".filter(e => e.offsetParent !== null).map(e => e.id)"
+    )
+
+
+def _lab_sub_tabs(r: Run) -> None:
+    """S4: « Dans le modèle » first; the second sub-tab by keyboard, its address, the way
+    back by it; a section's link opens its sub-tab."""
+    page = r.page
+    inside = ["stage-input", "stage-transfo", "stage-output", "sec-generation"]
+    around = ["sec-loading", "sec-reading", "sec-reasoning", "sec-structured"]
+    r.check(
+        page.locator("#llm-tab-inside").get_attribute("aria-selected") == "true"
+        and _lab_shown(page) == inside,
+        "/llm : « Dans le modèle » actif, ses quatre étapes seules visibles",
+        str(_lab_shown(page)),
+    )
+    page.locator("#llm-tab-inside").focus()
+    page.keyboard.press("ArrowRight")
+    r.check(
+        _active_id(page) == "llm-tab-around"
+        and _lab_shown(page) == around
+        and page.url.endswith("/llm#autour-du-modele"),
+        "flèche droite : « Autour du modèle », A à D, l'adresse le dit",
+        f"{_active_id(page)} · {_lab_shown(page)} · {page.url}",
+    )
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    r.check(_lab_shown(page) == around, "rechargée, l'adresse rouvre « Autour du modèle »")
+    page.goto(f"{r.stack.app_url}/llm#stage-output")
+    expect(page.locator("#llm-panel-inside")).to_be_visible(timeout=5000)
+    page.evaluate("location.hash = '#sec-reading'")
+    expect(page.locator("#sec-reading")).to_be_visible(timeout=5000)
+    r.check(_lab_shown(page) == around, "le lien d'une section ouvre son sous-onglet")
+    _goto_lab(r)
+
+
 def _lab_full(page: Any) -> None:
     """F4: the settings open in « Essentiel » (temperature alone); the scenarios that move the
     other three switch to « Complet » first (the choice is kept in the browser)."""
@@ -13852,7 +13901,7 @@ def s_llm_screen(r: Run) -> None:
     try:
         _llm_screen(r)
     finally:
-        if page.url.rstrip("/").endswith("/llm") or not page.url.startswith(r.stack.app_url):
+        if "/llm" in page.url or not page.url.startswith(r.stack.app_url):
             r.goto_app()
         if page.locator("#theme-picker").count():
             _pick_theme(page, "system")
@@ -13873,6 +13922,7 @@ def s_llm_structured(r: Run) -> None:
         _pick_model(r, A_LABEL)
     try:
         _goto_lab(r)
+        _lab_tab(page, "around")
         button = page.locator("#structured-button")
         expect(button).to_have_attribute("aria-disabled", "true", timeout=10_000)
         reason = page.inner_text("#structured-button-d1-why")
@@ -13884,6 +13934,7 @@ def s_llm_structured(r: Run) -> None:
         r.goto_app()
         _pick_served(r, LLAMA_OPTION)
         _goto_lab(r)
+        _lab_tab(page, "around")
         expect(page.locator("#llm-model")).to_contain_text("Local · llama-server", timeout=5000)
         expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         schema = page.inner_text("#structured-schema pre")
@@ -13922,7 +13973,7 @@ def s_llm_structured(r: Run) -> None:
         )
         r.shot("llm-structured")
     finally:
-        if page.url.rstrip("/").endswith("/llm") or not page.url.startswith(r.stack.app_url):
+        if "/llm" in page.url or not page.url.startswith(r.stack.app_url):
             r.goto_app()
         if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
             _pick_model(r, A_LABEL)
@@ -14090,7 +14141,9 @@ def _llm_screen(r: Run) -> None:
         and not r.ev.since(seq, "llm_generation_started"),
         "llama-server, 1er chargement : l'exemple étiqueté, rien de découpé ni tiré sans clic",
     )
+    _lab_sub_tabs(r)
     # Increment 3: the last load, its steps and its memory.
+    _lab_tab(page, "around")
     steps = page.locator("#loading-steps .load-step").all_inner_texts()
     memory = page.inner_text("#loading-memory")
     r.check(
@@ -14101,6 +14154,7 @@ def _llm_screen(r: Run) -> None:
         "chargement : les étapes (« Connexion ») et leur durée, la mémoire du modèle servi",
         f"{[t.replace(chr(10), ' ') for t in steps]} · {memory}",
     )
+    _lab_tab(page, "inside")
     event = _lab_tokenize(r, LLM_TEXT)
     payload = event["payload"]
     chips = page.locator("#token-chips .token-chip")
@@ -14190,6 +14244,9 @@ def _llm_screen(r: Run) -> None:
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
+    _lab_tab(page, "around")
+    light += _contrast_sweep(r, ["main"])
+    _lab_tab(page, "inside")
     r.check(not dark and not light, "/llm : contrastes AA dans les deux thèmes", str(dark + light))
     r.shot("53-llm-nu-generation", full_page=True)
 
@@ -14230,6 +14287,7 @@ def _llm_screen(r: Run) -> None:
     # (7) Back to the fake cloud A: no memory on this workstation.
     _pick_model(r, A_LABEL)
     _goto_lab(r)
+    _lab_tab(page, "around")
     memory = page.inner_text("#loading-memory")
     r.check(
         "aucune mémoire sur ce poste" in memory.lower()
@@ -14367,7 +14425,7 @@ def _example_draw(r: Run, where: str) -> None:
 
 
 def _lab_questions_and_window(r: Run) -> None:
-    """Story 5 (2026-09-30): each section lists its questions; after a generation, section 4
+    """Story 5 (2026-09-30): each section lists its questions; after a generation, section B
     draws the window from `llm_generation_started` (its figures, as received)."""
     page = r.page
     counts = page.locator(".llm-questions-list").evaluate_all(
@@ -14381,14 +14439,16 @@ def _lab_questions_and_window(r: Run) -> None:
     started = r.ev.since(0, "llm_generation_started")[-1]["payload"]
     usable = page.inner_text("#window-usable-label")
     caption = _plain(page.inner_text("#window-caption"))
+    _lab_tab(page, "around")
     r.check(
         page.locator("#window-diagram").is_visible()
         and usable.startswith("Prompt")
         and _plain(started["figures_text"]["window"]) in caption
         and _plain(started["figures_text"]["reserve"]) in caption,
-        "section 4 : schéma de la fenêtre (prompt, réserve) tiré de llm_generation_started",
+        "section B : schéma de la fenêtre (prompt, réserve) tiré de llm_generation_started",
         f"{usable} · {caption[:160]}",
     )
+    _lab_tab(page, "inside")
 
 
 def _lab_compare(r: Run) -> None:
@@ -14537,7 +14597,7 @@ def _set_lab_sampling(r: Run) -> None:
 
 
 def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -> None:
-    """Story 16.2 (retours du 27/10, CAP-6): under the step 6, the prompt sent (collapsed),
+    """Story 16.2 (retours du 27/10, CAP-6): under the stage 4, the prompt sent (collapsed),
     the colours' legend, and next to the debit the call's cost and footprint (energy and
     g CO₂e, cloud or local) exactly when `llm_generation_ended` carries them."""
     page = r.page
@@ -14548,7 +14608,7 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
         and sent in rendered
         and "bleu, orange" in legend
         and page.locator("#generation-legend .legend-swatch").count() == 2,
-        f"{label} : prompt envoyé repliable et légende des couleurs à l'étape 6",
+        f"{label} : prompt envoyé repliable et légende des couleurs à l'étape 4",
         f"{rendered[:80]!r} · {legend[:80]!r}",
     )
     impact = page.locator("#generation-impact")
@@ -14581,6 +14641,8 @@ def _lab_generate(r: Run, prompt: str, watch: bool = False) -> dict[str, Any]:
     counts: list[int] = []
     if watch:
         r.ev.wait("llm_token", seq, timeout=20)
+        _lab_tab(page, "around")  # S4: the generation goes on meanwhile
+        _lab_tab(page, "inside")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline and not r.ev.since(seq, "llm_generation_ended"):
             counts.append(page.locator("#generation-tokens .token-chip").count())
@@ -14590,6 +14652,13 @@ def _lab_generate(r: Run, prompt: str, watch: bool = False) -> dict[str, Any]:
     if watch:
         grows = len({c for c in counts if c}) >= 2 and counts == sorted(counts)
         r.check(grows, "les puces apparaissent une à une", str(counts[:12]) + "…")
+        chips = page.locator("#generation-tokens .token-chip").count()
+        produced = len(r.ev.since(seq, "llm_token"))
+        r.check(
+            ended["payload"]["status"] == "completed" and chips == produced,
+            "changement de sous-onglet en pleine génération : elle finit, texte complet",
+            f"{chips} puces · {produced} tokens · {ended['payload']['status']}",
+        )
     return ended
 
 
@@ -14770,13 +14839,13 @@ _DIST_ROWS_JS = """rows => rows.map(row => {
 
 
 def _dist_rows(r: Run) -> list[dict[str, Any]]:
-    """The bars of section 2, as drawn: text, greyed, the two values and their widths."""
+    """The bars of stage 3, as drawn: text, greyed, the two values and their widths."""
     rows = r.page.locator("#distribution-bars .dist-row:not(.is-tail)")
     return rows.evaluate_all(_DIST_ROWS_JS)
 
 
 def _rows_match(r: Run, index: int, sampling: dict[str, float]) -> tuple[bool, str]:
-    """Whether section 2 draws token `index` for `sampling` (polled: the page waits 80 ms
+    """Whether stage 3 draws token `index` for `sampling` (polled: the page waits 80 ms
     before it asks, then draws the answer)."""
     want = [
         (not row["kept"], row["p"] * 100, row["p_sampled"] * 100)
@@ -14798,7 +14867,7 @@ def _rows_match(r: Run, index: int, sampling: dict[str, float]) -> tuple[bool, s
 
 
 def _set_live(r: Run, name: str, value: float, *, slider: bool = False) -> None:
-    """A setting of section 2, by its number field or by its slider (`fill` on a range
+    """A setting of stage 3, by its number field or by its slider (`fill` on a range
     input sets its value and fires `input` then `change`, as a drag does)."""
     _lab_full(r.page)
     row = r.page.locator(f'#sampling-controls .sampling-row[data-setting="{name}"]')
@@ -14823,7 +14892,10 @@ _WINDOW_SHARES_JS = """() => {
 
 def _window_shares(r: Run) -> dict[str, float]:
     """The window diagram's fills, as a share of their part (layout boxes, sub-pixel)."""
-    return r.page.evaluate(_WINDOW_SHARES_JS)
+    _lab_tab(r.page, "around")  # S4: a hidden box has no width
+    shares = r.page.evaluate(_WINDOW_SHARES_JS)
+    _lab_tab(r.page, "inside")
+    return shares
 
 
 def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
@@ -14920,7 +14992,7 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
     )
     r.shot("65-llm-nu-distribution-vivante", full_page=True)
 
-    # (4) Two more tokens: the reserve's share grows; the chip clicked is section 2's token.
+    # (4) Two more tokens: the reserve's share grows; the chip clicked is stage 3's token.
     output_before = shares["output"]
     live.add_batch(("llm_token", _live_token(1)), ("llm_token", _live_token(2)))
     live.kept = 3
@@ -14945,7 +15017,7 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
         and header.startswith("Token 3 de la dernière génération")
         and "is-dist-chosen" in (chip.get_attribute("class") or "")
         and page.locator("#generation-tokens .token-chip.is-dist-chosen").count() == 1,
-        "clic sur la puce n° 3 : la section 2 montre ses candidats, la puce est marquée",
+        "clic sur la puce n° 3 : l'étape 3 montre ses candidats, la puce est marquée",
         f"{header} · {drawn}",
     )
     page.keyboard.press("Escape")  # the candidates' popover the click pinned

@@ -1775,7 +1775,7 @@ body.llm-page {
   }
 }
 
-/* ---------- story 5 (2026-09-30): compare-lanes (DESIGN.md), section 5 ---------- */
+/* ---------- story 5 (2026-09-30): compare-lanes (DESIGN.md), stage 4 ---------- */
 
 .compare {
   margin: var(--spacing-4) 0 0;
@@ -1888,7 +1888,7 @@ body.llm-page {
   }
 }
 
-/* ---------- story 5 (2026-09-30): window-diagram (DESIGN.md), section 4 ----------
+/* ---------- story 5 (2026-09-30): window-diagram (DESIGN.md), section B ----------
    The window as its two shares, in proportion (flex-grow: the values received): the share
    of the prompt, filled by the prompt, then the output reserve, filled token after token. */
 
@@ -1978,7 +1978,7 @@ body.llm-page {
   vertical-align: middle;
 }
 
-/* ---------- G5: structured-output demonstration (section 5), tokens only ---------- */
+/* ---------- G5: structured-output demonstration (section D), tokens only ---------- */
 
 .structured {
   margin: var(--spacing-4) 0 0;
@@ -2083,4 +2083,22 @@ body.llm-page {
 
 .llm-primer-block {
   margin: 0 0 var(--spacing-1);
+}
+
+/* ---------- S4: the two sub-tabs (the common `.tabs` of pages.css), each with its sentence ---------- */
+
+.llm-tabs [role="tab"] {
+  flex: 1 1 20rem;
+  text-align: left;
+}
+
+.llm-tab-name,
+.llm-tab-hint {
+  display: block;
+}
+
+.llm-tab-hint {
+  font-weight: 400;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
 }

@@ -1569,6 +1569,14 @@ main:
     leads_out: "Clic : ses données sortantes dans Orchestration"
 
 llm:
+  tabs:
+    label: "Sous-onglets de l'atelier LLM"
+    inside: "Dans le modèle"
+    inside_hint: "1 Entrée, 2 Transformation, 3 Sortie, 4 Génération"
+    around: "Autour du modèle"
+    around_hint: "Avant et après le calcul : charger, lire, raisonner, formater"
+    around_intro: "Vous avez vu le calcul. Voici ce qui se passe avant, puis ce que le harnais peut demander en plus. Ces étapes utilisent votre modèle actif."
+    format_title: "Imposer le format"
   page_title: "HarnessLab — Atelier LLM"
   token_list: "Tokens du texte"
   generated_list: "Tokens produits"

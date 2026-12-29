@@ -53,7 +53,7 @@ PAGES = {
             "window-picker.js",
         ),
     ),
-    "llm.html": ("llm", ("llm.js", "site-nav.js")),
+    "llm.html": ("llm", ("llm.js", "llm-transfo.js", "site-nav.js")),
     "rag.html": ("rag", ("rag.js", "site-nav.js", "window-picker.js")),
     "mcp.html": ("mcp", ("mcp.js", "diagram.js", "panes.js", "site-nav.js")),  # story 6, lot 4
     # Lot 3 of 2026-10-04: « Diagnostic et modèles », story 25's table merged into it.
