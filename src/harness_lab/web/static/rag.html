@@ -102,7 +102,6 @@
   <main class="rag-main" id="main-content" tabindex="-1">
     <header class="rag-header">
       <h1 id="rag-title">Atelier RAG : chercher puis répondre</h1>
-      <p class="rag-intro" id="rag-intro"></p>
       <p class="rag-error" id="rag-content-error" role="alert" hidden></p>
       <p class="rag-busy" id="rag-busy" role="status" hidden></p>
     </header>
@@ -112,8 +111,9 @@
          a step), every step's detail folded under them (vues-atelier-rag.md). -->
     <!-- V1.2 story 4: the view tabs (vues.md). Build is the lot 5 page, unchanged; Compare is
          CAP-9; the three others stay « à venir » until their stories. -->
-    <div class="tabs rag-tabs" id="rag-tabs" role="tablist" aria-label="Vues">
-      <button type="button" role="tab" id="rag-tab-build" data-tab="build" data-chip-tone="primary" aria-selected="true" aria-controls="rag-panel-build">Construire</button>
+    <div class="tabs rag-tabs" id="rag-tabs" role="tablist" aria-label="Vues" data-first-number="0">
+      <button type="button" role="tab" id="rag-tab-discover" data-tab="discover" data-chip-tone="accent" aria-selected="true" aria-controls="rag-panel-discover">Découvrir</button>
+      <button type="button" role="tab" id="rag-tab-build" data-tab="build" data-chip-tone="primary" aria-selected="false" aria-controls="rag-panel-build" tabindex="-1">Construire</button>
       <button type="button" role="tab" id="rag-tab-compare" data-tab="compare" data-chip-tone="ok" aria-selected="false" aria-controls="rag-panel-compare" tabindex="-1">Comparer les exécutions</button>
       <button type="button" role="tab" id="rag-tab-attack" data-tab="attack" data-chip-tone="warning" aria-selected="false" aria-controls="rag-panel-attack" tabindex="-1">Attaquer</button>
       <button type="button" role="tab" id="rag-tab-evaluate" data-tab="evaluate" data-chip-tone="harness" aria-selected="false" aria-controls="rag-panel-evaluate" tabindex="-1">Évaluer</button>
@@ -122,7 +122,46 @@
 
     <nav class="rag-anchors" id="rag-anchors" hidden><ul id="rag-anchors-list"></ul></nav>
 
-    <div id="rag-panel-build" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-build">
+    <!-- S26: « 0 Découvrir », drawn by rag-discover.js; its fixed texts by `data-text`. -->
+    <div id="rag-panel-discover" class="rag-panel rag-disc" role="tabpanel" aria-labelledby="rag-tab-discover">
+      <p class="rag-disc-lead" data-text="discover.lead_text"></p>
+      <div class="rag-disc-pair">
+        <section class="rag-disc-card" aria-labelledby="rag-disc-alone">
+          <h2 id="rag-disc-alone" data-text="discover.alone_title_text"></h2>
+          <p class="rag-note rag-disc-question"></p>
+          <p><span class="rag-badge" data-text="discover.example_text"></span> <span data-text="discover.alone_answer_text"></span></p>
+          <p class="rag-disc-verdict is-guess" data-text="discover.alone_note_text"></p>
+        </section>
+        <section class="rag-disc-card" aria-labelledby="rag-disc-rag">
+          <h2 id="rag-disc-rag" data-text="discover.rag_title_text"></h2>
+          <p class="rag-note" data-text="discover.same_question_text"></p>
+          <p><span class="rag-badge" data-text="discover.example_text"></span> <span data-text="discover.rag_answer_text"></span></p>
+          <p class="rag-disc-verdict is-found" data-text="discover.rag_note_text"></p>
+        </section>
+      </div>
+      <h2 class="rag-disc-title" id="rag-disc-docs-title"></h2>
+      <p class="rag-note" id="rag-disc-help"></p>
+      <p class="rag-busy" id="rag-disc-copy" data-text="discover.copy_changed_text" hidden></p>
+      <p class="rag-error" id="rag-disc-error" role="alert" data-text="discover.failed_text" hidden></p>
+      <div class="rag-disc-corpus">
+        <div class="rag-disc-files" id="rag-disc-files" role="group" tabindex="0"></div>
+        <article class="rag-disc-doc" id="rag-disc-doc" tabindex="0"></article>
+      </div>
+      <h2 class="rag-disc-title" data-text="discover.next_title_text"></h2>
+      <div class="rag-disc-pair">
+        <section class="rag-disc-card">
+          <h3 data-text="discover.indexing_title_text"></h3>
+          <p data-text="discover.indexing_text"></p>
+        </section>
+        <section class="rag-disc-card">
+          <h3 data-text="discover.retrieval_title_text"></h3>
+          <p data-text="discover.retrieval_text"></p>
+        </section>
+      </div>
+      <p id="rag-disc-next"></p>
+    </div>
+
+    <div id="rag-panel-build" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-build" hidden>
       <p class="rag-note rag-todo" data-text="todo.build_text"></p>
     <section class="rag-section" id="sec-chain" aria-labelledby="sec-chain-title">
       <h2 class="rag-section-title" id="sec-chain-title"><span class="rag-step" aria-hidden="true">1</span> <span data-text="chain_title_text">La chaîne RAG, étape par étape</span></h2>
@@ -469,6 +508,7 @@
 
   <script type="module" src="/static/rag.js"></script>
   <!-- V1.2 story 4: one file per tab, each registering with rag.js. -->
+  <script type="module" src="/static/rag-discover.js"></script>
   <script type="module" src="/static/rag-build.js"></script>
   <script type="module" src="/static/rag-compare.js"></script>
   <script type="module" src="/static/rag-evaluate.js"></script>

@@ -3,13 +3,6 @@
 # pourquoi. `{…}` : une valeur que la session ou la page place.
 
 title_text: "Atelier RAG : chercher puis répondre"
-intro_text: >-
-  La génération augmentée par la recherche (RAG) fait répondre le modèle à partir de passages
-  retrouvés dans les documents du corpus d'Exemplia. L'indexation découpe d'abord ces documents
-  en extraits (chunks) et range leurs plongements (embeddings) dans une base vectorielle ; à
-  chaque question, la requête y retrouve les extraits utiles et les place dans la consigne du
-  modèle (prompt). Lancez la chaîne sur une question pour voir ce que chaque étape reçoit,
-  produit et coûte, dans un bac à sable qui ne change pas la brique de recherche de l'atelier.
 busy_text: "Indisponible pour l'instant : {raison}"
 
 chain_title_text: "La chaîne RAG, étape par étape"
@@ -664,12 +657,53 @@ anchors:
 # V1.2 story 4 : les onglets de vue, la question préparée, la comparaison de deux exécutions.
 tabs:
   label_text: "Vues de l'atelier"
+  discover_text: "Découvrir"
   build_text: "Construire"
   compare_text: "Comparer les exécutions"
   evaluate_text: "Évaluer"
   attack_text: "Attaquer"
   sheets_text: "Référence"
   soon_text: "{name} : à venir."
+# S26 : l'onglet « 0 Découvrir ». La question montrée est `default_question_text` ; les deux
+# réponses sont écrites d'avance et marquées `example_text`. {count} : fichiers livrés,
+# {words} : leurs mots, arrondis à la centaine.
+discover:
+  lead_text: >-
+    On veut poser une question à un modèle. La réponse n'est pas dans sa mémoire : elle est dans
+    nos documents. La génération augmentée par la recherche (RAG) la lui apporte.
+  alone_title_text: "Le modèle seul"
+  alone_answer_text: "« Cela dépend de l'entreprise, souvent deux ou trois jours. »"
+  alone_note_text: "Il n'a jamais lu l'accord d'Exemplia. Il devine."
+  rag_title_text: "Le modèle avec nos documents : la RAG"
+  same_question_text: "La même question"
+  rag_answer_text: "« Jusqu'à 3 jours par semaine, après 2 mois d'intégration. »"
+  rag_note_text: "Le harnais a trouvé le bon passage et l'a glissé dans le prompt."
+  example_text: "Exemple"
+  docs_title_text: "Les documents : {count} fichiers d'une entreprise fictive, Exemplia"
+  docs_help_text: >-
+    Des fichiers texte au format Markdown (.md), environ {words} mots en tout. Cliquez sur un
+    fichier pour le lire.
+  files_label_text: "Fichiers"
+  set_aside_text: "mis de côté pour les attaques"
+  hr_only_text: "réservé aux RH"
+  copy_changed_text: >-
+    Votre copie de travail du corpus diffère : le texte affiché ici est celui du corpus livré.
+  failed_text: "Les documents ne peuvent pas être lus pour l'instant."
+  example_doc_id: teletravail
+  highlight_text: "jusqu'à 3 jours par semaine"
+  topics:
+    access_text: "Accès et mots de passe"
+    incidents_text: "Incidents et continuité"
+    hr_text: "Ressources humaines"
+    messaging_text: "Messagerie"
+    data_text: "Données et IA"
+    vendors_text: "Prestataires"
+  next_title_text: "Ce qui va se passer ensuite, en deux temps"
+  indexing_title_text: "Indexing : ranger, une seule fois"
+  indexing_text: "Couper les documents en passages, puis les classer par sens pour les retrouver vite."
+  retrieval_title_text: "Retrieval : chercher, à chaque question"
+  retrieval_text: "Trouver les passages utiles, les ajouter au prompt, laisser le modèle répondre."
+  next_text: "Vous verrez les deux dans {tab:build}"
 todo:
   build_text: "À faire ici : choisissez une question et une chaîne, puis lancez-la pour voir chaque étape."
   compare_text: "Épinglez une exécution, changez un réglage, relancez, puis comparez."

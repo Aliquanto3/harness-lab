@@ -47,10 +47,12 @@ from harness_lab.models.cloud_base import session_spend
 from harness_lab.models.engine import SAMPLING_BOUNDS, Sampling
 from harness_lab.rag import access as rag_access
 from harness_lab.rag import attack as rag_attack
+from harness_lab.rag import corpus as rag_corpus
 from harness_lab.rag import diagnosis as rag_diagnosis
 from harness_lab.rag import erasure as rag_erasure
 from harness_lab.rag import evaluation as rag_evaluation
 from harness_lab.rag import sheets as rag_sheets
+from harness_lab.rag import workcopy as rag_workcopy
 from harness_lab.rag.lab import QUESTION_MAX, Pipeline
 from harness_lab.session.app_session import (
     AppSession,
@@ -906,6 +908,29 @@ def create_app(
         """Story 30 (AD-1): the catalog, the shipped chain, the texts, the last run read in the
         journal, the session's state and the journal's tip; the page then streams from `seq`."""
         return shown(app_session.rag_lab_state())
+
+    @app.get("/api/rag_lab/corpus")
+    def api_rag_corpus() -> dict[str, object]:
+        """S26: the delivered documents of `rag.yaml` in the session's language, without their
+        texts; `words` counts them all, `copy_changed` says the work copy differs from them."""
+        lang = app_session.language
+        documents = rag_corpus.load_rag_content(lang).documents
+        return {
+            "documents": [rag_corpus.describe_document(doc) for doc in documents],
+            "words": sum(len(rag_corpus.document_text(doc, lang).split()) for doc in documents),
+            "copy_changed": not rag_workcopy.load(lang).empty,
+        }
+
+    @app.get("/api/rag_lab/corpus/{doc_id}")
+    def api_rag_corpus_document(doc_id: str) -> dict[str, object]:
+        """S26: one delivered text. `doc_id` is looked up in the declaration, never made
+        into a path: an id it does not hold is a 404 and no document is read."""
+        lang = app_session.language
+        for doc in rag_corpus.load_rag_content(lang).documents:
+            if doc.id == doc_id:
+                text = rag_corpus.document_text(doc, lang)
+                return rag_corpus.describe_document(doc) | {"text": text}
+        raise HTTPException(status_code=404)
 
     @app.post("/api/rag_lab/validate")
     def rag_lab_validate(request: RagLabValidateRequest) -> dict[str, object]:
