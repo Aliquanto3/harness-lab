@@ -93,3 +93,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:31 · S1 · review · passe 1 (Opus) : aucun Important, 2 low corrigés, E2E other_models vert · 5561de94
 - 2026-12-29 14:33 · S4 · second-avis · 0 medium, 4 low · 086e092f
 - 2026-12-29 14:33 · S4 · review · lancé (Sonnet, story mécanique) · 086e092f
+- 2026-12-29 14:35 · S1 · CI · verte · 5561de94
