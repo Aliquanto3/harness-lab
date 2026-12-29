@@ -265,3 +265,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:03 · S21 · PR · #349 ouverte, second avis lancé (Haiku) · 5386f148
 - 2026-12-29 18:05 · S26 · review · contrôle ciblé : correctifs bons ; reste pour S36 : projection_pages ne vérifie pas que Construire est visible, bouton « Réessayer » absent si la liste des fichiers ne se charge pas, ancres #sec-chain, #rag-costs, #rag-question sans effet ; fusion à la CI verte · 5eab6116
 - 2026-12-29 18:05 · S10 · CI · verte · 9fb6474e
+- 2026-12-29 18:05 · S10 · fusion · PR #345 MERGED · 91fb029d
