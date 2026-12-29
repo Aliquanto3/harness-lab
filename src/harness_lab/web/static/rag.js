@@ -1370,17 +1370,28 @@ function playFrames(entries) {
     if (!e.stage) return;
     if (e.step.part ? partReached(e) : e.step.own && reached.has(e.stage.id)) last = i;
   });
+  // S23: a run ended with only parts it never needed left (Self-RAG's second generation and
+  // check): their lines are frames too, ▶ never says they are still to come.
+  if (run.ended && entries.slice(last + 1).every((e) => neverRan(e.step))) last = entries.length - 1;
   return entries.slice(0, last + 1).map((e) => e.step.key);
 }
 
-// Where an ended run lands: the first step in error (or stopped), else the last frame.
+// A part of a stage with no event in the run.
+function neverRan(step) {
+  return Boolean(step?.part) && !store.run?.stages.find((s) => s.kind === step.stage)?.parts?.[step.part];
+}
+
+// Where an ended run lands: the first step in error (or stopped), else the last frame that ran.
 function landing(keys = stepper?.frames ?? []) {
   const steps = store.catalog?.steps ?? [];
   const failed = keys.findIndex((key) => {
     const step = steps.find((s) => s.key === key);
     return Boolean(step && ownFigures(step)) && ["error", "cancelled"].includes(runStage(step)?.status);
   });
-  return failed >= 0 ? failed : keys.length - 1;
+  if (failed >= 0) return failed;
+  let last = keys.length - 1;
+  while (last > 0 && neverRan(steps.find((s) => s.key === keys[last]))) last -= 1;
+  return last;
 }
 
 // The stepper brought to the frames the page should show: the missing ones pushed (live, the
@@ -2502,7 +2513,7 @@ async function main() {
   if (MODES.includes(mode)) store.mode = mode;
   wires = wireLayer($("rag-views"), drawWires);
   // The stepper before the legend, in « Dérouler »'s bar (its labels read now: after `ready`).
-  stepper = createStepper($("rag-stepper"), { onShow: showFrame });
+  stepper = createStepper($("rag-stepper"), { onShow: showFrame, total: () => sequence().length });
   $("rag-stepper").prepend(stepper.element);
   // Story 16.9 (CAP-7): the « Fenêtre » picker beside « Lancer », its state the session's.
   createWindowPicker({

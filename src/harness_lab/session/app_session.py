@@ -3441,6 +3441,10 @@ class AppSession(CompressionVariants, CompressionCompare):
             "read_tps": round(tps, 1) if tps else None,
             "read_note_text": note,
             "locked_text": self._locked_fr(active.entry if active else None),
+            # S23: from the entry's API, never guessed from the model's name.
+            "claude_model_active": bool(
+                active and active.entry and active.entry.api == "anthropic_messages"
+            ),
             "claude_cache": self._claude_cache,
             "claude_cache_locked_text": self._claude_cache_locked(),
             "claude_cache_note_text": self._t("session.claude_cache.note"),

@@ -62,7 +62,7 @@ sections:
       - "What changes between a loaded file, a local server and a cloud model?"
     answers_text:
       - "The model must first be read from the disk and placed in memory. The next calls find it ready."
-      - "Roughly the size of its file, in memory or on the graphics card, plus room for the context. The detail of the last load is shown above."
+      - "Roughly the size of its file, in memory or on the graphics card, plus room for the context. The detail of the last load is shown below."
       - "A file is loaded by HarnessLab itself, a local server loads it on its side, and a cloud model is not loaded here: it runs at its provider."
   reading:
     title_text: "Reading the prompt"
@@ -95,7 +95,8 @@ sections:
     title_text: "Reasoning"
     intro_text: >-
       A reasoning model first writes out its thinking, then its answer. Both are tokens,
-      produced in the same way.
+      produced in the same way. To see it, tick “Reason before answering” at stage 4, in
+      “Inside the model”, then click “Generate”.
     questions_text:
       - "Where does the model “think”?"
       - "Does the thinking cost tokens, like the answer?"
@@ -324,7 +325,7 @@ stages:
     running_text: "The engine is drawing a token…"
     reading_text: "The engine is reading the next token's probabilities, drawing none…"
     end_text: "The engine drew its end token: for it, the text stops here. Nothing to add."
-    raw_text: "Here, the engine reads the text as is, without the chat template: it continues it. “Generate” (section 6) reads it as a message and answers it."
+    raw_text: "Here, the engine reads the text as is, without the chat template: it continues it. “Generate” (stage 4) reads it as a message and answers it."
     limit_text: "64 tokens added at most: remove one, or change the text."
     step_token_text: "Candidates of the token the engine drew: {texte}."
     help_text: "What this setting does"
@@ -424,7 +425,7 @@ sampling:
         one; 0 discards nothing.
 
 reading:
-  empty_text: "Generate an answer: the prompt rendered by the model's template will appear here."
+  empty_text: "Generate an answer at stage 4, in “Inside the model”: the prompt rendered by the model's template will appear here."
   rendered_label_text: "Prompt rendered by the template (exact text sent to the model)"
   body_label_text: "JSON body sent to the provider (the template is applied on its side)"
   token_noun:
@@ -509,7 +510,7 @@ candidates:
     of being drawn among those that remain.
 
 # Story 5 of 2026-09-30: the live distribution (stage 3 since lot 6), the A/B comparison
-# (section 6), the diagram of the window (section 5).
+# (stage 4), the diagram of the window (section B).
 distribution:
   title_text: "What the settings do to the candidates"
   intro_text: >-
@@ -518,8 +519,8 @@ distribution:
     drawn, without a new generation. The model probability does not move.
   empty_text: >-
     Draw the next token, below. Generate an answer with “Show the candidate tokens” ticked
-    (section 6): the candidates of its first token will appear here too.
-  token_text: "Token {index} of the last generation (A for a comparison): {texte}. Click another chip in section 6 to choose it."
+    (stage 4): the candidates of its first token will appear here too.
+  token_text: "Token {index} of the last generation (A for a comparison): {texte}. Click another chip in stage 4 to choose it."
   probability_text: "Model probability"
   chance_text: "Chance of being drawn"
   dropped_text: "discarded"
