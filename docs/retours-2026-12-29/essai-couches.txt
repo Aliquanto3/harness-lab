@@ -1,0 +1,60 @@
+import sys,os,json,ctypes,time,glob
+import numpy as np, llama_cpp as L
+from gguf import GGUFReader
+blob=sys.argv[1]; prompts=json.load(open(sys.argv[2],encoding="utf-8"))
+t0=time.time()
+r=GGUFReader(blob); T={t.name:t for t in r.tensors}
+def arr(n):
+    t=T[n]; d=t.data
+    if t.tensor_type.name=="BF16": d=(d.view(np.uint16).astype(np.uint32)<<16).view(np.float32)
+    return d.astype(np.float32).reshape(tuple(int(x) for x in t.shape[::-1]))
+print({n:T[n].tensor_type.name for n in ("token_embd.weight","output_norm.weight") if n in T},"output.weight" in T)
+W=arr("output.weight" if "output.weight" in T else "token_embd.weight"); g=arr("output_norm.weight")
+f={k:r.fields[k].contents() for k in r.fields if any(s in k for s in("epsilon","scal","block_count","head_count","embedding_length","feed_forward"))}; print(f)
+eps=[v for k,v in f.items() if "rms_epsilon" in k][0]; scale=[v for k,v in f.items() if "logit_scale" in k]; scale=scale[0] if scale else 1
+nl=[v for k,v in f.items() if "block_count" in k][0]
+print("init numpy s",round(time.time()-t0,2))
+# ggml_tensor: type(i32) buffer* ne[4] nb[4] ...
+class GT(ctypes.Structure):
+    _fields_=[("type",ctypes.c_int),("buffer",ctypes.c_void_p),("ne",ctypes.c_int64*4),("nb",ctypes.c_size_t*4)]
+lib=ctypes.CDLL(os.path.join(os.path.dirname(L.__file__),"lib","ggml-base.dll"))
+lib.ggml_get_name.restype=ctypes.c_char_p; lib.ggml_get_name.argtypes=[ctypes.c_void_p]
+lib.ggml_backend_tensor_get.argtypes=[ctypes.c_void_p,ctypes.c_void_p,ctypes.c_size_t,ctypes.c_size_t]
+store={}; names=set()
+def cb(t,ask,ud):
+    n=lib.ggml_get_name(t).decode(); names.add(n)
+    want=n.startswith("l_out-") or n.startswith("kq_soft_max-")
+    if ask: return want
+    if want:
+        h=ctypes.cast(t,ctypes.POINTER(GT)).contents; ne=list(h.ne); k=int(np.prod(ne)); b=np.empty(k,np.float32)
+        lib.ggml_backend_tensor_get(t,b.ctypes.data,0,k*4); store[n]=b.reshape(ne[::-1])
+    return True
+CB=L.llama_context_params._fields_; CB=[x[1] for x in CB if x[0]=="cb_eval"][0]; c=CB(cb)
+orig=L.llama_context_default_params
+def p():
+    q=orig(); q.cb_eval=c; return q
+L.llama_context_default_params=p
+import llama_cpp.llama as LL; LL.llama_cpp.llama_context_default_params=p
+m=L.Llama(blob,n_ctx=512,n_threads=4,logits_all=False,verbose=False,flash_attn=False)
+def sm(x): x=x-x.max(); e=np.exp(x); return e/e.sum()
+out=[]
+for s in prompts:
+    ids=m.tokenize(s.encode(),add_bos=True,special=False); toks=[m.detokenize([i],special=True).decode("utf8","replace") for i in ids]
+    m.reset(); store.clear(); t1=time.time(); m.eval(ids); t2=time.time()
+    real=sm(np.array(m._ctx.get_logits_ith(-1)[:m.n_vocab()] if hasattr(m._ctx,"get_logits_ith") else m._scores[-1]))
+    layers=[]
+    for i in range(nl):
+        v=store[f"l_out-{i}"].reshape(-1,W.shape[1])[-1]; x=v/np.sqrt((v*v).mean()+eps)*g; q=sm(W@x/scale)
+        top=np.argsort(-q)[:5]; layers.append([(m.detokenize([int(j)]).decode("utf8","replace"),round(float(q[j]),4)) for j in top])
+    t3=time.time()
+    rt=[(m.detokenize([int(j)]).decode("utf8","replace"),round(float(real[j]),4)) for j in np.argsort(-real)[:6]]
+    att=None
+    if "kq_soft_max-0" in store:
+        att=[np.squeeze(store[f"kq_soft_max-{i}"])[:,-1,:len(ids)].mean(0).round(3).tolist() for i in range(nl)]
+    out.append(dict(prompt=s,tokens=toks,ids=ids,layers=layers,real=rt,att=att))
+    print("\n##",s,toks,"eval %.2fs lens %.2fs"%(t2-t1,t3-t2)); 
+    for i in range(0,nl): print(i+1,layers[i][:3])
+    print("REAL",rt); 
+    if att: print("att moy", [round(float(x),2) for x in np.mean(att,0)])
+json.dump(out,open(sys.argv[3],"w",encoding="utf-8"),ensure_ascii=False)
+print(sorted(names)[:40])
