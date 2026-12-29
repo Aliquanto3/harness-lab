@@ -275,3 +275,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:08 · S28 · dev · lancé (Opus), sur main (S27) et la branche de S26 · 94f5ed17
 - 2026-12-29 18:09 · S20 · second-avis · 3 medium (erreur 500 sans la brique Garde-fous, progression figée pendant la file, simulations internes), 4 low ; revue lancée (Opus) · 2ffb2ee4
 - 2026-12-29 18:12 · S33 · review · passe 1 : 1 medium (ancien texte envoyé au modèle), 4 low corrigés, E2E 125/0 ; contrôle ciblé lancé (Haiku) · 35d73522
+- 2026-12-29 18:14 · S33 · review · contrôle ciblé : aucun constat medium ; fusion à la CI verte · 35d73522
