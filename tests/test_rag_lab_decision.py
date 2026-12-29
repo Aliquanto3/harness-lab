@@ -407,12 +407,6 @@ def test_the_key_is_read_from_the_variable_then_the_registry():
     assert rag_decision.read_key({"OPENROUTER_API_KEY": ""}, lambda name: None) is None
 
 
-@pytest.fixture
-def no_registry_key(monkeypatch):
-    """The Windows registry is the machine's: these tests never read its key."""
-    monkeypatch.setattr(rag_decision, "read_registry_key", lambda name: None)
-
-
 def ready_with_the_real_key_reader(index):
     """`ready`, with the providers of harness-lab.toml and the session's own key reader."""
     session, _ = ready(index)
@@ -427,7 +421,7 @@ def saved_openrouter_key(host: str = "openrouter.ai") -> None:
     config.write_api_key(config.provider_key_slot("openrouter"), host, SecretStr(SAVED_KEY))
 
 
-def test_the_key_saved_on_the_llm_tab_feeds_the_card_and_the_decision_call(index, no_registry_key):
+def test_the_key_saved_on_the_llm_tab_feeds_the_card_and_the_decision_call(index):
     saved_openrouter_key()
     session = ready_with_the_real_key_reader(index)
     cards = {m["key"]: m for m in session.other_models_view()["models"]}
@@ -443,7 +437,7 @@ def test_the_key_saved_on_the_llm_tab_feeds_the_card_and_the_decision_call(index
     assert SAVED_KEY not in json.dumps(session.rag_lab_state(), ensure_ascii=False)
 
 
-def test_a_key_saved_for_another_host_is_not_used(index, no_registry_key):
+def test_a_key_saved_for_another_host_is_not_used(index):
     saved_openrouter_key("proxy.example.com")
     assert rag_decision.read_key({}) is None
     session = ready_with_the_real_key_reader(index)
@@ -453,7 +447,7 @@ def test_a_key_saved_for_another_host_is_not_used(index, no_registry_key):
     assert rag_decision.read_key({"OPENROUTER_API_KEY": "from-env"}) == "from-env"
 
 
-def test_a_provider_moved_to_another_host_gives_its_saved_key_to_no_decision(no_registry_key):
+def test_a_provider_moved_to_another_host_gives_its_saved_key_to_no_decision():
     moved = (
         config.load_config()
         .cloud_provider("openrouter")
@@ -468,7 +462,7 @@ def test_a_provider_moved_to_another_host_gives_its_saved_key_to_no_decision(no_
     assert rag_decision.read_key({}, cfg=Moved()) is None
 
 
-def test_the_variable_alone_still_reaches_the_decision_api(index, monkeypatch, no_registry_key):
+def test_the_variable_alone_still_reaches_the_decision_api(index, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", KEY)
     session = ready_with_the_real_key_reader(index)
     seen: list[httpx.Request] = []

@@ -154,6 +154,10 @@ def _no_cloud_key_variables(request, monkeypatch):  # noqa: ANN001
         return
     for name in _KEY_ENVS:
         monkeypatch.delenv(name, raising=False)
+    # S1: nor the key of the machine's Windows registry, the decision API's last resort.
+    from harness_lab.rag import decision
+
+    monkeypatch.setattr(decision, "read_registry_key", lambda name=decision.KEY_ENV: None)
 
 
 @pytest.fixture(autouse=True)

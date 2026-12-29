@@ -28,3 +28,18 @@ Story : entrée `S1` de `stories.yaml`.
 ## Hors périmètre
 
 - Champ de saisie de la clé sur la carte Décision : S20.
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu 22bf26b8, CI en cours à la lecture)
+
+Base : `origin/main` 979233c2, sans écart. Aucun constat Important. Complexité : 0 constat.
+
+- Nit, low (développeur) : des tests pouvaient lire la clé du registre Windows du poste. Corrigé : `tests/conftest.py` neutralise `read_registry_key` pour tous les tests ; la fixture locale `no_registry_key` est retirée.
+- Nit, low (revue) : en anglais, « then restart HarnessLab » semblait valoir aussi pour la clé enregistrée, lue sans redémarrage. Corrigé.
+- Nit, low (second avis 1) : nom de variable en dur dans `read_key` au lieu de `provider.key_env`. Rejeté : le critère demande la variable « comme avant », et les messages nomment `OPENROUTER_API_KEY` ; suivre un `key_env` surchargé changerait le contrat.
+- Nit, low (second avis 2) : `read_key()` sans `cfg` recharge la configuration et peut lever. Rejeté : les deux appels de l'application (`app_session.py`, `other_models.py`) passent `cfg` ; seuls des tests l'omettent.
+- Pre-existing, low (second avis 3) : `_api_keys` rend `{}` si le fichier est illisible pendant un `os.replace` sous Windows, la clé paraît absente une fois. Reporté : lecteur commun à toutes les clés cloud, hors de la story.
+- Nit, low (second avis 4) : les anciens emplacements par modèle alimentent aussi l'API de décision. Rejeté : c'est l'ordre des modèles cloud que la story demande, limité aux modèles du fournisseur `openrouter` et aux clés enregistrées pour `openrouter.ai`.
+
+Vérifié : l'onglet « Autres modèles » relit `/api/other_models` à chaque ouverture, donc la clé saisie compte sans recharger la page ; E2E `other_models` : 54 vérifications réussies, 0 en échec.
