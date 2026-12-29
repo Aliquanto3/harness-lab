@@ -144,3 +144,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:24 · S34 · dev · lancé (Opus), fiche relue embarquée · 84b3e7bb
 - 2026-12-29 15:27 · S25 · second-avis · 1 medium (fiche qui nomme un onglet sans pastille), 3 low ; revue lancée (Opus : module employé par quatre stories) · e9a7c0e7
 - 2026-12-29 15:29 · S17 · dev · fini, 12 briques sans défilement à 1600 × 900 ; échecs E2E préexistants : guardrails_on (2, poste), model_catalog (1), cache_module (1), J6 instable · 170a4bd0
+- 2026-12-29 15:29 · S17 · PR · #336 ouverte, second avis lancé (Haiku) · 170a4bd0
