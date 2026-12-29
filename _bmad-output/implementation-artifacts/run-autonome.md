@@ -441,3 +441,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:57 · S14 · CI · verte · d394e8b4
 - 2026-12-29 23:57 · S14 · fusion · PR #370 MERGED · c512207d
 - 2026-12-29 23:58 · S24 · review · passe 1 (Opus) : 2 importants corrigés (lecture du registre pendant une écriture, « Réinitialiser » vers le 350M), nits, E2E 221/221, vrais modèles essayés ; contrôle ciblé (Haiku) · da41b6c6
+- 2026-12-30 00:03 · S24 · review · passe 2 ciblée : 1 medium d'affichage reporté à Z7 (lecture encore affichée après « Réinitialiser » au 350M), 5 low consignés ; fusion à la CI verte · da41b6c6
