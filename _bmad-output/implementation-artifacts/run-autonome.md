@@ -304,3 +304,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:59 · S29 · dev · fini, 136 vérifications E2E, 0 échec · abe3653e
 - 2026-12-29 19:00 · S29 · PR · #353 ouverte, second avis lancé (Haiku) · abe3653e
 - 2026-12-29 19:00 · Z3a · review · PR 352, trois tests instables corrigés, diff relu par l’orchestrateur · d3a33f0d
+- 2026-12-29 19:01 · Z3a · CI · verte · d3a33f0d
