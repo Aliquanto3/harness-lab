@@ -255,12 +255,19 @@
               <ol class="guide-steps" id="guide-steps" hidden></ol>
             </div>
             <div class="sr-only" id="guide-live" aria-live="polite"></div>
+            <!-- S35 (mcp-attach.js): the MCP resources joined to the message being written, then the
+                 question asked before a text already written is replaced (composer-field.js). -->
+            <div class="mcp-joined" id="mcp-joined" hidden></div>
+            <div class="sr-only" id="mcp-attach-live" role="status"></div>
+            <div class="composer-ask-place"><div class="composer-ask" id="composer-ask" role="group" aria-labelledby="composer-ask-text" hidden></div></div>
             <form class="composer" id="composer">
-              <input id="composer-input" type="text" autocomplete="off"
-                     aria-label="Message" data-i18n-aria-label="main.composer.label" placeholder="Écrivez un message, puis Entrée" data-i18n-placeholder="main.composer.placeholder" />
+              <button type="button" id="mcp-attach-toggle" class="mcp-attach-toggle" aria-haspopup="dialog" aria-expanded="false" aria-controls="mcp-attach-panel" aria-label="+ MCP : joindre une ressource ou utiliser un prompt" data-i18n-aria-label="main.mcp_attach.button_label" hidden>+ MCP</button>
+              <textarea id="composer-input" rows="1" autocomplete="off"
+                        aria-label="Message" data-i18n-aria-label="main.composer.label" placeholder="Écrivez un message, puis Entrée" data-i18n-placeholder="main.composer.placeholder"></textarea>
               <button type="submit" id="composer-send" data-i18n="main.composer.send">Envoyer</button>
               <button type="button" id="composer-stop" class="composer-stop" hidden data-i18n="main.composer.stop">Arrêter</button>
             </form>
+            <div class="mcp-attach-panel" id="mcp-attach-panel" role="dialog" tabindex="-1" popover="manual" aria-label="Ressources et prompts MCP" data-i18n-aria-label="main.mcp_attach.title"></div>
           </div>
         </section>
 

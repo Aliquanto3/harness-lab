@@ -15,6 +15,8 @@ import sys
 import threading
 import time
 import types
+from contextlib import suppress
+from contextvars import ContextVar
 from importlib.machinery import ModuleSpec
 from pathlib import Path
 
@@ -223,6 +225,34 @@ def refusal(session, joined: tuple) -> str:
     with pytest.raises(SendRefused) as refused:
         session.send("Quand ?", joined)
     return str(refused.value.reason_text)
+
+
+def test_the_lists_come_when_an_extra_installed_sniffio(loop, monkeypatch):  # noqa: F811
+    """S35: with `sniffio` there (a full installation has it, the CI does not), anyio knows its
+    loop inside a task only: the lists stayed « en cours » for ever."""
+
+    class NotFound(RuntimeError):
+        pass
+
+    def current_library() -> str:  # what sniffio 1.3 does for asyncio
+        with suppress(RuntimeError):
+            if asyncio.current_task() is not None:
+                return "asyncio"
+        raise NotFound
+
+    fake = types.SimpleNamespace(
+        current_async_library=current_library,
+        AsyncLibraryNotFoundError=NotFound,
+        current_async_library_cvar=ContextVar("library", default=None),
+    )
+    monkeypatch.setattr("anyio._core._eventloop.sniffio", fake)
+    session = mcp_session(loop)
+    try:
+        shown = switch_on(session, "local")
+        assert [r["uri"] for r in shown["resources"]] == ["glossary://terms"]
+        assert [p["name"] for p in shown["prompts"]] == ["explain_term"]
+    finally:
+        session.close()
 
 
 # ---------- criterion 1: the context and the gauge ----------
