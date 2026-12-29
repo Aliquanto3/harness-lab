@@ -873,9 +873,9 @@ resend = true
 # Prix du 2026-12-29 (developers.openai.com/api/docs/pricing et la page du modèle), en dollars
 # par million de tokens. Jusqu'à 272 000 tokens d'entrée (cache compris) : entrée 0,10, cache lu
 # 0,01, sortie 0,50, écriture du cache facturée 0,125 (1,25 fois l'entrée). Au-delà, pour toute
-# la requête (`long_prompt`) : 0,20 / 0,02 / 0,75, écriture 0,25. La page cite aussi une écriture
-# « 12h » (0,25, ou 0,50 au palier haut) ; nous demandons une conservation de 24 h et la page ne
-# dit pas clairement laquelle des deux s'applique : le prix compté ici est 0,125. L'écriture est
+# la requête (`long_prompt`) : 0,20 / 0,02 / 0,75, écriture 0,25. 0,125 est le prix de la
+# durée par défaut (« 30m », guide du cache de prompt d'OpenAI) : HarnessLab ne demande aucune
+# durée. L'écriture « 12h » (0,25, ou 0,50 au palier haut) ne vaut que sur demande. L'écriture est
 # lue dans l'usage de l'API Responses (input_tokens_details.cache_write_tokens, à 0 aux mesures
 # du 2026-10-03). Les tokens de raisonnement sont facturés comme sortie.
 # Conditions relevées le 2026-10-03 : les données de l'API ne servent pas à l'entraînement par

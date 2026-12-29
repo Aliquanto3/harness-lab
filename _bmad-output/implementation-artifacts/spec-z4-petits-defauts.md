@@ -22,4 +22,4 @@ date: 2026-12-29
 
 - `test_a_second_tool_ends_the_workshop` : 4 × 30 passages en parallèle et 3 passages parallèles du fichier, tous verts. Au prochain échec, lire l'assertion.
 - Avertissement cloud (`content/cloud.yaml`, `warning.sent_text`, et `diagnostic.cloud_help`) : texte montré au choix du modèle, commun à tous les ateliers. L'Atelier LLM n'envoie que le texte saisi (`_run_lab`), et sa page n'a pas d'avertissement à elle. Préciser demande un texte de consentement à décider, ou une note dans `llm.html` (S7, S8, S11).
-- Écriture du cache « 12h » de GPT-6 Luna (deux fois plus chère) : la page ne dit pas si elle vaut pour la conservation de 24 h.
+- Écriture du cache « 12h » de GPT-6 Luna (deux fois plus chère) : tranché le 2026-12-29 par le guide du cache de prompt d'OpenAI : elle ne vaut que sur demande, et HarnessLab n'envoie aucune durée ; 0,125 est donc le bon prix.
