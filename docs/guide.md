@@ -8,6 +8,7 @@ modèles (local, serveur, cloud), voir [Modèles](modeles.md).
 
 - [L'interface](#linterface)
 - [Programme de formation](#programme-de-formation)
+- [Brique Hooks](#brique-hooks)
 - [Brique RAG, corpus et index](#brique-rag-corpus-et-index)
 - [Compression du contexte (Headroom)](#compression-du-contexte-headroom)
 - [Atelier LLM](#atelier-llm)
@@ -282,6 +283,26 @@ au modèle, rien n'est écrit sur le disque : les réponses vivent dans la page,
 - **Contenu** : `content/quiz.yaml` et ses surcouches `content/i18n/{en,de}/quiz.yaml` (questions
   par module `m1` à `m11`, prédictions par scénario et numéro de prompt).
 
+## Brique Hooks
+
+Un hook est du code déterministe que le harnais exécute à un point fixe du tour : réception du
+message, avant l'appel au modèle, avant et après un outil, fin du tour. Ce n'est pas le modèle
+qui décide : le hook laisse passer, modifie, bloque ou demande l'avis d'un humain, et chaque
+décision s'affiche dans Orchestration.
+
+- **Garde-fou fichier sensible** (H1) : il empêche la lecture du dossier confidentiel même quand
+  le modèle la demande (sécurité, DLP : la prévention de fuite de données).
+- **Journalisation** (H2) : elle écrit un journal d'audit que le modèle ne voit pas.
+- **Injection de contexte** (H3) : un ajout automatique voulu par le harnais, pas une attaque.
+  Il ajoute la date et les règles de la mission avant chaque message.
+- **Validation humaine** (H5), à cocher dans la carte : elle suspend le tour avant l'appel d'un
+  outil réseau et montre la requête exacte, qui ne part que si vous l'autorisez (human in the
+  loop : un humain décide avant que l'outil agisse).
+
+Comparez avec l'outil « Heure et date » : pour le même besoin, l'outil laisse le modèle choisir
+de demander l'heure, le hook la lui donne à chaque tour, qu'il en ait besoin ou non. Deux
+architectures, deux coûts en tokens.
+
 ## Brique RAG, corpus et index
 
 La brique RAG cherche dans 27 textes fictifs (`content/corpus/`, l'organisation imaginaire
@@ -352,7 +373,27 @@ entrent dans le message. L'étape « Reranking » d'Orchestration montre l'ordre
 
 ## Compression du contexte (Headroom)
 
-La brique Compression passe les gros résultats d'outils et les extraits RAG à
+**Ce que fait la brique.** La compression réduit ce qui entre dans le contexte : avant d'appeler
+le modèle, le harnais passe les gros résultats d'outils et les extraits RAG à Headroom, une
+bibliothèque qui les raccourcit, puis envoie la version courte. Caveman, lui, réduit ce qui sort.
+
+- **Ce qu'elle sait réduire.** Headroom tourne ici sans modèle d'apprentissage automatique : il
+  réduit le texte structuré (JSON, journaux), en gardant les lignes qui comptent, comme une
+  erreur. La prose passe telle quelle : sur les extraits RAG, le gain est souvent nul, et
+  l'étape le montre.
+- **Gain.** Moins de tokens lus, donc un premier token plus rapide et plus de place dans la
+  fenêtre.
+- **Coût.** Ce qui est coupé est perdu pour le modèle. Headroom écrit « Retrieve more » pour
+  qu'un agent récupère la suite, mais HarnessLab ne fournit pas cet outil de récupération :
+  c'est une limite à montrer.
+- **Données.** Headroom tourne dans le processus du harnais, hors ligne, sans télémétrie (aucune
+  information technique envoyée à un serveur extérieur) ; rien ne quitte le poste pour
+  compresser.
+- **Historique.** Un texte déjà lu par le modèle n'est jamais réécrit : chaque résultat d'outil
+  est compressé une seule fois, juste avant l'appel qui le lit, et l'historique garde la version
+  que le modèle a lue.
+
+La brique passe les gros résultats d'outils et les extraits RAG à
 [Headroom](https://pypi.org/project/headroom-ai/) (`headroom-ai` 0.38.0, Apache-2.0), avant
 l'appel au modèle. C'est une dépendance optionnelle, non installée par `uv run harness-lab` seul.
 Avant une séance qui l'utilise, ouvrez la brique Compression et cliquez sur « Installer (285 Mo) ».
