@@ -81,7 +81,7 @@ common:
     home: "Harness"
     diagnostic: "Models"
     llm: "LLM"
-    llm_title: "LLM workshop: inside the active model (tokens, vectors, token-by-token generation)"
+    llm_title: "LLM workshop: inside a model (tokens, vectors, token-by-token generation)"
     rag: "RAG"
     rag_title: "RAG workshop: search, then answer (chunking, embedding, vector database, search, reranking)"
     mcp: "MCP"
@@ -238,7 +238,7 @@ common:
     diagnostic_title: "Models: the installed models, their capabilities, download and the machine's diagnostic"
     meta:
       index: "HarnessLab, the Harness workshop: chat with a local model and add reasoning, memory, tools, RAG and guardrails brick by brick, to see what each one changes."
-      llm: "HarnessLab's LLM workshop: inside the active model, its tokens, its vectors and its token-by-token generation."
+      llm: "HarnessLab's LLM workshop: inside a model, its tokens, its vectors and its token-by-token generation."
       rag: "HarnessLab's RAG workshop: build a search chain (chunking, embedding, vector database, reranking), compare it, attack it and evaluate it."
       mcp: "HarnessLab's MCP workshop: the MCP protocol step by step, from the JSON-RPC handshake to a tool call."
       security: "HarnessLab security: risk matrix, active controls, full security journal and the harness's limits."
@@ -1823,11 +1823,12 @@ mcp:
     nothing_to_stop: "Nothing to stop: no exchange of the workshop under way."
     sending: "Request sent…"
   tabs:
-    label: "Primitives of the server"
     tools: "Tools"
     resources: "Resources"
     prompts: "Prompts"
   lists:
+    none: "None"
+    waiting: "Waiting"
     not_announced:
       tools: "This server announces no tools."
       resources: "This server announces no resources."
@@ -1839,19 +1840,29 @@ mcp:
     none_tools: "No tool"
     none_resources: "No resource"
     none_prompts: "No prompt"
+  # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
+  who:
+    tools: "The model chooses"
+    resources: "The application or you choose"
+    prompts: "You choose"
+  now:
+    live: "Right now."
+    step: "At this step."
+    try: "{server}: click an item to try it."
+    nothing: "{server}: this server offers nothing to try."
+  run:
+    title: "Try"
+    how: "How it works"
   choosers:
     model: "Chosen by the model"
     app: "Chosen by the application"
     user: "Chosen by the user"
-    tool_note: "the tool, and its arguments"
   call:
-    who: "Who chooses the tool"
-    hand: "By hand"
-    model: "By the model"
-    tool: "Tool"
+    model: "Let the model choose"
+    model_hint: "Ask a question: it chooses the tool."
     preset: "Preset"
     preset_none: "None"
-    run: "Call"
+    run: "Run the tool"
     required: "required"
     json: "JSON value"
     no_params: "This tool takes no argument."
@@ -1864,22 +1875,19 @@ mcp:
     send: "Send to the model"
     no_model: "No model is loaded: choose one on the Models page."
     no_tools: "The active model does not call tools: choose another one on the Models page."
-    unavailable: "“By the model” unavailable: {reason}"
     local_line: "{model} · Local"
     cloud_line: "{model} · NETWORK · {provider}"
     answer: "Model's reply: {text}"
   read:
-    legend: "Resource"
-    run: "Read"
+    run: "Read the resource"
     question: "Question, sent with the resource"
     default_question: "Which terms are about the context?"
     first: "Read the resource first."
   prompt:
-    name: "Prompt"
     required: "{name} (required)"
-    run: "Get the prompt"
+    run: "Fill in the prompt"
     default_term: "hook"
-    first: "Get the prompt first."
+    first: "Fill in the prompt first."
   columns:
     cloud: "Model · NETWORK · {provider}"
   phase:
@@ -2027,9 +2035,10 @@ mcp:
       one: "↓ {n} new message"
       other: "↓ {n} new messages"
   model:
-    title: "What the model sees"
-    lead: "What enters its context, and its weight"
-    listing: "Listing the tools…"
+    title: "What the model receives exactly"
+    lead: "Only the tools. Their documentation takes up room in the context, hence two settings: send everything, or load on demand."
+    not_yet: "At this step, the model has received nothing yet."
+    others: "The other tries of this connection"
     failed: "The connection to {server} failed: no tool listed."
     doc_mode: "Tool documentation sent"
     full: "Full documentation"

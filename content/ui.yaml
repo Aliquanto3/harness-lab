@@ -90,7 +90,7 @@ common:
     home: "Harnais"
     diagnostic: "Modèles"
     llm: "LLM"
-    llm_title: "Atelier LLM : l'intérieur du modèle actif (tokens, vecteurs, génération token par token)"
+    llm_title: "Atelier LLM : l'intérieur d'un modèle (tokens, vecteurs, génération token par token)"
     rag: "RAG"
     rag_title: "Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)"
     mcp: "MCP"
@@ -249,7 +249,7 @@ common:
     diagnostic_title: "Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine"
     meta:
       index: "HarnessLab, l'Atelier Harnais : discutez avec un modèle local et ajoutez le raisonnement, la mémoire, les outils, le RAG et les garde-fous brique par brique, pour voir ce que chacune change."
-      llm: "Atelier LLM de HarnessLab : l'intérieur du modèle actif, ses tokens, ses vecteurs et sa génération token par token."
+      llm: "Atelier LLM de HarnessLab : l'intérieur d'un modèle, ses tokens, ses vecteurs et sa génération token par token."
       rag: "Atelier RAG de HarnessLab : construisez une chaîne de recherche (découpage, embedding, base vectorielle, reranking), comparez-la, attaquez-la et évaluez-la."
       mcp: "Atelier MCP de HarnessLab : le protocole MCP pas à pas, de la poignée de main JSON-RPC à l'appel d'un outil."
       security: "Sécurité de HarnessLab : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais."
@@ -1843,11 +1843,12 @@ mcp:
     nothing_to_stop: "Rien à arrêter : aucun échange de l'atelier en cours."
     sending: "Demande envoyée…"
   tabs:
-    label: "Primitives du serveur"
     tools: "Outils"
     resources: "Ressources"
     prompts: "Prompts"
   lists:
+    none: "Aucun"
+    waiting: "En attente"
     not_announced:
       tools: "Ce serveur n'annonce pas d'outils."
       resources: "Ce serveur n'annonce pas de ressources."
@@ -1859,19 +1860,29 @@ mcp:
     none_tools: "Aucun outil"
     none_resources: "Aucune ressource"
     none_prompts: "Aucun prompt"
+  # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
+  who:
+    tools: "Le modèle choisit"
+    resources: "L'application ou vous choisissez"
+    prompts: "Vous choisissez"
+  now:
+    live: "En ce moment."
+    step: "À cette étape."
+    try: "{server} : cliquez sur un élément pour l'essayer."
+    nothing: "{server} : ce serveur ne propose rien à essayer."
+  run:
+    title: "Essayer"
+    how: "Comment ça marche"
   choosers:
     model: "Choisi par le modèle"
     app: "Choisie par l'application"
     user: "Choisi par l'utilisateur"
-    tool_note: "l'outil, et ses arguments"
   call:
-    who: "Qui choisit l'outil"
-    hand: "À la main"
-    model: "Par le modèle"
-    tool: "Outil"
+    model: "Laisser le modèle choisir"
+    model_hint: "Posez une question : il choisit l'outil."
     preset: "Préréglage"
     preset_none: "Aucun"
-    run: "Appeler"
+    run: "Exécuter l'outil"
     required: "obligatoire"
     json: "valeur JSON"
     no_params: "Cet outil ne prend aucun argument."
@@ -1884,22 +1895,19 @@ mcp:
     send: "Envoyer au modèle"
     no_model: "Aucun modèle n'est chargé : choisissez-en un sur la page Modèles."
     no_tools: "Le modèle actif n'appelle pas d'outils : choisissez-en un autre sur la page Modèles."
-    unavailable: "« Par le modèle » indisponible : {reason}"
     local_line: "{model} · Local"
     cloud_line: "{model} · RÉSEAU · {provider}"
     answer: "Réponse du modèle : {text}"
   read:
-    legend: "Ressource"
-    run: "Lire"
+    run: "Lire la ressource"
     question: "Question, envoyée avec la ressource"
     default_question: "Quels termes parlent du contexte ?"
     first: "Lisez d'abord la ressource."
   prompt:
-    name: "Prompt"
     required: "{name} (requis)"
-    run: "Obtenir le prompt"
+    run: "Remplir le prompt"
     default_term: "hook"
-    first: "Obtenez d'abord le prompt."
+    first: "Remplissez d'abord le prompt."
   columns:
     cloud: "Modèle · RÉSEAU · {provider}"
   phase:
@@ -2049,9 +2057,10 @@ mcp:
       one: "↓ {n} nouveau message"
       other: "↓ {n} nouveaux messages"
   model:
-    title: "Ce que le modèle voit"
-    lead: "Ce qui entre dans son contexte, et son poids"
-    listing: "Liste des outils en cours…"
+    title: "Ce que le modèle reçoit exactement"
+    lead: "Seulement les outils. Leur documentation occupe de la place dans le contexte, d'où deux réglages : tout envoyer, ou charger à la demande."
+    not_yet: "À cette étape, le modèle n'a encore rien reçu."
+    others: "Les autres essais de cette connexion"
     failed: "La connexion à {server} a échoué : aucun outil listé."
     doc_mode: "Documentation des outils envoyée"
     full: "Documentation complète"
