@@ -1,5 +1,6 @@
-"""CAP-3: the security journal — every MCP tool call's authorization decision, and a
-guardrail's verdict (story 5, through the same `record`), timestamped, never a secret,
+"""CAP-3: the security journal — every MCP tool call's authorization decision, a
+guardrail's verdict (story 5), a hook's block and the user's answers to H5 (S37), all through
+the same `record`, timestamped, never a secret, a call's argument nor a file's excerpt,
 downloadable as CSV. Read by a future « Journal » button (story 9) and the « Sécurité »
 page (story 10); this story only exposes it (`GET /api/security_journal`, `.csv`).
 """
@@ -13,18 +14,21 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import islice
+from typing import Any
 
 _KEPT = 500  # a demo's journal, not a production log (shortcut: in memory, lost on restart)
 
 # Decisions that count as a refusal or a block, for the barre's red counter (story 9).
 _DENIED = frozenset({"deny", "blocked"})
+# The sources whose `deny` is a refused tool call: the policy, and the user (H5, S37).
+_CALL_SOURCES = frozenset({"mcp_tool", "human"})
 
 
 @dataclass(frozen=True)
 class JournalEntry:
     ts: datetime
-    source: str  # "mcp_tool" today; "guardrail" once story 5 calls `record`
-    name: str  # the tool's or guardrail's name
+    source: str  # "mcp_tool" | "guardrail" | "hook" | "human" (the answer to H5)
+    name: str  # the tool's, guardrail's (`guardrails.pii`) or hook's (`hooks.h1`) name
     decision: str  # "allow" | "allow_once" | "cancelled" | "deny" | "blocked" | "masked" | ...
     reason_text: str
     n: int = 0  # its rank in the session (1, 2, ...), kept past the 500-entry window
@@ -45,13 +49,26 @@ class SecurityJournal:
         self._allow_once = 0
         self._tool_denied = 0
         self._guardrail_blocked = 0
+        self._hook_blocked = 0
         self._total = 0
+        # S37: what this session saw in each scenario, in memory only: the scenarios played,
+        # and the refusals of each by `(source, name, decision)`, in order of first arrival.
+        self._played: set[str] = set()
+        self._scenario_blocks: dict[str, dict[tuple[str, str, str], int]] = {}
 
     def record(
-        self, source: str, name: str, decision: str, reason_text: str, *, counted: bool = True
+        self,
+        source: str,
+        name: str,
+        decision: str,
+        reason_text: str,
+        *,
+        counted: bool = True,
+        scenario: str | None = None,
     ) -> JournalEntry:
         """`counted=False` (V1.2 story 17, a demonstration's verdict): the entry is kept and
-        shown, but moves none of the refusal counters (the bar's red badge, « bloqués »)."""
+        shown, but moves none of the refusal counters (the bar's red badge, « bloqués »), nor
+        a scenario's result. `scenario` (S37): the one the decision was taken in."""
         with self._lock:
             self._total += 1
             entry = JournalEntry(
@@ -62,13 +79,38 @@ class SecurityJournal:
                 return entry
             if decision in _DENIED:
                 self._denied += 1
+                if scenario is not None:
+                    blocks = self._scenario_blocks.setdefault(scenario, {})
+                    key = (source, name, decision)
+                    blocks[key] = blocks.get(key, 0) + 1
             if decision == "allow_once":
                 self._allow_once += 1
-            if source == "mcp_tool" and decision == "deny":
+            if source in _CALL_SOURCES and decision == "deny":
                 self._tool_denied += 1
             if source == "guardrail" and decision == "blocked":
                 self._guardrail_blocked += 1
+            if source == "hook" and decision == "blocked":
+                self._hook_blocked += 1
         return entry
+
+    def mark_played(self, scenario: str) -> None:
+        """S37: a turn of `scenario` ran to its end in this session."""
+        with self._lock:
+            self._played.add(scenario)
+
+    def scenario_result(self, scenario: str) -> tuple[str, list[dict[str, Any]]]:
+        """S37: `not_played`, `played` (nothing blocked) or `blocked`, and in this last case
+        what blocked, `{source, name, decision, count}`, in order of first arrival. Never read
+        from the entries (a 500-entry window) nor from `audit.log` (it outlives the session)."""
+        with self._lock:
+            blocks = self._scenario_blocks.get(scenario, {})
+            rules = [
+                {"source": source, "name": name, "decision": decision, "count": count}
+                for (source, name, decision), count in blocks.items()
+            ]
+            if rules:
+                return "blocked", rules
+            return ("played" if scenario in self._played else "not_played"), []
 
     def entries(self) -> list[JournalEntry]:
         with self._lock:
@@ -86,6 +128,7 @@ class SecurityJournal:
                 "allow_once_count": self._allow_once,
                 "tool_denied_count": self._tool_denied,
                 "guardrail_blocked_count": self._guardrail_blocked,
+                "hook_blocked_count": self._hook_blocked,
                 "denied_count": self._denied,
             }
 
