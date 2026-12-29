@@ -511,21 +511,29 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   - **Deux fois à température 0.** Le même texte, A puis B, avec les réglages A et la température
     à 0 ; le verdict, sous les deux colonnes, dit si les textes sont identiques ou à partir de
     quel mot ils diffèrent.
-- **A. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier, étape
-  par étape (libération du modèle précédent, sonde, contrôle du budget, création du moteur,
-  prêt), avec les durées et la mémoire : RAM du processeur pour un fichier (pas de carte
-  graphique), processus du serveur pour un modèle d'Ollama ou de llama-server, aucune mémoire
-  sur le poste pour un modèle cloud. Un chargement en cours se suit en direct.
-- **B. Lecture du prompt.** « Envoyer ce prompt » envoie le texte de l'INPUT au modèle actif,
-  comme un seul message de l'utilisateur, rendu par son gabarit, sans prompt système ni
-  historique, avec les réglages de l'OUTPUT que ce modèle prend (pour les autres, la valeur du
-  harnais). La section montre le prompt rendu (pour un modèle cloud, le corps JSON envoyé au
-  fournisseur, qui applique le gabarit chez lui), son nombre de tokens et la réserve de sortie, le
-  schéma « La fenêtre, token après token », l'échantillonnage envoyé, le temps jusqu'au premier
-  token, les débits et les tokens de la réponse (des fragments pour un modèle cloud, les morceaux
-  du flux pour un serveur), avec le coût et l'empreinte de l'appel. « Arrêter » interrompt.
-  Pendant la génération, l'atelier attend ; sa conversation n'en reçoit rien, et l'état du moteur
-  est restauré pour le tour suivant.
+- **A. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier. Pour un
+  fichier chargé par HarnessLab, quatre blocs reliés par des flèches (lire le fichier, placer en
+  mémoire, réserver le contexte, prêt), l'un sous l'autre sur un écran étroit. Le moteur fait les
+  trois premiers en un seul appel : une seule durée mesurée, pour les trois ensemble, et la durée
+  totale sur « Prêt ». « Le détail mesuré par HarnessLab » (libération, sonde, budget, moteur,
+  prêt) est replié. Pour un modèle d'Ollama ou de llama-server, un modèle cloud ou un chargement
+  qui n'a pas abouti, pas de blocs : les étapes et la phrase sur la mémoire. Un chargement en
+  cours se suit en direct.
+- **B. Lecture du prompt.** La section a son propre champ, qui suit le texte de l'INPUT tant qu'on
+  ne le modifie pas ; modifié, il est gardé par le navigateur, et « Reprendre le texte de l'Entrée »
+  le remet à la suite. « Envoyer ce prompt » envoie ce champ au modèle actif, comme un seul message
+  de l'utilisateur, rendu par son gabarit, sans prompt système ni historique, avec les réglages de
+  l'OUTPUT que ce modèle prend (pour les autres, la valeur du harnais). Un texte vide ou de plus de
+  2 000 caractères est signalé sous le champ, et rien ne part. Pour un modèle cloud,
+  l'avertissement et le coût (appel payant et plafond de la séance, ou prix non déclaré)
+  s'affichent avant le clic. La section montre ensuite la réponse, le texte envoyé (pour un modèle
+  cloud, le corps JSON envoyé au fournisseur, qui applique le gabarit chez lui), son nombre de
+  tokens et la réserve de sortie, le schéma « La fenêtre, token après token », l'échantillonnage
+  envoyé, le temps jusqu'au premier token, les débits et les tokens de la réponse (des fragments
+  pour un modèle cloud, les morceaux du flux pour un serveur), avec le coût et l'empreinte de
+  l'appel. « Arrêter » interrompt. Pendant la génération, l'atelier attend ; sa conversation n'en
+  reçoit rien, et l'état du moteur est restauré pour le tour suivant. Une page rechargée pendant une
+  réponse ne la montre pas en partie : renvoyez le prompt.
 - **C. Raisonnement.** « Raisonner avant de répondre », coché ici avant « Envoyer ce prompt »,
   s'active quand le modèle sait raisonner (grisé avec la raison sinon, verrouillé pour un modèle
   qui raisonne toujours) ; la réflexion et la réponse s'affichent dans deux couloirs, avec la

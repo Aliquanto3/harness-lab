@@ -2823,3 +2823,60 @@ def test_the_recorded_generation_absent_or_invalid_is_a_404(tmp_path, monkeypatc
         (tmp_path / "llm_generation_example.json").write_text(written, encoding="utf-8")
     monkeypatch.setattr(config, "content_dir", lambda: tmp_path)
     assert client.get("/api/llm_lab/generation_example").status_code == 404
+
+
+# ---------- S7: around the model ----------
+
+
+@pytest.mark.parametrize(
+    ("model_id", "start"),
+    [
+        ("groq", "Un appel payant : son coût s'affiche après la réponse. Plafond de dépense"),
+        ("gemma", "Un appel au fournisseur. Ce modèle ne déclare pas de prix"),
+    ],
+)
+def test_a_cloud_call_s_cost_is_said_before_the_click(model_id, start):
+    session = _cloud_session(model_id, Provider(sse(delta("stop"))))
+    lab = session.lab_state()
+    assert lab["send_cost_text"].startswith(start)
+    assert lab["active_model"]["warning_text"]
+    if model_id == "groq":
+        assert "5" in lab["send_cost_text"].split(":")[-1]  # the session's cap, 5 $
+
+
+def test_a_local_model_announces_no_cost():
+    assert booted_session(FakeEngine()).lab_state()["send_cost_text"] is None
+
+
+def test_part_b_has_its_own_field_its_button_and_its_answer_inside():
+    page = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    part = page.split('id="sec-reading"', 1)[1].split('id="sec-reasoning"', 1)[0]
+    for wanted in (
+        "reading-prompt",
+        "reading-problem",
+        "reading-restore",
+        "reading-cloud",
+        "generate-button",
+        "reading-answer",
+        "reading-rendered",
+        "window-diagram",
+        "reading-first-token",
+        "generation-rate",
+    ):
+        assert f'id="{wanted}"' in part, wanted
+    # No `maxlength`: a text too long is said beside the field, never cut silently.
+    assert "maxlength" not in part
+    # Before any send, the answer's side is hidden and the button's sentence shows.
+    assert '<div id="reading-body" hidden>' in part
+    assert part.index('id="generate-button"') < part.index('id="reading-empty"')
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_part_b_names_its_button_and_part_a_its_blocks(lang):
+    content = llm_lab.load_lab_content(lang)
+    assert content.reading.send_text in content.reading.empty_text
+    blocks = content.loading.blocks
+    names = [b.name_text for b in (blocks.read, blocks.place, blocks.context, blocks.ready)]
+    assert len(set(names)) == 4
+    assert "{duree}" in content.loading.together_text
+    assert "{max}" in content.reading.too_long_text
