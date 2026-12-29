@@ -2117,6 +2117,7 @@ diagnostic:
   price_scope: "Ihre Angabe gilt nur auf diesem Rechner. Ein neuerer Preis aus einem HarnessLab-Update ersetzt sie."
   price_ignored_title: "Eingegebener Preis ignoriert ({count})"
   price_corrected_title: "Auf diesem Rechner korrigierte Preise ({count})"
+  price_none_title: "Kein Preis erneut zu prüfen"
   price_reset: "Zum mitgelieferten Preis zurück"
   price_confirm_intro: "Dieser Preis ist mindestens zehnmal niedriger oder höher als der alte. Prüfen Sie das Komma: Die Ausgabengrenze rechnet mit dem neuen Preis."
   price_confirm: "Diesen Preis bestätigen"

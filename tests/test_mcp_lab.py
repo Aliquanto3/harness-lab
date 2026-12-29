@@ -951,7 +951,8 @@ def test_lazy_loading_reaches_the_bound_of_calls(loop):
 
 def test_a_second_tool_ends_the_workshop(loop):
     session = mcp_session(loop, (call("local__define_term", term="MCP"), call("local__list_terms")))
-    connect(session)
+    _, _, connected = connect(session)
+    assert connected["status"] == "ok", connected
 
     ask_id, events = exchange(session, lambda: session.mcp_lab_ask("local", "Que veut dire MCP ?"))
 
@@ -959,10 +960,10 @@ def test_a_second_tool_ends_the_workshop(loop):
     assert [(m["outcome"], m["final"]) for m in models] == [
         ("tool_call", False),
         ("tool_call", True),
-    ]
+    ], models
     assert models[1]["tool_call"]["tool"] == "list_terms"
     asked = one(events, "mcp_lab_ask_ended")
-    assert (asked["status"], asked["outcome"], asked["calls"]) == ("limit", "second_tool", 2)
+    assert (asked["status"], asked["outcome"], asked["calls"]) == ("limit", "second_tool", 2), asked
     # Only the first tool went to the server.
     assert [e.step_id for e in events if e.kind == "mcp_lab_call_ended"] == [f"{ask_id}.t1"]
     session.close()

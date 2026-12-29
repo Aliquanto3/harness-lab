@@ -25,7 +25,7 @@ from harness_lab.context import render as render_module
 from harness_lab.context.render import render_chat_body
 from harness_lab.context.segments import Part, SegmentKind
 from harness_lab.models.cloud_api import create_cloud_engine
-from harness_lab.models.cloud_base import ChatBody, ProviderError, reset_spend, run_call
+from harness_lab.models.cloud_base import ChatBody, ProviderError, call_cost, reset_spend, run_call
 from harness_lab.models.engine import DEFAULT_SAMPLING, CancelToken
 from harness_lab.models.openai_responses import OpenAIResponsesEngine
 from harness_lab.session.app_session import AppSession
@@ -632,6 +632,29 @@ def test_a_cached_usage_costs_the_cache_price():
     # Story 2: 200 × 0,10 $ + 800 × 0,01 $ per million, then 10 × 0,50 $.
     assert ended["cost_in_usd"] == pytest.approx(28 / 1_000_000)
     assert ended["cost_out_usd"] == pytest.approx(5 / 1_000_000)
+
+
+def test_a_written_cache_costs_the_write_price():
+    reported = usage(1000, 10, cached=800)
+    reported["input_tokens_details"]["cache_write_tokens"] = 100
+    done = {"id": "resp_1", "status": "completed", "usage": reported}
+    events, _ = _one_turn(
+        sse(created(), *message(0, "Bonjour."), {"type": "response.completed", "response": done})
+    )
+    ended = _of(events, "model_call_ended")[0].payload
+    assert ended["cache_write_tokens"] == 100 and ended["cache_uncached_tokens"] == 100
+    # 100 × 0,10 $ + 800 × 0,01 $ + 100 × 0,125 $ per million.
+    assert ended["cost_in_usd"] == pytest.approx(30.5 / 1_000_000)
+
+
+def test_the_long_prompt_tier_of_luna_starts_above_272_000_tokens():
+    pricing = _entry().pricing
+    at = call_cost(pricing, 272_000, 1_000_000, "api", cached_read=1000, cached_write=1000)
+    assert at.input_usd == pytest.approx((270_000 * 0.10 + 1000 * 0.01 + 1000 * 0.125) / 1e6)
+    assert at.output_usd == pytest.approx(0.50)
+    above = call_cost(pricing, 272_001, 1_000_000, "api", cached_read=1000, cached_write=1000)
+    assert above.input_usd == pytest.approx((270_001 * 0.20 + 1000 * 0.02 + 1000 * 0.25) / 1e6)
+    assert above.output_usd == pytest.approx(0.75)
 
 
 def test_a_stream_cut_before_its_completion_is_an_error():

@@ -2138,6 +2138,7 @@ diagnostic:
   price_scope: "Votre relevé vaut sur ce poste seulement. Un prix plus récent, livré avec une mise à jour de HarnessLab, le remplacera."
   price_ignored_title: "Prix saisi ignoré ({count})"
   price_corrected_title: "Prix corrigés sur ce poste ({count})"
+  price_none_title: "Aucun prix à revérifier"
   price_reset: "Revenir au prix livré"
   price_confirm_intro: "Ce prix est au moins dix fois plus bas ou plus haut que l'ancien. Vérifiez la virgule : le plafond de dépense comptera avec le nouveau prix."
   price_confirm: "Confirmer ce prix"
