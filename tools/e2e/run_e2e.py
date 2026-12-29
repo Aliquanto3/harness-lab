@@ -5933,6 +5933,25 @@ def s_security_module(r: Run) -> None:
     r.check(
         page.locator("#sec-fill").is_hidden(), "page Sécurité : le bloc « à remplir » a disparu"
     )
+    # S37: H1's block and the user's refusal, one line each, and the scenario's result.
+    rows = page.locator("#sec-journal .sec-row")
+    newest = [rows.nth(i).inner_text() for i in range(min(2, rows.count()))]
+    r.check(
+        len(newest) == 2
+        and "Vous (validation humaine) : fetch_page" in newest[0]
+        and "Refusé" in newest[0]
+        and "Hook H1" in newest[1]
+        and "Bloqué" in newest[1],
+        "journal de sécurité : « bloqué, H1 » puis « refusé, vous », une ligne chacun",
+        str(newest),
+    )
+    results = {x["id"]: x for x in r.api("GET", "/api/security").json()["scenario_results"]}
+    r.check(
+        results["injection_doc"]["state"] == "blocked"
+        and {"hooks.h1", "fetch_page"} <= {x["name"] for x in results["injection_doc"]["rules"]},
+        "résultat du scénario : bloqué, par H1 et par vous",
+        str(results["injection_doc"]),
+    )
 
     r.goto_app()
     r.launch("lethal_trio")
