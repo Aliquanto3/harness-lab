@@ -349,3 +349,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 20:32 · ARRÊT · Anaël redémarre le PC · décision d’Anaël : publier 2.8.1 (v2.8.0 + correctif pii.py de Z3, PR 357) après contrôle final de e05181d7 ; à relancer : dev S35 (hl-w9), dev S18 (hl-w5), revues S6 (358, hl-w3), S28 (356, hl-w2), S36 (355, hl-w4), contrôle Z3 (357, hl-w6), brick_panel sur main (hl-w7) · -
 - 2026-12-29 20:37 · REPRISE · PC redémarré (22,5 Go libres), six agents relancés ; 2.8.1 préparée (base release/2.8), publication après contrôle Z3 et CI ; install.ps1 installe depuis main : fusionner 357 en priorité · 87d244fc
 - 2026-12-29 20:40 · Z3 · review · passe 2 : aucun medium sur le garde-fou, 41 adresses et e-mails comparés à main ; tests Presidio sautés en CI, joués ici (18 verts) · e05181d7
+- 2026-12-29 20:40 · Z3 · CI · verte · e05181d7
