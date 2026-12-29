@@ -19947,6 +19947,144 @@ def _sheet_entries(page) -> int:
     )
 
 
+def _open_sheet(page, entry: str) -> None:
+    if page.locator("#rag-sh-dialog").is_visible():
+        page.keyboard.press("Escape")
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+    page.locator(f"#rag-sh-list {entry}").click()
+
+
+def _sheet_filter(r: Run) -> None:
+    """S31: the filter ignores accents and case, and says how many sheets it keeps."""
+    page = r.page
+    shown = page.locator("#rag-sh-list .rag-sh-entry:visible")
+    poisoned = page.locator('#rag-sh-list [data-sheet-id="memory_poisoning"]')
+    page.fill("#rag-sh-filter", "MEMOIRE")
+    expect(poisoned).to_be_visible()
+    r.check(
+        "Mémoire durable et mémoire empoisonnée" in poisoned.inner_text()
+        and page.inner_text("#rag-sh-count") == f"Fiches trouvées : {shown.count()}",
+        "filtre « MEMOIRE » : la fiche accentuée apparaît, le nombre est annoncé",
+    )
+    page.fill("#rag-sh-filter", "zzzz")
+    expect(page.locator("#rag-sh-count")).to_have_text("Aucune fiche ne correspond au filtre.")
+    r.check(
+        shown.count() == 0 and page.locator("#rag-sh-list .rag-sh-family:visible").count() == 0,
+        "filtre sans résultat : il le dit, aucune famille vide affichée",
+    )
+    page.fill("#rag-sh-filter", "")
+    expect(page.locator("#rag-sh-count")).to_have_text("")
+
+
+_FOCUSED_SHEET = "() => document.activeElement.dataset.sheetId || document.activeElement.id"
+
+
+def _sheet_dialog(r: Run) -> None:
+    """S31: Échap and a click outside give back focus and scroll; a hidden button, « Back »,
+    a direct address, the 390 px screen."""
+    page = r.page
+    dialog = page.locator("#rag-sh-dialog")
+    button = page.locator('#rag-sh-list [data-sheet-id="cost_per_success"]')
+    for way in ("Échap", "clic hors de la fiche", "bouton Fermer"):
+        # Where the page is when the click lands (Playwright may scroll first).
+        page.evaluate(
+            "() => document.addEventListener('click', () => (window.__y = window.scrollY),"
+            " { capture: true, once: true })"
+        )
+        button.click()
+        before = page.evaluate("() => window.__y")
+        expect(dialog).to_be_visible()
+        page.mouse.wheel(0, -2000)
+        page.wait_for_timeout(600)  # the wheel scrolls smoothly: let it end
+        if way == "Échap":
+            page.keyboard.press("Escape")
+        elif way == "bouton Fermer":
+            page.click("#rag-sh-close")
+        else:
+            page.mouse.click(5, 5)
+        expect(dialog).to_be_hidden()
+        expect(button).to_be_focused()
+        after = page.evaluate("() => window.scrollY")
+        r.check(after == before, f"{way} : focus et défilement rendus", f"{before} -> {after}")
+    # A second sheet opened while the first is up: back to the first one's button.
+    button.click()
+    page.evaluate("() => { location.hash = '#sheets/art/planning'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="art.planning"]')).to_be_attached(timeout=5000)
+    page.keyboard.press("Escape")
+    expect(button).to_be_focused()
+    # The filter took the button away while the sheet was up: the filter gets the focus.
+    button.click()
+    page.evaluate(
+        "() => { const f = document.getElementById('rag-sh-filter'); f.value = 'zzzz';"
+        " f.dispatchEvent(new Event('input')); }"
+    )
+    page.keyboard.press("Escape")
+    expect(page.locator("#rag-sh-filter")).to_be_focused()
+    page.fill("#rag-sh-filter", "")
+    # « Back » from a sheet's address to the grid closes the sheet.
+    page.evaluate("() => { location.hash = '#sheets/architecture/hybrid'; }")
+    expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
+    page.go_back()
+    expect(dialog).to_be_hidden()
+    r.check(
+        page.evaluate(_FOCUSED_SHEET) == "hybrid" and page.url.endswith("/rag#sheets"),
+        "retour arrière depuis l'adresse d'une fiche : fermée, focus sur son bouton",
+    )
+    # A direct address: at load, and by a change of hash.
+    page.goto(f"{r.stack.app_url}/rag#sheets/component/query.hyde")
+    expect(page.locator('#rag-sh-sheet[data-sheet="component.query.hyde"] h3')).to_be_visible(
+        timeout=10_000
+    )
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    r.check(
+        page.evaluate(_FOCUSED_SHEET) == "query.hyde" and page.url.endswith("/rag#sheets"),
+        "adresse directe d'une fiche : ouverte, puis focus sur son bouton",
+    )
+    page.click("#rag-tab-build")
+    page.evaluate("() => { location.hash = '#sheets/architecture/dense'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="architecture.dense"] h3')).to_be_visible(
+        timeout=10_000
+    )
+    r.check(
+        "À lire en premier" in page.inner_text("#rag-sh-sheet .rag-sh-first-read"),
+        "adresse directe depuis un autre onglet : la fiche dit « À lire en premier »",
+    )
+    r.shot("70-atelier-rag-fiche-ouverte")
+    try:
+        page.set_viewport_size({"width": 390, "height": 800})
+        wide = page.evaluate(
+            "() => [document.documentElement.scrollWidth,"
+            " document.getElementById('rag-sh-dialog').scrollWidth,"
+            " document.getElementById('rag-sh-dialog').clientWidth]"
+        )
+        r.shot("70-atelier-rag-fiche-390")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        page_width = page.evaluate("() => document.documentElement.scrollWidth")
+        r.shot("70-atelier-rag-fiches-390")
+        r.check(
+            wide[1] <= wide[2] and page_width <= 390,
+            "390 px : ni la fiche ni la grille ne débordent en largeur",
+            f"{wide} {page_width}",
+        )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _toggle_projection(page)
+        page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
+        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
+        fits = page.evaluate(
+            "() => { const d = document.getElementById('rag-sh-dialog');"
+            " return d.scrollWidth <= d.clientWidth; }"
+        )
+        r.shot("70-atelier-rag-fiche-projection")
+        page.keyboard.press("Escape")
+        r.check(fits, "projection à 1280 px : la fiche ne déborde pas en largeur")
+    finally:
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def s_rag_lab_sheets(r: Run) -> None:
     """V1.2 story 19 (CAP-16, CAP-17), after `rag` and `rag_rerank`: the Fiches tab, no model, no
     index, no key. The list (every family sheeted since story 19b, 11 architectures), a component
@@ -19972,7 +20110,7 @@ def s_rag_lab_sheets(r: Run) -> None:
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
     try:
         entries = page.locator("#rag-sh-list .rag-sh-entry")
-        expect(page.locator("#rag-sh-sheet")).to_contain_text(
+        expect(page.locator("#rag-sh-list")).to_contain_text(
             "Les fiches n'ont pas pu être chargées", timeout=10_000
         )
         failed_entries = entries.count()
@@ -19982,15 +20120,26 @@ def s_rag_lab_sheets(r: Run) -> None:
         sheet_entries = _sheet_entries(page)
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
         r.check(
-            failed_entries == 0 and "pas pu être chargées" not in page.inner_text("#rag-sh-sheet"),
+            failed_entries == 0 and "pas pu être chargées" not in page.inner_text("#rag-sh-list"),
             "Fiches : l'échec de /api/rag_lab/sheets est dit, la réouverture de l'onglet réessaie",
         )
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
-        first = page.locator("#rag-sh-list .rag-sh-first .rag-sh-entry")
+        first = page.locator("#rag-sh-list .rag-sh-entry:has(.rag-sh-first-mark)")
+        keys = entries.evaluate_all("els => els.map(e => e.dataset.sheetType + e.dataset.sheetId)")
         r.check(
-            first.count() == 3 and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
-            "Fiches : trois fiches « à lire en premier » en tête, aucun code d'hypothèse affiché",
+            first.evaluate_all("els => els.map(e => e.dataset.sheetId)")
+            == ["dense", "hybrid", "long_context"]
+            and len(keys) == len(set(keys)) == sheet_entries
+            and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
+            "Fiches : chaque fiche une fois, trois mentionnées « À lire en premier », sans code",
         )
+        groups = page.locator("#rag-sh-list .rag-sh-family h3").all_inner_texts()
+        r.check(
+            len(groups) == 7 and groups[0] == "Architectures" and groups[-1] == "Autour des agents",
+            "Fiches : une grille de sept familles",
+            str(groups),
+        )
+        _sheet_filter(r)
         r.check(
             page.locator("#rag-sh-list .rag-note").count() == 0
             and page.locator('#rag-sh-list [data-sheet-id^="generation."]').count() == 2
@@ -19998,7 +20147,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "pas un avis juridique" in page.inner_text("#rag-sh-banner"),
             "Fiches : toutes les familles fichées (aucune en attente), 11 architectures, bandeau",
         )
-        page.locator('#rag-sh-list [data-sheet-id="vector_store.faiss"]').click()
+        _open_sheet(page, '[data-sheet-id="vector_store.faiss"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "component.vector_store.faiss", timeout=10_000
         )
@@ -20007,7 +20156,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             "arXiv 2411.07396" in page.inner_text("#rag-sh-sheet .rag-sh-source-list"),
             "composant vector_store.faiss (famille de la story 19b) : cinq blocs, sources H14",
         )
-        page.locator('#rag-sh-list [data-sheet-id="chunking.semantic"]').click()
+        _open_sheet(page, '[data-sheet-id="chunking.semantic"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "component.chunking.semantic", timeout=10_000
         )
@@ -20018,17 +20167,18 @@ def s_rag_lab_sheets(r: Run) -> None:
             "composant chunking.semantic : cinq blocs, « Pas encore mesuré », une source",
         )
         # S25: a sheet which names a tab leads to it, under the bar's own number and name.
-        page.locator('#rag-sh-list [data-sheet-id="context.agent_loop"]').click()
+        _open_sheet(page, '[data-sheet-id="context.agent_loop"]')
         link = page.locator('#rag-sh-sheet[data-sheet="component.context.agent_loop"] .tab-go')
         expect(link).to_have_text("2 Comparer les exécutions", timeout=10_000)
         link.click()
         expect(page.locator("#rag-panel-compare")).to_be_visible()
         expect(page.locator("#rag-tab-compare")).to_be_focused()
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
         page.click("#rag-tab-sheets")
         # G4: seven state-of-the-art sheets, each with a dated fact, its https source and the date.
         art_entries = page.locator('#rag-sh-list [data-sheet-type="art"]')
         expect(art_entries).to_have_count(7, timeout=10_000)
-        page.locator('#rag-sh-list [data-sheet-id="a2a_mcp"]').click()
+        _open_sheet(page, '[data-sheet-id="a2a_mcp"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "art.a2a_mcp", timeout=10_000
         )
@@ -20039,7 +20189,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "(source du 2026-" in page.inner_text('#rag-sh-sheet [data-block="art-facts"]'),
             "fiche d'état de l'art A2A et MCP : faits datés, lien https, date de consultation",
         )
-        page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
+        _open_sheet(page, '[data-sheet-id="hybrid"]')
         expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
         sheet = page.inner_text("#rag-sh-sheet")
         copies_chip = page.locator('#rag-sh-sheet tr[data-axis="copies"] .status-chip')
@@ -20070,14 +20220,15 @@ def s_rag_lab_sheets(r: Run) -> None:
         page.locator('#rag-sh-sheet tr[data-axis="rights"] a.rag-sh-demo').click()
         expect(page.locator("#rag-panel-attack")).to_be_visible(timeout=10_000)
         expect(page.locator("#rag-access-card")).to_be_in_viewport(timeout=10_000)
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
         focused = page.evaluate("() => document.activeElement && document.activeElement.id")
         r.check(
             page.locator("#rag-panel-build").is_hidden() and focused == "rag-access-card",
             "lien de l'axe Droits : onglet Attaquer, carte Droits à l'écran avec le focus",
         )
         page.click("#rag-tab-sheets")
-        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
-        page.locator('#rag-sh-list [data-sheet-id="graphrag"]').click()
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+        _open_sheet(page, '[data-sheet-id="graphrag"]')
         # Story 13 shipped GraphRAG's preset: every architecture is `available`, none « à venir ».
         # Review: wait for GraphRAG's sheet itself, not the previous sheet's seven rows.
         graphrag_sheet = page.locator('#rag-sh-sheet[data-sheet="architecture.graphrag"]')
@@ -20094,11 +20245,15 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "architecture à venir" not in page.inner_text("#rag-sh-list"),
             "graphrag : fiche complète, sans étiquette « à venir » (aucune architecture à venir)",
         )
-        r.shot("70-atelier-rag-fiches", full_page=True)
+        r.shot("70-atelier-rag-fiches")
         light = _contrast_sweep(r, ["main"])
+        page.keyboard.press("Escape")  # the page, theme picker included, is inert under it
         _pick_theme(page, "dark")
+        _open_sheet(page, '[data-sheet-id="graphrag"]')
+        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
         dark = _contrast_sweep(r, ["main"])
-        r.shot("70-atelier-rag-fiches-sombre", full_page=True)
+        r.shot("70-atelier-rag-fiches-sombre")
+        page.keyboard.press("Escape")
         _pick_theme(page, "system")
         r.check(not light, "Fiches : contrastes AA en clair", str(light[:3]))
         r.check(not dark, "Fiches : contrastes AA en sombre", str(dark[:3]))
@@ -20109,7 +20264,16 @@ def s_rag_lab_sheets(r: Run) -> None:
             _rag_pick_language(r, language)
             page.click("#rag-tab-sheets")
             expect(entries).to_have_count(sheet_entries, timeout=10_000)
-            page.locator('#rag-sh-list [data-sheet-id="graphrag"]').click()
+            said = {"en": "Sheets found: ", "de": "Gefundene Steckbriefe: "}[language]
+            page.fill("#rag-sh-filter", "graph")
+            expect(page.locator("#rag-sh-count")).to_contain_text(said)
+            page.fill("#rag-sh-filter", "")
+            r.check(
+                page.locator("#rag-sh-list .rag-sh-first-mark").count() == 3
+                and page.locator("#rag-sh-list .rag-sh-family").count() == 7,
+                f"Fiches en {language} : sept familles, trois mentions, filtre annoncé",
+            )
+            _open_sheet(page, '[data-sheet-id="graphrag"]')
             expect(graphrag_sheet.locator("h3.rag-sh-name")).to_be_visible(timeout=10_000)
             expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
             r.check(
@@ -20119,7 +20283,10 @@ def s_rag_lab_sheets(r: Run) -> None:
                 and upcoming not in page.inner_text("#rag-sh-list"),
                 f"Fiches en {language} : bandeau de non-avis juridique, aucun « à venir »",
             )
+            page.keyboard.press("Escape")
         _rag_pick_language(r, "fr")
+        page.click("#rag-tab-sheets")
+        _sheet_dialog(r)
         r.check(not outside, "Fiches : aucune requête hors de 127.0.0.1", str(outside[:3]))
     finally:
         page.remove_listener("request", listener)
