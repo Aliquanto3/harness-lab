@@ -254,3 +254,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:57 · S13 · dev · fini, 508 tests ciblés après fusion, essai réel de run_install('greenops') réussi · de40e723
 - 2026-12-29 17:57 · S13 · PR · #348 ouverte, second avis lancé (Haiku) · de40e723
 - 2026-12-29 17:57 · S13 · recette · à faire par Anaël : « Installer » sur un poste sans un extra, tiroir fermé, puis réseau coupé · -
+- 2026-12-29 17:59 · S5 · second-avis · 1 high (tokens d’un ancien texte affichés), 2 medium, 3 low ; revue lancée (Opus) · 76c08ccf
