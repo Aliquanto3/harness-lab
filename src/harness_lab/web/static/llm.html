@@ -306,76 +306,51 @@
     </section>
 
     <section class="llm-section" id="sec-generation" aria-labelledby="sec-generation-title">
-      <h2 class="llm-section-title" id="sec-generation-title"><span class="llm-step" aria-hidden="true">4</span> <span data-text="sections.generation.title_text">Génération</span></h2>
+      <div class="llm-stage-head">
+        <h2 class="llm-section-title" id="sec-generation-title"><span class="llm-step" aria-hidden="true">4</span> <span data-text="sections.generation.title_text">Génération</span> <span class="llm-output-sub" data-text="compare.subtitle_text"></span></h2>
+        <span class="llm-stage-tag" id="generation-tag"></span>
+      </div>
       <p class="llm-section-intro" data-text="sections.generation.intro_text"></p>
       <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="generation"></ul></aside>
-      <label class="reasoning-toggle" id="reasoning-toggle-box">
-        <input type="checkbox" id="reasoning-toggle" />
-        <span data-text="reasoning.toggle_text">Raisonner avant de répondre</span>
-      </label>
-      <p class="llm-note" id="reasoning-reason"></p>
-      <!-- S5: stage 4 runs on the active model, with the settings of the OUTPUT. -->
-      <p class="llm-note" id="sampling-source"></p>
-      <p class="llm-note" id="generation-unsupported" hidden></p>
-      <div class="llm-actions">
-        <button type="button" id="generate-button" class="llm-button-primary" data-text="generation.button_text">Générer</button>
-        <button type="button" id="stop-button" class="llm-button-secondary" data-text="generation.stop_text" disabled>Arrêter</button>
-        <span class="llm-status" id="generate-status" role="status" aria-live="polite"></span>
-      </div>
-      <label class="reasoning-toggle" id="candidates-toggle-box">
-        <input type="checkbox" id="candidates-toggle" />
-        <span data-text="candidates.toggle_text">Montrer les tokens candidats</span>
-      </label>
-      <p class="llm-note" id="candidates-reason"></p>
-      <details id="generation-sent" hidden>
-        <summary data-text="generation.sent_summary_text">Voir le prompt envoyé au modèle</summary>
-        <pre class="rendered-prompt" id="generation-sent-rendered"></pre>
-      </details>
-      <p class="llm-note llm-legend" id="generation-legend">
-        <span class="legend-swatch is-even" aria-hidden="true"></span><span class="legend-swatch is-odd" aria-hidden="true"></span>
-        <span data-text="generation.legend_text"></span>
-      </p>
-      <p class="llm-note" id="generation-cloud" data-text="generation.cloud_text" hidden></p>
-      <p class="llm-counts" id="generation-count"></p>
-      <ol class="token-chips token-stream" id="generation-tokens" aria-label="Tokens produits" data-i18n-aria-label="llm.generated_list"></ol>
-      <p class="llm-note" id="generation-empty" data-text="generation.empty_text"></p>
-      <p class="llm-note" id="generation-more"></p>
-      <p class="llm-figure" id="generation-rate"></p>
-      <p class="llm-figure" id="generation-impact" hidden></p>
-      <!-- Story 5 (2026-09-30): the same prompt with two samplings, A then B, side by side. -->
       <div class="compare" id="compare">
-        <h3 class="compare-title" data-text="compare.title_text">Comparer les réglages</h3>
-        <p class="llm-note" data-text="compare.intro_text"></p>
-        <fieldset class="compare-settings" id="compare-settings">
-          <legend data-text="compare.b_settings_text">Réglages B</legend>
-        </fieldset>
+        <p class="llm-label" id="compare-head"></p>
+        <p class="compare-prompt" id="compare-prompt"></p>
         <div class="llm-actions">
-          <button type="button" id="compare-button" class="llm-button-secondary" data-text="compare.button_text">Comparer les réglages</button>
+          <button type="button" id="compare-button" class="llm-button-primary" data-text="generation.button_text">Générer</button>
+          <button type="button" id="stop-button" class="llm-button-secondary" data-text="generation.stop_text" disabled>Arrêter</button>
           <span class="llm-status" id="compare-status" role="status" aria-live="polite"></span>
         </div>
-        <!-- K4: « Deux fois à température 0 », the same comparison with A and B at 0. -->
-        <p class="llm-note" data-text="compare.twice_zero_intro_text"></p>
-        <p class="llm-note" id="twice-zero-cost" hidden></p>
-        <div class="llm-actions">
-          <button type="button" id="twice-zero-button" class="llm-button-secondary" data-text="compare.twice_zero_button_text">Deux fois à température 0</button>
-        </div>
-        <div class="compare-lanes" id="compare-lanes" hidden>
+        <p class="llm-note llm-output-example-note" id="compare-note"></p>
+        <p class="llm-note" id="compare-same" role="status" data-text="compare.same_text" hidden></p>
+        <div class="compare-lanes" id="compare-lanes">
           <section class="compare-lane" id="compare-a" aria-labelledby="compare-a-title">
-            <h4 class="compare-lane-title" id="compare-a-title"><span class="compare-lane-name" data-text="compare.lane_a_text">A</span> <span class="compare-lane-sampling"></span></h4>
-            <p class="compare-lane-thinking"></p>
+            <h3 class="compare-lane-title" id="compare-a-title" data-text="compare.lane_a_text">Réglage A</h3>
+            <div class="sampling-controls" id="compare-a-settings"></div>
+            <p class="llm-note compare-essential" data-text="compare.essential_text"></p>
+            <p class="llm-note" data-text="compare.shared_text"></p>
+            <p class="compare-lane-sampling"></p>
             <p class="compare-lane-text"></p>
             <p class="compare-lane-status" role="status"></p>
             <p class="compare-lane-impact llm-figure" hidden></p>
           </section>
           <section class="compare-lane" id="compare-b" aria-labelledby="compare-b-title">
-            <h4 class="compare-lane-title" id="compare-b-title"><span class="compare-lane-name" data-text="compare.lane_b_text">B</span> <span class="compare-lane-sampling"></span></h4>
-            <p class="compare-lane-thinking"></p>
+            <h3 class="compare-lane-title" id="compare-b-title" data-text="compare.lane_b_text">Réglage B</h3>
+            <div class="sampling-controls" id="compare-b-settings"></div>
+            <p class="llm-note compare-essential" data-text="compare.essential_text"></p>
+            <p class="compare-lane-sampling"></p>
             <p class="compare-lane-text"></p>
             <p class="compare-lane-status" role="status"></p>
             <p class="compare-lane-impact llm-figure" hidden></p>
           </section>
         </div>
-        <!-- K4: the session's verdict, under the two lanes. -->
+        <p class="llm-note" id="compare-read" data-text="compare.read_text"></p>
+        <p class="llm-note" data-text="compare.hover_text"></p>
+        <!-- K4: « Deux fois à température 0 », the same comparison with A and B at 0. -->
+        <p class="llm-note" data-text="compare.twice_zero_intro_text"></p>
+        <div class="llm-actions">
+          <button type="button" id="twice-zero-button" class="llm-button-secondary" data-text="compare.twice_zero_button_text">Deux fois à température 0</button>
+        </div>
+        <!-- K4: the session's verdict, under the two lanes' button. -->
         <p class="compare-verdict" id="twice-zero-verdict" role="status" aria-live="polite" hidden></p>
       </div>
     </section>
@@ -400,6 +375,12 @@
       <h2 class="llm-section-title" id="sec-reading-title"><span class="llm-step" aria-hidden="true">B</span> <span data-text="sections.reading.title_text">Lecture du prompt</span></h2>
       <p class="llm-section-intro" data-text="sections.reading.intro_text"></p>
       <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="reading"></ul></aside>
+      <p class="llm-note" data-text="reading.send_note_text"></p>
+      <div class="llm-actions">
+        <button type="button" id="generate-button" class="llm-button-primary" data-text="reading.send_text">Envoyer ce prompt</button>
+        <button type="button" id="reading-stop-button" class="llm-button-secondary" data-text="generation.stop_text" disabled>Arrêter</button>
+        <span class="llm-status" id="generate-status" role="status" aria-live="polite"></span>
+      </div>
       <p class="llm-note" id="reading-empty" data-text="reading.empty_text"></p>
       <div id="reading-body" hidden>
         <p class="llm-label" id="reading-label"></p>
@@ -422,12 +403,28 @@
         <p class="llm-figure" id="reading-first-token" role="status"></p>
         <p class="llm-figure" id="reading-rate"></p>
       </div>
+      <p class="llm-note llm-legend" id="generation-legend">
+        <span class="legend-swatch is-even" aria-hidden="true"></span><span class="legend-swatch is-odd" aria-hidden="true"></span>
+        <span data-text="generation.legend_text"></span>
+      </p>
+      <p class="llm-note" id="generation-cloud" data-text="generation.cloud_text" hidden></p>
+      <p class="llm-counts" id="generation-count"></p>
+      <ol class="token-chips token-stream" id="generation-tokens" aria-label="Tokens produits" data-i18n-aria-label="llm.generated_list"></ol>
+      <p class="llm-note" id="generation-empty" data-text="generation.empty_text"></p>
+      <p class="llm-note" id="generation-more"></p>
+      <p class="llm-figure" id="generation-rate"></p>
+      <p class="llm-figure" id="generation-impact" hidden></p>
     </section>
 
     <section class="llm-section" id="sec-reasoning" aria-labelledby="sec-reasoning-title">
       <h2 class="llm-section-title" id="sec-reasoning-title"><span class="llm-step" aria-hidden="true">C</span> <span data-text="sections.reasoning.title_text">Raisonnement</span></h2>
       <p class="llm-section-intro" data-text="sections.reasoning.intro_text"></p>
       <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="reasoning"></ul></aside>
+      <label class="reasoning-toggle" id="reasoning-toggle-box">
+        <input type="checkbox" id="reasoning-toggle" />
+        <span data-text="reasoning.toggle_text">Raisonner avant de répondre</span>
+      </label>
+      <p class="llm-note" id="reasoning-reason"></p>
       <p class="llm-note" id="reasoning-budget"></p>
       <div class="reasoning-lanes">
         <section class="reasoning-lane is-thinking" aria-labelledby="lane-thinking-title">

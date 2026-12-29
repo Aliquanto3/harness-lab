@@ -58,7 +58,6 @@ from harness_lab.cloud import (
     chat_fields,
     fill,
     load_cloud_content,
-    usd_price_fr,
 )
 from harness_lab.compression import headroom_adapter
 from harness_lab.compression.port import (
@@ -11602,7 +11601,6 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "session_state": {"state": state, "reason_text": reason_text},
             "tokenizer": self._tokenizer_state(),
             "sampling": self._lab_sampling(),
-            "twice_zero": self._lab_twice_zero(),  # K4
             "last_load": self._last_load(tip),
             "reasoning": self._lab_reasoning(),
             "structured": self._structured_info(),  # G5
@@ -11913,9 +11911,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         with self._lock:
             cloud = self._cloud
         supported: dict[str, str | None] = dict.fromkeys(self._SAMPLING_NAMES)
-        if cloud is None:
-            source_text = self._t("session.llm_lab.sampling.local")
-        else:
+        if cloud is not None:
             for name in supported:
                 if name in cloud.sampling:
                     continue
@@ -11928,9 +11924,6 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     label=label,
                     provider=cloud.provider,
                 )
-            source_text = self._t(
-                "session.llm_lab.sampling.cloud", model=cloud.model, provider=cloud.provider
-            )
         return {
             "defaults": asdict(DEFAULT_SAMPLING),
             "defaults_text": self._t(
@@ -11938,23 +11931,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             ),
             "bounds": {name: list(b) for name, b in SAMPLING_BOUNDS.items()},
             "supported": supported,
-            "source_text": source_text,
         }
-
-    def _lab_twice_zero(self) -> dict[str, Any]:
-        """K4: what the page says before « Deux fois à température 0 »: with a priced cloud
-        model, that two paid calls go out and the session's spending cap (the cost itself
-        comes after each call); with a cloud model without declared prices, that two calls
-        go out whose cost HarnessLab neither computes nor counts against the cap (CAP-4
-        counts priced calls only, as everywhere else); `None` for a local model."""
-        with self._lock:
-            cloud = self._cloud
-        if cloud is None:
-            return {"cost_text": None}
-        if cloud.pricing is None:
-            return {"cost_text": self._t("session.llm_lab.twice_zero.cost_unpriced")}
-        cap = usd_price_fr(self.cfg.max_session_usd, self._language)
-        return {"cost_text": self._t("session.llm_lab.twice_zero.cost", cap=cap)}
 
     @staticmethod
     def _last_load(tip: int) -> list[dict[str, Any]]:
@@ -12123,6 +12100,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         page's column B says so). The session goes back to `idle` once, after both. `twice`
         (K4): the dict A leaves its answer in, so that B's end carries the verdict."""
         first, second = f"{request_id}.a", f"{request_id}.b"
+        # S6: two short texts side by side, each token read under the pointer.
+        limit = llm_lab.COMPARE_TOKENS if witness else None
         try:
             self._run_lab(
                 first,
@@ -12135,6 +12114,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 release=False,
                 twice=twice,
                 witness=witness,
+                max_tokens=limit,
             )
             if not cancel.cancelled:
                 # B without the candidates: the live distribution is A's, B's would only cost
@@ -12150,6 +12130,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     release=False,
                     twice=twice,
                     witness=witness,
+                    max_tokens=limit,
                 )
                 return
             with scoped(**self._lab_scope(second)):

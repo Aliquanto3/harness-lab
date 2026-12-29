@@ -579,10 +579,8 @@ session:
       by_provider: "Von {provider} eingestellt: HarnessLab sendet keine Sampling-Einstellung."
       not_settable: "{names} bei {provider} nicht einstellbar."
       with_reasoning: "{provider} lehnt Temperatur und Top-p ab, während das Modell nachdenkt: HarnessLab sendet keine Sampling-Einstellung. Schalten Sie „Vor dem Antworten nachdenken“ aus, um sie einzustellen."
-      local: "Bei jeder Generierung der Ansicht an die Engine gesendet; die Werkstatt behält die Werte des Harness."
       no_api: "{label} bei {provider} nicht einstellbar: Die OpenAI-kompatible API sieht es nicht vor."
       not_declared: "{label} bei {provider} nicht einstellbar: Das Modell deklariert es nicht in der Konfiguration (sampling); der Anbieter behält seinen Wert."
-      cloud: "Nur die Einstellungen, die {model} deklariert, gehen an {provider}; die Runden der Werkstatt senden keine."
       defaults: "Werte des Harness: {values}"
     no_reasoning: "Denkprozess nicht verfügbar: {reason}"
     cannot_reason: das aktive Modell kann nicht nachdenken.
@@ -621,9 +619,7 @@ session:
       different_local: "Unterschiedlich ab Wort {word}. Auch bei Temperatur 0 können zwei Antworten abweichen: Liegen zwei Wörter fast gleichauf, genügen winzige Rechenunterschiede, um sie anders zu reihen."
       different_cloud: "Unterschiedlich ab Wort {word}. HarnessLab stellt die Abweichung fest, ohne ihre Ursache zu kennen: Es prüft nicht, was der Anbieter tut."
       not_settable: "{provider} lässt die Temperatur nicht einstellen: Der Vergleich bei Temperatur 0 ist nicht möglich."
-      cost: "Zwei kostenpflichtige Aufrufe, die Kosten werden nach jedem Aufruf angezeigt. Ausgabenlimit der Sitzung: {cap}."
-      cost_unpriced: "Zwei Aufrufe beim Anbieter. Dieses Modell gibt keine Preise an: HarnessLab berechnet ihre Kosten nicht, und das Ausgabenlimit der Sitzung zählt sie nicht mit."
-      no_text: "Kein Urteil: Keine der beiden Antworten enthält Text zum Vergleichen (nur Nachdenken, oder die Ausgabereserve wurde während des Nachdenkens erreicht)."
+      no_text: "Kein Urteil: Keine der beiden Antworten enthält Text zum Vergleichen."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "Texte der RAG-Werkstatt unlesbar (content/rag_lab.yaml): Korrigieren Sie die Datei und laden Sie die Seite dann neu."
