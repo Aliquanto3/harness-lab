@@ -376,3 +376,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:44 · S7 · dev · fini, PR #363, 598 tests ciblés, E2E verts ; second avis lancé (Haiku) · 1ec71b12
 - 2026-12-29 21:44 · S11 · dev · fini, PR #364, 397 tests ciblés, E2E 197/197 ; second avis lancé (Haiku) · 001249bf
 - 2026-12-29 21:44 · S8 · dev · lancé (Sonnet), hl-w3, empilé sur S7 · 1ec71b12
+- 2026-12-29 21:44 · S24 · mesure et fiche · lancé (Opus), hl-w11, empilé sur S11 · 001249bf
