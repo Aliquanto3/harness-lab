@@ -1218,17 +1218,14 @@ def test_twice_zero_has_no_verdict_when_a_lane_did_not_complete():
     assert ended[f"{request_id}.b"]["twice_zero_text"] is None
 
 
-def test_twice_zero_with_a_priced_cloud_model_says_the_cost_before_and_no_cause_after():
+def test_twice_zero_with_a_priced_cloud_model_names_no_cause_after():
     provider = _ByTemperature(
         {
             0.0: sse(delta(content="Salut"), delta(content=" toi"), delta("stop")),
         }
     )
     session = _cloud_session("groq", provider)
-    cost = session.lab_state()["twice_zero"]["cost_text"]
-    cap = session.cfg.max_session_usd
-    assert cost.startswith("Deux appels payants, coût affiché après chaque appel.")
-    assert f"{cap:.2f}".replace(".", ",") in cost and "Plafond de dépense" in cost
+    assert "twice_zero" not in session.lab_state()  # S6: the page asks the witness only
     before = len(provider.requests)
     _, first, second = _twice_zero(session)
     bodies = [json.loads(r.content) for r in provider.requests[before:]]
@@ -1265,19 +1262,6 @@ def test_twice_zero_is_refused_when_the_cloud_model_does_not_take_the_temperatur
         session.llm_compare("Bonjour", SCREEN, SCREEN, twice_zero=True)
     assert "ne laisse pas régler la température" in str(refused.value.reason_text)
     assert session.state == "idle" and len(provider.requests) == before
-    # The page's reason for the grey button is the sampling's own « Non réglable » one.
-    assert session.lab_state()["sampling"]["supported"]["temperature"]
-
-
-def test_twice_zero_announces_no_cost_for_a_local_model_and_an_uncounted_one_without_prices():
-    assert booted_session(FakeEngine())._lab_twice_zero() == {"cost_text": None}
-    # Review K4: a cloud model without declared prices still sends two calls; the page says
-    # so before the click, and that the session's cap does not count them (CAP-4).
-    free = _cloud_session("gemma", Provider(sse(delta(content="ok"), delta("stop"))))
-    cost = free.lab_state()["twice_zero"]["cost_text"]
-    assert cost.startswith("Deux appels au fournisseur.")
-    assert "ne déclare pas de prix" in cost and "plafond" in cost
-    assert "payants" not in cost
 
 
 def test_twice_zero_two_answers_without_text_give_no_identical_verdict():
@@ -1311,14 +1295,6 @@ def test_twice_zero_verdicts_in_english_and_german():
         assert different["twice_zero_text"].startswith(other)
         assert empty["twice_zero_text"].startswith(none)
         assert "{" not in identical["twice_zero_text"] + different["twice_zero_text"]
-
-
-def test_twice_zero_cost_note_in_english_and_german():
-    session = _cloud_session("groq", Provider(sse(delta(content="ok"), delta("stop"))))
-    for lang, start in (("en", "Two paid calls"), ("de", "Zwei kostenpflichtige Aufrufe")):
-        session.set_language(lang)
-        cost = session.lab_state()["twice_zero"]["cost_text"]
-        assert cost.startswith(start) and "{" not in cost
 
 
 def test_twice_zero_the_session_cap_refuses_b_once_a_reached_it():
@@ -2786,3 +2762,29 @@ def test_the_two_sub_tabs_hold_their_sections_in_order():
 def test_each_sub_tab_has_its_address():
     js = (_STATIC_DIR / "llm.js").read_text(encoding="utf-8")
     assert 'const TAB_HASH = { inside: "#dans-le-modele", around: "#autour-du-modele" };' in js
+
+
+def test_the_recorded_generation_is_the_declared_witness_s_and_served():
+    """S6: stage 4's example, the same file in every language, recorded in the witness."""
+    spec, invalid = config.load_config().llm_witness
+    assert invalid is None
+    client = _web(booted_session(FakeEngine()))
+    example = client.get("/api/llm_lab/generation_example").json()
+    assert example["model"] == {"id": spec.id, "sha256": spec.load_file.sha256}
+    assert example["prompt"] == "La capitale de la France est la ville de"
+    assert (example["a"]["temperature"], example["b"]["temperature"]) == (0.2, 1.5)
+    assert [t["text"] for t in example["a"]["tokens"]] == [" Paris", "."]
+    assert len(example["b"]["tokens"]) == llm_lab.COMPARE_TOKENS == 40
+    for token in example["a"]["tokens"] + example["b"]["tokens"]:
+        assert len(token["candidates"]) in (5, 6)  # a token drawn outside the five is added
+        assert sum(c["chosen"] for c in token["candidates"]) == 1
+        assert all(0.0 <= c["p"] <= 1.0 for c in token["candidates"])
+
+
+@pytest.mark.parametrize("written", [None, "{}", "pas du JSON"])
+def test_the_recorded_generation_absent_or_invalid_is_a_404(tmp_path, monkeypatch, written):
+    client = _web(booted_session(FakeEngine()))
+    if written is not None:
+        (tmp_path / "llm_generation_example.json").write_text(written, encoding="utf-8")
+    monkeypatch.setattr(config, "content_dir", lambda: tmp_path)
+    assert client.get("/api/llm_lab/generation_example").status_code == 404

@@ -1,0 +1,1937 @@
+{
+ "model": {
+  "id": "granite-4.0-350m-q8_0",
+  "sha256": "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36"
+ },
+ "prompt": "La capitale de la France est la ville de",
+ "a": {
+  "temperature": 0.2,
+  "status": "completed",
+  "tokens": [
+   {
+    "text": " Paris",
+    "candidates": [
+     {
+      "text": " Paris",
+      "p": 0.7736,
+      "p_sampled": 1.0,
+      "kept": true,
+      "chosen": true
+     },
+     {
+      "text": " Lyon",
+      "p": 0.0617,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Mon",
+      "p": 0.0192,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Marseille",
+      "p": 0.0189,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Str",
+      "p": 0.0164,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": false
+     }
+    ]
+   },
+   {
+    "text": ".",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.3753,
+      "p_sampled": 0.6657,
+      "kept": true,
+      "chosen": true
+     },
+     {
+      "text": ",",
+      "p": 0.3259,
+      "p_sampled": 0.3286,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.1449,
+      "p_sampled": 0.0057,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " et",
+      "p": 0.0332,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n",
+      "p": 0.0275,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": false
+     }
+    ]
+   }
+  ]
+ },
+ "b": {
+  "temperature": 1.5,
+  "status": "limit",
+  "tokens": [
+   {
+    "text": " Paris",
+    "candidates": [
+     {
+      "text": " Paris",
+      "p": 0.7736,
+      "p_sampled": 0.3297,
+      "kept": true,
+      "chosen": true
+     },
+     {
+      "text": " Lyon",
+      "p": 0.0617,
+      "p_sampled": 0.0611,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Mon",
+      "p": 0.0192,
+      "p_sampled": 0.0281,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Marseille",
+      "p": 0.0189,
+      "p_sampled": 0.0278,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Str",
+      "p": 0.0164,
+      "p_sampled": 0.0252,
+      "kept": true,
+      "chosen": false
+     }
+    ]
+   },
+   {
+    "text": ".",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.3753,
+      "p_sampled": 0.1782,
+      "kept": true,
+      "chosen": true
+     },
+     {
+      "text": ",",
+      "p": 0.3259,
+      "p_sampled": 0.1622,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.1449,
+      "p_sampled": 0.0945,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " et",
+      "p": 0.0332,
+      "p_sampled": 0.0354,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n",
+      "p": 0.0275,
+      "p_sampled": 0.0312,
+      "kept": true,
+      "chosen": false
+     }
+    ]
+   },
+   {
+    "text": " Paris",
+    "candidates": [
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.2087,
+      "p_sampled": 0.0602,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Paris",
+      "p": 0.1278,
+      "p_sampled": 0.0434,
+      "kept": true,
+      "chosen": true
+     },
+     {
+      "text": " La",
+      "p": 0.0896,
+      "p_sampled": 0.0342,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Elle",
+      "p": 0.0837,
+      "p_sampled": 0.0327,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Il",
+      "p": 0.0667,
+      "p_sampled": 0.0281,
+      "kept": true,
+      "chosen": false
+     }
+    ]
+   },
+   {
+    "text": " est",
+    "candidates": [
+     {
+      "text": " est",
+      "p": 0.5834,
+      "p_sampled": 0.1882,
+      "kept": true,
+      "chosen": true
+     },
+     {
+      "text": " a",
+      "p": 0.1279,
+      "p_sampled": 0.0684,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.1085,
+      "p_sampled": 0.0613,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " se",
+      "p": 0.0258,
+      "p_sampled": 0.0235,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " était",
+      "p": 0.0149,
+      "p_sampled": 0.0163,
+      "kept": true,
+      "chosen": false
+     }
+    ]
+   },
+   {
+    "text": " prés",
+    "candidates": [
+     {
+      "text": " l",
+      "p": 0.1901,
+      "p_sampled": 0.0918,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " le",
+      "p": 0.1508,
+      "p_sampled": 0.0786,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " également",
+      "p": 0.1269,
+      "p_sampled": 0.0701,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " situ",
+      "p": 0.1235,
+      "p_sampled": 0.0688,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " la",
+      "p": 0.1155,
+      "p_sampled": 0.0658,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " prés",
+      "p": 0.0002,
+      "p_sampled": 0.001,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "ente",
+    "candidates": [
+     {
+      "text": "ente",
+      "p": 0.8728,
+      "p_sampled": 0.5616,
+      "kept": true,
+      "chosen": true
+     },
+     {
+      "text": "id",
+      "p": 0.0433,
+      "p_sampled": 0.0758,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "idi",
+      "p": 0.0196,
+      "p_sampled": 0.0447,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "erv",
+      "p": 0.0157,
+      "p_sampled": 0.0385,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ence",
+      "p": 0.0148,
+      "p_sampled": 0.037,
+      "kept": true,
+      "chosen": false
+     }
+    ]
+   },
+   {
+    "text": " attire",
+    "candidates": [
+     {
+      "text": " à",
+      "p": 0.1943,
+      "p_sampled": 0.1032,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " sur",
+      "p": 0.1912,
+      "p_sampled": 0.1021,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " en",
+      "p": 0.1758,
+      "p_sampled": 0.0965,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " dans",
+      "p": 0.1645,
+      "p_sampled": 0.0924,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " au",
+      "p": 0.0949,
+      "p_sampled": 0.064,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " attire",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " international",
+    "candidates": [
+     {
+      "text": " des",
+      "p": 0.163,
+      "p_sampled": 0.0611,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " le",
+      "p": 0.0906,
+      "p_sampled": 0.0413,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " les",
+      "p": 0.072,
+      "p_sampled": 0.0354,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " beaucoup",
+      "p": 0.0719,
+      "p_sampled": 0.0354,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " une",
+      "p": 0.0532,
+      "p_sampled": 0.0289,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " international",
+      "p": 0.0038,
+      "p_sampled": 0.005,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " surface",
+    "candidates": [
+     {
+      "text": "lement",
+      "p": 0.1559,
+      "p_sampled": 0.0472,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.1305,
+      "p_sampled": 0.0419,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " et",
+      "p": 0.108,
+      "p_sampled": 0.0369,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0898,
+      "p_sampled": 0.0326,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "is",
+      "p": 0.0798,
+      "p_sampled": 0.0302,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " surface",
+      "p": 0.0,
+      "p_sampled": 0.0001,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " vent",
+    "candidates": [
+     {
+      "text": " tourist",
+      "p": 0.1015,
+      "p_sampled": 0.018,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " de",
+      "p": 0.0853,
+      "p_sampled": 0.016,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.071,
+      "p_sampled": 0.0142,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0445,
+      "p_sampled": 0.0104,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " et",
+      "p": 0.0412,
+      "p_sampled": 0.0099,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " vent",
+      "p": 0.0001,
+      "p_sampled": 0.0001,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "ir",
+    "candidates": [
+     {
+      "text": ",",
+      "p": 0.0817,
+      "p_sampled": 0.0133,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0451,
+      "p_sampled": 0.0089,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " des",
+      "p": 0.0262,
+      "p_sampled": 0.0062,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "uri",
+      "p": 0.0256,
+      "p_sampled": 0.0061,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ral",
+      "p": 0.0238,
+      "p_sampled": 0.0058,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ir",
+      "p": 0.0005,
+      "p_sampled": 0.0004,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " are",
+    "candidates": [
+     {
+      "text": " de",
+      "p": 0.0578,
+      "p_sampled": 0.0098,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0529,
+      "p_sampled": 0.0092,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.0465,
+      "p_sampled": 0.0084,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " et",
+      "p": 0.0375,
+      "p_sampled": 0.0073,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " la",
+      "p": 0.0356,
+      "p_sampled": 0.0071,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " are",
+      "p": 0.0001,
+      "p_sampled": 0.0001,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " cass",
+    "candidates": [
+     {
+      "text": "nt",
+      "p": 0.0266,
+      "p_sampled": 0.0045,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0167,
+      "p_sampled": 0.0033,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0165,
+      "p_sampled": 0.0033,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "nd",
+      "p": 0.0147,
+      "p_sampled": 0.003,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " a",
+      "p": 0.0137,
+      "p_sampled": 0.0029,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " cass",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " highlighted",
+    "candidates": [
+     {
+      "text": "ero",
+      "p": 0.0437,
+      "p_sampled": 0.0111,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ée",
+      "p": 0.0436,
+      "p_sampled": 0.0111,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "é",
+      "p": 0.0424,
+      "p_sampled": 0.0109,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ation",
+      "p": 0.0412,
+      "p_sampled": 0.0107,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "on",
+      "p": 0.0367,
+      "p_sampled": 0.0099,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " highlighted",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " adjud",
+    "candidates": [
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.069,
+      "p_sampled": 0.0083,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " by",
+      "p": 0.0442,
+      "p_sampled": 0.0062,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0308,
+      "p_sampled": 0.0048,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.012,
+      "p_sampled": 0.0026,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " de",
+      "p": 0.0119,
+      "p_sampled": 0.0026,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " adjud",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "ulous",
+    "candidates": [
+     {
+      "text": "ic",
+      "p": 0.3313,
+      "p_sampled": 0.0449,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ication",
+      "p": 0.1178,
+      "p_sampled": 0.0226,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "icated",
+      "p": 0.0822,
+      "p_sampled": 0.0177,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "icate",
+      "p": 0.0484,
+      "p_sampled": 0.0125,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ged",
+      "p": 0.0219,
+      "p_sampled": 0.0073,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ulous",
+      "p": 0.0001,
+      "p_sampled": 0.0002,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " sectors",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.0509,
+      "p_sampled": 0.0062,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.0213,
+      "p_sampled": 0.0035,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " and",
+      "p": 0.0209,
+      "p_sampled": 0.0034,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0133,
+      "p_sampled": 0.0025,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.0072,
+      "p_sampled": 0.0017,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " sectors",
+      "p": 0.0004,
+      "p_sampled": 0.0003,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " déc",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.1729,
+      "p_sampled": 0.0178,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.0373,
+      "p_sampled": 0.0064,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0243,
+      "p_sampled": 0.0048,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.0214,
+      "p_sampled": 0.0044,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " and",
+      "p": 0.02,
+      "p_sampled": 0.0042,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " déc",
+      "p": 0.0003,
+      "p_sampled": 0.0002,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "aron",
+    "candidates": [
+     {
+      "text": "ided",
+      "p": 0.1925,
+      "p_sampled": 0.0418,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "is",
+      "p": 0.1075,
+      "p_sampled": 0.0284,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "isions",
+      "p": 0.0748,
+      "p_sampled": 0.0223,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ide",
+      "p": 0.0481,
+      "p_sampled": 0.0166,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ision",
+      "p": 0.044,
+      "p_sampled": 0.0156,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "aron",
+      "p": 0.0012,
+      "p_sampled": 0.0015,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " foes",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.0713,
+      "p_sampled": 0.0078,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0459,
+      "p_sampled": 0.0059,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.0145,
+      "p_sampled": 0.0027,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " commerce",
+      "p": 0.0123,
+      "p_sampled": 0.0024,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.0077,
+      "p_sampled": 0.0018,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " foes",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " diss",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.1433,
+      "p_sampled": 0.0145,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " and",
+      "p": 0.0272,
+      "p_sampled": 0.0048,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.0226,
+      "p_sampled": 0.0042,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.0165,
+      "p_sampled": 0.0034,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0143,
+      "p_sampled": 0.0031,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " diss",
+      "p": 0.0002,
+      "p_sampled": 0.0002,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " te",
+    "candidates": [
+     {
+      "text": "idents",
+      "p": 0.3848,
+      "p_sampled": 0.0736,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "olute",
+      "p": 0.1117,
+      "p_sampled": 0.0322,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ident",
+      "p": 0.0573,
+      "p_sampled": 0.0207,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "im",
+      "p": 0.0551,
+      "p_sampled": 0.0201,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ensions",
+      "p": 0.0484,
+      "p_sampled": 0.0185,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " te",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " and",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.0478,
+      "p_sampled": 0.0063,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0255,
+      "p_sampled": 0.0041,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.0137,
+      "p_sampled": 0.0027,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "at",
+      "p": 0.0108,
+      "p_sampled": 0.0023,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "lection",
+      "p": 0.0072,
+      "p_sampled": 0.0018,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " and",
+      "p": 0.004,
+      "p_sampled": 0.0012,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " trade",
+    "candidates": [
+     {
+      "text": " trade",
+      "p": 0.0117,
+      "p_sampled": 0.0026,
+      "kept": true,
+      "chosen": true
+     },
+     {
+      "text": " technology",
+      "p": 0.011,
+      "p_sampled": 0.0025,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0104,
+      "p_sampled": 0.0024,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " commerce",
+      "p": 0.0094,
+      "p_sampled": 0.0022,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " the",
+      "p": 0.0084,
+      "p_sampled": 0.0021,
+      "kept": true,
+      "chosen": false
+     }
+    ]
+   },
+   {
+    "text": " causing",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.3414,
+      "p_sampled": 0.0347,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.0344,
+      "p_sampled": 0.0075,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.0246,
+      "p_sampled": 0.006,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " commerce",
+      "p": 0.0224,
+      "p_sampled": 0.0056,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " and",
+      "p": 0.0185,
+      "p_sampled": 0.005,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " causing",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " world",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.0601,
+      "p_sampled": 0.0078,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " and",
+      "p": 0.0217,
+      "p_sampled": 0.004,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " the",
+      "p": 0.0213,
+      "p_sampled": 0.0039,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0208,
+      "p_sampled": 0.0038,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " commerce",
+      "p": 0.0186,
+      "p_sampled": 0.0036,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " world",
+      "p": 0.0017,
+      "p_sampled": 0.0007,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "Events",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.0656,
+      "p_sampled": 0.0105,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " commerce",
+      "p": 0.0549,
+      "p_sampled": 0.0093,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "'s",
+      "p": 0.0404,
+      "p_sampled": 0.0076,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " trade",
+      "p": 0.0365,
+      "p_sampled": 0.0071,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " economy",
+      "p": 0.0311,
+      "p_sampled": 0.0064,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "Events",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " since",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.2357,
+      "p_sampled": 0.024,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " and",
+      "p": 0.0552,
+      "p_sampled": 0.0091,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0223,
+      "p_sampled": 0.005,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.021,
+      "p_sampled": 0.0048,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ",",
+      "p": 0.0186,
+      "p_sampled": 0.0044,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " since",
+      "p": 0.0001,
+      "p_sampled": 0.0002,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " Th",
+    "candidates": [
+     {
+      "text": " the",
+      "p": 0.0846,
+      "p_sampled": 0.0113,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ",
+      "p": 0.0625,
+      "p_sampled": 0.0093,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " its",
+      "p": 0.0561,
+      "p_sampled": 0.0086,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0477,
+      "p_sampled": 0.0077,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ancient",
+      "p": 0.0182,
+      "p_sampled": 0.0041,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Th",
+      "p": 0.0001,
+      "p_sampled": 0.0001,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "erg",
+    "candidates": [
+     {
+      "text": " century",
+      "p": 0.1815,
+      "p_sampled": 0.0225,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ",
+      "p": 0.1222,
+      "p_sampled": 0.0173,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "re",
+      "p": 0.0238,
+      "p_sampled": 0.0058,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ir",
+      "p": 0.018,
+      "p_sampled": 0.0048,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "é",
+      "p": 0.0138,
+      "p_sampled": 0.004,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "erg",
+      "p": 0.0001,
+      "p_sampled": 0.0002,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "occ",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.0533,
+      "p_sampled": 0.0074,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "al",
+      "p": 0.0215,
+      "p_sampled": 0.0041,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ",
+      "p": 0.0204,
+      "p_sampled": 0.0039,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "o",
+      "p": 0.019,
+      "p_sampled": 0.0037,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "us",
+      "p": 0.0159,
+      "p_sampled": 0.0033,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "occ",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " twentieth",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.0538,
+      "p_sampled": 0.0069,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ",
+      "p": 0.0162,
+      "p_sampled": 0.0031,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0154,
+      "p_sampled": 0.003,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " of",
+      "p": 0.0132,
+      "p_sampled": 0.0027,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "us",
+      "p": 0.0124,
+      "p_sampled": 0.0026,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " twentieth",
+      "p": 0.0001,
+      "p_sampled": 0.0001,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " ting",
+    "candidates": [
+     {
+      "text": " century",
+      "p": 0.6353,
+      "p_sampled": 0.0915,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "cent",
+      "p": 0.0389,
+      "p_sampled": 0.0142,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " centuries",
+      "p": 0.0218,
+      "p_sampled": 0.0097,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " cent",
+      "p": 0.0201,
+      "p_sampled": 0.0091,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Century",
+      "p": 0.0164,
+      "p_sampled": 0.008,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ting",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " an",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.3078,
+      "p_sampled": 0.033,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " century",
+      "p": 0.0992,
+      "p_sampled": 0.0155,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".\n\n",
+      "p": 0.0319,
+      "p_sampled": 0.0073,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " centuries",
+      "p": 0.0307,
+      "p_sampled": 0.0071,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " of",
+      "p": 0.0146,
+      "p_sampled": 0.0043,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " an",
+      "p": 0.0011,
+      "p_sampled": 0.0008,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " instance",
+    "candidates": [
+     {
+      "text": " century",
+      "p": 0.1501,
+      "p_sampled": 0.0173,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0472,
+      "p_sampled": 0.008,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ",
+      "p": 0.0327,
+      "p_sampled": 0.0063,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " era",
+      "p": 0.0272,
+      "p_sampled": 0.0055,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " the",
+      "p": 0.0111,
+      "p_sampled": 0.003,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " instance",
+      "p": 0.0006,
+      "p_sampled": 0.0004,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " aut",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.157,
+      "p_sampled": 0.0188,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " of",
+      "p": 0.089,
+      "p_sampled": 0.0129,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " the",
+      "p": 0.044,
+      "p_sampled": 0.0081,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " in",
+      "p": 0.0316,
+      "p_sampled": 0.0065,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ",
+      "p": 0.0201,
+      "p_sampled": 0.0048,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " aut",
+      "p": 0.0001,
+      "p_sampled": 0.0001,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "Double",
+    "candidates": [
+     {
+      "text": " a",
+      "p": 0.0485,
+      "p_sampled": 0.0081,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "on",
+      "p": 0.0365,
+      "p_sampled": 0.0067,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " the",
+      "p": 0.033,
+      "p_sampled": 0.0063,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " of",
+      "p": 0.0288,
+      "p_sampled": 0.0057,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "ore",
+      "p": 0.0237,
+      "p_sampled": 0.005,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "Double",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " Economy",
+    "candidates": [
+     {
+      "text": " century",
+      "p": 0.0873,
+      "p_sampled": 0.0103,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " the",
+      "p": 0.0649,
+      "p_sampled": 0.0084,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": ".",
+      "p": 0.0421,
+      "p_sampled": 0.0063,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " of",
+      "p": 0.0164,
+      "p_sampled": 0.0034,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " ",
+      "p": 0.0133,
+      "p_sampled": 0.0029,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Economy",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": "Does",
+    "candidates": [
+     {
+      "text": " Agreement",
+      "p": 0.243,
+      "p_sampled": 0.0488,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Treat",
+      "p": 0.0695,
+      "p_sampled": 0.0212,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Development",
+      "p": 0.0648,
+      "p_sampled": 0.0202,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Declaration",
+      "p": 0.0613,
+      "p_sampled": 0.0195,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Act",
+      "p": 0.0467,
+      "p_sampled": 0.0162,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "Does",
+      "p": 0.0,
+      "p_sampled": 0.0,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   },
+   {
+    "text": " compliance",
+    "candidates": [
+     {
+      "text": ".",
+      "p": 0.0752,
+      "p_sampled": 0.0091,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " the",
+      "p": 0.0511,
+      "p_sampled": 0.007,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": "<|end_of_text|>",
+      "p": 0.0183,
+      "p_sampled": 0.0035,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " Paris",
+      "p": 0.0174,
+      "p_sampled": 0.0034,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " France",
+      "p": 0.0167,
+      "p_sampled": 0.0033,
+      "kept": true,
+      "chosen": false
+     },
+     {
+      "text": " compliance",
+      "p": 0.0001,
+      "p_sampled": 0.0001,
+      "kept": true,
+      "chosen": true
+     }
+    ]
+   }
+  ]
+ }
+}

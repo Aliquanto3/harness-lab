@@ -7,9 +7,9 @@ intro_text: >-
   Un LLM (Large Language Model, grand modèle de langage) est le modèle qui écrit le texte.
   Ici, aucune brique : ni prompt système, ni historique, ni outil, ni mémoire. On regarde ce
   que fait le modèle lui-même : découper le texte en tokens, les transformer en vecteurs,
-  puis produire une réponse, token par token. L'Entrée et la Sortie calculent avec
+  puis produire une réponse, token par token. L'Entrée, la Sortie et la Génération calculent avec
   le modèle témoin, un petit modèle fixe ; la Transformation montre des mesures faites à l'avance
-  dans ce même modèle ; la génération et « Autour du modèle » emploient le modèle actif de
+  dans ce même modèle ; « Autour du modèle » emploie le modèle actif de
   l'atelier, sans toucher à sa conversation.
 change_model_text: "Changer de modèle dans l'atelier"
 active_model_text: "Modèle actif"
@@ -84,23 +84,18 @@ sections:
       - "La fenêtre est la mémoire de travail du modèle : ce qu'il lit et ce qu'il écrit y occupent la même place. Si le prompt la remplit, il ne reste rien pour répondre."
   generation:
     title_text: "Génération"
-    intro_text: >-
-      Le modèle actif répond au texte de l'étape 1, sous les réglages de l'étape 3, un token à
-      la fois : chaque token tiré est relu pour tirer le suivant.
+    intro_text: "Le modèle témoin continue le texte de l'étape 1 deux fois, sous deux réglages, un token à la fois : chaque token tiré est relu pour tirer le suivant."
     questions_text:
       - "Pourquoi la réponse arrive-t-elle token par token ?"
       - "Le modèle aurait-il pu choisir un autre token à cet endroit ?"
       - "Deux réglages différents donnent-ils deux réponses différentes ?"
     answers_text:
       - "Parce que chaque token dépend de ceux qui précèdent : le modèle ne peut calculer le suivant qu'une fois le précédent tiré."
-      - "Oui, le tirage est au hasard parmi les candidats. Cliquez sur une puce pour voir les autres candidats et leur probabilité."
-      - "Souvent oui : les réglages changent les candidats gardés et leur chance d'être tirés. À température 0, un modèle local donne toujours la même réponse ; un fournisseur cloud ne le garantit pas."
+      - "Oui, le tirage est au hasard parmi les candidats. Passez la souris sur un mot généré pour voir les autres candidats et leur probabilité."
+      - "Souvent oui : les réglages changent les candidats gardés et leur chance d'être tirés. À température 0, le modèle témoin prend toujours le token le plus probable."
   reasoning:
     title_text: "Raisonnement"
-    intro_text: >-
-      Un modèle qui raisonne écrit d'abord une réflexion, puis sa réponse. Les deux sont des
-      tokens produits de la même façon. Pour le voir, cochez « Raisonner avant de répondre » à
-      l'étape 4, dans « Dans le modèle », puis cliquez sur « Générer ».
+    intro_text: "Un modèle qui raisonne écrit d'abord une réflexion, puis sa réponse. Les deux sont des tokens produits de la même façon. Pour le voir, cochez « Raisonner avant de répondre » ci-dessous, puis cliquez sur « Envoyer ce prompt » à la partie B."
     questions_text:
       - "Où le modèle « réfléchit »-il ?"
       - "La réflexion coûte-t-elle des tokens, comme la réponse ?"
@@ -484,7 +479,7 @@ stages:
     running_text: "Le moteur tire un token…"
     reading_text: "Le moteur lit les probabilités du token suivant, sans en tirer…"
     end_text: "Le moteur a tiré son token de fin : pour lui, le texte s'arrête là. Rien à ajouter."
-    raw_text: "Ici, le moteur lit le texte tel quel, sans gabarit de chat : il le prolonge. « Générer » (étape 4) le lit comme un message et y répond."
+    raw_text: "Ici, le moteur lit le texte tel quel, sans gabarit de chat : il le prolonge, comme à l'étape 4. La partie B, « Autour du modèle », l'envoie comme un message, et le modèle y répond."
     limit_text: "64 tokens ajoutés au plus : retirez-en un, ou changez le texte."
     step_token_text: "Candidats du token tiré par le moteur : {texte}."
     help_text: "Ce que fait ce réglage"
@@ -571,7 +566,6 @@ sampling:
     Mode essentiel : seule la température agit. Les autres réglages sont mis à leur valeur
     neutre, sans effet, tant que vous êtes en mode essentiel ; « Complet » les montre et
     reprend vos valeurs.
-  unsupported_text: "Non réglable"
   settings:
     temperature:
       label_text: "Température"
@@ -598,7 +592,9 @@ sampling:
         probable ; 0 n'écarte rien.
 
 reading:
-  empty_text: "Générez une réponse à l'étape 4, dans « Dans le modèle » : le prompt rendu par le gabarit du modèle apparaîtra ici."
+  empty_text: "Cliquez sur « Envoyer ce prompt » : le texte exact reçu par le modèle actif s'affichera ici."
+  send_text: "Envoyer ce prompt"
+  send_note_text: "Le modèle actif reçoit le texte de l'Entrée (étape 1, « Dans le modèle »), habillé par son gabarit, puis y répond."
   rendered_label_text: "Prompt rendu par le gabarit (texte exact envoyé au modèle)"
   body_label_text: "Corps JSON envoyé au fournisseur (le gabarit est appliqué chez lui)"
   # Correctif nuit du 2026-10-01 : `token_noun` compose `tokens_text` deux fois.
@@ -636,7 +632,6 @@ generation:
   legend_text: >-
     Les couleurs (bleu, orange) alternent d'une puce à l'autre sans rien signifier : elles
     séparent seulement un token de son voisin.
-  sent_summary_text: "Voir le prompt envoyé au modèle"
   status:
     completed: "Réponse terminée."
     cancelled: "Génération arrêtée."
@@ -672,10 +667,6 @@ reasoning:
     other: "Réserve de sortie : {reserve} tokens quand le modèle raisonne."
 
 candidates:
-  toggle_text: "Montrer les tokens candidats"
-  help_text: >-
-    Pour chaque token produit, les cinq tokens que le modèle jugeait les plus probables à cet
-    endroit. Survolez une puce, donnez-lui le focus ou cliquez dessus.
   title_text: "Candidats du token {index}"
   probability_text: "probabilité du modèle"
   chance_text: "chance d'être tiré : {chance}"
@@ -711,24 +702,26 @@ distribution:
     candidats gardés seulement : une approximation, fidèle tant que ce reste est petit.
 
 compare:
-  title_text: "Comparer les réglages"
-  intro_text: >-
-    Le même prompt, généré deux fois : A avec les réglages de l'étape 3, B avec ceux
-    ci-dessous. Un seul modèle tourne sur le processeur : B commence quand A a fini.
-    « Arrêter » arrête les deux.
-  b_settings_text: "Réglages B"
-  button_text: "Comparer les réglages"
-  running_text: "Comparaison en cours : A, puis B…"
-  lane_a_text: "A"
-  lane_b_text: "B"
+  subtitle_text: "le même texte, deux réglages"
+  tag_text: "Réel · {modele}"
+  example_tag_text: "Exemple · enregistré avec Granite 4.0 350M"
+  example_note_text: "Deux textes enregistrés avec Granite 4.0 350M, A à la température 0,2 et B à 1,5, sans top-k, top-p ni min-p : les curseurs ne les changent pas, et ce n'est pas le calcul de votre texte."
+  missing_text: "Génération indisponible : le modèle témoin ne peut pas calculer. La raison est à l'étape 3, Sortie."
+  head_text: "Texte de l'Entrée, continué deux fois :"
+  example_head_text: "Texte de l'exemple, continué deux fois :"
+  no_prompt_text: "(aucun texte : écrivez-en un à l'étape 1)"
+  lane_a_text: "Réglage A"
+  lane_b_text: "Réglage B"
+  shared_text: "Les réglages A sont ceux de l'étape 3 : les modifier ici les modifie là-haut, et inversement."
+  essential_text: "Top-k, top-p, min-p : sans effet en mode « Essentiel » (bouton « Complet » à l'étape 3)."
+  same_text: "A et B ont les mêmes réglages : seul le hasard du tirage peut les distinguer."
+  hover_text: "Passez la souris sur un mot généré, atteignez-le au clavier ou touchez-le : ses concurrents et leur probabilité s'affichent."
+  running_text: "Génération en cours : A, puis B…"
   waiting_text: "En attente de la fin de A."
   empty_text: "Rien pour l'instant."
-  # K4: « Deux fois à température 0 ».
+  limit_text: "Texte coupé à la longueur maximale de la comparaison."
   twice_zero_button_text: "Deux fois à température 0"
-  twice_zero_intro_text: >-
-    Le même prompt, généré deux fois, A puis B, avec les réglages de l'étape 3 et la
-    température à 0 : les réglages B ci-dessus ne servent pas. Le verdict, sous les deux
-    réponses, dit si elles sont identiques ou à partir de quel mot elles diffèrent.
+  twice_zero_intro_text: "Le même texte, A puis B, avec les réglages A et la température à 0 : les réglages B ne servent pas. Le verdict, sous les deux textes, dit s'ils sont identiques ou à partir de quel mot ils diffèrent."
   twice_zero_running_text: "Deux générations à température 0 : A, puis B…"
   twice_zero_verdict_label_text: "Verdict :"
 
