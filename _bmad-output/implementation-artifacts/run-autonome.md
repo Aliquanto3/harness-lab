@@ -90,3 +90,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:29 · S4 · second-avis · lancé (Haiku) · 086e092f
 - 2026-12-29 14:29 · S37 · dev · lancé (Opus) · 979233c2
 - 2026-12-29 14:30 · S16 · review · passe 1 (Opus) : 2 medium corrigés (Échap, résumé hors écran), 3 low corrigés, 1 reporté à S17 ; bannière « Annuler » sous le tiroir à régler en S17 · 0f534441
+- 2026-12-29 14:31 · S1 · review · passe 1 (Opus) : aucun Important, 2 low corrigés, E2E other_models vert · 5561de94
