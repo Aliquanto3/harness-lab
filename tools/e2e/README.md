@@ -574,15 +574,14 @@ Vérifications ajoutées aux scénarios existants :
   coché sur le faux llama-server (gabarit Qwen3.5) : réserve de 1 536, le couloir « Réflexion »
   contient « Je réfléchis. » et le couloir « Réponse » la réponse. Capture
   `54-llm-nu-chargement-raisonnement.jpg`. Incrément 4 : sur le faux cloud A puis sur le faux llama-server,
-  « Montrer les tokens candidats » est grisé, sa raison nomme le fournisseur ou « llama-server »,
+  la page n'a plus de case « tokens candidats » (S6) ; la raison du refus nomme le fournisseur ou « llama-server »,
   et un appel direct qui les demande reçoit 409 (l'affichage des candidats passe par pytest :
   aucun moteur en processus dans le parcours). (7) Retour au faux cloud A, puis `/llm` dit « aucune
   mémoire sur ce poste ».
-- Restes du 2026-10-01, dans `llm_screen` : sur le faux cloud A, une comparaison A/B sur
-  « Bonjour [lent] » (0,4 s par fragment) : deux requêtes au faux fournisseur, température 0,2
-  puis 1,2 ; « Arrêter » de la page pressé dès le premier fragment de B : A « Réponse
-  terminée. », B « Génération arrêtée. » dans sa colonne, « Générer » et « Comparer » de nouveau
-  actifs.
+- S6, dans `llm_screen` (`_lab_generation`) : l'étape 4 sur le témoin, sans requête au fournisseur
+  du modèle actif. Témoin absent : l'exemple enregistré, pourquoi A s'arrête et B est coupé. Témoin
+  factice : A puis B, candidats au survol, au clavier et au toucher, fermés par un appui ailleurs,
+  « Arrêter » pendant A puis pendant B, « Deux fois à température 0 », second onglet à 390 px.
 - `llm_live` (restes du 2026-10-01), juste après `llm_screen`, sans moteur en processus : des
   `page.route` remplacent `/api/llm_lab` (la vraie réponse, candidats disponibles, réglages tous
   permis), `/api/llm_lab/distribution` (calculée par la vraie `candidates.distribution`) et
@@ -591,7 +590,7 @@ Vérifications ajoutées aux scénarios existants :
   token (largeurs = `p` et chance), le curseur top-k (lignes grisées « écarté », `p` inchangé),
   trois mouvements rapides (le dernier gagne), la température (la chance bouge, pas `p`), le
   schéma de la fenêtre (prompt à 250/1 000 de sa part, réponse à 1/500 puis 3/500 de la réserve)
-  et le clic sur une puce (ses candidats à l'étape 3, la puce marquée). Capture
+  et les puces du modèle actif, sans candidats depuis S6. Capture
   `65-llm-nu-distribution-vivante.jpg`.
 
 ## Atelier MCP (story 6 du 2026-09-30)

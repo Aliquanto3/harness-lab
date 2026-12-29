@@ -247,10 +247,12 @@ class CompareText(_Strict):
     shared_text: str
     essential_text: str
     same_text: str
+    read_text: str
     hover_text: str
     running_text: str
     waiting_text: str
     empty_text: str
+    end_text: str
     limit_text: str
     twice_zero_button_text: str
     twice_zero_intro_text: str
@@ -956,6 +958,7 @@ class GenerationExample(_Strict):
     stage 4 when it cannot calculate. No text of the interface: the same in every language."""
 
     model: RecordedModel
+    takes: int = Field(ge=1)  # the recordings made, this one chosen among them
     prompt: str
     a: RecordedLane
     b: RecordedLane

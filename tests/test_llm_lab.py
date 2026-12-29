@@ -1389,6 +1389,37 @@ def test_compare_route_refused_outside_idle_validated_and_stopped_whole():
     assert stopped.state == "idle"
 
 
+@pytest.mark.parametrize("when", ["a_done", "b_opens"])
+def test_stop_between_a_and_b_keeps_a_and_writes_nothing_in_b(when):
+    """Review S6: « Arrêter » as A gives its last token, or as B opens its call."""
+
+    class Stopping(FakeEngine):
+        armed = 0
+
+        def complete(self, *args, **kwargs):
+            if self.armed:
+                self.armed += 1
+            if self.armed == 3 and when == "b_opens":
+                session.stop()
+            yield from super().complete(*args, **kwargs)
+            if self.armed == 2 and when == "a_done":
+                session.stop()
+
+    engine = Stopping(output="Oui")
+    session = booted_session(engine)
+    engine.armed = 1
+    mark = get_journal().last_seq()
+    request_id = session.llm_compare("Bonjour", SCREEN, SCREEN)
+    session.join()
+    lab = [e for e in get_journal().events_since(mark) if e.context_id == "llm"]
+    ended = [e.payload for e in lab if e.kind == "llm_generation_ended"]
+    assert [e["request_id"] for e in ended] == [f"{request_id}.a", f"{request_id}.b"]
+    assert ended[1]["status"] == "cancelled"
+    lanes = [e.payload["request_id"] for e in lab if e.kind == "llm_token"]
+    assert lanes == [f"{request_id}.a"] * 3
+    assert session.state == "idle"
+
+
 def test_stop_during_b_keeps_a_completed_and_ends_b_cancelled():
     """Restes du 2026-10-01 (story 5, IA3 and BH10): « Arrêter » while B runs, A done."""
     engine = FakeEngine(output="Oui", delay=0.01)
@@ -2775,6 +2806,10 @@ def test_the_recorded_generation_is_the_declared_witness_s_and_served():
     assert (example["a"]["temperature"], example["b"]["temperature"]) == (0.2, 1.5)
     assert [t["text"] for t in example["a"]["tokens"]] == [" Paris", "."]
     assert len(example["b"]["tokens"]) == llm_lab.COMPARE_TOKENS == 40
+    assert example["takes"] == 8
+    for lang in ("fr", "en", "de"):  # chosen among 8 tries, texts of 40 tokens: said
+        said = llm_lab.load_lab_content(lang).compare
+        assert " 8 " in said.example_tag_text and " 40 " in said.limit_text
     for token in example["a"]["tokens"] + example["b"]["tokens"]:
         assert len(token["candidates"]) in (5, 6)  # a token drawn outside the five is added
         assert sum(c["chosen"] for c in token["candidates"]) == 1

@@ -3,6 +3,7 @@
   "id": "granite-4.0-350m-q8_0",
   "sha256": "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36"
  },
+ "takes": 8,
  "prompt": "La capitale de la France est la ville de",
  "a": {
   "temperature": 0.2,

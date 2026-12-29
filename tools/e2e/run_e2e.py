@@ -15798,8 +15798,16 @@ def _lab_generation(r: Run) -> None:
     _goto_lab(r)
     tag = page.locator("#generation-tag")
     button = page.locator("#compare-button")
+    expect(page.locator("#compare-a .lane-token")).to_have_count(2, timeout=10_000)
+    statuses = [page.inner_text(f"#compare-{x} .compare-lane-status") for x in ("a", "b")]
     r.check(
-        "EXEMPLE" in tag.inner_text().upper()
+        "token de fin" in statuses[0] and "40 tokens" in statuses[1],
+        "exemple : pourquoi A s'arrête tôt et B est coupé",
+        str(statuses),
+    )
+    r.check(
+        "8 ESSAIS" in tag.inner_text().upper()
+        and "EXEMPLE" in tag.inner_text().upper()
         and _lane_text(page, "a") == " Paris."
         and _lane_tokens(page, "b") == 40
         and page.inner_text("#compare-prompt") == _FRANCE
@@ -15810,6 +15818,17 @@ def _lab_generation(r: Run) -> None:
         "« Générer » grisé avec sa raison",
         f"{tag.inner_text()} · {_lane_text(page, 'a')!r} · {page.inner_text('#compare-note')}",
     )
+    # The example never answered: the page is ready and its buttons work all the same.
+    page.route("**/api/llm_lab/generation_example", lambda route: None)
+    _goto_lab(r)
+    _lab_tab(page, "around")
+    _lab_tab(page, "inside")
+    r.check(
+        _lane_tokens(page, "a") == 0 and page.locator("#llm-step-button").is_enabled(),
+        "exemple sans réponse : la page est utilisable",
+    )
+    page.unroute("**/api/llm_lab/generation_example")
+    _goto_lab(r)
     page.locator("#compare-a .lane-token").first.hover()
     expect(page.locator("#candidates-popover")).to_be_visible(timeout=5000)
     r.check(
@@ -15889,6 +15908,17 @@ def _lab_generation(r: Run) -> None:
             f"{hovered} · {tabbed}",
         )
 
+        # Kept open by a click: the pointer passing over another token leaves it.
+        page.locator("#compare-a .lane-token").nth(3).click()
+        page.locator("#compare-a .lane-token").first.hover()
+        kept = page.inner_text("#candidates-title")
+        page.locator("#compare-a-title").click()
+        r.check(
+            kept == "Candidats du token 4" and popover.is_hidden(),
+            "clic : candidats gardés au survol d'un autre token, fermés par un clic ailleurs",
+            kept,
+        )
+
         # A changed text never shows the other text's columns; typed back, they return.
         page.fill("#llm-prompt", _MONTHS)
         gone = _lane_tokens(page, "a") == 0 and page.inner_text("#compare-prompt") == _MONTHS
@@ -15913,6 +15943,14 @@ def _lab_generation(r: Run) -> None:
             expect(other.locator("#compare-b .lane-token")).to_have_count(5, timeout=15_000)
             other.locator("#compare-a .lane-token").first.tap()
             expect(other.locator("#candidates-popover")).to_be_visible(timeout=5000)
+            # Another token tapped: it alone is open; a tap elsewhere closes the candidates.
+            other.locator("#compare-a .lane-token").nth(2).tap()
+            one_open = other.locator(".lane-token[aria-expanded='true']").count() == 1
+            other.locator("#compare-a-title").tap()
+            expect(other.locator("#candidates-popover")).to_be_hidden(timeout=5000)
+            other_closed = one_open and (
+                other.locator(".lane-token[aria-expanded='true']").count() == 0
+            )
             narrow = other.evaluate(
                 "document.documentElement.scrollWidth - document.documentElement.clientWidth"
             )
@@ -15921,7 +15959,10 @@ def _lab_generation(r: Run) -> None:
             r.check(
                 page.inner_text("#compare-prompt") == _FRANCE
                 and _lane_tokens(page, "a") == 5
-                and page.inner_text("#compare-a .compare-lane-status") == "Réponse terminée."
+                and page.inner_text("#compare-a .compare-lane-status").startswith(
+                    "Le modèle a tiré son token de fin"
+                )
+                and other_closed
                 and narrow <= 0
                 and tops[1] > tops[0],
                 "second onglet : ses colonnes à lui ; au toucher les candidats ; à 390 px les"

@@ -1422,13 +1422,13 @@ function renderCompareSettings() {
   for (const name of SAMPLING_ORDER) box.append(samplingRow(name, store.valuesB, "compare", changed, false));
 }
 
-// What each lane sends: in essential mode B's other settings are set aside too.
 // `llm{n}.a` → "a", `llm{n}.b` → "b", anything else → null.
 function compareLane(requestId) {
   const match = /\.(a|b)$/.exec(requestId || "");
   return match ? match[1] : null;
 }
 
+// What each lane sends: in essential mode B's other settings are set aside too.
 function laneSampling(lane) {
   if (lane === "a") return outputSampling();
   const essential = (store.view || loadView()) !== "full";
@@ -1438,7 +1438,8 @@ function laneSampling(lane) {
 function renderSameSettings() {
   if (!store.values || !store.valuesB) return;
   const [a, b] = LANES.map(laneSampling);
-  $("compare-same").hidden = SAMPLING_ORDER.some((name) => a[name] !== b[name]);
+  // The recorded texts do not follow the sliders: nothing to say of them there.
+  $("compare-same").hidden = exampleMode() || SAMPLING_ORDER.some((name) => a[name] !== b[name]);
 }
 
 function renderCompareActions() {
@@ -1468,6 +1469,7 @@ function renderCompare(force = false) {
     ? [text("compare.example_note_text"), text("compare.missing_text")].join(" ")
     : "";
   renderCompareActions();
+  renderSameSettings();
   if (!force && shown === store.compareShown) return;
   store.compareShown = shown;
   store.pinned = null;
@@ -1490,12 +1492,18 @@ function exampleLane(id) {
   const lane = store.example[id];
   return {
     sampling: null,
-    status: "",
+    status: laneEndText(lane.status),
     error: false,
     ended: true,
     impact: null,
     tokens: lane.tokens.map((token, index) => ({ ...token, index })),
   };
+}
+
+// Why a text stops there: the end token drawn, or the comparison's length.
+function laneEndText(status) {
+  if (status === "completed") return text("compare.end_text");
+  return status === "limit" ? text("compare.limit_text") : text(`generation.status.${status}`);
 }
 
 function laneNodes(id) {
@@ -1563,9 +1571,8 @@ function laneEvent(envelope) {
     }
     return;
   } else if (envelope.kind === "llm_generation_ended") {
-    const status = p.status === "limit" ? text("compare.limit_text") : text(`generation.status.${p.status}`);
     Object.assign(lane, {
-      status: [status, p.message_text].filter(Boolean).join(" "),
+      status: [laneEndText(p.status), p.message_text].filter(Boolean).join(" "),
       error: p.status === "error",
       ended: true,
       impact: run.twice ? p : null, // K4: each column's footprint, as before
@@ -1647,7 +1654,7 @@ async function fetchGenerationExample() {
   } catch {
     store.example = null; // the lanes stay empty, the note still says why
   }
-  renderCompare(true);
+  renderCompare();
 }
 
 // ---------- story 5 (2026-09-30): the window diagram of section B ----------
@@ -2015,9 +2022,13 @@ function bindCandidates(chip, p) {
   chip.setAttribute("role", "button");
   chip.setAttribute("aria-haspopup", "dialog");
   const show = () => showCandidates(chip, p);
-  chip.addEventListener("mouseenter", show);
-  chip.addEventListener("focus", show);
-  chip.addEventListener("mouseleave", () => store.pinned !== chip && hideCandidates());
+  // A click keeps a token's candidates open: the pointer passing over another token leaves them.
+  chip.addEventListener("mouseenter", () => !store.pinned && show());
+  chip.addEventListener("focus", () => {
+    if (store.pinned !== chip) store.pinned = null;
+    show();
+  });
+  chip.addEventListener("mouseleave", () => !store.pinned && hideCandidates());
   chip.addEventListener("blur", () => store.pinned !== chip && hideCandidates());
   const toggle = () => {
     store.pinned = store.pinned === chip ? null : chip;
@@ -2039,6 +2050,9 @@ function showCandidates(chip, p) {
   const box = $("candidates-popover");
   for (const other of document.querySelectorAll("[aria-describedby='candidates-popover']")) {
     other.removeAttribute("aria-describedby");
+  }
+  for (const other of document.querySelectorAll(".lane-token[aria-expanded='true']")) {
+    other.setAttribute("aria-expanded", "false");
   }
   chip.setAttribute("aria-describedby", "candidates-popover");
   chip.setAttribute("aria-expanded", "true");
@@ -2175,8 +2189,8 @@ function applyEnvelope(envelope) {
     stepEvent(envelope.kind, p);
     return;
   }
-  // S5: a generation of stage 4 (the active model's) replaces the session's memory of the
-  // witness's candidates.
+  // S5: a generation, of stage 4 or of part B, replaces the session's memory of the
+  // candidates: the OUTPUT reads them again when a setting moves, and says so.
   if (envelope.kind === "llm_generation_started") store.dist.lost = true;
   if (compareLane(p.request_id || envelope.step_id)) {
     compareEvent(envelope);
@@ -2451,7 +2465,6 @@ async function main() {
     renderCompare(); // S6: the lanes of another text go, and come back with it
   });
   buildSteppers();
-  await fetchGenerationExample(); // S6: stage 4 without the witness
   await startTransfo(); // S9: drawn before the page says it is ready
   bindTabs();
   structured = createStructured({ store, text, post, busyReason, anyPending, renderBusy }); // G5
@@ -2476,7 +2489,14 @@ async function main() {
       hideCandidates();
     }
   });
+  // A press elsewhere (a finger has no Escape) closes the candidates kept open.
+  document.addEventListener("pointerdown", (event) => {
+    if (!store.pinned || event.target.closest(".has-candidates, #candidates-popover")) return;
+    store.pinned = null;
+    hideCandidates();
+  });
   store.lastSeq = body.seq;
+  fetchGenerationExample(); // S6: never awaited, the page works without it
   document.body.dataset.labReady = "true";
   openPrimerFromHash();
   setTabFromHash(); // S4: after the content, so that a section's link lands on it
