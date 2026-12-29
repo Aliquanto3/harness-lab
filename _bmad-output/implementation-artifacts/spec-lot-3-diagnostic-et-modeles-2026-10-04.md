@@ -39,8 +39,8 @@ context:
 | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----------|--------------|---------------------------|----------------|
 | Règle 1 | blob Ollama + modèle servi par Ollama dont `gguf_path` = ce blob | une carte, « 2 sources » | N/A |
-| Règle 2 | deux fichiers : même taille à l'octet, arch, basename, size_label | une carte | N/A |
-| Règle 3 | HF Q4_K_M et Ollama `quantization_level` Q4_K_M, mêmes basename/finetune/version/size_label | une carte | N/A |
+| Règle 2 (retirée par S19, 2026-12-29) | deux fichiers : même taille à l'octet, arch, basename, size_label | une carte | N/A |
+| Règle 3 (retirée par S19, 2026-12-29) | HF Q4_K_M et Ollama `quantization_level` Q4_K_M, mêmes basename/finetune/version/size_label | une carte | N/A |
 | Quantif. ≠ | Q4_K_M et Q8_0 du même modèle | deux cartes | N/A |
 | Champ absent | `general.version` absent d'un côté | deux cartes | prudence |
 | État agrégé | une source active, une incompatible | pastille « Actif » | N/A |

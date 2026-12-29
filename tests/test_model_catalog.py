@@ -1015,12 +1015,22 @@ def test_a_served_model_of_unknown_memory_has_no_weight(tmp_path):
 
 
 def test_a_card_of_several_sources_says_from(tmp_path):
-    """Two files of the same model (same base name, size and quantization), 2 and 4 Gio:
-    the smallest weighs the card, « À partir de », each source has its own « Choisir »."""
-    same = {"general.finetune": "Instruct", "general.version": "3.2"}
-    small = _kv_file(tmp_path / "a" / "Llama-3.2-3B-Q4_K_M.gguf", 2 * catalog.GIB, **same)
-    large = _kv_file(tmp_path / "b" / "Llama-3.2-3B-Q4_K_M.gguf", 4 * catalog.GIB, **same)
-    [card] = _session_cards(_budget_session(8192), [_file(small), _file(large)])
+    """One file, HarnessLab's to load (2 752 Mio) or in Ollama's memory already (6 Gio): the
+    smallest weighs the card, « À partir de »."""
+    blob = _kv_file(tmp_path / "blobs" / "sha256-abc", 2 * catalog.GIB)
+    served = ModelCandidate(
+        source="server",
+        status="server",
+        server_url="http://127.0.0.1:11434",
+        name="llama3.2:3b",
+        engine="ollama",
+        ref="ollama/llama3.2:3b",
+        provider="Ollama",
+        gguf_path=str(blob),
+        resident=True,
+        served_bytes=6 * catalog.GIB,
+    )
+    [card] = _session_cards(_budget_session(8192), [_file(blob), served])
     assert len(card["source_values"]) == 2
     assert card["weight"] == "medium"
     assert card["weight_hint_text"].startswith("À partir de 34 % de la mémoire réservée")
