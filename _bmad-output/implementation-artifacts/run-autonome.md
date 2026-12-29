@@ -421,3 +421,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:32 · S8 · review · CI : 1 échec sans lien avec S8 (test_turn_cache, l'heure injectée change de minute entre la préparation et le tour), quart relancé ; test à figer dans le petit lot final · 1875587e
 - 2026-12-29 23:34 · Z4 · CI · verte · 53cbd57c
 - 2026-12-29 23:34 · Z4 · fusion · PR #367 MERGED · 3a57e600
+- 2026-12-29 23:34 · Z4 · fusionnée · PR #367 · 3a57e600
