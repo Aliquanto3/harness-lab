@@ -18,7 +18,8 @@ date: 2026-12-29
 | `barre_du_bas`, raison de ‹ (masqué par le précédent) | une brique défilée hors du panneau comptée comme recouverte | vérification | rectangle coupé par les ancêtres à défilement |
 | `annex_language`, « France » | tokens de la phrase mesurée (S9), en français par nature | vérification | `.llm-transfo-token` et les tokens d’exemple de l’Entrée (S5) écartés |
 | `rag_lab_tree`, bouton OTLP | `display: inline-flex` l'emporte sur `hidden` | application | règle `[hidden]` dans `pages.css` |
-| `rag_lab_decision`, option cloud ; tout le parcours | les clés du poste entraient dans HarnessLab | poste | `stack.py` retire les variables de clé de `harness-lab.toml` |
+| `rag_lab_decision`, option cloud sans clé | la raison n'est écrite que sur la ligne sélectionnée | vérification | ligne cliquée, option grisée et raison exigées |
+| même contrôle, selon le poste | les clés du poste entraient dans HarnessLab (contrôle sauté avec une clé) | poste | `stack.py` retire les variables de clé de `harness-lab.toml` |
 | `test_public_server_discovery_…` | le faux serveur répond avant le contrôle « pas encore contacté » | test | réponse retenue (PR 352) |
 | `test_compression_variants` (CI) | tour lancé avant le chargement du nouveau compresseur | test | `session.join()` (PR 352) |
 | `test_list_during_a_tool_call_…` (CI) | « listing » dit avant que `resources/list` soit tracé | test | attente de son départ (PR 352) |
