@@ -2559,12 +2559,17 @@ function setSeqExpanded(on) {
   focused?.focus();
 }
 
-// Z6: the frame of the views takes a tab stop only while it has something to scroll to.
+// Z6: the frame of the views takes a tab stop, and says it scrolls, only while it does (narrow
+// page: `overflow-x: auto`). The views are watched too: they grow when drawn, after the frame.
 function keepFrameReachable(frame) {
-  new ResizeObserver(() => {
-    if (frame.scrollWidth > frame.clientWidth) frame.tabIndex = 0;
+  const watch = new ResizeObserver(() => {
+    const scrolls = getComputedStyle(frame).overflowX === "auto" && frame.scrollWidth > frame.clientWidth;
+    if (scrolls) frame.tabIndex = 0;
     else frame.removeAttribute("tabindex");
-  }).observe(frame);
+    $("rag-views-hint").hidden = !scrolls;
+  });
+  watch.observe(frame);
+  watch.observe($("rag-views"));
 }
 
 async function main() {

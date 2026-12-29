@@ -1009,6 +1009,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # Languages (1/5): the language of the content sent to the model, `fr` by default;
         # changed only on an empty conversation (`set_language`).
         self._language = self.cfg.language
+        self._first_language = self._language  # Z6: the journal's, before any `language_changed`
         # Languages (2/5): the interface's texts, read at the first `ui_texts()` in the
         # session's language, again after a change of language.
         self._ui_texts: UiTexts | None = None
@@ -13347,10 +13348,16 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         with self._lock:
             state, reason_text = self.state, self.reason_text
         events = [e for e in journal.all_events() if e.seq <= tip]
-        # Z6: a run made before a change of language is not drawn again, its texts and its
-        # excerpts being the former language's.
-        changed = max((e.seq for e in events if e.kind == "language_changed"), default=0)
-        events = [e for e in events if e.seq > changed]
+        # Z6: only a run made in the language in force is drawn again: another's texts and
+        # excerpts are in its own language. It comes back with that language.
+        language = self._first_language
+        by_language: dict[str, list[Any]] = {}
+        for e in events:
+            if e.kind == "language_changed":
+                language = e.payload["language"]
+            else:
+                by_language.setdefault(language, []).append(e)
+        events = by_language.get(language, [])
         return {
             "catalog": self._with_install_offers(catalog.payload()) if catalog else None,
             "default_pipeline": rag_lab.default_pipeline(self.cfg).model_dump(),

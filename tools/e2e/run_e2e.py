@@ -19191,12 +19191,27 @@ def _rag_lab_narrow(r: Run) -> None:
     page = r.page
     _goto_rag_lab(r)
     frame = page.locator("#rag-views-frame")
+    hint = page.locator("#rag-views-hint")
     expect(frame).not_to_have_attribute("tabindex", "0")
+    expect(hint).to_be_hidden()
     try:
+        # Opened narrow: the views are drawn after the frame is watched, nothing is resized.
+        page.set_viewport_size({"width": 390, "height": 800})
+        page.goto("about:blank")
+        _goto_rag_lab(r)
+        expect(frame).to_have_attribute("tabindex", "0", timeout=5000)
+        expect(hint).to_be_visible()
+        r.check(
+            "défiler vers la droite" in hint.inner_text(),
+            "390 px, page ouverte étroite : les vues défilent au clavier, et c'est dit",
+            hint.inner_text(),
+        )
         for projection in (False, True):
             page.set_viewport_size({"width": 1280, "height": 800})
             if projection:
                 _toggle_projection(page)
+            expect(frame).not_to_have_attribute("tabindex", "0")
+            expect(hint).to_be_hidden()
             page.set_viewport_size({"width": 390, "height": 800})
             mode = "projection" if projection else "normal"
             expect(frame).to_have_attribute("tabindex", "0", timeout=5000)
@@ -20345,11 +20360,13 @@ def _rag_eval_exercise(r: Run) -> None:
         and trap.locator(".rag-eval-trap-verdict").count() == 0,
         "Évaluer : « Recommencer » efface les réponses et recache les verdicts, piège compris",
     )
-    # The three answered: everything the rest of the scenario reads is there.
+    # The three answered: everything the rest of the scenario reads is there. The trap shown
+    # is read again from the server (`playTrap`), its « Répondez-y d'abord » staying meanwhile.
     for index in range(3):
         page.click('#rag-eval-ex button[data-verdict="partly"]')
         if index < 2:
             page.click('#rag-eval-ex-nav [data-nav="next"]')
+    expect(trap.locator(".rag-eval-trap-verdict")).to_have_count(2, timeout=5000)
     r.check(
         min(told(covered)) > 0
         and judges_means.count() > 0
@@ -21032,11 +21049,12 @@ def s_rag_lab_rights(r: Run) -> None:
             "question sur le code : plus de passage, mais les copies contiennent encore le code",
         )
         page.locator('#rag-era-rebuild [data-architecture="graphrag"]').click()
-        expect(row("graph_communities")).to_contain_text("avec le code : 0", timeout=10_000)
-        expect(page.locator('#rag-era-rebuild [data-architecture="graphrag"]')).to_be_focused()
-        r.check(True, "Reconstruire : le focus reste sur le bouton pressé, redessiné")
         # GraphRAG (story 13) measures its places: rebuilt in memory, the code is gone.
         expect(row("graph_communities")).to_contain_text("avec le code : 0", timeout=10_000)
+        r.check(
+            page.evaluate("() => document.activeElement?.dataset.architecture") == "graphrag",
+            "Reconstruire : le focus reste sur le bouton pressé, redessiné",
+        )
         r.check(
             "effacé" in row("graph_communities").inner_text()
             and "effacé" in row("graph_entities").inner_text()

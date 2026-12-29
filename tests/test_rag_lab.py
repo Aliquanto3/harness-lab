@@ -986,14 +986,24 @@ def test_state_catalog_default_chain_and_last_run(index):
     assert len(state["last_run"]) == len([e for e in events if e.kind.startswith("rag_lab_")])
 
 
-def test_a_run_made_before_a_language_change_is_not_drawn_again(index):
-    # Z6: its texts and excerpts are the former language's.
+def test_a_run_is_drawn_again_in_its_own_language_only(index):
+    # Z6: its texts and excerpts are its language's; back to it, nothing is lost.
     session, _ = ready(index)
     run(session)
-    assert session.rag_lab_state()["last_run"]
+    session.update_rag_lab("delete", "teletravail")
+    wait_idle(session)
+    french = session.rag_lab_state()
+    assert french["last_run"] and french["last_update"]
+
     session.set_language("en")
     state = session.rag_lab_state()
     assert state["last_run"] == [] and state["last_update"] == []
+
+    session.set_language("de")
+    session.set_language("fr")
+    state = session.rag_lab_state()
+    assert state["last_run"] == french["last_run"]
+    assert state["last_update"] == french["last_update"]
 
 
 def test_catalog_notes_say_what_a_run_would_meet(index):

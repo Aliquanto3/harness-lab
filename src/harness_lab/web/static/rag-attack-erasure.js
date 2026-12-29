@@ -104,7 +104,7 @@ function drawRebuildButtons() {
       return button;
     }),
   );
-  if (held) (erased ? box.querySelector(`[data-architecture="${held}"]`) : $("rag-era-sentinel"))?.focus();
+  if (held) (erased ? box.querySelector(`[data-architecture="${CSS.escape(held)}"]`) : $("rag-era-sentinel"))?.focus();
 }
 
 function rebuild(id) {

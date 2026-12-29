@@ -1605,6 +1605,7 @@ llm:
 rag:
   eval_table: "Tabelle"
   views_frame: "Ablauf und Architektur"
+  views_hint: "Nach rechts scrollen, um die ganze Architektur zu sehen."
   other_models_link:
     label: "In Weitere Modelle ansehen"
     label_for: "In Weitere Modelle ansehen: {model}"
