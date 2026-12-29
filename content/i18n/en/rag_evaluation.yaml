@@ -31,6 +31,7 @@ texts:
     next_text: Next question
     restart_text: Start again
     hidden_text: Hidden until you have answered in "Your turn to judge".
+    hidden_aggregates_text: The judges' averages are hidden until you have answered the {n} questions in "Your turn to judge".
   compare:
     title_text: 2. Which RAG answers best?
     hint_text: The same set of questions, for two ways of searching. A full bar is 1, the maximum.
@@ -191,6 +192,8 @@ texts:
     failed_text: 'The judgment failed: {reason}'
   traps:
     title_text: Four traps of judges
+    locked_text: 'This trap gives the verdicts on a question of the exercise: "{question}" Answer it first.'
+    locked_button_text: Answer this question
     hint_text: 'Four shipped cases, replayed from their recording: no model, no network.'
     badge_text: Recorded case, no call to the model
     failed_text: Trap not found.

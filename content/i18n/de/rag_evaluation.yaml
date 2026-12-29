@@ -31,6 +31,7 @@ texts:
     next_text: Nächste Frage
     restart_text: Neu beginnen
     hidden_text: Verborgen, bis Sie unter „Jetzt urteilen Sie“ geantwortet haben.
+    hidden_aggregates_text: Die Mittelwerte der Richter bleiben verborgen, bis Sie alle {n} Fragen unter „Jetzt urteilen Sie“ beantwortet haben.
   compare:
     title_text: 2. Welches RAG antwortet am besten?
     hint_text: Dieselben Fragen, zwei Arten zu suchen. Ein voller Balken ist 1, das Maximum.
@@ -192,6 +193,8 @@ texts:
     failed_text: 'Die Bewertung ist fehlgeschlagen: {reason}'
   traps:
     title_text: Vier Fallen der Richter
+    locked_text: 'Diese Falle verrät die Urteile zu einer Frage der Übung: „{question}“ Beantworten Sie sie zuerst.'
+    locked_button_text: Diese Frage beantworten
     hint_text: 'Vier gelieferte Fälle, aus ihrer Aufzeichnung wiedergegeben: kein Modell, kein Netz.'
     badge_text: Aufgezeichneter Fall, kein Modellaufruf
     failed_text: Falle nicht gefunden.

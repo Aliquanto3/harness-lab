@@ -15,7 +15,8 @@ const ev = {
   body: null, // the last answer of `/api/rag_lab/evaluation`
   runs: new Map(), // `question_id/preset` -> the finished run this page holds (lost at reload)
   sent: "", // the runs last sent, so that an unchanged list is not sent again
-  trap: null, // the trap shown
+  trap: null, // the trap chosen
+  trapLocked: false, // it shows no verdict: its question waits for the person's answer
   notice: null, // { text, error } of the last judgment asked
   busy: false,
   at: 0, // the question of the exercise shown
@@ -153,17 +154,16 @@ function agreementLine(role, judged, reference) {
   return line;
 }
 
-const toJudge = (row, criterion) =>
-  row.source === "recorded" &&
-  ev.body.exercise.some((x) => x.question_id === row.question_id && x.preset === row.preset && x.criterion === criterion && !ev.mine.has(x.question_id));
+// The exercise's questions the person has not answered yet: nothing in the page gives their verdicts.
+const waiting = () => ev.body.exercise.filter((x) => !ev.mine.has(x.question_id));
 
-function cellOf(criterion, cell, hidden) {
+// A recorded row whose verdicts would give the answer away: the exercise's own, on every criterion
+// (a faithfulness « no » says as much), and another architecture's which gave the same answer.
+const toJudge = (row) => row.source === "recorded" && waiting().some((x) => x.question_id === row.question_id && x.answer_text === row.answer_text);
+
+function cellOf(criterion, cell) {
   const td = el("td", "rag-eval-cell");
   td.dataset.criterion = criterion;
-  if (hidden) {
-    td.append(el("span", "rag-note", t("exercise.hidden_text")));
-    return td;
-  }
   if (!cell.applicable) {
     td.append(el("span", "rag-note", t("not_applicable_text")));
     return td;
@@ -202,7 +202,16 @@ function drawTable() {
       metrics.append(el("div", "rag-num", `${label} : ${value === null ? t("not_applicable_text") : number(value)}`));
     }
     tr.append(metrics);
-    for (const criterion of criteria) tr.append(cellOf(criterion, row.cells[criterion], toJudge(row, criterion)));
+    const covered = toJudge(row) ? criteria.filter((c) => row.cells[c].applicable) : [];
+    for (const criterion of criteria) {
+      if (!covered.includes(criterion)) tr.append(cellOf(criterion, row.cells[criterion]));
+      else if (criterion === covered[0]) {
+        const td = el("td", "rag-eval-cell rag-eval-hidden");
+        td.colSpan = covered.length;
+        td.append(el("span", "rag-note", t("exercise.hidden_text")));
+        tr.append(td);
+      }
+    }
     body.append(tr);
   }
   table.append(body);
@@ -217,7 +226,10 @@ function drawAggregates() {
     section.dataset.preset = preset;
     section.append(el("h4", "rag-cost-title", `${t("architecture_col_text")} ${preset}`));
     const list = el("ul", "rag-eval-agg-lines");
-    for (const a of aggregates.filter((x) => x.preset === preset)) {
+    // A judge's mean of 1 says « yes » to every question: the judges wait for the whole exercise.
+    const covered = waiting().some((x) => x.preset === preset);
+    if (covered) section.append(el("p", "rag-note rag-eval-hidden", t("exercise.hidden_aggregates_text", { n: ev.body.exercise.length })));
+    for (const a of aggregates.filter((x) => x.preset === preset && !(covered && /^(agreement_)?(local|cloud)$/.test(x.who)))) {
       const agreementOf = a.who.startsWith("agreement_");
       const measure = a.measure === "recall_at_k" ? t("recall_text", { k: "k" }) : a.measure === "reciprocal_rank" ? t("mrr_text") : t(`criteria.${a.measure}.label_text`);
       const who = a.who === "metric" ? "" : ` · ${t(`aggregates.who.${agreementOf ? a.who.slice(10) : a.who}`)}`;
@@ -609,9 +621,30 @@ function drawTrap(trap) {
   return parts;
 }
 
+// The exercise's question a trap would give away, `undefined` when there is none or it is answered.
+const lockOf = (id) => {
+  const question = ev.body.traps.find((x) => x.id === id)?.question_id;
+  return waiting().find((x) => x.question_id === question);
+};
+
+function drawLockedTrap(id, item) {
+  const box = $("rag-eval-trap");
+  const go = el("button", "rag-button-secondary", t("traps.locked_button_text"));
+  go.type = "button";
+  go.addEventListener("click", () => goTo(ev.body.exercise.indexOf(item)));
+  box.dataset.trap = id;
+  box.replaceChildren(el("p", "rag-note rag-eval-hidden", t("traps.locked_text", { question: item.question_text })), go);
+}
+
 async function playTrap(id) {
   ev.trap = id;
   drawTrapButtons();
+  const locked = lockOf(id);
+  ev.trapLocked = Boolean(locked);
+  if (locked) {
+    drawLockedTrap(id, locked);
+    return;
+  }
   let trap = null;
   const box = $("rag-eval-trap");
   try {
@@ -622,6 +655,7 @@ async function playTrap(id) {
   } catch {
     trap = null;
   }
+  if (ev.trap !== id || ev.trapLocked) return; // another trap, or « Recommencer », meanwhile
   box.dataset.trap = id;
   box.replaceChildren(...(trap ? drawTrap(trap) : [el("p", "rag-error", t("traps.failed_text"))]));
 }
@@ -670,6 +704,8 @@ function draw() {
   $("rag-eval-traps-title").textContent = t("traps.title_text");
   $("rag-eval-traps-hint").textContent = t("traps.hint_text");
   drawTrapButtons();
+  // An answer uncovers the trap shown, « Recommencer » covers it again.
+  if (ev.trap && Boolean(lockOf(ev.trap)) !== ev.trapLocked) playTrap(ev.trap);
   $("rag-eval-sheet-title").textContent = t("sheet.title_text");
   $("rag-eval-sheet").textContent = t("sheet.body_text");
 }

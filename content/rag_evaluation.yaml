@@ -31,6 +31,7 @@ texts:
     next_text: Question suivante
     restart_text: Recommencer
     hidden_text: Caché tant que vous n'avez pas répondu dans « À vous de juger ».
+    hidden_aggregates_text: Les moyennes des juges sont cachées tant que vous n'avez pas répondu aux {n} questions de « À vous de juger ».
   compare:
     title_text: 2. Quel RAG répond le mieux ?
     hint_text: Le même jeu de questions, pour deux façons de chercher. Une barre pleine vaut 1, le maximum.
@@ -192,6 +193,8 @@ texts:
     failed_text: 'Le jugement a échoué : {reason}'
   traps:
     title_text: Quatre pièges des juges
+    locked_text: 'Ce piège donne les verdicts d''une question de l''exercice : « {question} » Répondez-y d''abord.'
+    locked_button_text: Répondre à cette question
     hint_text: 'Quatre cas livrés, rejoués depuis leur enregistrement : aucun modèle, aucun réseau.'
     badge_text: Cas enregistré, aucun appel au modèle
     failed_text: Piège introuvable.

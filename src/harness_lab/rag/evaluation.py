@@ -129,6 +129,14 @@ class RecordedSet(_Strict):
             raise ValueError("a recorded set names its local and its cloud judge")
         return self
 
+    @model_validator(mode="after")
+    def _one_run_per_question_and_preset(self) -> RecordedSet:
+        keys = [(r.question_id, r.preset) for r in self.runs]
+        twice = sorted({k for k in keys if keys.count(k) > 1})
+        if twice:
+            raise ValueError(f"a question is recorded once per architecture: {twice}")
+        return self
+
 
 class Claim(_Strict):
     text: str = Field(min_length=1)
@@ -785,7 +793,15 @@ def listing(
         "table": build_table(content, lang, live, session_criteria=session_criteria),
         "exercise": exercise(content, lang),
         "compare": compare(content, lang),
-        "traps": [{"id": t.id, "kind": t.kind, "title_text": t.title_text} for t in content.traps],
+        "traps": [
+            {
+                "id": t.id,
+                "kind": t.kind,
+                "title_text": t.title_text,
+                "question_id": t.question_id,  # S30: a trap on an exercise question waits for it
+            }
+            for t in content.traps
+        ],
     }
 
 

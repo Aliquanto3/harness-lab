@@ -1042,6 +1042,34 @@ def test_an_exercise_on_a_run_without_a_reference_is_refused():
         ev.EvaluationContent.model_validate(raw)
 
 
+def test_a_question_recorded_twice_for_one_architecture_is_refused():
+    raw = ev.load_evaluation("fr").model_dump()
+    twice = next(r for r in raw["recorded"]["runs"] if r["question_id"] == "q_fact_badge")
+    raw["recorded"]["runs"].append(twice | {"answer_text": "Autre réponse."})
+    with pytest.raises(ValueError, match="once per architecture.*q_fact_badge.*dense"):
+        ev.EvaluationContent.model_validate(raw)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_page_can_tell_which_traps_give_an_exercise_answer_away(lang):
+    """S30: the page covers these until the person has answered (E2E `rag_lab_evaluate`)."""
+    body = ev.listing(lang)
+    assert {t["id"]: t["question_id"] for t in body["traps"]} == {
+        "two_judges": "q_fact_badge",
+        "variance": "q_temporal_taille",
+        "two_tools": "q_multi_crise",
+        "ranking": None,
+    }
+    # The hybrid search gave the exercise's own answer on the password: covered with it.
+    answers = {i["question_id"]: i["answer_text"] for i in body["exercise"]}
+    same = {
+        (r["question_id"], r["preset"])
+        for r in body["table"]["rows"]
+        if answers.get(r["question_id"]) == r["answer_text"]
+    }
+    assert same == {(q, "dense") for q in answers} | {("q_fact_pwd", "hybrid")}
+
+
 def test_the_bars_are_three_measures_of_the_two_searches_with_their_n():
     measures = ev.listing("fr")["compare"]
     assert [m["measure"] for m in measures] == ["recall_at_k", "accuracy", "faithfulness"]
