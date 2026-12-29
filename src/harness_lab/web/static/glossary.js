@@ -363,11 +363,12 @@ function docLink(target, label) {
 // A text node holding a documentation link and nothing else (its own paragraph).
 function linkNode(node) {
   const text = node.nodeValue;
-  DOC_CITATION.lastIndex = 0;
-  if (!text.includes("[[doc:") || !DOC_CITATION.test(text)) return false;
+  // `matchAll` reads a copy: no `lastIndex` to reset (a `test` before it would skip the match).
+  const matches = text.includes("[[doc:") ? [...text.matchAll(DOC_CITATION)] : [];
+  if (!matches.length) return false;
   const parts = document.createDocumentFragment();
   let last = 0;
-  for (const match of text.matchAll(DOC_CITATION)) {
+  for (const match of matches) {
     parts.append(text.slice(last, match.index), docLink(match[1], match[2]));
     last = match.index + match[0].length;
   }
