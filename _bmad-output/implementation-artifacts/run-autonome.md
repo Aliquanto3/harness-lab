@@ -306,3 +306,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:00 · Z3a · review · PR 352, trois tests instables corrigés, diff relu par l’orchestrateur · d3a33f0d
 - 2026-12-29 19:01 · Z3a · CI · verte · d3a33f0d
 - 2026-12-29 19:01 · Z3a · fusion · PR #352 MERGED · dff0f87e
+- 2026-12-29 19:01 · Poste · mémoire non paginée 8,0 Go (6,5 Go à 18:38), 10,0 Go libres ; deux autres programmes python sans fin arrêtés (revues S5 et S26 finies) · -
