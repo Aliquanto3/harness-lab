@@ -81,7 +81,7 @@ common:
     home: "Harness"
     diagnostic: "Models"
     llm: "LLM"
-    llm_title: "LLM workshop: inside the active model (tokens, vectors, token-by-token generation)"
+    llm_title: "LLM workshop: inside a model (tokens, vectors, token-by-token generation)"
     rag: "RAG"
     rag_title: "RAG workshop: search, then answer (chunking, embedding, vector database, search, reranking)"
     mcp: "MCP"
@@ -236,7 +236,7 @@ common:
     diagnostic_title: "Models: the installed models, their capabilities, download and the machine's diagnostic"
     meta:
       index: "HarnessLab, the Harness workshop: chat with a local model and add reasoning, memory, tools, RAG and guardrails brick by brick, to see what each one changes."
-      llm: "HarnessLab's LLM workshop: inside the active model, its tokens, its vectors and its token-by-token generation."
+      llm: "HarnessLab's LLM workshop: inside a model, its tokens, its vectors and its token-by-token generation."
       rag: "HarnessLab's RAG workshop: build a search chain (chunking, embedding, vector database, reranking), compare it, attack it and evaluate it."
       mcp: "HarnessLab's MCP workshop: the MCP protocol step by step, from the JSON-RPC handshake to a tool call."
       security: "HarnessLab security: risk matrix, active controls, full security journal and the harness's limits."
