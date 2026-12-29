@@ -186,3 +186,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:05 · S9 · review · passe 1 (Opus) : 6 medium corrigés (phrases qui disaient plus que la mesure) ; passe 2 ciblée (Sonnet) lancée · 998089ef
 - 2026-12-29 16:05 · S9 · recette · à faire par Anaël : trois formules de sa maquette reformulées pour coller aux mesures ; clarté des pas 2 et 3 ; mots allemands · -
 - 2026-12-29 16:05 · S5 · dev · lancé (Sonnet), empilé sur la branche de S9 · 998089ef
+- 2026-12-29 16:05 · S19 · second-avis · 1 medium (test), 4 low ; revue lancée (Opus) · 32e108a1
