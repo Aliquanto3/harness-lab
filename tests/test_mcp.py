@@ -82,9 +82,12 @@ class McpWeb:
         self.list_delay = 0.0  # before answering `tools/list`
         self.error: dict | None = None  # a JSON-RPC error answering `tools/call`
         self.sent: list[httpx2.Request] = []
+        self.hold: threading.Event | None = None  # until set, no request is answered
 
     async def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.sent.append(request)
+        while self.hold is not None and not self.hold.is_set():
+            await asyncio.sleep(0.01)
         if self.offline:
             raise httpx2.ConnectError("no route", request=request)
         if request.method != "POST":
@@ -280,8 +283,10 @@ def test_public_server_discovery_is_traced_and_weighs_in_the_gauge(loop, web):
     before = since(0, "context_preview")[-1].payload
     assert since(get_journal().last_seq(), "outbound_request") == []
     mark = get_journal().last_seq()
+    server.hold = threading.Event()  # an instant answer would end the connection first
     session.set_mcp_server("mslearn", True)
     assert node(session, "mcp.mslearn")["contact"] == "not_contacted"  # drawn, being contacted
+    server.hold.set()
 
     ended = wait_for(session, "mcp_connect_ended", mark)[-1]
 

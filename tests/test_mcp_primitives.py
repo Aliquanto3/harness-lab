@@ -1272,7 +1272,16 @@ def test_list_during_a_tool_call_keeps_its_own_scope(online):
     session, server = online(outputs=(call(f"{PUBLIC}__ping"), "Voilà."))
     server.hang |= {"resources/list"}
     session.set_mcp_server(PUBLIC, False)
+    reconnect = get_journal().last_seq()
     switch_on(session, state="listing")
+
+    def first_list_sent() -> bool:  # « listing » is said before its request is traced
+        return any(
+            json.loads(e.payload["body"] or "{}").get("method") == "resources/list"
+            for e in since(reconnect, "outbound_request")
+        )
+
+    until(first_list_sent, "resources/list never sent")
     mark = get_journal().last_seq()
 
     def release(method: str) -> None:
