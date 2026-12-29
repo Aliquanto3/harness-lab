@@ -204,3 +204,5 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:19 · S17 · fusion · PR #336 MERGED · faa7c3f0
 - 2026-12-29 16:20 · S17 · recette · à faire par Anaël : lignes à deux niveaux, aide « Son nom ouvre sa carte », carte Hooks · -
 - 2026-12-29 16:22 · S14 · CI · verte · b34777a7
+- 2026-12-29 16:22 · S14 · fusion · PR #339 MERGED · 3b983b20
+- 2026-12-29 16:22 · S19 · review · passe 1 (Opus) : 1 high corrigé (deux modèles différents sur une carte), 1 medium corrigé ; contrôle ciblé (Haiku) lancé · 102f062d
