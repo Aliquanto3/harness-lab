@@ -417,3 +417,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:26 · S35 · review · passe 2 : 2 medium corrigés et mesurés, E2E 715/715 ; dernier contrôle (Haiku) en parallèle de la CI · b5ab8276
 - 2026-12-29 23:29 · S24 · dev · fini, PR #368, vrai 3B mesuré (premier clic 7,0 s, puis 1,2 à 1,5 s, pic 4 258 Mo), E2E verts ; second avis lancé (Haiku) · e276564c
 - 2026-12-29 23:29 · S35 · review · passe 3 ciblée : aucun medium, 5 low consignés (carte « Trio létal » sans marque de défilement, focus après fermeture de la question) ; fusion à la CI verte · b5ab8276
+- 2026-12-29 23:32 · Z6 · dev · fini, PR #369 : 7 points sur 8 traités, pastille non reproduite ; second avis lancé (Haiku) ; reste : annex_language en échec sur /llm (phrase française), page qui défile derrière la fiche, un échec intermittent de rag_lab_evaluate · f1ae99ac
