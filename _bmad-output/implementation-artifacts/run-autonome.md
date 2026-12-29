@@ -301,3 +301,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:53 · Z5 · dev · lancé (Opus) : en CI, des listes ou appels MCP attendent 10 s (tests/test_mcp_primitives.py, quart 3, depuis S34), PR 344 et 349 rouges ; défaut réel ou de test à établir · 162bcf45
 - 2026-12-29 18:57 · S31 · review · passe 1 : 2 high (tests périmés), 1 medium (voile clair en sombre) corrigés, E2E 224 dont 1 échec connu (J6) ; attend la fusion de S26, elle-même bloquée par Z5 · b8484b0a
 - 2026-12-29 18:57 · S13 · review · passe 2 ciblée lancée (Sonnet) · 7b2a185c
+- 2026-12-29 18:59 · S29 · dev · fini, 136 vérifications E2E, 0 échec · abe3653e
