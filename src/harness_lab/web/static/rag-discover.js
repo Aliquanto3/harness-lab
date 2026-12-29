@@ -117,8 +117,9 @@ function render() {
   const question = document.querySelector("#rag-panel-discover .rag-disc-question");
   question.textContent = text("default_question_text");
   $("rag-disc-next").replaceChildren(...withTabLinks($("rag-tabs"), text("discover.next_text")));
-  load();
+  // Not before the shell opened a tab (`show` then loads), nor while another tab is shown.
+  if (store.mounted && store.tab === "discover") load();
 }
 
 // `show`: the work copy may have changed in « Construire » since the last look.
-registerTab("discover", { render, show: () => store.content && load() });
+registerTab("discover", { render, show: load });
