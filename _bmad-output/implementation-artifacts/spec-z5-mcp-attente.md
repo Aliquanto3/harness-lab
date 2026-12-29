@@ -19,3 +19,4 @@ status: 'review'
 
 - `aclose` appelée avant le premier pas de `start` ne fait rien : la connexion s'ouvre ensuite sans propriétaire. Il faut deux intentions concurrentes, entre l'inscription dans `_mcp_conns` et l'envoi de `start` à la boucle. Lu dans le code, non reproduit.
 - `test_a_silent_list_ends_in_error_after_its_own_delay` règle `LIST_TIMEOUT_S` à 0,2 s avant d'ouvrir la première session : sur un poste chargé, la première liste peut expirer et `until` attend 30 s. Cause probable, non prouvée.
+- Fermeture d'une connexion déjà en cours : une fois, sous charge, `start()` a pris 5,04 s (`CLOSE_TIMEOUT_S`) au lieu de 2 s au plus. Non reproduit en 40 essais, cause inconnue, borné à 5 s.
