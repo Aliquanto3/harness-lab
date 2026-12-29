@@ -27128,12 +27128,24 @@ def s_other_models(r: Run) -> None:
     expect(aimed).to_have_count(1, timeout=20_000)
     r.check(
         aimed.get_attribute("data-key", timeout=5_000).startswith("embedding:")
-        and aimed.get_by_role("button", name=re.compile("Télécharger")).count() == 1
-        and aimed.evaluate("node => node === document.activeElement"),
-        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée "
-        "et focalisée",
+        and aimed.get_by_role("button", name=re.compile("^Télécharger")).count() == 1,
+        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée",
         aimed.get_attribute("data-key"),
     )
+    # S20: the link opens the card's detail; Escape gives the focus back to the card's name.
+    drawer = page.locator("#detail-drawer")
+    expect(drawer).to_be_visible(timeout=5_000)
+    name = aimed.locator(".om-open")
+    r.check(
+        drawer.locator("h2").inner_text() == name.inner_text()
+        and drawer.locator(".om-download").count() == 1
+        and "Sert à" in drawer.inner_text(),
+        "S20 : le lien direct ouvre le détail de la carte visée, avec « Télécharger »",
+        drawer.inner_text()[:200],
+    )
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden(timeout=5_000)
+    expect(name).to_be_focused(timeout=5_000)
     page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
     expect(page.locator("#other-models-root .om-card").first).to_be_visible(timeout=20_000)
     tabs = [page.locator(f"#models-tab-{name}") for name in ("llm", "other")]
@@ -27778,7 +27790,12 @@ def _other_models_content(r: Run) -> None:
         f"{shown.count()} / {len(rerank)}",
     )
     first = shown.first
-    text = first.inner_text()
+    first.locator(".om-open").click()  # S20: the rest of the card is in the shared drawer
+    drawer = page.locator("#detail-drawer")
+    expect(drawer).to_be_visible(timeout=5_000)
+    text = f"{first.inner_text()}\n{drawer.inner_text()}"
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden(timeout=5_000)
     r.check(
         all(m["state"] == "to_download" for m in rerank)
         and shown.locator(".om-download").count() == len(rerank)
@@ -27853,6 +27870,9 @@ def _other_models_content(r: Run) -> None:
         "J4 : l'erreur de la carte ne cite ni adresse ni dossier (détail au journal)",
         notice,
     )
+    # The notice comes with the failure, before `idle` and the list read again: waited for.
+    expect(card.locator(".om-stop")).to_have_count(0, timeout=10_000)
+    expect(card.locator(".om-download")).to_be_enabled(timeout=10_000)
     r.check(
         card.locator(".om-download").is_enabled() and card.locator(".om-stop").count() == 0,
         "J4 : téléchargement échoué : message d'erreur sur la carte, « Télécharger » de nouveau là",
@@ -27930,6 +27950,7 @@ def _other_models_content(r: Run) -> None:
         card.inner_text()[:200],
     )
     r.shot("48b-modeles-autres-cartes")
+    _om_batch_and_key(r)
     # 5. Projection: the tab keeps its cards; then German.
     _toggle_projection(page)
     r.check(
@@ -27954,6 +27975,69 @@ def _other_models_content(r: Run) -> None:
     finally:
         r.goto_app()
         _switch_language(r, "fr")
+
+
+def _om_batch_and_key(r: Run) -> None:
+    """S20: the total said before « Tout télécharger » and the key field of the Décision card.
+    Both intentions are answered in the browser: the shipped workshop's models and OpenRouter
+    are real addresses, which the tests never call (the queue is `test_download_all.py`'s)."""
+    page = r.page
+    band = page.locator("#other-models-root .om-batch")
+    batch = _om_registry(r)["batch"]
+    start = band.locator(".om-batch-start")
+    expect(start).to_be_visible(timeout=10_000)
+    r.check(
+        batch["count"] > 0
+        and band.locator(".om-batch-header").inner_text() == batch["header_text"],
+        "S20 : le nombre et la taille totale écrits avant « Tout télécharger »",
+        str(batch["header_text"]),
+    )
+    out = band.locator(".om-batch-out")
+    if batch["excluded"]:
+        out.locator("summary").click()
+        r.check(
+            all(x["reason_text"] in out.inner_text() for x in batch["excluded"]),
+            "S20 : les modèles non compris sont listés avec leur raison",
+            out.inner_text()[:300],
+        )
+        out.locator("summary").click()
+    sent: list[str] = []
+    keys: list[Any] = []
+    secret = "sk-or-v1-e2e-never-shown-0001"
+
+    def all_route(route: Any) -> None:
+        sent.append(route.request.url)
+        route.fulfill(json={"started": True, "reason_text": ""})
+
+    def key_route(route: Any) -> None:
+        keys.append(route.request.post_data_json)
+        route.fulfill(json={"key_set": True, "message_text": "Clé enregistrée pour OpenRouter."})
+
+    page.route("**/api/intentions/download_all", all_route)
+    page.route("**/api/intentions/set_provider_key", key_route)
+    try:
+        field = page.locator("#om-openrouter-key")
+        field.fill(secret)
+        start.dblclick()
+        expect(start).to_be_enabled(timeout=10_000)
+        r.check(
+            len(sent) == 1 and field.input_value() == secret,
+            "S20 : « Tout télécharger » envoie `download_all` ; la saisie en cours reste",
+            str(sent),
+        )
+        page.locator("#other-models-root .om-key-save").click()
+        card = _om_card(page, "decision:openrouter")
+        expect(card.locator(".om-notice")).to_contain_text("Clé enregistrée", timeout=10_000)
+        r.check(
+            keys == [{"provider": "openrouter", "key": secret}]
+            and field.input_value() == ""
+            and field.get_attribute("type") == "password"
+            and secret not in page.content(),
+            "S20 : la clé part par `set_provider_key`, puis n'est ni gardée ni réaffichée",
+        )
+    finally:
+        page.unroute("**/api/intentions/download_all")
+        page.unroute("**/api/intentions/set_provider_key")
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [

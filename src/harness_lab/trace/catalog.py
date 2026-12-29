@@ -123,6 +123,14 @@ class ActiveModel(BaseModel):
     server_url: str | None = None
 
 
+class DownloadBatchProgress(BaseModel):
+    """S20: the position of « Tout télécharger »."""
+
+    index: int
+    count: int
+    key: str  # the « Autres modèles » card being downloaded
+
+
 class SessionStatePayload(BaseModel):
     state: SessionState
     reason_text: str | None = None
@@ -137,6 +145,8 @@ class SessionStatePayload(BaseModel):
     # J7 review: during `download`, the `download_model` target in flight (`None` for a job
     # without one, e.g. `uv sync`); absent elsewhere.
     download_target: str | None = None
+    # S20: during a « Tout télécharger », its position; absent elsewhere.
+    download_batch: DownloadBatchProgress | None = None
 
 
 class ArchitectureNode(BaseModel):

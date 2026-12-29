@@ -430,6 +430,11 @@ session:
     by_hand: "Es wird nichts installiert. Um fortzufahren, kopieren Sie die Datei von Hand nach {folder} ({names}) und klicken Sie dann erneut auf die Schaltfläche zum Herunterladen."
     # Lot 5c-4: the room on the disk, checked before any download starts.
     disk_full: "Nicht genug Platz für das {noun}-Modell: {need} MB zum Herunterladen benötigt, {free} MB frei in {dest}. Schaffen Sie Platz und klicken Sie dann erneut auf die Schaltfläche zum Herunterladen."
+    batch_starting: "Alle herunterladen: Modelle nacheinander ({count})."
+    batch_progress: "{index} von {count} · {progress}"
+    batch_nothing: "Nichts in einem Schritt herunterzuladen: Die übrigen Modelle haben eine eigene Schaltfläche."
+    batch_noun: "nächste"
+    batch_disk_full: "Nicht genug Platz: insgesamt {need} MB herunterzuladen, {free} MB frei in {dest}. Nichts wurde gestartet. Schaffen Sie Platz und klicken Sie erneut auf „Alle herunterladen“."
   build:
     no_model: Der RAG-Baustein hat kein deklariertes Modell.
     model_missing: "Erstellung nicht möglich: Das Embedding-Modell ist nicht auf dem Arbeitsplatz. Klicken Sie zuerst auf „Embedding-Modell herunterladen“."
@@ -2707,6 +2712,17 @@ agent_eval:
 # J1 (lot J) `models/other_models.py`: the registry of the models that are no chat model
 # (`GET /api/other_models`): categories, roles, who uses each, why one is unavailable.
 other_models:
+  batch:
+    header_one: "{count} Modell herunterzuladen, insgesamt etwa {size}."
+    header_other: "{count} Modelle herunterzuladen, insgesamt etwa {size}."
+    size_gb: "{n} GB"
+    size_mb: "{n} MB"
+    position: "{index} von {count}: {name}"
+    excluded_licence: "Lizenz zu akzeptieren: Die Schaltfläche „Herunterladen“ bleibt auf der Karte."
+    excluded_cloud: "Rolle von der Entscheidungs-API von OpenRouter übernommen (Schlüssel gespeichert): Die Schaltfläche „Herunterladen“ bleibt auf der Karte."
+    done: "Alle herunterladen, heruntergeladene Modelle: {done} von {count}."
+    failed: "Fehlgeschlagen: {names}."
+    stopped: "Angehalten: Die fertigen Modelle bleiben."
   categories:
     embedding: Embedding
     reranking: Reranking
@@ -2751,7 +2767,7 @@ other_models:
     to_download_token: "Herunterzuladen: {size} MB. Braucht ein Hugging-Face-Token (Baustein Leitplanken) und die akzeptierte Lizenz von Meta."
     token_required: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
     extra_missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer oder führen Sie {command} aus."
-    key_missing: "Braucht einen OpenRouter-Schlüssel: Speichern Sie ihn im Reiter LLM, oder hinterlegen Sie ihn in der Umgebungsvariable {env} dieses Rechners."
+    key_missing: "Braucht einen OpenRouter-Schlüssel: Geben Sie ihn hier oder im Reiter LLM ein, oder hinterlegen Sie ihn in der Umgebungsvariable {env} dieses Rechners."
     fastembed_missing: "Das Paket fastembed ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
     fastembed_folder: "Kopieren Sie das Modell von Hand nach {folder}: HarnessLab lädt es nie herunter."
   active:

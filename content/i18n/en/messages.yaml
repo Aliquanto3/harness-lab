@@ -428,6 +428,11 @@ session:
     by_hand: "Nothing is installed. To continue, copy the file by hand into {folder} ({names}), then click “Download” again."
     # Lot 5c-4: the room on the disk, checked before any download starts.
     disk_full: "Not enough room for the {noun} model: {need} MB to download, {free} MB free in {dest}. Free some space, then click “Download” again."
+    batch_starting: "Download all: models one after the other ({count})."
+    batch_progress: "{index} of {count} · {progress}"
+    batch_nothing: "Nothing to download in one go: the remaining models have their own button."
+    batch_noun: "next"
+    batch_disk_full: "Not enough room: {need} MB to download in all, {free} MB free in {dest}. Nothing was started. Free some space, then click “Download all” again."
   build:
     no_model: The RAG brick has no declared model.
     model_missing: "Build impossible: the embedding model is not on the workstation. Click “Download” first."
@@ -2704,6 +2709,17 @@ agent_eval:
 # J1 (lot J) `models/other_models.py`: the registry of the models that are no chat model
 # (`GET /api/other_models`): categories, roles, who uses each, why one is unavailable.
 other_models:
+  batch:
+    header_one: "{count} model to download, about {size} in all."
+    header_other: "{count} models to download, about {size} in all."
+    size_gb: "{n} GB"
+    size_mb: "{n} MB"
+    position: "{index} of {count}: {name}"
+    excluded_licence: "Licence to accept: its “Download” button stays on its card."
+    excluded_cloud: "Role held by OpenRouter's decision API (key saved): its “Download” button stays on its card."
+    done: "Download all, models downloaded: {done} of {count}."
+    failed: "Failed: {names}."
+    stopped: "Stopped: the finished models stay."
   categories:
     embedding: Embedding
     reranking: Reranking
@@ -2748,7 +2764,7 @@ other_models:
     to_download_token: "To download: {size} MB. Needs a Hugging Face token (Guardrails brick) and Meta's licence accepted."
     token_required: "Hugging Face token required: install it from the Guardrails brick."
     extra_missing: "Not installed on this workstation: ask your trainer, or run {command}."
-    key_missing: "Needs an OpenRouter key: save it in the LLM tab, or set it in the {env} environment variable of this computer."
+    key_missing: "Needs an OpenRouter key: enter it here or in the LLM tab, or set it in the {env} environment variable of this computer."
     fastembed_missing: "The fastembed package is not installed on this workstation: ask your trainer."
     fastembed_folder: "Copy the model by hand into {folder}: HarnessLab never downloads it."
   active:

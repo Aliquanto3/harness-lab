@@ -2171,6 +2171,12 @@ diagnostic:
       rebuild_index_named: "Index des RAG-Bausteins mit {name} neu aufbauen"
       rebuild_index_note: "Der RAG-Baustein bleibt bis zum Ende des Neuaufbaus nicht verfügbar."
       make_active_not_idle: "Nur im Ruhezustand möglich: Warten Sie das Ende des laufenden Durchgangs oder Ladens ab."
+      batch_start: "Alle herunterladen"
+      batch_stop_named: "„Alle herunterladen“ anhalten"
+      batch_excluded: "Nicht in „Alle herunterladen“ enthalten ({count})"
+      batch_excluded_item: "{name}: {reason}"
+      batch_failed: "Der Download ist während „Alle herunterladen“ fehlgeschlagen. Details stehen im Ereignisprotokoll (unten in Orchestration)."
+      key_shared: "Derselbe Schlüssel wie im Reiter LLM: einmal eingegeben, gilt er auf beiden Seiten. Auf diesem Rechner gespeichert, nie angezeigt."
     undeclared:
       title: "Auf der Festplatte gefunden, nicht deklariert ({count})"
       help: "Diese Dateien liegen im Modellordner, aber keine Karte deklariert sie: HarnessLab verwendet sie nicht. Um sie zu nutzen, fügen Sie ihre Beschreibung der Modellkonfiguration hinzu (fragen Sie Ihre Trainerin oder Ihren Trainer)."
