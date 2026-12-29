@@ -378,3 +378,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:44 · S8 · dev · lancé (Sonnet), hl-w3, empilé sur S7 · 1ec71b12
 - 2026-12-29 21:44 · S24 · mesure et fiche · lancé (Opus), hl-w11, empilé sur S11 · 001249bf
 - 2026-12-29 21:45 · S18 · review · passe 2 ciblée : 2 low, celui de l’essai de contraste corrigé ; fusion à la CI verte · cdd0bf83
+- 2026-12-29 21:47 · S35 · dev · fini, PR #365, E2E 0 échec ; second avis lancé (Haiku) ; correctif de S34 dans connection.py (listes MCP sans fin) · 59a00452
