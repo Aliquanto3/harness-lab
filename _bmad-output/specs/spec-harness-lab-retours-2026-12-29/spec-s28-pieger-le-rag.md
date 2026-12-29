@@ -48,7 +48,7 @@ Le verdict d'un Prompt Guard réellement chargé n'est pas joué par l'E2E (il n
 
 ### Passe 1 (2026-12-29, SHA revu 15778d58, CI en cours au moment de la revue, laissée à l'orchestrateur)
 
-Main reprise trois fois : Z5, puis S31 (Référence en grille) et S29 (frise de l'AI Act), les deux intentions gardées.
+Main reprise quatre fois : Z5, S31 (Référence en grille), S29 (frise de l'AI Act), S20 ; les intentions de chacune gardées.
 
 | Constat | Étiquette, sévérité | Source | Sort |
 |---|---|---|---|
