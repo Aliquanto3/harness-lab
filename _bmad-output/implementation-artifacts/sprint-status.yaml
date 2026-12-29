@@ -10,7 +10,7 @@ development_status:
   s6-generation-deux-reglages-cote-cote: backlog
   s7-autour-modele-charger-puis-lire: backlog
   s8-raisonner-sans-puis-avec-en: backlog
-  s9-transformation-cinq-premiers-pas: review
+  s9-transformation-cinq-premiers-pas: done
   s10-transformation-film-aller-plus-loin: in-progress
   s11-transformation-avec-texte-apprenant: backlog
   s12-installation-complete-defaut-avec-repli: done
