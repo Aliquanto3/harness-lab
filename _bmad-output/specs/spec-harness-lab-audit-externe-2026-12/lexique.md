@@ -26,7 +26,7 @@ Clés des textes neufs de B2 : `common.b2_ui.*` (`toolbar_label`, `diagnostic_ti
 |---|---|---|
 | Bouton de la barre du haut (refus et blocages, 5 derniers événements) | « Activité » / « Activity » / « Aktivität » ; lien du panneau : « Journal de sécurité (page Sécurité) » (sans « complet » : la page ne liste pas les appels de modèle du panneau) | « Journal » / « Log » / « Protokoll » seuls pour ce bouton |
 | Journal d'événements de la séance (Harnais, replié) | « Journal des événements » / « Event log » / « Ereignisprotokoll » | « journal » seul |
-| Journal de la page Sécurité (décisions des outils et garde-fous) | « Journal de sécurité » / « Security journal » / « Sicherheitsprotokoll » | « journal complet », « Journal » seul |
+| Journal de la page Sécurité (décisions des outils, des garde-fous et des hooks, réponses à H5) | « Journal de sécurité » / « Security journal » / « Sicherheitsprotokoll » | « journal complet », « Journal » seul |
 | Fichier écrit par le hook de journalisation | « Journal d'audit » / « Audit log » / « Audit-Protokoll » (inchangé) | |
 
-La carte « Qu'est-ce qui a été bloqué ? » ne compte pas les blocages des hooks et le dit (`security.questions.d4_hooks_not_counted`).
+Depuis S37 (2026-12-29), la carte « Qu'est-ce qui a été bloqué ? » compte aussi les blocages des hooks et les refus donnés à H5.
