@@ -335,3 +335,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:38 · S13 · CI · verte · 5f0eca08
 - 2026-12-29 19:38 · S13 · fusion · PR #348 MERGED · 7b9ad169
 - 2026-12-29 19:38 · S6 · review · second avis : 2 medium (exemple choisi parmi 8 non dit, candidats de la partie B perdus), 4 low ; passe 1 lancée (Opus) · 3def6896
+- 2026-12-29 19:39 · S35 · dev · lancé (Opus), hl-w9 · 7b9ad169
