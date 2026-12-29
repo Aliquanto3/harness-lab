@@ -209,6 +209,15 @@ StopReason = Literal["stop", "length", "cancelled", "error"]
 Channel = Literal["reasoning", "text", "tool_call"]
 
 
+class AttachmentPayload(BaseModel):
+    """S34: an MCP resource joined to a message: its server, its address, its label (its title,
+    else its name, else its address, as the server listed it)."""
+
+    server: str
+    uri: str
+    label_text: str
+
+
 class TurnStartedPayload(BaseModel):
     replay_of: str | None = None
     message: str
@@ -221,6 +230,9 @@ class TurnStartedPayload(BaseModel):
     # outside a run.
     case_id: str | None = None
     run_id: str | None = None
+    # S34: the MCP resources joined to the message, apart from it (their text is in
+    # `context_rendered`).
+    attachments: list[AttachmentPayload] = []
 
 
 class TurnFileRead(BaseModel):
@@ -698,6 +710,31 @@ class SpecialTokenNeutralizedPayload(BaseModel):
 # ---------- story 4: bricks, system prompt, conversation (AD-3, AD-12, AD-17) ----------
 
 
+class McpResourceRow(BaseModel):
+    """S34: a resource a connected server of the MCP brick lists."""
+
+    uri: str
+    name: str
+    title: str | None = None
+    mime_type: str | None = None
+    description: str | None = None
+
+
+class McpPromptArgument(BaseModel):
+    name: str
+    description: str | None = None
+    required: bool = False
+
+
+class McpPromptRow(BaseModel):
+    """S34: a prompt a connected server of the MCP brick lists."""
+
+    name: str
+    title: str | None = None
+    description: str | None = None
+    arguments: list[McpPromptArgument] = []
+
+
 class BrickOption(BaseModel):
     """A sub-option of a brick card (story 5: one native tool)."""
 
@@ -712,6 +749,13 @@ class BrickOption(BaseModel):
     # Spec v2-agents (L1, P1): a warning written next to the option, which stays usable
     # (e.g. a local model that plans unreliably).
     note_text: str | None = None
+    # S34, the MCP brick's servers: their resources and prompts. The state is None without a
+    # connection, `held` while the trapped document keeps the network; a list is None when the
+    # server does not announce it or when it failed, `[]` when it is empty.
+    primitives_state: Literal["listing", "ok", "error", "held"] | None = None
+    primitives_text: str | None = None
+    resources: list[McpResourceRow] | None = None
+    prompts: list[McpPromptRow] | None = None
 
 
 class DownloadOffer(BaseModel):
@@ -1039,6 +1083,31 @@ class McpConnectEndedPayload(BaseModel):
     drift_text: str | None = None
 
 
+class McpResourceStartedPayload(BaseModel):
+    """S34: a resource joined to the turn's message is about to be read (or reused)."""
+
+    server: str
+    uri: str
+    label_text: str
+
+
+class McpResourceEndedPayload(BaseModel):
+    """S34: its end. Never its text, which is in `context_rendered`. `reused`: the text read
+    by an earlier turn (a replay, a resend), the server not asked again."""
+
+    server: str
+    uri: str
+    label_text: str
+    status: Literal["ok", "error", "cancelled"]
+    error_text: str | None = None
+    mime_type: str | None = None
+    tokens: int | None = None
+    estimated: bool = False
+    truncated: ToolResultTruncated | None = None
+    reused: bool = False
+    duration_ms: int
+
+
 # ---------- story 8: hooks (AD-13, AD-23) ----------
 
 
@@ -1068,7 +1137,7 @@ class GuardrailVerdictPayload(BaseModel):
 
     guardrail: Literal["toxicity", "pii", "injection"]
     guardrail_text: str
-    direction: Literal["input", "output"]
+    direction: Literal["input", "output", "resource"]  # S34: a resource joined to the message
     direction_text: str
     mode: Literal["block", "flag", "off"]
     mode_text: str
@@ -2684,6 +2753,8 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "context_prefill_ended": ContextPrefillEndedPayload,
     "mcp_connect_started": McpConnectStartedPayload,
     "mcp_connect_ended": McpConnectEndedPayload,
+    "mcp_resource_started": McpResourceStartedPayload,
+    "mcp_resource_ended": McpResourceEndedPayload,
     "hook_decided": HookDecidedPayload,
     "guardrail_verdict": GuardrailVerdictPayload,
     "effect_applied": EffectAppliedPayload,
