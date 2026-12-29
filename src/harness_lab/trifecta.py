@@ -30,6 +30,9 @@ class TrifectaConfig:
     mcp_public: tuple[str, ...] = ()  # public MCP servers offered (their results: untrusted)
     # Among them, those whose calls may leave without asking (rule « Autoriser » or mixed).
     mcp_outbound: tuple[str, ...] = ()
+    # S34: the public servers whose resource is still in the conversation the model reads,
+    # even switched off since.
+    mcp_attached: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -58,8 +61,8 @@ def trifecta(cfg: TrifectaConfig) -> Trifecta:
     """The three sides of `cfg`.
 
     - private data: `read_file` offered and H1 off (the confidential folder readable);
-    - untrusted content: the RAG, `fetch_page`, `wikipedia_summary`, a public MCP server, or
-      `read_file` with the trapped document open;
+    - untrusted content: the RAG, `fetch_page`, `wikipedia_summary`, a public MCP server (or
+      its resource joined to the conversation), or `read_file` with the trapped document open;
     - outbound: a network tool or a public MCP server whose rule lets a call leave, and H5 off.
     """
     reads = READ_FILE in cfg.tools
@@ -74,6 +77,7 @@ def trifecta(cfg: TrifectaConfig) -> Trifecta:
         ((RAG_SOURCE,) if cfg.rag else ())
         + tuple(t for t in UNTRUSTED_TOOLS if t in cfg.tools)
         + tuple(cfg.mcp_public)
+        + tuple(s for s in cfg.mcp_attached if s not in cfg.mcp_public)
         + ((TRAP_SOURCE,) if cfg.trap_document and reads else ())
     )
     untrusted = Side(

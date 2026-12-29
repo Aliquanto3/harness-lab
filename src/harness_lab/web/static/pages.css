@@ -1181,8 +1181,7 @@ body.annex-page {
   cursor: pointer;
 }
 
-.annex-page .model-card-head:focus-visible,
-.annex-page .model-card-fold:focus-visible {
+.annex-page .model-card-head:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -1306,68 +1305,15 @@ body.annex-page {
   box-shadow: 0 var(--spacing-1) 0 var(--color-state-active);
 }
 
-/* model-card-expanded: the whole width of its line, its detail pushing the next cards down. */
-.annex-page .model-card.is-expanded {
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  border: 2px solid var(--color-primary);
-}
-
-.annex-page .model-card.is-cloud.is-expanded {
-  border: 2px dashed var(--color-hosting-boundary);
-}
-
-/* Unfolded and active (Flow 5, step 5): the active card's thick ink border wins. */
-.annex-page .model-card.is-active.is-expanded,
-.annex-page .model-card.is-cloud.is-active.is-expanded {
-  border: 3px solid var(--color-ink);
-}
-
-.annex-page .model-card.is-expanded .model-card-head {
-  grid-template-columns: 64px minmax(0, 1fr);
-  min-height: 0;
-  padding: var(--spacing-5) var(--spacing-5) var(--spacing-3);
-}
-
-.annex-page .model-card.is-expanded .model-card-head > .model-logo {
-  width: 64px;
-  height: 64px;
-}
-
-.annex-page .model-card.is-expanded .model-card-name {
-  font: var(--typography-heading-font-weight) var(--typography-heading-font-size) /
-    var(--typography-heading-line-height) var(--typography-heading-font-family);
-}
-
-.annex-page .model-card-fold {
-  align-self: start;
-  margin: var(--spacing-5) var(--spacing-5) 0 0;
-}
-
+/* S19: a card's detail, one column in the drawer. */
 .annex-page .model-card-detail {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--spacing-4) var(--spacing-6);
-  margin: 0 var(--spacing-5);
-  padding: var(--spacing-4) 0 var(--spacing-5);
-  border-top: 1px solid var(--color-line);
-}
-
-.annex-page .card-column {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-4);
-  min-width: 0;
 }
 
 .annex-page .card-section {
   min-width: 0;
-}
-
-.annex-page .card-section-wide,
-.annex-page .card-actions {
-  grid-column: 1 / -1;
 }
 
 .annex-page .card-section h4 {
@@ -1460,10 +1406,10 @@ body.annex-page {
 }
 
 .annex-page .card-source {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-3);
+  gap: var(--spacing-2);
   margin-bottom: var(--spacing-2);
   padding: var(--spacing-3);
   background: var(--color-surface);
@@ -1475,21 +1421,34 @@ body.annex-page {
   border-color: var(--color-ink);
 }
 
-.annex-page .card-source-main {
+.annex-page .card-source-pick {
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1);
-  min-width: 0;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: var(--spacing-hit-target-min);
+  cursor: pointer;
 }
 
-.annex-page .card-source .card-path {
+.annex-page .card-source .card-message {
+  flex-basis: 100%;
+  margin: 0;
   background: var(--color-surface-raised);
 }
 
-.annex-page .card-source-size {
-  font: var(--typography-number-font-weight) var(--typography-number-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
-  white-space: nowrap;
+.annex-page .card-where > summary {
+  min-height: var(--spacing-hit-target-min);
+  line-height: var(--spacing-hit-target-min);
+  cursor: pointer;
+}
+
+.annex-page .card-where > summary:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.annex-page .card-where > .card-path + .card-why {
+  margin-top: var(--spacing-2);
 }
 
 .annex-page .card-key {
@@ -1502,12 +1461,6 @@ body.annex-page {
 
 .annex-page .card-key .field-input {
   flex: 1 1 256px;
-}
-
-.annex-page .model-card.is-cloud .card-message,
-.annex-page .model-card.is-cloud .card-path,
-.annex-page .model-card.is-cloud .card-source {
-  background: var(--color-surface-raised);
 }
 
 /* C6: the pictograms (icons.js, icons.svg): the size of the line, the colour of the text
@@ -1606,14 +1559,6 @@ body.annex-page {
 }
 
 @media (width < 640px) {
-  .annex-page .model-card-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .annex-page .card-source {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .annex-page .models-count {
     flex-basis: 100%;
     margin: 0;
@@ -2867,7 +2812,7 @@ body.stage-mode .right .pane-hide {
 /* F12 (2026-12-18), compact view of the Models page, the default: a low card on two lines
    (logo, name and state pill; size or provider), no sources line, a denser grid, the groups
    folded by their summary. Colours by the tokens only, so both themes hold; the focus ring is
-   the charte v2.1's. The unfolded card keeps its whole line and its detail as before. */
+   the charte v2.1's. */
 .annex-page .model-groups.is-compact .publisher-group {
   margin-top: var(--spacing-3);
 }
@@ -2901,7 +2846,7 @@ body.stage-mode .right .pane-hide {
   gap: var(--spacing-2);
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-head {
+.annex-page .model-groups.is-compact .model-card .model-card-head {
   grid-template-columns: 32px minmax(0, 1fr) auto;
   grid-template-areas:
     "logo title title"
@@ -2914,17 +2859,17 @@ body.stage-mode .right .pane-hide {
   padding: calc(var(--spacing-1) * 1.5) var(--spacing-3);
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-head > .model-logo {
+.annex-page .model-groups.is-compact .model-card .model-card-head > .model-logo {
   grid-area: logo;
   width: 32px;
   height: 32px;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-title {
+.annex-page .model-groups.is-compact .model-card .model-card-title {
   grid-area: title;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-size {
+.annex-page .model-groups.is-compact .model-card .model-card-size {
   grid-area: size;
   flex-wrap: nowrap;
   min-width: 0;
@@ -2936,23 +2881,23 @@ body.stage-mode .right .pane-hide {
   white-space: nowrap;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-bytes {
+.annex-page .model-groups.is-compact .model-card .model-card-bytes {
   font: inherit;
 }
 
 /* K3: the third line of a compact local card, under its size, beside the pills that span both
    lines: one line of the small text set solid, so the size and the marker together are no
    higher than the pills and the card no higher than without marker (CA9: 16 cards at 1600 x
-   900). The short text (« Trop lourd »), the whole sentence in the tooltip; « Trop lourd » has
+   900). The short text (« Trop lourd »), the whole sentence in the detail; « Trop lourd » has
    no bar (it would be full), the narrowest card has no room for both. */
-.annex-page .model-groups.is-compact .model-card.has-weight:not(.is-expanded) .model-card-head {
+.annex-page .model-groups.is-compact .model-card.has-weight .model-card-head {
   grid-template-areas:
     "logo title title"
     "logo size foot"
     "logo weight foot";
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-weight {
+.annex-page .model-groups.is-compact .model-card .model-card-weight {
   grid-area: weight;
   color: var(--color-ink-soft);
   font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) / 12px
@@ -2960,15 +2905,15 @@ body.stage-mode .right .pane-hide {
   white-space: nowrap;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-weight .weight-bar {
+.annex-page .model-groups.is-compact .model-card .model-card-weight .weight-bar {
   width: 20px;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-weight[data-weight="over"] .weight-bar {
+.annex-page .model-groups.is-compact .model-card .model-card-weight[data-weight="over"] .weight-bar {
   display: none;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot {
+.annex-page .model-groups.is-compact .model-card .model-card-foot {
   grid-area: foot;
   flex-wrap: nowrap;
   justify-content: flex-end;
@@ -2976,13 +2921,13 @@ body.stage-mode .right .pane-hide {
 }
 
 /* Mo-03: the name is never cut by « … »; a long one goes to a second line. */
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-name {
+.annex-page .model-groups.is-compact .model-card .model-card-name {
   overflow-wrap: anywhere;
   white-space: normal;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-origin,
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .sources-chip {
+.annex-page .model-groups.is-compact .model-card .model-card-origin,
+.annex-page .model-groups.is-compact .model-card .sources-chip {
   display: none;
 }
 
@@ -3076,8 +3021,7 @@ body.stage-mode .right .pane-hide {
 }
 
 /* F12: in the compact view the groups themselves sit side by side (a column of cards each,
-   260 px at least), so that a publisher with one model does not take a whole line. A group
-   holding the unfolded card takes the whole line, as the unfolded card does. */
+   260 px at least), so that a publisher with one model does not take a whole line. */
 .annex-page .model-groups.is-compact {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
@@ -3090,8 +3034,7 @@ body.stage-mode .right .pane-hide {
   min-width: 0;
 }
 
-.annex-page .model-groups.is-compact > :not(.publisher-group),
-.annex-page .model-groups.is-compact > .publisher-group:has(.model-card.is-expanded) {
+.annex-page .model-groups.is-compact > :not(.publisher-group) {
   grid-column: 1 / -1;
 }
 
@@ -3105,17 +3048,17 @@ body.stage-mode .right .pane-hide {
 /* F12: the compact view, last touches. The state pill and the marks wrap beside the name; the
    network tag is cut at the card's edge; a group of several cards spans several columns; the
    titles, notes and the folded « non utilisable » section take less room. */
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot {
+.annex-page .model-groups.is-compact .model-card .model-card-foot {
   flex-wrap: wrap;
   max-width: 132px;
   gap: 1px var(--spacing-1);
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot > * {
+.annex-page .model-groups.is-compact .model-card .model-card-foot > * {
   line-height: 1.15;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .hosting-tag-network {
+.annex-page .model-groups.is-compact .model-card .hosting-tag-network {
   max-width: 100%;
   margin: 0;
   overflow: hidden;
@@ -3126,10 +3069,6 @@ body.stage-mode .right .pane-hide {
 @media (width >= 1200px) {
   .annex-page .model-groups.is-compact > .publisher-group[style*="--span"] {
     grid-column: span var(--span);
-  }
-
-  .annex-page .model-groups.is-compact > .publisher-group:has(.model-card.is-expanded) {
-    grid-column: 1 / -1;
   }
 
   .annex-page .model-groups.is-compact > details.unusable-models:not([open]) {

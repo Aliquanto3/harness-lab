@@ -67,7 +67,11 @@ Garde-fous. La page a des sous-onglets, chacun avec son adresse. Tous, sauf
   les verdicts des garde-fous, les blocages d'un hook (H1, ou H5 quand une règle refuse l'envoi)
   et vos réponses à H5 (autorisé une fois, refusé), jamais les arguments de l'appel. Un outil MCP
   que vous autorisez mais que la matrice refuse n'a qu'une ligne, le refus. Avec le document piégé,
-  la ligne d'un envoi autorisé précise que la démonstration l'a retenu. Le bouton
+  la ligne d'un envoi autorisé précise que la démonstration l'a retenu. Une ressource MCP jointe
+  à un message ou un prompt MCP demandé a aussi sa ligne : lu, refusé (hors de la liste du serveur,
+  pas du texte), arrêté ou en échec, avec l'adresse sans identifiants ni paramètres, jamais le
+  contenu. Avec le document piégé, une ressource ou un prompt d'un serveur public est refusé avec
+  sa raison, sans ligne : c'est la démonstration qui le retient, pas une protection. Le bouton
   « Télécharger (CSV) » l'enregistre en tableur.
 
 **Limites et loi** (`/security#limits`)
@@ -143,8 +147,9 @@ refus de la politique, du jeton expiré et du 403 sont journalisés.
 ## Garde-fous (toxicité, données personnelles, injection)
 
 La brique **Garde-fous** est dans le panneau des briques, après Hooks. Elle contrôle votre
-message avant le modèle, et la réponse finale avant vous. Elle ne contrôle pas les résultats
-d'outils, le raisonnement, le sous-agent ni les ateliers (LLM, RAG, MCP). Trois garde-fous,
+message avant le modèle, les ressources MCP que vous y joignez, et la réponse finale avant vous.
+Elle ne contrôle pas les résultats d'outils, le raisonnement, le sous-agent ni les ateliers (LLM,
+RAG, MCP). Trois garde-fous,
 chacun avec son propre réglage :
 
 | Garde-fou | Modes | Ce qu'il détecte |
@@ -160,6 +165,13 @@ chacun avec son propre réglage :
   (`[TÉLÉPHONE]`, `[E-MAIL]`…) est ce que le modèle reçoit vraiment.
 - Chaque garde-fou propose deux exemples prêts à l'emploi (« Essayer : … »). Ils sont
   fabriqués et neutres.
+
+**Ressources et prompts MCP.** Une ressource jointe est d'abord coupée au plafond des résultats
+d'outils (`[tools] result_max_tokens`, 1 200 tokens), puis lue en entier par les garde-fous, à
+part du message : l'injection par fenêtres de 512 tokens qui se recouvrent de 256, la toxicité
+phrase par phrase, sans limite de nombre. En mode Bloquer, ni elle ni le message ne partent au
+modèle. Un prompt MCP passe les mêmes contrôles avant d'arriver dans la saisie ; bloqué, son texte
+n'est pas rendu. Une ressource qui n'est pas du texte, ou qui ne peut pas être lue, arrête l'envoi.
 
 **Installation.** Toxicité et Données personnelles s'installent ensemble, par le bouton
 « Installer » de la brique (ou `uv sync --extra guardrails --inexact`, voir
@@ -182,10 +194,12 @@ production. Résumé :
   d'erreur, en français comme en anglais.
 - Ils ne voient que la conversation principale : ni les outils, ni le sous-agent, ni les
   ateliers. Un très long message n'est analysé qu'en partie. Pour l'injection, ce sont les
-  512 premiers tokens. Le verdict le signale.
+  512 premiers tokens. Le verdict le signale. Une ressource MCP jointe est lue en entier, mais une
+  consigne répartie entre deux ressources, ou entre une ressource et le message, n'est pas vue
+  d'un bloc.
 - L'injection indirecte (cachée dans un document ou un résultat d'outil) n'est pas contrôlée
-  dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message et la
-  réponse finale. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un
+  dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message, les
+  ressources MCP jointes et la réponse finale. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un
   détecteur sur les passages lus.
 - L'autorisation porte sur le nom d'un outil, pas sur ce qu'il fait vraiment côté serveur.
 - Le jeton GitHub ne demande que le droit `read:user`, et HarnessLab refuse par défaut les
