@@ -279,3 +279,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:23 · S26 · CI · rouge sur 5eab6116 (citation « 1 Construire » dans docs/modeles.md), corrigée, main fusionné · d2dac54b
 - 2026-12-29 18:29 · S33 · CI · verte · 35d73522
 - 2026-12-29 18:29 · S33 · fusion · PR #346 MERGED · 162bcf45
+- 2026-12-29 18:30 · S21 · review · passe 1 : 4 medium corrigés (confirmation d’un prix très différent, prix corrigés modifiables, prix Groq confirmé 0,33/0,71, styles) ; contrôle ciblé lancé (Haiku) · a1c76018
