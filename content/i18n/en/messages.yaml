@@ -2452,6 +2452,14 @@ net:
 
 security:
   guardrail_name: "{guardrail} guardrail"
+  hook_name: "Hook {hook}: {label}"
+  human_name: "You (human approval): {tool}"
+  hooks:
+    blocked: "Blocked by hook {hook}: the call to “{tool}” was not run."
+    blocked_rule: "Blocked by hook {hook}, rule “{rule}”: the call to “{tool}” was not run."
+    refused: "Refused by you, at the request of hook {hook}: the call to “{tool}” was not sent."
+    allowed_once: "Allowed once by you, at the request of hook {hook}: the call to “{tool}”."
+    allowed_once_held: "Allowed once by you, at the request of hook {hook}: the call to “{tool}”. Nothing left: with the trapped document, the demonstration holds the request back. No protection blocked it."
   tools:
     local__list_terms: "Glossary: list of terms"
     local__define_term: "Glossary: definition"
@@ -2505,11 +2513,13 @@ security:
     tool_denied:
       one: "{count} tool call refused"
       other: "{count} tool calls refused"
+    hook_blocked:
+      one: "{count} call blocked by a hook"
+      other: "{count} calls blocked by a hook"
     guardrail_blocked:
       one: "{count} message blocked"
       other: "{count} messages blocked"
     nothing_blocked: "No refusal nor block for now."
-    d4_hooks_not_counted: "Hook blocks are not counted here: read them in the audit log (Harness screen)."
     not_covered:
       one: "{count} known limit, to keep in mind"
       other: "{count} known limits, to keep in mind"

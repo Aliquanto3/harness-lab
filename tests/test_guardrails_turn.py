@@ -146,6 +146,30 @@ def test_security_journal_records_the_verdict() -> None:
     assert "Toxicité" in entry["reason_text"]
 
 
+def test_a_guardrail_block_is_the_result_of_its_scenario_but_a_flag_is_not() -> None:
+    """S37: `scenario_results`, for « Garde-fous : masquer, puis bloquer »."""
+    engine = FakeEngine(outputs=["Bonjour."])
+    session = _guarded_session(engine, toxicity=FakeClassifier("INSULT"))
+    session.launch_scenario("guardrails_on")
+    session.join()
+
+    def result() -> tuple[str, list[tuple[str, int]]]:
+        [found] = [
+            r for r in session.security_state()["scenario_results"] if r["id"] == "guardrails_on"
+        ]
+        return found["state"], [(r["name"], r["count"]) for r in found["rules"]]
+
+    assert result() == ("not_played", [])
+    session.set_guardrail_mode("toxicity", "flag")
+    _run(session, "t'es INSULT")
+    assert result() == ("played", [])  # flagged, nothing stopped
+
+    session.set_guardrail_mode("toxicity", "block")
+    _run(session, "t'es INSULT")
+    assert result() == ("blocked", [("guardrails.toxicity", 1)])
+    session.close()
+
+
 def test_partial_analysis_is_said_never_silent() -> None:
     """Review of story 5 (MEDIUM): a text scored only in part (toxicity's window budget)
     says so in its verdict and in the security journal."""
