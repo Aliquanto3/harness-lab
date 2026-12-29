@@ -316,6 +316,7 @@ progress:
   stopped_reason_text: "You stopped the run."
   continued_text: "The chain went on without this step."
   interrupted_text: "Run cut short after step {n} of {total}: {step}, with no reason given."
+  interrupted_in_text: "Run cut short during step {n} of {total}: {step}, with no reason given."
   interrupted_early_text: "Run cut short before the first of the {total} steps, with no reason given."
   loading_text: "This step takes longer: the model “{model}” has to be loaded into memory first."
   rounds_text: "This step repeats: pass {done}, {total} at most."

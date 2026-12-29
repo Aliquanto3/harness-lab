@@ -319,6 +319,7 @@ progress:
   stopped_reason_text: "Vous avez arrêté l'exécution."
   continued_text: "La chaîne a continué sans cette étape."
   interrupted_text: "Exécution interrompue après l'étape {n} sur {total} : {step}, sans raison annoncée."
+  interrupted_in_text: "Exécution interrompue pendant l'étape {n} sur {total} : {step}, sans raison annoncée."
   interrupted_early_text: "Exécution interrompue avant la première des {total} étapes, sans raison annoncée."
   loading_text: "Étape plus longue : le modèle « {model} » doit d'abord être chargé en mémoire."
   rounds_text: "Cette étape se répète : passage {done}, {total} au plus."

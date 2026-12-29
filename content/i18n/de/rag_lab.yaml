@@ -320,6 +320,7 @@ progress:
   stopped_reason_text: "Sie haben den Lauf abgebrochen."
   continued_text: "Die Kette lief ohne diesen Schritt weiter."
   interrupted_text: "Lauf nach Schritt {n} von {total} unterbrochen: {step}, ohne Angabe eines Grundes."
+  interrupted_in_text: "Lauf während Schritt {n} von {total} unterbrochen: {step}, ohne Angabe eines Grundes."
   interrupted_early_text: "Lauf vor dem ersten der {total} Schritte unterbrochen, ohne Angabe eines Grundes."
   loading_text: "Dieser Schritt dauert länger: Das Modell „{model}“ muss zuerst in den Speicher geladen werden."
   rounds_text: "Dieser Schritt wiederholt sich: Durchlauf {done}, höchstens {total}."
@@ -342,7 +343,7 @@ steps:
   chunking:
     label_text: "Chunking"
     action_text: "Die Dokumente in Chunks zerlegen"
-    now_text: "Sie werden in Abschnitte zerlegt."
+    now_text: "Die Dokumente werden in Abschnitte zerlegt."
   embed_passages:
     label_text: "Embedding"
     action_text: "Jeden Chunk vektorisieren"

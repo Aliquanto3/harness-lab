@@ -1566,9 +1566,10 @@ function applyEnvelope(envelope) {
       if (stage) stage.status = "running";
       break;
     }
-    case "rag_lab_model_loading": { // S36: said by the event, never guessed from a duration
+    case "rag_lab_model_loading": // S36: said by the events, never guessed from a duration
+    case "rag_lab_model_loaded": {
       const stage = partOf(envelope);
-      if (stage) stage.loading = p.model_label;
+      if (stage) stage.loading = envelope.kind === "rag_lab_model_loading" ? p.model_label : null;
       break;
     }
     case "rag_lab_stage_progress": {
@@ -1620,9 +1621,12 @@ function closeStaleRun() {
   if (!run || run.ended) return false;
   run.ended = { status: "error", duration_ms: null };
   for (const stage of run.stages) {
-    if (!stage.ended) stage.status = "skipped";
     // B2: a part run apart (BM25's index) never stays « en cours » either.
-    for (const part of Object.values(stage.parts ?? {})) if (!part.ended) part.status = "skipped";
+    for (const one of [stage, ...Object.values(stage.parts ?? {})]) {
+      if (one.ended) continue;
+      one.cut = one.status === "running"; // S36: the line still names the step it was at
+      one.status = "skipped";
+    }
   }
   return true;
 }

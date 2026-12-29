@@ -1379,6 +1379,8 @@ main:
       rag_lab_run_started: "Atelier RAG : exécution commencée"
       rag_lab_stage_started: "Atelier RAG : étape commencée"
       rag_lab_stage_progress: "Atelier RAG : étape en cours"
+      rag_lab_model_loading: "Atelier RAG : modèle à charger"
+      rag_lab_model_loaded: "Atelier RAG : modèle chargé"
       rag_lab_stage_ended: "Atelier RAG : étape terminée"
       rag_lab_run_ended: "Atelier RAG : exécution terminée"
     model_load_status:

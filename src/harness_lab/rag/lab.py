@@ -924,6 +924,7 @@ class ProgressTexts(_Strict):
     stopped_reason_text: str = Field(min_length=1)
     continued_text: str = Field(min_length=1)
     interrupted_text: str = Field(min_length=1)  # {n} {total} {step}
+    interrupted_in_text: str = Field(min_length=1)  # {n} {total} {step}
     interrupted_early_text: str = Field(min_length=1)  # {total}
     loading_text: str = Field(min_length=1)  # {model}
     rounds_text: str = Field(min_length=1)  # {done} {total}
@@ -2168,8 +2169,9 @@ class Loans:
     def __init__(self, registry: LoadRegistry) -> None:
         self._registry = registry
         self._opened: list[tuple[Any, str]] = []
-        # S36: told the model's label just before a load, so that the run can say it.
-        self.on_load: Callable[[str], None] | None = None
+        # S36: told the model's label just before a load, then once it is loaded (`True`),
+        # so that the run can say it.
+        self.on_load: Callable[[str, bool], None] | None = None
 
     def lend(
         self,
@@ -2198,7 +2200,7 @@ class Loans:
         if refusal is not None:
             raise StageFailed(refusal, soft=soft)
         if self.on_load is not None:
-            self.on_load(label_text)
+            self.on_load(label_text, False)
         try:
             model = open_model()
         except Exception as exc:  # noqa: BLE001 - said in the stage, never a crash
@@ -2214,6 +2216,8 @@ class Loans:
             ) from exc
         self._registry.grant(label_text, cost, slot)
         self._opened.append((model, slot))
+        if self.on_load is not None:
+            self.on_load(label_text, True)
         return Lent(model, False, label_text)
 
     def close(self) -> list[str]:
@@ -2569,13 +2573,15 @@ class LabRun:
             self._running = (payload, step_id, component)
         self.deps.emit(kind, {"run_id": self.run_id, **payload}, step_id, component)
 
-    def loading(self, model_label: str) -> None:
-        """S36: a model is being loaded by the step under way (`rag_lab_model_loading`)."""
+    def loading(self, model_label: str, loaded: bool) -> None:
+        """S36: the step under way loads a model (`rag_lab_model_loading`), then has it
+        (`rag_lab_model_loaded`)."""
         if self._running is None:
             return
         payload, step_id, component = self._running
         base = {k: v for k, v in payload.items() if k != "phase_label"}
-        self._emit("rag_lab_model_loading", base | {"model_label": model_label}, step_id, component)
+        kind = "rag_lab_model_loaded" if loaded else "rag_lab_model_loading"
+        self._emit(kind, base | {"model_label": model_label}, step_id, component)
 
     def _step(self, index: int) -> str:
         return f"{self.run_id}.s{index}"

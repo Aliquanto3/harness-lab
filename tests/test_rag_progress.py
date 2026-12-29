@@ -8,15 +8,19 @@ The only double is a few lines of DOM: the module imports nothing.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 from test_rag import build
 from test_rag_lab import KINDS, ready, run
 
+from harness_lab import config
 from harness_lab.rag import lab as rag_lab
+from harness_lab.trace.catalog import PAYLOAD_MODELS
 
 STATIC = Path(__file__).resolve().parent.parent / "src" / "harness_lab" / "web" / "static"
 TEN = (
@@ -31,7 +35,10 @@ TEN = (
     "context",
     "generation",
 )
-needs_node = pytest.mark.skipif(not shutil.which("node"), reason="node indisponible sur ce poste")
+# In the CI, node missing is a failure: these tests are the line's only ones there.
+needs_node = pytest.mark.skipif(
+    not shutil.which("node") and not os.environ.get("CI"), reason="node indisponible sur ce poste"
+)
 
 HARNESS = """
 import { readFileSync } from "node:fs";
@@ -92,7 +99,7 @@ def shown(tmp_path: Path, calls: list[dict], keys: tuple[str, ...] = TEN) -> lis
     (tmp_path / "harness.mjs").write_text(HARNESS, encoding="utf-8")
     given = {"steps": steps_of(keys, content), "content": content.model_dump(), "calls": calls}
     done = subprocess.run(
-        [shutil.which("node"), str(tmp_path / "harness.mjs")],
+        [shutil.which("node") or "node", str(tmp_path / "harness.mjs")],
         input=json.dumps(given),
         capture_output=True,
         encoding="utf-8",
@@ -173,6 +180,32 @@ def test_a_failure_or_a_stop_names_the_step_and_its_reason_then_a_new_run_is_cle
 
 
 @needs_node
+def test_a_run_cut_short_names_the_step_under_way_and_an_early_end_is_announced(tmp_path):
+    # What `closeStaleRun` (rag.js) leaves: the step under way skipped, and marked cut.
+    cut = a_run(BEFORE | {"rerank": "skipped"}, "error", rerank={"cut": True})
+    started, early, during, gap = shown(
+        tmp_path,
+        [
+            {"run": a_run({})},
+            {"run": a_run({}, "error")},
+            {"run": cut},
+            {"run": a_run(BEFORE, "error")},
+        ],
+    )
+    assert started["line"] == "Exécution en cours : 10 étapes" and started["live"] == ""
+    assert early["line"] == early["live"] == (
+        "Exécution interrompue avant la première des 10 étapes, sans raison annoncée."
+    )
+    assert during["line"] == (
+        "Exécution interrompue pendant l'étape 8 sur 10 : Reranking, sans raison annoncée."
+    )
+    assert during["bar"][7:] == ["is-failed", "is-skipped", "is-skipped"]
+    assert gap["line"] == (
+        "Exécution interrompue après l'étape 7 sur 10 : Dense retrieval, sans raison annoncée."
+    )
+
+
+@needs_node
 def test_a_chain_of_seven_steps_counts_seven_and_says_what_did_not_run(tmp_path):
     seven = TEN[:4] + ("question", "context", "generation")
     ok = BEFORE | {"context": "ok", "generation": "ok"}
@@ -241,4 +274,17 @@ def test_a_run_says_each_model_it_loads_before_the_stage_ends(tmp_path):
             if e.kind in ("rag_lab_stage_started", "rag_lab_stage_ended")
             and e.payload["kind"] == kind
         ]
-        assert bounds[0] < load.seq < bounds[1]
+        loaded = [
+            e.seq
+            for e in events
+            if e.kind == "rag_lab_model_loaded"
+            and (e.payload["kind"], e.payload["model_label"]) == (kind, label)
+        ]
+        assert len(loaded) == 1  # the wait is over before the step's own work
+        assert bounds[0] < load.seq < loaded[0] < bounds[1]
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_event_of_the_catalog_has_its_label_in_the_log(lang):
+    ui = yaml.safe_load(config.content_file("ui.yaml", lang).read_text(encoding="utf-8"))
+    assert set(PAYLOAD_MODELS) <= set(ui["main"]["log"]["kinds"])

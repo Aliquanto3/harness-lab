@@ -2714,6 +2714,8 @@ body.rag-page {
 .rag-progress p { margin: 0; overflow-wrap: anywhere; }
 /* A line kept for each, empty or not: the views below do not move at each step. */
 .rag-progress-say, .rag-progress-notes { min-height: 1.5em; }
+/* On a narrow page the sentences wrap: the room is kept for the whole block. */
+@media (max-width: 700px) { .rag-progress { min-height: 14.5rem; align-content: start; } }
 .rag-progress-line { font-size: 1.15rem; font-weight: 600; }
 .rag-progress-bar { display: flex; gap: 4px; }
 .rag-progress-bar span { flex: 1; height: 10px; border: 1px solid var(--color-line-strong); border-radius: 3px; }

@@ -65,10 +65,12 @@ function stateOf(rows, run) {
   const error = run.ended.status === "ok" ? rows.findIndex((r) => r.own && r.status === "error") : last("error");
   if (error >= 0) return { state: "failed", at: error, continued: run.ended.status === "ok" };
   if (run.ended.status === "ok") return { state: "done", at: -1 };
-  return { state: "interrupted", at: reached };
+  // Cut short during a step (the page closed the run itself, or no end came for the step).
+  const during = rows.findLastIndex((r) => r.own && (r.mine?.cut || r.status === "running"));
+  return during >= 0 ? { state: "interrupted", at: during, during: true } : { state: "interrupted", at: reached };
 }
 
-function lineOf(rows, { state, at }, text) {
+function lineOf(rows, { state, at, during }, text) {
   const total = rows.length;
   const n = at + 1;
   const step = rows[at]?.step.label_text;
@@ -78,7 +80,8 @@ function lineOf(rows, { state, at }, text) {
   if (state === "between") return text("progress.between_text", { n, total, step });
   if (state === "done") return text("progress.done_text", { done: rows.filter((r) => r.status === "ok").length, total });
   if (state === "interrupted") {
-    return at < 0 ? text("progress.interrupted_early_text", { total }) : text("progress.interrupted_text", { n, total, step });
+    if (at < 0) return text("progress.interrupted_early_text", { total });
+    return text(during ? "progress.interrupted_in_text" : "progress.interrupted_text", { n, total, step });
   }
   const row = rows[at];
   const stopped = row.status === "cancelled";
@@ -153,7 +156,8 @@ export function renderProgress(host, { entries, run, other, phases, view, text, 
   while (bar.childElementCount < rows.length) bar.append(document.createElement("span"));
   rows.forEach((row, i) => {
     // One current segment: the step the line names.
-    const status = row.status === "running" && i !== now.at ? "waiting" : row.status;
+    let status = row.status === "running" && i !== now.at ? "waiting" : row.status;
+    if (now.during && i === now.at) status = "error";
     bar.children[i].className = SEGMENTS[status] ?? "";
   });
   write(phaseLine, other ? "" : phasesOf(rows, phases, text).join(" · "));
@@ -163,11 +167,11 @@ export function renderProgress(host, { entries, run, other, phases, view, text, 
 }
 
 function announce(live, run, { state, at }, head) {
+  if (run && !run.ended) watched = run.runId;
   if (state === "between" || state === "starting") return; // the gap between two steps: silent
   const key = `${run?.runId ?? ""}|${state}|${at}`;
   if (key === said) return;
   said = key;
-  if (state === "running") watched = run.runId;
   // Nothing for what was already there when the page came (no run, or an older run's end).
   write(live, run && watched === run.runId ? head : "");
 }

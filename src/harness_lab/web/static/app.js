@@ -7820,6 +7820,7 @@ function eventSummary(group) {
     case "rag_lab_stage_started":
       return p.phase_label;
     case "rag_lab_model_loading": // S36
+    case "rag_lab_model_loaded":
       return `${ragLabStage(p)} · ${p.model_label}`;
     case "rag_lab_stage_progress":
       return `${ragLabStage(p)} · ${t("main.log.rag_lab_progress", { done: p.done, total: p.total })}`;
