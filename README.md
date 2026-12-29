@@ -58,15 +58,11 @@ installez `uv`, récupérez HarnessLab, puis déposez le modèle Qwen (1,28 Go),
 
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-git clone https://github.com/Aliquanto3/harness-lab.git
-cd harness-lab
+git clone https://github.com/Aliquanto3/harness-lab.git; cd harness-lab
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\HarnessLab\models" | Out-Null
-$ProgressPreference = "SilentlyContinue"
-$qwen = "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
+$ProgressPreference = "SilentlyContinue"; $qwen = "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
 Invoke-WebRequest -UseBasicParsing "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf" -OutFile "$qwen.part"
-# Le fichier n'est gardé que si son empreinte est la bonne.
-if ((Get-FileHash "$qwen.part" -Algorithm SHA256).Hash -eq "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223") { Move-Item -Force "$qwen.part" $qwen }
-else { Remove-Item "$qwen.part"; Write-Error "Qwen incomplet ou modifié : recommencez le téléchargement." }
+if ((Get-FileHash "$qwen.part" -Algorithm SHA256).Hash -eq "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223") { Move-Item -Force "$qwen.part" $qwen } else { Remove-Item "$qwen.part"; Write-Error "Qwen incomplet ou modifié : recommencez le téléchargement." }
 uv run harness-lab
 ```
 
