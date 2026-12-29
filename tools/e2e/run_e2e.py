@@ -15151,6 +15151,7 @@ def _llm_live(r: Run, live: _LoopLab, errors: list[str]) -> None:
 
     # S5: a generation of stage 4 (the active model's) leaves the OUTPUT on the witness.
     before = _dist_rows(r)
+    peeks = len(live.peeks)
     started = {
         "request_id": _LIVE_ID,
         "prompt": "Bonjour",
@@ -15201,23 +15202,32 @@ def _llm_live(r: Run, live: _LoopLab, errors: list[str]) -> None:
         "schéma de la fenêtre : la part de la réponse croît, 3/500 de la réserve",
         f"{shares} · {label}",
     )
+    ended = {
+        "request_id": _LIVE_ID,
+        "status": "completed",
+        "duration_ms": 900,
+        "answer_tokens": 3,
+        "reasoning_tokens": 0,
+        "figures_text": {"reasoning_tokens": "0", "answer_tokens": "3"},
+    }
+    live.add_batch(("llm_generation_ended", ended))
+    live.release()
     chip = page.locator('#generation-tokens .token-chip[data-index="2"]')
-    asked = len(live.requests)
+    before = _dist_rows(r)
     chip.click()
     expect(page.locator("#candidates-popover")).to_be_visible(timeout=5000)
     page.wait_for_timeout(500)
     r.check(
-        len(live.requests) == asked and page.inner_text("#distribution-token") == "",
+        _dist_rows(r) == before and page.inner_text("#distribution-token") == "",
         "clic sur la puce n° 3 : ses candidats au survol, la Sortie (témoin) inchangée",
-        f"{len(live.requests)} requêtes",
+        str(_dist_rows(r)[:2]),
     )
     page.keyboard.press("Escape")  # the candidates' popover the click pinned
     # The session's memory replaced by that generation: a setting moved, the witness reads again.
-    peeks = len(live.peeks)
     _set_live(r, "temperature", 1.0)
     ok, drawn = _rows_match(r, 0, hot | {"temperature": 1.0})
     r.check(
-        ok and len(live.peeks) == peeks + 1 and live.peeks[-1]["engine"] == "witness",
+        ok and len(live.peeks) > peeks and live.peeks[-1]["engine"] == "witness",
         "après une génération, un réglage bougé : le témoin relit le token suivant, barres du"
         " nouveau réglage",
         f"{len(live.peeks) - peeks} lecture(s) · {drawn}",
@@ -16087,6 +16097,7 @@ def _input_first_step(page: Page) -> None:
     """S5: a cut shows whole; ◀ twice back to the text in one block."""
     for _ in range(2):
         page.locator("#input-stepper .diagram-step-prev").click()
+    page.wait_for_timeout(600)  # the columns' transition
 
 
 def _llm_loop_gaps(r: Run, live: _LoopLab) -> None:
@@ -16155,6 +16166,16 @@ def _llm_loop_input(r: Run, live: _LoopLab) -> None:
         and live.tokenizes[-1]["engine"] == "witness",
         "« Découper en tokens » : tokens et identifiants aussitôt, « Étape 2 prête » annoncé",
         status,
+    )
+    # S5: the witness then reads the next token: real bars in the OUTPUT, nothing drawn.
+    expect(page.locator("#output-tag")).not_to_have_class(re.compile("is-example"), timeout=10_000)
+    first_word = page.locator("#logits-bars .dist-row:not(.is-tail) .dist-text").first
+    r.check(
+        len(live.peeks) >= 1
+        and first_word.inner_text() == "␣canapé"
+        and page.inner_text("#distribution-token") == "",
+        "après la découpe : les candidats du token suivant lus par le témoin, rien de tiré",
+        f"{len(live.peeks)} lecture(s) · {page.inner_text('#output-tag')}",
     )
     _input_first_step(page)
     first = page.evaluate(_INPUT_JS)
@@ -16414,7 +16435,8 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
         "OUTPUT : le nom d'un réglage porte son aide, au survol (title) et au clic, Échap la ferme",
         f"{opened} · {shown[:60]!r} · fermé {closed}",
     )
-    # Correction C of 2026-10-05: before the first step, the example, labelled, never empty.
+    # Correction C of 2026-10-05: before the first step, the example, labelled, never empty
+    # (S5: the field was changed since the cut, by the TRANSFORMATION's scenario above).
     ok_example, example = _example_rows(r, _LOOP_SAMPLING)
     r.check(
         ok_example

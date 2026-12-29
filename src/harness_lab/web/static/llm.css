@@ -2201,7 +2201,7 @@ s.llm-transfo-token {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-1) var(--spacing-3);
-  margin-bottom: var(--spacing-2);
+  margin-bottom: var(--spacing-1);
 }
 
 .llm-witness[hidden],
@@ -2209,8 +2209,13 @@ s.llm-transfo-token {
   display: none;
 }
 
+/* The reason beside the button, in small type: the OUTPUT stays within 1366 x 768. */
 .llm-witness .llm-note {
+  flex: 1 1 32em;
+  min-width: 0;
   margin: 0;
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
 }
 
 /* S5: on a narrow screen (390 px), the OUTPUT's two values go one under the other beside the
@@ -2234,5 +2239,13 @@ s.llm-transfo-token {
 
   .llm-output .dist-value {
     min-width: 3.6em;
+  }
+
+  .llm-output-knobs .llm-actions {
+    flex-wrap: wrap;
+  }
+
+  .llm-witness .llm-note {
+    flex-basis: 100%;
   }
 }
