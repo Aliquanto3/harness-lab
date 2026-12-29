@@ -54,7 +54,7 @@ Second avis repris, film regardé en temps réel (Edge, 1366 × 768, France, tro
 - **Nit**, low, second avis 2 : « le T de GPT » sans lien. Rejeté : c'est le sens d'un sigle, sourcé dans le YAML (arXiv 2303.10130, relu). Le fragment ne promet plus une source que pour les faits. Corrigé.
 - **Nit**, low, second avis 3 : `reducedMotion` inutilisée. Rejeté : `llm.js` l'importe. En mouvement réduit, rien ne part à l'ouverture ; après un clic sur « Lancer le film », les positions se suivent sans animation, et « Pause » arrête.
 - **Nit**, low, second avis 4 : `setTimeout` remplacé pour toute la page. Rejeté : seuls les appels dont la pile contient `llm-transfo.js` sont retenus, les autres passent à la vraie minuterie.
-- Faits du bloc : les cinq articles relus sur arXiv (titres, dates de v1, auteurs, résumés), conformes. L'annonce d'OpenAI n'a pas été rouverte.
+- Faits du bloc : les cinq articles relus sur arXiv (date de v1, auteurs, passage cité) et la date de l'annonce d'OpenAI : conformes.
 - Complexité : 0 constat ; la durée d'un geste ne dépend que du nombre de couches.
 
 ## Reports
