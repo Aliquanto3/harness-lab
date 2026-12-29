@@ -84,3 +84,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:26 · S23 · second-avis · lancé (Haiku) · fd53cbb1
 - 2026-12-29 14:26 · run · décision · correctif Z1 à part pour les 3 échecs E2E de main (rag_lab_views s’arrête en cours de route et cache des vérifications dont S25, S26, S36 ont besoin) ; part à la prochaine place · -
 - 2026-12-29 14:28 · S23 · second-avis · 0 medium, 2 low · fd53cbb1
+- 2026-12-29 14:28 · S23 · review · lancé (Sonnet, correctif mécanique) · fd53cbb1
