@@ -23334,6 +23334,43 @@ def s_glossary(r: Run) -> None:
     )
     page.keyboard.press("Escape")
 
+    # S18: a term and a documentation link in one paragraph, a broken marker left as it is, and
+    # a page that settles: rewriting a node by the same text would wake the observer for ever.
+    page.evaluate(
+        """() => {
+          const p = document.createElement("p");
+          p.id = "e2e-doc";
+          window.__docWrites = 0;
+          new MutationObserver((records) => { window.__docWrites += records.length; })
+            .observe(p, { childList: true, subtree: true, characterData: true });
+          p.textContent = "Le [[g:call_ceiling|plafond]], [[doc:guide.md#a|<b>le guide</b>]], "
+            + "[[doc:https://example.org/x.md#a|ailleurs]].";
+          document.body.appendChild(p);
+        }"""
+    )
+    doc = page.locator("#e2e-doc a")
+    expect(doc).to_have_count(1, timeout=10_000)
+    page.wait_for_timeout(500)
+    writes = page.evaluate("() => window.__docWrites")
+    shown = page.locator("#e2e-doc").inner_text()
+    r.check(
+        shown == "Le plafond, <b>le guide</b>, [[doc:https://example.org/x.md#a|ailleurs]]."
+        and page.locator("#e2e-doc .glossary-cite").count() == 1
+        and page.locator("#e2e-doc b").count() == 0,
+        "Documentation : terme et lien dans un même paragraphe, sans HTML ni autre adresse",
+        shown,
+    )
+    r.check(
+        doc.get_attribute("href")
+        == "https://github.com/Aliquanto3/harness-lab/blob/main/docs/guide.md#a"
+        and doc.get_attribute("target") == "_blank"
+        and doc.get_attribute("rel") == "noopener noreferrer",
+        "Documentation : le lien mène à docs/ du dépôt, dans un nouvel onglet",
+        str(doc.get_attribute("href")),
+    )
+    r.check(writes <= 3, "Documentation : la page ne se réécrit pas en boucle", str(writes))
+    page.evaluate("() => document.getElementById('e2e-doc').remove()")
+
     # E4: the glossary unreadable, a citation still shows its text, never `[[g:…]]`.
     page.route("**/api/glossary", lambda route: route.abort())
     try:

@@ -4,23 +4,9 @@ summary_text: "Filtre toxicité, données personnelles et injections."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    Avant et après l'appel au modèle, le [[g:harness|harnais]] passe le message (en entrée) puis la
-    réponse (en sortie) à des modèles spécialisés, hors ligne : un pour la toxicité, un
-    pour les données personnelles en français. Chacun a trois réglages : bloquer (le
-    message n'est pas envoyé, ou la réponse n'est pas montrée), signaler (le [[g:verdict|verdict]]
-    s'affiche, rien n'est changé) ou désactivé.
-  - >-
-    Pour les données personnelles, « signaler » devient « masquer » : le texte est
-    remplacé avant d'être lu, par exemple « [TÉLÉPHONE] » ou « [E-MAIL] », et le verdict
-    dit ce qui a été masqué.
-  - - "Toxicité : « gravitee-io/distilbert-multilingual-toxicity-classifier », un modèle ONNX quantifié, sans torch."
-    - "Données personnelles : Microsoft Presidio, avec un modèle spaCy pour le français et quelques motifs propres à la France (NIR, SIRET, plaque)."
-    - "Injection de prompt : Prompt Guard 2 (22M, ONNX quantifié), facultatif, téléchargé depuis Hugging Face avec votre jeton après acceptation de la licence Llama 4 Community."
-  - >-
-    Les deux modèles ensemble restent sous 1,5 Go de mémoire, chargés seulement à la
-    première utilisation et déchargeables ; aucun des deux ne redistribue de contenu
-    dangereux réel. Ils filtrent seulement la conversation principale : le message que
-    vous envoyez et la réponse finale. Les résultats d'outils, le raisonnement, les
-    étapes intermédiaires, le sous-agent et les ateliers (LLM nu, RAG, MCP) ne passent
-    pas par eux ; un tour rejoué, si.
+  - "Le [[g:harness|harnais]] fait contrôler votre message, les ressources MCP jointes et la réponse par des modèles spécialisés, hors ligne."
+  - - "Réglages : bloquer, signaler ([[g:verdict|verdict]] affiché) ou désactivé ; pour les données personnelles, « masquer » remplace « signaler »."
+    - "Non contrôlés : résultats d'outils, raisonnement, étapes intermédiaires, sous-agent, ateliers."
+    - "Injection de prompt (Prompt Guard 2, facultatif) : téléchargé depuis Hugging Face avec votre jeton, une fois la licence Llama 4 Community acceptée."
+  - "À essayer : « Essayer : coordonnées » en mode « Masquer », puis lisez le verdict."
+  - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Tout le détail dans la documentation (github.com, nouvel onglet)]]"

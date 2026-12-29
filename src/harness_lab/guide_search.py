@@ -185,7 +185,7 @@ def render_citations(text: str, terms: dict[str, dict[str, str]]) -> str:
         shown = (match.group(2) or "").strip()
         return shown or terms.get(match.group(1), {}).get("term", match.group(1))
 
-    return glossary.CITATION.sub(one, text)
+    return glossary.DOC_CITATION.sub(lambda m: m.group(2), glossary.CITATION.sub(one, text))
 
 
 def _term_separator(language: str) -> str:
@@ -233,7 +233,8 @@ def brick_passages(lang: str) -> list[Passage]:
         label = str(data.get("label_text") or brick)
         language = _text_language(path, lang)
         for para in _paragraphs(data.get("explanation_text")):
-            text = " ".join(render_citations(para, terms).split())
+            # S18: a link to the documentation is not a passage.
+            text = " ".join(render_citations(glossary.DOC_CITATION.sub("", para), terms).split())
             if text:
                 out.append(Passage("brick", (brick, label), language, _relative(path), text))
     return out
