@@ -72,19 +72,26 @@ class GuardrailsManager:
             self._instances[guardrail] = instance
         return instance
 
-    def check(self, direction: Direction, text: str) -> list[Verdict]:
+    def check(self, direction: Direction, text: str, *, long: bool = False) -> list[Verdict]:
         """One `Verdict` per guardrail whose mode is not `off`. Never raises: a classifier
         that fails to load reports `error`, one that is not set up yet (story 13: injection
-        without a Hugging Face token) reports `not_installed`; neither blocks the turn."""
+        without a Hugging Face token) reports `not_installed`; neither blocks the turn.
+        `long` (S34, a third party's text, already bounded): read whole, through
+        `classify_long` when the guardrail has it."""
         verdicts: list[Verdict] = []
         for guardrail, mode in self.modes.items():
             if mode == "off":
                 continue
-            verdicts.append(self._check_one(guardrail, mode, direction, text))
+            verdicts.append(self._check_one(guardrail, mode, direction, text, long))
         return verdicts
 
     def _check_one(
-        self, guardrail: GuardrailId, mode: GuardrailMode, direction: Direction, text: str
+        self,
+        guardrail: GuardrailId,
+        mode: GuardrailMode,
+        direction: Direction,
+        text: str,
+        long: bool,
     ) -> Verdict:
         classifier = self._classifier(guardrail)
         if classifier is None:
@@ -95,7 +102,8 @@ class GuardrailsManager:
             return Verdict(guardrail, direction, mode, "not_installed")
         masked = None
         try:
-            result = classifier.classify(text)
+            whole = getattr(classifier, "classify_long", None) if long else None
+            result = (whole or classifier.classify)(text)
             if mode == "flag" and result.detected and result.entities:
                 masked = classifier.mask(text, result.entities)
         except NotInstalled as exc:

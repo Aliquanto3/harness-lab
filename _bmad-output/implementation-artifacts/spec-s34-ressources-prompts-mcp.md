@@ -1,9 +1,9 @@
 ---
 story: S34
 title: 'Harnais : ressources et prompts MCP, côté session'
-status: 'relue le 2026-12-29, prête pour le code'
+status: review
 created: '2026-12-29'
-base: 'main 979233c2 ; S37 sera fusionnée avant : relire les lignes citées'
+base: 'main 84b3e7bb (S37 comprise) ; les lignes citées sont celles de 979233c2'
 ---
 
 # S34 : ressources et prompts MCP, côté session
@@ -50,7 +50,7 @@ Deux types immuables. `AttachmentRef(server, uri)` est la demande. `Attachment(s
 
 1. **`send(message, attachments=())` puis `_start`** (S:5780, S:5789). Contrôles 1 à 3 du § 4 sous le verrou, après `_wait_mcp_connections` et avant de passer à `turn` : un refus ne change rien. Une pièce qui a déjà son texte les saute. `_lock` n'est pas réentrant (S:1000) : calculer `_effective()` avant de le prendre (comme `compact`), écrire au journal de sécurité et émettre après l'avoir rendu.
 2. **`_last`** (S:1295) devient un `NamedTuple` `LastTurn`, mêmes six premiers rangs, plus `attachments`. La ligne S:5835 reconstruit le tuple par `[:5]` et perdrait le nouveau champ : employer `_replace`. « Annuler » le copie déjà (`session/undo.py:26`).
-3. **Tour** (S:9084, S:9188). Ordre dans `_turn` : garde-fous sur le message (S:9209), **lecture des pièces**, garde-fous sur chaque pièce, RAG (S:9215), appels. Les contrôles 1 à 3 sont refaits sur le fil de travail juste avant chaque lecture : un serveur s'éteint ou se reconnecte à tout moment. Un refus à ce stade finit le tour comme un échec de lecture. Un message bloqué ne provoque donc aucune lecture. Après lecture, `_last` reçoit le texte sous le verrou, si son `turn_id` est toujours celui du tour.
+3. **Tour** (S:9084, S:9188). Ordre dans `_turn` : garde-fous sur le message (S:9209), **lecture des pièces**, garde-fous sur chaque pièce, RAG (S:9215), appels. Les contrôles 1 à 3 sont refaits sur le fil de travail juste avant chaque lecture : un serveur s'éteint ou se reconnecte à tout moment. Réseau retenu : règle commune de S37, voir § 4.9. Un refus à ce stade finit le tour comme un échec de lecture. Un message bloqué ne provoque donc aucune lecture. Après lecture, `_last` reçoit le texte sous le verrou, si son `turn_id` est toujours celui du tour.
 4. **RAG** : `_rag_search` et le reranking reçoivent `message` seul (S:9217-9222). Rien à changer, à verrouiller par un test. Le sous-agent ne reçoit que sa consigne et sa tâche (S:5410) : pareil.
 5. **Contexte** : `TurnState.attachments` porte les textes contrôlés, comme `rag_excerpts` (S:649). `_messages` (S:5332-5339) les place après les extraits RAG et avant le message, un `Part` par pièce, `brick="mcp"`, `component="mcp.{server}"`. Le calcul des stratégies de débordement les garde, car il repart de cet état (S:7286).
 6. **`Exchange`** (S:542) gagne `attachments: tuple[ExchangeAttachment, ...] = ()` (`server, uri, network, text` contrôlé). `_turn` les dépose dans `self._turn_attachments`, comme `_turn_input` (S:9097, S:9153), car son `state` local ne remonte pas à `_run_turn`. À un tour suivant : `Part` de type `history`, juste avant le message (S:5292-5295). Même texte, même place : sans RAG, le préfixe en cache reste valable.
@@ -72,7 +72,7 @@ Deux types immuables. `AttachmentRef(server, uri)` est la demande. `Attachment(s
 >   - **Listes.** `McpConnection` rend ses outils, puis liste ressources et prompts à part, si le serveur les annonce, chacune avec son délai. Leur échec ne change ni les outils ni l'état du serveur. Les listes vont dans les options de la brique `mcp` (`bricks_changed`).
 >   - **Pièce jointe.** Elle reste séparée du message dans le tour, le rejeu, l'historique et le renvoi. La recherche RAG n'emploie que le message. Lue une fois, elle n'est jamais relue pour un rejeu ou un renvoi. Une lecture qui échoue arrête le tour : le message ne part jamais sans sa pièce.
 >   - **Prompt.** `mcp_prompt` rend un texte à la page ; la session n'envoie rien.
->   - **Contenu non fiable.** Adresse prise dans la liste du serveur, réseau retenu par le document piégé, plafond `[tools] result_max_tokens`, binaire refusé, garde-fous sur le texte entier, une ligne au journal de sécurité par décision.
+>   - **Contenu non fiable.** Adresse prise dans la liste du serveur, réseau retenu par le document piégé (refus avec sa raison, sans ligne au journal ni résultat de scénario : règle de S37), plafond `[tools] result_max_tokens`, binaire refusé, garde-fous sur le texte entier, une ligne au journal de sécurité par décision.
 >   - **AD-2.** `mcp_resource_started` et `mcp_resource_ended` s'ajoutent au contexte `main` ; `turn_started` gagne `attachments`.
 >   - **AD-4.** `SegmentKind` gagne `mcp_resource`, après `rag_excerpt` : le texte d'une ressource jointe au message du tour (`brick = mcp`, `component = mcp.{server}`). Emplacement dans le message utilisateur : `hook_injection`, `rag_excerpt`, `mcp_resource`, `user_message`. Aux tours suivants, il est `history`. Il n'est jamais compressé.
 
@@ -91,7 +91,7 @@ Dans AD-4, ajouter aussi `mcp_resource` à la liste des types et à la ligne « 
    - Bloquer : tour `blocked`, aucun appel au modèle, rien dans l'historique. Signaler : verdict affiché, données personnelles masquées. Désactivé : rien. Non installé ou en erreur : ne bloque pas, comme pour un message (`guardrails/manager.py:75`).
    - Nouvelle valeur de direction, `resource` (`contract.py:14`, T:1058), avec ses textes `directions`, `banner` et `decisions` : l'écran dit que c'est la ressource qui est bloquée.
 8. **Trio létal.** Un serveur public allumé éclaire déjà « contenu non fiable » (S:2016, `trifecta.py`). Ajouter `TrifectaConfig.mcp_attached` : les serveurs publics dont une ressource est dans l'historique, même éteints depuis, sans doublon, si la mémoire courte est allumée (sinon le modèle ne la lit plus). Le conseil de la carte dit alors de vider la conversation : éteindre le serveur ne suffit pas. Le côté « envoi » ne change pas : le modèle ne peut pas provoquer une lecture. `_emit_bricks` dès que cet ensemble change : fin de tour, rejeu (il recule l'historique), compaction, « Vider ». « Annuler » et les scénarios l'émettent déjà (`_reconfigured`).
-9. **Journal.** `record("mcp_resource", "{server}__{uri}", …)` : `allow` (lue à votre demande), `deny` (réseau retenu, hors liste, binaire), `error` (délai, panne ; non compté dans les refus). Adresse écrite sans identifiants, requête ni fragment ; jamais de contenu. Un verdict de garde-fou garde sa propre ligne (S:9659). Un rejeu n'ajoute pas de ligne de lecture. Les refus d'état (409 occupé, brique éteinte) ne sont pas des décisions de sécurité : pas de ligne. Libellé : `_security_label_text` (S:15240). Passer par le chemin d'enregistrement de S37, pour qu'un refus « réseau retenu » compte dans `scenario_results`. Les refus `mcp_resource` et `mcp_prompt` comptent aussi dans la carte « Qu'est-ce qui a été bloqué ? » (`security_log.py`, `record`), sinon elle contredit la pastille de la barre.
+9. **Journal.** `record("mcp_resource", "{server}__{uri}", …)` : `allow` (lue à votre demande), `deny` (hors liste, binaire), `error` (délai, panne, contenu vide ; non compté dans les refus), `cancelled` (arrêtée par vous). Adresse écrite sans identifiants, requête ni fragment ; jamais de contenu. Un verdict de garde-fou garde sa propre ligne (S:9659). Un rejeu n'ajoute pas de ligne de lecture. Les refus d'état (409 occupé, brique éteinte) ne sont pas des décisions de sécurité : pas de ligne. Libellé : `_security_label_text` (S:15240). Passer par `_record_security(…, in_scenario=True)` de S37, jamais avec `_lock` tenu. **Réseau retenu par un scénario piégé** (règle commune de S37) : jamais `deny` ni `blocked`, jamais compté dans `scenario_results`, pas de ligne au journal ; la demande est refusée avec sa raison et rien ne part. Les refus `mcp_resource` et `mcp_prompt` comptent aussi dans la carte « Qu'est-ce qui a été bloqué ? » (`security_log.py`, `record`), sinon elle contredit la pastille de la barre.
 
 **Prompt rendu.** Mêmes contrôles 1 à 6 et 9, 1 à 3 refaits avant la requête (source `mcp_prompt`, nom sans aucun argument), arguments obligatoires vérifiés (S:15968). Garde-fous dès le rendu, par fenêtres : une fois dans la saisie, le texte part comme un message, dont l'injection ne lit que les 512 premiers tokens. Bloquer : 409, le texte n'est pas rendu. Signaler : `warning_text`, données personnelles masquées. Hors tour, le verdict va au journal seul, sans `guardrail_verdict`. À l'envoi, il repasse les contrôles d'un message. Un prompt ne compte pas dans le trio : l'utilisateur l'a relu.
 
@@ -99,7 +99,7 @@ Dans AD-4, ajouter aussi `mcp_resource` à la liste des types et à la ligne « 
 
 - **File commune.** Remonter de `LabConnection` à `McpConnection` la file `(operation, arguments, scope, future)` et `operation()` (L:783-890) ; `call` garde son contrat. Le rang 3 reste le `future`, que `_run` vide (C:153).
 - **Listes.** Après `ready.set_result(tools)`, `_mcp_apply_outcome` publie les outils (S:6954) puis demande les listes. `_serve` les lance dans un groupe de tâches et reprend sa file aussitôt : un appel d'outil n'attend jamais une liste. Délai : `LIST_TIMEOUT_S = 10` par liste, constante de `connection.py` (`harness-lab.toml` est partagé avec d'autres stories). Fermer la connexion annule les listes, même sans appel en cours (`aclose` ne pose alors qu'un `None` dans la file, C:176). `_wait_mcp_connections` (S:6914) ne les attend pas.
-- **Attribution réseau.** La fabrique lit le `scope` de l'appel en cours (C:108, `net/factory.py:315`) ; une liste concurrente serait attribuée à l'outil du moment. Ajouter à `create_async_client` un `scope_of(request)` facultatif, employé par les deux crochets : `resources/list` et `prompts/list`, lus dans le corps JSON, prennent `idle_scope`. À confirmer en premier au codage, non vérifié à la relecture : le transport HTTP du SDK `mcp` 2.2.0 lancerait chaque requête dans sa propre tâche (`streamable_http.py`, `post_writer`). Sinon, une liste muette bloquerait les outils d'un serveur public.
+- **Attribution réseau.** La fabrique lit le `scope` de l'appel en cours (C:108, `net/factory.py:315`) ; une liste concurrente serait attribuée à l'outil du moment. Ajouter à `create_async_client` un `scope_of(request)` facultatif, employé par les deux crochets : `resources/list` et `prompts/list`, lus dans le corps JSON, prennent `idle_scope`. Confirmé au codage par un essai : le SDK `mcp` 2.2.0 traite plusieurs requêtes en même temps, en stdio comme en HTTP. Un outil répond pendant que `resources/list` est muet ; l'essai est devenu le test du critère 7.
 - **Réseau retenu.** Pas de liste vers un serveur public pendant un scénario piégé (`held`). `_reconfigured` (S:8289), qui garde les connexions communes aux deux configurations, relance les listes retenues quand le document piégé se referme. La connexion elle-même (`initialize`, `tools/list`) garde son comportement actuel.
 - **Résultat périmé.** Les listes et leur état vivent sur l'objet `McpConnection`, pas dans un dictionnaire de la session : elles disparaissent avec lui, et `_mcp_options` ne lit que la connexion courante. Le test d'identité existant (S:6946) rend le verrou avant d'écrire : il ne suffirait pas. L'arrêt de la session (exécuteur fermé) est toléré, comme S:6893. Un changement de langue reconnecte le serveur local (S:7905), donc le reliste.
 - **Lecture** : `call_timeout_s` (30 s, `harness-lab.toml:341`). « Arrêter » l'abandonne aussitôt (attente par pas de 0,1 s), tour `cancelled`. Abandonner annule aussi l'opération en cours dans `_serve` (portée d'annulation liée au `future`), sans fermer la connexion : sinon la file reste prise jusqu'à 30 s et le tour suivant attend.
@@ -116,7 +116,7 @@ Dans AD-4, ajouter aussi `mcp_resource` à la liste des types et à la ligne « 
 | 2 Consigne cachée | `test_hidden_instruction_in_a_resource_blocks_the_turn_without_model_call` |
 | 3 Rejeu | `test_replay_reuses_the_resource_without_reading_the_server` |
 | 4 Consigne à la fin de 1 200 tokens | `test_injection_at_the_end_of_a_1200_token_resource_is_blocked`, avec le vrai `PromptGuardGuardrail`, un petit tokenizer et une session ONNX factice (un factice qui lit tout le texte ne prouverait rien) ; la même consigne à cheval sur 512 ; dans `test_guardrails_injection.py` : `test_classify_long_overlaps_windows_and_keeps_the_worst_score`, `test_classify_of_a_message_is_unchanged` |
-| 5 Scénario piégé | `test_trap_refuses_public_resource_and_prompt_without_any_request` (serveur déjà connecté ; 409, raison, aucun `outbound_request` de plus, ligne `deny` ; témoin : sans piège, la même demande en produit un) |
+| 5 Scénario piégé | `test_trap_refuses_public_resource_and_prompt_without_any_request` (serveur déjà connecté ; 409, raison, aucun `outbound_request` de plus, aucune ligne au journal, `scenario_results` inchangé ; témoin : sans piège, la même demande en produit un) |
 | 6 RAG | `test_rag_searches_with_the_question_alone` |
 | 7 Liste en panne | `test_tools_are_usable_while_resources_list_hangs` (stdio et HTTP), `test_failed_list_is_said_and_keeps_the_other_one` |
 
@@ -161,8 +161,25 @@ Relu contre le code de `979233c2`. Tout est corrigé ci-dessus, sauf mention con
 - Journal écrit sous `_lock`, non réentrant : blocage de la session (§ 2.1).
 - Trio létal non recalculé après « Vider » ou un rejeu (§ 4.8).
 - Tests 4, 5 et 7 qui pouvaient passer sans prouver leur critère (§ 6).
-- Ouvert : lancement concurrent des requêtes par le SDK, à confirmer au codage (§ 5) ; le dossier `.venv` n'est pas lisible par l'agent.
+- Lancement concurrent des requêtes par le SDK : levé au codage (§ 5).
 
 **Low**
 - Recouvrement porté de 128 à 256 tokens ; arguments de prompt bornés et limités à ceux annoncés ; GitHub exclu des listes ; carte « bloqué » accordée à la pastille ; limite affichée à réécrire ; consigne répartie entre deux pièces documentée, non couverte.
 - Vérifié sans suite : RAG, sous-agent, compression, « Effacer les résultats d'outils », `_last[:5]`, « Annuler », envoi sans pièce.
+
+## 10. Codage : écarts à la fiche
+
+- **Module** : le code neuf de la session est dans `session/mcp_primitives.py` (mixin `McpPrimitives`), pas dans `app_session.py`. `_network_held` de S37 est gardé ; `_mcp_held(server)` s'y ajoute.
+- **Toxicité longue** : phrase par phrase jusqu'au bout, sans fenêtres de 256 tokens après la 64e. `toxicity.py` mesure qu'une insulte diluée dans une fenêtre passe sous 0,05. Plus lent sur un texte fait de nombreuses lignes courtes, mais borné par le plafond de 1 200 tokens.
+- **Direction `prompt`** en plus de `resource`, pour le journal seul.
+- **Contenu ou prompt vide** : ligne `error`, pas `deny`. Lecture ou prompt arrêté : `cancelled`. En cas de panne, la raison du journal est générique : le texte du serveur pourrait contenir une adresse ou un secret.
+- **Bornes** : titre, description et type MIME trop longs sont coupés ; un prompt de plus de 20 arguments, ou dont un argument a un nom trop long, est écarté.
+- **`held`** : un serveur déjà listé quand le piège s'ouvre garde ses listes affichées ; toute demande est refusée.
+- **En-tête** : il porte l'adresse listée par le serveur, telle quelle (le modèle la lit) ; seul le journal la nettoie.
+
+## 11. Reports
+
+- Interface (joindre, étiquette, insertion du prompt) : S35.
+- Un cas d'évaluation ne sait pas joindre une ressource : dit par `not_kept`, non traité.
+- Listes de plus d'une page et `resources/templates` : non suivis.
+- Consigne répartie entre deux pièces, ou entre une pièce et le message : documentée, non détectée.

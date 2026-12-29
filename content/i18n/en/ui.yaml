@@ -756,6 +756,7 @@ main:
           mcp_lazy: "MCP lazy loading"
           rag_rerank: "RAG reranking"
           skills_history: "loaded skill read in the history"
+          mcp_attachments: "joined MCP resource"
       tools:
         legend: "Tools called by the turn"
         none: "No tool called."
@@ -1308,6 +1309,8 @@ main:
       cloud_catalog_updated: "Cloud model list read"
       mcp_connect_started: "MCP connection started"
       mcp_connect_ended: "MCP connection ended"
+      mcp_resource_started: "Reading of an MCP resource started"
+      mcp_resource_ended: "Reading of an MCP resource ended"
       hook_decided: "Hook decision"
       guardrail_verdict: "A guardrail's verdict"
       effect_applied: "Effect applied"

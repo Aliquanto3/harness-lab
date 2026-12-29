@@ -770,6 +770,7 @@ main:
           mcp_lazy: "chargement paresseux MCP"
           rag_rerank: "reranking RAG"
           skills_history: "skill chargé lu dans l'historique"
+          mcp_attachments: "ressource MCP jointe"
       tools:
         legend: "Outils appelés par le tour"
         none: "Aucun outil appelé."
@@ -1322,6 +1323,8 @@ main:
       cloud_catalog_updated: "Liste des modèles cloud lue"
       mcp_connect_started: "Connexion MCP commencée"
       mcp_connect_ended: "Connexion MCP terminée"
+      mcp_resource_started: "Lecture d'une ressource MCP commencée"
+      mcp_resource_ended: "Lecture d'une ressource MCP terminée"
       hook_decided: "Décision d'un hook"
       guardrail_verdict: "Verdict d'un garde-fou"
       effect_applied: "Effet appliqué"

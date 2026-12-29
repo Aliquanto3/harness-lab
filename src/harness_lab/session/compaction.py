@@ -22,7 +22,7 @@ TOOL_RESULT = "tool_result"  # `SegmentKind.TOOL_RESULT`: the only steps the cle
 SECTIONS = ("goal", "decisions", "facts", "todo")  # `session.compaction.sections.*`
 COMPONENT = "short_memory.compaction"  # the summary call's and the summary's component
 LOAD_TOOL_DOC = "load_tool_doc"  # the lazy loading meta-tool (AD-25)
-LABELS = ("previous", "user", "assistant", "tool")  # `session.compaction.transcript.*`
+LABELS = ("previous", "user", "assistant", "tool", "resource")  # `session.compaction.transcript.*`
 
 
 class Plan(NamedTuple):
@@ -177,14 +177,16 @@ def sectioned(text: str, titles: dict[str, str], empty: str) -> str:
 def transcript_entries(exchanges: Iterable[Any], labels: dict[str, str]) -> list[str]:
     """One text per exchange to summarize, oldest first: the previous summary, or the user's
     message (already masked by the guardrails) and the final answer; a tool result is named
-    with its size only. `labels`: `previous`, `user`, `assistant` and `tool` (`{name}`,
-    `{chars}`)."""
+    with its size only, and so is an MCP resource joined to the message (S34). `labels`:
+    `previous`, `user`, `assistant`, `tool` and `resource` (`{name}`, `{chars}`)."""
     entries = []
     for ex in exchanges:
         if getattr(ex, "summary", False):
             entries.append(f"{labels['previous']} {ex.text}".strip())
             continue
         lines = [f"{labels['user']} {ex.user}"]
+        for joined in getattr(ex, "attachments", ()):
+            lines.append(labels["resource"].format(name=joined.uri, chars=len(joined.text)))
         for step in ex.steps:
             if step.get("role") == "tool":
                 content = step.get("content")
