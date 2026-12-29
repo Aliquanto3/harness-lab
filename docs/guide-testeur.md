@@ -4,7 +4,7 @@ HarnessLab est un démonstrateur pédagogique. Il montre ce qu'un harnais (outil
 
 ## Installer (10 à 15 min)
 
-Windows 10 ou 11, sans droits administrateur, 3 Go de disque et 4 Go de RAM libres. Dans **PowerShell** (pas CMD) :
+Windows 10 ou 11, sans droits administrateur, 4 Go de disque et 4 Go de RAM libres. Dans **PowerShell** (pas CMD) :
 
 ```powershell
 irm https://raw.githubusercontent.com/Aliquanto3/harness-lab/main/install.ps1 | iex
