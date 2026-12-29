@@ -219,6 +219,7 @@ function wire() {
     er.step = "idle";
     er.rebuilt = [];
     er.played = NOT_PLAYED;
+    drawControls(); // the switch answers at once
     run();
   });
   $("rag-era-build").addEventListener("click", () => setStep("start"));

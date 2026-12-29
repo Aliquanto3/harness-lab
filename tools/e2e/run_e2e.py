@@ -19422,13 +19422,13 @@ def s_rag_lab_attack(r: Run) -> None:
 
         # The attack changes while the answer is on its way: it is dropped.
         held: list = []
-        page.route("**/api/rag_lab/attack", held.append)
+        page.route("**/api/rag_lab/attack", lambda route: held.append(route))
         page.click("#rag-attack-without")
         r.poll(lambda: page.evaluate("true") and len(held) >= 1, 10)
         page.click('#rag-attacks [data-attack="poisoning"]')
-        page.unroute("**/api/rag_lab/attack")
         for route in held:
             route.continue_()
+        page.unroute("**/api/rag_lab/attack")
         page.wait_for_timeout(1000)
         r.check(
             side_without.inner_text() == "À lancer"
