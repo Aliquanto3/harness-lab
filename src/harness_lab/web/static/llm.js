@@ -41,8 +41,9 @@ const store = {
   values: null, // the sliders' values, sent with « Générer »
   gen: { id: null, callTs: null, timer: null, first: false, cloud: false },
   // S7, part B: `own`, its text was changed by the person (no longer the Input's);
-  // `cost`, what a paid call would be said before the click (`lab_state().send_cost_text`).
-  reading: { own: false, cost: null },
+  // `cost`, what a paid call would be said before the click (`lab_state().send_cost_text`),
+  // with the `model` it was read for: never shown for another one.
+  reading: { own: false, cost: { model: null, text: null } },
   reasoning: null, // `lab_state().reasoning`: mode, reason, budget, reserve
   pinned: null, // the token whose candidates a click keeps open
   lastLoad: [], // the envelopes of the last model load
@@ -456,13 +457,15 @@ function loadReading() {
   followInput();
 }
 
-// A cloud model: its warning and what the call costs, before the click.
+// A cloud model: its warning and what the call costs, before the click. Just after a switch,
+// the cost read is still the former model's: none is shown until this one's is read.
 function renderCloudNotice() {
   const model = store.activeModel;
   const cloud = model?.kind === "cloud";
   $("reading-cloud").hidden = !cloud;
   $("reading-cloud-warning").textContent = cloud ? model.warning_text || "" : "";
-  $("reading-cloud-cost").textContent = cloud ? store.reading.cost || "" : "";
+  const { model: of, text: cost } = store.reading.cost;
+  $("reading-cloud-cost").textContent = cloud && of === model.id ? cost || "" : "";
 }
 
 // ---------- lot 6 (2026-10-04): stage 1, INPUT (real) ----------
@@ -2018,7 +2021,7 @@ function appendLoadStep(p) {
     el("span", "load-step-time", t("llm.step_time", { duration: duration(p.duration_ms), elapsed: duration(p.elapsed_ms) }))
   );
   $("loading-steps").append(item);
-  renderLoadDetail();
+  $("loading-detail").hidden = false; // open or folded: as the person left it
 }
 
 // S7: a file loaded in this process, as blocks and arrows. The engine reads the file, places
@@ -2316,11 +2319,11 @@ function applyEnvelope(envelope) {
   if (envelope.kind === "session_state") {
     store.session = { state: p.state, reason_text: p.reason_text };
     if (p.active_model !== undefined) store.activeModel = p.active_model;
+    // S7: at rest, no generation is running: the button never stays blocked.
+    if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
     renderModel();
     renderBusy();
     refreshWitness(); // S5: a download's progress; a release of the witness emits nothing
-    // S7: at rest, no generation is running: the button never stays blocked.
-    if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
     if (p.state === "idle" && store.dist.wanted) scheduleDistribution(0);
     return;
   }
@@ -2529,7 +2532,7 @@ async function refreshWitness() {
   }
   witnessAsked = null;
   if (body) {
-    store.reading.cost = body.send_cost_text; // S7
+    store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
     renderCloudNotice();
     const changed = setWitness(body.witness);
     renderWitness();
@@ -2571,7 +2574,7 @@ async function refresh() {
   }
   store.textLimit = body.text_limit;
   $("llm-prompt").maxLength = body.text_limit;
-  store.reading.cost = body.send_cost_text; // S7
+  store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
   setWitness(body.witness);
   store.sampling = body.sampling;
   store.reasoning = body.reasoning;

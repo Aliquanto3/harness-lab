@@ -646,7 +646,7 @@ loading:
       name_text: "Bereit"
       sub_text: "einmal pro Modell"
   total_time_text: "insgesamt: {duree}"
-  shared_time_text: "nicht einzeln gemessen"
+  shared_time_text: "gemeinsame Dauer"
   unmeasured_text: "Dauer nicht gemessen"
   together_text: "Lesen, ablegen und reservieren: {duree} für alle drei zusammen (die Engine erledigt sie in einem Aufruf)."
   detail_text: "Die von HarnessLab gemessenen Einzelheiten"

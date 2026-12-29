@@ -14985,7 +14985,7 @@ def _lab_around(r: Run) -> None:
                 for a, b in zip(wide, wide[1:], strict=False)
             )
             and page.locator("#loading-blocks .load-block-arrow[aria-hidden=true]").count() == 3
-            and times == ["pas mesurée à part"] * 3 + ["en tout : 1,3 s"]
+            and times == ["durée commune"] * 3 + ["en tout : 1,3 s"]
             and "1,2 s" in together
             and page.locator("#loading-detail").get_attribute("open") is None,
             "chargement d'un fichier : quatre blocs de gauche à droite, trois flèches, durées"
