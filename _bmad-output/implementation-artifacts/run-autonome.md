@@ -250,3 +250,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:48 · S27 · review · passe 1 : 1 high (faux « il serait parti »), 2 medium corrigés dont un sur l’ordre des refus de tools/executor.py ; passe 2 ciblée lancée (Sonnet) · 2a5c1401
 - 2026-12-29 17:55 · S5 · dev · fini, 166 vérifications E2E, 0 échec · 76c08ccf
 - 2026-12-29 17:55 · S5 · PR · #347 ouverte, second avis lancé (Haiku) · 76c08ccf
+- 2026-12-29 17:55 · Z3 · dev · lancé (Sonnet), E2E déjà en échec sur main · f2335567
