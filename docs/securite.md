@@ -27,26 +27,41 @@ Quelques mots utilisés ici :
 
 L'onglet **Sécurité** de la barre de navigation (`/security`, entre MCP et Modèles) est
 fait pour un RSSI. Il ne règle rien : les réglages restent dans l'Atelier MCP et dans la brique
-Garde-fous. La page montre, de haut en bas :
+Garde-fous. La page a des sous-onglets, chacun avec son adresse. Tous, sauf
+« Limites et loi », s'ouvrent sur un encadré « À faire / À retenir ».
 
+**Piéger l'agent** (`/security#agent`)
+
+- **Les scénarios à jouer** : les trois scénarios de la catégorie 6 (Sécurité) du programme, avec
+  leur chemin dans l'écran Harnais et un bouton qui y lance le scénario
+  (`/?scenario=injection_doc`). Au retour, chaque ligne dit « Pas encore joué », « Joué, rien
+  bloqué » ou ce qui a été bloqué, et par quelle règle, pour toute la séance. Un envoi que seule la
+  démonstration a retenu n'est jamais compté comme bloqué : la ligne ajoute, bloqué ou non par
+  ailleurs, qu'en vrai il serait parti.
 - **Quatre cartes-questions**, calculées sur la séance en cours (aucun chiffre figé) :
   - « Quels outils peuvent écrire ? » : le nombre d'outils d'écriture, et combien sont
     autorisés, sur demande ou refusés ;
   - « Qui a autorisé quoi ? » : les autorisations que vous avez données une fois ;
   - « Qu'est-ce qui a été bloqué ? » : les appels d'outil refusés et les messages bloqués ;
   - « Qu'est-ce qui n'est pas couvert ? » : le nombre de limites connues.
-- **L'encadré « Repères »** : la frise de l'AI Act (règlement (UE) 2026/1744, lu sur EUR-Lex le 20 décembre 2026) et les deux listes OWASP (LLM et applications agentiques, éditions 2026, consultées le 20 décembre 2026). Les limites en bas de page citent l'entrée OWASP dont le titre correspond clairement, sans colonne OWASP dans la matrice. Un repère, pas un avis juridique.
 - **La carte « Trio létal »** (module 6 du programme) : les trois côtés qui rendent un agent
   dangereux quand ils sont réunis (données privées, contenu non fiable, sortie vers
   l'extérieur, d'après Simon Willison, 16 juin 2025), chacun allumé ou retiré selon la
   configuration du moment (`read_file` sans H1, une source non fiable, un outil réseau sans
   H5). Un côté allumé dit quoi faire ; « Aller au réglage » mène à l'écran Harnais.
-- **La matrice des risques** : sept lignes (outil, nature, risque, règle). La règle est lue en
+
+**Les protections** (`/security#controls`)
+
+- **Le chemin d'un message**, en cinq étapes : cliquez une étape pour voir son réglage.
+- **La matrice des risques**, à l'étape « Règle de l'outil » : sept lignes (outil, nature, risque, règle). La règle est lue en
   direct. Elle affiche « Mixte (selon l'outil) » quand les outils d'une même ligne n'ont pas
   la même règle. Un lien « Régler dans MCP » mène à l'Atelier MCP.
 - **Les contrôles actifs**, à déplier : autorisations des outils, les trois garde-fous, les
   hooks (contrôles automatiques avant ou après une étape), la liste blanche réseau (les seuls
   sites joignables) et la connexion GitHub.
+
+**Le journal** (`/security#journal`)
+
 - **Le journal de sécurité**, le plus récent en haut. Chaque ligne se déplie et donne
   la raison : qui a décidé, et ce qui n'est pas parti. Il note les décisions sur les outils MCP,
   les verdicts des garde-fous, les blocages d'un hook (H1, ou H5 quand une règle refuse l'envoi)
@@ -58,18 +73,21 @@ Garde-fous. La page montre, de haut en bas :
   contenu. Avec le document piégé, une ressource ou un prompt d'un serveur public est refusé avec
   sa raison, sans ligne : c'est la démonstration qui le retient, pas une protection. Le bouton
   « Télécharger (CSV) » l'enregistre en tableur.
+
+**Limites et loi** (`/security#limits`)
+
+- **L'encadré « Repères »** : la frise de l'AI Act (règlement (UE) 2026/1744, lu sur EUR-Lex le 20 décembre 2026) et les deux listes OWASP (LLM et applications agentiques, éditions 2026, consultées le 20 décembre 2026). Les limites, dessous, citent l'entrée OWASP dont le titre correspond clairement, sans colonne OWASP dans la matrice. Un repère, pas un avis juridique.
 - **Les 12 limites** de ce que le harnais ne protège pas (voir
   [plus bas](#ce-que-le-harnais-ne-protège-pas)).
 
-La page se met à jour en direct pendant la séance. Tant que l'agent n'a encore rien fait (aucun
-outil appelé, rien au journal), un bloc en tête le dit et propose « Lancer ce scénario » : il
-ouvre l'écran Harnais sur « Le document piégé » (`/?scenario=injection_doc`) ; les cartes
-restent dessous, grisées. Le bloc disparaît au premier événement.
+Les compteurs, le journal et la carte « Trio létal » se mettent à jour en direct ; le résultat des
+scénarios est relu quand vous revenez sur la page. Rien n'est grisé en attendant un scénario : une
+ligne dit seulement que rien n'est encore noté.
 
 Le bouton **Activité** est dans la barre de navigation des six pages. Son compteur rouge
 compte les refus et les blocages de la séance. Il ne revient à zéro qu'au redémarrage de
 HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil, garde-fou ou hook,
-décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité.
+décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité sur son onglet « Le journal ».
 
 ## Autorisations des outils MCP
 

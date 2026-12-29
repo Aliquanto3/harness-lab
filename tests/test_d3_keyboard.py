@@ -170,6 +170,19 @@ def test_the_transformation_is_walked_with_the_keyboard():
     assert 'id="transfo-status" role="status"' in page
 
 
+def test_the_film_is_silent_while_it_plays_and_stops_out_of_sight():
+    """S10: a gesture is said on a pause or a step, never by the timer; the timer stops with the
+    step, the sub-tab, the page."""
+    source = _js("llm-transfo.js")
+    tick = source.split("self.timer = setTimeout(", 1)[1].split("}, hold", 1)[0]
+    assert tick.count("speak()") == 1 and tick.index("else {") < tick.index("speak()")  # the end
+    assert "function renderStep() {\n  pauseFilm();" in source
+    assert 'if (!$("transfo-phrase").clientWidth) pauseFilm();' in source
+    assert "document.hidden && pauseFilm()" in source
+    assert 'window.addEventListener("pagehide", pauseFilm)' in source
+    assert 'slider.setAttribute("aria-valuetext"' in source
+
+
 @pytest.mark.parametrize("lang", LANGS)
 def test_a_greyed_stepper_arrow_says_why(lang):
     d3 = _d3(lang)

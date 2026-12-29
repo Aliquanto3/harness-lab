@@ -71,6 +71,9 @@ METHODS = (
     "resources/read",
     "prompts/get",
 )
+# S33: the steps of a connection, each with what the harness asks for and why (the page's third
+# window): before the first message, then the methods of the opening and of the lists.
+STEPS = ("start", *METHODS[:6])
 TRANSPORTS = ("stdio", "streamable_http")
 COLUMNS = ("user", "model", "host", "client", "server", "source")
 EXCHANGES = ("connect", "call", "read", "prompt", "ask")
@@ -228,10 +231,10 @@ class BeforeText(_Strict):
 
 class McpLabContent(_Strict):
     """`content/mcp_lab.yaml`: the page's pedagogical texts (the interface's labels are in
-    `ui.yaml`, `mcp`): a text per transport, per JSON-RPC method, per lifeline, per phase,
-    per primitive, per server's source and per piece of the restaurant analogy; « Avant
-    MCP »; the template that wraps a resource and its question in the message sent to the
-    model (`{uri}`, `{content}`, `{question}`)."""
+    `ui.yaml`, `mcp`): a text per transport, per JSON-RPC method, per step of a connection, per
+    lifeline, per phase, per primitive, per server's source and per piece of the restaurant
+    analogy; « Avant MCP »; the template that wraps a resource and its question in the message
+    sent to the model (`{uri}`, `{content}`, `{question}`)."""
 
     title_text: str = Field(min_length=1)
     intro_text: str = Field(min_length=1)
@@ -251,6 +254,7 @@ class McpLabContent(_Strict):
     ask_resource_text: str = Field(min_length=1)
     transports: dict[str, TransportText]
     methods: dict[str, str]
+    steps: dict[str, str]
     columns: dict[str, ColumnText]
     phases: dict[str, PhaseText]
     primitives: dict[str, PrimitiveText]
@@ -266,6 +270,7 @@ class McpLabContent(_Strict):
         for name, keys in (
             ("transports", TRANSPORTS),
             ("methods", METHODS),
+            ("steps", STEPS),
             ("columns", COLUMNS),
             ("phases", EXCHANGES),
             ("primitives", ("tools", "resources", "prompts")),
@@ -276,6 +281,8 @@ class McpLabContent(_Strict):
                 raise ValueError(f"{name} : il faut exactement {', '.join(keys)}")
         if not all(text.strip() for text in self.methods.values()):
             raise ValueError("methods : un texte vide")
+        if not all(text.strip() for text in self.steps.values()):
+            raise ValueError("steps : un texte vide")
         for variable in ("{uri}", "{content}", "{question}"):
             if variable not in self.ask_resource_text:
                 raise ValueError(f"ask_resource_text : il manque {variable}")
