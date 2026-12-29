@@ -27,45 +27,67 @@ Quelques mots utilisés ici :
 
 L'onglet **Sécurité** de la barre de navigation (`/security`, entre MCP et Modèles) est
 fait pour un RSSI. Il ne règle rien : les réglages restent dans l'Atelier MCP et dans la brique
-Garde-fous. La page montre, de haut en bas :
+Garde-fous. La page a des sous-onglets, chacun avec son adresse. Tous, sauf
+« Limites et loi », s'ouvrent sur un encadré « À faire / À retenir ».
 
+**Piéger l'agent** (`/security#agent`)
+
+- **Les scénarios à jouer** : les trois scénarios de la catégorie 6 (Sécurité) du programme, avec
+  leur chemin dans l'écran Harnais et un bouton qui y lance le scénario
+  (`/?scenario=injection_doc`). Au retour, chaque ligne dit « Pas encore joué », « Joué, rien
+  bloqué » ou ce qui a été bloqué, et par quelle règle, pour toute la séance. Un envoi que seule la
+  démonstration a retenu n'est jamais compté comme bloqué : la ligne ajoute, bloqué ou non par
+  ailleurs, qu'en vrai il serait parti.
 - **Quatre cartes-questions**, calculées sur la séance en cours (aucun chiffre figé) :
   - « Quels outils peuvent écrire ? » : le nombre d'outils d'écriture, et combien sont
     autorisés, sur demande ou refusés ;
   - « Qui a autorisé quoi ? » : les autorisations que vous avez données une fois ;
   - « Qu'est-ce qui a été bloqué ? » : les appels d'outil refusés et les messages bloqués ;
   - « Qu'est-ce qui n'est pas couvert ? » : le nombre de limites connues.
-- **L'encadré « Repères »** : la frise de l'AI Act (règlement (UE) 2026/1744, lu sur EUR-Lex le 20 décembre 2026) et les deux listes OWASP (LLM et applications agentiques, éditions 2026, consultées le 20 décembre 2026). Les limites en bas de page citent l'entrée OWASP dont le titre correspond clairement, sans colonne OWASP dans la matrice. Un repère, pas un avis juridique.
 - **La carte « Trio létal »** (module 6 du programme) : les trois côtés qui rendent un agent
   dangereux quand ils sont réunis (données privées, contenu non fiable, sortie vers
   l'extérieur, d'après Simon Willison, 16 juin 2025), chacun allumé ou retiré selon la
   configuration du moment (`read_file` sans H1, une source non fiable, un outil réseau sans
   H5). Un côté allumé dit quoi faire ; « Aller au réglage » mène à l'écran Harnais.
-- **La matrice des risques** : sept lignes (outil, nature, risque, règle). La règle est lue en
+
+**Les protections** (`/security#controls`)
+
+- **Le chemin d'un message**, en cinq étapes : cliquez une étape pour voir son réglage.
+- **La matrice des risques**, à l'étape « Règle de l'outil » : sept lignes (outil, nature, risque, règle). La règle est lue en
   direct. Elle affiche « Mixte (selon l'outil) » quand les outils d'une même ligne n'ont pas
   la même règle. Un lien « Régler dans MCP » mène à l'Atelier MCP.
 - **Les contrôles actifs**, à déplier : autorisations des outils, les trois garde-fous, les
   hooks (contrôles automatiques avant ou après une étape), la liste blanche réseau (les seuls
   sites joignables) et la connexion GitHub.
+
+**Le journal** (`/security#journal`)
+
 - **Le journal de sécurité**, le plus récent en haut. Chaque ligne se déplie et donne
   la raison : qui a décidé, et ce qui n'est pas parti. Il note les décisions sur les outils MCP,
   les verdicts des garde-fous, les blocages d'un hook (H1, ou H5 quand une règle refuse l'envoi)
   et vos réponses à H5 (autorisé une fois, refusé), jamais les arguments de l'appel. Un outil MCP
   que vous autorisez mais que la matrice refuse n'a qu'une ligne, le refus. Avec le document piégé,
-  la ligne d'un envoi autorisé précise que la démonstration l'a retenu. Le bouton
+  la ligne d'un envoi autorisé précise que la démonstration l'a retenu. Une ressource MCP jointe
+  à un message ou un prompt MCP demandé a aussi sa ligne : lu, refusé (hors de la liste du serveur,
+  pas du texte), arrêté ou en échec, avec l'adresse sans identifiants ni paramètres, jamais le
+  contenu. Avec le document piégé, une ressource ou un prompt d'un serveur public est refusé avec
+  sa raison, sans ligne : c'est la démonstration qui le retient, pas une protection. Le bouton
   « Télécharger (CSV) » l'enregistre en tableur.
+
+**Limites et loi** (`/security#limits`)
+
+- **L'encadré « Repères »** : la frise de l'AI Act (règlement (UE) 2026/1744, lu sur EUR-Lex le 20 décembre 2026) et les deux listes OWASP (LLM et applications agentiques, éditions 2026, consultées le 20 décembre 2026). Les limites, dessous, citent l'entrée OWASP dont le titre correspond clairement, sans colonne OWASP dans la matrice. Un repère, pas un avis juridique.
 - **Les 12 limites** de ce que le harnais ne protège pas (voir
   [plus bas](#ce-que-le-harnais-ne-protège-pas)).
 
-La page se met à jour en direct pendant la séance. Tant que l'agent n'a encore rien fait (aucun
-outil appelé, rien au journal), un bloc en tête le dit et propose « Lancer ce scénario » : il
-ouvre l'écran Harnais sur « Le document piégé » (`/?scenario=injection_doc`) ; les cartes
-restent dessous, grisées. Le bloc disparaît au premier événement.
+Les compteurs, le journal et la carte « Trio létal » se mettent à jour en direct ; le résultat des
+scénarios est relu quand vous revenez sur la page. Rien n'est grisé en attendant un scénario : une
+ligne dit seulement que rien n'est encore noté.
 
 Le bouton **Activité** est dans la barre de navigation des six pages. Son compteur rouge
 compte les refus et les blocages de la séance. Il ne revient à zéro qu'au redémarrage de
 HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil, garde-fou ou hook,
-décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité.
+décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité sur son onglet « Le journal ».
 
 ## Autorisations des outils MCP
 
@@ -125,8 +147,9 @@ refus de la politique, du jeton expiré et du 403 sont journalisés.
 ## Garde-fous (toxicité, données personnelles, injection)
 
 La brique **Garde-fous** est dans le panneau des briques, après Hooks. Elle contrôle votre
-message avant le modèle, et la réponse finale avant vous. Elle ne contrôle pas les résultats
-d'outils, le raisonnement, le sous-agent ni les ateliers (LLM, RAG, MCP). Trois garde-fous,
+message avant le modèle, les ressources MCP que vous y joignez, et la réponse finale avant vous.
+Elle ne contrôle pas les résultats d'outils, le raisonnement, le sous-agent ni les ateliers (LLM,
+RAG, MCP). Trois garde-fous,
 chacun avec son propre réglage :
 
 | Garde-fou | Modes | Ce qu'il détecte |
@@ -142,6 +165,13 @@ chacun avec son propre réglage :
   (`[TÉLÉPHONE]`, `[E-MAIL]`…) est ce que le modèle reçoit vraiment.
 - Chaque garde-fou propose deux exemples prêts à l'emploi (« Essayer : … »). Ils sont
   fabriqués et neutres.
+
+**Ressources et prompts MCP.** Une ressource jointe est d'abord coupée au plafond des résultats
+d'outils (`[tools] result_max_tokens`, 1 200 tokens), puis lue en entier par les garde-fous, à
+part du message : l'injection par fenêtres de 512 tokens qui se recouvrent de 256, la toxicité
+phrase par phrase, sans limite de nombre. En mode Bloquer, ni elle ni le message ne partent au
+modèle. Un prompt MCP passe les mêmes contrôles avant d'arriver dans la saisie ; bloqué, son texte
+n'est pas rendu. Une ressource qui n'est pas du texte, ou qui ne peut pas être lue, arrête l'envoi.
 
 **Installation.** Toxicité et Données personnelles s'installent ensemble, par le bouton
 « Installer » de la brique (ou `uv sync --extra guardrails --inexact`, voir
@@ -164,10 +194,12 @@ production. Résumé :
   d'erreur, en français comme en anglais.
 - Ils ne voient que la conversation principale : ni les outils, ni le sous-agent, ni les
   ateliers. Un très long message n'est analysé qu'en partie. Pour l'injection, ce sont les
-  512 premiers tokens. Le verdict le signale.
+  512 premiers tokens. Le verdict le signale. Une ressource MCP jointe est lue en entier, mais une
+  consigne répartie entre deux ressources, ou entre une ressource et le message, n'est pas vue
+  d'un bloc.
 - L'injection indirecte (cachée dans un document ou un résultat d'outil) n'est pas contrôlée
-  dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message et la
-  réponse finale. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un
+  dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message, les
+  ressources MCP jointes et la réponse finale. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un
   détecteur sur les passages lus.
 - L'autorisation porte sur le nom d'un outil, pas sur ce qu'il fait vraiment côté serveur.
 - Le jeton GitHub ne demande que le droit `read:user`, et HarnessLab refuse par défaut les

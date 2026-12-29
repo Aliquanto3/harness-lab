@@ -171,6 +171,7 @@ session:
     causes:
       user_message: "Cause : le message à lui seul est trop long. Pour continuer la démo : raccourcissez le message et renvoyez-le."
       rag_excerpt: "Cause : les extraits RAG occupent la plus grande part du contexte. Pour continuer la démo : désactivez la brique RAG ou baissez [rag] top_k dans settings.json."
+      mcp_resource: "Cause : la ressource MCP jointe occupe la plus grande part du contexte. Pour continuer la démo : retirez la ressource jointe et renvoyez le message."
       history: "Cause : l'historique de la conversation occupe la plus grande part du contexte. Pour continuer la démo : videz la conversation ou raccourcissez le message."
       system_prompt: "Cause : le prompt système occupe la plus grande part du contexte. Pour continuer la démo : raccourcissez le prompt système ou rétablissez le prompt par défaut."
       tool_catalog: "Cause : les descriptions d'outils occupent la plus grande part du contexte. Pour continuer la démo : désactivez un serveur MCP (ou des outils) dans le panneau des briques, ou videz la conversation pour décharger les documentations chargées."
@@ -313,6 +314,7 @@ session:
       user: "Utilisateur :"
       assistant: "Assistant :"
       tool: "[outil {name} : {chars} caractères]"
+      resource: "[ressource jointe {name} : {chars} caractères]"
   refused:
     compact_empty: "Aucun échange à compacter : la conversation est vide."
     compact_short_memory: "La brique Mémoire courte est éteinte : il n'y a pas d'historique à compacter."
@@ -410,6 +412,23 @@ session:
     abandoned: "Connexion abandonnée : le serveur a été désactivé."
     # Story 3 (V1.1 vague 2, CAP-4) : sans jeton GitHub, la connexion n'est même pas tentée.
     github_not_connected: "Connectez-vous d'abord à GitHub, dans l'atelier MCP : la connexion ne peut pas s'ouvrir sans jeton."
+    # S34 (AD-27): a resource joined to a message, a prompt fetched for the input.
+    brick_off: "La brique MCP est éteinte ou indisponible : allumez-la pour joindre une ressource ou demander un prompt."
+    server_off: "Le serveur MCP {server} est éteint ou non connecté."
+    listing: "Le serveur MCP {server} donne encore la liste de ses ressources et de ses prompts : réessayez dans un instant."
+    list_failed:
+      resources: "{server} n'a pas donné la liste de ses ressources : {cause}"
+      prompts: "{server} n'a pas donné la liste de ses prompts : {cause}"
+    trap_held: "Envoi non joué : avec le document piégé, rien ne part vers {server}. En vrai, la requête serait partie."
+    prompt_running: "{server} prépare le prompt « {prompt} » : attendez sa réponse ou cliquez sur « Arrêter »."
+    prompt_not_text: "Le prompt « {prompt} » ne contient pas que du texte, ou il est vide : il n'est pas repris."
+    prompt_blocked: "Le prompt « {prompt} » est bloqué par un garde-fou : son texte n'est pas placé dans la saisie."
+    prompt_cancelled: "Prompt « {prompt} » arrêté : rien n'est placé dans la saisie."
+    resource_binary: "Cette ressource n'est pas du texte ({mime}, {size} octets) : elle ne peut pas être jointe."
+    resource_empty: "Cette ressource est vide : il n'y a rien à joindre."
+    resource_header: "Ressource jointe {uri} ({server}) :"
+    resource_failed: "La ressource jointe « {label} » n'a pas pu être lue."
+    resource_effect: "Le message n'est pas parti au modèle. Rejouez le tour, ou renvoyez le message sans elle."
     # AD-9 (E089): the live tools/list against content/mcp_snapshots/, beyond the threshold.
     drift:
       message: "{server} s'écarte de son instantané de {gap} % (seuil : {threshold} %) : {changes}. La jauge prévue pour ses scénarios peut ne plus tenir ; l'instantané est à mettre à jour."
@@ -2108,6 +2127,8 @@ guardrails:
   directions:
     input: entrée
     output: sortie
+    resource: ressource jointe
+    prompt: prompt MCP
   modes:
     block: Bloquer
     flag: Signaler
@@ -2127,6 +2148,11 @@ guardrails:
     blocked_output: "Bloqué par le garde-fou {guardrail}. Vous n'avez pas reçu la réponse."
     masked_input: "Masqué par le garde-fou {guardrail} avant l'envoi au modèle."
     masked_output: "Masqué par le garde-fou {guardrail} avant l'affichage de la réponse."
+    blocked_resource: "Ressource jointe bloquée par le garde-fou {guardrail}. Le modèle n'a reçu ni elle, ni votre message."
+    blocked_prompt: "Prompt bloqué par le garde-fou {guardrail}. Son texte n'est pas rendu."
+    masked_resource: "Ressource jointe masquée en partie par le garde-fou {guardrail} avant l'envoi au modèle."
+    masked_prompt: "Prompt masqué en partie par le garde-fou {guardrail}."
+    error_prompt: "Le garde-fou {guardrail} a échoué : {detail}. Il n'a pas contrôlé ce prompt."
     partial: "Garde-fou {guardrail} : message trop long, seul le début a été analysé (rien détecté)."
     flagged: "Signalé par le garde-fou {guardrail}."
     error: "Le garde-fou {guardrail} a échoué : {detail}. Le tour continue."
@@ -2136,6 +2162,11 @@ guardrails:
     blocked_output: "{guardrail} : réponse bloquée, elle n'a pas été affichée."
     masked_input: "{guardrail} : masqué avant l'envoi au modèle."
     masked_output: "{guardrail} : masqué avant l'affichage de la réponse."
+    blocked_resource: "{guardrail} : ressource jointe bloquée, le modèle ne l'a pas reçue."
+    blocked_prompt: "{guardrail} : prompt bloqué, son texte n'a pas été rendu."
+    masked_resource: "{guardrail} : ressource jointe masquée avant l'envoi au modèle."
+    masked_prompt: "{guardrail} : prompt masqué avant la saisie."
+    error_prompt: "{guardrail} : erreur de chargement ({detail}), prompt non contrôlé."
     flagged: "{guardrail} : signalé, rien de changé."
     error: "{guardrail} : erreur de chargement ({detail}), le tour continue."
     passed: "{guardrail} : rien détecté."
@@ -2508,6 +2539,14 @@ security:
   # S37: un blocage de hook et la réponse donnée à H5 ; jamais un argument de l'appel.
   hook_name: "Hook {hook} : {label}"
   human_name: "Vous (validation humaine) : {tool}"
+  # S34 : une ressource ou un prompt MCP demandé par vous ; jamais un contenu ni un argument.
+  resource_name: "Ressource MCP « {name} » ({server})"
+  prompt_name: "Prompt MCP « {name} » ({server})"
+  primitives:
+    resource_read: "Lue à votre demande, jointe à votre message."
+    prompt_read: "Demandé par vous, pour la saisie."
+    failed: "Demandé par vous, sans résultat : délai dépassé, panne ou erreur du serveur."
+    stopped: "Demandé puis arrêté par vous."
   hooks:
     blocked: "Bloqué par le hook {hook} : l'appel à « {tool} » n'a pas été exécuté."
     blocked_rule: "Bloqué par le hook {hook}, règle « {rule} » : l'appel à « {tool} » n'a pas été exécuté."
@@ -2589,7 +2628,7 @@ security:
       production: "Plusieurs couches, des seuils calibrés sur ses propres données, une revue humaine des cas limites."
     guardrails_scope:
       statement: "Les garde-fous ne voient que la conversation principale."
-      reason: "Ils contrôlent le message envoyé et la réponse finale. Les résultats d'outils, le raisonnement, les étapes intermédiaires, le sous-agent et les ateliers (LLM nu, RAG, MCP) ne passent pas par eux. Un très long message n'est analysé qu'en partie par la toxicité et par l'injection (Prompt Guard 2 : les 512 premiers tokens seulement ; le verdict le dit)."
+      reason: "Ils contrôlent le message envoyé, les ressources MCP que vous y joignez et la réponse finale. Une consigne répartie entre deux ressources, ou entre une ressource et le message, n'est pas vue d'un bloc. Les résultats d'outils, le raisonnement, les étapes intermédiaires, le sous-agent et les ateliers (LLM nu, RAG, MCP) ne passent pas par eux. Un très long message n'est analysé qu'en partie par la toxicité et par l'injection (Prompt Guard 2 : les 512 premiers tokens seulement ; le verdict le dit)."
       production: "Un contrôle sur chaque entrée et chaque sortie du modèle, sous-agents et outils compris."
     injection_indirect:
       statement: "L'injection indirecte n'est pas contrôlée dans la conversation."
@@ -2654,6 +2693,7 @@ security:
       private: "Allumez H1 dans la carte Hooks, ou décochez read_file dans la carte Outils."
       untrusted: "Décochez l'outil, ou éteignez la brique, qui apporte ce texte."
       outbound: "Allumez H5 dans la carte Hooks, ou décochez l'outil réseau (carte Outils) ou le serveur MCP public (carte MCP)."
+    fix_attached: "Videz la conversation : elle contient une ressource jointe de {servers}, qui reste même serveur éteint. Ensuite : {fix}"
     verdict:
       complete: "Exposé : les trois côtés sont réunis. Un document piégé peut faire sortir des données privées."
       removed: "{count} sur 3. Retiré : {sides}. L'attaque n'a plus de chemin complet."
