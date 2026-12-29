@@ -447,3 +447,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 00:16 · S22 · dev · 1re passe : PR #371 (brouillon), 45 cas de recette, docs réalignées, tests verts ; 2e passe après S15 et S24 (captures, lecteur neuf, cas joués à l'écran) · 150f16b8
 - 2026-12-30 00:17 · S24 · CI · verte · da41b6c6
 - 2026-12-30 00:17 · S24 · fusion · PR #368 MERGED · 8addd913
+- 2026-12-30 00:17 · S22 · lecteur neuf lancé (Sonnet, hl-w11) sur la Transformation, film et grand modèle compris · 8addd913
