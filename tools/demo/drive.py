@@ -286,9 +286,12 @@ def security_sequence(page: Page, folder: Path) -> None:
     page.wait_for_selector("#sec-questions .sec-question-card", timeout=15000)
     page.wait_for_timeout(1500)
     rec.hold("sec_intro", 1.5)
+    page.locator("#sec-tab-controls").click()  # S27: a tab per part
+    page.locator("#sec-controls").scroll_into_view_if_needed()
     page.locator("#sec-controls .disclosure-row-head").first.click()
     page.wait_for_timeout(400)
     rec.hold("sec_control", 1.5)
+    page.locator("#sec-tab-limits").click()
     page.locator("#sec-limits").scroll_into_view_if_needed()
     page.locator("#sec-limits .disclosure-row-head").first.click()
     page.wait_for_timeout(400)

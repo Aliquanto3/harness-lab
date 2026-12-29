@@ -15544,23 +15544,26 @@ class AppSession(CompressionVariants, CompressionCompare):
     def _scenario_results(self) -> list[dict[str, Any]]:
         """S37: each scenario of the module Sécurité, in the programme's order, and what this
         session saw in it, cumulated over its turns. The module is the one that unlocks the
-        trapped document (`trap_document`), never a title nor a rank."""
+        trapped document (`trap_document`), never a title nor a rank; its own rank and title,
+        the way to the scenario, go with each result (S27)."""
         content = self._scenarios
         if content is None:
             return []
-        ids = [
-            i
-            for module in content.program
+        listed = [
+            (n, module.title_text, i)
+            for n, module in enumerate(content.program, start=1)
             if any(content.scenarios[i].trap_document for i in module.scenarios)
             for i in module.scenarios
         ]
         results = []
-        for scenario_id in ids:
+        for module_number, module_text, scenario_id in listed:
             state, rules = self._security_journal.scenario_result(scenario_id)
             results.append(
                 {
                     "id": scenario_id,
                     "title_text": content.scenarios[scenario_id].title_text,
+                    "module_number": module_number,
+                    "module_text": module_text,
                     "state": state,
                     "rules": [
                         r | {"label_text": self._security_label_text(r["source"], r["name"])}

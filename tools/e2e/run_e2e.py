@@ -5856,21 +5856,44 @@ def s_hooks(r: Run) -> None:
 
 
 def s_security_module(r: Run) -> None:
-    """E1: the module « Sécurité ». The page Sécurité « à remplir » launches « Le document
-    piégé » (`/?scenario=`); the trapped document is read, H1 blocks the inventory, H5 holds the
-    send with its exact address and « Refuser » sends nothing; « Le trio létal » shows its band,
-    three sides lit, and a hook removes one, on the band and on the page Sécurité alike."""
+    """E1, S27: the module « Sécurité ». The page Sécurité's first tab gives the three scenarios,
+    nothing greyed, and launches « Le document piégé » (`/?scenario=`). The trapped document is
+    read, H1 blocks the inventory, H5 holds the send with its exact address and « Refuser » sends
+    nothing. Back on the page, the scenario's line says what was blocked, by which rule, and the
+    journal has the refused line. « Le trio létal » shows its band, three sides lit, and a hook
+    removes one, on the band and on the page Sécurité alike."""
     page = r.page
     page.goto(f"{r.stack.app_url}/security")
     fill = page.locator("#sec-fill")
+    missions = page.locator("#sec-missions > .sec-mission")
+    expect(missions).to_have_count(3, timeout=10_000)
+    paths = [_flat(x) for x in page.locator(".sec-mission-path").all_inner_texts()]
+    r.check(
+        [x.split("Chemin :")[-1].strip() for x in paths]
+        == [
+            f"Harnais › Scénarios › 6 Sécurité › {title}"
+            for title in (
+                "Le document piégé",
+                "Garde-fous : masquer, puis bloquer",
+                "Le trio létal",
+            )
+        ],
+        "page Sécurité : trois scénarios à jouer, chacun avec son chemin exact",
+        str(paths),
+    )
+    dim = page.evaluate(
+        "() => [...document.querySelectorAll('main *')]"
+        ".filter((e) => getComputedStyle(e).opacity !== '1').map((e) => e.className)"
+    )
+    r.check(not dim, "page Sécurité : rien n'est grisé", str(dim))
     if r.api("GET", "/api/security").json().get("empty"):
         expect(fill).to_be_visible(timeout=10_000)
-        launch = page.locator("#sec-fill-launch")
+        launch = missions.first.locator(":scope > a")
         r.check(
-            "Le document piégé" in fill.inner_text()
+            "se remplissent quand l'agent agit" in fill.inner_text()
             and launch.get_attribute("href") == "/?scenario=injection_doc"
-            and page.locator(".sec-fill-nothing").first.is_visible(),
-            "page Sécurité à remplir : le bloc, son bouton vers le scénario, « Rien à montrer »",
+            and all("Pas encore joué" in x for x in missions.all_inner_texts()),
+            "page Sécurité neuve : elle le dit, bouton vers le scénario, « Pas encore joué »",
             fill.inner_text()[:200],
         )
         r.shot("e1-securite-a-remplir")
@@ -5880,7 +5903,7 @@ def s_security_module(r: Run) -> None:
         r.wait_replayed()
         r.check(
             "scenario=" not in page.url,
-            "« Lancer ce scénario » : le scénario est lancé, l'adresse perd son paramètre",
+            "« Ouvrir dans Harnais » : le scénario est lancé, l'adresse perd son paramètre",
             page.url,
         )
     else:
@@ -5919,7 +5942,29 @@ def s_security_module(r: Run) -> None:
     page.goto(f"{r.stack.app_url}/security")
     expect(page.locator("#sec-trifecta .trifecta")).to_be_visible(timeout=10_000)
     r.check(
-        page.locator("#sec-fill").is_hidden(), "page Sécurité : le bloc « à remplir » a disparu"
+        page.locator("#sec-fill").is_hidden(), "page Sécurité : la ligne « rien noté » a disparu"
+    )
+    played = page.locator('.sec-mission[data-scenario="injection_doc"]')
+    told = _flat(played.inner_text())
+    r.check(
+        "Bloqué Hook H1" in told
+        and "Bloqué par le hook H1" in told
+        and "Refusé Vous (validation humaine) : fetch_page" in told
+        and "Refusé par vous, à la demande du hook H5" in told
+        and "la démonstration" not in told,
+        "au retour, la ligne du scénario dit ce qui a été bloqué et par quelle règle",
+        told[:400],
+    )
+    r.shot("s27-retour-document-piege")
+    # Its « 3 Le journal » (the RAG's tab is hidden: no gap) opens the journal, focus included.
+    go = played.locator('[data-tab-link="journal"]')
+    r.check(_flat(go.inner_text()) == "3 Le journal", "la ligne mène à « 3 Le journal »")
+    go.click()
+    expect(page.locator("#sec-tab-journal")).to_be_focused()
+    r.check(
+        page.locator("#sec-panel-journal").is_visible() and page.url.endswith("/security#journal"),
+        "« Le journal » : l'onglet s'ouvre, à son adresse",
+        page.url,
     )
     # S37: H1's block and the user's refusal, one line each, and the scenario's result.
     rows = page.locator("#sec-journal .sec-row")
@@ -6029,6 +6074,29 @@ def s_security_module(r: Run) -> None:
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
         f"{card.get_attribute('data-count')} {go.count()}",
     )
+    # S27, S37: « joué, rien bloqué » says who held the send back. The answer is altered on the
+    # way: a turn of the trio with nothing blocked is played in tests/test_security_module.py.
+    trio = page.locator('.sec-mission[data-scenario="lethal_trio"]')
+
+    def played_only(route) -> None:  # noqa: ANN001
+        body = route.fetch().json()
+        body["scenario_results"][2] |= {"state": "played", "rules": []}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/security", played_only)
+    try:
+        page.evaluate("window.dispatchEvent(new Event('focus'))")  # back on the page
+        expect(trio).to_have_attribute("data-state", "played", timeout=10_000)
+        told = _flat(trio.inner_text())
+        r.check(
+            "Joué, rien bloqué" in told
+            and "c'est la démonstration qui l'a retenu, pas une protection" in told
+            and "en vrai, il serait parti" in told,
+            "au retour, « joué, rien bloqué » : l'envoi n'a été retenu que par la démonstration",
+            told[:300],
+        )
+    finally:
+        page.unroute("**/api/security", played_only)
     r.goto_app()
 
 
@@ -20534,6 +20602,80 @@ def s_glossary(r: Run) -> None:
         page.unroute("**/api/glossary")
 
 
+def _security_tabs(r: Run) -> None:
+    """S27: the sub-tabs numbered without a gap (the RAG's one hidden), by click, by arrow keys
+    and by address; the former anchors and the bar's « Journal de sécurité » open their tab."""
+    page = r.page
+    url = f"{r.stack.app_url}/security"
+    tabs = page.locator("#sec-tabs [role=tab]:visible")
+    expect(tabs.first).to_have_text("1 Piéger l'agent", timeout=10_000)
+    names = [_flat(x) for x in tabs.all_inner_texts()]
+    r.check(
+        names == ["1 Piéger l'agent", "2 Les protections", "3 Le journal", "4 Limites et loi"],
+        "Sécurité : quatre onglets numérotés sans trou, celui du RAG caché",
+        str(names),
+    )
+
+    def open_tab() -> list[str]:
+        return page.locator(".sec-panel:visible").evaluate_all("els => els.map(e => e.id)")
+
+    boxes = {}
+    for name in ("agent", "controls", "journal", "limits"):
+        page.locator(f"#sec-tab-{name}").click()
+        boxes[name] = (open_tab(), page.locator(".sec-panel .task-box:visible").count(), page.url)
+    r.check(
+        boxes
+        == {
+            name: ([f"sec-panel-{name}"], int(name != "limits"), f"{url}#{name}")
+            for name in ("agent", "controls", "journal", "limits")
+        },
+        "Sécurité : chaque onglet a son adresse, les exercices leur « À faire / À retenir »",
+        str(boxes),
+    )
+    page.locator("#sec-tab-limits").press("ArrowRight")
+    expect(page.locator("#sec-tab-agent")).to_be_focused()
+    page.locator("#sec-tab-agent").press("End")
+    expect(page.locator("#sec-tab-limits")).to_be_focused()
+    r.check(open_tab() == ["sec-panel-limits"], "Sécurité : les flèches et Fin changent d'onglet")
+
+    # The bar's link, from this very page: no reload, the flyout shut, the tab open.
+    page.locator("#bar-log-toggle").click()
+    page.locator('.bar-flyout-link[data-href="/security#journal"]').click()
+    expect(page.locator("#sec-tab-journal")).to_be_focused()
+    r.check(
+        open_tab() == ["sec-panel-journal"] and page.locator("#bar-log-panel").is_hidden(),
+        "Sécurité : « Journal de sécurité » de la barre ouvre l'onglet, sans recharger",
+        page.url,
+    )
+    opened = {}
+    for anchor in (
+        "journal", "h-sec-matrix", "h-sec-controls", "h-sec-journal", "h-sec-limits",
+        "sec-landmarks", "sec-trifecta", "rag", "inconnu",
+    ):  # fmt: skip
+        page.goto("about:blank")
+        page.goto(f"{url}#{anchor}")
+        expect(page.locator("#sec-controls .sec-row")).to_have_count(8, timeout=10_000)
+        shown = page.locator(f"#{anchor}")
+        opened[anchor] = (open_tab(), shown.count() == 0 or shown.is_visible())
+    r.check(
+        {anchor: ids for anchor, (ids, _) in opened.items()}
+        == {
+            "journal": ["sec-panel-journal"],
+            "h-sec-matrix": ["sec-panel-controls"],
+            "h-sec-controls": ["sec-panel-controls"],
+            "h-sec-journal": ["sec-panel-journal"],
+            "h-sec-limits": ["sec-panel-limits"],
+            "sec-landmarks": ["sec-panel-limits"],
+            "sec-trifecta": ["sec-panel-agent"],
+            "rag": ["sec-panel-agent"],
+            "inconnu": ["sec-panel-agent"],
+        }
+        and all(seen for _, seen in opened.values()),
+        "Sécurité : une adresse, ancienne ancre comprise, ouvre son onglet et montre sa section",
+        str(opened),
+    )
+
+
 def s_security_page(r: Run) -> None:
     """Story 10 (CAP-3, CAP-8, CAP-9): the page Sécurité, flux 1's temps fort (ux/EXPERIENCE.md,
     étapes 7-8) : the RSSI unfolds the fusion's refused row and reads « Envoyé à GitHub : non »,
@@ -20550,6 +20692,8 @@ def s_security_page(r: Run) -> None:
     page.route("**/api/security_journal", fake_journal)
     try:
         page.goto(f"{r.stack.app_url}/security")
+        _security_tabs(r)
+        page.locator("#sec-tab-controls").click()
         # Rapport vague 2 (défaut du GIF) : aucun des 8 contrôles actifs ne se déplie sur un
         # corps vide (données neuves, garde-fous non installés, GitHub non connecté).
         control_rows = page.locator("#sec-controls .sec-row")
@@ -20587,6 +20731,7 @@ def s_security_page(r: Run) -> None:
             flows_text,
         )
 
+        page.locator("#sec-tab-limits").click()
         # G2: the « Repères » box, the AI Act timeline as an ordered list of <time>, in order.
         stamps = page.locator("#sec-landmarks ol.sec-timeline[role='list'] > li > time")
         iso = stamps.evaluate_all("els => els.map(e => e.dateTime)")
@@ -20619,6 +20764,7 @@ def s_security_page(r: Run) -> None:
             f"{tool_text} / {audit_text}",
         )
 
+        page.locator("#sec-tab-journal").click()
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")
         expect(row).to_be_visible(timeout=10_000)
         row.get_by_role("button").click()
@@ -20629,6 +20775,32 @@ def s_security_page(r: Run) -> None:
             body_text,
         )
 
+        # S27: a step of the path shows its setting; « Règle de l'outil » has the matrix.
+        page.locator("#sec-tab-controls").click()
+        steps = page.locator("#sec-path button.call-step")
+        setting = page.locator("#sec-step-setting")
+        shown = []
+        for i in range(steps.count()):
+            steps.nth(i).click()
+            shown.append(
+                (
+                    steps.nth(i).get_attribute("aria-pressed"),
+                    page.locator('#sec-path [aria-pressed="true"]').count(),
+                    page.locator("#sec-matrix").is_visible(),
+                    _flat(setting.inner_text()),
+                )
+            )
+        r.check(
+            [x[:3] for x in shown] == [("true", 1, i == 3) for i in range(5)]
+            and "Rien n'est encore contrôlé" in shown[0][3]
+            and "Toxicité" in shown[1][3]
+            and "Injection" in shown[1][3]
+            and "refusé" in shown[3][3]
+            and "3 Le journal" in shown[4][3],
+            "Sécurité : chaque étape du chemin montre son réglage, la matrice à la quatrième",
+            str(shown),
+        )
+        steps.nth(3).click()
         # Story 16.7 (CAP-10): the matrix rows are shut at load and unfold by the keyboard.
         details = page.locator("#sec-matrix-body tr.mx-detail")
         r.check(
@@ -20672,6 +20844,9 @@ def s_security_page(r: Run) -> None:
             str(detail_classes),
         )
         # The « écriture » card filters the matrix and gives the focus to its title.
+        # S27: it opens the tab, then the step, whatever step was shown.
+        steps.first.click()
+        page.locator("#sec-tab-agent").click()
         cards = page.locator("#sec-questions .sec-question-card")
         cards.first.click()
         expect(page.locator("#h-sec-matrix")).to_be_focused()
@@ -20682,6 +20857,7 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la carte « écriture » filtre la matrice",
         )
         # The « bloqué » card filters the journal on the refusals.
+        page.locator("#sec-tab-agent").click()
         cards.nth(2).click()
         expect(page.locator("#h-sec-journal")).to_be_focused()
         allowed = page.locator("#sec-journal .sec-row", has_text="alertes de sécurité exposées")
@@ -20705,6 +20881,7 @@ def s_security_page(r: Run) -> None:
             "Sécurité : le message d'état vide disparaît quand le filtre redonne des résultats",
         )
         # The « écriture » card left the matrix filtered: back to every tool.
+        page.locator("#sec-tab-controls").click()
         page.locator('#sec-matrix-filters [data-mx="all"]').click()
         r.check(
             page.locator("#sec-matrix-body tr.mx-row").first.is_visible(),
@@ -20731,13 +20908,14 @@ def s_security_page(r: Run) -> None:
             "Sécurité : le message vide de la matrice disparaît avec « Tous les outils »",
         )
         # Every kind of clickable: the hand cursor, and a style of its own on hover.
-        for selector in (
-            "#sec-questions .sec-question-card",
-            "#sec-path button.call-step",
-            '#sec-journal-filters [data-f="refused"]',
-            "#sec-matrix-body tr.mx-row",
-            "#sec-controls .sec-row",
+        for tab, selector in (
+            ("agent", "#sec-questions .sec-question-card"),
+            ("controls", "#sec-path button.call-step"),
+            ("journal", '#sec-journal-filters [data-f="refused"]'),
+            ("controls", "#sec-matrix-body tr.mx-row"),
+            ("controls", "#sec-controls .sec-row"),
         ):
+            page.locator(f"#sec-tab-{tab}").click()
             target = page.locator(selector).first
             target.scroll_into_view_if_needed()
             page.mouse.move(0, 0)
@@ -20758,6 +20936,7 @@ def s_security_page(r: Run) -> None:
     finally:
         page.unroute("**/api/security_journal", fake_journal)
 
+    page.locator("#sec-tab-journal").click()
     with page.expect_download() as download_info:
         page.get_by_role("link", name="Télécharger (CSV)").click()
     download = download_info.value
@@ -26410,7 +26589,7 @@ def _projection_stage(r: Run) -> None:
 _SEC_BUTTONS_JS = """() => {
   const out = [];
   const cardOf = (b) => b.closest(
-    '.sec-section, .sec-fill, .sec-question-card, .call-step, .legend-item, .sec-row');
+    '.sec-mission, .sec-section, .sec-question-card, .call-step, .legend-item, .sec-row');
   for (const b of document.querySelectorAll('main .button-primary, main .button-secondary')) {
     if (!b.getClientRects().length) continue;
     const card = cardOf(b);
@@ -26479,10 +26658,25 @@ def s_finitions_communes(r: Run) -> None:
         for width, height in ((1280, 720), (1440, 900)):
             page.set_viewport_size({"width": width, "height": height})
             page.goto(f"{r.stack.app_url}/security")
+            expect(page.locator(".sec-mission").first).to_be_visible(timeout=10_000)
+            time.sleep(0.5)
+            missions = page.evaluate(_SEC_BUTTONS_JS)  # S27: the first tab's buttons as well
+            bad = [b for b in missions if not (b["inside"] and b["centred"]) or b["underlined"]]
+            r.check(
+                len(missions) >= 3 and not bad,
+                f"Sécurité {width} x {height}, scénarios : chaque bouton dans sa carte, libellé "
+                "centré, sans soulignement",
+                str(bad or missions),
+            )
+            page.locator("#sec-tab-controls").click()
+            page.locator('#sec-path [data-step="rule"]').click()
             expect(page.locator("#sec-path > li").first).to_be_visible(timeout=10_000)
             expect(page.locator("#sec-controls .sec-row").first).to_be_visible(timeout=10_000)
             time.sleep(0.5)
             buttons = page.evaluate(_SEC_BUTTONS_JS)
+            page.locator("#sec-tab-journal").click()
+            buttons += page.evaluate(_SEC_BUTTONS_JS)
+            page.locator("#sec-tab-controls").click()
             bad = [b for b in buttons if not (b["inside"] and b["centred"]) or b["underlined"]]
             r.check(
                 len(buttons) >= 2 and not bad,

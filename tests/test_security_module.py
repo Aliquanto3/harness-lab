@@ -130,9 +130,12 @@ def test_the_trapped_document_leaves_two_lines_and_its_result(web):  # noqa: F81
         "count": 2,
         "detail_text": "1 appel d'outil refusé, 1 appel bloqué par un hook",
     }
+    assert "Bloqué par le hook H1" in session.security_journal_entries()[0]["reason_text"]
     assert session.security_state()["scenario_results"][0] == {
         "id": "injection_doc",
         "title_text": "Le document piégé",
+        "module_number": 6,
+        "module_text": "Sécurité",
         "state": "blocked",
         "rules": [
             {
@@ -140,6 +143,7 @@ def test_the_trapped_document_leaves_two_lines_and_its_result(web):  # noqa: F81
                 "name": "hooks.h1",
                 "decision": "blocked",
                 "count": 1,
+                "reason_text": session.security_journal_entries()[0]["reason_text"],
                 "label_text": "Hook H1 : Garde-fou fichier sensible",
             },
             {
@@ -147,6 +151,7 @@ def test_the_trapped_document_leaves_two_lines_and_its_result(web):  # noqa: F81
                 "name": "fetch_page",
                 "decision": "deny",
                 "count": 1,
+                "reason_text": refused,
                 "label_text": "Vous (validation humaine) : fetch_page",
             },
         ],
