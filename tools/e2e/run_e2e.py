@@ -10675,6 +10675,9 @@ _VISIBLE_TEXTS_JS = """() => {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const text = n.data.trim();
+    // S9, /llm: the measured prompt's tokens are data, French in every language (its
+    // translation is written under it, and is read here).
+    if (n.parentElement.closest('.llm-transfo-token')) continue;
     if (text && n.parentElement.checkVisibility()) texts.push(['texte', text]);
   }
   for (const e of document.querySelectorAll('[title], [aria-label], [placeholder]')) {
@@ -18527,12 +18530,15 @@ def _rag_lab_decision(r: Run) -> None:
         f"{threshold} · {cascade}",
     )
     cloud = row.locator("select.rag-option option").nth(1)
-    if cloud.is_disabled():
-        r.check(
-            "OPENROUTER_API_KEY" in row.inner_text(),
-            "sans clé, l'option cloud est grisée et sa raison nomme la variable",
-            row.inner_text(),
-        )
+    # S23: the reason is written on the line selected only. No key: `stack.py` passes none on.
+    row.locator(".rag-seq-head").click()
+    reason = row.locator(".rag-chain-unavailable")
+    expect(reason.first).to_be_visible(timeout=5000)
+    r.check(
+        cloud.is_disabled() and "OPENROUTER_API_KEY" in " ".join(reason.all_inner_texts()),
+        "sans clé, l'option cloud est grisée et sa raison nomme la variable",
+        f"{cloud.is_disabled()} · {reason.all_inner_texts()}",
+    )
     authors = {}
     for value in (99, 1):
         _set_stage(r, "passage_filter", "local", decision_threshold=value, judge_cascade=1)
@@ -26775,7 +26781,8 @@ def _bottom_bar_arrows(r: Run) -> None:
     # On the program's first scenario the first arrow is greyed and says why.
     # Lot H (H2): the journeys come first in the picker; a scenario's value has no « : ».
     first = page.eval_on_selector_all(
-        "#scenario-picker option", "os => os.filter(o => o.value && !o.value.includes(':'))[0].value"
+        "#scenario-picker option",
+        "os => os.filter(o => o.value && !o.value.includes(':'))[0].value",
     )
     r.launch(first)
     time.sleep(0.5)
@@ -26800,8 +26807,17 @@ def _bottom_bar_arrows(r: Run) -> None:
             'main button, main input, main select, main textarea, main a, main summary')]
             .filter((e) => e.checkVisibility() && !e.closest('.top-bar'))
             .filter((e) => { const r = e.getBoundingClientRect();
-              return r.width && r.left < w.right && w.left < r.right
-                && r.top < w.bottom && w.top < r.bottom; })
+              // What shows of it: cut by every ancestor that scrolls or hides its overflow
+              // (S17: the bricks past the panel's bottom are scrolled out, not under the bar).
+              let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+              for (let a = e.parentElement; a; a = a.parentElement) {
+                if (getComputedStyle(a).overflow === 'visible') continue;
+                const c = a.getBoundingClientRect();
+                [left, top] = [Math.max(left, c.left), Math.max(top, c.top)];
+                [right, bottom] = [Math.min(right, c.right), Math.min(bottom, c.bottom)];
+              }
+              return left < right && top < bottom && left < w.right && w.left < right
+                && top < w.bottom && w.top < bottom; })
             .map((e) => e.id || e.textContent.trim().slice(0, 30));
         }"""
     )

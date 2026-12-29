@@ -215,3 +215,15 @@ def test_the_settings_declare_two_fake_providers_on_the_fake_server(stack, tmp_p
     assert [(m["id"], m["model"], m["recommended"]) for m in recommended] == [
         ("e2e_catalog_reco", stack.CATALOG_RECOMMENDED, True)
     ]
+
+
+def test_env_keeps_no_provider_key_of_the_workstation(stack, tmp_path, monkeypatch):
+    """Z3: a key held by the workstation changed what the run draws; `--network` keeps it."""
+    for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "SCW_SECRET_KEY"):
+        monkeypatch.setenv(name, "fausse-valeur")
+
+    env = stack._env(tmp_path, 9)
+
+    assert not {"OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "SCW_SECRET_KEY"} & set(env)
+    assert env[stack.KEY_ENV] == "e2e-fake-key"
+    assert stack._env(tmp_path, None)["OPENROUTER_API_KEY"] == "fausse-valeur"
