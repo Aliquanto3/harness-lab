@@ -2,6 +2,15 @@
 
 ## Non publié
 
+## 2.8.1 — 2026-12-29
+
+Correctif de la 2.8.0, pour le garde-fou « Données personnelles » seulement.
+
+### Corrections
+
+- **Le garde-fou « Données personnelles » ne tombe plus en panne sur une adresse e-mail** (Z3) : sur une installation neuve, il essayait de télécharger une liste depuis publicsuffix.org, ce que HarnessLab refuse. Dès qu'un texte contenait un e-mail, tout le garde-fou échouait : un bandeau le disait, mais le texte partait en clair, même en mode Bloquer, jusqu'à l'arrêt de la brique. Il ne fait plus aucune requête. Un e-mail dont la terminaison est inconnue (`jean@cabinet.local`) est masqué lui aussi.
+- **Un nom de fichier n'est plus pris pour une adresse web** (Z3) : `faq_mots_de_passe.md` ne bloque plus un message inoffensif. Les vraies adresses restent signalées (`https://…`, `www.…`, `intranet.societe.fr/rh`).
+
 ## 2.8.0 — 2026-12-21
 
 Run des lots J à Q, partie sans attente : l'onglet « Autres modèles » (registre, téléchargements, reranker et embedding actifs avec budget mémoire vérifié dès le clic, garde-fous), deux nouvelles variantes de compression et leur vue « Comparer », des idées en réserve (annonce de fin de tour, repère de poids, deux fois à température 0, carte du harnais qui se remplit, atelier RAG), la compaction par paliers, les règles de permission, Self-RAG, l'export OKF du LLM Wiki, et les bancs d'essai qui ouvrent la suite (N0, Q0, P0, L0, J13, M0, L8, Q10). Les autres stories des lots J à Q attendent la lecture des bancs et des relectures avant leur code.
