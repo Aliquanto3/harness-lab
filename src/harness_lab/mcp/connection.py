@@ -213,6 +213,7 @@ class McpConnection:
         self.lists = PrimitiveLists()  # S34: replaced whole, readable from any thread
         self._held = held or (lambda: False)
         self._on_lists = on_lists
+        self._list_starter: asyncio.Task[None] | None = None  # kept: the loop holds it weakly
         self._client: Any = None
         self._list_tasks: Any = None  # the task group the lists run in, while connected
 
@@ -309,7 +310,13 @@ class McpConnection:
         if self._list_tasks is None or self.lists.state not in (None, "held"):
             return
         self._set_lists(PrimitiveLists("listing", self.lists.announced))
-        self._list_tasks.start_soon(self._list_primitives)
+        self._list_starter = self.loop.create_task(self._spawn_lists())
+
+    async def _spawn_lists(self) -> None:
+        """From a task, never from the loop's callback: with `sniffio` installed (an optional
+        extra brings it), anyio only knows its event loop inside a task."""
+        if self._list_tasks is not None:  # else closed meanwhile
+            self._list_tasks.start_soon(self._list_primitives)
 
     async def _list_primitives(self) -> None:
         announced = self.lists.announced

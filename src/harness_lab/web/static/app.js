@@ -39,6 +39,8 @@ import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPi
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
 import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
+import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
+import { attachmentLabels, attachmentsToSend, initMcpAttach, messageSent, syncMcpAttach } from "./mcp-attach.js"; // S35
 
 const PANES = ["bricks", "human", "ctx", "orch", "schema"];
 const PANE_LABELS = section("main.pane_titles");
@@ -437,7 +439,10 @@ function applyEnvelope(envelope) {
     case "scenario_changed":
       if (!isLive(envelope)) break;
       store.scenarios = p;
-      if (!p.refresh) forgetPredictions(); // H3: a launch asks its predictions again
+      if (!p.refresh) {
+        forgetPredictions(); // H3: a launch asks its predictions again
+        closeAsk(); // S35: the prompt it offers is the scenario's just left
+      }
       rememberProgress(p.progress); // H2: the learner's progress, kept by the browser
       // Lot E (E5): a refresh after a model load is no launch: the load's outcome stays.
       if (p.active && !p.refresh) store.topStatus = null;
@@ -459,6 +464,7 @@ function applyEnvelope(envelope) {
       store.memoryDrafts.clear();
       forgetAnswers(); // H3: the quiz answers go with the session
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
+      closeAsk(); // S35
       setWelcomeClosed(false); // lot A (A2): the welcome card is offered again
       store.topStatus = resetStatusText();
       // A4: a discreet confirmation, over the panes: it leaves on its own.
@@ -498,6 +504,7 @@ function applyEnvelope(envelope) {
         model: p.active_model ?? null, // story 17: « Modèle : … » and « Comparer »
         replayOf: p.replay_of, // story 9b: the turn this one replays, or null
         caseId: p.case_id ?? null, // V1.5 story 4: the case run that played it, or null
+        attachments: p.attachments ?? [], // S34: the MCP resources joined to the message
         startedAt: Date.parse(envelope.ts),
         callStartedAt: null,
         phaseLabel: null,
@@ -603,6 +610,18 @@ function applyEnvelope(envelope) {
         });
       }
       break;
+    case "mcp_resource_started":
+      // S35: a joined resource is read before the RAG and any call, its own step.
+      if (turn) {
+        Object.assign(turn, { phaseLabel: t("main.orch.resource.phase"), callStartedAt: Date.parse(envelope.ts), firstToken: false });
+        turn.steps.push({ type: "resource", stepId: envelope.step_id, brick: envelope.brick, component: envelope.component, started: p, startedAt: Date.parse(envelope.ts), ended: null });
+      }
+      break;
+    case "mcp_resource_ended": {
+      const read = turn?.steps.filter((s) => s.type === "resource").at(-1);
+      if (read) read.ended = p;
+      break;
+    }
     case "rag_search_started":
       // Story 15: the harness searches the corpus before the first call (its own step).
       if (turn) {
@@ -654,9 +673,11 @@ function applyEnvelope(envelope) {
     }
     case "outbound_request": {
       // What a network tool sends out, shown in the step of the tool running it; out of a
-      // turn, what an MCP server's discovery sends, shown in its connection step.
+      // turn, what an MCP server's discovery sends, shown in its connection step. S35: a
+      // joined resource's read too, by the step it names.
       const step = turn
-        ? turn.steps.filter((s) => s.type === "tool").at(-1)
+        ? turn.steps.find((s) => s.type === "resource" && s.stepId === envelope.step_id) ??
+          turn.steps.filter((s) => s.type === "tool").at(-1)
         : store.offTurn.filter((s) => `mcp.${s.started.server}` === envelope.component).at(-1);
       if (step && p.origin === "brick") {
         (step.outbound ||= []).push({ ...p, seq: envelope.seq, component: envelope.component });
@@ -3818,6 +3839,7 @@ function renderChat() {
       badge.addEventListener("click", () => openCompare(origin.id, turn.id));
       user.prepend(badge);
     }
+    if (turn.attachments.length) user.append(attachmentLabels(turn.attachments)); // S35
     if (turn.caseId) nodes.push(caseBadge(turn.caseId)); // V1.5 story 4: « Cas : titre »
     nodes.push(user);
     const answer = el("div", "bubble bubble-model");
@@ -3980,10 +4002,11 @@ function patchChildren(parent, nodes) {
   });
 }
 
+let shownNoMcp = ""; // S35: why « + MCP » is grey, at the last render
 function renderComposer() {
   const state = store.sessionState;
   const ready = state?.state === "idle" && !state.reason_text;
-  document.getElementById("composer-input").disabled = !ready;
+  setFieldReady(ready);
   document.getElementById("composer-send").disabled = !ready;
   // D1 (K-02): `aria-disabled` and the reason written beside each button (reasons.js); the
   // long reason of a busy session stays in « composer-reason », the short one is beside.
@@ -4018,6 +4041,10 @@ function renderComposer() {
   const field = document.getElementById("composer-input");
   if (text) field.setAttribute("aria-describedby", "composer-reason");
   else field.removeAttribute("aria-describedby");
+  syncMcpAttach(); // S35
+  const noMcp = document.querySelector("#composer + .d1-reason")?.textContent ?? "";
+  if (noMcp !== shownNoMcp) scheduleCappedStrips();
+  shownNoMcp = noMcp;
   renderScenarioControls(state);
 }
 
@@ -4453,12 +4480,14 @@ async function guideDoStep(state) {
     let response = null;
     const input = document.getElementById("composer-input");
     if (name === "fill") {
-      input.value = scenario.prompts[Number(arg)]; // the gesture asked: the field filled
+      // S35: over a text the learner wrote, the step waits for their agreement.
+      const later = () => guideState()?.scenario.id === scenario.id && guidePost("/api/intentions/guide_do", { step: index });
+      if (!fillField(scenario.prompts[Number(arg)], later)) return;
     } else if (name === "send") {
       // Sent as it is: a different text the learner was writing stays in the field.
       const prompt = scenario.prompts[Number(arg)];
       response = await postIntention("/api/intentions/send", { message: prompt });
-      if (response.ok && input.value === prompt) input.value = "";
+      if (response.ok && input.value === prompt) setFieldText("");
     } else if (name === "brick_off") {
       response = await postIntention("/api/intentions/brick", { brick: arg, wanted: false });
     } else if (name === "set_system_prompt") {
@@ -4664,10 +4693,11 @@ function renderScenarioControls(state) {
       chip.setAttribute("aria-label", t("main.scenario.fill", { prompt }));
       chip.addEventListener("click", () => {
         // Fills the field without sending: the trainer can comment or edit first (UJ-2).
-        const input = document.getElementById("composer-input");
-        input.value = prompt;
-        input.focus();
-        guideSignal(`prompt_filled:${i}`); // H1
+        const from = store.scenarios?.active;
+        const filled = () => store.scenarios?.active === from && guideSignal(`prompt_filled:${i}`); // H1
+        if (!fillField(prompt, filled)) return; // S35: a text already written, the person chooses
+        focusField();
+        filled();
       });
       return chip;
     })
@@ -4686,6 +4716,12 @@ function syncCappedStrips() {
     else chip.removeAttribute("title");
   }
   markScrollBox(document.getElementById("scenario-todo-row"), () => t("main.scenario.e3_do_title"), "region");
+  const noMcp = document.querySelector("#composer + .d1-reason"); // S35: why « + MCP » is grey
+  // Named by its own text: it describes the button, and a name replaces the text there.
+  if (noMcp) markScrollBox(noMcp, () => noMcp.textContent, "region");
+  const said = document.getElementById("composer-reason"); // S35: it may shrink to one line
+  markScrollBox(said, () => said.textContent, null);
+  markScrollBox(document.getElementById("mcp-joined"), () => t("main.mcp_attach.title"), "region"); // S35
   const unavailable = document.getElementById("scenario-unavailable");
   markScrollBox(unavailable, () => unavailable.querySelector("strong")?.textContent ?? "", null);
 }
@@ -4718,7 +4754,7 @@ function markScrollBox(box, name, role) {
 
 // The strips' sizes follow the window (the 999 px threshold, its width, the zoom) and their texts.
 const cappedStrips = new ResizeObserver(() => syncCappedStrips());
-for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable"]) {
+for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable", "mcp-joined", "composer-reason"]) {
   const node = document.getElementById(id);
   if (node) cappedStrips.observe(node);
 }
@@ -4921,10 +4957,13 @@ async function sendMessage(event) {
   const predicted = await predictionStep(message); // H3: optional, never blocking
   if (!predicted) return; // cancelled: the message stays in the field
   store.pendingPrediction = predicted.prediction ? { ...predicted, message } : null;
+  const attachments = attachmentsToSend(); // S35: the MCP resources joined
+  const joined = attachments.map(({ server, uri }) => ({ server, uri }));
   try {
-    const response = await postIntention("/api/intentions/send", { message });
+    const response = await postIntention("/api/intentions/send", { message, ...(joined.length ? { attachments: joined } : {}) });
     if (response.ok) {
-      input.value = "";
+      if (input.value.trim() === message) setFieldText(""); // else typed while it left: kept
+      messageSent(attachments);
     } else {
       store.pendingPrediction = null;
       const body = await response.json().catch(() => ({}));
@@ -6301,6 +6340,28 @@ function toolBody(step) {
   return nodes;
 }
 
+// S35: the host a joined resource's read contacted, if any.
+const resourceHost = (step) => (step.outbound?.length ? hostOf(step.outbound[0].url) : null);
+
+function resourceBody(step) {
+  const { started, ended } = step;
+  const nodes = [
+    el("span", "step-badge is-mcp", "MCP"),
+    el("p", "", t("main.orch.resource.who", { server: mcpServerLabel(started.server) })),
+    el("pre", "step-code", started.uri),
+  ];
+  for (const request of step.outbound || []) nodes.push(outboundPayload(request));
+  if (!ended) return nodes;
+  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  if (ended.status !== "ok") nodes.push(el("p", "", ended.error_text ?? ""));
+  if (ended.reused) nodes.push(el("p", "", t("main.orch.resource.reused")));
+  if (ended.truncated) {
+    const approx = ended.truncated.estimated ? "≈ " : "";
+    nodes.push(el("p", "", t("main.orch.tool.truncated", { tokens: `${approx}${fmt(ended.truncated.tokens)}`, total: `${approx}${fmt(ended.truncated.total_tokens)}` })));
+  }
+  return nodes;
+}
+
 function connectBody(step) {
   // MCP discovery, outside any turn: connection, then the tools the server lists.
   const ended = step.ended;
@@ -7017,6 +7078,26 @@ function stepRows(turn, step, i, calls, rows) {
         sticky: blocked,
         sig: [p],
         body: () => [guardrailCard(step)],
+      });
+    } else if (step.type === "resource") {
+      // S35: a resource the person joined, read by the harness (or reused by a replay).
+      const ended = step.ended;
+      const failed = ended?.status === "error";
+      let figure = `${t("main.orch.running")} · ${seconds(Date.now() - step.startedAt)}`;
+      if (ended?.status === "ok") figure = `${t("main.ctx.tokens", { tokens: ended.tokens ?? 0 })} · ${seconds(ended.duration_ms)}`;
+      else if (ended) figure = failed ? t("main.orch.error") : t("main.orch.resource.stopped");
+      rows.push({
+        key,
+        icon: "doc",
+        title: t("main.orch.resource.title", { label: step.started.label_text }),
+        actor: "harness",
+        figure,
+        net: resourceHost(step),
+        outbound: step.outbound || [],
+        tone: failed ? "error" : null,
+        sticky: failed,
+        sig: [ended, step.outbound?.length ?? 0],
+        body: () => resourceBody(step),
       });
     } else if (step.type === "rag") {
       const ended = step.ended;
@@ -7925,7 +8006,7 @@ function eventSummary(group) {
       return p.status === "ok"
         ? `${labelValue(mcpServerLabel(p.server), plural(p.tools.length, "tool"))} · ${seconds(p.duration_ms)}`
         : labelValue(mcpServerLabel(p.server), p.error_text);
-    // S34: a resource joined to the message; its step in the turn is S35's.
+    // S34: a resource joined to the message.
     case "mcp_resource_started":
       return labelValue(mcpServerLabel(p.server), p.label_text);
     case "mcp_resource_ended":
@@ -8340,7 +8421,7 @@ function schemaActivity(nodes) {
   if (!turn || turn.status !== null) return null;
   const steps = allSteps(turn); // a sub-agent's tools and hooks light up too (story 19)
   let i = steps.length - 1;
-  while (i >= 0 && !["tool", "hook", "rag", "rerank", "compression"].includes(steps[i].type)) i--;
+  while (i >= 0 && !["tool", "hook", "rag", "rerank", "compression", "resource"].includes(steps[i].type)) i--;
   if (i < 0) return null;
   const step = steps[i];
   const drawn = (id) => nodes.some((n) => n.id === id); // only enabled hooks can act
@@ -8360,6 +8441,10 @@ function schemaActivity(nodes) {
     const id = step.component || "compression.compressor";
     if (step.ended || !drawn(id)) return null;
     return { component: id, mode: "on", target: null };
+  }
+  if (step.type === "resource") {
+    // S35: the server the joined resource is read from, contacted like a tool's.
+    return step.ended || !drawn(step.component) ? null : { component: step.component, mode: "on", target: step.component };
   }
   if (step.type === "tool") {
     // A harness tool (documentation, skills, delegation) runs in the harness itself: no path.
@@ -8394,7 +8479,7 @@ const stepFailed = (step) => Boolean(step.ended && step.ended.status !== "ok");
 // it, in the order they left (AD-1: the `outbound_request` events of its tool steps).
 function turnRequests(turn) {
   return allSteps(turn)
-    .filter((step) => step.type === "tool")
+    .filter((step) => step.type === "tool" || step.type === "resource")
     .flatMap((step) => (step.outbound || []).map((request) => ({ request, step })));
 }
 
@@ -8504,7 +8589,7 @@ function outboundSummary(turn) {
   for (const { request, step } of turnRequests(turn)) {
     const node = request.component ? nodes.get(request.component) : null;
     const key = node ? node.id : hostOf(request.url); // story 23 absent: the URL's host
-    const group = groups.get(key) ?? { label: node?.label_text ?? key, sends: node?.sends_text, count: 0, failed: 0 };
+    const group = groups.get(key) ?? { label: node?.label_text ?? key, sends: step.type === "resource" ? t("main.orch.resource.sends") : node?.sends_text, count: 0, failed: 0 };
     if (!stepFailed(step)) group.count += 1;
     else if (!failedSteps.has(`${key} ${step.stepId}`)) {
       failedSteps.add(`${key} ${step.stepId}`);
@@ -9069,6 +9154,13 @@ async function boot() {
   });
 
   document.getElementById("composer").addEventListener("submit", sendMessage);
+  // S35: the field that grows, and « + MCP » beside it.
+  initField(() => {
+    const program = store.scenarios?.program;
+    if (!program) return [];
+    return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse, ...(program.annex ?? [])].flatMap((s) => s.prompts);
+  });
+  initMcpAttach({ store, post: postIntention, redraw: render });
   document.getElementById("composer-stop").addEventListener("click", stopTurn);
   document.getElementById("clear-conversation").addEventListener("click", clearConversation);
   initCompactMenu(); // V1.4 story 4
@@ -9197,6 +9289,7 @@ async function boot() {
     store.architecture = body.architecture_changed || { nodes: [], edges: [] };
     store.bricks = body.bricks_changed;
     store.scenarios = body.scenario_changed;
+    closeAsk(); // S35: a question asked before this state is not about it
     store.guide = body.guide_changed ?? null; // H1
     store.trainerMode = Boolean(body.trainer_mode); // H4
     store.memory = body.memory_changed ?? null;
