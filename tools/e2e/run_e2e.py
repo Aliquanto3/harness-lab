@@ -22661,7 +22661,7 @@ _SEC_TIMELINE_JS = """() => [...document.querySelectorAll('#sec-landmarks ol.sec
     ? 'today' : li.querySelector(':scope > time').dateTime)"""
 
 
-def _dated_security(r: Run, day: str, lang: str = "fr", anchor: str = "limits") -> tuple:
+def _dated_security(r: Run, day: str, anchor: str = "limits") -> tuple:
     """S29: the page Sécurité in a context of its own, the workstation's clock set to `day` at
     23:30 local time (a UTC reading would give the next or the previous day)."""
     context = r.page.context.browser.new_context(
@@ -22697,6 +22697,26 @@ def _security_law(r: Run) -> None:
             )
         finally:
             context.close()
+
+    context, page = _dated_security(r, "2026-12-02")
+    try:
+        detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        rings = page.evaluate(
+            """() => ['is-past', 'is-today', 'sec-timeline-today'].map((name) => getComputedStyle(
+              document.querySelector(`.sec-timeline li.${name}`), '::after').borderColor)"""
+        )
+        r.check(
+            page.evaluate(_SEC_TIMELINE_JS) == dates[:3] + ["today"] + dates[3:]
+            and states == ["Passée"] * 2 + ["Aujourd'hui"] + ["À venir"] * 2
+            and "Échéance du jour : Marquage des contenus." in detail
+            and "2. À venir : 2" in detail
+            and rings[0] != rings[1] == rings[2],
+            "S29 : le jour d'une échéance, elle est nommée et son repère se distingue",
+            f"{states} / {detail} / {rings}",
+        )
+    finally:
+        context.close()
 
     context, page = _dated_security(r, "2026-12-29")
     try:
@@ -22767,6 +22787,17 @@ def _security_law(r: Run) -> None:
             row.is_visible() and len(opened) == 1 and "production" in opened[0],
             "S29 : l'adresse d'une limite ouvre sa famille, et elle seule",
             str(opened),
+        )
+        # The same kind of address followed from another sub-tab, then the browser's way back.
+        page.locator("#sec-tab-journal").click()
+        page.evaluate("location.hash = 'limit-sandbox_not_isolated'")
+        expect(page.locator("#limit-sandbox_not_isolated")).to_be_focused()
+        shown = page.locator("#limit-sandbox_not_isolated").is_visible()
+        page.go_back()
+        expect(page.locator("#sec-tab-journal")).to_have_attribute("aria-selected", "true")
+        r.check(
+            shown and page.locator("#sec-panel-limits").is_hidden(),
+            "S29 : depuis un autre onglet, l'adresse mène à la limite ; retour arrière y ramène",
         )
     finally:
         context.close()

@@ -829,10 +829,15 @@ function timelineNodes(now) {
   const reached = AI_ACT_TIMELINE.filter(([, iso]) => iso <= today).length;
   const past = AI_ACT_TIMELINE.filter(([, iso]) => iso < today).length;
   const coming = AI_ACT_TIMELINE.length - reached;
+  // On a deadline's own day it is neither past nor to come: named, so that none is missing.
+  const due = AI_ACT_TIMELINE.filter(([, iso]) => iso === today).map(([key]) =>
+    t("security.landmarks.ai_act.today_due", { title: t(`security.landmarks.ai_act.${key}.title`) }),
+  );
   const marker = el("li", "sec-timeline-today");
   marker.setAttribute("aria-current", "date");
   const label = t("security.landmarks.ai_act.today");
   const button = dateButton(label, `${label} · ${todayText}`, [
+    ...due,
     t("security.landmarks.ai_act.today_text", { past, coming }),
   ]);
   const shown = el("time", "", todayText);

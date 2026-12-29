@@ -112,6 +112,8 @@
 .sec-timeline li::after { content: ""; position: absolute; left: 0; top: 0; box-sizing: border-box; width: 18px; height: 18px; border: 3px solid var(--color-state-ok); border-radius: var(--rounded-full); background: var(--color-state-ok); }
 .sec-timeline li.is-coming::before, .sec-timeline li.sec-timeline-today::before, .sec-timeline li.sec-timeline-today ~ li::before { background: var(--color-line); }
 .sec-timeline li.is-coming::after { border-color: var(--color-line-strong); background: var(--color-surface-raised); }
+/* A deadline on its own day: reached (full), ringed in the colour of « Aujourd'hui ». */
+.sec-timeline li.is-today::after { border-color: var(--color-warning-line); }
 .sec-timeline li.sec-timeline-today::after { border-color: var(--color-warning-line); background: var(--color-warning-line); }
 .sec-timeline li.sec-timeline-today { color: var(--color-warning-line); }
 .sec-timeline-pick { padding: 0; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }

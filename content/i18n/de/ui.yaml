@@ -2631,6 +2631,7 @@ security:
       consulted: "abgerufen am 20. Dezember 2026"
       today: "Heute"
       today_text: "Vergangene Fristen: {past}. Bevorstehend: {coming}."
+      today_due: "Heute fällig: {title}."
       state:
         past: "Vergangen"
         today: "Heute"

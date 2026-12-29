@@ -2631,6 +2631,7 @@ security:
       consulted: "accessed on 20 December 2026"
       today: "Today"
       today_text: "Past deadlines: {past}. Upcoming: {coming}."
+      today_due: "Due today: {title}."
       state:
         past: "Past"
         today: "Today"

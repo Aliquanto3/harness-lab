@@ -2657,6 +2657,7 @@ security:
       consulted: "consulté le 20 décembre 2026"
       today: "Aujourd'hui"
       today_text: "Échéances passées : {past}. À venir : {coming}."
+      today_due: "Échéance du jour : {title}."
       state:
         past: "Passée"
         today: "Aujourd'hui"
