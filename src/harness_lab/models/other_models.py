@@ -94,10 +94,10 @@ def _installed(names: Sequence[str]) -> bool:
     return all(_find_spec(name) is not None for name in names)
 
 
-def _read_key() -> str | None:
+def _read_key(cfg: config.Config) -> str | None:
     from harness_lab.rag import decision
 
-    return decision.read_key()
+    return decision.read_key(cfg=cfg)
 
 
 def other_models(
@@ -471,7 +471,11 @@ class _Builder:
     def _openrouter(self) -> OtherModel:
         """The decision API of OpenRouter: the cloud counterpart of the local classifier,
         greyed without its key (never read further than its presence)."""
-        has_key = self.openrouter_key if self.openrouter_key is not None else _read_key()
+        has_key = (
+            self.openrouter_key
+            if self.openrouter_key is not None
+            else _read_key(self.cfg) is not None
+        )
         return OtherModel(
             key=f"decision:{OPENROUTER_ID}",
             category="decision",

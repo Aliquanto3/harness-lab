@@ -2461,6 +2461,13 @@ def provider_key(provider: CloudProvider, cfg: Config | None = None) -> SecretSt
     return SecretStr(key) if key else None
 
 
+def provider_saved_key(provider: CloudProvider, cfg: Config | None = None) -> SecretStr | None:
+    """S1: `provider_key` without the variable: the saved key alone, only when saved for the
+    provider's host. For the decision API, which has its own fallbacks after it."""
+    found = _provider_file_key(provider, cfg)
+    return SecretStr(found[0]) if found else None
+
+
 def provider_key_source(
     provider: CloudProvider, cfg: Config | None = None
 ) -> Literal["provider", "file", "env"] | None:
