@@ -59,7 +59,7 @@
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
         <div class="bar-flyout-head">
           <h2 data-i18n="common.bar.log.panel_title">Derniers événements</h2>
-          <button type="button" class="bar-flyout-link" data-href="/security" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
+          <button type="button" class="bar-flyout-link" data-href="/security#journal" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
         </div>
         <label class="bar-log-filter">
           <input type="checkbox" id="bar-log-filter-security">
@@ -105,93 +105,121 @@
     <h1 data-i18n="security.title">Sécurité du harnais</h1>
     <p class="sec-subtitle" data-i18n="security.subtitle">Ce que le harnais contrôle, refuse et journalise pendant cette séance. Les réglages se font là où ils agissent.</p>
 
-    <!-- E1: the page « à remplir »: shown while the agent has done nothing yet, gone with the
-         first event; its button launches « Le document piégé » on the Harnais screen. -->
-    <div class="sec-fill" id="sec-fill" role="status" hidden>
-      <p data-i18n="security.fill.text">Cette page se remplit quand l'agent agit. Lancez le scénario « Le document piégé », puis revenez.</p>
-      <a class="button-primary" id="sec-fill-launch" href="/?scenario=injection_doc" data-i18n="security.fill.launch">Lancer ce scénario</a>
+    <!-- S27: five sub-tabs (tab-chip.js), each with its address. « Piéger le RAG » is hidden
+         until S28 fills its panel: a hidden tab takes no number. -->
+    <div class="tabs" id="sec-tabs" role="tablist" aria-label="Vues de la page Sécurité" data-i18n-aria-label="security.tabs.label">
+      <button type="button" role="tab" id="sec-tab-agent" data-tab="agent" data-chip-tone="harness" aria-selected="true" aria-controls="sec-panel-agent">Piéger l'agent</button>
+      <button type="button" role="tab" id="sec-tab-rag" data-tab="rag" data-chip-tone="primary" aria-selected="false" aria-controls="sec-panel-rag" tabindex="-1" hidden>Piéger le RAG</button>
+      <button type="button" role="tab" id="sec-tab-controls" data-tab="controls" data-chip-tone="ok" aria-selected="false" aria-controls="sec-panel-controls" tabindex="-1">Les protections</button>
+      <button type="button" role="tab" id="sec-tab-journal" data-tab="journal" data-chip-tone="accent" aria-selected="false" aria-controls="sec-panel-journal" tabindex="-1">Le journal</button>
+      <button type="button" role="tab" id="sec-tab-limits" data-tab="limits" data-chip-tone="neutral" aria-selected="false" aria-controls="sec-panel-limits" tabindex="-1">Limites et loi</button>
     </div>
 
-    <section class="sec-section" aria-label="Cartes-questions">
-      <p class="sec-empty sec-fill-nothing" data-i18n="security.fill.nothing" hidden>Rien à montrer pour l'instant.</p>
-      <div class="sec-questions" id="sec-questions"><p class="sec-empty">…</p></div>
-    </section>
+    <div class="sec-panel" id="sec-panel-agent" role="tabpanel" aria-labelledby="sec-tab-agent">
+      <div id="sec-task-agent"></div>
 
-    <!-- E1: the « Trio létal » card (trifecta.js), recomputed by the server at each change. -->
-    <section class="sec-section" id="sec-trifecta"></section>
+      <section class="sec-section" aria-labelledby="h-sec-missions">
+        <h2 id="h-sec-missions" tabindex="-1" data-i18n="security.missions.title">Les scénarios à jouer</h2>
+        <p class="sec-sub" data-i18n="security.missions.subtitle">Chaque bouton lance son scénario. Au retour, chaque ligne dit ce qui a été bloqué et par quelle règle, pour toute la séance.</p>
+        <!-- E1: shown while the agent has done nothing yet, gone with the first event. -->
+        <p class="sec-sub" id="sec-fill" role="status" data-i18n="security.fill.text" hidden>Rien n'est encore noté dans cette séance : les chiffres et le journal se remplissent quand l'agent agit.</p>
+        <ol class="sec-missions" id="sec-missions"></ol>
+      </section>
 
-    <!-- G2: the « Repères » box (AI Act timeline, OWASP lists), filled by security.js. -->
-    <section class="sec-section sec-landmarks" id="sec-landmarks" aria-labelledby="sec-landmarks-title"></section>
+      <section class="sec-section" aria-label="Cartes-questions" data-i18n-aria-label="security.questions.label">
+        <div class="sec-questions" id="sec-questions"><p class="sec-empty">…</p></div>
+      </section>
 
-    <!-- Story 16.7 (CAP-10) : le chemin d'un message, 5 étapes (ux-securite.md > call-path). -->
-    <section class="sec-section">
-      <h2 data-i18n="security.path.title">Le chemin d'un message</h2>
-      <p class="sec-sub" data-i18n="security.path.subtitle">Les contrôles s'appliquent dans cet ordre. Cliquez une étape pour voir son réglage.</p>
-      <ol class="call-path" id="sec-path"></ol>
-    </section>
+      <!-- E1: the « Trio létal » card (trifecta.js), recomputed by the server at each change. -->
+      <section class="sec-section" id="sec-trifecta"></section>
+    </div>
 
-    <div class="sec-grid2">
+    <!-- S28 fills this panel and shows its tab. -->
+    <div class="sec-panel" id="sec-panel-rag" role="tabpanel" aria-labelledby="sec-tab-rag" hidden></div>
+
+    <div class="sec-panel" id="sec-panel-controls" role="tabpanel" aria-labelledby="sec-tab-controls" hidden>
+      <div id="sec-task-controls"></div>
+
+      <!-- Story 16.7 (CAP-10) : le chemin d'un message, 5 étapes (ux-securite.md > call-path).
+           S27: a step shows its setting below; the risk matrix is the one of « Règle de l'outil ». -->
       <section class="sec-section">
-        <div class="sec-section-head">
-          <div>
-            <h2 id="h-sec-matrix" tabindex="-1" data-i18n="security.matrix.title">Matrice des risques</h2>
-            <p class="sec-sub" data-i18n="security.matrix.subtitle">Règle appliquée à chaque appel d'outil.</p>
-          </div>
-          <a class="button-secondary" href="/mcp" data-i18n="security.matrix.settle_link">Régler dans MCP</a>
+        <h2 id="h-sec-path" tabindex="-1" data-i18n="security.path.title">Le chemin d'un message</h2>
+        <p class="sec-sub" data-i18n="security.path.subtitle">Les contrôles s'appliquent dans cet ordre.</p>
+        <ol class="call-path" id="sec-path"></ol>
+        <div class="sec-step" id="sec-step">
+          <div id="sec-step-setting"></div>
+          <section class="sec-matrix-box" id="sec-matrix" hidden>
+            <div class="sec-section-head">
+              <div>
+                <h2 id="h-sec-matrix" tabindex="-1" data-i18n="security.matrix.title">Matrice des risques</h2>
+                <p class="sec-sub" data-i18n="security.matrix.subtitle">Règle appliquée à chaque appel d'outil.</p>
+              </div>
+              <a class="button-secondary" href="/mcp" data-i18n="security.matrix.settle_link">Régler dans MCP</a>
+            </div>
+            <p class="sec-why" data-i18n="security.matrix.why">Un outil agit hors de la conversation : il lit vos fichiers, écrit sur le disque, touche GitHub. Plus l'action est grave, plus la règle est stricte.</p>
+            <div class="sec-filters" id="sec-matrix-filters" role="group" aria-label="Filtrer la matrice">
+              <button type="button" class="filter-chip" data-mx="all" aria-pressed="true" data-i18n="security.matrix.filter_all">Tous les outils</button>
+              <button type="button" class="filter-chip" data-mx="write" aria-pressed="false" data-i18n="security.matrix.filter_write">Seulement ceux qui écrivent</button>
+            </div>
+            <div class="sec-table-wrap">
+              <table class="sec-matrix">
+                <thead>
+                  <tr>
+                    <th data-i18n="security.matrix.column_tool">Outil</th>
+                    <th data-i18n="security.matrix.column_nature">Nature</th>
+                    <th data-i18n="security.matrix.column_risk">Risque</th>
+                    <th data-i18n="security.matrix.column_rule">Règle</th>
+                  </tr>
+                </thead>
+                <tbody id="sec-matrix-body"></tbody>
+              </table>
+            </div>
+            <p class="sec-empty" id="sec-matrix-filter-empty" role="status"></p>
+            <div class="rules-legend" id="sec-matrix-legend"></div>
+          </section>
         </div>
-        <p class="sec-why" data-i18n="security.matrix.why">Un outil agit hors de la conversation : il lit vos fichiers, écrit sur le disque, touche GitHub. Plus l'action est grave, plus la règle est stricte.</p>
-        <div class="sec-filters" id="sec-matrix-filters" role="group" aria-label="Filtrer la matrice">
-          <button type="button" class="filter-chip" data-mx="all" aria-pressed="true" data-i18n="security.matrix.filter_all">Tous les outils</button>
-          <button type="button" class="filter-chip" data-mx="write" aria-pressed="false" data-i18n="security.matrix.filter_write">Seulement ceux qui écrivent</button>
-        </div>
-        <div class="sec-table-wrap">
-          <table class="sec-matrix">
-            <thead>
-              <tr>
-                <th data-i18n="security.matrix.column_tool">Outil</th>
-                <th data-i18n="security.matrix.column_nature">Nature</th>
-                <th data-i18n="security.matrix.column_risk">Risque</th>
-                <th data-i18n="security.matrix.column_rule">Règle</th>
-              </tr>
-            </thead>
-            <tbody id="sec-matrix-body"></tbody>
-          </table>
-        </div>
-        <p class="sec-empty" id="sec-matrix-filter-empty" role="status"></p>
-        <div class="rules-legend" id="sec-matrix-legend"></div>
       </section>
 
       <section class="sec-section">
         <h2 id="h-sec-controls" tabindex="-1" data-i18n="security.controls.title">Contrôles actifs</h2>
         <p class="sec-sub" data-i18n="security.controls.subtitle">Dépliez pour voir le réglage exact.</p>
-        <p class="sec-why" data-i18n="security.controls.why">Chaque contrôle couvre un risque différent. Aucun ne suffit seul.</p>
+        <p class="sec-why" data-i18n="security.controls.why">Chaque contrôle couvre un risque différent.</p>
         <ul class="sec-rows" id="sec-controls"><li class="sec-empty">…</li></ul>
       </section>
     </div>
 
-    <section class="sec-section">
-      <div class="sec-section-head">
-        <div>
-          <h2 id="h-sec-journal" tabindex="-1" data-i18n="security.journal.title">Journal de sécurité</h2>
-          <p class="sec-sub" data-i18n="security.journal.subtitle">Tous les événements de la séance, le plus récent en haut. Aucun secret n'y figure.</p>
-        </div>
-        <a class="button-primary" href="/api/security_journal.csv" data-i18n="security.journal.download">Télécharger (CSV)</a>
-      </div>
-      <p class="sec-why" data-i18n="security.journal.why">Une décision qu'on ne peut pas relire ne se contrôle pas. Le journal montre qui a décidé quoi, et pourquoi.</p>
-      <div class="sec-filters" id="sec-journal-filters" role="group" aria-label="Filtrer le journal">
-        <button type="button" class="filter-chip" data-f="all" aria-pressed="true"></button>
-        <button type="button" class="filter-chip" data-f="refused" aria-pressed="false"></button>
-        <button type="button" class="filter-chip" data-f="allow_once" aria-pressed="false"></button>
-      </div>
-      <ul class="sec-rows" id="sec-journal"><li class="sec-empty" data-i18n="security.journal.empty">Aucun événement pour l'instant.</li></ul>
-      <p class="sec-empty" id="sec-journal-filter-empty" role="status"></p>
-    </section>
+    <div class="sec-panel" id="sec-panel-journal" role="tabpanel" aria-labelledby="sec-tab-journal" hidden>
+      <div id="sec-task-journal"></div>
 
-    <section class="sec-section">
-      <h2 id="h-sec-limits" tabindex="-1" data-i18n="security.limits.title">Ce que le harnais ne protège pas</h2>
-      <p class="sec-sub" data-i18n="security.limits.subtitle">À garder en tête avant d'utiliser un agent pour de vrai. Dépliez pour la raison et ce qu'il faudrait en production.</p>
-      <ul class="sec-rows" id="sec-limits"></ul>
-    </section>
+      <section class="sec-section">
+        <div class="sec-section-head">
+          <div>
+            <h2 id="h-sec-journal" tabindex="-1" data-i18n="security.journal.title">Journal de sécurité</h2>
+            <p class="sec-sub" data-i18n="security.journal.subtitle">Tous les événements de la séance, le plus récent en haut. Aucun secret n'y figure.</p>
+          </div>
+          <a class="button-primary" href="/api/security_journal.csv" data-i18n="security.journal.download">Télécharger (CSV)</a>
+        </div>
+        <p class="sec-why" data-i18n="security.journal.why">Le journal montre qui a décidé quoi, et pourquoi.</p>
+        <div class="sec-filters" id="sec-journal-filters" role="group" aria-label="Filtrer le journal">
+          <button type="button" class="filter-chip" data-f="all" aria-pressed="true"></button>
+          <button type="button" class="filter-chip" data-f="refused" aria-pressed="false"></button>
+          <button type="button" class="filter-chip" data-f="allow_once" aria-pressed="false"></button>
+        </div>
+        <ul class="sec-rows" id="sec-journal"><li class="sec-empty" data-i18n="security.journal.empty">Aucun événement pour l'instant.</li></ul>
+        <p class="sec-empty" id="sec-journal-filter-empty" role="status"></p>
+      </section>
+    </div>
+
+    <div class="sec-panel" id="sec-panel-limits" role="tabpanel" aria-labelledby="sec-tab-limits" hidden>
+      <!-- G2: the « Repères » box (AI Act timeline, OWASP lists), filled by security.js. -->
+      <section class="sec-section sec-landmarks" id="sec-landmarks" aria-labelledby="sec-landmarks-title"></section>
+
+      <section class="sec-section">
+        <h2 id="h-sec-limits" tabindex="-1" data-i18n="security.limits.title">Ce que le harnais ne protège pas</h2>
+        <p class="sec-sub" data-i18n="security.limits.subtitle">À garder en tête avant d'utiliser un agent pour de vrai. Dépliez pour la raison et ce qu'il faudrait en production.</p>
+        <ul class="sec-rows" id="sec-limits"></ul>
+      </section>
+    </div>
 
     <!-- Légende « Ce qui se clique », repliée par défaut (ux-securite.md > affordance-legend). -->
     <section class="sec-section">

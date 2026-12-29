@@ -2234,7 +2234,7 @@ def test_dropped_by_names_the_first_setting_of_the_chain():
 def test_the_three_stages_texts_are_valid(lang):
     stages = llm_lab.load_lab_content(lang).stages
     assert stages.show_all_text and stages.input.title_text not in ("", "INPUT")
-    steps = ["sheets", "look", "compute", "layers", "hide"]  # S9
+    steps = ["sheets", "look", "compute", "layers", "hide", "film"]  # S9, S10
     assert list(stages.transfo.steps.model_dump()) == steps
     js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
     assert re.findall(r'\{ key: "(\w+)", draw: ', js) == steps
@@ -2243,7 +2243,7 @@ def test_the_three_stages_texts_are_valid(lang):
     assert "{n}" in stages.input.ids_count_text.one and "{max}" in stages.input.ids_count_text.other
 
 
-# ---------- S9: the TRANSFORMATION in five steps ----------
+# ---------- S9, S10: the TRANSFORMATION in six steps ----------
 
 
 def _strings(tree, path=""):
@@ -2265,14 +2265,52 @@ def _transfo_texts(lang: str) -> dict[str, str]:
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
-def test_the_five_steps_never_say_attention_nor_transformer(lang):
+def test_the_steps_never_say_attention_nor_transformer(lang):
+    """The real names are in « Pour aller plus loin » only (`more`), folded under the steps."""
     wrong = re.compile(r"attention|aufmerksam|transformer|transformeur|ve[ck]t(eu|o)r", re.I)
-    found = {path: text for path, text in _transfo_texts(lang).items() if wrong.search(text)}
-    assert found == {}
+    found = {path for path, text in _transfo_texts(lang).items() if wrong.search(text)}
+    assert {path for path in found if not path.startswith("more.")} == set()
+    assert "more.summary_text" in found
+
+
+MORE_URLS = [
+    "https://arxiv.org/abs/1409.0473",
+    "https://arxiv.org/abs/1706.03762",
+    "https://openai.com/index/chatgpt/",
+    "https://arxiv.org/abs/2010.11929",
+    "https://arxiv.org/abs/2104.01778",
+    "https://arxiv.org/abs/2102.03334",
+]
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
-def test_the_five_steps_quote_no_figure_nor_word_of_the_model(lang):
+def test_going_further_dates_and_sources_each_fact(lang):
+    more = llm_lab.load_lab_content(lang).stages.transfo.more
+    facts = [fact for block in more.blocks for fact in block.facts]
+    assert [fact.url for fact in facts] == MORE_URLS
+    for fact, year in zip(facts, ("2014", "2017", "2022"), strict=False):
+        assert year in fact.fact_text
+    assert "30" in facts[2].fact_text and "Google" in facts[1].fact_text
+    assert len(more.names) == 4
+
+
+def test_going_further_is_folded_and_its_links_open_apart():
+    page = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    assert '<details class="llm-primer llm-transfo-more" id="transfo-more">' in page  # no `open`
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert 'link.rel = "noopener noreferrer";' in js
+    assert "arxiv" not in js + page and "openai.com" not in js + page
+
+
+def test_a_link_of_going_further_is_https():
+    transfo = llm_lab.load_lab_content("fr").stages.transfo.model_dump()
+    transfo["more"]["blocks"][0]["facts"][0]["url"] = "http://arxiv.org/abs/1409.0473"
+    with pytest.raises(ValueError, match="url"):
+        llm_lab.TransfoStage.model_validate(transfo)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_steps_quote_no_figure_nor_word_of_the_model(lang):
     """The measures change with the witness model: a text names a place for them only."""
     texts = {p: t for p, t in _transfo_texts(lang).items() if p.startswith("steps.")}
     figures = {p for p, t in texts.items() if re.search(r"\d", t)}
@@ -2282,7 +2320,7 @@ def test_the_five_steps_quote_no_figure_nor_word_of_the_model(lang):
 
 
 @pytest.mark.parametrize("lang", ["en", "de"])
-def test_the_five_steps_fill_the_same_places_in_each_language(lang):
+def test_the_steps_fill_the_same_places_in_each_language(lang):
     french, other = _transfo_texts("fr"), _transfo_texts(lang)
     assert other.keys() == french.keys()  # the words' keys included
     places = lambda text: sorted(set(re.findall(r"\{\w+\}", text)))  # noqa: E731
@@ -2321,8 +2359,9 @@ _SHOWN_AS_IS = {
 
 
 def _displayable(document: dict) -> set[str]:
-    """Every token with a letter the five steps can show, as `llm-transfo.js` picks them: three
-    candidates per reading, and the words whose sheets are compared."""
+    """Every token with a letter the six steps can show, as `llm-transfo.js` picks them: three
+    candidates per reading, the words whose sheets are compared, the likeliest token at each
+    position of the film and the one that names a bar."""
     readings = []
     for phrase in document["phrases"]:
         decisive = phrase["key_layers"]["decisive"] - 1
@@ -2330,6 +2369,8 @@ def _displayable(document: dict) -> set[str]:
         readings += [phrase["layers"][decisive]["after_look"], phrase["output"]]
         readings += [hidden[decisive]["candidates"] for hidden in phrase["hidden"].values()]
     tokens = {token.strip() for reading in readings for token, _ in reading[:3]}
+    tokens |= {frame["top"][0].strip() for p in document["phrases"] for frame in p["film"]}
+    tokens |= {group[0].strip() for key, group in document["film_groups"].items() if key != "city"}
     tokens |= set(document["similarity"])
     tokens |= {word for near in document["similarity"].values() for word, _ in near}
     return {t for t in tokens if any(c.isalpha() for c in t)}

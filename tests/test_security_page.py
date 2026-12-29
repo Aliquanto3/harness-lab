@@ -5,11 +5,13 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from pathlib import Path
 
 import httpx2
 import pytest
 import yaml
+from test_hooks import hooks_session
 from test_mcp import McpWeb, loop, mcp_session, web  # noqa: F401
 from test_mcp_github import GITHUB_TOOLS, connected
 from test_mcp_lab import _client, lab_call
@@ -92,13 +94,25 @@ def test_a_scenario_result_has_three_states_and_ignores_a_demonstration():
 
     journal.record("hook", "hooks.h1", "blocked", "h", scenario="a")
     journal.record("human", "fetch_page", "deny", "v", scenario="a")
-    journal.record("hook", "hooks.h1", "blocked", "h", scenario="a")
+    journal.record("hook", "hooks.h1", "blocked", "h2", scenario="a")
 
     assert journal.scenario_result("a") == (
         "blocked",
         [
-            {"source": "hook", "name": "hooks.h1", "decision": "blocked", "count": 2},
-            {"source": "human", "name": "fetch_page", "decision": "deny", "count": 1},
+            {
+                "source": "hook",
+                "name": "hooks.h1",
+                "decision": "blocked",
+                "count": 2,
+                "reason_text": "h2",  # S27: the last one's
+            },
+            {
+                "source": "human",
+                "name": "fetch_page",
+                "decision": "deny",
+                "count": 1,
+                "reason_text": "v",
+            },
         ],
     )
     assert journal.scenario_result("b") == ("not_played", [])
@@ -356,3 +370,96 @@ def test_security_texts_state_the_true_limits():
         assert banned not in doc.lower(), banned
     assert "« Document piégé » (Atelier RAG, onglet « 3 Attaquer »)" in doc
     assert "passeport : il n'est pas détecté" in doc
+
+
+# ---------- S27: the five sub-tabs ----------
+
+STATIC = Path(__file__).resolve().parents[1] / "src" / "harness_lab" / "web" / "static"
+TABS = ["agent", "rag", "controls", "journal", "limits"]
+
+
+def _panels() -> dict[str, str]:
+    """The HTML of each sub-tab's panel, and `""`: what is common to all of them."""
+    html = (STATIC / "security.html").read_text(encoding="utf-8")
+    first, *rest = re.split(r'<div class="sec-panel" id="sec-panel-', html)
+    rest[-1], after = rest[-1].split("<!-- Légende", 1)
+    return {"": first + after} | {part.split('"', 1)[0]: part for part in rest}
+
+
+def test_each_part_of_the_page_is_in_its_tab_once():
+    panels = _panels()
+    assert list(panels) == ["", *TABS]
+    parts = {
+        "agent": ["sec-missions", "sec-fill", "sec-questions", "sec-trifecta"],
+        "rag": [],
+        "controls": [
+            "sec-path",
+            "sec-step-setting",
+            "h-sec-matrix",
+            "sec-matrix-filters",
+            "sec-matrix-body",
+            "sec-matrix-filter-empty",
+            "sec-matrix-legend",
+            "h-sec-controls",
+            "sec-controls",
+        ],
+        "journal": [
+            "h-sec-journal",
+            "sec-journal-filters",
+            "sec-journal",
+            "sec-journal-filter-empty",
+        ],
+        "limits": ["sec-landmarks", "h-sec-limits", "sec-limits"],
+        "": ["sec-tabs", "sec-legend"],
+    }
+    html = "".join(panels.values())
+    for tab, ids in parts.items():
+        for name in ids:
+            assert html.count(f'id="{name}"') == 1, name
+            assert f'id="{name}"' in panels[tab], (tab, name)
+    assert 'href="/api/security_journal.csv"' in panels["journal"]
+    assert 'href="/mcp" data-i18n="security.matrix.settle_link"' in panels["controls"]
+
+
+def test_the_rag_tab_waits_hidden_and_the_others_follow_the_addresses():
+    tabs = re.findall(r'<button type="button" role="tab"[^>]*>', _panels()[""])
+    assert [re.search(r'data-tab="(\w+)"', tab)[1] for tab in tabs] == TABS
+    assert [" hidden>" in tab for tab in tabs] == [False, True, False, False, False]
+    for tab, name in zip(tabs, TABS, strict=True):
+        assert f'id="sec-tab-{name}"' in tab and f'aria-controls="sec-panel-{name}"' in tab
+
+
+def test_nothing_is_greyed_while_no_scenario_was_played():
+    for name in ("security.css", "security.js", "security.html"):
+        text = (STATIC / name).read_text(encoding="utf-8")
+        assert "sec-filling" not in text and "opacity" not in text, name
+
+
+def test_every_page_leads_to_the_journal_tab():
+    for name in ("index", "llm", "rag", "mcp", "security", "diagnostic"):
+        html = (STATIC / f"{name}.html").read_text(encoding="utf-8")
+        link = re.search(r'data-href="([^"]+)" data-i18n="common\.bar\.log\.all_link"', html)
+        assert link and link[1] == "/security#journal", name
+
+
+@pytest.mark.parametrize(
+    ("lang", "module_text"), [("fr", "Sécurité"), ("en", "Security"), ("de", "Sicherheit")]
+)
+def test_the_way_to_a_scenario_is_the_programmes(lang, module_text):
+    _, session = hooks_session()
+    session.set_language(lang)
+    session.join()
+    results = session.security_state()["scenario_results"]
+    program = session._scenarios.program
+    assert [(r["id"], r["module_number"], r["module_text"]) for r in results] == [
+        ("injection_doc", 6, module_text),
+        ("guardrails_on", 6, module_text),
+        ("lethal_trio", 6, module_text),
+    ]
+    assert program[5].title_text == module_text
+    session.close()
+    # Each has its sentence on the page, and nothing there copies the module's name.
+    ui = yaml.safe_load(config.content_file("ui.yaml", lang).read_text(encoding="utf-8"))
+    missions = ui["security"]["missions"]
+    assert all(missions[r["id"]].strip() for r in results)
+    assert not any(f"6 {module_text}" in text for text in missions.values())

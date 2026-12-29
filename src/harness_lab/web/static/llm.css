@@ -941,7 +941,183 @@ s.llm-transfo-token {
   font-weight: 700;
 }
 
+/* S10: the film. The sentence keeps its height from a gesture to the next. */
+.llm-transfo-token.is-computing {
+  outline: var(--spacing-stroke-min) dashed var(--color-ink);
+  outline-offset: 1px;
+}
+
+.llm-transfo-token.is-new {
+  border: var(--spacing-stroke-min) dashed var(--color-ink);
+  font-weight: 700;
+}
+
+.llm-transfo-phrase.is-playing .llm-transfo-arc {
+  stroke-dasharray: 10 7;
+  animation: llm-transfo-flow 0.5s linear infinite;
+}
+
+@keyframes llm-transfo-flow {
+  to {
+    stroke-dashoffset: -17;
+  }
+}
+
+.llm-transfo-film-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.llm-transfo-film-controls .llm-transfo-choice {
+  min-width: var(--spacing-hit-target-min);
+}
+
+.llm-transfo-film-controls [aria-disabled="true"] {
+  color: var(--color-ink-soft);
+  border-style: dashed;
+  cursor: default;
+}
+
+#transfo-film-play {
+  min-width: 10em;
+}
+
+.llm-transfo-sentence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--spacing-4);
+}
+
+.llm-transfo-sentence:has(.llm-transfo-now:not([hidden])) {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.llm-transfo-sentence .llm-transfo-stack {
+  gap: 0;
+}
+
+.llm-transfo-now {
+  margin-bottom: var(--spacing-3);
+}
+
+.llm-transfo-now[hidden] {
+  display: none;
+}
+
+.llm-transfo-now p {
+  margin: 0;
+}
+
+.llm-transfo-track {
+  display: grid;
+  grid-template-columns: repeat(var(--layers), minmax(0, 1fr));
+  gap: 3px;
+}
+
+.llm-transfo-track-layer {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 14px 14px 1.3em;
+  gap: 2px;
+  justify-items: center;
+}
+
+.llm-transfo-track-layer i {
+  width: 100%;
+  background: var(--color-line);
+  border-radius: 3px;
+}
+
+.llm-transfo-track-layer i.is-done {
+  background: var(--color-primary);
+}
+
+.llm-transfo-track-layer.is-current i {
+  outline: 2px solid var(--color-ink);
+}
+
+.llm-transfo-track-layer b {
+  font: 700 var(--typography-label-font-size) / 1.3 var(--typography-number-font-family);
+}
+
+.llm-transfo-slider {
+  flex: 1 1 14rem;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.llm-transfo-bars.is-film li {
+  grid-template-columns: minmax(0, 14em) minmax(2rem, 1fr) 3.6em;
+}
+
+.llm-transfo-bars.is-film i {
+  transition: width 0.3s;
+}
+
+.llm-transfo-bars .is-lead .llm-transfo-word,
+.llm-transfo-bars .is-lead .llm-transfo-value {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .llm-transfo-phrase.is-playing .llm-transfo-arc {
+    animation: none;
+    stroke-dasharray: none;
+  }
+
+  .llm-transfo-bars.is-film i {
+    transition: none;
+  }
+}
+
+.llm-transfo-more {
+  max-width: none;
+}
+
+.llm-transfo-more-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--spacing-3) var(--spacing-5);
+}
+
+.llm-transfo-more-body p {
+  margin: 0 0 var(--spacing-2);
+}
+
+.llm-transfo-names {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--spacing-1) var(--spacing-3);
+  margin: 0;
+}
+
+.llm-transfo-names dt {
+  font-weight: 700;
+}
+
+.llm-transfo-names dd {
+  margin: 0;
+}
+
 @media (max-width: 900px) {
+  .llm-transfo-sentence:has(.llm-transfo-now:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .llm-transfo-now {
+    min-height: 11.5em;
+  }
+
+  /* The bars before the notes: they move with the film. */
+  .llm-transfo-columns.is-film > .llm-transfo-box {
+    order: -1;
+  }
+
   .llm-transfo-columns,
   .llm-transfo-columns.is-gesture,
   .llm-transfo-phases {

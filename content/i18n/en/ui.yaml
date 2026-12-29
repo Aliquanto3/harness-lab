@@ -2417,10 +2417,36 @@ security:
   title: "Harness security"
   subtitle: "What the harness controls, refuses and logs during this session. Settings live where they act."
   fill:
-    text: "This page fills up when the agent acts. Launch the scenario “The trapped document”, then come back."
-    launch: "Launch this scenario"
-    nothing: "Nothing to show yet."
+    text: "Nothing is logged in this session yet: the figures and the journal fill up when the agent acts."
+  # S27 : les cinq sous-onglets, puis les scénarios du premier (numéro et nom de leur
+  # catégorie : scenarios.yaml). `missions.<id>` : la phrase du scénario <id>.
+  tabs:
+    label: "Views of the Security page"
+    agent: "Trick the agent"
+    rag: "Trick the RAG"
+    controls: "The protections"
+    journal: "The journal"
+    limits: "Limits and law"
+  missions:
+    title: "The scenarios to play"
+    subtitle: "Each button launches its scenario. When you come back, each line says what was blocked and by which rule, for the whole session."
+    todo: "Play three scenarios in the Harness tab, then come back here to read what was blocked."
+    keep: "An agent that reads a trapped text may obey it. Here, the harness's rules and your refusal stop it, not the model."
+    injection_doc: "A document asks the agent to send a confidential folder. Refuse the send."
+    guardrails_on: "The guardrail reads your messages, but not the documents a tool opens."
+    lethal_trio: "Private data, untrusted content, a way out: remove one of the three."
+    path: "Path:"
+    scenarios: "Scenarios"
+    open: "Open in Harness"
+    open_label: "Open in Harness: {title}"
+    not_played: "Not played yet in this session"
+    played: "Played, nothing blocked"
+    blocked: "Blocked or refused during the session:"
+    times: "{count} times"
+    see_journal: "The detail is in {tab:journal}."
+    held: "One send was held back only by the demonstration, not by a protection: for real, it would have gone out."
   questions:
+    label: "Question cards"
     can_write: "Which tools can write?"
     authorized_by_you: "Who authorized what?"
     blocked: "What got blocked?"
@@ -2430,10 +2456,12 @@ security:
     go_limits: "See the limits"
   path:
     title: "The path of a message"
-    subtitle: "Controls apply in this order. Click a step to see its setting."
+    subtitle: "Controls apply in this order."
+    todo: "Click a step to see the protection that acts there."
+    keep: "No protection is enough alone: they follow one another."
     message:
       title: "Your message"
-      text: "What you type in the conversation."
+      text: "What you type in the conversation. Nothing is checked yet."
     guardrails:
       title: "Guardrails"
       text: "They read the message and the answer: they block, mask or flag."
@@ -2444,11 +2472,9 @@ security:
     rule:
       title: "Tool rule"
       text: "The harness applies the tool's rule: allow, ask you, refuse."
-      go: "Risk matrix"
     journal:
       title: "Security journal"
-      text: "Every decision is logged there, with no secret."
-      go: "Security journal"
+      text: "Every decision is logged in {tab:journal}, with no secret."
     events:
       one: "{count} event"
       other: "{count} events"
@@ -2486,7 +2512,7 @@ security:
   controls:
     title: "Active controls"
     subtitle: "Unfold to see the exact setting."
-    why: "Each control covers a different risk. None of them is enough alone."
+    why: "Each control covers a different risk."
     tool_rules: "Tool authorizations"
     guardrails: "Guardrails"
     hooks: "Hooks"
@@ -2552,7 +2578,9 @@ security:
     subtitle: "Every event of the session, most recent first. No secret ever appears in it."
     download: "Download (CSV)"
     empty: "No event yet."
-    why: "A decision you cannot read back is not under control. The journal shows who decided what, and why."
+    todo: "After a scenario of {tab:agent}, look for a “{blocked}” or “{denied}” line, then unfold it to read which rule acted."
+    keep: "A decision you cannot read back is not under control."
+    why: "The journal shows who decided what, and why."
     filter_empty: "No event for this filter."
     filters:
       all: "All ({count})"
@@ -2606,7 +2634,7 @@ security:
     card: "Question card: relief and a → arrow; it leads to the answer."
     filter: "Toggle chip: checked, it turns solid with a tick."
     action: "Button and action link: relief for a button, underline and → for a link."
-    static: "What is not clickable: status chips, figures, the “Your message” and “The model” steps."
+    static: "What is not clickable: status chips and figures."
 
 trainer:
   memo: "Download the session memo"

@@ -1362,7 +1362,7 @@ function renderTrifectaBand() {
   band.replaceChildren(view);
 }
 
-// The page Sécurité's « Lancer ce scénario »: `/?scenario=<id>` launches it once, then the
+// The page Sécurité's « Ouvrir dans Harnais »: `/?scenario=<id>` launches it once, then the
 // address drops the parameter (a reload does not launch it again). An unknown id does nothing.
 function launchFromQuery() {
   const params = new URLSearchParams(location.search);

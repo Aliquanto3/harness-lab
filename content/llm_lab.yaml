@@ -163,7 +163,7 @@ stages:
     subtitle_text: "ce que chaque couche (un étage de calcul) fait de la phrase"
     tag_text: "Mesuré à l'avance · pas en direct"
     link_text: "la fiche du dernier token est comparée à tout le vocabulaire"
-    # S9 : cinq pas sur des mesures enregistrées (content/llm_transformation.json). Tout nombre et
+    # S9, S10 : six pas sur des mesures enregistrées (content/llm_transformation.json). Tout nombre et
     # tout mot du modèle cité ici arrive par une accolade : il est lu dans ce fichier. Vocabulaire :
     # « fiche », « regarder », « calculer » ; les noms techniques n'apparaissent pas dans les pas.
     source_text: >-
@@ -355,6 +355,91 @@ stages:
           cacher : aucune couche n'est décisive. Dans ce test, cacher ce mot change bien moins la
           réponse que cacher le pays à la couche {couche}.
         note_text: "Une phrase d'un autre genre ou un autre modèle pourrait donner une autre couche décisive."
+      film:
+        name_text: "Le film"
+        title_text: "Le film : {couches} couches, {gestes} gestes"
+        text_text: >-
+          Vous connaissez chaque geste. Les voici à la suite, sur la fiche de {dernier}. Pour
+          lire un geste à votre rythme, mettez le film en pause.
+        play_text: "Lancer le film"
+        pause_text: "Pause"
+        again_text: "Revoir le film"
+        previous_text: "Geste précédent"
+        next_text: "Geste suivant"
+        position_text: "Position dans le film"
+        speed_text: "Vitesse"
+        slow_text: "Lent"
+        normal_text: "Normal"
+        fast_text: "Rapide"
+        legend_text: "Une colonne par couche : regarder en haut, calculer en bas."
+        slow_cities_text: "Ralenti à la couche {couche}, où un nom de ville passe en tête."
+        slow_decisive_text: "Ralenti à la couche {couche}, où cacher {pays} change le plus la réponse."
+        reading_text: "Ce que donnerait la fiche si on la lisait maintenant"
+        others_text: "Tous les autres tokens"
+        others_named_text: "Tous les autres tokens, dont {mot} ({p})"
+        lead_text: "En tête de la lecture : {mot}, à {p}."
+        start_text: "Départ"
+        start_effect_text: "La fiche de {dernier} telle que l'entraînement l'a réglée, avant toute couche."
+        look_text: "Couche {couche} sur {couches} : regarder"
+        look_effect_text: "Le trait le plus épais vient de {cible} : {p} du regard."
+        decisive_text: >-
+          C'est la couche du test : si {pays} y est caché, {reponse} finit à {p_cache} au lieu de {p}.
+        compute_text: "Couche {couche} sur {couches} : calculer"
+        compute_effect_text: "{dernier} ne regarde personne : un calcul ajoute des nombres à sa fiche."
+        cities_text: "C'est une ville, mais pas encore la bonne."
+        end_text: "Fin : un mot de plus"
+        end_effect_text: >-
+          Cette fois, le modèle lit vraiment la fiche : {reponse} est en tête, à {p}. Le film ajoute
+          ce mot, le plus probable, à la phrase. Pour trouver le suivant, tout recommence.
+        note_text: >-
+          Les autres mots font les mêmes gestes en même temps, chacun sur sa fiche. Un mot ne regarde
+          jamais ceux qui le suivent. Comme dans « Regarder », le tout premier token est laissé de
+          côté. Le film est très ralenti.
+        groups:
+          city_text: "Un mot pour « ville »"
+    # S10, replié sous les pas : le seul endroit de l'étape avec les vrais noms. Chaque fait a été
+    # vérifié le 2026-12-29 dans la source de son lien. « Le T de GPT » : arXiv 2303.10130.
+    more:
+      summary_text: "Pour aller plus loin : « attention » et « Transformer »"
+      new_tab_text: "s'ouvre dans un nouvel onglet"
+      names_title_text: "Les vrais noms"
+      names:
+        - screen_text: "La fiche"
+          name_text: "un vecteur"
+        - screen_text: "Regarder"
+          name_text: "l'attention"
+        - screen_text: "Calculer"
+          name_text: "le réseau « feed-forward », ou MLP"
+        - screen_text: "L'ensemble"
+          name_text: "un Transformer, le T de GPT (Generative Pre-trained Transformer)"
+      blocks:
+        - title_text: "D'où ça vient"
+          facts:
+            - fact_text: "L'attention servait déjà en 2014, comme aide à un traducteur automatique."
+              link_text: "article de 2014"
+              url: "https://arxiv.org/abs/1409.0473"
+            - fact_text: >-
+                En juin 2017, huit auteurs qui travaillaient chez Google bâtissent tout le modèle
+                autour d'elle et le nomment Transformer. Leurs essais portent surtout sur la traduction.
+              link_text: "« Attention Is All You Need »"
+              url: "https://arxiv.org/abs/1706.03762"
+            - fact_text: "Le 30 novembre 2022, OpenAI ouvre ChatGPT au public."
+              link_text: "annonce d'OpenAI"
+              url: "https://openai.com/index/chatgpt/"
+        - title_text: "Pas seulement du texte"
+          facts:
+            - fact_text: >-
+                Une image peut être découpée en petits carrés. Chaque carré reçoit une fiche, et les
+                mêmes gestes s'appliquent.
+              link_text: "article de 2020"
+              url: "https://arxiv.org/abs/2010.11929"
+            - fact_text: "Un son aussi, une fois dessiné sous forme d'image de ses fréquences."
+              link_text: "article de 2021"
+              url: "https://arxiv.org/abs/2104.01778"
+            - fact_text: >-
+                Un modèle multimodal peut ainsi faire se regarder des mots et des morceaux d'image.
+              link_text: "article de 2021 sur le texte et l'image"
+              url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Sortie"
     subtitle_text: "du vecteur au token suivant"

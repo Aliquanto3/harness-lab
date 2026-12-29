@@ -59,7 +59,7 @@
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
         <div class="bar-flyout-head">
           <h2 data-i18n="common.bar.log.panel_title">Derniers événements</h2>
-          <button type="button" class="bar-flyout-link" data-href="/security" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
+          <button type="button" class="bar-flyout-link" data-href="/security#journal" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
         </div>
         <label class="bar-log-filter">
           <input type="checkbox" id="bar-log-filter-security">
@@ -180,8 +180,7 @@
     </section>
     <p class="llm-stage-link" data-text="stages.input.link_text"></p>
 
-    <!-- S9: five steps on recorded measures (llm-transfo.js); S10 adds the film as step 6 in the
-         same walk. -->
+    <!-- S9, S10: six steps on recorded measures, the film last (llm-transfo.js). -->
     <section class="llm-stage" id="stage-transfo" aria-labelledby="stage-transfo-title">
       <header class="llm-stage-head">
         <span class="llm-stage-num" aria-hidden="true">2</span>
@@ -202,8 +201,14 @@
         </div>
         <h3 class="llm-transfo-step-title" id="transfo-step-title" tabindex="-1"></h3>
         <p class="llm-transfo-step-text" id="transfo-step-text"></p>
-        <div class="llm-transfo-phrase" id="transfo-phrase" role="region" tabindex="0"></div>
-        <p class="llm-note" id="transfo-translation"></p>
+        <div class="llm-transfo-sentence">
+          <div class="llm-transfo-stack">
+            <div class="llm-transfo-phrase" id="transfo-phrase" role="region" tabindex="0"></div>
+            <p class="llm-note" id="transfo-translation"></p>
+          </div>
+          <!-- S10: the film's current gesture, beside the sentence. -->
+          <div class="llm-transfo-box llm-transfo-now" id="transfo-now" hidden></div>
+        </div>
         <div class="llm-transfo-view" id="transfo-view"></div>
         <div class="llm-transfo-nav">
           <button type="button" class="llm-button-secondary" id="transfo-prev" data-text="stages.transfo.prev_text"></button>
@@ -211,8 +216,12 @@
         </div>
         <p class="llm-sr-only" id="transfo-status" role="status"></p>
       </div>
-      <!-- S10: « Pour aller plus loin », folded, goes here, under the steps. -->
     </section>
+    <!-- S10: the real names, folded; filled from `stages.transfo.more` (llm-transfo.js). -->
+    <details class="llm-primer llm-transfo-more" id="transfo-more">
+      <summary data-text="stages.transfo.more.summary_text"></summary>
+      <div class="llm-transfo-more-body" id="transfo-more-body"></div>
+    </details>
     <p class="llm-stage-link" data-text="stages.transfo.link_text"></p>
 
     <section class="llm-stage" id="stage-output" aria-labelledby="stage-output-title">

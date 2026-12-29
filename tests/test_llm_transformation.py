@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -467,3 +468,43 @@ def test_shipped_measures_hold_what_the_steps_say(phrase):
 def test_shipped_computation_changes_the_answer_for_italy_only():
     first = [p["layers"][26]["after_look"][0][0] == p["answer"] for p in SHIPPED["phrases"]]
     assert first == [True, False, True]
+
+
+# ---------- S10: the film ----------
+
+
+@pytest.mark.parametrize("phrase", SHIPPED["phrases"], ids=IDS)
+def test_the_shipped_film_holds_what_its_texts_say(phrase):
+    film, groups = phrase["film"], SHIPPED["film_groups"]
+    cities, decisive = phrase["key_layers"]["cities"], phrase["key_layers"]["decisive"]
+    assert (cities, decisive) == (25, 27)
+    names = {
+        token for key, tokens in groups.items() if key not in ("de", "city") for token in tokens
+    }
+    # « The name of a city takes the lead » there, for the first time, and not the right one.
+    tops = [frame["top"][0] for frame in film]
+    assert not names & set(tops[: 2 * cities])
+    assert tops[2 * cities] in names and tops[2 * cities] != phrase["answer"]
+    # The film ends on the word it adds to the sentence, at the probability of the real output.
+    assert tops[-1] == phrase["output"][0][0] == phrase["answer"]
+    assert film[-1]["top"][1] == pytest.approx(phrase["answer_output"], abs=0.005)
+    # Every gesture has a line to draw.
+    assert all(layer["look"]["arcs"] for layer in shown.complete(SHIPPED)["phrases"][0]["layers"])
+
+
+def test_the_shipped_film_passes_through_words_outside_its_bars():
+    """« All the other tokens, including … » is not an empty precaution: « Florence », for Italy,
+    leads every bar after the decisive look."""
+    known = {token for tokens in SHIPPED["film_groups"].values() for token in tokens}
+    frame = SHIPPED["phrases"][1]["film"][53]
+    assert frame["top"][0] == " Florence" and " Florence" not in known
+    assert frame["top"][1] > max(frame["groups"].values())
+
+
+def test_the_film_code_writes_no_count_of_layers():
+    """S24 shows a model of 42 layers, S11 readings without `key_layers`."""
+    path = ROOT / "src" / "harness_lab" / "web" / "static" / "llm-transfo.js"
+    source = path.read_text(encoding="utf-8")
+    code = re.sub(r"//.*", "", source)
+    assert re.findall(r"\b(?:25|27|28|42|56|57|58)\b", code) == []
+    assert "key_layers?.cities" in code and "key_layers?.decisive" in code
