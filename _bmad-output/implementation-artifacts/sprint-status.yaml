@@ -32,7 +32,7 @@ development_status:
   s28-attaques-rag-passent-securite: backlog
   s29-securite-frise-ai-act-limites: backlog
   s30-rag-evaluer-juger-soi-meme: backlog
-  s31-rag-reference-grille-fiche-superposee: backlog
+  s31-rag-reference-grille-fiche-superposee: in-progress
   s32-mcp-trois-fenetres-moins-texte: done
   s33-mcp-outils-ressources-prompts-essayer: review
   s34-harnais-ressources-prompts-mcp-cote: done
