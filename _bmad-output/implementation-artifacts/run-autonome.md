@@ -350,3 +350,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 20:37 · REPRISE · PC redémarré (22,5 Go libres), six agents relancés ; 2.8.1 préparée (base release/2.8), publication après contrôle Z3 et CI ; install.ps1 installe depuis main : fusionner 357 en priorité · 87d244fc
 - 2026-12-29 20:40 · Z3 · review · passe 2 : aucun medium sur le garde-fou, 41 adresses et e-mails comparés à main ; tests Presidio sautés en CI, joués ici (18 verts) · e05181d7
 - 2026-12-29 20:40 · Z3 · CI · verte · e05181d7
+- 2026-12-29 20:40 · Z3 · fusion · PR #357 MERGED · 640876f4
