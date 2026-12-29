@@ -4,9 +4,9 @@ summary_text: "Du code qui s'exécute à coup sûr à des points fixes du tour."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - "Un [[g:hook|hook]] est du code du harnais, exécuté à coup sûr à des moments fixes, sans décision du modèle."
+  - "Un [[g:hook|hook]] est du code du harnais, exécuté à moments fixes, sans décision du modèle."
   - - "Il laisse passer, modifie, bloque ou demande votre accord ; Orchestration le montre."
-    - "Le [[g:guardrail|garde-fou]] ferme le dossier confidentiel ; le modèle ne voit pas le journal d'audit."
-    - "La [[g:confirmation|validation humaine]], à cocher, montre la requête exacte d'un outil réseau avant tout envoi."
-  - "À essayer : demandez l'heure avec le hook « Injection de contexte », puis avec le seul outil « Heure et date »."
+    - "Le [[g:guardrail|garde-fou]] bloque le dossier confidentiel, même demandé par le modèle. La journalisation écrit un journal d'audit invisible pour lui."
+    - "La [[g:confirmation|validation humaine]], à cocher, suspend le tour et montre la requête réseau exacte, envoyée seulement avec votre accord."
+  - "À essayer : demandez l'heure avec le hook « Injection de contexte », puis l'outil « Heure et date »."
   - "[[doc:guide.md#brique-hooks|Tout le détail dans la documentation (github.com, nouvel onglet)]]"

@@ -7,7 +7,7 @@ hosting_text: Local
 explanation_text:
   - "A [[g:hook|hook]] is harness code, sure to run at fixed points, with no decision from the model."
   - - "It lets through, modifies, blocks or asks for your approval; Orchestration shows it."
-    - "The [[g:guardrail|guard]] closes the confidential folder; the model does not see the audit log."
-    - "[[g:confirmation|Human approval]], to tick, shows a network tool's exact request before anything is sent."
-  - "Try it: ask for the time with the “Context injection” hook, then with the “Time and date” tool only."
+    - "The [[g:guardrail|guard]] blocks the confidential folder, even when the model asks for it. Logging writes an audit log the model does not see."
+    - "[[g:confirmation|Human approval]], to tick, pauses the turn and shows the exact network request, sent only if you allow it."
+  - "Try it: ask for the time with the “Context injection” hook, then with the “Time and date” tool."
   - "[[doc:guide.md#brique-hooks|Full details in the documentation (in French, github.com, new tab)]]"

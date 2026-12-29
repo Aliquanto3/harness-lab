@@ -4,9 +4,9 @@ summary_text: "Filtre toxicité, données personnelles et injections."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - "Le [[g:harness|harnais]] fait contrôler message, ressources MCP jointes et réponse par des modèles spécialisés, hors ligne."
+  - "Le [[g:harness|harnais]] fait contrôler votre message, les ressources MCP jointes et la réponse par des modèles spécialisés, hors ligne."
   - - "Réglages : bloquer, signaler ([[g:verdict|verdict]] affiché) ou désactivé ; pour les données personnelles, « masquer » remplace « signaler »."
     - "Non contrôlés : résultats d'outils, raisonnement, étapes intermédiaires, sous-agent, ateliers."
-    - "Injection de prompt (Prompt Guard 2, facultatif) : jeton Hugging Face et licence Llama 4 Community."
+    - "Injection de prompt (Prompt Guard 2, facultatif) : téléchargé depuis Hugging Face avec votre jeton, une fois la licence Llama 4 Community acceptée."
   - "À essayer : « Essayer : coordonnées » en mode « Masquer », puis lisez le verdict."
   - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Tout le détail dans la documentation (github.com, nouvel onglet)]]"

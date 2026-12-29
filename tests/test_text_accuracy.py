@@ -91,11 +91,16 @@ def _explanation(lang: str, brick: str) -> list:
 
 
 def _words(blocks: list) -> int:
-    """The words as the page shows them: a citation counts for its displayed text, a lone
-    punctuation mark for nothing."""
+    """The words as the page shows them: a citation counts for its displayed text, or for its
+    term without one, a lone punctuation mark for nothing."""
     text = " ".join(t for b in blocks for t in (b if isinstance(b, list) else [b]))
-    text = glossary.DOC_CITATION.sub(r"\2", glossary.CITATION.sub(r"\2", text))
+    text = guide_search.render_citations(text, glossary.load_terms("fr"))
     return sum(1 for word in text.split() if any(c.isalnum() for c in word))
+
+
+def test_a_citation_counts_for_the_words_it_shows() -> None:
+    assert _words(["Voir [[g:call_ceiling]] !"]) == 3  # « Plafond d'appels »
+    assert _words(["Voir [[g:call_ceiling|le plafond]].", ["[[doc:guide.md#x|la page]]"]]) == 5
 
 
 @pytest.mark.parametrize("brick", SHORT_BRICKS)
@@ -121,7 +126,19 @@ def test_the_explanation_is_a_sentence_three_points_a_try_and_a_doc_link(
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_licence_and_what_leaves_stay_on_screen(lang: str) -> None:
     guardrails = str(_explanation(lang, "guardrails"))
-    assert "Llama" in guardrails and "Hugging" in guardrails and "Prompt Guard 2" in guardrails
+    assert "Llama" in guardrails and "Prompt Guard 2" in guardrails
+    download = {
+        "fr": "téléchargé depuis Hugging Face avec votre jeton",
+        "en": "downloaded from Hugging Face with your token",
+        "de": "mit Ihrem Token von Hugging Face heruntergeladen",
+    }
+    assert download[lang] in guardrails
+    approval = {
+        "fr": "envoyée seulement avec votre accord",
+        "en": "sent only if you allow it",
+        "de": "nur mit Ihrer Zustimmung gesendet",
+    }
+    assert approval[lang] in str(_explanation(lang, "hooks"))
     leaves = {"fr": "ne quitte le poste", "en": "leaves the workstation", "de": "Arbeitsplatz"}
     assert leaves[lang] in str(_explanation(lang, "compression"))
 

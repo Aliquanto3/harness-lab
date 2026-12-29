@@ -360,50 +360,37 @@ function docLink(target, label) {
   return link;
 }
 
-// A text node holding a documentation link and nothing else (its own paragraph).
-function linkNode(node) {
+function termCite(key, shown) {
+  const entry = byKey(key);
+  const label = shown?.trim() || entry?.term || key;
+  if (!entry) return document.createTextNode(label);
+  const cite = document.createElement("button");
+  cite.type = "button";
+  cite.className = "glossary-cite";
+  cite.dataset.term = key;
+  cite.title = entry.definition;
+  cite.textContent = label;
+  return cite;
+}
+
+// Terms and documentation links alike, in the order of the text. A node without a whole citation
+// is left as it is: replacing it by the same text would wake the observer of `bind` for ever.
+function citeNode(node) {
   const text = node.nodeValue;
-  // `matchAll` reads a copy: no `lastIndex` to reset (a `test` before it would skip the match).
-  const matches = text.includes("[[doc:") ? [...text.matchAll(DOC_CITATION)] : [];
-  if (!matches.length) return false;
+  // `matchAll` reads a copy: no `lastIndex` to reset (a `test` before it would skip a match).
+  const found = [
+    ...[...text.matchAll(CITATION)].map((match) => [match, termCite]),
+    ...[...text.matchAll(DOC_CITATION)].map((match) => [match, docLink]),
+  ].sort(([a], [b]) => a.index - b.index);
+  if (!found.length) return;
   const parts = document.createDocumentFragment();
   let last = 0;
-  for (const match of matches) {
-    parts.append(text.slice(last, match.index), docLink(match[1], match[2]));
+  for (const [match, build] of found) {
+    if (match.index < last) continue; // inside the citation before it
+    parts.append(text.slice(last, match.index), build(match[1], match[2]));
     last = match.index + match[0].length;
   }
   parts.append(text.slice(last));
-  node.replaceWith(parts);
-  return true;
-}
-
-function citeNode(node) {
-  if (linkNode(node)) return;
-  const text = node.nodeValue;
-  CITATION.lastIndex = 0;
-  if (!text.includes("[[g:") || !CITATION.test(text)) return;
-  CITATION.lastIndex = 0;
-  const parts = document.createDocumentFragment();
-  let last = 0;
-  for (const match of text.matchAll(CITATION)) {
-    const [whole, key, shown] = match;
-    const entry = byKey(key);
-    parts.appendChild(document.createTextNode(text.slice(last, match.index)));
-    last = match.index + whole.length;
-    const label = shown?.trim() || entry?.term || key;
-    if (!entry) {
-      parts.appendChild(document.createTextNode(label));
-      continue;
-    }
-    const cite = document.createElement("button");
-    cite.type = "button";
-    cite.className = "glossary-cite";
-    cite.dataset.term = key;
-    cite.title = entry.definition;
-    cite.textContent = label;
-    parts.appendChild(cite);
-  }
-  parts.appendChild(document.createTextNode(text.slice(last)));
   node.replaceWith(parts);
 }
 
@@ -416,7 +403,7 @@ function citeAll(root) {
   if (root.nodeType !== Node.ELEMENT_NODE || root.closest(SKIP)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>
-      (node.nodeValue.includes("[[g:") || node.nodeValue.includes("[[doc:")) && !skipped(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+      /\[\[(g|doc):/.test(node.nodeValue) && !skipped(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
   });
   const found = [];
   while (walker.nextNode()) found.push(walker.currentNode);
