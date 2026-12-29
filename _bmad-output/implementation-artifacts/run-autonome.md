@@ -102,3 +102,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:38 · S16 · fusion · PR #326 MERGED · 19d8072c
 - 2026-12-29 14:40 · S4 · review · passe 1 (Sonnet) : 1 medium corrigé (textes qui renvoyaient à un bouton de l’autre sous-onglet) ; textes seuls, pas de passe 2 · 207cbd7d
 - 2026-12-29 14:40 · S17 · dev · lancé (Opus) · 19d8072c
+- 2026-12-29 14:41 · S2 · review · passe 1 (Opus) : 1 medium corrigé (écriture des deux fichiers), mesures reproduites à l’identique sauf la mémoire (541 à 570 Mo, S3 part de 570) ; correctif minime testé, pas de passe 2 · 5ba8b3ba
