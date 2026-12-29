@@ -7,6 +7,6 @@ explanation_text:
   - "Un [[g:hook|hook]] est du code du harnais, exécuté à moments fixes, sans décision du modèle."
   - - "Il laisse passer, modifie, bloque ou demande votre accord ; Orchestration le montre."
     - "Le [[g:guardrail|garde-fou]] bloque le dossier confidentiel, même demandé par le modèle. La journalisation écrit un journal d'audit invisible pour lui."
-    - "La [[g:confirmation|validation humaine]], à cocher, suspend le tour et montre la requête réseau exacte, envoyée seulement avec votre accord."
-  - "À essayer : demandez l'heure avec le hook « Injection de contexte », puis l'outil « Heure et date »."
+    - "Cochée, la [[g:confirmation|validation humaine]] suspend le tour et montre la requête réseau exacte, envoyée seulement avec votre accord."
+  - "À essayer : demandez l'heure avec le hook « Injection de contexte », puis l'outil « Heure et date » seul."
   - "[[doc:guide.md#brique-hooks|Tout le détail dans la documentation (github.com, nouvel onglet)]]"

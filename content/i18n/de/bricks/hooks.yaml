@@ -9,5 +9,5 @@ explanation_text:
   - - "Er lässt durch, ändert, blockiert oder bittet um Ihre Zustimmung; die Orchestrierung zeigt es."
     - "Der [[g:guardrail|Schutz]] sperrt den vertraulichen Ordner, auch wenn das Modell ihn anfordert. Die Protokollierung schreibt ein Audit-Protokoll, das das Modell nicht sieht."
     - "Die [[g:confirmation|menschliche Freigabe]], anzukreuzen, hält die Runde an und zeigt die genaue Netzwerkanfrage, die nur mit Ihrer Zustimmung gesendet wird."
-  - "Ausprobieren: Fragen Sie nach der Uhrzeit mit dem Hook „Kontextinjektion“, dann mit dem Tool „Uhrzeit und Datum“."
+  - "Ausprobieren: Fragen Sie nach der Uhrzeit mit dem Hook „Kontextinjektion“, dann nur mit dem Tool „Uhrzeit und Datum“."
   - "[[doc:guide.md#brique-hooks|Alle Details in der Dokumentation (auf Französisch, github.com, neuer Tab)]]"
