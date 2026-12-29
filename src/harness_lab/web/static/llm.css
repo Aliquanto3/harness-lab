@@ -666,6 +666,11 @@ body.llm-page {
   margin: 0;
 }
 
+.llm-transfo-nav {
+  justify-content: space-between;
+  margin-top: var(--spacing-3);
+}
+
 .llm-transfo-step,
 .llm-transfo-choice {
   min-height: var(--spacing-hit-target-min);

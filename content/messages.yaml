@@ -574,7 +574,8 @@ session:
       crashed: "Lecture des couches indisponible : la vérification du moteur s'est arrêtée brutalement (code {detail}). Les phrases mesurées restent utilisables."
       slow: "La vérification du moteur a duré plus de {seconds} s : elle a été arrêtée et sera refaite à la prochaine ouverture de ce pas. Les phrases mesurées restent utilisables."
       context: "Le moteur n'a pas pu ouvrir la lecture ({detail}). Fermez des applications pour libérer de la mémoire, puis réessayez."
-      file: "Le fichier du modèle témoin a changé depuis son chargement ({detail}). Relancez HarnessLab, puis réessayez."
+      file: "Le fichier du modèle témoin a changé depuis son chargement. Relancez HarnessLab, puis réessayez."
+      unreadable: "Lecture des couches indisponible : le fichier du modèle témoin n'a pas pu être lu ({detail}). Un autre programme l'utilise peut-être, ou il est incomplet : rouvrez ce pas pour réessayer. Les phrases mesurées restent utilisables."
     content_invalid: "Textes de l'Atelier LLM illisibles (content/llm_lab.yaml) : corrigez le fichier puis rechargez la page."
     content_invalid_effect: La page « Atelier LLM » reste servie sans ses textes.
     tokenizer:

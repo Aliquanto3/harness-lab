@@ -569,7 +569,8 @@ session:
       crashed: "Das Lesen der Schichten ist nicht verfügbar: Die Prüfung der Engine ist abgestürzt (Code {detail}). Die gemessenen Sätze bleiben nutzbar."
       slow: "Die Prüfung der Engine dauerte länger als {seconds} s: Sie wurde gestoppt und läuft beim nächsten Öffnen dieses Schritts erneut. Die gemessenen Sätze bleiben nutzbar."
       context: "Die Engine konnte das Lesen nicht starten ({detail}). Schließen Sie Anwendungen, um Speicher freizugeben, und versuchen Sie es erneut."
-      file: "Die Datei des Zeugen-Modells hat sich seit dem Laden geändert ({detail}). Starten Sie HarnessLab neu und versuchen Sie es erneut."
+      file: "Die Datei des Zeugen-Modells hat sich seit dem Laden geändert. Starten Sie HarnessLab neu und versuchen Sie es erneut."
+      unreadable: "Das Lesen der Schichten ist nicht verfügbar: Die Datei des Zeugen-Modells konnte nicht gelesen werden ({detail}). Vielleicht nutzt sie ein anderes Programm, oder sie ist unvollständig: Öffnen Sie diesen Schritt erneut, um es noch einmal zu versuchen. Die gemessenen Sätze bleiben nutzbar."
     content_invalid: "Texte der LLM-Werkstatt unlesbar (content/llm_lab.yaml): Korrigieren Sie die Datei und laden Sie die Seite dann neu."
     content_invalid_effect: Die Seite „LLM-Werkstatt“ wird ohne ihre Texte weiter ausgeliefert.
     tokenizer:

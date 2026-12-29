@@ -958,7 +958,7 @@ async function askCheck() {
       mine.wanted = false;
       return renderStep();
     }
-  } else if (answer.read && !mine.reading) await fetchReading();
+  } else if (answer.read && !mine.reading && !store.pending.layers) await fetchReading();
   renderTransfoNote();
 }
 
@@ -994,6 +994,7 @@ async function readMine() {
   const answer = await page.post("/api/intentions/llm_layers", { text: value });
   if (!answer.ok) {
     store.pending.layers = null;
+    if (!mine.reading) mine.wanted = false; // the recorded sentence is still the one drawn
     mine.note = { text: page.refusalText(answer), error: true };
     page.renderBusy();
     askCheck();
@@ -1014,6 +1015,7 @@ async function finish({ status, message_text: message }) {
   let done = status === "completed";
   if (done) done = await fetchReading();
   store.pending.layers = null;
+  if (!mine.reading) mine.wanted = false; // the recorded sentence is still the one drawn
   mine.note = done ? null : { text: status === "completed" ? t("common.unreachable") : message || "", error: status === "error" };
   if (done && mine.wanted && onLiveStep()) {
     view.position = 0;

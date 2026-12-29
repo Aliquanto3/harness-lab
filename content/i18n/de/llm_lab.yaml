@@ -248,7 +248,7 @@ stages:
         one: "Von einer Schicht zur nächsten wechselt das führende Token {n} Mal."
         other: "Von einer Schicht zur nächsten wechselt das führende Token {n} Mal."
       note_text: >-
-        Sie haben oft nichts mit dem Text zu tun und sagen nicht, was das Modell „denkt“.
+        Diese Lesungen haben oft nichts mit dem Text zu tun und sagen nicht, was das Modell „denkt“.
       no_arc_text: >-
         Keine Linie hier: Das allererste Token wird ausgelassen, und vor {dernier} bleibt nichts zu
         zeichnen.

@@ -18307,16 +18307,33 @@ def _film_my_text(r: Run) -> None:
         answer["read"] = False
         step(6)
         expect(mine).to_have_text("Essayer avec mon texte")
+        # Refused, then a reading kept elsewhere: never the recorded sentence under its label.
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        mine.click()
+        expect(page.locator("#transfo-mine-stop")).to_be_visible()
+        end(2, "limit", "Trop long (e2e).")
+        expect(page.locator("#transfo-mine-status")).to_have_text("Trop long (e2e).")
         answer["read"] = True
         step(4)
         expect(mine).to_have_text("Mon texte")
+        r.check(
+            not pressed()
+            and buttons.count() == 28
+            and plain("#transfo-tag").upper() == "MESURÉ À L'AVANCE · PAS EN DIRECT",
+            "lecture refusée puis lecture retrouvée : la phrase mesurée garde son étiquette",
+        )
+        gap = page.evaluate(
+            "document.getElementById('transfo-next').getBoundingClientRect().left"
+            " - document.getElementById('transfo-prev').getBoundingClientRect().right"
+        )
+        r.check(gap > 100, "« Précédent » à gauche, « Suivant » à droite", str(gap))
 
         # The text changed: the one read is quoted, the new one offered; too long, it is refused.
         mine.click()
         page.fill("#llm-prompt", "Un autre texte")
         said = plain("#transfo-other")
         page.click("#transfo-mine-again")
-        end(2, "limit", "Ce texte fait 65 tokens (e2e).")
+        end(3, "limit", "Ce texte fait 65 tokens (e2e).")
         expect(page.locator("#transfo-mine-status")).to_have_text("Ce texte fait 65 tokens (e2e).")
         r.check(
             said == "Le texte lu ici est « Le chat dort sur le ». Celui de l'étape 1 est différent."

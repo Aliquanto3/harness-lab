@@ -276,7 +276,9 @@ def test_the_requests_refused_at_once(make, passed):
     )
     absent = ask("abc")
     assert absent.status_code == 409 and "n'est pas sur ce poste" in absent.json()["detail"]
-    assert ask("").status_code == ask("a" * 2001).status_code == 422
+    assert ask("").status_code == 422
+    long = ask("zqxsentinelle" * 200)
+    assert long.status_code == 422 and "zqx" not in long.text
     shutil.copy(layer_probe.MODEL, lab.path)
     lab.session.state, lab.session.reason_text = "turn", "Tour en cours."
     assert ask("abc").status_code == 409
@@ -334,19 +336,30 @@ def test_a_stop_keeps_the_last_reading_and_the_next_one_works(make, passed):
     assert lab.read("abcd")["status"] == "completed"
 
 
-def test_a_stop_ends_the_child_too(make, monkeypatch):
-    _child(monkeypatch, "import time; time.sleep(60)")
+def test_a_stop_ends_the_child_too(make, monkeypatch, tmp_path):
+    beats = tmp_path / "beats"
+    _child(
+        monkeypatch,
+        "import time\nfor _ in range(600):\n"
+        f"    open({str(beats)!r}, 'a').write('x'); time.sleep(0.1)",
+    )
     lab = make()
 
     def stopped() -> None:
         lab.session.llm_layers("abcd")
-        time.sleep(0.5)
+        deadline = time.monotonic() + 15
+        while not beats.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
         lab.session.stop()
 
     started = time.monotonic()
     events = _run(lab.session, stopped)
     assert _of(events, "llm_layers_ended")[0]["status"] == "cancelled"
-    assert time.monotonic() - started < 20
+    assert time.monotonic() - started < 30
+    count = beats.stat().st_size
+    assert count > 0
+    time.sleep(0.5)
+    assert beats.stat().st_size == count  # no longer running
     assert lab.opened == 0
 
 
@@ -384,6 +397,10 @@ def _reason(lab: Lab) -> str | None:
             """print('{"ok": false, "code": "weights", "detail": "q4_0"}')""",
             "cette page ne sait pas lire les poids de type q4_0 de ce fichier.",
         ),
+        (
+            "import os; print('{\"ok\": true}', flush=True); os._exit(9)",
+            "la vérification du moteur s'est arrêtée brutalement (code 9).",
+        ),
         ("import os; os._exit(7)", "la vérification du moteur s'est arrêtée brutalement (code 7)."),
     ],
 )
@@ -414,6 +431,37 @@ def test_a_check_too_long_is_asked_again(make, monkeypatch):
         f"prochaine ouverture de ce pas. {KEPT}"
     )
     monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 30.0)
+    _child(monkeypatch, "print('{\"ok\": true}')")
+    assert _reason(lab) is None
+
+
+def test_the_requests_that_waited_for_a_check_too_long_get_its_answer(make, monkeypatch, tmp_path):
+    log = tmp_path / "children"
+    _child(monkeypatch, f"import time; open({str(log)!r}, 'a').write('x'); time.sleep(60)")
+    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 3.0)
+    lab = make()
+    answers: list[str] = []
+    ask = lambda: answers.append(str(lab.session.llm_layers_check()["reason_text"]))  # noqa: E731
+    threads = [threading.Thread(target=ask) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(answers) == 3 and all("plus de 3 s" in answer for answer in answers)
+    assert log.read_text() == "x"
+
+
+def test_a_file_that_could_not_be_read_is_tried_again(make, monkeypatch):
+    _child(
+        monkeypatch,
+        """print('{"ok": false, "code": "unreadable", "detail": "PermissionError"}')""",
+    )
+    lab = make()
+    assert _reason(lab) == (
+        "Lecture des couches indisponible : le fichier du modèle témoin n'a pas pu être lu "
+        "(PermissionError). Un autre programme l'utilise peut-être, ou il est incomplet : rouvrez "
+        f"ce pas pour réessayer. {KEPT}"
+    )
     _child(monkeypatch, "print('{\"ok\": true}')")
     assert _reason(lab) is None
 
@@ -497,7 +545,7 @@ def test_a_file_replaced_under_the_engine_is_not_read(make, passed):
     os.utime(lab.path, (1, 1))
     ended = lab.read("abcd")
     assert ended["message_text"] == (
-        "Le fichier du modèle témoin a changé depuis son chargement (changed). Relancez "
+        "Le fichier du modèle témoin a changé depuis son chargement. Relancez "
         "HarnessLab, puis réessayez."
     )
     assert lab.session.llm_layers_text() is before
