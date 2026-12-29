@@ -337,9 +337,8 @@ def test_the_models_filters_and_sort_keys_exist_in_every_language():
             "key_reenter",
         }, lang
         assert set(diagnostic["sections"]) == {
-            "sources",
+            "run_by",
             "diagnostic",
-            "file",
             "address",
             "capabilities",
             "data",
@@ -469,7 +468,14 @@ def test_the_models_tabs_texts_exist_in_every_language():
     for lang in ("fr", *TRANSLATED):
         catalogue = FRENCH if lang == "fr" else _read(CONTENT / "i18n" / lang / "ui.yaml")
         tabs = catalogue["diagnostic"]["other_models"]["tabs"]
-        assert set(tabs) == {"label", "llm", "others", "specialized_line"}, lang
+        assert set(tabs) == {
+            "label",
+            "llm",
+            "llm_hint",
+            "others",
+            "others_hint",
+            "specialized_line",
+        }, lang
         assert set(tabs["specialized_line"]) == {"one", "other"}, lang
         assert all("{count}" in tabs["specialized_line"][k] for k in ("one", "other")), lang
         assert "specialized" not in catalogue["models"], lang

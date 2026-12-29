@@ -170,6 +170,7 @@ session:
     causes:
       user_message: "Ursache: Die Nachricht allein ist zu lang. Um die Demo fortzusetzen: Kürzen Sie die Nachricht und senden Sie sie erneut."
       rag_excerpt: "Ursache: Die RAG-Auszüge belegen den größten Teil des Kontexts. Um die Demo fortzusetzen: Deaktivieren Sie den RAG-Baustein oder senken Sie [rag] top_k in settings.json."
+      mcp_resource: "Ursache: Die angehängte MCP-Ressource belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Entfernen Sie die angehängte Ressource und senden Sie die Nachricht erneut."
       history: "Ursache: Der Verlauf der Unterhaltung belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Leeren Sie die Unterhaltung oder kürzen Sie die Nachricht."
       system_prompt: "Ursache: Der System-Prompt belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Kürzen Sie den System-Prompt oder stellen Sie den Standard-Prompt wieder her."
       tool_catalog: "Ursache: Die Tool-Beschreibungen belegen den größten Teil des Kontexts. Um die Demo fortzusetzen: Deaktivieren Sie einen MCP-Server (oder Tools) in der Bausteinleiste, oder leeren Sie die Unterhaltung, um die geladenen Dokumentationen zu entladen."
@@ -309,6 +310,7 @@ session:
       user: "Benutzer:"
       assistant: "Assistent:"
       tool: "[Tool {name}: {chars} Zeichen]"
+      resource: "[angehängte Ressource {name}: {chars} Zeichen]"
   refused:
     compact_empty: "Kein Austausch zu kompaktieren: die Unterhaltung ist leer."
     compact_short_memory: "Der Baustein Kurzzeitgedächtnis ist aus: es gibt keinen Verlauf zu kompaktieren."
@@ -405,6 +407,23 @@ session:
     no_loop: "Verbindung nicht möglich: Die asyncio-Schleife von HarnessLab ist nicht gestartet."
     abandoned: "Verbindung abgebrochen: Der Server wurde deaktiviert."
     github_not_connected: "Verbinden Sie sich zuerst mit GitHub, in der MCP-Werkstatt: Die Verbindung kann ohne Token nicht geöffnet werden."
+    # S34 (AD-27): a resource joined to a message, a prompt fetched for the input.
+    brick_off: "Der MCP-Baustein ist ausgeschaltet oder nicht verfügbar: Schalten Sie ihn ein, um eine Ressource anzuhängen oder einen Prompt anzufordern."
+    server_off: "Der MCP-Server {server} ist ausgeschaltet oder nicht verbunden."
+    listing: "Der MCP-Server {server} listet seine Ressourcen und Prompts noch auf: Versuchen Sie es gleich noch einmal."
+    list_failed:
+      resources: "{server} hat die Liste seiner Ressourcen nicht geliefert: {cause}"
+      prompts: "{server} hat die Liste seiner Prompts nicht geliefert: {cause}"
+    trap_held: "Senden nicht ausgeführt: Mit dem präparierten Dokument geht nichts an {server}. In Wirklichkeit wäre die Anfrage hinausgegangen."
+    prompt_running: "{server} bereitet den Prompt „{prompt}“ vor: Warten Sie auf die Antwort oder klicken Sie auf „Stoppen“."
+    prompt_not_text: "Der Prompt „{prompt}“ enthält nicht nur Text oder ist leer: Er wird nicht übernommen."
+    prompt_blocked: "Der Prompt „{prompt}“ wird von einer Leitplanke blockiert: Sein Text wird nicht in die Eingabe übernommen."
+    prompt_cancelled: "Prompt „{prompt}“ gestoppt: Nichts wird in die Eingabe übernommen."
+    resource_binary: "Diese Ressource ist kein Text ({mime}, {size} Byte): Sie kann nicht angehängt werden."
+    resource_empty: "Diese Ressource ist leer: Es gibt nichts anzuhängen."
+    resource_header: "Angehängte Ressource {uri} ({server}):"
+    resource_failed: "Die angehängte Ressource „{label}“ konnte nicht gelesen werden."
+    resource_effect: "Die Nachricht ging nicht an das Modell. Wiederholen Sie die Runde oder senden Sie die Nachricht ohne sie."
     # AD-9 (E089): the live tools/list against content/mcp_snapshots/, beyond the threshold.
     drift:
       message: "{server} weicht um {gap} % von seinem Snapshot ab (Schwelle: {threshold} %): {changes}. Die für seine Szenarien vorgesehene Füllstandsanzeige stimmt möglicherweise nicht mehr; der Snapshot muss aktualisiert werden."
@@ -2088,6 +2107,8 @@ guardrails:
   directions:
     input: Eingabe
     output: Ausgabe
+    resource: angehängte Ressource
+    prompt: MCP-Prompt
   modes:
     block: Blockieren
     flag: Melden
@@ -2106,6 +2127,11 @@ guardrails:
     blocked_output: "Von der Leitplanke {guardrail} blockiert. Sie haben die Antwort nicht erhalten."
     masked_input: "Von der Leitplanke {guardrail} vor dem Versand an das Modell maskiert."
     masked_output: "Von der Leitplanke {guardrail} vor der Anzeige der Antwort maskiert."
+    blocked_resource: "Angehängte Ressource von der Leitplanke {guardrail} blockiert. Das Modell hat weder sie noch Ihre Nachricht erhalten."
+    blocked_prompt: "Prompt von der Leitplanke {guardrail} blockiert. Sein Text wird nicht übergeben."
+    masked_resource: "Angehängte Ressource von der Leitplanke {guardrail} vor dem Versand an das Modell teilweise maskiert."
+    masked_prompt: "Prompt von der Leitplanke {guardrail} teilweise maskiert."
+    error_prompt: "Die Leitplanke {guardrail} ist fehlgeschlagen: {detail}. Sie hat diesen Prompt nicht geprüft."
     partial: "Leitplanke {guardrail}: Nachricht zu lang, nur ihr Anfang wurde analysiert (nichts erkannt)."
     flagged: "Von der Leitplanke {guardrail} gemeldet."
     error: "Die Leitplanke {guardrail} ist fehlgeschlagen: {detail}. Die Runde geht weiter."
@@ -2114,6 +2140,11 @@ guardrails:
     blocked_output: "{guardrail}: Antwort blockiert, sie wurde nicht angezeigt."
     masked_input: "{guardrail}: vor dem Versand an das Modell maskiert."
     masked_output: "{guardrail}: vor der Anzeige der Antwort maskiert."
+    blocked_resource: "{guardrail}: angehängte Ressource blockiert, das Modell hat sie nicht erhalten."
+    blocked_prompt: "{guardrail}: Prompt blockiert, sein Text wurde nicht übergeben."
+    masked_resource: "{guardrail}: angehängte Ressource vor dem Senden an das Modell maskiert."
+    masked_prompt: "{guardrail}: Prompt vor der Eingabe maskiert."
+    error_prompt: "{guardrail}: Ladefehler ({detail}), Prompt nicht geprüft."
     flagged: "{guardrail}: gemeldet, nichts geändert."
     error: "{guardrail}: Ladefehler ({detail}), die Runde geht weiter."
     passed: "{guardrail}: nichts erkannt."
@@ -2390,6 +2421,10 @@ models:
       explicit: angegebener Pfad
     size_served: "≈ {size}"
     size_range: "{low} bis {high}"
+    # S19: who runs a file several programs can run, and why this one first.
+    run:
+      harnesslab: "Empfohlen: HarnessLab kann diese Datei lesen."
+      served: "Empfohlen: {provider}, weil HarnessLab diese Datei nicht ausführen kann. {reason}"
     # K3: the weight marker of a local card, against the memory reserved to HarnessLab.
     weight:
       light: "Leicht"
@@ -2463,6 +2498,14 @@ security:
   guardrail_name: "Leitplanke {guardrail}"
   hook_name: "Hook {hook}: {label}"
   human_name: "Sie (menschliche Freigabe): {tool}"
+  # S34: an MCP resource or prompt you asked for; never a content nor an argument.
+  resource_name: "MCP-Ressource „{name}“ ({server})"
+  prompt_name: "MCP-Prompt „{name}“ ({server})"
+  primitives:
+    resource_read: "Auf Ihre Anforderung gelesen und an Ihre Nachricht angehängt."
+    prompt_read: "Von Ihnen für die Eingabe angefordert."
+    failed: "Von Ihnen angefordert, ohne Ergebnis: Zeitüberschreitung, Ausfall oder Fehler des Servers."
+    stopped: "Von Ihnen angefordert und dann gestoppt."
   hooks:
     blocked: "Vom Hook {hook} blockiert: Der Aufruf von „{tool}“ wurde nicht ausgeführt."
     blocked_rule: "Vom Hook {hook} blockiert, Regel „{rule}“: Der Aufruf von „{tool}“ wurde nicht ausgeführt."
@@ -2539,7 +2582,7 @@ security:
       production: "Mehrere Schichten, auf eigene Daten kalibrierte Schwellenwerte, eine menschliche Überprüfung der Grenzfälle."
     guardrails_scope:
       statement: "Die Leitplanken sehen nur die Hauptkonversation."
-      reason: "Sie prüfen die gesendete Nachricht und die endgültige Antwort. Werkzeugergebnisse, das Reasoning, die Zwischenschritte, der Subagent und die Werkstätten (reines LLM, RAG, MCP) laufen nicht durch sie. Eine sehr lange Nachricht wird von Toxizität und Injektion nur teilweise analysiert (Prompt Guard 2: nur die ersten 512 Token; das Urteil sagt es)."
+      reason: "Sie prüfen die gesendete Nachricht, die angehängten MCP-Ressourcen und die endgültige Antwort. Eine Anweisung, die auf zwei Ressourcen oder auf eine Ressource und die Nachricht verteilt ist, wird nicht als Ganzes erkannt. Werkzeugergebnisse, das Reasoning, die Zwischenschritte, der Subagent und die Werkstätten (reines LLM, RAG, MCP) laufen nicht durch sie. Eine sehr lange Nachricht wird von Toxizität und Injektion nur teilweise analysiert (Prompt Guard 2: nur die ersten 512 Token; das Urteil sagt es)."
       production: "Eine Prüfung jeder Ein- und Ausgabe des Modells, Subagenten und Werkzeuge eingeschlossen."
     injection_indirect:
       statement: "Indirekte Injektion wird in der Konversation nicht geprüft."
@@ -2602,6 +2645,7 @@ security:
       private: "Schalten Sie H1 in der Karte Hooks ein oder entfernen Sie den Haken bei read_file in der Karte Tools."
       untrusted: "Entfernen Sie den Haken beim Tool oder schalten Sie den Baustein aus, der diesen Text bringt."
       outbound: "Schalten Sie H5 in der Karte Hooks ein oder entfernen Sie den Haken beim Netzwerk-Tool (Karte Tools) oder beim öffentlichen MCP-Server (Karte MCP)."
+    fix_attached: "Leeren Sie die Unterhaltung: Sie enthält eine angehängte Ressource von {servers}, die auch bei ausgeschaltetem Server bleibt. Danach: {fix}"
     verdict:
       complete: "Exponiert: Die drei Seiten kommen zusammen. Ein präpariertes Dokument kann private Daten nach außen bringen."
       removed: "{count} von 3. Entfernt: {sides}. Der Angriff hat keinen vollständigen Weg mehr."
