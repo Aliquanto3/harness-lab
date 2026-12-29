@@ -835,6 +835,7 @@ class BrickState(BaseModel):
     first_module: int | None = None
     # Story 33: « Ce que le modèle lit » (`reads`) or « Ce que le harnais fait » (`acts`).
     group: Literal["reads", "acts"] | None = None
+    summary_text: str = ""  # S16: empty in a journal of before, or without content
     category_text: str
     hosting_text: str
     explanation_text: list[str | list[str]]

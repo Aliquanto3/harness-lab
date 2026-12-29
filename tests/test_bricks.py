@@ -10,7 +10,12 @@ from starlette.testclient import TestClient
 from test_turn import _run
 
 from harness_lab import config
-from harness_lab.bricks.contract import BrickContent, BrickDeclaration, Component
+from harness_lab.bricks.contract import (
+    BrickContent,
+    BrickDeclaration,
+    Component,
+    load_brick_content,
+)
 from harness_lab.bricks.registry import BRICKS, check_panel_groups, check_unique_ids
 from harness_lab.session import app_session as app_session_module
 from harness_lab.session.app_session import AppSession, SendRefused
@@ -252,7 +257,11 @@ def _fake(brick_id: str, requires: list[str] | None = None) -> BrickDeclaration:
 
 def test_missing_dependency_is_unavailable_with_reason(monkeypatch):
     content = BrickContent(
-        label_text="Parent", category_text="x", hosting_text="Local", explanation_text=["x"]
+        label_text="Parent",
+        summary_text="x",
+        category_text="x",
+        hosting_text="Local",
+        explanation_text=["x"],
     )
     monkeypatch.setattr(app_session_module, "load_brick_content", lambda _: content)
     session = AppSession(
@@ -383,7 +392,11 @@ def test_toggle_without_engine_raises_no_harness_error():
 
 def test_missing_capability_is_unavailable_with_reason(monkeypatch):
     content = BrickContent(
-        label_text="X", category_text="x", hosting_text="Local", explanation_text=["x"]
+        label_text="X",
+        summary_text="x",
+        category_text="x",
+        hosting_text="Local",
+        explanation_text=["x"],
     )
     monkeypatch.setattr(app_session_module, "load_brick_content", lambda _: content)
     brick = _fake("tools").model_copy(update={"capabilities": ["tool_call_parser"]})
@@ -410,7 +423,11 @@ def test_real_tool_bricks_are_unavailable_without_a_tool_call_parser(brick_id):
 
 def test_edge_to_an_undrawn_node_is_dropped(monkeypatch):
     content = BrickContent(
-        label_text="Audit", category_text="x", hosting_text="Local", explanation_text=["x"]
+        label_text="Audit",
+        summary_text="x",
+        category_text="x",
+        hosting_text="Local",
+        explanation_text=["x"],
     )
     monkeypatch.setattr(app_session_module, "load_brick_content", lambda _: content)
     component = Component(
@@ -652,3 +669,50 @@ def test_turn_ids_keep_growing_after_clearing_and_reset():
 
     started = [e.turn_id for e in get_journal().events_since(mark) if e.kind == "turn_started"]
     assert started == ["t1", "t2", "t3", "t4"]
+
+
+# S16: the sentence of the hover summary and of the detail drawer's first line.
+
+
+@pytest.mark.parametrize(
+    ("lang", "reasoning"),
+    [
+        ("fr", "Laisse le modèle réfléchir avant sa réponse."),
+        ("en", "Lets the model think before it answers."),
+        ("de", "Lässt das Modell vor der Antwort nachdenken."),
+    ],
+)
+def test_every_brick_has_a_one_line_summary_in_every_language(lang, reasoning):
+    summaries = {b.id: load_brick_content(b.id, lang).summary_text for b in BRICKS}
+
+    assert len(summaries) == 12
+    assert summaries["reasoning"] == reasoning
+    assert len(set(summaries.values())) == 12
+    for brick_id, text in summaries.items():
+        assert len(text) <= 90 and text.endswith(".") and "\n" not in text, (brick_id, text)
+
+
+@pytest.mark.parametrize(("size", "valid"), [(0, False), (90, True), (91, False)])
+def test_the_summary_is_required_and_bounded_to_90_characters(size, valid):
+    fields = {
+        "label_text": "X",
+        "category_text": "x",
+        "hosting_text": "x",
+        "explanation_text": ["x"],
+    }
+    with pytest.raises(ValueError, match="summary_text"):
+        BrickContent(**fields)
+    if valid:
+        assert BrickContent(**fields, summary_text="a" * size).summary_text == "a" * size
+    else:
+        with pytest.raises(ValueError, match="summary_text"):
+            BrickContent(**fields, summary_text="a" * size)
+
+
+def test_the_bricks_payload_carries_the_summary():
+    mark = get_journal().last_seq()
+    booted_session(FakeEngine())
+
+    cards = {b["id"]: b for b in _latest("bricks_changed", mark)["bricks"]}
+    assert cards["tools"]["summary_text"] == "Le modèle demande une action, le harnais l'exécute."
+    assert all(card["summary_text"] for card in cards.values())

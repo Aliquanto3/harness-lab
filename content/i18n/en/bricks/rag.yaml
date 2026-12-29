@@ -1,6 +1,7 @@
 # English translation of content/bricks/rag.yaml (languages 3/5, AD-19): same fields,
 # same number of paragraphs and bullets, same placeholders.
 label_text: RAG
+summary_text: "Searches your documents for excerpts before answering."
 category_text: context engineering
 hosting_text: Local
 workshop_link:

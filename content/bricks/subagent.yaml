@@ -1,5 +1,6 @@
 # Brique « Sous-agent » (story 19, AD-11, AD-12, AD-19).
 label_text: Sous-agent
+summary_text: "Confie une sous-tâche à un second appel, au contexte séparé."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:

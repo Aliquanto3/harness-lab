@@ -78,6 +78,8 @@ class BrickContent(BaseModel):
     """`content/bricks/{id}.yaml`: what the brick card says, in French."""
 
     label_text: str = Field(min_length=1)
+    # S16: the one sentence of the hover summary and of the detail drawer's first line.
+    summary_text: str = Field(min_length=1, max_length=90)
     category_text: str = Field(min_length=1)
     hosting_text: str = Field(min_length=1)
     # Each item is a paragraph (`str`, rendered `<p>`) or a bullet list (`list[str]`, `<ul><li>`).

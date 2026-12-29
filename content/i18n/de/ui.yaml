@@ -241,6 +241,10 @@ common:
       security: "Sicherheit in HarnessLab: Risikomatrix, aktive Kontrollen, vollständiges Sicherheitsprotokoll und Grenzen des Harness."
       diagnostic: "Modelle in HarnessLab: installierte Modelle, Fähigkeiten, Download und Diagnose des Rechners."
   # Lot D (D3, 2026-12-20): Zugang per Tastatur und Screenreader.
+  detail_drawer:
+    prev: "Vorheriges Element"
+    next: "Nächstes Element"
+    close: "Details schließen"
   d3_ui:
     skip_link: "Zum Inhalt springen"
     focus_named: "Fokusmodus: {pane}"
