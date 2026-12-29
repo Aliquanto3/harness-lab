@@ -48,14 +48,14 @@ def plan(
     models: Sequence[dict[str, Any]],
     dest: Path,
     *,
-    files_of: Callable[[str], Sequence[ModelFile] | None],
-    refusal_of: Callable[[str], str | None],
+    resolve: Callable[[str], tuple[Sequence[ModelFile] | None, str | None]],
     licensed: Callable[[str], bool],
     lang: str,
 ) -> tuple[list[Item], list[dict[str, str]]]:
     """The models of the registry still to fetch, in its order, and those left out with their
     reason: a licence to accept (`licensed`), a missing extra (the card is `unavailable`),
-    the decision role taken by the cloud (its key is saved), or the session's own refusal."""
+    the decision role taken by the cloud (its key is saved), or the session's own refusal.
+    `resolve`: a target's files (`None`: they cannot be read) and why the session refuses it."""
     cloud_decision = any(
         m["category"] == "decision" and m["hosting"] == "cloud" and m["state"] == "available"
         for m in models
@@ -66,8 +66,13 @@ def plan(
         target = model["download_target"]
         if not target:
             continue
-        files = files_of(target)
-        if not files or not missing_files(files, dest):
+        files, refusal = resolve(target)
+        on_disk = (
+            model["state"] in ("available", "active")
+            if files is None
+            else not missing_files(files, dest)
+        )
+        if on_disk:
             continue
         reason: str | None = None
         if licensed(target):
@@ -77,12 +82,12 @@ def plan(
         elif cloud_decision and model["category"] == "decision":
             reason = msg("other_models.batch.excluded_cloud", lang)
         else:
-            reason = refusal_of(target)
-        if reason is None:
+            reason = refusal
+        if reason is None and files is not None:
             items.append(Item(model["key"], target, tuple(files)))
         else:
             excluded.append(
-                {"key": model["key"], "name_text": model["name_text"], "reason_text": reason}
+                {"key": model["key"], "name_text": model["name_text"], "reason_text": reason or ""}
             )
     return items, excluded
 

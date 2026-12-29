@@ -8879,21 +8879,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             kind, _, model_id = target.partition(":")
             return self.cfg.guardrail_model_by_id(model_id) if kind == "guardrail" else None
 
-        def files_of(target: str) -> list[ModelFile] | None:
-            model = guardrail(target)
-            if model is None:
-                try:
-                    model = self._download_target(target)[0]
-                except (KeyError, SendRefused):
-                    return None
-            return model.files
-
-        def refusal_of(target: str) -> str | None:
+        def resolve(target: str) -> tuple[list[ModelFile] | None, str | None]:
+            declared = guardrail(target)  # its files are known even when its brick refuses
+            files = declared.files if declared is not None else None
             try:
-                self._download_target(target)
+                return self._download_target(target)[0].files, None
             except SendRefused as refused:
-                return self._text(refused.reason_text)
-            return None
+                return files, self._text(refused.reason_text)
+            except KeyError:  # the brick that would serve it is not in this session
+                return files, self._t("other_models.batch.excluded_unserved")
 
         def licensed(target: str) -> bool:  # Prompt Guard: never taken by the queue
             model = guardrail(target)
@@ -8902,8 +8896,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         return download_batch.plan(
             models,
             config.models_dir(),
-            files_of=files_of,
-            refusal_of=refusal_of,
+            resolve=resolve,
             licensed=licensed,
             lang=self._language,
         )

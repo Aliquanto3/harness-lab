@@ -24,8 +24,8 @@
 // S20: a card says what the model is and what can be done; its name opens the shared drawer
 // (detail-drawer.js) with the rest. « Tout télécharger » (`download_all`) is the server's
 // queue: the page draws the `batch` of `/api/other_models` and the `download_batch` position of
-// `session_state`. The Décision card of OpenRouter takes its key (`set_provider_key`): it
-// leaves the field once and is never written back.
+// `session_state`. The Décision card of OpenRouter takes its key (`set_provider_key`),
+// which stays in the masked field only while it is not saved, and is never shown.
 
 import { ready, t } from "/static/i18n.js";
 import { bindSummary, detailItemId, openDetail, refreshDetail } from "/static/detail-drawer.js";
@@ -732,11 +732,10 @@ function drawBatch() {
   if (!view.built || !batch) return;
   const running = view.session?.state === "download" && batch.progress;
   const stoppable = view.session?.stoppable === true;
-  const idle = !view.session || view.session.state === "idle";
-  const signature = JSON.stringify([batch, Boolean(running), stoppable, busy()]);
+  const signature = JSON.stringify([batch, view.batchError, Boolean(running), stoppable, busy()]);
   if (signature === view.batchSignature) return;
   view.batchSignature = signature;
-  const hadFocus = els.batch.contains(document.activeElement);
+  const focused = els.batch.contains(document.activeElement) ? document.activeElement : null;
   const parts = [];
   if (running) {
     const position = node("p", "om-batch-position", batch.progress.position_text);
@@ -757,17 +756,17 @@ function drawBatch() {
       summary.setAttribute("role", batch.summary.failed_keys.length ? "alert" : "status");
       parts.push(summary);
     }
-    if (view.batchError) {
-      const error = node("p", "om-notice is-error", view.batchError);
-      error.setAttribute("role", "alert");
-      parts.push(error);
-    }
     if (batch.count) {
       const all = node("button", "button-primary om-batch-start", t(`${T}.cards.batch_start`));
       all.type = "button";
       all.addEventListener("click", () => startAll());
       parts.push(node("p", "om-batch-header", batch.header_text), all);
     }
+  }
+  if (view.batchError) {
+    const error = node("p", "om-notice is-error", view.batchError);
+    error.setAttribute("role", "alert");
+    parts.push(error);
   }
   if (batch.excluded.length) {
     // Folded, so that the cards stay in sight; kept open through the redraws.
@@ -786,7 +785,7 @@ function drawBatch() {
   if (button && busy()) {
     setUnavailable(button, t(`${T}.cards.busy`)); // as each card's « Télécharger »
   }
-  if (hadFocus) els.batch.querySelector("button")?.focus();
+  if (focused) els.batch.querySelector(focused.tagName === "SUMMARY" ? "summary" : "button")?.focus();
 }
 
 async function startAll() {
@@ -804,8 +803,9 @@ async function startAll() {
 
 // ---------- the OpenRouter key (S20) ----------
 
-// The key goes out once, in this request, and the field is empty before it does: nothing of it
-// stays in the page, and no message repeats it.
+// The key goes out in this request and the field is empty before it does; no message repeats it.
+// Refused, it goes back to the masked field (its value only, never the markup), so that it need
+// not be typed again; saved, nothing of it stays in the page.
 async function saveKey() {
   const { input } = view.keyBox;
   const key = input.value.trim();
@@ -817,6 +817,7 @@ async function saveKey() {
   const answer = await send("/api/intentions/set_provider_key", { provider: KEY_PROVIDER, key });
   view.notices.set(KEY_CARD, { text: (answer.ok ? answer.message : answer.detail) ?? "", error: !answer.ok });
   view.savingKey = false;
+  if (!answer.ok && !input.value) input.value = key;
   await refresh();
   drawCards();
   // The LLM tab reads the provider's key and list again.

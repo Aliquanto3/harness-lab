@@ -2760,6 +2760,7 @@ other_models:
     position: "{index} von {count}: {name}"
     excluded_licence: "Lizenz zu akzeptieren: Die Schaltfläche „Herunterladen“ bleibt auf der Karte."
     excluded_cloud: "Rolle von der Entscheidungs-API von OpenRouter übernommen (Schlüssel gespeichert): Die Schaltfläche „Herunterladen“ bleibt auf der Karte."
+    excluded_unserved: "Kein Baustein dieser Sitzung verwendet dieses Modell."
     done: "Alle herunterladen, heruntergeladene Modelle: {done} von {count}."
     failed: "Fehlgeschlagen: {names}."
     stopped: "Angehalten: Die fertigen Modelle bleiben."

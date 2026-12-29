@@ -7551,7 +7551,15 @@ def _embedding_make_active(r: Run) -> None:
             rag["reason_text"][:300],
         )
         rebuild.click()
-        rebuilt, _ = r.poll(lambda: card.locator(".om-rebuild").count() == 0, 30)
+        # The button also goes away while the index is being built: the file is waited for too.
+        rebuilt, _ = r.poll(
+            lambda: (
+                own.is_file()
+                and card.locator(".om-rebuild").count() == 0
+                and card.locator(".om-rebuild-progress").count() == 0
+            ),
+            30,
+        )
         r.check(
             rebuilt and own.is_file() and card.locator(".om-state").inner_text() == "Actif",
             "J6 : « Reconstruire l'index » dans la carte, l'index d'e5 écrit dans le dossier de "
@@ -28644,6 +28652,9 @@ def _om_batch_and_key(r: Run) -> None:
 
     def key_route(route: Any) -> None:
         keys.append(route.request.post_data_json)
+        if len(keys) == 1:
+            route.fulfill(status=409, json={"detail": "Refusé pour l'essai."})
+            return
         route.fulfill(json={"key_set": True, "message_text": "Clé enregistrée pour OpenRouter."})
 
     page.route("**/api/intentions/download_all", all_route)
@@ -28658,11 +28669,20 @@ def _om_batch_and_key(r: Run) -> None:
             "S20 : « Tout télécharger » envoie `download_all` ; la saisie en cours reste",
             str(sent),
         )
-        page.locator("#other-models-root .om-key-save").click()
+        save = page.locator("#other-models-root .om-key-save")
         card = _om_card(page, "decision:openrouter")
+        save.click()
+        expect(card.locator(".om-notice")).to_contain_text("Refusé", timeout=10_000)
+        expect(field).to_have_value(secret, timeout=10_000)
+        r.check(
+            field.get_attribute("type") == "password" and secret not in page.content(),
+            "S20 : envoi refusé, la clé reste dans le champ masqué, absente de la page",
+        )
+        expect(save).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        save.click()
         expect(card.locator(".om-notice")).to_contain_text("Clé enregistrée", timeout=10_000)
         r.check(
-            keys == [{"provider": "openrouter", "key": secret}]
+            keys == [{"provider": "openrouter", "key": secret}] * 2
             and field.input_value() == ""
             and field.get_attribute("type") == "password"
             and secret not in page.content(),

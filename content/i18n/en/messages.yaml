@@ -2757,6 +2757,7 @@ other_models:
     position: "{index} of {count}: {name}"
     excluded_licence: "Licence to accept: its “Download” button stays on its card."
     excluded_cloud: "Role held by OpenRouter's decision API (key saved): its “Download” button stays on its card."
+    excluded_unserved: "No brick of this session uses this model."
     done: "Download all, models downloaded: {done} of {count}."
     failed: "Failed: {names}."
     stopped: "Stopped: the finished models stay."

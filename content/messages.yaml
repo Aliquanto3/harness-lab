@@ -2802,6 +2802,7 @@ other_models:
     position: "{index} sur {count} : {name}"
     excluded_licence: "Licence à accepter : son bouton « Télécharger » reste sur sa carte."
     excluded_cloud: "Rôle tenu par l'API de décision d'OpenRouter (clé enregistrée) : son bouton « Télécharger » reste sur sa carte."
+    excluded_unserved: "Aucune brique de cette session ne se sert de ce modèle."
     done: "Tout télécharger, modèles téléchargés : {done} sur {count}."
     failed: "Échec : {names}."
     stopped: "Arrêté : les modèles finis restent."

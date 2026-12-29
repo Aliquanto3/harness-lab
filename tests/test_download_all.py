@@ -5,18 +5,22 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
+import sys
 import threading
+from importlib.machinery import ModuleSpec
+from types import ModuleType, SimpleNamespace
 
 import httpx
 import pytest
+from fake_engine import FakeEngine
 from test_rag import MODEL_SIZE, build, rag_config
 from test_rag_download import client_of, download_session, wait_download
 
 from harness_lab import config
-from harness_lab.models import download as download_module
-from harness_lab.models import other_models as om
+from harness_lab.bricks.registry import BRICKS
 from harness_lab.session import download_batch
-from harness_lab.session.app_session import SendRefused
+from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.trace.journal import get_journal
 
 HUB = "https://huggingface.co/demo/resolve/main"
@@ -89,14 +93,24 @@ def index(tmp_path):
 
 @pytest.fixture(autouse=True)
 def packages(monkeypatch):
-    present = {"onnxruntime", "tokenizers", "spacy", "fr_core_news_sm", "headroom"}
-    monkeypatch.setattr(om, "_find_spec", lambda name: object() if name in present else None)
-    return present
+    """The extras said installed, through `sys.modules` (`find_spec` reads it first: a stub's
+    `__spec__`, or `None` for an absent package)."""
+
+    def play(name: str, present: bool) -> None:
+        stub = ModuleType(name)
+        stub.__spec__ = ModuleSpec(name, None)
+        monkeypatch.setitem(sys.modules, name, stub if present else None)
+
+    for name in (
+        *("onnxruntime", "tokenizers", "spacy", "fr_core_news_sm", "headroom"),
+        *("presidio_analyzer", "presidio_anonymizer"),
+    ):
+        play(name, True)
+    return play
 
 
 def _session(index, hub, extra: dict | None = None):
     session, _ = download_session(values(index) | (extra or {}), hub)
-    session._decision_key = lambda: None
     return session
 
 
@@ -221,7 +235,7 @@ def test_the_room_for_the_whole_queue_is_checked_before_anything_starts(index, m
     hub = Hub()
     session = _session(index, hub)
     # Room for the first model alone, not for the 2 800 bytes of the four.
-    monkeypatch.setattr(download_module, "free_bytes", lambda dest: MODEL_SIZE + 1)
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: SimpleNamespace(free=MODEL_SIZE + 1))
     with pytest.raises(SendRefused) as refused:
         session.download_all()
     text = refused.value.reason_text.render("fr")
@@ -237,7 +251,6 @@ def test_a_revision_or_sha256_mismatch_fails_that_model_only(index):
     over["rag_lab"]["embeddings"][0]["files"][0]["sha256"] = hashlib.sha256(b"else").hexdigest()
     hub = Hub()
     session, _ = download_session(over, hub)
-    session._decision_key = lambda: None
     session.download_all()
     wait_download(session)
     assert not _path(LAB_A).exists() and _path(RERANK).is_file()
@@ -299,9 +312,7 @@ def test_a_licence_a_missing_extra_and_a_role_taken_by_the_cloud_are_left_out(
     over["net"] = {"allowed_hosts": shipped.get("net", "allowed_hosts")}
     over["rag_lab"]["decision"] = {"classifier": classifier}
     session, _ = download_session(over, Hub())
-    session._decision_key = lambda: "sk-or-v1-saved-never-shown"
-    session._decision_installed = lambda: True
-    session._guardrails_missing = None
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-saved-never-shown")
 
     batch = _batch(session)
     excluded = {x["key"]: x["reason_text"] for x in batch["excluded"]}
@@ -314,9 +325,9 @@ def test_a_licence_a_missing_extra_and_a_role_taken_by_the_cloud_are_left_out(
     assert "sk-or-v1" not in json.dumps(session.other_models_view())
 
     # Without the key, the local classifier is taken; without its extra, left out with why.
-    session._decision_key = lambda: None
+    monkeypatch.delenv("OPENROUTER_API_KEY")
     assert batch["count"] + 1 == _batch(session)["count"]
-    session._decision_installed = lambda: False
+    packages("tokenizers", False)
     out = {x["key"]: x["reason_text"] for x in _batch(session)["excluded"]}
     assert out[decision].startswith("Non installé sur ce poste")
     session.close()
@@ -333,21 +344,65 @@ def test_prompt_guard_is_never_fetched_by_the_queue(index):
     over["net"] = {"allowed_hosts": shipped.get("net", "allowed_hosts")}
     hub = Hub()
     session, _ = download_session(over, hub)
-    session._decision_key = lambda: None
-    session._guardrails_missing = None
     session.download_all()
     wait_download(session)
     assert not any("prompt-guard" in url.lower() for url in hub.urls)
     session.close()
 
 
-def test_a_key_saved_from_the_tab_serves_the_decision_card_and_the_llm_tab(index, monkeypatch):
+@pytest.mark.parametrize(
+    ("absent", "left_out"),
+    [
+        ("guardrails", {"guardrail:distilbert-multilingual-toxicity"}),
+        ("rag", {"embedding:fake-embedding", "reranking:rerank"}),
+    ],
+)
+def test_a_model_whose_brick_is_absent_is_left_out_with_its_reason(index, absent, left_out):
+    """The registry declares it, the session refuses its target: listed, never an error 500."""
+    shipped = config.load_config()
+    over = values(index)
+    over["guardrails"] = {
+        "models": [
+            m.model_dump(mode="json", exclude_none=True) for m in shipped.guardrail_models[0]
+        ]
+    }
+    over["net"] = {"allowed_hosts": shipped.get("net", "allowed_hosts")}
+    session = AppSession(
+        config.Config(values=over),
+        engine_factory=lambda path, n_ctx: FakeEngine(output="Bonjour."),
+        bricks=[b for b in BRICKS if b.id != absent],
+    )
+    answer = client_of(session).get("/api/other_models")
+    assert answer.status_code == 200
+    reasons = {x["key"]: x["reason_text"] for x in answer.json()["batch"]["excluded"]}
+    unserved = "Aucune brique de cette session ne se sert de ce modèle."
+    assert {key for key, text in reasons.items() if text == unserved} == left_out
+    session.close()
+
+
+def test_a_stopped_queue_starts_again_with_what_is_left(index):
+    gate = threading.Event()
+    hub = Hub(gates={LAB_A: gate})
+    session = _session(index, hub)
+    session.download_all()
+    assert hub.asked[LAB_A].wait(timeout=10)
+    session.stop()
+    gate.set()
+    wait_download(session)
+
+    assert session.download_all() == "Tout télécharger : modèles à la suite (3)."
+    wait_download(session)
+    assert [_path(t).is_file() for t in ORDER] == [True, True, True, True]
+    assert _batch(session)["summary"] == {
+        "text": "Tout télécharger, modèles téléchargés : 3 sur 3.",
+        "failed_keys": [],
+    }
+    session.close()
+
+
+def test_a_key_saved_from_the_tab_serves_the_decision_card_and_the_llm_tab(index):
     """The Décision card sends the LLM tab's intention: one slot, never repeated back. The
     provider's list read that follows is stopped by the tests' network guard."""
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    monkeypatch.setattr(
-        "harness_lab.rag.decision.read_registry_key", lambda name: None, raising=True
-    )
     secret = "sk-or-v1-typed-in-the-card-0123456789"
     providers = {"providers": config.load_config().get("cloud", "providers")}
     session, _ = download_session(values(index) | {"cloud": providers}, Hub())
