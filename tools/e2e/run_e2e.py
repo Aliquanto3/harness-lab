@@ -383,14 +383,46 @@ def _cloud_card(r: Run, model: str):
     )
 
 
-def _unfold(card):
-    """Unfolds `card` (a click on its head) unless it is; returns it."""
+class _OpenCard:
+    """S19: a card and its detail, which opens in the shared drawer: what belongs to the card's
+    face is looked for on the card, the rest in the drawer."""
+
+    FACE = (".model-card-", ".state-pill", ".sources-chip", ".starter-mark")
+
+    def __init__(self, card) -> None:  # noqa: ANN001
+        self.card = card
+        self.drawer = card.page.locator("#detail-drawer")
+
+    def locator(self, selector: str):  # noqa: ANN201
+        return (self.card if selector.startswith(self.FACE) else self.drawer).locator(selector)
+
+    def get_by_role(self, *args, **kwargs):  # noqa: ANN002, ANN003, ANN201
+        return self.drawer.get_by_role(*args, **kwargs)
+
+    def get_attribute(self, name: str) -> str | None:
+        return self.card.get_attribute(name)
+
+    def inner_text(self) -> str:
+        return f"{self.card.inner_text()}\n{self.drawer.inner_text()}"
+
+
+def _close_detail(page: Page) -> None:
+    if page.locator("#detail-drawer:visible").count():
+        page.locator(".detail-drawer-close").click()
+    expect(page.locator("#detail-drawer:visible")).to_have_count(0, timeout=5000)
+
+
+def _unfold(card) -> _OpenCard:
+    """The detail of `card` in the drawer (a click on its head), unless it is there already."""
+    page = card.page
     head = card.locator(".model-card-head")
     expect(head).to_be_visible(timeout=20_000)
-    if head.get_attribute("aria-expanded") != "true":
+    shown = page.locator("#detail-drawer:visible .model-card-detail")
+    if not shown.count() or shown.get_attribute("data-card") != card.get_attribute("data-card"):
+        _close_detail(page)  # the drawer covers the cards of the right side
         head.click()
-    expect(card.locator(".model-card-detail")).to_be_visible(timeout=5000)
-    return card
+    expect(shown).to_have_attribute("data-card", card.get_attribute("data-card"), timeout=5000)
+    return _OpenCard(card)
 
 
 def _open_checks(r: Run) -> None:
@@ -407,7 +439,8 @@ _CARD_JS = """(card) => {
   const head = card.querySelector('.model-card-head');
   const pill = head.querySelector('.state-pill');
   const facts = {};
-  for (const dt of card.querySelectorAll('.card-facts dt')) {
+  const drawer = document.getElementById('detail-drawer');  // S19: the card's detail
+  for (const dt of drawer.querySelectorAll('.card-facts dt')) {
     const dd = dt.nextElementSibling;
     const fact = [...dd.querySelectorAll('.card-fact')].map((x) => x.textContent).join(' | ');
     const why = [...dd.querySelectorAll('.card-why')].map((x) => x.textContent).join(' | ');
@@ -421,10 +454,9 @@ _CARD_JS = """(card) => {
     state: pill.dataset.state,
     state_text: pill.textContent,
     publisher: group?.querySelector('.publisher-group-name')?.textContent ?? '',
-    expanded: head.getAttribute('aria-expanded'),
     label: head.getAttribute('aria-label'),
     facts,
-    text: card.innerText,
+    text: `${card.innerText}\n${drawer.innerText}`,
   };
 }"""
 
@@ -433,7 +465,7 @@ def _card_info(r: Run, value: str) -> dict[str, Any]:
     """A card unfolded, by one of its sources: its head, its publisher, its state, and each
     fact of its detail (« Fenêtre », « Prix »…) as [value, reason], spaces made plain."""
     card = _unfold(_card(r, value))
-    info = card.evaluate(_CARD_JS)
+    info = card.card.evaluate(_CARD_JS)
     plain = lambda t: t.replace("\u202f", " ").replace("\xa0", " ")  # noqa: E731
     info["facts"] = {k: [plain(v[0]), plain(v[1])] for k, v in info["facts"].items()}
     for key in ("name", "origin", "size", "text", "state_text"):
@@ -537,8 +569,15 @@ def s_diagnostic(r: Run) -> None:
     # Lot 3 of 2026-10-04: a card, unfolded by a click on its head.
     row = _unfold(_cloud_card(r, "harness-lab-fake"))
     r.check(
+        page.locator(".detail-drawer-summary").inner_text().startswith("Faux fournisseur (e2e)")
+        and page.locator(".detail-drawer-summary").inner_text()
+        == row.locator(".model-card-head").get_attribute("aria-description"),
+        "S19 : le tiroir commence par le résumé de la carte, le même qu'au survol",
+        page.locator(".detail-drawer-summary").inner_text(),
+    )
+    r.check(
         "Clé fournie par la variable HARNESS_LAB_FAKE_API_KEY" in row.inner_text(),
-        "la carte du faux modèle, dépliée, indique la clé lue dans key_env",
+        "le détail du faux modèle indique la clé lue dans key_env",
     )
     r.check("e2e-fake-key" not in page.content(), "la valeur de la clé n'apparaît pas dans la page")
     row.get_by_role("button", name="Tester", exact=True).click()
@@ -558,8 +597,8 @@ def s_diagnostic(r: Run) -> None:
     expect(row.locator(".model-card-head .state-pill")).to_have_text("Actif", timeout=20_000)
     r.check(
         "is-active" in (row.get_attribute("class") or "")
-        and row.locator(".model-card-head").get_attribute("aria-expanded") == "true",
-        "« Utiliser ce modèle » : la carte passe à « Actif », bordure épaisse, toujours dépliée",
+        and page.locator("#detail-drawer").is_visible(),
+        "« Utiliser ce modèle » : la carte passe à « Actif », bordure épaisse, tiroir ouvert",
     )
     # A3 (Mo-01): a model is active: the welcome leaves, the way on to the Harness opens.
     harness = page.locator("#go-harness")
@@ -779,25 +818,25 @@ def _diagnostic_cards(r: Run) -> None:
     expect(toggle).to_have_text("Vue détaillée")
     page.set_viewport_size({"width": 1600, "height": 1000})
     heads = page.locator("#cloud-models .model-card-head")
-    first, second = heads.nth(0), heads.nth(1)
-    first.click()
-    second.click()
-    expanded = page.locator('.model-card-head[aria-expanded="true"]')
+    second = heads.nth(1)
+    heads.nth(0).click()
+    drawer = page.locator("#detail-drawer")
+    name = page.locator("#detail-drawer-title")
+    names = page.locator("#cloud-models .model-card-name").all_inner_texts()
+    opened = name.inner_text()
+    page.keyboard.press("ArrowRight")
     r.check(
-        expanded.count() == 1 and second.get_attribute("aria-expanded") == "true",
-        "une seule carte dépliée à la fois",
-    )
-    region = page.locator(".model-card-detail")
-    r.check(
-        region.get_attribute("role") == "region"
-        and second.get_attribute("aria-controls") == region.get_attribute("id"),
-        "carte dépliée : une région nommée, désignée par l'en-tête (aria-controls)",
+        opened == names[0] and name.inner_text() == names[1],
+        "S19 : une carte ouvre le tiroir, Droite montre la suivante de la liste",
+        f"{opened} -> {name.inner_text()} · {names[:2]}",
     )
     page.keyboard.press("Escape")
-    focused = page.evaluate("() => document.activeElement?.className")
+    second.click()
+    page.keyboard.press("Escape")
+    focused = page.evaluate("() => document.activeElement?.dataset.card")
     r.check(
-        expanded.count() == 0 and focused == "model-card-head",
-        "Échap replie la carte, le focus revient sur son en-tête",
+        drawer.is_hidden() and focused == second.get_attribute("data-card"),
+        "Échap ferme le tiroir, le focus revient sur la carte ouverte",
         str(focused),
     )
     logos = page.eval_on_selector_all(
@@ -11415,7 +11454,7 @@ def s_local_server(r: Run) -> None:
     _goto_diagnostic(r)
     llama_row = _card(r, f"server:llama_server/{LLAMA_FILE}")
     expect(llama_row).to_be_visible(timeout=20_000)
-    _unfold(llama_row)
+    llama_row = _unfold(llama_row)
     text = llama_row.inner_text()
     r.check(
         f"llama-server · {address}" in text
@@ -11449,7 +11488,6 @@ def s_local_server(r: Run) -> None:
         "sa raison sur sa ligne, sans carte ni « Choisir »",
         ollama_row.inner_text().replace("\n", " · ") if ollama_row.count() else "absent",
     )
-    _unfold(llama_row)
     r.check("palier 2" not in page.inner_text("body"), "diagnostic : plus de « palier 2 »")
     # « Choisir » at the diagnostic: a hot switch from the cloud fake model, at the first
     # click (the page no longer rebuilds its rows while it replays the journal).
@@ -11463,7 +11501,7 @@ def s_local_server(r: Run) -> None:
     )
     expect(llama_row.locator(".model-card-head .state-pill")).to_have_text("Actif", timeout=10_000)
     r.check(
-        llama_row.get_by_role("button", name="Choisir").count() == 0
+        llama_row.get_by_role("button", name="Choisir ce modèle").count() == 0
         and "is-active" in (llama_row.get_attribute("class") or ""),
         "diagnostic : issue affichée, carte « Actif » à bordure épaisse, sans « Choisir »",
     )
@@ -11471,7 +11509,7 @@ def s_local_server(r: Run) -> None:
     # (the page reads `size_vram` only, whatever this machine's graphics card).
     gpu_row = _card(r, "server:ollama/faux-ollama-gpu:latest")
     expect(gpu_row).to_be_visible(timeout=20_000)
-    _unfold(gpu_row)
+    gpu_row = _unfold(gpu_row)
     gpu_text = gpu_row.inner_text().replace("\u202f", " ").replace("\u00a0", " ")
     r.check(
         "≈ 2,0 Go, dont 1,7 Go en mémoire vidéo, déjà en mémoire" in gpu_text,
@@ -11480,7 +11518,7 @@ def s_local_server(r: Run) -> None:
     )
     r.shot_element(
         "01e-diagnostic-memoire-video",
-        '.model-card[data-values~="server:ollama/faux-ollama-gpu:latest"]',
+        "#detail-drawer",
     )
 
     r.goto_app()
@@ -11792,6 +11830,7 @@ def _models_sort_and_filters(r: Run) -> None:
     filter with a free text, its count; no result, then « Réinitialiser les filtres »; the
     tools, reasoning and publisher filters, a card kept when one of its sources matches."""
     page = r.page
+    _close_detail(page)  # it covers the end of the filters
     cards = _api_cards(r)
     total = len(cards)
     page.select_option("#filter-sort", "size")
@@ -11885,13 +11924,20 @@ def _models_sort_and_filters(r: Run) -> None:
             f"manquantes {sorted(set(expected) - set(shown))[:4]}",
         )
         page.locator("#filters-reset").click()
-    # An unfolded card the filters hide folds.
-    _unfold(page.locator("#cloud-models .model-card").first)
+    # S19: the drawer goes through the cards the filters keep, in the order they are laid out.
     _hosting(r, "local")
+    kept = [c for g in _cards_shown(r) for c in g["cards"]]
+    page.locator("#candidates .model-card-head").first.click()
+    walked = []
+    for _ in range(len(kept) + 1):
+        walked.append(page.locator(".model-card-detail").get_attribute("data-card"))
+        page.keyboard.press("ArrowRight")
     r.check(
-        page.locator('.model-card-head[aria-expanded="true"]').count() == 0,
-        "filtres : une carte dépliée qui sort du filtre se replie",
+        len(kept) >= 2 and walked == [*kept, kept[-1]],
+        "S19 : Droite parcourt la liste filtrée, dans l'ordre affiché, et s'arrête au dernier",
+        f"{walked} · attendu {kept}",
     )
+    _close_detail(page)
     page.locator("#filters-reset").click()
 
 
@@ -11899,6 +11945,7 @@ def _models_window_then_network(r: Run) -> None:
     """German, at the width of the moment: « Sortieren nach : Fenster », then « Netzwerk »;
     the cloud cards only, by window in their group, the count right (AC of story 3)."""
     page = r.page
+    _close_detail(page)  # it covers the filters
     cards = _api_cards(r)
     network = sorted(c["id"] for c in cards if c["hosting"] == "network")
     page.select_option("#filter-sort", "window")
@@ -12083,6 +12130,22 @@ def _diagnostic_card_states(r: Run) -> None:
         "models": [active, broken, failed, *old_members, embed],
     }
     fake_group["cards"] = [card, lone, *old_cards, embed_card]
+    # S19: a file HarnessLab and Ollama can both run, one card.
+    duo_path = "C:/e2e/ollama/models/blobs/sha256-" + "ab" * 32
+    duo_file = {**base, "kind": "file", "ref": duo_path, "value": "file:e2e-duo", "name": "duo:4b"}
+    duo_file |= {"gguf_path": duo_path, "origin_text": "Fichier GGUF · dossier d'Ollama"}
+    duo_served = {**duo_file, "kind": "server", "ref": "ollama/duo:4b", "value": "server:e2e-duo"}
+    duo_served |= {"served_by_text": "Ollama", "origin_text": "Ollama · serveur local déjà lancé"}
+    duo_card = {
+        **card,
+        "id": "card:e2e-duo",
+        "name": "duo:4b",
+        "source_values": [duo_file["value"], duo_served["value"]],
+        "default_value": duo_file["value"],
+        "default_reason_text": "Conseillé : HarnessLab sait lire ce fichier.",
+    }
+    fake_group["models"] += [duo_file, duo_served]
+    fake_group["cards"].insert(2, duo_card)
     network = [g for g in real["models"]["groups"] if g["hosting"] == "network"]
     fake = {
         **real,
@@ -12159,17 +12222,18 @@ def _diagnostic_card_states(r: Run) -> None:
             "puce « 2 sources »",
             f"{pill.get_attribute('data-state')} · {pill.inner_text()}",
         )
-        both.locator(".model-card-head").click()
-        sources = both.locator(".card-source")
+        sources = _unfold(both).locator(".card-source")
         expect(sources).to_have_count(2, timeout=5_000)
         own = sources.locator(".state-pill").evaluate_all("ps => ps.map(p => p.dataset.state)")
         r.check(
             own == ["active", "incompatible"]
-            and sources.nth(1).locator("button").count() == 0
-            and "Incompatible simulé." in sources.nth(1).inner_text(),
-            "carte dépliée : chaque source son état, pas de « Choisir » sur l'incompatible",
+            and sources.nth(1).locator("input[type=radio]").is_disabled()
+            and "Incompatible simulé." in sources.nth(1).inner_text()
+            and page.locator("#detail-drawer [data-action=choose]").count() == 0,
+            "détail : chaque source son état ; l'incompatible ne se choisit pas, sa raison écrite",
             str(own),
         )
+        _close_detail(page)
         lone_card = page.locator('.model-card[data-card="card:e2e-panne"]')
         lone_pill = lone_card.locator(".model-card-head .state-pill")
         r.check(
@@ -12179,15 +12243,14 @@ def _diagnostic_card_states(r: Run) -> None:
             "dernier chargement en échec : carte « Erreur », fond inutilisable",
             lone_pill.inner_text(),
         )
-        lone_card.locator(".model-card-head").click()
-        expect(lone_card.locator(".model-card-detail")).to_be_visible(timeout=5_000)
+        lone_open = _unfold(lone_card)
         r.check(
-            "Panne simulée." in lone_card.inner_text()
-            and lone_card.get_by_role("button", name="Choisir ce modèle").count() == 1
-            and both.locator(".model-card-detail").count() == 0,
-            "carte « Erreur » dépliée : la cause et « Choisir ce modèle » pour réessayer ; "
-            "une seule carte dépliée",
+            "Panne simulée." in lone_open.inner_text()
+            and lone_open.get_by_role("button", name="Choisir ce modèle").count() == 1,
+            "carte « Erreur » ouverte : la cause et « Choisir ce modèle » pour réessayer",
         )
+        _close_detail(page)
+        _two_programs_shown(r, duo_path)
         panel = page.locator("#checks-panel")
         r.check(
             panel.get_attribute("open") is None  # F12: compact view, folded
@@ -12241,8 +12304,8 @@ def _diagnostic_card_states(r: Run) -> None:
             f"{names} · {section.locator('summary').inner_text()}",
         )
         r.check(
-            page.inner_text("#models-summary") == "2 modèles utilisables · 2 non utilisables",
-            "résumé : « 2 modèles utilisables · 2 non utilisables »",
+            page.inner_text("#models-summary") == "3 modèles utilisables · 2 non utilisables",
+            "résumé : « 3 modèles utilisables · 2 non utilisables »",
             page.inner_text("#models-summary"),
         )
         section.locator("summary").click()
@@ -12271,6 +12334,8 @@ def _diagnostic_card_states(r: Run) -> None:
             pointer.inner_text() if pointer.count() else "absente",
         )
         pointer.click()
+        # The tab follows `hashchange`, a task after the click.
+        expect(page.locator("#models-panel-llm")).to_be_hidden(timeout=5_000)
         r.check(
             page.locator("#models-tab-other").get_attribute("aria-selected") == "true"
             and page.locator("#models-panel-llm").is_hidden()
@@ -12289,6 +12354,97 @@ def _diagnostic_card_states(r: Run) -> None:
     finally:
         page.unroute("**/api/diagnostic")
         page.unroute("**/api/diagnostic/stream")
+
+
+_MODELS_FIT_JS = """() => {
+  const body = document.querySelector('.detail-drawer-body');
+  return {
+    tabs: [...document.querySelectorAll('#models-tabs [role=tab]')].every((tab) => {
+      const box = tab.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth;
+    }),
+    over: document.documentElement.scrollWidth - innerWidth,
+    drawerOver: body.scrollWidth - body.clientWidth,
+  };
+}"""
+
+
+def _two_programs_shown(r: Run, path: str) -> None:
+    """S19: one card for a file HarnessLab and Ollama can run; its detail offers both with the
+    difference, one « Choisir » that takes the picked one, the path folded; the pick and an open
+    fold survive a repaint."""
+    page = r.page
+    cards = page.locator(".model-card", has_text="duo:4b")
+    duo = _unfold(cards.first)
+    drawer = page.locator("#detail-drawer")
+    labels = drawer.locator(".card-source strong").all_inner_texts()
+    choose = drawer.locator("[data-action=choose]")
+    radios = drawer.locator(".card-source input[type=radio]")
+    text = drawer.inner_text()
+    r.check(
+        cards.count() == 1
+        and labels == ["Exécuté par HarnessLab", "Exécuté par Ollama"]
+        and "Exécuté par Ollama : HarnessLab reçoit surtout la réponse." in text
+        and "Conseillé : HarnessLab sait lire ce fichier." in text
+        and choose.count() == 1
+        and radios.nth(0).is_checked()
+        and choose.get_attribute("data-kind") == "file",
+        "S19 : un fichier aussi servi par Ollama, une carte, les deux programmes avec leur "
+        "différence, un seul « Choisir », HarnessLab d'office",
+        text.replace("\n", " · "),
+    )
+    where = drawer.locator("details.card-where")
+    r.check(
+        where.get_attribute("open") is None
+        and where.locator("summary").inner_text() == "Où est le fichier ?"
+        and path not in text
+        and where.locator(".card-path").text_content() == path,
+        "S19 : le chemin est replié sous « Où est le fichier ? »",
+    )
+    r.shot("44d-modeles-tiroir-programmes")
+    where.locator("summary").click()
+    radios.nth(1).check()
+    page.select_option("#filter-sort", "name")  # a repaint
+    r.check(
+        radios.nth(1).is_checked()
+        and choose.get_attribute("data-kind") == "server"
+        and choose.get_attribute("data-ref") == "ollama/duo:4b"
+        and where.get_attribute("open") is not None,
+        "S19 : « Exécuté par Ollama » coché, « Choisir » le prend ; le choix et le chemin "
+        "déplié survivent à un redessin",
+    )
+    page.select_option("#filter-sort", "")
+    # Light, dark, a phone's width, projection: nothing overflows, both tabs in the first screen.
+    seen = []
+    for width, height, theme in ((1280, 720, "light"), (1280, 720, "dark"), (390, 844, "light")):
+        page.set_viewport_size({"width": width, "height": height})
+        page.evaluate("(theme) => { document.documentElement.dataset.theme = theme; }", theme)
+        page.evaluate("() => scrollTo(0, 0)")
+        seen.append(page.evaluate(_MODELS_FIT_JS) | {"at": f"{width} {theme}"})
+        seen[-1]["contrast"] = _contrast_sweep(r, ["#detail-drawer", "#models-tabs"])[:3]
+        r.shot(f"44e-modeles-tiroir-{width}-{theme}")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _close_detail(page)
+    _toggle_projection(page)
+    page.evaluate("() => scrollTo(0, 0)")
+    r.shot("44f-modeles-projection")
+    _unfold(duo.card)
+    page.evaluate("() => scrollTo(0, 0)")
+    seen.append(page.evaluate(_MODELS_FIT_JS) | {"at": "projection", "contrast": []})
+    r.shot("44g-modeles-tiroir-projection")
+    _close_detail(page)
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        all(
+            s["tabs"] and s["over"] <= 1 and s["drawerOver"] <= 1 and not s["contrast"]
+            for s in seen
+        ),
+        "S19 : clair, sombre, 390 px et projection : onglets sans défilement, ni la page ni le "
+        "tiroir ne débordent en largeur, contrastes AA",
+        str(seen),
+    )
 
 
 def _open_models_page(r: Run) -> None:
@@ -12462,10 +12618,11 @@ def s_cloud_catalog(r: Run) -> None:
         str([(g["label"], len(g["options"])) for g in filtered["groups"]]),
     )
     router.locator("input[type=search]").fill("")
-    expect(router.locator(".card-facts").last).to_contain_text("65 536 tokens", timeout=10_000)
+    capabilities = router.locator("section[data-key=capabilities]")
+    expect(capabilities).to_contain_text("65 536 tokens", timeout=10_000)
     r.check(
-        router.locator(".card-facts").last.inner_text().count("Éditeur") == 1
-        and "hébergeur" not in router.locator(".card-facts").last.inner_text().lower(),
+        capabilities.inner_text().count("Éditeur") == 1
+        and "hébergeur" not in capabilities.inner_text().lower(),
         "OpenRouter : « Éditeur » du modèle choisi, jamais « hébergeur »",
     )
     # What a list holds is text: a name with a tag stays a name.
@@ -12509,6 +12666,13 @@ def s_cloud_catalog(r: Run) -> None:
         "liste non lue faute de clé : « Tester » désactivé, avec sa raison",
     )
     field.fill(key)
+    page.locator("#filter-sort").select_option("name")  # S19: a repaint of the page
+    field.focus()
+    page.locator("#filter-sort").select_option("")
+    r.check(
+        field.input_value() == key,
+        "S19 : une clé en cours de saisie n'est pas perdue par un redessin de la page",
+    )
     catalog.get_by_role("button", name="Enregistrer la clé").click()
     expect(catalog.locator(".card-status")).to_contain_text(
         f"Clé enregistrée pour {CATALOG_PROVIDER}", timeout=20_000
@@ -12559,11 +12723,14 @@ def s_cloud_catalog(r: Run) -> None:
         "modèle hors « Recommandés » : réglages par défaut et prix inconnu annoncés sur la carte",
     )
     r.shot("01h-cartes-fournisseurs")
-    light = _contrast_sweep(r, ["#cloud-models"])
-    _pick_theme(page, "dark")
-    dark = _contrast_sweep(r, ["#cloud-models"])
+    swept = ["#cloud-models", "#detail-drawer"]
+    light = _contrast_sweep(r, swept)
+    page.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
+    dark = _contrast_sweep(r, swept)
     r.shot("01f-cartes-fournisseurs-sombre")
+    _close_detail(page)  # it covers the bar's « Affichage »
     _pick_theme(page, "system")
+    _unfold(_provider_card(r, CATALOG_PROVIDER))
     r.check(
         not light and not dark,
         "cartes fournisseurs : contrastes WCAG AA, thème clair et thème sombre",
@@ -12574,7 +12741,29 @@ def s_cloud_catalog(r: Run) -> None:
     catalog.locator("select.provider-select").select_option(CATALOG_RECOMMENDED)
     test = catalog.get_by_role("button", name="Tester", exact=True)
     expect(test).to_be_enabled(timeout=10_000)
+    # S19: the test held in flight, the drawer closed: the card and a line of the page say it.
+    held: list[Any] = []
+    page.route("**/api/intentions/test_cloud_model", lambda route: held.append(route))
     test.click()
+    expect(catalog.locator(".state-pill").first).to_have_text("Test en cours…", timeout=5_000)
+    waiting = catalog.locator(".card-actions").inner_text()
+    _close_detail(page)
+    activity = page.locator("#models-activity")
+    r.check(
+        activity.is_visible()
+        and page.inner_text("#models-activity-text") == f"{CATALOG_PROVIDER} : Test en cours…"
+        and catalog.locator(".state-pill").first.inner_text() == "Test en cours…"
+        and "attendez sa fin" in waiting,
+        "S19 : tiroir fermé, le test en cours reste visible (carte et ligne en tête) ; "
+        "ouvert, la raison des boutons grisés est écrite",
+        f"{page.inner_text('#models-activity-text')} · {waiting}",
+    )
+    r.shot("01j-modeles-test-en-cours")
+    held[0].continue_()
+    page.unroute("**/api/intentions/test_cloud_model")
+    page.locator("#models-activity-open").click()
+    expect(page.locator("#detail-drawer-title")).to_have_text(CATALOG_PROVIDER)
+    expect(activity).to_be_hidden(timeout=5_000)
     expect(catalog.locator(".card-message.is-ok")).to_contain_text("Test réussi", timeout=30_000)
     r.check(True, "« Tester » réussit sur un modèle d'une liste (clé de la carte)")
 
@@ -12936,7 +13125,7 @@ def s_model_catalog(r: Run) -> None:
 
 
 # K3: the longest marker, the worst case for a card's line; the compact view writes its short
-# form, the whole sentence in its tooltip and in the card's label.
+# form, the whole sentence in its detail and in the card's label.
 _WEIGHT_OVER = "Trop lourd pour la mémoire réservée"
 _WEIGHT_WORDS = ("Léger", "Moyen", "Lourd", "Trop lourd")
 
@@ -12952,7 +13141,7 @@ _WEIGHT_MEASURE = """(value) => {
   const bar = mark.querySelector('.weight-bar');
   return {
     text: text.textContent,
-    title: mark.title,
+    title: card.querySelector('.model-card-head').getAttribute('aria-description'),
     label: card.querySelector('.model-card-head').getAttribute('aria-label'),
     whole: text.scrollWidth <= text.clientWidth + 1 && box(text).width > 0 && inside(text, mark),
     bar: box(bar).width > 0 && inside(bar, card),
@@ -12997,7 +13186,7 @@ def _weight_marker_shown(r: Run) -> None:
         and m["grows"] <= 0
         and m["clouds"] == 0,
         "K3 : la carte du faux llama-server porte son repère (« Léger », « Moyen », « Lourd » ou "
-        "« Trop lourd ») avec sa barre et son infobulle, sans grandir la carte compacte (CA9) ; "
+        "« Trop lourd ») avec sa barre, le calcul au résumé, carte compacte pas plus haute (CA9) ; "
         "aucune carte cloud n'en porte",
         str(m),
     )
@@ -13037,7 +13226,7 @@ def _weight_marker_shown(r: Run) -> None:
                 and m is not None
                 and m["compact"]
                 and m["text"] == "Trop lourd"
-                and m["title"] == "Environ 9,0 Go pour 8,0 Go réservés à HarnessLab"
+                and "Environ 9,0 Go pour 8,0 Go réservés à HarnessLab" in m["title"]
                 and _WEIGHT_OVER in (m["label"] or "")
                 and m["whole"]
                 and not m["bar"]  # a full bar would add nothing to « Trop lourd »
@@ -13045,8 +13234,8 @@ def _weight_marker_shown(r: Run) -> None:
                 and m["grows"] <= 0  # CA9
                 and m["clouds"] == 0,
                 f"K3 : vue compacte à {width} x {height}, « Trop lourd » écrit en entier dans sa "
-                f"carte, sans la grandir ; « {_WEIGHT_OVER} » dans son infobulle et l'intitulé "
-                "de la carte",
+                f"carte, sans la grandir ; « {_WEIGHT_OVER} » dans l'intitulé de la carte, le "
+                "calcul dans son résumé",
                 str(m),
             )
             if width == 1600:
@@ -27274,9 +27463,9 @@ def s_finitions_communes(r: Run) -> None:
             time.sleep(0.4)
             after = page.evaluate(_CARD_BOXES_JS)
             r.check(
-                after[:5] == first[:5],
-                "Modèles : ouvrir une carte ne déplace pas les cartes qui la précèdent",
-                f"{first[:5]} -> {after[:5]}",
+                after == first,
+                "Modèles : ouvrir une carte ne déplace aucune carte",
+                f"{first} -> {after}",
             )
             page.keyboard.press("Escape")
 
@@ -27357,13 +27546,20 @@ def s_other_models(r: Run) -> None:
     )
     page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
     expect(page.locator("#other-models-root .om-card").first).to_be_visible(timeout=20_000)
+    tabs = [page.locator(f"#models-tab-{name}") for name in ("llm", "other")]
+    boxes = [tab.bounding_box() for tab in tabs]
     r.check(
-        page.locator("#models-tabs").bounding_box()["y"]
-        > page.locator("#checks-panel").bounding_box()["y"]
-        and page.locator("#models-tabs").bounding_box()["x"]
-        + page.locator("#models-tabs").bounding_box()["width"]
-        <= 1280,
-        "les onglets viennent après les contrôles (sur leur ligne) et tiennent dans 1280 px",
+        page.evaluate("() => scrollY") == 0
+        and all(b["y"] >= 0 and b["y"] + b["height"] <= 720 for b in boxes)
+        and all(b["x"] + b["width"] <= 1280 and b["height"] >= 52 for b in boxes)
+        and boxes[0]["y"] < page.locator("#checks-panel").bounding_box()["y"]
+        and [tab.inner_text().split("\n") for tab in tabs]
+        == [
+            ["LLM", "ils écrivent du texte"],
+            ["Autres modèles", "recherche, garde-fous, décision"],
+        ],
+        "S19 : à 1280 x 720, les deux grands onglets en haut de page, visibles sans défilement",
+        str(boxes),
     )
     # Back: LLM tab (no hash), then the other one again.
     page.locator("#models-tab-llm").click()
