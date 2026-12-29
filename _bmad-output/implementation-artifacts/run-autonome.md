@@ -249,3 +249,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:47 · S10 · review · passe 1 : 1 medium corrigé (couches clés trop brèves pour être lues, 5 s en Normal), 2 low corrigés ; écart à la maquette (2,2 s) à valider par Anaël · 9fb6474e
 - 2026-12-29 17:48 · S27 · review · passe 1 : 1 high (faux « il serait parti »), 2 medium corrigés dont un sur l’ordre des refus de tools/executor.py ; passe 2 ciblée lancée (Sonnet) · 2a5c1401
 - 2026-12-29 17:55 · S5 · dev · fini, 166 vérifications E2E, 0 échec · 76c08ccf
+- 2026-12-29 17:55 · S5 · PR · #347 ouverte, second avis lancé (Haiku) · 76c08ccf
