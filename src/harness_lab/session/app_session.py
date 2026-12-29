@@ -7236,9 +7236,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             conn.close(wait=False)
         self._executor.submit(self._registry.remove, f"{server_id}__")
 
-    def _mcp_failed(self, server_id: str, reason_text: str | None) -> None:
-        """On the worker: a call could not reach its server, which becomes `unavailable`."""
+    def _mcp_failed(
+        self, server_id: str, reason_text: str | None, lost: McpConnection | None = None
+    ) -> None:
+        """On the worker: a call could not reach its server, which becomes `unavailable`.
+        S34: `lost`, the connection that failed; replaced meanwhile, nothing changes."""
         with self._lock:
+            if lost is not None and self._mcp_conns.get(server_id) is not lost:
+                return
             conn = self._mcp_conns.pop(server_id, None)
             if conn is None:  # disabled during the call: it stays « non contacté »
                 return

@@ -50,6 +50,8 @@ LIST_TIMEOUT_S = 10.0
 # bound leaves its entry out (cut, it would name something else); a title or a description
 # is cut.
 MAX_ENTRIES, MAX_NAME, MAX_URI, MAX_DESCRIPTION, MAX_ARGUMENTS = 50, 200, 500, 500, 20
+# The rows of a list, together: `bricks_changed` carries them each time a card changes.
+MAX_LIST_CHARS = 40_000
 STOP_POLL_S = 0.1  # how often an operation the user may stop looks at the stop
 
 OPERATIONS = ("call_tool", "read_resource", "get_prompt")
@@ -109,8 +111,9 @@ def _cut(text: str | None, limit: int) -> str | None:
 
 
 def bounded_rows(rows: Sequence[dict[str, Any]]) -> tuple[dict[str, Any], ...]:
-    """The first `MAX_ENTRIES` rows whose identifiers hold in their bounds."""
-    kept = []
+    """The first `MAX_ENTRIES` rows whose identifiers hold in their bounds, up to
+    `MAX_LIST_CHARS` in all."""
+    kept, size = [], 0
     for row in rows:
         arguments = row.get("arguments", [])
         if (
@@ -130,6 +133,9 @@ def bounded_rows(rows: Sequence[dict[str, Any]]) -> tuple[dict[str, Any], ...]:
             row["arguments"] = [
                 a | {"description": _cut(a["description"], MAX_DESCRIPTION)} for a in arguments
             ]
+        size += len(json.dumps(row, ensure_ascii=False))
+        if size > MAX_LIST_CHARS:
+            break
         kept.append(row)
         if len(kept) == MAX_ENTRIES:
             break
@@ -157,7 +163,8 @@ def describe_error(exc: BaseException, timeout: float) -> Message:
             "tools.network.unreachable", kind=type(leaf).__name__, host=leaf.request.url.host
         )
     if isinstance(leaf, MCPError):
-        return Message("mcp.error.refused_exchange", cause=leaf)
+        # The server's own words, kept on its card: bounded.
+        return Message("mcp.error.refused_exchange", cause=_cut(str(leaf), MAX_DESCRIPTION))
     if isinstance(leaf, ConnectionError):  # raised here when the connection is gone
         return Message("mcp.error.closed")
     if isinstance(leaf, OSError):

@@ -173,7 +173,7 @@ Relu contre le code de `979233c2`. Tout est corrigé ci-dessus, sauf mention con
 - **Toxicité longue** : phrase par phrase jusqu'au bout, sans fenêtres de 256 tokens après la 64e. `toxicity.py` mesure qu'une insulte diluée dans une fenêtre passe sous 0,05. Plus lent sur un texte fait de nombreuses lignes courtes, mais borné par le plafond de 1 200 tokens.
 - **Direction `prompt`** en plus de `resource`, pour le journal seul.
 - **Contenu ou prompt vide** : ligne `error`, pas `deny`. Lecture ou prompt arrêté : `cancelled`. En cas de panne, la raison du journal est générique : le texte du serveur pourrait contenir une adresse ou un secret.
-- **Bornes** : titre, description et type MIME trop longs sont coupés ; un prompt de plus de 20 arguments, ou dont un argument a un nom trop long, est écarté.
+- **Bornes** : 40 000 caractères par liste, 500 pour le texte d'erreur du serveur (revue) ; titre, description et type MIME trop longs sont coupés ; un prompt de plus de 20 arguments, ou dont un argument a un nom trop long, est écarté.
 - **`held`** : un serveur déjà listé quand le piège s'ouvre garde ses listes affichées ; toute demande est refusée.
 - **En-tête** : il porte l'adresse listée par le serveur, telle quelle (le modèle la lit) ; seul le journal la nettoie.
 
@@ -183,3 +183,23 @@ Relu contre le code de `979233c2`. Tout est corrigé ci-dessus, sauf mention con
 - Un cas d'évaluation ne sait pas joindre une ressource : dit par `not_kept`, non traité.
 - Listes de plus d'une page et `resources/templates` : non suivis.
 - Consigne répartie entre deux pièces, ou entre une pièce et le message : documentée, non détectée.
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu 58d4bea1, CI absente)
+
+58d4bea1 est la fusion locale d'`origin/main` (un conflit d'import dans `web/app.py`) ; aucun run de CI n'existe encore pour ce SHA.
+
+- **Important**, medium, second avis 1 : le résumé de compaction recevait l'adresse brute, donc une donnée personnelle que le garde-fou avait masquée. **Corrigé** : l'adresse n'est reprise que si elle figure dans l'en-tête contrôlé ; sinon, seul le serveur est nommé.
+- **Important**, medium, revue : 50 prompts de 20 arguments faisaient plus de 500 Ko, recopiés dans chaque `bricks_changed` d'un journal qui n'oublie rien ; le texte d'erreur d'une liste n'avait aucune borne. **Corrigé** : 40 000 caractères par liste (la suite est écartée), 500 pour l'erreur JSON-RPC.
+- **Nit**, low, second avis 2 : mot de passe gardé dans le journal quand l'identifiant contient un `/`, ou sans `//`. **Corrigé** ; les caractères qui inversent le sens d'affichage sont aussi retirés du journal.
+- **Nit**, low, second avis 5 : la perte d'une ancienne connexion retirait la nouvelle. **Corrigé** pour les ressources et les prompts. **Pre-existing** pour un appel d'outil (`_after_mcp_call`) : non touché.
+- **Nit**, low, second avis 3 : adresse brute dans les événements et la trace. **Rejeté** : le contrat l'exige (S35 renvoie cette adresse, le modèle la lit dans l'en-tête) et c'est le serveur qui la publie. Seul le journal de sécurité la nettoie.
+- **Nit**, low, second avis 4 : ligne `allow` avant un blocage. **Rejeté** : la lecture a bien eu lieu, et le verdict a sa propre ligne (§ 4.9).
+- **Nit**, low, second avis 6 : **rejeté** ; les tests remplacent des bibliothèques externes (`onnxruntime`, `tokenizers`), un délai et la configuration, pas une logique interne.
+- **Pre-existing**, low : un texte de plusieurs Mo est compté en entier avant d'être coupé (`_bound_result`), comme un résultat d'outil ; « Arrêter » n'agit pas pendant ce calcul.
+- **Écarts du § 10** : acceptés. Toxicité phrase par phrase, mesurée avec le vrai modèle : 0,4 s pour 1 200 tokens de prose, 6 s au pire (2 400 lignes d'une lettre) ; une insulte après 100 lignes est vue (0,998). Un mot isolé par ligne peut donner un faux positif (0,52). Direction `prompt` : journal seul, absente de `guardrail_verdict`.
+- **Ce que la CI teste** : l'extra `otel` seulement. Les fenêtres de l'injection et de la toxicité y passent par de faux `tokenizers` et `onnxruntime`. Prompt Guard n'a pas été joué avec ses vrais poids (absents du poste). **Reporté** : le jouer sur une ressource de 1 200 tokens, consigne à la fin.
+- **Chemins suivis sans autre défaut** : RAG, sous-agent, historique, rejeu, renvoi, export OTLP, brouillon de cas, fin d'un prompt en erreur ou arrêté (retour à `idle`).
+- Complexité : 1 constat (taille des listes, ci-dessus).
+- Tests : 107 de `test_mcp_primitives.py`, 631 autres ciblés ; 2 échecs, identiques sur `origin/main` sur ce poste, extra `guardrails` installé (`test_public_server_discovery_is_traced_and_weighs_in_the_gauge`, `test_real_presidio_masks_the_guardrails_md_example`). E2E `mcp_full`, `security_module`, `mcp_lab` verts ; `guardrails_on` : les 2 échecs « Données personnelles » déjà connus sur `main`.

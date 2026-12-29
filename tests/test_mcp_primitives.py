@@ -21,6 +21,7 @@ from pathlib import Path
 import httpx2
 import pytest
 from fake_engine import FakeEngine
+from mcp.shared.exceptions import MCPError
 from test_bricks import HEADERS, _client
 from test_guardrails_turn import FakeClassifier
 from test_mcp import McpWeb, card, loop, mcp_session, since, web  # noqa: F401 - fixtures
@@ -33,6 +34,7 @@ from harness_lab.guardrails.injection import PromptGuardGuardrail
 from harness_lab.guardrails.manager import GuardrailsManager
 from harness_lab.guardrails.toxicity import ToxicityGuardrail
 from harness_lab.mcp import connection
+from harness_lab.mcp.connection import describe_error
 from harness_lab.session.app_session import SendRefused
 from harness_lab.session.mcp_primitives import AttachmentRef, PromptFailed, journal_address
 from harness_lab.trace.catalog import PAYLOAD_MODELS
@@ -739,6 +741,11 @@ def test_unlisted_uri_is_refused_and_journalled(online):
         ("https://user:pass@x.test/a?token=1#f", "https://x.test/a"),
         ("https://user:p#ss@x.test/a", "https://x.test/a"),
         ("https://user:p?ss/w@x.test/a", "https://…"),
+        ("https://us/er:p4ss@x.test/a", "https://…"),
+        ("https://us/er:p4?ss@x.test/a", "https://…"),
+        ("db:user:p4ss@x.test/a", "db:…"),
+        ("doc://notes/@bob", "doc://notes/@bob"),
+        ("doc://a\u202eb", "doc://ab"),
         ("https://x.test:8443/a", "https://x.test:8443/a"),
         ("http://[::1]:80/a", "http://[::1]:80/a"),
         ("file:///C:/notes.txt", "file:///C:/notes.txt"),
@@ -858,6 +865,18 @@ def test_oversized_list_entries_are_dropped(online):
     assert len(shown["resources"]) == 50 and shown["resources"][-1]["uri"] == "doc://48"
     assert [p["name"] for p in shown["prompts"]] == ["kept"]
     assert "n'a pas listé" in refusal(session, notes(uri="doc://long-name"))
+
+
+def test_a_list_and_its_error_are_bounded_as_a_whole(online):
+    server = Primitives()
+    wide = [{"name": f"a{i}", "description": "d" * 500} for i in range(20)]
+    server.prompts = [{"name": f"p{i}", "arguments": wide} for i in range(50)]
+    online(server)
+    # About 11,000 characters a prompt: three hold in 40,000.
+    assert [p["name"] for p in option()["prompts"]] == ["p0", "p1", "p2"]
+
+    long = describe_error(MCPError(-32603, "x" * 100_000), 10).render("fr")
+    assert "x" * 499 + "…" in long and len(long) < 700
 
 
 # ---------- its content ----------
@@ -980,6 +999,16 @@ def test_a_read_without_answer_ends_after_the_call_delay(online):
     events = send(session, "Quand ?", notes())
     assert status(events) == "error" and session._mcp_state[PUBLIC][0] == "available"
     assert "1 s" in one(events, "mcp_resource_ended")["error_text"]
+
+
+def test_the_loss_of_an_old_connection_keeps_the_new_one(online):
+    session, _ = online()
+    old = session._mcp_conns[PUBLIC]
+    session.set_mcp_server(PUBLIC, False)
+    switch_on(session)
+    session._mcp_lost(old, "perdue")  # said late: the server was reconnected meanwhile
+    assert session._mcp_state[PUBLIC][0] == "available"
+    assert status(send(session, "Quand ?", notes())) == "completed"
 
 
 def test_stop_during_a_read_cancels_the_turn_and_frees_the_connection(online):
@@ -1146,6 +1175,24 @@ def test_compaction_names_the_resource_without_its_text(online):
     assert f"[ressource jointe {NOTES} : {size} caractères]" in sent
     assert NOTES_TEXT not in sent
     assert all(ex.attachments == () for ex in session._history)
+
+
+def test_compaction_never_gives_back_an_address_the_guardrail_masked(online):
+    address = "doc://SECRET"
+    session, _ = online(
+        Primitives({address: NOTES_TEXT}), outputs=("ok", "ok", "ok", "Résumé.", "ok")
+    )
+    guard(session, "flag", pii=FakeClassifier("SECRET"))
+    session.set_brick("short_memory", True)
+    send(session, "Quand ?", notes(uri=address))
+    for message in ("Deux", "Trois"):
+        send(session, message)
+    mark = get_journal().last_seq()
+    session.compact("compaction")
+    session.join()
+
+    sent = json.dumps(of(get_journal().events_since(mark), "context_rendered"), ensure_ascii=False)
+    assert f"[ressource jointe {PUBLIC} : " in sent and "SECRET" not in sent
 
 
 def test_sliding_window_drops_the_resource_with_its_message(online):

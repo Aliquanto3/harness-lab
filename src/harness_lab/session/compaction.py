@@ -186,7 +186,10 @@ def transcript_entries(exchanges: Iterable[Any], labels: dict[str, str]) -> list
             continue
         lines = [f"{labels['user']} {ex.user}"]
         for joined in getattr(ex, "attachments", ()):
-            lines.append(labels["resource"].format(name=joined.uri, chars=len(joined.text)))
+            # Its address as the guardrails left it in its header; masked there, its server only.
+            header = joined.text.partition("\n")[0]
+            name = joined.uri if joined.uri in header else joined.server
+            lines.append(labels["resource"].format(name=name, chars=len(joined.text)))
         for step in ex.steps:
             if step.get("role") == "tool":
                 content = step.get("content")

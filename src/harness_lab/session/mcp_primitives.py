@@ -41,7 +41,8 @@ _NOT_LISTED = {
 }
 _IDENTIFIER = {"resources": "uri", "prompts": "name"}
 _USERINFO = re.compile(r"^([^:/?#]+://)[^/]*@")
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# Control characters, and those that reverse or break a displayed line.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,13 @@ def journal_address(uri: str) -> str:
     uri = _CONTROL.sub("", uri)
     if uri[:5].lower() == "data:":
         return "data:…"
-    clean = re.split(r"[?#]", _USERINFO.sub(r"\1", uri), maxsplit=1)[0]
+    uri = _USERINFO.sub(r"\1", uri)
+    head, found, rest = uri.partition("://")
+    if not found:
+        head, found, rest = uri.partition(":")
+    if re.search(r":.*@", rest):  # a password whose identifier holds a `/`, or no `//`
+        return f"{head}{found}…"
+    clean = re.split(r"[?#]", uri, maxsplit=1)[0]
     scheme, found, rest = clean.partition("://")
     port = rest.split("/", 1)[0].rpartition("]")[2].partition(":")[2]
     if found and port and not port.isdigit():  # a password cut at its own `?` or `#`
@@ -290,7 +297,7 @@ class McpPrimitives:
         component = f"mcp.{item.server}"
         started = time.monotonic()
         reused = item.text is not None
-        status, error_text, lost = "ok", None, False
+        status, error_text, lost = "ok", None, None
         with scoped(step_id=step_id, brick="mcp", component=component, trigger="user"):
             journal.emit("mcp_resource_started", item.named())
             try:
@@ -334,8 +341,8 @@ class McpPrimitives:
                     error_text or "",
                     Message("session.mcp.resource_effect"),
                 )
-        if lost:
-            self._mcp_lost(item.server, error_text)
+        if lost is not None:
+            self._mcp_lost(lost, error_text)
         return status, item
 
     def _read_resource(self, item: Attachment, cancel: CancelToken) -> Attachment:
@@ -381,23 +388,30 @@ class McpPrimitives:
     ) -> Any:
         """The answer of the server; « Arrêter » abandons it at once (`OperationStopped`)."""
         scope = replace(current(), origin="brick")
-        result = conn.operation(
-            operation, *arguments, scope=scope, stopped=lambda: cancel.cancelled
-        )
+        try:
+            result = conn.operation(
+                operation, *arguments, scope=scope, stopped=lambda: cancel.cancelled
+            )
+        except OperationStopped:
+            raise
+        except Exception as exc:  # noqa: BLE001 - AD-16: said, with the connection if it is gone
+            gone = error_kind(exc) in ("lost", "unreachable", "guard_blocked")
+            raise _Unusable(
+                describe_error(exc, self.cfg.mcp_call_timeout_s), conn if gone else None
+            ) from exc
         if cancel.cancelled:
             raise OperationStopped
         return result
 
-    def _primitive_failure(self, exc: Exception) -> tuple[Message, bool]:
-        """Why the server gave nothing, and whether its connection is gone (a delay or an
+    def _primitive_failure(self, exc: Exception) -> tuple[Message, McpConnection | None]:
+        """Why the server gave nothing, and its connection when it is gone (a delay or an
         error it answered leaves it available)."""
         if isinstance(exc, _Unusable):
-            return exc.reason, False
-        lost = error_kind(exc) in ("lost", "unreachable", "guard_blocked")
-        return describe_error(exc, self.cfg.mcp_call_timeout_s), lost
+            return exc.reason, exc.lost
+        return describe_error(exc, self.cfg.mcp_call_timeout_s), None
 
-    def _mcp_lost(self, server_id: str, reason_text: str | None) -> None:
-        self._mcp_failed(server_id, reason_text)
+    def _mcp_lost(self, conn: McpConnection, reason_text: str | None) -> None:
+        self._mcp_failed(conn.server.id, reason_text, conn)
         self._emit_architecture()
         self._emit_bricks()
 
@@ -493,7 +507,7 @@ class McpPrimitives:
     def _run_mcp_prompt(
         self, server_id: str, prompt: str, arguments: dict[str, str], cancel: CancelToken
     ) -> dict[str, Any]:
-        lost: Message | None = None
+        reason, lost = None, None
         try:
             with scoped(brick="mcp", component=f"mcp.{server_id}", trigger="user"):
                 try:
@@ -508,17 +522,16 @@ class McpPrimitives:
                         self._primitive_entry(PROMPT, server_id, prompt, "cancelled", stopped),
                     ) from None
                 except Exception as exc:  # noqa: BLE001 - the server's failure, a 502
-                    reason, gone = self._primitive_failure(exc)
+                    reason, lost = self._primitive_failure(exc)
                     failed = Message("security.primitives.failed")
                     self._record_primitive(PROMPT, server_id, prompt, "error", failed)
-                    lost = reason if gone else None
                     raise PromptFailed(reason) from None
         finally:
             with self._lock:
                 self._cancel = None
             self._set_state(*self._rest_state())
             if lost is not None:
-                self._mcp_lost(server_id, lost)
+                self._mcp_lost(lost, reason)
 
     def _fetch_prompt(
         self, server_id: str, prompt: str, arguments: dict[str, str], cancel: CancelToken
@@ -563,8 +576,8 @@ class McpPrimitives:
 
 
 class _Unusable(Exception):
-    """The server answered, with nothing to join."""
+    """The server gave nothing to join. `lost`: its connection, when it is gone."""
 
-    def __init__(self, reason: Message) -> None:
+    def __init__(self, reason: Message, lost: McpConnection | None = None) -> None:
         super().__init__(reason)
-        self.reason = reason
+        self.reason, self.lost = reason, lost
