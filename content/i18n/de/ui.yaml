@@ -2613,6 +2613,11 @@ security:
     subtitle: "Zum Merken, bevor man einen Agenten wirklich einsetzt. Zum Entfalten für den Grund und was in der Produktion nötig wäre."
     reason_label: "Warum"
     production_label: "In der Produktion"
+    grouped: "Die {count} aktuellen Grenzen, in {families} Gruppen."
+    families:
+      guardrails: "Die Leitplanken irren sich oder sehen nicht alles"
+      access: "Die gewährten Rechte reichen weiter als die Aktion"
+      demo: "Dieser Demonstrator ist kein Produktionswerkzeug"
   # G2: der Kasten « Orientierung » (AI Act, OWASP).
   landmarks:
     title: "Orientierung: AI Act und OWASP"
@@ -2622,19 +2627,31 @@ security:
       source_label: "Quelle:"
       source: "Verordnung (EU) 2026/1744 auf EUR-Lex"
       consulted: "abgerufen am 20. Dezember 2026"
+      today: "Heute"
+      today_text: "Vergangene Fristen: {past}. Bevorstehend: {coming}."
+      today_due: "Heute fällig: {title}."
+      state:
+        past: "Vergangen"
+        today: "Heute"
+        coming: "Bevorstehend"
       in_force:
+        title: "Der überarbeitete Text tritt in Kraft"
         date: "27. Juli 2026"
         text: "Die Verordnung (EU) 2026/1744 vom 8. Juli 2026, am 24. Juli im Amtsblatt veröffentlicht, tritt in Kraft. Sie schreibt Artikel 4 um: Anbieter und Betreiber ergreifen Maßnahmen, um die KI-Kompetenz ihres Personals zu fördern, ohne noch ein ausreichendes Niveau sicherstellen zu müssen."
       art50:
+        title: "Transparenz"
         date: "2. August 2026"
         text: "Artikel 50 (Transparenz) gilt."
       art50_delay:
+        title: "Kennzeichnung der Inhalte"
         date: "2. Dezember 2026"
         text: "Systeme, die synthetische Inhalte erzeugen und vor dem 2. August 2026 in Verkehr gebracht wurden, müssen die Kennzeichnung ihrer Inhalte umgesetzt haben (Artikel 50 Absatz 2)."
       high_iii:
+        title: "Hohes Risiko, Anhang III"
         date: "2. Dezember 2027"
         text: "Hochrisiko-Systeme nach Anhang III, auf dieses Datum verschoben."
       high_i:
+        title: "Hohes Risiko, Anhang I"
         date: "2. August 2028"
         text: "Hochrisiko-Systeme nach Anhang I, auf dieses Datum verschoben."
     owasp:

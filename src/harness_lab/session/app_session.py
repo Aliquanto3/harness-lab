@@ -488,6 +488,19 @@ _LIMIT_IDS = (
     "no_authentication",
     "costs_estimated",
 )
+# S29: the families the page folds them in, each limit in exactly one (test).
+_LIMIT_FAMILIES = {
+    "guardrails": ("guardrails_wrong", "guardrails_scope", "injection_indirect"),
+    "access": (
+        "tool_name_only",
+        "github_token_scope",
+        "github_token_storage",
+        "sandbox_not_isolated",
+        "screenshot_whole_screen",
+    ),
+    "demo": ("journal_not_audit", "cloud_provider", "no_authentication", "costs_estimated"),
+}
+_LIMIT_FAMILY = {limit: family for family, ids in _LIMIT_FAMILIES.items() for limit in ids}
 # Story 6 of 2026-09-30: past the connection's own delay, what its closing may take.
 MCP_LAB_CLOSE_WAIT_S = CLOSE_TIMEOUT_S + 1
 # V1 finishing (#5, 2026-10-04): past the connection's own delay, what applying its outcome on
@@ -15990,6 +16003,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def _limit_dict(self, limit_id: str) -> dict[str, str]:
         return {
             "id": limit_id,
+            "family": _LIMIT_FAMILY[limit_id],
             "statement_text": self._t(f"security.limits.{limit_id}.statement"),
             "reason_text": self._t(f"security.limits.{limit_id}.reason"),
             "production_text": self._t(f"security.limits.{limit_id}.production"),
