@@ -132,3 +132,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:13 · S3 · dev · fini, tests ciblés et 97 vérifications E2E · daef454f
 - 2026-12-29 15:13 · S3 · PR · #334 ouverte, second avis lancé (Haiku) · daef454f
 - 2026-12-29 15:13 · S19 · dev · lancé (Opus) · 08d3accf
+- 2026-12-29 15:13 · S12 · second-avis · 0 medium, 5 low ; revue lancée (Opus) · 457db454
