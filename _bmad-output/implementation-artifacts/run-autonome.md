@@ -105,3 +105,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:41 · S2 · review · passe 1 (Opus) : 1 medium corrigé (écriture des deux fichiers), mesures reproduites à l’identique sauf la mémoire (541 à 570 Mo, S3 part de 570) ; correctif minime testé, pas de passe 2 · 5ba8b3ba
 - 2026-12-29 14:41 · S2 · CI · verte · 5ba8b3ba
 - 2026-12-29 14:41 · S2 · fusion · PR #328 MERGED · 60fc7361
+- 2026-12-29 14:48 · Z1 · dev · fini : 3 échecs sur 4 corrigés (vérifications périmées par Q7 et J6) ; le 4e (Sortie cloud à 791 px en 1366 × 768) est un vrai défaut, confié à S5 · 4550d5eb
