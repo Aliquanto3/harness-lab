@@ -2234,20 +2234,148 @@ def test_dropped_by_names_the_first_setting_of_the_chain():
 def test_the_three_stages_texts_are_valid(lang):
     stages = llm_lab.load_lab_content(lang).stages
     assert stages.show_all_text and stages.input.title_text not in ("", "INPUT")
-    assert list(stages.transfo.steps.model_dump()) == [
-        "embed",
-        "attention",
-        "mlp",
-        "attention_2",
-        "mlp_2",
-        "skip",
-        "final",
-    ]
+    steps = ["sheets", "look", "compute", "layers", "hide"]  # S9
+    assert list(stages.transfo.steps.model_dump()) == steps
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert re.findall(r'\{ key: "(\w+)", draw: ', js) == steps
     assert len(stages.transfo.example_tokens) == 5
-    assert "{intervalle}" in stages.transfo.banner_hybrid_text
-    assert "{actifs}" in stages.transfo.banner_moe_text
     assert "{reglage}" in stages.output.dropped_text
     assert "{n}" in stages.input.ids_count_text.one and "{max}" in stages.input.ids_count_text.other
+
+
+# ---------- S9: the TRANSFORMATION in five steps ----------
+
+
+def _strings(tree, path=""):
+    """Every text of `tree`, by its dotted path."""
+    if isinstance(tree, str):
+        return {path: tree}
+    if isinstance(tree, list):
+        tree = dict(enumerate(tree))
+    if not isinstance(tree, dict):
+        return {}
+    found = {}
+    for key, value in tree.items():
+        found |= _strings(value, f"{path}.{key}" if path else str(key))
+    return found
+
+
+def _transfo_texts(lang: str) -> dict[str, str]:
+    return _strings(llm_lab.load_lab_content(lang).stages.transfo.model_dump())
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_five_steps_never_say_attention_nor_transformer(lang):
+    wrong = re.compile(r"attention|aufmerksam|transformer|transformeur|ve[ck]t(eu|o)r", re.I)
+    found = {path: text for path, text in _transfo_texts(lang).items() if wrong.search(text)}
+    assert found == {}
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_five_steps_quote_no_figure_nor_word_of_the_model(lang):
+    """The measures change with the witness model: a text names a place for them only."""
+    texts = {p: t for p, t in _transfo_texts(lang).items() if p.startswith("steps.")}
+    figures = {p for p, t in texts.items() if re.search(r"\d", t)}
+    assert figures == {"steps.sheets.scale_text"}  # the scale of a likeness: 1 and 0
+    words = r"Paris|Rom\b|Rome|Madrid|Londres|London|Floren|Naples|Neapel|Fran[ck]|Ital|Spa"
+    assert {p: t for p, t in texts.items() if re.search(words, t)} == {}
+
+
+@pytest.mark.parametrize("lang", ["en", "de"])
+def test_the_five_steps_fill_the_same_places_in_each_language(lang):
+    french, other = _transfo_texts("fr"), _transfo_texts(lang)
+    assert other.keys() == french.keys()  # the words' keys included
+    places = lambda text: sorted(set(re.findall(r"\{\w+\}", text)))  # noqa: E731
+    assert {p: places(t) for p, t in other.items()} == {p: places(t) for p, t in french.items()}
+
+
+def test_the_model_s_words_are_translated():
+    words = {lang: llm_lab.load_lab_content(lang).stages.transfo.words for lang in ("fr", "de")}
+    pairs = ("London", "city", "ciudad", "Monday", "dog", "Paris")
+    assert [words["fr"][w] for w in pairs] == [
+        "Londres",
+        "ville",
+        "ville",
+        "lundi",
+        "chien",
+        "Paris",
+    ]
+    assert [words["de"][w] for w in pairs] == [
+        "London",
+        "Stadt",
+        "Stadt",
+        "Montag",
+        "Hund",
+        "Paris",
+    ]
+
+
+# What the page may show untouched: names spelt the same in the three languages, French words of
+# the sentences, pieces of words, code and signs. « habit » is a piece (« habitants »,
+# "inhabitants"), not the English word: translated, it would say what was not measured.
+_SHOWN_AS_IS = {
+    *("Lyon", "Marseille", "Canberra", "paris"),
+    *("de", "De", "DE", "dé", "habit", "acers", "utenant", "hydro", "BindingUtil"),
+    *("Mon", "New", "N", "M", "Pad", "cent", "Î", "체", "(de", ".Day", ")L"),
+}
+
+
+def _displayable(document: dict) -> set[str]:
+    """Every token with a letter the five steps can show, as `llm-transfo.js` picks them: three
+    candidates per reading, and the words whose sheets are compared."""
+    readings = []
+    for phrase in document["phrases"]:
+        decisive = phrase["key_layers"]["decisive"] - 1
+        readings += [layer["after_compute"] for layer in phrase["layers"]]
+        readings += [phrase["layers"][decisive]["after_look"], phrase["output"]]
+        readings += [hidden[decisive]["candidates"] for hidden in phrase["hidden"].values()]
+    tokens = {token.strip() for reading in readings for token, _ in reading[:3]}
+    tokens |= set(document["similarity"])
+    tokens |= {word for near in document["similarity"].values() for word, _ in near}
+    return {t for t in tokens if any(c.isalpha() for c in t)}
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_word_the_steps_can_show_is_translated_or_known(lang):
+    recorded = json.loads((config.content_dir() / "llm_transformation.json").read_text("utf-8"))
+    words = llm_lab.load_lab_content(lang).stages.transfo.words
+    shown = _displayable(recorded)
+    assert {"London", "ciudad", "habit", "zdarma", "dog"} <= shown
+    assert shown - set(words) == _SHOWN_AS_IS
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert "const READ_WORDS = 3;" in js  # the three candidates counted above
+
+
+def test_the_sentences_stay_french_with_their_translation():
+    read = lambda lang: llm_lab.load_lab_content(lang).stages.transfo.phrases  # noqa: E731
+    recorded = json.loads((config.content_dir() / "llm_transformation.json").read_text("utf-8"))
+    for phrase in recorded["phrases"]:  # the same text in French: no translation shown
+        assert getattr(read("fr"), phrase["id"]).translation_text == phrase["prompt"]
+    assert read("en").italy.translation_text == "The capital of Italy is the city of"
+    assert read("de").italy.translation_text == "Die Hauptstadt von Italien ist die Stadt"
+
+
+def test_the_transformation_s_measures_are_served():
+    client = _web(booted_session(SpecialEngine()))
+    answer = client.get("/api/llm_lab/transformation")
+    assert answer.status_code == 200
+    body = answer.json()
+    assert [p["id"] for p in body["phrases"]] == ["france", "italy", "spain"]
+    assert body["phrases"][0]["layers"][26]["look"]["main"] == 5
+
+
+@pytest.mark.parametrize("broken", [None, "{", '{"phrases": [{}]}', "[]"])
+def test_unreadable_measures_leave_the_page_served(monkeypatch, tmp_path, broken):
+    content = tmp_path / "content"
+    shutil.copytree(config.content_dir(), content)
+    path = content / "llm_transformation.json"
+    path.unlink()
+    if broken is not None:
+        path.write_text(broken, encoding="utf-8")
+    client = _web(booted_session(SpecialEngine()))
+    monkeypatch.setattr(config, "content_dir", lambda: content)
+    assert client.get("/api/llm_lab/transformation").status_code == 404
+    assert client.get("/api/llm_lab").status_code == 200
 
 
 # ---------- correction C of 2026-10-05: INPUT and OUTPUT never empty (an example) ----------
@@ -2502,7 +2630,6 @@ def test_primer_steps_are_short_in_every_language(lang):
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_primer_names_the_interface_labels_exactly(lang):
     content = llm_lab.load_lab_content(lang)
-    ui = yaml.safe_load(config.content_file("ui.yaml", lang).read_text(encoding="utf-8"))
     do = " ".join(" ".join(step.do_text.split()) for step in content.primer.steps)
     essential = " ".join(content.primer.essential_text.split())
     # Each quoted gesture is a label the screen really shows.
@@ -2510,8 +2637,7 @@ def test_primer_names_the_interface_labels_exactly(lang):
         content.tokenization.button_text,
         content.tokenization.prompt_label_text,
         content.generation.button_text,
-        content.stages.show_all_text,
-        ui["common"]["diagram"]["next"],
+        content.stages.transfo.next_text.split("{pas}")[0].rstrip(" :"),  # S9: « Suivant »
         content.sampling.settings.temperature.label_text,
         content.stages.input.title_text,
         content.stages.transfo.title_text,

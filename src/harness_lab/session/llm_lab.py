@@ -324,92 +324,137 @@ class InputStage(_Strict):
     example_cloud_text: str  # an approximate tokenizer (cloud): not the model's own cut
 
 
+class TransfoSheets(StageStep):
+    """S9, step 1: each token has a sheet, and close words have sheets that look alike."""
+
+    name_text: str
+    choose_text: str
+    question_text: str
+    scale_text: str
+    start_text: str
+    read_text: str
+    need_text: str
+
+
+class TransfoLook(StageStep):
+    """Step 2: the last token's sheet takes from the words before it."""
+
+    name_text: str
+    added_text: str
+    addition_text: str
+    before_text: str
+    after_text: str
+    change_text: str
+    note_text: str  # the first token left out, the last one's look at itself not drawn
+
+
+class TransfoCompute(StageStep):
+    """Step 3: the sheet completed from what it already holds."""
+
+    name_text: str
+    added_text: str
+    before_text: str
+    after_text: str
+    changed_text: str  # the computation puts the answer first
+    kept_text: str  # it was first already
+    try_text: str
+    not_final_text: str
+    learned_text: str
+
+
+class TransfoPhases(_Strict):
+    """The spans of layers of `llm_transformation.phases`, by their key."""
+
+    start_text: str
+    words_text: str
+    cities_text: str
+    answer_text: str
+
+
+class TransfoLayers(StageStep):
+    """Step 4: the same sheet, layer after layer, read after the one chosen."""
+
+    name_text: str
+    choose_text: str
+    read_text: str
+    one_text: str
+    pair_text: str
+    range_text: str
+    phases: TransfoPhases
+
+
+class TransfoHide(StageStep):
+    """Step 5: the country, or « ville », hidden in one layer at a time."""
+
+    name_text: str
+    choose_text: str
+    button_text: str
+    headline_text: str
+    bar_text: str
+    nothing_text: str
+    hidden_text: str
+    country_effect_text: str
+    city_effect_text: str
+    note_text: str
+
+
 class TransfoSteps(_Strict):
-    embed: StageStep
-    attention: StageStep
-    mlp: StageStep
-    attention_2: StageStep
-    mlp_2: StageStep
-    skip: StageStep
-    final: StageStep
+    sheets: TransfoSheets
+    look: TransfoLook
+    compute: TransfoCompute
+    layers: TransfoLayers
+    hide: TransfoHide
 
 
-class TransfoLabels(_Strict):
-    """The canvas's texts (an illustrative drawing: the figures in it are the model's)."""
+class TransfoPhrase(_Strict):
+    """A recorded sentence (in French in every language) in the reader's words."""
 
-    tokens_text: str
-    ids_text: str
-    vectors_text: str
-    drawn_text: str
-    of_text: str
-    table_text: str
-    table_rows_text: str
-    attention_text: str
-    self_text: str
-    mlp_title_text: str
-    mlp_real_text: str
-    input_text: str
-    output_text: str
-    mlp_note_text: str
-    moe_title_text: str
-    moe_drawn_text: str
-    moe_drawn_any_text: str
-    expert_text: str
-    expert_active_text: str
-    moe_note_text: str
-    layers_text: str
-    layers_unknown_text: str
-    final_text: str
+    country_text: str
+    translation_text: str  # the sentence itself in French: the page then shows no translation
 
 
-class TransfoPanel(_Strict):
-    """The panel beside the canvas: « En vrai, pour {modèle} » and the stack of layers."""
-
-    facts_title_text: str
-    width_text: str
-    table_text: str
-    table_only_text: str
-    layers_text: str
-    layers_unknown_text: str
-    heads_text: str
-    heads_kv_text: str
-    mlp_text: str
-    moe_text: str
-    moe_any_text: str
-    stack_title_text: str
-    stack_none_text: str
-    stack_now_text: str
-    stack_hybrid_text: str
-    stack_done_text: str
-    stack_unknown_text: str
-    unknown_text: str  # no dimension read (a cloud model): in place of the facts
+class TransfoPhrases(_Strict):
+    france: TransfoPhrase
+    italy: TransfoPhrase
+    spain: TransfoPhrase
 
 
 class TransfoStage(_Strict):
-    """2 TRANSFORMATION: embeddings, layers (attention, MLP), the last vector (illustrative,
-    the real dimensions), and the banner of a hybrid or a mixture of experts (D4)."""
+    """2 TRANSFORMATION (S9): five steps on the measures recorded in the witness model
+    (`content/llm_transformation.json`), whose words and figures the page fills in."""
 
     title_text: str
     subtitle_text: str
     tag_text: str
     link_text: str  # the line down to the OUTPUT
-    steps: TransfoSteps
-    attention_alone_text: str  # one token only: it looks at itself
-    skip_unknown_text: str  # the layers' count unknown
-    moe_mlp_text: str  # appended to the MLP steps' text for a mixture of experts
-    example_text: str
-    example_tokens: list[str]  # drawn before any tokenization, said « exemple »
-    # Correction C of 2026-10-05: their ids, shown by the INPUT's example (illustrative).
+    # Correction C of 2026-10-05: the INPUT's example before any exact cut, its tokens and
+    # their ids (illustrative).
+    example_tokens: list[str]
     example_ids: list[int]
-    labels: TransfoLabels
-    panel: TransfoPanel
-    note_text: PluralText  # « {n} tokens, 8 nombres par vecteur… »
-    banner_title_text: str
-    banner_hybrid_text: str
-    banner_hybrid_any_text: str
-    banner_moe_text: str
-    banner_moe_any_text: str
-    unknown_architecture_text: str
+    source_text: str  # where the values come from: measured in advance, nothing live
+    other_text_text: str  # the INPUT's text is not this stage's sentence
+    unavailable_text: str
+    walk_label_text: str
+    country_label_text: str
+    prev_text: str
+    next_text: str
+    restart_text: str
+    phrase_label_text: str
+    sheet_title_text: str
+    sheet_label_text: str
+    before_text: str
+    after_text: str
+    word_text: str  # a word of a reading: « Londres (London) »
+    sheet_word_text: str  # a word whose sheet is compared: « dog (chien) »
+    no_space_text: str
+    blank_text: str  # a token of blanks or zero-width characters only
+    broken_text: str  # a token that cuts a character in two
+    city_word_text: str
+    added_text: str  # the readings between the layers are added for the page
+    fragments_text: str
+    phrases: TransfoPhrases
+    words: dict[str, str]  # the model's words, by the token without its spaces
+    steps: TransfoSteps
 
     @model_validator(mode="after")
     def _ids_match_tokens(self) -> TransfoStage:

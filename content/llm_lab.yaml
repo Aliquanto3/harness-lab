@@ -110,7 +110,7 @@ sections:
 
 # Lot 6 du 2026-10-04 : la boucle du modèle en trois étapes empilées, à la place des sections
 # 1 et 2 (EXPERIENCE.md du lot 6, tableau Voice and Tone). INPUT et OUTPUT sont réels (lus
-# dans le moteur), la TRANSFORMATION est illustrative : seules ses dimensions sont lues.
+# dans le moteur), la TRANSFORMATION montre des mesures enregistrées (S9).
 stages:
   show_all_text: "Tout montrer"
   input:
@@ -159,135 +159,204 @@ stages:
       Pour votre texte, HarnessLab donne seulement l'estimation ci-contre.
   transfo:
     title_text: "Transformation"
-    subtitle_text: "les nombres traversent les couches (les étages de calcul) du modèle"
-    tag_text: "Illustratif · vraies dimensions"
-    link_text: "le vecteur du dernier token est comparé à tout le vocabulaire"
-    steps:
-      embed:
-        title_text: "Embeddings : chaque identifiant va chercher sa ligne"
-        text_text: >-
-          La table d'embedding a une ligne par token du vocabulaire. L'identifiant choisit sa
-          ligne : un vecteur de nombres appris à l'entraînement, qui code ce que le modèle
-          « sait » du token, seul, sans contexte. Un même token a le même vecteur dans toutes
-          les phrases.
-      attention:
-        title_text: "Couche 1 · attention : les tokens se regardent"
-        text_text: >-
-          Chaque token regarde les tokens qui le précèdent et y prend ce qui le concerne. Ici,
-          {dernier} (le dernier) regarde surtout {cible} : le trait le plus épais. Son vecteur
-          change : il sait maintenant de quoi on parle.
-      mlp:
-        title_text: "Couche 1 · MLP : chaque token, seul, passe dans un réseau plus large"
-        text_text: >-
-          Le MLP (perceptron multicouche) est un petit réseau de neurones. Le vecteur y
-          passe : il s'élargit (plus de neurones),
-          quelques neurones s'allument, puis il revient à sa taille. C'est là que le modèle
-          ajoute des connaissances apprises. Le même réseau s'applique à chaque token,
-          séparément.
-      attention_2:
-        title_text: "Couche 2 · attention"
-        text_text: >-
-          Même opération, avec d'autres poids : chaque couche apprend à chercher autre chose
-          (la grammaire, le sens, ce qui vient d'être dit…).
-      mlp_2:
-        title_text: "Couche 2 · MLP"
-        text_text: "Même opération, avec un autre réseau."
-      skip:
-        title_text: "… et ainsi de suite, couche après couche"
-        text_text: >-
-          Les vecteurs traversent les {couches} couches du modèle, chacune faisant attention
-          puis MLP. Chaque couche ajoute un peu au vecteur sans effacer ce qu'il portait.
-      final:
-        title_text: "Le vecteur du dernier token part vers la Sortie"
-        text_text: >-
-          Seul le vecteur du dernier token sert à prédire la suite : il résume tout ce qui
-          précède. Il est comparé à chaque token du vocabulaire (étape 3).
-    attention_alone_text: >-
-      Chaque token regarde les tokens qui le précèdent et y prend ce qui le concerne. Ici,
-      {dernier} est seul : il ne peut regarder que lui-même.
-    skip_unknown_text: >-
-      Les vecteurs traversent toutes les couches du modèle, chacune faisant attention puis
-      MLP. Chaque couche ajoute un peu au vecteur sans effacer ce qu'il portait.
-    moe_mlp_text: >-
-      Ici, le MLP est un mélange d'experts : un routeur choisit quelques petits réseaux (les
-      experts) parmi beaucoup, et seuls ceux-là calculent.
-    example_text: "exemple : découpez un texte, ses vrais tokens remplaceront ceux-ci"
+    subtitle_text: "ce que chaque couche (un étage de calcul) fait de la phrase"
+    tag_text: "Mesuré à l'avance · pas en direct"
+    link_text: "la fiche du dernier token est comparée à tout le vocabulaire"
+    # L'exemple de l'Entrée tant qu'aucun découpage exact n'existe : ses tokens, ses identifiants.
     example_tokens: ["Bonjour", ",", " comment", " allez", "-vous"]
     example_ids: [81581, 11, 3681, 70593, 45844]  # d'illustration, un par token
-    labels:
-      tokens_text: "Tokens"
-      ids_text: "Identifiants"
-      vectors_text: "Vecteurs"
-      drawn_text: "{n} nombres dessinés"
-      of_text: "sur {dimension}"
-      table_text: "Table d'embedding"
-      table_rows_text: "{vocabulaire} lignes × {dimension}"
-      attention_text: >-
-        Dessiné : ce que {dernier} regarde, pour une seule tête d'attention (une couche
-        regarde de plusieurs façons en parallèle, une par tête ; en vrai : {tetes}, chaque
-        token fait de même).
-      self_text: "{p} lui-même"
-      mlp_title_text: "MLP · {entree} → {cachee} → {entree} neurones"
-      mlp_real_text: "en vrai : {mlp}"
-      input_text: "entrée"
-      output_text: "sortie"
-      mlp_note_text: "Dessiné pour le dernier token ; chaque autre token passe, seul, dans le même réseau."
-      moe_title_text: "Routeur → 2 experts actifs"
-      moe_drawn_text: "6 dessinés ; en vrai {actifs} sur {experts}"
-      moe_drawn_any_text: "6 dessinés ; en vrai {experts} experts"
-      expert_text: "expert {n}"
-      expert_active_text: "expert {n} · actif"
-      moe_note_text: >-
-        Dessiné pour le dernier token ; pour chaque autre token, le routeur choisit d'autres
-        experts.
-      layers_text: "couche 3 … couche {couches} : attention puis MLP, chaque fois"
-      layers_unknown_text: "couche 3 … dernière couche : attention puis MLP, chaque fois"
-      final_text: "vers la Sortie : comparé aux {vocabulaire} tokens du vocabulaire"
-    panel:
-      facts_title_text: "En vrai, pour {modele}"
-      width_text: "vecteurs de {dimension} nombres"
-      table_text: "table d'embedding : {vocabulaire} × {dimension}, soit {parametres} de nombres appris"
-      table_only_text: "table d'embedding : {vocabulaire} × {dimension}"
-      layers_text: "{couches} couches, chacune : attention ({tetes}) puis MLP ({mlp})"
-      layers_unknown_text: "chaque couche : attention ({tetes}) puis MLP ({mlp})"
-      heads_text: "{tetes} têtes d'attention"
-      heads_kv_text: "{tetes} têtes d'attention, {kv} K/V (têtes de clés et de valeurs, partagées entre elles)"
-      mlp_text: "{dimension} → {largeur} → {dimension}"
-      moe_text: "{experts} experts de {dimension} → {largeur} → {dimension}, {actifs} actifs par token"
-      moe_any_text: "{experts} experts de {dimension} → {largeur} → {dimension}"
-      stack_title_text: "Couches du modèle"
-      stack_none_text: "aucune couche traversée pour l'instant"
-      stack_now_text: "couche {n} sur {couches}"
-      stack_hybrid_text: "couche {n} sur {couches} · plein : attention complète, tirets : récurrente"
-      stack_done_text: "{couches} couches traversées"
-      stack_unknown_text: "nombre de couches inconnu pour ce modèle"
-      unknown_text: "Dimensions inconnues pour ce modèle : HarnessLab ne peut pas les lire."
-    note_text:
-      one: >-
-        Le moteur n'expose ni les poids d'attention ni les états cachés : {n} token, 8 nombres
-        par vecteur et une poignée de neurones montrent la forme du calcul ; les couleurs sont
-        inventées, les chiffres du panneau sont ceux du modèle.
-      other: >-
-        Le moteur n'expose ni les poids d'attention ni les états cachés : {n} tokens, 8 nombres
-        par vecteur et une poignée de neurones montrent la forme du calcul ; les couleurs sont
-        inventées, les chiffres du panneau sont ceux du modèle.
-    banner_title_text: "Schéma simplifié, inexact pour cette architecture."
-    banner_hybrid_text: >-
-      {modele} est hybride : seule une couche sur {intervalle} fait de l'attention complète ;
-      les autres sont des couches récurrentes (un état de taille fixe), dessinées ici comme des
-      couches d'attention.
-    banner_hybrid_any_text: >-
-      {modele} est hybride : une partie de ses couches, ou toutes, sont des couches
-      récurrentes (un état de taille fixe), dessinées ici comme des couches d'attention.
-    banner_moe_text: >-
-      Le MLP de {modele} est un mélange d'experts : pour chaque token, un routeur choisit
-      {actifs} experts sur {experts}. Le schéma en dessine 6, dont 2 actifs.
-    banner_moe_any_text: >-
-      Le MLP de {modele} est un mélange de {experts} experts : pour chaque token, un routeur en
-      choisit quelques-uns. Le schéma en dessine 6, dont 2 actifs.
-    unknown_architecture_text: >-
-      Architecture non lue pour ce modèle : schéma par défaut du transformeur décodeur dense
-      (l'architecture la plus courante des LLM).
+    # S9 : cinq pas sur des mesures enregistrées (content/llm_transformation.json). Tout nombre et
+    # tout mot du modèle cité ici arrive par une accolade : il est lu dans ce fichier. Vocabulaire :
+    # « fiche », « regarder », « calculer » ; les noms techniques n'apparaissent pas dans les pas.
+    source_text: >-
+      Valeurs mesurées à l'avance, le {date}, dans {modele}, le modèle témoin (fichier
+      {fichier}), sur trois phrases fixes. Rien n'est calculé en direct ici, et le modèle actif
+      n'y change rien.
+    other_text_text: >-
+      Le texte de l'étape 1 est différent : cette étape garde ses propres phrases, les seules
+      mesurées à l'avance.
+    unavailable_text: >-
+      Les mesures de cette étape ne peuvent pas être lues (content/llm_transformation.json). Le
+      reste de la page fonctionne.
+    walk_label_text: "Les pas de la Transformation"
+    country_label_text: "Le pays :"
+    prev_text: "Précédent"
+    next_text: "Suivant : {pas}"
+    restart_text: "Revenir au premier pas"
+    phrase_label_text: "Phrase : {phrase}"
+    sheet_title_text: "Fiche de {dernier} : les {n} premiers nombres sur {largeur}"
+    sheet_label_text: "Extrait de la fiche de {dernier}"
+    before_text: "Avant"
+    after_text: "Après"
+    word_text: "{traduction} ({mot})"
+    sheet_word_text: "{mot} ({traduction})"
+    no_space_text: "{mot}, sans espace devant"
+    blank_text: "(blanc)"
+    broken_text: "(caractère incomplet)"
+    city_word_text: "ville"
+    added_text: >-
+      En vrai, le modèle ne lit la fiche qu'une fois, après la couche {couches} : les lectures
+      intermédiaires sont ajoutées pour cette page.
+    fragments_text: >-
+      Un token n'est pas toujours un mot entier : certaines lignes sont des morceaux de mots ou des
+      signes.
+    phrases:
+      france:
+        country_text: "France"
+        translation_text: "La capitale de la France est la ville de"
+      italy:
+        country_text: "Italie"
+        translation_text: "La capitale de l'Italie est la ville de"
+      spain:
+        country_text: "Espagne"
+        translation_text: "La capitale de l'Espagne est la ville de"
+    # Les mots du modèle, dans la langue de la page ; un mot inchangé s'affiche seul.
+    words:
+      London: "Londres"
+      Paris: "Paris"
+      Rome: "Rome"
+      Madrid: "Madrid"
+      Florence: "Florence"
+      Naples: "Naples"
+      Milan: "Milan"
+      Barcelona: "Barcelone"
+      France: "France"
+      Québec: "Québec"
+      city: "ville"
+      City: "Ville"
+      cities: "villes"
+      town: "ville"
+      ciudad: "ville"
+      capitals: "capitales"
+      centre: "centre"
+      Centre: "Centre"
+      neighbourhood: "quartier"
+      Birth: "Naissance"
+      births: "naissances"
+      redirects: "redirige"
+      zdarma: "gratuit"
+      vida: "vie"
+      Monday: "lundi"
+      Tuesday: "mardi"
+      dog: "chien"
+      cat: "chat"
+      king: "roi"
+      blue: "bleu"
+      bread: "pain"
+    steps:
+      sheets:
+        name_text: "Des fiches"
+        title_text: "Chaque morceau de mot devient une fiche"
+        text_text: >-
+          Le modèle ne manipule pas des mots, mais des nombres. Il remplace chaque morceau de mot
+          (token) par une fiche : une liste de {largeur} nombres, réglée pendant l'entraînement. Un
+          nombre seul ne veut rien dire. Ce qui compte, c'est que des mots proches ont des fiches
+          qui se ressemblent.
+        choose_text: "Choisir un mot"
+        question_text: "À quelles fiches ressemble celle de {mot} ?"
+        scale_text: >-
+          1 : fiches identiques. Autour de 0 : aucune ressemblance. Mesuré dans le modèle, qui
+          connaît surtout l'anglais.
+        start_text: >-
+          Pour écrire la suite de la phrase, le modèle ne lit que la dernière fiche, celle de
+          {dernier}. Au départ, elle ne dit rien sur {pays} : impossible de trouver la bonne ville.
+        read_text: >-
+          Lire la fiche, c'est la comparer à une liste de référence : une série de nombres par token
+          connu du modèle. Plus un token lui correspond, plus il a de chances d'être écrit.
+        need_text: >-
+          Il faut donc que {pays} arrive jusqu'à cette fiche. C'est le travail des {couches}
+          couches. Chacune fait deux gestes : regarder les mots précédents, puis calculer à partir
+          de sa propre fiche.
+      look:
+        name_text: "Regarder"
+        title_text: "Premier geste : regarder les autres mots"
+        text_text: >-
+          Voici la couche {couche}. La fiche de {dernier} va chercher des informations dans les
+          fiches des mots précédents. Plus le trait est épais, plus elle en prend. Ici, le plus
+          épais vient de {cible} : {p} du regard, sans compter le tout premier token.
+        added_text: "Ce qu'elle a pris"
+        addition_text: >-
+          Regardez seulement l'addition : rien n'est remplacé, la couche ajoute des nombres à la
+          fiche.
+        before_text: "Lue avant"
+        after_text: "Lue après avoir regardé"
+        change_text: >-
+          Avant ce geste, {avant} était en tête, à {p_avant}. Après, c'est {apres}, à {p_apres}.
+        note_text: >-
+          Pour les curieux : la couche regarde de {tetes} façons à la fois, le trait en donne la
+          moyenne. Le tout premier token reçoit à lui seul {p} du regard, un effet courant qui ne
+          renseigne pas sur la phrase : il est laissé de côté, dans le dessin et dans les
+          pourcentages. Le regard de {dernier} sur lui-même compte, mais n'est pas dessiné.
+      compute:
+        name_text: "Calculer"
+        title_text: "Second geste : calculer, seul"
+        text_text: >-
+          Toujours la couche {couche}. Cette fois, {dernier} ne regarde plus personne. Un calcul
+          appris pendant l'entraînement part de ce que la fiche contient déjà et lui ajoute d'autres
+          nombres.
+        added_text: "Ce que le calcul ajoute"
+        before_text: "Lue avant le calcul"
+        after_text: "Lue après"
+        changed_text: >-
+          Après le premier geste, la fiche menait surtout à {premier} et {second}. Après le second,
+          {reponse} passe devant, à {p}.
+        kept_text: >-
+          Avec {pays}, {reponse} était déjà en tête après le premier geste, à {p_avant}, et y reste
+          après le calcul, à {p_apres}.
+        try_text: "Choisissez {autre} pour voir ce second geste changer la réponse."
+        not_final_text: >-
+          Ce n'est pas encore la réponse finale : la fiche change encore jusqu'à la couche
+          {couches}, et {reponse} finit à {p}.
+        learned_text: >-
+          Personne n'a écrit cette réponse dans le programme : elle vient de réglages trouvés
+          pendant l'entraînement.
+      layers:
+        name_text: "{couches} fois"
+        title_text: "La même fiche, complétée {couches} fois"
+        text_text: >-
+          Toutes les couches font ces deux gestes, chacune avec ses propres réglages. La réponse lue
+          change parce que la fiche a changé entre deux lectures. La façon de la lire, elle, reste la
+          même.
+        choose_text: "Choisissez une couche pour lire la fiche à cet endroit"
+        read_text: "Fiche lue après la couche {couche}"
+        one_text: "Couche {de}"
+        pair_text: "Couches {de} et {a}"
+        range_text: "Couches {de} à {a}"
+        phases:
+          start_text: >-
+            La lecture redonne surtout {dernier} lui-même, ou des morceaux sans rapport avec la
+            phrase.
+          words_text: >-
+            Des mots pour « ville » apparaissent, souvent en anglais. La lecture reste hésitante.
+          cities_text: >-
+            Des noms de grandes villes arrivent, mais la bonne n'est pas encore en tête : c'est
+            {tete}.
+          answer_text: >-
+            La bonne ville passe en tête : {reponse}, à {p} à la sortie. Le pas suivant teste ce que
+            le pays y change.
+      hide:
+        name_text: "Le test"
+        title_text: "Et si on lui cache un mot ?"
+        text_text: >-
+          On empêche {dernier} de regarder {mot} à une seule couche, puis on laisse le calcul finir.
+          Chaque barre donne la probabilité finale de {reponse} selon la couche où le mot est caché.
+        choose_text: "Choisir le mot caché"
+        button_text: "Cacher {mot}"
+        headline_text: >-
+          Probabilité finale de {reponse} : {p} sans rien cacher, {p_cache} si le mot est caché à la
+          couche {couche}
+        bar_text: "Caché à la couche {couche} : {p}"
+        nothing_text: "Rien de caché"
+        hidden_text: "{mot} caché à la couche {couche}"
+        country_effect_text: >-
+          Quand le pays est caché à la couche {couche}, {reponse} tombe de {p} à {p_cache}. Caché à
+          une autre couche, {reponse} reste entre {min} et {max}. Dans ce modèle et pour cette
+          phrase, c'est donc à la couche {couche} que regarder le pays compte le plus.
+        city_effect_text: >-
+          Quelle que soit la couche, {reponse} reste entre {min} et {max}, pour {p} sans rien
+          cacher : aucune couche n'est décisive. Dans ce test, cacher ce mot change bien moins la
+          réponse que cacher le pays à la couche {couche}.
+        note_text: "Une phrase d'un autre genre ou un autre modèle pourrait donner une autre couche décisive."
   output:
     title_text: "Sortie"
     subtitle_text: "du vecteur au token suivant"
@@ -650,11 +719,11 @@ primer:
       remember_text: "Le modèle ne lit pas des lettres : il lit des numéros de tokens."
     - title_text: "Des nombres traversent le modèle"
       minutes: 5
-      see_text: "Le trajet simplifié des numéros dans les couches du modèle."
+      see_text: "Ce que les couches du modèle font d'une phrase, mesuré à l'avance dans un petit modèle."
       do_text: >-
-        Dans « Transformation », cliquez sur « Étape suivante » jusqu'à la fin, ou sur
-        « Tout montrer ».
-      remember_text: "Chaque couche transforme les nombres. Ce schéma est une illustration."
+        Dans « Transformation », cliquez sur « Suivant » jusqu'au dernier pas, puis changez de
+        pays.
+      remember_text: "Chaque couche regarde les mots précédents, puis calcule. La réponse n'est lue qu'à la fin."
     - title_text: "Le mot suivant est tiré au sort"
       minutes: 8
       see_text: "Les mots les plus probables après votre texte, avec leur chance d'être tirés."

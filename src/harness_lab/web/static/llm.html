@@ -136,8 +136,8 @@
     <div id="llm-panel-inside" role="tabpanel" data-tab="inside" aria-labelledby="llm-tab-inside">
     <!-- Lot 6 (2026-10-04): the model's loop in three stacked stages, each whole on the screen
          (EXPERIENCE.md and DESIGN.md of lot 6), in place of sections 1 and 2. INPUT and OUTPUT
-         are real (read in the engine), the TRANSFORMATION is illustrative (its dimensions
-         read). The ids the tests and the E2E read are kept on the new elements. -->
+         are real (read in the engine), the TRANSFORMATION shows measures recorded in
+         advance (S9). The ids the tests and the E2E read are kept on the new elements. -->
     <section class="llm-stage" id="stage-input" aria-labelledby="stage-input-title">
       <header class="llm-stage-head">
         <span class="llm-stage-num" aria-hidden="true">1</span>
@@ -178,31 +178,38 @@
     </section>
     <p class="llm-stage-link" data-text="stages.input.link_text"></p>
 
+    <!-- S9: five steps on recorded measures (llm-transfo.js); S10 adds the film as step 6 in the
+         same walk. -->
     <section class="llm-stage" id="stage-transfo" aria-labelledby="stage-transfo-title">
       <header class="llm-stage-head">
         <span class="llm-stage-num" aria-hidden="true">2</span>
         <h2 class="llm-stage-title" id="stage-transfo-title"><span data-text="stages.transfo.title_text">Transformation</span> <small data-text="stages.transfo.subtitle_text"></small></h2>
-        <span class="llm-stage-tag is-illustrative" data-text="stages.transfo.tag_text"></span>
-        <div class="llm-stage-stepper" id="transfo-stepper"></div>
+        <span class="llm-stage-tag is-recorded" data-text="stages.transfo.tag_text"></span>
       </header>
-      <p class="llm-banner" id="transfo-banner" hidden></p>
-      <div class="llm-transfo" id="embedding-diagram">
-        <div class="llm-transfo-canvas">
-          <svg id="transfo-svg" viewBox="0 0 820 420" role="img" aria-labelledby="transfo-step-title"></svg>
+      <p class="llm-note" id="transfo-error" role="alert" hidden></p>
+      <div id="transfo-stage" hidden>
+        <p class="llm-note" id="transfo-source"></p>
+        <p class="llm-note" id="transfo-other" hidden></p>
+        <div class="llm-transfo-top">
+          <div class="llm-transfo-walk" id="transfo-walk" role="group" aria-labelledby="transfo-walk-label"></div>
+          <span class="llm-sr-only" id="transfo-walk-label" data-text="stages.transfo.walk_label_text"></span>
+          <div class="llm-transfo-country">
+            <span class="llm-label" id="transfo-country-label" data-text="stages.transfo.country_label_text"></span>
+            <div class="llm-transfo-choices" id="transfo-countries" role="group" aria-labelledby="transfo-country-label"></div>
+          </div>
         </div>
-        <div class="llm-transfo-panel">
-          <p class="llm-transfo-example" id="transfo-example" hidden></p>
-          <h3 class="llm-transfo-step-title" id="transfo-step-title"></h3>
-          <p class="llm-transfo-step-text" id="transfo-step-text" aria-live="polite"></p>
-          <div class="llm-transfo-facts" id="transfo-facts"></div>
-          <p class="llm-label" data-text="stages.transfo.panel.stack_title_text"></p>
-          <div class="llm-layer-stack" id="transfo-stack" aria-hidden="true"></div>
-          <p class="llm-transfo-legend" id="transfo-stack-legend"></p>
-          <p class="llm-transfo-legend" id="transfo-unknown" hidden></p>
-          <p class="llm-transfo-legend" id="embedding-source"></p>
+        <h3 class="llm-transfo-step-title" id="transfo-step-title" tabindex="-1"></h3>
+        <p class="llm-transfo-step-text" id="transfo-step-text"></p>
+        <div class="llm-transfo-phrase" id="transfo-phrase" role="region" tabindex="0"></div>
+        <p class="llm-note" id="transfo-translation"></p>
+        <div class="llm-transfo-view" id="transfo-view"></div>
+        <div class="llm-transfo-nav">
+          <button type="button" class="llm-button-secondary" id="transfo-prev" data-text="stages.transfo.prev_text"></button>
+          <button type="button" class="llm-button-primary" id="transfo-next"></button>
         </div>
+        <p class="llm-sr-only" id="transfo-status" role="status"></p>
       </div>
-      <p class="llm-stage-caption is-note" id="transfo-note"></p>
+      <!-- S10: « Pour aller plus loin », folded, goes here, under the steps. -->
     </section>
     <p class="llm-stage-link" data-text="stages.transfo.link_text"></p>
 

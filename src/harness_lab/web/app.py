@@ -60,6 +60,7 @@ from harness_lab.session.app_session import (
     UndoRefused,
 )
 from harness_lab.session.diagnostic import DiagnosticSession, Refused, UnknownProvider
+from harness_lab.session.llm_transformation import load_transformation
 from harness_lab.trace import otel as trace_otel
 from harness_lab.trace.envelope import Envelope
 from harness_lab.trace.journal import get_journal
@@ -736,6 +737,15 @@ def create_app(
         """Story 29 (AD-1): the screen's texts, the active model, the session's state and the
         journal's tip; the page then streams from `seq`."""
         return shown(app_session.lab_state())
+
+    @app.get("/api/llm_lab/transformation")
+    def api_llm_lab_transformation() -> dict[str, object]:
+        """S9 (AD-1): the measures of the « Transformation » step, recorded in advance in the
+        witness model; 404 when the file cannot be read, the rest of the page still works."""
+        try:
+            return load_transformation()
+        except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+            raise HTTPException(status_code=404, detail=type(exc).__name__) from None
 
     @app.post("/api/intentions/llm_tokenize")
     def llm_tokenize(intention: LlmTokenizeIntention) -> dict[str, str]:
