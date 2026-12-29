@@ -534,10 +534,16 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   l'appel. « Arrêter » interrompt. Pendant la génération, l'atelier attend ; sa conversation n'en
   reçoit rien, et l'état du moteur est restauré pour le tour suivant. Une page rechargée pendant une
   réponse ne la montre pas en partie : renvoyez le prompt.
-- **C. Raisonnement.** « Raisonner avant de répondre », coché ici avant « Envoyer ce prompt »,
-  s'active quand le modèle sait raisonner (grisé avec la raison sinon, verrouillé pour un modèle
-  qui raisonne toujours) ; la réflexion et la réponse s'affichent dans deux couloirs, avec la
-  réserve de 1 536 tokens et, en local, la coupe du harnais au budget de réflexion.
+- **C. Raisonnement.** « Comparer sans et avec réflexion » pose deux fois au modèle actif le texte
+  de la partie B : sans réflexion puis avec, avec les mêmes réglages de tirage (seuls changent la
+  réflexion et la réserve de sortie, 1 536 tokens quand le modèle raisonne). Deux colonnes, l'une
+  sous l'autre sur un écran étroit, montrent la réflexion, la réponse, les tokens (des fragments
+  pour un modèle cloud) et la durée ; ce qui n'a pas été mesuré est dit. Le bouton est grisé, avec
+  la raison, pour un modèle qui raisonne toujours ou jamais. Un modèle cloud annonce deux appels
+  payants (ou un prix non déclaré) avant le clic. « Arrêter » garde la première réponse et dit que
+  la seconde n'a pas eu lieu ; une erreur d'un côté laisse l'autre. Une réflexion écrite malgré la
+  consigne est montrée. En local, le harnais coupe la réflexion au budget. Une page rechargée ou un
+  autre onglet ne montre pas une comparaison en cours.
 - **D. Imposer le format.** La démonstration de sortie structurée : la même demande, libre puis
   contrainte par une grammaire GBNF, côte à côte.
 

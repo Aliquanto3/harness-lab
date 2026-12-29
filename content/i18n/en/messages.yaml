@@ -576,7 +576,7 @@ session:
         min_p: min-p
       by_provider: "Set by {provider}: HarnessLab sends no sampling setting."
       not_settable: "{names} cannot be set at {provider}."
-      with_reasoning: "{provider} refuses temperature and top-p while the model thinks: HarnessLab sends no sampling setting. Turn off “Reason before answering” to set them."
+      with_reasoning: "{provider} refuses temperature and top-p while the model thinks: HarnessLab then sends no sampling setting."
       no_api: "{label} cannot be set at {provider}: the OpenAI-compatible API does not provide for it."
       not_declared: "{label} cannot be set at {provider}: the model does not declare it (sampling) in the configuration; the provider keeps its value."
       defaults: "Harness values: {values}"
@@ -614,6 +614,8 @@ session:
     send_cost:
       priced: "One paid call: its cost shows after the answer. Session spending cap: {cap}."
       unpriced: "One call to the provider. This model declares no price: HarnessLab does not figure its cost and the session's spending cap does not count it."
+      twice_priced: "Two paid calls: each cost shows after its answer. Session spending cap: {cap}."
+      twice_unpriced: "Two calls to the provider. This model declares no price: HarnessLab does not figure their cost and the session's spending cap does not count them."
     twice_zero:
       identical_local: "Identical: the two answers are the same, word for word. That is expected: at temperature 0, the model always takes the most likely word."
       identical_cloud: "Identical: the two answers are the same, word for word, for these two calls."

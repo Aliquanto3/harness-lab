@@ -2880,3 +2880,78 @@ def test_part_b_names_its_button_and_part_a_its_blocks(lang):
     assert len(set(names)) == 4
     assert "{duree}" in content.loading.together_text
     assert "{max}" in content.reading.too_long_text
+
+
+# ---------- S8: part C, the same question without thinking then with it ----------
+
+
+def _compare_reasoning(session, **values) -> tuple[str, list]:
+    ids: list[str] = []
+    events = _lab(
+        session,
+        lambda: ids.append(session.llm_compare("Combien ?", SCREEN, SCREEN, **values)),
+    )
+    return ids[0], events
+
+
+def test_s8_a_reads_without_reasoning_and_b_with_it():
+    engine, session = _reasoning_session("Je réfléchis.\n</think>\n\nRéponse.")
+    engine.outputs = [engine.output] * len(engine.calls) + ["Réponse.", engine.output]
+    request_id, events = _compare_reasoning(session, reasoning=False, reasoning_b=True)
+    started = [e.payload for e in events if e.kind == "llm_generation_started"]
+    assert [s["request_id"] for s in started] == [f"{request_id}.a", f"{request_id}.b"]
+    assert [s["reasoning"] for s in started] == [False, True]
+    assert [s["reserve"] for s in started] == [512, 1536]
+    assert started[0]["sampling"] == started[1]["sampling"]
+    ended = [e.payload for e in events if e.kind == "llm_generation_ended"]
+    assert ended[0]["reasoning_tokens"] == 0 and ended[0]["answer_tokens"] > 0
+    assert ended[1]["reasoning_tokens"] > 0 and ended[1]["answer_tokens"] > 0
+    channels = [
+        {e.payload["channel"] for e in events if e.kind == "llm_token" and e.step_id == step}
+        for step in (f"{request_id}.a", f"{request_id}.b")
+    ]
+    assert channels == [{"text"}, {"reasoning", "text"}]
+
+
+@pytest.mark.parametrize("reasoning", [False, True])
+def test_s8_without_reasoning_b_both_sides_reason_as_a(reasoning):
+    _, session = _reasoning_session("Oui.")
+    _, events = _compare_reasoning(session, reasoning=reasoning)
+    started = [e.payload["reasoning"] for e in events if e.kind == "llm_generation_started"]
+    assert started == [reasoning, reasoning]
+
+
+def test_s8_reasoning_b_alone_is_refused_by_a_model_that_cannot_reason():
+    session = booted_session(FakeEngine())
+    with pytest.raises(SendRefused):
+        session.llm_compare("Bonjour", SCREEN, SCREEN, reasoning_b=True)
+    assert session.state == "idle"
+    client = _web(session)
+    good = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
+    body = {"prompt": "Bonjour", "sampling_a": good, "sampling_b": good, "reasoning_b": True}
+    refused = client.post("/api/intentions/llm_compare", json=body, headers=ORIGIN)
+    assert refused.status_code == 409
+
+
+def test_s8_cloud_says_two_paid_calls_before_the_click():
+    provider = Provider(sse(delta(content="Oui."), delta("stop")))
+    priced = _cloud_session("groq", provider).lab_state()["compare_cost_text"]
+    assert priced.startswith("Deux appels payants") and "Plafond de dépense" in priced
+    unpriced = _cloud_session("gemma", provider).lab_state()["compare_cost_text"]
+    assert (
+        unpriced.startswith("Deux appels au fournisseur") and "ne déclare pas de prix" in unpriced
+    )
+    assert booted_session(FakeEngine()).lab_state()["compare_cost_text"] is None
+
+
+def test_s8_part_c_has_one_button_and_two_columns():
+    page = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    part = page.split('id="sec-reasoning"', 1)[1].split('id="sec-structured"', 1)[0]
+    assert 'id="reasoning-toggle"' not in page
+    for wanted in ("twice-button", "twice-stop-button", "twice-status", "twice-a", "twice-b"):
+        assert f'id="{wanted}"' in part, wanted
+    # The reflection before the answer, in each column.
+    for column in part.split('id="twice-a"', 1)[1].split('id="twice-b"'):
+        assert column.index("twice-thought") < column.index("twice-answer")
+    script = (_STATIC_DIR / "llm.js").read_text(encoding="utf-8")
+    assert "reasoning: false,\n    reasoning_b: true," in script

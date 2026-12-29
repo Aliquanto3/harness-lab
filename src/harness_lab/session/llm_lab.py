@@ -226,11 +226,29 @@ class LoadingText(_Strict):
 
 
 class ReasoningText(_Strict):
-    toggle_text: str
+    button_text: str
+    same_text: str
+    without_text: str
+    with_text: str
+    question_text: str
+    not_asked_text: str
+    despite_text: str
+    none_received_text: str
+    waiting_text: str
+    not_run_text: str
+    no_answer_text: str
+    figures_text: str
+    none_text: str
+    unmeasured_text: str
+    running_text: str
+    first_done_text: str
+    done_text: str
+    stopped_text: str
+    failed_text: str
+    sampling_differs_text: str
     always_text: str
     thinking_text: str
     answer_text: str
-    empty_text: str
     count_text: PluralText  # correctif nuit du 2026-10-01
     fragments_count_text: PluralText
     reserve_text: PluralText
