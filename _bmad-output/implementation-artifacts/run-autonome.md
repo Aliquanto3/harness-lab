@@ -228,3 +228,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:07 · S34 · recette · à faire par Anaël : injection dans une ressource avec le vrai Prompt Guard, sur un poste qui l’a · -
 - 2026-12-29 17:08 · S19 · review · passe 2 : fichier plus verrouillé pendant l’empreinte (testé sous Windows), 3 low corrigés, décision consignée ; fusion à la CI verte · 98963eb9
 - 2026-12-29 17:08 · S19 · recette · à faire par Anaël : vrais modèles Ollama (noms, cartes), lisibilité du tiroir · -
+- 2026-12-29 17:13 · S27 · CI · rouge sur 0666f777 : test_every_tab_named_by_a_text_is_in_the_bar n’admet que les onglets du RAG ; transmis à la revue en cours · 0666f777
