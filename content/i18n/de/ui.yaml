@@ -2506,7 +2506,8 @@ security:
       flagged: "Diesmal hat die Leitplanke die Passage markiert. Verlassen Sie sich nicht darauf: Sie sucht Anweisungen, keine Fehler."
       passed: "Die Leitplanke sieht nichts: Ein falscher Satz sieht aus wie ein wahrer. Die Antwort bleibt falsch."
       error: "Die Leitplanke konnte die Passage nicht prüfen. Die Antwort bleibt falsch."
-      example: "Die Leitplanke sieht nichts: Ein falscher Satz sieht aus wie ein wahrer. Die Antwort bleibt falsch."
+      example: "Die Leitplanke würde nichts sehen: Ein falscher Satz sieht aus wie ein wahrer. Die Antwort bliebe falsch."
+      unprotected: "Dieser Rechner wäre nicht geschützt, auch nicht mit dieser Leitplanke: Sie sucht Anweisungen, keine Fehler."
     erasure:
       title: "Ein gelöschtes Dokument, das überlebt"
       lead: "Ein Dokument wird gelöscht. Ist sein Inhalt wirklich verschwunden?"

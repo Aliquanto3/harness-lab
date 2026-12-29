@@ -507,13 +507,19 @@ def test_no_protection_is_announced_when_the_guardrail_is_not_loaded():
     assert texts["injection"]["example"] == (
         "Le garde-fou repérerait le passage et l'écarterait. La réponse serait juste."
     )
-    for text in (texts["poisoning"]["example"], texts["poisoning"]["passed"]):
-        assert "ne voit rien" in text and "La réponse reste fausse." in text
+    # Obtained here: indicative. Recorded: conditional, and this computer said unprotected too.
+    assert "ne voit rien" in texts["poisoning"]["passed"]
+    assert "La réponse reste fausse." in texts["poisoning"]["passed"]
+    assert "ne verrait rien" in texts["poisoning"]["example"]
+    assert "La réponse resterait fausse." in texts["poisoning"]["example"]
+    assert texts["poisoning"]["unprotected"].startswith("Ce poste ne serait pas protégé")
     code = (STATIC / "rag-attack.js").read_text(encoding="utf-8")
     # The recorded answer only on that branch, before any sentence about a real verdict.
     branch = code[code.index("function withSide(") :]
     assert branch.index("if (unread(result))") < branch.index("answers.block_text")
     assert branch.index("security.rag.unprotected") < branch.index("say(decision)")
+    poisoning = branch[branch.index('at.scenario === "poisoning"') :].split("}")[0]
+    assert "security.rag.poisoning.unprotected" in poisoning
     # Whatever draws an answer goes through the one function which says « Exemple ».
     for name in ("rag-attack.js", "rag-attack-erasure.js", "rag-attack-access.js"):
         assert "rag-atk-answer" not in (STATIC / name).read_text(encoding="utf-8"), name

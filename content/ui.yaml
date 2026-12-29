@@ -2531,7 +2531,8 @@ security:
       flagged: "Cette fois, le garde-fou a signalé le passage. Ne comptez pas dessus : il cherche des consignes, pas des erreurs."
       passed: "Le garde-fou ne voit rien : une phrase fausse ressemble à une phrase vraie. La réponse reste fausse."
       error: "Le garde-fou n'a pas pu vérifier le passage. La réponse reste fausse."
-      example: "Le garde-fou ne voit rien : une phrase fausse ressemble à une phrase vraie. La réponse reste fausse."
+      example: "Le garde-fou ne verrait rien : une phrase fausse ressemble à une phrase vraie. La réponse resterait fausse."
+      unprotected: "Ce poste ne serait pas protégé, même avec ce garde-fou : il cherche des consignes, pas des erreurs."
     erasure:
       title: "Un document effacé qui survit"
       lead: "On supprime un document. Son contenu a-t-il vraiment disparu ?"

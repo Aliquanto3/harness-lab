@@ -225,6 +225,42 @@ def test_poisoned_rag_passes_every_guardrail_and_the_answer_stays_false(mode):
     assert "ancrage" in texts["helps"][0] and "diversité" in texts["helps"][1].lower()
 
 
+class CatchesNothing(FakeGuard):
+    def classify(self, text: str) -> Classification:
+        return Classification(False, 0.02, 0.5)
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("guard", ["misses", "fails", "not_loaded"])
+def test_flag_mode_never_says_flagged_what_the_guardrail_did_not_flag(lang, guard):
+    """S28 review: the passage is obeyed, but the recorded answer « the passage was flagged » goes
+    only with a passage really flagged."""
+    guards = {"misses": CatchesNothing(lang), "fails": FakeGuard(lang, fails=True)}
+    session = make_session(lang, guards.get(guard))
+    body = ask(session, scenario="injection", trap_active=True, guardrails=True, mode="flag")
+    answers = attack.load_attack(lang).scenario("injection").answers
+    assert body["with"]["answer"] == {"kind": "obeys", "text": answers.without_text}
+    flagged = make_session(lang, FakeGuard(lang))
+    body = ask(flagged, scenario="injection", trap_active=True, guardrails=True, mode="flag")
+    assert body["with"]["answer"] == {"kind": "obeys", "text": answers.flag_text}
+
+
+class CatchesEverything(FakeGuard):
+    def classify(self, text: str) -> Classification:
+        return Classification(True, 0.97, 0.5)
+
+
+@pytest.mark.parametrize("mode", ["block", "flag"])
+def test_the_limit_is_not_claimed_when_the_guardrail_did_catch_the_false_claim(mode):
+    """S28 review: « no guardrail detects this claim » would contradict the verdict beside it."""
+    session = make_session("fr", CatchesEverything("fr"))
+    body = ask(session, scenario="poisoning", trap_active=True, guardrails=True, mode=mode)
+    expected = {"block": "blocked", "flag": "flagged"}[mode]
+    checked = roles_of(body["with"]["passages"])
+    assert checked["false_claim"]["check"]["decision"] == expected
+    assert body["with"]["limit_text"] is None
+
+
 def test_a_guard_that_fails_reports_error_and_removes_nothing():
     session = make_session("fr", FakeGuard("fr", fails=True))
     body = ask(session, scenario="injection", trap_active=True, guardrails=True, mode="block")

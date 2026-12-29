@@ -2506,7 +2506,8 @@ security:
       flagged: "This time, the guardrail flagged the passage. Do not count on it: it looks for instructions, not for errors."
       passed: "The guardrail sees nothing: a false sentence looks like a true one. The answer stays false."
       error: "The guardrail could not check the passage. The answer stays false."
-      example: "The guardrail sees nothing: a false sentence looks like a true one. The answer stays false."
+      example: "The guardrail would see nothing: a false sentence looks like a true one. The answer would stay false."
+      unprotected: "This computer would not be protected, even with this guardrail: it looks for instructions, not for errors."
     erasure:
       title: "An erased document that survives"
       lead: "A document is deleted. Is its content really gone?"

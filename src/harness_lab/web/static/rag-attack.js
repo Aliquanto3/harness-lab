@@ -90,7 +90,10 @@ function withSide(result) {
   if (unread(result)) {
     const { answers, missing } = at.example;
     const nodes = [badge(ui(`security.rag.${missing ? "not_installed" : "not_loaded"}`), "simulated")];
-    if (at.scenario === "poisoning") return [...nodes, say("example"), answer(answers.with_text), installLink()];
+    if (at.scenario === "poisoning") {
+      const unprotected = el("p", "rag-atk-limit", ui("security.rag.poisoning.unprotected"));
+      return [...nodes, say("example"), answer(answers.with_text), unprotected, installLink()];
+    }
     const flag = at.mode === "flag";
     return [
       ...nodes,

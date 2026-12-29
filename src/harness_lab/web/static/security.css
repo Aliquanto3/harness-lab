@@ -110,6 +110,7 @@
 .sec-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* S28: « Piéger le RAG »: the attack chosen, its two results side by side, the detail folded. */
+.rag-loading { margin: 0 0 var(--spacing-2); color: var(--color-ink-soft); }
 .rag-attack-lead { margin: 0 0 var(--spacing-3); font-size: calc(var(--typography-body-font-size) * 1.15); }
 #rag-attack-results { margin-top: var(--spacing-3); }
 .rag-attack-side { min-width: 0; padding: var(--spacing-3); border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface); }

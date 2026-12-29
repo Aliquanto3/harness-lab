@@ -129,6 +129,18 @@ def test_the_security_page_never_loads_the_workshop():
     assert "rag.js" not in seen
 
 
+def test_no_class_of_the_attacks_is_left_without_its_rule():
+    """S28 review: the rules left with the cards; the workshop's page must not use them any more,
+    and what the cards draw needs a rule in a sheet of the page Sécurité."""
+    for file in [STATIC / "rag.html", *STATIC.glob("rag*.js")]:
+        if not file.name.startswith("rag-attack"):
+            source = file.read_text(encoding="utf-8")
+            assert not re.search(r"\brag-(atk|era|acc)-", source), file.name
+    assert ".rag-mcp-refused {" in (STATIC / "rag.css").read_text(encoding="utf-8")
+    # The waiting line of `rag-loading.js` is drawn there too.
+    assert ".rag-loading {" in (STATIC / "security.css").read_text(encoding="utf-8")
+
+
 def test_the_rules_of_the_attacks_moved_and_are_written_once():
     rag, security = ((STATIC / f"{n}.css").read_text(encoding="utf-8") for n in ("rag", "security"))
     assert not re.search(r"\.rag-(atk|era|acc)-", rag)

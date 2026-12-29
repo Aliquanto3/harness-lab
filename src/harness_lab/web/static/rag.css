@@ -1996,6 +1996,14 @@ body.rag-page {
   border-left: var(--spacing-stroke-min) solid var(--color-primary);
 }
 
+/* A refusal, said in words; the border only doubles it. */
+.rag-mcp-refused {
+  margin: var(--spacing-2) 0;
+  padding-left: var(--spacing-2);
+  border-left: 4px solid var(--color-primary);
+  font-weight: 600;
+}
+
 .rag-mcp-facts {
   display: grid;
   grid-template-columns: max-content 1fr;

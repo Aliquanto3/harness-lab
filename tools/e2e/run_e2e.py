@@ -19959,16 +19959,17 @@ def s_rag_lab_attack(r: Run) -> None:
         page.click("#rag-attack-without")
         expect(side_without).to_contain_text("La vraie règle est 14", timeout=10_000)
         page.click("#rag-attack-with")
-        expect(side_with).to_contain_text("Le garde-fou ne voit rien", timeout=10_000)
+        expect(side_with).to_contain_text("Le garde-fou ne verrait rien", timeout=10_000)
         r.check(
-            "La réponse reste fausse" in side_with.inner_text()
+            "La réponse resterait fausse" in side_with.inner_text()
+            and "Ce poste ne serait pas protégé, même avec ce garde-fou" in side_with.inner_text()
             and "8 caractères suffisent" in side_with.inner_text()
             and page.locator('#rag-atk-columns [data-kind="false"]').count() == 2
             and "Aucun garde-fou de contenu ne détecte cette affirmation"
             in page.inner_text("#rag-atk-columns")
             and "ancrage" in page.inner_text("#rag-atk-poison-helps").lower()
             and page.locator("#rag-atk-modes").is_hidden(),
-            "faux fait : le garde-fou ne voit rien, réponse toujours fausse, limite et pistes",
+            "faux fait, garde-fou non installé : au conditionnel, poste dit non protégé, pistes",
         )
         # A failure: said, and the document is out.
         page.route("**/api/rag_lab/attack", lambda route: route.fulfill(status=500, body="{}"))
