@@ -14,7 +14,7 @@ development_status:
   s10-transformation-film-aller-plus-loin: in-progress
   s11-transformation-avec-texte-apprenant: backlog
   s12-installation-complete-defaut-avec-repli: done
-  s13-installer-application-sans-ligne-commande: backlog
+  s13-installer-application-sans-ligne-commande: in-progress
   s14-essai-garde-fou-injection-sans: review
   s15-garde-fou-injection-sans-jeton: backlog
   s16-tiroir-detail-commun-resume-chaque: done
