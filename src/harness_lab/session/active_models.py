@@ -185,7 +185,7 @@ def embedding_budget_refusal(
     (slot `EMBEDDING`, counted as a replacement)."""
     cost = registry.component_cost(model.measured_rss_mb, [f.size for f in model.files])
     label = Message("session.rag.embedding_label", label=model.label_text)
-    refusal = registry.check_component(label, cost, EMBEDDING)
+    refusal = registry.check_component(label, cost, EMBEDDING, preview=True)
     if refusal is None:
         return None
     return refused_budget(refusal, current)
@@ -220,7 +220,7 @@ def budget_refusal(
     else an addition (Z2: checked from the click, loaded or not)."""
     cost = registry.component_cost(model.measured_rss_mb, [f.size for f in model.files])
     refusal = registry.check_component(
-        Message("session.rerank.label", label=model.label_text), cost, RERANKER
+        Message("session.rerank.label", label=model.label_text), cost, RERANKER, preview=True
     )
     if refusal is None:
         return None

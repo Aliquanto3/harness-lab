@@ -41,6 +41,7 @@ RAG_LAB_FASTEMBED = "rag_lab.fastembed"  # fastembed and onnxruntime, imported o
 # V1.2 story 10: the CAG's prefix state, held by the session while the workshop keeps it.
 RAG_LAB_CAG = "rag_lab.cag"
 RAG_LAB_JUDGE = "rag_lab.judge"  # V1.2 story 15: the Evaluate tab's local judge, loaded per call
+LLM_WITNESS = "llm_lab.witness"  # S3: the LLM workshop's witness model, beside the active one
 GREENOPS_CODECARBON = "greenops.codecarbon"  # GreenOps: CodeCarbon, imported at first use
 _MIB = 1024**2
 
@@ -140,6 +141,8 @@ class _Grant:
     # Story 24: HarnessLab's RSS measured just before this holder's engine was created (after
     # the previous one's release): the floor of what HarnessLab weighs without it.
     base: int | None = None
+    # S3: `base` was measured with the witness in memory: it goes down when the witness leaves.
+    base_with_witness: bool = False
     # B3: a served model's part in video memory (never in any RSS), and whether it is an
     # estimate (F4: an Ollama model not loaded yet, accepted on the free video memory).
     vram: int = 0
@@ -179,6 +182,9 @@ class LoadRegistry:
         self.margin_bytes = margin_bytes
         self._rss = rss_fn
         self._slots: dict[str, _Grant] = {}
+        # S3: closes the witness (`LLM_WITNESS`) and releases its slot; `False` when a
+        # calculation holds it. It is the only component freed for another one.
+        self.release_witness: Callable[[], bool] = lambda: False
 
     def file_cost(self, path: str, window: int) -> int:
         """A GGUF's estimated cost: the probe's measured RSS or the file's size, whichever is
@@ -265,7 +271,7 @@ class LoadRegistry:
         if cost_bytes <= 0:
             return None
         held = self._slots.get(slot)
-        without = self._without(held)
+        without = self._without(held, witness=False)
         if without + cost_bytes <= self.budget_bytes:
             return None
         stays = Message("models.load_registry.stays", label=held.label) if held else ""
@@ -303,7 +309,7 @@ class LoadRegistry:
             cost_bytes = vram.ram  # the card holds the model: only its RAM part is weighed
         if cost_bytes <= 0:
             return None
-        without = self._without(self._slots.get(GENERATIVE))
+        without = self._without(self._slots.get(GENERATIVE), witness=False)
         if without + cost_bytes <= self.budget_bytes:
             return None
         advice = Message(
@@ -346,18 +352,35 @@ class LoadRegistry:
         (the previous one released): what it weighs without the model."""
         return self._rss()
 
-    def _without(self, held: _Grant | None) -> int:
+    def _without(self, held: _Grant | None, *, witness: bool = True) -> int:
         """HarnessLab's RSS without the slot's holder: its share comes off only when it is in
         this process (lot E, E3: a served model's memory was never in the RSS), and never
         below the RSS measured before its engine was created (story 24: mmap'd weights may
         be far less resident than the probe measured); above it, what loaded after the
         model (embedding, reranker, caches) still counts; never above the RSS now (memory
-        freed since the base was measured)."""
+        freed since the base was measured). S3, `witness=False`: without the witness either,
+        which leaves before a load that lacks memory (`make_room`)."""
         rss = self._rss()
+        grant = self._slots.get(LLM_WITNESS)
+        gone = self._share(grant) if grant is not None and not witness else 0
         if held is None or not held.in_process:
-            return rss
-        part = held.share if held.share is not None else held.cost
-        return min(rss, max(held.base or 0, rss - part))
+            return max(rss - gone, 0)
+        floor = (held.base or 0) - (gone if held.base_with_witness else 0)
+        return max(min(rss, max(floor, rss - self._share(held) - gone)), 0)
+
+    @staticmethod
+    def _share(held: _Grant) -> int:
+        return held.share if held.share is not None else held.cost
+
+    def make_room(self, cost_bytes: int, slot: str = GENERATIVE) -> bool:
+        """S3: the witness released when `cost_bytes` more in `slot` would exceed the budget
+        with it. `True` when it was: the caller checks again, on the memory really freed.
+        Never called under the session's lock (it waits for a calculation under way)."""
+        if LLM_WITNESS not in self._slots or cost_bytes <= 0:
+            return False
+        if self._without(self._slots.get(slot)) + cost_bytes <= self.budget_bytes:
+            return False
+        return self.release_witness()
 
     def component_cost(self, measured_rss_mb: int | None, file_sizes: list[int]) -> int:
         """Stories 15 and 16 (embedding, reranker): the RSS story 12 measured when declared,
@@ -366,13 +389,23 @@ class LoadRegistry:
             return measured_rss_mb * _MIB
         return sum(file_sizes) + self.margin_bytes
 
-    def check_component(self, label: Any, cost_bytes: int, slot: str) -> str | None:
+    def check_component(
+        self, label: Any, cost_bytes: int, slot: str, *, preview: bool = False
+    ) -> str | None:
         """The refusal (a `Message`), in figures, when loading `label` (a brick's component)
-        into `slot` would exceed the budget, else `None`."""
+        into `slot` would exceed the budget, else `None`. S3: the witness is released first
+        when the load fits without it; `preview`: nothing loads now, nothing is released."""
         held = self._slots.get(slot)
         without = self._without(held)
         if without + cost_bytes <= self.budget_bytes:
             return None
+        if self._without(held, witness=False) + cost_bytes <= self.budget_bytes:
+            if preview:
+                return None
+            if self.release_witness():
+                without = self._without(held)
+                if without + cost_bytes <= self.budget_bytes:
+                    return None
         advice = Message(
             "models.load_registry.advice.component_ram"
             if self._ram_limited
@@ -404,7 +437,14 @@ class LoadRegistry:
         known (lot E, E3); `base`: the RSS measured before its engine (story 24). B3: `vram`,
         a served model's part in video memory, `estimated_vram` when it is an estimate (F4)."""
         self._slots[slot] = _Grant(
-            label, cost_bytes, in_process, share, base, max(vram, 0), estimated_vram
+            label,
+            cost_bytes,
+            in_process,
+            share,
+            base,
+            base_with_witness=LLM_WITNESS in self._slots,
+            vram=max(vram, 0),
+            estimated_vram=estimated_vram,
         )
 
     def granted(self, slot: str = GENERATIVE) -> _Grant | None:
@@ -412,7 +452,13 @@ class LoadRegistry:
         return self._slots.get(slot)
 
     def release(self, slot: str = GENERATIVE) -> None:
-        self._slots.pop(slot, None)
+        gone = self._slots.pop(slot, None)
+        if slot != LLM_WITNESS or gone is None:
+            return
+        for grant in list(self._slots.values()):  # S3: their base no longer holds the witness
+            if grant.base is not None and grant.base_with_witness:
+                grant.base = max(grant.base - self._share(gone), 0)
+            grant.base_with_witness = False
 
     def holder(self, slot: str = GENERATIVE) -> str | None:
         grant = self._slots.get(slot)

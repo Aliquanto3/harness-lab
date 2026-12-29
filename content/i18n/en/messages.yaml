@@ -519,6 +519,15 @@ session:
   detail: "{text} Detail: {detail}"
   # Story 29: the LLM workshop (/llm).
   llm_lab:
+    # S3: the witness model, served beside the active one.
+    witness:
+      noun: "witness"
+      label: "the witness model {label}"
+      tokenizer: "Exact split, by the witness model's tokenizer."
+      download: "Download the witness model ({size} MB)"
+      absent: "The witness model {label} is not on this workstation: the file {file} is missing in {folder}. Download it to run the calculation."
+      damaged: "The witness model's file is damaged or not the expected one (different sha256): delete {path}, then download it again."
+      load_failed: "The witness model {label} could not be loaded ({kind}). Run the calculation again; if it keeps failing, restart HarnessLab."
     content_invalid: "The LLM workshop's texts cannot be read (content/llm_lab.yaml): fix the file, then reload the page."
     content_invalid_effect: The “LLM workshop” page is still served without its texts.
     tokenizer:
@@ -1035,6 +1044,9 @@ config:
     absent: "The [rag.embedding] section of harness-lab.toml is missing: it names the embedding model. Restore it, then restart HarnessLab (the configuration is only read at launch)."
     invalid: "The [rag.embedding] section is invalid ({fields}). Fix harness-lab.toml or settings.json, then restart HarnessLab (the configuration is only read at launch)."
   # V1.2 story 8 (CAP-6)
+  llm_witness:
+    absent: "Unavailable: the [llm_lab.witness] section of harness-lab.toml is missing (it names the LLM workshop's witness model). Restore it, then restart HarnessLab."
+    invalid: "Unavailable: the [llm_lab.witness] section is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
   rag_lab_decision:
     absent: "Unavailable: the [rag_lab.decision.classifier] section of harness-lab.toml is missing (it names System One's classifier). Restore it, then restart HarnessLab."
     invalid: "Unavailable: the [rag_lab.decision.classifier] section is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
