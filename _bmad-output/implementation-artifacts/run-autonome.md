@@ -227,3 +227,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:07 · S34 · review · passe 1 (Opus) : 2 medium corrigés (adresse masquée reprise en compaction, tailles extrêmes) ; passe 2 ciblée (Sonnet) lancée ; Z3 : 2 tests qui échouent sur ce poste aussi sur main (public_server_discovery, presidio) · 9a51fd3b
 - 2026-12-29 17:07 · S34 · recette · à faire par Anaël : injection dans une ressource avec le vrai Prompt Guard, sur un poste qui l’a · -
 - 2026-12-29 17:08 · S19 · review · passe 2 : fichier plus verrouillé pendant l’empreinte (testé sous Windows), 3 low corrigés, décision consignée ; fusion à la CI verte · 98963eb9
+- 2026-12-29 17:08 · S19 · recette · à faire par Anaël : vrais modèles Ollama (noms, cartes), lisibilité du tiroir · -
