@@ -23,7 +23,7 @@ texts:
   none_text: "No sheet matches the filter."
   close_text: "Close"
   list_label_text: Available sheets
-  first_reads_title_text: "Read these first"
+  first_reads_title_text: "Read first"
   first_reads_hint_text: "Three sheets to understand the rest: the starting point, the usual choice, and the alternative with no search."
   error_text: Sheet unavailable.
   sources_title_text: Sources

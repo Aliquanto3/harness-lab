@@ -19446,7 +19446,7 @@ _FOCUSED_SHEET = "() => document.activeElement.dataset.sheetId || document.activ
 
 
 def _sheet_dialog(r: Run) -> None:
-    """S31: Échap and a click outside give back focus and scroll; another tab, a hidden button,
+    """S31: Échap and a click outside give back focus and scroll; a hidden button, « Back »,
     a direct address, the 390 px screen."""
     page = r.page
     dialog = page.locator("#rag-sh-dialog")
@@ -19474,9 +19474,8 @@ def _sheet_dialog(r: Run) -> None:
         r.check(after == before, f"{way} : focus et défilement rendus", f"{before} -> {after}")
     # A second sheet opened while the first is up: back to the first one's button.
     button.click()
-    page.evaluate(
-        "() => import('/static/rag-sheets.js').then((m) => m.openSheet('art', 'planning'))"
-    )
+    page.evaluate("() => { location.hash = '#sheets/art/planning'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="art.planning"]')).to_be_attached(timeout=5000)
     page.keyboard.press("Escape")
     expect(button).to_be_focused()
     # The filter took the button away while the sheet was up: the filter gets the focus.
@@ -19488,19 +19487,14 @@ def _sheet_dialog(r: Run) -> None:
     page.keyboard.press("Escape")
     expect(page.locator("#rag-sh-filter")).to_be_focused()
     page.fill("#rag-sh-filter", "")
-    # From another tab, by the same path: the tab stays, its button gets the focus back.
-    page.click("#rag-tab-build")
-    page.locator("#rag-tab-build").focus()
-    page.evaluate(
-        "() => { import('/static/rag-sheets.js')"
-        ".then((m) => m.openSheet('architecture', 'hybrid')); }"
-    )
+    # « Back » from a sheet's address to the grid closes the sheet.
+    page.evaluate("() => { location.hash = '#sheets/architecture/hybrid'; }")
     expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
-    page.keyboard.press("Escape")
-    expect(page.locator("#rag-tab-build")).to_be_focused()
+    page.go_back()
+    expect(dialog).to_be_hidden()
     r.check(
-        page.locator("#rag-panel-build").is_visible(),
-        "fiche ouverte depuis un autre onglet : l'onglet reste, son bouton reprend le focus",
+        page.evaluate(_FOCUSED_SHEET) == "hybrid" and page.url.endswith("/rag#sheets"),
+        "retour arrière depuis l'adresse d'une fiche : fermée, focus sur son bouton",
     )
     # A direct address: at load, and by a change of hash.
     page.goto(f"{r.stack.app_url}/rag#sheets/component/query.hyde")

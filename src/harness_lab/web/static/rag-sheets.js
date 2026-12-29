@@ -8,9 +8,9 @@ import { t } from "./i18n.js";
 import { $, el, registerTab } from "./rag.js";
 import { whileLoading } from "./rag-loading.js";
 
-// S31: a grid by family with a filter; a sheet opens in a dialog over the page, from this tab,
-// from another one (`openSheet`) or from an address `#sheets/<type>/<id>`.
-const sh = { body: null, loading: null, asked: 0, opener: null, key: null, scroll: null, leaving: false };
+// S31: a grid by family with a filter; a sheet opens in a dialog over the page, from its button or
+// from an address `#sheets/<type>/<id>` (the way in for a link of another tab or page).
+const sh = { body: null, loading: null, asked: 0, key: null, scroll: null, leaving: false };
 const DIRECT = /^#sheets\/(component|architecture|art)\/([\w.]+)$/;
 
 const fill = (template, values = {}) => String(template ?? "").replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
@@ -30,7 +30,7 @@ async function getJson(url) {
   }
 }
 
-// One request at a time: the tab and `openSheet` may both ask.
+// One request at a time: the tab may be shown again before the answer.
 function load() {
   sh.loading ??= fetchListing().finally(() => (sh.loading = null));
   return sh.loading;
@@ -104,7 +104,7 @@ function entry(sheet, familyLabel) {
   if (sheet.stage) button.append(" ", el("span", "rag-sh-stage", sheet.stage));
   if (sheet.first) button.append(" ", el("span", "rag-badge rag-sh-first-mark", tx("first_reads_title_text")));
   if (sheet.upcoming) button.append(" ", el("span", "rag-badge", sheet.upcoming));
-  button.addEventListener("click", () => openSheet(sheet.type, sheet.id, { opener: button }));
+  button.addEventListener("click", () => openSheet(sheet.type, sheet.id));
   return button;
 }
 
@@ -142,15 +142,13 @@ function applyFilter() {
 const buttonOf = (type, id) =>
   $("rag-sh-list").querySelector(`.rag-sh-entry[data-sheet-type="${CSS.escape(type)}"][data-sheet-id="${CSS.escape(id)}"]`);
 
-/** Opens a sheet over the page, whatever the tab: the one path of every caller. Closing it gives
- * the focus and the scroll back to `opener`; `direct` (an address) has no place to go back to. */
-export async function openSheet(type, id, { opener = document.activeElement, direct = false } = {}) {
-  if (!sh.body) await load();
-  if (!sh.body) return;
+/** Opens a sheet over the page, the listing being loaded: the one path of the buttons and of the
+ * addresses. Closing it gives the focus back to its button, and the scroll unless it was opened by
+ * an address (`direct`), which has no place to go back to. */
+async function openSheet(type, id, { direct = false } = {}) {
   const dialog = $("rag-sh-dialog");
   const found = allSheets().find((x) => x.type === type && x.id === id);
   if (!dialog.open) {
-    sh.opener = opener;
     sh.key = { type, id };
     sh.scroll = direct ? null : [window.scrollX, window.scrollY];
   }
@@ -188,15 +186,14 @@ function firstRead(reason) {
 
 // Closed by the reader (Échap, the button, outside the sheet): back where it was opened from.
 function giveBack() {
-  const shown = (node) => node && node !== document.body && node.isConnected && node.getClientRects().length > 0;
-  const same = sh.key && buttonOf(sh.key.type, sh.key.id);
-  const home = [sh.opener, same].find(shown);
+  const button = buttonOf(sh.key.type, sh.key.id);
+  const home = button?.getClientRects().length ? button : null;
   if (home && sh.scroll) {
     home.focus({ preventScroll: true });
     window.scrollTo(...sh.scroll);
     return;
   }
-  (home ?? $("rag-sh-filter")).focus(); // the filter hid the button, or an address opened the sheet
+  (home ?? $("rag-sh-filter")).focus(); // no button: the filter hid it, or the address names no sheet
 }
 
 // Closed because the sheet leads elsewhere (a tab, a demonstration): the focus follows the link.
@@ -228,6 +225,7 @@ function wireDialog() {
   );
   window.addEventListener("hashchange", () => {
     if (!location.hash.startsWith("#sheets")) leave();
+    else if (!DIRECT.test(location.hash)) dialog.close(); // « Back » from a sheet's address to the grid
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
@@ -241,7 +239,7 @@ function wireDialog() {
 async function show() {
   if (!sh.body) await load(); // the page reloads on a language change
   const [, type, id] = DIRECT.exec(location.hash) ?? [];
-  if (sh.body && type) await openSheet(type, id, { opener: buttonOf(type, id), direct: true });
+  if (sh.body && type) await openSheet(type, id, { direct: true });
 }
 
 function artNodes(art, sheet) {

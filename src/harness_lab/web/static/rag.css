@@ -2138,8 +2138,12 @@ body.rag-page {
   color: var(--color-ink);
 }
 
+/* The veil darkens the page in both themes: in the dark one, the ink is light. */
 .rag-sh-dialog::backdrop {
-  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  background: light-dark(
+    color-mix(in srgb, var(--color-ink) 45%, transparent),
+    color-mix(in srgb, var(--color-surface) 75%, transparent)
+  );
 }
 
 .rag-sh-dialog-body {
