@@ -22,8 +22,8 @@ validation) :
   liste les fichiers GGUF du poste, les modèles d'un serveur local déjà lancé et les modèles
   cloud déclarés (grisés sans clé). Un modèle cloud affiche d'abord son avertissement. « Autre
   fichier ou clé API… » ouvre la page Modèles.
-- **Page Modèles** : « Choisir ce modèle » dans la carte d'un fichier ou d'un modèle servi,
-  « Choisir ce modèle… » dans celle d'un modèle cloud (qui ouvre d'abord l'avertissement), ou
+- **Page Modèles** : cliquez sur une carte, puis « Choisir ce modèle » dans son détail (fichier ou
+  modèle servi), ou « Choisir ce modèle… » pour un modèle cloud (qui ouvre d'abord l'avertissement), ou
   « Choisir ce fichier » après un chemin saisi.
 
 **Plusieurs modèles locaux.** Qwen3.5-2B (recommandé), puis Qwen3.5-0.8B et MiniCPM5-2B
@@ -365,8 +365,8 @@ NVIDIA et OpenRouter y figurent en exemples commentés, avec leur avertissement.
 
 ### Clé, test et choix
 
-1. **Clé.** Créez une clé API dans la console du fournisseur, puis collez-la sur la page de
-   diagnostic, dans la ligne du modèle (« Enregistrer la clé »). Elle est stockée sur ce poste
+1. **Clé.** Créez une clé API dans la console du fournisseur. Sur la page Modèles, cliquez sur la
+   carte du modèle : collez la clé dans son détail (« Enregistrer la clé »). Elle est stockée sur ce poste
    seulement (`api_keys.json` dans le dossier de données), jamais affichée ni tracée, et envoyée au
    seul hôte déclaré. Si l'adresse du fournisseur change, la clé est à ressaisir. Une clé
    enregistrée ou changée ici s'applique tout de suite, y compris au modèle cloud déjà actif dans
@@ -387,7 +387,7 @@ NVIDIA et OpenRouter y figurent en exemples commentés, avec leur avertissement.
    ```
 
    `setx` n'agit que sur les **nouveaux** terminaux : fermez celui-ci, ouvrez-en un autre, puis
-   `uv run harness-lab`. La ligne du modèle indique alors « Clé fournie par la variable
+   `uv run harness-lab`. Le détail du modèle indique alors « Clé fournie par la variable
    GROQ_API_KEY » (le nom seul, jamais la valeur). Une clé saisie sur la page Modèles passe avant la
    variable ; une variable vide compte comme absente.
 
@@ -501,7 +501,7 @@ GPT-6.1 Sol figure en commentaire dans `harness-lab.toml` (il raisonne toujours)
 ### Revenir au modèle local
 
 Choisissez un fichier GGUF dans le sélecteur de la barre du bas, ou
-cliquez sur « Choisir ce modèle » dans la carte d'un fichier, page Modèles : le modèle local est
+cliquez, page Modèles, sur la carte d'un fichier puis sur « Choisir ce modèle » : le modèle local est
 rechargé sans relance, conversation gardée.
 
 ### Hôtes à autoriser

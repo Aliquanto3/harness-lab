@@ -966,7 +966,7 @@ sheets:
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.faiss:
     purpose_text: "Store the vectors in a FAISS index, Meta's vector search library, in exact inner product on normalized vectors (so the cosine), written to disk then read back."
-    when_text: "Use to see what a specialised library brings, or to compare its memory and latency. Avoid without the « rag-alt » extra: FAISS is not installed by default, the step gives the command to run."
+    when_text: "Use to see what a specialised library brings, or to compare its memory and latency. Avoid without the « rag-alt » extra: FAISS is not installed by default, the step then offers « Install »."
     cost_text: "One more dependency, imported once and kept in memory (HarnessLab announces its cost); an index file written at indexing. The index is exact here: FAISS can also search approximately, faster and less accurately, which the workshop does not do."
     literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The studies cited measure approximate indexes, not the workshop's exact index: their recall losses are not found here."
     bench_text: ""
@@ -979,7 +979,7 @@ sheets:
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.lancedb:
     purpose_text: "Store the vectors in a LanceDB table, an embedded vector database, created on disk then queried with the cosine distance."
-    when_text: "Use to see a full vector database (table, columns) rather than a bare library. Avoid without the « rag-alt » extra: LanceDB is not installed by default, the step gives the command to run."
+    when_text: "Use to see a full vector database (table, columns) rather than a bare library. Avoid without the « rag-alt » extra: LanceDB is not installed by default, the step then offers « Install »."
     cost_text: "One more dependency, imported once and kept in memory (HarnessLab announces its cost); a table folder written at indexing. The search stays exact here: no approximate index is built."
     literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The studies cited are about approximate indexes (ANN recall, filtering, deletions); here the search is exact and the order is the one of the other options, up to score ties and rounding."
     bench_text: ""
