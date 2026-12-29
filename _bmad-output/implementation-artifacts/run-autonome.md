@@ -390,3 +390,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:05 · S7 · review · passe 2 ciblée : aucun medium, 4 low consignés ; fusion à la CI verte · 13bbdd55
 - 2026-12-29 22:05 · Z4 · dev · lancé (Sonnet), hl-w4 : petits défauts relevés pendant le run · 3f6f061d
 - 2026-12-29 22:06 · Z4 · mesure · tarif gpt-6-luna relu sur developers.openai.com le 2026-12-29 : écriture du cache facturée (0,125), palier long au-delà de 272 000 tokens · -
+- 2026-12-29 22:07 · S18 · CI · verte · cdd0bf83
