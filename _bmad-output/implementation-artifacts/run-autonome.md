@@ -319,3 +319,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:25 · S31 · intégration · main et S26 repris, fusion à la CI verte · 9d2a18f3
 - 2026-12-29 19:25 · S36 · review · second avis : 4 medium (journal sans libellé, « chargement » jamais effacé, arrêt mal dit, hauteur qui bouge), 4 low ; passe 1 lancée (Opus) · 5f0c4281
 - 2026-12-29 19:30 · S20 · intégration · conflit de doc avec S21 résolu, fusion à la CI verte · 88a4608b
+- 2026-12-29 19:30 · S28 · dev · fini, 200 vérifications E2E, 0 échec · 6f6447e5
