@@ -433,3 +433,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:45 · S15 · décision d'Anaël (2026-12-29) · publication autorisée du modèle allégé sur le dépôt public Hugging Face Ali-quanto/prompt-guard-oss-small-int8 (modèle, tokeniseur, licence MIT, fiche)
 - 2026-12-29 23:49 · S15 · publication · refusée (403) : le jeton Hugging Face de ce PC n'a que la lecture ; Anaël doit fournir l'accès en écriture, fichiers prêts dans hl-outils/publication-hf
 - 2026-12-29 23:51 · S15 · fiche · écrite (Opus) ; relecture lancée (Haiku) ; code après S35, S24 et la publication HF · 537156d6
+- 2026-12-29 23:55 · S15 · fiche · relecture : 1 high (choix du modèle par rang et non par nom, Prompt Guard vu « non installé »), 9 medium, 4 low ; correction de la fiche demandée · 537156d6
