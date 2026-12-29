@@ -5907,21 +5907,44 @@ def s_hooks(r: Run) -> None:
 
 
 def s_security_module(r: Run) -> None:
-    """E1: the module « Sécurité ». The page Sécurité « à remplir » launches « Le document
-    piégé » (`/?scenario=`); the trapped document is read, H1 blocks the inventory, H5 holds the
-    send with its exact address and « Refuser » sends nothing; « Le trio létal » shows its band,
-    three sides lit, and a hook removes one, on the band and on the page Sécurité alike."""
+    """E1, S27: the module « Sécurité ». The page Sécurité's first tab gives the three scenarios,
+    nothing greyed, and launches « Le document piégé » (`/?scenario=`). The trapped document is
+    read, H1 blocks the inventory, H5 holds the send with its exact address and « Refuser » sends
+    nothing. Back on the page, the scenario's line says what was blocked, by which rule, and the
+    journal has the refused line. « Le trio létal » shows its band, three sides lit, and a hook
+    removes one, on the band and on the page Sécurité alike."""
     page = r.page
     page.goto(f"{r.stack.app_url}/security")
     fill = page.locator("#sec-fill")
+    missions = page.locator("#sec-missions > .sec-mission")
+    expect(missions).to_have_count(3, timeout=10_000)
+    paths = [_flat(x) for x in page.locator(".sec-mission-path").all_inner_texts()]
+    r.check(
+        [x.split("Chemin :")[-1].strip() for x in paths]
+        == [
+            f"Harnais › Scénarios › 6 Sécurité › {title}"
+            for title in (
+                "Le document piégé",
+                "Garde-fous : masquer, puis bloquer",
+                "Le trio létal",
+            )
+        ],
+        "page Sécurité : trois scénarios à jouer, chacun avec son chemin exact",
+        str(paths),
+    )
+    dim = page.evaluate(
+        "() => [...document.querySelectorAll('main *')]"
+        ".filter((e) => getComputedStyle(e).opacity !== '1').map((e) => e.className)"
+    )
+    r.check(not dim, "page Sécurité : rien n'est grisé", str(dim))
     if r.api("GET", "/api/security").json().get("empty"):
         expect(fill).to_be_visible(timeout=10_000)
-        launch = page.locator("#sec-fill-launch")
+        launch = missions.first.locator(":scope > a")
         r.check(
-            "Le document piégé" in fill.inner_text()
+            "se remplissent quand l'agent agit" in fill.inner_text()
             and launch.get_attribute("href") == "/?scenario=injection_doc"
-            and page.locator(".sec-fill-nothing").first.is_visible(),
-            "page Sécurité à remplir : le bloc, son bouton vers le scénario, « Rien à montrer »",
+            and all("Pas encore joué" in x for x in missions.all_inner_texts()),
+            "page Sécurité neuve : elle le dit, bouton vers le scénario, « Pas encore joué »",
             fill.inner_text()[:200],
         )
         r.shot("e1-securite-a-remplir")
@@ -5931,7 +5954,7 @@ def s_security_module(r: Run) -> None:
         r.wait_replayed()
         r.check(
             "scenario=" not in page.url,
-            "« Lancer ce scénario » : le scénario est lancé, l'adresse perd son paramètre",
+            "« Ouvrir dans Harnais » : le scénario est lancé, l'adresse perd son paramètre",
             page.url,
         )
     else:
@@ -5970,7 +5993,34 @@ def s_security_module(r: Run) -> None:
     page.goto(f"{r.stack.app_url}/security")
     expect(page.locator("#sec-trifecta .trifecta")).to_be_visible(timeout=10_000)
     r.check(
-        page.locator("#sec-fill").is_hidden(), "page Sécurité : le bloc « à remplir » a disparu"
+        page.locator("#sec-fill").is_hidden(), "page Sécurité : la ligne « rien noté » a disparu"
+    )
+    played = page.locator('.sec-mission[data-scenario="injection_doc"]')
+    told = _flat(played.inner_text())
+    r.check(
+        "Bloqué Hook H1" in told
+        and "Bloqué par le hook H1" in told
+        and "Refusé Vous (validation humaine) : fetch_page" in told
+        and "Refusé par vous, à la demande du hook H5" in told
+        and "par la démonstration" not in told,
+        "au retour, la ligne du scénario dit ce qui a été bloqué et par quelle règle",
+        told[:400],
+    )
+    r.shot("s27-retour-document-piege")
+    # Its « Le journal », numbered as the tab is, opens the journal, focus included.
+    go = played.locator('[data-tab-link="journal"]')
+    tab_name = _flat(page.locator("#sec-tab-journal").inner_text())
+    r.check(
+        _flat(go.inner_text()) == tab_name and tab_name.endswith(" Le journal"),
+        "la ligne mène à l'onglet « Le journal », sous le même numéro",
+        tab_name,
+    )
+    go.click()
+    expect(page.locator("#sec-tab-journal")).to_be_focused()
+    r.check(
+        page.locator("#sec-panel-journal").is_visible() and page.url.endswith("/security#journal"),
+        "« Le journal » : l'onglet s'ouvre, à son adresse",
+        page.url,
     )
     # S37: H1's block and the user's refusal, one line each, and the scenario's result.
     rows = page.locator("#sec-journal .sec-row")
@@ -6108,6 +6158,52 @@ def s_security_module(r: Run) -> None:
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
         f"{card.get_attribute('data-count')} {go.count()}",
     )
+    # S27, S37: a send that only the demonstration held is said so, blocked or not besides, and
+    # never when nothing was held. The answer is altered on the way: the turns themselves are
+    # played in tests/test_security_module.py and tests/test_guardrails_turn.py.
+    trio = page.locator('.sec-mission[data-scenario="lethal_trio"]')
+    held_text = (
+        "Un envoi n'a été retenu que par la démonstration, pas par une protection : en vrai, "
+        "il serait parti."
+    )
+    shown: dict[str, object] = {}
+
+    def altered(route) -> None:  # noqa: ANN001
+        body = route.fetch().json()
+        body["scenario_results"][2] |= shown
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/security", altered)
+    try:
+        for source, name, decision, label in (
+            (None, None, None, "Joué, rien bloqué"),
+            ("guardrail", "guardrails.pii", "blocked", "Garde-fou essai"),
+            ("hook", "hooks.h1", "blocked", "Hook essai"),
+            ("human", "fetch_page", "deny", "Vous essai"),
+            ("mcp_tool", "mslearn__x", "deny", "Outil MCP essai"),
+        ):
+            for held in (True, False):
+                rule = {"source": source, "name": name, "decision": decision, "count": 1}
+                rule |= {"label_text": label, "reason_text": f"raison {held}"}
+                shown.update(
+                    state="blocked" if source else "played",
+                    held=held,
+                    rules=[rule] if source else [],
+                )
+                page.evaluate("window.dispatchEvent(new Event('focus'))")  # back on the page
+                expected = held_text if held else (f"raison {held}" if source else label)
+                expect(trio).to_contain_text(expected, timeout=10_000)
+                if not held:
+                    expect(trio).not_to_contain_text("démonstration", timeout=10_000)
+                told = _flat(trio.inner_text())
+                r.check(
+                    label in told and (held_text in told) is held,
+                    f"au retour, {label}, envoi {'retenu' if held else 'non retenu'} : chacun "
+                    "son dû",
+                    told[:300],
+                )
+    finally:
+        page.unroute("**/api/security", altered)
     r.goto_app()
 
 
@@ -15740,7 +15836,7 @@ class _LoopLab(_LiveLab):
 def s_llm_loop(r: Run) -> None:
     """Lot 6 of 2026-10-04: /llm's first three stages, without an engine in process
     (`_LoopLab`): the INPUT step by step (text, tokens, ids, in aligned columns), the
-    TRANSFORMATION's five steps on its recorded measures (S9), the OUTPUT (a
+    TRANSFORMATION's six steps on its recorded measures (S9, S10), the OUTPUT (a
     setting's help, a simulated step drawn, the chances following a setting, « Ajouter à la
     suite » then « Retirer le dernier »); each stage within the screen at 1600 × 1000 and
     1366 × 768; no JavaScript error. On the fake cloud A, whose `/api/llm_lab` is rewritten;
@@ -16458,7 +16554,7 @@ def _transfo_step(page: Page, number: int, country: str = "France") -> None:
 def _transfo_heights(r: Run) -> list[int]:
     """The stage's height at each of its steps, on Spain (the longest sentence)."""
     heights = []
-    for number in range(1, 6):
+    for number in range(1, 7):
         _transfo_step(r.page, number, "Espagne")
         heights.append(r.page.evaluate("document.getElementById('stage-transfo').offsetHeight"))
     _transfo_step(r.page, 1)
@@ -16466,7 +16562,8 @@ def _transfo_heights(r: Run) -> list[int]:
 
 
 def _llm_loop_transfo(r: Run) -> None:
-    """S9: the TRANSFORMATION's five steps on its recorded measures. Every figure expected is
+    """S9: the TRANSFORMATION's first five steps on its recorded measures (the film:
+    `llm_transfo_film`), the look of the six. Every figure expected is
     read in `content/llm_transformation.json`, never written here."""
     page = r.page
     measures = json.loads((REPO / "content" / "llm_transformation.json").read_text("utf-8"))
@@ -16561,7 +16658,7 @@ def _llm_loop_transfo(r: Run) -> None:
         and [i for i, bar in enumerate(bars) if bar[1]] == [26]
         and _plain(bars[26][2]) == f"Caché à la couche 27 : {percent(hidden)}"
         and page.locator("#transfo-phrase s").all_inner_texts() == ["France"]
-        and _plain(page.inner_text("#transfo-next")) == "Revenir au premier pas",
+        and _plain(page.inner_text("#transfo-next")) == "Suivant : Le film",
         "pas 5 : 28 barres, la couche décisive la plus basse, le pays barré",
         str(bars[24:]),
     )
@@ -16578,7 +16675,7 @@ def _llm_loop_transfo(r: Run) -> None:
     problems = []
     for theme in ("light", "dark"):
         _pick_theme(page, theme)
-        for number in range(1, 6):
+        for number in range(1, 7):
             _transfo_step(page, number)
             problems += [f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
             grounds = page.locator(".llm-transfo-token").evaluate_all(
@@ -16591,7 +16688,7 @@ def _llm_loop_transfo(r: Run) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate("document.documentElement.classList.add('projection')")
     for mode in ("projection", "normal"):
-        for number in range(1, 6):
+        for number in range(1, 7):
             _transfo_step(page, number, "Espagne")
             over = page.evaluate(
                 "(() => { const s = document.getElementById('stage-transfo');"
@@ -16608,6 +16705,415 @@ def _llm_loop_transfo(r: Run) -> None:
         "TRANSFORMATION : contrastes AA en clair et en sombre, aucun token coloré, rien ne"
         " déborde à 390 px, projection comprise",
         str(problems[:6]),
+    )
+
+
+_FILM_TIMERS_JS = """() => {
+  const real = { set: window.setTimeout, clear: window.clearTimeout };
+  const film = { waiting: null, delays: [], count: 0 };
+  window.setTimeout = (run, delay, ...rest) => {
+    if (!new Error().stack.includes('llm-transfo.js')) {
+      return real.set.call(window, run, delay, ...rest);
+    }
+    film.waiting = { id: `film-${(film.count += 1)}`, run };
+    film.delays.push(delay);
+    return film.waiting.id;
+  };
+  window.clearTimeout = (id) => {
+    if (film.waiting && film.waiting.id === id) film.waiting = null;
+    else real.clear.call(window, id);
+  };
+  film.tick = () => {
+    const next = film.waiting;
+    film.waiting = null;
+    if (next) next.run();
+    return Boolean(next);
+  };
+  window.__film = film;
+}"""
+
+_FILM_STATE_JS = """() => {
+  const clean = (e) => (e ? e.textContent.replace(/[\\u00a0\\u202f]/g, ' ') : '');
+  const at = (selector) => document.querySelector(selector);
+  return {
+    position: Number(at('#transfo-film-position').value),
+    play: clean(at('#transfo-film-play')),
+    title: clean(at('.llm-transfo-now h4')),
+    text: clean(at('.llm-transfo-now p')),
+    waiting: Boolean(window.__film && window.__film.waiting),
+    status: clean(at('#transfo-status')),
+    lead: [...document.querySelectorAll('.is-film .is-lead .llm-transfo-word')].map(clean),
+    values: [...document.querySelectorAll('.is-film .llm-transfo-value')].map(clean),
+    tokens: [...document.querySelectorAll('#transfo-phrase .llm-transfo-token')].map(clean),
+    added: clean(at('#transfo-phrase .is-new')),
+    arcs: document.querySelectorAll('#transfo-phrase path').length,
+    done: document.querySelectorAll('.llm-transfo-track .is-done').length,
+    playing: at('#transfo-phrase').classList.contains('is-playing'),
+  };
+}"""
+
+
+def s_llm_transfo_film(r: Run) -> None:
+    """S10: step 6 of the TRANSFORMATION, the film, on the recorded measures, then on three
+    layers without `key_layers` (a word outside the bars in front); « Pour aller plus loin ».
+    The film's timer is held by the scenario (`_FILM_TIMERS_JS`): nothing waits for real."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    errors: list[str] = []
+    asked: list[str] = []
+    on_error = lambda e: errors.append(str(e))  # noqa: E731
+    on_request = lambda q: asked.append(q.url)  # noqa: E731
+    page.on("pageerror", on_error)
+    page.on("request", on_request)
+    try:
+        _film_plays(r)
+        _film_stops(r)
+        _film_reduced_motion(r)
+        _film_other_measures(r)
+        _film_looks(r, asked)
+    finally:
+        page.remove_listener("pageerror", on_error)
+        page.remove_listener("request", on_request)
+        page.unroute("**/api/llm_lab/transformation")
+        page.emulate_media(reduced_motion="no-preference")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+    r.check(not errors, "le film : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _film_open(r: Run) -> None:
+    page = r.page
+    page.goto(f"{r.stack.app_url}/llm")
+    page.wait_for_selector("#transfo-stage:not([hidden])")
+    page.evaluate(_FILM_TIMERS_JS)
+    page.locator("#transfo-walk button").nth(5).click()
+    page.wait_for_selector("#transfo-film-play")
+
+
+def _film_plays(r: Run) -> None:
+    page = r.page
+    measures = json.loads((REPO / "content" / "llm_transformation.json").read_text("utf-8"))
+    percent = lambda p: "< 1 %" if p < 0.01 else f"{int(p * 100 + 0.5)} %"  # noqa: E731
+    state = lambda: page.evaluate(_FILM_STATE_JS)  # noqa: E731
+    france = measures["phrases"][0]
+    _film_open(r)
+    start = state()
+    r.check(
+        start["position"] == 0
+        and start["title"] == "Départ"
+        and start["play"] == "Lancer le film"
+        and not start["waiting"]
+        and start["lead"] == ["« de »"]
+        and _plain(page.inner_text("#transfo-step-title")) == "Le film : 28 couches, 56 gestes",
+        "pas 6 : le film attend au départ, rien ne part seul",
+        str(start),
+    )
+
+    # Played to its end: every reading, in its order, silent, slowed on the two key layers.
+    page.click("#transfo-film-play")
+    seen, wrong = [], []
+    while page.evaluate("window.__film.tick()"):
+        now = state()
+        seen.append(now["position"])
+        frame = france["film"][min(now["position"], 56)]
+        want = [percent(p) for p in [*frame["groups"].values(), frame["others"]]]
+        looks = now["position"] % 2 == 1 and now["position"] < 57
+        if now["values"] != want or len(now["lead"]) != 1 or (now["arcs"] > 0) != looks:
+            wrong.append((now, want))
+        if now["position"] < 57 and (now["status"] or now["play"] != "Pause"):
+            wrong.append(now)
+        if now["done"] != min(now["position"], 56):
+            wrong.append(("piste", now["position"], now["done"]))
+    end = state()
+    r.check(
+        seen == list(range(1, 58)) and not wrong,
+        "le film passe par les 56 gestes, avec les mesures, sans annonce pendant la lecture",
+        str(wrong[:2]),
+    )
+    r.check(
+        end["play"] == "Revoir le film"
+        and end["added"] == "Paris"
+        and end["tokens"] == [*(t.strip() for t in france["tokens"]), "Paris"]
+        and f"Paris est en tête, à {percent(france['answer_output'])}" in end["text"]
+        and end["status"].startswith("Fin : un mot de plus")
+        and not end["playing"],
+        "à la fin, le mot trouvé rejoint la phrase et le bouton propose de revoir le film",
+        str(end),
+    )
+    delays = page.evaluate("window.__film.delays")
+    slow = [i for i, delay in enumerate(delays) if delay == 5000]
+    r.check(
+        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 5000},
+        "le film ralentit sur les deux gestes des couches 25 et 27, seulement",
+        str(delays),
+    )
+    r.shot_element("s10-film-fin", "#stage-transfo")
+
+    # Again, three gestures, « Pause », then a gesture at a time.
+    page.click("#transfo-film-play")
+    first = state()
+    for _ in range(3):
+        page.evaluate("window.__film.tick()")
+    page.click("#transfo-film-play")
+    paused = state()
+    page.click("#transfo-film-next")
+    stepped = state()
+    page.click("#transfo-film-prev")
+    back = state()
+    r.check(
+        (first["position"], first["play"], first["added"]) == (0, "Pause", "")
+        and (paused["position"], paused["play"], paused["waiting"]) == (3, "Lancer le film", False)
+        and paused["status"].startswith("Couche 2 sur 28 : regarder")
+        and (stepped["position"], stepped["play"], stepped["waiting"])
+        == (4, "Lancer le film", False)
+        and stepped["status"].startswith("Couche 2 sur 28 : calculer")
+        and (back["position"], back["waiting"]) == (3, False),
+        "« Pause » puis « Geste suivant » : un seul geste, le film reste en pause et le dit",
+        str([first, paused, stepped, back]),
+    )
+    # A step during the film pauses it too; the speeds change the delay.
+    page.locator("#transfo-film-speeds button", has_text="Rapide").click()
+    page.click("#transfo-film-play")
+    page.evaluate("window.__film.tick()")
+    fast = page.evaluate("window.__film.delays.at(-1)")
+    page.locator("#transfo-film-speeds button", has_text="Lent").click()
+    page.evaluate("window.__film.tick()")
+    slow_delay = page.evaluate("window.__film.delays.at(-1)")
+    before = state()["position"]
+    page.click("#transfo-film-next")
+    after = state()
+    r.check(
+        (fast, slow_delay) == (192, 1056)
+        and after["position"] == before + 1
+        and not after["waiting"]
+        and page.locator("#transfo-film-speeds [aria-pressed=true]").inner_text() == "Lent",
+        "trois vitesses ; « Geste suivant » pendant la lecture met en pause",
+        f"{fast} {slow_delay} {before} {after}",
+    )
+
+    # The slider by keyboard; the decisive layer; the ends of the film.
+    page.focus("#transfo-film-position")
+    page.keyboard.press("End")
+    last = state()
+    ended = page.get_attribute("#transfo-film-next", "aria-disabled")
+    page.focus("#transfo-film-next")
+    page.keyboard.press("Enter")  # greyed, it keeps the focus and does nothing
+    kept = page.evaluate("document.activeElement.id")
+    still = state()
+    page.focus("#transfo-film-position")
+    for _ in range(4):
+        page.keyboard.press("ArrowLeft")
+    key = state()
+    p_cache = percent(france["hidden"]["country"][26]["answer"])
+    r.check(
+        last["position"] == still["position"] == 57
+        and (ended, kept) == ("true", "transfo-film-next")
+        and page.get_attribute("#transfo-film-next", "aria-disabled") == "false"
+        and key["position"] == 53
+        and f"si « France » y est caché, Paris finit à {p_cache} au lieu de" in key["text"]
+        and "Le trait le plus épais vient de « France » : 38 % du regard" in key["text"]
+        and key["lead"] == ["Paris"]
+        and page.get_attribute("#transfo-film-position", "aria-valuetext").replace("\u00a0", " ")
+        == "Couche 27 sur 28 : regarder",
+        "le curseur au clavier mène partout ; la couche décisive cite le test",
+        str(key),
+    )
+    r.shot_element("s10-film-couche-27", "#stage-transfo")
+
+    # A word outside the list in front of every city shown: named, no city in bold.
+    page.locator("#transfo-countries button", has_text="Italie").click()
+    italy = state()
+    p = percent(measures["phrases"][1]["film"][53]["top"][1])
+    r.check(
+        italy["position"] == 53
+        and italy["lead"] == [f"Tous les autres tokens, dont « Florence » ({p})"]
+        and f"En tête de la lecture : « Florence », à {p}" in italy["text"],
+        "Italie, couche 27 : Florence, hors de la liste, est nommée ; aucune ville ne mène",
+        str(italy),
+    )
+    page.keyboard.press("Home")
+
+
+def _film_stops(r: Run) -> None:
+    """The timer stops with the step, the sub-tab and the hidden window."""
+    page = r.page
+    waiting = lambda: page.evaluate("Boolean(window.__film.waiting)")  # noqa: E731
+    left = {}
+
+    def play() -> bool:
+        page.locator("#transfo-walk button").nth(5).click()
+        page.click("#transfo-film-play")
+        return waiting()
+
+    started = [play()]
+    page.locator("#transfo-walk button").nth(4).click()
+    left["pas"] = waiting()
+    started.append(play())
+    page.click("#llm-tab-around")
+    time.sleep(0.3)
+    left["sous-onglet"] = waiting()
+    page.click("#llm-tab-inside")
+    page.click("#transfo-film-play")
+    started.append(waiting())
+    page.evaluate(
+        "() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true });"
+        " document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }"
+    )
+    left["fenêtre cachée"] = waiting()
+    page.click("#transfo-film-play")
+    started.append(waiting())
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
+    left["page"] = waiting()
+    label = _plain(page.inner_text("#transfo-film-play"))
+    r.check(
+        all(started) and not any(left.values()) and label == "Lancer le film",
+        "la minuterie s'arrête avec le pas, le sous-onglet, la fenêtre cachée et la page",
+        f"{started} {left} {label}",
+    )
+
+
+def _film_reduced_motion(r: Run) -> None:
+    page = r.page
+    page.emulate_media(reduced_motion="reduce")
+    _film_open(r)
+    time.sleep(0.5)
+    start = page.evaluate(_FILM_STATE_JS)
+    moves = "getComputedStyle(document.querySelector('.is-film i')).transitionDuration"
+    transition = page.evaluate(moves)
+    reached = [0]
+    for _ in range(57):
+        page.click("#transfo-film-next")
+        reached.append(page.evaluate(_FILM_STATE_JS)["position"])
+    page.focus("#transfo-film-position")
+    page.keyboard.press("Home")
+    page.click("#transfo-film-play")  # asked for: it plays, without any animation
+    page.evaluate("window.__film.tick()")
+    animation = page.evaluate(
+        "getComputedStyle(document.querySelector('.llm-transfo-arc')).animationName"
+    )
+    page.click("#transfo-film-play")
+    r.check(
+        start["position"] == 0
+        and not start["waiting"]
+        and transition == "0s"
+        and animation == "none"
+        and reached == list(range(58)),
+        "mouvement réduit : rien ne s'anime, chaque geste s'atteint par les boutons",
+        f"{start} {transition} {animation} {reached[-3:]}",
+    )
+    page.emulate_media(reduced_motion="no-preference")
+
+
+def _film_other_measures(r: Run) -> None:
+    """Three layers, no `key_layers`, bars named by the model's words (what S11 will serve)."""
+    page = r.page
+
+    def three_layers(route: Any) -> None:
+        body = route.fetch().json()
+        body["model"]["layers"] = 3
+        body["film_groups"] = {"t1": [" Lyon"], "t2": ["Lyon"], "t3": [" dog"]}
+        phrase = body["phrases"][0]
+        phrase["layers"], phrase["key_layers"] = phrase["layers"][:3], {}
+        phrase["film"] = [
+            {"groups": {"t1": 0.2, "t2": 0.1, "t3": 0.3}, "others": 0.4, "top": [" habit", 0.35]}
+            for _ in range(7)
+        ]
+        route.fulfill(json=body)
+
+    page.route("**/api/llm_lab/transformation", three_layers)
+    _film_open(r)
+    title = _plain(page.inner_text("#transfo-step-title"))
+    names = page.locator(".is-film .llm-transfo-word").all_inner_texts()
+    page.click("#transfo-film-play")
+    while page.evaluate("window.__film.tick()"):
+        pass
+    end = page.evaluate(_FILM_STATE_JS)
+    delays = page.evaluate("window.__film.delays")
+    r.check(
+        title == "Le film : 3 couches, 6 gestes"
+        and names[:3] == ["Lyon", "Lyon, sans espace devant", "chien (dog)"]
+        and end["position"] == 7
+        and end["lead"] == ["Tous les autres tokens, dont « habit » (35 %)"]
+        and delays == [1200] + [480] * 6
+        and "Ralenti" not in page.inner_text("#transfo-view"),
+        "d'autres mesures (3 couches, sans couche clé) : longueur, barres et rythme les suivent",
+        f"{title} {names} {delays} {end}",
+    )
+    page.unroute("**/api/llm_lab/transformation")
+
+
+def _film_looks(r: Run, asked: list[str]) -> None:
+    """« Pour aller plus loin »; three languages, both themes, projection, 390 px."""
+    page = r.page
+    _film_open(r)
+    more = page.locator("#transfo-more")
+    folded = more.get_attribute("open") is None and page.locator("#transfo-more-body").is_hidden()
+    outside = _plain(page.inner_text("#transfo-stage"))
+    more.locator("summary").click()
+    said = _plain(page.inner_text("#transfo-more-body"))
+    links = more.locator("a").evaluate_all("as => as.map(a => [a.target, a.rel])")
+    r.check(
+        folded
+        and all(year in said for year in ("2014", "2017", "2022"))
+        and not re.search("attention|transformer", outside, re.I)
+        and links == [["_blank", "noopener noreferrer"]] * 6,
+        "« Pour aller plus loin » replié ; ouvert, il cite 2014, 2017 et 2022, sources à l'appui",
+        f"{folded} {links} {said[:300]}",
+    )
+    strangers = [u for u in asked if u.startswith("http") and not u.startswith(r.stack.app_url)]
+    r.check(not strangers, "aucune requête vers les sources au chargement", str(strangers[:3]))
+    r.shot_element("s10-plus-loin", "#transfo-more")
+
+    problems = []
+    scopes = ["#stage-transfo", "#transfo-more"]
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        for position in (0, 53, 54, 57):
+            page.locator("#transfo-film-position").fill(str(position))
+            problems += [f"{theme} {position} {x}" for x in _contrast_sweep(r, scopes)]
+            grounds = page.locator(".llm-transfo-token").evaluate_all(
+                "ts => [...new Set(ts.map(t => getComputedStyle(t).backgroundColor))]"
+            )
+            if len(grounds) != 1:
+                problems.append(f"{theme} {position} : tokens colorés {grounds}")
+        r.shot_element(f"s10-film-{theme}", "#stage-transfo")
+    _pick_theme(page, "system")
+    over = (
+        "(() => { const s = document.getElementById('stage-transfo');"
+        " return [s.scrollWidth - s.clientWidth,"
+        " Math.round(s.getBoundingClientRect().right - innerWidth)]; })()"
+    )
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        _film_open(r)
+        page.locator("#transfo-countries button").nth(2).click()
+        for width, height in ((1366, 768), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for projection in ("true", "false") if width == 390 else ("false",):
+                page.evaluate(
+                    f"document.documentElement.classList.toggle('projection', {projection})"
+                )
+                tall = set()
+                for position in (0, 50, 53, 54, 57):
+                    page.locator("#transfo-film-position").fill(str(position))
+                    tall.add(page.evaluate("document.getElementById('stage-transfo').offsetHeight"))
+                    if max(page.evaluate(over)) > 0:
+                        problems.append(f"{lang} {width} {projection} {position} déborde")
+                if width == 1366 and max(tall) > height:
+                    problems.append(f"{lang} : {max(tall)} px à 1366 × 768")
+                if len(tall) > 1 and width == 1366:
+                    problems.append(f"{lang} : la hauteur saute, {sorted(tall)}")
+            r.shot_element(f"s10-film-{lang}-{width}", "#stage-transfo")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+    _switch_language(r, "fr")
+    r.check(
+        not problems,
+        "le film : contrastes AA, aucun token coloré, tient à 1366 × 768 sans sauter, rien ne"
+        " déborde à 390 px (projection comprise), en fr, en et de",
+        str(problems[:8]),
     )
 
 
@@ -16865,7 +17371,7 @@ def _llm_loop_heights(r: Run) -> None:
         steps = _transfo_heights(r)
         r.check(
             all(h <= height for h in steps),
-            f"TRANSFORMATION : chacun des cinq pas tient dans l'écran à {width} × {height}",
+            f"TRANSFORMATION : chacun des six pas tient dans l'écran à {width} × {height}",
             str(steps),
         )
         for _, selector in (("input", "#stage-input"), ("output", "#stage-output")):
@@ -21020,6 +21526,81 @@ def s_glossary(r: Run) -> None:
         page.unroute("**/api/glossary")
 
 
+def _security_tabs(r: Run) -> None:
+    """S27: the sub-tabs numbered without a gap (the RAG's one hidden), by click, by arrow keys
+    and by address; the former anchors and the bar's « Journal de sécurité » open their tab."""
+    page = r.page
+    url = f"{r.stack.app_url}/security"
+    tabs = page.locator("#sec-tabs [role=tab]:visible")
+    expect(tabs.first).to_have_text("1 Piéger l'agent", timeout=10_000)
+    names = [_flat(x) for x in tabs.all_inner_texts()]
+    order = ["Piéger l'agent", "Les protections", "Le journal", "Limites et loi"]
+    r.check(
+        names == [f"{n} {name}" for n, name in enumerate(order, 1)],
+        "Sécurité : onglets numérotés sans trou, celui du RAG caché",
+        str(names),
+    )
+
+    def open_tab() -> list[str]:
+        return page.locator(".sec-panel:visible").evaluate_all("els => els.map(e => e.id)")
+
+    boxes = {}
+    for name in ("agent", "controls", "journal", "limits"):
+        page.locator(f"#sec-tab-{name}").click()
+        boxes[name] = (open_tab(), page.locator(".sec-panel .task-box:visible").count(), page.url)
+    r.check(
+        boxes
+        == {
+            name: ([f"sec-panel-{name}"], int(name != "limits"), f"{url}#{name}")
+            for name in ("agent", "controls", "journal", "limits")
+        },
+        "Sécurité : chaque onglet a son adresse, les exercices leur « À faire / À retenir »",
+        str(boxes),
+    )
+    page.locator("#sec-tab-limits").press("ArrowRight")
+    expect(page.locator("#sec-tab-agent")).to_be_focused()
+    page.locator("#sec-tab-agent").press("End")
+    expect(page.locator("#sec-tab-limits")).to_be_focused()
+    r.check(open_tab() == ["sec-panel-limits"], "Sécurité : les flèches et Fin changent d'onglet")
+
+    # The bar's link, from this very page: no reload, the flyout shut, the tab open.
+    page.locator("#bar-log-toggle").click()
+    page.locator('.bar-flyout-link[data-href="/security#journal"]').click()
+    expect(page.locator("#sec-tab-journal")).to_be_focused()
+    r.check(
+        open_tab() == ["sec-panel-journal"] and page.locator("#bar-log-panel").is_hidden(),
+        "Sécurité : « Journal de sécurité » de la barre ouvre l'onglet, sans recharger",
+        page.url,
+    )
+    opened = {}
+    for anchor in (
+        "journal", "h-sec-matrix", "h-sec-controls", "h-sec-journal", "h-sec-limits",
+        "sec-landmarks", "sec-trifecta", "rag", "inconnu",
+    ):  # fmt: skip
+        page.goto("about:blank")
+        page.goto(f"{url}#{anchor}")
+        expect(page.locator("#sec-controls .sec-row")).to_have_count(8, timeout=10_000)
+        shown = page.locator(f"#{anchor}")
+        opened[anchor] = (open_tab(), shown.count() == 0 or shown.is_visible())
+    r.check(
+        {anchor: ids for anchor, (ids, _) in opened.items()}
+        == {
+            "journal": ["sec-panel-journal"],
+            "h-sec-matrix": ["sec-panel-controls"],
+            "h-sec-controls": ["sec-panel-controls"],
+            "h-sec-journal": ["sec-panel-journal"],
+            "h-sec-limits": ["sec-panel-limits"],
+            "sec-landmarks": ["sec-panel-limits"],
+            "sec-trifecta": ["sec-panel-agent"],
+            "rag": ["sec-panel-agent"],
+            "inconnu": ["sec-panel-agent"],
+        }
+        and all(seen for _, seen in opened.values()),
+        "Sécurité : une adresse, ancienne ancre comprise, ouvre son onglet et montre sa section",
+        str(opened),
+    )
+
+
 def s_security_page(r: Run) -> None:
     """Story 10 (CAP-3, CAP-8, CAP-9): the page Sécurité, flux 1's temps fort (ux/EXPERIENCE.md,
     étapes 7-8) : the RSSI unfolds the fusion's refused row and reads « Envoyé à GitHub : non »,
@@ -21036,6 +21617,8 @@ def s_security_page(r: Run) -> None:
     page.route("**/api/security_journal", fake_journal)
     try:
         page.goto(f"{r.stack.app_url}/security")
+        _security_tabs(r)
+        page.locator("#sec-tab-controls").click()
         # Rapport vague 2 (défaut du GIF) : aucun des 8 contrôles actifs ne se déplie sur un
         # corps vide (données neuves, garde-fous non installés, GitHub non connecté).
         control_rows = page.locator("#sec-controls .sec-row")
@@ -21073,6 +21656,7 @@ def s_security_page(r: Run) -> None:
             flows_text,
         )
 
+        page.locator("#sec-tab-limits").click()
         # G2: the « Repères » box, the AI Act timeline as an ordered list of <time>, in order.
         stamps = page.locator("#sec-landmarks ol.sec-timeline[role='list'] > li > time")
         iso = stamps.evaluate_all("els => els.map(e => e.dateTime)")
@@ -21105,6 +21689,7 @@ def s_security_page(r: Run) -> None:
             f"{tool_text} / {audit_text}",
         )
 
+        page.locator("#sec-tab-journal").click()
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")
         expect(row).to_be_visible(timeout=10_000)
         row.get_by_role("button").click()
@@ -21115,6 +21700,32 @@ def s_security_page(r: Run) -> None:
             body_text,
         )
 
+        # S27: a step of the path shows its setting; « Règle de l'outil » has the matrix.
+        page.locator("#sec-tab-controls").click()
+        steps = page.locator("#sec-path button.call-step")
+        setting = page.locator("#sec-step-setting")
+        shown = []
+        for i in range(steps.count()):
+            steps.nth(i).click()
+            shown.append(
+                (
+                    steps.nth(i).get_attribute("aria-pressed"),
+                    page.locator('#sec-path [aria-pressed="true"]').count(),
+                    page.locator("#sec-matrix").is_visible(),
+                    _flat(setting.inner_text()),
+                )
+            )
+        r.check(
+            [x[:3] for x in shown] == [("true", 1, i == 3) for i in range(5)]
+            and "Rien n'est encore contrôlé" in shown[0][3]
+            and "Toxicité" in shown[1][3]
+            and "Injection" in shown[1][3]
+            and "refusé" in shown[3][3]
+            and _flat(page.locator("#sec-tab-journal").inner_text()) in shown[4][3],
+            "Sécurité : chaque étape du chemin montre son réglage, la matrice à la quatrième",
+            str(shown),
+        )
+        steps.nth(3).click()
         # Story 16.7 (CAP-10): the matrix rows are shut at load and unfold by the keyboard.
         details = page.locator("#sec-matrix-body tr.mx-detail")
         r.check(
@@ -21158,6 +21769,9 @@ def s_security_page(r: Run) -> None:
             str(detail_classes),
         )
         # The « écriture » card filters the matrix and gives the focus to its title.
+        # S27: it opens the tab, then the step, whatever step was shown.
+        steps.first.click()
+        page.locator("#sec-tab-agent").click()
         cards = page.locator("#sec-questions .sec-question-card")
         cards.first.click()
         expect(page.locator("#h-sec-matrix")).to_be_focused()
@@ -21168,6 +21782,7 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la carte « écriture » filtre la matrice",
         )
         # The « bloqué » card filters the journal on the refusals.
+        page.locator("#sec-tab-agent").click()
         cards.nth(2).click()
         expect(page.locator("#h-sec-journal")).to_be_focused()
         allowed = page.locator("#sec-journal .sec-row", has_text="alertes de sécurité exposées")
@@ -21191,6 +21806,7 @@ def s_security_page(r: Run) -> None:
             "Sécurité : le message d'état vide disparaît quand le filtre redonne des résultats",
         )
         # The « écriture » card left the matrix filtered: back to every tool.
+        page.locator("#sec-tab-controls").click()
         page.locator('#sec-matrix-filters [data-mx="all"]').click()
         r.check(
             page.locator("#sec-matrix-body tr.mx-row").first.is_visible(),
@@ -21217,13 +21833,14 @@ def s_security_page(r: Run) -> None:
             "Sécurité : le message vide de la matrice disparaît avec « Tous les outils »",
         )
         # Every kind of clickable: the hand cursor, and a style of its own on hover.
-        for selector in (
-            "#sec-questions .sec-question-card",
-            "#sec-path button.call-step",
-            '#sec-journal-filters [data-f="refused"]',
-            "#sec-matrix-body tr.mx-row",
-            "#sec-controls .sec-row",
+        for tab, selector in (
+            ("agent", "#sec-questions .sec-question-card"),
+            ("controls", "#sec-path button.call-step"),
+            ("journal", '#sec-journal-filters [data-f="refused"]'),
+            ("controls", "#sec-matrix-body tr.mx-row"),
+            ("controls", "#sec-controls .sec-row"),
         ):
+            page.locator(f"#sec-tab-{tab}").click()
             target = page.locator(selector).first
             target.scroll_into_view_if_needed()
             page.mouse.move(0, 0)
@@ -21244,6 +21861,7 @@ def s_security_page(r: Run) -> None:
     finally:
         page.unroute("**/api/security_journal", fake_journal)
 
+    page.locator("#sec-tab-journal").click()
     with page.expect_download() as download_info:
         page.get_by_role("link", name="Télécharger (CSV)").click()
     download = download_info.value
@@ -26953,7 +27571,7 @@ def _projection_stage(r: Run) -> None:
 _SEC_BUTTONS_JS = """() => {
   const out = [];
   const cardOf = (b) => b.closest(
-    '.sec-section, .sec-fill, .sec-question-card, .call-step, .legend-item, .sec-row');
+    '.sec-mission, .sec-section, .sec-question-card, .call-step, .legend-item, .sec-row');
   for (const b of document.querySelectorAll('main .button-primary, main .button-secondary')) {
     if (!b.getClientRects().length) continue;
     const card = cardOf(b);
@@ -27022,10 +27640,25 @@ def s_finitions_communes(r: Run) -> None:
         for width, height in ((1280, 720), (1440, 900)):
             page.set_viewport_size({"width": width, "height": height})
             page.goto(f"{r.stack.app_url}/security")
+            expect(page.locator(".sec-mission").first).to_be_visible(timeout=10_000)
+            time.sleep(0.5)
+            missions = page.evaluate(_SEC_BUTTONS_JS)  # S27: the first tab's buttons as well
+            bad = [b for b in missions if not (b["inside"] and b["centred"]) or b["underlined"]]
+            r.check(
+                len(missions) >= 3 and not bad,
+                f"Sécurité {width} x {height}, scénarios : chaque bouton dans sa carte, libellé "
+                "centré, sans soulignement",
+                str(bad or missions),
+            )
+            page.locator("#sec-tab-controls").click()
+            page.locator('#sec-path [data-step="rule"]').click()
             expect(page.locator("#sec-path > li").first).to_be_visible(timeout=10_000)
             expect(page.locator("#sec-controls .sec-row").first).to_be_visible(timeout=10_000)
             time.sleep(0.5)
             buttons = page.evaluate(_SEC_BUTTONS_JS)
+            page.locator("#sec-tab-journal").click()
+            buttons += page.evaluate(_SEC_BUTTONS_JS)
+            page.locator("#sec-tab-controls").click()
             bad = [b for b in buttons if not (b["inside"] and b["centred"]) or b["underlined"]]
             r.check(
                 len(buttons) >= 2 and not bad,
@@ -28085,6 +28718,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("llm_structured", s_llm_structured),  # G5: free then constrained answer, side by side
     ("llm_live", s_llm_live),  # restes du 2026-10-01: distribution and window, page side
     ("llm_loop", s_llm_loop),  # lot 6 of 2026-10-04: the model's loop in three stages
+    ("llm_transfo_film", s_llm_transfo_film),  # S10: the film of the TRANSFORMATION
     ("relaunch", s_relaunch),
     ("bar_panels", s_bar_panels),  # story 9 (V1.1 vague 2): the barre commune's two flyouts
     ("bar_journal", s_bar_journal),  # story 1 (27/10, CAP-1, CAP-2): Bilan and Journal

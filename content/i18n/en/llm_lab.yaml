@@ -341,6 +341,90 @@ stages:
           hidden: no layer is decisive. In this test, hiding this word changes the answer far less
           than hiding the country in layer {couche}.
         note_text: "Another kind of sentence or another model could give another decisive layer."
+      film:
+        name_text: "The film"
+        title_text: "The film: {couches} layers, {gestes} moves"
+        text_text: >-
+          You know each move. Here they are one after the other, on the sheet of {dernier}. To
+          read a move at your own pace, pause the film.
+        play_text: "Play the film"
+        pause_text: "Pause"
+        again_text: "Watch again"
+        previous_text: "Previous move"
+        next_text: "Next move"
+        position_text: "Position in the film"
+        speed_text: "Speed"
+        slow_text: "Slow"
+        normal_text: "Normal"
+        fast_text: "Fast"
+        legend_text: "One column per layer: look above, compute below."
+        slow_cities_text: "Slowed down at layer {couche}, where the name of a city takes the lead."
+        slow_decisive_text: "Slowed down at layer {couche}, where hiding {pays} changes the answer most."
+        reading_text: "What the sheet would give if it were read now"
+        others_text: "All the other tokens"
+        others_named_text: "All the other tokens, including {mot} ({p})"
+        lead_text: "Leading the reading: {mot}, at {p}."
+        start_text: "Start"
+        start_effect_text: "The sheet of {dernier} as training set it, before any layer."
+        look_text: "Layer {couche} of {couches}: look"
+        look_effect_text: "The thickest line comes from {cible}: {p} of the look."
+        decisive_text: >-
+          This is the layer of the test: if {pays} is hidden here, {reponse} ends at {p_cache}
+          instead of {p}.
+        compute_text: "Layer {couche} of {couches}: compute"
+        compute_effect_text: "{dernier} looks at no one: a computation adds numbers to its sheet."
+        cities_text: "It is a city, but not the right one yet."
+        end_text: "End: one more word"
+        end_effect_text: >-
+          This time, the model really reads the sheet: {reponse} is in the lead, at {p}. The film adds
+          this word, the most likely one, to the sentence. To find the next one, it all starts again.
+        note_text: >-
+          The other words make the same moves at the same time, each on its own sheet. A word never
+          looks at those after it. As in “Look”, the very first token is left out. The film is slowed
+          down a lot.
+        groups:
+          city_text: "A word for “city”"
+    more:
+      summary_text: "Going further: “attention” and “Transformer”"
+      new_tab_text: "opens in a new tab"
+      names_title_text: "The real names"
+      names:
+        - screen_text: "The sheet"
+          name_text: "a vector"
+        - screen_text: "Look"
+          name_text: "attention"
+        - screen_text: "Compute"
+          name_text: "the feed-forward network, or MLP"
+        - screen_text: "The whole"
+          name_text: "a Transformer, the T in GPT (Generative Pre-trained Transformer)"
+      blocks:
+        - title_text: "Where it comes from"
+          facts:
+            - fact_text: "Attention was already used in 2014, to help a machine translator."
+              link_text: "2014 paper"
+              url: "https://arxiv.org/abs/1409.0473"
+            - fact_text: >-
+                In June 2017, eight authors who worked at Google build the whole model around it and
+                name it the Transformer. Their experiments are mostly about translation.
+              link_text: "“Attention Is All You Need”"
+              url: "https://arxiv.org/abs/1706.03762"
+            - fact_text: "On 30 November 2022, OpenAI opens ChatGPT to the public."
+              link_text: "OpenAI's announcement"
+              url: "https://openai.com/index/chatgpt/"
+        - title_text: "Not only text"
+          facts:
+            - fact_text: >-
+                An image can be cut into small squares. Each square gets a sheet, and the same moves
+                apply.
+              link_text: "2020 paper"
+              url: "https://arxiv.org/abs/2010.11929"
+            - fact_text: "So can a sound, once drawn as an image of its frequencies."
+              link_text: "2021 paper"
+              url: "https://arxiv.org/abs/2104.01778"
+            - fact_text: >-
+                A multimodal model can thus have words and pieces of an image look at each other.
+              link_text: "2021 paper on text and images"
+              url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Output"
     subtitle_text: "from the vector to the next token"

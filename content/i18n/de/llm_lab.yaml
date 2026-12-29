@@ -348,6 +348,92 @@ stages:
           verborgen ist: Keine Schicht ist entscheidend. In diesem Test ändert das Verbergen dieses
           Wortes die Antwort viel weniger als das Verbergen des Landes in Schicht {couche}.
         note_text: "Eine andere Art von Satz oder ein anderes Modell könnte eine andere entscheidende Schicht ergeben."
+      film:
+        name_text: "Der Film"
+        title_text: "Der Film: {couches} Schichten, {gestes} Schritte"
+        text_text: >-
+          Sie kennen beides, Schauen und Rechnen. Hier läuft alles nacheinander ab, am Steckbrief von
+          {dernier}. Um einen Schritt in Ruhe zu lesen, halten Sie den Film an.
+        play_text: "Film starten"
+        pause_text: "Pause"
+        again_text: "Film noch einmal ansehen"
+        previous_text: "Einen Schritt zurück"
+        next_text: "Einen Schritt weiter"
+        position_text: "Position im Film"
+        speed_text: "Geschwindigkeit"
+        slow_text: "Langsam"
+        normal_text: "Normal"
+        fast_text: "Schnell"
+        legend_text: "Jede Säule ist eine Schicht: oben Schauen, unten Rechnen."
+        slow_cities_text: "Verlangsamt in Schicht {couche}, wo ein Stadtname nach vorn kommt."
+        slow_decisive_text: >-
+          Verlangsamt in Schicht {couche}, wo das Verbergen von {pays} die Antwort am meisten ändert.
+        reading_text: "Was der Steckbrief ergäbe, wenn man ihn jetzt läse"
+        others_text: "Alle anderen Tokens"
+        others_named_text: "Alle anderen Tokens, darunter {mot} ({p})"
+        lead_text: "Vorn in der Lesung: {mot}, mit {p}."
+        start_text: "Start"
+        start_effect_text: "Der Steckbrief von {dernier}, wie das Training ihn eingestellt hat, vor jeder Schicht."
+        look_text: "Schicht {couche} von {couches}: schauen"
+        look_effect_text: "Der dickste Strich kommt von {cible}: {p} des Blicks."
+        decisive_text: >-
+          Das ist die Schicht aus dem Test: Ist {pays} hier verborgen, endet {reponse} bei {p_cache}
+          statt bei {p}.
+        compute_text: "Schicht {couche} von {couches}: rechnen"
+        compute_effect_text: "{dernier} schaut niemanden an: Eine Rechnung fügt dem Steckbrief Zahlen hinzu."
+        cities_text: "Das ist eine Stadt, aber noch nicht die richtige."
+        end_text: "Ende: ein Wort mehr"
+        end_effect_text: >-
+          Diesmal liest das Modell den Steckbrief wirklich: {reponse} liegt vorn, mit {p}. Der Film
+          fügt dieses wahrscheinlichste Wort an den Satz an. Für das nächste beginnt alles von vorn.
+        note_text: >-
+          Die anderen Wörter tun gleichzeitig dasselbe, jedes an seinem Steckbrief. Ein Wort schaut nie
+          die an, die nach ihm kommen. Wie bei „Schauen“ wird das allererste Token weggelassen. Der
+          Film ist stark verlangsamt.
+        groups:
+          city_text: "Ein Wort für „Stadt“"
+    more:
+      summary_text: "Mehr dazu: „Attention“ und „Transformer“"
+      new_tab_text: "öffnet in einem neuen Tab"
+      names_title_text: "Die echten Namen"
+      names:
+        - screen_text: "Der Steckbrief"
+          name_text: "ein Vektor"
+        - screen_text: "Schauen"
+          name_text: "die Attention (Aufmerksamkeit)"
+        - screen_text: "Rechnen"
+          name_text: "das Feed-Forward-Netz, oder MLP"
+        - screen_text: "Das Ganze"
+          name_text: "ein Transformer, das T in GPT (Generative Pre-trained Transformer)"
+      blocks:
+        - title_text: "Woher es kommt"
+          facts:
+            - fact_text: "Attention half schon 2014 einem maschinellen Übersetzer."
+              link_text: "Artikel von 2014"
+              url: "https://arxiv.org/abs/1409.0473"
+            - fact_text: >-
+                Im Juni 2017 bauen acht Autoren, die bei Google arbeiteten, das ganze Modell um sie
+                herum und nennen es Transformer. Ihre Versuche betreffen vor allem die Übersetzung.
+              link_text: "„Attention Is All You Need“"
+              url: "https://arxiv.org/abs/1706.03762"
+            - fact_text: "Am 30. November 2022 öffnet OpenAI ChatGPT für alle."
+              link_text: "Ankündigung von OpenAI"
+              url: "https://openai.com/index/chatgpt/"
+        - title_text: "Nicht nur Text"
+          facts:
+            - fact_text: >-
+                Ein Bild lässt sich in kleine Quadrate zerlegen. Jedes Quadrat bekommt einen
+                Steckbrief, und dieselben zwei Dinge geschehen damit.
+              link_text: "Artikel von 2020"
+              url: "https://arxiv.org/abs/2010.11929"
+            - fact_text: "Ein Ton ebenso, sobald er als Bild seiner Frequenzen gezeichnet ist."
+              link_text: "Artikel von 2021"
+              url: "https://arxiv.org/abs/2104.01778"
+            - fact_text: >-
+                So können sich in einem multimodalen Modell Wörter und Bildstücke gegenseitig
+                anschauen.
+              link_text: "Artikel von 2021 über Text und Bild"
+              url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Ausgabe"
     subtitle_text: "vom Vektor zum nächsten Token"
