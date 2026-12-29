@@ -10675,9 +10675,10 @@ _VISIBLE_TEXTS_JS = """() => {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const text = n.data.trim();
-    // S9, /llm: the measured prompt's tokens are data, French in every language (its
-    // translation is written under it, and is read here).
-    if (n.parentElement.closest('.llm-transfo-token')) continue;
+    // /llm: the tokens of the one measured text (S5, S9) are data, French in every language
+    // (its translation is written under it, and is read here).
+    if (n.parentElement.closest('.llm-transfo-token, .token-chip.is-example .llm-input-seg'))
+      continue;
     if (text && n.parentElement.checkVisibility()) texts.push(['texte', text]);
   }
   for (const e of document.querySelectorAll('[title], [aria-label], [placeholder]')) {
