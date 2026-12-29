@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Installe uv, HarnessLab et le modele Qwen par defaut sans droits administrateur, puis
-# lance l'application. Idempotent : relancer ce script ne retelecharge ni le projet ni
-# le modele s'ils sont deja presents.
+# Installe uv, HarnessLab, le modele Qwen par defaut, les composants facultatifs et le modele
+# temoin de l'atelier LLM sans droits administrateur, puis lance l'application. Un composant
+# facultatif en echec n'empeche ni les autres ni le lancement. Idempotent : relancer ce script
+# ne retelecharge rien de deja present et met les composants a jour.
+#
+# Option : --minimal (ou HARNESS_LAB_MINIMAL=1), version legere : la base et Qwen seulement, sans
+# composant facultatif ni modele temoin. Ne retire rien d'une installation complete deja en place.
 #
 # Surcharges (dossiers d'installation, utiles aussi pour les tests) :
 #   HARNESS_LAB_INSTALL_DIR, HARNESS_LAB_DATA_DIR, HARNESS_LAB_UV_INSTALL_DIR,
-#   HARNESS_LAB_NO_LAUNCH=1 (n'ouvre pas l'application), HARNESS_LAB_DRY_RUN=1 (mode a blanc),
+#   HARNESS_LAB_NO_LAUNCH=1 (installe sans ouvrir l'application), HARNESS_LAB_DRY_RUN=1 (mode a blanc),
 #   HARNESS_LAB_MODELS=id1,id2 (telecharge aussi ces modeles locaux facultatifs, verifies par
 #   empreinte SHA-256 ; Qwen reste le modele par defaut ; `list` affiche la table et
 #   s'arrete), HARNESS_LAB_WITH_MINICPM=1 (alias de HARNESS_LAB_MODELS=minicpm5, publie en 1.2.0).
@@ -20,6 +24,22 @@ OPTIONAL_MODELS="qwen3.5-0.8b|Qwen3.5-0.8B-Q4_K_M.gguf|0,5 Go|Apache-2.0|bd25878
 minicpm5|MiniCPM5-2B-Q4_K_M.gguf|1,5 Go|Apache-2.0|ec2d5801640099e97d8d7e8003ad4d81f336e757811f03a26173dddf386602fd|https://huggingface.co/openbmb/MiniCPM5-2B-GGUF/resolve/2079a22f3beaa4e306449978533478fe0522f4b3/MiniCPM5-2B-Q4_K_M.gguf
 granite-4.0-350m|granite-4.0-350m-Q4_K_M.gguf|0,2 Go|Apache-2.0|771c588a49607f274a2bba3185733607ebe6f74b996ab90e2d6bee0d98bcec52|https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/resolve/b8208a86a58427e1739265318028eb5895b74bf2/granite-4.0-350m-Q4_K_M.gguf
 granite-4.0-1b|granite-4.0-1b-Q4_K_M.gguf|1,0 Go|Apache-2.0|22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1|https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/resolve/b27c2fe3f211b7f44e80fa620177aea371099aaa/granite-4.0-1b-Q4_K_M.gguf"
+# Composants facultatifs : les extras de pyproject.toml, dans le meme ordre (extra|nom).
+EXTRAS="compression|Compression
+guardrails|Garde-fous
+rag-alt|FAISS et LanceDB
+greenops|GreenOps
+decision|Classifieur local de System One
+otel|Export OpenTelemetry"
+# Modele temoin de l'atelier LLM : memes valeurs que [llm_lab.witness] de harness-lab.toml.
+WITNESS_FILE="granite-4.0-350m-Q8_0.gguf"
+WITNESS_BYTES=378138016
+WITNESS_SHA256="9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36"
+WITNESS_URL="https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/resolve/b8208a86a58427e1739265318028eb5895b74bf2/granite-4.0-350m-Q8_0.gguf"
+# Place a prevoir, en Mo : environnement Python de base, composants facultatifs, Qwen.
+BASE_MB=500
+EXTRAS_MB=1400
+QWEN_MB=1300
 REPO_URL="https://github.com/Aliquanto3/harness-lab.git"
 TARBALL_URL="https://github.com/Aliquanto3/harness-lab/archive/refs/heads/main.tar.gz"
 
@@ -40,6 +60,18 @@ NO_LAUNCH="${HARNESS_LAB_NO_LAUNCH:-}"
 DRY_RUN="${HARNESS_LAB_DRY_RUN:-}"
 WITH_MINICPM="${HARNESS_LAB_WITH_MINICPM:-}"
 MODELS_ARG="${HARNESS_LAB_MODELS:-}"
+MINIMAL="${HARNESS_LAB_MINIMAL:-}"
+for arg in ${1+"$@"}; do
+    case "$arg" in
+        --minimal) MINIMAL=1 ;;
+        *)
+            echo "Option inconnue : '$arg'. Seule option : --minimal." >&2
+            exit 1
+            ;;
+    esac
+done
+FULL=1
+if [ "$MINIMAL" = "1" ]; then FULL=""; fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
@@ -57,6 +89,20 @@ verify_sha256() {
         exit 1
     fi
 }
+
+# Place libre, en Mo, sur le disque d'un dossier (qui peut ne pas exister) ; rien si illisible.
+# La colonne qui precede le pourcentage : un nom de volume peut contenir des espaces.
+free_mb() {
+    local dir="$1"
+    while [ ! -d "$dir" ] && [ "$dir" != "$(dirname "$dir")" ]; do dir="$(dirname "$dir")"; done
+    df -Pk "$dir" 2>/dev/null | awk 'NR == 2 {
+        for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+%$/) { printf "%d", $(i - 1) / 1024; exit }
+    }' || true
+}
+
+# Ajoute un nom a la liste de ce qui manque.
+MISSING=""
+add_missing() { MISSING="${MISSING:+$MISSING, }$1"; }
 
 # -- Modeles facultatifs demandes : valides avant toute action (rien n'est cree si un
 #    identifiant est inconnu). `list` affiche la table et s'arrete.
@@ -118,6 +164,8 @@ VENV_DIR="$DATA_DIR/venv"
 CACHE_DIR="$DATA_DIR/uv-cache"
 MODELS_DIR="$DATA_DIR/models"
 MODEL_PATH="$MODELS_DIR/$QWEN_FILE"
+WITNESS_PATH="$MODELS_DIR/$WITNESS_FILE"
+EXTRA_LABELS="$(echo "$EXTRAS" | cut -d'|' -f2 | paste -sd, - | sed 's/,/, /g')"
 
 echo "Projet      : $INSTALL_DIR"
 echo "Donnees     : $DATA_DIR"
@@ -126,6 +174,13 @@ if [ -n "$SELECTED" ]; then
     echo "$SELECTED" | while IFS='|' read -r id file _; do
         echo "Modele $id : $MODELS_DIR/$file"
     done
+fi
+
+if [ -n "$FULL" ]; then
+    echo "Modele temoin : $WITNESS_PATH"
+    echo "Composants  : $EXTRA_LABELS"
+else
+    echo "Composants  : aucun (version legere)"
 fi
 
 if [ -n "$DRY_RUN" ]; then
@@ -158,6 +213,67 @@ else
     echo "HarnessLab deja present dans $INSTALL_DIR, pas de nouveau clone."
 fi
 
+# -- Installation et lancement avec le meme environnement : venv et caches sous le dossier de
+#    donnees, jamais sous Documents ; l'appli lit ses modeles dans le meme dossier.
+export HARNESS_LAB_DATA_DIR="$DATA_DIR"
+export UV_PROJECT_ENVIRONMENT="$VENV_DIR"
+export UV_CACHE_DIR="$CACHE_DIR"
+
+# uv sync dans le dossier du projet ; stdin vide, car `curl | bash` y lit la suite de ce script.
+sync_env() { (cd "$INSTALL_DIR" && uv sync --locked "$@" </dev/null); }
+
+# -- Place libre, verifiee avant tout telechargement ; ce qui est deja present ne compte pas.
+NEED_MB=0
+if [ ! -f "$VENV_DIR/pyvenv.cfg" ]; then NEED_MB=$((NEED_MB + BASE_MB)); fi
+if [ ! -f "$MODEL_PATH" ]; then NEED_MB=$((NEED_MB + QWEN_MB)); fi
+if [ -n "$SELECTED" ]; then
+    while IFS='|' read -r _ file size _; do
+        # « 0,5 Go » vaut 5 dixiemes, donc 500 Mo (10# : « 05 » n'est pas un nombre octal).
+        tenths="${size% Go}"
+        tenths="${tenths/,/}"
+        if [ ! -f "$MODELS_DIR/$file" ]; then NEED_MB=$((NEED_MB + 10#$tenths * 100)); fi
+    done <<< "$SELECTED"
+fi
+WITH_WITNESS="$FULL"
+WITH_EXTRAS="$FULL"
+FREE_MB="$(free_mb "$DATA_DIR")"
+if [ -z "$FREE_MB" ]; then
+    echo "Attention : place libre illisible pour $DATA_DIR, verification ignoree." >&2
+else
+    if [ "$FREE_MB" -lt "$NEED_MB" ]; then
+        echo "Espace disque insuffisant pour $DATA_DIR : $NEED_MB Mo necessaires, $FREE_MB Mo libres. Liberez de la place ou choisissez un autre dossier avec HARNESS_LAB_DATA_DIR." >&2
+        exit 1
+    fi
+    if [ -n "$FULL" ]; then
+        if [ ! -f "$WITNESS_PATH" ]; then
+            WITNESS_MB=$((WITNESS_BYTES / 1048576 + 1))
+            if [ "$FREE_MB" -lt $((NEED_MB + WITNESS_MB)) ]; then
+                WITH_WITNESS=""
+                add_missing "Modele temoin"
+            else
+                NEED_MB=$((NEED_MB + WITNESS_MB))
+            fi
+        fi
+        if [ "$FREE_MB" -lt $((NEED_MB + EXTRAS_MB)) ]; then
+            # Tout est peut-etre deja installe : uv le dit sans rien telecharger.
+            if ! sync_env --all-extras --inexact --check -qq; then
+                WITH_EXTRAS=""
+                add_missing "$EXTRA_LABELS"
+            fi
+        fi
+        if [ -n "$MISSING" ]; then
+            echo "Attention : espace disque insuffisant pour l'installation complete ($FREE_MB Mo libres). Non installe ou non mis a jour : $MISSING." >&2
+        fi
+    fi
+fi
+
+# -- Base : son echec arrete l'installation.
+echo "Installation de la base..."
+if ! sync_env --inexact; then
+    echo "L'installation de la base a echoue (uv sync)." >&2
+    exit 1
+fi
+
 # -- Modele Qwen : telecharge si absent (idempotent).
 mkdir -p "$MODELS_DIR"
 if [ ! -f "$MODEL_PATH" ]; then
@@ -184,11 +300,54 @@ if [ -n "$SELECTED" ]; then
     done <<< "$SELECTED"
 fi
 
-# -- Venv et caches sous le dossier de donnees, jamais sous Documents ; l'appli lit ses
-#    modeles dans le meme dossier.
-export HARNESS_LAB_DATA_DIR="$DATA_DIR"
-export UV_PROJECT_ENVIRONMENT="$VENV_DIR"
-export UV_CACHE_DIR="$CACHE_DIR"
+# -- Composants facultatifs : tous d'un coup ; en cas d'echec, un essai par composant, en cumulant
+#    ceux deja reussis. --inexact : rien de deja installe n'est retire.
+if [ -n "$WITH_EXTRAS" ]; then
+    echo "Installation des composants facultatifs (environ 1,3 Go la premiere fois)..."
+    if ! sync_env --all-extras --inexact; then
+        echo "Installation groupee impossible : essai composant par composant..."
+        DONE=""
+        while IFS='|' read -r extra label; do
+            echo "Composant : $label..."
+            # $DONE sans guillemets : une suite de « --extra nom », sans espace dans les noms.
+            if sync_env $DONE --extra "$extra" --inexact; then
+                DONE="$DONE --extra $extra"
+            else
+                add_missing "$label"
+            fi
+        done <<< "$EXTRAS"
+    fi
+fi
+
+# -- Modele temoin de l'atelier LLM : facultatif, verifie par empreinte.
+if [ -n "$WITH_WITNESS" ]; then
+    if [ ! -f "$WITNESS_PATH" ]; then
+        echo "Telechargement du modele temoin (378 Mo)..."
+        # verify_sha256 sort du script en cas d'ecart : sous-shell, pour continuer sans le temoin.
+        if curl -fL -o "$WITNESS_PATH.part" "$WITNESS_URL" \
+            && (verify_sha256 "$WITNESS_PATH.part" "$WITNESS_SHA256") \
+            && mv -f "$WITNESS_PATH.part" "$WITNESS_PATH"; then
+            :
+        else
+            echo "Attention : modele temoin non installe." >&2
+            rm -f "$WITNESS_PATH.part"
+            add_missing "Modele temoin"
+        fi
+    else
+        echo "Modele temoin deja present, pas de nouveau telechargement."
+    fi
+fi
+
+# -- Bilan, avant le lancement (qui occupe le terminal jusqu'a la fermeture).
+echo
+if [ -n "$MISSING" ]; then
+    echo "Installation terminee. Il manque : $MISSING."
+    echo "HarnessLab fonctionne sans, et l'application proposera de l'installer. Vous pouvez aussi relancer ce script (avec --minimal pour ne plus essayer)."
+elif [ -n "$FULL" ]; then
+    echo "Installation complete terminee."
+else
+    echo "Installation legere terminee (base et modele Qwen)."
+fi
 
 if [ -z "$NO_LAUNCH" ]; then
     echo "Lancement de HarnessLab..."

@@ -1,9 +1,10 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-    Installe uv, HarnessLab et le modele Qwen par defaut sans droits administrateur,
-    puis lance l'application. Idempotent : relancer ce script ne retelecharge ni le
-    projet ni le modele s'ils sont deja presents.
+    Installe uv, HarnessLab, le modele Qwen par defaut, les composants facultatifs et le
+    modele temoin de l'atelier LLM sans droits administrateur, puis lance l'application.
+    Un composant facultatif en echec n'empeche ni les autres ni le lancement. Idempotent :
+    relancer ce script ne retelecharge rien de deja present et met les composants a jour.
 
 .PARAMETER InstallDir
     Dossier du projet. Par defaut : le dossier du script s'il contient deja
@@ -17,7 +18,12 @@
     Dossier d'installation de uv (passe a son installeur via UV_INSTALL_DIR).
 
 .PARAMETER NoLaunch
-    N'ouvre pas l'application a la fin (utile pour les tests).
+    Installe tout, mais n'ouvre pas l'application a la fin.
+
+.PARAMETER Minimal
+    Version legere : la base et Qwen seulement, sans composant facultatif ni modele temoin.
+    Equivalent : HARNESS_LAB_MINIMAL=1 (sous `irm | iex`, qui ne passe pas d'option). Ne retire
+    rien d'une installation complete deja en place.
 
 .PARAMETER Models
     Modeles locaux facultatifs a telecharger en plus de Qwen3.5-2B (qui reste le modele par
@@ -38,6 +44,7 @@ param(
     [string]$DataDir,
     [string]$UvInstallDir,
     [switch]$NoLaunch,
+    [switch]$Minimal,
     [string[]]$Models,
     [switch]$WithMiniCPM,
     [switch]$DryRun
@@ -83,6 +90,25 @@ param(
            Sha256 = '22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1'
            Url = 'https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/resolve/b27c2fe3f211b7f44e80fa620177aea371099aaa/granite-4.0-1b-Q4_K_M.gguf' }
     )
+    # Composants facultatifs : les extras de pyproject.toml, dans le meme ordre.
+    $Extras = @(
+        @{ Id = 'compression'; Label = 'Compression' },
+        @{ Id = 'guardrails'; Label = 'Garde-fous' },
+        @{ Id = 'rag-alt'; Label = 'FAISS et LanceDB' },
+        @{ Id = 'greenops'; Label = 'GreenOps' },
+        @{ Id = 'decision'; Label = 'Classifieur local de System One' },
+        @{ Id = 'otel'; Label = 'Export OpenTelemetry' }
+    )
+    # Modele temoin de l'atelier LLM : memes valeurs que [llm_lab.witness] de harness-lab.toml.
+    $Witness = @{
+        File = 'granite-4.0-350m-Q8_0.gguf'; Bytes = 378138016
+        Sha256 = '9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36'
+        Url = 'https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/resolve/b8208a86a58427e1739265318028eb5895b74bf2/granite-4.0-350m-Q8_0.gguf'
+    }
+    # Place a prevoir, en Mo : environnement Python de base, composants facultatifs, Qwen.
+    $BaseMB = 500
+    $ExtrasMB = 1400
+    $QwenMB = 1300
     $RepoUrl  = 'https://github.com/Aliquanto3/harness-lab.git'
     $ZipUrl   = 'https://github.com/Aliquanto3/harness-lab/archive/refs/heads/main.zip'
     $ZipRoot  = 'harness-lab-main'
@@ -129,6 +155,17 @@ param(
         }
     }
 
+    # Place libre, en Mo, sur le disque d'un dossier (qui peut ne pas exister) ; $null si elle est
+    # illisible (partage reseau) : l'installation continue alors sans cette verification.
+    function Get-FreeMB([string]$Path) {
+        try {
+            $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Path))
+            return [math]::Floor(([IO.DriveInfo]$root).AvailableFreeSpace / 1MB)
+        } catch {
+            return $null
+        }
+    }
+
     # -- Dossier du projet : sur place si on est deja dans un clone ou un zip, sinon un
     #    dossier visible sous Documents (chemin reel, eventuellement redirige par OneDrive).
     if (-not $InstallDir) {
@@ -160,11 +197,19 @@ param(
     $CacheDir  = Join-Path $DataDir 'uv-cache'
     $ModelsDir = Join-Path $DataDir 'models'
     $ModelPath = Join-Path $ModelsDir $QwenFile
+    $WitnessPath = Join-Path $ModelsDir $Witness.File
+    $Full = -not ($Minimal -or ($env:HARNESS_LAB_MINIMAL -eq '1'))
 
     Write-Host "Projet      : $InstallDir"
     Write-Host "Donnees     : $DataDir"
     Write-Host "Modele Qwen : $ModelPath"
     foreach ($m in $selected) { Write-Host "Modele $($m.Id) : $(Join-Path $ModelsDir $m.File)" }
+    if ($Full) {
+        Write-Host "Modele temoin : $WitnessPath"
+        Write-Host "Composants  : $(($Extras | ForEach-Object { $_.Label }) -join ', ')"
+    } else {
+        Write-Host 'Composants  : aucun (version legere)'
+    }
 
     if ($DryRun) {
         Write-Host "(mode a blanc : aucune commande reseau ou d'installation executee)"
@@ -201,46 +246,140 @@ param(
         Write-Host "HarnessLab deja present dans $InstallDir, pas de nouveau clone."
     }
 
-    # -- Modele Qwen : telecharge si absent (idempotent).
-    New-Item -ItemType Directory -Force -Path $ModelsDir | Out-Null
-    if (-not (Test-Path $ModelPath)) {
-        Write-Host 'Telechargement du modele Qwen (1,3 Go)...'
-        $ProgressPreference = 'SilentlyContinue'
-        # Telechargement vers .part puis renommage : une coupure ne laisse pas un faux modele.
-        Invoke-WebRequest -UseBasicParsing $QwenUrl -OutFile "$ModelPath.part"
-        Move-Item -Force -LiteralPath "$ModelPath.part" $ModelPath
-    } else {
-        Write-Host 'Modele Qwen deja present, pas de nouveau telechargement.'
-    }
-
-    # -- Modeles facultatifs (-Models) : telecharges si absents, verifies par empreinte.
-    foreach ($m in $selected) {
-        $path = Join-Path $ModelsDir $m.File
-        if (-not (Test-Path $path)) {
-            Write-Host "Telechargement du modele $($m.Id) ($($m.Size))..."
-            $ProgressPreference = 'SilentlyContinue'
-            Invoke-WebRequest -UseBasicParsing $m.Url -OutFile "$path.part"
-            Test-ModelHash "$path.part" $m.Sha256
-            Move-Item -Force -LiteralPath "$path.part" $path
-        } else {
-            Write-Host "Modele $($m.Id) deja present, pas de nouveau telechargement."
+    # -- Installation et lancement avec le meme environnement : venv et caches sous le dossier de
+    #    donnees, jamais sous Documents ; l'appli lit ses modeles dans le meme dossier. Variables
+    #    retirees ensuite (session de `irm | iex`).
+    $saved = @{}
+    $vars = @{ UV_PROJECT_ENVIRONMENT = $VenvDir; UV_CACHE_DIR = $CacheDir; HARNESS_LAB_DATA_DIR = $DataDir }
+    foreach ($k in $vars.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); Set-Item "env:$k" $vars[$k] }
+    Push-Location $InstallDir
+    try {
+        # -- Place libre, verifiee avant tout telechargement ; ce qui est deja present ne compte pas.
+        $needMB = 0
+        if (-not (Test-Path (Join-Path $VenvDir 'pyvenv.cfg'))) { $needMB += $BaseMB }
+        if (-not (Test-Path $ModelPath)) { $needMB += $QwenMB }
+        foreach ($m in $selected) {
+            if (-not (Test-Path (Join-Path $ModelsDir $m.File))) { $needMB += [math]::Ceiling($m.Bytes / 1MB) }
         }
-    }
+        $withWitness = $Full
+        $withExtras = $Full
+        $missing = @()
+        $freeMB = Get-FreeMB $DataDir
+        if ($null -eq $freeMB) {
+            Write-Warning "Place libre illisible pour $DataDir : verification ignoree."
+        } else {
+            if ($freeMB -lt $needMB) {
+                throw "Espace disque insuffisant pour $DataDir : $needMB Mo necessaires, $freeMB Mo libres. Liberez de la place ou choisissez un autre dossier avec -DataDir."
+            }
+            if ($Full) {
+                if (-not (Test-Path $WitnessPath)) {
+                    $witnessMB = [math]::Ceiling($Witness.Bytes / 1MB)
+                    if ($freeMB -lt $needMB + $witnessMB) {
+                        $withWitness = $false
+                        $missing += 'Modele temoin'
+                    } else {
+                        $needMB += $witnessMB
+                    }
+                }
+                if ($freeMB -lt $needMB + $ExtrasMB) {
+                    # Tout est peut-etre deja installe : uv le dit sans rien telecharger.
+                    & uv sync --locked --all-extras --inexact --check -qq
+                    if ($LASTEXITCODE -ne 0) {
+                        $withExtras = $false
+                        $missing += @($Extras | ForEach-Object { $_.Label })
+                    }
+                }
+                if ($missing) {
+                    Write-Warning "Espace disque insuffisant pour l'installation complete ($freeMB Mo libres). Non installe ou non mis a jour : $($missing -join ', ')."
+                }
+            }
+        }
 
-    if (-not $NoLaunch) {
-        # Venv et caches sous le dossier de donnees, jamais sous Documents ; l'appli lit ses
-        # modeles dans le meme dossier. Variables retirees ensuite (session de `irm | iex`).
-        $saved = @{}
-        $vars = @{ UV_PROJECT_ENVIRONMENT = $VenvDir; UV_CACHE_DIR = $CacheDir; HARNESS_LAB_DATA_DIR = $DataDir }
-        foreach ($k in $vars.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); Set-Item "env:$k" $vars[$k] }
-        Push-Location $InstallDir
-        try {
+        # -- Base : son echec arrete l'installation.
+        Write-Host 'Installation de la base...'
+        & uv sync --locked --inexact
+        if ($LASTEXITCODE -ne 0) { throw "L'installation de la base a echoue (uv sync, code $LASTEXITCODE)." }
+
+        # -- Modele Qwen : telecharge si absent (idempotent).
+        New-Item -ItemType Directory -Force -Path $ModelsDir | Out-Null
+        if (-not (Test-Path $ModelPath)) {
+            Write-Host 'Telechargement du modele Qwen (1,3 Go)...'
+            $ProgressPreference = 'SilentlyContinue'
+            # Telechargement vers .part puis renommage : une coupure ne laisse pas un faux modele.
+            Invoke-WebRequest -UseBasicParsing $QwenUrl -OutFile "$ModelPath.part"
+            Move-Item -Force -LiteralPath "$ModelPath.part" $ModelPath
+        } else {
+            Write-Host 'Modele Qwen deja present, pas de nouveau telechargement.'
+        }
+
+        # -- Modeles facultatifs (-Models) : telecharges si absents, verifies par empreinte.
+        foreach ($m in $selected) {
+            $path = Join-Path $ModelsDir $m.File
+            if (-not (Test-Path $path)) {
+                Write-Host "Telechargement du modele $($m.Id) ($($m.Size))..."
+                $ProgressPreference = 'SilentlyContinue'
+                Invoke-WebRequest -UseBasicParsing $m.Url -OutFile "$path.part"
+                Test-ModelHash "$path.part" $m.Sha256
+                Move-Item -Force -LiteralPath "$path.part" $path
+            } else {
+                Write-Host "Modele $($m.Id) deja present, pas de nouveau telechargement."
+            }
+        }
+
+        # -- Composants facultatifs : tous d'un coup ; en cas d'echec, un essai par composant, en
+        #    cumulant ceux deja reussis. --inexact : rien de deja installe n'est retire.
+        if ($withExtras) {
+            Write-Host "Installation des composants facultatifs (environ 1,3 Go la premiere fois)..."
+            & uv sync --locked --all-extras --inexact
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host 'Installation groupee impossible : essai composant par composant...'
+                $done = @()
+                foreach ($extra in $Extras) {
+                    Write-Host "Composant : $($extra.Label)..."
+                    $try = $done + @('--extra', $extra.Id)
+                    & uv sync --locked @try --inexact
+                    if ($LASTEXITCODE -eq 0) { $done = $try } else { $missing += $extra.Label }
+                }
+            }
+        }
+
+        # -- Modele temoin de l'atelier LLM : facultatif, verifie par empreinte.
+        if ($withWitness) {
+            if (-not (Test-Path $WitnessPath)) {
+                Write-Host 'Telechargement du modele temoin (378 Mo)...'
+                try {
+                    $ProgressPreference = 'SilentlyContinue'
+                    Invoke-WebRequest -UseBasicParsing $Witness.Url -OutFile "$WitnessPath.part"
+                    Test-ModelHash "$WitnessPath.part" $Witness.Sha256
+                    Move-Item -Force -LiteralPath "$WitnessPath.part" $WitnessPath
+                } catch {
+                    Write-Warning "Modele temoin non installe : $($_.Exception.Message)"
+                    [IO.File]::Delete("$WitnessPath.part")
+                    $missing += 'Modele temoin'
+                }
+            } else {
+                Write-Host 'Modele temoin deja present, pas de nouveau telechargement.'
+            }
+        }
+
+        # -- Bilan, avant le lancement (qui occupe le terminal jusqu'a la fermeture).
+        Write-Host ''
+        if ($missing) {
+            Write-Host "Installation terminee. Il manque : $($missing -join ', ')."
+            Write-Host "HarnessLab fonctionne sans, et l'application proposera de l'installer. Vous pouvez aussi relancer ce script (avec -Minimal pour ne plus essayer)."
+        } elseif ($Full) {
+            Write-Host 'Installation complete terminee.'
+        } else {
+            Write-Host 'Installation legere terminee (base et modele Qwen).'
+        }
+
+        if (-not $NoLaunch) {
             Write-Host 'Lancement de HarnessLab...'
             & uv run harness-lab
-        } finally {
-            Pop-Location
-            foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
         }
+    } finally {
+        Pop-Location
+        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     }
 
     Write-Host ''
