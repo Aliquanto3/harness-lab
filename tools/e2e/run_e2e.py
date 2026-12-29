@@ -8124,6 +8124,37 @@ def _mcp_click(r: Run, selector: str) -> None:
     button.click()
 
 
+def _mcp_item(r: Run, kind: str, name: str):  # noqa: ANN202
+    """S33: an element of the three columns (`tools`, `resources`, `prompts`), by its name."""
+    items = r.page.locator(f'#mcp-commands .mcp-item[data-kind="{kind}"]')
+    return items.filter(has=r.page.locator("code").get_by_text(name, exact=True))
+
+
+# S33: the blocks read under the form, whole in their window (nothing to scroll to see them).
+_MCP_RESULT_SEEN_JS = """selector => {
+  const pane = document.querySelector('#mcp-harness-body').getBoundingClientRect();
+  const all = document.querySelectorAll(selector);
+  if (!all.length) return 'absent';
+  const b = all[all.length - 1].getBoundingClientRect();
+  const bar = document.querySelector('nav.site-nav').getBoundingClientRect();
+  const top = Math.max(pane.top, bar.bottom), bottom = Math.min(pane.bottom, innerHeight);
+  return b.height > 0 && b.top >= top - 1 && b.bottom <= bottom + 1
+    ? 'vu' : `hors de vue : ${Math.round(b.top)}-${Math.round(b.bottom)} / `
+      + `${Math.round(top)}-${Math.round(bottom)}`;
+}"""
+
+
+def _mcp_result_seen(r: Run, selector: str) -> str:
+    """Whether the result comes into view by itself, once its exchange ended."""
+    said = ""
+    for _ in range(30):
+        said = r.page.evaluate(_MCP_RESULT_SEEN_JS, selector)
+        if said == "vu":
+            break
+        time.sleep(0.1)
+    return said
+
+
 def _mcp_connect(r: Run, server: str, timeout: float = 60) -> dict[str, Any]:
     page = r.page
     page.locator(f'#mcp-servers input[value="{server}"]').check()
@@ -8266,7 +8297,10 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(
         page.locator("#mcp-seq-empty").is_visible()
         and not _mcp_revealed_heads(r)
-        and page.locator("#mcp-commands > *").count() == 0,
+        and page.locator("#mcp-commands > *").count() == 0
+        and page.locator("#mcp-now").inner_text()
+        == "Connectez-vous : ce que le serveur propose apparaîtra ici."
+        and page.locator("#mcp-model-fold").is_hidden(),
         "avant connexion : « Les échanges » vides, aucune colonne, aucune commande",
     )
     folds = ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose")
@@ -8421,14 +8455,36 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "« Outils 2 · Ressources 1 · Prompts 1 »",
         str(kinds),
     )
-    tabs = [page.locator(f"#mcp-tab-{k}").inner_text() for k in ("tools", "resources", "prompts")]
+    # S33: the three columns, as many elements as the server listed, who chooses each kind.
+    columns = {
+        kind: (
+            _flat(page.locator(f"#mcp-column-{kind}").inner_text()),
+            page.locator(f'#mcp-commands .mcp-item[data-kind="{kind}"]').count(),
+        )
+        for kind in ("tools", "resources", "prompts")
+    }
+    now = page.locator("#mcp-now").inner_text()
     r.check(
-        tabs[0].endswith("Outils 5")
-        and tabs[1].endswith("Ressources 1")
-        and tabs[2].endswith("Prompts 1"),
-        "onglets des primitives : Outils 5 · Ressources 1 · Prompts 1",
-        str(tabs),
+        [count for _, count in columns.values()] == [5, 1, 1]
+        and [len(ended[kind]) for kind in columns] == [5, 1, 1]
+        and columns["tools"][0].startswith("Outils 5 Le modèle choisit")
+        and columns["resources"][0].startswith("Ressources 1 L'application ou vous choisissez")
+        and columns["prompts"][0].startswith("Prompts 1 Vous choisissez")
+        and now.endswith(" : cliquez sur un élément pour l'essayer.")
+        and page.locator("#mcp-run").is_hidden(),
+        "S33 : trois colonnes, 5 outils, 1 ressource et 1 prompt, qui choisit, et un clic pour "
+        "essayer",
+        f"{columns} · {now}"[:400],
     )
+    fold = page.locator("#mcp-model-fold")
+    r.check(
+        fold.locator("summary").first.inner_text() == "Ce que le modèle reçoit exactement"
+        and page.locator("#mcp-doc-mode").is_hidden()
+        and page.locator("#mcp-model-body .mcp-weights").is_hidden(),
+        "S33 : le bloc « outils », ses poids et les deux modes repliés dans « Ce que le modèle "
+        "reçoit exactement »",
+    )
+    fold.locator("summary").first.click()
     full = page.locator("#mcp-model-body .mcp-total-number").inner_text()
     page.locator('#mcp-doc-mode [data-value="lazy"]').click()
     lazy = page.locator("#mcp-model-body .mcp-total-number").inner_text()
@@ -8455,6 +8511,26 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     page.locator("#mcp-stepper .diagram-step-next").click()
     third_heads = _mcp_revealed_heads(r)
     status = page.locator("#mcp-stepper .diagram-step-status").inner_text()
+    # S33: the sentence follows the step shown: what the harness asks for, and why.
+    now_js = "() => document.querySelector('#mcp-now').innerText"
+    told = {}
+    for _ in range(40):
+        method = page.locator("#mcp-seq li.is-current").get_attribute("data-method")
+        told.setdefault(method, page.evaluate(now_js))
+        if page.locator("#mcp-stepper .diagram-step-next").get_attribute("aria-disabled") == "true":
+            break
+        page.locator("#mcp-stepper .diagram-step-next").click()
+    r.check(
+        told.get("tools/list")
+        == "À cette étape. Le harnais demande la liste des outils. Il la montrera au modèle, qui "
+        "pourra alors en choisir un."
+        and "des textes à lire" in told.get("resources/list", "")
+        and "prêts à remplir" in told.get("prompts/list", "")
+        and "cliquez" in page.evaluate(now_js)
+        and "Liste des outils en cours" not in page.locator("main").inner_text(),
+        "S33 : une phrase par étape de la connexion : ce que le harnais demande, et pourquoi",
+        str(told)[:300],
+    )
     r.check(
         first_heads == ["host", "client"]
         and len(first_rows) == 1
@@ -8469,20 +8545,68 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.shot("61-atelier-mcp-poignee-de-main")
 
     # (4) A call by hand, then an unknown term: `isError`, a result, a red arrow.
-    page.locator("#mcp-tab-tools").click()
-    page.locator("#mcp-call-tool").select_option("define_term")
+    page.locator("#mcp-model-fold > summary").click()
+    # S33: the list is one tab stop, the arrows move in it; the form opens just under.
+    page.locator('#mcp-commands .mcp-item[data-kind="tools"]').first.focus()
+    page.keyboard.press("End")
+    last = page.evaluate("document.activeElement.dataset.index")
+    page.keyboard.press("Home")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    pressed = page.locator('#mcp-commands .mcp-item[aria-pressed="true"] code')
+    stops = page.locator('#mcp-commands .mcp-items[role="toolbar"]').first.evaluate(
+        "b => [...b.children].filter(i => i.tabIndex === 0).length"
+    )
+    r.check(
+        last == "4"
+        and pressed.all_inner_texts() == ["define_term"]
+        and page.locator("#mcp-run-title").inner_text() == "Essayer define_term"
+        and page.evaluate("document.activeElement.innerText").startswith("define_term")
+        and stops == 1,
+        "S33 : au clavier, un seul arrêt de tabulation par liste, flèches, Début et Fin ; Entrée "
+        "ouvre le formulaire, le focus reste sur l'outil",
+        f"{last} · {pressed.all_inner_texts()} · {stops}",
+    )
     page.locator('#mcp-call-fields input[name="term"]').fill("harnais")
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-call-run")
     call = r.ev.wait("mcp_lab_call_ended", seq, timeout=30)["payload"]
-    expect(page.locator("#mcp-model-body .mcp-context-block.is-result")).to_be_visible(
-        timeout=10_000
-    )
+    expect(page.locator("#mcp-run-out .mcp-context-block.is-result")).to_be_visible(timeout=10_000)
+    seen = {}
+    seen["1600 × 1000"] = _mcp_result_seen(r, "#mcp-run-out .mcp-context-block")
     ghosts = len([row for row in _mcp_rows(r, "ghost")])
     r.check(
         call["status"] == "ok" and not call["is_error"] and ghosts == 5,
         "appel à la main : tools/call capturé, résultat réinjecté, cinq fantômes (pas de modèle)",
         f"{call['status']} · {ghosts}",
+    )
+    # S33: what is typed survives the redraws and a detour by another element; each result stays
+    # with its own element.
+    _mcp_item(r, "tools", "list_terms").click()
+    away = page.locator("#mcp-run-out .mcp-context-block").count()
+    kept = page.locator("#mcp-other-blocks .mcp-context-block.is-result").count()
+    _mcp_item(r, "tools", "define_term").click()
+    r.check(
+        away == 0
+        and kept == 1
+        and page.locator('#mcp-call-fields input[name="term"]').input_value() == "harnais"
+        and page.locator("#mcp-run-out .mcp-context-block.is-result").count() == 1,
+        "S33 : un détour par un autre outil garde la saisie et le résultat de chacun",
+        f"{away} · {kept}",
+    )
+    for width, height in ((1366, 768), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.locator("#mcp-commands").scroll_into_view_if_needed()
+        seq = r.ev.mark()
+        _mcp_click(r, "#mcp-call-run")
+        r.ev.wait("mcp_lab_call_ended", seq, timeout=30)
+        expect(page.locator("#mcp-busy")).to_be_hidden(timeout=15_000)
+        seen[f"{width} × {height}"] = _mcp_result_seen(r, "#mcp-run-out .mcp-context-block")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        set(seen.values()) == {"vu"},
+        "S33 : le résultat d'un appel vient sous son formulaire, visible sans défiler",
+        str(seen),
     )
     page.locator('#mcp-call-fields input[name="term"]').fill("xyz")
     seq = r.ev.mark()
@@ -8500,7 +8624,14 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     _mcp_authorization_seen(r)
 
     # (5) A resource read, then sent to the model with a question.
-    page.locator("#mcp-tab-resources").click()
+    _mcp_item(r, "resources", "glossary://terms").click()
+    first = page.locator("#mcp-run-send .mcp-reason-line").inner_text()
+    r.check(
+        page.locator("#mcp-read-send").get_attribute("aria-disabled") == "true"
+        and first == "Lisez d'abord la ressource.",
+        "S33 : l'envoi au modèle attend la lecture, la raison est écrite",
+        first,
+    )
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-read")
     read = r.ev.wait("mcp_lab_read_ended", seq, timeout=30)["payload"]
@@ -8517,8 +8648,16 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         f"{read['status']} · {asked.get('outcome')} · {sent[0]['sends'] if sent else None}"[:300],
     )
 
+    expect(page.locator("#mcp-ask-answer")).to_be_visible(timeout=10_000)
+    r.check(
+        _mcp_result_seen(r, "#mcp-ask-answer") == "vu"
+        and page.locator("#mcp-run-out .is-resource").count() == 1
+        and page.locator("#mcp-run-sent .is-sent").count() == 1,
+        "S33 : texte de la ressource, contexte envoyé et réponse du modèle sous la ressource",
+    )
+
     # (6) A prompt got, then sent to the model as the user's message.
-    page.locator("#mcp-tab-prompts").click()
+    _mcp_item(r, "prompts", "explain_term").click()
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-prompt-get")
     got = r.ev.wait("mcp_lab_prompt_ended", seq, timeout=30)["payload"]
@@ -8540,8 +8679,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     gauge_before = {
         k: r.state().get(k) for k in ("context_rendered", "context_reconciled", "context_preview")
     }
-    page.locator("#mcp-tab-tools").click()
-    page.locator('#mcp-call-mode [data-value="model"]').click()
+    page.locator('#mcp-commands .mcp-item[data-kind="ask"]').click()
     page.locator("#mcp-ask-question").fill("Que veut dire MCP ?")
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-ask-send")
@@ -8584,9 +8722,11 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         gauge_after == gauge_before,
         "la jauge de l'atelier principal ne bouge pas (contexte mcp_lab écarté)",
     )
+    page.locator("#mcp-model-fold > summary").click()  # its content is measured too
     light = _contrast_sweep(r, ["main", "nav.site-nav"])
     _pick_theme(page, "dark")
     dark = _contrast_sweep(r, ["main", "nav.site-nav"])
+    page.locator("#mcp-model-fold > summary").click()
     # Story 17.3: in the dark theme every server shows its white file (neutral pictograms too).
     shown = page.locator("#mcp-servers .mcp-server-logo").evaluate_all(
         "items => items.filter(i => getComputedStyle(i).display !== 'none')"
@@ -8694,7 +8834,7 @@ def s_mcp_lab_page(r: Run) -> None:
     side. The state unreachable (`page.route`), then back; « Occupé » during a real turn of
     the workshop; « Arrêter » pressed during the glossary's handshake; data.gouv.fr cut by the
     stack (its outbound request in the detail, the failure kept on its card); then a
-    `last_session` served by `page.route` (a public server: ⊘ on its resources and prompts, a
+    `last_session` served by `page.route` (a public server: no resource nor prompt, 31 tools, a
     tool with an object, an integer and a boolean parameter, a bounded call): the fields, an
     invalid JSON said without a request, the arguments sent. Back to `/`."""
     page = r.page
@@ -8813,9 +8953,15 @@ def s_mcp_sans_coupure(r: Run) -> None:
             _goto_mcp(r)
             ended = _mcp_connect(r, "local")
             r.check(ended["status"] == "ok", f"{lang} : glossaire connecté", str(ended["status"]))
-            expect(page.locator("#mcp-doc-mode")).to_be_visible(timeout=15_000)
+            expect(page.locator("#mcp-model-fold")).to_be_visible(timeout=15_000)
+            _mcp_item(r, "tools", "define_term").click()  # S33: a form open, measured too
             # S32: the folded contents are measured too, open.
-            for fold in ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose"):
+            for fold in (
+                "#mcp-revision-fold",
+                "#mcp-revisions-fold",
+                "#mcp-purpose",
+                "#mcp-model-fold",
+            ):
                 page.locator(f"{fold} > summary").click()
             servers = page.locator("#mcp-servers").inner_text()
             lazy = page.locator("#mcp-doc-mode").inner_text()
@@ -9031,12 +9177,45 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         and "POST https://mcp.data.gouv.fr/mcp" in outbound.inner_text()
         and card.locator(".mcp-badge-state.is-failed").count() == 1
         and "reste disponible" in page.locator("#mcp-server-note").inner_text()
-        and page.locator("#mcp-tab-tools").count() == 0,
+        and page.locator("#mcp-commands > *").count() == 0,
         "data.gouv.fr hors réseau : requête sortante POST dans l'encart, initialize en rouge, "
-        "carte « injoignable », le glossaire reste disponible, aucun onglet",
+        "carte « injoignable », le glossaire reste disponible, aucune colonne",
         f"{ended.get('error_kind')} · {page.locator('#mcp-server-note').inner_text()[:120]}",
     )
     r.shot("66-atelier-mcp-serveur-public-hors-reseau")
+
+    # (4a) S33: a connection under way, held at its tools/list (served by `page.route`).
+    def opening(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_session(body["seq"])[:4]
+        body["open_server"] = None
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/mcp_lab", opening)
+    _goto_mcp(r)
+    now = page.locator("#mcp-now").inner_text()
+    waiting = [_flat(text) for text in page.locator(".mcp-column").all_inner_texts()]
+    r.check(
+        now
+        == "En ce moment. Le harnais demande la liste des outils. Il la montrera au modèle, "
+        "qui pourra alors en choisir un."
+        and len(waiting) == 3
+        and all(text.endswith("En attente") for text in waiting),
+        "S33 : connexion en cours, la phrase dit ce que le harnais demande et pourquoi ; trois "
+        "colonnes en attente",
+        f"{now} · {waiting}",
+    )
+    page.locator("#mcp-stepper .diagram-step-prev").click()
+    replayed = page.locator("#mcp-now").inner_text()
+    page.locator("#mcp-stepper .diagram-step-live").click()
+    r.check(
+        replayed.startswith("À cette étape. ")
+        and page.locator("#mcp-now").inner_text().startswith("En ce moment. "),
+        "S33 : ◀ pendant la connexion dit « À cette étape », le direct « En ce moment »",
+        replayed,
+    )
+    page.unroute("**/api/mcp_lab")
 
     # (5) A public server's tools, served by `page.route` (no network here).
     calls: list[dict[str, Any]] = []
@@ -9055,17 +9234,47 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     page.route("**/api/mcp_lab", state)
     page.route("**/api/intentions/mcp_lab_call", intercepted)
     _goto_mcp(r)
-    expect(page.locator("#mcp-tab-tools")).to_be_visible(timeout=10_000)
+    expect(page.locator("#mcp-column-tools")).to_be_visible(timeout=10_000)
+    # S33: a long list and a hostile name: scrolled in its column, reached by the keyboard, shown
+    # as text and bounded.
+    items = page.locator('#mcp-commands .mcp-item[data-kind="tools"]')
+    items.first.focus()
+    page.keyboard.press("End")
+    long_list = page.evaluate(
+        """() => {
+          const box = document.querySelector('#mcp-column-tools .mcp-items');
+          const b = document.activeElement.getBoundingClientRect();
+          const c = box.getBoundingClientRect();
+          return {scrolls: box.scrollHeight > box.clientHeight + 50,
+            seen: b.top >= c.top - 1 && b.bottom <= c.bottom + 1,
+            last: document.activeElement.dataset.index,
+            text: document.activeElement.innerText,
+            injected: document.querySelectorAll('#mcp-commands img, #mcp-run img').length};
+        }"""
+    )
+    r.check(
+        items.count() == 31
+        and long_list["scrolls"]
+        and long_list["seen"]
+        and long_list["last"] == "30"
+        and long_list["text"].startswith("<img src=x")
+        and len(long_list["text"]) < 300
+        and long_list["injected"] == 0,
+        "S33 : 31 outils défilent dans leur colonne, Fin atteint le dernier ; nom et description "
+        "du serveur affichés en texte, bornés",
+        str(long_list)[:300],
+    )
+    widths = page.locator(".mcp-column").evaluate_all(
+        "all => all.map(c => Math.round(c.getBoundingClientRect().width))"
+    )
+    _mcp_item(r, "tools", "search_datasets").click()
     kinds = page.locator("#mcp-call-fields [data-kind]").evaluate_all(
         "fields => fields.map(f => [f.name, f.dataset.kind, f.type ?? f.tagName])"
     )
-    unavailable = [
-        page.locator(f"#mcp-tab-{k}").get_attribute("aria-disabled")
-        for k in ("resources", "prompts")
-    ]
+    empty = [_flat(page.locator(f"#mcp-column-{k}").inner_text()) for k in ("resources", "prompts")]
     r.check(
-        unavailable == ["true", "true"]
-        and "⊘" in page.locator("#mcp-tab-resources").inner_text()
+        [text.split(" Ce serveur")[0] for text in empty] == ["Ressources Aucun", "Prompts Aucun"]
+        and widths[0] > 3 * max(widths[1:])
         and kinds
         == [
             ["query", "text", "text"],
@@ -9073,11 +9282,11 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
             ["filters", "json", "textarea"],
             ["strict", "boolean", "checkbox"],
         ],
-        "serveur public : ressources et prompts « ⊘ » ; un champ par paramètre : texte, nombre, "
-        "JSON, case",
-        f"{unavailable} {kinds}",
+        "serveur public : ressources et prompts « Aucun », étroits, les outils prennent la place ; "
+        "un champ par paramètre : texte, nombre, JSON, case",
+        f"{empty} {widths} {kinds}",
     )
-    result = page.locator("#mcp-model-body .mcp-context-block.is-result")
+    result = page.locator("#mcp-run-out .mcp-context-block.is-result")
     r.check(
         result.count() == 1
         and "Borné : 512 tokens gardés sur 2 048." in _plain(result.inner_text()),
@@ -9133,8 +9342,7 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     _goto_mcp(r)
     listed = page.locator('#mcp-seq li.mcp-row[data-method="prompts/list"]')
     expect(listed).to_have_count(1, timeout=10_000)
-    page.locator("#mcp-tab-prompts").click()
-    panel = page.locator("#mcp-panel-prompts")
+    panel = page.locator("#mcp-column-prompts")
     model = page.locator('#mcp-seq li.mcp-row[data-kind="model"]')
     r.check(
         "is-error" in (listed.get_attribute("class") or "")
@@ -9143,12 +9351,14 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         and model.count() == 1
         and "is-error" in (model.get_attribute("class") or "")
         and "non envoyé" in (model.text_content() or ""),
-        "liste en échec : requête prompts/list en rouge, sans réponse, l'onglet le dit ; fenêtre "
+        "liste en échec : requête prompts/list en rouge, sans réponse, la colonne le dit ; fenêtre "
         "dépassée : la flèche Hôte → modèle « non envoyé » en rouge",
         f"{listed.get_attribute('class')} · {(panel.text_content() or '')[:80]} · "
         f"{(model.text_content() or '')[:80] if model.count() else 'absent'}",
     )
     page.unroute("**/api/mcp_lab")
+
+    _mcp_sends_what_is_seen(r)
 
     # (7) The reset (`harness_reset`): the series drawn live goes, as a reload would show it.
     _goto_mcp(r)
@@ -9192,6 +9402,107 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         f"{revision_before} → {revision_after}",
     )
     r.check(not errors, "/mcp : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _mcp_sends_what_is_seen(r: Run) -> None:
+    """S33 (review): « Envoyer au modèle » sends the text shown under the form, never an earlier
+    one replaced by a failed or running read, nor another element's (states served)."""
+    page = r.page
+    terms, other = "glossary://terms", "glossary://other"
+    sent: list[dict[str, Any]] = []
+    reads: list[tuple[str, str]] = []
+
+    def served(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_reads(body["seq"], reads)
+        body["open_server"] = "local"
+        body["ask"] = {"model_ready": True, "tools": True, "model": None}
+        route.fulfill(response=response, json=body)
+
+    def asked(route) -> None:  # noqa: ANN001
+        sent.append(route.request.post_data_json)
+        route.fulfill(status=409, json={"detail": "refus (e2e)"})
+
+    def look(uri: str) -> dict[str, Any]:
+        _goto_mcp(r)
+        _mcp_item(r, "resources", uri).click()
+        before = len(sent)
+        page.locator("#mcp-read-send").click(force=True)
+        page.locator("#mcp-read-question").press("Enter")
+        page.wait_for_timeout(200)
+        return {
+            "ready": page.locator("#mcp-read-send").get_attribute("aria-disabled") == "false",
+            "shown": page.locator("#mcp-run-out .mcp-text").all_inner_texts(),
+            "outcome": page.locator("#mcp-run-outcome").inner_text(),
+            "of": sorted({body.get("of") for body in sent[before:]}),
+        }
+
+    page.route("**/api/mcp_lab", served)
+    page.route("**/api/intentions/mcp_lab_ask", asked)
+    seen = {}
+    for name, series, uri in (
+        ("lue", [(terms, "ok")], terms),
+        ("autre élément", [(terms, "ok")], other),
+        ("puis en échec", [(terms, "ok"), (terms, "error")], terms),
+        ("puis en cours", [(terms, "ok"), (terms, "running")], terms),
+        ("puis arrêtée", [(terms, "ok"), (terms, "cancelled")], terms),
+        ("relue", [(terms, "ok"), (terms, "error"), (other, "ok"), (terms, "ok")], terms),
+    ):
+        reads[:] = series
+        seen[name] = look(uri)
+        if name == "lue":
+            back = page.locator("#mcp-stepper .diagram-step-prev")
+            while back.get_attribute("aria-disabled") != "true":
+                back.click()
+            replay = page.locator("#mcp-run-out .mcp-text").is_visible()
+    blocked = ("autre élément", "puis en échec", "puis en cours", "puis arrêtée")
+    r.check(
+        seen["lue"]["of"] == ["mcp96"]
+        and seen["lue"]["shown"] == ["Texte lu par mcp96"]
+        and seen["relue"]["of"] == ["mcp99"]
+        and seen["relue"]["shown"] == ["Texte lu par mcp99"]
+        and all(
+            not seen[name]["ready"] and not seen[name]["shown"] and not seen[name]["of"]
+            for name in blocked
+        ),
+        "S33 : « Envoyer au modèle » n'envoie que le texte affiché : rien après un échec, un "
+        "arrêt, une lecture en cours ou pour un autre élément",
+        str({name: (v["ready"], v["shown"], v["of"]) for name, v in seen.items()})[:500],
+    )
+    r.check(replay, "S33 : le texte à envoyer reste affiché quand ◀ rejoue une étape passée")
+    r.check(
+        0 < len(seen["puis en échec"]["outcome"]) < 700,
+        "S33 : un texte d'erreur très long est borné sous le formulaire",
+        str(len(seen["puis en échec"]["outcome"])),
+    )
+    page.unroute("**/api/mcp_lab")
+    page.unroute("**/api/intentions/mcp_lab_ask")
+
+
+def _mcp_fake_reads(seq: int, reads: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """The glossary's connection of `_mcp_fake_failures`, with a second resource, then `reads`
+    (`mcp96`…): their uri and their end (`ok`, `error`, `cancelled`, or `running`: none)."""
+    opened = _mcp_fake_failures(seq)[:-4]
+    listed = opened[-1]["payload"]["resources"]
+    listed.append(listed[0] | {"uri": "glossary://other", "name": "other"})
+    series = list(opened)
+    for n, (uri, end) in enumerate(reads, start=96):
+        step = f"mcp{n}"
+        common = opened[0] | {"step_id": step}
+        started = {"exchange": "read", "server": "local", "transport": "stdio", "by": "hand"}
+        series.append(
+            common | {"kind": "mcp_lab_exchange_started", "payload": started | {"uri": uri}}
+        )
+        if end == "running":
+            continue
+        done = {"server": "local", "uri": uri, "status": end, "connection": "open"}
+        if end == "ok":
+            done |= {"text": f"Texte lu par {step}", "tokens": 5, "duration_ms": 3}
+        elif end == "error":
+            done |= {"error_kind": "protocol", "error_text": "Erreur du serveur. " * 300}
+        series.append(common | {"kind": "mcp_lab_read_ended", "payload": done})
+    return series
 
 
 _DATAGOUV_SCHEMA = {
@@ -9289,7 +9600,25 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
                         "line_tokens": 12,
                         "risk": "low",  # CAP-2: mcp-tools.md's default for a public read tool
                         "rule": "allow",
-                    }
+                    },
+                    # S33: a long list, its last name and description hostile.
+                    *(
+                        {
+                            "name": f"datagouv__{name}",
+                            "tool": name,
+                            "description": "<b>Served</b> " * 200,
+                            "schema": {},
+                            "definition_text": "{}",
+                            "doc_tokens": 1,
+                            "line_text": f"- {n}",
+                            "line_tokens": 1,
+                            "risk": "low",
+                            "rule": "allow",
+                        }
+                        for n, name in enumerate(
+                            [*(f"tool_{n}" for n in range(29)), "<img src=x onerror=alert(1)>" * 9]
+                        )
+                    ),
                 ],
                 "full_tokens": 120,
                 "lazy_tokens": 60,
