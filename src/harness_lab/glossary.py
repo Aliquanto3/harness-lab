@@ -19,6 +19,9 @@ from harness_lab import config
 # `[[g:key]]` or `[[g:key|displayed text]]`; glossary.js uses the same pattern.
 CITATION = re.compile(r"\[\[g:([a-z][a-z0-9_]*)(?:\|([^\]]*))?\]\]")
 KEY = re.compile(r"[a-z][a-z0-9_]*")
+# `[[doc:page.md#anchor|displayed text]]` (S18): a link to a page of `docs/`, opened by
+# glossary.js in a new tab. Same pattern there.
+DOC_CITATION = re.compile(r"\[\[doc:([a-z-]+\.md#[^|\]\s]+)\|([^\]]+)\]\]")
 
 
 class GlossaryError(ValueError):
