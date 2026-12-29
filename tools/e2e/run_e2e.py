@@ -14523,11 +14523,12 @@ def _llm_screen(r: Run) -> None:
         "compte des tokens et des caractères (session)",
         counts,
     )
-    diagram = _plain(page.inner_text("#embedding-diagram"))
+    figures = (payload["dimensions"] or {}).get("figures_text") or {}
+    sizes = {k: _plain(str(figures.get(k))) for k in ("embedding_length", "vocab_size")}
     r.check(
-        "2 048" in diagram and "1 004" in diagram,
-        "schéma de vectorisation : 2 048 dimensions, 1 004 tokens de vocabulaire",
-        diagram.replace("\n", " · ")[:300],
+        sizes == {"embedding_length": "2 048", "vocab_size": "1 004"},
+        "dimensions lues par la session : 2 048 nombres par vecteur, 1 004 tokens de vocabulaire",
+        str(sizes),
     )
     r.shot("52-llm-nu-tokenisation", full_page=True)
 
@@ -15601,7 +15602,7 @@ class _LoopLab(_LiveLab):
 def s_llm_loop(r: Run) -> None:
     """Lot 6 of 2026-10-04: /llm's first three stages, without an engine in process
     (`_LoopLab`): the INPUT step by step (text, tokens, ids, in aligned columns), the
-    TRANSFORMATION's 7 steps and its banner on a simulated hybrid header, the OUTPUT (a
+    TRANSFORMATION's five steps on its recorded measures (S9), the OUTPUT (a
     setting's help, a simulated step drawn, the chances following a setting, « Ajouter à la
     suite » then « Retirer le dernier »); each stage within the screen at 1600 × 1000 and
     1366 × 768; no JavaScript error. On the fake cloud A, whose `/api/llm_lab` is rewritten;
@@ -16027,25 +16028,24 @@ def _llm_loop_example(r: Run) -> None:
 def _llm_loop_cloud(r: Run) -> None:
     """The spec's « Cloud » row, on the fake cloud A as it is (no route): the example first
     (correction C of 2026-10-05), then the INPUT's estimate beside the example's columns, the
-    TRANSFORMATION's dimensions « inconnue » and « Architecture non lue », « Tirer le token
-    suivant » greyed with the candidates' reason, a direct call refused (409)."""
+    TRANSFORMATION's recorded measures whatever the model (S9), « Tirer le token suivant »
+    greyed with the candidates' reason, a direct call refused (409)."""
     page = r.page
     _llm_loop_example(r)
     _lab_tokenize(r, "Bonjour tout le monde")
-    facts = page.inner_text("#transfo-facts")
-    unknown = page.inner_text("#transfo-unknown")
+    source = _plain(page.inner_text("#transfo-source"))
     r.check(
         "≈" in page.inner_text("#token-counts")
         and page.locator("#token-chips .token-chip.is-example").count() == 5
         and _plain(page.inner_text("#token-example")).startswith(
             "Exemple de découpage, pas celui de ce modèle"
         )
-        and "inconnue" in facts
-        and page.locator("#transfo-unknown").is_visible()
-        and unknown.startswith("Architecture non lue"),
+        and "dans Granite 4.0 350M, le modèle témoin" in source
+        and "Rien n'est calculé en direct" in source
+        and page.locator("#transfo-phrase .llm-transfo-token").count() == 10,
         "cloud A : INPUT estimé à côté des colonnes d'exemple (pas le découpage du modèle),"
-        " TRANSFORMATION « inconnue », architecture non lue",
-        f"{facts.replace(chr(10), ' ')[:160]} · {unknown}",
+        " TRANSFORMATION sur ses mesures enregistrées",
+        source,
     )
     button = page.locator("#llm-step-button")
     # Correction C of 2026-10-05: the reason said once, with the example at the OUTPUT's top.
@@ -16161,7 +16161,6 @@ def _llm_loop(r: Run, live: _LoopLab) -> None:
     _llm_loop_transfo(r)
     _llm_loop_output(r, live)
     _llm_loop_heights(r)
-    _llm_loop_families(r, live)
     _llm_loop_bos(r, live)
     _llm_loop_end(r, live)
 
@@ -16308,74 +16307,170 @@ def _llm_loop_input(r: Run, live: _LoopLab) -> None:
     r.shot_element("70-llm-boucle-input", "#stage-input")
 
 
+_TRANSFO_ROWS_JS = """root => [...document.querySelectorAll(root + ' li')].map(li =>
+  [li.querySelector('.llm-transfo-word').textContent, li.querySelector('.llm-transfo-value')
+    .textContent.replace(/[\\u00a0\\u202f]/g, ' ')])"""
+
+
+def _transfo_step(page: Page, number: int, country: str = "France") -> None:
+    page.locator("#transfo-walk button").nth(number - 1).click()
+    page.locator("#transfo-countries button", has_text=country).click()
+
+
+def _transfo_heights(r: Run) -> list[int]:
+    """The stage's height at each of its steps, on Spain (the longest sentence)."""
+    heights = []
+    for number in range(1, 6):
+        _transfo_step(r.page, number, "Espagne")
+        heights.append(r.page.evaluate("document.getElementById('stage-transfo').offsetHeight"))
+    _transfo_step(r.page, 1)
+    return heights
+
+
 def _llm_loop_transfo(r: Run) -> None:
-    """The TRANSFORMATION: the banner of a hybrid (D4), its 7 steps with the GGUF's real
-    dimensions, the stack of layers (one in four in full attention), the note."""
+    """S9: the TRANSFORMATION's five steps on its recorded measures. Every figure expected is
+    read in `content/llm_transformation.json`, never written here."""
     page = r.page
-    banner = _plain(page.inner_text("#transfo-banner"))
+    measures = json.loads((REPO / "content" / "llm_transformation.json").read_text("utf-8"))
+    france, italy, _ = measures["phrases"]
+    percent = lambda p: "< 1 %" if p < 0.01 else f"{int(p * 100 + 0.5)} %"  # noqa: E731
+    rows = lambda root: page.evaluate(_TRANSFO_ROWS_JS, root)  # noqa: E731
+
+    # What the step shows is not the INPUT's text; the same text, no line.
+    typed = page.input_value("#llm-prompt")
+    said = page.locator("#transfo-other").is_visible()
+    page.fill("#llm-prompt", france["prompt"])
+    quiet = page.locator("#transfo-other").is_hidden()
+    page.fill("#llm-prompt", typed)
+    r.check(said and quiet, "TRANSFORMATION : une ligne dit que le texte de l'INPUT est différent")
+
+    # 1. The sheets: the words by likeness, no line of numbers.
+    near = rows("#transfo-view")
     r.check(
-        page.locator("#transfo-banner").is_visible()
-        and banner.startswith("Schéma simplifié, inexact pour cette architecture.")
-        and "est hybride : seule une couche sur 4 fait de l'attention complète" in banner,
-        "TRANSFORMATION : bandeau D4 d'un modèle hybride, l'intervalle lu dans l'en-tête",
-        banner[:200],
+        [word for word, _ in near[:2]] == ["France", "London (Londres)"]
+        and near[-1][0] == "dog (chien)"
+        and page.locator("#transfo-view table").count() == 0
+        and page.locator("#transfo-prev").is_disabled(),
+        "pas 1, « Paris » : France et London en tête, dog en bas, aucune ligne de nombres",
+        str(near),
     )
-    stepper = page.locator("#transfo-stepper")
-    titles, drawn = [], []
-    for step in range(7):
-        if step:
-            stepper.locator(".diagram-step-next").click()
-        titles.append(page.inner_text("#transfo-step-title"))
-        drawn.append(page.locator("#transfo-svg > *").count())
-        if step == 1:
-            legend = page.inner_text("#transfo-stack-legend")
-            stack = page.locator("#transfo-stack i")
-            rec = page.locator("#transfo-stack i.is-rec").count()
-            now = page.locator("#transfo-stack i.is-now").count()
-            attention = page.locator("#transfo-svg .llm-transfo-arc").count()
-    r.check(
-        len(set(titles)) == 7
-        and titles[0].startswith("Embeddings")
-        and titles[-1].startswith("Le vecteur du dernier token")
-        and all(drawn)
-        and stepper.locator(".diagram-step-next").get_attribute("aria-disabled") == "true",
-        "TRANSFORMATION : 7 pas, un dessin et un titre chacun, ▶ grisé au dernier",
-        str(titles),
+    page.locator("#transfo-view button", has_text="Monday").click()
+    first = rows("#transfo-view")[0]
+    r.check(first[0] == "Tuesday (mardi)", "pas 1, « Monday » : Tuesday en tête", str(first))
+
+    # 2. Look: the thickest arc from the country, the reading before and after.
+    page.click("#transfo-next")
+    focused = page.evaluate("document.activeElement.id")
+    arcs = page.locator("#transfo-phrase path").evaluate_all(
+        "ps => ps.map(p => [Number(p.dataset.token), parseFloat(p.style.strokeWidth)])"
     )
+    thickest = max(arcs, key=lambda arc: arc[1])[0]
+    boxes = page.locator("#transfo-view .llm-transfo-box").all_inner_texts()
+    layer = france["layers"][26]
+    before = france["layers"][25]["after_compute"][0][1]
+    said = _plain(page.inner_text("#transfo-view"))
     r.check(
-        stack.count() == 24
-        and rec == 18
-        and now == 1
-        and attention == 5
-        and "plein : attention complète, tirets : récurrente" in legend,
-        "TRANSFORMATION : 24 couches, 1 sur 4 pleine (attention complète), la couche 1 en cours",
-        f"{stack.count()} couches, {rec} récurrentes · {legend}",
+        focused == "transfo-step-title"
+        and len(arcs) == 8
+        and thickest == france["country_tokens"][-1]
+        and f"Londres était en tête, à {percent(before)}" in said
+        and f"c'est Paris, à {percent(layer['after_look'][0][1])}" in said
+        and len(boxes) == 3,
+        "pas 2, France : le trait le plus épais va au pays, lecture avant et après",
+        f"{focused} · {arcs} · {said[-420:]}",
     )
-    panel = _plain(page.inner_text("#embedding-diagram"))
-    note = page.inner_text("#transfo-note")
+
+    # 3. Compute, with Italy: the answer takes the lead.
+    _transfo_step(page, 3, "Italie")
+    layer = italy["layers"][26]
+    said = _plain(page.inner_text("#transfo-view"))
     r.check(
-        "vecteurs de 2 048 nombres" in panel
-        and "248 320 × 2 048" in panel
-        and "24 couches" in panel
-        and "8 têtes d'attention, 2 K/V" in panel
-        and "2 048 → 6 144 → 2 048" in panel
-        and "24 couches traversées" in panel
-        and note.startswith(
-            "Le moteur n'expose ni les poids d'attention ni les états cachés : 5 tokens"
-        ),
-        "TRANSFORMATION : les vraies dimensions du GGUF au panneau, la note « illustratif »",
-        panel.replace("\n", " · ")[:300],
+        "menait surtout à Florence et Naples" in said
+        and f"Rome passe devant, à {percent(layer['after_compute'][0][1])}" in said
+        and f"Rome finit à {percent(italy['answer_output'])}" in said,
+        "pas 3, Italie : le calcul met Rome en tête, selon les mesures",
+        said[:600],
     )
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()  # the MLP of layer 1: 8 → 16 → 8
+
+    # 4. A button per layer: the reading after the one clicked.
+    _transfo_step(page, 4)
+    layers = page.locator("#transfo-view .llm-transfo-layers button")
+    wrong = []
+    for number, recorded in enumerate(france["layers"], start=1):
+        layers.nth(number - 1).click()
+        want = [percent(p) for _, p in recorded["after_compute"][:3]]
+        got = [value for _, value in rows("#transfo-view")]
+        text = page.inner_text("#transfo-view")
+        if got != want or "\ufffd" in text or "\u200b" in text:
+            wrong.append((number, got, want))
     r.check(
-        page.locator("#transfo-svg .llm-transfo-neuron").count() == 32
-        and page.locator("#transfo-svg .llm-transfo-neuron.is-on").count() == 5,
-        "TRANSFORMATION, MLP : 8 → 16 → 8 neurones, cinq allumés",
+        layers.count() == measures["model"]["layers"] and not wrong,
+        "pas 4 : chaque couche cliquée donne sa lecture, sans caractère illisible",
+        str(wrong[:3]),
+    )
+
+    # 5. The country hidden: a bar per layer, the decisive one the lowest.
+    page.click("#transfo-next")
+    bars = page.locator("#transfo-view .llm-transfo-cols li").evaluate_all(
+        "ls => ls.map(l => [l.querySelector('i').getBoundingClientRect().height,"
+        " l.classList.contains('is-low'), l.querySelector('.llm-sr-only').textContent])"
+    )
+    heights = [bar[0] for bar in bars]
+    hidden = france["hidden"]["country"][26]["answer"]
+    r.check(
+        len(bars) == 28
+        and heights.index(min(heights)) == 26
+        and [i for i, bar in enumerate(bars) if bar[1]] == [26]
+        and _plain(bars[26][2]) == f"Caché à la couche 27 : {percent(hidden)}"
+        and page.locator("#transfo-phrase s").all_inner_texts() == ["France"]
+        and _plain(page.inner_text("#transfo-next")) == "Revenir au premier pas",
+        "pas 5 : 28 barres, la couche décisive la plus basse, le pays barré",
+        str(bars[24:]),
+    )
+    page.locator("#transfo-view button", has_text="ville").click()
+    r.check(
+        page.locator("#transfo-phrase s").all_inner_texts() == ["ville"]
+        and page.locator("#transfo-view .is-low").count() == 0
+        and "aucune couche n'est décisive" in _plain(page.inner_text("#transfo-view")),
+        "pas 5, « ville » caché : aucune barre basse",
     )
     r.shot_element("71-llm-boucle-transformation", "#stage-transfo")
+
+    # Both themes, projection, 390 px: contrasts, no horizontal scroll, the same token colour.
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        for number in range(1, 6):
+            _transfo_step(page, number)
+            problems += [f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+            grounds = page.locator(".llm-transfo-token").evaluate_all(
+                "ts => [...new Set(ts.map(t => getComputedStyle(t).backgroundColor))]"
+            )
+            if len(grounds) != 1:
+                problems.append(f"{theme} {number} : tokens colorés {grounds}")
+    _pick_theme(page, "system")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('projection')")
+    for mode in ("projection", "normal"):
+        for number in range(1, 6):
+            _transfo_step(page, number, "Espagne")
+            over = page.evaluate(
+                "(() => { const s = document.getElementById('stage-transfo');"
+                " return [s.scrollWidth - s.clientWidth,"
+                " Math.round(s.getBoundingClientRect().right - innerWidth)]; })()"
+            )
+            if max(over) > 0:
+                problems.append(f"390 px, {mode}, pas {number} : {over}")
+        page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size(size)
+    _transfo_step(page, 1)
+    r.check(
+        not problems,
+        "TRANSFORMATION : contrastes AA en clair et en sombre, aucun token coloré, rien ne"
+        " déborde à 390 px, projection comprise",
+        str(problems[:6]),
+    )
 
 
 def _llm_loop_rows(r: Run, sampling: dict[str, float]) -> tuple[bool, str]:
@@ -16629,23 +16724,18 @@ def _llm_loop_heights(r: Run) -> None:
             f"chaque étape tient dans l'écran à {width} × {height}",
             f"{heights} · défilement horizontal {wide} · {page.evaluate(_OUTPUT_PARTS_JS)}",
         )
+        steps = _transfo_heights(r)
+        r.check(
+            all(h <= height for h in steps),
+            f"TRANSFORMATION : chacun des cinq pas tient dans l'écran à {width} × {height}",
+            str(steps),
+        )
         for _, selector in (("input", "#stage-input"), ("output", "#stage-output")):
             page.locator(selector).scroll_into_view_if_needed()
         number = 73 if width == 1600 else 74
         r.shot(f"{number}-llm-boucle-{width}x{height}", full_page=True)
 
 
-_LOOP_MOE_HEADER = {
-    "general.architecture": "qwen3moe",
-    "qwen3moe.block_count": 48,
-    "qwen3moe.embedding_length": 2048,
-    "qwen3moe.feed_forward_length": 6144,
-    "qwen3moe.expert_feed_forward_length": 768,
-    "qwen3moe.expert_count": 128,
-    "qwen3moe.expert_used_count": 8,
-    "qwen3moe.attention.head_count": 32,
-    "qwen3moe.attention.head_count_kv": 4,
-}
 _LOOP_DENSE_HEADER = {
     "general.architecture": "qwen3",
     "qwen3.block_count": 28,
@@ -16654,60 +16744,6 @@ _LOOP_DENSE_HEADER = {
     "qwen3.attention.head_count": 16,
     "qwen3.attention.head_count_kv": 8,
 }
-
-
-def _llm_loop_retokenize(r: Run, live: _LoopLab, header: dict[str, Any]) -> str:
-    """A tokenization by a model of `header`: the banner's text once drawn again ('' hidden)."""
-    page = r.page
-    before = page.inner_text("#embedding-source")
-    payload = _loop_tokenized(header)
-    payload["dimensions"]["source_text"] = f"{before} ·"  # a change to wait for
-    live.add_batch(("llm_tokenized", payload))
-    live.release()
-    expect(page.locator("#embedding-source")).to_have_text(f"{before} ·", timeout=10_000)
-    banner = page.locator("#transfo-banner")
-    return _plain(banner.inner_text()) if banner.is_visible() else ""
-
-
-def _llm_loop_families(r: Run, live: _LoopLab) -> None:
-    """The TRANSFORMATION's banner (D4) for a mixture of experts (its router and experts at
-    the MLP step, numbered below its 128 experts), a hybrid with experts (both reasons) and a
-    dense model (no banner)."""
-    page = r.page
-    page.set_viewport_size({"width": 1600, "height": 1000})
-    stepper = page.locator("#transfo-stepper")
-    banner = _llm_loop_retokenize(r, live, _LOOP_MOE_HEADER)
-    stepper.locator(".diagram-step-live").click()
-    for _ in range(4):
-        stepper.locator(".diagram-step-prev").click()  # the MLP of layer 1
-    experts = page.locator("#transfo-svg .llm-transfo-expert")
-    labels = page.locator("#transfo-svg text").all_text_contents()
-    r.check(
-        "un routeur choisit 8 experts sur 128" in banner
-        and "une couche sur" not in banner
-        and experts.count() == 6
-        and page.locator("#transfo-svg .llm-transfo-expert.is-on").count() == 2
-        and "expert 117" in labels
-        and "expert 121" not in labels
-        and page.locator("#transfo-svg .llm-transfo-neuron").count() == 0,
-        "TRANSFORMATION, mélange d'experts : bandeau (8 sur 128), routeur et 6 experts au pas MLP",
-        f"{banner[:160]} · {[t for t in labels if t.startswith('expert')]}",
-    )
-    both = _llm_loop_retokenize(
-        r, live, _LOOP_HEADER | {"qwen35.expert_count": 256, "qwen35.expert_used_count": 8}
-    )
-    r.check(
-        "seule une couche sur 4 fait de l'attention complète" in both
-        and "un routeur choisit 8 experts sur 256" in both,
-        "TRANSFORMATION, hybride à experts : les deux raisons dans le bandeau",
-        both[:240],
-    )
-    dense = _llm_loop_retokenize(r, live, _LOOP_DENSE_HEADER)
-    r.check(
-        dense == "" and page.locator("#transfo-banner").is_hidden(),
-        "TRANSFORMATION, modèle dense : pas de bandeau",
-        dense[:160],
-    )
 
 
 def _llm_loop_bos(r: Run, live: _LoopLab) -> None:
