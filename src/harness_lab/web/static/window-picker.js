@@ -225,7 +225,9 @@ export function renderWindowPicker() {
   }
   setText($("window-note"), ws.read_note_text);
   // V1.3 story 5: Claude's prompt cache; the state (and the reason it is greyed) is the
-  // session's, the browser only lays it out.
+  // session's, the browser only lays it out. S23: shown for an active Claude model only
+  // (the session says so); the saved value stays, shown again at the next Claude model.
+  $("claude-cache").hidden = $("claude-cache-note").hidden = !ws.claude_model_active;
   const cacheReason = claudeCacheApplying
     ? t("main.window.claude_cache_pending")
     : ws.claude_cache_locked_text || (sessionState()?.state !== "idle" ? betweenTurns() : null);
