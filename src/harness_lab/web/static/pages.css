@@ -691,6 +691,10 @@ body.annex-page {
 }
 
 /* `display` above beats the `hidden` attribute: a button the page hides stays hidden. */
+.annex-page .button-primary[hidden],
+.annex-page .button-secondary[hidden],
+.llm-button-primary[hidden],
+.llm-button-secondary[hidden],
 .rag-button-primary[hidden],
 .rag-button-secondary[hidden],
 .trifecta-go[hidden] {

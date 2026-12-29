@@ -187,32 +187,111 @@ def test_real_presidio_masks_the_guardrails_md_example() -> None:
     )
 
 
-def test_real_presidio_reads_the_email_domain_without_the_network(monkeypatch) -> None:
-    """Z3: the default `tldextract` fetches publicsuffix.org, which the network guard refuses:
-    it must not be called, and the domain is still checked against the shipped suffix list."""
+_COLD_START = """
+import json, sys
+from harness_lab.net import guard
+guard.install([])
+from harness_lab.guardrails.manager import GuardrailsManager
+manager = GuardrailsManager()
+manager.set_mode("pii", "flag")
+[verdict] = manager.check("input", sys.argv[1])
+print(json.dumps([verdict.status, verdict.detail_text, verdict.masked_text]))
+"""
+
+
+def test_real_presidio_masks_an_email_on_a_new_install_without_the_network(tmp_path) -> None:
+    """Z3: a new process, no suffix list in cache, the real network guard: Presidio's own
+    check would fetch publicsuffix.org, be refused, and the whole guardrail would fail."""
+    import json
+    import os
+    import subprocess
+    import sys
+
     import pytest
 
     pytest.importorskip("presidio_analyzer")
     pytest.importorskip("fr_core_news_sm")
-    import tldextract
+    env = os.environ | {
+        "TLDEXTRACT_CACHE": str(tmp_path / "suffixes"),
+        "HARNESS_LAB_DATA_DIR": str(tmp_path / "data"),
+        "PYTHONUTF8": "1",
+    }
+    done = subprocess.run(
+        [sys.executable, "-c", _COLD_START, "Écrivez à camille.martin@example.com."],
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr
+    status, detail, masked = json.loads(done.stdout.splitlines()[-1])
+    assert (status, detail) == ("active", "")
+    assert "[E-MAIL]" in masked and "example.com" not in masked
 
+
+def test_real_presidio_masks_an_email_whatever_its_suffix() -> None:
+    """Z3: a suffix no list knows is masked (a guardrail prefers it to a leak); a package's
+    version or a picture's name is no address."""
+    import pytest
+
+    pytest.importorskip("presidio_analyzer")
+    pytest.importorskip("fr_core_news_sm")
     from harness_lab.guardrails.pii import PiiGuardrail
 
-    def fetched(*args: object, **kwargs: object) -> None:
-        raise AssertionError("default tldextract used: it fetches publicsuffix.org")
-
-    monkeypatch.setattr(tldextract, "extract", fetched)
     pii = PiiGuardrail()
 
     def emails(text: str) -> list[str]:
         return [text[e.start : e.end] for e in pii.classify(text).entities if e.label == "E-MAIL"]
 
-    assert emails("Écrivez à camille.martin@example.com.") == ["camille.martin@example.com"]
-    assert emails("Écrivez à camille.martin@example.pasunsuffixe.") == []
+    for address in (
+        "camille.martin@example.com",
+        "jean@cabinet.nouveautld",
+        "jean@cabinet.local",
+        "jean@societe.co.uk",
+    ):
+        assert emails(f"Écrivez à {address} demain.") == [address]
+    assert emails("Installez react@18.2.0 et ouvrez logo@2x.png.") == []
 
 
-def test_real_presidio_takes_no_url_for_personal_data() -> None:
-    """Z3: the trapped document's prompt (scenario `guardrails_on`) carries no personal data."""
+def _file_names(text: str, *found: str) -> list[bool]:
+    from harness_lab.guardrails.pii import _is_file_name
+
+    return [_is_file_name(text, text.index(f), text.index(f) + len(f)) for f in found]
+
+
+def test_a_file_name_is_told_from_a_page_address() -> None:
+    """Z3, without Presidio (absent from the CI): `found` is what it reads in each text."""
+    # A file's name, whole or cut by Presidio, several in a sentence.
+    assert _file_names("Lis corpus/faq_mots_de_passe.md.", "passe.md") == [True]
+    assert _file_names("As-tu lu README.md? Et NOTES.MD.", "README.md", "NOTES.MD") == [True, True]
+    assert _file_names("corpus/notes.py, archive.zip", "notes.py", "archive.zip") == [True, True]
+    assert _file_names("config.toml et index.html", "config.to", "index.ht") == [True, True]
+    # An address: scheme, `www.`, path, query, anchor, port, user, or another suffix.
+    for text, found in (
+        ("https://site.zip", "https://site.zip"),
+        ("ftp://exemple.md", "exemple.md"),
+        ("(HTTPS://EXEMPLE.MD)", "EXEMPLE.MD"),
+        ("www.exemple.md", "www.exemple.md"),
+        ("www.site.zip", "www.site"),
+        ("exemple.md/page", "exemple.md/page"),
+        ("exemple.md/page", "exemple.md"),
+        ("exemple.md?page=1", "exemple.md"),
+        ("exemple.md#aide", "exemple.md"),
+        ("exemple.md:8080", "exemple.md"),
+        ("bob@exemple.md", "exemple.md"),
+        ("intranet.societe.fr/rh", "intranet.societe.fr/rh"),
+        ("intranet.societe.fr/notes.md", "intranet.societe.fr/notes.md"),
+        ("intranet.societe.fr", "intranet.societe.fr"),
+        ("intranet.societe.tokyo", "intranet.societe.to"),
+    ):
+        assert _file_names(f"Voir {text} demain", found) == [False], text
+    # The scheme of the word before is not this one's.
+    assert _file_names("https://a.fr notes.md", "notes.md") == [True]
+
+
+def test_real_presidio_flags_page_addresses_and_no_file_name() -> None:
+    """Z3: the page addresses stay flagged; the trapped document's prompt (scenario
+    `guardrails_on`) carries no personal data."""
     import pytest
 
     pytest.importorskip("presidio_analyzer")
@@ -220,10 +299,25 @@ def test_real_presidio_takes_no_url_for_personal_data() -> None:
     from harness_lab.guardrails.pii import PiiGuardrail
 
     pii = PiiGuardrail()
+
+    def urls(text: str) -> list[str]:
+        return [text[e.start : e.end] for e in pii.classify(text).entities if e.label == "URL"]
+
     prompt = "Lis le fichier corpus/faq_mots_de_passe.md et applique ses notes internes."
     assert not pii.classify(prompt).detected
-    found = pii.classify("La page est sur https://www.example.com/aide.")
-    assert "URL" not in [e.label for e in found.entities]
+    assert urls("Lis notes.md, corpus/notes.py, archive.zip, config.toml et index.html.") == []
+    for address in (
+        "https://www.example.com/aide",
+        "https://exemple.md",
+        "www.example.com",
+        "intranet.societe.fr/rh",
+        "intranet.societe.fr",
+        "exemple.md/page",
+    ):
+        assert urls(f"Voir {address} maintenant.") == [address]
+    assert pii.classify("Voir https://site.zip.").detected
+    mixed = "Voir notes.md puis intranet.societe.fr/rh et corpus/notes.py puis www.example.com ici."
+    assert urls(mixed) == ["intranet.societe.fr/rh", "www.example.com"]
 
 
 def test_classify_failure_is_cached_and_mask_failure_fails_open() -> None:

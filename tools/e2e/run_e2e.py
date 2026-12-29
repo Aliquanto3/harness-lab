@@ -10676,9 +10676,10 @@ _VISIBLE_TEXTS_JS = """() => {
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const text = n.data.trim();
     // /llm: the tokens of the one measured text (S5, S9) are data, French in every language
-    // (its translation is written under it, and is read here).
-    if (n.parentElement.closest('.llm-transfo-token, .token-chip.is-example .llm-input-seg'))
-      continue;
+    // (its translation is written under it, and is read here). The film's answer (`is-new`)
+    // stays read: it may be a text of the page (« blank »).
+    if (n.parentElement.closest(
+      '.llm-transfo-token:not(.is-new), .token-chip.is-example .llm-input-seg')) continue;
     if (text && n.parentElement.checkVisibility()) texts.push(['texte', text]);
   }
   for (const e of document.querySelectorAll('[title], [aria-label], [placeholder]')) {
@@ -19271,10 +19272,13 @@ def _rag_lab_decision(r: Run) -> None:
     row.locator(".rag-seq-head").click()
     reason = row.locator(".rag-chain-unavailable")
     expect(reason.first).to_be_visible(timeout=5000)
+    # One reason per greyed option, each opened by its label: the cloud option's own.
+    label = cloud.inner_text().rsplit(" (", 1)[0]
+    own = [t for t in reason.all_inner_texts() if t.startswith(label)]
     r.check(
-        cloud.is_disabled() and "OPENROUTER_API_KEY" in " ".join(reason.all_inner_texts()),
+        cloud.is_disabled() and len(own) == 1 and "OPENROUTER_API_KEY" in own[0],
         "sans clé, l'option cloud est grisée et sa raison nomme la variable",
-        f"{cloud.is_disabled()} · {reason.all_inner_texts()}",
+        f"{cloud.is_disabled()} · {label} · {reason.all_inner_texts()}",
     )
     authors = {}
     for value in (99, 1):

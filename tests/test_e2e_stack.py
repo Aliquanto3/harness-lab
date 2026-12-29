@@ -217,13 +217,21 @@ def test_the_settings_declare_two_fake_providers_on_the_fake_server(stack, tmp_p
     ]
 
 
-def test_env_keeps_no_provider_key_of_the_workstation(stack, tmp_path, monkeypatch):
+def test_env_keeps_no_key_of_the_workstation(stack, tmp_path, monkeypatch):
     """Z3: a key held by the workstation changed what the run draws; `--network` keeps it."""
-    for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "SCW_SECRET_KEY"):
+    names = {
+        "OPENROUTER_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "SCW_SECRET_KEY",
+        "HF_TOKEN",
+        "HUGGING_FACE_HUB_TOKEN",
+    }
+    for name in names:
         monkeypatch.setenv(name, "fausse-valeur")
 
     env = stack._env(tmp_path, 9)
 
-    assert not {"OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "SCW_SECRET_KEY"} & set(env)
+    assert not names & set(env)
     assert env[stack.KEY_ENV] == "e2e-fake-key"
-    assert stack._env(tmp_path, None)["OPENROUTER_API_KEY"] == "fausse-valeur"
+    kept = stack._env(tmp_path, None)
+    assert {kept[name] for name in names} == {"fausse-valeur"}

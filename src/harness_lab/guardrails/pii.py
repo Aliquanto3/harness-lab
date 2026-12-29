@@ -11,6 +11,8 @@ with French context words on top of the built-in one.
 
 from __future__ import annotations
 
+import re
+
 from harness_lab.guardrails.contract import Classification, Entity
 
 THRESHOLD = 0.4  # brownfield.md: 0.73 precision measured at Presidio's own default threshold
@@ -50,19 +52,50 @@ _FR_PATTERNS = (
 _PHONE_CONTEXT = ["téléphone", "tél", "portable", "mobile", "joignable", "appeler", "numéro"]
 
 
-def _offline_email_recognizer():
-    """Presidio's e-mail recognizer checks the domain with `tldextract`, whose default fetches
-    the public suffix list from publicsuffix.org on first use (refused by the network guard:
-    the whole verdict then failed, and nothing was masked). The copy shipped in the package is
-    read instead, without cache."""
-    import tldextract
-    from presidio_analyzer.predefined_recognizers import EmailRecognizer
+# The domain of an e-mail: its last label is made of letters, or is an encoded one (`xn--…`).
+_EMAIL_DOMAIN = re.compile(r"@.*\.(?:[^\W\d_]{2,}|xn--[a-z0-9-]+)$", re.IGNORECASE)
+# « logo@2x.png »: a picture for a dense screen, not an address.
+_DENSE_PICTURE = re.compile(r"@\d+x\.(?:avif|gif|jpe?g|png|svg|webp)$", re.IGNORECASE)
 
-    extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+_FILE_EXTENSIONS = frozenset(
+    "csv doc docx html json md odt pdf pptx py toml txt xlsx yaml zip".split()
+)
+_ADDRESS_HEAD = re.compile(r"://|\bwww\.|@", re.IGNORECASE)
+_NAME_REST = re.compile(r"[\w.-]*")
+_ADDRESS_TAIL = re.compile(r"/|[?#]\w|:\d")
+
+
+def _is_file_name(text: str, start: int, end: int) -> bool:
+    """Whether the page address Presidio read in `text[start:end]` is a file's name: it ends
+    with a common file extension, with no scheme, `www.` or `@` before it, and no path, query,
+    anchor or port after it. In doubt (« exemple.md/page »), it stays an address.
+
+    Presidio may stop inside the name (« config.to » in « config.toml »): the whole name is read.
+    """
+    head = re.split(r"\s", text[max(0, start - 2048) : start])[-1]
+    rest = _NAME_REST.match(text, end)
+    stop = rest.end() if rest else end
+    name = text[start:stop]
+    if _ADDRESS_HEAD.search(head + name) or _ADDRESS_TAIL.search(name):
+        return False
+    if _ADDRESS_TAIL.match(text, stop):
+        return False
+    return name.rstrip(".-").rpartition(".")[2].lower() in _FILE_EXTENSIONS
+
+
+def _offline_email_recognizer():
+    """Presidio's e-mail recognizer checks the domain with `tldextract`, which fetches the public
+    suffix list from publicsuffix.org on first use (refused by the network guard: the whole
+    verdict then failed, and nothing was masked). The shape of the domain is checked instead: a
+    suffix no list knows (« jean@cabinet.local ») is masked too, a version (« react@18.2.0 »)
+    is not."""
+    from presidio_analyzer.predefined_recognizers import EmailRecognizer
 
     class OfflineEmailRecognizer(EmailRecognizer):
         def validate_result(self, pattern_text: str) -> bool:
-            return extract(pattern_text).fqdn != ""
+            return bool(
+                _EMAIL_DOMAIN.search(pattern_text) and not _DENSE_PICTURE.search(pattern_text)
+            )
 
     return OfflineEmailRecognizer(supported_language="fr")
 
@@ -89,9 +122,6 @@ def _build_analyzer():
         analyzer.registry.add_recognizer(recognizer)
     analyzer.registry.remove_recognizer("EmailRecognizer", language="fr")
     analyzer.registry.add_recognizer(_offline_email_recognizer())
-    # An address of a page is not personal data, and Presidio reads one in a file name
-    # (« faq_mots_de_passe.md » : `.md` is a domain), which blocked a harmless prompt.
-    analyzer.registry.remove_recognizer("UrlRecognizer", language="fr")
     # The built-in phone recognizer has no FR region and English context words only.
     analyzer.registry.add_recognizer(
         PhoneRecognizer(supported_language="fr", supported_regions=("FR",), context=_PHONE_CONTEXT)
@@ -121,7 +151,10 @@ class PiiGuardrail:
     def classify(self, text: str) -> Classification:
         self.ensure_loaded()
         results = [
-            r for r in self._analyzer.analyze(text=text, language="fr") if r.score >= THRESHOLD
+            r
+            for r in self._analyzer.analyze(text=text, language="fr")
+            if r.score >= THRESHOLD
+            and not (r.entity_type == "URL" and _is_file_name(text, r.start, r.end))
         ]
         entities = tuple(
             Entity(

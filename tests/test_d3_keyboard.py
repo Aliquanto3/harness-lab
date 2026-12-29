@@ -202,15 +202,13 @@ def test_the_workshops_buttons_stay_hidden_when_the_page_hides_them() -> None:
         ([s.strip() for s in selectors.split(",")], body.strip())
         for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
     ]
+    # The common template (K-13): every selector it draws, each with its hidden counterpart.
+    [template] = [
+        selectors
+        for selectors, body in rules
+        if ".trifecta-go" in selectors and body.startswith("display: inline-flex")
+    ]
+    assert ".rag-button-secondary" in template and ".llm-button-primary" in template
     hidden = [rule for rule in rules if ".rag-button-secondary[hidden]" in rule[0]]
     # The selectors exactly: a rule split by this one would hide every primary button.
-    assert hidden == [
-        (
-            [
-                ".rag-button-primary[hidden]",
-                ".rag-button-secondary[hidden]",
-                ".trifecta-go[hidden]",
-            ],
-            "display: none;",
-        )
-    ]
+    assert hidden == [([f"{selector}[hidden]" for selector in template], "display: none;")]
