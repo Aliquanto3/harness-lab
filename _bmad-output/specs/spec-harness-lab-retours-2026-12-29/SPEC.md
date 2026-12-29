@@ -1,12 +1,13 @@
 ---
 id: SPEC-harness-lab-retours-2026-12-29
-status: 'prête pour S1 à S24 ; maquettes LLM, briques et modèles validées le 2026-12-29 ; maquettes RAG, MCP et Sécurité à valider, leurs stories seront ajoutées ensuite'
+status: 'prête ; 37 stories ; toutes les maquettes validées par Anaël le 2026-12-29'
 created: '2026-12-29'
 companions:
   - stories.yaml
 sources:
   - docs/retours-2026-12-29/retours.md
   - docs/retours-2026-12-29/maquettes.html
+  - docs/retours-2026-12-29/maquettes-rag-mcp-securite.html
   - docs/retours-2026-12-29/essai-couches.txt
   - docs/retours-2026-12-29/essai-cacher-un-mot.txt
   - docs/retours-2026-12-29/essai-plusieurs-modeles.txt
@@ -20,6 +21,8 @@ sources:
 
 Trois écrans gênent la démonstration. Dans l'atelier LLM, l'étape Transformation ne dit pas ce que fait une couche, et les étapes n'emploient pas le même texte. Le panneau des briques noie les interrupteurs sous les explications. La page Modèles cache ses deux onglets et mêle détails et choix. À cela s'ajoutent des commandes `uv sync` montrées à l'apprenant, un jeton Hugging Face demandé pour un garde-fou et une clé OpenRouter à saisir deux fois.
 
+Une deuxième série de retours, le même jour, porte sur RAG, MCP et Sécurité. Ces pages sont longues et ne disent ni quoi faire ni quoi retenir : Évaluer fait 9,6 écrans, Attaquer 5,5, Sécurité 3,6. Le RAG ne présente jamais ses documents, et l'atelier MCP cache que ressources et prompts s'essaient.
+
 ## Décisions appliquées
 
 | Source | Décision | Effet |
@@ -29,6 +32,10 @@ Trois écrans gênent la démonstration. Dans l'atelier LLM, l'étape Transforma
 | Anaël, 2026-12-29 | Installation complète par défaut, repli sur la base. | S12, S13 |
 | Anaël, 2026-12-29 | Même tiroir à droite et résumé au survol pour les briques et les modèles. | S16, S17, S19, S20 |
 | Anaël, 2026-12-29 | Le calcul sur le texte de l'apprenant est accepté : Granite 350M par défaut, modèles plus grands selon le PC. | S11, S24 |
+| Anaël, 2026-12-29 | RAG : onglet « 0 Découvrir », onglets de couleur, Évaluer en exercice, Référence en grille. | S25, S26, S30, S31, S36 |
+| Anaël, 2026-12-29 | « Attaquer » quitte le RAG pour Sécurité, qui passe en cinq sous-onglets. | S27, S28, S29, S37 |
+| Anaël, 2026-12-29 | MCP en trois fenêtres ; bouton « + MCP » dans Harnais pour les ressources et les prompts. | S32 à S35 |
+| Anaël, 2026-12-29 | Téléchargement de Granite 4.2 3B et Ministral 3 3B autorisé, pour les mesurer. | S24 |
 | Choix technique | La Transformation affiche des **mesures enregistrées** du modèle témoin, sur trois phrases fixes. Les écrans validés n'ont besoin de rien d'autre, et l'application n'appelle pas l'interface bas niveau du moteur. | S2, S9, S10. Le calcul en direct sur un texte libre est S11. |
 | Choix technique | Le texte par défaut de l'Entrée devient « La capitale de la France est la ville de », la phrase de la Transformation. « Janvier, février, mars, », montré dans la maquette, reste un exemple proposé d'un clic. | S5. Les quatre étapes partent du même texte. |
 
@@ -55,6 +62,12 @@ Trois écrans gênent la démonstration. Dans l'atelier LLM, l'étape Transforma
 - `bindSummary(element, text)` : résumé au survol **et au focus clavier**, posé par-dessus.
 - Un nouveau rendu (événement de la séance) garde le tiroir ouvert, son élément, son défilement et le focus.
 
+**Onglets et exercices** (S25 crée, S27, S28 et S30 emploient).
+- `static/tab-chip.js` : pastille numérotée d'un onglet, et le même nom cliquable dans un texte. Numéro et nom viennent de la barre d'onglets.
+- `static/task-box.js` : encadré « À faire / À retenir », deux phrases courtes au plus de chaque côté.
+- Ces deux modules n'importent pas `rag.js`, qui démarre l'atelier RAG au chargement.
+- Replier n'est pas supprimer : chaque contenu de la 2.8.0 reste accessible, sauf mention contraire dans la story.
+
 **Vocabulaire à l'écran** : « fiche » (vecteur), « regarder » (attention), « calculer » (feed-forward). Les vrais noms ne sont que dans « Pour aller plus loin ». Aucun token coloré.
 
 ## Constraints
@@ -74,12 +87,17 @@ Trois écrans gênent la démonstration. Dans l'atelier LLM, l'étape Transforma
 | `static/llm.js`, `llm.html`, `llm.css` | S4, S5, S6, S7, S8 |
 | `static/llm-transfo.js` (créé par S4) | S9, S10, S11, S24 |
 | `content/llm_lab.yaml`, `session/llm_lab.py` | S4, S5, S9, S6, S10, S7, S8 : sections distinctes, rebase avant revue |
-| `static/app.js`, `app.css` | S17, S13 |
+| `static/app.js`, `app.css` | S17, S13, S35 |
 | `static/diagnostic.html` | S19, S21 |
 | `static/other-models.js` | S20 |
-| `session/app_session.py` | S3, S8, S11, S13, S15, S20, S24 : régions distinctes, rebase avant revue |
+| `session/app_session.py` | S23, S37, S3, S8, S11, S13, S15, S20, S24, S29, S34 : régions distinctes, rebase avant revue |
 | `harness-lab.toml` | S2, S3, S15, S21, S24 : une à la fois |
 | `config.py` | S1, S3, S15, S21 : une à la fois |
+| `static/rag.js`, `rag.html`, `rag.css` | S23, S25, S26, puis S36, S30, S31, S28 : une à la fois |
+| `content/rag_lab.yaml` | S25, S26, S36 |
+| `static/security.js`, `security.html` | S27, puis S28 et S29 : régions distinctes |
+| `static/mcp.js`, `mcp.html`, `mcp.css` | S32, S33 |
+| `content/ui.yaml` | presque toutes : sections distinctes, rebase avant revue |
 | `content/bricks/*.yaml` | S16, S18, S15 |
 
 ## Ordre conseillé
@@ -89,11 +107,11 @@ Au plus 3 stories en développement à la fois.
 | Vague | Stories | Après |
 |---|---|---|
 | V0 | S1 · S2 ★ (mixte) · S16 · S23 | — |
-| V1 | S4 · S12 ★ · S17 ★ | S12 ← S2 ; S17 ← S16 |
-| V2 | S3 ★ · S9 ★ · S19 ★ | S3 ← S2 ; S9 ← S2, S4 ; S19 ← S16 |
-| V3 | S5 · S13 · S14 (mixte) | S5 ← S3, S4 ; S13 ← S12, S17 |
-| V4 | S6 · S10 · S20 | S6 ← S5 ; S10 ← S9 ; S20 ← S1, S16 |
-| V5 | S7 · S18 · S21 | S7 ← S6 ; S18 ← S17 ; S21 ← S19 |
+| V1 | S4 · S12 ★ · S17 ★ · S25 · S32 ★ · S37 ★ | S12 ← S2 ; S17 ← S16 ; S25 ← S23 |
+| V2 | S3 ★ · S9 ★ · S19 ★ · S26 · S27 ★ · S33 ★ | S3 ← S2 ; S9 ← S2, S4 ; S19 ← S16 ; S26, S27 ← S25 ; S27 ← S37 ; S33 ← S32 |
+| V3 | S5 · S13 · S14 (mixte) · S28 ★ · S29 · S30 · S31 · S36 | S5 ← S3, S4 ; S13 ← S12, S17 ; S28 ← S26, S27 ; S29 ← S27 ; S30, S31, S36 ← S26 |
+| V4 | S6 · S10 · S20 · S34 ★ | S6 ← S5 ; S10 ← S9 ; S20 ← S1, S16 ; S34 ← S37 |
+| V5 | S7 · S18 · S21 · S35 ★ | S7 ← S6 ; S18 ← S17 ; S21 ← S19 ; S35 ← S13, S17, S34 |
 | V6 | S8 · S15 (sous condition) | S8 ← S7 ; S15 ← S14 lu, S13, S18 |
 | V7 | S11 ★ | S11 ← S3, S10 |
 | V8 | S24 ★ (mixte) | S24 ← S11 |
@@ -114,7 +132,17 @@ Au plus 3 stories en développement à la fois.
 | LLM § 1 : découpage sans effet visible, compteur sur 2 000 | S5 |
 | LLM § 2 : Transformation | S2, S9, S10, S11, S24 |
 | RAG : barres vides, étapes « 8/8 », cache de Claude | S23 |
-| RAG, MCP, Sécurité : le reste | Après validation des maquettes |
+| RAG : présenter les documents et la RAG | S26 |
+| RAG, Construire : on croit l'outil figé | S23, S36 |
+| RAG, Comparer : textes, couleurs, « Courante », même exécution | S25 |
+| RAG, Attaquer : trop long, plutôt dans Sécurité | S28 |
+| RAG, Évaluer : trop long, but peu clair, barres | S23, S30 |
+| RAG, Référence : liste trop longue | S31 |
+| MCP : versions du protocole, texte trop long, fenêtre Architecture | S32 |
+| MCP : étape en cours, ressources et prompts, trois colonnes | S33 |
+| MCP : ressources et prompts dans Harnais | S34, S35 |
+| Sécurité : où est le scénario, quoi faire, quoi retenir | S27, S37 |
+| Sécurité : frise de l'AI Act | S29 |
 | LLM § 3 : texte choisi, où trouver top-k, top-p et min-p | S5 |
 | LLM § 4 : flèches, ordre, second sous-onglet | S4, S7 |
 | LLM § 5 : ce qui lance la lecture | S7 |
@@ -130,11 +158,13 @@ Au plus 3 stories en développement à la fois.
 
 - **Modèles dans une image Docker.** La seule image prévue est celle du serveur partagé (I9, AD-39), qui exclut les modèles locaux. L'idée d'un volume rempli au premier démarrage vaudra pour une image locale, si elle est décidée un jour.
 - Le premier lancement long avec beaucoup de modèles Ollama, constaté pendant l'étude mais hors des retours : inscrit dans `deferred-work.md`.
+- Enregistrer le jeu d'Évaluer avec de vrais modèles, et valider ses annotations : travail d'Anaël, déjà prévu par `rag_evaluation.yaml`. L'écran dit que le jeu est écrit à la main.
 - Refaire les six pas mesurés pour un autre modèle que le témoin. Un modèle plus grand ne sert qu'au texte de l'apprenant (S24).
 - Le changement de version de llama-cpp-python (N5). S2 enregistre la version employée ; une nouvelle version ne périme pas les mesures.
 
 ## Success signal
 
+- Un non-informaticien dit, sur chaque sous-onglet de RAG et de Sécurité, ce qu'il doit faire et ce qu'il a appris.
 - Un non-informaticien explique avec ses mots « regarder » et « calculer » après les six pas, film compris.
 - Sur un poste neuf, `install.ps1` donne toutes les briques sans autre commande ; avec un composant bloqué, l'application démarre quand même.
 - Toutes les briques tiennent sans défilement dans le panneau à 1600 × 900.

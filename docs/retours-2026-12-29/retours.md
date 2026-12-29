@@ -1,6 +1,6 @@
 # Retours d'Anaël du 2026-12-29 : constats, propositions, décisions
 
-Maquettes : `maquettes.html` (même dossier). Statut : maquettes validées le 2026-12-29. Stories : `_bmad-output/specs/spec-harness-lab-retours-2026-12-29/` (lot S, 24 stories). Aucun code de l'application modifié.
+Maquettes : `maquettes.html` (même dossier). Statut : maquettes validées le 2026-12-29. Stories : `_bmad-output/specs/spec-harness-lab-retours-2026-12-29/` (lot S, 37 stories). Aucun code de l'application modifié.
 
 ## Décisions d'Anaël (2026-12-29)
 
@@ -70,11 +70,15 @@ Granite 4 350M, « La capitale de [pays] est la ville de », couche 27 sur 28. S
 
 # Deuxième partie : S11, RAG, MCP, Sécurité
 
-Maquettes : `maquettes-rag-mcp-securite.html`. Statut : **à valider par Anaël**. Seules S11, S23 et S24 sont écrites ; les autres stories attendent la validation.
+Maquettes : `maquettes-rag-mcp-securite.html`. Statut : **validées par Anaël le 2026-12-29**. Stories : S11 et S23 à S37.
 
-## Décision d'Anaël
+## Décisions d'Anaël
 
 - **S11 acceptée** : calcul sur le texte de l'apprenant, Granite 350M par défaut, plus quelques modèles un peu plus gros et meilleurs en français, selon la mémoire du PC.
+- **Maquettes validées** : « C'est beaucoup mieux ! »
+- **« Attaquer »** passe dans Sécurité.
+- **Bouton « + MCP »** dans Harnais : oui.
+- **Téléchargement** de Granite 4.2 3B et Ministral 3 3B, pour les mesurer dans S24 : oui.
 
 ## Constats vérifiés (v2.8.0)
 
@@ -85,6 +89,8 @@ Maquettes : `maquettes-rag-mcp-securite.html`. Statut : **à valider par Anaël*
 - **Longueur à 1366 × 768.** Construire 3,5 écrans et 1 091 mots ; Attaquer 5,5 et 1 909 ; Évaluer 9,6 et 3 676 ; Référence 4,4 (58 fiches) ; Sécurité 3,6 et 1 035.
 - **MCP.** La brique MCP du Harnais ne donne que les outils. Ressources et prompts n'existent que dans l'atelier. Seul le glossaire local en propose (une ressource, un prompt).
 - **Sécurité.** « Le document piégé » est dans Harnais, catégorie 6 (Sécurité), premier scénario.
+- **Journal de sécurité.** Il ne note pas les blocages des hooks H1 et H5 (seul le journal d'audit les a). Après « Le document piégé », il reste donc vide : S37.
+- **Garde-fou d'injection.** Il ne lit que les 512 premiers tokens d'un texte. Une ressource MCP jointe devra être contrôlée par morceaux : S34.
 
 ## S11 : modèles essayés
 

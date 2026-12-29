@@ -389,7 +389,9 @@
   spec_checkpoint: true
   invoke_dev_with: >-
     Opus. Mesure par docs/retours-2026-12-29/essai-plusieurs-modeles.txt. Télécharger Granite 4.0 1B
-    depuis l'adresse épinglée d'install.ps1 ; pour les deux autres, seulement si Anaël l'a autorisé.
+    depuis l'adresse épinglée d'install.ps1. Anaël a autorisé le 2026-12-29 le téléchargement
+    des deux autres depuis Hugging Face (environ 2,4 et 2,6 Go) : dépôt de l'éditeur de préférence,
+    révision et empreinte épinglées, dans le cache des modèles.
     Admission : licence ouverte, chaque couche lisible avec son attention et son état entre les deux
     gestes, dernière lecture à 1 point de la sortie, bonne capitale sur les trois phrases, au moins
     8 tokens/s. Qwen3.5 0.8B est écarté : 6 couches sur 24 ont une attention. Déclaration à côté de
@@ -420,8 +422,12 @@
     (`playFrames`) et diagram.js:250 : le pas-à-pas reçoit le nombre d'étapes prévu, distinct des
     étapes atteintes ; « suivant » reste borné aux étapes atteintes ; les autres pages qui emploient
     `createStepper` ne changent pas. window-picker.js:80 : réglage caché si le modèle actif n'est pas
-    un modèle Claude, sans effacer la valeur enregistrée ; il revient au changement de modèle. Vaut
-    pour le Harnais et le RAG. Le scénario `cache_claude` doit rester jouable.
+    un modèle Claude. La page ne le sait pas : la session ajoute un booléen à `context_window_state`
+    (app_session.py:3231), vrai pour une entrée `api == "anthropic_messages"` ; ne pas deviner d'après le
+    nom. Cacher sans effacer la valeur enregistrée ; il revient au changement de modèle. Vaut
+    pour le Harnais et le RAG. Le scénario pédagogique `cache_claude` reste jouable. Tests :
+    test_context_window_setting.py, test_rag_lab_views.py. E2E : `claude_cache`, `context_window`,
+    `rag_lab_views`, `rag_lab_evaluate`.
   acceptance:
     - >-
       Given une valeur de 0,75, When on ouvre Évaluer, Then la barre occupe 75 % de sa piste, mesuré
@@ -435,6 +441,454 @@
   names_to_create: []
   depends_on: []
   wave: V0
+
+# ---------- RAG, MCP, Sécurité : maquettes-rag-mcp-securite.html ----------
+- id: "S25"
+  title: "RAG : onglets de couleur et Comparer plus clair"
+  description: >-
+    Effort M. Chaque sous-onglet du RAG porte un numéro dans une pastille de couleur. Quand un texte
+    nomme un onglet, il reprend cette pastille et y mène d'un clic. Dans Comparer, « Courante » devient
+    « Dernière exécution », les textes dictés par Anaël remplacent les actuels, et la page prévient quand
+    les deux colonnes montrent la même exécution.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet 2. Créer static/tab-chip.js, sans import de rag.js (Sécurité
+    l'emploie en S27) : pastille d'un onglet et bouton « numéro et nom » à placer dans un texte. Numéro
+    et nom viennent de l'ordre des onglets, jamais d'un texte recopié. Couleurs par jetons, la couleur
+    n'est jamais seule à porter le sens. rag.js:2207 à 2300 (`TAB_IDS`, `renderTabs`, `setTab`) ;
+    rag-compare.js:81, 134, 136 ; content/rag_lab.yaml:665 et 690 à 703, plus en et de. Textes exacts :
+    « Épinglez une exécution dans l'onglet 1 Construire », « Aucune exécution épinglée : épinglez une
+    exécution dans 1 Construire. », « Épinglez la dernière exécution (onglet 1 Construire), puis relancez
+    la chaîne avec un autre réglage. », « Aller à 1 Construire ». Même exécution : comparer un
+    identifiant gardé dans l'épingle ; une épingle d'une version plus ancienne reste lisible, sans
+    avertissement. Encadré « À faire / À retenir » de la maquette, dans un module commun aussi
+    employé par S27, S28 et S30 : static/task-box.js. Tests : test_rag_lab.py, test_i18n.py. E2E :
+    `rag_lab_compare_steps`, `rag_lab_views`.
+  acceptance:
+    - >-
+      Given une exécution épinglée et aucune autre depuis, When on ouvre Comparer, Then un
+      avertissement dit qu'on compare une exécution avec elle-même et mène à 1 Construire.
+    - >-
+      Given une seconde exécution avec les mêmes réglages et la même question, When on ouvre Comparer,
+      Then l'avertissement n'apparaît pas : ce sont deux exécutions.
+    - >-
+      Given un texte qui nomme un onglet, When on clique sur son nom, Then l'onglet s'ouvre et reçoit
+      le focus ; le nom et le numéro sont ceux de la barre d'onglets, dans les trois langues.
+  names_to_create:
+    - static/tab-chip.js
+    - static/task-box.js
+  depends_on: ["S23"]
+  wave: V1
+
+- id: "S26"
+  title: "RAG : onglet « 0 Découvrir »"
+  description: >-
+    Effort M. Premier onglet du RAG, ouvert par défaut. Il montre une question posée au modèle seul puis
+    avec les documents, la liste des 27 fichiers rangés par thème avec leur texte lisible d'un clic, et
+    les deux temps à venir : Indexing, puis Retrieval. Il mène à 1 Construire. Le paragraphe
+    d'introduction actuel, en haut de la page, disparaît.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet 0. Créer static/rag-discover.js (`registerTab`, rag.js:2207) et les
+    routes GET /api/rag_lab/corpus (liste, sans les textes) et /api/rag_lab/corpus/{doc_id} (un texte) :
+    documents déclarés dans content/rag.yaml (`CorpusDocument`,
+    rag/corpus.py:32), lus par `config.content_file` dans la langue de la session, sans le commentaire
+    HTML ; l'identifiant demandé est cherché dans la déclaration, jamais assemblé en chemin. Ajouter
+    `topic` à chaque document : accès, incidents, rh, messagerie, données, prestataires. Les documents
+    inactifs (piégé, sentinelle) portent la mention « mis de côté pour les attaques » ; les documents
+    réservés aux RH le disent. Le texte affiché est celui du corpus livré, même si la copie de travail
+    diffère, et la page le dit dans ce cas. Les deux réponses sont écrites d'avance et marquées
+    « Exemple ». `#build` devient une adresse : corriger `setTab`, `tabFromHash` et les ancres K11.
+    Tests : test_rag_lab.py, test_rag_intro.py, test_i18n.py. E2E : `_goto_rag_lab`
+    (run_e2e.py:16455) ouvre /rag sans ancre, le faire pointer sur /rag#build, et adapter `_rag_lab`
+    (18395), qui passe par la barre ; rejouer tous les `rag_lab*` par tranches, plus un scénario neuf.
+  acceptance:
+    - >-
+      Given une première visite, When on ouvre /rag, Then « 0 Découvrir » est affiché, et `/rag#build`
+      ouvre toujours Construire.
+    - >-
+      Given la liste, When on clique sur un des 27 fichiers, Then son nom, son titre et tout son texte
+      s'affichent, sans défilement de la page.
+    - >-
+      Given un identifiant absent de la déclaration ou qui contient « .. », When la route d'un texte est appelée,
+      Then elle répond 404 et ne lit aucun fichier.
+  names_to_create:
+    - static/rag-discover.js
+    - GET /api/rag_lab/corpus
+    - GET /api/rag_lab/corpus/{doc_id}
+    - rag_lab_discover (scénario E2E)
+  depends_on: ["S25"]
+  wave: V2
+
+- id: "S36"
+  title: "RAG, Construire : dire où en est la chaîne"
+  description: >-
+    Effort S. Au-dessus des vues, une ligne dit « Étape 8 sur 10, en cours : Reranking », avec dix
+    segments et une phrase simple sur l'étape. Une étape lente dit pourquoi elle est lente. À la fin, la
+    ligne dit « Terminé : 10 étapes sur 10 ».
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet 1. rag.js:1349 à 1445 (pas-à-pas, légendes) ; le total prévu vient
+    de S23. Les phrases vivent dans content/rag_lab.yaml, une par étape (`steps:`, ligne 314). Le
+    chargement d'un modèle est lu dans les événements de l'exécution, jamais déduit d'une durée. Annonce
+    polie pour lecteur d'écran, une par étape. Séquence, architecture et focus ne changent pas. Tests :
+    test_rag_lab_views.py. E2E : `rag_lab_views`, `rag_lab_query`.
+  acceptance:
+    - >-
+      Given une chaîne de dix étapes, When la huitième tourne, Then la ligne dit « Étape 8 sur 10, en
+      cours » et son nom ; elle ne dit « Terminé » qu'à la fin de l'exécution.
+    - >-
+      Given un échec ou un arrêt à la huitième étape, When l'exécution se termine, Then la ligne dit
+      l'étape et la raison, jamais « Terminé ».
+    - >-
+      Given une chaîne composée de sept étapes, When elle tourne, Then le total est 7.
+  names_to_create: []
+  depends_on: ["S23", "S25", "S26"]
+  wave: V3
+
+- id: "S30"
+  title: "RAG, Évaluer : juger soi-même, puis comparer"
+  description: >-
+    Effort M. L'onglet commence par un exercice : lire une réponse, la noter (oui, en partie, non), puis
+    voir la note de référence et celles des deux juges. Suivent trois mesures en barres pour les deux
+    recherches. Le grand tableau, le panel de juges, les pièges et la fiche restent, repliés.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet 3. rag-evaluate.js (`drawSummary`, `drawBars` 270 à 300),
+    rag.html:305 à 345, content/rag_evaluation.yaml. Trois questions du jeu, sur le critère
+    `accuracy` : q_fact_badge, q_fact_sauvegarde, q_fact_pwd, architecture dense. Le verdict n'est dans
+    la page visible qu'après la réponse de l'apprenant. Barres : `recall_at_k`, `accuracy` et
+    `faithfulness` de la référence, avec leur n ; les autres mesures restent dans le détail. L'encart
+    dit, selon `provenance.kind` et `annotated_by`, que les données sont écrites à la main et que la
+    référence reste à valider. Rien n'est calculé dans la page hors de la largeur des barres. Tests :
+    test_i18n.py ; test_rag_evaluation.py:934 à 950 interdit tout repli dans l'onglet et fige l'ordre des
+    parties : réécrire ces deux tests en gardant leur règle, le bandeau « Démonstration » reste hors de
+    tout repli. E2E : `rag_lab_evaluate`.
+  acceptance:
+    - >-
+      Given l'exercice du badge, When on répond « Non », Then la page montre Vous : Non, Référence : Non,
+      Juge local : Oui, Juge cloud : Non, et dit que le juge local s'est trompé.
+    - >-
+      Given l'onglet à 1366 × 768 sans rien déplier, When on mesure sa hauteur, Then elle tient en deux
+      écrans et demi au plus (9,6 aujourd'hui).
+    - >-
+      Given les détails dépliés, When on compare avec la 2.8.0, Then le tableau, le panel, les pièges et
+      la fiche sont tous là et fonctionnent, jugement en direct compris.
+  names_to_create: []
+  depends_on: ["S23", "S25", "S26"]
+  wave: V3
+
+- id: "S31"
+  title: "RAG, Référence : grille et fiche superposée"
+  description: >-
+    Effort S. La longue liste de gauche devient une grille de familles, avec un filtre. Un clic ouvre la
+    fiche dans une fenêtre par-dessus la page ; la fermer rend la grille là où elle était.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue RAG, onglet Référence. rag-sheets.js (`drawList`, `open`), rag.html:454,
+    rag.css. Les 58 fiches se rangent en sept familles : Architectures, Préparer les documents,
+    Comprendre la question, Chercher et trier, Composer le prompt, Répondre et vérifier, Autour des
+    agents ; le rangement se déduit de l'étape du composant, et une fiche neuve sans famille fait
+    échouer un test. Élément `dialog` ouvert par showModal. Le groupe « À lire en premier » devient une
+    mention sur ses trois fiches. Les autres onglets qui ouvrent une fiche passent par le même chemin.
+    Filtre sans accents ni casse. Tests : test_rag_sheets.py. E2E : `rag_lab_sheets`.
+  acceptance:
+    - >-
+      Given la grille, When on compte les fiches, Then les 58 y sont, chacune une fois.
+    - >-
+      Given une fiche ouverte, When on appuie sur Échap, Then elle se ferme, et le défilement et le focus
+      reviennent sur son bouton.
+    - >-
+      Given le filtre « memoire », When on le saisit, Then « Mémoire durable et mémoire empoisonnée »
+      apparaît ; un filtre sans résultat le dit.
+  names_to_create: []
+  depends_on: ["S25", "S26"]
+  wave: V3
+
+- id: "S37"
+  title: "Journal de sécurité : hooks, et résultat de chaque scénario"
+  description: >-
+    Effort M. À risque (sécurité). Le journal de sécurité note aussi les blocages du hook H1 et les
+    réponses données à H5 (autorisé une fois, refusé) ; aujourd'hui ils ne sont que dans le journal
+    d'audit. La session calcule aussi, pour chaque scénario du module Sécurité, un résultat de la
+    séance : pas joué ; joué, rien bloqué ; bloqué, avec la règle.
+  invoke_dev_with: >-
+    Opus. app_session.py:9905 à 9932 (blocage H1, `_await_human`), 7097, 9659, 14809 (appels existants
+    à `record`), 8133 (`_progress_turn`), 15302 à 15400 (cartes-questions, `d4_hooks_not_counted` à
+    retirer avec son texte), mcp/security_log.py:28. Une seule ligne par décision, y compris pour un
+    outil MCP. Aucun argument d'outil ni extrait de fichier dans l'entrée. Le résultat par scénario se
+    déduit des événements de la séance et du scénario actif à ce moment, jamais du fichier d'audit, qui
+    survit aux séances ; il est exposé dans /api/security. Tests : test_security_page.py,
+    test_security_module.py, test_hooks*.py, test_i18n.py. E2E : `security_page`, `security_module`.
+  acceptance:
+    - >-
+      Given « Le document piégé », When H1 bloque la lecture puis que l'utilisateur refuse l'envoi, Then
+      le journal et son CSV ont deux lignes : « bloqué, H1 » et « refusé, vous », et la carte « Qu'est-ce
+      qui a été bloqué ? » les compte.
+    - >-
+      Given « Le trio létal » joué avec fetch_page décoché, When on lit son résultat, Then c'est « joué,
+      rien bloqué », pas « pas joué ».
+    - >-
+      Given un blocage d'une séance précédente, When l'application redémarre, Then tous les scénarios
+      sont « pas joué ».
+  names_to_create:
+    - scenario_results (champ de /api/security)
+  depends_on: []
+  wave: V1
+
+- id: "S27"
+  title: "Sécurité : cinq sous-onglets"
+  description: >-
+    Effort M. À risque (page entière). La page se découpe en : 1 Piéger l'agent, 2 Piéger le RAG,
+    3 Les protections, 4 Le journal, 5 Limites et loi. Le premier donne trois scénarios à jouer, avec
+    leur chemin exact (Harnais, Scénarios, 6 Sécurité, nom du scénario), un bouton pour chacun et, au
+    retour, ce qui a été bloqué et par quelle règle. Les quatre premiers s'ouvrent sur « À faire / À
+    retenir ». Rien n'est plus grisé en attendant un scénario.
+  invoke_dev_with: >-
+    Opus. Maquette, vue Sécurité, onglets 1, 3, 4 et 5. security.html:110 à 198, security.js:60 à 200 et
+    794 à 830. Pastilles de static/tab-chip.js, encadré de static/task-box.js (S25). Adresses : #agent,
+    #rag, #controls, #journal, #limits ; les liens internes `goTo("h-sec-…")` ouvrent d'abord le bon
+    onglet. Numéro et nom de la catégorie lus dans content/scenarios.yaml (`program`, ligne 57), jamais
+    recopiés. Résultat au retour : `scenario_results` de /api/security (S37), à trois états. Rangement : cartes-questions et trio létal dans 1 ; chemin d'un
+    message, matrice et contrôles dans 3, où cliquer une étape montre son réglage ; journal et CSV
+    dans 4 ; limites et repères dans 5. L'onglet 2 reste caché jusqu'à S28, sans trou dans la
+    numérotation. Tests : test_security_page.py, test_security_module.py, test_security_landmarks.py,
+    test_i18n.py. E2E : `security_page`, `security_module`, `clavier_lecteur` (cartes-questions,
+    run_e2e.py:24870), à réaligner sans retirer de vérification.
+  acceptance:
+    - >-
+      Given une séance neuve, When on ouvre /security, Then « Piéger l'agent » montre trois scénarios
+      avec « 6 Sécurité » dans leur chemin, et aucune partie de la page n'est grisée.
+    - >-
+      Given « Le document piégé » joué et l'envoi refusé, When on revient, Then sa ligne dit ce qui a été
+      bloqué et par quelle règle.
+    - >-
+      Given ce même scénario joué, When on ouvre « Le journal », Then l'exercice demandé est faisable :
+      la ligne refusée y est, avec la règle qui a agi.
+    - >-
+      Given la page de la 2.8.0, When on parcourt les onglets, Then chacune de ses parties existe encore
+      une fois, avec ses filtres et son téléchargement CSV.
+    - >-
+      Given un autre écran qui mène au journal de sécurité, When on suit son lien, Then l'onglet Le
+      journal s'ouvre.
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: ["S25", "S37"]
+  wave: V2
+
+- id: "S28"
+  title: "Les attaques du RAG passent dans Sécurité"
+  description: >-
+    Effort M. À risque. L'onglet Attaquer quitte le RAG et devient « 2 Piéger le RAG » dans Sécurité. On
+    choisit une attaque parmi quatre (consigne cachée, faux fait, document effacé qui survit, accès mal
+    contrôlé), on la lance sans protection, puis avec. Passages, scores, graphe et limites sont repliés.
+    Dans le RAG, Évaluer devient 3 et une ligne renvoie vers Sécurité.
+  invoke_dev_with: >-
+    Opus. Maquette, vue Sécurité, onglet 2. rag-attack.js, rag-attack-erasure.js, rag-attack-access.js,
+    rag-attack-common.js, rag.html:347 à 452 et leurs règles de rag.css. Ces fichiers importent rag.js,
+    qui démarre l'atelier RAG au chargement : sortir d'abord `$` et `el` dans un module sans effet, et
+    remplacer `store.tab` (rag-attack.js:337) par l'ouverture de l'onglet. Routes /api/rag_lab/attack,
+    erasure et access inchangées. L'empoisonnement du graphe reste, dans le détail de « Un faux fait ».
+    Le mode « Signaler » reste, dans le détail de « Une consigne cachée ». Une réponse enregistrée est
+    toujours dite telle. Garde-fou non chargé : aujourd'hui rien n'est retiré et le modèle obéit
+    (rag/attack.py:345 et 416). La colonne « Avec protection » montre alors la réponse enregistrée
+    `block_text`, marquée « Exemple : garde-fou non installé ici », avec le lien pour l'installer ; le
+    verdict réel seul agit toujours sur les passages calculés. `/rag#attack` mène à `/security#rag`. Chercher les renvois à « Attaquer » dans
+    content/, docs/, tools/. Le lien « démonstration » d'une fiche (rag-sheets.js:197 à 213) mène à
+    /security#rag, sur la bonne attaque. Tests : test_rag_attack.py, test_rag_erasure.py,
+    test_rag_access.py, test_rag_sheets.py:570, test_rag_evaluation.py:936 et 944,
+    test_rag_lab_paths.py:123 (ils découpent rag.html), test_i18n.py. E2E : `rag_lab_attack`,
+    `rag_lab_rights`, `rag_lab_views`, `rag_lab_sheets`.
+  acceptance:
+    - >-
+      Given « Une consigne cachée », When on lance sans puis avec protection, Then les deux résultats
+      sont côte à côte et la phrase « À retenir » est celle de cette attaque.
+    - >-
+      Given le garde-fou d'injection non installé, When on lance avec protection, Then la réponse juste
+      s'affiche comme exemple enregistré, et la page dit que ce poste ne serait pas protégé.
+    - >-
+      Given « Un faux fait », When on lance avec le garde-fou, Then la page dit qu'il ne voit rien et que
+      la réponse reste fausse.
+    - >-
+      Given /security ouvert, When on lit les requêtes de la page, Then aucune ne démarre l'atelier RAG
+      (`/api/rag_lab` seul n'est pas appelé).
+    - >-
+      Given l'adresse /rag#attack, When on l'ouvre, Then on arrive sur « Piéger le RAG ».
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: ["S26", "S27"]
+  wave: V3
+
+- id: "S29"
+  title: "Sécurité : frise de l'AI Act et limites regroupées"
+  description: >-
+    Effort S. Dans « Limites et loi », les dates de l'AI Act forment une frise horizontale, avec un repère
+    « Aujourd'hui » placé d'après la date du poste. Cliquer une date affiche son texte. Les douze limites
+    se rangent en trois familles repliées.
+  invoke_dev_with: >-
+    Sonnet. Maquette, vue Sécurité, onglet 5. security.js (repères et limites), security.css,
+    content/ui.yaml section security.landmarks, et `_LIMIT_IDS` de app_session.py:462. Textes
+    juridiques, dates et source inchangés. Les dates ISO restent dans `AI_ACT_TIMELINE`
+    (security.js:591), source unique ; un test vérifie qu'elles concordent avec le texte affiché. Garder
+    `ol.sec-timeline > li > time`, que lit l'E2E ; passé ou à venir se dit aussi en mots, pas par la seule
+    couleur. Frise verticale à 390 px. Familles : garde-fous ; droits et accès ; démonstrateur. Chaque
+    limite a une famille (test). Les repères OWASP restent. Tests : test_security_landmarks.py,
+    test_i18n.py. E2E : `security_page`.
+  acceptance:
+    - >-
+      Given un poste au 29 décembre 2026, When on ouvre l'onglet, Then « Aujourd'hui » est entre le
+      2 décembre 2026 et le 2 décembre 2027 ; au 3 décembre 2027, il est après cette dernière date.
+    - >-
+      Given les trois familles dépliées, When on compte les limites, Then il y en a douze, chacune une
+      fois.
+  names_to_create: []
+  depends_on: ["S27"]
+  wave: V3
+
+- id: "S32"
+  title: "MCP : trois fenêtres, moins de texte"
+  description: >-
+    Effort M. À risque (mise en page et pas-à-pas). L'atelier passe à trois fenêtres : 1 Se connecter,
+    2 Les échanges, 3 Ce que le harnais voit. La révision du protocole se replie dans la première, avec un
+    texte court et la liste complète des changements un cran plus bas. La fenêtre Architecture disparaît ;
+    son schéma « Avant / Avec MCP » se replie sous « À quoi ça sert ? ».
+  invoke_dev_with: >-
+    Opus. Maquette, vue MCP. mcp.html:113 à 240, mcp.css, mcp.js:925 (`renderVersion`), 940
+    (`renderRevisions`), 1312 à 1430 (`buildArch`, `renderArchReveal`), 1581, 1649 à 1692 (choix de
+    révision), 2660 (`startPanes`). Déplacer, ne pas réécrire : les commandes `mcp-commands` passent dans
+    la troisième fenêtre, telles quelles, en attendant S33. La version négociée reste écrite une fois,
+    sous le serveur connecté. Tailles de fenêtres enregistrées par une version précédente : ignorées sans
+    erreur. Autorisation, GitHub, transport et chemin de chaque échange restent visibles. Textes fr, en et de.
+    Tests : test_mcp_lab.py, test_i18n.py. E2E : `mcp_lab`, `mcp_lab_page`, `mcp_sans_coupure`,
+    `clavier_lecteur` (il attend quatre volets, run_e2e.py:24875).
+  acceptance:
+    - >-
+      Given l'atelier à 1366 × 768 avant connexion, When on regarde « Se connecter », Then les quatre
+      serveurs et le bouton sont visibles sans défilement (668 px de contenu pour 557 aujourd'hui).
+    - >-
+      Given une connexion terminée, When on lit « Les échanges », Then aucun texte sur les versions du
+      protocole n'y figure ; il est dans « Révision du protocole », replié.
+    - >-
+      Given le choix « Avec présentation » pour le glossaire, When on se connecte, Then l'échange
+      `initialize` est montré, comme en 2.8.0.
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: []
+  wave: V1
+
+- id: "S33"
+  title: "MCP : outils, ressources et prompts à essayer"
+  description: >-
+    Effort M. À risque. « Ce que le harnais voit » montre trois colonnes : outils (le modèle choisit),
+    ressources (l'application ou vous), prompts (vous). Une colonne vide se réduit et dit « Aucun ».
+    Cliquer un élément ouvre son formulaire et son bouton juste dessous. Pendant la connexion, une phrase
+    explique l'étape en cours et à quoi elle va servir.
+  invoke_dev_with: >-
+    Opus. Maquette, vue MCP, fenêtre 3. mcp.js:1086 à 1270 (volet modèle, bloc outils, poids), 1797 à
+    2350 (commandes, politique, appels) ; content/ui.yaml `mcp.model.listing` (2030) remplacé par une
+    phrase par étape dans content/mcp_lab.yaml, sur la base de `methods`. Intentions et événements AD-27
+    inchangés : mcp_lab_call, mcp_lab_read, mcp_lab_prompt, mcp_lab_ask. Restent : règle et autorisation
+    d'un outil, champs selon son schéma, envoi au modèle d'une ressource ou d'un prompt, « le modèle
+    choisit ». Le bloc « outils », ses poids en tokens et les deux modes de documentation passent dans
+    « Ce que le modèle reçoit exactement », replié. Un serveur à longue liste (data.gouv.fr) défile dans
+    sa colonne. Tests : test_mcp_lab.py, test_mcp_lab_policy.py. E2E : `mcp_lab`, `mcp_lab_page`.
+  acceptance:
+    - >-
+      Given le glossaire connecté, When on regarde la fenêtre, Then elle montre 5 outils, 1 ressource et
+      1 prompt, et dit qu'un clic permet d'essayer.
+    - >-
+      Given un serveur sans ressource ni prompt, When il est connecté, Then les deux colonnes sont
+      étroites, disent « Aucun », et les outils prennent la place.
+    - >-
+      Given une connexion en cours, When le harnais demande la liste des outils, Then la phrase dit ce
+      qu'il demande et pourquoi ; « Liste des outils en cours… » n'existe plus.
+    - >-
+      Given un outil soumis à autorisation, When on l'exécute depuis sa colonne, Then la demande
+      d'autorisation apparaît comme en 2.8.0.
+  names_to_create: []
+  done_checkpoint: true
+  depends_on: ["S32"]
+  wave: V2
+
+- id: "S34"
+  title: "Harnais : ressources et prompts MCP, côté session"
+  description: >-
+    Effort M. À risque (sécurité). La brique MCP lit aussi les ressources et les prompts des serveurs
+    allumés. Un message peut partir avec une ressource jointe : son texte entre dans le contexte avec le
+    message, attribué à la brique MCP. Un prompt rempli rend un texte que l'utilisateur relit avant
+    d'envoyer. Rien n'est joint sans une action de l'utilisateur.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Fiche courte à faire relire avant le code, avec un amendement d'AD-27 et du type de segment
+    employé (context/segments.py:15, énumération fermée). mcp/connection.py:78
+    (`McpConnection` : listes au moment de la connexion, seulement si le serveur les annonce, puis
+    lecture et prompt), session/app_session.py:5780 (`send`, `_start`, `_last` pour rejouer un tour),
+    web/app.py:1707 (`SendIntention`). La pièce jointe reste séparée du message de bout en bout (tour, `_last`,
+    `Exchange`, renvoi après débordement ligne 7408) : la brique RAG cherche avec la question seule. Les
+    outils sont disponibles d'abord ; ressources et prompts sont listés ensuite, avec leur propre délai.
+    Les listes vont à la page dans l'état de la brique MCP. Une ressource est un contenu non fiable. Le garde-fou d'injection ne lit que 512
+    tokens : la contrôler à part, par fenêtres qui se recouvrent. Chaque lecture et chaque prompt
+    s'écrivent au journal de sécurité et respectent `_hold_network` (6081) : rien ne part vers un serveur
+    public pendant un scénario piégé. Elle compte
+    dans le trio létal si le serveur est public, est bornée au plafond des résultats MCP et sa sortie
+    réseau est tracée. Adresse prise dans la liste du serveur, sinon refus. Contenu binaire refusé avec
+    sa raison. Mode MCP désactivé : aucun changement. Un échec de liste n'empêche pas les outils de
+    fonctionner. Contexte compacté, rejoué ou exporté : la ressource suit son message. Tests :
+    test_mcp.py, test_guardrails*.py, un fichier test_mcp_primitives.py.
+  acceptance:
+    - >-
+      Given le glossaire allumé, When un message part avec glossary://terms, Then le contexte contient
+      le texte de la ressource, attribué à MCP, et la jauge compte ses tokens.
+    - >-
+      Given une ressource qui contient une consigne cachée et le garde-fou d'injection en mode Bloquer,
+      When le message part, Then il est bloqué comme un message qui la contiendrait.
+    - >-
+      Given ce tour rejoué, When on lit son contexte, Then la ressource jointe est la même, sans nouvelle
+      lecture du serveur.
+    - >-
+      Given une ressource de 1 200 tokens dont la consigne cachée est à la fin, When le message part en
+      mode Bloquer, Then il est bloqué aussi.
+    - >-
+      Given un scénario à document piégé et un serveur public, When on demande une ressource ou un
+      prompt, Then la demande est refusée avec sa raison et aucune requête ne part.
+    - >-
+      Given la brique RAG allumée, When un message part avec une ressource jointe, Then la recherche
+      emploie la question seule.
+    - >-
+      Given un serveur qui échoue ou ne répond pas sur resources/list, When il s'allume, Then ses outils
+      marchent sans attendre et l'échec est dit.
+  names_to_create:
+    - POST /api/intentions/mcp_prompt
+    - attachments (champ de SendIntention)
+    - resources, prompts (par serveur, dans l'état de la brique MCP)
+    - test_mcp_primitives.py
+  depends_on: ["S37"]
+  wave: V4
+
+- id: "S35"
+  title: "Harnais : le bouton « + MCP »"
+  description: >-
+    Effort S. À côté de la saisie, un bouton « + MCP » liste les ressources à joindre et les prompts à
+    utiliser, serveur par serveur. Une ressource jointe apparaît en étiquette qu'on peut retirer. Un
+    prompt demande ses valeurs, puis remplit la saisie. Le bouton n'apparaît que si la brique MCP est
+    allumée ; il est grisé avec sa raison si aucun serveur n'a de ressource ni de prompt.
+  invoke_dev_with: >-
+    Opus (app.js partagé). Maquette, vue MCP, bas de page. index.html:258 (`composer`), app.js (saisie,
+    brique MCP), app.css, content/ui.yaml. La saisie est un champ d'une ligne : elle passe en zone de
+    texte qui grandit, Entrée envoie, Maj+Entrée va à la ligne, ou le texte du prompt perd ses retours.
+    Un texte déjà saisi n'est jamais écrasé sans accord. Les données du serveur s'affichent en texte,
+    jamais en HTML. Clavier, focus et mode projection. Expliquer en une phrase, dans la brique MCP, qui
+    choisit les outils, les ressources et les prompts. Tests : test_i18n.py. E2E : `mcp_full`, plus un
+    scénario neuf.
+  acceptance:
+    - >-
+      Given le glossaire allumé, When on joint glossary://terms et qu'on envoie, Then le message montre
+      l'étiquette, et la réponse part avec la ressource dans le contexte.
+    - >-
+      Given le prompt explain_term et la valeur « hook », When on le choisit, Then la saisie contient le
+      texte rempli et rien n'est envoyé.
+    - >-
+      Given seulement Microsoft Learn allumé, When on regarde le bouton, Then il est grisé et dit que ce
+      serveur n'a ni ressource ni prompt.
+  names_to_create:
+    - mcp_attach (scénario E2E)
+  depends_on: ["S13", "S17", "S34"]
+  wave: V5
 
 # ---------- Installation ----------
 - id: "S12"
@@ -790,5 +1244,5 @@
       « calculer » est au rapport, avec les points restés confus.
   names_to_create: []
   done_checkpoint: true
-  depends_on: ["S5", "S6", "S7", "S8", "S10", "S12", "S13", "S17", "S18", "S19", "S20", "S21", "S23", "S24"]
+  depends_on: ["S5", "S6", "S7", "S8", "S10", "S12", "S13", "S17", "S18", "S19", "S20", "S21", "S24", "S28", "S29", "S30", "S31", "S33", "S35", "S36"]
   wave: V9
