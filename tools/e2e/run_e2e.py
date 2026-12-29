@@ -19612,6 +19612,12 @@ def s_rag_lab_rights(r: Run) -> None:
             "document effacé : 8 endroits gardent le code, aucun une fois tout reconstruit",
             side_without.inner_text(),
         )
+        focused = page.evaluate("document.activeElement?.id || document.activeElement?.className")
+        r.check(
+            focused == "rag-attack-with",
+            "après « Avec protection », le focus reste sur ce bouton",
+            str(focused),
+        )
         r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
 
         page.click('#rag-attacks [data-attack="access"]')
