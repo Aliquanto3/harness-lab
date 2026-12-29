@@ -1923,6 +1923,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                     "roles": list(brick.roles),
                     "sensor_kind": brick.sensor_kind,
                     "first_module": first_modules.get(brick.id),
+                    "summary_text": content.summary_text if content else "",
                     "category_text": content.category_text if content else brick.category,
                     "hosting_text": content.hosting_text if content else "",
                     "explanation_text": self._explanation(content),

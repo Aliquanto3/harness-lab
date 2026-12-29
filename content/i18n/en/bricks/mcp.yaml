@@ -1,6 +1,7 @@
 # English translation of content/bricks/mcp.yaml (languages 3/5, AD-19): same fields,
 # same number of paragraphs and bullets, same placeholder.
 label_text: MCP
+summary_text: "Plugs in external tools through a common protocol."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:

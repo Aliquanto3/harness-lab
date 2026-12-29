@@ -26416,6 +26416,188 @@ def _om_press(page: Page, filter_name: str, value: str) -> None:
     ).click()
 
 
+# ---------- S16: the shared detail drawer, its module alone on a test page ----------
+
+_DETAIL_PAGE = """<!doctype html>
+<html lang="fr"><head><meta charset="utf-8" /><title>detail-drawer</title>
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/static/fonts.css" />
+<link rel="stylesheet" href="/static/tokens.css" />
+<link rel="stylesheet" href="/static/pages.css" />
+</head><body>
+<p><button id="opener">Ouvrir</button> <button id="hinted">Avec résumé</button></p>
+<p id="below">Sous le déclencheur</p>
+<script type="module">
+  import { ready } from '/static/i18n.js';
+  import * as drawer from '/static/detail-drawer.js';
+  import { announceFloating } from '/static/floating.js';
+  await ready;
+  const state = { version: 1, ids: ['un', 'deux', 'trois'] };
+  const content = (id) => () => {
+    const field = document.createElement('input');
+    field.id = `field-${id}`;
+    const data = document.createElement('p');
+    data.className = 'data';
+    data.textContent = `${id} v${state.version}`;
+    const more = document.createElement('details');
+    more.innerHTML = '<summary>Plus</summary><p>détail</p>';
+    const action = document.createElement('button');
+    action.dataset.focusKey = `act-${id}`;
+    action.textContent = `Agir v${state.version}`;
+    const long = document.createElement('div');
+    long.style.height = '2000px';
+    return [data, field, more, action, long];
+  };
+  const items = () => state.ids.map((id) => ({
+    id, title: `Élément ${id}`, summary: `Résumé ${id}.`, content: content(id),
+  }));
+  drawer.bindSummary(document.getElementById('hinted'), 'Ce que fait cet élément.');
+  document.getElementById('opener').addEventListener('click', (event) =>
+    drawer.openDetail(items, 1, event.currentTarget));
+  window.lab = { state, drawer, announceFloating };
+</script></body></html>"""
+
+
+def s_detail_drawer(r: Run) -> None:
+    """S16: `static/detail-drawer.js` alone on a test page (served to the browser only): the
+    arrows and Escape, a field keeping its arrows, the summary over the page, and a redraw that
+    keeps the item, the scroll, the focus and what the user typed."""
+    page = r.page.context.browser.new_page(viewport={"width": 1280, "height": 720})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    url = f"{r.stack.app_url}/e2e-detail-drawer"
+    page.route(url, lambda route: route.fulfill(content_type="text/html", body=_DETAIL_PAGE))
+    try:
+        page.goto(url)
+        page.wait_for_function("() => window.lab")
+        _detail_drawer_keys(r, page)
+        _detail_drawer_summary(r, page)
+        _detail_drawer_redraw(r, page)
+        r.check(not errors, "aucune erreur de page", "; ".join(errors)[:300])
+    finally:
+        page.close()
+
+
+def _detail_drawer_keys(r: Run, page: Page) -> None:
+    drawer, title = page.locator("#detail-drawer"), page.locator("#detail-drawer-title")
+    below = page.locator("#below").bounding_box()
+    page.focus("#opener")
+    page.keyboard.press("Enter")
+    expect(drawer).to_be_visible()
+    r.check(
+        title.inner_text() == "Élément deux"
+        and page.locator(".detail-drawer-summary").inner_text() == "Résumé deux."
+        and page.evaluate("() => document.activeElement.className") == "detail-drawer-close",
+        "tiroir ouvert sur le deuxième élément, résumé en première ligne, focus dedans",
+    )
+    r.check(page.locator("#below").bounding_box() == below, "le tiroir ne déplace pas la page")
+    page.keyboard.press("ArrowRight")
+    r.check(title.inner_text() == "Élément trois", "Droite : le troisième élément")
+    page.keyboard.press("ArrowRight")
+    r.check(
+        title.inner_text() == "Élément trois"
+        and page.locator(".detail-drawer-next").get_attribute("aria-disabled") == "true",
+        "au dernier élément, Droite reste et ▶ est grisé",
+    )
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden()
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "opener"
+        and not page.locator("#detail-summary").is_visible(),
+        "Échap ferme le tiroir et rend le focus au déclencheur",
+    )
+    page.click("#opener")
+    field = page.locator("#field-deux")
+    field.fill("abcd")
+    page.keyboard.press("ArrowLeft")
+    caret = field.evaluate("e => e.selectionStart")
+    r.check(
+        caret == 3 and title.inner_text() == "Élément deux",
+        "Gauche dans un champ : le curseur bouge, l'élément ne change pas",
+        f"curseur {caret}",
+    )
+    page.click(".detail-drawer-prev")
+    r.check(title.inner_text() == "Élément un", "◀ : l'élément précédent")
+    page.evaluate("() => window.lab.announceFloating('more-menu')")
+    r.check(drawer.is_visible(), "un autre panneau (menu, glossaire) ne ferme pas le tiroir")
+    page.evaluate("() => window.lab.announceFloating('drawer')")
+    expect(drawer).to_be_hidden()
+    r.check(True, "edit-drawer ou memory-drawer qui s'ouvre ferme le tiroir")
+
+
+def _detail_drawer_summary(r: Run, page: Page) -> None:
+    tip, below = page.locator("#detail-summary"), page.locator("#below")
+    box = below.bounding_box()
+    page.hover("#hinted")
+    expect(tip).to_be_visible()
+    r.check(
+        tip.inner_text() == "Ce que fait cet élément."
+        and below.bounding_box() == box
+        and tip.evaluate("e => getComputedStyle(e).position") == "fixed",
+        "au survol, le résumé se pose par-dessus sans déplacer la page",
+    )
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    page.mouse.move(0, 700)
+    page.focus("#opener")
+    page.keyboard.press("Tab")
+    expect(tip).to_be_visible()
+    r.check(below.bounding_box() == box, "au clavier, le résumé s'affiche sans rien déplacer")
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "hinted",
+        "Échap ferme le résumé, le focus reste",
+    )
+
+
+def _detail_drawer_redraw(r: Run, page: Page) -> None:
+    title, body = page.locator("#detail-drawer-title"), page.locator(".detail-drawer-body")
+    data = page.locator(".detail-drawer-content .data")
+    page.click("#opener")
+    page.click("#detail-drawer summary")
+    page.fill("#field-deux", "brouillon")
+    page.locator("#field-deux").evaluate("e => e.setSelectionRange(2, 2)")
+    body.evaluate("e => { e.scrollTop = 40; }")
+    page.evaluate(
+        "() => { const { state, drawer } = window.lab; state.version = 2;"
+        " state.ids = ['zero', 'un', 'deux', 'trois']; drawer.refreshDetail(); }"
+    )
+    kept = page.evaluate(
+        "() => [document.activeElement.id, document.activeElement.value,"
+        " document.activeElement.selectionStart,"
+        " document.querySelector('.detail-drawer-body').scrollTop,"
+        " document.querySelector('#detail-drawer details').open]"
+    )
+    r.check(
+        title.inner_text() == "Élément deux"
+        and data.inner_text() == "deux v2"
+        and kept == ["field-deux", "brouillon", 2, 40, True],
+        "nouvelles données, élément ajouté : même élément, défilement, focus, saisie et "
+        "bloc déplié gardés",
+        str(kept),
+    )
+    page.locator("[data-focus-key='act-deux']").focus()
+    page.evaluate("() => { window.lab.state.version = 3; window.lab.drawer.refreshDetail(); }")
+    focused = page.evaluate("() => document.activeElement.textContent")
+    r.check(focused == "Agir v3", "le focus suit un bouton dont le libellé change", focused)
+    page.evaluate(
+        "() => { window.lab.state.ids = ['un', 'trois']; window.lab.drawer.refreshDetail(); }"
+    )
+    r.check(
+        title.inner_text() == "Élément trois"
+        and page.evaluate("() => document.activeElement.id") == "detail-drawer",
+        "élément retiré : son voisin s'affiche, le focus reste dans le tiroir",
+    )
+    page.evaluate("() => { window.lab.state.ids = []; window.lab.drawer.refreshDetail(); }")
+    r.check(
+        page.locator("#detail-drawer").is_hidden()
+        and page.evaluate("() => window.lab.drawer.detailItemId()") is None
+        and page.evaluate("() => document.activeElement.id") == "opener",
+        "liste vide : le tiroir se ferme et rend le focus",
+    )
+
+
 def _other_models_content(r: Run) -> None:
     """J4: the tab's content at 1280 x 720: the chips and their counts, the filters, the card
     of a model with its actions, the cloud one greyed with its reason, the download by the fake
@@ -26669,6 +26851,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("network_tools", s_network_tools),
     ("disciplines", s_disciplines),
     ("themes", s_themes),
+    ("detail_drawer", s_detail_drawer),  # S16
     ("linked_view", s_linked_view),
     ("panes", s_panes),  # restes différés, story 6 (E033)
     ("h5", s_h5),

@@ -1,5 +1,6 @@
 # Brique « Raisonnement » (AD-6, AD-12, AD-19).
 label_text: Raisonnement
+summary_text: "Laisse le modèle réfléchir avant sa réponse."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:

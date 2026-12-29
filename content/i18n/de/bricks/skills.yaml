@@ -1,6 +1,7 @@
 # German translation of content/bricks/skills.yaml (languages 3/5, AD-19): same fields,
 # same paragraphs and lists.
 label_text: Skills
+summary_text: "Anleitungen, die nur bei Bedarf geladen werden."
 category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:

@@ -1,5 +1,6 @@
 # Brique « Skills » (AD-12, AD-19).
 label_text: Skills
+summary_text: "Des modes d'emploi chargés seulement au besoin."
 category_text: context engineering
 hosting_text: Local
 explanation_text:

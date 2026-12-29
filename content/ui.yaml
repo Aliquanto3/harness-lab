@@ -252,6 +252,10 @@ common:
       security: "Sécurité de HarnessLab : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais."
       diagnostic: "Modèles de HarnessLab : modèles installés, capacités, téléchargement et diagnostic de la machine."
   # Lot D (D3, 2026-12-20) : accessibilité au clavier et au lecteur d'écran.
+  detail_drawer:
+    prev: "Élément précédent"
+    next: "Élément suivant"
+    close: "Fermer le détail"
   d3_ui:
     skip_link: "Aller au contenu"
     focus_named: "Mode focus : {pane}"

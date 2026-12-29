@@ -1,5 +1,6 @@
 # Brique « Hooks » (AD-12, AD-13, AD-19).
 label_text: Hooks
+summary_text: "Du code qui s'exécute à coup sûr à des points fixes du tour."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:

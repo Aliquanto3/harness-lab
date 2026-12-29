@@ -1,5 +1,6 @@
 # Brique « MCP » (AD-12, AD-19).
 label_text: MCP
+summary_text: "Branche des outils externes par un protocole commun."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
