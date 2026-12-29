@@ -9,6 +9,46 @@
 .welcome > p { margin: 0 0 var(--spacing-1); }
 .page-head { display: flex; align-items: center; flex-wrap: wrap; column-gap: var(--spacing-4); margin: var(--spacing-2) 0; }
 .annex-page .diagnostic-models .page-head > h1 { margin: 0; }
+/* S19: the two kinds of models, two big tabs beside the title. */
+#models-tabs { flex: 1 1 560px; gap: var(--spacing-2); margin: 0; border-bottom: 0; }
+#models-tabs [role="tab"] {
+  flex: 1 1 260px;
+  min-height: 52px;
+  padding: var(--spacing-1) var(--spacing-4);
+  background: var(--color-surface-raised);
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  text-align: left;
+}
+#models-tabs [role="tab"][aria-selected="true"] { background: var(--color-primary-soft); border-color: var(--color-primary); }
+.models-tab-name {
+  display: block;
+  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
+    var(--typography-body-line-height) var(--typography-heading-font-family);
+}
+.models-tab-hint {
+  display: block;
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+}
+/* S19: the choice or the test under way, in view wherever the page is scrolled. */
+.models-activity {
+  position: sticky;
+  z-index: 6;
+  top: var(--spacing-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
+  margin-top: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface-raised);
+  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border-radius: var(--rounded-md);
+  overflow-wrap: anywhere;
+}
+.models-activity[hidden] { display: none; }
 .welcome-harness { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
 .welcome-reason { color: var(--color-ink-soft); }
 .filters-panel > .models-filters { margin-top: var(--spacing-2); }

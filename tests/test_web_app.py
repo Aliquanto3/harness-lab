@@ -735,7 +735,7 @@ def test_other_models_route_lists_the_registry_without_loading_anything(monkeypa
 
 def test_the_models_page_has_two_tabs_and_a_second_panel(monkeypatch, tmp_path):
     """J3: « LLM » (selected, holds the existing zones) and « Autres modèles » (hidden), the
-    welcome and the checks above them; the tabs script and style are served."""
+    welcome and the checks under them, for both; the tabs script and style are served."""
     client = _client(_build(monkeypatch, tmp_path))
     page = client.get("/diagnostic").text
     assert 'id="models-tabs" role="tablist"' in page
@@ -745,8 +745,11 @@ def test_the_models_page_has_two_tabs_and_a_second_panel(monkeypatch, tmp_path):
         'id="models-panel-other" role="tabpanel" aria-labelledby="models-tab-other" hidden' in page
     )
     tabs = page.index('id="models-tabs"')
-    assert page.index('id="welcome"') < page.index('id="checks-panel"') < tabs
-    assert tabs < page.index('id="filters-panel"') < page.index('id="candidates"')
+    # S19: at the top of the page, above what both tabs share.
+    assert page.index("<h1") < tabs < page.index('id="g3-price-alerts"')
+    assert tabs < page.index('id="welcome"') < page.index('id="checks-panel"')
+    assert page.index('id="checks-panel"') < page.index('id="models-panel-llm"')
+    assert page.index('id="filters-panel"') < page.index('id="candidates"')
     assert page.index('id="candidates"') < page.index('id="models-panel-other"')
     assert 'foldedNode("specialized"' not in page and "specializedOpen" not in page
     script = client.get("/static/other-models.js")

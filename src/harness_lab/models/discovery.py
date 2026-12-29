@@ -69,7 +69,7 @@ class ModelCandidate(BaseModel):
     params_label: str | None = None
     size_bytes: int | None = None
     # Lot 3 of 2026-10-04: a served model's quantization (Ollama's `quantization_level`),
-    # the third rule of the cards' grouping (`catalog.group_sources`).
+    # which its card shows (S19: it no longer groups the cards).
     quantization: str | None = None
     server_template: str | None = Field(default=None, exclude=True)
     native_context: int | None = Field(default=None, exclude=True)
