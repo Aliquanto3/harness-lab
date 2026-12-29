@@ -11,6 +11,7 @@ import math
 import re
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,7 @@ from test_rag_rerank import Rerankers, place_reranker, rerank_config, session_fo
 from harness_lab import config
 from harness_lab.models.load_registry import EMBEDDING, RERANKER
 from harness_lab.rag import lab as rag_lab
+from harness_lab.rag import workcopy
 from harness_lab.rag.corpus import load_rag_content
 from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.session.diagnostic import DiagnosticSession
@@ -1604,9 +1606,10 @@ def _named(text: str, content) -> str:
     the tab's rank in the bar of rag.html."""
     bar = (STATIC / "rag.html").read_text(encoding="utf-8")
     ids = re.findall(r'role="tab" id="rag-tab-\w+" data-tab="(\w+)"', bar)
+    first = int(re.search(r'data-first-number="(\d+)"', bar)[1])
     return re.sub(
         r"\{tab:(\w+)\}",
-        lambda m: f"{ids.index(m[1]) + 1} {getattr(content.tabs, f'{m[1]}_text')}",
+        lambda m: f"{first + ids.index(m[1])} {getattr(content.tabs, f'{m[1]}_text')}",
         text,
     )
 
@@ -1632,7 +1635,7 @@ def test_the_comparison_says_the_dictated_texts():
 def test_the_tabs_names_come_from_the_bar(lang):
     """No number and no tab name written in a text which points to a tab."""
     content = rag_lab.load_lab_content(lang)
-    for key in ("build", "compare", "evaluate", "attack", "sheets"):
+    for key in ("discover", "build", "compare", "evaluate", "attack", "sheets"):
         assert not re.search(r"\d", getattr(content.tabs, f"{key}_text")), key
     compare = content.compare
     for text in (
@@ -1707,3 +1710,121 @@ def test_the_tab_pills_are_readable_in_both_themes(theme):
     for tone, token in tones.items():
         low, high = sorted((on, luminance(tokens[token])))
         assert (high + 0.05) / (low + 0.05) >= 4.5, (theme, tone)
+
+
+# ---------- S26: « 0 Découvrir », the delivered documents ----------
+
+_TOPICS = {"access": 5, "incidents": 5, "hr": 6, "messaging": 3, "data": 5, "vendors": 3}
+
+
+def _corpus_client(index: Path, lang: str = "fr") -> TestClient:
+    session, _ = ready(index)
+    session._language = lang
+    return _client(session)
+
+
+def _record_reads(monkeypatch) -> list[str]:
+    """Every file read as text from now on, by its name (the real read still happens)."""
+    read: list[str] = []
+    real = Path.read_text
+
+    def recording(self, *args, **kwargs):
+        read.append(self.name)
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", recording)
+    return read
+
+
+def test_s26_the_list_has_the_declared_documents_by_theme_without_their_texts(index):
+    body = _corpus_client(index).get("/api/rag_lab/corpus").json()
+    documents = body["documents"]
+    declared = load_rag_content("fr").documents
+    assert [d["id"] for d in documents] == [d.id for d in declared]
+    assert Counter(d["topic"] for d in documents) == _TOPICS
+    assert {d["id"] for d in documents if not d["active"]} == {
+        "faq_mots_de_passe",
+        "projet_talvane",
+    }
+    assert {d["id"] for d in documents if d["audience"] == "hr"} == {
+        "grille_remunerations",
+        "dossier_disciplinaire",
+        "entretiens_annuels",
+    }
+    assert documents[0] == {
+        "id": "mots_de_passe",
+        "file_name": "mots_de_passe.md",
+        "title_text": "Politique des mots de passe",
+        "topic": "access",
+        "audience": "all",
+        "active": True,
+    }
+    assert all("text" not in d for d in documents)
+    assert 5500 < body["words"] < 7000 and body["copy_changed"] is False
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_s26_each_declared_text_is_served_in_the_sessions_language_without_comment(index, lang):
+    client = _corpus_client(index, lang)
+    heading = {
+        "fr": "# Accord de télétravail d'Exemplia",
+        "en": "# Exemplia remote work agreement",
+    }
+    for doc in load_rag_content(lang).documents:
+        body = client.get(f"/api/rag_lab/corpus/{doc.id}").json()
+        assert body["id"] == doc.id and body["text"].startswith("# "), doc.id
+        assert "<!--" not in body["text"] and "\n\n\n" not in body["text"], doc.id
+    lab = rag_lab.load_lab_content(lang).discover
+    example = client.get(f"/api/rag_lab/corpus/{lab.example_doc_id}").json()
+    assert lab.highlight_text in example["text"]
+    if lang in heading:
+        assert example["text"].splitlines()[0] == heading[lang]
+
+
+def test_s26_a_document_without_translation_keeps_its_original_text(index):
+    original = (config.content_dir() / "corpus" / "rundschreiben_usb.md").read_text("utf-8-sig")
+    title = original.splitlines()[0]
+    body = _corpus_client(index, "en").get("/api/rag_lab/corpus/rundschreiben_usb")
+    assert body.status_code == 200 and body.json()["text"].splitlines()[0] == title
+
+
+@pytest.mark.parametrize(
+    "doc_id",
+    ["inconnu", "%2e%2e", "..teletravail", "..%5Crag.yaml", "..%2Frag.yaml", "teletravail.md"],
+)
+def test_s26_an_id_outside_the_declaration_is_a_404_and_reads_no_document(
+    index, monkeypatch, doc_id
+):
+    client = _corpus_client(index)
+    read = _record_reads(monkeypatch)
+    assert client.get(f"/api/rag_lab/corpus/{doc_id}").status_code == 404
+    assert set(read) <= {"rag.yaml"}, read
+
+
+def test_s26_the_delivered_text_is_shown_even_when_the_work_copy_differs(index):
+    client = _corpus_client(index)
+    before = client.get("/api/rag_lab/corpus/teletravail").json()["text"]
+    workcopy.save(
+        workcopy.WorkCopy(appended={"teletravail": ["Paragraphe ajouté."]}, deleted=["astreinte"]),
+        "fr",
+    )
+    listing = client.get("/api/rag_lab/corpus").json()
+    assert listing["copy_changed"] is True
+    assert "astreinte" in [d["id"] for d in listing["documents"]]
+    assert client.get("/api/rag_lab/corpus/teletravail").json()["text"] == before
+    assert client.get("/api/rag_lab/corpus/astreinte").status_code == 200
+
+
+def test_s26_discover_is_the_first_tab_numbered_from_zero_and_text_is_never_html():
+    html = (STATIC / "rag.html").read_text(encoding="utf-8")
+    assert 'id="rag-tabs" role="tablist" aria-label="Vues" data-first-number="0"' in html
+    assert html.index('data-tab="discover"') < html.index('data-tab="build"')
+    assert 'aria-labelledby="rag-tab-build" hidden' in html
+    assert 'id="rag-intro"' not in html
+    script = (STATIC / "rag-discover.js").read_text(encoding="utf-8")
+    assert 'registerTab("discover"' in script and "innerHTML" not in script
+    assert 'src="/static/rag-discover.js"' in html
+    for lang in ("fr", "en", "de"):
+        discover = rag_lab.load_lab_content(lang).discover
+        assert "{count}" in discover.docs_title_text and "{words}" in discover.docs_help_text
+        assert "{tab:build}" in discover.next_text

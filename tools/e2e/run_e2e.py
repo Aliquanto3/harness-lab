@@ -14679,6 +14679,170 @@ def s_priced_estimate(r: Run) -> None:
         (r.state().get("active_model") or {}).get("ref") == MODEL_ENTRY_ID,
         "retour à l'entrée A",
     )
+    _corrected_price(r)
+
+
+_PRICE_FIT_JS = """() => {
+  const box = document.querySelector('#g3-price-alerts');
+  const wide = [...box.querySelectorAll('*')].filter(e => e.offsetParent !== null
+    && e.getBoundingClientRect().right > box.getBoundingClientRect().right + 1);
+  return {page: document.documentElement.scrollWidth - innerWidth, wide: wide.length,
+          title: box.querySelector('summary').textContent,
+          intro: document.querySelector('#price-intro').textContent};
+}"""
+
+
+def _price_row(page: Page, entry_id: str) -> Any:
+    """The row of a model, among the prices to check again or the corrected ones."""
+    return page.locator(f'#g3-price-alerts li[data-key="price:{entry_id}"]')
+
+
+def _corrected_price(r: Run) -> None:
+    """S21: « Prix à revérifier »: why, the provider's page, a refused entry, a corrected price
+    used by the next turn, a price confirmed."""
+    page = r.page
+    r.goto_app()
+    r.launch("bare_llm")  # an empty conversation: the language may change
+    box, row = page.locator("#g3-price-alerts"), _price_row(page, PRICED_ENTRY_ID)
+    seen = []
+    try:
+        for lang in ("en", "de", "fr"):
+            r.api("POST", "/api/intentions/language", {"language": lang})
+            _goto_diagnostic(r)
+            box.locator("#g3-price-alerts-title").click()
+            row.locator('[data-price-action="correct"]').click()
+            seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": lang})
+            r.shot(f"44h-modeles-prix-{lang}")
+        for width, height, theme in ((1280, 720, "dark"), (390, 844, "light"), (390, 844, "dark")):
+            page.set_viewport_size({"width": width, "height": height})
+            page.evaluate("(theme) => { document.documentElement.dataset.theme = theme; }", theme)
+            seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": f"{width} {theme}"})
+            seen[-1]["contrast"] = _contrast_sweep(r, ["#g3-price-alerts"])[:3]
+            r.shot(f"44h-modeles-prix-{width}-{theme}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _toggle_projection(page)
+        seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": "projection"})
+        r.shot("44h-modeles-prix-projection")
+        _toggle_projection(page)
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.api("POST", "/api/intentions/language", {"language": "fr"})
+    r.check(
+        all(s["page"] <= 1 and not s["wide"] and not s.get("contrast") for s in seen)
+        and len({s["intro"] for s in seen}) == 3
+        and "il y a plus de 60 jours" in seen[2]["intro"],
+        "S21 : l'encadré dit pourquoi, en trois langues ; clair, sombre, 390 px et projection sans "
+        "débordement, contrastes AA",
+        str(seen),
+    )
+    link = _price_row(page, "gemini").get_by_role("link")
+    r.check(
+        link.get_attribute("href") == "https://aistudio.google.com/docs/pricing"
+        and link.get_attribute("target") == "_blank"
+        and row.get_by_role("link").count() == 0,
+        "S21 : « Ouvrir la page de tarifs » de Google ; sans adresse déclarée, pas de bouton",
+    )
+    price_in, price_out = row.locator("input[name=input]"), row.locator("input[name=output]")
+    r.check(
+        price_in.input_value() == "0,15"
+        and row.locator(".price-unit").first.inner_text() == "$ par million de tokens",
+        "S21 : le prix en vigueur est proposé, devise et unité à côté du champ",
+        price_in.input_value(),
+    )
+    for typed, reason in (("-1", "est négatif"), ("", "est vide")):
+        price_in.fill(typed)
+        price_in.press("Enter")
+        expect(row.locator(".price-error")).to_contain_text(reason, timeout=10_000)
+    saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+    r.check(
+        "0,15 $ / 0,60 $" in row.inner_text() and "cloud_prices" not in saved,
+        "S21 : une saisie négative ou vide est refusée avec sa raison, l'ancien prix reste",
+        row.inner_text().replace("\n", " · "),
+    )
+    price_in.fill("1,5")
+    price_out.fill("6")
+    page.select_option("#filter-sort", "name")  # a repaint
+    page.select_option("#filter-sort", "")
+    r.check(
+        (price_in.input_value(), price_out.input_value()) == ("1,5", "6"),
+        "S21 : les prix tapés survivent à un redessin",
+    )
+    title = box.locator("#g3-price-alerts-title").inner_text()
+    price_out.press("Enter")
+    ask = row.locator(".price-confirm")
+    expect(ask).to_contain_text("Entrée : 0,15 $ → 1,50 $", timeout=10_000)
+    saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+    r.check(
+        "Sortie : 0,60 $ → 6,00 $" in ask.inner_text()
+        and "cloud_prices" not in saved
+        and page.evaluate("() => document.activeElement.dataset.priceAction") == "confirm",
+        "S21 : un prix dix fois plus haut attend une confirmation, ancien et nouveau montrés",
+        ask.inner_text().replace("\n", " · "),
+    )
+    r.shot("44h-modeles-prix-confirmation")
+    price_out.press("End")
+    price_out.press("Backspace")
+    expect(ask).to_have_count(0)  # another text: nothing left to confirm
+    r.check(
+        (price_in.input_value(), price_out.input_value()) == ("1,5", ""),
+        "S21 : modifier la saisie retire la demande, le texte tapé reste",
+    )
+    price_out.fill("6")
+    price_out.press("Enter")
+    ask.locator('[data-price-action="confirm"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix corrigé", timeout=10_000)
+    due = int(re.search(r"\d+", title).group())
+    expect(box.locator("#g3-price-alerts-title")).to_have_text(f"Prix à revérifier ({due - 1})")
+    corrected = page.locator("#price-corrected")
+    expect(corrected.locator("summary")).to_have_text("Prix corrigés sur ce poste (1)")
+    r.check(corrected.get_attribute("open") is None, "S21 : la liste des prix corrigés est repliée")
+    corrected.locator("summary").click()
+    r.check(
+        "1,50 $ / 6,00 $" in row.inner_text()
+        and row.locator('[data-price-action="same"]').count() == 0,
+        "S21 : le prix corrigé quitte le compte, et reste corrigeable",
+        row.inner_text().replace("\n", " · "),
+    )
+    r.goto_app()
+    try:
+        _pick_model(r, PRICED_LABEL)
+        seq = r.ev.mark()
+        r.send("Bonjour")
+        (call,) = [e["payload"] for e in r.ev.since(seq, "model_call_ended")]
+        expected = (call["prompt_tokens"] * 1.5 / 1e6, call["output_tokens"] * 6 / 1e6)
+        r.check(
+            abs(call["cost_in_usd"] - expected[0]) < 1e-12
+            and abs(call["cost_out_usd"] - expected[1]) < 1e-12,
+            "S21 : le tour suivant est compté au prix corrigé",
+            f"{call['cost_in_usd']} · {call['cost_out_usd']} · {expected}",
+        )
+    finally:
+        if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
+            r.goto_app()
+            _pick_model(r, A_LABEL)
+    _goto_diagnostic(r)
+    box.locator("#g3-price-alerts-title").click()
+    page.locator("#price-corrected-title").click()
+    r.check(
+        "1,50 $ / 6,00 $" in row.inner_text(), "S21 : page rechargée, le prix corrigé reste listé"
+    )
+    r.shot("44h-modeles-prix-corriges")
+    row.locator('[data-price-action="shipped"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix livré repris", timeout=10_000)
+    expect(page.locator("#price-corrected")).to_be_hidden()
+    expect(row).to_contain_text("0,15 $ / 0,60 $")  # its old reading: to check again
+    row.locator('[data-price-action="same"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix confirmé", timeout=10_000)
+    expect(row).to_have_count(0)
+    _price_row(page, "gemini").locator('[data-price-action="same"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix confirmé", timeout=10_000)
+    expect(_price_row(page, "gemini")).to_have_count(0)
+    _goto_diagnostic(r)
+    r.check(
+        _price_row(page, "gemini").count() == 0 and row.count() == 0,
+        "S21 : « Le prix n'a pas changé » : le modèle a quitté la liste, page rechargée",
+    )
 
 
 # ---------- story 29: the « LLM nu » screen ----------
@@ -18219,7 +18383,7 @@ _RAG_VIEWS_JS = """() => {
 
 
 def _goto_rag_lab(r: Run) -> None:
-    r.page.goto(f"{r.stack.app_url}/rag")
+    r.page.goto(f"{r.stack.app_url}/rag#build")  # S26: « 1 Construire », /rag opening « Découvrir »
     expect(r.page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
 
 
@@ -18354,6 +18518,222 @@ async ({ pinned, current, host }) => {
 """
 
 
+def s_rag_lab_discover(r: Run) -> None:
+    """S26, alone (no model, no index): a first visit of `/rag` opens « 0 Découvrir »; the 27
+    files by theme, each read with one click without the page moving, shown as text; the two
+    marks; the work copy said; `#build` and the anchors; light, dark, projection and 390 px."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    errors: list[str] = []
+    listener = lambda e: errors.append(str(e))  # noqa: E731
+    page.on("pageerror", listener)
+    try:
+        _rag_lab_discover(r)
+        r.check(not errors, "Découvrir : aucune erreur dans la page", "; ".join(errors)[:300])
+    finally:
+        page.remove_listener("pageerror", listener)
+        page.unroute_all(behavior="wait")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+
+
+def _open_discover(r: Run, address: str = "/rag") -> None:
+    r.page.goto("about:blank")  # a new load, even when only the hash differs
+    r.page.goto(f"{r.stack.app_url}{address}")
+    expect(r.page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
+
+
+_DISCOVER_FIT_JS = """() => ({
+  wide: document.documentElement.scrollWidth - innerWidth,
+  files: document.getElementById('rag-disc-files').getBoundingClientRect().height,
+  doc: document.getElementById('rag-disc-doc').getBoundingClientRect().height,
+})"""
+
+
+def _rag_lab_discover(r: Run) -> None:
+    page = r.page
+    _open_discover(r)
+    files = page.locator("#rag-disc-files button")
+    expect(files).to_have_count(27, timeout=10_000)
+    r.check(
+        page.locator('#rag-tab-discover[aria-selected="true"]').count() == 1
+        and page.locator("#rag-tab-discover").inner_text() == "0 Découvrir"
+        and page.locator("#rag-panel-discover").is_visible()
+        and page.locator("#rag-panel-build").is_hidden()
+        and page.evaluate("location.hash") == ""
+        and not page.locator("#rag-intro").count(),
+        "première visite : « 0 Découvrir » affiché, sans le paragraphe d'introduction",
+    )
+    r.check(
+        page.locator("#rag-disc-docs-title").inner_text()
+        == "Les documents : 27 fichiers d'une entreprise fictive, Exemplia"
+        and page.locator("#rag-disc-files h3").all_inner_texts()
+        == [
+            "Accès et mots de passe",
+            "Incidents et continuité",
+            "Ressources humaines",
+            "Messagerie",
+            "Données et IA",
+            "Prestataires",
+        ]
+        and page.locator("#rag-panel-discover .rag-badge").all_inner_texts()
+        == ["Exemple", "Exemple"]
+        and page.locator("#rag-disc-doc mark").inner_text() == "jusqu'à 3 jours par semaine"
+        and page.locator("#rag-disc-copy").is_hidden(),
+        "27 fichiers en six thèmes, deux réponses « Exemple », l'accord de télétravail ouvert, "
+        "le passage de la réponse marqué",
+    )
+    page.locator("#rag-disc-files").scroll_into_view_if_needed()
+    before = page.evaluate("scrollY")
+    wrong = []
+    for doc in r.api("GET", "/api/rag_lab/corpus").json()["documents"]:
+        page.evaluate(
+            "(id) => document.querySelector(`#rag-disc-files [data-doc='${id}']`).click()",
+            doc["id"],
+        )
+        expect(page.locator("#rag-disc-doc code")).to_have_text(doc["file_name"], timeout=5000)
+        body = r.api("GET", f"/api/rag_lab/corpus/{doc['id']}").json()["text"]
+        title, *rest = body.split("\n\n")
+        shown = page.locator("#rag-disc-doc p").all_text_contents()
+        marks = page.locator("#rag-disc-doc .rag-disc-tag").all_inner_texts()
+        expected = ([] if doc["active"] else ["mis de côté pour les attaques"]) + (
+            ["réservé aux RH"] if doc["audience"] == "hr" else []
+        )
+        if (
+            page.locator("#rag-disc-doc h3").inner_text() != title.removeprefix("# ")
+            or shown != rest
+            or marks != expected
+            or page.evaluate("scrollY") != before
+        ):
+            wrong.append(doc["id"])
+    r.check(
+        not wrong,
+        "chaque fichier cliqué : nom, titre et tout le texte, ses mentions, la page ne défile pas",
+        str(wrong),
+    )
+    page.click('#rag-disc-files [data-doc="teletravail"]')
+    expect(page.locator("#rag-disc-doc code")).to_have_text("teletravail.md")
+    r.shot("90-rag-decouvrir", full_page=True)
+    light = _contrast_sweep(r, ["#rag-panel-discover", "#rag-tabs"])
+    _pick_theme(page, "dark")
+    dark = _contrast_sweep(r, ["#rag-panel-discover", "#rag-tabs"])
+    r.shot("90-rag-decouvrir-sombre", full_page=True)
+    _pick_theme(page, "system")
+    both = str(light + dark)
+    r.check(not light and not dark, "Découvrir : contrastes AA en clair et sombre", both)
+    _toggle_projection(page)
+    fit = page.evaluate(_DISCOVER_FIT_JS)
+    r.shot("90-rag-decouvrir-projection", full_page=True)
+    r.check(fit["wide"] <= 0, "projection : pas de défilement en largeur", str(fit))
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    fit = page.evaluate(_DISCOVER_FIT_JS)
+    r.shot("90-rag-decouvrir-390", full_page=True)
+    r.check(
+        fit["wide"] <= 0 and fit["files"] + fit["doc"] < 844,
+        "390 px : pas de défilement en largeur, la liste et le texte tiennent dans l'écran",
+        str(fit),
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+    # `#build` is an address; an anchor's address opens Construire too.
+    page.locator("#rag-disc-next .tab-go").click()
+    expect(page.locator("#rag-tab-build")).to_be_focused()
+    r.check(
+        page.evaluate("location.hash") == "#build"
+        and page.locator("#rag-panel-build").is_visible()
+        and page.locator("#rag-panel-discover").is_hidden(),
+        "« Vous verrez les deux dans 1 Construire » mène à Construire, adresse /rag#build",
+    )
+    page.click("#rag-tab-discover")
+    r.check(page.evaluate("location.hash") == "", "retour à Découvrir : adresse /rag sans ancre")
+    for address in ("/rag#build", "/rag#rag-diag-title"):
+        _open_discover(r, address)
+        r.check(
+            page.locator("#rag-panel-build").is_visible()
+            and page.evaluate("location.hash") == "#build",
+            f"{address} ouvre Construire",
+        )
+    page.locator("a.skip-link").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.activeElement?.id === 'main-content'")
+    time.sleep(0.3)  # `hashchange` comes after the focus
+    r.check(
+        page.locator("#rag-panel-build").is_visible(),
+        "« Aller au contenu » depuis Construire : l'onglet ouvert reste Construire",
+    )
+
+    # Opened again: the files read again (the work copy may have changed), the same buttons kept.
+    _open_discover(r)
+    expect(files).to_have_count(27, timeout=10_000)
+    first = files.first.element_handle()
+    page.click("#rag-tab-build")
+    with page.expect_response("**/api/rag_lab/corpus"):
+        page.click("#rag-tab-discover")
+    expect(page.locator("#rag-disc-doc mark")).to_have_count(1)
+    r.check(
+        first.evaluate("(node) => node.isConnected") and files.count() == 27,
+        "retour sur Découvrir : la liste n'est pas redessinée quand rien n'a changé",
+    )
+
+    # The two other languages: their texts, and the marked passage found in the translated file.
+    if r.state().get("language_locked"):  # a conversation of an earlier scenario
+        r.goto_app()
+        _clear_conversation(r)
+        _open_discover(r)
+    try:
+        for lang, tab, title, passage in (
+            (
+                "en",
+                "0 Discover",
+                "The documents: 27 files of a fictitious company, Exemplia",
+                "up to 3 days a week",
+            ),
+            (
+                "de",
+                "0 Entdecken",
+                "Die Dokumente: 27 Dateien eines erfundenen Unternehmens, Exemplia",
+                "bis zu 3 Tage pro Woche",
+            ),
+        ):
+            _rag_pick_language(r, lang)
+            expect(page.locator("#rag-disc-doc mark")).to_have_text(passage, timeout=10_000)
+            fit = page.evaluate(_DISCOVER_FIT_JS)
+            r.check(
+                page.locator("#rag-tab-discover").inner_text() == tab
+                and page.locator("#rag-disc-docs-title").inner_text() == title
+                and files.count() == 27
+                and fit["wide"] <= 0,
+                f"{lang} : onglet, titre, passage marqué, pas de défilement en largeur",
+                str(fit),
+            )
+            r.shot(f"90-rag-decouvrir-{lang}", full_page=True)
+    finally:
+        _rag_pick_language(r, "fr")
+
+    # A delivered text is text, never HTML; a work copy which differs is said.
+    hostile = '# Titre\n\n<img src=x onerror="window.__s26 = 1"> **brut**'
+    page.route(
+        "**/api/rag_lab/corpus/*",
+        lambda route: route.fulfill(json={**route.fetch().json(), "text": hostile}),
+    )
+    page.route(
+        "**/api/rag_lab/corpus",
+        lambda route: route.fulfill(json={**route.fetch().json(), "copy_changed": True}),
+    )
+    _open_discover(r)
+    expect(page.locator("#rag-disc-doc p")).to_have_text(hostile.split("\n\n")[1], timeout=10_000)
+    r.check(
+        page.locator("#rag-disc-doc img").count() == 0 and page.evaluate("window.__s26") is None,
+        "le texte d'un document s'affiche en texte, jamais en HTML",
+    )
+    r.check(
+        page.locator("#rag-disc-copy").is_visible()
+        and "corpus livré" in page.locator("#rag-disc-copy").inner_text(),
+        "copie de travail différente : la page le dit",
+    )
+
+
 # S25: `tab-chip.js` on a bar which is not the workshop's: numbered from `data-first-number`.
 _S25_BAR_JS = """
 async () => {
@@ -18477,8 +18857,8 @@ def s_rag_lab_compare_steps(r: Run) -> None:
 
 
 def s_rag_lab_views(r: Run) -> None:
-    """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the five tabs of
-    `/rag` (1 Construire by default, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
+    """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the tabs of
+    `/rag#build` (1 Construire, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
     1 Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
     another question: the differences marked, the costs by time), K12's « Étape par étape »
@@ -19914,13 +20294,20 @@ def _rag_lab_tabs(r: Run) -> None:
     tabs = page.locator('#rag-tabs [role="tab"]')
     r.check(
         tabs.all_inner_texts()
-        == ["1 Construire", "2 Comparer les exécutions", "3 Attaquer", "4 Évaluer", "? Référence"]
+        == [
+            "0 Découvrir",
+            "1 Construire",
+            "2 Comparer les exécutions",
+            "3 Attaquer",
+            "4 Évaluer",
+            "? Référence",
+        ]
         and page.locator('#rag-tab-build[aria-selected="true"]').count() == 1
         and page.locator("#rag-panel-build").is_visible()
         and page.locator("#rag-panel-compare").is_hidden()
         and page.locator("#rag-run").count() == 1,
-        "onglets : 1 Construire · 2 Comparer les exécutions · 3 Attaquer · 4 Évaluer · "
-        "Référence, 1 par défaut",
+        "onglets : 0 Découvrir · 1 Construire · 2 Comparer les exécutions · 3 Attaquer · "
+        "4 Évaluer · Référence ; /rag#build ouvre Construire",
         str(tabs.all_inner_texts()),
     )
     # Audit A5: the « À faire ici » line heads the tab; with no pin, Comparer has nothing to
@@ -19941,7 +20328,7 @@ def _rag_lab_tabs(r: Run) -> None:
     page.get_by_role("link", name="Diagnostic par rang").click()
     r.check(
         page.evaluate("document.activeElement && document.activeElement.id") == "rag-diag-title"
-        and page.evaluate("location.hash") == "",
+        and page.evaluate("location.hash") == "#build",
         "ancre « Diagnostic par rang » : le titre prend le focus, l'adresse ne change pas",
     )
     for tab in ("attack", "compare", "evaluate", "sheets"):
@@ -20286,6 +20673,9 @@ def _rag_lab(r: Run, errors: list[str]) -> None:
     link.click()
     page.wait_for_url("**/rag")
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
+    expect(page.locator("#rag-panel-discover")).to_be_visible()  # S26
+    page.click("#rag-tab-build")
+    page.wait_for_url("**/rag#build")
     page.evaluate("() => localStorage.removeItem('harness_lab.ragLab.mode')")
     page.reload()
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
@@ -20293,7 +20683,7 @@ def _rag_lab(r: Run, errors: list[str]) -> None:
         page.locator('#rag-modes [data-mode="play"]').get_attribute("aria-pressed") == "true"
         and page.locator("#rag-reset-chain").is_hidden()
         and not page.locator("#rag-seq .rag-seq-controls").count(),
-        "/rag s'ouvre en « Dérouler » : ni éditeur ni « Revenir à la chaîne livrée »",
+        "Construire s'ouvre en « Dérouler » : ni éditeur ni « Revenir à la chaîne livrée »",
     )
     boxes = page.evaluate(_RAG_VIEWS_JS)
     r.check(
@@ -26996,11 +27386,11 @@ def s_clavier_lecteur(r: Run) -> None:
         "/mcp : chaque « Mode focus » porte le nom de son volet",
         str(names),
     )
-    page.goto(f"{base}/rag")
-    expect(page.locator("#rag-seq-expand")).to_be_attached(timeout=10_000)
+    page.goto(f"{base}/rag#build")  # S26: /rag opens « Découvrir », the Séquence hidden
+    expect(page.locator("#rag-seq-expand")).to_be_visible(timeout=10_000)
     r.check(
         page.locator("#rag-seq-expand").get_attribute("aria-label") == "Mode focus : Séquence",
-        "/rag : « Mode focus : Séquence »",
+        "/rag#build : « Mode focus : Séquence »",
         str(page.locator("#rag-seq-expand").get_attribute("aria-label")),
     )
 
@@ -27270,7 +27660,8 @@ _WIDEST_JS = """() => { const w = document.documentElement.clientWidth;
         .slice(0, 6).map((n) => `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}`
             + `.${[...n.classList].join(".")} → ${Math.round(n.getBoundingClientRect().right)}`)
         .join(" ; "); }"""
-_PROJECTION_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic")
+# S26: /rag opens « Découvrir »; its widest tab, Construire, has its own address.
+_PROJECTION_PAGES = ("/", "/llm", "/rag", "/rag#build", "/mcp", "/security", "/diagnostic")
 _H_SCROLL_JS = (
     "() => { const s = document.scrollingElement; return s.scrollWidth - s.clientWidth; }"
 )
@@ -28044,7 +28435,8 @@ def _projection_pages(r: Run, lang: str) -> None:
             f"pressé {toggle.get_attribute('aria-pressed')} ; texte {size} ; défile de {scroll} px"
             + (f" ({page.evaluate(_WIDEST_JS)})" if scroll > 1 else ""),
         )
-        r.shot(f"c3-projection-{lang}{path.replace('/', '-') if path != '/' else '-harnais'}")
+        name_of = path.replace("/", "-").replace("#", "-") if path != "/" else "-harnais"
+        r.shot(f"c3-projection-{lang}{name_of}")
     # Off from another page: the Harnais follows.
     _toggle_projection(page)
     page.goto(f"{r.stack.app_url}/")
@@ -29339,6 +29731,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("rag_lab", s_rag_lab),
     ("rag_lab_views", s_rag_lab_views),  # V1.2 story 4
     ("rag_lab_compare_steps", s_rag_lab_compare_steps),  # K12
+    ("rag_lab_discover", s_rag_lab_discover),  # S26
     ("rag_lab_query", s_rag_lab_query),  # V1.2 story 5
     ("rag_lab_diagnosis", s_rag_lab_diagnosis),  # V1.2 story 9
     ("rag_lab_tree", s_rag_lab_tree),  # V1.2 story 16

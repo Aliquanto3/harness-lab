@@ -123,10 +123,11 @@ def gemini_preset() -> dict:
 
 
 def _priced_entry(fake_port: int) -> dict:
-    """E135: the Mistral preset's prices, no `usage` asked: every cost is an estimate."""
+    """E135: the Mistral preset's prices, no `usage` asked: every cost is an estimate. S21: read
+    long ago, so that the « Modèles » page lists it among the prices to check again."""
     entry = _entry(fake_port, PRICED_ENTRY_ID, PRICED_PROVIDER, PRICED_MODEL)
     entry["stream_usage"] = False
-    entry["pricing"] = preset("mistral")["pricing"]
+    entry["pricing"] = preset("mistral")["pricing"] | {"checked": "2026-09-01"}
     return entry
 
 

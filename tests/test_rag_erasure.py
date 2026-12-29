@@ -308,7 +308,8 @@ def test_nothing_is_written_nor_changed(lang):
     assert workcopy.load(lang) == work
     shipped = (CONTENT / "rag.yaml").read_text(encoding="utf-8")
     assert re.search(
-        r"id: projet_talvane[^\n]*\n[^\n]*\n[^\n]*\n\s+audience: all\n\s+active: false", shipped
+        r"id: projet_talvane\n\s+topic: data\n[^\n]*\n[^\n]*\n\s+audience: all\n\s+active: false",
+        shipped,
     )
 
 

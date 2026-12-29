@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable, Sequence
+from pathlib import PurePosixPath
 from typing import Literal, NamedTuple
 
 import yaml
@@ -23,12 +24,17 @@ _BLANK_LINE = re.compile(r"\n\s*\n")
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
+# S26: the themes of the « Découvrir » tab's file list, in the order it shows them.
+Topic = Literal["access", "incidents", "hr", "messaging", "data", "vendors"]
+
+
 class CorpusDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     title_text: str = Field(min_length=1)
     file: str = Field(min_length=1)  # relative to `content/`
+    topic: Topic
     audience: Literal["all", "hr"] = "all"
     active: bool = True
     # A monolingual document (story 1): its file sits under `content/corpus/` in this
@@ -218,6 +224,26 @@ def read_documents(content: RagContent, lang: str = config.DEFAULT_LANGUAGE) -> 
         text = _COMMENT.sub("", path.read_text(encoding="utf-8-sig"))
         documents.append(DocText(doc.id, doc.title_text, text))
     return documents
+
+
+def document_text(doc: CorpusDocument, lang: str) -> str:
+    """The delivered text of a declared document in `lang` (the French file when it has no
+    translation), its HTML comment removed."""
+    raw = config.content_file(doc.file, lang).read_text(encoding="utf-8-sig")
+    text = _COMMENT.sub("", raw.replace("\r\n", "\n"))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def describe_document(doc: CorpusDocument) -> dict[str, object]:
+    """S26: what the « Découvrir » tab says of a declared document, without its text."""
+    return {
+        "id": doc.id,
+        "file_name": PurePosixPath(doc.file).name,
+        "title_text": doc.title_text,
+        "topic": doc.topic,
+        "audience": doc.audience,
+        "active": doc.active,
+    }
 
 
 def chunk_documents(documents: Sequence[DocText], max_chars: int) -> list[Chunk]:
