@@ -107,3 +107,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:41 · S2 · fusion · PR #328 MERGED · 60fc7361
 - 2026-12-29 14:48 · Z1 · dev · fini : 3 échecs sur 4 corrigés (vérifications périmées par Q7 et J6) ; le 4e (Sortie cloud à 791 px en 1366 × 768) est un vrai défaut, confié à S5 · 4550d5eb
 - 2026-12-29 14:48 · Z1 · PR · #331 ouverte ; second avis lancé (retouche de tests) · 4550d5eb
+- 2026-12-29 14:48 · S3 · dev · lancé (Opus) · 60fc7361
