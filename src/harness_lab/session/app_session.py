@@ -11188,6 +11188,7 @@ class AppSession(CompressionVariants, CompressionCompare):
             "candidates": self._lab_candidates(),
             "distribution": {"tokens": self._lab_top_tokens()},
             "witness": self._lab_witness(),  # S3
+            "text_limit": llm_lab.TEXT_LIMIT,  # S5: the field's `maxlength` and counter
             "seq": tip,
         }
 

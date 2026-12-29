@@ -87,7 +87,7 @@ common:
     home: "Harnais"
     diagnostic: "Modèles"
     llm: "LLM"
-    llm_title: "Atelier LLM : l'intérieur du modèle actif (tokens, vecteurs, génération token par token)"
+    llm_title: "Atelier LLM : l'intérieur d'un modèle (tokens, vecteurs, génération token par token)"
     rag: "RAG"
     rag_title: "Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)"
     mcp: "MCP"
@@ -246,7 +246,7 @@ common:
     diagnostic_title: "Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine"
     meta:
       index: "HarnessLab, l'Atelier Harnais : discutez avec un modèle local et ajoutez le raisonnement, la mémoire, les outils, le RAG et les garde-fous brique par brique, pour voir ce que chacune change."
-      llm: "Atelier LLM de HarnessLab : l'intérieur du modèle actif, ses tokens, ses vecteurs et sa génération token par token."
+      llm: "Atelier LLM de HarnessLab : l'intérieur d'un modèle, ses tokens, ses vecteurs et sa génération token par token."
       rag: "Atelier RAG de HarnessLab : construisez une chaîne de recherche (découpage, embedding, base vectorielle, reranking), comparez-la, attaquez-la et évaluez-la."
       mcp: "Atelier MCP de HarnessLab : le protocole MCP pas à pas, de la poignée de main JSON-RPC à l'appel d'un outil."
       security: "Sécurité de HarnessLab : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais."

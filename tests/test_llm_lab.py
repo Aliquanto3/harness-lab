@@ -2238,7 +2238,7 @@ def test_the_three_stages_texts_are_valid(lang):
     assert list(stages.transfo.steps.model_dump()) == steps
     js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
     assert re.findall(r'\{ key: "(\w+)", draw: ', js) == steps
-    assert len(stages.transfo.example_tokens) == 5
+    assert len(stages.input.example_tokens) == 10
     assert "{reglage}" in stages.output.dropped_text
     assert "{n}" in stages.input.ids_count_text.one and "{max}" in stages.input.ids_count_text.other
 
@@ -2384,11 +2384,10 @@ def test_unreadable_measures_leave_the_page_served(monkeypatch, tmp_path, broken
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_the_examples_are_valid_in_each_language(lang):
     stages = llm_lab.load_lab_content(lang).stages
-    assert len(stages.transfo.example_ids) == len(stages.transfo.example_tokens) == 5
+    assert len(stages.input.example_ids) == len(stages.input.example_tokens) == 10
     assert stages.input.example_tag_text and stages.input.example_text
-    assert stages.input.example_cloud_text
     example = stages.output.example
-    assert example.tag_text and example.note_text and example.unsupported_text
+    assert example.tag_text and example.note_text
     assert example.drawn_text and "{texte}" in example.chip_label_text  # correction F
     values = [c.p for c in example.candidates]
     assert len(values) == 6 and values == sorted(values, reverse=True)
@@ -2397,13 +2396,13 @@ def test_the_examples_are_valid_in_each_language(lang):
 
 def test_an_example_whose_ids_or_probabilities_do_not_fit_is_refused():
     content = llm_lab.load_lab_content("fr").model_dump()
-    transfo = content["stages"]["transfo"]
+    stage = content["stages"]["input"]
     with pytest.raises(ValueError, match="example_ids"):
-        llm_lab.TransfoStage.model_validate(transfo | {"example_ids": [1, 2]})
+        llm_lab.InputStage.model_validate(stage | {"example_ids": [1, 2]})
     with pytest.raises(ValueError, match="non-negative"):
-        llm_lab.TransfoStage.model_validate(transfo | {"example_ids": [-1, 11, 3681, 70593, 45844]})
+        llm_lab.InputStage.model_validate(stage | {"example_ids": [-1, *stage["example_ids"][1:]]})
     with pytest.raises(ValueError, match="at least one token"):
-        llm_lab.TransfoStage.model_validate(transfo | {"example_tokens": [], "example_ids": []})
+        llm_lab.InputStage.model_validate(stage | {"example_tokens": [], "example_ids": []})
     example = content["stages"]["output"]["example"]
     first = example["candidates"][0]
     for wrong in (
@@ -2417,6 +2416,45 @@ def test_an_example_whose_ids_or_probabilities_do_not_fit_is_refused():
     ):
         with pytest.raises(ValueError):
             llm_lab.OutputExample.model_validate(example | wrong)
+
+
+# ---------- S5: one text for the page, the witness's recorded example, the field's limit ----------
+
+FRANCE = "La capitale de la France est la ville de"
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_one_default_text_and_the_examples_offered(lang):
+    content = llm_lab.load_lab_content(lang)
+    texts = content.tokenization
+    assert texts.default_text_text == FRANCE  # the Transformation's sentence, in French everywhere
+    assert texts.example_texts == [FRANCE, "Janvier, février, mars,"]
+    assert texts.counter_text == "{n} / {max}"
+    assert "{tokens}" in texts.ready_text and "2" in texts.ready_text
+    # The recorded example is the witness's cut of the default text, and its next token.
+    stage = content.stages.input
+    assert "".join(stage.example_tokens) == FRANCE
+    assert stage.example_ids == [8921, 61510, 1604, 409, 1208, 9822, 1826, 1208, 39973, 409]
+    example = content.stages.output.example
+    assert (example.candidates[0].text, example.candidates[0].p) == (" Paris", 0.774)
+    # The answer on top-k, top-p and min-p, and it alone, names the « Complet » button.
+    answers = [
+        answer
+        for _, section in content.sections
+        for answer in section.answers_text
+        if "{complet}" in answer
+    ]
+    assert answers == [content.sections.sampling.answers_text[2]]
+
+
+def test_the_field_s_limit_is_written_once_and_served():
+    assert llm_lab.TEXT_LIMIT == 2000
+    client = _web(booted_session(FakeEngine()))
+    assert client.get("/api/llm_lab").json()["text_limit"] == 2000
+    html = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    assert "maxlength" not in html
+    body = {"text": "a" * 2001, "engine": "witness"}
+    assert client.post("/api/intentions/llm_tokenize", json=body, headers=ORIGIN).status_code == 422
 
 
 EXAMPLE_SAMPLINGS = [

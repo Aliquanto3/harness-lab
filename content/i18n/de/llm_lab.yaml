@@ -6,8 +6,9 @@ intro_text: >-
   Ein LLM (Large Language Model, großes Sprachmodell) ist das Modell, das den Text schreibt.
   Hier gibt es keinen Baustein: keinen System-Prompt, keinen Verlauf, kein Tool, kein
   Gedächtnis. Wir sehen, was das Modell selbst tut: den Text in Tokens zerlegen, sie in
-  Vektoren umwandeln und dann eine Antwort erzeugen, Token für Token. Diese Ansicht arbeitet
-  mit dem aktiven Modell der Werkstatt, ohne deren Unterhaltung anzutasten.
+  Vektoren umwandeln und dann eine Antwort erzeugen, Token für Token. Die Schritte 1 bis 3 nutzen das
+  Referenzmodell, ein kleines festes Modell; die Generierung und „Rund um das Modell“ nutzen das
+  aktive Modell der Werkstatt, ohne deren Unterhaltung anzutasten.
 change_model_text: "Modell in der Werkstatt wechseln"
 active_model_text: "Aktives Modell"
 no_model_text: "Kein aktives Modell: Wählen Sie eines in der Werkstatt."
@@ -50,7 +51,7 @@ sections:
     answers_text:
       - "Weil das nächste Token unter den Kandidaten nach ihrer Wahrscheinlichkeit ausgelost wird. Eine andere Ziehung kann ein anderes Token ergeben, dann eine andere Fortsetzung."
       - "Nur die Ziehung. Das Modell berechnet dieselben Werte; die Temperatur ändert, wie daraus die Chancen gezogen werden: niedrig bündelt sie sie auf die besten Kandidaten, hoch streut sie sie."
-      - "Top-k behält eine feste Zahl von Kandidaten, Top-p eine Gruppe, die zusammen eine gegebene Wahrscheinlichkeit erreicht, Min-p verwirft die, die zu weit unter dem wahrscheinlichsten liegen."
+      - "Top-k behält eine feste Zahl von Kandidaten, Top-p eine Gruppe, die zusammen eine gegebene Wahrscheinlichkeit erreicht, Min-p verwirft die, die zu weit unter dem wahrscheinlichsten liegen. Die drei Einstellungen stehen bei Schritt 3, in der Ansicht „Wesentlich“ ausgeblendet: Klicken Sie auf {complet}, um sie zu zeigen."
       - "Setzen Sie die Temperatur auf 0: Ein lokales Modell nimmt dann immer das wahrscheinlichste Token. Bei einem Cloud-Anbieter ist das nicht garantiert."
   loading:
     title_text: "Laden des Modells"
@@ -82,8 +83,8 @@ sections:
   generation:
     title_text: "Generierung"
     intro_text: >-
-      Das Modell erzeugt seine Antwort Token für Token: Jedes gezogene Token wird wieder
-      gelesen, um das nächste zu ziehen.
+      Das aktive Modell antwortet auf den Text von Schritt 1, mit den Einstellungen von Schritt 3,
+      Token für Token: Jedes gezogene Token wird wieder gelesen, um das nächste zu ziehen.
     questions_text:
       - "Warum kommt die Antwort Token für Token?"
       - "Hätte das Modell an dieser Stelle ein anderes Token wählen können?"
@@ -115,7 +116,7 @@ stages:
   input:
     title_text: "Eingabe"
     subtitle_text: "der Text wird zu Zahlen"
-    tag_text: "Echt · Tokenizer des Modells"
+    tag_text: "Echt · Referenzmodell: {modele}"
     link_text: "die Kennungen gehen in das Modell"
     rows:
       text_text: "Text"
@@ -147,20 +148,17 @@ stages:
     column_label_text: "{texte} → Token {token} → Kennung {id}"
     produced_label_text: "{texte} → Token {token} → Kennung {id}, von der Engine gezogen und angehängt"
     bos_text: "Vor diesen Tokens liest die Engine auch {bos}: das Textanfangs-Token, das dieses Modell verlangt."
-    example_tag_text: "Beispiel · illustrative Tokens"
+    example_tag_text: "Beispiel · aufgezeichnet mit Granite 4.0 350M"
     example_text: >-
-      Beispiel: ein Text, zerlegt wie von einem Tokenizer, mit illustrativen IDs. Zerlegen Sie
-      Ihren Text: Seine echten Tokens ersetzen diese.
-    example_cloud_text: >-
-      Ein Beispiel der Zerlegung, nicht die dieses Modells: Sein Tokenizer liegt beim Anbieter.
-      Für Ihren Text gibt HarnessLab nur die Schätzung daneben an.
+      Mit Granite 4.0 350M aufgezeichnetes Beispiel: die Zerlegung von „La capitale de la France est la ville de“.
+      Zerlegen Sie Ihren Text: Seine echten Tokens ersetzen diese.
+    example_tokens: ["La", " capit", "ale", " de", " la", " France", " est", " la", " ville", " de"]
+    example_ids: [8921, 61510, 1604, 409, 1208, 9822, 1826, 1208, 39973, 409]
   transfo:
     title_text: "Transformation"
     subtitle_text: "was jede Schicht (eine Rechenstufe) aus dem Satz macht"
     tag_text: "Vorab gemessen · nicht live"
     link_text: "der Steckbrief des letzten Tokens wird mit dem ganzen Vokabular verglichen"
-    example_tokens: ["Guten", " Tag", ",", " wie", " geht"]
-    example_ids: [64343, 12353, 11, 13368, 4791]
     source_text: >-
       Werte vorab gemessen, am {date}, in {modele}, dem Referenzmodell (Datei {fichier}), an drei
       festen Sätzen. Hier wird nichts live berechnet, und das aktive Modell ändert daran nichts.
@@ -351,7 +349,7 @@ stages:
   output:
     title_text: "Ausgabe"
     subtitle_text: "vom Vektor zum nächsten Token"
-    tag_text: "Echt · Wahrscheinlichkeiten und Ziehung"
+    tag_text: "Echt · Referenzmodell: {modele}"
     steps:
       logits:
         title_text: "Logits."
@@ -398,24 +396,30 @@ stages:
     help_text: "Was diese Einstellung tut"
     tokenize_first_text: "Zerlegen Sie diesen Text zuerst in Tokens (Stufe 1)."
     example:
-      tag_text: "Beispiel · illustrative Wahrscheinlichkeiten"
-      note_text: "Ein illustratives Beispiel, nicht die Rechnung des Modells: Die Einstellungen bewegen es wie die echte Ziehung."
-      unsupported_text: "Sie bewegt nur das Beispiel."
+      tag_text: "Beispiel · aufgezeichnet mit Granite 4.0 350M"
+      note_text: "Mit Granite 4.0 350M zu „La capitale de la France est la ville de“ aufgezeichnetes Beispiel, nicht die Rechnung zu Ihrem Text: Die Einstellungen bewegen es wie die echte Ziehung."
       drawn_text: "Beispiel"
       chip_label_text: "{texte}, im Beispiel gezogen"
       candidates:
-        - {text: " es", p: 0.71}
-        - {text: "'s", p: 0.06}
-        - {text: " Ihnen", p: 0.05}
-        - {text: " ihr", p: 0.03}
-        - {text: " das", p: 0.02}
-        - {text: " dir", p: 0.02}
-      tail: 0.11
+        - {text: " Paris", p: 0.774}
+        - {text: " Lyon", p: 0.062}
+        - {text: " Mon", p: 0.019}
+        - {text: " Marseille", p: 0.019}
+        - {text: " Str", p: 0.016}
+        - {text: " N", p: 0.016}
+      tail: 0.094
 
 tokenization:
   prompt_label_text: "Zu zerlegender Text"
-  placeholder_text: "Schreiben Sie einen Text, zum Beispiel: Guten Tag, wie geht es Ihnen?"
-  default_text_text: "Guten Tag, wie geht es Ihnen?"
+  placeholder_text: "Schreiben Sie einen Text, zum Beispiel: La capitale de la France est la ville de"
+  default_text_text: "La capitale de la France est la ville de"
+  examples_label_text: "Beispieltexte:"
+  example_texts: ["La capitale de la France est la ville de", "Janvier, février, mars,"]
+  counter_text: "{n} / {max}"
+  ready_text: "{tokens}. Schritt 2 ist bereit."
+  ready_link_text: "Hinunter zur Transformation"
+  loading_witness_text: "Das Referenzmodell wird geladen, dann wird zerlegt…"
+  witness_missing_text: "Zerlegung nicht möglich: Das Referenzmodell kann nicht rechnen. Der Grund steht bei Schritt 3, Ausgabe."
   button_text: "In Tokens zerlegen"
   running_text: "Zerlegung läuft…"
   token_noun:
@@ -434,9 +438,6 @@ tokenization:
     ein einziges Token gelesen wird.
   blanks_text: "␣ markiert ein Leerzeichen, ↵ einen Zeilenumbruch: Sie sind Tokens wie alle anderen."
   exact_text: "Exakte Zerlegung durch den Tokenizer des aktiven Modells."
-  estimate_text: >-
-    Schätzung des Harness: ≈ {estimation_phrase} ({caracteres_phrase}, bei {ratio} Zeichen
-    pro Token).
   empty_text: "Zerlegen Sie einen Text: Seine Tokens erscheinen hier."
 
 vectorization:
@@ -589,10 +590,8 @@ distribution:
     Chance jeder hat, gezogen zu werden, ohne neue Generierung. Die Wahrscheinlichkeit des
     Modells bewegt sich nicht.
   empty_text: >-
-    Ziehen Sie das nächste Token, unten. Erzeugen Sie eine Antwort mit aktiviertem
-    „Kandidaten-Tokens zeigen“ (Stufe 4): Die Kandidaten ihres ersten Tokens erscheinen
-    auch hier.
-  token_text: "Token {index} der letzten Generierung (A bei einem Vergleich): {texte}. Klicken Sie auf einen anderen Chip in Stufe 4, um ihn zu wählen."
+    Zerlegen Sie Ihren Text (Schritt 1) oder ziehen Sie das nächste Token, unten: Die
+    Kandidaten des Referenzmodells ersetzen dann dieses Beispiel.
   probability_text: "Wahrscheinlichkeit des Modells"
   chance_text: "Chance, gezogen zu werden"
   dropped_text: "verworfen"

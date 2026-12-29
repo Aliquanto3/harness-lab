@@ -78,7 +78,7 @@ common:
     home: "Harness"
     diagnostic: "Modelle"
     llm: "LLM"
-    llm_title: "LLM-Werkstatt: das Innere des aktiven Modells (Tokens, Vektoren, Generierung Token für Token)"
+    llm_title: "LLM-Werkstatt: das Innere eines Modells (Tokens, Vektoren, Generierung Token für Token)"
     rag: "RAG"
     rag_title: "RAG-Werkstatt: suchen, dann antworten (Chunking, Embedding, Vektordatenbank, Suche, Reranking)"
     mcp: "MCP"
@@ -235,7 +235,7 @@ common:
     diagnostic_title: "Modelle: die installierten Modelle, ihre Fähigkeiten, der Download und die Diagnose des Rechners"
     meta:
       index: "HarnessLab, die Harness-Werkstatt: Chatten Sie mit einem lokalen Modell und fügen Sie Baustein für Baustein Denken, Gedächtnis, Tools, RAG und Leitplanken hinzu, um zu sehen, was jeder ändert."
-      llm: "Die LLM-Werkstatt von HarnessLab: das Innere des aktiven Modells, seine Tokens, seine Vektoren und die Generierung Token für Token."
+      llm: "Die LLM-Werkstatt von HarnessLab: das Innere eines Modells, seine Tokens, seine Vektoren und die Generierung Token für Token."
       rag: "Die RAG-Werkstatt von HarnessLab: Bauen Sie eine Suchkette (Zerlegung, Embedding, Vektordatenbank, Reranking), vergleichen, attackieren und bewerten Sie sie."
       mcp: "Die MCP-Werkstatt von HarnessLab: das MCP-Protokoll Schritt für Schritt, vom JSON-RPC-Handshake bis zum Tool-Aufruf."
       security: "Sicherheit in HarnessLab: Risikomatrix, aktive Kontrollen, vollständiges Sicherheitsprotokoll und Grenzen des Harness."

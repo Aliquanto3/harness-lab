@@ -8,6 +8,10 @@ Story 24: the probe of a file named `sonde-lente-e2e.gguf` is a child that only 
 (120 s), its path kept last to find it again: a slow probe without a real model, for
 « Arrêter » to kill.
 
+S5: while the file `e2e-witness` is in the data folder, the LLM workshop's witness is a fake
+engine (tests/fake_engine.py) and nothing is read on the disk: the INPUT and the OUTPUT run on
+the session's real paths. Without the file the witness is absent, as on a new workstation.
+
 Restes différés, story 6: `read_file` of `confidentiel/outil-lent-e2e` waits
 `HARNESS_LAB_E2E_TOOL_DELAY_S` seconds (1.5 by default), a slow tool to see the schema at work.
 """
@@ -19,7 +23,8 @@ import sys
 import time
 from pathlib import Path
 
-from harness_lab.session import app_session, diagnostic
+from harness_lab import config
+from harness_lab.session import app_session, diagnostic, llm_witness
 
 SLOW_REF = "fake_b"
 DELAY_S = float(os.environ.get("HARNESS_LAB_E2E_LOAD_DELAY_S", "2"))
@@ -61,6 +66,43 @@ def _slow_read_file(self: app_session.AppSession, path: str) -> str:
 
 
 app_session.AppSession._read_file = _slow_read_file
+
+# S5: the fake witness, one token per byte; its next token « P » before « L » and « M ».
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+from fake_engine import FakeEngine  # noqa: E402
+
+_status = llm_witness.Witness.status
+_load = llm_witness.Witness._load
+
+
+def _faked() -> bool:
+    return (config.data_dir() / "e2e-witness").exists()
+
+
+def _fake_witness() -> FakeEngine:
+    logits = [0.0] * 256
+    for byte, score in ((ord("P"), 12.0), (ord("L"), 9.0), (ord("M"), 8.0)):
+        logits[byte] = score
+    return FakeEngine(output="Paris", logits_script=[logits])
+
+
+def _witness_status(self, *, preview: bool = True):  # noqa: ANN001, ANN202
+    if _faked():
+        return ("loaded" if self.loaded else "ready"), None
+    if isinstance(self._engine, FakeEngine):
+        self._engine = None
+    return _status(self, preview=preview)
+
+
+def _witness_load(self) -> None:  # noqa: ANN001
+    if _faked():
+        self._engine = _fake_witness()
+        return
+    _load(self)
+
+
+llm_witness.Witness.status = _witness_status
+llm_witness.Witness._load = _witness_load
 
 if __name__ == "__main__":
     from harness_lab import cli
