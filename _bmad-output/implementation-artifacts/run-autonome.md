@@ -169,3 +169,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:50 · S14 · PR · #339 ouverte, second avis lancé (Haiku) · 1e043501
 - 2026-12-29 15:51 · S3 · CI · verte · de79cc55
 - 2026-12-29 15:51 · S3 · fusion · PR #334 MERGED · 8a4ce22f
+- 2026-12-29 15:53 · S9 · second-avis · 2 medium (phrase fausse sur les mesures, mot anglais non traduit), 6 low ; revue lancée (Opus) · e670593e
