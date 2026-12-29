@@ -14991,6 +14991,145 @@ def _file_load(route) -> None:  # noqa: ANN001
     route.fulfill(response=response, json=body)
 
 
+def _lab_reasoning_mode(mode: str, why: str) -> Any:
+    """`/api/llm_lab` as for a model that reasons in `mode`. One argument only: Playwright
+    would pass the request as a second one."""
+
+    def patched(route: Any) -> None:
+        body = route.fetch().json()
+        body["reasoning"] = body["reasoning"] | {"mode": mode, "reason_text": why}
+        route.fulfill(json=body)
+
+    return patched
+
+
+def _lab_compare(r: Run) -> None:
+    """S8: part C on the fake llama-server (Qwen3.5's template): one click, the question
+    without thinking then with it; stage 4 and part B untouched, nothing in a second tab,
+    « Arrêter » between the two, one column under the other at 390 px; greyed, with why, for
+    a model that always or never reasons."""
+    page = r.page
+    _lab_tab(page, "around")
+    button = page.locator("#twice-button")
+    r.check(
+        button.get_attribute("aria-disabled") is None and page.locator("#twice-body").is_hidden(),
+        "raisonnement : bouton actif (gabarit Qwen3.5), aucune colonne avant le clic",
+    )
+    page.fill("#reading-prompt", "Combien font 2 et 2 ? <b>gras</b>")
+    before = [page.inner_text(f"#compare-{x} .compare-lane-text") for x in ("a", "b")]
+    part_b = page.locator("#reading-answer").text_content()
+    other = page.context.browser.new_page()  # a second page on the same server
+    try:
+        other.goto(f"{r.stack.app_url}/llm")
+        expect(other.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+        seq = r.ev.mark()
+        button.click()
+        expect(page.locator("#twice-status")).to_have_text(
+            "Les deux réponses sont là.", timeout=30_000
+        )
+        started = [e["payload"] for e in r.ev.since(seq, "llm_generation_started")]
+        columns = {
+            x: (
+                page.locator(f"#twice-{x} .twice-thought").text_content(),
+                page.locator(f"#twice-{x} .twice-answer").text_content(),
+                _plain(page.inner_text(f"#twice-{x} .twice-figures")),
+                page.inner_text(f"#twice-{x} .twice-sampling"),
+            )
+            for x in ("a", "b")
+        }
+        a, b = columns["a"], columns["b"]
+        r.check(
+            [s["reasoning"] for s in started] == [False, True]
+            and a[0] == ""
+            and page.locator("#twice-a .twice-thinking").is_hidden()
+            and "Je réfléchis." in b[0]
+            and "Réponse du faux llama-server" in a[1]
+            and "Réponse du faux llama-server" in b[1]
+            and "Réflexion : aucune reçue" in a[2]
+            and "Durée" in a[2]
+            and b[1].startswith("Réponse")  # no blank lines left above it
+            and "fragments" in b[2]  # a served model counts the stream's pieces
+            and a[3] == b[3],
+            "raisonnement : à gauche aucune réflexion, à droite la réflexion puis la réponse,"
+            " tokens, durée, mêmes réglages",
+            str(columns),
+        )
+        r.check(
+            "<b>gras</b>" in page.inner_text("#twice-question")
+            and page.locator("#twice-question b").count() == 0,
+            "raisonnement : la question posée est écrite en texte",
+        )
+        r.check(
+            before == [page.inner_text(f"#compare-{x} .compare-lane-text") for x in ("a", "b")]
+            and part_b == page.locator("#reading-answer").text_content()
+            and other.locator("#twice-body").is_hidden()
+            and before
+            == [other.inner_text(f"#compare-{x} .compare-lane-text") for x in ("a", "b")],
+            "raisonnement : ni l'étape 4, ni la partie B, ni un second onglet ne la reçoivent",
+        )
+    finally:
+        other.close()
+    r.shot("54-llm-nu-raisonnement-sans-puis-avec", full_page=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    time.sleep(0.3)
+    boxes = [page.locator(f"#twice-{x}").bounding_box() for x in ("a", "b")]
+    over = page.evaluate(
+        "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    )
+    r.shot("54-llm-nu-raisonnement-390", full_page=True)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        boxes[0]["y"] + boxes[0]["height"] <= boxes[1]["y"] and over <= 0,
+        "à 390 px, les deux colonnes l'une sous l'autre, sans débordement",
+        f"débordement {over}",
+    )
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    _lab_tab(page, "around")
+    r.check(page.locator("#twice-body").is_hidden(), "raisonnement : rien après un rechargement")
+    # « Arrêter » during the first answer: the second is said not to have happened.
+    page.fill("#reading-prompt", "[réfléchis longtemps] Raconte.")
+    seq = r.ev.mark()
+    button.click()
+    r.ev.wait("llm_token", seq, timeout=20)
+    page.click("#twice-stop-button")
+    expect(page.locator("#twice-status")).to_have_text("Comparaison arrêtée.", timeout=30_000)
+    state_b = page.inner_text("#twice-b .twice-state")
+    r.check(
+        len(r.ev.since(seq, "llm_generation_started")) == 1
+        and state_b == "La seconde réponse n'a pas eu lieu."
+        and page.inner_text("#twice-b .twice-figures") == ""
+        and button.get_attribute("aria-disabled") is None,
+        "raisonnement : arrêt entre les deux, la première reste, la seconde n'a pas eu lieu",
+        state_b,
+    )
+    clause = "le gabarit n'a pas de variable de raisonnement"
+    for mode, reason, why in (
+        ("never", clause, f"Comparaison indisponible avec ce modèle : {clause}."),
+        ("always", "raisonne à chaque réponse", "Toujours :"),
+    ):
+        page.route("**/api/llm_lab", _lab_reasoning_mode(mode, reason))
+        try:
+            page.reload()
+            expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+            _lab_tab(page, "around")
+            said = page.inner_text("#reasoning-reason")
+            r.check(
+                button.get_attribute("aria-disabled") == "true"
+                and said.startswith(why)
+                and "reasoning-reason" in (button.get_attribute("aria-describedby") or ""),
+                f"raisonnement ({mode}) : bouton grisé, la raison écrite à côté",
+                said,
+            )
+        finally:
+            page.unroute("**/api/llm_lab")
+    # Part B's field follows the Entrée again for what comes next.
+    page.evaluate("localStorage.removeItem('harness_lab.llm.reading_prompt')")
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    _lab_tab(page, "inside")
+
+
 def _lab_around(r: Run) -> None:
     """S7: part A's blocks, left to right then top to bottom at 390 px; part B's own text,
     never overwritten once changed, kept across a reload, its problems said beside it."""
@@ -15721,30 +15860,7 @@ def _llm_screen(r: Run) -> None:
 
     _candidates_unavailable(r, "llama-server", "llama-server")
     _distribution_unavailable(r, "llama-server")
-    # Increment 3: the reasoning, on the fake llama-server (Qwen3.5's template).
-    toggle = page.locator("#reasoning-toggle")
-    r.check(toggle.is_enabled(), "raisonnement : interrupteur activable (gabarit Qwen3.5)")
-    _lab_tab(page, "around")
-    toggle.check()
-    _lab_tab(page, "inside")
-    seq = r.ev.mark()
-    ended = _lab_generate(r, "Bonjour")
-    started = r.ev.since(seq, "llm_generation_started")
-    thinking = page.inner_text("#lane-thinking")
-    answer = page.inner_text("#lane-answer")
-    r.check(
-        ended["payload"]["status"] == "completed"
-        and started
-        and started[-1]["payload"]["reserve"] == 1536
-        and "Je réfléchis." in thinking
-        and "Réponse du faux llama-server" in answer,
-        "raisonnement : le couloir « Réflexion » contient « Je réfléchis. », la réponse suit",
-        f"{thinking[:60]!r} · {answer[:60]!r}",
-    )
-    _lab_tab(page, "around")
-    r.shot("54-llm-nu-chargement-raisonnement", full_page=True)
-    toggle.uncheck()
-    _lab_tab(page, "inside")
+    _lab_compare(r)
 
     _lab_around(r)
 

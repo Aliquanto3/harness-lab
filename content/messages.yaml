@@ -600,7 +600,7 @@ session:
         min_p: min-p
       by_provider: "Réglé par {provider} : HarnessLab n'envoie aucun réglage d'échantillonnage."
       not_settable: "{names} non réglables chez {provider}."
-      with_reasoning: "{provider} refuse la température et le top-p quand le modèle raisonne : HarnessLab n'envoie aucun réglage d'échantillonnage. Éteignez « Raisonner avant de répondre » pour les régler."
+      with_reasoning: "{provider} refuse la température et le top-p quand le modèle raisonne : HarnessLab n'envoie alors aucun réglage d'échantillonnage."
       no_api: "{label} non réglable chez {provider} : l'API compatible OpenAI ne le prévoit pas."
       not_declared: "{label} non réglable chez {provider} : le modèle ne le déclare pas (sampling) dans la configuration ; le fournisseur garde sa valeur."
       defaults: "Valeurs du harnais : {values}"
@@ -639,6 +639,8 @@ session:
     send_cost:
       priced: "Un appel payant : son coût s'affiche après la réponse. Plafond de dépense de la séance : {cap}."
       unpriced: "Un appel au fournisseur. Ce modèle ne déclare pas de prix : HarnessLab ne chiffre pas son coût et le plafond de dépense de la séance ne le compte pas."
+      twice_priced: "Deux appels payants : le coût de chacun s'affiche après sa réponse. Plafond de dépense de la séance : {cap}."
+      twice_unpriced: "Deux appels au fournisseur. Ce modèle ne déclare pas de prix : HarnessLab ne chiffre pas leur coût et le plafond de dépense de la séance ne les compte pas."
     twice_zero:
       identical_local: "Identiques : les deux réponses sont les mêmes, mot pour mot. C'est attendu : à température 0, le modèle prend toujours le mot le plus probable."
       identical_cloud: "Identiques : les deux réponses sont les mêmes, mot pour mot, pour ces deux appels."
