@@ -355,3 +355,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 20:51 · S28 · review · passe 1 : 3 medium corrigés (absence de protection dite, alerte /rag, « signalé » affiché à tort), 2 low corrigés, 2 rejetés ; E2E 208, 0 échec ; contrôle ciblé (Haiku) · 25e5683e
 - 2026-12-29 20:55 · S28 · review · passe 2 ciblée : aucun medium ; fusion à la CI verte · 25e5683e
 - 2026-12-29 21:01 · report 2.8.1 · CI · verte · 8d163b0b
+- 2026-12-29 21:01 · report 2.8.1 · fusion · PR #360 MERGED · ab207348
