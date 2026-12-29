@@ -222,3 +222,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:37 · S34 · PR · #342 ouverte, second avis lancé (Haiku) · f62ed658
 - 2026-12-29 16:37 · S13 · dev · lancé · 86990162
 - 2026-12-29 16:43 · S34 · second-avis · 1 medium probable (adresse brute dans la compaction), 5 low ; revue lancée (Opus) · f62ed658
+- 2026-12-29 17:02 · S19 · décision · Anaël, 2026-12-29 : option A, deux cartes pour deux conversions différentes ; remplace sa décision du 2026-10-04 (règles 2 et 3) · 102f062d
