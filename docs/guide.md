@@ -485,8 +485,8 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   champ et les réglages de l'OUTPUT sont gardés par le navigateur.
 - **TRANSFORMATION.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
   valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
-  la capitale de la France, de l'Italie, de l'Espagne. Rien n'y est calculé en direct, et changer
-  de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
+  la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
+  changer de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
   1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
      qui se ressemblent.
   2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
@@ -498,6 +498,16 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
      donne la probabilité finale de la bonne réponse.
   6. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
      vitesses. Il ralentit aux couches 25 et 27 ; à la fin, le mot trouvé rejoint la phrase.
+
+  Dans **28 fois** et **Le film**, « Essayer avec mon texte » lit les couches du modèle témoin sur
+  le texte de l'INPUT, sur ce PC : 64 tokens au plus, sinon la page le dit et ne coupe rien. À
+  l'ouverture du pas, HarnessLab vérifie d'abord, dans un programme à part (environ une seconde),
+  que le moteur se lit bien. Ensuite, chaque lecture doit redonner la sortie du moteur à un point
+  près : sinon rien n'est affiché, le bouton se grise avec sa raison et les trois phrases restent
+  utilisables. Il faut 200 Mo libres dans le budget mémoire le temps de la lecture. Un pays ramène
+  à la phrase mesurée, « Mon texte » à la dernière lecture. Le texte n'est gardé qu'en mémoire,
+  jamais dans le journal, et « Réinitialiser » l'oublie. Avant la dernière couche, ces lectures
+  sont souvent sans rapport avec le texte : elles ne disent pas ce que le modèle « pense ».
 
   Le tout premier token, qui reçoit à la couche 27 la plus grande part du regard dans les trois
   phrases, est laissé de côté dans le dessin et dans les pourcentages. Sous l'étape, « Pour aller

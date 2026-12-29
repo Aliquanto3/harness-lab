@@ -1004,3 +1004,6 @@ d'autres (story 21) :
   mouvement réduit ; mesures réécrites à 3 couches sans `key_layers` ; « Pour aller plus loin »
   replié puis ouvert, aucune requête vers ses sources ; contrastes AA clair et sombre, 1366 × 768,
   390 px, projection, en fr, en et de ; captures `s10-*.jpg`.
+  S11 : « Essayer avec mon texte », témoin absent pour de vrai puis routes simulées (document à
+  3 couches, dont une sans trait) : raison du bouton grisé, lecture, retour au pays, texte modifié ou
+  trop long, les deux pas en fr, en et de, 1366 et 390 px, projection comprise.

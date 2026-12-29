@@ -13,7 +13,7 @@ import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
-import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo } from "./llm-transfo.js"; // S4, S9
+import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo, transfoEvent } from "./llm-transfo.js"; // S4, S9
 import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // C6 (K-06, I-17)
 
 const $ = (id) => document.getElementById(id);
@@ -1241,6 +1241,7 @@ function unmarkStepToken() {
 }
 
 function renderStep() {
+  renderTransfoNote(); // S11: the TRANSFORMATION's button waits for the same requests
   const step = store.step;
   const example = exampleMode();
   const reason = stepReason();
@@ -2348,6 +2349,7 @@ function applyEnvelope(envelope) {
     stepEvent(envelope.kind, p);
     return;
   }
+  if (envelope.kind === "llm_layers_ended") return transfoEvent(p); // S11
   // S5: a generation, of stage 4 or of part B, replaces the session's memory of the
   // candidates: the OUTPUT reads them again when a setting moves, and says so.
   if (envelope.kind === "llm_generation_started") store.dist.lost = true;
@@ -2612,7 +2614,10 @@ function buildSteppers() {
 }
 
 async function main() {
-  initTransfo({ $, el, text, quote, visibleBlanks, store }); // S4
+  initTransfo({
+    $, el, text, quote, visibleBlanks, store,
+    post, refusalText, witnessBusy, anyPending, renderBusy, stop: stopGeneration, // S11
+  }); // S4
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const prompt = $("llm-prompt");
   // The stream starts from the answer's `seq`: without it, retried, never the whole journal.

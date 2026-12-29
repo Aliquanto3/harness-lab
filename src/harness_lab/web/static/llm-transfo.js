@@ -1,17 +1,21 @@
 // S9: the TRANSFORMATION of the « LLM nu » screen, told in steps on three fixed sentences:
 // sheets, look, compute, layer after layer, a word hidden, then the film of every gesture (S10).
 //
-// Nothing here is computed live: the figures come from `GET /api/llm_lab/transformation`, the
-// measures recorded in the witness model (AD-1), and every number or word a text quotes is
-// read there. The texts are `stages.transfo` of llm_lab.yaml. What the page lends (`initTransfo`)
-// comes from llm.js, once.
+// The figures come from `GET /api/llm_lab/transformation`, the measures recorded in the witness
+// model (AD-1), and every number or word a text quotes is read there. S11: two steps (`LIVE_STEPS`)
+// also show the learner's own text, read by the session on this PC, in a document of the same
+// shape (`…/transformation/text`). The texts are `stages.transfo` of llm_lab.yaml. What the page
+// lends (`initTransfo`) comes from llm.js, once.
 
 import { svgEl } from "./diagram.js";
-import { dateTimeFormat, numberFormat } from "./i18n.js";
+import { dateTimeFormat, numberFormat, t } from "./i18n.js";
+import { markBlocked } from "./reasons.js";
 
-let $, el, text, quote, visibleBlanks, store;
+let $, el, text, quote, visibleBlanks, store, page;
 
 const MEASURES_TIMEOUT_MS = 4000; // the page starts without them past this
+const CHECK_TIMEOUT_MS = 45000; // the session gives its own check 30 s
+const LIVE_STEPS = ["layers", "film"]; // S11: the steps that also show the learner's text
 const READ_WORDS = 3; // the words a reading shows
 const ARC_ROOM = 88; // the height kept above the sentence for the arcs, in pixels
 const ARC_WIDTH = 22; // the stroke of an arc that would take everything
@@ -21,6 +25,10 @@ const SPEEDS = { slow: 2.2, normal: 1, fast: 0.4 }; // the film's, as a factor o
 const HOLD_MS = { start: 1200, gesture: 480, key: 5000 };
 
 let measures = null; // the recorded document, once read
+// S11: the learner's text. `reading`: the last one read, or null; `wanted`: shown rather than a
+// recorded sentence; `check`: the session's answer (null: not known, or asked again); `note`: how
+// the last request ended, `{ text, error }`; `ended`: the last `llm_layers_ended`.
+const mine = { reading: null, wanted: false, check: null, asking: 0, witness: null, note: null, ended: null };
 let drawnTexts = null; // the texts the stage was drawn with
 let drawnMore = null; // the same, for « Pour aller plus loin »
 const view = { step: 0, phrase: 0, word: null, layer: null, hidden: "country", position: 0, speed: "normal" };
@@ -40,9 +48,16 @@ const percent = (p) => {
   return p < 0.01 ? `< ${format.format(0.01)}` : format.format(p);
 };
 const paragraph = (value, className = "") => el("p", className, value);
-const phrase = () => measures.phrases[view.phrase];
-const layerCount = () => measures.model.layers;
-const lastWord = () => quote(phrase().tokens.at(-1).trim());
+const onLiveStep = () => LIVE_STEPS.includes(STEPS[view.step].key);
+const live = () => mine.wanted && mine.reading !== null && onLiveStep();
+// Everything a step draws comes from here: the recorded measures, or the learner's reading.
+const source = () => (live() ? mine.reading : measures);
+const phrase = () => (live() ? mine.reading.phrases[0] : measures.phrases[view.phrase]);
+const layerCount = () => source().model.layers;
+// A token of the sentence, as its chip shows it.
+const chipText = (token) => (live() ? readable(token) : token.trim());
+const sentenceWord = (token) => (live() ? namedWord(token) : quote(token.trim()));
+const lastWord = () => sentenceWord(phrase().tokens.at(-1));
 const countryName = (p = phrase()) => s(`phrases.${p.id}.country_text`);
 
 export const shownToken = (token) => quote(token.text.trim() || visibleBlanks(token.text));
@@ -57,8 +72,8 @@ function readable(token) {
   return visibleBlanks(bare.replace(/^ /, "").replace(/[\r\n]+/g, "\n"));
 }
 
-// The word in the reader's language (`words`), or itself.
-const translated = (token) => store.content.stages.transfo.words[token.trim()] || readable(token);
+// The word in the reader's language (`words`, made for the recorded sentences), or itself.
+const translated = (token) => (!live() && store.content.stages.transfo.words[token.trim()]) || readable(token);
 
 // « Londres (London) ». Two tokens that differ by their leading space only would read the same:
 // the one without it says so.
@@ -172,14 +187,14 @@ function drawPhrase(arcs = null, hidden = []) {
   const host = $("transfo-phrase");
   host.replaceChildren(
     ...tokens.map((token, i) => {
-      const chip = el(hidden.includes(i) ? "s" : "span", "llm-transfo-token", token.trim());
+      const chip = el(hidden.includes(i) ? "s" : "span", "llm-transfo-token", chipText(token));
       if (i === tokens.length - 1) chip.classList.add("is-last");
       return chip;
     })
   );
   host.classList.toggle("has-arcs", Boolean(arcs));
   host.setAttribute("aria-label", s("phrase_label_text", { phrase: prompt }));
-  const meaning = text(`stages.transfo.phrases.${id}.translation_text`);
+  const meaning = live() ? prompt : text(`stages.transfo.phrases.${id}.translation_text`);
   $("transfo-translation").textContent = meaning === prompt ? "" : meaning;
   view.arcs = arcs;
   placeArcs(true);
@@ -356,9 +371,30 @@ function stepCompute() {
   return { couche: integer(number), dernier: lastWord() };
 }
 
+// The readings before the end are added by the page; on the learner's text, what they are not.
+const addedText = (count) =>
+  [s("added_text", { couches: integer(count) }), live() ? s("mine.note_text") : ""].filter(Boolean).join(" ");
+
+// S11: what the readings of the learner's text say, and no more: no deciding layer, no span, no
+// right answer.
+function liveFacts() {
+  const { layers, answer, answer_output: final, settled, lead_changes: changes } = phrase();
+  const facts = [
+    s("mine.head_text", { mot: namedWord(answer), p: percent(final) }),
+    settled === null
+      ? ""
+      : s(settled === layers.length ? "mine.last_only_text" : "mine.settled_text", { couche: integer(settled) }),
+    s("mine.changes_text", { n: integer(changes), count: changes }),
+  ];
+  const node = paragraph(facts.filter(Boolean).join(" "));
+  node.id = "transfo-mine-facts";
+  return node;
+}
+
 function stepLayers() {
   const { layers, phases, answer, answer_output: final } = phrase();
-  view.layer = Math.min(view.layer ?? phrase().key_layers.decisive, layers.length);
+  // The learner's text has no decisive layer: its last one, which is the output.
+  view.layer = Math.min(view.layer ?? phrase().key_layers.decisive ?? layers.length, layers.length);
   const group = choices(say("layers.choose_text"));
   group.classList.add("llm-transfo-layers");
   const read = el("div", "llm-transfo-box");
@@ -409,8 +445,8 @@ function stepLayers() {
     paragraph(say("layers.choose_text"), "llm-label"),
     group,
     read,
-    cards,
-    paragraph(`${s("fragments_text")} ${s("added_text", { couches: integer(layerCount()) })}`, "llm-note")
+    ...(live() ? [liveFacts()] : [cards]),
+    paragraph(`${s("fragments_text")} ${addedText(layerCount())}`, "llm-note")
   );
   return { couches: integer(layerCount()) };
 }
@@ -497,7 +533,7 @@ const filmSource = () => {
   return {
     frames,
     layers,
-    groups: Object.entries(measures.film_groups),
+    groups: Object.entries(source().film_groups),
     cities: key_layers?.cities,
     decisive: key_layers?.decisive,
     hidden,
@@ -534,10 +570,12 @@ function filmTexts(source, { gesture, layer, reading: { top } }) {
   }
   const title = say(`film.${gesture}_text`, { couche: integer(layer), couches: integer(source.count) });
   if (gesture === "look") {
-    const { arcs, main } = source.layers[layer - 1].look;
+    const look = source.layers[layer - 1].look;
+    if (!look) return [title, `${s("mine.no_arc_text", { dernier: lastWord() })} ${lead}`]; // one or two tokens
+    const { arcs, main } = look;
     const isCountry = phrase().country_tokens.includes(main);
     const taken = say("film.look_effect_text", {
-      cible: quote(isCountry ? countryName() : phrase().tokens[main].trim()),
+      cible: isCountry ? quote(countryName()) : sentenceWord(phrase().tokens[main]),
       p: percent(arcs.find(([index]) => index === main)[1]),
     });
     if (layer !== source.decisive) return [title, `${taken} ${lead}`];
@@ -566,8 +604,9 @@ function filmBars(source) {
   const list = bars([...source.groups.map((group) => [label(group), 0, ""]), [say("film.others_text"), 0, ""]]);
   list.classList.add("is-film");
   const rows = [...list.children];
-  const show = ({ groups, others, top: [token, p] }) => {
-    const leading = source.groups.findIndex(([, tokens]) => tokens.includes(token));
+  // `lead`: the bar the session names on the learner's text, where two tokens may read the same.
+  const show = ({ groups, others, top: [token, p], lead }) => {
+    const leading = source.groups.findIndex(([key, tokens]) => (lead === undefined ? tokens.includes(token) : key === lead));
     rows.forEach((row, i) => {
       const value = i < source.groups.length ? groups[source.groups[i][0]] : others;
       row.querySelector("i").style.width = `${value * 100}%`;
@@ -729,7 +768,7 @@ function drawFilm() {
     stack(
       track,
       paragraph([say("film.legend_text"), ...marked].join(" "), "llm-note"),
-      paragraph(`${say("film.note_text")} ${s("added_text", { couches: integer(source.count) })}`, "llm-note")
+      paragraph(`${say("film.note_text")} ${addedText(source.count)}`, "llm-note")
     ),
     box(say("film.reading_text"), list)
   );
@@ -774,6 +813,8 @@ function renderStep() {
     else node.removeAttribute("aria-current");
   });
   press($("transfo-countries"), phrase().id);
+  renderSource();
+  renderMine();
   const next = STEPS[view.step + 1];
   $("transfo-prev").disabled = view.step === 0;
   $("transfo-next").textContent = next ? s("next_text", { pas: stepName(next) }) : s("restart_text");
@@ -782,7 +823,9 @@ function renderStep() {
 function goTo(index) {
   if (index !== view.step) view.position = 0; // the film starts over
   view.step = index;
+  if (!onLiveStep()) mine.wanted = false; // back to the recorded sentence, the reading is kept
   renderStep();
+  if (onLiveStep()) askCheck();
   $("transfo-step-title").focus(); // scrolls to it when it is out of the screen
 }
 
@@ -798,6 +841,8 @@ function renderWalk() {
   $("transfo-countries").replaceChildren(
     ...measures.phrases.map((p, i) =>
       button(countryName(p), p.id, i === view.phrase, () => {
+        if (live()) view.position = 0; // another sentence, another film
+        mine.wanted = false;
         view.phrase = i;
         renderStep();
         announce(p.prompt);
@@ -806,12 +851,181 @@ function renderWalk() {
   );
 }
 
-// The sentence of the INPUT is not the one of this stage: one line says so.
+// Where the values come from: measured in advance, or computed here at this hour.
+function renderSource() {
+  const { model, file, date } = source();
+  $("transfo-tag").textContent = s(live() ? "mine.tag_text" : "tag_text");
+  $("transfo-tag").classList.toggle("is-recorded", !live());
+  $("transfo-source").textContent = live()
+    ? s("mine.source_text", {
+        heure: dateTimeFormat({ timeStyle: "short" }).format(new Date(date)),
+        modele: model.name,
+        fichier: file,
+      })
+    : s("source_text", {
+        date: dateTimeFormat({ dateStyle: "long", timeZone: "UTC" }).format(new Date(date)),
+        modele: model.name,
+        fichier: file,
+      });
+}
+
+// The sentence of the INPUT is not the one of this stage: one line says so. Called by llm.js at
+// each change of what may be asked (`renderStep`): the button of the learner's text follows.
 export function renderTransfoNote() {
   if (!measures) return;
-  const same = $("llm-prompt").value.trim() === phrase().prompt;
-  $("transfo-other").hidden = same;
-  $("transfo-other").textContent = same ? "" : s("other_text_text");
+  const typed = $("llm-prompt").value;
+  const same = live() ? typed === phrase().prompt : typed.trim() === phrase().prompt;
+  const lines = [];
+  if (!same) lines.push(live() ? s("mine.changed_text", { lu: quote(visibleLines(phrase().prompt)) }) : s("other_text_text"));
+  if (same && live() && store.step.added.length) lines.push(s("mine.drawn_text"));
+  $("transfo-other").hidden = !lines.length;
+  $("transfo-other").textContent = lines.join(" ");
+  renderMine();
+}
+
+// ---------- S11: the learner's text ----------
+
+const visibleLines = (value) => (value.trim() ? value.replace(/\s*\n\s*/g, " ↵ ") : visibleBlanks(value));
+const witnessState = () => (["ready", "loaded"].includes(store.witness?.state) ? "ready" : (store.witness?.state ?? "unknown"));
+
+// Why no reading can start now, or null. (Another request in flight only greys the button.)
+function mineReason() {
+  if (witnessState() !== "ready") return store.witness?.reason_text || s("mine.checking_text");
+  if (!mine.check) return s("mine.checking_text");
+  if (!mine.check.available) return mine.check.reason_text;
+  const busy = page.witnessBusy();
+  if (busy) return busy;
+  if (!$("llm-prompt").value) return s("mine.empty_text", { limite: integer(mine.check.token_limit) });
+  return null;
+}
+
+function renderMine() {
+  const show = onLiveStep();
+  $("transfo-mine").hidden = !show;
+  $("transfo-mine-box").hidden = !show;
+  if (!show) return;
+  // The witness arrived, left, or its file changed: the check is asked again.
+  if (mine.witness !== null && mine.witness !== witnessState()) askCheck();
+  const running = Boolean(store.pending.layers);
+  const reason = running ? null : mineReason();
+  const greyed = running || Boolean(reason) || page.anyPending();
+  const button = $("transfo-mine");
+  button.textContent = s(mine.reading ? "mine.mine_text" : "mine.try_text");
+  button.setAttribute("aria-pressed", String(live()));
+  // A text already read stays shown whatever happens to the engine since.
+  markBlocked(button, !mine.reading && greyed, "transfo-mine-status", Boolean(reason));
+  const again = $("transfo-mine-again");
+  again.hidden = !live() || $("llm-prompt").value === phrase().prompt;
+  markBlocked(again, greyed, "transfo-mine-status", Boolean(reason));
+  const asks = !mine.reading || !again.hidden; // a request may start from here
+  const status = $("transfo-mine-status");
+  const said = running ? s("mine.running_text") : (asks && reason) || mine.note?.text || "";
+  if (status.textContent !== said) status.textContent = said;
+  status.classList.toggle("is-error", !running && !(asks && reason) && Boolean(mine.note?.error));
+  const stop = $("transfo-mine-stop");
+  if (!running && document.activeElement === stop) button.focus(); // it goes away under the focus
+  stop.hidden = !running;
+}
+
+// Whether the layers can be read here: the session tries it apart from itself, about a second the
+// first time, then answers at once. Asked when one of the two steps opens. It also says whether a
+// reading is kept: after a reload, or once the application was reset.
+async function askCheck() {
+  mine.witness = witnessState();
+  if (mine.witness !== "ready") {
+    mine.check = null;
+    return renderMine();
+  }
+  const ticket = (mine.asking += 1);
+  const { reading: known } = mine;
+  if (!mine.check?.available) mine.check = null;
+  renderMine();
+  let answer;
+  try {
+    const response = await fetch("/api/llm_lab/transformation/check", { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    answer = await response.json();
+  } catch {
+    answer = { available: false, reason_text: t("common.unreachable") };
+  }
+  if (ticket !== mine.asking) return;
+  mine.check = answer;
+  // Dropped only when it was there before the question: one may have ended meanwhile.
+  if (answer.read === false && known && mine.reading === known && !store.pending.layers) {
+    mine.reading = null;
+    mine.note = null;
+    if (mine.wanted) {
+      mine.wanted = false;
+      return renderStep();
+    }
+  } else if (answer.read && !mine.reading && !store.pending.layers) await fetchReading();
+  renderTransfoNote();
+}
+
+async function fetchReading() {
+  try {
+    const response = await fetch("/api/llm_lab/transformation/text");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    mine.reading = await response.json();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function showReading() {
+  if (!live()) {
+    view.position = 0;
+    view.layer = null;
+  }
+  mine.wanted = true;
+  renderStep();
+  renderTransfoNote();
+}
+
+async function readMine() {
+  if (mineReason() || page.anyPending()) return;
+  const value = $("llm-prompt").value;
+  pauseFilm();
+  mine.wanted = true;
+  mine.note = null;
+  store.pending.layers = "…";
+  page.renderBusy();
+  const answer = await page.post("/api/intentions/llm_layers", { text: value });
+  if (!answer.ok) {
+    store.pending.layers = null;
+    if (!mine.reading) mine.wanted = false; // the recorded sentence is still the one drawn
+    mine.note = { text: page.refusalText(answer), error: true };
+    page.renderBusy();
+    askCheck();
+    return;
+  }
+  store.pending.layers = answer.body.request_id;
+  if (mine.ended?.request_id === answer.body.request_id) finish(mine.ended);
+  else page.renderBusy();
+}
+
+// `llm_layers_ended`, from the stream: another tab's is left aside.
+export function transfoEvent(payload) {
+  mine.ended = payload;
+  if (store.pending.layers === payload.request_id) finish(payload);
+}
+
+async function finish({ status, message_text: message }) {
+  let done = status === "completed";
+  if (done) done = await fetchReading();
+  store.pending.layers = null;
+  if (!mine.reading) mine.wanted = false; // the recorded sentence is still the one drawn
+  mine.note = done ? null : { text: status === "completed" ? t("common.unreachable") : message || "", error: status === "error" };
+  if (done && mine.wanted && onLiveStep()) {
+    view.position = 0;
+    view.layer = null;
+    renderStep();
+    announce(message || "");
+  }
+  page.renderBusy();
+  renderTransfoNote();
+  if (status === "error") askCheck(); // the button may stay greyed until a restart
 }
 
 // « Pour aller plus loin »: the only place with the real names. Its links ask for nothing until
@@ -857,14 +1071,11 @@ export function renderTransfo() {
   if (!measures) return;
   if (texts !== drawnTexts) {
     drawnTexts = texts;
-    $("transfo-source").textContent = s("source_text", {
-      date: dateTimeFormat({ dateStyle: "long", timeZone: "UTC" }).format(new Date(measures.date)),
-      modele: measures.model.name,
-      fichier: measures.file,
-    });
     renderWalk();
     renderStep();
     $("transfo-stage").hidden = false;
+    mine.note = null; // said in the former language
+    if (onLiveStep()) askCheck();
   }
   renderTransfoNote();
 }
@@ -886,12 +1097,19 @@ async function loadMeasures() {
 // What the page lends, handed over before its first text.
 export function initTransfo(ctx) {
   ({ $, el, text, quote, visibleBlanks, store } = ctx);
+  page = ctx; // S11: `post`, `refusalText`, `witnessBusy`, `anyPending`, `renderBusy`, `stop`
 }
 
 export function startTransfo() {
   $("transfo-prev").addEventListener("click", () => goTo(Math.max(0, view.step - 1)));
   $("transfo-next").addEventListener("click", () => goTo((view.step + 1) % STEPS.length));
-  $("llm-prompt").addEventListener("input", renderTransfoNote);
+  $("llm-prompt").addEventListener("input", () => {
+    if (!store.pending.layers) mine.note = null; // said of the former text
+    renderTransfoNote();
+  });
+  $("transfo-mine").addEventListener("click", () => (mine.reading ? showReading() : readMine()));
+  $("transfo-mine-again").addEventListener("click", readMine);
+  $("transfo-mine-stop").addEventListener("click", () => page.stop());
   new ResizeObserver(() => {
     if (!$("transfo-phrase").clientWidth) pauseFilm(); // the other sub-tab is shown
     placeArcs();

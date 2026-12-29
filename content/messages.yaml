@@ -559,6 +559,23 @@ session:
       absent: "Le modèle témoin {label} n'est pas sur ce poste : il manque le fichier {file} dans {folder}. Téléchargez-le pour lancer le calcul."
       damaged: "Le fichier du modèle témoin est abîmé ou n'est pas celui attendu (sha256 différent) : supprimez {path}, puis téléchargez-le de nouveau."
       load_failed: "Le modèle témoin {label} n'a pas pu être chargé ({kind}). Relancez le calcul ; si l'échec se répète, relancez HarnessLab."
+    # S11: the witness's layers read on the learner's text (`session/llm_layers.py`). Never the text here.
+    layers:
+      label: "la lecture des couches"
+      done: "Texte lu : {token_count} sur {limit} tokens au plus."
+      too_long: "Ce texte fait {token_count} tokens ; la limite est de {limit}. Raccourcissez-le à l'étape 1 : rien n'a été coupé ni lu."
+      stopped: "Lecture arrêtée."
+      none: "Aucun texte lu pour l'instant."
+      failed: "La lecture des couches a échoué ({kind}). Les phrases mesurées restent utilisables."
+      engine: "Lecture des couches indisponible : ce moteur ne donne pas accès à ses calculs. Les phrases mesurées restent utilisables."
+      interface: "Lecture des couches indisponible : le moteur (llama-cpp-python {version}) a changé et ne se lit plus ici ({detail}). Les phrases mesurées restent utilisables."
+      weights: "Lecture des couches indisponible : cette page ne sait pas lire les poids de type {detail} de ce fichier. Les phrases mesurées restent utilisables."
+      mismatch: "Lecture des couches indisponible jusqu'au redémarrage : la lecture de contrôle ne redonne pas la sortie du moteur ({detail}), donc rien n'est affiché. Les phrases mesurées restent utilisables."
+      crashed: "Lecture des couches indisponible : la vérification du moteur s'est arrêtée brutalement (code {detail}). Les phrases mesurées restent utilisables."
+      slow: "La vérification du moteur a duré plus de {seconds} s : elle a été arrêtée et sera refaite à la prochaine ouverture de ce pas. Les phrases mesurées restent utilisables."
+      context: "Le moteur n'a pas pu ouvrir la lecture ({detail}). Fermez des applications pour libérer de la mémoire, puis réessayez."
+      file: "Le fichier du modèle témoin a changé depuis son chargement. Relancez HarnessLab, puis réessayez."
+      unreadable: "Lecture des couches indisponible : le fichier du modèle témoin n'a pas pu être lu ({detail}). Un autre programme l'utilise peut-être, ou il est incomplet : rouvrez ce pas pour réessayer. Les phrases mesurées restent utilisables."
     content_invalid: "Textes de l'Atelier LLM illisibles (content/llm_lab.yaml) : corrigez le fichier puis rechargez la page."
     content_invalid_effect: La page « Atelier LLM » reste servie sans ses textes.
     tokenizer:

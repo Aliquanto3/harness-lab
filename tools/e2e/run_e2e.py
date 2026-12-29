@@ -17761,6 +17761,18 @@ def _llm_loop_transfo(r: Run) -> None:
     page.fill("#llm-prompt", typed)
     r.check(said and quiet, "TRANSFORMATION : une ligne dit que le texte de l'INPUT est différent")
 
+    # S11: « Essayer avec mon texte » in steps 4 and 6 only.
+    offered = []
+    for number in range(1, 7):
+        _transfo_step(page, number)
+        offered.append(page.locator("#transfo-mine").is_visible())
+    _transfo_step(page, 1)
+    r.check(
+        offered == [False, False, False, True, False, True],
+        "« Essayer avec mon texte » : dans « 28 fois » et « Le film » seulement",
+        str(offered),
+    )
+
     # 1. The sheets: the words by likeness, no line of numbers.
     near = rows("#transfo-view")
     r.check(
@@ -17937,7 +17949,8 @@ _FILM_STATE_JS = """() => {
 
 def s_llm_transfo_film(r: Run) -> None:
     """S10: step 6 of the TRANSFORMATION, the film, on the recorded measures, then on three
-    layers without `key_layers` (a word outside the bars in front); « Pour aller plus loin ».
+    layers without `key_layers` (a word outside the bars in front), then on the learner's text
+    (S11, « 28 fois » too); « Pour aller plus loin ».
     The film's timer is held by the scenario (`_FILM_TIMERS_JS`): nothing waits for real."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -17952,6 +17965,7 @@ def s_llm_transfo_film(r: Run) -> None:
         _film_stops(r)
         _film_reduced_motion(r)
         _film_other_measures(r)
+        _film_my_text(r)
         _film_looks(r, asked)
     finally:
         page.remove_listener("pageerror", on_error)
@@ -18222,6 +18236,301 @@ def _film_other_measures(r: Run) -> None:
         f"{title} {names} {delays} {end}",
     )
     page.unroute("**/api/llm_lab/transformation")
+
+
+def _my_text_document() -> dict[str, Any]:
+    """S11: what the session serves for « Le chat dort sur le », in three layers. The first
+    layer has no arc to draw, the lead changes twice, the last reading gives the output."""
+    heads = [" sur", " sur", "\n", " blog", " temps", " blog", " blog"]
+    words = [" blog", " temps", " monde", " site", " programme"]
+    film = [
+        {
+            "groups": {f"t{n}": 0.03 for n in range(1, 6)},
+            "others": 0.85,
+            "top": [head, 0.03],
+            "lead": f"t{words.index(head) + 1}" if head in words else None,
+        }
+        for head in heads
+    ]
+    row = lambda head: [[head, 0.03], *([w, 0.02] for w in words if w != head)][:5]  # noqa: E731
+    look = {"arcs": [[1, 0.05], [2, 0.08], [3, 0.29]], "main": 3}
+    layers = [
+        {"attention": [0.7, 0.05, 0.05, 0.1, 0.1], "after_look": row(heads[2 * n + 1])}
+        | {"after_compute": row(heads[2 * n + 2]), "numbers": {}, "look": look if n else None}
+        for n in range(3)
+    ]
+    phrase = {
+        "id": "live", "prompt": "Le chat dort sur le", "answer": " blog",
+        "tokens": ["Le", " chat", " dort", " sur", " le"], "country_tokens": [],
+        "city_tokens": [], "phases": [], "key_layers": {}, "hidden": None, "layers": layers,
+        "output": row(" blog"), "answer_output": 0.034, "film": film, "settled": 3,
+        "lead_changes": 2,
+    }  # fmt: skip
+    return {
+        "live": True,
+        "model": {"id": "w", "name": _WITNESS, "layers": 3, "heads": 4, "width": 32},
+        "file": "granite-4.0-350m-Q8_0.gguf",
+        "date": "2026-12-29T14:05:00+00:00",
+        "film_groups": {f"t{n}": [word] for n, word in enumerate(words, 1)},
+        "phrases": [phrase],
+        "similarity": {},
+    }
+
+
+def _film_my_text(r: Run) -> None:
+    """S11: « Essayer avec mon texte » in « 28 fois » and « Le film ». The witness absent for
+    real first, then its routes simulated: the end of a reading is given to the page's module."""
+    page = r.page
+    plain = lambda selector: _plain(page.inner_text(selector))  # noqa: E731
+    mine = page.locator("#transfo-mine")
+    step = lambda n: page.locator("#transfo-walk button").nth(n - 1).click()  # noqa: E731
+    pressed = lambda: mine.get_attribute("aria-pressed") == "true"  # noqa: E731
+
+    _film_open(r)
+    r.check(
+        mine.get_attribute("aria-disabled") == "true"
+        and mine.get_attribute("aria-describedby") == "transfo-mine-status"
+        and "n'est pas sur ce poste" in plain("#transfo-mine-status")
+        and plain("#transfo-step-title") == "Le film : 28 couches, 56 gestes",
+        "témoin absent : « Essayer avec mon texte » grisé avec sa raison, le film mesuré reste",
+        plain("#transfo-mine-status"),
+    )
+
+    answer: dict[str, Any] = {"available": False, "reason_text": "Moteur changé (e2e).",
+                              "token_limit": 64, "read": False}  # fmt: skip
+    sent: list[str] = []
+
+    def lab(route: Any) -> None:
+        body = route.fetch().json()
+        body["witness"] |= {"state": "ready", "reason_text": None, "download": None}
+        route.fulfill(json=body)
+
+    def ask(route: Any) -> None:
+        sent.append(route.request.post_data_json["text"])
+        route.fulfill(json={"request_id": f"llm{900 + len(sent)}.layers"})
+
+    def end(number: int, status: str = "completed", message: str = "Texte lu (e2e).") -> None:
+        page.evaluate(
+            "p => import('/static/llm-transfo.js').then(m => m.transfoEvent(p))",
+            {"request_id": f"llm{900 + number}.layers", "status": status, "message_text": message},
+        )
+
+    refuse = lambda route: route.fulfill(status=409, json={"detail": "Pas ici (e2e)."})  # noqa: E731
+    routes = {
+        "**/api/llm_lab": lab,
+        "**/api/intentions/llm_tokenize": refuse,
+        "**/api/intentions/llm_layers": ask,
+        "**/api/llm_lab/transformation/check": lambda route: route.fulfill(json=answer),
+        "**/api/llm_lab/transformation/text": lambda route: route.fulfill(json=_my_text_document()),
+    }
+    for path, handler in routes.items():
+        page.route(path, handler)
+    try:
+        # The engine changed: greyed with why, the recorded sentences stay.
+        _film_open(r)
+        expect(page.locator("#transfo-mine-status")).to_have_text("Moteur changé (e2e).")
+        greyed = mine.get_attribute("aria-disabled")
+        mine.click(force=True)
+        page.locator("#transfo-countries button", has_text="Italie").click()
+        italy = page.locator("#transfo-countries [aria-pressed=true]").inner_text()
+        r.check(
+            greyed == "true" and not sent and italy == "Italie",
+            "moteur changé : bouton grisé avec sa raison, aucun envoi, les pays répondent",
+            f"{greyed} {sent} {italy}",
+        )
+
+        # Available: the text of step 1 is sent whole, another tab's end is left aside.
+        answer |= {"available": True, "reason_text": None}
+        page.fill("#llm-prompt", "Le chat dort sur le")
+        step(5)
+        hidden = mine.is_hidden() and page.locator("#transfo-mine-box").is_hidden()
+        step(6)
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        name = mine.inner_text()
+        mine.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#transfo-mine-stop")).to_be_visible()
+        running = plain("#transfo-mine-status")
+        end(7)
+        ignored = plain("#transfo-step-title")
+        answer["read"] = True  # the session keeps it from now on
+        end(1)
+        expect(mine).to_have_attribute("aria-pressed", "true")
+        state = page.evaluate(_FILM_STATE_JS)
+        source = plain("#transfo-source")
+        r.check(
+            hidden
+            and name == "Essayer avec mon texte"
+            and sent == ["Le chat dort sur le"]
+            and running == "Le modèle témoin lit votre texte, couche après couche…"
+            and ignored == "Le film : 28 couches, 56 gestes"
+            and mine.inner_text() == "Mon texte"
+            and plain("#transfo-step-title") == "Le film : 3 couches, 6 gestes"
+            and plain("#transfo-tag").upper() == "CALCULÉ SUR CE PC · MODÈLE TÉMOIN"
+            and re.search(r"calculées sur ce PC, à \d\d:\d\d, dans Granite", source)
+            and state["tokens"] == ["Le", "chat", "dort", "sur", "le"]
+            and page.locator("#transfo-other").is_hidden()
+            and page.locator("#transfo-countries [aria-pressed=true]").count() == 0,
+            "« Essayer avec mon texte » : le texte lu, son heure, trois couches, bouton pressé",
+            f"{hidden} {name} {sent} {running} {ignored} {source} {state}",
+        )
+        page.click("#transfo-film-next")
+        bare = page.evaluate(_FILM_STATE_JS)
+        page.click("#transfo-film-next")
+        page.click("#transfo-film-next")
+        arcs = page.evaluate(_FILM_STATE_JS)
+        page.focus("#transfo-film-position")
+        page.keyboard.press("End")
+        last = page.evaluate(_FILM_STATE_JS)
+        r.check(
+            bare["arcs"] == 0
+            and "Pas de trait ici" in bare["text"]
+            and bare["lead"] == ["Tous les autres tokens, dont « sur » (3 %)"]
+            and arcs["arcs"] == 3
+            and "vient de « sur » : 29 % du regard" in arcs["text"]
+            and arcs["lead"] == ["blog"]
+            and last["added"] == "blog"
+            and "blog est en tête, à 3 %" in last["text"]
+            and "Ralenti" not in page.inner_text("#transfo-view")
+            and "ne disent pas ce que le modèle « pense »" in plain("#transfo-view"),
+            "le film de mon texte : un geste sans trait, ses propres barres, aucun ralenti",
+            f"{bare} {arcs} {last}",
+        )
+        r.shot_element("s11-film-mon-texte", "#stage-transfo")
+
+        # « 28 fois »: what the readings say, no span and no right answer.
+        step(4)
+        facts, whole = plain("#transfo-mine-facts"), plain("#transfo-view")
+        buttons = page.locator("#transfo-view .llm-transfo-layers button")
+        r.check(
+            pressed()
+            and buttons.count() == 3
+            and page.locator("#transfo-view .llm-transfo-layers [aria-pressed=true]").inner_text()
+            == "3"
+            and facts
+            == "À la sortie, « blog » est en tête, à 3 %. Dans ces lectures, il n'est en tête"
+            " qu'à la dernière couche (3). D'une couche à la suivante, le token en tête change"
+            " 2 fois."
+            and page.locator("#transfo-view .llm-transfo-phases").count() == 0
+            and "bonne" not in whole
+            and "ne disent pas ce que le modèle « pense »" in whole,
+            "« 28 fois » sur mon texte : des mesures, la note, ni tranche ni « bonne » réponse",
+            f"{facts} | {whole[:400]}",
+        )
+        r.shot_element("s11-couches-mon-texte", "#stage-transfo")
+
+        # A country, then « Mon texte »: nothing is read again. The recorded steps keep theirs.
+        page.locator("#transfo-countries button", has_text="France").click()
+        country = (plain("#transfo-source"), pressed(), buttons.count())
+        mine.click()
+        again = (pressed(), buttons.count(), len(sent))
+        step(3)
+        third = (mine.is_hidden(), plain("#transfo-tag").upper())
+        step(4)
+        r.check(
+            "mesurées à l'avance" in country[0]
+            and country[1:] == (False, 28)
+            and again == (True, 3, 1)
+            and third == (True, "MESURÉ À L'AVANCE · PAS EN DIRECT")
+            and not pressed()
+            and mine.inner_text() == "Mon texte",
+            "un pays ou un autre pas ramène à la phrase mesurée ; la lecture est gardée",
+            f"{country} {again} {third}",
+        )
+
+        # The application reset: the reading is gone with the next check.
+        answer["read"] = False
+        step(6)
+        expect(mine).to_have_text("Essayer avec mon texte")
+        # Refused, then a reading kept elsewhere: never the recorded sentence under its label.
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        mine.click()
+        expect(page.locator("#transfo-mine-stop")).to_be_visible()
+        end(2, "limit", "Trop long (e2e).")
+        expect(page.locator("#transfo-mine-status")).to_have_text("Trop long (e2e).")
+        answer["read"] = True
+        step(4)
+        expect(mine).to_have_text("Mon texte")
+        r.check(
+            not pressed()
+            and buttons.count() == 28
+            and plain("#transfo-tag").upper() == "MESURÉ À L'AVANCE · PAS EN DIRECT",
+            "lecture refusée puis lecture retrouvée : la phrase mesurée garde son étiquette",
+        )
+        gap = page.evaluate(
+            "document.getElementById('transfo-next').getBoundingClientRect().left"
+            " - document.getElementById('transfo-prev').getBoundingClientRect().right"
+        )
+        r.check(gap > 100, "« Précédent » à gauche, « Suivant » à droite", str(gap))
+
+        # The text changed: the one read is quoted, the new one offered; too long, it is refused.
+        mine.click()
+        page.fill("#llm-prompt", "Un autre texte")
+        said = plain("#transfo-other")
+        page.click("#transfo-mine-again")
+        end(3, "limit", "Ce texte fait 65 tokens (e2e).")
+        expect(page.locator("#transfo-mine-status")).to_have_text("Ce texte fait 65 tokens (e2e).")
+        r.check(
+            said == "Le texte lu ici est « Le chat dort sur le ». Celui de l'étape 1 est différent."
+            and sent[-1] == "Un autre texte"
+            and pressed()
+            and page.locator("#transfo-phrase .llm-transfo-token").count() == 5,
+            "texte changé : le texte lu est cité, « Lire le texte de l'étape 1 » ; trop long, la"
+            " lecture d'avant reste",
+            f"{said} {sent}",
+        )
+
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            for number in (4, 6):
+                step(number)
+                if not pressed():
+                    mine.click()
+                problems += [
+                    f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])
+                ]
+                r.shot_element(f"s11-{theme}-{number}", "#stage-transfo")
+        _pick_theme(page, "system")
+        for lang in ("fr", "en", "de"):
+            page.set_viewport_size({"width": 1366, "height": 768})
+            r.goto_app()
+            _switch_language(r, lang)
+            _film_open(r)
+            page.fill("#llm-prompt", "Un autre texte")
+            named = {"fr": "Mon texte", "en": "My text", "de": "Mein Text"}[lang]
+            expect(mine).to_have_text(named)
+            for width, height in ((1366, 768), (390, 844)):
+                page.set_viewport_size({"width": width, "height": height})
+                for number in (4, 6):
+                    step(number)
+                    if not pressed():
+                        mine.click()
+                    for projection in ("true", "false"):
+                        page.evaluate(
+                            f"document.documentElement.classList.toggle('projection', {projection})"
+                        )
+                        if page.evaluate(
+                            "(() => { const s = document.getElementById('stage-transfo');"
+                            " return s.scrollWidth > s.clientWidth ||"
+                            " Math.round(s.getBoundingClientRect().right) > innerWidth; })()"
+                        ):
+                            problems.append(f"{lang} {width} {number} {projection} déborde")
+                        if projection == "true" and lang != "en":
+                            r.shot_element(f"s11-{lang}-{width}-{number}-proj", "#stage-transfo")
+                    r.shot_element(f"s11-{lang}-{width}-{number}", "#stage-transfo")
+        r.check(
+            not problems,
+            "mon texte : contrastes AA en clair et en sombre, rien ne déborde à 1366 ni à 390 px,"
+            " projection comprise, en fr, en et de",
+            str(problems[:8]),
+        )
+    finally:
+        for path in routes:
+            page.unroute(path)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        _switch_language(r, "fr")
 
 
 def _film_looks(r: Run, asked: list[str]) -> None:

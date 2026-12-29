@@ -59,6 +59,7 @@ class Witness:
         self._engine: Any = None
         # The file whose sha256 was read last, by (size, mtime): right, or not.
         self._checked: tuple[tuple[int, int], bool] | None = None
+        self.loaded_key: tuple[int, int] | None = None  # S11: the file the engine was loaded from
         registry.release_witness = self.release
 
     @property
@@ -73,6 +74,11 @@ class Witness:
     @property
     def loaded(self) -> bool:
         return self._engine is not None
+
+    @property
+    def file_key(self) -> tuple[int, int] | None:
+        """S11: the file on the disk now, by (size, mtime); `None` without it."""
+        return self._signature() if self.spec is not None else None
 
     def _signature(self) -> tuple[int, int] | None:
         try:
@@ -149,7 +155,7 @@ class Witness:
                     kind=type(exc).__name__,
                 )
             ) from exc
-        self._engine = engine
+        self._engine, self.loaded_key = engine, signature
         self._registry.grant(spec.label_text, COST_MB * _MIB, LLM_WITNESS, share=SHARE_MB * _MIB)
 
     def _caps(self) -> Capabilities:
