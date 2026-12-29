@@ -2560,6 +2560,24 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   -webkit-line-clamp: 1;
 }
 
+/* S13: a download or an installation, or its failure, read with the drawer closed. */
+.brick-line > .brick-activity {
+  flex: 1 0 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-bottom: 2px;
+  color: var(--color-ink-soft);
+  font-size: var(--typography-label-font-size);
+  line-height: var(--typography-label-line-height);
+}
+
+.brick-line > .brick-activity.is-error {
+  color: var(--color-danger);
+}
+
 .brick-group-title {
   margin: var(--spacing-1) 0 0;
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
@@ -2592,12 +2610,12 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 /* A line under the name: the name gives it the room, and keeps its height to the pointer. */
-.brick-line:has(> .brick-notes, > .brick-reason) > .brick-name {
+.brick-line:has(> .brick-notes, > .brick-reason, > .brick-activity) > .brick-name {
   min-height: 0;
   line-height: 1.3;
 }
 
-.brick-line:has(> .brick-notes, > .brick-reason) > .brick-name::after {
+.brick-line:has(> .brick-notes, > .brick-reason, > .brick-activity) > .brick-name::after {
   content: "";
   position: absolute;
   inset: 0 0 -14px;
@@ -5521,22 +5539,6 @@ body > .site-nav {
 .approval-actions .approval-always {
   margin-left: auto;
   border-style: dashed;
-}
-
-/* B5b: the install command, folded under the learner's sentence ("Pour l'installateur"). */
-.b5b-install {
-  font-size: var(--typography-body-sm-font-size);
-  color: var(--color-ink-soft);
-}
-
-.b5b-install > summary {
-  cursor: pointer;
-}
-
-.b5b-install code {
-  display: block;
-  overflow-wrap: anywhere;
-  user-select: all;
 }
 
 /* Lot C (C2): « previous / next scenario » arrows, compact icons (their name in aria-label); a

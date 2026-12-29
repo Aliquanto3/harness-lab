@@ -435,7 +435,8 @@ def test_without_the_extra_a_local_turn_ends_and_gives_the_command():
     (ended,) = events["model_call_ended"]
     assert "energy_wh_min" not in ended and "impact_method" not in ended
     assert "uv sync" not in ended["impact_note_text"]  # B5b: a plain sentence
-    assert "formateur" in ended["impact_note_text"]
+    assert "CodeCarbon n'est pas installé" in ended["impact_note_text"]
+    assert ended["impact_install"] == "greenops"  # S13
     # V1.3 CAP-3: no footprint, no cost; only the call's cache cells are counted.
     (spend,) = events["consumption_updated"]
     assert spend["impact_calls"] == 0 and spend["calls"] == 0 and spend["cache_calls"] == 1
