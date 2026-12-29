@@ -95,3 +95,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:33 · S4 · review · lancé (Sonnet, story mécanique) · 086e092f
 - 2026-12-29 14:35 · S1 · CI · verte · 5561de94
 - 2026-12-29 14:35 · S1 · fusion · PR #327 MERGED · 27354291
+- 2026-12-29 14:35 · S1 · recette · à faire par Anaël : saisir la clé OpenRouter dans l’onglet LLM sans variable ni registre, vérifier la carte Décision · -
