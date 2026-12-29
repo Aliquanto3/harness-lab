@@ -12,7 +12,7 @@ Spec : `_bmad-output/specs/spec-harness-lab-retours-2026-12-29/` (`SPEC.md`, `st
 | Dans le run | Lot S (S1 à S37) | S15 sous condition du verdict de S14 |
 | Hors run | Lots J à Q, lot I | en pause, état archivé |
 
-Au plus 3 stories en développement à la fois (consigne d'Anaël) ; 5 agents actifs au plus ; un seul E2E à la fois.
+Au plus 5 stories en développement à la fois (accord d'Anaël du 2026-12-29 ; 3 si la RAM libre passe sous 6 Go ou si le processeur reste au-delà de 90 %) ; 8 agents actifs au plus ; un seul E2E à la fois.
 
 ## Règles
 
@@ -35,7 +35,7 @@ Ceux du SPEC, section « Contrats partagés ».
 
 ## Brief
 
-- **Tâche du run** : lancer le run autonome du lot S (37 stories, V0 à V9), 3 stories au plus en développement, fiche de S34 relue avant son code, J à Q en pause, arrêt seulement pour une décision ou une ressource, avec notification.
+- **Tâche du run** : lancer le run autonome du lot S (37 stories, V0 à V9), 5 stories au plus en développement (3 au départ), fiche de S34 relue avant son code, J à Q en pause, arrêt seulement pour une décision ou une ressource, avec notification.
 - **Reprise** : relire ce fichier, `../hl-outils/consignes.md`, puis `gh pr list` et `git worktree list`.
 
 ## Sprint 1 — Lot S
@@ -121,3 +121,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:00 · S37 · second-avis · 1 medium (outil MCP autorisé puis refusé par la politique : deux lignes contradictoires), 1 low ; revue lancée (Opus) · 0e97d3b9
 - 2026-12-29 15:05 · Z1 · CI · verte · 4550d5eb
 - 2026-12-29 15:05 · Z1 · fusion · PR #331 MERGED · 08d3accf
+- 2026-12-29 15:11 · run · décision · Anaël : 5 stories en développement ; 8 agents au plus ; 12,7 Go libres, processeur 35 à 61 % · 08d3accf
