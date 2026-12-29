@@ -164,3 +164,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:48 · S9 · PR · #337 ouverte, second avis lancé (Haiku) · e670593e
 - 2026-12-29 15:48 · Z2 · dev · correctif installateur lancé (Sonnet) · d2fe82e2
 - 2026-12-29 15:49 · S32 · dev · fini, 150 vérifications E2E, 133 tests ciblés ; test_mcp_lab et test_rag_mcp complets à rejouer en revue · be727fd8
+- 2026-12-29 15:49 · S32 · PR · #338 ouverte, second avis lancé (Haiku) · be727fd8
