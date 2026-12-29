@@ -437,7 +437,7 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   compteurs : tokens, caractères et identifiants (« N nombres entre 0 et … »). Quand le modèle
   demande un token de début de texte (Gemma, Llama), une phrase le nomme : l'OUTPUT le lit avant
   ces tokens. Le texte du champ et les réglages de l'OUTPUT sont gardés par le navigateur.
-- **TRANSFORMATION.** Cinq pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
+- **TRANSFORMATION.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
   valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
   la capitale de la France, de l'Italie, de l'Espagne. Rien n'y est calculé en direct, et changer
   de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
@@ -450,8 +450,13 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
      intermédiaires sont ajoutées pour la page : le modèle ne lit la fiche qu'à la fin.
   5. **Le test** : on cache le pays, ou « ville », à une seule couche ; une barre par couche
      donne la probabilité finale de la bonne réponse.
-  Le tout premier token, qui reçoit à cette couche la plus grande part du regard dans les trois
-  phrases, est laissé de côté dans le dessin et dans les pourcentages.
+  6. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
+     vitesses. Il ralentit aux couches 25 et 27 ; à la fin, le mot trouvé rejoint la phrase.
+
+  Le tout premier token, qui reçoit à la couche 27 la plus grande part du regard dans les trois
+  phrases, est laissé de côté dans le dessin et dans les pourcentages. Sous l'étape, « Pour aller
+  plus loin », replié, donne les vrais noms (« attention », « Transformer »), leur origine et leurs
+  usages hors du texte, avec leurs sources.
 - **OUTPUT.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
   - **Logits** : le vecteur du dernier token est comparé à chaque token du vocabulaire ; les
     six candidats les plus probables après la fin du texte, en barres, avec leur probabilité.
