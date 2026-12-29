@@ -1,0 +1,17 @@
+{
+ "id": "ministral-3-3b",
+ "label": "Ministral 3 3B Instruct",
+ "file": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+ "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+ "size": 2147023008,
+ "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+ "license": "apache-2.0",
+ "date": "2026-12-29",
+ "llama_cpp_python": "0.3.35",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+ "logical_cpus": 16,
+ "free_before_mb": 19065,
+ "error": "chargement refusé, vocabulary: invalid gguf type for tokenizer.ggml.scores",
+ "sha256_s": 1.38
+}
