@@ -127,3 +127,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:11 · S37 · review · passe 1 (Opus) : 1 medium et 2 low corrigés, 92 vérifications E2E ; règle : un envoi retenu par la démonstration n’est jamais « bloqué » ; fiche S34 § 2.1 point 9 à corriger avant son code · 12707e47
 - 2026-12-29 15:11 · S12 · dev · fini, 102 tests, essai réel Windows ; pyproject et uv.lock reçoivent des métadonnées de la roue spaCy, sans dépendance nouvelle ; critère 2 : la base exige aussi GitHub Releases (llama-cpp-python) sur un poste neuf · 457db454
 - 2026-12-29 15:12 · S12 · PR · #333 ouverte, second avis lancé (Haiku) · 457db454
+- 2026-12-29 15:12 · S32 · dev · lancé (Opus) · 08d3accf
