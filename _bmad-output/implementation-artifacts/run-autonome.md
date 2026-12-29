@@ -369,3 +369,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:19 · S6 · fusion · PR #358 MERGED · 63cb23d2
 - 2026-12-29 21:25 · S18 · dev · fini, 74 à 89 mots par détail (192 à 210 avant), 76 vérifications E2E, 0 échec · 982ee358
 - 2026-12-29 21:25 · S18 · PR · #361 ouverte, second avis lancé (Haiku) · 982ee358
+- 2026-12-29 21:28 · S18 · review · second avis : 1 medium (jeton Hugging Face moins clair), 5 low ; passe 1 lancée (Opus) · 982ee358
