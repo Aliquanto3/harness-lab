@@ -523,8 +523,10 @@ def test_three_sheets_to_read_first_come_first_in_the_listing(lang):
     assert first == ["dense", "hybrid", "long_context"]
     assert all(a["available"] for a in body["architectures"] if a["first_read_text"])
     assert body["texts"]["first_reads_title_text"] and body["texts"]["first_reads_hint_text"]
+    # S31: a mention on the three buttons (and in their sheet), no longer a group of their own.
     script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
-    assert script.index("first_reads_title_text") < script.index("components_title_text")
+    assert "if (sheet.first) button.append(" in script
+    assert 'tx("first_reads_title_text")' in script and "rag-sh-first-item" not in script
 
 
 def test_exactly_three_sheets_to_read_first():
@@ -581,3 +583,75 @@ def test_attack_tab_has_no_raw_browser_control():
     assert 'role="radio' not in panel and '"role", "radio"' not in scripts
     common = (STATIC / "rag-attack-common.js").read_text(encoding="utf-8")
     assert ".title" not in common and "origin-note" in common
+
+
+# ---------- S31: the grid by family, the filter, the dialog ----------
+
+
+def every_sheet(body: dict) -> list[tuple[str, str]]:
+    """(name, family) of every sheet the listing serves."""
+    return (
+        [(a["id"], a["family"]) for a in body["architectures"]]
+        + [(c["key"], c["family"]) for c in body["components"]]
+        + [(s["id"], s["family"]) for s in body["state_of_art"]["sheets"]]
+    )
+
+
+def unfiled(body: dict) -> list[str]:
+    families = {f["id"] for f in body["families"]}
+    return [name for name, family in every_sheet(body) if family not in families]
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_sheet_is_filed_once_in_a_family(lang):
+    body = sheets.listing(lang)
+    assert not unfiled(body), f"sheet without a family: {unfiled(body)}"
+    names = [name for name, _ in every_sheet(body)]
+    assert len(names) == len(set(names))
+    assert len(names) == len(lab_components()) + len(erasure.ARCHITECTURES) + len(
+        raw(lang)["g4_state_of_art"]["sheets"]
+    )
+    assert [f["id"] for f in body["families"]] == list(sheets.FAMILIES)
+    assert [f["label_text"] for f in body["families"]] == [
+        raw(lang)["texts"]["families"][f] for f in sheets.FAMILIES
+    ]
+    assert {family for _, family in every_sheet(body)} == set(sheets.FAMILIES)
+
+
+def test_the_french_families_are_those_of_the_mockup():
+    assert [f["label_text"] for f in sheets.listing("fr")["families"]] == [
+        "Architectures",
+        "Préparer les documents",
+        "Comprendre la question",
+        "Chercher et trier",
+        "Composer le prompt",
+        "Répondre et vérifier",
+        "Autour des agents",
+    ]
+
+
+def test_the_family_of_a_component_is_that_of_its_stage():
+    family = dict(every_sheet(sheets.listing("fr")))
+    assert family["chunking.semantic"] == "prepare"
+    assert family["router.cloud"] == "question"
+    assert family["passage_filter.cloud"] == "search"
+    assert family["context.raptor_search"] == "prompt"
+    assert family["grounding_check.cloud"] == "answer"
+    assert family["graphrag"] == "architectures"
+    assert family["memory_poisoning"] == "agents"
+
+
+def test_a_sheet_without_a_family_is_named(monkeypatch):
+    monkeypatch.delitem(sheets.FAMILY_OF_KIND, "fusion")
+    assert unfiled(sheets.listing("fr")) == ["fusion.rrf"]
+
+
+def test_the_page_opens_a_sheet_in_a_dialog_outside_the_panels():
+    html = (STATIC / "rag.html").read_text(encoding="utf-8")
+    assert html.count("<dialog") == 1
+    dialog = html.index('id="rag-sh-dialog"')
+    assert dialog > html.index('id="rag-sh-list"') and 'id="rag-sh-sheet"' in html[dialog:]
+    assert 'id="rag-sh-count" role="status"' in html
+    script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
+    assert "showModal()" in script
+    assert "detail-drawer" not in script
