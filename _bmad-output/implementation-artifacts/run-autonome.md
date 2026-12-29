@@ -243,3 +243,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:30 · S34 · CI · verte · 226bd4e5
 - 2026-12-29 17:30 · S34 · fusion · PR #342 MERGED · f2335567
 - 2026-12-29 17:33 · S33 · dev · fini, 163 vérifications E2E, 0 échec · 724b5fe9
+- 2026-12-29 17:33 · S33 · PR · #346 ouverte, second avis lancé (Haiku) · 724b5fe9
