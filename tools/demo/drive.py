@@ -27,7 +27,7 @@ VIEWPORT = {"width": 1600, "height": 900}  # compose.py's highlight boxes are in
 # The elements compose.py frames on the Atelier LLM, measured on each screenshot
 LAB_BOXES = {
     "chips": "#token-chips > li",
-    "facts": "#transfo-facts",
+    "facts": "#transfo-source",
     "logits": "#part-logits .llm-output-logits-main",
     "token": "#part-token",
 }
@@ -230,7 +230,7 @@ def llm_sequence(page: Page, folder: Path) -> None:
     rec.hold("input_ids", 1.5)
     scroll_to(rec, "stage-transfo", "transfo_scroll")
     rec.hold("transfo_embedding", 1.5)
-    next_step(page, "transfo-stepper")  # first layer: the tokens look at each other
+    page.locator("#transfo-next").click()  # the last word looks at the others
     rec.hold("transfo_attention", 1.5)
     scroll_to(rec, "stage-output", "output_scroll")
     rec.hold("output_logits", 1.5)

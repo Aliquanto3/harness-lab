@@ -421,12 +421,12 @@ Le premier sous-onglet suit d'abord la boucle du modèle en trois étapes empil�
 tenant dans l'écran : **1. INPUT** (le texte devient des nombres), **2. TRANSFORMATION** (les nombres
 traversent les couches du modèle) et **3. OUTPUT** (du vecteur au token suivant). L'étiquette
 de chaque étape dit ce qu'elle montre : « Réel · tokenizer du modèle » et « Réel · probabilités
-et tirage » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Illustratif · vraies
-dimensions » pour la TRANSFORMATION, toujours, et « Exemple · tokens d'illustration » ou
+et tirage » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Mesuré à l'avance · pas
+en direct » pour la TRANSFORMATION, toujours, et « Exemple · tokens d'illustration » ou
 « Exemple · probabilités d'illustration » quand l'INPUT ou l'OUTPUT montre un exemple (voir plus
-bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans son en-tête, et « Tout montrer » (INPUT,
-TRANSFORMATION) ou « Suivre le direct » (OUTPUT) pour aller au dernier pas ; la légende sous
-l'étape explique le pas affiché. L'INPUT, l'OUTPUT, l'étape 4 et les sections A à C ont leur encadré
+bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans l'en-tête de l'INPUT et de l'OUTPUT, avec
+« Tout montrer » (INPUT) ou « Suivre le direct » (OUTPUT) pour aller au dernier pas ; la légende
+sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons. L'INPUT, l'OUTPUT, l'étape 4 et les sections A à C ont leur encadré
 « Les questions que vous vous posez ».
 
 - **INPUT.** « Découper en tokens » découpe le texte du champ « Texte à découper » (2 000
@@ -437,20 +437,21 @@ l'étape explique le pas affiché. L'INPUT, l'OUTPUT, l'étape 4 et les sections
   compteurs : tokens, caractères et identifiants (« N nombres entre 0 et … »). Quand le modèle
   demande un token de début de texte (Gemma, Llama), une phrase le nomme : l'OUTPUT le lit avant
   ces tokens. Le texte du champ et les réglages de l'OUTPUT sont gardés par le navigateur.
-- **TRANSFORMATION.** Le moteur n'expose ni les poids d'attention ni les états cachés : le
-  schéma est illustratif. Il dessine les derniers tokens de l'INPUT (5 au plus), 8 nombres par
-  vecteur et une poignée de neurones, en sept pas : les embeddings (chaque identifiant va
-  chercher sa ligne de la table d'embedding), l'attention puis le MLP de la couche 1, ceux de la
-  couche 2, « … et ainsi de suite, couche après couche », puis le vecteur du dernier token, qui
-  part vers l'OUTPUT. Le panneau « En vrai, pour … » donne les vraies dimensions du modèle
-  (largeur des vecteurs, table d'embedding, couches, têtes d'attention, MLP, experts), lues par
-  llama.cpp, dans l'en-tête GGUF, ou données par llama-server, et la pile des couches suit le
-  pas affiché. Pour un modèle hybride (des couches récurrentes, comme Qwen3.5) ou à mélange
-  d'experts (MoE), un bandeau « ⚠ Schéma simplifié, inexact pour cette architecture. » dit en
-  quoi il s'écarte du schéma. Une architecture non lue (un modèle servi, un en-tête illisible)
-  est dessinée en transformeur dense, et la page le dit ; des dimensions inconnues (un modèle
-  cloud) s'affichent « inconnue », avec la raison. Avant tout découpage, le schéma dessine les
-  tokens de l'exemple (voir plus bas).
+- **TRANSFORMATION.** Cinq pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
+  valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
+  la capitale de la France, de l'Italie, de l'Espagne. Rien n'y est calculé en direct, et changer
+  de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
+  1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
+     qui se ressemblent.
+  2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
+     des mots précédents. Plus le trait est épais, plus elle en prend ; le plus épais vient du pays.
+  3. **Calculer** : la fiche se complète seule. Avec l'Italie, c'est ce geste qui met Rome en tête.
+  4. **28 fois** : cliquez une couche pour lire la fiche à cet endroit. Ces lectures
+     intermédiaires sont ajoutées pour la page : le modèle ne lit la fiche qu'à la fin.
+  5. **Le test** : on cache le pays, ou « ville », à une seule couche ; une barre par couche
+     donne la probabilité finale de la bonne réponse.
+  Le tout premier token, qui reçoit à cette couche la plus grande part du regard dans les trois
+  phrases, est laissé de côté dans le dessin et dans les pourcentages.
 - **OUTPUT.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
   - **Logits** : le vecteur du dernier token est comparé à chaque token du vocabulaire ; les
     six candidats les plus probables après la fin du texte, en barres, avec leur probabilité.
