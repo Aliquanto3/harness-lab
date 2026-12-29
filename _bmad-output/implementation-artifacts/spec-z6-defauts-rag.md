@@ -23,4 +23,5 @@ Complexité : 0 constat (`rag_lab_state` parcourt le journal une fois de plus, �
 - Nit, low, second avis, corrigé : `r.check(True, …)` et attente en double dans `rag_lab_rights`.
 - Nit, low, second avis, rejeté : risque de la fiche S30, déjà accepté par l'orchestrateur.
 - Nit, low, second avis, corrigé : sélecteur `data-architecture` échappé (`CSS.escape`) ; les identifiants viennent du serveur, sans risque réel.
+- Pre-existing, low, revue, corrigé (test) : dans `rag_lab`, « après rechargement » ne rechargeait pas la page (même adresse, même ancre) et lisait sans attendre la copie de travail : un échec sur deux parcours. La page est vraiment rechargée.
 - Pre-existing, hors de ce lot : phrase française sur `/llm` (E2E `annex_language`).

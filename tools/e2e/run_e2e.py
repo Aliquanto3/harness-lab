@@ -24060,11 +24060,14 @@ def _rag_lab_costs(r: Run) -> None:
     page.click("#rag-copy-apply")
     expect(page.locator("#rag-copy-error")).to_contain_text("existe déjà", timeout=5000)
     page.click("#rag-copy-cancel")
-    # After a reload: the last update's card and the copy are still there.
+    # After a reload: the last update's card and the copy are still there. `goto` on the same
+    # `#build` stays in the document: reloaded for good.
+    page.reload()
     _goto_rag_lab(r)
     expect(page.locator('#rag-cost-cards [data-phase="update"] .rag-cost-op')).to_contain_text(
         "doc_atelier", timeout=5000
     )
+    expect(page.locator("#rag-copy-info")).to_contain_text("1 ajouté", timeout=5000)
     r.check(
         "1 ajouté" in page.locator("#rag-copy-info").inner_text()
         and "1 supprimé" in page.locator("#rag-copy-info").inner_text(),
