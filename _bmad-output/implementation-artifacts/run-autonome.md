@@ -112,3 +112,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:49 · Z1 · second-avis · 0 medium, 3 low : fusion à la CI verte · 4550d5eb
 - 2026-12-29 14:50 · S23 · review · contrôle du correctif (Haiku) : 0 medium · 74c8965d
 - 2026-12-29 14:56 · S37 · dev · fini, 823 tests ciblés, 92 vérifications E2E · 0e97d3b9
+- 2026-12-29 14:56 · S37 · PR · #332 ouverte, second avis lancé (Haiku) · 0e97d3b9
