@@ -74,3 +74,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:10 · S16 · review · lancé (Opus) · 928efbdb
 - 2026-12-29 14:10 · S1 · second-avis · 0 medium, 4 low · 22bf26b8
 - 2026-12-29 14:10 · S1 · review · lancé (Opus) · 22bf26b8
+- 2026-12-29 14:13 · S2 · dev · fini : Q8_0 retenu (378 Mo), Q4_K_M écarté (Paris 87 % contre 77 %, Rome 30 % contre 18 %) ; 56 tests · 70af736c
