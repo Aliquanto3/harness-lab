@@ -210,3 +210,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:22 · S14 · attente · mesure de Prompt Guard à lancer par Anaël (S15 en dépend) · -
 - 2026-12-29 16:23 · S19 · review · contrôle des correctifs : 1 medium probable (fichier verrouillé sous Windows pendant son empreinte), 3 low ; à corriger avec la réponse d’Anaël, avant fusion · 102f062d
 - 2026-12-29 16:26 · S32 · CI · verte · 2ff21ddb
+- 2026-12-29 16:26 · S32 · fusion · PR #338 MERGED · 6cb041f2
