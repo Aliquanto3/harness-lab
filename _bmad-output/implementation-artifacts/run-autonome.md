@@ -430,3 +430,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:42 · S8 · fusion · PR #366 MERGED · 7bf2d08b
 - 2026-12-29 23:42 · Z7 · dev · petit lot final lancé (Sonnet, hl-w1) : 7 défauts · 7bf2d08b
 - 2026-12-29 23:44 · S14 · mesure d'Anaël reçue · verdict « remplacer » : Prompt Guard 2/40 injections françaises, NeuralTrust INT8 31/40, 3/120 fausses alertes chacun · S15 débloquée
+- 2026-12-29 23:45 · S15 · décision d'Anaël (2026-12-29) · publication autorisée du modèle allégé sur le dépôt public Hugging Face Ali-quanto/prompt-guard-oss-small-int8 (modèle, tokeniseur, licence MIT, fiche)
