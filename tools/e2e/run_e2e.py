@@ -11262,6 +11262,13 @@ def _goto_annex(r: Run, name: str) -> None:
 def _annex_page(r: Run, lang: str, name: str) -> None:
     _goto_annex(r, name)
     left = _annex_french_left(r, lang)
+    if name == "rag":
+        label = r.page.locator("#rag-eval-table-box").get_attribute("aria-label")
+        r.check(
+            label == {"en": "Table", "de": "Tabelle"}[lang],
+            f"{lang} : /rag, le tableau d'Évaluer est nommé dans la langue",
+            str(label),
+        )
     if name == "llm":  # S4: the second sub-tab too
         _lab_tab(r.page, "around")
         left += _annex_french_left(r, lang)
@@ -19143,11 +19150,66 @@ def s_rag_lab(r: Run) -> None:
     page.on("pageerror", listener)
     try:
         _rag_lab(r, errors)
+        _rag_lab_narrow(r)
     finally:
         page.remove_listener("pageerror", listener)
         if page.locator("#theme-picker").count():
             _pick_theme(page, "system")
         r.goto_app()
+
+
+def _rag_lab_narrow(r: Run) -> None:
+    """Z6: « 1 Construire » at 390 px, normal and in projection: the page does not scroll
+    sideways, the views do in their frame, reached and scrolled by the keyboard; the step
+    numbers stay round."""
+    page = r.page
+    _goto_rag_lab(r)
+    frame = page.locator("#rag-views-frame")
+    expect(frame).not_to_have_attribute("tabindex", "0")
+    try:
+        for projection in (False, True):
+            page.set_viewport_size({"width": 1280, "height": 800})
+            if projection:
+                _toggle_projection(page)
+            page.set_viewport_size({"width": 390, "height": 800})
+            mode = "projection" if projection else "normal"
+            expect(frame).to_have_attribute("tabindex", "0", timeout=5000)
+            width = page.evaluate("() => document.documentElement.scrollWidth")
+            focus = page.evaluate(
+                "() => [document.getElementById('rag-focus').getBoundingClientRect().width,"
+                " document.getElementById('rag-views-frame').clientWidth]"
+            )
+            frame.evaluate("e => { e.scrollLeft = 0; }")
+            frame.focus()
+            page.keyboard.press("ArrowRight")
+            page.wait_for_function(
+                "() => document.getElementById('rag-views-frame').scrollLeft > 0"
+            )
+            frame.evaluate("e => { e.scrollLeft = e.scrollWidth; }")
+            cut = page.evaluate(
+                "() => document.getElementById('rag-views-frame').getBoundingClientRect().left"
+                " - document.getElementById('rag-focus').getBoundingClientRect().left"
+            )
+            r.check(
+                width <= 390 and focus[0] <= focus[1] and cut <= 1,
+                f"390 px, {mode} : la page ne déborde pas, les vues défilent au clavier dans leur"
+                " cadre, le focus y tient",
+                f"{width} · {focus} · {cut}",
+            )
+            pills = page.locator(".rag-chain-number:visible, .rag-step:visible").evaluate_all(
+                "els => els.map(e => [e.offsetWidth, e.offsetHeight])"
+            )
+            r.check(
+                bool(pills) and all(w == h for w, h in pills),
+                f"390 px, {mode} : les pastilles des numéros d'étape restent rondes",
+                str(pills),
+            )
+            r.shot(f"90-rag-construire-390-{mode}", full_page=True)
+    finally:
+        page.set_viewport_size({"width": 1280, "height": 800})
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
 
 
 # K12: two fixed snapshots, as `snapshotOf` keeps them (rag-compare.js), drawn by `stepsView`
@@ -20268,6 +20330,8 @@ def _rag_eval_exercise(r: Run) -> None:
         and page.locator("#rag-panel-evaluate .rag-eval-hidden").count() == 0
         and "Les deux juges sont d'accord" in result.inner_text(),
         "Évaluer : les trois réponses données, tableau et moyennes sont complets",
+        f"{told(covered)} · {judges_means.count()} · "
+        f"{page.locator('#rag-panel-evaluate .rag-eval-hidden').count()} · {result.inner_text()[:300]}",
     )
     page.click("#rag-eval-traps-box > summary")
     encart = page.inner_text("#rag-eval-encart")
@@ -20387,6 +20451,11 @@ def s_rag_lab_evaluate(r: Run) -> None:
         )
         buttons.nth(0).click()
         expect(page.locator("#rag-eval-trap .rag-eval-trap-verdict")).to_have_count(2, timeout=5000)
+        r.check(
+            page.locator("#rag-eval-trap .rag-badge").text_content()
+            == "Cas écrit à la main pour la démonstration, aucun appel au modèle",
+            "piège : un cas écrit à la main n'est pas dit enregistré",
+        )
         buttons.nth(1).click()
         expect(page.locator("#rag-eval-trap")).to_contain_text("la température", timeout=5000)
         buttons.nth(3).click()
@@ -20936,6 +21005,9 @@ def s_rag_lab_rights(r: Run) -> None:
             "question sur le code : plus de passage, mais les copies contiennent encore le code",
         )
         page.locator('#rag-era-rebuild [data-architecture="graphrag"]').click()
+        expect(row("graph_communities")).to_contain_text("avec le code : 0", timeout=10_000)
+        expect(page.locator('#rag-era-rebuild [data-architecture="graphrag"]')).to_be_focused()
+        r.check(True, "Reconstruire : le focus reste sur le bouton pressé, redessiné")
         # GraphRAG (story 13) measures its places: rebuilt in memory, the code is gone.
         expect(row("graph_communities")).to_contain_text("avec le code : 0", timeout=10_000)
         r.check(
@@ -21101,6 +21173,12 @@ def _sheet_dialog(r: Run) -> None:
         expect(dialog).to_be_visible()
         page.mouse.wheel(0, -2000)
         page.wait_for_timeout(600)  # the wheel scrolls smoothly: let it end
+        # The focus comes back at once (the dialog), the scroll in the `close` event, queued for
+        # the next frame: wait for it. Added after the page's listener, so it runs after it.
+        page.evaluate(
+            "() => { window.__closed = false; document.getElementById('rag-sh-dialog')"
+            ".addEventListener('close', () => { window.__closed = true; }, { once: true }); }"
+        )
         if way == "Échap":
             page.keyboard.press("Escape")
         elif way == "bouton Fermer":
@@ -21108,6 +21186,7 @@ def _sheet_dialog(r: Run) -> None:
         else:
             page.mouse.click(5, 5)
         expect(dialog).to_be_hidden()
+        page.wait_for_function("() => window.__closed")
         expect(button).to_be_focused()
         after = page.evaluate("() => window.scrollY")
         r.check(after == before, f"{way} : focus et défilement rendus", f"{before} -> {after}")

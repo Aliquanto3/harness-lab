@@ -1477,7 +1477,8 @@ body.rag-page {
 }
 
 .rag-prepared select {
-  max-width: 22rem;
+  min-width: 0;
+  max-width: min(22rem, 100%);
 }
 
 .rag-badge {
@@ -2682,6 +2683,30 @@ body.rag-page {
 .rag-other-models {
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink);
+}
+
+/* Z6: on a narrow page the sequence and the architecture scroll in their frame; the focus keeps
+   the frame's width. */
+@media (width < 900px) {
+  .rag-views-frame {
+    overflow-x: auto;
+    container-type: inline-size;
+  }
+
+  /* As wide as its columns: the sticky focus is held inside this box. */
+  .rag-views {
+    min-width: min-content;
+    grid-template-columns: minmax(min(18rem, 100cqw), 1fr) 4rem minmax(14rem, 0.8fr);
+  }
+
+  .rag-focus {
+    position: sticky;
+    left: 0;
+    justify-self: start;
+    box-sizing: border-box;
+    width: min(100%, 100cqw);
+    min-width: 0;
+  }
 }
 
 /* S36: where the chain stands, above the views. */

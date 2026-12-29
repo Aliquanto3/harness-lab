@@ -1603,6 +1603,8 @@ llm:
   distribution_list: "Kandidaten des gewählten Tokens"
 
 rag:
+  eval_table: "Tabelle"
+  views_frame: "Ablauf und Architektur"
   other_models_link:
     label: "In Weitere Modelle ansehen"
     label_for: "In Weitere Modelle ansehen: {model}"

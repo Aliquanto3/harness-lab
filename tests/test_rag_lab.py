@@ -986,6 +986,16 @@ def test_state_catalog_default_chain_and_last_run(index):
     assert len(state["last_run"]) == len([e for e in events if e.kind.startswith("rag_lab_")])
 
 
+def test_a_run_made_before_a_language_change_is_not_drawn_again(index):
+    # Z6: its texts and excerpts are the former language's.
+    session, _ = ready(index)
+    run(session)
+    assert session.rag_lab_state()["last_run"]
+    session.set_language("en")
+    state = session.rag_lab_state()
+    assert state["last_run"] == [] and state["last_update"] == []
+
+
 def test_catalog_notes_say_what_a_run_would_meet(index):
     session, _ = lab_session(rerank_config(index))  # no model file, no reranker file
     index.unlink()

@@ -46,6 +46,7 @@ Branche à jour avec `origin/main` au SHA revu. Complexité : 0 constat.
 - Important, medium, second avis, corrigé : les cellules « Fidélité », « Pertinence » et « Précision du contexte » des trois questions étaient lisibles avant la réponse. Tous les verdicts de la ligne sont cachés. Les verdicts dans le JSON sont acceptés (voir « Fait »).
 - Important, medium, revue, corrigé : la ligne hybride de `q_fact_pwd` porte la même réponse que l'exercice et montrait ses verdicts.
 - Nit, low, second avis, corrigé en partie : la moyenne du juge local sur l'exactitude dense vaut 1, donc « oui » partout. Les moyennes et taux d'accord des juges sur l'architecture dense attendent les trois réponses. Les barres et les moyennes de la référence restent : elles ne donnent une réponse qu'en soustrayant les autres lignes du tableau.
+- Accepté par l'orchestrateur (Z6) : les moyennes du piège « Le juge change le classement » et la barre d'exactitude comprennent les questions de l'exercice. Aucun verdict n'est affiché, et il faudrait en soustraire une trentaine de lignes pour en retrouver un.
 - Nit, low, second avis, corrigé : une question enregistrée deux fois pour la même architecture est refusée au chargement.
 - Nit, low, second avis, corrigé : pièges, tableau et moyennes vérifiés avant la réponse, après, et après « Recommencer » (E2E `rag_lab_evaluate`).
 - Nit, low, second avis, corrigé : `todo.evaluate_text` retiré des trois langues et de `TodoTexts`.

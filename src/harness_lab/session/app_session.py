@@ -13347,6 +13347,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         with self._lock:
             state, reason_text = self.state, self.reason_text
         events = [e for e in journal.all_events() if e.seq <= tip]
+        # Z6: a run made before a change of language is not drawn again, its texts and its
+        # excerpts being the former language's.
+        changed = max((e.seq for e in events if e.kind == "language_changed"), default=0)
+        events = [e for e in events if e.seq > changed]
         return {
             "catalog": self._with_install_offers(catalog.payload()) if catalog else None,
             "default_pipeline": rag_lab.default_pipeline(self.cfg).model_dump(),

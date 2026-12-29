@@ -1603,6 +1603,8 @@ llm:
   distribution_list: "Candidates of the chosen token"
 
 rag:
+  eval_table: "Table"
+  views_frame: "Sequence and architecture"
   other_models_link:
     label: "See in Other models"
     label_for: "See in Other models: {model}"

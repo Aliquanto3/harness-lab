@@ -88,7 +88,11 @@ function drawRebuildButtons() {
   const erased = er.sentinel && (er.step === "erase" || er.step === "rebuild");
   $("rag-era-rebuild-box").hidden = !erased;
   $("rag-era-rebuild-title").textContent = t("rebuild_title_text");
-  $("rag-era-rebuild").replaceChildren(
+  const box = $("rag-era-rebuild");
+  // Z6: the buttons are drawn again: the keyboard's focus goes back on the one pressed, or on the
+  // switch when a failure took them all away.
+  const held = box.contains(document.activeElement) ? document.activeElement.dataset.architecture : null;
+  box.replaceChildren(
     ...er.body.architectures.map((a) => {
       const done = er.rebuilt.includes(a.id);
       const label = t("rebuild_text", { architecture: a.label_text }) + (done ? ` (${t("rebuilt_done_text")})` : "");
@@ -100,6 +104,7 @@ function drawRebuildButtons() {
       return button;
     }),
   );
+  if (held) (erased ? box.querySelector(`[data-architecture="${held}"]`) : $("rag-era-sentinel"))?.focus();
 }
 
 function rebuild(id) {

@@ -66,9 +66,9 @@ texts:
   annotation_human_text: Annotée par {by} le {on}
   provenance_constructed_text: Cas construit pour la démonstration (pas encore joué avec {local} et {cloud})
   provenance_recorded_text: Enregistré le {date} avec {local} et {cloud}
-  translated_text: Justifications traduites de l'enregistrement ({lang})
+  translated_text: Justifications traduites du jeu livré ({lang})
   session_source_text: Exécution de cette session
-  recorded_source_text: Jeu enregistré
+  recorded_source_text: Jeu livré
   question_col_text: Question
   architecture_col_text: Architecture
   roles:
@@ -132,7 +132,7 @@ texts:
       no_text: La réponse invente au lieu de refuser.
   summary:
     question_title_text: Question posée
-    question_recorded_text: Question du jeu enregistré (aucune exécution de cette session pour l'instant)
+    question_recorded_text: Question du jeu livré (aucune exécution de cette session pour l'instant)
     question_free_text: 'question libre, hors du jeu : les barres portent sur les questions du jeu'
     none_text: Aucune question à afficher.
   terms:
@@ -161,7 +161,7 @@ texts:
       génère.'
     local_title_text: Juge local
     cloud_title_text: Juge cloud
-    no_local_text: 'Aucun juge local admissible sur ce poste : seuls les cas enregistrés sont affichés.'
+    no_local_text: 'Aucun juge local admissible sur ce poste : seuls les cas livrés sont affichés.'
     cloud_choose_text: Choisir le juge cloud
     no_cloud_text: Aucun modèle cloud déclaré.
     rejected_text: 'écarté : {reason}'
@@ -170,7 +170,7 @@ texts:
     unknown_judge_text: famille inconnue, écarté par prudence
     unknown_generator_text: famille du modèle jugé inconnue, écarté par prudence
     no_grammar_text: pas de grammaire GBNF (Ollama)
-    no_key_text: 'pas de clé : les cas s''affichent depuis l''enregistrement'
+    no_key_text: 'pas de clé : les cas livrés restent affichés'
     cap_text: 'Plafond de dépense atteint ({spent} sur {cap}) : appel refusé avant envoi.'
     spend_text: 'Dépense cloud de la session : {spent} sur {cap}'
     no_generator_known_text: 'Le modèle qui a écrit cette exécution est inconnu : impossible de choisir
@@ -195,8 +195,9 @@ texts:
     title_text: Quatre pièges des juges
     locked_text: 'Ce piège donne les verdicts d''une question de l''exercice : « {question} » Répondez-y d''abord.'
     locked_button_text: Répondre à cette question
-    hint_text: 'Quatre cas livrés, rejoués depuis leur enregistrement : aucun modèle, aucun réseau.'
-    badge_text: Cas enregistré, aucun appel au modèle
+    hint_text: 'Quatre cas livrés avec l''application : aucun modèle, aucun réseau.'
+    badge_constructed_text: Cas écrit à la main pour la démonstration, aucun appel au modèle
+    badge_recorded_text: Cas enregistré, aucun appel au modèle
     failed_text: Piège introuvable.
     judge_says_text: '{judge} : {verdict}'
     answer_text: Réponse jugée
@@ -213,7 +214,7 @@ texts:
     ragas_text: 'Fidélité au sens de Ragas : affirmations soutenues par le contexte / affirmations = {value}'
     deepeval_text: 'Fidélité au sens de DeepEval : affirmations non contredites par le contexte / affirmations
       = {value}'
-    ranking_text: 'Classement recalculé à partir des verdicts enregistrés, moyenne de tous les verdicts
+    ranking_text: 'Classement recalculé à partir des verdicts livrés, moyenne de tous les verdicts
       du juge sur l''architecture :'
     rank_line_text: '{rank}. {preset} ({value}, n = {n})'
   sheet:

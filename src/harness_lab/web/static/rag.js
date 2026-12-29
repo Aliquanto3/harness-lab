@@ -2559,12 +2559,21 @@ function setSeqExpanded(on) {
   focused?.focus();
 }
 
+// Z6: the frame of the views takes a tab stop only while it has something to scroll to.
+function keepFrameReachable(frame) {
+  new ResizeObserver(() => {
+    if (frame.scrollWidth > frame.clientWidth) frame.tabIndex = 0;
+    else frame.removeAttribute("tabindex");
+  }).observe(frame);
+}
+
 async function main() {
   if (leaveForSecurity()) return; // before anything is asked
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const mode = stored(MODE_KEY);
   if (MODES.includes(mode)) store.mode = mode;
   wires = wireLayer($("rag-views"), drawWires);
+  keepFrameReachable($("rag-views-frame"));
   // The stepper before the legend, in « Dérouler »'s bar (its labels read now: after `ready`).
   stepper = createStepper($("rag-stepper"), { onShow: showFrame, total: () => sequence().length });
   $("rag-stepper").prepend(stepper.element);
