@@ -552,6 +552,23 @@ session:
       absent: "The witness model {label} is not on this workstation: the file {file} is missing in {folder}. Download it to run the calculation."
       damaged: "The witness model's file is damaged or not the expected one (different sha256): delete {path}, then download it again."
       load_failed: "The witness model {label} could not be loaded ({kind}). Run the calculation again; if it keeps failing, restart HarnessLab."
+    # S11: the witness's layers read on the learner's text (`session/llm_layers.py`). Never the text here.
+    layers:
+      label: "the reading of the layers"
+      done: "Text read: {token_count} of {limit} tokens at most."
+      too_long: "This text is {token_count} tokens long; the limit is {limit}. Shorten it in step 1: nothing was cut or read."
+      stopped: "Reading stopped."
+      none: "No text read yet."
+      failed: "The reading of the layers failed ({kind}). The measured sentences still work."
+      engine: "Reading the layers is unavailable: this engine does not give access to its computations. The measured sentences still work."
+      interface: "Reading the layers is unavailable: the engine (llama-cpp-python {version}) has changed and can no longer be read here ({detail}). The measured sentences still work."
+      weights: "Reading the layers is unavailable: this page cannot read the {detail} weights of this file. The measured sentences still work."
+      mismatch: "Reading the layers is unavailable until a restart: the control reading does not match the engine's output ({detail}), so nothing is shown. The measured sentences still work."
+      crashed: "Reading the layers is unavailable: the engine check ended abruptly (code {detail}). The measured sentences still work."
+      slow: "The engine check took more than {seconds} s: it was stopped and will run again the next time this step opens. The measured sentences still work."
+      context: "The engine could not open the reading ({detail}). Close some applications to free memory, then try again."
+      file: "The witness model's file has changed since it was loaded. Restart HarnessLab, then try again."
+      unreadable: "Reading the layers is unavailable: the witness model's file could not be read ({detail}). Another program may be using it, or it is incomplete: open this step again to retry. The measured sentences still work."
     content_invalid: "The LLM workshop's texts cannot be read (content/llm_lab.yaml): fix the file, then reload the page."
     content_invalid_effect: The “LLM workshop” page is still served without its texts.
     tokenizer:

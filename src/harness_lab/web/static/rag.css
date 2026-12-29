@@ -2375,7 +2375,7 @@ body.rag-page {
 
 .rag-eval-bar {
   display: grid;
-  grid-template-columns: minmax(10rem, 18rem) minmax(8rem, 1fr) 5rem;
+  grid-template-columns: minmax(10rem, 18rem) minmax(8rem, 1fr) 7rem;
   align-items: center;
   gap: var(--spacing-2);
 }
@@ -2399,6 +2399,88 @@ body.rag-page {
   color: var(--color-ink);
 }
 
+/* S30: the exercise, the two searches, the folds. */
+.rag-eval-ex {
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  color: var(--color-ink);
+}
+
+.rag-eval-ex-question {
+  margin: 0;
+  font-size: inherit;
+}
+
+.rag-eval-ex-question span {
+  display: block;
+  margin: 0;
+  font-weight: 400;
+}
+
+.rag-eval-ex-line {
+  margin: var(--spacing-2) 0;
+}
+
+.rag-eval-ex-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.rag-eval-ex-choices button[aria-pressed="true"] {
+  background: var(--color-primary-soft);
+  border: 2px solid var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.rag-eval-who-said {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--spacing-2);
+  margin: var(--spacing-3) 0 var(--spacing-2);
+  color: var(--color-ink);
+}
+
+.rag-eval-who-said div {
+  padding: var(--spacing-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-sm);
+}
+
+.rag-eval-who-said dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.rag-eval-ex-said {
+  margin: var(--spacing-1) 0;
+  color: var(--color-ink);
+}
+
+#rag-eval-ex-nav {
+  margin-top: var(--spacing-2);
+}
+
+.rag-eval-measure {
+  margin-top: var(--spacing-3);
+}
+
+.rag-eval-measure h3,
+.rag-eval-measure p {
+  margin: 0;
+}
+
+.rag-eval-encart {
+  margin: var(--spacing-3) 0 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--rounded-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+}
+
 .rag-eval-terms li {
   margin: var(--spacing-1) 0;
   color: var(--color-ink);
@@ -2410,6 +2492,17 @@ body.rag-page {
 
 .rag-eval-bar-few {
   grid-column: 1 / -1;
+}
+
+@media (width < 900px) {
+  /* The name above, the bar and its value below. */
+  .rag-eval-bar {
+    grid-template-columns: minmax(0, 1fr) 7rem;
+  }
+
+  .rag-eval-bar > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 /* D1 (K-02): an option that cannot act stays focusable (aria-disabled); its reason is written

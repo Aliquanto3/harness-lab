@@ -646,6 +646,22 @@ body.llm-page {
   gap: var(--spacing-2);
 }
 
+/* S11: a line of its own under the walk, only as tall as what it says. */
+.llm-transfo-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.llm-transfo-mine[hidden] {
+  display: none;
+}
+
+.llm-transfo-mine .llm-status {
+  margin: 0;
+}
+
 .llm-transfo-country .llm-label {
   margin: 0;
 }

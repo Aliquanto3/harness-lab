@@ -42,6 +42,7 @@ RAG_LAB_FASTEMBED = "rag_lab.fastembed"  # fastembed and onnxruntime, imported o
 RAG_LAB_CAG = "rag_lab.cag"
 RAG_LAB_JUDGE = "rag_lab.judge"  # V1.2 story 15: the Evaluate tab's local judge, loaded per call
 LLM_WITNESS = "llm_lab.witness"  # S3: the LLM workshop's witness model, beside the active one
+LLM_LAYERS = "llm_lab.layers"  # S11: a second context on the witness, the time of one reading
 GREENOPS_CODECARBON = "greenops.codecarbon"  # GreenOps: CodeCarbon, imported at first use
 _MIB = 1024**2
 

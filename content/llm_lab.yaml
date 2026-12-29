@@ -163,8 +163,8 @@ stages:
     # « fiche », « regarder », « calculer » ; les noms techniques n'apparaissent pas dans les pas.
     source_text: >-
       Valeurs mesurées à l'avance, le {date}, dans {modele}, le modèle témoin (fichier
-      {fichier}), sur trois phrases fixes. Rien n'est calculé en direct ici, et le modèle actif
-      n'y change rien.
+      {fichier}), sur trois phrases fixes. Rien n'est calculé en direct pour elles, et le modèle
+      actif n'y change rien.
     other_text_text: >-
       Le texte de l'étape 1 est différent : cette étape garde ses propres phrases, les seules
       mesurées à l'avance.
@@ -236,6 +236,32 @@ stages:
       king: "roi"
       blue: "bleu"
       bread: "pain"
+    # S11 : le texte de l'apprenant, lu sur ce PC. Ce que disent les lectures, sans conclusion.
+    mine:
+      tag_text: "Calculé sur ce PC · modèle témoin"
+      source_text: >-
+        Valeurs calculées sur ce PC, à {heure}, dans {modele}, le modèle témoin (fichier {fichier}),
+        sur votre texte.
+      try_text: "Essayer avec mon texte"
+      mine_text: "Mon texte"
+      checking_text: "Vérification du moteur…"
+      running_text: "Le modèle témoin lit votre texte, couche après couche…"
+      stop_text: "Arrêter"
+      empty_text: "L'étape 1 est vide : écrivez-y un texte de {limite} tokens au plus."
+      changed_text: "Le texte lu ici est {lu}. Celui de l'étape 1 est différent."
+      again_text: "Lire le texte de l'étape 1"
+      drawn_text: "Les tokens ajoutés à l'étape 3 ne sont pas lus ici : seul votre texte l'est."
+      head_text: "À la sortie, {mot} est en tête, à {p}."
+      settled_text: "Dans ces lectures, il est en tête depuis la couche {couche}."
+      last_only_text: "Dans ces lectures, il n'est en tête qu'à la dernière couche ({couche})."
+      changes_text:
+        one: "D'une couche à la suivante, le token en tête change {n} fois."
+        other: "D'une couche à la suivante, le token en tête change {n} fois."
+      note_text: >-
+        Elles sont souvent sans rapport avec le texte et ne disent pas ce que le modèle « pense ».
+      no_arc_text: >-
+        Pas de trait ici : le tout premier token est laissé de côté, et il ne reste rien à dessiner
+        avant {dernier}.
     steps:
       sheets:
         name_text: "Des fiches"
