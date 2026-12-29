@@ -158,3 +158,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:32 · S3 · review · passe 2 ciblée (Sonnet) : aucun constat, 155 tests verts ; fusion à la CI verte · de79cc55
 - 2026-12-29 15:36 · S17 · second-avis · 1 medium (raison « À installer » absente de la ligne), 2 low ; revue lancée (Opus) · 170a4bd0
 - 2026-12-29 15:38 · S12 · CI · verte · d0c6b1fe
+- 2026-12-29 15:38 · S12 · fusion · PR #333 MERGED · d2fe82e2

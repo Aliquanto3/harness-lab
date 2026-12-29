@@ -13,7 +13,7 @@ development_status:
   s9-transformation-cinq-premiers-pas: in-progress
   s10-transformation-film-aller-plus-loin: backlog
   s11-transformation-avec-texte-apprenant: backlog
-  s12-installation-complete-defaut-avec-repli: review
+  s12-installation-complete-defaut-avec-repli: done
   s13-installer-application-sans-ligne-commande: backlog
   s14-essai-garde-fou-injection-sans: in-progress
   s15-garde-fou-injection-sans-jeton: backlog
