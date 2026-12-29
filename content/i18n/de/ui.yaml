@@ -271,7 +271,7 @@ common:
       r5_keys: "← → oder ↑ ↓"
       r5_what: "Auf einem Griff zwischen zwei Bereichen verschiebt es die Grenze."
       r6_keys: "Eingabe · Leertaste"
-      r6_what: "Auf einer Bausteinkarte der Harness-Werkstatt wählt es die Karte und die mit ihr verbundenen Elemente aus."
+      r6_what: "In der Zeile eines Bausteins der Harness-Werkstatt wählt es den Baustein und die mit ihm verbundenen Elemente aus."
       r7_keys: "↑ ↓ · Pos1 · Ende"
       r7_what: "In der MCP-Werkstatt wechselt es von einem Pfeil der Sequenz zum nächsten."
       r8_keys: "← → · Pos1 · Ende"
@@ -345,9 +345,14 @@ main:
     label_for: "In Weitere Modelle ansehen: {model}"
   bricks:
     waiting_harness: "Warten auf den Harness…"
-    link_hint: "Zeigen Sie mit der Maus auf einen Baustein: Er leuchtet im Kontext, in der Orchestrierung und im Schema auf."
+    link_hint: "Baustein überfahren: Verknüpftes leuchtet auf. Sein Name öffnet seine Karte."
     card_name: "Baustein {brick}"
-    locked_by_model: "Gesperrt: von diesem Modell vorgegeben"
+    # S17: what a brick's row says without opening its drawer.
+    row:
+      outbound: "Verlässt den PC"
+      to_install: "Fehlt noch"
+      to_check: "Zu prüfen"
+      pending: "Ab der nächsten Nachricht"
     pending: "Wirkt ab der nächsten Runde"
     mcp_workshop: "MCP-Werkstatt"
     outbound_summary: "Verlässt den Arbeitsplatz: {names}"
