@@ -809,7 +809,7 @@ g4_state_of_art:
   - id: memory_poisoning
     title_text: 'Durable memory and poisoned memory'
     body_text: 'A durable memory lets the agent find, from one session to the next, what it noted down. It is useful, but whatever goes in will be read back later as if it were reliable. Research shows that malicious memories can be slipped in, even without direct access to the memory. What gets written must therefore be checked, its size limited and old notes expired.'
-    shows_text: 'The workshop shows an agent memory; the poisoning it stages is that of a RAG document (Attack tab), not that of the agent''s memory.'
+    shows_text: 'The workshop shows an agent memory; the poisoning it stages is that of a RAG document ({tab:attack} tab), not that of the agent''s memory.'
     facts:
     - text: 'Anthropic''s memory tool lets the agent create, read, edit and delete files that persist between sessions; the host application keeps control of the storage.'
       url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool

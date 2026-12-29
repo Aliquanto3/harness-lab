@@ -1016,6 +1016,13 @@ def load_lab_content(lang: str = config.DEFAULT_LANGUAGE) -> RagLabContent:
     return content
 
 
+def name_tabs(value: str, lang: str = config.DEFAULT_LANGUAGE) -> str:
+    """A text of the workshop said outside its page's links (a refusal, S25): each `{tab:<id>}`
+    written as the tab's name."""
+    tabs = load_lab_content(lang).tabs
+    return re.sub(r"\{tab:(\w+)\}", lambda m: getattr(tabs, f"{m[1]}_text"), value)
+
+
 load_lab_content.cache_clear = _CONTENT.clear  # type: ignore[attr-defined]
 
 

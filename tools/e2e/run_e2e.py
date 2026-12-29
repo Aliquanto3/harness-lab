@@ -16698,12 +16698,13 @@ async () => {
   const chips = await import('/static/tab-chip.js');
   const bar = document.createElement('div');
   bar.id = 's25-bar';
-  for (const id of ['discover', 'build', 'reference']) {
+  for (const id of ['discover', 'absent', 'build', 'reference']) {
     const tab = document.createElement('button');
     tab.type = 'button';
     tab.dataset.tab = id;
     tab.dataset.chipTone = 'accent';
     if (id === 'reference') tab.dataset.chip = '?';
+    tab.hidden = id === 'absent'; // takes no number (S27)
     tab.addEventListener('click', () => { bar.dataset.opened = id; });
     bar.append(tab);
   }
@@ -16736,7 +16737,7 @@ def s_rag_lab_compare_steps(r: Run) -> None:
 
     try:
         page.evaluate(_S25_BAR_JS)
-        names = page.locator("#s25-bar button").all_inner_texts()
+        names = page.locator("#s25-bar button:visible").all_inner_texts()
         said = page.locator("#s25-text").inner_text()
         page.locator("#s25-text .tab-go").first.click()
         r.check(
@@ -17965,6 +17966,14 @@ def s_rag_lab_sheets(r: Run) -> None:
             and page.locator("#rag-sh-sheet .rag-sh-source-list a").count() >= 1,
             "composant chunking.semantic : cinq blocs, « Pas encore mesuré », une source",
         )
+        # S25: a sheet which names a tab leads to it, under the bar's own number and name.
+        page.locator('#rag-sh-list [data-sheet-id="context.agent_loop"]').click()
+        link = page.locator('#rag-sh-sheet[data-sheet="component.context.agent_loop"] .tab-go')
+        expect(link).to_have_text("2 Comparer les exécutions", timeout=10_000)
+        link.click()
+        expect(page.locator("#rag-panel-compare")).to_be_visible()
+        expect(page.locator("#rag-tab-compare")).to_be_focused()
+        page.click("#rag-tab-sheets")
         # G4: seven state-of-the-art sheets, each with a dated fact, its https source and the date.
         art_entries = page.locator('#rag-sh-list [data-sheet-type="art"]')
         expect(art_entries).to_have_count(7, timeout=10_000)
@@ -18332,7 +18341,7 @@ def _rag_lab_tabs(r: Run) -> None:
     # S25: the run compared with itself is said, also after a reload; a pin without its run's
     # identifier (an older version) says nothing.
     page.click("#rag-tab-compare")
-    same = page.locator("#rag-cmp .rag-cmp-same")
+    same = page.locator("#rag-cmp-status[role=status] .rag-cmp-same")
     expect(same).to_have_text(
         "Vous comparez une exécution avec elle-même. Les deux colonnes seront identiques. "
         "Changez un réglage et relancez dans 1 Construire",
@@ -18372,7 +18381,7 @@ def _rag_lab_tabs(r: Run) -> None:
         and cmp_box.locator("[data-role=search] .rag-cmp-mark").count() == 0
         and cmp_box.locator('[data-role="costs"] .rag-cmp-cost').count() == 6
         and not cmp_box.locator(".rag-cmp-warning").count()
-        and not cmp_box.locator(".rag-cmp-same").count(),  # S25: two runs, even alike
+        and not page.locator(".rag-cmp-same").count(),  # S25: two runs, even alike
         "Comparer : épinglée et dernière exécution, mêmes passages pour la même question, 5 lignes",
         cmp_box.inner_text()[:240],
     )

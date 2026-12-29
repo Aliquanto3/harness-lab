@@ -335,6 +335,19 @@ export function stepsView(pinned, current) {
   return details;
 }
 
+// S25: the run compared with itself, said in a live region kept in the page (rag.html), written
+// only when it changes. A pin of an older version has no `run_key`: nothing is said.
+function renderSameRun(pinned, current) {
+  const box = $("rag-cmp-status");
+  const same = Boolean(pinned?.run_key && pinned.run_key === current?.run_key);
+  if (same === box.childElementCount > 0) return;
+  box.replaceChildren();
+  if (!same) return;
+  const note = linked("p", "rag-cmp-same", "compare.same_run_text");
+  note.prepend(el("strong", "", text("compare.same_run_title_text")), " ");
+  box.append(note);
+}
+
 function renderCompare() {
   const box = $("rag-cmp");
   if (!box || !store.content) return;
@@ -344,13 +357,8 @@ function renderCompare() {
   const heads = el("div", "rag-cmp-heads");
   heads.append(compareHead("pinned", pinned), compareHead("current", current));
   const parts = [heads];
+  renderSameRun(pinned, current);
   if (pinned && current) {
-    // S25: a pin of an older version has no `run_key`: nothing is said.
-    if (pinned.run_key && pinned.run_key === current.run_key) {
-      const same = linked("p", "rag-cmp-same", "compare.same_run_text");
-      same.prepend(el("strong", "", text("compare.same_run_title_text")), " ");
-      parts.unshift(same);
-    }
     if (pinned.question !== current.question) parts.push(el("p", "rag-note rag-cmp-warning", text("compare.other_question_text")));
     parts.push(passageRow("search", pinned, current), passageRow("context", pinned, current), decisionsRow(pinned, current), answerRow(pinned, current), costsRow(pinned, current), stepsView(pinned, current));
   } else {

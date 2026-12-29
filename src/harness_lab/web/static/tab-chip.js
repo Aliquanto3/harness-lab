@@ -6,6 +6,7 @@
 // - `data-chip="?"` on a tab: that mark instead of a number; the tab takes no number.
 // - `data-chip-tone` on a tab: its colour, `primary`, `accent`, `ok`, `harness`, `warning` or
 //   `neutral` (pages.css). The colour never carries the meaning alone: the mark and the name do.
+// - A tab with `hidden` takes no number: the others follow each other without a gap.
 //
 // API
 // - `labelTabs(bar, nameOf)`: writes every tab of the bar as pill + `nameOf(id)`. Call it
@@ -13,7 +14,7 @@
 // - `tabChip(bar, id)`: the pill alone.
 // - `withTabLinks(bar, template)`: the nodes of a text, each `{tab:<id>}` replaced by a button
 //   « pill name » which opens that tab and gives it the focus.
-// - `tabButton(bar, template)`: the whole text (« Aller à {tab:build} ») as one such button.
+// - `tabButton(bar, template)`: the whole text (« Aller à {tab:build} », one tab named) as one such button.
 
 const TOKEN = /\{tab:([\w-]+)\}/;
 
@@ -23,7 +24,7 @@ const tabOf = (bar, id) => tabsOf(bar).find((tab) => tab.dataset.tab === id) ?? 
 function markOf(bar, id) {
   let number = Number(bar.dataset.firstNumber ?? 1);
   for (const tab of tabsOf(bar)) {
-    const mark = tab.dataset.chip ?? String(number++);
+    const mark = tab.dataset.chip ?? (tab.hidden ? "" : String(number++));
     if (tab.dataset.tab === id) return mark;
   }
   return "";

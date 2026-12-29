@@ -3,6 +3,7 @@
 // sheets`): the page asks for a sheet, receives it, draws it. Nothing is computed here. A level states
 // an exposure in a word and a chip, never a verdict. Every text is drawn as text (`textContent`).
 
+import { withTabLinks } from "./tab-chip.js";
 import { t } from "./i18n.js";
 import { $, el, registerTab } from "./rag.js";
 import { whileLoading } from "./rag-loading.js";
@@ -107,7 +108,7 @@ function artNodes(art, sheet) {
   if (sheet.shows_text) {
     const shows = el("section", "rag-sh-block");
     shows.dataset.block = "art-shows";
-    shows.append(el("h4", "rag-sh-block-title", art.shows_title_text), el("p", "", sheet.shows_text));
+    shows.append(el("h4", "rag-sh-block-title", art.shows_title_text), linked(sheet.shows_text));
     nodes.push(shows);
   }
   nodes.push(el("p", "rag-note", `${art.consulted_label_text} ${art.consulted_on}`));
@@ -172,11 +173,18 @@ function sourcesNode(sheet) {
   return wrap;
 }
 
+// S25: a text which names a tab (`{tab:compare}`), the name clickable.
+function linked(value) {
+  const node = el("p");
+  node.append(...withTabLinks($("rag-tabs"), value));
+  return node;
+}
+
 function fiveBlocks(sheet) {
   return [
     block("purpose", el("p", "", sheet.purpose_text)),
     block("when", el("p", "", sheet.when_text)),
-    block("cost", el("p", "", sheet.cost_text)),
+    block("cost", linked(sheet.cost_text)),
     block("literature", el("p", "", sheet.literature_text), sourcesNode(sheet)),
     block("bench", el("p", "", sheet.bench_text || tx("bench_empty_text"))),
   ];

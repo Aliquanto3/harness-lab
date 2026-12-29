@@ -1647,6 +1647,22 @@ def test_the_tabs_names_come_from_the_bar(lang):
         assert content.tabs.build_text not in text, text
 
 
+@pytest.mark.parametrize("folder", ["content", "content/i18n/en", "content/i18n/de"])
+def test_every_tab_named_by_a_text_is_in_the_bar(folder):
+    """A `{tab:<id>}` whose tab left the bar would show its raw id. The texts outside Comparer
+    which name a tab of the workshop use it too."""
+    bar = (STATIC / "rag.html").read_text(encoding="utf-8")
+    ids = set(re.findall(r'role="tab" id="rag-tab-\w+" data-tab="(\w+)"', bar))
+    named = {
+        path.name: set(re.findall(r"\{tab:([\w-]+)\}", path.read_text(encoding="utf-8")))
+        for path in (STATIC.parents[3] / folder).glob("*.yaml")
+    }
+    assert set().union(*named.values()) <= ids
+    assert named["rag_lab.yaml"] == {"build", "compare"}
+    assert named["rag_diagnosis.yaml"] == {"evaluate"}
+    assert named["rag_evaluation.yaml"] == {"build"}
+
+
 @pytest.mark.parametrize("name", ["tab-chip.js", "task-box.js"])
 def test_the_common_tab_modules_do_not_start_the_rag_workshop(name):
     source = (STATIC / name).read_text(encoding="utf-8")
