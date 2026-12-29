@@ -428,3 +428,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:37 · S24 · décision d'Anaël (2026-12-29) · grand modèle : Granite 4.2 3B retenu ; pas d'autre fichier de Ministral 3 3B
 - 2026-12-29 23:42 · S8 · CI · verte · 1875587e
 - 2026-12-29 23:42 · S8 · fusion · PR #366 MERGED · 7bf2d08b
+- 2026-12-29 23:42 · Z7 · dev · petit lot final lancé (Sonnet, hl-w1) : 7 défauts · 7bf2d08b
