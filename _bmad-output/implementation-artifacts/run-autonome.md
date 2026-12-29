@@ -88,3 +88,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:29 · S4 · dev · fini, 160 vérifications E2E ; un échec llm_loop préexistant (1366 × 768) ajouté à Z1 · 086e092f
 - 2026-12-29 14:29 · S4 · PR · #330 ouverte · 086e092f
 - 2026-12-29 14:29 · S4 · second-avis · lancé (Haiku) · 086e092f
+- 2026-12-29 14:29 · S37 · dev · lancé (Opus) · 979233c2
