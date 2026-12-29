@@ -296,3 +296,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:44 · S5 · review · contrôle ciblé : rien de bloquant ; versés à S6 : tokens gardés avec « Réel » après retrait du témoin, relecture non relancée après retéléchargement ; fusion à la CI verte · 66fcf665
 - 2026-12-29 18:45 · S6 · dev · lancé (Opus ou Sonnet selon stories.yaml), empilé sur S5 · 66fcf665
 - 2026-12-29 18:53 · S5 · CI · verte · 66fcf665
+- 2026-12-29 18:53 · S5 · fusion · PR #347 MERGED · d76e6d37
