@@ -2286,6 +2286,21 @@ def create_app(
             "reason_text": shown(reason_text),
         }
 
+    @app.post("/api/intentions/download_all")
+    def download_all() -> dict[str, object]:
+        """Class (b), S20: « Tout télécharger » of « Autres modèles »; outside `idle`, nothing
+        to take, or not the room for all: 409, with the reason. « Arrêter » ends the queue."""
+        try:
+            reason_text = app_session.download_all()
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        return {
+            "started": True,
+            "reason_text": shown(reason_text),
+        }
+
     @app.post("/api/intentions/build_rag_index")
     def build_rag_index() -> dict[str, object]:
         """Class (b), story 15: outside `idle`, or nothing to build: 409, with the reason.

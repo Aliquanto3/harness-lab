@@ -108,6 +108,8 @@ def test_the_listing_and_the_page_serve_the_sheets(lang):
     body = client.get("/api/rag_lab/sheets").json()
     assert [s["id"] for s in body["state_of_art"]["sheets"]] == IDS
     js = (config.repo_root() / "src/harness_lab/web/static/rag-sheets.js").read_text("utf-8")
-    assert "state_of_art" in js and 'entry("art"' in js
+    # S31: the sheets become buttons of the grid (`allSheets`), and their type has its own drawing.
+    assert "state_of_art" in js and '(art?.sheets ?? []).map((a) => ({ type: "art"' in js
+    assert 'if (type === "art") {' in js and "artNodes(art, sheet)" in js
     for field in ("body_text", "shows_text", "facts", "published_text", "undated_text"):
         assert field in js, field

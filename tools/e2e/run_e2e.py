@@ -7551,7 +7551,15 @@ def _embedding_make_active(r: Run) -> None:
             rag["reason_text"][:300],
         )
         rebuild.click()
-        rebuilt, _ = r.poll(lambda: card.locator(".om-rebuild").count() == 0, 30)
+        # The button also goes away while the index is being built: the file is waited for too.
+        rebuilt, _ = r.poll(
+            lambda: (
+                own.is_file()
+                and card.locator(".om-rebuild").count() == 0
+                and card.locator(".om-rebuild-progress").count() == 0
+            ),
+            30,
+        )
         r.check(
             rebuilt and own.is_file() and card.locator(".om-state").inner_text() == "Actif",
             "J6 : « Reconstruire l'index » dans la carte, l'index d'e5 écrit dans le dossier de "
@@ -20142,6 +20150,144 @@ def _sheet_entries(page) -> int:
     )
 
 
+def _open_sheet(page, entry: str) -> None:
+    if page.locator("#rag-sh-dialog").is_visible():
+        page.keyboard.press("Escape")
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+    page.locator(f"#rag-sh-list {entry}").click()
+
+
+def _sheet_filter(r: Run) -> None:
+    """S31: the filter ignores accents and case, and says how many sheets it keeps."""
+    page = r.page
+    shown = page.locator("#rag-sh-list .rag-sh-entry:visible")
+    poisoned = page.locator('#rag-sh-list [data-sheet-id="memory_poisoning"]')
+    page.fill("#rag-sh-filter", "MEMOIRE")
+    expect(poisoned).to_be_visible()
+    r.check(
+        "Mémoire durable et mémoire empoisonnée" in poisoned.inner_text()
+        and page.inner_text("#rag-sh-count") == f"Fiches trouvées : {shown.count()}",
+        "filtre « MEMOIRE » : la fiche accentuée apparaît, le nombre est annoncé",
+    )
+    page.fill("#rag-sh-filter", "zzzz")
+    expect(page.locator("#rag-sh-count")).to_have_text("Aucune fiche ne correspond au filtre.")
+    r.check(
+        shown.count() == 0 and page.locator("#rag-sh-list .rag-sh-family:visible").count() == 0,
+        "filtre sans résultat : il le dit, aucune famille vide affichée",
+    )
+    page.fill("#rag-sh-filter", "")
+    expect(page.locator("#rag-sh-count")).to_have_text("")
+
+
+_FOCUSED_SHEET = "() => document.activeElement.dataset.sheetId || document.activeElement.id"
+
+
+def _sheet_dialog(r: Run) -> None:
+    """S31: Échap and a click outside give back focus and scroll; a hidden button, « Back »,
+    a direct address, the 390 px screen."""
+    page = r.page
+    dialog = page.locator("#rag-sh-dialog")
+    button = page.locator('#rag-sh-list [data-sheet-id="cost_per_success"]')
+    for way in ("Échap", "clic hors de la fiche", "bouton Fermer"):
+        # Where the page is when the click lands (Playwright may scroll first).
+        page.evaluate(
+            "() => document.addEventListener('click', () => (window.__y = window.scrollY),"
+            " { capture: true, once: true })"
+        )
+        button.click()
+        before = page.evaluate("() => window.__y")
+        expect(dialog).to_be_visible()
+        page.mouse.wheel(0, -2000)
+        page.wait_for_timeout(600)  # the wheel scrolls smoothly: let it end
+        if way == "Échap":
+            page.keyboard.press("Escape")
+        elif way == "bouton Fermer":
+            page.click("#rag-sh-close")
+        else:
+            page.mouse.click(5, 5)
+        expect(dialog).to_be_hidden()
+        expect(button).to_be_focused()
+        after = page.evaluate("() => window.scrollY")
+        r.check(after == before, f"{way} : focus et défilement rendus", f"{before} -> {after}")
+    # A second sheet opened while the first is up: back to the first one's button.
+    button.click()
+    page.evaluate("() => { location.hash = '#sheets/art/planning'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="art.planning"]')).to_be_attached(timeout=5000)
+    page.keyboard.press("Escape")
+    expect(button).to_be_focused()
+    # The filter took the button away while the sheet was up: the filter gets the focus.
+    button.click()
+    page.evaluate(
+        "() => { const f = document.getElementById('rag-sh-filter'); f.value = 'zzzz';"
+        " f.dispatchEvent(new Event('input')); }"
+    )
+    page.keyboard.press("Escape")
+    expect(page.locator("#rag-sh-filter")).to_be_focused()
+    page.fill("#rag-sh-filter", "")
+    # « Back » from a sheet's address to the grid closes the sheet.
+    page.evaluate("() => { location.hash = '#sheets/architecture/hybrid'; }")
+    expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
+    page.go_back()
+    expect(dialog).to_be_hidden()
+    r.check(
+        page.evaluate(_FOCUSED_SHEET) == "hybrid" and page.url.endswith("/rag#sheets"),
+        "retour arrière depuis l'adresse d'une fiche : fermée, focus sur son bouton",
+    )
+    # A direct address: at load, and by a change of hash.
+    page.goto(f"{r.stack.app_url}/rag#sheets/component/query.hyde")
+    expect(page.locator('#rag-sh-sheet[data-sheet="component.query.hyde"] h3')).to_be_visible(
+        timeout=10_000
+    )
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    r.check(
+        page.evaluate(_FOCUSED_SHEET) == "query.hyde" and page.url.endswith("/rag#sheets"),
+        "adresse directe d'une fiche : ouverte, puis focus sur son bouton",
+    )
+    page.click("#rag-tab-build")
+    page.evaluate("() => { location.hash = '#sheets/architecture/dense'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="architecture.dense"] h3')).to_be_visible(
+        timeout=10_000
+    )
+    r.check(
+        "À lire en premier" in page.inner_text("#rag-sh-sheet .rag-sh-first-read"),
+        "adresse directe depuis un autre onglet : la fiche dit « À lire en premier »",
+    )
+    r.shot("70-atelier-rag-fiche-ouverte")
+    try:
+        page.set_viewport_size({"width": 390, "height": 800})
+        wide = page.evaluate(
+            "() => [document.documentElement.scrollWidth,"
+            " document.getElementById('rag-sh-dialog').scrollWidth,"
+            " document.getElementById('rag-sh-dialog').clientWidth]"
+        )
+        r.shot("70-atelier-rag-fiche-390")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        page_width = page.evaluate("() => document.documentElement.scrollWidth")
+        r.shot("70-atelier-rag-fiches-390")
+        r.check(
+            wide[1] <= wide[2] and page_width <= 390,
+            "390 px : ni la fiche ni la grille ne débordent en largeur",
+            f"{wide} {page_width}",
+        )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _toggle_projection(page)
+        page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
+        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
+        fits = page.evaluate(
+            "() => { const d = document.getElementById('rag-sh-dialog');"
+            " return d.scrollWidth <= d.clientWidth; }"
+        )
+        r.shot("70-atelier-rag-fiche-projection")
+        page.keyboard.press("Escape")
+        r.check(fits, "projection à 1280 px : la fiche ne déborde pas en largeur")
+    finally:
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def s_rag_lab_sheets(r: Run) -> None:
     """V1.2 story 19 (CAP-16, CAP-17), after `rag` and `rag_rerank`: the Fiches tab, no model, no
     index, no key. The list (every family sheeted since story 19b, 11 architectures), a component
@@ -20167,7 +20313,7 @@ def s_rag_lab_sheets(r: Run) -> None:
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
     try:
         entries = page.locator("#rag-sh-list .rag-sh-entry")
-        expect(page.locator("#rag-sh-sheet")).to_contain_text(
+        expect(page.locator("#rag-sh-list")).to_contain_text(
             "Les fiches n'ont pas pu être chargées", timeout=10_000
         )
         failed_entries = entries.count()
@@ -20177,15 +20323,26 @@ def s_rag_lab_sheets(r: Run) -> None:
         sheet_entries = _sheet_entries(page)
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
         r.check(
-            failed_entries == 0 and "pas pu être chargées" not in page.inner_text("#rag-sh-sheet"),
+            failed_entries == 0 and "pas pu être chargées" not in page.inner_text("#rag-sh-list"),
             "Fiches : l'échec de /api/rag_lab/sheets est dit, la réouverture de l'onglet réessaie",
         )
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
-        first = page.locator("#rag-sh-list .rag-sh-first .rag-sh-entry")
+        first = page.locator("#rag-sh-list .rag-sh-entry:has(.rag-sh-first-mark)")
+        keys = entries.evaluate_all("els => els.map(e => e.dataset.sheetType + e.dataset.sheetId)")
         r.check(
-            first.count() == 3 and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
-            "Fiches : trois fiches « à lire en premier » en tête, aucun code d'hypothèse affiché",
+            first.evaluate_all("els => els.map(e => e.dataset.sheetId)")
+            == ["dense", "hybrid", "long_context"]
+            and len(keys) == len(set(keys)) == sheet_entries
+            and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
+            "Fiches : chaque fiche une fois, trois mentionnées « À lire en premier », sans code",
         )
+        groups = page.locator("#rag-sh-list .rag-sh-family h3").all_inner_texts()
+        r.check(
+            len(groups) == 7 and groups[0] == "Architectures" and groups[-1] == "Autour des agents",
+            "Fiches : une grille de sept familles",
+            str(groups),
+        )
+        _sheet_filter(r)
         r.check(
             page.locator("#rag-sh-list .rag-note").count() == 0
             and page.locator('#rag-sh-list [data-sheet-id^="generation."]').count() == 2
@@ -20193,7 +20350,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "pas un avis juridique" in page.inner_text("#rag-sh-banner"),
             "Fiches : toutes les familles fichées (aucune en attente), 11 architectures, bandeau",
         )
-        page.locator('#rag-sh-list [data-sheet-id="vector_store.faiss"]').click()
+        _open_sheet(page, '[data-sheet-id="vector_store.faiss"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "component.vector_store.faiss", timeout=10_000
         )
@@ -20202,7 +20359,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             "arXiv 2411.07396" in page.inner_text("#rag-sh-sheet .rag-sh-source-list"),
             "composant vector_store.faiss (famille de la story 19b) : cinq blocs, sources H14",
         )
-        page.locator('#rag-sh-list [data-sheet-id="chunking.semantic"]').click()
+        _open_sheet(page, '[data-sheet-id="chunking.semantic"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "component.chunking.semantic", timeout=10_000
         )
@@ -20213,17 +20370,18 @@ def s_rag_lab_sheets(r: Run) -> None:
             "composant chunking.semantic : cinq blocs, « Pas encore mesuré », une source",
         )
         # S25: a sheet which names a tab leads to it, under the bar's own number and name.
-        page.locator('#rag-sh-list [data-sheet-id="context.agent_loop"]').click()
+        _open_sheet(page, '[data-sheet-id="context.agent_loop"]')
         link = page.locator('#rag-sh-sheet[data-sheet="component.context.agent_loop"] .tab-go')
         expect(link).to_have_text("2 Comparer les exécutions", timeout=10_000)
         link.click()
         expect(page.locator("#rag-panel-compare")).to_be_visible()
         expect(page.locator("#rag-tab-compare")).to_be_focused()
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
         page.click("#rag-tab-sheets")
         # G4: seven state-of-the-art sheets, each with a dated fact, its https source and the date.
         art_entries = page.locator('#rag-sh-list [data-sheet-type="art"]')
         expect(art_entries).to_have_count(7, timeout=10_000)
-        page.locator('#rag-sh-list [data-sheet-id="a2a_mcp"]').click()
+        _open_sheet(page, '[data-sheet-id="a2a_mcp"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "art.a2a_mcp", timeout=10_000
         )
@@ -20234,7 +20392,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "(source du 2026-" in page.inner_text('#rag-sh-sheet [data-block="art-facts"]'),
             "fiche d'état de l'art A2A et MCP : faits datés, lien https, date de consultation",
         )
-        page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
+        _open_sheet(page, '[data-sheet-id="hybrid"]')
         expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
         sheet = page.inner_text("#rag-sh-sheet")
         copies_chip = page.locator('#rag-sh-sheet tr[data-axis="copies"] .status-chip')
@@ -20265,14 +20423,15 @@ def s_rag_lab_sheets(r: Run) -> None:
         page.locator('#rag-sh-sheet tr[data-axis="rights"] a.rag-sh-demo').click()
         expect(page.locator("#rag-panel-attack")).to_be_visible(timeout=10_000)
         expect(page.locator("#rag-access-card")).to_be_in_viewport(timeout=10_000)
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
         focused = page.evaluate("() => document.activeElement && document.activeElement.id")
         r.check(
             page.locator("#rag-panel-build").is_hidden() and focused == "rag-access-card",
             "lien de l'axe Droits : onglet Attaquer, carte Droits à l'écran avec le focus",
         )
         page.click("#rag-tab-sheets")
-        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
-        page.locator('#rag-sh-list [data-sheet-id="graphrag"]').click()
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+        _open_sheet(page, '[data-sheet-id="graphrag"]')
         # Story 13 shipped GraphRAG's preset: every architecture is `available`, none « à venir ».
         # Review: wait for GraphRAG's sheet itself, not the previous sheet's seven rows.
         graphrag_sheet = page.locator('#rag-sh-sheet[data-sheet="architecture.graphrag"]')
@@ -20289,11 +20448,15 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "architecture à venir" not in page.inner_text("#rag-sh-list"),
             "graphrag : fiche complète, sans étiquette « à venir » (aucune architecture à venir)",
         )
-        r.shot("70-atelier-rag-fiches", full_page=True)
+        r.shot("70-atelier-rag-fiches")
         light = _contrast_sweep(r, ["main"])
+        page.keyboard.press("Escape")  # the page, theme picker included, is inert under it
         _pick_theme(page, "dark")
+        _open_sheet(page, '[data-sheet-id="graphrag"]')
+        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
         dark = _contrast_sweep(r, ["main"])
-        r.shot("70-atelier-rag-fiches-sombre", full_page=True)
+        r.shot("70-atelier-rag-fiches-sombre")
+        page.keyboard.press("Escape")
         _pick_theme(page, "system")
         r.check(not light, "Fiches : contrastes AA en clair", str(light[:3]))
         r.check(not dark, "Fiches : contrastes AA en sombre", str(dark[:3]))
@@ -20304,7 +20467,16 @@ def s_rag_lab_sheets(r: Run) -> None:
             _rag_pick_language(r, language)
             page.click("#rag-tab-sheets")
             expect(entries).to_have_count(sheet_entries, timeout=10_000)
-            page.locator('#rag-sh-list [data-sheet-id="graphrag"]').click()
+            said = {"en": "Sheets found: ", "de": "Gefundene Steckbriefe: "}[language]
+            page.fill("#rag-sh-filter", "graph")
+            expect(page.locator("#rag-sh-count")).to_contain_text(said)
+            page.fill("#rag-sh-filter", "")
+            r.check(
+                page.locator("#rag-sh-list .rag-sh-first-mark").count() == 3
+                and page.locator("#rag-sh-list .rag-sh-family").count() == 7,
+                f"Fiches en {language} : sept familles, trois mentions, filtre annoncé",
+            )
+            _open_sheet(page, '[data-sheet-id="graphrag"]')
             expect(graphrag_sheet.locator("h3.rag-sh-name")).to_be_visible(timeout=10_000)
             expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
             r.check(
@@ -20314,7 +20486,10 @@ def s_rag_lab_sheets(r: Run) -> None:
                 and upcoming not in page.inner_text("#rag-sh-list"),
                 f"Fiches en {language} : bandeau de non-avis juridique, aucun « à venir »",
             )
+            page.keyboard.press("Escape")
         _rag_pick_language(r, "fr")
+        page.click("#rag-tab-sheets")
+        _sheet_dialog(r)
         r.check(not outside, "Fiches : aucune requête hors de 127.0.0.1", str(outside[:3]))
     finally:
         page.remove_listener("request", listener)
@@ -22871,6 +23046,153 @@ def _security_tabs(r: Run) -> None:
     )
 
 
+_SEC_TIMELINE_JS = """() => [...document.querySelectorAll('#sec-landmarks ol.sec-timeline > li')]
+  .map((li) => li.classList.contains('sec-timeline-today')
+    ? 'today' : li.querySelector(':scope > time').dateTime)"""
+
+
+def _dated_security(r: Run, day: str, anchor: str = "limits") -> tuple:
+    """S29: the page Sécurité in a context of its own, the workstation's clock set to `day` at
+    23:30 local time (a UTC reading would give the next or the previous day)."""
+    context = r.page.context.browser.new_context(
+        viewport={"width": 1600, "height": 900}, timezone_id="America/New_York"
+    )
+    context.clock.set_fixed_time(f"{day}T23:30:00-05:00")
+    page = context.new_page()
+    page.goto(f"{r.stack.app_url}/security#{anchor}")
+    expect(page.locator("#sec-limits .sec-family")).to_have_count(3, timeout=10_000)
+    return context, page
+
+
+def _security_law(r: Run) -> None:
+    """S29: « Aujourd'hui » by the workstation's date, the texts on a click, the families."""
+    dates = ["2026-07-27", "2026-08-02", "2026-12-02", "2027-12-02", "2028-08-02"]
+    cases = {
+        "2026-01-01": (0, "0. À venir : 5"),
+        "2026-12-29": (3, "3. À venir : 2"),
+        "2027-12-03": (4, "4. À venir : 1"),
+        "2029-01-01": (5, "5. À venir : 0"),
+    }
+    for day, (at, counts) in cases.items():
+        context, page = _dated_security(r, day)
+        try:
+            order = page.evaluate(_SEC_TIMELINE_JS)
+            detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+            r.check(
+                order == dates[:at] + ["today"] + dates[at:]
+                and counts in detail
+                and page.locator(".sec-timeline-today").is_visible(),
+                f"S29 : au {day}, « Aujourd'hui » est à sa place, visible, et compte les dates",
+                f"{order} / {detail}",
+            )
+        finally:
+            context.close()
+
+    context, page = _dated_security(r, "2026-12-02")
+    try:
+        detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        rings = page.evaluate(
+            """() => ['is-past', 'is-today', 'sec-timeline-today'].map((name) => getComputedStyle(
+              document.querySelector(`.sec-timeline li.${name}`), '::after').borderColor)"""
+        )
+        r.check(
+            page.evaluate(_SEC_TIMELINE_JS) == dates[:3] + ["today"] + dates[3:]
+            and states == ["Passée"] * 2 + ["Aujourd'hui"] + ["À venir"] * 2
+            and "Échéance du jour : Marquage des contenus." in detail
+            and "2. À venir : 2" in detail
+            and rings[0] != rings[1] == rings[2],
+            "S29 : le jour d'une échéance, elle est nommée et son repère se distingue",
+            f"{states} / {detail} / {rings}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29")
+    try:
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        r.check(
+            states == ["Passée"] * 3 + ["À venir"] * 2,
+            "S29 : passée ou à venir se dit en mots",
+            str(states),
+        )
+        page.locator("[data-family] > .sec-row-head").first.wait_for()
+        folded = page.locator("#sec-limits .sec-limit:visible").count()
+        heads = page.locator("#sec-limits .sec-family > .sec-row-head")
+        for i in range(heads.count()):
+            heads.nth(i).click()
+        ids = page.locator("#sec-limits .sec-limit:visible").evaluate_all(
+            "els => els.map(e => e.id)"
+        )
+        r.check(
+            folded == 0 and len(ids) == len(set(ids)) == 12,
+            "S29 : trois familles repliées ; dépliées, douze limites, chacune une fois",
+            f"{folded} / {ids}",
+        )
+        picks = page.locator(".sec-timeline-pick")
+        picks.nth(2).click()
+        mouse = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2026 · Passée" in mouse and "marquage de leurs contenus" in mouse,
+            "S29 : cliquer une date affiche son texte et son état",
+            mouse,
+        )
+        picks.nth(3).focus()
+        page.keyboard.press("Tab")
+        expect(picks.nth(4)).to_be_focused()
+        page.keyboard.press("Enter")
+        keys = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2027 · À venir" in keys
+            and "annexe III" in keys
+            and picks.nth(4).get_attribute("aria-pressed") == "true",
+            "S29 : au clavier, Tab puis Entrée affichent le texte de la date voisine",
+            keys,
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        boxes = page.locator("ol.sec-timeline > li").evaluate_all(
+            "els => els.map(e => [e.getBoundingClientRect().left, e.getBoundingClientRect().top])"
+        )
+        wide = page.evaluate(
+            "document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
+        )
+        r.check(
+            len({round(x) for x, _ in boxes}) == 1
+            and [y for _, y in boxes] == sorted({y for _, y in boxes})
+            and wide <= 0,
+            "S29 : frise verticale à 390 px, sans défilement de côté",
+            f"{boxes} / {wide}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29", anchor="limit-journal_not_audit")
+    try:
+        row = page.locator("#limit-journal_not_audit")
+        expect(row).to_be_focused()
+        opened = page.locator(
+            "#sec-limits .sec-family > .sec-row-head[aria-expanded='true']"
+        ).all_inner_texts()
+        r.check(
+            row.is_visible() and len(opened) == 1 and "production" in opened[0],
+            "S29 : l'adresse d'une limite ouvre sa famille, et elle seule",
+            str(opened),
+        )
+        # The same kind of address followed from another sub-tab, then the browser's way back.
+        page.locator("#sec-tab-journal").click()
+        page.evaluate("location.hash = 'limit-sandbox_not_isolated'")
+        expect(page.locator("#limit-sandbox_not_isolated")).to_be_focused()
+        shown = page.locator("#limit-sandbox_not_isolated").is_visible()
+        page.go_back()
+        expect(page.locator("#sec-tab-journal")).to_have_attribute("aria-selected", "true")
+        r.check(
+            shown and page.locator("#sec-panel-limits").is_hidden(),
+            "S29 : depuis un autre onglet, l'adresse mène à la limite ; retour arrière y ramène",
+        )
+    finally:
+        context.close()
+
+
 def s_security_page(r: Run) -> None:
     """Story 10 (CAP-3, CAP-8, CAP-9): the page Sécurité, flux 1's temps fort (ux/EXPERIENCE.md,
     étapes 7-8) : the RSSI unfolds the fusion's refused row and reads « Envoyé à GitHub : non »,
@@ -22945,10 +23267,12 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la frise cite EUR-Lex, lien annoncé « nouvel onglet »",
         )
         # The limits that match an OWASP entry cite it on a line of their own; the others do not.
-        tool_limit = page.locator("#sec-limits .sec-row", has_text="nom de l'outil")
+        for head in page.locator("#sec-limits .sec-family > .sec-row-head").all():
+            head.click()
+        tool_limit = page.locator("#sec-limits .sec-limit", has_text="nom de l'outil")
         tool_limit.get_by_role("button").click()
         tool_text = tool_limit.locator(".disclosure-row-body").inner_text()
-        audit_limit = page.locator("#sec-limits .sec-row", has_text="valeur d'audit")
+        audit_limit = page.locator("#sec-limits .sec-limit", has_text="valeur d'audit")
         audit_limit.get_by_role("button").click()
         audit_text = audit_limit.locator(".disclosure-row-body").inner_text()
         r.check(
@@ -22959,6 +23283,7 @@ def s_security_page(r: Run) -> None:
             f"{tool_text} / {audit_text}",
         )
 
+        _security_law(r)
         page.locator("#sec-tab-journal").click()
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")
         expect(row).to_be_visible(timeout=10_000)
@@ -27620,6 +27945,8 @@ def s_clavier_lecteur(r: Run) -> None:
         )
     page.emulate_media(reduced_motion="no-preference")
 
+    _security_law(r)  # S29: both criteria again, the date set, by mouse and keyboard
+
 
 # Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
 # « Changer de modèle… » and « Évaluer l'agent »; one line from 1280 px, two at most under.
@@ -29053,12 +29380,24 @@ def s_other_models(r: Run) -> None:
     expect(aimed).to_have_count(1, timeout=20_000)
     r.check(
         aimed.get_attribute("data-key", timeout=5_000).startswith("embedding:")
-        and aimed.get_by_role("button", name=re.compile("Télécharger")).count() == 1
-        and aimed.evaluate("node => node === document.activeElement"),
-        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée "
-        "et focalisée",
+        and aimed.get_by_role("button", name=re.compile("^Télécharger")).count() == 1,
+        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée",
         aimed.get_attribute("data-key"),
     )
+    # S20: the link opens the card's detail; Escape gives the focus back to the card's name.
+    drawer = page.locator("#detail-drawer")
+    expect(drawer).to_be_visible(timeout=5_000)
+    name = aimed.locator(".om-open")
+    r.check(
+        drawer.locator("h2").inner_text() == name.inner_text()
+        and drawer.locator(".om-download").count() == 1
+        and "Sert à" in drawer.inner_text(),
+        "S20 : le lien direct ouvre le détail de la carte visée, avec « Télécharger »",
+        drawer.inner_text()[:200],
+    )
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden(timeout=5_000)
+    expect(name).to_be_focused(timeout=5_000)
     page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
     expect(page.locator("#other-models-root .om-card").first).to_be_visible(timeout=20_000)
     tabs = [page.locator(f"#models-tab-{name}") for name in ("llm", "other")]
@@ -29703,7 +30042,12 @@ def _other_models_content(r: Run) -> None:
         f"{shown.count()} / {len(rerank)}",
     )
     first = shown.first
-    text = first.inner_text()
+    first.locator(".om-open").click()  # S20: the rest of the card is in the shared drawer
+    drawer = page.locator("#detail-drawer")
+    expect(drawer).to_be_visible(timeout=5_000)
+    text = f"{first.inner_text()}\n{drawer.inner_text()}"
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden(timeout=5_000)
     r.check(
         all(m["state"] == "to_download" for m in rerank)
         and shown.locator(".om-download").count() == len(rerank)
@@ -29778,6 +30122,9 @@ def _other_models_content(r: Run) -> None:
         "J4 : l'erreur de la carte ne cite ni adresse ni dossier (détail au journal)",
         notice,
     )
+    # The notice comes with the failure, before `idle` and the list read again: waited for.
+    expect(card.locator(".om-stop")).to_have_count(0, timeout=10_000)
+    expect(card.locator(".om-download")).to_be_enabled(timeout=10_000)
     r.check(
         card.locator(".om-download").is_enabled() and card.locator(".om-stop").count() == 0,
         "J4 : téléchargement échoué : message d'erreur sur la carte, « Télécharger » de nouveau là",
@@ -29855,6 +30202,7 @@ def _other_models_content(r: Run) -> None:
         card.inner_text()[:200],
     )
     r.shot("48b-modeles-autres-cartes")
+    _om_batch_and_key(r)
     # 5. Projection: the tab keeps its cards; then German.
     _toggle_projection(page)
     r.check(
@@ -29879,6 +30227,81 @@ def _other_models_content(r: Run) -> None:
     finally:
         r.goto_app()
         _switch_language(r, "fr")
+
+
+def _om_batch_and_key(r: Run) -> None:
+    """S20: the total said before « Tout télécharger » and the key field of the Décision card.
+    Both intentions are answered in the browser: the shipped workshop's models and OpenRouter
+    are real addresses, which the tests never call (the queue is `test_download_all.py`'s)."""
+    page = r.page
+    band = page.locator("#other-models-root .om-batch")
+    batch = _om_registry(r)["batch"]
+    start = band.locator(".om-batch-start")
+    expect(start).to_be_visible(timeout=10_000)
+    r.check(
+        batch["count"] > 0
+        and band.locator(".om-batch-header").inner_text() == batch["header_text"],
+        "S20 : le nombre et la taille totale écrits avant « Tout télécharger »",
+        str(batch["header_text"]),
+    )
+    out = band.locator(".om-batch-out")
+    if batch["excluded"]:
+        out.locator("summary").click()
+        r.check(
+            all(x["reason_text"] in out.inner_text() for x in batch["excluded"]),
+            "S20 : les modèles non compris sont listés avec leur raison",
+            out.inner_text()[:300],
+        )
+        out.locator("summary").click()
+    sent: list[str] = []
+    keys: list[Any] = []
+    secret = "sk-or-v1-e2e-never-shown-0001"
+
+    def all_route(route: Any) -> None:
+        sent.append(route.request.url)
+        route.fulfill(json={"started": True, "reason_text": ""})
+
+    def key_route(route: Any) -> None:
+        keys.append(route.request.post_data_json)
+        if len(keys) == 1:
+            route.fulfill(status=409, json={"detail": "Refusé pour l'essai."})
+            return
+        route.fulfill(json={"key_set": True, "message_text": "Clé enregistrée pour OpenRouter."})
+
+    page.route("**/api/intentions/download_all", all_route)
+    page.route("**/api/intentions/set_provider_key", key_route)
+    try:
+        field = page.locator("#om-openrouter-key")
+        field.fill(secret)
+        start.dblclick()
+        expect(start).to_be_enabled(timeout=10_000)
+        r.check(
+            len(sent) == 1 and field.input_value() == secret,
+            "S20 : « Tout télécharger » envoie `download_all` ; la saisie en cours reste",
+            str(sent),
+        )
+        save = page.locator("#other-models-root .om-key-save")
+        card = _om_card(page, "decision:openrouter")
+        save.click()
+        expect(card.locator(".om-notice")).to_contain_text("Refusé", timeout=10_000)
+        expect(field).to_have_value(secret, timeout=10_000)
+        r.check(
+            field.get_attribute("type") == "password" and secret not in page.content(),
+            "S20 : envoi refusé, la clé reste dans le champ masqué, absente de la page",
+        )
+        expect(save).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        save.click()
+        expect(card.locator(".om-notice")).to_contain_text("Clé enregistrée", timeout=10_000)
+        r.check(
+            keys == [{"provider": "openrouter", "key": secret}] * 2
+            and field.input_value() == ""
+            and field.get_attribute("type") == "password"
+            and secret not in page.content(),
+            "S20 : la clé part par `set_provider_key`, puis n'est ni gardée ni réaffichée",
+        )
+    finally:
+        page.unroute("**/api/intentions/download_all")
+        page.unroute("**/api/intentions/set_provider_key")
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [

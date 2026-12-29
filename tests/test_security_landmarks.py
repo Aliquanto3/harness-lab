@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from harness_lab.session.app_session import _LIMIT_IDS
+from harness_lab.session.app_session import _LIMIT_FAMILIES, _LIMIT_IDS
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "harness_lab" / "web" / "static"
@@ -79,7 +79,36 @@ def test_timeline_dates_are_iso_sorted_and_each_has_its_texts() -> None:
         for key, iso in timeline:
             day = dt.date.fromisoformat(iso)
             # The shown date is the same day as the machine-readable one, in every language.
-            assert str(day.day) in ai_act[key]["date"] and str(day.year) in ai_act[key]["date"]
+            assert ai_act[key]["date"] == _shown_date(day, lang), (lang, key)
+
+
+MONTHS = {
+    "fr": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre",
+    "en": "January February March April May June July August September October November December",
+    "de": "Januar Februar März April Mai Juni Juli August September Oktober November Dezember",
+}
+
+
+def _shown_date(day: dt.date, lang: str) -> str:
+    month = MONTHS[lang].split()[day.month - 1]
+    number = f"{day.day}." if lang == "de" else str(day.day)
+    return f"{number} {month} {day.year}"
+
+
+def test_each_limit_has_exactly_one_family() -> None:
+    placed = [limit for ids in _LIMIT_FAMILIES.values() for limit in ids]
+    assert [limit for limit in _LIMIT_IDS if placed.count(limit) != 1] == []
+    assert set(placed) <= set(_LIMIT_IDS)
+    assert list(_LIMIT_FAMILIES) == ["guardrails", "access", "demo"]
+
+
+def test_each_family_has_its_title_in_the_three_languages() -> None:
+    for lang, folder in LANGS.items():
+        ui = yaml.safe_load((folder / "ui.yaml").read_text(encoding="utf-8"))
+        limits = ui["security"]["limits"]
+        assert set(limits["families"]) == set(_LIMIT_FAMILIES), lang
+        assert all(title.strip() for title in limits["families"].values()), lang
+        assert "{count}" in limits["grouped"] and "{families}" in limits["grouped"], lang
 
 
 def test_the_sources_are_cited() -> None:

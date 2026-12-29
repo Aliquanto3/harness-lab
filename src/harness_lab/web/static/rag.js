@@ -2283,7 +2283,8 @@ const TAB_IDS = ["discover", "build", "compare", "attack", "evaluate", "sheets"]
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");
   if (ANCHORS.build.some(([, targetId]) => targetId === id)) return "build";
-  return TAB_IDS.includes(id) ? id : "discover";
+  const tab = id.split("/")[0]; // S31: `#sheets/<type>/<id>` opens a sheet
+  return TAB_IDS.includes(tab) ? tab : "discover";
 }
 
 // An address `#<title id>` (a link of the row opened in a new tab) opens Build and goes to that section.
@@ -2306,7 +2307,8 @@ function setTab(tab, { focus = false } = {}) {
     const panel = $(`rag-panel-${id}`);
     if (panel) panel.hidden = id !== tab;
   }
-  history.replaceState(null, "", tab === "discover" ? location.pathname + location.search : `#${tab}`);
+  const hash = location.hash.startsWith(`#${tab}/`) ? location.hash : `#${tab}`; // S31
+  history.replaceState(null, "", tab === "discover" ? location.pathname + location.search : hash);
   if (tab === "build") redraw(); // the views were hidden: drawn again
   tabHook(tab, "show");
   renderAnchors();
@@ -2336,7 +2338,7 @@ function wireTabs() {
   window.addEventListener("hashchange", () => {
     // Another anchor (the skip link's `#main-content`) leaves the open tab as it is.
     const id = location.hash.replace(/^#/, "");
-    if (!id || TAB_IDS.includes(id) || tabFromHash() === "build") setTabAndAnchor();
+    if (!id || TAB_IDS.includes(id.split("/")[0]) || tabFromHash() === "build") setTabAndAnchor();
   });
 }
 
