@@ -962,6 +962,16 @@ export function transfoDownloadFailed(target, message) {
   renderMine();
 }
 
+// S24: the application was reset (from another tab too): so is the choice, read or not.
+export function transfoReset() {
+  mine.back = "";
+  mine.failed = null;
+  if (mine.model === null) return;
+  mine.model = null;
+  mine.check = null;
+  askCheck();
+}
+
 let modelNodes = null; // `{ key, group, lines }`: built once, then updated under the focus
 
 function buildModels(key, models) {
@@ -1209,6 +1219,8 @@ export function renderTransfo() {
     renderStep();
     $("transfo-stage").hidden = false;
     mine.note = null; // said in the former language
+    mine.back = "";
+    mine.failed = null;
     if (onLiveStep()) askCheck();
   }
   renderTransfoNote();

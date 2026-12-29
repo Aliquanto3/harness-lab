@@ -18563,6 +18563,61 @@ def _film_my_text(r: Run) -> None:
         _switch_language(r, "fr")
 
 
+def _film_larger_models_stream(
+    r: Run, models: dict[str, dict[str, Any]], medium: str, option: Callable[[str], Any]
+) -> None:
+    """S24: what the stream tells the choice: a download that failed, said on its model's line,
+    then a reset, which brings the witness back even while a reading is kept."""
+    page = r.page
+    waiting: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+    seq = 1_000_000
+
+    def stream(route: Any) -> None:
+        nonlocal seq
+        frames = []
+        while waiting:
+            kind, scope, payload = waiting.pop(0)
+            seq += 1
+            envelope = {"seq": seq, "ts": "2026-12-29T14:05:00Z", "session_epoch": 0} | {
+                "kind": kind, "actor": "harness", "trigger": "harness", "payload": payload,
+            }  # fmt: skip
+            frames.append(f"id: {seq}\nevent: {kind}\ndata: {json.dumps(envelope | scope)}\n\n")
+        route.fulfill(
+            status=200, headers={"Content-Type": "text/event-stream"}, body="".join(frames)
+        )
+
+    page.route("**/api/stream", stream)
+    try:
+        _film_open(r)
+        page.click("#transfo-models-name")
+        expect(option("1B")).to_have_attribute("aria-disabled", "true")
+        waiting.append(
+            (
+                "harness_error",
+                {"context_id": "llm", "step_id": f"llm_layers:{medium}"},
+                {"message_text": "Téléchargement en échec (e2e).", "cause": "HTTP 503 (e2e)."}
+                | {"effect_text": ""},
+            )
+        )
+        line = page.locator(f"#{option('1B').get_attribute('aria-describedby')}")
+        expect(line).to_contain_text("Téléchargement en échec (e2e). HTTP 503 (e2e).")
+        other = page.locator(f"#{option('3B').get_attribute('aria-describedby')}").inner_text()
+        r.check(
+            "échec" not in other,
+            "téléchargement en échec : dit sur la ligne de son modèle, pas sur l'autre",
+            other,
+        )
+        models[medium] = {"state": "ready", "reason_text": None, "download": None}
+        page.locator("#transfo-walk button").nth(3).click()
+        option("1B").click()
+        expect(option("1B")).to_have_attribute("aria-pressed", "true")
+        waiting.append(("harness_reset", {}, {}))
+        expect(option("350M")).to_have_attribute("aria-pressed", "true")
+        r.check(True, "remise à zéro : le choix revient au 350M")
+    finally:
+        page.unroute("**/api/stream")
+
+
 def _film_larger_models(r: Run) -> None:
     """S24: the model that reads the learner's text, its routes simulated: 40 layers, greyed with
     the memory that lacks, a download offered and never started alone, the way back."""
@@ -18749,6 +18804,7 @@ def _film_larger_models(r: Run) -> None:
             problems += [f"{theme} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
             r.shot_element(f"s24-{theme}", "#stage-transfo")
         _pick_theme(page, "system")
+        _film_larger_models_stream(r, models, medium, option)
         for lang in ("fr", "en", "de"):
             page.set_viewport_size({"width": 1366, "height": 768})
             r.goto_app()

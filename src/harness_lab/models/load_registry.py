@@ -367,7 +367,8 @@ class LoadRegistry:
         rss = self._rss()
         shares = {
             slot: self._share(grant)
-            for slot, grant in self._slots.items()
+            # A copy: the routes read this while the worker loads and releases.
+            for slot, grant in list(self._slots.items())
             if not releasable and slot in self.releasable and grant is not held
         }
         gone = sum(shares.values())
@@ -413,7 +414,8 @@ class LoadRegistry:
         enough, and what lacks is counted on the memory really freed."""
         lacks = self._without(None, releasable=False) + cost_bytes - self.budget_bytes
         if lacks <= 0 and not preview:
-            self.make_room(cost_bytes, LLM_LAYER_MODEL)  # no holder: the active model stays
+            # Nobody's place is taken: the active model stays, and counts.
+            self.release_while(lambda: self._without(None) + cost_bytes > self.budget_bytes)
             lacks = self._without(None) + cost_bytes - self.budget_bytes
         return max(lacks, 0)
 

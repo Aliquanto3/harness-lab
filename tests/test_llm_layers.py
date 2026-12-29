@@ -866,6 +866,20 @@ def test_the_chosen_model_is_downloaded_once_asked_without_a_token(make):
     assert len(asked) == 1 and "authorization" not in asked[0].headers
 
 
+def test_a_failed_download_is_told_under_the_model_s_own_target(make):
+    """The page puts the failure on the model's line by the event's context and step."""
+    lab = make(larger=BOTH)
+    lab.session._download_transport = httpx.MockTransport(lambda _: httpx.Response(503))
+    lab.larger["grand"].unlink()
+    seq = get_journal().last_seq()
+    lab.session.download_model("llm_layers:grand")
+    _until(lambda: lab.session.state == "idle")
+    (error,) = [e for e in get_journal().events_since(seq) if e.kind == "harness_error"]
+    assert (error.context_id, error.step_id) == ("llm", "llm_layers:grand")
+    assert "grand (e2e)" in error.payload["message_text"] and "503" in error.payload["cause"]
+    assert lab.shown("grand")["state"] == "absent" and not lab.larger["grand"].exists()
+
+
 # ---------- the real file ----------
 
 

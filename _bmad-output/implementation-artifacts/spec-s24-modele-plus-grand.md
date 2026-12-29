@@ -16,7 +16,7 @@ Pour « Essayer avec mon texte » seulement, une liste propose Granite 4.0 350M 
 
 ## Modèles retenus
 
-| Sans mmap, réglage retenu | Moyen : Granite 4.0 1B | Grand : Granite 4.2 3B (choix soumis à Anaël) |
+| Sans mmap, réglage retenu | Moyen : Granite 4.0 1B | Grand : Granite 4.2 3B (choix d'Anaël) |
 |---|---|---|
 | Fichier Q4_K_M, Apache-2.0 | 1 023 645 440 octets | 2 244 011 552 octets |
 | Couches ; lectures du film [M] | 40 ; 81 | 40 ; 81 |
@@ -78,14 +78,16 @@ Tous les critères d'admission sont tenus. Écartés : Ministral 3 3B (le moteur
 - Marqués `model`, hors CI : trois capitales et `max_gap` au plus 0,01 sur les deux fichiers ; pics de RSS sous les coûts ; lecture du témoin identique à S11.
 - E2E `llm_transfo_film` et `llm_loop`, routes simulées : document à 40 couches, choix grisé avec la mémoire manquante, téléchargement proposé, retour au 350M. `tools/e2e/launch_app.py` remplace `Witness.status` et `_load` pour toute la classe : limiter ce faux moteur au témoin.
 
-## À trancher par Anaël : le grand modèle
+## Le grand modèle : décision d'Anaël du 2026-12-29
+
+**Granite 4.2 3B est le grand modèle.** Aucun autre fichier de Ministral 3 3B ne sera essayé.
 
 La story donnait MiniCPM5 2B. **Granite 4.2 3B** : rédaction 84 contre 69 (notes reprises, non rejouées), réponse dès la couche 36 sur 40 ; couches, mémoire et débit mesurés avec le lecteur de S11. **MiniCPM5 2B** : fichier de 1,56 Go, environ 1 900 Mo de coût **[S]**, donc proposé plus souvent sur 16 Go ; 18 tokens/s contre 14,8 (mesures différentes) ; réponse à la dernière couche seulement.
 
-- **Granite, retenu en attendant la réponse d'Anaël** : le critère 2 de la story (« 42 couches ») devient ici : « Given un modèle admis de 40 couches, When on lance « Essayer avec mon texte », Then le pas « 40 fois » et le film disent et montrent 40 couches. »
-- **Si MiniCPM5** : le critère à 42 couches reste, E2E compris. À faire avant le code : le mesurer avec le banc (écart, capitales, mémoire sans mmap). Architecture `llama` : un second mini-modèle (`make_tiny_gguf.py`, `.gitignore`) et le choix par architecture dans la sonde. Fichier et épinglage de l'installateur, à la racine, comme le 1B. Le reste de la fiche ne change pas.
+- **Granite 4.2 3B** : le critère 2 de la story (« 42 couches ») devient ici : « Given un modèle admis de 40 couches, When on lance « Essayer avec mon texte », Then le pas « 40 fois » et le film disent et montrent 40 couches. »
+- **MiniCPM5 2B** : écarté. Il faudrait le mesurer avec le banc et ajouter un mini-modèle `llama` à la sonde.
 
-**Ministral 3 3B** : une copie corrigée tient les critères [M], mais n'est publiée nulle part ; une autre conversion demande un nouvel accord de téléchargement (environ 2 Go).
+**Ministral 3 3B** : écarté. Une copie corrigée tient les critères [M], mais n'est publiée nulle part.
 
 **Non essayé** : PC cible de 16 Go, Linux, macOS, disque froid, modèle actif et grand modèle ensemble, `use_mmap=False` hors du banc, MiniCPM5 2B avec le lecteur de S11.
 
@@ -116,7 +118,7 @@ Au budget de 4 096 Mo avec le même modèle actif, le 3B est grisé : « il manq
 - Pendant son propre chargement, un grand modèle reste `ready` : sa mémoire partielle ferait sinon croire à un manque.
 - « 28 fois » dans les boutons des pas suit le modèle montré ; S11 ne le mettait pas à jour.
 - Une entrée invalide de `[[llm_lab.layer_models]]` est dite dans le log, pas à l'écran.
-- Remise à zéro : le choix revient au 350M quand une lecture était gardée ; sans lecture, il reste jusqu'au rechargement de la page.
+- Remise à zéro : le choix revient au 350M, avec ou sans lecture gardée (corrigé en revue de code).
 - La part rendue est comptée à 2 200 Mo pour environ 2 335 mesurés : le registre peut surestimer HarnessLab de 135 Mo au plus dans la base du modèle actif, comme pour le témoin.
 
 ### Restes de S11, faits
@@ -129,7 +131,21 @@ Au budget de 4 096 Mo avec le même modèle actif, le 3B est grisé : « il manq
 
 ## Revue
 
-### Passe 1 (2026-12-29, SHA revu 68865e19, fiche seule, branche sans PR ni CI)
+### Revue de la fiche (2026-12-29, SHA revu 68865e19, branche sans PR ni CI)
 
 - **Important**, corrigés : chiffres du tableau pris avec mmap alors que le réglage retenu est sans ; base mémoire et `make_room` liées au seul témoin ; « il manque » faux avec le message actuel ; 3B sans doute grisé sur 16 Go avec le modèle recommandé, non dit ; témoin absent bloquant le 1B ; faux témoin des E2E étendu aux grands modèles ; premier clic sans texte prévu ; comparaison avec MiniCPM5 sans la mémoire ni le débit sans mmap.
 - **Simplifié** : un porteur par modèle, choix gardé par la page, `size_class`, `architecture`, `missing_mb` et table de sondes retirés, page Modèles inchangée. Complexité : 0 constat.
+
+### Passe 1 (2026-12-29, SHA revu bb504926, CI verte sur e276564c, avant la fusion de Z4)
+
+- **Important**, low, second avis, corrigé : le registre parcourait ses places pendant que le worker les modifie (« dictionary changed size during iteration » sur `GET /api/llm_lab`). Copie avant parcours ; le nouveau test échoue 3 fois sur 3 sans elle.
+- **Important**, low, revue, corrigé : la remise à zéro gardait le grand modèle choisi quand aucune lecture n'était gardée, contre la fiche. La page suit `harness_reset`.
+- **Nit**, second avis, rejeté : liste masquée si le témoin est absent. Un témoin non téléchargé garde son id, la liste reste affichée ; elle ne se masque que si `[llm_lab.witness]` est retirée ou invalide, faute de choix par défaut à montrer.
+- **Nit**, second avis, corrigé : `shortfall` passait par une place qui n'existe jamais.
+- **Nit**, second avis, rejeté, test ajouté : l'échec d'un téléchargement s'affiche bien sur la ligne du modèle. `harness_error` porte le contexte `llm` et la cible du modèle (test de session), la page l'écrit sur cette ligne seulement (E2E).
+- **Nit**, second avis, corrigé en partie : `_same_architecture` n'est plus remplacée. Gardés : `probe_argv`, qui lance un vrai processus enfant (frontière externe), et `file_sha256`, un espion qui exécute la vraie fonction.
+- **Nit**, corrigé : refus d'ouverture par ggml classé `unreadable`, sans test jusqu'ici ; raison du retour au 350M gardée dans l'ancienne langue après un changement de langue.
+- **Nit**, accepté : surestimation de 135 Mo au plus, du côté prudent. Déclaration invalide dite dans le log seulement : la fiche ne demandait pas l'écran, et le fichier est livré.
+- **Vérifié, sans constat** : la mention du 1B comme modèle de démarrage est à côté du bouton, avant le clic. Le nom du modèle vient du document lu, jamais du choix de l'onglet.
+- **Mémoire, vrais fichiers [M]**, Granite 4.0 1B actif et témoin chargé : à 4 096 Mo, 3B refusé (« il manque 437 Mo »), rien n'est libéré ; à 4 700 Mo, le témoin part, pic de 4 230 Mo, puis le 3B part quand le témoin revient. Budget jamais dépassé.
+- Complexité : 0 constat.

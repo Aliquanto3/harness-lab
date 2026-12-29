@@ -13,7 +13,7 @@ import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
-import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo, transfoDownloadFailed, transfoEvent } from "./llm-transfo.js"; // S4, S9
+import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo, transfoDownloadFailed, transfoEvent, transfoReset } from "./llm-transfo.js"; // S4, S9
 import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // C6 (K-06, I-17)
 
 const $ = (id) => document.getElementById(id);
@@ -2341,6 +2341,7 @@ function applyEnvelope(envelope) {
     refresh(); // the active model, its tokenizer and its last load: read them again
     return;
   }
+  if (envelope.kind === "harness_reset") return transfoReset(); // S24
   if (envelope.context_id !== "llm") return;
   // Story 5 (2026-09-30): a comparison's events, routed by `request_id` (`llm{n}.a`,
   // `llm{n}.b`; `step_id` for the model call's own). S6: the witness's, stage 4 only.

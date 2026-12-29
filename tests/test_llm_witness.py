@@ -7,6 +7,7 @@ injected RSS that follows the engines open."""
 from __future__ import annotations
 
 import hashlib
+import sys
 import threading
 import time
 from pathlib import Path
@@ -607,6 +608,35 @@ def test_a_model_held_by_a_calculation_stays_and_the_next_one_leaves():
     registry, loaded, gone = _workshop(4000, held=("grand",))
     assert registry.check_component("X", 1000 * MIB, EMBEDDING) is None
     assert gone == ["grand", "moyen"] and loaded == {"grand", LLM_WITNESS}
+
+
+def test_the_memory_is_counted_while_another_thread_loads():
+    """The routes read the registry while the worker grants and releases."""
+    registry, _, _ = _workshop(4000)
+    for n in range(300):
+        registry.releasable[f"m{n}"] = lambda: False
+        registry.grant(f"m{n}", 0, f"m{n}")
+    over, failed = threading.Event(), []
+
+    def move() -> None:
+        while not over.is_set():
+            registry.grant("X", 0, "x")
+            registry.release("x")
+
+    worker = threading.Thread(target=move)
+    before = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    worker.start()
+    try:
+        for _ in range(2000):
+            registry.shortfall(MIB)
+    except RuntimeError as exc:
+        failed.append(str(exc))
+    finally:
+        over.set()
+        worker.join()
+        sys.setswitchinterval(before)
+    assert failed == []
 
 
 def test_a_base_goes_down_by_each_model_it_held_and_by_no_other():

@@ -385,9 +385,24 @@ def test_the_child_refuses_a_file_of_another_architecture():
     assert json.loads(done.stdout) == {"ok": False, "code": "architecture", "detail": "llama"}
 
 
-def test_weights_this_reader_cannot_round_are_named(monkeypatch):
-    monkeypatch.setattr(layer_probe, "_same_architecture", lambda path: None)
-    assert layer_probe.probe(TINY) == {"ok": False, "code": "weights", "detail": "f16"}
+def test_weights_this_reader_cannot_round_are_named():
+    with pytest.raises(LayerReadError) as caught:
+        layer_probe.read_file(TINY, lambda: Weights(TINY, LIB))
+    assert (caught.value.code, caught.value.detail) == ("weights", "f16")
+
+
+def test_a_file_ggml_refuses_to_open_is_unreadable(tmp_path):
+    """S24: its header reads, but one table has a type ggml does not know."""
+    data = bytearray(layer_probe.MODEL.read_bytes())
+    name = b"token_embd.weight"
+    kind = data.index(name) + len(name) + 4 + 2 * 8  # after the number of sizes, then two sizes
+    assert data[kind : kind + 4] == (8).to_bytes(4, "little")  # q8_0
+    data[kind : kind + 4] = (999).to_bytes(4, "little")
+    path = tmp_path / "refused.gguf"
+    path.write_bytes(data)
+    assert layer_probe.probe(path) == {
+        "ok": False, "code": "unreadable", "detail": "gguf_init_from_file",
+    }  # fmt: skip
 
 
 def test_the_child_reads_a_witness_under_a_folder_with_accents(tmp_path):
