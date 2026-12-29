@@ -20331,7 +20331,8 @@ def _rag_eval_exercise(r: Run) -> None:
         and "Les deux juges sont d'accord" in result.inner_text(),
         "Évaluer : les trois réponses données, tableau et moyennes sont complets",
         f"{told(covered)} · {judges_means.count()} · "
-        f"{page.locator('#rag-panel-evaluate .rag-eval-hidden').count()} · {result.inner_text()[:300]}",
+        f"{page.locator('#rag-panel-evaluate .rag-eval-hidden').count()} · "
+        f"{result.inner_text()[:300]}",
     )
     page.click("#rag-eval-traps-box > summary")
     encart = page.inner_text("#rag-eval-encart")
