@@ -1411,6 +1411,8 @@ main:
       rag_lab_run_started: "RAG-Werkstatt: Durchlauf begonnen"
       rag_lab_stage_started: "RAG-Werkstatt: Schritt begonnen"
       rag_lab_stage_progress: "RAG-Werkstatt: Schritt läuft"
+      rag_lab_model_loading: "RAG-Werkstatt: Modell wird geladen"
+      rag_lab_model_loaded: "RAG-Werkstatt: Modell geladen"
       rag_lab_stage_ended: "RAG-Werkstatt: Schritt beendet"
       rag_lab_run_ended: "RAG-Werkstatt: Durchlauf beendet"
     model_load_status:

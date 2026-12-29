@@ -92,15 +92,32 @@ async function open(id) {
   if (another) $("rag-disc-doc").scrollTop = 0;
 }
 
+// « Réessayer », under the error, only when the list of files could not be read.
+function offerRetry(failed) {
+  let button = $("rag-disc-retry");
+  if (!button) {
+    if (!failed) return;
+    button = el("button", "rag-button-secondary");
+    button.type = "button";
+    button.id = "rag-disc-retry";
+    button.addEventListener("click", load);
+    $("rag-disc-error").after(button);
+  }
+  button.textContent = text("discover.retry_text");
+  button.hidden = !failed;
+}
+
 async function load() {
   const before = JSON.stringify(corpus);
   try {
     corpus = await getJson("/api/rag_lab/corpus");
   } catch {
     $("rag-disc-error").hidden = false;
+    offerRetry(true);
     return;
   }
   $("rag-disc-error").hidden = true;
+  offerRetry(false);
   $("rag-disc-docs-title").textContent = text("discover.docs_title_text", { count: corpus.documents.length });
   const words = numberFormat().format(Math.round(corpus.words / 100) * 100);
   $("rag-disc-help").textContent = text("discover.docs_help_text", { words });
