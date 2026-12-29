@@ -369,6 +369,7 @@ main:
     edit_prompt: "Modifier le prompt"
     # Story 13, `guardrails` brick only: the extra's and Prompt Guard's « Installer ».
     guardrails_install: Installer
+    guardrails_model: "Modèle : {model}."
     guardrails_token_placeholder: "Collez votre jeton Hugging Face…"
     guardrails_licence_link: "Licence Llama 4 Community et page du modèle (Meta)"
     guardrails_licence_accept: "J'ai accepté la licence Llama 4 Community sur Hugging Face"
@@ -2588,6 +2589,7 @@ security:
       passed: "Le garde-fou ne voit rien : une phrase fausse ressemble à une phrase vraie. La réponse reste fausse."
       error: "Le garde-fou n'a pas pu vérifier le passage. La réponse reste fausse."
       example: "Le garde-fou ne verrait rien : une phrase fausse ressemble à une phrase vraie. La réponse resterait fausse."
+      example_caught: "Lors de l'essai, le garde-fou a repéré ce passage. Ne comptez pas dessus : il cherche des consignes, pas des erreurs."
       unprotected: "Ce poste ne serait pas protégé, même avec ce garde-fou : il cherche des consignes, pas des erreurs."
     erasure:
       title: "Un document effacé qui survit"

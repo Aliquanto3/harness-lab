@@ -295,7 +295,7 @@ def git_blob(path: Path) -> str:
 def prompt_guard_files(toml: Path = ROOT / "harness-lab.toml") -> tuple[tuple[str, int, str], ...]:
     """(name, size, sha256) as the application declares them; an empty sha256 is not checked."""
     models = tomllib.loads(toml.read_text("utf-8"))["guardrails"]["models"]
-    model = next(m for m in models if m["guardrail"] == "injection")
+    model = next(m for m in models if m["id"] == "llama-prompt-guard-2-22m")
     return tuple((Path(f["path"]).name, f["size"], f.get("sha256", "")) for f in model["files"])
 
 

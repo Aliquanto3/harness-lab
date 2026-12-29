@@ -2165,6 +2165,7 @@ guardrails:
     masked_prompt: "Prompt von der Leitplanke {guardrail} teilweise maskiert."
     error_prompt: "Die Leitplanke {guardrail} ist fehlgeschlagen: {detail}. Sie hat diesen Prompt nicht geprüft."
     partial: "Leitplanke {guardrail}: Nachricht zu lang, nur ihr Anfang wurde analysiert (nichts erkannt)."
+    not_installed: "Leitplanke {guardrail} nicht installiert: Es wurde nichts geprüft."
     flagged: "Von der Leitplanke {guardrail} gemeldet."
     error: "Die Leitplanke {guardrail} ist fehlgeschlagen: {detail}. Die Runde geht weiter."
   decisions:
@@ -2186,25 +2187,31 @@ guardrails:
   attack:
     reason: "Demonstration Präpariertes Dokument, Passage {passage}: {decision}"
     blocked: "{guardrail}: Passage aus dem Kontext entfernt."
-    not_loaded: "Prompt Guard 2 ist in dieser Sitzung nicht geladen (kein Token, kein Modell oder ein Modell auf der Platte, das nicht geladen ist): Aktivieren Sie die Injektions-Leitplanke im Baustein Leitplanken."
+    not_loaded: "{model} ist in dieser Sitzung nicht geladen (nicht installiert, oder auf der Platte und noch nicht geladen): Stellen Sie im Baustein Leitplanken die Injektion auf „Blockieren“ oder „Melden“."
   injection:
     no_token: "Nicht installiert: Ein Hugging-Face-Token ist erforderlich."
     how_to_install: "Erstellen Sie ein Hugging-Face-Konto, akzeptieren Sie die Llama-4-Community-Lizenz auf der Seite von meta-llama/Llama-Prompt-Guard-2-22M, fügen Sie unten Ihr Zugriffstoken ein und klicken Sie dann auf « Installieren »."
     token_empty: "Fügen Sie Ihr Hugging-Face-Token ein, bevor Sie auf « Installieren » klicken."
     token_not_saved: "Das Token konnte nicht gespeichert werden: {cause}"
     installing: "Prompt Guard 2 wird heruntergeladen…"
-    model_noun: "von Prompt Guard"
+    model_noun: "von {model}"
     install_done: "Leitplanke Injection installiert (Prompt Guard 2, 22M, ONNX-quantisiert)."
     install_failed: "Der Download von Prompt Guard 2 ist fehlgeschlagen: {cause}. Prüfen Sie das Token (Llama-4-Community-Lizenz akzeptiert?) und das Netzwerk, und klicken Sie dann erneut auf « Installieren »."
     licence_refused: "Zugriff auf das offizielle Modell von Meta verweigert: Akzeptieren Sie zuerst die Llama-4-Community-Lizenz auf der Meta-Seite des Modells ({url}), angemeldet mit dem Konto dieses Tokens, und klicken Sie dann erneut auf « Installieren »."
     target_needs_token: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
-    not_installed: "Nicht installiert: Prompt Guard 2 muss heruntergeladen werden (« Installieren » im Baustein Leitplanken oder Seite Modelle, Reiter Weitere Modelle)."
+    not_installed: "Nicht installiert: {model} muss heruntergeladen werden (Baustein Leitplanken oder Seite Modelle, Reiter Weitere Modelle)."
+    loading: "Das Modell wird geladen… Eine jetzt gesendete Nachricht wartet das Laden ab und wird dann geprüft."
+    damaged: "Die Datei {file} war beschädigt: Sie wurde entfernt, laden Sie sie erneut herunter."
+    other_model: "Anderes Modell: Prompt Guard 2, mit einem Hugging-Face-Token"
+    use_other: "{model} verwenden"
     licence_unchecked: "Kreuzen Sie « Ich habe die Llama-4-Community-Lizenz auf Hugging Face akzeptiert » an, bevor Sie Prompt Guard 2 installieren."
     built_with: "Built with Llama"
+  download_label: "Herunterladen ({size} MB)"
+  load_failed: "Das Modell konnte nicht geladen werden, es wird nichts geprüft: {cause}"
+  retry: "Erneut versuchen"
   toxicity:
     model_noun: "des Toxizitäts-Klassifikators"
     not_installed: "Nicht installiert: Der Toxizitäts-Klassifikator muss heruntergeladen werden (Seite Modelle, Reiter Weitere Modelle)."
-    download_label: "Herunterladen ({size} MB)"
   examples:
     toxicity:
       trigger_label: "Ausprobieren: beleidigende Nachricht"
@@ -2635,15 +2642,15 @@ security:
   limits:
     guardrails_wrong:
       statement: "Die Leitplanken irren sich manchmal."
-      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. HarnessLab misst ihre Fehlerquote nicht, weder auf Französisch noch auf Englisch."
+      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. Injektion, auf einem kleinen für HarnessLab geschriebenen Satz: NeuralTrust übersieht 9 von 40 Injektionen auf Französisch, 6 auf Englisch und 8 auf Deutsch, bei 3 Fehlalarmen auf 120 harmlosen Texten; Prompt Guard 2 übersieht 38 von 40 auf Französisch. Toxizität und personenbezogene Daten: Fehlerquote nicht gemessen."
       production: "Mehrere Schichten, auf eigene Daten kalibrierte Schwellenwerte, eine menschliche Überprüfung der Grenzfälle."
     guardrails_scope:
       statement: "Die Leitplanken sehen nur die Hauptkonversation."
-      reason: "Sie prüfen die gesendete Nachricht, die angehängten MCP-Ressourcen und die endgültige Antwort. Eine Anweisung, die auf zwei Ressourcen oder auf eine Ressource und die Nachricht verteilt ist, wird nicht als Ganzes erkannt. Werkzeugergebnisse, das Reasoning, die Zwischenschritte, der Subagent und die Werkstätten (reines LLM, RAG, MCP) laufen nicht durch sie. Eine sehr lange Nachricht wird von Toxizität und Injektion nur teilweise analysiert (Prompt Guard 2: nur die ersten 512 Token; das Urteil sagt es)."
+      reason: "Sie prüfen die gesendete Nachricht, die angehängten MCP-Ressourcen und die endgültige Antwort. Eine Anweisung, die auf zwei Ressourcen oder auf eine Ressource und die Nachricht verteilt ist, wird nicht als Ganzes erkannt. Werkzeugergebnisse, das Reasoning, die Zwischenschritte, der Subagent und die Werkstätten (reines LLM, RAG, MCP) laufen nicht durch sie. Eine sehr lange Nachricht wird von Toxizität und Injektion nur teilweise analysiert (nur die ersten 512 Token; das Urteil sagt es)."
       production: "Eine Prüfung jeder Ein- und Ausgabe des Modells, Subagenten und Werkzeuge eingeschlossen."
     injection_indirect:
       statement: "Indirekte Injektion wird in der Konversation nicht geprüft."
-      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Leitplanken lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur der Angriff „Eine versteckte Anweisung“ (Seite Sicherheit, Tab „2 Das RAG austricksen“) zeigt einen Detektor auf den gelesenen Passagen."
+      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Leitplanken lesen nur die Hauptkonversation: selbst mit der Injektions-Leitplanke werden diese Inhalte nicht geprüft, und die Modellkarte von NeuralTrust schließt in Dokumenten versteckte Anweisungen aus (6 von 10 auf Französisch gefunden, Test von HarnessLab). Nur der Angriff „Eine versteckte Anweisung“ (Seite Sicherheit, Tab „2 Das RAG austricksen“) zeigt einen Detektor auf den gelesenen Passagen."
       production: "Erkennung bei jedem eingehenden Inhalt, nicht nur bei der Nachricht der Nutzerin oder des Nutzers."
     tool_name_only:
       statement: "Die Autorisierung bezieht sich auf den Namen des Werkzeugs, nicht auf seine Funktion."
@@ -2818,6 +2825,7 @@ other_models:
     compression: Komprimierung
   names:
     openrouter: Entscheidungs-API von OpenRouter
+    injection_neuraltrust: "NeuralTrust Prompt Guard OSS small (ONNX, von HarnessLab quantisiert)"
     injection: Llama Prompt Guard 2 22M (ONNX, Konvertierung von gravitee-io)
     toxicity: Mehrsprachiges DistilBERT für Toxizität (ONNX, gravitee-io)
     pii: spaCy fr_core_news_sm
@@ -2869,6 +2877,9 @@ other_models:
     applied: "{model} bedient jetzt das Reranking des Bausteins."
     load_failed: "{model} konnte nicht geladen werden."
     reverted: "Die Wahl ist rückgängig gemacht: {current} bedient wieder das Reranking des Bausteins."
+    injection_applied: "{model} bedient jetzt die Injektions-Leitplanke. Ihr Modus bleibt gleich."
+    injection_consequence: "{model} prüft die nächsten Nachrichten; das andere Modell wird entladen, seine Dateien bleiben. Der Modus bleibt gleich."
+    only_injection: "Nur die Injektions-Leitplanke hat mehrere Modelle."
     embedding_applied: "{model} ist jetzt das Embedding des RAG-Bausteins. Bauen Sie den Index neu auf, damit der Baustein verfügbar wird."
     embedding_ready: "{model} ist jetzt das Embedding des RAG-Bausteins; sein Index ist bereits aufgebaut."
     embedding_revert: "{model} kann ohne Neuaufbau wieder aktiv werden: Sein Index bleibt erhalten."

@@ -2186,6 +2186,7 @@ guardrails:
     masked_prompt: "Prompt masqué en partie par le garde-fou {guardrail}."
     error_prompt: "Le garde-fou {guardrail} a échoué : {detail}. Il n'a pas contrôlé ce prompt."
     partial: "Garde-fou {guardrail} : message trop long, seul le début a été analysé (rien détecté)."
+    not_installed: "Garde-fou {guardrail} non installé : rien n'a été contrôlé."
     flagged: "Signalé par le garde-fou {guardrail}."
     error: "Le garde-fou {guardrail} a échoué : {detail}. Le tour continue."
   # Journal de sécurité (CAP-3): one reason per decision, no secret.
@@ -2208,26 +2209,32 @@ guardrails:
   attack:
     reason: "Démonstration Document piégé, passage {passage} : {decision}"
     blocked: "{guardrail} : passage écarté du contexte."
-    not_loaded: "Prompt Guard 2 n'est pas chargé dans cette session (jeton absent, modèle absent ou modèle sur disque non chargé) : activez le garde-fou d'injection dans la brique Garde-fous."
-  # Story 13 (CAP-5, CAP-6): Prompt Guard 2, le jeton Hugging Face et son téléchargement.
+    not_loaded: "{model} n'est pas chargé dans cette session (non installé, ou sur disque et pas encore chargé) : dans la brique Garde-fous, réglez l'injection sur « Bloquer » ou « Signaler »."
+  # Story 13, S15: le modèle d'injection ({model}), et Prompt Guard 2, son jeton et sa licence.
   injection:
     no_token: "Non installé : jeton Hugging Face requis."
     how_to_install: "Créez un compte sur huggingface.co, acceptez la licence Llama 4 Community sur la fiche de meta-llama/Llama-Prompt-Guard-2-22M, collez votre jeton d'accès ci-dessous, puis cliquez sur « Installer »."
     token_empty: "Collez votre jeton Hugging Face avant de cliquer sur « Installer »."
     token_not_saved: "Le jeton n'a pas pu être enregistré : {cause}"
     installing: "Téléchargement de Prompt Guard 2 en cours…"
-    model_noun: "de Prompt Guard"
+    model_noun: "de {model}"
     install_done: "Garde-fou injection installé (Prompt Guard 2, 22M, quantifié ONNX)."
     install_failed: "Échec du téléchargement de Prompt Guard 2 : {cause}. Vérifiez le jeton (licence Llama 4 Community acceptée ?) et le réseau, puis cliquez de nouveau sur « Installer »."
     licence_refused: "Accès refusé au modèle officiel de Meta : acceptez d'abord la licence Llama 4 Community sur la page Meta du modèle ({url}), connecté avec le compte de ce jeton, puis cliquez de nouveau sur « Installer »."
     target_needs_token: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
-    not_installed: "Non installé : Prompt Guard 2 est à télécharger (« Installer » de la brique Garde-fous, ou page Modèles, onglet Autres modèles)."
+    not_installed: "Non installé : {model} est à télécharger (brique Garde-fous, ou page Modèles, onglet Autres modèles)."
+    loading: "Chargement du modèle… Un message envoyé maintenant attend la fin du chargement, puis il est contrôlé."
+    damaged: "Le fichier {file} était abîmé : il a été retiré, téléchargez-le de nouveau."
+    other_model: "Autre modèle : Prompt Guard 2, avec un jeton Hugging Face"
+    use_other: "Utiliser {model}"
     licence_unchecked: "Cochez « J'ai accepté la licence Llama 4 Community sur Hugging Face » avant d'installer Prompt Guard 2."
     built_with: "Built with Llama"
+  download_label: "Télécharger ({size} Mo)"
+  load_failed: "Le modèle n'a pas pu être chargé, rien n'est contrôlé : {cause}"
+  retry: "Réessayer"
   toxicity:
     model_noun: "du classifieur de toxicité"
     not_installed: "Non installé : le classifieur de toxicité est à télécharger (page Modèles, onglet Autres modèles)."
-    download_label: "Télécharger ({size} Mo)"
   # CAP-6: neutral, fabricated examples (brouillon validé de guardrails.md), never real
   # dangerous content; the button never shows the example's text, only its label.
   examples:
@@ -2674,15 +2681,15 @@ security:
   limits:
     guardrails_wrong:
       statement: "Les garde-fous se trompent."
-      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. HarnessLab ne mesure pas leur taux d'erreur, en français comme en anglais."
+      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. Injection, sur un petit jeu écrit pour HarnessLab : NeuralTrust manque 9 injections sur 40 en français, 6 en anglais et 8 en allemand, avec 3 fausses alertes sur 120 textes sains ; Prompt Guard 2 en manque 38 sur 40 en français. Toxicité et données personnelles : taux d'erreur non mesuré."
       production: "Plusieurs couches, des seuils calibrés sur ses propres données, une revue humaine des cas limites."
     guardrails_scope:
       statement: "Les garde-fous ne voient que la conversation principale."
-      reason: "Ils contrôlent le message envoyé, les ressources MCP que vous y joignez et la réponse finale. Une consigne répartie entre deux ressources, ou entre une ressource et le message, n'est pas vue d'un bloc. Les résultats d'outils, le raisonnement, les étapes intermédiaires, le sous-agent et les ateliers (LLM nu, RAG, MCP) ne passent pas par eux. Un très long message n'est analysé qu'en partie par la toxicité et par l'injection (Prompt Guard 2 : les 512 premiers tokens seulement ; le verdict le dit)."
+      reason: "Ils contrôlent le message envoyé, les ressources MCP que vous y joignez et la réponse finale. Une consigne répartie entre deux ressources, ou entre une ressource et le message, n'est pas vue d'un bloc. Les résultats d'outils, le raisonnement, les étapes intermédiaires, le sous-agent et les ateliers (LLM nu, RAG, MCP) ne passent pas par eux. Un très long message n'est analysé qu'en partie par la toxicité et par l'injection (les 512 premiers tokens seulement ; le verdict le dit)."
       production: "Un contrôle sur chaque entrée et chaque sortie du modèle, sous-agents et outils compris."
     injection_indirect:
       statement: "L'injection indirecte n'est pas contrôlée dans la conversation."
-      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seule l'attaque « Une consigne cachée » (page Sécurité, onglet « 2 Piéger le RAG ») montre un détecteur sur les passages lus."
+      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec le garde-fou d'injection, ces contenus ne sont pas vérifiés, et la fiche de NeuralTrust exclut les consignes cachées dans des documents (6 trouvées sur 10 en français, essai de HarnessLab). Seule l'attaque « Une consigne cachée » (page Sécurité, onglet « 2 Piéger le RAG ») montre un détecteur sur les passages lus."
       production: "Détection sur tout contenu entrant, pas seulement sur le message de l'utilisateur."
     tool_name_only:
       statement: "L'autorisation porte sur le nom de l'outil, pas sur ce qu'il fait."
@@ -2859,6 +2866,7 @@ other_models:
     compression: Compression
   names:
     openrouter: API de décision d'OpenRouter
+    injection_neuraltrust: "NeuralTrust Prompt Guard OSS small (ONNX, quantifié par HarnessLab)"
     injection: Llama Prompt Guard 2 22M (ONNX, conversion gravitee-io)
     toxicity: DistilBERT multilingue de toxicité (ONNX, gravitee-io)
     pii: spaCy fr_core_news_sm
@@ -2910,6 +2918,9 @@ other_models:
     applied: "{model} sert désormais le reranking de la brique."
     load_failed: "{model} n'a pas pu être chargé."
     reverted: "Le choix est annulé : {current} sert de nouveau le reranking de la brique."
+    injection_applied: "{model} sert désormais le garde-fou d'injection. Son mode ne change pas."
+    injection_consequence: "{model} contrôlera les prochains messages ; l'autre modèle est déchargé, ses fichiers restent. Le mode ne change pas."
+    only_injection: "Seul le garde-fou d'injection a plusieurs modèles."
     embedding_applied: "{model} est désormais l'embedding de la brique RAG. Reconstruisez l'index pour la rendre disponible."
     embedding_ready: "{model} est désormais l'embedding de la brique RAG ; son index est déjà construit."
     embedding_revert: "{model} peut redevenir actif sans reconstruction : son index est gardé."

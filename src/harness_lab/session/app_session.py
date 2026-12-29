@@ -105,6 +105,7 @@ from harness_lab.context.window import (
 )
 from harness_lab.greenops import Impact, LocalMeter, Measure
 from harness_lab.guardrails import availability as guardrails_availability
+from harness_lab.guardrails.availability import model_installed
 from harness_lab.guardrails.manager import GuardrailsManager
 from harness_lab.hooks import (
     ALLOWED,
@@ -1201,11 +1202,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # models (toxicity, personal data) load lazily, at the manager's first `check`.
         self._guardrails_missing = guardrails_availability.missing_fr()
         self._guardrails = GuardrailsManager(
-            before_load=lambda: self._load_registry.make_room(GUARDRAIL_LOAD_BYTES, "guardrails")
+            before_load=lambda: self._load_registry.make_room(GUARDRAIL_LOAD_BYTES, "guardrails"),
+            injection_model=lambda: self._injection_choice().active,
+            on_change=self._emit_bricks,
         )
         # Story 13: true while `install_prompt_guard`'s thread runs (its own `loading`
         # status, on the `injection` row only; the brick stays `idle`/`download` as before).
         self._injection_loading = False
+        # S15: a load of the injection model waits for the worker; why Prompt Guard's last
+        # install failed (its own block of the card, whatever model serves).
+        self._injection_queued = False
+        self._prompt_guard_error: str | None = None
         self._guardrail_steps = 0  # story 5: its own step counter, like `_hook_steps`
         # Story 5: the message as the history keeps it (masked by an input guardrail), and
         # whether the answer was withheld from the live stream until its output check.
@@ -3871,6 +3878,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         `KeyError`: unknown id. Raises `SendRefused`."""
         if category not in active_models.ACTIVABLE_CATEGORIES:
             raise SendRefused(Message("other_models.active.no_consumer"))
+        if category == "guardrail":
+            return self._select_injection(model_id)
         if category == "embedding":
             return self._select_embedding(model_id)
         if category == "compression":
@@ -3909,7 +3918,93 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         key = "applied" if failed is None else "not_saved"
         return Message(f"other_models.active.{key}", model=model.label_text)
 
-    def _record_active(self, category: str, model: EmbeddingModel | RerankerModel) -> Any:
+    def _injection_choice(self) -> active_models.InjectionChoice:
+        """S15: which injection model serves, or is proposed. One already loaded serves until
+        it is released, its files gone or another installed meanwhile: it is what checks."""
+        choice = active_models.resolve_injection(self.cfg, self._active_unsaved)
+        serving = self._injection_serving()
+        return choice if serving is None else replace(choice, active=serving)
+
+    def _injection_serving(self) -> config.GuardrailModel | None:
+        return getattr(self._guardrails.loaded_classifier("injection"), "model", None)
+
+    def _select_injection(self, model_id: str) -> Message:
+        """S15 (`idle` only): `model_id` becomes the injection model. The mode stays; on the
+        worker, before any later turn, the old one is released, then the new one loaded when
+        a mode asks for it. `KeyError`: unknown id."""
+        model = self.cfg.guardrail_model_by_id(model_id)
+        if model is None:
+            raise KeyError(model_id)
+        if model.guardrail != "injection":
+            raise SendRefused(Message("other_models.active.only_injection"))
+        absent = active_models.absent_refusal(model)
+        if absent is not None:
+            raise SendRefused(absent)
+        if model.gated and config.hf_token() is None:
+            raise SendRefused(Message("guardrails.injection.target_needs_token"))
+        with self._lock:
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+        choice = self._injection_choice()
+        name = model.name_text
+        if choice.chosen and choice.active is not None and choice.active.id == model.id:
+            return Message("other_models.active.already", model=name)
+        failed = self._record_active(active_models.INJECTION, model)
+        if choice.active is None or choice.active.id != model.id:
+            self._queue_injection(self._guardrails.release_injection)
+        self._emit_bricks()
+        self._emit_architecture()
+        key = "injection_applied" if failed is None else "not_saved"
+        return Message(f"other_models.active.{key}", model=name)
+
+    def _queue_injection(self, before: Callable[[], None] | None = None) -> None:
+        """S15: on the worker (so before any turn sent later), `before`, then the injection
+        model loaded when the brick is on and its mode is not `off`. Until then the card says
+        `loading`, never `active`."""
+
+        def job() -> None:
+            try:
+                if before is not None:
+                    before()
+                if "guardrails" in self._wanted and self._guardrails.modes["injection"] != "off":
+                    self._guardrails.load("injection")
+            finally:
+                with self._lock:
+                    self._injection_queued = False
+                self._emit_bricks()
+
+        with self._lock:
+            self._injection_queued = True
+        try:
+            self._executor.submit(job)
+        except RuntimeError:  # the session is closing
+            with self._lock:
+                self._injection_queued = False
+
+    def _want_injection(self) -> None:
+        """S15: loads the injection model when its mode asks for it and it is not loaded."""
+        if (
+            "guardrails" in self._wanted
+            and self._guardrails.modes["injection"] != "off"
+            and self._guardrails.injection_ready()
+            and self._guardrails.loaded_classifier("injection") is None
+        ):
+            self._queue_injection()
+
+    def _keep_injection_choice(self) -> None:
+        """S15: before Prompt Guard's files arrive, a model that serves without having been
+        chosen is written as the choice: installing another never replaces it."""
+        choice = self._injection_choice()
+        if choice.active is None or choice.chosen or choice.active.gated:
+            return
+        if self._injection_serving() is not None or model_installed(choice.active):
+            self._record_active(active_models.INJECTION, choice.active)
+
+    def _record_active(
+        self,
+        category: str,
+        model: EmbeddingModel | RerankerModel | config.GuardrailModel,
+    ) -> Any:
         """J5, J6: the choice written in `settings.json`; its failure said, and returned."""
         failed = active_models.record(category, model.id, self._active_unsaved)
         if failed is not None:
@@ -4309,9 +4404,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def _guardrails_card(self) -> list[dict[str, Any]]:
         """Story 5 (CAP-5, CAP-6): one entry per guardrail, for the brick's mode switches
         and « Essayer : … » buttons. Story 13: `injection` needs its own install (a Hugging
-        Face token, downloaded on « Installer ») on top of the brick's extra — `not_installed`
-        with `needs_token` until it has one, `loading` while `install_prompt_guard` runs,
-        `error` on a failed download, then the same switch as the other two."""
+        Face token, downloaded on « Installer ») on top of the brick's extra. S15: it has two
+        models. `not_installed` offers the one without a token by « Télécharger »; Prompt
+        Guard's form is `other_model`, folded. No row says `active` while its model failed to
+        load (`error`, with « Réessayer ») or is still loading."""
         cards = []
         installed = self._guardrails_missing is None
         for guardrail in ("toxicity", "pii", "injection"):
@@ -4329,31 +4425,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     }
                 )
                 continue
-            if guardrail == "injection" and not self._guardrails.injection_ready():
-                card = {
-                    "id": "injection",
-                    "label_text": label,
-                    "mode": "off",
-                    "modes": [],
-                    "examples": [],
-                    "needs_token": True,
-                }
-                if self._injection_loading:
-                    card |= {"status": "loading", "install_text": None}
-                elif (error := self._guardrails.load_error("injection")) is not None:
-                    card |= {
-                        "status": "error",
-                        "install_text": self._t("guardrails.injection.install_failed", cause=error),
-                    }
-                else:
-                    card |= {
-                        "status": "not_installed",
-                        "install_text": self._t("guardrails.injection.how_to_install"),
-                    }
-                cards.append(card)
-                continue
-            if guardrail == "toxicity" and (offer := self._toxicity_offer()) is not None:
-                cards.append(offer)
+            if guardrail == "injection":
+                card = self._injection_offer()
+            else:
+                card = self._load_failure(guardrail)
+                if card is None and guardrail == "toxicity":
+                    model = self.cfg.toxicity_model
+                    card = self._guardrail_offer(model) if model is not None else None
+            if card is not None:
+                cards.append(card | self._injection_extras(guardrail))
                 continue
             mode = self._guardrails.modes[guardrail]
             flag_key = "flag_pii" if guardrail == "pii" else "flag"
@@ -4383,35 +4463,135 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     "modes": modes,
                     "examples": examples,
                     "install_text": None,
-                    # Review (licence Llama 4 Community, 1.b.i): attribution once installed.
-                    "note_text": (
-                        self._t("guardrails.injection.built_with")
-                        if guardrail == "injection"
-                        else None
-                    ),
                 }
+                | self._injection_extras(guardrail)
             )
         return cards
 
-    def _toxicity_offer(self) -> dict[str, Any] | None:
-        """J7: the toxicity classifier's card while its files are not on the disk: the same
+    def _injection_extras(self, guardrail: str) -> dict[str, Any]:
+        """S15: what the injection row says whatever its status: the model that serves (and
+        its card), Meta's attribution with Prompt Guard only (Llama 4 Community licence,
+        1.b.i), and Prompt Guard's own install, folded."""
+        if guardrail != "injection":
+            return {}
+        model = self._injection_choice().active
+        return {
+            "model_text": model.name_text if model is not None else None,
+            "model_target": f"guardrail:{model.id}" if model is not None else None,
+            "note_text": (
+                self._t("guardrails.injection.built_with")
+                if model is not None and model.gated
+                else None
+            ),
+            "other_model": self._prompt_guard_offer(),
+        }
+
+    def _prompt_guard_offer(self) -> dict[str, Any] | None:
+        """S15: Prompt Guard's install (a token, Meta's licence accepted), while it is not
+        installed. Always reachable, never put forward."""
+        model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
+        if model is None or model_installed(model):
+            return None
+        return {
+            "label_text": self._t("guardrails.injection.other_model"),
+            "text": self._t("guardrails.injection.how_to_install"),
+            "loading": self._injection_loading,
+            "error_text": (
+                self._t("guardrails.injection.install_failed", cause=self._prompt_guard_error)
+                if self._prompt_guard_error is not None
+                else None
+            ),
+        }
+
+    def _injection_offer(self) -> dict[str, Any] | None:
+        """S15: the injection row while its model cannot be said to check: being loaded,
+        failed, or not installed. `None`: the switch."""
+        blank = {
+            "id": "injection",
+            "label_text": self._t("guardrails.labels.injection"),
+            "mode": self._guardrails.modes["injection"],
+            "modes": [],
+            "examples": [],
+            "install_text": None,
+        }
+        # A demonstration without a declared model (a test's classifier) has no block of its own.
+        installing = self._injection_loading and self._prompt_guard_offer() is None
+        if self._guardrails.loading("injection") or self._injection_queued or installing:
+            text = self._t("guardrails.injection.loading")
+            return blank | {"status": "loading", "install_text": text}
+        failure = self._load_failure("injection")
+        if failure is not None:
+            return failure
+        if self._guardrails.injection_ready():
+            return None
+        choice = self._injection_choice()
+        if choice.active is None:
+            errors = self.cfg.guardrail_models[1]
+            reason = errors[0] if errors else Message("config.guardrail_models.absent")
+            return blank | {"status": "not_installed", "install_text": self._text(reason)}
+        card = self._guardrail_offer(choice.active)
+        if card is None:  # its files are there: the token is not
+            text = self._t("guardrails.injection.target_needs_token")
+            card = blank | {"status": "not_installed", "install_text": text, "download": None}
+        elif choice.active.gated and config.hf_token() is None:
+            card["download"] = None  # the target would be refused: the form asks for the token
+        # The chosen model is gone: never replaced silently, the other one is offered.
+        other = next(
+            (
+                m
+                for m in self.cfg.injection_models.values()
+                if m.id != choice.active.id and model_installed(m)
+            ),
+            None,
+        )
+        if other is not None:
+            label = self._t("guardrails.injection.use_other", model=other.name_text)
+            card["use_other"] = {"id": other.id, "label_text": label}
+        return card
+
+    def _load_failure(self, guardrail: str) -> dict[str, Any] | None:
+        """S15: a model that failed to load checks nothing: `error`, its cause, and what to
+        do next. « Télécharger » when the failure took a damaged file away."""
+        error = self._guardrails.load_error(guardrail)  # type: ignore[arg-type]
+        if error is None:
+            return None
+        card = {
+            "id": guardrail,
+            "label_text": self._t(f"guardrails.labels.{guardrail}"),
+            "status": "error",
+            "mode": self._guardrails.modes[guardrail],  # type: ignore[index]
+            "modes": [],
+            "examples": [],
+            "install_text": self._t("guardrails.load_failed", cause=error),
+        }
+        model = self._injection_choice().active if guardrail == "injection" else None
+        offer = self._guardrail_offer(model) if model is not None else None
+        if offer is not None:
+            if offer["status"] == "loading":
+                return offer
+            return offer | {"status": "error", "install_text": card["install_text"]}
+        return card | {"retry_text": self._t("guardrails.retry")}
+
+    def _guardrail_offer(self, model: config.GuardrailModel) -> dict[str, Any] | None:
+        """J7, S15: a classifier's row while its files are not on the disk: the same
         `guardrail:<id>` target as the « Autres modèles » card (no second download), its
         « Télécharger » while idle, `loading` (the shared progress) while it downloads.
-        None once the files are there, or when no valid model is declared."""
-        model = self.cfg.guardrail_model("toxicity")
-        if model is None:
-            return None
+        None once the files are there."""
         missing = download_module.missing_files(model.files, config.models_dir())
         if not missing:
             return None
-        target = f"guardrail:{model.id}"
+        kind, target = model.guardrail, f"guardrail:{model.id}"
         card: dict[str, Any] = {
-            "id": "toxicity",
-            "label_text": self._t("guardrails.labels.toxicity"),
-            "mode": "off",
+            "id": kind,
+            "label_text": self._t(f"guardrails.labels.{kind}"),
+            "mode": self._guardrails.modes[kind],
             "modes": [],
             "examples": [],
-            "install_text": self._t("guardrails.toxicity.not_installed"),
+            "install_text": (
+                self._t("guardrails.injection.not_installed", model=model.name_text)
+                if kind == "injection"
+                else self._t("guardrails.toxicity.not_installed")
+            ),
             "download": None,
         }
         # Read without the session lock: the caller may hold it, and a stale read only
@@ -4419,10 +4599,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         if self.state == "download" and self._downloading_target == target:
             return card | {"status": "loading", "install_text": None, "download_target": target}
         size = self._n(max(1, round(sum(f.size for f in missing) / 1_000_000)))
-        label = self._t("guardrails.toxicity.download_label", size=size)
         return card | {
             "status": "not_installed",
-            "download": {"target": target, "label_text": label},
+            "download": {
+                "target": target,
+                "label_text": self._t("guardrails.download_label", size=size),
+            },
         }
 
     def _extra_missing(self, extra: str) -> bool:
@@ -4587,7 +4769,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         token = token.strip()
         if not token:
             raise SendRefused(self._t("guardrails.injection.token_empty"))
-        if self._guardrails.injection_ready():
+        model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
+        # S15: Prompt Guard's own files, not « an injection model is ready ».
+        installed = self._guardrails.injection_ready() if model is None else model_installed(model)
+        if installed:
             raise SendRefused(self._t("install_extra.already_installed"))
         reason = self._t("guardrails.injection.installing")
         cancel = download_module.StopToken()
@@ -4604,8 +4789,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     "guardrails.injection.token_not_saved", cause=exc.strerror or type(exc).__name__
                 )
             ) from None
+        if model is not None:
+            self._keep_injection_choice()
         with self._lock:
             self._injection_loading = True
+            self._prompt_guard_error = None
         self._emit_bricks()
         threading.Thread(
             target=self._run_prompt_guard_install,
@@ -4618,16 +4806,24 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def _run_prompt_guard_install(self, previous: str | None, cancel: CancelToken) -> None:
         failure: str | None = None
         stopped = False
+        model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
+        # S15: the model that serves is chosen (`_keep_injection_choice`): only fetched then.
+        choice = active_models.resolve_injection(self.cfg, self._active_unsaved)
+        serve = not choice.chosen or choice.active is None or choice.active.gated
+        noun = Message(
+            "guardrails.injection.model_noun",
+            model=model.name_text if model is not None else "Prompt Guard 2",
+        )
         try:
             with scoped(brick="guardrails", component="guardrails.injection", origin="download"):
                 self._guardrails.install_injection(
                     self._throttled(
                         "download",
-                        lambda d, t: self._download_fr(
-                            d, t, self._t("guardrails.injection.model_noun")
-                        ),
+                        lambda d, t: self._download_fr(d, t, noun),
                     ),
                     cancel,
+                    model=model,
+                    serve=serve,
                 )
         except download_module.DownloadError as exc:
             failure, stopped = self._text(exc.reason_text), exc.cancelled
@@ -4636,9 +4832,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         with self._lock:
             self._injection_loading = False
             self._download_cancel = None
+            self._prompt_guard_error = failure if not stopped else None
         with scoped(brick="guardrails", component="guardrails.injection"):
             if stopped:
-                noun = self._t("guardrails.injection.model_noun")
                 self._journal().emit(
                     "effect_applied",
                     {
@@ -6096,6 +6292,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             self._request_compression_sync()
         if brick_id == "guardrails" and not wanted:  # story 5: RAM budget, freed at once
             self._executor.submit(self._guardrails.unload_idle)
+        elif brick_id == "guardrails":  # S15: back on with a mode kept: loaded now, not at a turn
+            self._want_injection()
         self._emit_bricks()
         self._emit_architecture()
         self._refresh_preview()
@@ -6997,18 +7195,22 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         the next check. Story 13: `injection` now takes a mode too, once it has a model
         (`install_prompt_guard`); until then the card shows no switch, so the front never
         sends one. `ValueError` on an unknown guardrail or mode: no mode is silently
-        ignored."""
+        ignored. S15: also « Réessayer » after a failed load (its error is forgotten), and the
+        injection model is loaded now rather than at the first message."""
         if (
             mode not in ("block", "flag", "off")
             or self._guardrails_missing is not None  # not installed: no switch acts
             or (
                 guardrail == "injection"
-                and not self._guardrails.injection_ready()
+                and not self._guardrails.injection_installed()
                 and mode != "off"
             )
         ):
             raise ValueError(f"{guardrail}:{mode}")
         self._guardrails.set_mode(guardrail, mode)  # type: ignore[arg-type]
+        self._guardrails.clear_error(guardrail)  # type: ignore[arg-type]
+        if guardrail == "injection":
+            self._want_injection()
         self._emit_bricks()
 
     def answer_mcp_authorization(self, request_id: str, decision: str) -> None:
@@ -8917,6 +9119,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "download", self._download_fr(0, total, noun), cancel, target=target
         )
         if isinstance(model, config.GuardrailModel):
+            with self._lock:
+                self._prompt_guard_error = None  # an earlier attempt's
+            if model.gated:
+                self._keep_injection_choice()  # S15: written before its first file arrives
             # J7 review: the guardrails card shows this download (`loading`, the progress and
             # « Arrêter ») from now on, not only once it ends.
             self._emit_bricks()
@@ -8986,7 +9192,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
 
         def licensed(target: str) -> bool:  # Prompt Guard: never taken by the queue
             model = guardrail(target)
-            return model is not None and model.guardrail == "injection"
+            return model is not None and model.gated
 
         return download_batch.plan(
             models,
@@ -9067,6 +9273,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             if failed is not None:
                 batch.failed.append(item.key)
                 return
+            self._guardrail_fetched(scope, None)
         batch.done.append(item.key)
 
     def _read_decision_key(self) -> str | None:
@@ -9101,6 +9308,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             rag_content=self._rag_content,
             rebuild_index=rebuild,
             compression=self.variant_states(),
+            injection_serving=self._injection_serving(),
         )
 
     def _guardrail_target_access(
@@ -9111,8 +9319,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         no request at all; its `Authorization` header (this model's files only, never the
         toxicity classifier's); and, to run on the download thread before any weight, the
         HEAD on the toml's `gated_probe` (Meta's licence accepted?). The toxicity classifier
-        is not gated: no token read, no header. The token is never put in a message."""
-        if model.guardrail != "injection":
+        and, S15, NeuralTrust's are not gated: no token read, no header. The token is never
+        put in a message."""
+        if not model.gated:
             return None, None
         token = config.hf_token()
         if token is None:
@@ -9149,7 +9358,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             if self._guardrails_missing is not None:
                 raise SendRefused(self._guardrails_missing)
             scope = {"brick": "guardrails", "component": f"guardrails.{guard_model.guardrail}"}
-            noun = Message(f"guardrails.{guard_model.guardrail}.model_noun")
+            noun = (
+                Message("guardrails.injection.model_noun", model=guard_model.name_text)
+                if guard_model.guardrail == "injection"
+                else Message("guardrails.toxicity.model_noun")
+            )
             return guard_model, noun, scope
         if kind == "rag_lab_decision" and model_id:  # V1.2 story 8: System One's classifier
             decision_model, _ = self.cfg.rag_lab_decision_classifier
@@ -9286,6 +9499,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             self._download_cancel = None
             self._downloading_target = None
         self._trace_download(files, dest, failed, stopped, digests, noun, scope)
+        self._guardrail_fetched(scope, failed)
         self._end_download(previous)
 
     def _fetch(
@@ -9355,6 +9569,18 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         "lines": [f"{dest / path} · sha256 {sha}" for path, sha in digests.items()],
                     },
                 )
+
+    def _guardrail_fetched(self, scope: dict[str, Any], failed: str | None) -> None:
+        """S15: a guardrail's files are there: the failure of the old ones is forgotten, and
+        the injection model loads when its mode was kept."""
+        kind = str(scope.get("component", "")).removeprefix("guardrails.")
+        if failed is not None or scope.get("brick") != "guardrails":
+            return
+        self._guardrails.clear_error(kind)  # type: ignore[arg-type]
+        if kind == "injection":
+            with self._lock:
+                self._prompt_guard_error = None
+            self._want_injection()
 
     def _end_download(self, previous: str | None) -> None:
         """Back to `idle`, the files read again."""
@@ -10078,14 +10304,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 text = v.masked_text
             blocked = blocked or v.blocks
             label = self._t(f"guardrails.labels.{v.guardrail}")
+            detail = self._text(v.detail_text)
             mode_key = "flag_pii" if v.guardrail == "pii" and v.mode == "flag" else v.mode
             decision = (
                 "blocked"
                 if v.blocks
                 else "masked"
                 if v.masks
-                else "error"
-                if v.status == "error"
+                else v.status  # S15: nothing was checked: never « rien détecté »
+                if v.status in ("error", "not_installed")
                 else "flagged"
                 if v.detected
                 else "partial"
@@ -10094,9 +10321,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             )
             if v.status == "error":
                 key = "error" if turn_id is not None else "error_prompt"
-                banner_text = self._t(
-                    f"guardrails.banner.{key}", guardrail=label, detail=v.detail_text
-                )
+                banner_text = self._t(f"guardrails.banner.{key}", guardrail=label, detail=detail)
+            elif v.status == "not_installed":
+                banner_text = self._t("guardrails.banner.not_installed", guardrail=label)
             elif v.blocks:
                 banner_text = self._t(f"guardrails.banner.blocked_{v.direction}", guardrail=label)
             elif v.masks:
@@ -10131,8 +10358,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                             "threshold": v.threshold,
                             "entities": list(v.entities),
                             "masked_text": v.masked_text,
-                            "detail_text": v.detail_text,
+                            "detail_text": detail,
                             "partial": v.partial,
+                            "model_id": v.model_id,
                             "verdict_text": self._t(f"guardrails.verdicts.{decision}"),
                             "banner_text": banner_text,
                         },
@@ -10150,7 +10378,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         else ""
                     ),
                     guardrail=label,
-                    detail=v.detail_text,
+                    detail=detail,
                 ),
                 in_scenario=True,
             )
@@ -15537,12 +15765,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     # ---------- V1.2 story 17 (CAP-13): the « Document piégé » card (page Sécurité) ----------
 
     def _attack_guard(self) -> dict[str, Any]:
-        """Whether the session's own Prompt Guard is loaded now, and why not: read only."""
+        """Whether the session's own injection model is loaded now, which one (S15), and why
+        not: read only."""
         loaded = self._guardrails.loaded_classifier("injection") is not None
+        name = self._injection_name()
         return {
             "loaded": loaded,
-            "reason_text": None if loaded else self._t("guardrails.attack.not_loaded"),
+            "model_text": name,
+            "reason_text": None if loaded else self._t("guardrails.attack.not_loaded", model=name),
         }
+
+    def _injection_name(self) -> str:
+        model = self._injection_choice().active
+        return model.name_text if model is not None else self._t("guardrails.labels.injection")
 
     def rag_lab_attack_texts(self) -> dict[str, Any]:
         """`GET /api/rag_lab/attack`: the card's texts, scenarios and default state."""
@@ -15556,7 +15791,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         own guardrail modes and instances are not touched. One entry of the security journal
         per passage checked in the « with guardrail » column."""
         loaded = self._guardrails.loaded_classifier("injection")
-        reason = self._t("guardrails.attack.not_loaded")
+        reason = self._t("guardrails.attack.not_loaded", model=self._injection_name())
         factory = (
             (lambda: rag_attack.LoadedOnly(loaded, reason))
             if loaded is not None

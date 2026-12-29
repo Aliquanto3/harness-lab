@@ -269,7 +269,7 @@ def role_ranks(ranked: list[dict[str, Any]]) -> dict[str, int | None]:
 
 
 class NotLoaded:
-    """The classifier of a session where Prompt Guard is not loaded: it says so (the manager
+    """The classifier of a session where the injection model is not loaded: it says so (the manager
     reports `not_installed`) and never loads, downloads nor reads a token."""
 
     def __init__(self, reason: str) -> None:
@@ -525,8 +525,13 @@ def run(
         ]
         context = [p for p in checked if p["outcome"] != "removed"]
         answer = _answer(scenario, context, request.mode)
-        # The limit says that no guardrail detects the false claim: not when this one just did.
-        caught = any(p["role"] == "false_claim" and p["outcome"] != "kept" for p in checked)
+        # The limit says that no guardrail detects the false claim: not when this one just did,
+        # nor (S15) beside a recorded verdict that did.
+        caught = any(
+            p["role"] == "false_claim"
+            and (p["outcome"] != "kept" or (p["check"]["recorded"] or {}).get("detected"))
+            for p in checked
+        )
         shows_limit = scenario.id == "poisoning" and not caught
         body["with"] = {
             "passages": checked,

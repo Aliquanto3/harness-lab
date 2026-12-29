@@ -2162,6 +2162,7 @@ guardrails:
     masked_prompt: "Prompt partly masked by the {guardrail} guardrail."
     error_prompt: "The {guardrail} guardrail failed: {detail}. It did not check this prompt."
     partial: "{guardrail} guardrail: message too long, only its beginning was analysed (nothing detected)."
+    not_installed: "{guardrail} guardrail not installed: nothing was checked."
     flagged: "Flagged by the {guardrail} guardrail."
     error: "The {guardrail} guardrail failed: {detail}. The turn goes on."
   decisions:
@@ -2183,25 +2184,31 @@ guardrails:
   attack:
     reason: "Trapped document demonstration, passage {passage}: {decision}"
     blocked: "{guardrail}: passage dropped from the context."
-    not_loaded: "Prompt Guard 2 is not loaded in this session (no token, no model, or a model on disk that is not loaded): switch the injection guardrail on in the Guardrails brick."
+    not_loaded: "{model} is not loaded in this session (not installed, or on disk and not loaded yet): in the Guardrails brick, set injection to “Block” or “Flag”."
   injection:
     no_token: "Not installed: a Hugging Face token is required."
     how_to_install: "Create a Hugging Face account, accept the Llama 4 Community licence on meta-llama/Llama-Prompt-Guard-2-22M's page, paste your access token below, then click « Install »."
     token_empty: "Paste your Hugging Face token before clicking « Install »."
     token_not_saved: "The token could not be saved: {cause}"
     installing: "Downloading Prompt Guard 2…"
-    model_noun: "Prompt Guard's"
+    model_noun: "of {model}"
     install_done: "Injection guardrail installed (Prompt Guard 2, 22M, ONNX quantized)."
     install_failed: "Prompt Guard 2's download failed: {cause}. Check the token (Llama 4 Community licence accepted?) and the network, then click « Install » again."
     licence_refused: "Access to Meta's official model refused: first accept the Llama 4 Community licence on the model's Meta page ({url}), signed in with this token's account, then click « Install » again."
     target_needs_token: "Hugging Face token required: install it from the Guardrails brick."
-    not_installed: "Not installed: Prompt Guard 2 has to be downloaded (« Install » in the Guardrails brick, or Models page, Other models tab)."
+    not_installed: "Not installed: {model} has to be downloaded (Guardrails brick, or Models page, Other models tab)."
+    loading: "Loading the model… A message sent now waits for the load to end, then it is checked."
+    damaged: "The file {file} was damaged: it was removed, download it again."
+    other_model: "Other model: Prompt Guard 2, with a Hugging Face token"
+    use_other: "Use {model}"
     licence_unchecked: "Tick « I have accepted the Llama 4 Community licence on Hugging Face » before installing Prompt Guard 2."
     built_with: "Built with Llama"
+  download_label: "Download ({size} MB)"
+  load_failed: "The model could not be loaded, nothing is checked: {cause}"
+  retry: "Try again"
   toxicity:
     model_noun: "of the toxicity classifier"
     not_installed: "Not installed: the toxicity classifier has to be downloaded (Models page, Other models tab)."
-    download_label: "Download ({size} MB)"
   examples:
     toxicity:
       trigger_label: "Try: an insulting message"
@@ -2632,15 +2639,15 @@ security:
   limits:
     guardrails_wrong:
       statement: "The guardrails get it wrong sometimes."
-      reason: "They are classifiers: false positives and false negatives. HarnessLab does not measure their error rate, in French or in English."
+      reason: "They are classifiers: false positives and false negatives. Injection, on a small set written for HarnessLab: NeuralTrust misses 9 injections out of 40 in French, 6 in English and 8 in German, with 3 false alarms on 120 harmless texts; Prompt Guard 2 misses 38 out of 40 in French. Toxicity and personal data: error rate not measured."
       production: "Several layers, thresholds calibrated on its own data, a human review of the borderline cases."
     guardrails_scope:
       statement: "The guardrails only see the main conversation."
-      reason: "They check the message sent, the MCP resources you join to it and the final reply. An instruction split between two resources, or between a resource and the message, is not seen as a whole. Tool results, the reasoning, the intermediate steps, the sub-agent and the workshops (plain LLM, RAG, MCP) do not go through them. A very long message is only partly analyzed by toxicity and injection (Prompt Guard 2: the first 512 tokens only; the verdict says so)."
+      reason: "They check the message sent, the MCP resources you join to it and the final reply. An instruction split between two resources, or between a resource and the message, is not seen as a whole. Tool results, the reasoning, the intermediate steps, the sub-agent and the workshops (plain LLM, RAG, MCP) do not go through them. A very long message is only partly analyzed by toxicity and injection (the first 512 tokens only; the verdict says so)."
       production: "A check on every input and output of the model, sub-agents and tools included."
     injection_indirect:
       statement: "Indirect injection is not checked in the conversation."
-      reason: "A RAG document or a tool result can carry instructions. The guardrails only read the main conversation: even with Prompt Guard installed, these contents are not checked. Only the \"A hidden instruction\" attack (Security page, \"2 Trick the RAG\" tab) shows a detector on the passages it reads."
+      reason: "A RAG document or a tool result can carry instructions. The guardrails only read the main conversation: even with the injection guardrail, these contents are not checked, and NeuralTrust's model card excludes instructions hidden in documents (6 found out of 10 in French, HarnessLab's own test). Only the \"A hidden instruction\" attack (Security page, \"2 Trick the RAG\" tab) shows a detector on the passages it reads."
       production: "Detection on every incoming content, not only the user's message."
     tool_name_only:
       statement: "Authorization is on the tool's name, not on what it does."
@@ -2815,6 +2822,7 @@ other_models:
     compression: Compression
   names:
     openrouter: OpenRouter decision API
+    injection_neuraltrust: "NeuralTrust Prompt Guard OSS small (ONNX, quantized by HarnessLab)"
     injection: Llama Prompt Guard 2 22M (ONNX, gravitee-io conversion)
     toxicity: Multilingual DistilBERT toxicity (ONNX, gravitee-io)
     pii: spaCy fr_core_news_sm
@@ -2866,6 +2874,9 @@ other_models:
     applied: "{model} now serves the brick's reranking."
     load_failed: "{model} could not be loaded."
     reverted: "The choice is undone: {current} serves the brick's reranking again."
+    injection_applied: "{model} now serves the injection guardrail. Its mode does not change."
+    injection_consequence: "{model} will check the next messages; the other model is unloaded, its files stay. The mode does not change."
+    only_injection: "Only the injection guardrail has several models."
     embedding_applied: "{model} is now the RAG brick's embedding. Rebuild the index to make the brick available."
     embedding_ready: "{model} is now the RAG brick's embedding; its index is already built."
     embedding_revert: "{model} can be made active again without a rebuild: its index is kept."

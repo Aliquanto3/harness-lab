@@ -27,8 +27,8 @@ import { otherModelsLink } from "./other-models-link.js"; // J7
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
 import { renderMarkdown } from "./markdown.js";
-// J7 review: the trace component of the toxicity classifier's download (`guardrail:<id>`).
-const TOXICITY_COMPONENT = "guardrails.toxicity";
+// J7 review, S15: the trace components of the guardrails' downloads (`guardrail:<id>`).
+const GUARDRAIL_COMPONENTS = ["guardrails.toxicity", "guardrails.injection"];
 // Lot 2 (2026-10-04): the shared diagram's primitives (blocks, halo, wires, layer).
 import { block as diagramBlock, light, marker, svgEl, wire, wireLayer } from "./diagram.js";
 // Lot 4 (2026-10-04, AD-28): the panes' mechanics, shared with /mcp (the projection mode is
@@ -134,7 +134,8 @@ const store = {
   // download (finition V1, #20): `{ text, error }`, `error` false for a stop (neutral).
   ragNotice: null,
   rerankNotice: null, // story 16: the same, for the reranker's download or load
-  toxicityNotice: null, // J7 review: the same, for the toxicity classifier's download
+  guardrailNotices: {}, // J7 review, S15: the same, for a guardrail's download, by component
+  otherModelOpen: null, // S15: Prompt Guard's block, folded or unfolded by the user (UI state only)
   foldedOptions: new Set(), // S17: ids of the bricks whose option list the user folded (UI state only)
   closedPayloads: new Set(), // seq of outbound payloads folded by the user (open by default)
   openApprovalPayloads: new Set(), // approval ids whose payload is unfolded in the Vue humain card
@@ -351,7 +352,10 @@ function applyEnvelope(envelope) {
   switch (envelope.kind) {
     case "session_state":
       // A new attempt clears the earlier failures, replayed or not (they come from the stream only).
-      if (p.state === "download" || p.state === "index_build") store.ragNotice = store.rerankNotice = store.toxicityNotice = null;
+      if (p.state === "download" || p.state === "index_build") {
+        store.ragNotice = store.rerankNotice = null;
+        store.guardrailNotices = {};
+      }
       if (!isLive(envelope)) break;
       store.sessionState = p;
       // V1.5 story 4: « Évaluer l'agent » follows the application session only (the diagnostic
@@ -724,9 +728,9 @@ function applyEnvelope(envelope) {
         else store.ragNotice = notice;
         break;
       }
-      // J7 review: the toxicity classifier's download stopped, said on the guardrails card.
-      if (!turn && envelope.component === TOXICITY_COMPONENT && p.effect === "model_download_stopped") {
-        store.toxicityNotice = { text: p.lines.join(" "), error: false };
+      // J7 review: a guardrail's download stopped, said on the guardrails card.
+      if (!turn && GUARDRAIL_COMPONENTS.includes(envelope.component) && p.effect === "model_download_stopped") {
+        store.guardrailNotices[envelope.component] = { text: p.lines.join(" "), error: false };
         break;
       }
       if (p.effect === "memory_write") {
@@ -797,10 +801,10 @@ function applyEnvelope(envelope) {
         if (envelope.component === "rag.reranker") store.rerankNotice = notice;
         else store.ragNotice = notice;
       }
-      // J7 review: the toxicity classifier's failed download, said on the guardrails card.
-      else if (envelope.component === TOXICITY_COMPONENT) {
+      // J7 review: a guardrail's failed download, said on the guardrails card.
+      else if (GUARDRAIL_COMPONENTS.includes(envelope.component)) {
         const text = [p.message_text, p.cause ? t("main.bricks.notice_cause", { cause: p.cause }) : null, p.effect_text].filter(Boolean).join(" ");
-        store.toxicityNotice = { text, error: true };
+        store.guardrailNotices[envelope.component] = { text, error: true };
       }
       break;
     case "turn_ended":
@@ -1584,8 +1588,11 @@ function brickActivity(brick) {
     failed = notice?.text;
   }
   if (!failed && brick.id === "guardrails") {
-    const toxicity = guardrails.some((g) => g.download) && store.toxicityNotice?.error;
-    failed = toxicity ? store.toxicityNotice.text : guardrails.find((g) => g.status === "error")?.install_text;
+    const notice = guardrails.map((g) => (g.download ? guardrailNotice(g) : null)).find((n) => n?.error);
+    failed =
+      notice?.text ??
+      guardrails.find((g) => g.status === "error")?.install_text ??
+      guardrails.find((g) => g.other_model?.error_text)?.other_model.error_text;
   }
   return failed ? { text: failed, error: true } : null;
 }
@@ -1785,7 +1792,7 @@ function markParentOff(row, toggle, offReason) {
 }
 
 function sessionKey() {
-  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}|${store.toxicityNotice?.text ?? ""}`;
+  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}|${Object.values(store.guardrailNotices).map((n) => n.text).join("|")}`;
 }
 
 // J7 review: a download of another model (launched from « Autres modèles », say) leaves this
@@ -2020,8 +2027,9 @@ function comparePanel(compare) {
 }
 
 // Story 5 (CAP-5, CAP-6): the `guardrails` brick's rows — a guard-mode-switch per installed
-// guardrail and its « Essayer : … » buttons. Story 13: `injection`'s own token field until it
-// has a model (the brick's extra has its « Installer » above, `brick.install`).
+// guardrail and its « Essayer : … » buttons (the brick's extra has its « Installer » above,
+// `brick.install`). S15: `injection` names its model, offers it by « Télécharger », and keeps
+// Prompt Guard's token field folded in `other_model`.
 function guardrailsParts(brick) {
   const parts = [];
   const idle = store.sessionState?.state === "idle";
@@ -2029,16 +2037,24 @@ function guardrailsParts(brick) {
   for (const guardrail of brick.guardrails || []) {
     const row = el("li", "guardrail-row");
     row.appendChild(el("span", "guardrail-name", guardrail.label_text));
+    if (guardrail.model_text) row.appendChild(guardrailModelLine(guardrail));
     if (guardrail.status !== "active" && guardrail.status !== "off") {
       const chip = { not_installed: "is-off", loading: "is-off", error: "is-flagged" }[guardrail.status] || "is-off";
       row.appendChild(el("span", `status-chip ${chip}`, t(`main.bricks.status.${guardrail.status}`)));
       if (guardrail.install_text) row.appendChild(el("p", "brick-reason", guardrail.install_text));
-      if (guardrail.download) row.append(...toxicityDownloadParts(guardrail)); // J7
+      if (guardrail.download) row.append(...guardrailDownloadParts(guardrail)); // J7
+      if (guardrail.retry_text) {
+        row.appendChild(guardrailAction(guardrail.retry_text, `guardretry:${guardrail.id}`, () => setGuardrailMode(guardrail.id, guardrail.mode)));
+      }
+      if (guardrail.use_other) {
+        const body = { category: "guardrail", id: guardrail.use_other.id };
+        row.appendChild(guardrailAction(guardrail.use_other.label_text, `guardother:${guardrail.id}`, () => ragAction("/api/intentions/select_other_model", body)));
+      }
       if (guardrail.status === "loading" && store.sessionState?.state === "download") {
         row.append(...jobProgressParts(`install-stop:${guardrail.id}`));
-        if (guardrail.download_target) row.appendChild(otherModelsLink("main", guardrail.download_target, guardrail.label_text, "brick-other-models")); // J7
+        if (guardrail.download_target && !guardrail.model_target) row.appendChild(otherModelsLink("main", guardrail.download_target, guardrail.label_text, "brick-other-models")); // J7
       }
-      else if (guardrail.needs_token) row.appendChild(tokenForm(idle));
+      row.append(...guardrailNotes(guardrail, idle));
       list.appendChild(row);
       continue;
     }
@@ -2073,26 +2089,67 @@ function guardrailsParts(brick) {
       examples.appendChild(button);
     }
     row.appendChild(examples);
-    if (guardrail.note_text) row.appendChild(el("p", "brick-note", guardrail.note_text));
+    row.append(...guardrailNotes(guardrail, idle));
     list.appendChild(row);
   }
   parts.push(list);
   return parts;
 }
 
-// J7: « Télécharger » for the toxicity classifier (the `guardrail:<id>` target, the one of the
+// S15: which model serves the injection guardrail, and where another is chosen.
+function guardrailModelLine(guardrail) {
+  const line = el("p", "guardrail-model", t("main.bricks.guardrails_model", { model: guardrail.model_text }));
+  line.append(" ", otherModelsLink("main", guardrail.model_target, guardrail.model_text, "brick-other-models"));
+  return line;
+}
+
+function guardrailAction(label, focusKey, run) {
+  const button = el("button", "brick-edit", label);
+  button.type = "button";
+  button.dataset.focusKey = focusKey;
+  const { state, reason_text } = store.sessionState ?? {};
+  setUnavailable(button, state !== "idle" ? reason_text || t("common.busy") : null);
+  button.addEventListener("click", run);
+  return button;
+}
+
+// S15: Meta's attribution (Prompt Guard serving), then Prompt Guard's own install, folded: one
+// button only stays in view.
+function guardrailNotes(guardrail, idle) {
+  const parts = guardrail.note_text ? [el("p", "brick-note", guardrail.note_text)] : [];
+  const other = guardrail.other_model;
+  if (!other) return parts;
+  const details = el("details", "guardrail-other");
+  details.open = store.otherModelOpen ?? Boolean(other.loading || other.error_text);
+  details.addEventListener("toggle", () => (store.otherModelOpen = details.open));
+  const summary = el("summary", "", other.label_text);
+  summary.dataset.focusKey = `guardother-model:${guardrail.id}`;
+  details.append(summary, el("p", "brick-reason", other.text));
+  if (other.error_text) details.append(el("p", "force-error", other.error_text));
+  if (other.loading && store.sessionState?.state === "download") details.append(...jobProgressParts("install-stop:prompt-guard"));
+  else details.append(tokenForm(idle));
+  return [...parts, details];
+}
+
+// A guardrail's last download failure or stop; Prompt Guard's is said in its own block.
+const guardrailNotice = (guardrail) =>
+  guardrail.other_model?.error_text ? null : store.guardrailNotices[`guardrails.${guardrail.id}`];
+
+// J7: « Télécharger » for a classifier (the `guardrail:<id>` target, the one of the
 // « Autres modèles » card: one route, one download at a time) and the link to that card. Greyed,
 // with the session's reason written beside it, while another download or a turn is running.
-function toxicityDownloadParts(guardrail) {
+function guardrailDownloadParts(guardrail) {
   const state = store.sessionState?.state;
   const button = el("button", "brick-edit brick-download", guardrail.download.label_text);
   button.type = "button";
   button.dataset.focusKey = `download:guardrails:${guardrail.id}`;
   setUnavailable(button, state !== "idle" ? store.sessionState?.reason_text || t("common.busy") : null);
   button.addEventListener("click", () => ragAction("/api/intentions/download_model", { target: guardrail.download.target }));
-  const parts = store.toxicityNotice ? [noticeLine(store.toxicityNotice), button] : [button];
-  if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
-  parts.push(otherModelsLink("main", guardrail.download.target, guardrail.label_text, "brick-other-models"));
+  const notice = guardrailNotice(guardrail);
+  const parts = notice ? [noticeLine(notice), button] : [button];
+  if (store.downloadError && store.downloadErrorPath !== PROMPT_GUARD_INSTALL) parts.push(el("p", "force-error", store.downloadError));
+  // S15: the model's line has this link already.
+  if (!guardrail.model_target) parts.push(otherModelsLink("main", guardrail.download.target, guardrail.label_text, "brick-other-models"));
   return parts;
 }
 
@@ -2134,8 +2191,8 @@ function renderInstallSlots() {
   }
 }
 
-// Story 13: `injection`'s own token field, shown instead of the brick's plain command while
-// it has no model yet (`needs_token`); « Installer » saves it and downloads Prompt Guard 2.
+// Story 13: Prompt Guard's token field; « Installer » saves it and downloads Prompt Guard 2.
+const PROMPT_GUARD_INSTALL = "/api/intentions/install_prompt_guard";
 function tokenForm(idle) {
   const form = el("form", "guardrail-token-form");
   const input = el("input", "guardrail-token-input");
@@ -2167,15 +2224,16 @@ function tokenForm(idle) {
     event.preventDefault();
     const token = input.value.trim();
     if (!token || !box.checked) return;
-    ragAction("/api/intentions/install_prompt_guard", { token, licence_accepted: true });
+    ragAction(PROMPT_GUARD_INSTALL, { token, licence_accepted: true });
     input.value = "";
   });
-  if (store.downloadError) form.appendChild(el("p", "force-error", store.downloadError));
+  if (store.downloadError && store.downloadErrorPath === PROMPT_GUARD_INSTALL) form.appendChild(el("p", "force-error", store.downloadError));
   return form;
 }
 
 async function ragAction(path, body) {
   store.downloadError = null;
+  store.downloadErrorPath = path;
   try {
     const response = await postIntention(path, body);
     if (!response.ok) {

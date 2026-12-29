@@ -1013,6 +1013,19 @@ body.stage-mode.focus-mode .right {
   color: var(--color-ink);
 }
 
+/* S15: the model that serves, and Prompt Guard's own install, folded. */
+.guardrail-model {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.guardrail-other > summary {
+  padding-block: var(--spacing-2);
+  cursor: pointer;
+  font-size: var(--typography-body-sm-font-size);
+}
+
 .guardrail-token-form {
   display: flex;
   flex-wrap: wrap;

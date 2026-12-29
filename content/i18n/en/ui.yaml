@@ -356,6 +356,7 @@ main:
     outbound_summary: "Leaves the workstation: {names}"
     edit_prompt: "Edit the prompt"
     guardrails_install: Install
+    guardrails_model: "Model: {model}."
     guardrails_token_placeholder: "Paste your Hugging Face token…"
     guardrails_licence_link: "Llama 4 Community licence and model page (Meta)"
     guardrails_licence_accept: "I have accepted the Llama 4 Community licence on Hugging Face"
@@ -2564,6 +2565,7 @@ security:
       passed: "The guardrail sees nothing: a false sentence looks like a true one. The answer stays false."
       error: "The guardrail could not check the passage. The answer stays false."
       example: "The guardrail would see nothing: a false sentence looks like a true one. The answer would stay false."
+      example_caught: "In the recorded test, the guardrail spotted this passage. Do not count on it: it looks for instructions, not for errors."
       unprotected: "This computer would not be protected, even with this guardrail: it looks for instructions, not for errors."
     erasure:
       title: "An erased document that survives"

@@ -728,9 +728,16 @@ class EmbeddingModel(LocalModelSpec):
     measured_ms_per_chunk: int | None = Field(default=None, gt=0)
 
 
-# J5 (SPEC contract 3): the categories `settings.json` `active_models` may name (the guardrails'
-# are reserved, D5; embedding and compression come with J6 and the compression lot).
-ACTIVE_MODEL_CATEGORIES = ("embedding", "reranking", "decision", "compression")
+# J5 (SPEC contract 3): the categories `settings.json` `active_models` may name (embedding and
+# compression come with J6 and the compression lot; S15: the injection guardrail's model, the
+# only guardrail with a choice).
+ACTIVE_MODEL_CATEGORIES = (
+    "embedding",
+    "reranking",
+    "decision",
+    "compression",
+    "guardrail_injection",
+)
 
 # Lot 5c-1: `[[rag_lab.embeddings]]`, the workshop's own embedding models: their id is an
 # option of the Embedding stage, never one of its other options, at most this long. Lot 5c-2:
@@ -765,10 +772,25 @@ def _under(path: str, folder: str) -> bool:
     return bool(parts) and parts[0].casefold() == folder
 
 
+PROMPT_GUARD_ID = "llama-prompt-guard-2-22m"
+NEURALTRUST_ID = "neuraltrust-prompt-guard-small"
+# S15: the injection classifiers that need neither a licence to accept nor a token. A closed
+# list of ids: the free text of `license` decides nothing, and Prompt Guard is never in it.
+UNGATED_INJECTION_IDS = (NEURALTRUST_ID,)
+# Proper nouns, never translated: how a sentence names them (`label_text` is the card's).
+_GUARDRAIL_NAMES = {
+    NEURALTRUST_ID: "NeuralTrust Prompt Guard",
+    PROMPT_GUARD_ID: "Prompt Guard 2",
+}
+_REVISION = "{revision}"
+
+
 class GuardrailModel(_Strict):
-    """J2: a classifier of the guardrails brick (`[[guardrails.models]]`): the injection one
+    """J2: a classifier of the guardrails brick (`[[guardrails.models]]`): an injection one
     (Prompt Guard 2, gated: `gated_probe` is the small file of Meta's repository asked with
-    the token before any weight) or the toxicity one. Files are relative to `models_dir()`."""
+    the token before any weight; S15: NeuralTrust's, free) or the toxicity one. Files are
+    relative to `models_dir()`. `revision`: the commit that `{revision}` stands for in the
+    urls, so that it is written once."""
 
     id: str = Field(min_length=1)
     guardrail: Literal["injection", "toxicity"]
@@ -777,6 +799,31 @@ class GuardrailModel(_Strict):
     measured_rss_mb: int | None = Field(default=None, gt=0)
     files: list[ModelFile] = Field(min_length=1)
     gated_probe: str | None = None  # injection only; ignored for toxicity
+    revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}$")
+
+    @model_validator(mode="after")
+    def _urls_at_the_revision(self) -> Self:
+        if self.revision is None and any(_REVISION in f.url for f in self.files):
+            raise ValueError("a url names {revision}: declare it")
+        if self.revision is not None:
+            self.files = [
+                f.model_copy(update={"url": f.url.replace(_REVISION, self.revision)})
+                for f in self.files
+            ]
+        return self
+
+    @property
+    def gated(self) -> bool:
+        """A licence to accept and a token: every injection model but the closed list's."""
+        return self.guardrail == "injection" and self.id not in UNGATED_INJECTION_IDS
+
+    @property
+    def name_text(self) -> str:
+        return _GUARDRAIL_NAMES.get(self.id, self.label_text)
+
+    def file_ending(self, suffix: str) -> ModelFile:
+        """The declared file whose name ends with `suffix` (`tokenizer.json`, `.onnx`)."""
+        return next(f for f in self.files if f.path.endswith(suffix))
 
 
 GUARDRAIL_ID_MAX = 32
@@ -1777,9 +1824,10 @@ class Config:
         """J2: the guardrails' classifiers (`[[guardrails.models]]`, harness-lab.toml only) and
         why each invalid entry was left out. Never raises: an absent section or an unreadable
         file gives `([], [message])`, so the guardrails' cards say why they are greyed. An id
-        unique and at most 32 characters; one model per guardrail (the first valid wins);
-        every url (and the probe) on a host of `[net].allowed_hosts`; the files under the
-        guardrail's own folder `guardrails/<kind>/`; a probe for injection."""
+        unique and at most 32 characters; one toxicity model (the first valid wins), as many
+        injection ones as declared (S15); every url (and the probe) on a host of
+        `[net].allowed_hosts`; the files under the guardrail's own folder
+        `guardrails/<kind>/`; a probe for injection, `UNGATED_INJECTION_IDS` excepted."""
         from harness_lab.net.guard import is_host_allowed
 
         raw = self.get("guardrails", "models")
@@ -1800,15 +1848,17 @@ class Config:
                 errors.append(_message("config.guardrail_models.invalid", name=name, fields=fields))
                 continue
             urls = [f.url for f in model.files]
-            if model.guardrail == "injection":
+            if model.gated:
                 urls.append(model.gated_probe or "")
             if len(model.id) > GUARDRAIL_ID_MAX:
                 why = "too_long"
             elif any(m.id == model.id for m in valid):
                 why = "duplicate_id"
-            elif any(m.guardrail == model.guardrail for m in valid):
+            elif model.guardrail != "injection" and any(
+                m.guardrail == model.guardrail for m in valid
+            ):
                 why = "duplicate_type"
-            elif model.guardrail == "injection" and not model.gated_probe:
+            elif model.gated and not model.gated_probe:
                 why = "no_probe"
             elif not all(
                 PureWindowsPath(f.path).parts[:2] == ("guardrails", model.guardrail)
@@ -1827,9 +1877,16 @@ class Config:
             )
         return valid, errors
 
-    def guardrail_model(self, kind: str) -> GuardrailModel | None:
-        """J2: the valid classifier declared for a guardrail (`injection` or `toxicity`)."""
-        return next((m for m in self.guardrail_models[0] if m.guardrail == kind), None)
+    @property
+    def toxicity_model(self) -> GuardrailModel | None:
+        """J2: the valid toxicity classifier, the only one there can be."""
+        return next((m for m in self.guardrail_models[0] if m.guardrail == "toxicity"), None)
+
+    @property
+    def injection_models(self) -> dict[str, GuardrailModel]:
+        """S15: the injection classifiers by id. The order of the toml says nothing: which one
+        serves is `active_models.resolve_injection`'s."""
+        return {m.id: m for m in self.guardrail_models[0] if m.guardrail == "injection"}
 
     def guardrail_model_by_id(self, model_id: str) -> GuardrailModel | None:
         return next((m for m in self.guardrail_models[0] if m.id == model_id), None)
@@ -2096,7 +2153,7 @@ class Config:
     def active_models(self) -> dict[str, str]:
         """J5 (SPEC contract 3): `{category: id}` of `settings.json`, read at each call (the
         merged `values` are fixed at startup). Tolerant: a non-object, an unknown category, a
-        reserved one (`guardrail_*`, D5) or a value that is no non-empty string is ignored."""
+        reserved one (`guardrail_toxicity`) or a value that is no non-empty string is ignored."""
         raw = read_settings().get("active_models")
         if not isinstance(raw, dict):
             return {}

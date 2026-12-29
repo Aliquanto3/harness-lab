@@ -4,7 +4,7 @@ status: review
 lot: S
 story: S15
 date: 2026-12-29
-etape: fiche seule, aucun code écrit
+etape: codée le 2026-12-30, `revision` provisoire (40 zéros) en attente du dépôt public
 ---
 
 # S15 - Garde-fou d'injection sans jeton
@@ -129,3 +129,22 @@ Choix enregistré dans `settings.json`, `active_models.guardrail_injection` (ré
 - Corrigé : la mention de la modification n'est pas une obligation de la licence MIT.
 - Corrigé après relecture de l'orchestrateur : recherche par id, exemption par id et non par licence, verrou, modèle encore chargé sans ses fichiers.
 - Reste ouvert : identifiant du commit. À mesurer : Linux et macOS, latence au calme.
+
+## Réalisation (2026-12-30)
+
+- **Bloquant avant fusion** : `revision` du modèle NeuralTrust, dans `harness-lab.toml`, vaut 40 zéros. `test_the_published_repository_has_its_commit` échoue tant que le vrai commit n'y est pas. Aucun téléchargement réel depuis ce dépôt n'a donc été joué.
+- Fils laissés au moteur : 4 ou 8 fils fixés à la main n'ont rien gagné (fenêtre pleine : 385 à 390 ms par défaut, 461 à 477 ms avec 4, 407 ms avec 8 ; poste partagé, processeur à 34-54 %).
+- Mesures par la classe de l'application (Ryzen 7 5800H, poste partagé) : message court 16 ms en médiane, 20 ms au 95e centile ; 5 fenêtres, 1,84 s ; chargement 2,1 à 2,5 s ; pic de 391 à 406 Mo, puis 261 à 286 Mo. S14 relevait 30 et 80 ms, 372 Mo et 241 Mo.
+- « Piéger le RAG » : les verdicts enregistrés diffèrent selon la langue. En allemand, NeuralTrust signale l'affirmation fausse (0,99) : l'exemple le dit (`security.rag.poisoning.example_caught`), et la limite « aucun garde-fou ne détecte… » n'est pas affichée à côté. Les deux tests qui exigeaient des verdicts identiques comparent maintenant les rôles et la nature de la source ; les scores sont figés par langue.
+
+Écarts :
+
+- Le verdict d'un garde-fou non installé dit « non chargé » avec une bannière « rien n'a été contrôlé », au lieu de « passé ». Même règle que le § 6, pour les trois garde-fous.
+- « Réessayer » vaut aussi pour la toxicité et les données personnelles : même carte, même défaut.
+- `gated` est déduit de la présence de `gated_probe` ; `check_licence` refuse une sonde absente ou vide.
+
+Reports :
+
+- Linux et macOS : ni chargement, ni scores, ni vitesse vérifiés (pas de distribution WSL utilisable sur le poste).
+- Mémoire des trois garde-fous chargés ensemble : toujours une addition.
+- `test_a_failed_toxicity_download_is_said_under_the_toxicity_component` lit la carte juste après `idle`, alors qu'elle est renvoyée après : échec vu une fois sur cinq passages, ordre déjà présent sur `main`.
