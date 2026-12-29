@@ -17294,6 +17294,62 @@ def _rag_lab_discover(r: Run) -> None:
             and page.evaluate("location.hash") == "#build",
             f"{address} ouvre Construire",
         )
+    page.locator("a.skip-link").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.activeElement?.id === 'main-content'")
+    time.sleep(0.3)  # `hashchange` comes after the focus
+    r.check(
+        page.locator("#rag-panel-build").is_visible(),
+        "« Aller au contenu » depuis Construire : l'onglet ouvert reste Construire",
+    )
+
+    # Opened again: the files read again (the work copy may have changed), the same buttons kept.
+    _open_discover(r)
+    expect(files).to_have_count(27, timeout=10_000)
+    first = files.first.element_handle()
+    page.click("#rag-tab-build")
+    with page.expect_response("**/api/rag_lab/corpus"):
+        page.click("#rag-tab-discover")
+    expect(page.locator("#rag-disc-doc mark")).to_have_count(1)
+    r.check(
+        first.evaluate("(node) => node.isConnected") and files.count() == 27,
+        "retour sur Découvrir : la liste n'est pas redessinée quand rien n'a changé",
+    )
+
+    # The two other languages: their texts, and the marked passage found in the translated file.
+    if r.state().get("language_locked"):  # a conversation of an earlier scenario
+        r.goto_app()
+        _clear_conversation(r)
+        _open_discover(r)
+    try:
+        for lang, tab, title, passage in (
+            (
+                "en",
+                "0 Discover",
+                "The documents: 27 files of a fictitious company, Exemplia",
+                "up to 3 days a week",
+            ),
+            (
+                "de",
+                "0 Entdecken",
+                "Die Dokumente: 27 Dateien eines erfundenen Unternehmens, Exemplia",
+                "bis zu 3 Tage pro Woche",
+            ),
+        ):
+            _rag_pick_language(r, lang)
+            expect(page.locator("#rag-disc-doc mark")).to_have_text(passage, timeout=10_000)
+            fit = page.evaluate(_DISCOVER_FIT_JS)
+            r.check(
+                page.locator("#rag-tab-discover").inner_text() == tab
+                and page.locator("#rag-disc-docs-title").inner_text() == title
+                and files.count() == 27
+                and fit["wide"] <= 0,
+                f"{lang} : onglet, titre, passage marqué, pas de défilement en largeur",
+                str(fit),
+            )
+            r.shot(f"90-rag-decouvrir-{lang}", full_page=True)
+    finally:
+        _rag_pick_language(r, "fr")
 
     # A delivered text is text, never HTML; a work copy which differs is said.
     hostile = '# Titre\n\n<img src=x onerror="window.__s26 = 1"> **brut**'
@@ -25854,11 +25910,11 @@ def s_clavier_lecteur(r: Run) -> None:
         "/mcp : chaque « Mode focus » porte le nom de son volet",
         str(names),
     )
-    page.goto(f"{base}/rag")
-    expect(page.locator("#rag-seq-expand")).to_be_attached(timeout=10_000)
+    page.goto(f"{base}/rag#build")  # S26: /rag opens « Découvrir », the Séquence hidden
+    expect(page.locator("#rag-seq-expand")).to_be_visible(timeout=10_000)
     r.check(
         page.locator("#rag-seq-expand").get_attribute("aria-label") == "Mode focus : Séquence",
-        "/rag : « Mode focus : Séquence »",
+        "/rag#build : « Mode focus : Séquence »",
         str(page.locator("#rag-seq-expand").get_attribute("aria-label")),
     )
 
@@ -26116,7 +26172,8 @@ _WIDEST_JS = """() => { const w = document.documentElement.clientWidth;
         .slice(0, 6).map((n) => `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}`
             + `.${[...n.classList].join(".")} → ${Math.round(n.getBoundingClientRect().right)}`)
         .join(" ; "); }"""
-_PROJECTION_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic")
+# S26: /rag opens « Découvrir »; its widest tab, Construire, has its own address.
+_PROJECTION_PAGES = ("/", "/llm", "/rag", "/rag#build", "/mcp", "/security", "/diagnostic")
 _H_SCROLL_JS = (
     "() => { const s = document.scrollingElement; return s.scrollWidth - s.clientWidth; }"
 )
@@ -26890,7 +26947,8 @@ def _projection_pages(r: Run, lang: str) -> None:
             f"pressé {toggle.get_attribute('aria-pressed')} ; texte {size} ; défile de {scroll} px"
             + (f" ({page.evaluate(_WIDEST_JS)})" if scroll > 1 else ""),
         )
-        r.shot(f"c3-projection-{lang}{path.replace('/', '-') if path != '/' else '-harnais'}")
+        name_of = path.replace("/", "-").replace("#", "-") if path != "/" else "-harnais"
+        r.shot(f"c3-projection-{lang}{name_of}")
     # Off from another page: the Harnais follows.
     _toggle_projection(page)
     page.goto(f"{r.stack.app_url}/")

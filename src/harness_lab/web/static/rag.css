@@ -2608,6 +2608,7 @@ body.rag-page {
 
 .rag-disc-files,
 .rag-disc-doc {
+  box-sizing: border-box;
   max-height: min(30rem, 70vh);
   overflow: auto;
 }

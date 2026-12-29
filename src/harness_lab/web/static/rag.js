@@ -2318,7 +2318,11 @@ function wireTabs() {
       setTab(next.dataset.tab, { focus: true });
     });
   }
-  window.addEventListener("hashchange", setTabAndAnchor);
+  window.addEventListener("hashchange", () => {
+    // Another anchor (the skip link's `#main-content`) leaves the open tab as it is.
+    const id = location.hash.replace(/^#/, "");
+    if (!id || TAB_IDS.includes(id) || tabFromHash() === "build") setTabAndAnchor();
+  });
 }
 
 function renderContent() {

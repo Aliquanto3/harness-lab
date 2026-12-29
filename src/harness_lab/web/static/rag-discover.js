@@ -5,7 +5,7 @@
 
 import { numberFormat } from "./i18n.js";
 import { withTabLinks } from "./tab-chip.js";
-import { $, el, registerTab, store, text } from "./rag.js";
+import { $, el, registerTab, text } from "./rag.js";
 
 const TOPICS = ["access", "incidents", "hr", "messaging", "data", "vendors"];
 let corpus = null; // GET /api/rag_lab/corpus
@@ -93,6 +93,7 @@ async function open(id) {
 }
 
 async function load() {
+  const before = JSON.stringify(corpus);
   try {
     corpus = await getJson("/api/rag_lab/corpus");
   } catch {
@@ -109,16 +110,18 @@ async function load() {
     const example = text("discover.example_doc_id");
     selected = corpus.documents.some((doc) => doc.id === example) ? example : corpus.documents[0].id;
   }
-  drawList();
+  if (JSON.stringify(corpus) !== before) drawList();
   await open(selected);
 }
 
 function render() {
   const question = document.querySelector("#rag-panel-discover .rag-disc-question");
   question.textContent = text("default_question_text");
-  $("rag-disc-next").replaceChildren(...withTabLinks($("rag-tabs"), text("discover.next_text")));
-  // Not before the shell opened a tab (`show` then loads), nor while another tab is shown.
-  if (store.mounted && store.tab === "discover") load();
+  // Called at each event of a run (another window, an MCP client): the button is drawn once, so
+  // that it keeps the focus, and the files are read again by `show` only.
+  if (!$("rag-disc-next").childElementCount) {
+    $("rag-disc-next").replaceChildren(...withTabLinks($("rag-tabs"), text("discover.next_text")));
+  }
 }
 
 // `show`: the work copy may have changed in « Construire » since the last look.

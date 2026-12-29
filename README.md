@@ -23,7 +23,7 @@ en réinjecte les résultats, jusqu'à la réponse. HarnessLab montre cette bouc
   Une **carte du harnais** range les briques dans les sept sous-systèmes d'un harnais ; la barre du bas montre le cache
   du dernier appel (lu, écrit, non mis en cache) et le bouton « Dépense », en haut, le coût de la séance.
 - **Trois ateliers pour regarder à l'intérieur** : l'Atelier LLM (texte, tokens, vecteurs,
-  probabilités, token tiré), l'Atelier RAG (cinq onglets : Construire,
+  probabilités, token tiré), l'Atelier RAG (six onglets : Découvrir, Construire,
   Comparer les exécutions, Attaquer, Évaluer, Référence ; du RAG classique aux architectures sans index, à
   PageIndex, RAPTOR, GraphRAG ou au LLM wiki, avec coûts, document piégé, droits d'effacement et
   fiches de conformité) et l'Atelier MCP (les messages JSON-RPC du protocole).
