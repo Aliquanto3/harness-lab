@@ -545,6 +545,15 @@ session:
   detail: "{text} Détail : {detail}"
   # Story 29: the LLM workshop (« Atelier LLM », /llm).
   llm_lab:
+    # S3: the witness model, served beside the active one.
+    witness:
+      noun: "témoin"
+      label: "le modèle témoin {label}"
+      tokenizer: "Découpage exact, par le tokenizer du modèle témoin."
+      download: "Télécharger le modèle témoin ({size} Mo)"
+      absent: "Le modèle témoin {label} n'est pas sur ce poste : il manque le fichier {file} dans {folder}. Téléchargez-le pour lancer le calcul."
+      damaged: "Le fichier du modèle témoin est abîmé ou n'est pas celui attendu (sha256 différent) : supprimez {path}, puis téléchargez-le de nouveau."
+      load_failed: "Le modèle témoin {label} n'a pas pu être chargé ({kind}). Relancez le calcul ; si l'échec se répète, relancez HarnessLab."
     content_invalid: "Textes de l'Atelier LLM illisibles (content/llm_lab.yaml) : corrigez le fichier puis rechargez la page."
     content_invalid_effect: La page « Atelier LLM » reste servie sans ses textes.
     tokenizer:
@@ -1073,6 +1082,9 @@ config:
     absent: "La section [rag.embedding] de harness-lab.toml est absente : elle nomme le modèle d'embedding. Rétablissez-la, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
     invalid: "La section [rag.embedding] est invalide ({fields}). Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
   # V1.2 story 8 (CAP-6)
+  llm_witness:
+    absent: "Indisponible : la section [llm_lab.witness] de harness-lab.toml est absente (elle nomme le modèle témoin de l'Atelier LLM). Rétablissez-la, puis relancez HarnessLab."
+    invalid: "Indisponible : la section [llm_lab.witness] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."
   rag_lab_decision:
     absent: "Indisponible : la section [rag_lab.decision.classifier] de harness-lab.toml est absente (elle nomme le classifieur de System One). Rétablissez-la, puis relancez HarnessLab."
     invalid: "Indisponible : la section [rag_lab.decision.classifier] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."

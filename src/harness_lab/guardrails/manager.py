@@ -36,8 +36,12 @@ def _default_classifiers() -> dict[GuardrailId, Callable[[], Classifier]]:
 
 class GuardrailsManager:
     def __init__(
-        self, classifier_factories: dict[GuardrailId, Callable[[], Classifier]] | None = None
+        self,
+        classifier_factories: dict[GuardrailId, Callable[[], Classifier]] | None = None,
+        before_load: Callable[[], object] = lambda: None,
     ) -> None:
+        # S3: called just before a real classifier loads its model (its memory made room for).
+        self._before_load = before_load
         self.modes: dict[GuardrailId, GuardrailMode] = dict(DEFAULT_MODES)
         self._factories = (
             classifier_factories if classifier_factories is not None else _default_classifiers()
@@ -102,6 +106,8 @@ class GuardrailsManager:
             return Verdict(guardrail, direction, mode, "not_installed")
         masked = None
         try:
+            if not getattr(classifier, "loaded", True):  # `classify` loads it
+                self._before_load()
             whole = getattr(classifier, "classify_long", None) if long else None
             result = (whole or classifier.classify)(text)
             if mode == "flag" and result.detected and result.entities:
@@ -164,6 +170,8 @@ class GuardrailsManager:
                 raise NotInstalled("")
             instance = self._factories["injection"]()
         try:
+            if not getattr(instance, "loaded", True):
+                self._before_load()
             instance.ensure_loaded(on_progress, cancel)  # type: ignore[attr-defined]
         except NotInstalled:
             raise

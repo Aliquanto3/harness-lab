@@ -31,7 +31,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from itertools import accumulate
 from pathlib import Path, PurePosixPath
@@ -262,6 +262,7 @@ from harness_lab.session import (
     guide,
     llm_lab,
     llm_structured,
+    llm_witness,
     undo,
 )
 from harness_lab.session.compression_compare import CompressionCompare
@@ -338,6 +339,10 @@ DELEGATE = "delegate"  # the harness meta-tool of the subagent brick (AD-11, AD-
 RAG_INDEX = "file.rag_index"  # the schema node of the RAG index (story 15, AD-12)
 # Lot G: the card's reason when another program keeps the index open (Windows).
 INDEX_HELD_FR = Message("session.rag.index_held")
+LabEngine = Literal["active", "witness"]  # S3: what an LLM workshop's request runs on
+# S3: the room a guardrail's load is given by the witness's departure: toxicity and personal data
+# together take about 0,5 Go (docs/securite.md). Their load itself stays out of the budget.
+GUARDRAIL_LOAD_BYTES = 500 * 1024**2
 RAG_TARGET = "rag_embedding"  # a `download_model` target: the embedding model (story 15)
 RERANK_TARGET = "rag_reranker"  # the other one: the reranking model (story 16)
 RAG_RERANKER = "rag.reranker"  # the reranker's schema node (story 16, AD-12)
@@ -1017,6 +1022,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         self._load_registry = LoadRegistry(
             self.cfg.memory_budget, self.cfg.load_margin_bytes, rss_fn or process_rss
         )
+        # S3: the LLM workshop's witness model, released first when another load lacks memory.
+        self._witness = llm_witness.Witness(
+            self.cfg,
+            self._load_registry,
+            lambda path, n_ctx: self._engine_factory(path, n_ctx=n_ctx),
+        )
         self._active: ModelChoice | None = None  # the model loaded now (AD-3)
         # E119: the model active before the last load, and a refusal of the active model's
         # architecture seen in the running turn (the way back runs once the turn ends).
@@ -1166,7 +1177,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # Story 4 (CAP-5): the guardrails brick, an optional dependency checked once; its two
         # models (toxicity, personal data) load lazily, at the manager's first `check`.
         self._guardrails_missing = guardrails_availability.missing_fr()
-        self._guardrails = GuardrailsManager()
+        self._guardrails = GuardrailsManager(
+            before_load=lambda: self._load_registry.make_room(GUARDRAIL_LOAD_BYTES, "guardrails")
+        )
         # Story 13: true while `install_prompt_guard`'s thread runs (its own `loading`
         # status, on the `injection` row only; the brick stays `idle`/`download` as before).
         self._injection_loading = False
@@ -1193,9 +1206,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # (`llm{n}`), and the content error already traced (once per message).
         self._labs = 0
         self._lab_error_traced: str | None = None
+        # S3: the reason `idle` had before the screen's request, given back after it (the
+        # witness calculates with no active model too).
+        self._lab_idle_reason: str | None = None
         # Story 5 of 2026-09-30: the last generation's most probable tokens by token index,
         # `{token_text, p, texts, tail}`, with the engine that read them (a switch of model
-        # makes them stale); in memory only, never in the journal. `None`: nothing kept.
+        # makes them stale; S3: the witness's own object, whose figures stay true once it is
+        # released); in memory only, never in the journal. `None`: nothing kept.
         self._lab_top: tuple[Any, dict[int, dict[str, Any]]] | None = None
         # Correction F of 2026-10-05: the generator of the OUTPUT example's draws
         # (`llm_example_draw`); the tests replace it with a seeded one.
@@ -2247,6 +2264,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         self._release_embedder()  # story 15 (AD-8)
         self._release_reranker()  # story 16
         self._release_compressor()  # story 20 (AD-8)
+        self._witness.release()  # S3
         if self._engine is not None:
             self._engine.close()
             self._engine = None
@@ -2580,6 +2598,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         try:
             try:
                 self._release()
+                self._make_room(choice, window)
                 self._emit_architecture()  # the schema no longer shows the released model
                 step("release", self._release_fr(previous))
                 _checkpoint(cancel)
@@ -2610,6 +2629,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     if refusal is not None:
                         over_text = Message("session.load.over_budget")
                         raise _LoadFailed(over_text, refusal)
+                    self._make_room(choice, window)  # S3: on the probe's measure
                 step("check", self._check_fr(choice, window))
                 self._install(choice, window)
                 step("engine", self._engine_fr(choice))
@@ -2688,6 +2708,26 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             if retry:
                 self._request_compression_sync()
         return status
+
+    def _make_room(self, choice: ModelChoice, window: int | None) -> None:
+        """S3, on the worker, the active model released: the witness leaves when `choice` does
+        not fit beside it (the budget's check counted on it), then the budget is checked again
+        on the memory really freed. Nothing without a witness loaded."""
+        if not self._witness.loaded or not self._checked(choice):
+            return
+        fit = self._vram_pending_for(choice, window)
+        if fit is not None:  # B3 (F4): only its RAM part weighs
+            cost = fit.ram
+        else:
+            cost = self._cost(choice) if window is None else self._reload_cost(choice, window) or 0
+        if self._load_registry.make_room(cost):
+            refusal = (
+                self._load_registry.check(choice.label, cost)
+                if window is None
+                else self._load_registry.check_window(choice.label, window, self._window, cost)
+            )
+            if refusal is not None:
+                raise _LoadFailed(Message("session.load.over_budget"), refusal)
 
     # ---------- story 29: the steps and memory of a load, for the « LLM nu » screen ----------
 
@@ -8828,12 +8868,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
 
     def _download_target(
         self, target: str
-    ) -> tuple[EmbeddingModel | RerankerModel | config.GuardrailModel, Message, dict[str, Any]]:
+    ) -> tuple[config.ModelFiles | config.GuardrailModel, Message, dict[str, Any]]:
         """A `download_model` target: its model, its noun (« d'embedding », « de
         reranking ») and its trace scope. The brick's (`rag_embedding`, `rag_reranker`) keep
         the brick's scope; the workshop's (lot 5c-4, `rag_lab_embedding:<id>`,
         `rag_lab_reranker:<id>`) are traced outside it, so the RAG card does not show them.
         `KeyError` for an unknown target, `SendRefused` for a brick's model not declared."""
+        if target == llm_witness.TARGET:  # S3: traced in the LLM workshop's context
+            witness, invalid = self.cfg.llm_witness
+            if witness is None:
+                raise SendRefused(invalid or Message("config.llm_witness.absent"))
+            return witness, Message("session.llm_lab.witness.noun"), self._lab_scope(target)
         kind, _, model_id = target.partition(":")
         if kind == "guardrail" and model_id:  # J2: a classifier of `[[guardrails.models]]`
             guard_model = self.cfg.guardrail_model_by_id(model_id)
@@ -10611,6 +10656,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         registry: ToolRegistry | None = None,
         withhold: bool = False,
         error_effect: Message | None = None,
+        witness: llm_witness.LabModel | None = None,
     ) -> _ModelOutput:
         """One streamed call of at most `reserve` output tokens (AD-9); with tools on, its
         `<tool_call>` blocks are parsed, outside the reasoning (AD-6). `reasons`: the model
@@ -10622,14 +10668,16 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         workshop's, whose schemas parse the calls; its calls' ids are not the turn's
         (`_call_ids` untouched). Local engine only: the workshop's cloud calls go through
         `run_call` directly. J14: `error_effect`, what the `harness_error` of a failed call
-        says happens next, when the turn goes on (a compression's rewrite)."""
-        assert self._engine is not None and self._caps is not None
+        says happens next, when the turn goes on (a compression's rewrite). S3: `witness`,
+        the LLM workshop's witness called in place of the active model (a local render)."""
+        assert witness is not None or (self._engine is not None and self._caps is not None)
         if isinstance(rendered, RenderedChat):
             return self._call_model_chat(rendered, cancel, reserve, withhold, error_effect)
         # GreenOps: CodeCarbon started before the call, so that neither `prompt_ms` nor the
         # read rate counts its start; the whole machine for a served model (another process).
         # Stopped whatever happens (`stop` is idempotent: `end` stops it first).
-        active = self._active  # read once, the model loaded now (a swap waits for idle)
+        # Read once, the model loaded now (a swap waits for idle).
+        active = self._active if witness is None else None
         measure = self._local_meter.start(machine=active is not None and active.kind == "server")
         try:
             return self._call_model_local(
@@ -10645,6 +10693,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 registry,
                 withhold,
                 error_effect,
+                witness,
             )
         finally:
             measure.stop()
@@ -10663,11 +10712,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         registry: ToolRegistry | None = None,
         withhold: bool = False,
         error_effect: Message | None = None,
+        witness: llm_witness.LabModel | None = None,
     ) -> _ModelOutput:
         """`_call_model` on a local engine, under its CodeCarbon `measure`. `withhold`
         (story 5): the answer's text is never streamed, nor in `model_call_ended` when the
         call ends without a tool call; `turn_ended` carries it once checked."""
-        assert self._engine is not None and self._caps is not None
+        engine = self._engine if witness is None else witness.engine
+        caps = self._caps if witness is None else witness.caps
+        assert engine is not None and caps is not None
         step_id = current().step_id or ""
         journal = self._journal()
         started = time.monotonic()
@@ -10677,18 +10729,18 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 "phase_label": self._t(
                     "session.reading_context", tokens=self._n(len(rendered.ids))
                 ),
-                "sampling": self._sampling_trace(sampling),
+                "sampling": self._sampling_trace(sampling, local=witness is not None),
             }
             | ({"withheld": True} if withhold else {}),
         )
         extra: dict[str, Any] = {"sampling": sampling} if sampling is not None else {}
         if candidates:  # story 29, increment 4: the in-process engine only
             extra["candidates"] = candidates
-        tags = self._caps.reasoning_tags
+        tags = caps.reasoning_tags
         splitter = ChannelSplitter(
             tags,
             in_reasoning=bool(tags) and rendered.prompt.rstrip().endswith(tags[0]),
-            tool_tags=tool_call_tags(self._caps.tool_call_parser) if tools else None,
+            tool_tags=tool_call_tags(caps.tool_call_parser) if tools else None,
         )
         # Lot C (N4): a reasoning longer than the budget is closed by the harness, the rest
         # of the reserve going to the answer; only when the call reasons and the reserve
@@ -10732,11 +10784,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             first = first_at or ended
             gen_ms = _ms(ended - first)
             if not evaluations:  # the engine failed before any generation was read
-                evaluations.append(_evaluated(self._engine))
+                evaluations.append(_evaluated(engine))
             # A server's count comes in its last chunk, never read after a cut: the known ones.
             known = [n for n in evaluations if n is not None]
             evaluated = sum(known) if known else None
-            if first_at is not None:  # story 26: the read of the first generation's prompt
+            # S3: never the witness's, these are the active model's rates.
+            if (
+                first_at is not None and witness is None
+            ):  # story 26: the read of the first generation's prompt
                 self._note_read_rate(evaluations[0], _ms(first - started))
                 self._note_gen_rate(output_tokens, gen_ms)  # V1.4 story 4
             impact = measure.stop()  # GreenOps: its footprint, or why it has none...
@@ -10788,12 +10843,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             `cut`: the reasoning reached `cut_at` tokens without closing, the generation is
             stopped there (lot C)."""
             nonlocal first_at, output_tokens, reasoning_tokens, kv_reuse
-            assert self._engine is not None and self._caps is not None
             base, reason = output_tokens, "stop"
             pieces = False  # the engine gives each token's bytes (story 29)
-            fragments = self._engine.complete(
-                ids, self._caps.stop_sequences, max_tokens, cancel, **extra
-            )
+            fragments = engine.complete(ids, caps.stop_sequences, max_tokens, cancel, **extra)
             try:
                 for fragment in fragments:
                     produced = base + fragment.output_tokens
@@ -10837,9 +10889,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         flush()
             finally:
                 fragments.close()  # stops the engine's generation when cut (lot C)
-                evaluations.append(_evaluated(self._engine))
+                evaluations.append(_evaluated(engine))
                 if len(evaluations) == 1:  # the first generation only, like `evaluations[0]`
-                    kv_reuse = _kv_reuse(self._engine)
+                    kv_reuse = _kv_reuse(engine)
             return reason
 
         try:
@@ -10904,12 +10956,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             answer=splitter.outside,
         )
         if tools and out.status == "completed":
-            assert self._caps.tool_call_parser is not None  # the brick requires it (AD-6)
+            assert caps.tool_call_parser is not None  # the brick requires it (AD-6)
             known = registry or self._registry
             schemas = {name: spec.params for name in tools if (spec := known.get(name))}
             out.calls, out.malformed = parse_tool_calls(
                 out.answer,  # a `<tool_call>` inside the reasoning never counts (AD-6)
-                self._caps.tool_call_parser,
+                caps.tool_call_parser,
                 schemas,
             )
         if stop_reason != "length":
@@ -11259,52 +11311,124 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "structured": self._structured_info(),  # G5
             "candidates": self._lab_candidates(),
             "distribution": {"tokens": self._lab_top_tokens()},
+            "witness": self._lab_witness(),  # S3
             "seq": tip,
         }
 
-    def _lab_request(self) -> str:
-        """A screen request's id, `llm{n}`: accepted in `idle` with a model only (AD-3)."""
+    def _lab_witness(self) -> dict[str, Any]:
+        """`lab_state().witness` (S3): the witness's name and size, its state (`absent`,
+        `downloading`, `ready`, `loaded`, `refused`), why it cannot calculate (`None` when it
+        can), and the download to offer when its file is missing."""
+        spec = self._witness.spec
+        state, reason = self._witness.status()
         with self._lock:
-            if self.state != "idle" or self._engine is None or self.reason_text:
+            if self.state == "download" and self._downloading_target == llm_witness.TARGET:
+                state, reason = "downloading", self.reason_text
+        size = max(1, round(sum(f.size for f in spec.files) / 1_000_000)) if spec else None
+        return {
+            "state": state,
+            "reason_text": reason,
+            "id": spec.id if spec else None,
+            "label_text": spec.label_text if spec else None,
+            "license": spec.license if spec else None,
+            "size_mb": size,
+            "download": {
+                "target": llm_witness.TARGET,
+                "label_text": Message("session.llm_lab.witness.download", size=self._n(size or 0)),
+            }
+            if state == "absent"
+            else None,
+        }
+
+    def _witness_begin(self) -> None:
+        """S3, under `_lock`: refused (`SendRefused`) outside `idle`, or when the witness
+        cannot calculate: absent (nothing is downloaded), damaged or without room in the
+        budget. An active model is not needed."""
+        if self.state != "idle" or self._eval_run is not None:
+            raise SendRefused(self._refusal_reason())
+        reason = self._witness.refusal()
+        if reason is not None:
+            raise SendRefused(reason)
+
+    @contextmanager
+    def _lab_model(self, witness: bool) -> Iterator[llm_witness.LabModel]:
+        """The model of a screen's request, on the worker: the witness, held (and loaded when
+        needed: `SendRefused`) until the calculation ends, or the active model."""
+        if witness:
+            with self._witness.lease() as model:
+                yield model
+            return
+        with self._lock:
+            engine, caps, active = self._engine, self._caps, self._active
+            cloud, window = self._cloud, self._window
+        assert engine is not None and caps is not None
+        served = active is not None and active.kind == "server"
+        yield llm_witness.LabModel(engine, caps, cloud, window, served)
+
+    @staticmethod
+    def _lab_failure(exc: Exception, key: str) -> tuple[Message | str, BaseException | str]:
+        """What a failed request says and its traced cause: `key`, or, for a request the worker
+        refuses (S3: the witness could not be loaded, an id out of its vocabulary), why."""
+        if isinstance(exc, SendRefused):
+            return exc.reason_text, exc.__cause__ or exc.reason_text
+        return Message(key), exc
+
+    def _lab_request(self, engine: LabEngine = "active") -> str:
+        """A screen request's id, `llm{n}`: accepted in `idle` with a model only (AD-3), or
+        the witness (S3)."""
+        with self._lock:
+            if engine == "witness":
+                self._witness_begin()
+            elif self.state != "idle" or self._engine is None or self.reason_text:
                 raise SendRefused(self._refusal_reason())
             self._labs += 1
             return f"llm{self._labs}"
 
-    def llm_tokenize(self, text: str) -> str:
+    def llm_tokenize(self, text: str, engine: LabEngine = "active") -> str:
         """Intention `llm_tokenize` (story 29): the raw text, without template, cut by the
         active model's tokenizer on the worker; the state does not change. Refused outside
-        `idle` (`SendRefused`). Returns the request's id; `llm_tokenized` answers it."""
-        request_id = self._lab_request()
-        self._executor.submit(self._run_lab_tokenize, request_id, text)
+        `idle` (`SendRefused`). Returns the request's id; `llm_tokenized` answers it.
+        S3: `engine="witness"`, the witness's tokenizer."""
+        request_id = self._lab_request(engine)
+        self._executor.submit(self._run_lab_tokenize, request_id, text, engine == "witness")
         return request_id
 
-    def _run_lab_tokenize(self, request_id: str, text: str) -> None:
+    def _run_lab_tokenize(self, request_id: str, text: str, witness: bool = False) -> None:
         with scoped(**self._lab_scope(request_id)):
             try:
-                payload = LlmTokenizedPayload.model_validate(
-                    in_language(self._lab_tokenized(request_id, text), self._language)
-                )
+                if witness:
+                    with self._lab_model(True) as model:
+                        tokenized = self._lab_tokenized(request_id, text, model)
+                else:
+                    tokenized = self._lab_tokenized(request_id, text)
+                payload = LlmTokenizedPayload.model_validate(in_language(tokenized, self._language))
                 self._journal().emit("llm_tokenized", payload.model_dump(mode="json"))
             except Exception as exc:  # noqa: BLE001 - AD-16
+                message, cause = self._lab_failure(exc, "session.llm_lab.tokenize_failed")
                 self._error(
-                    exc.message_text
-                    if isinstance(exc, ServerError)
-                    else Message("session.llm_lab.tokenize_failed"),
-                    exc,
+                    exc.message_text if isinstance(exc, ServerError) else message,
+                    cause,
                     Message("session.llm_lab.nothing_changed"),
                 )
 
-    def _lab_tokenized(self, request_id: str, text: str) -> dict[str, Any]:
+    def _lab_tokenized(
+        self, request_id: str, text: str, witness: llm_witness.LabModel | None = None
+    ) -> dict[str, Any]:
         with self._lock:
             engine, cloud = self._engine, self._cloud
         model = self.active_model() or {}
+        exact_text = self._tokenizer_state()["reason_text"]
+        if witness is not None:  # S3
+            engine, cloud, spec = witness.engine, None, self._witness.spec
+            model = {"label": spec.label_text if spec else "", "hosting": "local"}
+            exact_text = self._t("session.llm_lab.witness.tokenizer")
         base = {
             "request_id": request_id,
             "text": text,
             "char_count": len(text),
             "model_label": model.get("label") or "",
             "hosting": model.get("hosting") or "local",
-            "tokenizer_text": self._tokenizer_state()["reason_text"],
+            "tokenizer_text": exact_text,
             "figures_text": {"char_count": llm_lab.lang_int(len(text), self._language)},
         }
         if engine is None:
@@ -11335,7 +11459,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         rows, more = llm_lab.token_rows(
             ids, engine.token_pieces(shown), engine.metadata().special_tokens
         )
-        dimensions = self._lab_dimensions(engine)
+        dimensions = self._lab_dimensions(engine, witness=witness is not None)
         return base | {
             "exact": True,
             "tokens": rows,
@@ -11376,7 +11500,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             text = b"".join(engine.token_pieces([bos])).decode("utf-8", "replace")
         return text or None
 
-    def _lab_dimensions(self, engine: Any) -> dict[str, Any]:
+    def _lab_dimensions(self, engine: Any, witness: bool = False) -> dict[str, Any]:
         """The model's sizes (story 29): the engine's own answer when it has `dimensions`,
         else the GGUF header of the file loaded; tolerated absent or failing (AD-16)."""
         source_text: Any = self._t("session.llm_lab.dimensions_unknown")
@@ -11388,14 +11512,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             except Exception:  # noqa: BLE001 - unknown sizes, never a failure
                 dims = None
         with self._lock:
-            active = self._active
+            active = self._active if not witness else None
         if dims:
             # N7: a `Message` kept (the adapters' source), rendered in the session's language.
             source_text = dims.get("source_text") or source_text
         # N7: the file whose header gives the sizes: the loaded file, or a served model's
         # file when this disk can read it (llama-server's `/props` path, an Ollama blob).
         served = active is not None and active.kind == "server"
-        file: str | None = None
+        file: str | None = str(self._witness.path) if witness else None
         if active is not None and active.kind == "file":
             file = active.ref
         elif served:
@@ -11420,14 +11544,16 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     # The sampling settings, their names in `messages.yaml` (`session.llm_lab.sampling`).
     _SAMPLING_NAMES = ("temperature", "top_k", "top_p", "min_p")
 
-    def _sampling_trace(self, sampling: Sampling | None, reasons: bool = False) -> dict[str, Any]:
+    def _sampling_trace(
+        self, sampling: Sampling | None, reasons: bool = False, local: bool = False
+    ) -> dict[str, Any]:
         """`model_call_started.sampling` (story 29): a local engine always takes the four
         values, the harness's (`harness`) or the screen's (`screen`); a cloud model takes
         only what its entry declares, and only from the screen, else nothing is sent and the
         provider keeps its own (`provider`). Native providers 3/5 and 4/5: nothing either to a
         native API (Anthropic, Responses) while the model thinks (`reasons`, or an entry that
-        always reasons), which the note says."""
-        cloud = self._cloud
+        always reasons), which the note says. S3: `local`, the witness, whatever is active."""
+        cloud = self._cloud if not local else None
         if cloud is None:
             chosen = sampling or DEFAULT_SAMPLING
             return {
@@ -11572,46 +11698,66 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         sampling: Sampling,
         reasoning: bool = False,
         candidates: bool = False,
+        engine: LabEngine = "active",
     ) -> str:
         """Intention `llm_generate` (story 29, class b): accepted in `idle` only, switched to
         `llm_lab` under the lock in this call, then run on the worker; « Arrêter » stops it
         (class c). `reasoning`: refused when the model cannot reason (mode `never` or
-        `unknown`), forced when it always does. Returns the request's id."""
+        `unknown`), forced when it always does. Returns the request's id. S3:
+        `engine="witness"`, the text continued as it is by the witness: no template, no
+        reasoning (`reasoning` is ignored), the candidates always read."""
+        witness = engine == "witness"
+        if witness:
+            reasoning, candidates = False, True
         with self._memory_lock, self._lock:
-            request_id, cancel, memory = self._lab_begin(reasoning, candidates)
+            request_id, cancel, memory = self._lab_begin(reasoning, candidates, witness)
         self._emit_state()
         self._executor.submit(
-            self._run_lab, request_id, prompt, sampling, reasoning, cancel, candidates, memory
+            self._run_lab,
+            request_id,
+            prompt,
+            sampling,
+            reasoning,
+            cancel,
+            candidates,
+            memory,
+            witness=witness,
         )
         return request_id
 
     def _lab_begin(
-        self, reasoning: bool, candidates: bool
+        self, reasoning: bool, candidates: bool, witness: bool = False
     ) -> tuple[str, CancelToken, dict[int, dict[str, Any]] | None]:
         """Under `_memory_lock` and `_lock`: refused outside `idle` (`SendRefused`), else the
         session switched to `llm_lab`, the request's id `llm{n}`, its `CancelToken`, and the
         memory of the most probable tokens (story 5 of 2026-09-30), emptied: a new generation
-        erases the last one's (`None` without candidates)."""
-        if self.state != "idle" or self._engine is None or self.reason_text:
-            raise SendRefused(self._refusal_reason())
-        # Checked under the lock: no model switch can come in between.
-        lab = self._reasoning_info(self._caps, self._cloud, self._window)
-        if reasoning and lab["mode"] in ("never", "unknown"):
-            raise SendRefused(
-                Message(
-                    "session.llm_lab.no_reasoning",
-                    reason=lab["reason_text"] or Message("session.llm_lab.cannot_reason"),
+        erases the last one's (`None` without candidates). S3: `witness`, the active model is
+        neither needed nor read."""
+        if witness:
+            self._witness_begin()
+        else:
+            if self.state != "idle" or self._engine is None or self.reason_text:
+                raise SendRefused(self._refusal_reason())
+            # Checked under the lock: no model switch can come in between.
+            lab = self._reasoning_info(self._caps, self._cloud, self._window)
+            if reasoning and lab["mode"] in ("never", "unknown"):
+                raise SendRefused(
+                    Message(
+                        "session.llm_lab.no_reasoning",
+                        reason=lab["reason_text"] or Message("session.llm_lab.cannot_reason"),
+                    )
                 )
-            )
-        offer = self._candidates_info(self._active, self._cloud, self._engine)
-        if candidates and not offer["available"]:
-            raise SendRefused(offer["reason_text"])
+            offer = self._candidates_info(self._active, self._cloud, self._engine)
+            if candidates and not offer["available"]:
+                raise SendRefused(offer["reason_text"])
+        self._lab_idle_reason = self.reason_text
         self._labs += 1
         request_id = f"llm{self._labs}"
         cancel = self._cancel = CancelToken()
         self.state, self.reason_text = "llm_lab", _LAB_FR
         memory: dict[int, dict[str, Any]] | None = {} if candidates else None
-        self._lab_top = (self._engine, memory) if memory is not None else None
+        source = self._witness if witness else self._engine
+        self._lab_top = (source, memory) if memory is not None else None
         return request_id, cancel, memory
 
     def llm_compare(
@@ -11622,6 +11768,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         reasoning: bool = False,
         candidates: bool = False,
         twice_zero: bool = False,
+        engine: LabEngine = "active",
     ) -> str:
         """Intention `llm_compare` (story 5 of 2026-09-30, class b): the same prompt generated
         with two samplings, `llm{n}.a` then `llm{n}.b`, one after the other (never in
@@ -11630,19 +11777,23 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         comparison. The live distribution is A's. Returns `llm{n}`.
         K4 `twice_zero`: A and B both at temperature 0 with A's other settings (`sampling_b`
         is ignored); a cloud model that does not take the temperature is refused. The session
-        compares the two answers word by word and says the verdict in B's end event."""
+        compares the two answers word by word and says the verdict in B's end event.
+        S3: `engine="witness"`, as `llm_generate`, and B's tokens carry their candidates too."""
+        witness = engine == "witness"
+        if witness:
+            reasoning, candidates = False, True
         twice: dict[str, Any] | None = None
         if twice_zero:
             sampling_a = replace(sampling_a, temperature=0.0)
             sampling_b = sampling_a
             twice = {}
         with self._memory_lock, self._lock:
-            cloud = self._cloud
+            cloud = self._cloud if not witness else None
             if twice_zero and cloud is not None and "temperature" not in cloud.sampling:
                 raise SendRefused(
                     Message("session.llm_lab.twice_zero.not_settable", provider=cloud.provider)
                 )
-            request_id, cancel, memory = self._lab_begin(reasoning, candidates)
+            request_id, cancel, memory = self._lab_begin(reasoning, candidates, witness)
         self._emit_state()
         self._executor.submit(
             self._run_compare,
@@ -11654,6 +11805,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             candidates,
             memory,
             twice,
+            witness,
         )
         return request_id
 
@@ -11667,6 +11819,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         candidates: bool,
         memory: dict[int, dict[str, Any]] | None,
         twice: dict[str, Any] | None = None,
+        witness: bool = False,
     ) -> None:
         """A, then B unless « Arrêter » came: then B ends `cancelled` without starting (the
         page's column B says so). The session goes back to `idle` once, after both. `twice`
@@ -11683,19 +11836,22 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 memory,
                 release=False,
                 twice=twice,
+                witness=witness,
             )
             if not cancel.cancelled:
                 # B without the candidates: the live distribution is A's, B's would only cost
-                # a softmax over the vocabulary per token and fill the journal.
+                # a softmax over the vocabulary per token and fill the journal. S3: the
+                # witness's are read, each token shows its own.
                 self._run_lab(
                     second,
                     prompt,
                     samplings[1],
                     reasoning,
                     cancel,
-                    False,
+                    witness,
                     release=False,
                     twice=twice,
+                    witness=witness,
                 )
                 return
             with scoped(**self._lab_scope(second)):
@@ -11724,6 +11880,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         continuation: Sequence[int],
         sampling: Sampling,
         candidates_only: bool = False,
+        engine: LabEngine = "active",
     ) -> str:
         """Intention `llm_step` (lot 6 of 2026-10-04, class b): the OUTPUT's « Tirer le token
         suivant ». The engine reads `prompt` without the chat template (the INPUT's very ids,
@@ -11734,32 +11891,29 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         with the engine in process only (`SendRefused` otherwise, as `llm_generate` with the
         candidates), with at most `llm_lab.STEP_LIMIT` ids, each in the vocabulary. Returns
         `llm{n}.step`. Correction E of 2026-10-05: `candidates_only`, the same ids read, the
-        next token's candidates kept as the token 0, nothing drawn (`_run_peek`)."""
+        next token's candidates kept as the token 0, nothing drawn (`_run_peek`). S3:
+        `engine="witness"`, whatever is active; its vocabulary is read once it is loaded, so
+        an id out of it ends the request in error (`_run_lab`)."""
+        witness = engine == "witness"
         ids = [int(token) for token in continuation]
         if len(ids) > llm_lab.STEP_LIMIT:
             raise SendRefused(
                 Message("session.llm_lab.step.too_many", limit=self._n(llm_lab.STEP_LIMIT))
             )
         with self._memory_lock, self._lock:
-            if self.state == "idle" and self._engine is not None and not self.reason_text:
+            ready = self.state == "idle" and self._engine is not None and not self.reason_text
+            if ready and not witness:
                 offer = self._candidates_info(self._active, self._cloud, self._engine)
                 if not offer["available"]:
                     raise SendRefused(offer["reason_text"])
-                vocab = self._engine_vocab(self._engine)
-                wrong = next((t for t in ids if t < 0 or (vocab and t >= vocab)), None)
-                if wrong is not None:
-                    raise SendRefused(
-                        Message(
-                            "session.llm_lab.step.out_of_vocabulary",
-                            id=str(wrong),
-                            count=self._n(vocab or 0),
-                        )
-                    )
-            base, cancel, memory = self._lab_begin(False, True)
+                self._check_vocab(self._engine, ids)
+            base, cancel, memory = self._lab_begin(False, True, witness)
         request_id = f"{base}.step"
         self._emit_state()
         if candidates_only:
-            self._executor.submit(self._run_peek, request_id, prompt, ids, sampling, cancel, memory)
+            self._executor.submit(
+                self._run_peek, request_id, prompt, ids, sampling, cancel, memory, witness
+            )
             return request_id
         self._executor.submit(
             self._run_lab,
@@ -11773,8 +11927,22 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             continuation=ids,
             max_tokens=1,
             raw=True,
+            witness=witness,
         )
         return request_id
+
+    def _check_vocab(self, engine: Any, ids: Sequence[int]) -> None:
+        """`SendRefused` for an id out of the engine's vocabulary, never given to it."""
+        vocab = self._engine_vocab(engine)
+        wrong = next((t for t in ids if t < 0 or (vocab and t >= vocab)), None)
+        if wrong is not None:
+            raise SendRefused(
+                Message(
+                    "session.llm_lab.step.out_of_vocabulary",
+                    id=str(wrong),
+                    count=self._n(vocab or 0),
+                )
+            )
 
     @staticmethod
     def _engine_vocab(engine: Any) -> int | None:
@@ -11810,6 +11978,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         sampling: Sampling,
         cancel: CancelToken,
         memory: dict[int, dict[str, Any]] | None,
+        witness: bool = False,
     ) -> None:
         """Correction E of 2026-10-05, the OUTPUT's first load: the step's ids
         (`_step_context`) read by the engine in process, the next token's most probable
@@ -11825,11 +11994,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "candidates_only": True,
         }
         touched, saved = False, None
+        held = ExitStack()  # S3: the witness, held until the end
         with scoped(**self._lab_scope(request_id), trigger="user"):
             try:
-                with self._lock:
-                    engine, window = self._engine, self._window
-                assert engine is not None
+                model = held.enter_context(self._lab_model(witness))
+                engine, window = model.engine, model.window
+                if witness:
+                    self._check_vocab(engine, continuation)
                 rendered = self._step_context(engine, request_id, prompt, continuation)
                 tokens = len(rendered.ids)
                 figures = {"prompt_tokens": self._n(tokens)}
@@ -11839,7 +12010,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     rendered=rendered.prompt,
                     prompt_tokens=tokens,
                     exact=True,
-                    sampling=self._sampling_trace(sampling),  # type: ignore[arg-type]
+                    sampling=self._sampling_trace(sampling, local=witness),  # type: ignore[arg-type]
                     reserve=0,
                     usable=window,
                     reasoning=False,
@@ -11863,7 +12034,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         reserve=self._n(step_reserve),
                     )
                     return
-                saved, touched = self._save_main_state(), True
+                if not witness:  # S3: the witness has its own cache
+                    saved, touched = self._save_main_state(), True
                 read_at = time.monotonic()
                 top = engine.next_candidates(rendered.ids, cancel)
                 seconds = time.monotonic() - read_at  # the engine's read only
@@ -11880,10 +12052,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     ended["read_tps"] = round(evaluated / seconds, 1)
             except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
                 ended["status"] = "error"
-                ended["message_text"] = Message("session.llm_lab.interrupted")
-                self._error(ended["message_text"], exc, Message("session.llm_lab.still_usable"))
+                message, cause = self._lab_failure(exc, "session.llm_lab.interrupted")
+                ended["message_text"] = message
+                self._error(message, cause, Message("session.llm_lab.still_usable"))
             finally:
                 try:
+                    held.close()
                     if touched:
                         self._lab_restore(saved, "llm")
                     ended["duration_ms"] = _ms(time.monotonic() - started)
@@ -11915,16 +12089,21 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # Out of the lab's scope: the workshop's projections read it (context `None`, as
         # every session state out of a turn).
         with scoped(**self._lab_scope(request_id) | {"context_id": None, "step_id": None}):
-            self._set_state("idle")
+            self._set_state("idle", self._lab_idle_reason)
+
+    def _lab_kept(self) -> dict[int, dict[str, Any]] | None:
+        """Under `_lock`: the last generation's most probable tokens, `None` when the active
+        model that read them is gone. S3: the witness's stay (always the same model)."""
+        kept = self._lab_top
+        if kept is None or (kept[0] is not self._engine and kept[0] is not self._witness):
+            return None
+        return kept[1]
 
     def _lab_top_tokens(self) -> int:
         """The tokens of the last generation whose most probable tokens are kept (0: none,
         or read by an engine no longer active)."""
         with self._lock:
-            kept = self._lab_top
-            if kept is None or kept[0] is not self._engine:
-                return 0
-            return len(kept[1])
+            return len(self._lab_kept() or {})
 
     def llm_distribution(self, index: int, sampling: Sampling) -> dict[str, Any]:
         """`POST /api/llm_lab/distribution` (story 5 of 2026-09-30), read only, in any state:
@@ -11932,10 +12111,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         again with `sampling` (`candidates.distribution`: AD-1, the server computes, never the
         page). Raises `DistributionMissing` when nothing is kept for it."""
         with self._lock:
-            kept = self._lab_top
-            if kept is None or kept[0] is not self._engine or not kept[1]:
+            kept = self._lab_kept()
+            if not kept:
                 raise DistributionMissing(Message("session.llm_lab.distribution.none"))
-            entry, count = kept[1].get(index), len(kept[1])
+            entry, count = kept.get(index), len(kept)
         if entry is None:
             raise DistributionMissing(
                 Message(
@@ -12136,6 +12315,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         max_tokens: int | None = None,
         raw: bool = False,
         twice: dict[str, Any] | None = None,
+        witness: bool = False,
     ) -> None:
         """One user message rendered by the model's template (AD-4), no brick, no history;
         K4 `twice`: « Deux fois à température 0 », A leaves its answer in it, B's end event
@@ -12149,7 +12329,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         2026-10-04 (the OUTPUT's step): `raw`, the local engine reads `prompt` without the
         template (its BOS first when the model asks one, `_step_bos`), then `continuation`,
         the ids already added, and never reasons; `max_tokens`, the output tokens asked of
-        the engine in place of the reserve (1: one token drawn)."""
+        the engine in place of the reserve (1: one token drawn). S3: `witness`, the witness
+        in place of the active model, always `raw`, with its own cache (nothing saved)."""
+        raw = raw or witness
+        held = ExitStack()  # S3: the witness, held until the end of the calculation
         started = time.monotonic()
         journal = self._journal()
         ended: dict[str, Any] = {"request_id": request_id, "status": "error"}
@@ -12196,14 +12379,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
 
         with scoped(**self._lab_scope(request_id, call=True), origin="model", trigger="user"):
             try:
-                with self._lock:
-                    engine, caps, cloud = self._engine, self._caps, self._cloud
-                    window = self._window
-                assert engine is not None and caps is not None
+                model = held.enter_context(self._lab_model(witness))
+                engine, caps, cloud, window = model.engine, model.caps, model.cloud, model.window
+                if witness:
+                    self._check_vocab(engine, continuation)
                 # The OUTPUT's step (`raw`) reads a text, not a message: no reasoning.
                 reasons = (reasoning or caps.reasoning_always) and not raw
                 reserve = output_reserve(reasons)
-                trace = self._sampling_trace(sampling, reasons)
+                trace = self._sampling_trace(sampling, reasons, local=witness)
                 message = [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}]
                 rendered: RenderedContext | RenderedChat
                 if cloud is None:
@@ -12228,9 +12411,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         )
                     text, tokens, exact = rendered.prompt, len(rendered.ids), True
                     phase = self._t("session.llm_lab.reading", tokens=self._n(tokens))
-                    with self._lock:
-                        served = self._active is not None and self._active.kind == "server"
-                    unit = "fragment" if served else "token"
+                    unit = "fragment" if model.served else "token"
                 else:
                     content = self._cloud_content or self._localized(load_cloud_content)
                     rendered = render_chat_body(
@@ -12282,7 +12463,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     return
                 mark = journal.last_seq()
                 if cloud is None:
-                    saved, touched = self._save_main_state(), True
+                    if not witness:
+                        saved, touched = self._save_main_state(), True
                     out = self._call_model(
                         rendered,
                         cancel,
@@ -12292,6 +12474,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         sampling=sampling,
                         on_token=local_token,
                         candidates=CANDIDATES if candidates else 0,
+                        witness=model if witness else None,
                     )
                     ended["status"] = out.status
                 else:
@@ -12328,18 +12511,20 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         ended["price_unknown"] = True
             except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
                 ended["status"] = "error"
+                message, cause = self._lab_failure(exc, "session.llm_lab.interrupted")
                 ended["message_text"] = (
                     (getattr(exc, "message", None) or exc.message_text)
                     if isinstance(exc, ServerError)
-                    else Message("session.llm_lab.interrupted")
+                    else message
                 )
                 self._error(
                     ended["message_text"],
-                    exc,
+                    cause,
                     Message("session.llm_lab.still_usable"),
                 )
             finally:
                 try:
+                    held.close()
                     if touched:
                         self._lab_restore(saved, "llm")
                     ended["reasoning_tokens"] = counts["reasoning"]
@@ -14495,6 +14680,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             if snapshot is not None:
                 size = snapshot.size_bytes
                 rss, budget = self._rss_now(), self._load_registry.budget_bytes
+                if rss is not None and rss > budget and self._witness.release():
+                    rss = self._rss_now()  # S3: the witness leaves before the state does
                 if rss is not None and rss > budget:
                     snapshot = None  # dropped at once: never referenced again
                     warning = Message(

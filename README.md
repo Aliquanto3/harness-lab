@@ -31,13 +31,13 @@ en réinjecte les résultats, jusqu'à la réponse. HarnessLab montre cette bouc
 
 ## Installation sous Windows
 
-Pour Windows 10 ou 11 x64, sans droits administrateur ; prévoyez 3 Go de disque (5,9 Go avec
-tous les modèles du RAG) et 4 Go de RAM libre. Sous macOS ou Linux, ou si une étape bloque
+Pour Windows 10 ou 11 x64, sans droits administrateur ; prévoyez 4 Go de disque (6 Go avec
+tous les modèles du RAG, 2,5 Go en version légère) et 4 Go de RAM libre. Sous macOS ou Linux, ou si une étape bloque
 (proxy, politique du poste), suivez [l'installation détaillée](docs/installation.md).
 
 **Une seule commande**, dans PowerShell (pas CMD) : touche Windows, tapez `PowerShell`, Entrée, puis collez la
-commande ([Ouvrir PowerShell](docs/installation.md#ouvrir-powershell)). Elle installe `uv` si besoin, récupère HarnessLab dans `Documents\HarnessLab`, dépose le modèle Qwen (1,3 Go), puis lance l'appli ;
-relancée plus tard, elle rouvre HarnessLab sans rien retélécharger. **Sur un réseau
+commande ([Ouvrir PowerShell](docs/installation.md#ouvrir-powershell)). Elle installe `uv` si besoin, récupère HarnessLab dans `Documents\HarnessLab`, dépose le modèle Qwen (1,3 Go), les composants facultatifs (1,3 Go) et le modèle témoin de l'atelier LLM (378 Mo), puis lance l'appli ;
+relancée plus tard, elle rouvre HarnessLab sans rien retélécharger. Un composant qui échoue est nommé à la fin et n'empêche pas le lancement. **Sur un réseau
 d'entreprise**, tapez d'abord `$env:UV_SYSTEM_CERTS = "1"` dans ce même terminal et faites
 autoriser les domaines de [Derrière un proxy d'entreprise](docs/installation.md#derrière-un-proxy-dentreprise) :
 
@@ -45,7 +45,7 @@ autoriser les domaines de [Derrière un proxy d'entreprise](docs/installation.md
 irm https://raw.githubusercontent.com/Aliquanto3/harness-lab/main/install.ps1 | iex
 ```
 
-Depuis un clone ou un zip décompressé, double-cliquez plutôt sur `install.bat` : il installe sur place.
+Depuis un clone ou un zip décompressé, double-cliquez plutôt sur `install.bat` : il installe sur place. Version légère (la base et Qwen seulement) : `install.bat -Minimal`, ou `$env:HARNESS_LAB_MINIMAL = "1"` avant la commande ci-dessus.
 
 Au premier lancement, la page Modèles (adresse `/diagnostic`) s'ouvre sans scanner tout le poste : seuls le
 dossier des modèles, les chemins explicites et Ollama sont lus. Si plusieurs modèles sont
@@ -74,7 +74,7 @@ l'Atelier RAG pour ses composants. [Détails et copie à la main](docs/installat
 
 **Pour commencer**, choisissez le scénario « LLM nu » en bas à gauche et suivez sa consigne ;
 le [programme de formation](docs/guide.md#programme-de-formation) enchaîne les modules. Ctrl+C
-arrête HarnessLab. Mise à jour : `git pull` (ou un nouveau zip), `uv sync` avec vos extras.
+arrête HarnessLab. Mise à jour : `git pull` (ou un nouveau zip), puis [relancez l'installeur](docs/installation.md#mise-à-jour).
 
 ## Utiliser un modèle cloud (clé API)
 

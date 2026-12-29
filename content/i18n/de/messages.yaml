@@ -540,6 +540,15 @@ session:
   detail: "{text} Detail: {detail}"
   # Story 29: the LLM workshop (/llm).
   llm_lab:
+    # S3: the witness model, served beside the active one.
+    witness:
+      noun: "Zeugen"
+      label: "das Zeugen-Modell {label}"
+      tokenizer: "Exakte Zerlegung durch den Tokenizer des Zeugen-Modells."
+      download: "Zeugen-Modell herunterladen ({size} MB)"
+      absent: "Das Zeugen-Modell {label} ist nicht auf diesem Arbeitsplatz: Die Datei {file} fehlt in {folder}. Laden Sie es herunter, um die Berechnung zu starten."
+      damaged: "Die Datei des Zeugen-Modells ist beschädigt oder nicht die erwartete (anderer sha256-Wert): Löschen Sie {path} und laden Sie sie dann erneut herunter."
+      load_failed: "Das Zeugen-Modell {label} konnte nicht geladen werden ({kind}). Starten Sie die Berechnung erneut; schlägt sie weiter fehl, starten Sie HarnessLab neu."
     content_invalid: "Texte der LLM-Werkstatt unlesbar (content/llm_lab.yaml): Korrigieren Sie die Datei und laden Sie die Seite dann neu."
     content_invalid_effect: Die Seite „LLM-Werkstatt“ wird ohne ihre Texte weiter ausgeliefert.
     tokenizer:
@@ -1057,6 +1066,9 @@ config:
     absent: "Der Abschnitt [rag.embedding] von harness-lab.toml fehlt: Er nennt das Embedding-Modell. Stellen Sie ihn wieder her und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
     invalid: "Der Abschnitt [rag.embedding] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml oder settings.json und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
   # V1.2 story 8 (CAP-6)
+  llm_witness:
+    absent: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] von harness-lab.toml fehlt (er benennt das Zeugen-Modell der LLM-Werkstatt). Stellen Sie ihn wieder her, dann starten Sie HarnessLab neu."
+    invalid: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
   rag_lab_decision:
     absent: "Nicht verfügbar: Der Abschnitt [rag_lab.decision.classifier] von harness-lab.toml fehlt (er benennt den Klassifikator von System One). Stellen Sie ihn wieder her, dann starten Sie HarnessLab neu."
     invalid: "Nicht verfügbar: Der Abschnitt [rag_lab.decision.classifier] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
