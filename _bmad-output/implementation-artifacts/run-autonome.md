@@ -346,3 +346,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 20:29 · S20 · CI · verte · 04d8a6c0
 - 2026-12-29 20:29 · S20 · fusion · PR #350 MERGED · d822a4ab
 - 2026-12-29 20:29 · E2E · brick_panel à 1600 × 900, 8 briques en attente : 7 px de trop, étranger à S20, comparaison sur main en cours · 04d8a6c0
+- 2026-12-29 20:32 · ARRÊT · Anaël redémarre le PC · décision d’Anaël : publier 2.8.1 (v2.8.0 + correctif pii.py de Z3, PR 357) après contrôle final de e05181d7 ; à relancer : dev S35 (hl-w9), dev S18 (hl-w5), revues S6 (358, hl-w3), S28 (356, hl-w2), S36 (355, hl-w4), contrôle Z3 (357, hl-w6), brick_panel sur main (hl-w7) · -
