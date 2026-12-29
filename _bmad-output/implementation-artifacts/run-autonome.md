@@ -400,3 +400,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:17 · S30 · review · passe 1 : exercice dévoilé (high) et 2 importants corrigés, 4 low corrigés, E2E 173/173 ; contrôle ciblé (Haiku) ; hors story : « Cas enregistré » sur un jeu écrit à la main, étiquette « Tableau » non traduite · 01564683
 - 2026-12-29 22:19 · S30 · review · passe 2 ciblée : le « high » (moyennes du piège « Le juge change le classement ») accepté : aucun verdict affiché, il faudrait soustraire une trentaine de lignes ; à écrire dans la fiche avec les défauts RAG ; fusion à la CI verte · 01564683
 - 2026-12-29 22:22 · S11 · CI · verte · 8720bb28
+- 2026-12-29 22:22 · S11 · fusion · PR #364 MERGED · 1454f3c1
