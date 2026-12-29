@@ -14263,7 +14263,8 @@ _PRICE_FIT_JS = """() => {
 
 
 def _price_row(page: Page, entry_id: str) -> Any:
-    return page.locator(f'#price-rows > li[data-key="price:{entry_id}"]')
+    """The row of a model, among the prices to check again or the corrected ones."""
+    return page.locator(f'#g3-price-alerts li[data-key="price:{entry_id}"]')
 
 
 def _corrected_price(r: Run) -> None:
@@ -14278,7 +14279,7 @@ def _corrected_price(r: Run) -> None:
         for lang in ("en", "de", "fr"):
             r.api("POST", "/api/intentions/language", {"language": lang})
             _goto_diagnostic(r)
-            box.locator("summary").click()
+            box.locator("#g3-price-alerts-title").click()
             row.locator('[data-price-action="correct"]').click()
             seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": lang})
             r.shot(f"44h-modeles-prix-{lang}")
@@ -14305,12 +14306,12 @@ def _corrected_price(r: Run) -> None:
         "débordement, contrastes AA",
         str(seen),
     )
-    link = _price_row(page, "groq").get_by_role("link")
+    link = _price_row(page, "gemini").get_by_role("link")
     r.check(
-        link.get_attribute("href") == "https://console.groq.com/docs/models"
+        link.get_attribute("href") == "https://aistudio.google.com/docs/pricing"
         and link.get_attribute("target") == "_blank"
         and row.get_by_role("link").count() == 0,
-        "S21 : « Ouvrir la page de tarifs » de Groq ; sans adresse déclarée, pas de bouton",
+        "S21 : « Ouvrir la page de tarifs » de Google ; sans adresse déclarée, pas de bouton",
     )
     price_in, price_out = row.locator("input[name=input]"), row.locator("input[name=output]")
     r.check(
@@ -14337,11 +14338,36 @@ def _corrected_price(r: Run) -> None:
         (price_in.input_value(), price_out.input_value()) == ("1,5", "6"),
         "S21 : les prix tapés survivent à un redessin",
     )
-    title = box.locator("summary").inner_text()
+    title = box.locator("#g3-price-alerts-title").inner_text()
     price_out.press("Enter")
+    ask = row.locator(".price-confirm")
+    expect(ask).to_contain_text("Entrée : 0,15 $ → 1,50 $", timeout=10_000)
+    saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+    r.check(
+        "Sortie : 0,60 $ → 6,00 $" in ask.inner_text()
+        and "cloud_prices" not in saved
+        and page.evaluate("() => document.activeElement.dataset.priceAction") == "confirm",
+        "S21 : un prix dix fois plus haut attend une confirmation, ancien et nouveau montrés",
+        ask.inner_text().replace("\n", " · "),
+    )
+    r.shot("44h-modeles-prix-confirmation")
+    price_out.press("End")
+    price_out.press("Backspace")
+    expect(ask).to_have_count(0)  # another text: nothing left to confirm
+    r.check(
+        (price_in.input_value(), price_out.input_value()) == ("1,5", ""),
+        "S21 : modifier la saisie retire la demande, le texte tapé reste",
+    )
+    price_out.fill("6")
+    price_out.press("Enter")
+    ask.locator('[data-price-action="confirm"]').click()
     expect(page.locator("#price-status")).to_contain_text("prix corrigé", timeout=10_000)
     due = int(re.search(r"\d+", title).group())
-    expect(box.locator("summary")).to_have_text(f"Prix à revérifier ({due - 1})")
+    expect(box.locator("#g3-price-alerts-title")).to_have_text(f"Prix à revérifier ({due - 1})")
+    corrected = page.locator("#price-corrected")
+    expect(corrected.locator("summary")).to_have_text("Prix corrigés sur ce poste (1)")
+    r.check(corrected.get_attribute("open") is None, "S21 : la liste des prix corrigés est repliée")
+    corrected.locator("summary").click()
     r.check(
         "1,50 $ / 6,00 $" in row.inner_text()
         and row.locator('[data-price-action="same"]').count() == 0,
@@ -14366,13 +14392,25 @@ def _corrected_price(r: Run) -> None:
             r.goto_app()
             _pick_model(r, A_LABEL)
     _goto_diagnostic(r)
-    box.locator("summary").click()
-    _price_row(page, "groq").locator('[data-price-action="same"]').click()
+    box.locator("#g3-price-alerts-title").click()
+    page.locator("#price-corrected-title").click()
+    r.check(
+        "1,50 $ / 6,00 $" in row.inner_text(), "S21 : page rechargée, le prix corrigé reste listé"
+    )
+    r.shot("44h-modeles-prix-corriges")
+    row.locator('[data-price-action="shipped"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix livré repris", timeout=10_000)
+    expect(page.locator("#price-corrected")).to_be_hidden()
+    expect(row).to_contain_text("0,15 $ / 0,60 $")  # its old reading: to check again
+    row.locator('[data-price-action="same"]').click()
     expect(page.locator("#price-status")).to_contain_text("prix confirmé", timeout=10_000)
-    expect(_price_row(page, "groq")).to_have_count(0)
+    expect(row).to_have_count(0)
+    _price_row(page, "gemini").locator('[data-price-action="same"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix confirmé", timeout=10_000)
+    expect(_price_row(page, "gemini")).to_have_count(0)
     _goto_diagnostic(r)
     r.check(
-        _price_row(page, "groq").count() == 0 and row.count() == 0,
+        _price_row(page, "gemini").count() == 0 and row.count() == 0,
         "S21 : « Le prix n'a pas changé » : le modèle a quitté la liste, page rechargée",
     )
 

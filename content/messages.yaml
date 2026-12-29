@@ -2029,6 +2029,8 @@ diagnostic:
     price_clock: "Prix de {model} non enregistré : la date de ce poste est antérieure au relevé déclaré. Réglez l'horloge, puis recommencez."
     price_kept: "{model} : prix confirmé, relevé daté d'aujourd'hui."
     price_saved: "{model} : prix corrigé, employé dès le prochain appel."
+    price_far: "{label} : {before} → {after}"
+    price_shipped: "{model} : prix livré repris, employé dès le prochain appel."
     price_not_saved: "Le prix n'a pas pu être enregistré ({path}) : {cause}. L'ancien prix reste."
     catalog_defaults: " Réglages par défaut : certaines briques peuvent ne pas s'appliquer."
     key_undeclared: "Le modèle cloud « {id} » n'est pas déclaré (ou est désactivé)."

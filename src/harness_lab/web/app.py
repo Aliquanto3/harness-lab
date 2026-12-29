@@ -110,10 +110,13 @@ class SetProviderKeyIntention(BaseModel):
 
 class CloudPriceIntention(BaseModel):
     """S21: a declared cloud model's price read again: the form's texts by field, dollars per
-    million tokens; `None`, unchanged."""
+    million tokens; `None`, unchanged. `confirmed`: the user confirmed a price far from the one
+    in use; `shipped`: back to the declared price, `prices` ignored."""
 
     id: str
     prices: dict[str, str] | None = None
+    confirmed: bool = False
+    shipped: bool = False
 
 
 class CloudTestIntention(BaseModel):
@@ -1728,12 +1731,18 @@ def create_app(
         next call, nothing reloads."""
         _diagnostic_class_b()
         try:
-            answer = session.set_cloud_price(intention.id, intention.prices)
+            if intention.shipped:
+                answer = session.reset_cloud_price(intention.id)
+            else:
+                answer = session.set_cloud_price(
+                    intention.id, intention.prices, confirmed=intention.confirmed
+                )
         except Refused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
-        app_session.price_changed(intention.id)
+        if "confirm_texts" not in answer:  # nothing saved yet
+            app_session.price_changed(intention.id)
         return shown(answer)
 
     @app.post("/api/intentions/test_cloud_model")

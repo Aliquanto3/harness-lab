@@ -523,7 +523,11 @@ def test_a_corrected_price_counts_at_the_next_turn_without_reloading_the_model(m
     (before,) = (e.payload for e in _of(_turn(app_session, "Bonjour"), "model_call_ended"))
     note_before = app_session.variant_states()["abstractive"].note.render("fr")
 
-    answer = _intention(client, {"id": "gemini", "prices": {"input": "3,0", "output": "25"}})
+    far = {"id": "gemini", "prices": {"input": "3,0", "output": "25"}}
+    asked = _intention(client, far)
+    assert asked.status_code == 200 and len(asked.json()["confirm_texts"]) == 2
+    assert entry.pricing.input_usd_per_mtok == 0.30
+    answer = _intention(client, far | {"confirmed": True})
 
     assert answer.status_code == 200, answer.text
     assert answer.json()["price"]["price_text"].startswith("Prix : 3,00 $ / 25,00 $")
@@ -536,6 +540,8 @@ def test_a_corrected_price_counts_at_the_next_turn_without_reloading_the_model(m
     assert option["price"] == {"input_usd_per_mtok": 3.0, "output_usd_per_mtok": 25.0}
     detail = client.get("/api/cloud/catalog/google", params={"model": entry.model}).json()
     assert "3,00 $ / 25,00 $" in detail["model"]["price_text"]
+    shipped = _intention(client, {"id": "gemini", "shipped": True})
+    assert shipped.status_code == 200 and entry.pricing.input_usd_per_mtok == 0.30
 
 
 def test_the_cap_stops_the_session_at_the_corrected_price(monkeypatch):
@@ -546,7 +552,8 @@ def test_the_cap_stops_the_session_at_the_corrected_price(monkeypatch):
     _opened.append(app_session)
     app_session.boot_cloud(app_session.cfg.cloud_model("gemini")).result()
     prices = {"input": "10000", "output": "10000"}
-    assert _intention(client, {"id": "gemini", "prices": prices}).status_code == 200
+    sent = {"id": "gemini", "prices": prices, "confirmed": True}
+    assert _intention(client, sent).status_code == 200
     _turn(app_session, "Bonjour")
     assert len(provider.requests) == 1  # one call at that price passes the 0.01 $ cap
     (error,) = (e.payload for e in _of(_turn(app_session, "Encore"), "harness_error"))
@@ -573,7 +580,7 @@ def test_a_refused_price_answers_409_with_the_reason_in_the_session_language(mon
     refused = _intention(client, {"id": "groq", "prices": {"input": "-1", "output": "1"}})
     assert refused.status_code == 409
     assert refused.json()["detail"] == '"Input" is negative: a price cannot be.'
-    assert app_session.cfg.cloud_model("groq").pricing.input_usd_per_mtok == 0.15
+    assert app_session.cfg.cloud_model("groq").pricing.input_usd_per_mtok == 0.33
     app_session.state, app_session.reason_text = "turn", "Tour en cours"
     busy = _intention(client, {"id": "groq"})
     assert busy.status_code == 409 and "Tour en cours" in busy.json()["detail"]

@@ -1296,6 +1296,20 @@ class Config:
         """S21: the price declared for a cloud model, whatever was read again here."""
         return self._cloud_price_table[0].get(model_id)
 
+    @property
+    def corrected_prices(self) -> list[CloudModel]:
+        """S21: the models whose price in use, corrected here, is not the declared one."""
+        from harness_lab.cloud_prices import fields_of
+
+        declared = self._cloud_price_table[0]
+        return [
+            entry
+            for entry in self._cloud_model_table[0]
+            if entry.pricing is not None
+            and entry.id in declared
+            and fields_of(entry.pricing) != fields_of(declared[entry.id])
+        ]
+
     def set_cloud_price(self, model_id: str, pricing: CloudPricing) -> None:
         """S21: `pricing` in place of the model's price, at once and everywhere: the engine, the
         session and the lists hold the very entry of `cloud_models`, changed in place."""

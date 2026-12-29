@@ -95,18 +95,19 @@ def test_a_price_older_than_60_days_is_named_in_an_alert():
     models, _ = config.load_config().cloud_models
     alerts = stale_price_alerts(models, date(2026, 12, 20))
     by_id = {a["id"]: a for a in alerts}
-    assert "groq" in by_id
-    groq = by_id["groq"]
-    assert groq["provider"] == "Groq" and groq["model"] == "openai/gpt-oss-120b"
-    assert groq["checked"] == "2026-09-29" and groq["age_days"] == 82
-    assert "Groq" in groq["text"] and "openai/gpt-oss-120b" in groq["text"]
-    assert "29/09/2026" in groq["text"]
+    assert "gemini" in by_id
+    gemini = by_id["gemini"]
+    assert gemini["provider"] == "Google AI Studio"
+    assert gemini["model"] == "gemini-3.5-flash-lite"
+    assert gemini["checked"] == "2026-09-29" and gemini["age_days"] == 82
+    assert "Google AI Studio" in gemini["text"] and "gemini-3.5-flash-lite" in gemini["text"]
+    assert "29/09/2026" in gemini["text"]
     # The prices read on 2026-12-20 raise nothing.
     assert "claude_haiku" not in by_id and "mistral" not in by_id
 
 
 def test_the_alert_threshold_is_more_than_60_days():
-    entry = config.load_config().cloud_model("groq")
+    entry = config.load_config().cloud_model("gemini")
     checked = entry.pricing.checked
     assert PRICE_MAX_AGE_DAYS == 60
     assert stale_price_alerts([entry], checked + timedelta(days=60)) == []
@@ -120,7 +121,7 @@ def test_no_alert_for_a_price_read_less_than_60_days_ago():
 
 
 def test_the_alert_text_follows_the_language():
-    entry = config.load_config().cloud_model("groq")
+    entry = config.load_config().cloud_model("gemini")
     today = date(2026, 12, 20)
     assert "29.09.2026" in stale_price_alerts([entry], today, "de")[0]["text"]
     assert "noted on 29/09/2026, 82 days ago" in stale_price_alerts([entry], today, "en")[0]["text"]
@@ -131,7 +132,7 @@ def test_the_diagnostic_carries_the_alerts_with_an_injected_date():
     session = DiagnosticSession(config.load_config(), port=8421, today=lambda: date(2026, 12, 20))
     alerts = session.cloud_rows()["price_alerts"]
     # Oldest first; the other prices were not read again on 2026-12-20 (Gemini, Sonnet, OpenAI).
-    assert [a["id"] for a in alerts] == ["gemini", "groq", "claude_sonnet", "openai_luna"]
+    assert [a["id"] for a in alerts] == ["gemini", "claude_sonnet", "openai_luna"]
     fresh = DiagnosticSession(config.load_config(), port=8421, today=lambda: date(2026, 9, 30))
     assert fresh.cloud_rows()["price_alerts"] == []
 
@@ -161,6 +162,12 @@ def test_ecologits_0_12_knows_haiku_5_5_and_estimates_its_footprint():
     assert impact.estimated and impact.energy_wh_min > 0
 
 
+def test_the_groq_price_is_the_one_of_its_page():
+    pricing = config.load_config().cloud_model("groq").pricing
+    assert (pricing.input_usd_per_mtok, pricing.output_usd_per_mtok) == (0.33, 0.71)
+    assert pricing.cache_read_usd_per_mtok == 0.17 and pricing.checked == date(2026, 12, 29)
+
+
 # ---------- S21: a price read again on this workstation ----------
 
 TODAY = date(2026, 12, 20)
@@ -178,18 +185,18 @@ def _saved() -> dict:
 
 
 def _local(**changes) -> dict:
-    return {"model": "openai/gpt-oss-120b", "input": 0.33, "output": 0.71} | {
+    return {"model": "gemini-3.5-flash-lite", "input": 0.33, "output": 0.71} | {
         "checked": "2026-12-20",
         **changes,
     }
 
 
-def _groq_prices(cfg=None) -> tuple:
-    pricing = (cfg or config.load_config()).cloud_model("groq").pricing
+def _prices(cfg=None) -> tuple:
+    pricing = (cfg or config.load_config()).cloud_model("gemini").pricing
     return pricing.input_usd_per_mtok, pricing.output_usd_per_mtok, pricing.checked.isoformat()
 
 
-DECLARED = (0.15, 0.60, "2026-09-29")
+DECLARED = (0.30, 2.50, "2026-09-29")
 
 
 def _session(today: date = TODAY) -> DiagnosticSession:
@@ -199,42 +206,42 @@ def _session(today: date = TODAY) -> DiagnosticSession:
 def test_the_same_price_61_days_later_is_dated_today_and_leaves_the_list_for_good():
     day = date(2026, 11, 29)  # 61 days after 2026-09-29
     session = _session(day)
-    assert "groq" in [a["id"] for a in session.cloud_rows()["price_alerts"]]
-    answer = session.set_cloud_price("groq", None)
+    assert "gemini" in [a["id"] for a in session.cloud_rows()["price_alerts"]]
+    answer = session.set_cloud_price("gemini", None)
     assert answer["message_text"] == (
-        "openai/gpt-oss-120b : prix confirmé, relevé daté d'aujourd'hui."
+        "gemini-3.5-flash-lite : prix confirmé, relevé daté d'aujourd'hui."
     )
-    assert "groq" not in [a["id"] for a in session.cloud_rows()["price_alerts"]]
+    assert "gemini" not in [a["id"] for a in session.cloud_rows()["price_alerts"]]
     assert _saved()["cloud_prices"] == {
-        "groq": {
-            "model": "openai/gpt-oss-120b",
-            "input": 0.15,
-            "output": 0.6,
+        "gemini": {
+            "model": "gemini-3.5-flash-lite",
+            "input": 0.3,
+            "output": 2.5,
             "checked": "2026-11-29",
         }
     }
     relaunched = _session(day)
-    assert "groq" not in [a["id"] for a in relaunched.cloud_rows()["price_alerts"]]
-    assert _groq_prices(relaunched.cfg) == (0.15, 0.60, "2026-11-29")
+    assert "gemini" not in [a["id"] for a in relaunched.cloud_rows()["price_alerts"]]
+    assert _prices(relaunched.cfg) == (0.30, 2.50, "2026-11-29")
 
 
 def test_a_corrected_price_reaches_the_entry_already_held_and_the_next_launch():
     session = _session()
-    held = session.cfg.cloud_model("groq")  # what an engine and the session keep
-    answer = session.set_cloud_price("groq", {"input": " 0,33 ", "output": "0.71"})
+    held = session.cfg.cloud_model("gemini")  # what an engine and the session keep
+    answer = session.set_cloud_price("gemini", {"input": " 0,33 ", "output": "0.71"})
     assert held.pricing.input_usd_per_mtok == 0.33 and held.pricing.output_usd_per_mtok == 0.71
     assert "0,33 $ / 0,71 $" in answer["price"]["price_text"]
     assert "20/12/2026" in answer["price"]["price_text"]
-    assert _groq_prices() == (0.33, 0.71, "2026-12-20")
+    assert _prices() == (0.33, 0.71, "2026-12-20")
 
 
 def test_a_correction_keeps_the_other_settings_and_the_other_prices():
-    _settings({"language": "de", "cloud_prices": {"groq": _local()}})
+    _settings({"language": "de", "cloud_prices": {"gemini": _local()}})
     session = _session()
-    session.set_cloud_price("gemini", {"input": "0.4", "output": "3"})
+    session.set_cloud_price("mistral", {"input": "0.4", "output": "3"})
     assert _saved()["language"] == "de"
-    assert _saved()["cloud_prices"]["groq"] == _local()
-    assert _saved()["cloud_prices"]["gemini"]["input"] == 0.4
+    assert _saved()["cloud_prices"]["gemini"] == _local()
+    assert _saved()["cloud_prices"]["mistral"]["input"] == 0.4
 
 
 def test_the_cache_and_long_prompt_prices_are_corrected_when_declared():
@@ -274,16 +281,16 @@ def test_the_cache_and_long_prompt_prices_are_corrected_when_declared():
 def test_an_invalid_price_is_refused_with_its_reason_and_nothing_changes(typed, said):
     session = _session()
     with pytest.raises(Refused) as refused:
-        session.set_cloud_price("groq", {"input": typed, "output": "0.6"})
+        session.set_cloud_price("gemini", {"input": typed, "output": "0.6"})
     assert said in refused.value.reason_text
-    assert _groq_prices(session.cfg) == DECLARED
+    assert _prices(session.cfg) == DECLARED
     assert not config.settings_path().exists()
 
 
 def test_a_missing_field_a_model_without_price_and_an_unknown_one_are_refused():
     session = _session()
     with pytest.raises(Refused, match="« Sortie » est vide"):
-        session.set_cloud_price("groq", {"input": "1"})
+        session.set_cloud_price("gemini", {"input": "1"})
     for model_id in ("gemma", "nobody"):
         with pytest.raises(Refused, match=f"« {model_id} » n'est pas déclaré ou n'a pas de prix"):
             session.set_cloud_price(model_id, None)
@@ -292,21 +299,21 @@ def test_a_missing_field_a_model_without_price_and_an_unknown_one_are_refused():
 def test_a_clock_before_the_declared_reading_is_refused():
     session = _session(date(2026, 9, 28))
     with pytest.raises(Refused, match="Réglez l'horloge"):
-        session.set_cloud_price("groq", None)
+        session.set_cloud_price("gemini", None)
     assert not config.settings_path().exists()
 
 
 def test_an_unreadable_settings_file_starts_says_so_and_is_never_rewritten():
     _settings("{broken")
     session = _session()
-    assert _groq_prices(session.cfg) == DECLARED
+    assert _prices(session.cfg) == DECLARED
     assert session.cloud_rows()["price_notes"] == [
         "settings.json est illisible : les prix saisis sur ce poste ne sont pas lus. "
         "HarnessLab emploie les prix déclarés."
     ]
     with pytest.raises(Refused, match="L'ancien prix reste"):
-        session.set_cloud_price("groq", {"input": "0.33", "output": "0.71"})
-    assert _groq_prices(session.cfg) == DECLARED
+        session.set_cloud_price("gemini", {"input": "0.33", "output": "0.71"})
+    assert _prices(session.cfg) == DECLARED
     assert config.settings_path().read_text(encoding="utf-8") == "{broken"
 
 
@@ -316,9 +323,9 @@ def test_the_most_recent_reading_wins_and_the_saved_one_at_the_same_date():
         ("2026-09-29", (0.33, 0.71, "2026-09-29")),
         ("2026-09-30", (0.33, 0.71, "2026-09-30")),
     ):
-        _settings({"cloud_prices": {"groq": _local(checked=checked)}})
+        _settings({"cloud_prices": {"gemini": _local(checked=checked)}})
         cfg = config.load_config()
-        assert _groq_prices(cfg) == expected
+        assert _prices(cfg) == expected
         assert cfg.cloud_price_notes == []
 
 
@@ -339,7 +346,7 @@ def test_the_most_recent_reading_wins_and_the_saved_one_at_the_same_date():
         (_local(cache_read=0.01), "ne déclare pas ces prix : cache_read"),
         (_local(long_prompt={"input": 1}), "ne déclare pas ces prix : long_input"),
         (_local(long_prompt=3), "sa forme est invalide"),
-        (_local(model="openai/gpt-oss-20b"), "pour un autre modèle, openai/gpt-oss-20b"),
+        (_local(model="gemini-9"), "pour un autre modèle, gemini-9"),
         (_local(checked="hier"), "sa date de relevé manque ou est illisible"),
         (_local(checked=20261220), "sa date de relevé manque ou est illisible"),
         (_local(checked="2099-01-01"), "sa date de relevé est dans le futur (2099-01-01)"),
@@ -348,17 +355,17 @@ def test_the_most_recent_reading_wins_and_the_saved_one_at_the_same_date():
     ],
 )
 def test_an_invalid_saved_price_is_ignored_whole_and_said(saved, said):
-    _settings({"cloud_prices": {"groq": saved, "gemini": {"input": 1, "output": 2} | OK_DATE}})
+    _settings({"cloud_prices": {"gemini": saved, "mistral": {"input": 1, "output": 2} | OK_DATE}})
     session = _session()
-    assert _groq_prices(session.cfg) == DECLARED
+    assert _prices(session.cfg) == DECLARED
     (note,) = session.cloud_rows()["price_notes"]
-    assert note.startswith("Prix saisi sur ce poste ignoré pour openai/gpt-oss-120b : ")
+    assert note.startswith("Prix saisi sur ce poste ignoré pour gemini-3.5-flash-lite : ")
     assert said in note and note.endswith("HarnessLab emploie le prix déclaré.")
     assert session.cfg.cloud_models[1] == [note]  # said among the workstation's checks too
     # The other saved price holds, and a new correction clears the note.
-    assert session.cfg.cloud_model("gemini").pricing.input_usd_per_mtok == 1
-    session.set_cloud_price("groq", {"input": "0.33", "output": "0.71"})
-    assert session.cloud_rows()["price_notes"] == [] and _groq_prices()[0] == 0.33
+    assert session.cfg.cloud_model("mistral").pricing.input_usd_per_mtok == 1
+    session.set_cloud_price("gemini", {"input": "0.33", "output": "0.71"})
+    assert session.cloud_rows()["price_notes"] == [] and _prices()[0] == 0.33
 
 
 def test_a_price_for_an_unknown_model_or_one_without_price_is_said():
@@ -375,10 +382,10 @@ def test_prices_that_are_no_object_are_ignored_said_and_replaced(value):
     _settings({"cloud_prices": value, "language": "fr"})
     session = _session()
     (note,) = session.cloud_rows()["price_notes"]
-    assert "n'est pas un objet JSON" in note and _groq_prices(session.cfg) == DECLARED
-    session.set_cloud_price("groq", None)
+    assert "n'est pas un objet JSON" in note and _prices(session.cfg) == DECLARED
+    session.set_cloud_price("gemini", None)
     assert session.cloud_rows()["price_notes"] == []
-    assert list(_saved()["cloud_prices"]) == ["groq"]
+    assert list(_saved()["cloud_prices"]) == ["gemini"]
 
 
 def test_each_provider_declares_an_https_page_of_prices():
@@ -393,10 +400,66 @@ def test_each_provider_declares_an_https_page_of_prices():
         "scaleway": "https://www.scaleway.com/en/pricing/model-as-a-service/",
     }
     alerts = {a["id"]: a for a in _session().cloud_rows()["price_alerts"]}
-    assert alerts["groq"]["pricing_url"] == "https://console.groq.com/docs/models"
+    assert alerts["gemini"]["pricing_url"] == "https://aistudio.google.com/docs/pricing"
     provider = cfg.cloud_provider("groq").model_dump()
     for bad in ("http://groq.com/pricing", "javascript:alert(1)", "https://", "https://a@b.fr/"):
         with pytest.raises(ValidationError, match="pricing_url"):
             config.CloudProvider.model_validate(provider | {"pricing_url": bad})
     without = config.CloudProvider.model_validate(provider | {"pricing_url": None})
     assert without.pricing_url is None
+
+
+def test_a_price_ten_times_away_waits_for_a_confirmation_that_shows_both():
+    session = _session()
+    for typed, said in (
+        ({"input": "0,003", "output": "2,5"}, ["Entrée : 0,30 $ → 0,003 $"]),
+        ({"input": "0,03", "output": "2,5"}, ["Entrée : 0,30 $ → 0,03 $"]),  # exactly ten times
+        ({"input": "3", "output": "25"}, ["Entrée : 0,30 $ → 3,00 $", "Sortie : 2,50 $ → 25,00 $"]),
+    ):
+        assert session.set_cloud_price("gemini", typed) == {"confirm_texts": said}
+    assert _prices(session.cfg) == DECLARED and not config.settings_path().exists()
+    session.set_cloud_price("gemini", {"input": "0,003", "output": "2,5"}, confirmed=True)
+    assert _prices(session.cfg) == _prices() == (0.003, 2.5, "2026-12-20")
+    # The former price is the one in use: the way back is far too.
+    assert session.set_cloud_price("gemini", {"input": "0,3", "output": "2,5"}) == {
+        "confirm_texts": ["Entrée : 0,003 $ → 0,30 $"]
+    }
+
+
+def test_a_price_less_than_ten_times_away_or_unchanged_is_saved_at_once():
+    session = _session()
+    session.set_cloud_price("gemini", {"input": "0,031", "output": "24,9"})
+    assert _prices(session.cfg) == (0.031, 24.9, "2026-12-20")
+    session.set_cloud_price("gemini", None)
+    assert _prices(session.cfg) == (0.031, 24.9, "2026-12-20")
+
+
+def test_a_corrected_price_stays_listed_until_the_shipped_one_is_back():
+    session = _session()
+    assert session.cloud_rows()["price_corrected"] == []
+    session.set_cloud_price("mistral", None)  # confirmed, not corrected
+    session.set_cloud_price("gemini", {"input": "0,33", "output": "0,71"})
+    relaunched = _session()
+    rows = relaunched.cloud_rows()
+    assert [row["id"] for row in rows["price_corrected"]] == ["gemini"]
+    assert "gemini" not in [a["id"] for a in rows["price_alerts"]]
+    held = relaunched.cfg.cloud_model("gemini")
+    answer = relaunched.reset_cloud_price("gemini")
+    assert answer["message_text"] == (
+        "gemini-3.5-flash-lite : prix livré repris, employé dès le prochain appel."
+    )
+    assert answer["price"]["corrected"] is False
+    assert (held.pricing.input_usd_per_mtok, held.pricing.output_usd_per_mtok) == (0.30, 2.50)
+    rows = relaunched.cloud_rows()
+    assert rows["price_corrected"] == [] and "gemini" in [a["id"] for a in rows["price_alerts"]]
+    assert list(_saved()["cloud_prices"]) == ["mistral"] and _prices() == DECLARED
+
+
+def test_back_to_the_shipped_price_never_rewrites_an_unreadable_file():
+    session = _session()
+    session.set_cloud_price("gemini", {"input": "0,33", "output": "0,71"})
+    _settings("{broken")
+    with pytest.raises(Refused, match="L'ancien prix reste"):
+        session.reset_cloud_price("gemini")
+    assert _prices(session.cfg) == (0.33, 0.71, "2026-12-20")
+    assert config.settings_path().read_text(encoding="utf-8") == "{broken"

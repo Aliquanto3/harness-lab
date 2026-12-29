@@ -169,7 +169,7 @@ def test_criterion_2_a_cloud_llm_says_what_leaves_and_its_cost_before_sending_an
     assert done["state"] == "done" and done["text"] == SUMMARY
     figures = rows(done)
     assert figures["Tokens avant → après"].startswith("≈ ")
-    assert figures["Coût réel"] == "0,00012 $"  # (800 × 0,15 + 4 × 0,60) / 1 000 000
+    assert figures["Coût réel"] == "0,00027 $"  # (800 × 0,33 + 4 × 0,71) / 1 000 000
     assert session._compression_variant() == "rules"
     assert "active_models" not in config.read_settings()
     session.close()
@@ -322,7 +322,7 @@ def test_a_confirmed_cloud_call_is_counted_once_in_the_session_spend():
 
     spend = session_spend(0.86)
     assert spend is not None and spend["calls"] == 1  # `run_call` counts it; nothing more
-    assert spend["total_usd"] == pytest.approx(0.0001224)  # (800 × 0,15 + 4 × 0,60) / 1 000 000
+    assert spend["total_usd"] == pytest.approx(0.00026684)  # (800 × 0,33 + 4 × 0,71) / 1 000 000
     session.close()
 
 
@@ -337,7 +337,7 @@ def test_a_billed_call_whose_summary_is_refused_still_counts_its_cost():
     assert len(provider.requests) == 1 and column["state"] == "error"
     spend = session_spend(0.86)
     assert spend is not None and spend["calls"] == 1
-    assert spend["total_usd"] == pytest.approx(0.0001224)  # (800 × 0,15 + 4 × 0,60) / 1 000 000
+    assert spend["total_usd"] == pytest.approx(0.00026684)  # (800 × 0,33 + 4 × 0,71) / 1 000 000
     assert session.state == "idle"
     session.close()
 

@@ -104,9 +104,11 @@
 .price-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2) var(--spacing-3); margin-top: var(--spacing-2); }
 .price-form { margin-top: var(--spacing-2); }
 .price-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-2); margin-top: var(--spacing-2); }
-.price-field > span:first-child { flex: 0 1 20rem; }
-.annex-page .price-field > .field-input { flex: 0 0 8rem; width: 8rem; min-width: 0; }
+.price-field > span:first-child { flex: 0 1 36ch; }
+.annex-page .price-field > .field-input { flex: 0 0 14ch; width: 14ch; min-width: 0; }
 .g3-price-alerts .price-error { color: var(--color-danger); }
+.price-corrected { margin-top: var(--spacing-2); }
+.price-corrected[hidden], .price-corrected > summary[hidden] { display: none; }
 .price-status { font-weight: var(--typography-heading-font-weight); }
 /* R1 (recette du 02/10): the wait for /api/diagnostic, until each list's first rendering. */
 .diagnostic-list > li.loading-note, .loading-note {

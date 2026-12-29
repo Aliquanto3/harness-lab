@@ -2008,6 +2008,8 @@ diagnostic:
     price_clock: "Price of {model} not saved: this computer's date is earlier than the declared price's. Set the clock, then try again."
     price_kept: "{model}: price confirmed, dated today."
     price_saved: "{model}: price corrected, used from the next call."
+    price_far: "{label}: {before} → {after}"
+    price_shipped: "{model}: shipped price restored, used from the next call."
     price_not_saved: "The price could not be saved ({path}): {cause}. The former price stays."
     catalog_defaults: " Default settings: some bricks may not apply."
     key_undeclared: "The cloud model “{id}” is not declared (or is disabled)."

@@ -118,6 +118,9 @@
       <p id="price-status" class="price-status" role="status"></p>
       <ul id="price-notes" class="price-notes"></ul>
       <ul id="price-rows" class="price-rows"></ul>
+      <details id="price-corrected" class="price-corrected" hidden><summary id="price-corrected-title"></summary>
+        <ul id="price-corrected-rows" class="price-rows"></ul>
+      </details>
     </details>
     </div>
     <!-- A3 (Mo-01): the welcome of a workstation with no saved choice, and the way on to the
@@ -1370,22 +1373,28 @@
 
     const priceForms = new Set(); // ids whose « Corriger le prix » form is open
     const priceErrors = new Map(); // id -> why its last price was refused
-    // id -> the row of a price corrected since the page opened: it stays, to correct a typo.
-    const pricesSaved = new Map();
+    const priceConfirms = new Map(); // id -> {prices, texts}: a price far from the former one, to confirm
     let priceSending = null; // the id whose price is being saved
 
     function paintPrices() {
       const alerts = body.cloud?.price_alerts ?? [];
       const notes = body.cloud?.price_notes ?? [];
       const due = new Set(alerts.map((a) => a.id));
-      const saved = [...pricesSaved.values()].filter((row) => !due.has(row.id));
-      $("g3-price-alerts").hidden = !alerts.length && !notes.length && !saved.length && !$("price-status").textContent;
+      const corrected = (body.cloud?.price_corrected ?? []).filter((row) => !due.has(row.id));
+      const correctedTitle = t("diagnostic.price_corrected_title", { count: String(corrected.length) });
+      const alone = !alerts.length && !notes.length; // the box then only holds the corrected prices
+      $("g3-price-alerts").hidden = alone && !corrected.length && !$("price-status").textContent;
       $("g3-price-alerts-title").textContent = alerts.length
         ? t("diagnostic.g3_price_alerts_title", { count: String(alerts.length) })
-        : notes.length ? t("diagnostic.price_ignored_title", { count: String(notes.length) }) : t("diagnostic.price_saved_title");
+        : notes.length ? t("diagnostic.price_ignored_title", { count: String(notes.length) }) : correctedTitle;
       $("price-intro").hidden = !alerts.length;
       patchList($("price-notes"), notes.map((text) => node("li", "", text)));
-      patchList($("price-rows"), [...alerts, ...saved].map((row) => priceRow(row, due.has(row.id))));
+      patchList($("price-rows"), alerts.map((row) => priceRow(row, true)));
+      patchList($("price-corrected-rows"), corrected.map((row) => priceRow(row, false)));
+      $("price-corrected").hidden = !corrected.length;
+      $("price-corrected-title").textContent = correctedTitle;
+      $("price-corrected-title").hidden = alone; // the box's own title says it
+      if (alone) $("price-corrected").open = true;
     }
 
     function priceButton(action, row, className, text) {
@@ -1398,7 +1407,7 @@
       return button;
     }
 
-    // `due`: the price is to be checked again; otherwise it was just saved, and only corrected.
+    // `due`: the price is to be checked again; otherwise it was corrected on this computer.
     function priceRow(row, due) {
       const li = node("li", "price-row");
       li.dataset.key = `price:${row.id}`;
@@ -1415,8 +1424,20 @@
       const correct = priceButton("correct", row, "button-secondary", t("diagnostic.price_correct"));
       correct.setAttribute("aria-expanded", String(priceForms.has(row.id)));
       actions.append(correct);
+      if (row.corrected) actions.append(priceButton("shipped", row, "button-secondary", t("diagnostic.price_reset")));
       li.append(node("p", "price-model", due ? row.text : `${row.provider}, ${row.model}`), node("p", "card-why", row.price_text), actions);
       if (priceForms.has(row.id)) li.append(priceForm(row));
+      const confirm = priceConfirms.get(row.id);
+      if (confirm) {
+        const ask = node("div", "price-confirm");
+        ask.setAttribute("role", "alert");
+        const list = node("ul", "price-notes");
+        list.append(...confirm.texts.map((text) => node("li", "", text)));
+        const answers = node("div", "price-actions");
+        answers.append(priceButton("confirm", row, "button-primary", t("diagnostic.price_confirm")));
+        ask.append(node("p", "", t("diagnostic.price_confirm_intro")), list, answers);
+        li.append(ask);
+      }
       const error = priceErrors.get(row.id);
       if (error) {
         const line = node("p", "price-error", error);
@@ -1455,11 +1476,12 @@
     }
 
     const priceControl = (action, id) =>
-      $("price-rows").querySelector(`[data-price-action="${action}"][data-id="${CSS.escape(id)}"]`);
+      $("g3-price-alerts").querySelector(`[data-price-action="${action}"][data-id="${CSS.escape(id)}"]`);
 
     function togglePriceForm(id) {
       const open = !priceForms.has(id);
       priceErrors.delete(id);
+      priceConfirms.delete(id);
       if (open) priceForms.add(id);
       else priceForms.delete(id);
       paint();
@@ -1468,16 +1490,19 @@
     }
 
     // `prices`: the form's texts, read by the session; null: the price has not changed.
-    async function sendPrice(id, prices) {
+    // `more`: `confirmed`, a far price the user confirmed; `shipped`, back to the shipped price.
+    async function sendPrice(id, prices, more = {}) {
       if (priceSending !== null) return;
       priceSending = id;
       priceErrors.delete(id);
+      priceConfirms.delete(id);
       $("price-status").textContent = "";
       paint();
       let saved = null;
       try {
-        const { ok, body: answer } = await post("/api/intentions/cloud_price", { id, prices });
-        if (ok) saved = answer;
+        const { ok, body: answer } = await post("/api/intentions/cloud_price", { id, prices, ...more });
+        if (ok && answer.confirm_texts) priceConfirms.set(id, { prices, texts: answer.confirm_texts });
+        else if (ok) saved = answer;
         else priceErrors.set(id, typeof answer.detail === "string" ? answer.detail : t("diagnostic.failed", { cause: "HTTP 422" }));
       } catch (error) {
         priceErrors.set(id, t("diagnostic.failed", { cause: error.message }));
@@ -1485,17 +1510,19 @@
       priceSending = null;
       if (!saved) {
         paint();
-        (prices ? document.querySelector(`form[data-price-form="${CSS.escape(id)}"] input`) : priceControl("same", id))?.focus();
+        if (priceConfirms.has(id)) priceControl("confirm", id)?.focus();
+        else (prices ? document.querySelector(`form[data-price-form="${CSS.escape(id)}"] input`) : priceControl(more.shipped ? "shipped" : "same", id))?.focus();
         return;
       }
       priceForms.delete(id);
-      if (prices) pricesSaved.set(id, saved.price);
+      const others = (body.cloud.price_corrected ?? []).filter((row) => row.id !== id);
+      body.cloud.price_corrected = saved.price.corrected ? [...others, saved.price] : others;
       body.cloud.price_alerts = (body.cloud.price_alerts ?? []).filter((a) => a.id !== id);
       $("price-status").textContent = saved.message_text;
       // The menu and the details read before hold the former price.
       if (saved.price.provider_id) invalidateProvider(saved.price.provider_id);
       paint();
-      (priceControl("correct", id) ?? $("g3-price-alerts-title")).focus();
+      $("g3-price-alerts-title").focus();
       loadDiagnostic();
     }
 
@@ -1504,7 +1531,13 @@
       if (!button) return;
       const { priceAction: action, id } = button.dataset;
       if (action === "same") sendPrice(id, null);
+      else if (action === "shipped") sendPrice(id, null, { shipped: true });
+      else if (action === "confirm") sendPrice(id, priceConfirms.get(id).prices, { confirmed: true });
       else if (action === "correct" || action === "cancel") togglePriceForm(id);
+    });
+    // A text typed again is another price: the confirmation asked for the former one goes.
+    $("g3-price-alerts").addEventListener("input", (event) => {
+      if (priceConfirms.delete(event.target.form?.dataset.priceForm)) paintPrices();
     });
     $("g3-price-alerts").addEventListener("submit", (event) => {
       event.preventDefault();

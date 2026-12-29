@@ -2011,6 +2011,8 @@ diagnostic:
     price_clock: "Preis von {model} nicht gespeichert: Das Datum dieses Rechners liegt vor der angegebenen Erhebung. Stellen Sie die Uhr, dann versuchen Sie es erneut."
     price_kept: "{model}: Preis bestätigt, Erhebung auf heute datiert."
     price_saved: "{model}: Preis korrigiert, ab dem nächsten Aufruf verwendet."
+    price_far: "{label}: {before} → {after}"
+    price_shipped: "{model}: mitgelieferter Preis wiederhergestellt, ab dem nächsten Aufruf verwendet."
     price_not_saved: "Der Preis konnte nicht gespeichert werden ({path}): {cause}. Der alte Preis bleibt."
     catalog_defaults: " Standardeinstellungen: Einige Bausteine greifen möglicherweise nicht."
     key_undeclared: "Das Cloud-Modell „{id}“ ist nicht deklariert (oder deaktiviert)."

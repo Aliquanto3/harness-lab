@@ -612,10 +612,11 @@ tools = true
 context = 131072
 tpm = 8000
 reasoning = { format = "field", always = true, on = { reasoning_effort = "low" }, resend = false }
-# FinOps : prix catalogue en dollars par million de tokens, relevés sur groq.com/pricing le
-# 2026-09-29. Non relu le 2026-12-20 (aucun prix par modèle lisible) : `checked` reste ancien,
-# l'alerte d'ancienneté du diagnostic le signale, c'est voulu.
-pricing = { input_usd_per_mtok = 0.15, output_usd_per_mtok = 0.60, checked = "2026-09-29" }
+# FinOps : prix catalogue à la demande, en dollars par million de tokens (entrée, sortie, entrée
+# lue dans le cache), relevés le 2026-12-29 sur console.groq.com/docs/model/openai/gpt-oss-120b ;
+# entrée et sortie identiques sur console.groq.com/docs/models (groq.com/pricing renvoie à
+# l'accueil). Le traitement par lots (moitié prix) n'est pas compté.
+pricing = { input_usd_per_mtok = 0.33, output_usd_per_mtok = 0.71, cache_read_usd_per_mtok = 0.17, checked = "2026-12-29" }
 # GreenOps : EcoLogits ne connaît pas Groq ; gpt-oss-120b y figure chez Hugging Face, le plus
 # proche (centres de données aux États-Unis). note_text est ajoutée à l'infobulle de chaque appel.
 impacts = { provider = "huggingface_hub", model = "openai/gpt-oss-120b", note_text = "EcoLogits ne connaît pas Groq (puces LPU) : estimation par gpt-oss-120b sur GPU chez Hugging Face" }

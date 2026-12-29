@@ -28,6 +28,9 @@ _TIER = "long_"  # the form's prefix of the long prompt tier's prices
 # The smallest price the interface can show (4 decimals), and far above any price sold.
 MIN_PRICE_USD = 0.0001
 MAX_PRICE_USD = 10_000
+# A typed price this many times below or above the one in use is asked again: a misplaced decimal
+# mark would let the session's spending cap count almost nothing.
+CONFIRM_FACTOR = 10
 _TYPED = re.compile(r"-?[0-9]+(?:[.,][0-9]+)?")
 
 
@@ -105,6 +108,20 @@ def read_typed(typed: Mapping[str, str], declared: CloudPricing, checked: date) 
             raise PriceRefused("not_a_number", label=label_of(name, declared))
         values[name] = _checked_value(name, float(text.replace(",", ".")), declared)
     return _priced(declared, values, checked)
+
+
+def far_changes(before: CloudPricing, after: CloudPricing) -> list[tuple[str, float, float]]:
+    """The prices of `after` at least `CONFIRM_FACTOR` times below or above those of `before`,
+    as (field name, before, after)."""
+    old, new = fields_of(before), fields_of(after)
+    return [
+        (name, old[name], value)
+        for name, value in new.items()
+        if name in old
+        and value != old[name]
+        # 1e-9: 0.33 to 3.3 is ten times, whatever the binary rounding.
+        and max(value, old[name]) >= min(value, old[name]) * CONFIRM_FACTOR * (1 - 1e-9)
+    ]
 
 
 def to_saved(entry: CloudModel, pricing: CloudPricing) -> dict[str, Any]:

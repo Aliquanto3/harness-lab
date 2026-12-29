@@ -496,13 +496,13 @@ def test_criterion_2_with_a_cloud_llm_the_surprisal_is_greyed_and_the_summary_sh
         options["abstractive"]["available"] is True
         and options["abstractive"]["reason_text"] is None
     )
-    # 2 000 characters = 500 tokens + 120 of instruction in, 250 out, at 0,15 / 0,60 $ per Mtok.
-    expected = (620 * 0.15 + 250 * 0.60) / 1_000_000
+    # 2 000 characters = 500 tokens + 120 of instruction in, 250 out, at 0,33 / 0,71 $ per Mtok.
+    expected = (620 * 0.33 + 250 * 0.71) / 1_000_000
     assert compression_choice.estimate_usd(entry, 2000, 4.0) == pytest.approx(expected)
     note = options["abstractive"]["note_text"].replace("\u202f", " ").replace("\xa0", " ")
     assert note == (
         "Chaque texte compressé part vers Groq (États-Unis (Groq)). Coût estimé : environ"
-        " 0,00024 $ par texte de 2 000 caractères."
+        " 0,00038 $ par texte de 2 000 caractères."
     )
     # The tab says the same and offers « Rendre actif » for the summary only.
     cards = {m["key"]: m for m in session.other_models_view()["models"]}

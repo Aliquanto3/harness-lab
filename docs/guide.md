@@ -868,8 +868,9 @@ fichiers que `content/` ; un fichier absent y est lu en français.
 Chaque entrée `[[cloud.models]]` (voir [Modèles cloud](modeles.md#modèles-cloud)) peut
 déclarer ses prix dans `pricing` : prix d'entrée et prix de
 sortie, en dollars par million de tokens, et la date du relevé (`checked`, au format
-AAAA-MM-JJ). Relevés le 2026-09-29 sur les pages officielles : Groq `openai/gpt-oss-120b` et
-Mistral Small 4 à 0,15 $ / 0,60 $, Gemini `gemini-3.5-flash-lite` à 0,30 $ / 2,50 $. Sur le
+AAAA-MM-JJ). Relevés sur les pages officielles : Groq `openai/gpt-oss-120b` à 0,33 $ / 0,71 $
+(2026-12-29), Mistral Small 4 à 0,15 $ / 0,60 $ (2026-12-20), Gemini `gemini-3.5-flash-lite` à
+0,30 $ / 2,50 $ (2026-09-29). Sur le
 plan gratuit de Mistral, le coût réel est nul : le prix affiché est le prix catalogue ; sur un
 plan payant, la consommation est facturée à ce prix. Gemma n'a pas de `pricing` : le modèle est
 gratuit, aucun coût n'est estimé ni affiché (« — »).
@@ -916,6 +917,9 @@ acceptés. Le nouveau prix sert dès le prochain appel, au coût affiché comme 
 Il est gardé dans `settings.json` (`cloud_prices`), sur ce poste seulement, et un prix plus récent
 livré avec HarnessLab le remplace. Un prix de `cloud_prices` invalide (négatif, nul, texte, date
 future, autre modèle) est ignoré, avec sa raison dans ce même encadré : le prix déclaré sert alors.
+Un prix saisi au moins dix fois plus bas ou plus haut que l'ancien demande une confirmation. Les prix
+corrigés restent dans « Prix corrigés sur ce poste (n) », même quand rien n'est à revérifier :
+« Corriger le prix » ou « Revenir au prix livré ».
 
 Pour un prix qui n'est pas dans cette liste, surchargez l'entrée dans `settings.json`, par exemple `{"id": "gemini", "pricing": {"input_usd_per_mtok": 0.3,
 "output_usd_per_mtok": 2.5, "cache_read_usd_per_mtok": 0.03, "checked": "2027-01-02"}}`, et

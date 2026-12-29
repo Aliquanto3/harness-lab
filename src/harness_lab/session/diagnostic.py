@@ -41,9 +41,17 @@ from harness_lab.cloud import (
     policy_rows,
     price_line_fr,
     stale_price_alerts,
+    usd_price_fr,
     warning_fr,
 )
-from harness_lab.cloud_prices import PriceRefused, fields_of, label_of, read_typed, to_saved
+from harness_lab.cloud_prices import (
+    PriceRefused,
+    far_changes,
+    fields_of,
+    label_of,
+    read_typed,
+    to_saved,
+)
 from harness_lab.config import CloudModel, CloudPricing
 from harness_lab.config import mo_fr as _mo
 from harness_lab.context.render import render_chat_body
@@ -1238,6 +1246,7 @@ class DiagnosticSession:
                     self.cfg.cloud_models[0], self._today(), self.language()
                 )
             ],
+            "price_corrected": [self._price_row(m.id) for m in self.cfg.corrected_prices],
             "price_notes": [self._rendered(note) for note in self.cfg.cloud_price_notes],
             "eur_per_usd": self.cfg.eur_per_usd,
             # C5a: one card per enabled provider, without any network call nor list.
@@ -1259,6 +1268,7 @@ class DiagnosticSession:
             "provider_id": entry.provider_id,
             "pricing_url": provider.pricing_url if provider is not None else None,
             "price_text": self._rendered(price_line_fr(entry, self.language())),
+            "corrected": any(m.id == model_id for m in self.cfg.corrected_prices),
             "fields": [
                 {
                     "key": name,
@@ -1269,10 +1279,14 @@ class DiagnosticSession:
             ],
         }
 
-    def set_cloud_price(self, model_id: str, typed: dict[str, str] | None) -> dict[str, object]:
+    def set_cloud_price(
+        self, model_id: str, typed: dict[str, str] | None, confirmed: bool = False
+    ) -> dict[str, object]:
         """Intention `cloud_price` (S21): the price of a declared model read again today,
         `typed` (the form's texts) or, `None`, unchanged. Saved in settings.json by the single
         applier, then used at once by every later call, estimate and check of the spending cap.
+        A typed price far from the one in use is not saved before it is `confirmed`: the answer
+        is then `confirm_texts`, the former and the new price of each such field.
         Raises `Refused`, the price in use kept then."""
         with self._lock:
             entry = next((m for m in self.cfg.cloud_models[0] if m.id == model_id), None)
@@ -1290,6 +1304,20 @@ class DiagnosticSession:
                 )
             except PriceRefused as refused:
                 raise Refused(self._rendered(refused.message)) from None
+            far = [] if typed is None or confirmed else far_changes(entry.pricing, price)
+            if far:
+                lang = self.language()
+                return {
+                    "confirm_texts": [
+                        self._t(
+                            "cloud.price_far",
+                            label=label_of(name, declared),
+                            before=usd_price_fr(before, lang),
+                            after=usd_price_fr(after, lang),
+                        )
+                        for name, before, after in far
+                    ]
+                }
             self._save_cloud_price(entry, price)
         return {
             "message_text": self._t(
@@ -1298,10 +1326,34 @@ class DiagnosticSession:
             "price": self._price_row(model_id),
         }
 
+    def reset_cloud_price(self, model_id: str) -> dict[str, object]:
+        """S21: back to the declared price: the one read here leaves settings.json. Raises
+        `Refused`, the price in use kept then."""
+        with self._lock:
+            entry = next((m for m in self.cfg.cloud_models[0] if m.id == model_id), None)
+            declared = self.cfg.declared_price(model_id)
+            if entry is None or declared is None:
+                raise Refused(self._t("cloud.price_undeclared", id=model_id))
+            saved = config.read_settings().get("cloud_prices")
+            others = saved if isinstance(saved, dict) else {}
+            effect = SettingWrite(
+                key="cloud_prices", value={k: v for k, v in others.items() if k != model_id}
+            )
+            self._write_cloud_price(entry, declared, effect)
+        return {
+            "message_text": self._t("cloud.price_shipped", model=entry.model),
+            "price": self._price_row(model_id),
+        }
+
     def _save_cloud_price(self, entry: CloudModel, price: CloudPricing) -> None:
         effect = SettingWrite(
             key="cloud_prices", value={entry.id: to_saved(entry, price)}, merge=True
         )
+        self._write_cloud_price(entry, price, effect)
+
+    def _write_cloud_price(
+        self, entry: CloudModel, price: CloudPricing, effect: SettingWrite
+    ) -> None:
         try:
             apply_setting(effect)
         except OSError as exc:
