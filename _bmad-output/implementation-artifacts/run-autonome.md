@@ -189,3 +189,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:05 · S19 · second-avis · 1 medium (test), 4 low ; revue lancée (Opus) · 32e108a1
 - 2026-12-29 16:07 · S9 · review · passe 2 ciblée (Sonnet) : aucun constat ; fusion à la CI verte · 998089ef
 - 2026-12-29 16:07 · S10 · dev · lancé (Opus), empilé sur la branche de S9 · 998089ef
+- 2026-12-29 16:07 · S11 · fiche · écrite (moteur faisable sans second modèle, 0,4 à 0,9 s par lecture) ; relecture lancée (Opus) · 31cdc4da
