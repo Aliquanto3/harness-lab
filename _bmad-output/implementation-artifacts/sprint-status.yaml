@@ -17,7 +17,7 @@ development_status:
   s13-installer-application-sans-ligne-commande: backlog
   s14-essai-garde-fou-injection-sans: backlog
   s15-garde-fou-injection-sans-jeton: backlog
-  s16-tiroir-detail-commun-resume-chaque: backlog
+  s16-tiroir-detail-commun-resume-chaque: in-progress
   s17-panneau-briques-compact: backlog
   s18-textes-resserres-hooks-garde-fous: backlog
   s19-page-modeles-grands-onglets-tiroir: backlog
