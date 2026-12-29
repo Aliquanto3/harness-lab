@@ -491,8 +491,8 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   champ et les réglages de l'OUTPUT sont gardés par le navigateur.
 - **TRANSFORMATION.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
   valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
-  la capitale de la France, de l'Italie, de l'Espagne. Rien n'y est calculé en direct, et changer
-  de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
+  la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
+  changer de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
   1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
      qui se ressemblent.
   2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
@@ -504,6 +504,16 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
      donne la probabilité finale de la bonne réponse.
   6. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
      vitesses. Il ralentit aux couches 25 et 27 ; à la fin, le mot trouvé rejoint la phrase.
+
+  Dans **28 fois** et **Le film**, « Essayer avec mon texte » lit les couches du modèle témoin sur
+  le texte de l'INPUT, sur ce PC : 64 tokens au plus, sinon la page le dit et ne coupe rien. À
+  l'ouverture du pas, HarnessLab vérifie d'abord, dans un programme à part (environ une seconde),
+  que le moteur se lit bien. Ensuite, chaque lecture doit redonner la sortie du moteur à un point
+  près : sinon rien n'est affiché, le bouton se grise avec sa raison et les trois phrases restent
+  utilisables. Il faut 200 Mo libres dans le budget mémoire le temps de la lecture. Un pays ramène
+  à la phrase mesurée, « Mon texte » à la dernière lecture. Le texte n'est gardé qu'en mémoire,
+  jamais dans le journal, et « Réinitialiser » l'oublie. Avant la dernière couche, ces lectures
+  sont souvent sans rapport avec le texte : elles ne disent pas ce que le modèle « pense ».
 
   Le tout premier token, qui reçoit à la couche 27 la plus grande part du regard dans les trois
   phrases, est laissé de côté dans le dessin et dans les pourcentages. Sous l'étape, « Pour aller
@@ -609,6 +619,7 @@ pièce, puis exécutée sur une question, étape par étape. C'est un bac à sab
 l'atelier (ses réglages, son index, ses modèles) ne change pas.
 
 - **Atelier RAG, onglets et comparaison.** La page `/rag` porte ce titre (le lien de la barre est « RAG »). Cinq onglets : **0 Découvrir**, ouvert par défaut (la même question posée au modèle seul puis avec les documents, deux réponses écrites d'avance et marquées « Exemple » ; les 27 fichiers du corpus livré rangés par thème, lisibles d'un clic ; les deux temps, Indexing et Retrieval), **1 Construire** (la page décrite ci-dessous, à l'adresse `/rag#build`), **2 Comparer les exécutions**, **3 Évaluer** et **Référence**, où se lisent les fiches des composants et des architectures (à quoi elles servent, ce qu'elles coûtent, ce que dit la littérature, leurs risques de conformité), rangées en familles, avec un filtre ; chacune s'ouvre par-dessus la page. Un sélecteur de **question préparée** (jeu de questions du corpus Exemplia, avec le badge de son type) remplit la question. **« Épingler cette exécution »** garde l'exécution terminée (elle survit au rechargement) ; l'onglet Comparer les exécutions la pose à côté de l'exécution courante : recherche, contexte, réponse, coûts de construction, de mise à jour et de requête, les passages perdus ou ajoutés et les chiffres qui diffèrent marqués, sans synthèse rédigée. Deux exécutions successives, pas de voie B. Les attaques contre un RAG (consigne cachée, faux fait, document effacé, droits d'accès) sont dans la page Sécurité, onglet « 2 Piéger le RAG » (`/security#rag`).
+- **Atelier RAG, Évaluer.** L'onglet commence par « À vous de juger » : trois questions du jeu, une réponse du RAG à noter (oui, en partie, non). La référence et les deux juges (local et cloud) ne s'affichent qu'après votre réponse, avec qui s'est trompé ; on peut changer d'avis ou recommencer. Viennent ensuite trois mesures en barres pour les deux recherches (dense, hybride), calculées sur le seul jeu livré, avec leur n. Ces données sont écrites à la main et la référence reste à valider : la page le dit. Le grand tableau, le panel de juges (et le jugement en direct), les agrégats et la fiche sont repliés sous « Tout le détail », les quatre pièges sous leur propre repli ; `/rag#evaluate/table`, `/rag#evaluate/panel` ou `/rag#evaluate/traps` les ouvrent directement. Tant que vous n'avez pas répondu, tout ce qui donnerait la réponse reste caché : les verdicts de la question dans le tableau, le piège qui porte sur elle, et les moyennes des juges jusqu'à la troisième réponse.
 - **Atelier RAG, compréhension de la requête.** Le composant « Query understanding » s'ajoute depuis la palette (il se place après le Vector store, avant les recherches) avec quatre options : **réécriture** (une requête plus proche du vocabulaire des documents), **décomposition** (jusqu'à quatre sous-questions, chacune cherchée à part et les listes fusionnées par rangs réciproques, avec le rang de chaque extrait pour chaque requête), **question de suivi rendue autonome** (elle lit les trois dernières questions posées dans la session, l'atelier n'ayant pas de conversation ; sans question précédente, l'étape est sautée) et **document hypothétique (HyDE)** (le modèle écrit une réponse plausible, cherchée comme un passage). C'est le modèle actif de l'atelier qui répond, avec une consigne propre à la tâche (256 tokens au plus, sans raisonnement) ; sans modèle, ou si le modèle ne donne rien d'exploitable, la question est cherchée telle quelle et l'étape le dit. Les requêtes produites sont listées dans le focus de l'étape ; leur appel est compté dans les coûts de requête. Chaque option a sa fiche (à quoi elle sert, quand l'utiliser, ce qu'elle coûte, ce que dit la littérature) dans `content/rag_lab.yaml` et ses versions `en` et `de`.
 - **Trois vues.** À gauche la **séquence** des étapes, en deux temps : « BUILD · Indexing »
   (Documents, Chunking, Embedding des chunks, Indexing dans le vector store, puis Lexical

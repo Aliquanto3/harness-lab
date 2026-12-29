@@ -1401,6 +1401,7 @@ main:
       llm_generation_started: "Atelier LLM : génération commencée"
       llm_token: "Atelier LLM : token produit"
       llm_generation_ended: "Atelier LLM : génération terminée"
+      llm_layers_ended: "Atelier LLM : couches lues sur votre texte"
       mcp_lab_message: "Atelier MCP : message JSON-RPC"
       mcp_lab_connect_ended: "Atelier MCP : poignée de main terminée"
       mcp_lab_call_ended: "Atelier MCP : appel terminé"

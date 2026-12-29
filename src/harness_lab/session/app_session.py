@@ -260,6 +260,7 @@ from harness_lab.session import (
     download_batch,
     guide,
     llm_lab,
+    llm_layers,
     llm_structured,
     llm_witness,
     undo,
@@ -312,6 +313,7 @@ from harness_lab.trace.catalog import (
     PAYLOAD_MODELS,
     LlmGenerationEndedPayload,
     LlmGenerationStartedPayload,
+    LlmLayersEndedPayload,
     LlmTokenizedPayload,
     LlmTokenPayload,
 )
@@ -1166,6 +1168,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # S13 review: installed, but cut midway or refused by an import: why, by extra.
         self._install_broken: dict[str, Message] = {}
         self._install_stop = threading.Event()  # set by `close`: uv does not outlive us
+        # S11: the witness's layers read on the learner's text.
+        self._layers = llm_layers.LayerLab(self._witness, self._load_registry, self._install_stop)
         self._install_thread: threading.Thread | None = None
         self._rerank_model: RerankerModel | None = None  # J5: the brick's, active_models first
         self._declared_rerank_model: RerankerModel | None = (
@@ -8475,6 +8479,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             self._permission_rules = self._provided_rules  # decision 7: the rules shipped
 
         snap = self._reconfigure(None, apply, undo_kind="reset")
+        self._layers.forget()  # S11: the learner's text, kept in memory only
         self._mcp_lab_reset()
         return snap is not None and self._undo_arm(snap)
 
@@ -12374,6 +12379,100 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     )
                 finally:
                     self._lab_release(request_id)
+
+    def llm_layers(self, text: str) -> str:
+        """Intention `llm_layers` (S11, class b): the witness's layers read on `text`, its very
+        ids (`_step_context`, as the OUTPUT's step), on the worker. Refused (`SendRefused`)
+        outside `idle`, without the witness, or once a check failed. Returns `llm{n}.layers`;
+        `llm_layers_ended` says how it ended, `llm_layers_text` gives the readings. The
+        candidates kept by the OUTPUT stay."""
+        with self._memory_lock, self._lock:
+            failure = self._layers.known_failure()
+            if self.state == "idle" and failure is not None:
+                raise SendRefused(failure)
+            kept = self._lab_top
+            base, cancel, _ = self._lab_begin(False, False, witness=True)
+            self._lab_top = kept
+        request_id = f"{base}.layers"
+        self._emit_state()
+        self._executor.submit(self._run_layers, request_id, text, cancel)
+        return request_id
+
+    def _run_layers(self, request_id: str, text: str, cancel: CancelToken) -> None:
+        """The check in a child process when it was not run yet, then the reading, the witness
+        held. Neither the text, nor its tokens, nor the readings are traced; a failure is told
+        by its kind only (a third party's message could quote the text)."""
+        started = time.monotonic()
+        ended: dict[str, Any] = {"request_id": request_id, "status": "error"}
+        figures = {"limit": self._n(llm_layers.TOKEN_LIMIT)}
+        stopped = {"status": "cancelled", "message_text": self._t("session.llm_lab.layers.stopped")}
+        with scoped(**self._lab_scope(request_id), trigger="user"):
+            try:
+                failure = self._layers.check(cancel)
+                if cancel.cancelled:
+                    ended |= stopped
+                    return
+                if failure is not None:
+                    raise SendRefused(failure)
+                with self._lab_model(True) as model:
+                    engine = model.engine
+
+                    def tokenize(value: str) -> list[int]:
+                        return list(self._step_context(engine, request_id, value, []).ids)
+
+                    count = len(tokenize(text))
+                    ended["token_count"] = count
+                    figures["token_count"] = self._n(count)
+                    if count > llm_layers.TOKEN_LIMIT:
+                        ended["status"] = "limit"
+                        ended["message_text"] = self._t(
+                            "session.llm_lab.layers.too_long", **figures
+                        )
+                        return
+                    if self._layers.read(engine, text, tokenize, cancel) is None:
+                        ended |= stopped
+                        return
+                ended["status"] = "completed"
+                ended["message_text"] = self._t("session.llm_lab.layers.done", **figures)
+            except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
+                kind = type(exc).__name__
+                if isinstance(exc, SendRefused):
+                    message = cause = exc.reason_text
+                else:
+                    message, cause = Message("session.llm_lab.layers.failed", kind=kind), kind
+                ended["message_text"] = message
+                self._error(message, cause, Message("session.llm_lab.still_usable"))
+            finally:
+                try:
+                    ended["duration_ms"] = _ms(time.monotonic() - started)
+                    ended["figures_text"] = figures
+                    payload = LlmLayersEndedPayload.model_validate(
+                        in_language(ended, self._language)
+                    )
+                    self._journal().emit("llm_layers_ended", payload.model_dump(mode="json"))
+                except Exception as exc:  # noqa: BLE001 - AD-16: the state still comes back
+                    self._error(
+                        Message("session.llm_lab.end_untraced"),
+                        type(exc).__name__,
+                        Message("session.llm_lab.back_to_idle"),
+                    )
+                finally:
+                    self._lab_release(request_id)
+
+    def llm_layers_check(self) -> dict[str, Any]:
+        """`GET /api/llm_lab/transformation/check` (S11): whether the layers can be read on a
+        text, tried in a child process (about a second, once); the witness is not loaded."""
+        reason = self._layers.check()
+        return {
+            "available": reason is None,
+            "reason_text": reason,
+            "token_limit": llm_layers.TOKEN_LIMIT,
+            "read": self._layers.last is not None,  # a reading is kept: `llm_layers_text`
+        }
+
+    def llm_layers_text(self) -> dict[str, Any] | None:
+        """The last reading that passed its checks (S11), `None` without one."""
+        return self._layers.last
 
     def _lab_release(self, request_id: str) -> None:
         """The screen's request is over: no `CancelToken`, the session back to `idle`."""

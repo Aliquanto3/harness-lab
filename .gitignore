@@ -30,6 +30,9 @@ data/indexes/
 !tests/fixtures/tiny-bert-rank.gguf
 !tests/fixtures/tiny-bert-cls.gguf
 !tests/fixtures/tiny-bert-rank-segments.gguf
+# S11: the model of three layers the check of the layer readings runs on, shipped (hatchling
+# follows this file too).
+!src/harness_lab/models/layer_probe.gguf
 *.safetensors
 
 # OS / IDE

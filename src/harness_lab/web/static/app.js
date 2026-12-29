@@ -7969,6 +7969,7 @@ function eventSummary(group) {
     case "model_load_step":
       return `${p.label_text} · ${seconds(p.duration_ms)}`;
     case "llm_generation_ended":
+    case "llm_layers_ended": // S11
       return [LAB_STATUS[p.status] ?? p.status, seconds(p.duration_ms), p.message_text]
         .filter(Boolean)
         .join(" · ");

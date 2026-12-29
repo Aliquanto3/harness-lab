@@ -1388,6 +1388,7 @@ main:
       llm_generation_started: "LLM workshop: generation started"
       llm_token: "LLM workshop: token produced"
       llm_generation_ended: "LLM workshop: generation ended"
+      llm_layers_ended: "LLM workshop: layers read on your text"
       mcp_lab_message: "MCP workshop: JSON-RPC message"
       mcp_lab_connect_ended: "MCP workshop: handshake ended"
       mcp_lab_call_ended: "MCP workshop: call ended"
