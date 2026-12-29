@@ -312,3 +312,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:20 · S13 · review · passe 2 : 1 medium corrigé (essai de la compression trop superficiel), 3 low consignés ; fusion à la CI verte · dc8f82a0
 - 2026-12-29 19:21 · S21 · CI · verte · 5e182961
 - 2026-12-29 19:21 · S21 · fusion · PR #349 MERGED · 3cf0025d
+- 2026-12-29 19:21 · S36 · dev · fini, critères tenus, E2E verts sauf J6 connu · 5f0c4281
