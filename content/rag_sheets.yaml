@@ -81,9 +81,9 @@ texts:
     judge: Juge ou modèle de décision
     trace_export: Export de traces
   demo:
-    erasure: Voir la carte Effacement de l'onglet Attaquer
-    rights: Voir la carte Droits d'accès de l'onglet Attaquer
-    injection: Voir la carte Document piégé de l'onglet Attaquer
+    erasure: 'Voir « Un document effacé qui survit », page Sécurité'
+    rights: 'Voir « Un accès mal contrôlé », page Sécurité'
+    injection: 'Voir « Une consigne cachée », page Sécurité'
 architectures:
 - id: dense
   hypotheses:
@@ -829,7 +829,7 @@ g4_state_of_art:
   - id: memory_poisoning
     title_text: 'Mémoire durable et mémoire empoisonnée'
     body_text: 'Une mémoire durable permet à l''agent de retrouver d''une session à l''autre ce qu''il a noté. C''est utile, mais tout ce qui y entre sera relu plus tard comme s''il était fiable. Des travaux de recherche montrent qu''on peut y glisser des souvenirs malveillants, même sans accès direct à la mémoire. Il faut donc contrôler ce qui s''écrit, limiter la taille et faire expirer les vieilles notes.'
-    shows_text: 'L''atelier montre une mémoire d''agent ; l''empoisonnement qu''il met en scène est celui d''un document du RAG (onglet {tab:attack}), pas celui de la mémoire de l''agent.'
+    shows_text: 'L''atelier montre une mémoire d''agent ; l''empoisonnement qu''il met en scène est celui d''un document du RAG (page Sécurité, onglet « Piéger le RAG »), pas celui de la mémoire de l''agent.'
     facts:
     - text: 'L''outil mémoire d''Anthropic laisse l''agent créer, lire, modifier et supprimer des fichiers qui persistent entre sessions ; l''application hôte garde la maîtrise du stockage.'
       url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool

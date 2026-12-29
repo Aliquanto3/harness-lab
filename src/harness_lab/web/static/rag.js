@@ -21,6 +21,7 @@
 // `content/rag_lab.yaml`, read in the session's language by `GET /api/rag_lab`.
 
 import { prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
+import { $, el } from "./dom.js"; // S28
 import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
@@ -31,7 +32,6 @@ import { renderProgress } from "./rag-progress.js"; // S36
 import { labelTabs } from "./tab-chip.js"; // S25
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 
-const $ = (id) => document.getElementById(id);
 const quote = (value) => t("common.format.quote", { text: value });
 
 // What the tabs' files (`rag-<tab>.js`) read of the common code: see `registerTab`.
@@ -69,13 +69,6 @@ const store = {
 };
 
 // ---------- small helpers ----------
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined && text !== null) node.textContent = text;
-  return node;
-}
 
 // A text of content/rag_lab.yaml by its dotted path, `{name}` replaced by `values[name]`.
 function text(path, values = {}) {
@@ -2266,8 +2259,7 @@ export function registerTab(id, hooks) {
   }
 }
 
-// K11: the row of links under the tabs, one per section of the Build tab (the Attack tab has its
-// three cards with their questions, F3).
+// K11: the row of links under the tabs, one per section of the Build tab.
 // A link scrolls to the section's title and focuses it; the hash stays the tab's.
 const ANCHORS = {
   build: [["chain", "sec-chain-title"], ["costs", "rag-costs-title"], ["diag", "rag-diag-title"], ["mcp", "rag-mcp-title"]],
@@ -2308,7 +2300,15 @@ function renderAnchors() {
   }
 }
 
-const TAB_IDS = ["discover", "build", "compare", "attack", "evaluate", "sheets"];
+const TAB_IDS = ["discover", "build", "compare", "evaluate", "sheets"];
+
+// S28: « Attaquer » left for the page Sécurité; its former address leads there. `replace`: « Back »
+// does not fall on it again.
+function leaveForSecurity() {
+  if (location.hash !== "#attack") return false;
+  location.replace("/security#rag");
+  return true;
+}
 
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");
@@ -2347,7 +2347,8 @@ function setTab(tab, { focus = false } = {}) {
 function renderTabs() {
   labelTabs($("rag-tabs"), (id) => text(`tabs.${id}_text`));
   $("rag-tabs").setAttribute("aria-label", text("tabs.label_text"));
-  for (const id of ["evaluate", "attack", "sheets"]) {
+  $("rag-security-link").textContent = text("tabs.security_text", { name: t("security.tabs.rag") });
+  for (const id of ["evaluate", "sheets"]) {
     $(`rag-panel-${id}`).querySelector(".rag-soon").textContent = text("tabs.soon_text", { name: text(`tabs.${id}_text`) });
   }
 }
@@ -2366,6 +2367,7 @@ function wireTabs() {
     });
   }
   window.addEventListener("hashchange", () => {
+    if (leaveForSecurity()) return;
     // Another anchor (the skip link's `#main-content`) leaves the open tab as it is.
     const id = location.hash.replace(/^#/, "");
     if (!id || TAB_IDS.includes(id.split("/")[0]) || tabFromHash() === "build") setTabAndAnchor();
@@ -2558,6 +2560,7 @@ function setSeqExpanded(on) {
 }
 
 async function main() {
+  if (leaveForSecurity()) return; // before anything is asked
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const mode = stored(MODE_KEY);
   if (MODES.includes(mode)) store.mode = mode;

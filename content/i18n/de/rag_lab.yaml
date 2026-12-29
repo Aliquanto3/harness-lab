@@ -720,7 +720,7 @@ tabs:
   build_text: "Aufbauen"
   compare_text: "Läufe vergleichen"
   evaluate_text: "Bewerten"
-  attack_text: "Angreifen"
+  security_text: "Um ein RAG auszutricksen: Seite Sicherheit, Reiter „{name}“"
   sheets_text: "Referenz"
   soon_text: "{name}: folgt."
 # S26: der Tab „0 Entdecken“. Die gezeigte Frage ist `default_question_text`; beide Antworten
@@ -767,7 +767,6 @@ discover:
 todo:
   build_text: "Hier zu tun: Frage und Kette wählen, dann starten und jeden Schritt ansehen."
   compare_text: "Einen Lauf anpinnen, eine Einstellung ändern, neu starten, dann vergleichen."
-  attack_text: "Hier zu tun: die gebaute Kette angreifen und sehen, was sie durchlässt."
   evaluate_text: "Hier zu tun: die Kette an Referenzfragen messen, um zu sehen, ob sie richtig antwortet."
   sheets_text: "Zum Nachlesen: die Steckbriefe zu Komponenten und Architekturen, wenn Sie sie brauchen."
 prepared:

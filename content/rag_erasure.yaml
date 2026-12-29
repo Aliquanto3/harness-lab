@@ -1,4 +1,4 @@
-# V1.2 story 18 (CAP-14), l'onglet Attaquer, carte « Effacement » : textes, architectures, endroits
+# V1.2 story 18 (CAP-14), page Sécurité, « Piéger le RAG », carte « Effacement » : textes, architectures, endroits
 # où survit la sentinelle et contenus construits des dérivés qui n'existent pas encore. Les
 # identifiants, modes d'effacement, provenances et stories sont communs aux trois langues ; seuls
 # les textes diffèrent (surcouches `content/i18n/{en,de}/rag_erasure.yaml`).

@@ -730,7 +730,7 @@ class TabTexts(_Strict):
     build_text: str = Field(min_length=1)
     compare_text: str = Field(min_length=1)
     evaluate_text: str = Field(min_length=1)
-    attack_text: str = Field(min_length=1)
+    security_text: str = Field(min_length=1)  # S28: `{name}`, the tab of the page Sécurité
     sheets_text: str = Field(min_length=1)
     soon_text: str = Field(min_length=1)  # `{name}`: the tab, not yet built
 
@@ -741,7 +741,6 @@ class TodoTexts(_Strict):
     build_text: str = Field(min_length=1)
     compare_text: str = Field(min_length=1)
     evaluate_text: str = Field(min_length=1)
-    attack_text: str = Field(min_length=1)
     sheets_text: str = Field(min_length=1)
 
 

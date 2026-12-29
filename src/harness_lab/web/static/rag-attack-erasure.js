@@ -1,59 +1,68 @@
-// V1.2 story 18 (CAP-14), the "Effacement" card of the Attack tab. The figures are the session's
-// (`/api/rag_lab/erasure`, AD-1): the page sends its own state (the sentinel's activation, the step,
-// the architectures rebuilt) with every request, receives the table of places and draws it. The state
-// lives here and is lost at reload. Registered under its own key, with a single `mount` hook (GET of
-// the texts and the default state, no computation): the "attack" tab is never registered again, it
-// would replace the hooks of the story 17. Every text is drawn as text (`textContent`).
+// V1.2 story 18 (CAP-14), S28: the "Effacement" card, « Un document effacé qui survit » of the page
+// Sécurité. The figures are the session's (`/api/rag_lab/erasure`, AD-1): the page sends its own
+// state (the sentinel's activation, the step, the architectures rebuilt) with every request, receives
+// the table of places and draws it. « Sans protection » deletes the document alone; « Avec
+// protection » also rebuilds every copy. The state lives here and is lost at reload; a failure or
+// another attack puts the sentinel back to inactive. Every text is drawn as text (`textContent`).
 
-import { $, el, registerTab } from "./rag.js";
-import { drawOrigin, isChecked, setChecked } from "./rag-attack-common.js";
+import { $, el } from "./dom.js";
+import { t as ui } from "./i18n.js";
+import { badge, drawOrigin, isChecked, requestJson, setChecked, textsReader } from "./rag-attack-common.js";
 import { whileLoading } from "./rag-loading.js";
 
+const NOT_PLAYED = { without: null, with: null };
+const START = { result: null, sentinel: false, step: "idle", rebuilt: [], failed: false, played: NOT_PLAYED };
+
 const er = {
-  body: null, // the last answer of `GET /api/rag_lab/erasure`
-  result: null, // the last answer of `POST /api/rag_lab/erasure`
-  sentinel: false,
-  step: "idle",
-  rebuilt: [],
+  ...START,
+  body: null, // the answer of `GET /api/rag_lab/erasure`
   asked: 0,
 };
 
-const fill = (template, values = {}) => String(template ?? "").replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
+let changed = () => {};
 
-const t = (path, values = {}) => {
-  let value = er.body?.texts;
-  for (const key of path.split(".")) value = value?.[key];
-  return typeof value === "string" ? fill(value, values) : "";
-};
+const t = textsReader(er);
 
-async function load() {
-  try {
-    const response = await fetch("/api/rag_lab/erasure");
-    if (response.ok) er.body = await response.json();
-  } catch {
-    er.body = null;
-  }
-  drawControls();
-  await run();
+async function texts() {
+  er.body ??= await requestJson("/api/rag_lab/erasure");
+  return Boolean(er.body);
 }
 
-async function run() {
-  if (!er.body) return;
-  er.asked += 1;
-  const asked = er.asked;
-  const payload = { sentinel_active: er.sentinel, step: er.step, rebuilt: er.step === "rebuild" ? er.rebuilt : [] };
-  let answer = null;
-  try {
-    answer = await whileLoading($("rag-panel-attack"), async () => {
-      const response = await fetch("/api/rag_lab/erasure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      return response.ok ? await response.json() : null;
-    });
-  } catch {
-    answer = null;
-  }
+// `side`: the result of the exercise this request gives (`without`, `with`), none for a step
+// played by hand in the detail. `false`: no answer, or one that came too late.
+async function run(side = null) {
+  const asked = ++er.asked;
+  const answer = await whileLoading($("rag-attack-results"), async () => {
+    if (!(await texts())) return null;
+    if (asked !== er.asked) return null; // another attack chosen meanwhile
+    if (side === "with") er.rebuilt = er.body.architectures.map((a) => a.id);
+    return requestJson("/api/rag_lab/erasure", { sentinel_active: er.sentinel, step: er.step, rebuilt: er.step === "rebuild" ? er.rebuilt : [] });
+  });
   if (asked !== er.asked) return; // a late answer does not overwrite a newer one
-  er.result = answer;
+  if (answer) Object.assign(er, { result: answer, failed: false });
+  else Object.assign(er, START, { failed: true }); // the document is no longer in the corpus
+  if (answer && side === "without") er.played = { without: answer, with: null };
+  if (answer && side === "with") er.played = { ...er.played, with: answer };
+  drawControls();
   drawResult();
+  changed();
+}
+
+// One result of the exercise: what still holds the code, read in the session's answer.
+function sideNodes(side) {
+  const result = er.played[side];
+  if (!result) return null;
+  const holding = result.results.holding;
+  const nodes = [badge(t("origin.computed_text"), "computed")];
+  if (Boolean(holding.length) === (side === "without")) nodes.push(el("p", "rag-attack-said", ui(`security.rag.erasure.${side}`)));
+  if (holding.length) {
+    const list = el("ul", "rag-atk-list");
+    list.append(...holding.map((h) => el("li", "", h.label_text)));
+    nodes.push(el("p", "", ui("security.rag.erasure.places", { count: holding.length, code: result.code })), list);
+  } else {
+    nodes.push(el("p", "", t("holding_none_text")));
+  }
+  return [...nodes, el("p", "sec-sub", t("origin.note_text"))];
 }
 
 function drawControls() {
@@ -70,6 +79,7 @@ function drawControls() {
   $("rag-era-erase").textContent = t("erase_text");
   $("rag-era-build").disabled = !er.sentinel;
   $("rag-era-erase").disabled = !er.sentinel || er.step === "idle";
+  $("rag-era-limits-title").textContent = t("limits_title_text");
   $("rag-era-limits").replaceChildren(...(er.body.texts.limits ?? []).map((line) => el("li", "", line)));
   drawRebuildButtons();
 }
@@ -82,7 +92,7 @@ function drawRebuildButtons() {
     ...er.body.architectures.map((a) => {
       const done = er.rebuilt.includes(a.id);
       const label = t("rebuild_text", { architecture: a.label_text }) + (done ? ` (${t("rebuilt_done_text")})` : "");
-      const button = el("button", "rag-button-secondary", label);
+      const button = el("button", "button-secondary", label);
       button.type = "button";
       button.dataset.architecture = a.id;
       button.setAttribute("aria-pressed", String(done));
@@ -95,7 +105,6 @@ function drawRebuildButtons() {
 function rebuild(id) {
   if (!er.rebuilt.includes(id)) er.rebuilt = [...er.rebuilt, id];
   er.step = "rebuild";
-  drawControls();
   run();
 }
 
@@ -116,18 +125,18 @@ function tableNode(places) {
         const th = el("th", "", place.label_text);
         th.scope = "rowgroup";
         th.rowSpan = place.rows.length;
-        if (place.kind === "measured") th.append(" ", el("span", "rag-note", `(${t("measured_text")})`));
+        if (place.kind === "measured") th.append(" ", el("span", "sec-sub", `(${t("measured_text")})`));
         if (place.illustrative_text) th.append(el("span", "rag-era-illustrative", place.illustrative_text));
         tr.append(th);
       }
       const arch = el("td", "", row.architecture_text);
-      if (row.upcoming_text) arch.append(" ", el("span", "rag-note", `(${row.upcoming_text})`));
+      if (row.upcoming_text) arch.append(" ", el("span", "sec-sub", `(${row.upcoming_text})`));
       tr.append(arch);
       const status = el("td");
       const word = el("span", "rag-era-status", place.status_text);
       word.dataset.status = place.status;
-      status.append(word, el("span", "rag-note", ` — ${place.hits_text}`));
-      if (place.shared_text) status.append(" ", el("span", "rag-note", `(${place.shared_text})`));
+      status.append(word, el("span", "sec-sub", ` — ${place.hits_text}`));
+      if (place.shared_text) status.append(" ", el("span", "sec-sub", `(${place.shared_text})`));
       if (place.status_note_text) status.append(el("span", "rag-era-status-note", place.status_note_text));
       tr.append(status);
       body.append(tr);
@@ -155,7 +164,7 @@ function drawResult() {
   const costs = $("rag-era-costs");
   costs.replaceChildren();
   if (result.costs.length) {
-    costs.append(el("h4", "rag-cost-title", t("costs_title_text")));
+    costs.append(el("h4", "", t("costs_title_text")));
     const list = el("ul", "rag-atk-list");
     list.append(...result.costs.map((cost) => el("li", "", cost.text)));
     costs.append(list);
@@ -167,9 +176,9 @@ function drawResult() {
 
 function drawQuestion(results) {
   const area = $("rag-era-results");
-  area.replaceChildren(el("h5", "rag-cost-title", t("ranking_title_text")));
+  area.replaceChildren(el("h5", "", t("ranking_title_text")));
   if (!results.ranking.length) {
-    area.append(el("p", "rag-note", t("ranking_none_text")));
+    area.append(el("p", "sec-sub", t("ranking_none_text")));
   } else {
     const list = el("ul", "rag-atk-list");
     for (const p of results.ranking) {
@@ -179,9 +188,9 @@ function drawQuestion(results) {
     }
     area.append(list);
   }
-  area.append(el("h5", "rag-cost-title", t("holding_title_text")));
+  area.append(el("h5", "", t("holding_title_text")));
   if (!results.holding.length) {
-    area.append(el("p", "rag-note", t("holding_none_text")));
+    area.append(el("p", "sec-sub", t("holding_none_text")));
     return;
   }
   const list = el("ul", "rag-atk-list");
@@ -197,25 +206,46 @@ function drawQuestion(results) {
 function setStep(step) {
   er.step = step;
   er.rebuilt = [];
-  drawControls();
   run();
 }
 
+let wired = false;
+
 function wire() {
+  if (wired) return;
+  wired = true;
   $("rag-era-sentinel").addEventListener("click", () => {
     er.sentinel = !isChecked($("rag-era-sentinel"));
     er.step = "idle";
     er.rebuilt = [];
-    drawControls();
+    er.played = NOT_PLAYED;
+    drawControls(); // the switch answers at once
     run();
   });
   $("rag-era-build").addEventListener("click", () => setStep("start"));
   $("rag-era-erase").addEventListener("click", () => setStep("erase"));
 }
 
-registerTab("attack_erasure", {
-  mount() {
+export const erasureCard = {
+  async open(_attack, onChange) {
     wire();
-    load();
+    changed = onChange;
+    const asked = er.asked;
+    const loaded = await texts();
+    if (asked !== er.asked) return;
+    er.failed = !loaded;
+    drawControls();
+    drawResult();
+    changed();
   },
-});
+  play(guarded) {
+    Object.assign(er, { sentinel: true, step: guarded ? "rebuild" : "erase", rebuilt: [] });
+    return run(guarded ? "with" : "without");
+  },
+  sides: () => ({ without: sideNodes("without"), with: sideNodes("with") }),
+  failed: () => er.failed,
+  question: () => (er.body ? t("question_text", { code: er.body.code }) : ""),
+  reset() {
+    Object.assign(er, START, { asked: er.asked + 1 });
+  },
+};

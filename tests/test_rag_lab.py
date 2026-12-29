@@ -1636,7 +1636,7 @@ def test_the_comparison_says_the_dictated_texts():
 def test_the_tabs_names_come_from_the_bar(lang):
     """No number and no tab name written in a text which points to a tab."""
     content = rag_lab.load_lab_content(lang)
-    for key in ("discover", "build", "compare", "evaluate", "attack", "sheets"):
+    for key in ("discover", "build", "compare", "evaluate", "sheets"):
         assert not re.search(r"\d", getattr(content.tabs, f"{key}_text")), key
     compare = content.compare
     for text in (
