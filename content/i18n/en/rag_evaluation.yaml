@@ -133,7 +133,7 @@ texts:
     memory_text: 'Not enough memory to load the judge: {reason}'
   live:
     title_text: Judge a run of this session
-    none_text: 'Run the chain on a prepared question in « Build »: the run is added here with its measures
+    none_text: 'Run the chain on a prepared question in {tab:build}: the run is added here with its measures
       without a model (recall, MRR). A free question does not count in n.'
     button_text: Judge this run
     judge_text: with

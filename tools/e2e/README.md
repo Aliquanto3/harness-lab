@@ -845,14 +845,15 @@ d'autres (story 21) :
 
 - `rag_lab_views`, V1.2 story 4 (CAP-9, CAP-2), après `rag` et `rag_rerank` : les cinq onglets de
   `/rag` (1 Construire par défaut, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence ; ligne « À faire ici »,
-  « Aller à Construire » tant que Comparer n'a rien à comparer), le sélecteur de questions
+  « Aller à 1 Construire » tant que Comparer n'a rien à comparer, l'avertissement d'une exécution
+  comparée avec elle-même), le sélecteur de questions
   préparées et son badge, une exécution épinglée puis relancée (même question : mêmes passages ;
   autre question : passages perdus et ajoutés marqués, avertissement), les coûts B/U/Q des deux
   colonnes, la vue « Étape par étape » (K12) ouverte sur le premier écart, l'épingle conservée
   après rechargement (`/rag#compare` ouvre l'onglet) ; capture `62-atelier-rag-comparer.jpg`.
 
 - `rag_lab_compare_steps`, K12, seul (ni modèle ni index) : la vue « Étape par étape » de
-  « Comparer » dessinée à partir de deux instantanés fixes. Épingle sans reranking qui diverge à
+  « Comparer » dessinée à partir de deux instantanés fixes (et `tab-chip.js` sur une barre fabriquée). Épingle sans reranking qui diverge à
   la fusion : « Premier écart : Fusion (RRF) », vue placée dessus ; ▶ vers « Reranking », absent
   côté épinglé ; ◀ ◀ vers BM25, même résultat ; redessinée, l'étape lue reste. Deux exécutions
   égales, et une épingle d'avant Q7 : « Aucun écart ». Épingle sans noms d'étapes : la vue dit

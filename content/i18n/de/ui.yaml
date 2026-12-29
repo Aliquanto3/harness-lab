@@ -1,6 +1,9 @@
 # Oberflächentexte auf Deutsch (Sprachen 2/5): Schlüssel und Variablen von content/ui.yaml.
 
 common:
+  task_box:
+    todo: "Zu tun"
+    keep: "Zum Merken"
   language:
     name: "Sprache"
     help: "Sprache der Oberfläche, der Bausteine und der Szenarien, der Werkstätten und der weiteren Seiten, dessen, was an das Modell geht (System-Prompt, Tools, Demo-Dateien, Skills, Hooks, Gedächtnis, Glossar, RAG und sein Korpus), und der Namen von Tools, Hooks, Skills und MCP-Servern."

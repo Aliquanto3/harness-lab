@@ -812,6 +812,12 @@ class CompareTexts(_Strict):
     need_pin_text: str = Field(min_length=1)
     need_current_text: str = Field(min_length=1)
     other_question_text: str = Field(min_length=1)
+    # S25: `{tab:<id>}` in these texts and in the ones above names a tab of the bar.
+    pinned_help_text: str = Field(min_length=1)
+    current_help_text: str = Field(min_length=1)
+    same_run_title_text: str = Field(min_length=1)
+    same_run_text: str = Field(min_length=1)
+    takeaway_text: str = Field(min_length=1)
     at_text: str = Field(min_length=1)  # `{time}`
     search_text: str = Field(min_length=1)
     context_text: str = Field(min_length=1)

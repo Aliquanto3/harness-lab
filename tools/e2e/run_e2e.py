@@ -16673,6 +16673,31 @@ async ({ pinned, current, host }) => {
 """
 
 
+# S25: `tab-chip.js` on a bar which is not the workshop's: numbered from `data-first-number`.
+_S25_BAR_JS = """
+async () => {
+  const chips = await import('/static/tab-chip.js');
+  const bar = document.createElement('div');
+  bar.id = 's25-bar';
+  for (const id of ['discover', 'build', 'reference']) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.dataset.tab = id;
+    tab.dataset.chipTone = 'accent';
+    if (id === 'reference') tab.dataset.chip = '?';
+    tab.addEventListener('click', () => { bar.dataset.opened = id; });
+    bar.append(tab);
+  }
+  bar.dataset.firstNumber = '0';
+  const text = document.createElement('p');
+  document.body.prepend(bar, text);
+  chips.labelTabs(bar, (id) => `Nom ${id}`);
+  text.id = 's25-text';
+  text.append(...chips.withTabLinks(bar, 'Voir {tab:build}, puis {tab:discover}.'));
+}
+"""
+
+
 def s_rag_lab_compare_steps(r: Run) -> None:
     """K12, no run: « Étape par étape » of « Comparer » drawn from two fixed snapshots. A pin
     without reranking that parts from the current run at the fusion: « Premier écart : Fusion
@@ -16691,6 +16716,19 @@ def s_rag_lab_compare_steps(r: Run) -> None:
         page.evaluate(_K12_STEPS_JS, {"pinned": pinned, "current": current, "host": host})
 
     try:
+        page.evaluate(_S25_BAR_JS)
+        names = page.locator("#s25-bar button").all_inner_texts()
+        said = page.locator("#s25-text").inner_text()
+        page.locator("#s25-text .tab-go").first.click()
+        r.check(
+            names == ["0 Nom discover", "1 Nom build", "? Nom reference"]
+            and said == "Voir 1 Nom build, puis 0 Nom discover."
+            and page.locator("#s25-bar").get_attribute("data-opened") == "build"
+            and page.evaluate("document.activeElement.dataset.tab") == "build",
+            "tab-chip : numéros et noms lus dans la barre, le nom cliqué ouvre l'onglet",
+            f"{names} | {said}",
+        )
+        page.evaluate("document.querySelectorAll('#s25-bar, #s25-text').forEach((n) => n.remove())")
         apart = {"drop": ["rerank"], "fused": ["a", "b"], "at": "t1"}
         rerank = {"fused": ["b", "a"], "at": "t2"}
         draw(apart, rerank)
@@ -16759,7 +16797,7 @@ def s_rag_lab_compare_steps(r: Run) -> None:
 def s_rag_lab_views(r: Run) -> None:
     """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the five tabs of
     `/rag` (1 Construire by default, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
-    Construire » while Comparer has nothing to compare), the selector of
+    1 Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
     another question: the differences marked, the costs by time), K12's « Étape par étape »
     under the five rows (Q7), opened on the first gap, the pin kept after a reload (and `#compare`
@@ -18183,7 +18221,7 @@ def _rag_lab_tabs(r: Run) -> None:
     tabs = page.locator('#rag-tabs [role="tab"]')
     r.check(
         tabs.all_inner_texts()
-        == ["1 Construire", "2 Comparer les exécutions", "3 Attaquer", "4 Évaluer", "Référence"]
+        == ["1 Construire", "2 Comparer les exécutions", "3 Attaquer", "4 Évaluer", "? Référence"]
         and page.locator('#rag-tab-build[aria-selected="true"]').count() == 1
         and page.locator("#rag-panel-build").is_visible()
         and page.locator("#rag-panel-compare").is_hidden()
@@ -18218,9 +18256,19 @@ def _rag_lab_tabs(r: Run) -> None:
         r.check(page.locator("#rag-anchors").is_hidden(), f"onglet {tab} : aucune rangée d'ancres")
     page.click("#rag-tab-build")
     page.click("#rag-tab-compare")
-    expect(page.locator("#rag-cmp-go-build")).to_have_text("Aller à Construire", timeout=5000)
+    # S25: the « À faire / À retenir » box, the dictated texts, the tab named as in the bar.
+    task = page.locator("#rag-cmp-task")
+    expect(page.locator("#rag-cmp-go-build")).to_have_text("Aller à 1 Construire", timeout=5000)
+    r.check(
+        task.locator("b").all_inner_texts() == ["À faire", "À retenir"]
+        and page.locator(".rag-cmp-empty").first.inner_text()
+        == "Aucune exécution épinglée : épinglez une exécution dans 1 Construire.",
+        "Comparer vide : encadré « À faire / À retenir », texte dicté avec « 1 Construire »",
+        page.locator("#rag-panel-compare").inner_text()[:300],
+    )
     page.click("#rag-cmp-go-build")
     expect(page.locator('#rag-tab-build[aria-selected="true"]')).to_have_count(1)
+    expect(page.locator("#rag-tab-build")).to_be_focused()
     expect(page.locator("#rag-panel-build")).to_be_visible()
     # V1.2 story 19: Référence (ex-Fiches) shows its list (components, 11 architectures), its
     # note stays hidden.
@@ -18262,6 +18310,32 @@ def _rag_lab_tabs(r: Run) -> None:
     expect(page.locator("#rag-pin")).to_be_enabled(timeout=5000)
     page.click("#rag-pin")
     expect(page.locator("#rag-pin-status")).to_contain_text("Épinglée", timeout=5000)
+    # S25: the run compared with itself is said, also after a reload; a pin without its run's
+    # identifier (an older version) says nothing.
+    page.click("#rag-tab-compare")
+    same = page.locator("#rag-cmp .rag-cmp-same")
+    expect(same).to_have_text(
+        "Vous comparez une exécution avec elle-même. Les deux colonnes seront identiques. "
+        "Changez un réglage et relancez dans 1 Construire",
+        timeout=5000,
+    )
+    page.reload()
+    expect(same).to_be_visible(timeout=10_000)
+    page.evaluate(
+        "() => { const k = 'harness_lab.ragLab.pin';"
+        " const pin = JSON.parse(localStorage.getItem(k)); delete pin.run_key;"
+        " localStorage.setItem(k, JSON.stringify(pin)); }"
+    )
+    page.reload()
+    expect(page.locator("#rag-cmp .rag-cmp-row")).to_have_count(5, timeout=10_000)
+    r.check(same.count() == 0, "Comparer : une épingle d'avant S25 se lit, sans avertissement")
+    page.click("#rag-tab-build")
+    page.click("#rag-pin")  # pinned again, with its identifier
+    page.click("#rag-tab-compare")
+    expect(same).to_be_visible(timeout=5000)
+    same.locator(".tab-go").click()
+    expect(page.locator("#rag-tab-build")).to_be_focused()
+    expect(page.locator("#rag-panel-build")).to_be_visible()
     _rag_lab_run(r, first["question_text"])
     page.click("#rag-tab-compare")
     cmp_box = page.locator("#rag-cmp")
@@ -18269,15 +18343,18 @@ def _rag_lab_tabs(r: Run) -> None:
     r.check(
         cmp_box.locator(".rag-cmp-row").evaluate_all("rs => rs.map(r => r.dataset.role)")
         == ["search", "context", "decisions", "answer", "costs"]
-        and cmp_box.locator('.rag-cmp-head[data-side="pinned"] h3').inner_text() == "Épinglée"
-        and cmp_box.locator('.rag-cmp-head[data-side="current"] h3').inner_text() == "Courante"
+        and cmp_box.locator('.rag-cmp-head[data-side="pinned"] h3').inner_text()
+        == "Exécution épinglée"
+        and cmp_box.locator('.rag-cmp-head[data-side="current"] h3').inner_text()
+        == "Dernière exécution"
         and first["question_text"]
         in cmp_box.locator('.rag-cmp-head[data-side="pinned"]').inner_text()
         and "Mêmes passages" in cmp_box.locator('[data-role="search"]').inner_text()
         and cmp_box.locator("[data-role=search] .rag-cmp-mark").count() == 0
         and cmp_box.locator('[data-role="costs"] .rag-cmp-cost').count() == 6
-        and not cmp_box.locator(".rag-cmp-warning").count(),
-        "Comparer : colonnes Épinglée et Courante, mêmes passages pour la même question, 5 lignes",
+        and not cmp_box.locator(".rag-cmp-warning").count()
+        and not cmp_box.locator(".rag-cmp-same").count(),  # S25: two runs, even alike
+        "Comparer : épinglée et dernière exécution, mêmes passages pour la même question, 5 lignes",
         cmp_box.inner_text()[:240],
     )
     r.shot("62-atelier-rag-comparer", full_page=True)

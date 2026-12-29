@@ -8,6 +8,7 @@ The index is built with the real code of `rag/` and `FakeEmbedder`; the reranker
 from __future__ import annotations
 
 import math
+import re
 import threading
 import time
 from pathlib import Path
@@ -1590,3 +1591,90 @@ def test_every_anchor_of_the_row_has_its_text_in_each_language_and_its_target():
         assert anchors.label_text
         for key, _ in pairs:
             assert getattr(anchors.build, f"{key}_text"), (lang, key)
+
+
+STATIC = Path(__file__).resolve().parents[1] / "src" / "harness_lab" / "web" / "static"
+
+
+# ---------- S25: coloured tabs, « Comparer » made clearer ----------
+
+
+def _named(text: str, content) -> str:
+    """A text as the page draws it: each `{tab:<id>}` written « number name », the number being
+    the tab's rank in the bar of rag.html."""
+    bar = (STATIC / "rag.html").read_text(encoding="utf-8")
+    ids = re.findall(r'role="tab" id="rag-tab-\w+" data-tab="(\w+)"', bar)
+    return re.sub(
+        r"\{tab:(\w+)\}",
+        lambda m: f"{ids.index(m[1]) + 1} {getattr(content.tabs, f'{m[1]}_text')}",
+        text,
+    )
+
+
+def test_the_comparison_says_the_dictated_texts():
+    content = rag_lab.load_lab_content("fr")
+    compare = content.compare
+    assert compare.current_text == "Dernière exécution"
+    assert _named(compare.hint_text, content).startswith(
+        "Épinglez une exécution dans l'onglet 1 Construire, "
+    )
+    assert _named(compare.empty_pin_text, content) == (
+        "Aucune exécution épinglée : épinglez une exécution dans 1 Construire."
+    )
+    assert _named(compare.need_pin_text, content) == (
+        "Épinglez la dernière exécution (onglet 1 Construire), puis relancez la chaîne avec un "
+        "autre réglage."
+    )
+    assert _named(compare.go_build_text, content) == "Aller à 1 Construire"
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_tabs_names_come_from_the_bar(lang):
+    """No number and no tab name written in a text which points to a tab."""
+    content = rag_lab.load_lab_content(lang)
+    for key in ("build", "compare", "evaluate", "attack", "sheets"):
+        assert not re.search(r"\d", getattr(content.tabs, f"{key}_text")), key
+    compare = content.compare
+    for text in (
+        compare.hint_text,
+        compare.empty_pin_text,
+        compare.go_build_text,
+        compare.need_pin_text,
+        compare.current_help_text,
+        compare.same_run_text,
+    ):
+        assert re.findall(r"\{tab:(\w+)\}", text) == ["build"], text
+        assert content.tabs.build_text not in text, text
+
+
+@pytest.mark.parametrize("name", ["tab-chip.js", "task-box.js"])
+def test_the_common_tab_modules_do_not_start_the_rag_workshop(name):
+    source = (STATIC / name).read_text(encoding="utf-8")
+    assert not re.search(r"""(?:from|import\()\s*["']\./rag""", source)
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_tab_pills_are_readable_in_both_themes(theme):
+    """WCAG AA: the pill's mark, `surface-raised` on the tab's colour, at least 4.5:1 (the
+    projection mode changes the sizes, not the colours)."""
+    css = (STATIC / "tokens.css").read_text(encoding="utf-8")
+    dark, light = css.split(':root[data-theme="light"] {')
+    block = dark if theme == "dark" else light.split("\n}")[0]
+    tokens = dict(re.findall(r"--color-([\w-]+): #([0-9A-Fa-f]{6});", block))
+    tones = dict(
+        re.findall(
+            r'\[data-chip-tone="(\w+)"\] \{ --chip-color: var\(--color-([\w-]+)\); \}',
+            (STATIC / "pages.css").read_text(encoding="utf-8"),
+        )
+    )
+    assert set(tones) == {"primary", "accent", "ok", "harness", "warning", "neutral"}
+
+    def luminance(colour: str) -> float:
+        parts = [int(colour[n : n + 2], 16) / 255 for n in (0, 2, 4)]
+        r, g, b = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    on = luminance(tokens["surface-raised"])
+    for tone, token in tones.items():
+        low, high = sorted((on, luminance(tokens[token])))
+        assert (high + 0.05) / (low + 0.05) >= 4.5, (theme, tone)

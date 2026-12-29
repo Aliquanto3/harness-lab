@@ -113,11 +113,11 @@
     <!-- V1.2 story 4: the view tabs (vues.md). Build is the lot 5 page, unchanged; Compare is
          CAP-9; the three others stay « à venir » until their stories. -->
     <div class="tabs rag-tabs" id="rag-tabs" role="tablist" aria-label="Vues">
-      <button type="button" role="tab" id="rag-tab-build" data-tab="build" aria-selected="true" aria-controls="rag-panel-build">Construire</button>
-      <button type="button" role="tab" id="rag-tab-compare" data-tab="compare" aria-selected="false" aria-controls="rag-panel-compare" tabindex="-1">Comparer les exécutions</button>
-      <button type="button" role="tab" id="rag-tab-attack" data-tab="attack" aria-selected="false" aria-controls="rag-panel-attack" tabindex="-1">Attaquer</button>
-      <button type="button" role="tab" id="rag-tab-evaluate" data-tab="evaluate" aria-selected="false" aria-controls="rag-panel-evaluate" tabindex="-1">Évaluer</button>
-      <button type="button" role="tab" id="rag-tab-sheets" data-tab="sheets" aria-selected="false" aria-controls="rag-panel-sheets" tabindex="-1">Référence</button>
+      <button type="button" role="tab" id="rag-tab-build" data-tab="build" data-chip-tone="primary" aria-selected="true" aria-controls="rag-panel-build">Construire</button>
+      <button type="button" role="tab" id="rag-tab-compare" data-tab="compare" data-chip-tone="ok" aria-selected="false" aria-controls="rag-panel-compare" tabindex="-1">Comparer les exécutions</button>
+      <button type="button" role="tab" id="rag-tab-attack" data-tab="attack" data-chip-tone="warning" aria-selected="false" aria-controls="rag-panel-attack" tabindex="-1">Attaquer</button>
+      <button type="button" role="tab" id="rag-tab-evaluate" data-tab="evaluate" data-chip-tone="harness" aria-selected="false" aria-controls="rag-panel-evaluate" tabindex="-1">Évaluer</button>
+      <button type="button" role="tab" id="rag-tab-sheets" data-tab="sheets" data-chip-tone="neutral" data-chip="?" aria-selected="false" aria-controls="rag-panel-sheets" tabindex="-1">Référence</button>
     </div>
 
     <nav class="rag-anchors" id="rag-anchors" hidden><ul id="rag-anchors-list"></ul></nav>
@@ -292,10 +292,10 @@
 
     <!-- V1.2 story 4 (CAP-9): the pinned run beside the current one. -->
     <div id="rag-panel-compare" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-compare" hidden>
-      <p class="rag-note rag-todo" data-text="todo.compare_text"></p>
+      <div id="rag-cmp-task"></div>
       <section class="rag-section" aria-labelledby="rag-cmp-title">
         <h2 class="rag-section-title" id="rag-cmp-title" data-text="compare.title_text">Comparer les exécutions</h2>
-        <p class="rag-note" data-text="compare.hint_text"></p>
+        <p class="rag-note" id="rag-cmp-hint"></p>
         <div class="rag-toolbar">
           <button type="button" id="rag-unpin" class="rag-button-secondary" data-text="compare.unpin_text" hidden>Désépingler</button>
         </div>

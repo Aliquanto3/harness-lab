@@ -1,6 +1,9 @@
 # Interface texts in English (languages 2/5): the keys and variables of content/ui.yaml.
 
 common:
+  task_box:
+    todo: "To do"
+    keep: "To remember"
   language:
     name: "Language"
     help: "Language of the interface, of the bricks and the scenarios, of the workshops and the other pages, of what is sent to the model (system prompt, tools, demonstration files, skills, hooks, memory, glossary, RAG and its corpus) and of the names of tools, hooks, skills and MCP servers."
