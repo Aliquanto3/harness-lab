@@ -398,12 +398,82 @@ class TransfoHide(StageStep):
     note_text: str
 
 
+class TransfoFilmGroups(_Strict):
+    """The bars of the film named by the page; the other groups bear the model's word."""
+
+    city_text: str
+
+
+class TransfoFilm(StageStep):
+    """Step 6 (S10): every gesture of every layer, played one after the other."""
+
+    name_text: str
+    play_text: str
+    pause_text: str
+    again_text: str
+    previous_text: str
+    next_text: str
+    position_text: str
+    speed_text: str
+    slow_text: str
+    normal_text: str
+    fast_text: str
+    legend_text: str
+    slow_cities_text: str
+    slow_decisive_text: str
+    reading_text: str
+    others_text: str
+    others_named_text: str  # a token outside the bars is the likeliest: it is named
+    lead_text: str
+    start_text: str
+    start_effect_text: str
+    look_text: str
+    look_effect_text: str
+    decisive_text: str
+    compute_text: str
+    compute_effect_text: str
+    cities_text: str
+    end_text: str
+    end_effect_text: str
+    note_text: str
+    groups: TransfoFilmGroups
+
+
 class TransfoSteps(_Strict):
     sheets: TransfoSheets
     look: TransfoLook
     compute: TransfoCompute
     layers: TransfoLayers
     hide: TransfoHide
+    film: TransfoFilm
+
+
+class TransfoName(_Strict):
+    screen_text: str
+    name_text: str
+
+
+class TransfoFact(_Strict):
+    """A sentence of « Pour aller plus loin » and the source it was checked in."""
+
+    fact_text: str
+    link_text: str
+    url: str = Field(pattern=r"^https://")
+
+
+class TransfoFacts(_Strict):
+    title_text: str
+    facts: list[TransfoFact] = Field(min_length=1)
+
+
+class TransfoMore(_Strict):
+    """S10, folded under the steps: the only place of the stage with the real names."""
+
+    summary_text: str
+    new_tab_text: str
+    names_title_text: str
+    names: list[TransfoName] = Field(min_length=1)
+    blocks: list[TransfoFacts] = Field(min_length=1)
 
 
 class TransfoPhrase(_Strict):
@@ -420,7 +490,7 @@ class TransfoPhrases(_Strict):
 
 
 class TransfoStage(_Strict):
-    """2 TRANSFORMATION (S9): five steps on the measures recorded in the witness model
+    """2 TRANSFORMATION (S9, S10): six steps on the measures recorded in the witness model
     (`content/llm_transformation.json`), whose words and figures the page fills in."""
 
     title_text: str
@@ -455,6 +525,7 @@ class TransfoStage(_Strict):
     phrases: TransfoPhrases
     words: dict[str, str]  # the model's words, by the token without its spaces
     steps: TransfoSteps
+    more: TransfoMore
 
     @model_validator(mode="after")
     def _ids_match_tokens(self) -> TransfoStage:

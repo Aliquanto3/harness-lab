@@ -1,5 +1,5 @@
-// S9: the TRANSFORMATION of the « LLM nu » screen, told in five steps on three fixed sentences:
-// sheets, look, compute, layer after layer, a word hidden (S10 adds the film as a sixth).
+// S9: the TRANSFORMATION of the « LLM nu » screen, told in steps on three fixed sentences:
+// sheets, look, compute, layer after layer, a word hidden, then the film of every gesture (S10).
 //
 // Nothing here is computed live: the figures come from `GET /api/llm_lab/transformation`, the
 // measures recorded in the witness model (AD-1), and every number or word a text quotes is
@@ -15,18 +15,20 @@ const MEASURES_TIMEOUT_MS = 4000; // the page starts without them past this
 const READ_WORDS = 3; // the words a reading shows
 const ARC_ROOM = 88; // the height kept above the sentence for the arcs, in pixels
 const ARC_WIDTH = 22; // the stroke of an arc that would take everything
+const SPEEDS = { slow: 2.2, normal: 1, fast: 0.4 }; // the film's, as a factor of its delays
+const HOLD_MS = { start: 1200, gesture: 480, key: 2200 }; // how long a position stays shown
 
 let measures = null; // the recorded document, once read
 let drawnTexts = null; // the texts the stage was drawn with
-const view = { step: 0, phrase: 0, word: null, layer: null, hidden: "country" };
+let drawnMore = null; // the same, for « Pour aller plus loin »
+const view = { step: 0, phrase: 0, word: null, layer: null, hidden: "country", position: 0, speed: "normal" };
+let film = null; // the film on the screen, `{ timer, pause }`
 
 // ---------- small helpers ----------
 
 // A French quote or a sign never starts a line alone.
-const s = (path, values) =>
-  text(`stages.transfo.${path}`, values)
-    .replace(/« /g, "«\u00A0")
-    .replace(/ ([»:;?!])/g, "\u00A0$1");
+const tight = (value) => value.replace(/« /g, "«\u00A0").replace(/ ([»:;?!])/g, "\u00A0$1");
+const s = (path, values) => tight(text(`stages.transfo.${path}`, values));
 const say = (path, values) => s(`steps.${path}`, values);
 const integer = (n) => numberFormat({ maximumFractionDigits: 0 }).format(n);
 const twoDecimals = (n, signed = false) =>
@@ -483,13 +485,269 @@ function stepHide() {
   return values();
 }
 
-// S10 adds the film here, as a sixth step.
+// ---------- step 6: the film ----------
+
+// All the film plays, in one place: its readings (the start, then two gestures per layer), its
+// bars, the layers it slows down on (none when `key_layers` is absent) and the thickest arcs.
+// The number of layers comes from the readings.
+const filmSource = () => {
+  const { film: frames, layers, key_layers, hidden, answer, answer_output } = phrase();
+  return {
+    frames,
+    layers,
+    groups: Object.entries(measures.film_groups),
+    cities: key_layers?.cities,
+    decisive: key_layers?.decisive,
+    hidden,
+    answer,
+    answer_output,
+    count: (frames.length - 1) / 2,
+    last: frames.length, // one position more than the readings: the word joins the sentence
+  };
+};
+
+// What a position shows: its layer (0 at the start), its gesture and its reading.
+function filmFrame(source, position) {
+  const end = position === source.last;
+  const at = Math.min(position, source.frames.length - 1);
+  const gesture = end ? "end" : !at ? "start" : at % 2 ? "look" : "compute";
+  return { gesture, layer: Math.ceil(at / 2), reading: source.frames[at] };
+}
+
+const isKeyLayer = (source, layer) => layer > 0 && [source.cities, source.decisive].includes(layer);
+
+// A word inside a sentence: between quotes, but for « (blanc) » and the like.
+function namedWord(token) {
+  const label = wordLabel(token, []);
+  return [s("blank_text"), s("broken_text")].includes(label) ? label : quote(label);
+}
+
+function filmTexts(source, { gesture, layer, reading: { top } }) {
+  const [token, p] = top;
+  const lead = say("film.lead_text", { mot: namedWord(token), p: percent(p) });
+  const reponse = translated(source.answer);
+  if (gesture === "start") return [say("film.start_text"), `${say("film.start_effect_text", { dernier: lastWord() })} ${lead}`];
+  if (gesture === "end") {
+    return [say("film.end_text"), say("film.end_effect_text", { reponse, p: percent(source.answer_output) })];
+  }
+  const title = say(`film.${gesture}_text`, { couche: integer(layer), couches: integer(source.count) });
+  if (gesture === "look") {
+    const { arcs, main } = source.layers[layer - 1].look;
+    const isCountry = phrase().country_tokens.includes(main);
+    const taken = say("film.look_effect_text", {
+      cible: quote(isCountry ? countryName() : phrase().tokens[main].trim()),
+      p: percent(arcs.find(([index]) => index === main)[1]),
+    });
+    if (layer !== source.decisive) return [title, `${taken} ${lead}`];
+    const test = say("film.decisive_text", {
+      pays: quote(countryName()),
+      reponse,
+      p: percent(source.answer_output),
+      p_cache: percent(source.hidden.country[layer - 1].answer),
+    });
+    return [title, `${taken} ${lead} ${test}`];
+  }
+  const effect = say("film.compute_effect_text", { dernier: lastWord() });
+  const early = layer === source.cities && token !== source.answer;
+  return [title, [effect, lead, early ? say("film.cities_text") : ""].filter(Boolean).join(" ")];
+}
+
+// A bar per group of `film_groups`, then all the rest of the vocabulary. A group without a text
+// of its own bears the model's word.
+function filmBars(source) {
+  const firsts = source.groups.map(([, tokens]) => [tokens[0]]);
+  const own = store.content.stages.transfo.steps.film.groups;
+  const label = ([key, tokens]) => {
+    if (own[`${key}_text`]) return say(`film.groups.${key}_text`);
+    return tokens[0] === phrase().tokens.at(-1) ? lastWord() : wordLabel(tokens[0], firsts);
+  };
+  const list = bars([...source.groups.map((group) => [label(group), 0, ""]), [say("film.others_text"), 0, ""]]);
+  list.classList.add("is-film");
+  const rows = [...list.children];
+  const show = ({ groups, others, top: [token, p] }) => {
+    const leading = source.groups.findIndex(([, tokens]) => tokens.includes(token));
+    rows.forEach((row, i) => {
+      const value = i < source.groups.length ? groups[source.groups[i][0]] : others;
+      row.querySelector("i").style.width = `${value * 100}%`;
+      row.querySelector(".llm-transfo-value").textContent = percent(value);
+      // In front: the row of the likeliest token, not the longest bar (the last one adds up
+      // thousands of tokens).
+      row.classList.toggle("is-lead", i === (leading < 0 ? rows.length - 1 : leading));
+    });
+    rows.at(-1).querySelector(".llm-transfo-word").textContent =
+      leading < 0 ? say("film.others_named_text", { mot: namedWord(token), p: percent(p) }) : say("film.others_text");
+  };
+  return { list, show };
+}
+
+// A column per layer: the first gesture above, the second below; the slowed layers numbered.
+function filmTrack(source) {
+  const track = el("div", "llm-transfo-track");
+  track.setAttribute("aria-hidden", "true");
+  track.style.setProperty("--layers", source.count);
+  track.append(
+    ...Array.from({ length: source.count }, (_, i) => {
+      const column = el("span", "llm-transfo-track-layer");
+      column.append(el("i"), el("i"), el("b", "", isKeyLayer(source, i + 1) ? integer(i + 1) : ""));
+      return column;
+    })
+  );
+  const show = (position, { layer, gesture }) => {
+    [...track.children].forEach((column, i) => {
+      column.classList.toggle("is-current", i === layer - 1 && gesture !== "end");
+      column.children[0].classList.toggle("is-done", position >= 2 * i + 1);
+      column.children[1].classList.toggle("is-done", position >= 2 * i + 2);
+    });
+  };
+  return { track, show };
+}
+
+function filmButton(label, icon, onClick) {
+  const node = el("button", "llm-transfo-choice", icon);
+  node.type = "button";
+  node.setAttribute("aria-label", label);
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+function drawFilm() {
+  const source = filmSource();
+  view.position = Math.min(view.position, source.last);
+  const heading = el("h4", "llm-transfo-box-title");
+  const effect = paragraph("");
+  $("transfo-now").replaceChildren(heading, effect);
+  $("transfo-now").hidden = false;
+  const { list, show: showBars } = filmBars(source);
+  const { track, show: showTrack } = filmTrack(source);
+
+  const slider = el("input", "llm-transfo-slider");
+  Object.assign(slider, { type: "range", min: 0, max: source.last, step: 1, id: "transfo-film-position" });
+  slider.setAttribute("aria-label", say("film.position_text"));
+  const play = el("button", "llm-button-primary");
+  play.type = "button";
+  play.id = "transfo-film-play";
+  const previous = filmButton(say("film.previous_text"), "◀", () => step(-1));
+  previous.id = "transfo-film-prev";
+  const next = filmButton(say("film.next_text"), "▶", () => step(1));
+  next.id = "transfo-film-next";
+  const speeds = choices(say("film.speed_text"));
+  speeds.id = "transfo-film-speeds";
+  speeds.append(
+    ...Object.keys(SPEEDS).map((key) =>
+      button(say(`film.${key}_text`), key, key === view.speed, () => {
+        view.speed = key;
+        press(speeds, key);
+      })
+    )
+  );
+
+  const self = { timer: 0 };
+  const show = () => {
+    const { position } = view;
+    const frame = filmFrame(source, position);
+    drawPhrase(frame.gesture === "look" ? source.layers[frame.layer - 1].look : null);
+    const host = $("transfo-phrase");
+    host.classList.add("has-arcs"); // the same height at every gesture
+    host.children[phrase().tokens.length - 1].classList.toggle("is-computing", frame.gesture === "compute");
+    if (frame.gesture === "end") {
+      host.append(el("span", "llm-transfo-token is-new", readable(source.answer)));
+      host.scrollLeft = host.scrollWidth;
+    }
+    [heading.textContent, effect.textContent] = filmTexts(source, frame);
+    showBars(frame.reading);
+    showTrack(position, frame);
+    slider.value = position;
+    slider.setAttribute("aria-valuetext", heading.textContent);
+    previous.setAttribute("aria-disabled", String(position === 0));
+    next.setAttribute("aria-disabled", String(position === source.last));
+  };
+  const refresh = () => {
+    play.textContent = say(self.timer ? "film.pause_text" : view.position === source.last ? "film.again_text" : "film.play_text");
+    $("transfo-phrase").classList.toggle("is-playing", Boolean(self.timer));
+  };
+  // Said out of the film only: a sentence twice a second could not be followed.
+  const speak = () => announce(`${heading.textContent}. ${effect.textContent}`);
+  const wait = () => {
+    const { layer } = filmFrame(source, view.position);
+    const hold = view.position === 0 ? HOLD_MS.start : isKeyLayer(source, layer) ? HOLD_MS.key : HOLD_MS.gesture;
+    self.timer = setTimeout(() => {
+      view.position += 1;
+      show();
+      if (view.position < source.last) wait();
+      else {
+        self.timer = 0;
+        speak();
+      }
+      refresh();
+    }, hold * SPEEDS[view.speed]);
+  };
+  self.pause = () => {
+    if (!self.timer) return;
+    clearTimeout(self.timer);
+    self.timer = 0;
+    refresh();
+  };
+  const step = (by) => {
+    self.pause();
+    const position = Math.min(source.last, Math.max(0, view.position + by));
+    if (position === view.position) return;
+    view.position = position;
+    show();
+    refresh();
+    speak();
+  };
+  play.addEventListener("click", () => {
+    if (self.timer) {
+      self.pause();
+      return speak();
+    }
+    if (view.position === source.last) {
+      view.position = 0;
+      show();
+    }
+    announce("");
+    wait();
+    refresh();
+  });
+  slider.addEventListener("input", () => {
+    self.pause();
+    view.position = Number(slider.value);
+    show();
+    refresh();
+    announce(effect.textContent); // the slider says its own position
+  });
+
+  const controls = el("div", "llm-transfo-film-controls");
+  controls.append(play, previous, next, slider, speeds);
+  const marked = [
+    source.cities && say("film.slow_cities_text", { couche: integer(source.cities) }),
+    source.decisive && say("film.slow_decisive_text", { couche: integer(source.decisive), pays: quote(countryName()) }),
+  ].filter(Boolean);
+  const body = columns(
+    stack(
+      track,
+      paragraph([say("film.legend_text"), ...marked].join(" "), "llm-note"),
+      paragraph(`${say("film.note_text")} ${s("added_text", { couches: integer(source.count) })}`, "llm-note")
+    ),
+    box(say("film.reading_text"), list)
+  );
+  body.classList.add("is-film");
+  $("transfo-view").replaceChildren(controls, body);
+  show();
+  refresh();
+  film = self;
+  return { couches: integer(source.count), gestes: integer(source.frames.length - 1), dernier: lastWord() };
+}
+
+const pauseFilm = () => film?.pause();
+
 const STEPS = [
   { key: "sheets", draw: stepSheets },
   { key: "look", draw: stepLook },
   { key: "compute", draw: stepCompute },
   { key: "layers", draw: stepLayers },
   { key: "hide", draw: stepHide },
+  { key: "film", draw: drawFilm },
 ];
 
 // ---------- the stage ----------
@@ -503,6 +761,10 @@ function describe(values) {
 }
 
 function renderStep() {
+  pauseFilm();
+  film = null;
+  $("transfo-phrase").classList.remove("is-playing");
+  $("transfo-now").hidden = true;
   $("transfo-status").textContent = "";
   describe(STEPS[view.step].draw());
   [...$("transfo-walk").children].forEach((node, i) => {
@@ -516,6 +778,7 @@ function renderStep() {
 }
 
 function goTo(index) {
+  if (index !== view.step) view.position = 0; // the film starts over
   view.step = index;
   renderStep();
   $("transfo-step-title").focus(); // scrolls to it when it is out of the screen
@@ -549,11 +812,47 @@ export function renderTransfoNote() {
   $("transfo-other").textContent = same ? "" : s("other_text_text");
 }
 
+// « Pour aller plus loin »: the only place with the real names. Its links ask for nothing until
+// they are clicked.
+function renderMore() {
+  const { names, blocks } = store.content.stages.transfo.more;
+  const list = el("dl", "llm-transfo-names");
+  for (const { screen_text, name_text } of names) list.append(el("dt", "", screen_text), el("dd", "", tight(name_text)));
+  const block = (title, ...content) => {
+    const node = el("div");
+    node.append(el("h3", "llm-transfo-box-title", title), ...content);
+    return node;
+  };
+  $("transfo-more-body").replaceChildren(
+    block(s("more.names_title_text"), list),
+    ...blocks.map(({ title_text, facts }) =>
+      block(
+        title_text,
+        ...facts.map(({ fact_text, link_text, url }) => {
+          const node = el("p", "", `${tight(fact_text)} (`);
+          const link = el("a", "llm-link", tight(link_text));
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.append(el("span", "llm-sr-only", ` (${s("more.new_tab_text")})`));
+          node.append(link, ")");
+          return node;
+        })
+      )
+    )
+  );
+}
+
 // The stage, drawn again when its texts changed only: a refresh of the page's state (a model
 // loaded, a run ended) keeps the step, the focus and the scroll.
 export function renderTransfo() {
-  if (!measures || !store.content) return;
+  if (!store.content) return;
   const texts = JSON.stringify(store.content.stages.transfo);
+  if (texts !== drawnMore) {
+    drawnMore = texts;
+    renderMore();
+  }
+  if (!measures) return;
   if (texts !== drawnTexts) {
     drawnTexts = texts;
     $("transfo-source").textContent = s("source_text", {
@@ -591,7 +890,12 @@ export function startTransfo() {
   $("transfo-prev").addEventListener("click", () => goTo(Math.max(0, view.step - 1)));
   $("transfo-next").addEventListener("click", () => goTo((view.step + 1) % STEPS.length));
   $("llm-prompt").addEventListener("input", renderTransfoNote);
-  new ResizeObserver(() => placeArcs()).observe($("transfo-phrase"));
+  new ResizeObserver(() => {
+    if (!$("transfo-phrase").clientWidth) pauseFilm(); // the other sub-tab is shown
+    placeArcs();
+  }).observe($("transfo-phrase"));
+  document.addEventListener("visibilitychange", () => document.hidden && pauseFilm());
+  window.addEventListener("pagehide", pauseFilm);
   document.fonts?.ready.then(() => placeArcs());
   return loadMeasures();
 }
