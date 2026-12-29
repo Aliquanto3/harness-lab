@@ -2229,9 +2229,9 @@ async function refresh() {
   return body;
 }
 
-// Lot 6: a stepper for the INPUT and one for the OUTPUT, in their head, over fixed steps (built once the texts are read:
-// `createStepper` reads its labels when it is built). the INPUT ends on « Tout
-// montrer », the OUTPUT on « Suivre le direct ».
+// Lot 6: a stepper for the INPUT and one for the OUTPUT, in their head, over fixed steps (built
+// once the texts are read: `createStepper` reads its labels when it is built). The INPUT ends on
+// « Tout montrer », the OUTPUT on « Suivre le direct ».
 function buildSteppers() {
   const make = (id, steps, onShow, liveText) => {
     const stepper = createStepper($(id), { onShow: (_, index) => onShow(index), liveText });

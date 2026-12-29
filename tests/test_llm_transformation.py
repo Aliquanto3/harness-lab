@@ -453,8 +453,15 @@ def test_shipped_measures_hold_what_the_steps_say(phrase):
     assert hidden.index(min(hidden)) == 26  # the lowest bar
     others = [p for i, p in enumerate(hidden) if i != 26]
     assert hidden[26] < phrase["answer_output"] / 2 < min(others)
-    # « No layer is decisive » for « ville ».
-    assert min(m["answer"] for m in phrase["hidden"]["city"]) > phrase["answer_output"] * 0.8
+    # « No layer is decisive » for « ville », hidden, it changes far less than the country.
+    city = min(m["answer"] for m in phrase["hidden"]["city"])
+    assert city > phrase["answer_output"] * 0.8
+    # « The reading mostly gives « de » back », then a word for « ville » or not, never a city.
+    first = [layer["after_compute"][0][0] for layer in layers[:16]]
+    assert first.count(" de") > 8 and not {" London", answer} & set(first)
+    # The thickest line is the country's, the first token (left out) receives more.
+    attention = layers[26]["attention"]
+    assert attention[0] == max(attention)
 
 
 def test_shipped_computation_changes_the_answer_for_italy_only():

@@ -107,8 +107,8 @@ sections:
       - "To limit time and tokens: a very long thinking delays the answer and can fill the window."
 
 # Lot 6 of 2026-10-04: the model's loop in three stacked stages, in place of sections 1 and
-# 2. INPUT and OUTPUT are real (read in the engine), the TRANSFORMATION is illustrative: only
-# its dimensions are read.
+# 2. INPUT and OUTPUT are real (read in the engine), the TRANSFORMATION shows
+# recorded measures (S9).
 stages:
   show_all_text: "Show all"
   input:
@@ -165,8 +165,8 @@ stages:
       three fixed sentences. Nothing is computed live here, and the active model changes nothing
       to it.
     other_text_text: >-
-      The text of step 1 is different: this step keeps its own sentence, the only one that was
-      measured.
+      The text of step 1 is different: this step keeps its own sentences, the only ones measured in
+      advance.
     unavailable_text: >-
       The measures of this step cannot be read (content/llm_transformation.json). The rest of the
       page works.
@@ -189,7 +189,8 @@ stages:
     added_text: >-
       In reality, the model reads the sheet only once, after layer {couches}: the readings in
       between are added for this page.
-    fragments_text: "A token is not always a whole word: some lines are beginnings of words."
+    fragments_text: >-
+      A token is not always a whole word: some lines are pieces of words or signs.
     phrases:
       france:
         country_text: "France"
@@ -223,6 +224,8 @@ stages:
       Birth: "Birth"
       births: "births"
       redirects: "redirects"
+      zdarma: "free"
+      vida: "life"
       Monday: "Monday"
       Tuesday: "Tuesday"
       dog: "dog"
@@ -241,8 +244,8 @@ stages:
         choose_text: "Choose a word"
         question_text: "Which sheets look like the one of {mot}?"
         scale_text: >-
-          1: identical sheets. Around 0: nothing in common. Measured in the model, which mostly
-          knows English.
+          1: identical sheets. Around 0: no likeness. Measured in the model, which mostly knows
+          English.
         start_text: >-
           To write what comes next, the model reads only the last sheet, the one of {dernier}. At
           the start, it says nothing about {pays}: there is no way to find the right city.
@@ -257,8 +260,8 @@ stages:
         title_text: "First move: look at the other words"
         text_text: >-
           This is layer {couche}. The sheet of {dernier} fetches information from the sheets of the
-          words before it. The thicker the line, the more it takes. Here, it takes most from
-          {cible}: {p}.
+          words before it. The thicker the line, the more it takes. Here, the thickest comes from
+          {cible}: {p} of the look, leaving out the very first token.
         added_text: "What it took"
         addition_text: >-
           Just look at the addition: nothing is replaced, the layer adds numbers to the sheet.
@@ -285,8 +288,8 @@ stages:
           After the first move, the sheet led mostly to {premier} and {second}. After the second,
           {reponse} takes the lead, at {p}.
         kept_text: >-
-          With {pays}, the first move had already done almost everything: {reponse} was in the lead
-          at {p_avant}, and stays there after the computation, at {p_apres}.
+          With {pays}, {reponse} was already in the lead after the first move, at {p_avant}, and
+          stays there after the computation, at {p_apres}.
         try_text: "Choose {autre} to see this second move change the answer."
         not_final_text: >-
           This is not the final answer yet: the sheet keeps changing up to layer {couches}, and
@@ -306,14 +309,14 @@ stages:
         range_text: "Layers {de} to {a}"
         phases:
           start_text: >-
-            The sheet still speaks mostly of {dernier} itself. The reading gives {dernier} back, or
-            unrelated words.
+            The reading mostly gives {dernier} itself back, or pieces unrelated to the sentence.
           words_text: >-
             Words for “city” appear, often in English. The reading is still hesitant.
           cities_text: >-
             Names of large cities arrive, but the right one is not in the lead yet: {tete} is.
           answer_text: >-
-            The country has reached the sheet. {reponse} takes the lead, at {p} at the output.
+            The right city takes the lead: {reponse}, at {p} at the output. The next step tests what
+            the country changes to it.
       hide:
         name_text: "The test"
         title_text: "What if a word is hidden from it?"
@@ -330,13 +333,14 @@ stages:
         nothing_text: "Nothing hidden"
         hidden_text: "{mot} hidden in layer {couche}"
         country_effect_text: >-
-          Hidden in layer {couche}, the country is missing: {reponse} falls from {p} to {p_cache}.
+          When the country is hidden in layer {couche}, {reponse} falls from {p} to {p_cache}.
           Hidden in another layer, {reponse} stays between {min} and {max}. In this model and for
-          this sentence, that is where the country counts most.
+          this sentence, layer {couche} is therefore where looking at the country counts most.
         city_effect_text: >-
           Whatever the layer, {reponse} stays between {min} and {max}, against {p} with nothing
-          hidden: no layer is decisive. The model does not depend on every word in the same way.
-        note_text: "Another sentence or another model would give another decisive layer."
+          hidden: no layer is decisive. In this test, hiding this word changes the answer far less
+          than hiding the country in layer {couche}.
+        note_text: "Another kind of sentence or another model could give another decisive layer."
   output:
     title_text: "Output"
     subtitle_text: "from the vector to the next token"
@@ -680,7 +684,7 @@ primer:
       see_text: "What the model's layers do with a sentence, measured in advance in a small model."
       do_text: >-
         In « Transformation », click « Next » until the last step, then change the country.
-      remember_text: "Each layer looks at the words before, then computes. The answer builds up little by little."
+      remember_text: "Each layer looks at the words before, then computes. The answer is read only at the end."
     - title_text: "The next word is drawn at random"
       minutes: 8
       see_text: "The most likely words after your text, with their chance of being drawn."

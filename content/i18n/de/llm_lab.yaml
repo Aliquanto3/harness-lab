@@ -109,7 +109,7 @@ sections:
 
 # Lot 6 vom 2026-10-04: die Schleife des Modells in drei gestapelten Stufen, anstelle der
 # Abschnitte 1 und 2. INPUT und OUTPUT sind echt (aus der Engine gelesen), die TRANSFORMATION
-# ist illustrativ: nur ihre Dimensionen sind gelesen.
+# zeigt aufgezeichnete Messwerte (S9).
 stages:
   show_all_text: "Alles zeigen"
   input:
@@ -165,8 +165,8 @@ stages:
       Werte vorab gemessen, am {date}, in {modele}, dem Referenzmodell (Datei {fichier}), an drei
       festen Sätzen. Hier wird nichts live berechnet, und das aktive Modell ändert daran nichts.
     other_text_text: >-
-      Der Text von Schritt 1 ist anders: Dieser Schritt behält seinen eigenen Satz, den einzigen,
-      der gemessen wurde.
+      Der Text von Schritt 1 ist anders: Dieser Schritt behält seine eigenen Sätze, die einzigen,
+      die vorab gemessen wurden.
     unavailable_text: >-
       Die Messwerte dieses Schritts können nicht gelesen werden (content/llm_transformation.json).
       Der Rest der Seite funktioniert.
@@ -189,7 +189,8 @@ stages:
     added_text: >-
       In Wirklichkeit liest das Modell den Steckbrief nur einmal, nach Schicht {couches}: Die
       Lesungen dazwischen wurden für diese Seite hinzugefügt.
-    fragments_text: "Ein Token ist nicht immer ein ganzes Wort: Manche Zeilen sind Wortanfänge."
+    fragments_text: >-
+      Ein Token ist nicht immer ein ganzes Wort: Manche Zeilen sind Wortteile oder Zeichen.
     phrases:
       france:
         country_text: "Frankreich"
@@ -223,6 +224,8 @@ stages:
       Birth: "Geburt"
       births: "Geburten"
       redirects: "leitet um"
+      zdarma: "kostenlos"
+      vida: "Leben"
       Monday: "Montag"
       Tuesday: "Dienstag"
       dog: "Hund"
@@ -242,7 +245,7 @@ stages:
         choose_text: "Ein Wort wählen"
         question_text: "Welchen Steckbriefen ähnelt der von {mot}?"
         scale_text: >-
-          1: gleiche Steckbriefe. Um 0: kein Zusammenhang. Gemessen im Modell, das vor allem
+          1: gleiche Steckbriefe. Um 0: keine Ähnlichkeit. Gemessen im Modell, das vor allem
           Englisch kennt.
         start_text: >-
           Um den Satz fortzusetzen, liest das Modell nur den letzten Steckbrief, den von {dernier}.
@@ -260,8 +263,8 @@ stages:
         title_text: "Erstens: die anderen Wörter anschauen"
         text_text: >-
           Das ist Schicht {couche}. Der Steckbrief von {dernier} holt sich Informationen aus den
-          Steckbriefen der Wörter davor. Je dicker der Strich, desto mehr nimmt er. Hier nimmt er
-          vor allem aus {cible}: {p}.
+          Steckbriefen der Wörter davor. Je dicker der Strich, desto mehr nimmt er. Der dickste kommt
+          hier von {cible}: {p} des Blicks, ohne das allererste Token.
         added_text: "Was er genommen hat"
         addition_text: >-
           Achten Sie nur auf die Addition: Nichts wird ersetzt, die Schicht fügt dem Steckbrief
@@ -289,8 +292,8 @@ stages:
           Nach dem Schauen führte der Steckbrief vor allem zu {premier} und {second}. Nach dem
           Rechnen liegt {reponse} vorn, mit {p}.
         kept_text: >-
-          Bei {pays} hatte das Schauen schon fast alles erledigt: {reponse} lag mit {p_avant} vorn
-          und bleibt es nach der Rechnung, mit {p_apres}.
+          Bei {pays} lag {reponse} schon nach dem Schauen vorn, mit {p_avant}, und bleibt es nach
+          der Rechnung, mit {p_apres}.
         try_text: "Wählen Sie {autre}, um zu sehen, wie das Rechnen die Antwort ändert."
         not_final_text: >-
           Das ist noch nicht die endgültige Antwort: Der Steckbrief ändert sich noch bis Schicht
@@ -312,14 +315,14 @@ stages:
         range_text: "Schichten {de} bis {a}"
         phases:
           start_text: >-
-            Der Steckbrief handelt noch vor allem von {dernier} selbst. Gelesen wird {dernier} oder
-            etwas ohne Zusammenhang.
+            Gelesen wird vor allem {dernier} selbst oder etwas ohne Zusammenhang mit dem Satz.
           words_text: >-
             Wörter für „Stadt“ tauchen auf, oft auf Englisch. Die Lesung bleibt unsicher.
           cities_text: >-
             Namen großer Städte kommen an, aber die richtige liegt noch nicht vorn, sondern {tete}.
           answer_text: >-
-            Das Land ist im Steckbrief angekommen. {reponse} liegt vorn, am Ausgang mit {p}.
+            Die richtige Stadt liegt vorn: {reponse}, am Ausgang mit {p}. Der nächste Schritt prüft,
+            was das Land daran ändert.
       hide:
         name_text: "Der Test"
         title_text: "Und wenn man ihm ein Wort verbirgt?"
@@ -336,14 +339,15 @@ stages:
         nothing_text: "Nichts verborgen"
         hidden_text: "{mot} in Schicht {couche} verborgen"
         country_effect_text: >-
-          In Schicht {couche} verborgen, fehlt das Land: {reponse} fällt von {p} auf {p_cache}. In
+          Ist das Land in Schicht {couche} verborgen, fällt {reponse} von {p} auf {p_cache}. In
           einer anderen Schicht verborgen, bleibt {reponse} zwischen {min} und {max}. In diesem
-          Modell und für diesen Satz zählt das Land also dort am meisten.
+          Modell und für diesen Satz zählt der Blick auf das Land also in Schicht {couche} am
+          meisten.
         city_effect_text: >-
           In jeder Schicht bleibt {reponse} zwischen {min} und {max}, gegenüber {p}, wenn nichts
-          verborgen ist: Keine Schicht ist entscheidend. Das Modell hängt nicht von allen Wörtern
-          gleich stark ab.
-        note_text: "Ein anderer Satz oder ein anderes Modell ergäbe eine andere entscheidende Schicht."
+          verborgen ist: Keine Schicht ist entscheidend. In diesem Test ändert das Verbergen dieses
+          Wortes die Antwort viel weniger als das Verbergen des Landes in Schicht {couche}.
+        note_text: "Eine andere Art von Satz oder ein anderes Modell könnte eine andere entscheidende Schicht ergeben."
   output:
     title_text: "Ausgabe"
     subtitle_text: "vom Vektor zum nächsten Token"
@@ -696,7 +700,7 @@ primer:
       do_text: >-
         Klicken Sie unter « Transformation » auf « Weiter » bis zum letzten Schritt und wechseln
         Sie dann das Land.
-      remember_text: "Jede Schicht schaut die Wörter davor an und rechnet dann. Die Antwort entsteht nach und nach."
+      remember_text: "Jede Schicht schaut die Wörter davor an und rechnet dann. Die Antwort wird erst am Ende gelesen."
     - title_text: "Das nächste Wort wird gezogen"
       minutes: 8
       see_text: "Die wahrscheinlichsten Wörter nach Ihrem Text, mit ihrer Chance, gezogen zu werden."

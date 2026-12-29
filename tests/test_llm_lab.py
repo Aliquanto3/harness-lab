@@ -2310,6 +2310,42 @@ def test_the_model_s_words_are_translated():
     ]
 
 
+# What the page may show untouched: names spelt the same in the three languages, French words of
+# the sentences, pieces of words, code and signs. « habit » is a piece (« habitants »,
+# "inhabitants"), not the English word: translated, it would say what was not measured.
+_SHOWN_AS_IS = {
+    *("Lyon", "Marseille", "Canberra", "paris"),
+    *("de", "De", "DE", "dé", "habit", "acers", "utenant", "hydro", "BindingUtil"),
+    *("Mon", "New", "N", "M", "Pad", "cent", "Î", "체", "(de", ".Day", ")L"),
+}
+
+
+def _displayable(document: dict) -> set[str]:
+    """Every token with a letter the five steps can show, as `llm-transfo.js` picks them: three
+    candidates per reading, and the words whose sheets are compared."""
+    readings = []
+    for phrase in document["phrases"]:
+        decisive = phrase["key_layers"]["decisive"] - 1
+        readings += [layer["after_compute"] for layer in phrase["layers"]]
+        readings += [phrase["layers"][decisive]["after_look"], phrase["output"]]
+        readings += [hidden[decisive]["candidates"] for hidden in phrase["hidden"].values()]
+    tokens = {token.strip() for reading in readings for token, _ in reading[:3]}
+    tokens |= set(document["similarity"])
+    tokens |= {word for near in document["similarity"].values() for word, _ in near}
+    return {t for t in tokens if any(c.isalpha() for c in t)}
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_word_the_steps_can_show_is_translated_or_known(lang):
+    recorded = json.loads((config.content_dir() / "llm_transformation.json").read_text("utf-8"))
+    words = llm_lab.load_lab_content(lang).stages.transfo.words
+    shown = _displayable(recorded)
+    assert {"London", "ciudad", "habit", "zdarma", "dog"} <= shown
+    assert shown - set(words) == _SHOWN_AS_IS
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert "const READ_WORDS = 3;" in js  # the three candidates counted above
+
+
 def test_the_sentences_stay_french_with_their_translation():
     read = lambda lang: llm_lab.load_lab_content(lang).stages.transfo.phrases  # noqa: E731
     recorded = json.loads((config.content_dir() / "llm_transformation.json").read_text("utf-8"))

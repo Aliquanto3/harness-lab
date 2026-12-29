@@ -110,7 +110,7 @@ sections:
 
 # Lot 6 du 2026-10-04 : la boucle du modèle en trois étapes empilées, à la place des sections
 # 1 et 2 (EXPERIENCE.md du lot 6, tableau Voice and Tone). INPUT et OUTPUT sont réels (lus
-# dans le moteur), la TRANSFORMATION est illustrative : seules ses dimensions sont lues.
+# dans le moteur), la TRANSFORMATION montre des mesures enregistrées (S9).
 stages:
   show_all_text: "Tout montrer"
   input:
@@ -173,8 +173,8 @@ stages:
       {fichier}), sur trois phrases fixes. Rien n'est calculé en direct ici, et le modèle actif
       n'y change rien.
     other_text_text: >-
-      Le texte de l'étape 1 est différent : cette étape garde sa propre phrase, la seule dont les
-      mesures existent.
+      Le texte de l'étape 1 est différent : cette étape garde ses propres phrases, les seules
+      mesurées à l'avance.
     unavailable_text: >-
       Les mesures de cette étape ne peuvent pas être lues (content/llm_transformation.json). Le
       reste de la page fonctionne.
@@ -197,7 +197,9 @@ stages:
     added_text: >-
       En vrai, le modèle ne lit la fiche qu'une fois, après la couche {couches} : les lectures
       intermédiaires sont ajoutées pour cette page.
-    fragments_text: "Un token n'est pas toujours un mot entier : certaines lignes sont des débuts de mots."
+    fragments_text: >-
+      Un token n'est pas toujours un mot entier : certaines lignes sont des morceaux de mots ou des
+      signes.
     phrases:
       france:
         country_text: "France"
@@ -232,6 +234,8 @@ stages:
       Birth: "Naissance"
       births: "naissances"
       redirects: "redirige"
+      zdarma: "gratuit"
+      vida: "vie"
       Monday: "lundi"
       Tuesday: "mardi"
       dog: "chien"
@@ -251,8 +255,8 @@ stages:
         choose_text: "Choisir un mot"
         question_text: "À quelles fiches ressemble celle de {mot} ?"
         scale_text: >-
-          1 : fiches identiques. Autour de 0 : aucun rapport. Mesuré dans le modèle, qui connaît
-          surtout l'anglais.
+          1 : fiches identiques. Autour de 0 : aucune ressemblance. Mesuré dans le modèle, qui
+          connaît surtout l'anglais.
         start_text: >-
           Pour écrire la suite de la phrase, le modèle ne lit que la dernière fiche, celle de
           {dernier}. Au départ, elle ne dit rien sur {pays} : impossible de trouver la bonne ville.
@@ -268,8 +272,8 @@ stages:
         title_text: "Premier geste : regarder les autres mots"
         text_text: >-
           Voici la couche {couche}. La fiche de {dernier} va chercher des informations dans les
-          fiches des mots précédents. Plus le trait est épais, plus elle en prend. Ici, elle en
-          prend surtout dans {cible} : {p}.
+          fiches des mots précédents. Plus le trait est épais, plus elle en prend. Ici, le plus
+          épais vient de {cible} : {p} du regard, sans compter le tout premier token.
         added_text: "Ce qu'elle a pris"
         addition_text: >-
           Regardez seulement l'addition : rien n'est remplacé, la couche ajoute des nombres à la
@@ -297,8 +301,8 @@ stages:
           Après le premier geste, la fiche menait surtout à {premier} et {second}. Après le second,
           {reponse} passe devant, à {p}.
         kept_text: >-
-          Avec {pays}, le premier geste avait déjà presque tout fait : {reponse} était en tête à
-          {p_avant}, et y reste après le calcul, à {p_apres}.
+          Avec {pays}, {reponse} était déjà en tête après le premier geste, à {p_avant}, et y reste
+          après le calcul, à {p_apres}.
         try_text: "Choisissez {autre} pour voir ce second geste changer la réponse."
         not_final_text: >-
           Ce n'est pas encore la réponse finale : la fiche change encore jusqu'à la couche
@@ -320,15 +324,16 @@ stages:
         range_text: "Couches {de} à {a}"
         phases:
           start_text: >-
-            La fiche parle encore surtout de {dernier} lui-même. La lecture redonne {dernier} ou des
-            mots sans rapport.
+            La lecture redonne surtout {dernier} lui-même, ou des morceaux sans rapport avec la
+            phrase.
           words_text: >-
             Des mots pour « ville » apparaissent, souvent en anglais. La lecture reste hésitante.
           cities_text: >-
             Des noms de grandes villes arrivent, mais la bonne n'est pas encore en tête : c'est
             {tete}.
           answer_text: >-
-            Le pays est arrivé dans la fiche. {reponse} passe en tête, à {p} à la sortie.
+            La bonne ville passe en tête : {reponse}, à {p} à la sortie. Le pas suivant teste ce que
+            le pays y change.
       hide:
         name_text: "Le test"
         title_text: "Et si on lui cache un mot ?"
@@ -344,14 +349,14 @@ stages:
         nothing_text: "Rien de caché"
         hidden_text: "{mot} caché à la couche {couche}"
         country_effect_text: >-
-          Caché à la couche {couche}, le pays manque : {reponse} tombe de {p} à {p_cache}. Caché à
+          Quand le pays est caché à la couche {couche}, {reponse} tombe de {p} à {p_cache}. Caché à
           une autre couche, {reponse} reste entre {min} et {max}. Dans ce modèle et pour cette
-          phrase, c'est donc là que le pays compte le plus.
+          phrase, c'est donc à la couche {couche} que regarder le pays compte le plus.
         city_effect_text: >-
           Quelle que soit la couche, {reponse} reste entre {min} et {max}, pour {p} sans rien
-          cacher : aucune couche n'est décisive. Le modèle ne dépend pas de tous les mots de la même
-          façon.
-        note_text: "Une autre phrase ou un autre modèle donnerait une autre couche décisive."
+          cacher : aucune couche n'est décisive. Dans ce test, cacher ce mot change bien moins la
+          réponse que cacher le pays à la couche {couche}.
+        note_text: "Une phrase d'un autre genre ou un autre modèle pourrait donner une autre couche décisive."
   output:
     title_text: "Sortie"
     subtitle_text: "du vecteur au token suivant"
@@ -718,7 +723,7 @@ primer:
       do_text: >-
         Dans « Transformation », cliquez sur « Suivant » jusqu'au dernier pas, puis changez de
         pays.
-      remember_text: "Chaque couche regarde les mots précédents, puis calcule. La réponse se construit peu à peu."
+      remember_text: "Chaque couche regarde les mots précédents, puis calcule. La réponse n'est lue qu'à la fin."
     - title_text: "Le mot suivant est tiré au sort"
       minutes: 8
       see_text: "Les mots les plus probables après votre texte, avec leur chance d'être tirés."

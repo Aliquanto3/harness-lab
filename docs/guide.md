@@ -441,15 +441,15 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
   1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
      qui se ressemblent.
-  2. **Regarder** : la fiche du dernier token prend des informations dans celles des mots
-     précédents, surtout dans le pays. Plus le trait est épais, plus elle en prend.
+  2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
+     des mots précédents. Plus le trait est épais, plus elle en prend ; le plus épais vient du pays.
   3. **Calculer** : la fiche se complète seule. Avec l'Italie, c'est ce geste qui met Rome en tête.
   4. **28 fois** : cliquez une couche pour lire la fiche à cet endroit. Ces lectures
      intermédiaires sont ajoutées pour la page : le modèle ne lit la fiche qu'à la fin.
   5. **Le test** : on cache le pays, ou « ville », à une seule couche ; une barre par couche
      donne la probabilité finale de la bonne réponse.
-  Le tout premier token, qui reçoit la plus grande part du regard quelle que soit la phrase, est
-  laissé de côté dans le dessin.
+  Le tout premier token, qui reçoit à cette couche la plus grande part du regard dans les trois
+  phrases, est laissé de côté dans le dessin et dans les pourcentages.
 - **OUTPUT.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
   - **Logits** : le vecteur du dernier token est comparé à chaque token du vocabulaire ; les
     six candidats les plus probables après la fin du texte, en barres, avec leur probabilité.

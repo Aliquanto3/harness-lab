@@ -21,9 +21,9 @@ def look(attention: Sequence[float], country: Sequence[int]) -> dict[str, Any]:
     """What the last token takes from each word before it, for one layer: `arcs` as
     `[token, share]` pairs and `main`, the token it takes the most from.
 
-    The first token is left out of the drawing and of the shares (it receives most of the
-    look whatever the sentence); the last token's look at itself counts in the total, without
-    an arc. A country cut into several tokens is one arc, on its last token."""
+    The first token is left out of the drawing and of the shares (in the decisive layer of each
+    sentence, it receives most of the look); the last token's look at itself counts in the total,
+    without an arc. A country cut into several tokens is one arc, on its last token."""
     total = sum(attention[1:])
     if total <= 0:
         raise ValueError("attention: nothing but the first token")

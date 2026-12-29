@@ -11,6 +11,7 @@ import { dateTimeFormat, numberFormat } from "./i18n.js";
 
 let $, el, text, quote, visibleBlanks, store;
 
+const MEASURES_TIMEOUT_MS = 4000; // the page starts without them past this
 const READ_WORDS = 3; // the words a reading shows
 const ARC_ROOM = 88; // the height kept above the sentence for the arcs, in pixels
 const ARC_WIDTH = 22; // the stroke of an arc that would take everything
@@ -405,7 +406,7 @@ function stepLayers() {
     group,
     read,
     cards,
-    paragraph(s("added_text", { couches: integer(layerCount()) }), "llm-note")
+    paragraph(`${s("fragments_text")} ${s("added_text", { couches: integer(layerCount()) })}`, "llm-note")
   );
   return { couches: integer(layerCount()) };
 }
@@ -424,6 +425,8 @@ function stepHide() {
     const highest = Math.max(full, ...measured.map((m) => m.answer));
     const headline = say("hide.headline_text", { reponse, p: percent(full), p_cache: percent(at), couche: integer(number) });
     drawPhrase(null, view.hidden === "country" ? country_tokens : city_tokens);
+    // The numbers kept on a narrow screen: the first, each quarter, the decisive layer.
+    const marked = [1, ...[1, 2, 3].map((n) => Math.floor((n * measured.length) / 4)), number];
     const chart = el("ol", "llm-transfo-cols");
     chart.setAttribute("aria-label", headline);
     chart.style.setProperty("--layers", measured.length);
@@ -431,7 +434,7 @@ function stepHide() {
       ...measured.map((m, i) => {
         const column = el("li");
         if (m.answer < full / 2) column.classList.add("is-low");
-        if ([0, 6, 13, 20, number - 1].includes(i)) column.classList.add("is-key");
+        if (marked.includes(i + 1)) column.classList.add("is-key");
         const bar = el("i");
         bar.style.height = `${(m.answer / highest) * 100}%`;
         const room = el("span", "llm-transfo-col");
@@ -567,7 +570,7 @@ export function renderTransfo() {
 
 async function loadMeasures() {
   try {
-    const response = await fetch("/api/llm_lab/transformation");
+    const response = await fetch("/api/llm_lab/transformation", { signal: AbortSignal.timeout(MEASURES_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     measures = await response.json();
     $("transfo-error").hidden = true;
