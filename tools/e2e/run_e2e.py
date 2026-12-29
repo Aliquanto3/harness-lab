@@ -15591,9 +15591,7 @@ def _lab_window_labels_narrow(r: Run) -> None:
                 - node.parentElement.getBoundingClientRect().right); }""",
             word,
         )
-        r.check(
-            over <= 0, "390 px, projection : « Ausgabereserve » ne déborde pas", f"{over} px"
-        )
+        r.check(over <= 0, "390 px, projection : « Ausgabereserve » ne déborde pas", f"{over} px")
     finally:
         label.evaluate("(node, text) => { node.textContent = text; }", before)
         page.evaluate("document.documentElement.classList.remove('projection')")
@@ -19366,7 +19364,8 @@ def _film_larger_models_stream(
         waiting.append(("harness_reset", {}, {}))
         expect(tag).to_have_class(re.compile("is-recorded"))
         r.check(
-            kept.get_attribute("aria-pressed") == "false" and kept.inner_text() == "Essayer avec mon texte",
+            kept.get_attribute("aria-pressed") == "false"
+            and kept.inner_text() == "Essayer avec mon texte",
             "remise à zéro au 350M, reçue du flux : la lecture du texte de l'apprenant disparaît",
             f"{kept.inner_text()} {kept.get_attribute('aria-pressed')}",
         )
