@@ -7815,10 +7815,17 @@ def _rerank_make_active(r: Run) -> None:
             and _om_card(page, "reranking:bge-reranker-v2-m3-q4_k_m").count() == 0,
             "J5 : la carte du reranker actif n'a pas de « Rendre actif »",
         )
+        # J6: `rag` has already written its `embedding` choice there; J5 only adds its own key.
+        settings = r.stack.data_dir / "settings.json"
+        before = (
+            json.loads(settings.read_text(encoding="utf-8")).get("active_models", {})
+            if settings.is_file()
+            else {}
+        )
         _om_make_active(r, QWEN_RERANKER_KEY)
-        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        saved = json.loads(settings.read_text(encoding="utf-8"))
         r.check(
-            saved.get("active_models") == {"reranking": "qwen3-reranker-0.6b"}
+            saved.get("active_models") == before | {"reranking": "qwen3-reranker-0.6b"}
             and first.locator(".om-state").inner_text() == "Disponible"
             and first.locator(".om-activate").count() == 1,
             "J5 : settings.json porte active_models.reranking, l'ancienne carte est « Disponible »",
@@ -7846,10 +7853,11 @@ def _rerank_make_active(r: Run) -> None:
         )
         page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
         _om_make_active(r, "reranking:fake-reranker")
-        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        saved = json.loads(settings.read_text(encoding="utf-8"))
         r.check(
-            saved.get("active_models") == {"reranking": "fake-reranker"},
+            saved.get("active_models") == before | {"reranking": "fake-reranker"},
             "J5 : « Rendre actif » sur l'autre carte écrit son identifiant",
+            str(saved.get("active_models")),
         )
         r.goto_app()
         r.wait_idle()
@@ -16677,7 +16685,7 @@ def s_rag_lab_views(r: Run) -> None:
     Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
     another question: the differences marked, the costs by time), K12's « Étape par étape »
-    under the four rows, opened on the first gap, the pin kept after a reload (and `#compare`
+    under the five rows (Q7), opened on the first gap, the pin kept after a reload (and `#compare`
     opening the tab). Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -18158,9 +18166,11 @@ def _rag_lab_tabs(r: Run) -> None:
     _rag_lab_run(r, first["question_text"])
     page.click("#rag-tab-compare")
     cmp_box = page.locator("#rag-cmp")
-    expect(cmp_box.locator(".rag-cmp-row")).to_have_count(4, timeout=5000)
+    expect(cmp_box.locator(".rag-cmp-row")).to_have_count(5, timeout=5000)  # Q7: « Décisions »
     r.check(
-        cmp_box.locator('.rag-cmp-head[data-side="pinned"] h3').inner_text() == "Épinglée"
+        cmp_box.locator(".rag-cmp-row").evaluate_all("rs => rs.map(r => r.dataset.role)")
+        == ["search", "context", "decisions", "answer", "costs"]
+        and cmp_box.locator('.rag-cmp-head[data-side="pinned"] h3').inner_text() == "Épinglée"
         and cmp_box.locator('.rag-cmp-head[data-side="current"] h3').inner_text() == "Courante"
         and first["question_text"]
         in cmp_box.locator('.rag-cmp-head[data-side="pinned"]').inner_text()
@@ -18168,7 +18178,7 @@ def _rag_lab_tabs(r: Run) -> None:
         and cmp_box.locator("[data-role=search] .rag-cmp-mark").count() == 0
         and cmp_box.locator('[data-role="costs"] .rag-cmp-cost').count() == 6
         and not cmp_box.locator(".rag-cmp-warning").count(),
-        "Comparer : colonnes Épinglée et Courante, mêmes passages pour la même question, 4 lignes",
+        "Comparer : colonnes Épinglée et Courante, mêmes passages pour la même question, 5 lignes",
         cmp_box.inner_text()[:240],
     )
     r.shot("62-atelier-rag-comparer", full_page=True)
@@ -18199,8 +18209,8 @@ def _rag_lab_tabs(r: Run) -> None:
         and " sur " in steps.locator(".rag-cmp-step-title").inner_text()
         and steps.locator(".rag-cmp-step .rag-cmp-cell").count() == 2
         and steps.locator(".diagram-step-next").is_visible()
-        and cmp_box.locator(".rag-cmp-row").count() == 4,
-        "Comparer : « Étape par étape » ouverte sur le premier écart, ◀ ▶, quatre lignes",
+        and cmp_box.locator(".rag-cmp-row").count() == 5,
+        "Comparer : « Étape par étape » ouverte sur le premier écart, ◀ ▶, cinq lignes",
         steps.inner_text()[:240],
     )
 
@@ -19268,7 +19278,13 @@ def _rag_lab_presets(r: Run) -> None:
         and [s["kind"] for s in served["hybrid"]["segment"]]
         == ["vector_search", "lexical_search", "fusion"]
         and sorted(shown) == sorted(served)  # V1.2 story 11: drawn family by family
-        and all(shown[k]["text"] == served[k]["label_text"] for k in search)
+        # Q7: Self-RAG, of this family, is marked while its local classifiers are not there.
+        and all(
+            shown[k]["text"]
+            == served[k]["label_text"] + ("" if served[k]["available"] else " (indisponible)")
+            and shown[k]["unavailable"] is not served[k]["available"]
+            for k in search
+        )
         and all(served[k]["explain_text"] in shown[k]["title"] for k in served)
         and _pressed_preset(r) == ["rerank"]
         and page.locator("#rag-presets").is_visible(),
@@ -22045,7 +22061,7 @@ def s_rag_lab_agentic(r: Run) -> None:
         # (7) Comparer: the agentic run pinned, the PageIndex run current, the three times each.
         page.click("#rag-tab-compare")
         cmp_box = page.locator("#rag-cmp")
-        expect(cmp_box.locator(".rag-cmp-row")).to_have_count(4, timeout=5000)
+        expect(cmp_box.locator(".rag-cmp-row")).to_have_count(5, timeout=5000)  # Q7
         r.check(
             cmp_box.locator('[data-role="costs"] .rag-cmp-cost').count() == 6,
             "Comparer : les trois temps de l'agentique et de PageIndex côte à côte",
