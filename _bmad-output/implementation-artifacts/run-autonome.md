@@ -272,3 +272,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:05 · S21 · second-avis · 2 medium (prix ~100 fois trop bas accepté sans avertir, correction fautive non reprenable à l’écran), 4 low ; revue lancée (Opus), prix Groq à relire à la source · 5386f148
 - 2026-12-29 18:08 · S27 · CI · verte · 2a5c1401
 - 2026-12-29 18:08 · S27 · fusion · PR #343 MERGED · 94f5ed17
+- 2026-12-29 18:08 · S28 · dev · lancé (Opus), sur main (S27) et la branche de S26 · 94f5ed17
