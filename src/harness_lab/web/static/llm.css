@@ -2163,7 +2163,8 @@ s.llm-transfo-token {
 
 .window-labels span {
   flex: 1 1 0;
-  min-width: 2rem;
+  /* Z7: a small share keeps its longest word (« Ausgabereserve », 390 px, projection). */
+  min-width: min-content;
 }
 
 /* D1 (K-02): an option that cannot act stays focusable (aria-disabled); its reason is written

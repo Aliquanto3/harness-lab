@@ -228,6 +228,7 @@ class LoadingText(_Strict):
 class ReasoningText(_Strict):
     button_text: str
     same_text: str
+    refused_text: str
     without_text: str
     with_text: str
     question_text: str

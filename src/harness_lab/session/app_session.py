@@ -11986,6 +11986,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "budget": self.cfg.reasoning_budget_tokens if local else None,
             "budget_text": self._reasoning_budget_fr(),
             "reserve": MAX_RESERVE,
+            # Z7: nothing of the screen's sampling leaves while this model reasons.
+            "refuses_sampling": cloud is not None and not cloud.sampling_sent(True),
         }
 
     def llm_generate(

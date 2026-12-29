@@ -542,6 +542,7 @@ def test_cloud_screen_generation_traces_what_the_provider_takes():
     assert [f["text"] for f in fragments] == ["Sa", "lut"]
     assert all(f["token_id"] is None for f in fragments)
     assert not [e for e in events if e.kind == "context_reconciled"]
+    assert session.lab_state()["reasoning"]["refuses_sampling"] is False  # Z7: Groq takes them
     lab = session.lab_state()["sampling"]
     assert lab["supported"]["temperature"] is None
     assert "non réglable chez Groq" in lab["supported"]["top_k"]
@@ -714,6 +715,7 @@ def test_reasoning_sets_the_template_variable_and_counts_both_channels():
     engine, session = _reasoning_session("Je réfléchis.\n</think>\n\nRéponse.")
     lab = session.lab_state()["reasoning"]
     assert lab["mode"] == "toggle" and lab["reserve"] == 1536
+    assert lab["refuses_sampling"] is False  # a local model takes the settings (Z7)
     events = _generate(session, "Combien ?", reasoning=True)
     started = next(e.payload for e in events if e.kind == "llm_generation_started")
     assert started["rendered"].endswith("<|im_start|>assistant\n<think>\n")

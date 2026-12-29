@@ -703,7 +703,8 @@ loading:
 
 reasoning:
   button_text: "Comparer sans et avec réflexion"
-  same_text: "Le bouton envoie le texte de la partie B au modèle actif, deux fois, avec les mêmes réglages de tirage. Seuls changent la réflexion et la place réservée à la sortie. Au-dessus de la température 0, le hasard du tirage joue aussi. Certains fournisseurs refusent ces réglages quand le modèle raisonne : chaque colonne dit ce qui a été envoyé."
+  same_text: "Le bouton envoie le texte de la partie B au modèle actif, deux fois, avec les mêmes réglages de tirage. Seuls changent la réflexion et la place réservée à la sortie. Au-dessus de la température 0, le hasard du tirage joue aussi."
+  refused_text: "Certains fournisseurs refusent ces réglages quand le modèle raisonne : chaque colonne dit ce qui a été envoyé."
   without_text: "Sans réflexion"
   with_text: "Avec réflexion"
   question_text: "Question posée à {modele} : {question}"

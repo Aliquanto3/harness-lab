@@ -671,7 +671,8 @@ loading:
 
 reasoning:
   button_text: "Compare without and with thinking"
-  same_text: "The button sends the text of part B to the active model, twice, with the same drawing settings. Only the thinking and the room reserved for the output change. Above temperature 0, the chance of the draw also plays a part. Some providers refuse these settings while the model reasons: each column says what was sent."
+  same_text: "The button sends the text of part B to the active model, twice, with the same drawing settings. Only the thinking and the room reserved for the output change. Above temperature 0, the chance of the draw also plays a part."
+  refused_text: "Some providers refuse these settings while the model reasons: each column says what was sent."
   without_text: "Without thinking"
   with_text: "With thinking"
   question_text: "Question asked to {modele}: {question}"

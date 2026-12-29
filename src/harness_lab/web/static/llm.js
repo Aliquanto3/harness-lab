@@ -1560,6 +1560,11 @@ function renderCompare(force = false) {
   $("compare-head").textContent = text(example ? "compare.example_head_text" : "compare.head_text");
   const said = example ? store.example?.prompt || "" : prompt;
   $("compare-prompt").textContent = said || text("compare.no_prompt_text");
+  // The sentences the page provides are French in every language (the witness's own text) and
+  // declared so; a typed text has no language to declare.
+  const provided = [store.example?.prompt, text("tokenization.default_text_text"), ...(store.content?.tokenization?.example_texts || [])];
+  if (said && provided.includes(said)) $("compare-prompt").lang = "fr";
+  else $("compare-prompt").removeAttribute("lang");
   $("compare-note").textContent = example
     ? [text("compare.example_note_text"), text("compare.missing_text")].join(" ")
     : "";
@@ -1984,6 +1989,9 @@ async function generate() {
   }
   status.classList.remove("is-error");
   status.textContent = text("generation.running_text");
+  // Hidden until `llm_generation_started` redraws it: a request that fails before it must not
+  // leave the previous answer and its reflection under its error.
+  $("reading-body").hidden = true;
   store.pending.generate = "…";
   renderBusy();
   const answer = await post("/api/intentions/llm_generate", {
@@ -2171,6 +2179,7 @@ function renderReasoning() {
   const why = !r || !store.activeModel || r.mode === "toggle" ? "" : r.mode === "always" ? text("reasoning.always_text") : cannotCompare(r.reason_text);
   const busy = busyReason();
   setText($("reasoning-reason"), why);
+  $("reasoning-refused").hidden = !r?.refuses_sampling;
   const describedBy = why ? "reasoning-reason" : "llm-busy";
   markBlocked(button, Boolean(why || busy) || anyPending(), describedBy, Boolean(why || busy));
   if (!r) return;
