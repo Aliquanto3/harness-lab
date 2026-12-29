@@ -66,3 +66,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:07 · S16 · second-avis · lancé (Haiku) · 928efbdb
 - 2026-12-29 14:07 · S23 · dev · lancé (Sonnet) · 979233c2
 - 2026-12-29 14:09 · S1 · dev · fini, 433 tests ciblés · 22bf26b8
+- 2026-12-29 14:09 · S1 · PR · #327 ouverte · 22bf26b8
