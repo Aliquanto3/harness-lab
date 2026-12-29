@@ -53,5 +53,5 @@ Story : entrée `S36` de `stories.yaml`.
 - Nit, low, second avis, rejeté : captures, diff net nul vérifié.
 - Important, medium, revue (E2E), corrigé : « Réessayer » restait affiché après une relecture réussie (`display` du bouton plus fort que `hidden`).
 - Pre-existing, low : à 390 px, « 1 Construire » déborde de 235 px par le schéma d'architecture (`#rag-arch`), avec ou sans la ligne de S36.
-- Pre-existing, low : `rag_lab_decision`, « option cloud sans clé » échoue sans lien avec S36 ; contrôle corrigé par la PR 357 (Z3).
+- Pre-existing, low : `rag_lab_decision`, « option cloud sans clé » échouait sans lien avec S36 ; contrôle corrigé par la PR 357 (Z3), reprise depuis avec main.
 - Complexité : 0 constat.
