@@ -180,3 +180,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:00 · S26 · dev · lancé, empilé sur la branche de S25 (main fusionné avant la PR) · 886811e9
 - 2026-12-29 16:01 · S25 · review · contrôle des correctifs : aucun medium · 886811e9
 - 2026-12-29 16:01 · S27 · dev · lancé (Opus), empilé sur la branche de S25 · 886811e9
+- 2026-12-29 16:01 · S19 · dev · fini, 482 tests après fusion de main ; E2E préexistants : model_catalog, finitions_communes (ajouté à Z3), other_models J4 intermittent ; écart signalé : lecture de models/catalog.py par Read après un sed refusé · 32e108a1
