@@ -618,11 +618,11 @@ sampling:
         probable ; 0 n'écarte rien.
 
 reading:
-  empty_text: "Cliquez sur « Envoyer ce prompt » : le texte exact reçu par le modèle actif s'affichera ici."
+  empty_text: "Cliquez sur « Envoyer ce prompt » : la réponse, le texte exact reçu par le modèle, la place prise dans la fenêtre, le délai du premier token et le débit s'afficheront ici."
   send_text: "Envoyer ce prompt"
-  send_note_text: "Le modèle actif reçoit le texte de l'Entrée (étape 1, « Dans le modèle »), habillé par son gabarit, puis y répond."
-  rendered_label_text: "Prompt rendu par le gabarit (texte exact envoyé au modèle)"
-  body_label_text: "Corps JSON envoyé au fournisseur (le gabarit est appliqué chez lui)"
+  send_note_text: "Le modèle actif reçoit ce texte, habillé par son gabarit, sans historique ni prompt système, avec les réglages de l'étape 3."
+  rendered_label_text: "Texte envoyé au modèle, habillé par son gabarit"
+  body_label_text: "Texte envoyé : corps JSON reçu par le fournisseur (le gabarit est appliqué chez lui)"
   # Correctif nuit du 2026-10-01 : `token_noun` compose `tokens_text` deux fois.
   token_noun:
     one: "{n} token"
@@ -633,6 +633,14 @@ reading:
   read_rate_text: "Débit de lecture : {debit} tokens/s"
   read_rate_unknown_text: "Débit de lecture : non communiqué par ce moteur."
   sampling_text: "Échantillonnage envoyé : {reglages}"
+  prompt_label_text: "Le prompt à envoyer"
+  follow_text: "Ce texte suit celui de l'Entrée (étape 1) tant que vous ne le modifiez pas."
+  own_text: "Vous avez modifié ce texte : celui de l'Entrée ne le remplace plus."
+  restore_text: "Reprendre le texte de l'Entrée"
+  empty_field_text: "Écrivez un texte à envoyer."
+  too_long_text: "Texte trop long : {max} caractères au plus."
+  answer_title_text: "Réponse"
+  no_answer_text: "Aucune réponse."
 
 generation:
   button_text: "Générer"
@@ -669,6 +677,24 @@ loading:
   running_text: "Chargement en cours… {duree}"
   total_text: "{modele} : {statut} en {duree}"
   local_text: "En local : RAM du CPU, pas de GPU. Le modèle tourne sur le processeur de ce poste."
+  blocks:
+    read:
+      name_text: "Lire le fichier"
+      sub_text: "sur le disque"
+    place:
+      name_text: "Placer en mémoire"
+      sub_text: "les poids du modèle"
+    context:
+      name_text: "Réserver le contexte"
+      sub_text: "sa mémoire de travail"
+    ready:
+      name_text: "Prêt"
+      sub_text: "une seule fois par modèle"
+  total_time_text: "en tout : {duree}"
+  shared_time_text: "durée commune"
+  unmeasured_text: "durée non mesurée"
+  together_text: "Lire, placer et réserver : {duree} pour les trois ensemble (le moteur les fait en un seul appel)."
+  detail_text: "Le détail mesuré par HarnessLab"
   status:
     ok: "chargé"
     restored: "échec, modèle précédent rechargé"

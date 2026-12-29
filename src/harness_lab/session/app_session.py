@@ -177,6 +177,7 @@ from harness_lab.models.cloud_base import (
     restore_conversation_spend,
     session_cap_error,
     snapshot_conversation_spend,
+    usd_price_fr,
 )
 from harness_lab.models.embedding import Embedder
 from harness_lab.models.engine import (
@@ -11610,11 +11611,24 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "reasoning": self._lab_reasoning(),
             "structured": self._structured_info(),  # G5
             "candidates": self._lab_candidates(),
+            "send_cost_text": self._lab_send_cost(),  # S7
             "distribution": {"tokens": self._lab_top_tokens()},
             "witness": self._lab_witness(),  # S3
             "text_limit": llm_lab.TEXT_LIMIT,  # S5: the field's `maxlength` and counter
             "seq": tip,
         }
+
+    def _lab_send_cost(self) -> str | None:
+        """`lab_state().send_cost_text` (S7): what part B says before the click of a cloud
+        model's call (paid and capped, or with no declared price); `None` elsewhere."""
+        with self._lock:
+            cloud = self._cloud
+        if cloud is None:
+            return None
+        if cloud.pricing is None:
+            return self._t("session.llm_lab.send_cost.unpriced")
+        cap = usd_price_fr(self.cfg.max_session_usd, self._language)
+        return self._t("session.llm_lab.send_cost.priced", cap=cap)
 
     def _lab_witness(self) -> dict[str, Any]:
         """`lab_state().witness` (S3): the witness's name and size, its state (`absent`,

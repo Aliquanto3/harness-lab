@@ -630,6 +630,9 @@ session:
     end_untraced: Das Ende der Generierung der LLM-Werkstatt konnte nicht protokolliert werden.
     back_to_idle: "Die Sitzung kehrt in den Wartezustand zurück; die Werkstatt bleibt nutzbar."
     stops: "Die Generierung der Ansicht stoppt; HarnessLab bleibt nutzbar."
+    send_cost:
+      priced: "Ein kostenpflichtiger Aufruf: Seine Kosten erscheinen nach der Antwort. Ausgabenlimit der Sitzung: {cap}."
+      unpriced: "Ein Aufruf beim Anbieter. Dieses Modell gibt keinen Preis an: HarnessLab beziffert seine Kosten nicht, und das Ausgabenlimit der Sitzung zählt ihn nicht."
     twice_zero:
       identical_local: "Identisch: Die beiden Antworten sind Wort für Wort gleich. Das ist zu erwarten: Bei Temperatur 0 nimmt das Modell immer das wahrscheinlichste Wort."
       identical_cloud: "Identisch: Die beiden Antworten sind bei diesen zwei Aufrufen Wort für Wort gleich."
