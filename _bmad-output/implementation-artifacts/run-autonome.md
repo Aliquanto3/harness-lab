@@ -207,3 +207,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:22 · S14 · fusion · PR #339 MERGED · 3b983b20
 - 2026-12-29 16:22 · S19 · review · passe 1 (Opus) : 1 high corrigé (deux modèles différents sur une carte), 1 medium corrigé ; contrôle ciblé (Haiku) lancé · 102f062d
 - 2026-12-29 16:22 · S19 · attente · Anaël : garder la règle « même fichier exact » qui remplace sa décision du 2026-10-04 ? · -
+- 2026-12-29 16:22 · S14 · attente · mesure de Prompt Guard à lancer par Anaël (S15 en dépend) · -
