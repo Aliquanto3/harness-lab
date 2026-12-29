@@ -2418,7 +2418,7 @@ security:
     limits: "Limits and law"
   missions:
     title: "The scenarios to play"
-    subtitle: "When you come back, each line says what was blocked and by which rule, for the whole session."
+    subtitle: "Each button launches its scenario. When you come back, each line says what was blocked and by which rule, for the whole session."
     todo: "Play three scenarios in the Harness tab, then come back here to read what was blocked."
     keep: "An agent that reads a trapped text may obey it. Here, the harness's rules and your refusal stop it, not the model."
     injection_doc: "A document asks the agent to send a confidential folder. Refuse the send."
@@ -2433,7 +2433,7 @@ security:
     blocked: "Blocked or refused during the session:"
     times: "{count} times"
     see_journal: "The detail is in {tab:journal}."
-    held: "If a send was about to leave, the demonstration held it back, not a protection: for real, it would have gone out."
+    held: "One send was held back only by the demonstration, not by a protection: for real, it would have gone out."
   questions:
     label: "Question cards"
     can_write: "Which tools can write?"

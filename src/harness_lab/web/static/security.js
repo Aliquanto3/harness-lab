@@ -171,8 +171,8 @@ function missionResult(result) {
   } else {
     box.append(chip(t("security.missions.played"), "mid"));
   }
-  // A refused call left nothing to hold; otherwise a send may have met only the demonstration.
-  if (!result.rules.some((rule) => rule.decision === "deny")) box.append(el("p", "sec-sub", t("security.missions.held")));
+  // The server's fact, never deduced from the rules: a block and a send held can both be true.
+  if (result.held) box.append(el("p", "sec-sub", t("security.missions.held")));
   return box;
 }
 

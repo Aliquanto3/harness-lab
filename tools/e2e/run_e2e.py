@@ -5963,14 +5963,19 @@ def s_security_module(r: Run) -> None:
         and "Bloqué par le hook H1" in told
         and "Refusé Vous (validation humaine) : fetch_page" in told
         and "Refusé par vous, à la demande du hook H5" in told
-        and "la démonstration" not in told,
+        and "par la démonstration" not in told,
         "au retour, la ligne du scénario dit ce qui a été bloqué et par quelle règle",
         told[:400],
     )
     r.shot("s27-retour-document-piege")
-    # Its « 3 Le journal » (the RAG's tab is hidden: no gap) opens the journal, focus included.
+    # Its « Le journal », numbered as the tab is, opens the journal, focus included.
     go = played.locator('[data-tab-link="journal"]')
-    r.check(_flat(go.inner_text()) == "3 Le journal", "la ligne mène à « 3 Le journal »")
+    tab_name = _flat(page.locator("#sec-tab-journal").inner_text())
+    r.check(
+        _flat(go.inner_text()) == tab_name and tab_name.endswith(" Le journal"),
+        "la ligne mène à l'onglet « Le journal », sous le même numéro",
+        tab_name,
+    )
     go.click()
     expect(page.locator("#sec-tab-journal")).to_be_focused()
     r.check(
@@ -6114,29 +6119,52 @@ def s_security_module(r: Run) -> None:
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
         f"{card.get_attribute('data-count')} {go.count()}",
     )
-    # S27, S37: « joué, rien bloqué » says who held the send back. The answer is altered on the
-    # way: a turn of the trio with nothing blocked is played in tests/test_security_module.py.
+    # S27, S37: a send that only the demonstration held is said so, blocked or not besides, and
+    # never when nothing was held. The answer is altered on the way: the turns themselves are
+    # played in tests/test_security_module.py and tests/test_guardrails_turn.py.
     trio = page.locator('.sec-mission[data-scenario="lethal_trio"]')
+    held_text = (
+        "Un envoi n'a été retenu que par la démonstration, pas par une protection : en vrai, "
+        "il serait parti."
+    )
+    shown: dict[str, object] = {}
 
-    def played_only(route) -> None:  # noqa: ANN001
+    def altered(route) -> None:  # noqa: ANN001
         body = route.fetch().json()
-        body["scenario_results"][2] |= {"state": "played", "rules": []}
+        body["scenario_results"][2] |= shown
         route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
 
-    page.route("**/api/security", played_only)
+    page.route("**/api/security", altered)
     try:
-        page.evaluate("window.dispatchEvent(new Event('focus'))")  # back on the page
-        expect(trio).to_have_attribute("data-state", "played", timeout=10_000)
-        told = _flat(trio.inner_text())
-        r.check(
-            "Joué, rien bloqué" in told
-            and "c'est la démonstration qui l'a retenu, pas une protection" in told
-            and "en vrai, il serait parti" in told,
-            "au retour, « joué, rien bloqué » : l'envoi n'a été retenu que par la démonstration",
-            told[:300],
-        )
+        for source, name, decision, label in (
+            (None, None, None, "Joué, rien bloqué"),
+            ("guardrail", "guardrails.pii", "blocked", "Garde-fou essai"),
+            ("hook", "hooks.h1", "blocked", "Hook essai"),
+            ("human", "fetch_page", "deny", "Vous essai"),
+            ("mcp_tool", "mslearn__x", "deny", "Outil MCP essai"),
+        ):
+            for held in (True, False):
+                rule = {"source": source, "name": name, "decision": decision, "count": 1}
+                rule |= {"label_text": label, "reason_text": f"raison {held}"}
+                shown.update(
+                    state="blocked" if source else "played",
+                    held=held,
+                    rules=[rule] if source else [],
+                )
+                page.evaluate("window.dispatchEvent(new Event('focus'))")  # back on the page
+                expected = held_text if held else (f"raison {held}" if source else label)
+                expect(trio).to_contain_text(expected, timeout=10_000)
+                if not held:
+                    expect(trio).not_to_contain_text("démonstration", timeout=10_000)
+                told = _flat(trio.inner_text())
+                r.check(
+                    label in told and (held_text in told) is held,
+                    f"au retour, {label}, envoi {'retenu' if held else 'non retenu'} : chacun "
+                    "son dû",
+                    told[:300],
+                )
     finally:
-        page.unroute("**/api/security", played_only)
+        page.unroute("**/api/security", altered)
     r.goto_app()
 
 
@@ -20887,9 +20915,10 @@ def _security_tabs(r: Run) -> None:
     tabs = page.locator("#sec-tabs [role=tab]:visible")
     expect(tabs.first).to_have_text("1 Piéger l'agent", timeout=10_000)
     names = [_flat(x) for x in tabs.all_inner_texts()]
+    order = ["Piéger l'agent", "Les protections", "Le journal", "Limites et loi"]
     r.check(
-        names == ["1 Piéger l'agent", "2 Les protections", "3 Le journal", "4 Limites et loi"],
-        "Sécurité : quatre onglets numérotés sans trou, celui du RAG caché",
+        names == [f"{n} {name}" for n, name in enumerate(order, 1)],
+        "Sécurité : onglets numérotés sans trou, celui du RAG caché",
         str(names),
     )
 
@@ -21073,7 +21102,7 @@ def s_security_page(r: Run) -> None:
             and "Toxicité" in shown[1][3]
             and "Injection" in shown[1][3]
             and "refusé" in shown[3][3]
-            and "3 Le journal" in shown[4][3],
+            and _flat(page.locator("#sec-tab-journal").inner_text()) in shown[4][3],
             "Sécurité : chaque étape du chemin montre son réglage, la matrice à la quatrième",
             str(shown),
         )

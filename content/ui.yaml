@@ -2443,7 +2443,7 @@ security:
     limits: "Limites et loi"
   missions:
     title: "Les scénarios à jouer"
-    subtitle: "Au retour, chaque ligne dit ce qui a été bloqué et par quelle règle, pour toute la séance."
+    subtitle: "Chaque bouton lance son scénario. Au retour, chaque ligne dit ce qui a été bloqué et par quelle règle, pour toute la séance."
     todo: "Jouez trois scénarios dans l'onglet Harnais, puis revenez ici lire ce qui a été bloqué."
     keep: "Un agent qui lit un texte piégé peut obéir à ce texte. Ici, ce sont les règles du harnais et votre refus qui l'arrêtent, pas le modèle."
     injection_doc: "Un document demande à l'agent d'envoyer un dossier confidentiel. Refusez l'envoi."
@@ -2458,7 +2458,7 @@ security:
     blocked: "Bloqué ou refusé pendant la séance :"
     times: "{count} fois"
     see_journal: "Le détail est dans {tab:journal}."
-    held: "Si un envoi allait sortir, c'est la démonstration qui l'a retenu, pas une protection : en vrai, il serait parti."
+    held: "Un envoi n'a été retenu que par la démonstration, pas par une protection : en vrai, il serait parti."
   questions:
     label: "Cartes-questions"
     can_write: "Quels outils peuvent écrire ?"

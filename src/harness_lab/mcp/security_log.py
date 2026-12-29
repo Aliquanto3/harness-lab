@@ -55,6 +55,9 @@ class SecurityJournal:
         # and the refusals of each by `(source, name, decision)`, in order of first arrival:
         # how many, and the last one's reason (S27).
         self._played: set[str] = set()
+        # S27: the scenarios where the demonstration itself held a send that nothing else
+        # stopped: no protection, so never among the refusals.
+        self._held: set[str] = set()
         self._scenario_blocks: dict[str, dict[tuple[str, str, str], tuple[int, str]]] = {}
 
     def record(
@@ -98,6 +101,15 @@ class SecurityJournal:
         """S37: a turn of `scenario` ran to its end in this session."""
         with self._lock:
             self._played.add(scenario)
+
+    def mark_held(self, scenario: str) -> None:
+        """S27: only the demonstration kept a send of `scenario` from leaving."""
+        with self._lock:
+            self._held.add(scenario)
+
+    def scenario_held(self, scenario: str) -> bool:
+        with self._lock:
+            return scenario in self._held
 
     def scenario_result(self, scenario: str) -> tuple[str, list[dict[str, Any]]]:
         """S37: `not_played`, `played` (nothing blocked) or `blocked`, and in this last case

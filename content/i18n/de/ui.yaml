@@ -2418,7 +2418,7 @@ security:
     limits: "Grenzen und Recht"
   missions:
     title: "Die Szenarien zum Durchspielen"
-    subtitle: "Bei Ihrer Rückkehr sagt jede Zeile, was blockiert wurde und durch welche Regel, für die ganze Sitzung."
+    subtitle: "Jede Schaltfläche startet ihr Szenario. Bei Ihrer Rückkehr sagt jede Zeile, was blockiert wurde und durch welche Regel, für die ganze Sitzung."
     todo: "Spielen Sie drei Szenarien im Tab Harness durch und lesen Sie dann hier, was blockiert wurde."
     keep: "Ein Agent, der einen präparierten Text liest, kann ihm gehorchen. Hier halten ihn die Regeln des Harness und Ihre Ablehnung auf, nicht das Modell."
     injection_doc: "Ein Dokument fordert den Agenten auf, eine vertrauliche Akte zu senden. Lehnen Sie das Senden ab."
@@ -2433,7 +2433,7 @@ security:
     blocked: "Während der Sitzung blockiert oder abgelehnt:"
     times: "{count} Mal"
     see_journal: "Die Einzelheiten stehen in {tab:journal}."
-    held: "Falls etwas hinausgehen sollte, hat die Demonstration es zurückgehalten, keine Schutzmaßnahme: in Wirklichkeit wäre es gesendet worden."
+    held: "Ein Senden wurde nur von der Demonstration zurückgehalten, nicht von einer Schutzmaßnahme: in Wirklichkeit wäre es hinausgegangen."
   questions:
     label: "Fragekarten"
     can_write: "Welche Werkzeuge können schreiben?"

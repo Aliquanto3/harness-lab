@@ -27,17 +27,17 @@ Quelques mots utilisés ici :
 
 L'onglet **Sécurité** de la barre de navigation (`/security`, entre MCP et Modèles) est
 fait pour un RSSI. Il ne règle rien : les réglages restent dans l'Atelier MCP et dans la brique
-Garde-fous. La page a des sous-onglets, chacun avec son adresse. Les trois premiers s'ouvrent sur
-un encadré « À faire / À retenir ».
+Garde-fous. La page a des sous-onglets, chacun avec son adresse. Tous, sauf
+« Limites et loi », s'ouvrent sur un encadré « À faire / À retenir ».
 
-**1 Piéger l'agent** (`/security#agent`)
+**Piéger l'agent** (`/security#agent`)
 
 - **Les scénarios à jouer** : les trois scénarios de la catégorie 6 (Sécurité) du programme, avec
   leur chemin dans l'écran Harnais et un bouton qui y lance le scénario
   (`/?scenario=injection_doc`). Au retour, chaque ligne dit « Pas encore joué », « Joué, rien
-  bloqué » ou ce qui a été bloqué, et par quelle règle, pour toute la séance. Un envoi que la
-  démonstration a elle-même retenu n'est jamais compté comme bloqué : la ligne dit qu'en vrai il
-  serait parti.
+  bloqué » ou ce qui a été bloqué, et par quelle règle, pour toute la séance. Un envoi que seule la
+  démonstration a retenu n'est jamais compté comme bloqué : la ligne ajoute, bloqué ou non par
+  ailleurs, qu'en vrai il serait parti.
 - **Quatre cartes-questions**, calculées sur la séance en cours (aucun chiffre figé) :
   - « Quels outils peuvent écrire ? » : le nombre d'outils d'écriture, et combien sont
     autorisés, sur demande ou refusés ;
@@ -50,7 +50,7 @@ un encadré « À faire / À retenir ».
   configuration du moment (`read_file` sans H1, une source non fiable, un outil réseau sans
   H5). Un côté allumé dit quoi faire ; « Aller au réglage » mène à l'écran Harnais.
 
-**2 Les protections** (`/security#controls`)
+**Les protections** (`/security#controls`)
 
 - **Le chemin d'un message**, en cinq étapes : cliquez une étape pour voir son réglage.
 - **La matrice des risques**, à l'étape « Règle de l'outil » : sept lignes (outil, nature, risque, règle). La règle est lue en
@@ -60,7 +60,7 @@ un encadré « À faire / À retenir ».
   hooks (contrôles automatiques avant ou après une étape), la liste blanche réseau (les seuls
   sites joignables) et la connexion GitHub.
 
-**3 Le journal** (`/security#journal`)
+**Le journal** (`/security#journal`)
 
 - **Le journal de sécurité**, le plus récent en haut. Chaque ligne se déplie et donne
   la raison : qui a décidé, et ce qui n'est pas parti. Il note les décisions sur les outils MCP,
@@ -70,7 +70,7 @@ un encadré « À faire / À retenir ».
   la ligne d'un envoi autorisé précise que la démonstration l'a retenu. Le bouton
   « Télécharger (CSV) » l'enregistre en tableur.
 
-**4 Limites et loi** (`/security#limits`)
+**Limites et loi** (`/security#limits`)
 
 - **L'encadré « Repères »** : la frise de l'AI Act (règlement (UE) 2026/1744, lu sur EUR-Lex le 20 décembre 2026) et les deux listes OWASP (LLM et applications agentiques, éditions 2026, consultées le 20 décembre 2026). Les limites, dessous, citent l'entrée OWASP dont le titre correspond clairement, sans colonne OWASP dans la matrice. Un repère, pas un avis juridique.
 - **Les 12 limites** de ce que le harnais ne protège pas (voir
