@@ -142,3 +142,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:23 · S25 · dev · fini, 588 tests ciblés, 301 vérifications E2E · e9a7c0e7
 - 2026-12-29 15:23 · S25 · PR · #335 ouverte, second avis lancé (Haiku) · e9a7c0e7
 - 2026-12-29 15:24 · S34 · dev · lancé (Opus), fiche relue embarquée · 84b3e7bb
+- 2026-12-29 15:27 · S25 · second-avis · 1 medium (fiche qui nomme un onglet sans pastille), 3 low ; revue lancée (Opus : module employé par quatre stories) · e9a7c0e7
