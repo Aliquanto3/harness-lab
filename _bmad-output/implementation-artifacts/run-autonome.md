@@ -373,3 +373,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:31 · S36 · CI · verte · 33244503
 - 2026-12-29 21:31 · S36 · fusion · PR #355 MERGED · 3f6f061d
 - 2026-12-29 21:40 · S18 · review · passe 1 : 1 medium et 6 low corrigés, 115 vérifications E2E, 0 échec ; contrôle ciblé (Haiku) · 9eb613f0
+- 2026-12-29 21:44 · S7 · dev · fini, PR #363, 598 tests ciblés, E2E verts ; second avis lancé (Haiku) · 1ec71b12
