@@ -398,3 +398,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:13 · S7 · fusion · PR #363 MERGED · ff6682dd
 - 2026-12-29 22:16 · S11 · review · passe 2 ciblée : aucun medium, 5 low (3 confiés à S24) ; fusion à la CI verte · 8720bb28
 - 2026-12-29 22:17 · S30 · review · passe 1 : exercice dévoilé (high) et 2 importants corrigés, 4 low corrigés, E2E 173/173 ; contrôle ciblé (Haiku) ; hors story : « Cas enregistré » sur un jeu écrit à la main, étiquette « Tableau » non traduite · 01564683
+- 2026-12-29 22:19 · S30 · review · passe 2 ciblée : le « high » (moyennes du piège « Le juge change le classement ») accepté : aucun verdict affiché, il faudrait soustraire une trentaine de lignes ; à écrire dans la fiche avec les défauts RAG ; fusion à la CI verte · 01564683
