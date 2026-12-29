@@ -266,6 +266,26 @@ def test_nothing_is_written_when_a_reading_is_not_the_output(measures, files, qu
     assert toml.read_text(encoding="utf-8") == "[server]\nport = 8420\n"
 
 
+@pytest.mark.parametrize("former", [None, "{}\n"])
+def test_a_failed_write_leaves_both_files_as_they_were(measures, files, monkeypatch, former):
+    out, toml = files
+    if former is not None:
+        out.write_text(former, encoding="utf-8")
+    replace = rec.os.replace
+
+    def refuse_the_toml(source, target):
+        if target == toml:
+            raise PermissionError("in use")
+        replace(source, target)
+
+    monkeypatch.setattr(rec.os, "replace", refuse_the_toml)
+    with pytest.raises(PermissionError, match="in use"):
+        rec.conclude(measures, out, toml)
+    assert (out.read_text(encoding="utf-8") if out.exists() else None) == former
+    assert toml.read_text(encoding="utf-8") == "[server]\nport = 8420\n"
+    assert not list(toml.parent.glob("*.tmp"))
+
+
 def test_dry_run_writes_nothing(measures, files):
     out, toml = files
     assert rec.conclude(measures, out, toml, dry_run=True) == 0

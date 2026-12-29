@@ -679,6 +679,30 @@ def summary(measures: dict[str, dict[str, Any]], failures: dict[str, list[str]])
     return "\n".join(lines)
 
 
+def write_both(texts: dict[Path, str]) -> None:
+    """Writes every file, or none: all are written aside first, then put in place; when one
+    cannot be, those already replaced get their former content back."""
+    former = {path: path.read_bytes() if path.exists() else None for path in texts}
+    aside = {path: path.with_name(path.name + ".tmp") for path in texts}
+    replaced: list[Path] = []
+    try:
+        for path, text in texts.items():
+            aside[path].write_text(text, encoding="utf-8", newline="\n")
+        for path in texts:
+            os.replace(aside[path], path)
+            replaced.append(path)
+    except OSError:
+        for path in replaced:
+            if (content := former[path]) is None:
+                path.unlink()
+            else:
+                path.write_bytes(content)
+        raise
+    finally:
+        for tmp in aside.values():
+            tmp.unlink(missing_ok=True)
+
+
 def conclude(
     measures: dict[str, dict[str, Any]], out: Path, toml_path: Path, dry_run: bool = False
 ) -> int:
@@ -695,8 +719,7 @@ def conclude(
     toml = with_witness(toml_path.read_text(encoding="utf-8"), kept)
     print(f"Kept: {kept}")
     if not dry_run:
-        out.write_text(dumps(document), encoding="utf-8", newline="\n")
-        toml_path.write_text(toml, encoding="utf-8", newline="\n")
+        write_both({out: dumps(document), toml_path: toml})
         print(f"Written: {out.name}, {toml_path.name}")
     return 0
 

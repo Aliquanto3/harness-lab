@@ -2,7 +2,7 @@
 
 Mesuré le 2026-12-29 sur le PC de développement (Windows 11, 4 fils), llama-cpp-python 0.3.35, dépôt `ibm-granite/granite-4.0-350m-GGUF`, révision `b8208a86a58427e1739265318028eb5895b74bf2`, sha256 vérifiés.
 
-Commande : `uv run --with gguf python scripts/record_llm_transformation.py --models-dir <dossier>`.
+Commande : `uv run --with gguf python scripts/record_llm_transformation.py --models-dir <dossier>`. Le JSON livré ne contient que Q8_0 ; pour vérifier les chiffres de BF16 et de Q4_K_M sans rien écrire dans le dépôt : `--dry-run --measures <fichier>`.
 
 ## Fichier retenu : Q8_0
 
@@ -30,14 +30,14 @@ Commande : `uv run --with gguf python scripts/record_llm_transformation.py --mod
 | Pays caché à la couche 27, Espagne (Madrid) | 1,0 % | 1,2 % | 3,5 % |
 | Couche où cacher le pays baisse le plus la réponse | 27, trois phrases | 27, trois phrases | 27, trois phrases |
 | Écart maximal entre la lecture après la couche 28 et la sortie réelle | 0,06 point | 0,01 point | moins de 0,01 point |
-| Mémoire ajoutée au processus après 64 tokens | 797 Mo | 467 Mo | 448 Mo |
+| Mémoire ajoutée au processus après 64 tokens | 797 à 900 Mo | 467 à 570 Mo | 448 à 551 Mo |
 | Débit (médiane de 3 × 64 tokens) | 40 tokens/s | 67 tokens/s | 108 tokens/s |
 
-Mémoire et débit sont mesurés sans la lecture des couches, fenêtre de 512 tokens. Le débit a varié jusqu'à 16 % d'un passage à l'autre. À remesurer sur le PC cible.
+Mémoire et débit sont mesurés sans la lecture des couches, fenêtre de 512 tokens. La mémoire va de la première mesure à la plus haute des passages de la revue : elle dépend du passage, l'ordre des trois fichiers non. Le débit est celui de la première mesure ; dans la revue, BF16 a donné 40 à 44 tokens/s, Q8_0 64 à 77 et Q4_K_M 80 à 106. À remesurer sur le PC cible : pour le budget mémoire, partir du haut de la fourchette.
 
 La sortie réelle est la même avec les réglages par défaut du moteur (attention « flash » automatique) qu'avec ceux de la mesure.
 
-**Lecture des poids quantifiés.** Le premier passage donnait, pour Q4_K_M, une lecture à 1,35 point de la sortie réelle, au-dessus de la limite de 1 point. Cause vérifiée : avant de multiplier par des poids quantifiés, llama.cpp arrondit la fiche à 8 bits, par blocs de 256 (types `K`) ou de 32 (Q8_0). Le script fait maintenant le même arrondi. La limite de 1 point n'a pas bougé, et le refus de Q4_K_M ne dépend pas de ce point.
+**Lecture des poids quantifiés.** Le premier passage donnait, pour Q4_K_M, une lecture à 1,35 point de la sortie réelle, au-dessus de la limite de 1 point. Cause vérifiée : avant de multiplier par des poids quantifiés, llama.cpp arrondit la fiche à 8 bits, par blocs de 256 (types `K`) ou de 32 (Q8_0). Le script fait maintenant le même arrondi. La limite de 1 point n'a pas bougé, et le refus de Q4_K_M ne dépend pas de ce point : il compare des sorties réelles du moteur. Contrôle de la revue : avec cet arrondi, l'écart de Q4_K_M tombe à 0,00002 point ; sans lui, le premier token lu à la couche 27 est le même, avant et après le calcul, pour les trois fichiers et les trois phrases.
 
 ## Nombres de la maquette qui changent
 
