@@ -245,3 +245,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:33 · S33 · dev · fini, 163 vérifications E2E, 0 échec · 724b5fe9
 - 2026-12-29 17:33 · S33 · PR · #346 ouverte, second avis lancé (Haiku) · 724b5fe9
 - 2026-12-29 17:33 · S33 · recette · à faire par Anaël : trois colonnes à 1366 × 768, connexion à data.gouv.fr · -
+- 2026-12-29 17:36 · S33 · second-avis · 1 medium (« Envoyer au modèle » peut envoyer l’ancien contenu après un échec), 2 low ; revue lancée (Opus) · 724b5fe9
