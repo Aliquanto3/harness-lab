@@ -3280,8 +3280,12 @@ main#main-content:focus {
   border-radius: var(--rounded-lg);
 }
 
+/* As the sheets' veil (S31): it darkens the page in both themes, the dark one's ink being light. */
 .shortcuts-dialog::backdrop {
-  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  background: light-dark(
+    color-mix(in srgb, var(--color-ink) 45%, transparent),
+    color-mix(in srgb, var(--color-surface) 75%, transparent)
+  );
 }
 
 .shortcuts-dialog h3.clickable-title {

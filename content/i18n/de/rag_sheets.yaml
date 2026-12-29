@@ -45,7 +45,7 @@ texts:
     when: Wann einsetzen oder meiden
     cost: Was sie kostet (Aufbau, Aktualisierung, Anfrage)
     literature: Was die Literatur sagt
-    bench: Was die Bank gemessen hat
+    bench: Was gemessen wurde
   axes:
     location: Ort der Daten
     copies: Erzeugte Kopien
