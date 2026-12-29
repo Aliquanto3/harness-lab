@@ -5,24 +5,9 @@ summary_text: "Shortens large results before the model reads them."
 category_text: context engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    [[g:compression|Compression]] reduces what goes into the context: before calling the model, the harness
-    hands large tool results and RAG excerpts to [[g:headroom|Headroom]], a library that shortens them,
-    then sends the short version. [[g:caveman|Caveman]], for its part, reduces what comes out.
-  - >-
-    Headroom runs here without any machine learning model: it can reduce structured text
-    (JSON, logs) while keeping the lines that matter, such as an error. Prose goes through
-    as it is: on RAG excerpts the gain is often zero, and the step shows it.
-  - - "Gain: fewer tokens read, hence a faster first token and more room in the window."
-    - >-
-      Cost: what is cut is lost to the model. Headroom writes “Retrieve more” so that an
-      agent can fetch the rest, but HarnessLab does not provide that retrieval tool: a
-      limit worth showing.
-    - >-
-      Data: Headroom runs inside the harness process, offline, without telemetry (no
-      technical information sent to an outside server); nothing leaves the workstation to
-      be compressed.
-  - >-
-    A text the model has already read is never rewritten: each tool result is compressed
-    only once, just before the call that reads it, and the history keeps the version the
-    model read.
+  - "[[g:compression|Compression]] reduces what goes into the context: [[g:headroom|Headroom]] shortens large tool results and RAG excerpts ([[g:caveman|Caveman]] reduces what comes out)."
+  - - "Gain: fewer tokens read on JSON or logs; prose goes through as it is."
+    - "Cost: what is cut is lost to the model. HarnessLab cannot fetch it back."
+    - "Nothing leaves the workstation to be compressed: Headroom runs offline, without telemetry."
+  - "Try it: in the “Context compression” scenario, compare the turns with and without."
+  - "[[doc:guide.md#compression-du-contexte-headroom|Full details in the documentation (in French, github.com, new tab)]]"

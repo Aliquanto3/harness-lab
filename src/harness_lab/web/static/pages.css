@@ -2683,7 +2683,12 @@ body.stage-mode .right .pane-hide {
   cursor: help;
 }
 
-.glossary-cite:focus-visible {
+.doc-link {
+  color: var(--color-primary);
+}
+
+.glossary-cite:focus-visible,
+.doc-link:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }

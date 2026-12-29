@@ -166,6 +166,24 @@ chacun avec son propre réglage :
 - Chaque garde-fou propose deux exemples prêts à l'emploi (« Essayer : … »). Ils sont
   fabriqués et neutres.
 
+**Comment ils travaillent.** Avant et après l'appel au modèle, le harnais passe le message (en
+entrée) puis la réponse (en sortie) à des modèles spécialisés, hors ligne. Avec « masquer », le
+texte est remplacé avant d'être lu, par exemple « [TÉLÉPHONE] » ou « [E-MAIL] », et le verdict
+dit ce qui a été masqué. Un tour rejoué passe aussi par les garde-fous ; les étapes
+intermédiaires, comme les résultats d'outils, n'y passent pas.
+
+**Les modèles.**
+
+- Toxicité : `gravitee-io/distilbert-multilingual-toxicity-classifier`, un modèle ONNX
+  quantifié, sans torch.
+- Données personnelles : Microsoft Presidio, avec un modèle spaCy pour le français et quelques
+  motifs propres à la France (NIR, SIRET, plaque).
+- Injection de prompt : Prompt Guard 2 (22M, ONNX quantifié), facultatif, téléchargé depuis
+  Hugging Face avec votre jeton après acceptation de la licence Llama 4 Community.
+
+**Chargement.** Les modèles de toxicité et de données personnelles sont chargés à la première
+utilisation et déchargeables ; aucun des deux ne redistribue de contenu dangereux réel.
+
 **Ressources et prompts MCP.** Une ressource jointe est d'abord coupée au plafond des résultats
 d'outils (`[tools] result_max_tokens`, 1 200 tokens), puis lue en entier par les garde-fous, à
 part du message : l'injection par fenêtres de 512 tokens qui se recouvrent de 256, la toxicité
@@ -182,7 +200,7 @@ la licence Llama 4 Community. La marche à suivre est dans
 reste « non installé », sans interrupteur, et le reste du harnais fonctionne.
 
 **Mémoire.** Toxicité et Données personnelles ensemble occupent environ 0,5 Go de RAM
-(mesuré). Avec Injection, les trois devraient rester sous 1,5 Go ; la mesure reste à faire sur
+(mesuré), donc sous 1,5 Go. Avec Injection, les trois devraient rester sous 1,5 Go ; la mesure reste à faire sur
 le poste de référence.
 
 ## Ce que le harnais ne protège pas

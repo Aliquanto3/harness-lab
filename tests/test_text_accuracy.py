@@ -5,6 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
+from test_docs_links import ROOT, _anchors
+
+from harness_lab import glossary, guide_search
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
 LANGS = {"fr": CONTENT, "en": CONTENT / "i18n" / "en", "de": CONTENT / "i18n" / "de"}
@@ -21,7 +25,8 @@ def _flat(lang: str, name: str) -> str:
 def test_german_overlays_do_not_keep_the_french_guardrail_word() -> None:
     """« Garde-fous » translated, and one German word for the brick everywhere."""
     for path in (LANGS["de"]).rglob("*.yaml"):
-        text = path.read_text(encoding="utf-8").lower()
+        # A link's anchor is that of the French page: only what is shown counts.
+        text = glossary.DOC_CITATION.sub(r"\2", path.read_text(encoding="utf-8")).lower()
         assert "garde-fou" not in text, path
         assert "schutzmechanism" not in text, path
     assert "label_text: Leitplanken" in _text("de", "bricks/guardrails.yaml")
@@ -75,3 +80,57 @@ def test_external_facts_cite_their_source(lang: str, name: str, urls: list[str])
     text = _text(lang, name)
     for url in urls:
         assert url in text
+
+
+# S18: the three longest brick details, shortened.
+SHORT_BRICKS = ("hooks", "guardrails", "compression")
+
+
+def _explanation(lang: str, brick: str) -> list:
+    return yaml.safe_load(_text(lang, f"bricks/{brick}.yaml"))["explanation_text"]
+
+
+def _words(blocks: list) -> int:
+    """The words as the page shows them: a citation counts for its displayed text, a lone
+    punctuation mark for nothing."""
+    text = " ".join(t for b in blocks for t in (b if isinstance(b, list) else [b]))
+    text = glossary.DOC_CITATION.sub(r"\2", glossary.CITATION.sub(r"\2", text))
+    return sum(1 for word in text.split() if any(c.isalnum() for c in word))
+
+
+@pytest.mark.parametrize("brick", SHORT_BRICKS)
+def test_the_french_explanation_holds_in_90_words(brick: str) -> None:
+    assert 0 < _words(_explanation("fr", brick)) <= 90
+
+
+@pytest.mark.parametrize("brick", SHORT_BRICKS)
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_explanation_is_a_sentence_three_points_a_try_and_a_doc_link(
+    lang: str, brick: str
+) -> None:
+    first, points, try_it, link = _explanation(lang, brick)
+    assert isinstance(first, str) and first.endswith(".")
+    assert isinstance(points, list) and len(points) <= 3
+    assert try_it.startswith({"fr": "À essayer", "en": "Try it", "de": "Ausprobieren"}[lang])
+    match = glossary.DOC_CITATION.fullmatch(link)
+    assert match and "github.com" in match.group(2)
+    page, anchor = match.group(1).split("#")
+    assert anchor in _anchors(ROOT / "docs" / page), match.group(1)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_licence_and_what_leaves_stay_on_screen(lang: str) -> None:
+    guardrails = str(_explanation(lang, "guardrails"))
+    assert "Llama" in guardrails and "Hugging" in guardrails and "Prompt Guard 2" in guardrails
+    leaves = {"fr": "ne quitte le poste", "en": "leaves the workstation", "de": "Arbeitsplatz"}
+    assert leaves[lang] in str(_explanation(lang, "compression"))
+
+
+def test_a_doc_link_is_no_passage_of_the_question_box() -> None:
+    passages = [p.text for p in guide_search.brick_passages("fr")]
+    assert passages and not any("[[doc:" in p or "github.com" in p for p in passages)
+
+
+def test_glossary_js_uses_the_same_doc_link_pattern() -> None:
+    script = (ROOT / "src/harness_lab/web/static/glossary.js").read_text(encoding="utf-8")
+    assert glossary.DOC_CITATION.pattern in script

@@ -7,6 +7,9 @@
 // on that term; a key the glossary does not know stays as its displayed text. E4: if the
 // glossary cannot be read, every citation still shows its displayed text, never `[[g:…]]`.
 //
+// S18: `[[doc:page.md#anchor|displayed text]]` (`harness_lab.glossary.DOC_CITATION`) is the same
+// kind of citation for a page of `docs/`: a link to the repository, opened in a new tab.
+//
 // H7: the panel also answers a question (« Une question ? »), from `GET /api/guide/search`: at
 // most three passages of the guide, the glossary and the bricks' sheets, copied word for word,
 // found by BM25 without any model; nothing is sent to the model nor written to the Journal.
@@ -15,6 +18,8 @@ import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js";
 import { language, ready, t } from "./i18n.js";
 
 const CITATION = /\[\[g:([a-z][a-z0-9_]*)(?:\|([^\]]*))?\]\]/g;
+const DOC_CITATION = /\[\[doc:([a-z-]+\.md#[^|\]\s]+)\|([^\]]+)\]\]/g;
+const DOCS_URL = "https://github.com/Aliquanto3/harness-lab/blob/main/docs/";
 // No citation inside these (code, form fields, an existing button or link, the panel itself).
 const SKIP = "script, style, textarea, input, select, option, code, pre, button, a, #glossary-panel";
 const skipped = (node) => Boolean(node.parentElement?.closest(SKIP));
@@ -345,7 +350,34 @@ export function closeGlossary(returnFocus = false) {
 
 // ---------- citations ----------
 
+function docLink(target, label) {
+  const link = document.createElement("a");
+  link.className = "doc-link";
+  link.href = DOCS_URL + target;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = label;
+  return link;
+}
+
+// A text node holding a documentation link and nothing else (its own paragraph).
+function linkNode(node) {
+  const text = node.nodeValue;
+  DOC_CITATION.lastIndex = 0;
+  if (!text.includes("[[doc:") || !DOC_CITATION.test(text)) return false;
+  const parts = document.createDocumentFragment();
+  let last = 0;
+  for (const match of text.matchAll(DOC_CITATION)) {
+    parts.append(text.slice(last, match.index), docLink(match[1], match[2]));
+    last = match.index + match[0].length;
+  }
+  parts.append(text.slice(last));
+  node.replaceWith(parts);
+  return true;
+}
+
 function citeNode(node) {
+  if (linkNode(node)) return;
   const text = node.nodeValue;
   CITATION.lastIndex = 0;
   if (!text.includes("[[g:") || !CITATION.test(text)) return;
@@ -383,7 +415,7 @@ function citeAll(root) {
   if (root.nodeType !== Node.ELEMENT_NODE || root.closest(SKIP)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>
-      node.nodeValue.includes("[[g:") && !skipped(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+      (node.nodeValue.includes("[[g:") || node.nodeValue.includes("[[doc:")) && !skipped(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
   });
   const found = [];
   while (walker.nextNode()) found.push(walker.currentNode);
