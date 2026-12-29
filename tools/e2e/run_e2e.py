@@ -14965,6 +14965,18 @@ def _file_load(route) -> None:  # noqa: ANN001
     route.fulfill(response=response, json=body)
 
 
+def _lab_reasoning_mode(mode: str, why: str) -> Any:
+    """`/api/llm_lab` as for a model that reasons in `mode`. One argument only: Playwright
+    would pass the request as a second one."""
+
+    def patched(route: Any) -> None:
+        body = route.fetch().json()
+        body["reasoning"] = body["reasoning"] | {"mode": mode, "reason_text": why}
+        route.fulfill(json=body)
+
+    return patched
+
+
 def _lab_compare(r: Run) -> None:
     """S8: part C on the fake llama-server (Qwen3.5's template): one click, the question
     without thinking then with it; stage 4 and part B untouched, nothing in a second tab,
@@ -15066,13 +15078,7 @@ def _lab_compare(r: Run) -> None:
         state_b,
     )
     for mode, why in (("never", "Indisponible : pas de raisonnement."), ("always", "Toujours :")):
-
-        def patched(route: Any, mode: str = mode, why: str = why) -> None:
-            body = route.fetch().json()
-            body["reasoning"] = body["reasoning"] | {"mode": mode, "reason_text": why}
-            route.fulfill(json=body)
-
-        page.route("**/api/llm_lab", patched)
+        page.route("**/api/llm_lab", _lab_reasoning_mode(mode, why))
         try:
             page.reload()
             expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
@@ -15087,6 +15093,8 @@ def _lab_compare(r: Run) -> None:
             )
         finally:
             page.unroute("**/api/llm_lab")
+    # Part B's field follows the Entrée again for what comes next.
+    page.evaluate("localStorage.removeItem('harness_lab.llm.reading_prompt')")
     page.reload()
     expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
     _lab_tab(page, "inside")

@@ -28,9 +28,9 @@ Story : entrée `S8` de `stories.yaml`.
 
 | Critère | Vérification |
 |---|---|
-| Gauche sans réflexion, droite réflexion avant la réponse | `test_llm_lab.py`, E2E `llm_live` |
+| Gauche sans réflexion, droite réflexion avant la réponse | `test_llm_lab.py`, E2E `llm_screen` |
 | Modèle qui ne raisonne pas : grisé, raison à côté | E2E `llm_screen` |
-| Cloud avec prix : deux appels payants avant le clic | `test_llm_lab.py`, E2E |
+| Cloud avec prix : deux appels payants avant le clic | `test_llm_lab.py` |
 
 ## Reports
 
