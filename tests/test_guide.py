@@ -330,8 +330,7 @@ def test_guide_do_writes_the_journal_line_and_touches_nothing_else():
     assert action[0].payload == {
         "scenario": "short_memory",
         "step": 2,
-        "message_text": "Étape faite à votre place : 3 sur 4, "
-        "Éteignez la mémoire courte sur sa carte.",
+        "message_text": "Étape faite à votre place : 3 sur 4, Éteignez la mémoire courte.",
     }
     assert action[0].turn_id is None and action[0].actor == "user"
     PAYLOAD_MODELS["guide_action"].model_validate(action[0].payload)

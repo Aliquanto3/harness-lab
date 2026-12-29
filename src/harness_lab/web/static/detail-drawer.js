@@ -8,6 +8,8 @@
 //   focus, unsent field values and open `<details>` are kept. Give a control of `content` an
 //   `id` or a `data-focus-key` so that it keeps the focus even when its label changes.
 // - `closeDetail()`; `detailItemId()`: the shown item's id, `null` when closed.
+// - `onDetailChange(listener)`: called with that id once the drawer opened, moved, was
+//   refreshed or closed.
 // - `bindSummary(element, text)`: the summary on hover and keyboard focus (pass the focusable
 //   element); call it again to change the text, with "" to silence it.
 // - Closes when `edit-drawer` or `memory-drawer` opens (floating.js, id "drawer").
@@ -35,6 +37,8 @@ const drawn = new WeakMap();
 
 const resolve = () => (typeof source === "function" ? source() : source) ?? [];
 const isOpen = () => panel !== null && !panel.hidden;
+const listeners = [];
+const changed = () => listeners.forEach((listener) => listener(detailItemId()));
 
 function control(className, onClick, child) {
   const button = document.createElement("button");
@@ -160,6 +164,7 @@ function show(items, keep) {
   render(items[index], keep);
   parts.prev.setAttribute("aria-disabled", String(index === 0));
   parts.next.setAttribute("aria-disabled", String(index === items.length - 1));
+  changed();
 }
 
 function move(step) {
@@ -212,6 +217,10 @@ export function detailItemId() {
   return isOpen() ? shownId : null;
 }
 
+export function onDetailChange(listener) {
+  listeners.push(listener);
+}
+
 export function closeDetail({ returnFocus = true } = {}) {
   if (!isOpen()) return;
   panel.hidden = true;
@@ -229,6 +238,7 @@ export function closeDetail({ returnFocus = true } = {}) {
     returning = false;
   }
   opener = null;
+  changed();
 }
 
 // ---------- the summary ----------

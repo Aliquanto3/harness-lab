@@ -116,6 +116,24 @@ class Events:
 # ---------- the run ----------
 
 
+def open_brick(page: Page, brick_id: str):
+    """S17: the brick's detail (options, guardrails, permissions, memory, downloads…), its
+    drawer opened by a click on the brick's name unless it already shows it. The drawer covers
+    the right of the page: `close_brick` before a click there."""
+    detail = page.locator(f'#detail-drawer .brick-detail[data-brick="{brick_id}"]')
+    if not detail.is_visible():
+        page.click(f"#brick-name-{brick_id}")
+        expect(detail).to_be_visible(timeout=5000)
+    return detail
+
+
+def close_brick(page: Page) -> None:
+    drawer = page.locator("#detail-drawer")
+    if drawer.is_visible():
+        drawer.locator(".detail-drawer-close").click()
+        expect(drawer).to_be_hidden(timeout=5000)
+
+
 class Run:
     def __init__(self, page: Page, stack: Stack, events: Events) -> None:
         self.page, self.stack, self.ev = page, stack, events
@@ -265,14 +283,19 @@ class Run:
         return self.page.locator("#chat .bubble-model").last.inner_text()
 
     def card(self, name: str):
+        """The brick's row in the panel: its switch, its name, its marks."""
         return self.page.locator("article.brick-card").filter(
             has=self.page.locator(".brick-name", has_text=name)
         )
 
+    def detail(self, name: str):
+        """The brick's detail, its drawer open (`open_brick`)."""
+        return open_brick(self.page, self.card(name).get_attribute("data-brick"))
+
     def parent_off(self, brick: str) -> dict[str, Any]:
         """Story 22: the sub-options of a card, as its brick off shows them."""
         self.open_options(brick)
-        details = self.card(brick).locator("details.brick-options")
+        details = self.detail(brick).locator("details.brick-options")
         return details.evaluate(
             "d => ({ summary: d.querySelector('summary').textContent,"
             " switches: [...d.querySelectorAll('input.brick-toggle')].map(t => ({"
@@ -287,7 +310,7 @@ class Run:
         )
 
     def set_brick(self, name: str, on: bool) -> None:
-        toggle = self.card(name).locator(".brick-head input.brick-toggle")
+        toggle = self.card(name).locator("input.brick-toggle")
         if toggle.is_checked() != on:
             seq = self.ev.mark()
             toggle.click()
@@ -295,8 +318,9 @@ class Run:
             time.sleep(0.3)
 
     def open_options(self, brick: str) -> None:
-        """Unfolds the card's option list: checked open, and clicked again if not."""
-        details = self.card(brick).locator("details.brick-options")
+        """Opens the brick's drawer and unfolds its option list: checked open, and clicked again
+        if not."""
+        details = self.detail(brick).locator("details.brick-options")
         for _ in range(3):
             if details.get_attribute("open") is None:
                 details.locator("summary").click()
@@ -308,7 +332,7 @@ class Run:
     def set_option(self, brick: str, option: str, on: bool) -> None:
         self.open_options(brick)
         toggle = (
-            self.card(brick)
+            self.detail(brick)
             .locator("label.brick-option", has_text=option)
             .locator("input.brick-toggle")
         )
@@ -322,6 +346,7 @@ class Run:
             toggle.click()
             self.ev.wait("bricks_changed", seq, timeout=10)
             time.sleep(0.3)
+        close_brick(self.page)
 
     def poll(self, condition: Callable[[], bool], timeout: float = 15) -> tuple[bool, float]:
         """Whether `condition` becomes true within `timeout`, and after how long."""
@@ -984,14 +1009,13 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
             f"{seen['summary']} · {len(switches)} interrupteurs · {expected}",
         )
         if brick_id == "mcp":
-            lazy = r.card(label).locator('input[data-focus-key="option:mcp:lazy"]')
+            lazy = r.detail(label).locator('input[data-focus-key="option:mcp:lazy"]')
             r.check(
                 lazy.is_disabled() and card["lazy_label_text"] not in seen["summary"],
                 "MCP éteint : « Lazy loading » désactivé, le résumé ne le montre plus actif",
                 f"mode {card['mode']} · {seen['summary']}",
             )
-        else:  # folded again: only MCP's list stays open for the capture
-            r.card(label).locator("details.brick-options").evaluate("d => { d.open = false; }")
+    close_brick(r.page)
 
 
 def s_short_memory(r: Run) -> None:
@@ -1014,7 +1038,7 @@ def s_system_prompt(r: Run) -> None:
     r.send("Présente-toi en quelques phrases.")
     first = r.fake_calls()[-1]
     r.check(first["messages"][0]["role"] == "system", "le prompt système part en tête du contexte")
-    r.page.click("#edit-system-prompt")
+    open_brick(r.page, "system_prompt").locator("#edit-system-prompt").click()
     save = r.page.locator("#drawer-save")
     status = r.page.locator("#drawer-status")
     r.check(
@@ -1063,7 +1087,7 @@ def s_system_prompt(r: Run) -> None:
     _default_compare_pair(r)
 
     # Story 22: « Rétablir le prompt par défaut » confirms too.
-    r.page.click("#edit-system-prompt")
+    open_brick(r.page, "system_prompt").locator("#edit-system-prompt").click()
     r.page.click("#drawer-reset")
     try:
         expect(status).to_contain_text("Prompt par défaut rétabli", timeout=5000)
@@ -2883,29 +2907,31 @@ def _unfold_step(r: Run, title: str) -> None:
 
 
 def _outbound_card(r: Run) -> None:
-    """CAP-4 (panneau allégé): the Outils card shows one line (only the enabled network
-    options) folded, and the full text (every declared one) in its explanation, folded."""
-    card = r.card("Outils")
+    """CAP-4 (panneau allégé), S17: the Outils row says it leaves the workstation; its detail
+    names the enabled network options, and its explanation every declared one."""
+    mark = r.card("Outils").locator(".brick-network")
+    r.check(
+        mark.is_visible() and mark.inner_text().strip() == "Sort du poste",
+        "ligne Outils, tiroir fermé : « Sort du poste »",
+    )
+    card = r.detail("Outils")
     summary = card.locator(".brick-outbound").first.inner_text()
     r.check(
         summary.strip() == "Sort du poste : Jours fériés, Résumé Wikipédia, Lecture de page web",
-        "carte Outils, repliée : une ligne, seules les options activées qui sortent du poste",
+        "détail d'Outils : une ligne, seules les options activées qui sortent du poste",
         summary,
     )
-    details = card.locator("details.brick-explain")
-    folded_before = details.get_attribute("open") is None
-    details.locator("summary").click()
-    text = details.locator(".brick-outbound").last.inner_text()
+    text = card.locator(".brick-explain").locator(".brick-outbound").last.inner_text()
     names = ["Jours fériés", "Résumé Wikipédia", "Lecture de page web"]
     names += ["data.gouv.fr", "Microsoft Learn", "Données sortantes"]
     names.insert(0, "Peuvent sortir du poste")  # declared, enabled or not
     missing = [n for n in names if n not in text]
     r.check(
-        folded_before and not missing,
-        "carte Outils, explication dépliée : le texte complet de ce qui sort du poste, où le lire",
+        not missing,
+        "détail d'Outils, explication : le texte complet de ce qui sort du poste, où le lire",
         f"manque {missing} dans « {text[:200]} »" if missing else "",
     )
-    details.locator("summary").click()  # re-fold: state as found
+    close_brick(r.page)
 
 
 def _holidays_outbound(r: Run, seq: int) -> None:
@@ -3236,7 +3262,7 @@ def s_disciplines(r: Run) -> None:
         == r.token_color("--color-discipline-neutral-soft"),
         "carte RAG éteinte : fond --color-discipline-neutral-soft",
     )
-    prompt_switch = r.card("Prompt système").locator(".brick-head input.brick-toggle")
+    prompt_switch = r.card("Prompt système").locator("input.brick-toggle")
     r.check(
         r.css(prompt_switch, "background-color") == r.token_color("--color-discipline-prompt"),
         "carte Prompt système : interrupteur coché de sa discipline",
@@ -3244,9 +3270,10 @@ def s_disciplines(r: Run) -> None:
 
     # The status lines, from the values received.
     status = {
-        name: r.card(name).locator("p.brick-status").inner_text()
+        name: r.detail(name).locator("p.brick-status").inner_text()
         for name in ("Prompt système", "Mémoire globale", "Outils")
     }
+    close_brick(page)
     row = next(
         (b for b in _last_gauge(r).get("by_brick", []) if b["brick"] == "system_prompt"), None
     )
@@ -3285,60 +3312,43 @@ def s_disciplines(r: Run) -> None:
         f"{status['Outils']} ; nœuds contactés : {contacted}",
     )
     r.check(
-        r.card("Outils").locator(".brick-network").inner_text().strip() == "RÉSEAU",
-        "carte Outils : puce « RÉSEAU » et son globe",
+        r.card("Outils").locator(".brick-network").inner_text().strip() == "Sort du poste",
+        "ligne Outils : puce « Sort du poste » et son globe",
     )
     bricks_pane = r.page.locator('.pane[data-pane="bricks"]')
     r.check(
         bricks_pane.locator(".hosting-tag-local").count() == 0
         and bricks_pane.locator(".brick-card:not(.is-active) .brick-network").count() == 0,
-        "panneau allégé : aucune puce « Local », aucun « RÉSEAU » sur une brique éteinte",
+        "panneau allégé : aucune puce « Local », aucun « Sort du poste » sur une brique éteinte",
     )
     r.shot_element("29-disciplines-briques", '.pane[data-pane="bricks"]')
 
-    # CAP-4: on load, no explanation is unfolded; each one unfolds from its summary by the
-    # mouse and by the keyboard (Enter unfolds, Space folds back).
+    # S17: on load, no drawer; each brick's explanation is whole in its detail, by the mouse and
+    # by the keyboard, and the arrows go from one brick to the next.
     r.reload_app()
-    r.check(
-        page.locator("details.brick-explain").count() >= 5
-        and page.locator("details.brick-explain[open]").count() == 0,
-        "au chargement, aucune explication de brique n'est dépliée",
-    )
+    r.check(not page.locator("#detail-drawer").is_visible(), "au chargement, aucun tiroir ouvert")
     for brick_id in ("tools", "mcp", "subagent", "guardrails", "compression"):
-        details = page.locator(f"#explain-{brick_id}")
-        summary = details.locator("summary")
-        summary.click()
-        by_mouse = details.evaluate("e => e.open")
-        summary.click()
-        folded = not details.evaluate("e => e.open")
-        summary.focus()
-        page.keyboard.press("Enter")
-        by_enter = details.evaluate("e => e.open")
-        page.keyboard.press("Space")
-        by_space = not details.evaluate("e => e.open")
-        r.check(
-            by_mouse and folded and by_enter and by_space,
-            f"explication {brick_id} : dépliée et repliée à la souris et au clavier",
-            f"souris {by_mouse}/{folded} · Entrée {by_enter} · Espace {by_space}",
-        )
+        shown = _flat(open_brick(page, brick_id).locator(".brick-explain").inner_text())
+        missing = [p[:60] for p in _paragraphs(r.bricks()[brick_id], "fr") if p not in shown]
+        close_brick(page)
+        r.check(not missing, f"détail de {brick_id} : l'explication entière", f"manque {missing}")
+    page.focus("#brick-name-system_prompt")
+    page.keyboard.press("Enter")
+    explain = page.locator("#detail-drawer #explain-system_prompt")
+    r.check(explain.is_visible(), "Entrée sur le nom de Prompt système : son détail s'ouvre")
 
-    # Prompt système off (by the API): the explanation (a <details>) stays open, and CAP-4
-    # drops the status line entirely instead of saying « Éteinte ».
-    explain = r.card("Prompt système").locator("#explain-system_prompt")
-    explain.locator("summary").click()
-    r.check(explain.evaluate("e => e.open"), "le clic sur le résumé déplie l'explication")
+    # Prompt système off (by the API): the drawer stays on it, and CAP-4 drops the status line
+    # entirely instead of saying « Éteinte ».
     seq = r.ev.mark()
     r.api("POST", "/api/intentions/brick", {"brick": "system_prompt", "wanted": False})
     r.ev.wait("bricks_changed", seq, timeout=10)
     time.sleep(0.5)
     r.check(
-        r.card("Prompt système").locator("p.brick-status").count() == 0,
+        r.detail("Prompt système").locator("p.brick-status").count() == 0,
         "Prompt système éteint : plus de ligne d'état (CAP-4 : pas de « Éteinte »)",
     )
-    r.check(
-        page.locator("#explain-system_prompt").evaluate("e => e.open"),
-        "l'explication ouverte reste ouverte",
-    )
+    r.check(explain.is_visible(), "le détail ouvert reste ouvert")
+    close_brick(page)
     r.set_brick("Prompt système", True)
 
     # Vue humain: the user's bubble on ink; every pane's band on surface.
@@ -3982,7 +3992,7 @@ def _themes(r: Run, errors: list[str]) -> None:
     expect(page.locator("#window-panel")).to_be_visible(timeout=5000)
     overlays["panneau « Fenêtre »"] = _contrast_sweep(r, ["#window-panel"])
     page.keyboard.press("Escape")
-    r.card("Prompt système").locator(".brick-edit").click()
+    r.detail("Prompt système").locator(".brick-edit").click()
     expect(page.locator("#edit-drawer")).to_be_visible(timeout=5000)
     overlays["tiroir d'édition"] = _contrast_sweep(r, ["#edit-drawer"])
     page.locator("#drawer-close").click()
@@ -4444,7 +4454,7 @@ def s_linked_view(r: Run) -> None:
     _pictograms_resolve(r, "atelier après un tour d'outil réseau")
 
     # Hover: the Outils card lights its nodes, segments and steps; the rest is dimmed.
-    r.card("Outils").locator("p.brick-status").hover()
+    r.card("Outils").locator(".brick-marks").hover()
     time.sleep(0.3)
     wiki = page.locator("#schema .arch-node", has_text="Résumé Wikipédia").first
     calc = page.locator("#schema .arch-node", has_text="Calculatrice").first
@@ -5089,7 +5099,7 @@ def _focus_back_on_the_card(r: Run) -> None:
 def _permission_table(r: Run) -> None:
     """P5: the Hooks card shows the table deny, allow, ask; a malformed rule is refused with
     its reason, a rule added is listed (as text, never as HTML) and removed."""
-    table = r.page.locator('[data-brick="hooks"] .permission-table')
+    table = open_brick(r.page, "hooks").locator(".permission-table")
     texts = table.locator(".permission-rule-text").all_text_contents() if table.count() else []
     r.check(
         texts == ["Refuser read_file(confidentiel/**)", "Demander *(*)"],
@@ -5097,6 +5107,7 @@ def _permission_table(r: Run) -> None:
         str(texts),
     )
     if not table.count():
+        close_brick(r.page)
         return
     form = table.locator(".permission-form")
 
@@ -5125,6 +5136,7 @@ def _permission_table(r: Run) -> None:
         row.locator(".permission-remove").click()
         gone, _ = r.poll(lambda: table.locator(".permission-remove").count() == 0, 10)
         r.check(gone, "P5 : « Retirer » enlève la règle ajoutée")
+    close_brick(r.page)
 
 
 def _h1_block_cleared(r: Run) -> None:
@@ -5985,9 +5997,22 @@ def s_security_module(r: Run) -> None:
     )
     band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
     focused = page.evaluate(
-        "() => document.activeElement?.closest('article.brick-card')?.dataset.brick ?? ''"
+        "() => document.activeElement?.closest('[data-brick]')?.dataset.brick ?? ''"
     )
-    r.check(focused == "hooks", "« Aller au réglage » mène à la carte Hooks", focused)
+    r.check(
+        focused == "hooks" and page.locator("#detail-drawer").is_visible(),
+        "« Aller au réglage », Hooks allumée : le tiroir de Hooks, le focus dans ses options",
+        focused,
+    )
+    close_brick(page)
+    r.set_brick("Hooks", False)
+    band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
+    key = page.evaluate("() => document.activeElement?.dataset.focusKey ?? ''")
+    r.check(
+        key == "toggle:hooks" and not page.locator("#detail-drawer").is_visible(),
+        "« Aller au réglage », Hooks éteinte : le focus sur son interrupteur",
+        key,
+    )
     r.set_brick("Hooks", True)
     r.set_option("Hooks", "Garde-fou fichier sensible", True)
     ok, _ = r.poll(lambda: band.get_attribute("data-count") == "2", 10)
@@ -5998,6 +6023,21 @@ def s_security_module(r: Run) -> None:
         band.inner_text()[:200],
     )
     r.shot("e1-trio-un-cote-retire")
+    go = band.locator(".trifecta-side.is-lit .trifecta-go").first
+    brick_id = go.get_attribute("data-brick") or ""
+    go.click()
+    option = page.evaluate(
+        "() => [document.querySelector('#detail-drawer .brick-detail')?.dataset.brick ?? '',"
+        " document.activeElement?.dataset.focusKey ?? '']"
+    )
+    r.check(
+        r.bricks()[brick_id]["wanted"]
+        and option[0] == brick_id
+        and option[1].startswith(f"option:{brick_id}:"),
+        "« Aller au réglage », brique allumée : le tiroir s'ouvre sur ses options",
+        f"{brick_id} · {option}",
+    )
+    close_brick(page)
     page.goto(f"{r.stack.app_url}/security")
     card = page.locator("#sec-trifecta .trifecta")
     expect(card).to_be_visible(timeout=10_000)
@@ -6026,7 +6066,7 @@ def s_guardrails_on(r: Run) -> None:
         )
         print("  SKIP guardrails_on : extra guardrails absent (uv sync --extra guardrails)")
         return
-    card = r.card("Garde-fous")
+    card = r.detail("Garde-fous")
 
     def pii(seq: int) -> list[dict[str, Any]]:
         return [
@@ -6049,6 +6089,7 @@ def s_guardrails_on(r: Run) -> None:
             f"« Données personnelles » sur « {mode} » : l'exemple est vu ({wanted})",
             str([(v["mode"], v["detected"], bool(v["masked_text"])) for v in seen]),
         )
+    close_brick(r.page)
     seq = r.ev.mark()
     ended = r.send(_prompts("guardrails_on")[0])
     r.check(
@@ -6846,9 +6887,11 @@ def s_global_memory(r: Run) -> None:
     """Story 14: written by the model, read back after clearing, edited in the
     drawer (from the schema's node and from the card), restored by the reset."""
     r.launch("global_memory")
-    card = r.card("Mémoire globale")
-    expect(card).to_contain_text("3 entrées en mémoire globale", timeout=5000)
+    expect(r.detail("Mémoire globale")).to_contain_text(
+        "3 entrées en mémoire globale", timeout=5000
+    )
     r.check(True, "la carte compte les 3 entrées de démonstration")
+    close_brick(r.page)
 
     # The model writes (the fake model calls `remember` on « Retiens que … »).
     seq = r.ev.mark()
@@ -6975,13 +7018,13 @@ def s_global_memory(r: Run) -> None:
     r.check(len(_memory_file(r)) == 5, "abandonner : rien n'est écrit")
 
     # Story 22: the cross closes the drawer like « Fermer ».
-    card.get_by_role("button", name="Modifier la mémoire").click()
+    r.detail("Mémoire globale").get_by_role("button", name="Modifier la mémoire").click()
     expect(drawer).to_be_visible(timeout=5000)
     drawer.get_by_role("button", name="Fermer la mémoire globale").click()
     closed, _ = r.poll(lambda: drawer.is_hidden(), 5)
     r.check(closed, "la croix « × » ferme le tiroir de la mémoire")
 
-    card.get_by_role("button", name="Modifier la mémoire").click()
+    r.detail("Mémoire globale").get_by_role("button", name="Modifier la mémoire").click()
     expect(drawer).to_be_visible(timeout=5000)
     drawer.get_by_role("button", name="Tout effacer", exact=True).click()
     expect(alert).to_contain_text("Effacer les 5 entrées")
@@ -7040,7 +7083,7 @@ def s_rag(r: Run) -> None:
     RAG, the search step, the excerpts in Contexte LLM, the index in the schema, « Comparer »,
     and the step still there after a reload."""
     r.launch("rag")
-    card = r.card("RAG")
+    card = r.detail("RAG")
     download = card.get_by_role("button", name=re.compile("Télécharger le modèle d'embedding"))
     expect(download).to_be_visible(timeout=10_000)
     r.check(
@@ -7174,6 +7217,7 @@ def s_rag(r: Run) -> None:
     ]
     r.check(len(written) == 1, "construction réussie : effet rag_index_write tracé")
     r.check(True, "index construit : la brique RAG devient disponible")
+    close_brick(r.page)
     path = r.stack.data_dir / "rag_index.sqlite"
     chunks = rag_index.read_meta(path).chunks if path.is_file() else -1
     nodes = {n["id"]: n for n in r.state()["architecture_changed"]["nodes"]}
@@ -7573,7 +7617,7 @@ def s_rag_rerank(r: Run) -> None:
         "le premier prompt du scénario est celui que le parcours joue ; consigne chiffrée",
         scenario["brief"]["see_text"][:160],
     )
-    card = r.card("RAG")
+    card = r.detail("RAG")
     toggle = card.locator('input[data-focus-key="option:rag:rerank"]')
     download = card.get_by_role("button", name=re.compile("Télécharger le modèle de reranking"))
     expect(download).to_be_visible(timeout=10_000)
@@ -7647,6 +7691,7 @@ def s_rag_rerank(r: Run) -> None:
     )
     expect(download).to_be_hidden(timeout=5000)
     r.check(True, "la carte ne propose plus « Télécharger le modèle de reranking »")
+    close_brick(r.page)
 
     # The prompt replayed: 8 candidates, reranked; the first three go to the message.
     seq = r.ev.mark()
@@ -7725,10 +7770,16 @@ def s_rag_rerank(r: Run) -> None:
     _rerank_step_failed(r)
 
     # Switched off: « Prend effet au prochain tour », no reranker in the schema, no step.
+    r.detail("RAG")
     seq = r.ev.mark()
     toggle.click()
     r.ev.wait("bricks_changed", seq, timeout=10)
     expect(card.locator(".brick-pending")).to_be_visible(timeout=5000)
+    close_brick(r.page)
+    r.check(
+        r.card("RAG").locator(".brick-pending").inner_text() == "Au prochain message",
+        "tiroir fermé : la ligne RAG dit « Au prochain message »",
+    )
     expect(chip).to_have_count(0, timeout=5000)
     r.check(True, "case décochée : « Prend effet au prochain tour », le reranker quitte le schéma")
     seq = r.ev.mark()
@@ -7740,7 +7791,8 @@ def s_rag_rerank(r: Run) -> None:
     )
 
     # Story 22 (M3): « Reranking » checked, then the RAG brick off: greyed, disabled, the
-    # reason on hover; the brick back on, the switch is active again, still checked.
+    # reason written; the brick back on, the switch is active again, still checked.
+    r.detail("RAG")
     seq = r.ev.mark()
     toggle.click()
     r.ev.wait("bricks_changed", seq, timeout=10)
@@ -7774,6 +7826,7 @@ def s_rag_rerank(r: Run) -> None:
         5,
     )
     r.check(relit, "brique RAG rallumée : « Reranking » de nouveau réglable, toujours coché")
+    close_brick(r.page)
     _rerank_make_active(r)
 
 
@@ -7955,12 +8008,12 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     ok, detail = _bar_fits(r)
     r.check(ok, "barre commune entière avec six onglets, sur une ligne, à 1600 × 1000", detail)
+    workshop = open_brick(page, "mcp").locator('a.brick-workshop-link[href="/mcp"]')
     r.check(
-        page.locator('a.brick-workshop-link[href="/mcp"]').count() == 1
-        and page.locator('a.brick-workshop-link[href="/mcp"]').inner_text().strip()
-        == "Atelier MCP",
+        workshop.count() == 1 and workshop.inner_text().strip() == "Atelier MCP",
         "la carte de la brique MCP renvoie à l'atelier MCP (« Atelier MCP »)",
     )
+    close_brick(page)
     link.click()
     page.wait_for_url("**/mcp")
     expect(page.locator("body[data-mcp-ready]")).to_be_attached(timeout=10_000)
@@ -9198,8 +9251,13 @@ def s_compression(r: Run) -> None:
         and brick.get("install_command") == "uv sync --extra compression --inexact"
     ):
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
-        text = r.card("Compression").inner_text()
-        install = r.card("Compression").locator("details.b5b-install")  # B5b
+        r.check(
+            r.card("Compression").locator(".brick-to-install").inner_text() == "À installer",
+            "headroom-ai absent : la ligne dit « À installer », sans ouvrir le tiroir",
+        )
+        card = r.detail("Compression")
+        text = card.inner_text()
+        install = card.locator("details.b5b-install")  # B5b
         r.check(
             "formateur" in text
             and "uv sync" not in text
@@ -9211,6 +9269,7 @@ def s_compression(r: Run) -> None:
             "« Pour l'installateur » replié, scénario sauté",
             reason[:160],
         )
+        close_brick(r.page)
         seq = r.ev.mark()
         ended = r.send(question)
         r.check(
@@ -9229,12 +9288,13 @@ def s_compression(r: Run) -> None:
         30,
     )
     r.check(bool(ready), "brique Compression disponible (Headroom chargé)")
-    card = r.card("Compression")
+    card = r.detail("Compression")
     r.check(
         "300 caractères" in card.inner_text(),
         "carte Compression : ce qui est compressé et le seuil",
         card.inner_text()[:200],
     )
+    close_brick(r.page)
     chip = r.page.locator('#schema .arch-chip[data-component="compression.compressor"]')
     r.check(
         chip.locator("svg use[href$='#i-compress']").count() == 1
@@ -9297,7 +9357,8 @@ def s_compression(r: Run) -> None:
     # Story 33: the card's status line, the gap between two values of the last gauge.
     gauge = _last_gauge(r)
     gain = (gauge.get("uncompressed_used") or gauge.get("used", 0)) - gauge.get("used", 0)
-    line = r.card("Compression").locator("p.brick-status").inner_text()
+    line = r.detail("Compression").locator("p.brick-status").inner_text()
+    close_brick(r.page)
     found = re.search(r"Gain : (\d+)", line.replace("\u202f", "").replace("\xa0", ""))
     r.check(
         found is not None and gain > 0 and int(found.group(1)) == gain,
@@ -9399,7 +9460,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
     unchanged; a cloud variant says what leaves and what it costs and sends nothing before
     « Envoyer et comparer ». `headroom` false: the rules column is greyed with its reason."""
     r.page.set_viewport_size({"width": 1280, "height": 720})
-    card = r.card("Compression")
+    card = r.detail("Compression")
     before_calls = len(r.fake_calls())
     button = card.locator('button[data-action="compression-compare"]')
     # The card is drawn again while the turn's last events come in: `click` waits for a button
@@ -9497,6 +9558,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
     r.shot("24b-compression-comparer")
     panel.get_by_role("button", name="Fermer la comparaison").click()
     expect(panel).to_have_count(0, timeout=5000)
+    close_brick(r.page)
 
 
 def s_busy_and_stop(r: Run) -> None:
@@ -9599,7 +9661,8 @@ def _connect_local_mcp(r: Run) -> None:
 
 def _reset_keeps_prep_and_folds(r: Run) -> None:
     """E043 and E047 (story 5 of the deferred leftovers), after « Réinitialiser »: the harness
-    preparation keeps the MCP connection seen before the turns; no option list stays open."""
+    preparation keeps the MCP connection seen before the turns; an option list folded by the
+    user is back as at launch (S17: unfolded, in the drawer)."""
     prep = r.page.locator("#orch-scroll .harness-prep")
     ok, _ = r.poll(lambda: prep.count() == 1 and "Glossaire HarnessLab" in prep.inner_text(), 5)
     r.check(
@@ -9607,13 +9670,10 @@ def _reset_keeps_prep_and_folds(r: Run) -> None:
         "E043 : après « Réinitialiser », la préparation du harnais garde la connexion MCP",
         prep.inner_text()[:200] if prep.count() else "aucune préparation",
     )
-    opened = r.page.locator("#bricks details.brick-options[open]")
-    folded, _ = r.poll(lambda: opened.count() == 0, 5)
-    r.check(
-        folded,
-        "E047 : « Réinitialiser » referme les listes d'options ouvertes",
-        f"{opened.count()} liste(s) ouverte(s)",
-    )
+    options = r.detail("Hooks").locator("details.brick-options")
+    back, _ = r.poll(lambda: options.get_attribute("open") is not None, 5)
+    r.check(back, "E047 : « Réinitialiser » rend la liste d'options comme au lancement, dépliée")
+    close_brick(r.page)
 
 
 def s_reload_and_reset(r: Run) -> None:
@@ -9646,11 +9706,14 @@ def s_reload_and_reset(r: Run) -> None:
         " return [Math.round(b.width), Math.round(b.height)]; })"
     )
     before = r.page.evaluate(measure)
-    r.open_options("Hooks")  # E047: an option list open before the reset
+    r.open_options("Hooks")  # E047: an option list folded by the user before the reset
+    r.detail("Hooks").locator("details.brick-options > summary").click()
+    close_brick(r.page)
     r.check(
-        r.card("Hooks").locator("details.brick-options").get_attribute("open") is not None,
-        "E047 : liste d'options des Hooks ouverte avant « Réinitialiser »",
+        r.detail("Hooks").locator("details.brick-options").get_attribute("open") is None,
+        "E047 : liste d'options des Hooks repliée, encore repliée au retour dans le tiroir",
     )
+    close_brick(r.page)
     seq = r.ev.mark()
     r.page.click("#reset-button")
     r.ev.wait("harness_reset", seq, timeout=10)
@@ -10315,10 +10378,8 @@ def _content_language(r: Run, lang: str) -> None:
         f"« {title} » · « {guide[:80]} » · {prompts}",
     )
 
-    # The Tools brick's explanation, a <details> unfolded from its summary.
-    explain = page.locator("#explain-tools")
-    explain.locator("summary").click()
-    shown = _flat(explain.inner_text())
+    # The Tools brick's explanation, whole in its drawer.
+    shown = _flat(open_brick(page, "tools").locator(".brick-explain").inner_text())
     missing = [p[:60] for p in _paragraphs(brick, lang) if p not in shown]
     r.check(
         not missing,
@@ -10326,11 +10387,10 @@ def _content_language(r: Run, lang: str) -> None:
         f"absents : {missing}",
     )
     if lang == "de":
+        close_brick(page)  # the captures show the panes
         for width, height in ((1280, 720), (1600, 1000)):
             page.set_viewport_size({"width": width, "height": height})
             for projection in (False, True):
-                # The rebuild on projection restores the <details> open state by itself
-                # (`store.openBrickHelp`): no click needed here, unlike the old popover.
                 if projection:
                     _toggle_projection(page)
                 time.sleep(0.4)
@@ -10341,9 +10401,11 @@ def _content_language(r: Run, lang: str) -> None:
                 if projection:
                     _toggle_projection(page)
         page.set_viewport_size({"width": 1600, "height": 1000})
+        open_brick(page, "tools")
 
-    # No French value of the scope that differs from its translation.
+    # No French value of the scope that differs from its translation (the drawer's included).
     body = _flat(page.locator("body").inner_text())
+    close_brick(page)
     french_values = [
         french["title_text"],
         *french["brief"].values(),
@@ -10551,7 +10613,7 @@ def _annex_rag_turn(r: Run) -> None:
             30,
         )
         r.wait_idle()
-    card = r.card(brick)
+    card = r.detail(brick)
     build = card.get_by_role("button", name=rag_texts["build_label_text"])
     expect(build).to_be_visible(timeout=10_000)
     target = r.stack.data_dir / "rag_index.de.sqlite"
@@ -10569,6 +10631,7 @@ def _annex_rag_turn(r: Run) -> None:
         60,
     )
     r.check(target.is_file(), "de : la carte construit data/rag_index.de.sqlite", str(target))
+    close_brick(r.page)
     r.wait_idle()
     seq = r.ev.mark()
     ended = r.send(ANNEX_QUESTIONS[lang])
@@ -13237,14 +13300,14 @@ def s_reasoning_locked(r: Run) -> None:
     try:
         _pick_model(r, f"RÉSEAU · Faux fournisseur R (e2e) · {REASONING_MODEL}")
         card = r.card("Raisonnement")
-        toggle = card.locator(".brick-head input.brick-toggle")
+        toggle = card.locator("input.brick-toggle")
         r.check(
             toggle.is_checked() and toggle.is_disabled(),
             "modèle qui raisonne toujours : interrupteur coché et désactivé",
         )
         r.check(card.locator(".brick-lock").is_visible(), "🔒 à côté de l'interrupteur")
-        status = card.locator("p.brick-status").inner_text()
-        r.check(status == "Imposé par ce modèle", "ligne d'état « Imposé par ce modèle »", status)
+        status = card.locator(".brick-lock").inner_text().strip()
+        r.check(status == "Imposé par ce modèle", "la ligne dit « Imposé par ce modèle »", status)
         r.shot_element("34-raisonnement-impose", '.pane[data-pane="bricks"]')
     finally:
         # Entry A back whatever happened: the scenarios after this one play on it.
@@ -13252,13 +13315,13 @@ def s_reasoning_locked(r: Run) -> None:
             r.goto_app()  # a clean page, whatever dialog a failure left open
             _pick_model(r, a_label)
     card = r.card("Raisonnement")
-    toggle = card.locator(".brick-head input.brick-toggle")
-    status = card.locator("p.brick-status").inner_text()
+    toggle = card.locator("input.brick-toggle")
+    status = card.inner_text()
     # Entry A does not reason: the card is no longer locked, it says it is off or unavailable.
     r.check(
         not toggle.is_checked()
         and card.locator(".brick-lock").count() == 0
-        and status != "Imposé par ce modèle",
+        and "Imposé par ce modèle" not in status,
         "retour à l'entrée A : plus de verrou ni de « Imposé par ce modèle »",
         status,
     )
@@ -13673,7 +13736,7 @@ def s_gemini_shape(r: Run) -> None:
         r.check(active.get("ref") == GEMINI_ENTRY_ID, "faux Gemini actif", str(active.get("ref")))
         r.set_brick("Raisonnement", False)
         card = r.card("Raisonnement")
-        toggle = card.locator(".brick-head input.brick-toggle")
+        toggle = card.locator("input.brick-toggle")
         r.check(
             not toggle.is_disabled() and card.locator(".brick-lock").count() == 0,
             "faux Gemini : carte Raisonnement réglable, sans verrou",
@@ -23175,7 +23238,7 @@ def s_agent_eval(r: Run) -> None:
             heure.inner_text()[:240],
         )
         # 6. The system prompt changed, the suite again, A and B compared.
-        page.click("#edit-system-prompt")
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
         page.fill("#drawer-text", pirate)
         page.click("#drawer-save")
         expect(page.locator("#drawer-status")).to_contain_text(
@@ -23268,7 +23331,7 @@ def s_agent_eval(r: Run) -> None:
             r.bricks_state()["system_prompt"]["is_default"] is False,
             "configuration rétablie : le prompt système modifié reste",
         )
-        page.click("#edit-system-prompt")
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
         r.check(page.input_value("#drawer-text") == pirate, "le tiroir montre le texte modifié")
         page.click("#drawer-close")
         # 9. « Effacer mes cas ».
@@ -23317,7 +23380,7 @@ def s_agent_eval(r: Run) -> None:
             r.wait_idle(120)
             r.api("DELETE", "/api/agent_eval/cases")
             if not r.bricks_state()["system_prompt"]["is_default"]:
-                page.click("#edit-system-prompt")
+                open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
                 page.click("#drawer-reset")
                 page.click("#drawer-close")
             if (r.state().get("context_window_state") or {}).get("configured") != 4096:
@@ -24096,7 +24159,7 @@ def s_parcours_guide(r: Run) -> None:
         str(_guide_target(page)),
     )
     seq = r.ev.mark()
-    _guide_do(r, "3 sur 4, Éteignez la mémoire courte sur sa carte.")
+    _guide_do(r, "3 sur 4, Éteignez la mémoire courte.")
     _guide_wait(r, seq, 3)
     r.check(not r.bricks()["short_memory"]["wanted"], "« Faire » a éteint la mémoire courte")
     seq = r.ev.mark()
@@ -24111,7 +24174,29 @@ def s_parcours_guide(r: Run) -> None:
     seq = r.ev.mark()
     _guide_do(r, "1 sur 3, Envoyez le prompt.", turn=True)
     _guide_wait(r, seq, 1)
-    r.check(_guide_target(page) == ["edit-system-prompt"], "étape 2 : « Modifier » désigné")
+    # S17: « Modifier » is in the brick's drawer: its name is pointed at, then the button.
+    r.check(
+        _guide_target(page) == ["brick-name-system_prompt"],
+        "étape 2, tiroir fermé : le nom de la brique Prompt système est désigné",
+        str(_guide_target(page)),
+    )
+    edit = open_brick(page, "system_prompt").locator("#edit-system-prompt")
+    r.check(
+        _guide_target(page) == ["edit-system-prompt"]
+        and edit.evaluate(
+            "e => { const b = e.getBoundingClientRect();"
+            " return b.top >= 0 && b.bottom <= innerHeight; }"
+        ),
+        "étape 2 : le nom ouvre le tiroir, « Modifier » y est désigné et visible",
+        str(_guide_target(page)),
+    )
+    page.keyboard.press("ArrowRight")
+    r.check(
+        _guide_target(page) == ["brick-name-system_prompt"],
+        "tiroir passé à la brique suivante : le nom est désigné de nouveau",
+        str(_guide_target(page)),
+    )
+    close_brick(page)
     seq = r.ev.mark()
     _guide_do(r, "2 sur 3, Modifiez le prompt système depuis sa carte.")
     _guide_wait(r, seq, 2)
@@ -24772,13 +24857,16 @@ def s_ponts_ateliers(r: Run) -> None:
         "la consigne de LLM nu se termine par « Pour aller plus loin : Atelier LLM »",
         _flat(further.inner_text()),
     )
-    rag_card = page.locator('#bricks article.brick-card[data-brick="rag"] a.brick-workshop-link')
+    page.keyboard.press("Escape")  # the instructions' bubble
+    rag_card = open_brick(page, "rag").locator("a.brick-workshop-link")
     r.check(
         rag_card.count() == 1
         and rag_card.get_attribute("href") == "/rag"
         and _flat(rag_card.inner_text()) == "Atelier RAG",
         "la carte de la brique RAG renvoie à l'atelier RAG (« Atelier RAG »)",
     )
+    close_brick(page)
+    page.locator("#scenario-info").click()
     link = further.locator("a")
     r.check(link.get_attribute("href") == "/llm", "le lien vise l'atelier LLM")
     link.click()
@@ -24819,13 +24907,19 @@ def _active_id(page: Page) -> str:
     return page.evaluate("document.activeElement?.id ?? ''")
 
 
-def _drawer_cycle(r: Run, opener: str, drawer: str, name: str) -> None:
+def _drawer_cycle(r: Run, brick_id: str, opener: str, drawer: str, name: str) -> None:
     """D3 (K-09): the drawer takes the focus, Tab and Maj+Tab turn round inside it, Echap
-    closes it and gives the focus back to the button that opened it."""
+    closes it. S17: it opens from the brick's detail, which closes (one drawer at a time), so
+    the focus goes back to the brick's name; and the detail cannot open over an unsaved text."""
     page = r.page
+    open_brick(page, brick_id)
     page.locator(opener).focus()
     page.keyboard.press("Enter")
     expect(page.locator(drawer)).to_be_visible(timeout=5000)
+    r.check(
+        not page.locator("#detail-drawer").is_visible(),
+        f"{name} : le détail de la brique se ferme, un seul tiroir ouvert",
+    )
     inside = f"document.querySelector('{drawer}').contains(document.activeElement)"
     r.check(bool(page.evaluate(inside)), f"{name} : le focus entre dans le tiroir")
     lost = []
@@ -24837,8 +24931,8 @@ def _drawer_cycle(r: Run, opener: str, drawer: str, name: str) -> None:
     page.keyboard.press("Escape")
     expect(page.locator(drawer)).to_be_hidden(timeout=5000)
     r.check(
-        _active_id(page) == opener.lstrip("#"),
-        f"{name} : Échap ferme le tiroir et rend le focus à son bouton",
+        _active_id(page) == f"brick-name-{brick_id}",
+        f"{name} : Échap ferme le tiroir et rend le focus au nom de la brique",
         _active_id(page),
     )
 
@@ -24925,9 +25019,11 @@ def s_clavier_lecteur(r: Run) -> None:
     )
 
     # 3. The two drawers (system prompt, then global memory).
-    _drawer_cycle(r, "#edit-system-prompt", "#edit-drawer", "« Modifier le prompt »")
+    _drawer_cycle(
+        r, "system_prompt", "#edit-system-prompt", "#edit-drawer", "« Modifier le prompt »"
+    )
     r.launch("global_memory")
-    _drawer_cycle(r, "#edit-memory", "#memory-drawer", "« Mémoire »")
+    _drawer_cycle(r, "global_memory", "#edit-memory", "#memory-drawer", "« Mémoire »")
 
     # 4. « Mode focus » names its pane, on the three pages that lay panes out.
     for pane in ("bricks", "human", "ctx", "orch", "schema"):
@@ -26663,6 +26759,184 @@ def s_detail_drawer(r: Run) -> None:
         page.close()
 
 
+# Every row of the panel: its top and height, and whether the pane scrolls.
+_BRICK_ROWS_JS = """() => {
+  const pane = document.getElementById('bricks');
+  const rows = [...pane.querySelectorAll('article.brick-card')];
+  return { tops: rows.map((e) => e.getBoundingClientRect().top),
+    count: rows.length, room: pane.clientHeight, content: pane.scrollHeight,
+    side: pane.scrollWidth - pane.clientWidth };
+}"""
+
+
+def _brick_rows_fit(r: Run, where: str) -> dict[str, Any]:
+    rows = r.page.evaluate(_BRICK_ROWS_JS)
+    r.check(
+        rows["count"] == len(r.bricks()) == 12
+        and rows["content"] <= rows["room"]
+        and rows["side"] <= 0,
+        f"1600 × 900, {where} : les 12 briques tiennent sans défilement",
+        f"contenu {rows['content']} px, place {rows['room']} px",
+    )
+    return rows
+
+
+def s_brick_panel(r: Run) -> None:
+    """S17: the compact bricks panel. At 1600 x 900 every row fits and the hover moves none;
+    the switch opens nothing, the name opens the detail; a redraw keeps the drawer, its scroll
+    and its focus; one drawer at a time; the row says what leaves the workstation."""
+    page = r.page
+    drawer, title = page.locator("#detail-drawer"), page.locator("#detail-drawer-title")
+    summary = page.locator("#detail-summary")
+    try:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("network_tools")
+        r.rest_pointer()
+        waiting = page.locator("#bricks .brick-pending").count()
+        r.check(waiting >= 3, "au lancement, les lignes disent « Au prochain message »")
+        before = _brick_rows_fit(r, "network_tools")
+        page.locator("#brick-name-tools").hover()
+        expect(summary).to_be_visible(timeout=5000)
+        r.check(
+            summary.inner_text() == r.bricks()["tools"]["summary_text"]
+            and page.evaluate(_BRICK_ROWS_JS) == before,
+            "survol d'une ligne : le résumé par-dessus, aucune ligne ne bouge",
+            summary.inner_text(),
+        )
+        r.shot("s17-panneau-briques", keep_pointer=True)
+
+        # The switch, then the name; the row elsewhere selects.
+        r.set_brick("Hooks", True)
+        r.check(
+            r.bricks()["hooks"]["wanted"] and not drawer.is_visible(),
+            "interrupteur : la brique s'allume, aucun tiroir",
+        )
+        mark = r.card("Outils").locator(".brick-network")
+        r.check(
+            mark.inner_text().strip() == "Sort du poste",
+            "option réseau active, tiroir fermé : la ligne dit « Sort du poste »",
+        )
+        mark.click()
+        r.check(
+            not drawer.is_visible()
+            and "is-selection-linked" in (r.card("Outils").get_attribute("class") or ""),
+            "clic sur la ligne hors du nom et de l'interrupteur : la brique est sélectionnée",
+        )
+        page.keyboard.press("Escape")
+        page.click("#brick-name-tools")
+        r.check(
+            drawer.is_visible()
+            and title.inner_text() == "Outils"
+            and page.locator(".detail-drawer-summary").inner_text()
+            == r.bricks()["tools"]["summary_text"]
+            and page.locator("#brick-name-tools").get_attribute("aria-expanded") == "true",
+            "clic sur le nom : le détail à droite, le résumé en première ligne",
+        )
+
+        # A redraw: another option's switch, then a brick by the API.
+        last = drawer.locator(".brick-options .brick-toggle").last
+        key = last.get_attribute("data-focus-key")
+        wanted = not last.is_checked()
+        last.focus()
+        seq = r.ev.mark()
+        page.keyboard.press("Space")
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+        page.set_viewport_size({"width": 1600, "height": 500})  # a drawer that scrolls
+        page.evaluate("() => { document.querySelector('.detail-drawer-body').scrollTop = 120; }")
+        seq = r.ev.mark()
+        r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": False})
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+        kept = page.evaluate(
+            "() => [document.activeElement.dataset.focusKey ?? '',"
+            " document.querySelector('.detail-drawer-body').scrollTop]"
+        )
+        r.check(
+            drawer.is_visible()
+            and title.inner_text() == "Outils"
+            and last.is_checked() == wanted
+            and kept == [key, 120],
+            "option changée puis redessin : tiroir, défilement et focus gardés",
+            str(kept),
+        )
+        page.set_viewport_size({"width": 1600, "height": 900})
+        seq = r.ev.mark()
+        last.click()  # as found
+        r.ev.wait("bricks_changed", seq, timeout=10)
+
+        # One drawer at a time, both ways; an unsaved text is not lost.
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
+        edit = page.locator("#edit-drawer")
+        r.check(
+            edit.is_visible() and not drawer.is_visible(),
+            "« Modifier le prompt » : son tiroir s'ouvre, le détail se ferme",
+        )
+        page.click("#drawer-close")
+        r.check(
+            edit.is_hidden() and _active_id(page) == "brick-name-system_prompt",
+            "tiroir fermé : le focus revient au nom de la brique",
+            _active_id(page),
+        )
+        # « Annuler » stays reachable over the drawer.
+        r.send("Bonjour")
+        open_brick(page, "tools")
+        page.set_viewport_size({"width": 900, "height": 900})
+        page.evaluate("() => document.getElementById('clear-conversation').click()")
+        undo = page.locator("#d2-undo-button")
+        expect(undo).to_be_visible(timeout=5000)
+        r.check(
+            undo.evaluate(
+                "e => { const b = e.getBoundingClientRect(); const at = document"
+                ".elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);"
+                " return e.contains(at); }"
+            ),
+            "tiroir ouvert, page étroite : « Annuler » reste par-dessus",
+        )
+        close_brick(page)
+
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("bare_llm")
+        r.rest_pointer()
+        _brick_rows_fit(r, "bare_llm, briques indisponibles comprises")
+        r.shot("s17-panneau-briques-indisponibles")
+        # Most bricks on and waiting, in the three languages (the longest texts are German).
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _switch_language(r, lang)
+            r.launch("harness_map")
+            r.rest_pointer()
+            waiting = page.locator("#bricks .brick-pending").count()
+            _brick_rows_fit(r, f"harness_map en {lang}, {waiting} briques en attente")
+            r.shot(f"s17-panneau-briques-{lang}")
+        for brick_id in ("hooks", "guardrails", "mcp"):
+            open_brick(page, brick_id)
+            r.shot(f"s17-carte-{brick_id}")
+        # Light and dark, the rows and the detail; the projection's larger texts stay inside.
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            low = _contrast_sweep(r, ["#bricks", "#detail-drawer"])
+            r.check(not low, f"{theme} : aucun contraste sous AA (lignes, carte)", "; ".join(low))
+            r.shot(f"s17-carte-{theme}")
+        page.emulate_media(color_scheme="light")
+        close_brick(page)
+        _toggle_projection(page)
+        side = page.evaluate(_BRICK_ROWS_JS)["side"]
+        r.shot("s17-panneau-projection")
+        _toggle_projection(page)
+        r.check(side <= 0, "projection : aucune ligne ne déborde en largeur", f"{side} px")
+        open_brick(page, "mcp")
+        page.set_viewport_size({"width": 390, "height": 844})
+        r.shot("s17-carte-390")
+        wide = page.evaluate("() => document.querySelector('.detail-drawer-body').scrollWidth")
+        r.check(wide <= 390, "à 390 px : la carte tient en largeur", f"{wide} px")
+    finally:
+        close_brick(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def _detail_drawer_under_menus(r: Run, page: Page, early: bool) -> None:
     """Review of S16: on the main screen, Escape closes the menu open over the drawer, then the
     drawer, whether the module was loaded before the page's own scripts or after them."""
@@ -27103,6 +27377,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("disciplines", s_disciplines),
     ("themes", s_themes),
     ("detail_drawer", s_detail_drawer),  # S16
+    ("brick_panel", s_brick_panel),  # S17
     ("linked_view", s_linked_view),
     ("panes", s_panes),  # restes différés, story 6 (E033)
     ("h5", s_h5),

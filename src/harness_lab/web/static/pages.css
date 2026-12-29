@@ -2412,7 +2412,7 @@ body.stage-mode .right .pane-hide {
 .pane-body#bricks {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
+  gap: 4px; /* S17: every row in view at 1600 x 900 */
 }
 
 .pane-actions .pane-text-action {
@@ -3352,6 +3352,11 @@ main#main-content:focus {
 /* Over the open drawer, whose texts cite it; at its usual level otherwise (under « Annuler »). */
 body:has(> .detail-drawer:not([hidden])) > .glossary-panel {
   z-index: 43;
+}
+
+/* S17: « Annuler » stays reachable for its ten seconds, over the drawer. */
+body:has(> .detail-drawer:not([hidden])) > .d2-undo {
+  z-index: 44;
 }
 
 .detail-drawer {

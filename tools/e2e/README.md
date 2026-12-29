@@ -357,7 +357,7 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Données sortantes, en-têtes compris (story 23)
 
-- `network_tools` : la carte Outils, options repliées, dit « Peuvent sortir du poste » et nomme (Jours
+- `network_tools` : la ligne Outils dit « Sort du poste », sa carte (le tiroir, S17) « Peuvent sortir du poste » et nomme (Jours
   fériés, Résumé Wikipédia, Lecture de page web, data.gouv.fr, Microsoft Learn) et « Données
   sortantes ». Après le tour des jours fériés, l'étape « Exécute l'outil hors du poste · Jours fériés » (story 34) dépliée
   montre « Données sortantes », l'adresse calendrier.api.gouv.fr, « En-têtes », le User-Agent
@@ -612,6 +612,7 @@ Vérifications ajoutées aux scénarios existants :
 
 - `mcp_sans_coupure` (F5, P-03) : `/mcp` avec le glossaire connecté, en fr puis de, à 1280 × 720 et 1440 × 900, mode normal et projection : volets serveurs, tableau et schéma sans texte qui déborde, sans mot coupé en son milieu (un retour après un tiret ou un souligné n'en est pas un) et sans boîtes de texte qui se chevauchent ; transports « sur ce poste (stdio) » / « par Internet (HTTP) » et « chargement à la demande » en libellé principal. Finit en français, mode normal.
 - `detail_drawer` (S16) : `detail-drawer.js` seul sur une page de test : flèches et Échap, flèches laissées au champ, résumé au survol et au clavier par-dessus la page, redessin qui garde élément, défilement, focus et saisie.
+- `brick_panel` (S17) : à 1600 × 900, les 12 briques sans défilement (`network_tools`, puis `bare_llm`), le survol ne déplace aucune ligne, l'interrupteur n'ouvre rien, le nom ouvre le détail, un redessin garde tiroir, défilement et focus, un seul tiroir à la fois, « Annuler » par-dessus. Une option de carte se touche par `open_brick(page, id)` (ou `r.detail(nom)`, `r.set_option`) ; `close_brick(page)` avant un clic à droite de la page.
 - `rag_lab`, joué juste après `rag_rerank` (index construit, faux modèles d'embedding et de
   reranking présents), à 1600 × 1000 : (1) le lien « RAG » de la barre haute est entier
   (`_fully_visible`), vers `/rag`, et toute la barre tient sur une ligne (`_bar_fits`) ; (2) sur

@@ -268,7 +268,7 @@ common:
       r5_keys: "← → or ↑ ↓"
       r5_what: "On a handle between two panes, moves the boundary."
       r6_keys: "Enter · Space"
-      r6_what: "On a brick card of the Harness workshop, selects the card and the elements linked to it."
+      r6_what: "On a brick's row of the Harness workshop, selects the brick and the elements linked to it."
       r7_keys: "↑ ↓ · Home · End"
       r7_what: "In the MCP workshop, moves from one arrow of the sequence to the next."
       r8_keys: "← → · Home · End"
@@ -342,9 +342,14 @@ main:
     label_for: "See in Other models: {model}"
   bricks:
     waiting_harness: "Waiting for the harness…"
-    link_hint: "Hover over a brick: it lights up in the context, the orchestration and the diagram."
+    link_hint: "Hover over a brick: its links light up. Its name opens its card."
     card_name: "{brick} brick"
-    locked_by_model: "Locked: imposed by this model"
+    # S17: what a brick's row says without opening its drawer.
+    row:
+      outbound: "Leaves the PC"
+      to_install: "To install"
+      to_check: "To check"
+      pending: "From the next message"
     pending: "Takes effect on the next turn"
     mcp_workshop: "MCP workshop"
     outbound_summary: "Leaves the workstation: {names}"
