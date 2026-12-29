@@ -14361,6 +14361,107 @@ _FRANCE = "La capitale de la France est la ville de"
 _MONTHS = "Janvier, février, mars,"
 
 
+def _lab_overflow_390(page: Page) -> list[str]:
+    """The page's overflow at 390 px, then in projection, left so (`_lab_leave_390`)."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    problems = []
+    for projection in (False, True):
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        page.wait_for_timeout(400)  # the layout's transitions
+        over = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        if over > 0:
+            problems.append(f"390 px, projection {projection} : {over} px")
+    return problems
+
+
+def _lab_leave_390(page: Page) -> None:
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _lab_witness_late(r: Run) -> None:
+    """S5: the tokens shown are always the field's: a text changed takes them away (typed back,
+    they return), a cut answered after a change shows nothing, another tab's cut and reads leave
+    this one alone."""
+    page = r.page
+    own = page.locator("#token-chips .token-chip:not(.is-example)")
+    cut = len(_MONTHS.encode())
+    page.press("#llm-prompt", "End")
+    page.keyboard.type("x")
+    changed = own.count(), page.inner_text("#input-tag"), page.inner_text("#token-info")
+    page.keyboard.press("Backspace")
+    r.check(
+        changed[0] == 0
+        and changed[1].startswith("EXEMPLE")
+        and changed[2] == ""
+        and own.count() == cut,
+        "texte modifié : ses anciens tokens quittent l'Entrée, ils reviennent avec le texte",
+        f"{changed} · {own.count()}",
+    )
+    # The text changed in the same task as the click: the answer always comes after.
+    seq = r.ev.mark()
+    page.evaluate(
+        """() => {
+          const field = document.getElementById("llm-prompt");
+          document.getElementById("tokenize-button").click();
+          field.value = "Autre texte";
+          field.dispatchEvent(new Event("input"));
+        }"""
+    )
+    late = r.ev.wait("llm_tokenized", seq, timeout=15)
+    expect(page.locator("#tokenize-button")).to_be_enabled(timeout=5000)
+    r.check(
+        late["payload"]["text"] == _MONTHS
+        and own.count() == 0
+        and page.inner_text("#tokenize-status") == ""
+        and page.inner_text("#output-tag").startswith("EXEMPLE")
+        and not r.ev.since(seq, "llm_generation_started"),
+        "réponse arrivée après un changement de texte : rien d'affiché, « Découper » de nouveau"
+        " actif, aucun « Découpage en cours » resté",
+        f"{own.count()} · {page.inner_text('#tokenize-status')!r}",
+    )
+    page.fill("#llm-prompt", _MONTHS)
+    page.click("#tokenize-button")
+    tag = page.locator("#output-tag")
+    expect(tag).not_to_have_class(re.compile("is-example"), timeout=10_000)
+    r.wait_idle()
+    other = page.context.new_page()
+    try:
+        seq = r.ev.mark()
+        other.goto(f"{r.stack.app_url}/llm")
+        r.ev.wait("llm_generation_ended", seq, timeout=15)
+        r.wait_idle()
+        seq = r.ev.mark()
+        other.fill("#llm-prompt", "Onglet deux")
+        other.click("#tokenize-button")
+        r.ev.wait("llm_generation_ended", seq, timeout=15)
+        expect(other.locator("#output-tag")).not_to_have_class(
+            re.compile("is-example"), timeout=5000
+        )
+        shown = other.locator("#token-chips .token-chip:not(.is-example)").count()
+    finally:
+        other.close()
+    r.wait_idle()
+    kept = own.count(), tag.inner_text(), page.inner_text("#llm-step-status")
+    seq = r.ev.mark()
+    _set_live(r, "temperature", 1.2)
+    read = r.ev.wait("llm_generation_started", seq, timeout=10)["payload"]
+    r.wait_idle()
+    r.check(
+        shown == len(b"Onglet deux")
+        and kept[0] == cut
+        and kept[1].startswith("RÉEL")
+        and kept[2] == ""
+        and read["prompt"] == _MONTHS
+        and read["candidates_only"],
+        "deux onglets : chacun garde son texte et ses tokens ; un réglage bougé relit le sien",
+        f"{shown} · {kept} · {read['prompt']}",
+    )
+    page.fill("#llm-prompt", _MONTHS)  # the shared draft too
+
+
 def _lab_witness_screen(r: Run) -> None:
     """S5: the INPUT and the OUTPUT on the witness, the fake cloud A still active. Absent:
     the example, the reason and the download with its size. Faked (`launch_app.py`): one
@@ -14383,6 +14484,10 @@ def _lab_witness_screen(r: Run) -> None:
         " raison et « Télécharger le modèle témoin (378 Mo) »",
         f"{download.inner_text()} · {page.inner_text('#witness-reason')}",
     )
+    over = _lab_overflow_390(page)
+    r.shot("79-llm-temoin-absent-390-projection", full_page=True)
+    _lab_leave_390(page)
+    r.check(not over, "témoin absent : aucun débordement à 390 px, projection comprise", str(over))
     marker.write_text("", encoding="utf-8")
     try:
         seq = r.ev.mark()
@@ -14437,6 +14542,7 @@ def _lab_witness_screen(r: Run) -> None:
             " lien, aucun défilement",
             f"{typed} · {status.inner_text()}",
         )
+        _lab_witness_late(r)
         status.locator("a").click()
         expect(page.locator("#stage-transfo")).to_be_in_viewport(timeout=5000)
         page.click("#llm-step-button")
@@ -14457,21 +14563,9 @@ def _lab_witness_screen(r: Run) -> None:
             _pick_theme(page, theme)
             problems += _contrast_sweep(r, ["#stage-input", "#stage-output"])
         _pick_theme(page, "system")
-        size = page.viewport_size
-        page.set_viewport_size({"width": 390, "height": 844})
-        for projection in (False, True):
-            page.evaluate(
-                "p => document.documentElement.classList.toggle('projection', p)", projection
-            )
-            time.sleep(0.4)
-            over = page.evaluate(
-                "document.documentElement.scrollWidth - document.documentElement.clientWidth"
-            )
-            if over > 0:
-                problems.append(f"390 px, projection {projection} : {over} px")
-        page.evaluate("document.documentElement.classList.remove('projection')")
-        r.shot("77-llm-temoin-390", full_page=True)
-        page.set_viewport_size(size)
+        problems += _lab_overflow_390(page)
+        r.shot("77-llm-temoin-390-projection", full_page=True)
+        _lab_leave_390(page)
         r.check(
             not problems,
             "Entrée et Sortie : contrastes AA en clair et sombre, aucun débordement à 390 px,"
@@ -14479,6 +14573,18 @@ def _lab_witness_screen(r: Run) -> None:
             str(problems[:6]),
         )
         r.shot("78-llm-temoin", full_page=True)
+        # The witness leaves while the page is open: the next request is refused, the page goes
+        # back to the example and offers the download.
+        marker.unlink()
+        page.click("#llm-step-button")
+        expect(page.locator("#witness-download")).to_be_visible(timeout=10_000)
+        expect(tag).to_have_class(re.compile("is-example"), timeout=5000)
+        r.check(
+            page.locator("#tokenize-button").is_disabled()
+            and page.locator("#llm-step-button").is_enabled(),
+            "témoin retiré en cours de séance : l'exemple, le téléchargement, « Découper » grisé",
+            page.inner_text("#tokenize-status"),
+        )
     finally:
         marker.unlink(missing_ok=True)
         page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")

@@ -2447,6 +2447,28 @@ def test_one_default_text_and_the_examples_offered(lang):
     assert answers == [content.sections.sampling.answers_text[2]]
 
 
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_recorded_example_is_the_declared_witness_s(lang):
+    # The tokens, ids and probabilities were recorded with this very file: another witness
+    # declared means recording the example again, then changing these values.
+    spec, invalid = config.load_config().llm_witness
+    assert invalid is None
+    assert spec.id == "granite-4.0-350m-q8_0"
+    assert spec.load_file.sha256 == (
+        "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36"
+    )
+    assert spec.label_text.startswith("Granite 4.0 350M ")
+    stages = llm_lab.load_lab_content(lang).stages
+    example = stages.output.example
+    for shown in (
+        stages.input.example_tag_text,
+        stages.input.example_text,
+        example.tag_text,
+        example.note_text,
+    ):
+        assert "Granite 4.0 350M" in shown
+
+
 def test_the_field_s_limit_is_written_once_and_served():
     assert llm_lab.TEXT_LIMIT == 2000
     client = _web(booted_session(FakeEngine()))

@@ -6,7 +6,8 @@ intro_text: >-
   An LLM (Large Language Model) is the model that writes the text.
   No bricks here: no system prompt, no history, no tools, no memory. We look at what the
   model does by itself: split the text into tokens, turn them into vectors, then produce
-  an answer, token by token. Steps 1 to 3 use the reference model, a small fixed model;
+  an answer, token by token. The Input and the Output calculate with the reference
+  model, a small fixed model; the Transformation shows measurements made in advance in that same model;
   generation and “Around the model” use the workshop's active model, without touching its
   conversation.
 change_model_text: "Change model in the workshop"

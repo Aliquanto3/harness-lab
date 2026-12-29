@@ -66,6 +66,7 @@ const store = {
   // Correction F (2026-10-05): `drawing`, a draw in the example in flight (only it greys
   // « Tirer » then); `ticket`, bumped by a setting moved: its answer then draws nothing.
   tokenized: null,
+  cutShown: null, // the cut the INPUT shows (`currentCut`)
   step: {
     added: [],
     forText: null,
@@ -239,6 +240,12 @@ function renderTokenizeButton() {
   markBlocked(button, Boolean(busy) || anyPending(), "llm-busy", Boolean(busy));
 }
 
+// The event `id` answers what this page asked, not another tab's request (the journal is the
+// session's). "…": asked, its id not known yet.
+function isOwn(kind, id) {
+  return Boolean(id) && (store.pending[kind] === "…" || store.pending[kind] === id);
+}
+
 // A request of the screen not answered yet (lot 6: the OUTPUT's step included).
 function anyPending() {
   return Object.values(store.pending).some((id) => id !== null);
@@ -395,17 +402,23 @@ function richText(path, values = {}) {
   });
 }
 
+// The last cut, only while the field holds the very text it was made of: a text changed since
+// has no tokens yet (typed back, it finds them again).
+function currentCut() {
+  return store.tokenized?.text === $("llm-prompt").value ? store.tokenized : null;
+}
+
 // The tokens the INPUT shows: the text's, then the ones added.
 function inputTokens() {
-  const own = store.tokenized?.tokens || [];
+  const own = currentCut()?.tokens || [];
   return [...own, ...store.step.added.map((token) => ({ ...token, produced: true }))];
 }
 
-// Correction C (2026-10-05): nothing cut yet, the recorded example's tokens and ids
+// Correction C (2026-10-05): nothing cut yet for this text, the recorded example's tokens and ids
 // (`stages.input.example_*`, S5: the witness's cut of the default text), said so by the badge
 // and a note; else `null`.
 function inputExample() {
-  const example = store.tokenized ? [] : exampleTokens();
+  const example = currentCut() ? [] : exampleTokens();
   return example.length ? example : null; // no texts read: no example either
 }
 
@@ -462,7 +475,9 @@ function inputCount(path, values, figure, key) {
 }
 
 function renderInput() {
-  const p = store.tokenized;
+  const p = currentCut();
+  store.cutShown = p;
+  $("token-info").textContent = p?.tokenizer_text || "";
   const list = $("token-chips");
   const counts = $("token-counts");
   const more = $("token-more");
@@ -516,10 +531,9 @@ function renderTokenized(p) {
   status.classList.remove("is-error");
   status.textContent = "";
   store.tokenized = p;
-  $("token-info").textContent = p.tokenizer_text;
   renderInput();
-  store.steppers.input?.follow();
-  if (p.text === $("llm-prompt").value) {
+  if (currentCut()) {
+    store.steppers.input?.follow();
     const tokens = text("tokenization.token_noun", { n: p.figures_text.token_count, count: p.token_count });
     const link = el("a", "llm-link", text("tokenization.ready_link_text"));
     link.href = "#stage-transfo";
@@ -585,7 +599,8 @@ async function tokenize() {
   // The session stays `idle` while it cuts: the first load of the witness is said here.
   status.textContent =
     text(store.witness?.state === "ready" ? "tokenization.loading_witness_text" : "tokenization.running_text") || "…";
-  markBlocked($("tokenize-button"), true);
+  store.pending.tokenize = "…"; // asked: its event may come before the POST's own answer
+  renderBusy();
   const answer = await post("/api/intentions/llm_tokenize", { text: value, engine: "witness" });
   if (!answer.ok) {
     store.auto = null; // refused: no read follows
@@ -593,6 +608,7 @@ async function tokenize() {
     status.textContent = refusalText(answer);
     store.pending.tokenize = null;
     renderBusy();
+    refreshWitness(); // refused because it left: no event says so
     return;
   }
   const id = answer.body.request_id;
@@ -934,7 +950,10 @@ async function fetchDistribution() {
   if (store.dist.lost) {
     // A generation of stage 4 replaced the session's memory: the witness reads again.
     store.dist.wanted = Boolean(witnessBusy()) || anyPending();
-    if (!store.dist.wanted) peek();
+    if (store.dist.wanted) return;
+    const reason = stepReason(); // nothing can be read again (the limit of added tokens)
+    if (reason) renderDistributionIdle(reason);
+    else peek();
     return;
   }
   store.dist.ticket += 1;
@@ -1101,7 +1120,7 @@ function stepReason() {
   if (busy) return busy;
   if (store.step.added.length >= STEP_LIMIT) return text("stages.output.limit_text");
   // The INPUT, the TRANSFORMATION and the Logits show the last text cut: the same one only.
-  if (!store.tokenized || store.tokenized.text !== $("llm-prompt").value) {
+  if (!currentCut()) {
     return text("stages.output.tokenize_first_text");
   }
   return null;
@@ -1240,6 +1259,7 @@ async function drawStep() {
     store.auto = null;
     setStepStatus(refusalText(answer), true);
     renderBusy();
+    refreshWitness(); // refused because it left: no event says so
     return;
   }
   const id = answer.body.request_id;
@@ -1301,6 +1321,11 @@ function clearSteps() {
 // The events of a step (`llm{n}.step`): its token and candidates in the OUTPUT only, as the
 // comparison's B fills its column only.
 function stepEvent(kind, p) {
+  if (!isOwn("step", p.request_id)) {
+    // Another tab's step replaced the session's memory: read again when a setting moves.
+    if (kind === "llm_generation_started") store.dist.lost = true;
+    return;
+  }
   if (kind === "llm_generation_started") {
     store.step.drawn = null;
     unmarkStepToken();
@@ -1329,7 +1354,7 @@ function stepEvent(kind, p) {
       renderDistributionIdle();
     }
     store.answered.add(p.request_id);
-    if (store.pending.step === p.request_id) store.pending.step = null;
+    store.pending.step = null;
     if (p.status === "error") setStepStatus([text("generation.status.error"), p.message_text].filter(Boolean).join(" "), true);
     else if (p.status === "cancelled" && !store.step.drawn) setStepStatus(text("generation.status.cancelled"));
     else if (p.candidates_only) setStepStatus(""); // nothing drawn: no « token de fin » either
@@ -2069,10 +2094,11 @@ function applyEnvelope(envelope) {
   switch (envelope.kind) {
     case "llm_tokenized":
       store.answered.add(p.request_id);
-      if (store.pending.tokenize === p.request_id) store.pending.tokenize = null;
+      if (!isOwn("tokenize", p.request_id)) break; // another tab's text
+      store.pending.tokenize = null;
       // The screen names the witness: a cut of another model is not shown.
-      if (p.model_label !== witnessName()) break;
-      renderTokenized(p);
+      if (p.model_label === witnessName()) renderTokenized(p);
+      else $("tokenize-status").textContent = "";
       renderBusy();
       peek();
       refreshWitness();
@@ -2111,7 +2137,7 @@ function applyEnvelope(envelope) {
         store.witnessNotice = [p.message_text, p.cause].filter(Boolean).join(" ");
         renderWitness();
       }
-      if (envelope.step_id && envelope.step_id === store.pending.tokenize) {
+      if (/^llm\d+$/.test(envelope.step_id || "") && isOwn("tokenize", envelope.step_id)) {
         store.pending.tokenize = null;
         store.auto = null; // correction C: the first load's cut failed, no step follows
         const status = $("tokenize-status");
@@ -2329,6 +2355,8 @@ async function main() {
     if (store.step.forText !== null && prompt.value !== store.step.forText) clearSteps();
     // S5: the candidates read for another text are no longer this one's.
     if (store.dist.tokens && prompt.value !== store.dist.prompt) forgetStepDistribution();
+    // The tokens shown are the field's text's, or the example's.
+    if (currentCut() !== store.cutShown) renderInput();
     renderStep(); // « Tirer » waits for this text's tokens
   });
   buildSteppers();

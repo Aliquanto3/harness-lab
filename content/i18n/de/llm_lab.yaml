@@ -6,8 +6,9 @@ intro_text: >-
   Ein LLM (Large Language Model, großes Sprachmodell) ist das Modell, das den Text schreibt.
   Hier gibt es keinen Baustein: keinen System-Prompt, keinen Verlauf, kein Tool, kein
   Gedächtnis. Wir sehen, was das Modell selbst tut: den Text in Tokens zerlegen, sie in
-  Vektoren umwandeln und dann eine Antwort erzeugen, Token für Token. Die Schritte 1 bis 3 nutzen das
-  Referenzmodell, ein kleines festes Modell; die Generierung und „Rund um das Modell“ nutzen das
+  Vektoren umwandeln und dann eine Antwort erzeugen, Token für Token. Eingabe und Ausgabe rechnen mit dem
+  Referenzmodell, einem kleinen festen Modell; die Transformation zeigt Messwerte, die vorab in
+  demselben Modell aufgenommen wurden; die Generierung und „Rund um das Modell“ nutzen das
   aktive Modell der Werkstatt, ohne deren Unterhaltung anzutasten.
 change_model_text: "Modell in der Werkstatt wechseln"
 active_model_text: "Aktives Modell"
