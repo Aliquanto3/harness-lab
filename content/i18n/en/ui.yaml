@@ -1785,15 +1785,13 @@ mcp:
   to_server: "MCP client → server"
   from_server: "Server → MCP client"
   panes:
-    servers: "Servers and commands"
-    seq: "Sequence"
-    model: "What the model sees"
-    arch: "Architecture"
+    servers: "Connect"
+    seq: "The exchanges"
+    model: "What the harness sees"
   subtitles:
-    servers: "Choose a server, then what you ask it"
+    servers: "Choose a server"
     seq: "Who talks to whom, in order"
-    model: "What enters its context, and its weight"
-    arch: "Where each piece runs, and over which transport"
+    model: "What the server offers, and what the model reads of it"
   tokens:
     one: "{n} token"
     other: "{n} tokens"
@@ -1820,7 +1818,7 @@ mcp:
     connected: "connected"
     unreachable: "unreachable"
     failed_note: "The connection failed: {reason} The glossary, local, stays available."
-    hint: "Once connected, choose a tool, a resource or a prompt here."
+    hint: "Once connected, choose a tool, a resource or a prompt in window 3."
     not_connected: "Connect to this server first."
     nothing_to_stop: "Nothing to stop: no exchange of the workshop under way."
     sending: "Request sent…"
@@ -2029,6 +2027,8 @@ mcp:
       one: "↓ {n} new message"
       other: "↓ {n} new messages"
   model:
+    title: "What the model sees"
+    lead: "What enters its context, and its weight"
     listing: "Listing the tools…"
     failed: "The connection to {server} failed: no tool listed."
     doc_mode: "Tool documentation sent"
@@ -2065,6 +2065,9 @@ mcp:
     prompt_sent: "Sent to the model as your message."
     refused: "Not sent to the server"
   arch:
+    title: "Architecture"
+    lead: "Where each piece runs, and over which transport:"
+    enlarge: "Enlarge the diagram"
     view: "View of the architecture"
     before: "Before MCP"
     after: "With MCP"

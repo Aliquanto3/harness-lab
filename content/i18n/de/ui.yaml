@@ -1785,15 +1785,13 @@ mcp:
   to_server: "MCP-Client → Server"
   from_server: "Server → MCP-Client"
   panes:
-    servers: "Server und Befehle"
-    seq: "Sequenz"
-    model: "Was das Modell sieht"
-    arch: "Architektur"
+    servers: "Verbinden"
+    seq: "Der Austausch"
+    model: "Was der Harness sieht"
   subtitles:
-    servers: "Wählen Sie einen Server, dann Ihre Anfrage"
+    servers: "Wählen Sie einen Server"
     seq: "Wer mit wem spricht, der Reihe nach"
-    model: "Was in seinen Kontext kommt, und sein Gewicht"
-    arch: "Wo jedes Teil läuft, über welchen Transport"
+    model: "Was der Server anbietet und was das Modell davon liest"
   tokens:
     one: "{n} Token"
     other: "{n} Tokens"
@@ -1820,7 +1818,7 @@ mcp:
     connected: "verbunden"
     unreachable: "nicht erreichbar"
     failed_note: "Die Verbindung ist fehlgeschlagen: {reason} Das Glossar, lokal, bleibt verfügbar."
-    hint: "Nach dem Verbinden wählen Sie hier ein Tool, eine Ressource oder einen Prompt."
+    hint: "Nach dem Verbinden wählen Sie in Fenster 3 ein Tool, eine Ressource oder einen Prompt."
     not_connected: "Verbinden Sie sich zuerst mit diesem Server."
     nothing_to_stop: "Nichts zu stoppen: kein Austausch der Werkstatt im Gange."
     sending: "Anfrage gesendet…"
@@ -2029,6 +2027,8 @@ mcp:
       one: "↓ {n} neue Nachricht"
       other: "↓ {n} neue Nachrichten"
   model:
+    title: "Was das Modell sieht"
+    lead: "Was in seinen Kontext kommt, und sein Gewicht"
     listing: "Tools werden aufgelistet…"
     failed: "Die Verbindung zu {server} ist fehlgeschlagen: kein Tool aufgelistet."
     doc_mode: "Gesendete Tool-Dokumentation"
@@ -2065,6 +2065,9 @@ mcp:
     prompt_sent: "Als Ihre Nachricht an das Modell gesendet."
     refused: "Nicht an den Server gesendet"
   arch:
+    title: "Architektur"
+    lead: "Wo jedes Teil läuft, über welchen Transport:"
+    enlarge: "Schema vergrößern"
     view: "Ansicht der Architektur"
     before: "Vor MCP"
     after: "Mit MCP"
