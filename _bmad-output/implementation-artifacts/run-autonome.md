@@ -218,3 +218,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:33 · S27 · PR · #343 ouverte, second avis lancé (Haiku) · 0666f777
 - 2026-12-29 16:33 · S33 · dev · lancé (Opus) · 86990162
 - 2026-12-29 16:36 · S27 · second-avis · 1 high à vérifier (« pas une protection » affiché après un vrai blocage), 2 low ; revue lancée (Opus) · 0666f777
+- 2026-12-29 16:37 · S34 · dev · fini, critères 1 à 7 testés ; garde-fous réels non joués (extra absent) · f62ed658
