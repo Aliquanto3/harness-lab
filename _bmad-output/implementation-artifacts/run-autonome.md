@@ -410,3 +410,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:49 · S8 · dev · fini, PR #366, 687 tests ciblés, E2E verts ; second avis lancé (Haiku) · 9990ebde
 - 2026-12-29 22:53 · S8 · review · second avis : 3 medium (réponse vide inexpliquée quand la réflexion prend la réserve, tests), 2 low ; passe 1 lancée (Opus) · 9990ebde
 - 2026-12-29 22:58 · Z4 · dev · fini, PR #367 : 6 points sur 8 corrigés ; test MCP instable non reproduit ; avertissement cloud laissé tel quel (il annonce plus que ce qui part, jamais moins) ; second avis lancé (Haiku) · a4c4042f
+- 2026-12-29 23:02 · Z4 · review · second avis : 1 medium levé (guide d'OpenAI : 0,125 est le tarif par défaut, aucune durée demandée ; commentaires corrigés), 7 low acceptés ; calcul du coût vérifié aux bornes ; pas de revue Opus (retouche) ; fusion à la CI verte · 4e0e09c5
