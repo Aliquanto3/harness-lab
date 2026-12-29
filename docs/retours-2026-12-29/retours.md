@@ -4,7 +4,7 @@ Maquettes : `maquettes.html` (même dossier). Statut : décisions 2, 3 et 4 pris
 
 ## Décisions d'Anaël (2026-12-29)
 
-1. **Transformation** : variantes A, B et C refusées. On n'y comprenait ni ce que fait une couche, ni les couleurs des tokens, ni pourquoi la valeur lue change. Nouvelle maquette en cinq pas, à valider.
+1. **Transformation** : variantes A, B et C refusées. On n'y comprenait ni ce que fait une couche, ni les couleurs des tokens, ni pourquoi la valeur lue change. Maquette refaite en cinq pas, jugée bien plus claire le même jour ; Anaël demande alors un pas 1 compréhensible, un film des couches et un bloc « Pour aller plus loin ». Version en six pas à valider.
 2. **Modèle témoin** : Granite 4 350M imposé dans « Dans le modèle » ; le modèle actif sert dans « Autour du modèle ».
 3. **Installation** : complète par défaut, avec repli automatique sur la version de base.
 4. **Briques et modèles** : même tiroir à droite, résumé au survol.
@@ -35,7 +35,7 @@ Maquettes : `maquettes.html` (même dossier). Statut : décisions 2, 3 et 4 pris
 
 Granite 4 350M, « La capitale de [pays] est la ville de », couche 27 sur 28. Script : `essai-cacher-un-mot.txt`.
 
-| Pays | Lu avant la couche | Après avoir regardé | Après avoir transformé | Sortie réelle | Sortie si le pays est caché à la couche 27 |
+| Pays | Lu avant la couche | Après avoir regardé | Après avoir calculé | Sortie réelle | Sortie si le pays est caché à la couche 27 |
 |---|---|---|---|---|---|
 | France | London 49 % | Paris 99 % | Paris 99 % | Paris 77 % | Paris 25 % |
 | Italie | London 47 % | Florence 28 % | Rome 51 % | Rome 18 % | Paris 11 % |
@@ -45,11 +45,14 @@ Granite 4 350M, « La capitale de [pays] est la ville de », couche 27 sur 28. S
 - « Cacher » veut dire : mettre à zéro l'attention du dernier token vers ce mot, puis ramener le reste à 100 %.
 - Le premier token reçoit 72 à 74 % de l'attention à cette couche. Il est laissé de côté dans le dessin, et la page le dit.
 
+- Ressemblance (cosinus) avec la fiche de départ de « Paris » : France 0,47, London 0,43, Rome 0,30, city 0,22, bread 0,05, dog 0,01.
+- Sources du bloc replié : https://arxiv.org/abs/1409.0473, https://arxiv.org/abs/1706.03762, https://arxiv.org/abs/2010.11929, https://openai.com/index/chatgpt/
+
 ## Propositions
 
 1. **Briques** : ligne compacte (interrupteur et nom), résumé au survol, détail dans un tiroir à droite avec flèches.
 2. **Atelier LLM** en deux sous-onglets : « Dans le modèle » (Entrée, Transformation, Sortie, Génération, un seul texte, modèle témoin) et « Autour du modèle » (charger, lire le prompt, raisonner, imposer le format, avec le modèle actif).
-3. **Transformation** en cinq pas : une fiche par mot ; regarder ; transformer ; 28 fois ; la preuve (cacher un mot). Aucun token coloré. L'épaisseur du trait est la seule grandeur dessinée sur la phrase.
+3. **Transformation** en six pas : des fiches (ressemblances mesurées entre mots, sans suite de nombres) ; regarder ; calculer ; 28 fois ; le test (cacher un mot) ; le film (56 gestes, pause, pas à pas, trois vitesses, ralenti aux couches 25 et 27). Le second geste s'appelle « calculer », pour ne pas le confondre avec le modèle Transformer. Bloc replié « Pour aller plus loin » : vrais noms, attention dès 2014, article de Google en juin 2017, ChatGPT le 30 novembre 2022, usages hors texte. Aucun token coloré. L'épaisseur du trait est la seule grandeur dessinée sur la phrase.
 4. **Génération** : la réponse sur top-k, top-p et min-p dit où les trouver (bouton « Complet ») ; réglages A et B côte à côte, candidats toujours visibles au survol.
 5. **Raisonnement** : retiré de Génération, traité seul dans « Autour du modèle », en deux colonnes (sans, avec).
 6. **Modèles** : une seule carte par fichier, même s'il est vu à la fois en GGUF et dans Ollama, avec le choix du programme qui l'exécute dans le détail ; grands onglets, tiroir commun avec les briques, chemin replié, marche à suivre pour les prix, « Tout télécharger », clé OpenRouter partagée.
