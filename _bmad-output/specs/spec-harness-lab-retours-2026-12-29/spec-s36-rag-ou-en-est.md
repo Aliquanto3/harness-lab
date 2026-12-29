@@ -36,3 +36,20 @@ Story : entrée `S36` de `stories.yaml`.
 ## Reports
 
 - Le rechargement d'un modèle pendant la nouvelle recherche de Corrective RAG se dit sur la ligne du repli ; la reconstruction des contextes et la mise à jour d'un document gardent leur propre affichage, hors de cette ligne.
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu 5f0c4281, CI verte)
+
+- Important, medium, second avis, corrigé : `rag_lab_model_loading` sans libellé dans `main.log.kinds` ; libellé ajouté en fr, en et de, et un test compare le catalogue d'événements aux libellés.
+- Important, medium, second avis, corrigé : la note de chargement restait jusqu'à la fin de l'étape ; `rag_lab_model_loaded` la retire dès que le modèle est chargé.
+- Important, medium, second avis, corrigé : exécution coupée sans fin annoncée (`closeStaleRun`), la ligne reculait d'une étape ; elle dit « interrompue pendant l'étape N ». Cas rare : `run()` émet toujours sa fin.
+- Important, medium, second avis, corrigé : hauteur mesurée dans les trois langues, 30 étapes et chargements compris. À 1366 px (118 px) et en projection (130 px), rien ne bouge. À 390 px, elle variait de 138 à 229 px : place réservée sous 700 px, hauteur fixe de 232 px. À 768 px, en allemand, la note de chargement ajoute encore une ligne de 21 px : accepté.
+- Nit, low, second avis, rejeté : page rouverte sur une exécution finie, rien n'est annoncé ; voulu, une région live n'annonce que les changements et la ligne reste lisible.
+- Nit, low, revue, corrigé : une exécution terminée avant sa première étape n'était pas annoncée.
+- Nit, low, second avis, rejeté : phrases au présent sous « Étape N passée » ; elles décrivent l'étape, comme dans la maquette, et cet état ne dure qu'entre deux étapes.
+- Nit, low, revue, corrigé : en allemand, « Sie werden in Abschnitte zerlegt » se lisait « Vous êtes découpé ».
+- Nit, low, second avis, rejeté : les tests node sont joués par la CI sous Linux et sous Windows (durées publiées par le run 52584566258, groupe 4). Ils échouent désormais, au lieu d'être sautés, si node manque en CI.
+- Nit, low, second avis, rejeté : captures, diff net nul vérifié.
+- Pre-existing, low : à 390 px, « 1 Construire » déborde de 235 px par le schéma d'architecture (`#rag-arch`), avec ou sans la ligne de S36.
+- Complexité : 0 constat.

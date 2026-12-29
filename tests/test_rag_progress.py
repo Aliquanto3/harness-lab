@@ -193,8 +193,10 @@ def test_a_run_cut_short_names_the_step_under_way_and_an_early_end_is_announced(
         ],
     )
     assert started["line"] == "Exécution en cours : 10 étapes" and started["live"] == ""
-    assert early["line"] == early["live"] == (
-        "Exécution interrompue avant la première des 10 étapes, sans raison annoncée."
+    assert (
+        early["line"]
+        == early["live"]
+        == ("Exécution interrompue avant la première des 10 étapes, sans raison annoncée.")
     )
     assert during["line"] == (
         "Exécution interrompue pendant l'étape 8 sur 10 : Reranking, sans raison annoncée."

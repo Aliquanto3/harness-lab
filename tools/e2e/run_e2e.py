@@ -18694,6 +18694,20 @@ def _rag_lab_discover(r: Run) -> None:
         "retour sur Découvrir : la liste n'est pas redessinée quand rien n'a changé",
     )
 
+    # S36: the list of files unreadable, then read again by « Réessayer ».
+    page.route("**/api/rag_lab/corpus", lambda route: route.abort())
+    _open_discover(r)
+    retry = page.locator("#rag-disc-retry")
+    expect(retry).to_be_visible(timeout=5000)
+    failed = page.locator("#rag-disc-error").is_visible() and retry.inner_text() == "Réessayer"
+    page.unroute("**/api/rag_lab/corpus")
+    retry.click()
+    expect(files).to_have_count(27, timeout=10_000)
+    r.check(
+        failed and retry.is_hidden() and page.locator("#rag-disc-error").is_hidden(),
+        "liste des fichiers non lue : l'erreur et « Réessayer », qui la relit",
+    )
+
     # The two other languages: their texts, and the marked passage found in the translated file.
     if r.state().get("language_locked"):  # a conversation of an earlier scenario
         r.goto_app()
@@ -21586,6 +21600,25 @@ def _rag_lab_views(r: Run) -> None:
         "S36 : un échec dit l'étape et la raison, jamais « Terminé »",
         line.inner_text(),
     )
+
+    # S36: « Arrêter » during the tenth step, whose answer the fake model writes slowly.
+    page.fill("#rag-question", f"{RAG_LAB_QUESTION} [lent]")
+    seq = r.ev.mark()
+    page.locator("#rag-run").click()
+    expect(line).to_have_text("Étape 10 sur 10, en cours : Generation", timeout=60_000)
+    during = page.inner_text("#rag-progress")
+    page.locator("#rag-stop").click()
+    r.ev.wait("rag_lab_run_ended", seq, lambda p: p["status"] == "cancelled", 30)
+    expect(line).to_have_text(re.compile("^Arrêtée à l'étape 10 sur 10 : Generation\\. .+"))
+    r.check(
+        "chargé en mémoire" not in during
+        and live.inner_text() == line.inner_text()
+        and page.locator("#rag-progress .is-failed").count() == 1
+        and "Terminé" not in page.inner_text("#rag-progress"),
+        "S36 : « Arrêter » dit l'étape et la raison, annoncé, jamais « Terminé »",
+        f"{line.inner_text()!r} · {live.inner_text()!r} · {during!r}",
+    )
+    r.wait_idle()
     page.fill("#rag-question", RAG_LAB_QUESTION)
 
     # S23: a chain stopped at its eighth step of ten: « 8 / 10 », ▶ greyed with its reason;
