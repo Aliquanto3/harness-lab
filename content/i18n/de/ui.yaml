@@ -1551,6 +1551,14 @@ main:
     leads_out: "Klick: seine ausgehenden Daten in Orchestrierung"
 
 llm:
+  tabs:
+    label: "Unter-Reiter der LLM-Werkstatt"
+    inside: "Im Modell"
+    inside_hint: "1 Eingabe, 2 Transformation, 3 Ausgabe, 4 Generierung"
+    around: "Rund ums Modell"
+    around_hint: "Vor und nach der Berechnung: laden, lesen, nachdenken, formatieren"
+    around_intro: "Sie haben die Berechnung gesehen. Hier folgt, was davor passiert, und dann, was der Harness zusätzlich verlangen kann. Diese Schritte nutzen Ihr aktives Modell."
+    format_title: "Das Format vorgeben"
   page_title: "HarnessLab — LLM-Werkstatt"
   token_list: "Tokens des Textes"
   generated_list: "Erzeugte Tokens"

@@ -161,7 +161,7 @@ def test_the_composer_reason_is_a_status_linked_to_its_field():
 
 def test_the_embedding_table_never_says_unknown_rows_by_unknown():
     """claude-code-84: both figures or no line."""
-    source = _js("llm.js")
+    source = _js("llm-transfo.js")
     assert "if (figures.vocab_size && figures.embedding_length) {" in source
     assert source.count('label("table_rows_text"') == 1
 

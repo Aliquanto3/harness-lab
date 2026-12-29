@@ -291,7 +291,7 @@ def _web(session) -> TestClient:
 def test_routes_answer_refuse_and_validate():
     session = booted_session(SpecialEngine())
     client = _web(session)
-    for path in ("/llm", "/static/llm.js", "/static/llm.css"):
+    for path in ("/llm", "/static/llm.js", "/static/llm-transfo.js", "/static/llm.css"):
         assert client.get(path).status_code == 200, path
     lab = client.get("/api/llm_lab").json()
     assert lab["content"]["title_text"] == "Atelier LLM : l'intérieur du modèle"
@@ -2531,3 +2531,31 @@ def test_primer_block_labels_in_french():
     assert primer.see_label_text == "Ce que vous allez voir"
     assert primer.do_label_text == "À faire"
     assert primer.remember_label_text == "À retenir"
+
+
+# ---------- S4: the two sub-tabs ----------
+
+
+def _ids_of_panel(page: str, panel: str, next_marker: str) -> list[str]:
+    body = page.split(f'id="{panel}"', 1)[1].split(next_marker, 1)[0]
+    return re.findall(r'<section[^>]*\bid="((?:stage|sec)-[a-z]+)"', body)
+
+
+def test_the_two_sub_tabs_hold_their_sections_in_order():
+    """S4: 1-4 in « Dans le modèle » (shown), A-D in « Autour du modèle » (hidden)."""
+    page = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    inside = _ids_of_panel(page, "llm-panel-inside", 'id="llm-panel-around"')
+    around = _ids_of_panel(page, "llm-panel-around", "</main>")
+    assert inside == ["stage-input", "stage-transfo", "stage-output", "sec-generation"]
+    assert around == ["sec-loading", "sec-reading", "sec-reasoning", "sec-structured"]
+    assert re.findall(r'class="llm-stage-num" aria-hidden="true">(\w)<', page) == ["1", "2", "3"]
+    assert re.findall(r'class="llm-step" aria-hidden="true">(\w)<', page) == list("4ABCD")
+    assert re.search(r'id="llm-tab-inside"[^>]*aria-selected="true"', page)
+    assert re.search(r'id="llm-tab-around"[^>]*aria-selected="false"', page)
+    assert re.search(r'id="llm-panel-around"[^>]*\bhidden\b', page)
+    assert not re.search(r'id="llm-panel-inside"[^>]*\bhidden\b', page)
+
+
+def test_each_sub_tab_has_its_address():
+    js = (_STATIC_DIR / "llm.js").read_text(encoding="utf-8")
+    assert 'const TAB_HASH = { inside: "#dans-le-modele", around: "#autour-du-modele" };' in js

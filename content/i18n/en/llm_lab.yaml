@@ -324,7 +324,7 @@ stages:
     running_text: "The engine is drawing a token…"
     reading_text: "The engine is reading the next token's probabilities, drawing none…"
     end_text: "The engine drew its end token: for it, the text stops here. Nothing to add."
-    raw_text: "Here, the engine reads the text as is, without the chat template: it continues it. “Generate” (section 6) reads it as a message and answers it."
+    raw_text: "Here, the engine reads the text as is, without the chat template: it continues it. “Generate” (stage 4) reads it as a message and answers it."
     limit_text: "64 tokens added at most: remove one, or change the text."
     step_token_text: "Candidates of the token the engine drew: {texte}."
     help_text: "What this setting does"
@@ -509,7 +509,7 @@ candidates:
     of being drawn among those that remain.
 
 # Story 5 of 2026-09-30: the live distribution (stage 3 since lot 6), the A/B comparison
-# (section 6), the diagram of the window (section 5).
+# (stage 4), the diagram of the window (section B).
 distribution:
   title_text: "What the settings do to the candidates"
   intro_text: >-
@@ -518,8 +518,8 @@ distribution:
     drawn, without a new generation. The model probability does not move.
   empty_text: >-
     Draw the next token, below. Generate an answer with “Show the candidate tokens” ticked
-    (section 6): the candidates of its first token will appear here too.
-  token_text: "Token {index} of the last generation (A for a comparison): {texte}. Click another chip in section 6 to choose it."
+    (stage 4): the candidates of its first token will appear here too.
+  token_text: "Token {index} of the last generation (A for a comparison): {texte}. Click another chip in stage 4 to choose it."
   probability_text: "Model probability"
   chance_text: "Chance of being drawn"
   dropped_text: "discarded"

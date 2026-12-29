@@ -2084,3 +2084,21 @@ body.llm-page {
 .llm-primer-block {
   margin: 0 0 var(--spacing-1);
 }
+
+/* ---------- S4: the two sub-tabs (the common `.tabs` of pages.css), each with its sentence ---------- */
+
+.llm-tabs [role="tab"] {
+  flex: 1 1 20rem;
+  text-align: left;
+}
+
+.llm-tab-name,
+.llm-tab-hint {
+  display: block;
+}
+
+.llm-tab-hint {
+  font-weight: 400;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+}

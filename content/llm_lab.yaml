@@ -331,7 +331,7 @@ stages:
     running_text: "Le moteur tire un token…"
     reading_text: "Le moteur lit les probabilités du token suivant, sans en tirer…"
     end_text: "Le moteur a tiré son token de fin : pour lui, le texte s'arrête là. Rien à ajouter."
-    raw_text: "Ici, le moteur lit le texte tel quel, sans gabarit de chat : il le prolonge. « Générer » (section 6) le lit comme un message et y répond."
+    raw_text: "Ici, le moteur lit le texte tel quel, sans gabarit de chat : il le prolonge. « Générer » (étape 4) le lit comme un message et y répond."
     limit_text: "64 tokens ajoutés au plus : retirez-en un, ou changez le texte."
     step_token_text: "Candidats du token tiré par le moteur : {texte}."
     help_text: "Ce que fait ce réglage"
@@ -531,7 +531,7 @@ candidates:
     d'être tiré entre ceux qui restent.
 
 # Story 5 du 2026-09-30 : la distribution vivante (étape 3 depuis le lot 6), la
-# comparaison A/B (section 6), le schéma de la fenêtre (section 5).
+# comparaison A/B (étape 4), le schéma de la fenêtre (section B).
 distribution:
   title_text: "Ce que les réglages font aux candidats"
   intro_text: >-
@@ -540,8 +540,8 @@ distribution:
     génération. La probabilité du modèle, elle, ne bouge pas.
   empty_text: >-
     Tirez le token suivant, ci-dessous. Générez une réponse avec « Montrer les tokens
-    candidats » coché (section 6) : les candidats de son premier token apparaîtront aussi ici.
-  token_text: "Token {index} de la dernière génération (A pour une comparaison) : {texte}. Cliquez sur une autre puce de la section 6 pour la choisir."
+    candidats » coché (étape 4) : les candidats de son premier token apparaîtront aussi ici.
+  token_text: "Token {index} de la dernière génération (A pour une comparaison) : {texte}. Cliquez sur une autre puce de l'étape 4 pour la choisir."
   probability_text: "Probabilité du modèle"
   chance_text: "Chance d'être tiré"
   dropped_text: "écarté"

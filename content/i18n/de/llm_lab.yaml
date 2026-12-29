@@ -326,7 +326,7 @@ stages:
     running_text: "Die Engine zieht ein Token…"
     reading_text: "Die Engine liest die Wahrscheinlichkeiten des nächsten Tokens, ohne eines zu ziehen…"
     end_text: "Die Engine hat ihr End-Token gezogen: für sie endet der Text hier. Nichts anzuhängen."
-    raw_text: "Hier liest die Engine den Text so, wie er ist, ohne Chat-Vorlage: sie setzt ihn fort. „Generieren“ (Abschnitt 6) liest ihn als Nachricht und antwortet darauf."
+    raw_text: "Hier liest die Engine den Text so, wie er ist, ohne Chat-Vorlage: sie setzt ihn fort. „Generieren“ (Stufe 4) liest ihn als Nachricht und antwortet darauf."
     limit_text: "Höchstens 64 angehängte Tokens: entfernen Sie eines oder ändern Sie den Text."
     step_token_text: "Kandidaten des von der Engine gezogenen Tokens: {texte}."
     help_text: "Was diese Einstellung tut"
@@ -514,7 +514,7 @@ candidates:
     Temperatur die Chance, gezogen zu werden, unter den verbleibenden neu.
 
 # Story 5 vom 2026-09-30: die lebendige Verteilung (Stufe 3 seit Lot 6), der A/B-Vergleich
-# (Abschnitt 6), das Schema des Fensters (Abschnitt 5).
+# (Stufe 4), das Schema des Fensters (Abschnitt B).
 distribution:
   title_text: "Was die Einstellungen mit den Kandidaten machen"
   intro_text: >-
@@ -524,9 +524,9 @@ distribution:
     Modells bewegt sich nicht.
   empty_text: >-
     Ziehen Sie das nächste Token, unten. Erzeugen Sie eine Antwort mit aktiviertem
-    „Kandidaten-Tokens zeigen“ (Abschnitt 6): Die Kandidaten ihres ersten Tokens erscheinen
+    „Kandidaten-Tokens zeigen“ (Stufe 4): Die Kandidaten ihres ersten Tokens erscheinen
     auch hier.
-  token_text: "Token {index} der letzten Generierung (A bei einem Vergleich): {texte}. Klicken Sie auf einen anderen Chip in Abschnitt 6, um ihn zu wählen."
+  token_text: "Token {index} der letzten Generierung (A bei einem Vergleich): {texte}. Klicken Sie auf einen anderen Chip in Stufe 4, um ihn zu wählen."
   probability_text: "Wahrscheinlichkeit des Modells"
   chance_text: "Chance, gezogen zu werden"
   dropped_text: "verworfen"
