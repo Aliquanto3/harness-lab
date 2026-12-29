@@ -404,3 +404,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:32 · S24 · dev · arrêt sur un refus de lecture dû à un chemin relatif (dossier protégé des poids visé par erreur) ; portée de la règle vérifiée : src/harness_lab/models n’est pas visé ; consigne corrigée, reprise · 64730d70
 - 2026-12-29 22:34 · S30 · CI · verte · 01564683
 - 2026-12-29 22:34 · S30 · fusion · PR #362 MERGED · 655ba7e0
+- 2026-12-29 22:34 · Z6 · dev · lancé (Sonnet), hl-w2 : défauts RAG et Sécurité relevés pendant le run · 655ba7e0
