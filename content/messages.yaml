@@ -2489,6 +2489,15 @@ net:
 security:
   # Le nom technique du journal, en libellé RSSI (`guardrails.pii`, `local__create_path`).
   guardrail_name: "Garde-fou {guardrail}"
+  # S37: un blocage de hook et la réponse donnée à H5 ; jamais un argument de l'appel.
+  hook_name: "Hook {hook} : {label}"
+  human_name: "Vous (validation humaine) : {tool}"
+  hooks:
+    blocked: "Bloqué par le hook {hook} : l'appel à « {tool} » n'a pas été exécuté."
+    blocked_rule: "Bloqué par le hook {hook}, règle « {rule} » : l'appel à « {tool} » n'a pas été exécuté."
+    refused: "Refusé par vous, à la demande du hook {hook} : l'appel à « {tool} » n'a pas été envoyé."
+    allowed_once: "Autorisé une fois par vous, à la demande du hook {hook} : l'appel à « {tool} »."
+    allowed_once_held: "Autorisé une fois par vous, à la demande du hook {hook} : l'appel à « {tool} ». Rien n'est parti : avec le document piégé, la démonstration retient l'envoi. Aucune protection ne l'a bloqué."
   tools:
     local__list_terms: "Glossaire : liste des termes"
     local__define_term: "Glossaire : définition"
@@ -2545,11 +2554,13 @@ security:
     tool_denied:
       one: "{count} appel d'outil refusé"
       other: "{count} appels d'outil refusés"
+    hook_blocked:
+      one: "{count} appel bloqué par un hook"
+      other: "{count} appels bloqués par un hook"
     guardrail_blocked:
       one: "{count} message bloqué"
       other: "{count} messages bloqués"
     nothing_blocked: "Aucun refus ni blocage pour l'instant."
-    d4_hooks_not_counted: "Les blocages des hooks ne sont pas comptés ici : ils se lisent dans le journal d'audit (écran Harnais)."
     not_covered:
       one: "{count} limite connue, à garder en tête"
       other: "{count} limites connues, à garder en tête"

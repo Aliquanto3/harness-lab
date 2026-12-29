@@ -80,6 +80,38 @@ def test_security_state_computes_the_question_cards_from_policy_and_journal(loop
     session.close()
 
 
+def test_a_scenario_result_has_three_states_and_ignores_a_demonstration():
+    journal = SecurityJournal()
+    assert journal.scenario_result("a") == ("not_played", [])
+    journal.mark_played("a")
+    journal.record("mcp_tool", "x", "allow", "ok", scenario="a")
+    journal.record("guardrail", "guardrails.pii", "masked", "m", scenario="a")
+    journal.record("guardrail", "guardrails.injection", "blocked", "d", counted=False, scenario="a")
+    journal.record("mcp_tool", "x", "deny", "outside any scenario")
+    assert journal.scenario_result("a") == ("played", [])
+
+    journal.record("hook", "hooks.h1", "blocked", "h", scenario="a")
+    journal.record("human", "fetch_page", "deny", "v", scenario="a")
+    journal.record("hook", "hooks.h1", "blocked", "h", scenario="a")
+
+    assert journal.scenario_result("a") == (
+        "blocked",
+        [
+            {"source": "hook", "name": "hooks.h1", "decision": "blocked", "count": 2},
+            {"source": "human", "name": "fetch_page", "decision": "deny", "count": 1},
+        ],
+    )
+    assert journal.scenario_result("b") == ("not_played", [])
+    assert journal.counts() == {
+        "total": 7,
+        "allow_once_count": 0,
+        "tool_denied_count": 2,
+        "guardrail_blocked_count": 0,
+        "hook_blocked_count": 2,
+        "denied_count": 4,
+    }
+
+
 def test_question_cards_keep_the_session_count_past_the_journal_window(loop):  # noqa: F811
     """The journal keeps 500 entries; the cards and the bar count the whole session."""
     session = mcp_session(loop)
@@ -108,6 +140,21 @@ def test_security_event_carries_the_entry_rank_and_the_session_counters(loop):  
     assert event.payload["allow_once_count"] == 1
     assert event.payload["tool_denied_count"] == 1
     assert event.payload["label_text"] == "GitHub : fusion de PR"
+    session.close()
+
+
+def test_the_policy_refusal_after_the_user_agreed_keeps_its_own_line(loop):  # noqa: F811
+    """S37: only the policy's agreement is left out after an « Autoriser » given to H5."""
+    session = mcp_session(loop)
+    session._human_allowed = True
+    session._mcp_conversation_policy("local__define_term")
+    with pytest.raises(ToolError):
+        session._mcp_conversation_policy("github__merge_pull_request")
+    session._human_allowed = False
+    session._mcp_conversation_policy("local__define_term")
+
+    lines = [(e["name"], e["decision"]) for e in session.security_journal_entries()]
+    assert lines == [("github__merge_pull_request", "deny"), ("local__define_term", "allow")]
     session.close()
 
 
