@@ -967,6 +967,11 @@ body.rag-page {
   white-space: normal;
 }
 
+/* The template's `display` would otherwise beat `hidden` (« Réessayer » once the files are read). */
+.rag-button-secondary[hidden] {
+  display: none;
+}
+
 /* ---------- every step in detail (folded under the views), one rag-stage-card each ---------- */
 
 .rag-run-summary {
@@ -2585,3 +2590,21 @@ body.rag-page {
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink);
 }
+
+/* S36: where the chain stands, above the views. */
+.rag-progress { display: grid; gap: 4px; margin: 12px 0; }
+.rag-progress p { margin: 0; overflow-wrap: anywhere; }
+/* A line kept for each, empty or not: the views below do not move at each step. */
+.rag-progress-say, .rag-progress-notes { min-height: 1.5em; }
+/* On a narrow page the sentences wrap: the room is kept for the whole block. */
+@media (max-width: 700px) { .rag-progress { min-height: 14.5rem; align-content: start; } }
+.rag-progress-line { font-size: 1.15rem; font-weight: 600; }
+.rag-progress-bar { display: flex; gap: 4px; }
+.rag-progress-bar span { flex: 1; height: 10px; border: 1px solid var(--color-line-strong); border-radius: 3px; }
+.rag-progress-bar .is-done { background: var(--color-state-ok); border-color: var(--color-state-ok); }
+.rag-progress-bar .is-current { background: var(--color-primary); border-color: var(--color-primary); }
+.rag-progress-bar .is-failed { background: var(--color-danger); border-color: var(--color-danger); }
+.rag-progress-bar .is-skipped { border-style: dashed; }
+.rag-progress-phases { font-size: 0.85rem; color: var(--color-ink-soft); }
+.rag-progress[data-state="failed"] .rag-progress-line,
+.rag-progress[data-state="interrupted"] .rag-progress-line { color: var(--color-danger); }
