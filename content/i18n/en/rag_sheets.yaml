@@ -2,15 +2,26 @@
 
 texts:
   title_text: Component and architecture sheets
-  hint_text: 'For each component or architecture: what it is for, what it costs, what the literature says, and for an architecture its compliance risks on seven axes.'
+  hint_text: "One sheet per component and per architecture. Click to open it over the page."
   banner_text: Educational grid, not legal advice; to be reviewed with your organisation's legal counsel or DPO.
   levels_note_text: 'Exposure levels: proposal, to be reviewed.'
   level_hint_text: 'The level states an exposure (low: little exposed, high: very exposed), never a compliance verdict.'
   bench_empty_text: Not measured yet
   upcoming_text: architecture coming to the workshop
   pending_text: 'Sheets to come: {kinds}'
-  components_title_text: Components
-  architectures_title_text: Architectures
+  families:
+    architectures: "Architectures"
+    prepare: "Preparing the documents"
+    question: "Understanding the question"
+    search: "Searching and sorting"
+    prompt: "Building the prompt"
+    answer: "Answering and checking"
+    agents: "Around agents"
+  filter_label_text: "Filter the sheets"
+  filter_placeholder_text: "Filter, for example graph"
+  count_text: "Sheets found: {n}"
+  none_text: "No sheet matches the filter."
+  close_text: "Close"
   list_label_text: Available sheets
   first_reads_title_text: "Read these first"
   first_reads_hint_text: "Three sheets to understand the rest: the starting point, the usual choice, and the alternative with no search."

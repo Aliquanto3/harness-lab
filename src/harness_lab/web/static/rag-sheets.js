@@ -8,7 +8,10 @@ import { t } from "./i18n.js";
 import { $, el, registerTab } from "./rag.js";
 import { whileLoading } from "./rag-loading.js";
 
-const sh = { body: null, current: null, asked: 0 };
+// S31: a grid by family with a filter; a sheet opens in a dialog over the page, from this tab,
+// from another one (`openSheet`) or from an address `#sheets/<type>/<id>`.
+const sh = { body: null, loading: null, asked: 0, opener: null, key: null, scroll: null, leaving: false };
+const DIRECT = /^#sheets\/(component|architecture|art)\/([\w.]+)$/;
 
 const fill = (template, values = {}) => String(template ?? "").replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 
@@ -27,17 +30,22 @@ async function getJson(url) {
   }
 }
 
-async function load() {
+// One request at a time: the tab and `openSheet` may both ask.
+function load() {
+  sh.loading ??= fetchListing().finally(() => (sh.loading = null));
+  return sh.loading;
+}
+
+async function fetchListing() {
   const body = await getJson("/api/rag_lab/sheets");
   if (!body) {
-    $("rag-sh-sheet").replaceChildren(el("p", "rag-note", t("rag.sheets_error"))); // the tab retries when reopened
+    $("rag-sh-list").replaceChildren(el("p", "rag-note", t("rag.sheets_error"))); // the tab retries when reopened
     return;
   }
   sh.body = body;
   drawChrome();
   drawList();
-  if (sh.current) await open(sh.current.type, sh.current.id);
-  else $("rag-sh-sheet").replaceChildren();
+  applyFilter();
 }
 
 function drawChrome() {
@@ -45,52 +53,203 @@ function drawChrome() {
   $("rag-sh-title").textContent = tx("title_text");
   $("rag-sh-hint").textContent = tx("hint_text");
   $("rag-sh-list").setAttribute("aria-label", tx("list_label_text"));
+  $("rag-sh-filter").setAttribute("aria-label", tx("filter_label_text"));
+  $("rag-sh-filter").placeholder = tx("filter_placeholder_text");
+  $("rag-sh-close").textContent = tx("close_text");
 }
 
-function entry(type, id, label, extra) {
-  const button = el("button", "rag-sh-entry", label);
+// Every sheet of the listing: what its button says, and the family it is filed in.
+function allSheets() {
+  const { architectures, components, state_of_art: art } = sh.body;
+  // Two components may bear one name (the decision API): their stage then tells them apart.
+  const names = components.map((c) => c.label_text);
+  return [
+    ...architectures.map((a) => ({
+      type: "architecture",
+      id: a.id,
+      family: a.family,
+      label: a.label_text,
+      first: a.first_read_text,
+      upcoming: a.available ? "" : tx("upcoming_text", { story: a.story }),
+    })),
+    ...components.map((c) => ({
+      type: "component",
+      id: c.key,
+      family: c.family,
+      label: c.label_text,
+      kind: c.kind_label_text,
+      stage: names.indexOf(c.label_text) === names.lastIndexOf(c.label_text) ? "" : c.kind_label_text,
+    })),
+    ...(art?.sheets ?? []).map((a) => ({ type: "art", id: a.id, family: a.family, label: a.title_text })),
+  ];
+}
+
+// Without accents nor case (« memoire » finds « Mémoire »).
+const fold = (value) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/ß/g, "ss")
+    .replace(/œ/g, "oe")
+    .replace(/’/g, "'");
+
+function entry(sheet, familyLabel) {
+  const button = el("button", "rag-sh-entry", sheet.label);
   button.type = "button";
-  button.dataset.sheetType = type;
-  button.dataset.sheetId = id;
-  button.setAttribute("aria-pressed", String(sh.current?.type === type && sh.current?.id === id));
-  if (extra) button.append(" ", el("span", "rag-badge", extra));
-  button.addEventListener("click", () => open(type, id));
+  button.dataset.sheetType = sheet.type;
+  button.dataset.sheetId = sheet.id;
+  button.dataset.search = fold([sheet.label, sheet.kind ?? "", familyLabel].join(" "));
+  button.setAttribute("aria-haspopup", "dialog");
+  if (sheet.stage) button.append(" ", el("span", "rag-sh-stage", sheet.stage));
+  if (sheet.first) button.append(" ", el("span", "rag-badge rag-sh-first-mark", tx("first_reads_title_text")));
+  if (sheet.upcoming) button.append(" ", el("span", "rag-badge", sheet.upcoming));
+  button.addEventListener("click", () => openSheet(sheet.type, sheet.id, { opener: button }));
   return button;
 }
 
 function drawList() {
-  const list = $("rag-sh-list");
-  // F3: three sheets « to read first », each with its reason; they leave the architectures group below.
-  const first = sh.body.architectures.filter((a) => a.first_read_text);
-  list.replaceChildren(el("h3", "rag-sh-group", tx("first_reads_title_text")), el("p", "rag-sh-why", tx("first_reads_hint_text")));
-  const firstBox = el("div", "rag-sh-entries rag-sh-first");
-  for (const a of first) {
-    const item = el("div", "rag-sh-first-item");
-    item.append(entry("architecture", a.id, a.label_text), el("p", "rag-sh-why", a.first_read_text));
-    firstBox.append(item);
+  const sheets = allSheets();
+  const nodes = [];
+  for (const family of sh.body.families) {
+    const group = el("div", "rag-sh-family");
+    group.dataset.family = family.id;
+    group.append(el("h3", "rag-sh-group", family.label_text));
+    for (const sheet of sheets.filter((x) => x.family === family.id)) group.append(entry(sheet, family.label_text));
+    nodes.push(group);
   }
-  list.append(firstBox, el("h3", "rag-sh-group", tx("components_title_text")));
-  const components = el("div", "rag-sh-entries");
-  for (const c of sh.body.components) components.append(entry("component", c.key, `${c.kind_label_text} : ${c.label_text}`));
-  list.append(components);
-  if (sh.body.pending_text) list.append(el("p", "rag-note", sh.body.pending_text)); // empty since story 19b
-  list.append(el("h3", "rag-sh-group", tx("architectures_title_text")));
-  const archs = el("div", "rag-sh-entries");
-  for (const a of sh.body.architectures.filter((x) => !x.first_read_text)) {
-    archs.append(entry("architecture", a.id, a.label_text, a.available ? null : tx("upcoming_text", { story: a.story })));
+  if (sh.body.pending_text) nodes.push(el("p", "rag-note", sh.body.pending_text)); // empty since story 19b
+  $("rag-sh-list").replaceChildren(...nodes);
+}
+
+function applyFilter() {
+  if (!sh.body) return;
+  const wanted = fold($("rag-sh-filter").value.trim());
+  let found = 0;
+  for (const group of $("rag-sh-list").querySelectorAll(".rag-sh-family")) {
+    let here = 0;
+    for (const button of group.querySelectorAll(".rag-sh-entry")) {
+      button.hidden = !button.dataset.search.includes(wanted);
+      if (!button.hidden) here += 1;
+    }
+    group.hidden = here === 0;
+    found += here;
   }
-  list.append(archs);
-  const art = sh.body.state_of_art; // G4: short state-of-the-art sheets, drawn from the listing itself
-  if (art) {
-    list.append(el("h3", "rag-sh-group", art.group_title_text));
-    const arts = el("div", "rag-sh-entries");
-    for (const a of art.sheets) arts.append(entry("art", a.id, a.title_text));
-    list.append(arts);
+  const said = found ? tx("count_text", { n: found }) : tx("none_text");
+  $("rag-sh-count").textContent = wanted ? said : "";
+}
+
+const buttonOf = (type, id) =>
+  $("rag-sh-list").querySelector(`.rag-sh-entry[data-sheet-type="${CSS.escape(type)}"][data-sheet-id="${CSS.escape(id)}"]`);
+
+/** Opens a sheet over the page, whatever the tab: the one path of every caller. Closing it gives
+ * the focus and the scroll back to `opener`; `direct` (an address) has no place to go back to. */
+export async function openSheet(type, id, { opener = document.activeElement, direct = false } = {}) {
+  if (!sh.body) await load();
+  if (!sh.body) return;
+  const dialog = $("rag-sh-dialog");
+  const found = allSheets().find((x) => x.type === type && x.id === id);
+  if (!dialog.open) {
+    sh.opener = opener;
+    sh.key = { type, id };
+    sh.scroll = direct ? null : [window.scrollX, window.scrollY];
   }
+  dialog.setAttribute("aria-label", found?.label ?? tx("error_text"));
+  const box = $("rag-sh-sheet");
+  box.replaceChildren();
+  delete box.dataset.sheet;
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  sh.asked += 1; // cancels an answer still on its way
+  const asked = sh.asked;
+  let nodes;
+  if (type === "art") {
+    const art = sh.body.state_of_art;
+    const sheet = art?.sheets.find((s) => s.id === id);
+    nodes = sheet ? artNodes(art, sheet) : null;
+  } else {
+    const sheet = await whileLoading(box, () => getJson(`/api/rag_lab/sheets/${type}/${encodeURIComponent(id)}`));
+    if (asked !== sh.asked) return;
+    nodes = sheet && (type === "component" ? componentNodes(sheet) : architectureNodes(sheet));
+  }
+  if (nodes && found?.first) nodes.splice(1, 0, firstRead(found.first));
+  box.dataset.sheet = `${type}.${id}`;
+  box.replaceChildren(...(nodes || [el("p", "rag-note", tx("error_text"))]));
+}
+
+// F3: why this sheet is one to read first.
+function firstRead(reason) {
+  const node = el("div", "rag-sh-first-read");
+  const line = el("p");
+  line.append(el("span", "rag-badge", tx("first_reads_title_text")), " ", reason);
+  node.append(line, el("p", "rag-note", tx("first_reads_hint_text")));
+  return node;
+}
+
+// Closed by the reader (Échap, the button, outside the sheet): back where it was opened from.
+function giveBack() {
+  const shown = (node) => node && node !== document.body && node.isConnected && node.getClientRects().length > 0;
+  const same = sh.key && buttonOf(sh.key.type, sh.key.id);
+  const home = [sh.opener, same].find(shown);
+  if (home && sh.scroll) {
+    home.focus({ preventScroll: true });
+    window.scrollTo(...sh.scroll);
+    return;
+  }
+  (home ?? $("rag-sh-filter")).focus(); // the filter hid the button, or an address opened the sheet
+}
+
+// Closed because the sheet leads elsewhere (a tab, a demonstration): the focus follows the link.
+function leave() {
+  const dialog = $("rag-sh-dialog");
+  if (!dialog.open) return;
+  sh.leaving = true;
+  dialog.close();
+}
+
+function wireDialog() {
+  const dialog = $("rag-sh-dialog");
+  $("rag-sh-filter").addEventListener("input", applyFilter);
+  $("rag-sh-close").addEventListener("click", () => dialog.close());
+  // Outside the sheet: the backdrop is the dialog itself. A selection dragged out does not close.
+  let pressedOutside = false;
+  dialog.addEventListener("pointerdown", (event) => (pressedOutside = event.target === dialog));
+  dialog.addEventListener("click", (event) => {
+    if (pressedOutside && event.target === dialog) dialog.close();
+  });
+  // Captured: the page is inert under a modal dialog, so it closes before the link acts.
+  dialog.addEventListener(
+    "click",
+    (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target.closest('a[href^="#"], .tab-go')) leave();
+    },
+    true,
+  );
+  window.addEventListener("hashchange", () => {
+    if (!location.hash.startsWith("#sheets")) leave();
+  });
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    sh.asked += 1;
+    if (location.hash.startsWith("#sheets/")) history.replaceState(null, "", "#sheets");
+    if (sh.leaving) sh.leaving = false;
+    else giveBack();
+  });
+}
+
+async function show() {
+  if (!sh.body) await load(); // the page reloads on a language change
+  const [, type, id] = DIRECT.exec(location.hash) ?? [];
+  if (sh.body && type) await openSheet(type, id, { opener: buttonOf(type, id), direct: true });
 }
 
 function artNodes(art, sheet) {
-  const nodes = [el("h3", "rag-sh-name", sheet.title_text), el("p", "", sheet.body_text)];
+  const nodes = [
+    el("h3", "rag-sh-name", sheet.title_text),
+    el("p", "rag-note", `${art.group_title_text}. ${art.hint_text}`),
+    el("p", "", sheet.body_text),
+  ];
   const facts = el("section", "rag-sh-block");
   facts.dataset.block = "art-facts";
   const list = el("ul", "rag-sh-source-list");
@@ -113,38 +272,6 @@ function artNodes(art, sheet) {
   }
   nodes.push(el("p", "rag-note", `${art.consulted_label_text} ${art.consulted_on}`));
   return nodes;
-}
-
-async function open(type, id) {
-  if (type === "art") return openArt(id);
-  sh.asked += 1;
-  const asked = sh.asked;
-  const sheet = await whileLoading($("rag-sh-sheet"), () => getJson(`/api/rag_lab/sheets/${type}/${encodeURIComponent(id)}`));
-  if (asked !== sh.asked) return;
-  sh.current = { type, id };
-  for (const button of $("rag-sh-list").querySelectorAll(".rag-sh-entry")) {
-    button.setAttribute("aria-pressed", String(button.dataset.sheetType === type && button.dataset.sheetId === id));
-  }
-  const box = $("rag-sh-sheet");
-  box.dataset.sheet = `${type}.${id}`;
-  if (!sheet) {
-    box.replaceChildren(el("p", "rag-note", tx("error_text")));
-    return;
-  }
-  box.replaceChildren(...(type === "component" ? componentNodes(sheet) : architectureNodes(sheet)));
-}
-
-function openArt(id) {
-  sh.asked += 1; // cancels an architecture or component answer still on its way
-  sh.current = { type: "art", id };
-  for (const button of $("rag-sh-list").querySelectorAll(".rag-sh-entry")) {
-    button.setAttribute("aria-pressed", String(button.dataset.sheetType === "art" && button.dataset.sheetId === id));
-  }
-  const art = sh.body.state_of_art;
-  const sheet = art?.sheets.find((s) => s.id === id);
-  const box = $("rag-sh-sheet");
-  box.dataset.sheet = `art.${id}`;
-  box.replaceChildren(...(sheet ? artNodes(art, sheet) : [el("p", "rag-note", tx("error_text"))]));
 }
 
 function block(key, ...children) {
@@ -306,6 +433,5 @@ function architectureNodes(sheet) {
   return nodes;
 }
 
-registerTab("sheets", {
-  show: () => (sh.body ? undefined : load()), // the page reloads on a language change
-});
+wireDialog();
+registerTab("sheets", { show });

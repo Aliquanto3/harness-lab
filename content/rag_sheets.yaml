@@ -8,15 +8,26 @@
 
 texts:
   title_text: Fiches de composant et d'architecture
-  hint_text: 'Pour chaque composant ou architecture : à quoi il sert, ce qu''il coûte, ce que dit la littérature, et pour une architecture ses risques de conformité sur sept axes.'
+  hint_text: "Une fiche par composant et par architecture. Cliquez pour l'ouvrir par-dessus la page."
   banner_text: Grille pédagogique, pas un avis juridique ; à examiner avec le juriste ou le DPO de votre organisation.
   levels_note_text: 'Niveaux d''exposition : proposition, à relire.'
   level_hint_text: 'Le niveau dit une exposition (faible : peu exposée, élevé : très exposée), jamais un verdict de conformité.'
   bench_empty_text: Pas encore mesuré
   upcoming_text: architecture à venir dans l'atelier
   pending_text: 'Fiches à venir : {kinds}'
-  components_title_text: Composants
-  architectures_title_text: Architectures
+  families:
+    architectures: "Architectures"
+    prepare: "Préparer les documents"
+    question: "Comprendre la question"
+    search: "Chercher et trier"
+    prompt: "Composer le prompt"
+    answer: "Répondre et vérifier"
+    agents: "Autour des agents"
+  filter_label_text: "Filtrer les fiches"
+  filter_placeholder_text: "Filtrer, par exemple graphe"
+  count_text: "Fiches trouvées : {n}"
+  none_text: "Aucune fiche ne correspond au filtre."
+  close_text: "Fermer"
   list_label_text: Fiches disponibles
   first_reads_title_text: "À lire en premier"
   first_reads_hint_text: "Trois fiches pour comprendre la suite : le point de départ, le choix courant, et l'alternative sans recherche."

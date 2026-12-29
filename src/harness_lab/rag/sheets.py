@@ -30,7 +30,27 @@ DEMO_OF_AXIS = {
     "rights": "rag-access-card",
     "injection": "rag-atk-title",
 }
-FIRST_READS = 3  # F3: the sheets put first in the list
+FIRST_READS = 3  # F3: the sheets « to read first », marked in the grid
+# S31: the families of the grid, in order (labels: `texts.families`). A component sheet takes the
+# family of its stage; the architecture and state-of-the-art sheets have their own.
+FAMILIES = ("architectures", "prepare", "question", "search", "prompt", "answer", "agents")
+ARCHITECTURE_FAMILY, ART_FAMILY = "architectures", "agents"
+FAMILY_OF_KIND = {
+    "chunking": "prepare",
+    "embedding": "prepare",
+    "vector_store": "prepare",
+    "query": "question",
+    "router": "question",
+    "vector_search": "search",
+    "lexical_search": "search",
+    "fusion": "search",
+    "rerank": "search",
+    "passage_filter": "search",
+    "context": "prompt",
+    "generation": "answer",
+    "grounding_check": "answer",
+    "fallback": "answer",
+}
 LocationClass = Literal["local", "cloud_eu", "secnumcloud", "outside_eu", "depends_on_provider"]
 
 
@@ -181,6 +201,7 @@ def listing(lang: str) -> dict[str, Any]:
         {
             "key": f"{kind}.{option}",
             "kind": kind,
+            "family": FAMILY_OF_KIND.get(kind, ""),  # empty: the content's test names it
             "kind_label_text": lab_content.stages[kind].label_text,
             "label_text": lab_content.options[kind][option].label_text,
         }
@@ -193,10 +214,12 @@ def listing(lang: str) -> dict[str, Any]:
     return {
         "lang": lang,
         "texts": texts,
+        "families": [{"id": f, "label_text": texts["families"][f]} for f in FAMILIES],
         "components": components,
         "architectures": [
             {
                 "id": a.id,
+                "family": ARCHITECTURE_FAMILY,
                 "label_text": info.architecture(a.id).label_text,
                 "available": a.id in lab.PRESETS,
                 "story": a.story,
@@ -204,7 +227,7 @@ def listing(lang: str) -> dict[str, Any]:
             }
             for a in content.architectures
         ],
-        "state_of_art": content.g4_state_of_art.model_dump(),
+        "state_of_art": _state_of_art(content),
         "pending": pending,
         "pending_text": (
             texts["pending_text"].format(kinds=", ".join(p["label_text"] for p in pending))
@@ -212,6 +235,12 @@ def listing(lang: str) -> dict[str, Any]:
             else ""
         ),
     }
+
+
+def _state_of_art(content: SheetsContent) -> dict[str, Any]:
+    art = content.g4_state_of_art.model_dump()
+    art["sheets"] = [{**sheet, "family": ART_FAMILY} for sheet in art["sheets"]]
+    return art
 
 
 def component(lang: str, key: str) -> dict[str, Any]:
