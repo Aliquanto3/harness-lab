@@ -35,9 +35,9 @@ Relevés sur un poste de 19 modèles Ollama, puis écrits en tests avant tout ch
 ## Vérification
 
 - Tests : `test_model_cards.py`, `test_model_catalog.py`, `test_starter_model.py`, `test_web_app.py`, `test_ui_texts.py`.
-- E2E : `diagnostic_accueil`, `diagnostic`, `model_catalog`, `cloud_catalog`, `local_server`, `model_switch`, `context_window`, `other_models`, `finitions_communes`.
+- E2E : `diagnostic_accueil`, `diagnostic`, `model_catalog`, `cloud_catalog`, `local_server`, `model_switch`, `context_window`, `other_models`, `finitions_communes`, `themes`, `projection_pages`, `clavier_lecteur`, `annex_language`.
 - Déjà en échec sur `main` : `model_catalog` (groupe « Réseau · Qwen » absent de la liste attendue) et `finitions_communes` (panneau des briques en projection).
 
 ## Reports
 
-Aucun.
+- `other_models`, contrôle J4 « téléchargement échoué » : un échec sur quatre passages, cause non cherchée.

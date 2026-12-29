@@ -11704,6 +11704,7 @@ def _models_window_then_network(r: Run) -> None:
     """German, at the width of the moment: « Sortieren nach : Fenster », then « Netzwerk »;
     the cloud cards only, by window in their group, the count right (AC of story 3)."""
     page = r.page
+    _close_detail(page)  # it covers the filters
     cards = _api_cards(r)
     network = sorted(c["id"] for c in cards if c["hosting"] == "network")
     page.select_option("#filter-sort", "window")
