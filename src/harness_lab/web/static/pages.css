@@ -3466,3 +3466,39 @@ body:has(> .detail-drawer:not([hidden])) > .d2-undo {
     var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
   pointer-events: none;
 }
+
+/* S13: « Installer » where an optional component is missing, on every page. */
+.install-button {
+  align-self: flex-start;
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-button);
+  color: var(--color-on-button);
+  border: 1px solid var(--color-button);
+  border-radius: var(--rounded-md);
+  font: inherit;
+  cursor: pointer;
+}
+
+.install-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.install-error {
+  color: var(--color-danger);
+}
+
+.install-source {
+  font-size: var(--typography-label-font-size);
+  color: var(--color-ink-soft);
+}
+
+.install-cause {
+  max-height: 10em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--typography-label-font-size);
+  color: var(--color-ink-soft);
+}

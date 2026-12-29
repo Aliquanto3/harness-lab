@@ -231,6 +231,13 @@ class GuardrailModeIntention(BaseModel):
     mode: str
 
 
+class InstallExtraIntention(BaseModel):
+    """S13: an extra's name, looked up in the closed list; nothing else is accepted."""
+
+    model_config = ConfigDict(extra="forbid")
+    extra: str
+
+
 class InstallPromptGuardIntention(BaseModel):
     """Story 13, CAP-5: the Hugging Face token Prompt Guard 2's download needs; never
     echoed back (AD-15)."""
@@ -2004,15 +2011,15 @@ def create_app(
             raise HTTPException(status_code=422, detail=t("web.unknown.guardrail_mode")) from None
         return {"accepted": True}
 
-    @app.post("/api/intentions/install_guardrails_extra")
-    def install_guardrails_extra() -> dict[str, object]:
-        """Story 13, class (b): `uv sync --extra guardrails --inexact` in the running
-        environment, no restart required when it can activate the brick live."""
+    @app.post("/api/intentions/install_extra")
+    def install_extra(intention: InstallExtraIntention) -> dict[str, object]:
+        """S13, class (b): `uv sync --extra <extra> --inexact` in the running environment,
+        for a name of the closed list only (`extras.EXTRAS_MB`)."""
         _diagnostic_class_b()
         try:
-            message_text = app_session.install_guardrails_extra()
+            message_text = app_session.install_extra(intention.extra)
         except KeyError:
-            raise HTTPException(status_code=404, detail=t("web.unknown.brick")) from None
+            raise HTTPException(status_code=404, detail=t("web.unknown.extra")) from None
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)

@@ -143,7 +143,7 @@ class SessionStatePayload(BaseModel):
     # `uv sync`, never interrupted midway); absent elsewhere.
     stoppable: bool | None = None
     # J7 review: during `download`, the `download_model` target in flight (`None` for a job
-    # without one, e.g. `uv sync`); absent elsewhere.
+    # without one); `extra:<name>` while an extra installs (S13); absent elsewhere.
     download_target: str | None = None
     # S20: during a « Tout télécharger », its position; absent elsewhere.
     download_batch: DownloadBatchProgress | None = None
@@ -603,6 +603,7 @@ class ModelCallEndedPayload(BaseModel):
     gco2e_max: float | None = None
     impact_method: Literal["ecologits", "codecarbon"] | None = None
     impact_note_text: str | None = None
+    impact_install: str | None = None  # S13: the extra whose absence leaves no footprint
     # Story 7 (CAP-7, « Mémoire de contexte »): the first generation's own prompt-cache reuse
     # on a `llama-server` engine (finops.md); absent when the server sent no `timings`. The
     # rate is absent too when that generation read under `READ_MIN_TOKENS` (no real rate).
@@ -876,6 +877,20 @@ class PermissionRuleRow(BaseModel):
     added: bool = False
 
 
+class ExtraInstall(BaseModel):
+    """S13: « Installer (n Mo) » for a missing optional component. `source_text` says where
+    it is downloaded from; `notice_text` says how the
+    last attempt ended (`cause_text`: the end of uv's output, without any secret); `restart`:
+    installed, but usable only after HarnessLab is launched again."""
+
+    extra: str
+    label_text: str
+    source_text: str | None = None
+    notice_text: str | None = None
+    cause_text: str | None = None
+    restart: bool = False
+
+
 class BrickState(BaseModel):
     """One brick card: its content, and `available`/`pending` as computed by the session."""
 
@@ -926,9 +941,8 @@ class BrickState(BaseModel):
     workshop_link: dict[str, str] | None = None
     # Story 5, `guardrails` brick only: one row per guardrail (mode switch, examples).
     guardrails: list[GuardrailCard] | None = None
-    # Story 13, `guardrails` brick only: a real « Installer » for its extra (pip packages),
-    # shown instead of the plain `reason_text` command while it is missing.
-    installable: bool = False
+    # S13: « Installer » while the brick's own extra is missing.
+    install: ExtraInstall | None = None
     # Spec v2-agents (L1; L3, L5, M1): the model choices of a card (sub-agent, routing, team
     # roles) and the chosen one (`ModelTarget.target_id`); `None` on the other cards.
     target_choices: list[TargetChoice] | None = None
@@ -955,6 +969,8 @@ class BricksChangedPayload(BaseModel):
     system_prompt: SystemPromptState
     # E1: the « Trio létal » card (`AppSession._trifecta_state`), recomputed at each change.
     trifecta: dict[str, Any] | None = None
+    # S13: « Installer » beside a local call's missing footprint; None once CodeCarbon is there.
+    greenops_install: ExtraInstall | None = None
 
 
 class ConversationClearedPayload(BaseModel):
@@ -1167,8 +1183,8 @@ class EffectAppliedPayload(BaseModel):
         "model_download",
         "model_download_stopped",
         "rag_index_write",
-        # Story 13: the brick's « Installer » (`uv sync --extra guardrails`), no secret in it.
-        "guardrails_extra_installed",
+        # S13: an « Installer » (`uv sync --extra X`), no secret in it.
+        "extra_installed",
     ]
     lines: list[str] = []
     # `memory_write` (story 14, AD-23): the change applied to `memory.json`.

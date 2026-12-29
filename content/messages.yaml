@@ -702,7 +702,7 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Sans modèle chargé, l'étape Contexte est sautée : l'option reste applicable, chargez un modèle pour que le modèle cherche lui-même."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Indisponible : le classifieur local n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
+    decision_extra: "Indisponible : le classifieur local n'est pas installé sur ce poste."
     lab_decision_absent: "Indisponible : fichiers du classifieur absents ({files} sous {folder}). Cliquez sur « Télécharger » dans cette étape en mode Composer, ou récupérez-les aux adresses déclarées dans harness-lab.toml ([rag_lab.decision.classifier])."
     filter_label: "Seuil sur le score du reranker ({model})"
     decision_cloud_label: "API de décision (OpenRouter, {model})"
@@ -1147,7 +1147,7 @@ greenops:
     electricity_mix_pe_world: facteur d'énergie primaire du mix mondial par défaut
     electricity_mix_wue_world: facteur d'eau du mix mondial par défaut
   local:
-    missing: "Empreinte locale indisponible : CodeCarbon n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
+    missing: "Empreinte locale indisponible : CodeCarbon n'est pas installé sur ce poste."
     refused: "Empreinte locale indisponible : {refusal}"
     not_loaded: "Empreinte locale indisponible : CodeCarbon n'a pas pu être chargé ({kind} : {cause}). Demandez à votre formateur de le réinstaller."
     not_started: "Empreinte non estimée : CodeCarbon n'a pas démarré ({kind})."
@@ -1165,7 +1165,7 @@ rag_lab:
   list_separator: " ; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "Export OTLP indisponible : l'extra otel n'est pas installé sur ce poste : demandez à votre formateur."
+    missing: "Export OTLP indisponible : l'extra otel n'est pas installé sur ce poste."
     unset: "Export OTLP non réglé : renseignez [otel] endpoint dans harness-lab.toml ou settings.json, puis redémarrez. Rien ne sort du poste."
     no_run: "Aucune exécution terminée à exporter."
     no_turn: "Aucun tour terminé à exporter."
@@ -1266,7 +1266,7 @@ rag_lab:
     router_before: "Étape « {stage} » : elle choisit les recherches à lancer, elle doit venir avant elles. Déplacez-la avant les recherches."
     filter_after: "Étape « {stage} » : elle trie une liste de passages, une recherche doit venir avant elle. Déplacez-la après les recherches."
     fallback_after_filter: "Étape « {stage} » : elle lit les passages gardés par l'étape « {filter} », qui doit venir avant elle. Ajoutez un filtre de passages, ou déplacez le repli après lui."
-  not_installed: "Indisponible : {library} n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
+  not_installed: "Indisponible : {library} n'est pas installé sur ce poste."
   folder_held: "Le dossier {folder} ne peut pas être supprimé ({error} : {cause}) : un autre programme le tient peut-être ouvert. Fermez-le, ou supprimez le dossier rag_lab HarnessLab arrêté."
   load_failed: "Le {noun} {model} n'a pas pu être chargé ({error} : {cause})."
   run:
@@ -2064,9 +2064,9 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  missing: "Non installé sur ce poste : demandez à votre formateur. La bibliothèque Headroom (headroom-ai {version}) est une dépendance optionnelle ; les autres briques fonctionnent sans elle."
+  missing: "Non installé sur ce poste. La bibliothèque Headroom (headroom-ai {version}) est une dépendance optionnelle ; les autres briques fonctionnent sans elle."
   unknown_version: inconnue
-  wrong_version: "Indisponible : headroom-ai {version} est installé sur ce poste, alors que HarnessLab a été vérifié hors ligne avec la version {pinned} seulement : demandez à votre formateur."
+  wrong_version: "Indisponible : headroom-ai {version} est installé sur ce poste, alors que HarnessLab a été vérifié hors ligne avec la version {pinned} seulement."
   tiktoken_missing: "Indisponible : la table de comptage de Headroom (tiktoken cl100k_base), livrée avec HarnessLab, est absente ({path}). HarnessLab ne la télécharge pas : restaurez ce fichier depuis le dépôt de HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) ou son archive, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
   tiktoken_altered: "Indisponible : la table de comptage de Headroom (tiktoken cl100k_base), livrée avec HarnessLab, est altérée (empreinte sha256 différente, souvent des fins de ligne converties) : {path}. HarnessLab ne la télécharge pas : restaurez ce fichier depuis le dépôt de HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) ou son archive, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
   variants:
@@ -2129,7 +2129,7 @@ compression:
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  missing: "Non installés sur ce poste : demandez à votre formateur. Les bibliothèques des garde-fous (onnxruntime, Presidio, spaCy) sont une dépendance optionnelle ; les autres briques fonctionnent sans elles."
+  missing: "Non installés sur ce poste. Les bibliothèques des garde-fous (onnxruntime, Presidio, spaCy) sont une dépendance optionnelle ; les autres briques fonctionnent sans elles."
   # Story 5 (CAP-5, CAP-6): the turn loop's verdicts (`AppSession._guardrail_check`) and the
   # brick's mode switches and « Essayer : … » buttons (`AppSession._guardrails_card`).
   labels:
@@ -2189,14 +2189,6 @@ guardrails:
     reason: "Démonstration Document piégé, passage {passage} : {decision}"
     blocked: "{guardrail} : passage écarté du contexte."
     not_loaded: "Prompt Guard 2 n'est pas chargé dans cette session (jeton absent, modèle absent ou modèle sur disque non chargé) : activez le garde-fou d'injection dans la brique Garde-fous."
-  # Story 13 (CAP-5): the brick's own « Installer » (the `guardrails` extra, pip packages).
-  install_extra:
-    installing: "Installation en cours…"
-    already_installed: "Déjà installés."
-    done: "Bibliothèques des garde-fous installées (onnxruntime, Presidio, spaCy) ; la brique est utilisable sans relancer HarnessLab."
-    restart_needed: "Bibliothèques installées, mais une d'elles ne se charge qu'au démarrage : relancez HarnessLab pour les utiliser."
-    failed_message: "L'installation des garde-fous a échoué."
-    failed_effect: "Rien n'est installé : la brique reste « non installés »."
   # Story 13 (CAP-5, CAP-6): Prompt Guard 2, le jeton Hugging Face et son téléchargement.
   injection:
     no_token: "Non installé : jeton Hugging Face requis."
@@ -2302,6 +2294,7 @@ web:
     download_target: Cible de téléchargement inconnue.
     mcp_tool_rule: "Règle invalide : autoriser, demander ou refuser."
     mcp_authorization: Aucune demande d'autorisation en attente avec cet identifiant.
+    extra: Composant inconnu.
     guardrail_mode: "Garde-fou ou mode inconnu : bloquer, signaler ou désactivé, sur toxicité, données personnelles ou injection (une fois installée)."
     cloud_provider: Fournisseur cloud inconnu ou désactivé.
 
@@ -2881,7 +2874,7 @@ other_models:
     downloading: Téléchargement en cours.
     to_download_token: "À télécharger : {size} Mo. Demande un jeton Hugging Face (brique Garde-fous) et la licence de Meta acceptée."
     token_required: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
-    extra_missing: "Non installé sur ce poste : demandez à votre formateur, ou lancez {command}."
+    extra_missing: "Non installé sur ce poste : installez-le depuis la brique ou l'option d'atelier qui l'emploie."
     key_missing: "Demande une clé OpenRouter : saisissez-la ici ou dans l'onglet LLM, ou placez-la dans la variable d'environnement {env} de ce poste."
     fastembed_missing: "Le paquet fastembed n'est pas installé sur ce poste : demandez à votre formateur."
     fastembed_folder: "Copiez le modèle à la main dans {folder} : HarnessLab ne le télécharge jamais."
@@ -2918,3 +2911,27 @@ other_models:
     embedding: Embedding (lu dans l'en-tête du fichier)
     reranking: Reranking (lu dans l'en-tête du fichier)
     encoder: Encodeur (lu dans l'en-tête du fichier)
+
+# S13: « Installer » a missing optional component, from the application.
+install_extra:
+  label: "Installer ({size} Mo)"
+  installing: "Installation en cours : {name}…"
+  already_installed: "Déjà installé."
+  done: "Installation terminée : utilisable sans relancer HarnessLab."
+  restart_needed: "Installé, mais chargé au démarrage seulement : relancez HarnessLab pour l'utiliser."
+  failed: "L'installation a échoué. Vérifiez le réseau (proxy), puis cliquez de nouveau sur « Installer »."
+  failed_message: "L'installation a échoué : {name}."
+  failed_effect: "Ce composant reste absent ; le reste de HarnessLab fonctionne."
+  source: "Téléchargé depuis PyPI (pypi.org), à votre clic seulement."
+  source_github: "Téléchargé depuis PyPI (pypi.org) et GitHub (github.com, modèle français de spaCy), à votre clic seulement."
+  broken: "Installé, mais ne se charge pas : un antivirus ou une règle de ce poste bloque peut-être ses fichiers. Une fois corrigé, cliquez de nouveau sur « Installer »."
+  broken_reason: "Indisponible, installé mais ne se charge pas sur ce poste : {name}."
+  interrupted: "La dernière installation a été interrompue. Cliquez sur « Installer » pour la terminer."
+  interrupted_reason: "Indisponible, installation incomplète : {name}."
+  names:
+    compression: "Headroom"
+    guardrails: "bibliothèques des garde-fous"
+    rag_alt: "FAISS et LanceDB"
+    greenops: "CodeCarbon"
+    decision: "classifieur local"
+    otel: "export OpenTelemetry"

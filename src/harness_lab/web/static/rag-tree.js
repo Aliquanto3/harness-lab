@@ -4,8 +4,8 @@
 // The export button shows only when the `otel` extra is installed and `[otel] endpoint` set
 // (`GET /api/rag_lab/otel`); nothing leaves otherwise.
 
-import { installDetails } from "./install-hint.js"; // B5b
-import { $, el, fmtInt, post, registerTab, store, text } from "./rag.js";
+import { installParts, installing } from "./install-hint.js"; // S13
+import { $, el, fmtInt, installExtra, post, registerTab, store, text } from "./rag.js";
 
 const otel = { state: null, busy: false, result: null, resultRun: null };
 
@@ -62,6 +62,32 @@ function renderTree() {
   renderExport();
 }
 
+// S13: the OTLP export's « Installer »; the state read again once the installation is over.
+function renderInstall(note, state) {
+  const offer = state?.install;
+  if (offer && installing(offer, store.session)) otel.installing = true;
+  else if (otel.installing && store.session.state !== "download") {
+    otel.installing = false;
+    loadState();
+  }
+  let slot = note.parentNode?.querySelector(".rag-otel-install");
+  if (!slot) {
+    slot = el("div", "rag-otel-install");
+    note.after(slot);
+  }
+  slot.replaceChildren(...installParts(offer, { session: store.session, onInstall: installExtra }));
+}
+
+async function loadState() {
+  try {
+    const response = await fetch("/api/rag_lab/otel");
+    if (response.ok) otel.state = await response.json();
+  } catch {
+    otel.state = null;
+  }
+  renderTree();
+}
+
 function renderExport() {
   const note = $("rag-otel-note");
   const button = $("rag-otel-export");
@@ -74,15 +100,7 @@ function renderExport() {
   else if (state && !state.ready) message = text("tree.otel_unset_text");
   else if (state) message = text(state.capture_content ? "tree.otel_content_text" : "tree.otel_ready_text", { endpoint: state.endpoint });
   note.textContent = message;
-  // B5b: the command, folded; kept across renders so an opened detail stays open.
-  const command = state && !state.available ? state.install_command : null;
-  const shown = note.parentNode?.querySelector(".b5b-install");
-  if (shown && shown.dataset.command !== command) shown.remove();
-  if (command && shown?.dataset.command !== command) {
-    const install = installDetails(command);
-    install.dataset.command = command;
-    note.after(install);
-  }
+  renderInstall(note, state);
   button.hidden = !state?.ready;
   button.disabled = otel.busy || !store.run?.ended?.steps;
   result.textContent = otel.busy ? text("tree.export_running_text") : (otel.result ?? "");
@@ -105,13 +123,7 @@ async function exportRun() {
 
 async function mount() {
   $("rag-otel-export")?.addEventListener("click", exportRun);
-  try {
-    const response = await fetch("/api/rag_lab/otel");
-    if (response.ok) otel.state = await response.json();
-  } catch {
-    otel.state = null;
-  }
-  renderTree();
+  await loadState();
 }
 
 registerTab("tree", { mount, render: renderTree });

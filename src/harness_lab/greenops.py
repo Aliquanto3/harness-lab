@@ -26,7 +26,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from harness_lab import extras
 from harness_lab.config import CloudImpacts, CloudModel
 from harness_lab.messages import Lazy, Message, msg, render
 
@@ -34,7 +33,6 @@ logger = logging.getLogger(__name__)
 
 ECOLOGITS = "ecologits"
 CODECARBON = "codecarbon"
-INSTALL_COMMAND = extras.install_command("greenops")
 COUNTRY = "FRA"  # the local mix is `[greenops] local_gco2e_per_kwh`; this only names it
 
 # EcoLogits' warnings, their texts in `messages.yaml` (`greenops.warnings`, its codes with
@@ -237,9 +235,13 @@ def _load_codecarbon() -> Any:
     return importlib.import_module("codecarbon.emissions_tracker")
 
 
+def installed() -> bool:
+    return _find_spec(CODECARBON) is not None
+
+
 def missing_fr() -> str:
     """Why there is no local footprint: a `Message`, rendered where it is shown."""
-    return Message("greenops.local.missing", command=INSTALL_COMMAND)
+    return Message("greenops.local.missing", extra="greenops")
 
 
 @dataclass
@@ -322,7 +324,6 @@ class LocalMeter:
                     "greenops.local.not_loaded",
                     kind=type(exc).__name__,
                     cause=exc,
-                    command=INSTALL_COMMAND,
                 )
                 return None, self._broken
             logging.getLogger("codecarbon").setLevel(logging.ERROR)
@@ -335,6 +336,11 @@ class LocalMeter:
             self._grant()
             self._tracker_class = tracker_class
             return self._tracker_class, None
+
+    def forget_failure(self) -> None:
+        """S13: CodeCarbon installed again: its import is tried at the next call."""
+        with self._lock:
+            self._broken = None
 
     def warm_up(self, machine: bool) -> None:
         """In the background, once a local model is ready: CodeCarbon imported (within the

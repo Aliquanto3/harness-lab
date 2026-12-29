@@ -22,7 +22,7 @@ import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
-import { installDetails } from "./install-hint.js"; // B5b
+import { installParts, installing } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
@@ -1282,6 +1282,7 @@ function render() {
   renderComposer();
   renderContext();
   renderSteps();
+  renderInstallSlots(); // S13
   renderJournal();
   renderSchema();
   renderOutboundSummary();
@@ -1504,7 +1505,7 @@ function brickLine(brick) {
   // Beside the name, what changes what the learner may do; under it, in small, a state.
   const marks = el("span", "brick-marks");
   if (outboundOptions(brick).length) marks.appendChild(el("span", "hosting-tag-network brick-network", t("main.bricks.row.outbound")));
-  const toInstall = !brick.available && Boolean(brick.install_command || brick.installable || brick.download);
+  const toInstall = !brick.available && Boolean(brick.install || brick.download);
   if (toInstall) marks.appendChild(el("span", "brick-to-install", t("main.bricks.row.to_install")));
   const notes = el("span", "brick-notes");
   if (always) {
@@ -1530,7 +1531,42 @@ function brickLine(brick) {
     describedBy(toggle, why.id, true);
     line.appendChild(why);
   }
+  // S13: a download or an installation, under way or failed, is read with the drawer closed.
+  const activity = brickActivity(brick);
+  if (activity) {
+    const said = el("p", `brick-activity${activity.error ? " is-error" : ""}`, activity.text);
+    said.id = `brick-activity-${brick.id}`;
+    said.setAttribute("role", activity.error ? "note" : "status");
+    describedBy(toggle, said.id, true);
+    describedBy(name, said.id, true);
+    line.appendChild(said);
+  }
   return card;
+}
+
+// S13: what this brick is downloading or installing, else how its last attempt ended.
+function brickActivity(brick) {
+  const state = store.sessionState?.state;
+  const offers = [brick.install, brick.variants?.install].filter(Boolean);
+  const guardrails = brick.guardrails || [];
+  const target = state === "download" ? store.sessionState.download_target : null;
+  const running =
+    offers.some((offer) => installing(offer, store.sessionState)) ||
+    (target && [brick.download?.target, brick.rerank?.download?.target].includes(target)) ||
+    (brick.id === "rag" && (state === "index_build" || ["rag_embedding", "rag_reranker"].includes(target))) ||
+    (target && guardrails.some((g) => [g.download?.target, g.download_target].includes(target))) ||
+    (state === "download" && guardrails.some((g) => g.status === "loading"));
+  if (running) return { text: store.sessionState.reason_text || t("common.in_progress"), error: false };
+  let failed = offers.find((offer) => offer.notice_text)?.notice_text;
+  if (!failed && brick.id === "rag") {
+    const notice = [!brick.available && store.ragNotice, !brick.rerank?.available && store.rerankNotice].find((n) => n && n.error);
+    failed = notice?.text;
+  }
+  if (!failed && brick.id === "guardrails") {
+    const toxicity = guardrails.some((g) => g.download) && store.toxicityNotice?.error;
+    failed = toxicity ? store.toxicityNotice.text : guardrails.find((g) => g.status === "error")?.install_text;
+  }
+  return failed ? { text: failed, error: true } : null;
 }
 
 const brickItems = () =>
@@ -1575,9 +1611,8 @@ function brickDetail(brick) {
 
   if (!brick.available && brick.reason_text) {
     card.appendChild(el("p", "brick-reason", brick.reason_text));
-    const install = installDetails(brick.install_command); // B5b: the command, folded
-    if (install) card.appendChild(install);
   }
+  card.append(...installOffer(brick.install)); // S13
   if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
   if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
   if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
@@ -1752,7 +1787,8 @@ function downloadParts(brick) {
   const jobs = { download: t("main.bricks.stop_download"), index_build: t("main.bricks.stop_build") };
   // J7: where the same download is followed and chosen, in « Autres modèles ».
   const seeAll = brick.download ? otherModelsLink("main", brick.download.target, brick.label_text, "brick-other-models") : null;
-  if (jobs[state] && !downloadsAnotherModel(brick)) {
+  const extraJob = store.sessionState?.download_target?.startsWith("extra:") && state === "download"; // S13
+  if (jobs[state] && !extraJob && !downloadsAnotherModel(brick)) {
     const progress = el("p", "brick-download-progress", store.sessionState.reason_text || t("common.in_progress"));
     progress.setAttribute("role", "status");
     if (store.sessionState.stoppable === false) return [progress]; // story 13: `uv sync`
@@ -1864,6 +1900,7 @@ function variantParts(variants) {
   }
   box.appendChild(group);
   for (const note of notes) box.appendChild(el("p", "brick-note", note));
+  box.append(...installOffer(variants.install)); // S13: Headroom, while another variant serves
   if (variants.warning_text) box.appendChild(el("p", "brick-reason", variants.warning_text));
   if (variants.compare) box.appendChild(comparePanel(variants.compare)); // J16
   if (store.downloadError) box.appendChild(el("p", "force-error", store.downloadError));
@@ -1962,12 +1999,11 @@ function comparePanel(compare) {
 }
 
 // Story 5 (CAP-5, CAP-6): the `guardrails` brick's rows — a guard-mode-switch per installed
-// guardrail and its « Essayer : … » buttons. Story 13: a real « Installer » for the brick's
-// extra (`brick.installable`), and `injection`'s own token field until it has a model.
+// guardrail and its « Essayer : … » buttons. Story 13: `injection`'s own token field until it
+// has a model (the brick's extra has its « Installer » above, `brick.install`).
 function guardrailsParts(brick) {
   const parts = [];
   const idle = store.sessionState?.state === "idle";
-  if (brick.installable) parts.push(...installExtraParts());
   const list = el("ul", "guardrail-list");
   for (const guardrail of brick.guardrails || []) {
     const row = el("li", "guardrail-row");
@@ -1977,8 +2013,6 @@ function guardrailsParts(brick) {
       row.appendChild(el("span", `status-chip ${chip}`, t(`main.bricks.status.${guardrail.status}`)));
       if (guardrail.install_text) row.appendChild(el("p", "brick-reason", guardrail.install_text));
       if (guardrail.download) row.append(...toxicityDownloadParts(guardrail)); // J7
-      const install = installDetails(guardrail.install_command); // B5b
-      if (install) row.appendChild(install);
       if (guardrail.status === "loading" && store.sessionState?.state === "download") {
         row.append(...jobProgressParts(`install-stop:${guardrail.id}`));
         if (guardrail.download_target) row.appendChild(otherModelsLink("main", guardrail.download_target, guardrail.label_text, "brick-other-models")); // J7
@@ -2055,17 +2089,28 @@ function jobProgressParts(focusKey) {
   return [progress, stop];
 }
 
-function installExtraParts() {
-  const state = store.sessionState?.state;
-  if (state === "download") return jobProgressParts("install-stop:guardrails");
-  const button = el("button", "brick-edit brick-install", t("main.bricks.guardrails_install"));
-  button.type = "button";
-  button.disabled = state !== "idle";
-  button.dataset.focusKey = "install-extra:guardrails";
-  button.addEventListener("click", () => ragAction("/api/intentions/install_guardrails_extra", {}));
-  const parts = [button];
-  if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
+// S13: an offer's « Installer », its progress or its failure.
+function installOffer(offer) {
+  const parts = installParts(offer, {
+    session: store.sessionState,
+    onInstall: (extra) => ragAction("/api/intentions/install_extra", { extra }),
+  });
+  if (offer && !offer.restart && store.downloadError) parts.push(el("p", "force-error", store.downloadError));
   return parts;
+}
+
+// S13: the « Installer » beside a footprint that CodeCarbon's absence leaves out. Filled apart
+// from the step's body, which is only rebuilt with its envelopes.
+function renderInstallSlots() {
+  const offer = store.bricks?.greenops_install;
+  const sig = JSON.stringify([offer, sessionKey(), store.downloadError]);
+  for (const slot of document.querySelectorAll("[data-install-slot]")) {
+    if (slot.dataset.sig === sig) continue;
+    slot.dataset.sig = sig;
+    const focused = slot.contains(document.activeElement);
+    slot.replaceChildren(...installOffer(offer));
+    if (focused) slot.querySelector("button")?.focus();
+  }
 }
 
 // Story 13: `injection`'s own token field, shown instead of the brick's plain command while
@@ -2854,7 +2899,12 @@ function footprintNode(ended) {
   const known = ended.energy_wh_min != null;
   const node = el("div", `token-counter footprint${known ? " number" : " is-unavailable"}`, known ? footprintText(ended) : t("main.footprint.unavailable"));
   if (ended.impact_note_text) node.title = ended.impact_note_text;
-  return node;
+  if (ended.impact_install !== "greenops") return node;
+  const wrap = el("div", "footprint-install");
+  const slot = el("div", "install-slot");
+  slot.dataset.installSlot = "";
+  wrap.append(node, slot);
+  return wrap;
 }
 
 // FinOps (CAP-7, disclosure-row): the cloud cache's own line, « Cache de prompt : 10 240
@@ -7927,7 +7977,7 @@ function eventSummary(group) {
       return p.reason_text;
     case "effect_applied":
       if (p.effect === "memory_write") return `${MEMORY_OPS[p.op] ?? p.op} · ${quote(p.text)}`;
-      if (["model_download", "model_download_stopped", "rag_index_write", "guardrails_extra_installed"].includes(p.effect)) return p.lines.join(" · ");
+      if (["model_download", "model_download_stopped", "rag_index_write", "extra_installed"].includes(p.effect)) return p.lines.join(" · ");
       if (p.effect === "audit_append") return t("main.log.audit_lines", { lines: plural(p.lines.length, "line") });
       return p.key ?? p.id ?? p.effect;
     case "memory_changed":
