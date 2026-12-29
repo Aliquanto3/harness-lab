@@ -1081,3 +1081,18 @@ files = [
     { url = "https://huggingface.co/gravitee-io/distilbert-multilingual-toxicity-classifier/resolve/865ad1b453a49e4a7f2471fc40b727ececd28314/model.quant.onnx", path = "guardrails/toxicity/model.quant.onnx", size = 135582999, sha256 = "c8169782758fe097c6cf036ddc48f6ff7b3c861764d6124c20d8b31bc0ba93d7" },
     { url = "https://huggingface.co/gravitee-io/distilbert-multilingual-toxicity-classifier/resolve/865ad1b453a49e4a7f2471fc40b727ececd28314/tokenizer.json", path = "guardrails/toxicity/tokenizer.json", size = 2919627, sha256 = "c2c0e4d392f08c2c2eb950156eb26e4e5ddd15b557faa45ed6a0decaf45b5f98" },
 ]
+
+# --- Modèle témoin de l'atelier LLM (écrit par scripts/record_llm_transformation.py)
+# Le petit modèle de l'onglet LLM, le même du début à la fin, à côté du modèle actif. Sa
+# quantification vient des mesures : relancer le script plutôt que changer ces valeurs, car
+# content/llm_transformation.json décrit exactement ce fichier.
+[llm_lab.witness]
+id = "granite-4.0-350m-q8_0"
+label_text = "Granite 4.0 350M (IBM, GGUF Q8_0)"
+license = "Apache-2.0"
+# Relatif au dossier des modèles, à la racine comme les modèles de l'installateur.
+load_path = "granite-4.0-350m-Q8_0.gguf"
+files = [
+    { url = "https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/resolve/b8208a86a58427e1739265318028eb5895b74bf2/granite-4.0-350m-Q8_0.gguf", path = "granite-4.0-350m-Q8_0.gguf", size = 378138016, sha256 = "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36" },
+]
+# --- Fin du modèle témoin
