@@ -13,7 +13,9 @@ Run by `stack.py`: `python tools/e2e/harness_lab_e2e.py --port N`.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 from harness_lab import cli  # installs the network guard before anything else
@@ -134,6 +136,20 @@ if os.environ.get("HARNESS_LAB_E2E_NO_GREENOPS") == "1":
 
     _green_find_spec = greenops._find_spec
     greenops._find_spec = lambda name: None if name == "codecarbon" else _green_find_spec(name)
+
+
+def _no_real_program(args, **kw):
+    """S13: an « Installer » clicked in a run never reaches uv: a slow failure instead, its
+    output holding a proxy password the screen must not show."""
+    time.sleep(4)
+    return subprocess.CompletedProcess(
+        args, 1, "", "error: Failed to fetch via http://jean:S3cretProxy@proxy.local:8080"
+    )
+
+
+from harness_lab import extras  # noqa: E402
+
+extras.run_program = _no_real_program
 
 if __name__ == "__main__":
     raise SystemExit(cli.main())

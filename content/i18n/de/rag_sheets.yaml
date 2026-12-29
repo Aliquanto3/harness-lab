@@ -1,20 +1,31 @@
 # Überlagerung von content/rag_sheets.yaml: gleiche Kennungen, Stufen, Klassen, Demos, Stories, Hypothesen und URLs; nur die Texte unterscheiden sich.
 
 texts:
-  title_text: Komponenten- und Architekturblätter
-  hint_text: 'Zu jeder Komponente oder Architektur: wofür sie dient, was sie kostet, was die Literatur sagt und bei einer Architektur ihre Konformitätsrisiken auf sieben Achsen.'
+  title_text: Steckbriefe zu Komponenten und Architekturen
+  hint_text: "Ein Steckbrief je Komponente und je Architektur. Ein Klick öffnet ihn über der Seite."
   banner_text: Didaktisches Raster, keine Rechtsberatung; mit der Rechtsabteilung oder dem Datenschutzbeauftragten Ihrer Organisation zu prüfen.
   levels_note_text: 'Expositionsstufen: Vorschlag, zu prüfen.'
   level_hint_text: 'Die Stufe benennt eine Exposition (niedrig: wenig exponiert, hoch: stark exponiert), nie ein Konformitätsurteil.'
   bench_empty_text: Noch nicht gemessen
   upcoming_text: Architektur kommt in die Werkstatt
-  pending_text: 'Blätter folgen: {kinds}'
-  components_title_text: Komponenten
-  architectures_title_text: Architekturen
-  list_label_text: Verfügbare Blätter
+  pending_text: 'Steckbriefe folgen: {kinds}'
+  families:
+    architectures: "Architekturen"
+    prepare: "Dokumente vorbereiten"
+    question: "Die Frage verstehen"
+    search: "Suchen und sortieren"
+    prompt: "Den Prompt zusammensetzen"
+    answer: "Antworten und prüfen"
+    agents: "Rund um Agenten"
+  filter_label_text: "Steckbriefe filtern"
+  filter_placeholder_text: "Filtern, zum Beispiel Graph"
+  count_text: "Gefundene Steckbriefe: {n}"
+  none_text: "Kein Steckbrief passt zum Filter."
+  close_text: "Schließen"
+  list_label_text: Verfügbare Steckbriefe
   first_reads_title_text: "Zuerst lesen"
-  first_reads_hint_text: "Drei Blätter, um den Rest zu verstehen: der Ausgangspunkt, die übliche Wahl und die Alternative ohne Suche."
-  error_text: Blatt nicht verfügbar.
+  first_reads_hint_text: "Drei Steckbriefe, um den Rest zu verstehen: der Ausgangspunkt, die übliche Wahl und die Alternative ohne Suche."
+  error_text: Steckbrief nicht verfügbar.
   sources_title_text: Quellen
   compliance_title_text: Konformitätsblatt
   places_title_text: Zum Löschen neu aufzubauende Stellen
