@@ -1045,9 +1045,7 @@ def test_an_exercise_on_a_run_without_a_reference_is_refused():
 def test_the_bars_are_three_measures_of_the_two_searches_with_their_n():
     measures = ev.listing("fr")["compare"]
     assert [m["measure"] for m in measures] == ["recall_at_k", "accuracy", "faithfulness"]
-    shown = {
-        (m["measure"], r["preset"]): (r["value"], r["n"]) for m in measures for r in m["rows"]
-    }
+    shown = {(m["measure"], r["preset"]): (r["value"], r["n"]) for m in measures for r in m["rows"]}
     assert shown == {
         ("recall_at_k", "dense"): (0.75, 8),
         ("recall_at_k", "hybrid"): (1.0, 8),
@@ -1061,8 +1059,8 @@ def test_the_bars_are_three_measures_of_the_two_searches_with_their_n():
 
 def test_a_measure_without_a_value_is_listed_as_absent():
     content = ev.load_evaluation("fr").model_copy(deep=True)
-    for run in content.recorded.runs:
-        run.verdicts.pop("faithfulness", None)
+    for recorded in content.recorded.runs:
+        recorded.verdicts.pop("faithfulness", None)
     faithfulness = ev.compare(content, "fr")[2]
     assert faithfulness["rows"] == [
         {"preset": p, "value": None, "n": 0, "too_few": True} for p in ("dense", "hybrid")
