@@ -68,3 +68,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:09 · S1 · dev · fini, 433 tests ciblés · 22bf26b8
 - 2026-12-29 14:09 · S1 · PR · #327 ouverte · 22bf26b8
 - 2026-12-29 14:09 · S1 · second-avis · lancé (Haiku) · 22bf26b8
+- 2026-12-29 14:09 · S34 · décision · fiche relue (Opus) : 2 high et 5 medium corrigés, aucune question ; à lever au codage : requêtes HTTP concurrentes du SDK mcp ; code en V4, fiche sur docs/s34-fiche · 3eb3666e
