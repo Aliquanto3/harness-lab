@@ -181,6 +181,7 @@ const GROUP_COLORS = {
   skill_body: "--color-segment-tool-descriptions",
   history: "--color-segment-history",
   rag_excerpt: "--color-segment-rag",
+  mcp_resource: "--color-segment-rag", // S34: a text brought to the message, like an excerpt
   tool_result: "--color-segment-tool-results",
   subagent_result: "--color-segment-tool-results",
   // ponytail: DESIGN.md has no hook colour yet; the harness primary keeps it apart from the message.
@@ -1361,7 +1362,7 @@ function renderTrifectaBand() {
   band.replaceChildren(view);
 }
 
-// The page Sécurité's « Lancer ce scénario »: `/?scenario=<id>` launches it once, then the
+// The page Sécurité's « Ouvrir dans Harnais »: `/?scenario=<id>` launches it once, then the
 // address drops the parameter (a reload does not launch it again). An unknown id does nothing.
 function launchFromQuery() {
   const params = new URLSearchParams(location.search);
@@ -7869,6 +7870,13 @@ function eventSummary(group) {
     case "mcp_connect_ended":
       return p.status === "ok"
         ? `${labelValue(mcpServerLabel(p.server), plural(p.tools.length, "tool"))} · ${seconds(p.duration_ms)}`
+        : labelValue(mcpServerLabel(p.server), p.error_text);
+    // S34: a resource joined to the message; its step in the turn is S35's.
+    case "mcp_resource_started":
+      return labelValue(mcpServerLabel(p.server), p.label_text);
+    case "mcp_resource_ended":
+      return p.status === "ok"
+        ? `${labelValue(mcpServerLabel(p.server), p.label_text)} · ${t("main.orch.rows.read", { tokens: fmt(p.tokens) })}${p.truncated ? ` · ${t("main.orch.rows.truncated")}` : ""} · ${seconds(p.duration_ms)}`
         : labelValue(mcpServerLabel(p.server), p.error_text);
     // Story 6 (2026-09-30): the MCP workshop's exchanges, in the log only.
     case "mcp_lab_message":

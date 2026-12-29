@@ -426,7 +426,7 @@ def test_a_refused_resend_forgets_the_replay(monkeypatch):
     _, session = session_with_history()
     turn_id, _ = overflow(session)
 
-    def gone(message, chained=False):  # noqa: ANN001, ANN202
+    def gone(message, chained=False, attachments=()):  # noqa: ANN001, ANN202
         raise SendRefused(Message("session.refused.no_model"))
 
     monkeypatch.setattr(session, "_start", gone)

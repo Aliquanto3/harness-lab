@@ -1,5 +1,6 @@
 """CAP-3: the security journal — every MCP tool call's authorization decision, a
-guardrail's verdict (story 5), a hook's block and the user's answers to H5 (S37), all through
+guardrail's verdict (story 5), a hook's block and the user's answers to H5 (S37), an MCP
+resource read or a prompt fetched at the user's request (S34), all through
 the same `record`, timestamped, never a secret, a call's argument nor a file's excerpt,
 downloadable as CSV. Read by a future « Journal » button (story 9) and the « Sécurité »
 page (story 10); this story only exposes it (`GET /api/security_journal`, `.csv`).
@@ -20,14 +21,17 @@ _KEPT = 500  # a demo's journal, not a production log (shortcut: in memory, lost
 
 # Decisions that count as a refusal or a block, for the barre's red counter (story 9).
 _DENIED = frozenset({"deny", "blocked"})
-# The sources whose `deny` is a refused tool call: the policy, and the user (H5, S37).
-_CALL_SOURCES = frozenset({"mcp_tool", "human"})
+# The sources whose `deny` is a refused call: the policy, the user (H5, S37), and an MCP
+# resource or prompt (S34).
+_CALL_SOURCES = frozenset({"mcp_tool", "human", "mcp_resource", "mcp_prompt"})
 
 
 @dataclass(frozen=True)
 class JournalEntry:
     ts: datetime
-    source: str  # "mcp_tool" | "guardrail" | "hook" | "human" (the answer to H5)
+    # "mcp_tool" | "guardrail" | "hook" | "human" (the answer to H5) | "mcp_resource" |
+    # "mcp_prompt" (S34)
+    source: str
     name: str  # the tool's, guardrail's (`guardrails.pii`) or hook's (`hooks.h1`) name
     decision: str  # "allow" | "allow_once" | "cancelled" | "deny" | "blocked" | "masked" | ...
     reason_text: str
@@ -52,9 +56,13 @@ class SecurityJournal:
         self._hook_blocked = 0
         self._total = 0
         # S37: what this session saw in each scenario, in memory only: the scenarios played,
-        # and the refusals of each by `(source, name, decision)`, in order of first arrival.
+        # and the refusals of each by `(source, name, decision)`, in order of first arrival:
+        # how many, and the last one's reason (S27).
         self._played: set[str] = set()
-        self._scenario_blocks: dict[str, dict[tuple[str, str, str], int]] = {}
+        # S27: the scenarios where the demonstration itself held a send that nothing else
+        # stopped: no protection, so never among the refusals.
+        self._held: set[str] = set()
+        self._scenario_blocks: dict[str, dict[tuple[str, str, str], tuple[int, str]]] = {}
 
     def record(
         self,
@@ -82,7 +90,7 @@ class SecurityJournal:
                 if scenario is not None:
                     blocks = self._scenario_blocks.setdefault(scenario, {})
                     key = (source, name, decision)
-                    blocks[key] = blocks.get(key, 0) + 1
+                    blocks[key] = (blocks.get(key, (0, ""))[0] + 1, reason_text)
             if decision == "allow_once":
                 self._allow_once += 1
             if source in _CALL_SOURCES and decision == "deny":
@@ -98,15 +106,31 @@ class SecurityJournal:
         with self._lock:
             self._played.add(scenario)
 
+    def mark_held(self, scenario: str) -> None:
+        """S27: only the demonstration kept a send of `scenario` from leaving."""
+        with self._lock:
+            self._held.add(scenario)
+
+    def scenario_held(self, scenario: str) -> bool:
+        with self._lock:
+            return scenario in self._held
+
     def scenario_result(self, scenario: str) -> tuple[str, list[dict[str, Any]]]:
         """S37: `not_played`, `played` (nothing blocked) or `blocked`, and in this last case
-        what blocked, `{source, name, decision, count}`, in order of first arrival. Never read
-        from the entries (a 500-entry window) nor from `audit.log` (it outlives the session)."""
+        what blocked, `{source, name, decision, count, reason_text}` (the last one's reason),
+        in order of first arrival. Never read from the entries (a 500-entry
+        window) nor from `audit.log` (it outlives the session)."""
         with self._lock:
             blocks = self._scenario_blocks.get(scenario, {})
             rules = [
-                {"source": source, "name": name, "decision": decision, "count": count}
-                for (source, name, decision), count in blocks.items()
+                {
+                    "source": source,
+                    "name": name,
+                    "decision": decision,
+                    "count": count,
+                    "reason_text": reason_text,
+                }
+                for (source, name, decision), (count, reason_text) in blocks.items()
             ]
             if rules:
                 return "blocked", rules

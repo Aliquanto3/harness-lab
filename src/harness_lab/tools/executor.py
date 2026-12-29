@@ -144,12 +144,12 @@ class ToolExecutor:
         sent = False
         unreachable = False
         try:
-            if hold is not None:
-                hold(spec)  # E1: a refusal raises here, before anything is sent
-            sent = spec.is_mcp  # an MCP call always reaches its server's connection
             if spec.preview is not None:
                 spec.preview(**call.arguments)  # a refusal raises here, before anything is sent
-                sent = True
+            if hold is not None:
+                hold(spec)  # E1: after the tool's own refusal, which is not the demonstration's
+            # An MCP call always reaches its server's connection.
+            sent = spec.is_mcp or spec.preview is not None
             reply = spec.run(**call.arguments)
             if isinstance(reply, ToolReply):
                 pending = reply.effects

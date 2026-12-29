@@ -992,3 +992,11 @@ d'autres (story 21) :
   (contour de 4 px) ; thème sombre, `forced-colors` (contour `Highlight`), `prefers-reduced-motion`
   (aucune lueur) ; « Masquer le parcours » gardé par « Réinitialiser », réaffiché depuis « ⋯ ».
   Captures `h1-parcours-*.jpg`.
+- `llm_transfo_film` (lot S, S10), après `llm_loop`, sans modèle : le pas « Le film » sur les mesures
+  livrées. Le scénario tient la minuterie du film (`_FILM_TIMERS_JS`) : rien n'attend la durée
+  réelle. Les 57 positions et leurs chiffres, le ralenti sur les seules couches clés, le mot ajouté,
+  « Pause » puis « Geste suivant », vitesses, curseur au clavier, « Florence » nommée hors des
+  barres (Italie, couche 27) ; arrêt avec le pas, le sous-onglet, la fenêtre cachée et la page ;
+  mouvement réduit ; mesures réécrites à 3 couches sans `key_layers` ; « Pour aller plus loin »
+  replié puis ouvert, aucune requête vers ses sources ; contrastes AA clair et sombre, 1366 × 768,
+  390 px, projection, en fr, en et de ; captures `s10-*.jpg`.

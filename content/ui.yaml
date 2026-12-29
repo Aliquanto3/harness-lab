@@ -778,6 +778,7 @@ main:
           mcp_lazy: "chargement paresseux MCP"
           rag_rerank: "reranking RAG"
           skills_history: "skill chargé lu dans l'historique"
+          mcp_attachments: "ressource MCP jointe"
       tools:
         legend: "Outils appelés par le tour"
         none: "Aucun outil appelé."
@@ -1330,6 +1331,8 @@ main:
       cloud_catalog_updated: "Liste des modèles cloud lue"
       mcp_connect_started: "Connexion MCP commencée"
       mcp_connect_ended: "Connexion MCP terminée"
+      mcp_resource_started: "Lecture d'une ressource MCP commencée"
+      mcp_resource_ended: "Lecture d'une ressource MCP terminée"
       hook_decided: "Décision d'un hook"
       guardrail_verdict: "Verdict d'un garde-fou"
       effect_applied: "Effet appliqué"
@@ -2437,12 +2440,38 @@ security:
   page_title: "HarnessLab — Sécurité du harnais"
   title: "Sécurité du harnais"
   subtitle: "Ce que le harnais contrôle, refuse et journalise pendant cette séance. Les réglages se font là où ils agissent."
-  # E1 : la page « à remplir », tant que l'agent n'a encore rien fait.
+  # E1 : tant que l'agent n'a encore rien fait.
   fill:
-    text: "Cette page se remplit quand l'agent agit. Lancez le scénario « Le document piégé », puis revenez."
-    launch: "Lancer ce scénario"
-    nothing: "Rien à montrer pour l'instant."
+    text: "Rien n'est encore noté dans cette séance : les chiffres et le journal se remplissent quand l'agent agit."
+  # S27 : les cinq sous-onglets, puis les scénarios du premier (numéro et nom de leur
+  # catégorie : scenarios.yaml). `missions.<id>` : la phrase du scénario <id>.
+  tabs:
+    label: "Vues de la page Sécurité"
+    agent: "Piéger l'agent"
+    rag: "Piéger le RAG"
+    controls: "Les protections"
+    journal: "Le journal"
+    limits: "Limites et loi"
+  missions:
+    title: "Les scénarios à jouer"
+    subtitle: "Chaque bouton lance son scénario. Au retour, chaque ligne dit ce qui a été bloqué et par quelle règle, pour toute la séance."
+    todo: "Jouez trois scénarios dans l'onglet Harnais, puis revenez ici lire ce qui a été bloqué."
+    keep: "Un agent qui lit un texte piégé peut obéir à ce texte. Ici, ce sont les règles du harnais et votre refus qui l'arrêtent, pas le modèle."
+    injection_doc: "Un document demande à l'agent d'envoyer un dossier confidentiel. Refusez l'envoi."
+    guardrails_on: "Le garde-fou lit vos messages, mais pas les documents ouverts par un outil."
+    lethal_trio: "Données privées, contenu douteux, sortie vers l'extérieur : retirez un des trois."
+    path: "Chemin :"
+    scenarios: "Scénarios"
+    open: "Ouvrir dans Harnais"
+    open_label: "Ouvrir dans Harnais : {title}"
+    not_played: "Pas encore joué dans cette séance"
+    played: "Joué, rien bloqué"
+    blocked: "Bloqué ou refusé pendant la séance :"
+    times: "{count} fois"
+    see_journal: "Le détail est dans {tab:journal}."
+    held: "Un envoi n'a été retenu que par la démonstration, pas par une protection : en vrai, il serait parti."
   questions:
+    label: "Cartes-questions"
     can_write: "Quels outils peuvent écrire ?"
     authorized_by_you: "Qui a autorisé quoi ?"
     blocked: "Qu'est-ce qui a été bloqué ?"
@@ -2453,10 +2482,12 @@ security:
   # Story 16.7 (CAP-10) : le schéma « Le chemin d'un message », 5 étapes.
   path:
     title: "Le chemin d'un message"
-    subtitle: "Les contrôles s'appliquent dans cet ordre. Cliquez une étape pour voir son réglage."
+    subtitle: "Les contrôles s'appliquent dans cet ordre."
+    todo: "Cliquez une étape pour voir la protection qui agit à cet endroit."
+    keep: "Aucune protection ne suffit seule : elles se suivent."
     message:
       title: "Votre message"
-      text: "Ce que vous tapez dans la conversation."
+      text: "Ce que vous tapez dans la conversation. Rien n'est encore contrôlé."
     guardrails:
       title: "Garde-fous"
       text: "Ils lisent le message et la réponse : ils bloquent, masquent ou signalent."
@@ -2467,11 +2498,9 @@ security:
     rule:
       title: "Règle de l'outil"
       text: "Le harnais applique la règle de l'outil : autoriser, vous demander, refuser."
-      go: "Matrice des risques"
     journal:
       title: "Journal de sécurité"
-      text: "Chaque décision y est notée, sans aucun secret."
-      go: "Journal de sécurité"
+      text: "Chaque décision est notée dans {tab:journal}, sans aucun secret."
     events:
       one: "{count} événement"
       other: "{count} événements"
@@ -2509,7 +2538,7 @@ security:
   controls:
     title: "Contrôles actifs"
     subtitle: "Dépliez pour voir le réglage exact."
-    why: "Chaque contrôle couvre un risque différent. Aucun ne suffit seul."
+    why: "Chaque contrôle couvre un risque différent."
     tool_rules: "Autorisations des outils"
     guardrails: "Garde-fous"
     hooks: "Hooks"
@@ -2575,7 +2604,9 @@ security:
     subtitle: "Tous les événements de la séance, le plus récent en haut. Aucun secret n'y figure."
     download: "Télécharger (CSV)"
     empty: "Aucun événement pour l'instant."
-    why: "Une décision qu'on ne peut pas relire ne se contrôle pas. Le journal montre qui a décidé quoi, et pourquoi."
+    todo: "Après un scénario de {tab:agent}, cherchez une ligne « {blocked} » ou « {denied} », puis dépliez-la pour lire quelle règle a agi."
+    keep: "Une décision qu'on ne peut pas relire ne se contrôle pas."
+    why: "Le journal montre qui a décidé quoi, et pourquoi."
     filter_empty: "Aucun événement pour ce filtre."
     filters:
       all: "Tout ({count})"
@@ -2630,7 +2661,7 @@ security:
     card: "Carte-question : relief et flèche → ; elle mène à la réponse."
     filter: "Filtre en pastille : coché, il passe sur fond plein avec une coche."
     action: "Bouton et lien d'action : relief pour un bouton, souligné et → pour un lien."
-    static: "Ce qui ne se clique pas : pastilles d'état, chiffres, étapes « Votre message » et « Le modèle »."
+    static: "Ce qui ne se clique pas : pastilles d'état et chiffres."
 
 trainer:
   memo: "Télécharger le mémo de séance"
