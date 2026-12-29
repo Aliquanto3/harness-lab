@@ -167,3 +167,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:49 · S32 · PR · #338 ouverte, second avis lancé (Haiku) · be727fd8
 - 2026-12-29 15:50 · S14 · dev · banc livré, verdict en attente de la mesure de Prompt Guard par Anaël ; NeuralTrust : fr 25/30, en 26/30, de 27/30, INT8 184 Mo à héberger ou fabriquer · 1e043501
 - 2026-12-29 15:50 · S14 · PR · #339 ouverte, second avis lancé (Haiku) · 1e043501
+- 2026-12-29 15:51 · S3 · CI · verte · de79cc55
