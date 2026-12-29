@@ -267,3 +267,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:05 · S10 · CI · verte · 9fb6474e
 - 2026-12-29 18:05 · S10 · fusion · PR #345 MERGED · 91fb029d
 - 2026-12-29 18:05 · S20 · dev · fini, 453 tests ciblés, other_models 59/59 · 2ffb2ee4
+- 2026-12-29 18:05 · S20 · PR · #350 ouverte, second avis lancé (Haiku) ; incident : uv run lancé par erreur dans le dépôt principal, .venv à contrôler · 2ffb2ee4
