@@ -175,13 +175,13 @@ cd <dossier-cloné>
 
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\HarnessLab\models" | Out-Null
 $ProgressPreference = "SilentlyContinue"   # sinon PowerShell 5.1 télécharge très lentement
-Invoke-WebRequest -UseBasicParsing "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf" -OutFile "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
+Invoke-WebRequest -UseBasicParsing "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf" -OutFile "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
 
 uv run harness-lab
 ```
 
 Si le téléchargement du modèle échoue derrière le proxy (erreur 407 notamment), prenez
-[le fichier](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf)
+[le fichier](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf)
 avec le navigateur et copiez-le dans `%LOCALAPPDATA%\HarnessLab\models`.
 
 Au premier clone, Git vous demande de vous authentifier auprès de l'hébergeur du dépôt. Avec
@@ -215,7 +215,7 @@ source "$HOME/.local/bin/env"   # uv dans ce terminal, sans le rouvrir
 git clone <adresse-du-dépôt> && cd <dossier-cloné>
 mkdir -p ~/.local/share/harness-lab/models
 curl -fL -o ~/.local/share/harness-lab/models/Qwen3.5-2B-Q4_K_M.gguf \
-  https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf
+  https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf
 uv run harness-lab
 ```
 

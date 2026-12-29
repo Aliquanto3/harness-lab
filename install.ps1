@@ -68,8 +68,10 @@ param(
     }
 
     # Memes valeurs que README.md (une seule source de verite : voir tests/test_installers.py)
-    $QwenUrl  = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf'
+    $QwenUrl  = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf'
     $QwenFile = 'Qwen3.5-2B-Q4_K_M.gguf'
+    # Revision epinglee (1 280 835 840 octets) ; empreinte verifiee avant le nom definitif.
+    $QwenSha256 = 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223'
     # Modeles locaux facultatifs : une seule table, lue par -Models (revision epinglee, taille,
     # licence et empreinte SHA-256 verifiee apres telechargement).
     $OptionalModels = @(
@@ -228,7 +230,7 @@ param(
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         Write-Host 'Installation de uv...'
         if ($UvInstallDir) { $env:UV_INSTALL_DIR = $UvInstallDir }
-        powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+        Invoke-Native powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
         if ($LASTEXITCODE -ne 0) { throw "L'installation de uv a echoue (code $LASTEXITCODE)." }
         $uvBin = if ($UvInstallDir) { $UvInstallDir } else { Join-Path $env:USERPROFILE '.local\bin' }
         $env:PATH = "$uvBin;$env:PATH"
@@ -318,6 +320,8 @@ param(
             $ProgressPreference = 'SilentlyContinue'
             # Telechargement vers .part puis renommage : une coupure ne laisse pas un faux modele.
             Invoke-WebRequest -UseBasicParsing $QwenUrl -OutFile "$ModelPath.part"
+            # PowerShell 5.1 garde sans erreur un fichier coupe : seule l'empreinte le voit.
+            Test-ModelHash "$ModelPath.part" $QwenSha256
             Move-Item -Force -LiteralPath "$ModelPath.part" $ModelPath
         } else {
             Write-Host 'Modele Qwen deja present, pas de nouveau telechargement.'
