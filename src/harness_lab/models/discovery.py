@@ -86,6 +86,7 @@ def _glob_gguf(root: Path) -> list[Path]:
 # 16: `models/reranker/` the reranking ones.
 EMBEDDING_DIR = "embedding"
 RERANKER_DIR = "reranker"
+LLM_LAB_DIR = "llm_lab"  # S24: the LLM workshop's own larger models
 
 
 def _key(path: Path) -> str:
@@ -115,9 +116,14 @@ def _rag_model_files(cfg: config.Config) -> set[str]:
 
 
 def _rag_model_dir(path: Path) -> bool:
-    """Under `models/embedding/` or `models/reranker/`, whatever the case (Windows)."""
+    """Under `models/embedding/`, `reranker/` or `llm_lab/`, whatever the case (Windows)."""
     first = path.relative_to(config.models_dir()).parts[0]
-    return first.casefold() in (EMBEDDING_DIR, RERANKER_DIR)
+    return first.casefold() in (EMBEDDING_DIR, RERANKER_DIR, LLM_LAB_DIR)
+
+
+def is_reserved(path: Path) -> bool:
+    """S24: whether a file under `models_dir()` is never offered as a chat model by its place."""
+    return _rag_model_dir(path)
 
 
 def _hf_cache_dir() -> Path:

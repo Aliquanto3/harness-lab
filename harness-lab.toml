@@ -1133,3 +1133,31 @@ files = [
     { url = "https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/resolve/b8208a86a58427e1739265318028eb5895b74bf2/granite-4.0-350m-Q8_0.gguf", path = "granite-4.0-350m-Q8_0.gguf", size = 378138016, sha256 = "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36" },
 ]
 # --- Fin du modèle témoin
+
+# Modèles plus grands proposés pour « Essayer avec mon texte » seulement, dans l'ordre de
+# l'écran. cost_mb : pic de mémoire ajouté par le chargement, arrondi au-dessus ; share_mb :
+# mémoire rendue à coup sûr, arrondie au-dessous. Mesurés sans projection du fichier en mémoire
+# par tools/bench/larger_layer_model_bench.py : à refaire si le fichier change.
+[[llm_lab.layer_models]]
+id = "granite-4.0-1b-q4_k_m"
+label_text = "Granite 4.0 1B (IBM, GGUF Q4_K_M)"
+license = "Apache-2.0"
+# À la racine : c'est aussi un modèle de conversation de l'installateur.
+load_path = "granite-4.0-1b-Q4_K_M.gguf"
+cost_mb = 1400
+share_mb = 1100
+files = [
+    { url = "https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/resolve/b27c2fe3f211b7f44e80fa620177aea371099aaa/granite-4.0-1b-Q4_K_M.gguf", path = "granite-4.0-1b-Q4_K_M.gguf", size = 1023645440, sha256 = "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1" },
+]
+
+[[llm_lab.layer_models]]
+id = "granite-4.2-3b-q4_k_m"
+label_text = "Granite 4.2 3B (IBM, GGUF Q4_K_M)"
+license = "Apache-2.0"
+# Sous llm_lab/ : jamais proposé comme modèle de conversation.
+load_path = "llm_lab/granite-4.2-3b-Q4_K_M.gguf"
+cost_mb = 2700
+share_mb = 2200
+files = [
+    { url = "https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF/resolve/c40945d71cd90f249a56985e8155551a9188dc30/granite-4.2-3b-Q4_K_M.gguf", path = "llm_lab/granite-4.2-3b-Q4_K_M.gguf", size = 2244011552, sha256 = "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5" },
+]

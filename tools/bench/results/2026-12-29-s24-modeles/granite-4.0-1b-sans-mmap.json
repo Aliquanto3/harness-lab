@@ -1,0 +1,233 @@
+{
+ "id": "granite-4.0-1b",
+ "label": "Granite 4.0 1B",
+ "file": "granite-4.0-1b-Q4_K_M.gguf",
+ "url": "https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/resolve/b27c2fe3f211b7f44e80fa620177aea371099aaa/granite-4.0-1b-Q4_K_M.gguf",
+ "size": 1023645440,
+ "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+ "license": "apache-2.0",
+ "date": "2026-12-29",
+ "llama_cpp_python": "0.3.35",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+ "logical_cpus": 16,
+ "free_before_mb": 18957,
+ "load": {
+  "seconds": 1.11,
+  "others_cpu": 0.24
+ },
+ "memory": {
+  "model": {
+   "rss_mb": 1174,
+   "private_mb": 1649,
+   "peak_rss_mb": 1174,
+   "peak_private_mb": 1649
+  },
+  "reading": {
+   "rss_mb": 11,
+   "private_mb": 33,
+   "peak_rss_mb": 78,
+   "peak_private_mb": 147
+  }
+ },
+ "header": {
+  "general.architecture": "granite",
+  "granite.block_count": 40,
+  "granite.context_length": 131072,
+  "granite.embedding_length": 2048,
+  "granite.feed_forward_length": 4096,
+  "granite.attention.head_count": 16,
+  "granite.rope.freq_base": 10000000.0,
+  "granite.attention.layer_norm_rms_epsilon": 9.999999747378752e-06,
+  "granite.expert_count": 0,
+  "granite.expert_used_count": 0,
+  "granite.vocab_size": 100352,
+  "granite.rope.dimension_count": 128,
+  "granite.attention.scale": 0.0078125,
+  "granite.embedding_scale": 12.0,
+  "granite.residual_scale": 0.2199999988079071,
+  "granite.logit_scale": 8.0,
+  "granite.expert_shared_feed_forward_length": 4096,
+  "granite.ssm.conv_kernel": 4,
+  "granite.ssm.state_size": 256,
+  "granite.ssm.group_count": 1,
+  "granite.ssm.inner_size": 4096,
+  "granite.ssm.time_step_rank": 128,
+  "granite.rope.scaling.finetuned": true,
+  "general.file_type": 15
+ },
+ "model": {
+  "architecture": "granite",
+  "layers": 40,
+  "heads": 16,
+  "width": 2048,
+  "vocabulary": 100352,
+  "table_type": "q6_K",
+  "embedding_type": "q6_K",
+  "tied_table": true,
+  "bos": false
+ },
+ "reading": {
+  "header_s": 0.05,
+  "layers_read": 40,
+  "positions": 81,
+  "max_gap": 0.0,
+  "phrases": [
+   {
+    "capital": "Paris",
+    "tokens": 10,
+    "output": [
+     [" Paris", 0.9188], [" **", 0.0196], ["...", 0.0068], [" la", 0.0053], [" ...", 0.004]
+    ],
+    "continuation": " Paris.<|end_of_text|>\nTranslate the",
+    "right": true,
+    "gap": 0.0,
+    "settled": 35,
+    "lead_changes": 15,
+    "leads": [
+     [" de", 1.0], [" de", 1.0], [" de", 1.0], [" de", 0.996], [" de", 0.991], [" de", 0.922], [" de", 0.598], [" di", 0.457], [" de", 0.191], [" div", 0.221], [" cave", 0.202], [" cave", 0.218], [" useRouter", 0.137], [" Di", 0.085], [" pi", 0.226], [" pi", 0.265], [" useRouter", 0.168], [" useRouter", 0.203], [" useRouter", 0.412], [" convention", 0.206], [" useRouter", 0.37], [" convention", 0.214], [" convention", 0.286], [" convention", 0.433], [" convention", 0.437], [" convention", 0.237], [" convention", 0.09], [" l", 0.076], ["\\_", 0.61], ["\\_", 0.744], ["\\_", 0.483], ["\\_", 0.783], [" __", 0.673], [" __", 0.546], [" Paris", 0.744], [" Paris", 0.875], [" Paris", 0.82], [" Paris", 0.632], [" Paris", 0.836], [" Paris", 0.919]
+    ]
+   },
+   {
+    "capital": "Rome",
+    "tokens": 11,
+    "output": [
+     [" Rome", 0.6755], [" Florence", 0.0668], [" Roma", 0.0508], [" **", 0.0356], [" V", 0.0125]
+    ],
+    "continuation": " Rome, située dans le",
+    "right": true,
+    "gap": 0.0,
+    "settled": 35,
+    "lead_changes": 16,
+    "leads": [
+     [" de", 1.0], [" de", 1.0], [" de", 1.0], [" de", 0.997], [" de", 0.993], [" de", 0.916], [" de", 0.415], [" di", 0.298], [" de", 0.163], [" div", 0.341], [" cave", 0.215], [" cave", 0.167], [" cave", 0.154], [" de", 0.076], [
+      " {})",
+      0.121
+     ], [" useRouter", 0.18], [" useRouter", 0.348], [" useRouter", 0.409], [" useRouter", 0.805], [" useRouter", 0.648], [" useRouter", 0.913], [" useRouter", 0.294], [" useRouter", 0.293], [" convention", 0.329], [" convention", 0.318], [" convention", 0.193], [" “", 0.072], [" convention", 0.041], ["**", 0.057], ["\\_", 0.157], [" __", 0.21], ["\\_", 0.281], [" __", 0.454], [" __", 0.308], [" Rome", 0.908], [" Rome", 0.363], [" Rome", 0.89], [" Rome", 0.981], [" Rome", 0.783], [" Rome", 0.676]
+    ]
+   },
+   {
+    "capital": "Madrid",
+    "tokens": 12,
+    "output": [
+     [" Madrid", 0.3412], [" **", 0.2838], [" V", 0.0922], [" Paris", 0.0356], [" Bar", 0.0297]
+    ],
+    "continuation": " Madrid.<|end_of_text|>\nTranslate the",
+    "right": true,
+    "gap": 0.0,
+    "settled": 35,
+    "lead_changes": 17,
+    "leads": [
+     [" de", 1.0], [" de", 1.0], [" de", 1.0], [" de", 0.997], [" de", 0.992], [" de", 0.927], [" de", 0.392], [" di", 0.369], [" de", 0.168], [" div", 0.215], [" cave", 0.207], [" cave", 0.174], [" cave", 0.119], [" Di", 0.175], [" de", 0.073], ["्", 0.137], ["्", 0.244], ["ports", 0.144], [" useRouter", 0.361], [" useRouter", 0.16], [" useRouter", 0.607], ["Be", 0.126], [" useRouter", 0.173], [" convention", 0.245], [" convention", 0.284], [" convention", 0.139], [" “", 0.086], ["Y", 0.055], ["\\_", 0.205], ["\\_", 0.421], ["\\_", 0.259], ["\\_", 0.599], [" __", 0.428], [" __", 0.306], [" Madrid", 0.86], [" Madrid", 0.994], [" Madrid", 0.999], [" Madrid", 0.998], [" Madrid", 0.851], [" Madrid", 0.341]
+    ]
+   }
+  ],
+  "seconds": {
+   "20": {
+    "best": 0.808,
+    "others_cpu_at_best": 0.15,
+    "median": 0.871,
+    "passes": [
+     {
+      "seconds": 0.868,
+      "others_cpu": 0.29
+     },
+     {
+      "seconds": 0.908,
+      "others_cpu": 0.4
+     },
+     {
+      "seconds": 0.892,
+      "others_cpu": 0.37
+     },
+     {
+      "seconds": 0.904,
+      "others_cpu": 0.4
+     },
+     {
+      "seconds": 0.874,
+      "others_cpu": 0.27
+     },
+     {
+      "seconds": 0.812,
+      "others_cpu": 0.19
+     },
+     {
+      "seconds": 0.809,
+      "others_cpu": 0.17
+     },
+     {
+      "seconds": 0.808,
+      "others_cpu": 0.15
+     }
+    ]
+   },
+   "64": {
+    "best": 1.067,
+    "others_cpu_at_best": 0.2,
+    "median": 1.144,
+    "passes": [
+     {
+      "seconds": 1.067,
+      "others_cpu": 0.2
+     },
+     {
+      "seconds": 1.325,
+      "others_cpu": 0.38
+     },
+     {
+      "seconds": 1.302,
+      "others_cpu": 0.29
+     },
+     {
+      "seconds": 1.406,
+      "others_cpu": 0.31
+     },
+     {
+      "seconds": 1.156,
+      "others_cpu": 0.29
+     },
+     {
+      "seconds": 1.074,
+      "others_cpu": 0.22
+     },
+     {
+      "seconds": 1.087,
+      "others_cpu": 0.22
+     },
+     {
+      "seconds": 1.133,
+      "others_cpu": 0.28
+     }
+    ]
+   }
+  }
+ },
+ "rate": {
+  "best": 30.0,
+  "others_cpu_at_best": 0.19,
+  "median": 29.65,
+  "passes": [
+   {
+    "tokens_per_s": 22.1,
+    "others_cpu": 0.42
+   },
+   {
+    "tokens_per_s": 29.5,
+    "others_cpu": 0.19
+   },
+   {
+    "tokens_per_s": 29.8,
+    "others_cpu": 0.22
+   },
+   {
+    "tokens_per_s": 30.0,
+    "others_cpu": 0.19
+   }
+  ],
+  "sample": ["Le petit déjeuner est important parce que → il fournit l'énergie nécessaire pour la journée. Cependant, il est important de choisir des aliments sains qui sont riches en nutriments pour s'assurer que le corps", "Pour bien préparer une réunion, il faut → tenir compte de plusieurs facteurs clés :↵↵1. **Objectif de la réunion** : Définir clairement l'objectif principal de la réunion. Qu'est-ce", "Il était une fois, dans un village de montagne, → un village de montagne, une petite ville isolée. Il était une fois, dans un village de montagne, une petite ville isolée. Il était une fois, dans un village de mont"]
+ },
+ "lowest_free_mb": 17284,
+ "sha256_s": 0.67,
+ "mmap": false
+}

@@ -577,6 +577,14 @@ class TransfoMine(_Strict):
 
     tag_text: str
     source_text: str
+    # S24: a larger model, named in place of the witness.
+    tag_model_text: str
+    source_model_text: str
+    models_label_text: str
+    model_text: str  # the folded list's line
+    running_model_text: str
+    loading_model_text: str  # its first reading: the file checked, then loaded
+    back_text: str
     try_text: str
     mine_text: str
     checking_text: str

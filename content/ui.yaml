@@ -1667,6 +1667,9 @@ llm:
   distribution_list: "Candidats du token choisi"
 
 rag:
+  eval_table: "Tableau"
+  views_frame: "Séquence et architecture"
+  views_hint: "Faites défiler vers la droite pour voir toute l'architecture."
   other_models_link:
     label: "Voir dans Autres modèles"
     label_for: "Voir dans Autres modèles : {model}"

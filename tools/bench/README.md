@@ -133,3 +133,7 @@ Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue; $env:HARNESS_L
 ## Banc S14 : un garde-fou d'injection sans jeton
 
 `injection_guard_bench.py` compare `NeuralTrust/prompt-guard-oss-small` (ONNX d'origine et INT8) à Llama Prompt Guard 2 22M, sur le jeu étiqueté `data/s14_injection_cases.yaml` : injections trouvées et fausses alertes par langue, consignes cachées dans des documents à part, latence sur 4 fils, mémoire, taille. Aucun jeton n'est lu ; seul `download` utilise le réseau. Commandes, résultats et verdict : `_bmad-output/implementation-artifacts/rapport-banc-garde-fou-injection.md`.
+
+## Banc S24 : un modèle plus grand pour le texte de l'apprenant
+
+`larger_layer_model_bench.py` dit quels modèles plus grands que le témoin se lisent couche par couche avec le lecteur de S11 : critères d'admission, durée d'une lecture, mémoire, chargement, débit. Seul `download` utilise le réseau (dépôts des éditeurs, révision et sha256 épinglés, sans jeton) ; un seul modèle chargé à la fois, arrêt sous 6 Go de mémoire libre. Résultats : `results/2026-12-29-s24-modeles/`. Commandes et verdict : `_bmad-output/implementation-artifacts/rapport-modeles-texte-apprenant.md`.
