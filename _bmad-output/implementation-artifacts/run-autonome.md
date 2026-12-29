@@ -82,3 +82,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:26 · S23 · dev · fini ; barres et total mesurés dans le navigateur ; 3 échecs E2E préexistants sur main (rag_rerank J5, rag_lab Composer, rag_lab_views Comparer) · fd53cbb1
 - 2026-12-29 14:26 · S23 · PR · #329 ouverte · fd53cbb1
 - 2026-12-29 14:26 · S23 · second-avis · lancé (Haiku) · fd53cbb1
+- 2026-12-29 14:26 · run · décision · correctif Z1 à part pour les 3 échecs E2E de main (rag_lab_views s’arrête en cours de route et cache des vérifications dont S25, S26, S36 ont besoin) ; part à la prochaine place · -
