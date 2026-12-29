@@ -401,3 +401,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 22:19 · S30 · review · passe 2 ciblée : le « high » (moyennes du piège « Le juge change le classement ») accepté : aucun verdict affiché, il faudrait soustraire une trentaine de lignes ; à écrire dans la fiche avec les défauts RAG ; fusion à la CI verte · 01564683
 - 2026-12-29 22:22 · S11 · CI · verte · 8720bb28
 - 2026-12-29 22:22 · S11 · fusion · PR #364 MERGED · 1454f3c1
+- 2026-12-29 22:32 · S24 · dev · arrêt sur un refus de lecture dû à un chemin relatif (dossier protégé des poids visé par erreur) ; portée de la règle vérifiée : src/harness_lab/models n’est pas visé ; consigne corrigée, reprise · 64730d70
