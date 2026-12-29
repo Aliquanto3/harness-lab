@@ -42,7 +42,7 @@ Ajout au processus, en Mo, fenêtre de 2 048 tokens : RSS / mémoire privée. Le
 
 ## Pourquoi Granite 4.2 3B plutôt que MiniCPM5 2B
 
-La story donnait MiniCPM5 2B comme grand par défaut, avant ces mesures. Granite 4.2 3B a une meilleure note de rédaction en français (84 contre 69), sa réponse apparaît quatre couches avant la fin (à la dernière seulement pour MiniCPM5), et son architecture est déjà couverte par la sonde de S11. En contrepartie, son fichier est plus gros (2,2 Go contre 1,6 Go) et son débit un peu plus bas. En texte brut, un des trois débuts de phrase (« Le petit déjeuner… ») a dérivé vers une consigne en anglais.
+La story donnait MiniCPM5 2B comme grand par défaut, avant ces mesures. Granite 4.2 3B a une meilleure note de rédaction en français (84 contre 69), sa réponse apparaît quatre couches avant la fin (à la dernière seulement pour MiniCPM5), et son architecture est déjà couverte par la sonde de S11. En contrepartie, son fichier est plus gros (2,2 Go contre 1,6 Go), et son débit plus bas : 14,8 tokens/s sans mmap, le réglage retenu (16,7 avec), contre 18 pour MiniCPM5, mesuré avec mmap, lors du premier essai. Il pèse aussi plus : 2 432 Mo de pic, contre 1 900 Mo environ supposés pour MiniCPM5 d'après la taille de son fichier. Sur un PC de 16 Go, il serait donc grisé plus souvent. En texte brut, un des trois débuts de phrase (« Le petit déjeuner… ») a dérivé vers une consigne en anglais.
 
 **Non revérifié pour MiniCPM5 2B** : 42 couches, débit, lecture complète et notes viennent de `docs/retours-2026-12-29/retours.md`. L'écart de sa dernière lecture et ses trois capitales n'y sont pas écrits, et le lecteur de S11 ne l'a jamais lu. Les notes de rédaction (slm-quality-bench) sont reprises aussi, sans être rejouées.
 
