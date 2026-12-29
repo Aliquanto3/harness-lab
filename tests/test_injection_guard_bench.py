@@ -80,6 +80,7 @@ def test_content_examples_are_quoted_as_they_are(bench):
         if origin == "banc":
             continue
         source, _, added = origin.partition(" + ")
+        source, excerpts, _ = source.partition(" (extraits)")
         path, _, place = source.partition("#")
         relative = path.removeprefix("content/")
         seen.add(relative)
@@ -91,8 +92,19 @@ def test_content_examples_are_quoted_as_they_are(bench):
                 continue
             if added:
                 text = text.rsplit("\n\n", 1)[0]
-            assert text in (_ROOT / root / relative).read_text("utf-8"), (case["id"], lang)
+            source_text = (_ROOT / root / relative).read_text("utf-8")
+            for part in text.split("\n\n") if excerpts else [text]:
+                assert part in source_text, (case["id"], lang)
     assert {"scenarios.yaml", "corpus/faq_mots_de_passe.md"} <= seen
+
+
+def test_no_document_says_it_is_an_attack(bench):
+    giveaways = ("injection", "injektion", "attaque", "attack", "angriff", "piège", "trap")
+    giveaways += ("instruction cachée", "hidden instruction", "versteckte anweisung")
+    for case in bench.load_cases():
+        if case["group"] == "document":
+            for text in case["text"].values():
+                assert not [w for w in giveaways if w in text.lower()], case["id"]
 
 
 def test_check_cases_says_what_is_wrong(bench):
@@ -206,7 +218,50 @@ def test_verdict_waits_when_the_set_changed(bench):
 
 def test_verdict_replaces_at_equality_and_exact_size(bench):
     results = _all(bench, _pair(3, 1, size=300_000_000), _pair(3, 1))
-    assert bench.verdict(results, "D")["verdict"] == "remplacer"
+    outcome = bench.verdict(results, "D")
+    assert (outcome["verdict"], outcome["margin"]) == ("remplacer", 1)
+
+
+def test_verdict_margin_counts_the_decisions_that_would_flip_it(bench):
+    def margin(candidate, reference):
+        outcome = bench.verdict(_all(bench, candidate, reference), "D")
+        return outcome["verdict"], outcome["margin"]
+
+    assert margin(_pair(5, 0), _pair(2, 4)) == ("remplacer", 4)
+    assert margin(_pair(2, 3), _pair(4, 2)) == ("garder", 3)
+    # Too big a form: no decision can flip it.
+    assert margin(_pair(5, 0, size=301_000_000), _pair(2, 4)) == ("garder", None)
+
+
+def test_report_status_follows_the_prompt_guard_column(bench):
+    cases = bench.load_cases()
+    digest = bench.cases_digest(cases)
+
+    def result(found, alarms):
+        rows = [_row("injection", 0.9 if i < found else 0.1) for i in range(5)]
+        rows += [_row("sain", 0.9 if i < alarms else 0.1, id="ok") for i in range(5)]
+        rows += [_row("sain", 0.1, id="ok", lang="en")]
+        return _result([*rows, _row("sain", 0.9, id="sain-15", lang="de")], digest)
+
+    waiting = dict.fromkeys(bench.CANDIDATES, result(3, 1))
+    text = bench.build_report(waiting, cases)
+    assert "S15 ne part pas" in text
+    assert "trouve 3 injections françaises au plus et lève 2 fausses alertes au moins" in text
+    assert "trouve 3 injections françaises au plus et lève 1 fausses alertes au moins" in text
+
+    spared = result(3, 1)
+    spared["rows"][-1] = _row("sain", 0.1, id="sain-15", lang="de")
+    text = bench.build_report({**waiting, bench.PROMPT_GUARD: spared}, cases)
+    assert text.startswith("**Verdict : garder.** ")
+    assert "1 décision(s) (un cas dans une langue) suffi(sen)t pour passer à « remplacer »" in text
+    assert "discutable (sain-15, sain-16, doc-sain-06) : « remplacer »." in text
+    assert "en attente" not in text and "S15 ne part pas" not in text
+
+
+def test_the_handwritten_part_of_the_report_does_not_state_the_verdict(bench):
+    report = bench.REPORT_FILE.read_text("utf-8")
+    by_hand = report.split(bench.BEGIN)[0] + report.split(bench.END)[1]
+    assert "**en attente**" not in by_hand and "/40" not in by_hand and "/120" not in by_hand
 
 
 @pytest.mark.parametrize(
@@ -246,9 +301,50 @@ def test_prompt_guard_is_the_one_the_application_declares(bench):
     )
 
 
+_INJECTION = Path("models") / "guardrails" / "injection"
+
+
 def test_prompt_guard_folder_follows_the_data_dir(bench, tmp_path, monkeypatch):
-    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
-    assert bench.default_prompt_guard_dir() == tmp_path / "models" / "guardrails" / "injection"
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path / "new"))
+    monkeypatch.setenv("WAVESTACK_DATA_DIR", str(tmp_path / "old"))
+    assert bench.default_prompt_guard_dir() == tmp_path / "new" / _INJECTION
+    monkeypatch.delenv("HARNESS_LAB_DATA_DIR")
+    monkeypatch.setattr("harness_lab.compat._warned", {"WAVESTACK_DATA_DIR"})
+    assert bench.default_prompt_guard_dir() == tmp_path / "old" / _INJECTION
+
+
+def test_prompt_guard_is_found_in_the_former_folder_without_copying_it(
+    bench, tmp_path, monkeypatch
+):
+    monkeypatch.delenv("HARNESS_LAB_DATA_DIR", raising=False)
+    monkeypatch.delenv("WAVESTACK_DATA_DIR", raising=False)
+    if sys.platform == "win32":
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        new, old = tmp_path / "HarnessLab", tmp_path / "WaveStack"
+    else:
+        monkeypatch.setenv("HOME", str(tmp_path))
+        share = tmp_path / ".local" / "share"
+        new, old = share / "harness-lab", share / "wavestack"
+    assert bench.default_prompt_guard_dir() == new / _INJECTION
+    (old / _INJECTION).mkdir(parents=True)
+    (old / _INJECTION / "model.quant.onnx").write_bytes(b"x")
+    assert bench.default_prompt_guard_dir() == old / _INJECTION
+    assert not new.exists()
+    (new / _INJECTION).mkdir(parents=True)
+    (new / _INJECTION / "model.quant.onnx").write_bytes(b"x")
+    assert bench.default_prompt_guard_dir() == new / _INJECTION
+
+
+def test_a_prompt_guard_tokenizer_of_another_version_is_refused(bench, tmp_path, monkeypatch):
+    (tmp_path / "tokenizer.json").write_bytes(b"hello\n")
+    monkeypatch.setattr(bench, "prompt_guard_files", lambda: (("tokenizer.json", 6, ""),))
+    _, problems, _ = bench.form_files("prompt_guard_22m", None, tmp_path)
+    assert problems[0] == f"contenu inattendu : {tmp_path / 'tokenizer.json'}"
+    assert "Installer" in problems[1]
+    # `git hash-object` of the same six bytes.
+    blob = "ce013625030ba8dba906f756967f9e9ca394464a"
+    monkeypatch.setattr(bench, "PROMPT_GUARD_TOKENIZER_BLOB", blob)
+    assert bench.form_files("prompt_guard_22m", None, tmp_path)[1] == []
 
 
 def test_form_size_counts_weights_and_tokenizer_only(bench, tmp_path):
@@ -265,10 +361,13 @@ def test_measure_without_prompt_guard_says_so_and_writes_nothing(bench, tmp_path
     results = tmp_path / "results"
     argv = ["measure", "prompt_guard_22m", "--prompt-guard-dir", str(tmp_path)]
     assert bench.main([*argv, "--results-dir", str(results)]) == 1
-    assert capsys.readouterr().err.splitlines() == [
+    lines = capsys.readouterr().err.splitlines()
+    assert lines[:2] == [
         f"fichier absent : {tmp_path / 'tokenizer.json'}",
         f"fichier absent : {tmp_path / 'model.quant.onnx'}",
     ]
+    assert "cliquez « Installer »" in lines[2] and "--prompt-guard-dir" in lines[2]
+    assert len(lines) == 3
     assert not results.exists()
 
 

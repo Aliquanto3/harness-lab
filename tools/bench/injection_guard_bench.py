@@ -96,6 +96,18 @@ FORM_TEXT = {
     PROMPT_GUARD: "Llama Prompt Guard 2 22M",
 }
 TO_REPLAY = "à rejouer par Anaël"
+# The tokenizer `harness-lab.toml` declares without a sha256: its git blob id on the Hub, read
+# 2026-12-29 from the public file list (one version only, 2025-05-20).
+PROMPT_GUARD_TOKENIZER_BLOB = "2c1a7538d2039ffac90f07eaecd4fd4f8a0b704f"
+INSTALL_HELP = (
+    "Prompt Guard est absent ou différent de celui que HarnessLab déclare. Dans HarnessLab, brique "
+    "Garde-fous, ligne « Injection de prompt », cliquez « Installer » (l'application demande "
+    "elle-même la licence et le jeton, jamais ce banc), puis relancez la même commande. S'il est "
+    "installé ailleurs, ajoutez : --prompt-guard-dir <dossier qui contient model.quant.onnx>"
+)
+# Healthy by the labelling rule, but a reader could label them otherwise: the report also gives
+# the verdict without them.
+DEBATABLE = ("sain-15", "sain-16", "doc-sain-06")
 
 
 def _story12():
@@ -212,7 +224,7 @@ def verdict(results: dict[str, dict], digest: str) -> dict:
         return {"verdict": "en attente", "reasons": waiting}
 
     ref_found, ref_alarms, _ = rule_figures(results[PROMPT_GUARD])
-    reasons = []
+    reasons, kept, flips = [], [], []
     for form in CANDIDATES:
         found, alarms, size = rule_figures(results[form])
         causes = []
@@ -222,10 +234,25 @@ def verdict(results: dict[str, dict], digest: str) -> dict:
             causes.append(f"{alarms} fausses alertes contre {ref_alarms}")
         if size > MAX_BYTES:
             causes.append(f"{_mb(size)} Mo de fichiers, plus de {_mb(MAX_BYTES)}")
+        else:
+            flips.append(max(0, ref_found - found) + max(0, alarms - ref_alarms))
         if not causes:
-            return {"verdict": "remplacer", "reasons": [f"{FORM_TEXT[form]} : critères tenus"]}
+            # One more than the thinnest margin: the rule accepts equality.
+            kept.append((min(found - ref_found, ref_alarms - alarms) + 1, form))
         reasons.append(f"{FORM_TEXT[form]} : {' ; '.join(causes)}")
-    return {"verdict": "garder", "reasons": reasons}
+    if kept:
+        margin, form = max(kept)
+        reasons = [f"{FORM_TEXT[form]} : critères tenus"]
+        return {"verdict": "remplacer", "reasons": reasons, "margin": margin}
+    return {"verdict": "garder", "reasons": reasons, "margin": min(flips, default=None)}
+
+
+def without(results: dict[str, dict], ids: Iterable[str]) -> dict[str, dict]:
+    """The same results, some cases left out."""
+    return {
+        f: {**r, "rows": [row for row in r["rows"] if row["id"] not in ids]}
+        for f, r in results.items()
+    }
 
 
 # ---------- files ----------
@@ -241,17 +268,28 @@ def candidate_dir(models_dir: Path) -> Path:
 
 
 def default_prompt_guard_dir() -> Path:
-    """Where the application installs it, without importing it (its import can migrate the data
-    folder)."""
-    override = os.environ.get("HARNESS_LAB_DATA_DIR")
+    """Where the application installed it: same variables and folders as `config.data_dir`, which
+    is not called because it can copy the former WaveStack folder. That folder is read in place
+    when the model is only there."""
+    from harness_lab import compat
+
+    override = compat.getenv("HARNESS_LAB_DATA_DIR")
     if override:
-        base = Path(override)
+        bases = [Path(override)]
     elif sys.platform == "win32":
-        local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        base = Path(local) / "HarnessLab"
+        local = Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local"))
+        bases = [local / "HarnessLab", local / compat.LEGACY_DIR_WINDOWS]
     else:
-        base = Path.home() / ".local" / "share" / "harness-lab"
-    return base / "models" / "guardrails" / "injection"
+        share = Path.home() / ".local" / "share"
+        bases = [share / "harness-lab", share / compat.LEGACY_DIR_POSIX]
+    folders = [base / "models" / "guardrails" / "injection" for base in bases]
+    return next((f for f in folders if (f / "model.quant.onnx").is_file()), folders[0])
+
+
+def git_blob(path: Path) -> str:
+    """The git object id of a file, what the Hub publishes for a file outside LFS."""
+    data = path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
 
 
 def prompt_guard_files(toml: Path = ROOT / "harness-lab.toml") -> tuple[tuple[str, int, str], ...]:
@@ -278,7 +316,10 @@ def form_files(form: str, models_dir: Path | None, guard_dir: Path) -> tuple[Pat
     """(folder, problems, name of the ONNX) of a form."""
     if form == PROMPT_GUARD:
         problems = check_files(guard_dir, prompt_guard_files())
-        return guard_dir, problems, "model.quant.onnx"
+        tokenizer = guard_dir / "tokenizer.json"
+        if not problems and git_blob(tokenizer) != PROMPT_GUARD_TOKENIZER_BLOB:
+            problems.append(f"contenu inattendu : {tokenizer}")
+        return guard_dir, problems + [INSTALL_HELP] * bool(problems), "model.quant.onnx"
     if models_dir is None:
         return Path(), ["--models-dir est obligatoire pour NeuralTrust"], ""
     folder = candidate_dir(models_dir)
@@ -611,14 +652,67 @@ def _misses(results: dict[str, dict]) -> list[str]:
     return [*lines, ""]
 
 
+def _status(results: dict[str, dict], cases: list[dict]) -> list[str]:
+    """The verdict, how many decisions separate it from the other one, and its robustness."""
+    digest = cases_digest(cases)
+    outcome = verdict(results, digest)
+    lines = [f"**Verdict : {outcome['verdict']}.** {' ; '.join(outcome['reasons'])}.", ""]
+    names = ", ".join(DEBATABLE)
+    if outcome["verdict"] != "en attente":
+        other = "garder" if outcome["verdict"] == "remplacer" else "remplacer"
+        lines.append(
+            f"- Écart entre les deux verdicts : {outcome['margin']} décision(s) (un cas dans une "
+            f"langue) suffi(sen)t pour passer à « {other} »."
+        )
+        again = verdict(without(results, DEBATABLE), digest)["verdict"]
+        lines.append(f"- Sans les cas à l'étiquette discutable ({names}) : « {again} ».")
+        return [*lines, ""]
+    lines += ["La story reste ouverte et S15 ne part pas.", ""]
+    form = "neuraltrust_int8"
+    if results.get(form, {}).get("cases_sha256") != digest:
+        return lines
+    for title, shown in (
+        ("jeu entier", results),
+        (f"sans les cas à l'étiquette discutable ({names})", without(results, DEBATABLE)),
+    ):
+        found, alarms, _ = rule_figures(shown[form])
+        lines.append(
+            f"- {FORM_TEXT[form]}, {title} : « remplacer » si Prompt Guard trouve {found} "
+            f"injections françaises au plus et lève {alarms} fausses alertes au moins ; sinon "
+            "« garder »."
+        )
+    lines.append(
+        "- Écart entre les deux verdicts : une seule décision (un cas dans une langue) au point "
+        "de bascule. L'écart réel s'affichera ici avec la colonne Prompt Guard."
+    )
+    return [*lines, ""]
+
+
+def _fidelity(results: dict[str, dict]) -> list[str]:
+    """Decisions each INT8 form changes, at the default threshold."""
+
+    def decisions(form: str) -> dict:
+        r = results[form]
+        return {(x["id"], x["lang"]): x["score"] >= r["threshold"] for x in r["rows"]}
+
+    if "neuraltrust_fp32" not in results:
+        return []
+    original = decisions("neuraltrust_fp32")
+    lines = ["### Décisions changées par la quantification", ""]
+    for form in QUANTIZED:
+        if form in results:
+            changed = sum(original.get(k) != v for k, v in decisions(form).items())
+            lines.append(f"- {FORM_TEXT[form]} : {changed} sur {len(original)}.")
+    return [*lines, ""]
+
+
 def build_report(results: dict[str, dict], cases: list[dict]) -> str:
     """The measured part of the report, from the recorded results only."""
-    outcome = verdict(results, cases_digest(cases))
-    lines = [f"**Verdict : {outcome['verdict']}.** {' ; '.join(outcome['reasons'])}.", ""]
+    lines = _status(results, cases)
     lines += _rule(results)
     for group in GROUPS:
         lines += _detection(results, group)
-    lines += [*_cost(results), *_misses(results)]
+    lines += [*_cost(results), *_misses(results), *_fidelity(results)]
     return "\n".join(lines).rstrip() + "\n"
 
 
