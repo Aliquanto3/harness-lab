@@ -107,3 +107,24 @@ PC de développement (Windows 11, 8 fils), llama-cpp-python 0.3.35, témoin Q8_0
 - Les mots du modèle ne sont pas traduits sur le texte de l'apprenant : la liste `words` est faite pour les phrases mesurées.
 - La Sortie écrit un demi-caractère « ⟨E8⟩ », la Transformation « (caractère incomplet) », comme pour les phrases mesurées.
 - `source_text` : « Rien n'est calculé en direct pour elles » remplace « ici », devenu faux à côté du bouton.
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu 001249bf, CI verte)
+
+Base à jour. **[M]** : exécuté pendant la revue.
+
+- **Important**, medium (revue) : la règle CSS `.llm-transfo-nav` avait disparu, « Précédent » et « Suivant » étaient collés dans les six pas. Corrigé (règle rétablie, contrôle E2E).
+- **Important**, medium (second avis 8) : plusieurs demandes en attente pendant une sonde trop longue en relançaient chacune une de 30 s, au-delà des 45 s de la page, qui disait « injoignable ». Corrigé : celles qui attendaient reçoivent la réponse de la sonde arrêtée ; test.
+- **Important**, medium (second avis 3) : témoin tenu par un autre programme, absent ou tronqué classé « moteur changé », bouton grisé jusqu'au redémarrage. Corrigé : code `unreadable`, raison propre, réessayé à la prochaine ouverture ; `MemoryError` devient `context`. Enfant qui répond `ok` puis meurt en fermant : `crashed`. Tests.
+- **Important**, low (revue) : après une première lecture refusée, une lecture retrouvée ensuite (autre onglet) pouvait mettre ses mots sous « Mesuré à l'avance ». Corrigé (`wanted` remis à faux) ; E2E.
+- **Important**, low (second avis 5) : en allemand, « Sie haben oft nichts mit dem Text zu tun » se lisait « Vous n'avez… ». Corrigé : « Diese Lesungen ».
+- **Nit**, low (revue) : « a changé depuis son chargement (changed) ». Corrigé : le détail technique est retiré de cette phrase.
+- **Nit** (second avis 1) : le test `model` hors CI suit la règle du dépôt ; rejoué ici, vert [M]. Manque réel : en CI, rien ne prouvait les lectures intermédiaires. Ajouté : le « calculer » des trois couches du mini-modèle refait depuis le fichier, sans llama.cpp (écart de 0,7 à 1,7 % [M], 5 % admis).
+- **Nit**, low (second avis 6 et 7) : chemin accentué joué dans l'enfant ; l'arrêt prouvé par un enfant qui écrit et cesse d'écrire ; 422 vérifié sans le texte. Corrigés. Livraison du `.gguf` : présent dans la roue construite [M], pas de test ajouté.
+- Rejeté (second avis 2) : la dernière lecture reste montrée si le contrôle échoue ensuite. C'est le contrat (« une lecture ratée ou arrêtée garde la précédente ») : elle a passé son contrôle, et la page dit « calculées sur ce PC, à {heure} » et le fichier, jamais « en direct ».
+- Rejeté (second avis 4) : `probe_argv` remplace un processus, frontière externe ; le vrai enfant est joué par la route et par `test_layer_reader.py`.
+- Vérifié sans défaut : rappel et tampons ctypes gardés jusqu'à `llama_free`, exceptions du rappel rendues après le calcul ; `release` demandé par un autre fil et `close` à quatre moments d'une lecture sur le vrai témoin, sans blocage (1,4 s au plus) ni plantage ; mémoire stable sur 12 lectures (1 148 à 1 150 Mo), 617 Mo après libération [M] ; texte absent du journal, des logs et du 422.
+- Complexité : 0 constat.
+- Reporté : macOS (pas de CI : aucune roue llama-cpp-python sur cet index) et PC cible, à vérifier à la recette.
+- **Pour S24** : `Weights` et `read_layers` inchangés. Nouveau code `unreadable` (sonde), `{detail}` retiré de `layers.file`.

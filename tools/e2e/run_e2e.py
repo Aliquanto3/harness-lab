@@ -18307,16 +18307,33 @@ def _film_my_text(r: Run) -> None:
         answer["read"] = False
         step(6)
         expect(mine).to_have_text("Essayer avec mon texte")
+        # Refused, then a reading kept elsewhere: never the recorded sentence under its label.
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        mine.click()
+        expect(page.locator("#transfo-mine-stop")).to_be_visible()
+        end(2, "limit", "Trop long (e2e).")
+        expect(page.locator("#transfo-mine-status")).to_have_text("Trop long (e2e).")
         answer["read"] = True
         step(4)
         expect(mine).to_have_text("Mon texte")
+        r.check(
+            not pressed()
+            and buttons.count() == 28
+            and plain("#transfo-tag").upper() == "MESURÉ À L'AVANCE · PAS EN DIRECT",
+            "lecture refusée puis lecture retrouvée : la phrase mesurée garde son étiquette",
+        )
+        gap = page.evaluate(
+            "document.getElementById('transfo-next').getBoundingClientRect().left"
+            " - document.getElementById('transfo-prev').getBoundingClientRect().right"
+        )
+        r.check(gap > 100, "« Précédent » à gauche, « Suivant » à droite", str(gap))
 
         # The text changed: the one read is quoted, the new one offered; too long, it is refused.
         mine.click()
         page.fill("#llm-prompt", "Un autre texte")
         said = plain("#transfo-other")
         page.click("#transfo-mine-again")
-        end(2, "limit", "Ce texte fait 65 tokens (e2e).")
+        end(3, "limit", "Ce texte fait 65 tokens (e2e).")
         expect(page.locator("#transfo-mine-status")).to_have_text("Ce texte fait 65 tokens (e2e).")
         r.check(
             said == "Le texte lu ici est « Le chat dort sur le ». Celui de l'étape 1 est différent."
@@ -23625,6 +23642,43 @@ def s_glossary(r: Run) -> None:
         current.inner_text(),
     )
     page.keyboard.press("Escape")
+
+    # S18: a term and a documentation link in one paragraph, a broken marker left as it is, and
+    # a page that settles: rewriting a node by the same text would wake the observer for ever.
+    page.evaluate(
+        """() => {
+          const p = document.createElement("p");
+          p.id = "e2e-doc";
+          window.__docWrites = 0;
+          new MutationObserver((records) => { window.__docWrites += records.length; })
+            .observe(p, { childList: true, subtree: true, characterData: true });
+          p.textContent = "Le [[g:call_ceiling|plafond]], [[doc:guide.md#a|<b>le guide</b>]], "
+            + "[[doc:https://example.org/x.md#a|ailleurs]].";
+          document.body.appendChild(p);
+        }"""
+    )
+    doc = page.locator("#e2e-doc a")
+    expect(doc).to_have_count(1, timeout=10_000)
+    page.wait_for_timeout(500)
+    writes = page.evaluate("() => window.__docWrites")
+    shown = page.locator("#e2e-doc").inner_text()
+    r.check(
+        shown == "Le plafond, <b>le guide</b>, [[doc:https://example.org/x.md#a|ailleurs]]."
+        and page.locator("#e2e-doc .glossary-cite").count() == 1
+        and page.locator("#e2e-doc b").count() == 0,
+        "Documentation : terme et lien dans un même paragraphe, sans HTML ni autre adresse",
+        shown,
+    )
+    r.check(
+        doc.get_attribute("href")
+        == "https://github.com/Aliquanto3/harness-lab/blob/main/docs/guide.md#a"
+        and doc.get_attribute("target") == "_blank"
+        and doc.get_attribute("rel") == "noopener noreferrer",
+        "Documentation : le lien mène à docs/ du dépôt, dans un nouvel onglet",
+        str(doc.get_attribute("href")),
+    )
+    r.check(writes <= 3, "Documentation : la page ne se réécrit pas en boucle", str(writes))
+    page.evaluate("() => document.getElementById('e2e-doc').remove()")
 
     # E4: the glossary unreadable, a citation still shows its text, never `[[g:…]]`.
     page.route("**/api/glossary", lambda route: route.abort())

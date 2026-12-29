@@ -32,7 +32,7 @@ COST_MB = 200  # measured: 194 Mo of private memory after several readings
 CHECK_TIMEOUT_S = 30.0
 _MIB = 1024**2
 _KEY = "session.llm_lab.layers"
-_TRANSIENT = ("context", "file")  # these may pass: tried again at the next request
+_TRANSIENT = ("context", "file", "unreadable")  # these may pass: tried again at the next request
 
 type _Key = tuple[str | None, tuple[int, int] | None]
 
@@ -172,6 +172,7 @@ class LayerLab:
         self._registry = registry
         self._closing = closing
         self._checking = threading.Lock()  # one child at a time
+        self._timeouts = 0  # the checks stopped past `CHECK_TIMEOUT_S`
         self._results: dict[_Key, Message | None] = {}  # `None`: the check passed
         # The engine whose reference sentence was read, and what was read of its file.
         self._ready: tuple[weakref.ref[Any], Any] | None = None
@@ -195,8 +196,12 @@ class LayerLab:
 
     def check(self, cancel: CancelToken | None = None) -> Message | None:
         """Why the readings are not available, `None` when they are: the child's answer, kept
-        for this llama-cpp-python and this file. Past `CHECK_TIMEOUT_S`, nothing is kept."""
+        for this llama-cpp-python and this file. Past `CHECK_TIMEOUT_S`, nothing is kept, but
+        the requests that waited for that child get its answer: one more each would outlast the
+        page's own patience."""
         stop = _Stop(self._closing, cancel)
+        slow = Message(f"{_KEY}.slow", seconds=str(round(CHECK_TIMEOUT_S)))
+        timeouts = self._timeouts
         while not self._checking.acquire(timeout=0.2):
             if stop.is_set():
                 return Message(f"{_KEY}.stopped")
@@ -204,6 +209,8 @@ class LayerLab:
             key = self._key()
             if key in self._results:
                 return self._results[key]
+            if self._timeouts != timeouts:
+                return slow
             path = str(self._witness.path) if key[1] is not None else None
             try:
                 done = extras.run_program(
@@ -214,13 +221,16 @@ class LayerLab:
             except extras.InstallStopped:
                 return Message(f"{_KEY}.stopped")
             except subprocess.TimeoutExpired:
-                return Message(f"{_KEY}.slow", seconds=str(round(CHECK_TIMEOUT_S)))
+                self._timeouts += 1
+                return slow
             except OSError as exc:  # the child could not start: another try may
                 return self._message("context", type(exc).__name__)
             try:
                 answer = json.loads(done.stdout.strip().splitlines()[-1])
                 ok, code, detail = answer["ok"], answer.get("code"), answer.get("detail")
             except (IndexError, ValueError, TypeError, KeyError, AttributeError):
+                return self._failure(key, "crashed", str(done.returncode))
+            if ok is True and done.returncode:  # it answered, then crashed while closing
                 return self._failure(key, "crashed", str(done.returncode))
             if ok is True:
                 self._results[key] = None

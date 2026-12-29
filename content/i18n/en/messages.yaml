@@ -567,7 +567,8 @@ session:
       crashed: "Reading the layers is unavailable: the engine check ended abruptly (code {detail}). The measured sentences still work."
       slow: "The engine check took more than {seconds} s: it was stopped and will run again the next time this step opens. The measured sentences still work."
       context: "The engine could not open the reading ({detail}). Close some applications to free memory, then try again."
-      file: "The witness model's file has changed since it was loaded ({detail}). Restart HarnessLab, then try again."
+      file: "The witness model's file has changed since it was loaded. Restart HarnessLab, then try again."
+      unreadable: "Reading the layers is unavailable: the witness model's file could not be read ({detail}). Another program may be using it, or it is incomplete: open this step again to retry. The measured sentences still work."
     content_invalid: "The LLM workshop's texts cannot be read (content/llm_lab.yaml): fix the file, then reload the page."
     content_invalid_effect: The “LLM workshop” page is still served without its texts.
     tokenizer:

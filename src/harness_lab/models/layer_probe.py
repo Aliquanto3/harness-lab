@@ -13,16 +13,35 @@ The same network guard as the main process (AD-15).
 from __future__ import annotations
 
 import json
+import struct
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from harness_lab import config
 from harness_lab.models.engine import CancelToken
+from harness_lab.models.gguf_meta import GGUFError
 
 MODEL = Path(__file__).with_name("layer_probe.gguf")
 TEXT = b"Harness"
 MIN_PEAK = 0.5  # under it, the check at one point would prove nothing
+
+
+def _witness(path: Path, read: Callable[[], Any]) -> None:
+    """The witness's header, once the shipped model was read: a file held by another program, or
+    cut, is not an interface that changed."""
+    from harness_lab.models.layer_reader import LayerReadError
+
+    try:
+        with open(path, "rb"):
+            read()
+    except (OSError, GGUFError, UnicodeDecodeError, struct.error) as exc:
+        raise LayerReadError("unreadable", type(exc).__name__) from None
+    except LayerReadError as exc:
+        if exc.code != "file" and exc.detail != "gguf_init_from_file":
+            raise
+        raise LayerReadError("unreadable", exc.detail) from None
 
 
 def probe(path: Path | None = None) -> dict[str, Any]:
@@ -41,12 +60,14 @@ def probe(path: Path | None = None) -> dict[str, Any]:
             reading = read_layers(llm, weights, ids, CancelToken(), api=llama_cpp, lib=lib)
             if reading is None or reading.output[0][1] < MIN_PEAK:
                 raise LayerReadError("mismatch", "flat output")
-            if path is not None:
-                Weights(path, lib)
         finally:
             llm.close()
+        if path is not None:
+            _witness(path, lambda: Weights(path, lib))
     except LayerReadError as exc:
         return {"ok": False, "code": exc.code, "detail": exc.detail}
+    except MemoryError:  # this PC, now: not the engine
+        return {"ok": False, "code": "context", "detail": "MemoryError"}
     except Exception as exc:  # noqa: BLE001 - said by its kind: a message may hold a path
         return {"ok": False, "code": "interface", "detail": type(exc).__name__}
     return {"ok": True}

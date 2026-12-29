@@ -83,6 +83,39 @@ def test_the_shipped_model_has_a_strong_output_and_every_layer_is_read(llm, weig
     assert [p for _, p in reading.output] == sorted((p for _, p in reading.output), reverse=True)
 
 
+def _matrix(weights: Weights, name: str) -> np.ndarray:
+    handle = LIB.gguf_init_from_file(
+        str(weights.path).encode(), layer_reader._InitParams(True, None)
+    )
+    index = LIB.gguf_find_tensor(handle, name.encode())
+    offset = LIB.gguf_get_data_offset(handle) + LIB.gguf_get_tensor_offset(handle, index)
+    size = LIB.gguf_get_tensor_size(handle, index)
+    LIB.gguf_free(handle)
+    # Q8_0: blocks of a half-precision scale and 32 signed bytes.
+    block = np.dtype([("scale", "<f2"), ("values", "i1", 32)])
+    data = np.frombuffer(weights.path.read_bytes()[offset : offset + size], block)
+    return data["scale"].astype(np.float32)[:, None] * data["values"]
+
+
+def test_each_sheet_after_the_look_gives_the_next_one_by_the_file_s_own_computation(llm, weights):
+    """The check at one point only sees the last sheet. Here the « calculer » of each layer is
+    done again from the file, without llama.cpp: a sheet of another layer, of another token or of
+    the other move would not give the one read after."""
+    tap, _ = layer_reader._decode(llm, weights, ids_of(llm, 7), CancelToken(), llama_cpp, LIB)
+    for n in range(3):
+        before, after = tap.sheets[f"ffn_inp-{n}"], tap.sheets[f"l_out-{n}"]
+        x = before / np.sqrt((before**2).mean() + 1e-5)
+        gate, up, down = (
+            _matrix(weights, f"blk.{n}.ffn_{name}.weight").reshape(shape)
+            for name, shape in (("gate", (64, 32)), ("up", (64, 32)), ("down", (32, 64)))
+        )
+        opened = gate @ x
+        added = 0.6 * (down @ (opened / (1 + np.exp(-opened)) * (up @ x)))  # 0.6: residual scale
+        assert np.abs(added).max() > 1  # else an unchanged sheet would pass
+        error = np.abs(before + added - after).max() / np.abs(after - before).max()
+        assert error < 0.05  # llama.cpp rounds what it multiplies to 8 bits
+
+
 @pytest.mark.parametrize("count", [1, 2, 64])
 def test_from_one_to_sixty_four_tokens(llm, weights, count):
     reading = read(llm, weights, count)
@@ -333,6 +366,24 @@ def test_the_child_refuses_a_file_it_cannot_read():
     done = _child(str(TINY))
     assert done.returncode == 1
     assert json.loads(done.stdout) == {"ok": False, "code": "weights", "detail": "f16"}
+
+
+def test_the_child_reads_a_witness_under_a_folder_with_accents(tmp_path):
+    folder = tmp_path / "modèles été 日本"
+    folder.mkdir()
+    done = _child(str(shutil.copy(layer_probe.MODEL, folder / "témoin.gguf")))
+    assert (done.returncode, json.loads(done.stdout)) == (0, {"ok": True}), done.stderr
+
+
+@pytest.mark.parametrize(
+    ("size", "detail"),
+    [(None, "FileNotFoundError"), (0, "GGUFError"), (9000, "short read")],
+)
+def test_a_file_that_cannot_be_read_is_not_an_interface_that_changed(tmp_path, size, detail):
+    path = tmp_path / "cut.gguf"
+    if size is not None:
+        path.write_bytes(layer_probe.MODEL.read_bytes()[:size])
+    assert layer_probe.probe(path) == {"ok": False, "code": "unreadable", "detail": detail}
 
 
 def test_the_child_sees_a_llama_cpp_that_changed(tmp_path):
