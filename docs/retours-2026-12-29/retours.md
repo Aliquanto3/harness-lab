@@ -1,6 +1,13 @@
 # Retours d'Anaël du 2026-12-29 : constats, propositions, décisions
 
-Maquettes : `maquettes.html` (même dossier). Statut : décisions en attente d'Anaël, aucun code de l'application modifié.
+Maquettes : `maquettes.html` (même dossier). Statut : décisions 2, 3 et 4 prises ; la Transformation, refaite, attend la validation d'Anaël. Aucun code de l'application modifié.
+
+## Décisions d'Anaël (2026-12-29)
+
+1. **Transformation** : variantes A, B et C refusées. On n'y comprenait ni ce que fait une couche, ni les couleurs des tokens, ni pourquoi la valeur lue change. Nouvelle maquette en cinq pas, à valider.
+2. **Modèle témoin** : Granite 4 350M imposé dans « Dans le modèle » ; le modèle actif sert dans « Autour du modèle ».
+3. **Installation** : complète par défaut, avec repli automatique sur la version de base.
+4. **Briques et modèles** : même tiroir à droite, résumé au survol.
 
 ## Constats vérifiés
 
@@ -19,14 +26,33 @@ Maquettes : `maquettes.html` (même dossier). Statut : décisions en attente d'A
 - PatchLens (prépublication 2026) : lecture couche par couche pour non-experts. Il faut une phrase dont la suite est un seul token prévisible, et la limite de l'outil écrite à côté du résultat. Le test de connaissances n'a pas départagé les deux outils. https://arxiv.org/abs/2611.28487
 - Deux avis externes en ligne de commande (Mistral Vibe, Antigravity) : même classement, couche par couche > mot suivi > zoom d'architecture.
 
+- 3Blue1Brown, chapitres 5 à 7, version texte : une fiche (vecteur) par token ; l'attention y ajoute ce qui vient des autres tokens, le calcul suivant y ajoute autre chose sans consulter personne ; seule la dernière fiche sert à prédire. https://www.3blue1brown.com/lessons/attention et https://www.3blue1brown.com/lessons/mlp
+- Stanford, Jurafsky et Martin, chapitre 7 (août 2026) : la fiche est la somme du départ et de tout ce que les couches ont ajouté ; dans les couches basses elle représente le token courant, dans les couches hautes plutôt le suivant. https://web.stanford.edu/~jurafsky/slp3/7.pdf
+- Stanford CS224N : l'attention seule ne fait que des moyennes, d'où le second calcul. https://web.stanford.edu/class/cs224n/
+- GuppyLM (signalé par Anaël) : objet minuscule, une idée à la fois. Ni la page du projet ni les textes du notebook n'expliquent l'intérieur d'une couche. https://github.com/arman-bd/guppylm
+
+## Mesures de la nouvelle Transformation
+
+Granite 4 350M, « La capitale de [pays] est la ville de », couche 27 sur 28. Script : `essai-cacher-un-mot.txt`.
+
+| Pays | Lu avant la couche | Après avoir regardé | Après avoir transformé | Sortie réelle | Sortie si le pays est caché à la couche 27 |
+|---|---|---|---|---|---|
+| France | London 49 % | Paris 99 % | Paris 99 % | Paris 77 % | Paris 25 % |
+| Italie | London 47 % | Florence 28 % | Rome 51 % | Rome 18 % | Paris 11 % |
+| Espagne | London 71 % | Madrid 91 % | Madrid 86 % | Madrid 66 % | « N » 15 % |
+
+- Cacher le pays à une autre couche laisse la réponse à 9 points près (Espagne, couche 17 : 66 % à 58 %).
+- « Cacher » veut dire : mettre à zéro l'attention du dernier token vers ce mot, puis ramener le reste à 100 %.
+- Le premier token reçoit 72 à 74 % de l'attention à cette couche. Il est laissé de côté dans le dessin, et la page le dit.
+
 ## Propositions
 
 1. **Briques** : ligne compacte (interrupteur et nom), résumé au survol, détail dans un tiroir à droite avec flèches.
 2. **Atelier LLM** en deux sous-onglets : « Dans le modèle » (Entrée, Transformation, Sortie, Génération, un seul texte, modèle témoin) et « Autour du modèle » (charger, lire le prompt, raisonner, imposer le format, avec le modèle actif).
-3. **Transformation** : variante A, « l'ascenseur des couches ».
-4. **Génération** : réglages A et B côte à côte, candidats toujours visibles au survol.
+3. **Transformation** en cinq pas : une fiche par mot ; regarder ; transformer ; 28 fois ; la preuve (cacher un mot). Aucun token coloré. L'épaisseur du trait est la seule grandeur dessinée sur la phrase.
+4. **Génération** : la réponse sur top-k, top-p et min-p dit où les trouver (bouton « Complet ») ; réglages A et B côte à côte, candidats toujours visibles au survol.
 5. **Raisonnement** : retiré de Génération, traité seul dans « Autour du modèle », en deux colonnes (sans, avec).
-6. **Modèles** : grands onglets, tiroir commun avec les briques, chemin replié, marche à suivre pour les prix, « Tout télécharger », clé OpenRouter partagée.
+6. **Modèles** : une seule carte par fichier, même s'il est vu à la fois en GGUF et dans Ollama, avec le choix du programme qui l'exécute dans le détail ; grands onglets, tiroir commun avec les briques, chemin replié, marche à suivre pour les prix, « Tout télécharger », clé OpenRouter partagée.
 7. **Installation** : installation complète par défaut, repli automatique sur l'installation de base si un téléchargement échoue ; plus aucune ligne de commande affichée.
 8. **Garde-fou d'injection** : essai de `NeuralTrust/prompt-guard-oss-small` (MIT, sans jeton, français déclaré, ONNX de 563 Mo à quantifier), comparé à Prompt Guard 2 sur nos exemples avant tout remplacement. Sa fiche exclut les instructions cachées dans des documents : à vérifier pour l'atelier RAG.
 
