@@ -24,7 +24,6 @@ body.rag-page {
     var(--typography-heading-line-height) var(--typography-heading-font-family);
 }
 
-.rag-intro,
 .rag-note {
   color: var(--color-ink-soft);
   margin: var(--spacing-2) 0;
@@ -2553,6 +2552,140 @@ body.rag-page {
   color: var(--color-ink-soft);
   font-size: 0.9em;
   margin: var(--spacing-1) 0 var(--spacing-2);
+}
+
+/* S26: « 0 Découvrir ». Two cards side by side, then the list of the files beside the
+   document opened, each scrolling on its own so the page never moves. */
+.rag-disc-lead {
+  margin: var(--spacing-3) 0;
+  max-width: 80rem;
+}
+
+.rag-disc-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-4);
+}
+
+.rag-disc-card,
+.rag-disc-files,
+.rag-disc-doc {
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-lg);
+  background: var(--color-surface-raised);
+}
+
+.rag-disc-card {
+  padding: var(--spacing-3) var(--spacing-4);
+}
+
+.rag-disc h2,
+.rag-disc h3 {
+  margin: var(--spacing-1) 0 var(--spacing-2);
+  font: var(--typography-pane-title-font-weight) var(--typography-pane-title-font-size) /
+    var(--typography-pane-title-line-height) var(--typography-pane-title-font-family);
+}
+
+.rag-disc .rag-disc-title {
+  margin-top: var(--spacing-5);
+}
+
+.rag-disc-verdict {
+  border-left: 3px solid var(--color-warning-line);
+  padding-left: var(--spacing-2);
+}
+
+.rag-disc-verdict.is-found {
+  border-left-color: var(--color-state-ok);
+}
+
+.rag-disc-corpus {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  gap: var(--spacing-4);
+  margin-top: var(--spacing-3);
+}
+
+.rag-disc-files,
+.rag-disc-doc {
+  box-sizing: border-box;
+  max-height: min(30rem, 70vh);
+  overflow: auto;
+}
+
+.rag-disc-files {
+  padding: var(--spacing-1);
+}
+
+.rag-disc .rag-disc-files h3 {
+  margin: var(--spacing-3) var(--spacing-2) var(--spacing-1);
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.rag-disc-files button {
+  display: block;
+  width: 100%;
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-1) var(--spacing-2);
+  border: 1px solid transparent;
+  border-radius: var(--rounded-sm);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rag-disc-files button:hover {
+  background: var(--color-primary-soft);
+}
+
+.rag-disc-files button[aria-pressed="true"] {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  font-weight: 700;
+}
+
+.rag-disc-tag {
+  display: inline-block;
+  margin-right: var(--spacing-1);
+  padding: 0 var(--spacing-1);
+  border: 1px solid var(--color-warning-line);
+  border-radius: var(--rounded-sm);
+  background: var(--color-warning-soft);
+  color: var(--color-ink);
+  font-size: var(--typography-body-sm-font-size);
+  font-weight: 400;
+}
+
+.rag-disc-doc {
+  padding: var(--spacing-3) var(--spacing-4);
+  overflow-wrap: anywhere;
+}
+
+.rag-disc-doc p {
+  margin: var(--spacing-3) 0 0;
+  max-width: 75ch;
+  white-space: pre-wrap;
+}
+
+.rag-disc-doc mark {
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+  border-radius: 4px;
+}
+
+@media (width < 900px) {
+  .rag-disc-pair,
+  .rag-disc-corpus {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rag-disc-files,
+  .rag-disc-doc {
+    max-height: min(19rem, 40vh);
+  }
 }
 
 /* K11: the row of links under the tabs. */

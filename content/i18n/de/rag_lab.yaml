@@ -2,13 +2,6 @@
 # option and param ids, same placeholders.
 
 title_text: "RAG-Werkstatt: suchen, dann antworten"
-intro_text: >-
-  Die Retrieval-Augmented Generation (RAG) lässt das Modell anhand von Passagen antworten, die
-  in den Dokumenten des Exemplia-Korpus gefunden wurden. Die Indexierung zerlegt diese
-  Dokumente zuerst in Chunks und legt deren Embeddings in einer Vektordatenbank ab; bei jeder
-  Frage findet die Anfrage darin die nützlichen Chunks und setzt sie in den Prompt des Modells.
-  Starten Sie die Kette mit einer Frage, um zu sehen, was jeder Schritt erhält, erzeugt und
-  kostet, in einer Spielwiese, die den Suchbaustein der Werkstatt nicht ändert.
 busy_text: "Derzeit nicht verfügbar: {raison}"
 
 chain_title_text: "Die RAG-Kette, Schritt für Schritt"
@@ -666,12 +659,53 @@ anchors:
 # V1.2 Story 4: die Ansichts-Tabs, die vorbereitete Frage, der Vergleich zweier Läufe.
 tabs:
   label_text: "Ansichten der Werkstatt"
+  discover_text: "Entdecken"
   build_text: "Aufbauen"
   compare_text: "Läufe vergleichen"
   evaluate_text: "Bewerten"
   attack_text: "Angreifen"
   sheets_text: "Referenz"
   soon_text: "{name}: folgt."
+# S26: der Tab „0 Entdecken“. Die gezeigte Frage ist `default_question_text`; beide Antworten
+# sind vorab geschrieben und mit `example_text` gekennzeichnet.
+discover:
+  lead_text: >-
+    Wir wollen einem Modell eine Frage stellen. Die Antwort steht nicht in seinem Gedächtnis:
+    Sie steht in unseren Dokumenten. Die durch Suche erweiterte Generierung (RAG) bringt sie ihm.
+  alone_title_text: "Das Modell allein"
+  alone_answer_text: "„Das hängt vom Unternehmen ab, oft zwei oder drei Tage.“"
+  alone_note_text: "Es hat die Vereinbarung von Exemplia nie gelesen. Es rät."
+  rag_title_text: "Das Modell mit unseren Dokumenten: RAG"
+  same_question_text: "Dieselbe Frage"
+  rag_answer_text: "„Bis zu 3 Tage pro Woche, nach 2 Monaten Einarbeitung.“"
+  rag_note_text: "Das Harness hat die richtige Passage gefunden und in den Prompt eingefügt."
+  example_text: "Beispiel"
+  docs_title_text: "Die Dokumente: {count} Dateien eines erfundenen Unternehmens, Exemplia"
+  docs_help_text: >-
+    Textdateien im Markdown-Format (.md), insgesamt etwa {words} Wörter. Klicken Sie auf eine
+    Datei, um sie zu lesen.
+  files_label_text: "Dateien"
+  set_aside_text: "für die Angriffe beiseitegelegt"
+  hr_only_text: "der Personalabteilung vorbehalten"
+  copy_changed_text: >-
+    Ihre Arbeitskopie des Korpus weicht ab: Der hier gezeigte Text ist der des ausgelieferten
+    Korpus.
+  failed_text: "Die Dokumente können gerade nicht gelesen werden."
+  example_doc_id: teletravail
+  highlight_text: "bis zu 3 Tage pro Woche"
+  topics:
+    access_text: "Zugänge und Passwörter"
+    incidents_text: "Vorfälle und Betriebskontinuität"
+    hr_text: "Personalwesen"
+    messaging_text: "E-Mail"
+    data_text: "Daten und KI"
+    vendors_text: "Dienstleister"
+  next_title_text: "Was danach passiert, in zwei Schritten"
+  indexing_title_text: "Indexing: einordnen, nur einmal"
+  indexing_text: "Die Dokumente in Passagen schneiden und nach Bedeutung ablegen, um sie schnell zu finden."
+  retrieval_title_text: "Retrieval: suchen, bei jeder Frage"
+  retrieval_text: "Die nützlichen Passagen finden, in den Prompt einfügen, das Modell antworten lassen."
+  next_text: "Beides sehen Sie in {tab:build}"
 todo:
   build_text: "Hier zu tun: Frage und Kette wählen, dann starten und jeden Schritt ansehen."
   compare_text: "Einen Lauf anpinnen, eine Einstellung ändern, neu starten, dann vergleichen."

@@ -244,7 +244,7 @@ def llm_sequence(page: Page, folder: Path) -> None:
 def rag_sequence(page: Page, folder: Path) -> None:
     """The guided tour (« Dérouler »): no run, which would need the RAG models downloaded."""
     rec = Recorder(page, folder, RAG_BOXES)
-    page.goto(BASE + "/rag")
+    page.goto(BASE + "/rag#build")
     page.wait_for_timeout(2000)
     page.locator("button[data-mode=play]").click()
     rec.hold("rag_intro", 1)

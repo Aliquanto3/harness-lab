@@ -724,6 +724,7 @@ class TabTexts(_Strict):
     """V1.2 story 4 (vues.md): the view tabs of the page."""
 
     label_text: str = Field(min_length=1)
+    discover_text: str = Field(min_length=1)
     build_text: str = Field(min_length=1)
     compare_text: str = Field(min_length=1)
     evaluate_text: str = Field(min_length=1)
@@ -864,12 +865,51 @@ class TreeTexts(_Strict):
     export_failed_text: str = Field(min_length=1)
 
 
+class DiscoverTopics(_Strict):
+    access_text: str = Field(min_length=1)
+    incidents_text: str = Field(min_length=1)
+    hr_text: str = Field(min_length=1)
+    messaging_text: str = Field(min_length=1)
+    data_text: str = Field(min_length=1)
+    vendors_text: str = Field(min_length=1)
+
+
+class DiscoverTexts(_Strict):
+    """S26: the « 0 Découvrir » tab. The two answers are written ahead, and marked so."""
+
+    lead_text: str = Field(min_length=1)
+    alone_title_text: str = Field(min_length=1)
+    alone_answer_text: str = Field(min_length=1)
+    alone_note_text: str = Field(min_length=1)
+    rag_title_text: str = Field(min_length=1)
+    same_question_text: str = Field(min_length=1)
+    rag_answer_text: str = Field(min_length=1)
+    rag_note_text: str = Field(min_length=1)
+    example_text: str = Field(min_length=1)
+    docs_title_text: str = Field(min_length=1)  # {count}
+    docs_help_text: str = Field(min_length=1)  # {words}
+    files_label_text: str = Field(min_length=1)
+    set_aside_text: str = Field(min_length=1)
+    hr_only_text: str = Field(min_length=1)
+    copy_changed_text: str = Field(min_length=1)
+    failed_text: str = Field(min_length=1)
+    # The document opened first, and the words of it marked (the answer's source).
+    example_doc_id: str = Field(min_length=1)
+    highlight_text: str = Field(min_length=1)
+    topics: DiscoverTopics
+    next_title_text: str = Field(min_length=1)
+    indexing_title_text: str = Field(min_length=1)
+    indexing_text: str = Field(min_length=1)
+    retrieval_title_text: str = Field(min_length=1)
+    retrieval_text: str = Field(min_length=1)
+    next_text: str = Field(min_length=1)  # {tab:build}
+
+
 class RagLabContent(_Strict):
     """`content/rag_lab.yaml`: every French text of the page, a text per kind of stage, per
     option and per setting."""
 
     title_text: str = Field(min_length=1)
-    intro_text: str = Field(min_length=1)
     busy_text: str = Field(min_length=1)
     chain_title_text: str = Field(min_length=1)
     chain_help_text: str = Field(min_length=1)
@@ -939,6 +979,7 @@ class RagLabContent(_Strict):
     costs: CostTexts
     anchors: AnchorTexts
     tabs: TabTexts
+    discover: DiscoverTexts
     todo: TodoTexts
     prepared: PreparedTexts
     compare: CompareTexts
