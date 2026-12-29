@@ -253,7 +253,8 @@ def encode_turn(
     `ExportTraceServiceRequest` and its number of spans: the turn (`invoke_agent`), under it
     a `chat` span per model call and an `execute_tool` span per tool call. `model`: its `id`
     and `provider` (`llama_cpp` when unset). `capture_content`: the opt-in texts (the
-    message, the answer, a call's text, a tool's arguments and result); off, none leave.
+    message and the MCP resources joined to it, the answer, a call's text, a tool's arguments
+    and result); off, none leave.
     Raises `ExportFailed` without the extra."""
     if (why := missing()) is not None:
         raise ExportFailed(why)
@@ -333,7 +334,16 @@ def encode_turn(
 
     if capture_content:
         if started.payload.get("message"):
-            root_attrs["gen_ai.input.messages"] = _messages("user", started.payload["message"])
+            # S34: the resources joined to the message, as the first call received them.
+            rendered = next((e for e in events if e.kind == "context_rendered"), None)
+            joined = [
+                s["text"]
+                for s in (rendered.payload.get("segments", []) if rendered else [])
+                if s["kind"] == "mcp_resource"
+            ]
+            root_attrs["gen_ai.input.messages"] = _messages(
+                "user", "\n\n".join([*joined, started.payload["message"]])
+            )
         if answer or last_text:
             root_attrs["gen_ai.output.messages"] = _messages("assistant", answer or last_text)
     start = _ns(started.ts) or fallback

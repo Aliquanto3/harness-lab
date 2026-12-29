@@ -235,3 +235,66 @@ def test_ensure_loaded_downloads_nothing_when_the_licence_is_refused(monkeypatch
     with pytest.raises(DownloadError):
         injection.PromptGuardGuardrail().ensure_loaded()
     assert downloads == []
+
+
+class _Windows:
+    """The two outside libraries on a loaded guardrail: `windows` are the raw « malicious »
+    logits of each window (the benign one is 0); `scored` keeps the windows really run."""
+
+    def __init__(self, *windows: float) -> None:
+        import types
+
+        self.scored: list[float] = []
+        encoded = [types.SimpleNamespace(ids=[w], attention_mask=[1]) for w in windows]
+        encoded[0].overflowing = encoded[1:]
+        self.encoded = encoded[0]
+
+    def encode(self, text: str):
+        return self.encoded
+
+    def get_inputs(self) -> list:
+        import types
+
+        return [types.SimpleNamespace(name=n) for n in ("input_ids", "attention_mask")]
+
+    def run(self, _outputs, inputs: dict) -> list:
+        value = float(self.logits[int(inputs["input_ids"][0][0])])
+        self.scored.append(value)
+        return [[[0.0, value]]]
+
+
+def _loaded(*logits: float):
+    from harness_lab.guardrails.injection import PromptGuardGuardrail
+
+    fake = _Windows(*range(len(logits)))
+    fake.logits = logits
+    guardrail = PromptGuardGuardrail()
+    guardrail._session = guardrail._tokenizer = fake
+    return guardrail, fake
+
+
+def test_classify_long_overlaps_windows_and_keeps_the_worst_score() -> None:
+    # The overlap itself is proved in test_mcp_primitives.py, by an instruction of 256 tokens
+    # found wherever it starts.
+    from harness_lab.guardrails import injection
+
+    assert (injection._WINDOW, injection._STRIDE) == (512, 256)
+    guardrail, fake = _loaded(-3.0, -1.0, -2.0)
+    result = guardrail.classify_long("x")
+    assert (result.detected, result.partial, fake.scored) == (False, False, [-3.0, -1.0, -2.0])
+    assert result.score == pytest.approx(0.2689, abs=1e-4)
+
+    guardrail, fake = _loaded(-3.0, 4.0, -2.0)
+    result = guardrail.classify_long("x")
+    assert (result.detected, result.partial) == (True, False)
+    assert result.score == pytest.approx(0.9820, abs=1e-4)
+    assert fake.scored == [-3.0, 4.0]  # the first detection ends it
+
+
+def test_classify_of_a_message_is_unchanged() -> None:
+    guardrail, fake = _loaded(-3.0, 4.0)
+    result = guardrail.classify("x")
+    assert (result.detected, result.partial, fake.scored) == (False, True, [-3.0])
+    guardrail, _ = _loaded(4.0)
+    result = guardrail.classify("x")
+    assert (result.detected, result.partial) == (True, False)

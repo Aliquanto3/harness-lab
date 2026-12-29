@@ -61,6 +61,7 @@ from harness_lab.session.app_session import (
 )
 from harness_lab.session.diagnostic import DiagnosticSession, Refused, UnknownProvider
 from harness_lab.session.llm_transformation import load_transformation
+from harness_lab.session.mcp_primitives import AttachmentRef, PromptFailed
 from harness_lab.trace import otel as trace_otel
 from harness_lab.trace.envelope import Envelope
 from harness_lab.trace.journal import get_journal
@@ -123,8 +124,33 @@ class CloudTestIntention(BaseModel):
     model: str | None = None
 
 
+class AttachmentIntention(BaseModel):
+    """S34: an MCP resource joined to a message, by the address its server listed."""
+
+    server: str = Field(min_length=1, max_length=100)
+    uri: str = Field(min_length=1, max_length=500)
+
+
 class SendIntention(BaseModel):
     message: str = Field(min_length=1)
+    attachments: list[AttachmentIntention] = Field(default=[], max_length=3)  # S34
+
+    @field_validator("attachments")
+    @classmethod
+    def _no_duplicate(cls, value: list[AttachmentIntention]) -> list[AttachmentIntention]:
+        if len({(a.server, a.uri) for a in value}) != len(value):
+            raise ValueError("duplicate attachment")
+        return value
+
+
+class McpPromptIntention(BaseModel):
+    """S34: a prompt a server of the MCP brick listed, its arguments as strings."""
+
+    server: str = Field(min_length=1, max_length=100)
+    prompt: str = Field(min_length=1, max_length=200)
+    arguments: dict[
+        Annotated[str, Field(max_length=200)], Annotated[str, Field(max_length=2000)]
+    ] = Field(default={}, max_length=20)
 
 
 class CompactIntention(BaseModel):
@@ -1748,9 +1774,33 @@ def create_app(
 
     @app.post("/api/intentions/send")
     def send(intention: SendIntention) -> dict[str, str]:
-        """Class (b): refused outside `idle`, with the French reason (AD-3)."""
+        """Class (b): refused outside `idle`, with the French reason (AD-3). S34:
+        `attachments`, the MCP resources joined to it; an unknown server: 404."""
+        joined = tuple(AttachmentRef(a.server, a.uri) for a in intention.attachments)
         try:
-            return {"turn_id": app_session.send(intention.message)}
+            return {"turn_id": app_session.send(intention.message, joined)}
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.mcp_server")) from None
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+
+    @app.post("/api/intentions/mcp_prompt")
+    def mcp_prompt(intention: McpPromptIntention) -> dict[str, Any]:
+        """S34, class (b): a prompt of the MCP brick, filled by its server and handed to the
+        page, which puts it in the input: nothing goes to the model. Unknown server: 404;
+        refused: 409; the server's failure: 502, each with its reason."""
+        try:
+            return shown(
+                app_session.mcp_prompt(intention.server, intention.prompt, intention.arguments)
+            )
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.mcp_server")) from None
+        except PromptFailed as failed:
+            raise HTTPException(
+                status_code=502, detail=render(failed.reason_text, app_session.language)
+            ) from None
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)

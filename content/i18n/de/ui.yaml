@@ -764,6 +764,7 @@ main:
           mcp_lazy: "verzögertes Laden (MCP)"
           rag_rerank: "RAG-Reranking"
           skills_history: "geladener Skill im Verlauf gelesen"
+          mcp_attachments: "angehängte MCP-Ressource"
       tools:
         legend: "Vom Turn aufgerufene Werkzeuge"
         none: "Kein Werkzeug aufgerufen."
@@ -1316,6 +1317,8 @@ main:
       cloud_catalog_updated: "Liste der Cloud-Modelle gelesen"
       mcp_connect_started: "MCP-Verbindung begonnen"
       mcp_connect_ended: "MCP-Verbindung beendet"
+      mcp_resource_started: "Lesen einer MCP-Ressource gestartet"
+      mcp_resource_ended: "Lesen einer MCP-Ressource beendet"
       hook_decided: "Entscheidung eines Hooks"
       guardrail_verdict: "Urteil einer Leitplanke"
       effect_applied: "Wirkung angewendet"

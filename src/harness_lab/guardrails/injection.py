@@ -46,6 +46,9 @@ from harness_lab.trace.scope import scoped
 THRESHOLD = 0.5
 MALICIOUS_LABEL = 1  # config.json: id2label.1 == "MALICIOUS"
 _WINDOW = 512  # config.json: max_position_embeddings
+# S34: the tokens two windows of `classify_long` share: an instruction of at most that many
+# tokens is whole in one of them, wherever it stands.
+_STRIDE = 256
 # Story 13 review (licence): the gated official repo, asked once before any download with the
 # user's own token. `gravitee-io`'s mirror is not gated, so the token alone proves nothing;
 # only Meta's repo answers 401/403 to a token whose owner has not accepted the licence.
@@ -171,7 +174,7 @@ class PromptGuardGuardrail:
             )
         folder = dest / "guardrails" / "injection"
         self._tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
-        self._tokenizer.enable_truncation(max_length=_WINDOW)
+        self._tokenizer.enable_truncation(max_length=_WINDOW, stride=_STRIDE)
         self._tokenizer.no_padding()
         self._session = ort.InferenceSession(
             str(folder / "model.quant.onnx"), providers=["CPUExecutionProvider"]
@@ -179,18 +182,34 @@ class PromptGuardGuardrail:
 
     def classify(self, text: str) -> Classification:
         self._load(download=False)
-        names = [i.name for i in self._session.get_inputs()]
         enc = self._tokenizer.encode(text)
-        ids = np.array([enc.ids], dtype=np.int64)
-        mask = np.array([enc.attention_mask], dtype=np.int64)
-        logits = self._session.run(None, dict(zip(names, [ids, mask], strict=False)))[0][0]
-        score = malicious_score(logits)
+        score = self._score(enc)
         return Classification(
             detected=score >= THRESHOLD,
             score=score,
             threshold=THRESHOLD,
             partial=bool(enc.overflowing),  # beyond 512 tokens: not scored, said so
         )
+
+    def classify_long(self, text: str) -> Classification:
+        """S34: the whole text, by overlapping windows; the worst score decides, the first
+        detection ends it. No window budget: the caller bounded the text (AD-27), so a verdict
+        is never `partial`."""
+        self._load(download=False)
+        enc = self._tokenizer.encode(text)
+        score = 0.0
+        for window in (enc, *enc.overflowing):
+            score = max(score, self._score(window))
+            if score >= THRESHOLD:
+                break
+        return Classification(detected=score >= THRESHOLD, score=score, threshold=THRESHOLD)
+
+    def _score(self, window) -> float:  # noqa: ANN001 - a `tokenizers.Encoding`
+        names = [i.name for i in self._session.get_inputs()]
+        ids = np.array([window.ids], dtype=np.int64)
+        mask = np.array([window.attention_mask], dtype=np.int64)
+        logits = self._session.run(None, dict(zip(names, [ids, mask], strict=False)))[0][0]
+        return malicious_score(logits)
 
     def mask(self, text: str, entities: tuple[Entity, ...]) -> str:
         return text  # injection is never masked: "signaler" only annotates, as toxicity does
