@@ -14869,23 +14869,32 @@ def _corrected_price(r: Run) -> None:
         _price_row(page, "gemini").count() == 0 and row.count() == 0,
         "S21 : « Le prix n'a pas changé » : le modèle a quitté la liste, page rechargée",
     )
-    # Z4: nothing left to check, then one price corrected and put back: no « (0) » title.
-    for key in page.locator("#price-rows > li").evaluate_all("els => els.map(e => e.dataset.key)"):
-        r.api("POST", "/api/intentions/cloud_price", {"id": key.removeprefix("price:")})
-    typed = {"id": "claude_haiku", "prices": {"input": "0,11"}}
+
+    # Z4: one price corrected, no other left to check (the answer is filtered: the E2E prices
+    # are all old), then put back: the title says so, not « (0) ».
+    def no_alert(route: Any) -> None:
+        response = route.fetch()
+        body = response.json()
+        body["cloud"] |= {"price_alerts": [], "price_notes": []}
+        route.fulfill(response=response, json=body)
+
+    typed = {"id": PRICED_ENTRY_ID, "prices": {"input": "0,16", "output": "0,60"}}
     r.api("POST", "/api/intentions/cloud_price", typed)
-    _goto_diagnostic(r)
-    box.locator("#g3-price-alerts-title").click()
-    _price_row(page, "claude_haiku").locator('[data-price-action="shipped"]').click()
-    expect(page.locator("#price-status")).to_contain_text("prix livré repris", timeout=10_000)
-    expect(page.locator("#price-corrected")).to_be_hidden()
-    title = box.locator("#g3-price-alerts-title").inner_text()
-    r.check(
-        "(0)" not in title
-        and (title == "Aucun prix à revérifier" or title.startswith("Prix à revérifier (")),
-        "Z4 : après le dernier retour au prix livré, le titre n'affiche pas « (0) »",
-        title,
-    )
+    page.route("**/api/diagnostic", no_alert)
+    try:
+        _goto_diagnostic(r)
+        box.locator("#g3-price-alerts-title").click()
+        row.locator('[data-price-action="shipped"]').click()
+        expect(page.locator("#price-status")).to_contain_text("prix livré repris", timeout=10_000)
+        expect(page.locator("#price-corrected")).to_be_hidden()
+        title = box.locator("#g3-price-alerts-title").inner_text()
+        r.check(
+            title == "Aucun prix à revérifier",
+            "Z4 : après le dernier retour au prix livré, le titre n'affiche pas « (0) »",
+            title,
+        )
+    finally:
+        page.unroute("**/api/diagnostic")
 
 
 # ---------- story 29: the « LLM nu » screen ----------
