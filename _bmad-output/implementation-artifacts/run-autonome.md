@@ -253,3 +253,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 17:55 · Z3 · dev · lancé (Sonnet), E2E déjà en échec sur main · f2335567
 - 2026-12-29 17:57 · S13 · dev · fini, 508 tests ciblés après fusion, essai réel de run_install('greenops') réussi · de40e723
 - 2026-12-29 17:57 · S13 · PR · #348 ouverte, second avis lancé (Haiku) · de40e723
+- 2026-12-29 17:57 · S13 · recette · à faire par Anaël : « Installer » sur un poste sans un extra, tiroir fermé, puis réseau coupé · -
