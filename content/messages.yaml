@@ -2873,6 +2873,12 @@ install_extra:
   failed: "L'installation a échoué. Vérifiez le réseau (proxy), puis cliquez de nouveau sur « Installer »."
   failed_message: "L'installation a échoué : {name}."
   failed_effect: "Ce composant reste absent ; le reste de HarnessLab fonctionne."
+  source: "Téléchargé depuis PyPI (pypi.org), à votre clic seulement."
+  source_github: "Téléchargé depuis PyPI (pypi.org) et GitHub (github.com, modèle français de spaCy), à votre clic seulement."
+  broken: "Installé, mais ne se charge pas : un antivirus ou une règle de ce poste bloque peut-être ses fichiers. Une fois corrigé, cliquez de nouveau sur « Installer »."
+  broken_reason: "Indisponible, installé mais ne se charge pas sur ce poste : {name}."
+  interrupted: "La dernière installation a été interrompue. Cliquez sur « Installer » pour la terminer."
+  interrupted_reason: "Indisponible, installation incomplète : {name}."
   names:
     compression: "Headroom"
     guardrails: "bibliothèques des garde-fous"

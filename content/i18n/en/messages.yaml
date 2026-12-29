@@ -2829,6 +2829,12 @@ install_extra:
   failed: "The installation failed. Check the network (proxy), then click “Install” again."
   failed_message: "The installation failed: {name}."
   failed_effect: "This component is still missing; the rest of HarnessLab works."
+  source: "Downloaded from PyPI (pypi.org), only when you click."
+  source_github: "Downloaded from PyPI (pypi.org) and GitHub (github.com, spaCy's French model), only when you click."
+  broken: "Installed, but it does not load: an antivirus or a rule on this workstation may be blocking its files. Once fixed, click “Install” again."
+  broken_reason: "Unavailable, installed but does not load on this workstation: {name}."
+  interrupted: "The last installation was interrupted. Click “Install” to complete it."
+  interrupted_reason: "Unavailable, incomplete installation: {name}."
   names:
     compression: "Headroom"
     guardrails: "guardrail libraries"

@@ -2832,6 +2832,12 @@ install_extra:
   failed: "Die Installation ist fehlgeschlagen. Prüfen Sie das Netzwerk (Proxy) und klicken Sie erneut auf „Installieren“."
   failed_message: "Die Installation ist fehlgeschlagen: {name}."
   failed_effect: "Diese Komponente fehlt weiterhin; der Rest von HarnessLab funktioniert."
+  source: "Download von PyPI (pypi.org), erst nach Ihrem Klick."
+  source_github: "Download von PyPI (pypi.org) und GitHub (github.com, französisches spaCy-Modell), erst nach Ihrem Klick."
+  broken: "Installiert, lässt sich aber nicht laden: Ein Virenschutz oder eine Regel dieses Rechners blockiert möglicherweise die Dateien. Klicken Sie nach der Behebung erneut auf „Installieren“."
+  broken_reason: "Nicht verfügbar, installiert, lässt sich auf diesem Rechner aber nicht laden: {name}."
+  interrupted: "Die letzte Installation wurde unterbrochen. Klicken Sie auf „Installieren“, um sie abzuschließen."
+  interrupted_reason: "Nicht verfügbar, unvollständige Installation: {name}."
   names:
     compression: "Headroom"
     guardrails: "Bibliotheken der Leitplanken"

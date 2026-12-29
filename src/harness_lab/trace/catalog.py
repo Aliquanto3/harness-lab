@@ -868,12 +868,14 @@ class PermissionRuleRow(BaseModel):
 
 
 class ExtraInstall(BaseModel):
-    """S13: « Installer (n Mo) » for a missing optional component. `notice_text` says how the
+    """S13: « Installer (n Mo) » for a missing optional component. `source_text` says where
+    it is downloaded from; `notice_text` says how the
     last attempt ended (`cause_text`: the end of uv's output, without any secret); `restart`:
     installed, but usable only after HarnessLab is launched again."""
 
     extra: str
     label_text: str
+    source_text: str | None = None
     notice_text: str | None = None
     cause_text: str | None = None
     restart: bool = False

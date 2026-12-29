@@ -138,7 +138,7 @@ if os.environ.get("HARNESS_LAB_E2E_NO_GREENOPS") == "1":
     greenops._find_spec = lambda name: None if name == "codecarbon" else _green_find_spec(name)
 
 
-def _no_real_uv(args, **kw):
+def _no_real_program(args, **kw):
     """S13: an « Installer » clicked in a run never reaches uv: a slow failure instead, its
     output holding a proxy password the screen must not show."""
     time.sleep(4)
@@ -149,7 +149,7 @@ def _no_real_uv(args, **kw):
 
 from harness_lab import extras  # noqa: E402
 
-extras.run_uv = _no_real_uv
+extras.run_program = _no_real_program
 
 if __name__ == "__main__":
     raise SystemExit(cli.main())

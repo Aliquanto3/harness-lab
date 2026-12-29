@@ -1148,6 +1148,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         self._downloading_target: str | None = None  # J1: the `download_model` target in flight
         # S13: how each extra's last « Installer » ended: (message key, safe output or None).
         self._install_reports: dict[str, tuple[str, str | None]] = {}
+        # S13 review: installed, but cut midway or refused by an import: why, by extra.
+        self._install_broken: dict[str, Message] = {}
+        self._install_stop = threading.Event()  # set by `close`: uv does not outlive us
+        self._install_thread: threading.Thread | None = None
         self._rerank_model: RerankerModel | None = None  # J5: the brick's, active_models first
         self._declared_rerank_model: RerankerModel | None = (
             None  # J5: `[rag.reranker]`'s (workshop)
@@ -1242,6 +1246,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # the ones whose import failed (a DLL blocked), then unavailable with the reason.
         self._rag_lab_imported: dict[str, int | None] = {}
         self._rag_lab_import_errors: dict[str, str] = {}
+        for extra in extras.interrupted(sys.prefix):  # S13 review: « Installer » completes it
+            self._install_unusable(extra, "interrupted", None)
         # The catalog the validation of an edited chain reads (`_rag_lab_recent_catalog`).
         self._rag_lab_catalog_kept: tuple[float, Any, rag_lab.Catalog] | None = None
         # V1.2 story 10: what that catalog was read for (the active model, the effective
@@ -2040,7 +2046,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 "system_prompt": {"text": text, "is_default": text == self._default_prompt},
                 "trifecta": self._trifecta_state(),  # E1: recomputed at each change
                 "greenops_install": None
-                if greenops.installed()
+                if not self._extra_missing("greenops")
                 else self._install_offer("greenops"),
             },
         )
@@ -2247,6 +2253,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         self._executor.submit(lambda: None).result()
 
     def close(self) -> None:
+        self._install_stop.set()  # S13: uv gets a short delay while the rest closes
         if self.agent_eval.running:  # V1.5 story 4: the run stops, its thread is waited for
             self.agent_eval.close()  # review 4a: it waits no more, restores nothing
             self.stop()
@@ -2269,6 +2276,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         if self._engine is not None:
             self._engine.close()
             self._engine = None
+        if self._install_thread is not None:  # AD-21: ended or killed by its own thread
+            self._install_thread.join(extras.GRACE_S + 2)
 
     def _on_loop(self) -> bool:
         try:
@@ -4396,7 +4405,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         }
 
     def _extra_missing(self, extra: str) -> bool:
-        """S13: whether what `extra` brings is still missing."""
+        """S13: whether what `extra` brings is still missing, or installed but unusable."""
+        if extra in self._install_broken:
+            return True
         if extra == "compression":
             return self._compression_missing is not None
         if extra == "guardrails":
@@ -4419,6 +4430,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         offer: dict[str, Any] = {
             "extra": extra,
             "label_text": self._t("install_extra.label", size=self._n(extras.EXTRAS_MB[extra])),
+            "source_text": self._t(
+                "install_extra.source_github" if extra == "guardrails" else "install_extra.source"
+            ),
             "notice_text": None,
             "cause_text": None,
             "restart": False,
@@ -4447,19 +4461,62 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         previous = self._enter_rag_job("download", reason, None, target=f"extra:{extra}")
         self._install_reports.pop(extra, None)
         self._emit_bricks()
-        threading.Thread(
+        self._install_thread = threading.Thread(
             target=self._run_install_extra,
             args=(extra, previous),
             name="harness-lab-install-extra",
             daemon=True,
-        ).start()
+        )
+        self._install_thread.start()
         return reason
+
+    def _install_unusable(self, extra: str, key: str, cause: str | None) -> None:
+        """S13 review: `extra` is there but cannot serve (`broken`: an import fails;
+        `interrupted`): greyed with its reason, « Installer » still offered."""
+        name = Message(f"install_extra.names.{extra.replace('-', '_')}")
+        reason = Message(f"install_extra.{key}_reason", name=name, extra=extra)
+        self._install_reports[extra] = (key, cause)
+        self._install_broken[extra] = reason
+        if extra == "compression":
+            self._compression_missing = reason
+        elif extra == "guardrails":
+            self._guardrails_missing = reason
+        elif extra == "rag-alt":  # each library by itself: one may load without the other
+            for option, (module, library) in rag_lab.LIBRARIES.items():
+                if key == "interrupted" or extras.load_error([module], stop=self._install_stop):
+                    self._rag_lab_import_errors[option] = Message(
+                        f"install_extra.{key}_reason", name=library, extra=extra
+                    )
+
+    def _install_usable(self, extra: str) -> None:
+        """S13: `extra` imports in a fresh process: its availability read again here."""
+        self._install_broken.pop(extra, None)
+        if extra == "compression":
+            self._compression_missing = headroom_adapter.missing_fr()
+        elif extra == "guardrails":
+            self._guardrails_missing = guardrails_availability.missing_fr()
+        elif extra == "rag-alt":
+            for option in rag_lab.LIBRARIES:
+                self._rag_lab_import_errors.pop(option, None)
 
     def _run_install_extra(self, extra: str, previous: str | None) -> None:
         brick = extra if extra in ("compression", "guardrails") else None
         component = f"{brick or 'extras'}.install"
+        stop = self._install_stop
+        broken: str | None = None
         try:
-            failure = extras.run_install(extra, cwd=config.repo_root(), environment=sys.prefix)
+            failure = extras.run_install(
+                extra, cwd=config.repo_root(), environment=sys.prefix, stop=stop
+            )
+            if failure is None:
+                importlib.invalidate_caches()
+                broken = extras.load_error(extras.MODULES[extra], stop=stop)
+                if broken is None:
+                    self._install_usable(extra)
+                else:
+                    self._install_unusable(extra, "broken", broken)
+        except extras.InstallStopped:
+            return  # HarnessLab closes: no state left to give back
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a stuck « download »
             failure = extras.safe_output(f"{type(exc).__name__}: {exc}")
         with scoped(brick=brick, component=component):
@@ -4473,12 +4530,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     failure,
                     Message("install_extra.failed_effect"),
                 )
+            elif broken is not None:
+                self._error(
+                    self._install_broken[extra], broken, Message("install_extra.failed_effect")
+                )
             else:
-                importlib.invalidate_caches()
-                if extra == "compression":
-                    self._compression_missing = headroom_adapter.missing_fr()
-                elif extra == "guardrails":
-                    self._guardrails_missing = guardrails_availability.missing_fr()
                 key = "restart_needed" if self._extra_missing(extra) else "done"
                 if key == "restart_needed":
                     self._install_reports[extra] = (key, None)
@@ -4490,7 +4546,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     {"effect": "extra_installed", "lines": [self._text(done_text)]},
                 )
         self._set_state("idle", previous)
-        if extra == "compression" and failure is None:
+        if extra == "compression" and failure is None and broken is None:
             self._request_compression_sync()  # the brick was wanted: its library loads now
         self._emit_bricks()
         self._emit_architecture()
@@ -14100,6 +14156,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
 
     # ---------- V1.2 story 8 (CAP-6): System One's decision layer ----------
 
+    def _decision_missing(self) -> Message:
+        return self._install_broken.get("decision") or Message(
+            "session.rag_lab.decision_extra", extra="decision"
+        )
+
     def _rag_lab_decision_states(
         self, texts: rag_lab.RagLabContent, options: dict[tuple[str, str], rag_lab.OptionState]
     ) -> None:
@@ -14112,9 +14173,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 state.available, state.reason_text = False, why
                 continue
             state.label_text = model.label_text
-            if not self._decision_installed():
+            if self._extra_missing("decision"):
                 state.available = False
-                state.reason_text = Message("session.rag_lab.decision_extra", extra="decision")
+                state.reason_text = self._decision_missing()
             absent = self._rag_lab_decision_absent(model)
             if absent is not None and state.available:
                 state.available, state.reason_text = False, absent
@@ -14171,8 +14232,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         model, why = self.cfg.rag_lab_decision_classifier
         if model is None:
             raise rag_lab.StageSkipped(why)
-        if not self._decision_installed():
-            raise rag_lab.StageSkipped(Message("session.rag_lab.decision_extra", extra="decision"))
+        if self._extra_missing("decision"):
+            raise rag_lab.StageSkipped(self._decision_missing())
         dest = config.models_dir()
 
         def open_model() -> Any:
@@ -14321,7 +14382,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def rag_lab_otel(self) -> dict[str, Any]:
         """V1.2 story 16 (CAP-12): what the export button needs: the extra installed or why
         not, the collector's URL (`None`: unset, nothing leaves), and whether the texts go."""
-        missing = trace_otel.missing()
+        missing = self._install_broken.get("otel") or trace_otel.missing()
         endpoint = self.cfg.otel_endpoint
         reason = missing or (None if endpoint else Message("rag_lab.otel.unset"))
         return {

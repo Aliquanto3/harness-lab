@@ -100,6 +100,8 @@ def test_payload_carries_the_offer_only_when_missing() -> None:
     assert brick["install"] == {
         "extra": "guardrails",
         "label_text": "Installer (500 Mo)",
+        "source_text": "Téléchargé depuis PyPI (pypi.org) et GitHub (github.com, modèle français "
+        "de spaCy), à votre clic seulement.",
         "notice_text": None,
         "cause_text": None,
         "restart": False,

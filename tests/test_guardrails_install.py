@@ -5,9 +5,13 @@ and the manager's classifier are faked; `config.write_hf_token` is monkeypatched
 
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
+import threading
 import time
 
+import psutil
 import pytest
 from fake_engine import FakeEngine, booted_session
 
@@ -18,6 +22,12 @@ from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.trace.journal import get_journal
 
 MISSING = Message("guardrails.missing", extra="guardrails")
+
+
+@pytest.fixture(autouse=True)
+def _environment(monkeypatch, tmp_path) -> None:
+    """The environment an « Installer » changes: never the one that runs the tests."""
+    monkeypatch.setattr(sys, "prefix", str(tmp_path))
 
 
 def wait_idle(session: AppSession) -> None:
@@ -40,7 +50,7 @@ def _runner(monkeypatch, code=0, stderr="", calls=None):
             calls.append((args, kw))
         return subprocess.CompletedProcess(args, code, "", stderr)
 
-    monkeypatch.setattr("harness_lab.extras.run_uv", fake_run)
+    monkeypatch.setattr("harness_lab.extras.run_program", fake_run)
 
 
 def test_install_extra_refused_when_already_installed(monkeypatch) -> None:
@@ -69,9 +79,7 @@ def test_install_extra_activates_the_brick_live_on_success(monkeypatch) -> None:
     session = _session()
     session._guardrails_missing = MISSING
     _runner(monkeypatch)
-    monkeypatch.setattr(
-        "harness_lab.session.app_session.guardrails_availability.missing_fr", lambda: None
-    )
+    monkeypatch.setattr("harness_lab.guardrails.availability.find_spec", lambda name: object())
     mark = get_journal().last_seq()
 
     reason = session.install_extra("guardrails")
@@ -92,10 +100,7 @@ def test_install_extra_that_still_fails_to_import_asks_to_relaunch(monkeypatch) 
     session = _session()
     session._guardrails_missing = MISSING
     _runner(monkeypatch)
-    monkeypatch.setattr(
-        "harness_lab.session.app_session.guardrails_availability.missing_fr",
-        lambda: MISSING,
-    )
+    monkeypatch.setattr("harness_lab.guardrails.availability.find_spec", lambda name: None)
     mark = get_journal().last_seq()
     session.install_extra("guardrails")
     wait_idle(session)
@@ -141,7 +146,7 @@ def test_a_missing_uv_is_a_readable_failure(monkeypatch) -> None:
     def fake_run(args, **kw):
         raise FileNotFoundError("uv")
 
-    monkeypatch.setattr("harness_lab.extras.run_uv", fake_run)
+    monkeypatch.setattr("harness_lab.extras.run_program", fake_run)
     assert extras.run_install("otel", cwd=".", environment="x") == "FileNotFoundError: uv"
 
 
@@ -227,9 +232,6 @@ def test_install_prompt_guard_reports_a_download_failure(monkeypatch) -> None:
 
 
 def test_one_installation_at_a_time_without_stop_in_this_environment(monkeypatch) -> None:
-    import sys
-    import threading
-
     session = _session()
     session._guardrails_missing = MISSING
     session._compression_missing = "absent"
@@ -241,7 +243,7 @@ def test_one_installation_at_a_time_without_stop_in_this_environment(monkeypatch
         release.wait(5)
         return subprocess.CompletedProcess(args, 1, "", "proxy refused")
 
-    monkeypatch.setattr("harness_lab.extras.run_uv", fake_run)
+    monkeypatch.setattr("harness_lab.extras.run_program", fake_run)
     monkeypatch.setenv("UV", "uv")
     mark = get_journal().last_seq()
     session.install_extra("guardrails")
@@ -296,7 +298,7 @@ def test_install_extra_route_checks_the_origin_and_the_name(monkeypatch) -> None
     assert calls == []
     assert client.post(url, json={"extra": "guardrails"}, headers=good).status_code == 200
     wait_idle(session)
-    assert len(calls) == 1
+    assert [args[1] for args, _ in calls] == ["sync", "-I"]  # uv, then the import check
 
 
 def test_install_prompt_guard_refused_outside_idle_saves_no_token(monkeypatch) -> None:
@@ -501,3 +503,149 @@ def test_toxicity_card_is_the_usual_switch_once_its_files_are_there(monkeypatch,
     card = _toxicity_card(session)
     assert "download" not in card
     assert [m["id"] for m in card["modes"]] == ["block", "flag", "off"]
+
+
+# --- Review of S13 ----------------------------------------------------------------------
+
+
+def _python(code: str) -> list[str]:
+    return [sys.executable, "-I", "-c", code]
+
+
+def test_installed_but_not_loading_is_never_said_done(monkeypatch) -> None:
+    """uv succeeds, then the import fails in a fresh process: greyed, its cause, a retry."""
+
+    def fake_run(args, **kw):
+        blocked = args[1] == "-I"
+        return subprocess.CompletedProcess(args, int(blocked), "", "ImportError: DLL blocked")
+
+    monkeypatch.setattr("harness_lab.extras.run_program", fake_run)
+    monkeypatch.setattr("harness_lab.guardrails.availability.find_spec", lambda name: object())
+    session = _session()
+    session._guardrails_missing = MISSING
+    mark = get_journal().last_seq()
+    session.install_extra("guardrails")
+    wait_idle(session)
+    events = get_journal().events_since(mark)
+    assert "effect_applied" not in [e.kind for e in events]
+    brick = _brick(mark, "guardrails")
+    assert not brick["available"] and "ne se charge pas" in brick["reason_text"]
+    assert brick["install"]["restart"] is False
+    assert brick["install"]["cause_text"] == "ImportError: DLL blocked"
+
+    _runner(monkeypatch)  # the workstation's rule lifted: the same button repairs it
+    session.install_extra("guardrails")
+    wait_idle(session)
+    assert _brick(mark, "guardrails")["install"] is None
+
+
+def test_only_the_library_that_does_not_load_is_greyed(monkeypatch) -> None:
+    def fake_run(args, **kw):
+        blocked = args[1] == "-I" and "lancedb" in args[-1]
+        return subprocess.CompletedProcess(args, int(blocked), "", "ImportError: blocked")
+
+    monkeypatch.setattr("harness_lab.extras.run_program", fake_run)
+    monkeypatch.setattr("harness_lab.rag.lab._find_spec", lambda name: None)
+    session = _session()
+    session.install_extra("rag-alt")
+    wait_idle(session)
+    assert set(session._rag_lab_import_errors) == {"lancedb"}
+
+
+def test_load_error_imports_in_a_fresh_process() -> None:
+    assert extras.load_error(["json", "sqlite3"]) is None
+    cause = extras.load_error(["harness_lab_no_such_module"])
+    assert "No module named 'harness_lab_no_such_module'" in cause
+
+
+def test_closing_ends_the_running_program(monkeypatch, tmp_path) -> None:
+    """A real child that would run for a minute: closing HarnessLab ends it (AD-21)."""
+    monkeypatch.setattr(extras, "GRACE_S", 0.3)
+    pid_file = tmp_path / "pid"
+    code = (
+        "import os, pathlib, sys, time;"
+        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(60)"
+    )
+    real = extras.run_program
+    monkeypatch.setattr(
+        extras, "run_program", lambda args, **kw: real([*_python(code), str(pid_file)], **kw)
+    )
+    session = _session()
+    session._guardrails_missing = MISSING
+    session.install_extra("guardrails")
+    deadline = time.monotonic() + 20
+    while not (pid_file.exists() and pid_file.read_text()):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    session.close()
+    assert not session._install_thread.is_alive()
+    deadline = time.monotonic() + 5  # Windows ends the launcher's child just after it
+    while psutil.pid_exists(int(pid_file.read_text())):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    assert extras.interrupted(str(tmp_path)) == ["guardrails"]  # said at the next launch
+
+
+def test_a_program_gets_its_delay_to_end_by_itself(monkeypatch) -> None:
+    stop = threading.Event()
+    threading.Timer(0.3, stop.set).start()
+    done = extras.run_program(
+        _python("import time; time.sleep(1); print('fini')"), stop=stop, timeout=30
+    )
+    assert (done.returncode, done.stdout.strip()) == (0, "fini")
+    with pytest.raises(extras.InstallStopped):  # closed already: nothing is started
+        extras.run_program(["no-such-program"], stop=stop, timeout=1)
+
+
+def test_a_cut_installation_is_offered_again_and_completed(monkeypatch, tmp_path) -> None:
+    site = tmp_path / "Lib" / "site-packages"
+    for name, files in {
+        "multidict-6.9.1.dist-info": ["RECORD"],
+        "ast_grep_cli-0.45.3.dist-info": ["METADATA", "RECORD"],
+        "yarl-1.25.1.dist-info": ["METADATA", "RECORD", "INSTALLER"],
+    }.items():
+        (site / name).mkdir(parents=True)
+        for file in files:
+            (site / name / file).touch()
+    (tmp_path / ".harness-lab-install-guardrails").touch()
+    session = _session()
+    assert "installation incomplète" in session._guardrails_missing
+    offer = session._install_offer("guardrails")
+    assert offer["notice_text"].startswith("La dernière installation a été interrompue.")
+
+    calls: list = []
+    _runner(monkeypatch, calls=calls)
+    assert extras.run_install("guardrails", cwd=".", environment=str(tmp_path)) is None
+    [(args, _)] = calls
+    assert args[-4:] == [
+        "--reinstall-package",
+        "ast_grep_cli",
+        "--reinstall-package",
+        "multidict",
+    ]
+    assert extras.interrupted(str(tmp_path)) == []
+
+
+def test_uv_is_started_by_its_whole_path_never_from_the_current_folder(
+    monkeypatch, tmp_path
+) -> None:
+    name = "uv.exe" if sys.platform == "win32" else "uv"
+    here, there = tmp_path / "here", tmp_path / "there"
+    for folder in (here, there):
+        folder.mkdir()
+        (folder / name).touch(mode=0o755)
+    monkeypatch.chdir(here)
+    monkeypatch.delenv("UV", raising=False)
+    monkeypatch.setenv("PATH", os.pathsep.join([".", str(there)]))
+    assert extras.uv_program() == str(there / name)
+    monkeypatch.setenv("PATH", ".")
+    with pytest.raises(FileNotFoundError):
+        extras.uv_program()
+
+
+def test_masking_spares_ordinary_settings_and_reads_a_slash_in_a_password(monkeypatch) -> None:
+    monkeypatch.setenv("TOKENIZERS_PARALLELISM", "false")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_abcdef")
+    monkeypatch.setenv("HTTPS_PROXY", "http://jean:pa/ssw0rd@proxy.local:8080")
+    text = extras.safe_output("offline=false ghp_abcdef http://jean:pa/ssw0rd@proxy.local:8080")
+    assert text == "offline=false *** http://***@proxy.local:8080"

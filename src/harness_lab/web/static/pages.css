@@ -3489,6 +3489,11 @@ body:has(> .detail-drawer:not([hidden])) > .d2-undo {
   color: var(--color-danger);
 }
 
+.install-source {
+  font-size: var(--typography-label-font-size);
+  color: var(--color-ink-soft);
+}
+
 .install-cause {
   max-height: 10em;
   overflow: auto;

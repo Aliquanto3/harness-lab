@@ -26,6 +26,8 @@ export function installParts(offer, { session, onInstall, focusKey }) {
   if (button.disabled && session?.reason_text) button.title = session.reason_text;
   button.addEventListener("click", () => onInstall(offer.extra));
   parts.push(button);
+  // What leaves for where, before the click.
+  if (offer.source_text) parts.push(node("p", "install-source", offer.source_text));
   return parts;
 }
 
