@@ -182,3 +182,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:01 · S27 · dev · lancé (Opus), empilé sur la branche de S25 · 886811e9
 - 2026-12-29 16:01 · S19 · dev · fini, 482 tests après fusion de main ; E2E préexistants : model_catalog, finitions_communes (ajouté à Z3), other_models J4 intermittent ; écart signalé : lecture de models/catalog.py par Read après un sed refusé · 32e108a1
 - 2026-12-29 16:01 · S19 · PR · #341 ouverte, second avis lancé (Haiku) · 32e108a1
+- 2026-12-29 16:03 · S14 · review · passe 1 (Opus) : 2 medium et 1 low corrigés, NeuralTrust rejoué (31/40 fr, 3/120 fausses alertes) ; fusion à la CI verte, puis mesure de Prompt Guard à demander à Anaël · b34777a7
