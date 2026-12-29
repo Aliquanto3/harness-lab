@@ -361,3 +361,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:02 · S11 · dev · lancé (Opus), hl-w10, fiche reprise de docs/s11-fiche · ab207348
 - 2026-12-29 21:06 · S6 · review · passe 2 ciblée : un reste mineur (« 0 % » à l’étape 3) confié à S7 ; fusion à la CI verte · dbf856af
 - 2026-12-29 21:07 · S28 · CI · verte · 25e5683e
+- 2026-12-29 21:07 · S28 · fusion · PR #356 MERGED · 4370f6d8
