@@ -1,4 +1,4 @@
-# V1.2 story 18 (CAP-15), Attack tab, "Access rights" card: profiles All and HR, modes "filter
+# V1.2 story 18 (CAP-15), Security page, "Trick the RAG", "Access rights" card: profiles All and HR, modes "filter
 # after the search" and "check before the search", on the global question `q_global_rh`. The
 # computation is deterministic (BM25 over the corpus in memory), no model. Ids and structure are
 # shared by the three languages; only the texts differ.

@@ -949,7 +949,7 @@ def test_no_average_in_the_json_of_the_workshop_and_of_the_diagnosis(index):
 
 def test_the_evaluate_tab_leaves_the_banner_outside_any_folding_section():
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
-    panel = html.split('id="rag-panel-evaluate"')[1].split('id="rag-panel-attack"')[0]
+    panel = html.split('id="rag-panel-evaluate"')[1].split('id="rag-panel-sheets"')[0]
     assert 'id="rag-eval-banner"' in panel and "<details" not in panel
     js = (STATIC / "rag-evaluate.js").read_text(encoding="utf-8")
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", js)
@@ -957,7 +957,7 @@ def test_the_evaluate_tab_leaves_the_banner_outside_any_folding_section():
 
 def test_the_evaluate_view_opens_on_the_question_and_bars_then_the_tables():
     html = (STATIC / "rag.html").read_text(encoding="utf-8")
-    panel = html.split('id="rag-panel-evaluate"')[1].split('id="rag-panel-attack"')[0]
+    panel = html.split('id="rag-panel-evaluate"')[1].split('id="rag-panel-sheets"')[0]
     order = [
         panel.index(i)
         for i in (

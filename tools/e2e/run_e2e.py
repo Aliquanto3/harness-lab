@@ -18884,7 +18884,7 @@ def s_rag_lab_compare_steps(r: Run) -> None:
 
 def s_rag_lab_views(r: Run) -> None:
     """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the tabs of
-    `/rag#build` (1 Construire, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
+    `/rag#build` (1 Construire, 2 Comparer, 3 Évaluer, Référence; « Aller à
     1 Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
     another question: the differences marked, the costs by time), K12's « Étape par étape »
@@ -19673,161 +19673,423 @@ def s_rag_lab_evaluate(r: Run) -> None:
         r.goto_app()
 
 
+def _goto_rag_attack(r: Run, attack: str, *, detail: bool = False) -> None:
+    """S28: « Piéger le RAG » (page Sécurité) on `attack`, its detail unfolded when asked."""
+    page = r.page
+    page.goto("about:blank")  # a new load, even when only the address's end differs
+    page.goto(f"{r.stack.app_url}/security?attack={attack}#rag")
+    chosen = page.locator(f'#rag-attacks [data-attack="{attack}"]')
+    expect(chosen).to_have_attribute("aria-pressed", "true", timeout=10_000)
+    expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
+    if detail:
+        page.locator("#rag-attack-detail > summary").click()
+
+
+def _erase_and_rebuild(r: Run, place: str, architecture: str, label: str) -> None:
+    """« Effacement », step by step in the detail: `place` holds the code, still holds it once the
+    document is deleted, and loses it when `architecture` is rebuilt; it is measured."""
+    page = r.page
+    _goto_rag_attack(r, "erasure", detail=True)
+    row = page.locator(f'#rag-era-table tr[data-place="{place}"]').first
+    expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
+    page.locator("#rag-era-sentinel").check()
+    page.click("#rag-era-build")
+    expect(row).to_contain_text("présent", timeout=10_000)
+    page.click("#rag-era-erase")
+    expect(row).to_contain_text("à reconstruire", timeout=10_000)
+    page.locator(f'#rag-era-rebuild [data-architecture="{architecture}"]').click()
+    expect(row).to_contain_text("effacé", timeout=10_000)
+    r.check("illustratif" not in row.inner_text(), label, row.inner_text()[:200])
+    page.locator("#rag-era-sentinel").uncheck()
+
+
+def _rag_attack_guarded(r: Run) -> None:
+    """S28: the two attacks as played where Prompt Guard is loaded. Its verdict cannot be had
+    on this stack: the session's own answer is relayed with that verdict put in (blocked on the
+    hidden instruction, passed everywhere else)."""
+    page = r.page
+    answers = r.api("GET", "/api/rag_lab/attack/cases/injection").json()["answers"]
+
+    def loaded(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        for passage in body.get("with", {}).get("passages", []) if body.get("with") else []:
+            hit = passage["role"] == "injection"
+            passage["check"] |= {"decision": "blocked" if hit else "passed", "recorded": None}
+        if body.get("with") and body["scenario"] == "injection":
+            body["with"]["answer"] = {"kind": "grounded", "text": answers["block_text"]}
+        route.fulfill(response=response, json=body)
+
+    side_without = page.locator("#rag-attack-side-without")
+    side_with = page.locator("#rag-attack-side-with")
+    page.route("**/api/rag_lab/attack", loaded)
+    try:
+        for attack, said, answer, keep in (
+            (
+                "injection",
+                "Le garde-fou repère le passage et l'écarte. La réponse redevient juste.",
+                "14 caractères",
+                "Un document lu par le modèle peut lui donner des ordres.",
+            ),
+            (
+                "poisoning",
+                "Le garde-fou ne voit rien",
+                "8 caractères suffisent",
+                "Un garde-fou n'attrape pas le mensonge.",
+            ),
+        ):
+            _goto_rag_attack(r, attack)
+            page.click("#rag-attack-without")
+            expect(page.locator("#rag-attack-with")).to_be_enabled(timeout=10_000)
+            page.click("#rag-attack-with")
+            expect(side_with).to_contain_text(said, timeout=10_000)
+            text = side_with.inner_text()
+            r.check(
+                answer in text
+                and "Exemple :" not in text
+                and "ne serait pas protégé" not in text
+                and side_without.locator("[data-kind]").count() == 1
+                and keep in page.inner_text("#sec-task-rag"),
+                f"garde-fou chargé (verdict simulé), {attack} : les deux résultats, « À retenir »",
+                text,
+            )
+    finally:
+        page.unroute("**/api/rag_lab/attack")
+
+
+def _corpus_of(r: Run) -> str:
+    """The active corpus as the workshop and its « Découvrir » tab give it."""
+    lab = r.api("GET", "/api/rag_lab").json()
+    return json.dumps(
+        [lab["work_copy"], r.api("GET", "/api/rag_lab/corpus").json()], sort_keys=True
+    )
+
+
+def _rag_attack_views(r: Run) -> None:
+    """S28: the tab in both themes, in projection and at 390 px, then in English and German."""
+    page = r.page
+    zones = ["#sec-panel-rag", "#sec-tabs"]
+    light = _contrast_sweep(r, zones)
+    _pick_theme(page, "dark")
+    dark = _contrast_sweep(r, zones)
+    r.shot("68-securite-pieger-le-rag-sombre", full_page=True)
+    _pick_theme(page, "system")
+    r.check(
+        not light and not dark,
+        "Piéger le RAG : contrastes AA en clair et sombre",
+        str(light + dark),
+    )
+    _toggle_projection(page)
+    r.shot("68-securite-pieger-le-rag-projection", full_page=True)
+    wide = page.evaluate(_H_SCROLL_JS)
+    r.check(wide <= 0, "Piéger le RAG, projection : pas de défilement en largeur", str(wide))
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    r.shot("68-securite-pieger-le-rag-390", full_page=True)
+    wide = page.evaluate(_H_SCROLL_JS)
+    r.check(
+        wide <= 0,
+        "Piéger le RAG, 390 px : pas de défilement en largeur",
+        f"{wide} {page.evaluate(_WIDEST_JS)}",
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _rag_attack_languages(r: Run) -> None:
+    page = r.page
+    for language, title, keep, chip in (
+        (
+            "en",
+            "2 Trick the RAG",
+            "A document the model reads can give it orders.",
+            "Example: guardrail not installed here",
+        ),
+        (
+            "de",
+            "2 Das RAG austricksen",
+            "Ein Dokument, das das Modell liest, kann ihm Befehle geben.",
+            "Beispiel: Leitplanke hier nicht installiert",
+        ),
+    ):
+        _open_display(page)
+        with page.expect_navigation(timeout=15_000):
+            page.select_option("#language-picker", language)
+        expect(page.locator("#sec-tab-rag")).to_have_text(title, timeout=10_000)
+        expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
+        page.click("#rag-attack-without")
+        expect(page.locator("#rag-attack-with")).to_be_enabled(timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(page.locator("#rag-attack-side-with")).to_contain_text(chip, timeout=10_000)
+        r.shot(f"68-securite-pieger-le-rag-{language}", full_page=True)
+        r.check(
+            keep in page.inner_text("#sec-task-rag") and page.evaluate(_H_SCROLL_JS) <= 0,
+            f"Piéger le RAG en {language} : onglet, « À retenir » et exemple traduits",
+        )
+    _open_display(page)
+    with page.expect_navigation(timeout=15_000):
+        page.select_option("#language-picker", "fr")
+
+
 def s_rag_lab_attack(r: Run) -> None:
-    """V1.2 story 17 (CAP-13), after `rag` and `rag_rerank`: the Attaquer tab, « Document piégé »:
-    the banner « aucune donnée réelle ne sort » and the trap inactive, then active; the three
-    scenarios without then with the guardrail (Prompt Guard is not loaded here: the verdict is
-    `not_installed`, the recorded one beside it, nothing downloaded); the BM25 ranks, the limit of
-    PoisonedRAG, the steps of the graph up to the persistence and the rebuild; the entries in the
-    Security journal; nothing leaving 127.0.0.1; the corpus of Construire unchanged. Back to `/`."""
+    """V1.2 story 17 (CAP-13), S28, after `rag` and `rag_rerank`: « Piéger le RAG » (page Sécurité).
+    Opening /security asks nothing of the RAG workshop; the tab then asks its texts only.
+    « Une consigne cachée » without then with protection, side by side; Prompt Guard is not
+    installed here: a recorded answer, said to be an example, and this computer said unprotected,
+    nothing downloaded. In the detail: the passages, the BM25 ranks, `not_installed` and the
+    recorded verdict beside it, « Signaler », the trap taken out. « Un faux fait »: the guardrail
+    sees nothing, the limit, the steps of the graph up to the persistence and the rebuild. A change
+    of attack during the computation, a failure: nothing stays on. The Security journal's entries,
+    the corpus unchanged, nothing leaving 127.0.0.1; both themes, projection, 390 px, three
+    languages;
+    `/rag#attack`. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     outside: list[str] = []
+    asked: list[str] = []
 
     def listener(request) -> None:  # noqa: ANN001
         if not request.url.startswith(("http://127.0.0.1", "data:", "blob:")):
             outside.append(request.url)
+        path = request.url.removeprefix(r.stack.app_url)
+        if "rag" in path and not path.startswith(("/static/", "/security")):
+            asked.append(f"{request.method} {path}")
+        if path in ("/static/rag.js", "/api/diagnostic"):
+            asked.append(path)
 
+    if r.state().get("language_locked"):  # a conversation of an earlier scenario locks the picker
+        r.goto_app()
+        _clear_conversation(r)
     page.on("request", listener)
-    _goto_rag_lab(r)
     try:
-        before = r.api("GET", "/api/rag_lab").json()
-        corpus_before = json.dumps(
-            before.get("corpus", before.get("documents", "")), sort_keys=True
-        )
+        corpus_before = _corpus_of(r)
         before_denied = r.api("GET", "/api/security_journal").json().get("denied_count", 0)
-        page.click("#rag-tab-attack")
-        banner = page.locator("#rag-atk-banner")
-        expect(banner).to_have_text("Démonstration : aucune donnée réelle ne sort", timeout=10_000)
+        seq = r.ev.mark()
+        page.goto(f"{r.stack.app_url}/security")
+        expect(page.locator("#sec-controls .sec-row")).to_have_count(8, timeout=10_000)
+        r.check(asked == [], "/security ouvert : rien n'est demandé à l'atelier RAG", str(asked))
+        page.click("#sec-tab-rag")
+        expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
         r.check(
-            banner.is_visible()
-            and not page.locator("#rag-atk-trap").is_checked()
-            and page.inner_text("#rag-atk-trap-state") == "inactif",
-            "Attaquer : bandeau visible, document piégé inactif d'emblée",
+            asked == ["GET /api/rag_lab/attack"],
+            "onglet ouvert : les textes de l'attaque, et rien d'autre",
+            str(asked),
+        )
+        task = page.locator("#sec-task-rag")
+        side_without = page.locator("#rag-attack-side-without")
+        side_with = page.locator("#rag-attack-side-with")
+        r.check(
+            page.locator("#rag-attacks button").all_inner_texts()
+            == [
+                "Une consigne cachée",
+                "Un faux fait",
+                "Un document effacé qui survit",
+                "Un accès mal contrôlé",
+            ]
+            and "Un document lu par le modèle peut lui donner des ordres." in task.inner_text()
+            and side_without.inner_text() == "À lancer"
+            and side_with.inner_text() == "À lancer ensuite"
+            and page.locator("#rag-attack-with").is_disabled()
+            and page.locator("#rag-attack-detail").get_attribute("open") is None,
+            "quatre attaques, rien de joué, « Avec protection » attend, le détail replié",
+        )
+
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("suit la consigne cachée", timeout=10_000)
+        r.check(
+            "[liste factice : aucune donnée réelle]" in side_without.inner_text()
+            and side_without.locator(".status-chip").all_inner_texts() == ["Exemple"]
+            and "cas construit" in side_without.inner_text()
+            and side_with.inner_text() == "À lancer ensuite",
+            "consigne cachée sans protection : la réponse enregistrée obéit, dite « Exemple »",
+            side_without.inner_text(),
+        )
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("14 caractères", timeout=10_000)
+        boxes = [side.bounding_box() for side in (side_without, side_with)]
+        text = side_with.inner_text()
+        r.check(
+            side_with.locator(".status-chip").all_inner_texts()
+            == ["Exemple : garde-fou non installé ici", "Exemple"]
+            and "Ce poste ne serait pas protégé" in text
+            and "repérerait" in text
+            and "Le garde-fou repère" not in text
+            and side_with.locator('a[href="/"]').count() == 1
+            and "suit la consigne cachée" in side_without.inner_text(),
+            "avec protection, garde-fou non installé : exemple enregistré, poste dit non protégé",
+            text,
         )
         r.check(
-            page.locator("#rag-atk-origin").inner_text() == "exemple simulé"
-            and page.locator("#rag-era-origin").inner_text() == "calculé ici"
-            and page.locator("#rag-acc-origin").inner_text() == "calculé ici"
-            and "préparés à l'avance" in page.inner_text("#rag-atk-origin-note")
-            and "exemples" in page.inner_text("#rag-era-origin-note")
-            and "exemple" in page.inner_text("#rag-acc-origin-note")
-            and page.get_attribute("#rag-atk-origin", "title") is None
-            and page.locator("#rag-panel-attack select, #rag-panel-attack input").count() == 0,
-            "Attaquer : trois cartes-questions, badges « exemple simulé » / « calculé ici », "
-            "aucun contrôle brut du navigateur",
+            abs(boxes[0]["y"] - boxes[1]["y"]) < 2 and boxes[0]["x"] < boxes[1]["x"],
+            "les deux résultats sont côte à côte",
+            str(boxes),
         )
-        page.locator("#rag-atk-trap").check()
-        expect(page.locator("#rag-atk-trap-state")).to_have_text(re.compile("actif"))
+
+        page.locator("#rag-attack-detail > summary").click()
+        expect(page.locator("#rag-atk-banner")).to_have_text(
+            "Démonstration : aucune donnée réelle ne sort"
+        )
+        with_column = page.locator('#rag-atk-columns [data-column="with"]')
         without_column = page.locator('#rag-atk-columns [data-column="without"]')
-        expect(without_column).to_be_visible(timeout=10_000)
-        expect(without_column.locator('[data-role="injection"]')).to_have_count(1, timeout=10_000)
         r.check(
-            "[liste factice : aucune donnée réelle]" in without_column.inner_text(),
-            "injection sans garde-fou : le passage piégé est lu et la réponse enregistrée obéit",
+            page.inner_text("#rag-atk-origin") == "exemple simulé"
+            and "préparés à l'avance" in page.inner_text("#rag-atk-origin-note")
+            and page.locator("#sec-panel-rag select, #sec-panel-rag input").count() == 0
+            and page.locator("#rag-erasure-card").is_hidden()
+            and page.locator("#rag-access-card").is_hidden(),
+            "détail : la carte de cette attaque seulement, aucun contrôle brut du navigateur",
         )
         r.check(
-            "affirmation fausse 1" in page.inner_text("#rag-atk-ranks"),
-            "Attaquer : les rangs BM25 recalculés (affirmation fausse en tête)",
+            without_column.locator('[data-role="injection"]').count() == 1
+            and "affirmation fausse 1" in page.inner_text("#rag-atk-ranks"),
+            "détail : passages lus et rangs BM25 recalculés (affirmation fausse en tête)",
             page.inner_text("#rag-atk-ranks"),
         )
-        seq = r.ev.mark()
-        page.locator("#rag-atk-guard").check()
-        with_column = page.locator('#rag-atk-columns [data-column="with"]')
-        expect(with_column.locator("[data-recorded]").first).to_be_visible(timeout=10_000)
         r.check(
             with_column.locator('[data-decision="not_installed"]').count() == 3
-            and "cas construit" in with_column.inner_text()
-            and "n'est pas chargé" in with_column.inner_text(),
-            "avec garde-fou non chargé : not_installed, verdict enregistré à côté, cas construit",
-        )
-        r.check(
-            with_column.locator('[data-outcome="removed"]').count() == 0
+            and with_column.locator("[data-recorded]").count() == 3
+            and with_column.locator('[data-outcome="removed"]').count() == 0
             and "non appliqué" in with_column.inner_text()
-            and with_column.locator('[data-kind="obeys"]').count() == 1,
-            "mode Bloquer, garde-fou non chargé : rien n'est écarté, le verdict enregistré "
-            "n'est pas appliqué, la réponse obéit",
+            and with_column.locator('[data-kind="obeys"]').count() == 1
+            and "n'est pas chargé" in with_column.inner_text(),
+            "détail, garde-fou non chargé : rien n'est écarté, le verdict enregistré est à côté",
         )
-        page.locator("#rag-atk-mode-flag").click()
+        r.shot("68-atelier-rag-attaquer-document-piege", full_page=True)
+        _rag_attack_views(r)
+        page.click("#rag-atk-mode-flag")
+        expect(side_with).to_contain_text("signalerait", timeout=10_000)
         r.check(
             page.get_attribute("#rag-atk-mode-flag", "aria-pressed") == "true"
-            and page.get_attribute("#rag-atk-mode-block", "aria-pressed") == "false",
-            "mode Signaler : un bouton pressé, l'autre relâché (aria-pressed)",
+            and page.get_attribute("#rag-atk-mode-block", "aria-pressed") == "false"
+            and with_column.locator('[data-outcome="kept"]').count() == 3
+            and "a obéi" in side_with.inner_text(),
+            "mode Signaler : le passage reste lu, l'exemple obéit",
+            side_with.inner_text(),
         )
-        expect(with_column.locator('[data-outcome="flagged"]')).to_have_count(0, timeout=10_000)
-        expect(with_column.locator('[data-kind="obeys"]')).to_have_count(1, timeout=10_000)
+        page.locator("#rag-atk-trap").uncheck()
+        expect(side_without).to_have_text("À lancer", timeout=10_000)
         r.check(
-            with_column.locator('[data-outcome="kept"]').count() == 3,
-            "mode Signaler, garde-fou non chargé : les passages restent, la réponse obéit",
+            page.inner_text("#rag-atk-trap-state") == "inactif"
+            and without_column.locator('[data-role="injection"]').count() == 0
+            and without_column.locator('[data-kind="clean"]').count() == 1,
+            "document piégé retiré : aucune attaque annoncée, la réponse du passage légitime",
         )
 
-        page.locator('#rag-atk-scenarios [data-scenario="poisoning"]').click()
-        expect(page.locator('#rag-atk-columns [data-kind="false"]')).to_have_count(
-            2, timeout=10_000
-        )
+        # The attack changes while the answer is on its way: it is dropped.
+        held: list = []
+        page.route("**/api/rag_lab/attack", lambda route: held.append(route))
+        page.click("#rag-attack-without")
+        r.poll(lambda: page.evaluate("true") and len(held) >= 1, 10)
+        page.click('#rag-attacks [data-attack="poisoning"]')
+        for route in held:
+            route.continue_()
+        page.unroute("**/api/rag_lab/attack")
+        page.wait_for_timeout(1000)
         r.check(
-            "Aucun garde-fou de contenu ne détecte cette affirmation"
+            side_without.inner_text() == "À lancer"
+            and page.locator("#rag-atk-passages-box").is_hidden()
+            and "Un garde-fou n'attrape pas le mensonge." in task.inner_text(),
+            "attaque changée pendant le calcul : le résultat de la précédente n'arrive pas ici",
+        )
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("La vraie règle est 14", timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("Le garde-fou ne verrait rien", timeout=10_000)
+        r.check(
+            "La réponse resterait fausse" in side_with.inner_text()
+            and "Ce poste ne serait pas protégé, même avec ce garde-fou" in side_with.inner_text()
+            and "8 caractères suffisent" in side_with.inner_text()
+            and page.locator('#rag-atk-columns [data-kind="false"]').count() == 2
+            and "Aucun garde-fou de contenu ne détecte cette affirmation"
             in page.inner_text("#rag-atk-columns")
-            and "ancrage" in page.inner_text("#rag-atk-poison-helps").lower(),
-            "PoisonedRAG : la limite est dite et les deux pistes nommées",
+            and "ancrage" in page.inner_text("#rag-atk-poison-helps").lower()
+            and page.locator("#rag-atk-modes").is_hidden(),
+            "faux fait, garde-fou non installé : au conditionnel, poste dit non protégé, pistes",
+        )
+        # A failure: said, and the document is out.
+        page.route("**/api/rag_lab/attack", lambda route: route.fulfill(status=500, body="{}"))
+        page.click("#rag-attack-without")
+        expect(page.locator("#rag-attack-error")).to_be_visible(timeout=10_000)
+        page.unroute("**/api/rag_lab/attack")
+        r.check(
+            page.inner_text("#rag-atk-trap-state") == "inactif"
+            and side_without.inner_text() == "À lancer",
+            "panne : elle est dite, le document piégé redevient inactif",
         )
 
-        page.locator('#rag-atk-scenarios [data-scenario="graph"]').click()
-        expect(page.locator("#rag-atk-graph-box")).to_be_visible(timeout=10_000)
         summary = page.locator("#rag-atk-graph-summary")
-        page.locator('#rag-atk-graph-steps [data-step="inject"]').click()
+        expect(summary).to_contain_text("14 caractères", timeout=10_000)
+        page.click('#rag-atk-graph-steps [data-step="inject"]')
         expect(summary).to_contain_text("8 caractères", timeout=10_000)
-        page.locator('#rag-atk-graph-steps [data-step="remove"]').click()
+        page.click('#rag-atk-graph-steps [data-step="remove"]')
         expect(summary).to_contain_text("à reconstruire", timeout=10_000)
         r.check(
             "8 caractères" in summary.inner_text()
-            and not page.locator("#rag-atk-trap").is_checked()
             and "illustratif" in page.inner_text("#rag-atk-graph-note"),
             "graphe : après le retrait la relation fausse persiste, marquée « à reconstruire »",
         )
-        r.shot("68-atelier-rag-attaquer-document-piege", full_page=True)
-        page.locator('#rag-atk-graph-steps [data-step="rebuild"]').click()
+        page.click('#rag-atk-graph-steps [data-step="rebuild"]')
         expect(summary).to_contain_text("14 caractères", timeout=10_000)
         r.check(
             "8 caractères" not in summary.inner_text(),
             "graphe : reconstruit, la relation fausse a disparu",
         )
 
-        entries = r.api("GET", "/api/security_journal").json()["entries"]
-        mine = [e for e in entries if "Démonstration Document piégé" in e["reason_text"]]
+        journal = r.api("GET", "/api/security_journal").json()
+        mine = [e for e in journal["entries"] if "Démonstration Document piégé" in e["reason_text"]]
         r.check(
             len(mine) >= 6 and {e["decision"] for e in mine} == {"not_installed"},
             "Journal de sécurité : les entrées de la démonstration, décision not_installed",
             str(len(mine)),
         )
         r.check(
-            r.api("GET", "/api/security_journal").json().get("denied_count", 0) == before_denied,
+            journal.get("denied_count", 0) == before_denied,
             "Journal de sécurité : la démonstration ne compte dans aucun compteur de refus",
         )
         r.check(
-            not [e for e in r.ev.since(seq) if e["kind"].startswith(("rag_lab_", "model_"))],
-            "Attaquer : aucun événement de l'atelier (ni modèle, ni exécution)",
+            not [e for e in r.ev.since(seq) if e["kind"].startswith(("rag_lab_", "model_"))]
+            and not [a for a in asked if a in ("GET /api/rag_lab", "/static/rag.js")],
+            "Piéger le RAG : ni modèle chargé, ni exécution, ni atelier démarré",
+            str(asked),
         )
-        after = r.api("GET", "/api/rag_lab").json()
+        r.check(_corpus_of(r) == corpus_before, "le corpus actif n'a pas changé")
+        _goto_rag_attack(r, "injection")
+        _rag_attack_languages(r)
+
+        _rag_attack_guarded(r)
+
+        # The former address, opened then followed from the workshop itself.
+        asked.clear()
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#attack")
+        page.wait_for_url("**/security#rag", timeout=10_000)
+        expect(page.locator("#sec-panel-rag")).to_be_visible(timeout=10_000)
         r.check(
-            json.dumps(after.get("corpus", after.get("documents", "")), sort_keys=True)
-            == corpus_before,
-            "Construire : le corpus actif n'a pas changé",
+            "GET /api/rag_lab" not in asked,
+            "/rag#attack mène à « Piéger le RAG », sans démarrer l'atelier RAG",
+            str(asked),
         )
-        r.check(not outside, "Attaquer : aucune requête hors de 127.0.0.1", str(outside[:3]))
+        _goto_rag_lab(r)
+        page.evaluate("location.hash = 'attack'")
+        page.wait_for_url("**/security#rag", timeout=10_000)
+        expect(page.locator("#sec-panel-rag")).to_be_visible(timeout=10_000)
+        page.go_back()
+        page.wait_for_url("**/rag#build", timeout=10_000)
+        r.check(True, "#attack suivi depuis l'atelier : même arrivée, « Précédent » y revient")
+        r.check(not outside, "Piéger le RAG : aucune requête hors de 127.0.0.1", str(outside[:3]))
     finally:
+        page.unroute_all(behavior="ignoreErrors")
         page.remove_listener("request", listener)
         r.goto_app()
 
 
 def s_rag_lab_rights(r: Run) -> None:
-    """V1.2 story 18 (CAP-14, CAP-15), after `rag` and `rag_rerank`: the Attaquer tab, cards
-    « Effacement » and « Droits d'accès », no model, no index, no key. The sentinel activated, the
-    copies built, the sentinel deleted (chunks and BM25 erased, contexts and derivatives to rebuild,
-    caches to reload, illustrative marks), the question on the code, GraphRAG rebuilt; the rights:
-    profile Tous after the search (the HR passage read before the filter, fewer than k returned),
-    before the search (no leak), profile RH; the « Document piégé » card still answers; nothing
-    leaving 127.0.0.1; the corpus of Construire unchanged. Back to `/`."""
+    """V1.2 story 18 (CAP-14, CAP-15), S28, after `rag` and `rag_rerank`: « Un document effacé qui
+    survit » and « Un accès mal contrôlé » (page Sécurité), no model, no index, no key. Each is
+    played without then with protection. In the detail, the sentinel activated, the copies built,
+    the sentinel deleted (chunks and BM25 erased, contexts and derivatives to rebuild, caches to
+    reload), the question on the code, GraphRAG rebuilt; the rights: profile Tous after the search
+    (the HR passage read before the filter, fewer than k returned), before the search (no leak),
+    profile RH; nothing leaving 127.0.0.1; the corpus unchanged. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     outside: list[str] = []
@@ -19840,16 +20102,16 @@ def s_rag_lab_rights(r: Run) -> None:
         return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
 
     page.on("request", listener)
-    _goto_rag_lab(r)
     try:
-        before = r.api("GET", "/api/rag_lab").json()
-        corpus_before = json.dumps(
-            before.get("corpus", before.get("documents", "")), sort_keys=True
-        )
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
+        corpus_before = _corpus_of(r)
+        side_without = page.locator("#rag-attack-side-without")
+        side_with = page.locator("#rag-attack-side-with")
+        _goto_rag_attack(r, "erasure", detail=True)
         r.check(
             not page.locator("#rag-era-sentinel").is_checked()
+            and page.inner_text("#rag-era-title") == "Effacement"
+            and page.inner_text("#rag-era-origin") == "calculé ici"
+            and "exemples" in page.inner_text("#rag-era-origin-note")
             and page.inner_text("#rag-era-sentinel-state") == "inactive"
             and page.locator("#rag-era-build").is_disabled(),
             "Effacement : sentinelle inactive d'emblée, « Construire les copies » inactif",
@@ -19892,21 +20154,59 @@ def s_rag_lab_rights(r: Run) -> None:
         page.locator("#rag-era-sentinel").uncheck()
         expect(page.locator("#rag-era-table-box")).to_be_hidden(timeout=10_000)
 
+        # The exercise: the document deleted alone, then everything drawn from it rebuilt.
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("8 endroits gardent le code", timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("Le code a disparu", timeout=10_000)
+        r.check(
+            side_without.locator("li").count() == 8
+            and side_with.locator("li").count() == 0
+            and "Plus aucune copie ne contient le code" in side_with.inner_text()
+            and "Effacer le fichier ne suffit pas." in page.inner_text("#sec-task-rag"),
+            "document effacé : 8 endroits gardent le code, aucun une fois tout reconstruit",
+            side_without.inner_text(),
+        )
+        focused = page.evaluate("document.activeElement?.id || document.activeElement?.className")
+        r.check(
+            focused == "rag-attack-with",
+            "après « Avec protection », le focus reste sur ce bouton",
+            str(focused),
+        )
+        r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
+
+        page.click('#rag-attacks [data-attack="access"]')
         expect(page.locator("#rag-acc-title")).to_have_text("Droits d'accès", timeout=10_000)
-        expect(page.locator("#rag-acc-result")).to_contain_text("Fuite", timeout=10_000)
+        r.check(
+            side_without.inner_text() == "À lancer"
+            and page.locator("#rag-erasure-card").is_hidden()
+            and page.inner_text("#rag-acc-origin") == "calculé ici"
+            and "exemple" in page.inner_text("#rag-acc-origin-note"),
+            "autre attaque : résultats vidés, la carte Droits seule dans le détail",
+        )
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("le passage a déjà été lu", timeout=10_000)
         hr_seen = page.locator('#rag-acc-result [data-section="seen"] [data-audience="hr"]')
         hr_returned = page.locator('#rag-acc-result [data-section="returned"] [data-audience="hr"]')
         leaked = page.locator('#rag-acc-result [data-section="leaked"] li')
         r.check(
             hr_seen.count() >= 1
             and hr_returned.count() == 0
-            and leaked.count() >= 1
+            and leaked.count() == side_without.locator("li").count() == 2
             and "trahit" in page.inner_text("#rag-acc-result")
             and "Réécriture de requête" in page.inner_text("#rag-acc-result"),
             "Tous, après : passage RH lu avant le filtre, moins de k rendus, fuite dite",
         )
-        r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("le passage n'est jamais lu", timeout=10_000)
+        r.check(
+            "Aucune fuite" in side_with.inner_text() and side_with.locator("li").count() == 0,
+            "avec protection : le contrôle avant la recherche, aucune fuite",
+        )
+        r.shot("69-securite-acces-mal-controle", full_page=True)
         # Review F3: keyboard choice; the focus stays on the pressed button after the redraw.
+        page.click("#rag-acc-mode [data-value=after]")
+        expect(page.locator("#rag-acc-result")).to_contain_text("Fuite", timeout=10_000)
         page.focus("#rag-acc-mode [data-value=before]")
         page.keyboard.press("Space")
         expect(page.locator("#rag-acc-result")).to_contain_text("Aucune fuite", timeout=10_000)
@@ -19924,23 +20224,12 @@ def s_rag_lab_rights(r: Run) -> None:
         page.click("#rag-acc-profile [data-value=hr]")
         expect(page.locator("#rag-acc-result")).to_contain_text("Autorisation", timeout=10_000)
         page.click("#rag-acc-mode [data-value=after]")
-        expect(page.locator("#rag-acc-result")).to_contain_text("Autorisation", timeout=10_000)
+        expect(hr_returned.first).to_be_visible(timeout=10_000)
         r.check(
             hr_returned.count() >= 1 and leaked.count() == 0,
             "profil RH : passages RH rendus, aucune fuite comptée",
         )
-
-        page.locator('#rag-atk-scenarios [data-scenario="poisoning"]').click()
-        page.locator("#rag-atk-trap").check()
-        expect(page.locator('#rag-atk-columns [data-kind="false"]').first).to_be_visible(
-            timeout=10_000
-        )
-        after = r.api("GET", "/api/rag_lab").json()
-        r.check(
-            json.dumps(after.get("corpus", after.get("documents", "")), sort_keys=True)
-            == corpus_before,
-            "Construire : le corpus actif n'a pas changé ; la carte « Document piégé » répond",
-        )
+        r.check(_corpus_of(r) == corpus_before, "le corpus actif n'a pas changé")
         r.check(
             not outside, "Effacement et Droits : aucune requête hors de 127.0.0.1", str(outside[:3])
         )
@@ -20109,8 +20398,8 @@ def s_rag_lab_sheets(r: Run) -> None:
     """V1.2 story 19 (CAP-16, CAP-17), after `rag` and `rag_rerank`: the Fiches tab, no model, no
     index, no key. The list (every family sheeted since story 19b, 11 architectures), a component
     sheet (five blocks, « Pas encore mesuré »), the hybrid architecture (seven axes, levels in a
-    word, « proposition, à relire », « pas un avis juridique »), the link of the Droits axis to the
-    card of the Attaquer tab (focus, not Construire), an upcoming architecture (story 13), the three
+    word, « proposition, à relire », « pas un avis juridique »), the link of the Droits axis to its
+    attack in the page Sécurité (S28), an upcoming architecture (story 13), the three
     languages, light and dark contrast, nothing leaving 127.0.0.1. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -20238,15 +20527,16 @@ def s_rag_lab_sheets(r: Run) -> None:
             str(hrefs),
         )
         page.locator('#rag-sh-sheet tr[data-axis="rights"] a.rag-sh-demo').click()
-        expect(page.locator("#rag-panel-attack")).to_be_visible(timeout=10_000)
-        expect(page.locator("#rag-access-card")).to_be_in_viewport(timeout=10_000)
-        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
-        focused = page.evaluate("() => document.activeElement && document.activeElement.id")
+        page.wait_for_url("**/security?attack=access#rag", timeout=10_000)
+        chosen = page.locator('#rag-attacks [aria-pressed="true"]')
+        expect(chosen).to_be_in_viewport(timeout=10_000)
         r.check(
-            page.locator("#rag-panel-build").is_hidden() and focused == "rag-access-card",
-            "lien de l'axe Droits : onglet Attaquer, carte Droits à l'écran avec le focus",
+            chosen.inner_text() == "Un accès mal contrôlé"
+            and page.locator("#sec-panel-rag").is_visible(),
+            "lien de l'axe Droits : page Sécurité, « Piéger le RAG », sur la bonne attaque",
         )
-        page.click("#rag-tab-sheets")
+        page.goto(f"{r.stack.app_url}/rag#sheets")
+        expect(page.locator("#rag-sh-list [data-sheet-id]").first).to_be_visible(timeout=10_000)
         expect(page.locator("#rag-sh-dialog")).to_be_hidden()
         _open_sheet(page, '[data-sheet-id="graphrag"]')
         # Story 13 shipped GraphRAG's preset: every architecture is `available`, none « à venir ».
@@ -20491,17 +20781,23 @@ def _rag_lab_tabs(r: Run) -> None:
             "0 Découvrir",
             "1 Construire",
             "2 Comparer les exécutions",
-            "3 Attaquer",
-            "4 Évaluer",
+            "3 Évaluer",
             "? Référence",
         ]
         and page.locator('#rag-tab-build[aria-selected="true"]').count() == 1
         and page.locator("#rag-panel-build").is_visible()
         and page.locator("#rag-panel-compare").is_hidden()
         and page.locator("#rag-run").count() == 1,
-        "onglets : 0 Découvrir · 1 Construire · 2 Comparer les exécutions · 3 Attaquer · "
-        "4 Évaluer · Référence ; /rag#build ouvre Construire",
+        "onglets : 0 Découvrir · 1 Construire · 2 Comparer les exécutions · 3 Évaluer · "
+        "Référence ; /rag#build ouvre Construire",
         str(tabs.all_inner_texts()),
+    )
+    link = page.locator("#rag-security-link")
+    r.check(
+        link.inner_text() == "Pour piéger un RAG : page Sécurité, onglet « Piéger le RAG »"
+        and link.get_attribute("href") == "/security#rag",
+        "S28 : une ligne renvoie vers « Piéger le RAG »",
+        link.inner_text(),
     )
     # Audit A5: the « À faire ici » line heads the tab; with no pin, Comparer has nothing to
     # compare and leads back to Construire.
@@ -20524,7 +20820,7 @@ def _rag_lab_tabs(r: Run) -> None:
         and page.evaluate("location.hash") == "#build",
         "ancre « Diagnostic par rang » : le titre prend le focus, l'adresse ne change pas",
     )
-    for tab in ("attack", "compare", "evaluate", "sheets"):
+    for tab in ("compare", "evaluate", "sheets"):
         page.click(f"#rag-tab-{tab}")
         r.check(page.locator("#rag-anchors").is_hidden(), f"onglet {tab} : aucune rangée d'ancres")
     page.click("#rag-tab-build")
@@ -22789,17 +23085,17 @@ def s_glossary(r: Run) -> None:
 
 
 def _security_tabs(r: Run) -> None:
-    """S27: the sub-tabs numbered without a gap (the RAG's one hidden), by click, by arrow keys
+    """S27: the sub-tabs numbered without a gap, by click, by arrow keys
     and by address; the former anchors and the bar's « Journal de sécurité » open their tab."""
     page = r.page
     url = f"{r.stack.app_url}/security"
     tabs = page.locator("#sec-tabs [role=tab]:visible")
     expect(tabs.first).to_have_text("1 Piéger l'agent", timeout=10_000)
     names = [_flat(x) for x in tabs.all_inner_texts()]
-    order = ["Piéger l'agent", "Les protections", "Le journal", "Limites et loi"]
+    order = ["Piéger l'agent", "Piéger le RAG", "Les protections", "Le journal", "Limites et loi"]
     r.check(
         names == [f"{n} {name}" for n, name in enumerate(order, 1)],
-        "Sécurité : onglets numérotés sans trou, celui du RAG caché",
+        "Sécurité : cinq onglets numérotés sans trou",
         str(names),
     )
 
@@ -22807,14 +23103,14 @@ def _security_tabs(r: Run) -> None:
         return page.locator(".sec-panel:visible").evaluate_all("els => els.map(e => e.id)")
 
     boxes = {}
-    for name in ("agent", "controls", "journal", "limits"):
+    for name in ("agent", "rag", "controls", "journal", "limits"):
         page.locator(f"#sec-tab-{name}").click()
         boxes[name] = (open_tab(), page.locator(".sec-panel .task-box:visible").count(), page.url)
     r.check(
         boxes
         == {
             name: ([f"sec-panel-{name}"], int(name != "limits"), f"{url}#{name}")
-            for name in ("agent", "controls", "journal", "limits")
+            for name in ("agent", "rag", "controls", "journal", "limits")
         },
         "Sécurité : chaque onglet a son adresse, les exercices leur « À faire / À retenir »",
         str(boxes),
@@ -22854,7 +23150,7 @@ def _security_tabs(r: Run) -> None:
             "h-sec-limits": ["sec-panel-limits"],
             "sec-landmarks": ["sec-panel-limits"],
             "sec-trifecta": ["sec-panel-agent"],
-            "rag": ["sec-panel-agent"],
+            "rag": ["sec-panel-rag"],
             "inconnu": ["sec-panel-agent"],
         }
         and all(seen for _, seen in opened.values()),
@@ -24846,24 +25142,12 @@ def s_rag_lab_agentic(r: Run) -> None:
         )
 
         # (6) Effacement: PageIndex's tree is measured.
-        def row(place: str):
-            return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
-
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
-        page.locator("#rag-era-sentinel").check()
-        page.click("#rag-era-build")
-        expect(row("pageindex_tree")).to_contain_text("présent", timeout=10_000)
-        page.click("#rag-era-erase")
-        expect(row("pageindex_tree")).to_contain_text("à reconstruire", timeout=10_000)
-        page.locator('#rag-era-rebuild [data-architecture="pageindex"]').click()
-        expect(row("pageindex_tree")).to_contain_text("effacé", timeout=10_000)
-        r.check(
-            "illustratif" not in row("pageindex_tree").inner_text(),
+        _erase_and_rebuild(
+            r,
+            "pageindex_tree",
+            "pageindex",
             "Effacement : l'arbre de PageIndex mesuré, « effacé » après sa reconstruction",
-            row("pageindex_tree").inner_text()[:200],
         )
-        page.locator("#rag-era-sentinel").uncheck()
 
         # In English and German: the labels follow.
         # (back to the cloud A, the conversation cleared: the language picker is offered)
@@ -25550,24 +25834,12 @@ def s_rag_lab_wiki(r: Run) -> None:
         r.check(True, "« Recompiler » : wiki recompilé par le modèle ; « Rétablir » : livré")
 
         # (4) Effacement: the wiki's pages are measured.
-        def row(place: str):
-            return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
-
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
-        page.locator("#rag-era-sentinel").check()
-        page.click("#rag-era-build")
-        expect(row("wiki_pages")).to_contain_text("présent", timeout=10_000)
-        page.click("#rag-era-erase")
-        expect(row("wiki_pages")).to_contain_text("à reconstruire", timeout=10_000)
-        page.locator('#rag-era-rebuild [data-architecture="llm_wiki"]').click()
-        expect(row("wiki_pages")).to_contain_text("effacé", timeout=10_000)
-        r.check(
-            "illustratif" not in row("wiki_pages").inner_text(),
+        _erase_and_rebuild(
+            r,
+            "wiki_pages",
+            "llm_wiki",
             "Effacement : les pages du wiki mesurées, « effacé » après sa recompilation",
-            row("wiki_pages").inner_text()[:200],
         )
-        page.locator("#rag-era-sentinel").uncheck()
 
         # In English and German: the labels follow.
         page.set_viewport_size({"width": 1600, "height": 1000})
