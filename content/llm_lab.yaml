@@ -665,9 +665,9 @@ loading:
       name_text: "Prêt"
       sub_text: "une seule fois par modèle"
   total_time_text: "en tout : {duree}"
-  shared_time_text: "pas mesurée à part"
+  shared_time_text: "durée commune"
   unmeasured_text: "durée non mesurée"
-  together_text: "Lire, placer et réserver : {duree} à elles trois (le moteur les fait d'un seul appel)."
+  together_text: "Lire, placer et réserver : {duree} pour les trois ensemble (le moteur les fait en un seul appel)."
   detail_text: "Le détail mesuré par HarnessLab"
   status:
     ok: "chargé"

@@ -39,13 +39,14 @@ const store = {
   pending: { tokenize: null, generate: null, compare: null, step: null, twice: null },
   // S8, part C: the comparison this page asked (`id` "llm{n}", its two lanes), the envelopes
   // held while the POST has not said its id (`asking`), and what its two calls cost.
-  twice: { id: null, asking: false, held: [], lanes: null, cost: null },
+  twice: { id: null, asking: false, held: [], lanes: null, cost: { model: null, text: null } },
   sampling: null, // `lab_state().sampling`: defaults, bounds, what can be set
   values: null, // the sliders' values, sent with « Générer »
   gen: { id: null, callTs: null, timer: null, first: false, cloud: false },
   // S7, part B: `own`, its text was changed by the person (no longer the Input's);
-  // `cost`, what a paid call would be said before the click (`lab_state().send_cost_text`).
-  reading: { own: false, cost: null },
+  // `cost`, what a paid call would be said before the click (`lab_state().send_cost_text`),
+  // with the `model` it was read for: never shown for another one.
+  reading: { own: false, cost: { model: null, text: null } },
   reasoning: null, // `lab_state().reasoning`: mode, reason, budget, reserve
   pinned: null, // the token whose candidates a click keeps open
   lastLoad: [], // the envelopes of the last model load
@@ -461,13 +462,15 @@ function loadReading() {
   followInput();
 }
 
-// A cloud model: its warning and what the call costs, before the click.
+// A cloud model: its warning and what the call costs, before the click. Just after a switch,
+// the cost read is still the former model's: none is shown until this one's is read.
 function renderCloudNotice() {
   const model = store.activeModel;
   const cloud = model?.kind === "cloud";
   $("reading-cloud").hidden = !cloud;
   $("reading-cloud-warning").textContent = cloud ? model.warning_text || "" : "";
-  $("reading-cloud-cost").textContent = cloud ? store.reading.cost || "" : "";
+  const { model: of, text: cost } = store.reading.cost;
+  $("reading-cloud-cost").textContent = cloud && of === model.id ? cost || "" : "";
 }
 
 // ---------- lot 6 (2026-10-04): stage 1, INPUT (real) ----------
@@ -2008,7 +2011,7 @@ function appendLoadStep(p) {
     el("span", "load-step-time", t("llm.step_time", { duration: duration(p.duration_ms), elapsed: duration(p.elapsed_ms) }))
   );
   $("loading-steps").append(item);
-  renderLoadDetail();
+  $("loading-detail").hidden = false; // open or folded: as the person left it
 }
 
 // S7: a file loaded in this process, as blocks and arrows. The engine reads the file, places
@@ -2124,7 +2127,8 @@ function renderReasoning() {
   const cloud = store.activeModel?.kind === "cloud";
   $("twice-cloud").hidden = !cloud || r?.mode !== "toggle";
   $("twice-cloud-warning").textContent = cloud ? store.activeModel.warning_text || "" : "";
-  $("twice-cloud-cost").textContent = cloud ? store.twice.cost || "" : "";
+  const { model: of, text: cost } = store.twice.cost; // as part B's: never another model's
+  $("twice-cloud-cost").textContent = cloud && of === store.activeModel.id ? cost || "" : "";
   // Greyed: a model that always or never reasons (why, from its capabilities, stays written),
   // no model or a busy session (the « llm-busy » line), a request not answered yet.
   const why = !r || r.mode === "toggle" ? "" : r.mode === "always" ? text("reasoning.always_text") : r.reason_text || "";
@@ -2455,12 +2459,12 @@ function applyEnvelope(envelope) {
   if (envelope.kind === "session_state") {
     store.session = { state: p.state, reason_text: p.reason_text };
     if (p.active_model !== undefined) store.activeModel = p.active_model;
+    // S7: at rest, no generation is running: the button never stays blocked.
+    if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
+    if (p.state === "idle" && store.pending.twice !== "…") store.pending.twice = null; // S8
     renderModel();
     renderBusy();
     refreshWitness(); // S5: a download's progress; a release of the witness emits nothing
-    // S7: at rest, no generation is running: the button never stays blocked.
-    if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
-    if (p.state === "idle" && store.pending.twice !== "…") store.pending.twice = null;
     if (p.state === "idle" && store.dist.wanted) scheduleDistribution(0);
     return;
   }
@@ -2663,8 +2667,8 @@ async function refreshWitness() {
   }
   witnessAsked = null;
   if (body) {
-    store.reading.cost = body.send_cost_text; // S7
-    store.twice.cost = body.compare_cost_text; // S8
+    store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
+    store.twice.cost = { model: body.active_model?.id, text: body.compare_cost_text }; // S8
     store.reasoning = body.reasoning; // S8: a model switch changes what part C may ask
     renderCloudNotice();
     const changed = setWitness(body.witness);
@@ -2707,8 +2711,8 @@ async function refresh() {
   }
   store.textLimit = body.text_limit;
   $("llm-prompt").maxLength = body.text_limit;
-  store.reading.cost = body.send_cost_text; // S7
-  store.twice.cost = body.compare_cost_text; // S8
+  store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
+  store.twice.cost = { model: body.active_model?.id, text: body.compare_cost_text }; // S8
   setWitness(body.witness);
   store.sampling = body.sampling;
   store.reasoning = body.reasoning;

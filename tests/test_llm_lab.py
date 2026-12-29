@@ -2841,7 +2841,7 @@ def test_a_cloud_call_s_cost_is_said_before_the_click(model_id, start):
     assert lab["send_cost_text"].startswith(start)
     assert lab["active_model"]["warning_text"]
     if model_id == "groq":
-        assert "5" in lab["send_cost_text"].split(":")[-1]  # the session's cap, 5 $
+        assert lab["send_cost_text"].endswith("Plafond de dépense de la séance : 5,00 $.")
 
 
 def test_a_local_model_announces_no_cost():

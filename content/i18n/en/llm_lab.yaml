@@ -635,7 +635,7 @@ loading:
       name_text: "Ready"
       sub_text: "once per model"
   total_time_text: "in all: {duree}"
-  shared_time_text: "not measured on its own"
+  shared_time_text: "shared time"
   unmeasured_text: "time not measured"
   together_text: "Read, place and reserve: {duree} for the three together (the engine does them in one call)."
   detail_text: "The detail HarnessLab measured"
