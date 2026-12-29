@@ -129,3 +129,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:12 · S12 · PR · #333 ouverte, second avis lancé (Haiku) · 457db454
 - 2026-12-29 15:12 · S32 · dev · lancé (Opus) · 08d3accf
 - 2026-12-29 15:12 · S37 · review · contrôle des correctifs : cas restant accepté (tour annulé entre l’accord et le refus de la politique : aucune ligne, rien d’exécuté) ; fusion à la CI verte · 12707e47
+- 2026-12-29 15:13 · S3 · dev · fini, tests ciblés et 97 vérifications E2E · daef454f
