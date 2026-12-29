@@ -8,6 +8,7 @@ network.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import struct
@@ -141,16 +142,15 @@ def test_rule_1_two_paths_to_one_file(tmp_path):
     assert card["name"] == "a"  # no `general.name`: the file's name without « .gguf »
 
 
-def test_rule_2_an_identical_copy(tmp_path):
-    meta = {k: v for k, v in QWEN3.items() if k != "general__version"}  # rule 3 out of play
-    first = _gguf(tmp_path / "hf" / "Qwen3-4B.gguf", **meta)
-    copy = _gguf(tmp_path / "lmstudio" / "Qwen3-4B.gguf", **meta)
+def test_an_identical_copy(tmp_path):
+    first = _gguf(tmp_path / "hf" / "Qwen3-4B.gguf", **QWEN3)
+    copy = _gguf(tmp_path / "lmstudio" / "Qwen3-4B.gguf", **QWEN3)
     [card] = _cards([_file(first), _file(copy, "lm_studio")])
     assert card["origin_text"] == "2 sources · Hugging Face, LM Studio"
     assert card["size_text"] == catalog.size_fr(None, first.stat().st_size)  # one size
 
 
-def test_rule_2_needs_the_same_variant(tmp_path):
+def test_a_copy_needs_the_same_variant(tmp_path):
     """Same bytes, architecture, base name and size, another `general.finetune`: two cards."""
     meta = {k: v for k, v in QWEN3.items() if k != "general__version"}
     first = _gguf(tmp_path / "hf" / "Qwen3-4B.gguf", **meta)  # « Instruct »
@@ -161,23 +161,23 @@ def test_rule_2_needs_the_same_variant(tmp_path):
     assert len(_cards([_file(first), _file(other, "lm_studio")])) == 2
 
 
-def test_rule_2_needs_the_same_bytes(tmp_path):
+def test_a_copy_needs_the_same_size(tmp_path):
     meta = {k: v for k, v in QWEN3.items() if k != "general__version"}
     first = _gguf(tmp_path / "hf" / "Qwen3-4B.gguf", **meta)
     other = _gguf(tmp_path / "lmstudio" / "Qwen3-4B.gguf", padding=8, **meta)
     assert len(_cards([_file(first), _file(other, "lm_studio")])) == 2
 
 
-def test_rule_3_a_file_and_an_ollama_model_of_the_same_quantization(tmp_path):
+def test_one_header_but_another_file_is_another_card(tmp_path):
+    """S19: rule 3 of lot 3 is gone. Base name, variant, version, size and quantization alike,
+    other bytes: maybe a fine-tune that kept its base's header, and « Choisir » is one button."""
     path = _gguf(tmp_path / "hf" / "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", **QWEN3)
-    # Ollama's blob: other bytes, no `file_type`; its quantization is Ollama's.
-    blob_meta = {k: v for k, v in QWEN3.items() if k != "general__file_type"}
-    blob = _gguf(tmp_path / "blobs" / "sha256-2", padding=64, **blob_meta)
-    [card] = _cards([_file(path), _ollama_served(blob, quantization="q4_k_m")])
-    assert card["source_values"] == [f"file:{path}", "server:ollama/qwen3:4b"]
-    assert card["name"] == "Qwen3 4B Instruct 2507"  # `general.name`
-    assert card["quantization_text"] == "Q4_K_M"
-    assert card["params_text"] == "4 B"
+    blob = _gguf(tmp_path / "blobs" / "sha256-2", padding=64, **QWEN3)
+    file, served = _cards([_file(path), _ollama_served(blob, quantization="q4_k_m")])
+    assert file["source_values"] == [f"file:{path}"]
+    assert file["name"] == "Qwen3 4B Instruct 2507"  # `general.name`
+    assert file["quantization_text"] == "Q4_K_M" and file["params_text"] == "4\u00a0B"
+    assert (served["name"], served["source_values"]) == ("qwen3:4b", ["server:ollama/qwen3:4b"])
 
 
 def test_different_quantizations_are_two_cards_each_saying_its_own(tmp_path):
@@ -188,13 +188,6 @@ def test_different_quantizations_are_two_cards_each_saying_its_own(tmp_path):
         "Qwen3 4B Instruct 2507 · Q4_K_M",
         "Qwen3 4B Instruct 2507 · Q8_0",
     ]
-
-
-def test_a_field_missing_on_one_side_keeps_two_cards(tmp_path):
-    path = _gguf(tmp_path / "hf" / "a.gguf", **QWEN3)
-    meta = {k: v for k, v in QWEN3.items() if k not in ("general__version", "general__file_type")}
-    blob = _gguf(tmp_path / "blobs" / "sha256-3", padding=64, **meta)
-    assert len(_cards([_file(path), _ollama_served(blob)])) == 2
 
 
 def test_never_a_local_and_a_cloud_model(tmp_path):
@@ -209,13 +202,10 @@ def test_never_a_local_and_a_cloud_model(tmp_path):
 
 
 def test_a_cards_sources_join_the_group_of_its_first_source(tmp_path):
-    """The page and the picker group alike: the second source, Gemma by its own header,
-    goes to the first one's publisher, Qwen, in `models` as in `cards`."""
-    path = _gguf(tmp_path / "hf" / "a.gguf", **QWEN3)
-    blob_meta = {**QWEN3, "general__architecture": "gemma3"}
-    del blob_meta["general__file_type"]
-    blob = _gguf(tmp_path / "blobs" / "sha256-4", padding=64, **blob_meta)
-    served = _ollama_served(blob)
+    """The page and the picker group alike: the second source, Gemma by what Ollama says of a
+    file whose header has no architecture, goes to the first one's publisher, Qwen."""
+    path = _gguf(tmp_path / "blobs" / "Qwen3-4B.gguf", general__size_label="4B")
+    served = _ollama_served(path)
     served.publisher_hint = "gemma3"
     [group] = _groups([_file(path), served])
     assert group["publisher_id"] == "qwen" and group["logo"] == "qwen.png"
@@ -226,12 +216,11 @@ def test_a_cards_sources_join_the_group_of_its_first_source(tmp_path):
 
 def test_the_payload_of_a_card(tmp_path):
     path = _gguf(tmp_path / "hf" / "Qwen3-4B.gguf", **QWEN3)
-    blob = _gguf(tmp_path / "blobs" / "sha256-5", padding=200_000, **QWEN3)
-    [group] = _groups([_file(path), _ollama_served(blob)])
+    [group] = _groups([_file(path), _ollama_served(path)])
     [card] = group["cards"]
     assert set(card) >= {"id", "name", "size_bytes_min", "size_text", "source_values"}
     assert card["size_bytes_min"] == path.stat().st_size
-    # Two sizes written alike (« 1 Mo »): one size, without « ≈ » (a file is among them).
+    # One size, without « ≈ » (a file is among the sources).
     assert card["size_text"] == catalog.size_fr(None, path.stat().st_size) == "1 Mo"
     served = next(m for m in group["models"] if m["kind"] == "server")
     assert served["bytes_text"].startswith("≈ ")  # a served model's size, its server's
@@ -272,7 +261,6 @@ def _ollama_file(blob: Path, name: str = "qwen3:4b") -> ModelCandidate:
 
 
 def test_a_copy_without_base_name_joins_the_card_of_the_ollama_blob(tmp_path):
-    """Rules 1 to 3 all missed it: two paths, and no `general.basename` to compare."""
     path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
     blob = _gguf(tmp_path / "blobs" / "sha256-1", **SOURCE)
     [card] = _cards([_file(path, "models_dir"), _ollama_file(blob), _ollama_served(blob)])
@@ -294,23 +282,37 @@ def test_ollamas_unknown_quantization_gives_way_to_the_headers(tmp_path):
     assert card["quantization_text"] == "Q4_K_M"
 
 
-def test_a_hard_link_is_the_same_file(tmp_path, monkeypatch):
-    path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
+LARGE = 9 * 1024 * 1024  # over `_DIGEST_INLINE_BYTES`: hashed by `warm_headers` only
+
+
+def _large(path: Path, changed_at: int | None = None) -> Path:
+    """SOURCE's header, then the same LARGE weights, but one block of 4 KiB if `changed_at`."""
+    _gguf(path, **SOURCE)
+    weights = bytearray(bytes(range(256)) * (LARGE // 256))
+    if changed_at is not None:
+        weights[changed_at : changed_at + 4096] = b"\x07" * 4096
+    with open(path, "ab") as f:
+        f.write(weights)
+    return path
+
+
+def test_a_hard_link_is_the_same_file(tmp_path):
+    path = _large(tmp_path / "models" / "qwen.gguf")  # not hashed: only the link can tell
     link = tmp_path / "blobs" / "sha256-1"
     link.parent.mkdir()
     try:
         os.link(path, link)
     except OSError:
         pytest.skip("pas de lien physique sur ce système de fichiers")
-    monkeypatch.setattr(catalog, "_sample", lambda *_: None)  # its bytes are not needed
     [card] = _cards([_file(path), _ollama_served(link)])
     assert len(card["source_values"]) == 2
 
 
-def test_two_files_of_one_size_and_header_but_other_weights_stay_apart(tmp_path):
+@pytest.mark.parametrize("meta", [SOURCE, QWEN3], ids=["bare header", "full header"])
+def test_two_files_of_one_size_and_header_but_other_weights_stay_apart(tmp_path, meta):
     """A fine-tune published with its base's header: the bytes say it is another model."""
-    path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
-    blob = _gguf(tmp_path / "blobs" / "sha256-1", **SOURCE)
+    path = _gguf(tmp_path / "models" / "qwen.gguf", **meta)
+    blob = _gguf(tmp_path / "blobs" / "sha256-1", **meta)
     for file, weights in ((path, b"a"), (blob, b"b")):
         with open(file, "ab") as f:
             f.write(weights * 500_000)
@@ -318,17 +320,47 @@ def test_two_files_of_one_size_and_header_but_other_weights_stay_apart(tmp_path)
     assert len(_cards([_file(path), _ollama_served(blob)])) == 2
 
 
-def test_only_files_of_one_size_are_sampled(tmp_path, monkeypatch):
-    read = []
-    monkeypatch.setattr(catalog, "_sample", lambda file, *_: read.append(file))
+def test_one_block_of_4_kib_is_enough_to_stay_apart(tmp_path):
+    """Between two windows of the sample: only the whole file tells them apart."""
+    path = _large(tmp_path / "models" / "qwen.gguf")
+    other = _large(tmp_path / "lmstudio" / "qwen.gguf", changed_at=1_000_000)
+    files = [_file(path), _file(other, "lm_studio")]
+    samples = {catalog._read_sample(str(f), f.stat().st_size, 0) for f in (path, other)}
+    assert len(samples) == 1  # the case is the one meant
+    assert len(_cards(files)) == 2
+    catalog.warm_headers(files).join(timeout=30)
+    assert len(_cards(files)) == 2
+
+
+def test_a_large_copy_joins_its_card_once_read_whole(tmp_path):
+    path = _large(tmp_path / "models" / "qwen.gguf")
+    copy = _large(tmp_path / "lmstudio" / "qwen.gguf")
+    files = [_file(path), _file(copy, "lm_studio")]
+    assert len(_cards(files)) == 2  # in doubt, two cards: the page does not wait for the read
+    catalog.warm_headers(files).join(timeout=30)
+    assert len(_cards(files)) == 1
+    # Written again since: what was read no longer holds.
+    _large(copy, changed_at=1_000_000)
+    os.utime(copy, ns=(1, 1))
+    assert len(_cards(files)) == 2
+
+
+def test_a_large_ollama_blob_is_known_by_its_name(tmp_path):
+    path = _large(tmp_path / "models" / "qwen.gguf")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    blob = _large(tmp_path / "blobs" / f"sha256-{digest}")
+    candidates = [_file(path), _ollama_served(blob)]
+    catalog.warm_headers(candidates).join(timeout=30)
+    assert len(_cards(candidates)) == 1
+
+
+def test_a_file_gone_since_the_search_keeps_its_card(tmp_path):
     path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
-    blob = _gguf(tmp_path / "blobs" / "sha256-1", padding=8, **SOURCE)
-    _cards([_file(path), _ollama_file(blob), _ollama_served(blob)])
-    assert read == []
-
-
-def test_the_sample_is_none_when_the_file_is_gone(tmp_path):
-    assert catalog._sample(str(tmp_path / "absent.gguf"), 10, 0) is None
+    gone = _gguf(tmp_path / "lmstudio" / "qwen.gguf", **SOURCE)
+    files = [_file(path), _file(gone, "lm_studio")]
+    gone.unlink()
+    catalog.warm_headers(files).join(timeout=30)
+    assert len(_cards(files)) == 2
 
 
 # ---------- S19: the card's name ----------
@@ -368,6 +400,9 @@ def test_a_blob_given_by_its_path_is_not_named_by_its_digest(tmp_path):
     blob = _gguf(tmp_path / "blobs" / f"sha256-{'ab' * 32}", **SOURCE)
     [card] = _cards([_file(blob, "explicit")])
     assert card["name"] == "qwen35 4.2B"
+    bare = _gguf(tmp_path / "blobs" / f"sha256-{'cd' * 32}", general__name="Source")
+    [card] = _cards([_file(bare, "explicit")])  # nothing names it: where it was found
+    assert card["name"] == "Fichier GGUF · chemin indiqué"
 
 
 @pytest.mark.parametrize("name", ["Granite 4.0 350m", "Qwen3_4B", "Llama 3.2 3B Instruct", "tev1"])

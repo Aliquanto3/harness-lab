@@ -22,7 +22,7 @@ Relevés sur un poste de 19 modèles Ollama, puis écrits en tests avant tout ch
 
 ## Réalisation
 
-- `models/catalog.py` : règles `_same_inode` et `_same_content` (16 fenêtres de 4 Ko, lues seulement entre fichiers de même taille, gardées par chemin, taille et date). Deux fichiers de même en-tête aux poids différents restent séparés. `_card_name` : nom d'Ollama si toutes les sources sont à lui, sinon nom de l'en-tête s'il est lisible, sinon Ollama, sinon le fichier. `default_value` et `default_reason_text` : HarnessLab s'il lit le fichier, sinon le serveur, avec la raison.
+- `models/catalog.py` : règles `_same_file`, `_same_inode` et `_same_content` (SHA-256 du fichier entier, voir la revue). Deux fichiers de même en-tête aux poids différents restent séparés. `_card_name` : nom d'Ollama si toutes les sources sont à lui, sinon nom de l'en-tête s'il est lisible, sinon Ollama, sinon le fichier. `default_value` et `default_reason_text` : HarnessLab s'il lit le fichier, sinon le serveur, avec la raison.
 - `diagnostic.html` : une carte ouvre `detail-drawer.js`. Le détail affiché est corrigé en place (`detailItem`), jamais redessiné : clé en cours de saisie, menu ouvert et chemin déplié tiennent. `#models-activity` dit le choix ou le test en cours, puis son issue, tiroir fermé.
 - Onglets dans `.page-head`, contrôles et « Aller au Harnais » sur une ligne : les 16 cartes de CA9 tiennent toujours à 1600 x 900.
 - Le calcul du repère de poids, qui n'était qu'en infobulle, est dans le résumé et dans le détail.
@@ -41,3 +41,23 @@ Relevés sur un poste de 19 modèles Ollama, puis écrits en tests avant tout ch
 ## Reports
 
 - `other_models`, contrôle J4 « téléchargement échoué » : un échec sur quatre passages, cause non cherchée.
+
+## Revue
+
+### Passe 1 (2026-12-29, SHA revu 32e108a1, CI en cours)
+
+Branche à jour de `origin/main`. La CI n'était pas finie au moment de juger ; l'orchestrateur la suit.
+
+- **Important, high, orchestrateur et second avis 3, corrigé.** Deux modèles différents pouvaient partager une carte, dont l'unique « Choisir » lançait alors le mauvais. Reproduit : une copie du vrai Granite 350M Q4_K_M avec un seul bloc de 4 Ko changé était réunie à l'original (l'échantillon ne le voit pas) ; deux fichiers d'en-tête complet identique et de poids différents l'étaient aussi (règles 2 et 3 du lot 3, sans lecture du contenu). Désormais, une carte ne réunit que le même fichier : même chemin, lien physique, ou SHA-256 du fichier entier (nom du blob d'Ollama, sinon lecture). L'échantillon ne sert plus qu'à écarter un fichier avant de le lire en entier. Au-delà de 8 Mo, la lecture se fait dans le fil de `warm_headers` ; d'ici là, deux cartes.
+- **À confirmer par Anaël.** Cette correction retire les règles 2 et 3 décidées le 2026-10-04 : deux conversions du même modèle dans la même quantification (Hugging Face et Ollama) ont maintenant deux cartes. Elles étaient sûres quand chaque source avait son bouton ; S19 n'en laisse qu'un, et le détail parle du « même fichier ». `EXPERIENCE.md` le note.
+- **Important, medium, second avis 1, corrigé.** Les tests remplaçaient `catalog._sample`, module interne : ils travaillent maintenant sur de vrais fichiers (lien physique, bloc de 4 Ko, copie, fichier réécrit, fichier disparu).
+- **Nit, low, second avis 2, corrigé.** `_card_name` retombait sur le condensat quand rien ne nomme le fichier : la carte dit alors où il a été trouvé.
+- **Nit, low, revue, corrigé.** `docs/modeles.md` décrivait encore « Choisir cette source » et la carte dépliée.
+- **Nit, low, revue, corrigé.** `model_catalog`, contrôle J3 de la ligne « modèle spécialisé » : lu avant l'événement `hashchange`, il échouait par moments.
+- **Nit, low, second avis 4, rejeté.** Le tiroir couvre « Affichage » ; le sélecteur de thème reste joué dans ce scénario (retour à « système ») et, en sombre, par d'autres.
+- **Pre-existing, low, second avis 5, rejeté.** Le champ est vidé avant l'envoi, déjà sur `main` : aucune clé ne reste dans la page (AD-15).
+- **Nit, low, revue, accepté.** Fermer le tiroir ou passer au modèle suivant efface une clé non enregistrée : garder un secret hors de son champ serait pire. Un redessin de la page ne l'efface pas. Échap dans le champ ferme aussi le tiroir (contrat de S16), alors qu'il ne repliait pas la carte avant.
+- **Nit, low, critère d, rejeté.** Quand Ollama ne donne pas son fichier, le message cite les dossiers cherchés. Ce modèle est non utilisable : il est dans la liste repliée « Modèles non utilisables », sans tiroir, et une raison de blocage reste écrite (SPEC). La capture `44d` le montre dans un tiroir parce que ses données simulées partent de ce modèle.
+- Complexité : 0 constat. Le regroupement est linéaire ; seuls les fichiers de même taille et de même échantillon sont lus en entier, une fois par fichier et par date.
+
+**Reporté** : la page ne se redessine pas d'elle-même à la fin d'une lecture ; la copie rejoint sa carte à la lecture suivante de `/api/diagnostic`. À vérifier sur un poste réel avec une copie de plusieurs Go.

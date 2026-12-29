@@ -14,7 +14,7 @@ nothing, every model goes to « Autres éditeurs » and the table says why.
 Lot 3 of 2026-10-04: the « Diagnostic et modèles » page shows one card per model, and the
 local sources of one model (an Ollama blob and the same model Ollama serves, a copy in the
 Hugging Face cache and in LM Studio…) share a card. The session groups them here, never the
-page (`group_sources`, rules 1 to 3); the picker keeps one option per source.
+page (`group_sources`, `GROUPING_RULES`); the picker keeps one option per source.
 """
 
 from __future__ import annotations
@@ -440,6 +440,7 @@ def warm_headers(candidates: Iterable[ModelCandidate]) -> threading.Thread:
         try:
             for path in paths:
                 header_metadata(path)
+            _warm_digests(paths)  # S19: after the headers, which the page waits for
         except Exception:  # noqa: BLE001 - AD-16: a warm-up never dies silently
             log.exception("Préchauffage des en-têtes GGUF interrompu")
             return
@@ -650,10 +651,10 @@ def _compared(value: Any) -> str | None:
     return text or None
 
 
-def _identity(path: str | None, raw: dict[str, Any], quantization: str | None) -> dict[str, Any]:
+def _identity(path: str | None, raw: dict[str, Any]) -> dict[str, Any]:
     """What `group_sources` compares for a local source: its file (resolved, as the file
-    system compares paths) and its bytes, its architecture, and the header's base name,
-    variant, version and size, with its quantization; its `general.name`, the card's name."""
+    system compares paths), its inode, date and size; and what names its card: its architecture
+    and its `general.name`."""
     file = size = inode = mtime = None
     if path:
         try:
@@ -669,11 +670,6 @@ def _identity(path: str | None, raw: dict[str, Any], quantization: str | None) -
         "mtime": mtime,
         "bytes": size,
         "architecture": _compared(raw.get("general.architecture")),
-        "basename": _compared(raw.get("general.basename")),
-        "finetune": _compared(raw.get("general.finetune")),
-        "version": _compared(raw.get("general.version")),
-        "size_label": _compared(raw.get("general.size_label")),
-        "quantization": _compared(quantization),
         "name": _text(raw.get("general.name")),
     }
 
@@ -815,7 +811,7 @@ def _local_entry(
     )
     entry._origin_short = short
     entry._candidate = candidate
-    entry._identity = _identity(local, raw, quantization)
+    entry._identity = _identity(local, raw)
     if timings is not None:
         timings.candidate(name, read, time.perf_counter() - started - read)
     return entry
@@ -913,25 +909,33 @@ def _same_file(identity: dict[str, Any]) -> tuple[Any, ...] | None:
 
 def _same_inode(identity: dict[str, Any]) -> tuple[Any, ...] | None:
     """S19: the same file under two names (a hard link), which `realpath` cannot tell."""
-    return None if identity.get("inode") is None else ("inode", *identity["inode"])
+    if identity.get("inode") is None:
+        return None
+    return ("inode", *identity["inode"], identity["bytes"])
 
 
 def _same_content(identity: dict[str, Any]) -> tuple[Any, ...] | None:
-    """S19: a copy of the same size whose sampled bytes are the same, whatever its header
-    leaves out: Ollama's blob of a file also in the models folder often has no
-    `general.basename`, or a quantization only Ollama names (`_sample_twins`)."""
-    sample = identity.get("sample")
-    return None if sample is None else ("content", identity["bytes"], sample)
+    """S19: a copy, proved by the SHA-256 of the whole file (`_known_digest`), whatever its
+    header says or leaves out."""
+    digest = identity.get("digest")
+    return None if digest is None else ("content", identity["bytes"], digest)
 
 
 _SAMPLES = 16  # windows read in a file, evenly spread, the first and the last bytes included
 _SAMPLE_BYTES = 4096
+# Up to this size a file is hashed while the page waits; a larger one by `warm_headers`.
+_DIGEST_INLINE_BYTES = 8 * 1024 * 1024
+# Ollama names a blob by the SHA-256 of its content.
+_OLLAMA_BLOB = re.compile(r"sha256-([0-9a-f]{64})", re.I)
+_DIGESTS: dict[str, tuple[tuple[int, int], str]] = {}  # file -> its (size, mtime_ns), its digest
+_DIGESTS_LOCK = threading.Lock()  # the table; never held during a read
+_DIGEST_READ_LOCK = threading.Lock()  # one large file at a time (`_warm_digests`)
 
 
 @lru_cache(maxsize=256)
 def _read_sample(file: str, size: int, mtime_ns: int) -> str:
-    """A digest of `_SAMPLES` windows of `file` (a whole hash would read gigabytes), kept by
-    path, size and date; a failed read is not kept."""
+    """A digest of `_SAMPLES` windows of `file`, kept by path, size and date. It only rules a
+    copy out before the whole file is read: equal samples prove nothing."""
     digest = hashlib.sha256()
     last = max(size - _SAMPLE_BYTES, 0)
     with open(file, "rb") as f:
@@ -941,52 +945,94 @@ def _read_sample(file: str, size: int, mtime_ns: int) -> str:
     return digest.hexdigest()
 
 
-def _sample(file: str, size: int, mtime_ns: int) -> str | None:
+def _known_digest(file: str, size: int, mtime_ns: int) -> str | None:
+    """The SHA-256 of `file` when it is known without reading it: an Ollama blob's name, or a
+    file already hashed and unchanged since."""
+    blob = _OLLAMA_BLOB.fullmatch(os.path.basename(file))
+    if blob and os.path.basename(os.path.dirname(file)).casefold() == "blobs":
+        return blob.group(1).lower()
+    with _DIGESTS_LOCK:
+        hit = _DIGESTS.get(file)
+    return hit[1] if hit is not None and hit[0] == (size, mtime_ns) else None
+
+
+def _hash_file(file: str, size: int, mtime_ns: int) -> str | None:
+    """Reads `file` whole and keeps its digest; `None` if unreadable or changed meanwhile."""
     try:
-        return _read_sample(file, size, mtime_ns)
+        with open(file, "rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        stat = os.stat(file)
     except OSError:
         return None
-
-
-def _sample_twins(identities: Sequence[dict[str, Any]]) -> None:
-    """Samples the files that share their size with another file, and only those."""
-    by_size: dict[int, set[str]] = {}
-    for identity in identities:
-        if identity.get("file") and identity.get("bytes"):
-            by_size.setdefault(identity["bytes"], set()).add(identity["file"])
-    for identity in identities:
-        if identity.get("file") and len(by_size.get(identity.get("bytes") or 0, ())) > 1:
-            identity["sample"] = _sample(identity["file"], identity["bytes"], identity["mtime"])
-
-
-def _same_copy(identity: dict[str, Any]) -> tuple[Any, ...] | None:
-    """Rule 2, an identical copy: the same bytes, architecture, base name and size; never two
-    quantizations, variants or versions (unknown is a value of its own: compared, never
-    required)."""
-    key = tuple(identity.get(k) for k in ("bytes", "architecture", "basename", "size_label"))
-    if None in key:
+    if (stat.st_size, stat.st_mtime_ns) != (size, mtime_ns):
         return None
-    compared = tuple(identity.get(k) for k in ("quantization", "finetune", "version"))
-    return ("copy", *key, *compared)
+    with _DIGESTS_LOCK:
+        _DIGESTS[file] = ((size, mtime_ns), digest)
+    return digest
 
 
-def _same_model(identity: dict[str, Any]) -> tuple[Any, ...] | None:
-    """Rule 3, the same model in the same quantization: base name, variant, version, size
-    and quantization; one of them missing, no grouping (prudence)."""
-    fields = ("basename", "finetune", "version", "size_label", "quantization")
-    key = tuple(identity.get(k) for k in fields)
-    return None if None in key else ("model", *key)
+def _twins(files: Iterable[tuple[str, int, int]]) -> list[list[tuple[str, int, int]]]:
+    """The (file, size, mtime_ns) that share their size with another file, by size."""
+    by_size: dict[int, dict[str, tuple[str, int, int]]] = {}
+    for file, size, mtime_ns in files:
+        if size:
+            by_size.setdefault(size, {})[file] = (file, size, mtime_ns)
+    return [list(same.values()) for same in by_size.values() if len(same) > 1]
 
 
-GROUPING_RULES = (_same_file, _same_inode, _same_content, _same_copy, _same_model)
+def _warm_digests(paths: Iterable[str]) -> None:
+    """S19: hashes the probable copies among `paths` (same size, same sample), in the thread of
+    `warm_headers`: gigabytes, never read while the page waits. A hard link is not read twice."""
+    files: dict[tuple[int, int] | str, tuple[str, int, int]] = {}
+    for path in paths:
+        try:
+            stat = os.stat(path)
+        except OSError:
+            continue
+        file = os.path.normcase(os.path.realpath(path))
+        inode = (stat.st_dev, stat.st_ino) if stat.st_ino else file
+        files.setdefault(inode, (file, stat.st_size, stat.st_mtime_ns))
+    for same_size in _twins(files.values()):
+        by_sample: dict[str, list[tuple[str, int, int]]] = {}
+        for found in same_size:
+            try:
+                by_sample.setdefault(_read_sample(*found), []).append(found)
+            except OSError:
+                continue
+        for copies in by_sample.values():
+            for found in copies if len(copies) > 1 else []:
+                with _DIGEST_READ_LOCK:
+                    if _known_digest(*found) is None:
+                        _hash_file(*found)
+
+
+def _digest_twins(identities: Sequence[dict[str, Any]]) -> None:
+    """Gives their digest to the files that share their size with another one. A large file not
+    hashed yet has none: it keeps its own card until `_warm_digests` has read it."""
+    known: dict[str, str | None] = {}
+    files = [(i["file"], i["bytes"], i["mtime"]) for i in identities if i.get("file")]
+    for same_size in _twins(files):
+        for file, size, mtime_ns in same_size:
+            digest = _known_digest(file, size, mtime_ns)
+            if digest is None and size <= _DIGEST_INLINE_BYTES:
+                digest = _hash_file(file, size, mtime_ns)
+            known[file] = digest
+    for identity in identities:
+        identity["digest"] = known.get(identity.get("file") or "")
+
+
+# S19: a card has one « Choisir », so its sources must be one file. The header's fields (the
+# rules 2 and 3 of lot 3) do not prove it: a fine-tune may keep all of its base's. In doubt, two
+# cards.
+GROUPING_RULES = (_same_file, _same_inode, _same_content)
 
 
 def group_sources(entries: Sequence[ModelEntry]) -> None:
     """Lot 3 of 2026-10-04: gives each entry its card (`card_id`). The local sources of one
-    model share a card by `GROUPING_RULES`, in that order; a cloud model has its own, never
+    file share a card by `GROUPING_RULES`, in that order; a cloud model has its own, never
     shared with a local one. A card's sources all take the publisher of its first source (the
     first in `entries`), so that the page and the picker group them alike."""
-    _sample_twins([e._identity for e in entries if e.hosting == "local"])
+    _digest_twins([e._identity for e in entries if e.hosting == "local"])
     parent = list(range(len(entries)))
 
     def root(i: int) -> int:
@@ -1086,7 +1132,7 @@ def _safe_cost(cost_of: LoadCostFn, entry: ModelEntry) -> int | None:
 def _weigh(groups: Sequence[ModelGroup], cost_of: LoadCostFn, budget: int, lang: str) -> None:
     """K3: the weight marker of every local card whose load can be estimated: the smallest
     estimate of its sources (`cost_of`, the refusal's) against `budget`, « à partir de »
-    when its sources differ (each source has its own « Choisir »). A card without an
+    when its sources differ (HarnessLab's own load, a server's). A card without an
     estimate, or without budget, gets none."""
     if budget <= 0:
         return
@@ -1185,7 +1231,7 @@ def _card_name(members: Sequence[ModelEntry]) -> str:
         return readable[0]
     head = members[0]._identity
     said = " ".join(str(p) for p in (head.get("architecture"), members[0].params_label) if p)
-    return said or stems[0]
+    return said or members[0].origin_text
 
 
 def _default_source(members: Sequence[ModelEntry], lang: str) -> tuple[str | None, str | None]:
