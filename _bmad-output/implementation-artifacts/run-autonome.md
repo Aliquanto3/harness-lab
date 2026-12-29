@@ -176,3 +176,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:57 · S32 · second-avis · 1 medium (texte de version caché dans « Les échanges », non vu par l’E2E), 3 low ; revue lancée (Opus) · be727fd8
 - 2026-12-29 15:58 · S17 · review · passe 1 (Opus) : 1 medium corrigé, 2 low corrigés, 1 rejeté ; reload_and_reset en échec aussi sur main, ajouté à Z3 ; fusion à la CI verte · baf6be61
 - 2026-12-29 15:59 · S11 · fiche · écriture lancée (Opus) · 8a4ce22f
+- 2026-12-29 16:00 · S25 · review · passe 1 (Opus) : 2 medium corrigés ; contrôle ciblé (Haiku) lancé ; fusion à la CI verte · 886811e9
