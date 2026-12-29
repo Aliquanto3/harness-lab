@@ -380,3 +380,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 21:45 · S18 · review · passe 2 ciblée : 2 low, celui de l’essai de contraste corrigé ; fusion à la CI verte · cdd0bf83
 - 2026-12-29 21:47 · S35 · dev · fini, PR #365, E2E 0 échec ; second avis lancé (Haiku) ; correctif de S34 dans connection.py (listes MCP sans fin) · 59a00452
 - 2026-12-29 21:47 · S30 · dev · fini, PR #362, 1,69 écran à 1366 × 768 (2,5 au plus), E2E 151/151 ; second avis lancé (Haiku) · 2e619ec2
+- 2026-12-29 21:49 · S7 · review · second avis : 3 medium (coût cloud périmé, tests), 5 low ; passe 1 lancée (Opus) · 1ec71b12
