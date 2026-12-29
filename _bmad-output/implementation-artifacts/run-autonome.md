@@ -100,3 +100,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 14:37 · S16 · review · passe 2 (Sonnet) : 0 constat · 0f534441
 - 2026-12-29 14:38 · S16 · CI · verte · 0f534441
 - 2026-12-29 14:38 · S16 · fusion · PR #326 MERGED · 19d8072c
+- 2026-12-29 14:40 · S4 · review · passe 1 (Sonnet) : 1 medium corrigé (textes qui renvoyaient à un bouton de l’autre sous-onglet) ; textes seuls, pas de passe 2 · 207cbd7d
