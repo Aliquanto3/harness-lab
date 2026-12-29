@@ -18,7 +18,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
-from harness_lab import config, extras
+from harness_lab import config
 from harness_lab.messages import msg, number
 from harness_lab.models import embedding as embedding_module
 from harness_lab.models import gguf_meta
@@ -243,7 +243,7 @@ class _Builder:
         return _installed(packages)
 
     def _extra_missing(self, extra: str) -> str:
-        return self.t("reasons.extra_missing", command=extras.install_command(extra))
+        return self.t("reasons.extra_missing")
 
     def _embeddings(self) -> list[OtherModel]:
         out = []

@@ -9906,11 +9906,7 @@ def s_compression(r: Run) -> None:
         "compression : RAG non voulu, la consigne donne le rejeu en secours (CAP-5)",
     )
     brick = r.bricks()["compression"]
-    reason = brick.get("reason_text") or ""
-    if (
-        not brick["available"]
-        and brick.get("install_command") == "uv sync --extra compression --inexact"
-    ):
+    if not brick["available"] and (brick.get("install") or {}).get("extra") == "compression":
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
         r.check(
             r.card("Compression").locator(".brick-to-install").inner_text() == "À installer",
@@ -9918,17 +9914,32 @@ def s_compression(r: Run) -> None:
         )
         card = r.detail("Compression")
         text = card.inner_text()
-        install = card.locator("details.b5b-install")  # B5b
+        button = card.locator("button.install-button")  # S13
         r.check(
-            "formateur" in text
+            "formateur" not in text
             and "uv sync" not in text
-            and install.count() == 1
-            and install.get_attribute("open") is None
-            and install.locator("code").text_content() == "uv sync --extra compression --inexact"
-            and "Pour l'installateur" in (install.locator("summary").text_content() or ""),
-            "headroom-ai absent : la carte dit une phrase simple, la commande dans le détail "
-            "« Pour l'installateur » replié, scénario sauté",
-            reason[:160],
+            and button.count() == 1
+            and button.inner_text() == "Installer (285 Mo)",
+            "S13, headroom-ai absent : « Installer (285 Mo) » dans le détail, aucune commande",
+            text[:200],
+        )
+        # The stack's uv is a double (`harness_lab_e2e.py`): a slow failure, nothing installed.
+        button.click()
+        close_brick(r.page)
+        row = r.card("Compression").locator(".brick-activity")
+        expect(row).to_contain_text("Installation en cours", timeout=5000)
+        r.check(True, "S13 : l'installation en cours se lit dans la ligne, tiroir fermé")
+        expect(row).to_contain_text("L'installation a échoué", timeout=20000)
+        card = r.detail("Compression")
+        shown = card.inner_text()
+        r.check(
+            "http://***@proxy.local:8080" in shown
+            and "S3cretProxy" not in r.page.content()
+            and card.locator("button.install-button").is_enabled()
+            and not r.bricks()["compression"]["available"],
+            "S13 : l'échec se lit, le mot de passe du proxy masqué, la brique reste grisée "
+            "et « Installer » reste offert",
+            shown[:300],
         )
         close_brick(r.page)
         seq = r.ev.mark()
@@ -10144,7 +10155,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
         r.check(
             rules.get_attribute("data-state") == "unavailable"
             and rules.get_attribute("aria-disabled") == "true"
-            and "formateur" in rules.inner_text(),
+            and "Non installé sur ce poste" in rules.inner_text(),
             "Comparer : sans Headroom, la colonne des règles est grisée avec sa raison",
             rules.inner_text()[:200],
         )
@@ -14482,7 +14493,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
 def _local_footprint(r: Run, calls: list[dict]) -> None:
     """GreenOps: the fake llama-server runs in another process: CodeCarbon on the whole
     machine, « poste entier » in the tooltip; without the `greenops` extra, « indisponible »
-    and the command that installs it."""
+    and « Installer » beside it."""
     # `--no-greenops`: HarnessLab plays the extra absent (`harness_lab_e2e.py`).
     installed = (
         os.environ.get("HARNESS_LAB_E2E_NO_GREENOPS") != "1"
@@ -14531,12 +14542,18 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
         r.check(
             bool(calls)
             and all("energy_wh_min" not in c for c in calls)
-            and all("formateur" in n and "uv sync" not in n for n in notes)
+            and all("pas installé" in n and "uv sync" not in n for n in notes)
             and text == "Empreinte estimée : indisponible"
-            and "formateur" in title
+            and "pas installé" in title
             and "uv sync" not in title,
             "GreenOps sans l'extra : empreinte locale « indisponible », phrase simple en infobulle",
             f"{text} · {title[:160]}",
+        )
+        buttons = r.page.locator(".footprint-install button.install-button")  # S13
+        r.check(
+            buttons.count() >= 1 and buttons.first.text_content() == "Installer (150 Mo)",
+            "S13 : « Installer (150 Mo) » à côté de l'empreinte manquante",
+            str(buttons.count()),
         )
 
 
@@ -19314,7 +19331,7 @@ def _rag_lab_decision(r: Run) -> None:
     if local.is_disabled():
         text = _seq_row(r, "grounding_check").inner_text()
         r.check(
-            "formateur" in text or "Télécharger" in text or "absents" in text,
+            "pas installé" in text or "Télécharger" in text or "absents" in text,
             "le classifieur local indisponible dit pourquoi (extra ou fichiers)",
             text,
         )
@@ -19324,10 +19341,7 @@ def _context_compression_ready(r: Run) -> bool:
     """The Compression card activated when Headroom is installed (loaded before the workshop's
     page reads its catalog); `False`: the extra is absent, the card cannot serve."""
     brick = r.bricks()["compression"]
-    if (
-        not brick["available"]
-        and brick.get("install_command") == "uv sync --extra compression --inexact"
-    ):
+    if not brick["available"] and (brick.get("install") or {}).get("extra") == "compression":
         return False
     seq = r.ev.mark()
     r.set_brick("Compression", True)
@@ -19444,7 +19458,7 @@ def _rag_lab_context(r: Run, headroom: bool) -> None:
     note = _seq_row(r, "context").locator(".rag-chain-note")
     if not headroom:
         r.check(
-            note.count() == 1 and "formateur" in note.inner_text(),
+            note.count() == 1 and "Non installé" in note.inner_text(),
             "sans l'extra : la raison près de l'option",
             note.inner_text() if note.count() else "",
         )
@@ -19456,10 +19470,10 @@ def _rag_lab_context(r: Run, headroom: bool) -> None:
     if not headroom:
         r.check(
             ended["payload"]["status"] == "ok"
-            and "formateur" in (context.get("warning_text") or "")
+            and "Non installé" in (context.get("warning_text") or "")
             and all(i["tokens_after"] == i["tokens"] for i in context["items"])
             and [i["placed"] for i in context["items"]] == [1, 3, 2]
-            and "formateur" in focus["text"],
+            and "Non installé" in focus["text"],
             "sans l'extra : contexte construit comme avec l'ordre, la raison dite dans l'étape",
             str(context.get("warning_text")),
         )
@@ -19945,6 +19959,144 @@ def _sheet_entries(page) -> int:
     )
 
 
+def _open_sheet(page, entry: str) -> None:
+    if page.locator("#rag-sh-dialog").is_visible():
+        page.keyboard.press("Escape")
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+    page.locator(f"#rag-sh-list {entry}").click()
+
+
+def _sheet_filter(r: Run) -> None:
+    """S31: the filter ignores accents and case, and says how many sheets it keeps."""
+    page = r.page
+    shown = page.locator("#rag-sh-list .rag-sh-entry:visible")
+    poisoned = page.locator('#rag-sh-list [data-sheet-id="memory_poisoning"]')
+    page.fill("#rag-sh-filter", "MEMOIRE")
+    expect(poisoned).to_be_visible()
+    r.check(
+        "Mémoire durable et mémoire empoisonnée" in poisoned.inner_text()
+        and page.inner_text("#rag-sh-count") == f"Fiches trouvées : {shown.count()}",
+        "filtre « MEMOIRE » : la fiche accentuée apparaît, le nombre est annoncé",
+    )
+    page.fill("#rag-sh-filter", "zzzz")
+    expect(page.locator("#rag-sh-count")).to_have_text("Aucune fiche ne correspond au filtre.")
+    r.check(
+        shown.count() == 0 and page.locator("#rag-sh-list .rag-sh-family:visible").count() == 0,
+        "filtre sans résultat : il le dit, aucune famille vide affichée",
+    )
+    page.fill("#rag-sh-filter", "")
+    expect(page.locator("#rag-sh-count")).to_have_text("")
+
+
+_FOCUSED_SHEET = "() => document.activeElement.dataset.sheetId || document.activeElement.id"
+
+
+def _sheet_dialog(r: Run) -> None:
+    """S31: Échap and a click outside give back focus and scroll; a hidden button, « Back »,
+    a direct address, the 390 px screen."""
+    page = r.page
+    dialog = page.locator("#rag-sh-dialog")
+    button = page.locator('#rag-sh-list [data-sheet-id="cost_per_success"]')
+    for way in ("Échap", "clic hors de la fiche", "bouton Fermer"):
+        # Where the page is when the click lands (Playwright may scroll first).
+        page.evaluate(
+            "() => document.addEventListener('click', () => (window.__y = window.scrollY),"
+            " { capture: true, once: true })"
+        )
+        button.click()
+        before = page.evaluate("() => window.__y")
+        expect(dialog).to_be_visible()
+        page.mouse.wheel(0, -2000)
+        page.wait_for_timeout(600)  # the wheel scrolls smoothly: let it end
+        if way == "Échap":
+            page.keyboard.press("Escape")
+        elif way == "bouton Fermer":
+            page.click("#rag-sh-close")
+        else:
+            page.mouse.click(5, 5)
+        expect(dialog).to_be_hidden()
+        expect(button).to_be_focused()
+        after = page.evaluate("() => window.scrollY")
+        r.check(after == before, f"{way} : focus et défilement rendus", f"{before} -> {after}")
+    # A second sheet opened while the first is up: back to the first one's button.
+    button.click()
+    page.evaluate("() => { location.hash = '#sheets/art/planning'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="art.planning"]')).to_be_attached(timeout=5000)
+    page.keyboard.press("Escape")
+    expect(button).to_be_focused()
+    # The filter took the button away while the sheet was up: the filter gets the focus.
+    button.click()
+    page.evaluate(
+        "() => { const f = document.getElementById('rag-sh-filter'); f.value = 'zzzz';"
+        " f.dispatchEvent(new Event('input')); }"
+    )
+    page.keyboard.press("Escape")
+    expect(page.locator("#rag-sh-filter")).to_be_focused()
+    page.fill("#rag-sh-filter", "")
+    # « Back » from a sheet's address to the grid closes the sheet.
+    page.evaluate("() => { location.hash = '#sheets/architecture/hybrid'; }")
+    expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
+    page.go_back()
+    expect(dialog).to_be_hidden()
+    r.check(
+        page.evaluate(_FOCUSED_SHEET) == "hybrid" and page.url.endswith("/rag#sheets"),
+        "retour arrière depuis l'adresse d'une fiche : fermée, focus sur son bouton",
+    )
+    # A direct address: at load, and by a change of hash.
+    page.goto(f"{r.stack.app_url}/rag#sheets/component/query.hyde")
+    expect(page.locator('#rag-sh-sheet[data-sheet="component.query.hyde"] h3')).to_be_visible(
+        timeout=10_000
+    )
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    r.check(
+        page.evaluate(_FOCUSED_SHEET) == "query.hyde" and page.url.endswith("/rag#sheets"),
+        "adresse directe d'une fiche : ouverte, puis focus sur son bouton",
+    )
+    page.click("#rag-tab-build")
+    page.evaluate("() => { location.hash = '#sheets/architecture/dense'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="architecture.dense"] h3')).to_be_visible(
+        timeout=10_000
+    )
+    r.check(
+        "À lire en premier" in page.inner_text("#rag-sh-sheet .rag-sh-first-read"),
+        "adresse directe depuis un autre onglet : la fiche dit « À lire en premier »",
+    )
+    r.shot("70-atelier-rag-fiche-ouverte")
+    try:
+        page.set_viewport_size({"width": 390, "height": 800})
+        wide = page.evaluate(
+            "() => [document.documentElement.scrollWidth,"
+            " document.getElementById('rag-sh-dialog').scrollWidth,"
+            " document.getElementById('rag-sh-dialog').clientWidth]"
+        )
+        r.shot("70-atelier-rag-fiche-390")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        page_width = page.evaluate("() => document.documentElement.scrollWidth")
+        r.shot("70-atelier-rag-fiches-390")
+        r.check(
+            wide[1] <= wide[2] and page_width <= 390,
+            "390 px : ni la fiche ni la grille ne débordent en largeur",
+            f"{wide} {page_width}",
+        )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _toggle_projection(page)
+        page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
+        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
+        fits = page.evaluate(
+            "() => { const d = document.getElementById('rag-sh-dialog');"
+            " return d.scrollWidth <= d.clientWidth; }"
+        )
+        r.shot("70-atelier-rag-fiche-projection")
+        page.keyboard.press("Escape")
+        r.check(fits, "projection à 1280 px : la fiche ne déborde pas en largeur")
+    finally:
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def s_rag_lab_sheets(r: Run) -> None:
     """V1.2 story 19 (CAP-16, CAP-17), after `rag` and `rag_rerank`: the Fiches tab, no model, no
     index, no key. The list (every family sheeted since story 19b, 11 architectures), a component
@@ -19970,7 +20122,7 @@ def s_rag_lab_sheets(r: Run) -> None:
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
     try:
         entries = page.locator("#rag-sh-list .rag-sh-entry")
-        expect(page.locator("#rag-sh-sheet")).to_contain_text(
+        expect(page.locator("#rag-sh-list")).to_contain_text(
             "Les fiches n'ont pas pu être chargées", timeout=10_000
         )
         failed_entries = entries.count()
@@ -19980,15 +20132,26 @@ def s_rag_lab_sheets(r: Run) -> None:
         sheet_entries = _sheet_entries(page)
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
         r.check(
-            failed_entries == 0 and "pas pu être chargées" not in page.inner_text("#rag-sh-sheet"),
+            failed_entries == 0 and "pas pu être chargées" not in page.inner_text("#rag-sh-list"),
             "Fiches : l'échec de /api/rag_lab/sheets est dit, la réouverture de l'onglet réessaie",
         )
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
-        first = page.locator("#rag-sh-list .rag-sh-first .rag-sh-entry")
+        first = page.locator("#rag-sh-list .rag-sh-entry:has(.rag-sh-first-mark)")
+        keys = entries.evaluate_all("els => els.map(e => e.dataset.sheetType + e.dataset.sheetId)")
         r.check(
-            first.count() == 3 and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
-            "Fiches : trois fiches « à lire en premier » en tête, aucun code d'hypothèse affiché",
+            first.evaluate_all("els => els.map(e => e.dataset.sheetId)")
+            == ["dense", "hybrid", "long_context"]
+            and len(keys) == len(set(keys)) == sheet_entries
+            and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
+            "Fiches : chaque fiche une fois, trois mentionnées « À lire en premier », sans code",
         )
+        groups = page.locator("#rag-sh-list .rag-sh-family h3").all_inner_texts()
+        r.check(
+            len(groups) == 7 and groups[0] == "Architectures" and groups[-1] == "Autour des agents",
+            "Fiches : une grille de sept familles",
+            str(groups),
+        )
+        _sheet_filter(r)
         r.check(
             page.locator("#rag-sh-list .rag-note").count() == 0
             and page.locator('#rag-sh-list [data-sheet-id^="generation."]').count() == 2
@@ -19996,7 +20159,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "pas un avis juridique" in page.inner_text("#rag-sh-banner"),
             "Fiches : toutes les familles fichées (aucune en attente), 11 architectures, bandeau",
         )
-        page.locator('#rag-sh-list [data-sheet-id="vector_store.faiss"]').click()
+        _open_sheet(page, '[data-sheet-id="vector_store.faiss"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "component.vector_store.faiss", timeout=10_000
         )
@@ -20005,7 +20168,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             "arXiv 2411.07396" in page.inner_text("#rag-sh-sheet .rag-sh-source-list"),
             "composant vector_store.faiss (famille de la story 19b) : cinq blocs, sources H14",
         )
-        page.locator('#rag-sh-list [data-sheet-id="chunking.semantic"]').click()
+        _open_sheet(page, '[data-sheet-id="chunking.semantic"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "component.chunking.semantic", timeout=10_000
         )
@@ -20016,17 +20179,18 @@ def s_rag_lab_sheets(r: Run) -> None:
             "composant chunking.semantic : cinq blocs, « Pas encore mesuré », une source",
         )
         # S25: a sheet which names a tab leads to it, under the bar's own number and name.
-        page.locator('#rag-sh-list [data-sheet-id="context.agent_loop"]').click()
+        _open_sheet(page, '[data-sheet-id="context.agent_loop"]')
         link = page.locator('#rag-sh-sheet[data-sheet="component.context.agent_loop"] .tab-go')
         expect(link).to_have_text("2 Comparer les exécutions", timeout=10_000)
         link.click()
         expect(page.locator("#rag-panel-compare")).to_be_visible()
         expect(page.locator("#rag-tab-compare")).to_be_focused()
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
         page.click("#rag-tab-sheets")
         # G4: seven state-of-the-art sheets, each with a dated fact, its https source and the date.
         art_entries = page.locator('#rag-sh-list [data-sheet-type="art"]')
         expect(art_entries).to_have_count(7, timeout=10_000)
-        page.locator('#rag-sh-list [data-sheet-id="a2a_mcp"]').click()
+        _open_sheet(page, '[data-sheet-id="a2a_mcp"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "art.a2a_mcp", timeout=10_000
         )
@@ -20037,7 +20201,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "(source du 2026-" in page.inner_text('#rag-sh-sheet [data-block="art-facts"]'),
             "fiche d'état de l'art A2A et MCP : faits datés, lien https, date de consultation",
         )
-        page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
+        _open_sheet(page, '[data-sheet-id="hybrid"]')
         expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
         sheet = page.inner_text("#rag-sh-sheet")
         copies_chip = page.locator('#rag-sh-sheet tr[data-axis="copies"] .status-chip')
@@ -20068,14 +20232,15 @@ def s_rag_lab_sheets(r: Run) -> None:
         page.locator('#rag-sh-sheet tr[data-axis="rights"] a.rag-sh-demo').click()
         expect(page.locator("#rag-panel-attack")).to_be_visible(timeout=10_000)
         expect(page.locator("#rag-access-card")).to_be_in_viewport(timeout=10_000)
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
         focused = page.evaluate("() => document.activeElement && document.activeElement.id")
         r.check(
             page.locator("#rag-panel-build").is_hidden() and focused == "rag-access-card",
             "lien de l'axe Droits : onglet Attaquer, carte Droits à l'écran avec le focus",
         )
         page.click("#rag-tab-sheets")
-        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
-        page.locator('#rag-sh-list [data-sheet-id="graphrag"]').click()
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+        _open_sheet(page, '[data-sheet-id="graphrag"]')
         # Story 13 shipped GraphRAG's preset: every architecture is `available`, none « à venir ».
         # Review: wait for GraphRAG's sheet itself, not the previous sheet's seven rows.
         graphrag_sheet = page.locator('#rag-sh-sheet[data-sheet="architecture.graphrag"]')
@@ -20092,11 +20257,15 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "architecture à venir" not in page.inner_text("#rag-sh-list"),
             "graphrag : fiche complète, sans étiquette « à venir » (aucune architecture à venir)",
         )
-        r.shot("70-atelier-rag-fiches", full_page=True)
+        r.shot("70-atelier-rag-fiches")
         light = _contrast_sweep(r, ["main"])
+        page.keyboard.press("Escape")  # the page, theme picker included, is inert under it
         _pick_theme(page, "dark")
+        _open_sheet(page, '[data-sheet-id="graphrag"]')
+        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
         dark = _contrast_sweep(r, ["main"])
-        r.shot("70-atelier-rag-fiches-sombre", full_page=True)
+        r.shot("70-atelier-rag-fiches-sombre")
+        page.keyboard.press("Escape")
         _pick_theme(page, "system")
         r.check(not light, "Fiches : contrastes AA en clair", str(light[:3]))
         r.check(not dark, "Fiches : contrastes AA en sombre", str(dark[:3]))
@@ -20107,7 +20276,16 @@ def s_rag_lab_sheets(r: Run) -> None:
             _rag_pick_language(r, language)
             page.click("#rag-tab-sheets")
             expect(entries).to_have_count(sheet_entries, timeout=10_000)
-            page.locator('#rag-sh-list [data-sheet-id="graphrag"]').click()
+            said = {"en": "Sheets found: ", "de": "Gefundene Steckbriefe: "}[language]
+            page.fill("#rag-sh-filter", "graph")
+            expect(page.locator("#rag-sh-count")).to_contain_text(said)
+            page.fill("#rag-sh-filter", "")
+            r.check(
+                page.locator("#rag-sh-list .rag-sh-first-mark").count() == 3
+                and page.locator("#rag-sh-list .rag-sh-family").count() == 7,
+                f"Fiches en {language} : sept familles, trois mentions, filtre annoncé",
+            )
+            _open_sheet(page, '[data-sheet-id="graphrag"]')
             expect(graphrag_sheet.locator("h3.rag-sh-name")).to_be_visible(timeout=10_000)
             expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
             r.check(
@@ -20117,7 +20295,10 @@ def s_rag_lab_sheets(r: Run) -> None:
                 and upcoming not in page.inner_text("#rag-sh-list"),
                 f"Fiches en {language} : bandeau de non-avis juridique, aucun « à venir »",
             )
+            page.keyboard.press("Escape")
         _rag_pick_language(r, "fr")
+        page.click("#rag-tab-sheets")
+        _sheet_dialog(r)
         r.check(not outside, "Fiches : aucune requête hors de 127.0.0.1", str(outside[:3]))
     finally:
         page.remove_listener("request", listener)
@@ -21795,21 +21976,27 @@ def _rag_lab_alt(r: Run) -> None:
         hidden = reasons.first.is_hidden()  # shown on the line selected only
         _focus_of(r, "vector_store")
         reasons = reasons.all_inner_texts()
+        button = _seq_row(r, "vector_store").locator("button.install-button")
         r.check(
             any(t.startswith("FAISS") for t in disabled)
             and any(t.startswith("LanceDB") for t in disabled)
             and hidden
             and len(reasons) == 2
-            and all("formateur" in t and "uv sync" not in t for t in reasons)
-            and _seq_row(r, "vector_store").locator("details.b5b-install").count() == 2
-            and "uv sync --extra rag-alt --inexact"
-            in (
-                _seq_row(r, "vector_store").locator("details.b5b-install").first.text_content()
-                or ""
-            ),
+            and all("uv sync" not in t for t in reasons)
+            and button.count() == 1
+            and button.inner_text() == "Installer (390 Mo)",
             "sans l'extra : FAISS et LanceDB désactivés ; la ligne sélectionnée donne la phrase "
-            "simple, la commande dans le détail « Pour l'installateur »",
+            "simple et un seul « Installer (390 Mo) », aucune commande",
             str(reasons)[:300],
+        )
+        button.click()
+        row = _seq_row(r, "vector_store")
+        expect(row.locator(".install-progress")).to_contain_text("Installation", timeout=5000)
+        expect(row.locator(".install-error")).to_contain_text("échoué", timeout=20000)
+        r.check(
+            "S3cretProxy" not in page.content()
+            and row.locator("button.install-button").count() == 1,
+            "S13 : l'échec de l'installation se lit dans l'étape, sans le mot de passe du proxy",
         )
         page.locator("#rag-reset-chain").click()
         return
@@ -22668,6 +22855,153 @@ def _security_tabs(r: Run) -> None:
     )
 
 
+_SEC_TIMELINE_JS = """() => [...document.querySelectorAll('#sec-landmarks ol.sec-timeline > li')]
+  .map((li) => li.classList.contains('sec-timeline-today')
+    ? 'today' : li.querySelector(':scope > time').dateTime)"""
+
+
+def _dated_security(r: Run, day: str, anchor: str = "limits") -> tuple:
+    """S29: the page Sécurité in a context of its own, the workstation's clock set to `day` at
+    23:30 local time (a UTC reading would give the next or the previous day)."""
+    context = r.page.context.browser.new_context(
+        viewport={"width": 1600, "height": 900}, timezone_id="America/New_York"
+    )
+    context.clock.set_fixed_time(f"{day}T23:30:00-05:00")
+    page = context.new_page()
+    page.goto(f"{r.stack.app_url}/security#{anchor}")
+    expect(page.locator("#sec-limits .sec-family")).to_have_count(3, timeout=10_000)
+    return context, page
+
+
+def _security_law(r: Run) -> None:
+    """S29: « Aujourd'hui » by the workstation's date, the texts on a click, the families."""
+    dates = ["2026-07-27", "2026-08-02", "2026-12-02", "2027-12-02", "2028-08-02"]
+    cases = {
+        "2026-01-01": (0, "0. À venir : 5"),
+        "2026-12-29": (3, "3. À venir : 2"),
+        "2027-12-03": (4, "4. À venir : 1"),
+        "2029-01-01": (5, "5. À venir : 0"),
+    }
+    for day, (at, counts) in cases.items():
+        context, page = _dated_security(r, day)
+        try:
+            order = page.evaluate(_SEC_TIMELINE_JS)
+            detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+            r.check(
+                order == dates[:at] + ["today"] + dates[at:]
+                and counts in detail
+                and page.locator(".sec-timeline-today").is_visible(),
+                f"S29 : au {day}, « Aujourd'hui » est à sa place, visible, et compte les dates",
+                f"{order} / {detail}",
+            )
+        finally:
+            context.close()
+
+    context, page = _dated_security(r, "2026-12-02")
+    try:
+        detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        rings = page.evaluate(
+            """() => ['is-past', 'is-today', 'sec-timeline-today'].map((name) => getComputedStyle(
+              document.querySelector(`.sec-timeline li.${name}`), '::after').borderColor)"""
+        )
+        r.check(
+            page.evaluate(_SEC_TIMELINE_JS) == dates[:3] + ["today"] + dates[3:]
+            and states == ["Passée"] * 2 + ["Aujourd'hui"] + ["À venir"] * 2
+            and "Échéance du jour : Marquage des contenus." in detail
+            and "2. À venir : 2" in detail
+            and rings[0] != rings[1] == rings[2],
+            "S29 : le jour d'une échéance, elle est nommée et son repère se distingue",
+            f"{states} / {detail} / {rings}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29")
+    try:
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        r.check(
+            states == ["Passée"] * 3 + ["À venir"] * 2,
+            "S29 : passée ou à venir se dit en mots",
+            str(states),
+        )
+        page.locator("[data-family] > .sec-row-head").first.wait_for()
+        folded = page.locator("#sec-limits .sec-limit:visible").count()
+        heads = page.locator("#sec-limits .sec-family > .sec-row-head")
+        for i in range(heads.count()):
+            heads.nth(i).click()
+        ids = page.locator("#sec-limits .sec-limit:visible").evaluate_all(
+            "els => els.map(e => e.id)"
+        )
+        r.check(
+            folded == 0 and len(ids) == len(set(ids)) == 12,
+            "S29 : trois familles repliées ; dépliées, douze limites, chacune une fois",
+            f"{folded} / {ids}",
+        )
+        picks = page.locator(".sec-timeline-pick")
+        picks.nth(2).click()
+        mouse = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2026 · Passée" in mouse and "marquage de leurs contenus" in mouse,
+            "S29 : cliquer une date affiche son texte et son état",
+            mouse,
+        )
+        picks.nth(3).focus()
+        page.keyboard.press("Tab")
+        expect(picks.nth(4)).to_be_focused()
+        page.keyboard.press("Enter")
+        keys = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2027 · À venir" in keys
+            and "annexe III" in keys
+            and picks.nth(4).get_attribute("aria-pressed") == "true",
+            "S29 : au clavier, Tab puis Entrée affichent le texte de la date voisine",
+            keys,
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        boxes = page.locator("ol.sec-timeline > li").evaluate_all(
+            "els => els.map(e => [e.getBoundingClientRect().left, e.getBoundingClientRect().top])"
+        )
+        wide = page.evaluate(
+            "document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
+        )
+        r.check(
+            len({round(x) for x, _ in boxes}) == 1
+            and [y for _, y in boxes] == sorted({y for _, y in boxes})
+            and wide <= 0,
+            "S29 : frise verticale à 390 px, sans défilement de côté",
+            f"{boxes} / {wide}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29", anchor="limit-journal_not_audit")
+    try:
+        row = page.locator("#limit-journal_not_audit")
+        expect(row).to_be_focused()
+        opened = page.locator(
+            "#sec-limits .sec-family > .sec-row-head[aria-expanded='true']"
+        ).all_inner_texts()
+        r.check(
+            row.is_visible() and len(opened) == 1 and "production" in opened[0],
+            "S29 : l'adresse d'une limite ouvre sa famille, et elle seule",
+            str(opened),
+        )
+        # The same kind of address followed from another sub-tab, then the browser's way back.
+        page.locator("#sec-tab-journal").click()
+        page.evaluate("location.hash = 'limit-sandbox_not_isolated'")
+        expect(page.locator("#limit-sandbox_not_isolated")).to_be_focused()
+        shown = page.locator("#limit-sandbox_not_isolated").is_visible()
+        page.go_back()
+        expect(page.locator("#sec-tab-journal")).to_have_attribute("aria-selected", "true")
+        r.check(
+            shown and page.locator("#sec-panel-limits").is_hidden(),
+            "S29 : depuis un autre onglet, l'adresse mène à la limite ; retour arrière y ramène",
+        )
+    finally:
+        context.close()
+
+
 def s_security_page(r: Run) -> None:
     """Story 10 (CAP-3, CAP-8, CAP-9): the page Sécurité, flux 1's temps fort (ux/EXPERIENCE.md,
     étapes 7-8) : the RSSI unfolds the fusion's refused row and reads « Envoyé à GitHub : non »,
@@ -22742,10 +23076,12 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la frise cite EUR-Lex, lien annoncé « nouvel onglet »",
         )
         # The limits that match an OWASP entry cite it on a line of their own; the others do not.
-        tool_limit = page.locator("#sec-limits .sec-row", has_text="nom de l'outil")
+        for head in page.locator("#sec-limits .sec-family > .sec-row-head").all():
+            head.click()
+        tool_limit = page.locator("#sec-limits .sec-limit", has_text="nom de l'outil")
         tool_limit.get_by_role("button").click()
         tool_text = tool_limit.locator(".disclosure-row-body").inner_text()
-        audit_limit = page.locator("#sec-limits .sec-row", has_text="valeur d'audit")
+        audit_limit = page.locator("#sec-limits .sec-limit", has_text="valeur d'audit")
         audit_limit.get_by_role("button").click()
         audit_text = audit_limit.locator(".disclosure-row-body").inner_text()
         r.check(
@@ -22756,6 +23092,7 @@ def s_security_page(r: Run) -> None:
             f"{tool_text} / {audit_text}",
         )
 
+        _security_law(r)
         page.locator("#sec-tab-journal").click()
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")
         expect(row).to_be_visible(timeout=10_000)
@@ -27417,6 +27754,8 @@ def s_clavier_lecteur(r: Run) -> None:
             str(scrolls),
         )
     page.emulate_media(reduced_motion="no-preference")
+
+    _security_law(r)  # S29: both criteria again, the date set, by mouse and keyboard
 
 
 # Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor

@@ -14,7 +14,6 @@
 
 import { dateTimeFormat, has, ready, t } from "./i18n.js";
 import { BAR_MODEL_KINDS, feedBar } from "./bar.js";
-import { installDetails } from "./install-hint.js"; // B5b
 import { icon } from "./icons.js"; // C6 (K-06, I-17)
 import { labelTabs, withTabLinks } from "./tab-chip.js"; // S25
 import { fillTaskBox } from "./task-box.js"; // S25
@@ -73,6 +72,7 @@ function goTo(sectionId) {
   const tab = tabOfSection(target);
   if (!tab) return;
   setTab(tab); // S27: a section of a closed tab cannot be scrolled to
+  revealLimit(target); // S29
   if (target.closest("#sec-matrix")) setStep("rule");
   // D3 (K-14): the smooth scroll only for a user who did not ask to reduce the animations.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -564,8 +564,7 @@ function renderControls(controls) {
     const body = g.install_text
       ? kv([[t("security.limits.reason_label"), g.install_text]])
       : kv([[t("security.controls.guardrail_mode_label"), guardrailMode(g)]]);
-    const install = installDetails(g.install_command); // B5b: the command, folded
-    rows.push(discRow(g.label_text, guardrailChip(g), [...body, ...(install ? [install] : []), link(t("security.controls.change_in_bricks"), "/")], whatText(g.id)));
+    rows.push(discRow(g.label_text, guardrailChip(g), [...body, link(t("security.controls.change_in_bricks"), "/")], whatText(g.id)));
   }
 
   const enabledHooks = controls.hooks.filter((h) => h.enabled);
@@ -777,20 +776,86 @@ function owaspLink(text, kind) {
   return sourceLink(text, OWASP_URL[kind]);
 }
 
+// S29: the workstation's day, in local time, as an ISO date: it compares with `AI_ACT_TIMELINE`.
+function localDay(date) {
+  const two = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+// The timeline, « Aujourd'hui » placed after the last date reached, and the box that shows the
+// text of the date picked (« Aujourd'hui » at first). Whether a date is past is also written.
+function timelineNodes(now) {
+  const today = localDay(now);
+  const todayText = dateTimeFormat({ day: "numeric", month: "long", year: "numeric" }).format(now);
+  const word = (key) => t(`security.landmarks.ai_act.state.${key}`);
+  const timeline = el("ol", "sec-timeline");
+  timeline.setAttribute("role", "list"); // list-style: none drops the list role in Safari
+  const detail = el("div", "sec-timeline-detail");
+  detail.id = "sec-timeline-detail";
+  detail.setAttribute("role", "status");
+  const buttons = [];
+  const pick = (button, heading, lines) => {
+    for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
+    detail.replaceChildren(el("h4", "", heading), ...lines.map((line) => el("p", "", line)));
+  };
+  const dateButton = (label, heading, lines) => {
+    const button = el("button", "sec-timeline-pick", label);
+    button.type = "button";
+    button.setAttribute("aria-controls", detail.id);
+    button.addEventListener("click", () => pick(button, heading, lines));
+    buttons.push(button);
+    return button;
+  };
+  for (const [key, iso] of AI_ACT_TIMELINE) {
+    const date = t(`security.landmarks.ai_act.${key}.date`);
+    const name = t(`security.landmarks.ai_act.${key}.title`);
+    const state = iso < today ? "past" : iso > today ? "coming" : "today";
+    const li = el("li", `is-${state}`);
+    const time = el("time", "sec-timeline-date");
+    time.dateTime = iso;
+    const button = dateButton(date, `${date} · ${word(state)}`, [
+      t(`security.landmarks.ai_act.${key}.text`),
+    ]);
+    time.append(button);
+    const about = el("span", "sec-timeline-about");
+    about.id = `sec-timeline-${key}`;
+    about.append(el("span", "sec-timeline-name", name), el("span", "sec-timeline-state", word(state)));
+    button.setAttribute("aria-describedby", about.id);
+    li.append(time, about);
+    timeline.append(li);
+  }
+  const reached = AI_ACT_TIMELINE.filter(([, iso]) => iso <= today).length;
+  const past = AI_ACT_TIMELINE.filter(([, iso]) => iso < today).length;
+  const coming = AI_ACT_TIMELINE.length - reached;
+  // On a deadline's own day it is neither past nor to come: named, so that none is missing.
+  const due = AI_ACT_TIMELINE.filter(([, iso]) => iso === today).map(([key]) =>
+    t("security.landmarks.ai_act.today_due", { title: t(`security.landmarks.ai_act.${key}.title`) }),
+  );
+  const marker = el("li", "sec-timeline-today");
+  marker.setAttribute("aria-current", "date");
+  const label = t("security.landmarks.ai_act.today");
+  const button = dateButton(label, `${label} · ${todayText}`, [
+    ...due,
+    t("security.landmarks.ai_act.today_text", { past, coming }),
+  ]);
+  const shown = el("time", "", todayText);
+  shown.dateTime = today;
+  const about = el("span", "sec-timeline-about"); // the `<time>` is not the item's own child
+  about.id = "sec-timeline-now";
+  about.append(shown);
+  button.setAttribute("aria-describedby", about.id);
+  marker.append(button, about);
+  timeline.insertBefore(marker, timeline.children[reached] ?? null);
+  button.click();
+  return [timeline, detail];
+}
+
 function renderLandmarks() {
   const section = $("sec-landmarks");
   if (!section) return;
   const title = el("h2", "", t("security.landmarks.title"));
   title.id = "sec-landmarks-title";
-  const timeline = el("ol", "sec-timeline");
-  timeline.setAttribute("role", "list"); // list-style: none drops the list role in Safari
-  for (const [key, iso] of AI_ACT_TIMELINE) {
-    const li = el("li");
-    const time = el("time", "sec-timeline-date", t(`security.landmarks.ai_act.${key}.date`));
-    time.dateTime = iso;
-    li.append(time, el("span", "sec-timeline-text", t(`security.landmarks.ai_act.${key}.text`)));
-    timeline.append(li);
-  }
+  const [timeline, detail] = timelineNodes(new Date()); // S29: the date read once per drawing
   const lists = el("ul", "sec-owasp-lists");
   for (const kind of ["llm", "agentic"]) {
     const li = el("li");
@@ -808,6 +873,7 @@ function renderLandmarks() {
     el("p", "sec-sub", t("security.landmarks.subtitle")),
     el("h3", "", t("security.landmarks.ai_act.title")),
     timeline,
+    detail,
     source,
     el("h3", "", t("security.landmarks.owasp.title")),
     el("p", "sec-sub", t("security.landmarks.owasp.text")),
@@ -846,14 +912,44 @@ function limitBody(limit) {
   return [dl];
 }
 
+// S29: the limits by family, folded; the families and both numbers come from the data.
 function renderLimits(limits) {
   const list = $("sec-limits");
   if (!list) return;
+  const families = new Map();
+  for (const limit of limits) {
+    if (!families.has(limit.family)) families.set(limit.family, []);
+    families.get(limit.family).push(limit);
+  }
+  $("sec-limits-count").textContent = t("security.limits.grouped", {
+    count: limits.length,
+    families: families.size,
+  });
   list.replaceChildren(
-    ...limits.map((limit) =>
-      discRow(limit.statement_text, null, limitBody(limit)),
-    ),
+    ...[...families].map(([family, members]) => {
+      const rows = el("ul", "sec-rows");
+      rows.append(
+        ...members.map((limit) => {
+          const row = discRow(limit.statement_text, null, limitBody(limit));
+          row.classList.add("sec-limit");
+          row.id = `limit-${limit.id}`; // its direct address: /security#limit-<id>
+          row.tabIndex = -1; // focusable by that address, out of the tab order
+          return row;
+        }),
+      );
+      const count = el("span", "sec-row-sub", String(members.length));
+      const group = discRow(t(`security.limits.families.${family}`), count, [rows]);
+      group.classList.add("sec-family");
+      group.dataset.family = family;
+      return group;
+    }),
   );
+}
+
+// A limit reached by its address is in a folded family: opened first.
+function revealLimit(node) {
+  const head = node.closest(".sec-family")?.querySelector(".sec-row-head");
+  if (head?.getAttribute("aria-expanded") !== "true") head?.click();
 }
 
 // ---------- the affordance legend (repliée par défaut) ----------
@@ -1008,7 +1104,8 @@ async function main() {
   setupFilters();
   renderLegend();
   await load();
-  if (tab && tab !== asked) goTo(asked);
+  // S29: a limit's own address names a row that `load` has just drawn.
+  if (asked !== tab && tabOfSection(asked ? $(asked) : null)) goTo(asked);
   watchReturn();
   openStream();
 }

@@ -1036,3 +1036,17 @@ def test_install_sh_free_mb(tmp_path, line, expected) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == expected
+
+
+@pytest.mark.parametrize("doc", ["README.md", "docs/installation.md"])
+def test_the_manual_download_of_qwen_is_checked_like_install_ps1(doc: str) -> None:
+    """S13: the pinned revision and the SHA-256 of install.ps1, verified before the file takes
+    its name."""
+    script = (config.repo_root() / "install.ps1").read_text(encoding="utf-8")
+    url = re.search(r"\$QwenUrl\s*=\s*'([^']+)'", script).group(1)
+    sha = re.search(r"\$QwenSha256\s*=\s*'([0-9a-f]{64})'", script).group(1)
+    text = (config.repo_root() / doc).read_text(encoding="utf-8")
+    assert f'"{url}" -OutFile "$qwen.part"' in text
+    assert f'.Hash -eq "{sha}") {{ Move-Item -Force "$qwen.part" $qwen }}' in text
+    if doc != "README.md":
+        assert f'echo "{sha}  $qwen.part" | sha256sum -c - && mv "$qwen.part" "$qwen"' in text

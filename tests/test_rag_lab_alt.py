@@ -35,7 +35,7 @@ from harness_lab import config
 from harness_lab.rag import lab as rag_lab
 from harness_lab.session.app_session import SendRefused
 
-INSTALL = "uv sync --extra rag-alt --inexact"
+INSTALL = "rag-alt"
 
 
 def options(session) -> dict:  # noqa: ANN001
@@ -59,11 +59,9 @@ def test_unavailable_without_the_extra_with_the_command(index, without_extra, op
     session, _ = ready(index)
     state = options(session)[("vector_store", option)]
     assert not state["available"] and state["label_text"] == label
-    assert state["reason_text"] == (
-        f"Indisponible : {label} n'est pas installé sur ce poste : demandez à votre formateur, "
-        "puis relancez HarnessLab."
-    )
-    assert state["install_command"] == INSTALL  # B5b: apart, in the installer's detail
+    assert state["reason_text"] == (f"Indisponible : {label} n'est pas installé sur ce poste.")
+    assert state["install"]["extra"] == INSTALL  # S13: « Installer » beside it
+    assert state["install"]["label_text"] == "Installer (390 Mo)"
     catalog, a, b = chains(session)
     stage(b, "chunking").params["chunk_max_chars"] = 300
     stage(b, "vector_store").option = option

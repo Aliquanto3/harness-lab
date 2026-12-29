@@ -10,6 +10,7 @@ import asyncio
 import json
 import threading
 import time
+from contextlib import contextmanager
 
 import httpx2
 import psutil
@@ -269,6 +270,56 @@ def test_local_server_lifecycle_call_and_shutdown(loop):
     assert local_servers()  # the venv launcher may add a second process
     session.close()  # AD-21: nothing survives HarnessLab
     assert local_servers() == []
+
+
+@contextmanager
+def held_loop(loop):
+    """The loop runs nothing inside the block: what it is given there waits, then runs in
+    order (a loop's thread left behind by the others, on a loaded machine)."""
+    held, release = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        held.set()
+        release.wait(30)
+
+    loop.call_soon_threadsafe(hold)
+    assert held.wait(5)
+    try:
+        yield
+    finally:
+        release.set()
+
+
+def test_a_connection_closed_before_its_task_ran_ends_at_once(loop):
+    server = mcp_servers(config.Config(values={}))["local"]
+    conn = connection.McpConnection(server, loop, connect_timeout=60, call_timeout=60)
+    with held_loop(loop):
+        starting = asyncio.run_coroutine_threadsafe(conn.start(), loop)
+        conn.close(wait=False)
+
+    with pytest.raises(ConnectionError, match="^connexion fermée$"):  # not once timed out
+        starting.result(10)
+
+    assert conn._task.cancelled()  # never ran: no process was launched
+    assert local_servers() == []
+
+
+def test_a_server_switched_off_at_once_does_not_delay_the_turn(loop):
+    session = mcp_session(loop, connect_timeout_s=60)
+    mark = get_journal().last_seq()
+    with held_loop(loop):
+        session.set_brick("mcp", True)
+        session.set_mcp_server("local", False)
+
+    started = time.monotonic()
+    events = _run(session, "Bonjour")
+
+    assert time.monotonic() - started < 10  # the turn waits for the connections under way
+    assert events["turn_ended"][0]["status"] == "completed"
+    (ended,) = [e.payload for e in since(mark, "mcp_connect_ended")]
+    assert (ended["server"], ended["status"], ended["tools"]) == ("local", "error", [])
+    assert ended["error_text"] == "Connexion abandonnée : le serveur a été désactivé."
+    session.close()
 
 
 # ---------- public servers: in-process HTTP ----------
