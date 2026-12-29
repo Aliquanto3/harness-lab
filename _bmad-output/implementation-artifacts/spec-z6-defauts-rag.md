@@ -15,7 +15,7 @@ Cinq défauts relevés pendant le run du lot S : pièges des juges dits « enreg
 
 Complexité : 0 constat (`rag_lab_state` parcourt le journal une fois de plus, à la lecture de la page seulement).
 
-- Important, medium, second avis, corrigé : fr, en, fr perdait l'exécution faite en français et le coût de la dernière mise à jour. Les événements sont rangés par langue ; seuls ceux de la langue en cours sont relus. Les langues ne se mélangent jamais.
+- Important, medium, second avis, corrigé : fr, en, fr perdait l'exécution faite en français et le coût de la dernière mise à jour. La session note ses changements de langue ; seuls les événements de la langue en cours sont relus. Les langues ne se mélangent jamais.
 - Important, medium, second avis, corrigé (test) : « les trois réponses données » lisait sans attendre. Cause : le piège ouvert est relu au serveur après la réponse, et sa phrase « Répondez-y d'abord » reste jusque-là. Tableau et moyennes sont dessinés d'un seul coup au clic : aucune valeur incomplète n'est montrée. Le test attend le piège.
 - Important, medium, revue, corrigé : à 390 px, l'architecture commence 60 px après le bord du cadre et rien ne disait de faire défiler. Une phrase au-dessus du cadre le dit, seulement quand il défile (fr, en, de). Rétrécir la colonne ne suffisait pas : le cadre fait 292 px.
 - Nit, medium ramené à low, second avis, non reproduit : ouverte directement à 390 px, la page pose bien `tabindex` (le dessin change la hauteur du cadre, donc l'observateur se déclenche). Les vues sont observées aussi, et l'E2E ouvre la page étroite.

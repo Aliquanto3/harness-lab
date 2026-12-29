@@ -1009,7 +1009,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # Languages (1/5): the language of the content sent to the model, `fr` by default;
         # changed only on an empty conversation (`set_language`).
         self._language = self.cfg.language
-        self._first_language = self._language  # Z6: the journal's, before any `language_changed`
+        # Z6: this session's languages, each from a `seq` of the journal on.
+        self._languages: list[tuple[int, str]] = [(0, self._language)]
         # Languages (2/5): the interface's texts, read at the first `ui_texts()` in the
         # session's language, again after a change of language.
         self._ui_texts: UiTexts | None = None
@@ -8143,7 +8144,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     self._sent = (self._sent[0], self._default_prompt, *self._sent[2:])
                 restart = [s for s in self._mcp_conns if self._mcp_servers[s].url is None]
             self._demo_memory_in(old_demo)
-        self._journal().emit("language_changed", {"language": language})
+        journal = self._journal()
+        # Before the event, on which an open page reads its state again.
+        self._languages.append((journal.last_seq() + 1, language))
+        journal.emit("language_changed", {"language": language})
         # V1.2 story 20: the exposed tools were described in the former language.
         self._rag_mcp_halt(Message("session.rag_mcp.stopped_language"))
         self._emit_state()  # `language` in the session's state
@@ -13356,14 +13360,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         events = [e for e in journal.all_events() if e.seq <= tip]
         # Z6: only a run made in the language in force is drawn again: another's texts and
         # excerpts are in its own language. It comes back with that language.
-        language = self._first_language
-        by_language: dict[str, list[Any]] = {}
-        for e in events:
-            if e.kind == "language_changed":
-                language = e.payload["language"]
-            else:
-                by_language.setdefault(language, []).append(e)
-        events = by_language.get(language, [])
+        languages = list(self._languages)
+        starts = [seq for seq, _ in languages]
+        current = languages[-1][1]
+        events = [
+            e for e in events if languages[bisect.bisect_right(starts, e.seq) - 1][1] == current
+        ]
         return {
             "catalog": self._with_install_offers(catalog.payload()) if catalog else None,
             "default_pipeline": rag_lab.default_pipeline(self.cfg).model_dump(),
