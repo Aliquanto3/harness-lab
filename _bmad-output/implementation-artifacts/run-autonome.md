@@ -172,3 +172,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:53 · S9 · second-avis · 2 medium (phrase fausse sur les mesures, mot anglais non traduit), 6 low ; revue lancée (Opus) · e670593e
 - 2026-12-29 15:54 · S14 · second-avis · 3 medium (en-tête périmé après mesure, cas qui se dénoncent eux-mêmes, étiquettes discutables), 3 low ; revue lancée (Opus) · 1e043501
 - 2026-12-29 15:55 · Z2 · PR · #340 ouverte, 120 tests ; second avis lancé (Haiku) · 86f980b9
+- 2026-12-29 15:56 · Z2 · second-avis · 1 medium préexistant hors correctif (commandes manuelles du README et d’installation.md sans contrôle d’empreinte), reporté sur S13 ; empreinte et révision confirmées par l’API du Hub ; fusion à la CI verte · 86f980b9
