@@ -8,6 +8,7 @@ kinds:
   skill_body: Loaded skill
   history: History
   rag_excerpt: RAG excerpts
+  mcp_resource: Joined MCP resource
   tool_result: Tool results
   subagent_result: Sub-agent result
   hook_injection: Hook addition

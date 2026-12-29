@@ -297,6 +297,7 @@ def create_async_client(
     annotate: Callable[[httpx2.Request], dict[str, object]] | None = None,
     headers: dict[str, str] | None = None,
     auth: httpx2.Auth | None = None,
+    scope_of: Callable[[httpx2.Request], TraceScope | None] | None = None,
 ) -> httpx2.AsyncClient:
     """Asynchronous httpx2 client, same configuration as `create_client`.
 
@@ -309,13 +310,18 @@ def create_async_client(
     MCP server reached with a bearer token, e.g. GitHub's); masked in the journal the same
     way as any other header outside `config.PUBLIC_HEADERS`. `auth`: a per-request header
     (GitHub's bearer, refreshed while the connection lasts), applied before the trace hook.
+    `scope_of(request)` (S34): the scope of a request that runs beside the one `scope()`
+    names (an MCP server's lists, during a tool call); `None`, `scope()` applies.
     """
 
+    def scope_for(request: httpx2.Request) -> TraceScope:
+        return (scope_of(request) if scope_of else None) or scope()
+
     async def trace(request: httpx2.Request) -> None:
-        _check_and_trace(request, scope(), annotate(request) if annotate else None)
+        _check_and_trace(request, scope_for(request), annotate(request) if annotate else None)
 
     async def trace_response(response: httpx2.Response) -> None:
-        _trace_response(response, scope())
+        _trace_response(response, scope_for(response.request))
 
     verify = _ssl_context()
     mounts = None
