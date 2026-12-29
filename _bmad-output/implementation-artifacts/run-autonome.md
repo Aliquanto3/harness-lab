@@ -422,3 +422,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:34 · Z4 · CI · verte · 53cbd57c
 - 2026-12-29 23:34 · Z4 · fusion · PR #367 MERGED · 3a57e600
 - 2026-12-29 23:34 · Z4 · fusionnée · PR #367 · 3a57e600
+- 2026-12-29 23:35 · S24 · review · second avis : 5 low ; revue lancée (Opus) · e276564c
