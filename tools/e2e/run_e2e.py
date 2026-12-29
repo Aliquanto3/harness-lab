@@ -24209,6 +24209,30 @@ def s_parcours_guide(r: Run) -> None:
         "étape 2 : le nom ouvre le tiroir, « Modifier » y est désigné et visible",
         str(_guide_target(page)),
     )
+    # A redraw (another brick switched) keeps the reader's scroll and does not glow again.
+    size = page.viewport_size
+    page.set_viewport_size({"width": 1600, "height": 260})
+    top = page.evaluate(
+        "() => { document.querySelector('.guide-glow')?.classList.remove('guide-glow');"
+        " const b = document.querySelector('.detail-drawer-body'); b.scrollTop = 0;"
+        " return b.scrollHeight - b.clientHeight; }"
+    )
+    wanted = r.bricks()["hooks"]["wanted"]
+    for on in (not wanted, wanted):
+        seq = r.ev.mark()
+        r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": on})
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+    kept = page.evaluate(
+        "() => [document.querySelector('.detail-drawer-body').scrollTop,"
+        " document.querySelectorAll('.guide-glow').length]"
+    )
+    r.check(
+        top > 0 and kept == [0, 0] and _guide_target(page) == ["edit-system-prompt"],
+        "redessin, tiroir ouvert : « Modifier » reste désigné, sans recentrage ni nouveau halo",
+        f"à défiler {top} px · {kept} · {_guide_target(page)}",
+    )
+    page.set_viewport_size(size)
     page.keyboard.press("ArrowRight")
     r.check(
         _guide_target(page) == ["brick-name-system_prompt"],
@@ -26800,6 +26824,43 @@ def _brick_rows_fit(r: Run, where: str) -> dict[str, Any]:
     return rows
 
 
+def _unsaved_text_keeps_its_drawer(r: Run) -> None:
+    """Review of S17: an unsaved prompt or memory entry refuses the detail (« Aller au réglage »
+    is the way left, the rows are inert): the alert shows, the text stays; abandoned, it opens."""
+    page = r.page
+    detail = page.locator("#detail-drawer")
+    r.launch("lethal_trio")
+    r.set_brick("Hooks", True)
+    r.set_brick("Mémoire globale", True)
+    go = page.locator('#trifecta-card .trifecta-go[data-brick="hooks"]').first
+    for brick_id, opener, box, field, alert in (
+        ("system_prompt", "#edit-system-prompt", "#edit-drawer", "#drawer-text", "#drawer-alert"),
+        (
+            "global_memory",
+            "#edit-memory",
+            "#memory-drawer",
+            "#memory-list textarea",
+            "#memory-alert",
+        ),
+    ):
+        open_brick(page, brick_id).locator(opener).click()
+        text = page.locator(field).first
+        text.fill("Texte pas encore enregistré")
+        go.evaluate("e => e.click()")
+        r.check(
+            page.locator(box).is_visible()
+            and page.locator(alert).is_visible()
+            and not detail.is_visible()
+            and text.input_value() == "Texte pas encore enregistré",
+            f"{brick_id}, texte non enregistré : le détail ne s'ouvre pas, le texte reste",
+        )
+        page.locator(box).get_by_role("button", name="Abandonner").click()
+        expect(page.locator(box)).to_be_hidden(timeout=5000)
+        go.evaluate("e => e.click()")
+        r.check(detail.is_visible(), f"{brick_id}, texte abandonné : le détail s'ouvre")
+        close_brick(page)
+
+
 def s_brick_panel(r: Run) -> None:
     """S17: the compact bricks panel. At 1600 x 900 every row fits and the hover moves none;
     the switch opens nothing, the name opens the detail; a redraw keeps the drawer, its scroll
@@ -26897,6 +26958,7 @@ def s_brick_panel(r: Run) -> None:
             "tiroir fermé : le focus revient au nom de la brique",
             _active_id(page),
         )
+        _unsaved_text_keeps_its_drawer(r)
         # « Annuler » stays reachable over the drawer.
         r.send("Bonjour")
         open_brick(page, "tools")
@@ -26919,6 +26981,22 @@ def s_brick_panel(r: Run) -> None:
         r.rest_pointer()
         _brick_rows_fit(r, "bare_llm, briques indisponibles comprises")
         r.shot("s17-panneau-briques-indisponibles")
+        # Every blocked switch points to its whole reason, « À installer » included.
+        for brick in r.bricks().values():
+            if brick["available"]:
+                continue
+            said = page.evaluate(
+                "id => { const row = document.querySelector(`#bricks [data-brick='${id}']`);"
+                " const ids = row.querySelector('.brick-toggle').getAttribute('aria-describedby');"
+                " return (ids ?? '').split(' ').map(i => document.getElementById(i)?.textContent"
+                " ?? '').join(' '); }",
+                brick["id"],
+            )
+            r.check(
+                brick["reason_text"] in said,
+                f"{brick['id']} indisponible : l'interrupteur renvoie à la raison entière",
+                said[:160],
+            )
         # Most bricks on and waiting, in the three languages (the longest texts are German).
         for lang in ("fr", "en", "de"):
             if lang != "fr":
@@ -26944,6 +27022,11 @@ def s_brick_panel(r: Run) -> None:
         r.shot("s17-panneau-projection")
         _toggle_projection(page)
         r.check(side <= 0, "projection : aucune ligne ne déborde en largeur", f"{side} px")
+        page.set_viewport_size({"width": 390, "height": 844})
+        side = page.evaluate(_BRICK_ROWS_JS)["side"]
+        r.shot("s17-panneau-390")
+        r.check(side <= 0, "à 390 px : aucune ligne ne déborde en largeur", f"{side} px")
+        page.set_viewport_size({"width": 1600, "height": 900})
         open_brick(page, "mcp")
         page.set_viewport_size({"width": 390, "height": 844})
         r.shot("s17-carte-390")

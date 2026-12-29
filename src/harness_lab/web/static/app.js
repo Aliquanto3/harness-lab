@@ -1521,10 +1521,10 @@ function brickLine(brick) {
     line.appendChild(box);
     for (const control of [toggle, name]) describedBy(control, box.id, true);
   }
-  // Any other cause (the model, most often): the reason itself, its first lines in the row
-  // (whole for a screen reader), whole in the drawer.
-  if (!brick.available && !toInstall && brick.reason_text) {
-    const why = el("p", "brick-reason", brick.reason_text);
+  // Any other cause (the model, most often): the reason itself, its first lines in the row,
+  // whole in the drawer. « À installer » is that cause in short. Whole for a screen reader.
+  if (!brick.available && brick.reason_text) {
+    const why = el("p", toInstall ? "sr-only" : "brick-reason", brick.reason_text);
     why.id = `brick-why-${brick.id}`;
     describedBy(toggle, why.id, true);
     line.appendChild(why);
@@ -9014,11 +9014,13 @@ async function boot() {
   initGuide(); // lot H (H1)
   // S17: the drawer opened, moved or closed: its row says so, and the tour's step points at
   // what the drawer now holds (scrolled to, with its glow), or at the name that opens it.
+  let shownBrick = null;
   onDetailChange((brickId) => {
     markOpenRow(brickId);
-    const before = guideTargetNode;
+    const moved = brickId !== shownBrick; // a mere redraw keeps the reader's scroll, no glow
+    shownBrick = brickId;
     applyGuideTarget(store.guide?.enabled ? guideState() : null, false);
-    if (guideTargetNode === before || !guideTargetNode?.closest("#detail-drawer")) return;
+    if (!moved || !guideTargetNode?.closest("#detail-drawer")) return;
     guideTargetNode.classList.add("guide-glow");
     guideTargetNode.scrollIntoView({ block: "nearest" });
   });
