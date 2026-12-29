@@ -661,6 +661,54 @@ body.llm-page {
   margin: 0;
 }
 
+/* S24: folded, one line beside the status (the film holds in 1366 x 768); opened, the models,
+   then one line for each that cannot read, with its download. */
+.llm-transfo-models[open] {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.llm-transfo-models summary {
+  cursor: pointer;
+}
+
+.llm-transfo-models-list {
+  display: grid;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-1);
+}
+
+.llm-transfo-mine .llm-status {
+  flex: 1 1 20rem;
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+}
+
+.llm-transfo-models[hidden],
+.llm-transfo-models [hidden] {
+  display: none;
+}
+
+.llm-transfo-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-3);
+}
+
+.llm-transfo-model .llm-button-secondary {
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--spacing-1);
+}
+
+.llm-transfo-model .llm-note {
+  flex: 1 1 20rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .llm-transfo-country .llm-label {
   margin: 0;
 }

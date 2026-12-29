@@ -1,4 +1,6 @@
 """S11: the layers of the witness read on the learner's own text (« 28 fois », « Le film »).
+S24: or of a larger model; each call receives the one to read (`Witness`), whose failures are
+its own.
 
 `LayerLab` holds what the session needs around `models/layer_reader`: the check run in a child
 process before the witness is touched, the failures that grey the button until a restart, the
@@ -28,6 +30,7 @@ from harness_lab.session.llm_transformation import load_transformation, look
 from harness_lab.session.llm_witness import Witness
 from harness_lab.session.refused import SendRefused
 
+TARGET = "llm_layers"  # S24: `download_model`'s, `llm_layers:<id>`
 TOKEN_LIMIT = 64
 COST_MB = 200  # measured: 194 Mo of private memory after several readings
 CHECK_TIMEOUT_S = 30.0
@@ -35,7 +38,7 @@ _MIB = 1024**2
 _KEY = "session.llm_lab.layers"
 _TRANSIENT = ("context", "file", "unreadable")  # these may pass: tried again at the next request
 
-type _Key = tuple[str | None, tuple[int, int] | None]
+type _Key = tuple[str | None, str | None, tuple[int, int] | None]
 
 
 class _Stop:
@@ -168,8 +171,7 @@ def document(
 
 
 class LayerLab:
-    def __init__(self, witness: Witness, registry: LoadRegistry, closing: threading.Event) -> None:
-        self._witness = witness
+    def __init__(self, registry: LoadRegistry, closing: threading.Event) -> None:
         self._registry = registry
         self._closing = closing
         self._checking = threading.Lock()  # one child at a time
@@ -179,23 +181,29 @@ class LayerLab:
         self._ready: tuple[weakref.ref[Any], Any] | None = None
         self.last: dict[str, Any] | None = None  # the last reading that passed its checks
 
-    def _key(self) -> _Key:
-        return _version(), self._witness.file_key
+    def _key(self, model: Witness) -> _Key:
+        return _version(), model.spec.id if model.spec else None, model.file_key
 
-    def known_failure(self) -> Message | None:
+    def known_failure(self, model: Witness) -> Message | None:
         """Why the reading is off until a restart, when a check already said so."""
-        return self._results.get(self._key())
+        return self._results.get(self._key(model))
 
-    def _message(self, code: str, detail: str) -> Message:
-        return Message(f"{_KEY}.{code}", detail=detail, version=_version() or "?")
+    def _message(self, model: Witness, code: str, detail: str) -> Message:
+        named = model.model is not None and code in ("file", "unreadable")  # not « témoin »
+        return Message(
+            f"{_KEY}.{code}{'_model' if named else ''}",
+            detail=detail,
+            version=_version() or "?",
+            label=model.spec.label_text if model.spec else "?",
+        )
 
-    def _failure(self, key: _Key, code: str, detail: str) -> Message:
-        message = self._message(code, detail)
+    def _failure(self, model: Witness, key: _Key, code: str, detail: str) -> Message:
+        message = self._message(model, code, detail)
         if code not in _TRANSIENT:
             self._results[key] = message
         return message
 
-    def check(self, cancel: CancelToken | None = None) -> Message | None:
+    def check(self, model: Witness, cancel: CancelToken | None = None) -> Message | None:
         """Why the readings are not available, `None` when they are: the child's answer, kept
         for this llama-cpp-python and this file. Past `CHECK_TIMEOUT_S`, nothing is kept, but
         the requests that waited for that child get its answer: one more each would outlast the
@@ -207,12 +215,12 @@ class LayerLab:
             if stop.is_set():
                 return Message(f"{_KEY}.stopped")
         try:
-            key = self._key()
+            key = self._key(model)
             if key in self._results:
                 return self._results[key]
             if self._timeouts != timeouts:
                 return slow
-            path = str(self._witness.path) if key[1] is not None else None
+            path = str(model.path) if key[2] is not None else None
             try:
                 done = extras.run_program(
                     probe_argv(path),
@@ -225,30 +233,35 @@ class LayerLab:
                 self._timeouts += 1
                 return slow
             except OSError as exc:  # the child could not start: another try may
-                return self._message("context", type(exc).__name__)
+                return self._message(model, "context", type(exc).__name__)
             try:
                 answer = json.loads(done.stdout.strip().splitlines()[-1])
                 ok, code, detail = answer["ok"], answer.get("code"), answer.get("detail")
             except (IndexError, ValueError, TypeError, KeyError, AttributeError):
-                return self._failure(key, "crashed", str(done.returncode))
+                return self._failure(model, key, "crashed", str(done.returncode))
             if ok is True and done.returncode:  # it answered, then crashed while closing
-                return self._failure(key, "crashed", str(done.returncode))
+                return self._failure(model, key, "crashed", str(done.returncode))
             if ok is True:
                 self._results[key] = None
                 return None
-            return self._failure(key, str(code), str(detail))
+            return self._failure(model, key, str(code), str(detail))
         finally:
             self._checking.release()
 
     def read(
-        self, engine: Any, text: str, tokenize: Callable[[str], Sequence[int]], cancel: CancelToken
+        self,
+        model: Witness,
+        engine: Any,
+        text: str,
+        tokenize: Callable[[str], Sequence[int]],
+        cancel: CancelToken,
     ) -> dict[str, Any] | None:
         """The document of `text` (`TOKEN_LIMIT` tokens at most), kept as `last`; `None` once
-        stopped. Under the witness's lease. Raises `SendRefused`: why nothing is shown."""
-        key = self._key()
+        stopped. Under `model`'s lease. Raises `SendRefused`: why nothing is shown."""
+        key = self._key(model)
         llm = getattr(engine, "_llm", None)
         if llm is None:
-            raise SendRefused(self._failure(key, "engine", ""))
+            raise SendRefused(self._failure(model, key, "engine", ""))
         refusal = self._registry.check_component(
             Message(f"{_KEY}.label"), COST_MB * _MIB, LLM_LAYERS
         )
@@ -258,16 +271,17 @@ class LayerLab:
 
         self._registry.grant("llm_lab.layers", COST_MB * _MIB, LLM_LAYERS)
         try:
-            return self._read(engine, llm, text, tokenize, cancel)
+            return self._read(model, engine, llm, text, tokenize, cancel)
         except LayerReadError as exc:
-            raise SendRefused(self._failure(key, exc.code, exc.detail)) from None
+            raise SendRefused(self._failure(model, key, exc.code, exc.detail)) from None
         except (AttributeError, TypeError, ctypes.ArgumentError) as exc:
-            raise SendRefused(self._failure(key, "interface", type(exc).__name__)) from None
+            raise SendRefused(self._failure(model, key, "interface", type(exc).__name__)) from None
         finally:
             self._registry.release(LLM_LAYERS)
 
     def _read(
         self,
+        model: Witness,
         engine: Any,
         llm: Any,
         text: str,
@@ -277,8 +291,9 @@ class LayerLab:
         import llama_cpp
 
         from harness_lab.models import layer_reader
+        from harness_lab.models.layer_probe import read_file
 
-        if self._witness.file_key != self._witness.loaded_key:
+        if model.file_key != model.loaded_key:
             raise layer_reader.LayerReadError("file", "changed")
         lib = layer_reader.load_library(llama_cpp)
 
@@ -293,7 +308,7 @@ class LayerLab:
             if weights is None:
                 # A flat output (a short text) proves little: the first recorded sentence, whose
                 # output is strong, is read first on this very file.
-                weights = layer_reader.Weights(self._witness.path, lib)
+                weights = read_file(model.path, lambda: layer_reader.Weights(model.path, lib))
                 if layers(weights, tokenize(measured["phrases"][0]["prompt"])) is None:
                     return None
                 self._ready = weakref.ref(engine), weights
@@ -303,7 +318,7 @@ class LayerLab:
             raise layer_reader.LayerReadError("unreadable", type(exc).__name__) from None
         if reading is None:
             return None
-        spec = self._witness.spec
+        spec = model.spec
         assert spec is not None
         header = {
             "model": {
@@ -314,7 +329,7 @@ class LayerLab:
                 "width": weights.width,
                 "vocabulary": weights.vocabulary,
             },
-            "file": self._witness.path.name,
+            "file": model.path.name,
             "sha256": spec.load_file.sha256,
             "llama_cpp_python": _version(),
             "date": datetime.now(UTC).isoformat(timespec="seconds"),

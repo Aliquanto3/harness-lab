@@ -2,13 +2,13 @@
 title: "S24 : Transformation avec un modèle plus grand, selon le PC"
 type: 'feature'
 created: '2026-12-29'
-status: 'in-progress'
+status: 'review'
 route: ''
 review_loop_iteration: 0
 context: ['_bmad-output/specs/spec-harness-lab-retours-2026-12-29/SPEC.md', '_bmad-output/implementation-artifacts/spec-s11-texte-apprenant.md', '_bmad-output/implementation-artifacts/rapport-modeles-texte-apprenant.md']
 ---
 
-Mesures et fiche faites, développement commencé (voir « Réalisation »). Écrite sur S11 à 001249bf, réalignée sur 8720bb28. **[M]** : mesuré le 2026-12-29 ; **[S]** : supposé.
+Mesures, fiche et code faits (voir « Réalisation »). Écrite sur S11 à 001249bf, réalignée sur 8720bb28. **[M]** : mesuré le 2026-12-29 ; **[S]** : supposé.
 
 ## Intent
 
@@ -89,12 +89,43 @@ La story donnait MiniCPM5 2B. **Granite 4.2 3B** : rédaction 84 contre 69 (note
 
 **Non essayé** : PC cible de 16 Go, Linux, macOS, disque froid, modèle actif et grand modèle ensemble, `use_mmap=False` hors du banc, MiniCPM5 2B avec le lecteur de S11.
 
-## Réalisation (2026-12-29, partielle)
+## Réalisation (2026-12-29)
 
-- **Fait** : `[[llm_lab.layer_models]]`, `config.llm_layer_models` (`LayerModel`), 3B jamais proposé comme modèle de conversation, `use_mmap` optionnel de `LlamaCppEngine`.
-- **Restes de S11, faits** : fichier verrouillé ou abîmé entre le contrôle et la lecture dit `unreadable` ; `.llm-transfo-nav` n'a plus qu'une règle ; deux tests attendent un état, plus une durée.
-- **Pas fait** : porteurs, registre mémoire, contrôle d'architecture, contrat, téléchargement, écran, E2E, mesure dans l'application. La lecture de `models/load_registry.py` a été refusée par une règle de permission (chemin relatif) ; la mémoire, l'ordre de libération et la base du modèle actif en dépendent.
-- **Réaligné sur S11 revue** : code `unreadable` non gardé, à traiter comme `context` et `file` pour le retour au 350M (raison dite, pas de blocage durable) ; `layers.file` n'a plus `{detail}`.
+- `config.llm_layer_models`, `Witness(model=…)`, `LayerLab` sans porteur propre, `LoadRegistry.releasable`, `shortfall` et `release_while`, `layer_probe` (architecture), écran dans `llm-transfo.js`.
+- **Base du modèle actif** : le test `test_the_active_model_can_change_after_a_large_reading` échoue avec l'ancienne règle (« Changement refusé », alors que le modèle tient) et passe avec la nouvelle [M].
+
+### Mesures dans l'application [M]
+
+PC de développement, fichier en cache disque, routes HTTP, Granite 4.0 1B actif, budget de 6 000 Mo. Mémoire : RSS de HarnessLab et de ses enfants.
+
+| Granite 4.2 3B | Durée | RSS |
+|---|---|---|
+| Avant | | 1 834 Mo |
+| Contrôle du moteur, une fois | 1,2 s | |
+| Premier clic (sha256, chargement, phrase de référence, 10 tokens) | 7,0 s | pic de 4 258 Mo (+2 424) |
+| Lecture suivante, 10 puis 40 tokens | 1,2 puis 1,5 s | 4 182 Mo ensuite |
+| Libération (sans modèle actif) | | 116 avant, 2 469 chargé, 134 après |
+
+Au budget de 4 096 Mo avec le même modèle actif, le 3B est grisé : « il manque 433 Mo ». Cela confirme la supposition sur les PC de 16 Go.
+
+### Écarts à la fiche
+
+- **Liste repliée** (`<details>`, « Modèle : Granite 4.0 350M ») : dépliée d'office, elle portait le film à 922 px sur un écran de 768. Les raisons et les téléchargements se lisent en l'ouvrant.
+- Un modèle absent ne se choisit pas : il est grisé, avec sa raison et son bouton de téléchargement.
+- Message allemand du témoin absent raccourci, pour la même hauteur.
+- Pendant son propre chargement, un grand modèle reste `ready` : sa mémoire partielle ferait sinon croire à un manque.
+- « 28 fois » dans les boutons des pas suit le modèle montré ; S11 ne le mettait pas à jour.
+- Une entrée invalide de `[[llm_lab.layer_models]]` est dite dans le log, pas à l'écran.
+- Remise à zéro : le choix revient au 350M quand une lecture était gardée ; sans lecture, il reste jusqu'au rechargement de la page.
+- La part rendue est comptée à 2 200 Mo pour environ 2 335 mesurés : le registre peut surestimer HarnessLab de 135 Mo au plus dans la base du modèle actif, comme pour le témoin.
+
+### Restes de S11, faits
+
+- Fichier verrouillé ou abîmé entre le contrôle et la lecture : `unreadable`. `.llm-transfo-nav` n'a plus qu'une règle. Deux tests attendent un état, plus une durée.
+
+### Non essayé
+
+- PC cible de 16 Go, disque froid, Linux, macOS, vrai téléchargement des deux fichiers.
 
 ## Revue
 

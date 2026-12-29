@@ -9,7 +9,7 @@
 
 import { svgEl } from "./diagram.js";
 import { dateTimeFormat, numberFormat, t } from "./i18n.js";
-import { markBlocked } from "./reasons.js";
+import { describedBy, markBlocked } from "./reasons.js";
 
 let $, el, text, quote, visibleBlanks, store, page;
 
@@ -28,7 +28,13 @@ let measures = null; // the recorded document, once read
 // S11: the learner's text. `reading`: the last one read, or null; `wanted`: shown rather than a
 // recorded sentence; `check`: the session's answer (null: not known, or asked again); `note`: how
 // the last request ended, `{ text, error }`; `ended`: the last `llm_layers_ended`.
-const mine = { reading: null, wanted: false, check: null, asking: 0, witness: null, note: null, ended: null };
+// S24: `model`: the id of the larger model chosen, null for the witness (kept by the page only);
+// `asked`: the model and state the check was asked for; `loading`: this reading loads its model;
+// `back`: why the choice went back to the witness; `failed`: a download's end, `{ id, text }`.
+const mine = {
+  reading: null, wanted: false, check: null, asking: 0, asked: null, note: null, ended: null,
+  model: null, loading: false, back: "", failed: null,
+};
 let drawnTexts = null; // the texts the stage was drawn with
 let drawnMore = null; // the same, for « Pour aller plus loin »
 const view = { step: 0, phrase: 0, word: null, layer: null, hidden: "country", position: 0, speed: "normal" };
@@ -795,6 +801,8 @@ const STEPS = [
 
 const stepName = (step) => say(`${step.key}.name_text`, { couches: integer(layerCount()) });
 
+const walkLabel = (i) => `${integer(i + 1)}. ${stepName(STEPS[i])}`;
+
 function describe(values) {
   const { key } = STEPS[view.step];
   $("transfo-step-title").textContent = say(`${key}.title_text`, values);
@@ -809,6 +817,7 @@ function renderStep() {
   $("transfo-status").textContent = "";
   describe(STEPS[view.step].draw());
   [...$("transfo-walk").children].forEach((node, i) => {
+    node.textContent = walkLabel(i); // S24: « 28 fois » follows the model shown
     if (i === view.step) node.setAttribute("aria-current", "step");
     else node.removeAttribute("aria-current");
   });
@@ -825,14 +834,17 @@ function goTo(index) {
   view.step = index;
   if (!onLiveStep()) mine.wanted = false; // back to the recorded sentence, the reading is kept
   renderStep();
-  if (onLiveStep()) askCheck();
+  if (onLiveStep()) {
+    askCheck();
+    page.refreshWitness(); // S24: the memory, read when the step opens
+  }
   $("transfo-step-title").focus(); // scrolls to it when it is out of the screen
 }
 
 function renderWalk() {
   $("transfo-walk").replaceChildren(
-    ...STEPS.map((step, i) => {
-      const node = el("button", "llm-transfo-step", `${integer(i + 1)}. ${stepName(step)}`);
+    ...STEPS.map((_, i) => {
+      const node = el("button", "llm-transfo-step", walkLabel(i));
       node.type = "button";
       node.addEventListener("click", () => goTo(i));
       return node;
@@ -854,10 +866,13 @@ function renderWalk() {
 // Where the values come from: measured in advance, or computed here at this hour.
 function renderSource() {
   const { model, file, date } = source();
-  $("transfo-tag").textContent = s(live() ? "mine.tag_text" : "tag_text");
+  const named = live() && largerModels().some(({ id }) => id === model.id); // S24: not the witness
+  $("transfo-tag").textContent = named
+    ? s("mine.tag_model_text", { modele: model.name })
+    : s(live() ? "mine.tag_text" : "tag_text");
   $("transfo-tag").classList.toggle("is-recorded", !live());
   $("transfo-source").textContent = live()
-    ? s("mine.source_text", {
+    ? s(named ? "mine.source_model_text" : "mine.source_text", {
         heure: dateTimeFormat({ timeStyle: "short" }).format(new Date(date)),
         modele: model.name,
         fichier: file,
@@ -886,11 +901,18 @@ export function renderTransfoNote() {
 // ---------- S11: the learner's text ----------
 
 const visibleLines = (value) => (value.trim() ? value.replace(/\s*\n\s*/g, " ↵ ") : visibleBlanks(value));
-const witnessState = () => (["ready", "loaded"].includes(store.witness?.state) ? "ready" : (store.witness?.state ?? "unknown"));
+
+// S24: the model that would read the text, the witness by default.
+const largerModels = () => store.layerModels || [];
+const chosenModel = () => largerModels().find(({ id }) => id === mine.model) ?? store.witness;
+const usable = (model) => ["ready", "loaded"].includes(model?.state);
+const modelState = () => (usable(chosenModel()) ? "ready" : (chosenModel()?.state ?? "unknown"));
+const askedFor = () => `${mine.model ?? ""}:${modelState()}`;
+const shortName = (model) => (model?.label_text || "").replace(/ \(.*$/, "");
 
 // Why no reading can start now, or null. (Another request in flight only greys the button.)
 function mineReason() {
-  if (witnessState() !== "ready") return store.witness?.reason_text || s("mine.checking_text");
+  if (modelState() !== "ready") return chosenModel()?.reason_text || s("mine.checking_text");
   if (!mine.check) return s("mine.checking_text");
   if (!mine.check.available) return mine.check.reason_text;
   const busy = page.witnessBusy();
@@ -899,13 +921,112 @@ function mineReason() {
   return null;
 }
 
+// The choice goes back to the witness, and says why, once its model can no longer read. Never while
+// the session works (its memory moves), and nothing is read again by itself.
+function settleModel() {
+  if (mine.model === null || store.pending.layers || page.witnessBusy()) return;
+  const model = chosenModel();
+  const refused = mine.check && !mine.check.available;
+  if (model !== store.witness && usable(model) && !refused) return;
+  const raison = (refused ? mine.check.reason_text : model.reason_text) || "";
+  mine.back = s("mine.back_text", { defaut: shortName(store.witness), modele: mine.label, raison });
+  mine.model = null;
+  mine.check = null;
+  askCheck();
+}
+
+function chooseModel(model) {
+  if (store.pending.layers || (model.id === store.witness.id ? null : model.id) === mine.model) return;
+  mine.model = model.id === store.witness.id ? null : model.id;
+  mine.label = shortName(model);
+  mine.back = "";
+  mine.note = null;
+  mine.check = null;
+  askCheck();
+}
+
+async function downloadModel(id) {
+  const { download } = largerModels().find((model) => model.id === id) ?? {};
+  if (!download || page.witnessBusy() || page.anyPending()) return;
+  mine.failed = null;
+  const answer = await page.post("/api/intentions/download_model", { target: download.target });
+  if (!answer.ok) mine.failed = { id, text: page.refusalText(answer) };
+  page.refreshWitness();
+}
+
+// A download that failed, from the stream: `target` is its `download_model` target.
+export function transfoDownloadFailed(target, message) {
+  const id = largerModels().find((model) => target === `llm_layers:${model.id}`)?.id;
+  if (!id) return;
+  mine.failed = { id, text: message };
+  renderMine();
+}
+
+let modelNodes = null; // `{ key, group, lines }`: built once, then updated under the focus
+
+function buildModels(key, models) {
+  const group = choices(s("mine.models_label_text"));
+  group.append(...models.map((model) => button(shortName(model), model.id, false, () => chooseModel(model))));
+  const lines = new Map();
+  for (const { id } of models.slice(1)) {
+    const line = el("div", "llm-transfo-model");
+    const why = el("p", "llm-note");
+    why.id = `transfo-model-${lines.size + 1}-why`;
+    const get = el("button", "llm-button-secondary");
+    get.type = "button";
+    get.addEventListener("click", () => downloadModel(id));
+    const stop = el("button", "llm-button-secondary", s("mine.stop_text"));
+    stop.type = "button";
+    stop.addEventListener("click", () => page.stop());
+    line.append(why, get, stop);
+    lines.set(id, { line, why, get, stop });
+  }
+  $("transfo-models-list").replaceChildren(group, ...[...lines.values()].map(({ line }) => line));
+  modelNodes = { key, group, lines };
+}
+
+// The witness, then the larger models: one that cannot read is greyed, why and its download below.
+function renderModels() {
+  const larger = largerModels();
+  const host = $("transfo-models");
+  host.hidden = !larger.length || !store.witness?.id;
+  if (host.hidden) return;
+  const models = [store.witness, ...larger];
+  const key = JSON.stringify([s("mine.models_label_text"), models.map(({ id, label_text }) => [id, label_text])]);
+  if (key !== modelNodes?.key) buildModels(key, models);
+  $("transfo-models-name").textContent = s("mine.model_text", { modele: shortName(chosenModel()) });
+  press(modelNodes.group, mine.model ?? store.witness.id);
+  const running = Boolean(store.pending.layers);
+  const busy = Boolean(page.witnessBusy());
+  models.forEach((model, i) => {
+    const node = modelNodes.group.children[i];
+    const lines = modelNodes.lines.get(model.id);
+    const off = Boolean(lines) && !usable(model);
+    if (lines) {
+      const { line, why, get, stop } = lines;
+      const failed = mine.failed?.id === model.id && model.state === "absent" ? mine.failed.text : "";
+      const said = [failed, model.reason_text, model.download?.note_text].filter(Boolean).join(" ");
+      if (why.textContent !== said) why.textContent = said;
+      line.hidden = !off;
+      get.hidden = !model.download;
+      get.textContent = model.download?.label_text || "";
+      markBlocked(get, busy || page.anyPending(), "llm-busy", busy);
+      stop.hidden = model.state !== "downloading";
+      describedBy(node, why.id, off);
+    }
+    markBlocked(node, off || running, "transfo-mine-status", running);
+  });
+}
+
 function renderMine() {
   const show = onLiveStep();
   $("transfo-mine").hidden = !show;
   $("transfo-mine-box").hidden = !show;
   if (!show) return;
-  // The witness arrived, left, or its file changed: the check is asked again.
-  if (mine.witness !== null && mine.witness !== witnessState()) askCheck();
+  settleModel();
+  renderModels();
+  // The model arrived, left, or its file changed: the check is asked again.
+  if (mine.asked !== null && mine.asked !== askedFor()) askCheck();
   const running = Boolean(store.pending.layers);
   const reason = running ? null : mineReason();
   const greyed = running || Boolean(reason) || page.anyPending();
@@ -915,11 +1036,13 @@ function renderMine() {
   // A text already read stays shown whatever happens to the engine since.
   markBlocked(button, !mine.reading && greyed, "transfo-mine-status", Boolean(reason));
   const again = $("transfo-mine-again");
-  again.hidden = !live() || $("llm-prompt").value === phrase().prompt;
+  // Another text, or another model than the one that read this one.
+  const { id } = mine.reading?.model ?? {};
+  again.hidden = !live() || ($("llm-prompt").value === phrase().prompt && id === (chosenModel()?.id ?? id));
   markBlocked(again, greyed, "transfo-mine-status", Boolean(reason));
   const asks = !mine.reading || !again.hidden; // a request may start from here
   const status = $("transfo-mine-status");
-  const said = running ? s("mine.running_text") : (asks && reason) || mine.note?.text || "";
+  const said = running ? runningText() : [mine.back, (asks && reason) || mine.note?.text].filter(Boolean).join(" ");
   if (status.textContent !== said) status.textContent = said;
   status.classList.toggle("is-error", !running && !(asks && reason) && Boolean(mine.note?.error));
   const stop = $("transfo-mine-stop");
@@ -927,12 +1050,15 @@ function renderMine() {
   stop.hidden = !running;
 }
 
+const runningText = () =>
+  mine.model === null ? s("mine.running_text") : s(mine.loading ? "mine.loading_model_text" : "mine.running_model_text", { modele: mine.label });
+
 // Whether the layers can be read here: the session tries it apart from itself, about a second the
 // first time, then answers at once. Asked when one of the two steps opens. It also says whether a
 // reading is kept: after a reload, or once the application was reset.
 async function askCheck() {
-  mine.witness = witnessState();
-  if (mine.witness !== "ready") {
+  mine.asked = askedFor();
+  if (modelState() !== "ready") {
     mine.check = null;
     return renderMine();
   }
@@ -942,7 +1068,8 @@ async function askCheck() {
   renderMine();
   let answer;
   try {
-    const response = await fetch("/api/llm_lab/transformation/check", { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+    const query = mine.model === null ? "" : `?model=${encodeURIComponent(mine.model)}`;
+    const response = await fetch(`/api/llm_lab/transformation/check${query}`, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     answer = await response.json();
   } catch {
@@ -954,6 +1081,10 @@ async function askCheck() {
   if (answer.read === false && known && mine.reading === known && !store.pending.layers) {
     mine.reading = null;
     mine.note = null;
+    if (mine.model !== null) {
+      mine.model = null; // S24: the application was reset, the choice too
+      askCheck();
+    }
     if (mine.wanted) {
       mine.wanted = false;
       return renderStep();
@@ -989,15 +1120,18 @@ async function readMine() {
   pauseFilm();
   mine.wanted = true;
   mine.note = null;
+  mine.back = "";
+  mine.loading = chosenModel().state !== "loaded";
   store.pending.layers = "…";
   page.renderBusy();
-  const answer = await page.post("/api/intentions/llm_layers", { text: value });
+  const answer = await page.post("/api/intentions/llm_layers", { text: value, ...(mine.model !== null && { model: mine.model }) });
   if (!answer.ok) {
     store.pending.layers = null;
     if (!mine.reading) mine.wanted = false; // the recorded sentence is still the one drawn
     mine.note = { text: page.refusalText(answer), error: true };
     page.renderBusy();
     askCheck();
+    page.refreshWitness();
     return;
   }
   store.pending.layers = answer.body.request_id;
@@ -1097,7 +1231,7 @@ async function loadMeasures() {
 // What the page lends, handed over before its first text.
 export function initTransfo(ctx) {
   ({ $, el, text, quote, visibleBlanks, store } = ctx);
-  page = ctx; // S11: `post`, `refusalText`, `witnessBusy`, `anyPending`, `renderBusy`, `stop`
+  page = ctx; // S11: `post`, `refusalText`, `witnessBusy`, `anyPending`, `renderBusy`, `stop`; S24: `refreshWitness`
 }
 
 export function startTransfo() {

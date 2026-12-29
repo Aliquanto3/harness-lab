@@ -559,6 +559,15 @@ session:
       absent: "Le modèle témoin {label} n'est pas sur ce poste : il manque le fichier {file} dans {folder}. Téléchargez-le pour lancer le calcul."
       damaged: "Le fichier du modèle témoin est abîmé ou n'est pas celui attendu (sha256 différent) : supprimez {path}, puis téléchargez-le de nouveau."
       load_failed: "Le modèle témoin {label} n'a pas pu être chargé ({kind}). Relancez le calcul ; si l'échec se répète, relancez HarnessLab."
+    # S24: a larger model, for the learner's text only.
+    layer_model:
+      noun: "{label}"
+      download: "Télécharger {label} : {size} Mo, licence {license}"
+      absent: "{label} n'est pas sur ce poste : il manque le fichier {file} dans {folder}."
+      damaged: "Le fichier de {label} est abîmé ou n'est pas celui attendu (sha256 différent) : supprimez {path}, puis téléchargez-le de nouveau."
+      load_failed: "{label} n'a pas pu être chargé ({kind}). Réessayez ; si l'échec se répète, relancez HarnessLab."
+      no_memory: "{label} ne tient pas dans la mémoire prévue pour HarnessLab : il manque {missing} Mo. {advice}"
+      chat_note: "Ce fichier est aussi un modèle de conversation : il sera proposé avec les autres et, si vous n'avez choisi aucun modèle, il peut devenir le modèle actif au prochain démarrage."
     # S11: the witness's layers read on the learner's text (`session/llm_layers.py`). Never the text here.
     layers:
       label: "la lecture des couches"
@@ -576,6 +585,9 @@ session:
       context: "Le moteur n'a pas pu ouvrir la lecture ({detail}). Fermez des applications pour libérer de la mémoire, puis réessayez."
       file: "Le fichier du modèle témoin a changé depuis son chargement. Relancez HarnessLab, puis réessayez."
       unreadable: "Lecture des couches indisponible : le fichier du modèle témoin n'a pas pu être lu ({detail}). Un autre programme l'utilise peut-être, ou il est incomplet : rouvrez ce pas pour réessayer. Les phrases mesurées restent utilisables."
+      architecture: "Lecture des couches indisponible : cette page ne sait pas lire un modèle d'architecture {detail}. Les phrases mesurées restent utilisables."
+      file_model: "Le fichier de {label} a changé depuis son chargement. Relancez HarnessLab, puis réessayez."
+      unreadable_model: "Lecture des couches indisponible : le fichier de {label} n'a pas pu être lu ({detail}). Un autre programme l'utilise peut-être, ou il est incomplet : choisissez de nouveau ce modèle pour réessayer. Les phrases mesurées restent utilisables."
     content_invalid: "Textes de l'Atelier LLM illisibles (content/llm_lab.yaml) : corrigez le fichier puis rechargez la page."
     content_invalid_effect: La page « Atelier LLM » reste servie sans ses textes.
     tokenizer:
@@ -2310,6 +2322,7 @@ web:
     scenario: Scénario inconnu.
     journey: "Parcours inconnu."
     guide_step: "Étape inconnue : le scénario actif n'a pas d'étape de parcours à ce numéro."
+    layer_model: "Modèle inconnu de l'Atelier LLM."
     download_target: Cible de téléchargement inconnue.
     mcp_tool_rule: "Règle invalide : autoriser, demander ou refuser."
     mcp_authorization: Aucune demande d'autorisation en attente avec cet identifiant.

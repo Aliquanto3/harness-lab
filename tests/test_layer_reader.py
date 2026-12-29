@@ -378,10 +378,16 @@ def test_the_child_reads_the_shipped_model_then_the_file():
     assert (done.returncode, json.loads(done.stdout)) == (0, {"ok": True}), done.stderr
 
 
-def test_the_child_refuses_a_file_it_cannot_read():
+def test_the_child_refuses_a_file_of_another_architecture():
+    """S24: nothing was proved for it by the shipped model, `granite`."""
     done = _child(str(TINY))
     assert done.returncode == 1
-    assert json.loads(done.stdout) == {"ok": False, "code": "weights", "detail": "f16"}
+    assert json.loads(done.stdout) == {"ok": False, "code": "architecture", "detail": "llama"}
+
+
+def test_weights_this_reader_cannot_round_are_named(monkeypatch):
+    monkeypatch.setattr(layer_probe, "_same_architecture", lambda path: None)
+    assert layer_probe.probe(TINY) == {"ok": False, "code": "weights", "detail": "f16"}
 
 
 def test_the_child_reads_a_witness_under_a_folder_with_accents(tmp_path):

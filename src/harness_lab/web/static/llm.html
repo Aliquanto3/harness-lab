@@ -203,6 +203,11 @@
           </div>
         </div>
         <div class="llm-transfo-mine" id="transfo-mine-box" hidden>
+          <!-- S24: the model that reads the learner's text (llm-transfo.js). -->
+          <details class="llm-transfo-models" id="transfo-models" hidden>
+            <summary id="transfo-models-name"></summary>
+            <div class="llm-transfo-models-list" id="transfo-models-list"></div>
+          </details>
           <button type="button" class="llm-button-secondary" id="transfo-mine-again" data-text="stages.transfo.mine.again_text" hidden></button>
           <button type="button" class="llm-button-secondary" id="transfo-mine-stop" data-text="stages.transfo.mine.stop_text" hidden></button>
           <p class="llm-status" id="transfo-mine-status" role="status"></p>

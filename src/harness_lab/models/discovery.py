@@ -121,6 +121,11 @@ def _rag_model_dir(path: Path) -> bool:
     return first.casefold() in (EMBEDDING_DIR, RERANKER_DIR, LLM_LAB_DIR)
 
 
+def is_reserved(path: Path) -> bool:
+    """S24: whether a file under `models_dir()` is never offered as a chat model by its place."""
+    return _rag_model_dir(path)
+
+
 def _hf_cache_dir() -> Path:
     hub_cache = os.environ.get("HF_HUB_CACHE")
     if hub_cache:

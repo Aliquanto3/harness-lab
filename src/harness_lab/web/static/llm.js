@@ -13,7 +13,7 @@ import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
-import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo, transfoEvent } from "./llm-transfo.js"; // S4, S9
+import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo, transfoDownloadFailed, transfoEvent } from "./llm-transfo.js"; // S4, S9
 import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // C6 (K-06, I-17)
 
 const $ = (id) => document.getElementById(id);
@@ -2412,6 +2412,7 @@ function applyEnvelope(envelope) {
         store.witnessNotice = [p.message_text, p.cause].filter(Boolean).join(" ");
         renderWitness();
       }
+      transfoDownloadFailed(envelope.step_id, [p.message_text, p.cause].filter(Boolean).join(" ")); // S24
       if (/^llm\d+$/.test(envelope.step_id || "") && isOwn("tokenize", envelope.step_id)) {
         store.pending.tokenize = null;
         store.auto = null; // correction C: the first load's cut failed, no step follows
@@ -2536,6 +2537,7 @@ async function refreshWitness() {
   if (body) {
     store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
     renderCloudNotice();
+    store.layerModels = body.layer_models || []; // S24
     const changed = setWitness(body.witness);
     renderWitness();
     renderInput();
@@ -2577,6 +2579,7 @@ async function refresh() {
   store.textLimit = body.text_limit;
   $("llm-prompt").maxLength = body.text_limit;
   store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
+  store.layerModels = body.layer_models || []; // S24
   setWitness(body.witness);
   store.sampling = body.sampling;
   store.reasoning = body.reasoning;
@@ -2617,6 +2620,7 @@ async function main() {
   initTransfo({
     $, el, text, quote, visibleBlanks, store,
     post, refusalText, witnessBusy, anyPending, renderBusy, stop: stopGeneration, // S11
+    refreshWitness, // S24
   }); // S4
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const prompt = $("llm-prompt");

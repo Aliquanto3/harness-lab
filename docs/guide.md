@@ -509,6 +509,15 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   jamais dans le journal, et « Réinitialiser » l'oublie. Avant la dernière couche, ces lectures
   sont souvent sans rapport avec le texte : elles ne disent pas ce que le modèle « pense ».
 
+  Granite 4.0 350M, le modèle témoin, lit ce texte par défaut. Deux modèles plus grands peuvent le
+  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun. Un
+  modèle trop gros pour le budget mémoire est grisé avec la mémoire qui manque. Un modèle absent
+  propose son téléchargement, qui ne part jamais seul. À la première lecture, HarnessLab vérifie le
+  fichier puis le charge : une dizaine de secondes, plus si le disque est lent. « Arrêter » attend
+  la fin de l'étape en cours. L'étiquette de la lecture nomme toujours le modèle qui l'a produite.
+  Le choix n'est pas enregistré. Ces modèles restent en mémoire jusqu'à ce qu'un autre chargement
+  ait besoin de la place : ils partent alors avant le témoin.
+
   Le tout premier token, qui reçoit à la couche 27 la plus grande part du regard dans les trois
   phrases, est laissé de côté dans le dessin et dans les pourcentages. Sous l'étape, « Pour aller
   plus loin », replié, donne les vrais noms (« attention », « Transformer »), leur origine et leurs
