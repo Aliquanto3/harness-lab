@@ -1,520 +1,597 @@
-// S4: the TRANSFORMATION of the « LLM nu » screen, moved as is out of llm.js (S9 rewrites it).
-// What it reads from the screen is handed over by llm.js (`initTransfo`), once.
+// S9: the TRANSFORMATION of the « LLM nu » screen, told in five steps on three fixed sentences:
+// sheets, look, compute, layer after layer, a word hidden (S10 adds the film as a sixth).
+//
+// Nothing here is computed live: the figures come from `GET /api/llm_lab/transformation`, the
+// measures recorded in the witness model (AD-1), and every number or word a text quotes is
+// read there. The texts are `stages.transfo` of llm_lab.yaml. What the page lends (`initTransfo`)
+// comes from llm.js, once.
 
 import { svgEl } from "./diagram.js";
-import { numberFormat, t } from "./i18n.js";
-import { iconEl as pictoEl } from "./icons.js"; // C6 (K-06, I-17)
+import { dateTimeFormat, numberFormat } from "./i18n.js";
 
-let $, el, text, quote, visibleBlanks, decimals, store, inputTokens, exampleTokens;
+let $, el, text, quote, visibleBlanks, store;
 
-export function initTransfo(ctx) {
-  ({ $, el, text, quote, visibleBlanks, decimals, store, inputTokens, exampleTokens } = ctx);
-}
+const MEASURES_TIMEOUT_MS = 4000; // the page starts without them past this
+const READ_WORDS = 3; // the words a reading shows
+const ARC_ROOM = 88; // the height kept above the sentence for the arcs, in pixels
+const ARC_WIDTH = 22; // the stroke of an arc that would take everything
 
-// ---------- lot 6 (2026-10-04): stage 2, TRANSFORMATION (illustrative) ----------
-//
-// Drawn in SVG on a handful of tokens (the last 5 of the INPUT) and 8 numbers per vector,
-// seeded pseudo-random states (the same text, the same drawing): the engine exposes neither
-// the attention weights nor the hidden states, which the note under the canvas says. Only
-// the panel's dimensions are read (`llm_tokenized.dimensions`, AD-1), and the banner of a
-// hybrid or a mixture of experts (`dimensions.architecture`, D4).
+let measures = null; // the recorded document, once read
+let drawnTexts = null; // the texts the stage was drawn with
+const view = { step: 0, phrase: 0, word: null, layer: null, hidden: "country" };
 
-export const TRANSFO_STEPS = [
-  { key: "embed", state: 0, layer: -1 },
-  { key: "attention", state: 1, layer: 0 },
-  { key: "mlp", state: 2, layer: 0 },
-  { key: "attention_2", state: 3, layer: 1 },
-  { key: "mlp_2", state: 4, layer: 1 },
-  { key: "skip", state: 5, layer: "last" },
-  { key: "final", state: 5, layer: "end" },
-];
-const DRAWN_TOKENS = 5; // the last tokens drawn
-const DRAWN_NUMBERS = 8; // the numbers drawn per vector
-// The last token's attention over five tokens, layer 1 then layer 2 (other weights), and the
-// hidden neurons lit by each layer's MLP: illustrative, as the note says.
-const ATTENTION_FIVE = [
-  [0.06, 0.44, 0.14, 0.24, 0.12],
-  [0.3, 0.08, 0.36, 0.1, 0.16],
-];
-const LIT_NEURONS = [
-  [2, 5, 6, 11, 13],
-  [0, 4, 8, 9, 14],
-];
-const CELL = 15; // a vector's cell, in the viewBox's units
-const VECTOR_Y = 262; // the vectors' top
-const integerPercent = () => numberFormat({ style: "percent", maximumFractionDigits: 0 });
+// ---------- small helpers ----------
 
-function seeded(seed) {
-  let state = seed >>> 0 || 7;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
-
-// What the TRANSFORMATION draws: its tokens (the INPUT's last ones, or the example's), the
-// figures read, the architecture, and the illustrative states and weights.
-function transfoModel() {
-  const p = store.tokenized;
-  const real = inputTokens();
-  const example = !real.length;
-  // The example's ids too (correction C, 2026-10-05): the same columns as the INPUT's example.
-  const all = example ? exampleTokens() : real;
-  const tokens = all.slice(-DRAWN_TOKENS);
-  const seed = tokens.reduce((s, token) => (Math.imul(s, 31) + (token.id ?? token.text.length) + 1) >>> 0, 7);
-  const random = seeded(seed);
-  const n = tokens.length;
-  const states = [
-    tokens.map(() => Array.from({ length: DRAWN_NUMBERS }, () => random() * 2 - 1)),
-  ];
-  for (let s = 1; s <= 5; s += 1) {
-    states.push(states[s - 1].map((v) => v.map((x) => Math.max(-1, Math.min(1, 0.55 * x + 0.45 * (random() * 2 - 1))))));
-  }
-  const layerWeights = (layer) => {
-    if (n === ATTENTION_FIVE[layer].length) return ATTENTION_FIVE[layer];
-    const raw = tokens.map((_, i) => (i === n - 1 ? 0.6 : 0.2 + random()));
-    const total = raw.reduce((a, b) => a + b, 0) || 1;
-    return raw.map((w) => w / total);
-  };
-  const weights = layerWeights(0);
-  const weights2 = layerWeights(1);
-  const dims = p?.exact ? p.dimensions : null;
-  return {
-    tokens,
-    example,
-    dims,
-    figures: dims?.figures_text || {},
-    arch: dims?.architecture || null,
-    label: p?.model_label || store.activeModel?.label || "",
-    states,
-    weights,
-    weights2,
-  };
-}
+// A French quote or a sign never starts a line alone.
+const s = (path, values) =>
+  text(`stages.transfo.${path}`, values)
+    .replace(/« /g, "«\u00A0")
+    .replace(/ ([»:;?!])/g, "\u00A0$1");
+const say = (path, values) => s(`steps.${path}`, values);
+const integer = (n) => numberFormat({ maximumFractionDigits: 0 }).format(n);
+const twoDecimals = (n, signed = false) =>
+  numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: signed ? "always" : "auto" }).format(n);
+const percent = (p) => {
+  const format = numberFormat({ style: "percent", maximumFractionDigits: 0 });
+  return p < 0.01 ? `< ${format.format(0.01)}` : format.format(p);
+};
+const paragraph = (value, className = "") => el("p", className, value);
+const phrase = () => measures.phrases[view.phrase];
+const layerCount = () => measures.model.layers;
+const lastWord = () => quote(phrase().tokens.at(-1).trim());
+const countryName = (p = phrase()) => s(`phrases.${p.id}.country_text`);
 
 export const shownToken = (token) => quote(token.text.trim() || visibleBlanks(token.text));
+export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// The step's text, its figures and tokens placed.
-function transfoText(step, model) {
-  const s = (path, values) => text(`stages.transfo.${path}`, values);
-  const n = model.tokens.length;
-  const last = model.tokens[n - 1];
-  let body;
-  if (step.key === "attention" && n < 2) {
-    body = s("attention_alone_text", { dernier: last ? shownToken(last) : "" });
-  } else if (step.key === "attention") {
-    const target = model.weights.slice(0, n - 1).reduce((best, w, i, all) => (w > all[best] ? i : best), 0);
-    body = s("steps.attention.text_text", { dernier: shownToken(last), cible: shownToken(model.tokens[target]) });
-  } else if (step.key === "skip" && !model.figures.layer_count) {
-    body = s("skip_unknown_text");
-  } else {
-    body = s(`steps.${step.key}.text_text`, { couches: model.figures.layer_count || "" });
-  }
-  if ((step.key === "mlp" || step.key === "mlp_2") && isMoe(model.arch)) body += ` ${s("moe_mlp_text")}`;
-  return body;
+// A token of the model as a reader can see it: no leading space, zero-width characters out, a
+// character cut in two by the token named as such.
+function readable(token) {
+  if (token.includes("\uFFFD")) return s("broken_text");
+  const bare = token.replace(/[\u200B-\u200D\uFEFF]/g, "");
+  if (!bare.trim()) return s("blank_text");
+  return visibleBlanks(bare.replace(/^ /, "").replace(/[\r\n]+/g, "\n"));
 }
 
-// Six expert numbers spread evenly below the model's count (a fixed list when unknown).
-function expertNumbers(count) {
-  if (!count) return [3, 17, 42, 66, 90, 121];
-  return Array.from({ length: 6 }, (_, e) => Math.floor(((e + 0.5) * count) / 6));
+// The word in the reader's language (`words`), or itself.
+const translated = (token) => store.content.stages.transfo.words[token.trim()] || readable(token);
+
+// « Londres (London) ». Two tokens that differ by their leading space only would read the same:
+// the one without it says so.
+function wordLabel(token, all) {
+  const word = readable(token);
+  const own = translated(token);
+  const label = own === word ? word : s("word_text", { traduction: own, mot: word });
+  const twin = !token.startsWith(" ") && all.some(([other]) => other !== token && other.trim() === token.trim());
+  return twin ? s("no_space_text", { mot: label }) : label;
 }
 
-const isMoe = (arch) => Boolean(arch && (arch.family === "moe" || (arch.expert_count || 0) > 1));
-
-function svgText(x, y, value, className = "", anchor) {
-  const node = svgEl("text", { x, y, class: className });
-  if (anchor) node.setAttribute("text-anchor", anchor);
-  node.textContent = value;
+function button(label, key, pressed, onClick) {
+  const node = el("button", "llm-transfo-choice", label);
+  node.type = "button";
+  node.dataset.key = key;
+  node.setAttribute("aria-pressed", String(pressed));
+  node.addEventListener("click", onClick);
   return node;
 }
 
-// The canvas of step `step`: the tokens and ids at the top, the vectors at the bottom
-// (`from`: the states to start from, moved to the step's by a CSS transition).
-function drawTransfo(step, model, from) {
-  const svg = $("transfo-svg");
-  const unknown = text("vectorization.unknown_text") || t("llm.unknown");
-  const label = (path, values) => text(`stages.transfo.labels.${path}`, values);
-  const { tokens, figures } = model;
-  const n = tokens.length;
-  const width = figures.embedding_length || unknown;
-  const vocab = figures.vocab_size || unknown;
-  const parts = [];
-  const defs = svgEl("defs");
-  const marker = svgEl("marker", {
-    id: "transfo-arrowhead",
-    viewBox: "0 0 10 10",
-    refX: 8,
-    refY: 5,
-    markerWidth: 7,
-    markerHeight: 7,
-    orient: "auto",
-  });
-  marker.append(svgEl("path", { class: "llm-transfo-arrowhead", d: "M0,0 L10,5 L0,10 z" }));
-  defs.append(marker);
-  parts.push(defs);
-  const left = 160;
-  const span = Math.min(100, 400 / Math.max(n - 1, 1));
-  const X = (i) => left + i * span;
-  const focus = step.key === "final";
-  // Each text alone in its group, or over the shape it sits on: the contrast sweep reads it
-  // against that shape only.
-  const texts = svgEl("g");
-  tokens.forEach((token, i) => {
-    const shown = visibleBlanks(token.text);
-    const w = Math.max(34, shown.length * 8.2 + 12);
-    const chip = svgEl("g", focus && i < n - 1 ? { class: "is-faded" } : {});
-    chip.append(
-      svgEl("rect", {
-        class: `llm-transfo-chip${i % 2 ? " is-odd" : ""}`,
-        x: X(i) + CELL / 2 - w / 2,
-        y: 6,
-        width: w,
-        height: 24,
-        rx: 8,
-      }),
-      svgText(X(i) + CELL / 2, 23, shown, "t-code", "middle")
-    );
-    parts.push(chip);
-    const id = svgEl("g", focus && i < n - 1 ? { class: "is-faded" } : {});
-    id.append(svgText(X(i) + CELL / 2, 46, token.id === null ? "…" : String(token.id), "t-num t-soft", "middle"));
-    parts.push(id);
-  });
-  texts.append(
-    svgText(8, 23, label("tokens_text"), "t-label"),
-    svgText(8, 46, label("ids_text"), "t-label"),
-    svgText(8, VECTOR_Y + 10, label("vectors_text"), "t-label"),
-    svgText(8, VECTOR_Y + 28, label("drawn_text", { n: decimals().format(DRAWN_NUMBERS) }), "t-soft"),
-    svgText(8, VECTOR_Y + 44, label("of_text", { dimension: width }), "t-soft")
-  );
-  const last = n - 1;
-  const lastX = X(last) + CELL / 2;
-  if (step.key === "embed") {
-    const table = svgEl("g");
-    table.append(svgEl("rect", { class: "llm-transfo-table", x: 8, y: 66, width: 124, height: 140, rx: 6 }));
-    for (let r = 0; r < 13; r += 1) {
-      table.append(svgEl("line", { class: "llm-transfo-wire is-faint", x1: 8, x2: 132, y1: 76 + r * 10, y2: 76 + r * 10 }));
-    }
-    tokens.forEach((token, i) => {
-      const row = 78 + (((token.id ?? token.text.length * 5) * 7) % 12) * 10;
-      table.append(svgEl("rect", { class: "llm-transfo-row", x: 10, y: row - 3, width: 120, height: 6, rx: 2 }));
-      table.append(
-        svgEl("path", {
-          class: "llm-transfo-wire is-dashed",
-          d: `M132,${row} C${X(i) - 20},${row} ${X(i) + CELL / 2},${(row + VECTOR_Y) / 2} ${X(i) + CELL / 2},${VECTOR_Y - 10}`,
-          "marker-end": "url(#transfo-arrowhead)",
-        })
-      );
-    });
-    parts.push(table);
-    texts.append(svgText(10, 222, label("table_text"), "t-label"));
-    // D3 (claude-code-84): never « inconnue lignes × inconnue » when the model says neither figure.
-    if (figures.vocab_size && figures.embedding_length) {
-      texts.append(svgText(10, 238, label("table_rows_text", { vocabulaire: vocab, dimension: width }), "t-soft"));
-    }
-  } else if (step.key === "attention" || step.key === "attention_2") {
-    const arcs = svgEl("g");
-    const w = step.layer === 1 ? model.weights2 : model.weights; // layer 2: other weights
-    tokens.forEach((_, i) => {
-      if (i === last) return;
-      const x1 = X(i) + CELL / 2;
-      const h = 60 + (last - i) * 28;
-      arcs.append(
-        svgEl("path", {
-          class: "llm-transfo-arc",
-          d: `M${x1},${VECTOR_Y - 26} C${x1},${VECTOR_Y - 26 - h} ${lastX},${VECTOR_Y - 26 - h} ${lastX - 6},${VECTOR_Y - 8}`,
-          "stroke-width": 1 + w[i] * 18,
-        })
-      );
-      texts.append(svgText(x1, VECTOR_Y - 14, integerPercent().format(w[i]), "t-num", "middle"));
-    });
-    arcs.append(
-      svgEl("path", {
-        class: "llm-transfo-arc",
-        d: `M${lastX - 4},${VECTOR_Y - 8} C${lastX - 22},${VECTOR_Y - 46} ${lastX + 22},${VECTOR_Y - 46} ${lastX + 4},${VECTOR_Y - 8}`,
-        "stroke-width": 1 + w[last] * 18,
-      })
-    );
-    parts.push(arcs);
-    texts.append(svgText(lastX + 22, VECTOR_Y - 30, label("self_text", { p: integerPercent().format(w[last]) }), "t-num"));
-    const heads = figures.head_count
-      ? text("stages.transfo.panel.heads_text", { tetes: figures.head_count })
-      : unknown;
-    texts.append(svgText(8, 74, label("attention_text", { dernier: shownToken(tokens[last]), tetes: heads }), "t-soft"));
-  } else if (step.key === "mlp" || step.key === "mlp_2") {
-    const x0 = X(last) + CELL + 40;
-    const xs = [x0, x0 + 95, x0 + 190];
-    const hidden = 16;
-    const ys = (k) => VECTOR_Y + 4 + (k + 0.5) * ((DRAWN_NUMBERS * 17 - 8) / DRAWN_NUMBERS);
-    const yh = (k) => 112 + (k + 0.5) * (290 / hidden); // the hidden layer: wider than the vector
-    const net = svgEl("g");
-    if (isMoe(model.arch)) {
-      const arch = model.arch.figures_text || {};
-      texts.append(svgText(x0 - 10, 96, label("moe_title_text"), "t-label"));
-      texts.append(
-        svgText(
-          x0 - 10,
-          110,
-          arch.expert_used_count
-            ? label("moe_drawn_text", { actifs: arch.expert_used_count, experts: arch.expert_count })
-            : label("moe_drawn_any_text", { experts: arch.expert_count || unknown }),
-          "t-soft"
-        )
-      );
-      expertNumbers(model.arch.expert_count).forEach((number, e) => {
-        const on = e === 1 || e === 4;
-        const y = 126 + e * 46;
-        net.append(
-          svgEl("path", {
-            class: `llm-transfo-wire${on ? "" : " is-dashed is-faint"}`,
-            d: `M${X(last) + CELL + 4},${VECTOR_Y + 68} L${x0 + 60},${y + 9}`,
-          })
-        );
-        const expert = svgEl("g");
-        expert.append(
-          svgEl("rect", { class: `llm-transfo-expert${on ? " is-on" : ""}`, x: x0 + 60, y, width: 140, height: 18, rx: 5 }),
-          svgText(x0 + 70, y + 13, label(on ? "expert_active_text" : "expert_text", { n: String(number) }), "t-soft")
-        );
-        parts.push(expert);
-      });
-      texts.append(svgText(8, 74, label("moe_note_text"), "t-soft"));
-    } else {
-      const lit = new Set(LIT_NEURONS[step.layer === 1 ? 1 : 0]); // layer 2: another network
-      for (let i = 0; i < DRAWN_NUMBERS; i += 1) {
-        for (let h = 0; h < hidden; h += 1) {
-          net.append(svgEl("line", { class: "llm-transfo-synapse", x1: xs[0], y1: ys(i), x2: xs[1], y2: yh(h) }));
-          net.append(svgEl("line", { class: "llm-transfo-synapse", x1: xs[1], y1: yh(h), x2: xs[2], y2: ys(i) }));
-        }
-      }
-      for (let i = 0; i < DRAWN_NUMBERS; i += 1) {
-        net.append(svgEl("circle", { class: "llm-transfo-neuron", cx: xs[0], cy: ys(i), r: 5 }));
-        net.append(svgEl("circle", { class: "llm-transfo-neuron", cx: xs[2], cy: ys(i), r: 5 }));
-      }
-      for (let h = 0; h < hidden; h += 1) {
-        net.append(svgEl("circle", { class: `llm-transfo-neuron${lit.has(h) ? " is-on" : ""}`, cx: xs[1], cy: yh(h), r: 4.5 }));
-      }
-      net.append(
-        svgEl("path", {
-          class: "llm-transfo-wire",
-          d: `M${X(last) + CELL + 4},${VECTOR_Y + 68} H${xs[0] - 9}`,
-          "marker-end": "url(#transfo-arrowhead)",
-        })
-      );
-      const mlp = mlpFigure(model, unknown);
-      texts.append(
-        svgText(xs[0] - 6, 84, label("mlp_title_text", { entree: decimals().format(DRAWN_NUMBERS), cachee: decimals().format(hidden) }), "t-label"),
-        svgText(xs[0] - 6, 100, label("mlp_real_text", { mlp }), "t-soft"),
-        svgText(xs[0], VECTOR_Y - 12, label("input_text"), "t-soft", "middle"),
-        svgText(xs[2], VECTOR_Y - 12, label("output_text"), "t-soft", "middle"),
-        svgText(8, 74, label("mlp_note_text"), "t-soft")
-      );
-    }
-    parts.push(net);
-  } else if (step.key === "skip") {
-    const stack = svgEl("g");
-    for (let k = 5; k >= 0; k -= 1) {
-      stack.append(
-        svgEl("rect", {
-          class: "llm-transfo-layer",
-          x: X(0) - 14 + k * 10,
-          y: 96 + k * 18,
-          width: X(last) - X(0) + CELL + 28,
-          height: 34,
-          rx: 8,
-          opacity: (1 - k * 0.12).toFixed(2),
-        })
-      );
-    }
-    parts.push(stack);
-    const layersLabel = svgEl("g");
-    layersLabel.append(
-      svgText(
-        X(0),
-        84,
-        figures.layer_count ? label("layers_text", { couches: figures.layer_count }) : label("layers_unknown_text"),
-        "t-num"
-      )
-    );
-    parts.push(layersLabel);
-  } else if (step.key === "final") {
-    const out = svgEl("g");
-    out.append(
-      svgEl("path", {
-        class: "llm-transfo-wire",
-        d: `M${lastX},${VECTOR_Y + DRAWN_NUMBERS * 17 + 4} V414`,
-        "marker-end": "url(#transfo-arrowhead)",
-      })
-    );
-    parts.push(out);
-    texts.append(svgText(lastX - 14, 412, label("final_text", { vocabulaire: vocab }), "t-num", "end"));
-  }
-  parts.push(texts);
-  // The vectors: drawn with the states to start from, then moved to the step's.
-  const cells = [];
-  const now = model.states[step.state];
-  tokens.forEach((_, i) => {
-    const group = svgEl("g", focus && i < last ? { class: "is-faded" } : {});
-    group.append(
-      svgEl("rect", {
-        class: `llm-transfo-frame${focus && i === last ? " is-focus" : ""}`,
-        x: X(i) - 3,
-        y: VECTOR_Y - 3,
-        width: CELL + 6,
-        height: DRAWN_NUMBERS * 17 + 3,
-        rx: 4,
-      })
-    );
-    for (let d = 0; d < DRAWN_NUMBERS; d += 1) {
-      const v = (from || now)[i][d];
-      const cell = svgEl("rect", {
-        class: `llm-transfo-cell ${v >= 0 ? "is-positive" : "is-negative"}`,
-        x: X(i),
-        y: VECTOR_Y + d * 17,
-        width: CELL,
-        height: CELL,
-        rx: 2,
-        "fill-opacity": (0.15 + Math.abs(v) * 0.85).toFixed(2),
-      });
-      cells.push([cell, i, d]);
-      group.append(cell);
-    }
-    parts.push(group);
-  });
-  svg.replaceChildren(...parts);
-  if (from) {
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        for (const [cell, i, d] of cells) {
-          const v = now[i][d];
-          cell.setAttribute("class", `llm-transfo-cell ${v >= 0 ? "is-positive" : "is-negative"}`);
-          cell.setAttribute("fill-opacity", (0.15 + Math.abs(v) * 0.85).toFixed(2));
-        }
-      })
-    );
-  }
+function press(group, key) {
+  for (const node of group.children) node.setAttribute("aria-pressed", String(node.dataset.key === key));
 }
 
-// « 2 048 → 6 144 → 2 048 », or a mixture of experts' « 128 experts de 2 048 → 768 → 2 048,
-// 8 actifs par token » (figures received; « inconnue » for what is not read).
-function mlpFigure(model, unknown) {
-  const s = (path, values) => text(`stages.transfo.panel.${path}`, values);
-  const arch = model.arch?.figures_text || {};
-  const dimension = model.figures.embedding_length || unknown;
-  const largeur = arch.feed_forward_length || unknown;
-  if (isMoe(model.arch)) {
-    return arch.expert_used_count
-      ? s("moe_text", { experts: arch.expert_count, dimension, largeur, actifs: arch.expert_used_count })
-      : s("moe_any_text", { experts: arch.expert_count || unknown, dimension, largeur });
-  }
-  return s("mlp_text", { dimension, largeur });
+function choices(label) {
+  const group = el("div", "llm-transfo-choices");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", label);
+  return group;
 }
 
-// The panel: « En vrai, pour {modèle} », the stack of layers, the banner, the note.
-function renderTransfoPanel(step, model) {
-  const s = (path, values) => text(`stages.transfo.panel.${path}`, values);
-  const unknown = text("vectorization.unknown_text") || t("llm.unknown");
-  const { figures, arch } = model;
-  const archFigures = arch?.figures_text || {};
-  const width = figures.embedding_length || unknown;
-  const vocab = figures.vocab_size || unknown;
-  const heads = !figures.head_count
-    ? unknown
-    : archFigures.kv_head_count
-      ? s("heads_kv_text", { tetes: figures.head_count, kv: archFigures.kv_head_count })
-      : s("heads_text", { tetes: figures.head_count });
-  const mlp = mlpFigure(model, unknown);
-  const facts = $("transfo-facts");
-  const title = el("p", "llm-transfo-facts-title", s("facts_title_text", { modele: model.label || unknown }));
-  // No dimension read (a cloud model): one line says so, not « inconnue » in every fact.
-  if (!figures.embedding_length && !figures.vocab_size && !figures.layer_count) {
-    facts.replaceChildren(title, el("p", "", s("unknown_text")));
-  } else facts.replaceChildren(
-    title,
-    el("p", "", s("width_text", { dimension: width })),
-    el(
-      "p",
-      "",
-      figures.embedding_params
-        ? s("table_text", { vocabulaire: vocab, dimension: width, parametres: figures.embedding_params })
-        : s("table_only_text", { vocabulaire: vocab, dimension: width })
-    ),
-    el(
-      "p",
-      "",
-      figures.layer_count
-        ? s("layers_text", { couches: figures.layer_count, tetes: heads, mlp })
-        : s("layers_unknown_text", { tetes: heads, mlp })
-    )
-  );
-  // The stack: one bar per layer; a hybrid's full-attention layers solid, the others dashed.
-  const layers = model.dims?.layer_count || 0;
-  const interval = arch?.family === "hybrid" ? arch.attention_interval : null;
-  const at = step.layer === -1 ? -1 : step.layer === "last" || step.layer === "end" ? layers - 1 : step.layer;
-  const stack = $("transfo-stack");
-  stack.replaceChildren(
-    ...Array.from({ length: layers }, (_, k) => {
-      const bar = el("i");
-      if (interval && (k + 1) % interval !== 0) bar.classList.add("is-rec");
-      if (k < at || (k === at && step.layer === "end")) bar.classList.add("is-done");
-      if (k === at && step.layer !== "end") bar.classList.add("is-now");
-      return bar;
+// Rows « word, bar, value »: `rows` as `[label, share of the full bar, value]`.
+function bars(rows) {
+  const list = el("ul", "llm-transfo-bars");
+  list.append(
+    ...rows.map(([label, share, value]) => {
+      const row = el("li");
+      const bar = el("span", "llm-transfo-bar");
+      bar.setAttribute("aria-hidden", "true");
+      const fill = el("i");
+      fill.style.width = `${Math.max(0, share) * 100}%`;
+      bar.append(fill);
+      row.append(el("span", "llm-transfo-word", label), bar, el("span", "llm-transfo-value", value));
+      return row;
     })
   );
-  const total = figures.layer_count;
-  $("transfo-stack-legend").textContent = !layers
-    ? s("stack_unknown_text")
-    : at < 0
-      ? s("stack_none_text")
-      : step.layer === "end"
-        ? s("stack_done_text", { couches: total })
-        : s(interval ? "stack_hybrid_text" : "stack_now_text", { n: decimals().format(at + 1), couches: total });
-  // D4: the banner of a hybrid or a mixture of experts, the reasons added up; never closed.
-  const banner = $("transfo-banner");
-  const b = (path, values) => text(`stages.transfo.${path}`, values);
-  const reasons = [];
-  if (arch?.family === "hybrid") {
-    reasons.push(
-      archFigures.attention_interval
-        ? b("banner_hybrid_text", { modele: model.label, intervalle: archFigures.attention_interval })
-        : b("banner_hybrid_any_text", { modele: model.label })
-    );
-  }
-  if (isMoe(arch)) {
-    reasons.push(
-      archFigures.expert_used_count
-        ? b("banner_moe_text", { modele: model.label, actifs: archFigures.expert_used_count, experts: archFigures.expert_count })
-        : b("banner_moe_any_text", { modele: model.label, experts: archFigures.expert_count || unknown })
-    );
-  }
-  banner.hidden = !reasons.length;
-  banner.replaceChildren();
-  if (reasons.length) banner.append(pictoEl("strong", "", "warn", b("banner_title_text")), ` ${reasons.join(" ")}`);
-  const p = store.tokenized;
-  const unread = Boolean(p) && (!arch || arch.family === "unknown");
-  $("transfo-unknown").hidden = !unread;
-  $("transfo-unknown").textContent = unread ? b("unknown_architecture_text") : "";
-  $("embedding-source").textContent = p ? (p.exact ? p.dimensions?.source_text : p.dimensions_text) || "" : "";
-  const example = $("transfo-example");
-  example.hidden = !model.example;
-  example.textContent = model.example ? b("example_text") : "";
-  $("transfo-note").textContent = b("note_text", { n: decimals().format(model.tokens.length), count: model.tokens.length });
+  return list;
 }
 
-export function showTransfoStep(index) {
-  const step = TRANSFO_STEPS[Math.max(0, index)];
-  const model = transfoModel();
-  const previous = TRANSFO_STEPS[store.transfo.last];
-  const moving = previous && index === store.transfo.last + 1 && previous.state !== step.state;
-  drawTransfo(step, model, moving && !reducedMotion() ? model.states[previous.state] : null);
-  store.transfo.last = index;
-  $("transfo-step-title").textContent = text(`stages.transfo.steps.${step.key}.title_text`);
-  $("transfo-step-text").textContent = transfoText(step, model);
-  renderTransfoPanel(step, model);
+const reading = (candidates) => {
+  const top = candidates.slice(0, READ_WORDS);
+  return bars(top.map(([token, p]) => [wordLabel(token, top), p, percent(p)]));
+};
+
+function box(title, ...content) {
+  const node = el("div", "llm-transfo-box");
+  node.append(el("h4", "llm-transfo-box-title", title), ...content);
+  return node;
 }
 
+function columns(...content) {
+  const node = el("div", "llm-transfo-columns");
+  node.append(...content);
+  return node;
+}
+
+// A gesture: the addition, then the readings, wider.
+function gesture(...content) {
+  const node = columns(...content);
+  node.classList.add("is-gesture");
+  return node;
+}
+
+function stack(...content) {
+  const node = el("div", "llm-transfo-stack");
+  node.append(...content);
+  return node;
+}
+
+// The addition of a gesture: the sheet's first numbers before, what is added, after.
+function addition(before, added, after) {
+  const node = box(s("sheet_title_text", { dernier: lastWord(), n: integer(before.length), largeur: integer(measures.model.width) }));
+  node.classList.add("llm-transfo-sheet");
+  node.tabIndex = 0;
+  node.setAttribute("role", "region");
+  node.setAttribute("aria-label", s("sheet_label_text", { dernier: lastWord() }));
+  const table = el("table");
+  const rows = [
+    [s("before_text"), before, false],
+    [added, after.map((x, i) => x - before[i]), true],
+    [s("after_text"), after, false],
+  ];
+  for (const [name, numbers, signed] of rows) {
+    const row = el("tr");
+    const head = el("th", "", name);
+    head.scope = "row";
+    row.append(head, ...numbers.map((x) => el("td", "", twoDecimals(x, signed))), el("td", "", "…"));
+    table.append(row);
+  }
+  node.append(table);
+  return node;
+}
+
+const announce = (value) => ($("transfo-status").textContent = value);
+
+// ---------- the sentence and its arcs ----------
+
+// `arcs`: a layer's `look`, or null; `hidden`: the tokens struck out.
+function drawPhrase(arcs = null, hidden = []) {
+  const { tokens, prompt, id } = phrase();
+  const host = $("transfo-phrase");
+  host.replaceChildren(
+    ...tokens.map((token, i) => {
+      const chip = el(hidden.includes(i) ? "s" : "span", "llm-transfo-token", token.trim());
+      if (i === tokens.length - 1) chip.classList.add("is-last");
+      return chip;
+    })
+  );
+  host.classList.toggle("has-arcs", Boolean(arcs));
+  host.setAttribute("aria-label", s("phrase_label_text", { phrase: prompt }));
+  const meaning = text(`stages.transfo.phrases.${id}.translation_text`);
+  $("transfo-translation").textContent = meaning === prompt ? "" : meaning;
+  view.arcs = arcs;
+  placeArcs(true);
+}
+
+// The arcs over the words, from the layout: again at each change of size (window, fonts,
+// projection, the sub-tab shown again).
+function placeArcs(scroll = false) {
+  const host = $("transfo-phrase");
+  host.querySelector("svg")?.remove();
+  const chips = [...host.children];
+  if (!view.arcs || !chips.length || !host.clientWidth) return;
+  const middle = (chip) => chip.offsetLeft + chip.offsetWidth / 2;
+  const end = middle(chips.at(-1));
+  const base = chips[0].offsetTop - 2;
+  const svg = svgEl("svg", { width: host.scrollWidth, height: base + 2, "aria-hidden": "true" });
+  const { arcs, main } = view.arcs;
+  for (const [index, share] of arcs) {
+    const x = middle(chips[index]);
+    const isMain = index === main;
+    const top = base - ARC_ROOM * (isMain ? 1 : 0.4);
+    const arc = svgEl("path", {
+      class: `llm-transfo-arc${isMain ? " is-main" : ""}`,
+      d: `M${x},${base} C${x},${top} ${end},${top} ${end},${base}`,
+      "data-token": index,
+    });
+    arc.style.strokeWidth = `${Math.max(1, share * ARC_WIDTH)}px`;
+    svg.append(arc);
+    if (isMain) {
+      const label = svgEl("text", { x: (x + end) / 2, y: base - ARC_ROOM * 0.75 - share * ARC_WIDTH / 2 - 6, "text-anchor": "middle" });
+      label.textContent = percent(share);
+      svg.append(label);
+    }
+  }
+  host.append(svg);
+  if (scroll) host.scrollLeft = Math.max(0, middle(chips[main]) - 60);
+}
+
+// ---------- the steps: each fills `#transfo-view` and returns its title and its text ----------
+
+function stepSheets() {
+  const words = Object.keys(measures.similarity);
+  if (!words.includes(view.word)) view.word = words[0];
+  const label = (word) => {
+    const own = translated(word);
+    return own === word ? word : s("sheet_word_text", { mot: word, traduction: own });
+  };
+  const list = el("div");
+  const group = choices(say("sheets.choose_text"));
+  const heading = el("h4", "llm-transfo-box-title");
+  const fill = (spoken) => {
+    const near = [...measures.similarity[view.word]].sort((a, b) => b[1] - a[1]);
+    heading.textContent = say("sheets.question_text", { mot: quote(view.word) });
+    list.replaceChildren(bars(near.map(([word, value]) => [label(word), value, twoDecimals(value)])));
+    press(group, view.word);
+    if (spoken) announce(`${heading.textContent} ${near.map(([w, v]) => `${label(w)} ${twoDecimals(v)}`).join(", ")}`);
+  };
+  group.append(
+    ...words.map((word) =>
+      button(label(word), word, false, () => {
+        view.word = word;
+        fill(true);
+      })
+    )
+  );
+  const near = el("div", "llm-transfo-box");
+  near.append(heading, group, list, paragraph(say("sheets.scale_text"), "llm-note"));
+  fill();
+  drawPhrase();
+  $("transfo-view").replaceChildren(
+    columns(
+      near,
+      stack(
+        paragraph(say("sheets.start_text", { dernier: lastWord(), pays: quote(countryName()) })),
+        paragraph(say("sheets.read_text")),
+        paragraph(say("sheets.need_text", { pays: quote(countryName()), couches: integer(layerCount()) }))
+      )
+    )
+  );
+  return { largeur: integer(measures.model.width) };
+}
+
+// The decisive layer of the sentence, the one before it, and their readings.
+function decisive() {
+  const number = phrase().key_layers.decisive;
+  return { number, layer: phrase().layers[number - 1], before: phrase().layers[number - 2] };
+}
+
+function stepLook() {
+  const { number, layer, before } = decisive();
+  const [was, now] = [before.after_compute, layer.after_look];
+  drawPhrase(layer.look);
+  $("transfo-view").replaceChildren(
+    gesture(
+      stack(
+        addition(layer.numbers.before_look, say("look.added_text"), layer.numbers.after_look),
+        paragraph(say("look.addition_text"))
+      ),
+      stack(
+        columns(box(say("look.before_text"), reading(was)), box(say("look.after_text"), reading(now))),
+        paragraph(
+          say("look.change_text", {
+            avant: translated(was[0][0]),
+            p_avant: percent(was[0][1]),
+            apres: translated(now[0][0]),
+            p_apres: percent(now[0][1]),
+          })
+        )
+      )
+    ),
+    paragraph(
+      `${say("look.note_text", {
+        tetes: integer(measures.model.heads),
+        p: percent(layer.attention[0]),
+        dernier: lastWord(),
+      })} ${s("added_text", { couches: integer(layerCount()) })}`,
+      "llm-note"
+    )
+  );
+  const { arcs, main } = layer.look;
+  const isCountry = phrase().country_tokens.includes(main);
+  return {
+    couche: integer(number),
+    dernier: lastWord(),
+    cible: quote(isCountry ? countryName() : phrase().tokens[main].trim()),
+    p: percent(arcs.find(([index]) => index === main)[1]),
+  };
+}
+
+// Whether the computation of the decisive layer is what puts the answer first.
+const computationDecides = (p) => {
+  const layer = p.layers[p.key_layers.decisive - 1];
+  return layer.after_look[0][0] !== p.answer && layer.after_compute[0][0] === p.answer;
+};
+
+function stepCompute() {
+  const { number, layer } = decisive();
+  const { answer, answer_output: final } = phrase();
+  const [was, now] = [layer.after_look, layer.after_compute];
+  const other = measures.phrases.find(computationDecides);
+  const effect = computationDecides(phrase())
+    ? say("compute.changed_text", {
+        premier: translated(was[0][0]),
+        second: translated(was[1][0]),
+        reponse: translated(answer),
+        p: percent(now[0][1]),
+      })
+    : [
+        say("compute.kept_text", {
+          pays: quote(countryName()),
+          reponse: translated(now[0][0]),
+          p_avant: percent(was[0][1]),
+          p_apres: percent(now[0][1]),
+        }),
+        other ? say("compute.try_text", { autre: quote(countryName(other)) }) : "",
+      ].join(" ");
+  drawPhrase();
+  $("transfo-view").replaceChildren(
+    gesture(
+      stack(
+        addition(layer.numbers.after_look, say("compute.added_text"), layer.numbers.after_compute),
+        paragraph(say("compute.learned_text"))
+      ),
+      stack(
+        columns(box(say("compute.before_text"), reading(was)), box(say("compute.after_text"), reading(now))),
+        paragraph(effect),
+        number < layerCount()
+          ? paragraph(say("compute.not_final_text", { couches: integer(layerCount()), reponse: translated(answer), p: percent(final) }))
+          : ""
+      )
+    ),
+    paragraph(`${s("fragments_text")} ${s("added_text", { couches: integer(layerCount()) })}`, "llm-note")
+  );
+  return { couche: integer(number), dernier: lastWord() };
+}
+
+function stepLayers() {
+  const { layers, phases, answer, answer_output: final } = phrase();
+  view.layer = Math.min(view.layer ?? phrase().key_layers.decisive, layers.length);
+  const group = choices(say("layers.choose_text"));
+  group.classList.add("llm-transfo-layers");
+  const read = el("div", "llm-transfo-box");
+  const cards = el("div", "llm-transfo-phases");
+  const span = ({ first, last }) =>
+    say(first === last ? "layers.one_text" : last === first + 1 ? "layers.pair_text" : "layers.range_text", {
+      de: integer(first),
+      a: integer(last),
+    });
+  const phaseText = ({ key, last }) =>
+    say(`layers.phases.${key}_text`, {
+      dernier: lastWord(),
+      tete: translated(layers[last - 1].after_compute[0][0]),
+      reponse: translated(answer),
+      p: percent(final),
+    });
+  cards.append(
+    ...phases.map((phase) => {
+      const card = box(span(phase), paragraph(phaseText(phase)));
+      card.dataset.last = phase.last;
+      card.dataset.first = phase.first;
+      return card;
+    })
+  );
+  const fill = (spoken) => {
+    const top = layers[view.layer - 1].after_compute;
+    const title = say("layers.read_text", { couche: integer(view.layer) });
+    read.replaceChildren(el("h4", "llm-transfo-box-title", title), reading(top));
+    press(group, String(view.layer));
+    for (const card of cards.children) {
+      card.classList.toggle("is-current", view.layer >= Number(card.dataset.first) && view.layer <= Number(card.dataset.last));
+    }
+    if (spoken) announce(`${title} : ${wordLabel(top[0][0], [])}, ${percent(top[0][1])}`);
+  };
+  group.append(
+    ...layers.map((_, i) => {
+      const node = button(integer(i + 1), String(i + 1), false, () => {
+        view.layer = i + 1;
+        fill(true);
+      });
+      node.setAttribute("aria-label", say("layers.one_text", { de: integer(i + 1) }));
+      return node;
+    })
+  );
+  fill();
+  drawPhrase();
+  $("transfo-view").replaceChildren(
+    paragraph(say("layers.choose_text"), "llm-label"),
+    group,
+    read,
+    cards,
+    paragraph(`${s("fragments_text")} ${s("added_text", { couches: integer(layerCount()) })}`, "llm-note")
+  );
+  return { couches: integer(layerCount()) };
+}
+
+function stepHide() {
+  const { answer, answer_output: full, output, hidden, country_tokens, city_tokens } = phrase();
+  const { number } = decisive();
+  const reponse = translated(answer);
+  const names = { country: quote(countryName()), city: quote(s("city_word_text")) };
+  const group = choices(say("hide.choose_text"));
+  const content = stack();
+  const fill = (spoken) => {
+    const measured = hidden[view.hidden];
+    const at = measured[number - 1].answer;
+    const others = measured.filter((_, i) => view.hidden === "city" || i !== number - 1).map((m) => m.answer);
+    const highest = Math.max(full, ...measured.map((m) => m.answer));
+    const headline = say("hide.headline_text", { reponse, p: percent(full), p_cache: percent(at), couche: integer(number) });
+    drawPhrase(null, view.hidden === "country" ? country_tokens : city_tokens);
+    // The numbers kept on a narrow screen: the first, each quarter, the decisive layer.
+    const marked = [1, ...[1, 2, 3].map((n) => Math.floor((n * measured.length) / 4)), number];
+    const chart = el("ol", "llm-transfo-cols");
+    chart.setAttribute("aria-label", headline);
+    chart.style.setProperty("--layers", measured.length);
+    chart.append(
+      ...measured.map((m, i) => {
+        const column = el("li");
+        if (m.answer < full / 2) column.classList.add("is-low");
+        if (marked.includes(i + 1)) column.classList.add("is-key");
+        const bar = el("i");
+        bar.style.height = `${(m.answer / highest) * 100}%`;
+        const room = el("span", "llm-transfo-col");
+        room.setAttribute("aria-hidden", "true");
+        room.append(bar);
+        const figure = el("span", "llm-transfo-col-number", integer(i + 1));
+        figure.setAttribute("aria-hidden", "true");
+        column.append(room, figure, el("span", "llm-sr-only", say("hide.bar_text", { couche: integer(i + 1), p: percent(m.answer) })));
+        return column;
+      })
+    );
+    const values = {
+      mot: names[view.hidden],
+      reponse,
+      couche: integer(number),
+      p: percent(full),
+      p_cache: percent(at),
+      min: percent(Math.min(...others)),
+      max: percent(Math.max(...others)),
+    };
+    content.replaceChildren(
+      el("h4", "llm-transfo-box-title", headline),
+      chart,
+      columns(
+        box(say("hide.nothing_text"), reading(output)),
+        box(say("hide.hidden_text", values), reading(measured[number - 1].candidates))
+      ),
+      paragraph(say(`hide.${view.hidden}_effect_text`, values)),
+      paragraph(`${say("hide.note_text")} ${s("fragments_text")}`, "llm-note")
+    );
+    press(group, view.hidden);
+    if (spoken) announce(headline);
+  };
+  group.append(
+    ...Object.entries(names).map(([key, mot]) =>
+      button(say("hide.button_text", { mot }), key, false, () => {
+        view.hidden = key;
+        fill(true);
+        describe(values());
+      })
+    )
+  );
+  const values = () => ({ mot: names[view.hidden], dernier: lastWord(), reponse });
+  fill();
+  $("transfo-view").replaceChildren(group, content);
+  return values();
+}
+
+// S10 adds the film here, as a sixth step.
+const STEPS = [
+  { key: "sheets", draw: stepSheets },
+  { key: "look", draw: stepLook },
+  { key: "compute", draw: stepCompute },
+  { key: "layers", draw: stepLayers },
+  { key: "hide", draw: stepHide },
+];
+
+// ---------- the stage ----------
+
+const stepName = (step) => say(`${step.key}.name_text`, { couches: integer(layerCount()) });
+
+function describe(values) {
+  const { key } = STEPS[view.step];
+  $("transfo-step-title").textContent = say(`${key}.title_text`, values);
+  $("transfo-step-text").textContent = say(`${key}.text_text`, values);
+}
+
+function renderStep() {
+  $("transfo-status").textContent = "";
+  describe(STEPS[view.step].draw());
+  [...$("transfo-walk").children].forEach((node, i) => {
+    if (i === view.step) node.setAttribute("aria-current", "step");
+    else node.removeAttribute("aria-current");
+  });
+  press($("transfo-countries"), phrase().id);
+  const next = STEPS[view.step + 1];
+  $("transfo-prev").disabled = view.step === 0;
+  $("transfo-next").textContent = next ? s("next_text", { pas: stepName(next) }) : s("restart_text");
+}
+
+function goTo(index) {
+  view.step = index;
+  renderStep();
+  $("transfo-step-title").focus(); // scrolls to it when it is out of the screen
+}
+
+function renderWalk() {
+  $("transfo-walk").replaceChildren(
+    ...STEPS.map((step, i) => {
+      const node = el("button", "llm-transfo-step", `${integer(i + 1)}. ${stepName(step)}`);
+      node.type = "button";
+      node.addEventListener("click", () => goTo(i));
+      return node;
+    })
+  );
+  $("transfo-countries").replaceChildren(
+    ...measures.phrases.map((p, i) =>
+      button(countryName(p), p.id, i === view.phrase, () => {
+        view.phrase = i;
+        renderStep();
+        announce(p.prompt);
+      })
+    )
+  );
+}
+
+// The sentence of the INPUT is not the one of this stage: one line says so.
+export function renderTransfoNote() {
+  if (!measures) return;
+  const same = $("llm-prompt").value.trim() === phrase().prompt;
+  $("transfo-other").hidden = same;
+  $("transfo-other").textContent = same ? "" : s("other_text_text");
+}
+
+// The stage, drawn again when its texts changed only: a refresh of the page's state (a model
+// loaded, a run ended) keeps the step, the focus and the scroll.
 export function renderTransfo() {
-  store.transfo.last = -1; // a new drawing: nothing to move from
-  showTransfoStep(store.steppers.transfo?.index ?? 0);
+  if (!measures || !store.content) return;
+  const texts = JSON.stringify(store.content.stages.transfo);
+  if (texts !== drawnTexts) {
+    drawnTexts = texts;
+    $("transfo-source").textContent = s("source_text", {
+      date: dateTimeFormat({ dateStyle: "long", timeZone: "UTC" }).format(new Date(measures.date)),
+      modele: measures.model.name,
+      fichier: measures.file,
+    });
+    renderWalk();
+    renderStep();
+    $("transfo-stage").hidden = false;
+  }
+  renderTransfoNote();
 }
 
-export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+async function loadMeasures() {
+  try {
+    const response = await fetch("/api/llm_lab/transformation", { signal: AbortSignal.timeout(MEASURES_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    measures = await response.json();
+    $("transfo-error").hidden = true;
+    renderTransfo();
+  } catch (error) {
+    console.warn("transformation:", error);
+    $("transfo-error").hidden = false;
+    $("transfo-error").textContent = s("unavailable_text");
+  }
+}
+
+// What the page lends, handed over before its first text.
+export function initTransfo(ctx) {
+  ({ $, el, text, quote, visibleBlanks, store } = ctx);
+}
+
+export function startTransfo() {
+  $("transfo-prev").addEventListener("click", () => goTo(Math.max(0, view.step - 1)));
+  $("transfo-next").addEventListener("click", () => goTo((view.step + 1) % STEPS.length));
+  $("llm-prompt").addEventListener("input", renderTransfoNote);
+  new ResizeObserver(() => placeArcs()).observe($("transfo-phrase"));
+  document.fonts?.ready.then(() => placeArcs());
+  return loadMeasures();
+}
