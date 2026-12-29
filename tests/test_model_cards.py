@@ -12,6 +12,7 @@ import hashlib
 import os
 import re
 import struct
+import sys
 from pathlib import Path
 
 import pytest
@@ -354,6 +355,24 @@ def test_a_large_ollama_blob_is_known_by_its_name(tmp_path):
     assert len(_cards(candidates)) == 1
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows seul refuse (WinError 32)")
+def test_a_file_being_hashed_can_be_renamed_and_deleted(tmp_path, monkeypatch):
+    """The user, LM Studio or Ollama, while gigabytes are read."""
+    path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
+    moved = path.with_suffix(".old")
+    real = hashlib.file_digest
+
+    def meanwhile(f, name):  # noqa: ANN001, ANN202
+        os.rename(path, moved)
+        os.remove(moved)
+        return real(f, name)
+
+    monkeypatch.setattr(hashlib, "file_digest", meanwhile)
+    stat = path.stat()
+    assert catalog._hash_file(str(path), stat.st_size, stat.st_mtime_ns) is None
+    assert not path.exists() and not moved.exists()
+
+
 def test_a_file_gone_since_the_search_keeps_its_card(tmp_path):
     path = _gguf(tmp_path / "models" / "qwen.gguf", **SOURCE)
     gone = _gguf(tmp_path / "lmstudio" / "qwen.gguf", **SOURCE)
@@ -364,6 +383,23 @@ def test_a_file_gone_since_the_search_keeps_its_card(tmp_path):
 
 
 # ---------- S19: the card's name ----------
+
+
+def test_two_conversions_of_one_model_are_told_apart(tmp_path):
+    """One name, one quantization, other bytes: where they were found, else their file, else a
+    number tells them apart."""
+    hub = _gguf(tmp_path / "hf" / "a.gguf", **QWEN3)
+    studio = _gguf(tmp_path / "lm" / "a.gguf", padding=8, **QWEN3)
+    names = [c["name"] for c in _cards([_file(hub), _file(studio, "lm_studio")])]
+    name = "Qwen3 4B Instruct 2507 · Q4_K_M"
+    assert sorted(names) == [f"{name} · Hugging Face", f"{name} · LM Studio"]
+    other = _gguf(tmp_path / "hf" / "b.gguf", padding=16, **QWEN3)
+    assert sorted(c["name"] for c in _cards([_file(hub), _file(other)])) == [
+        f"{name} · a",
+        f"{name} · b",
+    ]
+    same = _gguf(tmp_path / "hf2" / "a.gguf", padding=24, **QWEN3)
+    assert sorted(c["name"] for c in _cards([_file(hub), _file(same)])) == [name, f"{name} (2)"]
 
 
 @pytest.mark.parametrize(

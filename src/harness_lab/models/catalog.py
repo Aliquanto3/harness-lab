@@ -11,9 +11,9 @@ modification time); Ollama's `details` come from the `/api/tags` already read by
 The publishers are content (`content/models/publishers.yaml`, AD-19): an invalid file breaks
 nothing, every model goes to « Autres éditeurs » and the table says why.
 
-Lot 3 of 2026-10-04: the « Diagnostic et modèles » page shows one card per model, and the
-local sources of one model (an Ollama blob and the same model Ollama serves, a copy in the
-Hugging Face cache and in LM Studio…) share a card. The session groups them here, never the
+Lot 3 of 2026-10-04, S19: the « Modèles » page shows one card per model file, and the local
+sources of one file (an Ollama blob and the same model Ollama serves, a copy in the Hugging
+Face cache and in LM Studio…) share a card. The session groups them here, never the
 page (`group_sources`, `GROUPING_RULES`); the picker keeps one option per source.
 """
 
@@ -23,6 +23,7 @@ import hashlib
 import logging
 import os
 import re
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
@@ -932,13 +933,27 @@ _DIGESTS_LOCK = threading.Lock()  # the table; never held during a read
 _DIGEST_READ_LOCK = threading.Lock()  # one large file at a time (`_warm_digests`)
 
 
+def _open_shared(path: str, flags: int) -> int:
+    """An `opener` for `open`. On Windows, Python's own handle makes any rename or deletion of
+    the file fail (WinError 32), by the user, LM Studio or Ollama: a read of several gigabytes
+    must not hold a model that long. This handle shares everything."""
+    if sys.platform != "win32":
+        return os.open(path, flags)
+    import _winapi
+    import msvcrt
+
+    share = 0x1 | 0x2 | 0x4  # FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_SHARE_DELETE
+    handle = _winapi.CreateFile(path, _winapi.GENERIC_READ, share, 0, _winapi.OPEN_EXISTING, 0, 0)
+    return msvcrt.open_osfhandle(handle, os.O_RDONLY)
+
+
 @lru_cache(maxsize=256)
 def _read_sample(file: str, size: int, mtime_ns: int) -> str:
     """A digest of `_SAMPLES` windows of `file`, kept by path, size and date. It only rules a
     copy out before the whole file is read: equal samples prove nothing."""
     digest = hashlib.sha256()
     last = max(size - _SAMPLE_BYTES, 0)
-    with open(file, "rb") as f:
+    with open(file, "rb", opener=_open_shared) as f:
         for i in range(_SAMPLES):
             f.seek(last * i // (_SAMPLES - 1))
             digest.update(f.read(_SAMPLE_BYTES))
@@ -959,7 +974,7 @@ def _known_digest(file: str, size: int, mtime_ns: int) -> str | None:
 def _hash_file(file: str, size: int, mtime_ns: int) -> str | None:
     """Reads `file` whole and keeps its digest; `None` if unreadable or changed meanwhile."""
     try:
-        with open(file, "rb") as f:
+        with open(file, "rb", opener=_open_shared) as f:
             digest = hashlib.file_digest(f, "sha256").hexdigest()
         stat = os.stat(file)
     except OSError:
@@ -993,17 +1008,24 @@ def _warm_digests(paths: Iterable[str]) -> None:
         inode = (stat.st_dev, stat.st_ino) if stat.st_ino else file
         files.setdefault(inode, (file, stat.st_size, stat.st_mtime_ns))
     for same_size in _twins(files.values()):
-        by_sample: dict[str, list[tuple[str, int, int]]] = {}
-        for found in same_size:
-            try:
-                by_sample.setdefault(_read_sample(*found), []).append(found)
-            except OSError:
-                continue
-        for copies in by_sample.values():
-            for found in copies if len(copies) > 1 else []:
-                with _DIGEST_READ_LOCK:
-                    if _known_digest(*found) is None:
-                        _hash_file(*found)
+        try:
+            _hash_copies(same_size)
+        except Exception:  # noqa: BLE001 - AD-16: these keep their cards, the others are read
+            log.exception("Empreinte impossible pour %s", [file for file, *_ in same_size])
+
+
+def _hash_copies(same_size: Sequence[tuple[str, int, int]]) -> None:
+    by_sample: dict[str, list[tuple[str, int, int]]] = {}
+    for found in same_size:
+        try:
+            by_sample.setdefault(_read_sample(*found), []).append(found)
+        except OSError:
+            continue
+    for copies in by_sample.values():
+        for found in copies if len(copies) > 1 else []:
+            with _DIGEST_READ_LOCK:
+                if _known_digest(*found) is None:
+                    _hash_file(*found)
 
 
 def _digest_twins(identities: Sequence[dict[str, Any]]) -> None:
@@ -1021,9 +1043,9 @@ def _digest_twins(identities: Sequence[dict[str, Any]]) -> None:
         identity["digest"] = known.get(identity.get("file") or "")
 
 
-# S19: a card has one « Choisir », so its sources must be one file. The header's fields (the
-# rules 2 and 3 of lot 3) do not prove it: a fine-tune may keep all of its base's. In doubt, two
-# cards.
+# S19: a card has one « Choisir », so its sources must be one file (Anaël, 2026-12-29). The
+# header's fields (the former rules 2 and 3 of lot 3) do not prove it: a fine-tune may keep all
+# of its base's. In doubt, two cards.
 GROUPING_RULES = (_same_file, _same_inode, _same_content)
 
 
@@ -1295,7 +1317,9 @@ class ModelGroup(BaseModel):
 
 
 def _distinct_names(groups: Sequence[ModelGroup]) -> None:
-    """Two cards of one name (a model in Q4_K_M and in Q8_0): each says its quantization."""
+    """Two cards of one name (a model in Q4_K_M and in Q8_0): each says its quantization. S19:
+    local cards still alike (two conversions of one model) add where each was found, then its
+    file's name, then a number: whatever tells them apart."""
     cards = [card for group in groups for card in group.cards]
     counts: dict[str, int] = {}
     for card in cards:
@@ -1308,6 +1332,25 @@ def _distinct_names(groups: Sequence[ModelGroup]) -> None:
             and quantization.casefold() not in card.name.casefold()
         ):
             card.name = f"{card.name} · {quantization}"
+    local = [(c, g) for g in groups if g.hosting == "local" for c in g.cards]
+    heads = {c.id: next(m for m in g.models if m.value == c.source_values[0]) for c, g in local}
+    for said in (lambda m: m._origin_short, lambda m: _stem(m.name)):
+        for alike in _alike([card for card, _ in local]):
+            texts = [said(heads[card.id]) or "" for card in alike]
+            if len(set(texts)) > 1:
+                for card, text in zip(alike, texts, strict=True):
+                    if text and not _DIGEST.fullmatch(text):
+                        card.name = f"{card.name} · {text}"
+    for alike in _alike([card for card, _ in local]):
+        for rank, card in enumerate(alike[1:], start=2):
+            card.name = f"{card.name} ({rank})"
+
+
+def _alike(cards: Iterable[ModelCard]) -> list[list[ModelCard]]:
+    by_name: dict[str, list[ModelCard]] = {}
+    for card in cards:
+        by_name.setdefault(card.name.casefold(), []).append(card)
+    return [same for same in by_name.values() if len(same) > 1]
 
 
 def sort_key(entry: ModelEntry) -> tuple[bool, float, bool, int, str]:

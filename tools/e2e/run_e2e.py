@@ -12334,7 +12334,8 @@ def _diagnostic_card_states(r: Run) -> None:
             pointer.inner_text() if pointer.count() else "absente",
         )
         pointer.click()
-        page.wait_for_timeout(300)  # the tab follows `hashchange`, a task after the click
+        # The tab follows `hashchange`, a task after the click.
+        expect(page.locator("#models-panel-llm")).to_be_hidden(timeout=5_000)
         r.check(
             page.locator("#models-tab-other").get_attribute("aria-selected") == "true"
             and page.locator("#models-panel-llm").is_hidden()
