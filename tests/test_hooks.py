@@ -841,6 +841,34 @@ def test_h5_public_mcp_preview_is_the_tools_call_body(loop, monkeypatch):  # noq
     session.close()
 
 
+def test_h5_allowed_but_refused_by_the_mcp_policy_is_one_refusal(loop, monkeypatch):  # noqa: F811
+    """S37 (review): the call never ran, so the journal and the cards show no authorization."""
+    server = McpWeb(MSLEARN_TOOLS)
+    monkeypatch.setattr(
+        connection,
+        "create_async_client",
+        lambda **kw: create_async_client(transport=httpx2.MockTransport(server), **kw),
+    )
+    name = "mslearn__microsoft_docs_search"
+    session = mcp_session(loop, [call(name, query="accès conditionnel"), "Voilà."])
+    session.set_mcp_server("local", False)
+    enable(session, "mslearn")
+    session.set_brick("hooks", True)
+    session.set_hook("h5", True)
+    session.join()
+    session._mcp_policy.set_rule(name, "deny")
+
+    events = run_asked(session, "Accès conditionnel ?", answer(session, True))
+
+    assert events["tool_ended"][0]["status"] == "error"
+    assert not any(b"tools/call" in r.content for r in server.sent)
+    lines = [(e["source"], e["name"], e["decision"]) for e in session.security_journal_entries()]
+    assert lines == [("mcp_tool", name, "deny")]
+    questions = session.security_state()["questions"]
+    assert questions["authorized_by_you"]["count"] == 0 and questions["blocked"]["count"] == 1
+    session.close()
+
+
 def test_h5_is_not_concerned_by_the_local_mcp_server():
     _, session = hooks_session(tools=False)
     tool = SimpleNamespace(name="define_term", input_schema={}, description="Définit un terme.")

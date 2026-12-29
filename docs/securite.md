@@ -50,7 +50,9 @@ Garde-fous. La page montre, de haut en bas :
 - **Le journal de sécurité**, le plus récent en haut. Chaque ligne se déplie et donne
   la raison : qui a décidé, et ce qui n'est pas parti. Il note les décisions sur les outils MCP,
   les verdicts des garde-fous, les blocages d'un hook (H1, ou H5 quand une règle refuse l'envoi)
-  et vos réponses à H5 (autorisé une fois, refusé), jamais les arguments de l'appel. Le bouton
+  et vos réponses à H5 (autorisé une fois, refusé), jamais les arguments de l'appel. Un outil MCP
+  que vous autorisez mais que la matrice refuse n'a qu'une ligne, le refus. Avec le document piégé,
+  la ligne d'un envoi autorisé précise que la démonstration l'a retenu. Le bouton
   « Télécharger (CSV) » l'enregistre en tableur.
 - **Les 12 limites** de ce que le harnais ne protège pas (voir
   [plus bas](#ce-que-le-harnais-ne-protège-pas)).

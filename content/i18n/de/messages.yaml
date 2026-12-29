@@ -2462,6 +2462,7 @@ security:
     blocked_rule: "Vom Hook {hook} blockiert, Regel „{rule}“: Der Aufruf von „{tool}“ wurde nicht ausgeführt."
     refused: "Von Ihnen abgelehnt, auf Anfrage des Hooks {hook}: Der Aufruf von „{tool}“ wurde nicht gesendet."
     allowed_once: "Von Ihnen einmalig erlaubt, auf Anfrage des Hooks {hook}: der Aufruf von „{tool}“."
+    allowed_once_held: "Von Ihnen einmalig erlaubt, auf Anfrage des Hooks {hook}: der Aufruf von „{tool}“. Nichts wurde gesendet: Mit dem präparierten Dokument hält die Demonstration die Anfrage zurück. Keine Schutzmaßnahme hat sie blockiert."
   tools:
     local__list_terms: "Glossar: Liste der Begriffe"
     local__define_term: "Glossar: Definition"

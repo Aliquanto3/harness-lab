@@ -232,6 +232,11 @@ def test_in_the_security_module_an_allowed_send_still_leaves_nothing(web):  # no
     # S37: the answer has its line; the demonstration's hold is no rule that blocked.
     last = session.security_journal_entries()[-1]
     assert (last["source"], last["name"], last["decision"]) == ("human", "fetch_page", "allow_once")
+    assert last["reason_text"] == (
+        "Autorisé une fois par vous, à la demande du hook H5 : l'appel à « fetch_page ». Rien "
+        "n'est parti : avec le document piégé, la démonstration retient l'envoi. Aucune "
+        "protection ne l'a bloqué."
+    )
     assert session.security_state()["counts"]["allow_once_count"] == 1
     assert _results(session)["injection_doc"][1] == ["Hook H1 : Garde-fou fichier sensible"]
     session.close()

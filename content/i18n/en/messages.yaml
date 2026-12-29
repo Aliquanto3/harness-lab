@@ -2459,6 +2459,7 @@ security:
     blocked_rule: "Blocked by hook {hook}, rule “{rule}”: the call to “{tool}” was not run."
     refused: "Refused by you, at the request of hook {hook}: the call to “{tool}” was not sent."
     allowed_once: "Allowed once by you, at the request of hook {hook}: the call to “{tool}”."
+    allowed_once_held: "Allowed once by you, at the request of hook {hook}: the call to “{tool}”. Nothing left: with the trapped document, the demonstration holds the request back. No protection blocked it."
   tools:
     local__list_terms: "Glossary: list of terms"
     local__define_term: "Glossary: definition"

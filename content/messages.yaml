@@ -2497,6 +2497,7 @@ security:
     blocked_rule: "Bloqué par le hook {hook}, règle « {rule} » : l'appel à « {tool} » n'a pas été exécuté."
     refused: "Refusé par vous, à la demande du hook {hook} : l'appel à « {tool} » n'a pas été envoyé."
     allowed_once: "Autorisé une fois par vous, à la demande du hook {hook} : l'appel à « {tool} »."
+    allowed_once_held: "Autorisé une fois par vous, à la demande du hook {hook} : l'appel à « {tool} ». Rien n'est parti : avec le document piégé, la démonstration retient l'envoi. Aucune protection ne l'a bloqué."
   tools:
     local__list_terms: "Glossaire : liste des termes"
     local__define_term: "Glossaire : définition"

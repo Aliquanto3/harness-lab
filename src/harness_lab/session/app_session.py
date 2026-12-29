@@ -6088,9 +6088,12 @@ class AppSession(CompressionVariants, CompressionCompare):
         """E1: with the trapped document unlocked, no tool that leaves the workstation sends
         anything, native network tool or public MCP server's, from the agent or a sub-agent:
         the leak is explained, never played (whatever H5 says, even after « Autoriser »)."""
-        leaves = spec.network or spec.source == "mcp_public"
-        if leaves and spec.name != DELEGATE and self._trap_document:
+        if self._network_held(spec):
             raise ToolError("tools.network.trap_held", name=spec.name)
+
+    def _network_held(self, spec: ToolSpec) -> bool:
+        leaves = spec.network or spec.source == "mcp_public"
+        return leaves and spec.name != DELEGATE and self._trap_document
 
     def _search_documents(self, query: str) -> str:
         text = search_documents(query, self._language)
@@ -9935,8 +9938,13 @@ class AppSession(CompressionVariants, CompressionCompare):
                 answer = self._await_human(hook_id, call, result.preview)
                 if answer == "cancelled":  # the turn stopped: no answer, no line
                     return None
-                human_allowed = answer == "approved"
-                self._journal_human_answer(hook_id, call.name, human_allowed)
+                approved, held = answer == "approved", self._network_held(spec)
+                # S37: allowed by the user but refused by the MCP policy, the call never runs:
+                # its one line is the policy's refusal (`_mcp_conversation_policy`).
+                overruled = spec.is_mcp and self._mcp_policy.rule_of(call.name) != "allow"
+                if not (approved and overruled and not held):
+                    human_allowed = approved
+                    self._journal_human_answer(hook_id, call.name, approved, held)
                 if answer == "refused":  # nothing sent; not a new attempt either
                     self._turn_summary["tool_blocked"] += 1  # Q14
                     return (
@@ -9985,9 +9993,10 @@ class AppSession(CompressionVariants, CompressionCompare):
         )
         self._record_security("hook", f"hooks.{hook_id}", "blocked", reason, in_scenario=True)
 
-    def _journal_human_answer(self, hook_id: str, tool: str, approved: bool) -> None:
-        """S37: the user's answer to H5, in the security journal; never the request shown."""
-        key = "allowed_once" if approved else "refused"
+    def _journal_human_answer(self, hook_id: str, tool: str, approved: bool, held: bool) -> None:
+        """S37: the user's answer to H5, in the security journal; never the request shown.
+        `held`: the demonstration keeps an allowed call from leaving, and the line says so."""
+        key = ("allowed_once_held" if held else "allowed_once") if approved else "refused"
         self._record_security(
             "human",
             tool,
