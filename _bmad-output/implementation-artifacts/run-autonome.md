@@ -192,3 +192,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:07 · S11 · fiche · écrite (moteur faisable sans second modèle, 0,4 à 0,9 s par lecture) ; relecture lancée (Opus) · 31cdc4da
 - 2026-12-29 16:08 · Run · CI · l’état du run relançait toute la suite (il touche .gitattributes) : commits d’état en [skip ci], une vraie CI jouée avant de fusionner #325 · -
 - 2026-12-29 16:08 · S32 · review · passe 1 (Opus) : 2 medium corrigés (texte de version déplacé, autorisation dans un bandeau toujours visible) ; contrôle ciblé (Haiku) lancé ; fusion à la CI verte · 2ff21ddb
+- 2026-12-29 16:08 · S32 · recette · à faire par Anaël : bandeau d’autorisation en bas de l’écran, schéma replié, fenêtre 3 en projection · -
