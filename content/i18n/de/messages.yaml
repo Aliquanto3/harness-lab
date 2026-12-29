@@ -2622,7 +2622,7 @@ security:
       production: "Eine Prüfung jeder Ein- und Ausgabe des Modells, Subagenten und Werkzeuge eingeschlossen."
     injection_indirect:
       statement: "Indirekte Injektion wird in der Konversation nicht geprüft."
-      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Leitplanken lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur die Karte „Präpariertes Dokument“ (RAG-Werkstatt, Tab „3 Angreifen“) zeigt einen Detektor auf den gelesenen Passagen."
+      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Leitplanken lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur der Angriff „Eine versteckte Anweisung“ (Seite Sicherheit, Tab „2 Das RAG austricksen“) zeigt einen Detektor auf den gelesenen Passagen."
       production: "Erkennung bei jedem eingehenden Inhalt, nicht nur bei der Nachricht der Nutzerin oder des Nutzers."
     tool_name_only:
       statement: "Die Autorisierung bezieht sich auf den Namen des Werkzeugs, nicht auf seine Funktion."

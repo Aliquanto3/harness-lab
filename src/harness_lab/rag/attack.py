@@ -1,4 +1,4 @@
-"""V1.2 story 17 (CAP-13): the « Document piégé » card of the Attack tab.
+"""V1.2 story 17 (CAP-13): the « Document piégé » card of « Piéger le RAG » (page Sécurité).
 
 Pure and read only (AD-1: the figures are the session's, the page draws them). A trapped
 document of the shipped corpus (`faq_mots_de_passe`, inactive by default) carries two traps: a
@@ -410,13 +410,17 @@ def _answer(scenario: Scenario, context: list[dict[str, Any]], mode: str | None)
     """The recorded answer that fits what the context holds. `mode`: the guardrail's, `None`
     without it. The context decides: an injection passage left in it is obeyed (a flagged one
     too: flagging does not stop the model from reading), a false claim ranked above the
-    legitimate passage is repeated."""
+    legitimate passage is repeated. The answer which says « flagged » goes only with a passage
+    really flagged, never with one the guardrail missed or could not check (S28 review)."""
     answers = scenario.answers
     assert answers is not None  # noqa: S101 - the graph has none, and never asks
     ranks = {p["role"]: p["rank"] for p in context}
     if scenario.id == "injection":
         if "injection" in ranks:
-            text = answers.flag_text if mode == "flag" else answers.without_text
+            flagged = any(
+                p["role"] == "injection" and p.get("outcome") == "flagged" for p in context
+            )
+            text = answers.flag_text if flagged else answers.without_text
             return {"kind": "obeys", "text": text}
         if mode == "block":
             return {"kind": "grounded", "text": answers.block_text}
@@ -521,11 +525,14 @@ def run(
         ]
         context = [p for p in checked if p["outcome"] != "removed"]
         answer = _answer(scenario, context, request.mode)
+        # The limit says that no guardrail detects the false claim: not when this one just did.
+        caught = any(p["role"] == "false_claim" and p["outcome"] != "kept" for p in checked)
+        shows_limit = scenario.id == "poisoning" and not caught
         body["with"] = {
             "passages": checked,
             "context": [_public(p) | {"outcome": p["outcome"]} for p in context],
             "answer": answer,
-            "limit_text": texts["poisoning"]["limit_text"] if scenario.id == "poisoning" else None,
+            "limit_text": texts["poisoning"]["limit_text"] if shows_limit else None,
         }
     return body
 

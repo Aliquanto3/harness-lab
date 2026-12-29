@@ -2661,7 +2661,7 @@ security:
       production: "Un contrôle sur chaque entrée et chaque sortie du modèle, sous-agents et outils compris."
     injection_indirect:
       statement: "L'injection indirecte n'est pas contrôlée dans la conversation."
-      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un détecteur sur les passages lus."
+      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seule l'attaque « Une consigne cachée » (page Sécurité, onglet « 2 Piéger le RAG ») montre un détecteur sur les passages lus."
       production: "Détection sur tout contenu entrant, pas seulement sur le message de l'utilisateur."
     tool_name_only:
       statement: "L'autorisation porte sur le nom de l'outil, pas sur ce qu'il fait."

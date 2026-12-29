@@ -1,4 +1,4 @@
-"""V1.2 story 18 (CAP-15): the « Droits d'accès » card of the Attack tab.
+"""V1.2 story 18 (CAP-15): the « Droits d'accès » card of « Piéger le RAG » (page Sécurité).
 
 Pure and read only (AD-1). Two profiles (`all` sees the passages of `audience: all`, `hr` sees
 everything) and two modes, on one question of the question set (`q_global_rh`):

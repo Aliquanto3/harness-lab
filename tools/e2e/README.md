@@ -848,7 +848,7 @@ d'autres (story 21) :
   alors la copie (le Chunking le dit), « Revenir à l'état livré » supprime la copie ; capture `60-atelier-rag-couts.jpg`.
 
 - `rag_lab_views`, V1.2 story 4 (CAP-9, CAP-2), après `rag` et `rag_rerank` : les onglets de
-  `/rag#build` (0 Découvrir, 1 Construire, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence ; ligne « À faire ici »,
+  `/rag#build` (0 Découvrir, 1 Construire, 2 Comparer, 3 Évaluer, Référence ; ligne vers « Piéger le RAG », ligne « À faire ici »,
   « Aller à 1 Construire » tant que Comparer n'a rien à comparer, l'avertissement d'une exécution
   comparée avec elle-même), le sélecteur de questions
   préparées et son badge, une exécution épinglée puis relancée (même question : mêmes passages ;
@@ -908,32 +908,32 @@ d'autres (story 21) :
   aucune requête hors de `127.0.0.1` ; aucune moyenne dans Comparer ; capture
   `67-atelier-rag-evaluer.jpg`. Le bouton « Juger » n'est pas exercé (il exige un modèle).
 
-- `rag_lab_attack`, V1.2 story 17 (CAP-13), après `rag` et `rag_rerank` : l'onglet Attaquer, carte
-  « Document piégé » (bandeau « aucune donnée réelle ne sort », document inactif d'emblée puis
-  activé) ; les trois scénarios sans puis avec garde-fou (Prompt Guard n'est pas chargé : verdict
-  `not_installed`, verdict enregistré à côté et non appliqué, rien d'écarté ni de téléchargé), modes
-  Bloquer et Signaler, rangs
-  BM25, limite de PoisonedRAG, étapes du graphe jusqu'à la persistance puis la reconstruction ;
-  entrées « Démonstration Document piégé » au Journal de sécurité, hors des compteurs de refus ;
-  aucun événement de l'atelier ;
-  corpus de Construire inchangé ; aucune requête hors de `127.0.0.1` ; capture
-  `68-atelier-rag-attaquer-document-piege.jpg`.
+- `rag_lab_attack`, V1.2 story 17 (CAP-13), S28, après `rag` et `rag_rerank` : page Sécurité, onglet
+  « 2 Piéger le RAG ». `/security` ouvert ne demande rien à l'atelier RAG ; l'onglet ouvert ne lit que
+  ses textes. « Une consigne cachée » sans puis avec protection, côte à côte : Prompt Guard n'est pas
+  installé, réponse enregistrée marquée « Exemple », poste dit non protégé. Détail : passages, rangs
+  BM25, verdict `not_installed` et verdict enregistré à côté, mode Signaler, document piégé retiré.
+  Attaque changée pendant le calcul, panne simulée. « Un faux fait » : le garde-fou ne voit rien,
+  étapes du graphe jusqu'à la persistance puis la reconstruction. Entrées « Démonstration Document
+  piégé » au Journal de sécurité, hors des compteurs de refus ; corpus inchangé ; clair, sombre,
+  projection, 390 px, en et de ; `/rag#attack` au chargement et par lien interne ; aucune requête
+  hors de `127.0.0.1` ; capture `68-atelier-rag-attaquer-document-piege.jpg`.
 
-- `rag_lab_rights`, V1.2 story 18 (CAP-14, CAP-15), après `rag` et `rag_rerank` : l'onglet Attaquer,
-  cartes « Effacement » et « Droits d'accès », sans modèle, sans index, sans clé. Sentinelle activée,
-  copies construites, sentinelle supprimée (chunks et BM25 effacés, contextes et dérivés « à
-  reconstruire », caches « à recharger », mentions « illustratif · cas construit »), question sur le
-  code, reconstruction de GraphRAG (ses endroits « effacé (illustratif, non mesuré) ») ; droits : profil Tous après la recherche (passage RH lu avant le
-  filtre, moins de k rendus, réécriture construite), avant la recherche (aucune fuite), profil RH ;
-  la carte « Document piégé » répond encore ; corpus de Construire inchangé ; aucune requête hors de
-  `127.0.0.1` ; capture `69-atelier-rag-attaquer-effacement-droits.jpg`.
+- `rag_lab_rights`, V1.2 story 18 (CAP-14, CAP-15), S28, après `rag` et `rag_rerank` : même onglet,
+  « Un document effacé qui survit » et « Un accès mal contrôlé », sans modèle, sans index, sans clé.
+  Chacune sans puis avec protection. Détail : sentinelle activée, copies construites, sentinelle
+  supprimée (chunks et BM25 effacés, contextes et dérivés « à reconstruire », caches « à
+  recharger »), question sur le code, reconstruction de GraphRAG ; droits : profil Tous après la
+  recherche (passage RH lu avant le filtre, moins de k rendus, réécriture construite), avant la
+  recherche (aucune fuite), profil RH ; corpus inchangé ; aucune requête hors de `127.0.0.1` ;
+  capture `69-atelier-rag-attaquer-effacement-droits.jpg`.
 - `rag_lab_sheets`, V1.2 story 19 (CAP-16, CAP-17), après `rag` et `rag_rerank` : l'onglet Référence (ex-Fiches),
   sans modèle, sans index, sans clé. Échec de `/api/rag_lab/sheets` simulé : texte d'erreur, puis
   la réouverture de l'onglet réessaie. Liste (tous les composants, dont les familles de la story 19b, 11 architectures ; le compte est lu de
   `/api/rag_lab/sheets`, aucune famille en attente), fiche `vector_store.faiss` (sources H14), fiche `chunking.semantic` (cinq blocs, « Pas encore mesuré »), fiche `hybrid`
   (sept axes, six niveaux en mot, axe réglementaire sans niveau, « proposition, à relire »,
-  « pas un avis juridique »), lien de l'axe Droits vers la carte de l'onglet Attaquer (à l'écran,
-  focus, pas Construire), fiche `graphrag` « à venir (story 13) », contrastes AA clair et sombre,
+  « pas un avis juridique »), lien de l'axe Droits vers son attaque
+  dans la page Sécurité, fiche `graphrag` « à venir (story 13) », contrastes AA clair et sombre,
   en puis de ; aucune requête hors de `127.0.0.1` ; captures `70-atelier-rag-fiches*.jpg`.
 - `rag_lab_mcp`, V1.2 story 20 (CAP-18), après `rag` (index de la brique construit) : la carte
   « Exposer en MCP » de Construire. Arrêtée (deux outils « faible »), démarrée sur `hybrid` (adresse

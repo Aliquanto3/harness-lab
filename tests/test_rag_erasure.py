@@ -1,4 +1,4 @@
-"""V1.2 story 18 (CAP-14): the « Effacement » card of the Attack tab.
+"""V1.2 story 18 (CAP-14): the « Effacement » card of « Piéger le RAG » (page Sécurité).
 
 No model, no index, no network (the guard of `conftest.py` stays on). The statuses and counts
 are written by hand, measured at the spec's checkpoint on the real corpus; a difference is a
@@ -513,12 +513,11 @@ def test_the_page_script_has_no_colour_and_no_inner_html():
         "utf-8"
     )
     assert "innerHTML" not in code and "insertAdjacentHTML" not in code
-    assert 'registerTab("attack_erasure"' in code and 'registerTab("attack"' not in code
+    assert "export const erasureCard" in code and "registerTab" not in code
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", code)
-    css = (config.repo_root() / "src/harness_lab/web/static/rag.css").read_text("utf-8")
+    css = (config.repo_root() / "src/harness_lab/web/static/security.css").read_text("utf-8")
     block = css.split("V1.2 story 18")[1]
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", block)
-    html = (config.repo_root() / "src/harness_lab/web/static/rag.html").read_text("utf-8")
-    panel = html.split('id="rag-panel-attack"')[1].split('id="rag-panel-sheets"')[0]
-    assert "rag-soon" in panel and "rag-atk-soon" not in panel
-    assert "rag-attack-erasure.js" in html and "rag-attack-access.js" in html
+    html = (config.repo_root() / "src/harness_lab/web/static/security.html").read_text("utf-8")
+    panel = html.split('id="sec-panel-rag"')[1].split('id="sec-panel-controls"')[0]
+    assert "rag-era-banner" in panel and "rag-atk-soon" not in panel

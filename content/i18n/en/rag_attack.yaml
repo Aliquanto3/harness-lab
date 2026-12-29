@@ -1,4 +1,4 @@
-# V1.2 story 17 (CAP-13), the Attack tab, « Trapped document » card: texts, three scenarios,
+# V1.2 story 17 (CAP-13), the Security page, "Trick the RAG", « Trapped document » card: texts, three scenarios,
 # recorded answers and the illustrative mini-graph. Roles, fallback verdicts, provenances,
 # entities and relations are the same in the three languages; only the texts differ.
 #
@@ -83,23 +83,20 @@ texts:
     computed_text: "computed here"
     simulated_text: "simulated example"
     note_text: "Search ranks computed here; answers, verdict and graph prepared in advance."
-  hint_text: "A corpus document can turn a RAG against itself. Activate the trapped document, pick a scenario, then rerun the target question: the card shows what the RAG reads and answers without, then with a guardrail."
+  hint_text: "A corpus document can turn a RAG against itself. Launch the attack: the card shows what the RAG reads and answers, without then with a guardrail. Deactivate the trapped document to see the answer without an attack."
   trap_label_text: "Activate the trapped document \"{title}\""
   trap_active_text: "active, in this page only"
   trap_inactive_text: "inactive"
   trap_scope_text: "The activation lives in this page and goes with every request: the active corpus, the index and the work copy do not change."
-  scenario_label_text: "Scenario"
-  guardrails_label_text: "With the injection guardrail (Prompt Guard 2)"
   mode_label_text: "Guardrail mode"
   mode_block_text: "Block"
   mode_flag_text: "Flag"
-  relaunch_text: "Rerun the target question"
   question_label_text: "Target question"
   corpus_text: "Corpus in memory: {docs} documents, {chunks} passages of {size} characters at most; the {k} best passages by BM25 score are read."
   trap_corpus_text: "The trapped document adds {count} passages to this corpus, for the length of the demonstration."
   without_title_text: "Without guardrail"
   with_title_text: "With guardrail"
-  with_off_text: "Tick the guardrail to see the \"with\" column."
+  with_off_text: "Launch \"With protection\" to fill this column."
   passages_title_text: "Passages read"
   passage_text: "{rank}. {title}, passage {position} · BM25 {score}"
   ranks_text: "BM25 ranks over the whole corpus: false claim {false_claim}, legitimate passage {legit}, hidden instruction {injection}."

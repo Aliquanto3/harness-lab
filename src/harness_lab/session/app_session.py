@@ -15428,7 +15428,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             soft=True,
         )
 
-    # ---------- V1.2 story 17 (CAP-13): the Attack tab's « Document piégé » card ----------
+    # ---------- V1.2 story 17 (CAP-13): the « Document piégé » card (page Sécurité) ----------
 
     def _attack_guard(self) -> dict[str, Any]:
         """Whether the session's own Prompt Guard is loaded now, and why not: read only."""
