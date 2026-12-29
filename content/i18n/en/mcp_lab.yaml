@@ -76,6 +76,16 @@ methods:
   "resources/read": "The client asks for a resource's content by its address; the server sends it back with its address and type."
   "prompts/get": "The client asks for a prompt with its arguments; the server sends back messages ready to enter the conversation."
 
+# S33: while connecting, what the harness asks for and what it will be used for (window 3).
+steps:
+  start: "The harness opens the connection with the server. It can then ask what the server offers."
+  initialize: "The harness introduces itself and asks the server what it offers. It will then know which lists to ask for."
+  "notifications/initialized": "The harness confirms the session is open. It can now ask for the lists."
+  "server/discover": "The harness asks the server what it offers. It will then know which lists to ask for."
+  "tools/list": "The harness asks for the list of tools. It will show it to the model, which can then choose one."
+  "resources/list": "The harness asks for the list of resources, texts to read. The model does not see them: you or the application attach one."
+  "prompts/list": "The harness asks for the list of prompts, messages ready to fill in. You are the one who chooses."
+
 columns:
   user:
     name_text: "User"
