@@ -273,3 +273,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:08 · S27 · CI · verte · 2a5c1401
 - 2026-12-29 18:08 · S27 · fusion · PR #343 MERGED · 94f5ed17
 - 2026-12-29 18:08 · S28 · dev · lancé (Opus), sur main (S27) et la branche de S26 · 94f5ed17
+- 2026-12-29 18:09 · S20 · second-avis · 3 medium (erreur 500 sans la brique Garde-fous, progression figée pendant la file, simulations internes), 4 low ; revue lancée (Opus) · 2ffb2ee4
