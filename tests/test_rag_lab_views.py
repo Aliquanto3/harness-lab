@@ -87,6 +87,18 @@ def test_the_page_loads_each_tab_file_after_the_shell():
         assert f'registerTab("{tab}"' in source
 
 
+def test_s36_the_line_is_above_the_views_and_s26_addresses_and_retry_are_wired():
+    # The CI runs no E2E: the wiring is read in the sources.
+    read = lambda name: (STATIC / name).read_text(encoding="utf-8")  # noqa: E731
+    html, shell = read("rag.html"), read("rag.js")
+    assert html.index('id="rag-progress"') < html.index('id="rag-views"')
+    assert 'from "./rag-progress.js"' in shell and "renderStanding(entries);" in shell
+    assert 'const BUILD_IDS = ["sec-chain", "rag-costs", "rag-question",' in shell
+    assert 'button.id = "rag-disc-retry";' in read("rag-discover.js")
+    for lang in ("fr", "en", "de"):
+        assert rag_lab.load_lab_content(lang).discover.retry_text
+
+
 def test_s23_the_stepper_gets_the_expected_steps_and_the_bars_their_width():
     # The CI runs no E2E: the three front fixes of S23 are read in the sources.
     read = lambda name: (STATIC / name).read_text(encoding="utf-8")  # noqa: E731

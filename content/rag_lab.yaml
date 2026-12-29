@@ -304,10 +304,36 @@ params:
 # Lot 5a : les lignes de la séquence (vues-atelier-rag.md §2). Le nom technique est le même
 # dans les trois langues ; l'action et l'explication sont dans la langue de la page. Sans
 # `explain_text`, le focus reprend celui de l'étape de la chaîne.
+# S36 : la ligne « où en est la chaîne », au-dessus des vues.
+progress:
+  ready_text: "Prêt : {total} étapes"
+  ready_note_text: "Le total est connu dès le départ et ne bouge pas pendant l'exécution."
+  starting_text: "Exécution en cours : {total} étapes"
+  running_text: "Étape {n} sur {total}, en cours : {step}"
+  between_text: "Étape {n} sur {total} passée : {step}"
+  done_text: "Terminé : {done} étapes sur {total}"
+  done_note_text: "La réponse est affichée plus bas."
+  skipped_text: "Sans exécution : {steps}."
+  failed_text: "Échec à l'étape {n} sur {total} : {step}. {reason}"
+  stopped_text: "Arrêtée à l'étape {n} sur {total} : {step}. {reason}"
+  stopped_reason_text: "Vous avez arrêté l'exécution."
+  continued_text: "La chaîne a continué sans cette étape."
+  interrupted_text: "Exécution interrompue après l'étape {n} sur {total} : {step}, sans raison annoncée."
+  interrupted_early_text: "Exécution interrompue avant la première des {total} étapes, sans raison annoncée."
+  loading_text: "Étape plus longue : le modèle « {model} » doit d'abord être chargé en mémoire."
+  rounds_text: "Cette étape se répète : passage {done}, {total} au plus."
+  redo_text: "La chaîne refait « {step} » : le compte reste sur l'étape en cours."
+  back_text: "La chaîne revient à une étape précédente, le compte recule : {step}."
+  other_text: "Une autre chaîne est en cours d'exécution."
+  replay_text: "Vous relisez l'étape {n} sur {total} ({step}) ; la ligne ci-dessus dit l'état réel."
+  tour_text: "Visite guidée, étape {n} sur {total} ({step}) : rien n'est exécuté."
+  phase_text: "{phase} : {done} sur {total} (étapes {from} à {to})"
+
 steps:
   documents:
     label_text: "Documents"
     action_text: "Charger le corpus"
+    now_text: "On lit les documents de l'entreprise."
     explain_text: >-
       Le corpus que le RAG rend consultable : les documents d'une entreprise fictive, Exemplia.
       Il ne change pas d'une question à l'autre ; c'est pourquoi tout le travail sur lui se fait
@@ -315,9 +341,11 @@ steps:
   chunking:
     label_text: "Chunking"
     action_text: "Découper les documents en chunks"
+    now_text: "On les coupe en passages."
   embed_passages:
     label_text: "Embedding"
     action_text: "Vectoriser chaque chunk"
+    now_text: "Chaque passage devient une liste de nombres qui résume son sens."
     explain_text: >-
       Le modèle d'embedding transforme chaque chunk en un vecteur de nombres. Deux textes au
       sens proche donnent des vecteurs proches, même sans mot commun. Ce calcul est fait une
@@ -327,10 +355,12 @@ steps:
   vector_store:
     label_text: "Indexing"
     action_text: "Ranger les vecteurs dans le vector store"
+    now_text: "On range ces nombres dans une base."
   # B2 (2026-10-05): BM25's inverted index, built at BUILD (only with a BM25 stage).
   lexical_index:
     label_text: "Lexical indexing"
     action_text: "Construire l'index lexical (BM25) des chunks"
+    now_text: "On compte les mots de chaque passage pour les retrouver par mots-clés."
     explain_text: >-
       BM25 n'a pas de modèle appris : c'est un algorithme statistique. À l'indexation, il
       découpe chaque chunk en termes (casse — majuscules et minuscules —, accents et mots
@@ -344,12 +374,14 @@ steps:
   question:
     label_text: "Question"
     action_text: "Recevoir la question"
+    now_text: "On reçoit la question."
     explain_text: >-
       La question posée en langage naturel. Elle part vers l'Embedding pour une recherche par le
       sens, telle quelle vers BM25 si la chaîne en a un, et rejoint enfin le prompt du modèle.
   embed_query:
     label_text: "Embedding"
     action_text: "Vectoriser la question"
+    now_text: "La question passe par le même modèle que les passages."
     explain_text: >-
       Le même modèle d'embedding transforme la question en vecteur. Il doit être le même que pour
       les chunks : deux modèles différents ne rangent pas les sens dans le même espace, leurs
@@ -357,28 +389,36 @@ steps:
   vector_search:
     label_text: "Dense retrieval"
     action_text: "Chercher les chunks les plus proches"
+    now_text: "On prend les passages au sens le plus proche."
   lexical_search:
     label_text: "BM25"
     action_text: "Chercher par mots-clés"
+    now_text: "On prend les passages qui partagent les mots de la question."
   fusion:
     label_text: "Fusion (RRF)"
     action_text: "Fusionner les deux classements"
+    now_text: "On réunit les deux classements en un seul."
   rerank:
     label_text: "Reranking"
     action_text: "Reclasser les candidats"
+    now_text: "Un second modèle relit ces passages et refait le classement."
   context:
     label_text: "Prompt augmentation"
     action_text: "Construire le prompt avec les chunks retenus"
+    now_text: "On colle les meilleurs passages dans le prompt."
   generation:
     label_text: "Generation"
     action_text: "Générer la réponse"
+    now_text: "Le modèle rédige sa réponse."
   query:
     label_text: "Query understanding"
     action_text: "Produire les requêtes à chercher"
+    now_text: "On reformule la question pour mieux chercher."
     note_text: "L'atelier n'a pas de conversation : la question de suivi lit les questions posées plus tôt dans cette session (trois au plus)."
   cache_prefix:
     label_text: "Prefix caching"
     action_text: "Garder la consigne et le corpus entier dans la mémoire du modèle"
+    now_text: "Le modèle lit la consigne et tout le corpus, puis garde cette lecture en mémoire."
     explain_text: >-
       Le CAG évalue une fois le début du prompt (la consigne et tout le corpus) et garde l'état
       du modèle qui en résulte. À chaque question, cet état est remis en mémoire : le modèle ne
@@ -389,67 +429,83 @@ steps:
   tree_build:
     label_text: "Tree building"
     action_text: "Construire l'arbre des sections des documents"
+    now_text: "On range les documents en un arbre de sections résumées."
     explain_text: "PageIndex construit une fois un arbre du corpus : la racine, un nœud par document, un par section, chacun avec un titre et un résumé court. L'arbre livré est calculé par une règle, sans modèle ; « Reconstruire » fait écrire les résumés par le modèle actif. Mettre à jour un document recalcule son seul sous-arbre."
   agent_calls:
     label_text: "Tool calls"
     action_text: "Le modèle choisit une action, l'outil la lit dans le corpus"
+    now_text: "Le modèle choisit quoi chercher ou lire, tour après tour."
     explain_text: "À chaque tour, le modèle répond par une ligne ACTION: list_files, grep <mots>, read_file <nom> ou ANSWER. Les outils lisent la copie de travail en mémoire, jamais le disque : un nom hors du corpus est refusé et dit au modèle. Chaque résultat d'outil devient un élément du contexte. La boucle s'arrête sur ANSWER, au 6e tour ou après deux réponses illisibles."
   tree_levels:
     label_text: "Tree descent"
     action_text: "Le modèle choisit, niveau par niveau, les nœuds à ouvrir"
+    now_text: "Le modèle descend l'arbre en choisissant les branches à ouvrir."
     explain_text: "À chaque niveau, le modèle lit la liste numérotée des enfants des nœuds retenus (titre et résumé) et répond CHOICE: 3, 7 (deux au plus) ou CHOICE: NONE. Un appel par niveau : deux sur le corpus livré (les documents, puis les sections). Le texte entier des sections atteintes devient le contexte."
   # V1.2 story 8 (CAP-6): System One's lines, in the chain's order.
   router:
     label_text: "Strategy router"
     action_text: "Choisir la stratégie de recherche de la question"
+    now_text: "On choisit la façon de chercher qui convient à cette question."
   passage_filter:
     label_text: "Passage filter"
     action_text: "Garder ou rejeter chaque passage"
+    now_text: "On garde les passages utiles et on écarte les autres."
   grounding_check:
     label_text: "Grounding check"
     action_text: "Contrôler l'ancrage de chaque phrase de la réponse"
+    now_text: "On vérifie que chaque phrase de la réponse s'appuie sur les passages."
   regenerate:  # Q7
     label_text: "Second generation"
     action_text: "Réécrire la réponse avec les passages gardés, en s'y tenant"
+    now_text: "Le modèle récrit sa réponse en s'en tenant aux passages."
     explain_text: "Quand une phrase de la réponse n'est pas appuyée par les passages, le modèle actif écrit la réponse une seconde fois, une seule, avec les passages gardés et la consigne de s'y tenir. Cette réponse remplace la première si le second contrôle la trouve ancrée. Le coût d'une seconde génération s'ajoute à la requête."
   recheck:  # Q7
     label_text: "Second grounding check"
     action_text: "Contrôler de nouveau l'ancrage de la seconde réponse"
+    now_text: "On vérifie de nouveau la réponse récrite."
     explain_text: "Le même contrôle que le premier, sur la seconde réponse. Si une phrase n'est toujours pas appuyée, l'atelier répond « je ne sais pas » plutôt que de régénérer encore : il n'y a qu'une seule régénération."
   # V1.2 story 13: GraphRAG's graph built once, then queried at each question.
   graph_build:
     label_text: "Graph building"
     action_text: "Construire le graphe des entités, de leurs relations et de leurs communautés"
+    now_text: "On relie les personnes, les lieux et les notions des documents en un graphe."
     explain_text: "GraphRAG construit une fois un graphe de connaissances : les entités du corpus, leurs relations, leurs communautés résumées ; chaque entité et relation garde ses preuves (le passage et son empreinte). Le graphe livré est calculé par une règle, sans modèle (termes-clés, sigles, codes, co-occurrence dans une phrase) ; « Reconstruire » le fait extraire par le modèle actif, un appel par passage puis un par communauté. Mettre à jour un document refait son extraction, la fusion, les communautés et les seuls résumés touchés."
   graph_query:
     label_text: "Graph query"
     action_text: "Le modèle nomme les entités de la question, ou lit les communautés proches"
+    now_text: "On suit dans le graphe les liens qui touchent la question."
     explain_text: "En mode local, un appel donne les entités de la question (ENTITIES: a, b) ; le graphe les relie à leurs voisins à un saut, et les passages-preuves de ces relations deviennent le contexte. En mode global, les trois communautés les plus proches de la question passent chacune par un appel « map » (POINTS: … ou POINTS: NONE) ; la génération fait le « reduce ». Aucune audience n'est filtrée : chaque élément dit la sienne."
   # V1.2 story 12: RAPTOR's tree built once, then searched on every level;
   # Corrective RAG's fallback.
   raptor_build:
     label_text: "Summary tree building"
     action_text: "Regrouper les passages et résumer chaque groupe, niveau par niveau"
+    now_text: "On regroupe les passages et on résume chaque groupe."
     explain_text: "RAPTOR construit une fois un arbre : les passages du corpus sont regroupés par la proximité de leurs mots, chaque groupe est résumé, puis les résumés sont regroupés et résumés à leur tour, jusqu'à trois niveaux. L'arbre livré est calculé par une règle, sans modèle (résumés extractifs : la phrase de chaque enfant la plus proche du groupe) ; « Reconstruire » fait écrire chaque résumé par le modèle actif, un appel par nœud. Mettre à jour un document place ses passages dans l'arbre et refait les seuls résumés touchés."
   raptor_query:
     label_text: "Summary tree search"
     action_text: "Chercher sur tous les niveaux de l'arbre à la fois"
+    now_text: "On cherche à la fois dans les passages et dans leurs résumés."
     explain_text: "L'arbre est aplati : passages et résumés de tous les niveaux sont notés ensemble par BM25, et les cinq meilleurs nœuds deviennent le contexte, sans appel au modèle. Une question de vue d'ensemble trouve un résumé, une question factuelle un passage. Aucune audience n'est filtrée : chaque élément dit la sienne."
   fallback:
     label_text: "Corrective fallback"
     action_text: "Réécrire la question et chercher de nouveau si le filtre n'a rien gardé"
+    now_text: "Si rien d'utile n'a été trouvé, on reformule la question et on cherche de nouveau."
   # V1.2 story 14: the LLM Wiki compiled once, linted, its index read at each question.
   wiki_build:
     label_text: "Wiki compilation"
     action_text: "Compiler les sources en pages de wiki reliées"
+    now_text: "On écrit à partir des documents des pages reliées entre elles."
     explain_text: "Le LLM Wiki compile une fois les documents en pages Markdown : une page par document (synthèse, points clés, concepts), une page par concept que plusieurs documents citent, et l'index de toutes les pages, reliées par des liens [[page]]. Le wiki livré est compilé par une règle, sans modèle ; « Reconstruire » fait écrire les synthèses par le modèle actif. Mettre à jour un document recompile les seules pages qu'il nourrit."
   wiki_lint:
     label_text: "Wiki lint"
     action_text: "Vérifier le wiki : liens, pages orphelines, concepts"
+    now_text: "On vérifie les liens entre les pages."
     explain_text: "Après chaque compilation, une passe de vérification relit le wiki : liens vers une page absente, pages vers lesquelles aucune autre ne renvoie, concepts cités par une seule source ou plus par aucune, concepts que le corpus appelle sans page, synthèses périmées. Elle dit ce que la recompilation complète réparerait ; elle ne corrige rien elle-même."
   wiki_lookup:
     label_text: "Wiki lookup"
     action_text: "Le modèle lit l'index et choisit les pages à lire"
+    now_text: "Le modèle lit le sommaire et choisit les pages à ouvrir."
     explain_text: "Le modèle lit l'index numéroté des pages (titre et synthèse) et répond PAGES: 2, 5 (trois au plus) ou PAGES: NONE. Un seul appel ; le texte entier des pages choisies devient le contexte, avec leurs sources."
 
 # Les tuiles de l'architecture : leur nom, et leur sous-titre quand aucune option ne le donne.
@@ -689,6 +745,7 @@ discover:
   copy_changed_text: >-
     Votre copie de travail du corpus diffère : le texte affiché ici est celui du corpus livré.
   failed_text: "Les documents ne peuvent pas être lus pour l'instant."
+  retry_text: "Réessayer"
   example_doc_id: teletravail
   highlight_text: "jusqu'à 3 jours par semaine"
   topics:

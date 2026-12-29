@@ -7819,6 +7819,8 @@ function eventSummary(group) {
     // Correctif du 2026-10-02: the RAG workshop's run, in the log only.
     case "rag_lab_stage_started":
       return p.phase_label;
+    case "rag_lab_model_loading": // S36
+      return `${ragLabStage(p)} · ${p.model_label}`;
     case "rag_lab_stage_progress":
       return `${ragLabStage(p)} · ${t("main.log.rag_lab_progress", { done: p.done, total: p.total })}`;
     case "rag_lab_stage_ended":

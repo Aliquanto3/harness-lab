@@ -305,10 +305,36 @@ params:
 # Lot 5a: the lines of the sequence. The technical name is the same in the three languages;
 # the action and the explanation are in the page's language. Without `explain_text`, the
 # focus takes its chain stage's.
+# S36 : la ligne « où en est la chaîne », au-dessus des vues.
+progress:
+  ready_text: "Bereit: {total} Schritte"
+  ready_note_text: "Die Gesamtzahl steht von Anfang an fest und ändert sich während eines Laufs nicht."
+  starting_text: "Läuft: {total} Schritte"
+  running_text: "Schritt {n} von {total}, läuft: {step}"
+  between_text: "Schritt {n} von {total} abgeschlossen: {step}"
+  done_text: "Beendet: {done} von {total} Schritten"
+  done_note_text: "Die Antwort wird weiter unten angezeigt."
+  skipped_text: "Nicht ausgeführt: {steps}."
+  failed_text: "Fehler bei Schritt {n} von {total}: {step}. {reason}"
+  stopped_text: "Abgebrochen bei Schritt {n} von {total}: {step}. {reason}"
+  stopped_reason_text: "Sie haben den Lauf abgebrochen."
+  continued_text: "Die Kette lief ohne diesen Schritt weiter."
+  interrupted_text: "Lauf nach Schritt {n} von {total} unterbrochen: {step}, ohne Angabe eines Grundes."
+  interrupted_early_text: "Lauf vor dem ersten der {total} Schritte unterbrochen, ohne Angabe eines Grundes."
+  loading_text: "Dieser Schritt dauert länger: Das Modell „{model}“ muss zuerst in den Speicher geladen werden."
+  rounds_text: "Dieser Schritt wiederholt sich: Durchlauf {done}, höchstens {total}."
+  redo_text: "Die Kette wiederholt „{step}“: Die Zählung bleibt beim laufenden Schritt."
+  back_text: "Die Kette kehrt zu einem früheren Schritt zurück, die Zählung geht zurück: {step}."
+  other_text: "Eine andere Kette läuft gerade."
+  replay_text: "Sie sehen Schritt {n} von {total} ({step}) erneut an; die Zeile oben zeigt den tatsächlichen Stand."
+  tour_text: "Führung, Schritt {n} von {total} ({step}): Es wird nichts ausgeführt."
+  phase_text: "{phase}: {done} von {total} (Schritte {from} bis {to})"
+
 steps:
   documents:
     label_text: "Documents"
     action_text: "Den Korpus laden"
+    now_text: "Die Dokumente des Unternehmens werden gelesen."
     explain_text: >-
       Der Korpus, den das RAG durchsuchbar macht: die Dokumente eines fiktiven Unternehmens,
       Exemplia. Er ändert sich von einer Frage zur nächsten nicht; deshalb geschieht die ganze
@@ -316,9 +342,11 @@ steps:
   chunking:
     label_text: "Chunking"
     action_text: "Die Dokumente in Chunks zerlegen"
+    now_text: "Sie werden in Abschnitte zerlegt."
   embed_passages:
     label_text: "Embedding"
     action_text: "Jeden Chunk vektorisieren"
+    now_text: "Aus jedem Abschnitt wird eine Zahlenliste, die seinen Sinn zusammenfasst."
     explain_text: >-
       Das Embedding-Modell wandelt jeden Chunk in einen Zahlenvektor um. Zwei Texte mit
       ähnlicher Bedeutung ergeben nahe Vektoren, auch ohne gemeinsames Wort. Das wird einmal
@@ -329,9 +357,11 @@ steps:
   vector_store:
     label_text: "Indexing"
     action_text: "Die Vektoren im Vector Store ablegen"
+    now_text: "Diese Zahlen werden in einer Datenbank abgelegt."
   lexical_index:
     label_text: "Lexical indexing"
     action_text: "Den lexikalischen Index (BM25) der Chunks aufbauen"
+    now_text: "Die Wörter jedes Abschnitts werden gezählt, damit Stichwörter ihn finden."
     explain_text: >-
       BM25 hat kein gelerntes Modell: Es ist ein statistischer Algorithmus. Bei der Indexierung
       zerlegt er jeden Chunk in Begriffe (Groß-/Kleinschreibung, Akzente und Füllwörter
@@ -344,6 +374,7 @@ steps:
   question:
     label_text: "Frage"
     action_text: "Die Frage empfangen"
+    now_text: "Die Frage wird entgegengenommen."
     explain_text: >-
       Die in natürlicher Sprache gestellte Frage. Sie geht zum Embedding für eine Suche nach
       Bedeutung, unverändert zu BM25, falls die Kette eines hat, und landet schließlich im
@@ -351,6 +382,7 @@ steps:
   embed_query:
     label_text: "Embedding"
     action_text: "Die Frage vektorisieren"
+    now_text: "Die Frage durchläuft dasselbe Modell wie die Abschnitte."
     explain_text: >-
       Dasselbe Embedding-Modell wandelt die Frage in einen Vektor um. Es muss dasselbe sein wie
       für die Chunks: Zwei verschiedene Modelle ordnen Bedeutungen nicht im selben Raum an, ihre
@@ -358,28 +390,36 @@ steps:
   vector_search:
     label_text: "Dense retrieval"
     action_text: "Die nächstgelegenen Chunks suchen"
+    now_text: "Die Abschnitte mit dem ähnlichsten Sinn werden ausgewählt."
   lexical_search:
     label_text: "BM25"
     action_text: "Nach Schlüsselwörtern suchen"
+    now_text: "Die Abschnitte mit den Wörtern der Frage werden ausgewählt."
   fusion:
     label_text: "Fusion (RRF)"
     action_text: "Die beiden Rankings zusammenführen"
+    now_text: "Die beiden Ranglisten werden zu einer zusammengeführt."
   rerank:
     label_text: "Reranking"
     action_text: "Die Kandidaten neu ordnen"
+    now_text: "Ein zweites Modell liest diese Abschnitte erneut und ordnet sie neu."
   context:
     label_text: "Prompt augmentation"
     action_text: "Den Prompt mit den behaltenen Chunks bauen"
+    now_text: "Die besten Abschnitte werden in den Prompt eingefügt."
   generation:
     label_text: "Generation"
     action_text: "Die Antwort generieren"
+    now_text: "Das Modell schreibt seine Antwort."
   query:
     label_text: "Query understanding"
     action_text: "Die zu suchenden Anfragen erzeugen"
+    now_text: "Die Frage wird umformuliert, um besser zu suchen."
     note_text: "Die Werkstatt hat kein Gespräch: Die Nachfrage liest die früher in dieser Sitzung gestellten Fragen (höchstens drei)."
   cache_prefix:
     label_text: "Prefix caching"
     action_text: "Die Anweisung und den ganzen Korpus im Speicher des Modells halten"
+    now_text: "Das Modell liest die Anweisung und den ganzen Korpus und behält das Gelesene im Speicher."
     explain_text: >-
       CAG wertet den Anfang des Prompts einmal aus (die Anweisung und den ganzen Korpus) und
       behält den daraus entstehenden Zustand des Modells. Bei jeder Frage wird dieser Zustand
@@ -391,67 +431,83 @@ steps:
   tree_build:
     label_text: "Tree building"
     action_text: "Den Abschnittsbaum der Dokumente aufbauen"
+    now_text: "Die Dokumente werden als Baum zusammengefasster Abschnitte geordnet."
     explain_text: "PageIndex baut einmal einen Baum des Korpus: die Wurzel, ein Knoten je Dokument, einer je Abschnitt, jeder mit Titel und kurzer Zusammenfassung. Der mitgelieferte Baum ist nach einer Regel berechnet, ohne Modell; „Neu aufbauen“ lässt das aktive Modell die Zusammenfassungen schreiben. Die Aktualisierung eines Dokuments berechnet nur seinen Teilbaum neu."
   agent_calls:
     label_text: "Tool calls"
     action_text: "Das Modell wählt eine Aktion, das Werkzeug liest sie im Korpus"
+    now_text: "Das Modell wählt Runde für Runde, was es sucht oder liest."
     explain_text: "In jeder Runde antwortet das Modell mit einer Zeile ACTION: list_files, grep <Wörter>, read_file <Name> oder ANSWER. Die Werkzeuge lesen die Arbeitskopie im Speicher, nie die Festplatte: Ein Name außerhalb des Korpus wird abgelehnt und dem Modell gesagt. Jedes Werkzeugergebnis wird ein Element des Kontexts. Die Schleife endet bei ANSWER, in der 6. Runde oder nach zwei unlesbaren Antworten."
   tree_levels:
     label_text: "Tree descent"
     action_text: "Das Modell wählt Ebene für Ebene die zu öffnenden Knoten"
+    now_text: "Das Modell steigt den Baum hinab und wählt, welche Zweige es öffnet."
     explain_text: "Auf jeder Ebene liest das Modell die nummerierte Liste der Kinder der behaltenen Knoten (Titel und Zusammenfassung) und antwortet CHOICE: 3, 7 (höchstens zwei) oder CHOICE: NONE. Ein Aufruf je Ebene: zwei beim mitgelieferten Korpus (die Dokumente, dann die Abschnitte). Der ganze Text der erreichten Abschnitte wird der Kontext."
   # V1.2 story 8 (CAP-6): System One's lines, in the chain's order.
   router:
     label_text: "Strategy router"
     action_text: "Die Suchstrategie der Frage wählen"
+    now_text: "Die zur Frage passende Suchweise wird gewählt."
   passage_filter:
     label_text: "Passage filter"
     action_text: "Jede Passage behalten oder verwerfen"
+    now_text: "Nützliche Abschnitte bleiben, die anderen werden aussortiert."
   grounding_check:
     label_text: "Grounding check"
     action_text: "Die Verankerung jedes Satzes der Antwort prüfen"
+    now_text: "Jeder Satz der Antwort wird an den Abschnitten geprüft."
   regenerate:  # Q7
     label_text: "Second generation"
     action_text: "Die Antwort mit den behaltenen Passagen neu schreiben und sich daran halten"
+    now_text: "Das Modell schreibt die Antwort neu und hält sich an die Abschnitte."
     explain_text: "Ist ein Satz der Antwort nicht durch die Passagen gestützt, schreibt das aktive Modell die Antwort ein zweites Mal, nur einmal, mit den behaltenen Passagen und der Anweisung, sich daran zu halten. Diese Antwort ersetzt die erste, wenn die zweite Prüfung sie als verankert findet. Die Kosten einer zweiten Generierung kommen zur Anfrage hinzu."
   recheck:  # Q7
     label_text: "Second grounding check"
     action_text: "Die Verankerung der zweiten Antwort erneut prüfen"
+    now_text: "Die neu geschriebene Antwort wird erneut geprüft."
     explain_text: "Dieselbe Prüfung wie die erste, auf die zweite Antwort. Ist ein Satz weiterhin nicht gestützt, antwortet die Werkstatt „Ich weiss es nicht“, statt erneut zu generieren: Es gibt nur eine einzige Neugenerierung."
   # V1.2 story 13: GraphRAG's graph built once, then queried at each question.
   graph_build:
     label_text: "Graph building"
     action_text: "Den Graphen der Entitäten, ihrer Beziehungen und ihrer Communities aufbauen"
+    now_text: "Personen, Orte und Begriffe der Dokumente werden zu einem Graphen verbunden."
     explain_text: "GraphRAG baut einmal einen Wissensgraphen: die Entitäten des Korpus, ihre Beziehungen, ihre zusammengefassten Communities; jede Entität und Beziehung behält ihre Belege (die Passage und ihren Fingerabdruck). Der mitgelieferte Graph ist per Regel berechnet, ohne Modell (Schlüsselbegriffe, Abkürzungen, Codes, gemeinsames Vorkommen in einem Satz); « Neu aufbauen » lässt ihn vom aktiven Modell extrahieren, ein Aufruf pro Passage, dann einer pro Community. Eine Dokumentaktualisierung wiederholt seine Extraktion, die Zusammenführung, die Communities und nur die betroffenen Zusammenfassungen."
   graph_query:
     label_text: "Graph query"
     action_text: "Das Modell nennt die Entitäten der Frage oder liest die nächsten Communities"
+    now_text: "Im Graphen werden die Verbindungen verfolgt, die die Frage betreffen."
     explain_text: "Im lokalen Modus liefert ein Aufruf die Entitäten der Frage (ENTITIES: a, b); der Graph verbindet sie mit ihren Nachbarn einen Schritt entfernt, und die Belegpassagen dieser Beziehungen werden zum Kontext. Im globalen Modus durchlaufen die drei der Frage nächsten Communities je einen « map »-Aufruf (POINTS: … oder POINTS: NONE); die Generierung übernimmt das « reduce ». Keine Zielgruppe wird gefiltert: Jedes Element nennt seine eigene."
   # V1.2 story 12: RAPTOR's tree built once, then searched on every level;
   # Corrective RAG's fallback.
   raptor_build:
     label_text: "Summary tree building"
     action_text: "Die Passagen gruppieren und jede Gruppe zusammenfassen, Ebene für Ebene"
+    now_text: "Die Abschnitte werden gruppiert und jede Gruppe zusammengefasst."
     explain_text: "RAPTOR baut einmal einen Baum: Die Passagen des Korpus werden nach der Nähe ihrer Wörter gruppiert, jede Gruppe wird zusammengefasst, dann werden die Zusammenfassungen ihrerseits gruppiert und zusammengefasst, bis zu drei Ebenen. Der mitgelieferte Baum wird von einer Regel berechnet, ohne Modell (extraktive Zusammenfassungen: der Satz jedes Kindes, der der Gruppe am nächsten ist); „Neu aufbauen“ lässt das aktive Modell jede Zusammenfassung schreiben, ein Aufruf je Knoten. Die Aktualisierung eines Dokuments ordnet seine Passagen in den Baum ein und erneuert nur die betroffenen Zusammenfassungen."
   raptor_query:
     label_text: "Summary tree search"
     action_text: "Auf allen Ebenen des Baums zugleich suchen"
+    now_text: "Abschnitte und ihre Zusammenfassungen werden gemeinsam durchsucht."
     explain_text: "Der Baum wird abgeflacht: Passagen und Zusammenfassungen aller Ebenen werden gemeinsam mit BM25 bewertet, und die fünf besten Knoten werden zum Kontext, ohne Modellaufruf. Eine Überblicksfrage findet eine Zusammenfassung, eine Faktenfrage eine Passage. Keine Zielgruppe wird gefiltert: Jedes Element nennt seine eigene."
   fallback:
     label_text: "Corrective fallback"
     action_text: "Die Frage umformulieren und erneut suchen, wenn der Filter nichts behalten hat"
+    now_text: "Wurde nichts Nützliches gefunden, wird die Frage umformuliert und erneut gesucht."
   # V1.2 story 14: the LLM Wiki compiled once, linted, its index read at each question.
   wiki_build:
     label_text: "Wiki compilation"
     action_text: "Die Quellen zu verknüpften Wiki-Seiten kompilieren"
+    now_text: "Aus den Dokumenten werden verlinkte Seiten geschrieben."
     explain_text: "Das LLM Wiki kompiliert die Dokumente einmal zu Markdown-Seiten: eine Seite je Dokument (Synthese, Kernpunkte, Begriffe), eine Seite je Begriff, den mehrere Dokumente nennen, und den Index aller Seiten, verknüpft durch [[Seite]]-Verweise. Das ausgelieferte Wiki wird nach einer Regel kompiliert, ohne Modell; „Neu aufbauen“ lässt das aktive Modell die Synthesen schreiben. Ein Dokument zu aktualisieren kompiliert nur die Seiten neu, die es speist."
   wiki_lint:
     label_text: "Wiki lint"
     action_text: "Das Wiki prüfen: Verweise, verwaiste Seiten, Begriffe"
+    now_text: "Die Links zwischen den Seiten werden geprüft."
     explain_text: "Nach jeder Kompilierung liest eine Prüfung das Wiki erneut: Verweise auf eine fehlende Seite, Seiten, auf die keine andere verweist, Begriffe, die nur eine oder keine Quelle mehr nennt, Begriffe, die der Korpus ohne Seite verlangt, veraltete Synthesen. Sie sagt, was eine vollständige Neukompilierung beheben würde; selbst korrigiert sie nichts."
   wiki_lookup:
     label_text: "Wiki lookup"
     action_text: "Das Modell liest den Index und wählt die zu lesenden Seiten"
+    now_text: "Das Modell liest den Index und wählt die Seiten, die es öffnet."
     explain_text: "Das Modell liest den nummerierten Index der Seiten (Titel und Synthese) und antwortet PAGES: 2, 5 (höchstens drei) oder PAGES: NONE. Ein einziger Aufruf; der ganze Text der gewählten Seiten wird der Kontext, mit ihren Quellen."
 
 # The architecture's tiles: their name, and their subtitle when no option gives one.
@@ -691,6 +747,7 @@ discover:
     Ihre Arbeitskopie des Korpus weicht ab: Der hier gezeigte Text ist der des ausgelieferten
     Korpus.
   failed_text: "Die Dokumente können gerade nicht gelesen werden."
+  retry_text: "Erneut versuchen"
   example_doc_id: teletravail
   highlight_text: "bis zu 3 Tage pro Woche"
   topics:
