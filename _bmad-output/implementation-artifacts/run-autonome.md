@@ -425,3 +425,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 23:35 · S24 · review · second avis : 5 low ; revue lancée (Opus) · e276564c
 - 2026-12-29 23:35 · Z6 · review · second avis : 3 medium (défilement au clavier à 390 px, exécution perdue au retour à la langue d'origine, course de l'E2E), 4 low ; revue lancée (Opus) · f1ae99ac
 - 2026-12-29 23:36 · S35 · review · CI rouge : test_quiz (forme de l'envoi) réaligné, garde de la prédiction renforcée ; main fusionnée, CI relancée · fb6e06c9
+- 2026-12-29 23:37 · S24 · décision d'Anaël (2026-12-29) · grand modèle : Granite 4.2 3B retenu ; pas d'autre fichier de Ministral 3 3B
