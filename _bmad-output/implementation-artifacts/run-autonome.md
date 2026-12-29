@@ -120,3 +120,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:00 · S23 · fusion · PR #329 MERGED · f6773e30
 - 2026-12-29 15:00 · S37 · second-avis · 1 medium (outil MCP autorisé puis refusé par la politique : deux lignes contradictoires), 1 low ; revue lancée (Opus) · 0e97d3b9
 - 2026-12-29 15:05 · Z1 · CI · verte · 4550d5eb
+- 2026-12-29 15:05 · Z1 · fusion · PR #331 MERGED · 08d3accf
